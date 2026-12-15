@@ -138,3 +138,7 @@ Owner trial target 21 December evening; deadline 22 December 2026. **Game-verifi
 
 * [Current archive](docs/tests/lead.md#2345-gmt--current-private-preview-with-settlement-warning) includes the score warning. [Template survey](docs/tests/douaumont-fit.md#f1b--are-all-stock-positions-connected--15-dec-2347-gmt): 37 isolated-by-distance requests in 120 player/AI tables, including three in current South player layouts. This gives a cheap stock observation before any F1 move, not a legal site. Further placement progress needs authorisation and native observation.
 * Next offline task: test actual AI target discovery and deployment bindings for the two stock proxies and the proposed two-claim field. No new tactics or real game. W9/W12/W13 outstanding.
+
+### 23:53 GMT · Two-seat stock AI compatibility
+
+* [Real Lua profile handoff and target queries](docs/tests/lead.md#2353-gmt--stock-ai-handoff-and-sparse-targets) on the private preview and synthetic controls. Sparse lists retain all targets but can miscompute the centre on LuaJIT. Record as a placement risk, not a live-game finding or reason to change AI. No new payload. Next: strategy rank 6, compare the stock Belgian layout packages offline. Steam Cloud gate unchanged; W9/12/13 outstanding.

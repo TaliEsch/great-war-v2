@@ -63,7 +63,7 @@ local function timer_queue(host, modules)
     end
 end
 
-local function fixture(source,load,field,seat,alliedNorth,seed,control,omit,reply,probe)
+local function fixture(source,load,field,seat,alliedNorth,seed,control,omit,reply,probe,collect)
     local stock='FAR_20x22_MAP_03'
     local job=control and stock or field
     local base=field=='V2_BELLEAU' and 'FAR_20X22_MAP_04' or 'FAR_20X22_MAP_05'
@@ -290,6 +290,7 @@ local function fixture(source,load,field,seat,alliedNorth,seed,control,omit,repl
     local template=requests.LoadTrenchData:upper()
     assert(template=='TRENCHTEMPLATES.'..base..'_TMP_'..where..'_00'..g.what_ai_template)
     assert(m.UsePLayerTenchData and m.TrenchDataNorthPlayer and m.TrenchDataSouthPlayer)
+    if collect then collect(seat,refs,requests) end
     signals.GamePhaseStarted{PhaseName='GAME_PHASE_TACTICAL_PRE_BATTLE'}
     assert(signals.ServerTacticalStrategicScriptEvent==g.ServerTacticalStrategicScriptEvent_Handler)
     assert(advance(1)==2)
@@ -382,7 +383,7 @@ local function fixture(source,load,field,seat,alliedNorth,seed,control,omit,repl
         table.concat(clockTrace,','),table.concat(outcome,',')},'|'),g.what_ai_template
 end
 
-return function(source,load)
+return function(source,load,observer)
     local probes={}
     for a,b,expected in FIELD_BANDS:gmatch('(%d+) (%d+) ([%w_]+)') do
         probes[#probes+1]={a=tonumber(a),b=tonumber(b),expected=expected}
@@ -398,17 +399,17 @@ return function(source,load)
     local total,unresolved=0,0
     for seat=1,2 do
         for _,field in ipairs({'V2_BELLEAU','V2_CAMBRAI'}) do
-            local function pair(north,choice,reply,probe)
+            local function pair(north,choice,reply,probe,collect)
                 local seed=assert(seeds[choice])
-                local reference,selected=fixture(source,load,field,seat,north,seed,true,nil,reply,probe)
+                local reference,selected=fixture(source,load,field,seat,north,seed,true,nil,reply,probe,collect)
                 assert(selected==choice)
-                assert(fixture(source,load,field,seat,north,seed,false,nil,reply,probe)==reference)
+                assert(fixture(source,load,field,seat,north,seed,false,nil,reply,probe,collect)==reference)
                 total=total+1
                 if probe.expected=='unresolved_41' then unresolved=unresolved+1 end
             end
             for _,north in ipairs({false,true}) do
                 for choice=0,2 do
-                    pair(north,choice,'accept',{a=400,b=100,expected='attacker_great'})
+                    pair(north,choice,'accept',{a=400,b=100,expected='attacker_great'},observer)
                     pair(north,choice,'decline',{a=100,b=200,expected='defender_standard'})
                 end
             end

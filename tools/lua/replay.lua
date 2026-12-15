@@ -261,4 +261,6 @@ print('Paired synthetic histories, two clock orders, both roles and jobs:',n)
 
 assert(loadfile('tools/lua/fort.lua'))()(source,load,sandbox,restricted)
 
-assert(loadfile('tools/lua/bridge.lua'))()(source,load)
+local collect,discover=assert(loadfile("tools/lua/discovery.lua"))()(source,load,sandbox,restricted)
+assert(loadfile("tools/lua/bridge.lua"))()(source,load,collect)
+discover()
