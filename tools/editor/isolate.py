@@ -54,7 +54,8 @@ def main(tag, recipe):
     sp.run(['git', 'check-ignore', '-q', 'work/probe'], check=True)
     recipe = Path(recipe).resolve()
     check(recipe.parent == root/'tools/editor' and recipe.name in
-          ('create.steps', 'generate.steps', 'reopen.steps'), 'unknown editor recipe')
+          ('create.steps', 'generate.steps', 'reopen.steps', 'tint.steps', 'control.steps', 'grid.steps',
+           'first.steps', 'second.steps'), 'unknown editor recipe')
     check(re.fullmatch('[a-zA-Z0-9_-]+', tag), 'bad run name')
     run = work / 'runs' / tag
     check(run.resolve() == run and not run.exists(), 'need fresh run directory')
@@ -83,6 +84,15 @@ def main(tag, recipe):
               'missing input map')
         if layer == 'base':
             check(not any(n.startswith('v2_qc_portal_shared') for n in outputs), 'already generated')
+    if recipe.stem not in ('create', 'generate', 'reopen'):
+        check('v2_bellicourt_00.ted' in outputs, 'missing W5 copy')
+        for line in recipe.read_text().splitlines():
+            if line.startswith('type V2_BELLICOURT_00_'):
+                target = line.split()[1].lower()
+                if target.endswith('.sob'):
+                    check(all(target[:-3] + ext in outputs for ext in ('sob', 'gpd', 'cpd')), 'missing W5 layer')
+                else:
+                    check(not any(p.startswith(target + '.') for p in outputs), 'keep previous W5 layer')
     args.extend(['--bind', str(run), '/evidence', '--ro-bind', str(root/'tools/editor/drive.py'), '/drive.py'])
     env = dict(PATH='/usr/bin:/bin', HOME='/home', USER='tali', LANG='C.UTF-8', DISPLAY=':93',
                XDG_RUNTIME_DIR='/run/xdg', STEAM_COMPAT_DATA_PATH='/prefix', STEAM_COMPAT_CLIENT_INSTALL_PATH='/steam',

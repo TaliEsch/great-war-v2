@@ -10,10 +10,12 @@ start = time.monotonic()
 if not (os.environ.get('DISPLAY') == ':93' and Path('/drive.py').samefile(__file__) and
         os.getppid() == 1 and not Path('/tmp/.X11-unix').exists() and os.getcwd() == '/game'):
     raise SystemExit('not in editor sandbox')
-signal.alarm(120)
+tall = Path('/evidence/steps').read_text().startswith('tall\n')
+signal.alarm(240 if tall else 120)
 Path('/run/xdg').chmod(0o700)
 Path('/home/Documents').mkdir(exist_ok=True)
-x = sp.Popen(['/x/usr/bin/Xvfb', ':93', '-screen', '0', '1600x1050x24', '-nolisten', 'tcp', '-noreset'])
+screen = '1600x1600x24' if tall else '1600x1050x24'
+x = sp.Popen(['/x/usr/bin/Xvfb', ':93', '-screen', '0', screen, '-nolisten', 'tcp', '-noreset'])
 for _ in range(50):
     if Path('/tmp/.X11-unix/X93').is_socket():
         break
@@ -42,6 +44,8 @@ with (folder/'steps').open() as f:
             continue
         op, *a = line.strip().split()
         print(round(time.monotonic()-start, 2), line.strip(), flush=True)
+        if op == 'tall':
+            continue
         if op == 'end':
             break
         if op == 'wait':
@@ -53,8 +57,31 @@ with (folder/'steps').open() as f:
             snap(name)
             if (' '.join(title)) not in (folder/(name+'.txt')).read_text():
                 raise SystemExit('wrong window at ' + name)
+        elif op == 'dialog':
+            # Wine can miss a modal click while rebuilding the region list.
+            # Require an actual named window before sending any text.
+            title = '"' + ' '.join(a[2:]) + '"'
+            for attempt in range(8):
+                tree = sp.check_output(['xwininfo', '-root', '-tree'], text=True, timeout=5)
+                if title in tree:
+                    time.sleep(.6)
+                    break
+                if attempt % 2 == 0:
+                    do('mousemove', *a[:2], 'sleep', '.2', 'click', '1')
+                time.sleep(1.4)
+            else:
+                snap('timeout')
+                raise SystemExit('missing dialog ' + title)
         elif op == 'click':
             do('mousemove', *a, 'sleep', '0.12', 'click', '1')
+        elif op == 'move':
+            do('mousemove', *a)
+        elif op == 'wheel':
+            do('click', '--repeat', a[0], '--delay', '85', a[1])
+        elif op == 'box':
+            do('mousemove', *a[:2], 'sleep', '.8', 'keydown', 'Control_L', 'sleep', '.6',
+               'mousedown', '1', 'sleep', '.75', 'mousemove', *a[2:], 'sleep', '.95',
+               'mouseup', '1', 'sleep', '.6', 'keyup', 'Control_L')
         elif op == 'type':
             do('type', '--delay', '25', '--', ' '.join(a))
         elif op == 'key':
