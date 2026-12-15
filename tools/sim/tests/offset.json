@@ -1,0 +1,4 @@
+{"version":1,"units":"fixture cost","objectives":[
+  {"id":"P","allied_cost":6,"central_cost":1},
+  {"id":"Q","allied_cost":null,"central_cost":1}
+]}
