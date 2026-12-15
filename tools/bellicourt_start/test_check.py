@@ -60,8 +60,10 @@ def fixture(cp):
 class Starts(unittest.TestCase):
     def test_roles(self):
         left, right = fixture(False), fixture(True)
+
         def verify(root, name=CP):
             c.start(root, name, 250, ((0,), (0,)))
+
         with patch.object(c, 'SIGNATURES', c.signatures(left)):
             verify(left, ALLY)
             verify(right)
@@ -90,6 +92,35 @@ class Starts(unittest.TestCase):
                 verify(right)
         with self.assertRaises(ValueError):  # production gate rejects even the well-placed toy
             verify(left, ALLY)
+
+    def test_ctrl_ground(self):
+        ctrl = ET.Element('Test')
+        for cp, idx in [(True, 3), (False, 5)]:
+            obj = fixture(cp)[4][0]
+            obj.find(f'.//MicroChunk[@Name="{c.GAME}OBJECT_{c.EDITOR}"]/*').text = str(idx)
+            obj.find(f'.//MicroChunk[@Name="{c.OFFSET}"]/*').text = '0.010000'
+            ctrl.append(obj)
+        self.assertEqual(c.ground(ET.tostring(ctrl)), {3: 249.99, 5: 249.99})
+        del ctrl[1]
+        with self.assertRaises(ValueError):
+            c.ground(ET.tostring(ctrl))
+
+    def test_historical_states(self):
+        xml = c.read(c.PRIVATE/'ModTools/src/xml/Instances.xml')
+        self.assertEqual(c.stage.digest(xml), '78a3b6f3da2a713d2c16c84a1c3b047e3f4f25a1b753c6c67f4250b3bd73aa57')
+        root = ET.fromstring(xml)
+        proposal = c.settings(c.read(c.HERE/'states.xml'))
+        for name in ['1916_Battle_Somme', '1918_Battle_Cantigny']:
+            historical = root.find(f'Instance[@Name="FAR_HSTY_{name}"]')
+            self.assertEqual(historical.get('Variant'), c.stage.BASE)
+            states = historical.find(proposal.tag)
+            for entry in proposal:
+                faction = entry.findtext('key')
+                active = states.findall(f'entry[key="{faction}"]/value/entry')
+                required = {v.text for v in entry.find('value')}
+                if '1918' in name:
+                    required.discard('British')  # French seat in this one
+                self.assertTrue(required <= {v.text.strip() for v in active})
 
     def test_joins(self):
         base = c.expected(False)
@@ -126,10 +157,10 @@ class Starts(unittest.TestCase):
             (folder/ALLY).unlink()
             with self.assertRaises(ValueError):
                 c.candidate(folder)
-            with patch('tools.bellicourt_start.check.os.stat', return_value=os.stat_result(
-                    (0o100600, 0, 0, 2, os.getuid(), 0, 4, 0, 0, 0))):
-                with self.assertRaises(ValueError):
-                    c.read_at(None, 'mock-hardlink')
+            for mode, links in [(0o100600, 2), (0o120777, 1)]:
+                info = os.stat_result((mode, 0, 0, links, os.getuid(), 0, 4, 0, 0, 0))
+                with patch.object(c.os, 'stat', return_value=info), self.assertRaises(ValueError):
+                    c.read_at(None, 'mock-link')
             with self.assertRaises(ValueError):
                 c.stage.snapshot(folder)
 

@@ -28,7 +28,7 @@ local function run(mode)
     local phase, recorded, scan, requested, notified, nearest, nilSignal
     local function blank() return {} end
     game.Create_ObjectSet = blank
-    function game.Get_Players(set) sets[set] = {ai,human} end
+    function game.Get_Players(set) sets[set] = mode=='extra' and {ai,human,{}} or {ai,human} end
     function game.ObjectSet_Values(set)
         local n = 0
         return function() n=n+1; return sets[set][n] end
@@ -155,7 +155,7 @@ local function run(mode)
     local ctx = {stage='after_default_before_initialize', fresh=true, ai=ai, human=human, game=game}
     local bad = {
         early=function() ctx.stage='before_default' end, reload=function() ctx.fresh=false end,
-        layout=function() ctx.layout={} end, foreign=noop, swapped=function() ai.team=0 end,
+        layout=function() ctx.layout={} end, foreign=noop, extra=noop, swapped=function() ai.team=0 end,
         duplicate=function() roles[6]=shallow(own) end, missing=function() roles[5]=nil end,
         stale=function() byName[enemy.name]={id=100} end, invalid=function() own.invalid=true end,
         wrong_side=function() roles[3].owner=human end, capture=function() roles[4].capture=1 end,
@@ -173,6 +173,7 @@ local function run(mode)
            and proposal.DisableOffense and proposal.Allocations.PhaseResources.PREBATTLE==5)
     assert(#proposal.AttackTargets.Targets==3 and proposal.AttackTargets.HQTrench==enemy.name)
     for i=1,3 do assert(proposal.AttackTargets.Targets[i]==roles[i+2].name) end
+    if mode=='omitted' then proposal.AttackTargets.Targets[3]=nil end
     if mode=='return_only' then env.LoadGameplayData('test.return_only')
     elseif mode~='baseline' and mode~='late' then env.LoadGameplayData('test.proposal') end
     if mode=='lost_after_check' then roles[5].invalid=true end
@@ -191,7 +192,9 @@ local function run(mode)
         end
         return
     end
-    if mode=='lost_after_check' then assert(not signals[roles[5]]); return end
+    if mode=='lost_after_check' or mode=='omitted' then
+        assert(not signals[roles[5]] and #gd.EnemyControlPoints==2); return
+    end
     assert(gd==proposal and not stock.Managers and #stock.AttackTargets.Targets==6)
     assert(gd.MyHQTrench==own and gd.AttackTargets.HQTrench==enemy and o.RallyObject==own and d.SpawnTarget==own)
     assert(scan[1]==own.px and scan[2]==own.py and not nilSignal and #lookups==6)
@@ -218,9 +221,9 @@ local function run(mode)
         assert(mode=='endpoint' and requested and notified and available[unit]==2 and #result==1)
     end
 end
-for _,mode in ipairs({'baseline','return_only','late','early','reload','layout','foreign','swapped',
+for _,mode in ipairs({'baseline','return_only','late','early','reload','layout','foreign','extra','swapped',
     'duplicate','missing','stale','invalid','wrong_side','capture','moved','alias','active',
-    'lost_after_check','setup','full','empty','impassable','cost','endpoint'}) do
+    'lost_after_check','omitted','setup','full','empty','impassable','cost','endpoint'}) do
     local ok, why = xpcall(function() run(mode) end,debug.traceback)
     assert(ok,mode..': '..tostring(why))
 end

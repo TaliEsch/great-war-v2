@@ -16,6 +16,14 @@ return function(ctx, stock, allied)
     assert(ctx.stage == 'after_default_before_initialize' and ctx.fresh == true and not ctx.layout,
            'ordering')
     assert(g.Get_Instance_Name() == 'V2_BELLICOURT_PROBE' and g.Get_Is_Campaign() == false, 'instance')
+    local players, count = g.Create_ObjectSet(), 0
+    g.Get_Players(players)
+    local seen = {}
+    for p in g.ObjectSet_Values(players) do
+        assert((p == ai or p == human) and not seen[p], 'unexpected player')
+        seen[p], count = true, count+1
+    end
+    assert(count == 2, 'player count')
     assert(g.Get_Player_Faction(ai) == 'Faction1' and g.Is_Player_Human(ai) == false
        and g.Get_Player_Team_ID(ai) == 1 and g.Get_Player_Faction(human) == 'Faction2'
        and g.Is_Player_Human(human) and g.Get_Player_Team_ID(human) == 0, 'seat')
