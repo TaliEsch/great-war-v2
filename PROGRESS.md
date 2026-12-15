@@ -129,3 +129,7 @@ Owner trial target 21 December evening; deadline 22 December 2026. **Game-verifi
 ### 23:37 GMT · Preview 0.3
 
 * [Private archive, location, digest and limits](docs/tests/lead.md#2337-gmt--updated-private-preview-03). Updated the guide. Both selector references have stock terrain and preview names. Shared coordinates are not evidence for native selection. No player data or runtime. Next: compare the simulator's `unresolved_41` boundary to the actual Lua callbacks, without changing scoring.
+
+### 23:44 GMT · Stock 41% gap confirmed in Lua
+
+* [176 paired endings](docs/tests/lead.md#2344-gmt--score-gap-at-expiry). A floored difference of 41 skips both win and draw in stock and V2; explicit retry does not resolve it. True even for 41.5%. No engine verdict or scoring change. Corrected the code study and guide. Next: repackage the guide and check whether the required isolated Douaumont position has a stock layout precedent. No launches; W9/12/13 with Claude.

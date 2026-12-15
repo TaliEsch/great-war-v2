@@ -8,7 +8,7 @@
 6. [x] Lead: D2 Cambrai offline, D4 [stock dispatch trace](docs/tests/lead.md#d4--champagne-dispatch-reconstruction-stock-only) and [AI draft](docs/designs/champagne.md).
 7. [x] Claude: [ten independent D4 reviews](docs/egm/goldfish/champagne/draft-round.md). Lead: consolidate, trace, resolve and obtain approval before any AI edit. Keep the optional historical entry separate until both timing and player-decision gates hold. D3 and worker integration do not depend on D4.
 8. [x] Lead: review and merge W1–3, [combined offline analysis](docs/tests/integration-01.md), preserve W3 clean relief, attempt authorised developer and standalone local launch. Menu, observation capture and calibration part of #4 remain open.
-9. [ ] Claude dispatch [W4](workers/W4.md) multi-point balance and calibration, [W5](workers/W5.md) Bellicourt playable layers then Cambrai terrain, [W6](workers/W6.md) fort evidence and feasibility. Lead retains D3 registration and Lua, private runtime, approval gates and assembly.
+9. [x] Claude dispatch [W4](workers/W4.md) multi-point balance and calibration, [W5](workers/W5.md) Bellicourt playable layers then Cambrai terrain, [W6](workers/W6.md) fort evidence and feasibility. Lead retains D3 registration and Lua, private runtime, approval gates and assembly.
 10. [x] Lead: D4-AUTO approved [resolved design](docs/designs/champagne.md). [Stock timing screen](docs/tests/lead.md#d4-auto--exhaustive-stock-scheduler-screen-2106-gmt) and contract checks implemented.
 11. [ ] D4 blocked: require observed stock opportunity, then unchanged registration and separate progress before timing variant. No D4 activation on the strength of scheduler sensitivity alone.
 12. [x] Lead: [D3 conditional relief](docs/designs/quentin-duty.md), restricted Lua implementation, exhaustive two-seat oracle. Retired; archived test fixture only.
@@ -29,4 +29,5 @@
 27. [x] D1/D2 paired start from `Main` in the extracted preview, including both template decisions and refusal control. Not native placement or a resolution of #4.
 28. [x] F1b [grid and endpoint checks](docs/tests/douaumont-fit.md#f1b--centre-alignment-and-the-one-change-rule--15-dec-2326-gmt). Any further claim needs an authorised placement comparison; no change to #16 or #4.
 29. [x] D5: [raw display contract](docs/designs/belleau.md#d5-follow-up--visible-count-and-clock-15-dec-2331-gmt), stock paired RPC checks and official skirmish registration preflight. No menu claim.
-30. [ ] Compare W1's skirmish-gap classification to the actual Lua callback at expiry. Record any stock nonresolution as a limit, not an invitation to change score or force a win.
+30. [x] Compare W1's skirmish-gap classification to the actual Lua callback at expiry. Record any stock nonresolution as a limit, not an invitation to change score or force a win.
+31. [ ] Check for isolated stock position precedents across skirmish template roles before requesting a placement comparison; no field authoring or live launch. Refresh the offline archive with the score-gap warning.

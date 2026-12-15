@@ -63,7 +63,7 @@ local function timer_queue(host, modules)
     end
 end
 
-local function fixture(source,load,field,seat,alliedNorth,seed,control,omit,reply)
+local function fixture(source,load,field,seat,alliedNorth,seed,control,omit,reply,probe)
     local stock='FAR_20x22_MAP_03'
     local job=control and stock or field
     local base=field=='V2_BELLEAU' and 'FAR_20X22_MAP_04' or 'FAR_20X22_MAP_05'
@@ -249,6 +249,30 @@ local function fixture(source,load,field,seat,alliedNorth,seed,control,omit,repl
     assert((original==g.Misc)==control)
     assert(original.ListBoxText_Set_Text==modules['Design.Misc'].ListBoxText_Set_Text)
     assert(original.ListBoxText_Add_Text==modules['Design.Misc'].ListBoxText_Add_Text)
+    -- Record which condition, if any, the shipped validator accepts. The
+    -- common team scale of +1 alone cannot distinguish minor/ordinary/major.
+    local validate,band,checks=g.ObjectiveValidateTool,nil,0
+    function g.ObjectiveValidateTool(data)
+        checks=checks+1
+        local result=validate(data)
+        if result then
+            assert(not band)
+            local gap=data.playerinfoA.PlayerVictoryTracker.DIFFPERCNT
+            assert(gap==data.playerinfoB.PlayerVictoryTracker.DIFFPERCNT)
+            if gap<data.force_stalemate then band='stalemate'
+            else
+                for key,v in pairs(g.VictoryConditions.SKIRMISH) do
+                    if data.victoryconditions==v then
+                        local prefix=scores[seat]>scores[enemy] and 'attacker_' or 'defender_'
+                        band=prefix..assert(({GREATVICTORY='great',MAJORVICTORY='major',
+                            VICTORY='standard',MINORVICTORY='minor'})[key])
+                    end
+                end
+            end
+            assert(band)
+        end
+        return result
+    end
     local m=g.MapData
     g.Main()
     assert(signals.GamePhaseStarted==g.GamePhaseStarted_Handler)
@@ -320,14 +344,13 @@ local function fixture(source,load,field,seat,alliedNorth,seed,control,omit,repl
     send(enemy,1,'Captured'); assert(advance(1)==3 and bonus()==final)
     local after=snapshot()
     assert(#countTrace==6 and countTrace[1]:find('6/3$') and countTrace[6]:find('6/2$'))
+    scores[seat],scores[enemy]=probe.a,probe.b
     if reply=='accept' then
         -- Recapture our lost point and take both enemy points plus command.
-        scores[seat]=400
         send(seat,1,'Captured'); send(enemy,1,'Captured'); send(enemy,2,'Captured'); send(enemy,0,'Captured')
         assert(#countTrace==11 and countTrace[11]:find('6/6TEXT_NAME_MISSIONS_OBJ_LABEL_01$'))
         assert(#outcome==0); advance(0)
     elseif reply=='decline' then
-        scores[enemy]=200
         send(seat,2,'Attacking'); assert(g.Is_Timer_Paused(m.MainTimer))
         signals.ServerTacticalStrategicScriptEvent{ScriptString='HARDCHOICE_AI_CEASE_FIRE_00_Choice_02_Continue'}
         assert(#outcome==0); advance(0)
@@ -339,17 +362,32 @@ local function fixture(source,load,field,seat,alliedNorth,seed,control,omit,repl
     assert(not g.Phase01_ObjectiveObjects.MainObjective.continue_faketimer)
     assert(rows[ids[3]].value:find('00:00TEXT_NAME_MISSIONS_OBJ_LABEL_01$') and bonus()==final)
     local winner,loser=seat,enemy
-    if reply=='decline' then winner,loser=enemy,seat end
-    local scale=({accept=2,decline=1,refuse=0})[reply]
+    if scores[enemy]>scores[seat] then winner,loser=enemy,seat end
     local override=({decline=6,refuse=3})[reply]
-    assert(#outcome==4 and outcome[1]=='scale:'..winner..':'..(override or scale),reply..' '..table.concat(outcome,','))
-    assert(outcome[2]=='scale:'..loser..':'..(override or 0-scale))
-    assert(outcome[3]=='win:'..(winner-1)..':'..scale and outcome[4]=='loss:'..(loser-1)..':'..(0-scale))
+    assert(checks>=1 and checks<=4)
+    if probe.expected=='unresolved_41' then
+        assert(m.SideAInfo.PlayerVictoryTracker.DIFFPERCNT==41 and not band and #outcome==0)
+        -- Equality falls through (nil, not false); no second condition is consulted.
+        assert(checks==1)
+        signals.ServerTacticalStrategicScriptEvent{ScriptString='SKIRMISH_MISSION_RESOLVE_Continue'}
+        assert(checks==2 and not band and #outcome==0)
+    else
+        assert(band==probe.expected,tostring(band)..' vs '..probe.expected)
+        local scale=band=='stalemate' and 0 or band:match('_great$') and 2 or 1
+        assert(#outcome==4 and outcome[1]=='scale:'..winner..':'..(override or scale),reply..' '..table.concat(outcome,','))
+        assert(outcome[2]=='scale:'..loser..':'..(override or 0-scale))
+        assert(outcome[3]=='win:'..(winner-1)..':'..scale and outcome[4]=='loss:'..(loser-1)..':'..(0-scale))
+    end
     return table.concat({template,table.concat(attempts,';'),before,after,table.concat(countTrace,','),
         table.concat(clockTrace,','),table.concat(outcome,',')},'|'),g.what_ai_template
 end
 
 return function(source,load)
+    local probes={}
+    for a,b,expected in FIELD_BANDS:gmatch('(%d+) (%d+) ([%w_]+)') do
+        probes[#probes+1]={a=tonumber(a),b=tonumber(b),expected=expected}
+    end
+    assert(#probes==24)
     local seeds={}
     for n=1,100 do
         math.randomseed(n)
@@ -357,16 +395,28 @@ return function(source,load)
         seeds[choice]=n
         if seeds[0] and seeds[1] and seeds[2] then break end
     end
+    local total,unresolved=0,0
     for seat=1,2 do
         for _,field in ipairs({'V2_BELLEAU','V2_CAMBRAI'}) do
+            local function pair(north,choice,reply,probe)
+                local seed=assert(seeds[choice])
+                local reference,selected=fixture(source,load,field,seat,north,seed,true,nil,reply,probe)
+                assert(selected==choice)
+                assert(fixture(source,load,field,seat,north,seed,false,nil,reply,probe)==reference)
+                total=total+1
+                if probe.expected=='unresolved_41' then unresolved=unresolved+1 end
+            end
             for _,north in ipairs({false,true}) do
                 for choice=0,2 do
-                    local seed=assert(seeds[choice])
-                    for _,reply in ipairs({'accept','decline','refuse'}) do
-                        local reference,selected=fixture(source,load,field,seat,north,seed,true,nil,reply)
-                        assert(selected==choice)
-                        assert(fixture(source,load,field,seat,north,seed,false,nil,reply)==reference)
-                    end
+                    pair(north,choice,'accept',{a=400,b=100,expected='attacker_great'})
+                    pair(north,choice,'decline',{a=100,b=200,expected='defender_standard'})
+                end
+            end
+            for i,probe in ipairs(probes) do
+                pair(i%2==0,i%3,'refuse',probe)
+                if probe.expected=='unresolved_41' then
+                    pair(i%2==0,i%3,'accept',probe)
+                    pair(i%2==0,i%3,'decline',probe)
                 end
             end
             for _,omit in ipairs({'V2_Field','FAR_20x22_MAP_03'}) do
@@ -374,5 +424,6 @@ return function(source,load)
             end
         end
     end
-    print('Stock/V2 paired startup, template, capture, HUD, timer and resolution traces: 72 pairs; missing imports: 8')
+    assert(total==176 and unresolved==48)
+    print('Paired startup, template, capture, HUD, timer, settlement: 176 pairs; unresolved 41: 48; missing imports: 8')
 end

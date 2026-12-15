@@ -127,6 +127,17 @@ for key, terrain, period in [('BELLEAU', '04', '_1917'), ('CAMBRAI', '05', '_191
 # a tabular subset of checked values to the harness; never eval JSON as Lua.
 sys.path.insert(0, str(Path.cwd()))
 from tools.sim.objectives import score
+from tools.sim.settlement import field_band
+
+# Pair W1's diagnostic with actual expiry (first argument = human here,
+# not a claim that the human is always the attacker). Cover both directions.
+bounds = [(0, 0), (100, 100)]
+for n in (40, 41, 42, 60, 61, 80, 81, 100, 101, 200):
+    bounds.extend([(200+n, 200-n), (200-n, 200+n)])
+bounds.extend([(483, 317), (317, 483)])  # 41.5 also floors to 41
+assert len(bounds) == 24
+bands = '\n'.join(f'{a} {b} {field_band(a,b)}' for a,b in bounds)
+
 cases = json.loads(Path('tools/sim/tests/ownership.json').read_text())
 assert cases['origin'] == 'invented-callbacks'
 assert cases['initial'] == dict(H='us', J='us', X='them', Y='them', N='neutral', Q='hq')
@@ -151,6 +162,8 @@ try:
     lib.lua_setfield(vm, -10002, b'V2_SCRIPTS')
     lib.lua_pushstring(vm, '\n'.join(traces).encode('ascii'))
     lib.lua_setfield(vm, -10002, b'PAIRED_TRACES')
+    lib.lua_pushstring(vm, bands.encode('ascii'))
+    lib.lua_setfield(vm, -10002, b'FIELD_BANDS')
     lib.lua_pushstring(vm, d4.encode('ascii'))
     lib.lua_setfield(vm, -10002, b'D4_MODE')  # Lua 5.1 LUA_GLOBALSINDEX
     if lib.luaL_loadfile(vm, b'tools/lua/replay.lua') or lib.lua_pcall(vm, 0, 0, 0):

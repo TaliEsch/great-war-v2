@@ -37,6 +37,7 @@ HQs and points neutral at battle start don't count. The bonus uses its **own** g
 ## Known issues and rollback
 
 * Discovery, field selection, HUD fit, timer behaviour at exact ties, actual starts, AI pressure and balance remain unverified in game. English only, including fallback columns. No saved-game, campaign, multiplayer or other-mod compatibility claim.
+* A stock end-of-battle script can reach 00:00 without sending a result when the tracked score difference is 41% after rounding down (for example, 241 vs 159). V2 preserves this behaviour. Whether the game closes the match another way is unknown. If the clock stops without a result, record both scores if visible and end the isolated test; don’t assume a win or a draw.
 * “Bonus unavailable” means the starting ownership or teams did not meet the rule. Cambrai requires at least two home and one opposing point. Do not treat this as a loss or continue the test as if the bonus were working.
 * For a failure, note the build revision, entry, seat, phase, text and time. Check only the isolated copy's `Log/Mod_Log_0.txt` and `Log/Mod_Log_Client0.txt` if present. Keep evidence private. No Bellicourt, Douaumont, Champagne changes or editor outputs belong in this package.
 * Disable The Great War V2 in the test Mod Manager, close the game and move **only the test `V2/` folder** out of Mods. If the manager cannot open, close the game first and remove that same disposable copy. Recheck the clean baseline and absence of both entries before reusing the test environment. Never override a save/mod mismatch.
