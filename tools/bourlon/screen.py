@@ -14,7 +14,7 @@ from .field import D, ROOT, SEATS, height, layout, masks, relief
 
 # Reversible planar fan per cell. Shared diagonals actually meet at the hub.
 XS = [-10400,-7600,-5200,-2440,0,2320,4640,7520,10400]
-YS = [-13600,-8560,-5480,-2000,0,2000,5480,8560,13600]
+YS = [-13600,-8560,-5480,-2800,0,2800,5480,8560,13600]
 CASES = dict(plain={}, costly=dict(factor=2), porous=dict(porous=True),
              dense=dict(porous=True, factor=3), inset=dict(inset=520),
              fixed=dict(fixed=True), west=dict(cut='west'), crest=dict(cut='crest'),
@@ -24,9 +24,9 @@ HELD = dict(cut='crest', fixed=True, factor=2)
 PAIRS = [['A','X'],['B','Y']]
 
 
-def mesh(inset):
+def mesh(inset, shift):
     xy, links, starts = {}, [], {}
-    claims = {(-5200,-2000):'A',(4640,-2000):'B',(-5200,2000):'X',(4640,2000):'Y'}
+    claims = {(-5200,-2800):'A',(4640,-2800):'B',(-5200,2800):'X',(4640,2800):'Y'}
     exits = {(u,v):'e'+str(i) for i,(_,x,y,u,v) in enumerate(D['exits'])}
     grid = {}
     for j,y in enumerate(YS):
@@ -47,7 +47,8 @@ def mesh(inset):
             if i and j:
                 hub = f'h{i}{j}'
                 corners = [grid[a,b] for a,b in product((i-1,i),(j-1,j))]
-                xy[hub] = tuple(round(sum(q)/4) for q in zip(*(xy[n] for n in corners)))
+                xy[hub] = tuple(round(sum(q)/4)+shift*sign for q,sign in
+                                zip(zip(*(xy[n] for n in corners)),(1,-1)))
                 links.extend((n,hub) for n in corners)
     require(len(starts) == 10 and len(xy) == len(set(xy.values())), 'mesh')
     return xy, links, starts
@@ -68,9 +69,9 @@ def surface(variant, porous):
     return wood,blocked
 
 
-def graph(z, variant, *, cut=None, inset=0, fixed=False, factor=1, porous=False):
+def graph(z, variant, *, cut=None, inset=0, fixed=False, factor=1, porous=False, shift=0):
     wood, blocked = surface(variant, porous)
-    xy, links, starts = mesh(inset)
+    xy, links, starts = mesh(inset,shift)
     edges, used = [], set()
     for a,b in links:
         x,y,r,c = samples(xy[a],xy[b])
@@ -99,7 +100,7 @@ def graph(z, variant, *, cut=None, inset=0, fixed=False, factor=1, porous=False)
                 provenance=dict(geometry='W12 design mesh, north +Y, proposed inboard exits',
                                 height='W5 shifted original raster, nearest 40, -570..540'),
                 notes=f'Synthetic infantry corridors only. cut={cut}, inset={inset}, fixed={fixed}, '
-                      f'wood={factor}, porous={porous}. Unknown live access, no combat layers.',
+                      f'wood={factor}, porous={porous}, hub shift={shift}. Unknown live access, no combat layers.',
                 nodes=nodes,edges=edges)
 
 
@@ -142,7 +143,28 @@ def probe(g):
             start = 'g'+str(col)+('2' if seat == 'allied' else '6')
             costs = shortest(adj,[start])[0]
             moves[start] = {k:round(costs[k]) for k in 'ABXY'}
+    summary['response'] = responses(summary['moves'])
     return literal,paired,summary
+
+
+def responses(moves):
+    # No loss -> hold qualifies, both lost -> exchanging alone never qualifies.
+    # With exactly one home lost, compare two possible orders by travel only.
+    out = {}
+    for seat,home in SEATS.items():
+        away = 'XY' if seat == 'allied' else 'AB'
+        out[seat] = {}
+        for allowance in (7000,9000,12000):
+            cases = {}
+            for start, costs in moves[seat].items():
+                other = min(away, key=costs.get)
+                for k in home:
+                    recover = costs[k] <= allowance and verdict(2,0)
+                    replace = costs[other] <= allowance and verdict(1,1)
+                    cases[start+'-'+k] = ('both' if recover and replace else 'restore' if recover
+                                           else 'trade' if replace else 'neither')
+            out[seat][allowance] = cases
+    return out
 
 
 def directory(tag):

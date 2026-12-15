@@ -81,6 +81,8 @@ def layout(d, z, blocked):
     for k, (label, x, y) in d['claims'].items():
         require(label == D['claims'][k][0], 'claim role')
         pad(k, k, (x,y), 800)
+    for a,b in combinations(d['claims'], 2):
+        require(max(abs(x-y) for x,y in zip(points[a],points[b])) > 5200, 'tracking spacing')
     require([e[0] for e in d['exits']] == list('SSSNNNABXY'), 'magnet roles')
     for i, (zone,x,y,u,v) in enumerate(d['exits']):
         flag = (x,y)
@@ -88,6 +90,9 @@ def layout(d, z, blocked):
             require(clearance(p, playable) >= 400 and clearance(p, interior) <= -400 and
                     clearance(p, d['regions'][zone][1:]) >= 400, 'band')
         require((x == u) != (y == v) and 1200 <= dist(flag,(u,v)) <= 1600, 'offset')
+        (l,t),(r,b) = box((min(x,u)-400,min(y,v)-400,max(x,u)+400,max(y,v)+400))
+        require(not blocked[t:b+1,l:r+1].any(), 'exit obstruction')
+        require(LOW+int(z[t:b+1,l:r+1].min())*(HIGH-LOW)/255 > 0, 'wet exit')
         pad('e'+str(i), zone, (u,v), 400)
         points['m'+str(i)], pads['m'+str(i)] = flag, 400
     for a,b in combinations(points, 2):
