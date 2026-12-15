@@ -39,7 +39,7 @@ for _,list in ipairs({events.StrategicEventsShared, events.StrategicEventsFactio
     for id, record in pairs(list) do events.StrategicEventsList[id]=record end
 end
 local p,s,c = countPools(6,0)
-assert(p+s+c>0)
+assert(p==2 and s==16 and c==1)
 print('Shipped event list, initial active flags at turn 6 (no progression):',p,s,c)
 local function entry(kind)
     return {active=true,startTurn=3,endTurn=6,eventType=kind,targetRegion=4,requiredRegions={2}}
@@ -54,15 +54,16 @@ events.ConqueredRegions[4]=true
 p,s,c=countPools(6,0); assert(p==0 and s==0 and c==1)
 
 local cases = 0
-local function run(human, empty)
+local function run(human, empty, cambrai)
     local g = sandbox()
     local enemy, callbacks = 1-human, 0
     local owners = {a=enemy,b=enemy,home=human,hq=enemy,neutral=2}
+    if cambrai then owners.extra=human end
     if empty then owners.a, owners.b=nil,nil end
     local ids = {CAPTURE_POINT_GERMAN_01_000='a', CAPTURE_POINT_GERMAN_02_000='b',
         CAPTURE_POINT_ALLIED_01_000='home',CAPTURE_POINT_ALLIED_02_000='neutral',
-        GERMAN_COMMAND_TRNCH='hq'}
-    function g.Get_Instance_Name() return 'V2_BELLEAU' end
+        CAPTURE_POINT_ALLIED_03_000='extra',GERMAN_COMMAND_TRNCH='hq'}
+    function g.Get_Instance_Name() return cambrai and 'V2_CAMBRAI' or 'V2_BELLEAU' end
     function g.Get_Object_By_Name(name) return owners[ids[name]] and ids[name] end
     function g.Get_Capture_Point_Owning_Team(ref) return owners[ref] end
     local running, row, nextID = false,nil,0
@@ -96,6 +97,10 @@ local function run(human, empty)
     end
     local function forward() callbacks=callbacks+1 end
     function g.require(name)
+        if name=='MapScripts.V2_Field' then return load(mod .. 'V2_Field.lua',g) end
+        if name=='TrenchTemplates.INSTANCE_TRENCH_LIST' then
+            return load(source .. 'lua/TrenchTemplates/INSTANCE_TRENCH_LIST.lua',g)
+        end
         assert(name=='MapScripts.FAR_20x22_MAP_03')
         load(maps .. 'FAR_20x22_MAP_03.lua', g)
         -- Execute stock text setup. Substitute callbacks that require simulation objects.
@@ -118,10 +123,26 @@ local function run(human, empty)
         g.MapData.SideAInfo={TeamRef=human,CPoints={CPointsOwned=1,CPointsMax=3}}
         g.MapData.SideBInfo={TeamRef=enemy}
     end
-    load(mod .. 'V2_BELLEAU.lua',g)
-    assert(g.InstanceInfo.GetBaseInstance()=='FAR_20X22_MAP_04')
+    load(mod .. g.Get_Instance_Name() .. '.lua',g)
+    local base = cambrai and 'FAR_20X22_MAP_05' or 'FAR_20X22_MAP_04'
+    assert(g.InstanceInfo.GetBaseInstance()==base .. (cambrai and '_1918' or '_1917'))
+    assert(g.InstanceInfo.GetTxtTagInstance()=='TEXT_' .. g.Get_Instance_Name())
+    function g.Get_Is_Campaign() return false end
+    function g.GetTime() return 456 end
+    local damage
+    function g.DestroyPropsForDamagedStates(_,year) damage=year end
+    g.FillTrenchDataByInstance()
+    assert(damage==1918 and g.MapData.InstanceName==base)
+    for n=0,2 do
+        assert(g.SelectTrenchTemplatesForInstance('TrenchTemplates.INSTANCE_TRENCH_LIST',n))
+        for _, key in ipairs({'North','South','NorthPlayer','SouthPlayer'}) do
+            local name=g.MapData['TrenchData' .. key]
+            assert(name:upper():find(base))
+            assert(io.open(source .. 'lua/' .. name:gsub('%.','/') .. '.lua')):close()
+        end
+    end
     g.SetObjectiveText()
-    assert(nextID==3 and not g.hidden and g.timerHidden and row:match('take'))
+    assert(nextID==3 and not g.hidden and g.timerHidden and row:match(cambrai and 'match starting' or 'take'))
     local function send(f, data)
         local n=callbacks; f(data); assert(callbacks==n+1)
     end
@@ -136,6 +157,26 @@ local function run(human, empty)
     if empty then assert(row:match('unavailable') and not running); return end
     send(g.GamePhaseStarted_Handler,{PhaseName='GAME_PHASE_TACTICAL_BATTLE'})
     take('hq',human); take('neutral',human); take('home',enemy); take('home',human); tick(90)
+    if cambrai then
+        assert(row:match('90s') and row:match('Total 2/2'))
+        return function(mode)
+            take('extra',enemy); tick(89.875); assert(row:match('Total 1/2'))
+            if mode=='recover' then take('extra',human)
+            elseif mode=='trade' then take('a',human); take('a',human)
+            elseif mode=='displaced' then
+                take('a',human); take('b',human); take('home',enemy)
+                assert(row:match('Regain home'))
+            elseif mode=='early' then event('HARDCHOICE_AI_SURRENDER_00_Choice_02_Continue')
+            elseif mode=='short' then take('b',human); take('b',enemy)
+            else error('unknown case') end
+            tick(0.125); assert(not running)
+            local expected={recover='home line intact',trade='loss offset',displaced='no home',
+                            early='unassessed',short='too few'}
+            take('extra',human); send(g.MainObjectiveTimerComplete)
+            assert(row:match(expected[mode]),row)
+            cases=cases+1
+        end
+    end
     assert(row:match('take'))
     tick(0.25); take('a',human); tick(59.875); assert(row:match('59/60'))
     take('a',enemy); take('a',human); tick(1); assert(row:match('0/60'))
@@ -154,9 +195,13 @@ local function run(human, empty)
 end
 for human=0,1 do
     run(human,true)
+    run(human,true,true)
+    for _,mode in ipairs({'recover','trade','displaced','early','short'}) do
+        run(human,false,true)(mode)
+    end
     for _,mode in ipairs({'expire','retain','SKIRMISH_MISSION_RESOLVE_Continue',
         'HARDCHOICE_AI_SURRENDER_00_Choice_02_Continue','HARDCHOICE_AI_CEASE_FIRE_00_Choice_02_Continue'}) do
         run(human,false)(mode)
     end
 end
-print(jit.version, 'objective traces:', cases+2, 'CPU seconds:', os.clock()-start)
+print(jit.version, 'objective traces:', cases+4, 'CPU seconds:', os.clock()-start)

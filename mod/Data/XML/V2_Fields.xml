@@ -18,4 +18,22 @@
     <RandomLoadingTextIDs><Entry>TEXT_V2_BELLEAU_DESC</Entry></RandomLoadingTextIDs>
     <MapFlagPosition network="client"><X>187</X><Y>421</Y></MapFlagPosition>
   </Instance>
+  <Instance Name="V2_CAMBRAI" Variant="Base_SimpleRTS_Skirmish_Instance">
+    <IsDeveloper>false</IsDeveloper>
+    <IsMultiplayerMap>false</IsMultiplayerMap>
+    <LocationNameTextID>TEXT_V2_CAMBRAI</LocationNameTextID>
+    <LocationDescriptionTextID network="client">TEXT_V2_CAMBRAI_DESC</LocationDescriptionTextID>
+    <LuaMapScriptName>lua\MapScripts\V2_CAMBRAI.lua</LuaMapScriptName>
+    <MapFileName>FAR_20x22_MAP_05_1918.ted</MapFileName>
+    <ServerObjectFileName>FAR_20x22_MAP_05_000_ALLIED_CTRL.sob</ServerObjectFileName>
+    <ArtServerObjectFileName>FAR_20x22_MAP_05_1918.sob</ArtServerObjectFileName>
+    <PassabilityFilePrefix>FAR_20x22_MAP_05_SHARED</PassabilityFilePrefix>
+    <MPSkirmishAttackerFaction>Faction1</MPSkirmishAttackerFaction>
+    <MPSkirmishDefenderFaction>Faction2</MPSkirmishDefenderFaction>
+    <MPSkirmishTechLevel>2</MPSkirmishTechLevel>
+    <PreviewLoadingTextureName>FAR_20x22_MAP_05_1918.tga</PreviewLoadingTextureName>
+    <LoadingTextureNames><Entry>Empty.tga</Entry></LoadingTextureNames>
+    <RandomLoadingTextIDs><Entry>TEXT_V2_CAMBRAI_DESC</Entry></RandomLoadingTextIDs>
+    <MapFlagPosition network="client"><X>186</X><Y>500</Y></MapFlagPosition>
+  </Instance>
 </Instances>

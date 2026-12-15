@@ -14,3 +14,8 @@ Owner trial target 21 December evening; deadline 22 December 2026. **Game-verifi
 * **Done offline:** [Belleau Wood](docs/designs/belleau.md) additive PvE objective and progress text, standalone LuaJIT harness including shipped AI selection and event pooling. [Evidence](docs/tests/lead.md). **Not game-verified.**
 * **Blocked:** both isolated stock and staged V2 stop before menu at Steam authorisation. No host Steam access, no bypass. Closed both. Requested a separate authorised environment through Claude; retry only when that prerequisite changes.
 * **In progress / next:** W1–W3 running independently. Proceed with D2 Cambrai, then D3, worker integration, simulator/analyser and D4 research. Final smoke, calibration and owner-ready status remain open.
+
+### 20:19 GMT · D2 Cambrai
+
+* **Done offline:** [Cambrai](docs/designs/cambrai.md), second skirmish entry, recovery versus exchange at inspection. D1/D2 now share stock callback integration and invoke dated template selection. [Lua evidence](docs/tests/lead.md#d2--cambrai-and-shared-callbacks).
+* **Next / blocked:** investigate D4's shipped dispatch path before any AI design. D3 waits for independently researched field production. Steam gate unchanged; two prototype entries, no game-verified features.

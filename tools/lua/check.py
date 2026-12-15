@@ -31,11 +31,12 @@ for entry in linked:
             assert i.findtext(field) in tags
         script = i.findtext('LuaMapScriptName').replace('\\', '/')
         assert (mod / 'luaversions/current' / script).is_file(), script
-b = instances['V2_BELLEAU']
-for field in ['MapFileName', 'ServerObjectFileName', 'ArtServerObjectFileName',
-              'PassabilityFilePrefix', 'PreviewLoadingTextureName']:
-    original = [instances['FAR_20X22_MAP_04' + suffix] for suffix in ('_1917', '')]
-    assert b.findtext(field) == next(i.findtext(field).strip() for i in original if i.find(field) is not None)
+for key, terrain, period in [('BELLEAU', '04', '_1917'), ('CAMBRAI', '05', '_1918')]:
+    b = instances['V2_' + key]
+    for field in ['MapFileName', 'ServerObjectFileName', 'ArtServerObjectFileName',
+                  'PassabilityFilePrefix', 'PreviewLoadingTextureName']:
+        original = [instances['FAR_20X22_MAP_' + terrain + suffix] for suffix in (period, '')]
+        assert b.findtext(field) == next(i.findtext(field).strip() for i in original if i.find(field) is not None)
 
 # Use the distro LuaJIT runtime without requiring an interpreter executable or headers.
 lib = c.CDLL('libluajit-5.1.so.2')
