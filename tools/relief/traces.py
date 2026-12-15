@@ -27,7 +27,7 @@ def traces():
         human = i % 2
         initial = dict(S=human, V=1-human, B=1-human)
         ordered = [[t, k, 1-v if human and k in tuple(POINTS) and v < 2 else v]
-                   for t,k,v in events]
+                   for t, k, v in events]
         rows.append(dict(name=name, human=human, initial=initial, events=ordered,
                          expect=evaluate(human, initial, ordered)))
     return dict(schema=1, source='synthetic', cases=rows)
@@ -41,7 +41,7 @@ def exhaustive(human):
         events = []
         for mask, t in zip(masks, (0, 120, 239.875)):
             events.extend((t, p, human if mask & (1 << i) else 1-human)
-                          for i,p in enumerate(POINTS))
+                          for i, p in enumerate(POINTS))
             if t == 0:
                 events.append((120, 'check', 1))
         events.extend([(240, 'check', 2), (240, 'window', None)])

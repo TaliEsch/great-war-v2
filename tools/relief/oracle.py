@@ -22,7 +22,9 @@ def evaluate(human, initial, events, *, observed=True):
     checks, lost, witnesses = [], set(), []
     verdict = at = stop = None
     t = 0
-    for sec, key, value in events:
+    for event in events:
+        require(isinstance(event, (list, tuple)) and len(event) == 3, 'invalid row')
+        sec, key, value = event
         t = number(sec, t, 3600)
         if key in tuple(POINTS):
             integer(value, 0, 2)  # 2 is observed neutral, never unknown
