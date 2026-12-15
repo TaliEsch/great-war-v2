@@ -32,3 +32,9 @@ Owner trial target 21 December evening; deadline 22 December 2026. **Game-verifi
 
 * **Ready for review:** [Champagne: A second demand](docs/designs/champagne.md), [stage 5–9 dispatch](docs/egm/goldfish/champagne/draft-round.md). One proposed change to timing, not an extra action. The chief risk is that four seconds either way changes no human decision. Historical sources, exceptional AI funding and public interface limits recorded in [lead evidence](docs/tests/lead.md#d4--scope-and-interpretation-before-design-review).
 * **Next:** Claude's independent reviews; resolve before implementation. Integrate W1–W3 on return. **Blocked:** private Steam authorisation unchanged; zero game-verified features. No AI modification or runtime retry at this checkpoint.
+
+### 20:46 GMT onwards · first integration and runtime probes
+
+* **Done offline:** reviewed and merged W1–3. [Integration evidence](docs/tests/integration-01.md): 40,000 model runs at the actual 60s threshold, no preference flips under default assumptions; Bellicourt clean terrain preserved. Shortest nominal route for both seats is Bridge. The editor round trip works; map playability and real balance are unverified.
+* **Blocked:** [authorised developer launch and local no-client bootstrap](docs/tests/lead.md#authorised-developer-launch-2045-gmt). Both sides of ordinary startup discovered V2 in private Documents. Steam pipe creation failed before menu; standalone server read stock data and quit without a session. Both closed. No live samples or calibrated errors, zero game-verified features. No repeat under identical conditions.
+* **Next:** W4–6 packages ready; no shared work links. Lead: D3 objective and field integration, legitimate private client diagnosis, D4 review resolution when delivered. No Champagne changes during review.
