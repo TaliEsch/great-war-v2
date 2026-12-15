@@ -30,4 +30,5 @@
 28. [x] F1b [grid and endpoint checks](docs/tests/douaumont-fit.md#f1b--centre-alignment-and-the-one-change-rule--15-dec-2326-gmt). Any further claim needs an authorised placement comparison; no change to #16 or #4.
 29. [x] D5: [raw display contract](docs/designs/belleau.md#d5-follow-up--visible-count-and-clock-15-dec-2331-gmt), stock paired RPC checks and official skirmish registration preflight. No menu claim.
 30. [x] Compare W1's skirmish-gap classification to the actual Lua callback at expiry. Record any stock nonresolution as a limit, not an invitation to change score or force a win.
-31. [ ] Check for isolated stock position precedents across skirmish template roles before requesting a placement comparison; no field authoring or live launch. Refresh the offline archive with the score-gap warning.
+31. [x] Check for isolated stock position precedents across skirmish template roles before requesting a placement comparison; no field authoring or live launch. Refresh the offline archive with the score-gap warning.
+32. [ ] Exercise ordinary stock AI discovery with both proxy target sets and F1's sparse proposal. Keep W13's historical deployment separate. No behavioural change or move to F1 authoring.

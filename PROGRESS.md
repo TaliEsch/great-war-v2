@@ -133,3 +133,8 @@ Owner trial target 21 December evening; deadline 22 December 2026. **Game-verifi
 ### 23:44 GMT · Stock 41% gap confirmed in Lua
 
 * [176 paired endings](docs/tests/lead.md#2344-gmt--score-gap-at-expiry). A floored difference of 41 skips both win and draw in stock and V2; explicit retry does not resolve it. True even for 41.5%. No engine verdict or scoring change. Corrected the code study and guide. Next: repackage the guide and check whether the required isolated Douaumont position has a stock layout precedent. No launches; W9/12/13 with Claude.
+
+### 23:47 GMT · Private preview refreshed; F1b stock precedents
+
+* [Current archive](docs/tests/lead.md#2345-gmt--current-private-preview-with-settlement-warning) includes the score warning. [Template survey](docs/tests/douaumont-fit.md#f1b--are-all-stock-positions-connected--15-dec-2347-gmt): 37 isolated-by-distance requests in 120 player/AI tables, including three in current South player layouts. This gives a cheap stock observation before any F1 move, not a legal site. Further placement progress needs authorisation and native observation.
+* Next offline task: test actual AI target discovery and deployment bindings for the two stock proxies and the proposed two-claim field. No new tactics or real game. W9/W12/W13 outstanding.
