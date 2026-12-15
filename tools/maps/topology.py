@@ -1,0 +1,298 @@
+"""Static, two-seat corridor screen. Nothing here estimates a win probability."""
+from collections import Counter
+from heapq import heappop, heappush
+from math import dist, isfinite
+
+SIDES = ('allied', 'central')
+LAYERS = ('geometry', 'movement', 'height', 'cover', 'visible', 'artillery')
+LIMITS = {'bypass_multiple': 1.35, 'minimum_symmetry': 0.8, 'fraction_gap': 0.25}
+
+
+def require(ok, message):
+    if not ok:
+        raise ValueError(message)
+
+
+def text(s):
+    require(isinstance(s, str) and s.strip(), f'expected nonempty string, got {s!r}')
+    return s
+
+
+def number(x):
+    require(type(x) in (float, int) and isfinite(x) and abs(x) <= 1e9,
+            f'expected finite number within +/-1e9, got {x!r}')
+    return x
+
+
+def fields(obj, required, optional=()):
+    require(isinstance(obj, dict), 'expected object')
+    missing = set(required) - obj.keys()
+    extra = obj.keys() - set(required) - set(optional)
+    require(not missing and not extra, f'missing: {sorted(missing)}; unexpected: {sorted(extra)}')
+
+
+def array(xs):
+    require(isinstance(xs, list), 'expected array')
+    return xs
+
+
+def validate(data):
+    fields(data, ('version', 'name', 'units', 'nodes', 'edges'),
+           ('notes', 'sources', 'scope', 'provenance', 'pairs'))
+    require(type(data['version']) is int and data['version'] == 1, 'need version 1')
+    text(data['name'])
+    text(data['units'])
+    require(isinstance(data.get('notes', ''), str), 'notes must be a string')
+    for source in array(data.get('sources', [])):
+        text(source)
+    require(data.get('scope', 'partial') in ('partial', 'surveyed', 'synthetic'), 'bad scope')
+    prov = data.get('provenance', {})
+    fields(prov, (), LAYERS)
+    for source in prov.values():
+        text(source)
+    nodes, xy, goals = {}, {}, {}
+    starts = {side: [] for side in SIDES}
+    for n in array(data['nodes']):
+        fields(n, ('id', 'x', 'y'), ('spawn', 'objective', 'height', 'cover', 'visible', 'artillery'))
+        i = text(n['id'])
+        require(i not in nodes, f'duplicate node {i}')
+        nodes[i] = n
+        xy[i] = number(n['x']), number(n['y'])
+        if 'spawn' in n:
+            require(n['spawn'] in SIDES, f'unknown side on {i}')
+            starts[n['spawn']].append(i)
+        if 'objective' in n:
+            goal = text(n['objective'])
+            require(goal not in goals, f'duplicate objective {goal}')
+            goals[goal] = i
+        if 'height' in n:
+            number(n['height'])
+        if 'cover' in n:
+            require(0 <= number(n['cover']) <= 1, f'cover outside [0,1] on {i}')
+        for key in ('visible', 'artillery'):
+            if key in n:
+                fields(n[key], (), SIDES)
+                require(all(type(b) is bool for b in n[key].values()), f'expected booleans on {i}')
+    require(0 < len(nodes) <= 2000 and len(goals) <= 32, 'need 1..2000 nodes, <=32 objectives')
+    pairs = {g: g for g in goals}
+    for pair in array(data.get('pairs', [])):
+        require(len(array(pair)) == 2, 'expected pair of objective IDs')
+        a, b = map(text, pair)
+        require(a != b and pairs.get(a) == a and pairs.get(b) == b, 'bad or overlapping pair')
+        pairs[a], pairs[b] = b, a
+    adj = {i: {} for i in nodes}
+    for edge in array(data['edges']):
+        fields(edge, ('a', 'b'), ('cost',))
+        a, b = text(edge['a']), text(edge['b'])
+        require(a in nodes and b in nodes and a != b and b not in adj[a],
+                f'bad endpoints or duplicate edge {a}-{b}')
+        cost = number(edge.get('cost', dist(xy[a], xy[b])))
+        require(cost >= 1e-6, f'nonpositive or unsupported tiny cost {a}-{b}')
+        adj[a][b] = adj[b][a] = cost
+    return nodes, xy, starts, goals, pairs, adj
+
+
+def shortest(adj, starts, target=None, omit=(), omit_edges=()):
+    """Multi-source Dijkstra. Positive costs, ties stable by node ID."""
+    costs, previous, queue = {}, {}, []
+    for s in starts:
+        if s not in omit:
+            costs[s] = 0
+            heappush(queue, (0, s))
+    while queue:
+        cost, a = heappop(queue)
+        if cost != costs[a]:
+            continue
+        if a == target:
+            break
+        for b, weight in adj[a].items():
+            if b in omit or (a, b) in omit_edges or (b, a) in omit_edges:
+                continue
+            total = cost + weight
+            if total < costs.get(b, float('inf')):
+                costs[b] = total
+                previous[b] = a
+                heappush(queue, (total, b))
+    return costs, previous
+
+
+def path_to(previous, end):
+    path = [end]
+    while path[-1] in previous:
+        path.append(previous[path[-1]])
+    return path[::-1]
+
+
+def describe(nodes, xy, path, cost, side):
+    """Average at edge endpoints weighted by drawn length; don't fill holes."""
+    lengths = [dist(xy[a], xy[b]) for a, b in zip(path, path[1:])]
+    length = sum(lengths)
+
+    def average(layer, seat=None):
+        values = [nodes[i].get(layer) if not seat else nodes[i].get(layer, {}).get(seat)
+                  for i in path]
+        if None in values:
+            return None
+        if not length:
+            return values[0] if len(path) == 1 else None
+        return sum(w * (a + b) / 2 for w, a, b in zip(lengths, values, values[1:])) / length
+
+    heights = [nodes[i].get('height') for i in path]
+    ascent = descent = None
+    if None not in heights:
+        deltas = [b - a for a, b in zip(heights, heights[1:])]
+        ascent = sum(max(0, d) for d in deltas)
+        descent = sum(max(0, -d) for d in deltas)
+    other = SIDES[1 - SIDES.index(side)]
+    return dict(path=path, cost=cost, drawn_length=length, ascent=ascent, descent=descent,
+                mean_height=average('height'), cover=average('cover'),
+                own_visible=average('visible', side), enemy_visible=average('visible', other),
+                own_artillery=average('artillery', side), enemy_artillery=average('artillery', other))
+
+
+def approach(nodes, xy, adj, starts, side, goal, tree):
+    costs, prev = tree
+    if goal not in costs:
+        return {'reachable': False, 'cost': None}
+    path = path_to(prev, goal)
+    cost = costs[goal]
+    best = describe(nodes, xy, path, cost, side)
+    best.update(reachable=True, bypass=None, chokes=[], detours=[])
+    if not cost:
+        best['choice'] = 'already_at_goal'
+        return best
+    edges = set(zip(path, path[1:]))
+    # A different source is fine. Forbid all interior nodes AND edges, including
+    # the direct one-hop case. This is relative to the chosen shortest path.
+    alt, prev = shortest(adj, starts, goal, set(path[1:-1]), edges)
+    limit = LIMITS['bypass_multiple'] * cost
+    if goal in alt:
+        best['bypass'] = describe(nodes, xy, path_to(prev, goal), alt[goal], side)
+        best['bypass']['multiple'] = alt[goal] / cost
+        if alt[goal] <= limit:
+            best['choice'] = 'viable_bypass'
+            return best  # also witnesses a cheap detour for every single deletion
+    # Every compulsory edge or interior vertex is on this path. Test each
+    # separately: no disjoint bypass need not mean any one point is essential.
+    def check(item, **kwargs):
+        replacement = shortest(adj, starts, goal, **kwargs)[0].get(goal)
+        if replacement is None:
+            best['chokes'].append(item)
+        elif replacement > limit:
+            best['detours'].append(dict(**item, replacement_cost=replacement))
+
+    for i in path[1:-1]:
+        check({'node': i}, omit=(i,))
+    for edge in zip(path, path[1:]):
+        check({'edge': list(edge)}, omit_edges=(edge,))
+    best['choice'] = ('forced' if best['chokes'] else 'dominant' if best['detours']
+                      else 'no_cheap_disjoint_bypass')
+    return best
+
+
+def compare(a, b):
+    if not (a['reachable'] and b['reachable']):
+        return {'symmetry': None}
+    lo, hi = sorted((a['cost'], b['cost']))
+    result = {'symmetry': lo / hi if hi else 1.0,
+              'choice_gap': (a['choice'] == 'viable_bypass') != (b['choice'] == 'viable_bypass')}
+    for k in ('cost', 'ascent', 'mean_height', 'cover', 'own_visible', 'enemy_visible',
+              'own_artillery', 'enemy_artillery'):
+        result[k + '_delta'] = None if None in (a[k], b[k]) else a[k] - b[k]
+    return result
+
+
+def gate(blockers, missing, warnings):
+    return {'status': 'blocked' if blockers else 'incomplete' if missing else
+            'review' if warnings else 'screened', 'blockers': blockers,
+            'missing': sorted(set(missing)), 'warnings': warnings, 'balance': 'unverified'}
+
+
+def analyse(data, expected=None, gaps=()):
+    nodes, xy, starts, goals, pairs, adj = validate(data)
+    missing, warnings, blockers = list(gaps), [], []
+    scope = data.get('scope', 'partial')
+    units = data['units']
+    if expected is not None:
+        require(units == expected, 'coordinate unit mismatch')
+    if units not in ('game', 'synthetic'):
+        missing.append('supported_scale')
+    if scope == 'surveyed':
+        require(units == 'game', 'surveyed requires game units')
+    if scope == 'partial':
+        missing.append('complete_survey')
+    for layer in LAYERS:
+        if layer not in data.get('provenance', {}):
+            missing.append('source:' + layer)
+    holes = {}
+    for key in LAYERS[2:]:
+        for seat in (SIDES if key in ('visible', 'artillery') else [None]):
+            absent = [i for i, n in nodes.items() if key not in n or (seat and seat not in n[key])]
+            if absent:
+                holes[key + (':' + seat if seat else '')] = sorted(absent)
+    missing.extend(holes)
+    if not goals:
+        missing.append('objectives')
+    for side in SIDES:
+        if not starts[side]:
+            missing.append('spawn:' + side)
+    if len(set(xy.values())) != len(nodes):
+        warnings.append('coincident_nodes')
+    isolated = sorted(i for i in nodes if not adj[i])
+    trees = {s: shortest(adj, starts[s]) for s in SIDES}
+    inaccessible = sorted(nodes.keys() - trees['allied'][0].keys() - trees['central'][0].keys())
+    if isolated:
+        warnings.append('isolated_nodes')
+    if inaccessible:
+        warnings.append('unserved_component')
+    # Cap worst-case repeated Dijkstra work for a corridor, not pixel, graph.
+    steps = sum(len(path_to(t[1], end)) for t in trees.values() for end in goals.values())
+    require(steps * (len(nodes) + 2 * len(data['edges'])) <= 2_000_000,
+            'replacement budget exceeded: reduce to surveyed corridors')
+    routes, counts = {}, Counter()
+    for name, goal in sorted(goals.items()):
+        routes[name] = {}
+        for side in SIDES:
+            if not starts[side]:
+                routes[name][side] = {'reachable': None, 'cost': None}
+                continue
+            r = approach(nodes, xy, adj, starts[side], side, goal, trees[side])
+            routes[name][side] = r
+            label = f'{side}:{name}'
+            if not r['reachable']:
+                blockers.append('unreachable:' + label)
+            else:
+                counts.update(x['node'] for x in r['chokes'] if 'node' in x)
+                if r['choice'] != 'viable_bypass':
+                    warnings.append(r['choice'] + ':' + label)
+    comparisons, scores = [], []
+    for name, sides in routes.items():
+        other = pairs[name]
+        row = compare(sides['allied'], routes[other]['central'])
+        comparisons.append(dict(allied=name, central=other, **row))
+        if row['symmetry'] is None:
+            continue
+        scores.append(row['symmetry'])
+        if row['symmetry'] < LIMITS['minimum_symmetry']:
+            warnings.append(f'cost_gap:{name}:{other}')
+        if row['choice_gap']:
+            warnings.append(f'choice_gap:{name}:{other}')
+        for key in ('cover', 'own_visible', 'enemy_visible', 'own_artillery', 'enemy_artillery'):
+            gap = row[key + '_delta']
+            if gap is not None and abs(gap) > LIMITS['fraction_gap']:
+                warnings.append(f'{key}_gap:{name}:{other}')
+    symmetry = sum(scores) / len(scores) if scores and len(scores) == len(goals) else None
+    return dict(version=1, name=data['name'], units=units, scope=scope, sources=data.get('sources', []),
+                notes=data.get('notes'), provenance=data.get('provenance', {}), thresholds=LIMITS,
+                nodes=len(nodes), edges=len(data['edges']), starts=starts, isolated=isolated,
+                inaccessible=inaccessible, layer_holes=holes, objectives=routes, comparisons=comparisons,
+                movement_symmetry=symmetry, choke_node_uses=dict(counts),
+                gate=gate(blockers, missing, warnings))
+
+
+def projection(report):
+    require(report.get('objectives') and all(report['starts'].values()), 'W1 needs both seats and goals')
+    require(report['units'] in ('game', 'synthetic'), 'unsupported scale for projection')
+    return dict(version=1, units=report['units'], objectives=[
+        dict(id=name, allied_cost=r['allied']['cost'], central_cost=r['central']['cost'])
+        for name, r in report['objectives'].items()])
