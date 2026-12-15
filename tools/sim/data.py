@@ -9,7 +9,7 @@ from xml.etree import ElementTree as ET
 
 
 SEATS = ('allied', 'central')
-REVIEWED = {'17044257': 'cc93e954de170383d2eef8efe4139b8cfdbf398294d81e05a1428b3fbbe7f53e'}
+REVIEWED = {'17044257': '365fbe4688f500794e2279284748cc331f0eef86a4b775d0f273f058ce41a861'}
 
 
 def require(ok, message):
@@ -99,6 +99,7 @@ class Rules:
     drain: int
     stop: int
     pop: int
+    total_pop: int
     support_cap: int
     setup: float
     setup_fraction: float
@@ -117,7 +118,7 @@ def synthetic():
                  {'allied': Corps(12, 2, 90, 98, 94), 'central': Corps(12, 2, 82, 101, 96)},
                  (100, 170), 150,
                  ((.8, 'down', -4, 2), (1.3, 'even', -1, -1), (1e4, 'up', 2, -4)),
-                 -9, dict.fromkeys(SEATS, 80), 120, 12, 8, 16, 25, 4, 30, .4, 10, .12, 3,
+                 -9, dict.fromkeys(SEATS, 80), 120, 12, 8, 16, 25, 50, 4, 30, .4, 10, .12, 3,
                  ((.6, ('down','down','even')), (1., ('down','even','up')), (1.4, ('even','up','up'))),
                  {'down': (-8, .8, 'up'), 'even': (-1, .5, 'even'), 'up': (1, .2, 'down')})
 
@@ -158,7 +159,7 @@ def pairmap(node, path):
     return unique((text(x, 'Key'), text(x, 'Value')) for x in node.findall(path + '/Entry'))
 
 
-def load(src, version):
+def load(src, version, allied='british'):
     require(label(version) in REVIEWED, 'unreviewed build')
     digest = sha256()
 
@@ -233,7 +234,10 @@ def load(src, version):
             number(x, .0001)
         return unit, Corps(sum(stock.values()), support, attack, defense, cost)
 
-    a, ac = army('British', 'Allies')
+    require(allied in ('british', 'french'), 'unsupported Allied roster')
+    british = army('British', 'Allies')
+    french = army('French', 'Allies')
+    a, ac = british if allied == 'british' else french
     d, dc = army('German', 'CentralPowers')
     points = xml('Objects/Structures/Capturable/Capturable_Strategic_Location_Marker')
     marker = 'Capturable_Strategic_Location_Marker'
@@ -279,7 +283,7 @@ def load(src, version):
                  attr(named(points, marker), 'ScorePointValue'),
                  tiers, fatigue, start, count(g, 'StrategicMaxNationalWill'), lua('NationalWillDrainStart'),
                  lua('NationalWillDrain'), lua('HardEndGameRound'),
-                 min(count(g, 'AutoResolvePopCap'), count(g, 'AutoResolveTimeLimitPopCap')),
+                 count(g, 'AutoResolvePopCap'), count(g, 'AutoResolveTimeLimitPopCap'),
                  count(g, 'AutoResolveMaxArtillery'), count(g, 'AutoResolveInitialSupplyUse'),
                  number(val(g, 'AutoResolveInitialSupplyUseCapPercent'), 0, 1), count(g, 'AutoResolveFatigueDivisor'),
                  number(val(g, 'AutoResolveFatigueApplyPercent'), 0, 1), dice, matrix, results)

@@ -21,12 +21,13 @@ def coarse(name):
 
 
 def check_auto(r, row):
-    fields(row, 'id evidence pair split attacker setup supply fatigue will_before will_after attacker_result')
+    fields(row, 'id evidence pair split attacker setup corps supply fatigue will_before will_after attacker_result')
     require(row['setup'] == 'base-corps-normal', 'unsupported strategic setup')
     require(row['split'] in ('fit', 'test') and row['attacker_result'] in CLASSES, 'bad split/result')
-    for key in ('supply', 'fatigue', 'will_before', 'will_after'):
+    for key in ('corps', 'supply', 'fatigue', 'will_before', 'will_after'):
         fields(row[key], 'allied central')
     for side in SEATS:
+        integer(row['corps'][side], 1, 2)
         integer(row['supply'][side], 1)
         integer(row['fatigue'][side], 0, 1)
         for stage in ('will_before', 'will_after'):
@@ -36,7 +37,7 @@ def check_auto(r, row):
 def score_auto(r, rows, scale):
     scores, wrong, errors, details = [], [], {s: [] for s in SEATS}, []
     for row in rows:
-        pred = automatic(r, row['attacker'], row['supply'], row['fatigue'], scale)
+        pred = automatic(r, row['attacker'], row['supply'], row['fatigue'], scale, row['corps'])
         dist = dict.fromkeys(CLASSES, 0.)
         for k, p in pred['probability'].items():
             dist[coarse(k)] += p
@@ -65,7 +66,6 @@ def score_auto(r, rows, scale):
                             for s in SEATS if any(row['attacker'] == s for row in rows)},
             'pair_means': {'class_error': pair_mean(wrong), 'brier_sum': pair_mean(scores),
                            'will_mae': {s: pair_mean(errors[s]) for s in SEATS}}}
-
 
 
 def check_short(row):
@@ -107,16 +107,16 @@ def score_short(r, rows, seed, trials):
             'longest_seconds_mae': estimate(seconds), 'details': details}
 
 
-def calibrate(r, doc, seed, trials):
+def calibrate(r, doc, seed, trials, allied='british'):
     require(r.fingerprint != 'fixture', 'synthetic data cannot calibrate')
-    fields(doc, 'schema build fingerprint origin auto short')
+    fields(doc, 'schema build fingerprint allied origin auto short')
     integer(doc['schema'], 1, 1)
     auto, short = doc['auto'], doc['short']
     require(isinstance(auto, list) and isinstance(short, list) and len(auto) <= 200 and len(short) <= 12,
             'expected <=200 AR, <=12 short observations')
     require(auto or short, 'no ground truth; calibration pending')
-    require(doc['origin'] == 'private-live-ui' and doc['build'] == r.version and
-            doc['fingerprint'] == r.fingerprint, 'require private-live-ui observations for this build and digest')
+    require(doc['origin'] == 'private-live-ui' and doc['build'] == r.version and doc['allied'] == allied and
+            doc['fingerprint'] == r.fingerprint, 'require private-live-ui observations for this roster, build and digest')
     integer(trials, 100, 1000)
     for field in ('id', 'evidence'):
         require(len({label(v[field]) for v in auto + short}) == len(auto + short),
@@ -132,6 +132,7 @@ def calibrate(r, doc, seed, trials):
         if sides:
             other = next(iter(sides.values()))
             require(other['split'] == row['split'], 'pair leaked between fit and test')
+            require(other['corps'] == row['corps'], 'mismatched rosters within pair')
         sides[row['attacker']] = row
     fit = [v for v in auto if v['split'] == 'fit']
     test = [v for v in auto if v['split'] == 'test']

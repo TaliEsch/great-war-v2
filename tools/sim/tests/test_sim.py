@@ -157,6 +157,15 @@ class Ledgers(unittest.TestCase):
             self.assertIsNone(path['next'])
             self.assertEqual(path['winner'], human)
 
+    def test_two_wave_cap_and_budget(self):
+        twice = dict.fromkeys(SEATS, 2)
+        self.assertEqual(power(R, 'allied', 400, 0, True, 2), 180)
+        self.assertAlmostEqual(power(R, 'allied', 60, 0, True, 2), power(R, 'allied', 60, 0, True, 1))
+        with self.assertRaises(ValueError):
+            automatic(replace(R, total_pop=23), 'allied', SUPPLY, FRESH, corps=twice)
+        with self.assertRaises(ValueError):
+            automatic(replace(R, support_cap=3), 'central', SUPPLY, FRESH, corps=twice)
+
     def test_automatic_signs_cap_probability(self):
         for side, rival in [('allied','central'), ('central','allied')]:
             out = auto_step(R, side, SUPPLY, FRESH, R.will, 2, side)
@@ -171,7 +180,7 @@ class Ledgers(unittest.TestCase):
 class Calibration(unittest.TestCase):
     def setUp(self):
         self.r = replace(R, version='test', fingerprint='test-adapter')
-        self.doc = dict(document(BLANK), build='test', fingerprint='test-adapter', origin='private-live-ui')
+        self.doc = dict(document(BLANK), build='test', allied='british', fingerprint='test-adapter', origin='private-live-ui')
 
     def test_no_ground_truth(self):
         with self.assertRaisesRegex(ValueError, 'no ground truth'):
@@ -202,7 +211,7 @@ class Calibration(unittest.TestCase):
                              'expected_delta': {'allied': -3, 'central': 0}}
         a = dict(document(HERE.parent/'auto.row.json'), id='1', evidence='a', pair='x', attacker='allied',
                  attacker_result='loss', will_before=R.will, will_after=dict.fromkeys(SEATS, 78),
-                 setup='base-corps-normal', fatigue=FRESH, supply=SUPPLY, split='test')
+                 setup='base-corps-normal', fatigue=FRESH, supply=SUPPLY, split='test', corps=dict.fromkeys(SEATS, 1))
         b = dict(a, id='2', evidence='b', attacker='central', attacker_result='win')
         out = score_auto(self.r, [a,b], 1.)
         self.assertEqual(out['class_error']['rate'], .5)

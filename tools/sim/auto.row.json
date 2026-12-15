@@ -1,6 +1,7 @@
 {
   "id": null, "evidence": null, "attacker": null, "pair": null, "split": null,
-  "setup": null, "supply": {"allied": null, "central": null},
+  "setup": null, "corps": {"allied": null, "central": null},
+  "supply": {"allied": null, "central": null},
   "fatigue": {"allied": null, "central": null},
   "will_before": {"allied": null, "central": null},
   "will_after": {"allied": null, "central": null},

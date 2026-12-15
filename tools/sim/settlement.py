@@ -53,24 +53,28 @@ def debrief(r, human_score, enemy_score):
     raise ValueError('outside client tiers')
 
 
-def power(r, side, supply, fatigue, attacking):
-    """One full base corps. Total SupplyValue is a scale, NOT an inferred actual supply."""
+def power(r, side, supply, fatigue, attacking, waves=1):
+    """One full base corps per wave. Total SupplyValue is a scale, NOT an inferred actual supply."""
     c = r.corps[side]
-    require(c.count <= r.pop and c.support <= r.support_cap, 'roster exceeds single-wave AR cap')
+    integer(waves, 1, 2)
+    require(c.count <= r.pop and waves * c.count <= r.total_pop and waves * c.support <= r.support_cap,
+            'roster exceeds AR cap')
     number(supply, 1, 10000)
     integer(fatigue, 0, 1)
     setup = min(r.setup, supply * r.setup_fraction)
-    budget = min(1., (supply - setup) / c.supply)
+    budget = min(1., (supply - setup) / (waves * c.supply))
     fresh = 1 + fatigue * r.fatigue / r.divisor * r.discount
     require(budget > 0 and fresh > 0, 'no effective strength')
-    return (c.attack if attacking else c.defense) * budget * fresh
+    return waves * (c.attack if attacking else c.defense) * budget * fresh
 
 
-def automatic(r, attacker, supply, fatigue, scale=1.):
+def automatic(r, attacker, supply, fatigue, scale=1., corps=None):
     """Enumerate the hypothesised two-die kernel. No tactical inputs or rewards."""
     defender = reverse(attacker)
-    a = power(r, attacker, supply[attacker], fatigue[attacker], True)
-    d = power(r, defender, supply[defender], fatigue[defender], False)
+    if corps is None:
+        corps = dict.fromkeys(SEATS, 1)
+    a = power(r, attacker, supply[attacker], fatigue[attacker], True, corps[attacker])
+    d = power(r, defender, supply[defender], fatigue[defender], False, corps[defender])
     ratio = a / max(1, d) * number(scale, .5, 2.)
     pivot, row = min(r.matrix, key=lambda x: abs(x[0] - ratio))
     # Uniform independent dice; half-index split symmetrically to avoid a rounding bias.
@@ -86,14 +90,14 @@ def automatic(r, attacker, supply, fatigue, scale=1.):
         for side, outcome in ((attacker, name), (defender, r.results[name][2])):
             delta, fraction, _ = r.results[outcome]
             will[side] += p * delta
-            lost[side] += p * fraction * r.corps[side].count
+            lost[side] += p * fraction * r.corps[side].count * corps[side]
     return {'attacker': attacker, 'ratio': ratio, 'row': pivot, 'probability': dist,
             'attacker_mode': max(dist, key=dist.get), 'expected_delta': will,
             'expected_lost_company_equivalents': lost}
 
 
-def auto_step(r, attacker, supply, fatigue, before, round_to, human):
-    report = automatic(r, attacker, supply, fatigue)
+def auto_step(r, attacker, supply, fatigue, before, round_to, human, corps=None):
+    report = automatic(r, attacker, supply, fatigue, corps=corps)
     # Keep discrete outcomes until AFTER victory checks.
     campaigns = {}
     for name in report['probability']:
