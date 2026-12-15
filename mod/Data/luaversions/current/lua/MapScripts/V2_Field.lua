@@ -11,10 +11,10 @@ local endings = {
 return function(spec)
     -- Let the normal script do dated damage and template selection. Do not
     -- change the shared InstanceInfo library (other maps must not see this).
-    InstanceInfo = setmetatable({
+    InstanceInfo = {
         GetBaseInstance = function() return spec.base end,
         GetTxtTagInstance = function() return spec.tag end
-    }, {__index = InstanceInfo})
+    }
     MapData.ShowInstanceNameTimer = false
     local message, row = spec.intro, nil
     local field = {home={}, away={}}

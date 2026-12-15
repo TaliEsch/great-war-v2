@@ -53,9 +53,16 @@ end
 events.ConqueredRegions[4]=true
 p,s,c=countPools(6,0); assert(p==0 and s==0 and c==1)
 
+-- Use the actual restricted user global table for all skirmish chunks. The
+-- harness itself and engine library doubles are outside that table.
+local host = sandbox()
+host.PG_Require('Utils.SaveLoad.Functions').Blacklist_Function = function() end
+local restricted = load(source .. 'pglua/Utils/Sandbox.lua', host).Sandbox
 local cases = 0
 local function run(human, empty, cambrai)
-    local g = sandbox()
+    local g = restricted:new():get_sandbox_env()
+    g.PG_Import,g.print = sandbox().PG_Import,host.print
+    assert(not g.setmetatable and not g.io and not g.os)
     local enemy, callbacks = 1-human, 0
     local owners = {a=enemy,b=enemy,home=human,hq=enemy,neutral=2}
     if cambrai then owners.extra=human end

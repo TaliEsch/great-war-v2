@@ -19,3 +19,7 @@ Owner trial target 21 December evening; deadline 22 December 2026. **Game-verifi
 
 * **Done offline:** [Cambrai](docs/designs/cambrai.md), second skirmish entry, recovery versus exchange at inspection. D1/D2 now share stock callback integration and invoke dated template selection. [Lua evidence](docs/tests/lead.md#d2--cambrai-and-shared-callbacks).
 * **Next / blocked:** investigate D4's shipped dispatch path before any AI design. D3 waits for independently researched field production. Steam gate unchanged; two prototype entries, no game-verified features.
+
+### 20:21 GMT · D1/D2 compatibility
+
+* Removed a dependency on a global omitted by the shipped Lua sandbox. Moved both objective fixtures to its actual global whitelist. Stock dispatch tracing next. Steam remains the gate.
