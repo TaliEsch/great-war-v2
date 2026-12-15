@@ -40,3 +40,25 @@ strategy only. **Do not build mods yet.**
 ## Done means
 Both docs written with sources, plus a short summary reply: engine/route verdict, top problems, top 3 first
 steps, open questions for the owner. Commit. Use Qwen explore for bulk reading where useful.
+
+## Phase 3 (owner, 2026-12-15): EGM strategy
+Owner: Total War is great inspiration, but look wider too. Really explore what's possible, and use the EGM
+(Elephant-Goldfish Model) skills and workflow to draft a clear strategy.
+- EGM bundle (read-only, allowed): `/home/tali/egm-opencode/bundle/` (skills/egm-brainstorm, egm-draft,
+  egm-review, egm-resolve; personas in agents/ and skills/*/agents/; standards in resources/).
+- Flow: egm-brainstorm (on Phase 1+2 findings: write `docs/egm/concepts_brief.md`) → egm-draft (the strategy
+  design: `docs/designs/strategy.md`) → goldfish review → egm-resolve.
+- Inspiration: survey widely, not just Total War: grand strategy (HoI, Darkest Hour, Victoria, EU), operational
+  (Unity of Command, Panzer Corps, Decisive Campaigns, Strategic Command WW1), WW1-specific (Verdun/Tannenberg,
+  Battlefield 1 campaign ideas, board wargames like Paths of Glory), tactics (Gates of Hell, Close Combat),
+  roguelite/replayability systems (XCOM, Battle Brothers, FTL). For each idea: what makes it replayable and
+  whether it fits this game's systems and WW1 history.
+- **Goldfish reviews:** your agent can't spawn fresh-context subagents, so do NOT self-review. When EGM calls for
+  goldfish (brainstorm lenses like zoom_out / inventive_catalyst, draft reviewers like comprehension /
+  design_critic / implementation_readiness / structural), write each exact prompt to
+  `docs/egm/goldfish/<persona>.prompt.md` (tell it which persona file and which docs to read), commit, and reply
+  "[GOLDFISH READY] <list>". Claude runs each in a fresh session and saves `docs/egm/goldfish/<persona>.report.md`,
+  then tells you to continue.
+- Clarifying questions for the owner: put them in `docs/egm/questions.md` and reply; Claude answers or asks the owner.
+- Done: approved-ready `docs/designs/strategy.md` with a phased roadmap (data-only first, then code), first 3
+  steps, risks, how each step is tested. Still no mod building.
