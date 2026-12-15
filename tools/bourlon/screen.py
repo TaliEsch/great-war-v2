@@ -69,13 +69,16 @@ def surface(variant, porous):
     return wood,blocked
 
 
-def graph(z, variant, *, cut=None, inset=0, fixed=False, factor=1, porous=False, shift=0):
+def graph(z, variant, *, cut=None, inset=0, fixed=False, factor=1, porous=False, shift=0, hq=0):
     wood, blocked = surface(variant, porous)
     xy, links, starts = mesh(inset,shift)
     edges, used = [], set()
     for a,b in links:
         x,y,r,c = samples(xy[a],xy[b])
         if blocked[r,c].any():
+            continue
+        if hq and any(((abs(x-u)<=hq)&(abs(y-v)<=hq)).any()
+                      for _,_,u,v in D['commands'].values()):
             continue
         if cut:
             l,t,u,v = D['stress'][cut]
@@ -100,7 +103,7 @@ def graph(z, variant, *, cut=None, inset=0, fixed=False, factor=1, porous=False,
                 provenance=dict(geometry='W12 design mesh, north +Y, proposed inboard exits',
                                 height='W5 shifted original raster, nearest 40, -570..540'),
                 notes=f'Synthetic infantry corridors only. cut={cut}, inset={inset}, fixed={fixed}, '
-                      f'wood={factor}, porous={porous}, hub shift={shift}. Unknown live access, no combat layers.',
+                      f'wood={factor}, porous={porous}, hub shift={shift}, HQ exclusion={hq}. Unknown live access, no combat layers.',
                 nodes=nodes,edges=edges)
 
 

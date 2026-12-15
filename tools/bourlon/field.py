@@ -56,9 +56,19 @@ def clearance(p, rect):
 
 
 def layout(d, z, blocked):
-    require(d['prefix'] == TITLE and d['frame'] == D['frame'], 'frame')
+    frame = dict(patches=[22,27], pixels=[COLS,ROWS], origin=[341,419], step=40,
+                 north='+Y', half=[13660,16760], skirt=1220, band=1040, range=[LOW,HIGH], water=0)
+    require(d['prefix'] == TITLE and d['frame'] == frame, 'frame')
     require(z.shape == (ROWS, COLS) and z.dtype == np.uint8 and height(z, (0, 0)) > 0, 'height')
-    require(d['regions'] == D['regions'], 'region plan')
+    zones = d['regions']
+    require(set(zones) == set('SNABXY'), 'region plan')
+    for k,suffix in zip('SABXYN', ('Allied_Home','Allied_01','Allied_02',
+                                 'German_01','German_02','German_Home')):
+        name,a,b,c,e = zones[k]
+        require(name == suffix and -13660 <= a < c <= 13660 and -16760 <= b < e <= 16760,
+                'region role')
+    for (_,a,b,c,e),(_,i,j,u,v) in combinations(zones.values(),2):
+        require(c<=i or u<=a or e<=j or v<=b, 'overlapping regions')
     require(set(d['claims']) == set('ABXY') and set(d['commands']) == set('SN'), 'roles')
     interior = [-11400,-14500,11400,14500]
     playable = [-12440,-15540,12440,15540]
@@ -93,9 +103,24 @@ def layout(d, z, blocked):
         (l,t),(r,b) = box((min(x,u)-400,min(y,v)-400,max(x,u)+400,max(y,v)+400))
         require(not blocked[t:b+1,l:r+1].any(), 'exit obstruction')
         require(LOW+int(z[t:b+1,l:r+1].min())*(HIGH-LOW)/255 > 0, 'wet exit')
+        # Sweep a disc down the flag-to-interior segment, not just endpoints.
+        for k,radius in pads.items():
+            a,b = points[k]
+            nearest = (max(min(x,u), min(a,max(x,u))), max(min(y,v), min(b,max(y,v))))
+            require(dist((a,b),nearest) >= radius+400, 'exit spacing '+k)
         pad('e'+str(i), zone, (u,v), 400)
         points['m'+str(i)], pads['m'+str(i)] = flag, 400
     for a,b in combinations(points, 2):
         require(dist(points[a], points[b]) >= pads[a]+pads[b], 'spacing '+a+b)
-    return {k: dict(xy=p, pixel=pixel(p), height=height(z,p), pad=pads[k])
-            for k,p in points.items()}
+    records = {}
+    for k,p in points.items():
+        if k in ('S','N'):
+            role = 'MARKER_PLAYER_START_'+d['commands'][k][0]
+        elif k in d['claims']:
+            role = 'CAPTURE_POINT_'+zones[k][0].upper()+'_000'
+        elif k.startswith('m'):
+            role = f'REINFORCEMENT_SPAWN_POINT_MAGNET_OBJECT_{int(k[1:]):03d}'
+        else:
+            role = 'survey anchor only; do not place'
+        records[k] = dict(xy=p, pixel=pixel(p), height=height(z,p), pad=pads[k], role=role)
+    return records
