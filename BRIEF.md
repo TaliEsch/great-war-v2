@@ -62,3 +62,32 @@ Owner: Total War is great inspiration, but look wider too. Really explore what's
 - Clarifying questions for the owner: put them in `docs/egm/questions.md` and reply; Claude answers or asks the owner.
 - Done: approved-ready `docs/designs/strategy.md` with a phased roadmap (data-only first, then code), first 3
   steps, risks, how each step is tested. Still no mod building.
+
+## Phase 4 (owner, 2026-12-15): build it. Approved, "do all that and more"
+The owner approved the battle-first strategy (docs/designs/strategy.md) and widened it: **research and create
+new maps and new features.** **Stretch goal: working fortress maps like in real life** (e.g. Verdun's
+Douaumont/Vaux and the ring forts, Liège/Namur, Maubeuge, Antwerp, Belfort: real layouts with casemates,
+turrets, glacis, ditches, interval works, wire, and assault/siege mechanics that make them play differently).
+Also: **find what the devs had planned before work stopped** (roadmaps, dev diaries, patch notes, Frontier
+announcements, datamined/disabled/unfinished content in the shipped files) and implement what we now can.
+
+### How
+- **Dev plans first:** write `docs/04-dev-plans.md`: each planned/teased/unfinished item, the source, what
+  exists in the files, and whether we can build it now (data / Lua / map editor / not possible).
+- **Per feature, EGM:** egm-lite for small data changes; full EGM (draft, goldfish via Claude, resolve) for
+  big ones (new objective types, AI behaviour, fortress maps). Designs in `docs/designs/`, then PLAN.md tasks.
+  Claude approves designs for the owner; anything that changes the owner's own install, or any release,
+  needs the owner.
+- **Maps:** use the official Map Editor (`Public_PGTerrainEditor64.exe` / in-game Mod Manager) and the Map
+  Editor manual. Find out whether maps can be authored or edited as files (scriptable) or only in the GUI. If
+  GUI-only, say so and propose how (scripts, generated files, or a guided session with the owner).
+- **Testing:** use the real game under Proton, but **only with a private copy and a private Proton prefix**
+  (own `STEAM_COMPAT_DATA_PATH` under `work/`, own Documents/Mods folder). Never write into the owner's
+  `compatdata/2109370`, saves, settings or Workshop subscriptions. Stop Inkling (llama.service) before running
+  the game if it's up; leave Qwen on. Close the game when a test ends. Log proof (game logs/screenshots).
+- **Balance:** keep the existing balance numbers unless the design says why; each feature needs a test that
+  it adds a decision, not just novelty.
+- Order: dev plans → first battle-variety feature (new objective type) end-to-end in a private test → more
+  objective types/layouts/AI → new maps → fortress maps (stretch). Commit each working feature. Our mod is
+  one private mod folder (`mod/`), no game files in git.
+- Report to Claude at each finished feature or blocker (one short summary). Nothing published.
