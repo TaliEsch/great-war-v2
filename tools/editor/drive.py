@@ -36,6 +36,12 @@ def snap(name):
         sp.run(['xwininfo', '-root', '-tree'], stdout=out, check=True)
 
 
+def box(a):
+    do('mousemove', *a[:2], 'sleep', '.8', 'keydown', 'Control_L', 'sleep', '.6',
+       'mousedown', '1', 'sleep', '.75', 'mousemove', *a[2:], 'sleep', '.95',
+       'mouseup', '1', 'sleep', '.6', 'keyup', 'Control_L')
+
+
 with (folder/'steps').open() as f:
     while True:
         line = f.readline()
@@ -79,9 +85,21 @@ with (folder/'steps').open() as f:
         elif op == 'wheel':
             do('click', '--repeat', a[0], '--delay', '85', a[1])
         elif op == 'box':
-            do('mousemove', *a[:2], 'sleep', '.8', 'keydown', 'Control_L', 'sleep', '.6',
-               'mousedown', '1', 'sleep', '.75', 'mousemove', *a[2:], 'sleep', '.95',
-               'mouseup', '1', 'sleep', '.6', 'keyup', 'Control_L')
+            box(a)
+        elif op == 'paint':
+            # Only evaluate a small patch of the rendered overview. Wine can
+            # lose individual drags under load; never save a partial layout.
+            x0, y0, x1, y1, x, y, r, g, b = map(int, a)
+            for attempt in range(5):
+                patch = ImageGrab.grab(bbox=(x-2, y-2, x+3, y+3), xdisplay=':93')
+                if sum(n for n, color in patch.getcolors() if color[:3] == (r,g,b)) >= 16:
+                    break
+                if attempt == 4:
+                    snap('miss')
+                    raise SystemExit('missed paint: '+line)
+                box(a[:4])
+                do('mousemove', '550', '820')
+                time.sleep(2.0)
         elif op == 'type':
             do('type', '--delay', '25', '--', ' '.join(a))
         elif op == 'key':

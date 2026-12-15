@@ -1,0 +1,51 @@
+tall
+wait 9
+click 22 37
+wait 1
+click 83 83
+wait 2
+expect open Open
+type V2_BELLICOURT_00.ted
+key Return
+wait 7
+expect terrain V2_BELLICOURT_00.ted - <no server object file>
+click 22 37
+wait 1
+click 111 156
+wait 2
+expect object Open
+type V2_BELLICOURT_00_ZONED.sob
+key Return
+wait 12
+expect shared V2_BELLICOURT_00.ted - V2_BELLICOURT_00_ZONED.sob
+click 1327 62
+wait 10
+move 1067 830
+key ctrl+d
+wait 1
+wheel 38 5
+wait 30
+click 65 219
+wait 2
+snap start
+paint 585 232 633 1430 121 537 18 52 86
+paint 1546 232 1501 1430 393 537 18 52 86
+paint 620 277 1514 230 169 386 18 52 86
+paint 620 1379 1514 1430 227 736 18 52 86
+snap ring
+click 50 260
+wait 3
+paint 1017 991 1127 1089 256 619 2 232 148
+paint 994 1266 1118 1432 253 717 2 232 148
+snap pits
+click 22 37
+wait 1
+click 111 222
+wait 2
+expect saving Save As
+key Home shift+End
+type V2_BELLICOURT_00_BANKS
+key Return
+wait 19
+expect complete V2_BELLICOURT_00.ted - V2_BELLICOURT_00_BANKS.sob
+end

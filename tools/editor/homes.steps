@@ -1,0 +1,51 @@
+tall
+wait 9
+click 22 37
+wait 1
+click 83 83
+wait 2
+expect open Open
+type V2_BELLICOURT_00.ted
+key Return
+wait 7
+expect terrain V2_BELLICOURT_00.ted - <no server object file>
+click 22 37
+wait 1
+click 111 156
+wait 2
+expect object Open
+type V2_BELLICOURT_00_CLAIMS.sob
+key Return
+wait 12
+expect shared V2_BELLICOURT_00.ted - V2_BELLICOURT_00_CLAIMS.sob
+click 1374 62
+wait 25
+move 1067 830
+key ctrl+d
+wait 1
+wheel 38 5
+wait 30
+snap before
+click 111 239
+wait 2
+paint 587 233 967 410 171 559 18 92 40
+paint 587 600 967 1428 171 764 18 92 40
+snap west
+click 111 256
+wait 2
+paint 1167 233 1542 702 342 602 0 121 121
+paint 1195 786 1466 940 335 719 0 121 121
+paint 1167 919 1542 1100 342 763 0 121 121
+paint 1167 1280 1542 1428 342 865 0 121 121
+snap east
+click 22 37
+wait 1
+click 111 222
+wait 2
+expect saving Save As
+key Home shift+End
+type V2_BELLICOURT_00_SHARED
+key Return
+wait 19
+expect complete V2_BELLICOURT_00.ted - V2_BELLICOURT_00_SHARED.sob
+end
