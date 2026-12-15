@@ -92,3 +92,8 @@ Owner trial target 21 December evening; deadline 22 December 2026. **Game-verifi
 
 * [W5/W7/W8 integration](docs/tests/lead.md#2229-gmt--w5-w7-and-w8-handoff). Preserved all eight Bellicourt files privately; reproduced Waist inputs and both St Quentin decision blocks. No change to the two proxy entries. Do not promote D3: the missing point remains the only supported best choice when holding two.
 * [W9](workers/W9.md) Waist → official editor; [W10](workers/W10.md) Bellicourt → isolated historical diagnostic; [W11](workers/W11.md) one relief alternative or drop. Lead retains assembly, install guide, Douaumont measurement and real verification. **No game-verified feature yet**: owner profile boundary unchanged. No client access delegated.
+
+### 23:00 GMT · W11 integrated · Bellicourt stays plain
+
+* [Seven result sets reproduced](docs/tests/lead.md#2300-gmt--retire-both-bellicourt-duties). The replacement still rewards a predictable Station choice. Retired both St Quentin duties, including the unused Lua in `mod/`. Keep the Bellicourt field independent. [W12](workers/W12.md) ready for the four-claim Bourlon field, offline only.
+* **No real launch.** Claude is handling the Cloud permission question. Lead continues offline Douaumont measurement, integration, package and guide. No owner files accessed.

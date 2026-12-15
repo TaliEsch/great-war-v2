@@ -19,6 +19,7 @@ if len(modes) != 1:
     parser.error('specify one D4 mode')
 d4 = modes[0]
 mod = Path('mod/Data')
+assert not list(mod.rglob("*Relief*")), "D3 retired; keep retired experiments out of the mod"
 source = Path('work/game/ModTools/src')
 assert xml.parse('mod/TheGreatWar_Mod.xml').findtext('ModInfo/Name') == 'The Great War V2'
 with (mod / 'Text/V2.csv').open(encoding='utf-16', newline='') as f:

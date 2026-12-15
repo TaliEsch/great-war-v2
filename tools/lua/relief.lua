@@ -27,7 +27,7 @@ return function(mod, maps, load, sandbox, restricted, clock)
             function m.ListBoxText_Set_Text(_,_,text) row = text; assert(#text<=55) end
             g.MapData.SideAInfo, g.MapData.SideBInfo = {TeamRef=human}, {TeamRef=enemy}
         end
-        local begin = load(mod..'V2_Relief.lua',g)
+        local begin = load('tools/lua/retired/V2_Relief.lua',g)
         load(mod..'V2_Field.lua',g){base='TEST',tag='TEST',intro='Relief',early='unassessed',
             begin=function(field) begin(field,refs) end}
         g.SetObjectiveText()
