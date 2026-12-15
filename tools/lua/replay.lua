@@ -212,3 +212,5 @@ for human=0,1 do
     end
 end
 print(jit.version, 'objective traces:', cases+4, 'CPU seconds:', os.clock()-start)
+
+assert(loadfile('tools/lua/champagne.lua'))()(source,load,sandbox,restricted)

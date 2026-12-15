@@ -23,3 +23,7 @@ Owner trial target 21 December evening; deadline 22 December 2026. **Game-verifi
 ### 20:21 GMT · D1/D2 compatibility
 
 * Removed a dependency on a global omitted by the shipped Lua sandbox. Moved both objective fixtures to its actual global whitelist. Stock dispatch tracing next. Steam remains the gate.
+
+### 20:24 GMT · D4 baseline
+
+* [Replayed Champagne's shipped dispatch](docs/tests/lead.md#d4--champagne-dispatch-reconstruction-stock-only): both specialised listeners exist but remain disabled. Enabling both would overlap. Caught readiness surviving phase and cooldown boundaries. No AI edits. Next: independent review of a single-event alternative; runtime gate unchanged.
