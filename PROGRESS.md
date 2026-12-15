@@ -57,3 +57,8 @@ Owner trial target 21 December evening; deadline 22 December 2026. **Game-verifi
 
 * **Done offline:** at two minutes hold two areas, at four a different pair without losing their common point. [1,042 Lua cases](docs/tests/lead.md#d3--two-inspections-over-the-canal--2121-gmt), both team IDs. An unbroken link changes the verdict even when final holdings match.
 * **Blocked:** unbound until reviewed editor output, measured access and balance checks. The mod still lists only Belleau and Cambrai. Next: integration and private runtime diagnosis. No real game claims.
+
+### 21:34 GMT · W4 integrated
+
+* [Reproduced](docs/tests/lead.md#w4-integration--2134-gmt) against the private game XML: the preferred commitment changes in 9/16 situations between D1 and D2 (10/16 second seed). Simulator and Lua agree in all 88 synthetic clock-order replays. This is not measured AI play. W7 handed off.
+* Authorised Steam client check now gets past the previous connection error. Diagnosing the private display before attempting the [preregistered stock calibration](docs/tests/simulator.md#lead-minimal-live-checks-and-exact-input-contract). Real prediction error remains unknown.

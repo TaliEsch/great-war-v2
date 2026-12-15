@@ -13,3 +13,4 @@
 11. [ ] D4 blocked: require observed stock opportunity, then unchanged registration and separate progress before timing variant. No D4 activation on the strength of scheduler sensitivity alone.
 12. [x] Lead: [D3 conditional relief](docs/designs/quentin-duty.md), restricted Lua implementation, exhaustive two-seat oracle. Inactive pending real map.
 13. [ ] Lead: inspect actual W5 claims and both-side access, bind D3 only to a verified editor output. Compare against snapshot and ordinary outcomes; no registration if forced onto unsuited terrain.
+14. [x] Review W4, reproduce both private XML batches, compare Lua jobs on W4 histories. [W7](workers/W7.md) proposed for original woodland terrain. Keep the real calibration window independent of V2.

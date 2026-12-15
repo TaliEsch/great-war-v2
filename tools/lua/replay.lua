@@ -74,12 +74,12 @@ local function clock(g)
         running=false
         for _, timer in ipairs(timers) do if timer.at then running=true end end
     end
-    local function tick(n)
+    local function tick(n, exclusive)
         local untilTime=time+n
         while true do
             local first
             for _, t in ipairs(timers) do
-                if t.at and t.at<=untilTime and (not first or t.at<first.at) then first=t end
+                if t.at and (t.at<untilTime or (not exclusive and t.at==untilTime)) and (not first or t.at<first.at) then first=t end
             end
             if not first then break end
             time=first.at
@@ -88,16 +88,16 @@ local function clock(g)
         end
         time=untilTime
     end
-    return tick, function() return running end
+    return tick, function() return running end, function() return time end
 end
 local cases = 0
-local function run(human, empty, cambrai)
+local function run(human, empty, cambrai, paired)
     local g = restricted:new():get_sandbox_env()
     g.PG_Import,g.print = sandbox().PG_Import,host.print
     assert(not g.setmetatable and not g.io and not g.os)
     local enemy, callbacks = 1-human, 0
     local owners = {a=enemy,b=enemy,home=human,hq=enemy,neutral=2}
-    if cambrai then owners.extra=human end
+    if cambrai or paired then owners.extra=human end
     if empty then owners.a, owners.b=nil,nil end
     local ids = {CAPTURE_POINT_GERMAN_01_000='a', CAPTURE_POINT_GERMAN_02_000='b',
         CAPTURE_POINT_ALLIED_01_000='home',CAPTURE_POINT_ALLIED_02_000='neutral',
@@ -107,7 +107,8 @@ local function run(human, empty, cambrai)
     function g.Get_Capture_Point_Owning_Team(ref) return owners[ref] end
     local row, nextID
     nextID = 0
-    local tick, active = clock(g)
+    local tick, active, now = clock(g)
+    local finished
     local function forward() callbacks=callbacks+1 end
     function g.require(name)
         if name=='MapScripts.V2_Field' then return load(mod .. 'V2_Field.lua',g) end
@@ -125,6 +126,7 @@ local function run(human, empty, cambrai)
         function m.ListBoxText_Add_Text() nextID=nextID+1; return nextID end
         function m.ListBoxText_Set_Text(group,id,text,localized)
             assert(group=='designerTextListBox' and id==1 and localized==false); row=text
+            if not active() and now()>0 then finished=now() end
         end
         function m.ListBoxText_Set_Hidden(_,v) g.hidden=v end
         function m.TextControl_Set_Hidden(_,v) g.timerHidden=v end
@@ -169,6 +171,28 @@ local function run(human, empty, cambrai)
     send(g.GamePhaseStarted_Handler,{PhaseName='GAME_PHASE_TACTICAL_BATTLE'})
     if empty then assert(row:match('unavailable') and not active()); return end
     send(g.GamePhaseStarted_Handler,{PhaseName='GAME_PHASE_TACTICAL_BATTLE'})
+    if paired then
+        local label, exclusive, limit, early = paired[1], paired[2]=='event', tonumber(paired[3]), paired[4]=='1'
+        local slot = {H='home',J='extra',X='a',Y='b',N='neutral',Q='hq'}
+        local team = {us=human,them=enemy,neutral=2}
+        for i=8,#paired,3 do
+            tick(tonumber(paired[i])-now(), exclusive)
+            take(assert(slot[paired[i+1]]),assert(team[paired[i+2]]))
+        end
+        tick(limit-now(), exclusive and early)
+        event('SKIRMISH_MISSION_RESOLVE_Continue')
+        local frozen = row
+        take('a',human); take('home',human); tick(200)
+        assert(row==frozen and not active(),label)
+        local status = cambrai and paired[7] or paired[5]
+        local expected = {banked='Bonus complete',early=cambrai and 'unassessed' or 'incomplete',
+            incomplete='incomplete',intact='home line intact',offset='loss offset',
+            short='too few',displaced='no home'}
+        local due = status=='banked' and tonumber(paired[6]) or
+            (cambrai and status~='early' and 180 or limit)
+        assert(row:find(expected[status],1,true) and finished==due,label..' '..status..' '..row..' '..tostring(finished))
+        return
+    end
     take('hq',human); take('neutral',human); take('home',enemy); take('home',human); tick(90)
     if cambrai then
         assert(row:match('90s') and row:match('Total 2/2'))
@@ -222,3 +246,15 @@ print(jit.version, 'objective traces:', cases+4, 'CPU seconds:', os.clock()-star
 assert(loadfile('tools/lua/champagne.lua'))()(source,load,sandbox,restricted)
 
 assert(loadfile('tools/lua/relief.lua'))()(mod, maps, load, sandbox, restricted, clock)
+
+local n=0
+for line in PAIRED_TRACES:gmatch('[^\n]+') do
+    local parts={}
+    for v in line:gmatch('%S+') do parts[#parts+1]=v end
+    for team=0,1 do
+        run(team,false,false,parts); run(team,false,true,parts)
+        n=n+2
+    end
+end
+assert(n==88)
+print('Paired synthetic histories, two clock orders, both roles and jobs:',n)

@@ -4,6 +4,8 @@ import argparse
 import csv
 import ctypes as c
 import os
+import json
+import sys
 from pathlib import Path
 import xml.etree.ElementTree as xml
 
@@ -105,6 +107,23 @@ for key, terrain, period in [('BELLEAU', '04', '_1917'), ('CAMBRAI', '05', '_191
         original = [instances['FAR_20X22_MAP_' + terrain + suffix] for suffix in (period, '')]
         assert b.findtext(field) == next(i.findtext(field).strip() for i in original if i.find(field) is not None)
 
+# Replay the W4 synthetic timelines under both callback priorities. Only pass
+# a tabular subset of checked values to the harness; never eval JSON as Lua.
+sys.path.insert(0, str(Path.cwd()))
+from tools.sim.objectives import score
+cases = json.loads(Path('tools/sim/tests/ownership.json').read_text())
+assert cases['origin'] == 'invented-callbacks'
+assert cases['initial'] == dict(H='us', J='us', X='them', Y='them', N='neutral', Q='hq')
+traces = []
+for case in cases['cases']:
+    for order in ('timer', 'event'):
+        end, early = case.get('end', 240), case.get('early', False)
+        row = score(cases['initial'], case['events'], end, early=early, order=order)
+        traces.append(' '.join(map(str, [case['id'], order, end, int(early), row['d1_status'],
+                                        row['bank'] or 0, row['d2_status'],
+                                        *(v for change in case['events'] for v in change)])))
+assert len(traces) == 22
+
 # Use the distro LuaJIT runtime without requiring an interpreter executable or headers.
 lib = c.CDLL('libluajit-5.1.so.2')
 lib.luaL_newstate.restype = c.c_void_p
@@ -112,6 +131,8 @@ vm = c.c_void_p(lib.luaL_newstate())
 if not vm: raise MemoryError()
 try:
     lib.luaL_openlibs(vm)
+    lib.lua_pushstring(vm, '\n'.join(traces).encode('ascii'))
+    lib.lua_setfield(vm, -10002, b'PAIRED_TRACES')
     lib.lua_pushstring(vm, d4.encode('ascii'))
     lib.lua_setfield(vm, -10002, b'D4_MODE')  # Lua 5.1 LUA_GLOBALSINDEX
     if lib.luaL_loadfile(vm, b'tools/lua/replay.lua') or lib.lua_pcall(vm, 0, 0, 0):
