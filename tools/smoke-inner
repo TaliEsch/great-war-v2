@@ -6,7 +6,7 @@ mkdir -m 700 /tmp/user; export XDG_RUNTIME_DIR=/tmp/user
 display=$!
 sleep 1
 xwininfo -root
-if [[ $1 == v2 ]]; then
+if [[ $1 == v2 || $1 == developer ]]; then
     base=/compat/pfx/drive_c/users/steamuser/Documents/Petroglyph/TheGreatWar/Mods
     # Bootstrap before staging into the private prefix.
     /proton/proton run cmd.exe /c exit
@@ -14,7 +14,9 @@ if [[ $1 == v2 ]]; then
     rm -rf "$base/V2"
     cp -r /v2 "$base/V2"
 fi
-/proton/proton run ClientLauncherG64.exe >/out/launcher.log 2>&1 &
+exe=ClientLauncherG64.exe
+if [[ $1 == server ]]; then exe=InstanceServerG64.exe; fi
+/proton/proton run "$exe" >/out/launcher.log 2>&1 &
 game=$!
 for step in 1 2 3 4; do
     sleep 7

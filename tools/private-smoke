@@ -1,10 +1,10 @@
 #!/bin/bash
-# Linux test operator; run via a claimed heavy ticket. No host Steam/UI fallback.
+# Linux test operator; run via a claimed heavy ticket. Only explicit developer mode uses the live Steam client for licensing.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 test "$PWD" = "$(pwd -P)"
 for dir in work work/{game,proton,host}; do test -d "$dir" && test ! -L "$dir" || exit 2; done
-case ${1:-} in stock|v2) ;; *) echo 'expected stock or v2' >&2; exit 2;; esac
+case ${1:-} in stock|v2|developer|server) ;; *) echo 'expected stock, v2, developer or server' >&2; exit 2;; esac
 exec 9>>/home/tali/Tali/AI/GreatWar/game.lock
 flock -w 90 9 || exit 3
 # Refuse to proceed when service status cannot be established.
@@ -28,21 +28,41 @@ prefix=$PWD/work/private/compat-$1
 mkdir -p "$prefix"; test ! -L "$prefix"
 printf 'tester:x:%s:%s:tester:/home/tester:/bin/bash\n' "$(id -u)" "$(id -g)" > "$run/passwd"
 printf 'tester:x:%s:\n' "$(id -g)" > "$run/group"
-exec timeout -k 5s 115s bwrap --unshare-all --die-with-parent --new-session --clearenv \
+steam=/empty
+sandbox=(--unshare-all --tmpfs /dev/shm)
+runtime=(--ro-bind "$PWD/work/host/legacycompat" /empty/legacycompat --ro-bind "$PWD/work/host/linux64" /empty/linux64)
+if [[ $1 == developer ]]; then
+    # Explicitly authorised local Steamworks check. Keep host filesystems, network,
+    # home, desktop, cloud files, Workshop and compatdata out of the namespace.
+    steam=/home/tali/.steam/steam
+    pgrep -x -u "$(id -u)" steam >/dev/null || exit 4
+    test -e "/dev/shm/u$(id -u)-ValveIPCSharedObj-Steam"
+    cmp work/proton/version "$steam/steamapps/common/Proton 11.0/version"
+    test -f work/game/steam_appid.txt && test ! -L work/game/steam_appid.txt
+    [[ $(stat -c %h work/game/steam_appid.txt) == 1 ]] || exit 4
+    printf '2109370\n' >work/game/steam_appid.txt
+    # Valve IPC needs shared memory for dynamically named queues. No client data tree.
+    sandbox=(--unshare-user --unshare-pid --unshare-net --unshare-uts --bind /dev/shm /dev/shm)
+    runtime=(--ro-bind "$steam/linux64" "$steam/linux64" --ro-bind "$steam/legacycompat" "$steam/legacycompat")
+    for dll in steamclient.dll steamclient64.dll GameOverlayRenderer64.dll; do
+        runtime+=(--ro-bind "$steam/$dll" "$steam/$dll")
+    done
+fi
+exec timeout -k 5s 115s bwrap --die-with-parent --new-session --clearenv \
   --ro-bind /usr /usr --symlink usr/lib /lib --symlink usr/lib64 /lib64 --symlink usr/bin /bin \
   --ro-bind /etc/fonts /etc/fonts --ro-bind /etc/ld.so.cache /etc/ld.so.cache \
   --ro-bind "$run/passwd" /etc/passwd --ro-bind "$run/group" /etc/group \
-  --proc /proc --dev /dev --tmpfs /dev/shm --ro-bind /sys /sys --dev-bind /dev/dri/renderD129 /dev/dri/renderD129 \
+  --proc /proc --dev /dev "${sandbox[@]}" --ro-bind /sys /sys --dev-bind /dev/dri/renderD129 /dev/dri/renderD129 \
   --tmpfs /tmp --dir /run --dir /home/tester --dir /empty \
-  --ro-bind "$PWD/work/host/legacycompat" /empty/legacycompat \
-  --ro-bind "$PWD/work/host/linux64" /empty/linux64 --symlink /empty/linux64 /home/tester/.steam/sdk64 \
-  --symlink /empty /home/tester/.steam/root --setenv LD_LIBRARY_PATH /empty/linux64 \
+  "${runtime[@]}" --symlink "$steam/linux64" /home/tester/.steam/sdk64 \
+  --symlink "$steam" /home/tester/.steam/root --symlink "$steam" /home/tester/.steam/steam \
+  --setenv LD_LIBRARY_PATH "$steam/linux64" \
   --bind "$PWD/work/proton" /proton --bind "$PWD/work/game" /game --ro-bind "$PWD/mod" /v2 \
   --bind "$run" /out --bind "$prefix" /compat --ro-bind "$PWD/tools/smoke-inner" /inside \
   --ro-bind "$PWD/work/host/usr/bin/Xvfb" /Xvfb --chdir /game \
   --setenv HOME /home/tester --setenv USER tester --setenv LOGNAME tester --setenv LANG C.UTF-8 \
   --setenv PATH /bin:/usr/bin --setenv DISPLAY :88 --setenv VK_DRIVER_FILES /usr/share/vulkan/icd.d/radeon_icd.json \
   --setenv SteamAppId 2109370 --setenv SteamGameId 2109370 --setenv STEAM_COMPAT_APP_ID 2109370 \
-  --setenv STEAM_COMPAT_DATA_PATH /compat --setenv STEAM_COMPAT_CLIENT_INSTALL_PATH /empty \
+  --setenv STEAM_COMPAT_DATA_PATH /compat --setenv STEAM_COMPAT_CLIENT_INSTALL_PATH "$steam" \
   --setenv PROTON_LOG 1 --setenv PROTON_LOG_DIR /out --setenv DXVK_FRAME_RATE 30 \
   /bin/bash /inside "$1" >"$run/session.log" 2>&1
