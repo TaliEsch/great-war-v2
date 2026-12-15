@@ -67,3 +67,8 @@ Owner trial target 21 December evening; deadline 22 December 2026. **Game-verifi
 
 * [W6](workers/W6-report.md) integrated `61ae476`. The fort and village had different owners after 25 February. Stock control and occupation are separate questions. [Surface check](docs/tests/fort-feasibility.md) suitable for independent design review; defer June Vaux interior. No fortress implementation.
 * W4 merged `7de1610`, [replication](docs/tests/lead.md) `6596b70`. [W7](workers/W7.md) available since `394ece9`; [W8](workers/W8.md) commissioned for paired St Quentin duty analysis. Calibration requires real play, not more synthetic samples.
+
+### 21:52 GMT · Douaumont to review
+
+* [Concept](docs/egm/douaumont-brief.md), [design](docs/designs/douaumont.md) and [ten independent prompts](docs/egm/goldfish/douaumont/draft-round.md) ready. Fort and village start under different owners. Test placement rather than adding a bonus. No fortress build before approval.
+* [Lead launcher](docs/tests/lead.md#steam-client-access-and-heat-budget--2147-gmt) now refuses hot starts and bounds duration, CPU use and sampled temperature. A separate authenticated stock prefix is reserved for W4 calibration. Current blocker: private display startup. No calibration or gameplay evidence yet.
