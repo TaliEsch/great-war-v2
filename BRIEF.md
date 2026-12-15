@@ -131,3 +131,22 @@ are started by Claude as separate Astra sessions, each in its own git worktree.
 - **One game/editor instance at a time** across all sessions: every launch goes through
   `flock /home/tali/Tali/AI/GreatWar/game.lock <command>`, private prefix only. Keep tests short.
 - Keep doing lead-only work (integration, balance tests, EGM reviews) while workers run.
+
+## Testing speed (owner, 2026-12-15): don't waste time on real in-game tests
+A real battle can take an hour. Build our own tools to test in seconds; use the real game only as a short
+final smoke test (mod loads, map/objective appears, no script errors; minutes, not hours).
+Build these early (a worker package of its own if useful), in `tools/`:
+1. **Map analyser:** reads map/editor data and computes balance metrics per side: path distances
+   spawn→objectives, chokepoints, cover/elevation/line-of-sight advantage, objective reachability, symmetry
+   score, artillery coverage. Flags dominant routes. Runs in seconds; becomes the balance gate for maps.
+2. **Battle/campaign simulator:** a fast model built from the game's own data (unit/weapon stats in XML) and
+   its own resolution logic (auto-resolve / simulated results, morale, Will rules from the Lua/XML). Run
+   thousands of seeded AI-vs-AI or scripted-policy battles per feature to measure win rates, casualty ratios,
+   decision diversity (does the best choice change between situations?). Calibrate it against the game's own
+   auto-resolve results and one or two short real runs; state its error.
+3. **Lua harness:** run the shipped and our Lua (AI, objectives, events) in a standalone Lua interpreter with
+   stubbed engine APIs, for unit tests and to replay AI decisions fast.
+4. If the engine can run battles headless or at maximum speed (server process, AI vs AI, no rendering),
+   measure that too as a slower but authoritative check.
+"Tested against the AI from both sides" = simulator + analyser results, plus a short real smoke test.
+Record calibration and results in docs/tests/.
