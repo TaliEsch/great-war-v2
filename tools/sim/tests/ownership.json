@@ -1,0 +1,17 @@
+{
+  "origin": "invented-callbacks",
+  "initial": {"H":"us", "J":"us", "X":"them", "Y":"them", "N":"neutral", "Q":"hq"},
+  "cases": [
+    {"id":"quiet", "challenged":false, "events":[], "expect":{"challenged":false, "d1_status":"incomplete", "d2_status":"intact", "draw":1, "home_losses":0}},
+    {"id":"filtered", "events":[[10,"Q","us"],[20,"N","us"],[30,"H","neutral"]], "expect":{"d1":0, "d2_status":"short", "control":0}},
+    {"id":"two-clocks", "events":[[1,"X","us"],[16,"Y","us"],[20,"Y","us"],[60.875,"X","them"],[76.125,"Y","them"]], "expect":{"bank":76, "resets":1, "d2_status":"intact", "draw":1}},
+    {"id":"blink", "events":[[90.25,"X","us"],[150,"X","neutral"],[150,"X","us"],[209.875,"X","them"]], "expect":{"d1":0, "resets":2, "d2_status":"intact"}},
+    {"id":"offset", "events":[[30,"H","them"],[179.875,"Y","us"],[180.125,"Y","them"]], "expect":{"d1":0, "d2_status":"offset", "control":0}},
+    {"id":"recover", "events":[[60,"J","them"],[179.875,"J","us"],[180.125,"H","them"]], "expect":{"d2_status":"intact", "home_losses":2, "control":0}},
+    {"id":"displaced", "events":[[30,"H","them"],[35,"J","them"],[50,"X","us"],[70,"Y","us"]], "expect":{"bank":110, "d2_status":"displaced", "draw":1}},
+    {"id":"settle", "end":120, "early":true, "events":[[61,"X","us"]], "expect":{"d1_status":"early", "resets":0, "d2_status":"early", "d2":null, "control":1}},
+    {"id":"bank-first", "end":120, "early":true, "events":[[1,"X","us"],[80,"X","them"]], "expect":{"bank":61, "d2_status":"early", "d2":null, "control":0}},
+    {"id":"loss-on-timer", "events":[[120,"X","us"],[150,"H","them"],[180,"X","them"]], "expect":{"bank":180, "d2_status":"offset", "d1_tie":true, "d2_tie":true}, "event_first":{"d1":0, "resets":1, "d2_status":"short"}},
+    {"id":"end-on-timer", "end":180, "early":true, "events":[[120,"X","us"]], "expect":{"bank":180, "d2_status":"intact", "d1_tie":true, "d2_tie":true}, "event_first":{"d1_status":"early", "d2_status":"early", "resets":0}}
+  ]
+}
