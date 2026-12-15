@@ -1,4 +1,4 @@
-wait 12
+wait 16
 click 22 37
 wait 1
 click 83 83
@@ -21,11 +21,11 @@ click 1327 62
 wait 10
 snap movement
 click 697 62
-wait 4
+wait 8
 click 517 989
 wait 3
 snap heights
-click 307 989
+dialog 307 989 Save As
 wait 2
 expect export Save As
 type Z:\evidence\out.png

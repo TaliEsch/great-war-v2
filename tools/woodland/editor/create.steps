@@ -1,4 +1,4 @@
-wait 18
+wait 12
 expect ready Build: 0.204.822194
 click 22 60
 wait 3
