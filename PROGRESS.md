@@ -146,3 +146,7 @@ Owner trial target 21 December evening; deadline 22 December 2026. **Game-verifi
 ### 23:56 GMT · Linked and split comparison
 
 * [Stock Belgian package replay](docs/tests/lead.md#2356-gmt--both-belgian-skirmish-packages): aligned all six XML instances and both player and AI requests. Split north has only **one** distinct AI input across three draws; linked has three. Actual purchases and paths unknown; no repackaging or campaign binding. Next: isolate D1's 60-second condition from an ordinary gain, and simultaneous home pressure. No real launch; W9/12/13 with Claude.
+
+### 16 Dec · Bourlon input kit received
+
+* W12 merged, [handoff](workers/W12-report.md). Do not replace French Farms: the constrained western approaches both favour an eastern diversion, and the reserve choice changes with the interaction model. [W14](workers/W14.md) scoped for an ordinary-map revision; W9 and W13 separate. Lead reproducing W12 and continuing the D1/D2 decision test. Still no launches.
