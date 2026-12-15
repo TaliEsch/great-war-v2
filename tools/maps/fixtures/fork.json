@@ -1,0 +1,22 @@
+{
+  "version": 1, "name": "Two footbridges", "units": "synthetic", "scope": "synthetic",
+  "sources": ["W2 original symmetry control; no game observations"],
+  "provenance": {
+    "geometry": "artificial 3-4-5 triangles", "movement": "two equal paths per seat",
+    "height": "invented high and low branches", "cover": "invented partial shade",
+    "visible": "invented visibility samples", "artillery": "invented UI coverage masks"
+  },
+  "nodes": [
+    {"id":"west", "x":-6, "y":0, "height":0, "cover":0, "spawn":"allied", "visible":{"allied":true,"central":false}, "artillery":{"allied":true,"central":false}},
+    {"id":"east", "x":6, "y":0, "height":0, "cover":0, "spawn":"central", "visible":{"allied":false,"central":true}, "artillery":{"allied":false,"central":true}},
+    {"id":"a1", "x":-3, "y":4, "height":2, "cover":0.5, "visible":{"allied":true,"central":true}, "artillery":{"allied":false,"central":true}},
+    {"id":"a2", "x":-3, "y":-4, "height":0, "cover":1, "visible":{"allied":false,"central":false}, "artillery":{"allied":false,"central":false}},
+    {"id":"c1", "x":3, "y":4, "height":2, "cover":0.5, "visible":{"allied":true,"central":true}, "artillery":{"allied":true,"central":false}},
+    {"id":"c2", "x":3, "y":-4, "height":0, "cover":1, "visible":{"allied":false,"central":false}, "artillery":{"allied":false,"central":false}},
+    {"id":"mid", "x":0, "y":0, "height":1, "cover":0, "objective":"B", "visible":{"allied":true,"central":true}, "artillery":{"allied":true,"central":true}}
+  ],
+  "edges": [
+    {"a":"west","b":"a1"}, {"a":"a1","b":"mid"}, {"a":"west","b":"a2"}, {"a":"a2","b":"mid"},
+    {"a":"east","b":"c1"}, {"a":"c1","b":"mid"}, {"a":"east","b":"c2"}, {"a":"c2","b":"mid"}
+  ]
+}
