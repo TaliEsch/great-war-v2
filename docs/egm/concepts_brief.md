@@ -1,8 +1,9 @@
 # When does the battle become predictable?
+> Historical brainstorm, before the [owner’s answer](../../OWNER-DECISIONS.md). The [resolved strategy proposal](../designs/strategy.md) supersedes the staging below: battle variety first, not an aftermath branch.
 
 * **Author:** OpenChamber
 * **Date:** 2026-12-15
-* **Stage:** Brainstorm synthesis for drafting, not an approval. [Owner direction](../../OWNER-DECISIONS.md) · [open question](questions.md)
+* **Stage:** Brainstorm synthesis for drafting, not an approval. [Owner direction](../../OWNER-DECISIONS.md) · [owner checkpoint](questions.md)
 
 ## Overview
 
