@@ -1,4 +1,5 @@
 """W4 invented fixtures only. These are never live observations."""
+from dataclasses import replace
 from pathlib import Path
 import unittest
 from unittest.mock import patch
@@ -18,9 +19,18 @@ class Trace(unittest.TestCase):
             for order, key in [('timer','expect'), ('event','event_first')]:
                 with self.subTest(id=case['id'], order=order):
                     row = score(POINTS, case['events'], case.get('end', 240),
-                                early=case.get('early', False), order=order)
+                                early=case.get('early', False), order=order, challenged=case.get('challenged'))
                     want = case.get(key, case['expect'])
                     self.assertEqual({k: row[k] for k in want}, want)
+
+    def test_jobs_are_not_zero_sum(self):
+        for us, them in [('us','them'), ('them','us')]:
+            row = score(dict(H=us, J=us, X=them, Y=them), [[50,'H',them],[80,'Y',us]], 240)
+            self.assertEqual((row['d1'], row['d2'], row['draw']), (1,1,1))
+        quiet = score(POINTS, [], 240)
+        self.assertIsNone(quiet['challenged'])
+        self.assertFalse(quiet['lost_home_before_check'])
+        self.assertTrue(score(POINTS, [], 240, challenged=True)['challenged'])
 
     def test_overlap_tie_and_requirements(self):
         self.assertIsNone(score({'J':'us'}, [], 240)['d1'])
@@ -53,3 +63,21 @@ class HeldOut(unittest.TestCase):
                     dict(arrivals={'attacker':None, 'defender':35}), dict(arrivals={'attacker':6,'defender':35})]:
             with self.assertRaises(ValueError):
                 check_short(dict(self.row, **bad))
+
+    def test_coverage_and_cross_family_leak(self):
+        # Structural guards only. Dummy digest cannot be opened by the real adapter.
+        r = replace(synthetic(), version='fixture-only', fingerprint='never-real')
+        fixture = dict(schema=1, origin='private-live-ui', build=r.version, fingerprint=r.fingerprint,
+                       allied='british', auto=[], short=[self.row])
+        with patch('tools.sim.calibration.score_short', return_value={}), patch('tools.sim.calibration.score_auto') as ar:
+            out = calibrate(r, fixture, 0, 100)
+            self.assertEqual(len(out['insufficient']), 4)
+            self.assertNotIn('relative_scale', out)
+            ar.assert_not_called()
+        for key in ('id', 'evidence'):
+            bad = dict(id='other', evidence='other')
+            bad[key] = self.row[key]
+            with self.assertRaisesRegex(ValueError, 'repeated'):
+                calibrate(r, dict(fixture, auto=[bad]), 0, 100)
+        with self.assertRaisesRegex(ValueError, 'private-live-ui'):
+            calibrate(r, dict(fixture, origin=FIX['origin']), 0, 100)

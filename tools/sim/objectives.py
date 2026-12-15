@@ -6,15 +6,17 @@ INSPECT = 180
 OURS, THEIRS, NEUTRAL = 'us', 'them', 'neutral'
 
 
-def score(initial, events, end, *, early=False, observed=True, order='timer'):
+def score(initial, events, end, *, early=False, observed=True, challenged=None, order='timer'):
     """Ordered (second, point, owner) callbacks. hq and neutral *starts* never count.
 
+    challenged is independent evidence of home pressure, never inferred from loss.
     end is inclusive live observation, or an actual end callback (early=True).
     At equal times the explicit order puts all timers before or after changes
     and end. Also bound unknown order, including partial batches at inspection.
     """
     require(observed is True, 'unobserved history; cannot score')
     require(order in ('timer', 'event') and type(early) is bool, 'unknown ordering or termination')
+    require(challenged is None or type(challenged) is bool, 'unknown challenge flag')
     number(end, 0, 300)
     require(isinstance(initial, dict) and 0 < len(initial) <= 64, 'invalid start')
     for ref, owner in initial.items():
@@ -86,7 +88,7 @@ def score(initial, events, end, *, early=False, observed=True, order='timer'):
 
     reason, d2 = inspection(at)
     margin = 2 * len(held) - target - len(away)
-    return dict(control=int(margin > 0), draw=int(margin == 0), d1=d1, d2=d2,
+    return dict(challenged=challenged, control=int(margin > 0), draw=int(margin == 0), d1=d1, d2=d2,
                 d1_status=('unavailable' if not away else 'banked' if bank is not None else
                            'early' if early else 'incomplete'), bank=bank, resets=resets,
                 d1_tie=bool(possible) != bool(certain), d2_status=reason,

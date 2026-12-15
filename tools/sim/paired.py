@@ -57,6 +57,7 @@ class Pool:
 
 def play(units, human, pressure, layout, plan, rival, draws, supply, extra, crowded, order):
     """One shared tape in time-major, H/J/X/Y order. Both act on the pre-step state."""
+    require(rival in ('H', 'X') and layout in LAYOUTS and pressure in PRESSURE, 'unsupported situation')
     enemy = reverse(human)
     u, v = units[human], units[enemy]
     ours = Pool(u, human, True, OPEN, supply[human], layout, extra)
@@ -88,7 +89,7 @@ def play(units, human, pressure, layout, plan, rival, draws, supply, extra, crow
                 owns[i] = not owns[i]
                 changes.append((t + STEP, POINTS[i], OURS if owns[i] else THEIRS))
                 balances[i] = 0.
-    return dict(score(INITIAL, changes, END, order=order), changes=changes,
+    return dict(score(INITIAL, changes, END, order=order, challenged=True), changes=changes,
                 us=ours.ledger(), them=theirs.ledger())
 
 

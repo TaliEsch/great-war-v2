@@ -2,7 +2,7 @@
   "origin": "invented-callbacks",
   "initial": {"H":"us", "J":"us", "X":"them", "Y":"them", "N":"neutral", "Q":"hq"},
   "cases": [
-    {"id":"quiet", "events":[], "expect":{"d1_status":"incomplete", "d2_status":"intact", "draw":1, "home_losses":0}},
+    {"id":"quiet", "challenged":false, "events":[], "expect":{"challenged":false, "d1_status":"incomplete", "d2_status":"intact", "draw":1, "home_losses":0}},
     {"id":"filtered", "events":[[10,"Q","us"],[20,"N","us"],[30,"H","neutral"]], "expect":{"d1":0, "d2_status":"short", "control":0}},
     {"id":"two-clocks", "events":[[1,"X","us"],[16,"Y","us"],[20,"Y","us"],[60.875,"X","them"],[76.125,"Y","them"]], "expect":{"bank":76, "resets":1, "d2_status":"intact", "draw":1}},
     {"id":"blink", "events":[[90.25,"X","us"],[150,"X","neutral"],[150,"X","us"],[209.875,"X","them"]], "expect":{"d1":0, "resets":2, "d2_status":"intact"}},
