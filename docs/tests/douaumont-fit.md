@@ -72,3 +72,24 @@ assert [(k,v) for k,v in rows.items() if v<=0]==[((2600,1200),-360)]
 ## Decision
 
 Request only a bounded, separately approved **measurement**: establish actual footprint, connection and no-build limits for one ordinary empty position on a fixed proxy or disposable editor blank. Do not move the flags to make it work. Before a field build require a safe game route, independently changing claims, retained charges and ownership, verified approaches and competing uses of a real reserve for both seats. A failed legal move or no meaningful choice leaves stock in place.
+
+## F1b · measure before placing · 15 Dec, 23:03 GMT
+
+**Keep the near-fort site on hold.** There is now a useful bound: the exported trench outline alone fits at the proposed centre. The larger placement indicator might not. On the stock tutorial even the painted centre is as much as 189 units from its object. A sketch snapped by eye is not proof. This is an offline survey of the supplied editor files, **not** an attachment trial, a new map or permission to add one.
+
+Reproduce from repo root under the same scheduler as above: `taskset -c 0 nice -n 15 /usr/bin/time -f '%es' python3 -B tools/maps/fort_bounds.py` (Pillow, private export and `TerrainEditorData/ModSampleFiles`, 0.12 s including startup). Retain the control point *child* positions, not the spawner offsets. Do not publish the images.
+
+* **Claim guide.** [Editor manual](https://hosting.zaonce.net/thegreatwar/modding/TGW-MAP_Editor.pdf) pp. 63–64 and `MyNewMap_01_00/Color_ControlPoints.tga` versus `Phase01Mod_Data/Art/Maps/ServerObjects/*_CTRL.sob`: 683 × 838 over 27,320 × 33,520. For each A/B/X/Y, measure exact yellow (255,251,64) and orange (255,63,16) core pixels within ±80 px of `(341+x/40,418.5−y/40)`. Four identical yellow bounding boxes 98 × 98 px (3,920 square) and orange 47 × 41 (1,880 × 1,640). Box centre errors against the child positions in order: yellow **98/102/189/149**, orange **172/179/113/86** units rounded. Labels, outlines, antialiasing and half-pixel origin matter. The orange no-build hex is not the control circle. Neither core width supersedes the 2,200 server tracking distance. In particular don't reduce it to 1,960 to buy room.
+* **Physical proxy.** `ModTools/src/xml/Objects/Prototype_Test/Trench_Firing_Basic.xml`: 75 attachment coordinates (from :497), 47 inner boundary points (:2017) and 40 outer (:2212). Maximum distance from local origin: 788.78, 794.13 and **803.28**. No overrides of those outer coordinates, generic attach points or passability extent found in five declared variants. The long axis of the nodes differs from the boundary's, so use orientation-independent envelopes, **not** a claimed world transform. `RequiresAttachPlacement=false` (:1775) is not evidence that a neighbour can connect. Check terrain and friendly region separately (:1868–79).
+* **At the proposed unsnapped centres**, subtracting 2,200 and a rotation-independent buffer from the centre distance gives these conservative lower bounds for each *assumption*. A negative lower bound means possible overlap, not a confirmed collision.
+
+| Buffer assumption | Radius | Shoulder margin | Fort margin |
+|---|---:|---:|---:|
+| Furthest exported local point | 803.28 | 1,836.72 | 557.62 |
+| Passability rectangle 875 × 250 interpreted as half-extents (:1784) | 910.01 | 1,729.99 | 450.89 |
+| Planning decal collision 2,050 × 300 interpreted as full dimensions (:1850) | 1,035.92 | 1,604.08 | 324.98 |
+| Same values interpreted as half-extents | 2,071.83 | 568.17 | −710.94 |
+
+* **Alignment.** Both faction triangle cells are 480 × 800 (`GameConstants.xml`:8324,8357), placement `TriangleGridDoubleSize` (:1837 in the trench file). In the six fixed `FAR_20x25_MAP_02_TMP_FORT_{A,B,C}_0{1,2}.lua` files, 78 basic trench records have rounded facings 31° (8), 90° (25), 149° (10), 211° (8), 270° (17) and 329° (10). Each of the six type variants has only one observed heading here. Don't round stored transforms or assume a free rotation. The grid numbers alone don't give the vertex origin or legal snaps. A 480-unit displacement towards the claim would already exhaust the 451-unit passability allowance.
+
+**Next falsifier:** on a separately cleared blank/editor trial take exact configurator coordinates, save, reopen, remeasure against child centres. Test one ordinary attachment on each end at each alternative site with identical neighbouring ground. Reject a site with a displaced claim, lost join or no-build conflict; don't use map paint to override placement. Only a private game can confirm exits, simultaneous claim contribution, charge, opposing access or the AI response. No advantage inferred from these lengths.

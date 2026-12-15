@@ -97,3 +97,7 @@ Owner trial target 21 December evening; deadline 22 December 2026. **Game-verifi
 
 * [Seven result sets reproduced](docs/tests/lead.md#2300-gmt--retire-both-bellicourt-duties). The replacement still rewards a predictable Station choice. Retired both St Quentin duties, including the unused Lua in `mod/`. Keep the Bellicourt field independent. [W12](workers/W12.md) ready for the four-claim Bourlon field, offline only.
 * **No real launch.** Claude is handling the Cloud permission question. Lead continues offline Douaumont measurement, integration, package and guide. No owner files accessed.
+
+### 23:04 GMT · F1b first bounds
+
+* [Measured](docs/tests/douaumont-fit.md#f1b--measure-before-placing--15-dec-2303-gmt) the stock editor claim guide, 162 local points and 78 template headings. Near-site outline clears the nominal claim but a single grid adjustment could consume the allowance. No attachment or legal site assumed. No editor or game launched. Next: package controls and guide.
