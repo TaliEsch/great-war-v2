@@ -8,6 +8,7 @@ import subprocess
 import sys
 import tempfile
 import zipfile
+from selector import selector
 
 ROOT = Path(__file__).resolve().parents[1]
 WORK = ROOT / 'work'
@@ -70,6 +71,7 @@ def package():
                 raise ValueError('Archive mismatch: ' + name)
             z.extract(name, out)
     subprocess.run(['sha256sum', '-c', '--quiet', 'SHA256SUMS'], cwd=out, check=True)
+    selector(out / "V2", WORK / "game")
     subprocess.run([sys.executable, '-B', 'tools/lua/check.py', '--mod-root', out / 'V2'], cwd=ROOT, check=True)
     archive = out / f'V2-offline-{rev[:12]}.zip'
     tmp.rename(archive)

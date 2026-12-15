@@ -1,0 +1,93 @@
+"""Offline-only V2 preview checks against the private official skirmish example."""
+import csv
+from pathlib import Path
+import struct
+from xml.etree import ElementTree as ET
+
+from PIL import Image
+
+
+def names(path):
+    """Plain name table only; never read entry data or attempt encrypted formats."""
+    with path.open('rb') as f:
+        magic, _, offset, count, files, size = struct.unpack('<6I', f.read(24))
+        if not (magic == 0xffffffff and 0 < count == files < 10000
+                and count * 2 < size < 2**20 and 24 + size < offset):
+            raise ValueError(f'Not a supported plaintext index: {path.name}')
+        table = f.read(size)
+    found = set()
+    cursor = 0
+    for _ in range(count):
+        length, = struct.unpack_from('<H', table, cursor)
+        cursor += 2
+        found.add(table[cursor:cursor + length].decode('ascii').upper())
+        cursor += length
+    assert cursor == size == len(table) and len(found) == count
+    return found
+
+
+def card(folder):
+    with Image.open(folder / 'TheGreatWar_Mod.jpg') as im:
+        im.load()
+        return im.format, im.mode, im.size, bool(im.info.get('progressive'))
+
+
+def text(path):
+    with path.open('rb') as f:
+        assert f.read(2) == b'\xff\xfe'
+    with path.open(encoding='utf-16', newline='') as f:
+        return list(csv.reader(f, strict=True))
+
+
+def selector(mod, game):
+    if not __debug__:
+        raise RuntimeError('Assertions must be enabled')
+    sample = game / 'SampleMods/SkirmishTestMap'
+    assert card(sample) == card(mod) == ('JPEG', 'RGB', (600, 429), False)
+    meta = ET.parse(mod / 'TheGreatWar_Mod.xml').getroot()
+    assert meta.tag == 'GreatWarMods' and len(meta) == 1
+    role = 'ModInfo/ModTypeText'
+    assert meta.findtext(role) == ET.parse(sample / 'TheGreatWar_Mod.xml').findtext(role)
+    assert (meta.findtext('ModInfo/VersionHigh'), meta.findtext('ModInfo/VersionLow')) == ('0', '3')
+    header, *rows = text(mod / 'Data/Text/V2.csv')
+    sample_csv, = (sample / 'Data/Text').glob('*.csv')
+    assert header == text(sample_csv)[0] and len(header) == 23
+    assert all(len(r) == 23 and r[1:3] == ['', ''] and r[3].strip() and len(set(r[3:])) == 1 for r in rows)
+    labels = {row[0]: row[3] for row in rows}
+    assert len(rows) == len(labels) == len(set(labels.values())) == 4
+    config = ET.parse(mod / 'Data/XML/ModConfig.xml').getroot()
+    assert config.tag == 'ModConfigs' and len(config) == len(config[0]) == len(config[0][0]) == 1
+    assert config.findtext('ModConfig/AdditionalInstancesXMLFiles/Entry') == 'V2_Fields.xml'
+    fields = ET.parse(mod / 'Data/XML/V2_Fields.xml').getroot()
+    assert fields.tag == 'Instances' and len(fields) == 2
+    sample_xml, = (sample / 'Data/XML').glob('*_Instances.xml')
+    example = ET.parse(sample_xml).find('Instance')
+    parent = example.get('Variant')
+    base = ET.parse(game / 'ModTools/src/xml/Instances.xml').find(f"Instance[@Name='{parent}']")
+    for key, value in {'IsSkirmishMap': 'true', 'IsPvE': 'true', 'MaxPlayers': '2',
+                       'IsMultiplayerMap': 'false', 'AIPlayersStartDisabled': 'false',
+                       'IgnoreSkirmishSettings': 'false'}.items():
+        assert base.findtext(key).strip() == value
+    # Same field shape except fixed date and an explicit single-player restriction.
+    attrs = {child.tag: child.attrib for child in example if child.tag != 'AlternatesByDate'}
+    attrs['IsMultiplayerMap'] = {}
+    maps = names(game / 'Data/MAPS.MEG')
+    previews = names(game / 'Data/TEXTURES2.MEG')
+    wanted = {'V2_BELLEAU': (187, 421), 'V2_CAMBRAI': (186, 500)}
+    for i in fields:
+        key = i.get('Name')
+        assert i.tag == 'Instance' and i.attrib == {'Name': key, 'Variant': parent}
+        assert len(i) == len(attrs) and {c.tag: c.attrib for c in i} == attrs
+        for tag in ('IsDeveloper', 'MPSkirmishAttackerFaction', 'MPSkirmishDefenderFaction',
+                    'MPSkirmishTechLevel', 'LoadingTextureNames/Entry'):
+            assert i.findtext(tag) == example.findtext(tag).strip()
+        assert i.findtext('IsMultiplayerMap') == 'false'
+        assert tuple(int(i.findtext('MapFlagPosition/' + axis)) for axis in 'XY') == wanted.pop(key)
+        assert labels.pop(i.findtext('LocationNameTextID')).startswith('V2 | ')
+        desc = i.findtext('LocationDescriptionTextID')
+        assert i.findtext('RandomLoadingTextIDs/Entry') == desc and labels.pop(desc)
+        assert 'DATA\\ART\\MAPS\\' + i.findtext('MapFileName').upper() in maps
+        preview = Path(i.findtext('PreviewLoadingTextureName')).with_suffix('.dds')
+        assert 'DATA\\ART\\TEXTURES\\SRGB\\' + str(preview).upper() in previews
+    assert not wanted and not labels
+    print('Skirmish metadata, sample layout, locale columns, terrain and preview names: 2 entries')
