@@ -150,6 +150,26 @@ def describe(nodes, xy, path, cost, side):
                 own_artillery=average('artillery', side), enemy_artillery=average('artillery', other))
 
 
+def preference(best, bypass):
+    """Pareto warning on observed costs and masks; no conversion into a common score."""
+    higher = ('cover', 'own_visible', 'own_artillery')
+    lower = ('cost', 'enemy_visible', 'enemy_artillery')
+    directions = []
+    for key in higher + lower:
+        a, b = best[key], bypass[key]
+        if None in (a, b):
+            return None
+        if a != b:
+            directions.append((a > b) == (key in higher))
+    if not directions:
+        return 'tie'
+    if all(directions):
+        return 'best'
+    if not any(directions):
+        return 'bypass'
+    return 'tradeoff'
+
+
 def approach(nodes, xy, adj, starts, side, goal, tree):
     costs, prev = tree
     if goal not in costs:
@@ -169,6 +189,7 @@ def approach(nodes, xy, adj, starts, side, goal, tree):
     if goal in alt:
         best['bypass'] = describe(nodes, xy, path_to(prev, goal), alt[goal], side)
         best['bypass']['multiple'] = alt[goal] / cost
+        best['profile_preference'] = preference(best, best['bypass'])
         if alt[goal] <= limit:
             best['choice'] = 'viable_bypass'
             return best  # also witnesses a cheap detour for every single deletion
@@ -286,6 +307,8 @@ def analyse(data, expected=None, gaps=()):
                 counts.update(x['node'] for x in r['chokes'] if 'node' in x)
                 if r['choice'] != 'viable_bypass':
                     warnings.append(r['choice'] + ':' + label)
+                elif r['profile_preference'] in ('best', 'bypass'):
+                    warnings.append('profile_dominance:' + label)
     comparisons, scores = [], []
     for name, sides in routes.items():
         other = pairs[name]

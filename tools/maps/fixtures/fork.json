@@ -10,9 +10,9 @@
     {"id":"west", "x":-6, "y":0, "height":0, "cover":0, "spawn":"allied", "visible":{"allied":true,"central":false}, "artillery":{"allied":true,"central":false}},
     {"id":"east", "x":6, "y":0, "height":0, "cover":0, "spawn":"central", "visible":{"allied":false,"central":true}, "artillery":{"allied":false,"central":true}},
     {"id":"a1", "x":-3, "y":4, "height":2, "cover":0.5, "visible":{"allied":true,"central":true}, "artillery":{"allied":false,"central":true}},
-    {"id":"a2", "x":-3, "y":-4, "height":0, "cover":1, "visible":{"allied":true,"central":false}, "artillery":{"allied":false,"central":false}},
+    {"id":"a2", "x":-3, "y":-4, "height":0, "cover":1, "visible":{"allied":false,"central":false}, "artillery":{"allied":false,"central":false}},
     {"id":"c1", "x":3, "y":4, "height":2, "cover":0.5, "visible":{"allied":true,"central":true}, "artillery":{"allied":true,"central":false}},
-    {"id":"c2", "x":3, "y":-4, "height":0, "cover":1, "visible":{"allied":false,"central":true}, "artillery":{"allied":false,"central":false}},
+    {"id":"c2", "x":3, "y":-4, "height":0, "cover":1, "visible":{"allied":false,"central":false}, "artillery":{"allied":false,"central":false}},
     {"id":"mid", "x":0, "y":0, "height":1, "cover":0, "objective":"B", "visible":{"allied":true,"central":true}, "artillery":{"allied":true,"central":true}}
   ],
   "edges": [

@@ -48,6 +48,16 @@ class Corridors(unittest.TestCase):
         self.edges.reverse()
         self.assertEqual(report, analyse(self.data))
 
+    def test_equal_cost_can_hide_a_dominant_profile(self):
+        self.assertEqual(allied(self.data)['profile_preference'], 'tradeoff')
+        self.nodes[3]['visible']['allied'] = True
+        r = analyse(self.data)
+        self.assertEqual(r['objectives']['B']['allied']['profile_preference'], 'bypass')
+        self.assertEqual(r['movement_symmetry'], 1)
+        self.assertEqual(r['gate']['warnings'], ['profile_dominance:allied:B'])
+        del self.nodes[3]['cover']
+        self.assertIsNone(allied(self.data)['profile_preference'])
+
     def test_swap_preserves_cost_ratio_and_reverses_deltas(self):
         self.edges[0]['cost'] = 2
         before = analyse(self.data)
