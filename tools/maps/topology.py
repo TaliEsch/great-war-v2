@@ -190,6 +190,13 @@ def approach(nodes, xy, adj, starts, side, goal, tree):
     return best
 
 
+def point_data(node):
+    result = {k: node.get(k) for k in ('id', 'x', 'y', 'height', 'cover')}
+    for layer in ('visible', 'artillery'):
+        result[layer] = {s: node.get(layer, {}).get(s) for s in SIDES}
+    return result
+
+
 def compare(a, b):
     if not (a['reachable'] and b['reachable']):
         return {'symmetry': None}
@@ -217,6 +224,8 @@ def analyse(data, expected=None, gaps=()):
         require(units == expected, 'coordinate unit mismatch')
     if units not in ('game', 'synthetic'):
         missing.append('supported_scale')
+    if scope == 'synthetic' and units == 'game':
+        missing.append('non_synthetic_survey')
     if scope == 'surveyed':
         require(units == 'game', 'surveyed requires game units')
     if scope == 'partial':
@@ -231,6 +240,8 @@ def analyse(data, expected=None, gaps=()):
             if absent:
                 holes[key + (':' + seat if seat else '')] = sorted(absent)
     missing.extend(holes)
+    if scope == 'partial' and not data['edges']:
+        missing.append('movement_edges')
     if not goals:
         missing.append('objectives')
     for side in SIDES:
@@ -250,8 +261,10 @@ def analyse(data, expected=None, gaps=()):
     require(steps * (len(nodes) + 2 * len(data['edges'])) <= 2_000_000,
             'replacement budget exceeded: reduce to surveyed corridors')
     routes, counts = {}, Counter()
+    points = {name: point_data(nodes[i]) for name, i in goals.items()}
     for name, goal in sorted(goals.items()):
         routes[name] = {}
+        to_goal = shortest(adj, [goal])[0]
         for side in SIDES:
             if not starts[side]:
                 routes[name][side] = {'reachable': None, 'cost': None}
@@ -259,8 +272,16 @@ def analyse(data, expected=None, gaps=()):
             r = approach(nodes, xy, adj, starts[side], side, goal, trees[side])
             routes[name][side] = r
             label = f'{side}:{name}'
+            r['spawn_costs'] = {i: to_goal.get(i) for i in starts[side]}
+            if r['reachable'] and None in r['spawn_costs'].values():
+                warnings.append('disconnected_exit:' + label)
             if not r['reachable']:
-                blockers.append('unreachable:' + label)
+                # An omitted corridor on an unfinished survey isn't proof of a cut.
+                if scope == 'partial':
+                    r['reachable'] = None
+                    missing.append('unconfirmed_path:' + label)
+                else:
+                    blockers.append('unreachable:' + label)
             else:
                 counts.update(x['node'] for x in r['chokes'] if 'node' in x)
                 if r['choice'] != 'viable_bypass':
@@ -269,6 +290,10 @@ def analyse(data, expected=None, gaps=()):
     for name, sides in routes.items():
         other = pairs[name]
         row = compare(sides['allied'], routes[other]['central'])
+        for key in ('visible', 'artillery'):
+            a, b = points[name][key]['allied'], points[other][key]['central']
+            if None not in (a, b) and a != b:
+                warnings.append(f'objective_{key}_gap:{name}:{other}')
         comparisons.append(dict(allied=name, central=other, **row))
         if row['symmetry'] is None:
             continue
@@ -285,7 +310,8 @@ def analyse(data, expected=None, gaps=()):
     return dict(version=1, name=data['name'], units=units, scope=scope, sources=data.get('sources', []),
                 notes=data.get('notes'), provenance=data.get('provenance', {}), thresholds=LIMITS,
                 nodes=len(nodes), edges=len(data['edges']), starts=starts, isolated=isolated,
-                inaccessible=inaccessible, layer_holes=holes, objectives=routes, comparisons=comparisons,
+                objective_points=points, inaccessible=inaccessible, layer_holes=holes,
+                objectives=routes, comparisons=comparisons,
                 movement_symmetry=symmetry, choke_node_uses=dict(counts),
                 gate=gate(blockers, missing, warnings))
 
@@ -293,6 +319,8 @@ def analyse(data, expected=None, gaps=()):
 def projection(report):
     require(report.get('objectives') and all(report['starts'].values()), 'W1 needs both seats and goals')
     require(report['units'] in ('game', 'synthetic'), 'unsupported scale for projection')
+    require(all(seat['reachable'] is not None for r in report['objectives'].values()
+                for seat in r.values()), 'W1 cannot encode unknown paths as unreachable')
     return dict(version=1, units=report['units'], objectives=[
         dict(id=name, allied_cost=r['allied']['cost'], central_cost=r['central']['cost'])
         for name, r in report['objectives'].items()])

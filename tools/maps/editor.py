@@ -47,10 +47,12 @@ def read_sob(file):
 
     def unpack(obj, parent=None):
         if parent is None:
-            meta = './Chunk[@Name="126"]/'; kind = 'GameModeClass::MAP_OBJECT_'
+            meta = './Chunk[@Name="126"]/'
+            kind = 'GameModeClass::MAP_OBJECT_'
             component = './Chunk[@Name="141"]/Chunk/'
         else:
-            meta = './Chunk[@Name="SPAWNER_OBJECT_VARIABLES_CHUNK"]/'; kind = 'SPAWNER_OBJECT_'
+            meta = './Chunk[@Name="SPAWNER_OBJECT_VARIABLES_CHUNK"]/'
+            kind = 'SPAWNER_OBJECT_'
             component = './Chunk[@Name="SPAWNER_OBJECT_COMPONENT_CHUNK"]/Chunk/'
         idx = int(text(field(obj, meta, kind + 'EDITOR_ID_MICROCHUNK')))
         entry = dict(id=f'{path.name}#{idx}', parent=parent,
@@ -90,6 +92,13 @@ def editor(files, layers=None):
     require(layers.get('units') == 'game', 'SOB coordinates require game units')
     objects = {o['id']: o for d in docs for o in d['objects']}
     unbound = {k for k, o in objects.items() if o['type'].startswith('CAPTURE_POINT_')}
+    magnets = {k for k, o in objects.items()
+               if o['type'] == 'REINFORCEMENT_SPAWN_POINT_MAGNET_OBJECT'}
+    inactive = layers.get('inactive', {})
+    require(isinstance(inactive, dict) and set(inactive) <= magnets | unbound,
+            'inactive must map known capture/magnet IDs to reasons')
+    for reason in inactive.values():
+        text(reason)
     nodes = []
     lo, hi = docs[0]['bounds']
     bindings = {}
@@ -104,18 +113,26 @@ def editor(files, layers=None):
             require(len(offset) == 2, 'expected XY offset')
             n['x'], n['y'] = x + number(offset[0]), y + number(offset[1])
             bindings[text(n.get('id'))] = dict(anchor=ref, offset=offset, x=n['x'], y=n['y'])
+            require(ref not in inactive, 'inactive anchor ' + ref)
             if 'objective' in n:
                 unbound.discard(ref)
+            if 'spawn' in n:
+                if ref not in magnets:
+                    gaps.append('spawn_magnet:' + ref)
+                magnets.discard(ref)
         if 'spawn' in n and not ('anchor' in value and 'offset' in value):
             gaps.append('verified_exit:' + text(n.get('id')))
+        if 'objective' in n and 'anchor' not in value:
+            gaps.append('objective_anchor:' + text(n.get('id')))
         for i, axis in enumerate(('x', 'y')):
             require(lo[i] <= number(n.get(axis)) <= hi[i], f'outside SOB bounds: {n.get("id")}')
         nodes.append(n)
-    gaps.extend('unbound:' + ref for ref in unbound)
+    gaps.extend('unbound:' + ref for ref in (unbound | magnets) - inactive.keys())
     data = dict(layers, nodes=nodes)
     del data['files']
+    data.pop('inactive', None)
     report = analyse(data, expected='game', gaps=gaps)
-    report.update(files=hashes, editor=docs, bindings=bindings)
+    report.update(files=hashes, editor=docs, bindings=bindings, inactive=inactive)
     return report
 
 
