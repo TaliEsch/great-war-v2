@@ -1,0 +1,132 @@
+"""Score explicit private observations only. No fitting tactical play to AR."""
+from collections import Counter
+
+from .battle import battle, Layout, PLANS, PRESSURE, retention, STEP, tape
+from .data import fields, integer, label, number, require, SEATS
+from .experiment import estimate, JOBS, rate
+from .settlement import automatic
+
+
+GRID = (1., .8, 1.2, .6, 1.4)
+CLASSES = ('draw', 'loss', 'win')
+
+
+def coarse(name):
+    if name.startswith('Stalemate'):
+        return 'draw'
+    if name.endswith('Loss'):
+        return 'loss'
+    require(name.endswith('Victory'), 'unknown AR result family')
+    return 'win'
+
+
+def check_auto(r, row):
+    fields(row, 'id evidence split attacker setup supply fatigue will_before will_after attacker_result')
+    require(row['setup'] == 'base-corps-normal', 'unsupported strategic setup')
+    require(row['split'] in ('fit', 'test') and row['attacker_result'] in CLASSES, 'bad split/result')
+    for key in ('supply', 'fatigue', 'will_before', 'will_after'):
+        fields(row[key], 'allied central')
+    for side in SEATS:
+        integer(row['supply'][side], 1)
+        integer(row['fatigue'][side], 0, 1)
+        for stage in ('will_before', 'will_after'):
+            integer(row[stage][side], 1, r.ceiling - 1)  # clipped changes are censored
+
+
+def score_auto(r, rows, scale):
+    scores, wrong, errors, details = [], [], {s: [] for s in SEATS}, []
+    for row in rows:
+        pred = automatic(r, row['attacker'], row['supply'], row['fatigue'], scale)
+        dist = dict.fromkeys(CLASSES, 0.)
+        for k, p in pred['probability'].items():
+            dist[coarse(k)] += p
+        actual = row['attacker_result']
+        mode = max(dist, key=dist.get)
+        wrong.append(actual != mode)
+        scores.append(sum((p - (k == actual))**2 for k, p in dist.items()))
+        residual = {}
+        for s in SEATS:
+            residual[s] = pred['expected_delta'][s] - (row['will_after'][s] - row['will_before'][s])
+            errors[s].append(abs(residual[s]))
+        details.append({'id': row['id'], 'attacker': row['attacker'], 'predicted': dist,
+                        'mode': mode, 'observed': actual, 'will_pred_minus_observed': residual})
+    return {'class_error': rate(wrong), 'brier_sum': estimate(scores),
+            'will_mae': {s: estimate(errors[s]) for s in SEATS}, 'details': details}
+
+
+def check_short(row):
+    fields(row, 'id evidence split attacker setup pressure objective delays plans hold end changes')
+    require(row['split'] == 'test' and row['setup'] == 'fresh-basic-point', 'short runs are held-out only')
+    fields(row['delays'], 'allied central')
+    fields(row['plans'], 'attacker defender')
+    label(row['objective'])
+    require(all(p in PLANS for p in row['plans'].values()) and row['pressure'] in PRESSURE,
+            'unmatched policy or pressure')
+    end = integer(row['end'], 30, 300)
+    require(end % STEP == 0, 'end off grid')
+    integer(row['hold'], 1, end)
+    for delay in row['delays'].values():
+        require(integer(delay, 0, 50) % STEP == 0, 'delay off grid')
+    changes = row['changes']
+    require(isinstance(changes, list) and len(changes) <= 600, 'invalid timeline')
+    for entry in changes:
+        require(isinstance(entry, list) and len(entry) == 2, 'expected [live_second, gained]')
+        number(entry[0], 0, end)
+    return retention(changes, end, row['hold'])
+
+
+def score_short(r, rows, seed, trials):
+    wrong = {key: [] for key in JOBS}
+    seconds, details = [], []
+    for row in rows:
+        observed = check_short(row)
+        layout = Layout(row['objective'], **row['delays'])
+        plans = (row['plans']['attacker'], row['plans']['defender'])
+        samples = [battle(r, row['attacker'], layout, row['pressure'], plans,
+                          tape(seed+i, row['end']), row['hold']) for i in range(trials)]
+        pred = {key: rate([s[key] for s in samples]) for key in JOBS}
+        for key in JOBS:
+            wrong[key].append((pred[key]['rate'] > .5) != observed[key])
+        pred['longest'] = estimate([s['longest'] for s in samples])
+        seconds.append(abs(pred['longest']['mean'] - observed['longest']))
+        details.append({'id': row['id'], 'attacker': row['attacker'], 'observed': observed, 'predicted': pred})
+    return {'class_error': {k: rate(w) for k, w in wrong.items()},
+            'longest_seconds_mae': estimate(seconds), 'details': details}
+
+
+def calibrate(r, doc, seed, trials):
+    require(r.fingerprint != 'fixture', 'synthetic data cannot calibrate')
+    fields(doc, 'schema build fingerprint origin auto short')
+    integer(doc['schema'], 1, 1)
+    auto, short = doc['auto'], doc['short']
+    require(isinstance(auto, list) and isinstance(short, list) and len(auto) <= 200 and len(short) <= 12,
+            'expected <=200 AR, <=12 short observations')
+    require(auto or short, 'no ground truth; calibration pending')
+    require(doc['origin'] == 'private-live-ui' and doc['build'] == r.version and
+            doc['fingerprint'] == r.fingerprint, 'require private-live-ui observations for this build and digest')
+    integer(trials, 100, 1000)
+    for field in ('id', 'evidence'):
+        require(len({label(v[field]) for v in auto + short}) == len(auto + short),
+                'one row per independent start; repeated id or evidence')
+    for row in auto + short:
+        require(row['attacker'] in SEATS, 'unknown attacker')
+    for row in auto:
+        check_auto(r, row)
+    fit = [v for v in auto if v['split'] == 'fit']
+    test = [v for v in auto if v['split'] == 'test']
+    counts = {k: Counter(v['attacker'] for v in rows) for k, rows in [('fit',fit),('test',test),('short',short)]}
+    missing = [f'{k}: need two independent {s} attacks' for k in ('fit','test') for s in SEATS if counts[k][s]<2]
+    out = {'counts': counts, 'insufficient': missing, 'scope': 'diagnostics only; no map verdict'}
+    if test:
+        out['auto_raw_test'] = score_auto(r, test, 1.)
+    if not missing:
+        scores = {s: score_auto(r, fit, s)['brier_sum']['mean'] for s in GRID}
+        scale = min(scores, key=scores.get)
+        out.update(fit_scores=scores, relative_scale=scale, auto_test=score_auto(r, test, scale))
+        if len(set(scores.values())) == 1:
+            missing.append('no fit sensitivity to scale')
+    if short:
+        out['short_test'] = score_short(r, short, seed, trials)
+    else:
+        missing.append('no short private runs')
+    return out

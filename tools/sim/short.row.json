@@ -1,0 +1,7 @@
+{
+  "id": null, "evidence": null, "attacker": null, "split": "test",
+  "setup": null, "pressure": null, "objective": null,
+  "delays": {"allied": null, "central": null},
+  "plans": {"attacker": null, "defender": null},
+  "hold": null, "end": null, "changes": []
+}
