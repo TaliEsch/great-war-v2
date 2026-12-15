@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Private V2 contract check. Execute trusted project + local game Lua, not a sandbox."""
+import argparse
 import csv
 import ctypes as c
 import os
@@ -7,7 +8,14 @@ from pathlib import Path
 import xml.etree.ElementTree as xml
 
 os.chdir(Path(__file__).resolve().parents[2])
-assert __debug__, 'Assertions must be enabled'
+if not __debug__:
+    raise RuntimeError('Assertions must be enabled')
+parser = argparse.ArgumentParser(allow_abbrev=False)
+parser.add_argument('--d4', action='append', choices=('stock', 'data', 'candidate'))
+modes = parser.parse_args().d4 or ['stock']
+if len(modes) != 1:
+    parser.error('specify one D4 mode')
+d4 = modes[0]
 mod = Path('mod/Data')
 source = Path('work/game/ModTools/src')
 assert xml.parse('mod/TheGreatWar_Mod.xml').findtext('ModInfo/Name') == 'The Great War V2'
@@ -21,16 +29,75 @@ instances = {i.get('Name').upper(): i for i in base.findall('Instance')}
 config = xml.parse(mod / 'XML/ModConfig.xml')
 linked = config.findall('ModConfig/AdditionalInstancesXMLFiles/Entry')
 assert linked
-for entry in linked:
-    for i in xml.parse(mod / 'XML' / entry.text).findall('Instance'):
-        name = i.get('Name').upper()
-        assert name not in instances and i.get('Variant').upper() in instances
+# Registration and script binding are independent gates. Neither proves activation.
+parent = 'FAR_HSTY_1915_Second_Champagne'
+variant = 'V2_CHAMPAGNE'
+item_file, cards_file = 'V2_Champagne.xml', 'V2_History.xml'
+script_path = 'lua/MapScripts/V2_Champagne.lua'
+modules = {script_path, 'lua/AI/data/V2_Champagne_data.lua'}
+root = mod / 'luaversions/current'
+instance_files = [e.text.strip() for e in linked]
+card_files = [e.text.strip() for e in config.findall('ModConfig/AdditionalGameConstantsXMLFiles/Entry')]
+assert len(set(instance_files)) == len(instance_files) and instance_files.count('V2_Fields.xml') == 1
+assert len(set(card_files)) == len(card_files)
+for files, name in ((instance_files, item_file), (card_files, cards_file)):
+    assert files.count(name) == int(d4 != 'stock'), f'{d4}: unexpected link count for {name}'
+    assert (mod / 'XML' / name).exists() == (d4 != 'stock'), f'{d4}: unexpected file state for {name}'
+for name in modules:
+    assert (root / name).is_file() == (d4 == 'candidate'), f'{d4}: unexpected module state for {name}'
+expected_tags = {'TEXT_' + variant, 'TEXT_' + variant + '_DESC'}
+assert {t for t in tags if t.upper().startswith('TEXT_' + variant)} == (set() if d4 == 'stock' else expected_tags)
+assert variant not in instances
+for name in instance_files:
+    doc = xml.parse(mod / 'XML' / name)
+    if name == item_file:
+        assert doc.getroot().tag == 'Instances' and len(doc.getroot()) == 1
+    for i in doc.findall('Instance'):
+        key = i.get('Name').upper()
+        assert (key == variant) == (name == item_file)
+        assert key not in instances and i.get('Variant').upper() in instances
         assert i.findtext('IsMultiplayerMap') == 'false'
-        instances[name] = i
+        instances[key] = i
         for field in ['LocationNameTextID', 'LocationDescriptionTextID']:
             assert i.findtext(field) in tags
-        script = i.findtext('LuaMapScriptName').replace('\\', '/')
-        assert (mod / 'luaversions/current' / script).is_file(), script
+        script = (i.findtext('LuaMapScriptName') or '').replace('\\', '/')
+        if key == variant:
+            assert i.attrib == {'Name': variant, 'Variant': parent}
+            fields = {'IsDeveloper': 'false', 'IsSkirmishMap': 'false', 'IsMultiplayerMap': 'false',
+                      'LocationNameTextID': 'TEXT_' + variant, 'LocationDescriptionTextID': 'TEXT_' + variant + '_DESC'}
+            if d4 == 'candidate':
+                assert script == script_path
+                fields['LuaMapScriptName'] = i.findtext('LuaMapScriptName')
+            assert len(i) == len(fields) and {f.tag: f.text for f in i} == fields
+            if d4 == 'data':
+                inherited = instances[parent.upper()].findtext('LuaMapScriptName').strip().replace('\\', '/')
+                assert inherited == 'lua/MapScripts/FAR_HSTY_1915_SCND_CHMPGN01.lua'
+                assert (source / 'lua' / inherited).is_file()
+                continue
+        assert script and (root / script).is_file(), script
+assert (variant in instances) == (d4 != 'stock')
+
+
+def signature(e):
+    return e.tag, e.attrib, (e.text or '').strip(), [signature(child) for child in e]
+
+
+for name in card_files:
+    tree = xml.parse(mod / 'XML' / name).getroot()
+    if name != cards_file:
+        assert all((n.text or '').strip().upper() != variant for n in tree.iter('InstanceName'))
+        continue
+    assert tree.tag == 'GameConstants' and len(tree) == len(tree[0]) == 1
+    cards = tree.find('GameConstantsClass/HistoricBattlesData')
+    assert cards.attrib == {'network': 'client', 'append': ''} and len(cards) == 1
+    shipped = xml.parse(source / 'xml/GameConstants.xml').findall('GameConstantsClass/HistoricBattlesData/entry')
+    original, = [c for c in shipped if c.findtext('InstanceName').strip() == parent]
+    assert len(original.findall('ObjectivesData/entry')) == 1 and original.findtext('PlayerFaction').strip() == 'Faction2'
+    # Alter the parsed reference in memory only. Comments and edge whitespace aren't fields.
+    original.find('InstanceName').text = variant
+    original.find('BattleNameHeaderTextID').text = 'TEXT_' + variant
+    original.find('BattleDescriptionTextID').text = 'TEXT_' + variant + '_DESC'
+    assert signature(cards[0]) == signature(original)
 for key, terrain, period in [('BELLEAU', '04', '_1917'), ('CAMBRAI', '05', '_1918')]:
     b = instances['V2_' + key]
     for field in ['MapFileName', 'ServerObjectFileName', 'ArtServerObjectFileName',
@@ -45,6 +112,8 @@ vm = c.c_void_p(lib.luaL_newstate())
 if not vm: raise MemoryError()
 try:
     lib.luaL_openlibs(vm)
+    lib.lua_pushstring(vm, d4.encode('ascii'))
+    lib.lua_setfield(vm, -10002, b'D4_MODE')  # Lua 5.1 LUA_GLOBALSINDEX
     if lib.luaL_loadfile(vm, b'tools/lua/replay.lua') or lib.lua_pcall(vm, 0, 0, 0):
         lib.lua_tolstring.restype = c.c_char_p
         raise SystemExit(lib.lua_tolstring(vm, -1, None).decode(errors='replace'))

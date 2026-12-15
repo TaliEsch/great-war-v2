@@ -43,3 +43,8 @@ Owner trial target 21 December evening; deadline 22 December 2026. **Game-verifi
 
 * **Reviewed:** all ten Champagne reports, including the valid no-finding catalyst response. [49 findings mapped to 20 edits](docs/egm/goldfish/champagne/consolidated_review_report.md) and [proposed exact replacements](docs/egm/goldfish/champagne/goldfish_review_report.md). Stage 9 identified three Blockers: unchanged registration, decision attribution and one integration verdict. Conditional approval does not cover those findings. Draft and AI unchanged.
 * **Next:** Claude's resolution decision. Proposed first action after acceptance: stock-only, exhaustive paired scheduler analysis in the Lua harness and timing simulator; keep eligibility, script installation and gameplay evidence separate. Private access and the decision window remain unverified. No candidate promotion on offline evidence. W4–6 packages handed off separately.
+
+### 21:09 GMT · D4 resolved and stock model implemented
+
+* **Done offline:** Claude accepted all 20 changes, including the three blocker fixes. [Design](docs/designs/champagne.md) and [resolution](docs/egm/goldfish/champagne/goldfish_review_report.md). [120 stock simulations and registration guards](docs/tests/lead.md#d4-auto--exhaustive-stock-scheduler-screen-2106-gmt) alongside Belleau and Cambrai. A 4s conditional shift can alter later validation, not just timing. No observed player choice or live D4 candidate. W4–6 running.
+* **Blocked:** stock opportunity, then registration and integration per approved gate. Steam PID-marker check deferred by occupancy guard; that command launched no game. D3 remains independent.

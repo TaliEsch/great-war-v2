@@ -56,3 +56,21 @@ With the owner's explicit Steam client authorisation, `tools/private-smoke devel
 `tools/private-smoke server` → private `work/private/server.i3yfrXBk/`, same copied build, separate blank `compat-server`, no client access, external network, launch arguments or V2. This is a no-client **stock** control, not a claim that rendering can be disabled. At 20:46:08 `InstanceServerG64.exe` starts, at :18 service controller unavailable and Steam pipe unavailable; it still enumerates the three samples, reads types and creates a local instance processor at :19. No session follows: local hello, immediate shutdown, exit 0. `InstanceServerLog_SA.txt`, `InstanceServerErrorLog_SA.txt`, `Mod_Log_SA.txt`, private Proton log and window tree retained. Stock-only XML warnings include `FactionPawnRotation` and absent APFINFO; don't attribute them to V2. No clientless battle, clock or speed measurement. No protocol imitation or networking experiment. A process exit code is not a simulated result.
 
 Both launches used a heavy claim, one exclusive shared lock each, guarded services, Xvfb and separate writable roots. No authorisation bypass. No populated AR or battle observation rows. [Handoff with missing and measured data](integration-01.md).
+
+## D4-AUTO · exhaustive stock scheduler screen, 21:06 GMT
+
+[Resolved specification](../designs/champagne.md) `a382b12`, build 17044257. **Stock only**, no new listener, historical card, script or profile. Under the heavy helper run `python3 tools/lua/check.py --d4 stock` (default). The checker also refuses contradictory modes; `data` and `candidate` fail on this tree at the missing D4 links, as required. The exact-parent inheritance exception is limited to the future data-only check. A future candidate needs separate binding tests: the current Lua runner explicitly refuses it. No positive data or candidate result claimed.
+
+The LuaJIT discrete-event simulation in `tools/lua/champagne.lua` exercised 120 stock cases, including all 16 scheduler ranks for each recognised type. It drives the real exported event, activation, chance, scheduling and delayed check against controlled signals, targets, supply and time. It then maps recorded stock ranks **outside** the AI to the proposed distribution. No land battle win model or sampled seeds: W1 has no observed air policy, and rank enumeration covers this delay distribution exactly.
+
+| Synthetic input | Stock conditional mean | Projected mean | Projected probability of a check by 38s |
+|---|---:|---:|---:|
+| Harassment | 38.5 s | 42.5 s | 0 |
+| Balloon or superiority, separately | 38.5 s | 34.5 s | 0.50 |
+| Bombing (fixture, not claimed playable) | 38.5 s | 38.5 s | 0.25 |
+
+By 38 seconds stock is 0.25, including the half that fail chance. Across integer cutoffs 30–46 the maximum absolute shift is 0.25 for changed bands, zero outside their shared support. Variance conditional on successful scheduling is 21.25 s² stock, 5.25 per narrowed band; an equal mix of early and late restores the stock distribution. These are **checks**, not creation, arrival or visible information. No measured lag or deadline yet.
+
+**Confound found.** Replace A with B at 37 s (timer first in a tie). For 7/16 paired harassment ranks a later lookup would see B instead of A; invalid B eliminates the attempt at those ranks. Keeping A gives zero differences. That is a sensitivity result, not a rate of changed play. Other controls cover retained readiness at enable and cooldown, trigger order at 180, rejection above 0.5, invalid target, 299 supply, empty-list fallback and failed API. Existing 24 objective traces run alongside them.
+
+**Disposition: blocked** by missing private access to a stock opportunity. Unknown whether the player can use the time at all. No calibration error available, no preference verdict and no D4 candidate introduced. Acknowledging design fixes authorises this gate; it does not supply its missing observation.

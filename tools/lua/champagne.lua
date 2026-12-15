@@ -61,39 +61,69 @@ return function(source, load, sandbox, restricted)
     end
     stock.Events=selected
     local timer=engine.PG_Require('Design.Timer')
-    -- Control chance and delay draws separately, including both endpoints.
-    local roll, high=0,false
-    engine.math={floor=math.floor,random=function(a,b)
-        if not a then return roll end
-        return high and b or a
-    end}
-    local function scenario(available)
-        local now,queue,attempts,enables=0,{},{},{}
+    local def=assert(selected.CHAMPGN01_AIR_SUPERIORITY_ALLIED)
+    local chance=def.Triggers[2].TriggerChance
+    assert(chance==0.5 and def.Triggers[3].Time==180)
+    assert(#def.Actions==1 and def.Actions[1].MaxFires==1)
+    local cases=0
+    -- Replay one unmodified stock event. The doubles control engine inputs,
+    -- not the listener, scheduling code, or the delayed validation callback.
+    local function scenario(q)
+        cases=cases+1
+        local s={roll=chance, supply=300, scheduled={}, checks={}, attempts={}, successes=0,
+                 chanceDraws=0, delayDraws=0, targetDraws=0, invalid={}, cooldowns={}}
+        local now,queue,enables=0,{},{}
         local data=utils.Deep_Copy(stock)
         data.Managers={EventManager=ai.EventManager,AbilityManager=ai.AbilityManager}
         data.ArtilleryBlockedCompanies,data.ActiveEnemyAirMissions={},{}
         data.AIPlayer,data.Currency_AirSupportMinimum='ai',300
-        function game.Get_Player_Currency() return available end
-        function server.Create_Reinforcement(player,kind,target)
+        data.AttackTargets={HQTrench='HQ'}
+        engine.math={floor=math.floor, random=function(a,b)
+            if not a then
+                s.chanceDraws=s.chanceDraws+1
+                return s.roll
+            end
+            assert(a==1)
+            if b==1 then
+                s.targetDraws=s.targetDraws+1
+                return a
+            end
+            assert(b==16)
+            s.delayDraws=s.delayDraws+1
+            return a+math.floor(q*b/16)
+        end}
+        function game.Is_Object_Valid(obj) return obj~=nil and not s.invalid[obj] end
+        function game.Get_Player_Currency() return s.supply end
+        function server.Create_Reinforcement(player,kind,target,_,__,reason)
             assert(player=='ai' and kind=='COMPANY_AIRCRAFT_FRENCH_AIR_SUPERIORITY')
-            assert(target==data.Allocations.PreBattle.SpawnTarget)
-            attempts[#attempts+1]=now
+            table.insert(s.attempts,{time=now,target=target})
+            if s.fail then reason[0]='fixture failure'; return nil end
+            s.successes=s.successes+1
             return true
         end
         function timer:Create(name)
             return {Start=function(_,repeated,delay,cb,arg)
                 assert(not repeated)
-                queue[#queue+1]={at=now+delay,cb=cb,arg=arg}
+                local action=arg.action~=nil
+                if action then
+                    assert(arg.self.Name==general)
+                    table.insert(s.scheduled,now+delay)
+                else
+                    assert(delay==180 and arg.self.Event.Name==general)
+                    table.insert(s.cooldowns,now)
+                end
+                queue[#queue+1]={at=now+delay,cb=cb,arg=arg,action=action}
             end}
         end
-        local function untilTime(t)
+        function s.advance(t,beforeTimers)
             assert(t>=now)
             while #queue>0 do
                 table.sort(queue,function(a,b) return a.at<b.at end)
-                if queue[1].at>t then break end
-                local nextTimer=table.remove(queue,1)
-                now=nextTimer.at
-                nextTimer.cb(nextTimer.arg)
+                if queue[1].at>t or (beforeTimers and queue[1].at==t) then break end
+                local pending=table.remove(queue,1)
+                now=pending.at
+                if pending.action then table.insert(s.checks,now) end
+                pending.cb(pending.arg)
             end
             now=t
         end
@@ -106,6 +136,9 @@ return function(source, load, sandbox, restricted)
         ai.AbilityManager:Init(data)
         em.GamePhaseStarted({PhaseName='GAME_PHASE_TACTICAL_BATTLE'},{self=em})
         assert(#em.Events==3 and #em.Signals.AIR_MISSION_LAUNCHED==3)
+        s.events={}
+        for _,event in ipairs(em.Events) do s.events[event.Name]=event end
+        s.triggers=s.events[general].Triggers
         map.MapData.CurrentPhase=0
         map.MapData.SideBInfo.PlayerRef='ai'
         function map.Send_AI_Function_Call(player,cmd,arg)
@@ -123,42 +156,129 @@ return function(source, load, sandbox, restricted)
         end
         phases(0,5)
         assert(#enables==0 and map.MapData.CurrentPhase==2)
-        local function finishPhases()
+        function s.enable()
             phases(6,9)
             assert(#enables==1 and enables[1][1]==general and enables[1][2]==3)
         end
-        local function signal(kind,owner)
+        function s.signal(kind,target,owner)
+            -- A and B represent distinct returns from the configured lookup.
+            data.Allocations.PreBattle.SpawnTarget=target or 'A'
             creation{kind='COMPANY_AIRCRAFT_GERMAN_'..kind,owner=owner or 'human'}
         end
-        return finishPhases,signal,untilTime,attempts,em
-    end
-    local n=0
-    for _,kind in ipairs({'HARASSMENT','BALLOON_BUSTING','AIR_SUPERIORITY','BOMBING_RUN'}) do
-        for _,upper in ipairs({false,true}) do
-            roll,high=0.5,upper
-            local enable,signal,advance,attempts,em=scenario(300)
-            enable(); signal(kind,'ai'); signal('NOT_A_MISSION'); advance(200); assert(#attempts==0)
-            signal(kind)
-            for _,event in ipairs(em.Events) do
-                local ready=event.Triggers[2].ReadyStatus
-                if event.Name==variants[2] then assert(ready)
-                elseif event.Name==variants[3] then assert(ready==(kind=='BALLOON_BUSTING' or kind=='AIR_SUPERIORITY'))
-                else assert(not ready) end
-            end
-            advance(400); assert(#attempts==1 and attempts[1]==200+(high and 46 or 31))
-            n=n+1
+        function s.expect(a,b,c,d)
+            assert(#s.scheduled==a and #s.checks==b and #s.attempts==c and s.successes==d)
+            assert(s.delayDraws==a and s.targetDraws==b and #s.cooldowns==a)
         end
+        return s
     end
-    roll,high=0,false
-    local enable,signal,advance,attempts=scenario(300)
-    signal('HARASSMENT'); advance(120); assert(#attempts==0)
-    enable(); advance(151); assert(#attempts==1 and attempts[1]==151)
-    signal('BALLOON_BUSTING'); advance(330); assert(#attempts==1)
-    advance(331); assert(#attempts==2 and attempts[2]==331)
-    for _,case in ipairs({{299,0},{300,0.5001}}) do
-        roll=case[2]
-        enable,signal,advance,attempts=scenario(case[1])
-        enable(); signal('HARASSMENT'); advance(400); assert(#attempts==0)
+
+    -- Exact discrete-event simulator. Never narrow a live action here. Only
+    -- transform the *observed* timer rank after the stock trace has finished.
+    local ledger={}
+    local function simulate(kind,shift)
+        local base,proposed={},{}
+        local sum,squares=0,0
+        for q=0,15 do
+            local s=scenario(q)
+            s.enable(); s.signal(kind,'A','ai'); s.signal('NOT_A_MISSION')
+            s.advance(200); s.expect(0,0,0,0); assert(s.chanceDraws==0)
+            s.signal(kind)
+            assert(s.events[variants[2]].Triggers[2].ReadyStatus)
+            assert(s.events[variants[3]].Triggers[2].ReadyStatus==
+                (kind=='BALLOON_BUSTING' or kind=='AIR_SUPERIORITY'))
+            assert(not s.triggers[2].ReadyStatus and not s.triggers[3].ReadyStatus)
+            s.advance(400); s.expect(1,1,1,1)
+            assert(s.chanceDraws==1 and s.triggers[3].ReadyStatus)
+            assert(s.attempts[1].time==s.checks[1] and s.attempts[1].target=='A')
+            local delay=s.checks[1]-200
+            assert(delay==31+q)
+            local alt=shift==0 and delay or 35+shift+math.floor((delay-31)/2)
+            base[q+1],proposed[q+1]=delay,alt
+            sum,squares=sum+alt,squares+alt*alt
+        end
+        local mean=sum/16
+        assert(mean==38.5+shift and squares/16-mean^2==(shift==0 and 21.25 or 5.25))
+        local peak=0
+        for cutoff=30,46 do
+            -- cutoff is deadline minus visibility lag, not a sighting.
+            local function mass(t)
+                local count=0
+                for _,d in ipairs(t) do if d<=cutoff then count=count+1 end end
+                return count*chance/16
+            end
+            local delta=mass(proposed)-mass(base)
+            peak=math.max(peak,math.abs(delta))
+            if cutoff==38 then assert(mass(base)==0.25 and delta==-shift/16) end
+            if cutoff==30 or cutoff==46 then assert(delta==0) end
+        end
+        assert(peak==(shift==0 and 0 or 0.25))
+        ledger[kind]=proposed
+        print('D4 schedule-only model',kind,'mean',mean,'peak absolute mass change',peak)
     end
-    print('Champagne baseline: 3 listeners, 1 enabled; endpoint cases:',n,'plus latch, supply and probability controls')
+    simulate('HARASSMENT',4)
+    simulate('BALLOON_BUSTING',-4)
+    simulate('AIR_SUPERIORITY',-4)
+    simulate('BOMBING_RUN',0)
+    for d=31,46 do
+        local count=0
+        for _,kind in ipairs({'HARASSMENT','AIR_SUPERIORITY'}) do
+            for _,v in ipairs(ledger[kind]) do if v==d then count=count+1 end end
+        end
+        assert(count==2) -- pooled distribution for equal shares of the bands
+    end
+
+    local s=scenario(0)
+    s.signal('HARASSMENT'); s.advance(120); s.expect(0,0,0,0)
+    s.enable(); s.advance(151); s.expect(1,1,1,1)
+    s.signal('BALLOON_BUSTING'); s.advance(330); s.expect(2,1,1,1)
+    s.advance(331); s.expect(2,2,2,2)
+    assert(s.cooldowns[1]==120 and s.cooldowns[2]==300 and s.checks[1]==151 and s.checks[2]==331)
+    s=scenario(0); s.enable(); s.roll=0.5001; s.signal('HARASSMENT'); s.advance(400)
+    s.expect(0,0,0,0); assert(s.triggers[2].ReadyStatus)
+    s.roll=0.5; s.signal('HARASSMENT','B'); s.advance(431); s.expect(1,1,1,1)
+    assert(s.attempts[1].target=='B' and s.chanceDraws==2)
+    for _,case in ipairs({'poor','invalid','empty','fail'}) do
+        s=scenario(0); s.enable(); s.signal('HARASSMENT')
+        s.advance(30)
+        if case=='poor' then s.supply=299
+        elseif case=='invalid' then s.invalid.A=true
+        elseif case=='empty' then s.events[general].Targets={}
+        else s.fail=true end
+        s.advance(31)
+        if case=='empty' then s.expect(1,1,1,1); assert(s.attempts[1].target=='HQ')
+        elseif case=='fail' then s.expect(1,1,1,0)
+        else s.expect(1,1,0,0) end
+    end
+    -- Synthetic replacement at t=37: hold ordering fixed (timer first).
+    -- Project the later lookup using actual stock results indexed by time.
+    for _,change in ipairs({'replace','invalidate','same'}) do
+        local results={}
+        for q=0,15 do
+            s=scenario(q); s.enable(); s.signal('HARASSMENT'); s.advance(37)
+            s.invalid.B=change=='invalidate'
+            s.signal('HARASSMENT',change=='same' and 'A' or 'B'); s.advance(46)
+            local due=s.checks[1]
+            assert(due==31+q and s.triggers[2].ReadyStatus)
+            local attempt=s.attempts[1]
+            results[due]=attempt and attempt.target or false
+            if change=='invalidate' and due>37 then s.expect(1,1,0,0)
+            else
+                s.expect(1,1,1,1)
+                assert(attempt.target==((due<=37 or change=='same') and 'A' or 'B'))
+            end
+        end
+        local changed=0
+        for i,d in ipairs(ledger.HARASSMENT) do
+            if results[30+i]~=results[d] then changed=changed+1 end
+        end
+        assert(changed==(change=='same' and 0 or 7))
+    end
+    for _,signalFirst in ipairs({true,false}) do
+        s=scenario(0); s.enable(); s.signal('HARASSMENT'); s.advance(180,signalFirst)
+        assert(s.triggers[3].ReadyStatus==not signalFirst)
+        s.signal('HARASSMENT'); s.advance(226); s.expect(2,2,2,2)
+        assert(s.checks[2]==211 and s.cooldowns[2]==180)
+    end
+    print('Champagne stock scenarios:',cases,'mode:',D4_MODE)
+    assert(D4_MODE=='stock' or D4_MODE=='data', 'candidate binding checks required before use')
 end
