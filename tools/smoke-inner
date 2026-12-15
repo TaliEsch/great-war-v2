@@ -1,0 +1,35 @@
+# Called only by tools/private-smoke in its PID, network and mount namespace.
+set -eu
+[[ $HOME == /home/tester && $DISPLAY == :88 && $STEAM_COMPAT_DATA_PATH == /compat && -d /out && -x /Xvfb ]]
+mkdir -m 700 /tmp/user; export XDG_RUNTIME_DIR=/tmp/user
+/Xvfb :88 -screen 0 1600x900x24 -nolisten tcp -noreset >/out/display.log 2>&1 &
+display=$!
+sleep 1
+xwininfo -root
+if [[ $1 == v2 ]]; then
+    base=/compat/pfx/drive_c/users/steamuser/Documents/Petroglyph/TheGreatWar/Mods
+    # Bootstrap before staging into the private prefix.
+    /proton/proton run cmd.exe /c exit
+    mkdir -p "$base"
+    rm -rf "$base/V2"
+    cp -r /v2 "$base/V2"
+fi
+/proton/proton run ClientLauncherG64.exe >/out/launcher.log 2>&1 &
+game=$!
+for step in 1 2 3 4; do
+    sleep 7
+    xwininfo -root -tree >> /out/tree
+    if grep -qE 'Wine C\+\+ Runtime Library|Steam Error|"Game Error"' /out/tree; then step=8; fi
+    ffmpeg -nostdin -loglevel error -f x11grab -video_size 1600x900 -i :88 -frames:v 1 -threads 1 /out/frame$step.png
+    if [[ $step == 8 ]]; then break; fi
+    kill -0 "$game" 2>/dev/null || break
+done
+# Exit through the private window manager shortcut; stop only our server on expiry.
+if kill -0 "$game" 2>/dev/null; then
+    xdotool key alt+F4 || :
+    sleep 3
+    WINEPREFIX=/compat/pfx /proton/files/bin/wineserver -k || :
+fi
+result=0; wait "$game" || result=$?
+echo "Launcher exit: $result"
+kill "$display" || :

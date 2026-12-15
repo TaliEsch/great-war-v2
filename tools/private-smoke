@@ -1,0 +1,48 @@
+#!/bin/bash
+# Linux test operator; run via a claimed heavy ticket. No host Steam/UI fallback.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+test "$PWD" = "$(pwd -P)"
+for dir in work work/{game,proton,host}; do test -d "$dir" && test ! -L "$dir" || exit 2; done
+case ${1:-} in stock|v2) ;; *) echo 'expected stock or v2' >&2; exit 2;; esac
+exec 9>>/home/tali/Tali/AI/GreatWar/game.lock
+flock -w 90 9 || exit 3
+# Refuse to proceed when service status cannot be established.
+for unit in system user; do
+    status=$(systemctl --"$unit" is-active llama.service || :)
+    if [[ $status == active ]]; then
+        systemctl --"$unit" --no-ask-password stop llama.service
+        status=$(systemctl --"$unit" is-active llama.service || :)
+    fi
+    [[ $status == inactive || $status == failed ]] || exit 4
+done
+if pgrep -ix 'ClientG64.exe|ClientLauncherG|InstanceServerG|Public_PGTerrai' >/dev/null; then echo 'occupied'; exit 4; fi
+[[ $(cat /sys/class/drm/renderD129/device/vendor) == 0x1002 ]]
+umask 077
+mkdir -p work/private
+test ! -L work/private
+run=$(mktemp -d "$PWD/work/private/${1}.XXXXXXXX")
+echo "Smoke evidence: $run"
+# Fully separate data roots and blank Documents for stock vs V2. Do not bind host /home or /run.
+prefix=$PWD/work/private/compat-$1
+mkdir -p "$prefix"; test ! -L "$prefix"
+printf 'tester:x:%s:%s:tester:/home/tester:/bin/bash\n' "$(id -u)" "$(id -g)" > "$run/passwd"
+printf 'tester:x:%s:\n' "$(id -g)" > "$run/group"
+exec timeout -k 5s 115s bwrap --unshare-all --die-with-parent --new-session --clearenv \
+  --ro-bind /usr /usr --symlink usr/lib /lib --symlink usr/lib64 /lib64 --symlink usr/bin /bin \
+  --ro-bind /etc/fonts /etc/fonts --ro-bind /etc/ld.so.cache /etc/ld.so.cache \
+  --ro-bind "$run/passwd" /etc/passwd --ro-bind "$run/group" /etc/group \
+  --proc /proc --dev /dev --tmpfs /dev/shm --ro-bind /sys /sys --dev-bind /dev/dri/renderD129 /dev/dri/renderD129 \
+  --tmpfs /tmp --dir /run --dir /home/tester --dir /empty \
+  --ro-bind "$PWD/work/host/legacycompat" /empty/legacycompat \
+  --ro-bind "$PWD/work/host/linux64" /empty/linux64 --symlink /empty/linux64 /home/tester/.steam/sdk64 \
+  --symlink /empty /home/tester/.steam/root --setenv LD_LIBRARY_PATH /empty/linux64 \
+  --bind "$PWD/work/proton" /proton --bind "$PWD/work/game" /game --ro-bind "$PWD/mod" /v2 \
+  --bind "$run" /out --bind "$prefix" /compat --ro-bind "$PWD/tools/smoke-inner" /inside \
+  --ro-bind "$PWD/work/host/usr/bin/Xvfb" /Xvfb --chdir /game \
+  --setenv HOME /home/tester --setenv USER tester --setenv LOGNAME tester --setenv LANG C.UTF-8 \
+  --setenv PATH /bin:/usr/bin --setenv DISPLAY :88 --setenv VK_DRIVER_FILES /usr/share/vulkan/icd.d/radeon_icd.json \
+  --setenv SteamAppId 2109370 --setenv SteamGameId 2109370 --setenv STEAM_COMPAT_APP_ID 2109370 \
+  --setenv STEAM_COMPAT_DATA_PATH /compat --setenv STEAM_COMPAT_CLIENT_INSTALL_PATH /empty \
+  --setenv PROTON_LOG 1 --setenv PROTON_LOG_DIR /out --setenv DXVK_FRAME_RATE 30 \
+  /bin/bash /inside "$1" >"$run/session.log" 2>&1

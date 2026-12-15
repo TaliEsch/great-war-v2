@@ -1,0 +1,21 @@
+<?xml version="1.0"?>
+<Instances>
+  <Instance Name="V2_BELLEAU" Variant="Base_SimpleRTS_Skirmish_Instance">
+    <IsDeveloper>false</IsDeveloper>
+    <IsMultiplayerMap>false</IsMultiplayerMap>
+    <LocationNameTextID>TEXT_V2_BELLEAU</LocationNameTextID>
+    <LocationDescriptionTextID network="client">TEXT_V2_BELLEAU_DESC</LocationDescriptionTextID>
+    <LuaMapScriptName>lua\MapScripts\V2_BELLEAU.lua</LuaMapScriptName>
+    <MapFileName>FAR_20x22_MAP_04_1918.ted</MapFileName>
+    <ServerObjectFileName>FAR_20x22_MAP_04_000_ALLIED_CTRL.sob</ServerObjectFileName>
+    <ArtServerObjectFileName>FAR_20x22_MAP_04_1918.sob</ArtServerObjectFileName>
+    <PassabilityFilePrefix>FAR_20x22_MAP_04_SHARED</PassabilityFilePrefix>
+    <MPSkirmishAttackerFaction>Faction1</MPSkirmishAttackerFaction>
+    <MPSkirmishDefenderFaction>Faction2</MPSkirmishDefenderFaction>
+    <MPSkirmishTechLevel>2</MPSkirmishTechLevel>
+    <PreviewLoadingTextureName>FAR_20x22_MAP_04_1918.tga</PreviewLoadingTextureName>
+    <LoadingTextureNames><Entry>Empty.tga</Entry></LoadingTextureNames>
+    <RandomLoadingTextIDs><Entry>TEXT_V2_BELLEAU_DESC</Entry></RandomLoadingTextIDs>
+    <MapFlagPosition network="client"><X>187</X><Y>421</Y></MapFlagPosition>
+  </Instance>
+</Instances>

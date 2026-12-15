@@ -8,3 +8,9 @@ Owner trial target 21 December evening; deadline 22 December 2026. **Game-verifi
 * **In progress:** lead — D1 Belleau Wood consolidation and D5 feedback, private test isolation and shared integration. [W1–W3](PLAN.md) ready for Claude: simulation, map analysis and editor automation. Lead retains Lua harness, private runtime, calibration observations and integration.
 * **Next:** standalone Lua and speed checks, first short private load, paired simulation and calibration. Integrate D2 Cambrai and D3 St Quentin geography/editor output only after review. D4 AI and fortress maps require full EGM first.
 * **Blocked / unknown:** no confirmed private runtime or editor yet. No evidence a menu toggle alone restores any of the three. No launches against real profiles, no publication.
+
+### 20:14 GMT · lead D1 + D5
+
+* **Done offline:** [Belleau Wood](docs/designs/belleau.md) additive PvE objective and progress text, standalone LuaJIT harness including shipped AI selection and event pooling. [Evidence](docs/tests/lead.md). **Not game-verified.**
+* **Blocked:** both isolated stock and staged V2 stop before menu at Steam authorisation. No host Steam access, no bypass. Closed both. Requested a separate authorised environment through Claude; retry only when that prerequisite changes.
+* **In progress / next:** W1–W3 running independently. Proceed with D2 Cambrai, then D3, worker integration, simulator/analyser and D4 research. Final smoke, calibration and owner-ready status remain open.

@@ -1,0 +1,8 @@
+<?xml version="1.0"?>
+<ModConfigs>
+  <ModConfig>
+    <AdditionalInstancesXMLFiles>
+      <Entry>V2_Fields.xml</Entry>
+    </AdditionalInstancesXMLFiles>
+  </ModConfig>
+</ModConfigs>

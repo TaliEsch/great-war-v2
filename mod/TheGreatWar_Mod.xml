@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<GreatWarMods>
+  <ModInfo>
+    <Name>The Great War V2</Name>
+    <Description>Private tactical studies. Find Belleau Wood under Skirmish. English.</Description>
+    <Author>V2 project</Author>
+    <VersionHigh>0</VersionHigh>
+    <VersionLow>1</VersionLow>
+    <ModTypeText>TEXT_MOD_MANAGER_MOD_TYPE_SKIRMISH</ModTypeText>
+  </ModInfo>
+</GreatWarMods>

@@ -1,0 +1,162 @@
+-- Standalone, no game process. Keep fixture functions separate from shipped code.
+local source = 'work/game/ModTools/src/lua/'
+local maps = source .. 'lua/MapScripts/'
+local mod = 'mod/Data/luaversions/current/lua/MapScripts/'
+local function load(path, env)
+    return setfenv(assert(loadfile(path)), env)()
+end
+local function sandbox()
+    local libs = {['Utils.LazyAPI'] = {Copy_API_Into_Table = function() end}}
+    local function import(name)
+        if not libs[name] then libs[name] = {} end
+        return libs[name]
+    end
+    local e = {PG_Import=import, PG_Require=import, print=function() end}
+    e._G = e
+    return setmetatable(e, {__index=_G})
+end
+local start = os.clock()
+local e = sandbox()
+local ai = load(source .. 'pglua/AI/OffenseManager.lua', e)
+local candidates = {1,2,3}
+function ai:GetPriorityTargets() return candidates end
+math.randomseed(2109370)
+local totals = {0,0,0}
+for i=1,90000 do
+    local chosen = ai:GetPriorityTarget()
+    totals[chosen] = totals[chosen]+1
+end
+for i, weight in ipairs({5,3,1}) do assert(math.abs(totals[i]-weight*10000)<1000) end
+print('Shipped final AI selection, three pre-ranked entries, seed 2109370:',unpack(totals))
+load(maps .. 'FAR_STRATEGIC_EVENTS_FACTION_01.lua', e)
+local events = e.TGWStrategicEventManager
+local function countPools(turn, active)
+    events.EventTurnTracker, events.ActiveObjectiveEvents = turn, active
+    local _,primary,_,secondary,choice = events:PoolViableEvents()
+    return #primary,#secondary,#choice
+end
+for _,list in ipairs({events.StrategicEventsShared, events.StrategicEventsFaction1}) do
+    for id, record in pairs(list) do events.StrategicEventsList[id]=record end
+end
+local p,s,c = countPools(6,0)
+assert(p+s+c>0)
+print('Shipped event list, initial active flags at turn 6 (no progression):',p,s,c)
+local function entry(kind)
+    return {active=true,startTurn=3,endTurn=6,eventType=kind,targetRegion=4,requiredRegions={2}}
+end
+events.StrategicEventsList={a=entry('PrimaryMission'),b=entry('Choice'),c=entry('SecondaryMission')}
+events.StartingTurn=3
+events.ConqueredRegions={[2]=true}
+for _, t in ipairs({{2,0,0,0,0},{3,0,1,1,0},{6,2,1,0,1},{6,1,1,1,1},{7,0,0,0,0}}) do
+    p,s,c=countPools(t[1],t[2]); assert(p==t[3] and s==t[4] and c==t[5])
+end
+events.ConqueredRegions[4]=true
+p,s,c=countPools(6,0); assert(p==0 and s==0 and c==1)
+
+local cases = 0
+local function run(human, empty)
+    local g = sandbox()
+    local enemy, callbacks = 1-human, 0
+    local owners = {a=enemy,b=enemy,home=human,hq=enemy,neutral=2}
+    if empty then owners.a, owners.b=nil,nil end
+    local ids = {CAPTURE_POINT_GERMAN_01_000='a', CAPTURE_POINT_GERMAN_02_000='b',
+        CAPTURE_POINT_ALLIED_01_000='home',CAPTURE_POINT_ALLIED_02_000='neutral',
+        GERMAN_COMMAND_TRNCH='hq'}
+    function g.Get_Instance_Name() return 'V2_BELLEAU' end
+    function g.Get_Object_By_Name(name) return owners[ids[name]] and ids[name] end
+    function g.Get_Capture_Point_Owning_Team(ref) return owners[ref] end
+    local running, row, nextID = false,nil,0
+    local time, timers = 0, {}
+    function g.Create_Timer() return {} end
+    function g.Start_Timer(timer,repeatIt,interval,fn)
+        assert(not timer.at and interval>0)
+        timer.at,timer.fn,timer.period = time+interval,fn,repeatIt and interval
+        timers[#timers+1]=timer
+        running=true
+    end
+    function g.Get_Timer_Remaining_Time(t) return assert(t.at)-time end
+    function g.Stop_Timer(t)
+        assert(t.at); t.at=nil
+        running=false
+        for _, timer in ipairs(timers) do if timer.at then running=true end end
+    end
+    local function tick(n)
+        local untilTime=time+n
+        while true do
+            local first
+            for _, t in ipairs(timers) do
+                if t.at and t.at<=untilTime and (not first or t.at<first.at) then first=t end
+            end
+            if not first then break end
+            time=first.at
+            if first.period then first.at=time+first.period else g.Stop_Timer(first) end
+            first.fn(nil,first)
+        end
+        time=untilTime
+    end
+    local function forward() callbacks=callbacks+1 end
+    function g.require(name)
+        assert(name=='MapScripts.FAR_20x22_MAP_03')
+        load(maps .. 'FAR_20x22_MAP_03.lua', g)
+        -- Execute stock text setup. Substitute callbacks that require simulation objects.
+        for _, k in ipairs({'GamePhaseStarted_Handler','VictoryCPCheck',
+                            'ServerTacticalStrategicScriptEvent_Handler','MainObjectiveTimerComplete'}) do
+            assert(type(g[k])=='function'); g[k]=forward
+        end
+        local m = g.Misc
+        function m.ListBoxText_Add_Text() nextID=nextID+1; return nextID end
+        function m.ListBoxText_Set_Text(group,id,text,localized)
+            assert(group=='designerTextListBox' and id==1 and localized==false); row=text
+        end
+        function m.ListBoxText_Set_Hidden(_,v) g.hidden=v end
+        function m.TextControl_Set_Hidden(_,v) g.timerHidden=v end
+        function m.Control_Begin_Flash() end
+        function m.ConvertSectoTimeFormatString() return 'clock' end
+        function g.Localize(id) return assert(id) end
+        function g.Replace_Tokens(id) return id end
+        g.MapData.CurrentModeStringCheck='SKIRMISH'
+        g.MapData.SideAInfo={TeamRef=human,CPoints={CPointsOwned=1,CPointsMax=3}}
+        g.MapData.SideBInfo={TeamRef=enemy}
+    end
+    load(mod .. 'V2_BELLEAU.lua',g)
+    assert(g.InstanceInfo.GetBaseInstance()=='FAR_20X22_MAP_04')
+    g.SetObjectiveText()
+    assert(nextID==3 and not g.hidden and g.timerHidden and row:match('take'))
+    local function send(f, data)
+        local n=callbacks; f(data); assert(callbacks==n+1)
+    end
+    local function take(id,who)
+        owners[id]=who
+        send(g.VictoryCPCheck,{CaptureEventType='Captured',Object=id,OwningTeamID=who})
+    end
+    local function event(id) send(g.ServerTacticalStrategicScriptEvent_Handler,{ScriptString=id}) end
+    send(g.GamePhaseStarted_Handler,{PhaseName='GAME_PHASE_TACTICAL_PRE_BATTLE'})
+    assert(not running)
+    send(g.GamePhaseStarted_Handler,{PhaseName='GAME_PHASE_TACTICAL_BATTLE'})
+    if empty then assert(row:match('unavailable') and not running); return end
+    send(g.GamePhaseStarted_Handler,{PhaseName='GAME_PHASE_TACTICAL_BATTLE'})
+    take('hq',human); take('neutral',human); take('home',enemy); take('home',human); tick(90)
+    assert(row:match('take'))
+    tick(0.25); take('a',human); tick(59.875); assert(row:match('59/60'))
+    take('a',enemy); take('a',human); tick(1); assert(row:match('0/60'))
+    tick(29); take('b',human); tick(11); take('a',enemy); assert(row:match('11/60'))
+    take('b',human); tick(48.875); assert(row:match('59/60'))
+    event('HARDCHOICE_AI_CEASE_FIRE_00_Choice_01_Continue')
+    assert(running)
+    cases=cases+1
+    return function(mode)
+        if mode=='expire' then send(g.MainObjectiveTimerComplete)
+        elseif mode=='retain' then tick(0.125); take('b',enemy); send(g.MainObjectiveTimerComplete)
+        else event(mode); take('a',human); tick(60) end
+        assert(not running)
+        if mode=='retain' then assert(row:match('Bonus complete')) else assert(row:match('incomplete')) end
+    end
+end
+for human=0,1 do
+    run(human,true)
+    for _,mode in ipairs({'expire','retain','SKIRMISH_MISSION_RESOLVE_Continue',
+        'HARDCHOICE_AI_SURRENDER_00_Choice_02_Continue','HARDCHOICE_AI_CEASE_FIRE_00_Choice_02_Continue'}) do
+        run(human,false)(mode)
+    end
+end
+print(jit.version, 'objective traces:', cases+2, 'CPU seconds:', os.clock()-start)
