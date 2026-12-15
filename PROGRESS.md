@@ -82,3 +82,8 @@ Owner trial target 21 December evening; deadline 22 December 2026. **Game-verifi
 
 * [All 44 findings resolved](docs/egm/goldfish/douaumont/consolidated_review_report.md) under standing approval. [F1a results](docs/tests/douaumont-fit.md): stock Lua can reverse either claim without ending the fixture (128 transfers, both seats). Near-fort clearance +442.73 nominal but −360 at maximum assumptions. Placement-sensitive, not a playable fort.
 * Map analyser lacks surveyed layers; paired simulator lacks occupation and placement. **Short game smoke blocked** by the remote profile boundary. Request only physical measurement next, not a field build. Stock templates untouched. Continuing with integration and offline objective checks while W5/W7/W8 run.
+
+### 22:24 GMT · D1/D2 integration
+
+* [Shipped scheduler and callback replay](docs/tests/lead.md#2224-gmt--two-clocks-on-one-field) reaches the raw HUD update in both jobs and seats. A contested point pauses the match countdown, not the optional assignment. Late ownership changes did not reopen either job. Six positive cases, eight missing-script controls. This is Lua evidence only.
+* Still blocked on private in-game verification. Next: make the clock distinction clear before deployment, check both map definitions and test additional variety without changing the stock score.

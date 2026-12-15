@@ -260,3 +260,5 @@ assert(n==88)
 print('Paired synthetic histories, two clock orders, both roles and jobs:',n)
 
 assert(loadfile('tools/lua/fort.lua'))()(source,load,sandbox,restricted)
+
+assert(loadfile('tools/lua/bridge.lua'))()(source,load)
