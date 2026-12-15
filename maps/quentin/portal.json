@@ -1,0 +1,405 @@
+{
+  "version": 1,
+  "name": "V2_QC_PORTAL",
+  "units": "editor world units",
+  "notes": "Proposed dry routes, +x east, +y north. Staging anchors, not spawn markers. Height from quantized design PNG. No cover measurement. Planar costs.",
+  "sources": [
+    "docs/research/quentin.md",
+    "maps/quentin/field.py"
+  ],
+  "nodes": [
+    {
+      "id": "Station",
+      "x": -280,
+      "y": 8600,
+      "height": 248.35,
+      "objective": "V2_QC_STATION"
+    },
+    {
+      "id": "Village",
+      "x": 320,
+      "y": 400,
+      "height": 252.71,
+      "objective": "V2_QC_VILLAGE"
+    },
+    {
+      "id": "Bridge",
+      "x": 0,
+      "y": -9220,
+      "height": 248.35,
+      "objective": "V2_QC_BRIDGE"
+    },
+    {
+      "id": "W_Station",
+      "x": -10500,
+      "y": 8600,
+      "height": 278.82,
+      "spawn": "allied"
+    },
+    {
+      "id": "W_Station_N",
+      "x": -5420,
+      "y": 10550,
+      "height": 278.82
+    },
+    {
+      "id": "W_Station_N_lip",
+      "x": -2200,
+      "y": 10550,
+      "height": 252.71
+    },
+    {
+      "id": "W_Station_S",
+      "x": -5420,
+      "y": 6650,
+      "height": 296.24
+    },
+    {
+      "id": "W_Station_S_lip",
+      "x": -2200,
+      "y": 6650,
+      "height": 257.06
+    },
+    {
+      "id": "W_Village",
+      "x": -10500,
+      "y": 400,
+      "height": 274.47,
+      "spawn": "allied"
+    },
+    {
+      "id": "W_Village_N",
+      "x": -5420,
+      "y": 2350,
+      "height": 283.18
+    },
+    {
+      "id": "W_Village_N_lip",
+      "x": -2200,
+      "y": 2350,
+      "height": 235.29
+    },
+    {
+      "id": "W_Village_S",
+      "x": -5420,
+      "y": -1550,
+      "height": 270.12
+    },
+    {
+      "id": "W_Village_S_lip",
+      "x": -2200,
+      "y": -1550,
+      "height": 252.71
+    },
+    {
+      "id": "W_Bridge",
+      "x": -10500,
+      "y": -9220,
+      "height": 248.35,
+      "spawn": "allied"
+    },
+    {
+      "id": "W_Bridge_N",
+      "x": -5420,
+      "y": -7970,
+      "height": 248.35
+    },
+    {
+      "id": "W_Bridge_N_lip",
+      "x": -2200,
+      "y": -7970,
+      "height": 248.35
+    },
+    {
+      "id": "W_Bridge_S",
+      "x": -5420,
+      "y": -10470,
+      "height": 248.35
+    },
+    {
+      "id": "W_Bridge_S_lip",
+      "x": -2200,
+      "y": -10470,
+      "height": 248.35
+    },
+    {
+      "id": "E_Station",
+      "x": 10500,
+      "y": 8600,
+      "height": 248.35,
+      "spawn": "central"
+    },
+    {
+      "id": "E_Station_N",
+      "x": 5420,
+      "y": 10550,
+      "height": 248.35
+    },
+    {
+      "id": "E_Station_N_lip",
+      "x": 2200,
+      "y": 10550,
+      "height": 248.35
+    },
+    {
+      "id": "E_Station_S",
+      "x": 5420,
+      "y": 6650,
+      "height": 252.71
+    },
+    {
+      "id": "E_Station_S_lip",
+      "x": 2200,
+      "y": 6650,
+      "height": 248.35
+    },
+    {
+      "id": "E_Village",
+      "x": 10500,
+      "y": 400,
+      "height": 261.41,
+      "spawn": "central"
+    },
+    {
+      "id": "E_Village_N",
+      "x": 5420,
+      "y": 2350,
+      "height": 265.76
+    },
+    {
+      "id": "E_Village_N_lip",
+      "x": 2200,
+      "y": 2350,
+      "height": 248.35
+    },
+    {
+      "id": "E_Village_S",
+      "x": 5420,
+      "y": -1550,
+      "height": 222.24
+    },
+    {
+      "id": "E_Village_S_lip",
+      "x": 2200,
+      "y": -1550,
+      "height": 248.35
+    },
+    {
+      "id": "E_Bridge",
+      "x": 10500,
+      "y": -9220,
+      "height": 274.47,
+      "spawn": "central"
+    },
+    {
+      "id": "E_Bridge_N",
+      "x": 5420,
+      "y": -7970,
+      "height": 300.59
+    },
+    {
+      "id": "E_Bridge_N_lip",
+      "x": 2200,
+      "y": -7970,
+      "height": 261.41
+    },
+    {
+      "id": "E_Bridge_S",
+      "x": 5420,
+      "y": -10470,
+      "height": 283.18
+    },
+    {
+      "id": "E_Bridge_S_lip",
+      "x": 2200,
+      "y": -10470,
+      "height": 257.06
+    }
+  ],
+  "edges": [
+    {
+      "a": "W_Station",
+      "b": "W_Station_N"
+    },
+    {
+      "a": "W_Station_N",
+      "b": "W_Station_N_lip"
+    },
+    {
+      "a": "W_Station_N_lip",
+      "b": "Station"
+    },
+    {
+      "a": "W_Station",
+      "b": "W_Station_S"
+    },
+    {
+      "a": "W_Station_S",
+      "b": "W_Station_S_lip"
+    },
+    {
+      "a": "W_Station_S_lip",
+      "b": "Station"
+    },
+    {
+      "a": "W_Station_N",
+      "b": "W_Station_S"
+    },
+    {
+      "a": "W_Village",
+      "b": "W_Village_N"
+    },
+    {
+      "a": "W_Village_N",
+      "b": "W_Village_N_lip"
+    },
+    {
+      "a": "W_Village_N_lip",
+      "b": "Village"
+    },
+    {
+      "a": "W_Station_S",
+      "b": "W_Village_N"
+    },
+    {
+      "a": "W_Village",
+      "b": "W_Village_S"
+    },
+    {
+      "a": "W_Village_S",
+      "b": "W_Village_S_lip"
+    },
+    {
+      "a": "W_Village_S_lip",
+      "b": "Village"
+    },
+    {
+      "a": "W_Village_N",
+      "b": "W_Village_S"
+    },
+    {
+      "a": "W_Bridge",
+      "b": "W_Bridge_N"
+    },
+    {
+      "a": "W_Bridge_N",
+      "b": "W_Bridge_N_lip"
+    },
+    {
+      "a": "W_Bridge_N_lip",
+      "b": "Bridge"
+    },
+    {
+      "a": "W_Village_S",
+      "b": "W_Bridge_N"
+    },
+    {
+      "a": "W_Bridge",
+      "b": "W_Bridge_S"
+    },
+    {
+      "a": "W_Bridge_S",
+      "b": "W_Bridge_S_lip"
+    },
+    {
+      "a": "W_Bridge_S_lip",
+      "b": "Bridge"
+    },
+    {
+      "a": "W_Bridge_N",
+      "b": "W_Bridge_S"
+    },
+    {
+      "a": "E_Station",
+      "b": "E_Station_N"
+    },
+    {
+      "a": "E_Station_N",
+      "b": "E_Station_N_lip"
+    },
+    {
+      "a": "E_Station_N_lip",
+      "b": "Station"
+    },
+    {
+      "a": "E_Station",
+      "b": "E_Station_S"
+    },
+    {
+      "a": "E_Station_S",
+      "b": "E_Station_S_lip"
+    },
+    {
+      "a": "E_Station_S_lip",
+      "b": "Station"
+    },
+    {
+      "a": "E_Station_N",
+      "b": "E_Station_S"
+    },
+    {
+      "a": "E_Village",
+      "b": "E_Village_N"
+    },
+    {
+      "a": "E_Village_N",
+      "b": "E_Village_N_lip"
+    },
+    {
+      "a": "E_Village_N_lip",
+      "b": "Village"
+    },
+    {
+      "a": "E_Station_S",
+      "b": "E_Village_N"
+    },
+    {
+      "a": "E_Village",
+      "b": "E_Village_S"
+    },
+    {
+      "a": "E_Village_S",
+      "b": "E_Village_S_lip"
+    },
+    {
+      "a": "E_Village_S_lip",
+      "b": "Village"
+    },
+    {
+      "a": "E_Village_N",
+      "b": "E_Village_S"
+    },
+    {
+      "a": "E_Bridge",
+      "b": "E_Bridge_N"
+    },
+    {
+      "a": "E_Bridge_N",
+      "b": "E_Bridge_N_lip"
+    },
+    {
+      "a": "E_Bridge_N_lip",
+      "b": "Bridge"
+    },
+    {
+      "a": "E_Village_S",
+      "b": "E_Bridge_N"
+    },
+    {
+      "a": "E_Bridge",
+      "b": "E_Bridge_S"
+    },
+    {
+      "a": "E_Bridge_S",
+      "b": "E_Bridge_S_lip"
+    },
+    {
+      "a": "E_Bridge_S_lip",
+      "b": "Bridge"
+    },
+    {
+      "a": "E_Bridge_N",
+      "b": "E_Bridge_S"
+    }
+  ]
+}
