@@ -9,6 +9,7 @@ from xml.etree import ElementTree as ET
 
 
 SEATS = ('allied', 'central')
+REVIEWED = {'17044257': 'cc93e954de170383d2eef8efe4139b8cfdbf398294d81e05a1428b3fbbe7f53e'}
 
 
 def require(ok, message):
@@ -46,7 +47,11 @@ def read(path, limit=2**20):
 
 
 def document(path):
-    return json.loads(read(path), object_pairs_hook=unique,
+    return parse(read(path))
+
+
+def parse(raw):
+    return json.loads(raw, object_pairs_hook=unique,
                       parse_constant=lambda x: number(x))
 
 
@@ -154,12 +159,20 @@ def pairmap(node, path):
 
 
 def load(src, version):
+    require(label(version) in REVIEWED, 'unreviewed build')
     digest = sha256()
 
     def file(path):
         data = read(Path(src) / path, 8 << 20)
         digest.update(data)
         return data
+
+    # Pin hand-transcribed formulae and modifier chains alongside parsed values.
+    for path in ('lua/lua/MapScripts/FAR_20x22_MAP_03.lua', 'lua/pglua/Design/Misc.lua',
+                 'lua/lua/AI/TGWStrategicAI.lua', 'xml/Attributes.xml',
+                 'xml/Objects/Misc/Faction1.xml', 'xml/Objects/Misc/Faction2.xml',
+                 'xml/Objects/Misc/TargetFilters.xml', 'xml/Objects/Prototype_Test/Trench_HQ_Triangle.xml'):
+        file(path)
 
     def xml(path):
         return ET.fromstring(file('xml/' + path + '.xml'))
@@ -179,7 +192,7 @@ def load(src, version):
         roster = one(named(corps, f'CORPS_{nation}_Base'), 'CorpsComponent')
         stock = Counter(text(x) for x in roster.findall('Companies/Entry'))
         basic = 'COMPANY_Infantry_' + nation
-        attack = defense = support = 0
+        attack = defense = support = cost = 0
         for name, n in stock.items():
             props = named(companies, name).findall('ObjectStateComponent/DefaultProperties/Entry')
             types = [text(p) for p in props if text(p).startswith('AR_TYPE_')]
@@ -190,6 +203,7 @@ def load(src, version):
             support += n * ('ARTILLERY' in types[0])
             attack += n * count(v, 'Offense')
             defense += n * count(v, 'Defense')
+            cost += n * count(v, 'SupplyValue')
         c = named(companies, basic)
         require(c.get('Variant') == 'Base_Infantry_Company' and stock[basic] >= 6, 'unsupported basic company')
         row = one(c, 'CompanyComponent/StartingUnitCounts/entry')
@@ -217,7 +231,7 @@ def load(src, version):
                     attr(c, 'TacticalPricePreBattle'), attr(c, 'ScorePointValue'), stock[basic])
         for x in vars(unit).values():
             number(x, .0001)
-        return unit, Corps(sum(stock.values()), support, attack, defense, count(roster, 'RegionSupplyCapModifier'))
+        return unit, Corps(sum(stock.values()), support, attack, defense, cost)
 
     a, ac = army('British', 'Allies')
     d, dc = army('German', 'CentralPowers')
@@ -259,7 +273,8 @@ def load(src, version):
                 'incomplete combat matrix')
     fatigue = val(g, 'StrategicRegionPostBattleFatigueMaxMoraleModifier')
     require(-min(a.morale, d.morale) < fatigue <= 0, 'unsupported fatigue')
-    return Rules(label(version), digest.hexdigest(), dict(zip(SEATS, (a, d))), dict(zip(SEATS, (ac, dc))),
+    require(digest.hexdigest() == REVIEWED[version], 'source differs from reviewed copy; re-audit before use')
+    return Rules(version, digest.hexdigest(), dict(zip(SEATS, (a, d))), dict(zip(SEATS, (ac, dc))),
                  tuple(count(g, f'TacticalCampaign{s}HandicapScoreBoost') for s in ('Attacker','Defender')),
                  attr(named(points, marker), 'ScorePointValue'),
                  tiers, fatigue, start, count(g, 'StrategicMaxNationalWill'), lua('NationalWillDrainStart'),

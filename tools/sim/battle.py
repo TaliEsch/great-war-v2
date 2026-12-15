@@ -1,9 +1,10 @@
 """One contested point. All spatial, timing and behavioural assumptions are proxies."""
 from dataclasses import dataclass
+from hashlib import sha256
 from math import ceil
 from random import Random
 
-from .data import document, fields, integer, label, number, require
+from .data import parse, read, fields, integer, label, number, require
 from .settlement import debrief, field_band, reverse
 
 
@@ -17,6 +18,9 @@ class Layout:
     objective: str
     allied: int  # reserve latency, seconds
     central: int
+    units: str = 'scripted seconds'
+    costs: tuple = ()
+    projection_sha256: str = ''
 
     def delays(self, attacker):
         return (self.allied, self.central) if attacker == 'allied' else (self.central, self.allied)
@@ -28,7 +32,8 @@ def layouts(path, objective, speed):
         return [Layout('even', 10, 10), Layout('offset', 30, 5)]
     label(objective)
     number(speed, .0001)
-    doc = document(path)
+    raw = read(path)
+    doc = parse(raw)
     fields(doc, 'version units objectives')
     integer(doc['version'], 1, 1)
     label(doc['units'])
@@ -49,7 +54,7 @@ def layouts(path, objective, speed):
     require(None not in costs, 'unreachable objective; abstain')
     delays = [STEP * ceil(cost / speed / STEP) for cost in costs]
     require(max(delays) <= 50, 'reserve might not arrive in time; abstain')
-    return [Layout(objective, *delays)]
+    return [Layout(objective, *delays, doc['units'], costs, sha256(raw).hexdigest())]
 
 
 def retention(changes, end, hold):
@@ -99,7 +104,7 @@ class Group:
         self.why = 'saved'
 
     def choose(self, t, plan, owns):
-        if t == 0 or self.when is not None:
+        if plan == 'observed' or t == 0 or self.when is not None:
             return
         if plan == 'early':
             self.why = 'first_contact'
@@ -139,17 +144,25 @@ class Group:
         broken = self.initial - self.opening + 2 * (self.late_spent == self.break_at)
         return {'lost': lost, 'broken': broken, 'replacement': self.unit.replace * lost,
                 'order': self.when, 'reason': self.why,
-                'supply': self.initial * self.unit.setup + (2 * self.unit.price if self.when else 0)}
+                'supply': self.initial * self.unit.setup + (2 * self.unit.price if self.when is not None else 0)}
 
 
-def battle(r, attacker, layout, pressure, plans, draws, hold, tired=False, crowded=False):
+def battle(r, attacker, layout, pressure, plans, draws, hold, tired=False, crowded=False, arrivals=None):
     defender = reverse(attacker)
     end = STEP * len(draws)
     integer(hold, 1, end)
-    require(pressure in PRESSURE and len(plans) == 2 and all(p in PLANS for p in plans), 'unknown plan or pressure')
+    require(pressure in PRESSURE, 'unknown pressure')
+    if arrivals is None:
+        require(len(plans) == 2 and all(p in PLANS for p in plans), 'unknown plan')
     delay_a, delay_d = layout.delays(attacker)
     a = Group(r.units[attacker], 3, delay_a, r.fatigue if tired else 0)
     d = Group(r.units[defender], PRESSURE[pressure], delay_d, 0)
+    if arrivals is not None:  # condition on observed arrivals, never infer AI policy
+        plans = ('observed', 'observed')
+        for group, role in ((a, 'attacker'), (d, 'defender')):
+            group.when = arrivals[role]
+            group.latency = 0
+            group.why = 'observed_arrival'
     # Aggregate per-tick rates, not per-unit events. Both act on the pre-tick state.
     rate_a = .04 * STEP / a.unit.period * a.unit.damage / d.unit.hp * a.unit.size
     rate_d = .04 * STEP / d.unit.period * d.unit.damage / a.unit.hp * d.unit.size

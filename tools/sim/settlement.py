@@ -54,7 +54,7 @@ def debrief(r, human_score, enemy_score):
 
 
 def power(r, side, supply, fatigue, attacking):
-    """One full base corps. Capacity is a scale, NOT an inferred actual supply."""
+    """One full base corps. Total SupplyValue is a scale, NOT an inferred actual supply."""
     c = r.corps[side]
     require(c.count <= r.pop and c.support <= r.support_cap, 'roster exceeds single-wave AR cap')
     number(supply, 1, 10000)

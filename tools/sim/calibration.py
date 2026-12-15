@@ -1,7 +1,7 @@
 """Score explicit private observations only. No fitting tactical play to AR."""
 from collections import Counter
 
-from .battle import battle, Layout, PLANS, PRESSURE, retention, STEP, tape
+from .battle import battle, Layout, PRESSURE, retention, STEP, tape
 from .data import fields, integer, label, number, require, SEATS
 from .experiment import estimate, JOBS, rate
 from .settlement import automatic
@@ -21,7 +21,7 @@ def coarse(name):
 
 
 def check_auto(r, row):
-    fields(row, 'id evidence split attacker setup supply fatigue will_before will_after attacker_result')
+    fields(row, 'id evidence pair split attacker setup supply fatigue will_before will_after attacker_result')
     require(row['setup'] == 'base-corps-normal', 'unsupported strategic setup')
     require(row['split'] in ('fit', 'test') and row['attacker_result'] in CLASSES, 'bad split/result')
     for key in ('supply', 'fatigue', 'will_before', 'will_after'):
@@ -48,25 +48,38 @@ def score_auto(r, rows, scale):
         for s in SEATS:
             residual[s] = pred['expected_delta'][s] - (row['will_after'][s] - row['will_before'][s])
             errors[s].append(abs(residual[s]))
-        details.append({'id': row['id'], 'attacker': row['attacker'], 'predicted': dist,
+        details.append({'id': row['id'], 'pair': row['pair'], 'attacker': row['attacker'], 'predicted': dist,
                         'mode': mode, 'observed': actual, 'will_pred_minus_observed': residual})
+    # Avoid treating matched sides as independent for precision estimates.
+    pairs = {}
+    for i, row in enumerate(rows):
+        pairs.setdefault(row['pair'], []).append(i)
+
+    def pair_mean(xs):
+        values = [(xs[ix[0]] + xs[ix[1]])/2 for ix in pairs.values() if len(ix) == 2]
+        return estimate(values) if values else None
+
     return {'class_error': rate(wrong), 'brier_sum': estimate(scores),
-            'will_mae': {s: estimate(errors[s]) for s in SEATS}, 'details': details}
+            'will_mae': {s: estimate(errors[s]) for s in SEATS}, 'details': details,
+            'by_attacker': {s: rate([v for v, row in zip(wrong, rows) if row['attacker'] == s])
+                            for s in SEATS if any(row['attacker'] == s for row in rows)},
+            'pair_means': {'class_error': pair_mean(wrong), 'brier_sum': pair_mean(scores),
+                           'will_mae': {s: pair_mean(errors[s]) for s in SEATS}}}
+
 
 
 def check_short(row):
-    fields(row, 'id evidence split attacker setup pressure objective delays plans hold end changes')
+    fields(row, 'id evidence split attacker setup pressure objective arrivals hold end changes')
     require(row['split'] == 'test' and row['setup'] == 'fresh-basic-point', 'short runs are held-out only')
-    fields(row['delays'], 'allied central')
-    fields(row['plans'], 'attacker defender')
+    fields(row['arrivals'], 'attacker defender')
     label(row['objective'])
-    require(all(p in PLANS for p in row['plans'].values()) and row['pressure'] in PRESSURE,
-            'unmatched policy or pressure')
+    require(row['pressure'] in PRESSURE, 'unknown pressure')
     end = integer(row['end'], 30, 300)
     require(end % STEP == 0, 'end off grid')
     integer(row['hold'], 1, end)
-    for delay in row['delays'].values():
-        require(integer(delay, 0, 50) % STEP == 0, 'delay off grid')
+    for t in row['arrivals'].values():
+        if t != 'none':
+            require(integer(t, STEP, end - STEP) % STEP == 0, 'arrival off grid')
     changes = row['changes']
     require(isinstance(changes, list) and len(changes) <= 600, 'invalid timeline')
     for entry in changes:
@@ -80,10 +93,10 @@ def score_short(r, rows, seed, trials):
     seconds, details = [], []
     for row in rows:
         observed = check_short(row)
-        layout = Layout(row['objective'], **row['delays'])
-        plans = (row['plans']['attacker'], row['plans']['defender'])
-        samples = [battle(r, row['attacker'], layout, row['pressure'], plans,
-                          tape(seed+i, row['end']), row['hold']) for i in range(trials)]
+        layout = Layout(row['objective'], 0, 0)
+        arrivals = {k: None if v == 'none' else v for k, v in row['arrivals'].items()}
+        samples = [battle(r, row['attacker'], layout, row['pressure'], None,
+                          tape(seed+i, row['end']), row['hold'], arrivals=arrivals) for i in range(trials)]
         pred = {key: rate([s[key] for s in samples]) for key in JOBS}
         for key in JOBS:
             wrong[key].append((pred[key]['rate'] > .5) != observed[key])
@@ -110,12 +123,21 @@ def calibrate(r, doc, seed, trials):
                 'one row per independent start; repeated id or evidence')
     for row in auto + short:
         require(row['attacker'] in SEATS, 'unknown attacker')
+    pairs = {}
     for row in auto:
         check_auto(r, row)
+        key = label(row['pair'])
+        sides = pairs.setdefault(key, {})
+        require(row['attacker'] not in sides, 'duplicate attacker within pair')
+        if sides:
+            other = next(iter(sides.values()))
+            require(other['split'] == row['split'], 'pair leaked between fit and test')
+        sides[row['attacker']] = row
     fit = [v for v in auto if v['split'] == 'fit']
     test = [v for v in auto if v['split'] == 'test']
-    counts = {k: Counter(v['attacker'] for v in rows) for k, rows in [('fit',fit),('test',test),('short',short)]}
-    missing = [f'{k}: need two independent {s} attacks' for k in ('fit','test') for s in SEATS if counts[k][s]<2]
+    counts = {k: Counter(v['attacker'] for v in rows) for k, rows in [('fit', fit), ('test', test), ('short', short)]}
+    missing = [f'{k}: need two independent {s} attacks' for k in ('fit', 'test') for s in SEATS if counts[k][s] < 2]
+    missing.extend(f'incomplete pair {k}' for k, v in pairs.items() if len(v) != 2)
     out = {'counts': counts, 'insufficient': missing, 'scope': 'diagnostics only; no map verdict'}
     if test:
         out['auto_raw_test'] = score_auto(r, test, 1.)
