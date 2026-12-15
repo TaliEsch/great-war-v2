@@ -52,3 +52,8 @@ Owner trial target 21 December evening; deadline 22 December 2026. **Game-verifi
 ### 21:13 GMT · developer check
 
 * **Blocked:** [local Steamworks marker probe](docs/tests/lead.md#client-marker-check--2113-gmt) still stops before menu. Private prefix, private copy and isolated display; runtime closed. D4 remains at stock analysis only. No changed AI shipped. Moving to D3's independent Lua objective while the editor layers and multi-point model are in progress.
+
+### 21:21 GMT · St Quentin duty
+
+* **Done offline:** at two minutes hold two areas, at four a different pair without losing their common point. [1,042 Lua cases](docs/tests/lead.md#d3--two-inspections-over-the-canal--2121-gmt), both team IDs. An unbroken link changes the verdict even when final holdings match.
+* **Blocked:** unbound until reviewed editor output, measured access and balance checks. The mod still lists only Belleau and Cambrai. Next: integration and private runtime diagnosis. No real game claims.

@@ -11,3 +11,5 @@
 9. [ ] Claude dispatch [W4](workers/W4.md) multi-point balance and calibration, [W5](workers/W5.md) Bellicourt playable layers then Cambrai terrain, [W6](workers/W6.md) fort evidence and feasibility. Lead retains D3 registration and Lua, private runtime, approval gates and assembly.
 10. [x] Lead: D4-AUTO approved [resolved design](docs/designs/champagne.md). [Stock timing screen](docs/tests/lead.md#d4-auto--exhaustive-stock-scheduler-screen-2106-gmt) and contract checks implemented.
 11. [ ] D4 blocked: require observed stock opportunity, then unchanged registration and separate progress before timing variant. No D4 activation on the strength of scheduler sensitivity alone.
+12. [x] Lead: [D3 conditional relief](docs/designs/quentin-duty.md), restricted Lua implementation, exhaustive two-seat oracle. Inactive pending real map.
+13. [ ] Lead: inspect actual W5 claims and both-side access, bind D3 only to a verified editor output. Compare against snapshot and ordinary outcomes; no registration if forced onto unsuited terrain.

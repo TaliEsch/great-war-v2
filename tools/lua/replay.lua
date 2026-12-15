@@ -58,22 +58,8 @@ p,s,c=countPools(6,0); assert(p==0 and s==0 and c==1)
 local host = sandbox()
 host.PG_Require('Utils.SaveLoad.Functions').Blacklist_Function = function() end
 local restricted = load(source .. 'pglua/Utils/Sandbox.lua', host).Sandbox
-local cases = 0
-local function run(human, empty, cambrai)
-    local g = restricted:new():get_sandbox_env()
-    g.PG_Import,g.print = sandbox().PG_Import,host.print
-    assert(not g.setmetatable and not g.io and not g.os)
-    local enemy, callbacks = 1-human, 0
-    local owners = {a=enemy,b=enemy,home=human,hq=enemy,neutral=2}
-    if cambrai then owners.extra=human end
-    if empty then owners.a, owners.b=nil,nil end
-    local ids = {CAPTURE_POINT_GERMAN_01_000='a', CAPTURE_POINT_GERMAN_02_000='b',
-        CAPTURE_POINT_ALLIED_01_000='home',CAPTURE_POINT_ALLIED_02_000='neutral',
-        CAPTURE_POINT_ALLIED_03_000='extra',GERMAN_COMMAND_TRNCH='hq'}
-    function g.Get_Instance_Name() return cambrai and 'V2_CAMBRAI' or 'V2_BELLEAU' end
-    function g.Get_Object_By_Name(name) return owners[ids[name]] and ids[name] end
-    function g.Get_Capture_Point_Owning_Team(ref) return owners[ref] end
-    local running, row, nextID = false,nil,0
+local function clock(g)
+    local running = false
     local time, timers = 0, {}
     function g.Create_Timer() return {} end
     function g.Start_Timer(timer,repeatIt,interval,fn)
@@ -102,6 +88,26 @@ local function run(human, empty, cambrai)
         end
         time=untilTime
     end
+    return tick, function() return running end
+end
+local cases = 0
+local function run(human, empty, cambrai)
+    local g = restricted:new():get_sandbox_env()
+    g.PG_Import,g.print = sandbox().PG_Import,host.print
+    assert(not g.setmetatable and not g.io and not g.os)
+    local enemy, callbacks = 1-human, 0
+    local owners = {a=enemy,b=enemy,home=human,hq=enemy,neutral=2}
+    if cambrai then owners.extra=human end
+    if empty then owners.a, owners.b=nil,nil end
+    local ids = {CAPTURE_POINT_GERMAN_01_000='a', CAPTURE_POINT_GERMAN_02_000='b',
+        CAPTURE_POINT_ALLIED_01_000='home',CAPTURE_POINT_ALLIED_02_000='neutral',
+        CAPTURE_POINT_ALLIED_03_000='extra',GERMAN_COMMAND_TRNCH='hq'}
+    function g.Get_Instance_Name() return cambrai and 'V2_CAMBRAI' or 'V2_BELLEAU' end
+    function g.Get_Object_By_Name(name) return owners[ids[name]] and ids[name] end
+    function g.Get_Capture_Point_Owning_Team(ref) return owners[ref] end
+    local row, nextID
+    nextID = 0
+    local tick, active = clock(g)
     local function forward() callbacks=callbacks+1 end
     function g.require(name)
         if name=='MapScripts.V2_Field' then return load(mod .. 'V2_Field.lua',g) end
@@ -159,9 +165,9 @@ local function run(human, empty, cambrai)
     end
     local function event(id) send(g.ServerTacticalStrategicScriptEvent_Handler,{ScriptString=id}) end
     send(g.GamePhaseStarted_Handler,{PhaseName='GAME_PHASE_TACTICAL_PRE_BATTLE'})
-    assert(not running)
+    assert(not active())
     send(g.GamePhaseStarted_Handler,{PhaseName='GAME_PHASE_TACTICAL_BATTLE'})
-    if empty then assert(row:match('unavailable') and not running); return end
+    if empty then assert(row:match('unavailable') and not active()); return end
     send(g.GamePhaseStarted_Handler,{PhaseName='GAME_PHASE_TACTICAL_BATTLE'})
     take('hq',human); take('neutral',human); take('home',enemy); take('home',human); tick(90)
     if cambrai then
@@ -176,7 +182,7 @@ local function run(human, empty, cambrai)
             elseif mode=='early' then event('HARDCHOICE_AI_SURRENDER_00_Choice_02_Continue')
             elseif mode=='short' then take('b',human); take('b',enemy)
             else error('unknown case') end
-            tick(0.125); assert(not running)
+            tick(0.125); assert(not active())
             local expected={recover='home line intact',trade='loss offset',displaced='no home',
                             early='unassessed',short='too few'}
             take('extra',human); send(g.MainObjectiveTimerComplete)
@@ -190,13 +196,13 @@ local function run(human, empty, cambrai)
     tick(29); take('b',human); tick(11); take('a',enemy); assert(row:match('11/60'))
     take('b',human); tick(48.875); assert(row:match('59/60'))
     event('HARDCHOICE_AI_CEASE_FIRE_00_Choice_01_Continue')
-    assert(running)
+    assert(active())
     cases=cases+1
     return function(mode)
         if mode=='expire' then send(g.MainObjectiveTimerComplete)
         elseif mode=='retain' then tick(0.125); take('b',enemy); send(g.MainObjectiveTimerComplete)
         else event(mode); take('a',human); tick(60) end
-        assert(not running)
+        assert(not active())
         if mode=='retain' then assert(row:match('Bonus complete')) else assert(row:match('incomplete')) end
     end
 end
@@ -214,3 +220,5 @@ end
 print(jit.version, 'objective traces:', cases+4, 'CPU seconds:', os.clock()-start)
 
 assert(loadfile('tools/lua/champagne.lua'))()(source,load,sandbox,restricted)
+
+assert(loadfile('tools/lua/relief.lua'))()(mod, maps, load, sandbox, restricted, clock)
