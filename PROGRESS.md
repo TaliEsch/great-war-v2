@@ -101,3 +101,7 @@ Owner trial target 21 December evening; deadline 22 December 2026. **Game-verifi
 ### 23:04 GMT · F1b first bounds
 
 * [Measured](docs/tests/douaumont-fit.md#f1b--measure-before-placing--15-dec-2303-gmt) the stock editor claim guide, 162 local points and 78 template headings. Near-site outline clears the nominal claim but a single grid adjustment could consume the allowance. No attachment or legal site assumed. No editor or game launched. Next: package controls and guide.
+
+### 23:13 GMT · Bellicourt diagnostic staged separately
+
+* Merged W10, applied its [preflight to the actual eight-file field](docs/tests/lead.md#2313-gmt--w10-on-the-actual-bellicourt-handoff) and retained the 16-file payload only under the ignored blocked path. W13 ready for historical starts and Allied setup. W12 running. No activation, owner client or real launch. Next: verify the packaged scripts rather than just the source tree.
