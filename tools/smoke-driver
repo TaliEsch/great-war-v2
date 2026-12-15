@@ -1,0 +1,28 @@
+#!/bin/bash
+# A short-lived mailbox for the isolated X server only. No host input or arbitrary commands.
+set -euo pipefail
+[[ $HOME == /home/tester && $DISPLAY == :88 && $STEAM_COMPAT_DATA_PATH == /compat && -S /out/steam.sock ]]
+shot() {
+    local id="$1"
+    xwininfo -root -tree >"/out/tree-$id"
+    ffmpeg -nostdin -loglevel error -f x11grab -video_size 1600x900 -i :88 -frames:v 1 -threads 1 /out/snap.tmp.png
+    mv /out/snap.tmp.png "/out/$id.png"
+}
+for n in 1 2; do sleep 8; shot auto$n; done
+for ((n=1; n<=42; ++n)); do
+    while ! [[ -f /out/request ]]; do sleep .2; done
+    mv /out/request "/out/op$n"
+    read -r op x y delay extra <"/out/op$n"
+    [[ -z $extra && ${delay:-1} =~ ^([0-9]|1[0-9]|20)$ ]]
+    case "$op" in
+        stop) break;;
+        look) ;;
+        click|hover)
+            [[ $x =~ ^[0-9]{1,4}$ && $y =~ ^[0-9]{1,3}$ && $x -lt 1600 && $y -lt 900 ]]
+            xdotool mousemove "$x" "$y"; sleep .25
+            if [[ $op == click ]]; then xdotool mousedown 1 sleep .12 mouseup 1; fi;;
+        key) [[ $x =~ ^(Escape|space|Return|Down|Up|Left|Right)$ ]]; xdotool key "$x";;
+        *) exit 3;;
+    esac
+    sleep "${delay:-1}"; shot view$n
+done

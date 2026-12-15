@@ -1,31 +1,69 @@
-# Called only by tools/private-smoke in its PID, network and mount namespace.
+# Called only by tools/private-smoke in an isolated network and mount namespace.
 set -eu
 [[ $HOME == /home/tester && $DISPLAY == :88 && $STEAM_COMPAT_DATA_PATH == /compat && -d /out && -x /Xvfb ]]
+if [[ $1 == developer* ]]; then
+    [[ -S /out/steam.sock && ! -e /home/tali/.steam/steam/steamapps && ! -e /home/tali/.steam/steam/userdata ]]
+    systemd-socket-activate --now --listen=127.0.0.1:57343 /usr/lib/systemd/systemd-socket-proxyd /out/steam.sock >/out/local.log 2>&1 &
+    proxy=$!
+    sleep 0.5; kill -0 "$proxy"
+fi
 mkdir -m 700 /tmp/user; export XDG_RUNTIME_DIR=/tmp/user
-/Xvfb :88 -screen 0 1600x900x24 -nolisten tcp -noreset >/out/display.log 2>&1 &
+printf "127.0.0.1 localhost $(hostname)\n" >/etc/hosts
+dbus-uuidgen >/etc/machine-id
+# No host sound, microphone, sockets or user session. PipeWire supplies a null output.
+pipewire >/out/sound.log 2>&1 &
+sleep .3
+pipewire-pulse >>/out/sound.log 2>&1 &
+wireplumber >>/out/sound.log 2>&1 &
+export WAYLAND_DISPLAY=private
+LD_LIBRARY_PATH=/weston/lib/x86_64-linux-gnu:/usr/lib/x86_64-linux-gnu/weston /weston/bin/weston --no-config --socket=private --backend=headless --renderer=gl --shell=kiosk-shell.so --width=1600 --height=900 --idle-time=0 >/out/weston.log 2>&1 &
+sleep .9
+Xwayland :88 -fullscreen -geometry 1600x900 -nolisten tcp -noreset >/out/display.log 2>&1 &
+unset WAYLAND_DISPLAY
 display=$!
 sleep 1
 xwininfo -root
-if [[ $1 == v2 || $1 == developer ]]; then
+xrandr --current | head -6
+if [[ $1 == v2 || $1 == developer* ]]; then
     base=/compat/pfx/drive_c/users/steamuser/Documents/Petroglyph/TheGreatWar/Mods
     # Bootstrap before staging into the private prefix.
-    /proton/proton run cmd.exe /c exit
-    mkdir -p "$base"
-    rm -rf "$base/V2"
-    cp -r /v2 "$base/V2"
+    if [[ $1 == developer* ]]; then
+        /proton/proton run cmd.exe /c exit
+        if grep -qi 'steamclient_init_registry Failed' /out/steam-2109370.log; then
+            echo 'Steam unavailable before game launch'; exit 5
+        fi
+    else
+        /proton/proton run cmd.exe /c exit
+    fi
+    if [[ $1 == developer-stock ]]; then
+        [[ ! -e $base/V2 ]] || exit 5
+    else
+        mkdir -p "$base"
+        rm -rf "$base/V2"
+        cp -r /v2 "$base/V2"
+    fi
 fi
 exe=ClientLauncherG64.exe
 if [[ $1 == server ]]; then exe=InstanceServerG64.exe; fi
 /proton/proton run "$exe" >/out/launcher.log 2>&1 &
 game=$!
+# Rootful X on an isolated display has no window manager to give the game focus.
+(
+    wid=$(timeout 28s xdotool search --sync --onlyvisible --name '^The Great War - Western Front$' | head -1)
+    [[ -n $wid ]] && xdotool windowfocus --sync "$wid" && xdotool getwindowfocus getwindowname >/out/focused
+) &
+if [[ $1 == developer* && $INTERACTIVE == 1 ]]; then
+    timeout 65s bash /driver || echo Driver-finished
+else
 for step in 1 2 3 4; do
     sleep 7
     xwininfo -root -tree >> /out/tree
-    if grep -qE 'Wine C\+\+ Runtime Library|Steam Error|"Game Error"' /out/tree; then step=8; fi
+    if grep -qE 'Wine C\+\+ Runtime Library|Steam Error|Petroglyph Crash Report|"Game Error"' /out/tree; then step=8; fi
     ffmpeg -nostdin -loglevel error -f x11grab -video_size 1600x900 -i :88 -frames:v 1 -threads 1 /out/frame$step.png
     if [[ $step == 8 ]]; then break; fi
     kill -0 "$game" 2>/dev/null || break
 done
+fi
 # Exit through the private window manager shortcut; stop only our server on expiry.
 if kill -0 "$game" 2>/dev/null; then
     xdotool key alt+F4 || :
