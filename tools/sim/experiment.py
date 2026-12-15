@@ -21,7 +21,9 @@ def rate(xs):
     denom = 1 + z*z/n
     center = (p + z*z/(2*n)) / denom
     half = z * sqrt(p*(1-p)/n + z*z/(4*n*n)) / denom
-    return {'n': n, 'rate': p, 'ci95': (max(0., center-half), min(1., center+half))}
+    lo = 0. if p == 0 else max(0., center-half)
+    hi = 1. if p == 1 else min(1., center+half)
+    return {'n': n, 'rate': p, 'ci95': (lo, hi)}
 
 
 def estimate(xs):

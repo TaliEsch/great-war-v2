@@ -131,6 +131,8 @@ class Objective(unittest.TestCase):
         self.assertEqual(paired([1]*19)['preference'], 'unclear')
         self.assertEqual(paired([1]*20)['preference'], 'early')
         self.assertEqual(paired([-1]*20)['preference'], 'reserve')
+        self.assertEqual(rate([False]*500)['ci95'][0], 0.)
+        self.assertEqual(rate([True]*500)['ci95'][1], 1.)
         self.assertAlmostEqual(rate([False]*10)['ci95'][1], .2775, places=4)
 
 
