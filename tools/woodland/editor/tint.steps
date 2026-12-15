@@ -1,0 +1,46 @@
+wait 19
+click 22 37
+wait 1
+click 83 83
+wait 2
+expect open Open
+type V2_WAIST_00.ted
+key Return
+wait 19
+expect terrain V2_WAIST_00.ted - <no server object file>
+click 1180 62
+wait 6
+dialog 88 367 Open
+wait 2
+expect fx Open
+type Z:\game\TerrainEditorData\MapFXChain_22x27.pcs
+key Return
+wait 3
+expect summer Error
+key Return
+wait 1
+expect winter Error
+key Return
+wait 1
+expect rain Error
+key Return
+wait 1
+expect test Error
+key Return
+wait 6
+snap imported
+click 855 61
+wait 3
+dialog 87 684 Open
+wait 2
+expect colour Open
+type Z:\inputs\June.tga
+key Return
+wait 6
+snap art
+click 22 37
+wait 1
+click 85 105
+wait 10
+snap saved
+end

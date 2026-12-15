@@ -1,0 +1,33 @@
+tall
+wait 21
+click 22 37
+wait 1
+dialog 83 83 Open
+wait 2
+expect open Open
+type V2_WAIST_00.ted
+key Return
+wait 19
+expect terrain V2_WAIST_00.ted - <no server object file>
+click 22 37
+wait 1
+dialog 111 156 Open
+wait 2
+expect object Open
+type V2_WAIST_00_ALLIED_CTRL.sob
+key Return
+wait 9
+expect shared V2_WAIST_00.ted - V2_WAIST_00_ALLIED_CTRL.sob
+click 85 37
+wait 1
+click 305 127
+wait 1
+click 426 408
+wait 2
+move 1067 830
+key ctrl+d
+wait 1
+wheel 60 5
+wait 16
+snap grid
+end
