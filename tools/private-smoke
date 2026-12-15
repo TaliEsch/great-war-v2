@@ -1,10 +1,16 @@
 #!/bin/bash
-# Linux test operator; run via a claimed heavy ticket. Only explicit developer mode uses the live Steam client for licensing.
+# Linux test operator; run via a claimed heavy ticket. No live Steam client access.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 test "$PWD" = "$(pwd -P)"
-for dir in work work/{game,proton,host}; do test -d "$dir" && test ! -L "$dir" || exit 2; done
-case ${1:-} in stock|v2|developer|developer-stock|server) ;; *) echo 'expected stock, v2, developer, developer-stock or server' >&2; exit 2;; esac
+test -d work && test ! -L work || exit 2
+case ${1:-} in
+    developer|developer-stock) echo 'Refused: Steam Cloud profile access is not isolated by a private prefix.' >&2; exit 4;;
+    display) ;;
+    stock|v2|server)
+        for dir in work/{game,proton,host}; do test -d "$dir" && test ! -L "$dir" || exit 2; done;;
+    *) echo 'expected display, stock, v2 or server' >&2; exit 2;;
+esac
 exec 9>>/home/tali/Tali/AI/GreatWar/game.lock
 flock -w 12 9 || exit 3
 # Refuse to proceed when service status cannot be established.
@@ -18,71 +24,37 @@ for unit in system user; do
 done
 if pgrep -r D,I,R,S,T,t,W -ix 'ClientG64.exe|ClientLauncherG|InstanceServerG|Public_PGTerrai' >/dev/null; then echo 'occupied'; exit 4; fi
 [[ $(cat /sys/class/drm/renderD129/device/vendor) == 0x1002 ]]
+test -c /dev/dri/card2 && test -d /sys/class/drm/renderD129/device/drm/card2 || exit 4
+# Enumerate the matching GPU in Gamescope without opening a host display.
 umask 077
 mkdir -p work/private
 test ! -L work/private
 run=$(mktemp -d "$PWD/work/private/${1}.XXXXXXXX")
 echo "Smoke evidence: $run"
-# Fully separate data roots and blank Documents for stock vs V2. Do not bind host /home or /run.
-prefix=$PWD/work/private/compat-$1
-mkdir -p "$prefix"; test ! -L "$prefix"
 printf 'tester:x:%s:%s:tester:/home/tester:/bin/bash\n' "$(id -u)" "$(id -g)" > "$run/passwd"
 printf 'tester:x:%s:\n' "$(id -g)" > "$run/group"
-steam=/empty
-relay=()
-sandbox=(--unshare-all --proc /proc --tmpfs /dev/shm)
-runtime=(--ro-bind "$PWD/work/host/legacycompat" /empty/legacycompat --ro-bind "$PWD/work/host/linux64" /empty/linux64)
-if [[ $1 == developer* ]]; then
-    # Explicitly authorised local Steamworks check. Keep host filesystems, network,
-    # home, desktop, cloud files, Workshop and compatdata out of the namespace.
-    steam=/home/tali/.steam/steam
-    # Make only the running client's PID marker visible to the private SDK.
-    marker=/home/tali/.steam/steam.pid
-    test -f "$marker" && test ! -L "$marker" || exit 4
-    client_pid=$(cat "$marker")
-    [[ $client_pid =~ ^[1-9][0-9]*$ ]] || exit 4
-    pgrep -x -u "$(id -u)" steam | grep -Fxq "$client_pid" || exit 4
-    test -e "/dev/shm/u$(id -u)-ValveIPCSharedObj-Steam"
-    cmp work/proton/version "$steam/steamapps/common/Proton 11.0/version"
-    test -f work/game/steam_appid.txt && test ! -L work/game/steam_appid.txt
-    [[ $(stat -c %h work/game/steam_appid.txt) == 1 ]] || exit 4
-    printf '2109370\n' >work/game/steam_appid.txt
-    # The stock Linux SDK uses the running Steam client's local TCP listener.
-    # Permit this one endpoint only; no host network or Internet in the namespace.
-    ss -H -ltnp 'sport = :57343' | grep -F '127.0.0.1:57343 ' | grep -Fq "pid=$client_pid," || exit 4
-    relay=("$run/steam.sock")
-    runtime=(--ro-bind "$marker" /home/tester/.steam/steam.pid --ro-bind "$steam/linux64" "$steam/linux64" --ro-bind "$steam/legacycompat" "$steam/legacycompat")
-    for dll in steamclient.dll steamclient64.dll GameOverlayRenderer64.dll; do
-        runtime+=(--ro-bind "$steam/$dll" "$steam/$dll")
-    done
-fi
-if (( ${#relay[@]} )); then
-    systemd-socket-activate --now --listen="${relay[0]}" /usr/lib/systemd/systemd-socket-proxyd 127.0.0.1:57343 >"$run/relay.log" 2>&1 &
-    proxy=$!
-    trap 'kill "$proxy" 2>/dev/null || :; wait "$proxy" || :; rm -f "${relay[0]}"' EXIT
-    sleep 0.5
-    test -S "${relay[0]}" && kill -0 "$proxy" || exit 4
+runtime=(--dir /game --dir /compat --dir /proton)
+if [[ $1 != display ]]; then
+    prefix=$PWD/work/private/compat-$1
+    mkdir -p "$prefix"; test ! -L "$prefix"
+    runtime=(--ro-bind "$PWD/work/host/legacycompat" /empty/legacycompat --ro-bind "$PWD/work/host/linux64" /empty/linux64
+             --symlink /empty/linux64 /home/tester/.steam/sdk64 --symlink /empty /home/tester/.steam/root
+             --symlink /empty /home/tester/.steam/steam --setenv LD_LIBRARY_PATH /empty/linux64
+             --bind "$PWD/work/proton" /proton --bind "$PWD/work/game" /game --ro-bind "$PWD/mod" /v2 --bind "$prefix" /compat)
 fi
 cp tools/smoke-inner "$run/inside"; cp tools/smoke-driver "$run/driver"
 python3 tools/smoke-guard.py bwrap --die-with-parent --new-session --clearenv \
   --ro-bind /usr /usr --symlink usr/lib /lib --symlink usr/lib64 /lib64 --symlink usr/bin /bin \
-  --ro-bind "$PWD/work/weston/usr/lib/x86_64-linux-gnu/libweston-14" /usr/lib/x86_64-linux-gnu/libweston-14 \
-  --ro-bind "$PWD/work/weston/usr/lib/x86_64-linux-gnu/weston" /usr/lib/x86_64-linux-gnu/weston \
-  --ro-bind "$PWD/work/weston/usr" /weston \
   --ro-bind /etc/fonts /etc/fonts --ro-bind /etc/ld.so.cache /etc/ld.so.cache \
   --ro-bind "$run/passwd" /etc/passwd --ro-bind "$run/group" /etc/group \
-  --dev /dev "${sandbox[@]}" --ro-bind /sys /sys --dev-bind /dev/dri/renderD129 /dev/dri/renderD129 \
+  --dev /dev --unshare-all --proc /proc --tmpfs /dev/shm --ro-bind /dev/dri/card2 /dev/dri/card2 --ro-bind /sys /sys --dev-bind /dev/dri/renderD129 /dev/dri/renderD129 \
   --tmpfs /tmp --dir /run --dir /home/tester --dir /empty \
-  "${runtime[@]}" --symlink "$steam/linux64" /home/tester/.steam/sdk64 \
-  --symlink "$steam" /home/tester/.steam/root --symlink "$steam" /home/tester/.steam/steam \
-  --setenv LD_LIBRARY_PATH "$steam/linux64" \
-  --bind "$PWD/work/proton" /proton --bind "$PWD/work/game" /game --ro-bind "$PWD/mod" /v2 \
-  --bind "$run" /out --bind "$prefix" /compat --ro-bind "$run/inside" /inside --ro-bind "$run/driver" /driver --setenv INTERACTIVE "${INTERACTIVE:-0}" \
-  --ro-bind "$PWD/work/host/usr/bin/Xvfb" /Xvfb --chdir /game \
+  "${runtime[@]}" --bind "$run" /out --ro-bind "$run/inside" /inside --ro-bind "$run/driver" /driver \
+  --chdir /game \
   --setenv HOME /home/tester --setenv USER tester --setenv LOGNAME tester --setenv LANG C.UTF-8 \
   --setenv PATH /bin:/usr/bin --setenv DISPLAY :88 --setenv VK_DRIVER_FILES /usr/share/vulkan/icd.d/radeon_icd.json \
   --setenv SteamAppId 2109370 --setenv SteamGameId 2109370 --setenv STEAM_COMPAT_APP_ID 2109370 \
-  --setenv STEAM_COMPAT_DATA_PATH /compat --setenv STEAM_COMPAT_CLIENT_INSTALL_PATH "$steam" \
+  --setenv STEAM_COMPAT_DATA_PATH /compat --setenv STEAM_COMPAT_CLIENT_INSTALL_PATH /empty \
   --setenv PROTON_USE_XALIA 0 --setenv PROTON_USE_WINED3D 0 --setenv __EGL_VENDOR_LIBRARY_FILENAMES /usr/share/glvnd/egl_vendor.d/50_mesa.json \
   --setenv LP_NUM_THREADS 2 --setenv PROTON_LOG 1 --setenv PROTON_LOG_DIR /out --setenv DXVK_FRAME_RATE 12 \
   /bin/bash /inside "$1" >"$run/session.log" 2>&1

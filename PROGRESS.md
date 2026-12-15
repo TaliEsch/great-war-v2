@@ -72,3 +72,8 @@ Owner trial target 21 December evening; deadline 22 December 2026. **Game-verifi
 
 * [Concept](docs/egm/douaumont-brief.md), [design](docs/designs/douaumont.md) and [ten independent prompts](docs/egm/goldfish/douaumont/draft-round.md) ready. Fort and village start under different owners. Test placement rather than adding a bonus. No fortress build before approval.
 * [Lead launcher](docs/tests/lead.md#steam-client-access-and-heat-budget--2147-gmt) now refuses hot starts and bounds duration, CPU use and sampled temperature. A separate authenticated stock prefix is reserved for W4 calibration. Current blocker: private display startup. No calibration or gameplay evidence yet.
+
+### 22:08 GMT · display resolved; account boundary blocks calibration
+
+* [Gamescope evidence](docs/tests/lead.md#2206-gmt--gamescope-opens-stop-at-steam-cloud): stock private client passed hardware setup but exited before menu, last log an attempted Cloud profile read. Stopped. Live-client route removed. Private display-only control captures changing Vulkan frames without mounting Steam, game or prefix. No gameplay observations, real error unknown.
+* **Blocked:** no more client checks using an owner's account. Need an authorised test-only identity or a supported no-profile path. Next: offline mod checks, paired decision tests and integration. W5, W7, W8 and independent Douaumont review in progress.
