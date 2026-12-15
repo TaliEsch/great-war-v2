@@ -62,3 +62,8 @@ Owner trial target 21 December evening; deadline 22 December 2026. **Game-verifi
 
 * [Reproduced](docs/tests/lead.md#w4-integration--2134-gmt) against the private game XML: the preferred commitment changes in 9/16 situations between D1 and D2 (10/16 second seed). Simulator and Lua agree in all 88 synthetic clock-order replays. This is not measured AI play. W7 handed off.
 * Authorised Steam client check now gets past the previous connection error. Diagnosing the private display before attempting the [preregistered stock calibration](docs/tests/simulator.md#lead-minimal-live-checks-and-exact-input-contract). Real prediction error remains unknown.
+
+### 21:44 GMT · W6 integration, next balance package
+
+* [W6](workers/W6-report.md) integrated `61ae476`. The fort and village had different owners after 25 February. Stock control and occupation are separate questions. [Surface check](docs/tests/fort-feasibility.md) suitable for independent design review; defer June Vaux interior. No fortress implementation.
+* W4 merged `7de1610`, [replication](docs/tests/lead.md) `6596b70`. [W7](workers/W7.md) available since `394ece9`; [W8](workers/W8.md) commissioned for paired St Quentin duty analysis. Calibration requires real play, not more synthetic samples.
