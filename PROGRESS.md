@@ -106,6 +106,10 @@ Owner trial target 21 December evening; deadline 22 December 2026. **Game-verifi
 
 * Merged W10, applied its [preflight to the actual eight-file field](docs/tests/lead.md#2313-gmt--w10-on-the-actual-bellicourt-handoff) and retained the 16-file payload only under the ignored blocked path. W13 ready for historical starts and Allied setup. W12 running. No activation, owner client or real launch. Next: verify the packaged scripts rather than just the source tree.
 
-### 23:18 GMT · one private preview layout
+### 23:16 GMT · one private preview layout
 
 * [Install guide, features, issues and rollback](INSTALL.md). Added the stock landscape names and separate clock notice to each English entry. Bound both assignments to their correct late XML branches in the checker; the 1917 switch selects the `_1918` Farms variant. Added a committed-blob-only archive builder with extracted Lua replay. No installation, activation or Cloud changes. Next: reproduce the archive, exercise startup and keep engine checks separate.
+
+### 23:17 GMT · reproducible private archive
+
+* [Revision and checksums](docs/tests/lead.md#2317-gmt--private-package-02) for the eight-file V2 preview and guide. Extracted and replayed twice; not installed, not game-verified. Cloud stop remains. Next: remove the synthetic side setup shortcut in the integrated Lua bridge and inspect actual template dispatch.
