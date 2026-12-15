@@ -87,3 +87,8 @@ Owner trial target 21 December evening; deadline 22 December 2026. **Game-verifi
 
 * [Shipped scheduler and callback replay](docs/tests/lead.md#2224-gmt--two-clocks-on-one-field) reaches the raw HUD update in both jobs and seats. A contested point pauses the match countdown, not the optional assignment. Late ownership changes did not reopen either job. Six positive cases, eight missing-script controls. This is Lua evidence only.
 * Still blocked on private in-game verification. Next: make the clock distinction clear before deployment, check both map definitions and test additional variety without changing the stock score.
+
+### 22:32 GMT · Three integrations and next assignments
+
+* [W5/W7/W8 integration](docs/tests/lead.md#2229-gmt--w5-w7-and-w8-handoff). Preserved all eight Bellicourt files privately; reproduced Waist inputs and both St Quentin decision blocks. No change to the two proxy entries. Do not promote D3: the missing point remains the only supported best choice when holding two.
+* [W9](workers/W9.md) Waist → official editor; [W10](workers/W10.md) Bellicourt → isolated historical diagnostic; [W11](workers/W11.md) one relief alternative or drop. Lead retains assembly, install guide, Douaumont measurement and real verification. **No game-verified feature yet**: owner profile boundary unchanged. No client access delegated.
