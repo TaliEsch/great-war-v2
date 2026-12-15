@@ -14,19 +14,22 @@ if not __debug__:
     raise RuntimeError('Assertions must be enabled')
 parser = argparse.ArgumentParser(allow_abbrev=False)
 parser.add_argument('--d4', action='append', choices=('stock', 'data', 'candidate'))
-modes = parser.parse_args().d4 or ['stock']
+parser.add_argument('--mod-root', type=Path, default=Path('mod'), help='trusted V2 directory (executes Lua)')
+args = parser.parse_args()
+modes = args.d4 or ['stock']
 if len(modes) != 1:
     parser.error('specify one D4 mode')
 d4 = modes[0]
-mod = Path('mod/Data')
+mod = args.mod_root / 'Data'
 assert not list(mod.rglob("*Relief*")), "D3 retired; keep retired experiments out of the mod"
 source = Path('work/game/ModTools/src')
-assert xml.parse('mod/TheGreatWar_Mod.xml').findtext('ModInfo/Name') == 'The Great War V2'
+assert xml.parse(args.mod_root / 'TheGreatWar_Mod.xml').findtext('ModInfo/Name') == 'The Great War V2'
 with (mod / 'Text/V2.csv').open(encoding='utf-16', newline='') as f:
     header, *rows = csv.reader(f)
 assert len(header) == 23 and all(len(r) == len(header) and r[3] for r in rows)
 tags = {r[0] for r in rows}
 assert len(tags) == len(rows)
+texts = {r[0]: r[3] for r in rows}
 base = xml.parse(source / 'xml/Instances.xml')
 instances = {i.get('Name').upper(): i for i in base.findall('Instance')}
 config = xml.parse(mod / 'XML/ModConfig.xml')
@@ -103,9 +106,21 @@ for name in card_files:
     assert signature(cards[0]) == signature(original)
 for key, terrain, period in [('BELLEAU', '04', '_1917'), ('CAMBRAI', '05', '_1918')]:
     b = instances['V2_' + key]
+    assert b.get('Variant') == 'Base_SimpleRTS_Skirmish_Instance'
+    assert b.findtext('IsDeveloper') == 'false'
+    assert b.findtext('LocationNameTextID') == 'TEXT_V2_' + key
+    assert b.findtext('LocationDescriptionTextID') == 'TEXT_V2_' + key + '_DESC'
+    assert b.findtext('LuaMapScriptName').replace('\\', '/') == f'lua/MapScripts/V2_{key}.lua'
+    desc = texts[b.findtext('LocationDescriptionTextID')]
+    assert ('French Woods' if terrain=='04' else 'French Farms') in desc and 'Separate bonus clock' in desc
+    original = [instances['FAR_20X22_MAP_' + terrain + suffix] for suffix in (period, '')]
+    dated, clean = original
+    assert dated.get('Variant') == clean.get('Name') and dated.findtext('IsDateVariation') == 'true'
+    switches = sorted((int(e.findtext('StartYear')), e.findtext('AlternateInstance').strip())
+                      for e in clean.findall('AlternatesByDate/Entry'))
+    assert switches[-1] == (1917, dated.get('Name'))
     for field in ['MapFileName', 'ServerObjectFileName', 'ArtServerObjectFileName',
                   'PassabilityFilePrefix', 'PreviewLoadingTextureName']:
-        original = [instances['FAR_20X22_MAP_' + terrain + suffix] for suffix in (period, '')]
         assert b.findtext(field) == next(i.findtext(field).strip() for i in original if i.find(field) is not None)
 
 # Replay the W4 synthetic timelines under both callback priorities. Only pass
@@ -132,6 +147,8 @@ vm = c.c_void_p(lib.luaL_newstate())
 if not vm: raise MemoryError()
 try:
     lib.luaL_openlibs(vm)
+    lib.lua_pushstring(vm, os.fsencode(root / 'lua/MapScripts') + b'/')
+    lib.lua_setfield(vm, -10002, b'V2_SCRIPTS')
     lib.lua_pushstring(vm, '\n'.join(traces).encode('ascii'))
     lib.lua_setfield(vm, -10002, b'PAIRED_TRACES')
     lib.lua_pushstring(vm, d4.encode('ascii'))

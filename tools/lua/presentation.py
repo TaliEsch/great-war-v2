@@ -9,9 +9,9 @@ KOREAN CHINESE RUSSIAN POLISH THAI CZECH TURKISH PORTUGUESE HUNGARIAN DUTCH_NL
 ARABIC ROMANIAN CHINESE_TAIWAN'''.split()
 strings = {
     'TEXT_V2_CAMBRAI': 'V2 | Cambrai: A line in the balance',
-    'TEXT_V2_CAMBRAI_DESC': 'November 1917. At three minutes hold at least one home point and match or exceed your starting total. Recover losses or trade for enemy points. HQ and neutral starts excluded. Optional duty; normal victory. Try the Central Powers.',
+    'TEXT_V2_CAMBRAI_DESC': 'November 1917 on French Farms. At 180s keep one home point and match your starting total. Recover a loss or take an enemy point. HQ and neutral starts excluded. Separate bonus clock; normal victory. Try Central Powers.',
     'TEXT_V2_BELLEAU': 'V2 | Belleau Wood: A foothold',
-    'TEXT_V2_BELLEAU_DESC': 'June 1918. Inspired by the fighting near Bouresches. Take an enemy control point and hold that same point for 60 seconds. Loss resets its clock. HQ excluded. Optional duty; normal victory rules. Try the Allies with late-war forces.',
+    'TEXT_V2_BELLEAU_DESC': 'June 1918 on French Woods. Take an enemy starting point (not HQ) and hold that same point for 60s. Losing it resets its clock. Separate bonus clock; normal victory. Try the Allies.',
 }
 with (mod / 'Data/Text/V2.csv').open('w', encoding='utf-16', newline='') as f:
     writer = csv.writer(f, quoting=csv.QUOTE_ALL)

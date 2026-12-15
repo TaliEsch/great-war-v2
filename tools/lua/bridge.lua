@@ -125,7 +125,7 @@ local function fixture(source,load,job,seat,omit)
     provide('Utils.LazyAPI')
     provide('Design.Misc')
     local stock='FAR_20x22_MAP_03'
-    local prefix='mod/Data/luaversions/current/lua/MapScripts/'
+    local prefix=assert(V2_SCRIPTS)
     local files={V2_Field=prefix..'V2_Field.lua',[stock]=source..'lua/MapScripts/'..stock..'.lua'}
     local reads={}
     function host.ReadTextFile(path)

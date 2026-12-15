@@ -1,7 +1,7 @@
 -- Standalone, no game process. Keep fixture functions separate from shipped code.
 local source = 'work/game/ModTools/src/lua/'
 local maps = source .. 'lua/MapScripts/'
-local mod = 'mod/Data/luaversions/current/lua/MapScripts/'
+local mod = assert(V2_SCRIPTS)
 local function load(path, env)
     return setfenv(assert(loadfile(path)), env)()
 end
