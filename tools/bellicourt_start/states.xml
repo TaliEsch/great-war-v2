@@ -1,0 +1,10 @@
+<TacticalSkirmishMPStartingPlayerStatesByFaction>
+  <entry>
+    <key>Faction1</key>
+    <value><entry>British</entry><entry>TECH_TWAR_TrenchEngineer_1</entry></value>
+  </entry>
+  <entry>
+    <key>Faction2</key>
+    <value><entry>German</entry><entry>TECH_TWAR_TrenchEngineer_1</entry></value>
+  </entry>
+</TacticalSkirmishMPStartingPlayerStatesByFaction>
