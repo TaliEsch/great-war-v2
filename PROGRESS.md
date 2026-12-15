@@ -113,3 +113,7 @@ Owner trial target 21 December evening; deadline 22 December 2026. **Game-verifi
 ### 23:17 GMT · reproducible private archive
 
 * [Revision and checksums](docs/tests/lead.md#2317-gmt--private-package-02) for the eight-file V2 preview and guide. Extracted and replayed twice; not installed, not game-verified. Cloud stop remains. Next: remove the synthetic side setup shortcut in the integrated Lua bridge and inspect actual template dispatch.
+
+### 23:22 GMT · Deployment replay on the extracted preview
+
+* [72 paired starts](docs/tests/lead.md#2322-gmt--startup-through-both-template-decisions), from shipped `Main` through choosing or declining a layout. Even total placement rejection can lead to a running clock; require actual deployment evidence. No real game or Steam session. Next: F1b grid sensitivity and UI registration checks.

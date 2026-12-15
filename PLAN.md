@@ -26,3 +26,4 @@
 24. [ ] Claude dispatch [W12](workers/W12.md) original Bourlon four-point field. No real launches; W9, W10, W12 deliver separate branches. Lead continues F1 measurement, offline tests and private assembly.
 25. [x] F1b offline bounds; no legal join implied. W10 merged, only quarantined overlay eligible for lead preflight. W12 running.
 26. [ ] Claude dispatch [W13](workers/W13.md) field-specific historical starts and Allied setup. No launch. Lead retains packaging, guide, Lua integration and final checks.
+27. [x] D1/D2 paired start from `Main` in the extracted preview, including both template decisions and refusal control. Not native placement or a resolution of #4.
