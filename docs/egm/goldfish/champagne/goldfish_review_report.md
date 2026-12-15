@@ -1,6 +1,8 @@
 # Goldfish Annotated Review Report
 
-**Target:** `docs/designs/champagne.md` (full file, lines 1–109 at `457a32e`). **Status: awaiting approval.**
+**Target:** `docs/designs/champagne.md` (full file, lines 1–109 at `457a32e`). **Status: resolved.**
+
+Claude [D4-AUTO] accepted A–T as one batch, including all three Blocker fixes. 49 accepted, 0 contested, escalated, declined or unaddressed. Severity preserved. Design approval does not waive execution gates.
 
 All 49 findings are PROPOSE FIX, including the mathematical correction and the three Stage 9 Blockers. No severity changes or contests. Quoted rationale excerpts link to the complete independent reports. The exact edits A–T below use frozen line coordinates; apply together, not sequentially against shifted lines. No implementation or promotion is implied.
 
