@@ -123,6 +123,8 @@ class Objective(unittest.TestCase):
                     self.assertAlmostEqual(d[job]['mean'], x[job]['rate'] - y[job]['rate'])
             for m in c['matchups']:
                 self.assertEqual(sum(m['will_winners'].values()), 20)
+                wins = sum(n for k,n in m['field'].items() if k.startswith('attacker_'))
+                self.assertEqual(m['attacker_field_band_rate']['rate'], wins/20)
 
     def test_paired_decisions(self):
         self.assertEqual(paired([0]*100)['preference'], 'unclear')
@@ -156,6 +158,16 @@ class Ledgers(unittest.TestCase):
             self.assertEqual(path['after_battle'][human], R.ceiling)
             self.assertIsNone(path['next'])
             self.assertEqual(path['winner'], human)
+
+    def test_ai_turn_does_not_end_at_attack(self):
+        now = dict.fromkeys(SEATS, 5)
+        for human, ai in [('allied','central'), ('central','allied')]:
+            post = auto_step(R, ai, SUPPLY, FRESH, now, 12, human)
+            out = post['campaign_by_attacker_result']['down']
+            self.assertEqual(out['next'], {ai: -11, human: -2})
+            self.assertEqual(out['winner'], human)
+            post = auto_step(R, human, SUPPLY, FRESH, now, 12, human)
+            self.assertIsNone(post['campaign_by_attacker_result']['down']['next'])
 
     def test_two_wave_cap_and_budget(self):
         twice = dict.fromkeys(SEATS, 2)
@@ -218,6 +230,16 @@ class Calibration(unittest.TestCase):
         self.assertAlmostEqual(out['brier_sum']['mean'], .52)
         self.assertEqual(out['will_mae']['central']['mean'], 2)
         self.assertIsNone(out['pair_means']['class_error']['se'])
+        # Four pairs. Assert the grid never sees holdout ids, including on a score tie.
+        rows = [dict(row, id=str(i)+s, evidence='ev'+str(i)+s, pair=str(i), split='fit' if i < 2 else 'test')
+                for i in range(4) for s,row in [('a',a), ('b',b)]]
+        with patch('tools.sim.calibration.score_auto', wraps=score_auto) as spy:
+            scored = calibrate(self.r, dict(self.doc, auto=rows), 2, 100)
+        self.assertEqual(scored['relative_scale'], 1.)
+        self.assertIn('no fit sensitivity to scale', scored['insufficient'])
+        self.assertEqual(spy.call_count, 7)
+        for i, call in enumerate(spy.call_args_list):
+            self.assertEqual(call.args[1], rows[4:] if i in (0,6) else rows[:4])
         with self.assertRaisesRegex(ValueError, 'pair leaked'):
             calibrate(self.r, dict(self.doc, auto=[a, dict(b, split='fit')]), 2, 100)
         with self.assertRaisesRegex(ValueError, 'repeated'):

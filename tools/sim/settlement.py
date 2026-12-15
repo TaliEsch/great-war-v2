@@ -10,8 +10,8 @@ def reverse(seat):
     return SEATS[1] if seat == SEATS[0] else SEATS[0]
 
 
-def campaign(r, before, delta, round_to, human):
-    """Normal Will-only path, no HQ, first full check then advance if still live."""
+def campaign(r, before, delta, round_to, human, ai_attack=False):
+    """Normal Will only. AI attacks skip the pre-advance full check."""
     integer(round_to, 2, r.stop)
     ai = reverse(human)
     for side in SEATS:
@@ -26,12 +26,17 @@ def campaign(r, before, delta, round_to, human):
         return None
 
     post = {s: min(r.ceiling, before[s] + delta[s]) for s in SEATS}
-    winner = check(post, before)
+    winner = None if ai_attack else check(post, before)
     if winner:
         return {'after_battle': post, 'next': None, 'winner': winner}
-    debit = r.drain if round_to >= r.drain_start else 0
-    nxt = {s: 0 if round_to == r.stop else post[s] - debit for s in SEATS}
-    return {'after_battle': post, 'next': nxt, 'winner': check(nxt, post)}
+    previous = before
+    nxt = post.copy()
+    if round_to == r.stop:
+        if sum(post.values()) > 0:
+            previous, nxt = post, dict.fromkeys(SEATS, 0)
+    elif round_to >= r.drain_start:
+        previous, nxt = post, {s: post[s] - r.drain for s in SEATS}
+    return {'after_battle': post, 'next': nxt, 'winner': check(nxt, previous)}
 
 
 def field_band(a, d):
@@ -103,5 +108,5 @@ def auto_step(r, attacker, supply, fatigue, before, round_to, human, corps=None)
     for name in report['probability']:
         own, _, opposite = r.results[name]
         delta = {attacker: own, reverse(attacker): r.results[opposite][0]}
-        campaigns[name] = campaign(r, before, delta, round_to, human)
+        campaigns[name] = campaign(r, before, delta, round_to, human, ai_attack=attacker != human)
     return dict(report, campaign_by_attacker_result=campaigns)

@@ -48,6 +48,8 @@ def paired(ds):
 def summarize(r, rows, attacker, before, round_to):
     counts = {k: Counter(v[k] for v in rows) for k in ('field', 'client')}
     out = {job: rate([v[job] for v in rows]) for job in JOBS}
+    # A band is a diagnostic, not a verified game outcome. Keep unclassified in the denominator.
+    out['attacker_field_band_rate'] = rate([v['field'].startswith('attacker_') for v in rows])
     out.update(counts, mean_resets=fmean(v['resets'] for v in rows),
                mean_longest=fmean(v['longest'] for v in rows),
                gain_rate=rate([bool(v['changes']) for v in rows]), example=rows[0],
@@ -93,6 +95,7 @@ def compare(r, layouts, trials, seed, end, hold, tired, crowded, before, round_t
     require(total * end // STEP <= 2_000_000, 'over two million ticks; lower trials')
     cases = []
     diversity = defaultdict(Counter)
+    by_layout, by_pressure = defaultdict(set), defaultdict(set)
     for layout, pressure, attacker in product(layouts, PRESSURE, SEATS):
         samples = {m: [] for m in MATCHUPS}
         for i in range(trials):
@@ -104,10 +107,15 @@ def compare(r, layouts, trials, seed, end, hold, tired, crowded, before, round_t
         for diff in diffs:
             for job in JOBS:
                 key = '/'.join((attacker, diff['role'], diff['fixed_rival'], job))
-                diversity[key][diff[job]['preference']] += 1
+                pref = diff[job]['preference']
+                diversity[key][pref] += 1
+                by_layout[(key, layout.objective)].add(pref)
+                by_pressure[(key, pressure)].add(pref)
         cases.append({'attacker': attacker, 'pressure': pressure, 'layout': vars(layout),
                       'matchups': cells, 'paired_early_minus_reserve': diffs})
     return {'battles': total, 'independent_tapes': trials, 'cases': cases,
             'preference_counts': diversity,
+            'pressure_reversals': sorted(k for k,v in by_layout.items() if set(PLANS) <= v),
+            'layout_reversals': sorted(k for k,v in by_pressure.items() if set(PLANS) <= v),
             'situation_reversals': sorted(k for k,v in diversity.items() if all(v[p] for p in PLANS)),
             'job_reversals': sum(d['changed_preference'] for c in cases for d in c['paired_early_minus_reserve'])}
