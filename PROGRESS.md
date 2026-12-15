@@ -125,3 +125,7 @@ Owner trial target 21 December evening; deadline 22 December 2026. **Game-verifi
 ### 23:35 GMT · D5 exposed-row correction
 
 * Kept translated and formatted rows as display text, scoped to V2's two skirmishes. [72 paired end paths](docs/tests/lead.md#2335-gmt--d5-formatted-text-and-end-signals) include a 6/6 capture, paused ceasefire and natural expiry. No change to the game files, victory rules or Cloud. The 23:17 preview predates this fix. Next: registration preflight and replacement preview.
+
+### 23:37 GMT · Preview 0.3
+
+* [Private archive, location, digest and limits](docs/tests/lead.md#2337-gmt--updated-private-preview-03). Updated the guide. Both selector references have stock terrain and preview names. Shared coordinates are not evidence for native selection. No player data or runtime. Next: compare the simulator's `unresolved_41` boundary to the actual Lua callbacks, without changing scoring.

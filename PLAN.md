@@ -29,3 +29,4 @@
 27. [x] D1/D2 paired start from `Main` in the extracted preview, including both template decisions and refusal control. Not native placement or a resolution of #4.
 28. [x] F1b [grid and endpoint checks](docs/tests/douaumont-fit.md#f1b--centre-alignment-and-the-one-change-rule--15-dec-2326-gmt). Any further claim needs an authorised placement comparison; no change to #16 or #4.
 29. [x] D5: [raw display contract](docs/designs/belleau.md#d5-follow-up--visible-count-and-clock-15-dec-2331-gmt), stock paired RPC checks and official skirmish registration preflight. No menu claim.
+30. [ ] Compare W1's skirmish-gap classification to the actual Lua callback at expiry. Record any stock nonresolution as a limit, not an invitation to change score or force a win.
