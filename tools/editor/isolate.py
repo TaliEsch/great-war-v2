@@ -1,5 +1,8 @@
 """Host side of tools/editor/launch. No input or display operations here."""
+import json
 import os
+import signal
+import time
 from pathlib import Path
 import re
 import subprocess as sp
@@ -45,6 +48,88 @@ def inkling(user=False):
     check('ActiveState=inactive' in state(), 'Inkling not inactive')
 
 
+def sensor(root=Path('/sys/class/hwmon')):
+    paths = [p.parent/'temp1_input' for p in root.glob('hwmon*/name')
+             if p.read_text().strip() == 'k10temp' and
+             (p.parent/'temp1_label').read_text().strip() == 'Tctl']
+    check(len(paths) == 1, 'need one k10temp Tctl')
+    return paths[0]
+
+
+def cool(path, limit, log):
+    try:
+        value = int(path.read_text())
+    except (OSError, ValueError):
+        value = None
+    print(time.monotonic(), value, file=log, flush=True)
+    return value is not None and 0 < value < limit
+
+
+def supervise(child, init_fd, path, log):
+    # Terminate namespace PID 1, NOT the outer bwrap monitor. PID namespace
+    # teardown and monitor exit must complete before releasing the flock.
+    try:
+        while True:
+            if not cool(path, 85000, log):
+                return 75
+            try:
+                return child.wait(timeout=.5)
+            except sp.TimeoutExpired:
+                pass
+    finally:
+        if child.poll() is None:
+            try:
+                signal.pidfd_send_signal(init_fd, signal.SIGKILL)
+            except ProcessLookupError:
+                pass
+            child.wait()
+
+
+def guarded(args, run):
+    # Pin as smoke-guard.py on this host. Refuse different SMT topology.
+    cores = {0, 1, 8, 9}
+    for i in cores:
+        siblings = Path(f'/sys/devices/system/cpu/cpu{i}/topology/thread_siblings_list')
+        check(siblings.read_text().strip() == f'{i%8},{i%8+8}', 'unexpected core layout')
+    os.sched_setaffinity(0, cores)
+    os.nice(10)
+    path = sensor()
+    with (run/'temperature').open('x') as log, (run/'console').open('x') as out:
+        if not cool(path, 74000, log):
+            print('Tctl missing, invalid or >=74 C', file=sys.stderr)
+            return 75
+        read, write = os.pipe()
+        with os.fdopen(read) as info, sp.Popen([args[0], '--info-fd', str(write), *args[1:]],
+                pass_fds=(write,), stdin=sp.DEVNULL, stdout=out, stderr=sp.STDOUT) as child:
+            os.close(write)
+            status = info.read()
+            if not status:
+                return child.wait() or 75
+            pid = json.loads(status)['child-pid']
+            fd = os.pidfd_open(pid)
+            try:
+                # Only accept the direct sandbox child; never signal a reused PID.
+                check(Path(f'/proc/{pid}/status').read_text().split('PPid:')[1].split()[0]
+                      == str(child.pid), 'unexpected sandbox parent')
+                signal.signal(signal.SIGTERM, lambda *_: sys.exit(143))
+                return supervise(child, fd, path, log)
+            finally:
+                os.close(fd)
+
+
+def waist_inputs(recipe, outputs):
+    for line in recipe.read_text().splitlines():
+        if not line.startswith('type V2_WAIST_00'):
+            continue
+        name = line.split()[1].lower()
+        if name.endswith('.ted'):
+            check(name in outputs, 'missing Waist terrain')
+        elif name.endswith('.sob'):
+            check(all(name[:-3]+ext in outputs for ext in ('sob', 'gpd', 'cpd')), 'missing Waist layer')
+        else:
+            check(not any(n.startswith(name+'.') for n in outputs), 'preserve existing Waist save')
+
+
 def main(tag, recipe):
     locked()
     root = Path.cwd()
@@ -53,7 +138,11 @@ def main(tag, recipe):
     check(work.stat().st_uid == os.getuid() and not work.stat().st_mode & 0o077, 'use chmod 700 on private work')
     sp.run(['git', 'check-ignore', '-q', 'work/probe'], check=True)
     recipe = Path(recipe).resolve()
-    check(recipe.parent == root/'tools/editor' and recipe.name in
+    waist = (recipe.parent == root/'tools/woodland/editor' and recipe.name in
+             ('create.steps', 'generate.steps', 'reopen.steps', 'tint.steps', 'control.steps',
+              'grid.steps', 'first.steps', 'second.steps', 'zone.steps', 'claims.steps',
+              'homes.steps', 'finalcheck.steps', 'heightcheck.steps', 'north.steps'))
+    check(waist or recipe.parent == root/'tools/editor' and recipe.name in
           ('create.steps', 'generate.steps', 'reopen.steps', 'tint.steps', 'control.steps', 'grid.steps',
            'first.steps', 'second.steps', 'zone.steps', 'banks.steps', 'claims.steps', 'homes.steps',
            'finalcheck.steps', 'heightcheck.steps'), 'unknown editor recipe')
@@ -76,7 +165,9 @@ def main(tag, recipe):
     maps = work/'prefix/pfx/drive_c/users/steamuser/Documents/Petroglyph/TheGreatWar/Custom_Maps'
     check(maps.resolve() == maps, 'unsafe Documents')
     outputs = {p.name.casefold() for p in maps.glob('*')}
-    if recipe.stem == 'create':
+    if waist:
+        waist_inputs(recipe, outputs)
+    elif recipe.stem == 'create':
         check(not any(n.startswith('v2_qc_portal') for n in outputs), 'keep previous map safe')
     else:
         layer = 'base' if recipe.stem == 'generate' else 'shared'
@@ -85,7 +176,7 @@ def main(tag, recipe):
               'missing input map')
         if layer == 'base':
             check(not any(n.startswith('v2_qc_portal_shared') for n in outputs), 'already generated')
-    if recipe.stem not in ('create', 'generate', 'reopen'):
+    if not waist and recipe.stem not in ('create', 'generate', 'reopen'):
         check('v2_bellicourt_00.ted' in outputs, 'missing W5 copy')
         for line in recipe.read_text().splitlines():
             if line.startswith('type V2_BELLICOURT_00_'):
@@ -98,7 +189,7 @@ def main(tag, recipe):
     env = dict(PATH='/usr/bin:/bin', HOME='/home', USER='tali', LANG='C.UTF-8', DISPLAY=':93',
                XDG_RUNTIME_DIR='/run/xdg', STEAM_COMPAT_DATA_PATH='/prefix', STEAM_COMPAT_CLIENT_INSTALL_PATH='/steam',
                STEAM_COMPAT_INSTALL_PATH='/game', VK_DRIVER_FILES='/usr/share/vulkan/icd.d/lvp_icd.json',
-               __EGL_VENDOR_LIBRARY_FILENAMES='/usr/share/glvnd/egl_vendor.d/50_mesa.json', LIBGL_ALWAYS_SOFTWARE='1', LP_NUM_THREADS='8', DXVK_FRAME_RATE='12', PROTON_USE_WINED3D='1', PROTON_USE_XALIA='0', DXVK_LOG_LEVEL='info', DXVK_LOG_PATH='Z:\\evidence', WINEDEBUG='-all,err+all')
+               __EGL_VENDOR_LIBRARY_FILENAMES='/usr/share/glvnd/egl_vendor.d/50_mesa.json', LIBGL_ALWAYS_SOFTWARE='1', LP_NUM_THREADS='2', WINE_CPU_TOPOLOGY='4:0,1,8,9', DXVK_FRAME_RATE='12', PROTON_USE_WINED3D='1', PROTON_USE_XALIA='0', DXVK_LOG_LEVEL='info', DXVK_LOG_PATH='Z:\\evidence', WINEDEBUG='-all,err+all')
     for key, val in env.items():
         args.extend(['--setenv', key, val])
     args.extend(['--chdir', '/game', '/usr/bin/python3', '-I', '/drive.py'])
@@ -109,8 +200,7 @@ def main(tag, recipe):
     locked()
     # Timeout inside PID namespace: PID 1 exits with driver; kernel reaps
     # namespace children before the outer bwrap (and then flock) returns.
-    with (run/'console').open('w') as out:
-        raise SystemExit(sp.run(args, stdin=sp.DEVNULL, stdout=out, stderr=sp.STDOUT).returncode)
+    raise SystemExit(guarded(args, run))
 
 
 if __name__ == '__main__':
