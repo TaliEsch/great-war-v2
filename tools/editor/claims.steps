@@ -24,19 +24,29 @@ move 1067 830
 key ctrl+d
 wait 1
 wheel 38 5
-wait 30
+wait 13
 snap before
 click 111 137
 wait 2
 paint 587 426 1117 582 194 613 181 230 29
 snap station
 click 111 188
+wait 9
+move 1115 805
+wait 1
+click 1115 805
+wait 4
 wait 2
-paint 1016 719 1176 903 266 704 136 0 21
+paint 1176 903 1016 719 266 704 136 0 21
 paint 1016 719 1542 768 320 684 136 0 21
 paint 1482 719 1542 903 388 704 136 0 21
 snap village
 click 111 205
+wait 9
+move 1220 1175
+wait 1
+click 1220 1175
+wait 4
 wait 2
 paint 1016 1118 1542 1263 320 816 94 72 0
 snap bridge

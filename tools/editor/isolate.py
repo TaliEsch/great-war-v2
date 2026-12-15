@@ -56,7 +56,7 @@ def main(tag, recipe):
     check(recipe.parent == root/'tools/editor' and recipe.name in
           ('create.steps', 'generate.steps', 'reopen.steps', 'tint.steps', 'control.steps', 'grid.steps',
            'first.steps', 'second.steps', 'zone.steps', 'banks.steps', 'claims.steps', 'homes.steps',
-           'finalcheck.steps'), 'unknown editor recipe')
+           'finalcheck.steps', 'heightcheck.steps'), 'unknown editor recipe')
     check(re.fullmatch('[a-zA-Z0-9_-]+', tag), 'bad run name')
     run = work / 'runs' / tag
     check(run.resolve() == run and not run.exists(), 'need fresh run directory')

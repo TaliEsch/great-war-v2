@@ -95,7 +95,30 @@ def regions(path):
             x, y = names[name]
             for offset in [0,75]:
                 sample = patch(a, x+offset, y+offset)
-                require((sample == colors[region]).all(axis=-1).mean() > .85, 'region '+name)
+                matches = (sample == colors[region]).all(axis=-1)
+                # A white viewport glyph may overlap the rim of a patch.
+                # Never accept a missing centre or colours from a different
+                # region as glyph pixels. Keep at least 3/4 direct evidence.
+                unknown = ~matches
+                require(matches[3,3] and matches.mean() >= .75 and
+                        (sample[unknown] >= colors[region]).all() and
+                        not any((sample[unknown] == c).all(axis=-1).any() for c in colors),
+                        'region '+name)
+    # Guard the connecting runs as well as the anchor patches. A dot at each
+    # end would verify the anchors but silently leave the wrong trench area.
+    # Coordinates within the 306x377 overview; leave blended borders out.
+    for region, rects in {
+        0: [(17,73,165,111)],
+        3: [(142,161,182,206), (142,159,289,168), (279,161,289,206)],
+        4: [(142,278,289,312)],
+        6: [(17,17,119,60), (17,125,119,359)],
+        7: [(187,17,288,146), (195,181,266,220), (187,220,288,263), (187,326,288,359)]
+    }.items():
+        for x, y, right, bottom in rects:
+            core = a[y:bottom,x:right]
+            require((core == colors[region]).all(axis=-1).mean() > .99, 'missing sector '+str(region))
+    for i in (1,2,5):
+        require(not (a == colors[i]).all(axis=-1).any(), 'unexpected painted region')
     print('region pixels:', [(a == color).all(axis=-1).sum().item() for color in colors])
 
 
@@ -135,7 +158,9 @@ def movement(path, raster):
     require(clear[235:351,114:123].all() and clear[235:351,189:198].all(), 'banks')
     require(clear[283:311,44:268].all(), 'deck')
     require(pit[247:263,148:166].all() and pit[331:371,145:163].all(), 'cut')
-    require(clear[60:228,129:173].mean() > .995, 'tunnel')
+    tunnel = np.s_[60:228,129:173]
+    # The viewport icon obscures up to 65 pixels in the short layout.
+    require(clear[tunnel].mean() > .99 and not (pit | zone | skirt)[tunnel].any(), 'tunnel')
     print('zone, pit, clear, skirt:', *(int(x.sum()) for x in (zone,pit,clear,skirt)))
     preview = np.zeros(zone.shape, dtype='int8')
     preview[clear] = 1
@@ -147,12 +172,13 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('grid')
     parser.add_argument('recheck')
+    parser.add_argument('heightcheck')
     args = parser.parse_args()
     require(WORK.resolve() == WORK and not WORK.stat().st_mode & 0o077, 'private work required')
     alignment(screen(args.grid, 'grid')/'grid.png')
     run = screen(args.recheck, 'finalcheck')
     original = field.encode(field.relief())
-    compare(original, pixels(run/'out.png'))
+    compare(original, pixels(screen(args.heightcheck, 'heightcheck')/'out.png'))
     for layer in ROLES:
         check_objects(layer)
     regions(run/'regions.png')

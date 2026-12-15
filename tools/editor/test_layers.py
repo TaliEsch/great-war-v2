@@ -45,6 +45,38 @@ class Layers(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, 'not visible'):
                 bundle.alignment('synthetic')
 
+    def test_region_connections(self):
+        im = Image.new('RGB',(1600,1050))
+        colors = [(181,230,29), (179,255,255), (213,162,213), (136,0,21),
+                  (94,72,0), (202,156,0), (18,92,40), (0,121,121)]
+        for i, color in enumerate(colors):
+            im.paste(color,(27,131+17*i,40,143+17*i))
+        # Schematic territories. Leave a recess around the east command.
+        area = Image.new('RGB',(306,377))
+        area.paste(colors[6],(12,12,124,366))
+        area.paste(colors[7],(182,12,294,366))
+        area.paste(colors[0],(12,69,169,115))
+        area.paste(colors[3],(139,156,294,171))
+        area.paste(colors[3],(139,156,186,211))
+        area.paste(colors[3],(275,156,294,211))
+        area.paste(colors[4],(139,273,294,315))
+        im.paste(area,(104,521))
+        with patch('bundle.Image.open',return_value=im):
+            bundle.regions('synthetic')
+            im.paste('white',(260,707,264,710))
+            bundle.regions('synthetic')
+            im.putpixel((260,705), (255,255,255))
+            with self.assertRaisesRegex(ValueError, 'region CAPTURE'):
+                bundle.regions('synthetic')
+            im.paste(area,(104,521))
+            im.paste('black',(320,676,330,692))
+            with self.assertRaisesRegex(ValueError, 'missing sector'):
+                bundle.regions('synthetic')
+            im.paste(area,(104,521))
+            im.paste(colors[3],(345,700,360,730))
+            with self.assertRaisesRegex(ValueError, 'region MARKER'):
+                bundle.regions('synthetic')
+
     def test_cut_and_access(self):
         im = Image.new('RGB',(1600,1050))
         a = np.zeros((385,312,3), dtype='uint8')

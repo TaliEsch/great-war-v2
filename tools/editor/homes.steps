@@ -24,14 +24,24 @@ move 1067 830
 key ctrl+d
 wait 1
 wheel 38 5
-wait 30
+wait 13
 snap before
 click 111 239
+wait 9
+move 700 321
+wait 1
+click 700 321
+wait 4
 wait 2
 paint 587 233 967 410 171 559 18 92 40
 paint 587 600 967 1428 171 764 18 92 40
 snap west
 click 111 256
+wait 9
+move 1431 503
+wait 1
+click 1431 503
+wait 4
 wait 2
 paint 1167 233 1542 702 342 602 0 121 121
 paint 1195 786 1466 940 335 719 0 121 121
