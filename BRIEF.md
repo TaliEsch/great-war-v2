@@ -107,3 +107,13 @@ Owner: "Implement all they had planned yourself. You have a week to make the Gre
   V2 mod build in `mod/`, an install guide, a feature list and known issues, ready for the owner to try.
 - Use EGM-lite for most features to keep pace; full EGM (goldfish via Claude) only for the big ones
   (fortress maps, AI changes).
+
+## Autonomy and research standard (owner, 2026-12-15)
+- **Completely autonomous**: no owner help with tools. Map Editor GUI-only? Automate it yourself (xdotool /
+  ydotool + screenshots) in an isolated display (try gamescope headless or Xvfb with the private Proton
+  prefix; nested session if needed). Never take over the owner's desktop while they may be using it; ask
+  Claude first if the real desktop is the only way.
+- **Well researched**: every feature and map gets a short research note with sources (period trench maps,
+  IGN/Carte de l'état-major, British/French/German official histories, battlefield guides, fort plans).
+  Maps: real terrain and regional fit; balanced and interesting, with choices for both sides, no single
+  dominant route; tested vs. the AI from both sides; record the balance test results.

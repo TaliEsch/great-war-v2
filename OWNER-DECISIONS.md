@@ -12,3 +12,11 @@
   that it's the exact same battle repeated a bunch of times. Little strategy." So the main problem is
   sameness of the battles themselves (same fight over and over, few real tactical choices), not mainly
   campaign-layer reasons to fight. Weight battle variety and in-battle decisions accordingly.
+- 2026-12-15: **Fully autonomous.** The owner will not drive any tool. If the Map Editor is GUI-only, we drive it
+  ourselves (scripted input + screenshots), preferably in an isolated display (gamescope headless / Xvfb /
+  nested session) so the owner's desktop isn't disturbed; the real desktop only as a last resort and never
+  while the owner is using it. Or generate the map files directly if the format allows.
+- 2026-12-15: **Everything well researched.** Maps must be historically grounded (real terrain, rivers,
+  woods, villages, rail, elevation, trench lines and forts from period maps/sources), fit their region, and be
+  **balanced and interesting** (both sides get real choices; no dominant route; tested from both sides and
+  vs. the AI). Cite sources per map and feature in docs/.
