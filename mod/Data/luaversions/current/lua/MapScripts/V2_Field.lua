@@ -25,6 +25,25 @@ return function(spec)
         message = text
         if row then Misc.ListBoxText_Set_Text('designerTextListBox', row, text, false) end
     end
+    -- The normal skirmish hides these rows and sometimes passes already
+    -- formatted text as a translation ID. Only adapt this map's bindings.
+    local stock = Misc
+    Misc = {}
+    for key, fn in pairs(stock) do Misc[key] = fn end
+    local function formatted(group, text, useID)
+        return group == 'designerTextListBox' and useID == true
+            and type(text) == 'string' and not string.match(text, '^TEXT_[%w_]+$')
+    end
+    function Misc.ListBoxText_Add_Text(group, text, useID)
+        if not row and formatted(group, text, useID) then useID = false end
+        return stock.ListBoxText_Add_Text(group, text, useID)
+    end
+    function Misc.ListBoxText_Set_Text(group, id, text, useID)
+        local objectives = Phase01_ObjectiveObjects
+        if (id == objectives.Bonus_02.Obj or id == objectives.MainObjective.Obj)
+            and formatted(group, text, useID) then useID = false end
+        return stock.ListBoxText_Set_Text(group, id, text, useID)
+    end
     local setup = SetObjectiveText
     function SetObjectiveText()
         setup()

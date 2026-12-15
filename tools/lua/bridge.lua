@@ -32,6 +32,9 @@ local function timer_queue(host, modules)
     function c.LuaAPI_Resume_Timer(timer)
         local t=assert(pending[timer]); t.at,t.paused=t.paused+now,nil
     end
+    function c.LuaAPI_Timeout_Timer_Now(timer)
+        local t=assert(pending[timer]); t.at,t.paused=now,nil -- next scheduler update
+    end
     function c.LuaAPI_Get_Timer_Remaining_Time(timer)
         local t=pending[timer]; if t then return t.paused or t.at-now end
     end
@@ -124,6 +127,16 @@ local function fixture(source,load,field,seat,alliedNorth,seed,control,omit,repl
     server.Request_Instance_Setting_Int=function(key)
         return assert(({match_time_minutes=15,map_weather_index=1})[key],key)
     end
+    local outcome={}
+    local function record(method)
+        return function(id,scale) outcome[#outcome+1]=table.concat({method,id,scale},':') end
+    end
+    function server.Send_AI_Function_Call(id,key)
+        assert(id==enemy and key=='AIDisableSurrender' and not requests[key]); requests[key]=true
+    end
+    local raw,viaID='Set_Text_Data_Via_Raw_String','Set_Text_Data_Via_Text_ID'
+    local countTrace,clockTrace={},{}
+    local scores={[seat]=100,[enemy]=100}
     local api={
         Get_Instance_Name=function() return control and dated or field end,
         Set_Forwards_Barks=assert, Set_Game_Victory_Mode_None=noop,
@@ -164,7 +177,8 @@ local function fixture(source,load,field,seat,alliedNorth,seed,control,omit,repl
         Register_Object_Signal=function(ref,signal,cb)
             assert(signal=='ObjectCaptureEvent' and not handlers[ref]); handlers[ref]=cb
         end,
-        Tracked_Stats_Rebuild=noop, Tracked_Stats_Get_Total_For_Player=function() return 0 end,
+        Tracked_Stats_Rebuild=noop, Tracked_Stats_Get_Total_For_Player=function(id) return assert(scores[id]) end,
+        Client_Set_Victory_Scale=record('scale'), Force_Team_Win=record('win'), Force_Team_Loss=record('loss'),
         Localize=identity, Replace_Tokens=function(key,tokens) return key..':'..table.concat(tokens,'/') end,
         RPC_Widget_Call_Function=function(_,widget,method,index,column,id,value)
             if method=='Start_Event' then
@@ -177,6 +191,22 @@ local function fixture(source,load,field,seat,alliedNorth,seed,control,omit,repl
             elseif method:match('^Set_Text_Data_') then
                 assert(widget=='designerTextListBox' and column=='Column0' and rows[id])
                 assert(type(value)=='string'); rows[id]={method=method,value=value}
+                if not control then assert(method==raw,value) end
+                if id==ids[1] then
+                    if control then assert(method==viaID) end
+                elseif id==ids[2] then
+                    assert(method==(control and #countTrace>0 and viaID or raw))
+                    countTrace[#countTrace+1]=value
+                elseif id==ids[3] then
+                    local closing=value:find('LABEL_01')
+                    assert(method==(control and closing and viaID or raw))
+                    -- Ignore only the stock debug name in the running clock.
+                    if control and not closing then
+                        local prefix=dated..' - '
+                        assert(value:sub(1,#prefix)==prefix); value=value:sub(#prefix+1)
+                    end
+                    clockTrace[#clockTrace+1]=value
+                else error('Extra HUD row') end
             end
         end
     }
@@ -215,6 +245,10 @@ local function fixture(source,load,field,seat,alliedNorth,seed,control,omit,repl
     assert(ok,msg)
     assert(not g.io and not g.os and not g.Get_Registered_Timers)
     assert(table.concat(reads,':')==(job==stock and '' or 'V2_Field:'..stock))
+    local original=g.PG_Import('Design.Misc')
+    assert((original==g.Misc)==control)
+    assert(original.ListBoxText_Set_Text==modules['Design.Misc'].ListBoxText_Set_Text)
+    assert(original.ListBoxText_Add_Text==modules['Design.Misc'].ListBoxText_Add_Text)
     local m=g.MapData
     g.Main()
     assert(signals.GamePhaseStarted==g.GamePhaseStarted_Handler)
@@ -253,7 +287,7 @@ local function fixture(source,load,field,seat,alliedNorth,seed,control,omit,repl
     assert(g.Get_Timer_Remaining_Time(m.MainTimer)==900)
     local function send(faction,number,kind)
         local name='CAPTURE_POINT_'..(faction==1 and 'ALLIED' or 'GERMAN')..'_0'..number..'_000'
-        local ref=assert(refs[name])
+        local ref=number==0 and commands[faction] or assert(refs[name])
         local team=1-ref.team
         if kind=='Captured' then ref.team=team end
         assert(handlers[ref]==g.VictoryCPCheck)
@@ -284,7 +318,35 @@ local function fixture(source,load,field,seat,alliedNorth,seed,control,omit,repl
     if job=='V2_CAMBRAI' then assert(bonus():find('offset')) end
     local final=bonus()
     send(enemy,1,'Captured'); assert(advance(1)==3 and bonus()==final)
-    return template..':'..table.concat(attempts,';')..':'..before..':'..snapshot(),g.what_ai_template
+    local after=snapshot()
+    assert(#countTrace==6 and countTrace[1]:find('6/3$') and countTrace[6]:find('6/2$'))
+    if reply=='accept' then
+        -- Recapture our lost point and take both enemy points plus command.
+        scores[seat]=400
+        send(seat,1,'Captured'); send(enemy,1,'Captured'); send(enemy,2,'Captured'); send(enemy,0,'Captured')
+        assert(#countTrace==11 and countTrace[11]:find('6/6TEXT_NAME_MISSIONS_OBJ_LABEL_01$'))
+        assert(#outcome==0); advance(0)
+    elseif reply=='decline' then
+        scores[enemy]=200
+        send(seat,2,'Attacking'); assert(g.Is_Timer_Paused(m.MainTimer))
+        signals.ServerTacticalStrategicScriptEvent{ScriptString='HARDCHOICE_AI_CEASE_FIRE_00_Choice_02_Continue'}
+        assert(#outcome==0); advance(0)
+    else
+        -- Natural expiry includes the late stock AI notification.
+        advance(g.Get_Timer_Remaining_Time(m.MainTimer))
+    end
+    assert((requests.AIDisableSurrender or false)==(reply=='refuse'))
+    assert(not g.Phase01_ObjectiveObjects.MainObjective.continue_faketimer)
+    assert(rows[ids[3]].value:find('00:00TEXT_NAME_MISSIONS_OBJ_LABEL_01$') and bonus()==final)
+    local winner,loser=seat,enemy
+    if reply=='decline' then winner,loser=enemy,seat end
+    local scale=({accept=2,decline=1,refuse=0})[reply]
+    local override=({decline=6,refuse=3})[reply]
+    assert(#outcome==4 and outcome[1]=='scale:'..winner..':'..(override or scale),reply..' '..table.concat(outcome,','))
+    assert(outcome[2]=='scale:'..loser..':'..(override or 0-scale))
+    assert(outcome[3]=='win:'..(winner-1)..':'..scale and outcome[4]=='loss:'..(loser-1)..':'..(0-scale))
+    return table.concat({template,table.concat(attempts,';'),before,after,table.concat(countTrace,','),
+        table.concat(clockTrace,','),table.concat(outcome,',')},'|'),g.what_ai_template
 end
 
 return function(source,load)
@@ -312,5 +374,5 @@ return function(source,load)
             end
         end
     end
-    print('Stock/V2 paired startup, template, capture, HUD and timer traces: 72 pairs; missing imports: 8')
+    print('Stock/V2 paired startup, template, capture, HUD, timer and resolution traces: 72 pairs; missing imports: 8')
 end
