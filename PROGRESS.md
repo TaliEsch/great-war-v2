@@ -77,3 +77,8 @@ Owner trial target 21 December evening; deadline 22 December 2026. **Game-verifi
 
 * [Gamescope evidence](docs/tests/lead.md#2206-gmt--gamescope-opens-stop-at-steam-cloud): stock private client passed hardware setup but exited before menu, last log an attempted Cloud profile read. Stopped. Live-client route removed. Private display-only control captures changing Vulkan frames without mounting Steam, game or prefix. No gameplay observations, real error unknown.
 * **Blocked:** no more client checks using an owner's account. Need an authorised test-only identity or a supported no-profile path. Next: offline mod checks, paired decision tests and integration. W5, W7, W8 and independent Douaumont review in progress.
+
+### 22:21 GMT · Douaumont F1a
+
+* [All 44 findings resolved](docs/egm/goldfish/douaumont/consolidated_review_report.md) under standing approval. [F1a results](docs/tests/douaumont-fit.md): stock Lua can reverse either claim without ending the fixture (128 transfers, both seats). Near-fort clearance +442.73 nominal but −360 at maximum assumptions. Placement-sensitive, not a playable fort.
+* Map analyser lacks surveyed layers; paired simulator lacks occupation and placement. **Short game smoke blocked** by the remote profile boundary. Request only physical measurement next, not a field build. Stock templates untouched. Continuing with integration and offline objective checks while W5/W7/W8 run.

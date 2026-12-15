@@ -258,3 +258,5 @@ for line in PAIRED_TRACES:gmatch('[^\n]+') do
 end
 assert(n==88)
 print('Paired synthetic histories, two clock orders, both roles and jobs:',n)
+
+assert(loadfile('tools/lua/fort.lua'))()(source,load,sandbox,restricted)
