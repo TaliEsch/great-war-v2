@@ -1,0 +1,89 @@
+"""Offline checks; no game, service, X or Wine calls."""
+from contextlib import redirect_stdout
+import io
+import unittest
+from unittest.mock import patch
+
+import numpy as np
+from PIL import Image
+
+import isolate
+import verify
+from verify import field
+
+
+class Checks(unittest.TestCase):
+    def setUp(self):
+        self.quiet = redirect_stdout(io.StringIO())
+        self.quiet.__enter__()
+        self.addCleanup(self.quiet.__exit__, None, None, None)
+
+    def test_round_trip(self):
+        source = field.encode(field.relief())
+        reference = (255*np.interp(source, [source.min(), source.max()], [0, 1])).astype('uint8')
+        verify.compare(source, reference)
+        for bad in (reference[:-1], np.zeros_like(source), reference[::-1], reference[:, ::-1]):
+            with self.assertRaises(ValueError):
+                verify.compare(source, bad)
+
+    def test_overview_needs_both_cut_segments(self):
+        source = field.encode(field.relief())
+        wet = np.asarray(Image.fromarray(source).resize((312, 385))) < 131
+        baseline = np.ones_like(wet, dtype='int8')
+        result = baseline.copy()
+        result[wet] = -1
+        verify.movement(baseline, result, source)
+        result[298:] = 1
+        with self.assertRaisesRegex(ValueError, 'movement feature'):
+            verify.movement(baseline, result, source)
+
+    def test_edges(self):
+        raster = field.encode(field.relief())
+        graph = field.graph(raster)
+        verify.routes(graph, raster)
+        # A wet patch near (but not on) a route must invalidate the corridor.
+        c, r = field.pixel(300, -9220)
+        blocked = raster.copy()
+        blocked[r, c] = 55
+        with self.assertRaisesRegex(ValueError, 'corridor'):
+            verify.routes(graph, blocked)
+        # Only one remaining connection to Bridge: reachable but fragile.
+        graph['edges'] = [e for e in graph['edges']
+                          if e['b'] != 'Bridge' or e['a'] == 'W_Bridge_N_lip']
+        with self.assertRaisesRegex(ValueError, 'depends'):
+            verify.routes(graph, raster)
+
+    def test_service(self):
+        active = 'LoadState=loaded\nActiveState=active\n'
+        stopped = active.replace('=active', '=inactive')
+        with patch('isolate.sp.run') as run, patch('isolate.sp.check_output') as output:
+            output.side_effect = [active, stopped]
+            isolate.inkling()
+            run.assert_called_once_with(['systemctl', '--no-ask-password', 'stop', 'llama.service'],
+                                        check=True, timeout=30)
+            output.side_effect = [active, active]
+            with self.assertRaises(SystemExit):
+                isolate.inkling()
+            output.side_effect = ['LoadState=not-found\nActiveState=inactive\n']
+            with self.assertRaises(SystemExit):
+                isolate.inkling()
+
+    def test_idle(self):
+        with patch('isolate.sp.check_output') as output:
+            for line in ('wine64-preloader game', 'foo SteamLaunch AppId=123',
+                         'steam /x/TheGreatWar/game', 'game.exe', 'proton run'):
+                output.return_value = line
+                with self.assertRaises(SystemExit):
+                    isolate.idle()
+            output.return_value = 'python3 tools/editor/isolate.py'
+            isolate.idle()
+
+    def test_no_lock(self):
+        with patch('isolate.Path.read_text', return_value=''), patch('isolate.Path.stat') as stat:
+            stat.return_value.st_dev = 1
+            with self.assertRaises(SystemExit):
+                isolate.locked()
+
+
+if __name__ == '__main__':
+    unittest.main()
