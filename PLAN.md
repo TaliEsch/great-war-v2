@@ -24,3 +24,5 @@
 22. [ ] Lead: clarify duty timer and proxy names, check dated terrain references, stage one private V2 bundle with install and rollback guide, known issues and explicit verification status. Target 21 Dec evening. Douaumont: bounded footprint measurement only under the new direction, no field build under F1a. Keep #4's safe real-game gate separate.
 23. [x] Review W11 and remove the retired duty from `mod/`. No substitute on Bellicourt. [Decision](docs/tests/lead.md#2300-gmt--retire-both-bellicourt-duties).
 24. [ ] Claude dispatch [W12](workers/W12.md) original Bourlon four-point field. No real launches; W9, W10, W12 deliver separate branches. Lead continues F1 measurement, offline tests and private assembly.
+25. [x] F1b offline bounds; no legal join implied. W10 merged, only quarantined overlay eligible for lead preflight. W12 running.
+26. [ ] Claude dispatch [W13](workers/W13.md) field-specific historical starts and Allied setup. No launch. Lead retains packaging, guide, Lua integration and final checks.
