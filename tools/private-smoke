@@ -16,7 +16,7 @@ for unit in system user; do
     fi
     [[ $status == inactive || $status == failed ]] || exit 4
 done
-if pgrep -ix 'ClientG64.exe|ClientLauncherG|InstanceServerG|Public_PGTerrai' >/dev/null; then echo 'occupied'; exit 4; fi
+if pgrep -r D,I,R,S,T,t,W -ix 'ClientG64.exe|ClientLauncherG|InstanceServerG|Public_PGTerrai' >/dev/null; then echo 'occupied'; exit 4; fi
 [[ $(cat /sys/class/drm/renderD129/device/vendor) == 0x1002 ]]
 umask 077
 mkdir -p work/private
@@ -35,7 +35,12 @@ if [[ $1 == developer ]]; then
     # Explicitly authorised local Steamworks check. Keep host filesystems, network,
     # home, desktop, cloud files, Workshop and compatdata out of the namespace.
     steam=/home/tali/.steam/steam
-    pgrep -x -u "$(id -u)" steam >/dev/null || exit 4
+    # Make only the running client's PID marker visible to the private SDK.
+    marker=/home/tali/.steam/steam.pid
+    test -f "$marker" && test ! -L "$marker" || exit 4
+    client_pid=$(cat "$marker")
+    [[ $client_pid =~ ^[1-9][0-9]*$ ]] || exit 4
+    pgrep -x -u "$(id -u)" steam | grep -Fxq "$client_pid" || exit 4
     test -e "/dev/shm/u$(id -u)-ValveIPCSharedObj-Steam"
     cmp work/proton/version "$steam/steamapps/common/Proton 11.0/version"
     test -f work/game/steam_appid.txt && test ! -L work/game/steam_appid.txt
@@ -43,7 +48,7 @@ if [[ $1 == developer ]]; then
     printf '2109370\n' >work/game/steam_appid.txt
     # Valve IPC needs shared memory for dynamically named queues. No client data tree.
     sandbox=(--unshare-user --unshare-pid --unshare-net --unshare-uts --bind /dev/shm /dev/shm)
-    runtime=(--ro-bind "$steam/linux64" "$steam/linux64" --ro-bind "$steam/legacycompat" "$steam/legacycompat")
+    runtime=(--ro-bind "$marker" /home/tester/.steam/steam.pid --ro-bind "$steam/linux64" "$steam/linux64" --ro-bind "$steam/legacycompat" "$steam/legacycompat")
     for dll in steamclient.dll steamclient64.dll GameOverlayRenderer64.dll; do
         runtime+=(--ro-bind "$steam/$dll" "$steam/$dll")
     done

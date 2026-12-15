@@ -48,3 +48,7 @@ Owner trial target 21 December evening; deadline 22 December 2026. **Game-verifi
 
 * **Done offline:** Claude accepted all 20 changes, including the three blocker fixes. [Design](docs/designs/champagne.md) and [resolution](docs/egm/goldfish/champagne/goldfish_review_report.md). [120 stock simulations and registration guards](docs/tests/lead.md#d4-auto--exhaustive-stock-scheduler-screen-2106-gmt) alongside Belleau and Cambrai. A 4s conditional shift can alter later validation, not just timing. No observed player choice or live D4 candidate. W4–6 running.
 * **Blocked:** stock opportunity, then registration and integration per approved gate. Steam PID-marker check deferred by occupancy guard; that command launched no game. D3 remains independent.
+
+### 21:13 GMT · developer check
+
+* **Blocked:** [local Steamworks marker probe](docs/tests/lead.md#client-marker-check--2113-gmt) still stops before menu. Private prefix, private copy and isolated display; runtime closed. D4 remains at stock analysis only. No changed AI shipped. Moving to D3's independent Lua objective while the editor layers and multi-point model are in progress.
