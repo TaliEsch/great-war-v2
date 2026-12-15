@@ -1,0 +1,20 @@
+# Cambrai | around Bourlon, 23–24 November 1917
+
+**Separate study**, not D2's borrowed field. Cross-checks read 15 December 2026; nothing traced, repackaged or projected into geographic coordinates.
+
+* War Office, France **57C.NE**, ed. **7A**, October 1917, corrections to 20 September, 1:20,000. [NLS trench-map index](https://maps.nls.uk/ww1/trenches/list.html), [sheet 101465164](https://maps.nls.uk/view/101465164). Inspect [Bourlon and wood](https://map-view.nls.uk/iiif/2/10146%2F101465164/8192,1024,2048,2048/512,/0/default.jpg), [east](https://map-view.nls.uk/iiif/2/10146%2F101465164/10240,1024,2048,2048/512,/0/default.jpg), [south](https://map-view.nls.uk/iiif/2/10146%2F101465164/8192,2048,2048,2048/512,/0/default.jpg). Dense lane junctions in the NW village (12), rail arc north of them; western road curves around the wood. Crest above the 100 contour (13); tight, scalloped contours through 95–70 on the south, more open shoulder to the east (14). Lower diagonal road south of the rise. This precedes the battle: use relief and road relationships, **not** exact November obstructions, trench status, wood density or passable lanes.
+* Independent field guide: A. B. W. Kennedy, *Ypres to Verdun* (1921), [p.56](https://www.gutenberg.org/cache/epub/57144/pg57144-images.html#Page_56), [pl. LXXXI](https://www.gutenberg.org/cache/epub/57144/pg57144-images.html#Plate_081), private `work/bourlon/kennedy.html:4414–4431,4564–76`. Places wood on rising ground on the Cambrai–Bapaume road about four miles west of Cambrai, village NW corner reached 23–24 November. Distinguishes recovery on 27 September **1918**. Retrospective account and unscaled ruins photo, not a November damage map; does not independently validate the contours or the duration of local possession.
+
+## Original exercise
+
+`maps/cambrai/bourlon.py`: bounded 22×27-patch RGB height input, −570…540 encoding like W3, 40 design units/sample, north +Y. Rounded long back slope, sharper southern face, offset spur, saddle, lane hollow and shallow road bench; compressed independently, not metres. Reserve the wood crown for **broken** cover with gaps between stands in a future editor pass, not one solid wall. Village to NW behind West lane, open East fold beyond the spur. No placement of units or stand-in restrictions. Missing forest, roads, settlement, terrain masks, claims, movement and all deployment. Three staging anchors per seat, **18 nodes / 35 links**, planar cost, invented diagonals intentionally overgenerous until measured. Allied south: cut east around the shoulder or spend more distance approaching the lane for possible shelter. Central north: lane first or shorter transfer from the crest towards the east. Either can cross without the crest.
+
+In a fresh W5 private clone, run under a heavy claim `python3 -B maps/cambrai/bourlon.py` then `python3 -B tools/maps/mapgate.py graph work/bourlon/corridors.json >work/bourlon/w2.json`. Output `work/bourlon/relief.png`, 683×838 grey 150–209, **not** a TED. One run each 0.145/0.042 s. Both v1 studies exit 3, incomplete (no supported scale, survey, cover, visibility, artillery). Compare `SHIFT=0` (`w2-first.json`) with current 1520 south for relief and interior rows while holding both staging rows: mean min/max cost ratio .774 → .925. Nearest Allied/Central design costs:
+
+| Target | Initial | Revised |
+|---|---:|---:|
+| West lane | 14842/10296 | 13338/11801 |
+| Wood crest | 15174/11854 | 13802/13354 |
+| East fold | 13276/11233 | 11757/12743 |
+
+Keep this adjustment as a candidate, **not** evidence of balance: removes both >20% disparities but W2 flags dominant approaches to East for both and West for Allied only (both still have cheap crest alternatives). Compare a second southern lane against the same field before adding cover. Reject if movement through trees pins every Allied approach to the east, if the crest controls every bypass or if the NW village becomes cost-free insurance. Require surveyed exits, two-seat obstruction, timings and live checks before policy testing. No second editor or game session for Cambrai.

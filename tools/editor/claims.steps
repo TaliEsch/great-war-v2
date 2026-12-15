@@ -1,0 +1,63 @@
+tall
+wait 9
+click 22 37
+wait 1
+click 83 83
+wait 2
+expect open Open
+type V2_BELLICOURT_00.ted
+key Return
+wait 7
+expect terrain V2_BELLICOURT_00.ted - <no server object file>
+click 22 37
+wait 1
+click 111 156
+wait 2
+expect object Open
+type V2_BELLICOURT_00_BANKS.sob
+key Return
+wait 12
+expect shared V2_BELLICOURT_00.ted - V2_BELLICOURT_00_BANKS.sob
+click 1374 62
+wait 25
+move 1067 830
+key ctrl+d
+wait 1
+wheel 38 5
+wait 13
+snap before
+click 111 137
+wait 2
+paint 587 426 1117 582 194 613 181 230 29
+snap station
+click 111 188
+wait 9
+move 1115 805
+wait 1
+click 1115 805
+wait 4
+wait 2
+paint 1176 903 1016 719 266 704 136 0 21
+paint 1016 719 1542 768 320 684 136 0 21
+paint 1482 719 1542 903 388 704 136 0 21
+snap village
+click 111 205
+wait 9
+move 1220 1175
+wait 1
+click 1220 1175
+wait 4
+wait 2
+paint 1016 1118 1542 1263 320 816 94 72 0
+snap bridge
+click 22 37
+wait 1
+click 111 222
+wait 2
+expect saving Save As
+key Home shift+End
+type V2_BELLICOURT_00_CLAIMS
+key Return
+wait 19
+expect complete V2_BELLICOURT_00.ted - V2_BELLICOURT_00_CLAIMS.sob
+end

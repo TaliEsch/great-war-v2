@@ -1,0 +1,57 @@
+wait 9
+click 22 37
+wait 1
+click 83 83
+wait 2
+expect open Open
+type V2_BELLICOURT_00.ted
+key Return
+wait 7
+expect terrain V2_BELLICOURT_00.ted - <no server object file>
+click 1180 62
+wait 4
+click 88 367
+wait 2
+expect fx Open
+type Z:\game\TerrainEditorData\MapFXChain_22x27.pcs
+key Return
+wait 3
+expect summer Error
+key Return
+wait 1
+snap winter
+key Return
+wait 1
+snap rain
+key Return
+wait 1
+snap test
+key Return
+wait 4
+snap imported
+click 855 61
+wait 3
+click 87 684
+wait 2
+expect colour Open
+type Z:\inputs\V2_BELLICOURT.tga
+key Return
+wait 5
+snap art
+click 22 37
+wait 1
+click 85 105
+wait 6
+snap saved
+click 125 37
+wait 1
+move 260 164
+wait 2
+snap preview
+key Escape Escape
+click 85 37
+wait 1
+move 255 127
+wait 2
+snap grids
+end
