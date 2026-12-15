@@ -117,3 +117,17 @@ Owner: "Implement all they had planned yourself. You have a week to make the Gre
   IGN/Carte de l'état-major, British/French/German official histories, battlefield guides, fort plans).
   Maps: real terrain and regional fit; balanced and interesting, with choices for both sides, no single
   dominant route; tested vs. the AI from both sides; record the balance test results.
+
+## Parallel work (owner, 2026-12-15): optimise for the week
+You are the **lead**. Your own subagent is only Qwen explore (local, one at a time), so parallel cloud workers
+are started by Claude as separate Astra sessions, each in its own git worktree.
+- Split the remaining work into **up to 3 independent work packages** at a time (e.g. W1 historical/map
+  research and map building, W2 new objective types + Lua, W3 Map Editor automation / dev-plan items). Write
+  each in `workers/<id>.md`: goal, files it owns (no overlap), done-check, research standard, report format.
+  Reply `[WORKERS READY] <ids>`; Claude creates worktrees `../twwf-wt-<id>` on branch `w/<id>` and starts a
+  fresh session per package.
+- Workers commit on their branch and finish with a report in `workers/<id>-report.md`. You review and merge
+  into main, resolve conflicts, keep PROGRESS.md and the mod coherent (one `mod/`).
+- **One game/editor instance at a time** across all sessions: every launch goes through
+  `flock /home/tali/Tali/AI/GreatWar/game.lock <command>`, private prefix only. Keep tests short.
+- Keep doing lead-only work (integration, balance tests, EGM reviews) while workers run.
