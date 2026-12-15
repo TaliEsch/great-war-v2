@@ -1,6 +1,6 @@
 # 02 · Make the second battle a different decision
 
-Design research and ranked options · 15 Dec 2026 · not a build or an approved specification · [technical evidence and permissions](01-modding-map.md)
+[Second pass: 68 items and patch history](#second-pass--what-survived-the-patches) · Design research and ranked options · 15 Dec 2026 · not a build or an approved specification · [technical evidence and permissions](01-modding-map.md)
 
 **Keep the stalemate. Change what is at stake when you return.** The strongest complaint isn't simply that taking ground takes too long. One reviewer (S15) had already tried a one-star mod and still tired of clearing the same objectives. Another (S11) loves the months of preparation and the crisis that breaks out where they economised. The opportunity is to make that second experience available earlier, without removing the first player's hard-won inch.
 
@@ -87,6 +87,80 @@ The [official play guide](https://www.playthegreatwar.com/news/gameplay-guide-st
 
 The [June update](https://www.playthegreatwar.com/news/june-update-mod-support) advertised directed objectives, Endless Campaign, battle timer adjustments and starting-resource options. Check those before treating S08 or S12 as requests for new code. [August’s patch](https://store.steampowered.com/news/app/2109370/view/7038615889388930200) made map stages depend on **local battle count**, not simply the year, and added a campaign statistics screen. An early, frequently fought sector and an untouched late one make a useful comparison. Both reviews and balance tests should distinguish stock features from novel changes.
 
+## Second pass · what survived the patches?
+
+**Read with [03 · script study](03-code-study.md), especially §§1, 6 and 8.** The opening pitch and original ranking below are retained as hypotheses, not recommendations to build. The roster check rules out the proposed rear swap; local capture is a high-risk *measurement question*, not a quick win. Test whether a fight becomes predictable **before the first order, after contact, or only at settlement**. A player who can call the whole fight after seeing the same opening won't be rescued by a different objective caption.
+
+### Additional register · 31 distinct items, 68 across both passes
+
+15 Dec 2026. Kept the first sample frozen. From the first ten [positive](https://steamcommunity.com/app/2109370/positivereviews/?browsefilter=mostrecent) and ten [negative](https://steamcommunity.com/app/2109370/negativereviews/?browsefilter=mostrecent) English Most Recent cards, removed eleven links already above. Added the first three [top-rated negatives](https://steamcommunity.com/app/2109370/negativereviews/?browsefilter=toprated) as a deliberately critical **April 2023** comparison; seven additional forum OPs, nine purposively selected Reddit comments and three YouTube descriptions. One item can raise several issues. Same author or conversation possible. Dates below as displayed (Steam omits the year on recent cards). Not a time series. No duplication of replies quoted by another post.
+
+* [S21](https://steamcommunity.com/profiles/76561198279847903/recommended/2109370/) 16 Nov · recommends despite missing support and conveniences.
+* [S22](https://steamcommunity.com/profiles/76561198074669082/recommended/2109370/) 12 Nov · recommends.
+* [S23](https://steamcommunity.com/profiles/76561198074657428/recommended/2109370/) 16 Oct · enjoys persistent repetition but wants better controls.
+* [S24](https://steamcommunity.com/profiles/76561198997953333/recommended/2109370/) 4 Oct · recommends.
+* [S25](https://steamcommunity.com/profiles/76561198202695183/recommended/2109370/) 25 Sep · likes construction.
+* [S26](https://steamcommunity.com/profiles/76561198058834704/recommended/2109370/) 25 Sep · addictive.
+* [S27](https://steamcommunity.com/profiles/76561198134859900/recommended/2109370/) 25 Sep · wants better AI and more fronts.
+* [S28](https://steamcommunity.com/profiles/76561198278217098/recommended/2109370/) 13 Nov · not for them.
+* [S29](https://steamcommunity.com/profiles/76561198042658066/recommended/2109370/) 10 Nov · unfinished, abandoned.
+* [S30](https://steamcommunity.com/profiles/76561198047165633/recommended/2109370/) 4 Apr · loves evolving trenches, not lost scars, clock and missing theatres.
+* [S31](https://steamcommunity.com/profiles/76561198004908459/recommended/2109370/) 13 Apr · thin roster, weak orders and pathing, repeating clears, suspected unfair vision and support, tech horizon.
+* [S32](https://steamcommunity.com/profiles/76561198042756230/recommended/2109370/) 2 Apr · likes atmosphere, finds unit depth, capacity, economy and campaign length wanting.
+
+Additional Steam opening posts:
+
+* [F6](https://steamcommunity.com/app/2109370/discussions/0/569292334908496559/) Strategic stack appears stuck.
+* [F7](https://steamcommunity.com/app/2109370/discussions/0/3820784351290136031/) Apparent forced ceasefire. Replies disagree on timeout versus input.
+* [F8](https://steamcommunity.com/app/2109370/discussions/0/570414394495736627/) Suspects limitless AI spending.
+* [F9](https://steamcommunity.com/app/2109370/discussions/0/6142387507317951839/) Why attack if defence can win on Will?
+* [F10](https://steamcommunity.com/app/2109370/discussions/0/801218545819236779/) Wants to save setup and avoid construction rework.
+* [F11](https://steamcommunity.com/app/2109370/discussions/0/595162055800087530/) Unclear facing after entering enemy trenches.
+* [F12](https://steamcommunity.com/app/2109370/discussions/0/804593626169708353/) Asks which damage persists.
+
+Reddit, r/computerwargames: [demo via Arctic Shift](https://arctic-shift.photon-reddit.com/api/comments/search?link_id=10x5a26&limit=80) then [launch via PullPush](https://api.pullpush.io/reddit/search/comment/?link_id=126jq8c&size=50).
+
+* [R11](https://www.reddit.com/r/computerwargames/comments/10x5a26/the_great_war_western_front_ive_finished_the/j7r9g17/) Persistence changes the view more than the decision.
+* [R12](https://www.reddit.com/r/computerwargames/comments/10x5a26/the_great_war_western_front_ive_finished_the/j7tfmhb/) Would prefer the historical battle to a long repeat campaign.
+* [R13](https://www.reddit.com/r/computerwargames/comments/10x5a26/the_great_war_western_front_ive_finished_the/j7uqbye/) The recurrence sold them; would prefer it to arise more naturally.
+* [R14](https://www.reddit.com/r/computerwargames/comments/10x5a26/the_great_war_western_front_ive_finished_the/j7qgvqn/) Wants planning, logistics and reserve management to matter more.
+* [R15](https://www.reddit.com/r/computerwargames/comments/126jq8c/the_great_war_western_front_should_u_buy/jg1xkf9/) Already far ahead on Veteran, questions AI depot investment.
+* [R16](https://www.reddit.com/r/computerwargames/comments/126jq8c/the_great_war_western_front_should_u_buy/jg1eg6m/) Early Will win, sees both intelligent play and possible supply help.
+* [R17](https://www.reddit.com/r/computerwargames/comments/126jq8c/the_great_war_western_front_should_u_buy/jezdm8y/) Loves the last marginal spending decision after turns of preparation.
+* [R18](https://www.reddit.com/r/computerwargames/comments/126jq8c/the_great_war_western_front_should_u_buy/jerlb7z/) Distrusts visibility and unit responses.
+* [R19](https://www.reddit.com/r/computerwargames/comments/126jq8c/the_great_war_western_front_should_u_buy/jgehlq3/) Sees adaptive pressure, no obvious cheating.
+
+Video evidence is limited to **creator descriptions**, not purported quotes from speech. YouTube timed text returned no usable captions; transcript mirrors exposed only player shells or challenges. [Paradox forum search](https://forum.paradoxplaza.com/forum/search/search?keywords=the+great+war+western+front) returned a client challenge, [Frontier forum search](https://forums.frontier.co.uk/search/search?keywords=western+front) an empty response; external site searches yielded no verifiable threads. Zero observations from either, not evidence of silence. The game's own [developer message](https://store.steampowered.com/news/app/2109370/view/6083844525389777001) directs feedback to Steam and social media.
+
+* [Y1 · IGN, Leana Hafer](https://www.youtube.com/watch?v=z0or9cqxp10) Opposing gains can cancel for turns; that stalemate is both authentic and exhausting.
+* [Y2 · Rimmy](https://www.youtube.com/watch?v=_8oyYaXk2NU) Likes the slow fight; dislikes keeping the trenches but returning to one's own positions.
+* [Y3 · 2024 revisit](https://www.youtube.com/watch?v=dKvrrFlitD4) Makes the positive case for the AI, events, research and replay value after updates.
+
+**Second-pass coding.** Count only explicit matching criticisms or wishes, not positive defences (S23 on recurrence, R13, R19), questions without a complaint (F12), nor general praise. Conservative tags for multi-issue posts; separately sampled batches, not a poll.
+
+| Theme from original register | Additional IDs | Added / 31 | Combined / 68 |
+|---|---|---:|---:|
+| Same solution / shallow repertoire | S31 S32 R11 R12 R14 | 5 | 17 |
+| Stopped support | S21 S29 | 2 | 11 |
+| AI behaviour / privilege | S27 S31 F8 R15 R16 R18 | 6 | 13 |
+| Little effect / resets | S30 S31 F9 R11 Y1 Y2 | 6 | 13 |
+| Pace / choice window | S30 S31 S32 R12 R15 R16 Y1 | 7 | 12 |
+| Orders / feedback / convenience | S21 S23 S31 F6 F7 F10 F11 R18 | 8 | 14 |
+| Combat abstraction | S31 R14 | 2 | 7 |
+| Recruitment or broader scope | S27 S30 S31 | 3 | 6 |
+
+### Intent, delivery and the limit of the roadmap
+
+| Public record | What it changes about the diagnosis |
+|---|---|
+| Before launch: [living world](https://store.steampowered.com/news/app/2109370/view/3511147837305185953), [dual command](https://store.steampowered.com/news/app/2109370/view/6032042348163301123) | Explicit expectation of retaining specific battlefield damage including craters, with battle costs and timed objectives competing for theatre resources. Not a promise to deploy from the furthest point reached. Separate object persistence, staged scenery and control rights in any test. |
+| [29 Mar 2023 early access response](https://store.steampowered.com/news/app/2109370/view/3726206225231757690) → [20 Apr 1.1.0](https://store.steampowered.com/news/app/2109370/view/3686801155566493774) | Team described visibility checks and shared supply management, planned to revisit efficiency, sight and difficulty. Later changed rally restraint, reinforcement placement, surrender and 1916 Will (450 → 580). Neither that assurance nor launch complaints settle today's budget question: §6 finds actual AI top-ups. |
+| [16 May statement](https://store.steampowered.com/news/app/2109370/view/6083844525389777001) → [18 May](https://store.steampowered.com/news/app/2109370/view/6083844525389786063) → [28 June 2.0](https://store.steampowered.com/news/app/2109370/view/3669919470492292030) | Stated plan: custom time and AI reactions, balance and mods. Shipped depot changes, campaign settings, mod support, new French and German corps, objectives and tactical target evaluation. Launch R15 is a regression question, not a present depot count. New campaigns required for some content. |
+| [August announcement](https://store.steampowered.com/news/app/2109370/view/3689062938652958921) → [10 Aug 2.1](https://store.steampowered.com/news/app/2109370/view/7038615889388930200) | Delivered map/UI tools, Vimy, three maps, more forts, some body and wreck persistence, local wear, statistics, supply tooltip. Idle strategic turns relax thresholds; smaller, faster rallies, counterbattery restored and fewer ceasefire requests targeted. Not every launch-era criticism survived unchanged. |
+| [25 Aug 2.1.2](https://store.steampowered.com/news/app/2109370/view/3651910145587745492), [18 Sep 2.1.3](https://store.steampowered.com/news/app/2109370/view/7034115464064010477), [22 Sep competition](https://store.steampowered.com/news/app/2109370/view/3739732875059425633) | Encirclement fixes then load/display fixes and sample mod localisation, followed by promotion. Last patch and last post respectively in the [41-event Steam feed retrieved](https://store.steampowered.com/events/ajaxgetpartnereventspageable/?appid=2109370&offset=0&count=80&l=english). No verified shutdown date, unshipped theatre, continuous frontline plan or further expansion commitment found. Debug leftovers are not a roadmap. |
+
+**Implication:** test a stock late start, stock constraints made intelligible and a different tactical situation before adding more things to unlock. Preserve preparations that matter (S11, R17), and give the opponent a credible alternative *within* the existing budget if the fight, not the settlement, is predictable. See the [revised selection](03-code-study.md#9--which-data-experiments-survive) and [EGM synthesis](egm/concepts_brief.md).
+
 ## Borrow the decision, not the setting
 
 The links document the reference mechanics; adaptations and fit judgements are ours. Historical anchors: the [National Army Museum on the Somme](https://www.nam.ac.uk/explore/battle-somme) describes coalition obligations, Verdun moving the timetable and competing ambitions for an offensive. [Jonathan Krause, *Western Front*](https://encyclopedia.1914-1918-online.net/article/western-front/) traces uneven learning, very different local situations, 1917 experiments and the changing pressures of 1918. These support varying **aims, urgency and information** on a slow front, not importing other wars' operational tempo. Use plausible fictional orders, not invented quotations or history that presumes a city is held when it isn't.
@@ -113,6 +187,8 @@ The links document the reference mechanics; adaptations and fit judgements are o
 | [FTL](https://store.steampowered.com/app/212680/) · encounter choices recur in different resource states | **High.** Same two-way decision, different opportunity cost. Gate by known state; no hidden disaster roll, sci-fi progression or resetting the world. |
 
 ## Ranked roadmap for investigation
+
+**Original Phase 2 ranking, before source inspection.** ★ identifies the original three, not authorisation or current priority. [Source checks](03-code-study.md#9--which-data-experiments-survive) reject #3, demote #1, constrain #2 and locate #9. See [EGM](egm/concepts_brief.md) for the revised direction.
 
 Rank by how quickly we can falsify a **different decision** without disturbing the economy or needing persistent state. ★ = first three, in order. Effort is relative: S one bounded content edit, M several dependencies or scripted conditions, L cross-layer work and campaign regression. Risk is **to balance**, not engineering complexity. Data = XML/CSV only; code = documented game Lua, not an injected plugin. Every proposal is conditional on [permission and isolated testing](01-modding-map.md#permission-is-narrower-than-capability); no implementation in this phase.
 
