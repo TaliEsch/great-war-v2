@@ -27,3 +27,8 @@ Owner trial target 21 December evening; deadline 22 December 2026. **Game-verifi
 ### 20:24 GMT · D4 baseline
 
 * [Replayed Champagne's shipped dispatch](docs/tests/lead.md#d4--champagne-dispatch-reconstruction-stock-only): both specialised listeners exist but remain disabled. Enabling both would overlap. Caught readiness surviving phase and cooldown boundaries. No AI edits. Next: independent review of a single-event alternative; runtime gate unchanged.
+
+### 20:32 GMT · D4 design checkpoint
+
+* **Ready for review:** [Champagne: A second demand](docs/designs/champagne.md), [stage 5–9 dispatch](docs/egm/goldfish/champagne/draft-round.md). One proposed change to timing, not an extra action. The chief risk is that four seconds either way changes no human decision. Historical sources, exceptional AI funding and public interface limits recorded in [lead evidence](docs/tests/lead.md#d4--scope-and-interpretation-before-design-review).
+* **Next:** Claude's independent reviews; resolve before implementation. Integrate W1–W3 on return. **Blocked:** private Steam authorisation unchanged; zero game-verified features. No AI modification or runtime retry at this checkpoint.
