@@ -91,3 +91,19 @@ announcements, datamined/disabled/unfinished content in the shipped files) and i
   objective types/layouts/AI → new maps → fortress maps (stretch). Commit each working feature. Our mod is
   one private mod folder (`mod/`), no game files in git.
 - Report to Claude at each finished feature or blocker (one short summary). Nothing published.
+
+## GOAL (owner, 2026-12-15): "The Great War V2" mod in one week, deadline 2026-12-22
+Owner: "Implement all they had planned yourself. You have a week to make the Great War V2 Mod."
+- Working name: **The Great War V2** (private mod folder `mod/`). Nothing published; the owner decides.
+- Scope, in priority order:
+  1. **Everything the developers had planned** (docs/04-dev-plans.md): implement each item ourselves where
+     the data/Lua/map tools allow; for anything impossible, record why.
+  2. The battle-variety features from the approved strategy (new objective types, layouts, AI behaviour).
+  3. New maps; stretch: real fortress maps.
+- Work continuously; keep a dated `PROGRESS.md` (done / in progress / next / blocked) updated after every
+  feature. Each feature must load and work in a private test game before it counts as done.
+- Time-box: if something blocks you more than ~2 hours, record it, move to the next item, come back later.
+- Daily target: at least one tested feature committed per day. By 2026-12-21 evening: a complete, tested
+  V2 mod build in `mod/`, an install guide, a feature list and known issues, ready for the owner to try.
+- Use EGM-lite for most features to keep pace; full EGM (goldfish via Claude) only for the big ones
+  (fortress maps, AI changes).
