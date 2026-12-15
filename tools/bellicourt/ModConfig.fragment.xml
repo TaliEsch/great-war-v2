@@ -1,0 +1,10 @@
+<ModConfigs>
+  <ModConfig>
+    <AdditionalGameConstantsXMLFiles>
+      <Entry>V2_Bellicourt_List.xml</Entry>
+    </AdditionalGameConstantsXMLFiles>
+    <AdditionalInstancesXMLFiles>
+      <Entry>V2_Bellicourt_Field.xml</Entry>
+    </AdditionalInstancesXMLFiles>
+  </ModConfig>
+</ModConfigs>

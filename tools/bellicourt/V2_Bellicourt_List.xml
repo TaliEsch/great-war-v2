@@ -1,0 +1,34 @@
+<GameConstants>
+  <GameConstantsClass>
+    <HistoricBattlesData network="client" append="">
+      <entry>
+        <InstanceName>V2_BELLICOURT_PROBE</InstanceName>
+        <BattleNameHeaderTextID>TEXT_V2_BELLICOURT_PROBE</BattleNameHeaderTextID>
+        <BattleDescriptionTextID>TEXT_V2_BELLICOURT_PROBE_DESC</BattleDescriptionTextID>
+        <DateRangeTextID>TEXT_V2_BELLICOURT_PROBE_DATE</DateRangeTextID>
+        <MapImageName>V2_Bellicourt_Key.tga</MapImageName>
+        <BattleImageName>V2_Bellicourt_Sector.tga</BattleImageName>
+        <LoadingScreenImageName>V2_Bellicourt_Load.tga</LoadingScreenImageName>
+        <ListEntryYearTextID>TEXT_HISTORIC_BATTLE_LIST_ITEM_YEARS_1918</ListEntryYearTextID>
+        <ListEntryFactionIconName>ui_multiplayerlistfacticonicon_01.tga</ListEntryFactionIconName>
+        <ListEntryThumbnailImageName>V2_Bellicourt_Strip.tga</ListEntryThumbnailImageName>
+        <PlayerFaction>Faction2</PlayerFaction>
+        <FactionNameTextID>TEXT_FACTION_02</FactionNameTextID>
+        <FactionTintColor><R>0.765</R><G>0.488</G><B>0.488</B></FactionTintColor>
+        <FactionLogoBigBackgroundImage>ui_historicbattlefactionlogobg_german.tga</FactionLogoBigBackgroundImage>
+        <FactionLogoObjectivesIconImage>ui_multiplayerlistfacticonicon_01.tga</FactionLogoObjectivesIconImage>
+        <ObjectivesHeaderTextID>TEXT_HISTORIC_BATTLE_OBJECTIVE_HEADER_GERMAN</ObjectivesHeaderTextID>
+        <ObjectivesData>
+          <entry>
+            <IconQuadName>ui_historicbattle_objectiveicon_00.tga</IconQuadName>
+            <BonusTitleTextID/>
+            <BonusTitleDescriptionTextID>TEXT_V2_BELLICOURT_PROBE_CHECK</BonusTitleDescriptionTextID>
+          </entry>
+        </ObjectivesData>
+        <TimelinePickerXPos>0.942857</TimelinePickerXPos>
+        <TimelineRegionStartXPos>0.942857</TimelineRegionStartXPos>
+        <TimelineRegionWidthX>0.000608</TimelineRegionWidthX>
+      </entry>
+    </HistoricBattlesData>
+  </GameConstantsClass>
+</GameConstants>

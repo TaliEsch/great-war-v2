@@ -1,0 +1,33 @@
+<Instances>
+  <Instance Name="V2_BELLICOURT_PROBE" Variant="Base_SimpleRTS_Historical_Instance">
+    <IsDeveloper>false</IsDeveloper>
+    <IsSkirmishMap>false</IsSkirmishMap>
+    <IsMultiplayerMap>false</IsMultiplayerMap>
+    <MapFileName>V2_BELLICOURT_00.ted</MapFileName>
+    <ServerObjectFileName>V2_BELLICOURT_00_CENTRAL_CTRL.sob</ServerObjectFileName>
+    <ArtServerObjectFileName>V2_BELLICOURT_00_SHARED.sob</ArtServerObjectFileName>
+    <PassabilityFilePrefix>V2_BELLICOURT_00_SHARED</PassabilityFilePrefix>
+    <LocationNameTextID>TEXT_V2_BELLICOURT_PROBE</LocationNameTextID>
+    <LocationDescriptionTextID network="client">TEXT_V2_BELLICOURT_PROBE_DESC</LocationDescriptionTextID>
+    <LoadingTextureNames><Entry>V2_Bellicourt_Load.tga</Entry></LoadingTextureNames>
+    <PreviewLoadingTextureName>V2_BELLICOURT_00.tga</PreviewLoadingTextureName>
+    <RandomLoadingTextIDs><Entry>TEXT_V2_BELLICOURT_PROBE_DESC</Entry></RandomLoadingTextIDs>
+    <!-- Marker-only hypothesis. Neither seat has a historical StartingObjectsSOB. -->
+    <StartMarkerTypes>
+      <Entry>
+        <Names><Entry>MARKER_PLAYER_START_000</Entry></Names>
+        <Faction>Faction2</Faction>
+        <AI>false</AI>
+        <TeamID>0</TeamID>
+      </Entry>
+      <Entry>
+        <Names><Entry>MARKER_PLAYER_START_001</Entry></Names>
+        <Faction>Faction1</Faction>
+        <AI>true</AI>
+        <AIName>TEXT_CAMPAIGN_AI_NAME_100</AIName>
+        <TeamID>1</TeamID>
+      </Entry>
+    </StartMarkerTypes>
+    <LuaMapScriptName>lua\MapScripts\V2_Bellicourt_Probe.lua</LuaMapScriptName>
+  </Instance>
+</Instances>
