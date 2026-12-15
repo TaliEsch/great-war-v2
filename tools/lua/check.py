@@ -123,9 +123,37 @@ for key, terrain, period in [('BELLEAU', '04', '_1917'), ('CAMBRAI', '05', '_191
                   'PassabilityFilePrefix', 'PreviewLoadingTextureName']:
         assert b.findtext(field) == next(i.findtext(field).strip() for i in original if i.find(field) is not None)
 
+# Stock SM10. Both selectors share art, never substitute one start or prefix
+# for the other. Use only plain file indexes for terrain/preview references.
+sys.path.insert(0, str(Path.cwd()))
+from tools.selector import names
+
+maps, art = (names(source.parents[1] / 'Data' / name) for name in ['MAPS.MEG', 'TEXTURES2.MEG'])
+belgium = 'FAR_20X25_MAP_03'
+for family in (belgium, belgium + '_V1'):
+    clean = instances[family]
+    assert clean.get('Variant') == 'Base_SimpleRTS_Skirmish_Instance'
+    assert clean.findtext('IsDeveloper').strip() == 'false'
+    assert [(int(e.findtext('StartYear')), e.findtext('AlternateInstance').strip().upper())
+            for e in clean.findall('AlternatesByDate/Entry')] == [(1915, family+'_1916'), (1917, family+'_1918')]
+    for suffix, state in [('', 'CLN'), ('_1916', 'DMG'), ('_1918', 'SCR')]:
+        field = instances[family + suffix]
+        if suffix:
+            assert field.get('Variant') == clean.get('Name') and field.findtext('IsDateVariation') == 'true'
+        def read(tag):
+            return field.findtext(tag, clean.findtext(tag)).strip().upper()
+        assert read('ServerObjectFileName') == family + '_000_ALLIED_CTRL.SOB'
+        assert read('PassabilityFilePrefix') == family + '_SHARED'
+        assert read('ArtServerObjectFileName') == belgium + '_SHARED.SOB'
+        assert read('LuaMapScriptName') == r'LUA\MAPSCRIPTS\FAR_20X22_MAP_03.LUA'
+        assert read('LocationNameTextID') == 'TEXT_NAME_' + family + '_' + state
+        assert read('MapFileName') == belgium + suffix + '.TED'
+        assert read('PreviewLoadingTextureName') == belgium + suffix + '.TGA'
+        assert 'DATA\\ART\\MAPS\\' + read('MapFileName') in maps
+        assert 'DATA\\ART\\TEXTURES\\SRGB\\' + belgium + suffix + '.DDS' in art
+
 # Replay the W4 synthetic timelines under both callback priorities. Only pass
 # a tabular subset of checked values to the harness; never eval JSON as Lua.
-sys.path.insert(0, str(Path.cwd()))
 from tools.sim.objectives import score
 from tools.sim.settlement import field_band
 

@@ -68,6 +68,10 @@ local function fixture(source,load,field,seat,alliedNorth,seed,control,omit,repl
     local job=control and stock or field
     local base=field=='V2_BELLEAU' and 'FAR_20X22_MAP_04' or 'FAR_20X22_MAP_05'
     local dated=base..(field=='V2_BELLEAU' and '_1917' or '_1918')
+    if probe and probe.base then
+        assert(control and field==probe.base)
+        base,dated=field,field..probe.period
+    end
     local host=setmetatable({print=noop,ScriptRootPath='root/'},{__index=_G})
     host._G=host
     local modules={}
@@ -120,7 +124,7 @@ local function fixture(source,load,field,seat,alliedNorth,seed,control,omit,repl
     server.Request_Create_Structure=function(id,kind,x,y,facing,pop,persist)
         assert(id==seat and pop==false and persist==false)
         assert(kind:find('^FIRING_TRENCH_BASIC') or kind:find('^COMMUNICATION_TRENCH_TRIANGLE_TEST'))
-        attempts[#attempts+1]=table.concat({kind,x,y,facing},',')
+        attempts[#attempts+1]=string.format('%s,%.17g,%.17g,%.17g',kind,x,y,facing)
         if reply=='refuse' then return nil,'fixture rejection' end
         return {},''
     end
@@ -278,7 +282,8 @@ local function fixture(source,load,field,seat,alliedNorth,seed,control,omit,repl
     assert(signals.GamePhaseStarted==g.GamePhaseStarted_Handler)
     assert(advance(1)==0)
     assert(m.CurrentModeStringCheck=='SKIRMISH' and m.MainTimerValue==900 and m.InstanceName==base)
-    assert(reads[#reads-1]=='DESTROYABLE_PROPS_LIST' and reads[#reads]=='INSTANCE_TRENCH_LIST')
+    assert(reads[#reads]=='INSTANCE_TRENCH_LIST')
+    if base==dated then assert(#reads==1) else assert(reads[#reads-1]=='DESTROYABLE_PROPS_LIST') end
     assert(m.EnvironInfo.TeamRef==2 and m.SideAInfo.PlayerRef==seat and m.SideBInfo.PlayerRef==enemy)
     for _,side in ipairs({m.SideAInfo,m.SideBInfo}) do
         assert(pops[side.PlayerRef]==30 and side.TeamRef==side.PlayerRef-1)
@@ -305,6 +310,10 @@ local function fixture(source,load,field,seat,alliedNorth,seed,control,omit,repl
     else
         assert(#reads==prior+1 and reads[#reads]==playerTemplate)
         local expected=field=='V2_BELLEAU' and (north and 40 or 53) or (north and 55 or 46)
+        if probe.base then
+            assert(#attempts==probe.counts[north and 1 or 2])
+            return table.concat(attempts,';'),g.what_ai_template
+        end
         assert(#attempts==expected)
     end
     assert(rejections==(reply=='refuse' and #attempts or 0))
@@ -396,6 +405,7 @@ return function(source,load,observer)
         seeds[choice]=n
         if seeds[0] and seeds[1] and seeds[2] then break end
     end
+    assert(loadfile('tools/lua/layouts.lua'))()(fixture,source,load,observer,seeds)
     local total,unresolved=0,0
     for seat=1,2 do
         for _,field in ipairs({'V2_BELLEAU','V2_CAMBRAI'}) do

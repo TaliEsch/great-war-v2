@@ -142,3 +142,7 @@ Owner trial target 21 December evening; deadline 22 December 2026. **Game-verifi
 ### 23:53 GMT · Two-seat stock AI compatibility
 
 * [Real Lua profile handoff and target queries](docs/tests/lead.md#2353-gmt--stock-ai-handoff-and-sparse-targets) on the private preview and synthetic controls. Sparse lists retain all targets but can miscompute the centre on LuaJIT. Record as a placement risk, not a live-game finding or reason to change AI. No new payload. Next: strategy rank 6, compare the stock Belgian layout packages offline. Steam Cloud gate unchanged; W9/12/13 outstanding.
+
+### 23:56 GMT · Linked and split comparison
+
+* [Stock Belgian package replay](docs/tests/lead.md#2356-gmt--both-belgian-skirmish-packages): aligned all six XML instances and both player and AI requests. Split north has only **one** distinct AI input across three draws; linked has three. Actual purchases and paths unknown; no repackaging or campaign binding. Next: isolate D1's 60-second condition from an ordinary gain, and simultaneous home pressure. No real launch; W9/12/13 with Claude.

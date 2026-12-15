@@ -32,4 +32,5 @@
 30. [x] Compare W1's skirmish-gap classification to the actual Lua callback at expiry. Record any stock nonresolution as a limit, not an invitation to change score or force a win.
 31. [x] Check for isolated stock position precedents across skirmish template roles before requesting a placement comparison; no field authoring or live launch. Refresh the offline archive with the score-gap warning.
 32. [x] Exercise ordinary stock AI discovery with both proxy target sets and F1's sparse proposal. Keep W13's historical deployment separate. No behavioural change or move to F1 authoring.
-33. [ ] Stock Belgian linked vs split comparison: verify the real Lua choice of layout, handoff, player and AI table differences, both dated paths and seats before planning any UI or rules. Do not add a campaign edge.
+33. [x] Stock Belgian linked vs split comparison: verify the real Lua choice of layout, handoff, player and AI table differences, both dated paths and seats before planning any UI or rules. Do not add a campaign edge.
+34. [ ] Isolate D1 retention from merely reaching a point. Compare committing after a visible change against pressure on the other side, with fixed spending, score the *same histories* for any gain, hold, D2 and end majority. Look for robust reversals, not a higher completion rate. No live or AI change.

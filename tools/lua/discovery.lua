@@ -36,7 +36,9 @@ return function(source, load, sandbox, restricted)
             ['AI.data.ModCompanyData']=true,['AI.data.DefaultData']=true,['AI.data.EVENT_LIBRARY']=true}
         local template=request.LoadTrenchData
         if template then
-            assert(template:match('^TrenchTemplates%.FAR_20x22_MAP_0[45]_TMP_%u+_00[012]$'),template)
+            assert(template:match('^TrenchTemplates%.FAR_20x22_MAP_0[45]_TMP_%u+_00[012]$') or
+                   template:match('^TrenchTemplates%.FAR_20x25_MAP_03_TMP_%u+_00[012]$') or
+                   template:match('^TrenchTemplates%.FAR_20x25_MAP_03_V1_TMP_%u+_00[012]$'),template)
             files[template]=true
         end
         local cache={}
@@ -172,7 +174,7 @@ return function(source, load, sandbox, restricted)
         queue[#queue+1]={seat,copy,requests}
     end
     local function run()
-        assert(#queue==48)
+        assert(#queue==48+72)
         local states=0
         for _,case in ipairs(queue) do states=states+exercise(unpack(case)) end
         for human=1,2 do
@@ -180,11 +182,11 @@ return function(source, load, sandbox, restricted)
             states=states+exercise(human,symmetrical(1),req) -- F1
             states=states+exercise(human,symmetrical(3),req) -- full list
             for _,case in ipairs(queue) do
-                if case[1]==human then exercise(human,symmetrical(2),case[3],true); break end
+                if case[1]==human and case[3].LoadTrenchData:find("20x22") then exercise(human,symmetrical(2),case[3],true); break end
             end
         end
-        assert(states==904)
-        print('Stock AI handoffs: 48 + 2 F1 + 2 dense; ownership queries:',states,'; missing profile controls: 2')
+        assert(states==904+72*16)
+        print('Stock AI handoffs: 48 + 72 Belgian + 2 F1 + 2 dense; ownership queries:',states,'; missing profile controls: 2')
     end
     return collect,run
 end
