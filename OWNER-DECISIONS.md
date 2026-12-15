@@ -20,3 +20,4 @@
   woods, villages, rail, elevation, trench lines and forts from period maps/sources), fit their region, and be
   **balanced and interesting** (both sides get real choices; no dominant route; tested from both sides and
   vs. the AI). Cite sources per map and feature in docs/.
+- 2026-12-15: If OpenAI/Astra usage runs low before the deadline, Claude moves work packages to Gemini (agy) so the week isn't lost. Keep work packages self-contained (workers/<id>.md) so any agent can pick them up.
