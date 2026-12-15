@@ -117,3 +117,7 @@ Owner trial target 21 December evening; deadline 22 December 2026. **Game-verifi
 ### 23:22 GMT · Deployment replay on the extracted preview
 
 * [72 paired starts](docs/tests/lead.md#2322-gmt--startup-through-both-template-decisions), from shipped `Main` through choosing or declining a layout. Even total placement rejection can lead to a running clock; require actual deployment evidence. No real game or Steam session. Next: F1b grid sensitivity and UI registration checks.
+
+### 23:26 GMT · Douaumont fixed-position constraint
+
+* [5,361 exported centres](docs/tests/douaumont-fit.md#f1b--centre-alignment-and-the-one-change-rule--15-dec-2326-gmt) follow two offsets. Neither sketch site matches; closest observed alignment leaves only 187 units near the fort under one decal assumption. A common fixed neighbour cannot reach both under the checked geometry. No legal placement, field or activation inferred. Next: UI and registration audit while the live gate stays closed.

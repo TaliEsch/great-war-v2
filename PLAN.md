@@ -27,3 +27,4 @@
 25. [x] F1b offline bounds; no legal join implied. W10 merged, only quarantined overlay eligible for lead preflight. W12 running.
 26. [ ] Claude dispatch [W13](workers/W13.md) field-specific historical starts and Allied setup. No launch. Lead retains packaging, guide, Lua integration and final checks.
 27. [x] D1/D2 paired start from `Main` in the extracted preview, including both template decisions and refusal control. Not native placement or a resolution of #4.
+28. [x] F1b [grid and endpoint checks](docs/tests/douaumont-fit.md#f1b--centre-alignment-and-the-one-change-rule--15-dec-2326-gmt). Any further claim needs an authorised placement comparison; no change to #16 or #4.
