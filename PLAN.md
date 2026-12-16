@@ -96,4 +96,4 @@
 91. [ ] [W26 Bourlon](workers/W26.md): own patch differencer, 60 min then screenshot-verified automation. No owner painting.
 92. [ ] [W27 offensive preparation](workers/W27.md); [W28 rail logistics](workers/W28.md); [W32 seasons](workers/W32.md). Shared limits enforced once by lead.
 93. [ ] [W29 AI](workers/W29.md), [W30 battle variety](workers/W30.md), [W31 doctrine](workers/W31.md). Full EGM for AI and new victory types before activation.
-94. [ ] Lead: compare front bindings and all eight adapters, campaign start-scoped build, play checks within permissions, report unsupported features by 21 Dec. No campaign launch.
+94. [ ] Lead: compare front bindings and all eight adapters, campaign start-scoped build, play checks within permissions, report risks early. Verified trial 22 Dec, freeze 29 Dec evening, 30–31 Dec integration only, final 1 Jan 2027. No campaign launch unless separately cleared.

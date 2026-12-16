@@ -21,3 +21,7 @@
   **balanced and interesting** (both sides get real choices; no dominant route; tested from both sides and
   vs. the AI). Cite sources per map and feature in docs/.
 - 2026-12-15: If OpenAI/Astra usage runs low before the deadline, Claude moves work packages to Gemini (agy) so the week isn't lost. Keep work packages self-contained (workers/<id>.md) so any agent can pick them up.
+
+## 16 Dec 2026 · supersedes original week deadline
+
+Campaign experience includes the battles it generates. Keep all eight mechanics and maps in scope. [SANITY](docs/SANITY.md) applies: trial evening 22 Dec from real-game verified features only; freeze evening 29 Dec; integration, live checks, fixing and guide 30–31 Dec; final 1 Jan 2027. No extension of runtime permissions: short authorized private skirmishes, Steam offline, stop on Steam/auth error. No campaign play or use of real profiles, saves, backup, desktop or subscriptions.

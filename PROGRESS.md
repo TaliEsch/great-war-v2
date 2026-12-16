@@ -7,10 +7,10 @@
 | Regional memory: shelled ground, trenches, strongpoints | MUST | No; native behaviour researched only | No | No |
 | Campaign battle variety: raids, holds, breakthroughs, sieges | MUST | No; two skirmish experiments only | No | No |
 | Home-front choices and delayed consequences | MUST | No | No | No |
-| Multi-turn offensive preparation | SHOULD | No | No | No |
+| Multi-turn offensive preparation | MUST | No | No | No |
 | Seasons and mud | SHOULD | No V2 change | No | No |
 | AI reserves, counters, repeat-failure restraint | SHOULD | No V2 change | No | No |
-| Rail logistics | COULD | No | No | No |
+| Rail logistics | SHOULD | No | No | No |
 | Lessons and doctrine | COULD | No | No | No |
 | Belleau Waist | First play check | Standalone skirmish; paint only, no forest effects | No | No |
 | Bellicourt | Second play check | Standalone skirmish; historical starts not enabled | No | No |
@@ -20,7 +20,7 @@
 | Douaumont | Deferred | No map | No | No |
 | Champagne AI | Deferred | No active change | No | No |
 
-**Freeze 19 Dec evening.** 20–21 Dec: integrate, play-test, fix and document only. Exclude all unverified content on 21 Dec, even MUSTs. A skirmish does not verify campaign persistence. No campaign certification possible under skirmish-only permission.
+**Trial 22 Dec 2026 evening · freeze 29 Dec evening · integration, play tests, fixes and guide 30–31 Dec · final 1 Jan 2027.** Keep all eight and the maps in scope. Both handoffs exclude unverified features. A skirmish does not verify a campaign feature. Campaign play and save/reload trials need separate permission and a clean test environment. At risk: precise physical damage replay, permanent point control and the cross-battle state bridge. No full railway simulator or per-unit XP system forecast.
 
 ## Historical notes · not feature status
 
