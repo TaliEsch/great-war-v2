@@ -40,6 +40,11 @@
 
 **Daily integrated build · verified-only owner checkpoint 22 Dec evening unless cancelled · no freeze or fixed final deadline.** Keep all eight and maps in scope as backlog, not simultaneous designs. A skirmish does not verify a campaign feature. Play-tests run in play-test workers via `../real-game-run` (AGENTS, owner 16 Dec). At risk: precise physical damage replay, permanent point control and the cross-battle state bridge. No full railway simulator or per-unit XP system forecast.
 
+## 16 Dec 18:00 UTC · no-lab conversion review
+
+- W37 #39 `525e3dd`: inspected the source-only assessment and confirmed `TGWStrategicAI.lua:1198–1221` branches on an unscaled literal `< 5` when an unowned entry is not unlockable. At ×4 an 8-point bank can continue past a block where 2 stock points stop. This is a counterexample to data-only parity, not observed spending or a finding that a later AI change is impossible.
+- No tool or runtime changes. Lead `tools/check` on `e38d6f3` and proposed `a1f331a`, `work/return-gate.FkFkFQew`: 11 folders / 194 files, 140 Python / 16,149 lines, both full duplicate reports zero, 18 mod Lua; 66 shared tests, four smoke and four replays unchanged.
+
 ## 16 Dec 17:56 UTC · Deep Front candidate
 
 - #38 `12edf4c` vs `725fce9`, proposed `156f891`: reviewed single shared packaging path, two literal tags and common read-only adapter. No stock copy, custom maps, mechanic store, outcome change or new campaign hook. 0.9 replaces the 0.8 Supply override. The scalar affects all fronts; the two bindings affect selected leaves only. Instance modification and visible text are unproven.
