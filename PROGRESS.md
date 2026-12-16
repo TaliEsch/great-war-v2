@@ -53,7 +53,13 @@ Compared each independently with cbf18c2 in a disposable worktree (`work/review.
 - #2 66e8d77: 19 / 418 / 210 / 19,434; 5.17% vs 5.23%. Shared ZIP, checksums, staging, readback, manager tile and kit validation replace legacy repeats; selector and private install separated. 10 core tests vs 3.
 - #3 98645ee: 19 / 413 / 209 / 19,610; 5.12% vs 5.23% because `maps` in scope (+4 Python files), no tool fork. 3 tests, scoped sandbox and isolated report/cache.
 
+## 16 Dec · PR #2 follow-up
+
+Gemini approved 66e8d77 with three findings. e072360 adds direct archive integrity and round-trip cases, output-name and private directory guards; new review required. Branch-only files still at previous install. No activation, launch or master tag.
+
 ## Known debt
+
+- PR #2 low: `tools/editor/cross_stage.py` still depends on legacy `cross_bundle` → `crossing` / `verify` path mutations. Migrating the chain, `fort_grid` path and old CLI callers together exceeds 15 minutes and overlaps W33. Assigned explicitly to W33 with import and CLI regression checks. The new daily CLI does not import that chain.
 
 - Both PR #1 low findings resolved via PR #4 (a88e8ac).
 
