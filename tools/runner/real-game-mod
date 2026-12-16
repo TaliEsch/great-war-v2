@@ -26,6 +26,9 @@ LIMIT = 128 << 20
 ROOTS = ('V2', 'V2_TEST')
 AT_FDCWD = -100
 RENAME_NOREPLACE = 1
+renameat2 = ctypes.CDLL(None, use_errno=True).renameat2
+renameat2.argtypes = (ctypes.c_int, ctypes.c_char_p, ctypes.c_int, ctypes.c_char_p, ctypes.c_uint)
+renameat2.restype = ctypes.c_int
 
 
 def require(ok):
@@ -117,10 +120,7 @@ def directory(path):
 
 def move(src, dst):
     # Linux renameat2(AT_FDCWD, ..., RENAME_NOREPLACE); never copy across devices.
-    rename = ctypes.CDLL(None, use_errno=True).renameat2
-    rename.argtypes = (ctypes.c_int, ctypes.c_char_p, ctypes.c_int, ctypes.c_char_p, ctypes.c_uint)
-    rename.restype = ctypes.c_int
-    if rename(AT_FDCWD, os.fsencode(src), AT_FDCWD, os.fsencode(dst), RENAME_NOREPLACE):
+    if renameat2(AT_FDCWD, os.fsencode(src), AT_FDCWD, os.fsencode(dst), RENAME_NOREPLACE):
         raise OSError(ctypes.get_errno(), 'rename refused')
     for parent in {src.parent, dst.parent}:
         sync(parent)
@@ -261,9 +261,11 @@ def main(args):
         path = Path(args[1])
         require(run.mods not in path.parents)
         payload = archive(path)
+        device = os.fstat(fd).st_dev
         if not directory(run.mods):
+            require(run.mods.parent.lstat().st_dev == device)
             run.mods.mkdir()
-        require(run.mods.stat().st_dev == os.fstat(fd).st_dev)
+        require(run.mods.lstat().st_dev == device)
         try:
             run.install(*payload)
         except BaseException:

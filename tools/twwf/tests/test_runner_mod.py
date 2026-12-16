@@ -1,4 +1,6 @@
 """Only the checked-out helper, disposable staging roots and synthetic ZIPs."""
+import fcntl
+import os
 from pathlib import Path
 import subprocess
 import sys
@@ -53,7 +55,7 @@ class ModTest(unittest.TestCase):
         self.dst = self.mods/'V2'
         self.zip = self.seal(payload('V2'))
 
-    def seal(self, files, kind='daily', *, sums=True, duplicate=False, link=None):
+    def seal(self, files, kind='daily', *, sums=True, duplicate=False, link=None, wrong_method=None):
         path = self.home/f'V2-{kind}-{REV[:12]}.zip'
         entries = dict(files)
         if sums:
@@ -66,7 +68,7 @@ class ModTest(unittest.TestCase):
             for name in names:
                 i = zipfile.ZipInfo(name)
                 i.external_attr = (0o120777 if name == link else 0o100600) << 16
-                if name.startswith('V2/Data/Art/'):
+                if name.startswith('V2/Data/Art/') != (name == wrong_method):
                     i.compress_type = zipfile.ZIP_DEFLATED
                 z.writestr(i, entries[name])
         return path
@@ -118,6 +120,56 @@ main(sys.argv[2:])'''
             self.invoke('remove', env=env, status=1)
         self.assertFalse(list(self.mods.iterdir()))
         self.assertFalse(self.state.exists())
+
+    def test_lock_contention_blocks_install_and_remove(self):
+        fd = os.open(self.state.parent, os.O_DIRECTORY)
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            self.invoke('install', self.zip, status=1)
+            self.assertFalse(list(self.mods.iterdir()))
+            self.assertFalse(self.state.exists())
+            fcntl.flock(fd, fcntl.LOCK_UN)
+            self.invoke('install', self.zip)
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            self.invoke('remove', status=1)
+            self.assertTrue(self.state.is_file())
+            self.assertTrue(self.dst.is_dir())
+        finally:
+            os.close(fd)
+        self.invoke('remove')
+
+    def test_group_writable_parents(self):
+        unsafe = self.home/'unsafe'
+        unsafe.mkdir()
+        unsafe.chmod(0o770)
+        for key, path in [('RGM_MODS', unsafe/'Mods'), ('RGM_STATE', unsafe/'journal')]:
+            env = self.env | {key: str(path)}
+            self.invoke('install', self.zip, env=env, status=1)
+            self.invoke('remove', env=env, status=1)
+            self.assertFalse(list(unsafe.iterdir()))
+            self.assertFalse(list(self.mods.iterdir()))
+            self.assertFalse(self.state.exists())
+
+    def test_cross_device_refusal_before_mkdir(self):
+        hook = """import stat
+from types import SimpleNamespace
+fstat = os.fstat
+def foreign(fd):
+    info = fstat(fd)
+    return SimpleNamespace(st_dev=info.st_dev+1) if stat.S_ISDIR(info.st_mode) else info
+os.fstat = foreign"""
+        self.invoke('install', self.zip, inject=hook, status=1)
+        self.mods.rmdir()
+        self.invoke('install', self.zip, inject=hook, status=1)
+        self.assertEqual(list(self.home.iterdir()), [self.zip])
+
+    def test_wrong_compression(self):
+        base = payload('V2')
+        art = next(k for k in sorted(base) if k.startswith('V2/Data/Art/'))
+        for name in (art, 'V2/'+FRONT):
+            self.invoke('install', self.seal(base, wrong_method=name), status=1)
+            self.assertFalse(list(self.mods.iterdir()))
+            self.assertFalse(self.state.exists())
 
     def test_manifest_and_member_refusals(self):
         base = payload('V2')
