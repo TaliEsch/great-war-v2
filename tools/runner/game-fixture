@@ -14,6 +14,8 @@ import time
 import zipfile
 
 
+RENAME_NOREPLACE = 1
+MAX_META_BYTES = 2048
 SAVE_DIR = 'remote/save_game/'
 SAVE = r'[A-Za-z0-9_.-]+\.sav'
 SHA = r'[0-9a-f]{64}'
@@ -145,8 +147,10 @@ def publish(parent, temporary, name, verify):
     """Linux renameat2(RENAME_NOREPLACE) also protects empty destination folders."""
     verify()
     rename = ctypes.CDLL(None).renameat2
+    rename.argtypes = [ctypes.c_int, ctypes.c_char_p, ctypes.c_int, ctypes.c_char_p, ctypes.c_uint]
+    rename.restype = ctypes.c_int
     require(name.casefold() not in names(parent), 'name already in use')
-    if rename(parent, os.fsencode(temporary), parent, os.fsencode(name), 1):
+    if rename(parent, os.fsencode(temporary), parent, os.fsencode(name), RENAME_NOREPLACE):
         raise Refusal('atomic publication refused')
 
 
@@ -175,11 +179,12 @@ def import_save(stack, fixtures, name, user, previous, binding_key, verify):
     build, zip_hash = binding_key
     fixture = directory(stack, name, fixtures, private=True)
     with regular(fixture, 'meta.txt', private=True) as meta:
-        require(os.fstat(meta.fileno()).st_size <= 2048, 'invalid metadata')
+        raw = meta.read(MAX_META_BYTES + 1)
+        require(len(raw) <= MAX_META_BYTES, 'invalid metadata')
         match = re.fullmatch(
-            rf'name={name}\ncreated=\d{{4}}-\d\d-\d\dT\d\d:\d\d:\d\dZ\ngame_build={build}\n'
+            rf'name={re.escape(name)}\ncreated=\d{{4}}-\d\d-\d\dT\d\d:\d\d:\d\dZ\ngame_build={build}\n'
             rf'test_zip_sha256={zip_hash}\nsave_path={SAVE_DIR}({SAVE})\nsave_sha256=({SHA})\n',
-            meta.read().decode('ascii'))
+            raw.decode('ascii'))
     require(match, 'metadata, game build or TEST archive mismatch')
     save, expected = match.groups()
     require(set(os.listdir(fixture)) == {'meta.txt', save}, 'ambiguous fixture')

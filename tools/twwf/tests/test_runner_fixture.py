@@ -190,7 +190,7 @@ class GuardedFixture(unittest.TestCase):
     def test_malformed_or_extra_metadata(self):
         self.capture()
         meta = self.meta.read_text()
-        for bad in (meta + 'game_build=123\n', meta.replace(NAME, 'other'),
+        for bad in ('x' * 2049, meta + 'game_build=123\n', meta.replace(NAME, 'other'),
                     meta.replace(SLOT, 'alias.sav'), meta.replace(SLOT, '../' + SLOT)):
             self.meta.write_text(bad)
             self.call('import')
@@ -265,7 +265,10 @@ class GuardedFixture(unittest.TestCase):
 import ctypes
 rename = ctypes.CDLL(None).renameat2
 class Race:
-    def renameat2(self, src, tmp, dest, name, flags):
+    @staticmethod
+    def renameat2(src, tmp, dest, name, flags):
+        rename.argtypes = Race.renameat2.argtypes
+        rename.restype = Race.renameat2.restype
         if name.endswith(b'.sav'):
             os.close(os.open(name, os.O_CREAT | os.O_EXCL, 0o600, dir_fd=dest))
         else:
