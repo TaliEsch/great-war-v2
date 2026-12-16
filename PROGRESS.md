@@ -32,6 +32,7 @@
 
 - Lead checked `../play-evidence/P6/runner.log`: game closed, V2 removed (13:09:35 UTC). Rechecked all six decoded frames at both resolutions: identical pixels within each series, no menu. Cause unknown. The 0.8 transaction stands on its own; no stock comparison or third Supply package.
 - #27 `41d54b6`: reviewed report only, no runtime, tools or data changes. Lead `tools/check` on `e6419cc` and proposed `77dfce2` (`work/p6-gate.a1E30Y8F/`): both full duplicate reports zero, 11 folders / 193 files, 140 Python / 16,120 lines, 16 Lua, 64 shared + 4 smoke, three synthetic replays unchanged.
+- #27 `41d54b6` APPROVE without findings; [report](workers/P6-report.md) merged `d493320`, worker retired. Private frames remain outside git.
 
 ## 16 Dec 13:03 UTC · report inputs
 
