@@ -1,7 +1,9 @@
+from pathlib import Path
 import unittest
 from unittest.mock import patch
 
 from . import deploy as start
+from .rehearse import duty
 
 
 class Plans(unittest.TestCase):
@@ -18,8 +20,25 @@ class Plans(unittest.TestCase):
                 self.assertEqual(table, files[path + "_PLAYER.lua"])
                 self.assertEqual(table.count(b"FIRING_TRENCH_BASIC"), 8)
             script = files["MapScripts/" + stem + ".lua"]
-            self.assertIn(b"'ALLIED',2)", script)
+            self.assertRegex(script, rb"'ALLIED'\s*,\s*2\s*\)")
             self.assertNotIn(b"BELLICOURT", script)
+
+    def test_duty_bindings(self):
+        source = Path("mod/Data/luaversions/current/lua/MapScripts")
+        for stem in start.RUNS:
+            with self.subTest(stem=stem):
+                script = duty(stem, source).decode("ascii")
+                self.assertRegex(script, rf"base\s*=\s*'{stem}'\s*,\s*tag\s*=\s*'TEXT_{stem}'")
+                self.assertEqual(script.count("require('MapScripts.V2_Field')"), 1)
+
+    def test_reject_ambiguous_claims(self):
+        script = Path("tools/editor/V2_BELLICOURT_00.lua").read_text()
+        for extra in ("'ALLIED',1)", "'ALLIED', 1)"):
+            with (
+                patch.object(Path, "read_text", return_value=script + extra),
+                self.assertRaisesRegex(ValueError, "one Allied"),
+            ):
+                start.map_script(start.WAIST)
 
     def test_placement_fail_closed(self):
         runs = start.RUNS[start.WAIST]

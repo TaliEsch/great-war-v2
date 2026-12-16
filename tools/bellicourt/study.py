@@ -123,7 +123,7 @@ def main():
         doc = ET.fromstring(read(SRC + "xml/Objects/" + name + ".xml"))
         types.update({n.get("Name").upper(): n for n in doc.findall("ObjectTypeClass")})
     script = sources[stage.SCRIPT].decode()
-    kinds = set(re.findall(r'\{"(\w+)", \d+', script))
+    kinds = {match[2] for match in re.finditer(r"""\{\s*(['"])(\w+)\1\s*,\s*\d+""", script)}
     require(len(kinds) == 7 and kinds <= types.keys(), "unknown observer type")
     for idx, faction in ((7, "Faction1"), (14, "Faction2"), (17, "Faction2")):
         obj = types[field.ROLES[field.CTRL][idx][0][:-4]]

@@ -89,8 +89,10 @@ def map_script(stem):
     """Use the same local stock handoff with two Allied and two German claims."""
     assert stem in (WAIST, BOURLON)
     source = Path("tools/editor/V2_BELLICOURT_00.lua").read_text()
-    assert source.count("'ALLIED',1)") == 1 and source.count("V2_BELLICOURT_00") == 2
-    text = source.replace("'ALLIED',1)", "'ALLIED',2)")
+    # Change only the claim count; preserve the surrounding bytes for the sealed kit.
+    text, count = re.subn(r"('ALLIED'\s*,\s*)1(?=\s*\))", r"\g<1>2", source)
+    if count != 1 or source.count("V2_BELLICOURT_00") != 2:
+        raise ValueError("expected exactly one Allied single-claim binding")
     return text.replace("V2_BELLICOURT_00", stem).replace("Bellicourt:", stem + ":").encode("ascii")
 
 

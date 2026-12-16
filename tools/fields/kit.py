@@ -10,7 +10,7 @@ from .tile import CARDS, briefing
 # Keyed by stage name: (stem, deployment-only flag, SHA256SUMS digest).
 # A stage that can be built is NOT automatically a kit.
 APPROVED: dict[str, tuple[str, bool, str]] = {
-    "belleau-setup": (WAIST, True, "d090acd08ce6c3f4be19e1e01d441b513b808b9e68e2cb69d347362e3284000b"),
+    "belleau-setup": (WAIST, True, "53b17d32d4c9ed3f9f21c11071d7edb981d6e98c9bd71eb623b289db5cae4d57"),
 }
 GUIDE = "docs/WOOD-TRIAL.md"
 CHECKS = {

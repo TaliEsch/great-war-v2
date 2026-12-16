@@ -1,6 +1,7 @@
 """Exercise only the proposed Lua. No card, export, install or activation."""
 
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import sys
@@ -17,9 +18,10 @@ def duty(stem, source):
         BOURLON: ("V2_CAMBRAI", "FAR_20X22_MAP_05_1918"),
     }[stem]
     text = (source / (duty_name + ".lua")).read_text()
-    spec = f"base='{proxy}', tag='TEXT_{duty_name}'"
-    assert text.count(spec) == 1 and text.count("require('MapScripts.V2_Field')") == 1
-    text = text.replace(spec, f"base='{stem}', tag='TEXT_{stem}'")
+    spec = rf"(\bbase\s*=\s*)'{proxy}'(\s*,\s*tag\s*=\s*)'TEXT_{duty_name}'"
+    text, count = re.subn(spec, rf"\g<1>'{stem}'\g<2>'TEXT_{stem}'", text)
+    if count != 1 or text.count("require('MapScripts.V2_Field')") != 1:
+        raise ValueError("expected exactly one stock duty binding")
     local = map_script(stem).decode("ascii")
     start = "function FillTrenchDataByInstance()"
     assert local.count(start) == 1 and "require(" not in local[local.index(start) :]

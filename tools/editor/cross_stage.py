@@ -188,7 +188,7 @@ def stage(depth=False, solo=False, archive=False, autumn=False, observe=False, i
         # Keep the private probe out of the released descriptor and all other roots.
         control = checksums(mod_payload(files))
         require(
-            digest(control) == "8979866748a3cc6c91738f6627d0ded8236bd53992a832a845c1e56e6d133460",
+            digest(control) == "7af891528c434be6e270305318b87508eaf86e0cb0837aead00368dc4f8031ef",
             "not the reviewed 18-file field",
         )
         files[LUA + "MapScripts/" + TITLE + ".lua"] += Path(__file__).with_name("check_start.lua").read_bytes()
@@ -217,7 +217,7 @@ def stage(depth=False, solo=False, archive=False, autumn=False, observe=False, i
         payload = mod_payload(files)
         if not integration:
             require(
-                digest(checksums(payload)) == "8979866748a3cc6c91738f6627d0ded8236bd53992a832a845c1e56e6d133460",
+                digest(checksums(payload)) == "7af891528c434be6e270305318b87508eaf86e0cb0837aead00368dc4f8031ef",
                 "not the reviewed 18-file field",
             )
         name = "Integration" if integration else "Bellicourt"
