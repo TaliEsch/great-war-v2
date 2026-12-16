@@ -1,0 +1,12 @@
+# P10 · [Deep Front](P10.md) · one visit; [selector pair](../docs/tests/deep-front.md) inconclusive · 16 Dec 2026 UTC
+- One offline `real-game-run --mod V2-daily-eef80779b0f5.zip 30`, `v2-day2.3`; brief SHA-256, revision and 38 internal digests matched. Private `../play-evidence/P10/`: 48 retained PNG stems below and `-full` originals, `phase.log` (34 inputs; frame/input Tctl 51.6–79.1°C), `runner.log`.
+- Preflight 18:08:49, run 18:09:21, client #1 foreground 18:09:27. L01a partial splash discarded; L01b–g logos → intro → disconnected menu build 822194 → enabled only The Great War V2 0.9 (General, Deep Front, Thionville return test) → confirmed restart 18:12:32.
+- Client #2 18:12:34; L01h–k intro → menu → only V2 yellow Loaded 18:15:19. L02a–e ordinary Campaign, Allied Nations, May 1916, Trainee. L03a–f Continue → intro → Campaign: 1916 → New Research Grants → map 18:19:21, Will 580:580, Gold 6,000, Supply 2,000.
+- L04a–c left Thionville name (1098,369) German → left Verdun name (964,429) French, three cards, no Units to Move → right Thionville name: **Verdun » Thionville**. Allied attacker 900+600, cost 100, German defender six corps, fatigue 0:0. Engage Battle 18:20:16.
+- L05a–c named May load → Continue → untouched deployment 18:21:21, 30:00, 0/30, 1,253 (+375). **DF A R32 N0 Age17** (marker crosses Age label), raw `FAR_20X25_MAP_02_000_ALLIED_1916`.
+- L05d–h one French infantry placed, 1,250 (+375), Begin Battle confirmed 18:22:37. L06a–e Continue → live 1,625, 29:57 → 29:51 (L06d same fields and ID clear); Cease Fire confirmed 18:23:24.
+- L07a–d Thionville Cease Fire → Minor Loss 500:1,000, objectives 0:0, Will −1/+1. L07e–h back 18:24:50, May Verdun » Thionville, four stars unchanged, Will 579:581, Gold 6,000, Supply 1,900.
+- L08a–c same May turn: left Thionville name (641,364) German → left Verdun name (484,421) French, three locked cards → right Thionville name 18:25:32.412. No pending panel at 18:25:33.707; same resources and owners. Not proof of a lock's duration.
+- L08d 18:25:40.296 non-game view despite no corresponding focus marker; discarded immediately. Stopped all inputs and captures, notified lead. No End Turn, second battle, menu quit or retry.
+- Runner time limit: client #2 exited 18:39:27, V2 removal reported, runner returned 18:40:02. No profile inspection.
+- Only first age 17, count 0 and 1916 leaf observed. No return fields or independent second ID; neither selector switch nor failure established. Lead to check L04c, L05c, L06d and L08a–c; any pair needs two manual visits in one authorized campaign.
