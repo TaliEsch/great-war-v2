@@ -136,6 +136,8 @@ class PanelTest(unittest.TestCase):
             self.assertEqual(panel.templates(rgb, "pending"), {})
         with patch.object(panel, "fingerprint", side_effect=["eb26048a1ce4fe49", "unknown"]):
             self.assertEqual(panel.templates(rgb, "pending"), {"origin": 19, "target": 32})
+        with patch.object(panel, "fingerprint", side_effect=["eb26048a1ce4fe49", "5e80d693083a23a9"]):
+            self.assertEqual(panel.templates(rgb, "pending"), {"origin": 19, "target": 32, "available": 1500})
 
     def test_tactical_lines(self):
         row = self.row(
