@@ -1,0 +1,12 @@
+#!/bin/bash
+# Serial stages only; stop on first error. Each call to queue claims afresh.
+set -eu
+umask 077
+cd "$(dirname "$(realpath "$0")")"
+for stage in "$@"; do
+    tag=${stage%:*}
+    recipe=${stage#*:}
+    ./queue "$tag" "$recipe"
+    ./inspect_run "$tag"
+    grep -q '^closing private session None$' "private/work/runs/$tag/console"
+done

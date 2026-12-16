@@ -1,0 +1,25 @@
+#!/bin/bash
+set -eu
+umask 077
+cd "$(dirname "$(realpath "$0")")/private/work/runs/$1"
+shift
+awk '/^Tctl/ {if ($3>hi) hi=$3; next} /^[0-9]+\.[0-9]+ /||/closing private session|Error:|wrong window|missing dialog|missed paint/ {print} END{print "peak",hi}' console | tail -16
+if (( $# )); then
+    nice -n 15 taskset -c 0 python3 -B - "$@" <<'PY'
+from PIL import Image
+import sys
+imgs = []
+for spec in sys.argv[1:]:
+    key, *args = spec.split(':')
+    im = Image.open(key+'.png').convert('RGB')
+    if args:
+        im = im.crop(tuple(map(int,args[0].split(','))))
+    else:
+        im.thumbnail((800,800))
+    imgs.append(im)
+w,h = max(i.width for i in imgs), max(i.height for i in imgs)
+out = Image.new('RGB', (min(2,len(imgs))*w, ((len(imgs)+1)//2)*h))
+for n,im in enumerate(imgs): out.paste(im, (n%2*w, n//2*h))
+out.save('view.png')
+PY
+fi

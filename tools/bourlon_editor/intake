@@ -1,0 +1,14 @@
+#!/bin/bash
+# Run within ./job. Do not swallow W2 advisory exit codes.
+set -eu
+root=$(realpath private/work)
+folder=$root/prefix/pfx/drive_c/users/steamuser/Documents/Petroglyph/TheGreatWar/Custom_Maps
+stem=V2_BOURLON_01
+mkdir "$root/$1"
+code=0
+time python3 -B ../maps/mapgate.py sob "$folder/${stem}_"{ALLIED_CTRL,SHARED}.sob > "$root/$1/w2.json" || code=$?
+echo "mapgate: $code"
+status=0
+time python3 -B ../maps/skirmish.py "$folder" "$stem" > "$root/$1/skirmish.json" || status=$?
+echo "skirmish: $status"
+exit $((status || code))
