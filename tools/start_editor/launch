@@ -1,0 +1,6 @@
+#!/bin/bash
+# Run via the heavy-job helper's claim command; see docs/tests/bellicourt-exports.md.
+set -euo pipefail
+umask 077
+cd "$(dirname "$(realpath "$0")")/../.."
+exec /home/tali/Tali/AI/GreatWar/editor-lock python3 -IB tools/start_editor/isolate.py "$@"
