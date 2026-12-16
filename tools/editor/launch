@@ -1,15 +1,11 @@
 #!/bin/bash
-# Run via the heavy-job helper's claim command; see docs/tests/editor.md.
+# Run via the heavy-job helper's claim command; see docs/tests/waist-editor.md.
 set -euo pipefail
 umask 077
 cd "$(dirname "$(realpath "$0")")/../.."
-# One bounded 5-minute queue slot for the busy shared lock (not driver time).
-# Optional quiet interval *before* launcher preflight, for a busy lock.
-# Give the previous job time to cool off. No editor or namespace yet.
-# exec preserves flock as the direct parent for isolate.locked().
-if [[ ${1:-} == --settle ]]; then
-    shift
-    exec flock -w 300 /home/tali/Tali/AI/GreatWar/game.lock bash -ec \
-        'sleep 22; exec python3 -I tools/editor/isolate.py "$@"' -- "$@"
-fi
-exec flock -w 60 /home/tali/Tali/AI/GreatWar/game.lock python3 -I tools/editor/isolate.py "$@"
+# Coordinator's two-slot helper owns the flock for this whole command.
+# Optional quiet interval inside the slot, before the normal preflight.
+exec /home/tali/Tali/AI/GreatWar/editor-lock bash -ec '
+    if [[ ${1:-} == --settle ]]; then shift; sleep 22; fi
+    exec python3 -I tools/editor/isolate.py "$@"
+' -- "$@"

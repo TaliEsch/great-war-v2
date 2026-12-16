@@ -14,25 +14,56 @@ def check(condition, reason):
         raise SystemExit(reason)
 
 
-LOCK = Path('/home/tali/Tali/AI/GreatWar/game.lock')
+SLOTS = [Path(f'/home/tali/Tali/AI/GreatWar/editor-slot-{i}.lock') for i in (1, 2)]
+
+
+def exclusive(info, stat):
+    dev = stat.st_dev
+    ident = f'{os.major(dev):02x}:{os.minor(dev):02x}:{stat.st_ino}'
+    # editor-lock runs flock -n FD, then runs us with that same open file
+    # description inherited. The short-lived flock PID may already be gone.
+    return any(row[:1] == ['lock:'] and row[2:5] == ['FLOCK', 'ADVISORY', 'WRITE']
+               and row[6:] == [ident, '0', 'EOF'] for row in map(str.split, info.splitlines()))
 
 
 def locked():
-    # util-linux flock remains the parent through the bwrap call. Match
-    # the actual lock inode, not just an argv string or a global flag.
-    stat = LOCK.stat()
-    dev = stat.st_dev
-    ident = f'{os.major(dev):02x}:{os.minor(dev):02x}:{stat.st_ino}'
-    target = ['FLOCK', 'ADVISORY', 'WRITE', str(os.getppid()), ident, '0', 'EOF']
-    check(any(line.split()[1:] == target for line in Path('/proc/locks').read_text().splitlines()),
-          'shared game lock required; use heavy claim and launch')
+    for fd in Path('/proc/self/fd').iterdir():
+        try:
+            stat = fd.stat()
+        except FileNotFoundError:
+            continue
+        if any(path.exists() and os.path.samestat(stat, path.stat()) for path in SLOTS):
+            if exclusive((Path('/proc/self/fdinfo') / fd.name).read_text(), stat):
+                return
+    raise SystemExit('shared editor slot required; use heavy claim and launch')
+
+
+def check_processes(processes, host):
+    # The coordinator permits a second *private editor*. Only recognise the
+    # W3-style bwrap PID namespace with the actual editor present. Never
+    # exempt the host, an arbitrary Wine prefix, an unknown EXE or a game.
+    rows = [line.split(None, 2) for line in processes.splitlines()]
+    check(all(len(row) == 3 for row in rows), 'unknown process')
+    boxes = {n for n,c,a in rows if n.isdigit() and n != host and c == 'bwrap'
+             and '--unshare-all' in a and '/drive.py' in a}
+    peers = {n for n,c,a in rows if n in boxes and c == 'Public_PGTerrai'
+             and 'Public_PGTerrainEditor64.exe' in a}
+    check(len(peers) <= 1, 'both editors already active')
+    wine = {'wineserver', 'services.exe', 'winedevice.exe', 'plugplay.exe', 'svchost.exe',
+            'explorer.exe', 'rpcss.exe', 'tabtip.exe'}
+    for n, comm, args in rows:
+        line = comm + ' ' + args
+        if n in peers and (comm in wine or (comm in {'steam.exe', 'Public_PGTerrai'} and
+                                            'Public_PGTerrainEditor64.exe' in args)):
+            check(not re.search(r'(?i)TheGreatWar|compatdata|SteamLaunch', args), 'unexpected peer')
+            continue
+        if re.search(r'(?i)^\s*(?:\S+\.exe\b|wine|proton|greatwar|thegreatwar|public_pg|pressure-vessel|reaper\b|steam-launch-wr)|(?:[\\/ ]TheGreatWar[\\/]|[\\/]compatdata[\\/]2109370\b|SteamLaunch AppId=)', line):
+            raise SystemExit('Possible game process; refusing editor')
 
 
 def idle():
-    processes = sp.check_output(['ps', '-Aww', '-o', 'comm=,args='], text=True, errors='replace')
-    for line in processes.splitlines():
-        if re.search(r'(?i)^\s*(?:\S+\.exe\b|wine|proton|greatwar|thegreatwar|public_pg|pressure-vessel|reaper\b|steam-launch-wr)|(?:[\\/ ]TheGreatWar[\\/]|[\\/]compatdata[\\/]2109370\b|SteamLaunch AppId=)', line):
-            raise SystemExit('Possible game process; refusing editor')
+    processes = sp.check_output(['ps', '-Aww', '-o', 'pidns=,comm=,args='], text=True, errors='replace')
+    check_processes(processes, str(Path('/proc/self/ns/pid').stat().st_ino))
 
 
 def inkling(user=False):
@@ -141,7 +172,8 @@ def main(tag, recipe):
     waist = (recipe.parent == root/'tools/woodland/editor' and recipe.name in
              ('create.steps', 'generate.steps', 'reopen.steps', 'tint.steps', 'control.steps',
               'grid.steps', 'first.steps', 'second.steps', 'zone.steps', 'claims.steps',
-              'homes.steps', 'finalcheck.steps', 'heightcheck.steps', 'north.steps'))
+              'homes.steps', 'finalcheck.steps', 'heightcheck.steps', 'north.steps', 'east.steps',
+              'far.steps'))
     check(waist or recipe.parent == root/'tools/editor' and recipe.name in
           ('create.steps', 'generate.steps', 'reopen.steps', 'tint.steps', 'control.steps', 'grid.steps',
            'first.steps', 'second.steps', 'zone.steps', 'banks.steps', 'claims.steps', 'homes.steps',

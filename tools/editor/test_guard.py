@@ -1,5 +1,6 @@
 """No display, editor, game, service or signal calls."""
 import io
+import os
 import signal
 import unittest
 from unittest.mock import Mock, patch
@@ -8,6 +9,26 @@ import isolate
 
 
 class Guard(unittest.TestCase):
+    def test_slot(self):
+        stat = Mock(st_dev=os.makedev(8, 1), st_ino=123)
+        line = 'lock: 1: FLOCK ADVISORY WRITE 345 08:01:123 0 EOF'
+        self.assertTrue(isolate.exclusive(line, stat))
+        for old, bad in [('123','124'), ('WRITE','READ'), ('FLOCK','POSIX'), ('0 EOF','0 9')]:
+            self.assertFalse(isolate.exclusive(line.replace(old,bad), stat))
+        self.assertFalse(isolate.exclusive('', stat))
+
+    def test_editor_peer(self):
+        peer = ('2 bwrap bwrap --unshare-all /drive.py\n'
+                '2 Public_PGTerrai Public_PGTerrainEditor64.exe\n'
+                '2 steam.exe steam.exe Public_PGTerrainEditor64.exe\n2 wineserver wineserver\n')
+        isolate.check_processes(peer, '1')
+        for invalid in [peer.replace('2 ', '1 '), peer.split('\n',1)[1],
+                        peer + '2 game.exe game.exe', peer + '1 wine wine',
+                        peer + '2 steam.exe steam.exe TheGreatWar.exe',
+                        peer + peer.replace('2 ', '3 '), 'garbage']:
+            with self.assertRaises(SystemExit):
+                isolate.check_processes(invalid, '1')
+
     def test_start(self):
         for value, ok in [('73999', True), ('74000', False), ('0', False),
                           ('-', False), (OSError(), False)]:
