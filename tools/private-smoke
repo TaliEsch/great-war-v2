@@ -59,4 +59,8 @@ python3 tools/smoke-guard.py bwrap --die-with-parent --new-session --clearenv \
   --setenv PROTON_USE_XALIA 0 --setenv PROTON_USE_WINED3D 0 --setenv __EGL_VENDOR_LIBRARY_FILENAMES /usr/share/glvnd/egl_vendor.d/50_mesa.json \
   --setenv LP_NUM_THREADS 2 --setenv PROTON_LOG 1 --setenv PROTON_LOG_DIR /out --setenv DXVK_FRAME_RATE 12 \
   /bin/bash /inside "$1" </dev/null >"$run/session.log" 2>&1
+# Gamescope can exit zero when its child failed. Demand a positive control.
+if [[ $1 == display ]]; then
+    grep -Fxq 'Display probe complete' "$run/session.log" || { echo 'No display/input proof'; exit 5; }
+fi
 LOCKED_GAME

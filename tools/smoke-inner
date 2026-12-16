@@ -29,6 +29,49 @@ if [[ $1 == display ]]; then
     shot cube2
     kill "$cube"; wait "$cube" || :
     if cmp -s /out/cube1.png /out/cube2.png; then echo 'Unchanged output'; exit 5; fi
+    # Exercise motion and press/release on a harmless private 1:1 surface.
+    # A display-only run has neither Proton, game files nor a host connection.
+    python3 -B - <<'PYCTL' &
+from tkinter import Tk
+app=Tk()
+app.title('Private control')
+app.geometry('1600x900+0+0')
+app.configure(bg='#192434')
+def receive(e):
+    with open('/out/click','w') as f:
+        print(e.x_root,e.y_root,file=f)
+    app.configure(bg='#24775c')
+app.bind('<ButtonRelease-1>',receive)
+# Headless compositors may suspend capture on a perfectly static client.
+def heartbeat():
+    pixel.configure(bg='#ffffff' if pixel.cget('bg')=='#000000' else '#000000')
+    app.after(150,heartbeat)
+from tkinter import Frame
+pixel=Frame(app,bg='#000000',width=2,height=2)
+pixel.place(x=0,y=0)
+heartbeat()
+app.mainloop()
+PYCTL
+    panel=$!
+    wid=$(timeout 5 xdotool search --sync --onlyvisible --name '^Private control$' | head -1)
+    xdotool windowfocus --sync "$wid"
+    sleep .65
+    shot before
+    if point 'Wrong title' 321 712 || point 'Private control' 1600 900; then exit 4; fi
+    [[ ! -e /out/click ]]
+    point 'Private control' 321 712
+    sleep .65
+    shot after
+    [[ $(cat /out/click) == '321 712' ]]
+    if cmp -s /out/before.png /out/after.png; then exit 5; fi
+    kill "$panel"; wait "$panel" || :
+    python3 -B - <<'PYCTL'
+from PIL import Image
+for img, color in [('before',(25,36,52)), ('after',(36,119,92))]:
+    with Image.open('/out/'+img+'.png') as p:
+        if p.size != (1600,900) or max(abs(a-b) for a,b in zip(p.convert('RGB').getpixel((300,350)),color))>4:
+            raise SystemExit('wrong surface: '+img)
+PYCTL
     echo 'Display probe complete'
     exit
 fi

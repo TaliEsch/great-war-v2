@@ -22,7 +22,7 @@ def safe(path, limit):
 
 
 def guard(path, args):
-    if not safe(path, 74000):
+    if not safe(path, 62000):
         return 75
     with subprocess.Popen(args) as child:
         try:
@@ -48,5 +48,5 @@ if __name__ == '__main__':
         sys.exit(2)
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(143))
     os.sched_setaffinity(0, {0, 1, 8, 9})  # two physical cores, including their SMT siblings
-    os.nice(10)
+    os.nice(max(0, 15 - os.nice(0)))
     sys.exit(guard(sensor(), sys.argv[1:]))
