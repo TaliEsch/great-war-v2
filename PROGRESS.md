@@ -58,6 +58,8 @@
 
 **Throughout:** tag, stage and launch the integrated daily. On 22 Dec give the owner a verified-only progress build unless cancelled, with unverified work listed separately. After feedback, correct failures before broadening scope. A new test or a cut is not ledger growth; record a missed checkpoint rather than relabel work.
 
+- Shared documentation and reporting: `tools/check` on `8ebc20c` (13 folders, 215 files, 147 Python / 17,477 lines, 89 shared) vs #54 `8faf16e` (+4 files/+1 Python/+149 lines/+5 tests) and #59 `0767c1f` (+7/+4/+797/+22). All three 23 Lua, four smoke, full duplicate reports zero (`work/return-gate.S67UETG6`). Reviewed lint-only nonmutation and nightly pause, budget and replay controls. Timer not deployed yet.
+
 ## 16 Dec 20:13 UTC · checked automation, no game credit
 
 - `tools/check` from `ffff194` vs proposed trees, `work/return-gate.ch6FcxJb`: 13 folders, 210 files / 146 Python / 17,289 lines / 89 shared. Deltas (files/Python/lines/tests): #61 `bb0c5d9` unchanged; #57 `445f3f9` +5/1/188/0; #55 `a43edd8` +2/2/314/7; #52 `d81497a` +2/2/401/11; #47 `f0363f9` +7/1/338/15; #46 `bbc1928` +2/1/306/15; #51 `c5b63f9` +2/1/348/15. All full duplicate reports zero, 23 Lua and 4 smoke unchanged. Reviewed staged guards and synthetic round trips, not host deployment. #54 `256c84a` superseded by the shared docstring check.
