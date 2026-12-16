@@ -29,7 +29,12 @@ function FillTrenchDataByInstance()
         for n=1,3 do
             local name = 'CAPTURE_POINT_'..faction..'_0'..n..'_000'
             if n<=count then bind(group.ControlPointsIds, name, s.TeamRef)
-            else assert(not group.ControlPointsIds[name].obj_ref and not Get_Object_By_Name(name), 'Bellicourt: extra') end
+            else
+                assert(not group.ControlPointsIds[name].obj_ref and not Get_Object_By_Name(name), 'Bellicourt: extra')
+                -- Surrender iterates every slot, unlike normal registration.
+                -- Keep only the claims this fixed field actually supplies.
+                group.ControlPointsIds[name] = nil
+            end
         end
     end
     side(sides.Faction1,Faction1Control,'SOUTH','PLAYER_COMMAND_TRENCH','ALLIED',1)

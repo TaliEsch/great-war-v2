@@ -32,7 +32,20 @@ local function crossing(reply,fault,expected,collect,load)
         elseif name==(wood and 'CAPTURE_POINT_ALLIED_03_000' or second) and fault=='extra' then return {name=name,team=0} end
         return ref
     end
-    function t.credit(api)
+    local awarding, query, transfer
+    function t.credit(api,seat)
+        local owner=api.Get_Capture_Point_Owning_Team
+        function api.Get_Capture_Point_Owning_Team(ref)
+            if awarding then
+                assert(ref,'missing surrender target')
+                assert(not query[ref]); query[ref]=true
+            end
+            return owner(ref)
+        end
+        function api.Set_Capture_Point_Owning_Team(ref,player)
+            assert(awarding and query[ref] and player==seat and ref.team~=seat-1 and not transfer[ref])
+            transfer[ref]=true
+        end
         function api.Is_Object_Valid(ref) return not (fault=='invalid' and ref.name==station) end
         function api.Get_Object_ID(ref)
             if type(ref)=='number' then return ref end
@@ -56,7 +69,7 @@ local function crossing(reply,fault,expected,collect,load)
             for name in pairs(places) do assert(handlers[refs[name]]==g.VictoryCPCheck) end
             local ai=stem..(seat==1 and 'NORTH' or 'SOUTH')..'_000'
             assert(requests.LoadTrenchData=='TrenchTemplates.'..ai)
-            if not fault then collect(seat,refs,requests,reply) end
+            if not fault and not t.award then collect(seat,refs,requests,reply) end
             signals.GamePhaseStarted{PhaseName='GAME_PHASE_TACTICAL_PRE_BATTLE'}
             assert(advance(5)==1 and asked()==1 and #reads==0)
             assert(rows[ids[1]].value:find('TEXT_'..base,1,true))
@@ -87,6 +100,43 @@ local function crossing(reply,fault,expected,collect,load)
                 event(name,'Captured'); advance(1); assert(g.Is_Timer_Active(m.MainTimer))
                 event(name,'Captured'); advance(1); counts(wood and 3 or seat+1)
             end
+            if t.award then
+                local function decide(choice)
+                    signals.ServerTacticalStrategicScriptEvent{ScriptString='HARDCHOICE_AI_SURRENDER_00_Choice_0'..choice..'_Continue'}
+                end
+                awarding,query,transfer=true,{},{}
+                decide(1)
+                assert(not next(query) and not next(transfer) and #outcome==0 and g.Is_Timer_Active(m.MainTimer))
+                if t.award=='old' then
+                    -- Negative control: put a declared but empty stock slot back.
+                    g.Faction1Control.ControlPointsIds.CAPTURE_POINT_ALLIED_03_000={}
+                    local ok,msg=pcall(decide,2)
+                    assert(not ok and msg:find('missing surrender target',1,true),tostring(msg))
+                    return
+                end
+                if t.award=='exchange' then
+                    awarding=false
+                    event(station,'Captured'); event(deck,'Captured')
+                    awarding=true
+                end
+                decide(2)
+                awarding=false
+                assert(m.Override_Victory and m.Override_Victory_Value==7 and #outcome==0)
+                for _,ref in pairs(refs) do
+                    assert(query[ref] and (transfer[ref]==true)==(ref.team~=seat-1))
+                end
+                if t.award=='silent' then
+                    advance(1); counts(wood and 3 or seat+1)
+                    assert(#outcome==0 and g.Is_Timer_Active(m.MainTimer))
+                    return
+                end
+                scores[seat]=400
+                for ref in pairs(transfer) do event(ref.name,'Captured') end
+                counts(total); advance(0)
+                assert(#outcome==4 and outcome[1]=='scale:'..seat..':7' and outcome[2]=='scale:'..(3-seat)..':7')
+                assert(outcome[3]=='win:'..(seat-1)..':2')
+                return
+            end
             local winner=reply=='decline' and 3-seat or seat
             scores[winner]=400
             if reply=='refuse' then advance(g.Get_Timer_Remaining_Time(m.MainTimer))
@@ -115,8 +165,13 @@ return function(fixture,source,load,seeds,collect)
             fixture(source,load,base,seat,false,seeds[1],true,nil,reply,crossing(reply,fault,expected,collect,load))
         end
         for _,reply in ipairs({'accept','decline','refuse'}) do run(reply); run(reply,'late') end
+        for _,mode in ipairs({'native','exchange','silent','old'}) do
+            local t=crossing('decline',nil,nil,collect,load)
+            t.award=mode
+            fixture(source,load,base,seat,false,seeds[1],true,nil,'decline',t)
+        end
         for fault,reason in pairs({zero='start',invalid='absent',absent='absent',duplicate='identity',
                 changed='changed',neutral='owner',owner='owner',extra='extra'}) do run('decline',fault,reason) end
     end
-    print(label..': 12 skirmish starts through settlement, 16 invalid setups stopped; pieces per bank: '..pieces)
+    print(label..': 12 skirmish starts through settlement, 16 invalid setups stopped; 8 surrender probes; pieces per bank: '..pieces)
 end
