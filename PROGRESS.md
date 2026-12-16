@@ -6,7 +6,7 @@
 
 **Design slots: 2/2.** First implementation commits below give latest possible start times, not permission to reset a clock. Use earlier work where known. UTC, December 2026:
 
-- **1 · [Deep Front](OWNER-DECISIONS.md#evening-16-dec-2026--deep-front-sliding-battlefield) — flagship persistence.** First gate: one map, two variants, same campaign edge twice; vary selection via prior battle count only. No large map work, outcome logic or defender bonus before proof. If blocked, document the exact limit and native alternative, park the full goal under the [conditional standing approval](OWNER-DECISIONS.md#evening-16-dec-2026--deep-front-sliding-battlefield). No DLL work now. Original clock: `1923be2`, 16 Dec 08:12; reach a real mechanic test by 18 Dec 08:12 at latest. P2 stopped before Loaded. Narrow or cut this approach if it cannot reach play. Claude separately requested [one P8 retry](workers/P8.md) after the [startup investigation](docs/tests/startup.md). P8 reached June with no battle. [Empty-turn control](docs/tests/startup.md#p8-campaign-control--not-daily-evidence) only. Retire this one-shot diagnostic method: no detectable difference between absent qualifying losses and missing delivery. P8 authority closed. [P9](workers/P9.md) manually engaged Verdun → Thionville and returned to the map ([K05c–K07l](docs/designs/campaign-fronts.md#p9--manual-battle-and-campaign-return)). [K07n–K08d](docs/designs/campaign-fronts.md#p9--first-advance-after-the-battle) confirm the first June advance, no V2 receipt observed. Not a verified mechanic.
+- **1 · [Deep Front](OWNER-DECISIONS.md#evening-16-dec-2026--deep-front-sliding-battlefield) — flagship persistence.** First gate: one map, two variants, same campaign edge twice; vary selection via prior battle count only. No large map work, outcome logic or defender bonus before proof. If blocked, document the exact limit and native alternative, park the full goal under the [conditional standing approval](OWNER-DECISIONS.md#evening-16-dec-2026--deep-front-sliding-battlefield). No DLL work now. Original clock: `1923be2`, 16 Dec 08:12; reach a real mechanic test by 18 Dec 08:12 at latest. [P10](docs/tests/deep-front.md#p10--daily-09) exercised A, not the return: no June after focus loss. [P11](workers/P11.md) held pending a clear desktop window. Capture both deployments in one campaign. Do not repeat the [retired receipt method](#16-dec-1654-utc--deep-front-replaces-the-receipt-path).
 - **2 · [Better AI research](workers/W39.md)** (16 Dec 18:15 UTC after cutting the unlock fee). One dedicated researcher; no AI implementation or difficulty change. First requirement: evidence for a testable, legal decision at equal resources.
 - **Cut · [Technology prepayment](docs/research/unlock-payment.md).** No supported shared pre-commit check and atomic RP + national Supply payment for both buyers. A completion event cannot refuse a purchase. Keep stock unlocks.
 - **Cut · [XML-only lab scaling](docs/research/scale-parity.md)**: the AI's literal `< 5` RP stop cannot scale via XML. At ×4, 2 becomes 8, admitting a later purchase that was previously skipped. Keep stock RP. No verification credit.
@@ -44,6 +44,17 @@
 
 **Daily integrated build · verified-only owner checkpoint 22 Dec evening unless cancelled · no freeze or fixed final deadline.** Keep all eight and maps in scope as backlog, not simultaneous designs. A skirmish does not verify a campaign feature. Play-tests run in play-test workers via `../real-game-run` (AGENTS, owner 16 Dec). At risk: precise physical damage replay, permanent point control and the cross-battle state bridge. No full railway simulator or per-unit XP system forecast.
 
+## Roadmap · order, not deadlines
+
+[Owner budget](OWNER-DECISIONS.md#evening-16-dec-2026--quality-and-time-budget): **at least through mid-January 2027**, then continue until the owner is completely satisfied. Use extra time for repeat play, both factions, balance and regressions. The two active slots and the original 48-hour clocks above remain binding. Each numbered item is a priority, **not** a multi-mechanic slot. After an independent verification or a documented cut, admit only the next small, testable piece.
+
+1. **Deep Front first (active).** Prove or falsify count-selected A → B on the same campaign front. A positive result permits one region pilot, not mass map production. Independently test direction after wins and losses, works continuity, defender compensation and AI viability before expanding. If the native route fails, record the limiting evidence, nearest alternative and parked goal. No engine work now.
+2. **Supply economy (parked).** Upkeep cut; no hidden debit. Compare the P5 order with stock; do not count it twice. Keep ordinary depots, not the failed delay. Lab XML path cut after W37: no matching AI threshold. Unlock fees cut after W38: no shared transaction. Retain only combinations that keep attacks affordable and research close to stock.
+3. **Better AI (research active).** Start **one dedicated research worker** before implementing. Require [sourced Lua options and quality measures](docs/research/ai-opponent.md#research-worker--only-at-ai-admission); continue research alongside experiments. Establish matched attack and defence baselines at equal budgets. Try one idea at a time, compare challenge, fairness and variety in-game, and keep what plays best. No prescribed counterplay or temperament. Research and baselines do not count as verified mechanics.
+4. **Fair difficulty (queued after decision tests).** Map menu labels to actual campaign and tactical settings. Remove combat-stat advantages, then compare acceptable challenge levers one at a time with the measured AI held fixed. Recheck both sides, attack affordability and research pace. Do not mask weak decisions with richer settings.
+
+**Throughout:** tag, stage and launch the integrated daily. On 22 Dec give the owner a verified-only progress build unless cancelled, with unverified work listed separately. After feedback, correct failures before broadening scope. A new test or a cut is not ledger growth; record a missed checkpoint rather than relabel work.
+
 ## 16 Dec 18:25 UTC · Deep Front pair interrupted
 
 - Lead checked [L06e, L07g–h and L08a–c](docs/tests/deep-front.md#p10--daily-09). Live A/32/0/17 `_1916`, Minor Loss, May return and locked cards; no second pending panel. Input stopped at focus loss. No June, no switch verdict or ledger increase. Await runner cleanup. [P11](workers/P11.md) held for a clear desktop window; measure both May and June directly in one new campaign. No more same-turn order attempts.
@@ -57,6 +68,12 @@
 - #40 `e3cee3c`: inspected both docs and checked the AI request, tutorial selection/Apply and completed-tech event. At 129 Supply, a 30 fee breaks the 100 reserve; confirmation cannot be based on a stale quote of 130. No joint gate found. No runtime, tool or design module added.
 - Lead `tools/check` on `344ba82` vs `48b480c`, `work/return-gate.pRKJR6i7`: 11 tools folders / 195 files, 140 Python / 16,199 lines, both full duplicate reports zero, 21 mod Lua, 67 shared tests, four smoke and five offline replays unchanged (including Deep Front).
 - #40 approved without findings and merged `2925e29`; W38 retired. After the cut, [W39](workers/W39.md) took the second slot for research only. No new verification credit.
+
+## 16 Dec 18:08 UTC · Deep Front test daily
+
+- #38 `aef5602` APPROVE, all four findings resolved. Built and staged exact master `eef80779b0f5`, tag `v2-day2.3`, via `python3 -B -m tools.daily --install`. Private `work/daily-el_jw_c7/V2-daily-eef80779b0f5.zip` SHA-256 `2bdc0bd270bb3d57dd656d51f77231042daa9e5065375e29a262e0062da60744`. Scratch `work/private/daily-10ned4l3` is not a launch. No selector verdict before two matched deployments. No terrain or AI claims.
+
+- #39 exact `b762441` APPROVE after fixing the pinned function references. Compared `846bda7` with `db1728d` again after #38 (`work/return-gate.2DAFXhTa`): both 11 folders / 195 files, 140 Python / 16,199 lines, zero duplicate lines in both full reports, 21 Lua, 67 + 4 tests and five replays. Source-only audit, no runtime change.
 
 ## 16 Dec 18:05 UTC · Deep Front review follow-up
 
@@ -91,25 +108,9 @@
 
 ## 16 Dec 16:54 UTC · Deep Front replaces the receipt path
 
+- P2 stopped before Loaded. Narrow or cut this approach if it cannot reach play. Claude separately requested [one P8 retry](workers/P8.md) after the [startup investigation](docs/tests/startup.md). P8 reached June with no battle. [Empty-turn control](docs/tests/startup.md#p8-campaign-control--not-daily-evidence) only. Retire this one-shot diagnostic method: no detectable difference between absent qualifying losses and missing delivery. P8 authority closed. [P9](workers/P9.md) manually engaged Verdun → Thionville and returned to the map ([K05c–K07l](docs/designs/campaign-fronts.md#p9--manual-battle-and-campaign-return)). [K07n–K08d](docs/designs/campaign-fronts.md#p9--first-advance-after-the-battle) confirm the first June advance, no V2 receipt observed. Not a verified mechanic.
 - Slot 1 stays persistence; slot 2 remains frontline upkeep feasibility, no activation. No new credit or reset. P9 supplies the manual route (Verdun → Thionville), not evidence of a revisit. Start with **two variants of that one field**, fresh campaign and same side. Park the unregistered rebuilding cost. Leave the threshold observer out of this test.
 - `GameConstants.xml:2863–2901` names a native selector upstream of tactical Lua: front age + prior count × multiplier → date bucket → alternate instance. `Instances.xml:13148–13238,14294–14300` supplies two physically distinct terrain references with one control layout. Verify actual selection before assuming translation of geometry, victory direction, ownership or AI adaptation.
-
-## 16 Dec 18:08 UTC · Deep Front test daily
-
-- #38 `aef5602` APPROVE, all four findings resolved. Built and staged exact master `eef80779b0f5`, tag `v2-day2.3`, via `python3 -B -m tools.daily --install`. Private `work/daily-el_jw_c7/V2-daily-eef80779b0f5.zip` SHA-256 `2bdc0bd270bb3d57dd656d51f77231042daa9e5065375e29a262e0062da60744`. Scratch `work/private/daily-10ned4l3` is not a launch. No selector verdict before two matched deployments. No terrain or AI claims.
-
-- #39 exact `b762441` APPROVE after fixing the pinned function references. Compared `846bda7` with `db1728d` again after #38 (`work/return-gate.2DAFXhTa`): both 11 folders / 195 files, 140 Python / 16,199 lines, zero duplicate lines in both full reports, 21 Lua, 67 + 4 tests and five replays. Source-only audit, no runtime change.
-
-## Roadmap · order, not deadlines
-
-[Owner budget](OWNER-DECISIONS.md#evening-16-dec-2026--quality-and-time-budget): **at least through mid-January 2027**, then continue until the owner is completely satisfied. Use extra time for repeat play, both factions, balance and regressions. The two active slots and the original 48-hour clocks above remain binding. Each numbered item is a priority, **not** a multi-mechanic slot. After an independent verification or a documented cut, admit only the next small, testable piece.
-
-1. **Deep Front first (active).** Prove or falsify count-selected A → B on the same campaign front. A positive result permits one region pilot, not mass map production. Independently test direction after wins and losses, works continuity, defender compensation and AI viability before expanding. If the native route fails, record the limiting evidence, nearest alternative and parked goal. No engine work now.
-2. **Supply economy (parked).** Upkeep cut; no hidden debit. Compare the P5 order with stock; do not count it twice. Keep ordinary depots, not the failed delay. Lab XML path cut after W37: no matching AI threshold. Unlock fees cut after W38: no shared transaction. Retain only combinations that keep attacks affordable and research close to stock.
-3. **Better AI (research active).** Start **one dedicated research worker** before implementing. Require [sourced Lua options and quality measures](docs/research/ai-opponent.md#research-worker--only-at-ai-admission); continue research alongside experiments. Establish matched attack and defence baselines at equal budgets. Try one idea at a time, compare challenge, fairness and variety in-game, and keep what plays best. No prescribed counterplay or temperament. Research and baselines do not count as verified mechanics.
-4. **Fair difficulty (queued after decision tests).** Map menu labels to actual campaign and tactical settings. Remove combat-stat advantages, then compare acceptable challenge levers one at a time with the measured AI held fixed. Recheck both sides, attack affordability and research pace. Do not mask weak decisions with richer settings.
-
-**Throughout:** tag, stage and launch the integrated daily. On 22 Dec give the owner a verified-only progress build unless cancelled, with unverified work listed separately. After feedback, correct failures before broadening scope. A new test or a cut is not ledger growth; record a missed checkpoint rather than relabel work.
 
 ## 16 Dec 16:25 UTC · P9 closure and report review
 
