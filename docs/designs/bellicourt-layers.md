@@ -75,3 +75,7 @@ The editor manual (pp.64–66, MapSpawnZone and PostFX, `work/web/manual.txt:276
 ### 16 Dec · start-marker check at deployment scale
 
 The manual (Triangle Placement Grid, extracted lines 2659–73) asks for the actual intersections under both starts. A stock-derived phase, a blue flag on the overview and a buildable region are different checks. Toggle the editor grid on a read-only reopening of the autumn pair. Inspect the command marks at closer scale or measure the offset from independently identifiable intersections if obscured. Preserve a same-camera negative control. Compare the spacing and phase to the predicted deployment, not just the starts relative to each other. No nudges on inferred coordinates, no new trench or changed terrain; any ambiguity goes to the private configurator queue rather than being called a snap.
+
+### 16 Dec · skirmish options and teams
+
+Use the shipped skirmish script unchanged, alongside the authenticated editor pairs. Check whether the ordinary fields still request the correct profiles, assign ownership and finish for either human under a permutation of team IDs. Check four seasonal state sets and the match slider including zero or negative fallback, both sides. Compare the weather API call trace to Map03, not the look of the viewport: native binding, time-options availability and player-side assignment are game questions. On a stock quirk preserve it and add a trial condition. Keep template and balance unchanged. No campaign or online variants.
