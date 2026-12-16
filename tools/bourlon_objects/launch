@@ -1,0 +1,9 @@
+#!/bin/bash
+# Run via the heavy-job helper's claim command; see docs/tests/bourlon-objects.md.
+set -euo pipefail
+umask 077
+cd "$(dirname "$(realpath "$0")")/../.."
+# Exclusive as in W19: one coordinator, no nested wrapper, no game launch.
+exec systemd-run --user --quiet --scope -p CPUQuota=65% -p CPUQuotaPeriodSec=10ms \
+    uclampset -M 200 -- /home/tali/Tali/AI/GreatWar/editor-lock --game \
+    nice -n 19 taskset -c 0 python3 -IB tools/bourlon_objects/isolate.py "$@"
