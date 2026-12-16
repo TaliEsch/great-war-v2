@@ -148,11 +148,12 @@ do
     advance()
     local candidate=log[#log]
     assert(candidate:match('candidate '..b))
-    for _=1,2 do
+    for attempt=1,2 do
         local restored,emit,tick,reload,calls,lines=vm{restore=saved}
         assert(restored.V2_Runtime~=original.V2_Runtime and lines[#lines]:match('restore r=4'))
         assert(restored.V2_State and restored.V2_State~=saved.state)
-        emit('destroyed',report(a,b,2))
+        -- First restore must qualify without any new input. Second sees a duplicate.
+        if attempt==2 then emit('destroyed',report(a,b,2)) end
         tick()
         assert(lines[#lines]==candidate and #calls==0)
         reload()

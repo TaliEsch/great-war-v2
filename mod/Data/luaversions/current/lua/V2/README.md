@@ -19,6 +19,8 @@
 - At most two destinations; no immediate renewal. Never use an effect ID supplied by a save.
 
 ## Side effects
+- This variant extends the freshly loaded stock entry's local campaign-ID table with one
+  V2 key for event eligibility. Calls its original Main once; no stock file or API changes.
 - Changes only VM state and subscriptions, with bounded log fields; no filesystem access.
 - No write adapter in the observer. Only the offline fixture supplies simulated add/remove.
 - False add rolls back. Uncertain add or failed removal retains a cleanup obligation.
