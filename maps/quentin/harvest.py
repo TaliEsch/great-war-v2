@@ -5,7 +5,10 @@ import math
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 
-import field
+if __package__:
+    from . import field
+else:  # direct script
+    import field
 
 ROAD = [(-600, 16800), (-280, 8600), (320, 400), (5100, -4200), (9200, -5350), (13700,-7300)]
 STREET = [(-13700, -1450), (-3200, 400), (1600, 400), (5800, 1780), (13700, 4710)]

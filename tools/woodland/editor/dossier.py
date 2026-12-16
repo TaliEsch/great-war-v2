@@ -1,18 +1,16 @@
 """Audit saved Waist against authoring evidence, not hidden masks or a running game."""
 import argparse
-import hashlib
 import json
-import xml.etree.ElementTree as ET
 
 import numpy as np
 from PIL import Image
 
 from .paint import preview
-from .seed import (CTRL, D, MAPS, ROLES, SHARED, TITLE, WORK, lattice, objects,
+from .seed import (CTRL, D, MAPS, ROLES, SHARED, TITLE, WORK, lattice,
                    relief, require, screen, zone)
-from bellicourt import prop
-from bundle import patch
-from survey import read_sob
+from tools.twwf import mapio
+from tools.twwf import screen as readback
+from tools.twwf.screen import MOVE, TERRITORY, panel, patch
 
 ORDER = ['A','B','X','Y','south','north']
 NAMES = ['Capturable_Region_'+D['zones'][k]['label'] for k in ORDER]
@@ -20,57 +18,24 @@ NAMES = ['Capturable_Region_'+D['zones'][k]['label'] for k in ORDER]
 
 def inventory(layer, suffix, count):
     path = MAPS/f'{TITLE}_{suffix}.sob'
-    data = read_sob(path)
-    require(data['size'] == [27320,33520] and data['bounds'] == [[-12440,-15540],[12440,15540]]
-            and data['region_grid'] == dict(columns=683, rows=838, cell=40), 'wrong frame')
-    require(data['regions'] == NAMES[:count], f"wrong regions: {data['regions']}")
-    objs = {obj['id']: obj for obj in data['objects']}
-    require(len(objs) == (10 if layer == CTRL else 20), 'wrong count')
-    by_name = {obj['name']: obj for obj in objs.values()}
-    records = dict(objects(ET.parse(path)))
-    for name, xy in ROLES[layer].items():
+    data = mapio.inventory(path,ROLES[layer],NAMES[:count],control=layer==CTRL,lattice=lattice)
+    by_name = {obj['name']:obj for obj in data['objects']}
+    for name,xy in ROLES[layer].items():
         obj = by_name[name]
-        require(obj['type'] == name[:-4] and obj['xyz'][:2] == list(xy), name)
-        if name.startswith('MARKER_'):
-            facing = prop(records[name], 'FACING_DATAPACK_CHUNK').text
-            require(list(map(float, facing.split())) == [0, 0, 45.010986], 'start rotated')
-            require(obj['faction'] == 'HUMANPLAYER' and obj['parent'] is None and lattice(*xy), name)
-        else:
-            flag = objs[obj['parent']]
-            faction = 'ENEMYPLAYER' if layer == CTRL else 'ENVIRONMENTPLAYER'
-            require(flag['type'] == 'SPAWNER' and flag['faction'] == faction, 'wrong flag')
-            require(flag['xyz'][:2] == [c+75 for c in xy], 'detached flag')
         print(obj['id'], name, obj['xyz'], zone(xy))
     return data
 
 
 def alignment(path):
-    a = np.asarray(Image.open(path).convert('RGB'), dtype=int)
-    for key, (x, y) in ROLES[CTRL].items():
-        i, j = round(1067+.03796*x), round(828-.03796*y)
-        area = a[j-4:j+5, i-4:i+5]
-        if key.startswith('MARKER_'):
-            m = (area[:,:,2]-area[:,:,0] > 35) & (area[:,:,2] > 135)
-        else:
-            m = (area == [0,122,0]).all(axis=-1)
-        print(i, j, key, m.sum())
-        require(m.sum() >= 2, 'control not visible near '+key)
+    readback.alignment(path,ROLES[CTRL])
 
 
 def files(shared=SHARED):
-    yield MAPS/(TITLE+'.ted'), 'Maps'
-    for layer in [CTRL, shared]:
-        for ext in ['sob', 'cpd', 'gpd']:
-            yield MAPS/f'{TITLE}_{layer}.{ext}', 'Maps/'+('ServerObjects' if ext == 'sob' else 'Passability')
-    yield WORK/'inputs'/(TITLE+'.tga'), 'Textures/SRGB'
+    return mapio.native_files(MAPS,WORK/'inputs',TITLE,[CTRL,shared])
 
 
 def manifest(shared=SHARED):
-    records = []
-    for f, folder in files(shared):
-        require(f.resolve() == f and f.is_file() and f.stat().st_nlink == 1 and f.stat().st_size, str(f))
-        records.append(dict(source=str(f), target=f'Data/Art/{folder}/{f.name}', bytes=f.stat().st_size,
-                            sha256=hashlib.sha256(f.read_bytes()).hexdigest()))
+    records = mapio.file_records(files(shared))
     if shared != SHARED:
         return dict(status='editor checkpoint only; DO NOT DEPLOY', deployable=False,
                     painted=ORDER[:2], missing=ORDER[2:], files=records)
@@ -81,14 +46,7 @@ def manifest(shared=SHARED):
                 PassabilityFilePrefix=TITLE+'_SHARED', files=records)
 
 
-LEGEND = [(181,230,29), (179,255,255), (213,162,213), (136,0,21), (94,72,0), (202,156,0)]
-MOVE = (101,369,413,754)
-TERRITORY = (104,521,410,898)
-
-
-def panel(path, box):
-    with Image.open(path) as im:
-        return np.asarray(im.convert('RGB').crop(box))
+LEGEND = list(readback.PALETTE[:6])
 
 
 def verify_regions(a, count=6):
@@ -115,10 +73,7 @@ def verify_regions(a, count=6):
             if i >= count:
                 continue
             for d in ([0] if name.startswith('MARKER_') else [0,75]):
-                tile = patch(a, pt[0]+d, pt[1]+d)
-                hit = (tile == LEGEND[i]).all(axis=-1)
-                require(hit[3,3] and hit.mean() >= .75 and (tile[~hit] >= LEGEND[i]).all() and
-                        not any((tile[~hit] == c).all(axis=-1).any() for c in LEGEND), name)
+                readback.region_at(a,pt[0]+d,pt[1]+d,LEGEND,i,name)
     print('region pixels:', present)
 
 
@@ -205,17 +160,10 @@ def main():
     territory = panel(final/'regions.png', TERRITORY)
     same_regions(territory, panel(WORK/'runs'/args.far/'north.png', TERRITORY))
     saved = panel(WORK/'runs'/args.zoned/'ring.png', MOVE)
-    delta = (move != saved).any(axis=-1)
-    print('movement delta, including frame:', delta.sum(), '/', delta.size)
-    require(not delta[3:-3,3:-3].any(), 'movement changed')
-    for image in (move, saved):
-        colors = {tuple(row) for row in image[delta]}
-        require(colors <= {(0,0,0), (255,255,255), (188,0,188)}, 'movement in frame')
+    readback.same_movement(move,saved)
     movement(move)
-    for i, color in enumerate(LEGEND):
-        y = 137+17*i
-        swatch = panel(final/'regions.png',(27,y-6,40,y+6))
-        require((swatch == color).all(axis=-1).sum() > 40, 'legend '+ORDER[i])
+    with Image.open(final/'regions.png') as im:
+        readback.legend(np.asarray(im.convert('RGB')),len(LEGEND))
     verify_regions(territory)
     export = (screen(args.export,'heightcheck') if args.export else screen('roundtrip','reopen'))/'out.png'
     relief(export)

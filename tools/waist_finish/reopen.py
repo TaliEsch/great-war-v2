@@ -2,49 +2,22 @@
 import hashlib
 import os
 from pathlib import Path
+from tools.twwf import mapio
 
 import numpy as np
 
-from .audit import WORK, bank, height, image, need, overview, same_movement, w
+from .audit import WORK, bank, height, image, need, overview, w
+from tools.twwf.screen import classify, densest, extension, fit_residual, same_movement
 from .intake import private, sealed
 from .paired import compare
 
 
 def local(tag, recipe, edited):
-    run = WORK/'runs'/tag
-    private(run)
-    script = Path(__file__).with_name(recipe+'.steps').read_text()
-    need((run/'steps').read_text()==script, 'recipe changed')
-    need('closing private session None' in (run/'console').read_text(), 'unfinished run')
-    if edited:
-        need((run/'source').read_text()=='sealed','wrong bind')
-    for line in script.splitlines():
-        if line.startswith('expect '):
-            _, name, title = line.split(' ', 2)
-            need(title in (run/(name+'.txt')).read_text(), line)
+    run = mapio.readback(WORK,'belleau',tag,recipe)
+    source = run/'source'
+    private(source,False)
+    need(source.read_text()==('sealed' if edited else 'field'),'wrong bind')
     return run
-
-
-def extension(before, after):
-    # Fixed full-width footprint, not an allowance for arbitrary changes at the edge.
-    expected = before.copy()
-    need((before[369,14:298]==(15,88,71)).all() and (before[370,14:298]==(0,255,0)).all(), 'unexpected lip')
-    need((before[369:371,298]==[[76,57,112],[66,165,66]]).all(), 'unexpected corner')
-    expected[369:371,14:299] = before[368,14:299]
-    need((expected[368:371,14:298]==(18,52,86)).all() and
-         (expected[368:371,298]==(78,34,122)).all(), 'blue reference')
-    print('required delta', (before!=expected).any(2).sum())
-    same_movement(after,expected)
-
-
-def classify(a):
-    r,g,b = a.astype(int).transpose(2,0,1)
-    return (g>r+10)&(g>b+10), (b>g+5)&(b>r+7), (r>g+7)&(b>g+7)
-
-
-def densest(mask, size):
-    s = np.pad(mask.astype(int), ((1,0),(1,0))).cumsum(1).cumsum(0)
-    return (s[size:,size:]+s[:-size,:-size]-s[size:,:-size]-s[:-size,size:]).max()
 
 
 def magnified(before, after, names):
@@ -63,20 +36,6 @@ def magnified(before, after, names):
               'densest 5,20', densest(green,5),densest(green,20))
         need(prior[y].sum() >= 640 and green[y].sum() < 10, 'gap persists')
         need(densest(prior,20)==400 and densest(green,20)<100, 'substantial green patch')
-
-
-def fit_residual(green, blue):
-    # Measured exception windows for *this* view, not a traversal threshold.
-    # Keep even single outliers outside the reported windows fatal.
-    j,i = np.where(green)
-    x,y = i+536,j+1428
-    known = ((1063<=x)&(x<=1068)&(y<=1433) |
-             (573<=x)&(x<=575)&(1435<=y)&(y<=1437) |
-             (y==1441)&((x==611)|(x==646)|((1066<=x)&(x<=1072))|((1147<=x)&(x<=1149))) |
-             (y==1442)&(1071<=x)&(x<=1072))
-    need(known.all() and len(x)<=43, 'new residual in south')
-    print('strict blue under former strip', *blue[10:13].sum(1))
-    need(blue[10:13].sum(1).min()>=981, 'lost blue at south')
 
 
 def fitted(before, after):

@@ -6,7 +6,7 @@ from tools.woodland.access import graph, touches
 from tools.maps.topology import shortest, validate
 from tools.woodland.terrain import decode, encode, surface
 from .seed import CTRL, D, MAPS, ROLES, SHARED, TITLE, WORK, require
-from survey import editor, read_sob
+from tools.editor.survey import editor, read_sob
 
 CASES = {'opening': {}, 'fan': {'fan': True}, 'literal': {}, 'flank': {}, 'west': {'cut': ['west']},
          'east': {'cut': ['east']}, 'wood': {'cut': ['wood']},

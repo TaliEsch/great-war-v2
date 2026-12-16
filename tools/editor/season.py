@@ -1,9 +1,14 @@
 """Read back opaque season sets and measure the reopened movement overview."""
+if __name__ == '__main__' and not __package__:
+    from _cli import as_module
+    as_module(__file__)
+
 import sys
 import numpy as np
 from PIL import Image
-from cross_bundle import screen, require, digest, PRIVATE, ROLES, TARGETS
-from scenery import reviewed
+from tools.twwf.screen import panel, MOVE
+from tools.editor.cross_bundle import screen, require, digest, PRIVATE, ROLES, TARGETS
+from tools.editor.scenery import reviewed
 
 SET = '7cdff8cbcb578b0e9e34d41beb9b9062fc6e30650b885d9243fd9e84c88b52c7'
 
@@ -51,8 +56,7 @@ def check(tag):
     source = PRIVATE/'game/TerrainEditorData/MapFXChain_22x27.pcs'
     for path in (source, run/'reopened.pcs'):
         require(path.resolve()==path and digest(path.read_bytes())==SET, 'season set mismatch: '+path.name)
-    with Image.open(ground/'movement.png') as im:
-        picture = np.asarray(im.convert('RGB').crop((101,369,413,754)))
+    picture = panel(ground/'movement.png',MOVE)
     for position, band in lateral(picture, ROLES['SHARED'].values()):
         print(position,'absolute X for outside, inside, first clear:',band)
     print('Cross-check the MapEdge controls against:', TARGETS)

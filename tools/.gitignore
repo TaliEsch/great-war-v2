@@ -1,0 +1,10 @@
+# Preserve ignored evidence even after retiring the scripts that made it.
+/bourlon/.private/
+/relief/.private/
+/relief_alt/.private/
+/bourlon_editor/private/
+/bourlon_finish/private/
+/bourlon_objects/private/
+/landscape/private/
+/start_editor/private/
+__pycache__/

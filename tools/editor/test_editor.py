@@ -7,9 +7,9 @@ from unittest.mock import patch
 import numpy as np
 from PIL import Image
 
-import isolate
-import verify
-from verify import field
+from tools.twwf import isolate
+from tools.editor import verify
+from tools.editor.verify import field
 
 
 class Checks(unittest.TestCase):
@@ -56,7 +56,7 @@ class Checks(unittest.TestCase):
     def test_service(self):
         active = 'LoadState=loaded\nActiveState=active\n'
         stopped = active.replace('=active', '=inactive')
-        with patch('isolate.sp.run') as run, patch('isolate.sp.check_output') as output:
+        with patch('tools.twwf.isolate.sp.run') as run, patch('tools.twwf.isolate.sp.check_output') as output:
             output.side_effect = [active, stopped]
             isolate.inkling()
             run.assert_called_once_with(['systemctl', '--no-ask-password', 'stop', 'llama.service'],
@@ -69,7 +69,7 @@ class Checks(unittest.TestCase):
                 isolate.inkling()
 
     def test_idle(self):
-        with patch('isolate.sp.check_output') as output:
+        with patch('tools.twwf.isolate.sp.check_output') as output:
             for line in ('wine64-preloader game', 'foo SteamLaunch AppId=123',
                          'steam /x/TheGreatWar/game', 'game.exe', 'proton run'):
                 output.return_value = line
@@ -81,7 +81,7 @@ class Checks(unittest.TestCase):
     def test_other_editor(self):
         peer = f'8 1 editor-lock /bin/bash {isolate.LOCK} python3 -I isolate.py\n'
         procs = peer+'9 8 bwrap bwrap\n10 9 wine64 wine64 Public_PGTerrainEditor64.exe'
-        with patch('isolate.sp.check_output') as ps, patch('isolate.held') as slot:
+        with patch('tools.twwf.isolate.sp.check_output') as ps, patch('tools.twwf.isolate.held') as slot:
             ps.return_value = procs
             slot.return_value = 22
             isolate.idle(11)
@@ -98,14 +98,14 @@ class Checks(unittest.TestCase):
                     isolate.idle(11)
 
     def test_own_slot(self):
-        with patch('isolate.held') as slot:
+        with patch('tools.twwf.isolate.held') as slot:
             slot.side_effect = [11, 11, 11, 22]
             self.assertEqual(isolate.locked(), 11)
             with self.assertRaises(SystemExit):
                 isolate.locked()
 
     def test_no_lock(self):
-        with patch('isolate.Path.read_text', return_value=''), patch('isolate.Path.stat') as stat:
+        with patch('tools.twwf.isolate.Path.read_text', return_value=''), patch('tools.twwf.isolate.Path.stat') as stat:
             stat.return_value.st_dev = 1
             with self.assertRaises(SystemExit):
                 isolate.locked()
@@ -116,7 +116,7 @@ class DisplayLifetime(unittest.TestCase):
         import ast
         from pathlib import Path
         from collections import Counter
-        code = ast.parse(Path(__file__).with_name('drive.py').read_text())
+        code = ast.parse(Path(isolate.__file__).with_name('drive.py').read_text())
         stores = Counter(n.id for n in ast.walk(code) if isinstance(n, ast.Name)
                          and isinstance(n.ctx, ast.Store))
         handles = {n.targets[0].id for n in ast.walk(code) if isinstance(n, ast.Assign)

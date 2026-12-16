@@ -4,9 +4,9 @@ from unittest.mock import patch
 from PIL import Image
 import numpy as np
 
-import bundle
-import survey
-from verify import field
+from tools.editor import bundle
+from tools.editor import survey
+from tools.editor.verify import field
 
 
 class Layers(unittest.TestCase):
@@ -39,7 +39,7 @@ class Layers(unittest.TestCase):
             im.paste('blue',(x,y,x+2,y+2))
         for x,y in [(1056,502),(1079,813),(1067,1178)]:
             im.paste((0,122,0),(x,y,x+2,y+2))
-        with patch('bundle.Image.open',return_value=im):
+        with patch('tools.editor.bundle.Image.open',return_value=im):
             bundle.alignment('synthetic')
             im.paste('black',(1060,1170,1080,1189))
             with self.assertRaisesRegex(ValueError, 'not visible'):
@@ -61,7 +61,7 @@ class Layers(unittest.TestCase):
         area.paste(colors[3],(275,156,294,211))
         area.paste(colors[4],(139,273,294,315))
         im.paste(area,(104,521))
-        with patch('bundle.Image.open',return_value=im):
+        with patch('tools.editor.bundle.Image.open',return_value=im):
             bundle.regions('synthetic')
             im.paste('white',(260,707,264,710))
             bundle.regions('synthetic')
@@ -86,7 +86,7 @@ class Layers(unittest.TestCase):
         a[240:272,140:173] = (2,232,148)
         a[323:371,135:171] = (2,232,148)
         im.paste(Image.fromarray(a),(101,369))
-        with patch('bundle.Image.open',return_value=im):
+        with patch('tools.editor.bundle.Image.open',return_value=im):
             z = field.encode(field.relief())
             bundle.movement('synthetic',z)
             im.paste((0,255,0),(230,738,285,740))

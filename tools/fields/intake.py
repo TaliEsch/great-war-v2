@@ -8,27 +8,13 @@ import json
 import os
 from pathlib import Path
 import stat
-import sys
 import tempfile
 
 from tools.bellicourt.stage import directory
+from tools.twwf.mapio import ROWS, inspect, require, targets, territory_rows
 from .deploy import WAIST, BOURLON
 
 ROOT = Path(__file__).resolve().parents[2]
-
-
-def targets(stem):
-    if stem not in (WAIST,BOURLON):
-        raise ValueError('unreviewed stem')
-    return {f'Data/Art/Maps/{stem}.ted', f'Data/Art/Textures/SRGB/{stem}.tga'} | {
-        f'Data/Art/Maps/{folder}/{stem}_{layer}.{ext}'
-        for ext,folder in [('sob','ServerObjects'),('cpd','Passability'),('gpd','Passability')]
-        for layer in ['ALLIED_CTRL','SHARED']}
-
-
-def require(ok,what):
-    if not ok:
-        raise ValueError(what)
 
 
 def fetch(root, path, size, digest):
@@ -60,42 +46,6 @@ def collect(stem, root, manifest, size, digest):
         files[name]=fetch(root,row['source'],row['bytes'],row['sha256'])
     require(not pending,'missing field files')
     return files
-
-
-# Saved editor order, not a rule about every skirmish. The two unused
-# rows in Bourlon shift every swatch from German 01 through German Home.
-SECTORS = {'A':'Allied_01', 'B':'Allied_02', 'C':'Allied_03',
-           'X':'German_01', 'Y':'German_02', 'Z':'German_03',
-           'S':'Allied_Home', 'N':'German_Home'}
-ROWS = {WAIST:'ABXYSN', BOURLON:'ABCXYZSN'}
-
-
-def territory_rows(stem,root):
-    require(stem in ROWS, 'unknown territory list')
-    expected = ROWS[stem]
-    entries = root.findall('.//Chunk[@Name="TERRAIN_REGION_INSTANCE_CHUNK"]')
-    labels = 'Chunk[@Name="TERRAIN_REGION_INSTANCE_NAME"]'
-    bits = 'MicroChunk[@Name="TERRAIN_REGION_INSTANCE_BITINDEX_MC"]'
-    require(len(entries)==len(root.findall('.//'+labels))==len(root.findall('.//'+bits))==len(expected),
-            'wrong territory count')
-    for i,(key,row) in enumerate(zip(expected,entries),20):
-        names = row.findall(labels+'/*')
-        slots = row.findall('Chunk[@Name="TERRAIN_REGION_INSTANCE_VARIABLES_CHUNK"]/'+bits+'/*')
-        require(len(names)==len(slots)==1 and names[0].tag=='String' and slots[0].tag=='Int32'
-                and names[0].text=='Capturable_Region_'+SECTORS[key] and slots[0].text==str(i),
-                f'unexpected territory {key} at index {i}')
-
-
-def inspect(stem,files):
-    """Read actual editor object lists, not a generated JSON reconstruction."""
-    sys.path.insert(0,str(ROOT/'tools/maps'))
-    from skirmish import inspect as roles, parse_sob
-    def pair(layer):
-        key=f'Data/Art/Maps/ServerObjects/{stem}_{layer}.sob'
-        return parse_sob(Path(key),files[key])
-    shared = pair('SHARED')
-    territory_rows(stem,shared[0])
-    return roles(stem,pair('ALLIED_CTRL'),shared)
 
 
 def receive(stem, root, manifest, size, digest):

@@ -5,7 +5,10 @@ import xml.etree.ElementTree as ET
 from collections import Counter
 from pathlib import Path
 
-from topology import analyse, array, gate, number, require, text
+if __package__:
+    from .topology import analyse, array, gate, number, require, text
+else:  # direct script
+    from topology import analyse, array, gate, number, require, text
 
 
 def vector(value):

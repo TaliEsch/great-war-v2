@@ -1,0 +1,37 @@
+"""Fresh processes: no earlier test should supply the editor import path."""
+import subprocess
+import sys
+import unittest
+
+
+class Imports(unittest.TestCase):
+    def python(self, *args):
+        return subprocess.run([sys.executable, '-EB', *args], check=True, capture_output=True,
+                              text=True, timeout=30).stdout
+
+    def test_script_and_module(self):
+        script = self.python('tools/editor/cross_stage.py', '--help')
+        self.assertIn('--integration', script)
+        self.assertEqual(script, self.python('-m', 'tools.editor.cross_stage', '--help'))
+
+    def test_reject_rebased_arguments(self):
+        result = subprocess.run([sys.executable,'-EB','editor/cross_stage.py','--help'],
+                                cwd='tools',capture_output=True,text=True,timeout=30)
+        self.assertNotEqual(result.returncode,0)
+        self.assertIn('repository root',result.stderr)
+
+    def test_imports(self):
+        self.python('-c', '''
+import sys
+before = sys.path.copy()
+from tools.editor import cross_stage, deployment, cross_bundle, crossing, verify
+from tools.twwf import package
+from tools.maps import editor, skirmish
+from maps.quentin import field
+assert before == sys.path
+assert verify.field is crossing.field is field
+assert cross_stage.inventory is cross_bundle.inventory
+assert cross_stage.archive_check is package.archive_check
+assert editor.parse_sob is skirmish.parse_sob is deployment.parse_sob
+assert not {'field', 'verify', 'crossing', 'cross_bundle', 'editor', 'skirmish'} & sys.modules.keys()
+''')

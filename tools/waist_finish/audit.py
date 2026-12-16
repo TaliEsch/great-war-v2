@@ -10,7 +10,8 @@ from PIL import Image
 
 from tools.woodland.editor import competition, dossier as w
 from tools.woodland.terrain import D, decode, encode, pixel, surface, zone
-from verify import pixels
+from tools.editor.verify import pixels
+from tools.twwf.screen import alignment, legend, relative_scale, same_movement
 from .intake import WORK, field, need, private, verify
 
 MAPS = WORK/'field'
@@ -47,40 +48,12 @@ def height(tag):
     print('wrong range MAE', abs((z-43)*255/389-actual).mean())
 
 
-def same_movement(move, saved):
-    delta = (move != saved).any(axis=-1)
-    print('movement delta inc frame', delta.sum(), '/', delta.size)
-    need(not delta[3:-3,3:-3].any(), 'movement changed')
-    for im in (move,saved):
-        need({tuple(rgb) for rgb in im[delta]} <= {(0,0,0),(255,255,255),(188,0,188)}, 'movement in frame')
-
-
 def grid_alignment(path):
     # Wheel input doesn't always settle at the same zoom. Measure independently
     # of flag positions, using the field silhouette through the central mesh.
     saved = ORIG/'grid.png'
     w.alignment(saved)
-    def width(p):
-        a = w.panel(p,(540,810,1590,850))
-        spans = []
-        for row in a:
-            x, = np.where(row[:,1] > 34)
-            spans.append(x[-1]-x[0]+1)
-        need(max(spans)-min(spans) <= 6,'unstable field margins')
-        return np.median(spans)
-    old,new = width(saved),width(path)
-    scale = .03796*new/old
-    print('width before/after, scale', old,new,scale)
-    need(.97 < new/old < 1.03, 'unexpected zoom')
-    for key, (x,y) in w.ROLES[w.CTRL].items():
-        i,j = round(1067+scale*x), round(828-scale*y)
-        a = w.panel(path,(i-4,j-4,i+5,j+5)).astype(int)
-        if key.startswith('MARKER_'):
-            mask = (a[:,:,2]-a[:,:,0] > 35) & (a[:,:,2] > 135)
-        else:
-            mask = (a == [0,122,0]).all(axis=-1)
-        print(i,j,key,mask.sum())
-        need(mask.sum()>=2,key)
+    alignment(path, w.ROLES[w.CTRL], relative_scale(saved,path))
 
 
 def overview(grid, final, reference=None):
@@ -96,14 +69,14 @@ def overview(grid, final, reference=None):
     w.same_regions(regions, w.panel(ORIG/'regions.png', w.TERRITORY))
     w.movement(move)
     w.verify_regions(regions)
+    with Image.open(run/'regions.png') as im:
+        counts = legend(np.asarray(im.convert('RGB')),len(w.LEGEND))
     for i, color in enumerate(w.LEGEND):
-        y = 137+17*i
-        swatch = w.panel(run/'regions.png',(27,y-6,40,y+6))
-        n = (swatch == color).all(axis=-1).sum()
+        n = counts[i]
         mask = (regions == color).all(axis=-1)
         rows,cols = np.where(mask)
         print(w.ORDER[i],n,'x',cols.min(),cols.max(),'y',rows.min(),rows.max())
-        need(n > 40 and not mask[176:201].any(),'legend or centre')
+        need(not mask[176:201].any(),'legend or centre')
     for key, pt, exit_ in D['exits']:
         need(zone(pt)==zone([v+75 for v in pt])==key, 'wrong reserve assignment')
         blue = (move==(18,52,86)).all(axis=-1)

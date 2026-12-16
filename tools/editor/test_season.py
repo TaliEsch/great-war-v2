@@ -1,6 +1,6 @@
 import unittest
 import numpy as np
-from season import lateral
+from tools.editor.season import lateral
 
 
 class SeasonalEdges(unittest.TestCase):

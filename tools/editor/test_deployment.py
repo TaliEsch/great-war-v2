@@ -1,7 +1,7 @@
 """Artificial reports only; no launch or game files."""
 import unittest
 
-from deployment import compare
+from tools.editor.deployment import compare
 
 
 class Observation(unittest.TestCase):

@@ -1,12 +1,14 @@
 """Read-only W2 screen on saved XML + provisional corridor graph, not a navmesh."""
+if __name__ == '__main__' and not __package__:
+    from _cli import as_module
+    as_module(__file__)
+
 import json
 from pathlib import Path
-import sys
-from verify import MAPS, ROOT, WORK, field, require
-from bellicourt import TITLE, CTRL, ROLES
+from tools.editor.verify import MAPS, ROOT, WORK, field, require
+from tools.editor.bellicourt import TITLE, CTRL, ROLES
 
-sys.path.insert(0, str(ROOT/'tools/maps'))
-from editor import editor, read_sob
+from tools.maps.editor import editor, read_sob
 
 
 # ID suffix -> assumed change of lateral reserve, conditional on territory transfer.

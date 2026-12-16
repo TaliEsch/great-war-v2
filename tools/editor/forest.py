@@ -1,10 +1,14 @@
 """Proof stand only. Write no editor format; copy reviewed files to a fresh directory."""
+if __name__ == '__main__' and not __package__:
+    from _cli import as_module
+    as_module(__file__)
+
 import os
 from pathlib import Path
 
-from crossing import create, PRIVATE, digest, require
-from scenery import visual_files
-from tools.fields.canopy import border, brush, movement, paired
+from tools.editor.crossing import create, PRIVATE, digest, require
+from tools.editor.scenery import visual_files
+from tools.twwf.screen import rim as border, brush, movement, paired
 
 
 TED = '25c42fef6fd4ea89d084f85a733f6c5b7b553300a5b9bfea32de8af59ca5959f'
@@ -56,7 +60,7 @@ def exclusive_layer(folder, layer='FOREST'):
     two new native passability files as opaque, not a test
     of the paint or the contexts. Those must be read back through the GUI.
     """
-    from crossing import TITLE
+    from tools.editor.crossing import TITLE
     baseline = TITLE+'_SHARED'
     require(layer in ('FOREST', 'POCKET'), 'unexpected layer')
     saved = TITLE+'_'+layer
@@ -81,14 +85,6 @@ def exclusive_layer(folder, layer='FOREST'):
                 require(blob == reference, 'unexpected shared XML drift')
         results[name] = digest(blob)
     return results
-
-
-def overview(run, name):
-    from PIL import Image
-    import numpy as np
-    with Image.open(run/(name+'.png')) as frame:
-        require(frame.size == (1600,1600), 'expected private tall view')
-        return np.asarray(frame.convert('RGB').crop((101,369,413,754)))
 
 
 if __name__ == '__main__':

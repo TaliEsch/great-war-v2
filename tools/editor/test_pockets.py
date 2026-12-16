@@ -1,6 +1,6 @@
 import unittest
 import numpy as np
-from pockets import fits, turns, distance, AXES
+from tools.editor.pockets import fits, turns, distance, AXES
 
 
 class Pocket(unittest.TestCase):
@@ -30,7 +30,7 @@ class Pocket(unittest.TestCase):
 
 class Seam(unittest.TestCase):
     def test_strip(self):
-        from seam import HOME,extension
+        from tools.editor.seam import HOME,extension
         old = np.zeros((377,306,3),dtype=np.uint8)
         old[176:196] = HOME
         old[170] = (136,0,21)
@@ -48,7 +48,7 @@ class Seam(unittest.TestCase):
             extension(old,new)
 
     def test_only_region_payload(self):
-        from forest import region_change
+        from tools.editor.forest import region_change
         a = b'<Chunk Name="TERRAIN_REGION_BITS_DATA_64_CHUNK" Id="8032016">\n<Raw>0123</Raw></Chunk><flag/>'
         b = a.replace(b'0123',b'4567')
         region_change(a,b)

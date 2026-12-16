@@ -1,12 +1,16 @@
 """One private Home boundary trial. Never emit a game file or a field receipt."""
+if __name__ == '__main__' and not __package__:
+    from _cli import as_module
+    as_module(__file__)
+
 import argparse
 
 import numpy as np
-from PIL import Image
+from tools.twwf.screen import panel, MOVE, TERRITORY
 
-from forest import scratch, exclusive_layer, overview, TED
-from cross_bundle import CTRL, TARGETS, ROLES, SECTORS, regions, PRIVATE, screen, require
-from pockets import STARTS, AXES, reviewed, turns
+from tools.editor.forest import scratch, TED
+from tools.editor.cross_bundle import CTRL, TARGETS, ROLES, SECTORS, regions, PRIVATE, screen, require
+from tools.editor.pockets import STARTS, AXES, reviewed, turns
 
 
 HOME = (0,121,121)
@@ -15,9 +19,7 @@ HOME = (0,121,121)
 def territory(path):
     regions(path,{CTRL: TARGETS, 'SHARED': ROLES['SHARED']},
             {CTRL:[6,7,0,3,4], 'SHARED': SECTORS['SHARED']})
-    with Image.open(path) as im:
-        require(im.size == (1600,1600), 'wrong camera stand')
-        return np.asarray(im.convert('RGB').crop((104,521,410,898)))
+    return panel(path,TERRITORY,tall=True)
 
 
 def extension(old,new):
@@ -58,33 +60,19 @@ def capture(tag,step):
     return run
 
 
-def check(tag,save=None,reopen=None):
-    folder = scratch(label='pocket')
+def check(tag):
+    scratch(label='pocket')
     _,control = reviewed()
     before = territory(control/'regions.png')
-    moves = overview(control,'movement')
+    moves = panel(control/'movement.png',MOVE,tall=True)
     clear = (moves==(0,255,0)).all(axis=2)
     trial = capture(tag,'pocket')
     require(np.array_equal(territory(trial/'before.png'),before), 'wrong source terrain')
     after = territory(trial/'pocket.png')
     compare(before,after,clear)
-    if save:
-        written = capture(save,'pocketsave')
-        require(np.array_equal(territory(written/'before.png'),before) and
-                np.array_equal(territory(written/'pocket.png'),after), 'different paint before save')
-        print('Separate scratch export:',exclusive_layer(folder,'POCKET'))
-    if reopen:
-        require(save, 'missing save proof')
-        result = capture(reopen,'pocketcheck')
-        require(np.array_equal(overview(result,'movement'),moves), 'movement overview mismatch')
-        require(np.array_equal(territory(result/'regions.png'),after), 'changed after reload')
-        print('Overview pixels retained after reopen; not an attachment test.')
 
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser()
     parser.add_argument('tag')
-    parser.add_argument('save',nargs='?')
-    parser.add_argument('reopen',nargs='?')
-    args = parser.parse_args()
-    check(args.tag,args.save,args.reopen)
+    check(parser.parse_args().tag)

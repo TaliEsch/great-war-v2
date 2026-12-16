@@ -7,10 +7,7 @@ from PIL import Image
 
 from tools.fields.deploy import BOURLON, WAIST, RUNS, pair, positions
 from tools.maps.fort_grid import PHASES
-
-
-def project(x,y):
-    return 1067+.03796*x,828-.03796*y
+from tools.twwf.screen import project
 
 
 def bright(im):

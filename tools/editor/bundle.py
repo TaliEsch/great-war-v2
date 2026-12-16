@@ -1,17 +1,21 @@
 """Check Bellicourt against the final private editor evidence. No binary decoding."""
+if __name__ == '__main__' and not __package__:
+    from _cli import as_module
+    as_module(__file__)
+
 import argparse
-import hashlib
 import json
 from pathlib import Path
-import xml.etree.ElementTree as ET
+from tools.twwf import mapio
 
 import numpy as np
 from PIL import Image
 
-from verify import WORK, MAPS, field, require, compare, pixels, routes
-from bellicourt import TITLE, CTRL, ROLES, objects, prop
-from survey import read_sob
-import tint
+from tools.twwf import screen as readback
+from tools.twwf.screen import patch
+from tools.editor.verify import WORK, MAPS, field, require, compare, pixels, routes
+from tools.editor.bellicourt import TITLE, CTRL, ROLES
+from maps.quentin import tint
 
 NAMES = [f'Capturable_Region_{name}' for name in
          ['Allied_01', 'Allied_02', 'Allied_03', 'German_01', 'German_02', 'German_03',
@@ -20,94 +24,33 @@ SECTORS = {CTRL: [7, 6, 0, 3, 4], 'SHARED': [6, 0, 6, 6, 6, 7, 7, 3, 4, 7]}
 
 
 def inputs():
-    yield MAPS/(TITLE+'.ted'), 'Maps'
-    for layer in ROLES:
-        for ext in ['sob', 'cpd', 'gpd']:
-            yield MAPS/f'{TITLE}_{layer}.{ext}', 'Maps/'+('ServerObjects' if ext == 'sob' else 'Passability')
-    yield WORK/'inputs'/(TITLE+'.tga'), 'Textures/SRGB'
+    return mapio.native_files(MAPS,WORK/'inputs',TITLE,ROLES)
 
 
 def check_objects(layer):
     path = MAPS/f'{TITLE}_{layer}.sob'
-    data = read_sob(path)
-    require(data['size'] == [27320, 33520] and data['bounds'] == [[-12440,-15540],[12440,15540]] and
-            data['region_grid'] == dict(columns=683, rows=838, cell=40), 'unexpected frame')
-    require(data['regions'] == (NAMES if layer == 'SHARED' else []), 'region declaration drift')
-    objs = {obj['id']: obj for obj in data['objects']}
-    require(len(objs) == (8 if layer == CTRL else 20), 'wrong object count')
-    by_name = {obj['name']: obj for obj in objs.values()}
-    records = dict(objects(ET.parse(path)))
-    for name, xy in ROLES[layer].items():
-        obj = by_name[name]
-        require(obj['type'] == name[:-4] and obj['xyz'][:2] == list(xy), name)
-        if name.startswith('MARKER_'):
-            facing = prop(records[name], 'FACING_DATAPACK_CHUNK').text
-            require(list(map(float, facing.split())) == [0, 0, 45.010986], 'start rotated')
-            x, y = xy
-            require(obj['faction'] == 'HUMANPLAYER' and obj['parent'] is None, 'marker role')
-            require((x % 960, y % 1600) == (20,1220), 'start moved off target lattice')
-        else:
-            flag = objs[obj['parent']]
-            faction = 'ENEMYPLAYER' if layer == CTRL else 'ENVIRONMENTPLAYER'
-            require(flag['type'] == 'SPAWNER' and flag['faction'] == faction, 'wrong flag')
-            require(flag['xyz'][:2] == [c+75 for c in xy], 'detached flag')
-    return data
+    return mapio.inventory(path,ROLES[layer],NAMES if layer=='SHARED' else [],control=layer==CTRL,
+                           lattice=lambda x,y:(x%960,y%1600)==(20,1220))
 
 
 def screen(tag, step, work=WORK):
-    run = work/'runs'/tag
-    require(run.resolve().parent == work/'runs', 'not a private run')
-    recipe = Path(__file__).with_name(step+'.steps')
-    expected = recipe.read_bytes()
-    if (run/"overlay").exists() and step in ("crosscheck", "crossground", "crossheight"):
-        from reopen import read_only
-        expected = read_only(recipe).encode()
-    require((run/"steps").read_bytes() == expected, "recipe mismatch")
-    require('closing private session None' in (run/'console').read_text(), 'unfinished run')
-    return run
+    return mapio.readback(work,'quentin',tag,step)
 
 
 def alignment(grid, controls=ROLES[CTRL]):
-    a = np.array(Image.open(grid).convert('RGB'), dtype=int)
-    for key, (x, y) in controls.items():
-        i, j = round(1067+.03796*x), round(828-.03796*y)
-        area = a[j-4:j+5, i-4:i+5]
-        if key.startswith('MARKER_'):
-            m = (area[:,:,2]-area[:,:,0] > 35) & (area[:,:,2] > 135)
-        else:
-            m = (area == [0,122,0]).all(axis=-1)
-        require(m.sum() >= 2, 'control not visible near '+key)
-
-
-def patch(a, x, y, radius=3):
-    h, w = a.shape[:2]
-    i, j = round((w-1)/2+x*w/27320), round((h-1)/2-y*h/33520)
-    return a[j-radius:j+radius+1,i-radius:i+radius+1]
+    readback.alignment(grid,controls)
 
 
 def regions(path, roles=ROLES, sectors=SECTORS):
     im = Image.open(path).convert('RGB')
-    a = np.asarray(im.crop((104,521,410,898)))
-    colors = [(181,230,29), (179,255,255), (213,162,213), (136,0,21), (94,72,0),
-              (202,156,0), (18,92,40), (0,121,121)]
-    for i, color in enumerate(colors):
-        y = 137+17*i
-        swatch = np.asarray(im.crop((27,y-6,40,y+6)))
-        require((swatch == color).all(axis=-1).sum() > 40, 'legend '+str(i))
+    a = np.asarray(im.crop(readback.TERRITORY))
+    colors = readback.PALETTE
+    readback.legend(np.asarray(im),len(colors))
     for layer, names in roles.items():
         for name, region in zip(names, sectors[layer], strict=True):
             x, y = names[name]
             for offset in [0,75]:
-                sample = patch(a, x+offset, y+offset)
-                matches = (sample == colors[region]).all(axis=-1)
-                # A white viewport glyph may overlap the rim of a patch.
-                # Never accept a missing centre or colours from a different
-                # region as glyph pixels. Keep at least 3/4 direct evidence.
-                unknown = ~matches
-                require(matches[3,3] and matches.mean() >= .75 and
-                        (sample[unknown] >= colors[region]).all() and
-                        not any((sample[unknown] == c).all(axis=-1).any() for c in colors),
-                        'region '+name)
+                readback.region_at(a,x+offset,y+offset,colors,region,name)
     # Guard the connecting runs as well as the anchor patches. A dot at each
     # end would verify the anchors but silently leave the wrong trench area.
     # Coordinates within the 306x377 overview; leave blended borders out.
@@ -127,11 +70,7 @@ def regions(path, roles=ROLES, sectors=SECTORS):
 
 
 def manifest():
-    records = []
-    for f, folder in inputs():
-        require(f.resolve() == f and f.is_file() and f.stat().st_size, str(f))
-        records.append(dict(source=str(f), target=f'Data/Art/{folder}/{f.name}', bytes=f.stat().st_size,
-                            sha256=hashlib.sha256(f.read_bytes()).hexdigest()))
+    records = mapio.file_records(inputs())
     return dict(battle='St Quentin Canal', date='1918-09-29', player='Faction2',
                 status='editor candidate; no deployment, registration or game verification',
                 MapFileName=TITLE+'.ted', PreviewLoadingTextureName=TITLE+'.tga',
@@ -141,7 +80,7 @@ def manifest():
 
 def movement(path, raster, controls=ROLES[CTRL]):
     im = Image.open(path).convert('RGB')
-    a = np.asarray(im.crop((101,369,413,754)))
+    a = np.asarray(im.crop(readback.MOVE))
     zone, pit, clear, skirt = [(a == color).all(axis=-1) for color in
                                [(18,52,86), (2,232,148), (0,255,0), (188,0,188)]]
     require(skirt[0].all() and skirt[-1].all() and skirt[:,0].all() and skirt[:,-1].all(), 'skirt')

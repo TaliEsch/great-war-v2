@@ -4,7 +4,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-import forest
+from tools.editor import forest
 
 
 class Forest(unittest.TestCase):
@@ -120,7 +120,7 @@ class Forest(unittest.TestCase):
                 forest.brush(a,frame,boxes,colours)
 
     def test_save_as(self):
-        from crossing import TITLE
+        from tools.editor.crossing import TITLE
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)
             (root/(TITLE+'.ted')).write_bytes(b'terrain')

@@ -1,6 +1,0 @@
-#!/bin/bash
-# Block on the shared lock in the claim, never repeat a failed step.
-set -eu
-umask 077
-cd "$(dirname "$(realpath "$0")")"
-exec ./job "$1" editor "$2"

@@ -1,4 +1,8 @@
 """Read only our design, editor exports, GUI evidence and opaque file hashes."""
+if __name__ == "__main__" and not __package__:
+    from _cli import as_module
+    as_module(__file__)
+
 import argparse
 from collections import defaultdict
 import hashlib
@@ -6,24 +10,19 @@ import heapq
 import json
 import math
 from pathlib import Path
-import sys
+from tools.twwf.mapio import DOCS, readback, require
+from tools.twwf.screen import travel as overview
 import xml.etree.ElementTree as ET
 
 import numpy as np
 from PIL import Image
 
 ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(ROOT/'maps/quentin'))
-import field
+from maps.quentin import field
 
 WORK = ROOT/'work'
-MAPS = WORK/'prefix/pfx/drive_c/users/steamuser/Documents/Petroglyph/TheGreatWar/Custom_Maps'
+MAPS = WORK/DOCS
 NAME = 'V2_QC_PORTAL'
-
-
-def require(condition, message):
-    if not condition:
-        raise ValueError(message)
 
 
 def distances(edges, sources, omitted=None):
@@ -39,22 +38,6 @@ def distances(edges, sources, omitted=None):
             if w not in best:
                 heapq.heappush(queue, (cost+d, w))
     return best
-
-
-def overview(path):
-    # Pass pane coordinates on the fixed Xvfb layout. Colours describe the
-    # rendered overview, NOT decoded movement flags. Keep cursor, blended
-    # boundaries, icons and anything unclassified unknown.
-    with Image.open(path) as im:
-        a = np.array(im.convert('RGB').crop((101, 369, 413, 754)))
-    r, g, b = a.transpose(2, 0, 1)
-    edge = (r > 100) & (g < 100) & (b > 100)
-    interior = (r < 50) & (g > 200) & (b < 50)
-    require(edge[0].all() and edge[:, 0].all(), 'wrong overview frame')
-    result = np.zeros(edge.shape, dtype='int8')
-    result[interior] = 1
-    result[edge] = -1
-    return result
 
 
 def movement(before, reopened, raster):
@@ -160,17 +143,7 @@ def main():
     parser.add_argument('reopen')
     args = parser.parse_args()
     for step, tag in vars(args).items():
-        here = WORK/'runs'/tag
-        require(here.resolve().parent == WORK/'runs', 'not a local run')
-        require((here/'steps').read_bytes() == Path(__file__).with_name(step+'.steps').read_bytes(), 'recipe drift')
-        require('closing private session None' in (here/'console').read_text(), 'incomplete run')
-        for line in (here/'steps').read_text().splitlines():
-            if line.startswith('expect '):
-                _, image, title = line.split(' ', 2)
-                require(title in (here/(image+'.txt')).read_text(), line)
-                with Image.open(here/(image+'.png')) as screenshot:
-                    require(screenshot.size == (1600, 1050), 'wrong display')
-                    screenshot.verify()
+        readback(WORK,'quentin',tag,step,verify_images=True)
     before = (WORK/'runs'/args.generate/'confirm.txt').read_text()
     after = (WORK/'runs'/args.generate/'after.txt').read_text()
     dialog = 'Generate Default Movement Passability'

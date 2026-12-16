@@ -6,16 +6,44 @@ import numpy as np
 import PIL
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
-from tools.bourlon.field import SPEC
-from tools.bourlon.paint import earth
-from tools.bourlon.screen import write
+from tools.twwf.sim import write
 from .control import directory, digest, sums
-from .terrain import ROOT, SIZE, OPTIONS, TITLE, Z, box, layers, plan, check, require
+from .terrain import SPEC, SCENARIOS, routes, pixel, D, ROOT, SIZE, OPTIONS, TITLE, Z, box, layers, plan, check, require
 
 NAME = 'saddles'
 
 
 # W12 paint conventions with canopy clipped to the four actual groups.
+def earth():
+    # Warped, staggered field strips. No placement, trees or movement input.
+    rng = np.random.default_rng(19171123)
+    y,x = np.indices(SIZE[::-1])
+    u = x-.21*y+3*np.sin(y/36)
+    v = y+.17*x+5*np.sin(u/72)
+    row = np.floor(v/34).astype(int)
+    col = np.floor((u+53*(row%3))/124).astype(int)+2
+    soil = np.array([(201,180,143),(224,210,167),(215,196,153),(174,178,136),
+                     (198,192,149),(192,165,136),(187,181,139),(217,211,172)])
+    tint = soil[rng.integers(0,len(soil),(32,10))[row,col]]
+    light = 4*np.sin(v*1.53)+3*np.sin(u*.12)+rng.normal(0,6,x.shape)
+    light -= np.where(v%34 < 1.6,17,0)
+    light -= 19*np.exp(-((y-417)/125)**2-((x-344)/134)**2)
+    im = Image.fromarray(np.clip(tint+light[...,None],0,255).astype('uint8'))
+    d = ImageDraw.Draw(im)
+    # Rail bed, village yards and chalk lanes read as ground, never flags.
+    track = list(map(pixel,D['rail']))
+    for width,ink in [(8,'#917e67'),(5,'#5c5551'),(2,'#bea68c')]:
+        d.line(track,ink,width,joint='curve')
+    for rect in D['village']:
+        (l,t),(r,b) = box(rect)
+        d.rectangle((l,t,r,b),'#b99372')
+        for a in range(l+2,r-3,8):
+            d.rectangle((a,t+2,a+4,b-2),'#8c6250')
+            d.rectangle((a,t+2,a+1,b-2),'#cf9272')
+    routes(d,[7,4],['#997758','#fae7bb'])
+    return im.filter(ImageFilter.GaussianBlur(.7))
+
+
 def preview(ground, wood):
     dy,dx = np.gradient(Z.astype(float))
     shade = Image.fromarray(np.clip(148+130*(dx+dy),0,255).astype('uint8'))
@@ -87,7 +115,7 @@ def build(out):
         sources[path.name] = dict(origin=origin,destination=dest,sha256=digest(path),mode=im.mode,
                                   dimensions=im.size,bytes=path.stat().st_size)
     inputs = [SPEC, OPTIONS, ROOT/'maps/cambrai/bourlon.py', ROOT/'tools/maps/topology.py',
-              *(ROOT/'tools/bourlon'/(n+'.py') for n in ('field','paint','screen','challenge','contact')),
+              SCENARIOS, ROOT/'tools/twwf/sim.py',
               *(ROOT/'tools/bourlon2'/(n+'.py') for n in ('build','control','terrain'))]
     write(out/'manifest.json',dict(version=3,variant=NAME,plan=data,points=points,relief=stats,
           sources=sources,scope='source kit only; no engine survey',

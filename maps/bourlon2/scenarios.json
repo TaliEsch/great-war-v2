@@ -1,0 +1,13 @@
+{
+  "seats": {"allied":"AB", "central":"XY"},
+  "reserves": {"g22":[-5200,-5480], "g62":[4640,-5480], "g26":[-5200,5480], "g66":[4640,5480]},
+  "cases": {
+    "plain": {}, "costly": {"factor":2}, "dense": {"factor":3, "porous":true},
+    "commands": {"hq":1840}, "fixed": {"fixed":true},
+    "west": {"cut":"west"}, "east": {"cut":"east"}, "crest": {"cut":"crest"},
+    "slowWest": {"cut":"west", "factor":2}, "slowEast": {"cut":"east", "factor":2},
+    "sealed": {"cut":"west", "fixed":true, "porous":true, "factor":3},
+    "reverse": {"cut":"east", "fixed":true, "porous":true, "factor":3}
+  },
+  "withheld": {"buffer":640, "hq":1840, "factor":2, "short":true}
+}

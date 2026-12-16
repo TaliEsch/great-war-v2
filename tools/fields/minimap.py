@@ -5,6 +5,7 @@ is north and X positive right. Compare in the full skirt frame, *not* by
 stretching a crop of the bright part to fit the texture.
 """
 from pathlib import Path
+from tools.twwf.screen import project
 
 import numpy as np
 from PIL import Image, ImageFilter
@@ -34,7 +35,7 @@ def compare(preview,grid,signal=light):
     x,y=x[off_mesh],y[off_mesh]
     def sample(channel,x,y):
         return channel[np.rint(y).astype(int),np.rint(x).astype(int)]
-    observed=sample(signal(grid),1067+.03796*x,828-.03796*y)
+    observed=sample(signal(grid),*project(x,y))
     channel=signal(preview)
     def score(w,h):
         predicted=sample(channel,511.5+512*x/w,511.5-512*y/h)

@@ -3,6 +3,7 @@ from io import BytesIO
 import hashlib
 import numpy as np
 from PIL import Image
+from tools.twwf.screen import MOVE, classify, extension, fit_residual, same_movement, scale
 
 from .intake import WAIST, ROOT, collect, fetch, require
 
@@ -30,28 +31,14 @@ LABELS={'ground':'843bec013e73620c565b59216c47f663a4a56ce8ebb443a141589f4425ec14
         'vehicle':'c24648b1eedc356d94f7822ccdb235c950d4c597d859d4f3b8eeaf3f95f09974'}
 
 
-def scale(top):
-    # W19 audit.grid_alignment: measure terrain, not marker positions.
-    band=top[810:850,540:1590,1]>34
-    widths=band.shape[1]-band.argmax(axis=1)-band[:,::-1].argmax(axis=1)
-    width=float(np.median(widths))
-    require(band.any(axis=1).all() and np.ptp(widths)<=6 and width in (945,964,958),
-            'unreviewed Waist silhouette')
-    return .03796*(width/945)
-
-
 def classes(raw,moves,extended):
-    from tools.waist_finish.reopen import classify,fit_residual
     for key,digest in LABELS.items():
         with Image.open(BytesIO(raw[key])) as im:
             require(im.size==(1600,1600) and im.mode=='RGB' and im.format=='PNG','wrong class view')
             label=im.crop((100,794,206,817)).tobytes()
             require(hashlib.sha256(label).hexdigest()==digest,'wrong class '+key)
-            pane=np.asarray(im.crop((101,369,413,754)))
-            delta=(moves!=pane).any(axis=2)
-            require(delta.sum()==817 and not delta[3:-3,3:-3].any(),'interior class drift')
-            for view in moves,pane:
-                require(set(map(tuple,view[delta]))<={(0,0,0),(255,255,255),(188,0,188)},'frame')
+            pane=np.asarray(im.crop(MOVE))
+            require(same_movement(moves,pane).sum()==817,'class frame drift')
             green,blue,_=classify(np.asarray(im.crop((536,1428,1598,1450))))
             count={'ground':43,'vehicle':42}[key] if extended else 4829
             require(green.sum()==count,'south lip changed')
@@ -62,7 +49,6 @@ def classes(raw,moves,extended):
 def compare(files,raw):
     from .survey import surveyed,panes
     from .relief import check
-    from tools.waist_finish.reopen import extension
     base=ROOT/'work'/BASE
     old=collect(WAIST,base,base/'receipt.json',*ORIGINAL)
     require(set(old)==set(files) and {k for k in old if old[k]!=files[k]}=={

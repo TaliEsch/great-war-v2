@@ -1,13 +1,17 @@
 """Private Bellicourt 0.4 trial reference. No launches or edits to the archive."""
+if __name__ == '__main__' and not __package__:
+    from _cli import as_module
+    as_module(__file__)
+
 import os
 import re
 from zipfile import ZipFile
 
 from PIL import Image, ImageDraw, ImageFont, ImageEnhance
 
-from deployment import reference
-from crossing import PRIVATE, TITLE, digest, require
-from fort_grid import endpoints
+from tools.editor.deployment import reference
+from tools.editor.crossing import PRIVATE, TITLE, digest, require
+from tools.maps.fort_grid import endpoints
 
 SOURCE = PRIVATE/'solo-smoke-j_rk59tz'
 PIN = '1262e7699b57ab34d8ced3dba9bfb85d34350a12d901de4003df68f305b26be0'

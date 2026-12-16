@@ -1,6 +1,6 @@
 import unittest
 
-from field_sheet import pairs, project
+from tools.editor.field_sheet import pairs, project
 
 
 class ReferenceSheet(unittest.TestCase):

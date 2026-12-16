@@ -3,9 +3,10 @@ import os
 import tempfile
 import unittest
 from pathlib import Path
+from tools.twwf.mapio import recipe_path
 from unittest.mock import patch
 
-import scenery
+from tools.editor import scenery
 
 
 class Scenery(unittest.TestCase):
@@ -44,7 +45,7 @@ class Scenery(unittest.TestCase):
                     scenery.visual_files()
 
     def test_colour_registration(self):
-        from verify import field
+        from tools.editor.verify import field
         import numpy as np
         image = scenery.harvest.paint()
         self.assertEqual(image.size,(683,838))
@@ -100,9 +101,9 @@ class Scenery(unittest.TestCase):
                 scenery.paint_roundtrip(src,output)
 
     def test_reopen_timing(self):
-        from reopen import read_only
+        from tools.twwf.mapio import read_only
         for stem in ('crosscheck', 'crossground', 'crossheight'):
-            path = Path(__file__).with_name(stem+'.steps')
+            path = recipe_path('quentin', stem)
             text = read_only(path)
             self.assertIn('wait 16\nexpect terrain', text)
             if stem != "crosscheck":
@@ -114,7 +115,7 @@ class Scenery(unittest.TestCase):
             read_only(Path('dress.steps'))
 
     def test_private_trial(self):
-        import cross_stage
+        from tools.editor import cross_stage
         with self.assertRaisesRegex(ValueError, 'needs --solo'):
             cross_stage.stage(autumn=True)
         with self.assertRaisesRegex(ValueError, 'no archive'):

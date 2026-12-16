@@ -4,7 +4,7 @@ from math import hypot
 import numpy as np
 from PIL import Image, ImageDraw
 
-from tools.maps.mesh import project
+from tools.twwf.screen import project
 from tools.woodland.terrain import D, W, H, pixel
 from .deploy import WAIST, positions
 from .survey import CLEAR, require, review
@@ -79,7 +79,7 @@ def target(files, views):
 
 def compare(before, after, bare, brush):
     """One matched framing per view. No ignoring cursor, border or fringe."""
-    from .canopy import movement, brush as colours, border
+    from tools.twwf.screen import movement, brush as colours, rim as border
     for pane in (before,after,bare,brush):
         require(pane.shape==(385,312,3) and pane.dtype==np.uint8,'wrong pane')
     blue=movement(before,after,boxes(False))

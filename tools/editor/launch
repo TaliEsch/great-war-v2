@@ -1,7 +1,8 @@
 #!/bin/bash
-# Run via the heavy-job helper's claim command; see docs/tests/editor.md.
+# Under heavy claim only. One editor slot, no real-game/Steam wrapper.
 set -euo pipefail
 umask 077
 cd "$(dirname "$(realpath "$0")")/../.."
-# Don't nest this in another editor-lock. Hold a slot through bwrap teardown.
-exec /home/tali/Tali/AI/GreatWar/editor-lock python3 -I tools/editor/isolate.py "$@"
+exec systemd-run --user --quiet --scope -p CPUQuota=65% -p CPUQuotaPeriodSec=10ms \
+    uclampset -M 200 -- taskset -c 0 nice -n 19 \
+    /home/tali/Tali/AI/GreatWar/editor-lock /usr/bin/python3 -EsB -m tools.twwf.isolate "$@"
