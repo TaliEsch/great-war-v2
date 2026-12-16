@@ -1,0 +1,8 @@
+#!/bin/bash
+# From slot claim only. One helper, exclusive mode includes the requested game.lock.
+set -euo pipefail
+umask 077
+cd "$(dirname "$(realpath "$0")")/../.."
+exec systemd-run --user --quiet --scope -p CPUQuota=69% -p CPUQuotaPeriodSec=10ms \
+    uclampset -M 200 -- /home/tali/Tali/AI/GreatWar/editor-lock --game \
+    python3 -IB tools/waist_finish/stand.py "$@"
