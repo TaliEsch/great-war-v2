@@ -58,6 +58,10 @@
 
 **Throughout:** tag, stage and launch the integrated daily. On 22 Dec give the owner a verified-only progress build unless cancelled, with unverified work listed separately. After feedback, correct failures before broadening scope. A new test or a cut is not ledger growth; record a missed checkpoint rather than relabel work.
 
+## 16 Dec 20:08 UTC · quality integration
+
+- Rechecked master `d192f1c` (13 folders/206 files, 144 Python/16,897 lines, 23 Lua, 79 shared + 4 smoke) vs #61 `eafc9af` unchanged, #54 `e8c3c37` (+4 files/+1 Python/+131 lines/+5 tests), #58 `dc24359` (+2 files), #50 `44afa31` (+2 files/+2 Python/+392 lines/+10 tests; expanded scope confirmed), #56 `56976ca` (+5 files), #55 `28fb392` (+2 files/+2 Python/+314 lines/+7 tests). Full duplicate reports zero, `work/return-gate.Yc4JBFaK`. #48 merged, no game result.
+
 ## 16 Dec 20:02 UTC · reviewed follow-ups
 
 - `tools/check` vs `2f9bfdc` (13 folders/203 files, 144 Python/16,887 lines, 22 Lua, 79 shared + 4 smoke), `work/return-gate.{oOXkqyiG,Gmytdmef,dJ0q5pDK}`: #53 `c098df2` +1 file; #48 `2899ea2` +2 files/+10 Python lines/+1 Lua; #47 `e6b5e37` +7 files/+1 Python/+338 lines/+15 tests; #58 `92eee84` +2 files; #52 `e0bebce` +2 files/+2 Python/+401 lines/+11 tests; #61 `f74e955` unchanged. All full duplicate reports zero. #50 expanded ledger CI scope was lead-approved. #61 covers the template and instructions; external helpers tested separately on a fake remote and all 14 open descriptions updated in place.
