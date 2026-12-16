@@ -1,11 +1,7 @@
 """W2 on final editor anchors; coarse overview and W14 lattice, not game pathfinding."""
-from math import dist
-import sys
-import json
 
 import numpy as np
-from bundle import WORK, TITLE, MAPS, ROLES, KIT, check_objects, require
-from editor import editor
+from bundle import WORK, TITLE, ROLES, KIT, require
 from tools.bourlon2.models import Mesh, weights
 from tools.bourlon2.terrain import GOALS, box
 from tools.bourlon2.screen import starts
@@ -61,35 +57,3 @@ def layers(docs,model,goal,loss):
         graph['nodes'].append(dict(id=name,spawn=seat,**anchor(name)))
         graph['edges'].append(dict(a=name,b=k))  # no verified offset
     return graph
-
-
-def main(tag,folder):
-    from bundle import movement
-    out = WORK/folder
-    require(out.resolve().parent == WORK, 'use private directory')
-    out.mkdir()
-    paths = [MAPS/f'{TITLE}_{layer}.sob' for layer in ROLES]
-    docs = [check_objects(layer) for layer in ROLES]
-    wood = movement(WORK/'runs'/tag/'movement.png')
-    for mode in [1,2,0]:
-        model = survey(wood,mode)
-        for g in GOALS:
-            routes = model.solve(g,0,starts({}))
-            for loss in [None,*GOALS]:
-                prefix = f'{mode}-{g}-{loss or "opening"}'
-                data = layers(docs,model,g,loss)
-                result = editor(paths,data)
-                for suffix, payload in [('layers',data),('w2',result)]:
-                    (out/f'{prefix}.{suffix}.json').write_text(json.dumps(payload)+'\n')
-                print(prefix, result['gate']['status'], end=' ')
-                for side,r in result['objectives'][g].items():
-                    print(side, round(r['cost']), r['choice'], round((r['bypass'] or {}).get('multiple',0),3), end=' ')
-                    for k,cost in r['spawn_costs'].items():
-                        e = 'e'+k[1:]
-                        delta = dist(KIT['points'][k]['xy'],model.xy[e])
-                        require(cost is not None and abs(routes[e][0]+delta-cost)<1e-4, 'W2 discrepancy')
-                print()
-
-
-if __name__ == '__main__':
-    main(*sys.argv[1:])
