@@ -1,0 +1,33 @@
+# Engine entries · skirmish previews and campaign observer
+
+## Interface
+- [V2_Fields.xml](../../../../XML/V2_Fields.xml) selects one tactical entry per preview instance.
+  Example: `V2_BELLEAU.lua` calls the installer returned by `require('MapScripts.V2_Field')`
+  with named keys `base`, `tag`, `intro`, `begin`. `V2_CAMBRAI.lua` adds `early` for premature endings.
+- [V2_Field.lua](V2_Field.lua) loads the stock skirmish script. `begin(field)` receives Side A's
+  `team` ID and `home` and `away` point lists. Install `field.update(event)` or call `field.finish(text)`.
+  `owns(point,event)` prefers a matching capture report. `show(text)` updates the bonus row;
+  `after(seconds,callback)` returns a game timer handle for `cancel(handle)`.
+- [V2_Memory.xml](../../../../XML/V2_Memory.xml) selects [V2_Campaign.lua](V2_Campaign.lua) for
+  `V2_MEMORY_1916`. Its `Main()` calls stock Main before V2 initialization. `V2_Signal(data,params)`
+  forwards enabled, non-nested reports to [V2.Hooks](../V2/README.md), not the tactical adapter.
+
+## Invariants
+- Keep the two VMs separate. The tactical adapter has not migrated to strategic Core.
+  It snapshots distinct owned control points at battle start, excluding HQ. Unknown teams or
+  insufficient points end the bonus as unavailable. Updates run initially, on captures and each second.
+- [Belleau](V2_BELLEAU.lua): hold any one initially opposing point for 60 seconds. Loss cancels
+  that point's timer. [Cambrai](V2_CAMBRAI.lua): at 180 seconds retain at least one home point
+  and match or exceed the starting home count in total. Early termination is not an inspection.
+- Campaign registration requires a free variant ID and the expected stock ID. Reload the runtime
+  on load. Initialization failure clears `V2_State`; do not infer engine save or signal delivery.
+
+## Side effects
+- Skirmish installation wraps map-local callbacks and UI bindings, changes HUD visibility and
+  logs setup and outcome. `finish` stops owned timers once. No new score, victory or reward.
+- The private observer extends the VM's campaign registry, subscribes on a new enabled game
+  and logs reports. No effect adapter or external storage. The repository default is disabled.
+- [Preview](../../../../../../tools/package.py) and [observer](../../../../../../tools/twwf/package.py)
+  select separate files. Neither describes the [daily](../../../../../../tools/daily.py) kit contents.
+- Offline checks: [skirmish bridge](../../../../../../tools/lua/bridge.lua) and
+  [campaign replay](../../../../../../tools/lua/front_memory.lua). See [observer limits](../../../../../../docs/OBSERVER.md).

@@ -1,0 +1,29 @@
+# Belleau editor · original, duplicate and sealed views
+
+## Interface
+- Use the [shared registry and launcher](../../README.md) for `V2_WAIST_00` only.
+  Example: `from tools.twwf import mapio`; `mapio.recipe('belleau/south', 'sealed')`
+  returns a read-only Job for the edited copy. Omit the version to inspect the original.
+- `grid` opens ALLIED_CTRL. `finalcheck` and `heightcheck` open SHARED for movement,
+  regions and height export. `close`, `corners`, `detail`, `scout`, `south` and `stripe` inspect views.
+- [extend.steps](extend.steps) is the sole duplicate edit. `mapio.sealed(work, create=True)`
+  checks the saved result and creates a separate set mounted read-only for later comparisons.
+- Evidence only (not launchable): `create`, `generate`, `reopen`, `tint`, `control`, `first`,
+  `second`, `zone`, `claims`, `north`, `east`, `homes`, `far`.
+  `belleau/init` uses the shared init steps with Belleau's handoff policy.
+
+## Invariants
+- [Intake](../../../tools/waist_finish/intake.py) checks the pinned W19 manifest, preview and
+  seven map files. Keep the original field immutable and the prefix's map folder empty.
+- Use tag `extend` for the edit; no version argument. Only the independent map copy is writable.
+  The driver checks the calibrated view before the rectangle and the seal pixels before saving.
+- Only the pinned SHARED CPD/GPD may differ. Reject any other changed input or unexpected
+  sealed member. A failed run is not a substitute for a validated seal and fresh reopen.
+- See [pixel controls](../../../tools/twwf/tests/test_reopen.py) and [bind tests](../../../tools/twwf/tests/test_isolate.py).
+
+## Side effects
+- Resolving a Job only reads data. Execution records the source, steps, console and frames
+  under `work/runs/TAG`; height export writes `out.png` there, not into the map set.
+- The edit writes `runs/extend/copy` under `work`; sealing creates `work/sealed` separately.
+  [Reopen comparisons](../../../tools/waist_finish/reopen.py) measure changes, not unit passage.
+  See [Waist evidence](../../../docs/tests/waist-finish.md) for the original experiment.
