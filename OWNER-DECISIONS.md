@@ -173,3 +173,8 @@ This clarification supersedes prescriptive readings of the earlier AI examples. 
 ## Evening 16 Dec 2026 · explain why
 
 Every PR starts with `### Why` and one to three plain-English sentences about the owner goal or problem, never a placeholder. Require `--why` for new and updated PRs, backfill open ones without changing their tips, and put that paragraph first in each squash body. Use the shared `.gitmessage` template for worker commits and teach this in worker dispatch.
+
+## Evening 16 Dec 2026 · lean shared documentation
+
+- Enforce docs in `tools/check` during the single cleanup. Shared Lua exports (V2 core and other shared modules): LuaLS `missing-global-doc`, `missing-local-export-doc`, `incomplete-signature-doc` and checked `---@param`, `---@return`, `---@class` annotations as applicable. Public functions, methods and classes in `tools/twwf`: Ruff missing-docstring D1xx; a one-liner is fine. Internal helpers, tests and harnesses are exempt from documentation requirements by scope, never suppression comments. All ordinary lint still applies.
+- [Reviewer](REVIEW.md) flags absent one-line reasons for non-obvious workarounds, engine quirks, sandbox constraints and magic numbers (medium); history and code narration (low); comments contradicting code (high). Explain why, not what.
