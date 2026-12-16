@@ -1,4 +1,8 @@
 """Read only our design, editor exports, GUI evidence and opaque file hashes."""
+if __name__ == "__main__" and not __package__:
+    from _cli import as_module
+    as_module(__file__)
+
 import argparse
 from collections import defaultdict
 import hashlib
@@ -6,15 +10,13 @@ import heapq
 import json
 import math
 from pathlib import Path
-import sys
 import xml.etree.ElementTree as ET
 
 import numpy as np
 from PIL import Image
 
 ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(ROOT/'maps/quentin'))
-import field
+from maps.quentin import field
 
 WORK = ROOT/'work'
 MAPS = WORK/'prefix/pfx/drive_c/users/steamuser/Documents/Petroglyph/TheGreatWar/Custom_Maps'

@@ -1,13 +1,16 @@
 """Prepare a distinct ordinary Bellicourt control seed from authenticated copies."""
+if __name__ == '__main__' and not __package__:
+    from _cli import as_module
+    as_module(__file__)
+
 from pathlib import Path
 import os
 import sys
 import xml.etree.ElementTree as ET
 
-from verify import ROOT, MAPS, WORK, field, require
-from bellicourt import CTRL, TITLE, ROLES, objects, prop
+from tools.editor.verify import ROOT, MAPS, WORK, field, require
+from tools.editor.bellicourt import CTRL, TITLE, ROLES, objects, prop
 
-sys.path.insert(0, str(ROOT))
 from tools.bellicourt.stage import snapshot, digest
 
 PRIVATE = WORK/'lead-editor'

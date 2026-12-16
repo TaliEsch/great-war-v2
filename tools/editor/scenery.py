@@ -1,11 +1,15 @@
 """Duplicate only the authenticated skirmish map; never work on the control."""
+if __name__ == '__main__' and not __package__:
+    from _cli import as_module
+    as_module(__file__)
+
 import json
 import os
 from pathlib import Path
 
-from cross_bundle import inventory, PRIVATE, digest, require
-from crossing import create
-import harvest
+from tools.editor.cross_bundle import inventory, PRIVATE, digest, require
+from tools.editor.crossing import create
+from maps.quentin import harvest
 
 
 def prepare():
@@ -77,7 +81,7 @@ def paint_roundtrip(source, output):
 
 
 def survey(saved, colour, grid, shared, height):
-    from cross_bundle import (CTRL, ROLES, TARGETS, SECTORS, field, alignment,
+    from tools.editor.cross_bundle import (CTRL, ROLES, TARGETS, SECTORS, field, alignment,
                               compare, pixels, regions, movement, screen)
 
     os.umask(0o077)

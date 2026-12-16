@@ -10,9 +10,9 @@ from PIL import Image
 from .paint import preview
 from .seed import (CTRL, D, MAPS, ROLES, SHARED, TITLE, WORK, lattice, objects,
                    relief, require, screen, zone)
-from bellicourt import prop
-from bundle import patch
-from survey import read_sob
+from tools.editor.bellicourt import prop
+from tools.editor.bundle import patch
+from tools.editor.survey import read_sob
 
 ORDER = ['A','B','X','Y','south','north']
 NAMES = ['Capturable_Region_'+D['zones'][k]['label'] for k in ORDER]

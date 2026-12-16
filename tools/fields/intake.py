@@ -8,7 +8,6 @@ import json
 import os
 from pathlib import Path
 import stat
-import sys
 import tempfile
 
 from tools.bellicourt.stage import directory
@@ -88,8 +87,7 @@ def territory_rows(stem,root):
 
 def inspect(stem,files):
     """Read actual editor object lists, not a generated JSON reconstruction."""
-    sys.path.insert(0,str(ROOT/'tools/maps'))
-    from skirmish import inspect as roles, parse_sob
+    from tools.maps.skirmish import inspect as roles, parse_sob
     def pair(layer):
         key=f'Data/Art/Maps/ServerObjects/{stem}_{layer}.sob'
         return parse_sob(Path(key),files[key])

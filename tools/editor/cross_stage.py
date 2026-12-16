@@ -1,4 +1,8 @@
 """Private Bellicourt skirmish smoke root. No installation or game launch."""
+if __name__ == '__main__' and not __package__:
+    from _cli import as_module
+    as_module(__file__)
+
 import argparse
 import json
 from math import dist
@@ -12,11 +16,11 @@ import xml.etree.ElementTree as ET
 import numpy as np
 from PIL import Image
 
-from cross_bundle import inventory, PRIVATE, TITLE, OUTPUT, digest, require
-from bundle import patch, screen
-from smoke_card import artwork
-from verify import ROOT, WORK
-from fort_grid import endpoints, dimensions, PHASES, BASE, SRC
+from tools.editor.cross_bundle import inventory, PRIVATE, TITLE, OUTPUT, digest, require
+from tools.editor.bundle import patch, screen
+from tools.editor.smoke_card import artwork
+from tools.editor.verify import ROOT, WORK
+from tools.maps.fort_grid import endpoints, dimensions, PHASES, BASE, SRC
 
 from tools.field_card import register as register_card
 from tools.package import snapshot
@@ -105,7 +109,7 @@ def register(files, depth=False, solo=False):
 
 
 def autumn_field(files, depth):
-    from scenery import reviewed
+    from tools.editor.scenery import reviewed
     inventory, view = reviewed()
     updated = files.copy()
     for row in inventory:
@@ -172,7 +176,7 @@ def stage(depth=False, solo=False, archive=False, autumn=False, observe=False, i
         files = autumn_field(files, depth)
         prefix = 'autumn-' + prefix
     if integration:
-        from integration import prepare
+        from tools.editor.integration import prepare
         prepare(files)
         prefix = 'integration-'
     out = Path(tempfile.mkdtemp(prefix=prefix,dir=PRIVATE))

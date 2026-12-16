@@ -2,16 +2,20 @@
 
 No log discovery, file search or game requests. Raw runs are not inputs.
 """
+if __name__ == '__main__' and not __package__:
+    from _cli import as_module
+    as_module(__file__)
+
 import argparse
 from decimal import Decimal
 from pathlib import Path
 import re
 import sys
 
-from cross_bundle import EXPORT
-from crossing import OUTPUT, TARGETS, TITLE, digest, require
-from bundle import NAMES, SECTORS, ROLES
-from skirmish import parse_sob, records, scalar
+from tools.editor.cross_bundle import EXPORT
+from tools.editor.crossing import OUTPUT, TARGETS, TITLE, digest, require
+from tools.editor.bundle import NAMES, SECTORS, ROLES
+from tools.maps.skirmish import parse_sob, records, scalar
 from tools.bellicourt.field import PINS, OBJECTS
 
 

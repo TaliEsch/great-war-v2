@@ -5,8 +5,12 @@ from pathlib import Path
 import re
 import xml.etree.ElementTree as ET
 
-from editor import parse_sob, vector
-from topology import require
+if __package__:
+    from .editor import parse_sob, vector
+    from .topology import require
+else:  # direct script
+    from editor import parse_sob, vector
+    from topology import require
 
 MARKER = 'MARKER_PLAYER_START'
 MAGNET = 'REINFORCEMENT_SPAWN_POINT_MAGNET_OBJECT'

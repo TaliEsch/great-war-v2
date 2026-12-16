@@ -1,4 +1,8 @@
 """Check Bellicourt against the final private editor evidence. No binary decoding."""
+if __name__ == '__main__' and not __package__:
+    from _cli import as_module
+    as_module(__file__)
+
 import argparse
 import hashlib
 import json
@@ -8,10 +12,10 @@ import xml.etree.ElementTree as ET
 import numpy as np
 from PIL import Image
 
-from verify import WORK, MAPS, field, require, compare, pixels, routes
-from bellicourt import TITLE, CTRL, ROLES, objects, prop
-from survey import read_sob
-import tint
+from tools.editor.verify import WORK, MAPS, field, require, compare, pixels, routes
+from tools.editor.bellicourt import TITLE, CTRL, ROLES, objects, prop
+from tools.editor.survey import read_sob
+from maps.quentin import tint
 
 NAMES = [f'Capturable_Region_{name}' for name in
          ['Allied_01', 'Allied_02', 'Allied_03', 'German_01', 'German_02', 'German_03',
@@ -60,7 +64,7 @@ def screen(tag, step, work=WORK):
     recipe = Path(__file__).with_name(step+'.steps')
     expected = recipe.read_bytes()
     if (run/"overlay").exists() and step in ("crosscheck", "crossground", "crossheight"):
-        from reopen import read_only
+        from tools.editor.reopen import read_only
         expected = read_only(recipe).encode()
     require((run/"steps").read_bytes() == expected, "recipe mismatch")
     require('closing private session None' in (run/'console').read_text(), 'unfinished run')

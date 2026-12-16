@@ -1,7 +1,11 @@
 """Build fresh private editor inputs, never edit opaque layers or a prior save."""
+if __name__ == '__main__' and not __package__:
+    from _cli import as_module
+    as_module(__file__)
+
 import shutil
 import xml.etree.ElementTree as ET
-from verify import MAPS, NAME, WORK, check_sob, field, require
+from tools.editor.verify import MAPS, NAME, WORK, check_sob, field, require
 
 TITLE = 'V2_BELLICOURT_00'
 CTRL = 'CENTRAL_CTRL'

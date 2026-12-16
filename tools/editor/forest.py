@@ -1,9 +1,13 @@
 """Proof stand only. Write no editor format; copy reviewed files to a fresh directory."""
+if __name__ == '__main__' and not __package__:
+    from _cli import as_module
+    as_module(__file__)
+
 import os
 from pathlib import Path
 
-from crossing import create, PRIVATE, digest, require
-from scenery import visual_files
+from tools.editor.crossing import create, PRIVATE, digest, require
+from tools.editor.scenery import visual_files
 from tools.fields.canopy import border, brush, movement, paired
 
 
@@ -56,7 +60,7 @@ def exclusive_layer(folder, layer='FOREST'):
     two new native passability files as opaque, not a test
     of the paint or the contexts. Those must be read back through the GUI.
     """
-    from crossing import TITLE
+    from tools.editor.crossing import TITLE
     baseline = TITLE+'_SHARED'
     require(layer in ('FOREST', 'POCKET'), 'unexpected layer')
     saved = TITLE+'_'+layer

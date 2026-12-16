@@ -129,7 +129,7 @@ def placements(stem, anchors, parents, views, *, samples=None):
 def review(stem,files,views,*,objects=None,samples=None):
     result=inspect(stem,files)
     require(not result['review'], str(result['review']))
-    from skirmish import parse_sob  # local reader loaded by intake.inspect
+    from tools.maps.skirmish import parse_sob
     objs={}
     for name,data in files.items():
         if name.endswith('.sob'):

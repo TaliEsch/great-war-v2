@@ -1,14 +1,18 @@
 """Command ends on the reopened skirmish ground. No native snapping or transit claim."""
+if __name__ == '__main__' and not __package__:
+    from _cli import as_module
+    as_module(__file__)
+
 from math import ceil, dist
 import xml.etree.ElementTree as ET
 
 import numpy as np
 from PIL import Image
 
-from scenery import reviewed
-from crossing import STARTS, ROLES
-from bundle import patch, field, require
-from fort_grid import SRC, PHASES, BASE, dimensions
+from tools.editor.scenery import reviewed
+from tools.editor.crossing import STARTS, ROLES
+from tools.editor.bundle import patch, field, require
+from tools.maps.fort_grid import SRC, PHASES, BASE, dimensions
 
 # Half horizontal Basic, then the two possible rising/falling diagonals.
 AXES = ((960,0), (480,800), (480,-800))

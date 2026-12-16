@@ -8,8 +8,8 @@ import numpy as np
 from PIL import Image
 
 import isolate
-import verify
-from verify import field
+from tools.editor import verify
+from tools.editor.verify import field
 
 
 class Checks(unittest.TestCase):

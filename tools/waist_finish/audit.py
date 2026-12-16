@@ -10,7 +10,7 @@ from PIL import Image
 
 from tools.woodland.editor import competition, dossier as w
 from tools.woodland.terrain import D, decode, encode, pixel, surface, zone
-from verify import pixels
+from tools.editor.verify import pixels
 from .intake import WORK, field, need, private, verify
 
 MAPS = WORK/'field'

@@ -1,7 +1,6 @@
 """Waist import gates and unpainted XML inputs. Run with python -B -m."""
 from pathlib import Path
 import shutil
-import sys
 import xml.etree.ElementTree as ET
 
 import numpy as np
@@ -9,9 +8,8 @@ import numpy as np
 from tools.woodland.terrain import D, ROOT, decode, encode, pixel, surface, zone
 from .paint import TITLE
 
-sys.path.insert(0, str(ROOT/'tools/editor'))
-from verify import MAPS, WORK, check_sob, overview, pixels, require
-from bellicourt import group, objects
+from tools.editor.verify import MAPS, WORK, check_sob, overview, pixels, require
+from tools.editor.bellicourt import group, objects
 
 CTRL = 'ALLIED_CTRL'
 SHARED = 'SHARED'

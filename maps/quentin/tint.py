@@ -1,7 +1,10 @@
 """Original vertex colours for the portal. Tints, not cover or a path mask."""
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
-import field
+if __package__:
+    from . import field
+else:  # direct script
+    import field
 
 
 def palette():

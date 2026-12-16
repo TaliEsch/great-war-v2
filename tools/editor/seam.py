@@ -1,12 +1,16 @@
 """One private Home boundary trial. Never emit a game file or a field receipt."""
+if __name__ == '__main__' and not __package__:
+    from _cli import as_module
+    as_module(__file__)
+
 import argparse
 
 import numpy as np
 from PIL import Image
 
-from forest import scratch, exclusive_layer, overview, TED
-from cross_bundle import CTRL, TARGETS, ROLES, SECTORS, regions, PRIVATE, screen, require
-from pockets import STARTS, AXES, reviewed, turns
+from tools.editor.forest import scratch, exclusive_layer, overview, TED
+from tools.editor.cross_bundle import CTRL, TARGETS, ROLES, SECTORS, regions, PRIVATE, screen, require
+from tools.editor.pockets import STARTS, AXES, reviewed, turns
 
 
 HOME = (0,121,121)

@@ -1,9 +1,13 @@
 """Read back opaque season sets and measure the reopened movement overview."""
+if __name__ == '__main__' and not __package__:
+    from _cli import as_module
+    as_module(__file__)
+
 import sys
 import numpy as np
 from PIL import Image
-from cross_bundle import screen, require, digest, PRIVATE, ROLES, TARGETS
-from scenery import reviewed
+from tools.editor.cross_bundle import screen, require, digest, PRIVATE, ROLES, TARGETS
+from tools.editor.scenery import reviewed
 
 SET = '7cdff8cbcb578b0e9e34d41beb9b9062fc6e30650b885d9243fd9e84c88b52c7'
 

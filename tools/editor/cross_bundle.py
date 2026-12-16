@@ -1,13 +1,17 @@
 """Independently recheck the W5 ground around the two new skirmish starts."""
+if __name__ == '__main__' and not __package__:
+    from _cli import as_module
+    as_module(__file__)
+
 import argparse
 import json
 import os
 from pathlib import Path
 
-from crossing import TARGETS, FOLDER, PRIVATE, OUTPUT, TITLE, ROLES, CTRL, digest, field, require
+from tools.editor.crossing import TARGETS, FOLDER, PRIVATE, OUTPUT, TITLE, ROLES, CTRL, digest, field, require
 from tools.bellicourt.field import PINS
-from bundle import screen, alignment, regions, movement, compare, pixels, SECTORS
-from skirmish import records, parse_sob, scalar
+from tools.editor.bundle import screen, alignment, regions, movement, compare, pixels, SECTORS
+from tools.maps.skirmish import records, parse_sob, scalar
 
 
 # Freeze the actual Save As output for the planned smoke package, not a
