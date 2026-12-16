@@ -1,6 +1,6 @@
 # Lead handoff · 16 Dec 2026, 10:41 UTC · day 2
 ## Current state (five lines)
-1. Daily 0.6 `v2-day2` at 331ec90 played by Claude. Belleau setup-only skirmish verified; Bellicourt partial. No campaign mechanics verified or matched calibration yet. See PROGRESS.md first.
+1. Daily 0.6 `v2-day2` at 331ec90 played by Claude and P1. Belleau setup-only and Bellicourt skirmish field verified; Y transit unknown. No campaign mechanics verified or matched calibration yet. See PROGRESS.md first.
 2. Private standalone Belleau Waist and Bellicourt skirmishes built; Bourlon sparse terrain has W18+20 evidence, no working forest. None bound to campaign.
 3. `work/daily-c1rnxrc7/V2-daily-331ec90f99d5.zip` combines Belleau Waist and Bellicourt. `work/private/daily-gyab2vgm` uninitialized prefix; 31 files checked, not game proof. Old 0.5 included two stock proxies, not Waist.
 4. Architecture committed be429fc. Single 92°C limit #10 ee00733. `tools/check` 59d6c1d merged 8e3289f; GitHub CI PR #1 merged 651f678; W33 #9 merged 93beec2. CI dependencies PR #7 merged a00cb3d.
