@@ -1,0 +1,87 @@
+"""Stage exactly one reviewed wood handoff. No activation or public output."""
+import argparse
+from dataclasses import dataclass
+import os
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+
+from tools.field_card import register
+from tools.package import digest, git, snapshot, WORK
+from .contract import saved
+from .deploy import WAIST, BOURLON
+from .intake import ROOT, inspect, require, targets
+from .survey import verified
+from .tile import briefing, tile
+
+
+@dataclass(frozen=True)
+class Handoff:
+    stem: str
+    directory: str
+    sparse: bool
+    receipt: tuple[int, str]
+    views: dict[str, tuple[int, str]]
+
+
+# Lead approvals only. Add one after reviewing the completion report, native
+# reopens, boundary, and exactly which gameplay layers the preview represents.
+REVIEWED: dict[str,Handoff] = {}
+
+
+def assemble(name, rev):
+    require(name in REVIEWED, 'not a reviewed handoff')
+    record = REVIEWED[name]
+    stem = record.stem
+    base = WORK / record.directory
+    require(base.parent==WORK and base.resolve()==base and base.name.startswith(stem+'-'), 'unsafe receipt root')
+    require(stem in (WAIST,BOURLON) and type(record.sparse) is bool, 'ambiguous card')
+    field, layout, heights = verified(stem,base,record.receipt,record.views)
+    require(set(field)==targets(stem) and len(layout)==5, 'incomplete field')
+    coords = saved(stem,inspect(stem,field))
+    labels = briefing(stem,sparse=record.sparse)
+    files = {k[3:]:v for k,v in snapshot(rev).items() if k.startswith('V2/')}
+    register(files,stem,solo=True,labels=labels,description='PRIVATE SMOKE ONLY. '+labels[0]+'. English.',
+             art=tile(stem,coords,sparse=record.sparse))
+    files.update(field)
+    files.update({'Data/luaversions/current/lua/'+k:v for k,v in layout.items()})
+    require(len(files)==18, 'unexpected number of files')
+    print('Rechecked heights:',heights)
+    return files
+
+
+def stage(name):
+    os.umask(0o077)
+    require(__debug__ and Path.cwd()==ROOT and WORK.resolve()==WORK and WORK.stat().st_uid==os.getuid()
+            and not WORK.stat().st_mode & 0o077,'private root required')
+    require(not git('status','--porcelain','--untracked-files=all','--','tools','mod'), 'commit tools and mod first')
+    rev = git('rev-parse','HEAD').decode().strip()
+    files = assemble(name,rev)
+    record = REVIEWED[name]
+    with tempfile.TemporaryDirectory(dir=WORK) as tmp:
+        out = Path(tmp)
+        folder = out/'V2'
+        for key,data in files.items():
+            path = folder/key
+            path.parent.mkdir(parents=True,exist_ok=True)
+            with path.open('xb') as f:
+                f.write(data)
+        options = ['--sparse'] if record.sparse else []
+        subprocess.run([sys.executable,'-B','tools/lua/check.py','--mod-root',folder,
+                        '--wood',record.stem,*options],check=True)
+        require({str(p.relative_to(folder)):p.read_bytes() for p in folder.rglob('*') if p.is_file()}==files,
+                'stage changed during check')
+        checks = ''.join(f'{digest(data)}  V2/{k}\n' for k,data in sorted(files.items()))
+        (out/'SHA256SUMS').write_text(checks)
+        (out/'SOURCE').write_text(f'{rev}\n{name}\n{record.receipt[1]}\n')
+        final = Path(tempfile.mkdtemp(dir=WORK,prefix='field-'+name+'-'))
+        out.rename(final)
+    print('Private smoke root:',final/'V2','SHA256SUMS',digest(checks.encode()))
+    print('No game verification or installation.')
+
+
+if __name__=='__main__':
+    parser = argparse.ArgumentParser(allow_abbrev=False,description=__doc__)
+    parser.add_argument('name',choices=sorted(REVIEWED))
+    stage(parser.parse_args().name)

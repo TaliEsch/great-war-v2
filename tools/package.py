@@ -8,7 +8,10 @@ import subprocess
 import sys
 import tempfile
 import zipfile
-from selector import selector
+if __package__:
+    from .selector import selector
+else:
+    from selector import selector
 
 ROOT = Path(__file__).resolve().parents[1]
 WORK = ROOT / 'work'
