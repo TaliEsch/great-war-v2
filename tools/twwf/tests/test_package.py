@@ -218,6 +218,34 @@ class ObserverTest(unittest.TestCase):
             with self.subTest(name=name,path=path), self.assertRaises(ValueError):
                 package.verify_memory(files | {key:ET.tostring(root)})
 
+    def test_only_observer_members(self):
+        for mode in (False, True):
+            files = package.memory_observer('HEAD',b'fixture',receipt=mode)
+            for name in (package.LUA+'V2/Mechanics/orders.lua', package.LUA+'V2/Log.LUA','Data/Text/other.csv'):
+                with self.subTest(name=name, receipt=mode), self.assertRaises(ValueError):
+                    package.verify_memory(files | {name:b''},receipt=mode)
+            del files[package.LUA+'V2/Util.lua']
+            with self.assertRaises(ValueError):
+                package.verify_memory(files,receipt=mode)
+
+    def test_no_extra_campaign_settings(self):
+        files = package.memory_observer('HEAD',b'fixture',receipt=True)
+        for name,path,child in (
+                ('V2_Memory','Instance','LuaVictoryConditionsScriptName'),
+                ('V2_Memory','Instance','LuaMapScriptName'),
+                ('V2_Campaigns','GameConstantsClass/ModCampaigns/Entry','StrategicMapList'),
+                ('V2_Campaigns','GameConstantsClass/ModCampaigns/Entry','Faction'),
+                ('ModConfig','ModConfig/AdditionalInstancesXMLFiles',None)):
+            key = 'Data/XML/'+name+'.xml'
+            root = ET.fromstring(files[key])
+            node = root.find(path)
+            if child:
+                ET.SubElement(node,child).text = 'unexpected'
+            else:
+                node.set('append','')
+            with self.subTest(name=name, child=child), self.assertRaises(ValueError):
+                package.verify_memory(files | {key:ET.tostring(root)},receipt=True)
+
     def test_no_cost_inputs_in_either_observer(self):
         for mode in (False, True):
             files = package.memory_observer('HEAD', b'fixture', receipt=mode)
