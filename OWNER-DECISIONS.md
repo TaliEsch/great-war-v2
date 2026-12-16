@@ -41,4 +41,5 @@ Campaign experience includes the battles it generates. Keep all eight mechanics 
 ### 16 Dec 2026 (later) · play-testing in the game (recorded by Claude)
 - **Agents play-test V2 in the game on this machine** through Steam (offline). Owner: "It's really not a massive issue, messing with my game for now." Campaign play is allowed.
 - Use `../real-game-run` (with `--mod`) plus `../game-shot`, `../game-click`, `../game-key`. Run each play-test in a play-test worker, not in the lead chat (owner, 16 Dec: "use a subagent each time to avoid blocking the main chat"). If Astra cannot do it, Claude can hand it to Gemini.
-- A separately built launcher (`twwf-play`) replaces it after Claude's review.
+- The separate launcher (`twwf-play`) is **parked** (owner, 16 Dec): real-game-run is the play-test tool; effort goes to the mod.
+- **Map scenery (trees, buildings, props) comes after the 22 Dec trial** (owner, 16 Dec). The trial maps may look bare; gameplay and campaign mechanics come first.
