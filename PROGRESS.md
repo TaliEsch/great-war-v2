@@ -25,6 +25,11 @@
 
 **Trial 22 Dec 2026 evening · freeze 29 Dec evening · integration, play tests, fixes and guide 30–31 Dec · final 1 Jan 2027.** Keep all eight and the maps in scope. Both handoffs exclude unverified features. A skirmish does not verify a campaign feature. Play-tests run in play-test workers via `../real-game-run` (AGENTS, owner 16 Dec). At risk: precise physical damage replay, permanent point control and the cross-battle state bridge. No full railway simulator or per-unit XP system forecast.
 
+## 16 Dec 10:18 UTC · Bellicourt handoff and Bourlon dispatch
+
+- P1 declined before launch; no frames or new movement/crossing evidence. Requested separate operator handoff. The [report](workers/P1-report.md) records the worker’s constraints at dispatch, not a change to owner policy. Brief now defers to standing instructions. W26 started with independent private editor inputs and W20 reference; no woodland claim.
+- #13 `075051d` over `4c5d0e8` (tree `fb01d2d`): reviewed report only, no code changes or new assets. Gemini approved without findings. Lead `tools/check` comparison unchanged: 11 folders, 192 files, 140 Python / 15,485 lines, zero duplicate lines, 14 Lua. Private logs `work/recheck13.cVQ9CD/{base,combined}`.
+
 ## 16 Dec 10:06 UTC · first live proof · tagged daily 0.6
 
 - `../play-evidence/day2-belleau/`: A01 loaded. Six-site start, A07-live-1→A09 19:45→19:20; A10→11 British company moves; A12→14 Central takes A, B and command. A17 settles 2,800 objectives + 20 casualties = 2,820. No measured live count, Allied gain or forest claim.
