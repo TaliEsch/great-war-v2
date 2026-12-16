@@ -8,7 +8,7 @@
 - `test_editor_imports.py` compares legacy script and module CLIs in fresh Python processes.
 - `test_masks.py` and `test_reopen.py` supply synthetic pixels; `test_sim.py` supplies alternate geometry.
 - `FinishTest` checks the fixed TEST payload, choices, exclusion from normal builds and scratch rejection.
-  `tools/lua/finish.lua` tests both sides and scales, phase order and refusal. Private sealing checks cloned PG flags and the real field HUD.
+  `tools/lua/finish.lua` tests both sides and scales, phase order and refusal. `test_state.lua` checks text fallbacks. Sealing checks both HUDs.
 - `test_variant.py` uses temporary synthetic XML for `tools.selector` and `variant.forecast` (string or Path).
   Check monthly starts, conditioned pool output and CLI refusal on missing XML.
 - `test_package.py` and `test_game.py` exercise archive selection, sealing and scratch install.

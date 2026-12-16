@@ -58,6 +58,15 @@
 
 **Throughout:** tag, stage and launch the integrated daily. On 22 Dec give the owner a verified-only progress build unless cancelled, with unverified work listed separately. After feedback, correct failures before broadening scope. A new test or a cut is not ledger growth; record a missed checkpoint rather than relabel work.
 
+## 16 Dec 20:02 UTC · reviewed follow-ups
+
+- `tools/check` vs `2f9bfdc` (13 folders/203 files, 144 Python/16,887 lines, 22 Lua, 79 shared + 4 smoke), `work/return-gate.{oOXkqyiG,Gmytdmef,dJ0q5pDK}`: #53 `c098df2` +1 file; #48 `2899ea2` +2 files/+10 Python lines/+1 Lua; #47 `e6b5e37` +7 files/+1 Python/+338 lines/+15 tests; #58 `92eee84` +2 files; #52 `e0bebce` +2 files/+2 Python/+401 lines/+11 tests; #61 `f74e955` unchanged. All full duplicate reports zero. #50 expanded ledger CI scope was lead-approved. #61 covers the template and instructions; external helpers tested separately on a fake remote and all 14 open descriptions updated in place.
+
+## 16 Dec 19:52 UTC · quality rollout first
+
+- Lead reviewed tool boundaries and ran `tools/check` on `447f458` vs #53 `3dd081c`, #54 `703dc4b`, #56 `24e24be`, #57 `92c582e`, #58 `28de6c7`: 13 folders, 203→204/206/208/208/205 files, 144 Python / 16,887 lines except #54 +16 lines and #57 +1 file/+149 lines. 22 Lua, 79 shared (+1 #54), four smoke, zero duplicates across full reports (`work/return-gate.{vBhcFCWw,kZQpxP4u,UMl52PRw}`). Strict rehearsal `7219f72` formatted 191 files once; existing gate still green, strict diagnostics to W53. Not live yet.
+- Same `kZQpxP4u` comparison: #48 `08e6dfa`, #50 `197ae04`, #55 `63a7b82`, #51 `3af36ba`, #46 `af68315`: 13 folders, 205 files; Python files/lines 144/16,897, 146/17,279, 146/17,166, 145/17,217, 145/17,172; 22 Lua (23 #48), 79/89/85/93/93 shared, four smoke, full duplicates zero. No live runner replacement. #49 merged `447f458`; no new promotion.
+
 ## 16 Dec 19:27 UTC · independent evaluation and TEST tooling
 
 - Lead reviewed #47 `fb04be6` (offline focus guards), #48 `1d720c9` (TEST only), #49 `710df52` (calibration/criteria). `tools/check` master `236515a` vs `ea4e4b2`, `98920a7`, `07d3358` (`work/return-gate.{9ffyyx7j,tk3hO6Dl}`): 12 folders, 202→209/204/202 files, Python 144/16,887→145/17,166, 144/16,897, unchanged; 22→22/23/22 Lua, 79→89/79/79 shared plus four smoke; all full duplicate reports zero. No live deployment or promotion.
@@ -530,6 +539,8 @@ Gemini APPROVE e072360 confirms archive guards and tests fixed; legacy import mi
 Claude confirmed the owner merged #3 fba608b via GitHub after approval and CI. **Do not merge the superseded revert #6**; requested closure. #2 e072360 approved, but `pr-merge` refused the missing GitHub check. Synced master into the PR branch and requested fresh review for 2cc8fac, same proposed tree as the 07:52 comparison except four ledger lines. No tag, launch or game proof.
 
 ## Known debt
+
+- #53: add the offline installer refusal regression in the gate integration branch, outside the installer worker’s scope; no live installs.
 
 - PR #2 low: legacy cross-stage imports resolved in #9. Remaining W2 parser/topology and safe directory opener are shared dependencies, not copies.
 

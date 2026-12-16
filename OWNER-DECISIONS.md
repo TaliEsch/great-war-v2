@@ -162,7 +162,7 @@ This clarification supersedes prescriptive readings of the earlier AI examples. 
 ## Evening 16 Dec 2026 · strict automated quality gate
 
 - Scripts, not agent memory: before PR submission run StyLua and Ruff format and automatically commit changes as `style: format`. CI rejects unformatted code. `tools/check` runs strict sandbox luacheck (including line length, complexity, unused arguments/variables/values and shadowing), matching selene, LuaLS `--check` with shared core annotations, Ruff check (E,F,W,I,B,UP,SIM,C90,N,PL,RUF with complexity limit) and symilar. Keep pylint where Ruff does not cover it. Return diagnostics to authors.
-- One scripted formatting commit, then **one** cleanup worker for all existing violations, aim within a day. No grandfathering. PR precheck rejects new suppressions, deleted tests and config changes unless titled `lint-config`; configs may only tighten. Keep Gemini focused on judgment. Lint is not verification.
+- **First priority (19:36), ahead of new work.** One scripted formatting commit, then **one** cleanup worker for all existing violations, aim within a day. No grandfathering. PR precheck rejects new suppressions, deleted tests and config changes unless titled `lint-config`; configs may only tighten. Keep Gemini focused on judgment. Lint is not verification.
 
 ## Evening 16 Dec 2026 · automatic quality checks
 
