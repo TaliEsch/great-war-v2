@@ -224,7 +224,7 @@ local function fixture(source,load,field,seat,alliedNorth,seed,control,omit,repl
             end
         end
     }
-    if start and start.map then start.credit(api,seat,reply) end
+    if start and start.credit then start.credit(api,seat,reply) end
     local public={}
     for key,fn in pairs(api) do public[#public+1]=key; host[key]=fn end
     api[1]=public
@@ -259,7 +259,8 @@ local function fixture(source,load,field,seat,alliedNorth,seed,control,omit,repl
     if omit then assert(not ok and not g.VictoryCPCheck); return end
     assert(ok,msg)
     assert(not g.io and not g.os and not g.Get_Registered_Timers)
-    assert(table.concat(reads,':')==(job==stock and '' or 'V2_Field:'..stock))
+    assert(table.concat(reads,':')==(start and start.imports or job==stock and '' or 'V2_Field:'..stock))
+    if start then reads={} end
     local original=g.PG_Import('Design.Misc')
     assert((original==g.Misc)==control)
     assert(original.ListBoxText_Set_Text==modules['Design.Misc'].ListBoxText_Set_Text)
@@ -293,6 +294,7 @@ local function fixture(source,load,field,seat,alliedNorth,seed,control,omit,repl
     g.Main()
     assert(signals.GamePhaseStarted==g.GamePhaseStarted_Handler)
     assert(advance(1)==0)
+    if start and start.reject then return start.reject(requests,handlers,reads,attempts) end
     assert(requests.LoadGameplayData==(enemy==1 and 'AI.data.ATTACK_ALLIES' or 'AI.data.ATTACK'))
     if start then
         return start.finish(advance,signals,function() return asked end,reads,rows,ids,attempts,function() return rejections end)
@@ -420,7 +422,7 @@ return function(source,load,observer)
         seeds[choice]=n
         if seeds[0] and seeds[1] and seeds[2] then break end
     end
-    assert(loadfile('tools/lua/starts.lua'))()(fixture,source,load,seeds)
+    assert(loadfile('tools/lua/starts.lua'))()(fixture,source,load,seeds,observer)
     assert(loadfile('tools/lua/layouts.lua'))()(fixture,source,load,observer,seeds)
     local total,unresolved=0,0
     for seat=1,2 do

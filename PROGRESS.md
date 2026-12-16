@@ -184,3 +184,7 @@ Owner trial target 21 December evening; deadline 22 December 2026. **Game-verifi
 ### 00:23 GMT · marker discrepancy
 
 * [Start alignment](docs/tests/map-analysis.md#16-dec--0023-gmt--start-alignment) places W7's initial south and north sketches 474 and 279 units from the nearest stock pattern; hold both for overlay and attachment checks. W12 and W5 match the pattern but are not verified in-game. No field or package edit. Next: narrow the remaining day-two deployment risk without waiting on Steam or moving any marker.
+
+### 00:27 GMT · local selection
+
+* [Skirmish handoff](docs/tests/lead.md#16-dec--0027-gmt--local-file-handoff): stock paid offer and a single complete field-local set work together in the Lua harness. Do not transplant the sample's layouts or credit the purchases. No mod edit. Priority now editor production, registration and short game verification when cleared.

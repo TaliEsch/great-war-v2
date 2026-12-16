@@ -35,7 +35,11 @@ return function(source, load, sandbox, restricted)
         local files={['AI.data.ATTACK']=true,['AI.data.ATTACK_ALLIES']=true,
             ['AI.data.ModCompanyData']=true,['AI.data.DefaultData']=true,['AI.data.EVENT_LIBRARY']=true}
         local template=request.LoadTrenchData
-        if template then
+        local pub=template and template:match('^TrenchTemplates%.(PUB_20x25_MAP_01_00_TMP_%u+_000)$')
+        if pub then
+            assert(pub=='PUB_20x25_MAP_01_00_TMP_'..(cpu==1 and 'SOUTH' or 'NORTH')..'_000')
+            files[template]=true
+        elseif template then
             assert(template:match('^TrenchTemplates%.FAR_20x22_MAP_0[45]_TMP_%u+_00[012]$') or
                    template:match('^TrenchTemplates%.FAR_20x25_MAP_03_TMP_%u+_00[012]$') or
                    template:match('^TrenchTemplates%.FAR_20x25_MAP_03_V1_TMP_%u+_00[012]$'),template)
@@ -46,7 +50,8 @@ return function(source, load, sandbox, restricted)
             if key=='AI.AICommon' then return end
             assert(files[key],key)
             if not cache[key] then
-                cache[key]=load(source..'lua/'..key:gsub('%.','/')..'.lua',ai) or true
+                local dir=pub and key==template and 'work/game/SampleMods/SkirmishTestMap/Data/luaversions/current/lua/' or source..'lua/'
+                cache[key]=load(dir..key:gsub('%.','/')..'.lua',ai) or true
             end
             return cache[key]
         end
@@ -93,6 +98,7 @@ return function(source, load, sandbox, restricted)
         local allocation
         lib('AI.PreBattleManager').PurchaseTrenches=function(_,player,budget,layout)
             assert(player==cpu and layout==cache[template] and #layout>0 and not allocation)
+            if pub then assert(#layout==(cpu==1 and 160 or 172)) end
             allocation=budget
             return 0
         end
@@ -174,7 +180,7 @@ return function(source, load, sandbox, restricted)
         queue[#queue+1]={seat,copy,requests}
     end
     local function run()
-        assert(#queue==48+72)
+        assert(#queue==48+72+6)
         local states=0
         for _,case in ipairs(queue) do states=states+exercise(unpack(case)) end
         for human=1,2 do
@@ -185,8 +191,8 @@ return function(source, load, sandbox, restricted)
                 if case[1]==human and case[3].LoadTrenchData:find("20x22") then exercise(human,symmetrical(2),case[3],true); break end
             end
         end
-        assert(states==904+72*16)
-        print('Stock AI handoffs: 48 + 72 Belgian + 2 F1 + 2 dense; ownership queries:',states,'; missing profile controls: 2')
+        assert(states==904+78*16)
+        print('Stock AI handoffs: 48 + 72 Belgian + 6 sample + 2 F1 + 2 dense; ownership queries:',states,'; missing profile controls: 2')
     end
     return collect,run
 end
