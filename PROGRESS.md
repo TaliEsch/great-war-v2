@@ -28,6 +28,11 @@
 
 **Trial 22 Dec 2026 evening · freeze 29 Dec evening · integration, play tests, fixes and guide 30–31 Dec · final 1 Jan 2027.** Keep all eight and the maps in scope. Both handoffs exclude unverified features. A skirmish does not verify a campaign feature. Play-tests run in play-test workers via `../real-game-run` (AGENTS, owner 16 Dec). At risk: precise physical damage replay, permanent point control and the cross-battle state bridge. No full railway simulator or per-unit XP system forecast.
 
+## 16 Dec 13:10 UTC · P6 closure
+
+- Lead checked `../play-evidence/P6/runner.log`: game closed, V2 removed (13:09:35 UTC). Rechecked all six decoded frames at both resolutions: identical pixels within each series, no menu. Cause unknown. The 0.8 transaction stands on its own; no stock comparison or third Supply package.
+- #27 `41d54b6`: reviewed report only, no runtime, tools or data changes. Lead `tools/check` on `e6419cc` and proposed `77dfce2` (`work/p6-gate.a1E30Y8F/`): both full duplicate reports zero, 11 folders / 193 files, 140 Python / 16,120 lines, 16 Lua, 64 shared + 4 smoke, three synthetic replays unchanged.
+
 ## 16 Dec 13:03 UTC · report inputs
 
 - #26 `be2713f` vs `3e112f6`: reviewed private replay and instructions, extends the shared harness without new runtime hooks, shipped files or native calls. Tested all nine registration failures and stock Lua decoders with distinct typed fixture slots, including asymmetric Source/Dest. Neither campaign delivery nor the location of physical losses is proven. Daily and P2 kit unchanged.
