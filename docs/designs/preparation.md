@@ -2,6 +2,18 @@
 
 **Offline proposal, not in the observer or daily.** The narrow implementation is a strategic rule with synthetic receipts, not a tactical bonus. No live adapter, charge, effect, choice, activation or evidence of campaign save survival. [Checks and counterexamples](../tests/preparation.md).
 
+## Native alternative · one turn to establish a depot
+
+**0.7 daily experiment, independent of the fee idea below.** Choose a region now, tying up resources while the front can shift, or keep funds and rely on existing depots. This is advance staging for either attack or defence, not a reserved assault, railway graph, free stock or delayed grant. The one-turn interval is a game value, not a historical estimate. See the Verdun/Somme timing references below. Unlike a custom fee, the engine owns technology, purchase, region, completion and any resulting cap. No Lua debit, event, timer, second source of supply or data from a different VM.
+
+Build 17044257. `SampleMods/CampaignMod/Data/XML/ModConfig.xml:127–176` documents leaf `Modify` and `AdditionalGameObjectXMLFiles`. Relative to `ModTools/src`:
+
+- `xml/Objects/Strategic_Objects/Strategic_Structure_Objects.xml:633–712` defines level I, price 600, cap modifier 400, construction 0 (instant; 1+ following turns). The GUI comment warns about a baked-in offset. Change only its name ID and `TurnsToBuild` to 1. No change to upgrades, defence against theft or other structures. A displayed limit isn't a measurement of tactical availability.
+- `xml/Objects/Strategic/Strategic_Tech_Tree_Objects.xml:1980–2014`, `xml/Instances.xml:8924–8988`: both 1916 sides have the first storage technology. `xml/Strategic/Regions_1916.xml:211–236,455–489`: Verdun already has level II and Villers-Bretonneux level I; Amiens and Abbeville start without one. `xml/GameConstants.xml:198–201,1135–1259`: difficulty and reserve settings matter. Record them; don't derive the local limit from a national balance.
+- `lua/lua/AI/TGWStrategicAI.lua:1839–1968` builds on planned attack and defensive fronts and checks `BuildCompleted` before upgrades. Delaying delivery could leave the AI underprepared; no proof that it plans around the delay. Test AI, both factions and starts, already-built levels, capture during construction, upgrades, actual deployment limits and disposable reload separately before release. Global modification while loaded: avoid old saves and tutorials.
+
+First test: [daily card](../DAILY.md). Require a visibly delayed completion, not merely a changed name. Record actual debit and cap; do not infer settlement from net next-turn cash. Reject instant access, repeated purchase/charge or a stuck queue. If unsupported, remove the change rather than simulating a delay with a tooltip.
+
 ## Decision
 
 In one window (round 19) either keep the common reserve or pay 50 Supply now. Wait through round 20. Only the first attack **from Verdun (19) into Thionville (32)** by the paying Allied side in round 21 would cost 25 rather than the ordinary 100 Supply attack fee. No change to deployment, unit prices or victory. Decline for free; after payment abandon without refund. Going early on that edge, losing either end's original ownership even briefly, or letting the window pass wastes the 50. Only the exact reverse front and the Verdun → Metz (19→20) control are known unrelated attacks and preserve the reservation. One plan per campaign in this pilot, not one per direction. Reverse the ordered pair and factions only as a synthetic Central comparison. Never infer direction from layout; [same pinned family on both edges](campaign-fronts.md), `Strategic_Regions.xml:1525–75,1643–68,2801–17`, `Regions_1916.xml:211,239,420`.

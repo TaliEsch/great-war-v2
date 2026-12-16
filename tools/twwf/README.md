@@ -8,7 +8,8 @@
 - `screen.py` measures masks and alignment; `python3 -B -m tools.twwf.screen --root DIR baseline/view candidate/view` compares the second view with the first.
 - `sim.probe(model, case, radius)` scores paired routes for a `Scenario`; the model supplies the solver.
 - `package.archive_check(files, out, basename, validate)` seals a private ZIP and returns a relative path and digest.
-- `package.memory_observer(rev,tile,receipt=False)` excludes regional effect XML.
+- `package.depot_daily(rev,first,second,tile,description)` adds one tier-I delay; `verify_depot` checks that delta.
+- `package.memory_observer(rev,tile,receipt=False)` excludes depot and regional effect XML.
   `python3 -B -m tools.observer --receipt` opts into one diagnostic dialog, never region writes.
 - `package.rebuild_fragment(rev)` returns offline XML roots by registration kind. Never installed.
 - `game.install(pin)` checks that ZIP and returns a new, uninitialized scratch prefix. See `tools/daily.py`.
@@ -17,8 +18,7 @@
   solid and full masks from exact half-open strip unions, one calibrated RGB per stand.
   `screen.strips(stands, inset=0)` yields named action strings from paired viewport
   rectangles. Positive inset generates a single interior Brush target per stand.
-  The second movement probe must fit wholly below the overlap. Author drags split
-  button release into a separate bounded command.
+  Probe two sits below the overlap; author drags split button release into a bounded command.
 ## Invariants
 - One cutoff: refuse or stop at Tctl ≥92°C. Require a valid positive reading. No separate cooldown threshold.
 - Host admission, namespace watchdog, sparse evidence and legacy smoke guard share `thermal.py`.

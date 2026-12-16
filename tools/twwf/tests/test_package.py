@@ -52,6 +52,37 @@ class MergeTest(unittest.TestCase):
                 stage(root, sample('B'))
 
 
+class DepotTest(unittest.TestCase):
+    def setUp(self):
+        self.sources = [sample(key) for key in ('A','B')]
+        for kit in self.sources:
+            kit[META] = kit[META].replace(b'<Description/>',b'<Description/><ModTypeText>field</ModTypeText>')
+            kit[package.CONFIG] = (b'<ModConfigs><ModConfig><AdditionalInstancesXMLFiles>'
+                                   b'<Entry>V2_Fields.xml</Entry></AdditionalInstancesXMLFiles></ModConfig></ModConfigs>')
+        self.files = package.depot_daily('HEAD',*self.sources,b'daily','Test')
+
+    def test_single_level_only(self):
+        package.verify_depot(self.files,*self.sources)
+        self.assertEqual(set(self.files)-set(self.sources[0])-set(self.sources[1]),{'Data/XML/V2_Depot.xml'})
+        self.assertEqual(rows(self.files)[-1],['TEXT_V2_DEPOT_1','','']+['V2 Supply Depot I (1 turn)']*20)
+        self.assertIn(b'STRATEGIC_STRUCTURE_Supply_Depot_01',self.files[package.DEPOT])
+        for key,before,after in ((package.DEPOT,b'Depot_01',b'Depot_02'),
+                                 (package.DEPOT,b'Modify=""',b''),
+                                 (package.DEPOT,b'>1<',b'>0<'),
+                                 (package.DEPOT,b'</TurnsToBuild>',b'</TurnsToBuild><Level>1</Level>'),
+                                 (package.CONFIG,b'V2_Depot.xml',b'V2_Approaches.xml'),
+                                 (META,b'GENERAL',b'SKIRMISH')):
+            tampered = self.files[key].replace(before,after)
+            with self.subTest(key=key,before=before), self.assertRaises(ValueError):
+                package.verify_depot(self.files | {key:tampered},*self.sources)
+
+    def test_preserves_pinned_field_files_and_rejects_additions(self):
+        for diff in ({'A':b'new'}, {CSV:self.sources[0][CSV]}, {'Data/XML/extra.xml':b''},
+                     {FIELDS:self.sources[1][FIELDS]}):
+            with self.assertRaises(ValueError):
+                package.verify_depot(self.files | diff,*self.sources)
+
+
 class ScratchArchive(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()

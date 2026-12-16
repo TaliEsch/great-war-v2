@@ -203,6 +203,12 @@ def encode_rows(lines):
     return data.getvalue().encode('utf-16')
 
 
+def xml_bytes(root):
+    """Format a generated game XML document consistently."""
+    ET.indent(root)
+    return ET.tostring(root, encoding='utf-8', xml_declaration=True)+b'\n'
+
+
 def compose(first, second, tile, description, minor):
     """Join two checked registrations under one new manager identity, never overlay mods."""
     files = first | second
@@ -221,11 +227,56 @@ def compose(first, second, tile, description, minor):
     meta.find('ModInfo/VersionLow').text = minor
     meta.find('ModInfo/Description').text = description
     for name, root in ((META, meta), (FIELDS, fields)):
-        ET.indent(root)
-        files[name] = ET.tostring(root, encoding='utf-8', xml_declaration=True)+b'\n'
+        files[name] = xml_bytes(root)
     files['TheGreatWar_Mod.jpg'] = tile
     compare(files, first, second)
     return files
+
+
+CONFIG = 'Data/XML/ModConfig.xml'
+DEPOT = 'Data/XML/V2_Depot.xml'
+DEPOT_ID = 'STRATEGIC_STRUCTURE_Supply_Depot_01'
+DEPOT_ROW = ['TEXT_V2_DEPOT_1','','']+['V2 Supply Depot I (1 turn)']*20
+GENERAL = 'TEXT_MOD_MANAGER_MOD_TYPE_GENERAL'
+
+
+def depot_daily(rev, first, second, tile, description):
+    """Add the single shared campaign object delta to the authenticated pair, not the observer."""
+    files = compose(first, second, tile, description, '7')
+    require(DEPOT.casefold() not in {name.casefold() for name in files})
+    files[DEPOT] = snapshot(rev, ['mod/'+DEPOT])['mod/'+DEPOT]
+    links = ET.fromstring(files[CONFIG])
+    group = ET.SubElement(links.find('ModConfig'),'AdditionalGameObjectXMLFiles')
+    ET.SubElement(group,'Entry').text = Path(DEPOT).name
+    meta = ET.fromstring(files[META])
+    meta.find('ModInfo/ModTypeText').text = GENERAL
+    for name,root in ((CONFIG,links),(META,meta)):
+        files[name] = xml_bytes(root)
+    files[CSV] = encode_rows(rows(files)+[DEPOT_ROW])
+    verify_depot(files, first, second)
+    return files
+
+
+def verify_depot(files, first, second):
+    """Check exact new registration, leaf overrides and label; authenticate the remaining pair."""
+    expected = ('<ModConfigs><ModConfig><AdditionalInstancesXMLFiles><Entry>V2_Fields.xml</Entry>'
+                '</AdditionalInstancesXMLFiles><AdditionalGameObjectXMLFiles><Entry>V2_Depot.xml</Entry>'
+                '</AdditionalGameObjectXMLFiles></ModConfig></ModConfigs>')
+    change = ('<ObjectTypeList><ObjectTypeClass Name="'+DEPOT_ID+'" Modify="">'
+              '<EncyclopediaComponent><ObjectNameTextID>TEXT_V2_DEPOT_1</ObjectNameTextID></EncyclopediaComponent>'
+              '<StrategicStructureComponent><TurnsToBuild>1</TurnsToBuild></StrategicStructureComponent>'
+              '</ObjectTypeClass></ObjectTypeList>')
+    for key,xml in ((CONFIG,expected),(DEPOT,change)):
+        require(ET.canonicalize(files[key],strip_text=True)==ET.canonicalize(xml))
+    manager = ET.fromstring(files[META]).find('ModInfo')
+    require(manager.findtext('ModTypeText')==GENERAL and manager.findtext('VersionLow')=='7')
+    lines = rows(files)
+    require(lines[-1]==DEPOT_ROW and not any(line[0].upper()==DEPOT_ROW[0] for line in lines[:-1]))
+    fields = files.copy()
+    del fields[DEPOT]
+    fields[CONFIG] = first[CONFIG]
+    fields[CSV] = encode_rows(lines[:-1])
+    compare(fields,first,second)
 
 
 def stage(folder, files):
@@ -319,8 +370,7 @@ def memory_observer(rev, tile, *, receipt=False):
         link = ET.SubElement(links,'Additional'+kind+'XMLFiles')
         ET.SubElement(link,'Entry').text = name
     for name,doc in ((META,meta),('Data/XML/ModConfig.xml',root)):
-        ET.indent(doc)
-        files[name] = ET.tostring(doc, encoding='utf-8', xml_declaration=True)+b'\n'
+        files[name] = xml_bytes(doc)
     header = rows(files)[0]
     require(len(header)==23 and header[3]=='ENGLISH')
     files[CSV] = encode_rows([header]+[[key,'','']+[value]*20 for key,value in memory_text(receipt).items()])
