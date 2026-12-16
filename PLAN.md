@@ -41,3 +41,4 @@
 39. [x] Lead #38: compare actual AI receiver / sandbox load semantics at each setup boundary with W13's ordered control. Require an instance-local, ordered handoff or document the counterexample. No activation.
 40. [x] Lead: turn the skirmish file assumptions into a read-only gate for original four-claim fields. Use sample and negative controls, not editor IDs or family name alone. Keep native timing and eligibility separate.
 41. [x] Lead: compare intended start positions against official editor and stock attachment references. Quantify the uncertainty before accepting a new field's first deployment. No editor, field edit or attempted live placement.
+42. [ ] Lead: make a reusable offline four-claim startup check using field-local names on the sample's own ground. Exercise the stock skirmish path without its unrelated fallback or sample credits. No XML or terrain adoption.
