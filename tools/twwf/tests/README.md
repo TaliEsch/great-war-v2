@@ -7,15 +7,16 @@
 - `test_mutation.py` checks the nightly queue, pauses, cleanup and replay outcomes with fakes only; no real mutation campaign in CI.
 - `test_isolate.py` checks pinned recipes, mounts, links, admission order and coordinator teardown.
 - `test_editor_imports.py` compares legacy script and module CLIs in fresh Python processes.
-- `test_masks.py` and `test_reopen.py` supply synthetic pixels; `test_sim.py` supplies alternate geometry.
-- `test_economy.py` uses Hypothesis 6.151.9 for deterministic reserve costs, order limits, capture conservation and bounded RP; compare [P5](../../../docs/tests/preparation.md) separately.
+- `test_masks.py` and `test_reopen.py` supply synthetic pixels; `test_sim.py` supplies alternate geometry. `test_economy.py` uses Hypothesis 6.151.9 for deterministic reserve costs, order limits, capture conservation and bounded RP; compare [P5](../../../docs/tests/preparation.md) separately.
 - `test_panel.py` covers exact glyphs, phase separation, filtered tactical rows and private TEST paths using only synthetic frames.
 - `FinishTest` checks the fixed TEST payload, choices, exclusion from normal builds and scratch rejection.
-  `tools/lua/finish.lua` tests both sides and scales, phase order and refusal. `test_state.lua` checks text fallbacks. Sealing checks both HUDs.
+  `tools/lua/finish.lua` tests both sides and scales, phase order and refusal. `test_state.lua` checks text fallbacks. Sealing checks cloned PG flags and both HUDs.
+- `test_game_data.py` supplies synthetic XML, pglua exports and manual headings; checks ID namespaces, unresolved references, lexical bindings, callbacks, aliases, dynamic keys and absent inputs.
 - `test_variant.py` uses temporary synthetic XML for `tools.selector` and `variant.forecast` (string or Path). Check monthly starts, conditioned pool output and CLI refusal on missing XML.
 - `test_package.py` and `test_game.py` exercise config spacing, archive selection, sealing and scratch install.
-- `test_isolate` exercises SHARED digest pins, independent edits, and changed-input refusal. It checks author and pinned reopen evidence, shared control steps and drag timeout headroom.
-- `test_masks.Stepped` rejects holes, touching or missing strips, stray marks, wrong colours and retry probes that would sample a previous strip.
+- `test_isolate` exercises SHARED digest pins, independent edits, and changed-input refusal.
+  It checks author and pinned reopen evidence, shared control steps and drag timeout headroom.
+  `test_masks.Stepped` rejects holes, touching or missing strips, stray marks, wrong colours and retry probes that would sample a previous strip.
 - Runner tests use disposable fake commands, profiles, manifests and staging roots; no desktop or deployment.
 
 ## Invariants
@@ -30,8 +31,7 @@
   `tools/lua/front.lua` supplies independent count, raw ID and entry cases, including contradictory reports.
 - Receipt tests reject mismatched dialog mode, captions and manager label. Reject extra members, nested overrides, missing scripts and duplicate campaign settings.
 - Test the forbidden Lua tokens inside an allowed member separately from the file list.
-- Both observer modes reject injected supply-order and regional XML. `RebuildTest` follows the offline region → state →
-  avatar generator → basic price and tooltip links, not engine behaviour.
+- Both observer modes reject injected supply-order and regional XML. `RebuildTest` follows the offline region → state → avatar generator → basic price and tooltip links, not engine behaviour.
 - Observer packaging reads committed inputs from HEAD; use a tip containing the tested mod sources.
 
 ## Side effects
