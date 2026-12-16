@@ -6,8 +6,8 @@
 
 **Design slots: 2/2.** First implementation commits below give latest possible start times, not permission to reset a clock. Use earlier work where known. UTC, December 2026:
 
-- **1 · [Deep Front](OWNER-DECISIONS.md#evening-16-dec-2026--deep-front-sliding-battlefield) — flagship persistence.** First gate: one map, two variants, same campaign edge twice; vary selection via prior battle count only. No large map work, outcome logic or defender bonus before proof. If blocked, document the exact limit and native alternative, park the full goal under the [conditional standing approval](OWNER-DECISIONS.md#evening-16-dec-2026--deep-front-sliding-battlefield). No DLL work now. Original clock: `1923be2`, 16 Dec 08:12; reach a real mechanic test by 18 Dec 08:12 at latest. [P10](docs/tests/deep-front.md#p10--daily-09) exercised A, not the return: no June after focus loss. [P11](workers/P11.md) stopped on [confirmed Activities overview](docs/tests/startup.md#p11--activities-overview-confirmed), zero inputs. No retry of the ordinary procedure. [E2](docs/tests/E2.md) confirmed P12 May A and Minor Loss, not the requested win or a return. [P13](workers/P13-contract.md) separates the predicted count switch from the requested winner; released for one import after export confirmation and dual agreement. Do not repeat the [retired receipt method](#16-dec-1654-utc--deep-front-replaces-the-receipt-path).
-- **2 · [Better AI research](docs/research/ai-study.md)** (16 Dec 18:15 UTC after cutting the unlock fee). Study complete; [P14](workers/P14-contract.md) held for stock observation. No AI implementation or difficulty change. First requirement: evidence for a testable, legal decision at equal resources.
+- **1 · [Deep Front](OWNER-DECISIONS.md#evening-16-dec-2026--deep-front-sliding-battlefield) — flagship persistence.** First gate: one map, two variants, same campaign edge twice; vary selection via prior battle count only. No large map work, outcome logic or defender bonus before proof. If blocked, document the exact limit and native alternative, park the full goal under the [conditional standing approval](OWNER-DECISIONS.md#evening-16-dec-2026--deep-front-sliding-battlefield). No DLL work now. Original clock: `1923be2`, 16 Dec 08:12; reach a real mechanic test by 18 Dec 08:12 at latest. [P10](docs/tests/deep-front.md#p10--daily-09) exercised A, not the return: no June after focus loss. [P11](workers/P11.md) stopped on [confirmed Activities overview](docs/tests/startup.md#p11--activities-overview-confirmed), zero inputs. No retry of the ordinary procedure. [E2](docs/tests/E2.md) confirmed P12 May A and Minor Loss, not the requested win or a return. [E3](docs/tests/E3.md) could not access P13 evidence and credited no return. No more save-list or forced-result attempts. [P15](workers/P15-contract.md) requires evaluator access and an approved clock kit before launch. Do not repeat the [retired receipt method](#16-dec-1654-utc--deep-front-replaces-the-receipt-path).
+- **2 · [Better AI research](docs/research/ai-study.md)** (16 Dec 18:15 UTC after cutting the unlock fee). Study complete; [P14](workers/P14-contract.md) released for one stock observation with E4. No AI implementation or difficulty change. First requirement: evidence for a testable, legal decision at equal resources.
 - **Revisit the next three during Better AI** when AI purchase thresholds can match. Earlier cuts describe those methods only.
 - **Cut · [Technology prepayment](docs/research/unlock-payment.md).** No supported shared pre-commit check and atomic RP + national Supply payment for both buyers. A completion event cannot refuse a purchase. Keep stock unlocks.
 - **Cut · [XML-only lab scaling](docs/research/scale-parity.md)**: the AI's literal `< 5` RP stop cannot scale via XML. At ×4, 2 becomes 8, admitting a later purchase that was previously skipped. Keep stock RP. No verification credit.
@@ -46,6 +46,18 @@
 | Champagne AI | Deferred | No active change | No | No |
 
 **Daily integrated build · verified-only owner checkpoint 22 Dec evening unless cancelled · no freeze or fixed final deadline.** Keep all eight and maps in scope as backlog, not simultaneous designs. A skirmish does not verify a campaign feature. Play-tests run in play-test workers via `../real-game-run` (AGENTS, owner 16 Dec). At risk: precise physical damage replay, permanent point control and the cross-battle state bridge. No full railway simulator or per-unit XP system forecast.
+
+## 16 Dec 23:10 UTC · first clock comparison
+
+- #76 `c768dd2` records no independent access and no credit. #77 `570a8ea` keeps May timing in the TEST adapter only, using unchanged stock settlement. Compared `16aab03` with `81e3955` and `00d30cb` (`work/return-gate.jf8NuXY2`): 13 folders / 257 files, 166 Python / 25,739 → 25,739 / 25,782 lines, all full duplicate reports zero, 58 Lua, 211 → 211 / 213 shared + 155 legacy + 25 maps + 4 smoke. No game result.
+
+## 16 Dec 23:00 UTC · checkpoint attempt
+
+- #75 `b51b7b9`, tester report only. Lead compared `acecbf6` vs `4a10880` (`work/return-gate.xPr8H13S`): unchanged 13 folders / 257 files, 166 Python / 25,739 lines, full duplicate reports zero, 58 Lua, 211 shared + 155 legacy + 25 maps + 4 smoke. No slot selected. P14 released after the runner reported cleanup; separate AI control, no TEST changes.
+
+## 16 Dec 22:33 UTC · stock control gate
+
+- #74 `300ab63` docs only: compared `e593aa9` vs `6e2c23d` (`work/return-gate.mHM0rGMp`); unchanged 13 folders / 257 files, 166 Python / 25,739 lines, zero duplicate blocks in both full reports, 58 Lua, 211 shared + 155 legacy + 25 maps + 4 smoke. Control excludes the TEST shortcut; no permission to play on merge.
 
 ## 16 Dec 22:00 UTC · accelerated return admission
 
