@@ -1,6 +1,7 @@
 -- Private TEST package only. This module never selects a map or plays a battle.
 local function sides()
-    if PG.IsLoad ~= false or Get_Is_Campaign() ~= true or MapData.CurrentModeStringCheck ~= 'CAMPAIGN'
+    -- Sandbox cloning drops false fields. A reload preserves true.
+    if not PG or PG.IsLoad or Get_Is_Campaign() ~= true or MapData.CurrentModeStringCheck ~= 'CAMPAIGN'
         or Get_Is_Human_Attacker() ~= true or Get_Instance_Name():upper() ~= 'FAR_20X25_MAP_02_000_ALLIED_1916'
         or PGServer.Get_Current_Defender_Strategic_Region() ~= 32
         or PGServer.Get_Current_Front_Age() ~= 17 or PGServer.Get_Current_Front_Battle_Count() ~= 0 then

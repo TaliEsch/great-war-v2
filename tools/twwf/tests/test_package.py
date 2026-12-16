@@ -134,7 +134,7 @@ class FinishTest(unittest.TestCase):
         for key,value in [('V2_TEST/file',b''), ('MapScripts/v2_testFINISH.Lua',b''),
                           ('normal.xml','V2_TestFinish'.encode('utf-16')), ('ordinary.lua',b'PGServer.Kill_Object'),
                           ('valid.lua',b'Force_Team_Win'), ('valid.lua',b'Force_Team_Loss'),
-                          ('valid.lua',b'Client_Set_Victory_Scale')]:
+                          ('valid.lua',b"require('KillHQ')"), ('valid.lua',b'Client_Set_Victory_Scale')]:
             with self.subTest(key=key,value=value), self.assertRaisesRegex(ValueError,'TEST content'):
                 package.archive_check({key:value},None,'V2-daily.zip',self.fail)
 

@@ -42,7 +42,7 @@ def digest(data):
 
 def player_only(files):
     """Reject TEST entry names, bindings and completion primitives on every normal path."""
-    forbidden = (b'v2_test', b'force_team_win', b'force_team_loss', b'client_set_victory_scale', b'kill_object')
+    forbidden = (b'v2_test', b'force_team_win', b'force_team_loss', b'client_set_victory_scale', b'kill_object', b'killhq')
     for name, data in files.items():
         body = data.replace(b'\0',b'').lower() if name.lower().endswith(('.lua','.xml')) else b''
         if 'v2_test' in name.casefold() or any(token in body for token in forbidden):
@@ -265,6 +265,30 @@ FRONT_LEAVES = 'Data/XML/V2_FrontLeaves.xml'
 FRONT_FAMILY = 'FAR_20x25_MAP_02_000_ALLIED'
 FRONT_TAGS = {'1916':'A', '1918':'B'}
 FRONT_INPUTS = (FRONT_AGE, FRONT_LEAVES, *(LUA+'MapScripts/V2_Front'+suffix+'.lua' for suffix in ('','A','B')))
+
+
+def front_stock(src):
+    """Refuse a changed stock family, date table or battle-age calculation baseline."""
+    constants = ET.parse(src/'xml/GameConstants.xml')
+    factor, = constants.findall('GameConstantsClass/BattleAgeBattleCountMultiplier')
+    table, = constants.findall('GameConstantsClass/BattleAgeToDateVariationStructList')
+    require(factor.text.strip()=='11' and
+                [(int(e.findtext('BattleAge')),int(e.findtext('Year'))) for e in table]
+                == [(11,1914),(36,1915),(999999,1917)])
+    instances = ET.parse(src/'xml/Instances.xml')
+    base, = instances.findall(f"Instance[@Name='{FRONT_FAMILY}']")
+    route, = instances.findall("Instance[@Name='FAR_MAP_I_NORMAL_SIDE_A']")
+    require(route.get('Variant')==FRONT_FAMILY and not len(route) and
+                base.findtext('LuaMapScriptName').strip()==r'lua\MapScripts\FAR_20x22_MAP_03.lua')
+    entries = base.find('AlternatesByDate')
+    require(len(entries)==2)
+    for alt,start,year in zip(entries,('1915','1917'),('1916','1918'),strict=True):
+        name = FRONT_FAMILY+'_'+year
+        leaf, = instances.findall(f"Instance[@Name='{name}']")
+        require(alt.findtext('AlternateInstance').strip()==name and alt.findtext('StartYear').strip()==start
+                    and leaf.get('Variant')==FRONT_FAMILY and leaf.find('LuaMapScriptName') is None
+                    and leaf.findtext('MapFileName').strip()==f'FAR_20x25_MAP_02_{year}.ted'
+                    and leaf.findtext('IsDateVariation').strip()=='true')
 
 
 def _register_front(links):

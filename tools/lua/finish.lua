@@ -1,11 +1,41 @@
 -- Replay one private completion request; never run the game or infer a result.
 local dir,source,selected,tier=arg[1],arg[2],arg[3],tonumber(arg[4])
-local load,_,restricted=assert(loadfile('tools/lua/harness.lua'))()(source)
+local load,_,restricted,host,field=assert(loadfile('tools/lua/harness.lua'))()(source)
 local function trial(winner,scale,variant,swap)
-    local env=restricted and restricted:new():get_sandbox_env() or setmetatable({},{__index=_G})
+    host.PG={IsLoad=variant=='load'}
+    local env
+    if restricted then
+        env=restricted:new():get_sandbox_env()
+        if variant=='load' then assert(env.PG.IsLoad==true) else assert(env.PG.IsLoad==nil) end
+    else
+        -- CI covers the cloned nil and the explicit false form without stock sources.
+        if not swap and variant~='load' then host.PG.IsLoad=nil end
+        env=setmetatable({PG=host.PG},{__index=_G})
+    end
     local log,phases={},0
     local a,b=swap and 1 or 0,swap and 0 or 1
-    env.PG={IsLoad=variant=='load'}
+    local function record(name)
+        return function(target,value)
+            log[#log+1]=table.concat({phases,name,target,value},':')
+            if variant=='fault' then error('interrupted') end
+        end
+    end
+    env.Force_Team_Win,env.Force_Team_Loss=record('win'),record('loss')
+    env.Client_Set_Victory_Scale=record('ui')
+    if variant=='missing' then env.Force_Team_Loss=nil end
+    local function phase_handler(_,extra)
+        assert(extra=='forwarded')
+        phases=phases+1
+        return phases,nil,15
+    end
+    if dir then
+        local verify=field(dir,env,variant=='B' and 'B' or 'A',phase_handler)
+        verify()
+    else
+        env.GamePhaseStarted_Handler=phase_handler
+        load('tools/lua/V2_TESTFinish.lua',env)(winner,scale)
+    end
+    if variant=='no PG' then env.PG=nil end
     env.MapData={CurrentModeStringCheck='CAMPAIGN',
         SideAInfo={PlayerRef='A',TeamRef=a,FactionRef='Faction1'},
         SideBInfo={PlayerRef='B',TeamRef=b,FactionRef='Faction2'}}
@@ -20,30 +50,6 @@ local function trial(winner,scale,variant,swap)
             return variant=='june' and 18 or 17 end}
     if variant=='team' then env.MapData.SideBInfo.TeamRef=a end
     if variant=='role' then env.MapData.SideAInfo.FactionRef='Faction2' end
-    local function record(name)
-        return function(target,value)
-            log[#log+1]=table.concat({phases,name,target,value},':')
-            if variant=='fault' then error('interrupted') end
-        end
-    end
-    env.Force_Team_Win,env.Force_Team_Loss=record('win'),record('loss')
-    env.Client_Set_Victory_Scale=record('ui')
-    if variant=='missing' then env.Force_Team_Loss=nil end
-    env.GamePhaseStarted_Handler=function(_,extra)
-        assert(extra=='forwarded')
-        phases=phases+1
-        return phases,nil,15
-    end
-    if dir then
-        env.require=function(key)
-            if key=='MapScripts.FAR_20x22_MAP_03' then return true end
-            assert(key=='MapScripts.V2_Front' or key=='MapScripts.V2_TESTFinish')
-            return load(dir..key:gsub('%.','/')..'.lua',env)
-        end
-        load(dir..'MapScripts/V2_Front'..(variant=='B' and 'B' or 'A')..'.lua',env)
-    else
-        load('tools/lua/V2_TESTFinish.lua',env)(winner,scale)
-    end
     local function fire(phase)
         local n,x,y=env.GamePhaseStarted_Handler({PhaseName='GAME_PHASE_TACTICAL_'..phase},'forwarded')
         assert(n==phases and x==nil and y==15)
@@ -66,7 +72,7 @@ else
     end
     trial('other',1,'winner'); trial('attacker',3,'tier')
 end
-for _,fault in ipairs({'load','skirmish','defending','two humans','leaf','metz','repeat','unknown','june',
+for _,fault in ipairs({'load','no PG','skirmish','defending','two humans','leaf','metz','repeat','unknown','june',
                        'team','role','missing','early','fault'}) do
     trial(selected or 'attacker',tier or 1,fault)
 end

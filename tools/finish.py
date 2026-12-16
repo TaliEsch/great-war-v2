@@ -5,7 +5,6 @@ from pathlib import Path
 import subprocess
 import tempfile
 
-from tools.daily import front_stock
 from tools.twwf import package as pkg
 
 
@@ -15,7 +14,7 @@ def build(*, winner, scale):
     pkg.require(__debug__ and Path.cwd()==pkg.ROOT)
     rev = pkg.revision(pkg.TEST_GUIDE)
     src = pkg.WORK/'game/ModTools/src'
-    front_stock(src)
+    pkg.front_stock(src)
 
     def validate(root):
         """Run only the sealed script pair against offline engine doubles."""

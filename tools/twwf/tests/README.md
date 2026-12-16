@@ -8,7 +8,7 @@
 - `test_editor_imports.py` compares legacy script and module CLIs in fresh Python processes.
 - `test_masks.py` and `test_reopen.py` supply synthetic pixels; `test_sim.py` supplies alternate geometry.
 - `FinishTest` checks the fixed TEST payload, choices, exclusion from normal builds and scratch rejection.
-  `tools/lua/finish.lua` tests both sides and scales, phase order, refusal cases and failure without retry.
+  `tools/lua/finish.lua` tests both sides and scales, phase order and refusal. Private sealing checks cloned PG flags and the real field HUD.
 - `test_package.py` and `test_game.py` exercise archive selection, sealing and scratch install.
 - `test_isolate` exercises SHARED digest pins, independent edits, and changed-input refusal.
   It checks author and pinned reopen evidence, shared control steps and drag timeout headroom.
