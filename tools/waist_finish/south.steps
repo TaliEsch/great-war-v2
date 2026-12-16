@@ -1,0 +1,43 @@
+tall
+wait 21
+click 22 37
+wait 1
+dialog 83 83 Open
+wait 2
+expect open Open
+type V2_WAIST_00.ted
+key Return
+wait 19
+expect terrain V2_WAIST_00.ted - <no server object file>
+click 22 37
+wait 1
+dialog 111 156 Open
+wait 2
+expect object Open
+type V2_WAIST_00_SHARED.sob
+key Return
+wait 17
+expect shared V2_WAIST_00.ted - V2_WAIST_00_SHARED.sob
+click 1327 62
+wait 17
+click 257 732
+wait 12
+move 1067 830
+key ctrl+d
+wait 18
+snap ground
+click 317 804
+wait 10
+snap classes
+click 167 1004
+wait 14
+snap vehicle
+move 1067 830
+wait 2
+wheel 53 4
+wait 19
+snap zoom
+hover 1057 840
+wait 5
+snap centre
+end
