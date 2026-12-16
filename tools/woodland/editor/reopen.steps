@@ -1,0 +1,32 @@
+wait 21
+click 22 37
+wait 1
+click 83 83
+wait 3
+expect open Open
+type V2_WAIST_00.ted
+key Return
+wait 19
+expect terrain V2_WAIST_00.ted - <no server object file>
+click 22 37
+wait 1
+dialog 111 156 Open
+wait 3
+expect object Open
+type V2_WAIST_00_DRY.sob
+key Return
+wait 10
+expect shared V2_WAIST_00.ted - V2_WAIST_00_DRY.sob
+click 697 62
+wait 10
+click 517 989
+wait 7
+snap heights
+dialog 307 1002 Save As
+wait 3
+expect export Save As
+type Z:\evidence\out.png
+key Return
+wait 7
+snap exported
+end

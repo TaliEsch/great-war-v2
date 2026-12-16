@@ -1,0 +1,50 @@
+tall
+wait 16
+click 22 37
+wait 1
+dialog 83 83 Open
+wait 2
+expect open Open
+type V2_WAIST_00.ted
+key Return
+wait 19
+expect terrain V2_WAIST_00.ted - <no server object file>
+click 22 37
+wait 1
+dialog 111 156 Open
+wait 2
+expect object Open
+type V2_WAIST_00_SOUTH.sob
+key Return
+wait 9
+expect shared V2_WAIST_00.ted - V2_WAIST_00_SOUTH.sob
+click 1374 62
+wait 7
+await_pixel 237 797 181 230 29 82
+move 1067 830
+key ctrl+d
+wait 1
+wheel 38 5
+wait 9
+snap before
+click 111 171
+wait 21
+await_pixel 377 170 48 150 250 40
+move 730 627
+wait 9
+paint 577 469 1063 785 237 677 213 162 213
+snap german1
+click 22 37
+wait 1
+await_pixel 16 222 245 245 245 52
+move 111 222
+wait 1
+dialog 111 222 Save As
+wait 2
+expect saving Save As
+key Home shift+End
+type V2_WAIST_00_WEST
+key Return
+wait 10
+expect complete V2_WAIST_00.ted - V2_WAIST_00_WEST.sob
+end

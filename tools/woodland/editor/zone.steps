@@ -1,0 +1,50 @@
+tall
+wait 21
+click 22 37
+wait 1
+dialog 83 83 Open
+wait 2
+expect open Open
+type V2_WAIST_00.ted
+key Return
+wait 19
+expect terrain V2_WAIST_00.ted - <no server object file>
+click 22 37
+wait 1
+dialog 111 156 Open
+wait 2
+expect object Open
+type V2_WAIST_00_NAMED.sob
+key Return
+wait 12
+expect shared V2_WAIST_00.ted - V2_WAIST_00_NAMED.sob
+click 1327 62
+wait 10
+move 1067 830
+key ctrl+d
+wait 1
+wheel 38 5
+wait 30
+click 65 219
+wait 2
+move 620 530
+wait 2
+click 620 530
+wait 10
+snap start
+paint 585 232 634 1430 121 537 18 52 86
+paint 1546 232 1500 1430 393 537 18 52 86
+paint 585 279 1546 230 169 388 18 52 86
+paint 585 1379 1546 1430 227 736 18 52 86
+snap ring
+click 22 37
+wait 1
+dialog 111 222 Save As
+wait 2
+expect saving Save As
+key Home shift+End
+type V2_WAIST_00_ZONED
+key Return
+wait 19
+expect complete V2_WAIST_00.ted - V2_WAIST_00_ZONED.sob
+end

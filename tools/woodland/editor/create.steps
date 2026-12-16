@@ -1,0 +1,74 @@
+wait 12
+expect ready Build: 0.204.822194
+click 22 60
+wait 3
+expect new Map Context Information
+click 912 398
+snap biomes
+key Home Down Return
+click 805 535
+key Home shift+End
+type 22
+click 805 565
+key Home shift+End
+type 27
+click 805 657
+key Home shift+End
+type 1220
+snap set
+click 819 695
+wait 2
+expect warning Warning
+key Return
+wait 11
+click 697 62
+wait 5
+click 517 989
+wait 4
+snap controls
+click 103 960
+key Home shift+End
+type -570
+click 232 960
+key Home shift+End
+type 540
+click 307 960
+wait 2
+snap range
+click 230 989
+wait 2
+expect scale Information
+key Return
+wait 2
+expect open Open
+type Z:\inputs\BW.png
+key Return
+wait 10
+snap loaded
+click 22 37
+wait 1
+click 83 127
+wait 2
+expect saving Save As
+type V2_WAIST_00
+key Return
+wait 5
+expect saved V2_WAIST_00.ted - <no server object file>
+click 22 37
+wait 1
+click 111 245
+wait 2
+snap clear
+key Return
+wait 3
+snap empty
+click 22 37
+wait 1
+click 111 222
+wait 2
+expect sob Save As
+type V2_WAIST_00_BASE
+key Return
+wait 5
+expect complete V2_WAIST_00.ted - V2_WAIST_00_BASE.sob
+end
