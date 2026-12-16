@@ -107,6 +107,41 @@ def movement(base, painted, boxes):
     return paired(base, core, blue, boxes)
 
 
+def brush(base, painted, boxes, palette):
+    """Validate two different Brush colours, preserving the full fringe.
+
+    Palette must be read back from a reviewed control, not inferred from
+    these same pixels. A changed pixel outside the two margins is a veto.
+    The colour check does not replace reading Current Context Value.
+    """
+    import numpy as np
+    require(base.shape == painted.shape and base.shape[-1] == 3, 'wrong overview')
+    require(len(palette) == len(boxes) == 2 and palette[0] != palette[1], 'distinct brush expected')
+    clear = np.array([0,255,0])
+    changed = (painted != base).any(axis=-1)
+    require((base[changed] == clear).all(), 'not clear ground')
+    full, core = base.copy(), base.copy()
+    blue = (0,0,255)
+    for (left,top,right,bottom), rgb in zip(boxes,palette,strict=True):
+        require(tuple(rgb) not in ((0,255,0),blue), 'not a brush colour')
+        region = np.zeros_like(changed)
+        region[top-1:bottom+1,left-1:right+1] = True
+        region &= changed
+        exact = region & (painted==rgb).all(axis=-1)
+        rim = painted[region & ~exact].astype(float)
+        # The preview blends toward green on the rectangle's outer edge.
+        # Require a common interpolation for all channels, up to rounding.
+        delta = np.asarray(rgb,dtype=float)-clear
+        weight = ((rim-clear) @ delta)/(delta @ delta)
+        require(((weight>0) & (weight<1)).all() and
+                (np.abs(rim-clear-weight[:,None]*delta)<=1).all(), 'unknown brush colour')
+        full[region] = blue
+        core[exact] = blue
+    require(((full!=base).any(axis=-1)==changed).all(), 'changed outside brush')
+    paired(base, core, blue, boxes)
+    return paired(base, full, blue, boxes)
+
+
 def border(movement, brush, margin):
     """Require a full exclusion rim, not just containment at the centre."""
     import numpy as np

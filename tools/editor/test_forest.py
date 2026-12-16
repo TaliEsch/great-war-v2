@@ -97,6 +97,28 @@ class Forest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,'clear ground'):
             mask()
 
+    def test_distinct_context_colours(self):
+        import numpy as np
+        a = np.zeros((14,28,3),dtype=np.uint8)
+        a[:,:,1] = 255
+        b = a.copy()
+        boxes = [(3,3,11,11),(16,3,24,11)]
+        colours = [(38,235,140),(168,15,238)]
+        for (x,y,u,v),rgb in zip(boxes,colours):
+            b[y:v,x:u] = rgb
+        b[8,24] = (84,135,119)
+        self.assertEqual(forest.brush(a,b,boxes,colours).sum(),129)
+        with self.assertRaisesRegex(ValueError,'distinct'):
+            forest.brush(a,b,boxes,[colours[0]]*2)
+        with self.assertRaisesRegex(ValueError,'colour'):
+            forest.brush(a,b,boxes,list(reversed(colours)))
+        for x,color,error in [(8,(19,245,70),'incomplete'),(14,colours[0],'outside'),
+                              (21,(0,255,0),'incomplete'),(24,(84,135,100),'colour')]:
+            frame=b.copy()
+            frame[7,x]=color
+            with self.assertRaisesRegex(ValueError,error):
+                forest.brush(a,frame,boxes,colours)
+
     def test_save_as(self):
         from crossing import TITLE
         with tempfile.TemporaryDirectory() as folder:

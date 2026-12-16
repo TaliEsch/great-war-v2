@@ -31,7 +31,7 @@ snap before
 click 325 118
 wait 1
 click 150 176
-wait 18
+wait 15
 snap brush
 click 75 175
 wait 2
@@ -45,14 +45,14 @@ key ctrl+a 2 Tab
 wait 1
 inset 1200 793 1266 856 309 560
 snap second
-wait 6
+wait 3
 hover 890 825
 wait 2
 snap context
 hover 1230 825
 wait 2
 snap context2
-hover 990 825
+hover 1030 825
 wait 2
 snap clear
 end
