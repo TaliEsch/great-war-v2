@@ -7,6 +7,5 @@
     "type.checkTableShape": true,
     "type.castNumberToInteger": false,
     "type.weakNilCheck": false,
-    "type.weakUnionCheck": false,
-    "diagnostics.neededFileStatus": {"incomplete-signature-doc": "Any"}
+    "type.weakUnionCheck": false
 }
