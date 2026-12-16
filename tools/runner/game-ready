@@ -1,0 +1,116 @@
+#!/usr/bin/python3 -I
+"""Read-only admission check for the private runner. Never print log contents."""
+
+import os
+import re
+import runpy
+import stat
+import sys
+import time
+from pathlib import Path
+
+START_WINDOW = 90
+LOG_LIMIT = 8 << 20
+OFFLINE = b"[login=false][offlineMode=true]"
+# A working network link is not a Steam account connection. Reject unknown CM transitions.
+DISCONNECTED = (
+    b"Connectivity test",
+    b"IPv6 HTTP connectivity test",
+    b"IPv6 UDP connectivity test",
+    b"CCMInterface::OnNetworkDeviceStateChange ",
+)
+
+
+def require(ok):
+    if not ok:
+        raise ValueError
+
+
+def session(path, started, now):
+    with open(path, "rb", opener=lambda p, flags: os.open(p, flags | os.O_NOFOLLOW | os.O_NONBLOCK)) as log:
+        info = os.fstat(log.fileno())
+        require(stat.S_ISREG(info.st_mode) and info.st_uid == os.getuid() and info.st_size <= LOG_LIMIT)
+        raw = log.read(LOG_LIMIT + 1)
+        require(len(raw) <= LOG_LIMIT and raw.endswith(b"\n"))
+    entries = reversed(raw.splitlines())
+    lines = []
+    for line in entries:
+        if re.fullmatch(rb"\[.{19}\] Client version: \d+", line):
+            stamp = time.mktime(time.strptime(line[1:20].decode("ascii"), "%Y-%m-%d %H:%M:%S"))
+            require(started - 1 <= stamp <= min(started + START_WINDOW, now))
+            break
+        if line:
+            lines.append(line)
+    else:
+        raise ValueError
+    require(all(re.match(rb"^\[\d{4}-\d\d-\d\d \d\d:\d\d:\d\d\] ", s) for s in lines))
+    return [s[22:] for s in lines]
+
+
+def offline(logs, started, now):
+    cloud = session(logs / "cloud_log.txt", started, now)
+    flags = [line for line in cloud if b"offlineMode" in line or b"[login=" in line]
+    require(any(line.startswith(b"[AppID 2109370] Failed sync ") for line in flags))
+    require(
+        all(
+            line.endswith(OFFLINE) and line.count(b"offlineMode") == 1 and line.count(b"[login=") == 1 for line in flags
+        )
+    )
+    events = session(logs / "connection_log.txt", started, now)
+    # An action can *leave* Logged Off; the prior state alone is not evidence.
+    logged_off = re.compile(
+        rb"\[Logged Off, \d+, \d+\] (?:\[\w:\d+:\d+\] )?"
+        rb"(?:LogOff\(\)|CCMInterface::SetSteamID\( \[\w:\d+:\d+\] \))"
+    )
+    require(any(logged_off.fullmatch(line) for line in events))
+    require(all(line.startswith(DISCONNECTED) or logged_off.fullmatch(line) for line in events))
+
+
+def clients(steam, proc=Path("/proc")):
+    found = set()
+    client = steam / "steamrt64/steam"
+    launchers = {client, steam / "ubuntu12_32/steam"}
+    for folder in proc.glob("[0-9]*"):
+        try:
+            if folder.stat().st_uid != os.getuid() or (folder / "comm").read_text().strip() != "steam":
+                continue
+            exe = (folder / "exe").readlink()
+            args = (folder / "cmdline").read_bytes().split(b"\0")
+            # Debian's launcher briefly has comm=steam even while running through a shell.
+            wrapper = exe in {Path("/usr/bin/bash"), Path("/usr/bin/dash")} and b"/usr/games/steam" in args
+            if b"-applaunch" in args and (exe in launchers or wrapper):
+                continue
+            require(exe == client)
+            # The parenthesized comm field can contain spaces and closing parentheses.
+            fields = (folder / "stat").read_text().rsplit(")", 1)[1].split()
+            found.add((int(folder.name), int(fields[19])))
+        except (ProcessLookupError, FileNotFoundError):
+            continue
+    require(found)
+    return found
+
+
+def permit(pause, thermal):
+    require(int(pause.read_text()) <= time.time())
+    thermal["read"](thermal["sensor"]())
+
+
+def ready():
+    steam = (Path.home() / ".steam/debian-installation").resolve(strict=True)
+    identity = clients(steam)
+    # Log timestamps have second precision. Compare the original tick identities, not rounded wall time.
+    boot = time.time() - time.clock_gettime(time.CLOCK_BOOTTIME)
+    started = boot + max(tick for _, tick in identity) / os.sysconf("SC_CLK_TCK")
+    offline(steam / "logs", started, time.time())
+    require(clients(steam) == identity)
+    # Installed next to the reviewed snapshot, independent of the working branch.
+    permit(
+        Path.home() / "setup/game-pause-until", runpy.run_path(str(Path(__file__).resolve().with_name("thermal.py")))
+    )
+
+
+if __name__ == "__main__":
+    try:
+        ready()
+    except (OSError, ValueError, IndexError, OverflowError, RuntimeError):
+        sys.exit("REFUSED: offline status, owner pause or CPU guard")

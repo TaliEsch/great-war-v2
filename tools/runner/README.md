@@ -2,8 +2,8 @@
 
 ## Interface
 - Read `../../../RUNNER-SAFETY.md` on the host and the [owner rules](../../OWNER-DECISIONS.md#evening-16-dec-2026--lead-owns-runner-and-testing).
-- The external `../real-game-run --mod <zip> [minutes]` remains the play-test boundary.
-- Only a dispatched P worker runs a cleared test. The lead coordinates; only the independent evaluator grades and promotes.
+- `../real-game-run --mod <pinned ZIP> [fixture option] [minutes]` owns game.lock and both editor slots. `game-session` is internal.
+- `game-ready` requires a resident Steam client (not its transient launch wrappers), current offline session markers, owner pause clear and a safe sample from pinned `thermal.py`. Only a dispatched P worker runs a cleared test. The lead coordinates; only the independent evaluator grades and promotes.
 - `game-shot <out.png>` observes the whole desktop. Use a fresh simple name in `play-evidence/<run>/` beside the invoked entry, e.g. `../game-shot ../play-evidence/P1/A.png`.
 - `game-key esc|enter|space` and `game-click X Y [left|right]` take one action. Use canonical decimal X=1..1279 and Y=1..719. Invalid input exits 2 before motion.
 - `game-front-check` and both inputs exit 1 on focus refusal (`BLOCKED`). An input command error exits 3: outcome unknown, stop and report, **no recovery**.
@@ -15,7 +15,8 @@
 ## Invariants
 - Private offline single-player only. No login, secret, Steam settings or Cloud changes.
 - One game or editor at a time. Stop or refuse on missing heat reading or Tctl ≥92°C.
-- Guard restores saves; player settings and remotecache persist. No manual access.
+- Guard restores saves and verifies cleanup; player settings and remotecache persist. A stale marker blocks new runs. Use a separate `.game-session-snapshot` and retire its proof only after cleanup. Uncertain closure after a bounded drain blocks live restoration. No manual access.
+- Migration targets below are not drop-in replacements for existing external mod/fixture helpers.
 - `game-fixture import|capture NAME ZIP`: gated runner only, one exact-build TEST fixture.
   Requires `TWWF_GUARDED_RUN=1`, absolute `TWWF_GUARD_U`, `TWWF_GUARD_S` (plus `.ok`), `TWWF_FIXTURES`, `TWWF_ACF`; exits 0 verified copy, 2 usage, 3 refusal.
 - `real-game-mod install ZIP|remove`: runner only, under the game lock with `TWWF_GUARDED_RUN=1`. No direct writes to game paths.
