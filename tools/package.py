@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Build a private offline preview from one committed snapshot; never install it."""
 import os
+from pathlib import Path
 import subprocess
 import sys
 import tempfile
