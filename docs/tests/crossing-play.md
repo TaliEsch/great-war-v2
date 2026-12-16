@@ -1,6 +1,6 @@
 # Bellicourt 0.4 · ordinary skirmish field check · 16 Dec 2026
 
-**BLOCKED at evidence handoff.** The last verified step here is the 18-file input, not a game phase. No redacted run, frame, clock reading or stop reason received. No W23 launch. Nothing below is an observed play result. Keep the [one-operator rules](../../workers/README.md#L28): lead only, no duplicate start, no diagnostics, 90 s ceiling including startup; stop on Steam/auth failure without retry. Do not extend a run to complete this sheet.
+**Unverified — lead handoff.** The last verified step here is the 18-file input, not a game phase. No redacted run, frame, clock reading or stop reason received. No W23 launch. Nothing below is an observed play result. Keep the [one-operator rules](../../workers/README.md#L28): lead only, no duplicate start, no diagnostics, 90 s ceiling including startup; stop on Steam/auth failure without retry. Do not extend a run to complete this sheet.
 
 ## One short capture for the lead
 
@@ -26,21 +26,24 @@ North up; coordinates below are **saved anchors**, not measured spawn locations.
 
 One vs two ordinary claims → **Allied 2, Central 3 of 5** with HQ. In human:AI order that is **2:3** as Allies and **3:2** as Central. First Allied Crossing or Village gain alone → **3:2**; Central Station gain alone → **1:4**; a clean reversal restores **2:3**. No majority win. These are reconstructed counts, **not** a read of internal counters. Exclude resets, progress alone, HQ polling, surrender transfers and simultaneous exchanges. Record a real counter separately if visible, with its scope; don't mistake the stock victory score or a point-only display for this tally.
 
-## Recheck a private handoff
+## Evidence fields for the shared game check
 
-[check.py](../../tools/crossing_play/check.py), Python ≥3.12, standard library. Use the W23 directory containing `SHA256SUMS` **and** `V2/`, not the ZIP, installed mod, or a different revision. Under the normal heavy claim:
+Use the existing ordinary sheet and the lead's private run evidence. No separate launch or field-specific tool. Preserve these expectations as data for `tools.twwf.game` / `screen` when consolidated; not a run record:
 
-```sh
-python3 -B tools/crossing_play/check.py "$HANDOFF"
-python3 -B tools/crossing_play/check.py "$HANDOFF" --seat A < "$PRIVATE_TRANSCRIPTION"
+```json
+{
+  "field": "V2_BELLICOURT_00",
+  "revision": "13201fc574c4",
+  "owner_order": ["west HQ", "Station", "Village", "Crossing", "east HQ"],
+  "owner_codes": {"A": "Allied", "C": "Central"},
+  "expected_opening": "AACCC",
+  "first_change_sites": ["Station", "Village", "Crossing"],
+  "sequence": ["open", "clear", "clear", "flip", "held", "clear", "clear"],
+  "record": ["frame", "event", "owners", "clock_if_clear"]
+}
 ```
 
-First command checks only artifact identity. Second adds a consistency check of **one real sequence** (human `A` Allied or `C` Central). ASCII ≤4096 bytes, one space between fields: `frame event owners` plus ` MM:SS` only for `clear`. Use increasing integer frame numbers and five consecutive `A`/`C` letters in table order. Only transcribe directly established owners; never fill gaps from the expected opening. Sequence:
-
-* `open` before any contest; at least two `clear` live samples before the first change.
-* `flip` first completed non-HQ change; `held` later confirmation after progress clears; at least two further `clear` samples. Only include `clear` when unpaused, uncontested and spaced beyond the display tick.
-
-Nonzero means incomplete or review required; keep partial evidence. Zero cannot authenticate frames, prove capture cause, Lua tally, timer rate, or route success. No synthetic transcript. If the clock or ownership isn't readable, report that directly.
+Within one seat and run, use increasing frame numbers. Record observed owners only. Compare the opening with two uncontested live readings spaced beyond a display tick. Require exactly one ordinary point to change at `flip`, remain changed in a later `held` frame and stay changed through two further clear readings. Check both clock pairs decrease and time never increases across the change. Keep partial sequences and other events for manual review; never fill gaps from expected data. Verify capture cause and script cues separately.
 
 ## What the ordinary code can corroborate
 
