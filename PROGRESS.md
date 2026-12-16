@@ -25,6 +25,10 @@
 
 **Trial 22 Dec 2026 evening · freeze 29 Dec evening · integration, play tests, fixes and guide 30–31 Dec · final 1 Jan 2027.** Keep all eight and the maps in scope. Both handoffs exclude unverified features. A skirmish does not verify a campaign feature. Play-tests run in play-test workers via `../real-game-run` (AGENTS, owner 16 Dec). At risk: precise physical damage replay, permanent point control and the cross-battle state bridge. No full railway simulator or per-unit XP system forecast.
 
+## 16 Dec 11:30 UTC · depot registration controls
+
+- #20 `eb9a4cd` addresses four low findings. Inspected missing-file handling, regular-width text, collision and observer exclusions, selectors and tile. Lead `tools/check` master `67ccac5` vs comparison `4fb8e73` in `work/depot-final.FQuJQsHa/`: 11 folders / 193 files, 140 Python / 16,008 → 16,129 lines, both duplicate reports zero, 16 Lua, 60 → 64 shared, four smoke and three offline replays. Private extraction only; the comparison ZIP is not for play.
+
 ## 16 Dec 11:27 UTC · native depot experiment
 
 - #19 merged `7d9a023`. No receipt or rebuilding effect in the daily. #20 `40a6500` against that master: inspected both level-I overrides, single shared registration, selector and extraction. Lead `tools/check` in `work/depot.kbNz1rjt/`: 11 folders / 193 files, 140 Python / 16,008 → 16,107 lines, zero duplicate blocks both, 16 Lua, 60 → 62 shared, four smoke and three offline replays. Branch build exercised both skirmish replays and uninitialized installation only. No campaign evidence yet.
