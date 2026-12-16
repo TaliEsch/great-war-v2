@@ -38,9 +38,13 @@ PR #28 regression cases: explicit `continuous=false` closes silently even on sur
 - For callback and presentation requirements see [technical plan](../designs/orders.md#technical-plan). The normalized stream is a trust boundary. One actual start only; drop proved exact echoes, convert inconsistent starts, stale reversals, incomplete or simultaneous events and missing evidence to `orders_gap` **at the current round**. Core would drop an off-round event before the reducer could invalidate continuity. A matching ID alone cannot authenticate an echo. On any load retire even a well-formed restored slot with a gap before any other event. If continuity cannot be certified, never start. No retrospective replay from strategic reports. Clear a stale row on silent retirement, disablement or HUD failure.
 - Nothing here establishes calibration, balance, path costs or an AI comparison. No four-goal geometry for this decision or campaign observations to fit the shared `tools.twwf.sim` model; no substitute simulator or speculative thousands of battles. No evidence for inclusion in the 22 Dec trial. Keep existing skirmish controls separate.
 
-## Reproduce from w/W30 · PR #28 revision
+## Running the regression
 
-Use a private ignored physical `work/` mode 0700. Substitute the ticket returned by `wait`. The standalone replay is **not** part of `tools/check`.
+Run `tools/check` under a heavy claim with the [shared environment](../../ARCHITECTURE.md#check-environment). It runs the orders fixture once in its own Lua 5.1 process, after preparation. A failing assertion stops the gate. Neither the replay nor the gate registers the mechanic in the daily.
+
+## Original measurements · PR #28 revision
+
+Use a private ignored physical `work/` mode 0700. Substitute the ticket returned by `wait`. At that revision the replay ran separately, before inclusion in `tools/check`.
 
 ```sh
 H=/home/tali/.local/lib/node_modules/@openchamber/web/build/bin/heavy.cjs

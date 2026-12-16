@@ -37,4 +37,4 @@
 - Private state only. No engine calls, sibling imports, RNG, timers or logging. Core alone arbitrates; observer never writes.
 - `tools/lua/front_memory.lua` covers two fronts, duplicate reports, reload and rejection.
 - `tools/check` replays synthetic `tools/lua/{crises,preparation}.lua`; see `docs/designs/crises.md`, `docs/tests/preparation.md`.
-- Run `tools/lua/orders.lua` separately (Lua 5.1); no observer, registration or daily change. See `docs/tests/orders.md`.
+- `tools/check` also runs `tools/lua/orders.lua` in a separate Lua 5.1 process; no observer, registration or daily change. See `docs/tests/orders.md`.
