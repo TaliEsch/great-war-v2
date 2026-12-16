@@ -3,11 +3,15 @@
 import os
 import re
 import sys
-from tools.twwf.mapio import digest
 
+from tools.twwf.mapio import digest
 from tools.twwf.sim import REFERENCE, Scenario, compare, sweep
-from .terrain import ROOT, D, require, SEATS, CASES, WITHHELD, GOALS, RESERVES, VARIANTS, check, SIZE, pixel
-from .models import Mesh, Grid, compile_grid
+
+from .models import Grid, Mesh, compile_grid
+from .terrain import CASES, GOALS, RESERVES, ROOT, SEATS, SIZE, VARIANTS, WITHHELD, D, check, pixel, require
+
+PRIVATE_MODE = 0o700
+SINGLE_ARGC = 2
 
 
 def directory(tag):
@@ -17,7 +21,7 @@ def directory(tag):
         base.resolve() == base
         and base.is_dir()
         and base.stat().st_uid == os.getuid()
-        and base.stat().st_mode & 0o777 == 0o700,
+        and base.stat().st_mode & 0o777 == PRIVATE_MODE,
         "need real 0700 private directory",
     )
     require(re.fullmatch("[a-z][a-z0-9-]{0,25}", tag), "tag")
@@ -84,7 +88,7 @@ def run(out, variants, cases):
 
 
 if __name__ == "__main__":
-    if len(sys.argv) == 2:
+    if len(sys.argv) == SINGLE_ARGC:
         run(directory(sys.argv[1]), VARIANTS, CASES)
     else:
         run(directory(sys.argv[1]), sys.argv[2:], {"withheld": WITHHELD})

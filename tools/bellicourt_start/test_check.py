@@ -3,9 +3,11 @@
 import os
 import tempfile
 import unittest
-from unittest.mock import patch
-from pathlib import Path
 import xml.etree.ElementTree as ET
+from pathlib import Path
+from unittest.mock import patch
+
+from tools.twwf.tests import registered
 
 from . import check as c
 
@@ -44,7 +46,9 @@ def fixture(cp):
     put(root[6], "TERRAIN_REGION_HEIGHT_MC", 838)
     ET.SubElement(root[6], "Raw").text = "0" * (16 * 683 * 838)
 
-    def obj(parent, kind, name, idx, delta, facing, child=False):
+    def obj(parent, kind, name, idx, pose):
+        delta, facing = pose
+        child = parent is not root[4]
         node = ET.SubElement(parent, "Chunk", Name="SPAWNER_OBJECT_CHUNK" if child else "125")
         meta = ET.SubElement(node, "Chunk", Name="SPAWNER_OBJECT_VARIABLES_CHUNK" if child else "126")
         prefix = "SPAWNER_OBJECT_" if child else c.GAME + "OBJECT_"
@@ -61,16 +65,14 @@ def fixture(cp):
         put(data, "FACING_DATAPACK_CHUNK", "0 0 " + str(facing))
         return node
 
-    obj(root[4], "MARKER_PLAYER_START", "MARKER_PLAYER_START_" + number, 20, 0, 45.010986)
-    flag = obj(root[4], "SPAWNER", "SPAWNER_000", 42, 75, 0)
+    obj(root[4], "MARKER_PLAYER_START", "MARKER_PLAYER_START_" + number, 20, (0, 45.010986))
+    flag = obj(root[4], "SPAWNER", "SPAWNER_000", 42, (75, 0))
     obj(
         flag,
         f"STRUCTURE_FACTION{which}_HQ_00_SPAWN_OBJECT",
         "GERMAN_COMMAND_TRNCH" if cp else "PLAYER_COMMAND_TRENCH",
         41,
-        0,
-        90.022003,
-        True,
+        (0, 90.022003),
     )
     return root
 
@@ -209,3 +211,6 @@ class Starts(unittest.TestCase):
             self.assertEqual(c.record(target, True)[2], c.SEATS[CP if side == "CP" else ALLY][2])
             with self.assertRaises(ValueError):
                 c.start(root, CP, 250, ((0,), (0,)))
+
+
+load_tests = registered(Starts)

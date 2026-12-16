@@ -1,10 +1,21 @@
 """F1b: falsify an 'always adjacent' assumption, not a legal placement check."""
 
+import re
 from collections import Counter
 from math import dist
-import re
+
 from editor import read_sob
 from fort_grid import BASE, LINK, SRC, dimensions, endpoints, positions
+
+CLEAR_SEPARATION = 2048
+SAMPLE_CLAIMS = 4
+SAMPLE_FILES = 2
+END_GAP = 64
+TOUCH_TOLERANCE = 0.1
+TEST_SPACING = 1920
+CLOSE_SPACING = 10
+REFERENCE_COUNT = 120
+SOURCE_FILES = 136
 
 
 def inventory(path):
@@ -30,7 +41,7 @@ def margins(rows, radii):
         if k in radii
         for mode in ("grid", "literal")
     ]
-    for i, (k, p, a) in enumerate(rows):
+    for i, (k, p, _a) in enumerate(rows):
         if k != BASE:
             continue
         # Conservative: permit a mix of conventional and grid endpoints on adjacent pieces.
@@ -38,7 +49,7 @@ def margins(rows, radii):
         other = [pt for j, ends in data if i != j for pt in ends]
         separation = min(dist(p, q) for j, (_, q, _) in enumerate(rows) if j != i)
         endgap = min(dist(u, v) for u in own for v in other)
-        if separation > 2048:
+        if separation > CLEAR_SEPARATION:
             assert endgap > 128 - 1.0e-6
         yield p, endgap, separation
 
@@ -49,9 +60,9 @@ def sample(radii):
     claims = [
         o["xyz"][:2] for o in read_sob(sob)["objects"] if o["parent"] and (o["name"] or "").startswith("CAPTURE_POINT_")
     ]
-    assert len(claims) == 4
+    assert len(claims) == SAMPLE_CLAIMS
     files = sorted((base / "luaversions/current/lua/TrenchTemplates").glob("*_PLAYER.lua"))
-    assert len(files) == 2
+    assert len(files) == SAMPLE_FILES
     for path in files:
         assert path.read_bytes() == path.with_name(path.name.replace("_PLAYER", "")).read_bytes()
         rows = inventory(path)
@@ -64,22 +75,25 @@ def sample(radii):
             "of",
             len(gaps),
         )
-        print("sample endgap >64, separation >2048", Counter((g > 64, s > 2048) for _, g, s in margins(rows, radii)))
+        print(
+            "sample endgap >64, separation >2048",
+            Counter((g > END_GAP, s > CLEAR_SEPARATION) for _, g, s in margins(rows, radii)),
+        )
 
 
 def survey():
     radii = dimensions()
     test = [(BASE, (0, 0), 90), (BASE, (1920, 0), 90), (LINK, (5000, 0), 90)]
-    assert all(g < 0.1 and s == 1920 for _, g, s in margins(test, radii))
+    assert all(g < TOUCH_TOLERANCE and s == TEST_SPACING for _, g, s in margins(test, radii))
     test.append(("other", (0, 10), 0))
-    assert next(margins(test, radii))[2] == 10
+    assert next(margins(test, radii))[2] == CLOSE_SPACING
     root = SRC / "lua/lua/TrenchTemplates"
     text = (root / "INSTANCE_TRENCH_LIST.lua").read_text()
     refs = re.findall(r'\["(PLAYER|AI)_TrenchData(North|South)(?:_00[012])?"\]\s*=\s*"TrenchTemplates\.(\w+)"', text)
-    assert len(refs) == len({name for _, _, name in refs}) == 120
+    assert len(refs) == len({name for _, _, name in refs}) == REFERENCE_COUNT
     available = list(root.glob("FAR_*x*_MAP_*TMP*.lua"))
     by_name = {p.stem.upper(): p for p in available}
-    assert len(by_name) == len(available) == 136
+    assert len(by_name) == len(available) == SOURCE_FILES
     counts, files = Counter(), Counter()
     for role, side, name in refs:
         assert "_TMP_" + side.upper() + "_" in name and name.endswith("_PLAYER") == (role == "PLAYER")
@@ -90,10 +104,10 @@ def survey():
         occupied = False
         for point, gap, nearest in margins(rows, radii):
             counts[role, side, "total"] += 1
-            counts[role, side, "no end"] += gap > 64
-            counts[role, side, "clear"] += nearest > 2048
-            occupied |= nearest > 2048
-            if nearest > 2048 and role == "PLAYER":
+            counts[role, side, "no end"] += gap > END_GAP
+            counts[role, side, "clear"] += nearest > CLEAR_SEPARATION
+            occupied |= nearest > CLEAR_SEPARATION
+            if nearest > CLEAR_SEPARATION and role == "PLAYER":
                 print(name, "clear player case", point, round(nearest, 1))
         files[role, side, "total"] += 1
         files[role, side, "clear"] += occupied

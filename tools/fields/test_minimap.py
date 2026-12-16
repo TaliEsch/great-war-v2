@@ -1,10 +1,12 @@
+import unittest
 from hashlib import sha256
 from io import BytesIO
-import unittest
 from unittest.mock import patch
 
 from PIL import Image, ImageDraw
+
 from tools.selector import LOOKS, minimap
+
 from .minimap import compare
 
 

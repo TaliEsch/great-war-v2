@@ -1,7 +1,10 @@
 """Central field contract. Pins are for the private W5 candidate, not the editor export."""
 
-from pathlib import PurePosixPath
 import xml.etree.ElementTree as ET
+from pathlib import PurePosixPath
+
+WEST_MAGNETS = 5
+
 
 STEM = "V2_BELLICOURT_00"
 CTRL = STEM + "_CENTRAL_CTRL"
@@ -44,7 +47,7 @@ ROLES = {
     SHARED: {
         12 + 3 * i: (
             f"REINFORCEMENT_SPAWN_POINT_MAGNET_OBJECT_{i:03d}",
-            -11920 if i < 5 else 11920,
+            -11920 if i < WEST_MAGNETS else 11920,
             (11760, 8600, 400, -9220, -12300)[i % 5],
         )
         for i in range(10)

@@ -1,3 +1,29 @@
+---@class V2MemoryState
+---@field round? integer
+---@field blocked? table<string,boolean>
+---@field reports? table<string,table<string,table<string,integer>>>
+
+---@class V2MemoryEvent
+---@field kind string
+---@field round integer
+---@field source? string
+---@field dest? string
+---@field region? string
+---@field count? integer
+---@field object_type? string
+
+---@class V2MemoryIntent
+---@field kind 'region'
+---@field id string
+---@field source string
+---@field region string
+---@field cause string
+---@field expires integer
+
+---@class V2MemoryRule
+---@field id string
+---@field version integer
+---@field events table<string,boolean>
 local rule = {
     id = 'front_memory',
     version = 1,
@@ -5,6 +31,11 @@ local rule = {
 }
 
 -- Validate the shape again after a load. Only destroyed reports can qualify.
+---@param state V2MemoryState # candidate blocked regions and per-edge counts
+---@param cfg V2MemoryData # directed edges and damage thresholds
+---@param round integer # current campaign round
+---@param util {integer: fun(n:number?,low:integer,high:integer):boolean} # bounded integer checks supplied by the host
+---@return boolean valid # reports belong to this round and allowed edges
 function rule.valid(state, cfg, round, util)
     if type(state) ~= 'table' then
         return false
@@ -20,27 +51,35 @@ function rule.valid(state, cfg, round, util)
             return false
         end
     end
-    for edge, report in pairs(state.reports) do
-        if not cfg.edges[edge] or type(report) ~= 'table' then
-            return false
-        end
-        for kind, counts in pairs(report) do
-            if kind ~= 'built' and kind ~= 'destroyed' and kind ~= 'captured' then
+    local function valid_reports()
+        for edge, report in pairs(state.reports) do
+            if not cfg.edges[edge] or type(report) ~= 'table' then
                 return false
             end
-            if type(counts) ~= 'table' then
-                return false
-            end
-            for name, n in pairs(counts) do
-                if not cfg.thresholds[name] or not util.integer(n, 1, 9999) then
+            for kind, counts in pairs(report) do
+                if kind ~= 'built' and kind ~= 'destroyed' and kind ~= 'captured' then
                     return false
+                end
+                if type(counts) ~= 'table' then
+                    return false
+                end
+                for name, n in pairs(counts) do
+                    if not cfg.thresholds[name] or not util.integer(n, 1, 9999) then
+                        return false
+                    end
                 end
             end
         end
+        return true
     end
-    return true
+    return valid_reports()
 end
 
+---@param state V2MemoryState # private copy of blocked regions and per-edge counts
+---@param event V2MemoryEvent # damage, construction, capture, ownership or round update
+---@param cfg V2MemoryData # directed edges and damage thresholds
+---@return V2MemoryState next_state # updated report maxima, cleared on a new round
+---@return V2MemoryIntent[] intents # at most one regional candidate per destination
 function rule.step(state, event, cfg)
     local function impaired(report)
         for name, n in pairs(report and report.destroyed or {}) do
@@ -51,7 +90,7 @@ function rule.step(state, event, cfg)
         return false
     end
     local out, kind, round = {}, event.kind, event.round
-    if kind == 'round' then
+    local function advance()
         if state.round and round <= state.round then
             return state, out
         end
@@ -75,6 +114,9 @@ function rule.step(state, event, cfg)
         end
         return {}, out
     end
+    if kind == 'round' then
+        return advance()
+    end
     if state.round and state.round ~= round then
         return state, out
     end
@@ -83,17 +125,23 @@ function rule.step(state, event, cfg)
             return state, out
         end
     else
-        if kind ~= 'built' and kind ~= 'destroyed' and kind ~= 'captured' then
-            return state, out
+        local function valid_report()
+            if kind ~= 'built' and kind ~= 'destroyed' and kind ~= 'captured' then
+                return false
+            end
+            if
+                not cfg.thresholds[event.object_type]
+                or not cfg.regions[event.source]
+                or not cfg.regions[event.dest]
+                or not cfg.edges[event.source .. ':' .. event.dest]
+                or type(event.count) ~= 'number'
+                or not (event.count >= 1 and event.count <= 9999 and event.count == math.floor(event.count))
+            then
+                return false
+            end
+            return true
         end
-        if
-            not cfg.thresholds[event.object_type]
-            or not cfg.regions[event.source]
-            or not cfg.regions[event.dest]
-            or not cfg.edges[event.source .. ':' .. event.dest]
-            or type(event.count) ~= 'number'
-            or not (event.count >= 1 and event.count <= 9999 and event.count == math.floor(event.count))
-        then
+        if not valid_report() then
             return state, out
         end
     end

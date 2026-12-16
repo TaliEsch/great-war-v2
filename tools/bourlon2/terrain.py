@@ -1,9 +1,9 @@
 """Frozen design geometry and raster layers for the Bourlon comparisons."""
 
-from copy import deepcopy
-from functools import lru_cache
 import json
 import re
+from copy import deepcopy
+from functools import lru_cache
 from itertools import combinations
 from math import dist
 from pathlib import Path
@@ -11,8 +11,21 @@ from pathlib import Path
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 
-from maps.cambrai.bourlon import relief, LOW, HIGH, COLS, ROWS
+from maps.cambrai.bourlon import COLS, HIGH, LOW, ROWS, relief
 from tools.maps.topology import require
+
+HALF_WIDTH = 13660
+HALF_HEIGHT = 16760
+TRACKING_GAP = 5200
+REQUIRED_MARGIN = 400
+MIN_OFFSET = 1200
+MAX_OFFSET = 1600
+XY_AXES = 2
+RESERVE_LIMIT = 11400
+MAX_BUFFER = 2000
+BLOCKED = 10
+MAX_SLOPE = 0.18
+
 
 ROOT = Path(__file__).resolve().parents[2]
 SPEC = ROOT / "maps/bourlon/field.json"
@@ -46,8 +59,7 @@ def clearance(p, rect):
     return min(x - a, c - x, y - b, d - y)
 
 
-def layout(d, z, blocked):
-    """Check regions, control pads, reinforcement strips and spacing."""
+def validate_regions(d, z):
     frame = dict(
         patches=[22, 27],
         pixels=[COLS, ROWS],
@@ -64,60 +76,21 @@ def layout(d, z, blocked):
     require(z.shape == (ROWS, COLS) and z.dtype == np.uint8 and height(z, (0, 0)) > 0, "height")
     zones = d["regions"]
     require(set(zones) == set("SNABXY"), "region plan")
-    for k, suffix in zip("SABXYN", ("Allied_Home", "Allied_01", "Allied_02", "German_01", "German_02", "German_Home")):
+    for k, suffix in zip(
+        "SABXYN", ("Allied_Home", "Allied_01", "Allied_02", "German_01", "German_02", "German_Home"), strict=False
+    ):
         name, a, b, c, e = zones[k]
-        require(name == suffix and -13660 <= a < c <= 13660 and -16760 <= b < e <= 16760, "region role")
+        require(
+            name == suffix and -HALF_WIDTH <= a < c <= HALF_WIDTH and -HALF_HEIGHT <= b < e <= HALF_HEIGHT,
+            "region role",
+        )
     for (_, a, b, c, e), (_, i, j, u, v) in combinations(zones.values(), 2):
         require(c <= i or u <= a or e <= j or v <= b, "overlapping regions")
     require(set(d["claims"]) == set("ABXY") and set(d["commands"]) == set("SN"), "roles")
-    interior = [-11400, -14500, 11400, 14500]
-    playable = [-12440, -15540, 12440, 15540]
-    points, pads = {}, {}
+    return zones
 
-    def pad(key, zone, p, radius):
-        """Reject wet, blocked or misplaced pads before recording their centres."""
-        require(all(type(v) is int for v in p), "coordinate")
-        require(
-            clearance(p, d["regions"][zone][1:]) >= radius and clearance(p, interior) >= radius, "zone clearance " + key
-        )
-        x, y = p
-        (l, t), (r, b) = box((x - radius, y - radius, x + radius, y + radius))
-        require(not blocked[t : b + 1, l : r + 1].any(), "obstruction " + key)
-        require(LOW + int(z[t : b + 1, l : r + 1].min()) * (HIGH - LOW) / 255 > 0, "wet pad")
-        points[key], pads[key] = p, radius
 
-    for k, (start, faction, x, y) in d["commands"].items():
-        require([start, faction] == (["000", "Faction1"] if k == "S" else ["001", "Faction2"]), "seat")
-        require((x - 20) % 960 == (y - 1220) % 1600 == 0, "grid hypothesis")
-        pad(k, k, (x, y), 1600)
-    for k, (label, x, y) in d["claims"].items():
-        require(label == D["claims"][k][0], "claim role")
-        pad(k, k, (x, y), 800)
-    for a, b in combinations(d["claims"], 2):
-        require(max(abs(x - y) for x, y in zip(points[a], points[b])) > 5200, "tracking spacing")
-    require([e[0] for e in d["exits"]] == list("SSSNNNABXY"), "magnet roles")
-    for i, (zone, x, y, u, v) in enumerate(d["exits"]):
-        flag = (x, y)
-        for p in (flag, (x + 75, y + 75)):
-            require(
-                clearance(p, playable) >= 400
-                and clearance(p, interior) <= -400
-                and clearance(p, d["regions"][zone][1:]) >= 400,
-                "band",
-            )
-        require((x == u) != (y == v) and 1200 <= dist(flag, (u, v)) <= 1600, "offset")
-        (l, t), (r, b) = box((min(x, u) - 400, min(y, v) - 400, max(x, u) + 400, max(y, v) + 400))
-        require(not blocked[t : b + 1, l : r + 1].any(), "exit obstruction")
-        require(LOW + int(z[t : b + 1, l : r + 1].min()) * (HIGH - LOW) / 255 > 0, "wet exit")
-        # Sweep a disc down the flag-to-interior segment, not just endpoints.
-        for k, radius in pads.items():
-            a, b = points[k]
-            nearest = (max(min(x, u), min(a, max(x, u))), max(min(y, v), min(b, max(y, v))))
-            require(dist((a, b), nearest) >= radius + 400, "exit spacing " + k)
-        pad("e" + str(i), zone, (u, v), 400)
-        points["m" + str(i)], pads["m" + str(i)] = flag, 400
-    for a, b in combinations(points, 2):
-        require(dist(points[a], points[b]) >= pads[a] + pads[b], "spacing " + a + b)
+def point_records(d, z, points, pads, zones):
     records = {}
     for k, p in points.items():
         if k in ("S", "N"):
@@ -130,6 +103,60 @@ def layout(d, z, blocked):
             role = "survey anchor only; do not place"
         records[k] = dict(xy=p, pixel=pixel(p), height=height(z, p), pad=pads[k], role=role)
     return records
+
+
+def layout(d, z, blocked):
+    """Check regions, control pads, reinforcement strips and spacing."""
+    zones = validate_regions(d, z)
+    interior = [-11400, -14500, 11400, 14500]
+    playable = [-12440, -15540, 12440, 15540]
+    points, pads = {}, {}
+
+    def pad(key, zone, p, radius):
+        """Reject wet, blocked or misplaced pads before recording their centres."""
+        require(all(type(v) is int for v in p), "coordinate")
+        require(
+            clearance(p, d["regions"][zone][1:]) >= radius and clearance(p, interior) >= radius, "zone clearance " + key
+        )
+        x, y = p
+        (left, t), (r, b) = box((x - radius, y - radius, x + radius, y + radius))
+        require(not blocked[t : b + 1, left : r + 1].any(), "obstruction " + key)
+        require(LOW + int(z[t : b + 1, left : r + 1].min()) * (HIGH - LOW) / 255 > 0, "wet pad")
+        points[key], pads[key] = p, radius
+
+    for k, (start, faction, x, y) in d["commands"].items():
+        require([start, faction] == (["000", "Faction1"] if k == "S" else ["001", "Faction2"]), "seat")
+        require((x - 20) % 960 == (y - 1220) % 1600 == 0, "grid hypothesis")
+        pad(k, k, (x, y), 1600)
+    for k, (label, x, y) in d["claims"].items():
+        require(label == D["claims"][k][0], "claim role")
+        pad(k, k, (x, y), 800)
+    for a, b in combinations(d["claims"], 2):
+        require(max(abs(x - y) for x, y in zip(points[a], points[b], strict=False)) > TRACKING_GAP, "tracking spacing")
+    require([e[0] for e in d["exits"]] == list("SSSNNNABXY"), "magnet roles")
+    for i, (zone, x, y, u, v) in enumerate(d["exits"]):
+        flag = (x, y)
+        for p in (flag, (x + 75, y + 75)):
+            require(
+                clearance(p, playable) >= REQUIRED_MARGIN
+                and clearance(p, interior) <= -REQUIRED_MARGIN
+                and clearance(p, d["regions"][zone][1:]) >= REQUIRED_MARGIN,
+                "band",
+            )
+        require((x == u) != (y == v) and MIN_OFFSET <= dist(flag, (u, v)) <= MAX_OFFSET, "offset")
+        (left, t), (r, b) = box((min(x, u) - 400, min(y, v) - 400, max(x, u) + 400, max(y, v) + 400))
+        require(not blocked[t : b + 1, left : r + 1].any(), "exit obstruction")
+        require(LOW + int(z[t : b + 1, left : r + 1].min()) * (HIGH - LOW) / 255 > 0, "wet exit")
+        # Sweep a disc down the flag-to-interior segment, not just endpoints.
+        for k, radius in pads.items():
+            a, b = points[k]
+            nearest = (max(min(x, u), min(a, max(x, u))), max(min(y, v), min(b, max(y, v))))
+            require(dist((a, b), nearest) >= radius + 400, "exit spacing " + k)
+        pad("e" + str(i), zone, (u, v), 400)
+        points["m" + str(i)], pads["m" + str(i)] = flag, 400
+    for a, b in combinations(points, 2):
+        require(dist(points[a], points[b]) >= pads[a] + pads[b], "spacing " + a + b)
+    return point_records(d, z, points, pads, zones)
 
 
 def routes(d, widths, inks):
@@ -171,7 +198,8 @@ require(
 require(
     set(RESERVES) == {"g22", "g62", "g26", "g66"}
     and all(
-        len(p) == 2 and all(type(v) is int and abs(v) < 11400 and v % 40 == 0 for v in p) for p in RESERVES.values()
+        len(p) == XY_AXES and all(type(v) is int and abs(v) < RESERVE_LIMIT and v % 40 == 0 for v in p)
+        for p in RESERVES.values()
     ),
     "reserve positions",
 )
@@ -180,11 +208,12 @@ for case in [*CASES.values(), WITHHELD]:
         case.keys() <= {"factor", "cut", "hq", "buffer", "fixed", "porous", "short"}
         and all(type(case[k]) is bool for k in case.keys() & {"fixed", "porous", "short"})
         and all(
-            type(case[k]) is int and 0 < case[k] <= 2000 and case[k] % 40 == 0 for k in case.keys() & {"hq", "buffer"}
+            type(case[k]) is int and 0 < case[k] <= MAX_BUFFER and case[k] % 40 == 0
+            for k in case.keys() & {"hq", "buffer"}
         )
         and ("cut" not in case or case["cut"] in D["stress"])
         and type(case.get("factor", 1)) is int
-        and 1 <= case.get("factor", 1) < 10,
+        and 1 <= case.get("factor", 1) < BLOCKED,
         "scenario",
     )
 
@@ -252,7 +281,7 @@ def check(name):
     dz = (HIGH - LOW) / 255
     y, x = np.diff(Z.astype(int), axis=0), np.diff(Z.astype(int), axis=1)
     slope = float(np.hypot(x[:-1, :], y[:, :-1]).max() * dz / 40)
-    require(LOW + int(Z.min()) * dz > 0 and slope < 0.18, "relief")
+    require(LOW + int(Z.min()) * dz > 0 and slope < MAX_SLOPE, "relief")
     anchors = [(-7600, 7800), (4640, -2880), (-5200, -2720), (0, 0), (4640, 2640)]
     stats = dict(
         levels=[int(Z.min()), int(Z.max())],

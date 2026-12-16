@@ -11,6 +11,7 @@ from tempfile import TemporaryDirectory
 from unittest.mock import Mock, call, patch
 
 from tools.lint import mutation, mutation_scope, nightly
+from tools.twwf.tests import registered
 
 NIGHT = datetime(2026, 12, 16, 3)
 LATER = datetime(2026, 12, 18, 15)
@@ -346,3 +347,6 @@ class Scope(unittest.TestCase):
                 self.assertRaises(ValueError),
             ):
                 mutation_scope.snapshot(None, "tip", ("path",))
+
+
+load_tests = registered(Activity, Schedule, Campaign, Scope)

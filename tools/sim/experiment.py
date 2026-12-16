@@ -1,13 +1,18 @@
 """Paired screening; estimates and uncertainty describe draws, not engine error."""
 
 from collections import Counter, defaultdict
+from dataclasses import dataclass
 from itertools import product
 from math import sqrt
 from statistics import fmean
 
-from .battle import battle, PLANS, PRESSURE, STEP, tape
+from .battle import PLANS, PRESSURE, STEP, battle, tape
 from .data import SEATS, integer, require
 from .settlement import campaign, reverse
+
+MIN_DISCORDANT = 20
+EVEN_RATE = 0.5
+MAX_TICKS = 2_000_000
 
 
 JOBS = ("control", "consolidation")
@@ -39,11 +44,11 @@ def paired(ds):
     out = estimate(ds)
     plus, minus = ds.count(1), ds.count(-1)
     out.update(only_early=plus, only_reserve=minus, preference="unclear")
-    if plus + minus >= 20:
+    if plus + minus >= MIN_DISCORDANT:
         lo, hi = rate([1] * plus + [0] * minus)["ci95"]
-        if lo > 0.5:
+        if lo > EVEN_RATE:
             out["preference"] = "early"
-        elif hi < 0.5:
+        elif hi < EVEN_RATE:
             out["preference"] = "reserve"
     return out
 
@@ -87,31 +92,50 @@ def contrasts(samples):
         early, reserve = (samples[(plan, rival) if is_a else (rival, plan)] for plan in PLANS)
         row = {"role": role, "fixed_rival": rival}
         for job in JOBS:
-            row[job] = paired([(e[job] - s[job]) * (1 if is_a else -1) for e, s in zip(early, reserve)])
-        row["lost_difference"] = estimate([e[role]["lost"] - s[role]["lost"] for e, s in zip(early, reserve)])
+            row[job] = paired([(e[job] - s[job]) * (1 if is_a else -1) for e, s in zip(early, reserve, strict=False)])
+        row["lost_difference"] = estimate(
+            [e[role]["lost"] - s[role]["lost"] for e, s in zip(early, reserve, strict=False)]
+        )
         prefs = {row[j]["preference"] for j in JOBS}
         row["changed_preference"] = prefs == set(PLANS)
         results.append(row)
     return results
 
 
-def compare(r, layouts, trials, seed, end, hold, tired, crowded, before, round_to):
-    integer(trials, 1, 2000)
-    integer(end, 120, 300)
-    integer(hold, 1, end)
-    require(end % STEP == 0, "horizon must be a multiple of five")
-    total = trials * len(layouts) * len(PRESSURE) * len(SEATS) * len(MATCHUPS)
-    require(total * end // STEP <= 2_000_000, "over two million ticks; lower trials")
+@dataclass(frozen=True, slots=True)
+class Experiment:
+    trials: int
+    seed: int
+    end: int
+    hold: int
+    tired: bool
+    crowded: bool
+    before: dict
+    round_to: int
+
+
+def compare(r, layouts, *args, **kwargs):
+    trial = Experiment(*args, **kwargs)
+    integer(trial.trials, 1, 2000)
+    integer(trial.end, 120, 300)
+    integer(trial.hold, 1, trial.end)
+    require(trial.end % STEP == 0, "horizon must be a multiple of five")
+    total = trial.trials * len(layouts) * len(PRESSURE) * len(SEATS) * len(MATCHUPS)
+    require(total * trial.end // STEP <= MAX_TICKS, "over two million ticks; lower trials")
     cases = []
     diversity = defaultdict(Counter)
     by_layout, by_pressure = defaultdict(set), defaultdict(set)
     for layout, pressure, attacker in product(layouts, PRESSURE, SEATS):
         samples = {m: [] for m in MATCHUPS}
-        for i in range(trials):
-            draws = tape(seed + i, end)
+        for i in range(trial.trials):
+            draws = tape(trial.seed + i, trial.end)
             for m in MATCHUPS:
-                samples[m].append(battle(r, attacker, layout, pressure, m, draws, hold, tired, crowded))
-        cells = [{"plans": m, **summarize(r, rows, attacker, before, round_to)} for m, rows in samples.items()]
+                samples[m].append(
+                    battle(r, attacker, layout, pressure, m, draws, trial.hold, trial.tired, trial.crowded)
+                )
+        cells = [
+            {"plans": m, **summarize(r, rows, attacker, trial.before, trial.round_to)} for m, rows in samples.items()
+        ]
         diffs = contrasts(samples)
         for diff in diffs:
             for job in JOBS:
@@ -131,7 +155,7 @@ def compare(r, layouts, trials, seed, end, hold, tired, crowded, before, round_t
         )
     return {
         "battles": total,
-        "independent_tapes": trials,
+        "independent_tapes": trial.trials,
         "cases": cases,
         "preference_counts": diversity,
         "pressure_reversals": sorted(k for k, v in by_layout.items() if set(PLANS) <= v),

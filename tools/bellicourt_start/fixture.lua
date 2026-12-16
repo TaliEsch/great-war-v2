@@ -20,21 +20,24 @@ local function run(mode)
     local ai = { team = 1, faction = 'Faction1', human = false }
     local human = { team = 0, faction = 'Faction2', human = true }
     local byName, roles, sets, lookups, signals, timers = {}, {}, {}, {}, {}, {}
-    for i = first, #args, 3 do
-        local id, name = #roles + 1, args[i]
-        local owner = (id == 1 or id == 3) and ai or human
-        local kind = id <= 2 and ('STRUCTURE_FACTION' .. id .. '_HQ_00_SPAWN_OBJECT') or name:sub(1, -5)
-        local obj = {
-            id = id,
-            name = name,
-            kind = kind,
-            owner = owner,
-            capture = owner.team,
-            px = tonumber(args[i + 1]),
-            py = tonumber(args[i + 2]),
-        }
-        byName[name], roles[id] = obj, obj
+    local function build_roles()
+        for i = first, #args, 3 do
+            local id, name = #roles + 1, args[i]
+            local owner = (id == 1 or id == 3) and ai or human
+            local kind = id <= 2 and ('STRUCTURE_FACTION' .. id .. '_HQ_00_SPAWN_OBJECT') or name:sub(1, -5)
+            local obj = {
+                id = id,
+                name = name,
+                kind = kind,
+                owner = owner,
+                capture = owner.team,
+                px = tonumber(args[i + 1]),
+                py = tonumber(args[i + 2]),
+            }
+            byName[name], roles[id] = obj, obj
+        end
     end
+    build_roles()
     local own, enemy = roles[1], roles[2]
     local game, server, clock, allocation, events, trench = {}, {}, {}, {}, {}, {}
     local phase, recorded, scan, requested, notified, nearest, nilSignal
@@ -62,7 +65,7 @@ local function run(mode)
         sets[set] = list
     end
     function game.Collect_Objects_In_Range_Of_Point(set, x, y, r)
-        assert(r == 999999)
+        assert(r == 999999, 'unexpected scan radius')
         sets[set], scan = {}, { x, y }
     end
     function game.Get_Instance_Name()
@@ -131,14 +134,17 @@ local function run(mode)
     end
     function game.Register_Global_Signal(k, fn)
         if k == 'GamePhaseStarted' then
-            assert(not phase)
+            assert(not phase, 'duplicate phase handler')
             phase = fn
         else
-            assert(k == 'ObjectEnteredTerrainRegion' or k == 'ObjectExitedTerrainRegion')
+            assert(
+                k == 'ObjectEnteredTerrainRegion' or k == 'ObjectExitedTerrainRegion',
+                'unknown terrain signal'
+            )
         end
     end
     function game.Register_Object_Signal(o, k)
-        assert(k == 'ObjectCaptureEvent')
+        assert(k == 'ObjectCaptureEvent', 'unknown claim signal')
         if not o then
             nilSignal = true
             return
@@ -146,15 +152,18 @@ local function run(mode)
         signals[o] = (signals[o] or 0) + 1
     end
     function game.Get_Nearest_Passable_Point(p, kind, x, y)
-        assert(p == ai and kind == 'GroundNormal' and x == own.px and y == own.py)
+        assert(p == ai and kind == 'GroundNormal' and x == own.px and y == own.py, 'wrong location request')
         nearest = true
         return mode ~= 'impassable', x + 20, y - 20
     end
     server.Get_Current_Defender_Strategic_Region = noop
     server.Server_Register_Bark_Finished_Event = noop
     function server.Create_Reinforcement(p, kind, x, y, extra, fail)
-        assert(not requested and nearest and p == ai and kind == unit and not extra)
-        assert(x == -8600 and y == -400)
+        assert(
+            not requested and nearest and p == ai and kind == unit and not extra,
+            'unexpected reinforcement request'
+        )
+        assert(x == -8600 and y == -400, 'wrong reinforcement position')
         requested = true
         if mode == 'cost' then
             fail[0] = 'DIRECT_PLACE_FAILED_INSUFFICIENT_CURRENCY'
@@ -168,7 +177,7 @@ local function run(mode)
     end
     clock.Create_Timer = blank
     function clock.Start_Timer(_, recurring, delay, fn, param)
-        assert(not recurring)
+        assert(not recurring, 'recurring manager timer')
         timers[#timers + 1] = {
             delay = delay,
             fire = function()
@@ -178,19 +187,19 @@ local function run(mode)
     end
     local function fire(delay)
         local item = table.remove(timers, 1)
-        assert(item.delay == delay and #timers == 0)
+        assert(item.delay == delay and #timers == 0, 'timer order')
         item.fire()
     end
     allocation.Init, trench.Init, events.Init = noop, noop, noop
-    function allocation:GetAllocatedItem(weights)
-        assert(weights[unit])
+    function allocation.GetAllocatedItem(_, weights)
+        assert(weights[unit], 'missing allocation weight')
         return unit
     end
-    function events:SendSignal(name, data)
-        assert(name == 'REINFORCEMENTS_CALLED' and #data.Targets == 1)
+    function events.SendSignal(_, name, data)
+        assert(name == 'REINFORCEMENTS_CALLED' and #data.Targets == 1, 'reinforcement signal')
         notified = true
     end
-    function trench:AddAllTrenches(hq)
+    function trench.AddAllTrenches(_, hq)
         recorded = hq
     end
     local libs = {
@@ -244,7 +253,7 @@ local function run(mode)
         if not loaded[name] then
             if name == 'test.proposal' then
                 -- Test-only data-module boundary. No edits to the default module/table.
-                env.AIData = assert(proposal)
+                env.AIData = assert(proposal, 'proposal unavailable')
             elseif name == 'test.return_only' then
                 return proposal
             else
@@ -257,21 +266,24 @@ local function run(mode)
         if not libs[name] then
             libs[name] = load('pglua/' .. name:gsub('%.', '/') .. '.lua')
         end
-        return assert(libs[name])
+        return assert(libs[name], 'missing host library')
     end
     if delivery then
         return delivery(mode, env, libs, load, fire, roles, lookups, signals, function()
-            assert(phase and not requested and #timers == 0)
+            assert(phase and not requested and #timers == 0, 'startup not idle')
             return nilSignal
         end)
     end
     env.PG_Import = env.PG_Require
     load('lua/AI/TGWAI.lua')
     env.InitializeAI(1)
-    assert(not env.AIData)
+    assert(not env.AIData, 'premature AI data')
     fire(0)
     local stock = env.AIData
-    assert(stock.AttackTargets.HQTrench == own.name and stock.Allocations.PreBattle.SpawnTarget == enemy.name)
+    assert(
+        stock.AttackTargets.HQTrench == own.name and stock.Allocations.PreBattle.SpawnTarget == enemy.name,
+        'wrong default HQ pair'
+    )
     local other = { require = env.require, EventLibrary = env.EventLibrary }
     load('lua/AI/data/ATTACK_ALLIES.lua', other)
     local ctx = { stage = 'after_default_before_initialize', fresh = true, ai = ai, human = human, game = game }
@@ -321,105 +333,164 @@ local function run(mode)
     if bad[mode] then
         bad[mode]()
         local ok, why = pcall(bind, ctx, stock, other.AIData)
-        assert(not ok and why:find('bind.lua', 1, true) and not requested and not phase)
+        assert(
+            not ok and why:find('bind.lua', 1, true) and not requested and not phase,
+            'bad proposal accepted'
+        )
         return
     end
     proposal = bind(ctx, stock, other.AIData)
-    assert(
-        proposal ~= stock
-            and not next(proposal.Events)
-            and proposal.DisableAttack
-            and proposal.DisableDefense
-            and proposal.DisableOffense
-            and proposal.Allocations.PhaseResources.PREBATTLE == 5
-    )
-    assert(#proposal.AttackTargets.Targets == 3 and proposal.AttackTargets.HQTrench == enemy.name)
-    for i = 1, 3 do
-        assert(proposal.AttackTargets.Targets[i] == roles[i + 2].name)
+    local function check_proposal()
+        assert(
+            proposal ~= stock
+                and not next(proposal.Events)
+                and proposal.DisableAttack
+                and proposal.DisableDefense
+                and proposal.DisableOffense
+                and proposal.Allocations.PhaseResources.PREBATTLE == 5,
+            'default budget or flags changed'
+        )
+        assert(
+            #proposal.AttackTargets.Targets == 3 and proposal.AttackTargets.HQTrench == enemy.name,
+            'proposal target shape'
+        )
+        for i = 1, 3 do
+            assert(proposal.AttackTargets.Targets[i] == roles[i + 2].name, 'proposal target order')
+        end
     end
-    if mode == 'omitted' then
-        proposal.AttackTargets.Targets[3] = nil
+    check_proposal()
+    local function install()
+        if mode == 'omitted' then
+            proposal.AttackTargets.Targets[3] = nil
+        end
+        if mode == 'return_only' then
+            env.LoadGameplayData('test.return_only')
+        elseif mode ~= 'baseline' and mode ~= 'late' then
+            env.LoadGameplayData('test.proposal')
+        end
+        if mode == 'lost_after_check' then
+            roles[5].invalid = true
+        end
+        lookups = {}
+        fire(5)
     end
-    if mode == 'return_only' then
-        env.LoadGameplayData('test.return_only')
-    elseif mode ~= 'baseline' and mode ~= 'late' then
-        env.LoadGameplayData('test.proposal')
-    end
-    if mode == 'lost_after_check' then
-        roles[5].invalid = true
-    end
-    lookups = {}
-    fire(5)
+    install()
     local d, o = env.DefenseManager, env.OffenseManager
     local gd = d.GameplayData
-    assert(
-        gd == o.GameplayData
-            and gd == env.PreBattleManager.GameplayData
-            and phase
-            and not requested
-            and #timers == 0
-    )
-    if mode == 'baseline' or mode == 'return_only' or mode == 'late' then
+    local function check_ready()
+        assert(
+            gd == o.GameplayData
+                and gd == env.PreBattleManager.GameplayData
+                and phase
+                and not requested
+                and #timers == 0,
+            'managers not idle'
+        )
+    end
+    check_ready()
+    local function check_default()
         assert(
             gd == stock
                 and gd.MyHQTrench == enemy
                 and gd.AttackTargets.HQTrench == own
-                and d.SpawnTarget == enemy
+                and d.SpawnTarget == enemy,
+            'default roles'
         )
         assert(
             nilSignal
                 and scan[1] == enemy.px
                 and #lookups == 9
-                and not gd.Allocations.PreBattle.DefensiveUnits[unit]
+                and not gd.Allocations.PreBattle.DefensiveUnits[unit],
+            'default lookup results'
         )
         if mode == 'late' then
-            assert(not pcall(bind, ctx, stock, other.AIData))
+            assert(not pcall(bind, ctx, stock, other.AIData), 'late rebind accepted')
             env.LoadGameplayData('test.proposal')
-            assert(d.GameplayData == stock and env.AIData == proposal and not proposal.Managers)
+            assert(
+                d.GameplayData == stock and env.AIData == proposal and not proposal.Managers,
+                'late load changed managers'
+            )
         end
+    end
+    if mode == 'baseline' or mode == 'return_only' or mode == 'late' then
+        check_default()
         return
     end
     if mode == 'lost_after_check' or mode == 'omitted' then
-        assert(not signals[roles[5]] and #gd.EnemyControlPoints == 2)
+        assert(not signals[roles[5]] and #gd.EnemyControlPoints == 2, 'missing target retained')
         return
     end
-    assert(gd == proposal and not stock.Managers and #stock.AttackTargets.Targets == 6)
-    assert(
-        gd.MyHQTrench == own
-            and gd.AttackTargets.HQTrench == enemy
-            and o.RallyObject == own
-            and d.SpawnTarget == own
-    )
-    assert(scan[1] == own.px and scan[2] == own.py and not nilSignal and #lookups == 6)
-    assert(lookups[1] == own.name and lookups[5] == enemy.name and lookups[6] == own.name)
-    local seen = {}
-    for _, obj in pairs(gd.AttackTargets.Targets) do
-        assert(not seen[obj])
-        seen[obj] = true
+    local function check_headquarters()
+        assert(
+            gd == proposal and not stock.Managers and #stock.AttackTargets.Targets == 6,
+            'unexpected stock mutation'
+        )
+        assert(
+            gd.MyHQTrench == own
+                and gd.AttackTargets.HQTrench == enemy
+                and o.RallyObject == own
+                and d.SpawnTarget == own,
+            'proposal HQ mismatch'
+        )
+        assert(
+            scan[1] == own.px and scan[2] == own.py and not nilSignal and #lookups == 6,
+            'scan origin or lookups'
+        )
+        assert(
+            lookups[1] == own.name and lookups[5] == enemy.name and lookups[6] == own.name,
+            'unexpected HQ lookup order'
+        )
     end
-    assert(#gd.AttackTargets.Targets == 5 and #gd.MyControlPoints == 2 and #gd.EnemyControlPoints == 3)
-    for i, obj in ipairs(roles) do
-        assert(seen[obj] and signals[obj] == (i <= 2 and 2 or 1))
+    check_headquarters()
+    local function check_targets()
+        local seen = {}
+        for _, obj in pairs(gd.AttackTargets.Targets) do
+            assert(not seen[obj], 'duplicate attack target')
+            seen[obj] = true
+        end
+        assert(
+            #gd.AttackTargets.Targets == 5 and #gd.MyControlPoints == 2 and #gd.EnemyControlPoints == 3,
+            'control point counts'
+        )
+        for i, obj in ipairs(roles) do
+            assert(seen[obj] and signals[obj] == (i <= 2 and 2 or 1), 'target membership or registrations')
+        end
+        assert(gd.MyControlPoints[1] == roles[3] and gd.MyControlPoints[2] == own, 'own points out of order')
     end
-    assert(gd.MyControlPoints[1] == roles[3] and gd.MyControlPoints[2] == own)
+    check_targets()
     if mode == 'setup' then
         phase({ PhaseName = 'GAME_PHASE_TACTICAL_BATTLE' })
-        assert(recorded == own and not requested)
+        assert(recorded == own and not requested, 'unexpected battle start')
         return
     end
-    -- Separate endpoint probe, NOT part of bind or the default disabled decision path.
-    local available = gd.AvailableReinforcements
-    local result = d:SpawnDefenders(1)
-    if mode == 'full' or mode == 'empty' then
-        assert(not nearest and not requested and not notified and (not result or #result == 0))
-    elseif mode == 'impassable' or mode == 'cost' then
-        assert(requested and not notified and available[unit] == 3 and #result == 0)
-        if mode == 'cost' then
-            assert(d.SpawnDefendersLockout)
+    local function check_endpoint()
+        -- Separate endpoint probe, NOT part of bind or the default disabled decision path.
+        local available = gd.AvailableReinforcements
+        local result = d:SpawnDefenders(1)
+        local function no_capacity()
+            assert(
+                not nearest and not requested and not notified and (not result or #result == 0),
+                'spawn attempted with no capacity'
+            )
         end
-    else
-        assert(mode == 'endpoint' and requested and notified and available[unit] == 2 and #result == 1)
+        if mode == 'full' or mode == 'empty' then
+            no_capacity()
+        elseif mode == 'impassable' or mode == 'cost' then
+            assert(
+                requested and not notified and available[unit] == 3 and #result == 0,
+                'unexpected notification or debit'
+            )
+            if mode == 'cost' then
+                assert(d.SpawnDefendersLockout, 'missing lockout')
+            end
+        else
+            assert(
+                mode == 'endpoint' and requested and notified and available[unit] == 2 and #result == 1,
+                'spawn endpoint outcome'
+            )
+        end
     end
+    check_endpoint()
 end
 for _, mode in
     ipairs(delivery and source.modes or {

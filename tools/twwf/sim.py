@@ -1,15 +1,22 @@
 """Report one-loss choices and route witnesses in the same convention for both models."""
 
-from dataclasses import dataclass
 import json
-from math import dist
 import re
-from typing import Callable
+from collections.abc import Callable
+from dataclasses import dataclass
+from itertools import pairwise
+from math import dist
 
 import numpy as np
 from PIL import Image, ImageDraw
 
 from tools.maps.topology import analyse, require
+
+SEAT_COUNT = 2
+GOAL_COUNT = 4
+COST_TOLERANCE = 1e-5
+NEUTRAL_BAND = 400
+
 
 ALLOWANCES = (7000, 9000, 12000)
 REFERENCE = 2200
@@ -29,11 +36,11 @@ class Scenario:
     def __post_init__(self):
         """Reject unknown owners, ambiguous objectives and invalid switch points."""
         require(
-            len(self.seats) == 2
+            len(self.seats) == SEAT_COUNT
             and all(isinstance(pair, str) and re.fullmatch("[A-Za-z]{2}", pair) for pair in self.seats.values()),
             "need two pairs",
         )
-        require(len(set(self.goals)) == 4 and not self.reserves.keys() & self.exits.keys(), "duplicate roles")
+        require(len(set(self.goals)) == GOAL_COUNT and not self.reserves.keys() & self.exits.keys(), "duplicate roles")
         require(
             set(self.exits.values()) == self.seats.keys() and set(self.reserves.values()) <= self.seats.keys(),
             "launch owner",
@@ -58,31 +65,43 @@ class Scenario:
         return owners
 
 
-def sweep(path, goal, full=False, *, size, pixel, band, radius, clear):
+@dataclass(frozen=True, slots=True, kw_only=True)
+class Sweep:
+    """Raster transform and crossing mask dimensions for a route closure."""
+
+    size: tuple[int, int]
+    pixel: Callable
+    band: tuple[int, int]
+    radius: int
+    clear: int
+
+
+def sweep(path, goal, full=False, **kwargs):
     """Block a crossing band except at goal, or the entire path for strict audits."""
-    width, height = size
-    require(0 <= band[0] <= band[1] < height and min(radius, clear) >= 0, "invalid sweep")
-    im = Image.new("L", size)
+    grid = Sweep(**kwargs)
+    width, height = grid.size
+    require(0 <= grid.band[0] <= grid.band[1] < height and min(grid.radius, grid.clear) >= 0, "invalid sweep")
+    im = Image.new("L", grid.size)
     draw = ImageDraw.Draw(im)
-    for a, b in zip(path, path[1:]):
-        draw.line([pixel(a), pixel(b)], 1)
+    for a, b in pairwise(path):
+        draw.line([grid.pixel(a), grid.pixel(b)], 1)
     y, x = np.nonzero(np.asarray(im))
     # Square dilation by difference array, clipped at the edge of the field.
     diff = np.zeros((height + 1, width + 1), np.int32)
-    for i, j in zip(y, x):
-        if full or band[0] <= i <= band[1]:
-            t, b = max(0, i - radius), min(height, i + radius + 1)
-            l, r = max(0, j - radius), min(width, j + radius + 1)
-            diff[t, l] += 1
-            diff[b, l] -= 1
+    for i, j in zip(y, x, strict=False):
+        if full or grid.band[0] <= i <= grid.band[1]:
+            t, b = max(0, i - grid.radius), min(height, i + grid.radius + 1)
+            left, r = max(0, j - grid.radius), min(width, j + grid.radius + 1)
+            diff[t, left] += 1
+            diff[b, left] -= 1
             diff[t, r] -= 1
             diff[b, r] += 1
     mask = diff[:-1, :-1].cumsum(0, dtype=np.int32).cumsum(1, dtype=np.int32) > 0
     if not full:
-        u, v = pixel(goal)
+        u, v = grid.pixel(goal)
         require(0 <= u < width and 0 <= v < height, "off-field objective")
         yy, xx = np.ogrid[-v : height - v, -u : width - u]
-        mask &= xx**2 + yy**2 > clear**2
+        mask &= xx**2 + yy**2 > grid.clear**2
     return mask
 
 
@@ -120,8 +139,8 @@ def best(routes, ids):
 
 def overlap(a, b):
     """Measure common undirected path length in world units."""
-    edges = {frozenset((p, q)) for p, q in zip(a, a[1:])}
-    return round(sum(dist(p, q) for p, q in zip(b, b[1:]) if frozenset((p, q)) in edges))
+    edges = {frozenset((p, q)) for p, q in pairwise(a)}
+    return round(sum(dist(p, q) for p, q in pairwise(b) if frozenset((p, q)) in edges))
 
 
 def ratio(value, baseline, places):
@@ -133,14 +152,24 @@ def ratio(value, baseline, places):
     return round(value / baseline, places)
 
 
-def alternative(model, case, routes, g, radius, ids):
+@dataclass(frozen=True, slots=True)
+class Attack:
+    """Target, capture radius and eligible starting points for one bypass search."""
+
+    g: str
+    radius: int
+    ids: list
+
+
+def alternative(model, case, routes, *args, **kwargs):
     """Block the crossing and retain any alternate route and cost."""
-    cost, key = best(routes, ids)
+    attack = Attack(*args, **kwargs)
+    cost, key = best(routes, attack.ids)
     path = routes[key][1]
     result = dict(start=key, cost=round(cost), path=path, bypass=None)
-    alt = model.solve(g, radius, ids, case.closure(path, g))
+    alt = model.solve(attack.g, attack.radius, attack.ids, case.closure(path, attack.g))
     if alt:
-        v, k = best(alt, ids)
+        v, k = best(alt, attack.ids)
         q = alt[k][1]
         result["bypass"] = dict(start=k, cost=round(v), multiple=ratio(v, cost, 5), shared=overlap(path, q), path=q)
     return result
@@ -154,26 +183,38 @@ def choices(restore, trade):
     ]
 
 
-def w2(out, model, case, g, radius, routes):
+@dataclass(frozen=True, slots=True)
+class Race:
+    """Reverse-route witnesses to compare against the forward graph."""
+
+    g: str
+    radius: int
+    routes: dict
+
+
+def w2(out, model, case, *args, **kwargs):
     """Cross-check each reverse race with the independent W2 forward graph."""
     # Each graph contains one and only one virtual terminal. Repeat with each
     # tag transfer, comparing the W2 forward solution to the reverse search.
+    race = Race(*args, **kwargs)
     owners = case.starts()
-    data = model.graph(g, radius, owners)
+    data = model.graph(race.g, race.radius, owners)
     reports = {}
     for loss in [None] + (list(case.goals) if case.transfers else []):
         state = case.starts(loss)
         data["nodes"] = [dict(n, spawn=state[n["id"]]) if n["id"] in state else n for n in data["nodes"]]
         if loss is None:
-            write(out / (g + ".json"), data)
+            write(out / (race.g + ".json"), data)
         report = analyse(data)
         require(report["gate"]["status"] == "incomplete", "survey")
-        for s, r in report["objectives"][g].items():
-            require(r["reachable"] and abs(r["cost"] - best(routes, group(state, s))[0]) < 1e-5, "W2 race")
+        for s, r in report["objectives"][race.g].items():
+            require(
+                r["reachable"] and abs(r["cost"] - best(race.routes, group(state, s))[0]) < COST_TOLERANCE, "W2 race"
+            )
             for k, v in r["spawn_costs"].items():
-                require(v is not None and abs(v - routes[k][0]) < 1e-5, "W2 exit")
+                require(v is not None and abs(v - race.routes[k][0]) < COST_TOLERANCE, "W2 exit")
         reports[loss or "opening"] = report
-    write(out / (g + "-w2.json"), reports)
+    write(out / (race.g + "-w2.json"), reports)
 
 
 def probe(model, case, radius, out=None):
@@ -181,7 +222,7 @@ def probe(model, case, radius, out=None):
     owners = case.starts()
     # A closed notional staging spot is a negative result, never snap it.
     require(
-        not model.blocked or case.allow_blocked and set(model.blocked) <= set(case.reserves),
+        not model.blocked or (case.allow_blocked and set(model.blocked) <= set(case.reserves)),
         f"blocked approach {model.blocked}",
     )
     ids = list(owners) + [k for k in case.reserves if k not in model.blocked]
@@ -218,7 +259,7 @@ def probe(model, case, radius, out=None):
         for g in away:
             attacks[g] = alternative(model, case, routes[g], g, radius, group(owners, s))
         delta = attacks[away[1]]["cost"] - attacks[away[0]]["cost"]
-        ranking[s] = dict(delta=delta, wing="-" if abs(delta) <= 400 else "W" if delta > 0 else "E")
+        ranking[s] = dict(delta=delta, wing="-" if abs(delta) <= NEUTRAL_BAND else "W" if delta > 0 else "E")
     # After transfer, repeat the original owner's ATTACK alternatives, not an
     # attack from the captured exit on the same bank.
     if case.transfers and radius == REFERENCE:
@@ -229,7 +270,10 @@ def probe(model, case, radius, out=None):
                     g: alternative(model, case, routes[g], g, radius, own) for g in seats[sides[1 - i]]
                 }
     first, second = seats.values()
-    role = {g: [ratio(min(a, b), max(a, b), 4) for a, b in zip(races[g], races[q])] for g, q in zip(first, second)}
+    role = {
+        g: [ratio(min(a, b), max(a, b), 4) for a, b in zip(races[g], races[q], strict=False)]
+        for g, q in zip(first, second, strict=False)
+    }
     shared = {a + b: overlap(attacks[a]["path"], attacks[b]["path"]) for a in second for b in first}
     result = dict(
         origins=model.xy,

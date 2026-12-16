@@ -1,15 +1,18 @@
 """Offline controls with invented inputs; no actual observations."""
 
-from dataclasses import replace
 import json
-from pathlib import Path
 import subprocess
 import sys
 import unittest
+from dataclasses import replace
+from pathlib import Path
 
 from tools.sim.battle import tape
 from tools.sim.data import SEATS, synthetic
-from tools.sim.paired import END, OPEN, PLANS, JOBS, Pool, choose, contrast, play, screen
+from tools.sim.paired import END, JOBS, OPEN, PLANS, Pool, choose, contrast, play, screen
+from tools.twwf.tests import registered
+
+ARRIVAL_TIME = 35
 
 
 UNITS = synthetic().units
@@ -30,7 +33,7 @@ class Finite(unittest.TestCase):
         for t in range(0, 50, 5):
             for g in pool.groups:
                 g.strength(t)
-            self.assertEqual([g.fresh for g in pool.groups], [0, 0, 2 * (t >= 35), 0])
+            self.assertEqual([g.fresh for g in pool.groups], [0, 0, 2 * (t >= ARRIVAL_TIME), 0])
         self.assertEqual(pool.ledger()["supply"], budget)
         for g in pool.groups:
             g.apply(1e6, True)
@@ -91,6 +94,7 @@ class Finite(unittest.TestCase):
         def cli(*args):
             return subprocess.run(
                 [sys.executable, "-B", "-m", "tools.sim.paired", *args],
+                check=False,
                 text=True,
                 cwd=Path(__file__).resolve().parents[3],
                 capture_output=True,
@@ -109,3 +113,6 @@ class Finite(unittest.TestCase):
             out = cli(*args)
             self.assertEqual(out.returncode, 1)
             self.assertTrue(out.stderr.startswith("abstain:"))
+
+
+load_tests = registered(Finite)

@@ -4,6 +4,7 @@ from tools.sim.battle import tape
 from tools.sim.data import SEATS, synthetic
 from tools.sim.foothold import CHECKS, observe, run, stable
 from tools.sim.paired import AFTER, END, play, respond, screen
+from tools.twwf.tests import registered
 
 
 class Response(unittest.TestCase):
@@ -50,3 +51,6 @@ class Response(unittest.TestCase):
             self.assertEqual(c["n"] + c["triggers"]["absent"], 3)
             for s in c["stats"].values():
                 self.assertEqual(s["scores"]["gain"]["rate"], 1)
+
+
+load_tests = registered(Response)

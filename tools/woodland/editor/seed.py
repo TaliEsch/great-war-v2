@@ -1,17 +1,21 @@
 """Waist import gates and unpainted XML inputs. Run with python -B -m."""
 
-from pathlib import Path
-from tools.twwf import mapio
 import shutil
 import xml.etree.ElementTree as ET
 
 import numpy as np
 
-from tools.woodland.terrain import D, ROOT, decode, encode, pixel, surface, zone
+from tools.editor.verify import MAPS, WORK, check_sob, overview, pixels, require
+from tools.twwf import mapio
+from tools.twwf.mapio import group, objects
+from tools.woodland.terrain import D, decode, encode, pixel, surface, zone
+
 from .paint import TITLE
 
-from tools.editor.verify import MAPS, WORK, check_sob, overview, pixels, require
-from tools.twwf.mapio import group, objects
+MEAN_ERROR = 0.5
+HEIGHT_ERROR = 1.7
+CORE_COVERAGE = 0.99
+
 
 CTRL = "ALLIED_CTRL"
 SHARED = "SHARED"
@@ -40,12 +44,12 @@ def relief(export):
     # render extrema. Validate against the full water-to-peak interval.
     error = np.abs(observed - decode(src) * 255 / 432)
     print("export levels, MAE, max", observed.min(), observed.max(), error.mean(), error.max())
-    require(error.max() <= 1 and error.mean() <= 0.5, "unexpected height transfer")
+    require(error.max() <= 1 and error.mean() <= MEAN_ERROR, "unexpected height transfer")
     # UI-reported range upon reopen is 43..432. Do not refit the holdout.
     z = observed.astype(float) * 432 / 255
     for c, r in [(333, 73), (127, 727), (596, 578), (316, 311), (531, 373), (363, 577)]:
         print((c, r), int(observed[r, c]), round(z[r, c], 3), round(decode(src)[r, c], 3))
-    require(np.abs(z - decode(src)).max() < 1.7, "recheck displayed extrema")
+    require(np.abs(z - decode(src)).max() < HEIGHT_ERROR, "recheck displayed extrema")
     return decode(src)
 
 
@@ -90,8 +94,8 @@ def main():
     dry = screen("roundtrip", "reopen")
     z = relief(dry / "out.png")
     core = overview(WORK / "runs/dry/after.png")[16:-16, 16:-16]
-    require((core == 1).mean() > 0.99 and not (core == -1).any(), "movement")
-    for xy, home in zip(STARTS, ["south", "north"]):
+    require((core == 1).mean() > CORE_COVERAGE and not (core == -1).any(), "movement")
+    for xy, home in zip(STARTS, ["south", "north"], strict=False):
         require(lattice(*xy) and zone(xy) == home, "off grid or wrong seat")
     # Preserve the reopenable untinted TED and untouched DRY sidecars.
     with (WORK / "inputs/relief.ted").open("xb") as out:

@@ -1,15 +1,21 @@
 """Matched decisions before and after a gain. No map, AI or engine observations."""
 
-from collections import Counter
-from itertools import combinations, product
 import argparse
 import json
+from collections import Counter
+from dataclasses import dataclass
+from itertools import combinations, product
 
 from .battle import tape
 from .data import SEATS, load, require
-from .experiment import rate, estimate
+from .experiment import estimate, rate
 from .objectives import OURS
 from .paired import AFTER, END, JOBS, LAYOUTS, PLANS, POINTS, PRESSURE, contrast, play
+
+DECISION_LIMIT = 60
+BOTH_GAINS = 2
+AGREEMENT_COUNT = 2
+
 
 SCORES = ("gain", *JOBS)
 CHECKS = {
@@ -37,24 +43,52 @@ def observe(rows, triggered):
     require(all(prefix(r) == (t, owners, events) for r in rows), "unmatched prefix")
     gains = [(sec, p) for sec, p, team in events if team == OURS and p in POINTS[2:]]
     if not gains:
-        require(t == 60 and all(r["us"]["point"] == "X" and r == rows[0] for r in rows), "fallback")
+        require(t == DECISION_LIMIT and all(r["us"]["point"] == "X" and r == rows[0] for r in rows), "fallback")
         return "absent"
-    require(t == gains[0][0] and t <= 60 and sum(owners[2:]) == len(gains), "late decision")
-    return ("intact" if all(owners[:2]) else "missing") + ("_both" if len(gains) == 2 else "_one")
+    require(t == gains[0][0] and t <= DECISION_LIMIT and sum(owners[2:]) == len(gains), "late decision")
+    return ("intact" if all(owners[:2]) else "missing") + ("_both" if len(gains) == BOTH_GAINS else "_one")
 
 
-def compare(units, tapes, human, pressure, layout, rival, plans, extra, crowded, order):
-    samples = {p: [] for p in plans}
+@dataclass(frozen=True, slots=True)
+class Contest:
+    human: str
+    pressure: str
+    layout: str
+    rival: str
+    plans: tuple
+    extra: int
+    crowded: bool
+    order: str
+
+
+def compare(units, tapes, *args, **kwargs):
+    case = Contest(*args, **kwargs)
+    samples = {p: [] for p in case.plans}
     triggers = Counter()
     supply = dict.fromkeys(SEATS, 80)
     for draws in tapes:
-        rows = [play(units, human, pressure, layout, p, rival, draws, supply, extra, crowded, order) for p in plans]
-        kind = observe(rows, plans == AFTER)
+        rows = [
+            play(
+                units,
+                case.human,
+                case.pressure,
+                case.layout,
+                p,
+                case.rival,
+                draws,
+                supply,
+                case.extra,
+                case.crowded,
+                case.order,
+            )
+            for p in case.plans
+        ]
+        kind = observe(rows, case.plans == AFTER)
         triggers[kind] += 1
         if kind != "absent":
-            for p, row in zip(plans, rows, strict=True):
+            for p, row in zip(case.plans, rows, strict=True):
                 samples[p].append(row)
-    n = len(samples[plans[0]])
+    n = len(samples[case.plans[0]])
     stats, diffs = {}, []
     if n:
         for p, rows in samples.items():
@@ -66,25 +100,35 @@ def compare(units, tapes, human, pressure, layout, rival, plans, extra, crowded,
                 loss_ratio=losses["us"]["mean"] / other if other else None,
                 destinations=Counter(r["us"]["point"] for r in rows),
             )
-        diffs = [contrast(samples, a, b, SCORES) for a, b in combinations(plans, 2)]
+        diffs = [contrast(samples, a, b, SCORES) for a, b in combinations(case.plans, 2)]
     winners = {}
     for j in SCORES:
         prefs = [d[j]["preferred"] for d in diffs]
-        winners[j] = next((p for p in plans if prefs.count(p) == 2), "unclear")
+        winners[j] = next((p for p in case.plans if prefs.count(p) == AGREEMENT_COUNT), "unclear")
     return dict(n=n, triggers=triggers, winners=winners, stats=stats, contrasts=diffs)
 
 
-def run(units, seed=271828, extra=0, crowded=False, order="timer", trials=300):
-    tapes = [tape(seed + i, END * len(POINTS)) for i in range(trials)]
+@dataclass(frozen=True, slots=True)
+class Screening:
+    seed: int = 271828
+    extra: int = 0
+    crowded: bool = False
+    order: str = "timer"
+    trials: int = 300
+
+
+def run(units, *args, **kwargs):
+    options = Screening(*args, **kwargs)
+    tapes = [tape(options.seed + i, END * len(POINTS)) for i in range(options.trials)]
     out = {}
     for stage, plans in [("opening", PLANS), ("response", AFTER)]:
         cases = {}
         for case in product(SEATS, PRESSURE, LAYOUTS, ("H", "X")):
-            cases["/".join(case)] = compare(units, tapes, *case, plans, extra, crowded, order)
+            cases["/".join(case)] = compare(units, tapes, *case, plans, options.extra, options.crowded, options.order)
         out[stage] = dict(
             cases=cases,
-            trials=trials,
-            histories=len(cases) * trials * len(plans),
+            trials=options.trials,
+            histories=len(cases) * options.trials * len(plans),
             winners={j: Counter(c["winners"][j] for c in cases.values()) for j in SCORES},
             reversals=Counter(k for c in cases.values() for d in c["contrasts"] for k in d["reversals"]),
         )

@@ -1,8 +1,9 @@
 """Read back an isolated skirmish. Never use a design to stand in for an SOB."""
 
+from tools.selector import selector
+
 from .intake import ROOT, inspect, require, targets
 from .tile import briefing, positions, tile
-from tools.selector import selector
 
 
 def saved(stem, result):

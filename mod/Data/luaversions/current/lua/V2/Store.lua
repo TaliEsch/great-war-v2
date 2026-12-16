@@ -26,46 +26,79 @@ local store = {}
 ---@return V2Root
 function store.start(runtime, round, saved, loading)
     local cfg, util = runtime.config, runtime.util
-    assert(cfg.enabled == true and util.integer(round, 0, cfg.max_round))
-    assert(cfg.effects == false or (cfg.effects == true and type(runtime.apply) == 'function'))
+    assert(
+        cfg.enabled == true and util.integer(round, 0, cfg.max_round),
+        'invalid startup round or disabled runtime'
+    )
+    assert(
+        cfg.effects == false or (cfg.effects == true and type(runtime.apply) == 'function'),
+        'invalid effect adapter'
+    )
     ---@type V2Root
     local root = { version = cfg.schema, round = round, slots = {}, active = {} }
     if loading then
         root = util.copy(saved)
-        assert(root.version == cfg.schema and root.round == round and type(root.slots) == 'table')
+        assert(type(root) == 'table', 'invalid save root')
+        assert(
+            root.version == cfg.schema and root.round == round and type(root.slots) == 'table',
+            'incompatible save header'
+        )
+        assert(type(root.active) == 'table', 'invalid active table')
     end
     -- A private receipt run and a silent observer may not load each other's state.
     if cfg.receipt then
-        assert(cfg.effects == false and type(runtime.show_receipt) == 'function')
+        assert(
+            cfg.effects == false and type(runtime.show_receipt) == 'function',
+            'receipt requires diagnostic mode'
+        )
         if not loading then
             root.receipt_attempted = false
         end
-        assert(type(root.receipt_attempted) == 'boolean')
+        assert(type(root.receipt_attempted) == 'boolean', 'missing receipt state')
     else
-        assert(root.receipt_attempted == nil)
+        assert(root.receipt_attempted == nil, 'unexpected receipt state')
     end
-    local known = {}
-    for _, item in ipairs(runtime.modules) do
-        local m = item.rule
-        assert(not known[m.id])
-        known[m.id] = item
-        if not loading then
-            root.slots[m.id] = { version = m.version, data = {} }
+    local function check_slots()
+        local known = {}
+        for _, item in ipairs(runtime.modules) do
+            local m = item.rule
+            assert(not known[m.id], 'duplicate module')
+            known[m.id] = item
+            if not loading then
+                root.slots[m.id] = { version = m.version, data = {} }
+            end
+            local slot = root.slots[m.id]
+            assert(type(slot) == 'table', 'invalid module slot')
+            assert(slot.disabled == nil or slot.disabled == true, 'invalid disabled flag')
+            assert(
+                slot.version == m.version and m.valid(slot.data, util.copy(item.data), round, util),
+                'incompatible module state'
+            )
         end
-        local slot = root.slots[m.id]
-        assert(slot.disabled == nil or slot.disabled == true)
-        assert(slot.version == m.version and m.valid(slot.data, util.copy(item.data), round, util))
+        for id in pairs(root.slots) do
+            assert(known[id], 'unknown module')
+        end
+        return known
     end
-    for id in pairs(root.slots) do
-        assert(known[id])
+    local known = check_slots()
+    local function check_active()
+        local count = 0
+        for region, record in pairs(root.active) do
+            count = count + 1
+            assert(type(record) == 'table', 'invalid active record')
+            assert(known[record.owner] ~= nil, 'unknown active owner')
+            local data = known[record.owner].data
+            assert(
+                count <= cfg.max_active and cfg.effects == true and data.regions[region],
+                'invalid active region'
+            )
+            assert(
+                util.integer(record.expires, 1, round + 1) and type(record.confirmed) == 'boolean',
+                'invalid active lifetime or status'
+            )
+        end
     end
-    local count = 0
-    for region, record in pairs(root.active) do
-        count = count + 1
-        local data = known[record.owner].data
-        assert(count <= cfg.max_active and cfg.effects == true and data.regions[region])
-        assert(util.integer(record.expires, 1, round + 1) and type(record.confirmed) == 'boolean')
-    end
+    check_active()
     return root
 end
 

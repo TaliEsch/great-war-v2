@@ -1,5 +1,5 @@
 -- Private TEST package only. This module never selects a map or plays a battle.
-local function sides()
+local function eligible()
     -- Sandbox cloning drops false fields. A reload preserves true.
     if
         not PG
@@ -12,6 +12,13 @@ local function sides()
         or PGServer.Get_Current_Front_Age() ~= 17
         or PGServer.Get_Current_Front_Battle_Count() ~= 0
     then
+        return false
+    end
+    return true
+end
+
+local function sides()
+    if not eligible() then
         return
     end
     local a, b = MapData.SideAInfo, MapData.SideBInfo
@@ -29,10 +36,23 @@ local function sides()
     end
 end
 
+---@param a V2Side
+---@param b V2Side
+---@param scale integer
+local function finish(a, b, scale)
+    -- Only two integer tiers reach the engine; no fractional scales.
+    local loss = scale == 1 and -1 or -2
+    Client_Set_Victory_Scale(a.PlayerRef, scale)
+    Client_Set_Victory_Scale(b.PlayerRef, loss)
+    Force_Team_Win(a.TeamRef, scale)
+    Force_Team_Loss(b.TeamRef, loss)
+end
+
 local function request(winner, scale)
     local a, b = sides()
     if
         not a
+        or not b
         or type(Client_Set_Victory_Scale) ~= 'function'
         or type(Force_Team_Win) ~= 'function'
         or type(Force_Team_Loss) ~= 'function'
@@ -40,12 +60,10 @@ local function request(winner, scale)
         return
     end
     if winner == 'defender' then
-        a, b = b, a
+        finish(b, a, scale)
+    else
+        finish(a, b, scale)
     end
-    Client_Set_Victory_Scale(a.PlayerRef, scale)
-    Client_Set_Victory_Scale(b.PlayerRef, -scale)
-    Force_Team_Win(a.TeamRef, scale)
-    Force_Team_Loss(b.TeamRef, -scale)
 end
 
 return function(winner, scale)

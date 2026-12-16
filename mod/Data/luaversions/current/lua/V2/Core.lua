@@ -94,20 +94,23 @@ end
 ---@param previous integer
 function core.operations.region(runtime, root, item, intent, used, event, previous)
     local region, data = intent.region, item.data
-    if
-        event.kind ~= 'round'
-        or previous + 1 ~= root.round
-        or not data.effect
-        or not data.region_cause
-        or not data.regions[region]
-        or not data.regions[intent.source]
-        or intent.id ~= 'V2_' .. item.rule.id .. '_' .. region .. '_' .. root.round
-        or intent.expires ~= root.round + 1
-        or intent.cause ~= data.region_cause
-        or not data.edges[intent.source .. ':' .. region]
-        or used[region]
-        or root.active[region]
-    then
+    local function eligible()
+        return not (
+            event.kind ~= 'round'
+            or previous + 1 ~= root.round
+            or not data.effect
+            or not data.region_cause
+            or not data.regions[region]
+            or not data.regions[intent.source]
+            or intent.id ~= 'V2_' .. item.rule.id .. '_' .. region .. '_' .. root.round
+            or intent.expires ~= root.round + 1
+            or intent.cause ~= data.region_cause
+            or not data.edges[intent.source .. ':' .. region]
+            or used[region]
+            or root.active[region]
+        )
+    end
+    if not eligible() then
         return
     end
     local n = used.candidates
@@ -168,6 +171,16 @@ end
 ---@param root V2Root
 ---@param event V2Event
 function core.dispatch(runtime, root, event)
+    local function show_receipt(used)
+        if used.receipt and root.receipt_attempted == false then
+            -- One diagnostic request per campaign, even if the UI errors or never replies.
+            root.receipt_attempted = true
+            local ok = pcall(runtime.show_receipt, used.receipt[1], used.receipt[2])
+            if not ok then
+                runtime.log.ignored(runtime.config, 'receipt', root.round)
+            end
+        end
+    end
     local advance = event.kind == 'round'
     if advance then
         if not runtime.util.integer(event.round, root.round + 1, runtime.config.max_round) then
@@ -193,7 +206,10 @@ function core.dispatch(runtime, root, event)
                 local copy = runtime.util.copy
                 local updated, requests = rule.step(copy(slot.data), copy(event), copy(item.data))
                 local clean = copy(updated)
-                assert(rule.valid(copy(clean), copy(item.data), root.round, runtime.util))
+                assert(
+                    rule.valid(copy(clean), copy(item.data), root.round, runtime.util),
+                    'invalid reducer state'
+                )
                 return clean, copy(requests)
             end)
             if not ok or type(intents) ~= 'table' then
@@ -209,14 +225,7 @@ function core.dispatch(runtime, root, event)
             end
         end
     end
-    if used.receipt and root.receipt_attempted == false then
-        -- One diagnostic request per campaign, even if the UI errors or never replies.
-        root.receipt_attempted = true
-        local ok = pcall(runtime.show_receipt, used.receipt[1], used.receipt[2])
-        if not ok then
-            runtime.log.ignored(runtime.config, 'receipt', root.round)
-        end
-    end
+    show_receipt(used)
 end
 
 return core

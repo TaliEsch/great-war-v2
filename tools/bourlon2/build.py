@@ -8,8 +8,12 @@ import PIL
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 from tools.twwf.sim import write
-from .control import directory, digest, sums
-from .terrain import SPEC, SCENARIOS, routes, pixel, D, ROOT, SIZE, OPTIONS, TITLE, Z, box, layers, plan, check, require
+
+from .control import digest, directory, sums
+from .terrain import OPTIONS, ROOT, SCENARIOS, SIZE, SPEC, TITLE, D, Z, box, check, layers, pixel, plan, require, routes
+
+FURROW_WIDTH = 1.6
+
 
 NAME = "saddles"
 
@@ -37,7 +41,7 @@ def earth():
     )
     tint = soil[rng.integers(0, len(soil), (32, 10))[row, col]]
     light = 4 * np.sin(v * 1.53) + 3 * np.sin(u * 0.12) + rng.normal(0, 6, x.shape)
-    light -= np.where(v % 34 < 1.6, 17, 0)
+    light -= np.where(v % 34 < FURROW_WIDTH, 17, 0)
     light -= 19 * np.exp(-(((y - 417) / 125) ** 2) - ((x - 344) / 134) ** 2)
     im = Image.fromarray(np.clip(tint + light[..., None], 0, 255).astype("uint8"))
     d = ImageDraw.Draw(im)
@@ -46,9 +50,9 @@ def earth():
     for width, ink in [(8, "#917e67"), (5, "#5c5551"), (2, "#bea68c")]:
         d.line(track, ink, width, joint="curve")
     for rect in D["village"]:
-        (l, t), (r, b) = box(rect)
-        d.rectangle((l, t, r, b), "#b99372")
-        for a in range(l + 2, r - 3, 8):
+        (left, t), (r, b) = box(rect)
+        d.rectangle((left, t, r, b), "#b99372")
+        for a in range(left + 2, r - 3, 8):
             d.rectangle((a, t + 2, a + 4, b - 2), "#8c6250")
             d.rectangle((a, t + 2, a + 1, b - 2), "#cf9272")
     routes(d, [7, 4], ["#997758", "#fae7bb"])

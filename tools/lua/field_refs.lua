@@ -1,5 +1,6 @@
 -- Boundary fixture only. Give the shipped Lua a fresh *table* for each
 -- low-level handle and let it decide when to intern the public object.
+local _, confirm = dofile('tools/lua/harness.lua')
 return function(host, modules, provide, api, refs, start)
     local pg, c, serial = {}, {}, 1000
     modules['Libs.C.CPGGame'] = pg
@@ -38,7 +39,7 @@ return function(host, modules, provide, api, refs, start)
         return { row = row, id = ids[row] }
     end
     local function live(raw)
-        assert(not raw.deleted)
+        confirm(not raw.deleted)
         return raw.row
     end
     function pg.LuaUtils_Delete_Object_Ref(raw)
@@ -84,7 +85,7 @@ return function(host, modules, provide, api, refs, start)
         'Get_Object_Y',
         'Get_Capture_Point_Owning_Team',
     }) do
-        api[key] = assert(object[key])
+        api[key] = confirm(object[key])
     end
     function api.Get_Object_ID(obj)
         if type(obj) == 'number' then
@@ -107,14 +108,14 @@ return function(host, modules, provide, api, refs, start)
     end
     function api.Register_Object_Signal(obj, key, cb)
         local row = live(obj.raw)
-        assert(obj == object.Get_Object_By_Name(row.name) and obj == object.Get_Object_By_ID(ids[row]))
+        confirm(obj == object.Get_Object_By_Name(row.name) and obj == object.Get_Object_By_ID(ids[row]))
         register(row, key, cb)
     end
     function start.eventObject(row)
-        local id = assert(ids[row])
-        assert(reclaimed[id])
+        local id = confirm(ids[row])
+        confirm(reclaimed[id])
         local obj = defs.Create_ObjectRef_Wrapper(handle(row))
-        assert(obj == defs.Get_ObjectRef(id) and obj == object.Get_Object_By_Name(row.name))
+        confirm(obj == defs.Get_ObjectRef(id) and obj == object.Get_Object_By_Name(row.name))
         return obj
     end
 end

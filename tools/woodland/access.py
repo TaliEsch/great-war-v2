@@ -1,9 +1,14 @@
 """Candidate centre lines, W2 v1 and area-removal stress; no pathfinding claims."""
 
-from itertools import combinations
+from itertools import combinations, pairwise
+
+import numpy as np
 
 from tools.maps.topology import analyse, shortest, validate
-from tools.woodland.terrain import D, sample
+from tools.woodland.terrain import CX, CY, UNIT, D, H, W, sample, world
+
+REAR_LINE = 13600
+
 
 # Irregularly spaced survey transects. Crossings explicitly meet, with both
 # diagonals split at each cell centre; no orientation-dependent diagonal bias.
@@ -13,7 +18,7 @@ YS = (-13600, -10400, -7200, -6000, -4400, -2120, 0, 2120, 4400, 6000, 7200, 104
 
 def graph(layout, z, fine=False):
     def subdivide(axis):
-        return sorted([*axis, *((a + b) // 2 for a, b in zip(axis, axis[1:]))]) if fine else axis
+        return sorted([*axis, *((a + b) // 2 for a, b in pairwise(axis))]) if fine else axis
 
     xs, ys = subdivide(XS), subdivide(YS)
     sites = {tuple(pt): k for k, pt in D["layouts"][layout].items()}
@@ -87,7 +92,7 @@ def stress(data):
                 edges = set().union(*(cuts[k] for k in names))
                 scenarios["+".join(names) + f"/{pad}"] = (edges, starts)
     # Remove only origin eligibility, not access to a point as a transit node.
-    scenarios["rear-only"] = (set(), {s: [v for v in vs if abs(xy[v][1]) == 13600] for s, vs in starts.items()})
+    scenarios["rear-only"] = (set(), {s: [v for v in vs if abs(xy[v][1]) == REAR_LINE] for s, vs in starts.items()})
     for key, _, pt in D["exits"]:
         if key in "ABXY":
             scenarios["lose-" + key] = (set(), {s: [v for v in vs if xy[v] != tuple(pt)] for s, vs in starts.items()})
@@ -129,15 +134,13 @@ def decision(data):
 
 def overlap(data, report, radius=400):
     """Illustrative strip overlap on a 40-unit mesh; trim endpoint neighbourhoods."""
-    import numpy as np
-    from tools.woodland.terrain import CX, CY, H, UNIT, W, world
 
     _, xy, _, _, _, _ = validate(data)
     x, y = world(np.arange(W)[None, :], np.arange(H)[:, None])
 
     def strip(route):
         mask = np.zeros((H, W), dtype=bool)
-        for a, b in zip(route, route[1:]):
+        for a, b in pairwise(route):
             u, v = xy[a]
             dx, dy = xy[b][0] - u, xy[b][1] - v
             # Only evaluate the bounding box of this short segment.

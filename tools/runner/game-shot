@@ -2,13 +2,17 @@
 """Private desktop evidence: game-shot <run>/<name>.png and its -full companion."""
 
 import os
-from pathlib import Path
 import re
 import stat
 import struct
 import subprocess
 import sys
 import tempfile
+from pathlib import Path
+
+SHOT_ARGC = 2
+PRIVATE_RUN = 0o700
+PNG_DIMENSION_END = 24  # Signature and IHDR through width and height.
 
 
 def enter_run(out):
@@ -39,7 +43,7 @@ def enter_run(out):
         os.close(base)
     try:
         info = os.fstat(directory)
-        if info.st_uid != os.getuid() or stat.S_IMODE(info.st_mode) != 0o700:
+        if info.st_uid != os.getuid() or stat.S_IMODE(info.st_mode) != PRIVATE_RUN:
             raise ValueError
         os.fchdir(directory)
     finally:
@@ -52,8 +56,8 @@ def check_png(path, size=None):
         raise ValueError
     path.chmod(0o600)
     with path.open("rb") as stream:
-        header = stream.read(24)
-    if not header.startswith(b"\x89PNG\r\n\x1a\n\0\0\0\rIHDR") or len(header) != 24:
+        header = stream.read(PNG_DIMENSION_END)
+    if not header.startswith(b"\x89PNG\r\n\x1a\n\0\0\0\rIHDR") or len(header) != PNG_DIMENSION_END:
         raise ValueError
     dimensions = struct.unpack(">II", header[16:])
     if not all(dimensions) or (size and dimensions != size):
@@ -66,13 +70,11 @@ def capture(out):
     full = Path(out.stem + "-full.png")
     if os.path.lexists(small) or os.path.lexists(full):
         raise FileExistsError
-    options = dict(
-        stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=True, timeout=15
-    )
+    options = dict(stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=15)
     with tempfile.TemporaryDirectory(dir=".") as tmp:
         original = Path(tmp).absolute() / "full.png"
         preview = original.with_name("preview.png")
-        subprocess.run([Path.home() / "bin/claude-screenshot", original], **options)
+        subprocess.run([Path.home() / "bin/claude-screenshot", original], check=True, **options)
         check_png(original)
         subprocess.run(
             [
@@ -87,6 +89,7 @@ def capture(out):
                 "scale=1280:720:flags=area",
                 preview,
             ],
+            check=True,
             **options,
         )
         check_png(preview, (1280, 720))
@@ -100,7 +103,7 @@ def capture(out):
 
 
 os.umask(0o077)
-if len(sys.argv) != 2:
+if len(sys.argv) != SHOT_ARGC:
     sys.exit("usage: game-shot OUT.png")
 try:
     out = Path(sys.argv[1])

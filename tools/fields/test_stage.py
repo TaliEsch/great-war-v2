@@ -1,5 +1,8 @@
 import unittest
 from unittest.mock import patch
+
+from tools.twwf.tests import registered
+
 from . import stage as s
 
 
@@ -38,3 +41,6 @@ class Gate(unittest.TestCase):
         for stem in s.WAIST, s.BOURLON:
             with self.assertRaisesRegex(ValueError, "combination"):
                 s.register({}, stem, solo=False, labels=(), description="", art=None)
+
+
+load_tests = registered(Gate)

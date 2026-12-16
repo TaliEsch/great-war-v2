@@ -6,11 +6,20 @@ import json
 import numpy as np
 from PIL import Image
 
-from .paint import preview
-from .seed import CTRL, D, MAPS, ROLES, SHARED, TITLE, WORK, lattice, relief, require, screen, zone
 from tools.twwf import mapio
 from tools.twwf import screen as readback
 from tools.twwf.screen import MOVE, TERRITORY, panel, patch
+from tools.woodland.access import graph
+from tools.woodland.terrain import decode, encode, surface
+
+from .paint import preview
+from .seed import CTRL, MAPS, ROLES, SHARED, TITLE, WORK, D, lattice, relief, require, screen, zone
+
+CORE_COVERAGE = 0.99
+WHITE_CHANNEL = 255
+PATCH_COVERAGE = 0.95
+MESH_COVERAGE = 0.998
+
 
 ORDER = ["A", "B", "X", "Y", "south", "north"]
 NAMES = ["Capturable_Region_" + D["zones"][k]["label"] for k in ORDER]
@@ -71,19 +80,19 @@ def verify_regions(a, count=6):
         present[key] = int(mask.sum())
         # Intended region cores and allowable perimeter. No assumptions about
         # subpixel fill or stacking. White viewport glyphs are unknowns.
-        l, b, r, t = D["zones"][key]["box"]
+        left, b, r, t = D["zones"][key]["box"]
         x = (np.arange(306) - 152.5) * 27320 / 306
         y = (188 - np.arange(377))[:, None] * 33520 / 377
         inside = (
-            (x >= max(-12200, l + 450))
+            (x >= max(-12200, left + 450))
             & (x <= min(12200, r - 450))
             & (y >= max(-15300, b + 450))
             & (y <= min(15300, t - 450))
         )
-        require(mask[inside].mean() > 0.99, "missing region core " + key)
-        outside = (x < l - 420) | (x > r + 420) | (y < b - 420) | (y > t + 420)
+        require(mask[inside].mean() > CORE_COVERAGE, "missing region core " + key)
+        outside = (x < left - 420) | (x > r + 420) | (y < b - 420) | (y > t + 420)
         require(not mask[outside].any(), "overrun " + key)
-    for layer, roles in ROLES.items():
+    for _layer, roles in ROLES.items():
         for name, pt in roles.items():
             key = zone(pt)
             i = ORDER.index(key)
@@ -102,7 +111,9 @@ def same_regions(a, b):
     require(not delta[:, 3:-1].any(), "territory changed away from frame")
     for image in (a, b):
         changed = image[delta]
-        require(((changed == 0).all(axis=1) | (changed == 255).all(axis=1)).all(), "territory change in frame")
+        require(
+            ((changed == 0).all(axis=1) | (changed == WHITE_CHANNEL).all(axis=1)).all(), "territory change in frame"
+        )
 
 
 def movement(a):
@@ -116,10 +127,10 @@ def movement(a):
     require(not skirt[15:-15, 15:-15].any(), "interior Impassable")
     for key, pt, exit_ in D["exits"]:
         for d in (0, 75):
-            require(patch(band, pt[0] + d, pt[1] + d).mean() > 0.95, f"magnet off band {pt}")
+            require(patch(band, pt[0] + d, pt[1] + d).mean() > PATCH_COVERAGE, f"magnet off band {pt}")
         require(patch(clear, *exit_, radius=2).all(), "blocked exit " + key)
     for pt in ROLES[CTRL].values():
-        require(patch(clear, *pt).mean() > 0.95, "blocked control")
+        require(patch(clear, *pt).mean() > PATCH_COVERAGE, "blocked control")
     require(
         band[16:369, 17:22].all()
         and band[16:369, 290:295].all()
@@ -131,8 +142,6 @@ def movement(a):
     print("zone, clear, skirt:", *(int(x.sum()) for x in (band, clear, skirt)))
     # Interior mesh: sample each link at <=20 units. No magnet stubs here:
     # each would enter the blue strip where ordinary travel is not evidenced.
-    from tools.woodland.access import graph
-    from tools.woodland.terrain import decode, encode, surface
 
     g = graph("waist", decode(encode(surface())))
     nodes = {n["id"]: np.array([n["x"], n["y"]]) for n in g["nodes"]}
@@ -147,7 +156,7 @@ def movement(a):
             for i in range(-2, 3):
                 samples[rows + j, cols + i] = True
     print("interior links, pixels, unknown:", len(g["edges"]), samples.sum(), (~clear & samples).sum())
-    require(not (samples & (band | skirt)).any() and clear[samples].mean() > 0.998, "obstructed mesh")
+    require(not (samples & (band | skirt)).any() and clear[samples].mean() > MESH_COVERAGE, "obstructed mesh")
 
 
 def main():

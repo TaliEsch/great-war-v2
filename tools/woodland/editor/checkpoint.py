@@ -1,25 +1,26 @@
 """Index a verified editor predecessor. Never present an intermediate as SHARED."""
 
 import json
-from PIL import Image
+
 import numpy as np
+from PIL import Image
 
 from .dossier import (
-    MAPS,
-    WORK,
     CTRL,
+    MAPS,
+    MOVE,
     SHARED,
+    TERRITORY,
+    WORK,
     alignment,
     inventory,
     manifest,
     movement,
-    MOVE,
     panel,
     preview,
     relief,
     require,
     screen,
-    TERRITORY,
     verify_regions,
 )
 

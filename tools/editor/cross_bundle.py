@@ -10,11 +10,10 @@ import json
 import os
 from pathlib import Path
 
-from tools.editor.crossing import TARGETS, FOLDER, PRIVATE, OUTPUT, TITLE, ROLES, CTRL, digest, field, require
 from tools.bellicourt.field import PINS
-from tools.editor.bundle import screen, alignment, regions, movement, compare, pixels, SECTORS
-from tools.maps.skirmish import records, parse_sob, scalar
-
+from tools.editor.bundle import SECTORS, alignment, compare, movement, pixels, regions, screen
+from tools.editor.crossing import CTRL, FOLDER, OUTPUT, PRIVATE, ROLES, TARGETS, TITLE, digest, field, require
+from tools.maps.skirmish import parse_sob, records, scalar
 
 # Freeze the actual Save As output for the planned smoke package, not a
 # promise that an unrelated editor or later Save As will be byte-stable.

@@ -2,12 +2,13 @@
 
 import unittest
 from unittest.mock import patch
-from PIL import Image
-import numpy as np
 
-from tools.editor import bundle
-from tools.editor import survey
+import numpy as np
+from PIL import Image
+
+from tools.editor import bundle, survey
 from tools.editor.verify import field
+from tools.twwf.tests import registered
 
 
 class Layers(unittest.TestCase):
@@ -40,7 +41,7 @@ class Layers(unittest.TestCase):
             im.paste("blue", (x, y, x + 2, y + 2))
         for x, y in [(1056, 502), (1079, 813), (1067, 1178)]:
             im.paste((0, 122, 0), (x, y, x + 2, y + 2))
-        with patch("tools.editor.bundle.Image.open", return_value=im):
+        with patch("tools.editor.bundle.Image.open", side_effect=lambda _: im.copy()):
             bundle.alignment("synthetic")
             im.paste("black", (1060, 1170, 1080, 1189))
             with self.assertRaisesRegex(ValueError, "not visible"):
@@ -104,6 +105,9 @@ class Layers(unittest.TestCase):
             im.paste((0, 255, 0), (116, 460, 125, 475))
             with self.assertRaisesRegex(ValueError, "magnet"):
                 bundle.movement("synthetic", z)
+
+
+load_tests = registered(Layers)
 
 
 if __name__ == "__main__":

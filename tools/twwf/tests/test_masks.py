@@ -1,6 +1,15 @@
+import json
+import tempfile
 import unittest
+from pathlib import Path
+from unittest.mock import patch
+
 import numpy as np
-from tools.twwf.screen import GREEN, BLUE, rectangles, rim
+
+from tools.fields.bourlon_sparse import clearances as check
+from tools.twwf import mapio, screen
+from tools.twwf.screen import BLUE, GREEN, rectangles, rim, stepped
+from tools.twwf.tests import registered
 
 
 class Evidence(unittest.TestCase):
@@ -9,8 +18,8 @@ class Evidence(unittest.TestCase):
         self.after = self.base.copy()
         self.boxes = [(120, 115, 150, 158), (177, 115, 200, 158)]
         self.colors = [(37, 235, 140), (168, 15, 237)]
-        for (l, t, r, b), rgb in zip(self.boxes, self.colors):
-            self.after[t:b, l:r] = rgb
+        for (left, t, r, b), rgb in zip(self.boxes, self.colors, strict=False):
+            self.after[t:b, left:r] = rgb
 
     def compare(self):
         return rectangles(self.base, self.after, self.boxes, self.colors)
@@ -47,8 +56,6 @@ class Evidence(unittest.TestCase):
             rim(solid, inside, 2)
 
     def test_seams(self):
-        from tools.fields.bourlon_sparse import clearances as check
-
         a = np.zeros((385, 312), bool)
         self.assertEqual(check(a).shape, (838, 683))
         for x, y in [(156, 190), (177, 190), (128, 191), (81, 151), (96, 210), (207, 190), (155, 36)]:
@@ -58,11 +65,6 @@ class Evidence(unittest.TestCase):
             a[y, x] = False
 
     def test_root(self):
-        from pathlib import Path
-        import tempfile
-        from unittest.mock import patch
-        from tools.twwf import screen
-
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp).resolve()
             for name in ("work", "archive"):
@@ -91,13 +93,11 @@ class Stepped(unittest.TestCase):
         self.after = self.base.copy()
         self.stands = [[(120, 135, 146, 172), (130, 130, 140, 150)], [(168, 140, 198, 162), (170, 150, 186, 180)]]
         self.colors = [(37, 235, 140), (168, 15, 237)]
-        for boxes, rgb in zip(self.stands, self.colors):
-            for l, t, r, b in boxes:
-                self.after[t:b, l:r] = rgb
+        for boxes, rgb in zip(self.stands, self.colors, strict=False):
+            for left, t, r, b in boxes:
+                self.after[t:b, left:r] = rgb
 
     def compare(self):
-        from tools.twwf.screen import stepped
-
         return stepped(self.base, self.after, self.stands, self.colors)
 
     def test_full_mask(self):
@@ -136,9 +136,6 @@ class Stepped(unittest.TestCase):
             self.stands[1].pop()
 
     def test_strip_generation(self):
-        import json
-        from tools.twwf import mapio, screen
-
         plan = json.loads((mapio.ROOT / "maps/bourlon/strips.json").read_text())
         self.assertEqual(list(plan), ["back", "crown", "lip", "spur"])
         for name, actions in screen.strips(plan):
@@ -154,7 +151,7 @@ class Stepped(unittest.TestCase):
         overlap["test"][1] = (960, 680, 1000, 760)
         with self.assertRaisesRegex(ValueError, "short probe span"):
             list(screen.strips(overlap))
-        for name, actions in screen.strips(plan, 14):
+        for _name, actions in screen.strips(plan, 14):
             self.assertTrue(actions.startswith("inset "))
             self.assertEqual(actions.count("snap "), 1)
         for bad in [30, True, -1]:
@@ -163,3 +160,6 @@ class Stepped(unittest.TestCase):
         for bad in [0, 14]:
             with self.assertRaises(ValueError):
                 list(screen.strips({"test": [(950, 670, 1000, 710), (960, 710, 1000, 760)]}, bad))
+
+
+load_tests = registered(Evidence, Stepped)

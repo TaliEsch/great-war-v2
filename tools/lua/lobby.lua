@@ -1,5 +1,6 @@
 -- Native lobby settings are inputs, not claims that each combination is on the UI.
 -- Keep faction/player unchanged; flip ownership and actual TeamRefs together.
+local _, confirm = dofile('tools/lua/harness.lua')
 local weather = {
     [0] = {
         'rain/summer',
@@ -14,7 +15,7 @@ local weather = {
     [3] = { false, 'StrategicWeatherSeasonWinter', 'RegionEventBlizzard', 'BlizzardFOWRevealRangeDecrease' },
 }
 local function options(t, season, minutes, swapped)
-    local rule = assert(weather[season])
+    local rule = confirm(weather[season])
     t.settings = { map_weather_index = season, match_time_minutes = minutes }
     t.seconds = minutes > 0 and minutes * 60 or 1200
     if swapped then
@@ -28,14 +29,14 @@ local function options(t, season, minutes, swapped)
             calls[#calls + 1] = kind .. '/' .. trees
         end
         function api.Add_Object_State(id, key)
-            local seen = assert(states[id])
+            local seen = confirm(states[id])
             seen[#seen + 1] = key
         end
     end
     function t.result()
-        assert(#calls == (rule[1] and 1 or 0) and (calls[1] or false) == rule[1])
+        confirm(#calls == (rule[1] and 1 or 0) and (calls[1] or false) == rule[1])
         for _, player in ipairs(states) do
-            assert(table.concat(player, ':') == table.concat(rule, ':', 2))
+            confirm(table.concat(player, ':') == table.concat(rule, ':', 2))
         end
     end
 end

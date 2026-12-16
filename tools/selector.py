@@ -1,20 +1,33 @@
 """Offline skirmish preview checks and campaign forecast CLI."""
 
+import argparse
 import csv
+import struct
+from dataclasses import dataclass
+from datetime import date
 from hashlib import sha256
+from importlib import import_module
 from io import BytesIO
 from pathlib import Path
-import struct
 from xml.etree import ElementTree as ET
 
 from PIL import Image
+
+ARCHIVE_MAGIC = 0xFFFFFFFF
+FILE_LIMIT = 10000
+TEXT_COLUMNS = 23
 
 
 def names(path):
     """Plain name table only; never read entry data or attempt encrypted formats."""
     with path.open("rb") as f:
         magic, _, offset, count, files, size = struct.unpack("<6I", f.read(24))
-        if not (magic == 0xFFFFFFFF and 0 < count == files < 10000 and count * 2 < size < 2**20 and 24 + size < offset):
+        if not (
+            magic == ARCHIVE_MAGIC
+            and 0 < count == files < FILE_LIMIT
+            and count * 2 < size < 2**20
+            and 24 + size < offset
+        ):
             raise ValueError(f"Not a supported plaintext index: {path.name}")
         table = f.read(size)
     found = set()
@@ -73,40 +86,47 @@ def minimap(stem, terrain, picture, sparse):
         raise ValueError("unreviewed terrain/minimap pair")
 
 
-def selector(
-    mod, game, *, crossing=False, solo=False, wood=None, integration=False, sparse=None, pair=False, front=False
-):
-    if not __debug__:
-        raise RuntimeError("Assertions must be enabled")
-    flag = {"V2_WAIST_00": (187, 421), "V2_BOURLON_01": (186, 500)}
-    if pair:
-        assert not any((solo, wood, crossing, integration)) and sparse is None
-    if wood is not None:
-        assert wood in flag and solo and not crossing and type(sparse) is bool
-    else:
-        assert sparse is None and (crossing or not solo)
-    count = 1 if solo else 2 + crossing
+@dataclass(frozen=True, slots=True, kw_only=True)
+class Selection:
+    crossing: bool = False
+    solo: bool = False
+    wood: str | None = None
+    integration: bool = False
+    sparse: bool | None = None
+    pair: bool = False
+    front: bool = False
+
+
+def validate_card(mod, game, mode: Selection, count):
     sample = game / "SampleMods/SkirmishTestMap"
     assert card(sample) == card(mod) == ("JPEG", "RGB", (600, 429), False)
     meta = ET.parse(mod / "TheGreatWar_Mod.xml").getroot()
     assert meta.tag == "GreatWarMods" and len(meta) == 1
     role = "ModInfo/ModTypeText"
-    if front:
-        assert pair and meta.findtext(role) == "TEXT_MOD_MANAGER_MOD_TYPE_GENERAL"
+    if mode.front:
+        assert mode.pair and meta.findtext(role) == "TEXT_MOD_MANAGER_MOD_TYPE_GENERAL"
     else:
         assert meta.findtext(role) == ET.parse(sample / "TheGreatWar_Mod.xml").findtext(role)
-    if integration:
-        assert crossing and not solo and not wood
-    minor = "9" if front else "6" if pair else "5" if integration else ("4" if crossing or wood else "3")
+    if mode.integration:
+        assert mode.crossing and not mode.solo and not mode.wood
+    minor = (
+        "9"
+        if mode.front
+        else "6"
+        if mode.pair
+        else "5"
+        if mode.integration
+        else ("4" if mode.crossing or mode.wood else "3")
+    )
     assert (meta.findtext("ModInfo/VersionHigh"), meta.findtext("ModInfo/VersionLow")) == ("0", minor)
     header, *rows = text(mod / "Data/Text/V2.csv")
     (sample_csv,) = (sample / "Data/Text").glob("*.csv")
-    assert header == text(sample_csv)[0] and len(header) == 23
-    assert all(len(r) == 23 and r[1:3] == ["", ""] and r[3].strip() and len(set(r[3:])) == 1 for r in rows)
+    assert header == text(sample_csv)[0] and len(header) == TEXT_COLUMNS
+    assert all(len(r) == TEXT_COLUMNS and r[1:3] == ["", ""] and r[3].strip() and len(set(r[3:])) == 1 for r in rows)
     labels = {row[0]: row[3] for row in rows}
     assert len(rows) == len(labels) == len(set(labels.values())) == 2 * count
     config = ET.parse(mod / "Data/XML/ModConfig.xml").getroot()
-    if front:
+    if mode.front:
         constants = config.find("ModConfig/AdditionalGameConstantsXMLFiles")
         assert constants is not None and len(constants) == 1 and constants.findtext("Entry") == "V2_FrontAge.xml"
         assert (mod / "Data/XML/V2_FrontAge.xml").is_file()
@@ -117,6 +137,45 @@ def selector(
         config[0].remove(constants)
     assert config.tag == "ModConfigs" and len(config) == len(config[0]) == len(config[0][0]) == 1
     assert config.findtext("ModConfig/AdditionalInstancesXMLFiles/Entry") == "V2_Fields.xml"
+    return labels, sample
+
+
+def check_export(i, key, desc, mod, exports):
+    assert i.findtext("LuaMapScriptName") == "lua\\MapScripts\\" + key + ".lua"
+    assert i.findtext("LocationNameTextID") == "TEXT_" + key and desc == "TEXT_" + key + "_DESC"
+    for tag, folder, suffix in [
+        ("MapFileName", "Maps", ".ted"),
+        ("PreviewLoadingTextureName", "Textures/SRGB", ".tga"),
+        ("ServerObjectFileName", "Maps/ServerObjects", "_ALLIED_CTRL.sob"),
+        ("ArtServerObjectFileName", "Maps/ServerObjects", "_SHARED.sob"),
+        ("PassabilityFilePrefix", "Maps/Passability", "_SHARED"),
+    ]:
+        stem = i.findtext(tag)
+        assert stem == key + suffix
+        for ext in (".gpd", ".cpd") if suffix == "_SHARED" else ("",):
+            assert (mod / "Data/Art" / folder / (stem + ext)).is_file()
+    art = mod / "Data/Art"
+    minimap(
+        key,
+        (art / "Maps" / (key + ".ted")).read_bytes(),
+        (art / "Textures/SRGB" / (key + ".tga")).read_bytes(),
+        exports[key],
+    )
+
+
+def selector(mod, game, **kwargs):
+    mode = Selection(**kwargs)
+    if not __debug__:
+        raise RuntimeError("Assertions must be enabled")
+    flag = {"V2_WAIST_00": (187, 421), "V2_BOURLON_01": (186, 500)}
+    if mode.pair:
+        assert not any((mode.solo, mode.wood, mode.crossing, mode.integration)) and mode.sparse is None
+    if mode.wood is not None:
+        assert mode.wood in flag and mode.solo and not mode.crossing and type(mode.sparse) is bool
+    else:
+        assert mode.sparse is None and (mode.crossing or not mode.solo)
+    count = 1 if mode.solo else 2 + mode.crossing
+    labels, sample = validate_card(mod, game, mode, count)
     fields = ET.parse(mod / "Data/XML/V2_Fields.xml").getroot()
     assert fields.tag == "Instances" and len(fields) == count
     (sample_xml,) = (sample / "Data/XML").glob("*_Instances.xml")
@@ -137,13 +196,13 @@ def selector(
     attrs["IsMultiplayerMap"] = {}
     maps = names(game / "Data/MAPS.MEG")
     previews = names(game / "Data/TEXTURES2.MEG")
-    wanted = {} if solo or pair else {"V2_BELLEAU": (187, 421), "V2_CAMBRAI": (186, 500)}
+    wanted = {} if mode.solo or mode.pair else {"V2_BELLEAU": (187, 421), "V2_CAMBRAI": (186, 500)}
     exports = {}
-    if pair or wood:
-        name = wood or "V2_WAIST_00"
+    if mode.pair or mode.wood:
+        name = mode.wood or "V2_WAIST_00"
         wanted[name] = flag[name]
-        exports[name] = True if pair else sparse
-    if pair or crossing:
+        exports[name] = True if mode.pair else mode.sparse
+    if mode.pair or mode.crossing:
         wanted["V2_BELLICOURT_00"] = (197, 381)
         exports["V2_BELLICOURT_00"] = None
     for i in fields:
@@ -164,26 +223,7 @@ def selector(
         desc = i.findtext("LocationDescriptionTextID")
         assert i.findtext("RandomLoadingTextIDs/Entry") == desc and labels.pop(desc)
         if key in exports:
-            assert i.findtext("LuaMapScriptName") == "lua\\MapScripts\\" + key + ".lua"
-            assert i.findtext("LocationNameTextID") == "TEXT_" + key and desc == "TEXT_" + key + "_DESC"
-            for tag, folder, suffix in [
-                ("MapFileName", "Maps", ".ted"),
-                ("PreviewLoadingTextureName", "Textures/SRGB", ".tga"),
-                ("ServerObjectFileName", "Maps/ServerObjects", "_ALLIED_CTRL.sob"),
-                ("ArtServerObjectFileName", "Maps/ServerObjects", "_SHARED.sob"),
-                ("PassabilityFilePrefix", "Maps/Passability", "_SHARED"),
-            ]:
-                stem = i.findtext(tag)
-                assert stem == key + suffix
-                for ext in (".gpd", ".cpd") if suffix == "_SHARED" else ("",):
-                    assert (mod / "Data/Art" / folder / (stem + ext)).is_file()
-            art = mod / "Data/Art"
-            minimap(
-                key,
-                (art / "Maps" / (key + ".ted")).read_bytes(),
-                (art / "Textures/SRGB" / (key + ".tga")).read_bytes(),
-                exports[key],
-            )
+            check_export(i, key, desc, mod, exports)
             continue
         assert "DATA\\ART\\MAPS\\" + i.findtext("MapFileName").upper() in maps
         preview = Path(i.findtext("PreviewLoadingTextureName")).with_suffix(".dds")
@@ -194,10 +234,10 @@ def selector(
 
 def main(argv=None, *, xml=Path("work/game/ModTools/src/xml")):
     """Print an offline campaign forecast or report invalid inputs as CLI errors."""
-    import argparse
-    from datetime import date
-    from tools.twwf.validation import SEATS
-    from tools.twwf.variant import Visit, forecast
+
+    # Also imported as top-level selector by the standalone preview builder.
+    seats = import_module("tools.twwf.validation").SEATS
+    variant = import_module("tools.twwf.variant")
 
     def number(value):
         """Parse a nonnegative decimal CLI argument."""
@@ -210,7 +250,7 @@ def main(argv=None, *, xml=Path("work/game/ModTools/src/xml")):
     )
     parser.add_argument("origin", type=number)
     parser.add_argument("target", type=number)
-    parser.add_argument("owner", choices=SEATS, help="attacking origin owner; target opposite")
+    parser.add_argument("owner", choices=seats, help="attacking origin owner; target opposite")
     parser.add_argument("month", metavar="YYYY-MM")
     parser.add_argument("prior", type=number, help="earlier battles on this front")
     parser.add_argument("--age", type=number, help="observed front age instead of assumed elapsed months")
@@ -221,8 +261,8 @@ def main(argv=None, *, xml=Path("work/game/ModTools/src/xml")):
         month = date.fromisoformat(args.month + "-01")
         if month.isoformat()[:-3] != args.month:
             raise ValueError("expected YYYY-MM")
-        visit = Visit(args.origin, args.target, args.owner, month, args.prior, args.age, args.family)
-        result = forecast(xml, visit, args.multiplier)
+        visit = variant.Visit(args.origin, args.target, args.owner, month, args.prior, args.age, args.family)
+        result = variant.forecast(xml, visit, args.multiplier)
     except (ValueError, OSError, ET.ParseError) as error:
         parser.error(str(error))
 

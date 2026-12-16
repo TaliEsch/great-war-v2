@@ -1,12 +1,14 @@
+import codecs
 import re
-import unittest
-from unittest.mock import patch
-from zipfile import ZipFile
-from tools.twwf import package
-from tools.twwf.package import compare, compose, FIELDS, CSV, META, rows, stage
-from pathlib import Path
 import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
 from xml.etree import ElementTree as ET
+from zipfile import ZIP_DEFLATED, ZIP_STORED, ZipFile
+
+from tools.twwf import package
+from tools.twwf.package import CSV, FIELDS, META, compare, compose, rows, stage
 
 
 def sample(names):
@@ -20,6 +22,21 @@ def sample(names):
 
 
 class MergeTest(unittest.TestCase):
+    def test_english_fallback_table(self):
+        text = {"TEXT_Z": 'Crête, "north"', "TEXT_A": "Bridge"}
+        encoded = package.english_table(text)
+        self.assertTrue(encoded.startswith(codecs.BOM_UTF16))
+        header, row_z, row_a = rows({CSV: encoded})
+        self.assertEqual(len(header), 23)
+        self.assertEqual(
+            ",".join(header),
+            "TEXT ID,AUDIO TAG,CHARACTER,ENGLISH,UNITED_KINGDOM,GERMAN,FRENCH,SPANISH,ITALIAN,JAPANESE,"
+            "KOREAN,CHINESE,RUSSIAN,POLISH,THAI,CZECH,TURKISH,PORTUGUESE,HUNGARIAN,DUTCH_NL,ARABIC,"
+            "ROMANIAN,CHINESE_TAIWAN",
+        )
+        self.assertEqual(row_z, ["TEXT_Z", "", "", *([text["TEXT_Z"]] * 20)])
+        self.assertEqual(row_a, ["TEXT_A", "", "", *([text["TEXT_A"]] * 20)])
+
     def test_preserve_cards(self):
         first, second, all_three = sample("AB"), sample("C"), sample("ABC")
         compare(all_three, first, second)
@@ -190,6 +207,7 @@ class ScratchArchive(unittest.TestCase):
         setting.start()
         self.addCleanup(setting.stop)
         self.files = sample("A")
+        self.files["Data/Art/fixture.tga"] = b"image"
         self.files[FIELDS] = (
             b'<Instances><Instance Name="A"><IsMultiplayerMap>false</IsMultiplayerMap>'
             b"<MapFileName>A.ted</MapFileName></Instance></Instances>"
@@ -217,6 +235,11 @@ class ArchiveTest(ScratchArchive):
         pin = package.archive_check(
             self.members, out, "a.zip", lambda root: self.assertEqual(package.readback(root), self.files)
         )
+        with ZipFile(out / "a.zip") as archive:
+            self.assertEqual(archive.getinfo("V2/Data/Art/fixture.tga").compress_type, ZIP_DEFLATED)
+            self.assertEqual(archive.getinfo("INSTALL.md").compress_type, ZIP_STORED)
+            for item in archive.infolist():
+                self.assertEqual(item.external_attr, 0o100600 << 16, item.filename)
         self.assertEqual(package.original(pin, stem="A"), self.files)
         with self.assertRaises(ValueError):
             package.original(pin, stem="B")

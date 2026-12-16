@@ -1,12 +1,42 @@
 """Reviewed editor inputs, explicit work roots and authenticated field handoffs."""
 
-from dataclasses import dataclass
 import hashlib
 import json
 import os
-from pathlib import Path
 import re
 import stat
+from contextlib import contextmanager
+from dataclasses import dataclass
+from importlib import import_module
+from pathlib import Path
+
+from .thermal import allowed
+
+SECTOR_COUNT = 8
+VIEW_COUNT = 4
+TALL_SIZE = 1600
+SHORT_HEIGHT = 1050
+SCALE_LIMIT = 0.05
+MIN_WIDTH = 900
+PALETTE_SIZE = 8
+STROKE_LEFT = 530
+STROKE_TOP = 160
+STROKE_BOTTOM = 1500
+SEAL_LEFT = 101
+SEAL_RIGHT = 413
+SEAL_TOP = 369
+SEAL_BOTTOM = 754
+CONTROL_COLUMNS = 3
+CONTROL_ROWS = 4
+SEAL_WIDTH = 284
+SEAL_HEIGHT = 3
+PIN_FIELDS = 2
+FIELD_FILES = 7
+RASTER_COLS = 683
+RASTER_ROWS = 838
+HEIGHT_TOLERANCE = 0.02
+PLACEMENT_COUNT = 30
+
 
 ROOT = Path(__file__).resolve().parents[2]
 CONFIG = ROOT / "maps/editor.json"
@@ -36,7 +66,7 @@ def handoffs(doc):
     require(entries.keys() == {"sealed", "sparse"}, "unknown input policy")
     sectors = doc["sectors"]
     require(
-        len(sectors) == len(set(sectors.values())) == 8
+        len(sectors) == len(set(sectors.values())) == SECTOR_COUNT
         and all(
             re.fullmatch("[A-Z]", key) and re.fullmatch("(Allied|German)_(0[123]|Home)", value)
             for key, value in sectors.items()
@@ -78,7 +108,7 @@ def handoffs(doc):
     for size, pin in companions.values():
         record(size, pin)
     views = entries["sparse"]["views"]
-    require(len(views) == len(set(views)) == 4 and all(re.fullmatch("[a-z]+", v) for v in views), "bad views")
+    require(len(views) == len(set(views)) == VIEW_COUNT and all(re.fullmatch("[a-z]+", v) for v in views), "bad views")
     return policies
 
 
@@ -86,42 +116,48 @@ def configuration(doc):
     """Validate the calibrated Xvfb layout and finite bind policies before use."""
     width, short, tall = doc["display"]
     require(
-        numbers(doc["display"], 3, 4097) and short < tall and width == tall == 1600 and short == 1050,
+        numbers(doc["display"], 3, 4097) and short < tall and width == tall == TALL_SIZE and short == SHORT_HEIGHT,
         "uncalibrated display",
     )
     require(numbers(doc["world"], 2, 100000) and doc["world"] == [27320, 33520], "world dimensions")
     for name, shape in [("movement", (312, 385)), ("territory", (306, 377))]:
-        l, t, r, b = doc[name]
-        require(numbers(doc[name], 4, width) and (r - l, b - t) == shape, "panel")
+        left, t, r, b = doc[name]
+        require(numbers(doc[name], 4, width) and (r - left, b - t) == shape, "panel")
     x, y, k = doc["camera"]
     require(
-        numbers([x, y], 2, width) and 0 < k < 0.05 and numbers(doc["widths"], 3, width) and min(doc["widths"]) > 900,
+        numbers([x, y], 2, width)
+        and 0 < k < SCALE_LIMIT
+        and numbers(doc["widths"], 3, width)
+        and min(doc["widths"]) > MIN_WIDTH,
         "camera",
     )
     palette = doc["palette"]
     require(
-        all(numbers(c, 3, 256) for c in palette) and len(set(map(tuple, palette))) == len(palette) == 8,
+        all(numbers(c, 3, 256) for c in palette) and len(set(map(tuple, palette))) == len(palette) == PALETTE_SIZE,
         "bad territory palette",
     )
     for name in ("seam", "rectangle"):
-        l, t, r, b = doc[name]
-        require(numbers(doc[name], 4, width) and 530 < l < r and 160 < t < b < 1500, "unsafe stroke")
+        left, t, r, b = doc[name]
+        require(
+            numbers(doc[name], 4, width) and STROKE_LEFT < left < r and STROKE_TOP < t < b < STROKE_BOTTOM,
+            "unsafe stroke",
+        )
     controls = doc["controls"]
-    l, t, r, b = controls["seal"]
+    left, t, r, b = controls["seal"]
     require(
         numbers(controls["seal"], 4, width)
-        and 101 <= l < r <= 413
-        and 369 <= t < b <= 754
+        and SEAL_LEFT <= left < r <= SEAL_RIGHT
+        and SEAL_TOP <= t < b <= SEAL_BOTTOM
         and numbers(controls["columns"], 3, width)
-        and len(set(controls["columns"])) == 3
-        and len(controls["rows"]) == 4
+        and len(set(controls["columns"])) == CONTROL_COLUMNS
+        and len(controls["rows"]) == CONTROL_ROWS
         and all(numbers([i], 1, tall) and c in ("b", "g", "m") for i, c in controls["rows"]),
         "bad controls",
     )
     require(
-        r - l == 284
-        and b - t == 3
-        and len({y for y, c in controls["rows"]}) == 4
+        r - left == SEAL_WIDTH
+        and b - t == SEAL_HEIGHT
+        and len({y for y, c in controls["rows"]}) == CONTROL_ROWS
         and [c for y, c in controls["rows"]] == ["g", "b", "g", "m"],
         "incomplete seal controls",
     )
@@ -160,7 +196,7 @@ def configuration(doc):
         )
         require(
             set(row) <= {"mode", "sha256", "visual", "source", "terrain", "paint", "layer", "steps"}
-            and ("visual" not in row or mode == "crossing" and row["visual"] in ("object", "terrain"))
+            and ("visual" not in row or (mode == "crossing" and row["visual"] in ("object", "terrain")))
             and ("source" in row) == (mode == "portal")
             and row.get("source", "") in ("", "BASE", "SHARED"),
             "incorrect recipe options",
@@ -194,7 +230,9 @@ def configuration(doc):
             )
             for ext in ("cpd", "gpd"):
                 pair = layer[ext]
-                require(isinstance(pair, list) and len(pair) == 2 and isinstance(pair[1], str), "bad layer pin")
+                require(
+                    isinstance(pair, list) and len(pair) == PIN_FIELDS and isinstance(pair[1], str), "bad layer pin"
+                )
                 record(*pair)
         for key in ("sha256", "terrain", "paint"):
             if key == "sha256" or key in row:
@@ -266,7 +304,10 @@ def read_only(recipe, text=None):
     if not timing or recipe != recipe_path(field, recipe.stem):
         raise ValueError("not a read-only check")
     text = recipe.read_text() if text is None else text
-    original = f"wait 7\nexpect terrain {MODEL['files'][field]}.ted - <no server object file>\nclick 22 37\nwait 1\nclick 111 156\nwait 2\nexpect object Open\n"
+    original = (
+        f"wait 7\nexpect terrain {MODEL['files'][field]}.ted - <no server object file>\n"
+        "click 22 37\nwait 1\nclick 111 156\nwait 2\nexpect object Open\n"
+    )
     if text.count(original) != 1:
         raise ValueError("unknown object menu sequence")
     if timing == "terrain":
@@ -291,12 +332,9 @@ def recipe(name, version=None):
     row = MODEL["recipes"][name]
     mode = row["mode"]
     require(
-        version is None
-        and mode != "inspection"
-        or version == "sealed"
-        and mode == "sealed"
-        or version == "visual"
-        and (row.get("visual") or mode == "inspection"),
+        (version is None and mode != "inspection")
+        or (version == "sealed" and mode == "sealed")
+        or (version == "visual" and (row.get("visual") or mode == "inspection")),
         "incorrect overlay",
     )
     path = recipe_path(owner, step)
@@ -413,7 +451,7 @@ def territory_rows(stem, root):
         len(entries) == len(root.findall(".//" + labels)) == len(root.findall(".//" + bits)) == len(expected),
         "wrong territory count",
     )
-    for i, (key, row) in enumerate(zip(expected, entries), 20):
+    for i, (key, row) in enumerate(zip(expected, entries, strict=False), 20):
         names = row.findall(labels + "/*")
         slots = row.findall('Chunk[@Name="TERRAIN_REGION_INSTANCE_VARIABLES_CHUNK"]/' + bits + "/*")
         require(
@@ -426,18 +464,19 @@ def territory_rows(stem, root):
         )
 
 
+# Native parsers, host staging and image verification are not driver dependencies.
 def inspect(stem, files):
     """Read actual editor object lists, not a generated JSON reconstruction."""
-    from tools.maps.skirmish import inspect as roles, parse_sob
+    skirmish = import_module("tools.maps.skirmish")
 
     def pair(layer):
         """Parse an authenticated layer by its exact native relative path."""
         key = f"Data/Art/Maps/ServerObjects/{stem}_{layer}.sob"
-        return parse_sob(Path(key), files[key])
+        return skirmish.parse_sob(Path(key), files[key])
 
     shared = pair("SHARED")
     territory_rows(stem, shared[0])
-    return roles(stem, pair("ALLIED_CTRL"), shared)
+    return skirmish.inspect(stem, pair("ALLIED_CTRL"), shared)
 
 
 def checkpoint(folder, archive=None):
@@ -495,13 +534,31 @@ def waist_field(work, maps):
             names.add(target.name)
             p = maps / target.name
         verify_file(p, row["bytes"], row["sha256"])
-    require(len(names) == 7 and names == {p.name for p in maps.iterdir()}, "wrong field directory")
+    require(len(names) == FIELD_FILES and names == {p.name for p in maps.iterdir()}, "wrong field directory")
+
+
+@contextmanager
+def directory(path):
+    """Open the absolute path one component at a time, refusing links even in ancestors."""
+    raw = os.fspath(path)
+    require(
+        raw.startswith("/") and all(part not in ("", ".", "..") for part in raw.split("/")[1:]),
+        "use a canonical absolute directory, no aliases",
+    )
+    flags = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
+    fd = os.open("/", flags)
+    try:
+        for part in Path(raw).parts[1:]:
+            child = os.open(part, flags, dir_fd=fd)
+            os.close(fd)
+            fd = child
+        yield fd
+    finally:
+        os.close(fd)
 
 
 def copy(source, destination, *, root=None):
     """Create an independent file below a trusted private parent, without following links."""
-    from tools.bellicourt.stage import directory
-
     private(source, False)
     base = root if root is not None else destination.parent
     private(base)
@@ -512,11 +569,14 @@ def copy(source, destination, *, root=None):
         base.mkdir(mode=0o700, exist_ok=True)
         private(base)
     flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW
-    with directory(base) as dest, directory(source.parent) as src:
-        with os.fdopen(os.open(source.name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=src), "rb") as inp:
-            require(os.path.samestat(os.fstat(inp.fileno()), source.lstat()), "changed copy source")
-            with os.fdopen(os.open(destination.name, flags, 0o600, dir_fd=dest), "wb") as out:
-                out.write(inp.read())
+    with (
+        directory(base) as dest,
+        directory(source.parent) as src,
+        os.fdopen(os.open(source.name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=src), "rb") as inp,
+    ):
+        require(os.path.samestat(os.fstat(inp.fileno()), source.lstat()), "changed copy source")
+        with os.fdopen(os.open(destination.name, flags, 0o600, dir_fd=dest), "wb") as out:
+            out.write(inp.read())
 
 
 def sealed(work, create=False):
@@ -546,7 +606,6 @@ def display(steps):
 
 def temperatures(lines):
     """Reject an absent, malformed or unsafe sample in the editor console trace."""
-    from .thermal import allowed
 
     samples = []
     for line in lines:
@@ -560,7 +619,7 @@ def temperatures(lines):
 
 def evidence(work, tag, step=None):
     """Reconcile a sparse or authored run against its exact steps, views and inputs."""
-    from PIL import Image
+    pil_image = import_module("PIL.Image")
 
     def local(path, folder=False):
         """Check strict W20 ownership and permissions."""
@@ -611,7 +670,7 @@ def evidence(work, tag, step=None):
             in tree.read_text(),
             "window " + a[0],
         )
-        with Image.open(image) as im:
+        with pil_image.open(image) as im:
             require(im.size == screen and im.mode == "RGB" and im.format == "PNG", "wrong display")
             im.verify()
     for p in run.iterdir():
@@ -629,7 +688,7 @@ def evidence(work, tag, step=None):
 
 def heights(work, raster, design):
     """Check each saved anchor, attachment and height versus design and export."""
-    from tools.maps.skirmish import parse_sob
+    parse_sob = import_module("tools.maps.skirmish").parse_sob
 
     ground, actual, pixel, errors = raster
     files = {str(p.relative_to(work / "checkpoint")): p.read_bytes() for p in (work / "checkpoint/Data").rglob("*.sob")}
@@ -648,9 +707,9 @@ def heights(work, raster, design):
                 if row["parent"]:
                     require(by_id[row["parent"]]["xyz"][:2] == [x + 75, y + 75], "flag drift")
             c, r = pixel(x, y)
-            require(0 <= c < 683 and 0 <= r < 838, "off grid")
+            require(0 <= c < RASTER_COLS and 0 <= r < RASTER_ROWS, "off grid")
             dz = float(abs(z - ground[r, c]))
-            require(dz < 0.02, "saved height drift " + row["name"])
+            require(dz < HEIGHT_TOLERANCE, "saved height drift " + row["name"])
             table.append(
                 dict(
                     id=row["id"],
@@ -661,7 +720,7 @@ def heights(work, raster, design):
                     export_error=float(abs(z - actual[r, c])),
                 )
             )
-    require(not anchors and len(table) == 30, "incomplete placements")
+    require(not anchors and len(table) == PLACEMENT_COUNT, "incomplete placements")
     return dict(
         pixel_count=ground.size,
         byte_mae=errors[0],
@@ -817,7 +876,7 @@ def objects(root):
 
 def inventory(path, roles, regions, *, control, lattice):
     """Verify native anchors, factions, attachment offsets and lattice against design."""
-    from tools.maps.editor import parse_sob
+    parse_sob = import_module("tools.maps.editor").parse_sob
 
     root, data = parse_sob(path, path.read_bytes())
     require(
@@ -894,9 +953,9 @@ def readback(work, field, tag, step, *, verify_images=False):
             _, name, title = line.split(" ", 2)
             require(re.fullmatch("[a-zA-Z0-9_-]+", name) and title in file(name + ".txt").read_text(), line)
             if verify_images:
-                from PIL import Image
+                pil_image = import_module("PIL.Image")
 
-                with Image.open(file(name + ".png")) as screenshot:
+                with pil_image.open(file(name + ".png")) as screenshot:
                     require(screenshot.size == display(script.decode("ascii")), "wrong display")
                     screenshot.verify()
     return run

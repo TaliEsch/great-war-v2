@@ -1,6 +1,7 @@
 import unittest
 
 from tools.editor.field_sheet import pairs, project
+from tools.twwf.tests import registered
 
 
 class ReferenceSheet(unittest.TestCase):
@@ -9,10 +10,10 @@ class ReferenceSheet(unittest.TestCase):
         for y in [8420, -1180, -9180]:
             for variant, cy, angle in [(1, y - 800, 329.055), (2, y + 800, 30.945)]:
                 rows.append(
-                    '    {ObjectType="FIRING_TRENCH_BASIC_0%d", Position={X=-4780, Y=%d}, Facing=%s},'
-                    % (variant, cy, angle)
+                    f'    {{ObjectType="FIRING_TRENCH_BASIC_0{variant:d}", '
+                    f"Position={{X=-4780, Y={cy:d}}}, Facing={angle!s}}},"
                 )
-        self.text = "\n".join(rows + ["}"])
+        self.text = "\n".join([*rows, "}"])
 
     def test_north_up_full_frame(self):
         self.assertEqual(project(-13660, 16760), (43, 130))
@@ -32,3 +33,6 @@ class ReferenceSheet(unittest.TestCase):
         ]:
             with self.assertRaises(ValueError):
                 pairs(bad, True)
+
+
+load_tests = registered(ReferenceSheet)

@@ -3,11 +3,16 @@
 import argparse
 import json
 
-from tools.woodland.access import graph, touches
-from tools.maps.topology import shortest, validate
-from tools.woodland.terrain import decode, encode, surface
-from .seed import CTRL, D, MAPS, ROLES, SHARED, TITLE, WORK, require
 from tools.editor.survey import editor, read_sob
+from tools.maps.topology import shortest, validate
+from tools.woodland.access import graph, touches
+from tools.woodland.terrain import decode, encode, surface
+
+from .seed import CTRL, MAPS, ROLES, SHARED, TITLE, WORK, D, require
+
+ANCHOR_COUNT = 16
+REAR_LINE = 13600
+
 
 CASES = {
     "opening": {},
@@ -30,7 +35,7 @@ def layers(docs, case):
     opts = CASES[case]
     by_name = {o["name"]: o for d in docs for o in d["objects"] if o["type"] != "SPAWNER"}
     require(
-        len(by_name) == 16
+        len(by_name) == ANCHOR_COUNT
         and all(by_name[k]["xyz"][:2] == list(xy) for roles in ROLES.values() for k, xy in roles.items()),
         "object drift",
     )
@@ -39,7 +44,8 @@ def layers(docs, case):
         name=f"{TITLE} {case}",
         units="game",
         files={d["file"]: d["sha256"] for d in docs},
-        notes="Planar distances from assumed active markers via unverified stubs; fan adds links to adjacent boundary nodes. "
+        notes="Planar distances from assumed active markers via"
+        " unverified stubs; fan adds links to adjacent boundary nodes. "
         "N up, no movement observations. Cuts close intersecting links, not nodes.",
         inactive={},
     )
@@ -75,7 +81,7 @@ def layers(docs, case):
         if opts.get("fan"):
             # Optimistic stress only. Allow movement along protected strip
             # to the next regular mesh point either side of the exit.
-            axis = 1 if abs(exit_[1]) == 13600 else 0
+            axis = 1 if abs(exit_[1]) == REAR_LINE else 0
             peers = [k for k, pt in xy.items() if pt[axis] == exit_[axis]]
             peers.sort(key=lambda k: xy[k])
             j = peers.index(base)

@@ -2,7 +2,7 @@
 
 import xml.etree.ElementTree as ET
 
-from tools.twwf.package import KITS, META, checksums, payload, compare, digest, original
+from tools.twwf.package import KITS, META, checksums, compare, digest, original, payload
 
 PREVIEW = (
     "preview-advkxu4v/V2-offline-46a7e4db0a81.zip",

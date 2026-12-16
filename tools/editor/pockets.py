@@ -5,23 +5,27 @@ if __name__ == "__main__" and not __package__:
 
     as_module(__file__)
 
-from math import ceil, dist
 import xml.etree.ElementTree as ET
+from itertools import pairwise
+from math import ceil, dist
 
 import numpy as np
-from tools.twwf.screen import panel, MOVE, TERRITORY, GREEN
 
+from tools.editor.bundle import field, patch, require
+from tools.editor.crossing import ROLES, STARTS
 from tools.editor.scenery import reviewed
-from tools.editor.crossing import STARTS, ROLES
-from tools.editor.bundle import patch, field, require
-from tools.maps.fort_grid import SRC, PHASES, BASE, dimensions
+from tools.maps.fort_grid import BASE, PHASES, SRC, dimensions
+from tools.twwf.screen import GREEN, MOVE, TERRITORY, panel
+
+EXPECTED_WIDTH = 960
+
 
 # Half horizontal Basic, then the two possible rising/falling diagonals.
 AXES = ((960, 0), (480, 800), (480, -800))
 
 
 def verify_axes():
-    require(dimensions()[BASE] == 960, "layout change")
+    require(dimensions()[BASE] == EXPECTED_WIDTH, "layout change")
     doc = ET.parse(SRC / "xml/Objects/Prototype_Test/Trench_HQ_Triangle.xml")
     for side in (1, 2):
         (obj,) = doc.findall(f'ObjectTypeClass[@Name="Structure_Faction{side}_HQ_00_Spawn_Object"]')
@@ -55,7 +59,7 @@ def fits(home, clear, start, end):
     def inside(p, r):
         return all(patch(data, *p, r).all() for data in (home, clear))
 
-    midpoint = tuple((a + b) // 2 for a, b in zip(start, end))
+    midpoint = tuple((a + b) // 2 for a, b in zip(start, end, strict=False))
     require((midpoint[0] % 960, midpoint[1] % 1600) in PHASES, "off proposed grid")
     return (
         inside(midpoint, 0),
@@ -93,7 +97,7 @@ def approach(command, magnet, flank):
             "wide" if via else "direct",
             target,
             "closest to centre",
-            round(min(distance(command, a, b) for a, b in zip(path, path[1:]))),
+            round(min(distance(command, a, b) for a, b in pairwise(path))),
         )
 
 

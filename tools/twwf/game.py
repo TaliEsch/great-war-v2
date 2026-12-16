@@ -1,11 +1,14 @@
 """Private ZIP installation only. No runtime, Steam or owner paths."""
 
 import os
-from pathlib import Path
 import stat
 import tempfile
+from pathlib import Path
 
 from . import package
+
+PRIVATE_MODE = 0o700
+
 
 MODS = Path("pfx/drive_c/users/steamuser/Documents/Petroglyph/TheGreatWar/Mods")
 
@@ -21,7 +24,7 @@ def install(pin):
         package.require(
             stat.S_ISDIR(info.st_mode)
             and info.st_uid == os.getuid()
-            and stat.S_IMODE(info.st_mode) == 0o700
+            and stat.S_IMODE(info.st_mode) == PRIVATE_MODE
             and root.resolve() == root
         )
     files = package.original(pin)

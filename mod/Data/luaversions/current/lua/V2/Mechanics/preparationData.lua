@@ -1,4 +1,15 @@
 -- One fixed synthetic decision window. Only the first direction has draft UI.
+---@class V2PlanData
+---@field start integer
+---@field price integer
+---@field floor integer
+---@field max_supply integer
+---@field fee integer
+---@field reduction integer
+---@field control V2PlanEdge
+---@field plans table<string,V2PlanTerms>
+
+---@type V2PlanData
 return {
     start = 19,
     price = 50,

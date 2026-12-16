@@ -7,34 +7,48 @@ if __name__ == "__main__" and not __package__:
 
 import argparse
 import json
-from math import dist
 import os
-from pathlib import Path
 import subprocess
 import sys
 import tempfile
 import xml.etree.ElementTree as ET
+from dataclasses import dataclass
+from math import dist
+from pathlib import Path
 
 import numpy as np
 from PIL import Image
 
-from tools.editor.cross_bundle import inventory, PRIVATE, TITLE, OUTPUT, digest, require
 from tools.editor.bundle import patch, screen
+from tools.editor.cross_bundle import OUTPUT, PRIVATE, TITLE, digest, inventory, require
+from tools.editor.integration import prepare
+from tools.editor.scenery import reviewed
 from tools.editor.smoke_card import artwork
 from tools.editor.verify import ROOT, WORK
-from tools.maps.fort_grid import endpoints, dimensions, PHASES, BASE, SRC
-
 from tools.field_card import register as register_card
+from tools.maps.fort_grid import BASE, PHASES, SRC, dimensions, endpoints
 from tools.package import snapshot
 from tools.selector import selector
-from tools.twwf.package import git, archive_check, checksums, payload as mod_payload, readback, stage as write_tree
+from tools.twwf.package import archive_check, checksums, git, readback
+from tools.twwf.package import payload as mod_payload
+from tools.twwf.package import stage as write_tree
+
+PLOT_GAP = 1250
+CENTRE_GAP = 1500
+LIMIT_X = 11390
+LIMIT_Y = 14490
+COMMAND_GAP = 2800
+RUN_GAP = 800
+END_STEP = 8
+
 
 LUA = "Data/luaversions/current/lua/"
 CONTROL = "V2_BELLICOURT_00_ALLIED_CTRL"
 NAMES = (
     "V2 | Bellicourt: Three approaches",
     "Skirmish. Allies start west with the station. Central Powers hold the village and the southern crossing. "
-    "Only one road spans the cut. Watch your reserves when a point changes hands. The optional layout requests two basic trenches per route.",
+    "Only one road spans the cut. Watch your reserves when a point changes"
+    " hands. The optional layout requests two basic trenches per route.",
 )
 
 
@@ -62,12 +76,12 @@ def layouts(view, depth=False):
     regions = image("regions", (104, 521, 410, 898))
     movement = image("movement", (101, 369, 413, 754))
     west, east = (18, 92, 40), (0, 121, 121)
-    for key, x, advance, colors, variants in [
+    for key, axis_x, advance, colors, variants in [
         ("SOUTH", -4780, 1, [(181, 230, 29), west, west], [(1, 329.05499267578), (2, 30.945068359375)]),
         ("NORTH", 4820, -1, [east, east, (94, 72, 0)], [(5, 210.98901367188), (4, 149.0110168457)]),
     ]:
         rows = ["return {"]
-        pairs = [(i, x, y) for i, y in enumerate((8420, -1180, -9180))]
+        pairs = [(i, axis_x, y) for i, y in enumerate((8420, -1180, -9180))]
         if depth:
             pairs += EXTRA[key]
         command = (-8620, -380) if key == "SOUTH" else (8180, 420)
@@ -78,8 +92,8 @@ def layouts(view, depth=False):
             tip = (x + 480 * advance, y)
             for sign, (number, angle) in zip((-1, 1), variants, strict=True):
                 centre = (x, y + sign * 800)
-                assert min(dist(centre, p) for p in PLOTS) > 1250, centre
-                assert all(dist(centre, c) > 1500 for c in centres), centre
+                assert min(dist(centre, p) for p in PLOTS) > PLOT_GAP, centre
+                assert all(dist(centre, c) > CENTRE_GAP for c in centres), centre
                 centres.append(centre)
                 assert (x % 960, centre[1] % 1600) in PHASES
                 tail = (x - 480 * advance, y + sign * 1600)
@@ -88,13 +102,14 @@ def layouts(view, depth=False):
                 # The exposed end on the eastern deck is near a colour seam.
                 for k in range(9):
                     xy = (tip[0] - advance * 120 * k, y + sign * 200 * k)
-                    assert abs(xy[0]) < 11390 and abs(xy[1]) < 14490 and dist(command, xy) > 2800, xy
-                    assert all(dist(xy, p) > 800 for p in runs), xy
+                    assert abs(xy[0]) < LIMIT_X and abs(xy[1]) < LIMIT_Y and dist(command, xy) > COMMAND_GAP, xy
+                    assert all(dist(xy, p) > RUN_GAP for p in runs), xy
                     points.append(xy)
                     assert (patch(movement, *xy, 2) == (0, 255, 0)).all(), xy
-                    assert (patch(regions, *xy, 0 if k == 8 else 2) == color).all(), xy
+                    assert (patch(regions, *xy, 0 if k == END_STEP else 2) == color).all(), xy
                 rows.append(
-                    '    {ObjectType="%s_0%d", Position={X=%d, Y=%d}, Facing=%s},' % (BASE, number, *centre, angle)
+                    f'    {{ObjectType="{BASE}_0{number:d}", '
+                    f"Position={{X={centre[0]:d}, Y={centre[1]:d}}}, Facing={angle!s}}},"
                 )
             # Keep a physical break between adjacent pairs, not between joined halves.
             runs.extend(points)
@@ -119,8 +134,6 @@ def register(files, depth=False, solo=False):
 
 
 def autumn_field(files, depth):
-    from tools.editor.scenery import reviewed
-
     inventory, view = reviewed()
     updated = files.copy()
     for row in inventory:
@@ -153,15 +166,7 @@ def verify_repaint(control, updated):
     )
 
 
-def stage(depth=False, solo=False, archive=False, autumn=False, observe=False, integration=False):
-    if integration and (solo or depth or archive or autumn or observe):
-        raise ValueError("integration requires the ordinary three-card control only")
-    if observe and (not solo or archive or autumn or depth):
-        raise ValueError("observe requires the single six-piece control only, never archive")
-    if autumn and (archive or not solo):
-        raise ValueError("autumn needs --solo, no archive")
-    if archive and (not solo or depth):
-        raise ValueError("only the single six-piece field has an archive guide")
+def reviewed_files():
     os.umask(0o077)
     require(__debug__ and PRIVATE.resolve() == PRIVATE and not PRIVATE.stat().st_mode & 0o077, "private root")
     require(
@@ -179,12 +184,36 @@ def stage(depth=False, solo=False, archive=False, autumn=False, observe=False, i
         data = Path(item["source"]).read_bytes()
         assert digest(data) == item["sha256"]
         files[item["target"]] = data
-    register(files, depth, solo)
-    files.update(layouts(view, depth))
+    return rev, files, view
+
+
+@dataclass(frozen=True, slots=True)
+class StageModes:
+    depth: bool = False
+    solo: bool = False
+    archive: bool = False
+    autumn: bool = False
+    observe: bool = False
+    integration: bool = False
+
+
+def stage(*args, **kwargs):
+    mode = StageModes(*args, **kwargs)
+    if mode.integration and (mode.solo or mode.depth or mode.archive or mode.autumn or mode.observe):
+        raise ValueError("integration requires the ordinary three-card control only")
+    if mode.observe and (not mode.solo or mode.archive or mode.autumn or mode.depth):
+        raise ValueError("observe requires the single six-piece control only, never archive")
+    if mode.autumn and (mode.archive or not mode.solo):
+        raise ValueError("autumn needs --solo, no archive")
+    if mode.archive and (not mode.solo or mode.depth):
+        raise ValueError("only the single six-piece field has an archive guide")
+    rev, files, view = reviewed_files()
+    register(files, mode.depth, mode.solo)
+    files.update(layouts(view, mode.depth))
     files[LUA + "MapScripts/" + TITLE + ".lua"] = Path(__file__).with_name(TITLE + ".lua").read_bytes()
-    assert len(files) == (18 if solo else 21)
-    prefix = ("solo-" if solo else "") + ("depth-" if depth else "smoke-")
-    if observe:
+    assert len(files) == (18 if mode.solo else 21)
+    prefix = ("solo-" if mode.solo else "") + ("depth-" if mode.depth else "smoke-")
+    if mode.observe:
         # Keep the private probe out of the released descriptor and all other roots.
         control = checksums(mod_payload(files))
         require(
@@ -193,12 +222,10 @@ def stage(depth=False, solo=False, archive=False, autumn=False, observe=False, i
         )
         files[LUA + "MapScripts/" + TITLE + ".lua"] += Path(__file__).with_name("check_start.lua").read_bytes()
         prefix = "observe-" + prefix
-    if autumn:
-        files = autumn_field(files, depth)
+    if mode.autumn:
+        files = autumn_field(files, mode.depth)
         prefix = "autumn-" + prefix
-    if integration:
-        from tools.editor.integration import prepare
-
+    if mode.integration:
         prepare(files)
         prefix = "integration-"
     out = Path(tempfile.mkdtemp(prefix=prefix, dir=PRIVATE))
@@ -206,22 +233,22 @@ def stage(depth=False, solo=False, archive=False, autumn=False, observe=False, i
     print("private stage:", folder, flush=True)
 
     def validate(folder):
-        selector(folder, WORK / "game", crossing=True, solo=solo, integration=integration)
+        selector(folder, WORK / "game", crossing=True, solo=mode.solo, integration=mode.integration)
         subprocess.run(
-            [sys.executable, "-B", "tools/lua/check.py", "--mod-root", folder, "--solo" if solo else "--crossing"],
+            [sys.executable, "-B", "tools/lua/check.py", "--mod-root", folder, "--solo" if mode.solo else "--crossing"],
             cwd=ROOT,
             check=True,
         )
 
-    if archive or integration:
+    if mode.archive or mode.integration:
         payload = mod_payload(files)
-        if not integration:
+        if not mode.integration:
             require(
                 digest(checksums(payload)) == "7af891528c434be6e270305318b87508eaf86e0cb0837aead00368dc4f8031ef",
                 "not the reviewed 18-file field",
             )
-        name = "Integration" if integration else "Bellicourt"
-        guide = "INTEGRATION" if integration else "BELLICOURT"
+        name = "Integration" if mode.integration else "Bellicourt"
+        guide = "INTEGRATION" if mode.integration else "BELLICOURT"
         payload["INSTALL.md"] = git("show", rev + ":docs/" + guide + ".md")
         payload["REVISION.txt"] = (rev + "\n").encode("ascii")
         payload["SHA256SUMS"] = checksums(payload)

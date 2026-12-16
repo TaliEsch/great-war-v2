@@ -1,6 +1,8 @@
-from pathlib import Path
 import unittest
+from pathlib import Path
 from unittest.mock import patch
+
+from tools.twwf.tests import registered
 
 from . import deploy as start
 from .rehearse import duty
@@ -10,7 +12,7 @@ class Plans(unittest.TestCase):
     def test_works(self):
         for stem in start.RUNS:
             samples = []
-            files = start.scripts(stem, lambda wing, p: samples.append((wing, p)))
+            files = start.scripts(stem, lambda wing, p, samples=samples: samples.append((wing, p)))
             self.assertEqual(len(files), 5)
             for wing in "ABXY":
                 self.assertEqual(sum(w == wing for w, _ in samples), 68)
@@ -59,3 +61,6 @@ class Plans(unittest.TestCase):
 
         with self.assertRaisesRegex(ValueError, "no colour"):
             start.scripts(start.BOURLON, check)
+
+
+load_tests = registered(Plans)

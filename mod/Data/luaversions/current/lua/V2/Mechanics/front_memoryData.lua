@@ -1,4 +1,14 @@
 -- Ordered source/destination pairs, not a list of independently swappable region IDs.
+---@class V2MemoryData
+---@field region_cause string
+---@field effect string
+---@field receipt boolean
+---@field order string[]
+---@field regions table<string,integer>
+---@field edges table<string,boolean>
+---@field thresholds table<string,integer>
+
+---@type V2MemoryData
 local data = {
     region_cause = 'destroyed',
     effect = 'V2_front_memory_BrokenApproaches',

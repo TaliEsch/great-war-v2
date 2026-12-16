@@ -7,7 +7,7 @@ local function run(mode)
         return mode == 'other' and 'OTHER' or 'V2_BELLICOURT_PROBE'
     end
     function api.Register_Global_Signal(name, callback)
-        assert(name == 'GamePhaseStarted' and not events[name])
+        assert(name == 'GamePhaseStarted' and not events[name], 'unexpected phase registration')
         if mode == 'failed' then
             return nil
         end
@@ -25,6 +25,15 @@ local function run(mode)
         local function add(name, x, y, faction, team)
             objects[#objects + 1] =
                 { kind = kind:lower(), name = name, x = x, y = y, faction = faction, team = team }
+        end
+        local function magnets()
+            for i = 0, 9 do
+                local ys = { 11760, 8600, 400, -9220, -12300 }
+                add(kind .. '_00' .. i, i < 5 and -11920 or 11920, ys[i % 5 + 1], 'Environment')
+            end
+            if mode == 'partial' then
+                objects[1].name = 'bad\nvalue'
+            end
         end
         if kind == 'MARKER_PLAYER_START' then
             add(kind .. '_000', 8660, -380)
@@ -48,13 +57,7 @@ local function run(mode)
             end
             add(kind .. '_000', 0, -9220, 'Faction2', 0)
         elseif kind == 'REINFORCEMENT_SPAWN_POINT_MAGNET_OBJECT' then
-            for i = 0, 9 do
-                local ys = { 11760, 8600, 400, -9220, -12300 }
-                add(kind .. '_00' .. i, i < 5 and -11920 or 11920, ys[i % 5 + 1], 'Environment')
-            end
-            if mode == 'partial' then
-                objects[1].name = 'bad\nvalue'
-            end
+            magnets()
         else
             error('unexpected collection')
         end
@@ -82,11 +85,11 @@ local function run(mode)
         return o.y
     end
     function api.Get_Terrain_Region_Bits_At_Location(x, y)
-        assert(x and y)
+        assert(x and y, 'missing terrain coordinate')
         return 8
     end
     function api.Get_Capture_Point_Owning_Team(o)
-        return assert(o.team)
+        return assert(o.team, 'missing claim team')
     end
     function api.Get_Object_Owner_Player(o)
         return o.faction
@@ -97,7 +100,7 @@ local function run(mode)
     local env = {
         PG = { IsLoad = mode == 'load' },
         PG_Import = function(lib)
-            assert(lib == 'Libs.PGGame')
+            assert(lib == 'Libs.PGGame', 'unexpected import')
             return api
         end,
         print = function(row)
@@ -114,22 +117,25 @@ local function run(mode)
     env.Main()
     local signal = events.GamePhaseStarted
     if mode == 'load' or mode == 'other' or mode == 'failed' then
-        assert(not signal and #trace == (mode == 'load' and 0 or 1))
+        assert(not signal and #trace == (mode == 'load' and 0 or 1), 'unexpected trace on refusal')
         return
     end
     signal(nil)
     signal({ PhaseName = 'UNRELATED' })
-    assert(#trace == 1 and queries == 0)
+    assert(#trace == 1 and queries == 0, 'premature query')
     for _, name in ipairs({ 'PRE_BATTLE_INIT', 'PRE_BATTLE', 'BATTLE' }) do
-        for i = 1, 3 do
+        for _ = 1, 3 do
             signal({ PhaseName = 'GAME_PHASE_TACTICAL_' .. name })
         end
     end
-    assert(queries == 21)
+    assert(queries == 21, 'expected seven queries per phase')
     local function count(s, n)
         local matches = 0
         for _, row in ipairs(trace) do
-            assert(not row:find('\n') and row:find('[V2_BELLICOURT_PROBE] ', 1, true) == 1)
+            assert(
+                not row:find('\n') and row:find('[V2_BELLICOURT_PROBE] ', 1, true) == 1,
+                'invalid probe trace'
+            )
             if row:find(s, 1, true) then
                 matches = matches + 1
             end
@@ -138,7 +144,7 @@ local function run(mode)
     end
     count('phase=GAME_PHASE_TACTICAL_', 3)
     if mode == 'empty' then
-        assert(#trace == 25)
+        assert(#trace == 25, 'empty trace count')
         count(' missing=', 21)
         count(' missing=10', 3)
     elseif mode == 'partial' then
@@ -149,7 +155,7 @@ local function run(mode)
         count('private error', 0)
         count('UNEXPECTED', 0)
     else
-        assert(#trace == 55)
+        assert(#trace == 55, 'full trace count')
         count('name=EAST x=8660 y=-380', 3)
         count('name=WEST x=-8620 y=-380', 3)
         count('owningTeam=0 objectFaction=Faction2', 6)

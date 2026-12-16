@@ -1,4 +1,5 @@
 -- Unregistered local field only. Exactly the same input, two fresh sandbox VMs.
+local _, confirm = dofile('tools/lua/harness.lua')
 local allied = { 'CAPTURE_POINT_ALLIED_01_000', 'CAPTURE_POINT_ALLIED_02_000' }
 local german = { 'CAPTURE_POINT_GERMAN_01_000', 'CAPTURE_POINT_GERMAN_02_000' }
 local function trial(make, run, seat, swap, reply, mode, duty)
@@ -18,7 +19,7 @@ local function trial(make, run, seat, swap, reply, mode, duty)
     end
     local trace, final, result = {}, nil, nil
     function t.tape(g, event, advance, rows, ids, visibility)
-        assert(#ids == 3 and visibility.designerTextGroup == duty and visibility.gameTimerGroup == not duty)
+        confirm(#ids == 3 and visibility.designerTextGroup == duty and visibility.gameTimerGroup == not duty)
         local m = g.MapData
         local function stamp()
             trace[#trace + 1] = table.concat({
@@ -46,6 +47,27 @@ local function trial(make, run, seat, swap, reply, mode, duty)
             stamp()
         end
         local i = swap and 2 or 1
+        local function resolve_line()
+            if mode ~= 'intact' then
+                flip(home[i])
+            end
+            if mode == 'offset' or mode == 'none' then
+                flip(away[i])
+            end
+            if mode == 'none' then
+                flip(home[3 - i])
+                flip(away[3 - i])
+            end
+            advance(179.75)
+            bonus('in 1s')
+            advance(0.25)
+            bonus(({
+                intact = 'home line intact',
+                none = 'no home point',
+                offset = 'loss offset',
+                short = 'too few',
+            })[mode])
+        end
         if mode == 'early' then
             advance(1)
             bonus(hold and 'take an enemy' or '179s')
@@ -71,25 +93,7 @@ local function trial(make, run, seat, swap, reply, mode, duty)
             flip(home[i])
             assert(g.Is_Timer_Active(m.MainTimer))
         else
-            if mode ~= 'intact' then
-                flip(home[i])
-            end
-            if mode == 'offset' or mode == 'none' then
-                flip(away[i])
-            end
-            if mode == 'none' then
-                flip(home[3 - i])
-                flip(away[3 - i])
-            end
-            advance(179.75)
-            bonus('in 1s')
-            advance(0.25)
-            bonus(({
-                intact = 'home line intact',
-                none = 'no home point',
-                offset = 'loss offset',
-                short = 'too few',
-            })[mode])
+            resolve_line()
         end
         if not final then
             final = rows[ids[1]].value
@@ -112,7 +116,7 @@ local function trial(make, run, seat, swap, reply, mode, duty)
         result = table.concat({ ... }, '|')
     end
     run(t, seat, reply)
-    return assert(result) .. '/' .. table.concat(trace, '|')
+    return confirm(result) .. '/' .. table.concat(trace, '|')
 end
 return function(make, run)
     local modes = FIELD_STEM == 'V2_WAIST_00' and { 'hold', 'early' }

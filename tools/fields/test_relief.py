@@ -1,7 +1,10 @@
-from io import BytesIO
 import unittest
+from io import BytesIO
+
 import numpy as np
 from PIL import Image
+
+from tools.twwf.tests import registered
 
 from . import relief as r
 from .survey import verified
@@ -53,3 +56,6 @@ class Transfer(unittest.TestCase):
     def test_no_dry_substitution(self):
         with self.assertRaisesRegex(ValueError, "evidence"):
             verified(r.WAIST, None, None, dict(grid=None, movement=None, regions=None, dry=None))
+
+
+load_tests = registered(Transfer)

@@ -9,9 +9,28 @@ import json
 import os
 from pathlib import Path
 
-from tools.editor.cross_bundle import inventory, PRIVATE, digest, require
-from tools.editor.crossing import create
+import numpy as np
+from PIL import Image
+
 from maps.quentin import harvest
+from tools.editor.cross_bundle import (
+    CTRL,
+    PRIVATE,
+    ROLES,
+    SECTORS,
+    TARGETS,
+    alignment,
+    compare,
+    digest,
+    field,
+    inventory,
+    movement,
+    pixels,
+    regions,
+    require,
+    screen,
+)
+from tools.editor.crossing import create
 
 
 def prepare():
@@ -71,8 +90,6 @@ def visual_files(paint=None):
 
 def paint_roundtrip(source, output):
     """Compare RGB at full resolution, not the preview or toolbar thumbnail."""
-    from PIL import Image
-    import numpy as np
 
     def pixels(path):
         with Image.open(path) as im:
@@ -87,20 +104,6 @@ def paint_roundtrip(source, output):
 
 
 def survey(saved, colour, grid, shared, height):
-    from tools.editor.cross_bundle import (
-        CTRL,
-        ROLES,
-        TARGETS,
-        SECTORS,
-        field,
-        alignment,
-        compare,
-        pixels,
-        regions,
-        movement,
-        screen,
-    )
-
     os.umask(0o077)
     paint = paint_files()
     files = visual_files(paint)

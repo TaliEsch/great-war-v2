@@ -1,8 +1,8 @@
 """Keep documented script commands without mutating the importing process."""
 
 import os
-from pathlib import Path
 import sys
+from pathlib import Path
 
 
 def as_module(script):

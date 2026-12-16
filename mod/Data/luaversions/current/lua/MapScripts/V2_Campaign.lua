@@ -2,11 +2,16 @@
 require('MapScripts.FAR_STRATEGIC_EVENTS_FACTION_01')
 -- Extend this entry's instance registry before startup. Never replace an existing ID.
 local instances = TGWStrategicEventManager.CampaignInstances
-assert(instances.V2_MEMORY_1916 == nil and instances.CAMPAIGN_STRATEGIC_ALLIES_01 == 3)
+assert(
+    instances.V2_MEMORY_1916 == nil and instances.CAMPAIGN_STRATEGIC_ALLIES_01 == 3,
+    'unexpected campaign registry'
+)
 instances.V2_MEMORY_1916 = instances.CAMPAIGN_STRATEGIC_ALLIES_01
 V2_StockMain = Main
 
 -- Global callbacks have no captured locals. Only V2_State is mechanic save data.
+---@param data V2SignalData
+---@param params {kind:string}
 function V2_Signal(data, params)
     if not V2_Busy and V2_State and V2_Runtime.config.enabled == true then
         V2_Busy = true
@@ -24,6 +29,8 @@ end
 -- Private receipt kit only. Stock expects a callable handler even for OK.
 function V2_DismissReceipt() end
 
+---@param source integer
+---@param dest integer
 function V2_ShowReceipt(source, dest)
     Misc.DialogBox_Display_Popup(
         'V2_front_memory_report',
@@ -34,6 +41,7 @@ end
 
 -- The engine restores sandbox globals, including tables inside V2_Runtime.
 -- Restricted require re-evaluates the current files. Never trust restored policy.
+---@return V2Runtime
 function V2_LoadRuntime()
     return {
         config = require('V2.Config'),
@@ -58,7 +66,7 @@ function V2_Initialize()
         V2_Runtime = V2_LoadRuntime()
     end
     local rt = V2_Runtime
-    assert(rt.config.effects == false and rt.apply == nil)
+    assert(rt.config.effects == false and rt.apply == nil, 'observer cannot write effects')
     if rt.config.enabled ~= true then
         return
     end
@@ -69,7 +77,7 @@ function V2_Initialize()
     if rt.config.receipt then
         rt.show_receipt = V2_ShowReceipt
     end
-    assert(PGGame.Get_Instance_Name() == 'V2_MEMORY_1916')
+    assert(PGGame.Get_Instance_Name() == 'V2_MEMORY_1916', 'wrong campaign instance')
     V2_State = rt.hooks.start(
         rt,
         PGGame.Get_Campaign_Game_Round(),

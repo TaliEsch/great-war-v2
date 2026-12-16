@@ -9,16 +9,23 @@ if __name__ == "__main__" and not __package__:
     as_module(__file__)
 
 import argparse
-from decimal import Decimal
-from pathlib import Path
 import re
 import sys
+from decimal import Decimal
+from itertools import pairwise
+from pathlib import Path
 
+from tools.bellicourt.field import OBJECTS, PINS
+from tools.editor.bundle import NAMES, ROLES, SECTORS
 from tools.editor.cross_bundle import EXPORT
 from tools.editor.crossing import OUTPUT, TARGETS, TITLE, digest, require
-from tools.editor.bundle import NAMES, SECTORS, ROLES
 from tools.maps.skirmish import parse_sob, records, scalar
-from tools.bellicourt.field import PINS, OBJECTS
+
+MASK_BITS = 32
+EXPECTED_ALIASES = 15
+REPORT_LINES = 22
+LINE_LIMIT = 160
+REPORT_BYTES = 4096
 
 
 COMMANDS = ("PLAYER_COMMAND_TRENCH", "GERMAN_COMMAND_TRNCH")
@@ -46,21 +53,24 @@ def reference(folder):
         int(scalar(node, "TERRAIN_REGION_INSTANCE_BITINDEX_MC"))
         for node in root.findall('.//Chunk[@Name="TERRAIN_REGION_INSTANCE_CHUNK"]')
     ]
-    require(len(set(bits)) == len(bits) == len(NAMES) and min(bits) >= 0 and max(bits) < 32, "bit indices")
+    require(len(set(bits)) == len(bits) == len(NAMES) and min(bits) >= 0 and max(bits) < MASK_BITS, "bit indices")
     result = {}
     for key, sector in zip(expected, [6, 7, 0, 3, 4] + SECTORS["SHARED"], strict=True):
         role = objects[key]
         name = COMMANDS["SN".index(role)] if role in ("S", "N") else key
         faction = None if role.startswith("M") else int(role in ("N", "X", "Y"))
         result[name] = (*expected[key], 1 << bits[sector], faction)
-    require(tuple(result)[:2] == COMMANDS and len(result) == 15, "command aliases")
+    require(tuple(result)[:2] == COMMANDS and len(result) == EXPECTED_ALIASES, "command aliases")
     return result, sum(1 << bit for bit in bits)
 
 
 def compare(rows, ref, seat, reply):
     """No silent tolerances: native rounding or a relocated HQ require review."""
     require(seat in ("allied", "german") and reply in ("accept", "decline"), "lobby inputs")
-    require(len(rows) == 22 and all(len(r) <= 160 and r.isascii() for r in rows), "need one complete redacted run")
+    require(
+        len(rows) == REPORT_LINES and all(len(r) <= LINE_LIMIT and r.isascii() for r in rows),
+        "need one complete redacted run",
+    )
     require(rows[0] == "entry early human=? ai=?" and rows[2] == "human=" + seat, "entry or seat mismatch")
     anchors, mask = ref
     teams = {}
@@ -84,7 +94,7 @@ def compare(rows, ref, seat, reply):
         supply.append(tuple(map(float, m.groups())))
     changes = {
         f"{a} to {b}": (h2 - h1, c2 - c1)
-        for (a, b), (h1, c1), (h2, c2) in zip(zip(PHASES[1:], PHASES[2:]), supply[:-1], supply[1:], strict=True)
+        for (a, b), (h1, c1), (h2, c2) in zip(pairwise(PHASES[1:]), supply[:-1], supply[1:], strict=True)
     }
     return dict(allied=teams[0], german=teams[1], start=supply[0], human_ai_changes=changes, other_bits=extra)
 
@@ -96,7 +106,7 @@ if __name__ == "__main__":
     args = parser.parse_args()
     # Fixed private probe only. Input must have been reduced to the marker lines already.
     data = sys.stdin.buffer.read(4097)
-    require(len(data) <= 4096, "not one short report")
+    require(len(data) <= REPORT_BYTES, "not one short report")
     rows = data.decode("ascii").splitlines()
     require(all(row.startswith("[V2CHK] ") for row in rows), "only redacted [V2CHK] lines")
     folder = Path(__file__).resolve().parents[2] / "work/lead-editor/observe-solo-smoke-8iks5m7v/V2"

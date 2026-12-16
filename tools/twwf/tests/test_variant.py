@@ -1,16 +1,20 @@
 """Independent, tiny campaign: named forks, a pool, an undated pair, unsorted stamps."""
 
+import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from dataclasses import replace
 from datetime import date
 from io import StringIO
 from pathlib import Path
 from tempfile import TemporaryDirectory
-import unittest
 from xml.etree import ElementTree as ET
 
 from tools import selector
+from tools.twwf.tests import registered
 from tools.twwf.variant import Visit, forecast
+
+VERDUN = 19
+
 
 MAY = Visit(19, 32, "allied", date(1916, 5, 1), 0)
 JUNE = replace(MAY, month=date(1916, 6, 1), prior=1)
@@ -70,8 +74,8 @@ def fixture():
             if target == origin:
                 continue
             entry = fields(ET.SubElement(fronts, "Entry"), RegionId=target)
-            if 19 in (origin, target):
-                marker = int(origin != 19)
+            if VERDUN in (origin, target):
+                marker = int(origin != VERDUN)
                 fields(
                     entry,
                     InstanceForOwnerAsFaction1="WEST" if marker else "east",
@@ -97,7 +101,7 @@ class Selector(unittest.TestCase):
         self.write()
 
     def write(self):
-        for tree, path in zip((self.constants, self.instances, self.regions), self.paths):
+        for tree, path in zip((self.constants, self.instances, self.regions), self.paths, strict=False):
             ET.ElementTree(tree).write(path)
 
     def test_two_visits(self):
@@ -234,8 +238,8 @@ class Selector(unittest.TestCase):
     def test_cli(self):
         out = StringIO()
         with redirect_stdout(out):
-            selector.main("19 32 allied 1916-06 1 --multiplier 40".split(), xml=self.xml)
-            selector.main("20 32 allied 1916-05 0 --age 0".split(), xml=self.xml)
+            selector.main(["19", "32", "allied", "1916-06", "1", "--multiplier", "40"], xml=self.xml)
+            selector.main(["20", "32", "allied", "1916-05", "0", "--age", "0"], xml=self.xml)
         for expected in (
             "Forecast only",
             "Age18 (assumed",
@@ -246,15 +250,18 @@ class Selector(unittest.TestCase):
         ):
             self.assertIn(expected, out.getvalue())
         with redirect_stdout(StringIO()) as conditioned:
-            selector.main("20 32 allied 1916-05 0 --family West".split(), xml=self.xml)
+            selector.main(["20", "32", "allied", "1916-05", "0", "--family", "West"], xml=self.xml)
         self.assertIn("Pooled: conditional on supplied oriented family", conditioned.getvalue())
         self.assertIn("mid_GERMAN", conditioned.getvalue())
         self.assertNotIn("mid_ALLIED", conditioned.getvalue())
         with redirect_stderr(StringIO()) as err, self.assertRaises(SystemExit) as missing:
-            selector.main("19 32 allied 1916-05 0".split(), xml=self.xml / "missing")
+            selector.main(["19", "32", "allied", "1916-05", "0"], xml=self.xml / "missing")
         self.assertEqual(missing.exception.code, 2)
         self.assertIn("GameConstants.xml", err.getvalue())
         for args in ("1916-13 0", "1916-06 -1", "1916-06 0 --age 19", "1916-06 0 --family mid_ALLIED"):
             with redirect_stderr(StringIO()), self.assertRaises(SystemExit) as error:
                 selector.main(("19 32 allied " + args).split(), xml=self.xml)
             self.assertEqual(error.exception.code, 2)
+
+
+load_tests = registered(Selector)

@@ -4,11 +4,19 @@
 import argparse
 import csv
 import ctypes as c
-import os
 import json
+import os
 import sys
+import xml.etree.ElementTree as ET
+from importlib import import_module
 from pathlib import Path
-import xml.etree.ElementTree as xml
+
+TEXT_COLUMNS = 23
+BOUNDARY_CASES = 24
+EXPECTED_TRACES = 22
+REPORT_COUNT = 12
+REPORTS_PER_SEAT = 6
+
 
 os.chdir(Path(__file__).resolve().parents[2])
 if not __debug__:
@@ -40,16 +48,16 @@ d4 = modes[0]
 mod = args.mod_root / "Data"
 assert not list(mod.rglob("*Relief*")), "D3 retired; keep retired experiments out of the mod"
 source = Path("work/game/ModTools/src")
-assert xml.parse(args.mod_root / "TheGreatWar_Mod.xml").findtext("ModInfo/Name") == "The Great War V2"
+assert ET.parse(args.mod_root / "TheGreatWar_Mod.xml").findtext("ModInfo/Name") == "The Great War V2"
 with (mod / "Text/V2.csv").open(encoding="utf-16", newline="") as f:
     header, *rows = csv.reader(f)
-assert len(header) == 23 and all(len(r) == len(header) and r[3] for r in rows)
+assert len(header) == TEXT_COLUMNS and all(len(r) == len(header) and r[3] for r in rows)
 tags = {r[0] for r in rows}
 assert len(tags) == len(rows)
 texts = {r[0]: r[3] for r in rows}
-base = xml.parse(source / "xml/Instances.xml")
+base = ET.parse(source / "xml/Instances.xml")
 instances = {i.get("Name").upper(): i for i in base.findall("Instance")}
-config = xml.parse(mod / "XML/ModConfig.xml")
+config = ET.parse(mod / "XML/ModConfig.xml")
 linked = config.findall("ModConfig/AdditionalInstancesXMLFiles/Entry")
 assert linked
 # Registration and script binding are independent gates. Neither proves activation.
@@ -72,7 +80,7 @@ expected_tags = {"TEXT_" + variant, "TEXT_" + variant + "_DESC"}
 assert {t for t in tags if t.upper().startswith("TEXT_" + variant)} == (set() if d4 == "stock" else expected_tags)
 assert variant not in instances
 for name in instance_files:
-    doc = xml.parse(mod / "XML" / name)
+    doc = ET.parse(mod / "XML" / name)
     if name == item_file:
         assert doc.getroot().tag == "Instances" and len(doc.getroot()) == 1
     for i in doc.findall("Instance"):
@@ -124,14 +132,14 @@ def signature(e):
 
 
 for name in card_files:
-    tree = xml.parse(mod / "XML" / name).getroot()
+    tree = ET.parse(mod / "XML" / name).getroot()
     if name != cards_file:
         assert all((n.text or "").strip().upper() != variant for n in tree.iter("InstanceName"))
         continue
     assert tree.tag == "GameConstants" and len(tree) == len(tree[0]) == 1
     cards = tree.find("GameConstantsClass/HistoricBattlesData")
     assert cards.attrib == {"network": "client", "append": ""} and len(cards) == 1
-    shipped = xml.parse(source / "xml/GameConstants.xml").findall("GameConstantsClass/HistoricBattlesData/entry")
+    shipped = ET.parse(source / "xml/GameConstants.xml").findall("GameConstantsClass/HistoricBattlesData/entry")
     (original,) = [c for c in shipped if c.findtext("InstanceName").strip() == parent]
     assert (
         len(original.findall("ObjectivesData/entry")) == 1 and original.findtext("PlayerFaction").strip() == "Faction2"
@@ -146,7 +154,7 @@ if single:
     stem = args.wood or "V2_BELLICOURT_00"
     assert instance_files == ["V2_Fields.xml"] and not card_files
     assert tags == {"TEXT_" + stem, "TEXT_" + stem + "_DESC"}
-    assert [i.get("Name") for i in xml.parse(mod / "XML/V2_Fields.xml").getroot()] == [stem]
+    assert [i.get("Name") for i in ET.parse(mod / "XML/V2_Fields.xml").getroot()] == [stem]
     expected = {"MapScripts/" + stem + ".lua"} | {
         f"TrenchTemplates/{stem}_TMP_{side}_000{player}.lua"
         for side in ("NORTH", "SOUTH")
@@ -195,7 +203,7 @@ for key, terrain, period in studies:
 # Stock SM10. Both selectors share art, never substitute one start or prefix
 # for the other. Use only plain file indexes for terrain/preview references.
 sys.path.insert(0, str(Path.cwd()))
-from tools.selector import names
+names = import_module("tools.selector").names
 
 maps, art = (names(source.parents[1] / "Data" / name) for name in ["MAPS.MEG", "TEXTURES2.MEG"])
 belgium = "FAR_20X25_MAP_03"
@@ -212,7 +220,7 @@ for family in (belgium, belgium + "_V1"):
         if suffix:
             assert field.get("Variant") == clean.get("Name") and field.findtext("IsDateVariation") == "true"
 
-        def read(tag):
+        def read(tag, field=field, clean=clean):
             return field.findtext(tag, clean.findtext(tag)).strip().upper()
 
         assert read("ServerObjectFileName") == family + "_000_ALLIED_CTRL.SOB"
@@ -227,8 +235,8 @@ for family in (belgium, belgium + "_V1"):
 
 # Replay the W4 synthetic timelines under both callback priorities. Only pass
 # a tabular subset of checked values to the harness; never eval JSON as Lua.
-from tools.sim.objectives import score
-from tools.sim.settlement import field_band
+score = import_module("tools.sim.objectives").score
+field_band = import_module("tools.sim.settlement").field_band
 
 # Pair W1's diagnostic with actual expiry (first argument = human here,
 # not a claim that the human is always the attacker). Cover both directions.
@@ -236,7 +244,7 @@ bounds = [(0, 0), (100, 100)]
 for n in (40, 41, 42, 60, 61, 80, 81, 100, 101, 200):
     bounds.extend([(200 + n, 200 - n), (200 - n, 200 + n)])
 bounds.extend([(483, 317), (317, 483)])  # 41.5 also floors to 41
-assert len(bounds) == 24
+assert len(bounds) == BOUNDARY_CASES
 bands = "\n".join(f"{a} {b} {field_band(a, b)}" for a, b in bounds)
 
 cases = json.loads(Path("tools/sim/tests/ownership.json").read_text())
@@ -264,11 +272,10 @@ for case in cases["cases"]:
                 )
             )
         )
-assert len(traces) == 22
+assert len(traces) == EXPECTED_TRACES
 
 # Use the distro LuaJIT runtime without requiring an interpreter executable or headers.
-lib = c.CDLL("libluajit-5.1.so.2")
-lib.luaL_newstate.restype = c.c_void_p
+lib = import_module("tools.lua.runtime").luajit()
 vm = c.c_void_p(lib.luaL_newstate())
 if not vm:
     raise MemoryError()
@@ -279,7 +286,7 @@ try:
         lib.lua_setfield(vm, -10002, b"REHEARSE_DUTY")
     if observe:
         sys.path.insert(0, str(Path.cwd() / "tools/editor"))
-        from deployment import reference, compare
+        from deployment import compare, reference
 
         observed = reference(args.mod_root)
         placements = "\n".join(f"{name} {x} {y} {bits}" for name, (x, y, bits, _) in observed[0].items())
@@ -318,16 +325,14 @@ try:
     lib.lua_pushstring(vm, d4.encode("ascii"))
     lib.lua_setfield(vm, -10002, b"D4_MODE")  # Lua 5.1 LUA_GLOBALSINDEX
     if lib.luaL_loadfile(vm, b"tools/lua/replay.lua") or lib.lua_pcall(vm, 0, 0, 0):
-        lib.lua_tolstring.restype = c.c_char_p
         raise SystemExit(lib.lua_tolstring(vm, -1, None).decode(errors="replace"))
     if observe:
         lib.lua_getfield(vm, -10002, b"OBSERVER_RUNS")
-        lib.lua_tolstring.restype = c.c_char_p
         reports = lib.lua_tolstring(vm, -1, None).decode("ascii").split("\n\n")
-        assert len(reports) == 12
+        assert len(reports) == REPORT_COUNT
         for i, report in enumerate(reports):
             reply = "decline" if i % 3 == 1 else "accept"
-            seat = "allied" if i < 6 else "german"
+            seat = "allied" if i < REPORTS_PER_SEAT else "german"
             actual = compare(report.splitlines(), observed, seat, reply)
             assert actual["allied"] == i % 6 // 3 and actual["german"] == 1 - actual["allied"]
             assert actual["start"] == (900, 800) and not actual["other_bits"]

@@ -1,11 +1,15 @@
 """Only use temporary originals and artificial colour chips here."""
 
-from pathlib import Path
 import tempfile
 import unittest
+from pathlib import Path
 from unittest.mock import patch
 
+import numpy as np
+
 from tools.editor import forest
+from tools.editor.crossing import TITLE
+from tools.twwf.tests import registered
 
 
 class Forest(unittest.TestCase):
@@ -36,8 +40,6 @@ class Forest(unittest.TestCase):
                     forest.scratch()
 
     def test_separate_patches(self):
-        import numpy as np
-
         base = np.zeros((14, 28, 3), dtype=np.uint8)
         changed = base.copy()
         boxes = [(3, 3, 11, 11), (16, 3, 24, 11)]
@@ -63,8 +65,6 @@ class Forest(unittest.TestCase):
             masks()
 
     def test_no_holes_in_outer_rim(self):
-        import numpy as np
-
         outer = np.zeros((20, 20), dtype=bool)
         outer[3:17, 3:17] = True
         inset = np.zeros_like(outer)
@@ -79,14 +79,12 @@ class Forest(unittest.TestCase):
             forest.border(outer, inset, 4)
 
     def test_uncredited_fringe(self):
-        import numpy as np
-
         clear = np.zeros((14, 28, 3), dtype=np.uint8)
         clear[:, :, 1] = 255
         painted = clear.copy()
         boxes = [(3, 3, 11, 11), (16, 3, 24, 11)]
-        for l, t, r, b in boxes:
-            painted[t:b, l:r] = (0, 0, 255)
+        for left, t, r, b in boxes:
+            painted[t:b, left:r] = (0, 0, 255)
 
         def mask():
             return forest.movement(clear, painted, boxes)
@@ -110,14 +108,12 @@ class Forest(unittest.TestCase):
             mask()
 
     def test_distinct_context_colours(self):
-        import numpy as np
-
         a = np.zeros((14, 28, 3), dtype=np.uint8)
         a[:, :, 1] = 255
         b = a.copy()
         boxes = [(3, 3, 11, 11), (16, 3, 24, 11)]
         colours = [(38, 235, 140), (168, 15, 238)]
-        for (x, y, u, v), rgb in zip(boxes, colours):
+        for (x, y, u, v), rgb in zip(boxes, colours, strict=False):
             b[y:v, x:u] = rgb
         b[8, 24] = (84, 135, 119)
         self.assertEqual(forest.brush(a, b, boxes, colours).sum(), 129)
@@ -137,8 +133,6 @@ class Forest(unittest.TestCase):
                 forest.brush(a, frame, boxes, colours)
 
     def test_save_as(self):
-        from tools.editor.crossing import TITLE
-
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)
             (root / (TITLE + ".ted")).write_bytes(b"terrain")
@@ -156,3 +150,6 @@ class Forest(unittest.TestCase):
             obj.write_bytes(obj.read_bytes() + b"new object")
             with self.assertRaisesRegex(ValueError, "XML"):
                 forest.exclusive_layer(root)
+
+
+load_tests = registered(Forest)

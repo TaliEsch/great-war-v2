@@ -8,6 +8,8 @@ import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
+from tools.twwf.tests import registered
+
 LINT = Path(__file__).resolve().parents[2] / "lint"
 STUB = """#!/bin/bash
 set -eu
@@ -129,3 +131,6 @@ class Formatting(unittest.TestCase):
         (self.bin / "stylua").unlink()
         directory.chmod(0o755)
         self.invoke("bash", self.root / "guard", directory, success=False)
+
+
+load_tests = registered(Formatting)

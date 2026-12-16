@@ -2,10 +2,18 @@
 
 from collections import Counter
 
-from .battle import battle, Layout, PRESSURE, retention, STEP, tape
-from .data import fields, integer, label, number, require, SEATS
-from .experiment import estimate, JOBS, rate
+from .battle import PRESSURE, STEP, Layout, battle, retention, tape
+from .data import SEATS, fields, integer, label, number, require
+from .experiment import JOBS, estimate, rate
 from .settlement import automatic
+
+PAIR_SIZE = 2
+MAX_CHANGES = 600
+CHANGE_FIELDS = 2
+MAJORITY = 0.5
+AUTO_LIMIT = 200
+SHORT_LIMIT = 12
+MIN_ATTACKS = 2
 
 
 GRID = (1.0, 0.8, 1.2, 0.6, 1.4)
@@ -67,7 +75,7 @@ def score_auto(r, rows, scale):
         pairs.setdefault(row["pair"], []).append(i)
 
     def pair_mean(xs):
-        values = [(xs[ix[0]] + xs[ix[1]]) / 2 for ix in pairs.values() if len(ix) == 2]
+        values = [(xs[ix[0]] + xs[ix[1]]) / 2 for ix in pairs.values() if len(ix) == PAIR_SIZE]
         return estimate(values) if values else None
 
     return {
@@ -76,7 +84,7 @@ def score_auto(r, rows, scale):
         "will_mae": {s: estimate(errors[s]) for s in SEATS},
         "details": details,
         "by_attacker": {
-            s: rate([v for v, row in zip(wrong, rows) if row["attacker"] == s])
+            s: rate([v for v, row in zip(wrong, rows, strict=False) if row["attacker"] == s])
             for s in SEATS
             if any(row["attacker"] == s for row in rows)
         },
@@ -101,9 +109,9 @@ def check_short(row):
         if t != "none":
             require(integer(t, STEP, end - STEP) % STEP == 0, "arrival off grid")
     changes = row["changes"]
-    require(isinstance(changes, list) and len(changes) <= 600, "invalid timeline")
+    require(isinstance(changes, list) and len(changes) <= MAX_CHANGES, "invalid timeline")
     for entry in changes:
-        require(isinstance(entry, list) and len(entry) == 2, "expected [live_second, gained]")
+        require(isinstance(entry, list) and len(entry) == CHANGE_FIELDS, "expected [live_second, gained]")
         number(entry[0], 0, end)
     return retention(changes, end, row["hold"])
 
@@ -130,7 +138,7 @@ def score_short(r, rows, seed, trials):
         ]
         pred = {key: rate([s[key] for s in samples]) for key in JOBS}
         for key in JOBS:
-            wrong[key].append((pred[key]["rate"] > 0.5) != observed[key])
+            wrong[key].append((pred[key]["rate"] > MAJORITY) != observed[key])
         pred["longest"] = estimate([s["longest"] for s in samples])
         seconds.append(abs(pred["longest"]["mean"] - observed["longest"]))
         details.append({"id": row["id"], "attacker": row["attacker"], "observed": observed, "predicted": pred})
@@ -147,7 +155,7 @@ def calibrate(r, doc, seed, trials, allied="british"):
     integer(doc["schema"], 1, 1)
     auto, short = doc["auto"], doc["short"]
     require(
-        isinstance(auto, list) and isinstance(short, list) and len(auto) <= 200 and len(short) <= 12,
+        isinstance(auto, list) and isinstance(short, list) and len(auto) <= AUTO_LIMIT and len(short) <= SHORT_LIMIT,
         "expected <=200 AR, <=12 short observations",
     )
     require(auto or short, "no ground truth; calibration pending")
@@ -180,8 +188,10 @@ def calibrate(r, doc, seed, trials, allied="british"):
     fit = [v for v in auto if v["split"] == "fit"]
     test = [v for v in auto if v["split"] == "test"]
     counts = {k: Counter(v["attacker"] for v in rows) for k, rows in [("fit", fit), ("test", test), ("short", short)]}
-    missing = [f"{k}: need two independent {s} attacks" for k in ("fit", "test") for s in SEATS if counts[k][s] < 2]
-    missing.extend(f"incomplete pair {k}" for k, v in pairs.items() if len(v) != 2)
+    missing = [
+        f"{k}: need two independent {s} attacks" for k in ("fit", "test") for s in SEATS if counts[k][s] < MIN_ATTACKS
+    ]
+    missing.extend(f"incomplete pair {k}" for k, v in pairs.items() if len(v) != PAIR_SIZE)
     out = {"counts": counts, "insufficient": missing, "scope": "diagnostics only; no map verdict"}
     if test:
         out["auto_raw_test"] = score_auto(r, test, 1.0)

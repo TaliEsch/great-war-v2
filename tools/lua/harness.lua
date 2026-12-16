@@ -1,5 +1,12 @@
 -- Shared trusted offline fixtures. Pass nil in CI where stock sources are absent.
-return function(source)
+-- Include the failing fixture and call chain even across nested replay callbacks.
+local function confirm(value, ...)
+    if not value then
+        error(debug.traceback(tostring((...) or 'replay assertion failed'), 2), 0)
+    end
+    return value, ...
+end
+local function host_fixture(source)
     local function load(path, env)
         return setfenv(assert(loadfile(path)), env)()
     end
@@ -13,7 +20,7 @@ return function(source)
         end
         local e = { PG_Import = import, PG_Require = import, print = function() end }
         e._G = e
-        return setmetatable(e, { __index = _G })
+        return setmetatable(e, { __index = getfenv(0) })
     end
     -- Use the actual restricted user global table for private script chunks. The
     -- harness itself and engine library doubles are outside that table.
@@ -33,7 +40,7 @@ return function(source)
             return #rows
         end
         misc.ListBoxText_Set_Text = function(_, row, text)
-            assert(rows[row])
+            confirm(rows[row])
             rows[row] = text
         end
         misc.ListBoxText_Set_Hidden = function(_, flag)
@@ -68,7 +75,7 @@ return function(source)
         env.require = function(key)
             if key == stock then
                 local loaded = load(source .. 'lua/MapScripts/FAR_20x22_MAP_03.lua', env)
-                assert(type(env.GamePhaseStarted_Handler) == 'function')
+                confirm(type(env.GamePhaseStarted_Handler) == 'function')
                 -- The private completion replay replaces only the phase dispatch,
                 -- after stock imports, before installing either entry's wrappers.
                 if phase then
@@ -78,11 +85,11 @@ return function(source)
             end
             local allowed = key == 'MapScripts.V2_TESTState'
                 or (entry == 'A' and key == 'MapScripts.V2_TESTFinish')
-            assert(key == 'MapScripts.V2_Front' or (phase and allowed), 'unexpected tactical helper')
+            confirm(key == 'MapScripts.V2_Front' or (phase and allowed), 'unexpected tactical helper')
             return load(dir .. key:gsub('%.', '/') .. '.lua', env)
         end
         load(dir .. 'MapScripts/V2_Front' .. entry .. '.lua', env)
-        assert(env.Misc == misc and env.PGServer == server)
+        confirm(env.Misc == misc and env.PGServer == server)
         return function()
             env.MapData.CurrentModeStringCheck = 'CAMPAIGN'
             env.MapData.SideAInfo.CPoints = { CPointsMax = 3, CPointsOwned = 1 }
@@ -104,12 +111,51 @@ return function(source)
                 end
             end
             env.SetObjectiveText()
-            assert(rows[env.Phase01_ObjectiveObjects.Bonus_01.Obj] == 'DF ' .. entry .. '  R32  N0  Age17')
-            assert(hidden == false and #rows == (phase and 5 or 4) and rows[4] == id)
+            confirm(rows[env.Phase01_ObjectiveObjects.Bonus_01.Obj] == 'DF ' .. entry .. '  R32  N0  Age17')
+            confirm(hidden == false and #rows == (phase and 5 or 4) and rows[4] == id)
             if phase then
-                assert(rows[5] == 'V2_TEST T18 Y1916 M5 local A/B 101/?')
+                confirm(rows[5] == 'V2_TEST T18 Y1916 M5 local A/B 101/?')
             end
         end
     end
     return load, sandbox, restricted, host, field
 end
+
+local function mechanic(name, source)
+    local load, sandbox, restricted = host_fixture(source)
+    local env = restricted and restricted:new():get_sandbox_env() or sandbox()
+    env.print = function() end
+    local function lib(module)
+        return load('mod/Data/luaversions/current/lua/V2/' .. module .. '.lua', env)
+    end
+    local path = 'Mechanics/' .. name
+    local rule, defaults = lib(path), lib(path .. 'Data')
+    local rt = {
+        core = lib('Core'),
+        store = lib('Store'),
+        util = lib('Util'),
+        config = lib('Config'),
+        hooks = lib('Hooks'),
+        log = lib('Log'),
+    }
+    return rule, defaults, rt, lib, load, sandbox
+end
+
+-- A rejected timer must stop once, before any registrations, reads or purchases.
+local function expect_stop(t, fault, matches)
+    function t.log(s)
+        if s:match('^Timer handler error:') and matches(s) then
+            confirm(not t.stopped)
+            t.stopped = true
+            return true
+        end
+    end
+    function t.reject(requests, handlers, reads, attempts)
+        assert(
+            t.stopped and not next(requests) and not next(handlers) and #reads == 0 and #attempts == 0,
+            fault
+        )
+    end
+end
+
+return host_fixture, confirm, { mechanic = mechanic, expect_stop = expect_stop }

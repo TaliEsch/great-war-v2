@@ -1,19 +1,22 @@
 """Offline regression controls. No game inputs, observations or working directory needed."""
 
-from dataclasses import replace
-from pathlib import Path
 import json
 import subprocess
 import sys
 import unittest
+from dataclasses import replace
+from pathlib import Path
 from unittest.mock import patch
 from xml.etree.ElementTree import fromstring
 
-from tools.sim.battle import battle, Group, Layout, layouts, retention, tape
+from tools.sim.battle import Group, Layout, battle, layouts, retention, tape
 from tools.sim.calibration import calibrate, check_short, score_auto
-from tools.sim.data import attr, document, integer, load, parse, SEATS, synthetic
+from tools.sim.data import SEATS, attr, document, integer, load, parse, synthetic
 from tools.sim.experiment import compare, paired, rate
 from tools.sim.settlement import auto_step, automatic, campaign, debrief, field_band, power
+from tools.twwf.tests import registered
+
+FIT_PAIRS = 2
 
 
 HERE = Path(__file__).resolve().parent
@@ -25,6 +28,19 @@ FRESH = dict.fromkeys(SEATS, 0)
 
 
 class Input(unittest.TestCase):
+    def test_settlement_call_forms(self):
+        by_position = auto_step(R, "allied", SUPPLY, FRESH, R.will, 2, "central")
+        by_name = auto_step(R, "allied", SUPPLY, FRESH, human="central", before=R.will, round_to=2)
+        self.assertEqual(by_position, by_name)
+        for args, kwargs in [
+            ((R.will, 2), {}),
+            ((R.will, 2, "central"), {"human": "central"}),
+            ((R.will, 2, "central", None, None), {}),
+            ((R.will, 2, "central"), {"round": 2}),
+        ]:
+            with self.subTest(args=args, kwargs=kwargs), self.assertRaises(TypeError):
+                auto_step(R, "allied", SUPPLY, FRESH, *args, **kwargs)
+
     def test_projection_direction_and_abstentions(self):
         (p,) = layouts(POINTS, "P", 0.2)
         self.assertEqual(p.delays("allied"), (30, 5))
@@ -69,6 +85,7 @@ class Input(unittest.TestCase):
         def cli(*args):
             return subprocess.run(
                 [sys.executable, "-B", "-m", "tools.sim", *args],
+                check=False,
                 cwd=HERE.parents[2],
                 text=True,
                 capture_output=True,
@@ -141,7 +158,9 @@ class Objective(unittest.TestCase):
             self.assertEqual(len(c["matchups"]), 4)
             ee, er, re, rr = c["matchups"]
             for job in ("consolidation", "control"):
-                for d, (x, y) in zip(c["paired_early_minus_reserve"], [(ee, re), (er, rr), (er, ee), (rr, re)]):
+                for d, (x, y) in zip(
+                    c["paired_early_minus_reserve"], [(ee, re), (er, rr), (er, ee), (rr, re)], strict=False
+                ):
                     self.assertAlmostEqual(d[job]["mean"], x[job]["rate"] - y[job]["rate"])
             for m in c["matchups"]:
                 self.assertEqual(sum(m["will_winners"].values()), 20)
@@ -282,7 +301,7 @@ class Calibration(unittest.TestCase):
         self.assertIsNone(out["pair_means"]["class_error"]["se"])
         # Four pairs. Assert the grid never sees holdout ids, including on a score tie.
         rows = [
-            dict(row, id=str(i) + s, evidence="ev" + str(i) + s, pair=str(i), split="fit" if i < 2 else "test")
+            dict(row, id=str(i) + s, evidence="ev" + str(i) + s, pair=str(i), split="fit" if i < FIT_PAIRS else "test")
             for i in range(4)
             for s, row in [("a", a), ("b", b)]
         ]
@@ -297,6 +316,9 @@ class Calibration(unittest.TestCase):
             calibrate(self.r, dict(self.doc, auto=[a, dict(b, split="fit")]), 2, 100)
         with self.assertRaisesRegex(ValueError, "repeated"):
             calibrate(self.r, dict(self.doc, auto=[a, a]), 2, 100)
+
+
+load_tests = registered(Input, Objective, Ledgers, Calibration)
 
 
 if __name__ == "__main__":

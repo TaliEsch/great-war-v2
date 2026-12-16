@@ -1,10 +1,16 @@
 """Original private index diagrams, not geographic surveys or deployment previews."""
 
-import csv
 import io
+from dataclasses import dataclass
+
 from PIL import Image, ImageDraw, ImageFont
 
+from tools.twwf.package import english_table
+
 from .field import CTRL, ROLES, SHARED, TEXTURES
+
+CENTRAL_START = 3
+
 
 TITLE = "TEXT_V2_BELLICOURT_PROBE"
 LABELS = {
@@ -27,29 +33,30 @@ def filename(label):
 
 
 def table():
-    out = io.StringIO(newline="")
-    writer = csv.writer(out, quoting=csv.QUOTE_ALL)
-    columns = (
-        "ENGLISH UNITED_KINGDOM GERMAN FRENCH SPANISH ITALIAN JAPANESE KOREAN CHINESE "
-        "RUSSIAN POLISH THAI CZECH TURKISH PORTUGUESE HUNGARIAN DUTCH_NL ARABIC ROMANIAN "
-        "CHINESE_TAIWAN"
-    ).split()
-    writer.writerow(["TEXT ID", "AUDIO TAG", "CHARACTER", *columns])
-    for tag, text in LABELS.items():
-        writer.writerow([tag, "", "", *([text] * len(columns))])
-    return out.getvalue().encode("utf-16")
+    return english_table(LABELS)
+
+
+PAPER = "#eee5ce"
+
+
+@dataclass(frozen=True, slots=True)
+class LabelStyle:
+    color: str = PAPER
+    serif: bool = False
+    anchor: str = "lm"
 
 
 def draw(label, width, height):
-    paper, ink, accent, grid = "#eee5ce", "#183335", "#ffc979", "#396062"
+    paper, ink, accent, grid = PAPER, "#183335", "#ffc979", "#396062"
     image = Image.new("RGBA", (width, height), ink)
     pen = ImageDraw.Draw(image)
     scale = height / 474
 
-    def caption(x, y, text, size, color=paper, serif=False, anchor="lm"):
-        face = "DejaVuSerif-Bold.ttf" if serif else "DejaVuSans-Bold.ttf"
+    def caption(x, y, text, size, *args, **kwargs):
+        style = LabelStyle(*args, **kwargs)
+        face = "DejaVuSerif-Bold.ttf" if style.serif else "DejaVuSans-Bold.ttf"
         font = ImageFont.truetype(face, round(size * scale))
-        pen.text((x, y), text, fill=color, font=font, anchor=anchor)
+        pen.text((x, y), text, fill=style.color, font=font, anchor=style.anchor)
 
     # W5 relative positions, north up. Squares denote intended commands, not proven HQs.
     if label == "Key":
@@ -66,7 +73,7 @@ def draw(label, width, height):
             px, py = cx + x * unit, cy - y * unit
             if idx in (3, 5):
                 pen.rectangle((px - 9, py - 9, px + 9, py + 9), accent)
-                caption(px, py + 30, "Central" if idx == 3 else "Allied", 12, anchor="mm")
+                caption(px, py + 30, "Central" if idx == CENTRAL_START else "Allied", 12, anchor="mm")
             else:
                 pen.circle((px, py), 8 * scale, paper)
                 caption(px, py - 32, {7: "Station", 14: "Village", 17: "Riqueval Bridge"}[idx], 15, anchor="mm")

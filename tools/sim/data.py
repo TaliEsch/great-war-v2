@@ -1,15 +1,22 @@
 """Narrow input adapter for trusted, private ModTools/src; no game data cache."""
 
+import json
+import re
 from collections import Counter
 from dataclasses import dataclass
 from hashlib import sha256
-import json
+from itertools import pairwise
 from pathlib import Path
-import re
 from xml.etree import ElementTree as ET
 
 # Preserve the public tools.sim.data imports used by the simulator and its CLIs.
 from tools.twwf.validation import SEATS, integer, label, number, one, require, text, unique
+
+MIN_BASIC = 6
+MIN_DICE = 2
+MAX_DICE = 64
+EXPECTED_ROLLS = 2
+MIN_TIERS = 3
 
 
 REVIEWED = {"17044257": "365fbe4688f500794e2279284748cc331f0eef86a4b775d0f273f058ce41a861"}
@@ -139,32 +146,7 @@ def pairmap(node, path):
     return unique((text(x, "Key"), text(x, "Value")) for x in node.findall(path + "/Entry"))
 
 
-def load(src, version, allied="british"):
-    require(label(version) in REVIEWED, "unreviewed build")
-    digest = sha256()
-
-    def file(path):
-        data = read(Path(src) / path, 8 << 20)
-        digest.update(data)
-        return data
-
-    # Pin hand-transcribed formulae and modifier chains alongside parsed values.
-    for path in (
-        "lua/lua/MapScripts/FAR_20x22_MAP_03.lua",
-        "lua/pglua/Design/Misc.lua",
-        "lua/lua/AI/TGWStrategicAI.lua",
-        "xml/Attributes.xml",
-        "xml/Objects/Misc/Faction1.xml",
-        "xml/Objects/Misc/Faction2.xml",
-        "xml/Objects/Misc/TargetFilters.xml",
-        "xml/Objects/Prototype_Test/Trench_HQ_Triangle.xml",
-    ):
-        file(path)
-
-    def xml(path):
-        return ET.fromstring(file("xml/" + path + ".xml"))
-
-    g = one(xml("GameConstants"), "GameConstantsClass")
+def rosters(xml, g, allied):
     corps = xml("Objects/Misc/Corps_Objects")
     companies = xml("Objects/Misc/Company_Objects")
     base = xml("Objects/Units/Base_Unit")
@@ -195,7 +177,7 @@ def load(src, version, allied="british"):
             defense += n * count(v, "Defense")
             cost += n * count(v, "SupplyValue")
         c = named(companies, basic)
-        require(c.get("Variant") == "Base_Infantry_Company" and stock[basic] >= 6, "unsupported basic company")
+        require(c.get("Variant") == "Base_Infantry_Company" and stock[basic] >= MIN_BASIC, "unsupported basic company")
         row = one(c, "CompanyComponent/StartingUnitCounts/entry")
         name = text(row, "key")
         require(name == f"Unit_INF_{nation}_00", "unsupported unit")
@@ -241,6 +223,36 @@ def load(src, version, allied="british"):
     french = army("French", "Allies")
     a, ac = british if allied == "british" else french
     d, dc = army("German", "CentralPowers")
+    return a, ac, d, dc
+
+
+def load(src, version, allied="british"):
+    require(label(version) in REVIEWED, "unreviewed build")
+    digest = sha256()
+
+    def file(path):
+        data = read(Path(src) / path, 8 << 20)
+        digest.update(data)
+        return data
+
+    # Pin hand-transcribed formulae and modifier chains alongside parsed values.
+    for path in (
+        "lua/lua/MapScripts/FAR_20x22_MAP_03.lua",
+        "lua/pglua/Design/Misc.lua",
+        "lua/lua/AI/TGWStrategicAI.lua",
+        "xml/Attributes.xml",
+        "xml/Objects/Misc/Faction1.xml",
+        "xml/Objects/Misc/Faction2.xml",
+        "xml/Objects/Misc/TargetFilters.xml",
+        "xml/Objects/Prototype_Test/Trench_HQ_Triangle.xml",
+    ):
+        file(path)
+
+    def xml(path):
+        return ET.fromstring(file("xml/" + path + ".xml"))
+
+    g = one(xml("GameConstants"), "GameConstantsClass")
+    a, ac, d, dc = rosters(xml, g, allied)
     points = xml("Objects/Structures/Capturable/Capturable_Strategic_Location_Marker")
     marker = "Capturable_Strategic_Location_Marker"
     for side in ("Allied", "German"):
@@ -282,9 +294,11 @@ def load(src, version, allied="british"):
         for v in [one(e, "Value")]
     )
     dice = count(g, "AutoResolveCombatDieRollSize")
-    require(2 <= dice <= 64 and count(g, "AutoResolveCombatDieRollCount") == 2, "unsupported dice")
+    require(
+        MIN_DICE <= dice <= MAX_DICE and count(g, "AutoResolveCombatDieRollCount") == EXPECTED_ROLLS, "unsupported dice"
+    )
     for rows in (tiers, matrix):
-        require(len(rows) >= 3 and all(0 < x[0] < y[0] for x, y in zip(rows, rows[1:])), "bad tier order")
+        require(len(rows) >= MIN_TIERS and all(0 < x[0] < y[0] for x, y in pairwise(rows)), "bad tier order")
     for _, row in matrix:
         require(
             len(row) == dice and all(t in results and results[results[t][2]][2] == t for t in row),
@@ -296,8 +310,8 @@ def load(src, version, allied="british"):
     return Rules(
         version,
         digest.hexdigest(),
-        dict(zip(SEATS, (a, d))),
-        dict(zip(SEATS, (ac, dc))),
+        dict(zip(SEATS, (a, d), strict=False)),
+        dict(zip(SEATS, (ac, dc), strict=False)),
         tuple(count(g, f"TacticalCampaign{s}HandicapScoreBoost") for s in ("Attacker", "Defender")),
         attr(named(points, marker), "ScorePointValue"),
         tiers,

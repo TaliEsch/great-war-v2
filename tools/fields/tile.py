@@ -4,14 +4,18 @@ from math import dist
 
 from tools.twwf.package import manager_frame, manager_jpeg
 
-from .deploy import WAIST, BOURLON, D, positions, plan
+from .deploy import BOURLON, WAIST, D, plan, positions
+from .waist_cores import OUTER, inset
+
+RING_CLEARANCE = 44
 
 
 CARDS = {
     WAIST: (
         "Belleau",
         "The waist",
-        "Allies hold the south field and shoulder. Central Powers hold the north wood and east rim. Test the two dark cores. "
+        "Allies hold the south field and shoulder. Central Powers"
+        " hold the north wood and east rim. Test the two dark cores. "
         "Push through the narrow middle or skirt the wood toward Bouresches?",
     ),
     BOURLON: (
@@ -67,22 +71,20 @@ def tile(stem, anchors, *, sparse=False):
         for points in trees.values():
             draw.polygon(list(map(project, points)), fill="#59846d", outline="#89aa81", width=3)
         if stem == WAIST:
-            from .waist_cores import OUTER, inset
-
             # Show where to check mechanical behaviour, not every coloured patch.
             for rect in OUTER.values():
-                l, b, r, t = inset(rect, 720)
-                draw.rectangle([project((l, t)), project((r, b))], fill="#132b2c", outline="#b8df92", width=3)
+                left, b, r, t = inset(rect, 720)
+                draw.rectangle([project((left, t)), project((r, b))], fill="#132b2c", outline="#b8df92", width=3)
     for path in roads:
         draw.line(list(map(project, path)), fill="#bfab87", width=5, joint="curve")
     if stem == BOURLON:
         draw.line(list(map(project, ground["rail"])), fill="#97a5a4", width=3)
-        for l, b, r, t in ground["village"]:
-            draw.rectangle((project((l, t)), project((r, b))), fill="#d78562")
+        for left, b, r, t in ground["village"]:
+            draw.rectangle((project((left, t)), project((r, b))), fill="#d78562")
     rings = []
     for key in "ABXY":
         x, y = project(anchors[key])
-        assert all(dist((x, y), ring) > 44 for ring in rings)
+        assert all(dist((x, y), ring) > RING_CLEARANCE for ring in rings)
         rings.append((x, y))
         draw.ellipse((x - 18, y - 18, x + 18, y + 18), ink, gold, 6)
         draw.ellipse((x - 6, y - 6, x + 6, y + 6), ivory)

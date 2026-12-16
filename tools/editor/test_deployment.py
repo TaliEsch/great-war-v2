@@ -4,15 +4,17 @@ import unittest
 
 from tools.editor.deployment import compare
 
+FIXED_ROLES = 5
+
 
 class Observation(unittest.TestCase):
     def setUp(self):
-        self.points = {f"K{i}": (i, -i, 1 << (20 + i % 5), None if i >= 5 else i % 2) for i in range(15)}
+        self.points = {f"K{i}": (i, -i, 1 << (20 + i % 5), None if i >= FIXED_ROLES else i % 2) for i in range(15)}
         self.ref = self.points, 31 << 20
         self.rows = ["entry early human=? ai=?", "start ready human=900 ai=800", "human=german"]
         for key, (x, y, bits, team) in self.points.items():
-            team = "" if team is None else " team=" + str(5 - team)
-            self.rows.append(f"{key} x={x} y={y} bits={bits}" + team)
+            suffix = "" if team is None else " team=" + str(5 - team)
+            self.rows.append(f"{key} x={x} y={y} bits={bits}" + suffix)
         self.rows.extend(
             [
                 "deployment ready human=900 ai=800",

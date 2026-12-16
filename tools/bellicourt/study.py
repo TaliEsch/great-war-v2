@@ -6,6 +6,12 @@ import xml.etree.ElementTree as ET
 from . import field, stage
 from .field import require
 
+HISTORIC_COUNT = 7
+START_LAYERS = 2
+SHIPPED_COUNT = 6
+OBSERVER_TYPES = 7
+
+
 STUDY = stage.PRIVATE / "study"
 SRC = "ModTools/src/"
 SAMPLE = "SampleMods/HistoricVimyRidge/Data/"
@@ -70,9 +76,9 @@ def main():
     require(set(field.REGIONS) <= regions, "missing region effects")
     historic = {n.get("Name"): n for n in instances.findall(f'Instance[@Variant="{stage.BASE}"]')}
     require(
-        len(historic) == 7
+        len(historic) == HISTORIC_COUNT
         and all(
-            len(n.findall("StartMarkerTypes/Entry/StartingObjectsSOB")) == 2
+            len(n.findall("StartMarkerTypes/Entry/StartingObjectsSOB")) == START_LAYERS
             and all(e.text.strip() for e in n.findall("StartMarkerTypes/Entry/StartingObjectsSOB"))
             for n in [*historic.values(), sample]
         ),
@@ -81,7 +87,7 @@ def main():
     shipped = ET.fromstring(read(SRC + "xml/GameConstants.xml")).findall("GameConstantsClass/HistoricBattlesData/entry")
     menu = {n.findtext("InstanceName").strip(): n for n in shipped}
     require(
-        len(shipped) == len(menu) == 6
+        len(shipped) == len(menu) == SHIPPED_COUNT
         and menu.keys() <= historic.keys()
         and all(
             historic[n].find("TacticalSkirmishMPStartingPlayerStatesByFaction") is not None
@@ -124,7 +130,7 @@ def main():
         types.update({n.get("Name").upper(): n for n in doc.findall("ObjectTypeClass")})
     script = sources[stage.SCRIPT].decode()
     kinds = {match[2] for match in re.finditer(r"""\{\s*(['"])(\w+)\1\s*,\s*\d+""", script)}
-    require(len(kinds) == 7 and kinds <= types.keys(), "unknown observer type")
+    require(len(kinds) == OBSERVER_TYPES and kinds <= types.keys(), "unknown observer type")
     for idx, faction in ((7, "Faction1"), (14, "Faction2"), (17, "Faction2")):
         obj = types[field.ROLES[field.CTRL][idx][0][:-4]]
         require(obj.findtext(".//StartingFactionOverrideType") == faction, "override changed")
