@@ -16,7 +16,7 @@
 - `test_package.py` and `test_game.py` exercise config spacing, archive selection, sealing and scratch install.
 - `test_masks.Stepped` rejects holes, touching or missing strips, stray marks, wrong colours and retry probes sampling a previous strip.
 - Runner tests use disposable fake commands, profiles, manifests and staging roots; no desktop or deployment.
-  `test_runner_input.py` checks focus and input guards; `test_runner_fixture.py` round-trips a synthetic save against a sealed `finish_archive` ZIP.
+  `test_runner_input.py` checks focus and input guards; `test_runner_fixture.py` round-trips a synthetic save against a sealed `finish_archive` ZIP. `test_runner_mod.py` checks ZIP staging, rollback and prior-mod restoration.
 
 ## Invariants
 - `test_quality.py` uses mock formatters in a temporary Git repo and checks installer guard failures without downloads and read-only lint scope.
