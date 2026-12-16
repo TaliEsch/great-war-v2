@@ -37,7 +37,8 @@ def ground(stem):
         return boxes, commands, flags, exits, trees|town
     assert stem == WAIST
     boxes = {k:v['box'] for k,v in D['zones'].items()}
-    commands = {k:D['zones'][key]['command'] for k,key in [('S','south'),('N','north')]}
+    # W9 ALLIED_CTRL, not W7's diagram. Require these again on each handoff.
+    commands = {'S':[-3820,-11580], 'N':[4340,11620]}
     flags = D['layouts']['waist']
     exits = [v[-1] for v in D['exits']]
     mask = Image.new('L',(W,H))
@@ -96,7 +97,7 @@ def positions(stem):
 RUNS = {
     WAIST: {
         'A': [(-8140,-2780,-1),(-4780,-6780,-1)],
-        'B': [(6740,-1980,1),(7220,-7580,-1)],
+        'B': [(6740,-1980,1),(7700,-6780,-1)],
         'X': [(-7180,2020,-1),(-5260,6820,-1)],
         'Y': [(7220,2020,1),(5300,6820,1)],
     },

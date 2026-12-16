@@ -70,3 +70,30 @@ class SavedPlacement(unittest.TestCase):
         rows=list(s.approaches(s.WAIST))
         self.assertEqual(''.join(r[0] for r in rows),'SSSNNNABXY')
         self.assertEqual(len(set(r[1] for r in rows)),10)
+
+    def test_waist_skirt(self):
+        moves=self.moves
+        moves[:10]=moves[-10:]=s.SKIRT
+        moves[:,:10]=moves[:,-10:]=s.SKIRT
+        moves[:2]=0
+        moves[::2,-3:]=255
+        s.border(s.WAIST,moves)
+        with self.assertRaisesRegex(ValueError,'movement'):
+            s.border(s.BOURLON,moves)
+        moves[120,1]=s.CLEAR
+        with self.assertRaisesRegex(ValueError,'viewport'):
+            s.border(s.WAIST,moves)
+        moves[120,1]=0
+        moves[3,120]=255
+        with self.assertRaisesRegex(ValueError,'skirt'):
+            s.border(s.WAIST,moves)
+
+    def test_waist_field_revision(self):
+        marks=s.positions(s.WAIST)
+        self.assertEqual([marks[k] for k in 'SN'],[[-3820,-11580],[4340,11620]])
+        self.assertEqual(s.WAIST_REGION['N'],s.PALETTE[5])
+        self.assertEqual(s.WAIST_REGION['X'],s.PALETTE[2])
+        tail=[]
+        s.scripts(s.WAIST,lambda wing,p:tail.append(p) if wing=='B' else None)
+        self.assertIn((5780,-8380),tail)
+        self.assertGreater(min(y for _,y in tail),-9000)

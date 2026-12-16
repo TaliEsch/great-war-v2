@@ -18,10 +18,24 @@ from .intake import collect, fetch, inspect, require
 PALETTE = ((181,230,29), (179,255,255), (213,162,213), (136,0,21),
            (94,72,0), (202,156,0), (18,92,40), (0,121,121))
 REGION = dict(zip('ABXY'+'SN', (PALETTE[i] for i in (0,1,3,4,6,7)), strict=True))
+WAIST_REGION = dict(zip('ABXYSN', PALETTE[:6], strict=True))
 ZONE, CLEAR, SKIRT = (18,52,86), (0,255,0), (188,0,188)
 
 
-def panes(grid, regions, movement):
+def border(stem, moves):
+    edge = (moves==SKIRT).all(axis=-1)
+    if stem==BOURLON:
+        require(edge[[0,-1]].all() and edge[:,[0,-1]].all(), 'wrong movement pane')
+        return
+    # W9 places the viewport outline over the outermost three pixels.
+    require(stem==WAIST, 'unknown movement pane')
+    border_ok = edge | (moves==0).all(axis=-1) | (moves==255).all(axis=-1)
+    for ok, purple in ((border_ok,edge),(border_ok.T,edge.T)):
+        require(ok[:3].all() and ok[-3:].all(), 'wrong viewport frame')
+        require(purple[3:10,14:-14].all() and purple[-10:-3,14:-14].all(), 'missing skirt')
+
+
+def panes(grid, regions, movement, *, stem):
     def read(data):
         with Image.open(BytesIO(data)) as im:
             require(im.format=='PNG' and im.size==(1600,1600) and im.mode=='RGB', 'need tall editor view')
@@ -29,10 +43,10 @@ def panes(grid, regions, movement):
     top, paint, travel = map(read,(grid,regions,movement))
     for i,c in enumerate(PALETTE):
         y = 137+17*i
-        require((paint[y-6:y+6,27:40]==c).all(axis=-1).sum()>40, 'wrong region legend')
+        hits=(paint[y-6:y+6,27:40]==c).all(axis=-1).sum()
+        require(hits==0 if stem==WAIST and i>=6 else hits>40, 'wrong region legend')
     moves = travel[369:754,101:413]
-    edge = (moves==SKIRT).all(axis=-1)
-    require(edge[[0,-1]].all() and edge[:,[0,-1]].all(), 'wrong movement pane')
+    border(stem,moves)
     return top, paint[521:898,104:410], moves
 
 
@@ -68,8 +82,9 @@ def approaches(stem):
 
 def placements(stem, anchors, parents, views):
     top, paint, travel=views
+    legend = WAIST_REGION if stem==WAIST else REGION
     def ground(role,xy,r=2,kind=CLEAR):
-        sample(paint,xy,REGION[role],r,'territory '+role)
+        sample(paint,xy,legend[role],r,'territory '+role)
         sample(travel,xy,kind,r,'movement '+role)
     def flag(name,xy):
         parent=parents.pop(name)
@@ -131,5 +146,5 @@ def survey(stem,root,receipt,views):
     for tag in ('grid','regions','movement'):
         size,sha=views[tag]
         images.append(fetch(root,root/(tag+'.png'),size,sha))
-    layout=review(stem,files,panes(*images))
+    layout=review(stem,files,panes(*images,stem=stem))
     return {name:hashlib.sha256(data).hexdigest() for name,data in layout.items()}

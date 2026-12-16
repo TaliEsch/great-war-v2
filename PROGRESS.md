@@ -282,3 +282,7 @@ Owner trial target 21 December evening; deadline 22 December 2026. **Game-verifi
 ### 04:00 GMT · Belleau Waist checkpoint
 
 * [W9 merged](workers/W9-report.md) `0956f12`. Authenticated all eight files, copied separately to `work/V2_WAIST_00-lbzvysg2` (receipt SHA256 `7d053ff46ba8e0969bf8b67e4db0b2e848372af945ac74df1e59afa90fe5c2af`) plus four reference views. Both lists read back without role warnings. **Not registered.** W19 has a separate authenticated input for final relief export and southern lip. W9 sees 284 clear overview pixels beyond the south band. Isolate actual terrain leakage from a camera/edge artefact. W9's 19 route cases are not AI play. Lead will check the saved starts and layout, including W9's six-colour legend rather than assuming W5's eight. W17 and W18 remain independent.
+
+### 04:04 GMT · Belleau positions reconciled
+
+* W9's actual command locations now feed the ordinary paid offer. The rear of the Bouresches-side proposal touched the saved territory fringe. [One pair moved, rechecked against both editor reopens](docs/tests/wood-deployment.md#16-december-0404--waist-reopening-placement-veto-and-replacement). No changes to terrain or markers. Both seats in the Lua sandbox, not in-game. W19 relief and southern lip still outstanding; registration held. Next: Bellicourt east pocket on the isolated editor copy.
