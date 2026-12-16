@@ -29,3 +29,10 @@ The stock reference `Client.logger.properties:81–94` configures application an
 ## P8 diagnostic only
 
 Allow at most **one Space in the whole run**, not a general brief change. Time from the first clean warning frame in that phase. Wait ≥60 seconds; require an unchanged game-only warning throughout the samples, clean recent full-screen foreground confirmation and no prompt, overlay, desktop, owner activity, safety stop or doubt. A notification is not a clean sample. Recheck with a fresh `game-shot` immediately before input. No key if normal progress, a modal or focus uncertainty. Never Enter (default confirmation), clicks, queued input, retries or window switching. If the game looks unresponsive at OS level, stop without input. Capture the immediate result, then again about 30 s later if still there. If still unchanged 60 s after Space, or stalled without a safe probe for 180 s, stop and let the runner clean up. No second attempt even across restart. Record times, phase, whether a key was actually sent and its apparent effect. A pass without input or progress after one key does not establish causation. No new standard shortcut without repeatable evidence.
+
+
+### P8 result · startup only
+
+On the **same diagnostic receipt archive** as P2 (not an integrated daily), the worker recorded restart acceptance 15:34:55.500–.758 UTC. Lead reviewed `../play-evidence/P8/J01h` (publisher logos, +19 s), `J01i` (intro title, +26 s) and `J01k` (15:37:47 UTC, **V2 Verdun Receipt**, Campaign, yellow Loaded; every other visible entry unchecked). No Space sent; no system nonresponse reported. The warning did not require acknowledgement on this run. This is a second archive that has both stalled and passed, alongside 0.7.
+
+**Decision:** do not add a routine warning key to future briefs. The probe was never exercised. Startup recovered on the next authorized run, not by an identified fix. Keep the no-input baseline and require better evidence before changing it. Loaded does not establish a working campaign, receipt or persistence.
