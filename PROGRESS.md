@@ -39,6 +39,11 @@
 
 **Daily integrated build · verified-only owner checkpoint 22 Dec evening unless cancelled · no freeze or fixed final deadline.** Keep all eight and maps in scope as backlog, not simultaneous designs. A skirmish does not verify a campaign feature. Play-tests run in play-test workers via `../real-game-run` (AGENTS, owner 16 Dec). At risk: precise physical damage replay, permanent point control and the cross-battle state bridge. No full railway simulator or per-unit XP system forecast.
 
+## 16 Dec 15:54 UTC · P8 closed, no activation change
+
+- Runner output confirms a closed game and V2 removal at return (15:53:31). Claude independently confirmed profile restoration. No new session or retry. Future runs have [runner timing and focus markers](docs/tests/startup.md#next-run--phase-evidence); none was available during P8.
+- #34 `bda659c` APPROVE, no findings. Lead inspected report-only diff and private evidence; no script, data or boundary changes. `tools/check` on `f8751ca` and proposed `1ec4d21`: 11 tools folders / 194 files, 140 Python / 16,149 lines, both full duplicate reports zero, 18 Lua, 66 shared + 4 smoke and 4 offline replays unchanged (`work/p8-end.1jCVQKl0`).
+
 ## 16 Dec 15:53 UTC · P8 did not exercise persistence
 
 - Lead reviewed [J04c–d, J04i, J08o/q/r](docs/tests/startup.md#p8-campaign-control--not-daily-evidence). No battle committed. June 1916 and unchanged control after the Noyon report. No V2 popup seen. Receipt build only, no daily integration or growth credit. Keep the original 48-hour clock. No standard Space shortcut: both startup paths occurred with the same kit and no dismissal input.
