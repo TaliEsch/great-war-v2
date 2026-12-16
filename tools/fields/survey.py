@@ -160,15 +160,54 @@ def survey(stem,root,receipt,views):
     return {name:hashlib.sha256(data).hexdigest() for name,data in layout.items()}
 
 
+# W18 seal.py:54-73, two independently read class names from ss/ss2.
+LABELS = {'movement':'843bec013e73620c565b59216c47f663a4a56ce8ebb443a141589f4425ec1402',
+          'vehicle':'05e2a7c5209a10a130f64b1a0f8d6ad8e253d63bcf0cde3288ff13095ea622ce'}
+
+
+def sparse_bourlon(raw, regions, moves):
+    """One specific sparse layout; do not apply these checks to a wood variant."""
+    for tag,digest in LABELS.items():
+        with Image.open(BytesIO(raw[tag])) as im:
+            require(im.format=='PNG' and im.size==(1600,1600) and im.mode=='RGB','wrong view '+tag)
+            label = im.crop((100,794,206,817)).tobytes()
+            require(hashlib.sha256(label).hexdigest()==digest,'wrong movement label '+tag)
+            require(np.array_equal(moves,np.asarray(im.crop((101,369,413,754)))), 'class mismatch '+tag)
+    sparse_ground(regions,moves)
+
+
+def sparse_ground(regions,moves):
+    for colour in REGION.values():
+        painted = (regions==colour).all(axis=-1)
+        require(not painted[185:192].any() and not painted[85:290,152:154].any(),'paint across gap')
+    zone = (moves==ZONE).all(axis=-1)
+    for band in zone,zone.T:
+        require(band[16:-16,17:23].all() and band[16:-16,-23:-17].all(),'broken reserve ring')
+    require(not zone[29:-29,29:-29].any(),'reserve zone beyond rim')
+    for i,(_,_,end) in enumerate(approaches(BOURLON)):
+        sample(moves,end,CLEAR,5,'arrival shoulder e'+str(i))
+
+
+def surveyed(stem,files,raw):
+    views=panes(raw['grid'],raw['regions'],raw['movement'],stem=stem)
+    if stem==BOURLON:
+        require('vehicle' in raw,'need second movement class')
+        sparse_bourlon(raw,*views[1:])
+    samples=[]
+    objects=[]
+    layout=review(stem,files,views,objects=objects,samples=samples)
+    return layout,objects,samples
+
+
 def verified(stem,root,receipt,views):
     """For reviewed final reopens only. Return the bytes actually surveyed."""
     from .relief import check
-    require(set(views)=={'grid','regions','movement','height'}, 'incomplete field evidence')
+    expected={'grid','regions','movement','height'}
+    if stem==BOURLON:
+        expected.add('vehicle')
+    require(set(views)==expected, 'incomplete field evidence')
     files=collect(stem,root,root/'receipt.json',*receipt)
     raw={k:fetch(root,root/(k+'.png'),*v) for k,v in views.items()}
-    top=panes(raw['grid'],raw['regions'],raw['movement'],stem=stem)
-    samples=[]
-    objects=[]
-    layout=review(stem,files,top,objects=objects,samples=samples)
+    layout,objects,samples=surveyed(stem,files,raw)
     heights=check(stem,raw['height'],objects,samples)
     return files,layout,heights

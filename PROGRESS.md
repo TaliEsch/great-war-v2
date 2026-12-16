@@ -347,3 +347,7 @@ Owner trial target 21 December evening; deadline 22 December 2026. **Game-verifi
 
 * [W18](workers/W18-report.md) merged `bdd4f3b`. The private eight-file SHARED delivery in `work/V2_BOURLON_01-2ufi8sy3` has both genuine object lists and its own regenerated passability pair. Both movement-class reopens support 272 proposed layout samples and 30 objects. Advancing **only the sparse setup control**. Four movement patches in a separate experiment do not establish concealment, and no woodland variant was received. All eight strict entry alternatives remain >1.35× in W18's model. Not a balanced or game-tested field.
 * [W20](workers/W20.md) banks the missing height file on an independent reopen; then a short object-list landmark feasibility check only. No brush retry. No activation or Steam access.
+
+### 06:04 GMT · Bourlon setup evidence
+
+* [Both W18 movement views match](docs/tests/wood-deployment.md#16-december-0604--bourlon-shared-sparse-two-classes), including the ten clear landing checks. Northern middle entry still needs an actual arrival check beside the HQ. No registration before W20 height evidence. Optional Bellicourt seam probe declined by cold gate before launch; no changes to either private control.

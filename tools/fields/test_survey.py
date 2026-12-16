@@ -103,3 +103,25 @@ class SavedPlacement(unittest.TestCase):
             self.regions[60,150]=c
             with self.assertRaisesRegex(ValueError,'unused sector'):
                 self.run_check()
+
+    def test_bourlon_second_view_required(self):
+        with self.assertRaisesRegex(ValueError,'evidence'):
+            s.verified(s.BOURLON,None,None,dict.fromkeys(('grid','movement','regions','height')))
+
+    def test_bourlon_sparse_only(self):
+        a=self.moves
+        for view in a,a.transpose(1,0,2):
+            view[16:-16,17:23]=s.ZONE
+            view[16:-16,-23:-17]=s.ZONE
+        s.sparse_ground(self.regions,a)
+        a[17,120]=s.CLEAR
+        with self.assertRaisesRegex(ValueError,'ring'):
+            s.sparse_ground(self.regions,a)
+        a[17,120]=s.ZONE
+        self.regions[190,75]=s.REGION['A']
+        with self.assertRaisesRegex(ValueError,'gap'):
+            s.sparse_ground(self.regions,a)
+        self.regions[190,75]=0
+        a[36,156]=0
+        with self.assertRaisesRegex(ValueError,'shoulder e4'):
+            s.sparse_ground(self.regions,a)

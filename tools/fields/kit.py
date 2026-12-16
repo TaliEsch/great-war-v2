@@ -15,7 +15,8 @@ CHECKS = {
             'Can arrivals escape the blue band, walk along the extreme southern edge or slip around a corner? '
             'After a point changes hands, check whether queued arrivals and side access change. '
             'Compare a crossing through the narrow middle with the outside lanes.'),
-    BOURLON: ('Check the middle northern reserve near the command and both side entries. '
+    BOURLON: ('Compare the middle northern reserve near the command with its southern counterpart. '
+              'Check for blocked arrivals, diversions or overlapping starts, then test both side entries. '
               'Compare the western village turn with the eastern gap. Can either side move between them? '
               'Check side access again after a point changes hands. Flag any unavoidable western shortcut.'),
 }

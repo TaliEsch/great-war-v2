@@ -82,4 +82,4 @@
 80. [x] Lead: [check the actual minimap](docs/designs/wood-deployment.md#0543--check-the-in-battle-map-not-just-the-catalogue-tile) against its terrain, including the skirt and both axes; keep live company offsets open.
 81. [x] Lead: [first field identification sheet](docs/designs/bellicourt-layers.md#16-dec--field-identification-sheet) for the 0.4 control, separate from the mod and any future authorization.
 82. [ ] [W20](workers/W20.md): independent Bourlon sparse height handoff and bounded, separate editor object-list landmark feasibility. No third context-paint attempt or gameplay claims.
-83. [ ] Lead: [Bourlon sparse deployment evidence](docs/designs/wood-deployment.md#0602--sparse-bourlon-must-match-both-movement-panes) from both movement classes and reserve approaches, before W20 relief. No cover claim.
+83. [x] Lead: [Bourlon sparse deployment evidence](docs/designs/wood-deployment.md#0602--sparse-bourlon-must-match-both-movement-panes) from both movement classes and reserve approaches, before W20 relief. No cover claim.
