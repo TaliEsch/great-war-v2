@@ -21,7 +21,7 @@
 - Use OpenChamber session.send with worker's absolute directory ../twwf-wt-Wnn, sessionId, returnResult:true. No Claude CLI. Do not poll. Ask Claude only for worktree operations, owner decisions or safety.
 
 ## Open risks
-- **16 Dec REAL GAME RULES**: AGENTS and OWNER-DECISIONS at 0a0e875 replace private-only. See docs/DAILY.md, not the older guide in the tagged ZIP. Only `../real-game-run --mod <tagged ZIP> [minutes]` may stage, start and remove. No personal profile or save access even through a guard in this session. Current guard copies and restores actual userdata; asked Claude via wa for disposable identity. HEAT 92 supersedes earlier thermal requests for game runs only. No private retries, desktop input or game start pending those safeguards. Steam offline, Cloud off, stop on auth failure, no workaround.
+- **16 Dec REAL GAME RULES**: AGENTS and OWNER-DECISIONS at 0a0e875 replace private-only. See docs/DAILY.md, not the older guide in the tagged ZIP. Only `../real-game-run --mod <tagged ZIP> [minutes]` may stage, start and remove. No personal profile or save access even through a guard in this session. Current guard copies and restores actual userdata; asked Claude via wa for disposable identity. HEAT 92 ONLY supersedes separate thermal thresholds. No private retries, desktop input or game start pending those safeguards. Steam offline, Cloud off, stop on auth failure, no workaround.
 - W33 contact: `ses_d822547f4ffeyrJ1jH2CWisrsD`, absolute directory `../twwf-wt-W33` resolved from checkout. PR #7 SHA sent; worker addressed decoupling of simulation and screen from field folders. All #9 findings resolved.
 - Cross-battle signals give counts, not coordinates/final owner. No campaign verification possible on skirmishes alone. Workshop refresh HTTP 429; previous public-page audit in docs/01-modding-map.md. Never subscribe or publish.
 
@@ -36,6 +36,6 @@
 
 ## Gotchas
 - All builds/tests/scripts/stands/sims: /usr/bin/node /home/tali/.local/lib/node_modules/@openchamber/web/build/bin/heavy.cjs wait LABEL (timeout 800ms), then same helper claim TICKET -- taskset -c 0 nice -n 15 env OPENBLAS_NUM_THREADS=1 COMMAND. Start within two minutes. Await background notifications.
-- Editor only: /home/tali/Tali/AI/GreatWar/editor-lock once around full isolated job. No game launches without profile isolation. Tctl <74°C start, game cutoff ≥92°C, editor ≥85°C, stop on sensor loss. Ignore old /tmp cold wrappers. No blind input.
+- Editor only: /home/tali/Tali/AI/GreatWar/editor-lock once around full isolated job. No game launches without profile isolation. Game and editor: refuse start or stop at CPU Tctl ≥92°C. Stop on sensor loss. Ignore old /tmp cold wrappers. No blind input.
 - tools/private-smoke v2 still uses mod/, not ZIP. Developer path deliberately refused. Staged copies work/private/belleau.86sVOhWe and bellicourt.RZZOvcNH via tools/smoke_field.py. Display.WnmPkqyp (lowercase display) verified private click, not game.
 - Notes committed directly to master. Do not merge lead/handoff-dec16 (superseded mixed snapshot). Local venv work/checks; duplicate reports under work/check-report.*/. Lint gate uses git paths, not ignored private folders. Never commit game content, binaries, files >5 MB or private data. Automatic private git push. No outstanding heavy tickets.

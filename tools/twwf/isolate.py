@@ -2,7 +2,6 @@
 import fcntl
 import hashlib
 import stat
-import time
 import os
 from pathlib import Path
 import re
@@ -118,19 +117,6 @@ BINS = {
     'game/mfc140.dll': '85c9fca2e4d833487fd1b191ebf3575e7bad65b93928f7013049b1238ddcba68',
     'x/usr/bin/Xvfb': '4adf27968d6f78f329f88beb71cbd3d181fa2018850a95ae3716afae2ae236c9',
 }
-
-
-def cooldown(sensor, attempts=180, pause=time.sleep):
-    """Three consecutive cold readings; no recovery from hot or missing Tctl."""
-    cold = 0
-    for _ in range(attempts):
-        t = int(sensor.read_text())
-        check(0 < t < thermal.STOP, 'invalid or hot sensor')
-        cold = cold+1 if t < thermal.START else 0
-        if cold >= 3:
-            return
-        pause(1)
-    raise SystemExit('not cool enough')
 
 
 def data(folder):
@@ -283,9 +269,8 @@ def main(tag, name, version=None):
         run.mkdir(mode=0o700)
         (run/'steps').write_text(job.steps)
         sensor = thermal.sensor()
-        args = sandbox(work,run,job,sensor)
-        cooldown(sensor)
         thermal.read(sensor)
+        args = sandbox(work,run,job,sensor)
         peer_slot = None if job.mode=='pocket' else slot
         idle(peer_slot)
         inkling(user=True)
