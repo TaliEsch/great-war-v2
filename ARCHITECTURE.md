@@ -121,3 +121,7 @@ Three parallel tools serve [one return question](docs/tests/fast-return.md), not
 ## Test evidence boundary
 
 [Owner practice](OWNER-DECISIONS.md#evening-16-dec-2026--evidence-and-recovery): add filtered state rows to TEST builds only, preserving unknowns and independent screenshots. P tester and E evaluator agree criteria before launch; evaluator alone checks original evidence and promotes `features.json`. Calibrate with P9/P10. Derive the PROGRESS count and 48-hour deadline from the ledger. [Reflection and handoff thresholds](AGENTS.md) apply to all workers.
+
+### Automated quality gate · rollout
+
+[tools/lint](tools/lint/README.md) owns pinned formatter and static analysis entry points, not gameplay. PR preparation applies StyLua and Ruff format on the author branch only. `tools/check` independently checks formatting and runs strict Ruff, sandbox luacheck/selene, LuaLS and symilar for CI and local feedback. Tool environments and reports stay private. No skip lists, suppressions or diagnostic baselines. See [rollout](PLAN.md).
