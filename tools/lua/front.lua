@@ -81,6 +81,7 @@ if source then
     server.Get_Current_Front_Battle_Count=function() return 0 end
     server.Get_Current_Front_Age=function() return 17 end
     env.PG_Import,env.print=host.PG_Import,noop
+    env.Get_Object_By_Name=noop
     env.Get_Instance_Name=function() return id end
     env.Get_Is_Human_Attacker=function() return true end
     env.Localize,env.Replace_Tokens=tostring,tostring
