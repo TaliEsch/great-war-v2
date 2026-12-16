@@ -29,6 +29,7 @@
   before November consideration. Recheck all required balances; never infer the answer from them.
 - Missing receipt, rejection, timeout or lost eligibility gives no retry. Never pay a native price in Lua.
 - Preparation: one plan, confirmed debit, two contiguous advances, one matching fee request.
+  Uncorrelated payment or ambiguous attack closes it. Ignore only the exact mirror and 19→20 control.
   No retry or renewal. Only a separate settlement confirms use; next round closes.
 
 ## Side effects

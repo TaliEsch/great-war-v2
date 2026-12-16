@@ -65,7 +65,8 @@ function rule.step(state,e,cfg)
         and e.source==plan.source and e.dest==plan.dest and phase~='pending' and phase~='used' then
         return close()
     end
-    if kind=='prep_payment' and phase=='offered' and e.id==id then
+    if kind=='prep_payment' and phase=='offered' then
+        -- One offer only: even an uncorrelated receipt exhausts the attempt.
         if r~=cfg.start or not matches() or e.result~='paid' or p.currency~='Supply'
             or p.amount~=-cfg.price or p.before~=state.supply or p.after~=state.supply-cfg.price then
             return close()
@@ -73,10 +74,10 @@ function rule.step(state,e,cfg)
         return {phase='paid',plan=id},{}
     end
     if kind=='prep_attack' and phase~='pending' and phase~='used' then
-        -- A known different front is irrelevant. A possible match with missing
-        -- evidence must not turn a second attack into the first.
-        if type(e.source)=='string' and type(e.dest)=='string' and e.source~='' and e.dest~=''
-            and (e.source~=plan.source or e.dest~=plan.dest) then return state,{} end
+        -- Only the exact mirror and the Verdun → Metz control are known
+        -- unrelated. An ambiguous order must not preserve a second chance.
+        if (e.source==plan.dest and e.dest==plan.source)
+            or (e.source==cfg.control.source and e.dest==cfg.control.dest) then return state,{} end
         if phase~='ready' or r~=cfg.start+2 or not matches() or p.first~=true or p.fee~=cfg.fee
             or (p.mode~='manual' and p.mode~='auto') or type(p.battle)~='number'
             or not (p.battle>=1 and p.battle<=999999 and p.battle==math.floor(p.battle)) then

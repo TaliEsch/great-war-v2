@@ -112,7 +112,7 @@ for _,reverse in ipairs({false,true}) do
         advance(20); advance(21); advance(21); reload(); phase('ready')
         churn(20); phase('ready')
         local other=fact('prep_attack')
-        other.dest=metz
+        other.source,other.dest=verdun,metz
         assert(not send(other)); phase('ready')
         local attack=fact('prep_attack',21,mode)
         local before=rt.util.copy(state())
@@ -146,6 +146,15 @@ local function invalid(stage,key,value,nested)
     t[key]=value
     assert(not send(e))
     if stage=='prep_offer' then assert(not choice)
+    elseif stage=='prep_payment' then
+        phase('closed')
+        assert(not send(fact('prep_payment'))) -- valid same-round correction must not arm
+        phase('closed'); advance(20); advance(21)
+        assert(not send(fact('prep_attack')) and not discount)
+    elseif stage=='prep_attack' then
+        phase('closed')
+        local later=fact('prep_attack'); later.payload.battle=38
+        assert(not send(later) and not discount); phase('closed')
     elseif stage=='prep_settlement' then assert(state().phase~='used')
     else
         if root.round<20 then advance(20) end
@@ -162,6 +171,12 @@ for _,stage in ipairs({'prep_offer','prep_payment','wait','ready','prep_attack',
     invalid(stage,'dest_owner',allied,true); invalid(stage,'continuous',false,true)
     if stage~='prep_attack' then invalid(stage,'dest',metz); invalid(stage,'source',metz) end
 end
+-- A nonempty string is not proof that the first order was unrelated.
+for _,bad in ipairs({'?', 'strategic_region_32', 'STRATEGIC_REGION_032', verdun, 'STRATEGIC_REGION_33'}) do
+    invalid('prep_attack','dest',bad)
+end
+for _,bad in ipairs({'?', 'strategic_region_19', thionville}) do invalid('prep_attack','source',bad) end
+invalid('prep_payment','id','V2_preparation_32_19_r19')
 for _,n in ipairs({549,550.5,-1,'550',false,10000000}) do invalid('prep_offer','supply',n,true) end
 invalid('prep_offer','supply',nil,true); invalid('prep_offer','cleared',nil,true)
 for _,result in ipairs({'declined','accepted','success','unknown','refused'}) do
