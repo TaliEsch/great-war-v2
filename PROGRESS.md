@@ -28,6 +28,11 @@
 
 **Trial 22 Dec 2026 evening · freeze 29 Dec evening · integration, play tests, fixes and guide 30–31 Dec · final 1 Jan 2027.** Keep all eight and the maps in scope. Both handoffs exclude unverified features. A skirmish does not verify a campaign feature. Play-tests run in play-test workers via `../real-game-run` (AGENTS, owner 16 Dec). At risk: precise physical damage replay, permanent point control and the cross-battle state bridge. No full railway simulator or per-unit XP system forecast.
 
+## 16 Dec 14:30 UTC · hold comprehension
+
+- [Stage 6](docs/egm/goldfish/orders/comprehension_report.md) verbatim `9386cb9` (fresh session `ses_d80bfc6f0ffeGnZ77CUuWnknhf`). Four major ambiguities: actual competing spend, field identity, first invisible challenge, observable reversal. One nit: shared job guard undefined. The paraphrase distinguishes continuous control from final ownership and notes the absent tactical inputs. No enablement. Stage 7 requested, frozen SHA-256 `202d79e601f4b60191deec48bdb1bbaefd7399e454b645d9f6f6144675550825` rechecked in both trees.
+- #30 `be0a9b1` approved without further findings, merged `31fbf21`. Daily unchanged; no diagnostic runtime evidence to include.
+
 ## 16 Dec 14:23 UTC · P2 selection only so far
 
 - **Receipt build**, not daily. Lead inspected private `../play-evidence/P2/D01i.png` (V2 Verdun Receipt, Campaign, pending restart) and `D01m.png` (photosensitivity warning, no visible continuation). D01k–m byte-identical, 14:17:12–14:21:53. Restart accepted 14:16:52. Neither a diagnosis nor proof of Loaded, a new campaign, callbacks or a dialog. No blind inputs or relaunch.
