@@ -1,5 +1,7 @@
 """W2 on final editor anchors; coarse overview and W14 lattice, not game pathfinding."""
 
+from math import dist
+
 import numpy as np
 from bundle import WORK, TITLE, KIT, require
 from tools.bourlon2.models import Mesh, weights
@@ -115,7 +117,9 @@ def execute(out):
                 for result in report['objectives'][g].values():
                     require(result['reachable'] and None not in result['spawn_costs'].values(), 'lost route')
                     for k,v in result['spawn_costs'].items():
-                        require(abs(expected['e'+k[1:]][0]+1400-v)<1e-4,'mesh vs SOB spoke')
+                        e='e'+k[1:]
+                        length=dist(KIT['points'][k]['xy'],mesh.xy[e])
+                        require(abs(expected[e][0]+length-v)<1e-4,'mesh vs SOB spoke')
                 write(name,report)
                 if not lost:
                     write(name+'-input',data)

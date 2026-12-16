@@ -35,7 +35,7 @@ wait 2
 click 985 730
 wait 4
 snap focus
-paint 934 662 1035 780 232 527 0 0 255
+paint 946 673 1035 780 232 527 0 0 255
 snap back
 paint 1093 666 1194 787 279 527 0 0 255
 snap crown

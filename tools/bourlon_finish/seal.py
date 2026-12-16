@@ -1,4 +1,5 @@
 """Bind screenshots and private eight-file handoffs to actual Save As results."""
+import hashlib
 import os
 import json
 import shutil
@@ -50,7 +51,15 @@ def observations(h,g1,g2,s1,s2):
     for path in grids:
         alignment(path)
     a,b = [run(t,'finalcheck') for t in (s1,s2)]
+    # Exact RGB of the labels in the inspected ss pair. Equal overview
+    # pixels alone would not detect a missed class change.
+    labels = {'movement':'843bec013e73620c565b59216c47f663a4a56ce8ebb443a141589f4425ec1402',
+              'vehicle':'05e2a7c5209a10a130f64b1a0f8d6ad8e253d63bcf0cde3288ff13095ea622ce'}
     for folder in a,b:
+        for name,expected in labels.items():
+            with Image.open(folder/(name+'.png')) as im:
+                require(hashlib.sha256(im.crop((100,794,206,817)).tobytes()).hexdigest()==expected,
+                        'wrong movement class '+name)
         regions(folder/'regions.png')
         bands(shots(folder,'movement'))
     for name in ('movement','vehicle','regions'):
