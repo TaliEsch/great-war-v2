@@ -7,37 +7,11 @@ from pathlib import Path
 import re
 from xml.etree import ElementTree as ET
 
+# Preserve the public tools.sim.data imports used by the simulator and its CLIs.
+from tools.twwf.validation import SEATS, integer, label, number, one, require, text, unique
 
-SEATS = ('allied', 'central')
+
 REVIEWED = {'17044257': '365fbe4688f500794e2279284748cc331f0eef86a4b775d0f273f058ce41a861'}
-
-
-def require(ok, message):
-    if not ok:
-        raise ValueError(message)
-
-
-def number(x, low=0, high=1e7):
-    require(type(x) in (int, float) and low <= x <= high, f'expected number in [{low},{high}]')
-    return x
-
-
-def integer(x, low=0, high=10000):
-    require(type(x) is int, 'integer required')
-    return number(x, low, high)
-
-
-def label(x):
-    require(isinstance(x, str) and x.strip() and len(x) <= 200, 'missing/invalid label')
-    return x
-
-
-def unique(items):
-    result = {}
-    for key, val in items:
-        require(key not in result, f'duplicate key {key}')
-        result[key] = val
-    return result
 
 
 def read(path, limit=2**20):
@@ -121,16 +95,6 @@ def synthetic():
                  -9, dict.fromkeys(SEATS, 80), 120, 12, 8, 16, 25, 50, 4, 30, .4, 10, .12, 3,
                  ((.6, ('down','down','even')), (1., ('down','even','up')), (1.4, ('even','up','up'))),
                  {'down': (-8, .8, 'up'), 'even': (-1, .5, 'even'), 'up': (1, .2, 'down')})
-
-
-def one(node, path):
-    children = node.findall(path)
-    require(len(children) == 1, f'expected one {path} in {node.get("Name", node.tag)}')
-    return children[0]
-
-
-def text(node, path='.'):
-    return label(one(node, path).text).strip()
 
 
 def val(node, path):

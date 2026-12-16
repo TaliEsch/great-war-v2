@@ -9,17 +9,22 @@
 - `test_masks.py` and `test_reopen.py` supply synthetic pixels; `test_sim.py` supplies alternate geometry.
 - `FinishTest` checks the fixed TEST payload, choices, exclusion from normal builds and scratch rejection.
   `tools/lua/finish.lua` tests both sides and scales, phase order and refusal. Private sealing checks cloned PG flags and the real field HUD.
+- `test_variant.py` uses temporary synthetic XML for `tools.selector` and `variant.forecast` (string or Path).
+  Check monthly starts, conditioned pool output and CLI refusal on missing XML.
 - `test_package.py` and `test_game.py` exercise archive selection, sealing and scratch install.
 - `test_isolate` exercises SHARED digest pins, independent edits, and changed-input refusal.
   It checks author and pinned reopen evidence, shared control steps and drag timeout headroom.
   `test_masks.Stepped` rejects holes, touching or missing strips, stray marks, wrong colours
   and retry probes that would sample a previous strip.
 
+- Runner tests use disposable fake commands, profiles, manifests and staging roots; no desktop or deployment.
+
 ## Invariants
 - Use synthetic inputs, mocks and tracked sources only. No live game, editor, desktop or personal files.
 - A recorded refusal is not a launch. Count samples at both admission checks and exercise the independent running watchdog.
 - Exercise 91,999 and 92,000 millidegrees explicitly, not values derived from the implementation.
 - Check lost and malformed inputs before child creation as well as during a run. No unconditional test skips.
+- Compare age-only, native and probe at both visits. Reject broken aliases, dates and edges; never assign an unknown pool member.
 - `FrontTest` checks the battle-age scalar, registrations, all missing/colliding inputs, Lua bindings, text width and both pinned fields.
   `tools/lua/front.lua` supplies independent count, raw ID and entry cases, including contradictory reports.
 - Receipt tests reject mismatched dialog mode, captions and manager label. Reject extra members, nested overrides, missing scripts and duplicate campaign settings.
