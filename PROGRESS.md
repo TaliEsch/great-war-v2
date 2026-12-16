@@ -39,6 +39,11 @@
 
 **Daily integrated build · verified-only owner checkpoint 22 Dec evening unless cancelled · no freeze or fixed final deadline.** Keep all eight and maps in scope as backlog, not simultaneous designs. A skirmish does not verify a campaign feature. Play-tests run in play-test workers via `../real-game-run` (AGENTS, owner 16 Dec). At risk: precise physical damage replay, permanent point control and the cross-battle state bridge. No full railway simulator or per-unit XP system forecast.
 
+## 16 Dec 16:25 UTC · P9 closure and report review
+
+- K01f shows the receipt already loaded. Runner markers: one client started 15:59:41, foreground from 15:59:43, closed 16:21:56; V2 removed, runner returned 16:23:14. No restart or startup intervention. Not evidence of a supported bypass. The authority for this diagnostic is exhausted.
+- #35 `ce5f5b8`: inspected report-only diff against the battle frames, runner and phase record (85 shots, 58 inputs, 51.5–74.9°C at samples). No runtime or tool changes. Lead `tools/check` on master `8f3c4f9` and proposed `42a628b`, `work/p9gate.Ymh7BX0D`: 11 tools folders / 194 files, 140 Python / 16,149 lines, both full duplicate reports zero, 18 mod Lua, 66 shared tests, four smoke, four offline replays unchanged.
+
 ## 16 Dec 16:23 UTC · P9 reached June
 
 - Lead checked K07n and K08a–d. One advance from May 5,985 Gold / 1,900 Supply to June 7,485 / 1,900, same visible owners. Spy and turn notices only. Manual route solved; no confirmed qualifying destruction or cross-turn delivery. No promotion, no repeat of this diagnostic and no clock reset.
