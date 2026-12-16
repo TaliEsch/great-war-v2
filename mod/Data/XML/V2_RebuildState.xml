@@ -1,0 +1,6 @@
+<?xml version="1.0"?>
+<ObjectStates>
+  <ObjectStateTypeClass Name="V2_front_memory_Rebuilding">
+    <IsRefCounted>false</IsRefCounted>
+  </ObjectStateTypeClass>
+</ObjectStates>

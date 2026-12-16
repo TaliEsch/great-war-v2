@@ -1,0 +1,11 @@
+<?xml version="1.0"?>
+<GameConstants>
+  <GameConstantsClass>
+    <StrategicRegionEffectStatesToTextIDs network="client" append="">
+      <entry>
+        <state>V2_front_memory_Rebuilding</state>
+        <text_id>TEXT_V2_REBUILD_PRICE</text_id>
+      </entry>
+    </StrategicRegionEffectStatesToTextIDs>
+  </GameConstantsClass>
+</GameConstants>

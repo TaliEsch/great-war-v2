@@ -1,5 +1,4 @@
 # Shared V2 tools · offline and private editor
-
 ## Interface
 - Import `tools.twwf` modules from the checkout root. Example: `mapio.recipe('bourlon/height')` returns a validated Job, not a launch.
 - `mapio.py` reads `maps/editor.json`, pins steps and handoffs, prepares overlays and checks reopened evidence.
@@ -9,8 +8,9 @@
 - `screen.py` measures masks and alignment; `python3 -B -m tools.twwf.screen --root DIR baseline/view candidate/view` compares the second view with the first.
 - `sim.probe(model, case, radius)` scores paired routes for a `Scenario`; the model supplies the solver.
 - `package.archive_check(files, out, basename, validate)` seals a private ZIP and returns a relative path and digest.
-- `package.memory_observer(rev,tile,receipt=False)` builds the separate observer payload.
+- `package.memory_observer(rev,tile,receipt=False)` excludes regional effect XML.
   `python3 -B -m tools.observer --receipt` opts into one diagnostic dialog, never region writes.
+- `package.rebuild_fragment(rev)` returns offline XML roots by registration kind. Never installed.
 - `game.install(pin)` checks that ZIP and returns a new, uninitialized scratch prefix. See `tools/daily.py`.
 - `mapio.evidence(work, tag, step=None)` defaults to the height recipe; supply a registered
   local step to check a layer run. `screen.stepped(before, after, stands, colors)` returns
@@ -19,7 +19,6 @@
   rectangles. Positive inset generates a single interior Brush target per stand.
   The second movement probe must fit wholly below the overlap. Author drags split
   button release into a separate bounded command.
-
 ## Invariants
 - One cutoff: refuse or stop at Tctl ≥92°C. Require a valid positive reading. No separate cooldown threshold.
 - Host admission, namespace watchdog, sparse evidence and legacy smoke guard share `thermal.py`.
@@ -32,7 +31,6 @@
   may reuse a same-field control via `steps` with identical digest (no alias chains).
 - `Scenario` requires two ordered objective pairs. Route scores and masks are not game results.
 - Seal only reviewed members; never install over another tree. No Steam, personal profile or real-game operations.
-
 ## Side effects
 - Before editor launch, `isolate.inkling` can stop an active `llama.service` in user and system managers. It does not restart it.
 - The editor wrapper starts isolated processes and writes private working files, traces and images.
