@@ -47,6 +47,8 @@
 
 **Daily integrated build · verified-only owner checkpoint 22 Dec evening unless cancelled · no freeze or fixed final deadline.** Keep all eight and maps in scope as backlog, not simultaneous designs. A skirmish does not verify a campaign feature. Play-tests run in play-test workers via `../real-game-run` (AGENTS, owner 16 Dec). At risk: precise physical damage replay, permanent point control and the cross-battle state bridge. No full railway simulator or per-unit XP system forecast.
 
+- #80 `31f5cf3` updates only the handoff, overview and ledger. `ae9456d` vs `19878ef` (`work/return-gate.2g6X2GtP`): same counts as #79, both full duplicate reports zero.
+
 ## 16 Dec 23:10 UTC · first clock comparison
 
 - #76 `c768dd2` records no independent access and no credit. #77 `570a8ea` keeps May timing in the TEST adapter only, using unchanged stock settlement. Compared `16aab03` with `81e3955` and `00d30cb` (`work/return-gate.jf8NuXY2`): 13 folders / 257 files, 166 Python / 25,739 → 25,739 / 25,782 lines, all full duplicate reports zero, 58 Lua, 211 → 211 / 213 shared + 155 legacy + 25 maps + 4 smoke. No game result.
