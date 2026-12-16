@@ -29,15 +29,15 @@ FACING = {
 }
 
 
-def reference():
-    root = SRC / "lua/lua/TrenchTemplates"
+def reference(src=SRC):
+    root = src / "lua/lua/TrenchTemplates"
     for side, direction in [("S", "SOUTH"), ("N", "NORTH")]:
         text = (root / f"FAR_20x25_MAP_01_TMP_{direction}_000_PLAYER.lua").read_text()
         for suffix, angle in FACING[side].values():
             assert re.search(
                 r'\["Facing"\] = ' + re.escape(str(angle)) + r',\s*\["ObjectType"\] = "' + BASE + suffix + '"', text
             )
-    return dimensions()[BASE]
+    return dimensions(src)[BASE]
 
 
 def ground(stem):

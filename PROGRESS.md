@@ -64,7 +64,11 @@
 
 ## 16 Dec 21:13 UTC · strict gate and TEST preparation
 
-- #67 `30027ac`: compared `5dd5f04` and `78ced43` (`work/return-gate.ou0iUP5Z`). Same 13 folders, 252 files and 164 Python files, 25,424→25,450 lines, both full duplicate reports zero; 23→58 Lua. 197 shared and four smoke plus 155 legacy and 25 map cases. Reviewed source injection, portable discovery, CI pins and non-shipping boundary. No play credit. [P12](workers/P12.md) and [E2](workers/E2.md) require agreement and separate release.
+- #67 `30027ac`: compared `5dd5f04` and `78ced43` (`work/return-gate.ou0iUP5Z`). Same 13 folders, 252 files and 164 Python files, 25,424→25,450 lines, both full duplicate reports zero; 23→58 Lua. 197 shared and four smoke plus 155 legacy and 25 map cases. Reviewed source injection, portable discovery, CI pins and non-shipping boundary. Merged `c2ab913`; final low (standalone private sample detection) goes in the immediate follow-up. No play credit. [P12](workers/P12.md) and [E2](workers/E2.md) require agreement and separate release.
+
+## 16 Dec 21:03 UTC · strict cleanup
+
+- #65 `dc59fc4`: compared master `4c6e915` and proposed `f604bd8` (`work/return-gate.NC4KjNv5`): 13 tools folders, 249→252 files, 161→164 Python / 23,958→25,424 lines, 23 Lua, 193→197 shared and four smoke. Both full duplicate reports zero. Reviewed the single cleanup including the one-way survey dependency, packaging and staged runner safeguards. No live tool change or play credit.
 
 ## 16 Dec 20:47 UTC · protected workflow and formatting
 

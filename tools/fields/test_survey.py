@@ -1,9 +1,11 @@
 import unittest
+from unittest.mock import patch
 
 import numpy as np
 
 from tools.twwf.tests import registered
 
+from . import deploy
 from . import survey as s
 from .waist_extension import scale
 
@@ -13,6 +15,7 @@ EDGE_Y = 14500
 
 class SavedPlacement(unittest.TestCase):
     def setUp(self):
+        self.enterContext(patch.object(deploy, "reference", return_value=960))
         self.stem = s.BOURLON
         self.marks = s.positions(self.stem)
         self.xy = {k: dict(xy=list(xy)) for k, xy in self.marks.items()}
