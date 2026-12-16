@@ -20,6 +20,7 @@ Every change that goes into `master`: worker branches (`w/<id>`) and the lead's 
 
 ## Severity
 - **high**: safety breach, dishonest claim, a bug that breaks the game or a save, or a clear ARCHITECTURE/SANITY violation. Any high = `CHANGES-REQUESTED`.
+  These are ALWAYS high (the owner's top concern is code spaghetti, so don't downgrade them): a file copied or adapted from another folder instead of importing the shared module (look for duplicated functions, near-identical files, docstrings that name another file); a new top-level folder under `tools/` (or a new Lua module) that isn't listed in ARCHITECTURE.md; mechanic code that bypasses the Lua V2 core; runtime monkey-patching of another module's globals.
 - **medium**: a real bug or debt that should be fixed soon but doesn't block the merge.
 - **low**: polish.
 Don't pad: if it's clean, say so. Don't invent findings. Quote `path:line` for every finding.
