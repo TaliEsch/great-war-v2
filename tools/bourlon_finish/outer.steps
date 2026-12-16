@@ -1,0 +1,58 @@
+tall
+wait 14
+click 22 37
+wait 1.5
+click 83 83
+wait 2
+expect open Open
+type V2_BOURLON_01.ted
+key Return
+wait 11
+expect terrain V2_BOURLON_01.ted - <no server object file>
+click 22 37
+wait 1.5
+click 111 156
+wait 2
+expect object Open
+type V2_BOURLON_01_SPARSE.sob
+key Return
+wait 15
+expect shared V2_BOURLON_01.ted - V2_BOURLON_01_SPARSE.sob
+click 1327 62
+wait 10
+move 1067 830
+key ctrl+d
+wait 1.5
+wheel 60 5
+wait 22
+move 550 820
+wait 2
+snap before
+click 72 204
+wait 3
+move 985 730
+wait 2
+click 985 730
+wait 4
+snap focus
+paint 934 662 1035 780 232 527 0 0 255
+snap back
+paint 1093 666 1194 787 279 527 0 0 255
+snap crown
+paint 919 863 1026 984 226 588 0 0 255
+snap lip
+paint 1101 862 1192 985 280 588 0 0 255
+move 550 820
+wait 6
+snap spur
+click 22 37
+wait 2
+click 111 222
+wait 2
+expect saving Save As
+key Home shift+End
+type V2_BOURLON_01_OUTER
+key Return
+wait 18
+expect complete V2_BOURLON_01.ted - V2_BOURLON_01_OUTER.sob
+end

@@ -90,17 +90,31 @@ with (folder/'steps').open() as f:
             do('mousemove', *a, 'sleep', '0.12', 'click', '1')
         elif op == 'move':
             do('mousemove', *a)
+        elif op == 'look':
+            # Read-only motion with rectangle tool armed, no button events.
+            x, y = map(int, a)
+            if not (tall and 650 <= x <= 1460 and 250 <= y <= 1410):
+                raise SystemExit('outside tall view')
+            do('mousemove', str(x-8), str(y), 'sleep', '.5', 'keydown', 'Control_L',
+               'sleep', '.5', 'mousemove', str(x), str(y), 'sleep', '1.0',
+               'keyup', 'Control_L', 'sleep', '1.5')
         elif op == 'wheel':
             do('click', '--repeat', a[0], '--delay', '85', a[1])
         elif op == 'box':
             box(a)
-        elif op == 'paint':
+        elif op in ('paint', 'inset'):
             # Only evaluate a small patch of the rendered overview. Wine can
             # lose individual drags under load; never save a partial layout.
-            x0, y0, x1, y1, x, y, r, g, b = map(int, a)
+            x0, y0, x1, y1, x, y, *rgb = map(int, a)
+            def matches(color):
+                if op == 'paint':
+                    return color[:3] == tuple(rgb)
+                # Brush colours depend on context. This is a retry gate on
+                # initially clear land only, not verification of its value.
+                return color[:3] != (0,255,0)
             for attempt in range(5):
                 patch = ImageGrab.grab(bbox=(x-2, y-2, x+3, y+3), xdisplay=':93')
-                if sum(n for n, color in patch.getcolors() if color[:3] == (r,g,b)) >= 16:
+                if sum(n for n, color in patch.getcolors() if matches(color)) >= 16:
                     break
                 if attempt == 4:
                     snap('miss')
