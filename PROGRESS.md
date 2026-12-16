@@ -1,6 +1,6 @@
 # V2 feature ledger · 16 December 2026 · day 2
 
-**0 game-verified. Master 0.6 `v2-day2` built, tagged and file-installed privately; not launched.** Uninitialized prefix, activation unknown. [Build record](#16-dec-0757-utc--master-daily-06). [Binding rules](docs/SANITY.md) · [campaign hooks and ranking](docs/designs/campaign-v2.md). First target: load Belleau Waist, play into the battle and see a point change the objective count. The solo ZIP, editor views and Lua traces are **not** proof. **Launch pending:** private attempts stopped. 16 Dec REAL GAME NOW proposes `real-game-run`; binding operator limits still conflict (below). Offline Steam, Cloud off, protected staging and owner data isolation required. No direct owner access. Stop on Steam/auth errors. Calibration: **0 real battles**, balance unverified.
+**0 game-verified. Master 0.6 `v2-day2` built, tagged and file-installed privately; not launched.** Uninitialized prefix, activation unknown. [Build record](#16-dec-0757-utc--master-daily-06). [Binding rules](docs/SANITY.md) · [campaign hooks and ranking](docs/designs/campaign-v2.md). First target: load Belleau Waist, play into the battle and see a point change the objective count. The solo ZIP, editor views and Lua traces are **not** proof. **Launch pending:** private attempts stopped. Real-game staging authorized; personal saves are still visible to the wrapper (below). Offline Steam, Cloud off, protected staging and owner data isolation required. No direct owner access. Stop on Steam/auth errors. Calibration: **0 real battles**, balance unverified.
 
 | Feature | Idea / priority | Built | In-game verified | In today's build |
 |---|---|---|---|---|
@@ -22,6 +22,12 @@
 | Champagne AI | Deferred | No active change | No | No |
 
 **Trial 22 Dec 2026 evening · freeze 29 Dec evening · integration, play tests, fixes and guide 30–31 Dec · final 1 Jan 2027.** Keep all eight and the maps in scope. Both handoffs exclude unverified features. A skirmish does not verify a campaign feature. No private-copy retries or direct owner access. Use only an operator permitted by the current binding instructions. At risk: precise physical damage replay, permanent point control and the cross-battle state bridge. No full railway simulator or per-unit XP system forecast.
+
+## 16 Dec 08:56 UTC · revised pre-merge checks and launch boundary
+
+- `0a0e875` supersedes the private game rule. Rechecked `v2-day2` ZIP SHA-256 against the build record. [Current instructions](docs/DAILY.md) replace the embedded private-client route. No launch, activation or screenshots. The staging helper is not the blocker: `editor-lock --game` invokes a guard that copies and restores personal saves. Requested an isolated test profile via Claude and alignment of the wrapper's delayed heat stop with SANITY §11. No real profile or save access permitted in this session.
+- PR #9 `4000674`, lead `tools/check` before/after against `bef03c9`, logs `work/consolidate.Cnpx2O/{base,revised}`: 19→11 tool folders, 418→186 files, 214→139 Python files, 19,909→15,317 lines, symilar 1,004 (5.04%)→0. Three Lua files; 15→46 tests. Inspected eight changes including independent or reference-checked Data under read-only mount, private work roots on normal checkout, full mocked host sequence, JSON handoffs, CLI bases, log decoding and zero-cost cases. No editor launch. Await exact independent verdict and CI.
+- PR #8 `7957f21` Gemini APPROVE, all seven findings closed. Extra private Lua 5.1 probe `work/pre8.rajkuz/reload.lua`: 18 distinct functions in the V2 subset were dumpable using shipped registration constraints. Two synthetic fresh restores (with/without duplicate) each emitted one next-round candidate for region 32, no effect. Not a native serializer, tactical carry-over, or complete stock-state test. Hold merge for W33.
 
 ## 16 Dec 08:48 UTC · W33 returned, pilot controls
 
