@@ -1,0 +1,74 @@
+#!/bin/bash
+# Called from tools/check with the private Lua toolchain already on PATH.
+set -euo pipefail
+umask 077
+bin=${TWWF_CHECK_ENV:?}/usr/bin
+lua=$bin/lua5.1
+[[ -x $lua && -f $bin/luacheck && -r $bin/luacheck ]] || {
+    echo "Missing Lua 5.1 or luacheck in $bin" >&2; exit 2;
+}
+selene=$(type -P selene) || { echo 'Missing selene on PATH' >&2; exit 2; }
+selene=$(realpath "$selene")
+lint=("$lua" "$bin/luacheck" --config .luacheckrc --no-color --no-cache --codes
+      --max-cyclomatic-complexity 15)
+root=$PWD
+out=$(mktemp -d)
+trap 'rm -rf -- "$out"' EXIT
+# Include local development sources as well as every tracked Lua file.
+git ls-files -co --exclude-standard -z -- ':(icase)*.lua' > "$out/files"
+mapfile -d '' files < "$out/files"
+((${#files[@]})) || { echo 'No Lua sources' >&2; exit 2; }
+for path in "${files[@]}"; do
+    [[ -f $path && ! -L $path && $(realpath "$path") == "$root/$path" ]] || {
+        echo "Missing or indirect Lua source: $path" >&2; exit 2;
+    }
+done
+# Config indices are zero-based positions in this list, including probe paths.
+probes=(mod/Data/luaversions/current/lua/V2/Mechanics/Probe.lua tools/lua/V2_TESTState.lua tools/lua/harness.lua)
+"$lua" tools/lint/selene-std "$out" "${probes[@]}" "${files[@]}"
+# Resolve custom standards only in private scratch, not from the project tree.
+check_selene() (
+    cd "$out" || exit 2
+    "$selene" --num-threads 1 --no-exclude --quiet --no-summary --config "$1.toml" "$2"
+)
+
+# Check the actual path-specific standards, not just nonzero tool exits.
+accept() {
+    "${lint[@]}" --filename "${probes[$1]}" - <<< "$2" >/dev/null
+    check_selene "$1" - <<< "$2"
+}
+reject() {
+    local pattern=$1 code=$2 status=0
+    shift 2
+    "$@" <<< "$code" > "$out/control" || status=$?
+    if [[ $status != 1 ]] || ! grep -Eq "$pattern" "$out/control"; then
+        echo "Expected $pattern for: $code" >&2
+        cat "$out/control" >&2
+        exit 1
+    fi
+}
+forbid() {
+    reject "${3:-W113|W143}" "$2" "${lint[@]}" --filename "${probes[$1]}" -
+    reject "${4:-undefined_variable|incorrect_standard_library_use}" "$2" check_selene "$1" -
+}
+accept 0 'return math.floor(1.5)'
+for bad in _G print io.open os.time debug.traceback loadfile setmetatable math.random require \
+           Get_Timer_Remaining_Time MapData PGGame Force_Team_Win V2_SCRIPTS; do
+    forbid 0 "return $bad"
+done
+forbid 0 'V2_probe = 1' W111 unscoped_variables
+forbid 0 'math.floor = nil' W122 incorrect_standard_library_use
+accept 1 'return PGGame.Get_Player_Supply'
+forbid 1 'return PGGame.Get_Instance_Name'
+forbid 1 'return Force_Team_Win'
+forbid 1 'PGGame.Get_Player_Supply = nil' W122 incorrect_standard_library_use
+accept 2 'return os.time()'
+forbid 2 'return PGGame'
+
+# Collect both sets of diagnostics even during the initial cleanup.
+status=0
+"${lint[@]}" -- "${files[@]}" || status=1
+for i in "${!files[@]}"; do
+    check_selene "$((i + ${#probes[@]}))" "$root/${files[i]}" || status=1
+done
+exit "$status"
