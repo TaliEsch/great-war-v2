@@ -1,0 +1,8 @@
+#!/bin/bash
+# Run via the heavy-job helper's claim command; see docs/tests/editor.md.
+set -euo pipefail
+umask 077
+cd "$(dirname "$(realpath "$0")")/../.."
+python3 -I tools/landscape/cool.py
+# Don't nest this in another editor-lock. Hold a slot through bwrap teardown.
+exec /home/tali/Tali/AI/GreatWar/editor-lock python3 -I tools/landscape/isolate.py "$@"

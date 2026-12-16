@@ -1,0 +1,35 @@
+#!/bin/bash
+# On the documented Ubuntu host only. No installs, prefix reuse or Steam client.
+set -euo pipefail
+umask 077
+cd "$(dirname "$(realpath "$0")")/../.."
+git check-ignore -q work/probe
+[[ ! -L work ]] || { echo 'Refusing shared work link' >&2; exit 1; }
+mkdir -p work
+[[ -O work && $(stat -c %a work) == 700 ]] || { echo 'Need private work (0700)' >&2; exit 1; }
+python3 -IB tools/landscape/source.py ingest
+python3 -IB tools/landscape/source.py data
+cd work
+for d in x game proton vc prefix home inputs runs; do
+    [[ ! -e $d && ! -L $d ]] || { echo "Need fresh work/$d" >&2; exit 1; }
+done
+mkdir x game proton vc prefix home inputs runs
+src=$HOME/.steam/debian-installation/steamapps/common
+# Re-check the offline package against the reviewed Xvfb SHA.
+sha=e46d389ef552dfd557df22a49a1071fef2ab499951633e9857ebb763d7ae7d24
+
+cp /tmp/opencode/w16-offline/xvfb.deb x/pkg.deb
+echo "$sha  x/pkg.deb" | sha256sum -c -
+dpkg-deb -x x/pkg.deb x
+cp -r --no-preserve=mode "$src/TheGreatWar/"{Public_PGTerrainEditor64.exe,*.dll,TerrainEditor.logger.properties,TerrainEditorData} game/
+cp -al /home/tali/Tali/AI/GreatWar/twwf-extended/work/game/Data game/Data
+cp -r "$src/Proton 11.0/"{files,proton,filelock.py,steampipe_fixups.py,proton_3.7_tracked_files,version} proton/
+[[ -z $(find game -type l -print -quit) ]] || { echo 'Unexpected game symlink' >&2; exit 1; }
+cp "$src/Steamworks Shared/_CommonRedist/vcredist/2019/VC_redist.x64.exe" vc/
+(cd vc && cabextract -q VC_redist.x64.exe && cabextract -q -F mfc140.dll -d ../game a11)
+sha256sum -c <<'EOF'
+d9b08a85535e22a04ba8cd3780d1f5a44dd8060ce55bf7190f847bf4a61554e7  game/Public_PGTerrainEditor64.exe
+85c9fca2e4d833487fd1b191ebf3575e7bad65b93928f7013049b1238ddcba68  game/mfc140.dll
+4adf27968d6f78f329f88beb71cbd3d181fa2018850a95ae3716afae2ae236c9  x/usr/bin/Xvfb
+EOF
+grep -Fx '1795447021 proton-11.0-3-x86_64' proton/version
