@@ -25,6 +25,10 @@
 
 **Trial 22 Dec 2026 evening · freeze 29 Dec evening · integration, play tests, fixes and guide 30–31 Dec · final 1 Jan 2027.** Keep all eight and the maps in scope. Both handoffs exclude unverified features. A skirmish does not verify a campaign feature. Play-tests run in play-test workers via `../real-game-run` (AGENTS, owner 16 Dec). At risk: precise physical damage replay, permanent point control and the cross-battle state bridge. No full railway simulator or per-unit XP system forecast.
 
+## 16 Dec 11:20 UTC · observer restrictions
+
+- #19 `202d942`: both low findings fixed, exact-tip review clear. Lead inspected the constants boundary and both XML override controls. Lead `tools/check` on `8f1abdb` vs combined `d5c12ff` (comparison only), `work/earth-final.T2HHKO0B/`: 11 folders, 193 files, 140 Python / 15,919 → 16,008 lines, zero duplicate blocks, 16 Lua, 57 → 60 shared, four smoke and three offline replays. Receipt readback against stock sandbox, no gameplay.
+
 ## 16 Dec 11:15 UTC · isolated cost proposal
 
 - #18 merged `85b1bf8`; independent W26 work moved intact to `work/W26-4fafd33/` before retirement. Manifest digest unchanged. Old absolute paths are historical. `north` quarantined, movement-only `patchb` not for play. No further scenery work before the trial.
