@@ -171,11 +171,14 @@ def selector(mod, game, *, crossing=False, solo=False, wood=None, integration=Fa
 
 
 def main(argv=None, *, xml=Path('work/game/ModTools/src/xml')):
+    """Print an offline campaign forecast or report invalid inputs as CLI errors."""
     import argparse
     from datetime import date
+    from tools.twwf.validation import SEATS
     from tools.twwf.variant import Visit, forecast
 
     def number(value):
+        """Parse a nonnegative decimal CLI argument."""
         if not value.isascii() or not value.isdecimal():
             raise ValueError('expected non-negative integer')
         return int(value)
@@ -184,7 +187,7 @@ def main(argv=None, *, xml=Path('work/game/ModTools/src/xml')):
                                      allow_abbrev=False)
     parser.add_argument('origin', type=number)
     parser.add_argument('target', type=number)
-    parser.add_argument('owner', choices=('allied', 'central'), help='attacking origin owner; target opposite')
+    parser.add_argument('owner', choices=SEATS, help='attacking origin owner; target opposite')
     parser.add_argument('month', metavar='YYYY-MM')
     parser.add_argument('prior', type=number, help='earlier battles on this front')
     parser.add_argument('--age', type=number, help='observed front age instead of assumed elapsed months')

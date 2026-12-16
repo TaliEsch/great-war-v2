@@ -98,6 +98,13 @@ class Selector(unittest.TestCase):
         self.write()
         self.assertEqual(forecast(self.xml, JUNE).rows[-1].battle_age, 37)
 
+    def test_monthly_epoch_and_path(self):
+        self.assertEqual(forecast(str(self.xml), MAY), forecast(self.xml, MAY))
+        self.constants.find('.//StrategicStartDateDay').text = '15'
+        self.write()
+        with self.assertRaisesRegex(ValueError, 'first-of-month strategic start'):
+            forecast(self.xml, MAY)
+
     def test_orientation(self):
         for a, b, owner, alias, marker, leaf in [(32, 19, 'central', 'East', 1, 'mid_ALLIED'),
                                                 (32, 19, 'allied', 'West', 1, 'mid_GERMAN'),
@@ -196,6 +203,15 @@ class Selector(unittest.TestCase):
         for expected in ('Forecast only', 'Age18 (assumed', 'probe x40: 58 -> 1917-00-00 -> late_ALLIED',
                          'Age0 (supplied)', 'Pooled:', 'candidates only'):
             self.assertIn(expected, out.getvalue())
+        with redirect_stdout(StringIO()) as conditioned:
+            selector.main('20 32 allied 1916-05 0 --family West'.split(), xml=self.xml)
+        self.assertIn('Pooled: conditional on supplied oriented family', conditioned.getvalue())
+        self.assertIn('mid_GERMAN', conditioned.getvalue())
+        self.assertNotIn('mid_ALLIED', conditioned.getvalue())
+        with redirect_stderr(StringIO()) as err, self.assertRaises(SystemExit) as missing:
+            selector.main('19 32 allied 1916-05 0'.split(), xml=self.xml/'missing')
+        self.assertEqual(missing.exception.code, 2)
+        self.assertIn('GameConstants.xml', err.getvalue())
         for args in ('1916-13 0', '1916-06 -1', '1916-06 0 --age 19', '1916-06 0 --family mid_ALLIED'):
             with redirect_stderr(StringIO()), self.assertRaises(SystemExit) as error:
                 selector.main(('19 32 allied ' + args).split(), xml=self.xml)

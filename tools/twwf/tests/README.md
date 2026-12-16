@@ -7,7 +7,8 @@
 - `test_isolate.py` checks pinned recipes, mounts, links, admission order and coordinator teardown.
 - `test_editor_imports.py` compares legacy script and module CLIs in fresh Python processes.
 - `test_masks.py` and `test_reopen.py` supply synthetic pixels; `test_sim.py` supplies alternate geometry.
-- `test_variant.py` uses temporary synthetic XML for `tools.selector` and `variant.forecast`.
+- `test_variant.py` uses temporary synthetic XML for `tools.selector` and `variant.forecast` (string or Path).
+  Check monthly starts, conditioned pool output and CLI refusal on missing XML.
 - `test_package.py` and `test_game.py` exercise archive selection, sealing and scratch install.
 - `test_isolate` exercises SHARED digest pins, independent edits, and changed-input refusal.
   It checks author and pinned reopen evidence, shared control steps and drag timeout headroom.

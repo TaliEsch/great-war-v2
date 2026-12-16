@@ -5,7 +5,7 @@ from graphlib import TopologicalSorter
 from pathlib import Path
 from xml.etree import ElementTree as ET
 
-from tools.sim.data import SEATS, integer, label, one, require, text, unique
+from tools.twwf.validation import SEATS, integer, label, one, require, text, unique
 
 REGION = 'base_simplerts_campaign_region_instance'
 Stamp = tuple[int, int, int]  # effective dates allow zero month/day, unlike campaign dates
@@ -42,21 +42,25 @@ class Forecast:
 
 
 def _plain(node):
+    """Check that a container has no text mixed in with its children."""
     return not (node.text or '').strip() and not any((c.tail or '').strip() for c in node)
 
 
 def _scalar(node, path='.'):
+    """Read a unique text field with no child elements."""
     require(not len(one(node, path)), f'nested scalar {path}')
     return text(node, path)
 
 
 def _number(node, path):
+    """Parse an unsigned decimal field in the nonnegative signed 32-bit range."""
     value = _scalar(node, path)
     require(value.isascii() and value.isdecimal(), f'bad {path}')
     return integer(int(value), high=2**31-1)
 
 
 def _entries(node, tag, allow_empty=False):
+    """Validate a single XML list containing only Entry children."""
     entries = one(node, tag)
     require(_plain(entries) and (allow_empty or len(entries)) and all(e.tag == 'Entry' for e in entries),
             f'malformed or empty {tag}')
@@ -64,6 +68,7 @@ def _entries(node, tag, allow_empty=False):
 
 
 def _stamp(node, prefix=''):
+    """Validate calendar components while preserving zero month and day sentinels."""
     y, m, d = (_number(node, prefix + p) for p in ('Year', 'Month', 'Day'))
     require(m or not d, 'day without a month')
     date(y, m or 1, d or 1)  # reject impossible calendar components, preserve sentinels
@@ -71,6 +76,7 @@ def _stamp(node, prefix=''):
 
 
 def _table(node, tag, key, value):
+    """Sort four-field date records by unique cap or start date."""
     pairs = []
     for entry in _entries(node, tag):
         require(_plain(entry) and len(entry) == 4, f'bad {tag} entry')
@@ -79,12 +85,14 @@ def _table(node, tag, key, value):
 
 
 def _key(name):
+    """Normalize an instance or map reference for case-insensitive lookup."""
     return label(name).strip().casefold()
 
 
 class _Instances:
     """Index first; never rely on parent/leaf definition order or infer years from names."""
     def __init__(self, root):
+        """Check the inheritance graph before resolving any campaign families."""
         require(root.tag == 'Instances' and all(n.tag == 'Instance' for n in root), 'bad Instances')
         self.nodes = unique((_key(n.get('Name')), n) for n in root)
         self.parents = {k: _key(n.get('Variant')) for k, n in self.nodes.items() if 'Variant' in n.attrib}
@@ -102,12 +110,14 @@ class _Instances:
             ancestor = self.parents[ancestor]
 
     def name(self, key):
+        """Return the declared spelling of a concrete instance."""
         require(key in self.nodes, f'unknown instance {key}')
         node = self.nodes[key]
         require(node.get('CanInstantiate', 'true').casefold() == 'true', f'abstract instance {key}')
         return node.get('Name').strip()
 
     def resolve(self, ref):
+        """Follow plain aliases to a validated campaign base, never a dated leaf."""
         key = _key(ref)
         while self.parents.get(key) != REGION:
             name = self.name(key)
@@ -120,6 +130,7 @@ class _Instances:
         return key
 
     def _family(self, key):
+        """Match alternate starts one-to-one with direct date children of the base."""
         node = self.nodes[key]
         require(node.find('IsDateVariation') is None, f'not a base: {key}')
         children = {k for k, parent in self.parents.items() if parent == key
@@ -144,6 +155,7 @@ class _Instances:
                 f'not a swapped campaign pair: {a}, {b}')
 
         def layout(key):
+            """Compare terrain files at each start, including the undated base."""
             maps = []
             for start, k in self.families[key]:
                 self.name(k)  # insist even unselected alternates are concrete
@@ -154,10 +166,12 @@ class _Instances:
         return a, b
 
     def select(self, family, effective):
+        """Find the latest applicable alternate or fall back to the base."""
         return next(self.name(k) for start, k in reversed(self.families[family]) if start <= effective)
 
 
 def _pool(constants, instances):
+    """Collect both orientations of each stock pair without choosing a winner."""
     names = [_scalar(e) for e in _entries(constants, 'RegionFrontInstanceList')]
     require(len(names) % 2 == 0, 'unpaired pool entry')
     # Adjacency is significant here (GameConstants.xml:633-635), not a probability model.
@@ -167,6 +181,7 @@ def _pool(constants, instances):
 
 
 def _edge(entry, instances):
+    """Read a marker and owner bindings, or None for an unnamed front."""
     require(_plain(entry), 'unexpected front text')
     if len(entry) == 1:  # RegionId only
         return None
@@ -179,6 +194,7 @@ def _edge(entry, instances):
 
 
 def _edges(root, instances):
+    """Index directed fronts and cross-check reciprocal markers and owners."""
     require(root.tag == 'ObjectTypeList', 'bad region list')
     require(all(obj.tag == 'ObjectTypeClass' and obj.get('Classification') == 'StrategicRegion'
                 for obj in root), 'bad strategic region')
@@ -194,8 +210,9 @@ def _edges(root, instances):
     return edges
 
 
-def forecast(xml: Path, visit: Visit, multiplier: int | None = None) -> Forecast:
+def forecast(xml: str | Path, visit: Visit, multiplier: int | None = None) -> Forecast:
     """Score one deployment independently. No RNG, state carryover, or archive inspection."""
+    xml = Path(xml)
     edge = integer(visit.origin, 1), integer(visit.target, 1)
     require(visit.owner in SEATS, 'expected allied or central origin owner')
     require(type(visit.month) is date and visit.month.day == 1, 'expected first of month')
@@ -204,6 +221,7 @@ def forecast(xml: Path, visit: Visit, multiplier: int | None = None) -> Forecast
     require(root.tag == 'GameConstants', 'bad GameConstants')
     constants = one(root, 'GameConstantsClass')
     start = date(*_stamp(constants, 'StrategicStartDate'))
+    require(start.day == 1, 'expected first-of-month strategic start')
     require(visit.month >= start, 'precedes strategic start')
     months = 12 * (visit.month.year - start.year) + visit.month.month - start.month
     age = months if visit.age is None else integer(visit.age, high=months)
