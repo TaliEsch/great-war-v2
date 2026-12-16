@@ -193,7 +193,7 @@ def main(tag, recipe, overlay=None):
         args.extend(['--setenv', key, val])
     guard = runpy.run_path(str(root/'tools/smoke-guard.py'))
     sensor = guard['sensor']()
-    check(guard['safe'](sensor, 74000), 'Tctl too high')
+    check(guard['safe'](sensor, 62000), 'Tctl too high')
     os.sched_setaffinity(0, {0, 1} & os.sched_getaffinity(0))
     if os.nice(0) < 15:
         os.nice(15 - os.nice(0))
@@ -205,6 +205,7 @@ def main(tag, recipe, overlay=None):
     inkling()
     idle(slot)
     check(locked() == slot, 'lost slot')
+    check(guard['safe'](sensor, 62000), 'Tctl rose during preflight')
     # Timeout inside PID namespace: PID 1 exits with driver; kernel reaps
     # namespace children before the outer bwrap (and then editor-lock) returns.
     with (run/'console').open('w') as out:

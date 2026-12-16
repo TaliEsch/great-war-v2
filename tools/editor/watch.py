@@ -30,6 +30,6 @@ def monitor(path, pause=time.sleep, stop=os._exit):
 
 if __name__ == '__main__':
     path = Path('/temp')
-    read(path, 74000)
+    read(path, 62000)
     threading.Thread(target=monitor, args=(path,), daemon=True).start()
     runpy.run_path('/drive.py', run_name='__main__')

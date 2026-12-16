@@ -12,6 +12,14 @@ class Watch(unittest.TestCase):
             with self.assertRaises(RuntimeError):
                 read(probe, 74000)
 
+    def test_cold_editor_preflight(self):
+        probe = Mock()
+        probe.read_text.side_effect = [61999, 62000, 74375]
+        read(probe, 62000)
+        for _ in range(2):
+            with self.assertRaises(RuntimeError):
+                read(probe, 62000)
+
     def test_stops(self):
         for last in [85000, 0, '', OSError()]:
             probe, sleep, stop = Mock(), Mock(), Mock()
