@@ -35,11 +35,12 @@ local function host_fixture(source)
         local id = 'FAR_20x25_MAP_02_000_ALLIED_1916'
         local rows, hidden = {}, nil
         local misc = libs.PG_Import('Design.Misc')
-        misc.ListBoxText_Add_Text = function(_, text)
+        misc.ListBoxText_Add_Text = function(group, text)
             rows[#rows + 1] = text
-            return #rows
+            return group .. 'row' .. #rows
         end
-        misc.ListBoxText_Set_Text = function(_, row, text)
+        misc.ListBoxText_Set_Text = function(group, handle, text)
+            local row = assert(tonumber(handle:match('^' .. group .. 'row(%d+)$')), 'bad HUD handle')
             confirm(rows[row])
             rows[row] = text
         end
@@ -111,10 +112,10 @@ local function host_fixture(source)
                 end
             end
             env.SetObjectiveText()
-            confirm(rows[env.Phase01_ObjectiveObjects.Bonus_01.Obj] == 'DF ' .. entry .. '  R32  N0  Age17')
-            confirm(hidden == false and #rows == (phase and 5 or 4) and rows[4] == id)
+            confirm(rows[1] == 'DF ' .. entry .. '  R32  N0  Age17')
+            confirm(hidden == false and #rows == 4 and rows[4] == id)
             if phase then
-                confirm(rows[5] == 'V2_TEST T18 Y1916 M5 local A/B 101/?')
+                confirm(rows[3] == 'V2_TEST T18 Y1916 M5 local A/B 101/?')
             end
         end
     end

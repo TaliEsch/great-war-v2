@@ -14,7 +14,7 @@
         "MapData": "{SideAInfo: V2Side, SideBInfo: V2Side, CurrentModeStringCheck: string, ShowInstanceNameTimer: boolean, InstanceName: string, TrenchDataNorth: string, TrenchDataSouth: string, TrenchDataNorthPlayer: string, TrenchDataSouthPlayer: string, UsePLayerTenchData: boolean}"
     },
     "objectives": {
-        "Phase01_ObjectiveObjects": "{Bonus_01: {Obj: integer}, Bonus_02: {Obj: integer}, MainObjective: {Obj: integer}}"
+        "Phase01_ObjectiveObjects": "{Bonus_01: {Obj: string}, Bonus_02: {Obj: string}, MainObjective: {Obj: string}}"
     },
     "points": {
         "Faction1Control": "V2Control",
@@ -33,9 +33,10 @@
         "PGServer": "{Get_Current_Defender_Strategic_Region: (fun(): integer), Get_Current_Front_Age: (fun(): integer), Get_Current_Front_Battle_Count: fun(): integer}"
     },
     "rows": {
-        "Misc": "{ListBoxText_Set_Text: fun(group: string, row: integer, text: string, translate: boolean), ListBoxText_Add_Text: (fun(group: string, text: string, translate: boolean): integer), ListBoxText_Set_Hidden: fun(group: string, hide: boolean), TextControl_Set_Hidden: fun(group: string, hide: boolean)}"
+        "Misc": "{ListBoxText_Set_Text: fun(group: string, row: string, text: string, translate: boolean), ListBoxText_Add_Text: (fun(group: string, text: string, translate: boolean): string), ListBoxText_Set_Hidden: fun(group: string, hide: boolean), TextControl_Set_Hidden: fun(group: string, hide: boolean)}"
     },
     "finish": {
+        "Phase01_ObjectiveObjects": "{MainObjective: {main_timer_count: integer}}",
         "Get_Is_Campaign": "fun(): boolean",
         "Get_Is_Human_Attacker": "fun(): boolean",
         "Is_Player_Human": "fun(player: userdata): boolean",
@@ -44,6 +45,7 @@
         "Force_Team_Loss": "fun(team: integer, scale: integer)"
     },
     "state": {
+        "Phase01_ObjectiveObjects": "{MainObjective: {Obj: string}}",
         "PGGame": "{Get_Player_Supply: (fun(player: userdata): integer), Get_Campaign_Game_Round: (fun(): integer), Get_Campaign_Date_Year: (fun(): integer), Get_Campaign_Date_Month: fun(): integer}"
     },
     "editor": {

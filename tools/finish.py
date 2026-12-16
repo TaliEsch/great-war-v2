@@ -35,9 +35,14 @@ if __name__ == "__main__":
     parser.add_argument(
         "--TEST",
         required=True,
-        choices=("attacker", "defender"),
+        choices=("attacker", "defender", "clock"),
         dest="winner",
-        help="request a first-battle win for this side",
+        help="choose a winning side or shorten the first clock without forcing a result",
     )
-    parser.add_argument("--scale", type=int, choices=(1, 2), required=True, help="1 ordinary, 2 great (requested only)")
-    build(**vars(parser.parse_args()))
+    mode = parser.add_mutually_exclusive_group(required=True)
+    mode.add_argument("--scale", type=int, choices=(1, 2), help="1 ordinary, 2 great (requested only)")
+    mode.add_argument("--multiplier", type=int, choices=(11, 40), help="clock only: 11 stock, 40 probe")
+    args = parser.parse_args()
+    if (args.winner == "clock") != (args.multiplier is not None):
+        parser.error("clock requires --multiplier; a winner requires --scale")
+    build(winner=args.winner, scale=args.multiplier or args.scale)

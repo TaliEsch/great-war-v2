@@ -83,7 +83,7 @@ def regular(path, limit):
 
 
 def archive(path):
-    tag = re.fullmatch(r"V2-(daily|TEST-(attacker|defender)-([12]))-([0-9a-f]{12})\.zip", path.name)
+    tag = re.fullmatch(r"V2-(daily|TEST-(attacker|defender|clock)-([12]|11|40))-([0-9a-f]{12})\.zip", path.name)
     require(tag and path.resolve(strict=True) == path)
     root = "V2" if tag[1] == "daily" else "V2_TEST"
     names = sorted({root + "/" + k for k in layout(root)} | {"REVISION.txt", "INSTALL.md", "SHA256SUMS"})
@@ -120,6 +120,16 @@ def archive(path):
     require(re.fullmatch(rb"[0-9a-f]{40}\n", rev) and rev.startswith(tag[4].encode()))
     files = {k: data[root + "/" + k] for k in layout(root)}
     if root == "V2_TEST":
+        require((tag[2] == "clock") == (tag[3] in {"11", "40"}))
+        if tag[2] == "clock":
+            require(
+                files["Data/XML/V2_FrontAge.xml"]
+                == (
+                    b"<?xml version='1.0' encoding='utf-8'?>\n<GameConstants>\n  <GameConstantsClass>\n"
+                    + f"    <BattleAgeBattleCountMultiplier>{tag[3]}</BattleAgeBattleCountMultiplier>\n".encode()
+                    + b"  </GameConstantsClass>\n</GameConstants>\n"
+                )
+            )
         require(f"<Name>V2_TEST {tag[2]} {tag[3]}</Name>".encode() in files[META])
         call = f"\nrequire('MapScripts.V2_TESTFinish')('{tag[2]}',{tag[3]})\n"
         state = b"\nrequire('MapScripts.V2_TESTState')\n"
@@ -131,7 +141,7 @@ def archive(path):
             if name.endswith((".lua", ".xml")):
                 require(
                     not re.search(
-                        rb"v2_test|force_team_win|force_team_loss|client_set_victory_scale|kill_object|killhq",
+                        rb"v2_test|force_team_win|force_team_loss|client_set_victory_scale|kill_object|killhq|main_timer_count",
                         body.replace(b"\0", b"").lower(),
                     )
                 )

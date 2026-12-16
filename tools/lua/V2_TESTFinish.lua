@@ -66,8 +66,42 @@ local function request(winner, scale)
     end
 end
 
+-- V2_TEST clock mode keeps the stock timer callback, scoring and campaign settlement.
+local function shorten()
+    if not sides() then
+        return
+    end
+    local objective = Phase01_ObjectiveObjects.MainObjective
+    -- Refuse a different difficulty clock or a timer already in flight.
+    if objective.main_timer_count == 1800 then
+        objective.main_timer_count = 45
+    end
+end
+
+local function clock_after()
+    local spent = false
+    return function(data, ...)
+        if not spent and type(data) == 'table' then
+            if data.PhaseName == 'GAME_PHASE_TACTICAL_PRE_BATTLE' then
+                spent = true
+                pcall(shorten)
+            elseif data.PhaseName == 'GAME_PHASE_TACTICAL_BATTLE' then
+                spent = true
+            end
+        end
+        return ...
+    end
+end
+
 return function(winner, scale)
     local stock = GamePhaseStarted_Handler
+    if type(stock) == 'function' and winner == 'clock' and (scale == 11 or scale == 40) then
+        local apply = clock_after()
+        function GamePhaseStarted_Handler(data, ...)
+            return apply(data, stock(data, ...))
+        end
+        return
+    end
     if
         type(stock) ~= 'function'
         or (winner ~= 'attacker' and winner ~= 'defender')
