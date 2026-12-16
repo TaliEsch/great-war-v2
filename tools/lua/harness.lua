@@ -50,7 +50,8 @@ return function(source)
                 if phase then env.GamePhaseStarted_Handler=phase end
                 return loaded
             end
-            assert(key=='MapScripts.V2_Front' or (phase and key=='MapScripts.V2_TESTFinish'))
+            local allowed=key=='MapScripts.V2_TESTState' or (entry=='A' and key=='MapScripts.V2_TESTFinish')
+            assert(key=='MapScripts.V2_Front' or (phase and allowed),'unexpected tactical helper')
             return load(dir..key:gsub('%.','/')..'.lua',env)
         end
         load(dir..'MapScripts/V2_Front'..entry..'.lua',env)
@@ -58,9 +59,17 @@ return function(source)
         return function()
             env.MapData.CurrentModeStringCheck='CAMPAIGN'
             env.MapData.SideAInfo.CPoints={CPointsMax=3,CPointsOwned=1}
+            if phase then
+                env.PGGame.Get_Campaign_Game_Round=function() return 18 end
+                env.PGGame.Get_Campaign_Date_Year=function() return 1916 end
+                env.PGGame.Get_Campaign_Date_Month=function() return 5 end
+                env.MapData.SideAInfo.PlayerRef='human'
+                env.PGGame.Get_Player_Supply=function(p) if p=='human' then return 101 end end
+            end
             env.SetObjectiveText()
             assert(rows[env.Phase01_ObjectiveObjects.Bonus_01.Obj]=='DF '..entry..'  R32  N0  Age17')
-            assert(hidden==false and #rows==4 and rows[4]==id)
+            assert(hidden==false and #rows==(phase and 5 or 4) and rows[4]==id)
+            if phase then assert(rows[5]=='V2_TEST T18 Y1916 M5 local A/B 101/?') end
         end
     end
     return load,sandbox,restricted,host,field
