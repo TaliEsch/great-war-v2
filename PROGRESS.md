@@ -62,6 +62,10 @@
 
 - Revised #46 `5c7feb9`, #55 `ac1be3f` vs `7759cf6` (`work/return-gate.VSXFrQ0y`): 237→239 tools files, 157→158/159 Python, 20,106→20,461/20,420 lines, 156→171/163 shared; 13 folders, 23 Lua, four smoke and zero full duplicates throughout. Checked contract reconciliation and Hypothesis isolation. #62 held for Lua source-sensitive packaging fixes. Reviewed nightly user timer installed.
 
+## 16 Dec 20:47 UTC · protected workflow and formatting
+
+- #64 `67b9365` and corrected #63 `c11cf15`: `tools/check` on `ca2c036` vs `ead4617`/`9490603`, then linked candidate `db04cf9` on `fa82269`. No drift (13 folders, 249 files, 161 Python / 23,958 lines, 23 Lua lint, 193 shared + four smoke, full duplicates zero). Formatting covers 169 Python and 58 Lua sources. Worker input link read-only; reports went to private scratch. Public master advanced by squash only. No game credit.
+
 ## 16 Dec 20:42 UTC · master gate
 
 - Lead compared `7bb3f3a` to #56 `6d189b1` and #63 `4fe2552` (`work/return-gate.GLyCiXD0`): 243→249/243 files; 13 folders, 161 Python / 23,958 lines, 23 Lua, 193 shared + 4 smoke, full duplicate reports zero. #56 annotation and type controls reviewed, no runtime change. #63 needs linked-checkout input resolution. Host PR helpers now reject forks and master pushes; no play credit.
