@@ -42,15 +42,27 @@ if [[ ${GITHUB_ACTIONS:-} == true ]]; then
     "$v/bin/python3" -m pip install hypothesis==6.151.9
     "$v/bin/python3" -m pip install --only-binary=:all: --require-hashes -r tools/lint/ruff.txt
     tools/lint/install-lua "$v"
+    tools/lint/install-clones "$v"
+    unset TWWF_SKIRMISH_SAMPLE
     data=(--project-only)
 else
     [[ -d $main/work && ! -L $main/work && -O $main/work && $(stat -c %a "$main/work") == 700 ]] || {
         echo 'Expected private stock inputs in the main checkout' >&2; exit 2;
     }
+    export TWWF_SKIRMISH_SAMPLE="$main/work/game"
     data=(--stock "$main/work/game/ModTools/src" --manual "$main/work/web/manual.txt")
 fi
 # pr-open formats before submission; CI checks the submitted tree without editing it.
 tools/lint/quality check
+# Run independent analyzers even if another one finds violations, so authors get one report.
+failed=0
+for check in quality check-lua check-types check-clones jscpd-controls; do
+    args=()
+    if [[ $check == quality ]]; then args=(ruff); fi
+    echo "Checking $check ${args[*]}"
+    tools/lint/"$check" "${args[@]}" || failed=1
+done
+(( failed == 0 )) || exit 1
 "$v/bin/python3" -B -m tools.twwf.game_data "${data[@]}"
 "$v/bin/python3" -B -m tools.twwf.ledger --check
 # Use git paths only: no proprietary work, hidden clones, ignored artifacts or venvs.
@@ -69,27 +81,38 @@ head -n 8 "$report"
 grep "^TOTAL " "$report"
 mv "$report" "$out/duplicates.txt"
 echo "Full duplicate report: $out/duplicates.txt"
-lint=("$v/usr/bin/lua5.1" "$v/usr/bin/luacheck" --config .luacheckrc --no-color --no-cache)
-"${lint[@]}" "${lua[@]}" tools/lua/V2_TESTFinish.lua tools/lua/V2_TESTState.lua
 # Scan actual source paths as well as the generated archive controls in test_package.
 "$v/bin/python3" -B - <<'PY'
 from pathlib import Path
 from tools.twwf.package import player_only
 player_only({str(path):path.read_bytes() for path in Path('mod').rglob('*') if path.is_file()})
 PY
-# Positive and negative controls: prove that V2 mechanics don't inherit host Lua.
-mechanic=mod/Data/luaversions/current/lua/V2/Mechanics/Probe.lua
-"${lint[@]}" --filename "$mechanic" - <<< 'return math.floor(1.5)' >/dev/null
-for bad in '_G' 'print' 'io.open' 'os.time' 'debug.traceback' 'loadfile' 'setmetatable' 'math.random' 'require' 'Get_Timer_Remaining_Time'; do
-    status=0
-    "${lint[@]}" --filename "$mechanic" - <<< "return $bad" >/dev/null || status=$?
-    [[ $status == 1 ]] || { echo "Sandbox lint failed to reject $bad" >&2; exit 1; }
-done
-status=0
-"${lint[@]}" --filename "$mechanic" - <<< 'V2_probe = 1' >/dev/null || status=$?
-[[ $status == 1 ]] || { echo 'Sandbox lint failed to reject global write' >&2; exit 1; }
 "$v/bin/python3" -B -m unittest discover -s tools/twwf/tests -t .
+# The old packages are namespace packages. Discovery from tools/ does not descend into them.
+# Portable fixtures use the grid radius alone. Independently verify it against private stock here.
+if [[ ${GITHUB_ACTIONS:-} != true ]]; then
+    "$v/bin/python3" -B - "$main/work/game/ModTools/src" <<'PYTHON'
+import sys
+from pathlib import Path
+from tools.fields import deploy
+if deploy.reference(Path(sys.argv[1])) != 960:
+    raise SystemExit("Private placement radius differs from the portable fixtures")
+PYTHON
+fi
+suites=(tools/{bourlon2,editor,fields,sim/tests,woodland,woodland/editor}/test_*.py)
+suites+=(tools.bellicourt.test_stage tools.bellicourt_start.test_check)
+"$v/bin/python3" -B -m unittest "${suites[@]}"
+# Legacy map modules use sibling imports, so discovery must start in this directory.
+"$v/bin/python3" -B -m unittest discover -s tools/maps
 "$v/bin/python3" -EB tools/test-smoke-guard.py
+# Use the checked Lua 5.1 executable; Python's LuaJIT adapter needs a separate host library.
+"$v/usr/bin/lua5.1" - <<'LUA'
+local root = 'tools/bellicourt/'
+local file = assert(io.open(root .. 'V2_Bellicourt_Probe.lua'))
+local text = assert(file:read('*a'))
+file:close()
+assert(loadfile(root .. 'test_probe.lua'))(text)
+LUA
 "$v/usr/bin/lua5.1" tools/lua/front_memory.lua
 "$v/usr/bin/lua5.1" tools/lua/crises.lua
 "$v/usr/bin/lua5.1" tools/lua/preparation.lua

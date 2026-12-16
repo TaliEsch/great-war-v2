@@ -9,6 +9,9 @@ from .rehearse import duty
 
 
 class Plans(unittest.TestCase):
+    def setUp(self):
+        self.enterContext(patch.object(start, "reference", return_value=960))
+
     def test_works(self):
         for stem in start.RUNS:
             samples = []

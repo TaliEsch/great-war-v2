@@ -3,7 +3,8 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from tools.twwf.package import WORK, digest
+from tools.twwf import package
+from tools.twwf.package import digest
 
 from . import kit
 from .stage import BOURLON, WAIST, Handoff
@@ -44,7 +45,10 @@ class TestKit(unittest.TestCase):
         with (
             patch.dict(kit.APPROVED, probe=(WAIST, True, digest(checks))),
             patch.object(kit, "git", return_value=Path(kit.GUIDE).read_bytes()),
-            tempfile.TemporaryDirectory(dir=WORK) as tmp,
+            tempfile.TemporaryDirectory() as workspace,
+            patch.object(package, "ROOT", Path(workspace).resolve()),
+            patch.object(package, "WORK", package.ROOT),
+            tempfile.TemporaryDirectory(dir=package.WORK) as tmp,
         ):
             root = Path(tmp)
             with self.assertRaisesRegex(ValueError, "exact field"):

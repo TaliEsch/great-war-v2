@@ -25,7 +25,7 @@ git add -f -- tools/lint work/private.py game-fixture real-game-mod example.*
 expect() {
     local status=0
     tools/lint/check-clones >log 2>&1 || status=$?
-    if [[ $status != "$1" ]] || ! grep -F -- "$2" log; then
+    if [[ $status != "$1" ]] || ! grep -Fq -- "$2" log; then
         cat log >&2
         exit 1
     fi

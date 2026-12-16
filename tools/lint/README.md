@@ -35,6 +35,6 @@
 - Keep private caches, temporary inputs and reports out of source control.
 - PR preparation may create a single `style: format` commit on the named author branch only.
 - Local checks stay offline. CI provisions pinned tools only in its temporary venv.
-- No game, editor, profile or Steam access. Only local XML/API checks read the private reference copy.
-- Static vulture/jscpd checks run with the gate; mutation testing is a separate report-only user timer.
+- No game, editor, profile or Steam access. Only local data/API and sample checks read private reference data.
+- Vulture, jscpd and their negative controls run with the gate; mutation testing is a separate report-only user timer.
 - Nightly reports queue; pause mutation for game/editor activity or ≥85°C. Only active time counts.
