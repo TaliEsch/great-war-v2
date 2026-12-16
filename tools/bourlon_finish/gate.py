@@ -3,6 +3,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import re
 import shutil
 import stat
 import sys
@@ -61,6 +62,13 @@ def checkpoint(folder):
 def overlay(folder, work):
     local(folder, True)
     for p in folder.iterdir():
+        if p.name == 'Backup':
+            local(p,True)
+            for backup in p.iterdir():
+                local(backup)
+                check(re.fullmatch(r'V2_BOURLON_01_[A-Z0-9]+![0-9_;-]+\.sob',backup.name) and
+                      0 < backup.stat().st_size < 32<<20, 'unexpected editor backup')
+            continue
         local(p)
         check(p.stem.startswith('V2_BOURLON_01') and p.suffix in {'.sob','.ted','.gpd','.cpd'} and
               0 < p.stat().st_size < 32<<20, 'unknown file '+p.name)

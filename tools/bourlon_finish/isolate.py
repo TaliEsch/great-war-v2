@@ -192,7 +192,7 @@ def main(tag, recipe, variant):
         code = sp.run(args, stdin=sp.DEVNULL, stdout=out, stderr=sp.STDOUT).returncode
     gate['overlay'](source, work)
     if not code:
-        (run/'digests').write_text(''.join(gate['digest'](p)+'  '+p.name+'\n' for p in sorted(source.iterdir())))
+        (run/'digests').write_text(''.join(gate['digest'](p)+'  '+p.name+'\n' for p in sorted(source.iterdir()) if p.is_file()))
     raise SystemExit(code)
 
 
