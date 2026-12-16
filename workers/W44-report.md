@@ -1,0 +1,4 @@
+- `features.json`: 14 mechanics; only historical P5. Growth due 18 Dec 12:46:48Z, Deep Front test 08:12:00Z. Better AI research has no implementation clock.
+- `python3 -B -m tools.twwf.ledger [--check|--write] [--at YYYY-MM-DDTHH:MM:SSZ]` reports clocks; only `--write` replaces the top summary. Overdue is diagnostic. `tools/check` checks drift.
+- CI `--base SHA --branch REF` uses GitHub PR metadata, same-repo `w/E<number>` matching new proof. Record the evaluator ID and exact UTC in the linked `docs/tests/*.md` section. Keep pending starts until test/cut.
+- Synthetic controls: malformed input, proof, role, independent clocks and line drift. Full gate left to CI/lead (symlinked work). No grading or play.

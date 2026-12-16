@@ -1,9 +1,7 @@
 # Shared V2 tools · offline and private editor
 ## Interface
-- Import `tools.twwf` modules from the checkout root. Example: `mapio.recipe('bourlon/height')` returns a validated Job, not a launch.
-- `mapio.py` reads `maps/editor.json`, pins steps and handoffs, prepares overlays and checks reopened evidence.
-- `isolate.main(tag, name, version=None)` is internal to `tools/editor/launch`; the wrapper owns the editor slot.
-- `drive.validate(text, mode)` checks editor commands. Only the isolated driver executes them.
+- Import `tools.twwf` modules from the checkout root. Example: `mapio.recipe('bourlon/height')` returns a validated Job, not a launch. `mapio.py` reads `maps/editor.json`, pins steps and handoffs, prepares overlays and checks reopened evidence.
+- `isolate.main(tag, name, version=None)` is internal to `tools/editor/launch`; the wrapper owns the editor slot. `drive.validate(text, mode)` checks editor commands. Only the isolated driver executes them.
 - `thermal.sensor()` locates CPU Tctl. `read(path)` raises on refusal; `allowed(mC)` checks a sample in millidegrees.
 - `screen.py` measures masks and alignment; `python3 -B -m tools.twwf.screen --root DIR baseline/view candidate/view` compares the second view with the first.
 - `validation` provides `SEATS`, `require`, `number`, `integer`, `label`, `unique`, `one` and `text`; `tools.sim.data` re-exports them.
@@ -21,6 +19,8 @@
 - `screen.stepped(before, after, stands, colors)` returns solid and full masks from exact half-open strip unions, one calibrated RGB per stand.
   `screen.strips(stands, inset=0)` names paired viewport actions; positive inset targets one interior Brush point per stand.
   Probe two sits below the overlap; author drags split button release into a bounded command.
+- `python3 -B -m tools.twwf.ledger [--at YYYY-MM-DDTHH:MM:SSZ]` reports count and clocks. `--check` checks PROGRESS; only `--write` refreshes its summary line.
+- `ledger.check_changes(previous,current,branch)` takes parsed ledgers and a verified PR ref (`--base SHA --branch REF` in CI); only same-repo `w/E<number>` can promote.
 ## Invariants
 - One cutoff: refuse or stop at Tctl ≥92°C. Require a valid positive reading. No separate cooldown threshold.
 - Host admission, namespace watchdog, sparse evidence and legacy smoke guard share `thermal.py`.
@@ -30,6 +30,7 @@
   Author and pinned reopen require the private run copy. Sparse `steps` reuse requires same field and digest, no alias chains.
 - `Scenario` requires two ordered objective pairs. Route scores and masks are not game results.
 - Seal only reviewed members; never install over another tree. No Steam, personal profile or real-game operations.
+- `features.json`: new credit needs matching evaluator ID and evidence UTC in the linked `docs/tests/*.md` note or simple heading section. P5 alone predates evaluation. `pending_tests` tracks original implementation UTC until real test or explicit cut. Both clocks show overdue, not a merge failure.
 ## Side effects
 - Before editor launch, `isolate.inkling` can stop an active `llama.service` in user and system managers. It does not restart it.
 - The editor wrapper starts isolated processes and writes private working files, traces and images.
