@@ -71,6 +71,7 @@
 ## 16 Dec 22:23 UTC · accelerated return
 
 - #71 `03fbaf5`: reviewed TEST-only import contract (outcome and selector scored separately, no fixture fallback). `tools/check` on `b20bab8` vs `1f8e217` (`work/return-gate.BeEKvaKb`): both 13 folders, 257 tools files, 166 Python / 25,739 lines, full duplicate reports zero, 58 Lua, 211 shared + 155 legacy + 25 maps + four smoke. No gameplay credit.
+- #72 `08eb89d`: reviewed P12 report scope; E2 grades. `5956a78` vs `53c361a` (`work/return-gate.nXV8Y54r`): same counts as #71, full duplicates zero. E2 confirmed runner export and cleanup, not manual save provenance. P13 and E3 accepted `2965509c`; released a single guarded import only.
 
 ## 16 Dec 21:18 UTC · return preparation
 
