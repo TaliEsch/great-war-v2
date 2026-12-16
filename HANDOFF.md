@@ -1,21 +1,21 @@
-# Lead handoff · 16 Dec 2026, 11:15 UTC · day 2
+# Lead handoff · 16 Dec 2026, 11:40 UTC · day 2
 ## Current state (five lines)
 1. Daily 0.6 `v2-day2` at 331ec90 played by Claude and P1. Belleau setup-only and Bellicourt skirmish field verified; Y transit unknown. No campaign mechanics verified or matched calibration yet. See PROGRESS.md first.
-2. Private standalone Belleau Waist and Bellicourt skirmishes built; Bourlon sparse terrain has W18+20 evidence, no working forest. None bound to campaign.
-3. `work/daily-c1rnxrc7/V2-daily-331ec90f99d5.zip` combines Belleau Waist and Bellicourt. `work/private/daily-gyab2vgm` uninitialized prefix; 31 files checked, not game proof. Old 0.5 included two stock proxies, not Waist.
-4. Architecture committed be429fc. Single 92°C limit #10 ee00733. `tools/check` 59d6c1d merged 8e3289f; GitHub CI PR #1 merged 651f678; W33 #9 merged 93beec2. CI dependencies PR #7 merged a00cb3d.
-5. W24 absorbed by lead per 16 Dec CONTINUE; default-off Lua core and observer merged #8 9cc46a8, not in day-two ZIP. Operator run 09:29–09:50; [independent review](docs/tests/day2-results.md).
+2. Current daily **0.7** (#20, `v2-day2.1` at `7f77666`) adds one-turn Supply Depot I to the two skirmishes. `work/daily-30mgsc97/V2-daily-7f77666f2d0c.zip`, offline rehearsal `work/private/daily-1f56vstg`. No campaign map bindings; no woods.
+3. **Hold play**: P3 11:34 launch reported but no game in front, no inputs. After OpenCode restart original session gone. Mod removal and profile restoration unconfirmed. Escalated via wa; require Claude confirmation before another run. No manual intervention.
+4. W33 consolidation #9, Lua core #8, observer #14–15, crises #12, preparation #16, separate dormant rebuilding cost #19 merged. None enabled in the daily. No native persistence claim.
+5. [Skirmish review](docs/tests/day2-results.md) is for 0.6 (`work/daily-c1rnxrc7/V2-daily-331ec90f99d5.zip`), not a 0.7 regression check.
 
 ## Decisions
 - Read AGENTS.md in order. SANITY, owner decisions and architecture supersede stale brief dates/process. Dec 22 evening verified trial, Dec 29 freeze, Dec 30–31 integrate/test/fix/guide, Jan 1 2027 final. No unverified content in either handoff.
 - All eight + maps; persistence first. MUST memory/orders/choices/prep; SHOULD seasons/AI/rail; COULD doctrine. See docs/designs/campaign-v2.md and docs/research/front-memory.md.
 - Owner `5f1b004`: first visible campaign mechanic takes priority. No trees, buildings or props until after the 22 Dec trial. `twwf-play` parked.
 - One tagged daily installable master ZIP from a single command, launched by a play-test worker via real-game-run. Done requires visible, independently checked game proof. Two to three real short battles before trusting simulation.
-- No new mechanics until W33 consolidation and one shared Lua core. Update old briefs to name shared modules. No tool forks. Max two packages per feature; worker reports ≤15 lines; commits every 60–90 min.
+- W33 consolidation and the shared Lua core are in master; extend them. Update old briefs to name shared modules. No tool forks. Max two packages per feature; worker reports ≤15 lines; commits every 60–90 min.
 
 ## Worker queue · lead self-service, 16 Dec
 - Use `/home/tali/setup/twwf-start-worker.sh <id>` after checking the brief, then `/home/tali/setup/twwf-remove-worker.sh <id>` after merge. Max three busy workers; no Claude dispatch. Check ignored outputs and preserve private evidence before cleanup; never chmod shared hardlinks. Do not write through `work` symlinks. Play-test workers (P<n>) may run the game via real-game-run, one at a time.
-- W25 retired after #12 `f51cf63`. First Allied dilemma is an offline rule only. Hold the other chains until stock queue admission, completion order and fresh human balances (including Will) are proven. W34 contracts merged #11 `0ae3502`, worktree retired. Use workers/W34-report.md for 22 and 29 Dec drift checks. W26 #18 merged `85b1bf8`, retired; private `work/W26-4fafd33/` retained, `north` quarantined. No active workers. P1 initial refusal #13 superseded: fresh session completed the test, #17 merged c64c9d2 and worker retired. W27 offline supply commitment #16 merged `42c32fc`; retired, independent work preserved under `work/W27-f2c318c`.
+- W25 retired after #12 `f51cf63`. First Allied dilemma is an offline rule only. Hold the other chains until stock queue admission, completion order and fresh human balances (including Will) are proven. W34 contracts merged #11 `0ae3502`, worktree retired. Use workers/W34-report.md for 22 and 29 Dec drift checks. W26 #18 merged `85b1bf8`, retired; private `work/W26-4fafd33/` retained, `north` quarantined. P3 stood down, report #21. P1 initial refusal #13 superseded: fresh session completed the test, #17 merged c64c9d2 and worker retired. W27 offline supply commitment #16 merged `42c32fc`; retired, independent work preserved under `work/W27-f2c318c`.
 - For follow-ups use OpenChamber session.send with worker's absolute directory ../twwf-wt-Wnn, sessionId, returnResult:true. Do not poll. Owner decisions and safety via wa.
 - W21, W22, W23, W33 worktrees removed. Preserved branches w/W21 f9f2857 (boundary unchanged; check placement/M7 in play), w/W22 1333941 and w/W23 fc56754 (acceptance notes), squashed/w/W33-4000674. See PROGRESS for private scratch. No more editor surveys for W21.
 

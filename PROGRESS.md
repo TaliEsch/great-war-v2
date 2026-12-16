@@ -2,7 +2,7 @@
 
 **2 standalone skirmish fields verified in-game: Belleau Waist (setup only) and Bellicourt (field, not Y crossing). 0 campaign mechanics verified.** Master 0.6 `v2-day2` [built](#16-dec-0757-utc--master-daily-06), tagged and played by Claude and P1. [Independent review](docs/tests/day2-results.md): A07–17 Belleau movement, captures and score; [P1 C05c–C10](docs/tests/day2-results.md#p1--1024-utc--field-pass-y-interrupted) Bellicourt arrival, west-bank order, Station and HQ lost before Y transit. Two completed skirmishes plus one partial, **0 matched calibration comparisons**. No balance claim. [Binding rules](docs/SANITY.md) · [campaign priorities](docs/designs/campaign-v2.md).
 
-**Current daily 0.7 `v2-day2.1`**: both skirmishes plus a one-turn Supply Depot I experiment. P3 assigned; package staging is not game proof.
+**Current daily 0.7 `v2-day2.1`**: both skirmishes plus a one-turn Supply Depot I experiment. P3 reported launch, no game focus or gameplay. Await runner cleanup confirmation before any further launch.
 
 **Play-testing (owner, 16 Dec 10:15):** agents run the game themselves in play-test workers via `../real-game-run` (see AGENTS). Older entries about operators, isolation or profile access are superseded.
 
@@ -26,6 +26,11 @@
 | Champagne AI | Deferred | No active change | No | No |
 
 **Trial 22 Dec 2026 evening · freeze 29 Dec evening · integration, play tests, fixes and guide 30–31 Dec · final 1 Jan 2027.** Keep all eight and the maps in scope. Both handoffs exclude unverified features. A skirmish does not verify a campaign feature. Play-tests run in play-test workers via `../real-game-run` (AGENTS, owner 16 Dec). At risk: precise physical damage replay, permanent point control and the cross-battle state bridge. No full railway simulator or per-unit XP system forecast.
+
+## 16 Dec 11:40 UTC · P3 interrupted, no depot evidence
+
+- P3 reported mod installed and game running at 11:34, but no game in front. No input, no campaign or Loaded proof. By owner clearance the process had gone; no confirmation of removal/profile restoration. Escalated to Claude via wa. No manual inspection, no retry pending clearance.
+- #21 `699af69` APPROVE, no findings. Inspected the report-only diff; no runtime, tool or data changes. Lead `tools/check` versus master `69c3f29` unchanged: 11 folders / 193 files, 140 Python / 16,129 lines, both duplicate reports zero, 16 Lua, 64 shared, four smoke and three offline replays (`work/p3-gate.7gtpEoGQ`).
 
 ## 16 Dec 11:32 UTC · tagged integrated 0.7
 
