@@ -1,0 +1,130 @@
+#!/bin/bash
+# Run from the repository root. LuaLS scans workspace directories, not file lists;
+# expose only tracked sources, never the checkout, work/ or ignored dependencies.
+set -euo pipefail
+umask 077
+server=$(type -P lua-language-server) || { echo 'Missing lua-language-server' >&2; exit 2; }
+server=$(realpath -e "$server")
+tmp=$(mktemp -d /tmp/twwf-types.XXXXXXXX)
+trap 'rm -rf -- "$tmp"' EXIT
+export LC_ALL=C.UTF-8
+
+git ls-files -z -- ':(icase)*.lua' > "$tmp/files"
+[[ -s $tmp/files ]] || { echo 'No tracked Lua' >&2; exit 2; }
+while IFS= read -r -d '' file; do
+    if [[ -L $file || $(realpath -e -- "$file") != "$(pwd -P)/$file" || ! -f $file ]]; then
+        echo "Missing or symlinked Lua: $file" >&2
+        exit 2
+    fi
+    case $file in
+        mod/*/MapScripts/V2_Front*.lua) vm=front ;;
+        mod/*/MapScripts/V2_Field.lua|mod/*/MapScripts/V2_BELLEAU.lua|mod/*/MapScripts/V2_CAMBRAI.lua) vm=field ;;
+        mod/*/V2/Mechanics/*.lua) vm=pure ;;
+        mod/*/MapScripts/V2_Campaign.lua|mod/*/V2/*.lua) vm=campaign ;;
+        tools/lua/V2_TESTFinish.lua) vm=finish ;;
+        tools/lua/V2_TESTState.lua) vm=state ;;
+        tools/editor/check_start.lua) vm=observer ;;
+        tools/editor/V2_*.lua|tools/lua/local_field.lua) vm=editor ;;
+        tools/bellicourt/V2_*.lua|tools/lint/types-probe.lua) vm=probe ;;
+        tools/lint/types-map.lua) vm=front ;;
+        tools/lua/retired/*.lua) vm=retired ;;
+        tools/bellicourt_start/bind.lua) vm=pure ;;
+        mod/*|tools/lua/V2_TEST*|tools/lint/types*) echo "Assign a Lua VM: $file" >&2; exit 2 ;;
+        *) vm=offline ;;
+    esac
+    mkdir -p "$tmp/$vm"
+    cp --parents -- "$file" "$tmp/$vm/"
+done < "$tmp/files"
+
+# Type the actual host bindings instead of exempting global names. The sandbox
+# linters additionally restrict individual basic functions and writable names.
+check() {
+    local vm=$1 root="$tmp/$1" status=0
+    shift
+    [[ -d $root ]] || return 0
+    if [[ $vm != front && " $* " == *' map '* ]]; then
+        (cd "$tmp/front" && cp --parents tools/lint/types-map.lua "$root/")
+    fi
+    python3 -I - "$root" "$vm" "$@" <<'PY'
+import json
+import sys
+from pathlib import Path
+
+root = Path(sys.argv[1])
+config = json.loads(Path('tools/lint/luarc.json').read_text())
+hosts = json.loads(Path('tools/lint/luarc-hosts.json').read_text())
+if sys.argv[2] != 'offline':
+    config['runtime.builtin'] = dict.fromkeys(('os', 'io', 'debug', 'coroutine'), 'disable')
+    if sys.argv[2] not in ('campaign', 'front', 'field', 'editor'):
+        config['runtime.builtin']['package'] = 'disable'
+(root / 'config.json').write_text(json.dumps(config))
+with (root / 'bindings.lua').open('x') as declarations:
+    for group in sys.argv[3:]:
+        for name, signature in hosts[group].items():
+            print(f'---@type {signature}\n_G.{name} = nil', file=declarations)
+PY
+    mkdir "$root-log"
+    # No inherited LLS_* options, plugins or workspace settings. A worker
+    # error can still produce [] and exit 0; require a complete run.
+    (cd "$root" && env -i PATH="$PATH" HOME="$tmp" "$server" --check=. --checklevel=Hint \
+        --locale=en-us --configpath=config.json --check_format=json \
+        --logpath="$root-log" --metapath="$root-meta") >"$root-log/output" 2>&1 || status=$?
+    python3 -I - "$root" "$status" <<'PY' || failed=1
+import json
+import sys
+from pathlib import Path
+from urllib.parse import unquote, urlsplit
+
+root = Path(sys.argv[1])
+log = Path(f'{root}-log')
+output = (log / 'output').read_text()
+count = sum(f.is_file() and f.suffix.lower() == '.lua' for f in root.rglob('*'))
+errors = [line for path in log.glob('*.log') for line in path.read_text().splitlines() if '][error]' in line]
+complete = f' {count}/{count}' in output and 'Diagnosis complete' in output and 'stack traceback:' not in output
+report = log / 'check.json'
+if errors or not report.is_file() or not complete:
+    print(output, *errors, sep='\n', file=sys.stderr)
+    sys.exit(f'LuaLS: incomplete {root.name} run (expected {count} files)')
+results = json.loads(report.read_text())
+if results == []:  # LuaLS serializes an empty table as a JSON array.
+    results = {}
+if root.name == 'control':
+    expected = {f'{root.as_uri()}/bad.lua': ['assign-type-mismatch'] * 2}
+    codes = {uri: [d['code'] for d in items] for uri, items in results.items()}
+    if sys.argv[2] != '1' or codes != expected:
+        sys.exit(f'LuaLS: type control failed: {results}')
+    sys.exit(0)
+for uri, diagnostics in sorted(results.items()):
+    file = Path(unquote(urlsplit(uri).path)).relative_to(root)
+    for diagnostic in sorted(diagnostics, key=lambda item: item['range']['start']['line']):
+        start = diagnostic['range']['start']
+        print(f"{file}:{start['line'] + 1}:{start['character'] + 1}: {diagnostic['code']}: {diagnostic['message']}")
+if results or sys.argv[2] != '0' or 'Diagnosis completed, no problems found' not in output:
+    sys.exit(f'LuaLS: {root.name} failed (exit {sys.argv[2]})')
+PY
+}
+
+mkdir "$tmp/control"
+# The second mismatch also checks that strict numeric conversion was loaded.
+cat > "$tmp/control/bad.lua" <<'LUA'
+---@type integer
+local value = "wrong"
+---@type integer
+local fractional = 1.5
+return value, fractional
+LUA
+failed=0
+check control
+(( failed == 0 )) || exit 2
+check campaign load campaign
+check front map front objectives rows
+check field map field timer objectives rows points
+check finish map load front finish
+check state map state rows
+check editor map editor points
+check observer map load editor points observer
+check probe load probe
+check pure
+check retired timer
+check offline offline
+exit "$failed"

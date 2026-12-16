@@ -1,0 +1,16 @@
+-- Private probe import only. Not available to sandboxed map scripts.
+---@class V2ProbeGame
+---@field Create_ObjectSet fun(): userdata
+---@field Collect_Objects_By_Type fun(set: userdata, kind: string)
+---@field ObjectSet_Values fun(set: userdata): fun(): userdata?
+---@field Is_Object_Valid fun(obj: userdata): boolean
+---@field Get_Object_Type_Name fun(obj: userdata): string
+---@field Get_Object_X fun(obj: userdata): number
+---@field Get_Object_Y fun(obj: userdata): number
+---@field Get_Object_Name fun(obj: userdata): string
+---@field Get_Terrain_Region_Bits_At_Location fun(x: number, y: number): integer
+---@field Get_Capture_Point_Owning_Team fun(obj: userdata): integer
+---@field Get_Object_Owner_Player fun(obj: userdata): userdata?
+---@field Get_Player_Faction fun(player: userdata): string
+---@field Get_Instance_Name fun(): string
+---@field Register_Global_Signal fun(name: 'GamePhaseStarted', handler: fun(data: {PhaseName: string})): boolean

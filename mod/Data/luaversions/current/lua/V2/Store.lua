@@ -1,10 +1,34 @@
 -- State belongs to this strategic VM. No registration handles or executable values here.
+---@class V2Slot
+---@field version integer
+---@field disabled? boolean
+---@field data V2RuleState
+
+---@class V2Active
+---@field owner string
+---@field expires integer
+---@field confirmed boolean
+
+---@class V2Root
+---@field version integer
+---@field round integer
+---@field slots table<string, V2Slot>
+---@field active table<string, V2Active>
+---@field receipt_attempted? boolean
+
+---@class V2Store
 local store = {}
 
+---@param runtime V2Runtime
+---@param round integer
+---@param saved V2Root?
+---@param loading boolean?
+---@return V2Root
 function store.start(runtime, round, saved, loading)
     local cfg, util = runtime.config, runtime.util
     assert(cfg.enabled==true and util.integer(round,0,cfg.max_round))
     assert(cfg.effects==false or (cfg.effects==true and type(runtime.apply)=='function'))
+    ---@type V2Root
     local root = {version=cfg.schema, round=round, slots={}, active={}}
     if loading then
         root = util.copy(saved)

@@ -1,0 +1,12 @@
+{
+    "runtime.version": "Lua 5.1",
+    "runtime.path": ["mod/Data/luaversions/current/lua/?.lua", "?.lua", "?/init.lua"],
+    "workspace.checkThirdParty": false,
+    "workspace.useGitIgnore": false,
+    "workspace.ignoreDir": [],
+    "type.checkTableShape": true,
+    "type.castNumberToInteger": false,
+    "type.weakNilCheck": false,
+    "type.weakUnionCheck": false,
+    "diagnostics.neededFileStatus": {"incomplete-signature-doc": "Any"}
+}

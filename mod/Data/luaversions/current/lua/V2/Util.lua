@@ -1,10 +1,18 @@
+---@class V2Util
 local util = {}
 
+---@param n number?
+---@param low integer
+---@param high integer
+---@return boolean
 function util.integer(n, low, high)
     return type(n)=='number' and n>=low and n<=high and n==math.floor(n)
 end
 
 -- One traversal bounds both serialized data and work. Reject aliases, even acyclic ones.
+---@generic T
+---@param value T?
+---@return T
 function util.copy(value)
     local seen, left = {}, 2048
     local function visit(x, depth)

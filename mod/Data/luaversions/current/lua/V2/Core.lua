@@ -1,7 +1,69 @@
 -- Exactly one supported operation: a scoped one-round regional condition.
 -- Cleanup uses the original module's allowlist, never an effect ID from a save.
+---@class V2Event
+---@field kind string
+---@field round integer
+---@field region? string
+---@field source? string
+---@field dest? string
+---@field object_type? string
+---@field count? integer
+
+---@class V2RegionIntent
+---@field kind 'region'
+---@field id string
+---@field source string
+---@field region string
+---@field cause string
+---@field expires integer
+
+---@class V2RoundUse
+---@field candidates integer
+---@field receipt? integer[]
+---@field [string] boolean|integer|integer[]
+
+---@class V2RuleState
+---@field round? integer
+---@field blocked? table<string, boolean>
+---@field reports? table<string, table<string, table<string, integer>>>
+
+---@class V2RuleData
+---@field effect? string
+---@field region_cause? string
+---@field receipt? boolean
+---@field order? string[]
+---@field regions table<string, integer>
+---@field edges table<string, boolean>
+---@field thresholds table<string, integer>
+
+---@class V2Rule
+---@field id string
+---@field version integer
+---@field events table<string, boolean>
+---@field valid fun(state: V2RuleState, cfg: V2RuleData, round: integer, util: V2Util): boolean
+---@field step fun(state: V2RuleState, event: V2Event, cfg: V2RuleData): V2RuleState, V2RegionIntent[]
+
+---@class V2Module
+---@field rule V2Rule
+---@field data V2RuleData
+
+---@class V2Runtime
+---@field config V2Config
+---@field core V2Core
+---@field hooks V2Hooks
+---@field log V2Log
+---@field store V2Store
+---@field util V2Util
+---@field modules V2Module[]
+---@field apply? fun(action: 'add'|'remove', region: string, effect: string): boolean?
+---@field show_receipt? fun(source: integer, dest: integer)
+
+---@class V2Core
 local core = {operations={}}
 
+---@param runtime V2Runtime
+---@param root V2Root
+---@param used V2RoundUse
 function core.expire(runtime, root, used)
     for _,item in ipairs(runtime.modules) do
         for _,region in ipairs(item.data.order or {}) do
@@ -16,6 +78,13 @@ function core.expire(runtime, root, used)
     end
 end
 
+---@param runtime V2Runtime
+---@param root V2Root
+---@param item V2Module
+---@param intent V2RegionIntent
+---@param used V2RoundUse
+---@param event V2Event
+---@param previous integer
 function core.operations.region(runtime,root,item,intent,used,event,previous)
     local region, data = intent.region, item.data
     if event.kind~='round' or previous+1~=root.round or not data.effect or not data.region_cause
@@ -46,6 +115,9 @@ function core.operations.region(runtime,root,item,intent,used,event,previous)
     runtime.log.result(runtime.config,'add',region,record.confirmed)
 end
 
+---@param runtime V2Runtime
+---@param root V2Root
+---@param id string
 function core.disable(runtime,root,id)
     local slot = root.slots[id]
     if not slot.disabled then
@@ -56,12 +128,17 @@ end
 
 -- Ownership has no round in the native payload. If its boundary is ambiguous,
 -- never advance early, assign it to a guessed turn, or keep continuity claims.
+---@param runtime V2Runtime
+---@param root V2Root
 function core.ownership_gap(runtime,root)
     for _,item in ipairs(runtime.modules) do
         if item.rule.events.ownership then runtime.core.disable(runtime,root,item.rule.id) end
     end
 end
 
+---@param runtime V2Runtime
+---@param root V2Root
+---@param event V2Event
 function core.dispatch(runtime,root,event)
     local advance = event.kind=='round'
     if advance then
@@ -70,6 +147,7 @@ function core.dispatch(runtime,root,event)
         if event.kind=='ownership' then runtime.core.ownership_gap(runtime,root) end
         return
     end
+    ---@type V2RoundUse, integer
     local used, previous = {candidates=0}, root.round
     if advance then
         root.round = event.round
