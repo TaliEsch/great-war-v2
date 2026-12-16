@@ -8,7 +8,7 @@
 - `screen.py` measures masks and alignment; `python3 -B -m tools.twwf.screen --root DIR baseline/view candidate/view` compares the second view with the first.
 - `sim.probe(model, case, radius)` scores paired routes for a `Scenario`; the model supplies the solver.
 - `package.archive_check(files, out, basename, validate)` seals a private ZIP and returns a relative path and digest.
-- `package.depot_daily(rev,first,second,tile,description)` adds one tier-I delay; `verify_depot` checks that delta.
+- `package.supply_daily(rev,first,second,tile,description)` sets one order size; `verify_supply` checks that delta.
 - `package.memory_observer(rev,tile,receipt=False)` excludes depot and regional effect XML.
   `python3 -B -m tools.observer --receipt` opts into one diagnostic dialog, never region writes.
 - `package.rebuild_fragment(rev)` returns offline XML roots by registration kind. Never installed.

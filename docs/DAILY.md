@@ -1,6 +1,6 @@
-# The Great War V2 0.7 · private daily
+# The Great War V2 0.8 · private daily
 
-**Campaign experiment, not the owner trial.** English, single player. New campaigns only. Do not publish or share. A first supply depot is meant to take one turn instead of appearing instantly. Choose where to invest in advance, or keep the funds and rely on established depots. This changes a shared campaign object for both sides. No new map binding, campaign scripts, AI edits, regional effects or memory observer. No multiplayer. The skirmishes are original interpretations, not historical reconstructions.
+**Campaign experiment, not the owner trial.** English, single player. New campaigns only. Do not publish or share. Supply orders are intended to cost 1,000 Gold at a time instead of 500. Buy a larger lot now or keep funds for reinforcements. This global experiment does not change conversion rates or starting funds. The AI can request a different amount. No depot change. No new map binding, campaign scripts, AI edits, regional effects or memory observer. No multiplayer. The skirmishes are original interpretations, not historical reconstructions.
 
 ## Internal build and play-test
 
@@ -8,8 +8,8 @@ Lead build command (clean master with pinned private kits, under a heavy claim):
 
 1. Match the ZIP and revision to the tagged daily build record. Check `SHA256SUMS` in private scratch storage. Expect `INSTALL.md`, `REVISION.txt` and 32 files under `V2/` in the list. Reject changes or extras.
 2. A play-test worker (AGENTS) runs `../real-game-run --mod <tagged-daily.zip> [minutes]`; it installs the mod for the run and tidies up afterwards. Never copy files into the install or prefix by hand or change Steam settings. Stop on Steam sign-in or auth and report it.
-3. Check a fresh `../game-shot` before **each** input. Act only in game, in front. Enable only **The Great War V2 0.7** (General, Supply depots tile). Don't change other entries. Accept the game's restart; the runner follows it. Stop on unexpected prompts, script errors, missing cards or wrong mod. Close normally without saving. Never open an existing campaign.
-4. **Campaign → New → Allies, 1916**. Select an owned region without a depot, e.g. Amiens. Check **V2 Supply Depot I (1 turn)** before ordering. Record date, region, price, balance and local supply limit before purchase, immediately afterward, and after one turn. Reselect the same region. Look for a pending order then completion and a higher limit, with no second payment. Compare an untouched region and a prebuilt depot. Instant capacity, no completion, duplicate charge, damaged starts or a label alone do not pass. Stop after the comparison. The delay is an experiment, not guaranteed by the name.
+3. Check a fresh `../game-shot` before **each** input. Act only in game, in front. Enable only **The Great War V2 0.8** (General, Supply orders tile). Don't change other entries. Accept the game's restart; the runner follows it. Stop on unexpected prompts, script errors, missing cards or wrong mod. Close normally without saving. Never open an existing campaign.
+4. **Campaign → New → Allies, 1916**. Default difficulty. Capture the map date, Gold and global Supply. Open the purchase menu. Check the Supply conversion offer, not National Will, a corps or a regional structure. Require an unambiguous 1,000 Gold price and a visible positive return. Order once. Capture both balances and any purchase counter immediately, then close and reopen the menu without ordering again. No other spending or turn advance. The debit should be exactly 1,000 and the increase should match the quote. Stop on mismatch, ambiguous price, unexpected prompt or a stuck restart. An offer alone is not delivery.
 
 ## What to observe, not assume
 
