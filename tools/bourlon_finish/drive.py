@@ -98,6 +98,65 @@ with (folder/'steps').open() as f:
             do('mousemove', str(x-8), str(y), 'sleep', '.5', 'keydown', 'Control_L',
                'sleep', '.5', 'mousemove', str(x), str(y), 'sleep', '1.0',
                'keyup', 'Control_L', 'sleep', '1.5')
+        elif op in ('probe','release'):
+            # Diagnostic on a read-only overlay: while the left button is
+            # held a Ctrl rectangle is pending, not yet painted.
+            if not tall or not (folder/'steps').read_text().endswith('release\nend\n'):
+                raise SystemExit('not a probe')
+            if op=='probe':
+                do('keydown','Control_L','sleep','1.5','mousedown','1','sleep','2')
+            else:
+                do('mouseup','1','sleep','1.5','keyup','Control_L')
+        elif op in ('down','up'):
+            if a not in (['2'],['3']):
+                raise SystemExit('expected non-paint button')
+            do('mouse'+op,*a)
+        elif op == 'focus':
+            with (folder/'trace.txt').open('a') as dst:
+                def active():
+                    sp.run(['xdotool','getwindowfocus','-f','getwindowname'],stdout=dst,stderr=dst,timeout=3)
+                active()
+                windows = sp.check_output(['xdotool','search','--onlyvisible','--name',
+                                          '^V2_BOURLON_01.*TerrainEditor$'],text=True).split()
+                if len(windows)!=1:
+                    raise SystemExit('missing editor')
+                do('windowfocus',windows[0])
+                active()
+        elif op == 'motion':
+            # Absolute XTEST vs xdotool's XWarpPointer, private Xvfb only.
+            import ctypes as ct
+            x11=ct.CDLL('libX11.so.6')
+            xtst=ct.CDLL('libXtst.so.6')
+            x11.XOpenDisplay.restype=ct.c_void_p
+            display=ct.c_void_p(x11.XOpenDisplay(b':93'))
+            if not display:
+                raise SystemExit('missing private display')
+            xx,yy=map(int,a)
+            for k in range(12):
+                xtst.XTestFakeMotionEvent(display,0,xx+k%3,yy,ct.c_ulong(0))
+                x11.XFlush(display)
+                time.sleep(.1)
+            x11.XCloseDisplay(display)
+            time.sleep(1)
+        elif op == 'delta':
+            dx,dy=map(int,a)
+            if not (tall and abs(dx)<260 and abs(dy)<260):
+                raise SystemExit('excessive motion')
+            do('mousemove_relative','--',*a,'sleep','2')
+            with (folder/'trace.txt').open('a') as dst:
+                sp.run(['xdotool','getmouselocation'],stdout=dst,check=True,timeout=3)
+        elif op == 'trace':
+            # Repeated genuine motion within a sample, without paint. A single
+            # warp may miss an editor input poll even though X sees the move.
+            x,y = map(int,a)
+            if not (tall and 650<=x<=1460 and 250<=y<=1410):
+                raise SystemExit('outside sample area')
+            do('mousemove',str(x-5),str(y),'sleep','.4',
+               *(['mousemove_relative','2','1','sleep','.05',
+                  'mousemove_relative','--','-2','-1','sleep','.05']*20),
+               'mousemove',str(x),str(y),'sleep','1.3')
+            with (folder/'trace.txt').open('a') as dst:
+                sp.run(['xdotool','getmouselocation'],stdout=dst,check=True,timeout=3)
         elif op == 'wheel':
             do('click', '--repeat', a[0], '--delay', '85', a[1])
         elif op == 'box':

@@ -117,6 +117,7 @@ def main(tag, recipe, variant):
     # game.lock under a slot (lead acquires them in the opposite order).
     game = os.open(BASE/'game.lock', os.O_RDONLY | os.O_NOFOLLOW)
     fcntl.flock(game, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    time.sleep(90)  # settle while the acquired locks remain held
     check(variant in ('sparse','wood'), 'unknown overlay')
     package = Path(__file__).resolve().parent
     root = package/'private'
@@ -165,16 +166,16 @@ def main(tag, recipe, variant):
     env = dict(PATH='/usr/bin:/bin', HOME='/home', USER='tali', LANG='C.UTF-8', DISPLAY=':93',
                XDG_RUNTIME_DIR='/run/xdg', STEAM_COMPAT_DATA_PATH='/prefix', STEAM_COMPAT_CLIENT_INSTALL_PATH='/steam',
                STEAM_COMPAT_INSTALL_PATH='/game', VK_DRIVER_FILES='/usr/share/vulkan/icd.d/lvp_icd.json',
-               __EGL_VENDOR_LIBRARY_FILENAMES='/usr/share/glvnd/egl_vendor.d/50_mesa.json', LIBGL_ALWAYS_SOFTWARE='1', LP_NUM_THREADS='2', DXVK_FRAME_RATE='6', PROTON_USE_WINED3D='1', PROTON_USE_XALIA='0', DXVK_LOG_LEVEL='info', DXVK_LOG_PATH='Z:\\evidence', WINEDEBUG='-all,err+all')
+               __EGL_VENDOR_LIBRARY_FILENAMES='/usr/share/glvnd/egl_vendor.d/50_mesa.json', LIBGL_ALWAYS_SOFTWARE='1', LP_NUM_THREADS='1', DXVK_FRAME_RATE='6', PROTON_USE_WINED3D='1', PROTON_USE_XALIA='0', DXVK_LOG_LEVEL='info', DXVK_LOG_PATH='Z:\\evidence', WINEDEBUG='-all,err+all')
     for key, val in env.items():
         args.extend(['--setenv', key, val])
     guard = runpy.run_path(str(root/'tools/smoke-guard.py'))
     sensor = guard['sensor']()
     for _ in range(24):
-        if guard['safe'](sensor, 69000):
+        if guard['safe'](sensor, 63000):
             break
         time.sleep(5)
-    check(guard['safe'](sensor, 74000), 'Tctl too high')
+    check(guard['safe'](sensor, 67000), 'Tctl too high')
     os.sched_setaffinity(0, {0, 1} & os.sched_getaffinity(0))
     if os.nice(0) < 15:
         os.nice(15 - os.nice(0))
