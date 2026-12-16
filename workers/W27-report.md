@@ -1,4 +1,4 @@
-# W27 · w/W27 · 2069631 · offline only
+# W27 · w/W27 · PR #16 · offline only
 - No game proof, launch, activation, XML registration or live transaction. Keep out of trial.
 - `V2/Mechanics/{preparation.lua,preparationData.lua,README.md}`: one 19→32 commitment, reverse synthetic control; two advances, one fee proposal, separate receipt, expiry.
 - [Design, source locators and draft text/XML](../docs/designs/preparation.md) · [commands and evidence](../docs/tests/preparation.md) · `tools/lua/preparation.lua`.

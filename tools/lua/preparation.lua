@@ -134,11 +134,13 @@ for _,reverse in ipairs({false,true}) do
         local after=rule.step(before,attack,cfg)
         assert(before.phase=='ready' and not before.battle and after.phase=='pending')
         assert(send(attack)); reload(); phase('pending')
+        assert(not send(fact('prep_cancel'))); phase('pending')
         assert(not send(attack))
         attack.payload.battle=38
         assert(not send(attack)); phase('pending')
         local receipt=fact('prep_settlement',21,mode)
         assert(not send(receipt)); phase('used'); reload()
+        assert(not send(fact('prep_cancel'))); phase('used')
         assert(not send(receipt) and not send(attack)); phase('used')
         finish(); reload(); phase('closed')
     end
@@ -219,6 +221,12 @@ for _,stage in ipairs({'prep_offer','prep_payment','wait','ready','prep_attack',
 end
 for _,stage in ipairs({'prep_payment','wait','ready','prep_attack'}) do
     local e=boundary(stage)
+    local before=state().phase
+    for field,wrong in pairs({id='unknown',side=enemy,source=metz,dest=metz}) do
+        local cancel=fact('prep_cancel')
+        cancel[field]=wrong
+        assert(not send(cancel)); phase(before)
+    end
     assert(not send(fact('prep_cancel'))); phase('closed')
     assert(not send(e)); finish()
 end
