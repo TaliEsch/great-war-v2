@@ -24,6 +24,29 @@ env.PGGame.Get_Campaign_Date_Year=function() return '1916' end
 env.PGGame.Get_Campaign_Date_Month=function() return 5.5 end
 env.PGGame.Get_Player_Supply=function() error('not available') end
 refresh(); assert(text=='V2_TEST T? Y? M? local A/B ?/?' and added==1)
+env.PGGame.Get_Campaign_Game_Round=function() return 10000 end
+env.PGGame.Get_Campaign_Date_Year=function() return 1913 end
+env.PGGame.Get_Campaign_Date_Month=function() return 13 end
+env.PGGame.Get_Player_Supply=function() return 1000000 end
+env.MapData.SideBInfo=nil
+refresh(); assert(text=='V2_TEST T? Y? M? local A/B ?/?','out-of-range snapshot')
+env.PGGame.Get_Player_Supply=function() return 999999 end
+refresh(); assert(text=='V2_TEST T? Y? M? local A/B 999999/?','missing side was not unknown')
+local wrapped=env.SetObjectiveText
+for _,raises in ipairs({false,true}) do
+    local tries=0
+    env.SetObjectiveText=function(n) calls=calls+1; return n,nil,4 end
+    env.Misc.ListBoxText_Add_Text=function()
+        tries=tries+1
+        if raises then error('HUD unavailable') end
+        return nil
+    end
+    load('tools/lua/V2_TESTState.lua',env)
+    refresh()
+    refresh()
+    assert(tries==1,'failed first row must not retry')
+end
+env.SetObjectiveText=wrapped
 env.Misc=nil
 refresh()
 print('TEST state: independent bounds, unknowns, single row, stock forwarding')

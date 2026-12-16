@@ -50,7 +50,8 @@ return function(source)
                 if phase then env.GamePhaseStarted_Handler=phase end
                 return loaded
             end
-            assert(key=='MapScripts.V2_Front' or (phase and (key=='MapScripts.V2_TESTFinish' or key=='MapScripts.V2_TESTState')))
+            local allowed=key=='MapScripts.V2_TESTState' or (entry=='A' and key=='MapScripts.V2_TESTFinish')
+            assert(key=='MapScripts.V2_Front' or (phase and allowed),'unexpected tactical helper')
             return load(dir..key:gsub('%.','/')..'.lua',env)
         end
         load(dir..'MapScripts/V2_Front'..entry..'.lua',env)

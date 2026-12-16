@@ -14,11 +14,10 @@ local function supply(side)
 end
 
 local function snapshot()
-    local api=PGGame or {}
-    local turn=number(api.Get_Campaign_Game_Round,0,9999)
-    local year=number(api.Get_Campaign_Date_Year,1914,9999)
+    local turn=number(PGGame and PGGame.Get_Campaign_Game_Round,0,9999)
+    local year=number(PGGame and PGGame.Get_Campaign_Date_Year,1914,9999)
     -- Keep the engine's raw month; do not assume its index convention.
-    local month=number(api.Get_Campaign_Date_Month,0,12)
+    local month=number(PGGame and PGGame.Get_Campaign_Date_Month,0,12)
     return 'V2_TEST T'..turn..' Y'..year..' M'..month..' local A/B '
         ..supply(MapData.SideAInfo)..'/'..supply(MapData.SideBInfo)
 end
