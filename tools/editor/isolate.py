@@ -99,9 +99,10 @@ def main(tag, recipe, overlay=None):
     root = Path.cwd()
     recipe = Path(recipe).resolve()
     check(overlay is None or (overlay == "visual" and recipe.name in
-          {"crosscheck.steps", "crossground.steps", "crossheight.steps", "artcheck.steps"}), "incorrect overlay")
+          {"crosscheck.steps", "crossground.steps", "crossheight.steps", "artcheck.steps", "forest.steps"}), "incorrect overlay")
+    stand = recipe.name in ('woodpair.steps', 'woodsave.steps', 'woodcheck.steps')
     visual = overlay == "visual" or recipe.name in {'scenery.steps', 'palette.steps', 'orchard.steps', 'grove.steps', 'dress.steps'}
-    crossing = visual or recipe.name in {'crossing.steps', 'crosscheck.steps', 'crossground.steps', 'crossheight.steps'}
+    crossing = stand or visual or recipe.name in {'crossing.steps', 'crosscheck.steps', 'crossground.steps', 'crossheight.steps'}
     work = root / 'work'
     if crossing:
         work /= 'lead-editor'
@@ -139,12 +140,13 @@ def main(tag, recipe, overlay=None):
     args.extend(['--ro-bind', str(data), '/game/Data'])
     maps = work/'prefix/pfx/drive_c/users/steamuser/Documents/Petroglyph/TheGreatWar/Custom_Maps'
     check(maps.resolve() == maps, 'unsafe Documents')
-    if visual:
-        source = work/'visual'
+    if visual or stand:
+        label = 'forest' if stand else 'visual'
+        source = work/label
         check(source.resolve() == source and source.is_dir() and not source.stat().st_mode & 0o077, 'need separate scenery copy')
         for path in source.rglob('*'):
             check(not path.is_symlink() and (path.is_dir() or path.is_file() and path.stat().st_nlink == 1), 'unsafe scenery copy')
-        (run/"overlay").write_text("visual\n")
+        (run/"overlay").write_text(label+"\n")
         terrain = source / "V2_BELLICOURT_00.ted"
         (run/"terrain.sha256").write_text(hashlib.sha256(terrain.read_bytes()).hexdigest()+"\n")
         if recipe.stem == 'dress':
@@ -158,7 +160,8 @@ def main(tag, recipe, overlay=None):
                   "504d4b52958582d83055df26bdd66901547cbdb8b10d2a6c1f435fe6d1266f09", "unreviewed tint")
             (run/'paint.sha256').write_text(hashlib.sha256(paint.read_bytes()).hexdigest()+'\n')
             args.extend(['--ro-bind', str(paint), '/harvest/Harvest.tga'])
-        args.extend(["--bind" if overlay is None else "--ro-bind", str(source), '/'+str(maps.relative_to(work))])
+        writable = recipe.stem == 'woodsave' if stand else overlay is None
+        args.extend(["--bind" if writable else "--ro-bind", str(source), '/'+str(maps.relative_to(work))])
         maps = source
     outputs = {p.name.casefold() for p in maps.glob('*')}
     if crossing:
