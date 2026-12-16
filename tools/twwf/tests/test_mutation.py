@@ -10,7 +10,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import Mock, call, patch
 
-from tools.lint import mutation_scope, nightly
+from tools.lint import mutation, mutation_scope, nightly
 
 NIGHT = datetime(2026, 12, 16, 3)
 LATER = datetime(2026, 12, 18, 15)
@@ -159,6 +159,37 @@ class Schedule(Scratch):
         self.assertEqual(report["reserve"], 0)
         self.assertEqual(nightly.Queue(self.root, LATER).next_day, NIGHT.date())
 
+    def test_sigterm_while_paused(self):
+        with patch.object(signal, "signal") as register:
+
+            def activities():
+                yield ""
+                yield "editor"
+                register.call_args.args[1](signal.SIGTERM, None)
+                self.fail("SIGTERM did not exit")
+
+            self.check.side_effect = activities()
+            with self.assertRaises(SystemExit) as stopped:
+                nightly.main(self.root, self.root)
+        register.assert_called_once_with(signal.SIGTERM, nightly.terminate)
+        self.assertEqual(stopped.exception.code, 143)
+        self.assertEqual(self.send.call_args_list, [call(411, signal.SIGSTOP), call(411, signal.SIGKILL)])
+        self.child.wait.assert_called_once_with(timeout=5)
+        self.assertFalse(Path(self.spawn.call_args.args[0][-2]).exists())
+        self.assertEqual(nightly.Queue(self.root, NIGHT).next_day, NIGHT.date())
+
+    def test_completion_at_budget_excludes_cleanup(self):
+        self.wait.return_value = Mock()
+        self.child.wait.side_effect = lambda timeout: self.advance(timeout)
+        nightly.save(self.root / "progress.json", {"status": "complete", "revision": "tip"})
+        for remaining in (0.5, 1):
+            report = {"status": "queued", "active": nightly.LIMIT - remaining}
+            nightly.Job(self.queue, report, self.root, self.root).run()
+            self.assertEqual(report["status"], "complete")
+            self.assertEqual(report["active"], nightly.LIMIT - remaining + 0.5)
+        self.queue.finish(report)
+        self.assertEqual(self.queue.base, "tip")
+
     def test_partial_does_not_advance(self):
         self.wait.return_value = Mock()
         self.queue.base = "first"
@@ -192,7 +223,114 @@ class Schedule(Scratch):
         self.assertIsNone(self.queue.base)
 
 
+class Campaign(Scratch):
+    def setUp(self):
+        super().setUp()
+        self.path = mutation.CORE[0]
+        self.target = self.root / "export" / self.path
+        self.files = dict.fromkeys(mutation.EXPORT, "")
+        self.files[self.path] = "return a == b\n"
+        self.git = self.enterContext(patch.object(mutation, "git", return_value="tip\n"))
+        self.snapshot = self.enterContext(patch.object(mutation, "snapshot", return_value=self.files))
+        self.run_test = self.enterContext(patch.object(subprocess, "run"))
+
+    def progress(self):
+        return json.loads((self.root / "progress.json").read_text())
+
+    def simulate(self, *codes, base=""):
+        self.run_test.side_effect = [subprocess.CompletedProcess([], code, stderr=b"test") for code in codes]
+        mutation.main(self.root, self.root, base)
+        return self.progress()
+
+    def test_failed_baseline(self):
+        with self.assertRaisesRegex(RuntimeError, "baseline failed"):
+            self.simulate(1)
+        self.assertEqual(self.progress()["status"], "error")
+        self.assertEqual(self.progress()["tested"], 0)
+        self.assertEqual(self.target.read_text(), self.files[self.path])
+
+    def test_baseline_cpu_timeout_is_fatal(self):
+        report = self.simulate(-signal.SIGXCPU)
+        self.assertEqual(report["status"], "timeout")
+        self.assertEqual(report["tested"], 0)
+        self.assertEqual(report["timed_out"], 0)
+
+    def test_timeout_then_kill_then_survivors(self):
+        survivors = mutation.MAX_SURVIVORS + 1
+        self.files[self.path] = "ok = a == b\n" * (survivors + 2)
+        report = self.simulate(0, -signal.SIGXCPU, 1, *([0] * survivors))
+        command = self.run_test.call_args.args[0]
+        self.assertEqual(command, ["/usr/bin/prlimit", "--cpu=30:31", "--", *mutation.LUA_TEST])
+        self.assertEqual(report["status"], "complete")
+        self.assertEqual(report["tested"], survivors + 2)
+        self.assertEqual(report["timed_out"], 1)
+        self.assertEqual(report["survived"], survivors)
+        self.assertEqual(len(report["examples"]), mutation.MAX_SURVIVORS)
+        self.assertEqual(report["examples"][0], f"{self.path}:3:8 == -> ~=")
+        self.assertNotIn("current", report)
+        self.assertEqual(self.target.read_text(), self.files[self.path])
+
+    def test_external_kill_restores_mutated_source(self):
+        observed = []
+
+        def run(_command, **_kwargs):
+            observed.append(self.target.read_text())
+            code = 0 if len(observed) == 1 else -signal.SIGKILL
+            return subprocess.CompletedProcess([], code, stderr=b"")
+
+        self.run_test.side_effect = run
+        with self.assertRaisesRegex(RuntimeError, "replay exit"):
+            mutation.main(self.root, self.root, "")
+        self.assertEqual(observed, [self.files[self.path], "return a ~= b\n"])
+        self.assertEqual(self.target.read_text(), self.files[self.path])
+        self.assertEqual(self.progress()["status"], "error")
+        self.assertEqual(self.progress()["timed_out"], 0)
+
+    def test_incremental_master_revision(self):
+        prior = self.files.copy()
+        self.files[self.path] += "ok = a < b\n"
+        self.snapshot.side_effect = [prior, self.files]
+        report = self.simulate(0, 0, base="last")
+        self.assertEqual(
+            self.git.call_args_list,
+            [
+                call(self.root, "rev-parse", "--verify", "refs/heads/master^{commit}"),
+                call(self.root, "merge-base", "--is-ancestor", "last", "tip"),
+            ],
+        )
+        self.assertEqual(
+            self.snapshot.call_args_list,
+            [
+                call(self.root, "last", mutation.CORE + mutation.PYTHON),
+                call(self.root, "tip", mutation.EXPORT),
+            ],
+        )
+        self.assertEqual(report["revision"], "tip")
+        self.assertEqual(report["changed"], {self.path: 1})
+        self.assertEqual(report["examples"], [f"{self.path}:2:8 < -> <="])
+
+    def test_unchanged_revision(self):
+        report = self.simulate(base="tip")
+        self.assertEqual(report["status"], "no changes")
+        self.run_test.assert_not_called()
+
+    def test_reject_unrelated_revision(self):
+        self.git.side_effect = ["tip", subprocess.CalledProcessError(1, "merge-base")]
+        with self.assertRaises(subprocess.CalledProcessError):
+            self.simulate(base="other")
+        self.assertEqual(self.progress()["status"], "error")
+        self.snapshot.assert_not_called()
+        self.run_test.assert_not_called()
+
+
 class Scope(unittest.TestCase):
+    def test_exact_multiline_operator(self):
+        source = "# comment\nresult = (a is  \n    not b)\n"
+        edit = mutation_scope.Edit(2, 12, "is  \n    not", "is")
+        self.assertEqual(edit.apply(source), "# comment\nresult = (a is b)\n")
+        with self.assertRaisesRegex(ValueError, "operator mismatch"):
+            edit.apply(source.replace("is  ", "is "))
+
     def test_changed_lua_tokens(self):
         prior = "a == b\n-- c == d\n"
         source = prior + "--[=[\nx ~= y\n]=]\nif x >= 4 then print('a == b') end\n"

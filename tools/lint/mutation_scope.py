@@ -64,11 +64,10 @@ class Edit:
 
     def apply(self, source):
         lines = source.splitlines(keepends=True)
-        text = lines[self.line - 1]
-        if not text.startswith(self.old, self.column):
+        start = sum(map(len, lines[: self.line - 1])) + self.column
+        if not source.startswith(self.old, start):
             raise ValueError(f"operator mismatch: {self}")
-        lines[self.line - 1] = text[: self.column] + self.new + text[self.column + len(self.old) :]
-        return "".join(lines)
+        return source[:start] + self.new + source[start + len(self.old) :]
 
 
 # Skip strings, comments and long brackets (including --[=[...]=]).

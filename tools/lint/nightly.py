@@ -166,9 +166,11 @@ class Job:
         # Reserve one interval ahead on disk so a crash cannot reset the cap.
         checkpoint = self.used()
         waiting = None
-        while self.used() < LIMIT:
+        while True:
             if self.done():
                 return "exited"
+            if self.used() >= LIMIT:
+                return "timeout"
             self.queue.enqueue(datetime.now())
             reason = blocked(self.repo.parent)
             if reason:
@@ -188,20 +190,19 @@ class Job:
                 self.resume()
                 waiting = None
             time.sleep(min(0.5, left))
-        return "timeout"
 
     def run(self):
         """Trust completion only after worker exit; retain progress on timeout."""
         try:
             outcome = self.monitor()
+            self.report["active"] = min(LIMIT, self.used())
+            self.started = None
         finally:
             self.close()
-        self.report["active"] = min(LIMIT, self.used())
-        self.started = None
         progress = self.scratch / "progress.json"
         if progress.exists():
             self.report.update(json.loads(progress.read_text()))
-        if outcome == "timeout" or self.used() >= LIMIT or self.report["status"] == "timeout":
+        if outcome == "timeout" or self.report["status"] == "timeout":
             self.report["status"] = "timeout"
         elif self.process.returncode or self.report["status"] not in ("complete", "no changes"):
             self.report["status"] = "error"
@@ -225,5 +226,15 @@ def drain(queue, repo):
         queue.enqueue(datetime.now())
 
 
+def terminate(_signum, _frame):
+    # Unwind Job.run and TemporaryDirectory even if the worker is stopped.
+    raise SystemExit(143)
+
+
+def main(folder, repo):
+    signal.signal(signal.SIGTERM, terminate)
+    drain(Queue(folder, datetime.now()), repo)
+
+
 if __name__ == "__main__":
-    drain(Queue(Path(os.environ["STATE_DIRECTORY"]), datetime.now()), Path(sys.argv[1]))
+    main(Path(os.environ["STATE_DIRECTORY"]), Path(sys.argv[1]))

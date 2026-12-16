@@ -1,5 +1,7 @@
 [Unit]
 Description=Great War private incremental mutation reports
+StartLimitIntervalSec=600s
+StartLimitBurst=5
 
 [Service]
 Type=exec

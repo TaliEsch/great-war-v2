@@ -15,12 +15,12 @@ systemd-analyze --user verify "$units"/nightly-mutation.{service,timer}
 systemctl --user daemon-reload; systemctl --user enable --now nightly-mutation.timer
 ```
 - Needs Linux user namespaces, seccomp, procfs, `pgrep`, `prlimit`, Git and the check environment's Lua. No system or runner changes.
-- `tools.twwf.tests.test_mutation` uses only synthetic controls and stdlib; CI never imports the mutation engine.
+- `tools.twwf.tests.test_mutation` uses only synthetic controls and stdlib; CI never imports mutmut or runs project mutations.
 
 ## Invariants
 - User-manager startup catches interruptions. Persistent local 03:00 wake, 04:00 DST backup; duplicate wakes are inert. First launch seeds the latest due date. Each later date gets a queued JSON even while waiting; resume oldest first, including offline dates.
 - Pin local master **at execution**. Read only named regular blobs; first run covers Core/Store/Util comparisons and validation/variant operator swaps (excluding `|` unions). Later runs only added/replaced lines since the last complete or no-change revision.
-- Serial `front_memory.lua` and `test_variant` replays require clean baselines. Each gets 30 CPU seconds. A timeout or error leaves the watermark unchanged; the next night retries outstanding changes.
+- Serial `front_memory.lua` and `test_variant` replays require clean baselines. Each gets 30 CPU seconds. A mutant hitting that limit counts as tested (`timed_out`, not a survivor); continue. Baseline or nightly timeout and other errors retain the watermark for retry.
 - Observe `/proc/locks`, marker, game processes and Tctl. Wait or stop only the mutation group; resume after clearance. No morning deadline. Two monotonic active hours; crash restarts from scratch with remaining budget, conservatively reserving up to six seconds in flight.
 
 ## Side effects
