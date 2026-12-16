@@ -1,0 +1,21 @@
+tall
+wait 9
+click 22 37
+wait 1
+click 83 83
+wait 2
+expect open Open
+type V2_BELLICOURT_00.ted
+key Return
+wait 7
+expect terrain V2_BELLICOURT_00.ted - <no server object file>
+click 789 62
+wait 7
+snap props
+move 1067 830
+key ctrl+d
+wait 1
+wheel 38 5
+wait 9
+snap view
+end

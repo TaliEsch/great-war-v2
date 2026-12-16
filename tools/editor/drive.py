@@ -80,6 +80,13 @@ with (folder/'steps').open() as f:
                 raise SystemExit('missing dialog ' + title)
         elif op == 'click':
             do('mousemove', *a, 'sleep', '0.12', 'click', '1')
+        elif op == 'prop':
+            # Props pane: place decorative model, not an interactive object.
+            x, y = a
+            if not (590 <= int(x) <= 1520 and 186 <= int(y) <= 1440):
+                raise SystemExit('outside terrain')
+            do('mousemove', x, y, 'sleep', '.45', 'keydown', 'Shift_L',
+               'sleep', '.3', 'click', '1', 'sleep', '.35', 'keyup', 'Shift_L')
         elif op == 'move':
             do('mousemove', *a)
         elif op == 'wheel':

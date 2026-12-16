@@ -1,0 +1,29 @@
+tall
+wait 9
+click 22 37
+wait 1
+click 83 83
+wait 2
+expect open Open
+type V2_BELLICOURT_00.ted
+key Return
+wait 7
+expect terrain V2_BELLICOURT_00.ted - <no server object file>
+click 789 62
+wait 7
+click 29 157
+wait 1
+snap objects
+click 140 121
+wait 2
+snap lookup
+type BirchCluster
+wait 2
+snap list
+key Return
+wait 2
+snap selection
+key Escape
+wait 1
+snap result
+end

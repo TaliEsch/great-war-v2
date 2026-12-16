@@ -50,7 +50,8 @@ def main(tag, recipe):
     locked()
     root = Path.cwd()
     recipe = Path(recipe).resolve()
-    crossing = recipe.name in {'crossing.steps', 'crosscheck.steps', 'crossground.steps', 'crossheight.steps'}
+    visual = recipe.name in {'scenery.steps', 'palette.steps'}
+    crossing = visual or recipe.name in {'crossing.steps', 'crosscheck.steps', 'crossground.steps', 'crossheight.steps'}
     work = root / 'work'
     if crossing:
         work /= 'lead-editor'
@@ -79,6 +80,13 @@ def main(tag, recipe):
         args.extend(['--bind' if d in ('home','prefix','game') else '--ro-bind', str(src), '/'+d])
     maps = work/'prefix/pfx/drive_c/users/steamuser/Documents/Petroglyph/TheGreatWar/Custom_Maps'
     check(maps.resolve() == maps, 'unsafe Documents')
+    if visual:
+        source = work/'visual'
+        check(source.resolve() == source and source.is_dir() and not source.stat().st_mode & 0o077, 'need separate scenery copy')
+        for path in source.rglob('*'):
+            check(not path.is_symlink() and (path.is_dir() or path.is_file() and path.stat().st_nlink == 1), 'unsafe scenery copy')
+        args.extend(['--bind', str(source), '/'+str(maps.relative_to(work))])
+        maps = source
     outputs = {p.name.casefold() for p in maps.glob('*')}
     if crossing:
         check([f.name for f in (work/'game').iterdir() if f.suffix.lower() == '.exe'] == ['Public_PGTerrainEditor64.exe'], 'foreign executable')
