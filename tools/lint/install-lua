@@ -1,0 +1,65 @@
+#!/bin/bash
+# Setup only (not part of the offline gate). Linux x86_64: curl, unzip, GNU tar, zstd, flock.
+# Install once per private check environment. An existing venv's bin/ is OK.
+set -euo pipefail
+umask 077
+export PATH=/usr/bin:/bin LC_ALL=C
+unset TAR_OPTIONS UNZIP UNZIPOPT GZIP
+
+die() { echo "install-lua: $*" >&2; exit 1; }
+[[ $# == 1 && -n $1 && $1 != *$'\n'* ]] || die 'usage: install-lua DIR'
+[[ $(uname -sm) == 'Linux x86_64' ]] || die 'requires x86_64 Linux'
+root=$(realpath -ms -- "$1")
+physical=$(realpath -m -- "$1")
+[[ $root == "$physical" && $root != / ]] || die 'expected a physical directory path'
+if [[ ! -e $root ]]; then mkdir -m 700 -- "$root"; fi
+[[ -d $root && -O $root && ! -L $root && $(stat -c %a "$root") == 700 ]] ||
+    die 'DIR must be owned by you and mode 0700'
+cd -- "$root"
+exec 9<.
+flock -n 9 || die 'another installer is active'
+[[ ! -L bin && ( ! -e bin || ( -d bin && -O bin ) ) ]] || die 'unsafe bin directory'
+for entry in bin/stylua bin/selene bin/lua-language-server luals; do
+    [[ ! -e $entry && ! -L $entry ]] || die "refusing to replace $entry; use a fresh environment"
+done
+
+scratch=$(mktemp -d "$root/.install-lua.XXXXXXXX")
+trap 'rm -rf -- "$scratch"' EXIT
+cd -- "$scratch"
+fetch() {
+    curl -qfsS --proto '=https' --max-time 120 --retry 2 --output "$1" "$2"
+    printf '%s  %s\n' "$3" "$1" | sha256sum --check --strict -
+}
+
+# Registry artifacts only: no package managers, lifecycle scripts or release redirects.
+fetch stylua.tgz \
+    https://registry.npmjs.org/@johnnymorganz/stylua-bin-linux-x64/-/stylua-bin-linux-x64-2.7.0.tgz \
+    d88cc79aba74e9c231f502c03ffdbe6828047ccf5bb32135a35499a2eff5a597
+fetch selene.conda \
+    https://conda.anaconda.org/conda-forge/linux-64/selene-0.33.0-hf19af3b_0.conda \
+    260433106917eca9ecf4951476b550ca61a795a0469cad5a410e85838eed6b75
+fetch luals.vsix \
+    https://openvsx.eclipsecontent.org/sumneko/lua/linux-x64/3.19.4/sumneko.lua-3.19.4@linux-x64.vsix \
+    ceaff6665036cf3fca5dc97f3ebe4cb6d200b3b0b05bbb1480c384761f580290
+
+tar -xOzf stylua.tgz package/stylua >stylua
+unzip -p selene.conda 'pkg-*.tar.zst' | tar --zstd -xOf - bin/selene >selene
+# Keep the complete server tree next to its binary; omit the editor/client extension.
+unzip -q luals.vsix 'extension/server/*'
+chmod 700 stylua selene extension/server/bin/lua-language-server
+
+# Test the staged executables without inheriting Lua paths or writing into the install.
+probe() { env -i HOME="$scratch" PATH="$PATH" LC_ALL=C "$@"; }
+stylua=$(probe ./stylua --version)
+[[ $stylua == 'stylua 2.7.0' ]] || die 'unexpected StyLua version'
+probe ./stylua --syntax Lua51 --check - <<< 'return 1'
+selene=$(probe ./selene --version)
+[[ $selene == 'selene 0.33.0' ]] || die 'unexpected selene version'
+version=$(probe ./extension/server/bin/lua-language-server --version --logpath="$scratch/log")
+[[ $version == 3.19.4 ]] || die 'unexpected LuaLS version'
+
+mkdir -p "$root/bin"
+mv -T extension/server "$root/luals"
+ln -sT ../luals/bin/lua-language-server "$root/bin/lua-language-server"
+mv stylua selene "$root/bin/"
+echo "Installed $stylua (use --syntax Lua51), $selene and LuaLS $version in $root/bin"
