@@ -23,6 +23,11 @@
 
 **Trial 22 Dec 2026 evening · freeze 29 Dec evening · integration, play tests, fixes and guide 30–31 Dec · final 1 Jan 2027.** Keep all eight and the maps in scope. Both handoffs exclude unverified features. A skirmish does not verify a campaign feature. No private-copy retries or direct owner access. Use only an operator permitted by the current binding instructions. At risk: precise physical damage replay, permanent point control and the cross-battle state bridge. No full railway simulator or per-unit XP system forecast.
 
+## 16 Dec 08:48 UTC · W33 returned, pilot controls
+
+- PR #9 `a768a3a` CHANGES-REQUESTED: incompatible Data requirements and checkout mode (both trees are 0775), plus preflight tests, policy/CLI issues and lower findings. Returned to W33 in the same package. No merge or W34 release yet.
+- [Static front audit](docs/designs/campaign-fronts.md): both Verdun pilot edges inherit the same field family, so terrain alone cannot identify a return. Pilot uses 19→32 with 19→20 as separate control. Both 0.6 skirmish entries explicitly reject campaign use. No launch or ledger promotion.
+
 ## 16 Dec 08:42 UTC · offline reviews, not releases
 
 - PR #9 `w/W33` `a768a3a` vs master `348a661`, lead `tools/check` on master and the proposed tree: 19→11 top-level tool folders, 418→186 files, 214→139 Python files, 19,909→15,067 lines. Symilar 1,004 (5.04%)→0; 3 Lua, 15→39 unit tests. Reviewed slot, independent roots and mounts, recipe pins, shared driver/screen, readback and import chain including #2 debt. `sim` now accepts a scenario and models without Bourlon imports; geometry stays in field adapters. W2 parser/topology and safe directory opener remain dependencies; two pairs only. No live editor or game conclusion. Hold integration for exact review and check.
