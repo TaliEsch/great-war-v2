@@ -1,0 +1,51 @@
+tall
+wait 20
+click 22 37
+wait 1
+click 83 83
+wait 2
+expect open Open
+type V2_BELLICOURT_00.ted
+key Return
+wait 7
+expect terrain V2_BELLICOURT_00.ted - <no server object file>
+click 22 37
+wait 1
+click 111 156
+wait 2
+expect object Open
+type V2_BELLICOURT_00_SWNE.sob
+key Return
+wait 11
+expect shared V2_BELLICOURT_00.ted - V2_BELLICOURT_00_SWNE.sob
+click 22 37
+wait 1
+click 111 222
+wait 2
+expect saving Save As
+key Home shift+End
+type V2_BELLICOURT_00_ALLIED_CTRL
+key Return
+wait 16
+expect complete V2_BELLICOURT_00.ted - V2_BELLICOURT_00_ALLIED_CTRL.sob
+move 1067 830
+key ctrl+d
+wait 1
+wheel 60 5
+wait 5
+move 1060 835
+wait 3
+snap middle
+move 755 840
+wait 2
+snap allied
+move 1378 812
+wait 2
+snap central
+move 1067 516
+wait 2
+snap station
+move 1067 1170
+wait 2
+snap bridge
+end

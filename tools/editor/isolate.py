@@ -2,6 +2,7 @@
 import os
 from pathlib import Path
 import re
+import runpy
 import subprocess as sp
 import sys
 
@@ -48,15 +49,18 @@ def inkling(user=False):
 def main(tag, recipe):
     locked()
     root = Path.cwd()
+    recipe = Path(recipe).resolve()
+    crossing = recipe.name in {'crossing.steps', 'crosscheck.steps', 'crossground.steps', 'crossheight.steps'}
     work = root / 'work'
+    if crossing:
+        work /= 'lead-editor'
     check(work.resolve() == work and work.is_dir(), 'work must be private local directory')
     check(work.stat().st_uid == os.getuid() and not work.stat().st_mode & 0o077, 'use chmod 700 on private work')
-    sp.run(['git', 'check-ignore', '-q', 'work/probe'], check=True)
-    recipe = Path(recipe).resolve()
-    check(recipe.parent == root/'tools/editor' and recipe.name in
+    sp.run(['git', 'check-ignore', '-q', str(work/'probe')], check=True)
+    check(recipe.parent == root/'tools/editor' and (crossing or recipe.name in
           ('create.steps', 'generate.steps', 'reopen.steps', 'tint.steps', 'control.steps', 'grid.steps',
            'first.steps', 'second.steps', 'zone.steps', 'banks.steps', 'claims.steps', 'homes.steps',
-           'finalcheck.steps', 'heightcheck.steps'), 'unknown editor recipe')
+           'finalcheck.steps', 'heightcheck.steps')), 'unknown editor recipe')
     check(re.fullmatch('[a-zA-Z0-9_-]+', tag), 'bad run name')
     run = work / 'runs' / tag
     check(run.resolve() == run and not run.exists(), 'need fresh run directory')
@@ -76,7 +80,9 @@ def main(tag, recipe):
     maps = work/'prefix/pfx/drive_c/users/steamuser/Documents/Petroglyph/TheGreatWar/Custom_Maps'
     check(maps.resolve() == maps, 'unsafe Documents')
     outputs = {p.name.casefold() for p in maps.glob('*')}
-    if recipe.stem == 'create':
+    if crossing:
+        check([f.name for f in (work/'game').iterdir() if f.suffix.lower() == '.exe'] == ['Public_PGTerrainEditor64.exe'], 'foreign executable')
+    elif recipe.stem == 'create':
         check(not any(n.startswith('v2_qc_portal') for n in outputs), 'keep previous map safe')
     else:
         layer = 'base' if recipe.stem == 'generate' else 'shared'
@@ -98,10 +104,18 @@ def main(tag, recipe):
     env = dict(PATH='/usr/bin:/bin', HOME='/home', USER='tali', LANG='C.UTF-8', DISPLAY=':93',
                XDG_RUNTIME_DIR='/run/xdg', STEAM_COMPAT_DATA_PATH='/prefix', STEAM_COMPAT_CLIENT_INSTALL_PATH='/steam',
                STEAM_COMPAT_INSTALL_PATH='/game', VK_DRIVER_FILES='/usr/share/vulkan/icd.d/lvp_icd.json',
-               __EGL_VENDOR_LIBRARY_FILENAMES='/usr/share/glvnd/egl_vendor.d/50_mesa.json', LIBGL_ALWAYS_SOFTWARE='1', LP_NUM_THREADS='8', DXVK_FRAME_RATE='12', PROTON_USE_WINED3D='1', PROTON_USE_XALIA='0', DXVK_LOG_LEVEL='info', DXVK_LOG_PATH='Z:\\evidence', WINEDEBUG='-all,err+all')
+               __EGL_VENDOR_LIBRARY_FILENAMES='/usr/share/glvnd/egl_vendor.d/50_mesa.json', LIBGL_ALWAYS_SOFTWARE='1', LP_NUM_THREADS='2', DXVK_FRAME_RATE='12', PROTON_USE_WINED3D='1', PROTON_USE_XALIA='0', DXVK_LOG_LEVEL='info', DXVK_LOG_PATH='Z:\\evidence', WINEDEBUG='-all,err+all')
     for key, val in env.items():
         args.extend(['--setenv', key, val])
-    args.extend(['--chdir', '/game', '/usr/bin/python3', '-I', '/drive.py'])
+    guard = runpy.run_path(str(root/'tools/smoke-guard.py'))
+    sensor = guard['sensor']()
+    check(guard['safe'](sensor, 74000), 'Tctl too high')
+    os.sched_setaffinity(0, {0, 1} & os.sched_getaffinity(0))
+    if os.nice(0) < 15:
+        os.nice(15 - os.nice(0))
+    args.extend(['--ro-bind', str(sensor.resolve(strict=True)), '/temp',
+                 '--ro-bind', str(root/'tools/editor/watch.py'), '/watch.py',
+                 '--chdir', '/game', '/usr/bin/python3', '-I', '/watch.py'])
     idle()
     inkling(user=True)
     inkling()
