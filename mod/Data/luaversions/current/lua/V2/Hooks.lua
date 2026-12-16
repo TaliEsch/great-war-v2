@@ -3,7 +3,12 @@ local hooks = {bindings={
     {'ServerStrategicRegionOwnershipChanged','ownership'},
     {'ServerStrategicTacticalObjectsBuilt','built'},
     {'ServerStrategicTacticalObjectsDestroyed','destroyed'},
-    {'ServerStrategicTacticalObjectsCaptured','captured'}
+    {'ServerStrategicTacticalObjectsCaptured','captured'},
+    -- Observation only: a native event is not a correlated V2 receipt.
+    {'ServerStrategicEventAdded','added','NONE'},
+    {'ServerStrategicEventCompletedSuccess','success','SUCCESS'},
+    {'ServerStrategicEventCompletedExpired','expired','EXPIRED'},
+    {'ServerStrategicEventCompletedFailed','failed','FAILED'}
 }}
 
 function hooks.start(runtime,round,saved,loading,register,unregister,handler)
@@ -29,14 +34,25 @@ function hooks.receive(runtime,root,round,data,params)
     end
     local cfg = runtime.config
     if not runtime.util.integer(round,0,cfg.max_round) then return runtime.log.ignored(cfg,'unknown','-') end
-    local kind = 'unknown'
+    local kind,context = 'unknown',nil
     if type(params)=='table' then
         for _,binding in ipairs(runtime.hooks.bindings) do
-            if binding[2]==params.kind then kind = binding[2]; break end
+            if binding[2]==params.kind then kind,context = binding[2],binding[3]; break end
         end
     end
     local function reject() return runtime.log.ignored(cfg,kind,round) end
     if type(data)~='table' then return reject() end
+    if context then
+        -- No attribution, choice index, recipient or dispatch to a reducer. Log the
+        -- observed round even when the ordered round callback hasn't arrived yet.
+        local name = identifier(data.EventObjectType)
+        local start = data.StartingTurn
+        if not name or not string.match(name,'^EVENT_[A-Z0-9_]+$')
+            or not runtime.util.integer(start,0,round) then return reject() end
+        local actual = identifier(data.CompletionContext)
+        if actual~=context and not (kind=='added' and actual=='INVALID') then return reject() end
+        return runtime.log.stock(cfg,kind,round,name,start,actual)
+    end
     local event = {round=round,kind=kind}
     if event.kind=='round' then
         if data.Round~=round then return reject() end

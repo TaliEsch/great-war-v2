@@ -23,6 +23,22 @@ if source then
         return text
     end
 end
+-- Verify the four diagnostic signal definitions against the private game's
+-- extractor fields as well as the independent synthetic registration checks.
+local stock_signals={added='ServerStrategicEventAdded',success='ServerStrategicEventCompletedSuccess',
+    expired='ServerStrategicEventCompletedExpired',failed='ServerStrategicEventCompletedFailed'}
+if source then
+    local file=assert(io.open(source..'pglua/Utils/GameSignals.lua','rb'))
+    local signals=file:read('*a')
+    file:close()
+    for _,name in pairs(stock_signals) do
+        local body=assert(signals:match('LuaName%s*=%s*"'..name..'"(.-)return data_table'))
+        assert(not body:find('LuaName'))
+        for _,key in ipairs({'EventObjectType','StartingTurn','CompletionContext'}) do
+            assert(body:match('data_table%.'..key..'%s*='))
+        end
+    end
+end
 local function vm(options)
     local host = sandbox()
     local e = restricted and restricted:new():get_sandbox_env() or {
@@ -113,6 +129,10 @@ local function vm(options)
         return
     end
     assert(subscriptions.destroyed.name=='ServerStrategicTacticalObjectsDestroyed')
+    local count=0
+    for _ in pairs(subscriptions) do count=count+1 end
+    assert(count==9) -- no generic completion subscription
+    for kind,name in pairs(stock_signals) do assert(subscriptions[kind].name==name) end
     local function send(kind,data)
         local sub = assert(subscriptions[kind])
         sub.handler(data,sub.params)
@@ -146,6 +166,42 @@ local function report(from,to,n,name)
 end
 vm{off=true}
 vm{fail='destroyed'}
+vm{fail='failed'} -- last registration must roll back every earlier one
+-- Deliberately no reducer or start API for stock observations, including
+-- duplicated and contradictory signals around a qualifying memory report.
+do
+    local e,send,tick,_,calls,log,snapshot=vm{}
+    send('destroyed',report(a,c,2))
+    local saved=snapshot()
+    local function card(context,start,name)
+        return {EventObjectType=name or 'event_choice_f1_01',CompletionContext=context,
+            StartingTurn=start,PlayerChoiceIndex=1,RegionObjectType='untrusted\ntext'}
+    end
+    local dispatch=e.V2_Runtime.core.dispatch
+    e.V2_Runtime.core.dispatch=function() error('stock signal reached core') end
+    local n=#log
+    for i,pair in ipairs({{'added','None'},{'added','Invalid'},{'success','Success'},
+                         {'success','SUCCESS'},{'expired','Expired'},{'failed','Failed'}}) do
+        send(pair[1],card(pair[2],3))
+        assert(log[n+i]=='V2 memory stock '..pair[1]..' r=4 EVENT_CHOICE_F1_01 start=3 context='..pair[2]:upper())
+    end
+    for _,bad in ipairs({card('Expired',3),card('Success',5),card('Success',1.5),card('Success',0/0),
+        card('Success',-1),card('Success',nil),card(nil,3),card('Success',3,'EVENT_RAW\n'),
+        card('Success',3,'V2_CRISES_AUS_BALLOT'),card('Success',3,'EVENT_'..string.rep('x',91))}) do
+        send('success',bad)
+        assert(log[#log]=='V2 memory ignored success r=4')
+    end
+    send('added',card('Success',3))
+    assert(log[#log]=='V2 memory ignored added r=4')
+    e.V2_Runtime.core.dispatch=dispatch
+    tick()
+    assert(#calls==0 and log[#log]=='V2 memory candidate '..c..' confirmed=false from='..a..' r=5')
+    local _,emit,advance,_,restored_calls,lines=vm{restore=saved}
+    emit('expired',card('Expired',4))
+    assert(lines[#lines]=='V2 memory stock expired r=4 EVENT_CHOICE_F1_01 start=4 context=EXPIRED')
+    advance()
+    assert(#restored_calls==0 and lines[#lines]==log[#log])
+end
 -- Stale sandbox tables must not control restored policy, even when signals survive.
 do
     local opts={}

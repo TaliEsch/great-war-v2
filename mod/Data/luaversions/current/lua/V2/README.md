@@ -3,7 +3,7 @@
 ## Interface
 - `MapScripts/V2_Campaign.lua` loads stock once and loads V2 libraries before startup.
 - `Hooks.start(runtime,round,saved,loading,register,unregister,handler)` returns a Store root.
-- `Hooks.receive(runtime,root,round,data,params)` normalizes one signal, then calls Core.
+- `Hooks.receive(runtime,root,round,data,params)` normalizes a report for Core or logs a stock trace.
 - Example normalized input: `Core.dispatch(rt,root,{kind='round',round=5})`.
 - Modules are ordered `{rule=...,data=...}` pairs; see `Mechanics/README.md`.
 - `Config.lua` sets default-off enablement, schema and budgets. Log uses `log_prefix` (default `V2 memory `).
@@ -15,6 +15,9 @@
 - Store checks schema, round, module versions, active records and module validators on load.
 - On reload, re-read V2 libraries including config and allowlists, not the saved runtime.
 - Disabled config clears restored state and blocks callbacks. Nested signals are ignored.
+- `stock added/success/expired/failed` are diagnostic only, never receipts or reducer inputs.
+  No generic completion hook, choice index, guessed side, event start or reward. All nine
+  subscriptions are required on a new game; registration failure disables the observer.
 - Only new games register signals. A load relies on the engine restoring registrations.
 - Dispatch is ordered; a reducer exception disables its slot. An invalid load disables V2.
 - Core routes by intent kind. Only `region` is supported, on contiguous round advances.
@@ -26,6 +29,7 @@
   V2 key for event eligibility. Calls its original Main once; no stock file or API changes.
 - `ignored` logs use a known signal kind or `unknown`, never raw malformed input.
 - Changes only VM state and subscriptions, with bounded log fields; no filesystem access.
+- Candidate traces include the ordered source and advance round, not a claim of a live effect.
 - No write adapter in the observer. Only the offline fixture supplies simulated add/remove.
 - False add rolls back. Uncertain add or failed removal retains a cleanup obligation.
 - The engine's actual save, signal and cleanup behaviour is unverified. See `docs/OBSERVER.md`.
