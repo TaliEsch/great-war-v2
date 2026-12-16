@@ -87,3 +87,4 @@
 85. [ ] [W21](workers/W21.md) takes over #66: optional Bellicourt command boundary only, new fitted-camera approach on an isolated copy. Keep the original for first trials. No more lead launches for this probe.
 86. [x] Lead: [recheck W19 extension](docs/designs/wood-deployment.md#0617--w19-camera-and-band-decision), pin one sparse setup receipt only, build and recheck a full standalone guide and field. No game or deployment approval.
 87. [ ] Lead: authorized short real skirmish gate, Belleau → Bellicourt → Bourlon. Pin the individual trial builds, exercise scoped display input without starting Steam, confirm separate test storage and use the guarded private launcher only. Record observed limits, not estimated balance. No campaign or backup access.
+88. [ ] [W22](workers/W22.md) Belleau real deployment and objective verification; [W23](workers/W23.md) Bellicourt play and point checks. Single lead launch queue, no duplicated play time.
