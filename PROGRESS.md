@@ -25,6 +25,11 @@
 
 **Trial 22 Dec 2026 evening · freeze 29 Dec evening · integration, play tests, fixes and guide 30–31 Dec · final 1 Jan 2027.** Keep all eight and the maps in scope. Both handoffs exclude unverified features. A skirmish does not verify a campaign feature. Play-tests run in play-test workers via `../real-game-run` (AGENTS, owner 16 Dec). At risk: precise physical damage replay, permanent point control and the cross-battle state bridge. No full railway simulator or per-unit XP system forecast.
 
+## 16 Dec 10:28 UTC · observer review and play-test dispatch
+
+- P1 restarted from master after the explicit `real-game-run` exception. Worker reported launch at 10:24 UTC; the earlier handoff request is superseded. Await ordered game frames, not a second launch. Runner sensor-loss gap raised to Claude. W26: lead independently ran `tools.fields.deploy.reference()` against the five private stock inputs and `deploy.pair` on `V2_BOURLON_01`: radius 960, 272 samples, 264 distinct positions. No terrain/woodland claim.
+- #14 `41da65e` → `a86f905` against `aefe09b` (combined `e77e997`): inspected shared Hooks, Log and ordered candidate source; no generic completion, choice, native start, payment or dispatch of stock observations. Fixed Gemini medium (schema 2 rejects five-hook v1 restores) and low (pre-round delivery, start 0, invalid contexts and empty suffix cases). Lead `tools/check` unchanged twice: 11 folders, 192 files, 140 Python / 15,485 lines, zero duplicates, 14 Lua; 48 + 4 controls and two Lua replays. Private logs under `work/{stock-check.E8BqDZ,recheck14.FOWQpp}`. Extracted observer replay uses stock sandbox and synthetic native answers. Not in daily, no live campaign evidence.
+
 ## 16 Dec 10:18 UTC · Bellicourt handoff and Bourlon dispatch
 
 - P1 declined before launch; no frames or new movement/crossing evidence. Requested separate operator handoff. The [report](workers/P1-report.md) records the worker’s constraints at dispatch, not a change to owner policy. Brief now defers to standing instructions. W26 started with independent private editor inputs and W20 reference; no woodland claim.
