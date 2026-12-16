@@ -33,14 +33,20 @@ function hooks.receive(runtime,root,round,data,params)
         if type(s)=='string' and #s<=96 and string.match(s,'^[%w_]+$') then return string.upper(s) end
     end
     local cfg = runtime.config
-    if not runtime.util.integer(round,0,cfg.max_round) then return runtime.log.ignored(cfg,'unknown','-') end
     local kind,context = 'unknown',nil
     if type(params)=='table' then
         for _,binding in ipairs(runtime.hooks.bindings) do
             if binding[2]==params.kind then kind,context = binding[2],binding[3]; break end
         end
     end
-    local function reject() return runtime.log.ignored(cfg,kind,round) end
+    local valid_round = runtime.util.integer(round,0,cfg.max_round)
+    local function reject() return runtime.log.ignored(cfg,kind,valid_round and round or '-') end
+    if kind=='ownership' and (not valid_round or round~=root.round or type(data)~='table'
+        or not runtime.util.integer(data.RegionID,1,9999)) then
+        runtime.core.ownership_gap(runtime,root)
+        return reject()
+    end
+    if not valid_round then return reject() end
     if type(data)~='table' then return reject() end
     if context then
         -- No attribution, choice index, recipient or dispatch to a reducer. Log the
@@ -57,7 +63,6 @@ function hooks.receive(runtime,root,round,data,params)
     if event.kind=='round' then
         if data.Round~=round then return reject() end
     elseif event.kind=='ownership' then
-        if not runtime.util.integer(data.RegionID,1,9999) then return reject() end
         event.region = 'STRATEGIC_REGION_'..data.RegionID
     elseif event.kind=='destroyed' or event.kind=='built' or event.kind=='captured' then
         event.source,event.dest = identifier(data.Source),identifier(data.Dest)

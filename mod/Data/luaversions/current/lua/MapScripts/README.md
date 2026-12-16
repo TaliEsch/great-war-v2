@@ -11,6 +11,7 @@
 - [V2_Memory.xml](../../../../XML/V2_Memory.xml) selects [V2_Campaign.lua](V2_Campaign.lua) for
   `V2_MEMORY_1916`. Its `Main()` calls stock Main before V2 initialization. `V2_Signal(data,params)`
   forwards enabled, non-nested reports to [V2.Hooks](../V2/README.md), not the tactical adapter.
+  A failed native round read passes nil to Hooks, never a guessed round or exception text.
 
 ## Invariants
 - Keep the two VMs separate. The tactical adapter has not migrated to strategic Core.
