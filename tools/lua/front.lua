@@ -1,6 +1,6 @@
 -- Actual entry points with synthetic engine bindings, never a simulated selector verdict.
 local dir,source = arg[1] or 'mod/Data/luaversions/current/lua/',arg[2]
-local load,sandbox,restricted = assert(loadfile('tools/lua/harness.lua'))()(source)
+local load,_,restricted,_,field = assert(loadfile('tools/lua/harness.lua'))()(source)
 local stock='MapScripts.FAR_20x22_MAP_03'
 local function trial(entry,raw,count,age,defender,fault)
     local env = restricted and restricted:new():get_sandbox_env() or setmetatable({}, {__index=_G})
@@ -64,38 +64,8 @@ assert(trial('B','RAW',1,18,32,'repeat')[5]=='designerTextListBox 24 RAW false')
 -- Private packaging: let the shipped field itself import the bindings, create
 -- MapData and allocate the objective rows. Only the native calls are doubles.
 if source then
-    local host=sandbox()
     local env=restricted:new():get_sandbox_env()
-    local function noop() end
-    local id='FAR_20x25_MAP_02_000_ALLIED_1916'
-    local rows,hidden={},nil
-    local misc=host.PG_Import('Design.Misc')
-    misc.ListBoxText_Add_Text=function(_,text) rows[#rows+1]=text; return #rows end
-    misc.ListBoxText_Set_Text=function(_,row,text) assert(rows[row]); rows[row]=text end
-    misc.ListBoxText_Set_Hidden=function(_,flag) hidden=flag end
-    misc.ConvertSectoTimeFormatString=function() return 'timer' end
-    misc.TextControl_Set_Hidden,misc.Control_Begin_Flash=noop,noop
-    host.PG_Import('Design.InstanceInfo').GetTxtTagInstance=function() return 'name' end
-    local server=host.PG_Import('Libs.PGServer')
-    server.Get_Current_Defender_Strategic_Region=function() return 32 end
-    server.Get_Current_Front_Battle_Count=function() return 0 end
-    server.Get_Current_Front_Age=function() return 17 end
-    env.PG_Import,env.print=host.PG_Import,noop
-    env.Get_Object_By_Name=noop
-    env.Get_Instance_Name=function() return id end
-    env.Get_Is_Human_Attacker=function() return true end
-    env.Localize,env.Replace_Tokens=tostring,tostring
-    env.require=function(key)
-        if key==stock then return load(source..'lua/MapScripts/FAR_20x22_MAP_03.lua',env) end
-        assert(key=='MapScripts.V2_Front')
-        return load(dir..'MapScripts/V2_Front.lua',env)
-    end
-    load(dir..'MapScripts/V2_FrontA.lua',env)
-    assert(env.Misc==misc and env.PGServer==server)
-    env.MapData.CurrentModeStringCheck='CAMPAIGN'
-    env.MapData.SideAInfo.CPoints={CPointsMax=3,CPointsOwned=1}
-    env.SetObjectiveText()
-    assert(rows[env.Phase01_ObjectiveObjects.Bonus_01.Obj]=='DF A  R32  N0  Age17')
-    assert(hidden==false and #rows==4 and rows[4]==id)
+    local verify=field(dir,env,'A')
+    verify()
 end
 print('Deep Front: two entry tags, contradictory engine reports, unknowns and HUD fallback (offline)')

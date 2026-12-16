@@ -5,7 +5,6 @@ from pathlib import Path
 import subprocess
 import sys
 import tempfile
-from xml.etree import ElementTree as ET
 
 from tools.selector import selector
 from tools.twwf import game, package as pkg
@@ -29,37 +28,13 @@ def tile():
     return pkg.manager_jpeg(image)
 
 
-def front_stock(src):
-    """Refuse a changed stock family, date table or battle-age calculation baseline."""
-    constants = ET.parse(src/'xml/GameConstants.xml')
-    factor, = constants.findall('GameConstantsClass/BattleAgeBattleCountMultiplier')
-    table, = constants.findall('GameConstantsClass/BattleAgeToDateVariationStructList')
-    pkg.require(factor.text.strip()=='11' and
-                [(int(e.findtext('BattleAge')),int(e.findtext('Year'))) for e in table]
-                == [(11,1914),(36,1915),(999999,1917)])
-    instances = ET.parse(src/'xml/Instances.xml')
-    base, = instances.findall(f"Instance[@Name='{pkg.FRONT_FAMILY}']")
-    route, = instances.findall("Instance[@Name='FAR_MAP_I_NORMAL_SIDE_A']")
-    pkg.require(route.get('Variant')==pkg.FRONT_FAMILY and not len(route) and
-                base.findtext('LuaMapScriptName').strip()==r'lua\MapScripts\FAR_20x22_MAP_03.lua')
-    entries = base.find('AlternatesByDate')
-    pkg.require(len(entries)==2)
-    for alt,start,year in zip(entries,('1915','1917'),('1916','1918'),strict=True):
-        name = pkg.FRONT_FAMILY+'_'+year
-        leaf, = instances.findall(f"Instance[@Name='{name}']")
-        pkg.require(alt.findtext('AlternateInstance').strip()==name and alt.findtext('StartYear').strip()==start
-                    and leaf.get('Variant')==pkg.FRONT_FAMILY and leaf.find('LuaMapScriptName') is None
-                    and leaf.findtext('MapFileName').strip()==f'FAR_20x25_MAP_02_{year}.ted'
-                    and leaf.findtext('IsDateVariation').strip()=='true')
-
-
 def validate(folder, sources, rev):
     """Check the combined selector, then replay each field's actual extracted scripts."""
     files = pkg.readback(folder)
     pkg.verify_front(files, *sources, rev)
     game_root = pkg.WORK/'game'
     src = game_root/'ModTools/src'
-    front_stock(src)
+    pkg.front_stock(src)
     selector(folder, game_root, pair=True, front=True)
     lua = Path(os.environ.get('TWWF_CHECK_ENV',pkg.WORK/'checks'))/'usr/bin/lua5.1'
     subprocess.run([lua,'tools/lua/front.lua',str(folder/pkg.LUA)+'/',str(src/'lua')+'/'],
