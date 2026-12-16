@@ -30,9 +30,11 @@ snap before
 click 111 256
 wait 14
 await_rgb 377 255 48 150 250 34
-move 1360 813
-wait 11
-paint 1450 799 1305 776 348 696 0 121 121
+move 1360 825
+wait 2
+click 1360 825
+wait 9
+paint 1305 776 1450 875 348 696 0 121 121
 move 550 820
 wait 3
 snap pocket
