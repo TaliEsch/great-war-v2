@@ -18,6 +18,12 @@ References below are relative to the private `ModTools/src/`. They are inputs to
 
 If a normal quote is absent or the modified game never reaches the campaign, retain the separate failure stage (restart, Loaded, selection, map or Purchase). Do not substitute a run with the older depot build. A baseline requires the same start, difficulty, technology and visible offer without the override; the unmodified XML is not a played baseline.
 
+### Matched comparison if P5 reaches Purchase
+
+For a no-override comparison, use `v2-day2` (0.6), **not** 0.7 (a depot change). The 0.6 and 0.8 archives have identical map, skirmish Lua and text payloads. Within `V2/` the differences are the manager tile and metadata, `ModConfig.xml` and the added `V2_Supply.xml`. This controls for the fields; the manager category differs (Skirmish versus General). Call it a comparison without the Supply override, not a mod-free launch.
+
+Match side, campaign start, difficulty, date, pre-order balances, available order count if shown and objective context. Record any mismatch; no click on an ambiguous quote. Do not match an Allied 1916 run with Central Powers or 1914: `xml/Instances.xml:8932–8997,9136–9203` assigns Factory Construction I to Faction1 only in the 1916 starts. Read the actual quote. Distinguish the **minimum cash commitment** (price), **yield per Gold** (credit divided by price) and **slot usage** (counter change). If both price and credit double at one slot per purchase, this changes order size, not the exchange rate. It does not prove the maximum number of orders or an AI change.
+
 ## W27 · Verdun supply reservation
 
 
