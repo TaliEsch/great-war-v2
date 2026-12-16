@@ -338,3 +338,7 @@ Owner trial target 21 December evening; deadline 22 December 2026. **Game-verifi
 ### 05:47 GMT · minimaps checked against editor reopens
 
 * [Four terrain looks](docs/tests/wood-deployment.md#16-december-0547--in-battle-minimaps-not-just-selector-thumbnails) agree better with the full editor frame than a horizontal flip, vertical flip or playable-only crop. Selector now checks the actual reviewed picture, not only its name. Still need live unit position checks and final wood handoffs. No launch, registration or archive change.
+
+### 05:54 GMT · first-field reference
+
+* [Bellicourt 0.4 operator sheet](docs/tests/bellicourt-layers.md#lead--16-december-0554--ordinary-field-sheet), `work/lead-editor/Bellicourt-0.4-sheet.png`, accompanies the private ordinary archive **outside** the mod. It distinguishes requests and saved sectors from observed deployment. Owner trial and personal data access remain closed; no version change. Next: recheck actual final field receipts on handoff.
