@@ -1,5 +1,6 @@
 #!/usr/bin/python3 -I
 """One private TEST save, inside the runner's exclusive userdata snapshot only."""
+
 import ctypes
 from contextlib import contextmanager, ExitStack
 import hashlib
@@ -16,16 +17,21 @@ import zipfile
 
 RENAME_NOREPLACE = 1
 MAX_META_BYTES = 2048
-SAVE_DIR = 'remote/save_game/'
-SAVE = r'[A-Za-z0-9_.-]+\.sav'
-SHA = r'[0-9a-f]{64}'
+SAVE_DIR = "remote/save_game/"
+SAVE = r"[A-Za-z0-9_.-]+\.sav"
+SHA = r"[0-9a-f]{64}"
 # finish_archive's layout, not an installer. real-game-mod validates the manifest.
 TEST_MEMBERS = {
-    'INSTALL.md', 'REVISION.txt', 'SHA256SUMS',
-    'V2_TEST/TheGreatWar_Mod.xml', 'V2_TEST/TheGreatWar_Mod.jpg',
-    *('V2_TEST/Data/XML/' + n + '.xml' for n in ('ModConfig', 'V2_FrontAge', 'V2_FrontLeaves')),
-    *('V2_TEST/Data/luaversions/current/lua/MapScripts/V2_' + n + '.lua'
-      for n in ('Front', 'FrontA', 'FrontB', 'TESTFinish', 'TESTState')),
+    "INSTALL.md",
+    "REVISION.txt",
+    "SHA256SUMS",
+    "V2_TEST/TheGreatWar_Mod.xml",
+    "V2_TEST/TheGreatWar_Mod.jpg",
+    *("V2_TEST/Data/XML/" + n + ".xml" for n in ("ModConfig", "V2_FrontAge", "V2_FrontLeaves")),
+    *(
+        "V2_TEST/Data/luaversions/current/lua/MapScripts/V2_" + n + ".lua"
+        for n in ("Front", "FrontA", "FrontB", "TESTFinish", "TESTState")
+    ),
 }
 
 
@@ -33,7 +39,7 @@ class Refusal(Exception):
     """Only constant, non-personal reasons may be shown to the caller."""
 
 
-def require(condition, reason='unsafe path or permissions'):
+def require(condition, reason="unsafe path or permissions"):
     if not condition:
         raise Refusal(reason)
 
@@ -60,10 +66,9 @@ def directory(stack, path, parent=None, *, create=False, private=False):
 def regular(parent, name, *, private=False):
     """Only owned, unshared regular files; never block on a FIFO."""
     fd = os.open(name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=parent)
-    with os.fdopen(fd, 'rb') as src:
+    with os.fdopen(fd, "rb") as src:
         st = os.fstat(fd)
-        require(stat.S_ISREG(st.st_mode) and st.st_uid == os.geteuid() and st.st_nlink == 1
-                and not st.st_mode & 0o022)
+        require(stat.S_ISREG(st.st_mode) and st.st_uid == os.geteuid() and st.st_nlink == 1 and not st.st_mode & 0o022)
         if private:
             require(stat.S_IMODE(st.st_mode) == 0o600)
         yield src
@@ -72,59 +77,61 @@ def regular(parent, name, *, private=False):
 def digest(source):
     """Hash the complete open file, including the original ZIP container bytes."""
     source.seek(0)
-    return hashlib.file_digest(source, 'sha256').hexdigest()
+    return hashlib.file_digest(source, "sha256").hexdigest()
 
 
 def binding(stack, acf, archive):
     """Require an unambiguous game build and the private TEST layout."""
     with regular(directory(stack, acf.parent), acf.name) as manifest:
         builds = [line for line in manifest if b'"buildid"' in line.lower()]
-        require(len(builds) == 1, 'unknown game build')
+        require(len(builds) == 1, "unknown game build")
         match = re.fullmatch(rb'\s*"buildid"\s+"([0-9]+)"\s*', builds[0])
-        require(match, 'unknown game build')
-        build = match[1].decode('ascii')
+        require(match, "unknown game build")
+        build = match[1].decode("ascii")
     with regular(directory(stack, archive.parent), archive.name) as raw:
         with zipfile.ZipFile(raw) as z:
             entries = z.infolist()
-            require(len(entries) == len(TEST_MEMBERS) and
-                    {i.orig_filename for i in entries} == TEST_MEMBERS and
-                    all(i.external_attr == 0o100600 << 16 and i.file_size for i in entries),
-                    'expected private TEST archive')
+            require(
+                len(entries) == len(TEST_MEMBERS)
+                and {i.orig_filename for i in entries} == TEST_MEMBERS
+                and all(i.external_attr == 0o100600 << 16 and i.file_size for i in entries),
+                "expected private TEST archive",
+            )
         return build, digest(raw)
 
 
 def saves(stack, root, rollback=None):
     """A new campaign may have had no save directory at snapshot time."""
-    for component in ('remote', 'save_game'):
-        matches = [n for n in os.listdir(root) if n.rstrip(' .').casefold() == component]
+    for component in ("remote", "save_game"):
+        matches = [n for n in os.listdir(root) if n.rstrip(" .").casefold() == component]
         if not matches:
             if rollback is None:
                 return None
             os.mkdir(component, 0o700, dir_fd=root)
             rollback.callback(os.rmdir, component, dir_fd=root)
         else:
-            require(matches == [component], 'ambiguous save directory')
+            require(matches == [component], "ambiguous save directory")
         root = directory(stack, component, root)
     return root
 
 
 def names(folder):
     """Treat aliases as collisions even on a case-sensitive host."""
-    return {n.rstrip(' .').casefold() for n in os.listdir(folder)} if folder is not None else set()
+    return {n.rstrip(" .").casefold() for n in os.listdir(folder)} if folder is not None else set()
 
 
 def select_new(folder, previous):
     """Ignore existing slots even if updated. Prefer one manual over autosaves."""
     new = []
     for name in os.listdir(folder):
-        slot = name.rstrip(' .').casefold()
-        if not slot.endswith('.sav') or slot in previous:
+        slot = name.rstrip(" .").casefold()
+        if not slot.endswith(".sav") or slot in previous:
             continue
-        require(re.fullmatch(SAVE, name), 'unsupported save name')
+        require(re.fullmatch(SAVE, name), "unsupported save name")
         with regular(folder, name):
             new.append(name)
-    manual = [n for n in new if not n.upper().endswith('_AUTO.SAV')]
-    require(len(manual or new) == 1, 'need exactly one new manual save or one autosave')
+    manual = [n for n in new if not n.upper().endswith("_AUTO.SAV")]
+    require(len(manual or new) == 1, "need exactly one new manual save or one autosave")
     return (manual or new)[0]
 
 
@@ -132,14 +139,14 @@ def write_file(cleanup, folder, name, source):
     """Exclusively stage and read back before either kind of publication."""
     fd = os.open(name, os.O_CREAT | os.O_EXCL | os.O_RDWR, 0o600, dir_fd=folder)
     cleanup.callback(os.unlink, name, dir_fd=folder)
-    with os.fdopen(fd, 'w+b') as staged:
+    with os.fdopen(fd, "w+b") as staged:
         while block := source.read(1024 * 1024):
             staged.write(block)
-        require(staged.tell(), 'empty file')
+        require(staged.tell(), "empty file")
         staged.flush()
         os.fsync(fd)
         checksum = digest(staged)
-        require(checksum == digest(source), 'copy mismatch')
+        require(checksum == digest(source), "copy mismatch")
         return checksum
 
 
@@ -149,27 +156,29 @@ def publish(parent, temporary, name, verify):
     rename = ctypes.CDLL(None).renameat2
     rename.argtypes = [ctypes.c_int, ctypes.c_char_p, ctypes.c_int, ctypes.c_char_p, ctypes.c_uint]
     rename.restype = ctypes.c_int
-    require(name.casefold() not in names(parent), 'name already in use')
+    require(name.casefold() not in names(parent), "name already in use")
     if rename(parent, os.fsencode(temporary), parent, os.fsencode(name), RENAME_NOREPLACE):
-        raise Refusal('atomic publication refused')
+        raise Refusal("atomic publication refused")
 
 
 def capture(stack, fixtures, name, folder, previous, binding_key, verify):
     """Publish save and legacy metadata together or leave the fixture absent."""
     build, zip_hash = binding_key
-    require(folder is not None, 'no new save')
+    require(folder is not None, "no new save")
     save = select_new(folder, previous)
-    temp = '.capture-' + secrets.token_hex(16)
+    temp = ".capture-" + secrets.token_hex(16)
     with ExitStack() as cleanup:
         os.mkdir(temp, 0o700, dir_fd=fixtures)
         cleanup.callback(os.rmdir, temp, dir_fd=fixtures)
         staged = directory(stack, temp, fixtures, private=True)
         with regular(folder, save) as src:
             checksum = write_file(cleanup, staged, save, src)
-        created = time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime())
-        meta = (f'name={name}\ncreated={created}\ngame_build={build}\ntest_zip_sha256={zip_hash}\n'
-                f'save_path={SAVE_DIR}{save}\nsave_sha256={checksum}\n')
-        write_file(cleanup, staged, 'meta.txt', BytesIO(meta.encode('ascii')))
+        created = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+        meta = (
+            f"name={name}\ncreated={created}\ngame_build={build}\ntest_zip_sha256={zip_hash}\n"
+            f"save_path={SAVE_DIR}{save}\nsave_sha256={checksum}\n"
+        )
+        write_file(cleanup, staged, "meta.txt", BytesIO(meta.encode("ascii")))
         publish(fixtures, temp, name, verify)
         cleanup.pop_all()
 
@@ -178,37 +187,37 @@ def import_save(stack, fixtures, name, user, previous, binding_key, verify):
     """Validate the original six fields and the only save before making it visible."""
     build, zip_hash = binding_key
     fixture = directory(stack, name, fixtures, private=True)
-    with regular(fixture, 'meta.txt', private=True) as meta:
+    with regular(fixture, "meta.txt", private=True) as meta:
         raw = meta.read(MAX_META_BYTES + 1)
-        require(len(raw) <= MAX_META_BYTES, 'invalid metadata')
+        require(len(raw) <= MAX_META_BYTES, "invalid metadata")
         match = re.fullmatch(
-            rf'name={re.escape(name)}\ncreated=\d{{4}}-\d\d-\d\dT\d\d:\d\d:\d\dZ\ngame_build={build}\n'
-            rf'test_zip_sha256={zip_hash}\nsave_path={SAVE_DIR}({SAVE})\nsave_sha256=({SHA})\n',
-            raw.decode('ascii'))
-    require(match, 'metadata, game build or TEST archive mismatch')
+            rf"name={re.escape(name)}\ncreated=\d{{4}}-\d\d-\d\dT\d\d:\d\d:\d\dZ\ngame_build={build}\n"
+            rf"test_zip_sha256={zip_hash}\nsave_path={SAVE_DIR}({SAVE})\nsave_sha256=({SHA})\n",
+            raw.decode("ascii"),
+        )
+    require(match, "metadata, game build or TEST archive mismatch")
     save, expected = match.groups()
-    require(set(os.listdir(fixture)) == {'meta.txt', save}, 'ambiguous fixture')
-    require(save.casefold() not in previous, 'slot present in snapshot')
+    require(set(os.listdir(fixture)) == {"meta.txt", save}, "ambiguous fixture")
+    require(save.casefold() not in previous, "slot present in snapshot")
     with regular(fixture, save, private=True) as src:
-        require(digest(src) == expected, 'fixture changed')
+        require(digest(src) == expected, "fixture changed")
         src.seek(0)
         with ExitStack() as cleanup:
             folder = saves(stack, user, cleanup)
-            require(save.casefold() not in names(folder), 'slot already in use')
-            temp = '.import-' + secrets.token_hex(16)
-            require(write_file(cleanup, folder, temp, src) == expected, 'fixture changed')
+            require(save.casefold() not in names(folder), "slot already in use")
+            temp = ".import-" + secrets.token_hex(16)
+            require(write_file(cleanup, folder, temp, src) == expected, "fixture changed")
             publish(folder, temp, save, verify)
             cleanup.pop_all()
 
 
 def run(stack, mode, name, archive):
     """The runner supplies physical paths and holds the lock through restoration."""
-    require(os.environ.get('TWWF_GUARDED_RUN') == '1', 'guarded run required')
-    roots = [Path(os.environ[key]) for key in
-             ('TWWF_GUARD_U', 'TWWF_GUARD_S', 'TWWF_FIXTURES', 'TWWF_ACF')]
+    require(os.environ.get("TWWF_GUARDED_RUN") == "1", "guarded run required")
+    roots = [Path(os.environ[key]) for key in ("TWWF_GUARD_U", "TWWF_GUARD_S", "TWWF_FIXTURES", "TWWF_ACF")]
     archive = Path(archive).absolute()
     for path in [*roots, archive]:
-        require(path.anchor == '/' and path.name and '..' not in path.parts)
+        require(path.anchor == "/" and path.name and ".." not in path.parts)
     user, snapshot, fixtures, acf = roots
     require(len(set(roots + [archive])) == 5)
     for path in [*roots, archive]:
@@ -217,36 +226,39 @@ def run(stack, mode, name, archive):
 
     def receipt():
         """The guard marker, build and ZIP must still match after copying."""
-        with regular(directory(stack, snapshot.parent), snapshot.name + '.ok') as marker:
+        with regular(directory(stack, snapshot.parent), snapshot.name + ".ok") as marker:
             st = os.fstat(marker.fileno())
             return (st.st_dev, st.st_ino, st.st_ctime_ns), binding(stack, acf, archive)
 
     def verify():
         """Fail before the atomic rename if the runner context drifted."""
-        require(receipt() == initial, 'guard or build changed')
+        require(receipt() == initial, "guard or build changed")
 
     initial = receipt()
     previous = names(saves(stack, directory(stack, snapshot)))
     profile = directory(stack, user)
-    store = directory(stack, fixtures, create=mode == 'capture', private=True)
-    if mode == 'capture':
-        require(name.casefold() not in names(store), 'fixture already exists')
+    store = directory(stack, fixtures, create=mode == "capture", private=True)
+    if mode == "capture":
+        require(name.casefold() not in names(store), "fixture already exists")
         capture(stack, store, name, saves(stack, profile), previous, initial[1], verify)
     else:
         import_save(stack, store, name, profile, previous, initial[1], verify)
 
 
-if __name__ == '__main__':
-    if (len(sys.argv) != 4 or sys.argv[1] not in ('import', 'capture') or
-            not re.fullmatch('[A-Za-z0-9][A-Za-z0-9-]{0,47}', sys.argv[2])):
+if __name__ == "__main__":
+    if (
+        len(sys.argv) != 4
+        or sys.argv[1] not in ("import", "capture")
+        or not re.fullmatch("[A-Za-z0-9][A-Za-z0-9-]{0,47}", sys.argv[2])
+    ):
         sys.exit(2)
     try:
         with ExitStack() as resources:
             run(resources, *sys.argv[1:])
     except Refusal as exc:
-        print('fixture:', exc, file=sys.stderr)
+        print("fixture:", exc, file=sys.stderr)
         sys.exit(3)
     except Exception:
-        print('fixture: unavailable or invalid input', file=sys.stderr)
+        print("fixture: unavailable or invalid input", file=sys.stderr)
         sys.exit(3)
-    print('fixture:', sys.argv[1], 'verified')
+    print("fixture:", sys.argv[1], "verified")

@@ -1,17 +1,17 @@
 # Shared tools · offline controls
 
 ## Interface
-- Run `tools/check` at the repository root under a heavy claim. See [setup](../../../ARCHITECTURE.md#check-environment).
-- Focused example: `python3 -B -m unittest tools.twwf.tests.test_thermal` under the same scheduler.
+- Run `tools/check` at the repository root under a [heavy claim](../../../ARCHITECTURE.md#check-environment); likewise for focused runs such as `python3 -B -m unittest tools.twwf.tests.test_thermal`.
 - `test_thermal.py` exercises admission, monitoring, sparse evidence and lost sensor readings.
 - `test_mutation.py` checks the nightly queue, pauses, cleanup and replay outcomes with fakes only; no real mutation campaign in CI.
-- `test_isolate.py` checks pinned recipes and SHARED digests, mounts, links, admission order and coordinator teardown.
-  It covers independent edits, changed-input refusal, author and pinned reopen evidence, shared steps and drag timeout headroom.
+- `test_isolate.py` checks pinned recipes and SHARED digest pins, mounts, links, admission order and coordinator teardown.
+  It covers independent edits, changed-input refusal, author and pinned reopen evidence, shared control steps and drag timeout headroom.
 - `test_editor_imports.py` compares legacy script and module CLIs in fresh Python processes.
 - `test_masks.py` and `test_reopen.py` supply synthetic pixels; `test_sim.py` supplies alternate geometry.
 - `test_panel.py` covers exact glyphs, phase separation, filtered tactical rows and private TEST paths using only synthetic frames.
 - `FinishTest` checks the fixed TEST payload, choices, exclusion from normal builds and scratch rejection.
-  `tools/lua/finish.lua` tests both sides and scales, phase order and refusal. `test_state.lua` checks text fallbacks. Sealing checks both HUDs.
+  `tools/lua/finish.lua` tests both sides and scales, phase order and refusal. `test_state.lua` checks text fallbacks. Sealing checks cloned PG flags and both HUDs.
+- `test_game_data.py` supplies synthetic XML, pglua exports and manual headings; checks ID namespaces, unresolved references, lexical bindings, callbacks, aliases, dynamic keys and absent inputs.
 - `test_variant.py` uses temporary synthetic XML for `tools.selector` and `variant.forecast` (string or Path). Check monthly starts, conditioned pool output and CLI refusal on missing XML.
 - `test_package.py` and `test_game.py` exercise config spacing, archive selection, sealing and scratch install.
 - `test_masks.Stepped` rejects holes, touching or missing strips, stray marks, wrong colours and retry probes sampling a previous strip.
