@@ -53,7 +53,7 @@ def main(tag, recipe, overlay=None):
     recipe = Path(recipe).resolve()
     check(overlay is None or (overlay == "visual" and recipe.name in
           {"crosscheck.steps", "crossground.steps", "crossheight.steps"}), "incorrect overlay")
-    visual = overlay == "visual" or recipe.name in {'scenery.steps', 'palette.steps', 'orchard.steps'}
+    visual = overlay == "visual" or recipe.name in {'scenery.steps', 'palette.steps', 'orchard.steps', 'grove.steps'}
     crossing = visual or recipe.name in {'crossing.steps', 'crosscheck.steps', 'crossground.steps', 'crossheight.steps'}
     work = root / 'work'
     if crossing:
