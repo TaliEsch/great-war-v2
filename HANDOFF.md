@@ -1,4 +1,4 @@
-# Lead handoff · 16 Dec 2026, 22:00 UTC · day 2
+# Lead handoff · 16 Dec 2026, 22:20 UTC · day 2
 
 ## Current state
 1. Start with [AGENTS](AGENTS.md) in order. [PLAN](PLAN.md) + [ARCHITECTURE](ARCHITECTURE.md) are the living overview; update both on changes. [Ledger](PROGRESS.md) and `features.json` own dates and evidence.
@@ -8,9 +8,9 @@
 5. One formatting pass #62, LuaLS #56, automatic PR formatting #63, W53 cleanup #65 and strict gate #67. Nightly mutation timer installed, report only. No further cleanup worker.
 
 ## Workers and next actions
-- W53 retired. Gate #67 merged `c2ab913`. Check the [P12](workers/P12.md) / [E2](workers/E2.md) briefs. Both agreed to contract blob `d8fe58afabc4870719fa970a1fb04d83a5be6490`. P12 released 22:00 UTC for one attempt. Await report and cleanup before sending evidence to E2. No retry. Only E2 grades evidence. Never play in lead.
+- W53 retired. Gate #67 merged `c2ab913`. Check the [P12](workers/P12.md) / [E2](workers/E2.md) briefs. Both agreed to contract blob `d8fe58afabc4870719fa970a1fb04d83a5be6490`. P12 reported an Allied Minor Loss, no June. Only E2 grades P12. [P13](workers/P13.md) and [E3](workers/E3.md) require their own pre-launch agreement, independent fixture capture confirmation and explicit release. No repeat of P12. Never play in lead.
 - Read `../RUNNER-SAFETY.md`. Six foreground/input helpers pinned at `5dd5f04`; reviewed `real-game-run`, `game-ready`, `game-session` and `thermal.py` pinned at `b20bab8` under all locks with rollback. Only the exact P12 ZIP is admitted. Legacy external fixture and mod helpers remain; staged replacements **not** deployed. Require explicit restore confirmation. No manual profile or install work. Exercise synthetic cases only; never hot-swap.
-- The sealed private TEST attacker 1 and forecast are pinned in P12. Capture the pre-order fixture only through the guarded runner. Keep national and tactical readings distinct. Check warning, initial activation and restart separately. No trial use of TEST or diagnostic multiplier.
+- Use the identical sealed TEST attacker 1 and forecast pinned in P12. Import the pre-order fixture only through the guarded runner. Keep national and tactical readings distinct. Check warning, initial activation and restart separately. No trial use of TEST or diagnostic multiplier.
 - P9 confirmed the name-to-name manual Verdun → Thionville attack and June return. P10 confirmed only A/R32/N0/Age17 and `_1916`. P11 stopped at Activities overview, zero inputs, removal confirmed 19:14:55. No splicing or unchanged retry. Require both tactical IDs in one campaign. [Forecast](docs/tests/selector.md) first; requested winner is not an actual result. No DLL work or large pilot before the selector evidence.
 
 ## Workflow
