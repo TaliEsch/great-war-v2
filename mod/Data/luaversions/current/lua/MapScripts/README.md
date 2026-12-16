@@ -3,7 +3,7 @@
 ## Interface
 - Daily 0.9 `V2_FrontA` / `V2_FrontB` pass literal entry tags to `V2_Front`. The shared adapter
   loads the stock campaign field once, then reads the raw ID and wraps `SetObjectiveText`.
-  After stock setup show tag, defender, count, age and ID in the normally hidden objective list.
+  Keep stock returns. Show tag, defender, count, age and ID in the hidden list, reusing the ID row.
   Presentation only: no selection, state, events or effects. Missing getters show `?`.
   [Offline replay](../../../../../../tools/lua/front.lua) cannot prove variant selection.
 - [V2_Fields.xml](../../../../XML/V2_Fields.xml) selects one tactical entry per preview instance.

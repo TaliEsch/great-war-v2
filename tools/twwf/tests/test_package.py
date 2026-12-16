@@ -64,7 +64,7 @@ class FrontTest(unittest.TestCase):
 
     def test_no_collision_or_ragged_text(self):
         first,second = self.sources
-        for path in (package.FRONT_AGE,package.FRONT_AGE.lower()):
+        for path in (*package.FRONT_INPUTS, *map(str.lower,package.FRONT_INPUTS)):
             with self.subTest(path=path), self.assertRaises(ValueError):
                 package.front_daily('HEAD',first | {path:b'other'},second,b'daily','Test')
         for kit in self.sources:
@@ -73,7 +73,7 @@ class FrontTest(unittest.TestCase):
             package.front_daily('HEAD',first,second,b'daily','Test')
 
     def test_missing_registration_or_constant(self):
-        for missing in (package.CONFIG,package.FRONT_AGE):
+        for missing in (package.CONFIG,*package.FRONT_INPUTS):
             files = self.files.copy()
             del files[missing]
             with self.subTest(missing=missing), self.assertRaises(ValueError):
