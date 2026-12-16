@@ -1,0 +1,32 @@
+#!/bin/bash
+# Offline pre-merge gate. Run under the heavy scheduler. No game or Steam access.
+set -euo pipefail
+cd "$(dirname "$(realpath "$0")")/.."
+umask 077
+export PYTHONDONTWRITEBYTECODE=1 OPENBLAS_NUM_THREADS=1
+v=${TWWF_CHECK_ENV:-"$PWD/work/checks"}
+if [[ ! -x $v/bin/symilar || ! -x $v/usr/bin/lua5.1 || ! -f $v/usr/bin/luacheck ]]; then
+    echo 'Missing local lint tools. See ARCHITECTURE.md: check environment.' >&2
+    exit 2
+fi
+export LUA_PATH="$v/usr/share/lua/5.1/?.lua;$v/usr/share/lua/5.1/?/init.lua"
+export LUA_CPATH="$v/usr/lib/x86_64-linux-gnu/lua/5.1/?.so"
+export XDG_CACHE_HOME="$v/cache"
+if [[ -n $(git ls-files -u) ]]; then echo 'Unresolved merge' >&2; exit 2; fi
+# Use git paths only: no proprietary work, hidden clones, ignored artifacts or venvs.
+mapfile -d '' all < <(git ls-files -co --exclude-standard -z -- tools)
+mapfile -d '' py < <(git ls-files -co --exclude-standard -z -- 'tools/*.py')
+mapfile -d '' lua < <(git ls-files -co --exclude-standard -z -- 'mod/*.lua')
+((${#py[@]} && ${#lua[@]}))
+folders=$(printf '%s\n' "${all[@]}" | awk -F/ 'NF>2{a[$2]=1} END{print length(a)}')
+printf 'tools: %d top-level folders, %d files, %d Python files, %d Python lines\n' \
+    "$folders" "${#all[@]}" "${#py[@]}" "$(cat -- "${py[@]}" | wc -l)"
+report=$(mktemp "$v/duplicates.XXXXXXXX")
+trap 'rm -f "$report"' EXIT
+"$v/bin/symilar" -i --ignore-docstrings --ignore-imports -d 8 "${py[@]}" >"$report"
+head -n 8 "$report"
+grep "^TOTAL " "$report"
+mv "$report" "$v/duplicates.txt"
+echo "Full duplicate report: $v/duplicates.txt"
+"$v/usr/bin/lua5.1" "$v/usr/bin/luacheck" --config .luacheckrc --no-color --no-cache "${lua[@]}"
+python3 -B -m unittest discover -s tools/twwf/tests -t .
