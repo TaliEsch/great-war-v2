@@ -7,7 +7,7 @@
 **Design slots: 2/2.** First implementation commits below give latest possible start times, not permission to reset a clock. Use earlier work where known. UTC, December 2026:
 
 - **1 · [Deep Front](OWNER-DECISIONS.md#evening-16-dec-2026--deep-front-sliding-battlefield) — flagship persistence.** First gate: one map, two variants, same campaign edge twice; vary selection via prior battle count only. No large map work, outcome logic or defender bonus before proof. If blocked, document the exact limit and native alternative, park the full goal under the [conditional standing approval](OWNER-DECISIONS.md#evening-16-dec-2026--deep-front-sliding-battlefield). No DLL work now. Original clock: `1923be2`, 16 Dec 08:12; reach a real mechanic test by 18 Dec 08:12 at latest. [P10](docs/tests/deep-front.md#p10--daily-09) exercised A, not the return: no June after focus loss. [P11](workers/P11.md) stopped on two reported overview frames, zero inputs. No retry of the ordinary procedure. Next method: a private [TEST return](docs/tests/fast-return.md) with a forecast and a scripted first finish, only after the capture/foreground issue is resolved. Do not repeat the [retired receipt method](#16-dec-1654-utc--deep-front-replaces-the-receipt-path).
-- **2 · [Better AI research](workers/W39.md)** (16 Dec 18:15 UTC after cutting the unlock fee). One dedicated researcher; no AI implementation or difficulty change. First requirement: evidence for a testable, legal decision at equal resources.
+- **2 · [Better AI research](docs/research/ai-study.md)** (16 Dec 18:15 UTC after cutting the unlock fee). One dedicated researcher; no AI implementation or difficulty change. First requirement: evidence for a testable, legal decision at equal resources.
 - **Cut · [Technology prepayment](docs/research/unlock-payment.md).** No supported shared pre-commit check and atomic RP + national Supply payment for both buyers. A completion event cannot refuse a purchase. Keep stock unlocks.
 - **Cut · [XML-only lab scaling](docs/research/scale-parity.md)**: the AI's literal `< 5` RP stop cannot scale via XML. At ×4, 2 becomes 8, admitting a later purchase that was previously skipped. Keep stock RP. No verification credit.
 - **Cut · Frontline upkeep.** [Frontline upkeep cut](docs/designs/upkeep.md): no shared pre-attack quote or confirmed once-only national debit that protects both sides’ last 100 Supply.
@@ -29,7 +29,7 @@
 | Home-front choices and delayed consequences | MUST | Partial: [1916 ballot → relief](docs/designs/crises.md), offline rule only; no delivery | No | No |
 | Multi-turn offensive preparation | MUST | Partial: [Verdun commitment](docs/designs/preparation.md) offline; 0.7 delay cut after P7 | No | No |
 | Seasons and mud | SHOULD | No V2 change | No | No |
-| [Better AI and fair difficulty](docs/research/ai-opponent.md) | SHOULD · research only | W39 first; difficulty queued, no V2 change | No | No |
+| [Better AI and fair difficulty](docs/research/ai-opponent.md) | SHOULD · research only | Stock baseline needed; difficulty queued, no V2 change | No | No |
 | Rail logistics | SHOULD | No rail rules | No | No |
 | Supply order size | Logistics pilot | [1,000 Gold per order](docs/designs/preparation.md#supply-orders--08-pilot), not rail or a delivery delay | **Yes**, [P5 F04b–F07b](docs/tests/preparation.md#p5--one-order-settled): −1,000 Gold, +400 Supply, (5) → (4) | No, 0.8 only |
 | [Research labs and unlock economy](docs/designs/research.md) | XML-only labs and unlock payment cut | No implementation | No | No |
@@ -62,6 +62,8 @@
 - P11 launched 18:44:14; worker reported overview-only frames 18:44:36 and 18:44:57, discarded, zero inputs. No second visit, no new evidence for or against the native selector. Wait for cleanup and Claude's response on the capture issue. No more unchanged manual packages.
 - #42 `3986b0f`: inspected research/report only. Checked `pglua/AI/EventManager.lua:1362–90` (empty local target list and shadowed position) and `OffenseManager.lua:465–529` (scouts and rush can precede the delay; an advancing opponent can zero it). No policy change or baseline claim. Gemini low addressed at `6682578` by extending the two file ranges; inspected the exact diff.
 - Lead `tools/check` on `516b13c` vs `5b1b83a`, then `415b550` for the correction (`work/return-gate.XFjtlK4v`, `work/return-gate.osdXGZTX`): unchanged 11 folders / 195 files, 140 Python / 16,199 lines, zero duplicates in all full reports, 21 Lua, 67 shared and four smoke, five replays.
+
+- #42 `6682578` APPROVE without remaining findings, merged `1fa536b`; W39 retired. [Study](docs/research/ai-study.md) informs the first stock comparisons, not an implemented behaviour.
 
 ## 16 Dec 18:44 UTC · P11 dispatched
 

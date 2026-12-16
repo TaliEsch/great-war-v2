@@ -18,7 +18,7 @@ This plan and [ARCHITECTURE.md](ARCHITECTURE.md) are the project overview for ea
 
 ### 2. Better AI · research only
 
-[W39](workers/W39.md) is the **one dedicated research worker**. Require a sourced comparison of strategy/RTS/wargame techniques, this game's Lua and community evidence, concrete engine options and quality measures. Keep that research running alongside implementation. The [research brief](docs/research/ai-opponent.md#research-worker--only-at-ai-admission) details the remit; the existing note is not the deliverable. Then establish matched stock baselines and test one improvement at a time, from battlefield decisions to campaign choices. Counter-attacks, over-commitment responses and temperaments are examples to challenge, not rules to encode. Keep what plays best: challenging, fair and varied.
+[W39's study](docs/research/ai-study.md) compared decision methods, shipped Lua, player reports and measurement. Keep this one research line alive alongside implementation. Next establish [matched stock baselines](docs/research/ai-study.md#0--establish-controls-before-any-change), not a policy patch. Does a real opening occur while the existing defender is still waiting, and can that wait be observed independently of scout behaviour? Retain stock if the window or the evidence is absent. Full independent AI design review before implementation. Test one improvement at a time, from battlefield decisions to campaign choices. Counter-attacks, over-commitment responses and temperaments are examples to challenge, not rules to encode. Keep what plays best: challenging, fair and varied.
 
 ## Supply and research · findings, no active slot
 
