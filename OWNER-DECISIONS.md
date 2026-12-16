@@ -1,6 +1,6 @@
 # Owner decisions
 
-**Current schedule:** [evening time budget](#evening-16-dec-2026--quality-and-time-budget) and [16 Dec afternoon rules](#afternoon-decisions--16-dec-2026--current-schedule-and-scope) supersede all earlier deadlines.
+**Project overview:** [plan](PLAN.md) and [architecture](ARCHITECTURE.md). **Current schedule:** [evening time budget](#evening-16-dec-2026--quality-and-time-budget) and [16 Dec afternoon rules](#afternoon-decisions--16-dec-2026--current-schedule-and-scope) supersede all earlier deadlines.
 
 - 2026-12-15: The owner states they have authorisation for modding use of The Great War: Western Front. Agents may
   read the game's own XML/Lua/data files for modding work (private, single-player). Still: nothing
@@ -86,7 +86,7 @@ Recorded by the lead at the owner's request. These decisions supersede conflicti
 
 ## Evening 16 Dec 2026 · fair difficulty and better AI
 
-Both are in V2 scope, queued behind the two active slots. Do not open a third design. AI parity for Deep Front and Supply is already required; it does not authorize a separate AI rewrite.
+Read the [later clarification](#evening-16-dec-2026--ai-examples-and-research-sequence) first: the behaviours below are examples, not specifications. Both are in V2 scope, queued behind the two active slots. Do not open a third design. AI parity for Deep Front and Supply is already required; it does not authorize a separate AI rewrite.
 
 - **Fair difficulty.** Map each menu label (Trainee, Soldier, etc.) to its actual campaign entry and tactical profile **before changing values**. Check `GameConstants.xml` → `ProgressiveCampaignDifficultyInfo` (VeryEasy through VeryHard, `HumanVsAIDamage`, `AIVsHumanDamage`, `AIMaxHealth`, `AIStrategic*`) and `AI/Difficulty/{Casual,Normal,Hard,Insane}Difficulty.xml` (`TacticalPriceMod`, `BuildTimeMod`, `MaxHealth`). These are leads, not an established mapping.
 - Remove or replace AI damage resistance, extra damage and health advantages, including hard-level reductions to player health or increased damage taken. Keep Hard and Very Hard challenging through fair levers: AI Gold, Supply, depot stock, research speed/quality, score, starting units, deployment/unit caps or actions where supported. The AI seeing all player units is acceptable. Keep the change small and testable; the later sequence below puts difficulty last.
@@ -96,11 +96,11 @@ Both are in V2 scope, queued behind the two active slots. Do not open a third de
 ### Evening follow-up · better opponent, in order
 
 - The owner wants a reason to consolidate newly captured ground, and coordinated attacks rather than unsupported waves. Save the [opponent evidence and ordered brief](docs/research/ai-opponent.md) for admission **after** both active slots. This supersedes suggestions to start with difficulty.
-- **0** matched real-game baseline (AI attacks and defends); **1** whole-front counterplay, including before a loss; **2** coordinated, concentrated assaults and follow-up waves, checking smoke availability and weak flanks; **3** threatened-region reinforcement, encirclement response, recovery from losses, weak opportunities and Supply decisions, later Deep Front awareness; **4** fair difficulty, including measured behaviour changes if warranted. Test each step in game against the baseline before advancing. The AI plays by the same rules as the player.
+- **0** matched real-game baseline (AI attacks and defends); **1** experiments with counterplay, including before a loss; **2** coordinated, concentrated assaults and follow-up waves, checking smoke availability and weak flanks; **3** threatened-region reinforcement, encirclement response, recovery from losses, weak opportunities and Supply decisions, later Deep Front awareness; **4** fair difficulty, including measured behaviour changes if warranted. Test each step in game against the baseline before advancing. The AI plays by the same rules as the player.
 
-### Evening refinement · counter-attacks (second step, after the baseline)
+### Evening refinement · counter-attacks (examples, not specifications)
 
-- Read both flanks. If the player masses on one side, choose among **defend** the threatened side with defensive support, **counter-stroke** across no-man's-land on the exposed opposite flank if the original push can be contained, or **retake** a lost position promptly with artillery support when the push is spent or weak. A player recall to defend the other flank can reopen the first gain; reassess rather than force a sequence.
+- Example: read both flanks. If the player masses on one side, possible responses include **defend** the threatened side with defensive support, **counter-stroke** across no-man's-land on the exposed opposite flank if the original push can be contained, or **retake** a lost position promptly with artillery support when the push is spent or weak. A player recall to defend the other flank can reopen the first gain; reassess rather than force a sequence.
 - Vary choices within fair limits, e.g. a cautious, balanced or aggressive commander and bounded weights. Decisions must be explainable in test logs. Include a deliberately one-sided player push and record whether, when, where and how often each option is chosen. [Design and controls](docs/research/ai-opponent.md#required-over-commitment-comparison). Still queued; no change to active slots.
 
 ## Evening 16 Dec 2026 · quality and time budget
@@ -108,3 +108,13 @@ Both are in V2 scope, queued behind the two active slots. Do not open a third de
 - The owner gives V2 **at least a full month**, through at least mid-January 2027. That is a minimum planning horizon, **not** a delivery deadline, freeze or stop date. Work continues until the owner is completely satisfied. Use the time to finish, test and refine a really good mod, not to grow scope faster than verification.
 - Keep one integrated build daily and the **22 December 2026 owner trial** as checkpoints. The owner may still cancel the trial. Only independently verified content goes into it.
 - [SANITY 7a–d](docs/SANITY.md) still binds: **two mechanics maximum** in design including implementation and test; verify or cut before admitting another. **Real in-game test within 48 hours** of starting implementation or shrink/cut. **Verified-in-game mechanic count grows at least every 48 hours.** More time does not reset either clock. See the [evidence-led roadmap](PROGRESS.md#roadmap--order-not-deadlines).
+
+## Evening 16 Dec 2026 · living project overview
+
+[PLAN.md](PLAN.md) and [ARCHITECTURE.md](ARCHITECTURE.md) together are the project's main source of truth for the next lead: direction and priorities, then ownership and module boundaries. Record every owner decision and priority change in the plan. Update **both** when the plan or structure changes, in the same work rather than waiting for handoff. The [ledger](PROGRESS.md) remains the evidence and clock record; [HANDOFF.md](HANDOFF.md) is the session-specific queue, not a competing plan.
+
+## Evening 16 Dec 2026 · AI examples and research sequence
+
+This clarification supersedes prescriptive readings of the earlier AI examples. The goal is a **challenging, fair, varied opponent**. Counter-attacks, reading both flanks, defend/counter-stroke/retake and commander temperament are **illustrations**, not required features, fixed thresholds or a mandatory behaviour tree. Experiment, measure in real games and retain what plays best. Difficulty fairness and equal gameplay rules still apply.
+
+**Queued, not now.** Keep Deep Front and frontline upkeep first. Only when the roadmap reaches Better AI, the lead must first start **one dedicated AI research worker**. Require a sourced deep dive on strategy/RTS/wargame AI (utility scoring, HTN/GOAP planning, influence maps, commander/doctrine layers, variety and personalities, difficulty without stat cheats), this game's actual Lua and community evidence, and how to measure AI quality. Deliver a research document with concrete options for this engine. Continue that research alongside implementation, revisiting conclusions with each experiment. The [existing note](docs/research/ai-opponent.md) is input, not a substitute. No worker or new design slot now.
