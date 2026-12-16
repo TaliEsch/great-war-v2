@@ -1,10 +1,10 @@
-# Lead handoff · 16 Dec 2026, 08:26 UTC · day 2
+# Lead handoff · 16 Dec 2026, 08:36 UTC · day 2
 ## Current state (five lines)
 1. Master: zero game-verified features, zero calibration battles. Daily 0.6 `v2-day2` at 331ec90, file-installed privately; no launch. See PROGRESS.md first.
 2. Private standalone Belleau Waist and Bellicourt skirmishes built; Bourlon sparse terrain has W18+20 evidence, no working forest. None bound to campaign.
 3. `work/daily-c1rnxrc7/V2-daily-331ec90f99d5.zip` combines Belleau Waist and Bellicourt. `work/private/daily-gyab2vgm` uninitialized prefix; 31 files checked, not game proof. Old 0.5 included two stock proxies, not Waist.
-4. Architecture committed be429fc. Shared thermal policy 3531296. `tools/check` 59d6c1d merged 8e3289f; GitHub CI PR #1 merged 651f678; W33 consolidation in flight. CI dependencies PR #7.
-5. W24 absorbed by lead per 16 Dec CONTINUE; default-off Lua core and observer on `lead/front-memory` only. No live game processes launched this shift; isolated display/input proof only (docs/tests/lead.md 06:50).
+4. Architecture committed be429fc. Shared thermal policy 3531296. `tools/check` 59d6c1d merged 8e3289f; GitHub CI PR #1 merged 651f678; W33 consolidation in flight. CI dependencies PR #7 merged a00cb3d.
+5. W24 absorbed by lead per 16 Dec CONTINUE; default-off Lua core and observer on `lead/front-memory` only (PR #8 b7dfe5e, see PROGRESS). No live game processes launched this shift; isolated display/input proof only (docs/tests/lead.md 06:50).
 
 ## Decisions
 - Read AGENTS.md in order. SANITY, owner decisions and architecture supersede stale brief dates/process. Dec 22 evening verified trial, Dec 29 freeze, Dec 30–31 integrate/test/fix/guide, Jan 1 2027 final. No unverified content in either handoff.
@@ -21,8 +21,8 @@
 - Use OpenChamber session.send with worker's absolute directory ../twwf-wt-Wnn, sessionId, returnResult:true. No Claude CLI. Do not poll. Ask Claude only for worktree operations, owner decisions or safety.
 
 ## Open risks
-- **Launch hold (16 Dec LAUNCH ROUTE):** no private retries, no real copy yet. Claude will review a separate `twwf-play` launcher; wait for explicit release and updated binding instructions before any run. Offline Steam, Cloud off, snapshot and restore on every run. Never handle owner data yourself. Stop on Steam/auth error, no workaround. Do not revive developer/clientless routes.
-- W33 contact: `ses_d822547f4ffeyrJ1jH2CWisrsD`, absolute directory `../twwf-wt-W33` resolved from checkout. Send master SHA when PR #7 lands.
+- **16 Dec REAL GAME NOW** requests `../real-game-run` before `twwf-play`, conflicting with private-only AGENTS, profile isolation and immediate thermal abort. Requested reconciliation via Claude and wa; no real copy or host input until binding limits met. No private retries. Offline Steam, Cloud off, snapshot and restore on every run. Never handle owner data yourself. Stop on Steam/auth error, no workaround. Do not revive developer/clientless routes.
+- W33 contact: `ses_d822547f4ffeyrJ1jH2CWisrsD`, absolute directory `../twwf-wt-W33` resolved from checkout. PR #7 SHA sent; requested decoupling of simulation and screen from field folders.
 - Cross-battle signals give counts, not coordinates/final owner. No campaign verification possible on skirmishes alone. Workshop refresh HTTP 429; previous public-page audit in docs/01-modding-map.md. Never subscribe or publish.
 
 ## Next actions in order
@@ -30,7 +30,7 @@
 2. PR #2 2cc8fac approved, CI checked and squashed as 331ec90. PR #3 fba608b was owner merged, confirmed by Claude; **#6 closed** (obsolete revert). PR #4 a88e8ac fixed both #1 findings.
 3. Daily built via `python3 -B -m tools.daily --install` under heavy claim. Use the tagged ZIP only through the future operator, not the private prefix. Do not run the old clientless command.
 4. With approved operator (docs/tests/lead.md final section), test Belleau then Bellicourt, later Bourlon when included. Capture play, AI, movement and changed objective counter. Keep launches short; no worker token issued. Update ledger with private evidence.
-5. After consolidation review and integrate the lead/front-memory offline core (see docs/designs/campaign-v2.md final section on persisted signal registrations, closure hazards and non-caching require), then release queued campaign slices. EGM-lite 20–40 line contracts after W33; same branch updates, drift checks 22/29 Dec.
+5. After consolidation review and integrate the lead/front-memory offline core (see docs/designs/campaign-v2.md strategic adapter constraints on persisted signal registrations, closure hazards and non-caching require), then release queued campaign slices. EGM-lite 20–40 line contracts after W33; same branch updates, drift checks 22/29 Dec.
 
 6. Only after campaign priorities and 22 Dec trial: optional stock-first fort scenery, see PROGRESS and ARCHITECTURE. One half-day maximum custom-art test, then cut on failure. No converter in work/game/ModTools at last check; never source it from Steam.
 
