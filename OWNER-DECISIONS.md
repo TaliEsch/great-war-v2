@@ -121,7 +121,7 @@ This clarification supersedes prescriptive readings of the earlier AI examples. 
 
 ## Evening 16 Dec 2026 · faster tests alongside features
 
-- Build **all three tooling tracks in parallel** with Deep Front and AI research. Tooling consumes no mechanic slot, but still obeys three busy workers maximum, 6 GB admission, one game via the runner lock, and the same safety/review rules. Aim for tracks 1 and 2 within about two days; their first feature use is the Deep Front return. No change to either anti-stall clock. Prediction, automation and forced outcomes are not proof of normal gameplay.
+- Build **all three tooling tracks in parallel** with Deep Front and AI research. Tooling consumes no mechanic slot, but still obeys ten busy workers maximum, 6 GB admission, one game via the runner lock, and the same safety/review rules. Aim for tracks 1 and 2 within about two days; their first feature use is the Deep Front return. No change to either anti-stall clock. Prediction, automation and forced outcomes are not proof of normal gameplay.
 - **Offline prediction:** extend shared simulation and selector tools to read the actual region, battle-age settings and dated variants, predict in seconds and compare to an in-game confirmation. Keep uncertain inputs explicit.
 - **Private TEST package only:** explicit flag, never in daily, trial or real builds. Enforce the separation in `tools/check` and `tools/twwf/package.py`. Shorten a battle by choosing the winning side (stock `killhq.lua` precedent); investigate tier control and shorter turns/routes only where supported. No battle-playing bot.
 - **Prepared saves and recorded routes:** use guarded `real-game-run --save-fixture` support. Only lead-owned runner tooling may export/import the one named fixture in private evidence, protecting and restoring original userdata. No direct save access by workers. Use recorded stable menu/load/region/attack paths with a fresh screenshot checkpoint before each approved input. No blind playback. See the [fixture spec](docs/tests/fast-return.md).
@@ -139,8 +139,15 @@ This clarification supersedes prescriptive readings of the earlier AI examples. 
 
 1. Refuse unless Steam is offline. Never change Steam settings, launch options or Cloud; never read credential files.
 2. One game or editor at a time using the locks, 92°C cutoff, no idle game left running.
-3. Snapshot the profile before every run and restore it afterwards via `twwf-userdata-guard`. Fixtures only through a guarded run.
+3. Snapshot the profile before every run and restore saves afterwards via `twwf-userdata-guard`; settings and remotecache carry over. Fixtures only through a guarded run.
 4. No writes to the game install or Proton prefix outside guarded, verified, logged install and unconditional removal.
 5. Input only to the foreground game, hard blocked by `game-front-check` otherwise. Full-desktop inspection allowed.
 6. Offline single-player only. No multiplayer, publishing, Workshop uploader, spending, logins or secrets in git.
 7. TEST shortcuts and fixtures never enter daily, trial or player builds.
+
+## Evening 16 Dec 2026 · build and test more, write less
+
+- One short note per result; at most one design review round, no iterative goldfish drafts. Prefer a small in-game prototype to a paper cut unless clearly impossible. Code PR gates remain mandatory. Fixture/TEST acceleration is first.
+- Guard restores saves but retains `Player_settings_*.bin` and `remotecache.vdf`. Next runs report warning, Loaded status and restart separately. Re-enable the correct ZIP in Mod Manager if necessary. Never edit settings files.
+- Up to **10 busy workers**, no total limit; keep 6 GB free admission and a single game. Parallelize offline builds and tests.
+- Revisit frontline upkeep, labs and Supply-priced unlocks during Better AI when AI thresholds can be matched. Test both buyers rather than assume permanent cuts. Two mechanic slots and clocks unchanged.

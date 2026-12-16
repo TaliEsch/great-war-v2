@@ -18,9 +18,11 @@ This plan and [ARCHITECTURE.md](ARCHITECTURE.md) are the project overview for ea
 
 ### 2. Better AI · research only
 
-[W39's study](docs/research/ai-study.md) compared decision methods, shipped Lua, player reports and measurement. Keep this one research line alive alongside implementation. Next establish [matched stock baselines](docs/research/ai-study.md#0--establish-controls-before-any-change), not a policy patch. Does a real opening occur while the existing defender is still waiting, and can that wait be observed independently of scout behaviour? Retain stock if the window or the evidence is absent. Full independent AI design review before implementation. Test one improvement at a time, from battlefield decisions to campaign choices. Counter-attacks, over-commitment responses and temperaments are examples to challenge, not rules to encode. Keep what plays best: challenging, fair and varied.
+[W39's study](docs/research/ai-study.md) compared decision methods, shipped Lua, player reports and measurement. Keep this one research line alive alongside implementation. Next establish [matched stock baselines](docs/research/ai-study.md#0--establish-controls-before-any-change), not a policy patch. Does a real opening occur while the existing defender is still waiting, and can that wait be observed independently of scout behaviour? Retain stock if the window or the evidence is absent. One independent design review before implementation. Test one improvement at a time, from battlefield decisions to campaign choices. Counter-attacks, over-commitment responses and temperaments are examples to challenge, not rules to encode. Keep what plays best: challenging, fair and varied.
 
-## Supply and research · findings, no active slot
+## Supply and research · reopen parity questions during Better AI
+
+Revisit all three previous cuts below when AI thresholds can be matched, one at a time within the two slots. Prototype and test with both buyers; prior concerns are failure cases, not permanent vetoes.
 
 [Frontline upkeep cut](docs/designs/upkeep.md): no shared pre-attack quote or confirmed once-only national debit that protects both sides’ last 100 Supply.
 
@@ -36,6 +38,8 @@ This plan and [ARCHITECTURE.md](ARCHITECTURE.md) are the project overview for ea
 
 ## Delivery and quality
 
+- **Build and test more, write less.** TEST shortcuts and fixtures first. Parallelize offline builds and checks. One short note per result, no more than one design review round, no paper cut unless clearly impossible. The runner restores saves but retains `Player_settings_*.bin` and `remotecache.vdf`; check subsequent warning, activation and restart separately and re-enable the intended mod when needed.
+
 - [Desktop diagnosis](OWNER-DECISIONS.md#evening-16-dec-2026--desktop-diagnosis-and-recovery): P workers inspect full-desktop frames and may retain those that explain a stall privately. Never click or type outside the foreground game. Only the runner’s `game-focus` may recover focus; require a fresh check afterwards. P11 showed the Activities overview. Fixture guards are available; in-game save discovery is unverified. After P11 cleanup and tool review, use the controlled TEST route, not another ordinary retry.
 
 - At least through mid-January 2027, then until the owner is completely satisfied. No freeze or final deadline. Use the time for verification, balance and regressions, not more simultaneous features.
@@ -48,7 +52,7 @@ This plan and [ARCHITECTURE.md](ARCHITECTURE.md) are the project overview for ea
 
 ## Parallel tooling · not mechanic slots
 
-[Owner, 16 Dec evening](OWNER-DECISIONS.md#evening-16-dec-2026--faster-tests-alongside-features): prioritize faster evidence while both features continue. Aim for the predictor and TEST builds in about two days (18 Dec evening), without extending feature clocks. First feature use: [Deep Front return](docs/tests/fast-return.md), **not** a rerun of the unchanged P11 method. Three busy workers maximum, 6 GB admission, one game via the runner. Offline whenever possible.
+[Owner, 16 Dec evening](OWNER-DECISIONS.md#evening-16-dec-2026--faster-tests-alongside-features): prioritize faster evidence while both features continue. Aim for the predictor and TEST builds in about two days (18 Dec evening), without extending feature clocks. First feature use: [Deep Front return](docs/tests/fast-return.md), **not** a rerun of the unchanged P11 method. Ten busy workers maximum, no total cap, 6 GB admission, one game via the runner. Offline whenever possible.
 
 1. [W40](workers/W40.md): offline prediction from native XML, route, date and count; compare independent forecasts against real loads. Never invent pooled map assignments.
 2. Lead: gated private TEST-only battle end with chosen winner, investigate result tiers and turn shortcuts. Keep real settlement and show the actual result. Enforce exclusion in packaging and checks. No test helper in daily, trial or release.

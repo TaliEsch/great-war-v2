@@ -12,7 +12,9 @@
 ## Invariants
 - Private offline single-player only. No login, secret, Steam settings or Cloud changes.
 - One game or editor at a time. Stop or refuse on missing heat reading or Tctl ≥92°C.
-- Guard the profile and restore after every run. No direct inspection or file handling.
+- Guard restores saves; player settings and remotecache persist. No manual access.
+- `game-fixture import|capture NAME ZIP`: gated runner only, one exact-build TEST fixture.
+- `real-game-mod install ZIP|remove`: verified temporary staging with rollback only.
 - Verified temporary mod staging only. Clean up on exit; no direct writes to game paths.
 - Diagnostics never authorize input. If in doubt about foreground, do not send input.
 - No helpers, test shortcuts, logs or fixtures in any player build. No publication.
