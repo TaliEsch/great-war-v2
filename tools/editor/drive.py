@@ -78,6 +78,21 @@ with (folder/'steps').open() as f:
             else:
                 snap('timeout')
                 raise SystemExit('missing dialog ' + title)
+        elif op == 'await_rgb':
+            # Wait for actual selection/overview redraw before moving the
+            # cursor back over the terrain; never infer it from elapsed time.
+            x, y, r, g, b, timeout = map(int, a)
+            if not (tall and 0 < x < 500 and 0 < y < 950 and 0 < timeout <= 55):
+                raise SystemExit('outside editor pane or deadline')
+            deadline = time.monotonic() + timeout
+            while time.monotonic() < deadline:
+                patch = ImageGrab.grab(bbox=(x,y,x+1,y+1), xdisplay=':93')
+                if patch.getpixel((0,0))[:3] == (r,g,b):
+                    break
+                time.sleep(.75)
+            else:
+                snap('stale')
+                raise SystemExit('missing pane colour: '+line)
         elif op == 'click':
             do('mousemove', *a, 'sleep', '0.12', 'click', '1')
         elif op == 'prop':

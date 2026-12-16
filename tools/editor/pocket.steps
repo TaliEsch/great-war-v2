@@ -7,7 +7,7 @@ wait 2
 expect open Open
 type V2_BELLICOURT_00.ted
 key Return
-wait 16
+wait 19
 expect terrain V2_BELLICOURT_00.ted - <no server object file>
 click 22 37
 wait 2
@@ -19,20 +19,20 @@ key Return
 wait 12
 expect shared V2_BELLICOURT_00.ted - V2_BELLICOURT_00_SHARED.sob
 click 1374 62
-wait 26
+wait 7
+await_rgb 348 708 0 121 121 51
 move 1067 830
 key ctrl+d
 wait 1
 wheel 38 5
-wait 13
+wait 10
 snap before
 click 111 256
-wait 9
+wait 14
+await_rgb 377 255 48 150 250 34
 move 1360 813
-wait 1
-click 1360 813
-wait 6
-paint 1305 776 1450 799 348 696 0 121 121
+wait 11
+paint 1450 799 1305 776 348 696 0 121 121
 move 550 820
 wait 3
 snap pocket
