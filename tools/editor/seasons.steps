@@ -1,0 +1,31 @@
+wait 17
+click 22 37
+wait 1
+dialog 83 83 Open
+expect open Open
+type V2_BELLICOURT_00.ted
+key Return
+wait 16
+expect terrain V2_BELLICOURT_00.ted - <no server object file>
+click 1180 62
+wait 5
+snap chains
+dialog 411 369 Save As
+expect export Save As
+type Z:\evidence\reopened.pcs
+key Return
+wait 5
+click 50 490
+wait 3
+snap summer
+click 53 150
+wait 3
+click 50 490
+wait 3
+snap rain
+click 55 178
+wait 3
+click 50 490
+wait 3
+snap winter
+end

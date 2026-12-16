@@ -61,4 +61,4 @@
 59. [x] Lead: merge and authenticate W16's reopened sparse checkpoint. Don't alias SPARSE as a finished map.
 60. [ ] [W18](workers/W18.md): save and verify complete Bourlon fallback, then independent four-stand SHARED layer and preview in the editor. Preserve both for deployment checks.
 61. [x] Lead: label the [deployment-only control](docs/designs/wood-deployment.md#0317--deployment-control-is-not-woodland) at both selection surfaces; prevent confusion with the complete woodland field. No checkpoint registration.
-62. [ ] Lead: [verify skirmish season set](docs/designs/bellicourt-layers.md#16-dec--seasonal-edge-acceptance) and MapEdge in the reopened official editor before owner trials.
+62. [x] Lead: [verify skirmish season set](docs/designs/bellicourt-layers.md#16-dec--seasonal-edge-acceptance) and MapEdge in the reopened official editor before owner trials.
