@@ -22,7 +22,7 @@ from verify import ROOT, WORK
 from fort_grid import endpoints, dimensions, PHASES, BASE, SRC
 
 sys.path.insert(0, str(ROOT/'tools'))
-from package import snapshot, git, selector
+from package import snapshot, git, selector, archive_check
 
 LUA = 'Data/luaversions/current/lua/'
 CONTROL = 'V2_BELLICOURT_00_ALLIED_CTRL'
@@ -136,7 +136,9 @@ def register(files, depth=False, solo=False):
     files[key] = data.getvalue().encode('utf-16')
 
 
-def stage(depth=False, solo=False):
+def stage(depth=False, solo=False, archive=False):
+    if archive and (not solo or depth):
+        raise ValueError("only the single six-piece field has an archive guide")
     os.umask(0o077)
     require(__debug__ and PRIVATE.resolve()==PRIVATE and not PRIVATE.stat().st_mode & 0o077,'private root')
     require(not git('status','--porcelain','--untracked-files=all','--','tools','mod'), 'commit tools and mod first')
@@ -163,13 +165,26 @@ def stage(depth=False, solo=False):
     out = Path(tempfile.mkdtemp(prefix=prefix,dir=PRIVATE))
     folder = out/'V2'
     print('private stage:',folder,flush=True)
+    def validate(folder):
+        selector(folder, WORK/'game', crossing=True, solo=solo)
+        subprocess.run([sys.executable,'-B','tools/lua/check.py','--mod-root',folder,'--solo' if solo else '--crossing'],cwd=ROOT,check=True)
+    if archive:
+        payload = {'V2/'+name:data for name,data in files.items()}
+        def sums():
+            return ''.join(f'{digest(data)}  {k}\n' for k,data in sorted(payload.items())).encode('ascii')
+        require(digest(sums())=='8979866748a3cc6c91738f6627d0ded8236bd53992a832a845c1e56e6d133460',
+                'not the reviewed 18-file field')
+        payload['INSTALL.md'] = git('show',rev+':docs/BELLICOURT.md')
+        payload['REVISION.txt'] = (rev+'\n').encode('ascii')
+        payload['SHA256SUMS'] = sums()
+        archive_check(payload,out,f'V2-Bellicourt-private-{rev[:12]}.zip',validate)
+        return
     for name,data in files.items():
         path = folder/name
         path.parent.mkdir(parents=True,exist_ok=True)
         with path.open('xb') as f:
             f.write(data)
-    selector(folder, WORK/'game', crossing=True, solo=solo)
-    subprocess.run([sys.executable,'-B','tools/lua/check.py','--mod-root',folder,'--solo' if solo else '--crossing'],cwd=ROOT,check=True)
+    validate(folder)
     assert {str(p.relative_to(folder)):p.read_bytes() for p in folder.rglob('*') if p.is_file()} == files
     checks = ''.join(f'{digest(data)}  V2/{k}\n' for k,data in sorted(files.items()))
     (out/'SHA256SUMS').write_text(checks)
@@ -181,4 +196,5 @@ if __name__=='__main__':
     parser = argparse.ArgumentParser(allow_abbrev=False)
     parser.add_argument('--solo', action='store_true', help='only the real field; omit both studies and bonus code')
     parser.add_argument('--depth', action='store_true', help='second, longer layout instead of first smoke control')
+    parser.add_argument('--archive', action='store_true', help='internal trial with its own guide; requires --solo')
     stage(**vars(parser.parse_args()))
