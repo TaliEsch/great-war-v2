@@ -2,6 +2,8 @@
 
 Follow [AGENTS](../AGENTS.md), [SANITY](../docs/SANITY.md) and your assigned brief only. No worker dispatch by workers. No writing through shared `work`; use private 0700 scratch with umask 077. Commit every 60–90 minutes or sooner. Report ≤15 lines including evidence, gaps and next action. No self-certification.
 
+Public source: keep private materials out of commits and PRs. All work including reports goes on `w/<ID>` via `../pr-open` with `--why`. Never push directly, merge a fork or change master.
+
 ## P workers only
 
 - No launch until you and the independent evaluator agree on a short pass contract. Verify exact ZIP, revision/digests, owner pause, approved duration and game build. One `../real-game-run --mod <ZIP> [minutes]` foreground inside the heavy claim; no retry. Steam offline. Leave runner cleanup intact. No other game, editor, settings, save folder, Steam or profile access.
