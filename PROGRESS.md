@@ -25,6 +25,12 @@
 
 **Trial 22 Dec 2026 evening · freeze 29 Dec evening · integration, play tests, fixes and guide 30–31 Dec · final 1 Jan 2027.** Keep all eight and the maps in scope. Both handoffs exclude unverified features. A skirmish does not verify a campaign feature. Play-tests run in play-test workers via `../real-game-run` (AGENTS, owner 16 Dec). At risk: precise physical damage replay, permanent point control and the cross-battle state bridge. No full railway simulator or per-unit XP system forecast.
 
+## 16 Dec 10:53 UTC · campaign priority, final integration comparison
+
+- Owner `5f1b004`: real-game-run remains the only approved route; defer all map scenery until after trial. P1 #17 merged `c64c9d2` and retired. W26 banking movement masks, not a woods claim. No second skirmish run scheduled.
+- Lead `tools/check`, `work/pilot.dTYjY31j/`: `5f1b004` → #15 `fc9259a` → combined with #16 `51e1d2f`: 11 folders; 192 → 192 → 193 tools files; 140 Python, 15,485 → 15,527 → 15,527 lines; all full duplicate reports zero; 14 → 14 → 16 Lua, 48 → 49 → 49 shared + four smoke, two → two → three replays. #16 alone: 193 files, 16 Lua, three replays, other counts baseline. Combined tree `d8c0ffe` (temporary comparison only).
+- Reviewed #15 policy/stock import fixes and #16 late seeds, correlation and invalid-stage regressions. Same Core/Store, fixture-only accounting, `tools/check` one-line permission to W27. 207 synthetic starts / 45 restore copies; not a live transaction or save test. Receipt kit remains distinct from the 0.6 skirmish daily.
+
 ## 16 Dec 10:48 UTC · Bellicourt evidence and branch comparisons
 
 - #17 `3f8ccb5` vs `f7d36d9`: report only, original refusal retained in history. Lead checked game frames, not just the worker summary. [P1 findings](docs/tests/day2-results.md#p1--1024-utc--field-pass-y-interrupted). W26 changed to editor automation: movement calibration only, no woods verdict.

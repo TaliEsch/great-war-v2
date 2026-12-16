@@ -1,6 +1,6 @@
 # Day 2 · independent skirmish review · 16 Dec 2026
 
-[Acceptance card](day2-play.md) · [next run](#retest--bellicourt-only) · [ledger](../../PROGRESS.md). Claude operated; lead inspected game frames and native-resolution crops, not the identity-bearing lobbies. Originals outside git under `../play-evidence/day2-belleau/` (A) and `../play-evidence/day2-bellicourt/` (B). Prefixes below identify the original PNGs. Do not publish, commit or forward personal frames.
+[Acceptance card](day2-play.md) · [P1 follow-up](#p1--1024-utc--field-pass-y-interrupted) · [ledger](../../PROGRESS.md). Claude operated; lead inspected game frames and native-resolution crops, not the identity-bearing lobbies. Originals outside git under `../play-evidence/day2-belleau/` (A) and `../play-evidence/day2-bellicourt/` (B). Prefixes below identify the original PNGs. Do not publish, commit or forward personal frames.
 
 **Launch verified.** Operator matched `V2-daily-331ec90f99d5.zip`, SHA-256 `1f71488efe02609289d6bc3dcde6d75ef8a4a2b4100a68da51ef9d250da6fc75`, guarded run 09:29–09:50 UTC. A01 shows 0.6 with the yellow **Loaded** check, both fields named; A02 shows both rows. A02/B01 show Allies, Early War, Summer. British vs Central AI, Soldier, Infantry and provided layout selections per operator. Both deployments show 20:00. Time limit during B; cleanup and no script popup reported. Separate stock control 09:51–10:01 is operator context only, not independently scored.
 
@@ -11,7 +11,7 @@
 - A08 blue A/B → A10 contested rings on both → A12 red A, contested B and command → A14 red A/B and command with **Allied HQ Lost −1,200**. A16 rout. A17 **Central 2,820 total** = 2,800 objectives (command 1,200 + A 800 + B 800) + 20 casualty points. Allied score 0. This verifies AI capture and settlement, not a displayed site counter or the opposite 4:2 case. No uncontested post-capture clock sample before rout; exclude operator pause interval.
 - This was a lightly defended start, not a balance test. No working woods, measured terrain effect, full trench inventory, bonus HUD or campaign claim.
 
-## Bellicourt · verified setup and live play, movement check incomplete
+## Bellicourt · first run, movement checked later by P1
 
 - B01/B03 identify the field and preview. B04→B05: prompt, 6,700→6,688; west Allied command, Station A blue, Village X and Crossing Y red, east Central command (**2:3**). Both fields' deductions fit their requested layouts but do not prove each piece or join. B07 **Basic Firing Trench Lost −20** doesn't identify which piece or why.
 - B07 19:52 → B08/B09 19:25 → B10 19:10, normal speed selected. **A changes**: blue in B07, blue with broken red outer ring in B08/B09, solid red on HUD **and** minimap in B10. X/Y and commands retain their colours: **1:4 reconstructed**. The west edge symbol level with A also goes blue → white → red, consistent with the [Station switch prediction](bellicourt-layers.md); no proof of actual reserve eligibility. Only one post-change frame: no sustained-capture or counter certification.
