@@ -62,6 +62,10 @@
 
 - Revised #46 `5c7feb9`, #55 `ac1be3f` vs `7759cf6` (`work/return-gate.VSXFrQ0y`): 237→239 tools files, 157→158/159 Python, 20,106→20,461/20,420 lines, 156→171/163 shared; 13 folders, 23 Lua, four smoke and zero full duplicates throughout. Checked contract reconciliation and Hypothesis isolation. #62 held for Lua source-sensitive packaging fixes. Reviewed nightly user timer installed.
 
+## 16 Dec 21:13 UTC · strict gate and TEST preparation
+
+- #67 `30027ac`: compared `5dd5f04` and `78ced43` (`work/return-gate.ou0iUP5Z`). Same 13 folders, 252 files and 164 Python files, 25,424→25,450 lines, both full duplicate reports zero; 23→58 Lua. 197 shared and four smoke plus 155 legacy and 25 map cases. Reviewed source injection, portable discovery, CI pins and non-shipping boundary. No play credit. [P12](workers/P12.md) and [E2](workers/E2.md) require agreement and separate release.
+
 ## 16 Dec 20:47 UTC · protected workflow and formatting
 
 - #64 `67b9365` and corrected #63 `c11cf15`: `tools/check` on `ca2c036` vs `ead4617`/`9490603`, then linked candidate `db04cf9` on `fa82269`. No drift (13 folders, 249 files, 161 Python / 23,958 lines, 23 Lua lint, 193 shared + four smoke, full duplicates zero). Formatting covers 169 Python and 58 Lua sources. Worker input link read-only; reports went to private scratch. Public master advanced by squash only. No game credit.
