@@ -21,13 +21,13 @@ FIELDS = "Data/XML/V2_Fields.xml"
 KITS = {
     "belleau": (
         "V2_WAIST_00",
-        "field-belleau-setup-d2gd0yrm/V2-belleau-setup-private-43c95e39d43a.zip",
-        "babc1441983f71bfd5f896b369c41e6e976ac61ccb9b8beaf0a90c3209fce7fa",
+        "field-belleau-setup-lmy6lvzj/V2-belleau-setup-private-46a7e4db0a81.zip",
+        "30f511eafe29ad7d28d0aa979742c05058390c48fd706c1d6c515acd49a8359d",
     ),
     "bellicourt": (
         "V2_BELLICOURT_00",
-        "lead-editor/solo-smoke-j_rk59tz/V2-Bellicourt-private-13201fc574c4.zip",
-        "1262e7699b57ab34d8ced3dba9bfb85d34350a12d901de4003df68f305b26be0",
+        "lead-editor/solo-smoke-iv9e1_ip/V2-Bellicourt-private-46a7e4db0a81.zip",
+        "868460b4aeb667acf91218879e3df70024cf3d2a893a3e7d33ae3b9b20fdaae2",
     ),
 }
 

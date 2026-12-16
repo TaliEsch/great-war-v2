@@ -5,8 +5,8 @@ import xml.etree.ElementTree as ET
 from tools.twwf.package import KITS, META, checksums, payload, compare, digest, original
 
 PREVIEW = (
-    "preview-fj83kx5_/V2-offline-9aef61870bbb.zip",
-    "a39e724da2597ad6c45f90ecca22066d6e94bb29ec785db08cc36b2c7ce56b8e",
+    "preview-advkxu4v/V2-offline-46a7e4db0a81.zip",
+    "34be696e10dede2b65e7519d13da9adfe87f3219256f0c4f31d00e4bf83f2855",
 )
 COMBINED = "e24e804e50254019b862aabf25174ac7d482546160e7216747fc6f603a37bcfa"
 
