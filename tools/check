@@ -24,6 +24,7 @@ fi
 out=$(mktemp -d "$PWD/work/check-report.XXXXXXXX")
 export XDG_CACHE_HOME="$out/cache"
 if [[ -n $(git ls-files -u) ]]; then echo 'Unresolved merge' >&2; exit 2; fi
+python3 -B -m tools.twwf.ledger --check
 # Use git paths only: no proprietary work, hidden clones, ignored artifacts or venvs.
 git diff --quiet --diff-filter=D -- tools maps mod || { echo 'Stage deleted inputs before checking.' >&2; exit 2; }
 mapfile -d '' all < <(git ls-files -co --exclude-standard -z -- tools)

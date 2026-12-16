@@ -1,0 +1,24 @@
+{
+  "pending_tests": {"deep_front": "2026-12-16T08:12:00Z"},
+  "mechanics": {
+    "deep_front":            {"verified_in_game": false, "evidence": null, "utc": null, "evaluator": null},
+    "battle_variety":        {"verified_in_game": false, "evidence": null, "utc": null, "evaluator": null},
+    "home_front_choices":    {"verified_in_game": false, "evidence": null, "utc": null, "evaluator": null},
+    "offensive_preparation": {"verified_in_game": false, "evidence": null, "utc": null, "evaluator": null},
+    "seasons_and_mud":       {"verified_in_game": false, "evidence": null, "utc": null, "evaluator": null},
+    "better_ai":             {"verified_in_game": false, "evidence": null, "utc": null, "evaluator": null},
+    "rail_logistics":        {"verified_in_game": false, "evidence": null, "utc": null, "evaluator": null},
+    "lessons_and_doctrine":  {"verified_in_game": false, "evidence": null, "utc": null, "evaluator": null},
+    "fair_difficulty":       {"verified_in_game": false, "evidence": null, "utc": null, "evaluator": null},
+    "supply_order_size": {
+      "verified_in_game": true,
+      "evidence": "docs/tests/preparation.md#p5--one-order-settled",
+      "utc": "2026-12-16T12:46:48Z",
+      "evaluator": "historical:lead@3b2ecf0"
+    },
+    "depot_delay":           {"verified_in_game": false, "evidence": null, "utc": null, "evaluator": null},
+    "frontline_upkeep":      {"verified_in_game": false, "evidence": null, "utc": null, "evaluator": null},
+    "research_labs":         {"verified_in_game": false, "evidence": null, "utc": null, "evaluator": null},
+    "supply_unlock_fee":     {"verified_in_game": false, "evidence": null, "utc": null, "evaluator": null}
+  }
+}
