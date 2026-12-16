@@ -12,9 +12,11 @@ GREEN = (0,255,0)
 BLUE = (0,0,255)
 
 
-def panel(path, box):
+def panel(path, box, *, tall=False):
     """Read a fixed editor pane from disk, closing the image immediately."""
     with Image.open(path) as im:
+        if tall:
+            need(im.size==tuple(MODEL['display'][::2]),'expected private tall view')
         return np.asarray(im.convert('RGB').crop(box))
 
 
@@ -26,12 +28,14 @@ def crop(array, box):
 
 
 def overview(path):
+    """Read the unmodified movement pane of a tall W18 RGB capture."""
     with Image.open(path) as im:
         need(im.mode=='RGB' and im.size==(1600,1600), 'expected private tall RGB')
         return np.asarray(im.crop(MOVE))
 
 
 def delta(before, after):
+    """Locate all changed pixels, including frame and blended edges."""
     need(before.shape == after.shape == (385,312,3), 'wrong frame')
     return (before != after).any(axis=-1)
 
@@ -41,6 +45,7 @@ def runs(before, after):
     changed=delta(before,after)
     print('changed', changed.sum())
     def spans(mask):
+        """Return disjoint half-open intervals of set pixels."""
         p=np.pad(mask,(1,1))
         return np.flatnonzero(p[1:]!=p[:-1]).reshape(-1,2)
     for t,b in spans(changed.any(axis=1)):
@@ -158,15 +163,17 @@ def rim(solid, brush, margin):
 
 
 def same_movement(move, saved):
-    delta = (move != saved).any(axis=-1)
-    print('movement delta inc frame', delta.sum(), '/', delta.size)
-    need(not delta[3:-3,3:-3].any(), 'movement changed')
+    """Allow only known viewport colours to change at the outer frame."""
+    changed = delta(move,saved)
+    print('movement delta inc frame', changed.sum(), '/', changed.size)
+    need(not changed[3:-3,3:-3].any(), 'movement changed')
     for im in (move,saved):
-        need({tuple(rgb) for rgb in im[delta]} <= {(0,0,0),(255,255,255),(188,0,188)}, 'movement in frame')
-    return delta
+        need({tuple(rgb) for rgb in im[changed]} <= {(0,0,0),(255,255,255),(188,0,188)}, 'movement in frame')
+    return changed
 
 
 def extension(before, after):
+    """Require the exact W19 lip replacement in the saved movement pane."""
     # Fixed full-width footprint, not an allowance for arbitrary changes at the edge.
     expected = before.copy()
     need((before[369,14:298]==(15,88,71)).all() and (before[370,14:298]==(0,255,0)).all(), 'unexpected lip')
@@ -179,16 +186,19 @@ def extension(before, after):
 
 
 def classify(a):
+    """Return disjoint green, blue and skirt masks for the fitted view."""
     r,g,b = a.astype(int).transpose(2,0,1)
     return (g>r+10)&(g>b+10), (b>g+5)&(b>r+7), (r>g+7)&(b>g+7)
 
 
 def densest(mask, size):
+    """Count hits in the densest square using a summed-area table."""
     s = np.pad(mask.astype(int), ((1,0),(1,0))).cumsum(1).cumsum(0)
     return (s[size:,size:]+s[:-size,:-size]-s[size:,:-size]-s[:-size,size:]).max()
 
 
 def fit_residual(green, blue):
+    """Allow only the measured W19 southern outliers and retain blue coverage."""
     # Measured exception windows for *this* view, not a traversal threshold.
     # Keep even single outliers outside the reported windows fatal.
     j,i = np.where(green)
@@ -203,6 +213,7 @@ def fit_residual(green, blue):
 
 
 def patch(a, x, y, radius=3):
+    """Sample a square around a world position in an overview pane."""
     h, w = a.shape[:2]
     width,height = MODEL['world']
     i, j = round((w-1)/2+x*w/width), round((h-1)/2-y*h/height)
@@ -274,6 +285,7 @@ def scale(top):
 def relative_scale(saved, current):
     """Fresh reopens: bound camera drift against the independent old grid."""
     def width(path):
+        """Measure the camera width on one saved grid."""
         with Image.open(path) as im:
             return silhouette(np.asarray(im.convert('RGB')))
     old,new = width(saved),width(current)
@@ -300,7 +312,8 @@ def rectangle_view(image):
 
 def sealed(image):
     """Veto partial coverage before saving the disposable copy."""
-    need(all(c[:3]==(18,52,86) for c in image.crop(MODEL['controls']['seal']).getdata()), 'not sealed')
+    band = np.asarray(image.crop(MODEL['controls']['seal']).convert('RGB'))
+    need((band==(18,52,86)).all(), 'not sealed')
 
 
 def travel(path):
@@ -319,14 +332,10 @@ def travel(path):
     return result
 
 
-def clearances(mask):
-    """W18 changed movement only: no village, lane, pad or road encroachment."""
-    from tools.bourlon2 import terrain
+def mask_raster(mask, size):
+    """Project a measured movement mask into a supplied design raster without blending."""
     need(mask.shape==(385,312) and mask.dtype==bool, 'wrong movement overview')
-    wood = np.asarray(Image.fromarray(mask).resize(terrain.SIZE, Image.Resampling.NEAREST))
-    points = terrain.clearances('saddles',wood,preserve_village=True)
-    need(points.keys()==terrain.check('saddles')[0].keys(), 'roster')
-    return wood
+    return np.asarray(Image.fromarray(mask).resize(size, Image.Resampling.NEAREST))
 
 
 def main():

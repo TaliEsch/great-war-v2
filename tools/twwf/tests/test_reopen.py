@@ -38,3 +38,26 @@ class Changes(unittest.TestCase):
         b[10,50:55] = False
         with self.assertRaises(ValueError):
             fit_residual(g,b)
+
+    def test_driver_controls(self):
+        from PIL import Image
+        from tools.twwf.screen import matches, rectangle_view, sealed
+        blue = (18,52,86)
+        patch = Image.new('RGB',(5,5))
+        patch.paste(blue,(0,0,5,3))
+        self.assertFalse(matches(patch,blue))
+        patch.putpixel((0,3),blue)
+        self.assertTrue(matches(patch,blue))
+        frame = Image.new('RGB',(1600,1600))
+        for x in (668,961,1365):
+            for y,c in [(1360,'green'),(1410,'blue'),(1439,'green'),(1460,'magenta')]:
+                frame.paste(c,(x,y,x+1,y+1))
+        rectangle_view(frame)
+        frame.putpixel((1365,1460),blue)
+        with self.assertRaises(ValueError):
+            rectangle_view(frame)
+        frame.paste(blue,(115,737,399,740))
+        sealed(frame)
+        frame.putpixel((398,739),(0,255,0))
+        with self.assertRaises(ValueError):
+            sealed(frame)

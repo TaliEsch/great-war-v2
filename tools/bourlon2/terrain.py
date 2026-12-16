@@ -2,6 +2,7 @@
 from copy import deepcopy
 from functools import lru_cache
 import json
+import re
 from itertools import combinations
 from math import dist
 from pathlib import Path
@@ -19,29 +20,33 @@ SIZE = COLS, ROWS
 OLD = 'V2_BOURLON_00'
 
 
-
 def pixel(p):
+    """Convert world coordinates to the north-up design raster."""
     x, y = p
     return 341+round(x/40), 419-round(y/40)
 
 
 def height(z, p):
+    """Decode the design height at one point."""
     c, r = pixel(p)
     return round(LOW+int(z[r, c])*(HIGH-LOW)/255, 2)
 
 
 def box(rect):
+    """Convert world bounds to inclusive raster corners."""
     a, b, c, d = rect
     return pixel((a, d)), pixel((c, b))
 
 
 def clearance(p, rect):
+    """Minimum signed distance to a rectangle edge."""
     x, y = p
     a, b, c, d = rect
     return min(x-a, c-x, y-b, d-y)
 
 
 def layout(d, z, blocked):
+    """Check regions, control pads, reinforcement strips and spacing."""
     frame = dict(patches=[22,27], pixels=[COLS,ROWS], origin=[341,419], step=40,
                  north='+Y', half=[13660,16760], skirt=1220, band=1040, range=[LOW,HIGH], water=0)
     require(d['prefix'] == OLD and d['frame'] == frame, 'frame')
@@ -61,6 +66,7 @@ def layout(d, z, blocked):
     points, pads = {}, {}
 
     def pad(key, zone, p, radius):
+        """Reject wet, blocked or misplaced pads before recording their centres."""
         require(all(type(v) is int for v in p), 'coordinate')
         require(clearance(p, d['regions'][zone][1:]) >= radius and
                 clearance(p, interior) >= radius, 'zone clearance '+key)
@@ -113,12 +119,14 @@ def layout(d, z, blocked):
 
 
 def routes(d, widths, inks):
+    """Draw the planned roads in pass order."""
     for width, ink in zip(widths, inks, strict=True):
         for i, road in enumerate(D['roads']):
             d.line(list(map(pixel,road)),ink,width+(2 if i in (0,1) else 0),joint='curve')
 
 
 def road_mask():
+    """Rasterize the required clear road footprint."""
     im = Image.new('L',SIZE)
     routes(ImageDraw.Draw(im),[7],[255])
     return np.asarray(im,bool)
@@ -135,6 +143,9 @@ SEATS = CONFIG['seats']
 RESERVES = {k:tuple(xy) for k,xy in CONFIG['reserves'].items()}
 CASES = CONFIG['cases']
 WITHHELD = CONFIG['withheld']
+require(VARIANTS and CASES and 'withheld' not in CASES and
+        all(re.fullmatch('[a-z][a-zA-Z0-9]*',name) for name in VARIANTS.keys()|CASES.keys()),
+        'unsafe experiment label')
 require(list(SEATS.items()) == [('allied','AB'),('central','XY')] and
         ''.join(SEATS.values()) == ''.join(GOALS), 'control roles')
 require(set(RESERVES) == {'g22','g62','g26','g66'} and
@@ -150,6 +161,7 @@ for case in [*CASES.values(), WITHHELD]:
 
 
 def plan(name):
+    """Apply one named option without mutating the base design."""
     d = deepcopy(D)
     d.pop('gaps')
     if name != 'lane':
@@ -164,11 +176,13 @@ def plan(name):
 
 
 def origins(name):
+    """Collect the active exit and reserve positions."""
     return {f'e{i}':tuple(row[-2:]) for i,row in enumerate(plan(name)['exits'])} | RESERVES
 
 
 @lru_cache(None)
 def layers(name):
+    """Rasterize separate wood, plug and village footprints."""
     wood = Image.new('L', SIZE)
     plug = Image.new('L', SIZE)
     for key, pts in plan(name)['stands'].items():
@@ -185,18 +199,19 @@ def clearances(name, blocked, *, preserve_village=False):
     """Apply the same design corridors and anchors to planned and measured grids."""
     d = plan(name)
     points = layout(dict(d,prefix=OLD), Z, blocked)
-    require(not ((blocked)&road_mask()).any(), 'road seam')
+    require(not (blocked & road_mask()).any(), 'road seam')
     seams = [(-2720,-320,-2200,800),(-200,-4400,200,4400),
              (-5640,-3600,-4760,3200),(4200,-3600,5080,3200)]
     if name != 'lane':
         seams.append((1880,-480,2840,680))
     for rect in seams + (d['village'] if preserve_village else []):
         (a,b),(c,e) = box(rect)
-        require(not (blocked)[b:e+1,a:c+1].any(), f'blocked seam {rect}')
+        require(not blocked[b:e+1,a:c+1].any(), f'blocked seam {rect}')
     return points
 
 
 def check(name):
+    """Check planned clearances and relief against the calibrated design."""
     d = plan(name)
     wood,_,town = layers(name)
     require(d['prefix'] == (OLD if name == 'lane' else TITLE), 'prefix')
@@ -214,8 +229,10 @@ def check(name):
 
 @lru_cache(None)
 def dilation(name, buffer, porous):
+    """Buffer villages and any solid plugs on the design grid."""
     _,plug,town = layers(name)
     def expand(layer, width):
+        """Expand one footprint by the requested world distance."""
         return np.asarray(Image.fromarray(layer.astype('uint8')).filter(
             ImageFilter.MaxFilter(1+2*(width//40))),bool)
     hard = expand(town,buffer)
@@ -223,10 +240,12 @@ def dilation(name, buffer, porous):
 
 
 def surface(name, case):
+    """Build model costs and labelled terminal pads for this scenario."""
     wood = layers(name)[0]
     cost = np.where(wood,case.get('factor',1),1).astype('uint8')
     cost[dilation(name, case.get('buffer',240), case.get('porous',False))] = 0
     def close(rect):
+        """Close a rectangular stress area on this cost raster."""
         (a,b),(c,e) = box(rect)
         cost[b:e+1,a:c+1] = 0
     if 'cut' in case:
@@ -242,26 +261,3 @@ def surface(name, case):
         pad = cost[b:e+1,a:c+1]
         pad[pad>0] = i
     return cost
-
-
-def sweep(path, goal, full=False):
-    """Square-dilate central crossing (or entire route for strict audit)."""
-    im = Image.new('L',SIZE)
-    for a,b in zip(path,path[1:]):
-        ImageDraw.Draw(im).line([pixel(a),pixel(b)],1)
-    y,x = np.nonzero(np.asarray(im))
-    # Difference array avoids large slow maximum filters on each path.
-    diff = np.zeros((SIZE[1]+1,SIZE[0]+1),np.int32)
-    for i,j in zip(y,x):
-        if full or abs(i-419) <= 40:
-            diff[i-20,j-20] += 1
-            diff[i+21,j-20] -= 1
-            diff[i-20,j+21] -= 1
-            diff[i+21,j+21] += 1
-    mask = diff[:-1,:-1].cumsum(0,dtype=np.int32).cumsum(1,dtype=np.int32)>0
-    if full:
-        return mask
-    u,v = pixel(GOALS[goal])
-    yy,xx = np.ogrid[-30:31,-30:31]
-    mask[v-30:v+31,u-30:u+31] &= xx**2+yy**2 > 900
-    return mask

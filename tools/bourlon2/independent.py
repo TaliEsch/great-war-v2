@@ -1,13 +1,17 @@
 """Stricter than the crossing screen: separate launches and whole paths."""
 import sys
 
-from tools.twwf.sim import (CASES, WITHHELD, SEATS, SIDES, VARIANTS, GOALS, Grid, Mesh,
-                     compile_grid, require, starts, group, best, sweep, overlap,
-                     directory, sums, write)
+from tools.twwf.sim import group, best, overlap, write
+from .terrain import CASES, WITHHELD, SEATS, VARIANTS, GOALS, require
+from .models import Grid, Mesh, compile_grid
+from .control import directory, sums, scenario
+
+SIDES = tuple(SEATS)
 
 
 def audit(model, case):
-    ids = starts(case)
+    trial = scenario(case)
+    ids = trial.starts()
     rows = {}
     for g in GOALS:
         routes = model.solve(g,2200,ids)
@@ -22,11 +26,11 @@ def audit(model, case):
             tests += [('restore',owner,g),('advance',other,SEATS[owner].replace(g,''))]
         alternatives = {}
         for label,seat,loss in tests:
-            available = group(starts(case,loss),seat)
+            available = group(trial.starts(loss),seat)
             cost,k = best(routes,available)
             path = routes[k][1]
             if k not in alternatives:
-                alternatives[k] = model.solve(g,2200,ids,sweep(path,g,full=True))
+                alternatives[k] = model.solve(g,2200,ids,trial.closure(path,g,full=True))
             alt = alternatives[k]
             r = dict(start=k,cost=round(cost),path=path,bypass=None)
             if set(available)&alt.keys():

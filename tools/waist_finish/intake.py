@@ -27,10 +27,10 @@ if __name__ == '__main__':
     orig = WORK/'original'
     orig.mkdir()
     for rel in ['manifest.json']+[r['target'] for r in items]:
-        copy(SOURCE/rel, orig/rel)
+        copy(SOURCE/rel, orig/rel, root=orig)
     for row in verify(orig):
         dest = Path(row['target'])
         if dest.parts[0] == 'Data':
-            copy(orig/dest, WORK/('inputs' if dest.suffix == '.tga' else 'field')/dest.name)
+            copy(orig/dest, WORK/('inputs' if dest.suffix == '.tga' else 'field')/dest.name, root=WORK)
     field(WORK/'field', WORK/'inputs')
     print(len(items), PIN)

@@ -95,6 +95,7 @@ def inkling(user=False):
     """Require the known service inactive; fail on unknown state."""
     cmd = ['systemctl', '--no-ask-password'] + (['--user'] if user else [])
     def state():
+        """Read both load and activity state from the same manager."""
         return sp.check_output(cmd + ['show', 'llama.service', '-p', 'LoadState', '-p', 'ActiveState'], timeout=10, text=True).splitlines()
     s = state()
     if user and set(s) == {'LoadState=not-found', 'ActiveState=inactive'}:
@@ -151,6 +152,7 @@ def independent(root, *, runtime=False, skip=None):
     private(root)
     links = {}
     def visit(directory):
+        """Walk real directories, accounting for every internal hard link."""
         for path in directory.iterdir():
             if path==skip:
                 continue

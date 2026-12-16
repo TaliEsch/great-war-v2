@@ -37,7 +37,7 @@ class Evidence(unittest.TestCase):
         with self.assertRaises(ValueError): rim(solid,inside,2)
 
     def test_seams(self):
-        from tools.twwf.screen import clearances as check
+        from tools.fields.bourlon_sparse import clearances as check
         a=np.zeros((385,312),bool)
         self.assertEqual(check(a).shape, (838,683))
         for x,y in [(156,190),(177,190),(128,191),(81,151),(96,210),(207,190),(155,36)]:

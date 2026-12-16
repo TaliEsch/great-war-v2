@@ -6,10 +6,10 @@ from copy import deepcopy
 
 import numpy as np
 
-from .control import directory
-from .models import grid_search, hit, sample
-from tools.twwf.sim import (CASES, WITHHELD, GOALS, Mesh, Grid, compile_grid, starts,
-                     probe, choices, group)
+from .control import directory, scenario
+from .models import grid_search, hit, sample, Mesh, Grid, compile_grid
+from tools.twwf.sim import probe, choices, group
+from .terrain import CASES, WITHHELD, GOALS
 from .terrain import (D, OLD, TITLE, Z, check, layers, layout, pixel, plan, surface)
 
 
@@ -47,8 +47,8 @@ class Field(unittest.TestCase):
                 orientation(a,b)
         for k in 'ABXY':
             seat = ('allied' if k in 'AB' else 'central')
-            self.assertEqual(len(group(starts({},k),seat)),4)
-            self.assertEqual(len(group(starts(CASES['fixed'],k),seat)),3)
+            self.assertEqual(len(group(scenario({}).starts(k),seat)),4)
+            self.assertEqual(len(group(scenario(CASES['fixed']).starts(k),seat)),3)
 
     def test_negative(self):
         wood,_,town = layers('saddles')
@@ -84,7 +84,7 @@ class Field(unittest.TestCase):
         for model in (Grid('saddles',{},40,self.search), Grid('saddles',{},80,self.search),
                       Mesh('saddles',{})):
             for g in GOALS:
-                routes = model.solve(g,2200,starts({}))
+                routes = model.solve(g,2200,scenario({}).starts())
                 self.assertEqual(len(routes),10)
                 for _,path in routes.values():
                     xy = dict(enumerate(path))
@@ -97,11 +97,11 @@ class Field(unittest.TestCase):
         self.assertEqual(choices(8000,11000),['neither','restore','both'])
         for case in [{},WITHHELD]:
             for model in (Mesh('saddles',case), Grid('saddles',case,40,self.search)):
-                result = probe(model,case,2200)
+                result = probe(model,scenario(case),2200)
                 if case:
                     self.assertEqual(result['unavailableReserve'],['g26'])
                     self.assertNotIn('g26',result['costs'])
-                    self.assertEqual(set(starts(case)),set(starts({}))-{'e1','e4'})
+                    self.assertEqual(set(scenario(case).starts()),set(scenario({}).starts())-{'e1','e4'})
                 else:
                     self.assertGreater(result['lost']['X']['race'][0],result['opening']['X'][0])
                     self.assertLessEqual(max(a['bypass']['multiple'] for a in result['attacks'].values()),1.35)

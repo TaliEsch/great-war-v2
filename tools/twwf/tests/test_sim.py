@@ -1,0 +1,35 @@
+"""Exercise the scoring API without a particular field, compiler or private files."""
+import unittest
+from tools.twwf.sim import Scenario, probe, sweep
+
+
+class Routes:
+    blocked = []
+    xy = {'oak':(0,0),'ash':(2,0),'fir':(1,2),'pine':(3,2)}
+
+    def solve(self, goal, radius, ids, closed=None):
+        if closed is not None:
+            return {}
+        return {key:(1000+x*500,[(x,y),(4,1)]) for key in ids for x,y in [self.xy[key]]}
+
+
+class Comparison(unittest.TestCase):
+    def test_other_seats(self):
+        case = Scenario({'red':'LM','blue':'PQ'}, {'oak':'red','ash':'red','fir':'blue'},
+                        {'oak':'M'}, {'pine':'blue'}, lambda path,goal: goal)
+        score = probe(Routes(),case,2200)
+        self.assertEqual(score['opening']['M'],[1000,1500])
+        self.assertEqual(score['lost']['M']['race'],[2000,1000])
+        self.assertEqual(score['response']['blue'][7000],{'pine-P':'both','pine-Q':'both'})
+        self.assertEqual(set(score['shared']),{'PL','PM','QL','QM'})
+        with self.assertRaises(ValueError):
+            Scenario(case.seats,case.exits,{'oak':'Q'},case.reserves,case.closure)
+
+    def test_crossing(self):
+        path = [(0,0),(0,4)]
+        options = dict(size=(7,5),pixel=lambda p:p,band=(1,2),radius=1,clear=1)
+        mask = sweep(path,(0,0),**options)
+        self.assertEqual(mask.shape,(5,7))
+        self.assertEqual(mask.sum(),5)
+        self.assertFalse(mask[:,-1].any())
+        self.assertEqual(sweep(path,(0,0),full=True,**options).sum(),10)

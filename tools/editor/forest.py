@@ -87,14 +87,6 @@ def exclusive_layer(folder, layer='FOREST'):
     return results
 
 
-def overview(run, name):
-    from PIL import Image
-    import numpy as np
-    with Image.open(run/(name+'.png')) as frame:
-        require(frame.size == (1600,1600), 'expected private tall view')
-        return np.asarray(frame.convert('RGB').crop((101,369,413,754)))
-
-
 if __name__ == '__main__':
     import argparse
     os.umask(0o077)

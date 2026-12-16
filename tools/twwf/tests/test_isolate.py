@@ -161,3 +161,54 @@ class Launch(unittest.TestCase):
         os.link(p,self.work/'alias')
         with self.assertRaises(ValueError):
             verify()
+
+    def test_sparse(self):
+        drop = self.work/'drop'
+        drop.mkdir(mode=0o700)
+        rows = []
+        for name in mapio.targets(mapio.STEM)|{'grid.png','regions.png','movement.png','vehicle.png'}:
+            p = drop/name
+            for parent in reversed(p.parents):
+                if parent.is_relative_to(drop):
+                    parent.mkdir(mode=0o700,exist_ok=True)
+            p.write_bytes(name.encode())
+            p.chmod(0o600)
+            rows.append(dict(target=name,bytes=len(name),sha256=mapio.digest(p)))
+        m = drop/'manifest.json'
+        m.write_text(json.dumps(rows,separators=(',',':')).ljust(1988))
+        m.chmod(0o600)
+        with patch.multiple(mapio,DROP=drop,PIN=mapio.digest(m)):
+            before = mapio.sparse(self.work,create=True)
+            self.assertEqual(len(before.splitlines()),7)
+            self.assertEqual(before,mapio.sparse(self.work))
+            dest = self.work/'sparse'/(mapio.STEM+'.ted')
+            self.assertFalse(dest.samefile(drop/'Data/Art/Maps'/dest.name))
+            dest.write_bytes(b'bad')
+            with self.assertRaises(ValueError):
+                mapio.sparse(self.work)
+        (self.work/'link').symlink_to(drop)
+        with self.assertRaises(ValueError):
+            mapio.copy(m,self.work/'link/copy',root=self.work)
+        self.assertFalse((drop/'copy').exists())
+
+    def test_init(self):
+        with self.assertRaises(SystemExit):
+            self.args('belleau/init')
+        (self.work/'prefix/pfx').rmdir()
+        with patch.object(mapio,'sparse',return_value='verified') as verify:
+            args = self.args('bourlon/init')
+            verify.assert_called_once_with(self.work)
+            self.assertNotIn('/'+mapio.DOCS,args)
+            self.assertEqual(args[args.index('/game/Data')-2],'--ro-bind')
+
+    def test_runtime_links(self):
+        runtime = self.work/'prefix'
+        (runtime/'z:').symlink_to('/')
+        (runtime/'c:').symlink_to('pfx')
+        isolate.independent(runtime,runtime=True)
+        for target in ('/home/user','/home/Documents/../../etc','../../owner'):
+            path = runtime/'alias'
+            path.symlink_to(target)
+            with self.assertRaises(SystemExit):
+                isolate.independent(runtime,runtime=True)
+            path.unlink()

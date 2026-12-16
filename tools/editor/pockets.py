@@ -7,7 +7,7 @@ from math import ceil, dist
 import xml.etree.ElementTree as ET
 
 import numpy as np
-from PIL import Image
+from tools.twwf.screen import panel, MOVE, TERRITORY, GREEN
 
 from tools.editor.scenery import reviewed
 from tools.editor.crossing import STARTS, ROLES
@@ -73,10 +73,8 @@ def approach(command, magnet, flank):
 def check():
     verify_axes()
     _, ground = reviewed()  # Includes inventory of both SOBs and exact coordinate checks.
-    with Image.open(ground/'movement.png') as im:
-        clear = (np.asarray(im.convert('RGB').crop((101,369,413,754)))==(0,255,0)).all(axis=2)
-    with Image.open(ground/'regions.png') as im:
-        regions = np.asarray(im.convert('RGB').crop((104,521,410,898)))
+    clear = (panel(ground/'movement.png',MOVE)==GREEN).all(axis=2)
+    regions = panel(ground/'regions.png',TERRITORY)
     failures = []
     for side,(flank,colour,mid) in enumerate([('W',(18,92,40),2),('E',(0,121,121),7)]):
         command = STARTS[f'MARKER_PLAYER_START_{side:03}']

@@ -101,7 +101,7 @@ class Scenery(unittest.TestCase):
                 scenery.paint_roundtrip(src,output)
 
     def test_reopen_timing(self):
-        from tools.editor.reopen import read_only
+        from tools.twwf.mapio import read_only
         for stem in ('crosscheck', 'crossground', 'crossheight'):
             path = recipe_path('quentin', stem)
             text = read_only(path)

@@ -102,19 +102,39 @@ class Job:
 
     @property
     def policy(self):
+        """Select the required authenticated handoff, if any."""
         return MODEL['linked'].get(self.field)
 
     @property
     def linked(self):
+        """Whether Data must alias the private immutable reference."""
         return self.policy is not None
 
     @property
     def lead(self):
+        """Use the independent crossing prefix for lead overlays."""
         return self.mode in ('crossing','visual','forest','pocket')
 
     @property
     def readonly(self):
+        """Require a read-only map mount, in addition to read-only Data."""
         return self.mode in ('sealed','sparse','forest','pocket') or self.version=='visual'
+
+
+def read_only(recipe, text=None):
+    """Preserve historical checks, allowing for one-CPU menu latency."""
+    # Title changes before a newly loaded TED is actually painted. Menus may
+    # still be unresponsive; also require a real modal before typing the SOB.
+    if recipe.stem not in ('crosscheck', 'crossground', 'crossheight'):
+        raise ValueError('not a read-only check')
+    text = recipe.read_text() if text is None else text
+    original = 'wait 7\nexpect terrain V2_BELLICOURT_00.ted - <no server object file>\nclick 22 37\nwait 1\nclick 111 156\nwait 2\nexpect object Open\n'
+    if text.count(original) != 1:
+        raise ValueError('unknown object menu sequence')
+    if recipe.stem != 'crosscheck':
+        text = text.replace('wait 9\nclick 22 37', 'wait 17\nclick 22 37', 1).replace('click 83 83', 'dialog 83 83 Open', 1)
+    return text.replace(original, original.replace('wait 7', 'wait 16').replace(
+        'wait 1\nclick 111 156', 'wait 2\ndialog 111 156 Open'))
 
 
 def recipe(name, version=None):
@@ -136,7 +156,6 @@ def recipe(name, version=None):
     require(hashlib.sha256(raw).hexdigest()==row['sha256'],'recipe drift')
     text = raw.decode('ascii')
     if version=='visual' and row.get('visual'):
-        from tools.editor.reopen import read_only
         text = read_only(path,text)
     if version=='visual':
         mode = 'visual'
@@ -148,6 +167,7 @@ def selections(job, names):
     files = {name.casefold() for name in names}
     require(len(files)==len(names),'ambiguous file names')
     def layer(stem):
+        """Require a complete native layer."""
         require(all(stem+'.'+ext in files for ext in ('sob','gpd','cpd')), 'missing input layer')
     portal = MODEL['files']['portal'].lower()
     if job.mode in ('portal','field'):
@@ -218,11 +238,61 @@ def manifest(base, size, pin, targets=None, *, exact=False):
     return rows
 
 
-def checkpoint(folder):
+# Saved editor order, not a rule about every skirmish. The two unused
+# rows in Bourlon shift every swatch from German 01 through German Home.
+SECTORS = {'A':'Allied_01', 'B':'Allied_02', 'C':'Allied_03',
+           'X':'German_01', 'Y':'German_02', 'Z':'German_03',
+           'S':'Allied_Home', 'N':'German_Home'}
+ROWS = {MODEL['files']['belleau']:'ABXYSN', STEM:'ABCXYZSN'}
+
+
+def targets(stem):
+    """Eight native files required for the two approved two-layer fields."""
+    if stem not in ROWS:
+        raise ValueError('unreviewed stem')
+    return {f'Data/Art/Maps/{stem}.ted', f'Data/Art/Textures/SRGB/{stem}.tga'} | {
+        f'Data/Art/Maps/{folder}/{stem}_{layer}.{ext}'
+        for ext,folder in [('sob','ServerObjects'),('cpd','Passability'),('gpd','Passability')]
+        for layer in ['ALLIED_CTRL','SHARED']}
+
+
+def territory_rows(stem,root):
+    """Check every saved swatch and bit index, including unused rows."""
+    require(stem in ROWS, 'unknown territory list')
+    expected = ROWS[stem]
+    entries = root.findall('.//Chunk[@Name="TERRAIN_REGION_INSTANCE_CHUNK"]')
+    labels = 'Chunk[@Name="TERRAIN_REGION_INSTANCE_NAME"]'
+    bits = 'MicroChunk[@Name="TERRAIN_REGION_INSTANCE_BITINDEX_MC"]'
+    require(len(entries)==len(root.findall('.//'+labels))==len(root.findall('.//'+bits))==len(expected),
+            'wrong territory count')
+    for i,(key,row) in enumerate(zip(expected,entries),20):
+        names = row.findall(labels+'/*')
+        slots = row.findall('Chunk[@Name="TERRAIN_REGION_INSTANCE_VARIABLES_CHUNK"]/'+bits+'/*')
+        require(len(names)==len(slots)==1 and names[0].tag=='String' and slots[0].tag=='Int32'
+                and names[0].text=='Capturable_Region_'+SECTORS[key] and slots[0].text==str(i),
+                f'unexpected territory {key} at index {i}')
+
+
+def inspect(stem,files):
+    """Read actual editor object lists, not a generated JSON reconstruction."""
+    from tools.maps.skirmish import inspect as roles, parse_sob
+    def pair(layer):
+        """Parse an authenticated layer by its exact native relative path."""
+        key=f'Data/Art/Maps/ServerObjects/{stem}_{layer}.sob'
+        return parse_sob(Path(key),files[key])
+    shared = pair('SHARED')
+    territory_rows(stem,shared[0])
+    return roles(stem,pair('ALLIED_CTRL'),shared)
+
+
+def checkpoint(folder, archive=None):
     """Authenticate W20's eight SHARED field files and four evidence views."""
-    from tools.fields.intake import targets
     files = targets(STEM)
     rows = manifest(folder,1988,PIN,files|{'grid.png','movement.png','vehicle.png','regions.png'},exact=True)
+    if archive is not None:
+        archive.mkdir(mode=0o700)
+        for name in ['manifest.json',*(r['target'] for r in rows)]:
+            copy(folder/name,archive/name,root=archive)
     return {folder/r['target']:r['sha256'] for r in rows if r['target'] in files and not r['target'].endswith('.tga')}
 
 
@@ -232,12 +302,7 @@ def sparse(work, create=False):
     root = work/'checkpoint'
     folder = work/'sparse'
     if create:
-        checkpoint(DROP)
-        root.mkdir(mode=0o700)
-        # Only authenticated paths, never recursive copy or inherited permissions.
-        for path in DROP.rglob('*'):
-            if path.is_file():
-                copy(path,root/path.relative_to(DROP))
+        checkpoint(DROP,archive=root)
     paths = checkpoint(root)
     if create:
         folder.mkdir(mode=0o700)
@@ -278,19 +343,24 @@ def waist_field(work, maps):
     require(len(names) == 7 and names == {p.name for p in maps.iterdir()}, 'wrong field directory')
 
 
-def copy(source, destination):
-    """Duplicate one verified file, never overwrite a previous output."""
+def copy(source, destination, *, root=None):
+    """Create an independent file below a trusted private parent, without following links."""
+    from tools.bellicourt.stage import directory
     private(source,False)
-    folders = []
-    for parent in destination.parents:
-        if parent.exists() or parent.is_symlink():
-            private(parent)
-            break
-        folders.append(parent)
-    for parent in reversed(folders):
-        parent.mkdir(mode=0o700)
-    with os.fdopen(os.open(destination,os.O_WRONLY|os.O_CREAT|os.O_EXCL|os.O_NOFOLLOW,0o600),'wb') as out:
-        out.write(source.read_bytes())
+    base = root if root is not None else destination.parent
+    private(base)
+    inner = destination.parent.relative_to(base)
+    require('..' not in inner.parts and destination.name not in ('','..'), 'invalid copy target')
+    for part in inner.parts:
+        base /= part
+        base.mkdir(mode=0o700,exist_ok=True)
+        private(base)
+    flags = os.O_WRONLY|os.O_CREAT|os.O_EXCL|os.O_NOFOLLOW
+    with directory(base) as dest, directory(source.parent) as src:
+        with os.fdopen(os.open(source.name,os.O_RDONLY|os.O_NOFOLLOW|os.O_NONBLOCK,dir_fd=src),'rb') as inp:
+            require(os.path.samestat(os.fstat(inp.fileno()),source.lstat()),'changed copy source')
+            with os.fdopen(os.open(destination.name,flags,0o600,dir_fd=dest),'wb') as out:
+                out.write(inp.read())
 
 
 # Only the two native passability companions may differ. Pin actual saved
@@ -311,7 +381,7 @@ def sealed(work, create=False):
         dest.mkdir(mode=0o700)
     private(dest)
     for p in (work/'field').iterdir():
-        record = COMPANIONS.get(p.name, (p.stat().st_size, hashlib.sha256(p.read_bytes()).hexdigest()))
+        record = COMPANIONS.get(p.name) or (p.stat().st_size,digest(p))
         verify_file(src/p.name, *record)
         if create:
             copy(src/p.name, dest/p.name)
@@ -331,6 +401,7 @@ def evidence(work, tag):
     from PIL import Image
     from .thermal import START, STOP
     def local(path, folder=False):
+        """Check strict W20 ownership and permissions."""
         private(path,folder,exact=True)
     private(work,exact=True)
     require(re.fullmatch('[a-zA-Z0-9_-]+',tag), 'bad tag')
@@ -348,7 +419,7 @@ def evidence(work, tag):
     require('read-only Data and Custom_Maps, cpu0 nice19 lp1' in lines and
           'closing private session None' in lines, 'incomplete session')
     temps = [int(line.split()[2]) for line in lines if line.startswith('Tctl ')]
-    require(0<min(temps) and temps[0]<START and max(temps)<STOP, 'unsafe Tctl')
+    require(temps and 0<min(temps) and temps[0]<START and max(temps)<STOP, 'unsafe Tctl')
     commands = [line.split(' ',1) for line in lines if re.match(r'^\d+\.\d+ ',line)]
     require([line for t,line in commands]==steps.splitlines(), 'driver trace mismatch')
     screen = display(steps)
@@ -371,18 +442,15 @@ def evidence(work, tag):
                     samples=len(temps), manifest=PIN, hashes={p.name:digest(p) for p in sorted(run.iterdir()) if p.is_file()})
 
 
-def heights(work, png):
+def heights(work, raster, design):
     """Check each saved anchor, attachment and height versus design and export."""
-    from tools.bourlon2.terrain import check as geometry
-    from tools.fields import intake, relief
-    ground,actual,pixel,errors = relief.transfer(STEM,png)
+    from tools.maps.skirmish import parse_sob
+    ground,actual,pixel,errors = raster
     files = {str(p.relative_to(work/'checkpoint')):p.read_bytes()
              for p in (work/'checkpoint/Data').rglob('*.sob')}
-    report = intake.inspect(STEM,files)
+    report = inspect(STEM,files)
     require(not report['review'],'role review required')
-    from tools.maps.skirmish import parse_sob
-    design,_ = geometry('saddles')
-    targets = {r['role']:r['xy'] for r in design.values() if r['role']!='survey anchor only; do not place'}
+    anchors = {r['role']:r['xy'] for r in design.values() if r['role']!='survey anchor only; do not place'}
     table=[]
     for name,data in sorted(files.items()):
         rows = parse_sob(Path(name),data)[1]['objects']
@@ -391,7 +459,7 @@ def heights(work, png):
         for row in rows:
             x,y,z = row['xyz']
             if row['type']!='SPAWNER':
-                require((x,y)==tuple(targets.pop(row['name'])), 'anchor moved '+row['name'])
+                require((x,y)==tuple(anchors.pop(row['name'])), 'anchor moved '+row['name'])
                 if row['parent']:
                     require(by_id[row['parent']]['xyz'][:2]==[x+75,y+75],'flag drift')
             c,r = pixel(x,y)
@@ -400,19 +468,19 @@ def heights(work, png):
             require(dz<.02,'saved height drift '+row['name'])
             table.append(dict(id=row['id'],name=row['name'],xyz=row['xyz'],pixel=[c,r],
                               object_error=dz,export_error=float(abs(z-actual[r,c]))))
-    require(not targets and len(table)==30,'incomplete placements')
+    require(not anchors and len(table)==30,'incomplete placements')
     return dict(pixel_count=ground.size,byte_mae=errors[0],byte_max=errors[1],
                 object_max=max(row['object_error'] for row in table),
                 export_object_max=max(row['export_error'] for row in table),objects=table)
 
 
-def bank(work, tag):
+def bank(work, tag, transfer, design):
     """Bank verified W20 evidence once, never replace the original export."""
     run,record = evidence(work,tag)
     source = run/'out.png'
     private(source,False,exact=True)
     raw = source.read_bytes()
-    record.update(heights(work,raw))
+    record.update(heights(work,transfer(STEM,raw),design))
     record.update(run=str(run),bytes=len(raw))
     out = work/'height'
     out.mkdir(mode=0o700)
@@ -550,6 +618,7 @@ def readback(work, field, tag, step, *, verify_images=False):
     private(work)
     private(run)
     def file(name):
+        """Require an independent file under this run."""
         path = run/name
         private(path,False)
         return path

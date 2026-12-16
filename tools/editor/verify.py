@@ -10,7 +10,7 @@ import heapq
 import json
 import math
 from pathlib import Path
-from tools.twwf.mapio import DOCS, readback
+from tools.twwf.mapio import DOCS, readback, require
 from tools.twwf.screen import travel as overview
 import xml.etree.ElementTree as ET
 
@@ -23,11 +23,6 @@ from maps.quentin import field
 WORK = ROOT/'work'
 MAPS = WORK/DOCS
 NAME = 'V2_QC_PORTAL'
-
-
-def require(condition, message):
-    if not condition:
-        raise ValueError(message)
 
 
 def distances(edges, sources, omitted=None):
