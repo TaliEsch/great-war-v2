@@ -23,6 +23,29 @@
 
 **Trial 22 Dec 2026 evening · freeze 29 Dec evening · integration, play tests, fixes and guide 30–31 Dec · final 1 Jan 2027.** Keep all eight and the maps in scope. Both handoffs exclude unverified features. A skirmish does not verify a campaign feature. No private-copy retries or direct owner access. Use only an operator permitted by the current binding instructions. At risk: precise physical damage replay, permanent point control and the cross-battle state bridge. No full railway simulator or per-unit XP system forecast.
 
+## 16 Dec 09:30 UTC · W25 first dilemma · pre-merge review
+
+- #12 `3cffb5b` against `20558bc` (combined `e125519`): one isolated rule and data table, no registration or writes. Uses `Core`, `Store`, `Hooks.start` and shared Lua harness. Fixture replaces only its own event sink. Checked proposed XML/20 matching labels, fresh balances and callback correlation. No consumption of the ambiguous index. `tools/check`: 11 folders, 191→192 files, 140 Python / 15,485 lines, 0 duplicates both, 12→14 Lua, 48 shared + four smoke controls. `work/check12.VBA7ba/{base,combined}`. Await independent review.
+- Synthetic only: at 800 Supply and 2,000 Resources the 200-Supply option loses November relief eligibility; spending Resources instead preserves it. Other bills can reverse the relationship. Eight private pool snapshots show potential collisions, not a safe delivery slot. Hold remaining chains until the first path can be delivered safely. Add the standalone fixture to CI after merge. No live effect, reload or gameplay proof.
+- Claude operator handoff: [play card](docs/tests/day2-play.md) at `20558bc`. Judge redacted, ordered frames from the actual tagged ZIP. A hidden counter is not a failure or a measured score.
+
+## 16 Dec 09:15 UTC · contract review and daily evidence correction
+
+- `v2-day2` **does not ship the bonus**. The ZIP's `V2_Fields.xml` selects `V2_WAIST_00.lua`, which requires `FAR_20x22_MAP_03`; neither `V2_BELLEAU.lua` nor `V2_Field.lua` is in the archive. Verify stock counter changes on Waist, not the preview timer. No new launch or live result.
+- #11 `b67d2e0` vs `a953711` (proposed `53fc641`): lead checked all 14 contract folders, three sections and 90 link targets. Documentation only, no new imports, runtime or packaged assets. `tools/check` unchanged: 11 folders, 191 files, 140 Python / 15,485 lines, 0 duplicates, 12 Lua, 48 shared and four smoke controls. `work/check11.8ULIFB/{base,combined}`. Corrected both lead-owned gaps (two-view CLI and host service stop) in `54e4def`. Gemini approved with no findings. CI confirmed by `pr-merge`; squashed as `0ae3502`, W34 worktree retired. Use this squash as the [22 Dec drift baseline](workers/W34-report.md#lead-drift-check--22-and-29-dec).
+
+## 16 Dec 09:12 UTC · Belleau Waist · requested 20-minute play check — NOT RUN
+
+- Target: tagged `work/daily-c1rnxrc7/V2-daily-331ec90f99d5.zip`, enable V2, enter skirmish and capture the bonus objective changing in play. **Launch gate not met, not a gameplay failure.** No process started, no exit code, no screenshot, no desktop input. Objective unverified.
+- Exact stop: `real-game-run:21` invokes `editor-lock --game`, whose lines 10 and 12 run `twwf-userdata-guard.sh snapshot` and `restore` on personal save data. This session cannot touch those saves, even temporarily. The issue is access, not backup reliability. Independent evidence still needed: active V2, selected Waist, live battle and before/after objective counter from the same run.
+
+## 16 Dec 09:10 UTC · thermal re-review and worker retirement
+
+- #10 approved, CI confirmed by `pr-merge`, squashed as `ee00733`. W34 notified. W25 approved for one synthetic 1916 dilemma with a later stockpile condition, not a choice-index inference. Belleau remains first live priority; requested isolated test identity or redacted play evidence. No game verification claimed.
+
+- #10 `e1d6934` vs `745de9d` (combined tree `832ec37`): reviewed both controls and contract. Gemini confirmed both low findings fixed; no debt. `tools/check`: 11 folders, 189→191 files, 140 Python, 15,469→15,485 lines, symilar 0→0, 12 Lua; 47→48 shared tests plus four smoke controls. Private comparison `work/recheck92.E0pDEU/{base,combined}`. No live run.
+- W21–23 unmerged and W33 squashed: removed four idle worktrees with the owner helper; retained tips and reports. Ignored private material moved before recursive chmod/removal (W21 includes shared hardlinks) to `work/retired-16dec/{W21-east_home,W22-waist_play,W33-offline}`. No W23 scratch. W25/W34 active.
+
 ## 16 Dec 09:05 UTC · HEAT 92 ONLY supersedes the earlier thresholds
 
 - Owner: **CPU Tctl ≥92°C refuses start or stops the run**, game and editor alike. No lower admission gate. Missing/invalid sensor readings remain failures. No editor runs pending policy integration. No game launches or personal data access.

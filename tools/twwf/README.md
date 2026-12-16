@@ -1,0 +1,28 @@
+# Shared V2 tools · offline and private editor
+
+## Interface
+- Import `tools.twwf` modules from the checkout root. Example: `mapio.recipe('bourlon/height')` returns a validated Job, not a launch.
+- `mapio.py` reads `maps/editor.json`, pins steps and handoffs, prepares overlays and checks reopened evidence.
+- `isolate.main(tag, name, version=None)` is internal to `tools/editor/launch`; the wrapper owns the editor slot.
+- `drive.validate(text, mode)` checks editor commands. Only the isolated driver executes them.
+- `thermal.sensor()` locates CPU Tctl. `read(path)` raises on refusal; `allowed(mC)` checks a sample in millidegrees.
+- `screen.py` measures masks and alignment; `python3 -B -m tools.twwf.screen --root DIR baseline/view candidate/view` compares the second view with the first.
+- `sim.probe(model, case, radius)` scores paired routes for a `Scenario`; the model supplies the solver.
+- `package.archive_check(files, out, basename, validate)` seals a private ZIP and returns a relative path and digest.
+- `game.install(pin)` checks that ZIP and returns a new, uninitialized scratch prefix. See `tools/daily.py`.
+
+## Invariants
+- One cutoff: refuse or stop at Tctl ≥92°C. Require a valid positive reading. No separate cooldown threshold.
+- Host admission, namespace watchdog, sparse evidence and legacy smoke guard share `thermal.py`.
+- Fail closed on lost sensors. An editor abort exits the driver; the namespace reaps its children.
+- Require a private physical work directory, slot and prefix lock, reviewed binaries, and read-only Data.
+- A field recipe is data, not an arbitrary script path. Keep handoffs immutable and use fresh run tags.
+- `Scenario` requires two ordered objective pairs. Route scores and masks are not game results.
+- Seal only reviewed members; never install over another tree. No Steam, personal profile or real-game operations.
+
+## Side effects
+- Before editor launch, `isolate.inkling` can stop an active `llama.service` in user and system managers. It does not restart it.
+- The editor wrapper starts isolated processes and writes private working files, traces and images.
+- `thermal.safe(path)` prints samples; `monitor` terminates the editor driver on refusal.
+- Map staging, simulator exports and packaging write selected private outputs, never tracked game files.
+- `tools/check` exercises [offline controls](tests/README.md). See [architecture](../../ARCHITECTURE.md).

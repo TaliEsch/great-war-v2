@@ -1,0 +1,31 @@
+# Field inputs and editor registry
+
+## Interface
+- [editor.json](editor.json) is read at import by [tools.twwf.mapio](../tools/twwf/mapio.py).
+  `configuration(doc)` checks the registry and returns it as `MODEL`.
+- Example from the repo root: `from tools.twwf import mapio, drive`;
+  `job = mapio.recipe('bourlon/height')`; `drive.validate(job.steps, job.mode)` returns action lines.
+- `recipe(name, version=None)` returns a Job with field, mode, steps, options and version.
+  Use `field/step`; the legacy `tools/editor/STEP.steps` spelling aliases `quentin/STEP`.
+  Version selects an allowed overlay, not a map revision.
+- [Belleau](belleau/README.md) and [St Quentin](quentin/README.md) own separate designs.
+  [Cambrai relief](cambrai/README.md) combines with the [Bourlon baseline](bourlon/README.md)
+  to model [variants](bourlon2/README.md). A design is not a native field or a registration.
+
+## Invariants
+- World size is 27320 × 33520. [screen.py](../tools/twwf/screen.py) uses calibrated panel crops,
+  camera, palette and stroke controls; the display is 1600 × 1050 or 1600 × 1600 (`tall` first).
+- Keep `files`, sector labels, handoff rows, modes and pins in sync with reviewed inputs.
+  Only registry entries authorize actions; `recipe_path` can also read historical evidence.
+- Unknown recipes, incompatible overlays and changed step hashes fail before execution.
+  Validate the entire action list, including its single final `end`, before starting the editor.
+- Change the affected contract with any interface or behaviour change. See [architecture](../ARCHITECTURE.md)
+  and [recipe and isolation controls](../tools/twwf/tests/test_isolate.py).
+
+## Side effects
+- Registry lookup reads local data; it neither prepares a prefix nor executes a step.
+- Only assigned editor work uses `tools/editor/launch TAG field/step [version]` under a heavy claim.
+  The wrapper takes the editor slot; use an independent private prefix and read-only game Data.
+  Host preflight can stop an active `llama.service`; resolving a recipe never calls it.
+- Require `0 < CPU Tctl < 92°C` both at admission and throughout the run ([policy](../docs/SANITY.md)).
+  Keep traces, exports and native layers private. Editor evidence does not establish gameplay.

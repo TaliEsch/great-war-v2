@@ -433,10 +433,22 @@ def display(steps):
     return width,tall if steps.startswith('tall\n') else short
 
 
+def temperatures(lines):
+    """Reject an absent, malformed or unsafe sample in the editor console trace."""
+    from .thermal import allowed
+    samples = []
+    for line in lines:
+        if line.split(maxsplit=1)[:1] == ['Tctl']:
+            sample = re.fullmatch(r'Tctl [0-9]+(?:\.[0-9]+)? ([0-9]+)', line)
+            require(sample, 'invalid Tctl sample')
+            samples.append(int(sample[1]))
+    require(samples and all(map(allowed, samples)), 'unsafe Tctl')
+    return samples
+
+
 def evidence(work, tag):
     """Reconcile a sparse height run against its exact steps, views and inputs."""
     from PIL import Image
-    from .thermal import START, STOP
     def local(path, folder=False):
         """Check strict W20 ownership and permissions."""
         private(path,folder,exact=True)
@@ -455,8 +467,7 @@ def evidence(work, tag):
     lines = (run/'console').read_text(errors='replace').splitlines()
     require('read-only Data and Custom_Maps, cpu0 nice19 lp1' in lines and
           'closing private session None' in lines, 'incomplete session')
-    temps = [int(line.split()[2]) for line in lines if line.startswith('Tctl ')]
-    require(temps and 0<min(temps) and temps[0]<START and max(temps)<STOP, 'unsafe Tctl')
+    temps = temperatures(lines)
     commands = [line.split(' ',1) for line in lines if re.match(r'^\d+\.\d+ ',line)]
     require([line for t,line in commands]==steps.splitlines(), 'driver trace mismatch')
     screen = display(steps)
