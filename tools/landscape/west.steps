@@ -1,0 +1,52 @@
+tall
+wait 24
+snap startup
+click 22 37
+wait 2
+dialog 83 83 Open
+wait 2
+expect open Open
+type V2_BELLICOURT_00.ted
+key Return
+wait 24
+expect terrain V2_BELLICOURT_00.ted - <no server object file>
+click 789 62
+wait 10
+move 1067 830
+key ctrl+d
+wait 2
+wheel 60 5
+wait 10
+snap approach
+click 1067 828
+wait 3
+pan 1067 828 858 1194
+wait 7
+snap shifted
+key space
+wait 8
+move 1067 828
+wait 4
+move 1470 1290
+wait 6
+snap approachLow
+click 855 61
+wait 10
+move 306 450
+wait 8
+snap still
+move 1067 828
+wait 2
+wheel 1 4
+wait 4
+move 306 450
+wait 6
+snap near
+move 1067 828
+wait 2
+wheel 1 4
+wait 5
+move 306 450
+wait 9
+snap closer
+end

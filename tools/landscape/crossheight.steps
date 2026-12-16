@@ -1,0 +1,23 @@
+wait 24
+click 22 37
+wait 1
+dialog 83 83 Open
+wait 2
+expect open Open
+type V2_BELLICOURT_00.ted
+key Return
+wait 23
+expect terrain V2_BELLICOURT_00.ted - <no server object file>
+click 697 62
+wait 23
+click 517 989
+wait 3
+snap heights
+dialog 307 995 Save As
+wait 2
+expect export Save As
+type Z:\evidence\out.png
+key Return
+wait 10
+snap exported
+end

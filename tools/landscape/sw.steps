@@ -1,0 +1,70 @@
+tall
+wait 18
+snap startup
+click 22 37
+wait 2
+dialog 83 83 Open
+wait 2
+expect open Open
+type V2_BELLICOURT_00.ted
+key Return
+wait 20
+expect terrain V2_BELLICOURT_00.ted - <no server object file>
+click 789 62
+wait 10
+move 1067 830
+key ctrl+d
+wait 2
+wheel 38 5
+wait 10
+snap approach
+dialog 140 121 Search Tree
+type P_TREE_BIRCHCLUSTER_00
+wait 2
+snap find
+click 673 624
+wait 1
+click 928 1022
+wait 4
+snap selected
+click 173 285
+wait 5
+click 184 319
+wait 5
+click 152 286
+wait 4
+snap chosen
+prop 905 1048
+wait 5
+snap set
+click 1460 1400
+wait 4
+click 905 1048
+wait 4
+snap confirmed
+click 1067 828
+wait 3
+pan 1067 828 861 1194
+wait 7
+snap shifted
+key space
+wait 9
+move 1067 828
+wait 4
+snap centre
+click 1470 1290
+wait 6
+snap clear
+move 1067 828
+wait 2
+wheel 1 4
+wait 5
+move 1470 1290
+wait 5
+snap close
+click 855 61
+wait 8
+move 240 500
+wait 4
+snap outside
+end

@@ -1,0 +1,43 @@
+tall
+wait 20
+click 22 37
+wait 2
+dialog 83 83 Open
+wait 2
+expect open Open
+type V2_BELLICOURT_00.ted
+key Return
+wait 20
+expect terrain V2_BELLICOURT_00.ted - <no server object file>
+click 789 62
+wait 10
+move 1067 830
+key ctrl+d
+wait 2
+wheel 38 5
+wait 10
+snap approach
+dialog 140 121 Search Tree
+type P_TREE_BIRCHCLUSTER_00
+wait 2
+click 673 624
+wait 1
+click 928 1022
+wait 5
+click 173 285
+wait 5
+click 184 319
+wait 5
+click 152 286
+wait 5
+snap chosen
+tree 1 1311 643
+tree 2 1306 618
+tree 3 894 1052
+tree 4 905 1033
+wait 5
+snap after
+key ctrl+s
+wait 14
+expect saved V2_BELLICOURT_00.ted - <no server object file>
+end
