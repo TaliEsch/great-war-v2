@@ -5,7 +5,7 @@ from tools.twwf.package import manager_frame, manager_jpeg
 def artwork(depth, solo):
     # A north-up diagram of the *skirmish* field, deliberately without owner
     # colours: Faction1 and Faction2 mean different things to either seat.
-    ink, grid, gold = '#172e33', '#295052', '#e9bc75'
+    ink, grid, gold, paper = '#172e33', '#295052', '#e9bc75', '#fff2d8'
     image, pen, caption = manager_frame()
     caption(76, 266, 98, 'Bellicourt', face='Serif', limit=635)
     caption(80, 374, 47, 'Three approaches', limit=590)
