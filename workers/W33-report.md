@@ -1,0 +1,11 @@
+# W33 · w/W33 · offline consolidation, not game verification
+- 1585b86–989664e: one `tools/twwf/{isolate,drive,screen,mapio,sim}.py` set. Against a00cb3d: tools folders 19→11; tools+maps Python 214→139 files, 19,909→15,067 lines (−4,842).
+- `maps/editor.json` pins 43 launch recipes. W9-only steps remain for evidence. Retired forks and Steam prepares; ignored private inputs stay in place.
+- `tools/editor/launch TAG field/recipe [version]` is the sole slot entry; W5 path alias and W19 delegate retained. Requires a pre-provisioned physical private copy; no provisioning or launch here.
+- Before/after: 40 editor tests including process/service and driver refusals; `cross_stage.py --help` matches `-m tools.editor.cross_stage`; fresh import leaves sys.path unchanged.
+- W18 mask, W19 camera/reopen, W9 and field controls: same measured summaries (570 pixels required; strict strip 983/983/983); synthetic negatives, not live frames.
+- 39 shared tests including alternate scenario, links, sparse handoff and seals; 25 maps, 9 woodland, 30 fields and 5 Bourlon controls. Logs `/tmp/opencode/w33/{before,final}`.
+- `python3 -m tools.bourlon2.control final saddles`: all nine withheld JSON files byte-identical to `.private/w33`; mesh 10889/10917/11073/11157; g26 unavailable. No balance claim.
+- W26: `mapio.sparse(work,create=True)` authenticates W20 and copies once. `tools.fields.bourlon_sparse` binds `bank(work,tag)` and `clearances(mask)` to measured inputs/design; W18 views via `-m tools.twwf.screen run/view`.
+- Debt: W2 topology/parser, Bellicourt's safe directory opener and field-specific models remain dependencies, not copied. Shared scorer assumes two pairs. Historical commands in old notes are not current launch guidance.
+- Next: lead `tools/check`, diff and independent review; W34 contracts. Live prefix compatibility, editor reopens, calibration and in-game behavior remain unverified.
