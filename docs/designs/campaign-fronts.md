@@ -45,3 +45,13 @@ The named engagement went beyond the preview. Lead checked these private receipt
 - **K07l, 16:19:21 UTC:** back on the campaign map, **Minor Loss, Verdun » Thionville**. Gold Reserves Spent −15, Global Supply Spent −100, National Will −1 Allies / +1 Central Powers. The four Thionville stars are unchanged. The manual result was **not** the auto-resolution estimate.
 
 The campaign result confirms the direction, return and reported cost. It is stock feedback, **not** a V2 field report. Only a separate next-round message naming the relevant front can establish receipt of a qualifying loss report in this kit. Even that would not show a price effect, repeated-visit behaviour or survival across a saved-game reload.
+
+### P9 · first advance after the battle
+
+Lead checked the corresponding campaign frames in `../play-evidence/P9/` (private master **receipt** build `d3a7334`, not a daily):
+
+- **K07n:** May, Allied/Central Will 579:581, Gold 5,985 and global Supply 1,900. The 100 Supply is the reported cost in K07l, not an additional debit.
+- **K08a–c:** after one End Turn, *Enemy Spy!* at Lille, June *New Turn* (+1,500 Gold), then *Spies Everywhere*. These are stock notices, not the V2 receipt.
+- **K08d:** June map, Will 574:581, Gold 7,485 and global Supply 1,900. Verdun still has the Allied flag; Thionville and Metz have German flags. This is endpoint ownership, not an audit of intermediate signals.
+
+No V2 report was observed. [P8](../tests/startup.md#p8-campaign-control--not-daily-evidence) and P9 both reached June, but only P9 committed this attack. Silence cannot distinguish nonqualifying damage, missing delivery, a rejected event or a failed dialog. Do not repeat this threshold-only experiment. Separate positive evidence of report acquisition from next-turn recall before testing a consequence on a revisit. Neither stock settlement nor an unchanged flag is V2 persistence.
