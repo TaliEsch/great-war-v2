@@ -1,0 +1,22 @@
+# Shared tools · offline controls
+
+## Interface
+- Run `tools/check` at the repository root under a heavy claim. See [setup](../../../ARCHITECTURE.md#check-environment).
+- Focused example: `python3 -B -m unittest tools.twwf.tests.test_thermal` under the same scheduler.
+- `test_thermal.py` exercises admission, monitoring, sparse evidence and lost sensor readings.
+- `test_isolate.py` checks pinned recipes, mounts, links, admission order and coordinator teardown.
+- `test_editor_imports.py` compares legacy script and module CLIs in fresh Python processes.
+- `test_masks.py` and `test_reopen.py` supply synthetic pixels; `test_sim.py` supplies alternate geometry.
+- `test_package.py` and `test_game.py` exercise archive selection, sealing and scratch install.
+
+## Invariants
+- Use synthetic inputs, mocks and tracked sources only. No live game, editor, desktop or personal files.
+- A recorded refusal is not a launch. Test both admission checks and the independent running watchdog.
+- Exercise 91,999 and 92,000 millidegrees explicitly, not values derived from the implementation.
+- Keep negative controls for unknown, lost and malformed inputs. No unconditional test skips.
+- Observer packaging reads committed inputs from HEAD; use a tip containing the tested mod sources.
+
+## Side effects
+- Temporary directories hold fake archives, mounts, logs and scratch prefixes. Tests clean them up.
+- CLI tests spawn local Python interpreters. The separate smoke guard fixture uses short inert child processes.
+- `tools/check` writes private reports under `work/`. No result certifies gameplay or hardware behavior.

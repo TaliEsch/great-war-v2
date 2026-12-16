@@ -24,13 +24,13 @@ Run from the repository root. Public commands are thin entry points; Python impo
 
 | Module | Responsibility and boundary |
 |---|---|
-| `isolate` | Private roots, namespace, lock, process/service checks, thermal guard, timeout and teardown. Uses `thermal.py` (start <74°C, abort ≥85°C or missing). Sole editor launcher for `drive`. No game launch or map logic. |
+| `isolate` | Private roots, namespace, lock, process/service checks, thermal guard, timeout and teardown. Uses `thermal.py` (refuse/abort at ≥92°C or missing). Sole editor launcher for `drive`. No game launch or map logic. |
 | `drive` | Interpret validated editor actions, wait for observed states, emit evidence. `screen` reads images, transforms coordinates and compares masks; never launches or clicks. |
 | `mapio` | Read, validate and write original map inputs and editor outputs. Map dimensions, palettes, steps and geometry are data, not Python branches per field. |
 | `sim` | Consume the map model and explicit inputs, return paired results. Route and experiment *screens* belong here, not in UI `screen`. No launching, packaging or result promotion. |
 | `package` | Combine selected XML, text, Lua and approved field exports into one installable ZIP. No edits to worker inputs, Steam or owner folders. |
 | `art` (optional, after trial) | Shared `tools/twwf/art.py` only if stock scenery is unsuitable. Original decorative meshes via headless Blender → FBX → private 2alo under `isolate`; `package` consumes private exports. No shipped or third-party assets, textures or binaries in git. |
-| `game` | Offline file-install rehearsal only, in a fresh uninitialized private prefix. No play. Authorized real-game runs belong to the external operator in AGENTS, not the editor namespace (start <74°C, game cutoff 92°C). |
+| `game` | Offline file-install rehearsal only, in a fresh uninitialized private prefix. No play. Authorized real-game runs belong to the external operator in AGENTS, not the editor namespace (same 92°C cutoff before and during play). |
 
 Keep tests beside the shared package under `tools/twwf/tests/`. `tools/lua/` contains harness fixtures, not another runtime. `tools/check` is the pre-merge gate. `work/` holds ignored private inputs, environments and output; never a Python dependency or a source of personal data. Shipped mod never imports development tools.
 

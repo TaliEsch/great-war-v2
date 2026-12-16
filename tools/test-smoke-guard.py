@@ -17,19 +17,18 @@ class Probe:
 
 class Guard(unittest.TestCase):
     def test_refuse_without_starting(self):
-        for v in (0, -1, 74000, 89000):
+        for v in (0, -1, 92000, 92001):
             self.assertEqual(guard(Probe(v), ['must-not-start']), 75)
 
-    def test_cold_and_then_hot(self):
-        self.assertEqual(guard(Probe(73999, 84999, 85000), ['sleep', '3']), 75)
+    def test_start_and_then_hot(self):
+        self.assertEqual(guard(Probe(85000, 91999, 92000), ['sleep', '3']), 75)
 
     def test_missing_read(self):
-        with self.assertRaises(ValueError):
-            guard(Probe(61000, ''), ['sleep', '3'])
+        self.assertEqual(guard(Probe(61000, ''), ['sleep', '3']), 75)
 
     def test_keep_status(self):
-        self.assertEqual(guard(Probe(73000), ['false']), 1)
-        self.assertEqual(guard(Probe(73000), ['true']), 0)
+        self.assertEqual(guard(Probe(91999), ['false']), 1)
+        self.assertEqual(guard(Probe(91999), ['true']), 0)
 
 
 if __name__ == '__main__':
