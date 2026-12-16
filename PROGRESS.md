@@ -294,3 +294,7 @@ Owner trial target 21 December evening; deadline 22 December 2026. **Game-verifi
 ### 04:23 GMT · common private field builder
 
 * [Bellicourt ordinary stage still byte-identical](docs/tests/wood-deployment.md#16-december-0423--one-field-at-a-time) after factoring out the writer for the two wood maps. No wood registrations before final SHARED, reopens and review. The isolated optional east Home probe hit **84.25°C**; no paint saved. Parked until cooler and less contention. Keep the existing field for the first game test. No change to the Steam Cloud stop.
+
+### 04:30 GMT · optional objectives on the proposed local layouts
+
+* [20 Waist and 56 Bourlon controlled Lua pairs](docs/tests/wood-deployment.md#16-december-0430--pair-the-assignments-without-registering-them). Both assignments reached the expected display states without changing the ordinary placement, score and outcome traces. This is a rehearsal only. No new registration, no bonus in either first-smoke plan, no game launch and no evidence that the duties fix the balance risks.

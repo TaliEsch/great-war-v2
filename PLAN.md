@@ -70,4 +70,4 @@
 68. [x] Lead: [rebind the ordinary Waist layout to W9](docs/designs/wood-deployment.md#0402--waist-editor-revision); move the B return off the territory seam. Repeat on W19 before staging.
 69. [ ] Lead: [bind complete editor handoffs to reopened relief](docs/designs/wood-deployment.md#0409--reopened-relief-is-part-of-the-smoke-receipt), deployment survey and saved elevations before field checks. Re-evaluate on W18 and W19.
 70. [ ] Lead: [single-field private staging](docs/designs/wood-deployment.md#0418--one-receipt-one-private-smoke-root); preserve the original Bellicourt control exactly. Never register an unreviewed map.
-71. [ ] Lead: [pair D1/D2 with the local skirmish handoff](docs/designs/wood-deployment.md#0426--rehearse-an-existing-duty-on-each-field-never-the-first-smoke) in temporary, unregistered Lua only. No effect on the ordinary private stages.
+71. [x] Lead: [pair D1/D2 with the local skirmish handoff](docs/designs/wood-deployment.md#0426--rehearse-an-existing-duty-on-each-field-never-the-first-smoke) in temporary, unregistered Lua only. No effect on the ordinary private stages.

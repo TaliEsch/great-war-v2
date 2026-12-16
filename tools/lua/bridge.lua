@@ -69,7 +69,7 @@ local function fixture(source,load,field,seat,alliedNorth,seed,control,omit,repl
     local base=field=='V2_BELLEAU' and 'FAR_20X22_MAP_04' or 'FAR_20X22_MAP_05'
     local dated=base..(field=='V2_BELLEAU' and '_1917' or '_1918')
     if probe and probe.base then
-        assert(control and field==probe.base)
+        assert((control or probe.duty) and field==probe.base)
         base,dated=field,field..probe.period
     end
     local start=probe and probe.handoff and probe
@@ -299,7 +299,7 @@ local function fixture(source,load,field,seat,alliedNorth,seed,control,omit,repl
     if start and start.reject then return start.reject(requests,handlers,reads,attempts) end
     assert(requests.LoadGameplayData==(enemy==1 and 'AI.data.ATTACK_ALLIES' or 'AI.data.ATTACK'))
     if start then
-        return start.finish(advance,signals,function() return asked end,reads,rows,ids,attempts,function() return rejections end,scores,outcome)
+        return start.finish(advance,signals,function() return asked end,reads,rows,ids,attempts,function() return rejections end,scores,outcome,visibility,countTrace,clockTrace)
     end
     assert(m.CurrentModeStringCheck=='SKIRMISH' and m.MainTimerValue==900 and m.InstanceName==base)
     assert(reads[#reads]=='INSTANCE_TRENCH_LIST')

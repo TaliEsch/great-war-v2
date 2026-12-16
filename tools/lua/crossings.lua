@@ -63,7 +63,7 @@ local function crossing(reply,fault,expected,collect,load)
         t.ready=true
         if fault=='owner' then refs[station].team=1 end
         if fault=='neutral' then refs[village].team=nil end
-        function t.finish(advance,signals,asked,reads,rows,ids,attempts,rejections,scores,outcome)
+        function t.finish(advance,signals,asked,reads,rows,ids,attempts,rejections,scores,outcome,visibility,countTrace,clockTrace)
             local m=g.MapData
             assert(m.InstanceName==base and m.MainTimerValue==t.seconds and m.CurrentModeStringCheck=='SKIRMISH')
             assert(m.SideAInfo.TeamRef==t.team[seat] and m.SideBInfo.TeamRef==t.team[3-seat])
@@ -79,7 +79,7 @@ local function crossing(reply,fault,expected,collect,load)
             signals.GamePhaseStarted{PhaseName='GAME_PHASE_TACTICAL_PRE_BATTLE'}
             if t.deployed then t.deployed() end
             assert(advance(5)==1 and asked()==1 and #reads==0)
-            assert(rows[ids[1]].value:find('TEXT_'..base,1,true))
+            if not t.duty then assert(rows[ids[1]].value:find('TEXT_'..base,1,true)) end
             local choice=reply=='decline' and '02' or '01'
             signals.ServerTacticalStrategicScriptEvent{ScriptString='HARDCHOICE_GENERIC_USE_TRENCH_TEMPLATE_01_Choice_'..choice..'_Continue'}
             if choice=='02' then assert(#attempts==0 and #reads==0)
@@ -103,10 +103,15 @@ local function crossing(reply,fault,expected,collect,load)
                 for _,p in pairs(refs) do if p.team==t.team[seat] then n=n+1 end end
                 counts(n)
             end
-            for _,name in ipairs(claims) do
-                event(name,'Attacking'); advance(1); assert(g.Is_Timer_Paused(m.MainTimer))
-                event(name,'Captured'); advance(1); assert(g.Is_Timer_Active(m.MainTimer))
-                event(name,'Captured'); advance(1); counts(wood and 3 or seat+1)
+            if t.tape then
+                t.tape(g,event,advance,rows,ids,visibility)
+                counts(3)
+            else
+                for _,name in ipairs(claims) do
+                    event(name,'Attacking'); advance(1); assert(g.Is_Timer_Paused(m.MainTimer))
+                    event(name,'Captured'); advance(1); assert(g.Is_Timer_Active(m.MainTimer))
+                    event(name,'Captured'); advance(1); counts(wood and 3 or seat+1)
+                end
             end
             if t.award then
                 local function decide(choice)
@@ -153,6 +158,7 @@ local function crossing(reply,fault,expected,collect,load)
                 advance(0)
             end
             assert(#outcome==4 and outcome[3]=='win:'..t.team[winner]..':2')
+            if t.compare then t.compare(rows[ids[1]].value,countTrace,clockTrace) end
             if t.result then
                 t.result(asked(),table.concat(reads,'/'),table.concat(attempts,'/'),rejections(),
                          requests.LoadGameplayData,requests.LoadTrenchData,table.concat(outcome,'/'))
@@ -175,6 +181,12 @@ return function(fixture,source,load,seeds,collect)
     local lobby=assert(loadfile("tools/lua/lobby.lua"))()
     lobby(function(reply) return crossing(reply,nil,nil,function() end,load) end,
           function(t,seat,reply) fixture(source,load,base,seat,false,seeds[1],true,nil,reply,t) end)
+    if REHEARSE_DUTY then
+        assert(wood and not SOLO_FIELD)
+        local duty=assert(loadfile('tools/lua/wood_duty.lua'))()
+        duty(function(reply) return crossing(reply,nil,nil,function() end,load) end,
+             function(t,seat,reply) fixture(source,load,base,seat,false,seeds[1],not t.duty,nil,reply,t) end)
+    end
     if OBSERVE_START then
         local verify=assert(loadfile('tools/lua/observe_start.lua'))()
         verify(function(reply) return crossing(reply,nil,nil,function() end,load) end,

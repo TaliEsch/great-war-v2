@@ -101,6 +101,10 @@ assert set(woods).intersection(instances) == ({args.wood} if args.wood else set(
 if wood:
     sys.path.insert(0, str(Path.cwd()))
     from tools.fields.deploy import positions, scripts
+    if args.wood_plan:
+        from tools.fields.rehearse import duty
+        scripts_dir = root/'lua/MapScripts'
+        assert (scripts_dir/(wood+'_trial.lua')).read_bytes() == duty(wood,scripts_dir)
     for path, data in scripts(wood).items():
         assert (root / 'lua' / path).read_bytes() == data
 assert (variant in instances) == (d4 != 'stock')
@@ -230,6 +234,9 @@ vm = c.c_void_p(lib.luaL_newstate())
 if not vm: raise MemoryError()
 try:
     lib.luaL_openlibs(vm)
+    if args.wood_plan:
+        lib.lua_pushboolean(vm, 1)
+        lib.lua_setfield(vm, -10002, b'REHEARSE_DUTY')
     if observe:
         lib.lua_pushboolean(vm, 1)
         lib.lua_setfield(vm, -10002, b'OBSERVE_START')
