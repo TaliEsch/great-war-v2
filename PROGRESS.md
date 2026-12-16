@@ -1,6 +1,6 @@
 # V2 feature ledger · 16 December 2026 · day 2
 
-**0 game-verified. No integrated ZIP installed or launched today.** [Binding rules](docs/SANITY.md) · [campaign hooks and ranking](docs/designs/campaign-v2.md). First target: load Belleau Waist, play into the battle and see a point change the objective count. The solo ZIP, editor views and Lua traces are **not** proof. Confirm private storage before authenticated play. Steam offline; no campaign play. Calibration: **0 real battles**, balance unverified.
+**0 game-verified. No integrated ZIP installed or launched today.** [Binding rules](docs/SANITY.md) · [campaign hooks and ranking](docs/designs/campaign-v2.md). First target: load Belleau Waist, play into the battle and see a point change the objective count. The solo ZIP, editor views and Lua traces are **not** proof. Steam offline. All real runs via `editor-lock --game`; keep the save guard. Stop on Steam/auth errors. Calibration: **0 real battles**, balance unverified.
 
 | Feature | Idea / priority | Built | In-game verified | In today's build |
 |---|---|---|---|---|
@@ -20,11 +20,15 @@
 | Douaumont | Deferred | No map | No | No |
 | Champagne AI | Deferred | No active change | No | No |
 
-**Trial 22 Dec 2026 evening · freeze 29 Dec evening · integration, play tests, fixes and guide 30–31 Dec · final 1 Jan 2027.** Keep all eight and the maps in scope. Both handoffs exclude unverified features. A skirmish does not verify a campaign feature. Campaign play and save/reload trials need separate permission and a clean test environment. At risk: precise physical damage replay, permanent point control and the cross-battle state bridge. No full railway simulator or per-unit XP system forecast.
+**Trial 22 Dec 2026 evening · freeze 29 Dec evening · integration, play tests, fixes and guide 30–31 Dec · final 1 Jan 2027.** Keep all eight and the maps in scope. Both handoffs exclude unverified features. A skirmish does not verify a campaign feature. Claude reports authorization for short private campaigns under `editor-lock --game` (16 Dec GO); OWNER-DECISIONS.md still excludes them. Confirm written scope before campaign testing; skirmishes explicitly authorized. At risk: precise physical damage replay, permanent point control and the cross-battle state bridge. No full railway simulator or per-unit XP system forecast.
 
 ## Maintenance baseline · 16 Dec 07:06 UTC (not game proof)
 
 `tools/check` baseline on master sources with the proposed gate (lead/check-tool, 59d6c1d; review requested, not merged): 19 top-level tool folders, 413 files, 205 Python files, 19,195 Python lines. Pylint symilar: 52 groups, 1,004 duplicate lines (5.23%). Luacheck: 3 mod files, no warnings/errors. 3 core thermal tests. Shared preflight now <74°C and abort ≥85°C or lost sensor. W21 closed without a map change; W22/W23 returned acceptance notes only; no new worker merge. W33 consolidation requested next. No campaign code or additional game launch.
+
+## Merge checks · 16 Dec 07:17 UTC
+
+`lead/check-tool` 59d6c1d Gemini APPROVE. Master 4012727 with proposed gate vs merge contents: identical duplicate reports (1,004 lines, 5.23%), 19 folders / 413 files / 205 Python / 19,195 lines, three mod Lua files and three thermal tests. Only gate and scoped lint config added; no duplicate implementation or gameplay code. Follow up on writable shared check env and sandbox whitelist. W22/23 closed with operator notes only; W33 requested. No live token issued.
 
 ## Historical notes · not feature status
 
