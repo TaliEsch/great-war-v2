@@ -1,4 +1,4 @@
-"""Offline-only V2 preview checks against the private official skirmish example."""
+"""Offline skirmish preview checks and campaign forecast CLI."""
 import csv
 from hashlib import sha256
 from io import BytesIO
@@ -168,3 +168,53 @@ def selector(mod, game, *, crossing=False, solo=False, wood=None, integration=Fa
         assert 'DATA\\ART\\TEXTURES\\SRGB\\' + str(preview).upper() in previews
     assert not wanted and not labels
     print('Skirmish metadata, sample layout, locale columns, terrain and preview names:', len(fields), 'entries')
+
+
+def main(argv=None, *, xml=Path('work/game/ModTools/src/xml')):
+    import argparse
+    from datetime import date
+    from tools.twwf.variant import Visit, forecast
+
+    def number(value):
+        if not value.isascii() or not value.isdecimal():
+            raise ValueError('expected non-negative integer')
+        return int(value)
+
+    parser = argparse.ArgumentParser(description='Offline campaign forecast, not evidence of a load.',
+                                     allow_abbrev=False)
+    parser.add_argument('origin', type=number)
+    parser.add_argument('target', type=number)
+    parser.add_argument('owner', choices=('allied', 'central'), help='attacking origin owner; target opposite')
+    parser.add_argument('month', metavar='YYYY-MM')
+    parser.add_argument('prior', type=number, help='earlier battles on this front')
+    parser.add_argument('--age', type=number, help='observed front age instead of assumed elapsed months')
+    parser.add_argument('--family', help='condition on an oriented base or alias, not a dated leaf')
+    parser.add_argument('--multiplier', type=number, help='add a probe comparison, e.g. 40 for TEST 0.9')
+    args = parser.parse_args(argv)
+    try:
+        month = date.fromisoformat(args.month + '-01')
+        if month.isoformat()[:-3] != args.month:
+            raise ValueError('expected YYYY-MM')
+        visit = Visit(args.origin, args.target, args.owner, month, args.prior, args.age, args.family)
+        result = forecast(xml, visit, args.multiplier)
+    except (ValueError, OSError, ET.ParseError) as error:
+        parser.error(str(error))
+
+    source = 'supplied' if args.age is not None else f'assumed months since {result.start}'
+    print(f'Forecast only: {args.owner} {args.origin}->{args.target} {args.month} '
+          f'N{args.prior} Age{result.age} ({source})')
+    if result.route:
+        print(f'{result.route} markers {result.marker}->{1-result.marker}')
+    elif args.family is None:
+        print('Pooled: assignment and orientation unknown; candidates only')
+    else:
+        print('Pooled: conditional on supplied oriented family')
+    for i, family in enumerate(result.families):
+        print(family)
+        for row in result.rows:
+            y, m, d = row.effective
+            print(f'  {row.mode} x{row.multiplier}: {row.battle_age} -> {y:04}-{m:02}-{d:02} -> {row.instances[i]}')
+
+
+if __name__ == '__main__':
+    main()
