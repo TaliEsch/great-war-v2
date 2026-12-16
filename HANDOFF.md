@@ -15,6 +15,7 @@
 
 ## Worker queue (lead manages; Claude creates/removes worktrees and forwards messages)
 - W21 w/W21 reopened by Claude, retained by lead ~07:02 for 60 min: Bellicourt east Home boundary. Await actual saved change or unverified stop. Session ses_d82714fa8ffe3Iq5JS0uMxxmgs. No unchanged heat retries.
+- Review update: `0701451` lenient report is superseded. Sent W21 revision request: remove east_home fork, copied driver, dead mount and runtime ROLES patch; test any retained input/frame logic. Await revised tip; review diff before requesting `[REVIEW REQUEST] w/W21`. No further launches for this revision.
 - W22 w/W22 1333941 and W23 w/W23 fc56754 idle, acceptance notes only; no token or game. W22 removed standalone fork on request. Neither merged. Sessions ses_d826947afffePhGxFg3Az05cD2 and ses_d8268efdfffeQeOW3az9GLlZeF.
 - W33 w/W33 next, 24 h max, [WORKERS READY] sent; worktree requested, not present at last check. Ensure starts from master incl 3531296. Worker owns editor consolidation; lead owns build/game CLI, checks and Lua core. W24–32 held. Max three workers.
 - Use OpenChamber session.send with worker's absolute directory ../twwf-wt-Wnn, sessionId, returnResult:true. No Claude CLI. Do not poll. Ask Claude only for worktree operations, owner decisions or safety.
@@ -25,7 +26,7 @@
 - Cross-battle signals give counts, not coordinates/final owner. No campaign verification possible on skirmishes alone. Workshop refresh HTTP 429; previous public-page audit in docs/01-modding-map.md. Never subscribe or publish.
 
 ## Next actions in order
-1. Secure W33 slot, forward shared thermal policy, manage W21 cutoff. Direct master commits only for .md-only notes. Work on lead/<topic> branches. Reply [REVIEW REQUEST] <branch> for Gemini APPROVE on each exact tip before git merge --no-ff per AGENTS.md and REVIEW.md; ../reviews/w-W21-0701451.md is a permission error, NOT a review. Require review of actual head; resolve highs. Daily Gemini review of lead commits too.
+1. Secure W33 slot, forward shared thermal policy, manage W21 cutoff. Direct master commits only for .md-only notes. Work on lead/<topic> branches. Reply [REVIEW REQUEST] <branch> for Gemini APPROVE on each exact tip before git merge --no-ff per AGENTS.md and REVIEW.md; no approval for W21 yet. Require review of actual head; resolve highs. Daily Gemini review of lead commits too.
 2. Get the verdict for lead/check-tool (59d6c1d, requested), resolve highs and merge only after exact-tip APPROVE. Run tools/check on master and candidate, compare duplicates and record trend in PROGRESS.md. Review reuse/dead code. W22/23 notes optional; no new helper folders.
 3. Prioritize one daily builder with actual Belleau + Bellicourt; reuse tools/fields/stage.py, tools/field_card.py, tools/editor/cross_stage.py, tools/package.py. Tag exact build v2-day2. Don't count separate archives or editor proof.
 4. Verify isolated storage/launch route, run one short authorized check of Belleau → Bellicourt → Bourlon, capture play, AI, movement and changed objective counter. Update ledger with private evidence. Keep launches few; no worker token issued.
