@@ -27,7 +27,7 @@ Existing private observer: `MapScripts/V2_Campaign.lua` → `V2/Core.lua` → `V
 
 ## Feature boundaries
 
-The [plan](PLAN.md) sets admission. The following describes **where work belongs**, not what the daily already does. Only Deep Front and no-lab research parity occupy slots. No new runtime or per-feature toolchain.
+The [plan](PLAN.md) sets admission. The following describes **where work belongs**, not what the daily already does. Only Deep Front and the shared technology prepayment audit occupy slots. No new runtime or per-feature toolchain.
 
 ### Deep Front
 
@@ -50,7 +50,7 @@ The retired [receipt experiment](docs/OBSERVER.md) only observed strategic repor
 
 Use the same quote, eligibility, affordability and settlement rules for human and AI. Inspect `TGWStrategicAI.lua:2391–2412`: its own conversion amount and local bookkeeping are not proof of a native payment. Core must prevent duplicate spending across upkeep, attacks, depot relief and any later unlock fee. The engine remains the currency authority. Do not layer a Lua charge over a stock charge. Check [campaign recovery and the 100-Supply attack budget](docs/designs/campaign-v2.md#one-campaign-economy) before retaining a change.
 
-**Active feasibility only:** [research conversion](docs/designs/research.md#scale-audit-before-a-build) belongs in validated XML/data selection and matching AI thresholds, not an independent RP wallet. Apply one common integer factor once to RP amounts and costs, including start banks, income and awards; preserve zero, multipliers and percentages. Prove no-lab parity before a +1 scaled lab. A Supply fee needs a real pre-unlock gate, not a notification after the purchase. The offline `preparation` fixture supplies neither ability.
+**Deferred:** [XML-only rescaling fails AI parity](docs/research/scale-parity.md). Future [research conversion](docs/designs/research.md#scale-audit-before-a-build) belongs in validated XML/data selection and matching AI thresholds, not an independent RP wallet. Apply one common integer factor once to RP amounts and costs, including start banks, income and awards; preserve zero, multipliers and percentages. Prove no-lab parity before a +1 scaled lab. **Active audit only:** a Supply fee requires one engine-authoritative atomic pre-unlock gate for both buyers, fresh balances and a confirmed national debit alongside RP. A post-research notification cannot enforce a fee. The offline `preparation` fixture supplies neither ability.
 
 ### Better AI and fair difficulty
 
