@@ -1,0 +1,10 @@
+# P12 · [accelerated return](P12-contract.md) · campaign recorded a May loss · 16 Dec 2026 UTC
+- One offline guarded run, 30-minute limit. Lead confirmed build 17044257; [pinned TEST](P12.md) ZIP digest, revision and 12 internal hashes matched. Private `../play-evidence/P12/`: `runner.log`, `phase.log` (UTC, Tctl, inputs), `state.jsonl`, PNGs and originals.
+- N01a overview discarded; one approved focus recovery → N01b–g intro and disconnected menu 822194. Initial warning unknown. N02a–d all Not Loaded → enabled only TEST → confirmed restart → photosensitivity warning. N02i only `V2_TEST attacker 1` Loaded, TEST tile.
+- N03b–n new Allied Trainee May 1916, notices cleared. N04a–e before orders: Will 580:580, Gold 6,000, Supply 2,000. One default manual save returned to pause; no explicit confirmation seen. No import or Load test.
+- N04f–h German Thionville then French Verdun by name, cards 2/1/5 available, no Units to Move. Pending **Verdun » Thionville**, Allied attacker vs German defender, 1,500 available, cost 100. Manual Engage → N05a–d named May load.
+- N05e–f untouched `DF A R32 N0 Age17` (marker overlaps Age), `FAR_20X25_MAP_02_000_ALLIED_1916`. No readable TEST state row; raw turn, date and local Supply unknown.
+- N06a–e Begin Battle confirmed → loading → **SWEEP!** without tactical input. Live HUD not captured. N07b–d debrief instead showed **Minor Loss**, Allies 500 vs Central 1,000, no casualties or objectives scored.
+- N07h–m campaign Minor Loss, Will 579:581, Gold 6,000, Supply 1,900. German Thionville stayed at four stars, French Verdun 3/4, all three cards locked. Stopped comparison on outcome mismatch: no End Turn, June visit or retry.
+- N10a–e quit without another save, Exit to Desktop 22:19:45. Runner confirmed closure, `DF-1916-05-19-32` capture for the pinned ZIP, TEST removal and guarded restoration (settings retained); returned 0 at 22:20:50.
+- E2 to compare N06e with N07b–m and review export separately from in-game discovery. The June selector prediction remains untested.
