@@ -4,6 +4,7 @@
 - `isolate.main(tag, name, version=None)` is internal to `tools/editor/launch`; the wrapper owns the editor slot. `drive.validate(text, mode)` checks editor commands. Only the isolated driver executes them.
 - `thermal.sensor()` locates CPU Tctl. `read(path)` raises on refusal; `allowed(mC)` checks a sample in millidegrees.
 - `screen.py` measures masks and alignment; `python3 -B -m tools.twwf.screen --root DIR baseline/view candidate/view` compares the second view with the first.
+- [TEST panel](../../docs/tests/panel.md): `python3 -B -m tools.twwf.panel --TEST P12 map M04a` emits one private frame row on stdout, never input or gameplay.
 - `validation` provides `SEATS`, `require`, `number`, `integer`, `label`, `unique`, `one` and `text`; `tools.sim.data` re-exports them.
 - `variant.forecast(xml, visit, multiplier=None)` reads private XML by directory (`str` or `Path`); [CLI](../../docs/tests/selector.md) returns candidates, never proof.
 - `sim.probe(model, case, radius)` scores paired routes for a `Scenario`; the model supplies the solver.
@@ -11,7 +12,7 @@
 - `python3 -B -m tools.finish --TEST attacker --scale 1` uses `package.finish_archive` for separate V2_TEST with A/B state and A-only finish, no install.
 - `package.front_daily(rev,first,second,tile,description)` adds one battle-age scalar and two tactical bindings.
   `package.front_stock(src)` checks the private baseline; `verify_front(files,first,second,rev)` checks registrations, probe blobs and pair.
-- `package.memory_observer(rev,tile,receipt=False)` uses a fixed file list; `verify_memory` checks the full campaign registrations.
+- `package.memory_observer(rev,tile,receipt=False)` checks literal flags independent of spacing; `verify_memory` checks the full campaign registrations.
   `python3 -B -m tools.observer --receipt` opts into one diagnostic dialog, never region writes.
 - `package.rebuild_fragment(rev)` returns offline XML roots by registration kind. Never installed.
 - `game.install(pin)` checks a daily ZIP and returns a new, uninitialized scratch prefix. See `tools/daily.py`.
