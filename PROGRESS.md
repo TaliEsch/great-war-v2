@@ -8,6 +8,7 @@
 
 - **1 · [Deep Front](OWNER-DECISIONS.md#evening-16-dec-2026--deep-front-sliding-battlefield) — flagship persistence.** First gate: one map, two variants, same campaign edge twice; vary selection via prior battle count only. No large map work, outcome logic or defender bonus before proof. If blocked, document the exact limit and native alternative, park the full goal under the [conditional standing approval](OWNER-DECISIONS.md#evening-16-dec-2026--deep-front-sliding-battlefield). No DLL work now. Original clock: `1923be2`, 16 Dec 08:12; reach a real mechanic test by 18 Dec 08:12 at latest. [P10](docs/tests/deep-front.md#p10--daily-09) exercised A, not the return: no June after focus loss. [P11](workers/P11.md) stopped on [confirmed Activities overview](docs/tests/startup.md#p11--activities-overview-confirmed), zero inputs. No retry of the ordinary procedure. Next method: a private [TEST return](docs/tests/fast-return.md) with a forecast and a scripted first finish, only after the capture/foreground issue is resolved. Do not repeat the [retired receipt method](#16-dec-1654-utc--deep-front-replaces-the-receipt-path).
 - **2 · [Better AI research](docs/research/ai-study.md)** (16 Dec 18:15 UTC after cutting the unlock fee). One dedicated researcher; no AI implementation or difficulty change. First requirement: evidence for a testable, legal decision at equal resources.
+- **Revisit the next three during Better AI** when AI purchase thresholds can match. Earlier cuts describe those methods only.
 - **Cut · [Technology prepayment](docs/research/unlock-payment.md).** No supported shared pre-commit check and atomic RP + national Supply payment for both buyers. A completion event cannot refuse a purchase. Keep stock unlocks.
 - **Cut · [XML-only lab scaling](docs/research/scale-parity.md)**: the AI's literal `< 5` RP stop cannot scale via XML. At ×4, 2 becomes 8, admitting a later purchase that was previously skipped. Keep stock RP. No verification credit.
 - **Cut · Frontline upkeep.** [Frontline upkeep cut](docs/designs/upkeep.md): no shared pre-attack quote or confirmed once-only national debit that protects both sides’ last 100 Supply.
@@ -56,6 +57,10 @@
 4. **Fair difficulty (queued after decision tests).** Map menu labels to actual campaign and tactical settings. Remove combat-stat advantages, then compare acceptable challenge levers one at a time with the measured AI held fixed. Recheck both sides, attack affordability and research pace. Do not mask weak decisions with richer settings.
 
 **Throughout:** tag, stage and launch the integrated daily. On 22 Dec give the owner a verified-only progress build unless cancelled, with unverified work listed separately. After feedback, correct failures before broadening scope. A new test or a cut is not ledger growth; record a missed checkpoint rather than relabel work.
+
+## 16 Dec 19:13 UTC · return tooling
+
+- Lead diff and `tools/check` (`work/return-gate.JEQ7cfQV`): `8e20782` → #44 `3125bf4` proposed `5599266`, #43 `c1c3080` proposed `9793401`: 12 folders, 196→199 files each, Python 140/16,199 → 143/16,737 and 141/16,349 respectively, Lua 21→21/22, shared tests 67→76/70, four smoke, zero duplicates throughout. Shared validators replace legacy imports; #44's forward `package.front_stock` reference is confirmed at #43 `c1c3080`, recheck after integration. No game credit.
 
 ## 16 Dec 19:05 UTC · faster return preparation
 
