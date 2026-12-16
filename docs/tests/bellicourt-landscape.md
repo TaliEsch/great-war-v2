@@ -26,3 +26,17 @@ Research copies in P, read-only inputs to human review, never editor mounts: `sh
 `scout2` from cold prefix stopped automatically (85.125°C, 41 s, loading terrain; Wine OLE and prefix diagnostics in console). Changed the workload, **not** the 85°C cutoff: private foreground `systemd-run --user --scope --quiet -p CPUQuota=56% -p CPUQuotaPeriodSec=40ms` between passive admission and editor-lock (inert probe: `cpu.max` 22400 40000), PNG compression level 1, longer settle times. No host setting changed. Source recipes as actually run under P, including any superseded ones.
 
 `env OPENBLAS_NUM_THREADS=1 python3 -B tools/landscape/clearance.py 6000,5300 6350,5290 6460,5600 -7650,7810 -7650,8170 -4860,-5250 -4240,-5580` (0.842 s wall), 11 tests (0.850 s wall incl startup). Two initial discovery errors (other test_watch ahead on sys.path; appended editor path instead, synced to D). Using exact continuous centre segments, **reject centres** of NW and SW: 284 from a survey link and directly on painted lane endpoint, respectively. NE centre 580 from route; target east part of stain instead. Include all 46 designed links + 10 provisional exits + 6 alternative shoulders (`tools/editor/survey.py:37–71`), controls & parents from supplied XML; independent Basic and Depth runs from `tools/editor/cross_stage.py:34–79`. No W2/W1/game inference, no changed costs or mechanics. A tactical recognition test rather than a simulated balance change: ask lead to locate the east return, western lane and deck from approach height without pausing or relying on the overview; compare with undecorated field, reject misleading silhouettes.
+
+## Camera and model calibration (no writes)
+
+Each row is one fresh `tools/landscape/launch TAG RECIPE` against original. `python3 -B tools/landscape/look.py TAG IMAGE ... -b LEFT TOP RIGHT BOTTOM` makes a temporary inspection crop; score original PNGs only. Compare unselected views with `python3 -B tools/landscape/delta.py TAG/IMAGE TAG/IMAGE ...` (count pixels where any channel changed by more than threshold). Editor FPS counter often 0 while updating textures; minor drift expected. Status area `1036,1581–1460,1600`, prop tree `0,233–320,350`, selection/model area `5,707–498,838`.
+
+Tag | recipe | s | °C | result
+---|---|---:|---:|---
+scout3 | scout | 141.78 | 80.375 | Search hit; gizmo/dots alone insufficient
+focus1 | focus | 176.81 | 81.25 | no birch in expanded Map Objects; Space gives play framing
+pan1 | pan | 178.81 | 81.875 | pan sign reversed (SW); `low`→`away` zero pixels >40
+switch1 | switch | 209.07 | 82 | `hover`→`away` zero >40 at cluster; adjacent **single** works: `another` status Decoration, 5066,3123,261; `both` gizmo, `clear` upright thin green tree (crop 631,699–904,971); not a save
+loc1 | loc | 195.10 | 82.375 | selection 04 not 05, pan missed, centre 4,−273, no visible tree
+
+The list scrolls as rows are clicked; verify type in-frame. Focus, render and mouse updates lag; neither starting colour nor model preview proves final appearance. The manual's Object Control pane remained Invalid even with some gizmos. Don't infer persistence from that view either.

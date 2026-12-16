@@ -85,3 +85,22 @@ def inventory(candidate):
         p = folder/Path(row['target']).name
         row.update(source=str(p), bytes=p.stat().st_size, sha256=digest(p))
     return rows
+
+
+def receipt(candidate, views):
+    rows = inventory(candidate)
+    check(len(rows) == 8 and len(set(r['source'] for r in rows)) == 8, 'incomplete map')
+    record = dict(stem=NAME, status='ordinary editor landscape only; no game or balance verification',
+                  MapFileName=NAME+'.ted', PreviewLoadingTextureName=NAME+'.tga',
+                  ServerObjectFileName=NAME+'_ALLIED_CTRL.sob', ArtServerObjectFileName=NAME+'_SHARED.sob',
+                  PassabilityFilePrefix=NAME+'_SHARED', files=rows,
+                  evidence={k:str(v) for k,v in views.items()})
+    path = WORK/(candidate+'.json')
+    if path.exists():
+        private(path)
+        check(json.loads(path.read_text()) == record, 'different handoff already present')
+    else:
+        with path.open('x') as stream:
+            json.dump(record,stream,indent=2)
+            stream.write('\n')
+    print(path, digest(path))

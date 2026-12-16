@@ -32,7 +32,7 @@ def main():
     dest = WORK/'view.png'
     if dest.exists():
         private(dest)
-    with dest.open('wb',opener=lambda path, flags: os.open(path,flags|os.O_NOFOLLOW,0o600)) as out:
+    with open(dest,'wb',opener=lambda path, flags: os.open(path,flags|os.O_NOFOLLOW,0o600)) as out:
         view.quantize(colors=40, dither=Image.Dither.NONE).save(out,format='PNG')
 
 

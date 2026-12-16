@@ -81,8 +81,17 @@ with Path('/steps').open() as f:
             x, y = a
             if not (590 <= int(x) <= 1520 and 186 <= int(y) <= 1440):
                 raise SystemExit('outside terrain')
-            do('mousemove', x, y, 'sleep', '.45', 'keydown', 'Shift_L',
-               'sleep', '.3', 'click', '1', 'sleep', '.35', 'keyup', 'Shift_L')
+            do('mousemove', x, y, 'sleep', '1.2', 'keydown', 'Shift_L',
+               'sleep', '1.2', 'mousedown', '1', 'sleep', '.55', 'mouseup', '1',
+               'sleep', '.8', 'keyup', 'Shift_L')
+        elif op == 'pan':
+            # Manual p6: Alt+right. Endpoints must remain in the viewport.
+            if not tall or len(a) != 4 or not all(590 <= int(x) <= 1520 and 186 <= int(y) <= 1440
+                                                   for x,y in zip(a[::2], a[1::2])):
+                raise SystemExit('bad pan')
+            do('mousemove', *a[:2], 'sleep', '.55', 'keydown', 'Alt_L', 'sleep', '.45',
+               'mousedown', '3', 'sleep', '.6', 'mousemove', *a[2:], 'sleep', '.7',
+               'mouseup', '3', 'sleep', '.5', 'keyup', 'Alt_L')
         elif op == 'move':
             do('mousemove', *a)
         elif op == 'wheel':
