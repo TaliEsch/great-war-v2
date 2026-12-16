@@ -7,7 +7,8 @@
 - `thermal.sensor()` locates CPU Tctl. `read(path)` raises on refusal; `allowed(mC)` checks a sample in millidegrees.
 - `screen.py` measures masks and alignment; `python3 -B -m tools.twwf.screen --root DIR baseline/view candidate/view` compares the second view with the first.
 - `sim.probe(model, case, radius)` scores paired routes for a `Scenario`; the model supplies the solver.
-- `package.archive_check(files, out, basename, validate)` seals a private ZIP and returns a relative path and digest.
+- `package.archive_check(files, out, basename, validate)` seals a normal ZIP; `player_only` excludes TEST code on write and read.
+- `python3 -B -m tools.finish --TEST attacker --scale 1` uses `package.finish_archive` for a separate V2_TEST root, never installed here.
 - `package.front_daily(rev,first,second,tile,description)` adds one battle-age scalar and two tactical bindings.
   `verify_front(files,first,second,rev)` checks the registrations, exact probe blobs and preserved pair.
 - `package.memory_observer(rev,tile,receipt=False)` uses a fixed file list; `verify_memory` checks the full campaign registrations.
@@ -16,10 +17,8 @@
 - `game.install(pin)` checks that ZIP and returns a new, uninitialized scratch prefix. See `tools/daily.py`.
 - `mapio.evidence(work, tag, step=None)` defaults to the height recipe; supply a registered
   local step to check a layer run. `screen.stepped(before, after, stands, colors)` returns
-  solid and full masks from exact half-open strip unions, one calibrated RGB per stand.
-  `screen.strips(stands, inset=0)` yields named action strings from paired viewport
-  rectangles. Positive inset generates a single interior Brush target per stand.
-  Probe two sits below the overlap; author drags split button release into a bounded command.
+  solid/full half-open strip masks with one RGB per stand. `screen.strips(stands, inset=0)` pairs viewport rectangles;
+  positive inset gives one interior Brush target per stand. Probe two is below overlap. Author drags bound button release.
 ## Invariants
 - One cutoff: refuse or stop at Tctl ≥92°C. Require a valid positive reading. No separate cooldown threshold.
 - Host admission, namespace watchdog, sparse evidence and legacy smoke guard share `thermal.py`.

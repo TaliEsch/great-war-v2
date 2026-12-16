@@ -40,8 +40,23 @@ def digest(data):
     return hashlib.sha256(data).hexdigest()
 
 
+def player_only(files):
+    """Reject TEST entry names, bindings and completion primitives on every normal path."""
+    forbidden = (b'v2_test', b'force_team_win', b'force_team_loss', b'client_set_victory_scale', b'kill_object')
+    for name, data in files.items():
+        body = data.replace(b'\0',b'').lower() if name.lower().endswith(('.lua','.xml')) else b''
+        if 'v2_test' in name.casefold() or any(token in body for token in forbidden):
+            raise ValueError('TEST content outside private test package: '+name)
+
+
 def archive_check(files, out, basename, validate):
-    """Seal a single ZIP in a fresh directory beneath WORK after extracted checks."""
+    """Seal a non-TEST archive only; no option here to enable shortcuts."""
+    player_only(files)
+    return _seal(files, out, basename, validate, 'V2')
+
+
+def _seal(files, out, basename, validate, root):
+    """Check a single extracted ZIP before releasing its final filename."""
     safe_names([basename, *files])
     require(Path(basename).name == basename and basename.endswith('.zip'))
     require(WORK in out.parents and out.resolve() == out and out.is_dir() and not any(out.iterdir()))
@@ -61,7 +76,7 @@ def archive_check(files, out, basename, validate):
                 raise ValueError('Archive mismatch: ' + name)
             z.extract(name, out)
     subprocess.run(['sha256sum', '-c', '--quiet', 'SHA256SUMS'], cwd=out, check=True)
-    validate(out / 'V2')
+    validate(out / root)
     if {p.relative_to(out).as_posix():p.read_bytes() for p in out.rglob('*')
             if p != tmp and p.is_file()} != files:
         raise ValueError('Extracted snapshot changed')
@@ -111,7 +126,12 @@ def snapshot(rev, names):
 
 def manifest(files, rev, guide):
     """Give every build the same install layout and exact revision record."""
-    members = payload(files)
+    player_only(files)
+    return _manifest(payload(files), rev, guide)
+
+
+def _manifest(members, rev, guide):
+    """Add the same guide, revision record and checksums to either archive class."""
     members['INSTALL.md'] = git('show', rev+':'+guide)
     members['REVISION.txt'] = (rev+'\n').encode('ascii')
     members['SHA256SUMS'] = checksums(members)
@@ -135,6 +155,7 @@ def original(pin, *, stem=None):
         parts = {n: z.read(n) for n in names if n != 'SHA256SUMS'}
         require(z.read('SHA256SUMS') == checksums(parts))
     files = {n[3:]:v for n,v in parts.items() if n.startswith('V2/')}
+    player_only(files)
     if stem:
         root = ET.fromstring(files[FIELDS])
         require(len(files) == 18 and len(root) == 1 and root[0].get('Name') == stem)
@@ -246,6 +267,14 @@ FRONT_TAGS = {'1916':'A', '1918':'B'}
 FRONT_INPUTS = (FRONT_AGE, FRONT_LEAVES, *(LUA+'MapScripts/V2_Front'+suffix+'.lua' for suffix in ('','A','B')))
 
 
+def _register_front(links):
+    """Register the scalar and leaf overrides in either Deep Front probe."""
+    group = ET.Element('AdditionalGameConstantsXMLFiles')
+    ET.SubElement(group,'Entry').text = Path(FRONT_AGE).name
+    links.find('ModConfig').insert(0,group)
+    ET.SubElement(links.find('ModConfig/AdditionalInstancesXMLFiles'),'Entry').text = Path(FRONT_LEAVES).name
+
+
 def front_daily(rev, first, second, tile, description):
     """Change only battle age and instrument two leaves of one tactical family."""
     files = compose(first, second, tile, description, '9')
@@ -253,10 +282,7 @@ def front_daily(rev, first, second, tile, description):
     extra = snapshot(rev, ['mod/'+key for key in FRONT_INPUTS])
     files.update({key:extra['mod/'+key] for key in FRONT_INPUTS})
     links = ET.fromstring(files[CONFIG])
-    group = ET.Element('AdditionalGameConstantsXMLFiles')
-    ET.SubElement(group,'Entry').text = Path(FRONT_AGE).name
-    links.find('ModConfig').insert(0,group)
-    ET.SubElement(links.find('ModConfig/AdditionalInstancesXMLFiles'),'Entry').text = Path(FRONT_LEAVES).name
+    _register_front(links)
     meta = ET.fromstring(files[META])
     meta.find('ModInfo/ModTypeText').text = GENERAL
     for name,root in ((CONFIG,links),(META,meta)):
@@ -265,11 +291,13 @@ def front_daily(rev, first, second, tile, description):
     return files
 
 
-def verify_front(files, first, second, rev):
-    """Require the isolated count probe, two known script bindings and the intact pair."""
+def _front_controls(files, *, fields):
+    """Match both complete registrations, the multiplier and exact per-leaf script paths."""
     expected = ('<ModConfigs><ModConfig><AdditionalGameConstantsXMLFiles><Entry>V2_FrontAge.xml</Entry>'
                 '</AdditionalGameConstantsXMLFiles><AdditionalInstancesXMLFiles><Entry>V2_Fields.xml</Entry>'
                 '<Entry>V2_FrontLeaves.xml</Entry></AdditionalInstancesXMLFiles></ModConfig></ModConfigs>')
+    if not fields:
+        expected = expected.replace('<Entry>V2_Fields.xml</Entry>', '')
     change = ('<GameConstants><GameConstantsClass><BattleAgeBattleCountMultiplier>40</BattleAgeBattleCountMultiplier>'
               '</GameConstantsClass></GameConstants>')
     leaves = ET.Element('Instances')
@@ -278,6 +306,12 @@ def verify_front(files, first, second, rev):
         ET.SubElement(leaf,'LuaMapScriptName').text = rf'lua\MapScripts\V2_Front{tag}.lua'
     for key,xml in ((CONFIG,expected),(FRONT_AGE,change),(FRONT_LEAVES,ET.tostring(leaves))):
         require(key in files and ET.canonicalize(files[key],strip_text=True)==ET.canonicalize(xml))
+
+
+def verify_front(files, first, second, rev):
+    """Require the isolated count probe, two known script bindings and the intact pair."""
+    player_only(files)
+    _front_controls(files, fields=True)
     manager = ET.fromstring(files[META]).find('ModInfo')
     require(manager.findtext('ModTypeText')==GENERAL and manager.findtext('VersionLow')=='9')
     lines = rows(files)
@@ -417,3 +451,45 @@ def verify_memory(files, *, receipt=False):
     for key,xml in ((CONFIG,links),('Data/XML/V2_Memory.xml',instance),('Data/XML/V2_Campaigns.xml',selection)):
         require(ET.canonicalize(files[key],strip_text=True)==ET.canonicalize(xml))
     require(rows(files)[1:]==[[key,'','']+[text]*20 for key,text in memory_text(receipt).items()])
+
+
+TEST_SCRIPT = 'tools/lua/V2_TESTFinish.lua'
+TEST_GUIDE = 'docs/tests/fast-return.md'
+TEST_ROOT = 'V2_TEST'
+
+
+def finish_files(rev, *, winner, scale):
+    """Compose the entire private TEST payload from pinned blobs, never from a daily ZIP."""
+    require(winner in ('attacker','defender') and type(scale) is int and scale in (1,2))
+    src = snapshot(rev, ['mod/'+key for key in (*FRONT_INPUTS,META)] + [TEST_SCRIPT])
+    helper = src.pop(TEST_SCRIPT)
+    files = {name[4:]:data for name,data in src.items()}
+    player_only(files)
+    links = ET.fromstring('<ModConfigs><ModConfig><AdditionalInstancesXMLFiles/></ModConfig></ModConfigs>')
+    _register_front(links)
+    files[CONFIG] = xml_bytes(links)
+    _front_controls(files, fields=False)
+    files[LUA+'MapScripts/V2_FrontA.lua'] += f"\nrequire('MapScripts.V2_TESTFinish')('{winner}',{scale})\n".encode('ascii')
+    files[LUA+'MapScripts/V2_TESTFinish.lua'] = helper
+    meta = ET.fromstring(files[META])
+    for tag,value in {'Name':f'V2_TEST {winner} {scale}', 'VersionLow':'1', 'ModTypeText':GENERAL,
+                      'Description':'TEST ONLY. Forces first Thionville result. Not for normal play.'}.items():
+        meta.find('ModInfo/'+tag).text = value
+    files[META] = xml_bytes(meta)
+    image, _, caption = manager_frame()
+    caption(80,330,92,'TEST ONLY', '#e9bc75')
+    caption(80,470,56,f'{winner.upper()} WIN   /   SCALE {scale}')
+    caption(80,665,36,'THIONVILLE    /    FIRST BATTLE ONLY')
+    files['TheGreatWar_Mod.jpg'] = manager_jpeg(image)
+    return files
+
+
+def finish_archive(rev, out, *, winner, scale, validate):
+    """Only TEST gate: no caller-supplied payload, basename, root or installation option."""
+    files = finish_files(rev, winner=winner, scale=scale)
+    def check(root):
+        """Validate the extracted TEST kit before its harness runs."""
+        require(readback(root)==files)
+        validate(root)
+    data = _manifest({TEST_ROOT+'/'+k:v for k,v in files.items()}, rev, TEST_GUIDE)
+    return _seal(data,out,f'V2-TEST-{winner}-{scale}-{rev[:12]}.zip',check,TEST_ROOT)
