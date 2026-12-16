@@ -18,24 +18,22 @@ type V2_BELLICOURT_00_SHARED.sob
 key Return
 wait 12
 expect shared V2_BELLICOURT_00.ted - V2_BELLICOURT_00_SHARED.sob
-click 1374 62
-wait 7
-await_rgb 348 708 0 121 121 51
 move 1067 830
 key ctrl+d
 wait 1
 wheel 38 5
-wait 10
+wait 4
+click 1374 62
+wait 7
+await_rgb 348 708 0 121 121 55
 snap before
 click 111 256
-wait 14
+wait 12
 await_rgb 377 255 48 150 250 34
-move 1360 825
-wait 2
-click 1360 825
-wait 9
-paint 1305 776 1450 875 348 696 0 121 121
+move 1305 776
+wait 12
+seam 1305 776 1450 875
 move 550 820
-wait 3
+wait 14
 snap pocket
 end

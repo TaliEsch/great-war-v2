@@ -17,11 +17,11 @@ def read(path, limit):
     raise RuntimeError('temperature unsafe or unavailable')
 
 
-def monitor(path, pause=time.sleep, stop=os._exit):
+def monitor(path, pause=time.sleep, stop=os._exit, cold=False):
     try:
         while True:
             pause(.5)
-            read(path, 85000)
+            read(path, 80000 if cold else 85000)
     finally:
         # Exit the driver itself. Keep bwrap and editor-lock alive until
         # the PID namespace has been torn down, including all Wine children.
@@ -30,6 +30,7 @@ def monitor(path, pause=time.sleep, stop=os._exit):
 
 if __name__ == '__main__':
     path = Path('/temp')
-    read(path, 62000)
-    threading.Thread(target=monitor, args=(path,), daemon=True).start()
+    cold = os.environ.get('COLD_SEAM') == '1'
+    read(path, 58000 if cold else 62000)
+    threading.Thread(target=monitor, args=(path,), kwargs=dict(cold=cold), daemon=True).start()
     runpy.run_path('/drive.py', run_name='__main__')

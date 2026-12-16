@@ -192,23 +192,25 @@ def main(tag, recipe, overlay=None):
                XDG_RUNTIME_DIR='/run/xdg', STEAM_COMPAT_DATA_PATH='/prefix', STEAM_COMPAT_CLIENT_INSTALL_PATH='/steam',
                STEAM_COMPAT_INSTALL_PATH='/game', VK_DRIVER_FILES='/usr/share/vulkan/icd.d/lvp_icd.json',
                __EGL_VENDOR_LIBRARY_FILENAMES='/usr/share/glvnd/egl_vendor.d/50_mesa.json', LIBGL_ALWAYS_SOFTWARE='1', LP_NUM_THREADS=str(min(2,len(os.sched_getaffinity(0)))), DXVK_FRAME_RATE='12', PROTON_USE_WINED3D='1', PROTON_USE_XALIA='0', DXVK_LOG_LEVEL='info', DXVK_LOG_PATH='Z:\\evidence', WINEDEBUG='-all,err+all')
+    if pocket:
+        env['COLD_SEAM'] = '1'
     for key, val in env.items():
         args.extend(['--setenv', key, val])
     guard = runpy.run_path(str(root/'tools/smoke-guard.py'))
     sensor = guard['sensor']()
-    check(guard['safe'](sensor, 62000), 'Tctl too high')
+    check(guard['safe'](sensor, 58000 if pocket else 62000), 'Tctl too high')
     os.sched_setaffinity(0, {0, 1} & os.sched_getaffinity(0))
     if os.nice(0) < 15:
         os.nice(15 - os.nice(0))
     args.extend(['--ro-bind', str(sensor.resolve(strict=True)), '/temp',
                  '--ro-bind', str(root/'tools/editor/watch.py'), '/watch.py',
                  '--chdir', '/game', '/usr/bin/python3', '-I', '/watch.py'])
-    idle(slot)
+    idle(None if pocket else slot)
     inkling(user=True)
     inkling()
-    idle(slot)
+    idle(None if pocket else slot)
     check(locked() == slot, 'lost slot')
-    check(guard['safe'](sensor, 62000), 'Tctl rose during preflight')
+    check(guard['safe'](sensor, 58000 if pocket else 62000), 'Tctl rose during preflight')
     # Timeout inside PID namespace: PID 1 exits with driver; kernel reaps
     # namespace children before the outer bwrap (and then editor-lock) returns.
     with (run/'console').open('w') as out:

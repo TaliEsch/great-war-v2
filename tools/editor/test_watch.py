@@ -31,5 +31,17 @@ class Watch(unittest.TestCase):
             self.assertEqual(sleep.call_count, 2)
 
 
+    def test_cold_seam_rejects_eighty(self):
+        probe, sleep, stop = Mock(), Mock(), Mock()
+        probe.read_text.side_effect = [57999, 58000, 79999, 80000]
+        read(probe, 58000)
+        with self.assertRaises(RuntimeError):
+            read(probe, 58000)
+        with self.assertRaises(RuntimeError):
+            monitor(probe, sleep, stop, cold=True)
+        stop.assert_called_once_with(75)
+        self.assertEqual(sleep.call_count, 2)
+
+
 if __name__ == '__main__':
     unittest.main()
