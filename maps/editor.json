@@ -1,0 +1,310 @@
+{
+  "display": [
+    1600,
+    1050,
+    1600
+  ],
+  "world": [
+    27320,
+    33520
+  ],
+  "movement": [
+    101,
+    369,
+    413,
+    754
+  ],
+  "territory": [
+    104,
+    521,
+    410,
+    898
+  ],
+  "camera": [
+    1067,
+    828,
+    0.03796
+  ],
+  "widths": [
+    945,
+    964,
+    958
+  ],
+  "palette": [
+    [
+      181,
+      230,
+      29
+    ],
+    [
+      179,
+      255,
+      255
+    ],
+    [
+      213,
+      162,
+      213
+    ],
+    [
+      136,
+      0,
+      21
+    ],
+    [
+      94,
+      72,
+      0
+    ],
+    [
+      202,
+      156,
+      0
+    ],
+    [
+      18,
+      92,
+      40
+    ],
+    [
+      0,
+      121,
+      121
+    ]
+  ],
+  "seam": [
+    1305,
+    776,
+    1450,
+    875
+  ],
+  "rectangle": [
+    560,
+    1421,
+    1573,
+    1458
+  ],
+  "controls": {
+    "columns": [
+      668,
+      961,
+      1365
+    ],
+    "rows": [
+      [
+        1360,
+        "g"
+      ],
+      [
+        1410,
+        "b"
+      ],
+      [
+        1439,
+        "g"
+      ],
+      [
+        1460,
+        "m"
+      ]
+    ],
+    "seal": [
+      115,
+      737,
+      399,
+      740
+    ]
+  },
+  "files": {
+    "portal": "V2_QC_PORTAL",
+    "quentin": "V2_BELLICOURT_00",
+    "bourlon": "V2_BOURLON_01",
+    "belleau": "V2_WAIST_00"
+  },
+  "recipes": {
+    "quentin/artcheck": {
+      "mode": "inspection",
+      "sha256": "a3c187af6f32ba6d00e6680394d0e6a119fa4144ce988c1c6c411b5ca55b8d64"
+    },
+    "quentin/banks": {
+      "mode": "field",
+      "sha256": "8dec2a075f427982cc2bde8ed9bda46d21b3ff879b571ea224be123f211be101"
+    },
+    "quentin/claims": {
+      "mode": "field",
+      "sha256": "21bf43daff95e9658e92f75e26eb278094ebe0270c5dfd51235f91281cf09695"
+    },
+    "quentin/control": {
+      "mode": "field",
+      "sha256": "e2e5000ef49a3553e0e82a2cfbecfaab74c7c1232406f498e0ff59dd6da6a572"
+    },
+    "quentin/create": {
+      "mode": "portal",
+      "sha256": "94e401e98c159143823fc8bed79a7044413d3faedc8a40f00fd4a328d759251a",
+      "source": ""
+    },
+    "quentin/crosscheck": {
+      "mode": "crossing",
+      "sha256": "ab25aa0973f50f2dde4a0a5ab4239261b87b29ff33374b50a7904ef9e07ec39a",
+      "visual": true
+    },
+    "quentin/crossground": {
+      "mode": "crossing",
+      "sha256": "6515ab38d38fe7d9a467ec344975bafbfdf1fc5c7f9114cdb43d169542862143",
+      "visual": true
+    },
+    "quentin/crossheight": {
+      "mode": "crossing",
+      "sha256": "3c5dde7a6c23560e433d9f9343175b05d665ea19091c6be847122e1c0848fec2",
+      "visual": true
+    },
+    "quentin/crossing": {
+      "mode": "crossing",
+      "sha256": "806ee45a0bbbe253d1179317c28a9e6e17bdd8131113da204b05156e5c0023d7"
+    },
+    "quentin/dress": {
+      "mode": "visual",
+      "sha256": "e72b41611c2f4008ceae909a53c1df51c4d67c33d6a5d6a32f8d2b8310d359b0",
+      "terrain": "46c23f83e79385a56d23bb57215adbfb6f6f265ac1756d021c37ba3191b56aca",
+      "paint": "504d4b52958582d83055df26bdd66901547cbdb8b10d2a6c1f435fe6d1266f09"
+    },
+    "quentin/finalcheck": {
+      "mode": "field",
+      "sha256": "6515ab38d38fe7d9a467ec344975bafbfdf1fc5c7f9114cdb43d169542862143"
+    },
+    "quentin/first": {
+      "mode": "field",
+      "sha256": "fef90ad388b4eac3ff17499f25c57a962087cc5f53b644d5843a8ea92d762b64"
+    },
+    "quentin/forest": {
+      "mode": "inspection",
+      "sha256": "ddca6bcdcdb78457530f606e381d12fdd15faae31b7314e35d2dc31503b93b2d"
+    },
+    "quentin/generate": {
+      "mode": "portal",
+      "sha256": "7277a6824f126bff45c38308c53fc5eee1e167e70ffe0ce233ac97cf637d124a",
+      "source": "BASE"
+    },
+    "quentin/grid": {
+      "mode": "field",
+      "sha256": "56ec0c765a52cf8293b505fb8434693f84ee62442c19f629d6bb538790e9f99b"
+    },
+    "quentin/grove": {
+      "mode": "visual",
+      "sha256": "53175cda37d3901ad2486e5230af33ef90700fcf99009ee6345d1d4b12e20ca6"
+    },
+    "quentin/heightcheck": {
+      "mode": "field",
+      "sha256": "3c5dde7a6c23560e433d9f9343175b05d665ea19091c6be847122e1c0848fec2"
+    },
+    "quentin/homes": {
+      "mode": "field",
+      "sha256": "520928f43d0fe917805c8fea23e5556ff6466c28450e7501cc2ff9f44e33f849"
+    },
+    "quentin/orchard": {
+      "mode": "visual",
+      "sha256": "7efb2504ab4ad29d641307f28e556df3438906efdae8048377195ff14e0a03ff"
+    },
+    "quentin/palette": {
+      "mode": "visual",
+      "sha256": "9a90383717582c60d5a333a78f85e2e16acb9c1330e6f78d8534438862a4f92e"
+    },
+    "quentin/pocket": {
+      "mode": "pocket",
+      "sha256": "8f557f5ba8c820f83f3f5f467f13348e04ee7af45f69245db83a19afbb199ca2"
+    },
+    "quentin/reopen": {
+      "mode": "portal",
+      "sha256": "43303798b19b7766ac97abccd47a14188ff9fbe2a1411f87391c9e2cce681021",
+      "source": "SHARED"
+    },
+    "quentin/scenery": {
+      "mode": "visual",
+      "sha256": "eefbc4ca54314476bdf6e32ebfc450946810daf97ef1430d8bec59a7446a6dab"
+    },
+    "quentin/seasons": {
+      "mode": "inspection",
+      "sha256": "debe961c65e7a3917e39dc9a67faea0737f318c49c624694615b30ad8a94bf49"
+    },
+    "quentin/second": {
+      "mode": "field",
+      "sha256": "18adbe34be890892e9f75664a6ca9b1014eb5c66e3ae3361af287a0a2d24e8cc"
+    },
+    "quentin/tint": {
+      "mode": "field",
+      "sha256": "e377fb35d0d269b12ce3646822f826f12db6bd017966ffeb18a63cb1d09a7d7d"
+    },
+    "quentin/triangle": {
+      "mode": "inspection",
+      "sha256": "824335ef96bba48a6209309a84ce609e344a9cf8630de098ade98def87f48f39"
+    },
+    "quentin/vertex": {
+      "mode": "inspection",
+      "sha256": "33277883ec471b07b31b2151353babb3eb184263d946d3210cda9e236fb63d2a"
+    },
+    "quentin/woodcheck": {
+      "mode": "forest",
+      "sha256": "57c25da6c82005fe7fdcb9de6d91e27d855b5ac9d680c5f66f7d0d638388f648"
+    },
+    "quentin/woodpair": {
+      "mode": "forest",
+      "sha256": "64c4fdbeda8c322d0e27a6bb98bf9bd0c7d6162d203954cdacc941378c6591c4"
+    },
+    "quentin/zone": {
+      "mode": "field",
+      "sha256": "8d98607c3826ec27923dcc193211e8a221de519be0ba50932ea3f7bf7e183981"
+    },
+    "belleau/finalcheck": {
+      "mode": "sealed",
+      "sha256": "72caab3a3b3265b4fe9e10734a220286a2a4632b013752a429f67b0af518f0a9"
+    },
+    "belleau/grid": {
+      "mode": "sealed",
+      "sha256": "25160b1b450399dc19d0f2bd459e3359bdb9f664e584f51319d71181c1cea29e"
+    },
+    "belleau/heightcheck": {
+      "mode": "sealed",
+      "sha256": "1cdfadcf5d7542218a241ed9b9960f2f89c8cf4052e6162a2e5566c85493ca08"
+    },
+    "belleau/close": {
+      "mode": "sealed",
+      "sha256": "4bf52e9b24f637a3b3ce3524d4fc3fdefdc04716ff4e12ce97c017ff0eb1e55d"
+    },
+    "belleau/corners": {
+      "mode": "sealed",
+      "sha256": "fad8673265224a9f3f7c6b71f6f65f6f65646e58a05c67557c776eea86806f62"
+    },
+    "belleau/detail": {
+      "mode": "sealed",
+      "sha256": "02ee0987f92eccccf29aa64cc9a077974a2ab4a6d54919783079e20ed0febb1b"
+    },
+    "belleau/extend": {
+      "mode": "duplicate",
+      "sha256": "c9e32db48c333622d5b2af5add2e20ebd86d8917d58844482bb2509a111271eb"
+    },
+    "belleau/scout": {
+      "mode": "sealed",
+      "sha256": "4cf192240adec596b9821645927333cb57f3071a77b94a32348a72340b4b951f"
+    },
+    "belleau/south": {
+      "mode": "sealed",
+      "sha256": "b9b8ec268d096c5946b021aee3ee0b096a356edede207a09e72877e070230815"
+    },
+    "belleau/stripe": {
+      "mode": "sealed",
+      "sha256": "5333dd0df070fcfe14c50f6a9a4431d7578487d479f189eaf11c0dbafcd33da3"
+    },
+    "bourlon/height": {
+      "mode": "sparse",
+      "sha256": "6e934f55d2b3cb00e7546c2d0047ce7f452e28a5549d2c8c7a1a500cccecb291"
+    },
+    "quentin/init": {
+      "mode": "init",
+      "sha256": "00f89316034f3ebb30aa0df7c9d35465a844535227639fd77765615f3c44d92c"
+    }
+  },
+  "linked": [
+    "bourlon",
+    "belleau"
+  ]
+}

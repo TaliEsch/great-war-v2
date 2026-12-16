@@ -1,6 +1,0 @@
-#!/bin/bash
-# Run via the heavy-job helper's claim command; see docs/tests/bourlon-editor.md.
-set -euo pipefail
-umask 077
-cd "$(dirname "$(realpath "$0")")/../.."
-exec /home/tali/Tali/AI/GreatWar/editor-lock bash -ec 'sleep 65; exec python3 -I tools/bourlon_editor/isolate.py "$@"' -- "$@"

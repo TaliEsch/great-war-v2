@@ -3,6 +3,7 @@ import os
 import tempfile
 import unittest
 from pathlib import Path
+from tools.twwf.mapio import recipe_path
 from unittest.mock import patch
 
 from tools.editor import scenery
@@ -102,7 +103,7 @@ class Scenery(unittest.TestCase):
     def test_reopen_timing(self):
         from tools.editor.reopen import read_only
         for stem in ('crosscheck', 'crossground', 'crossheight'):
-            path = Path(__file__).with_name(stem+'.steps')
+            path = recipe_path('quentin', stem)
             text = read_only(path)
             self.assertIn('wait 16\nexpect terrain', text)
             if stem != "crosscheck":

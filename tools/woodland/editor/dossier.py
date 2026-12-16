@@ -11,7 +11,8 @@ from .paint import preview
 from .seed import (CTRL, D, MAPS, ROLES, SHARED, TITLE, WORK, lattice, objects,
                    relief, require, screen, zone)
 from tools.editor.bellicourt import prop
-from tools.editor.bundle import patch
+from tools.twwf import screen as readback
+from tools.twwf.screen import MOVE, TERRITORY, panel, patch
 from tools.editor.survey import read_sob
 
 ORDER = ['A','B','X','Y','south','north']
@@ -45,16 +46,7 @@ def inventory(layer, suffix, count):
 
 
 def alignment(path):
-    a = np.asarray(Image.open(path).convert('RGB'), dtype=int)
-    for key, (x, y) in ROLES[CTRL].items():
-        i, j = round(1067+.03796*x), round(828-.03796*y)
-        area = a[j-4:j+5, i-4:i+5]
-        if key.startswith('MARKER_'):
-            m = (area[:,:,2]-area[:,:,0] > 35) & (area[:,:,2] > 135)
-        else:
-            m = (area == [0,122,0]).all(axis=-1)
-        print(i, j, key, m.sum())
-        require(m.sum() >= 2, 'control not visible near '+key)
+    readback.alignment(path,ROLES[CTRL])
 
 
 def files(shared=SHARED):
@@ -81,14 +73,7 @@ def manifest(shared=SHARED):
                 PassabilityFilePrefix=TITLE+'_SHARED', files=records)
 
 
-LEGEND = [(181,230,29), (179,255,255), (213,162,213), (136,0,21), (94,72,0), (202,156,0)]
-MOVE = (101,369,413,754)
-TERRITORY = (104,521,410,898)
-
-
-def panel(path, box):
-    with Image.open(path) as im:
-        return np.asarray(im.convert('RGB').crop(box))
+LEGEND = list(readback.PALETTE[:6])
 
 
 def verify_regions(a, count=6):

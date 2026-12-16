@@ -181,19 +181,26 @@ def layers(name):
     return tuple(np.asarray(im, bool) for im in (wood, plug, town))
 
 
-def check(name):
+def clearances(name, blocked, *, preserve_village=False):
+    """Apply the same design corridors and anchors to planned and measured grids."""
     d = plan(name)
-    wood,_,town = layers(name)
-    require(d['prefix'] == (OLD if name == 'lane' else TITLE), 'prefix')
-    points = layout(dict(d,prefix=OLD), Z, wood|town)
-    require(not ((wood|town)&road_mask()).any(), 'road seam')
+    points = layout(dict(d,prefix=OLD), Z, blocked)
+    require(not ((blocked)&road_mask()).any(), 'road seam')
     seams = [(-2720,-320,-2200,800),(-200,-4400,200,4400),
              (-5640,-3600,-4760,3200),(4200,-3600,5080,3200)]
     if name != 'lane':
         seams.append((1880,-480,2840,680))
-    for rect in seams:
+    for rect in seams + (d['village'] if preserve_village else []):
         (a,b),(c,e) = box(rect)
-        require(not (wood|town)[b:e+1,a:c+1].any(), f'blocked seam {rect}')
+        require(not (blocked)[b:e+1,a:c+1].any(), f'blocked seam {rect}')
+    return points
+
+
+def check(name):
+    d = plan(name)
+    wood,_,town = layers(name)
+    require(d['prefix'] == (OLD if name == 'lane' else TITLE), 'prefix')
+    points = clearances(name, wood|town)
     dz = (HIGH-LOW)/255
     y,x = np.diff(Z.astype(int),axis=0),np.diff(Z.astype(int),axis=1)
     slope = float(np.hypot(x[:-1,:],y[:,:-1]).max()*dz/40)

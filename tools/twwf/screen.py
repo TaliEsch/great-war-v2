@@ -1,0 +1,235 @@
+"""Whole-frame editor overview checks. Coordinates relative to (101,369)."""
+import numpy as np
+from PIL import Image
+
+from .mapio import MODEL, require as need
+
+MOVE = tuple(MODEL['movement'])
+TERRITORY = tuple(MODEL['territory'])
+PALETTE = tuple(map(tuple,MODEL['palette']))
+CAMERA_X, CAMERA_Y, SCALE = MODEL['camera']
+GREEN = (0,255,0)
+BLUE = (0,0,255)
+
+
+def panel(path, box):
+    """Read a fixed editor pane from disk, closing the image immediately."""
+    with Image.open(path) as im:
+        return np.asarray(im.convert('RGB').crop(box))
+
+
+def crop(array, box):
+    """Apply the same half-open PIL coordinates to an in-memory RGB frame."""
+    l,t,r,b = box
+    need(0<=l<r<=array.shape[1] and 0<=t<b<=array.shape[0], 'outside frame')
+    return array[t:b,l:r]
+
+
+def overview(path):
+    with Image.open(path) as im:
+        need(im.mode=='RGB' and im.size==(1600,1600), 'expected private tall RGB')
+        return np.asarray(im.crop(MOVE))
+
+
+def delta(before, after):
+    need(before.shape == after.shape == (385,312,3), 'wrong frame')
+    return (before != after).any(axis=-1)
+
+
+def runs(before, after):
+    """Exploration: print separate non-touching spans and dominant colours."""
+    changed=delta(before,after)
+    print('changed', changed.sum())
+    def spans(mask):
+        p=np.pad(mask,(1,1))
+        return np.flatnonzero(p[1:]!=p[:-1]).reshape(-1,2)
+    for t,b in spans(changed.any(axis=1)):
+        for l,r in spans(changed[t:b].any(axis=0)):
+            region=after[t:b,l:r][changed[t:b,l:r]]
+            colors,ns=np.unique(region,axis=0,return_counts=True)
+            print((int(l),int(t),int(r),int(b)),len(region),'of',(b-t)*(r-l),
+                  [(colors[k].tolist(),int(ns[k])) for k in ns.argsort()[::-1][:5]])
+
+
+def rectangles(before, after, boxes, colors):
+    """Full changed footprint + exact solid cores. No unknown fringe pixels.
+
+    Like tools/editor/forest.py but with fixed calibrated half-open GUI boxes,
+    no slack, including a veto on an isolated cursor mark anywhere in-frame.
+    """
+    changed=delta(before,after)
+    need((before[changed]==GREEN).all(),'not originally clear')
+    full=np.zeros_like(changed)
+    solid=np.zeros_like(changed)
+    for (l,t,r,b),rgb in zip(boxes,colors,strict=True):
+        need(0<l<r<312 and 0<t<b<385 and min(r-l,b-t)>=8,'bad extent')
+        need(not full[t-1:b+1,l-1:r+1].any(),'touching stands')
+        region=after[t:b,l:r]
+        exact=(region==rgb).all(axis=2)
+        need(exact[1:-1,1:-1].all(),'hole in solid core')
+        edge=region[~exact].astype(float)-GREEN
+        direction=np.subtract(rgb,GREEN,dtype=float)
+        need((direction!=0).any(),'clear as paint')
+        weight=(edge @ direction)/(direction @ direction)
+        need(((weight>0)&(weight<1)).all() and
+             (abs(edge-weight[:,None]*direction)<=1).all(),'unexpected edge colour')
+        full[t:b,l:r]=True
+        solid[t:b,l:r]=exact
+    need(np.array_equal(full,changed),'missing or excess change')
+    return solid,full
+
+
+def rim(solid, brush, margin):
+    need(brush.dtype==solid.dtype==bool and brush.shape==solid.shape and
+         margin>0 and brush.any(),'invalid masks')
+    h,w=brush.shape
+    padded=np.pad(solid,margin)
+    for j in range(2*margin+1):
+        for i in range(2*margin+1):
+            need(padded[j:j+h,i:i+w][brush].all(),'insufficient inset')
+
+
+def same_movement(move, saved):
+    delta = (move != saved).any(axis=-1)
+    print('movement delta inc frame', delta.sum(), '/', delta.size)
+    need(not delta[3:-3,3:-3].any(), 'movement changed')
+    for im in (move,saved):
+        need({tuple(rgb) for rgb in im[delta]} <= {(0,0,0),(255,255,255),(188,0,188)}, 'movement in frame')
+    return delta
+
+
+def extension(before, after):
+    # Fixed full-width footprint, not an allowance for arbitrary changes at the edge.
+    expected = before.copy()
+    need((before[369,14:298]==(15,88,71)).all() and (before[370,14:298]==(0,255,0)).all(), 'unexpected lip')
+    need((before[369:371,298]==[[76,57,112],[66,165,66]]).all(), 'unexpected corner')
+    expected[369:371,14:299] = before[368,14:299]
+    need((expected[368:371,14:298]==(18,52,86)).all() and
+         (expected[368:371,298]==(78,34,122)).all(), 'blue reference')
+    print('required delta', (before!=expected).any(2).sum())
+    same_movement(after,expected)
+
+
+def classify(a):
+    r,g,b = a.astype(int).transpose(2,0,1)
+    return (g>r+10)&(g>b+10), (b>g+5)&(b>r+7), (r>g+7)&(b>g+7)
+
+
+def densest(mask, size):
+    s = np.pad(mask.astype(int), ((1,0),(1,0))).cumsum(1).cumsum(0)
+    return (s[size:,size:]+s[:-size,:-size]-s[size:,:-size]-s[:-size,size:]).max()
+
+
+def fit_residual(green, blue):
+    # Measured exception windows for *this* view, not a traversal threshold.
+    # Keep even single outliers outside the reported windows fatal.
+    j,i = np.where(green)
+    x,y = i+536,j+1428
+    known = ((1063<=x)&(x<=1068)&(y<=1433) |
+             (573<=x)&(x<=575)&(1435<=y)&(y<=1437) |
+             (y==1441)&((x==611)|(x==646)|((1066<=x)&(x<=1072))|((1147<=x)&(x<=1149))) |
+             (y==1442)&(1071<=x)&(x<=1072))
+    need(known.all() and len(x)<=43, 'new residual in south')
+    print('strict blue under former strip', *blue[10:13].sum(1))
+    need(blue[10:13].sum(1).min()>=981, 'lost blue at south')
+
+
+def patch(a, x, y, radius=3):
+    h, w = a.shape[:2]
+    width,height = MODEL['world']
+    i, j = round((w-1)/2+x*w/width), round((h-1)/2-y*h/height)
+    return a[j-radius:j+radius+1,i-radius:i+radius+1]
+
+
+def check_grid(top,role,xy,scale):
+    x,y = xy
+    col,row = round(CAMERA_X+scale*x),round(CAMERA_Y-scale*y)
+    area = top[row-4:row+5,col-4:col+5].astype(int)
+    need(area.shape==(9,9,3), 'out of view '+role)
+    if role in ('S','N') or role.startswith('MARKER_'):
+        marked = (area[:,:,2]-area[:,:,0]>35) & (area[:,:,2]>135)
+    else:
+        marked = (area==(0,122,0)).all(axis=-1)
+    need(marked.sum()>=2, 'control not visible near '+role)
+
+
+def alignment(grid, controls, scale=SCALE):
+    """Compare the measured screen projection to the saved control anchors."""
+    with Image.open(grid) as im:
+        top = np.asarray(im.convert('RGB'))
+    for role,xy in controls.items():
+        check_grid(top,role,xy,scale)
+
+
+def silhouette(top):
+    """Measure terrain width independently of the locations of the flags."""
+    band=top[810:850,540:1590,1]>34
+    widths=band.shape[1]-band.argmax(axis=1)-band[:,::-1].argmax(axis=1)
+    need(band.any(axis=1).all() and np.ptp(widths)<=6, 'unstable field silhouette')
+    return float(np.median(widths))
+
+
+def scale(top):
+    """Only accept the reviewed widths of W19's tall reference views."""
+    width=silhouette(top)
+    widths=MODEL['widths']
+    need(width in widths, 'unreviewed Waist silhouette')
+    return SCALE*(width/widths[0])
+
+
+def relative_scale(saved, current):
+    """Fresh reopens: bound camera drift against the independent old grid."""
+    def width(path):
+        with Image.open(path) as im:
+            return silhouette(np.asarray(im.convert('RGB')))
+    old,new = width(saved),width(current)
+    need(.97 < new/old < 1.03, 'unexpected zoom')
+    return SCALE*new/old
+
+
+def matches(image, rgb=None):
+    """5x5 retry gate, not an assertion that a non-green brush is correct."""
+    need(image.size in ((1,1),(5,5)), 'unexpected sample size')
+    threshold = 1 if image.width==1 else 16
+    return sum(n for n,c in image.getcolors() if (c[:3] != GREEN if rgb is None else c[:3] == rgb)) >= threshold
+
+
+def rectangle_view(image):
+    """Check all measured skirt, band, lip and inboard controls before a drag."""
+    controls = MODEL['controls']
+    for x in controls['columns']:
+        for y,channel in controls['rows']:
+            r,g,b = image.getpixel((x,y))[:3]
+            observed = 'b' if b>g+5 and b>r+7 else 'g' if g>max(b,r)+10 else 'm' if min(r,b)>g+7 else '?'
+            need(observed==channel, f'bad view {x},{y}: {observed}')
+
+
+def sealed(image):
+    """Veto partial coverage before saving the disposable copy."""
+    need(all(c[:3]==(18,52,86) for c in image.crop(MODEL['controls']['seal']).getdata()), 'not sealed')
+
+
+def travel(path):
+    """Classify W5 movement only, keeping blended pixels unknown."""
+    # Pass pane coordinates on the fixed Xvfb layout. Colours describe the
+    # rendered overview, NOT decoded movement flags. Keep cursor, blended
+    # boundaries, icons and anything unclassified unknown.
+    a = panel(path,MOVE)
+    r, g, b = a.transpose(2, 0, 1)
+    edge = (r > 100) & (g < 100) & (b > 100)
+    interior = (r < 50) & (g > 200) & (b < 50)
+    need(edge[0].all() and edge[:, 0].all(), 'wrong overview frame')
+    result = np.zeros(edge.shape, dtype='int8')
+    result[interior] = 1
+    result[edge] = -1
+    return result
+
+
+def clearances(mask):
+    """W18 changed movement only: no village, lane, pad or road encroachment."""
+    from tools.bourlon2 import terrain
+    need(mask.shape==(385,312) and mask.dtype==bool, 'wrong movement overview')
+    wood = np.asarray(Image.fromarray(mask).resize(terrain.SIZE, Image.Resampling.NEAREST))
+    points = terrain.clearances('saddles',wood,preserve_village=True)
+    need(points.keys()==terrain.check('saddles')[0].keys(), 'roster')
+    return wood

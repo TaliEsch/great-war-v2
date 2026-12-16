@@ -7,11 +7,14 @@ import argparse
 import hashlib
 import json
 from pathlib import Path
+from tools.twwf.mapio import recipe_path
 import xml.etree.ElementTree as ET
 
 import numpy as np
 from PIL import Image
 
+from tools.twwf import screen as readback
+from tools.twwf.screen import patch
 from tools.editor.verify import WORK, MAPS, field, require, compare, pixels, routes
 from tools.editor.bellicourt import TITLE, CTRL, ROLES, objects, prop
 from tools.editor.survey import read_sob
@@ -61,7 +64,7 @@ def check_objects(layer):
 def screen(tag, step, work=WORK):
     run = work/'runs'/tag
     require(run.resolve().parent == work/'runs', 'not a private run')
-    recipe = Path(__file__).with_name(step+'.steps')
+    recipe = recipe_path('quentin', step)
     expected = recipe.read_bytes()
     if (run/"overlay").exists() and step in ("crosscheck", "crossground", "crossheight"):
         from tools.editor.reopen import read_only
@@ -72,28 +75,13 @@ def screen(tag, step, work=WORK):
 
 
 def alignment(grid, controls=ROLES[CTRL]):
-    a = np.array(Image.open(grid).convert('RGB'), dtype=int)
-    for key, (x, y) in controls.items():
-        i, j = round(1067+.03796*x), round(828-.03796*y)
-        area = a[j-4:j+5, i-4:i+5]
-        if key.startswith('MARKER_'):
-            m = (area[:,:,2]-area[:,:,0] > 35) & (area[:,:,2] > 135)
-        else:
-            m = (area == [0,122,0]).all(axis=-1)
-        require(m.sum() >= 2, 'control not visible near '+key)
-
-
-def patch(a, x, y, radius=3):
-    h, w = a.shape[:2]
-    i, j = round((w-1)/2+x*w/27320), round((h-1)/2-y*h/33520)
-    return a[j-radius:j+radius+1,i-radius:i+radius+1]
+    readback.alignment(grid,controls)
 
 
 def regions(path, roles=ROLES, sectors=SECTORS):
     im = Image.open(path).convert('RGB')
-    a = np.asarray(im.crop((104,521,410,898)))
-    colors = [(181,230,29), (179,255,255), (213,162,213), (136,0,21), (94,72,0),
-              (202,156,0), (18,92,40), (0,121,121)]
+    a = np.asarray(im.crop(readback.TERRITORY))
+    colors = readback.PALETTE
     for i, color in enumerate(colors):
         y = 137+17*i
         swatch = np.asarray(im.crop((27,y-6,40,y+6)))

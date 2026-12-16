@@ -13,10 +13,8 @@ from PIL import Image
 from .deploy import BOURLON, D, PHASES, WAIST, plan, positions, scripts
 from .intake import ROWS, collect, fetch, inspect, require
 
-# W5 fixed-Xvfb method, tools/editor/bundle.py:68–105,138–152. Only these
-# calibrated panes and exact colours. Don't threshold a blended pixel as clear.
-PALETTE = ((181,230,29), (179,255,255), (213,162,213), (136,0,21),
-           (94,72,0), (202,156,0), (18,92,40), (0,121,121))
+from tools.twwf.screen import MOVE, PALETTE, SCALE, TERRITORY, check_grid, crop, patch, scale
+
 REGION = dict(zip(ROWS[BOURLON], PALETTE, strict=True))
 WAIST_REGION = dict(zip(ROWS[WAIST], PALETTE[:6], strict=True))
 ZONE, CLEAR, SKIRT = (18,52,86), (0,255,0), (188,0,188)
@@ -45,28 +43,13 @@ def panes(grid, regions, movement, *, stem):
         y = 137+17*i
         hits=(paint[y-6:y+6,27:40]==c).all(axis=-1).sum()
         require(hits==0 if stem==WAIST and i>=6 else hits>40, 'wrong region legend')
-    moves = travel[369:754,101:413]
+    moves = crop(travel,MOVE)
     border(stem,moves)
-    return top, paint[521:898,104:410], moves
-
-
-def check_grid(top,role,xy,scale):
-    x,y = xy
-    col,row = round(1067+scale*x),round(828-scale*y)
-    area = top[row-4:row+5,col-4:col+5].astype(int)
-    require(area.shape==(9,9,3), 'out of view '+role)
-    if role in ('S','N'):
-        marked = (area[:,:,2]-area[:,:,0]>35) & (area[:,:,2]>135)
-    else:
-        marked = (area==(0,122,0)).all(axis=-1)
-    require(marked.sum()>=2, 'control not visible near '+role)
+    return top, crop(paint,TERRITORY), moves
 
 
 def sample(pane,xy,c,r,what):
-    x,y=xy
-    h,w=pane.shape[:2]
-    i,j=round((w-1)/2+x*w/27320),round((h-1)/2-y*h/33520)
-    square=pane[j-r:j+r+1,i-r:i+r+1]
+    square=patch(pane,*xy,r)
     require(square.shape==(2*r+1,2*r+1,3) and (square==c).all(), f'{what} at {xy}')
 
 
@@ -82,8 +65,7 @@ def approaches(stem):
 
 def placements(stem, anchors, parents, views, *, samples=None):
     top, paint, travel=views
-    from .waist_extension import scale
-    zoom=scale(top) if stem==WAIST else .03796
+    zoom=scale(top) if stem==WAIST else SCALE
     require(stem in ROWS, 'unknown territory layout')
     legend = WAIST_REGION if stem==WAIST else REGION
     for role in 'CZ':
@@ -175,7 +157,7 @@ def sparse_bourlon(raw, regions, moves):
             require(im.format=='PNG' and im.size==(1600,1600) and im.mode=='RGB','wrong view '+tag)
             label = im.crop((100,794,206,817)).tobytes()
             require(hashlib.sha256(label).hexdigest()==digest,'wrong movement label '+tag)
-            require(np.array_equal(moves,np.asarray(im.crop((101,369,413,754)))), 'class mismatch '+tag)
+            require(np.array_equal(moves,np.asarray(im.crop(MOVE))), 'class mismatch '+tag)
     sparse_ground(regions,moves)
 
 

@@ -1,0 +1,447 @@
+"""Reviewed editor inputs, explicit work roots and authenticated field handoffs."""
+from dataclasses import dataclass
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import shutil
+import stat
+
+ROOT = Path(__file__).resolve().parents[2]
+CONFIG = ROOT/'maps/editor.json'
+DOCS = 'prefix/pfx/drive_c/users/steamuser/Documents/Petroglyph/TheGreatWar/Custom_Maps'
+DROP = Path('/tmp/opencode/v2-w20.pdbhaz_0')
+PIN = '47fbfef465fd49b94098e608276e3012d24b06ef8ba5c3c533575add98647d22'
+
+
+def require(ok, message):
+    """Reject unknown input rather than inferring a default from a filename."""
+    if not ok:
+        raise ValueError(message)
+
+
+def numbers(seq, size, upper):
+    """Only nonnegative integer coordinates; no bools or float truncation."""
+    return len(seq)==size and all(type(v) is int and 0<=v<upper for v in seq)
+
+
+def configuration(doc):
+    """Validate the calibrated Xvfb layout and finite bind policies before use."""
+    width,short,tall = doc['display']
+    require(numbers(doc['display'],3,4097) and short<tall and width==tall==1600 and short==1050,
+            'uncalibrated display')
+    require(numbers(doc['world'],2,100000) and doc['world']==[27320,33520], 'world dimensions')
+    for name,shape in [('movement',(312,385)), ('territory',(306,377))]:
+        l,t,r,b = doc[name]
+        require(numbers(doc[name],4,width) and (r-l,b-t)==shape, 'panel')
+    x,y,k = doc['camera']
+    require(numbers([x,y],2,width) and 0<k<.05 and numbers(doc['widths'],3,width)
+            and min(doc['widths'])>900, 'camera')
+    palette = doc['palette']
+    require(all(numbers(c,3,256) for c in palette) and len(set(map(tuple,palette)))==len(palette)==8,
+            'bad territory palette')
+    for name in ('seam','rectangle'):
+        l,t,r,b = doc[name]
+        require(numbers(doc[name],4,width) and 530<l<r and 160<t<b<1500, 'unsafe stroke')
+    controls = doc['controls']
+    l,t,r,b = controls['seal']
+    require(numbers(controls['seal'],4,width) and 101<=l<r<=413 and 369<=t<b<=754 and
+            numbers(controls['columns'],3,width) and len(set(controls['columns']))==3 and
+            len(controls['rows'])==4 and all(numbers([i],1,tall) and c in ('b','g','m')
+                                            for i,c in controls['rows']), 'bad controls')
+    require(all(re.fullmatch('V2_[A-Z0-9_]+',stem) for stem in doc['files'].values()),'map stems')
+    for name,row in doc['recipes'].items():
+        require(re.fullmatch('[a-z]+/[a-z]+',name) and name.split('/')[0] in doc['files'], 'recipe name')
+        require(row['mode'] in {'portal','field','crossing','inspection','visual','pocket','forest',
+                                'sealed','duplicate','sparse','init'}, 'unknown bind policy')
+        require(re.fullmatch('[0-9a-f]{64}',row['sha256']), 'missing recipe pin')
+    return doc
+
+
+MODEL = configuration(json.loads(CONFIG.read_text()))
+STEM = MODEL['files']['bourlon']
+
+
+def digest(path):
+    """SHA-256 of an already authorized, ordinary local file."""
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def recipe_path(field, step):
+    """Historical evidence can reference inactive steps; never execute by path."""
+    require(field in MODEL['files'] and re.fullmatch('[a-z]+',step), 'bad recipe path')
+    path = ROOT/'maps'/field/'editor'/(step+'.steps')
+    require(path.resolve()==path and path.is_file(), 'nonlocal recipe')
+    return path
+
+
+@dataclass(frozen=True)
+class Job:
+    """Reviewed script plus its resource policy, never arbitrary command text."""
+    field: str
+    mode: str
+    steps: str
+    options: dict
+    version: str | None
+
+    @property
+    def linked(self):
+        return self.field in MODEL['linked']
+
+    @property
+    def lead(self):
+        return self.mode in ('crossing','visual','forest','pocket')
+
+    @property
+    def readonly(self):
+        return self.mode in ('sealed','sparse','forest','pocket') or self.version=='visual'
+
+
+def recipe(name, version=None):
+    """Resolve only named, pinned recipes. Keep the documented editor launch alias."""
+    legacy = re.fullmatch(r'tools/editor/([a-z]+)\.steps',name)
+    if legacy:
+        name = 'quentin/'+legacy[1]
+    field = name.split('/')[0]
+    if field in MODEL['linked'] and name==field+'/init':
+        name = 'quentin/init'
+    require(name in MODEL['recipes'], 'unknown editor recipe')
+    owner,step = name.split('/')
+    row = MODEL['recipes'][name]
+    mode = row['mode']
+    require(version is None or version=='sealed' and mode=='sealed' or
+            version=='visual' and (row.get('visual') or mode=='inspection'), 'incorrect overlay')
+    path = recipe_path(owner,step)
+    raw = path.read_bytes()
+    require(hashlib.sha256(raw).hexdigest()==row['sha256'],'recipe drift')
+    text = raw.decode('ascii')
+    if version=='visual' and row.get('visual'):
+        from tools.editor.reopen import read_only
+        text = read_only(path,text)
+    if mode=='inspection':
+        mode = 'visual' if version else 'field'
+    if version=='visual':
+        mode = 'visual'
+    return Job(field,mode,text,row,version)
+
+
+def selections(job, names):
+    """Require the TED, all native sidecars and fresh Save As targets (case-insensitive)."""
+    files = {name.casefold() for name in names}
+    require(len(files)==len(names),'ambiguous file names')
+    def layer(stem):
+        require(all(stem+'.'+ext in files for ext in ('sob','gpd','cpd')), 'missing input layer')
+    portal = MODEL['files']['portal'].lower()
+    if job.mode in ('portal','field'):
+        source = job.options.get('source','SHARED')
+        if not source:
+            require(not any(p.startswith(portal) for p in files), 'keep previous map safe')
+            return
+        require(portal+'.ted' in files, 'missing portal')
+        layer(portal+'_'+source.lower())
+        if source=='BASE':
+            require(not any(p.startswith(portal+'_shared') for p in files), 'already generated')
+        if job.mode=='portal':
+            return
+    stem = MODEL['files'][job.field].lower()
+    require(stem+'.ted' in files, 'missing field')
+    for line in job.steps.lower().splitlines():
+        if line.startswith('type v2_'):
+            target = line[5:]
+            if target==stem+'.ted':
+                continue
+            require(target.startswith(stem+'_'), 'foreign map')
+            if target.endswith('.sob'):
+                layer(target[:-4])
+            else:
+                require(not any(p.startswith(target+'.') for p in files),'keep previous layer')
+
+
+def private(path, folder=True, *, exact=False):
+    """Require a local, owned, non-shared directory or an independent file."""
+    s = path.lstat()
+    kind = stat.S_ISDIR(s.st_mode) if folder else stat.S_ISREG(s.st_mode) and s.st_nlink==1
+    require(kind and s.st_uid==os.getuid() and not s.st_mode & 0o077 and path.resolve()==path, path)
+    if exact:
+        require(stat.S_IMODE(s.st_mode)==(0o700 if folder else 0o600),path)
+
+
+def verify_file(path, size, expected, *, exact=False):
+    """Verify the file type and mode before hashing."""
+    private(path,False,exact=exact)
+    require(path.stat().st_size==size and digest(path)==expected, path)
+
+
+def manifest(base, size, pin, targets=None, *, exact=False):
+    """Shared W19/W20 handoff; authenticate the entire tree including views."""
+    private(base,exact=exact)
+    m = base/'manifest.json'
+    verify_file(m,size,pin,exact=exact)
+    rows = json.loads(m.read_bytes())
+    require(isinstance(rows,list) and all(set(r)=={'target','bytes','sha256'} for r in rows), 'records')
+    names = {r['target'] for r in rows}
+    require(len(names)==len(rows) and (targets is None or names==targets), 'unexpected targets')
+    expected = {m}
+    for row in rows:
+        rel = Path(row['target'])
+        require(rel.parts and not rel.is_absolute() and '..' not in rel.parts and
+                rel.as_posix()==row['target'],'invalid target')
+        p = base
+        for part in rel.parts[:-1]:
+            p /= part
+            private(p,exact=exact)
+            expected.add(p)
+        verify_file(base/rel,row['bytes'],row['sha256'],exact=exact)
+        expected.add(base/rel)
+    require(set(base.rglob('*'))==expected,'unexpected handoff')
+    return rows
+
+
+def checkpoint(folder):
+    """Authenticate W20's eight SHARED field files and four evidence views."""
+    from tools.fields.intake import targets
+    files = targets(STEM)
+    rows = manifest(folder,1988,PIN,files|{'grid.png','movement.png','vehicle.png','regions.png'},exact=True)
+    return {folder/r['target']:r['sha256'] for r in rows if r['target'] in files and not r['target'].endswith('.tga')}
+
+
+def sparse(work, create=False):
+    """Stage a new independent copy only, or reverify a prior W20 overlay."""
+    private(work,exact=True)
+    root = work/'checkpoint'
+    folder = work/'sparse'
+    if create:
+        checkpoint(DROP)
+        shutil.copytree(DROP,root,copy_function=shutil.copyfile)
+    paths = checkpoint(root)
+    if create:
+        folder.mkdir(mode=0o700)
+        for p in paths:
+            with (folder/p.name).open('xb') as out:
+                out.write(p.read_bytes())
+    private(folder,exact=True)
+    require(set(folder.iterdir())=={folder/p.name for p in paths},'unexpected overlay contents')
+    for p,h in paths.items():
+        verify_file(folder/p.name,p.stat().st_size,h,exact=True)
+    return ''.join(f'{h}  {p.name}\n' for p,h in sorted(paths.items()))
+
+
+WAIST_PIN = '0ed55bd47e8d7bbdd113b7bccc35e48b38c67b234dd10126dec4d616add8fe43'
+
+
+def waist_manifest(base):
+    """Authenticate the full W19 field and control images."""
+    return manifest(base,1967,WAIST_PIN)
+
+
+def waist_field(work, maps):
+    """Check field and preview against the original W19 handoff."""
+    preview = work/'inputs'
+    private(work)
+    private(maps)
+    private(preview)
+    names = set()
+    for row in waist_manifest(work/'original'):
+        target = Path(row['target'])
+        if target.parts[0] != 'Data':
+            continue
+        if target.suffix == '.tga':
+            p = preview/target.name
+        else:
+            names.add(target.name)
+            p = maps/target.name
+        verify_file(p, row['bytes'], row['sha256'])
+    require(len(names) == 7 and names == {p.name for p in maps.iterdir()}, 'wrong field directory')
+
+
+def copy(source, destination):
+    """Duplicate one verified file, never overwrite a previous output."""
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    with destination.open('xb') as out:
+        out.write(source.read_bytes())
+
+
+# Only the two native passability companions may differ. Pin actual saved
+# outputs, not guesses about the encoding. Re-authoring requires fresh review.
+COMPANIONS = {
+    'V2_WAIST_00_SHARED.cpd': (72009, 'ca01b7a41839e7738aeb9735d5d37f5342a4b2a44fa0240b46159c67b48a6b1c'),
+    'V2_WAIST_00_SHARED.gpd': (3007093, '4de9af01d10ab6d267687730d1528f48bc422b1173cf8f9d7b413ecfd1294352'),
+}
+
+
+def sealed(work, create=False):
+    """Pin only the reviewed pair of changed W19 companions."""
+    waist_field(work, work/'field')
+    src = work/'runs/extend/copy'
+    dest = work/'sealed'
+    private(src)
+    if create:
+        dest.mkdir(mode=0o700)
+    private(dest)
+    for p in (work/'field').iterdir():
+        record = COMPANIONS.get(p.name, (p.stat().st_size, hashlib.sha256(p.read_bytes()).hexdigest()))
+        verify_file(src/p.name, *record)
+        if create:
+            copy(src/p.name, dest/p.name)
+        verify_file(dest/p.name, *record)
+    require({p.name for p in dest.iterdir()} == {p.name for p in (work/'field').iterdir()}, 'unexpected copy')
+    return dest
+
+
+def display(steps):
+    """Physical Xvfb size, also required of all raw screenshots."""
+    width,short,tall = MODEL['display']
+    return width,tall if steps.startswith('tall\n') else short
+
+
+def evidence(work, tag):
+    """Reconcile a sparse height run against its exact steps, views and inputs."""
+    from PIL import Image
+    from .thermal import START, STOP
+    def local(path, folder=False):
+        private(path,folder,exact=True)
+    private(work,exact=True)
+    require(re.fullmatch('[a-zA-Z0-9_-]+',tag), 'bad tag')
+    run = work/'runs'/tag
+    local(run,True)
+    job = recipe('bourlon/height')
+    variant,steps = job.mode,job.steps
+    before = sparse(work)
+    for name in ('overlay','complete','steps','console'):
+        local(run/name)
+    require((run/'overlay').read_text()==variant+'\n'+before and (run/'complete').read_text()==before,
+          'unconfirmed overlay')
+    require((run/'steps').read_text()==steps, 'recipe mismatch')
+    lines = (run/'console').read_text(errors='replace').splitlines()
+    require('read-only Data and Custom_Maps, cpu0 nice19 lp1' in lines and
+          'closing private session None' in lines, 'incomplete session')
+    temps = [int(line.split()[2]) for line in lines if line.startswith('Tctl ')]
+    require(0<min(temps) and temps[0]<START and max(temps)<STOP, 'unsafe Tctl')
+    commands = [line.split(' ',1) for line in lines if re.match(r'^\d+\.\d+ ',line)]
+    require([line for t,line in commands]==steps.splitlines(), 'driver trace mismatch')
+    screen = display(steps)
+    for _,line in commands:
+        op,*a = line.split()
+        if op not in ('snap','expect'):
+            continue
+        image = run/(a[0]+'.png')
+        tree = image.with_suffix('.txt')
+        local(image)
+        local(tree)
+        title = ' '.join(a[1:]) if op=='expect' else f'{STEM}.ted - {STEM}_SHARED.sob'
+        require('"'+title+('"' if title in ('Open','Save As') else ' Build: 0.204.822194 - DX11 - TerrainEditor"') in tree.read_text(), 'window '+a[0])
+        with Image.open(image) as im:
+            require(im.size==screen and im.mode=='RGB' and im.format=='PNG', 'wrong display')
+            im.verify()
+    for p in run.iterdir():
+        local(p)
+    return run,dict(seconds=float(commands[-1][0]), start_mC=temps[0],peak_mC=max(temps),
+                    samples=len(temps), manifest=PIN, hashes={p.name:digest(p) for p in sorted(run.iterdir()) if p.is_file()})
+
+
+def heights(work, png):
+    """Check each saved anchor, attachment and height versus design and export."""
+    from tools.bourlon2.terrain import check as geometry
+    from tools.fields import intake, relief
+    ground,actual,pixel,errors = relief.transfer(STEM,png)
+    files = {str(p.relative_to(work/'checkpoint')):p.read_bytes()
+             for p in (work/'checkpoint/Data').rglob('*.sob')}
+    report = intake.inspect(STEM,files)
+    require(not report['review'],'role review required')
+    from tools.maps.skirmish import parse_sob
+    design,_ = geometry('saddles')
+    targets = {r['role']:r['xy'] for r in design.values() if r['role']!='survey anchor only; do not place'}
+    table=[]
+    for name,data in sorted(files.items()):
+        rows = parse_sob(Path(name),data)[1]['objects']
+        require(len(rows)==(20 if name.endswith('_SHARED.sob') else 10),'object count')
+        by_id = {row['id']:row for row in rows}
+        for row in rows:
+            x,y,z = row['xyz']
+            if row['type']!='SPAWNER':
+                require((x,y)==tuple(targets.pop(row['name'])), 'anchor moved '+row['name'])
+                if row['parent']:
+                    require(by_id[row['parent']]['xyz'][:2]==[x+75,y+75],'flag drift')
+            c,r = pixel(x,y)
+            require(0<=c<683 and 0<=r<838, 'off grid')
+            dz = float(abs(z-ground[r,c]))
+            require(dz<.02,'saved height drift '+row['name'])
+            table.append(dict(id=row['id'],name=row['name'],xyz=row['xyz'],pixel=[c,r],
+                              object_error=dz,export_error=float(abs(z-actual[r,c]))))
+    require(not targets and len(table)==30,'incomplete placements')
+    return dict(pixel_count=ground.size,byte_mae=errors[0],byte_max=errors[1],
+                object_max=max(row['object_error'] for row in table),
+                export_object_max=max(row['export_error'] for row in table),objects=table)
+
+
+def bank(work, tag):
+    """Bank verified W20 evidence once, never replace the original export."""
+    run,record = evidence(work,tag)
+    source = run/'out.png'
+    private(source,False,exact=True)
+    raw = source.read_bytes()
+    record.update(heights(work,raw))
+    record.update(run=str(run),bytes=len(raw))
+    out = work/'height'
+    out.mkdir(mode=0o700)
+    saved = out/'out.png'
+    saved.write_bytes(raw)
+    require(digest(saved)==record['hashes']['out.png'],'copy changed')
+    proof = out/'proof.json'
+    proof.write_text(json.dumps(record,indent=2)+'\n')
+    for p in (saved,proof):
+        private(p,False,exact=True)
+        p.chmod(0o400)
+        print(p,p.stat().st_size,digest(p))
+    out.chmod(0o500)
+    print({k:v for k,v in record.items() if k not in ('objects','hashes')})
+
+
+def overlay(work, job, run):
+    """Select authenticated readbacks or independent writing copies, never originals."""
+    mode = job.mode
+    extra = []
+    if mode=='sparse':
+        (run/'overlay').write_text(mode+'\n'+sparse(work))
+        source = work/mode
+    elif mode in ('duplicate','sealed'):
+        waist_field(work,work/'field')
+        source = sealed(work) if job.version else work/'field'
+        (run/'source').write_text(job.version or 'field')
+        if mode=='duplicate':
+            dest = run/'copy'
+            dest.mkdir(mode=0o700)
+            for path in source.iterdir():
+                copy(path,dest/path.name)
+            waist_field(work,dest)
+            source = dest
+    elif mode in ('visual','forest','pocket'):
+        source = work/mode
+        private(source)
+        (run/'overlay').write_text(mode+'\n')
+        terrain = source/(MODEL['files'][job.field]+'.ted')
+        private(terrain,False)
+        h = digest(terrain)
+        (run/'terrain.sha256').write_text(h+'\n')
+        if 'paint' in job.options:
+            require(h==job.options['terrain'],'changed terrain')
+            paint = work/'harvest/Harvest.tga'
+            private(paint,False)
+            require(digest(paint)==job.options['paint'],'unreviewed tint')
+            (run/'paint.sha256').write_text(job.options['paint']+'\n')
+            extra = ['--ro-bind',str(paint),'/harvest/Harvest.tga']
+    else:
+        source = work/DOCS
+    return source,extra
+
+
+def confirm(work, run, code):
+    """Recheck the sparse overlay after teardown, mark only a clean return."""
+    after = sparse(work)
+    private(run,exact=True)
+    private(run/'overlay',False,exact=True)
+    require((run/'overlay').read_text()=='sparse\n'+after,'changed overlay')
+    if code==0:
+        with (run/'complete').open('x') as out:
+            out.write(after)

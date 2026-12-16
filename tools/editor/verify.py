@@ -10,6 +10,8 @@ import heapq
 import json
 import math
 from pathlib import Path
+from tools.twwf.mapio import DOCS, recipe_path
+from tools.twwf.screen import travel as overview
 import xml.etree.ElementTree as ET
 
 import numpy as np
@@ -19,7 +21,7 @@ ROOT = Path(__file__).resolve().parents[2]
 from maps.quentin import field
 
 WORK = ROOT/'work'
-MAPS = WORK/'prefix/pfx/drive_c/users/steamuser/Documents/Petroglyph/TheGreatWar/Custom_Maps'
+MAPS = WORK/DOCS
 NAME = 'V2_QC_PORTAL'
 
 
@@ -41,22 +43,6 @@ def distances(edges, sources, omitted=None):
             if w not in best:
                 heapq.heappush(queue, (cost+d, w))
     return best
-
-
-def overview(path):
-    # Pass pane coordinates on the fixed Xvfb layout. Colours describe the
-    # rendered overview, NOT decoded movement flags. Keep cursor, blended
-    # boundaries, icons and anything unclassified unknown.
-    with Image.open(path) as im:
-        a = np.array(im.convert('RGB').crop((101, 369, 413, 754)))
-    r, g, b = a.transpose(2, 0, 1)
-    edge = (r > 100) & (g < 100) & (b > 100)
-    interior = (r < 50) & (g > 200) & (b < 50)
-    require(edge[0].all() and edge[:, 0].all(), 'wrong overview frame')
-    result = np.zeros(edge.shape, dtype='int8')
-    result[interior] = 1
-    result[edge] = -1
-    return result
 
 
 def movement(before, reopened, raster):
@@ -164,7 +150,7 @@ def main():
     for step, tag in vars(args).items():
         here = WORK/'runs'/tag
         require(here.resolve().parent == WORK/'runs', 'not a local run')
-        require((here/'steps').read_bytes() == Path(__file__).with_name(step+'.steps').read_bytes(), 'recipe drift')
+        require((here/'steps').read_bytes() == recipe_path('quentin', step).read_bytes(), 'recipe drift')
         require('closing private session None' in (here/'console').read_text(), 'incomplete run')
         for line in (here/'steps').read_text().splitlines():
             if line.startswith('expect '):

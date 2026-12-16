@@ -1,5 +1,6 @@
 """Waist import gates and unpainted XML inputs. Run with python -B -m."""
 from pathlib import Path
+from tools.twwf.mapio import recipe_path
 import shutil
 import xml.etree.ElementTree as ET
 
@@ -25,7 +26,7 @@ ROLES = {
 def screen(tag, step):
     run = WORK/'runs'/tag
     require(run.resolve().parent == WORK/'runs', 'not local evidence')
-    steps = Path(__file__).with_name(step+'.steps').read_text()
+    steps = recipe_path('belleau', step).read_text()
     require((run/'steps').read_text() == steps, 'recipe drift')
     require('closing private session None' in (run/'console').read_text(), 'unfinished run')
     for line in steps.splitlines():
