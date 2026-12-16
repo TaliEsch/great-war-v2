@@ -13,7 +13,7 @@ return function(source, load, sandbox, restricted)
         end
         return seen,n
     end
-    local function exercise(human, refs, request, drop)
+    local function exercise(human, refs, request, drop, reply)
         local cpu=3-human
         local host=sandbox()
         host.PG_Print=noop
@@ -36,7 +36,11 @@ return function(source, load, sandbox, restricted)
             ['AI.data.ModCompanyData']=true,['AI.data.DefaultData']=true,['AI.data.EVENT_LIBRARY']=true}
         local template=request.LoadTrenchData
         local pub=template and template:match('^TrenchTemplates%.(PUB_20x25_MAP_01_00_TMP_%u+_000)$')
-        if pub then
+        local localField=reply~=nil
+        if localField then
+            assert(CROSSING_TEMPLATES and template=='TrenchTemplates.V2_BELLICOURT_00_TMP_'..(cpu==1 and 'SOUTH' or 'NORTH')..'_000')
+            files[template]=true
+        elseif pub then
             assert(pub=='PUB_20x25_MAP_01_00_TMP_'..(cpu==1 and 'SOUTH' or 'NORTH')..'_000')
             files[template]=true
         elseif template then
@@ -51,7 +55,9 @@ return function(source, load, sandbox, restricted)
             assert(files[key],key)
             if not cache[key] then
                 local dir=pub and key==template and 'work/game/SampleMods/SkirmishTestMap/Data/luaversions/current/lua/' or source..'lua/'
-                cache[key]=load(dir..key:gsub('%.','/')..'.lua',ai) or true
+                local path=dir..key:gsub('%.','/')..'.lua'
+                if localField and key==template then path=CROSSING_TEMPLATES..key:match('%.(.+)$')..'.lua' end
+                cache[key]=load(path,ai) or true
             end
             return cache[key]
         end
@@ -70,7 +76,7 @@ return function(source, load, sandbox, restricted)
         function game.Get_Object_By_Name(name) return refs[name] end
         function game.Get_Object_Name(obj) return obj.name end
         function game.Is_Object_Valid(obj) return obj~=nil and refs[obj.name]==obj end
-        function game.Get_Object_X(obj) return 100 end -- constant catches averaging over a hole
+        function game.Get_Object_X(obj) return obj.easting or 100 end -- constant catches averaging over a hole
         function game.Get_Object_Y(obj) return obj.northing or 0 end
         game.Create_ObjectSet,game.Get_Players=empty,noop
         function game.ObjectSet_Values()
@@ -95,11 +101,15 @@ return function(source, load, sandbox, restricted)
             lib(module).Init=noop
         end
         defense.AllocateDefenses=noop
-        local allocation
+        local allocation,purchase
+        if localField then
+            purchase=assert(loadfile('tools/lua/purchases.lua'))()(host,source,load,provide,game,server,misc,cpu,reply)
+        end
         lib('AI.PreBattleManager').PurchaseTrenches=function(_,player,budget,layout)
             assert(player==cpu and layout==cache[template] and #layout>0 and not allocation)
             if pub then assert(#layout==(cpu==1 and 160 or 172)) end
             allocation=budget
+            if purchase then return purchase(_,player,budget,layout) end
             return 0
         end
         load(source..'lua/AI/TGWAI.lua',ai)
@@ -124,7 +134,7 @@ return function(source, load, sandbox, restricted)
         local found,n=names(all)
         local own,a=names(gd.MyControlPoints)
         local other,b=names(gd.EnemyControlPoints)
-        assert(missing==1 and a==b and a+b==n)
+        assert(missing==1 and (localField or a==b) and a+b==n)
         for name,r in pairs(refs) do
             assert(found[name] and seen[r]==(r==enemy and 2 or 1),name)
             assert(own[name]==(r.team==cpu-1 or nil) and other[name]==(r.team==human-1 or nil))
@@ -135,7 +145,9 @@ return function(source, load, sandbox, restricted)
         if n==8 then
             assert(#all==8 and avg.x==100)
         else
-            assert((n==4 or n==6) and #all==a and avg.x==200)
+            if localField then
+                assert(n==5 and a==cpu+1 and #all==a and avg.x==-400/a and avg.y==-180/a)
+            else assert((n==4 or n==6) and #all==a and avg.x==200) end
             for i=1,a do assert(own[all[i].name]) end
             for i=a+1,4 do assert(not all[i]) end
             for i=5,4+b do assert(other[all[i].name]) end
@@ -174,13 +186,14 @@ return function(source, load, sandbox, restricted)
         return refs
     end
     local queue={}
-    local function collect(seat,refs,requests)
+    local function collect(seat,refs,requests,reply)
         local copy={}
-        for k,r in pairs(refs) do copy[k]={name=r.name,team=r.team,northing=r.northing} end
-        queue[#queue+1]={seat,copy,requests}
+        for k,r in pairs(refs) do copy[k]={name=r.name,team=r.team,northing=r.northing,easting=r.easting} end
+        queue[#queue+1]={seat,copy,requests,false,reply}
     end
     local function run()
-        assert(#queue==48+72+6)
+        local extra=CROSSING_TEMPLATES and 6 or 0
+        assert(#queue==48+72+6+extra)
         local states=0
         for _,case in ipairs(queue) do states=states+exercise(unpack(case)) end
         for human=1,2 do
@@ -191,8 +204,8 @@ return function(source, load, sandbox, restricted)
                 if case[1]==human and case[3].LoadTrenchData:find("20x22") then exercise(human,symmetrical(2),case[3],true); break end
             end
         end
-        assert(states==904+78*16)
-        print('Stock AI handoffs: 48 + 72 Belgian + 6 sample + 2 F1 + 2 dense; ownership queries:',states,'; missing profile controls: 2')
+        assert(states==904+78*16+8*extra)
+        print('Stock AI handoffs: 48 + 72 Belgian + 6 sample + 2 F1 + 2 dense; +',extra,'private; ownership queries:',states,'; missing profile controls: 2')
     end
     return collect,run
 end

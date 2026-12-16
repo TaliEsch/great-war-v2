@@ -15,6 +15,7 @@ if not __debug__:
 parser = argparse.ArgumentParser(allow_abbrev=False)
 parser.add_argument('--d4', action='append', choices=('stock', 'data', 'candidate'))
 parser.add_argument('--mod-root', type=Path, default=Path('mod'), help='trusted V2 directory (executes Lua)')
+parser.add_argument('--crossing', action='store_true', help='private editor smoke root only')
 args = parser.parse_args()
 modes = args.d4 or ['stock']
 if len(modes) != 1:
@@ -81,6 +82,7 @@ for name in instance_files:
                 assert (source / 'lua' / inherited).is_file()
                 continue
         assert script and (root / script).is_file(), script
+assert ('V2_BELLICOURT_00' in instances) == args.crossing
 assert (variant in instances) == (d4 != 'stock')
 
 
@@ -186,6 +188,9 @@ vm = c.c_void_p(lib.luaL_newstate())
 if not vm: raise MemoryError()
 try:
     lib.luaL_openlibs(vm)
+    if args.crossing:
+        lib.lua_pushstring(vm, os.fsencode(root / 'lua/TrenchTemplates') + b'/')
+        lib.lua_setfield(vm, -10002, b'CROSSING_TEMPLATES')
     lib.lua_pushstring(vm, os.fsencode(root / 'lua/MapScripts') + b'/')
     lib.lua_setfield(vm, -10002, b'V2_SCRIPTS')
     lib.lua_pushstring(vm, '\n'.join(traces).encode('ascii'))

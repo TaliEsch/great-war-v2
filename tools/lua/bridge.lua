@@ -112,12 +112,13 @@ local function fixture(source,load,field,seat,alliedNorth,seed,control,omit,repl
         point(i==1 and 'PLAYER_COMMAND_TRENCH' or 'GERMAN_COMMAND_TRNCH')
         for j=1,2 do point('CAPTURE_POINT_'..faction..'_0'..j..'_000') end
     end
+    if start and start.points then start.points(refs) end
     -- ObjectSet storage isn't part of the table iterated by Misc.GetPlayers.
     local contents,signals,requests,pops,asked={},{},{},{},0
     local enemy=3-seat
     local commands={refs.PLAYER_COMMAND_TRENCH,refs.GERMAN_COMMAND_TRNCH}
     local direction=alliedNorth and 1 or -1
-    commands[1].northing,commands[2].northing=direction*8000,-direction*8000
+    if not commands[1].northing then commands[1].northing,commands[2].northing=direction*8000,-direction*8000 end
     if start and start.flat then commands[enemy].northing=0 end
     local lobby={[seat]='Tester',[enemy]='TEXT_AI_NAME_01',[3]='ENVIRONMENTPLAYER'}
     host.GetTime=function() return seed end
@@ -168,7 +169,7 @@ local function fixture(source,load,field,seat,alliedNorth,seed,control,omit,repl
         Get_Player_Name=function(id) return lobby[id] end,
         Get_Player_Faction=function(id) return id==3 and 'Invalid' or 'Faction'..id end,
         Get_Player_Team_ID=function(id) return id-1 end,
-        Get_Object_X=function() return 0 end,
+        Get_Object_X=function(obj) return obj.easting or 0 end,
         Get_Object_Y=function(obj) return obj.northing or 100 end,
         Get_Terrain_Region_Name=function() return "FIXTURE" end,
         Get_Terrain_Region_Bits_At_Location_Table=function() return {1} end,
@@ -297,7 +298,7 @@ local function fixture(source,load,field,seat,alliedNorth,seed,control,omit,repl
     if start and start.reject then return start.reject(requests,handlers,reads,attempts) end
     assert(requests.LoadGameplayData==(enemy==1 and 'AI.data.ATTACK_ALLIES' or 'AI.data.ATTACK'))
     if start then
-        return start.finish(advance,signals,function() return asked end,reads,rows,ids,attempts,function() return rejections end)
+        return start.finish(advance,signals,function() return asked end,reads,rows,ids,attempts,function() return rejections end,scores,outcome)
     end
     assert(m.CurrentModeStringCheck=='SKIRMISH' and m.MainTimerValue==900 and m.InstanceName==base)
     assert(reads[#reads]=='INSTANCE_TRENCH_LIST')
@@ -422,6 +423,7 @@ return function(source,load,observer)
         seeds[choice]=n
         if seeds[0] and seeds[1] and seeds[2] then break end
     end
+    if CROSSING_TEMPLATES then assert(loadfile('tools/lua/crossings.lua'))()(fixture,source,load,seeds,observer) end
     assert(loadfile('tools/lua/starts.lua'))()(fixture,source,load,seeds,observer)
     assert(loadfile('tools/lua/layouts.lua'))()(fixture,source,load,observer,seeds)
     local total,unresolved=0,0

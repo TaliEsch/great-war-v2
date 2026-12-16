@@ -39,7 +39,7 @@ def text(path):
         return list(csv.reader(f, strict=True))
 
 
-def selector(mod, game):
+def selector(mod, game, *, crossing=False):
     if not __debug__:
         raise RuntimeError('Assertions must be enabled')
     sample = game / 'SampleMods/SkirmishTestMap'
@@ -48,18 +48,18 @@ def selector(mod, game):
     assert meta.tag == 'GreatWarMods' and len(meta) == 1
     role = 'ModInfo/ModTypeText'
     assert meta.findtext(role) == ET.parse(sample / 'TheGreatWar_Mod.xml').findtext(role)
-    assert (meta.findtext('ModInfo/VersionHigh'), meta.findtext('ModInfo/VersionLow')) == ('0', '3')
+    assert (meta.findtext('ModInfo/VersionHigh'), meta.findtext('ModInfo/VersionLow')) == ('0', '4' if crossing else '3')
     header, *rows = text(mod / 'Data/Text/V2.csv')
     sample_csv, = (sample / 'Data/Text').glob('*.csv')
     assert header == text(sample_csv)[0] and len(header) == 23
     assert all(len(r) == 23 and r[1:3] == ['', ''] and r[3].strip() and len(set(r[3:])) == 1 for r in rows)
     labels = {row[0]: row[3] for row in rows}
-    assert len(rows) == len(labels) == len(set(labels.values())) == 4
+    assert len(rows) == len(labels) == len(set(labels.values())) == 4 + 2*crossing
     config = ET.parse(mod / 'Data/XML/ModConfig.xml').getroot()
     assert config.tag == 'ModConfigs' and len(config) == len(config[0]) == len(config[0][0]) == 1
     assert config.findtext('ModConfig/AdditionalInstancesXMLFiles/Entry') == 'V2_Fields.xml'
     fields = ET.parse(mod / 'Data/XML/V2_Fields.xml').getroot()
-    assert fields.tag == 'Instances' and len(fields) == 2
+    assert fields.tag == 'Instances' and len(fields) == 2 + crossing
     sample_xml, = (sample / 'Data/XML').glob('*_Instances.xml')
     example = ET.parse(sample_xml).find('Instance')
     parent = example.get('Variant')
@@ -74,6 +74,9 @@ def selector(mod, game):
     maps = names(game / 'Data/MAPS.MEG')
     previews = names(game / 'Data/TEXTURES2.MEG')
     wanted = {'V2_BELLEAU': (187, 421), 'V2_CAMBRAI': (186, 500)}
+    extra = 'V2_BELLICOURT_00'
+    if crossing:
+        wanted[extra] = (197, 381)
     for i in fields:
         key = i.get('Name')
         assert i.tag == 'Instance' and i.attrib == {'Name': key, 'Variant': parent}
@@ -86,8 +89,19 @@ def selector(mod, game):
         assert labels.pop(i.findtext('LocationNameTextID')).startswith('V2 | ')
         desc = i.findtext('LocationDescriptionTextID')
         assert i.findtext('RandomLoadingTextIDs/Entry') == desc and labels.pop(desc)
+        if key == extra:
+            for tag, folder, suffix in [('MapFileName','Maps','.ted'),
+                                         ('PreviewLoadingTextureName','Textures/SRGB','.tga'),
+                                         ('ServerObjectFileName','Maps/ServerObjects','_ALLIED_CTRL.sob'),
+                                         ('ArtServerObjectFileName','Maps/ServerObjects','_SHARED.sob'),
+                                         ('PassabilityFilePrefix','Maps/Passability','_SHARED')]:
+                stem = i.findtext(tag)
+                assert stem == key+suffix
+                for ext in (('.gpd', '.cpd') if suffix=='_SHARED' else ('',)):
+                    assert (mod/'Data/Art'/folder/(stem+ext)).is_file()
+            continue
         assert 'DATA\\ART\\MAPS\\' + i.findtext('MapFileName').upper() in maps
         preview = Path(i.findtext('PreviewLoadingTextureName')).with_suffix('.dds')
         assert 'DATA\\ART\\TEXTURES\\SRGB\\' + str(preview).upper() in previews
     assert not wanted and not labels
-    print('Skirmish metadata, sample layout, locale columns, terrain and preview names: 2 entries')
+    print('Skirmish metadata, sample layout, locale columns, terrain and preview names:', len(fields), 'entries')
