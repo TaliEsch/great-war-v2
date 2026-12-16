@@ -1,0 +1,32 @@
+tall
+wait 30
+click 22 37
+wait 1.5
+click 83 83
+wait 2
+expect open Open
+type V2_BOURLON_01.ted
+key Return
+wait 11
+expect terrain V2_BOURLON_01.ted - <no server object file>
+click 22 37
+wait 1.5
+click 111 156
+wait 2
+expect object Open
+type V2_BOURLON_01_SPARSE.sob
+key Return
+wait 15
+expect shared V2_BOURLON_01.ted - V2_BOURLON_01_SPARSE.sob
+wait 9
+click 22 37
+wait 2
+click 111 222
+wait 2
+expect saving Save As
+key Home shift+End
+type V2_BOURLON_01_SHARED
+key Return
+wait 18
+expect complete V2_BOURLON_01.ted - V2_BOURLON_01_SHARED.sob
+end
