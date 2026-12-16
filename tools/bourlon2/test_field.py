@@ -1,5 +1,6 @@
 """Negative controls for the sketch; no selector, AI, map or game claims."""
 import sys
+from uuid import uuid4
 import unittest
 from copy import deepcopy
 
@@ -15,6 +16,12 @@ from .terrain import (OLD, TITLE, Z, check, layers, layout, pixel, plan, surface
 
 
 class Field(unittest.TestCase):
+    tag = None
+
+    @classmethod
+    def setUpClass(cls):
+        cls.search = compile_grid(directory(cls.tag or 'test-'+uuid4().hex[:16]))
+
     def test_roles(self):
         d = plan('saddles')
         self.assertEqual(d['prefix'],TITLE)
@@ -93,5 +100,6 @@ class Field(unittest.TestCase):
 
 
 if __name__=='__main__':
-    Field.search = compile_grid(directory(sys.argv.pop(1)))
+    if len(sys.argv)>1:
+        Field.tag = sys.argv.pop(1)
     unittest.main()
