@@ -26,7 +26,7 @@
 ## 16 Dec 09:15 UTC · contract review and daily evidence correction
 
 - `v2-day2` **does not ship the bonus**. The ZIP's `V2_Fields.xml` selects `V2_WAIST_00.lua`, which requires `FAR_20x22_MAP_03`; neither `V2_BELLEAU.lua` nor `V2_Field.lua` is in the archive. Verify stock counter changes on Waist, not the preview timer. No new launch or live result.
-- #11 `b67d2e0` vs `a953711` (proposed `53fc641`): lead checked all 14 contract folders, three sections and 90 link targets. Documentation only, no new imports, runtime or packaged assets. `tools/check` unchanged: 11 folders, 191 files, 140 Python / 15,485 lines, 0 duplicates, 12 Lua, 48 shared and four smoke controls. `work/check11.8ULIFB/{base,combined}`. Corrected both lead-owned gaps (two-view CLI and host service stop). Independent review pending.
+- #11 `b67d2e0` vs `a953711` (proposed `53fc641`): lead checked all 14 contract folders, three sections and 90 link targets. Documentation only, no new imports, runtime or packaged assets. `tools/check` unchanged: 11 folders, 191 files, 140 Python / 15,485 lines, 0 duplicates, 12 Lua, 48 shared and four smoke controls. `work/check11.8ULIFB/{base,combined}`. Corrected both lead-owned gaps (two-view CLI and host service stop) in `54e4def`. Gemini approved with no findings. CI confirmed by `pr-merge`; squashed as `0ae3502`, W34 worktree retired. Use this squash as the [22 Dec drift baseline](workers/W34-report.md#lead-drift-check--22-and-29-dec).
 
 ## 16 Dec 09:12 UTC · Belleau Waist · requested 20-minute play check — NOT RUN
 

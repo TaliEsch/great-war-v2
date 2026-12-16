@@ -1,4 +1,4 @@
-# Lead handoff · 16 Dec 2026, 09:11 UTC · day 2
+# Lead handoff · 16 Dec 2026, 09:17 UTC · day 2
 ## Current state (five lines)
 1. Master: zero game-verified features, zero calibration battles. Daily 0.6 `v2-day2` at 331ec90, file-installed privately; no launch. See PROGRESS.md first.
 2. Private standalone Belleau Waist and Bellicourt skirmishes built; Bourlon sparse terrain has W18+20 evidence, no working forest. None bound to campaign.
@@ -15,7 +15,7 @@
 
 ## Worker queue · lead self-service, 16 Dec
 - Use `/home/tali/setup/twwf-start-worker.sh <id>` after checking the brief, then `/home/tali/setup/twwf-remove-worker.sh <id>` after merge. Max three busy workers; no Claude dispatch. Check ignored outputs and preserve private evidence before cleanup; never chmod shared hardlinks. Do not write through `work` symlinks. No worker game access.
-- W25 (`ses_d81e61fe3ffeyOVgjWqbRv5eev`) first Allied crisis slice and W34 (`ses_d81e67713ffePWAgyEu1Elbd7O`) contracts active. W34 notified of #10. W26 awaits contracts and independent private editor provisioning. No third worker needed now.
+- W25 (`ses_d81e61fe3ffeyOVgjWqbRv5eev`) first Allied crisis slice active. W34 contracts merged #11 `0ae3502`, worktree retired. Use workers/W34-report.md for 22 and 29 Dec drift checks. W26 awaits independent private editor provisioning. No third worker needed now.
 - For follow-ups use OpenChamber session.send with worker's absolute directory ../twwf-wt-Wnn, sessionId, returnResult:true. Do not poll. Owner decisions and safety via wa.
 - W21, W22, W23, W33 worktrees removed. Preserved branches w/W21 f9f2857 (boundary unchanged; check placement/M7 in play), w/W22 1333941 and w/W23 fc56754 (acceptance notes), squashed/w/W33-4000674. See PROGRESS for private scratch. No more editor surveys for W21.
 
@@ -27,7 +27,7 @@
 1. Consolidation and shared core merged. Review code via `/home/tali/Tali/AI/GreatWar/pr-open <branch> "type(scope): summary"` only. After any fixes commit and run `pr-open <branch>` again immediately. Never gh, git push or Claude CLI. Conventional Commits. Only .md-only notes directly on master. Require exact-tip Gemini APPROVE and CI check SUCCESS. Fix quick findings, record slower ones under Known debt in PROGRESS. Compare tools/check on master and proposed tree, inspect diff, record trend. Lead uses `/home/tali/Tali/AI/GreatWar/pr-merge <branch>` only: squash on GitHub, fast-forward master, branch archived as `squashed/<branch>-<sha>`. Never merge into master by hand. Start follow-ups on new branches from master.
 2. PR #2 2cc8fac approved, CI checked and squashed as 331ec90. PR #3 fba608b was owner merged, confirmed by Claude; **#6 closed** (obsolete revert). PR #4 a88e8ac fixed both #1 findings.
 3. Daily built via `python3 -B -m tools.daily --install` under heavy claim. Use the tagged ZIP only through the future operator, not the private prefix. Do not run the old clientless command.
-4. With approved operator (docs/tests/lead.md final section), test Belleau then Bellicourt, later Bourlon when included. Capture play, AI, movement and changed objective counter. Keep launches short; no worker token issued. Update ledger with private evidence.
+4. With approved operator (docs/tests/lead.md final section), test Belleau then Bellicourt, later Bourlon when included. Capture play, AI, movement and changed stock objective counter. No foothold bonus in the tagged ZIP; that belongs to a separate preview. Keep launches short; no worker token issued. Update ledger with private evidence.
 5. Keep the observer separate. Integrate confirmed event adapters only (see docs/designs/campaign-v2.md strategic adapter constraints on persisted signal registrations, closure hazards and non-caching require), then release queued campaign slices. See docs/designs/campaign-fronts.md for the Verdun test and W30 prerequisites. EGM-lite 20–40 line contracts after W33; same branch updates, drift checks 22/29 Dec.
 
 6. Only after campaign priorities and 22 Dec trial: optional stock-first fort scenery, see PROGRESS and ARCHITECTURE. One half-day maximum custom-art test, then cut on failure. No converter in work/game/ModTools at last check; never source it from Steam.
