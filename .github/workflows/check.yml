@@ -29,5 +29,5 @@ jobs:
           echo "TWWF_CHECK_ENV=$v" >> "$GITHUB_ENV"
       - name: tools/check
         run: |
-          python3 -EB -c 'import numpy, PIL.Image'
+          "$TWWF_CHECK_ENV/bin/python3" -EB -c 'import hypothesis, numpy, PIL.Image'
           tools/check
