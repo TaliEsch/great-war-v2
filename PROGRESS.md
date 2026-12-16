@@ -60,6 +60,12 @@
 
 - Shared documentation and reporting: `tools/check` on `8ebc20c` (13 folders, 215 files, 147 Python / 17,477 lines, 89 shared) vs #54 `8faf16e` (+4 files/+1 Python/+149 lines/+5 tests) and #59 `0767c1f` (+7/+4/+797/+22). All three 23 Lua, four smoke, full duplicate reports zero (`work/return-gate.S67UETG6`). Reviewed lint-only nonmutation and nightly pause, budget and replay controls. Timer not deployed yet.
 
+- Revised #46 `5c7feb9`, #55 `ac1be3f` vs `7759cf6` (`work/return-gate.VSXFrQ0y`): 237→239 tools files, 157→158/159 Python, 20,106→20,461/20,420 lines, 156→171/163 shared; 13 folders, 23 Lua, four smoke and zero full duplicates throughout. Checked contract reconciliation and Hypothesis isolation. #62 held for Lua source-sensitive packaging fixes. Reviewed nightly user timer installed.
+
+## 16 Dec 20:21 UTC · format and tool integration
+
+- Lead `tools/check` `166ed9a` vs #62 `69c7f1c`, #46 `99dd78a`, #60 `b45a5b8` (`work/return-gate.YFFkRtFL`): 13 folders, 235/237/237 tools files vs 235, 155/156/157 Python vs 155, 21,927/19,468/20,106 lines vs 19,162, 142/157/156 shared tests vs 142. All 23 Lua, four smoke, full duplicate reports zero. Reviewed isolated fixture boundary and project vs private references. #62: all 149 changed Python ASTs identical, 53 changed Lua covered by StyLua verification. No gameplay claim.
+
 ## 16 Dec 20:13 UTC · checked automation, no game credit
 
 - `tools/check` from `ffff194` vs proposed trees, `work/return-gate.ch6FcxJb`: 13 folders, 210 files / 146 Python / 17,289 lines / 89 shared. Deltas (files/Python/lines/tests): #61 `bb0c5d9` unchanged; #57 `445f3f9` +5/1/188/0; #55 `a43edd8` +2/2/314/7; #52 `d81497a` +2/2/401/11; #47 `f0363f9` +7/1/338/15; #46 `bbc1928` +2/1/306/15; #51 `c5b63f9` +2/1/348/15. All full duplicate reports zero, 23 Lua and 4 smoke unchanged. Reviewed staged guards and synthetic round trips, not host deployment. #54 `256c84a` superseded by the shared docstring check.

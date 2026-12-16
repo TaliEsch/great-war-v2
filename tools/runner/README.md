@@ -3,26 +3,24 @@
 ## Interface
 - Read `../../../RUNNER-SAFETY.md` on the host and the [owner rules](../../OWNER-DECISIONS.md#evening-16-dec-2026--lead-owns-runner-and-testing).
 - The external `../real-game-run --mod <zip> [minutes]` remains the play-test boundary.
-- Only a dispatched P worker may run a cleared test; the lead reviews private evidence.
-- `game-shot <out.png>` observes the whole desktop. Use a fresh simple name in
-  `play-evidence/<run>/` beside the invoked entry, e.g. `../game-shot ../play-evidence/P1/A.png`.
+- Only a dispatched P worker runs a cleared test. The lead coordinates; only the independent evaluator grades and promotes.
+- `game-shot <out.png>` observes the whole desktop. Use a fresh simple name in `play-evidence/<run>/` beside the invoked entry, e.g. `../game-shot ../play-evidence/P1/A.png`.
 - `game-key esc|enter|space` and `game-click X Y [left|right]` take one action.
   Use canonical decimal X=1..1279 and Y=1..719. Invalid input exits 2 before motion.
-- `game-front-check` and both inputs exit 1 on focus refusal (`BLOCKED`). An input
-  command error exits 3: outcome unknown, stop and report, **no recovery**.
+- `game-front-check` and both inputs exit 1 on focus refusal (`BLOCKED`). An input command error exits 3: outcome unknown, stop and report, **no recovery**.
 - Only `game-focus` (no arguments) may recover. Exit 0: inspect a fresh shot;
   1: screenshot/report, no input; 2: no matching game window, stop; 3: bad usage.
 - Runner-only `game-markers <parent-pid>` logs UTC transitions; PID changes log exit before restart.
 - [Worker protocol](../../workers/README.md) covers current external commands and statuses.
-- The reviewed migration is staged, not automatic deployment. See [architecture](../../ARCHITECTURE.md#runner-ownership-and-migration).
+- See [staged migration](../../ARCHITECTURE.md#runner-ownership-and-migration); activate only a pinned reviewed snapshot while idle, with rollback available.
 
 ## Invariants
 - Private offline single-player only. No login, secret, Steam settings or Cloud changes.
 - One game or editor at a time. Stop or refuse on missing heat reading or Tctl ≥92°C.
 - Guard restores saves; player settings and remotecache persist. No manual access.
 - `game-fixture import|capture NAME ZIP`: gated runner only, one exact-build TEST fixture.
-- `real-game-mod install ZIP|remove`: verified temporary staging with rollback only.
-- Verified temporary mod staging only. Clean up on exit; no direct writes to game paths.
+  Requires `TWWF_GUARDED_RUN=1`, absolute `TWWF_GUARD_U`, `TWWF_GUARD_S` (plus `.ok`), `TWWF_FIXTURES`, `TWWF_ACF`; exits 0 verified copy, 2 usage, 3 refusal.
+- `real-game-mod install ZIP|remove`: verified temporary staging with rollback and cleanup on exit. No direct writes to game paths.
 - Diagnostics never authorize input. Inspect a fresh shot before each individual action.
 - Shared guard requires closed Activities and a stable active XID with an exact game
   WM_CLASS field. Recheck the same XID after motion. These samples are not atomic.
@@ -37,6 +35,5 @@
 - Shot requires an owned, non-shared-write root and 0700 run; no links or overwrites.
   Host `~/bin/claude-screenshot` and ffmpeg produce private 0600 `-full.png` and
   1280×720 preview files. Only synthetic commands in `test_runner_input.py`.
-- Python 3 helpers load the resolved sibling guard. Desktop calls time out at 3 s
+- Python 3 input helpers load the resolved sibling guard. Desktop calls time out at 3 s
   each (15 s per capture/resize); marker output excludes titles and other app names.
-- Activate only a pinned reviewed snapshot, while idle, with rollback available.
