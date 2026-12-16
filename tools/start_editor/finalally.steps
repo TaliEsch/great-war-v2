@@ -1,5 +1,5 @@
 tall
-wait 17
+wait 21
 click 22 37
 wait 1
 click 83 83
@@ -7,7 +7,7 @@ wait 2
 expect open Open
 type V2_BELLICOURT_00.ted
 key Return
-wait 17
+wait 21
 expect terrain V2_BELLICOURT_00.ted - <no server object file>
 click 22 37
 wait 1
@@ -16,11 +16,10 @@ wait 2
 expect seat Open
 type V2_BELLICOURT_00_StartObjects_ALLY_001.sob
 key Return
-wait 12
+wait 15
 expect loaded V2_BELLICOURT_00.ted - V2_BELLICOURT_00_StartObjects_ALLY_001.sob
 click 1236 62
-wait 9
-snap tree
+wait 11
 click 155 573
 wait 2
 move 250 588
