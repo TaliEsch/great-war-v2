@@ -122,14 +122,15 @@ EXTERNAL = {
 }
 
 
-def files(root, suffix):
+def files(root, suffix, *, required=True):
     """Find inputs regardless of extension case, with deterministic diagnostics."""
     paths = sorted(p for p in root.rglob("*") if p.suffix.lower() == suffix and p.is_file())
-    require(paths, f"{root}: missing {suffix} inputs")
+    require(paths or not required, f"{root}: missing {suffix} inputs")
     return paths
 
 
 def parse(path):
+    """Read an XML root, retaining the filename on syntax errors."""
     try:
         return ET.parse(path).getroot()
     except ET.ParseError as exc:
@@ -137,16 +138,19 @@ def parse(path):
 
 
 def symbol(kind, name):
+    """Normalize a case-insensitive ID within its own namespace."""
     return kind, name.casefold()
 
 
 def add_definition(names, node, name):
+    """Register a definition and any narrower faction identity."""
     names.add(symbol(node.tag, name))
     if node.tag == OBJECT and node.get("Classification") == "Faction":
         names.add(symbol("Faction", name))
 
 
 def stock_symbols(stock):
+    """Index private definitions or declared project dependencies."""
     if stock is None:
         return {symbol(k, n) for k, v in EXTERNAL.items() for n in v.split()}
     names = set()
@@ -169,6 +173,7 @@ def stock_symbols(stock):
 
 
 def attributes(node, path, parent):
+    """Yield typed attribute references and reject unknown attributes."""
     allowed = {"append", "network"}
     if parent is None:
         allowed.update(("Name", "Variant", "Modify"))
@@ -210,6 +215,7 @@ def references(node, path, parent=None):
 
 
 def records(path, root):
+    """Validate the root and yield each top-level record with its optional ID."""
     require(root.tag in ROOTS and len(root), f"{path}: unknown/empty root {root.tag}")
     require(not root.attrib, f"{path}: unsupported attributes on {root.tag}")
     for node in root:
@@ -227,10 +233,11 @@ def records(path, root):
 
 
 def text_ids(mod):
+    """Combine generated package text IDs with unique translation keys."""
     ids = set()
     for group in (package.MEMORY_TEXT, package.REBUILD_TEXT, package.RECEIPT_TEXT):
         ids.update(symbol("text", n) for n in group)
-    for path in sorted(p for p in mod.rglob("*") if p.suffix.lower() == ".csv"):
+    for path in files(mod, ".csv", required=False):
         with path.open(encoding="utf-16", newline="") as stream:
             rows = csv.reader(stream)
             require(next(rows, [])[:1] == ["TEXT ID"], f"{path}: expected TEXT ID")
@@ -243,6 +250,7 @@ def text_ids(mod):
 
 
 def links(path, node):
+    """Yield normalized references including inheritance and script paths."""
     if "Variant" in node.attrib:
         base = node.get("Variant")
         require("Modify" not in node.attrib, f"{path}: Modify and Variant {base}")
@@ -258,10 +266,10 @@ def links(path, node):
 
 
 def check_xml(mod, stock):
+    """Resolve forward references, reject collisions and cycles, and count links."""
     names = stock_symbols(stock) | text_ids(mod)
-    names.update(
-        symbol("script", p.relative_to(mod / package.LUA).as_posix()) for p in (mod / package.LUA).rglob("*.lua")
-    )
+    scripts = mod / package.LUA
+    names.update(symbol("script", p.relative_to(scripts).as_posix()) for p in files(scripts, ".lua", required=False))
     seen = {}
     variants = graphlib.TopologicalSorter()
     refs = []
@@ -320,7 +328,10 @@ end
 local function spelling(node)
     if not node then return end
     if node.tag=='Id' then return node[1] end
-    if node.tag=='Index' then return (spelling(node[1]) or '?')..'.'..literal(node[2]) end
+    if node.tag=='Index' and node[2].tag=='String' then
+        local base=spelling(node[1])
+        if base then return base..'.'..node[2][1] end
+    end
 end
 -- PG libraries expose a bindings table and an array of public names. Neither
 -- a string in a comment nor an internal helper establishes a callable export.
@@ -330,12 +341,14 @@ local function exports(path, ast)
         if n.tag=='Local' or n.tag=='Set' or n.tag=='Localrec' then
             for i,lhs in ipairs(n[1]) do
                 local key,rhs=spelling(lhs),n[2] and n[2][i]
-                if rhs and rhs.tag=='Function' then funcs[key]=true end
+                if key and rhs and rhs.tag=='Function' then funcs[key]=true end
                 if key=='lib' and rhs and rhs.tag=='Table' then lib=rhs end
-                if key=='sandbox_accessible_globals' then
+                if key=='sandbox_accessible_globals' and rhs and rhs.tag=='Table' then
                     for _,pair in ipairs(rhs) do
-                        if pair.tag=='Pair' and literal(pair[1])=='PG' then
-                            for _,field in ipairs(pair[2]) do emit(path,field,'field','PG.'..literal(field)) end
+                        if pair.tag=='Pair' and literal(pair[1])=='PG' and pair[2].tag=='Table' then
+                            for _,field in ipairs(pair[2]) do
+                                if field.tag=='String' then emit(path,field,'field',field[1]) end
+                            end
                         end
                     end
                 end
@@ -346,8 +359,10 @@ local function exports(path, ast)
     local public,bindings={},{}
     for _,entry in ipairs(lib) do
         if entry.tag=='Table' then
-            for _,field in ipairs(entry) do public[literal(field)]=true end
-        elseif entry.tag=='Pair' then bindings[literal(entry[1])]=entry[2] end
+            for _,field in ipairs(entry) do
+                if field.tag=='String' then public[field[1]]=true end
+            end
+        elseif entry.tag=='Pair' and entry[1].tag=='String' then bindings[entry[1][1]]=entry[2] end
     end
     for key,value in pairs(bindings) do
         if public[key] and (value.tag=='Function' or funcs[spelling(value)]) then
@@ -356,7 +371,7 @@ local function exports(path, ast)
     end
     for _,n in ipairs(ast) do
         if n.tag=='Call' and spelling(n[1])=='PG_Merge_Lib_Tables' and spelling(n[2])=='lib'
-            and n[3].tag=='Call' and spelling(n[3][1])=='PG_Require' then
+            and n[3] and n[3].tag=='Call' and spelling(n[3][1])=='PG_Require' then
             emit(path,n,'merge',literal(n[3][2]))
         end
     end
@@ -461,6 +476,7 @@ end
 
 
 def facts(paths, mode):
+    """Return source locations and names from a read-only luacheck AST walk."""
     checks = Path(os.environ.get("TWWF_CHECK_ENV", "work/checks")) / "usr"
     modules = checks / "share/lua/5.1"
     result = subprocess.run(
@@ -542,38 +558,49 @@ MAP_IMPORTS = {
 }
 
 
+def library_facts(base):
+    """Follow each merge once per importing namespace, batching shared paths."""
+    paths = {".".join(p.relative_to(base).with_suffix("").parts): p for p in files(base, ".lua")}
+    todo = {paths[k]: {v} for k, v in LIBRARIES.items() if k in paths}
+    require(todo, f"{base}: missing pglua libraries")
+    seen = set()
+    while todo:
+        batch, todo = todo, {}
+        seen.update((path, prefix) for path, prefixes in batch.items() for prefix in prefixes)
+        for loc, kind, name in facts(sorted(batch), "stock"):
+            prefixes = batch[Path(loc.rsplit(":", 1)[0])]
+            if kind == "merge":
+                require(name in paths, f"{loc}: missing merged library {name}")
+                for prefix in prefixes:
+                    if (paths[name], prefix) not in seen:
+                        todo.setdefault(paths[name], set()).add(prefix)
+            else:
+                for prefix in prefixes:
+                    yield loc, kind, prefix, name
+
+
 def documented(stock, manual):
+    """Separate callable API names from read-only sandbox fields."""
     if stock is None:
         return CALLS, {"PG.IsLoad"}
     text = manual.read_text(encoding="utf-8")
     # Manual function headings, never examples or prose mentions.
     calls = set(re.findall(r"^ {3}([A-Z]\w*(?:\.\w+)?) \([^()\n]*\) *$", text, re.M))
     require(calls, f"{manual}: missing function headings")
-    base = stock / "lua/pglua"
-    paths = {".".join(p.relative_to(base).with_suffix("").parts): p for p in files(base, ".lua")}
     fields = set()
-    todo = {paths[k]: v for k, v in LIBRARIES.items() if k in paths}
-    require(todo, f"{base}: missing pglua libraries")
-    seen = set()
-    while todo:
-        batch, todo = todo, {}
-        seen.update(batch)
-        for loc, kind, name in facts(sorted(batch), "stock"):
-            prefix = batch[Path(loc.rsplit(":", 1)[0])]
-            if kind == "merge":
-                require(name in paths, f"{loc}: missing merged library {name}")
-                if paths[name] not in seen:
-                    todo[paths[name]] = prefix
-            elif kind == "field":
-                fields.add(name)
-            else:
-                calls.add(prefix + "." + name)
-                if prefix.startswith("PG"):
-                    calls.add(name)
+    for loc, kind, prefix, name in library_facts(stock / "lua/pglua"):
+        require(re.fullmatch(r"[A-Za-z_]\w*", name, re.ASCII), f"{loc}: invalid API identifier {name!r}")
+        if kind == "field":
+            fields.add("PG." + name)
+        else:
+            calls.add(prefix + "." + name)
+            if prefix.startswith("PG"):
+                calls.add(name)
     return calls, fields
 
 
 def imports(mod, scripts, rows, stock):
+    """Resolve literal modules and scope stock callbacks to their importing scripts."""
     callbacks = set()
     modules = {
         ".".join(p.relative_to(mod / package.LUA).with_suffix("").parts)
@@ -598,6 +625,7 @@ def imports(mod, scripts, rows, stock):
 
 
 def check_lua(mod, stock, manual):
+    """Verify engine references and count distinct API symbols in mod Lua."""
     calls, fields = documented(stock, manual)
     scripts = files(mod, ".lua")
     rows = facts(scripts, "mod")
@@ -631,6 +659,7 @@ def check_lua(mod, stock, manual):
 
 
 def main():
+    """Check the mod using private inputs unless explicitly running project-only CI."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--project-only", action="store_true")
     parser.add_argument("--stock", type=Path)

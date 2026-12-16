@@ -28,7 +28,8 @@ class ReferenceTest(unittest.TestCase):
         (xml / "stock.xml").write_text('<ObjectTypeList><ObjectTypeClass Name="Base"/></ObjectTypeList>')
         self.manual = base / "manual.txt"
         self.manual.write_text("   Functions\n   Known_Timer (id)\nMentioned_Timer() is only prose.\n")
-        libs = self.stock / "lua/pglua/Libs"
+        self.pglua = self.stock / "lua/pglua"
+        libs = self.pglua / "Libs"
         libs.mkdir(parents=True)
         (libs / "PGServer.lua").write_text("""
 local lib = {Flag=true, {"Flag"}}
@@ -84,7 +85,9 @@ return lib
             self.objects('<ObjectTypeClass Name="upper"/>')
 
     def test_project_script_and_text(self):
-        self.script.write_text("return true")
+        script = self.script.with_suffix(".LUA")
+        script.write_text("return true")
+        (self.mod / "ignore.csv").mkdir()
         csv = self.mod / "words.csv"
         csv.write_text("TEXT ID,ENGLISH\nHERE,Hello\n", encoding="utf-16")
         self.xml.write_text("""<Instances><Instance Name="Local"><LuaMapScriptName>lua/Probe.lua</LuaMapScriptName>
@@ -93,7 +96,8 @@ return lib
         csv.unlink()
         with self.assertRaisesRegex(ValueError, "HERE"):
             data.check_xml(self.mod, None)
-        self.script.unlink()
+        script.unlink()
+        self.script.mkdir()
         with self.assertRaisesRegex(ValueError, "Probe.lua"):
             data.check_xml(self.mod, None)
 
@@ -169,6 +173,77 @@ Known_Timer()
             self.script.write_text(source)
             with self.subTest(source=source), self.assertRaisesRegex(ValueError, "PG.IsLoad"):
                 data.check_lua(self.mod, None, None)
+
+    def test_stock_xml_types_and_enum_directory(self):
+        xml = self.stock / "xml"
+        (xml / "Enum").mkdir()
+        (xml / "Enum/values.xml").write_text("<0/>")
+        (xml / "classes.xml").write_text("<ObjectClassifications><Key>Faction</Key></ObjectClassifications>")
+        (xml / "types.xml").write_text("""<ObjectTypeList>
+<ObjectTypeClass Name="Team" Classification="Faction"/>
+<EffectTypeClass Name="Cost"><ComponentTypes><Entry type="Price"/></ComponentTypes></EffectTypeClass>
+<EffectGeneratorTypeClass Name="Check"><GeneratorEntryTypes><Entry type="Trigger"/></GeneratorEntryTypes>
+</EffectGeneratorTypeClass></ObjectTypeList>""")
+        body = """<ObjectTypeClass Name="New" Classification="Faction"><Faction>Team</Faction></ObjectTypeClass>
+<EffectTypeClass Name="Change"><ComponentTypes><Entry type="Price"/></ComponentTypes></EffectTypeClass>
+<EffectGeneratorTypeClass Name="Start"><GeneratorEntryTypes><Entry type="Trigger"/></GeneratorEntryTypes>
+</EffectGeneratorTypeClass>"""
+        self.assertEqual(self.objects(body), 4)
+        with self.assertRaisesRegex(ValueError, "ComponentTypes.*Trigger"):
+            self.objects(body.replace("Price", "Trigger"))
+        with self.assertRaisesRegex(ValueError, "GeneratorEntryTypes.*Price"):
+            self.objects(body.replace("Trigger", "Price"))
+
+    def test_private_sandbox_and_nonliteral_exports(self):
+        sandbox = self.pglua / "Utils/Sandbox.lua"
+        sandbox.parent.mkdir()
+        sandbox.write_text("""local sandbox_accessible_globals
+sandbox_accessible_globals = {PG=false}
+sandbox_accessible_globals = {PG={"IsLoad", Nested={"Hidden"}, 1}}""")
+        (self.pglua / "Libs/Extra.lua").write_text("""local lib = {[key]=function() end, {key}}
+PG_Merge_Lib_Tables(lib)
+return lib""")
+        self.assertEqual(self.lua("return PG.IsLoad"), 0)
+        for source, error in [
+            ("PG.IsLoad()", "PG.IsLoad"),
+            ("return PG.Hidden", "PG.Hidden"),
+            ("local k='IsLoad'; return PG[k]", r"PG\.\?"),
+            ("local k='Go'; PGServer[k]()", r"PGServer\.\?"),
+        ]:
+            with self.subTest(source=source), self.assertRaisesRegex(ValueError, rf"Probe.lua:.*{error}"):
+                self.lua(source)
+        sandbox.write_text('local sandbox_accessible_globals = {PG={"?"}}')
+        with self.assertRaisesRegex(ValueError, r"Sandbox.lua:.*invalid API identifier.*\?"):
+            self.lua("return PG.IsLoad")
+
+    def test_shared_merge_in_same_and_later_batches(self):
+        libs = self.pglua / "Libs"
+        for root, target in [("PGGame", "Extra"), ("PGClient", "Bridge"), ("Bridge", "Extra")]:
+            (libs / f"{root}.lua").write_text(
+                f'local lib = {{}}\nPG_Merge_Lib_Tables(lib, PG_Require("Libs.{target}"))\nreturn lib'
+            )
+        self.assertEqual(self.lua("PGGame.Go(); PGServer.Go(); PGClient.Go(); Go()"), 4)
+
+    def test_misc_forwarding_and_override(self):
+        misc = self.pglua / "Design/Misc.lua"
+        misc.parent.mkdir()
+        misc.write_text('local lib = {Show=function() end, {"Show"}}; return lib')
+        source = """local stock=Misc
+Misc={}
+for key,fn in pairs(stock) do Misc[key]=fn end
+function Misc.Show() return stock.Show() end
+Misc.Show()"""
+        self.assertEqual(self.lua(source), 1)
+        with self.assertRaisesRegex(ValueError, "Misc.Bad"):
+            self.lua(source.replace("function Misc.Show", "function Misc.Bad"))
+        with self.assertRaisesRegex(ValueError, "Misc"):
+            self.lua(source.replace("Misc[key]=fn", "Misc[key]=key"))
+
+    def test_mod_globals_belong_to_the_defining_script(self):
+        self.assertEqual(self.lua("function V2_Run() end; V2_Run()"), 0)
+        (self.script.parent / "Other.lua").write_text("function V2_Run() end")
+        with self.assertRaisesRegex(ValueError, "Probe.lua:.*V2_Run"):
+            self.lua("V2_Run()")
 
     def test_no_implicit_fallback(self):
         self.manual.unlink()
