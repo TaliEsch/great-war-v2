@@ -44,6 +44,8 @@ The [owner's clarification](../../OWNER-DECISIONS.md#evening-16-dec-2026--ai-exa
 
 ### Matched stock comparisons
 
+[Lead reading of earlier frames](../tests/ai-observation.md): a paused objective timer can hide real movement. Distinguish an ineligible episode, an unobserved response and an observed nonresponse.
+
 Possible fixtures are [Bellicourt](../tests/day2-results.md#p1--1024-utc--field-pass-y-interrupted) with the AI attacking and the [P9 campaign route](../designs/campaign-fronts.md#p9--manual-battle-and-campaign-return) with it defending. These are setup leads, not matched baselines. Compare each within its own mode, not against the other. Pin build, side, difficulty, era, weather, objectives, budget, vision, starting positions, speed and observation window. Vary one thing. Keep nonresponses and failed attempts. No assumption of identical randomness.
 
 | Question | Candidate observations, with frame references |
