@@ -25,6 +25,11 @@
 
 **Trial 22 Dec 2026 evening · freeze 29 Dec evening · integration, play tests, fixes and guide 30–31 Dec · final 1 Jan 2027.** Keep all eight and the maps in scope. Both handoffs exclude unverified features. A skirmish does not verify a campaign feature. Play-tests run in play-test workers via `../real-game-run` (AGENTS, owner 16 Dec). At risk: precise physical damage replay, permanent point control and the cross-battle state bridge. No full railway simulator or per-unit XP system forecast.
 
+## 16 Dec 11:15 UTC · isolated cost proposal
+
+- #18 merged `85b1bf8`; independent W26 work moved intact to `work/W26-4fafd33/` before retirement. Manifest digest unchanged. Old absolute paths are historical. `north` quarantined, movement-only `patchb` not for play. No further scenery work before the trial.
+- #19 `93ea5aa` vs `85b1bf8`, lead `tools/check`, `work/earthworks.gpRJrcq3/`: 11 tools folders / 193 files, 140 Python / 15,919 → 15,990 lines, full duplicate reports both zero, 16 Lua, 57 → 59 shared + four smoke, three offline replays. Reviewed regional state and both avatar deltas, shared selection and independent XML checks. No adapter or active registration. Both separate observers extracted and replayed with stock sandbox; pinned P2 bytes unchanged. No campaign result.
+
 ## 16 Dec 11:08 UTC · offline preparation and Bourlon review
 
 - #16 merged `42c32fc`, W27 retired, scratch `work/W27-f2c318c`. The stock attack fee has no confirmed order-specific hook. Hold payments. No gameplay credit.
