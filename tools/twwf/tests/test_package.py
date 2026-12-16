@@ -232,6 +232,7 @@ class ObserverTest(unittest.TestCase):
         flags = b'return { enabled = true,\n effects = false,\n receipt = false, }'
         package._observer_flags(flags, enabled=True, receipt=False)
         for bad in (flags.replace(b'effects = false', b'effects = true'), flags + flags,
+                    flags + b'\ncfg.effects = true\n', flags.replace(b'}', b'effects = not false, }'),
                     flags.replace(b'receipt = false', b'receipt = false or true')):
             with self.assertRaises(ValueError):
                 package._observer_flags(bad, enabled=True, receipt=False)

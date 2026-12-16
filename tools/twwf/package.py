@@ -421,6 +421,7 @@ def memory_text(receipt):
 def _observer_flags(config, *, enabled, receipt):
     """Match the three literal settings, regardless of formatting, never enable effects."""
     for field, expected in ((b'enabled', enabled), (b'effects', False), (b'receipt', receipt)):
+        require(len(re.findall(rb'\b' + field + rb'\b', config)) == 1)
         pattern = rb'\b' + field + rb'\s*=\s*([^,}\s]+)\s*[,}]'
         require(re.findall(pattern, config) == [b'true' if expected else b'false'])
 

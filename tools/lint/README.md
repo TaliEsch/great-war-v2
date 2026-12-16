@@ -8,7 +8,8 @@
 - `tools/lint/quality format|check|ruff` applies formatting, verifies it, or checks all tracked Python.
 - `pr-open` runs `preflight BRANCH` from master once formatting is enforced in master’s `tools/check`.
   It needs the named branch checked out and tracked files clean. No commit for an unchanged tree.
-- `TWWF_CHECK_ENV` identifies the tool environment. Never use the owner's Steam installation.
+- `TWWF_CHECK_ENV` resolves from the caller before changing directories; default: main checkout `work/checks`.
+  Ruff-only mode needs no Lua tools. Refuse unresolved merges or tracked symlinks.
 
 ## Invariants
 - All tracked Python and Lua are in scope, including helpers, tests and developer harnesses.

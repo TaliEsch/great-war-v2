@@ -2,16 +2,18 @@
 # Format tracked sources or check them, including extensionless Python runner scripts.
 set -euo pipefail
 umask 077
+main=$(git rev-parse --path-format=absolute --git-common-dir)
+v=$(realpath -e -- "${TWWF_CHECK_ENV:-${main%/*}/work/checks}")
 cd "$(git rev-parse --show-toplevel)"
+[[ -z $(git ls-files -u) ]] || { echo 'Unresolved merge' >&2; exit 2; }
 case ${1:-} in
     format|check|ruff) ;;
     *) echo 'usage: tools/lint/quality format|check|ruff' >&2; exit 2 ;;
 esac
-v=${TWWF_CHECK_ENV:-$PWD/work/checks}
 ruff=$v/bin/ruff
 stylua=$v/bin/stylua
 [[ $("$ruff" --version) == 'ruff 0.14.10' ]] || { echo 'Expected Ruff 0.14.10' >&2; exit 2; }
-[[ $("$stylua" --version) == 'stylua 2.7.0' ]] || { echo 'Expected StyLua 2.7.0' >&2; exit 2; }
+[[ $1 == ruff || $("$stylua" --version) == 'stylua 2.7.0' ]] || { echo 'Expected StyLua 2.7.0' >&2; exit 2; }
 export RAYON_NUM_THREADS=2 LC_ALL=C
 scratch=$(mktemp -d)
 trap 'rm -rf -- "$scratch"' EXIT
@@ -31,7 +33,8 @@ while IFS= read -r -d '' path; do
            fi ;;
     esac
 done <"$scratch/files"
-((${#lua[@]} && ${#py[@]})) || exit 2
+((${#py[@]})) || exit 2
+[[ $1 == ruff || ${#lua[@]} -gt 0 ]] || exit 2
 printf 'Quality: %s Python, %s Lua\n' "${#py[@]}" "${#lua[@]}"
 # A file list, not a directory walk: worktrees may have private mounts under work/.
 if [[ $1 == ruff ]]; then

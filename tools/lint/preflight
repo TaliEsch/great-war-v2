@@ -4,7 +4,9 @@ set -euo pipefail
 umask 077
 branch=${1:?expected branch}
 [[ $branch =~ ^(w|lead|claude)/[[:alnum:]_.-]+$ ]] || exit 2
-export TWWF_CHECK_ENV=${TWWF_CHECK_ENV:-$PWD/work/checks}
+main=$(git rev-parse --path-format=absolute --git-common-dir)
+TWWF_CHECK_ENV=$(realpath -e -- "${TWWF_CHECK_ENV:-${main%/*}/work/checks}")
+export TWWF_CHECK_ENV
 root=$(git for-each-ref --format='%(worktreepath)' "refs/heads/$branch")
 [[ -n $root ]] || { echo "Check out $branch before PR submission" >&2; exit 2; }
 cd -- "$root"
@@ -34,7 +36,7 @@ index=$(git rev-parse --absolute-git-dir)
         if bash ../.format-driver check >../diagnostics 2>&1; then break; fi
         if ((attempt == 4)); then cat ../diagnostics >&2; exit 1; fi
     done
-    git diff --no-ext-diff --binary -- >../.format-patch
+    git diff --no-ext-diff --binary --src-prefix=a/ --dst-prefix=b/ -- >../.format-patch
 )
 clean || { echo 'Branch changed during formatting' >&2; exit 2; }
 if [[ -s $scratch/.format-patch ]]; then

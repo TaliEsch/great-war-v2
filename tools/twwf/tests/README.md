@@ -20,6 +20,7 @@
 - Runner tests use disposable fake commands, profiles, manifests and staging roots; no desktop or deployment.
 
 ## Invariants
+- `test_quality.py` uses mock formatters in a temporary Git repo and checks installer guard failures without downloads.
 - Use synthetic inputs, mocks and tracked sources only. No live game, editor, desktop or personal files.
 - A recorded refusal is not a launch. Count samples at both admission checks and exercise the independent running watchdog.
 - Exercise 91,999 and 92,000 millidegrees explicitly, not values derived from the implementation.
