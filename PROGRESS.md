@@ -9,7 +9,7 @@
 | Feature | Idea / priority | Built | In-game verified | In today's build |
 |---|---|---|---|---|
 | Regional memory: shelled ground, trenches, strongpoints | MUST | Partial on master: Verdun observer + [optional diagnostic dialog](docs/OBSERVER.md), no live effect | No | No |
-| Campaign battle variety: raids, holds, breakthroughs, sieges | MUST | [Offline hold](docs/tests/orders.md) on master; [Stage 5: revise](docs/egm/goldfish/orders/zoom_out_report.md), no campaign binding | No | No |
+| Campaign battle variety: raids, holds, breakthroughs, sieges | MUST | [Offline hold](docs/tests/orders.md) on master; [Stage 7: revise](docs/egm/goldfish/orders/critic_report.md), no campaign binding | No | No |
 | Home-front choices and delayed consequences | MUST | Partial: [1916 ballot → relief](docs/designs/crises.md), offline rule only; no delivery | No | No |
 | Multi-turn offensive preparation | MUST | Partial: [Verdun commitment](docs/designs/preparation.md) offline; 0.7 depot reopened for one regional order after P2 | No | No |
 | Seasons and mud | SHOULD | No V2 change | No | No |
@@ -27,6 +27,10 @@
 | Champagne AI | Deferred | No active change | No | No |
 
 **Trial 22 Dec 2026 evening · freeze 29 Dec evening · integration, play tests, fixes and guide 30–31 Dec · final 1 Jan 2027.** Keep all eight and the maps in scope. Both handoffs exclude unverified features. A skirmish does not verify a campaign feature. Play-tests run in play-test workers via `../real-game-run` (AGENTS, owner 16 Dec). At risk: precise physical damage replay, permanent point control and the cross-battle state bridge. No full railway simulator or per-unit XP system forecast.
+
+## 16 Dec 14:45 UTC · orders review
+
+- [Stage 7](docs/egm/goldfish/orders/critic_report.md) `62e570e`: all three independent reports preserved verbatim. Natural expiry alone may encourage avoiding a desirable early finish; this is a design risk, not observed behaviour. An early finish cannot erase a witnessed break. Need a costly reversal on the same target, not merely correct classification. No live adapter or approval. Stage 8 requested via Claude on the unchanged `efc006e` draft.
 
 ## 16 Dec 14:42 UTC · receipt evidence and depot handoff
 
