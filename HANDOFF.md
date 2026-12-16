@@ -1,9 +1,9 @@
-# Lead handoff · 16 Dec 2026, 07:07 UTC · day 2
+# Lead handoff · 16 Dec 2026, 07:36 UTC · day 2
 ## Current state (five lines)
 1. Master: zero game-verified features, zero calibration battles. No daily integrated install, launch or tag yet. See PROGRESS.md first.
 2. Private standalone Belleau Waist and Bellicourt skirmishes built; Bourlon sparse terrain has W18+20 evidence, no working forest. None bound to campaign.
-3. Old offline 0.5 rehearsal combines Bellicourt and two stock-map assignment prototypes, NOT Belleau Waist. Not a release.
-4. Architecture committed be429fc. Shared thermal policy 3531296. New tools/check baseline recorded; consolidation and Lua core not implemented.
+3. PR #2 66e8d77 offline 0.6 combines Belleau Waist and Bellicourt. ZIP file install in fresh uninitialized prefix only. NOT master or game proof. Old 0.5 included two stock proxies, not Waist.
+4. Architecture committed be429fc. Shared thermal policy 3531296. `tools/check` 59d6c1d merged 8e3289f; GitHub CI PR #1 merged 651f678; consolidation and Lua core not implemented.
 5. Campaign packages queued only. No live game processes launched this shift; isolated display/input proof only (docs/tests/lead.md 06:50).
 
 ## Decisions
@@ -15,22 +15,22 @@
 
 ## Worker queue (lead manages; Claude creates/removes worktrees and forwards messages)
 - W21 w/W21 f9f2857 returned **unchanged, unverified**. Three surveys never confirmed the territory overlay. No paint, no map candidate. Retain ordinary field, check native placement and M7 in play. No further editor attempt.
-- W21 revision reviewed: docs only, removed all forked tooling. Gemini requested on f9f2857. No merge without exact-tip approval. Superseded 0701451 report is not approval.
+- W21/22/23 closed without merging. Preserve notes; no further slot needed.
 - W22 w/W22 1333941 and W23 w/W23 fc56754 idle, acceptance notes only; no token or game. W22 removed standalone fork on request. Neither merged. Sessions ses_d826947afffePhGxFg3Az05cD2 and ses_d8268efdfffeQeOW3az9GLlZeF.
-- W33 w/W33 next, 24 h max, [WORKERS READY] sent; worktree requested, not present at last check. Ensure starts from master incl 3531296. Worker owns editor consolidation; lead owns build/game CLI, checks and Lua core. W24–32 held. Max three workers.
+- W33 w/W33 next, 24 h max, [WORKERS READY] sent; worktree requested, not present at last check. Ensure starts from master incl 3531296. Worker owns editor consolidation; lead owns build/game CLI, checks and Lua core. W34 folder contracts ready immediately after consolidation. Hold W24–32 implementation for W33 and the Lua core. Max three workers.
 - Use OpenChamber session.send with worker's absolute directory ../twwf-wt-Wnn, sessionId, returnResult:true. No Claude CLI. Do not poll. Ask Claude only for worktree operations, owner decisions or safety.
 
 ## Open risks
-- Real short skirmishes approved on private copy/prefix only. Steam offline and cloud off. Owner backup, profiles, saves, userdata, desktop and actual Steam install off limits. No campaign play. Steam/auth error = BLOCKED, report, no workaround.
-- Prior stock client called Read_Current_Profile_From_Steam_Cloud before menu (docs/tests/lead.md 22:06). Offline mode and disabling sync do not prove local cache separation. Asked via ~/bin/wa about isolated local storage and separately for authorized disposable campaign testing. No confirmation yet. Do not touch owner data.
+- Real short skirmishes approved on private copy/prefix only. Steam offline and cloud off. Owner backup, profiles, saves, userdata, desktop and actual Steam install off limits. 16 Dec GO from Claude supersedes old campaign prohibition: short targeted private campaigns allowed; asked for consistent OWNER-DECISIONS text. Steam/auth error = BLOCKED, report, no workaround.
+- Save guard in editor-lock --game resolved storage per Claude; it handles snapshot/restore. Never access owner data yourself. Only read new test evidence in ../userdata-quarantine/<timestamp>. Prior clientless stock and v2 paths BLOCKED on Steam/auth (docs/tests/lead.md); never retry or bypass. Retired developer route required real Steam files and reached Read_Current_Profile_From_Steam_Cloud before exit (22:06); do not reinstate. Asked Claude for a supported offline private launch route. No live runs this shift.
 - Cross-battle signals give counts, not coordinates/final owner. No campaign verification possible on skirmishes alone. Workshop refresh HTTP 429; previous public-page audit in docs/01-modding-map.md. Never subscribe or publish.
 
 ## Next actions in order
-1. Secure W33 slot, forward shared thermal policy, await W21 review only. Direct master commits only for .md-only notes. Work on lead/<topic> branches. Reply [REVIEW REQUEST] <branch> for Gemini APPROVE on each exact tip before git merge --no-ff per AGENTS.md and REVIEW.md; no approval for W21 yet. Require review of actual head; resolve highs. Daily Gemini review of lead commits too.
-2. Get the verdict for lead/check-tool (59d6c1d, requested), resolve highs and merge only after exact-tip APPROVE. Run tools/check on master and candidate, compare duplicates and record trend in PROGRESS.md. Review reuse/dead code. W22/23 notes optional; no new helper folders.
-3. Prioritize one daily builder with actual Belleau + Bellicourt; reuse tools/fields/stage.py, tools/field_card.py, tools/editor/cross_stage.py, tools/package.py. Tag exact build v2-day2. Don't count separate archives or editor proof.
-4. Verify isolated storage/launch route, run one short authorized check of Belleau → Bellicourt → Bourlon, capture play, AI, movement and changed objective counter. Update ledger with private evidence. Keep launches few; no worker token issued.
-5. After consolidation implement shared V2 core, then release queued campaign slices in priority order. Report actual limits early, not more proxy evidence.
+1. Start W33. Review code via `/home/tali/Tali/AI/GreatWar/pr-open <branch> "type(scope): summary"` only. Never gh, git push or Claude CLI. Conventional Commits. Only .md-only notes directly on master. Require exact-tip Gemini APPROVE and CI check SUCCESS. Fix quick findings, record slower ones under Known debt in PROGRESS. Compare tools/check on master and proposed tree, inspect diff, record trend. Use `git merge --no-ff --no-commit`, verify MERGE_HEAD, run `.git/hooks/pre-merge-commit` explicitly then commit with conventional subject (hook needs MERGE_HEAD).
+2. Await bot + CI: `lead/daily-fields` PR #2 66e8d77, `lead/sandbox-gate` #3 9f3952d (59d6c1d follow-ups, maps added to duplicate counts; report under work/check-report.*/). Claude owns PR #1 dependency follow-up 2195355. No checks assumed for changed tips.
+3. Once daily merged build `python3 -B -m tools.daily --install` under heavy claim. Tag master revision `v2-day2`. This installs files in fresh compatibility root only. Require private Documents readback after Proton initialization; no activation assumption. Do not run the old clientless command.
+4. With approved operator, test Belleau then Bellicourt, later Bourlon when included. Capture play, AI, movement and changed objective counter. Keep launches short; no worker token issued. Update ledger with private evidence.
+5. After consolidation implement shared V2 core, then release queued campaign slices. EGM-lite 20–40 line contracts after W33; same branch updates, drift checks 22/29 Dec.
 
 ## Gotchas
 - All builds/tests/scripts/stands/sims: /usr/bin/node /home/tali/.local/lib/node_modules/@openchamber/web/build/bin/heavy.cjs wait LABEL (timeout 800ms), then same helper claim TICKET -- taskset -c 0 nice -n 15 env OPENBLAS_NUM_THREADS=1 COMMAND. Start within two minutes. Await background notifications.

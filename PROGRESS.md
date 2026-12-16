@@ -1,6 +1,6 @@
 # V2 feature ledger · 16 December 2026 · day 2
 
-**0 game-verified. No integrated ZIP installed or launched today.** [Binding rules](docs/SANITY.md) · [campaign hooks and ranking](docs/designs/campaign-v2.md). First target: load Belleau Waist, play into the battle and see a point change the objective count. The solo ZIP, editor views and Lua traces are **not** proof. Steam offline. All real runs via `editor-lock --game`; keep the save guard. Stop on Steam/auth errors. Calibration: **0 real battles**, balance unverified.
+**0 game-verified. No master daily installed, tagged or launched.** Branch-only 0.6 ZIP installed to a fresh, uninitialized private prefix; no game run. [Binding rules](docs/SANITY.md) · [campaign hooks and ranking](docs/designs/campaign-v2.md). First target: load Belleau Waist, play into the battle and see a point change the objective count. The solo ZIP, editor views and Lua traces are **not** proof. Steam offline. All real runs via `editor-lock --game`; keep the save guard. Stop on Steam/auth errors. Calibration: **0 real battles**, balance unverified.
 
 | Feature | Idea / priority | Built | In-game verified | In today's build |
 |---|---|---|---|---|
@@ -12,8 +12,8 @@
 | AI reserves, counters, repeat-failure restraint | SHOULD | No V2 change | No | No |
 | Rail logistics | SHOULD | No | No | No |
 | Lessons and doctrine | COULD | No | No | No |
-| Belleau Waist | First play check | Standalone skirmish; paint only, no forest effects | No | No |
-| Bellicourt | Second play check | Standalone skirmish; W21 unchanged, placement and M7 untested | No | No |
+| Belleau Waist | First play check | Standalone + PR #2 candidate; paint only, no forest effects | No | No |
+| Bellicourt | Second play check | Standalone + PR #2 candidate; W21 unchanged, placement and M7 untested | No | No |
 | Bourlon | Third play check | Partial: sparse editor field, no working woods | No | No |
 | New maps in campaign | MUST | No front bindings yet | No | No |
 | Foothold, line inspection and HUD | Skirmish controls | Two stock-map prototypes, Lua only | No | No |
@@ -34,6 +34,14 @@
 
 - PR #1 `claude/ci-check` 8f0d386: CI check SUCCESS confirmed by Claude, exact Gemini APPROVE. Compared master 26b019c and proposed merge: identical duplicate report (1,004 lines, 5.23%), 19 folders / 413 files / 205 Python / 19,195 lines; unchanged Lua and thermal checks. Read-only workflow delegates to the gate, no second implementation. Follow-up: pin pylint and state Lua deps explicitly.
 - PR #2 `lead/daily-fields` 7142326: two-field private **branch candidate only**, `work/daily-5jgqa65h/V2-daily-7142326f183c.zip`, SHA-256 `acb76ad73eeea46b5d6f291554739a72ae09f06dea44dcea6dc9f9fc06b585e7`. Paired selector and per-field replays offline only. No live launch, tag or verification. W33 requested; W34 contracts queued after W33. W21/22/23 closed without map changes or further launches.
+
+## 16 Dec 07:36 UTC · branch installation, not master
+
+PR #2 superseding tip 66e8d77: `python3 -B -m tools.daily --install`, `work/daily-t6jrwgiz/V2-daily-66e8d775c44b.zip` SHA-256 `b71721057590ba70303baadae8db61c260146c080a950a72a15cdb77cb58c9a0`, files under `work/private/daily-28oz0xp_/pfx/drive_c/users/steamuser/Documents/Petroglyph/TheGreatWar/Mods/V2`. Fresh installation read back, no Proton initialization or enablement. Prior clientless Steam/auth failure remains BLOCKED; no retry. Save guard remains mandatory, storage resolved. PR #3 tightens lint and isolates reports. Both need independent exact-tip approval and CI.
+
+## Known debt
+
+- PR #1 merged at 8f0d386 before follow-up policy. Low: pin pylint and explicitly install Lua dependencies. Claude has the fix on `claude/ci-check` 2195355; leave to separate review rather than overlap PR #3.
 
 ## Historical notes · not feature status
 
