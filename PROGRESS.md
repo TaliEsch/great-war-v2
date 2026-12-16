@@ -212,3 +212,7 @@ Owner trial target 21 December evening; deadline 22 December 2026. **Game-verifi
 ### 01:33 GMT · one genuine field per smoke
 
 * [Single-card root](docs/tests/bellicourt-layers.md#lead--16-dec--isolated-registration-and-outstanding-surrender-check) with distinct test art separates the plain Bellicourt skirmish from both proxy studies. Next: guard the inherited surrender transfer against missing slots here and on both proposed woods. Editor preflight remains occupied; no changes to W5 control, launch limits or access. Zero verified game features.
+
+### 01:36 GMT · first plain-field candidate
+
+* [Bellicourt only](docs/tests/bellicourt-layers.md#lead--16-dec--field-local-surrender-transfers): `work/lead-editor/solo-smoke-02lyn4ub/V2` now omits nonexistent targets from stock surrender processing. Confirmed the old nil query in Lua. Both seats exercise declining, accepting, transfers after an exchange and absent capture notifications. Applies to both wood plans too. No native test or change to score, AI or the 0.3 archive. Still need real placement, reserves, supply and notification checks; still no game launch.
