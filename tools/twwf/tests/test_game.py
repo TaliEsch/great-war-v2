@@ -1,30 +1,14 @@
 """Synthetic scratch prefix only. No runtime required."""
-from pathlib import Path
-import tempfile
-import unittest
-from unittest.mock import patch
-from zipfile import ZipFile
+from .test_package import ScratchArchive
 
 from tools.twwf import game, package
 
 
-class InstallTest(unittest.TestCase):
+class InstallTest(ScratchArchive):
     def setUp(self):
-        tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(tmp.cleanup)
-        self.work = Path(tmp.name).resolve()
-        setting = patch.object(package, 'WORK', self.work)
-        setting.start()
-        self.addCleanup(setting.stop)
+        super().setUp()
         self.private = self.work/'private'
-        self.files = {package.META: b'private marker', 'Data/test': b'payload'}
-        members = package.payload(self.files) | {'INSTALL.md': b'test', 'REVISION.txt': b'fixture'}
-        archive = self.work/'sample.zip'
-        with ZipFile(archive, 'x') as z:
-            for path, data in members.items():
-                z.writestr(path, data)
-            z.writestr('SHA256SUMS', package.checksums(members))
-        self.pin = archive.name, package.digest(archive.read_bytes())
+        self.pin = self.fixture(self.members)
 
     def test_exact_install_never_overlays(self):
         first = game.install(self.pin)

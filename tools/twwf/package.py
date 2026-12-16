@@ -41,8 +41,10 @@ def digest(data):
 
 
 def archive_check(files, out, basename, validate):
-    """Seal an internal snapshot only after checking the extracted build."""
-    safe_names(files)
+    """Seal a single ZIP in a fresh directory beneath WORK after extracted checks."""
+    safe_names([basename, *files])
+    require(Path(basename).name == basename and basename.endswith('.zip'))
+    require(WORK in out.parents and out.resolve() == out and out.is_dir() and not any(out.iterdir()))
     # Extract only our exact, verified entries. Execute the extracted scripts, not mod/.
     tmp = out / 'UNVERIFIED.part'
     with zipfile.ZipFile(tmp, 'x') as z:
