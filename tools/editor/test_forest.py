@@ -68,3 +68,51 @@ class Forest(unittest.TestCase):
                 forest.border(bad, inset, 3)
         with self.assertRaisesRegex(ValueError,'outer movement'):
             forest.border(outer, inset, 4)
+
+    def test_uncredited_fringe(self):
+        import numpy as np
+        clear = np.zeros((14,28,3),dtype=np.uint8)
+        clear[:,:,1] = 255
+        painted = clear.copy()
+        boxes = [(3,3,11,11),(16,3,24,11)]
+        for l,t,r,b in boxes:
+            painted[t:b,l:r] = (0,0,255)
+        def mask():
+            return forest.movement(clear,painted,boxes)
+        painted[3,4] = (0,140,115)
+        self.assertEqual(mask().sum(),127)
+        painted[3,4] = (5,140,110)
+        with self.assertRaisesRegex(ValueError,'blend'):
+            mask()
+        painted[3,4] = (0,0,255)
+        painted[6,6] = (0,225,30)
+        with self.assertRaisesRegex(ValueError,'incomplete'):
+            mask()
+        painted[6,6] = (0,0,255)
+        painted[8,13] = (0,225,30)
+        with self.assertRaisesRegex(ValueError,'outside'):
+            mask()
+        painted[8,13] = (0,255,0)
+        clear[5,5] = (0,200,0)
+        with self.assertRaisesRegex(ValueError,'clear ground'):
+            mask()
+
+    def test_save_as(self):
+        from crossing import TITLE
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            (root/(TITLE+'.ted')).write_bytes(b'terrain')
+            for layer in ('SHARED','ALLIED_CTRL','FOREST'):
+                for suffix in ('sob','cpd','gpd'):
+                    p = root/f'{TITLE}_{layer}.{suffix}'
+                    p.write_bytes(p.name.encode())
+            self.assertEqual(len(forest.exclusive_layer(root)),3)
+            extra = root/'another'
+            extra.touch()
+            with self.assertRaisesRegex(ValueError,'outputs'):
+                forest.exclusive_layer(root)
+            extra.unlink()
+            obj = root/(TITLE+'_FOREST.sob')
+            obj.write_bytes(obj.read_bytes()+b'new object')
+            with self.assertRaisesRegex(ValueError,'XML'):
+                forest.exclusive_layer(root)

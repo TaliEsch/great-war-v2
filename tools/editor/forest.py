@@ -30,6 +30,36 @@ def scratch(write=False):
     return folder
 
 
+
+def exclusive_layer(folder):
+    """The original TED, control and shared layers must survive Save As.
+
+    Require the renamed XML to differ only where the editor records its
+    name. Treat the two new native passability files as opaque, not a test
+    of the paint or the contexts. Those must be read back through the GUI.
+    """
+    from crossing import TITLE
+    baseline = TITLE+'_SHARED'
+    saved = TITLE+'_FOREST'
+    originals = {TITLE+'.ted'} | {f'{TITLE}_{layer}.{ext}' for layer in
+                                  ('SHARED','ALLIED_CTRL') for ext in ('sob','cpd','gpd')}
+    names = {saved+'.'+ext for ext in ('sob','cpd','gpd')}
+    require({p.name for p in folder.iterdir()} == originals|names, 'unexpected forest outputs')
+    results = {}
+    for name in sorted(names):
+        path = folder/name
+        require(path.resolve() == path and path.is_file() and path.stat().st_nlink == 1
+                and 0 < path.stat().st_size <= 32<<20, 'unexpected export '+name)
+        blob = path.read_bytes()
+        if path.suffix == '.sob':
+            source = (folder/(baseline+'.sob')).read_bytes()
+            old = (baseline+'.sob').encode()
+            require(source.count(old) == 1 and blob == source.replace(old,name.encode()),
+                    'unexpected shared XML drift')
+        results[name] = digest(blob)
+    return results
+
+
 def overview(run, name):
     from PIL import Image
     import numpy as np
@@ -54,6 +84,28 @@ def paired(base, painted, rgb, boxes):
         require(changed[top+1:bottom-1,left+1:right-1].all(), 'incomplete paint')
     require(not changed[~permitted].any(), 'edited outside patches')
     return changed
+
+
+def movement(base, painted, boxes):
+    """Two blue Movement patches on otherwise clear ground (not vehicle proof).
+
+    The overview can blend a boundary with the background. Accept only
+    green/blue interpolation there. Don't credit that fringe as blue.
+    """
+    import numpy as np
+    require(base.shape == painted.shape and base.shape[-1] == 3, 'wrong overview')
+    blue = (0,0,255)
+    changed = (painted != base).any(axis=2)
+    require((base[changed] == (0,255,0)).all(), 'not clear ground')
+    faded = changed & (painted != blue).any(axis=2)
+    rgb = painted[faded]
+    require((rgb[:,0] == 0).all() and (rgb.sum(axis=1) == 255).all(), 'unexpected blend')
+    full, core = painted.copy(), painted.copy()
+    full[faded] = blue
+    core[faded] = base[faded]
+    paired(base, full, blue, boxes)  # no new mark, even blended, outside the margin
+    return paired(base, core, blue, boxes)
+
 
 def border(movement, brush, margin):
     """Require a full exclusion rim, not just containment at the centre."""
