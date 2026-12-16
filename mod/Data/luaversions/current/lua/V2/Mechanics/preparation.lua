@@ -4,7 +4,8 @@ local rule={id='preparation',version=1,events={round=true,ownership=true,prep_of
 
 function rule.valid(state,cfg,round,util)
     if type(state)~='table' then return false end
-    if not next(state) then return round<=cfg.start end
+    -- Store seeds every new slot with {}, even after the offer window.
+    if not next(state) then return true end
     for k in pairs(state) do
         if k~='phase' and k~='plan' and k~='battle' and k~='mode' and k~='supply' then return false end
     end

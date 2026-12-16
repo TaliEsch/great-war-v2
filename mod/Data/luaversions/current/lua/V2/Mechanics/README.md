@@ -30,11 +30,11 @@
 - Missing receipt, rejection, timeout or lost eligibility gives no retry. Never pay a native price in Lua.
 - Preparation: one plan, confirmed debit, two contiguous advances, one matching fee request.
   Uncorrelated payment or ambiguous attack closes it. Ignore only the exact mirror and 19→20 control.
-  No retry or renewal. Only a separate settlement confirms use; next round closes.
+  Empty late starts grant nothing. Only settlement confirms use; no retry or renewal.
 
 ## Side effects
 - None outside private input state. No engine calls, sibling imports, RNG, timers or logging.
 - Only Core arbitrates proposals; observer candidates never change the battlefield.
 - `tools/lua/front_memory.lua` covers two fronts, duplicate reports, reload and rejection.
 - `tools/check` runs `tools/lua/crises.lua` to exercise the proposed fact boundary only; see `docs/designs/crises.md`.
-- `tools/lua/preparation.lua` replays synthetic facts only; see `docs/tests/preparation.md`.
+- `tools/check` runs `tools/lua/preparation.lua` with synthetic facts only; see `docs/tests/preparation.md`.

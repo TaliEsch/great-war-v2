@@ -28,7 +28,7 @@ local function corrupt(key,value)
     assert(not pcall(rt.hooks.start,rt,bad.round,bad,true))
     rejects=rejects+1
 end
-local function new(reverse)
+local function new(reverse,start)
     if reverse then
         id,side,enemy,source,dest='V2_preparation_32_19_r19',central,allied,thionville,verdun
     else
@@ -36,8 +36,8 @@ local function new(reverse)
     end
     runs=runs+1
     choice,discount=nil,nil
-    root=rt.hooks.start(rt,18,nil,false,function(name) return name end)
-    rt.hooks.receive(rt,root,19,{Round=19},{kind='round'})
+    root=rt.hooks.start(rt,start or 18,nil,false,function(name) return name end)
+    if not start then rt.hooks.receive(rt,root,19,{Round=19},{kind='round'}) end
     phase(nil)
 end
 -- Recorder exists only on this fixture's local Core. No price application.
@@ -100,6 +100,21 @@ local function churn(region)
     rt.hooks.receive(rt,root,root.round,{RegionID=region},{kind='ownership'})
 end
 
+-- Store.start must accept its empty seed and restore it even after the offer
+-- window, without granting a late offer, a catch-up or a ready attack.
+for _,start in ipairs({20,21,22,rt.config.max_round}) do
+    new(false,start)
+    assert(not next(state()) and not send(fact('prep_offer')) and not send(fact('prep_attack')))
+    reload(); phase(nil)
+    assert(not next(state()) and not send(fact('prep_offer',19)))
+    assert(not send(fact('prep_offer')) and not send(fact('prep_attack')))
+    if start<rt.config.max_round then
+        advance(start+1); phase('closed')
+        assert(not send(fact('prep_attack')))
+    end
+    assert(not choice and not discount)
+end
+
 -- Explicitly reverse the front in the second setup. Role, not a human flag,
 -- drives the same rule. Auto here assumes exactly the same absent fee hook.
 for _,reverse in ipairs({false,true}) do
@@ -145,21 +160,19 @@ local function invalid(stage,key,value,nested)
     local t=nested and e.payload or e
     t[key]=value
     assert(not send(e))
-    if stage=='prep_offer' then assert(not choice)
-    elseif stage=='prep_payment' then
-        phase('closed')
+    if stage=='prep_offer' then assert(not choice) else phase('closed') end
+    if stage=='prep_payment' then
         assert(not send(fact('prep_payment'))) -- valid same-round correction must not arm
         phase('closed'); advance(20); advance(21)
         assert(not send(fact('prep_attack')) and not discount)
     elseif stage=='prep_attack' then
-        phase('closed')
         local later=fact('prep_attack'); later.payload.battle=38
         assert(not send(later) and not discount); phase('closed')
-    elseif stage=='prep_settlement' then assert(state().phase~='used')
-    else
-        if root.round<20 then advance(20) end
-        if root.round<21 then advance(21) end
-        assert(not discount and state().phase~='ready')
+    elseif stage=='prep_settlement' then
+        assert(not send(fact('prep_settlement'))); phase('closed')
+    elseif stage=='wait' or stage=='ready' then
+        if stage=='wait' then advance(21) end
+        assert(not send(fact('prep_attack')) and not discount)
     end
     finish()
 end
@@ -233,7 +246,7 @@ assert(not send(fact('prep_settlement',21))); phase('closed')
 new(); ready(); corrupt('plan','fake'); corrupt('extra',true); corrupt('phase','paid')
 corrupt('phase','used'); corrupt('phase','pending'); corrupt('battle',37)
 assert(send(fact('prep_attack'))); corrupt('mode','other'); corrupt('battle',-1); corrupt('plan',nil)
-finish(); corrupt('plan',id); corrupt('phase',nil)
+finish(); corrupt('plan',id); corrupt('phase','unknown')
 
 -- Paired counterfactuals, not a currency adapter or a battle simulation.
 local pairs_run,better,worse,blocked=0,0,0,0
