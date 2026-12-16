@@ -108,8 +108,8 @@ def surface(name, case):
     return cost
 
 
-def sweep(path, goal):
-    """Square-dilate the central portion only, clipped off the destination."""
+def sweep(path, goal, full=False):
+    """Square-dilate central crossing (or entire route for strict audit)."""
     im = Image.new('L',SIZE)
     for a,b in zip(path,path[1:]):
         ImageDraw.Draw(im).line([pixel(a),pixel(b)],1)
@@ -117,12 +117,14 @@ def sweep(path, goal):
     # Difference array avoids large slow maximum filters on each path.
     diff = np.zeros((SIZE[1]+1,SIZE[0]+1),np.int32)
     for i,j in zip(y,x):
-        if abs(i-419) <= 40:
+        if full or abs(i-419) <= 40:
             diff[i-20,j-20] += 1
             diff[i+21,j-20] -= 1
             diff[i-20,j+21] -= 1
             diff[i+21,j+21] += 1
     mask = diff[:-1,:-1].cumsum(0,dtype=np.int32).cumsum(1,dtype=np.int32)>0
+    if full:
+        return mask
     u,v = pixel(GOALS[goal])
     yy,xx = np.ogrid[-30:31,-30:31]
     mask[v-30:v+31,u-30:u+31] &= xx**2+yy**2 > 900

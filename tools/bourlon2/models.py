@@ -44,7 +44,7 @@ class Grid:
         self.w = w
         self.start = {k:int(abs(y-b).argmin()*len(x)+abs(x-a).argmin())
                       for k,(a,b) in origins(name).items()}
-        require(all(w.ravel()[i] for i in self.start.values()),'blocked grid start')
+        self.blocked = [k for k,i in self.start.items() if not w.ravel()[i]]
         self.xy = {k:self.coord(i) for k,i in self.start.items()}
 
     def coord(self, i):
@@ -134,6 +134,8 @@ class Mesh:
         self.name,self.case = name,case
         self.xy = origins(name)
         self.cost = surface(name,case)
+        self.blocked = [k for k,(x,y) in self.xy.items()
+                        if not 0 < self.cost[419-round(y/40),341+round(x/40)] < 10]
         self.nodes,self.pairs,self.samples = links(tuple((k,*p) for k,p in self.xy.items()))
         self.costs = weights(self.cost,self.samples)
         self.cache = {}

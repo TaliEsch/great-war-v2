@@ -79,7 +79,10 @@ def w2(out,model,case,g,radius,routes):
 
 def probe(model,case,radius,out=None):
     owners = starts(case)
-    ids = list(owners)+list(RESERVES)
+    # A closed notional staging spot is a negative result, never snap it.
+    require(not model.blocked or case==WITHHELD and set(model.blocked)<=set(RESERVES),
+            f'blocked approach {model.blocked}')
+    ids = list(owners)+[k for k in RESERVES if k not in model.blocked]
     routes = {g:model.solve(g,radius,ids) for g in GOALS}
     for g,r in routes.items():
         require(set(r)==set(ids),f'missing approach {g}: {set(ids)-set(r)}')
@@ -90,7 +93,7 @@ def probe(model,case,radius,out=None):
     for i,s in enumerate(SIDES):
         other = SIDES[1-i]
         home,away = SEATS[s],SEATS[other]
-        moves[s] = {k:costs[k] for k in RESERVES if (k[-1]=='2')==(i==0)}
+        moves[s] = {k:costs[k] for k in RESERVES if k in costs and (k[-1]=='2')==(i==0)}
         def nearest(ids,g):
             return round(best(routes[g],ids)[0])
         for g in home:
@@ -117,8 +120,12 @@ def probe(model,case,radius,out=None):
     role = {g:[round(min(a,b)/max(a,b),4) for a,b in zip(races[g],races[q])]
             for g,q in [('A','X'),('B','Y')]}
     shared = {a+b:overlap(attacks[a]['path'],attacks[b]['path']) for a in 'XY' for b in 'AB'}
-    return dict(origins=model.xy,costs=costs,opening=races,lost=loss,attacks=attacks,
+    result = dict(origins=model.xy,costs=costs,opening=races,lost=loss,attacks=attacks,
                 ranking=ranking,role=role,shared=shared,response=responses(moves))
+    if model.blocked:
+        result['unavailableReserve'] = model.blocked
+        print('No staging here:',model.blocked)
+    return result
 
 
 def line(label,r):
