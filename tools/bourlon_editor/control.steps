@@ -1,0 +1,52 @@
+tall
+wait 9
+click 22 37
+wait 1
+click 83 83
+wait 2
+expect open Open
+type V2_BOURLON_01.ted
+key Return
+wait 7
+expect terrain V2_BOURLON_01.ted - <no server object file>
+click 22 37
+wait 1
+click 111 156
+wait 2
+expect object Open
+type V2_BOURLON_01_SRC_ALLIED_CTRL.sob
+key Return
+wait 4
+expect shared V2_BOURLON_01.ted - V2_BOURLON_01_SRC_ALLIED_CTRL.sob
+click 22 37
+wait 1
+click 111 222
+wait 2
+expect saving Save As
+key Home shift+End
+type V2_BOURLON_01_ALLIED_CTRL
+key Return
+wait 6
+expect complete V2_BOURLON_01.ted - V2_BOURLON_01_ALLIED_CTRL.sob
+move 1067 830
+key ctrl+d
+wait 1
+wheel 60 5
+wait 5
+snap plain
+move 995 1268
+wait 2
+snap south
+move 1141 357
+wait 2
+snap north
+move 1067 312
+wait 2
+snap e4
+move 823 699
+wait 2
+snap village
+move 1156 826
+wait 2
+snap saddle
+end

@@ -1,0 +1,35 @@
+wait 9
+click 22 37
+wait 1
+click 83 83
+wait 2
+expect open Open
+type V2_BOURLON_01.ted
+key Return
+wait 12
+expect terrain V2_BOURLON_01.ted - <no server object file>
+click 22 37
+wait 1
+click 111 156
+wait 2
+expect object Open
+type V2_BOURLON_01_SHARED.sob
+key Return
+wait 14
+expect shared V2_BOURLON_01.ted - V2_BOURLON_01_SHARED.sob
+click 1327 62
+wait 10
+snap movement
+click 697 62
+wait 4
+click 517 989
+wait 3
+snap heights
+click 307 989
+wait 2
+expect export Save As
+type Z:\evidence\out.png
+key Return
+wait 5
+snap exported
+end
