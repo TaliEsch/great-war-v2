@@ -201,12 +201,12 @@ for _,edge in ipairs({{a,b,'19_20'},{b,a,'20_19'},{a,c,'19_32'},{c,a,'32_19'}}) 
     loss()
     tick()
     assert(#calls==1)
-    local _,_,advance,_,restored=vm{receipt=true,restore=before}
+    local _,_,advance,_,restored=vm{round=8,receipt=true,restore=before}
     advance()
     assert(#restored==1 and restored[1]==calls[1])
-    vm{restore=before,reject_legacy=true} -- no cross-mode loads
+    vm{round=8,restore=before,reject_legacy=true} -- no cross-mode loads
     before.state.receipt_attempted=nil
-    vm{receipt=true,restore=before,reject_legacy=true}
+    vm{round=8,receipt=true,restore=before,reject_legacy=true}
 end
 do
     local e,send,tick,reload,calls,log=vm{receipt=true,dialog_error=true}
