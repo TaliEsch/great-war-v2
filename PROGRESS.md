@@ -274,3 +274,7 @@ Owner trial target 21 December evening; deadline 22 December 2026. **Game-verifi
 ### 03:35 GMT · editor check, cooling
 
 * Read-only autumn marker check closed normally but reached 84.625°C, near the 85°C stop. No repeated launch. Use existing captures; return to a shorter job and cooler start if more editor work is needed. W15 delivered, W16 partial handoff transferred to W18; #38 and #43 reflect the branch disposition, not game acceptance.
+
+### 03:48 GMT · two skirmish commands
+
+* [The eastern pocket has fewer choices](docs/tests/bellicourt-layers.md#lead--16-dec-0348-gmt--ordinary-command-pockets). Both ends have adjacent Home centres under the expected orientation, but both northward bends on the east land in the seam. Keep the control; inspect a private alternative in the map editor. A game is still needed to verify native placement, reserves and supply. Startup temperature must now be <62°C after any slot wait as well.

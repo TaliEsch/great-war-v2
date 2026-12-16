@@ -1,9 +1,9 @@
-tall
 wait 15
 click 85 37
 wait 1
-move 245 126
+key Home Down Down Down
 wait 1
+snap view
 key Right
 wait 2
 snap menu

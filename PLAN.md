@@ -64,4 +64,4 @@
 62. [x] Lead: [verify skirmish season set](docs/designs/bellicourt-layers.md#16-dec--seasonal-edge-acceptance) and MapEdge in the reopened official editor before owner trials.
 63. [ ] Lead: [ordinary marker and placement grid](docs/designs/bellicourt-layers.md#16-dec--start-marker-check-at-deployment-scale) in the reopened editor. Compare both banks to the paid layout, no configurator or gameplay inference.
 64. [x] Lead: exercise [stock lobby combinations](docs/designs/bellicourt-layers.md#16-dec--skirmish-options-and-teams) on the private cards; keep game-managed weather separate from the editor preset.
-65. [ ] Lead: check [both skirmish command pockets](docs/designs/bellicourt-layers.md#16-dec--ordinary-command-pockets) and the turn from the two middle reserves on the reopened ordinary field, not W15's historical anchors.
+65. [x] Lead: check [both skirmish command pockets](docs/designs/bellicourt-layers.md#16-dec--ordinary-command-pockets) and the turn from the two middle reserves on the reopened ordinary field, not W15's historical anchors.
