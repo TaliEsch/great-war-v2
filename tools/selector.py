@@ -39,7 +39,7 @@ def text(path):
         return list(csv.reader(f, strict=True))
 
 
-def selector(mod, game, *, crossing=False, solo=False, wood=None):
+def selector(mod, game, *, crossing=False, solo=False, wood=None, integration=False):
     if not __debug__:
         raise RuntimeError('Assertions must be enabled')
     flag = {'V2_WAIST_00': (187, 421), 'V2_BOURLON_01': (186, 500)}
@@ -54,7 +54,10 @@ def selector(mod, game, *, crossing=False, solo=False, wood=None):
     assert meta.tag == 'GreatWarMods' and len(meta) == 1
     role = 'ModInfo/ModTypeText'
     assert meta.findtext(role) == ET.parse(sample / 'TheGreatWar_Mod.xml').findtext(role)
-    assert (meta.findtext('ModInfo/VersionHigh'), meta.findtext('ModInfo/VersionLow')) == ('0', '4' if crossing or wood else '3')
+    if integration:
+        assert crossing and not solo and not wood
+    minor = '5' if integration else ('4' if crossing or wood else '3')
+    assert (meta.findtext('ModInfo/VersionHigh'), meta.findtext('ModInfo/VersionLow')) == ('0', minor)
     header, *rows = text(mod / 'Data/Text/V2.csv')
     sample_csv, = (sample / 'Data/Text').glob('*.csv')
     assert header == text(sample_csv)[0] and len(header) == 23

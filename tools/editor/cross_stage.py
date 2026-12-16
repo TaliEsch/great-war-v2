@@ -1,4 +1,4 @@
-"""Private Bellicourt skirmish smoke root. No archive, installation or game launch."""
+"""Private Bellicourt skirmish smoke root. No installation or game launch."""
 import argparse
 import json
 from math import dist
@@ -131,7 +131,9 @@ def verify_repaint(control, updated):
     }, 'not the reviewed pair of autumn files')
 
 
-def stage(depth=False, solo=False, archive=False, autumn=False, observe=False):
+def stage(depth=False, solo=False, archive=False, autumn=False, observe=False, integration=False):
+    if integration and (solo or depth or archive or autumn or observe):
+        raise ValueError("integration requires the ordinary three-card control only")
     if observe and (not solo or archive or autumn or depth):
         raise ValueError('observe requires the single six-piece control only, never archive')
     if autumn and (archive or not solo):
@@ -162,28 +164,35 @@ def stage(depth=False, solo=False, archive=False, autumn=False, observe=False):
         # Keep the private probe out of the released descriptor and all other roots.
         control = ''.join(f'{digest(data)}  V2/{k}\n' for k,data in sorted(files.items()))
         require(digest(control.encode())=='8979866748a3cc6c91738f6627d0ded8236bd53992a832a845c1e56e6d133460',
-                'not the reviewed 18-file field')
+                    'not the reviewed 18-file field')
         files[LUA+'MapScripts/'+TITLE+'.lua'] += Path(__file__).with_name('check_start.lua').read_bytes()
         prefix = 'observe-' + prefix
     if autumn:
         files = autumn_field(files, depth)
         prefix = 'autumn-' + prefix
+    if integration:
+        from integration import prepare
+        prepare(files)
+        prefix = 'integration-'
     out = Path(tempfile.mkdtemp(prefix=prefix,dir=PRIVATE))
     folder = out/'V2'
     print('private stage:',folder,flush=True)
     def validate(folder):
-        selector(folder, WORK/'game', crossing=True, solo=solo)
+        selector(folder, WORK/'game', crossing=True, solo=solo, integration=integration)
         subprocess.run([sys.executable,'-B','tools/lua/check.py','--mod-root',folder,'--solo' if solo else '--crossing'],cwd=ROOT,check=True)
-    if archive:
+    if archive or integration:
         payload = {'V2/'+name:data for name,data in files.items()}
         def sums():
             return ''.join(f'{digest(data)}  {k}\n' for k,data in sorted(payload.items())).encode('ascii')
-        require(digest(sums())=='8979866748a3cc6c91738f6627d0ded8236bd53992a832a845c1e56e6d133460',
-                'not the reviewed 18-file field')
-        payload['INSTALL.md'] = git('show',rev+':docs/BELLICOURT.md')
+        if not integration:
+            require(digest(sums())=='8979866748a3cc6c91738f6627d0ded8236bd53992a832a845c1e56e6d133460',
+                    'not the reviewed 18-file field')
+        name = 'Integration' if integration else 'Bellicourt'
+        guide = 'INTEGRATION' if integration else 'BELLICOURT'
+        payload['INSTALL.md'] = git('show',rev+':docs/'+guide+'.md')
         payload['REVISION.txt'] = (rev+'\n').encode('ascii')
         payload['SHA256SUMS'] = sums()
-        archive_check(payload,out,f'V2-Bellicourt-private-{rev[:12]}.zip',validate)
+        archive_check(payload,out,f'V2-{name}-private-{rev[:12]}.zip',validate)
         return
     for name,data in files.items():
         path = folder/name
@@ -205,4 +214,5 @@ if __name__=='__main__':
     parser.add_argument('--archive', action='store_true', help='internal trial with its own guide; requires --solo')
     parser.add_argument('--autumn', action='store_true', help='trial on the repainted ground; requires --solo')
     parser.add_argument('--observe', action='store_true', help='private first-deployment diagnostic only; requires --solo')
+    parser.add_argument('--integration', action='store_true', help='after solo trials: verify and seal the exact three-card rehearsal')
     stage(**vars(parser.parse_args()))
