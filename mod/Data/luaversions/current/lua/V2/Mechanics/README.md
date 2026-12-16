@@ -1,11 +1,9 @@
-# Strategic rules · front_memory, crises and preparation
+# V2 rules · front_memory, crises, preparation and offline orders
 
 ## Interface
-- Return `{id,version,events,valid,step}` and a separate `<id>Data.lua` table.
-- `valid(state,cfg,round,util)` checks plain state at load and after each step.
+- Return `{id,version,events,valid,step}` and `<id>Data.lua`; `valid(state,cfg,round,util)` checks each load and step.
 - `step(state,event,cfg)` receives private copies; returns next state and ordered intents.
-- Example: consume a `destroyed` report at round 4, then `{kind='round',round=5}`.
-- Inputs: `source`, `dest`, `object_type`, `count` for reports; `region` for ownership.
+- Example: `destroyed` with `source,dest,object_type,count`, then `round`; `ownership` uses `region`.
 - `front_memoryData` provides exact pilot edges, thresholds, region order, effect name and `region_cause` accepted by Core.
 - `crisesData` sets the single Allied calendar window, two object types and stock limits.
 - Proposed `crises` inputs: `round` with human `side`, payload `{year,month,supply,resources,national_will}`;
@@ -15,13 +13,14 @@
   `round`, `prep_attack`, `prep_settlement` need `round,id,side,source,dest` and fresh role/owners;
   `prep_cancel` or endpoint `ownership` interrupts. [Payloads](../../../../../../../docs/designs/preparation.md).
 - `prep_choice` and `prep_discount` intents are fixture-only. No delivery in Core.
+- Disabled `ordersData`: synthetic `orders_start`, `orders_watch`, `orders_end` at one fixed round.
+  See [facts](../../../../../../../docs/designs/orders.md). Only the fixture records `orders_row` intents.
 
 ## Invariants
 - `built`, `destroyed` and `captured` are distinct. Only destruction qualifies; `front_memoryData.receipt` permits diagnostic UI.
 - Maximum count per direction, kind and type within a round, not the sum of callbacks.
 - Ownership churn excludes all incident reports for the round. Never infer a new owner.
-- No effect on a skipped round. A qualifying destination emits at most one regional intent.
-- No inference about shell impacts or positions. No replacement for native trench persistence.
+- No skipped-round effect or second regional intent per destination. No inferred impacts/positions or persistence changes.
 - IDs are candidates until matched to real signals. See `docs/designs/front_memory.md`.
 - Crises: reject invalid dates from the first observation (positive integer year, integer month 1–12).
 - `national_will` is optional except for relief: require a fresh integer 1–994 for the +5 branch.
@@ -31,10 +30,11 @@
 - Preparation: one plan, confirmed debit, two contiguous advances, one matching fee request.
   Uncorrelated payment or ambiguous attack closes it. Ignore only the exact mirror and 19→20 control.
   Empty late starts grant nothing. Only settlement confirms use; no retry or renewal.
+- Orders: first visible feasible challenge locks one home. No retry; only natural expiry can confirm a hold.
+  Fresh root per battle. Forced live timeout voids; discontinuity is silent. Send `orders_gap` on load or uncertainty.
 
 ## Side effects
-- None outside private input state. No engine calls, sibling imports, RNG, timers or logging.
-- Only Core arbitrates proposals; observer candidates never change the battlefield.
+- Private state only. No engine calls, sibling imports, RNG, timers or logging. Core alone arbitrates; observer never writes.
 - `tools/lua/front_memory.lua` covers two fronts, duplicate reports, reload and rejection.
-- `tools/check` runs `tools/lua/crises.lua` to exercise the proposed fact boundary only; see `docs/designs/crises.md`.
-- `tools/check` runs `tools/lua/preparation.lua` with synthetic facts only; see `docs/tests/preparation.md`.
+- `tools/check` replays synthetic `tools/lua/{crises,preparation}.lua`; see `docs/designs/crises.md`, `docs/tests/preparation.md`.
+- Run `tools/lua/orders.lua` separately (Lua 5.1); no observer, registration or daily change. See `docs/tests/orders.md`.

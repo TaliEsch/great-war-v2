@@ -1,0 +1,51 @@
+# Keep one open · offline decision and refusal traces · 16 Dec 2026
+
+**Leave off.** No play-test, UI, field detection, AI result, save compatibility or campaign effect. [Frozen draft and static source locators](../designs/orders.md) · [front controls](../designs/campaign-fronts.md) · [replay](../../tools/lua/orders.lua). Independent EGM review is separate from code review.
+
+## What would change a decision?
+
+One synthetic 2-home, 1-away setup. A and B start ours. The defender can still spend the same last allowance at either point after first pressure, not both. Both responses are stipulated legal. Each seed is a **fixed pair of authored histories**, not a random draw. Keep initial conditions and first pressure fixed within a pair. Compare a preference for final home count with one for continuous retention, breaking ties by final count. Neither is a prediction of stock victory. The game gets no command or price change.
+
+`O` ours, `N` neutral, `T` theirs; each snapshot lists A then B, from a common `OO` start through ordinary expiry. Last snapshot repeated at expiry. These are requests to the fixture recorder, not displayed results.
+
+| Seed · first pressure | Commit A | Commit B | Prefer count / prefer retention |
+|---|---|---|---|
+| 301 · A | OT, held | NO → OO, broken | B / A |
+| 302 · B | ON → OO, broken | TO, held | A / B |
+| 303 · A | OT, held | OO, held | B / B |
+| 304 · A | OO, held | TO, broken | A / A |
+
+301 and 302 trade one final home for preventing a temporary loss. Recovering the point cannot repair the order. 303 is the adverse case for “always answer pressure”: B preserves both without sacrificing the order. 304 is an adverse case for adding the order at all: ordinary defence already dominates. Across these inputs following pressure **always** earns the order. No evidence a player can tell 301, 303 and 304 apart at the decision, or that any of the assumed responses is reachable. The fixture tests the accounting distinction, not decision depth. Require an actual visible difference and a costly reversal on replay; if unavailable, or if accepting an early finish is discouraged, cut the rule rather than pay for it.
+
+## One prefix, different authority to assess
+
+For the same 19→32 setup, trial ID 51, fixed round 18 and raw age 2, replay `start → OO challenge A → OT paused → OO resumed`. No elapsed-time counter. Vary **only** the prior count and ending. `battles=0` is the authored first-visit control; from the game that value could equally mean missing data. Neither state identifies prior outcomes.
+
+| End before transfers | Zero previous reports | One verified prior battle |
+|---|---|---|
+| Natural expiry, OO | silent | hold A → held A |
+| Surrender accepted | silent | hold A → void A |
+| Unknown resolution | silent | hold A → void A |
+
+A declined offer is a live observation. A later challenge at B, a duplicate start or a clock pause cannot replace A. During a pause a live neutral or opposing owner at A breaks the order once. If the first contrary ownership arrives only with timeout, there is no ordered live loss: void, not held or broken. Early endings close **before** any awarded transfers, even if stock subsequently runs the timer callback. Every closure is final for that root.
+
+PR #28 regression cases: explicit `continuous=false` closes silently even on surrender, unknown or forced endings. A continuous `timeout` with a complete snapshot, `natural=false` and a running or paused clock withdraws once (`void`). A live clock cannot confirm natural expiry. Four additional Store probes with the rule disabled accept empty and closed saves but reject armed and holding saves.
+
+## Boundary that is still missing
+
+- [Rule](../../mod/Data/luaversions/current/lua/V2/Mechanics/orders.lua) and [data](../../mod/Data/luaversions/current/lua/V2/Mechanics/ordersData.lua) are unregistered. Only a private harness copy opts in. `Hooks.start` uses dummy tokens. No native `orders_*` subscription exists. `Core.dispatch` routes synthetic facts; only this fixture's local Core records `orders_row`. Never install that recorder as a host operation.
+- `verified` is a prerequisite, **not** a computed fact. Even an identified defender, raw age and nonzero previous count cannot prove 32→19 instead of 20→19. No tactical origin bridge demonstrated. The `_ALLIED` name describes control orientation, not the human. `xml/Instances.xml:13146–13152` describes an asymmetric layout in a comment; do not assign from that comment. 2+2, 2+1 and both mirrors are contract stress cases, not claims these arrangements occur on this field. Missing labels, HUD, ownership, reachability, visibility or a competing option mean stock only.
+- For callback and presentation requirements see [technical plan](../designs/orders.md#technical-plan). The normalized stream is a trust boundary. One actual start only; drop proved exact echoes, convert inconsistent starts, stale reversals, incomplete or simultaneous events and missing evidence to `orders_gap` **at the current round**. Core would drop an off-round event before the reducer could invalidate continuity. A matching ID alone cannot authenticate an echo. On any load retire even a well-formed restored slot with a gap before any other event. If continuity cannot be certified, never start. No retrospective replay from strategic reports. Clear a stale row on silent retirement, disablement or HUD failure.
+- Nothing here establishes calibration, balance, path costs or an AI comparison. No four-goal geometry for this decision or campaign observations to fit the shared `tools.twwf.sim` model; no substitute simulator or speculative thousands of battles. No evidence for inclusion in the 22 Dec trial. Keep existing skirmish controls separate.
+
+## Reproduce from w/W30 · PR #28 revision
+
+Use a private ignored physical `work/` mode 0700. Substitute the ticket returned by `wait`. The standalone replay is **not** part of `tools/check`.
+
+```sh
+H=/home/tali/.local/lib/node_modules/@openchamber/web/build/bin/heavy.cjs
+/usr/bin/node "$H" wait 'W30 early outcome and load checks'
+/usr/bin/node "$H" claim TICKET -- taskset -c 0 nice -n 15 bash -ec 'umask 077; export OPENBLAS_NUM_THREADS=1 TWWF_CHECK_ENV=/home/tali/Tali/AI/GreatWar/twwf-extended/work/checks; { "$TWWF_CHECK_ENV/usr/bin/lua5.1" -v; time "$TWWF_CHECK_ENV/usr/bin/lua5.1" tools/lua/orders.lua; time tools/check; } >work/w30.log 2>&1'
+```
+
+Lua 5.1.5: 196 fresh roots, 1,424 dispatches, 54 explicit refusal cases, 4 enabled Store restores followed by gaps, 16 malformed restores rejected, 16 seed branches (4 × 2 choices × 2 priors), 0.061 s wall. Counts overlap. Includes the default-off control, three field names, role and owner checks, both splits, sides and targets, paused switches, duplicates, missing clocks and objects, wrong IDs, withdrawal, forced timeout, gaps and round change. Asserts row identity, destination audience, ordering, terminal count, no active region and no slot errors. `tools/check`: 18 Lua files, 64 unit and 4 guard tests plus existing shared replays, 6.140 s wall. Private output `work/w30.log`. Timing is one local run, not in-game performance.
