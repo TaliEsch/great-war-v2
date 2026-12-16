@@ -7,9 +7,12 @@ local function no() return false end
 -- All native modules are doubles. Only the extracted files and the one stock entry are read.
 local stock = 'MapScripts/FAR_STRATEGIC_EVENTS_FACTION_01.lua'
 if source then
-    local setup=sandbox()
-    setup.require,setup.ScriptRootPath=noop,''
-    load(source..'pglua/Init/Setup.lua',setup)
+    -- Other Setup functions require LuaJIT syntax and the native host, not Lua 5.1.
+    local setup={ScriptRootPath='',string=string}
+    local init=assert(io.open(source..'pglua/Init/Setup.lua','rb'))
+    local resolver=assert(init:read('*a'):match('function PG_User_String%b().-\nend'))
+    init:close()
+    setfenv(assert(loadstring(resolver)),setup)()
     engine.PG_User_String,engine.PG_Print=setup.PG_User_String,noop
     engine.ReadTextFile=function(name)
         local file=assert(name:match('^lua/(.+)$'))
