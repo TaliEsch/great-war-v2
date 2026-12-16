@@ -82,6 +82,8 @@
 
 - #38 `aef5602` APPROVE, all four findings resolved. Built and staged exact master `eef80779b0f5`, tag `v2-day2.3`, via `python3 -B -m tools.daily --install`. Private `work/daily-el_jw_c7/V2-daily-eef80779b0f5.zip` SHA-256 `2bdc0bd270bb3d57dd656d51f77231042daa9e5065375e29a262e0062da60744`. Scratch `work/private/daily-10ned4l3` is not a launch. No selector verdict before two matched deployments. No terrain or AI claims.
 
+- #39 exact `b762441` APPROVE after fixing the pinned function references. Compared `846bda7` with `db1728d` again after #38 (`work/return-gate.2DAFXhTa`): both 11 folders / 195 files, 140 Python / 16,199 lines, zero duplicate lines in both full reports, 21 Lua, 67 + 4 tests and five replays. Source-only audit, no runtime change.
+
 ## Roadmap · order, not deadlines
 
 [Owner budget](OWNER-DECISIONS.md#evening-16-dec-2026--quality-and-time-budget): **at least through mid-January 2027**, then continue until the owner is completely satisfied. Use extra time for repeat play, both factions, balance and regressions. The two active slots and the original 48-hour clocks above remain binding. Each numbered item is a priority, **not** a multi-mechanic slot. After an independent verification or a documented cut, admit only the next small, testable piece.
