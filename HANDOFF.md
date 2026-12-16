@@ -1,10 +1,10 @@
-# Lead handoff · 16 Dec 2026, 08:36 UTC · day 2
+# Lead handoff · 16 Dec 2026, 08:42 UTC · day 2
 ## Current state (five lines)
 1. Master: zero game-verified features, zero calibration battles. Daily 0.6 `v2-day2` at 331ec90, file-installed privately; no launch. See PROGRESS.md first.
 2. Private standalone Belleau Waist and Bellicourt skirmishes built; Bourlon sparse terrain has W18+20 evidence, no working forest. None bound to campaign.
 3. `work/daily-c1rnxrc7/V2-daily-331ec90f99d5.zip` combines Belleau Waist and Bellicourt. `work/private/daily-gyab2vgm` uninitialized prefix; 31 files checked, not game proof. Old 0.5 included two stock proxies, not Waist.
 4. Architecture committed be429fc. Shared thermal policy 3531296. `tools/check` 59d6c1d merged 8e3289f; GitHub CI PR #1 merged 651f678; W33 consolidation in flight. CI dependencies PR #7 merged a00cb3d.
-5. W24 absorbed by lead per 16 Dec CONTINUE; default-off Lua core and observer on `lead/front-memory` only (PR #8 b7dfe5e, see PROGRESS). No live game processes launched this shift; isolated display/input proof only (docs/tests/lead.md 06:50).
+5. W24 absorbed by lead per 16 Dec CONTINUE; default-off Lua core and observer on `lead/front-memory` only (PR #8 7957f21, see PROGRESS). No live game processes launched this shift; isolated display/input proof only (docs/tests/lead.md 06:50).
 
 ## Decisions
 - Read AGENTS.md in order. SANITY, owner decisions and architecture supersede stale brief dates/process. Dec 22 evening verified trial, Dec 29 freeze, Dec 30–31 integrate/test/fix/guide, Jan 1 2027 final. No unverified content in either handoff.
@@ -17,12 +17,12 @@
 - W21 w/W21 f9f2857 returned **unchanged, unverified**. Three surveys never confirmed the territory overlay. No paint, no map candidate. Retain ordinary field, check native placement and M7 in play. No further editor attempt.
 - W21/22/23 closed without merging. Preserve notes; no further slot needed.
 - W22 w/W22 1333941 and W23 w/W23 fc56754 idle, acceptance notes only; no token or game. W22 removed standalone fork on request. Neither merged. Sessions ses_d826947afffePhGxFg3Az05cD2 and ses_d8268efdfffeQeOW3az9GLlZeF.
-- W33 w/W33 worktree created at 331ec90; 24 h max. Worker owns editor consolidation; lead owns build/game CLI, checks and Lua core. W34 folder contracts ready immediately after consolidation. Hold W25–32 implementation for W33 and the Lua core. Max three workers.
+- W33 idle, PR #9 `a768a3a` pending review; lead inspected proposed tree (see PROGRESS). Worker owns editor consolidation; lead owns build/game CLI, checks and Lua core. W34 folder contracts ready immediately after consolidation. Hold W25–32 implementation for W33 and the Lua core. Max three workers.
 - Use OpenChamber session.send with worker's absolute directory ../twwf-wt-Wnn, sessionId, returnResult:true. No Claude CLI. Do not poll. Ask Claude only for worktree operations, owner decisions or safety.
 
 ## Open risks
 - **16 Dec REAL GAME NOW** requests `../real-game-run` before `twwf-play`, conflicting with private-only AGENTS, profile isolation and immediate thermal abort. Requested reconciliation via Claude and wa; no real copy or host input until binding limits met. No private retries. Offline Steam, Cloud off, snapshot and restore on every run. Never handle owner data yourself. Stop on Steam/auth error, no workaround. Do not revive developer/clientless routes.
-- W33 contact: `ses_d822547f4ffeyrJ1jH2CWisrsD`, absolute directory `../twwf-wt-W33` resolved from checkout. PR #7 SHA sent; requested decoupling of simulation and screen from field folders.
+- W33 contact: `ses_d822547f4ffeyrJ1jH2CWisrsD`, absolute directory `../twwf-wt-W33` resolved from checkout. PR #7 SHA sent; worker addressed decoupling of simulation and screen from field folders. Return remaining findings to this session.
 - Cross-battle signals give counts, not coordinates/final owner. No campaign verification possible on skirmishes alone. Workshop refresh HTTP 429; previous public-page audit in docs/01-modding-map.md. Never subscribe or publish.
 
 ## Next actions in order
