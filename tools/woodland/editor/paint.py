@@ -3,7 +3,11 @@
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 
-from tools.woodland.terrain import D, H, ROOT, UNIT, W, pixel, surface, world
+from tools.woodland.terrain import ROOT, UNIT, D, H, W, pixel, surface, world
+
+FOLD_DEPTH = 8300
+SCATTER_RATE = 0.16
+
 
 TITLE = "V2_WAIST_00"
 
@@ -12,7 +16,7 @@ def colors():
     rng = np.random.default_rng(191806)
     x, y = world(*np.meshgrid(np.arange(W), np.arange(H)))
     # Patchwork turns from long western strips to shorter fields in the fold.
-    bearing = np.where(x < -4500 + 0.18 * y, 0.85, np.where(y < -8300, -0.34, 0.25))
+    bearing = np.where(x < -4500 + 0.18 * y, 0.85, np.where(y < -FOLD_DEPTH, -0.34, 0.25))
     u = x * np.cos(bearing) + y * np.sin(bearing)
     v = y * np.cos(bearing) - x * np.sin(bearing) + 120 * np.sin(u / 2600)
     strip = np.floor(v / 1040).astype(int)
@@ -47,7 +51,7 @@ def colors():
         cx, cy = D["landmarks"][place]
         for i in range(-3, 4):
             for side in (-1, 1):
-                if rng.random() < 0.16:
+                if rng.random() < SCATTER_RATE:
                     continue
                 dx, dy = 320 * i, side * rng.integers(290, 550)
                 px = cx + dx * np.cos(angle) - dy * np.sin(angle)

@@ -1,10 +1,14 @@
 """No game or Steam process, host service or sensor used."""
 
-from pathlib import Path
 import runpy
 import unittest
+from pathlib import Path
 from unittest.mock import Mock, patch
 
+if __package__:
+    from tools.twwf.tests import registered
+else:
+    from twwf.tests import registered
 
 guard = runpy.run_path(str(Path(__file__).with_name("smoke-guard.py")))["guard"]
 
@@ -30,6 +34,9 @@ class Guard(unittest.TestCase):
     def test_keep_status(self):
         self.assertEqual(guard(probe(91999), ["false"]), 1)
         self.assertEqual(guard(probe(91999), ["true"]), 0)
+
+
+load_tests = registered(Guard)
 
 
 if __name__ == "__main__":

@@ -7,8 +7,11 @@ if __name__ == "__main__" and not __package__:
 
 import shutil
 import xml.etree.ElementTree as ET
-from tools.twwf.mapio import group, prop, objects
+
 from tools.editor.verify import MAPS, NAME, WORK, check_sob, field, require
+from tools.twwf.mapio import group, objects, prop
+
+__all__ = ["CTRL", "ROLES", "TITLE", "main", "objects", "prop", "seed"]
 
 TITLE = "V2_BELLICOURT_00"
 CTRL = "CENTRAL_CTRL"

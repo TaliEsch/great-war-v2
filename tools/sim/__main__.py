@@ -8,7 +8,7 @@ from xml.etree.ElementTree import ParseError
 
 from .battle import layouts
 from .calibration import calibrate
-from .data import document, integer, load, require, SEATS, synthetic
+from .data import SEATS, document, integer, load, require, synthetic
 from .experiment import compare
 from .settlement import auto_step
 
@@ -61,7 +61,7 @@ def main():
     if args.command != "auto":
         integer(args.seed, 0, 2**63 - 1)
     if args.command != "calibrate":
-        before = dict(zip(SEATS, args.will)) if args.will else r.will
+        before = dict(zip(SEATS, args.will, strict=False)) if args.will else r.will
         for v in before.values():
             integer(v, 1, r.ceiling)
         integer(args.advance_to, 2, r.stop)
@@ -75,12 +75,12 @@ def main():
             s: auto_step(
                 r,
                 s,
-                dict(zip(SEATS, args.supply)),
-                dict(zip(SEATS, args.fatigue)),
+                dict(zip(SEATS, args.supply, strict=False)),
+                dict(zip(SEATS, args.fatigue, strict=False)),
                 before,
                 args.advance_to,
                 args.human,
-                dict(zip(SEATS, args.corps)),
+                dict(zip(SEATS, args.corps, strict=False)),
             )
             for s in SEATS
         }

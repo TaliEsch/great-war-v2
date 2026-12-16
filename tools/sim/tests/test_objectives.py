@@ -1,14 +1,15 @@
 """W4 invented fixtures only. These are never live observations."""
 
+import unittest
 from dataclasses import replace
 from pathlib import Path
-import unittest
+from typing import ClassVar
 from unittest.mock import patch
 
 from tools.sim.calibration import calibrate, check_short, score_short
 from tools.sim.data import document, synthetic
 from tools.sim.objectives import score
-
+from tools.twwf.tests import registered
 
 FIX = document(Path(__file__).with_name("ownership.json"))
 POINTS = FIX["initial"]
@@ -54,7 +55,7 @@ class Trace(unittest.TestCase):
 
 class HeldOut(unittest.TestCase):
     # A hand-labelled score sentinel independent of the predictor. No game origin or AR fit.
-    row = dict(
+    row: ClassVar[dict] = dict(
         id="invented",
         evidence="arithmetic-only",
         split="test",
@@ -113,3 +114,6 @@ class HeldOut(unittest.TestCase):
                 calibrate(r, dict(fixture, auto=[bad]), 0, 100)
         with self.assertRaisesRegex(ValueError, "private-live-ui"):
             calibrate(r, dict(fixture, origin=FIX["origin"]), 0, 100)
+
+
+load_tests = registered(Trace, HeldOut)

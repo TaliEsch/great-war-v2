@@ -1,7 +1,7 @@
 # Shared tools · offline controls
 
 ## Interface
-- Run `tools/check` at the repository root under a [heavy claim](../../../ARCHITECTURE.md#check-environment); likewise for focused runs such as `python3 -B -m unittest tools.twwf.tests.test_thermal`.
+- Run `tools/check` at the repository root under a [heavy claim](../../../ARCHITECTURE.md#check-environment); likewise for focused runs such as `python3 -B -m unittest tools.twwf.tests.test_thermal`. `registered(*cases)` checks discovery counts without changing order or filters.
 - `test_thermal.py` exercises admission, monitoring, sparse evidence and lost sensor readings.
 - `test_mutation.py` checks the nightly queue, pauses, cleanup and replay outcomes with fakes only; no real mutation campaign in CI.
 - `test_isolate.py` checks pinned recipes and SHARED digest pins, mounts, links, admission order and coordinator teardown.

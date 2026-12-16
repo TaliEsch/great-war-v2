@@ -6,9 +6,12 @@ from unittest.mock import patch
 import numpy as np
 
 from tools.maps.topology import analyse, projection, validate
-from tools.woodland.access import decision, graph, stress, touches
+from tools.twwf.tests import registered
+from tools.woodland.access import decision, graph, overlap, stress, touches
 from tools.woodland.build import output
-from tools.woodland.terrain import D, INNER, decode, encode, guide, inside, pixel, surface, verify, world
+from tools.woodland.terrain import INNER, D, decode, encode, guide, inside, pixel, surface, verify, world
+
+DOUBLE_SEPARATOR_COUNT = 2
 
 
 class Terrain(unittest.TestCase):
@@ -36,9 +39,8 @@ class Terrain(unittest.TestCase):
 
     def test_margins(self):
         for flag in ([0, 0], [0, 16000], [11920, 7200]):
-            with patch.dict(D, exits=[["A", flag, [-10800, -7200]]]):
-                with self.assertRaises(ValueError):
-                    verify(self.z)
+            with patch.dict(D, exits=[["A", flag, [-10800, -7200]]]), self.assertRaises(ValueError):
+                verify(self.z)
 
     def test_guides(self):
         for sites in D["layouts"].values():
@@ -92,7 +94,7 @@ class Terrain(unittest.TestCase):
             for key, result in rows.items():
                 for side, other in [("allied", "XY"), ("central", "AB")]:
                     missing = {k for k, cost in result[side].items() if cost is None}
-                    self.assertEqual(missing, set(other) if key.count("+") == 2 else set())
+                    self.assertEqual(missing, set(other) if key.count("+") == DOUBLE_SEPARATOR_COUNT else set())
             self.assertGreater(rows["wood/800"]["removed_edges"], rows["wood/0"]["removed_edges"])
 
     def test_relay(self):
@@ -109,10 +111,11 @@ class Terrain(unittest.TestCase):
             self.assertTrue(all(min(r["home"].values()) < min(r["away"].values()) for r in rows))
 
     def test_overlap(self):
-        from tools.woodland.access import overlap
-
         g = graph("fork", self.z, True)
         rows = overlap(g, analyse(g))
         b = next(r for r in rows if r["seat"] == "allied" and r["goal"] == "B")
         # Independent full-canvas evaluation, before cropping to segment bounds.
         self.assertEqual((b["common"], b["union"]), (145, 834))
+
+
+load_tests = registered(Terrain)

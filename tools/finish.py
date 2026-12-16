@@ -2,9 +2,9 @@
 
 import argparse
 import os
-from pathlib import Path
 import subprocess
 import tempfile
+from pathlib import Path
 
 from tools.twwf import package as pkg
 

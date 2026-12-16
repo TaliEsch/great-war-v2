@@ -1,8 +1,10 @@
 """Only pass authenticated in-memory source to an offline LuaJIT 5.1 VM."""
 
-import ctypes as c
 import re
 import unittest
+
+from tools.lua.runtime import luajit
+from tools.twwf.tests import registered
 
 from . import check
 
@@ -35,20 +37,7 @@ class Setup(unittest.TestCase):
                 name = next(cmd for role, _, cmd in check.SEATS.values() if role == idx)
             self.assertTrue(re.fullmatch("[A-Z0-9_]+", name))
             args.extend([name.encode(), str(x).encode(), str(y).encode()])
-        lib = c.CDLL("libluajit-5.1.so.2")
-        vm = c.c_void_p
-        for name, result, *types in [
-            ("luaL_newstate", vm),
-            ("luaL_openlibs", None, vm),
-            ("luaL_loadstring", c.c_int, vm, c.c_char_p),
-            ("lua_checkstack", c.c_int, vm, c.c_int),
-            ("lua_pushstring", None, vm, c.c_char_p),
-            ("lua_pcall", c.c_int, vm, c.c_int, c.c_int, c.c_int),
-            ("lua_tolstring", c.c_char_p, vm, c.c_int, vm),
-            ("lua_close", None, vm),
-        ]:
-            f = getattr(lib, name)
-            f.restype, f.argtypes = result, types
+        lib = luajit()
         state = lib.luaL_newstate()
         self.assertTrue(state)
         try:
@@ -64,3 +53,6 @@ class Setup(unittest.TestCase):
             self.assertEqual(lib.lua_tolstring(state, -1, None), b"complete")
         finally:
             lib.lua_close(state)
+
+
+load_tests = registered(Setup)

@@ -7,6 +7,12 @@ from pathlib import Path
 import numpy as np
 from PIL import Image, ImageDraw
 
+MAX_STEP = 6
+MAX_SLOPE = 0.18
+SITE_COUNT = 6
+MIN_SPACING = 4000
+
+
 ROOT = Path(__file__).resolve().parents[2]
 SOURCE = ROOT / "maps/belleau/design.json"
 D = json.loads(SOURCE.read_text())
@@ -65,8 +71,8 @@ def inside(pt, extent):
 def zone(pt):
     x, y = pt
     for name, item in D["zones"].items():
-        l, b, r, t = item["box"]
-        if l <= x < r and b <= y < t:
+        left, b, r, t = item["box"]
+        if left <= x < r and b <= y < t:
             return name
     return None
 
@@ -92,7 +98,7 @@ def verify(z):
     dx, dy = np.diff(z, axis=1), np.diff(z, axis=0)
     slopes = np.hypot(dx[:-1], dy[:, :-1]) / UNIT
     max_step = float(max(abs(dx).max(), abs(dy).max()))
-    if max_step > 6 or slopes.max() > 0.18:
+    if max_step > MAX_STEP or slopes.max() > MAX_SLOPE:
         raise ValueError("unexpected terrace")
     for name, flag, exit_pt in D["exits"]:
         if not (
@@ -105,12 +111,12 @@ def verify(z):
     commands = {k: v["command"] for k, v in D["zones"].items() if "command" in v}
     for sites in D["layouts"].values():
         all_sites = commands | sites
-        if set(sites) != set("ABXY") or len(all_sites) != 6:
+        if set(sites) != set("ABXY") or len(all_sites) != SITE_COUNT:
             raise ValueError("roles")
         for key, pt in all_sites.items():
             if not (zone(pt) == key and inside(pt, INNER) and list(world(*pixel(*pt))) == pt):
                 raise ValueError("placement or region")
-            if any(math.dist(pt, q) < 4000 for k, q in all_sites.items() if k != key):
+            if any(math.dist(pt, q) < MIN_SPACING for k, q in all_sites.items() if k != key):
                 raise ValueError("crowded site")
     return dict(
         min=float(z.min()),
@@ -124,6 +130,35 @@ def verify(z):
     )
 
 
+def letter(draw, name, pt):
+    # Letterforms as strokes, independent of installed fonts.
+    glyph = {
+        "A": ["010", "101", "111", "101", "101"],
+        "B": ["110", "101", "110", "101", "110"],
+        "X": ["101", "101", "010", "101", "101"],
+        "Y": ["101", "101", "010", "010", "010"],
+    }[name]
+    u, v = pixel(*pt)
+    for j, row in enumerate(glyph):
+        for i, bit in enumerate(row):
+            if bit == "1":
+                x, y = u + 3 * (i - 1), v + 3 * (j - 2)
+                draw.rectangle((x - 1, y - 1, x + 1, y + 1), "white")
+
+
+def draw_landmarks(draw, points, box):
+    for poly in D["woods"].values():
+        draw.polygon(points(poly), "#77966e", "#476646", width=2)
+    for track in D["field_seams"]:
+        draw.line(points(track), "#bdab72", width=2)
+    for track in D["lanes"]:
+        draw.line(points(track), "#b97640", width=4)
+    for name in ("Lucy-le-Bocage", "Belleau fringe", "Bouresches"):
+        x, y = D["landmarks"][name]
+        for dx, dy in [(-480, 280), (160, 480), (440, -240), (-240, -400)]:
+            draw.rectangle(box(x + dx, y + dy, 160), "#994d39")
+
+
 def guide(sites):
     """RGB TGA: removable visual trace, not movement, ownership or preview."""
     img = Image.new("RGB", (W, H), "#eee4c4")
@@ -135,19 +170,10 @@ def guide(sites):
     def box(x, y, radius):
         return [pixel(x - radius, y + radius), pixel(x + radius, y - radius)]
 
-    for poly in D["woods"].values():
-        draw.polygon(points(poly), "#77966e", "#476646", width=2)
-    for track in D["field_seams"]:
-        draw.line(points(track), "#bdab72", width=2)
-    for track in D["lanes"]:
-        draw.line(points(track), "#b97640", width=4)
-    for name in ("Lucy-le-Bocage", "Belleau fringe", "Bouresches"):
-        x, y = D["landmarks"][name]
-        for dx, dy in [(-480, 280), (160, 480), (440, -240), (-240, -400)]:
-            draw.rectangle(box(x + dx, y + dy, 160), "#994d39")
+    draw_landmarks(draw, points, box)
     for region in D["zones"].values():
-        l, b, r, t = region["box"]
-        draw.rectangle(points([(l, t), (r, b)]), outline="#766983", width=2)
+        left, b, r, t = region["box"]
+        draw.rectangle(points([(left, t), (r, b)]), outline="#766983", width=2)
         if "command" in region:
             draw.rectangle(box(*region["command"], 400), "#faf9ef", "#303441", 3)
     for extent, color in [(OUTER, "#2a2f39"), (INNER, "#977031")]:
@@ -158,18 +184,6 @@ def guide(sites):
         draw.ellipse(box(*exit_pt, 120), "#302922")
     for name, pt in sites.items():
         draw.ellipse(box(*pt, 480), "#135d81" if name in "AB" else "#8e3d59", "white", 2)
-        # Letterforms as strokes, independent of installed fonts.
-        glyph = {
-            "A": ["010", "101", "111", "101", "101"],
-            "B": ["110", "101", "110", "101", "110"],
-            "X": ["101", "101", "010", "101", "101"],
-            "Y": ["101", "101", "010", "010", "010"],
-        }[name]
-        u, v = pixel(*pt)
-        for j, row in enumerate(glyph):
-            for i, bit in enumerate(row):
-                if bit == "1":
-                    x, y = u + 3 * (i - 1), v + 3 * (j - 2)
-                    draw.rectangle((x - 1, y - 1, x + 1, y + 1), "white")
+        letter(draw, name, pt)
     draw.polygon([(58, 72), (68, 44), (78, 72), (68, 65)], "#242833")
     return img

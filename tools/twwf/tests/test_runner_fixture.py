@@ -2,15 +2,16 @@
 
 import hashlib
 import os
-from pathlib import Path
 import stat
 import subprocess
 import tempfile
 import unittest
 import zipfile
+from pathlib import Path
 from unittest.mock import patch
 
 from tools.twwf import package
+from tools.twwf.tests import registered
 
 COMMAND = Path(__file__).resolve().parents[2] / "runner/game-fixture"
 NAME = "DF-1916-05-19-32"
@@ -88,6 +89,7 @@ class GuardedFixture(unittest.TestCase):
             ]
         proc = subprocess.run(
             [*cmd, mode, name, self.archive],
+            check=False,
             cwd=self.root,
             env=self.env if env is None else env,
             capture_output=True,
@@ -236,7 +238,11 @@ class GuardedFixture(unittest.TestCase):
         self.call("import")
         self.acf.write_text(BUILD)
         with zipfile.ZipFile(self.archive, "a") as z:
+            members = z.namelist()
             z.comment = b"changed bytes, identical members"
+        with zipfile.ZipFile(self.archive) as changed:
+            self.assertEqual(changed.comment, b"changed bytes, identical members")
+            self.assertEqual(changed.namelist(), members)
         self.call("import")
         kit(self.archive)
         self.copy.write_bytes(b"changed")
@@ -353,3 +359,6 @@ ctypes.CDLL = lambda *a, **kw: Race()
         self.call("import", inject=race)
         self.assertEqual(self.save.read_bytes(), b"")
         self.assertEqual(list(self.slots.iterdir()), [self.save])
+
+
+load_tests = registered(GuardedFixture)

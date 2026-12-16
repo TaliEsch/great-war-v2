@@ -2,13 +2,23 @@
 
 import hashlib
 from io import BytesIO
+
 import numpy as np
 from PIL import Image
 
-from tools.bourlon2.terrain import Z, pixel as bourlon_pixel
-from tools.woodland.terrain import encode, decode, pixel as waist_pixel, surface
+from tools.bourlon2.terrain import Z
+from tools.bourlon2.terrain import pixel as bourlon_pixel
+from tools.woodland.terrain import decode, encode, surface
+from tools.woodland.terrain import pixel as waist_pixel
+
 from .deploy import BOURLON, WAIST
 from .intake import require
+
+RASTER_ROWS = 838
+RASTER_COLS = 683
+OBJECT_COUNT = 30
+SAMPLE_COUNT = 272
+HEIGHT_TOLERANCE = 6
 
 
 def design(stem):
@@ -48,15 +58,15 @@ def check(stem, data, objects, samples):
 
     def read(x, y):
         c, r = pixel(x, y)
-        require(0 <= r < 838 and 0 <= c < 683, "outside raster")
+        require(0 <= r < RASTER_ROWS and 0 <= c < RASTER_COLS, "outside raster")
         return z[r, c], actual[r, c]
 
-    require(len(objects) == 30 and len(samples) == 272, "incomplete elevation survey")
+    require(len(objects) == OBJECT_COUNT and len(samples) == SAMPLE_COUNT, "incomplete elevation survey")
     offsets = []
     for row in objects:
         x, y, h = row["xyz"]
         target, _ = read(x, y)
-        require(abs(h - target) < 6, "object height " + row["name"])
+        require(abs(h - target) < HEIGHT_TOLERANCE, "object height " + row["name"])
         offsets.append(abs(h - target))
     pairs = np.array([read(*xy) for xy in samples])
     return dict(

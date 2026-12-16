@@ -2,11 +2,15 @@
 
 import json
 from pathlib import Path
+
 import numpy as np
 from PIL import Image
 
+OBJECTIVE_ROW = 2
+
+
 ROOT = Path(__file__).resolve().parents[2]
-ROWS, COLS = 838, 683  # 22×27 editor patches
+ROWS, COLS = 838, 683  # 22x27 editor patches
 LOW, HIGH = -570, 540
 SHIFT = 1520  # shift crest and approaches south; hold both spawn rows fixed
 
@@ -39,15 +43,14 @@ def approaches(image):
     ]
     nodes, edges = [], []
     for i, row in enumerate(grid):
-        for j, (x, y) in enumerate(row):
-            if i not in (0, 5):
-                y -= SHIFT
+        for j, (x, grid_y) in enumerate(row):
+            y = grid_y if i in (0, 5) else grid_y - SHIFT
             name = f"{i}{j}"
             z = LOW + int(image[ROWS // 2 - round(y / 40), COLS // 2 + round(x / 40)]) * (HIGH - LOW) / 255
             node = dict(id=name, x=x, y=y, height=round(z, 2))
             if i in (0, 5):
                 node["spawn"] = "central" if i == 0 else "allied"
-            if i == 2:
+            if i == OBJECTIVE_ROW:
                 node["objective"] = ["West lane", "Wood crest", "East fold"][j]
             nodes.append(node)
             if i:

@@ -4,17 +4,24 @@ No registration, terrain inference or binary editing. Caller must review the
 receipt, evidence provenance and separate height survey before using a result.
 """
 
-from io import BytesIO
 import hashlib
+from io import BytesIO
 from pathlib import Path
 
 import numpy as np
 from PIL import Image
 
-from .deploy import BOURLON, D, PHASES, WAIST, plan, positions, scripts
+from tools.maps.skirmish import parse_sob
+from tools.twwf.screen import MOVE, PALETTE, SCALE, TERRITORY, check_grid, crop, legend, patch, scale
+
+from . import relief, waist_extension
+from .deploy import BOURLON, PHASES, WAIST, D, plan, positions, scripts
 from .intake import ROWS, collect, fetch, inspect, require
 
-from tools.twwf.screen import MOVE, PALETTE, SCALE, TERRITORY, check_grid, crop, legend, patch, scale
+WHITE_CHANNEL = 255
+MAGNET_COUNT = 10
+ANCHOR_COUNT = 16
+
 
 REGION = dict(zip(ROWS[BOURLON], PALETTE, strict=True))
 WAIST_REGION = dict(zip(ROWS[WAIST], PALETTE[:6], strict=True))
@@ -28,7 +35,7 @@ def border(stem, moves):
         return
     # W9 places the viewport outline over the outermost three pixels.
     require(stem == WAIST, "unknown movement pane")
-    border_ok = edge | (moves == 0).all(axis=-1) | (moves == 255).all(axis=-1)
+    border_ok = edge | (moves == 0).all(axis=-1) | (moves == WHITE_CHANNEL).all(axis=-1)
     for ok, purple in ((border_ok, edge), (border_ok.T, edge.T)):
         require(ok[:3].all() and ok[-3:].all(), "wrong viewport frame")
         require(purple[3:10, 14:-14].all() and purple[-10:-3, 14:-14].all(), "missing skirt")
@@ -94,7 +101,7 @@ def placements(stem, anchors, parents, views, *, samples=None):
         else:
             ground(role, flag(role, xy))
     magnets = {tuple(row["xy"]): name for name, row in anchors.items() if name.startswith("M")}
-    require(len(magnets) == 10 and len(anchors) == 16, "unexpected reserve count")
+    require(len(magnets) == MAGNET_COUNT and len(anchors) == ANCHOR_COUNT, "unexpected reserve count")
     for i, (role, start, exit_xy) in enumerate(approaches(stem)):
         require(start in magnets, "unmatched magnet " + str(start))
         name = magnets.pop(start)
@@ -115,7 +122,6 @@ def placements(stem, anchors, parents, views, *, samples=None):
 def review(stem, files, views, *, objects=None, samples=None):
     result = inspect(stem, files)
     require(not result["review"], str(result["review"]))
-    from tools.maps.skirmish import parse_sob
 
     objs = {}
     for name, data in files.items():
@@ -193,7 +199,6 @@ def surveyed(stem, files, raw):
 
 def verified(stem, root, receipt, views):
     """For reviewed final reopens only. Return the bytes actually surveyed."""
-    from .relief import check
 
     expected = {"grid", "regions", "movement", "height"}
     if stem == WAIST:
@@ -204,9 +209,7 @@ def verified(stem, root, receipt, views):
     files = collect(stem, root, root / "receipt.json", *receipt)
     raw = {k: fetch(root, root / (k + ".png"), *v) for k, v in views.items()}
     layout, objects, samples = surveyed(stem, files, raw)
-    heights = check(stem, raw["height"], objects, samples)
+    heights = relief.check(stem, raw["height"], objects, samples)
     if stem == WAIST:
-        from .waist_extension import compare
-
-        require(compare(files, raw) == heights, "W19 relief mismatch")
+        require(waist_extension.compare(files, raw) == heights, "W19 relief mismatch")
     return files, layout, heights

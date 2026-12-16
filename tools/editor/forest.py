@@ -8,9 +8,12 @@ if __name__ == "__main__" and not __package__:
 import os
 from pathlib import Path
 
-from tools.editor.crossing import create, PRIVATE, digest, require
+from tools.editor.crossing import PRIVATE, TITLE, create, digest, require
 from tools.editor.scenery import visual_files
-from tools.twwf.screen import rim as border, brush, movement, paired
+from tools.twwf.screen import brush, movement, paired
+from tools.twwf.screen import rim as border
+
+__all__ = ["TED", "border", "brush", "exclusive_layer", "movement", "paired", "region_change", "scratch"]
 
 
 TED = "25c42fef6fd4ea89d084f85a733f6c5b7b553300a5b9bfea32de8af59ca5959f"
@@ -68,7 +71,6 @@ def exclusive_layer(folder, layer="FOREST"):
     two new native passability files as opaque, not a test
     of the paint or the contexts. Those must be read back through the GUI.
     """
-    from tools.editor.crossing import TITLE
 
     baseline = TITLE + "_SHARED"
     require(layer in ("FOREST", "POCKET"), "unexpected layer")

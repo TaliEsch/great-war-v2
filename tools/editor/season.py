@@ -6,11 +6,16 @@ if __name__ == "__main__" and not __package__:
     as_module(__file__)
 
 import sys
+
 import numpy as np
 from PIL import Image
-from tools.twwf.screen import panel, MOVE
-from tools.editor.cross_bundle import screen, require, digest, PRIVATE, ROLES, TARGETS
+
+from tools.editor.cross_bundle import PRIVATE, ROLES, TARGETS, digest, require, screen
 from tools.editor.scenery import reviewed
+from tools.twwf.screen import MOVE, panel
+
+BLUE_ADVANTAGE = 150
+
 
 SET = "7cdff8cbcb578b0e9e34d41beb9b9062fc6e30650b885d9243fd9e84c88b52c7"
 
@@ -41,7 +46,9 @@ def confirm_panels(run):
     for stem, row in [("summer", 163), ("rain", 150), ("winter", 178)]:
         with Image.open(run / (stem + ".png")) as im:
             require(im.size == (1600, 1050), "different screen")
-            selected = [y for y in (150, 163, 178) if im.getpixel((200, y))[2] - im.getpixel((200, y))[0] > 150]
+            selected = [
+                y for y in (150, 163, 178) if im.getpixel((200, y))[2] - im.getpixel((200, y))[0] > BLUE_ADVANTAGE
+            ]
             require(selected == [row], "wrong chain " + stem)
             actual = im.crop((22, 557, 410, 846)).tobytes()
             require(panel is None or panel == actual, "different MapEdge panel " + stem)

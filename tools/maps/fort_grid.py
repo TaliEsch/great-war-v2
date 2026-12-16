@@ -1,11 +1,21 @@
 """F1b: compare grid hypotheses to stock transforms. No native joins or placement."""
 
+import re
+import xml.etree.ElementTree as ET
 from collections import Counter
 from itertools import product
 from math import cos, dist, hypot, radians, sin
 from pathlib import Path
-import re
-import xml.etree.ElementTree as ET
+
+GRID_CELLS = 2
+VARIANT_COUNT = 5
+SOURCE_FILES = 136
+POSITION_TOLERANCE = 0.04
+PAIRED_FILES = 24
+EXPECTED_COUNTS = 5361
+EXPECTED_OFFSETS = 2008
+SAMPLE_PIECES = 78
+
 
 SRC = Path("work/game/ModTools/src")
 BASE = "FIRING_TRENCH_BASIC"
@@ -20,7 +30,7 @@ R, F = (3360, 2320), (6800, -1600)
 def dimensions():
     root = SRC / "xml"
     cells = ET.parse(root / "GameConstants.xml").findall(".//StructureTriangleGridCellSize")
-    assert len(cells) == 2
+    assert len(cells) == GRID_CELLS
     assert all(tuple(int(e.findtext(k)) * 2 for k in "XY") == PERIOD for e in cells)
     radii = {}
     for kind, filename, grid in [
@@ -31,7 +41,7 @@ def dimensions():
         base, *variants = xml.findall("ObjectTypeClass")
         assert base.get("Name").upper() == kind
         assert base.findtext("StructureComponent/PlacementPositioningType") == grid
-        assert len(variants) == 5 and not any(v.findall(".//ConnectorPoints") for v in variants)
+        assert len(variants) == VARIANT_COUNT and not any(v.findall(".//ConnectorPoints") for v in variants)
         ends = base.findall("TrenchComponent/ConnectorPoints/Entry")
         assert sorted(int(e.findtext("ZAngleDegrees")) for e in ends) == [-90, 90]
         (size,) = {int(e.findtext("Offset/X")) for e in ends}
@@ -77,7 +87,7 @@ def survey():
     sizes = dimensions()
     counts, paired, fort, offsets = Counter(), Counter(), Counter(), Counter()
     paths = sorted((SRC / "lua/lua/TrenchTemplates").glob("FAR_*x*_MAP_*TMP*.lua"))
-    assert len(paths) == 136
+    assert len(paths) == SOURCE_FILES
     for path in paths:
         sm09 = path.name.startswith("FAR_20x25_MAP_02_TMP_FORT_")
         family = "20" if path.name.startswith("FAR_20x") else "other"
@@ -85,7 +95,7 @@ def survey():
         for kind, pos, angle in entries:
             x, y = map(round, pos)
             if kind == BASE:
-                assert max(abs(x - pos[0]), abs(y - pos[1])) <= 0.04
+                assert max(abs(x - pos[0]), abs(y - pos[1])) <= POSITION_TOLERANCE
                 phase = (x % PERIOD[0], y % PERIOD[1])
                 assert phase in PHASES
                 counts[family, phase] += 1
@@ -102,11 +112,15 @@ def survey():
                 nearest = [min(dist(pt, q) for j, other in enumerate(ends) if j != i for q in other) for pt in ends[i]]
                 for tolerance in (0.1, 2, 64):
                     fort[mode, tolerance, sum(gap < tolerance for gap in nearest)] += 1
-    assert len(paired) == 24 and sum(counts.values()) == 5361 and sum(offsets.values()) == 2008
+    assert (
+        len(paired) == PAIRED_FILES
+        and sum(counts.values()) == EXPECTED_COUNTS
+        and sum(offsets.values()) == EXPECTED_OFFSETS
+    )
     print("Basic centre phases", counts, "other segment Y residuals", offsets)
     for mode, tolerance in product(("grid", "literal", "mirror"), (0.1, 2, 64)):
         bins = [fort[mode, tolerance, n] for n in range(3)]
-        assert sum(bins) == 78
+        assert sum(bins) == SAMPLE_PIECES
         print("SM09: mode, tolerance, 0/1/2 ends near another", mode, tolerance, bins)
 
 
@@ -115,7 +129,7 @@ def closest(site):
     points = []
     for phase in PHASES:
         axes = []
-        for value, start, period in zip(site, phase, PERIOD):
+        for value, start, period in zip(site, phase, PERIOD, strict=False):
             index = (value - start) // period
             axes.append([start + period * i for i in (index, index + 1)])
         points.extend(product(*axes))

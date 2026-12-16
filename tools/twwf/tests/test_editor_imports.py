@@ -4,6 +4,8 @@ import subprocess
 import sys
 import unittest
 
+from tools.twwf.tests import registered
+
 
 class Imports(unittest.TestCase):
     def python(self, *args):
@@ -19,6 +21,7 @@ class Imports(unittest.TestCase):
     def test_reject_rebased_arguments(self):
         result = subprocess.run(
             [sys.executable, "-EB", "editor/cross_stage.py", "--help"],
+            check=False,
             cwd="tools",
             capture_output=True,
             text=True,
@@ -45,3 +48,6 @@ assert editor.parse_sob is skirmish.parse_sob is deployment.parse_sob
 assert not {'field', 'verify', 'crossing', 'cross_bundle', 'editor', 'skirmish'} & sys.modules.keys()
 """,
         )
+
+
+load_tests = registered(Imports)

@@ -1,13 +1,13 @@
 """Exercise only the proposed Lua. No card, export, install or activation."""
 
-from pathlib import Path
 import re
 import shutil
 import subprocess
 import sys
 import tempfile
+from pathlib import Path
 
-from .deploy import map_script, scripts, WAIST, BOURLON
+from .deploy import BOURLON, WAIST, map_script, scripts
 
 
 def duty(stem, source):

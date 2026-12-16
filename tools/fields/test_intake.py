@@ -1,10 +1,13 @@
 import hashlib
 import json
-from pathlib import Path
 import tempfile
 import unittest
+import xml.etree.ElementTree as ET
+from pathlib import Path
 
-from .intake import WAIST, BOURLON, collect, targets
+from tools.twwf.tests import registered
+
+from .intake import BOURLON, WAIST, collect, targets, territory_rows
 
 
 def digest(data):
@@ -67,8 +70,6 @@ class Receipt(unittest.TestCase):
 class Sectors(unittest.TestCase):
     @staticmethod
     def sample(names):
-        import xml.etree.ElementTree as ET
-
         root = ET.Element("ChunkFile")
         for i, name in enumerate(names.split(), 20):
             item = ET.SubElement(root, "Chunk", Name="TERRAIN_REGION_INSTANCE_CHUNK")
@@ -80,8 +81,6 @@ class Sectors(unittest.TestCase):
         return root
 
     def test_layouts(self):
-        from .intake import territory_rows
-
         for stem, other, which in [(WAIST, BOURLON, "01 02"), (BOURLON, WAIST, "01 02 03")]:
             names = " ".join(f"{team}_{n}" for team in ("Allied", "German") for n in which.split())
             root = self.sample(names + " Allied_Home German_Home")
@@ -102,3 +101,6 @@ class Sectors(unittest.TestCase):
             label.text = label.text.lower()
             with self.assertRaisesRegex(ValueError, "index 20"):
                 territory_rows(stem, root)
+
+
+load_tests = registered(Receipt, Sectors)

@@ -1,10 +1,10 @@
 """Shared host and editor PID-namespace Tctl policy, in millidegrees Celsius."""
 
 import os
-from pathlib import Path
 import runpy
 import threading
 import time
+from pathlib import Path
 
 LIMIT = 92_000
 

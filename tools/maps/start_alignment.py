@@ -1,15 +1,19 @@
 """Compare markers with a stock layout hypothesis. Never assign or snap starts."""
 
 import argparse
-from itertools import product
 import json
+import xml.etree.ElementTree as ET
+from itertools import product
 from math import dist
 from pathlib import Path
-import xml.etree.ElementTree as ET
 
 from editor import read_sob
-from fort_grid import SRC, PERIOD, PHASES, dimensions, endpoints, positions
+from fort_grid import PERIOD, PHASES, SRC, dimensions, endpoints, positions
 from skirmish import check
+
+EXPECTED_FACING = 90
+HOME_EDGE = 9600
+
 
 GAME = SRC.parents[1]
 SAMPLE = GAME / "SampleMods/SkirmishTestMap/Data"
@@ -44,7 +48,7 @@ def reference():
         structure = obj.find("StructureComponent")
         assert structure.findtext("PlacementPositioningType") == "TriangleGridDoubleSize"
         assert structure.findtext("PlacementFacingType") == "TriangleGrid"
-        assert float(structure.findtext("OverrideFixedDefaultFacing")) == 90
+        assert float(structure.findtext("OverrideFixedDefaultFacing")) == EXPECTED_FACING
         assert sorted(
             (int(e.findtext("Offset/X")), int(e.findtext("Offset/Y")), int(e.findtext("ZAngleDegrees")))
             for e in obj.findall("TrenchComponent/ConnectorPoints/Entry")
@@ -93,7 +97,7 @@ def proposals(bellicourt):
         home = wood["zones"][zone]
         actual = home["command"]
         near = report("W7 " + role, actual)
-        assert abs(home["box"][1 if role == "N" else 3]) == 9600
+        assert abs(home["box"][1 if role == "N" else 3]) == HOME_EDGE
         for pos in (actual, near):
             ends = endpoints(pos, 90, 960, "grid")
             print(

@@ -1,17 +1,38 @@
 """Inert editor controls: no service, desktop, Wine, process launch or game files."""
 
-from copy import deepcopy
+import fcntl
 import json
 import os
-from pathlib import Path
 import tempfile
 import unittest
-from unittest.mock import Mock, patch, call
+from copy import deepcopy
+from dataclasses import replace
+from io import BytesIO
+from pathlib import Path
+from unittest.mock import Mock, call, patch
+
+from PIL import Image
 
 from tools.twwf import drive, isolate, mapio
+from tools.twwf.tests import registered
 
 
 class Recipes(unittest.TestCase):
+    def test_directory_components(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp).resolve()
+            folder = base / "physical"
+            folder.mkdir()
+            (folder / "child").mkdir()
+            alias = base / "link"
+            alias.symlink_to(folder)
+            with mapio.directory(folder) as fd:
+                self.assertTrue(os.path.samestat(os.fstat(fd), folder.stat()))
+            with self.assertRaises(OSError), mapio.directory(alias / "child"):
+                self.fail("accepted linked ancestor")
+            with self.assertRaisesRegex(ValueError, "canonical"), mapio.directory(folder / ".."):
+                self.fail("accepted parent alias")
+
     def test_all(self):
         for name, row in mapio.MODEL["recipes"].items():
             with self.subTest(name=name):
@@ -134,7 +155,7 @@ class Recipes(unittest.TestCase):
         job = mapio.recipe("bourlon/height")
         names = [mapio.STEM + ".ted"] + [mapio.STEM + "_SHARED." + e for e in ("sob", "gpd", "cpd")]
         mapio.selections(job, names)
-        for bad in (names[1:], names[:-1], names + [names[0].lower()]):
+        for bad in (names[1:], names[:-1], [*names, names[0].lower()]):
             with self.assertRaises(ValueError):
                 mapio.selections(job, bad)
         with self.assertRaises(ValueError):
@@ -149,6 +170,15 @@ class Launch(unittest.TestCase):
         for name in ("proton", "x", "home", "prefix", "prefix/pfx", "inputs", "game", "game/Data", "field", "run"):
             (self.work / name).mkdir(mode=0o700)
         self.run_dir = self.work / "run"
+
+    def test_second_slot_only(self):
+        first, second = self.work / "unused", self.work / "second"
+        with patch.object(isolate, "SLOTS", (first, second)), second.open("x") as slot:
+            self.assertIsNone(isolate.held(os.getpid()))
+            fcntl.flock(slot, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            self.assertEqual(isolate.held(os.getpid()), second.stat().st_ino)
+            fcntl.flock(slot, fcntl.LOCK_UN)
+            self.assertIsNone(isolate.held(os.getpid()))
 
     def test_lock(self):
         with patch.object(isolate, "held", return_value=None), self.assertRaises(SystemExit):
@@ -175,8 +205,8 @@ class Launch(unittest.TestCase):
             mounts.append("1 0 1 / " + dst + " ro,relatime")
         self.assertTrue(drive.readonly(mounts, True))
         self.assertFalse(drive.readonly(mounts, True, True))
-        self.assertFalse(drive.readonly(mounts + ["1 0 1 / /evidence/copy rw"], True, True))
-        self.assertTrue(drive.readonly(mounts + ["1 0 1 / /evidence/copy ro"], True, True))
+        self.assertFalse(drive.readonly([*mounts, "1 0 1 / /evidence/copy rw"], True, True))
+        self.assertTrue(drive.readonly([*mounts, "1 0 1 / /evidence/copy ro"], True, True))
         self.assertFalse(drive.readonly([mounts[0], mounts[1].replace(" ro,", " rw,")], True))
         self.assertLess(args.index("/game"), args.index("/game/Data"))
         (self.work / "prefix/pfx").rmdir()
@@ -309,20 +339,13 @@ class Launch(unittest.TestCase):
             self.assertLessEqual(sum(float(event.args[i + 1]) for i, key in enumerate(event.args) if key == "sleep"), 4)
         self.assertEqual(send.call_args.args, ("mouseup", "1", "sleep", "1.5", "keyup", "Control_L"))
 
-    def test_layer_evidence(self):
-        from io import BytesIO
-        from PIL import Image
+    @staticmethod
+    def write_private(path, raw):
+        path.write_bytes(raw)
+        path.chmod(0o600)
 
-        base = self.work / "runs"
-        base.mkdir(mode=0o700)
-        sparse = self.work / "sparse"
-        sparse.mkdir(mode=0o700)
-        png = BytesIO()
-        Image.new("RGB", (1600, 1600)).save(png, format="PNG")
-
-        def write(path, raw):
-            path.write_bytes(raw)
-            path.chmod(0o600)
+    def trace_writer(self, base, png):
+        write = self.write_private
 
         def trace(step, listing):
             run = base / step
@@ -348,6 +371,18 @@ class Launch(unittest.TestCase):
             write(run / "overlay", ("sparse\n" + listing).encode())
             return run
 
+        return trace
+
+    def test_layer_evidence(self):
+        base = self.work / "runs"
+        base.mkdir(mode=0o700)
+        sparse = self.work / "sparse"
+        sparse.mkdir(mode=0o700)
+        png = BytesIO()
+        Image.new("RGB", (1600, 1600)).save(png, format="PNG")
+
+        trace = self.trace_writer(base, png)
+        write = self.write_private
         with patch.object(mapio, "sparse", return_value="baseline"):
             run = trace("noop", "baseline")
             self.assertEqual(mapio.evidence(self.work, "noop", "noop")[0], run)
@@ -374,17 +409,18 @@ class Launch(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     mapio.evidence(self.work, "traffic", "traffic")
 
-    def test_layer_pins(self):
-        from dataclasses import replace
-
-        folder = self.work / "sparse"
-        folder.mkdir(mode=0o700)
+    def populate_sparse(self, folder):
         for name in mapio.targets(mapio.STEM):
             if name.endswith(".tga"):
                 continue
             path = folder / Path(name).name
             path.write_bytes(name.encode())
             path.chmod(0o600)
+
+    def test_layer_pins(self):
+        folder = self.work / "sparse"
+        folder.mkdir(mode=0o700)
+        self.populate_sparse(folder)
         base = self.work / "runs"
         base.mkdir(mode=0o700)
 
@@ -616,3 +652,6 @@ class Coordinator(unittest.TestCase):
             with self.assertRaises(ValueError):
                 isolate.main("bad", "bourlon/height")
             self.assertFalse((self.lead / "bad").exists())
+
+
+load_tests = registered(Recipes, Launch, Coordinator)

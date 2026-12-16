@@ -1,13 +1,12 @@
 """Temperature guard for this machine's short private game probes only."""
 
-from pathlib import Path
 import os
 import runpy
 import signal
 import subprocess
 import sys
 import time
-
+from pathlib import Path
 
 # Also used by legacy launch scripts under python -I.
 thermal = runpy.run_path(str(Path(__file__).with_name("twwf") / "thermal.py"))

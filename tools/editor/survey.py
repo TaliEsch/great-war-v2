@@ -6,11 +6,13 @@ if __name__ == "__main__" and not __package__:
     as_module(__file__)
 
 import json
-from pathlib import Path
-from tools.editor.verify import MAPS, ROOT, WORK, field, require
-from tools.editor.bellicourt import TITLE, CTRL, ROLES
 
+from tools.editor.bellicourt import CTRL, ROLES, TITLE
+from tools.editor.verify import MAPS, WORK, field, require
 from tools.maps.editor import editor, read_sob
+
+EXPECTED_OBJECTS = 15
+WEST_MAGNETS = 5
 
 
 # ID suffix -> assumed change of lateral reserve, conditional on territory transfer.
@@ -31,7 +33,7 @@ def layers(docs, case):
     blocked, switch = CASES[case]
     by_name = {o["name"]: o for d in docs for o in d["objects"] if o["type"] != "SPAWNER"}
     require(
-        len(by_name) == 15
+        len(by_name) == EXPECTED_OBJECTS
         and all(by_name[k]["xyz"][:2] == list(xy) for roles in ROLES.values() for k, xy in roles.items()),
         "object drift",
     )
@@ -59,7 +61,7 @@ def layers(docs, case):
             n["anchor"] = ref["id"]
     for i, key in enumerate(ROLES["SHARED"]):
         ref = by_name[key]
-        flank, side = ("W", "allied") if i < 5 else ("E", "central")
+        flank, side = ("W", "allied") if i < WEST_MAGNETS else ("E", "central")
         if switch and i == switch[0]:
             side = switch[1]
             if not side:

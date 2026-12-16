@@ -1,6 +1,10 @@
 import unittest
+
 import numpy as np
-from tools.twwf.screen import extension, densest, fit_residual
+from PIL import Image
+
+from tools.twwf.screen import densest, extension, fit_residual, matches, rectangle_view, sealed
+from tools.twwf.tests import registered
 
 
 class Changes(unittest.TestCase):
@@ -40,9 +44,6 @@ class Changes(unittest.TestCase):
             fit_residual(g, b)
 
     def test_driver_controls(self):
-        from PIL import Image
-        from tools.twwf.screen import matches, rectangle_view, sealed
-
         blue = (18, 52, 86)
         patch = Image.new("RGB", (5, 5))
         patch.paste(blue, (0, 0, 5, 3))
@@ -62,3 +63,6 @@ class Changes(unittest.TestCase):
         frame.putpixel((398, 739), (0, 255, 0))
         with self.assertRaises(ValueError):
             sealed(frame)
+
+
+load_tests = registered(Changes)

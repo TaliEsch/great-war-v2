@@ -5,15 +5,14 @@ if __name__ == "__main__" and not __package__:
 
     as_module(__file__)
 
-from pathlib import Path
 import os
 import sys
 import xml.etree.ElementTree as ET
+from pathlib import Path
 
-from tools.editor.verify import ROOT, MAPS, WORK, field, require
-from tools.editor.bellicourt import CTRL, TITLE, ROLES, objects, prop
-
-from tools.bellicourt.stage import snapshot, digest
+from tools.bellicourt.stage import digest, snapshot
+from tools.editor.bellicourt import CTRL, ROLES, TITLE, objects, prop
+from tools.editor.verify import MAPS, WORK, field, require
 
 PRIVATE = WORK / "lead-editor"
 FOLDER = PRIVATE / MAPS.relative_to(WORK)
@@ -54,7 +53,8 @@ def prepare(source):
     )
     files = snapshot(source)
     FOLDER.mkdir(parents=True)
-    for rel, blob in files.items():
+    for rel, original in files.items():
+        blob = original
         path = Path(rel)
         name = path.name
         if path.stem == TITLE + "_" + CTRL:

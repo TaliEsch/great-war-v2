@@ -1,17 +1,19 @@
 """Negative controls for the sketch; no selector, AI, map or game claims."""
 
 import sys
-from uuid import uuid4
 import unittest
 from copy import deepcopy
+from uuid import uuid4
 
 import numpy as np
 
+from tools.twwf.sim import choices, group, probe
+
 from .control import directory, scenario
-from .models import grid_search, hit, sample, Mesh, Grid, compile_grid
-from tools.twwf.sim import probe, choices, group
-from .terrain import CASES, WITHHELD, GOALS
-from .terrain import D, OLD, TITLE, Z, check, layers, layout, pixel, plan, surface
+from .models import Grid, Mesh, compile_grid, grid_search, hit, sample
+from .terrain import CASES, GOALS, OLD, TITLE, WITHHELD, D, Z, check, layers, layout, pixel, plan, surface
+
+BLOCKED = 10
 
 
 def orientation(player, side_b_location):
@@ -94,7 +96,7 @@ class Field(unittest.TestCase):
                 for _, path in routes.values():
                     xy = dict(enumerate(path))
                     idx = sample(xy, [(i, i + 1) for i in range(len(path) - 1)])
-                    self.assertFalse(hit((w == 0) | (w >= 10), idx).any())
+                    self.assertFalse(hit((w == 0) | (w >= BLOCKED), idx).any())
             self.assertEqual(model.blocked, [])
 
     def test_transfer(self):

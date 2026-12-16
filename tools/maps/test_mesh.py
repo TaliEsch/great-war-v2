@@ -4,6 +4,7 @@ import numpy as np
 from PIL import Image, ImageDraw
 
 from tools.maps.mesh import BOURLON, WAIST, block, bright, project, sites, support
+from tools.twwf.tests import registered
 
 
 class LocalMesh(unittest.TestCase):
@@ -28,3 +29,6 @@ class LocalMesh(unittest.TestCase):
                 self.assertTrue(points)
                 for x, y in points:
                     self.assertIn((x % 960, y % 1600), {(500, 420), (20, 1220)})
+
+
+load_tests = registered(LocalMesh)

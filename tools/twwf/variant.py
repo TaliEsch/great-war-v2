@@ -3,10 +3,15 @@
 from dataclasses import dataclass
 from datetime import date
 from graphlib import TopologicalSorter
+from itertools import pairwise
 from pathlib import Path
 from xml.etree import ElementTree as ET
 
 from tools.twwf.validation import SEATS, integer, label, one, require, text, unique
+
+ENTRY_FIELDS = 4
+FRONT_FIELDS = 5
+
 
 REGION = "base_simplerts_campaign_region_instance"
 Stamp = tuple[int, int, int]  # effective dates allow zero month/day, unlike campaign dates
@@ -14,6 +19,8 @@ Stamp = tuple[int, int, int]  # effective dates allow zero month/day, unlike cam
 
 @dataclass(frozen=True)
 class Visit:
+    """One directed deployment and its prior battle history."""
+
     origin: int
     target: int
     owner: str  # owner of the attacking region; the other faction owns target
@@ -25,6 +32,8 @@ class Visit:
 
 @dataclass(frozen=True)
 class Prediction:
+    """Effective date and eligible instances under one ageing assumption."""
+
     mode: str
     multiplier: int
     battle_age: int
@@ -34,6 +43,8 @@ class Prediction:
 
 @dataclass(frozen=True)
 class Forecast:
+    """Route constraints and alternative predictions for one visit."""
+
     start: date
     age: int
     route: str | None  # None = pooled, even when conditioned on a family
@@ -82,7 +93,7 @@ def _table(node, tag, key, value):
     """Sort four-field date records by unique cap or start date."""
     pairs = []
     for entry in _entries(node, tag):
-        require(_plain(entry) and len(entry) == 4, f"bad {tag} entry")
+        require(_plain(entry) and len(entry) == ENTRY_FIELDS, f"bad {tag} entry")
         pairs.append((key(entry), value(entry)))
     return sorted(unique(pairs).items())
 
@@ -201,7 +212,7 @@ def _edge(entry, instances):
     require(_plain(entry), "unexpected front text")
     if len(entry) == 1:  # RegionId only
         return None
-    require(len(entry) == 5, "partial or unexpected front fields")
+    require(len(entry) == FRONT_FIELDS, "partial or unexpected front fields")
     markers = [_number(entry, f"StartMarkerIndexAsFaction{i}") for i in (1, 2)]
     require(markers[0] == markers[1] in (0, 1), "inconsistent start markers")
     refs = tuple(_key(_scalar(entry, f"InstanceForOwnerAsFaction{i}")) for i in (1, 2))
@@ -247,7 +258,7 @@ def forecast(xml: str | Path, visit: Visit, multiplier: int | None = None) -> Fo
     if multiplier is not None:
         modes.append(("probe", integer(multiplier, high=2**31 - 1)))
     buckets = _table(constants, "BattleAgeToDateVariationStructList", lambda e: _number(e, "BattleAge"), _stamp)
-    require(all(a[1] < b[1] for a, b in zip(buckets, buckets[1:])), "dates out of order")
+    require(all(a[1] < b[1] for a, b in pairwise(buckets)), "dates out of order")
 
     instances = _Instances(ET.parse(xml / "Instances.xml").getroot())
     families = _pool(constants, instances)

@@ -4,10 +4,19 @@ import os
 import tempfile
 import unittest
 from pathlib import Path
-from tools.twwf.mapio import recipe_path
 from unittest.mock import patch
 
-from tools.editor import scenery
+import numpy as np
+from PIL import Image
+
+from tools.editor import cross_stage, scenery
+from tools.editor.verify import field
+from tools.twwf.mapio import read_only, recipe_path
+from tools.twwf.tests import registered
+
+BLUE_ADVANTAGE = 18
+DRY_LEVEL = 60
+DEEP_DEPTH = 100
 
 
 class Scenery(unittest.TestCase):
@@ -48,18 +57,15 @@ class Scenery(unittest.TestCase):
                     scenery.visual_files()
 
     def test_colour_registration(self):
-        from tools.editor.verify import field
-        import numpy as np
-
         image = scenery.harvest.paint()
         self.assertEqual(image.size, (683, 838))
         rgb = np.asarray(image, dtype=int)
         # Only the actual bed should read as blue. Use a one-pixel margin
         # for interpolation around the two waterlines.
         z = field.relief()
-        water = (rgb[:, :, 2] - rgb[:, :, 0]) > 18
-        self.assertFalse(water[z > 60].any())
-        self.assertTrue(water[z < -100].all())
+        water = (rgb[:, :, 2] - rgb[:, :, 0]) > BLUE_ADVANTAGE
+        self.assertFalse(water[z > DRY_LEVEL].any())
+        self.assertTrue(water[z < -DEEP_DEPTH].all())
         for y in [-5550, -14000]:
             self.assertTrue(water[field.pixel(0, y)[::-1]])
         for y in [-9220, 400, 8600]:
@@ -83,8 +89,6 @@ class Scenery(unittest.TestCase):
                 os.umask(mask)
 
     def test_paint_reopen(self):
-        from PIL import Image
-
         with tempfile.TemporaryDirectory() as folder:
             src = Path(folder) / "paint.tga"
             output = Path(folder) / "after.tga"
@@ -106,8 +110,6 @@ class Scenery(unittest.TestCase):
                 scenery.paint_roundtrip(src, output)
 
     def test_reopen_timing(self):
-        from tools.twwf.mapio import read_only
-
         for stem in ("crosscheck", "crossground", "crossheight"):
             path = recipe_path("quentin", stem)
             text = read_only(path)
@@ -121,8 +123,6 @@ class Scenery(unittest.TestCase):
             read_only(Path("dress.steps"))
 
     def test_private_trial(self):
-        from tools.editor import cross_stage
-
         with self.assertRaisesRegex(ValueError, "needs --solo"):
             cross_stage.stage(autumn=True)
         with self.assertRaisesRegex(ValueError, "no archive"):
@@ -130,3 +130,6 @@ class Scenery(unittest.TestCase):
         for missing in [True, False]:
             with self.assertRaisesRegex(ValueError, "changed file list" if missing else "reviewed pair"):
                 cross_stage.verify_repaint({"map.sob": b"a"}, {} if missing else {"map.sob": b"b"})
+
+
+load_tests = registered(Scenery)

@@ -5,8 +5,15 @@ from hashlib import sha256
 from math import ceil
 from random import Random
 
-from .data import parse, read, fields, integer, label, number, require
+from .data import fields, integer, label, number, parse, read, require
 from .settlement import debrief, field_band, reverse
+
+MAX_OBJECTIVES = 500
+MAX_DELAY = 50
+COUNTER_TIME = 35
+LATE_TIME = 60
+PLAN_COUNT = 2
+CAPTURE_BALANCE = 3.5
 
 
 STEP = 5
@@ -39,7 +46,7 @@ def layouts(path, objective, speed):
     integer(doc["version"], 1, 1)
     label(doc["units"])
     items = doc["objectives"]
-    require(isinstance(items, list) and 0 < len(items) <= 500, "expected 1..500 objectives")
+    require(isinstance(items, list) and 0 < len(items) <= MAX_OBJECTIVES, "expected 1..500 objectives")
     by_id = {}
     for obj in items:
         fields(obj, "id allied_cost central_cost")
@@ -54,7 +61,7 @@ def layouts(path, objective, speed):
     costs = by_id[objective]
     require(None not in costs, "unreachable objective; abstain")
     delays = [STEP * ceil(cost / speed / STEP) for cost in costs]
-    require(max(delays) <= 50, "reserve might not arrive in time; abstain")
+    require(max(delays) <= MAX_DELAY, "reserve might not arrive in time; abstain")
     return [Layout(objective, *delays, doc["units"], costs, sha256(raw).hexdigest())]
 
 
@@ -118,9 +125,9 @@ class Group:
             self.why = "first_contact"
         elif self.opening == 0 or self.spent >= 0.70 * self.break_at:
             self.why = "depleted"
-        elif t >= 35 and not owns:
+        elif t >= COUNTER_TIME and not owns:
             self.why = "contest"
-        elif t >= 60:
+        elif t >= LATE_TIME:
             self.why = "relief"
         else:
             return
@@ -159,20 +166,34 @@ class Group:
         }
 
 
-def battle(r, attacker, layout, pressure, plans, draws, hold, tired=False, crowded=False, arrivals=None):
+@dataclass(frozen=True, slots=True)
+class Engagement:
+    layout: Layout
+    pressure: str
+    plans: tuple
+    draws: list
+    hold: int
+    tired: bool = False
+    crowded: bool = False
+    arrivals: dict | None = None
+
+
+def battle(r, attacker, *args, **kwargs):
+    scenario = Engagement(*args, **kwargs)
     defender = reverse(attacker)
-    end = STEP * len(draws)
-    integer(hold, 1, end)
-    require(pressure in PRESSURE, "unknown pressure")
-    if arrivals is None:
-        require(len(plans) == 2 and all(p in PLANS for p in plans), "unknown plan")
-    delay_a, delay_d = layout.delays(attacker)
-    a = Group(r.units[attacker], 3, delay_a, r.fatigue if tired else 0)
-    d = Group(r.units[defender], PRESSURE[pressure], delay_d, 0)
-    if arrivals is not None:  # condition on observed arrivals, never infer AI policy
+    end = STEP * len(scenario.draws)
+    integer(scenario.hold, 1, end)
+    require(scenario.pressure in PRESSURE, "unknown pressure")
+    plans = scenario.plans
+    if scenario.arrivals is None:
+        require(len(plans) == PLAN_COUNT and all(p in PLANS for p in plans), "unknown plan")
+    delay_a, delay_d = scenario.layout.delays(attacker)
+    a = Group(r.units[attacker], 3, delay_a, r.fatigue if scenario.tired else 0)
+    d = Group(r.units[defender], PRESSURE[scenario.pressure], delay_d, 0)
+    if scenario.arrivals is not None:  # condition on observed arrivals, never infer AI policy
         plans = ("observed", "observed")
         for group, role in ((a, "attacker"), (d, "defender")):
-            group.when = arrivals[role]
+            group.when = scenario.arrivals[role]
             group.latency = 0
             group.why = "observed_arrival"
     # Aggregate per-tick rates, not per-unit events. Both act on the pre-tick state.
@@ -181,7 +202,7 @@ def battle(r, attacker, layout, pressure, plans, draws, hold, tired=False, crowd
     owns = False
     balance = 0.0
     changes = []
-    for i, (qa, qd, noise) in enumerate(draws):
+    for i, (qa, qd, noise) in enumerate(scenario.draws):
         t = i * STEP
         a.choose(t, plans[0], owns)
         d.choose(t, plans[1], not owns)
@@ -190,11 +211,11 @@ def battle(r, attacker, layout, pressure, plans, draws, hold, tired=False, crowd
             continue
         # Pressure saturates in the single zone. Excess presence remains exposed.
         x, y = min(3.0, x), min(3.0, y)
-        a.apply(rate_d * y * qd, crowded)
-        d.apply(rate_a * x * qa, crowded)
+        a.apply(rate_d * y * qd, scenario.crowded)
+        d.apply(rate_a * x * qa, scenario.crowded)
         gap = x - y + noise * min(x, y)
         balance = max(0.0, balance + (-gap if owns else gap))
-        if balance >= 3.5:
+        if balance >= CAPTURE_BALANCE:
             owns = not owns
             changes.append((t + STEP, owns))
             balance = 0.0
@@ -203,7 +224,7 @@ def battle(r, attacker, layout, pressure, plans, draws, hold, tired=False, crowd
     d_score = r.scores[1] + aa["broken"] * a.unit.points + (len(changes) // 2) * r.point
     name, da, deg = debrief(r, a_score, d_score)
     return dict(
-        retention(changes, end, hold),
+        retention(changes, end, scenario.hold),
         changes=changes,
         attacker=aa,
         defender=dd,

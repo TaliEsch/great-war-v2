@@ -1,12 +1,21 @@
 """W19 independent editor evidence. No installation, no inferred traversal."""
 
-from io import BytesIO
 import hashlib
+from io import BytesIO
+
 import numpy as np
 from PIL import Image
+
 from tools.twwf.screen import MOVE, classify, extension, fit_residual, same_movement, scale
 
-from .intake import WAIST, ROOT, collect, fetch, require
+from . import survey
+from .intake import ROOT, WAIST, collect, fetch, require
+from .relief import check
+
+FRAME_PIXELS = 817
+
+
+__all__ = ["BASE", "BEFORE", "DIRECTORY", "LABELS", "ORIGINAL", "RECEIPT", "VIEWS", "classes", "compare", "scale"]
 
 DIRECTORY = "V2_WAIST_00-a4vm79tt"
 RECEIPT = (6108, "a6edee85ee021964e6a95c5a037db0e205084971e354d119d525e4ec7f07dac1")
@@ -41,7 +50,7 @@ def classes(raw, moves, extended):
             label = im.crop((100, 794, 206, 817)).tobytes()
             require(hashlib.sha256(label).hexdigest() == digest, "wrong class " + key)
             pane = np.asarray(im.crop(MOVE))
-            require(same_movement(moves, pane).sum() == 817, "class frame drift")
+            require(same_movement(moves, pane).sum() == FRAME_PIXELS, "class frame drift")
             green, blue, _ = classify(np.asarray(im.crop((536, 1428, 1598, 1450))))
             count = {"ground": 43, "vehicle": 42}[key] if extended else 4829
             require(green.sum() == count, "south lip changed")
@@ -50,9 +59,6 @@ def classes(raw, moves, extended):
 
 
 def compare(files, raw):
-    from .survey import surveyed, panes
-    from .relief import check
-
     base = ROOT / "work" / BASE
     old = collect(WAIST, base, base / "receipt.json", *ORIGINAL)
     require(
@@ -64,7 +70,7 @@ def compare(files, raw):
     prior = {k: fetch(base, base / (k + ".png"), *v) for k, v in BEFORE.items()}
 
     def view(data):
-        return panes(data["grid"], data["regions"], data["movement"], stem=WAIST)
+        return survey.panes(data["grid"], data["regions"], data["movement"], stem=WAIST)
 
     _, r, m = view(prior)
     _, region, moves = view(raw)
@@ -72,8 +78,8 @@ def compare(files, raw):
     extension(m, moves)
     classes(prior, m, False)
     classes(raw, moves, True)
-    a = surveyed(WAIST, old, prior)
-    b = surveyed(WAIST, files, raw)
+    a = survey.surveyed(WAIST, old, prior)
+    b = survey.surveyed(WAIST, files, raw)
     require(a == b, "deployment drift")
     return check(WAIST, raw["height"], b[1], b[2])
 

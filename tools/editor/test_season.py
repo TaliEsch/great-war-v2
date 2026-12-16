@@ -1,6 +1,12 @@
 import unittest
+
 import numpy as np
+
 from tools.editor.season import lateral
+from tools.twwf.tests import registered
+
+MAGNET_X = 11920
+CLEAR_LIMIT = 10000
 
 
 class SeasonalEdges(unittest.TestCase):
@@ -15,7 +21,7 @@ class SeasonalEdges(unittest.TestCase):
         west, east = lateral(self.a, self.positions)
         self.assertEqual(west[1], east[1])
         outer, inner, clear = west[1]
-        self.assertTrue(outer > 11920 > inner > clear > 10000)
+        self.assertTrue(outer > MAGNET_X > inner > clear > CLEAR_LIMIT)
 
     def test_separate_patches(self):
         self.a[192, 22] = 0
@@ -26,3 +32,6 @@ class SeasonalEdges(unittest.TestCase):
         self.a[:, -40:] = 0
         with self.assertRaisesRegex(ValueError, "missing"):
             list(lateral(self.a, self.positions))
+
+
+load_tests = registered(SeasonalEdges)

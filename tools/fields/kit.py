@@ -1,11 +1,19 @@
 """Seal a re-verified single field for an internal test, not distribution."""
 
 import re
+from collections.abc import Callable
+from dataclasses import dataclass
+from pathlib import Path
 
-from tools.twwf.package import archive_check, checksums, digest, git, payload as mod_payload
-from .deploy import WAIST, BOURLON
+from tools.twwf.package import archive_check, checksums, digest, git
+from tools.twwf.package import payload as mod_payload
+
+from .deploy import BOURLON, WAIST
 from .intake import require
 from .tile import CARDS, briefing
+
+FIELD_FILES = 18
+
 
 # Keyed by stage name: (stem, deployment-only flag, SHA256SUMS digest).
 # A stage that can be built is NOT automatically a kit.
@@ -70,14 +78,22 @@ def authorize(name, record, checks):
     require(stem == record.stem and sparse is record.sparse and digest(checks) == pin, "field kit drift")
 
 
-def seal(name, record, files, checks, out, rev, validate):
+@dataclass(frozen=True, slots=True)
+class ArchiveTarget:
+    out: Path
+    rev: str
+    validate: Callable
+
+
+def seal(name, record, files, checks, *args, **kwargs):
+    target = ArchiveTarget(*args, **kwargs)
     authorize(name, record, checks)
     payload = mod_payload(files)
-    require(len(payload) == 18 and checksums(payload) == checks, "not the exact field")
-    template = git("show", rev + ":" + GUIDE).decode("utf-8")
+    require(len(payload) == FIELD_FILES and checksums(payload) == checks, "not the exact field")
+    template = git("show", target.rev + ":" + GUIDE).decode("utf-8")
     payload["INSTALL.md"] = guide(template, record.stem, record.sparse).encode("utf-8")
-    payload["REVISION.txt"] = (rev + "\n").encode("ascii")
+    payload["REVISION.txt"] = (target.rev + "\n").encode("ascii")
     payload["SHA256SUMS"] = checksums(payload)
-    basename = f"V2-{name}-private-{rev[:12]}.zip"
-    archive_check(payload, out, basename, validate)
+    basename = f"V2-{name}-private-{target.rev[:12]}.zip"
+    archive_check(payload, target.out, basename, target.validate)
     return basename

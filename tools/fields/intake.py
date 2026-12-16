@@ -7,13 +7,27 @@ worker path or digest: the caller supplies reviewed, pinned handoff metadata.
 import hashlib
 import json
 import os
-from pathlib import Path
 import stat
 import tempfile
+from pathlib import Path
 
-from tools.bellicourt.stage import directory
-from tools.twwf.mapio import ROWS, inspect, require, targets, territory_rows
-from .deploy import WAIST, BOURLON
+from tools.twwf.mapio import ROWS, directory, inspect, require, targets, territory_rows
+
+from .deploy import BOURLON, WAIST
+
+__all__ = [
+    "BOURLON",
+    "ROOT",
+    "ROWS",
+    "WAIST",
+    "collect",
+    "fetch",
+    "inspect",
+    "receive",
+    "require",
+    "targets",
+    "territory_rows",
+]
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -21,7 +35,7 @@ ROOT = Path(__file__).resolve().parents[2]
 def fetch(root, path, size, digest):
     path = Path(path)
     require(path.is_relative_to(root) and ".." not in path.parts, "outside authorized drop")
-    require(type(size) == int and 0 < size <= 100 << 20, "size")
+    require(type(size) is int and 0 < size <= 100 << 20, "size")
     with directory(path.parent) as folder:
         flags = os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK
         with os.fdopen(os.open(path.name, flags, dir_fd=folder), "rb") as f:

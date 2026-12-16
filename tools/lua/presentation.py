@@ -1,24 +1,30 @@
 """Generate our own mod card and official UTF-16 text table."""
 
-import csv
+import sys
+from importlib import import_module
 from pathlib import Path
+
 from PIL import Image, ImageDraw, ImageFont
 
-mod = Path(__file__).resolve().parents[2] / "mod"
-languages = """ENGLISH UNITED_KINGDOM GERMAN FRENCH SPANISH ITALIAN JAPANESE
-KOREAN CHINESE RUSSIAN POLISH THAI CZECH TURKISH PORTUGUESE HUNGARIAN DUTCH_NL
-ARABIC ROMANIAN CHINESE_TAIWAN""".split()
+root = Path(__file__).resolve().parents[2]
+if not __package__:
+    sys.path.insert(0, str(root))
+package = import_module("tools.twwf.package")
+mod = root / "mod"
 strings = {
     "TEXT_V2_CAMBRAI": "V2 | Cambrai: A line in the balance",
-    "TEXT_V2_CAMBRAI_DESC": "November 1917 on French Farms. At 180s keep one home point and match your starting total. Recover a loss or take an enemy point. HQ and neutral starts excluded. Separate bonus clock; normal victory. Try Central Powers.",
+    "TEXT_V2_CAMBRAI_DESC": (
+        "November 1917 on French Farms. At 180s keep one home point and match your starting total. "
+        "Recover a loss or take an enemy point. HQ and neutral starts excluded. Separate bonus "
+        "clock; normal victory. Try Central Powers."
+    ),
     "TEXT_V2_BELLEAU": "V2 | Belleau Wood: A foothold",
-    "TEXT_V2_BELLEAU_DESC": "June 1918 on French Woods. Take an enemy starting point (not HQ) and hold that same point for 60s. Losing it resets its clock. Separate bonus clock; normal victory. Try the Allies.",
+    "TEXT_V2_BELLEAU_DESC": (
+        "June 1918 on French Woods. Take an enemy starting point (not HQ) and hold that same point "
+        "for 60s. Losing it resets its clock. Separate bonus clock; normal victory. Try the Allies."
+    ),
 }
-with (mod / "Data/Text/V2.csv").open("w", encoding="utf-16", newline="") as f:
-    writer = csv.writer(f, quoting=csv.QUOTE_ALL)
-    writer.writerow(["TEXT ID", "AUDIO TAG", "CHARACTER", *languages])
-    for tag, text in strings.items():
-        writer.writerow([tag, "", "", *([text] * len(languages))])
+(mod / "Data/Text/V2.csv").write_bytes(package.english_table(strings))
 
 card = Image.new("RGB", (1200, 858), "#172e33")
 d = ImageDraw.Draw(card)

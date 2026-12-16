@@ -13,6 +13,11 @@ from editor import editor, template, woods
 from mapgate import load, main
 from topology import SIDES, analyse, projection
 
+from tools.twwf.tests import registered
+
+EDGE_PROBABILITY = 0.45
+
+
 FORK = Path(__file__).with_name("fixtures") / "fork.json"
 
 
@@ -224,7 +229,7 @@ class Corridors(unittest.TestCase):
             dict(spawn="west"),
         ]:
             with self.subTest(change=change), self.assertRaises(ValueError):
-                analyse(dict(self.data, nodes=[dict(self.nodes[0], **change)] + self.nodes[1:]))
+                analyse(dict(self.data, nodes=[dict(self.nodes[0], **change), *self.nodes[1:]]))
 
     def test_against_exhaustive_simple_paths(self):
         # Independent oracle: enumerate all simple routes in 100 seeded seven-node graphs.
@@ -235,7 +240,7 @@ class Corridors(unittest.TestCase):
                 dict(a=a, b=b, cost=rng.randint(1, 7))
                 for i, a in enumerate(ids)
                 for b in ids[:i]
-                if rng.random() < 0.45
+                if rng.random() < EDGE_PROBABILITY
             ]
             if not self.edges:
                 continue
@@ -372,3 +377,6 @@ def minimal_sob():
     objects = obj(1, "SPAWNER", 1, obj(2, "CAPTURE_POINT_TEST", 0, child=True))
     objects += obj(3, magnet, -7) + obj(4, magnet, 7)
     return "<ChunkFile>" + chunk("h", header) + chunk("TERRAIN_REGION_VARS_CHUNK", grid) + objects + "</ChunkFile>"
+
+
+load_tests = registered(Corridors, Imports)

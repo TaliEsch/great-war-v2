@@ -1,8 +1,10 @@
-from io import BytesIO
 import unittest
+from io import BytesIO
+
 from PIL import Image
 
 from tools.editor.smoke_card import artwork
+from tools.twwf.tests import registered
 
 
 class ManagerCard(unittest.TestCase):
@@ -17,3 +19,6 @@ class ManagerCard(unittest.TestCase):
                     self.assertFalse(card.info.get("progressive"))
                     images.add(card.tobytes())
         self.assertEqual(len(images), 4)
+
+
+load_tests = registered(ManagerCard)

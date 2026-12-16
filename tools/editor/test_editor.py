@@ -1,16 +1,22 @@
 """Offline checks; no game, service, X or Wine calls."""
 
-from contextlib import redirect_stdout
+import ast
 import io
 import unittest
+from collections import Counter
+from contextlib import redirect_stdout
+from pathlib import Path
 from unittest.mock import patch
 
 import numpy as np
 from PIL import Image
 
-from tools.twwf import isolate
 from tools.editor import verify
 from tools.editor.verify import field
+from tools.twwf import isolate
+from tools.twwf.tests import registered
+
+WET_THRESHOLD = 131
 
 
 class Checks(unittest.TestCase):
@@ -29,7 +35,7 @@ class Checks(unittest.TestCase):
 
     def test_overview_needs_both_cut_segments(self):
         source = field.encode(field.relief())
-        wet = np.asarray(Image.fromarray(source).resize((312, 385))) < 131
+        wet = np.asarray(Image.fromarray(source).resize((312, 385))) < WET_THRESHOLD
         baseline = np.ones_like(wet, dtype="int8")
         result = baseline.copy()
         result[wet] = -1
@@ -123,10 +129,6 @@ class Checks(unittest.TestCase):
 
 class DisplayLifetime(unittest.TestCase):
     def test_process_handles_not_overwritten_by_recipe_arguments(self):
-        import ast
-        from pathlib import Path
-        from collections import Counter
-
         code = ast.parse(Path(isolate.__file__).with_name("drive.py").read_text())
         stores = Counter(n.id for n in ast.walk(code) if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Store))
         handles = {
@@ -137,6 +139,9 @@ class DisplayLifetime(unittest.TestCase):
         self.assertEqual(len(handles), 2)
         for variable in handles:
             self.assertEqual(stores[variable], 1, variable)
+
+
+load_tests = registered(Checks, DisplayLifetime)
 
 
 if __name__ == "__main__":

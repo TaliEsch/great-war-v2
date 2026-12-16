@@ -1,10 +1,10 @@
 """Offline campaign evidence, growth and first-test clocks. Never grants credit."""
 
 import argparse
-from datetime import datetime, timedelta, timezone
 import json
 import re
 import subprocess
+from datetime import UTC, datetime, timedelta
 
 from .package import ROOT, git
 from .validation import label, require, unique
@@ -33,6 +33,8 @@ P5 = {
 }
 PREFIX = "**Mechanics verified in-game: "
 WINDOW = timedelta(hours=48)
+ACTIVE_SLOTS = 2
+HEADER_LINES = 10
 
 
 def utc(value):
@@ -57,7 +59,7 @@ def proof(root, link):
         sections = re.split(r"^#{1,6} +(.+)$", body, flags=re.MULTILINE)
         matches = [
             text
-            for title, text in zip(sections[1::2], sections[2::2])
+            for title, text in zip(sections[1::2], sections[2::2], strict=True)
             if re.sub(r"[^a-z0-9_ -]", "", title.lower().strip()).replace(" ", "-") == anchor
         ]
         require(len(matches) == 1, f"missing or ambiguous evidence heading: {link}")
@@ -105,7 +107,7 @@ def validate(data, now, root=ROOT):
                 f"need evaluator and dated proof: {key}",
             )
         verified[key] = row
-    require(len(pending) <= 2 and not pending.keys() & verified.keys(), "invalid pending test slots")
+    require(len(pending) <= ACTIVE_SLOTS and not pending.keys() & verified.keys(), "invalid pending test slots")
     for key, start in pending.items():
         require(utc(start) <= now, f"future implementation: {key}")
     return verified
@@ -177,7 +179,7 @@ def progress(path, line, write):
     text = path.read_bytes().decode("utf-8")
     matches = list(re.finditer("^" + re.escape(PREFIX) + r"[^\r\n]*", text, re.MULTILINE))
     require(
-        len(matches) == 1 and text.count("\n", 0, matches[0].start()) < 10,
+        len(matches) == 1 and text.count("\n", 0, matches[0].start()) < HEADER_LINES,
         "expected exactly one top PROGRESS ledger line",
     )
     match = matches[0]
@@ -187,6 +189,7 @@ def progress(path, line, write):
 
 
 def main(argv=None, root=ROOT):
+    """Validate the evidence ledger and optionally check or refresh its summary."""
     parser = argparse.ArgumentParser(description=__doc__)
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--check", action="store_true", help="refuse PROGRESS drift")
@@ -196,7 +199,7 @@ def main(argv=None, root=ROOT):
     parser.add_argument("--branch", help="verified same-repository head ref or untrusted")
     args = parser.parse_args(argv)
     try:
-        now = args.at or datetime.now(timezone.utc)
+        now = args.at or datetime.now(UTC)
         source = root / "features.json"
         require(not source.is_symlink(), "indirect features.json")
         data = json.loads(source.read_text(encoding="utf-8"), object_pairs_hook=unique)

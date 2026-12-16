@@ -2,10 +2,11 @@
 
 import sys
 
-from tools.twwf.sim import group, best, overlap, ratio, write
-from .terrain import CASES, WITHHELD, SEATS, VARIANTS, GOALS, require
+from tools.twwf.sim import best, group, overlap, ratio, write
+
+from .control import directory, scenario, sums
 from .models import Grid, Mesh, compile_grid
-from .control import directory, sums, scenario
+from .terrain import CASES, GOALS, SEATS, VARIANTS, WITHHELD, require
 
 SIDES = tuple(SEATS)
 

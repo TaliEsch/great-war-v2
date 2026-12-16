@@ -1,9 +1,13 @@
-from io import BytesIO
 import unittest
+from io import BytesIO
 
 from PIL import Image
 
-from .tile import WAIST, BOURLON, briefing, positions, project, tile
+from tools.twwf.tests import registered
+
+from .tile import BOURLON, WAIST, briefing, positions, project, tile
+
+COLOUR_TOLERANCE = 12
 
 
 class Diagram(unittest.TestCase):
@@ -44,7 +48,7 @@ class Diagram(unittest.TestCase):
                 return sum(
                     n
                     for n, (r, g, b) in im.crop((350, 90, 565, 337)).getcolors(65536)
-                    if abs(r - 89) + abs(g - 132) + abs(b - 109) < 12
+                    if abs(r - 89) + abs(g - 132) + abs(b - 109) < COLOUR_TOLERANCE
                 )
 
             self.assertGreater(forest(full), 500)
@@ -52,3 +56,6 @@ class Diagram(unittest.TestCase):
             for key in "ABXY":
                 x, y = project(anchors[key])
                 self.assertGreater(min(setup.getpixel((x // 2, y // 2))), 180)
+
+
+load_tests = registered(Diagram)
