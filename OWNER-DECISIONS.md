@@ -1,6 +1,6 @@
 # Owner decisions
 
-**Current schedule:** [16 Dec afternoon decisions](#afternoon-decisions--16-dec-2026--current-schedule-and-scope) supersede all earlier deadlines.
+**Current schedule:** [evening time budget](#evening-16-dec-2026--quality-and-time-budget) and [16 Dec afternoon rules](#afternoon-decisions--16-dec-2026--current-schedule-and-scope) supersede all earlier deadlines.
 
 - 2026-12-15: The owner states they have authorisation for modding use of The Great War: Western Front. Agents may
   read the game's own XML/Lua/data files for modding work (private, single-player). Still: nothing
@@ -102,3 +102,9 @@ Both are in V2 scope, queued behind the two active slots. Do not open a third de
 
 - Read both flanks. If the player masses on one side, choose among **defend** the threatened side with defensive support, **counter-stroke** across no-man's-land on the exposed opposite flank if the original push can be contained, or **retake** a lost position promptly with artillery support when the push is spent or weak. A player recall to defend the other flank can reopen the first gain; reassess rather than force a sequence.
 - Vary choices within fair limits, e.g. a cautious, balanced or aggressive commander and bounded weights. Decisions must be explainable in test logs. Include a deliberately one-sided player push and record whether, when, where and how often each option is chosen. [Design and controls](docs/research/ai-opponent.md#required-over-commitment-comparison). Still queued; no change to active slots.
+
+## Evening 16 Dec 2026 · quality and time budget
+
+- The owner gives V2 **at least a full month**, through at least mid-January 2027. That is a minimum planning horizon, **not** a delivery deadline, freeze or stop date. Work continues until the owner is completely satisfied. Use the time to finish, test and refine a really good mod, not to grow scope faster than verification.
+- Keep one integrated build daily and the **22 December 2026 owner trial** as checkpoints. The owner may still cancel the trial. Only independently verified content goes into it.
+- [SANITY 7a–d](docs/SANITY.md) still binds: **two mechanics maximum** in design including implementation and test; verify or cut before admitting another. **Real in-game test within 48 hours** of starting implementation or shrink/cut. **Verified-in-game mechanic count grows at least every 48 hours.** More time does not reset either clock. See the [evidence-led roadmap](PROGRESS.md#roadmap--order-not-deadlines).

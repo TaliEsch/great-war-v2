@@ -1,4 +1,4 @@
-# Lead handoff · 16 Dec 2026, 16:54 UTC · day 2
+# Lead handoff · 16 Dec 2026, 17:07 UTC · day 2
 ## Current state (five lines)
 1. Daily 0.6 `v2-day2` at 331ec90 played by Claude and P1. Belleau setup-only and Bellicourt skirmish field verified; Y transit unknown. One Supply transaction verified in 0.8; no complete campaign system or matched battle calibration yet. See PROGRESS.md first.
 2. Current daily **0.8** (#23, `v2-day2.2` at `3672629`) adds a 1,000 Gold Supply order to the two skirmishes. `work/daily-6g95o9i2/V2-daily-3672629ca303.zip`, offline rehearsal `work/private/daily-yz_tab4r`. [P5](workers/P5.md) dispatched at 12:31 (`ses_d8129c524ffeIQWMb8KAynqmbE`, `../twwf-wt-P5`). [F04b–F07b](docs/tests/preparation.md#p5--one-order-settled) show −1,000 Gold / +400 Supply, counter 5→4. No repeat launch. P5 time limit, removal confirmed, #25 merged, retired. [P6](workers/P6.md) 0.6 control stopped before menu; 13:09:35 game closed and V2 removed, [report](workers/P6-report.md) #27 merged `d493320`, worker retired. No third package. No campaign map bindings; no woods.
@@ -7,7 +7,7 @@
 5. [Skirmish review](docs/tests/day2-results.md) is for 0.6 (`work/daily-c1rnxrc7/V2-daily-331ec90f99d5.zip`), not a 0.8 regression check.
 
 ## Decisions
-- Read AGENTS.md in order. SANITY, owner decisions and architecture supersede stale brief dates/process. No freeze or final deadline. Daily integrated build; verified-only 22 Dec evening checkpoint unless cancelled. SANITY 7a–d: two active slots (persistence first, frontline upkeep second); verify or cut before admitting another. Real test within 48h of implementation or shrink/cut. Verified mechanic count must grow every 48h; Claude flags stalls. See ledger for clocks.
+- Read AGENTS.md in order. SANITY, owner decisions and architecture supersede stale brief dates/process. At least through mid-January 2027 and until owner satisfaction, no freeze or final deadline. Follow the [ordered roadmap](PROGRESS.md#roadmap--order-not-deadlines). Daily integrated build; verified-only 22 Dec evening checkpoint unless cancelled. SANITY 7a–d: two active slots (persistence first, frontline upkeep second); verify or cut before admitting another. Real test within 48h of implementation or shrink/cut. Verified mechanic count must grow every 48h; Claude flags stalls. See ledger for clocks.
 - All eight + maps; persistence first. MUST memory/orders/choices/prep; SHOULD seasons/AI/rail; COULD doctrine. See docs/designs/campaign-v2.md and docs/research/front-memory.md.
 - Owner `5f1b004`: first visible campaign mechanic takes priority. No trees, buildings or props until after the 22 Dec trial. `twwf-play` parked.
 - One tagged daily installable master ZIP from a single command, launched by a play-test worker via real-game-run. Done requires visible, independently checked game proof. Two to three real short battles before trusting simulation.
