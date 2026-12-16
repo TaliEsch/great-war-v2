@@ -89,6 +89,14 @@ with (folder/'steps').open() as f:
                'sleep', '.3', 'click', '1', 'sleep', '.35', 'keyup', 'Shift_L')
         elif op == 'move':
             do('mousemove', *a)
+        elif op == 'look':
+            # Read-only motion with rectangle tool armed, no button events.
+            x, y = map(int, a)
+            if not (tall and 650 <= x <= 1460 and 250 <= y <= 1410):
+                raise SystemExit('outside tall view')
+            do('mousemove', str(x-8), str(y), 'sleep', '.5', 'keydown', 'Control_L',
+               'sleep', '.5', 'mousemove', str(x), str(y), 'sleep', '1.0',
+               'keyup', 'Control_L', 'sleep', '1.5')
         elif op == 'hover':
             # Absolute unbuttoned moves can leave the editor's readout stale.
             # Stay within the sample; send motion but no clicks or wheel.

@@ -251,6 +251,10 @@ Owner trial target 21 December evening; deadline 22 December 2026. **Game-verifi
 
 * Kept the original Bellicourt archive first. A [separate diagnostic](docs/tests/bellicourt-layers.md#lead--16-dec-0301-gmt--deployment-diagnostic-not-the-first-trial) records the two starts, five claims including commands, ten exits, template choice and both supply readings during deployment. Verified matched behavior in the sandbox, including broken reads. Does not infer actual placement or reserve availability. No game clearance or preview change. Forest work next.
 
-### 03:15 GMT · W16 checkpoint, W18 finish
+### 03:13 GMT · W16 checkpoint, W18 finish
 
 * [W16](workers/W16-report.md) merged `a3439c5`. Copied the eight private inputs and compared each to the report, in `work/review/w16.wfn0brw_`. The real editor ground, starts, four claims, ten reserve markers and sector paint survive. **SPARSE is not SHARED**; no registration or wood gameplay. [W18](workers/W18.md) first banks a separate complete sparse deployment control, then finishes four distinct woods. This keeps the existing setup and gives us an earlier chance to test the paid layouts than starting over elsewhere. No game access. W9 and W17 continue.
+
+### 03:16 GMT · Bourlon placement screen
+
+* [W16 preliminary read](docs/tests/wood-deployment.md#0315-gmt--w16-intake-before-shared): real anchor positions and first movement/region pictures admit the proposed paid layouts. Need final shared pairs, reopens and visibility separation. Lead scratch Brush work parked after missed paint and ambiguous context; W18 now owns the real editor pass. No game launch. Next: make the first wood deployment comparison visibly distinct from finished woodland, without authorizing a checkpoint as SHARED.

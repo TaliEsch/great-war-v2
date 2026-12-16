@@ -36,23 +36,29 @@ snap brush
 click 75 175
 wait 2
 click 107 315
-key ctrl+a 1 Tab
-wait 1
-inset 858 793 924 856 206 560
-snap first
-click 107 315
 key ctrl+a 2 Tab
-wait 1
+wait 2
+snap right
 inset 1200 793 1266 856 309 560
+snap first
+wait 2
+click 107 315
+key ctrl+a 1 Tab
+wait 2
+snap left
+inset 858 793 924 856 206 560
 snap second
 wait 3
-hover 890 825
-wait 2
+look 890 825
 snap context
-hover 1230 825
-wait 2
+look 1230 825
 snap context2
-hover 1030 825
-wait 2
+look 1030 825
 snap clear
+click 45 161
+wait 2
+box 1058 796 1110 852
+move 550 820
+wait 4
+snap corrected
 end
