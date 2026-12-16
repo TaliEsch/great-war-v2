@@ -228,3 +228,7 @@ Owner trial target 21 December evening; deadline 22 December 2026. **Game-verifi
 ### 02:04 GMT · 16 December · shared editor slots
 
 * Updated [editor isolation](docs/tests/editor.md#16-dec--shared-editor-slots), launchers and [future packages](workers/README.md). The already-running import finished on its original lock. Future launches use the coordinator's two-slot helper once around the foreground tree. Each private root still admits only one writer. Real-game checks would require the helper's exclusive `--game` mode **and** clearance; still stopped. Inert inherited-slot check and offline guard cases only so far. Next: re-open the separate harvest tint in the editor under the new protocol.
+
+### 02:05 GMT · 16 December · wood briefings
+
+* [Manager cards and short player briefings](docs/tests/wood-deployment.md#0205-gmt--one-field-manager-cards) ready for the two proposed ordinary wood deployments. Titles and maps distinguish Belleau's waist from Bourlon's two saddles. No saved-position acceptance, registration or change to the private archive yet. Awaiting actual author handoffs; first check each against the saved claims, then recheck both seats.
