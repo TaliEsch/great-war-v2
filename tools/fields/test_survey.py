@@ -97,3 +97,9 @@ class SavedPlacement(unittest.TestCase):
         s.scripts(s.WAIST,lambda wing,p:tail.append(p) if wing=='B' else None)
         self.assertIn((5780,-8380),tail)
         self.assertGreater(min(y for _,y in tail),-9000)
+
+    def test_unused_rows_off_route(self):
+        for c in [(213,162,213),(202,156,0)]:
+            self.regions[60,150]=c
+            with self.assertRaisesRegex(ValueError,'unused sector'):
+                self.run_check()

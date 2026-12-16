@@ -11,14 +11,14 @@ import numpy as np
 from PIL import Image
 
 from .deploy import BOURLON, D, PHASES, WAIST, plan, positions, scripts
-from .intake import collect, fetch, inspect, require
+from .intake import ROWS, collect, fetch, inspect, require
 
 # W5 fixed-Xvfb method, tools/editor/bundle.py:68–105,138–152. Only these
 # calibrated panes and exact colours. Don't threshold a blended pixel as clear.
 PALETTE = ((181,230,29), (179,255,255), (213,162,213), (136,0,21),
            (94,72,0), (202,156,0), (18,92,40), (0,121,121))
-REGION = dict(zip('ABXY'+'SN', (PALETTE[i] for i in (0,1,3,4,6,7)), strict=True))
-WAIST_REGION = dict(zip('ABXYSN', PALETTE[:6], strict=True))
+REGION = dict(zip(ROWS[BOURLON], PALETTE, strict=True))
+WAIST_REGION = dict(zip(ROWS[WAIST], PALETTE[:6], strict=True))
 ZONE, CLEAR, SKIRT = (18,52,86), (0,255,0), (188,0,188)
 
 
@@ -82,7 +82,11 @@ def approaches(stem):
 
 def placements(stem, anchors, parents, views, *, samples=None):
     top, paint, travel=views
+    require(stem in ROWS, 'unknown territory layout')
     legend = WAIST_REGION if stem==WAIST else REGION
+    for role in 'CZ':
+        if role in legend:
+            require(not (paint==legend[role]).all(axis=-1).any(), 'unused sector '+role)
     def ground(role,xy,r=2,kind=CLEAR):
         sample(paint,xy,legend[role],r,'territory '+role)
         sample(travel,xy,kind,r,'movement '+role)

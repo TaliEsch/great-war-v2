@@ -314,3 +314,7 @@ Owner trial target 21 December evening; deadline 22 December 2026. **Game-verifi
 ### 04:59 GMT · field-specific instructions
 
 * [Separate setup-only versus woodland instructions](docs/tests/wood-deployment.md#16-december-0459--field-specific-guide-and-private-kit-checks) prepared for Belleau and Bourlon. Checks on disposable text only; no field or kit approval without final exports and receipt review. Neither changes the 0.3 preview or Bellicourt control. First game trial remains blocked.
+
+### 05:04 GMT · territory identity
+
+* [Checked the actual region lists](docs/tests/wood-deployment.md#16-december-0504--saved-region-order): the same pink swatch means German 01 at Waist and unused Allied 03 at Bourlon. Readback now rejects swapped names/indices even when marker positions and colours look correct. The W16 screen is pre-save, not a substitute for W18. No change to the game or first trial.

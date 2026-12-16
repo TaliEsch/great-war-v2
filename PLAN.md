@@ -75,4 +75,4 @@
 73. [x] Lead: [exercise the private AI handoff under reversed team numbering](docs/designs/wood-deployment.md#0444--carry-the-actual-seat-map-across-the-ai-handoff), distinguishing player from team in placement and subsequent ownership.
 74. [x] Lead: [exercise the shipped object-reference cache](docs/designs/wood-deployment.md#0448--the-field-must-survive-repeated-name-lookups) with numeric fixture IDs across repeated claims, command and start lookups on the private fields.
 75. [ ] Lead: [field-specific private test kits](docs/designs/wood-deployment.md#0455--private-deployment-kit-not-the-weekly-build) after one-folder checks. No owner install or automatic approval from a worker receipt.
-76. [ ] Lead: [tie deployment colours to the correct editor sectors](docs/designs/wood-deployment.md#0502--match-the-territory-legend-to-the-object-list) for the six- and eight-row fields. Reject mismatches on stage readback.
+76. [x] Lead: [tie deployment colours to the correct editor sectors](docs/designs/wood-deployment.md#0502--match-the-territory-legend-to-the-object-list) for the six- and eight-row fields. Reject mismatches on stage readback.

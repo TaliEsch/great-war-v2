@@ -62,6 +62,30 @@ def collect(stem, root, manifest, size, digest):
     return files
 
 
+# Saved editor order, not a rule about every skirmish. The two unused
+# rows in Bourlon shift every swatch from German 01 through German Home.
+SECTORS = {'A':'Allied_01', 'B':'Allied_02', 'C':'Allied_03',
+           'X':'German_01', 'Y':'German_02', 'Z':'German_03',
+           'S':'Allied_Home', 'N':'German_Home'}
+ROWS = {WAIST:'ABXYSN', BOURLON:'ABCXYZSN'}
+
+
+def territory_rows(stem,root):
+    require(stem in ROWS, 'unknown territory list')
+    expected = ROWS[stem]
+    entries = root.findall('.//Chunk[@Name="TERRAIN_REGION_INSTANCE_CHUNK"]')
+    labels = 'Chunk[@Name="TERRAIN_REGION_INSTANCE_NAME"]'
+    bits = 'MicroChunk[@Name="TERRAIN_REGION_INSTANCE_BITINDEX_MC"]'
+    require(len(entries)==len(root.findall('.//'+labels))==len(root.findall('.//'+bits))==len(expected),
+            'wrong territory count')
+    for i,(key,row) in enumerate(zip(expected,entries),20):
+        names = row.findall(labels+'/*')
+        slots = row.findall('Chunk[@Name="TERRAIN_REGION_INSTANCE_VARIABLES_CHUNK"]/'+bits+'/*')
+        require(len(names)==len(slots)==1 and names[0].tag=='String' and slots[0].tag=='Int32'
+                and names[0].text=='Capturable_Region_'+SECTORS[key] and slots[0].text==str(i),
+                f'unexpected territory {key} at index {i}')
+
+
 def inspect(stem,files):
     """Read actual editor object lists, not a generated JSON reconstruction."""
     sys.path.insert(0,str(ROOT/'tools/maps'))
@@ -69,7 +93,9 @@ def inspect(stem,files):
     def pair(layer):
         key=f'Data/Art/Maps/ServerObjects/{stem}_{layer}.sob'
         return parse_sob(Path(key),files[key])
-    return roles(stem,pair('ALLIED_CTRL'),pair('SHARED'))
+    shared = pair('SHARED')
+    territory_rows(stem,shared[0])
+    return roles(stem,pair('ALLIED_CTRL'),shared)
 
 
 def receive(stem, root, manifest, size, digest):
