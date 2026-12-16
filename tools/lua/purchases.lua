@@ -1,5 +1,5 @@
 -- Use the shipped AI purchase code; replace only the host queries/placement.
--- No validity claim: either all requests work, all fail, or one pair fails.
+-- No validity claim: either all requests work, all fail, or the southern group fails.
 return function(host,source,load,provide,game,server,misc,cpu,reply)
     local mgr=provide('AI.PreBattleManager')
     function host.require(key)
@@ -38,13 +38,15 @@ return function(host,source,load,provide,game,server,misc,cpu,reply)
     end
     local original=mgr.PurchaseTrenches
     local function purchase(self,id,budget,layout)
-        assert(#layout==6 and budget==400)
+        local size=tonumber(CROSSING_COUNT)
+        assert(#layout==size and budget==400)
+        local survivors=assert(({[6]=4,[16]=10})[size])
         for _,r in ipairs(layout) do
             local k=key(r.Position.X,r.Position.Y)
             assert(not wanted[k]); wanted[k]={r.ObjectType,r.Facing}
         end
         local spent=original(self,id,budget,layout)
-        assert(not next(wanted) and n==({accept=6,decline=4,refuse=0})[reply])
+        assert(not next(wanted) and n==({accept=size,decline=survivors,refuse=0})[reply])
         -- Record, do not compensate for, stock minimum supplement on *spend*.
         assert(spent==100 and #writes==1 and writes[1]==100-2*n)
         assert(#self.GameplayData.Assets.DefensiveTrenches==n)

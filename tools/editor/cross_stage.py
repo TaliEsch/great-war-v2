@@ -1,8 +1,10 @@
 """Private Bellicourt skirmish smoke root. No archive, installation or game launch."""
+import argparse
 import csv
 from copy import deepcopy
 import io
 import json
+from math import dist
 import os
 from pathlib import Path
 import subprocess
@@ -28,7 +30,17 @@ NAMES = ('V2 | Bellicourt: Three approaches',
          'Only one road spans the cut. Watch your reserves when a point changes hands. The optional layout requests two basic trenches per route.')
 
 
-def layouts(view):
+# Ordered N / village / S, with a separate return bend in each central sector.
+# The west station strip is narrow and the east command is recessed. Never
+# reflect the coordinates blindly: different banks have different boundaries.
+EXTRA = {
+    'SOUTH': [(0,-9580,8420), (1,-5740,3620), (1,-8140,-5180), (2,-6700,-9180), (2,-9580,-9180)],
+    'NORTH': [(0,8660,8420), (1,7700,5220), (1,8180,-5180), (2,6740,-9180), (2,9620,-9180)],
+}
+PLOTS = [(-4860,-5250), (6000,5300), (-7650,7810)]
+
+
+def layouts(view, depth=False):
     size = dimensions()[BASE]
     obj = ET.parse(SRC/'xml/Objects/Prototype_Test/Trench_Firing_Basic.xml').find('ObjectTypeClass')
     assert obj.findtext(".//Entry[Key='TacticalPrice']/Value/OverrideValue") == '2'
@@ -44,10 +56,20 @@ def layouts(view):
             ('SOUTH', -4780, 1, [(181,230,29),west,west], [(1,329.05499267578),(2,30.945068359375)]),
             ('NORTH', 4820, -1, [east,east,(94,72,0)], [(5,210.98901367188),(4,149.0110168457)])]:
         rows = ['return {']
-        for y, color in zip((8420,-1180,-9180),colors,strict=True):
+        pairs = [(i,x,y) for i,y in enumerate((8420,-1180,-9180))]
+        if depth:
+            pairs += EXTRA[key]
+        command = (-8620,-380) if key=='SOUTH' else (8180,420)
+        centres, runs = [], []
+        for lane, x, y in pairs:
+            color = colors[lane]
+            points = []
             tip = (x+480*advance,y)
             for sign, (number,angle) in zip((-1,1),variants,strict=True):
                 centre = (x,y+sign*800)
+                assert min(dist(centre,p) for p in PLOTS)>1250, centre
+                assert all(dist(centre,c)>1500 for c in centres), centre
+                centres.append(centre)
                 assert (x%960,centre[1]%1600) in PHASES
                 tail = (x-480*advance,y+sign*1600)
                 assert set(endpoints(centre,angle,size,'grid')) == {tip,tail}
@@ -55,16 +77,22 @@ def layouts(view):
                 # The exposed end on the eastern deck is near a colour seam.
                 for k in range(9):
                     xy = (tip[0]-advance*120*k,y+sign*200*k)
+                    assert abs(xy[0])<11390 and abs(xy[1])<14490 and dist(command,xy)>2800, xy
+                    assert all(dist(xy,p)>800 for p in runs), xy
+                    points.append(xy)
                     assert (patch(movement,*xy,2)==(0,255,0)).all(), xy
                     assert (patch(regions,*xy,0 if k==8 else 2)==color).all(), xy
                 rows.append('    {ObjectType="%s_0%d", Position={X=%d, Y=%d}, Facing=%s},' %
                             (BASE,number,*centre,angle))
+            # Keep a physical break between adjacent pairs, not between joined halves.
+            runs.extend(points)
+        assert len(centres)==(16 if depth else 6)
         data = ('\n'.join(rows)+'\n}\n').encode('ascii')
         for suffix in ('','_PLAYER'):
             yield LUA+'TrenchTemplates/'+TITLE+'_TMP_'+key+'_000'+suffix+'.lua', data
 
 
-def register(files):
+def register(files, depth=False):
     def edit(key, fn):
         root = ET.fromstring(files[key])
         fn(root)
@@ -92,18 +120,22 @@ def register(files):
     data = io.StringIO(newline='')
     writer = csv.writer(data,quoting=csv.QUOTE_ALL)
     writer.writerows(csv.reader(io.StringIO(files[key].decode('utf-16'))))
-    for suffix,line in zip(('', '_DESC'),NAMES,strict=True):
+    labels = NAMES
+    if depth:
+        labels = (NAMES[0], NAMES[1].replace('two basic trenches per route.',
+                  '16 basic trenches: four north, six centre, six south.'))
+    for suffix,line in zip(('', '_DESC'),labels,strict=True):
         writer.writerow(['TEXT_'+TITLE+suffix,'','']+[line]*20)
     files[key] = data.getvalue().encode('utf-16')
 
 
-def stage():
+def stage(depth=False):
     os.umask(0o077)
     require(__debug__ and PRIVATE.resolve()==PRIVATE and not PRIVATE.stat().st_mode & 0o077,'private root')
     require(not git('status','--porcelain','--untracked-files=all','--','tools','mod'), 'commit tools and mod first')
     rev = git('rev-parse','HEAD').decode().strip()
     files = {k[3:]:v for k,v in snapshot(rev).items() if k.startswith('V2/')}
-    register(files)
+    register(files, depth)
     record = (PRIVATE/'crossing.json').read_bytes()
     assert digest(record)=='9c0b8116a85cda9b810542db0915dae20c5362f57b24d0b6a40fbde4c69d3d09'
     manifest = json.loads(record)
@@ -114,10 +146,10 @@ def stage():
         data = Path(item['source']).read_bytes()
         assert digest(data)==item['sha256']
         files[item['target']] = data
-    files.update(layouts(view))
+    files.update(layouts(view, depth))
     files[LUA+'MapScripts/'+TITLE+'.lua'] = Path(__file__).with_name(TITLE+'.lua').read_bytes()
     assert len(files)==21
-    out = Path(tempfile.mkdtemp(prefix='smoke-',dir=PRIVATE))
+    out = Path(tempfile.mkdtemp(prefix='depth-' if depth else 'smoke-',dir=PRIVATE))
     folder = out/'V2'
     print('private stage:',folder,flush=True)
     for name,data in files.items():
@@ -135,4 +167,6 @@ def stage():
 
 
 if __name__=='__main__':
-    stage()
+    parser = argparse.ArgumentParser(allow_abbrev=False)
+    parser.add_argument('--depth', action='store_true', help='second, longer layout instead of first smoke control')
+    stage(**vars(parser.parse_args()))

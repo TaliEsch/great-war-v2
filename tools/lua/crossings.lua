@@ -1,5 +1,6 @@
 -- Independent of the historical starts. Use coordinates checked on the editor pair.
 local base='V2_BELLICOURT_00'
+local pieces=assert(tonumber(CROSSING_COUNT))
 local stem=base..'_TMP_'
 local station,village,deck='CAPTURE_POINT_ALLIED_01_000','CAPTURE_POINT_GERMAN_01_000','CAPTURE_POINT_GERMAN_02_000'
 local west,east='PLAYER_COMMAND_TRENCH','GERMAN_COMMAND_TRNCH'
@@ -51,12 +52,12 @@ local function crossing(reply,fault,expected,collect,load)
             if choice=='02' then assert(#attempts==0 and #reads==0)
             else
                 local file=stem..(seat==1 and 'SOUTH' or 'NORTH')..'_000_PLAYER'
-                assert(#reads==1 and reads[1]==file and #attempts==6)
+                assert(#reads==1 and reads[1]==file and #attempts==pieces)
                 for i,r in ipairs(load(t.templates..file..'.lua',{})) do
                     assert(attempts[i]==string.format('%s,%.17g,%.17g,%.17g',r.ObjectType,r.Position.X,r.Position.Y,r.Facing))
                 end
             end
-            assert(rejections()==(reply=='refuse' and 6 or 0))
+            assert(rejections()==(reply=='refuse' and pieces or 0))
             signals.GamePhaseStarted{PhaseName='GAME_PHASE_TACTICAL_BATTLE'}
             assert(g.Get_Timer_Remaining_Time(m.MainTimer)==900)
             local function event(name,kind)
@@ -104,5 +105,5 @@ return function(fixture,source,load,seeds,collect)
         for fault,reason in pairs({zero='start',invalid='absent',absent='absent',duplicate='identity',
                 changed='changed',neutral='owner',owner='owner',extra='extra'}) do run('decline',fault,reason) end
     end
-    print('Bellicourt: 12 skirmish starts through settlement, 16 invalid setups stopped')
+    print('Bellicourt: 12 skirmish starts through settlement, 16 invalid setups stopped; pieces per bank: '..pieces)
 end

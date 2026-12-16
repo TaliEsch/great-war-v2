@@ -191,6 +191,11 @@ try:
     if args.crossing:
         lib.lua_pushstring(vm, os.fsencode(root / 'lua/TrenchTemplates') + b'/')
         lib.lua_setfield(vm, -10002, b'CROSSING_TEMPLATES')
+        label = texts['TEXT_V2_BELLICOURT_00_DESC']
+        size = b'16' if '16 basic trenches:' in label else b'6'
+        assert (size == b'6') == ('two basic trenches per route.' in label)
+        lib.lua_pushstring(vm, size)
+        lib.lua_setfield(vm, -10002, b'CROSSING_COUNT')
     lib.lua_pushstring(vm, os.fsencode(root / 'lua/MapScripts') + b'/')
     lib.lua_setfield(vm, -10002, b'V2_SCRIPTS')
     lib.lua_pushstring(vm, '\n'.join(traces).encode('ascii'))
