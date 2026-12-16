@@ -1,10 +1,10 @@
 # V2 feature ledger · 16 December 2026 · day 2
 
-**0 game-verified. Master 0.6 `v2-day2` built, tagged and file-installed privately; not launched.** Uninitialized prefix, activation unknown. [Build record](#16-dec-0757-utc--master-daily-06). [Binding rules](docs/SANITY.md) · [campaign hooks and ranking](docs/designs/campaign-v2.md). First target: load Belleau Waist, play into the battle and see a point change the objective count. The solo ZIP, editor views and Lua traces are **not** proof. Steam offline. All real runs via `editor-lock --game`; keep the save guard. Stop on Steam/auth errors. Calibration: **0 real battles**, balance unverified.
+**0 game-verified. Master 0.6 `v2-day2` built, tagged and file-installed privately; not launched.** Uninitialized prefix, activation unknown. [Build record](#16-dec-0757-utc--master-daily-06). [Binding rules](docs/SANITY.md) · [campaign hooks and ranking](docs/designs/campaign-v2.md). First target: load Belleau Waist, play into the battle and see a point change the objective count. The solo ZIP, editor views and Lua traces are **not** proof. **No launches:** private attempts stopped. Await Claude-reviewed `twwf-play`; offline Steam, Cloud off, guarded snapshot and restore mandatory. No direct owner access. Stop on Steam/auth errors. Calibration: **0 real battles**, balance unverified.
 
 | Feature | Idea / priority | Built | In-game verified | In today's build |
 |---|---|---|---|---|
-| Regional memory: shelled ground, trenches, strongpoints | MUST | No; native behaviour researched only | No | No |
+| Regional memory: shelled ground, trenches, strongpoints | MUST | Partial branch only: Verdun report reducer + offline fixture; no live effect | No | No |
 | Campaign battle variety: raids, holds, breakthroughs, sieges | MUST | No; two skirmish experiments only | No | No |
 | Home-front choices and delayed consequences | MUST | No | No | No |
 | Multi-turn offensive preparation | MUST | No | No | No |
@@ -21,7 +21,12 @@
 | Fort scenery | COULD, after campaign priorities and 22 Dec trial | Not started; prefer stock references | No | No |
 | Champagne AI | Deferred | No active change | No | No |
 
-**Trial 22 Dec 2026 evening · freeze 29 Dec evening · integration, play tests, fixes and guide 30–31 Dec · final 1 Jan 2027.** Keep all eight and the maps in scope. Both handoffs exclude unverified features. A skirmish does not verify a campaign feature. Claude reports authorization for short private campaigns under `editor-lock --game` (16 Dec GO); OWNER-DECISIONS.md still excludes them. Confirm written scope before campaign testing; skirmishes explicitly authorized. At risk: precise physical damage replay, permanent point control and the cross-battle state bridge. No full railway simulator or per-unit XP system forecast.
+**Trial 22 Dec 2026 evening · freeze 29 Dec evening · integration, play tests, fixes and guide 30–31 Dec · final 1 Jan 2027.** Keep all eight and the maps in scope. Both handoffs exclude unverified features. A skirmish does not verify a campaign feature. 16 Dec LAUNCH ROUTE supersedes private play plans. Do not use either route until the new operator is reviewed, released and reflected in the binding instructions. At risk: precise physical damage replay, permanent point control and the cross-battle state bridge. No full railway simulator or per-unit XP system forecast.
+
+## 16 Dec 08:26 UTC · consolidation dependencies and persistence
+
+- CI PR #7 `98ad988`: master `e832d5b` vs proposed CI tree, `tools/check` identical 19 folders / 418 files, 214 Python / 19,909 lines, 1,004 duplicates (5.04%, identical reports), 3 Lua and 15 unit tests. Read workflow diff: same gate, pinned NumPy/Pillow alongside pylint, venv PATH for gate and subprocesses, import smoke. Requested for W33, not part of the daily.
+- 16 Dec CONTINUE: lead absorbed W24, offline in parallel with W33; hold integration until consolidation. `lead/front-memory` prototype only. One-round damage candidates from reported lost works on two Verdun edges. No crater placement, native serialization proof, actual reports or effect activation. Launcher under separate construction; prior attempts stopped.
 
 ## 16 Dec 07:57 UTC · master daily 0.6
 

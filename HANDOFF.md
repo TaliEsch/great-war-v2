@@ -1,10 +1,10 @@
-# Lead handoff · 16 Dec 2026, 07:57 UTC · day 2
+# Lead handoff · 16 Dec 2026, 08:26 UTC · day 2
 ## Current state (five lines)
 1. Master: zero game-verified features, zero calibration battles. Daily 0.6 `v2-day2` at 331ec90, file-installed privately; no launch. See PROGRESS.md first.
 2. Private standalone Belleau Waist and Bellicourt skirmishes built; Bourlon sparse terrain has W18+20 evidence, no working forest. None bound to campaign.
 3. `work/daily-c1rnxrc7/V2-daily-331ec90f99d5.zip` combines Belleau Waist and Bellicourt. `work/private/daily-gyab2vgm` uninitialized prefix; 31 files checked, not game proof. Old 0.5 included two stock proxies, not Waist.
-4. Architecture committed be429fc. Shared thermal policy 3531296. `tools/check` 59d6c1d merged 8e3289f; GitHub CI PR #1 merged 651f678; consolidation and Lua core not implemented.
-5. Campaign packages queued only. No live game processes launched this shift; isolated display/input proof only (docs/tests/lead.md 06:50).
+4. Architecture committed be429fc. Shared thermal policy 3531296. `tools/check` 59d6c1d merged 8e3289f; GitHub CI PR #1 merged 651f678; W33 consolidation in flight. CI dependencies PR #7.
+5. W24 absorbed by lead per 16 Dec CONTINUE; default-off Lua core and observer on `lead/front-memory` only. No live game processes launched this shift; isolated display/input proof only (docs/tests/lead.md 06:50).
 
 ## Decisions
 - Read AGENTS.md in order. SANITY, owner decisions and architecture supersede stale brief dates/process. Dec 22 evening verified trial, Dec 29 freeze, Dec 30–31 integrate/test/fix/guide, Jan 1 2027 final. No unverified content in either handoff.
@@ -17,25 +17,25 @@
 - W21 w/W21 f9f2857 returned **unchanged, unverified**. Three surveys never confirmed the territory overlay. No paint, no map candidate. Retain ordinary field, check native placement and M7 in play. No further editor attempt.
 - W21/22/23 closed without merging. Preserve notes; no further slot needed.
 - W22 w/W22 1333941 and W23 w/W23 fc56754 idle, acceptance notes only; no token or game. W22 removed standalone fork on request. Neither merged. Sessions ses_d826947afffePhGxFg3Az05cD2 and ses_d8268efdfffeQeOW3az9GLlZeF.
-- W33 w/W33 worktree created at 331ec90; 24 h max. Worker owns editor consolidation; lead owns build/game CLI, checks and Lua core. W34 folder contracts ready immediately after consolidation. Hold W24–32 implementation for W33 and the Lua core. Max three workers.
+- W33 w/W33 worktree created at 331ec90; 24 h max. Worker owns editor consolidation; lead owns build/game CLI, checks and Lua core. W34 folder contracts ready immediately after consolidation. Hold W25–32 implementation for W33 and the Lua core. Max three workers.
 - Use OpenChamber session.send with worker's absolute directory ../twwf-wt-Wnn, sessionId, returnResult:true. No Claude CLI. Do not poll. Ask Claude only for worktree operations, owner decisions or safety.
 
 ## Open risks
-- Real short skirmishes approved on private copy/prefix only. Steam offline and cloud off. Owner backup, profiles, saves, userdata, desktop and actual Steam install off limits. 16 Dec GO from Claude supersedes old campaign prohibition: short targeted private campaigns allowed; asked for consistent OWNER-DECISIONS text. Steam/auth error = BLOCKED, report, no workaround.
-- Save guard in editor-lock --game resolved storage per Claude; it handles snapshot/restore. Never access owner data yourself. Only read new test evidence in ../userdata-quarantine/<timestamp>. Prior clientless stock and v2 paths BLOCKED on Steam/auth (docs/tests/lead.md); never retry or bypass. Retired developer route required real Steam files and reached Read_Current_Profile_From_Steam_Cloud before exit (22:06); do not reinstate. Asked Claude for a supported offline private launch route. No live runs this shift.
+- **Launch hold (16 Dec LAUNCH ROUTE):** no private retries, no real copy yet. Claude will review a separate `twwf-play` launcher; wait for explicit release and updated binding instructions before any run. Offline Steam, Cloud off, snapshot and restore on every run. Never handle owner data yourself. Stop on Steam/auth error, no workaround. Do not revive developer/clientless routes.
+- W33 contact: `ses_d822547f4ffeyrJ1jH2CWisrsD`, absolute directory `../twwf-wt-W33` resolved from checkout. Send master SHA when PR #7 lands.
 - Cross-battle signals give counts, not coordinates/final owner. No campaign verification possible on skirmishes alone. Workshop refresh HTTP 429; previous public-page audit in docs/01-modding-map.md. Never subscribe or publish.
 
 ## Next actions in order
 1. W33 consolidation first. Review code via `/home/tali/Tali/AI/GreatWar/pr-open <branch> "type(scope): summary"` only. After any fixes commit and run `pr-open <branch>` again immediately. Never gh, git push or Claude CLI. Conventional Commits. Only .md-only notes directly on master. Require exact-tip Gemini APPROVE and CI check SUCCESS. Fix quick findings, record slower ones under Known debt in PROGRESS. Compare tools/check on master and proposed tree, inspect diff, record trend. Lead uses `/home/tali/Tali/AI/GreatWar/pr-merge <branch>` only: squash on GitHub, fast-forward master, branch archived as `squashed/<branch>-<sha>`. Never merge into master by hand. Start follow-ups on new branches from master.
-2. PR #2 2cc8fac approved, CI checked and squashed as 331ec90. PR #3 fba608b was owner merged, confirmed by Claude; **do not merge #6** (obsolete revert, close requested). PR #4 a88e8ac fixed both #1 findings.
-3. Daily built via `python3 -B -m tools.daily --install` under heavy claim. Use the existing tagged install, not a candidate. Require private Documents readback after Proton initialization; no activation assumption. Do not run the old clientless command.
+2. PR #2 2cc8fac approved, CI checked and squashed as 331ec90. PR #3 fba608b was owner merged, confirmed by Claude; **#6 closed** (obsolete revert). PR #4 a88e8ac fixed both #1 findings.
+3. Daily built via `python3 -B -m tools.daily --install` under heavy claim. Use the tagged ZIP only through the future operator, not the private prefix. Do not run the old clientless command.
 4. With approved operator (docs/tests/lead.md final section), test Belleau then Bellicourt, later Bourlon when included. Capture play, AI, movement and changed objective counter. Keep launches short; no worker token issued. Update ledger with private evidence.
-5. After consolidation implement shared V2 core (see docs/designs/campaign-v2.md final section on persisted signal registrations, closure hazards and non-caching require), then release queued campaign slices. EGM-lite 20–40 line contracts after W33; same branch updates, drift checks 22/29 Dec.
+5. After consolidation review and integrate the lead/front-memory offline core (see docs/designs/campaign-v2.md final section on persisted signal registrations, closure hazards and non-caching require), then release queued campaign slices. EGM-lite 20–40 line contracts after W33; same branch updates, drift checks 22/29 Dec.
 
 6. Only after campaign priorities and 22 Dec trial: optional stock-first fort scenery, see PROGRESS and ARCHITECTURE. One half-day maximum custom-art test, then cut on failure. No converter in work/game/ModTools at last check; never source it from Steam.
 
 ## Gotchas
 - All builds/tests/scripts/stands/sims: /usr/bin/node /home/tali/.local/lib/node_modules/@openchamber/web/build/bin/heavy.cjs wait LABEL (timeout 800ms), then same helper claim TICKET -- taskset -c 0 nice -n 15 env OPENBLAS_NUM_THREADS=1 COMMAND. Start within two minutes. Await background notifications.
-- Use /home/tali/Tali/AI/GreatWar/editor-lock once around full isolated job, --game for real runs; tools/private-smoke already wraps. Tctl <74°C start, abort ≥85°C or sensor loss, 90 s game cap. Ignore old /tmp cold wrappers. No desktop input.
+- Editor only: /home/tali/Tali/AI/GreatWar/editor-lock once around full isolated job. No game launches pending new operator. Tctl <74°C start, abort ≥85°C or sensor loss, 90 s game cap. Ignore old /tmp cold wrappers. No desktop input.
 - tools/private-smoke v2 still uses mod/, not ZIP. Developer path deliberately refused. Staged copies work/private/belleau.86sVOhWe and bellicourt.RZZOvcNH via tools/smoke_field.py. Display.WnmPkqyp (lowercase display) verified private click, not game.
 - Notes committed directly to master. Do not merge lead/handoff-dec16 (superseded mixed snapshot). Local venv work/checks; duplicate reports under work/check-report.*/. Lint gate uses git paths, not ignored private folders. Never commit game content, binaries, files >5 MB or private data. Automatic private git push. No outstanding heavy tickets.
