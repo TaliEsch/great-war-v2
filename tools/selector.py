@@ -1,5 +1,7 @@
 """Offline-only V2 preview checks against the private official skirmish example."""
 import csv
+from hashlib import sha256
+from io import BytesIO
 from pathlib import Path
 import struct
 from xml.etree import ElementTree as ET
@@ -39,14 +41,42 @@ def text(path):
         return list(csv.reader(f, strict=True))
 
 
-def selector(mod, game, *, crossing=False, solo=False, wood=None, integration=False):
+# These match the *decoded* north-up RGBAs inspected against the reopened
+# fields. A receipt for a new combination also needs separate image review.
+# This does not approve either checkpoint for registration.
+LOOKS = {
+    ('V2_BELLICOURT_00','46c23f83e79385a56d23bb57215adbfb6f6f265ac1756d021c37ba3191b56aca'):
+        {None:'680ff5c2728a424d55763000ed6439086064fd5058bf83cd799af1f3b13baa1f'},
+    ('V2_BELLICOURT_00','25c42fef6fd4ea89d084f85a733f6c5b7b553300a5b9bfea32de8af59ca5959f'):
+        {None:'d3c9b433e02a82d74f3d0a53c54d01281c82952d4b06aadb390b23c82361ab92'},
+    ('V2_WAIST_00','75712e5f5d01a26f366beef88199c51994d0f6b39593ce7b248d406e5d569aa5'):
+        {True:'5082ea87aed233d0ecaf439ae3b6e5ae45951689e32075dd07075990be560513'},
+    ('V2_BOURLON_01','bcfeb6dc99c33165b1c193ad4b4f6f8c8499404c0c3cea05a3dbde8aa48f50ed'):
+        {True:'4dd66690c499862145defd70ca47029194c62f62bfff1f48e3ac5da4d99e5efa'},
+}
+
+
+def minimap(stem, terrain, picture, sparse):
+    # Match the official sample's uncompressed 32-bit 1024² TGA header,
+    # including horizontal and vertical orientation, *before* decoding.
+    if picture[:18] != bytes.fromhex('000002000000000000000000000400042008'):
+        raise ValueError('wrong minimap format')
+    with Image.open(BytesIO(picture)) as im:
+        if im.format!='TGA' or im.mode!='RGBA' or im.getchannel('A').getextrema()!=(255,255):
+            raise ValueError('transparent minimap')
+        pixels=sha256(im.tobytes()).hexdigest()
+    if pixels != LOOKS.get((stem,sha256(terrain).hexdigest()),{}).get(sparse):
+        raise ValueError('unreviewed terrain/minimap pair')
+
+
+def selector(mod, game, *, crossing=False, solo=False, wood=None, integration=False, sparse=None):
     if not __debug__:
         raise RuntimeError('Assertions must be enabled')
     flag = {'V2_WAIST_00': (187, 421), 'V2_BOURLON_01': (186, 500)}
     if wood is not None:
-        assert wood in flag and solo and not crossing
+        assert wood in flag and solo and not crossing and type(sparse) is bool
     else:
-        assert crossing or not solo
+        assert sparse is None and (crossing or not solo)
     count = 1 if solo else 2 + crossing
     sample = game / 'SampleMods/SkirmishTestMap'
     assert card(sample) == card(mod) == ('JPEG', 'RGB', (600, 429), False)
@@ -112,6 +142,9 @@ def selector(mod, game, *, crossing=False, solo=False, wood=None, integration=Fa
                 assert stem == key+suffix
                 for ext in (('.gpd', '.cpd') if suffix=='_SHARED' else ('',)):
                     assert (mod/'Data/Art'/folder/(stem+ext)).is_file()
+            art=mod/'Data/Art'
+            minimap(key,(art/'Maps'/(key+'.ted')).read_bytes(),
+                    (art/'Textures/SRGB'/(key+'.tga')).read_bytes(),sparse)
             continue
         assert 'DATA\\ART\\MAPS\\' + i.findtext('MapFileName').upper() in maps
         preview = Path(i.findtext('PreviewLoadingTextureName')).with_suffix('.dds')

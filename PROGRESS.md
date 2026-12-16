@@ -334,3 +334,7 @@ Owner trial target 21 December evening; deadline 22 December 2026. **Game-verifi
 ### 05:36 GMT · Belleau interiors
 
 * [Four-stroke field reference and readback checks](docs/tests/wood-deployment.md#16-december-0536--belleau-two-core-target-not-a-painted-field) on W9's real reopens, plus an unregistered guide showing the two intended interiors. Existing editor file is still sparse. Require W19 relief and south decision first, then a fresh copy for actual painting, save and reopen. No change to game clearance.
+
+### 05:47 GMT · minimaps checked against editor reopens
+
+* [Four terrain looks](docs/tests/wood-deployment.md#16-december-0547--in-battle-minimaps-not-just-selector-thumbnails) agree better with the full editor frame than a horizontal flip, vertical flip or playable-only crop. Selector now checks the actual reviewed picture, not only its name. Still need live unit position checks and final wood handoffs. No launch, registration or archive change.

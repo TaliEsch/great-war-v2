@@ -14,7 +14,7 @@ def saved(stem, result):
 def check_files(folder, stem, texts, *, sparse=False):
     # Post-build consistency only. The builder must first authenticate the
     # original receipt and separately survey the reopens, including exits.
-    selector(folder, ROOT/'work/game', solo=True, wood=stem)
+    selector(folder, ROOT/'work/game', solo=True, wood=stem, sparse=sparse)
     tag = 'TEXT_'+stem
     require((texts[tag], texts[tag+'_DESC']) == briefing(stem, sparse=sparse), 'incorrect briefing')
     names = {str(p.relative_to(folder)) for p in (folder/'Data/Art').rglob('*') if p.is_file()}
