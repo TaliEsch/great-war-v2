@@ -1,11 +1,11 @@
 #!/bin/bash
-# Offline pre-merge gate. Run under the heavy scheduler. No game or Steam access.
+# Pre-merge gate. Offline locally; GitHub Actions installs the Hypothesis pin. Run under the heavy scheduler. No game or Steam access.
 set -euo pipefail
 cd "$(dirname "$(realpath "$0")")/.."
 umask 077
 export PYTHONDONTWRITEBYTECODE=1 OPENBLAS_NUM_THREADS=1
 v=${TWWF_CHECK_ENV:-"$PWD/work/checks"}
-if [[ ! -x $v/bin/symilar || ! -x $v/usr/bin/lua5.1 || ! -f $v/usr/bin/luacheck ]]; then
+if [[ ! -x "$v/bin/python3" || ! -x $v/bin/symilar || ! -x $v/usr/bin/lua5.1 || ! -f $v/usr/bin/luacheck ]]; then
     echo 'Missing local lint tools. See ARCHITECTURE.md: check environment.' >&2
     exit 2
 fi
@@ -23,8 +23,12 @@ if [[ ! -d work || ! -O work || $(stat -c %a work) != 700 ]]; then
 fi
 out=$(mktemp -d "$PWD/work/check-report.XXXXXXXX")
 export XDG_CACHE_HOME="$out/cache"
+export HYPOTHESIS_STORAGE_DIRECTORY="$out/hypothesis"
 if [[ -n $(git ls-files -u) ]]; then echo 'Unresolved merge' >&2; exit 2; fi
-python3 -B -m tools.twwf.ledger --check
+if [[ ${GITHUB_ACTIONS:-} == true ]]; then
+    "$v/bin/python3" -m pip install hypothesis==6.151.9
+fi
+"$v/bin/python3" -B -m tools.twwf.ledger --check
 # Use git paths only: no proprietary work, hidden clones, ignored artifacts or venvs.
 git diff --quiet --diff-filter=D -- tools maps mod || { echo 'Stage deleted inputs before checking.' >&2; exit 2; }
 mapfile -d '' all < <(git ls-files -co --exclude-standard -z -- tools)
@@ -44,7 +48,7 @@ echo "Full duplicate report: $out/duplicates.txt"
 lint=("$v/usr/bin/lua5.1" "$v/usr/bin/luacheck" --config .luacheckrc --no-color --no-cache)
 "${lint[@]}" "${lua[@]}" tools/lua/V2_TESTFinish.lua tools/lua/V2_TESTState.lua
 # Scan actual source paths as well as the generated archive controls in test_package.
-python3 -B - <<'PY'
+"$v/bin/python3" -B - <<'PY'
 from pathlib import Path
 from tools.twwf.package import player_only
 player_only({str(path):path.read_bytes() for path in Path('mod').rglob('*') if path.is_file()})
@@ -60,8 +64,8 @@ done
 status=0
 "${lint[@]}" --filename "$mechanic" - <<< 'V2_probe = 1' >/dev/null || status=$?
 [[ $status == 1 ]] || { echo 'Sandbox lint failed to reject global write' >&2; exit 1; }
-python3 -B -m unittest discover -s tools/twwf/tests -t .
-python3 -EB tools/test-smoke-guard.py
+"$v/bin/python3" -B -m unittest discover -s tools/twwf/tests -t .
+"$v/bin/python3" -EB tools/test-smoke-guard.py
 "$v/usr/bin/lua5.1" tools/lua/front_memory.lua
 "$v/usr/bin/lua5.1" tools/lua/crises.lua
 "$v/usr/bin/lua5.1" tools/lua/preparation.lua

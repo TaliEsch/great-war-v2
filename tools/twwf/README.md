@@ -8,7 +8,7 @@
 - `validation` provides `SEATS`, `require`, `number`, `integer`, `label`, `unique`, `one` and `text`; `tools.sim.data` re-exports them.
 - `python3 -B -m tools.twwf.game_data` reads private `--stock work/game/ModTools/src --manual work/web/manual.txt` by default. CI `--project-only` checks XML links and Lua API usage against declared project imports only. Both use luacheck’s parser, never execute or copy game code.
 - `variant.forecast(xml, visit, multiplier=None)` reads private XML by directory (`str` or `Path`); [CLI](../../docs/tests/selector.md) returns candidates, never proof.
-- `sim.probe(model, case, radius)` scores paired routes for a `Scenario`; the model supplies the solver.
+- `sim.probe(model, case, radius)` scores paired routes for a `Scenario`; the model supplies the solver. `economy.Account` models paid orders, attacks and research; `holdings` projects local stocks after one loss. Hypothesis checks these offline assumptions, not game behaviour.
 - `package.archive_check(files, out, basename, validate)` seals a normal ZIP; `player_only` excludes TEST code on write and read.
 - `python3 -B -m tools.finish --TEST attacker --scale 1` uses `package.finish_archive` for separate V2_TEST with A/B state and A-only finish, no install.
 - `package.front_daily(rev,first,second,tile,description)` adds one battle-age scalar and two tactical bindings.

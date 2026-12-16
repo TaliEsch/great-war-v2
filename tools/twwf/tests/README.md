@@ -7,7 +7,7 @@
 - `test_isolate.py` checks pinned recipes and SHARED digest pins, mounts, links, admission order and coordinator teardown.
   It covers independent edits, changed-input refusal, author and pinned reopen evidence, shared control steps and drag timeout headroom.
 - `test_editor_imports.py` compares legacy script and module CLIs in fresh Python processes.
-- `test_masks.py` and `test_reopen.py` supply synthetic pixels; `test_sim.py` supplies alternate geometry.
+- `test_masks.py` and `test_reopen.py` supply synthetic pixels; `test_sim.py` supplies alternate geometry. `test_economy.py` uses Hypothesis 6.151.9 for deterministic reserve costs, order limits, capture conservation and bounded RP; compare [P5](../../../docs/tests/preparation.md) separately.
 - `test_panel.py` covers exact glyphs, phase separation, filtered tactical rows and private TEST paths using only synthetic frames.
 - `FinishTest` checks the fixed TEST payload, choices, exclusion from normal builds and scratch rejection.
   `tools/lua/finish.lua` tests both sides and scales, phase order and refusal. `test_state.lua` checks text fallbacks. Sealing checks cloned PG flags and both HUDs.
