@@ -1,18 +1,7 @@
--- Deliberately narrower than pglua/Utils/Sandbox.lua (build 17044257):
--- no dynamic loaders, global table, external state, clock or hidden RNG.
-stds.v2 = {read_globals = {
-    'assert', 'error', 'ipairs', 'next', 'pairs', 'pcall', 'select', 'tonumber',
-    'tostring', 'type', 'unpack', 'xpcall',
-    math = {fields = {'abs', 'ceil', 'floor', 'fmod', 'huge', 'max', 'min', 'modf', 'sqrt'}},
-    string = {fields = {'byte', 'char', 'find', 'format', 'gmatch', 'gsub', 'len',
-                        'lower', 'match', 'rep', 'reverse', 'sub', 'upper'}},
-    table = {fields = {'concat', 'insert', 'maxn', 'remove', 'sort'}}
-}}
-std = 'v2'
-files['mod/Data/luaversions/current/lua/V2/Log.lua'] = {read_globals = {'print'}}
+std = 'lua51'
 -- The shipped skirmish VM. Mechanics do not inherit these writable names.
 files['mod/Data/luaversions/current/lua/MapScripts'] = {
-    read_globals = {'require', 'print', 'Get_Timer_Remaining_Time'}
+    read_globals = {'Get_Timer_Remaining_Time'}
 }
 files['mod/Data/luaversions/current/lua/MapScripts/V2_Field.lua'] = {
     globals = {
