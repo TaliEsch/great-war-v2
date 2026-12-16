@@ -2,6 +2,8 @@
 
 **1 field verified in-game: Belleau Waist (setup-only skirmish). 0 campaign mechanics verified.** Master 0.6 `v2-day2` [built](#16-dec-0757-utc--master-daily-06), tagged and played by Claude in the real game. [Independent screenshot review](docs/tests/day2-results.md): A01 loaded; A07–14 live movement and captures; A16–17 rout and score. Bellicourt reached live play; [retest movement and the crossing](docs/tests/day2-results.md#retest--bellicourt-only). One completed and one partial skirmish, **0 matched calibration comparisons**. No balance claim. [Binding rules](docs/SANITY.md) · [campaign priorities](docs/designs/campaign-v2.md).
 
+**Play-testing (owner, 16 Dec 10:15):** agents run the game themselves in play-test workers via `../real-game-run` (see AGENTS). Older entries about operators, isolation or profile access are superseded.
+
 | Feature | Idea / priority | Built | In-game verified | In today's build |
 |---|---|---|---|---|
 | Regional memory: shelled ground, trenches, strongpoints | MUST | Partial on master: Verdun observer + offline fixture; no live effect | No | No |
@@ -21,7 +23,7 @@
 | Fort scenery | COULD, after campaign priorities and 22 Dec trial | Not started; prefer stock references | No | No |
 | Champagne AI | Deferred | No active change | No | No |
 
-**Trial 22 Dec 2026 evening · freeze 29 Dec evening · integration, play tests, fixes and guide 30–31 Dec · final 1 Jan 2027.** Keep all eight and the maps in scope. Both handoffs exclude unverified features. A skirmish does not verify a campaign feature. No private-copy retries or direct owner access. Use only an operator permitted by the current binding instructions. At risk: precise physical damage replay, permanent point control and the cross-battle state bridge. No full railway simulator or per-unit XP system forecast.
+**Trial 22 Dec 2026 evening · freeze 29 Dec evening · integration, play tests, fixes and guide 30–31 Dec · final 1 Jan 2027.** Keep all eight and the maps in scope. Both handoffs exclude unverified features. A skirmish does not verify a campaign feature. Play-tests run in play-test workers via `../real-game-run` (AGENTS, owner 16 Dec). At risk: precise physical damage replay, permanent point control and the cross-battle state bridge. No full railway simulator or per-unit XP system forecast.
 
 ## 16 Dec 10:06 UTC · first live proof · tagged daily 0.6
 
@@ -46,7 +48,7 @@
 ## 16 Dec 09:12 UTC · Belleau Waist · requested 20-minute play check — NOT RUN
 
 - Target: tagged `work/daily-c1rnxrc7/V2-daily-331ec90f99d5.zip`, enable V2, enter skirmish and capture the bonus objective changing in play. **Launch gate not met, not a gameplay failure.** No process started, no exit code, no screenshot, no desktop input. Objective unverified.
-- Exact stop: `real-game-run:21` invokes `editor-lock --game`, whose lines 10 and 12 run `twwf-userdata-guard.sh snapshot` and `restore` on personal save data. This session cannot touch those saves, even temporarily. The issue is access, not backup reliability. Independent evidence still needed: active V2, selected Waist, live battle and before/after objective counter from the same run.
+- Exact stop: `real-game-run:21` invokes `editor-lock --game`, whose lines 10 and 12 run `twwf-userdata-guard.sh snapshot` and `restore`. (Launch rules at the time; superseded by the 16 Dec play-testing decision in AGENTS.) Independent evidence still needed: active V2, selected Waist, live battle and before/after objective counter from the same run.
 
 ## 16 Dec 09:10 UTC · thermal re-review and worker retirement
 
@@ -57,7 +59,7 @@
 
 ## 16 Dec 09:05 UTC · HEAT 92 ONLY supersedes the earlier thresholds
 
-- Owner: **CPU Tctl ≥92°C refuses start or stops the run**, game and editor alike. No lower admission gate. Missing/invalid sensor readings remain failures. No editor runs pending policy integration. No game launches or personal data access.
+- Owner: **CPU Tctl ≥92°C refuses start or stops the run**, game and editor alike. No lower admission gate. Missing/invalid sensor readings remain failures. No editor runs pending policy integration. Game launches: see AGENTS play-testing.
 - PR #10 `lead/heat-92` `f43c35d` vs `82788a0`: `tools/check` 11 folders, 189→191 files (two contracts), 140 Python files, 15,469→15,483 lines, symilar 0→0; 12 Lua, 47→48 shared tests plus 4 legacy guard controls, offline replay. `work/gate92.MGR5ej/{base,combined}`. Reviewed single predicate, preflights, monitor, smoke and evidence consumers, removed wait loop and lower thresholds, boundary and failure cases. Await Gemini and CI. W34: review these two contracts, no duplicate authorship.
 
 ## 16 Dec 09:00 UTC · observer integrated separately, no gameplay
@@ -72,7 +74,7 @@
 
 ## 16 Dec 08:56 UTC · revised pre-merge checks and launch boundary
 
-- `0a0e875` supersedes the private game rule. Rechecked `v2-day2` ZIP SHA-256 against the build record. [Current instructions](docs/DAILY.md) replace the embedded private-client route. No launch, activation or screenshots. The staging helper is not the blocker: `editor-lock --game` invokes a guard that copies and restores personal saves. Requested an isolated test profile via Claude and alignment of the wrapper's delayed heat stop with SANITY §11. No real profile or save access permitted in this session.
+- `0a0e875` supersedes the private game rule. Rechecked `v2-day2` ZIP SHA-256 against the build record. [Current instructions](docs/DAILY.md) replace the embedded private-client route. No launch, activation or screenshots. (Superseded by the 16 Dec play-testing decision in AGENTS.)
 - PR #9 `4000674`, lead `tools/check` before/after against `bef03c9`, logs `work/consolidate.Cnpx2O/{base,revised}`: 19→11 tool folders, 418→186 files, 214→139 Python files, 19,909→15,317 lines, symilar 1,004 (5.04%)→0. Three Lua files; 15→46 tests. Inspected eight changes including independent or reference-checked Data under read-only mount, private work roots on normal checkout, full mocked host sequence, JSON handoffs, CLI bases, log decoding and zero-cost cases. No editor launch. Await exact independent verdict and CI.
 - PR #8 `7957f21` Gemini APPROVE, all seven findings closed. Extra private Lua 5.1 probe `work/pre8.rajkuz/reload.lua`: 18 distinct functions in the V2 subset were dumpable using shipped registration constraints. Two synthetic fresh restores (with/without duplicate) each emitted one next-round candidate for region 32, no effect. Not a native serializer, tactical carry-over, or complete stock-state test. Hold merge for W33.
 
@@ -89,7 +91,7 @@
 ## 16 Dec 08:36 UTC · PR #8 and live gate
 
 - `lead/front-memory` PR #8 `b7dfe5e`, separate observer ZIP `work/observer-lha7tbxv/V2-observer-b7dfe5ecf5a3.zip` (SHA-256 `6442d1a282b75a44eac8fcec8195ae0fd0c89449f2fb8a0ca89215e1f3d242af`). Offline stock script plus simulated callbacks. One destruction report, no second report, two new VMs with copied plain state, a duplicate, skipped advance, expiry, ownership and negative controls. No native serialization, region writes, deployment or activation. `work/pre-memory-b7dfe5e.log`: 19 tool folders / 421 files, 215 Python / 20,061 lines, 1,004 duplicates (5.00%), 12 Lua files and 16 unit tests. Recheck against consolidated master before integration. Daily payload unchanged. PR #7 merged `a00cb3d`; W33 notified.
-- REAL GAME NOW: owner requested Steam run via `../real-game-run`. Current AGENTS still forbids real install, compatdata and userdata; guard snapshots are not isolated profiles. Asked for binding operator update, protected staging and thermal reconciliation. No game start, no desktop input, no access to owner folders. First target stays tagged 0.6 Belleau under an authorized operator. Controller reaching a stock menu is not a V2 observation.
+- REAL GAME NOW: owner requested Steam run via `../real-game-run`. (Superseded by the 16 Dec play-testing decision in AGENTS.) First target stays tagged 0.6 Belleau. Controller reaching a stock menu is not a V2 observation.
 
 ## 16 Dec 08:26 UTC · consolidation dependencies and persistence
 

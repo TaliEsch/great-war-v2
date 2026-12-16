@@ -186,9 +186,9 @@ This plan describes the **first decision only**, not a mod. After separate study
 
 ### Access and interruption
 
-Before each session require explicit runtime permission and independent confirmation from the environment operator that the complete private `work/game` copy is isolated from real Documents, profiles, settings, saves, Steam session, cloud and Workshop. The present source-study copy is incomplete. Require legitimate offline single-player operation, no concurrent owner play, and confirmation of the [brief's](../../BRIEF.md) local AI service states: Inkling (local llama) stopped, Qwen left running. Record confirmation, not credentials. Verify **Steam build 17044257** against the approved private copy's provenance record before each run. No record, mismatch, change or uncertainty → blocked. Never consult the real installation or user paths to verify a gap, change services or repair the environment here.
+Run each session as a play-test via `../real-game-run` (AGENTS.md play-testing): offline single-player, one game at a time. Record the game build shown in the main menu before each run; a different build → blocked.
 
-A crash, online/profile prompt, loss of approval, build drift or any doubt about isolation overrides every other outcome. Stop immediately, mark the interrupted run and remaining work `blocked`, retain only safe earlier notes as descriptive, and withdraw any recommendation. No retry. Ordinary missing menu options are comparison limitations, not safety incidents.
+A crash, online/sign-in prompt or build drift overrides every other outcome. Stop immediately, mark the interrupted run and remaining work `blocked`, retain only safe earlier notes as descriptive, and withdraw any recommendation. No retry. Ordinary missing menu options are comparison limitations, not safety incidents.
 
 ### Choose the comparison
 

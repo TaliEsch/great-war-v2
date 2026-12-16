@@ -20,7 +20,7 @@
 
 ## Retest · Bellicourt only
 
-One short authorized run, same pinned ZIP and settings. Follow [operator card](day2-play.md) safety, load and selection steps; fresh foreground check before **every** input. No lobby identities, desktop, raw logs or saves in handoff. No repeat stock run or Belleau capture needed now. Prioritize the road over scoring.
+One short authorized run, same pinned ZIP and settings. Follow the [play-test card](day2-play.md) safety, load and selection steps; fresh foreground check before **every** input. No lobby identities, desktop, raw logs or saves in handoff. No repeat stock run or Belleau capture needed now. Prioritize the road over scoring.
 
 1. **C01–02**: capture loaded tile, then chosen Bellicourt card. Accept the provided layout. Before Begin Battle, use the minimap to inspect **Y**, the lowest point on the east–west road **between the two blue cuts**, not centre X. Keep north up. **C03**: whole road, both lips, minimap and deployment state.
 2. **C04–05**: if allowed, place a British infantry company on legal open ground **west of Y** near that road before starting. Otherwise Begin Battle, normal speed, request one reserve on the west approach just inside the playable field. Track arrival separately from the placement marker. Use a distinct unit if another is present. Don't wait at HQ. If needed, pause visibly for framing; resume at 1× before measuring.

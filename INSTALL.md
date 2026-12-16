@@ -1,6 +1,6 @@
 # The Great War V2 · private preview 0.3
 
-**Offline prototype. Not cleared for installation or play.** Neither entry has reached a game menu in an isolated test. Steam Cloud isolation is unresolved. Do not launch it against a personal account, disable Cloud, change a profile or use a real save to try it. The procedure below is for a later, separately authorised disposable single-player test only. Nothing to publish or subscribe to.
+**Private test build.** Install and play-test it only through `../real-game-run --mod` (see docs/DAILY.md). Nothing to publish or subscribe to.
 
 ## What's in this build
 
@@ -11,9 +11,9 @@ One local mod, two optional **Skirmish** assignments. They use the game's own la
 
 HQs and points neutral at battle start don't count. The bonus uses its **own** game timer. It may advance while a contested point stops the normal battle countdown. Follow the bonus row, not wall time. Ending early can leave the assignment incomplete or unassessed. There is no reward or change to normal victory, supply or AI rules. A bonus is **not** a win.
 
-## Local layout and activation (after clearance only)
+## Manual layout and activation (play-tests use `../real-game-run --mod` instead)
 
-1. Start from an authorised, disposable test environment with an independent profile, Documents folder, game copy and storage. A copied game folder or a new Proton prefix alone does **not** isolate Documents, Steam identity, Cloud or Workshop. Stop if any identity or path may lead back to personal data. Establish an unmodified baseline, then close the game.
+1. Establish an unmodified baseline (a stock skirmish), then close the game.
 2. Extract the private archive into an empty staging directory, **not** the game, Workshop or Mods folder. Check its SHA-256 against the build record. From the extracted directory, `sha256sum -c SHA256SUMS` verifies the guide, revision and eight mod files. Reject any missing, changed or extra files. In a source checkout `mod/` is the corresponding payload.
 3. With the test game closed, copy only `V2/` (or the contents of `mod/` into a new `V2/`) under the **test user's Windows Documents** folder. Keep spelling and case. The result should be:
 

@@ -7,10 +7,9 @@ strategy only. **Do not build mods yet.**
 
 ## Hard rules
 - Game install (Steam, read-only for you): `~/.steam/debian-installation/steamapps/common/` (find the folder).
-  For any experiment, copy it to `work/game` and use that copy. Never touch the owner's real install, saves,
-  profiles, settings or Workshop subscriptions. Don't launch the game in this phase unless you really need a
-  runtime fact; if you do, use the private copy, stop the local llama (Inkling) first, leave Qwen on, and
-  don't run it while the owner is playing.
+  For editor experiments, copy it to `work/game` and use that copy. Play-tests in the game itself are
+  owner-approved: use `../real-game-run` as described in AGENTS.md (play-testing). Don't edit the install,
+  Steam settings or Workshop subscriptions by hand.
 - Nothing is published or uploaded. No spending. Private only; the owner decides on any release.
 - Read the game's EULA/Frontier's modding terms you can find and summarise what they allow
   (modding, reverse-engineering, sharing). Single-player only; never touch multiplayer/anti-cheat.
@@ -81,10 +80,9 @@ announcements, datamined/disabled/unfinished content in the shipped files) and i
 - **Maps:** use the official Map Editor (`Public_PGTerrainEditor64.exe` / in-game Mod Manager) and the Map
   Editor manual. Find out whether maps can be authored or edited as files (scriptable) or only in the GUI. If
   GUI-only, say so and propose how (scripts, generated files, or a guided session with the owner).
-- **Testing:** use the real game under Proton, but **only with a private copy and a private Proton prefix**
-  (own `STEAM_COMPAT_DATA_PATH` under `work/`, own Documents/Mods folder). Never write into the owner's
-  `compatdata/2109370`, saves, settings or Workshop subscriptions. Stop Inkling (llama.service) before running
-  the game if it's up; leave Qwen on. Close the game when a test ends. Log proof (game logs/screenshots).
+- **Testing:** play-test in the game via `../real-game-run --mod <zip>` from a play-test worker (AGENTS.md,
+  owner 2026-12-16); the editor keeps using the private copy and prefix. Don't copy files into the game install
+  or its prefix by hand. Leave Qwen on. Log proof (game logs/screenshots).
 - **Balance:** keep the existing balance numbers unless the design says why; each feature needs a test that
   it adds a decision, not just novelty.
 - Order: dev plans → first battle-variety feature (new objective type) end-to-end in a private test → more
@@ -111,8 +109,8 @@ Owner: "Implement all they had planned yourself. You have a week to make the Gre
 ## Autonomy and research standard (owner, 2026-12-15)
 - **Completely autonomous**: no owner help with tools. Map Editor GUI-only? Automate it yourself (xdotool /
   ydotool + screenshots) in an isolated display (try gamescope headless or Xvfb with the private Proton
-  prefix; nested session if needed). Never take over the owner's desktop while they may be using it; ask
-  Claude first if the real desktop is the only way.
+  prefix; nested session if needed). Game play-tests on the real desktop via
+  real-game-run are owner-approved; for other desktop automation ask Claude first.
 - **Well researched**: every feature and map gets a short research note with sources (period trench maps,
   IGN/Carte de l'état-major, British/French/German official histories, battlefield guides, fort plans).
   Maps: real terrain and regional fit; balanced and interesting, with choices for both sides, no single

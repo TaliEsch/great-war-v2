@@ -1,10 +1,10 @@
-# Claude operator card · v2-day2 · Belleau first, then Bellicourt
+# Play-test card · v2-day2 · Belleau first, then Bellicourt
 
 **Send the first Belleau evidence as soon as you have it.** The test is the custom field in live skirmish. **No bonus HUD** in 0.6. The 60-second foothold task belongs to a different, stock-map preview. Do not wait for it or change builds. No campaign claim.
 
 ## Before input
 
-- Authorized operator under [current rules](../DAILY.md) only. Use `real-game-run` with `--mod` and the tagged daily below, 20-minute limit. One game at a time, no manual staging, no personal files or Steam changes. Offline, Cloud off. Let the wrapper own restart, timeout, thermal stop and cleanup. Don't use the obsolete instructions inside the ZIP.
+- Run by a play-test worker under [current rules](../DAILY.md). Use `real-game-run` with `--mod` and the tagged daily below, 20-minute limit. One game at a time, no manual staging, no Steam changes. Offline, Cloud off. Let the wrapper own restart, timeout, thermal stop and cleanup. Don't use the obsolete instructions inside the ZIP.
 - Archive relative to this checkout: `work/daily-c1rnxrc7/V2-daily-331ec90f99d5.zip`. SHA-256 `1f71488efe02609289d6bc3dcde6d75ef8a4a2b4100a68da51ef9d250da6fc75`.
 - **Fresh screenshot before every input, including a confirmation.** Check the foreground game and visible target. Never queue clicks. At 2560×1440 only, supplied ydotool absolute coordinates are screenshot pixels ÷ 2. If focus changes, stop input. No typing, Workshop, Community Maps, load/save, editor, debug or profile actions. Stop on Steam/auth errors, crash, script error, unexpected prompt or wrong build. Record the first error and last phase. No bypass or speculative retry.
 
