@@ -5,6 +5,7 @@ The runner owns the game lock, supplies physical absolute paths and checks the
 approved build pin. RGM_STATE is a journal file outside RGM_MODS on the same
 filesystem. Its .stage and .prior siblings never appear in the mod manager.
 """
+
 from contextlib import ExitStack
 import ctypes
 import fcntl
@@ -19,11 +20,11 @@ import sys
 import zipfile
 
 
-LUA = 'Data/luaversions/current/lua/'
-MAPS = LUA + 'MapScripts/'
-META = 'TheGreatWar_Mod.xml'
+LUA = "Data/luaversions/current/lua/"
+MAPS = LUA + "MapScripts/"
+META = "TheGreatWar_Mod.xml"
 LIMIT = 128 << 20
-ROOTS = ('V2', 'V2_TEST')
+ROOTS = ("V2", "V2_TEST")
 AT_FDCWD = -100
 RENAME_NOREPLACE = 1
 renameat2 = ctypes.CDLL(None, use_errno=True).renameat2
@@ -33,23 +34,35 @@ renameat2.restype = ctypes.c_int
 
 def require(ok):
     if not ok:
-        raise ValueError('guard refused')
+        raise ValueError("guard refused")
 
 
 def layout(root):
     """Closed lists for the two-field daily and the separate finish probe."""
     require(root in ROOTS)
-    files = {META, 'TheGreatWar_Mod.jpg', 'Data/XML/ModConfig.xml', 'Data/XML/V2_FrontAge.xml',
-             'Data/XML/V2_FrontLeaves.xml', *(MAPS+'V2_Front'+s+'.lua' for s in ('', 'A', 'B'))}
-    if root == 'V2_TEST':
-        return files | {MAPS+'V2_TESTFinish.lua', MAPS+'V2_TESTState.lua'}
-    files.update(('Data/XML/V2_Fields.xml', 'Data/Text/V2.csv'))
-    for stem in ('V2_WAIST_00', 'V2_BELLICOURT_00'):
-        files.update((MAPS+stem+'.lua', f'Data/Art/Maps/{stem}.ted', f'Data/Art/Textures/SRGB/{stem}.tga'))
-        files.update(f'{LUA}TrenchTemplates/{stem}_TMP_{side}_000{suffix}.lua'
-                     for side in ('NORTH', 'SOUTH') for suffix in ('', '_PLAYER'))
-        files.update(f'Data/Art/Maps/{folder}/{stem}_{layer}.{ext}' for layer in ('ALLIED_CTRL', 'SHARED')
-                     for folder, ext in (('ServerObjects', 'sob'), ('Passability', 'gpd'), ('Passability', 'cpd')))
+    files = {
+        META,
+        "TheGreatWar_Mod.jpg",
+        "Data/XML/ModConfig.xml",
+        "Data/XML/V2_FrontAge.xml",
+        "Data/XML/V2_FrontLeaves.xml",
+        *(MAPS + "V2_Front" + s + ".lua" for s in ("", "A", "B")),
+    }
+    if root == "V2_TEST":
+        return files | {MAPS + "V2_TESTFinish.lua", MAPS + "V2_TESTState.lua"}
+    files.update(("Data/XML/V2_Fields.xml", "Data/Text/V2.csv"))
+    for stem in ("V2_WAIST_00", "V2_BELLICOURT_00"):
+        files.update((MAPS + stem + ".lua", f"Data/Art/Maps/{stem}.ted", f"Data/Art/Textures/SRGB/{stem}.tga"))
+        files.update(
+            f"{LUA}TrenchTemplates/{stem}_TMP_{side}_000{suffix}.lua"
+            for side in ("NORTH", "SOUTH")
+            for suffix in ("", "_PLAYER")
+        )
+        files.update(
+            f"Data/Art/Maps/{folder}/{stem}_{layer}.{ext}"
+            for layer in ("ALLIED_CTRL", "SHARED")
+            for folder, ext in (("ServerObjects", "sob"), ("Passability", "gpd"), ("Passability", "cpd"))
+        )
     return files
 
 
@@ -59,52 +72,67 @@ def digest(data):
 
 def regular(path, limit):
     info = path.lstat()
-    require(stat.S_ISREG(info.st_mode) and info.st_nlink == 1 and info.st_uid == os.getuid()
-            and info.st_size <= limit)
-    with open(path, 'rb', opener=lambda p, flags: os.open(p, flags | os.O_NOFOLLOW | os.O_NONBLOCK)) as f:
+    require(stat.S_ISREG(info.st_mode) and info.st_nlink == 1 and info.st_uid == os.getuid() and info.st_size <= limit)
+    with open(path, "rb", opener=lambda p, flags: os.open(p, flags | os.O_NOFOLLOW | os.O_NONBLOCK)) as f:
         require(os.path.samestat(info, os.fstat(f.fileno())))
-        data = f.read(limit+1)
+        data = f.read(limit + 1)
     require(len(data) == info.st_size)
     return data
 
 
 def archive(path):
-    tag = re.fullmatch(r'V2-(daily|TEST-(attacker|defender)-([12]))-([0-9a-f]{12})\.zip', path.name)
+    tag = re.fullmatch(r"V2-(daily|TEST-(attacker|defender)-([12]))-([0-9a-f]{12})\.zip", path.name)
     require(tag and path.resolve(strict=True) == path)
-    root = 'V2' if tag[1] == 'daily' else 'V2_TEST'
-    names = sorted({root+'/'+k for k in layout(root)} | {'REVISION.txt', 'INSTALL.md', 'SHA256SUMS'})
+    root = "V2" if tag[1] == "daily" else "V2_TEST"
+    names = sorted({root + "/" + k for k in layout(root)} | {"REVISION.txt", "INSTALL.md", "SHA256SUMS"})
     raw = regular(path, LIMIT)
     # Bound the central directory before ZipFile constructs an object per entry.
-    require(raw.startswith(b'PK\x03\x04') and raw[-22:-18] == b'PK\x05\x06' and raw.endswith(b'\0\0')
-            and raw[-42:-38] != b'PK\x06\x07' and int.from_bytes(raw[-10:-6], 'little') < 16384)
+    require(
+        raw.startswith(b"PK\x03\x04")
+        and raw[-22:-18] == b"PK\x05\x06"
+        and raw.endswith(b"\0\0")
+        and raw[-42:-38] != b"PK\x06\x07"
+        and int.from_bytes(raw[-10:-6], "little") < 16384
+    )
     with zipfile.ZipFile(io.BytesIO(raw)) as z:
         require(z.namelist() == names and sum(i.file_size for i in z.infolist()) <= LIMIT)
         data = {}
         for i in z.infolist():
-            method = zipfile.ZIP_DEFLATED if i.filename.startswith('V2/Data/Art/') else zipfile.ZIP_STORED
-            require(i.orig_filename == i.filename and i.external_attr == 0o100600 << 16 and not i.flag_bits
-                    and not i.extra and not i.comment and i.compress_type == method and 0 < i.file_size <= 32 << 20)
+            method = zipfile.ZIP_DEFLATED if i.filename.startswith("V2/Data/Art/") else zipfile.ZIP_STORED
+            require(
+                i.orig_filename == i.filename
+                and i.external_attr == 0o100600 << 16
+                and not i.flag_bits
+                and not i.extra
+                and not i.comment
+                and i.compress_type == method
+                and 0 < i.file_size <= 32 << 20
+            )
             with z.open(i) as src:
                 body = src.read(i.file_size + 1)
             require(len(body) == i.file_size)
             data[i.filename] = body
-    sums = data.pop('SHA256SUMS')
-    require(sums == ''.join(f'{digest(v)}  {k}\n' for k, v in data.items()).encode('ascii'))
-    rev = data['REVISION.txt']
-    require(re.fullmatch(rb'[0-9a-f]{40}\n', rev) and rev.startswith(tag[4].encode()))
-    files = {k: data[root+'/'+k] for k in layout(root)}
-    if root == 'V2_TEST':
-        require(f'<Name>V2_TEST {tag[2]} {tag[3]}</Name>'.encode() in files[META])
+    sums = data.pop("SHA256SUMS")
+    require(sums == "".join(f"{digest(v)}  {k}\n" for k, v in data.items()).encode("ascii"))
+    rev = data["REVISION.txt"]
+    require(re.fullmatch(rb"[0-9a-f]{40}\n", rev) and rev.startswith(tag[4].encode()))
+    files = {k: data[root + "/" + k] for k in layout(root)}
+    if root == "V2_TEST":
+        require(f"<Name>V2_TEST {tag[2]} {tag[3]}</Name>".encode() in files[META])
         call = f"\nrequire('MapScripts.V2_TESTFinish')('{tag[2]}',{tag[3]})\n"
         state = b"\nrequire('MapScripts.V2_TESTState')\n"
-        for leaf, suffix in (('A', state+call.encode()), ('B', state)):
-            body = files[MAPS+f'V2_Front{leaf}.lua']
-            require(body.endswith(suffix) and b'v2_test' not in body[:-len(suffix)].replace(b'\0', b'').lower())
+        for leaf, suffix in (("A", state + call.encode()), ("B", state)):
+            body = files[MAPS + f"V2_Front{leaf}.lua"]
+            require(body.endswith(suffix) and b"v2_test" not in body[: -len(suffix)].replace(b"\0", b"").lower())
     else:
         for name, body in files.items():
-            if name.endswith(('.lua', '.xml')):
-                require(not re.search(rb'v2_test|force_team_win|force_team_loss|client_set_victory_scale|kill_object|killhq',
-                                      body.replace(b'\0', b'').lower()))
+            if name.endswith((".lua", ".xml")):
+                require(
+                    not re.search(
+                        rb"v2_test|force_team_win|force_team_loss|client_set_victory_scale|kill_object|killhq",
+                        body.replace(b"\0", b"").lower(),
+                    )
+                )
     return root, files, digest(raw)
 
 
@@ -115,13 +143,13 @@ def directory(path):
     except FileNotFoundError:
         return None
     require(stat.S_ISDIR(s.st_mode) and s.st_uid == os.getuid() and not s.st_mode & 0o022)
-    return f'{s.st_dev}:{s.st_ino}'
+    return f"{s.st_dev}:{s.st_ino}"
 
 
 def move(src, dst):
     # Linux renameat2(AT_FDCWD, ..., RENAME_NOREPLACE); never copy across devices.
     if renameat2(AT_FDCWD, os.fsencode(src), AT_FDCWD, os.fsencode(dst), RENAME_NOREPLACE):
-        raise OSError(ctypes.get_errno(), 'rename refused')
+        raise OSError(ctypes.get_errno(), "rename refused")
     for parent in {src.parent, dst.parent}:
         sync(parent)
 
@@ -139,7 +167,7 @@ def verify(folder, hashes, *, partial=False):
     dirs = {p for name in hashes for p in Path(name).parents}
     found = []
     for rel in sorted(dirs, key=lambda p: len(p.parts)):
-        parent = folder/rel
+        parent = folder / rel
         if not directory(parent):
             require(partial)
             continue
@@ -154,29 +182,31 @@ def verify(folder, hashes, *, partial=False):
 
 
 def encode(record):
-    payload = json.dumps(record, sort_keys=True, separators=(',', ':')).encode()
-    return b'RGM1 '+digest(payload).encode()+b'\n'+payload
+    payload = json.dumps(record, sort_keys=True, separators=(",", ":")).encode()
+    return b"RGM1 " + digest(payload).encode() + b"\n" + payload
 
 
 class Run:
     def __init__(self, mods, state):
         self.mods, self.state = mods, state
-        self.stage, self.prior = (state.with_name(state.name+s) for s in ('.stage', '.prior'))
+        self.stage, self.prior = (state.with_name(state.name + s) for s in (".stage", ".prior"))
         for path in (mods, state, self.stage, self.prior):
-            require(path.is_absolute() and path != Path('/') and path.resolve() == path)
-        require(mods not in state.parents and all(mods != p and p not in mods.parents
-                                                 for p in (state, self.stage, self.prior)))
+            require(path.is_absolute() and path != Path("/") and path.resolve() == path)
+        require(
+            mods not in state.parents
+            and all(mods != p and p not in mods.parents for p in (state, self.stage, self.prior))
+        )
         require(directory(state.parent) and directory(mods.parent))
 
     def clear(self):
         require(not directory(self.stage) and not directory(self.prior))
 
     def install(self, root, files, pin):
-        dst = self.mods/root
+        dst = self.mods / root
         # Reject case/trailing-dot aliases, an old helper backup or a second V2.
-        reserved = {x.lower()+s for x in ROOTS for s in ('', '.aside-by-real-game-mod')}
+        reserved = {x.lower() + s for x in ROOTS for s in ("", ".aside-by-real-game-mod")}
         for p in self.mods.iterdir():
-            require(p == dst or p.name.rstrip(' .').casefold() not in reserved)
+            require(p == dst or p.name.rstrip(" .").casefold() not in reserved)
         old = directory(dst)
         hashes = {k: digest(v) for k, v in files.items()}
         # Before publication unwind only paths created by this call. An abrupt
@@ -185,19 +215,19 @@ class Run:
             self.stage.mkdir()
             undo.callback(self.stage.rmdir)
             for key, body in files.items():
-                target = self.stage/key
+                target = self.stage / key
                 for parent in reversed(Path(key).parents):
-                    folder = self.stage/parent
+                    folder = self.stage / parent
                     if not directory(folder):
                         folder.mkdir()
                         undo.callback(folder.rmdir)
-                with target.open('xb') as f:
+                with target.open("xb") as f:
                     undo.callback(target.unlink)
                     f.write(body)
             verify(self.stage, hashes)
             record = [directory(self.mods), root, old, directory(self.stage), hashes]
-            journal = self.stage/'journal'
-            with journal.open('xb') as f:
+            journal = self.stage / "journal"
+            with journal.open("xb") as f:
                 undo.callback(journal.unlink, missing_ok=True)
                 f.write(encode(record))
                 f.flush()
@@ -209,22 +239,22 @@ class Run:
         move(self.stage, dst)
         require(directory(dst) == record[3] and directory(self.prior) == old)
         verify(dst, hashes)
-        print('installed:', root, 'sha256:', pin, flush=True)
+        print("installed:", root, "sha256:", pin, flush=True)
 
     def remove(self):
         if not os.path.lexists(self.state):
             self.clear()
-            print('nothing installed')
+            print("nothing installed")
             return
         require(stat.S_IMODE(self.state.lstat().st_mode) == 0o600)
         raw = regular(self.state, 16384)
-        record = json.loads(raw.split(b'\n', 1)[1])
+        record = json.loads(raw.split(b"\n", 1)[1])
         require(encode(record) == raw)
         owner, root, old, new, hashes = record
         require(owner == directory(self.mods) and owner and hashes.keys() == layout(root))
-        require(re.fullmatch(r'\d+:\d+', new) and (old is None or re.fullmatch(r'\d+:\d+', old)))
-        require(old != new and all(re.fullmatch('[0-9a-f]{64}', v) for v in hashes.values()))
-        dst = self.mods/root
+        require(re.fullmatch(r"\d+:\d+", new) and (old is None or re.fullmatch(r"\d+:\d+", old)))
+        require(old != new and all(re.fullmatch("[0-9a-f]{64}", v) for v in hashes.values()))
+        dst = self.mods / root
         current, backup, staged = map(directory, (dst, self.prior, self.stage))
         require(staged in (None, new) and current in (None, new, old))
         require(backup == (None if current == old else old))
@@ -242,18 +272,18 @@ class Run:
         self.clear()
         self.state.unlink()
         sync(self.state.parent)
-        print('removed:', root)
+        print("removed:", root)
 
 
 def main(args):
-    require(os.environ.get('TWWF_GUARDED_RUN') == '1')
-    require(args == ['remove'] or len(args) == 2 and args[0] == 'install')
+    require(os.environ.get("TWWF_GUARDED_RUN") == "1")
+    require(args == ["remove"] or len(args) == 2 and args[0] == "install")
     os.umask(0o077)
-    run = Run(Path(os.environ['RGM_MODS']), Path(os.environ['RGM_STATE']))
+    run = Run(Path(os.environ["RGM_MODS"]), Path(os.environ["RGM_STATE"]))
     fd = os.open(run.state.parent, os.O_DIRECTORY | os.O_NOFOLLOW)
     try:
         fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        if args == ['remove']:
+        if args == ["remove"]:
             run.remove()
             return
         require(not os.path.lexists(run.state))
@@ -276,8 +306,8 @@ def main(args):
         os.close(fd)
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     try:
         main(sys.argv[1:])
     except Exception:
-        sys.exit('real-game-mod: refused or incomplete; check guarded staging before launch')
+        sys.exit("real-game-mod: refused or incomplete; check guarded staging before launch")

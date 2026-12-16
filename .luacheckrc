@@ -1,3 +1,10 @@
+max_line_length = 120
+-- tools/lint/check-lua enforces the same complexity cap (15) in both linters.
+unused = true
+unused_args = true
+unused_secondaries = true
+redefined = true
+
 -- Deliberately narrower than pglua/Utils/Sandbox.lua (build 17044257):
 -- no dynamic loaders, global table, external state, clock or hidden RNG.
 stds.v2 = {read_globals = {
@@ -9,25 +16,34 @@ stds.v2 = {read_globals = {
     table = {fields = {'concat', 'insert', 'maxn', 'remove', 'sort'}}
 }}
 std = 'v2'
+-- Do not implicitly add Busted globals to *_spec.lua in these directories.
+for _, dir in ipairs({'test', 'tests', 'spec'}) do
+    files['**/' .. dir .. '/**/*_spec.lua'] = {std = 'v2'}
+end
+
 files['mod/Data/luaversions/current/lua/V2/Log.lua'] = {read_globals = {'print'}}
 -- The shipped skirmish VM. Mechanics do not inherit these writable names.
 files['mod/Data/luaversions/current/lua/MapScripts'] = {
     read_globals = {'require', 'print', 'Get_Timer_Remaining_Time'}
 }
+local objective = {fields = {'Obj'}}
 files['mod/Data/luaversions/current/lua/MapScripts/V2_Field.lua'] = {
     globals = {
         'InstanceInfo', 'MapData', 'Misc', 'SetObjectiveText', 'GamePhaseStarted_Handler',
         'VictoryCPCheck', 'MainObjectiveTimerComplete', 'ServerTacticalStrategicScriptEvent_Handler'
     },
     read_globals = {
-        'Faction1Control', 'Faction2Control', 'Phase01_ObjectiveObjects', 'Get_Capture_Point_Owning_Team',
+        'Faction1Control', 'Faction2Control', 'Get_Capture_Point_Owning_Team',
+        Phase01_ObjectiveObjects = {fields = {Bonus_01 = objective, Bonus_02 = objective, MainObjective = objective}},
         'Stop_Timer', 'Create_Timer', 'Start_Timer'
     }
 }
 files['mod/Data/luaversions/current/lua/MapScripts/V2_Campaign.lua'] = {
     globals = {'Main','V2_StockMain','V2_Initialize','V2_Signal','V2_LoadRuntime',
                'V2_State','V2_Runtime','V2_Busy','V2_ShowReceipt','V2_DismissReceipt'},
-    read_globals = {'PG','PGGame','Register_Global_Signal','Unregister_Global_Signal',
+    read_globals = {'Register_Global_Signal','Unregister_Global_Signal',
+                    PG = {fields = {'IsLoad'}},
+                    PGGame = {fields = {'Get_Campaign_Game_Round','Get_Instance_Name'}},
                     Misc = {fields = {'DialogBox_Display_Popup'}},
                     TGWStrategicEventManager = {fields = {CampaignInstances = {fields = {
                         'CAMPAIGN_STRATEGIC_ALLIES_01', V2_MEMORY_1916 = {read_only = false}
@@ -35,22 +51,79 @@ files['mod/Data/luaversions/current/lua/MapScripts/V2_Campaign.lua'] = {
 }
 files['mod/Data/luaversions/current/lua/MapScripts/V2_Front.lua'] = {
     globals = {'SetObjectiveText'},
-    read_globals = {'Get_Instance_Name','MapData','Phase01_ObjectiveObjects',
-        PGServer = {fields = {'Get_Current_Defender_Strategic_Region','Get_Current_Front_Battle_Count','Get_Current_Front_Age'}},
+    read_globals = {'Get_Instance_Name', MapData = {fields = {'CurrentModeStringCheck'}},
+        Phase01_ObjectiveObjects = {fields = {Bonus_01 = objective}},
+        PGServer = {fields = {'Get_Current_Defender_Strategic_Region','Get_Current_Front_Battle_Count',
+                              'Get_Current_Front_Age'}},
         Misc = {fields = {'ListBoxText_Set_Text','ListBoxText_Add_Text','ListBoxText_Set_Hidden'}}}
 }
--- The private TEST-only entry is not a mod source. No gameplay privilege in mod/.
+-- Private TEST entries, never gameplay privileges in mod/.
+local test_map = {fields = {'CurrentModeStringCheck', 'SideAInfo', 'SideBInfo'}}
 files['tools/lua/V2_TESTFinish.lua'] = {
     globals = {'GamePhaseStarted_Handler'},
-    read_globals = {'PG','MapData','Get_Is_Campaign','Get_Is_Human_Attacker','Get_Instance_Name',
+    read_globals = {PG = {fields = {'IsLoad'}}, MapData = test_map,
+        'Get_Is_Campaign','Get_Is_Human_Attacker','Get_Instance_Name',
         'Is_Player_Human','Client_Set_Victory_Scale','Force_Team_Win','Force_Team_Loss',
         PGServer = {fields = {'Get_Current_Defender_Strategic_Region','Get_Current_Front_Age',
                               'Get_Current_Front_Battle_Count'}}}
 }
+
 -- Isolate read-only TEST state getters from the shipping and result-request sandboxes.
 files['tools/lua/V2_TESTState.lua'] = {
     globals = {'SetObjectiveText'},
-    read_globals = {'MapData', PGGame = {fields = {'Get_Campaign_Game_Round','Get_Campaign_Date_Year',
-        'Get_Campaign_Date_Month','Get_Player_Supply'}},
+    read_globals = {MapData = test_map,
+        PGGame = {fields = {'Get_Campaign_Game_Round','Get_Campaign_Date_Year',
+                            'Get_Campaign_Date_Month','Get_Player_Supply'}},
         Misc = {fields = {'ListBoxText_Set_Text','ListBoxText_Add_Text'}}}
 }
+
+-- Game-loaded probes are NOT host harnesses, even when stored under tools/.
+files['tools/bellicourt/V2_Bellicourt_Probe.lua'] = {
+    globals = {'Main'}, read_globals = {'PG_Import', 'print', PG = {fields = {'IsLoad'}}}
+}
+files['tools/editor/check_start.lua'] = {
+    globals = {'Main_NoLoad', 'Start', 'GamePhaseStarted_Handler', 'DelayedAskAboutPlayerSkirmishTemplate',
+               'ServerTacticalStrategicScriptEvent_Handler'},
+    read_globals = {'print', 'Get_Player_Currency', 'Get_Object_By_Name', 'Is_Object_Valid', 'Get_Object_Name',
+                    'Get_Object_X', 'Get_Object_Y', 'Get_Terrain_Region_Bits_At_Location',
+                    'Get_Capture_Point_Owning_Team', PG = {fields = {'IsLoad'}},
+                    MapData = {fields = {'SideAInfo', 'SideBInfo'}}}
+}
+local field = {
+    globals = {'InstanceInfo', 'FillTrenchDataByInstance'},
+    read_globals = {'require', 'Get_Is_Campaign', 'Get_Instance_Name', 'Get_Object_By_Name', 'Is_Object_Valid',
+                    'Get_Object_ID', 'Get_Object_Name', 'Get_Capture_Point_Owning_Team',
+                    'Faction1Control', 'Faction2Control', MapData = {fields = {
+                        'SideAInfo', 'SideBInfo', InstanceName = {read_only = false},
+                        TrenchDataNorth = {read_only = false}, TrenchDataSouth = {read_only = false},
+                        TrenchDataNorthPlayer = {read_only = false}, TrenchDataSouthPlayer = {read_only = false},
+                        UsePLayerTenchData = {read_only = false}
+                    }}}
+}
+files['tools/editor/V2_BELLICOURT_00.lua'] = field
+files['tools/lua/local_field.lua'] = field
+files['tools/lua/retired/V2_Relief.lua'] = {read_globals = {'Get_Timer_Remaining_Time'}}
+
+-- Only named offline harnesses get host Lua. Extras are check.py VM inputs,
+-- the observer's output, and the two LuaJIT fields the replay actually reads.
+for _, path in ipairs({
+    'bellicourt/test_probe', 'bellicourt_start/delivery', 'bellicourt_start/fixture', 'lint/selene-std',
+    'lua/crises', 'lua/field_refs', 'lua/finish', 'lua/fort', 'lua/front', 'lua/front_memory',
+    'lua/harness', 'lua/layouts', 'lua/lobby', 'lua/orders', 'lua/preparation', 'lua/starts', 'lua/test_state'
+}) do
+    files['tools/' .. path .. '.lua'] = {std = 'lua51'}
+end
+local function replay(name, inputs, outputs)
+    files['tools/lua/' .. name .. '.lua'] = {std = 'lua51', read_globals = inputs, globals = outputs}
+end
+replay('bridge', {'V2_SCRIPTS', 'FIELD_BANDS', 'CROSSING_TEMPLATES', 'SOLO_FIELD', 'FIELD_COORDS', 'FIELD_STEM'})
+replay('champagne', {'D4_MODE'})
+replay('crossings', {'FIELD_STEM', 'CROSSING_COUNT', 'FIELD_COORDS', 'V2_SCRIPTS', 'CROSSING_TEMPLATES',
+                     'REHEARSE_DUTY', 'SOLO_FIELD', 'OBSERVE_START'})
+replay('discovery', {'CROSSING_TEMPLATES', 'FIELD_STEM', 'FIELD_COORDS', 'SOLO_FIELD'})
+replay('observe_start', {'OBSERVER_ANCHORS'}, {'OBSERVER_RUNS'})
+replay('purchases', {'FIELD_COORDS', 'CROSSING_COUNT'})
+replay('relief', {bit = {fields = {'band'}}})
+replay('replay', {'V2_SCRIPTS', 'SOLO_FIELD', 'PAIRED_TRACES', jit = {fields = {'version'}}})
+replay('switch_fields', {'FIELD_STEM', 'V2_SCRIPTS'})
+replay('wood_duty', {'FIELD_STEM', 'V2_SCRIPTS'})

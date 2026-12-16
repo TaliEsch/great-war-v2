@@ -17,7 +17,8 @@ Every change that goes into `master`: worker branches (`w/<id>`) and the lead's 
 4. **Correctness**: Lua runtime errors (nil access, globals outside the game's sandbox whitelist), save/load and persistence bugs, events firing twice or never, per-frame performance; Python tool bugs; wrong game data.
 5. **Folder contracts**: if a folder has a README.md contract (Interface / Invariants / Side effects), check the change matches it and that the README was updated when the interface or behaviour changed (medium; high if the README is now actively wrong).
 6. **Tests**: core logic (state, persistence, rules) without tests; tests that can't fail; weakened checks, selective coverage or code contorted to conceal a diagnostic. **Linter configs may only get stricter.** Mechanical prechecks are not proof of equivalent behaviour.
-7. **Maintainability**: unclear names, missing short docstrings on shared helpers, huge functions. Low severity unless it hides a bug.
+7. **Maintainability**: unclear names or oversized functions. Check that public contracts describe actual behaviour, not merely that annotations exist.
+8. **Comments explain why.** **High:** a comment contradicts the code. **Medium:** a non-obvious workaround, engine quirk, sandbox limit or magic number lacks a one-line explanation of why it is needed. **Low:** history/changelog notes (worker names, dates, “fixed by …”) or comments that restate the code. Prefer deletion over extra prose. Do not ask for boilerplate on internal helpers, tests or harnesses.
 
 ## Severity
 - **high**: safety breach, dishonest claim, a bug that breaks the game or a save, or a clear ARCHITECTURE/SANITY violation. Any high = `CHANGES-REQUESTED`.
