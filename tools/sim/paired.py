@@ -21,7 +21,17 @@ OPEN = (2, 2, 2, 2)
 PRESSURE = {'spread': OPEN, 'concentrated': (3, 1, 2, 2)}
 PLANS = ('H', 'X', 'wait')
 JOBS = ('control', 'd1', 'd2')
+AFTER = ('back', 'switch', 'home')
 LAYOUTS = ('even', 'offset')
+
+
+def respond(plan, owners):
+    """First observed gain only. Break a simultaneous gain in point order."""
+    require(plan in AFTER and any(owners[2:]), 'expected a live gain')
+    first = 2 if owners[2] else 3
+    if plan == 'home':
+        return 1 if owners[0] and not owners[1] else 0
+    return first if plan == 'back' else 5 - first
 
 
 def choose(plan, owners):
@@ -71,7 +81,11 @@ def play(units, human, pressure, layout, plan, rival, draws, supply, extra, crow
     require(len(draws) == END // STEP * len(zones), 'incomplete tape')
     stream = iter(draws)
     for t in range(0, END, STEP):
-        if t == (35 if plan == 'wait' else 5):
+        if plan in AFTER:
+            if ours.order is None and (any(owns[2:]) or t == 60):
+                ours.send(respond(plan, owns) if any(owns[2:]) else 2, t)
+                ours.order['snapshot'] = tuple(owns)
+        elif t == (35 if plan == 'wait' else 5):
             ours.send(choose(plan, owns), t)
         if t == 5:
             theirs.send(choose(rival, owns), t)
@@ -109,10 +123,10 @@ def summarize(rows):
     return out
 
 
-def contrast(samples, a, b):
+def contrast(samples, a, b, jobs=JOBS):
     pairs = list(zip(samples[a], samples[b], strict=True))
     out = {'first': a, 'second': b}
-    for job in JOBS:
+    for job in jobs:
         diffs = [x[job] - y[job] for x, y in pairs]
         stat = paired(diffs)
         winner = {'early': a, 'reserve': b, 'unclear': 'unclear'}[stat.pop('preference')]
@@ -121,7 +135,7 @@ def contrast(samples, a, b):
         stat['raw'] = winner
         # Put every timer ambiguity against the apparent winner. Never select
         # a rank from a tiny number of unambiguous discordant outcomes.
-        if winner != 'unclear' and job != 'control':
+        if winner != 'unclear' and job in ('d1', 'd2'):
             key = job + '_tie'
             oriented = pairs if winner == a else [(y, x) for x, y in pairs]
             worst = [(0 if x[key] else x[job]) - (1 if y[key] else y[job]) for x, y in oriented]
@@ -130,7 +144,7 @@ def contrast(samples, a, b):
                 winner = 'unclear'
         stat['preferred'] = winner
         out[job] = stat
-    out['reversals'] = [f'{j}/{k}' for j,k in combinations(JOBS, 2)
+    out['reversals'] = [f'{j}/{k}' for j,k in combinations(jobs, 2)
                         if {out[j]['preferred'], out[k]['preferred']} == {a, b}]
     out['own_loss'] = estimate([x['us']['lost'] - y['us']['lost'] for x,y in pairs])
     for key in ('home_end', 'away_end'):

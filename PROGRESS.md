@@ -150,3 +150,9 @@ Owner trial target 21 December evening; deadline 22 December 2026. **Game-verifi
 ### 23:58 GMT · Bourlon input kit received
 
 * W12 merged, [handoff](workers/W12-report.md). Do not replace French Farms: the constrained western approaches both favour an eastern diversion, and the reserve choice changes with the interaction model. [W14](workers/W14.md) scoped for an ordinary-map revision; W9 and W13 separate. Lead [reproduced W12](docs/tests/lead.md#2358-gmt--bourlon-reproduction) and continues the D1/D2 decision test. Still no launches.
+
+## 16 December 2026
+
+### 00:01 GMT · D1 decision after contact
+
+* [Paired response comparison](docs/tests/paired-objectives.md#after-the-first-gain--16-dec-0001-gmt): the minute never clearly reverses an opening preference for a simple gain. After capture, 1,930 eligible base cases, no stable pair across sensitivities. End majority does change the response. No promotion or timer tuning; need real approach / recapture evidence. Next: official sample deployment vs new-map requirements, without launching anything. Cloud gate unchanged.
