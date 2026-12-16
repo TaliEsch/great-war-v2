@@ -15,8 +15,9 @@ Every change that goes into `master`: worker branches (`w/<id>`) and the lead's 
 2. **Honesty**: features claimed done (ledger, report, commit message) that are stubbed, faked, hard-coded to pass a check, or only verified offline. A claim of "verified in game" must cite proof that exists.
 3. **Architecture / spaghetti**: copied or forked code instead of the shared helpers; bypassing the Lua V2 core; one module reaching into another's state; per-map code that should be data; new top-level folders not in ARCHITECTURE.md; dead or unreferenced code; growing duplication.
 4. **Correctness**: Lua runtime errors (nil access, globals outside the game's sandbox whitelist), save/load and persistence bugs, events firing twice or never, per-frame performance; Python tool bugs; wrong game data.
-5. **Tests**: core logic (state, persistence, rules) without tests; tests that can't fail.
-6. **Maintainability**: unclear names, missing short docstrings on shared helpers, huge functions. Low severity unless it hides a bug.
+5. **Folder contracts**: if a folder has a README.md contract (Interface / Invariants / Side effects), check the change matches it and that the README was updated when the interface or behaviour changed (medium; high if the README is now actively wrong).
+6. **Tests**: core logic (state, persistence, rules) without tests; tests that can't fail.
+7. **Maintainability**: unclear names, missing short docstrings on shared helpers, huge functions. Low severity unless it hides a bug.
 
 ## Severity
 - **high**: safety breach, dishonest claim, a bug that breaks the game or a save, or a clear ARCHITECTURE/SANITY violation. Any high = `CHANGES-REQUESTED`.
