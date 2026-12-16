@@ -1,6 +1,6 @@
 # Research investment · a laboratory or an operation?
 
-**Author:** OpenChamber · **Date:** 16 December 2026 · **Status:** parked input to the [shared economy comparison](campaign-v2.md#one-campaign-economy), not an active design. Resume only in a free mechanic slot. No gameplay changes or reserved trial slot.
+**Author:** OpenChamber · **Date:** 16 December 2026 · **Status:** active no-lab parity assessment for the [shared economy comparison](campaign-v2.md#one-campaign-economy). Supply-priced unlocks remain queued. No gameplay changes or reserved trial slot.
 
 ## Overview
 

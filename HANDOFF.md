@@ -1,4 +1,4 @@
-# Lead handoff · 16 Dec 2026, 17:07 UTC · day 2
+# Lead handoff · 16 Dec 2026, 17:51 UTC · day 2
 Read the current [plan](PLAN.md) and [architecture](ARCHITECTURE.md) together. Update both at each plan or structure change and reflect every new owner decision in the plan immediately. This handoff does not set priorities.
 
 ## Current state (five lines)
@@ -9,7 +9,7 @@ Read the current [plan](PLAN.md) and [architecture](ARCHITECTURE.md) together. U
 5. [Skirmish review](docs/tests/day2-results.md) is for 0.6 (`work/daily-c1rnxrc7/V2-daily-331ec90f99d5.zip`), not a 0.8 regression check.
 
 ## Decisions
-- Read AGENTS.md in order. SANITY, owner decisions and architecture supersede stale brief dates/process. At least through mid-January 2027 and until owner satisfaction, no freeze or final deadline. Follow the [ordered roadmap](PROGRESS.md#roadmap--order-not-deadlines). Daily integrated build; verified-only 22 Dec evening checkpoint unless cancelled. SANITY 7a–d: two active slots (persistence first, frontline upkeep second); verify or cut before admitting another. Real test within 48h of implementation or shrink/cut. Verified mechanic count must grow every 48h; Claude flags stalls. See ledger for clocks.
+- Read AGENTS.md in order. SANITY, owner decisions and architecture supersede stale brief dates/process. At least through mid-January 2027 and until owner satisfaction, no freeze or final deadline. Follow the [ordered roadmap](PROGRESS.md#roadmap--order-not-deadlines). Daily integrated build; verified-only 22 Dec evening checkpoint unless cancelled. SANITY 7a–d: two active slots (persistence first, no-lab parity assessment second); verify or cut before admitting another. Real test within 48h of implementation or shrink/cut. Verified mechanic count must grow every 48h; Claude flags stalls. See ledger for clocks.
 - All eight + maps; persistence first. MUST memory/orders/choices/prep; SHOULD seasons/AI/rail; COULD doctrine. See docs/designs/campaign-v2.md and docs/research/front-memory.md.
 - Owner `5f1b004`: first visible campaign mechanic takes priority. No trees, buildings or props until after the 22 Dec trial. `twwf-play` parked.
 - One tagged daily installable master ZIP from a single command, launched by a play-test worker via real-game-run. Done requires visible, independently checked game proof. Two to three real short battles before trusting simulation.
@@ -27,7 +27,7 @@ Read the current [plan](PLAN.md) and [architecture](ARCHITECTURE.md) together. U
 - For follow-ups use OpenChamber session.send with worker's absolute directory ../twwf-wt-Wnn, sessionId, returnResult:true. Do not poll. Owner decisions and safety via wa.
 - W21, W22, W23, W33 worktrees removed. Preserved branches w/W21 f9f2857 (boundary unchanged; check placement/M7 in play), w/W22 1333941 and w/W23 fc56754 (acceptance notes), squashed/w/W33-4000674. See PROGRESS for private scratch. No more editor surveys for W21.
 
-- [Research investment](docs/designs/research.md): owner chose option 1, common integer RP rescaling (measure around ×4). Frontline upkeep admitted after depot cut; labs wait for the next vacancy. Audit AI first; check all five as one economy. Do not replace the binding scale decision with fractional output or an unscaled +1. Supply fee optional; no balance or release claim.
+- [Research investment](docs/designs/research.md): owner chose option 1, common integer RP rescaling (measure around ×4). W35 upkeep cut after source audit. W37 no-lab parity feasibility now admitted. Audit AI first; check all five as one economy. Do not replace the binding scale decision with fractional output or an unscaled +1. Supply fee optional; no balance or release claim.
 
 - **Better AI — do not start now.** When the roadmap reaches Better AI, first dispatch **one dedicated research worker**, not the old W29 implementation brief. Require the [sourced Lua options and measurement study](docs/research/ai-opponent.md#research-worker--only-at-ai-admission). Continue research alongside implementation; update it with real comparisons and discarded options. The owner's examples are ideas, not scripted requirements. Keep decision tests separate from later fair-difficulty changes.
 

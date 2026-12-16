@@ -27,7 +27,7 @@ Existing private observer: `MapScripts/V2_Campaign.lua` → `V2/Core.lua` → `V
 
 ## Feature boundaries
 
-The [plan](PLAN.md) sets admission. The following describes **where work belongs**, not what the daily already does. Only Deep Front and frontline upkeep occupy slots. No new runtime or per-feature toolchain.
+The [plan](PLAN.md) sets admission. The following describes **where work belongs**, not what the daily already does. Only Deep Front and no-lab research parity occupy slots. No new runtime or per-feature toolchain.
 
 ### Deep Front
 
@@ -44,11 +44,11 @@ The retired [receipt experiment](docs/OBSERVER.md) only observed strategic repor
 
 **Current path:** `tools.daily` → `tools.twwf.package.supply_daily` → [registered XML](mod/Data/XML/README.md) → native purchase and settlement. `verify_supply` checks the selected change. The 0.8 order changes one amount, not conversion rates or AI policy. [P5 and P7](docs/tests/preparation.md) distinguish a paid global purchase from local depot capacity. The 0.7 delay is cut; ordinary depot behaviour remains stock.
 
-**Proposed path:** strategic adapters provide confirmed balances, role, region ownership and connectivity to Hooks. A pure upkeep rule would calculate a pre-action estimate and an itemized obligation from the same facts. Keep Gold, national Supply, regional capacity, local stock and tactical deployment resources distinct. `FactionSupplyLineRegionsMap` identifies source candidates, not actual connectivity or payable distance. Unknown reachability, stale funds or a missing settlement acknowledgement cannot authorize a debit or retry. No new payment adapter exists today.
+**[Upkeep cut](docs/designs/upkeep.md):** no authoritative shared quote and confirmed once-only payment. To revisit, strategic adapters must provide confirmed balances, role, region ownership and connectivity to Hooks. A pure upkeep rule would calculate a pre-action estimate and an itemized obligation from the same facts. Keep Gold, national Supply, regional capacity, local stock and tactical deployment resources distinct. `FactionSupplyLineRegionsMap` identifies source candidates, not actual connectivity or payable distance. Unknown reachability, stale funds or a missing settlement acknowledgement cannot authorize a debit or retry. No new payment adapter exists today.
 
 Use the same quote, eligibility, affordability and settlement rules for human and AI. Inspect `TGWStrategicAI.lua:2391–2412`: its own conversion amount and local bookkeeping are not proof of a native payment. Core must prevent duplicate spending across upkeep, attacks, depot relief and any later unlock fee. The engine remains the currency authority. Do not layer a Lua charge over a stock charge. Check [campaign recovery and the 100-Supply attack budget](docs/designs/campaign-v2.md#one-campaign-economy) before retaining a change.
 
-**Queued:** [research conversion](docs/designs/research.md#scale-audit-before-a-build) belongs in validated XML/data selection and matching AI thresholds, not an independent RP wallet. Apply one common integer factor once to RP amounts and costs, including start banks, income and awards; preserve zero, multipliers and percentages. Prove no-lab parity before a +1 scaled lab. A Supply fee needs a real pre-unlock gate, not a notification after the purchase. The offline `preparation` fixture supplies neither ability.
+**Active feasibility only:** [research conversion](docs/designs/research.md#scale-audit-before-a-build) belongs in validated XML/data selection and matching AI thresholds, not an independent RP wallet. Apply one common integer factor once to RP amounts and costs, including start banks, income and awards; preserve zero, multipliers and percentages. Prove no-lab parity before a +1 scaled lab. A Supply fee needs a real pre-unlock gate, not a notification after the purchase. The offline `preparation` fixture supplies neither ability.
 
 ### Better AI and fair difficulty
 

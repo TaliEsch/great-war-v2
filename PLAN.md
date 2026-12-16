@@ -14,16 +14,17 @@ This plan and [ARCHITECTURE.md](ARCHITECTURE.md) are the project overview for ea
 - **If inconclusive:** identify the missing observation. Do not infer an engine limit from a startup stall, an unknown count or a different front. Shrink or change method within the original clock and package limit.
 - **If native support fails:** record the exact XML/Lua/editor limit and game evidence, propose the closest native alternative and park the blocked feature, not the goal. [Standing approval](ARCHITECTURE.md#conditional-engine-fallback) is for a guarded end-of-project fallback only. No DLL work now.
 
-### 2. Supply · frontline upkeep feasibility only
+### 2. Supply and research · no-lab parity first
 
-Check strategic AI spending first. Can a player see the cost before committing, can quiet rear regions stay exempt and can both sides still afford attacks? Compare exposed or remote regions, possible local depot relief and recovery after losses. Reject a hidden debit, an AI exemption, punishing successful captures or a stalled campaign. Keep [national Supply, regional capacity and local stock separate](ARCHITECTURE.md#supply-and-research).
+[Frontline upkeep cut](docs/designs/upkeep.md): no shared pre-attack quote or confirmed once-only national debit that protects both sides’ last 100 Supply.
 
+- **[W37](workers/W37.md):** Audit the [common integer RP scale](docs/designs/research.md#scale-audit-before-a-build) starting with AI. Preserve stock human and AI pace with no labs before any costly, vulnerable lab adds +1 scaled RP. Feasibility only; no lab in the Deep Front experiment.
 - Ordinary depots stay. [P7](docs/tests/preparation.md#p7--amiens-one-order) showed immediate level I and pipeline capacity; the 0.7 delay is cut. [P5](docs/tests/preparation.md#p5--one-order-settled) proved one 0.8 purchase, not balance or AI parity. P6 did not establish a stock result. No third unchanged comparison package.
 - Evaluate the [five candidates as one economy](docs/designs/campaign-v2.md#one-campaign-economy), **not** as concurrent designs. Admit the next item only after verification or an explicit cut frees a slot.
 
 ## Queue · not authorized to start
 
-1. **Research investment.** Costly, vulnerable labs next. First preserve human and AI no-lab pace with the owner's [common integer RP scale](docs/designs/research.md#scale-audit-before-a-build), measuring around ×4. Each eligible lab adds +1 *scaled RP*. Consider Supply-priced unlocks separately only if payment can be forecast and enforced fairly without starving attacks.
+1. **Supply-priced unlocks** only if payment can be forecast and enforced fairly without starving attacks, and only after a slot opens.
 2. **Better AI.** Only when the roadmap reaches it, first start **one dedicated research worker**. Require a sourced comparison of strategy/RTS/wargame techniques, this game's Lua and community evidence, concrete engine options and quality measures. Keep that research running alongside implementation. The [research brief](docs/research/ai-opponent.md#research-worker--only-at-ai-admission) details the remit; the existing note is not the deliverable. Then establish matched stock baselines and test one improvement at a time, from battlefield decisions to campaign choices. Counter-attacks, over-commitment responses and temperaments are examples to challenge, not rules to encode. Keep what plays best: challenging, fair and varied.
 3. **Fair difficulty.** After measuring decision quality, map menu labels to actual settings before editing. Remove damage/health cheats; test allowed challenge levers separately so Hard and Very Hard stay challenging. [AI boundaries](ARCHITECTURE.md#better-ai-and-fair-difficulty) apply. Full independent review before AI implementation.
 4. **Parked backlog.** Preserve the [eight campaign themes](docs/designs/campaign-v2.md) and maps. No new work on orders, crises, commitment fixtures, seasons, doctrine or map dressing while both slots are occupied. No scenery before the December checkpoint. Historical maps require sources and testing on both sides; no owner hand-painting.
