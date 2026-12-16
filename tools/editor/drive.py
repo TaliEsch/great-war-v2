@@ -86,6 +86,25 @@ with (folder/'steps').open() as f:
             do('click', '--repeat', a[0], '--delay', '85', a[1])
         elif op == 'box':
             box(a)
+        elif op == 'await_pixel':
+            # Wait for a positive GUI indication, never infer readiness from time alone.
+            x, y, r, g, b, seconds = map(int, a)
+            for _ in range(seconds):
+                patch = ImageGrab.grab(bbox=(x-2, y-2, x+3, y+3), xdisplay=':93')
+                if sum(n for n, color in patch.getcolors() if color[:3] == (r,g,b)) >= 16:
+                    break
+                time.sleep(1)
+            else:
+                snap('notready')
+                raise SystemExit('missing indication: '+line)
+        elif op == 'black':
+            # The delayed click failure sometimes leaves a five-pixel spot
+            # in the neutral waist. Require the whole 11x11 patch clean.
+            x, y = map(int, a)
+            patch = ImageGrab.grab(bbox=(x-5, y-5, x+6, y+6), xdisplay=':93')
+            if patch.convert('RGB').getbbox():
+                snap('stray')
+                raise SystemExit('contaminated neutral patch')
         elif op == 'paint':
             # Only evaluate a small patch of the rendered overview. Wine can
             # lose individual drags under load; never save a partial layout.

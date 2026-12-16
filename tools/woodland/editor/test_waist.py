@@ -84,6 +84,20 @@ class TestPanels(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'core'):
             verify_regions(a)
 
+    def test_outline(self):
+        from .dossier import LEGEND, same_regions
+        a = np.zeros((377,306,3),dtype=np.uint8)
+        b = a.copy()
+        b[45:,0] = 255
+        same_regions(a,b)
+        b[88,0] = LEGEND[4]
+        with self.assertRaises(ValueError):
+            same_regions(a,b)
+        b[88,0] = 255
+        b[88,3] = 255
+        with self.assertRaises(ValueError):
+            same_regions(a,b)
+
     def test_movement(self):
         from .dossier import movement
         a = np.zeros((385,312,3),dtype=np.uint8)

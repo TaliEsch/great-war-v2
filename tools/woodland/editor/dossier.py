@@ -122,6 +122,18 @@ def verify_regions(a, count=6):
     print('region pixels:', present)
 
 
+def same_regions(a, b):
+    # A moving viewport mark in the outer skirt columns can toggle opaque
+    # white on black. Never exempt a territory colour, even in the skirt.
+    delta = (a != b).any(axis=-1)
+    print('region delta, including frame:', delta.sum(), '/', delta.size)
+    require(not delta[:,3:-1].any(), 'territory changed away from frame')
+    for image in (a,b):
+        changed = image[delta]
+        require(((changed == 0).all(axis=1) | (changed == 255).all(axis=1)).all(),
+                'territory change in frame')
+
+
 def movement(a):
     band, clear, skirt = [(a == color).all(axis=-1) for color in
                           [(18,52,86), (0,255,0), (188,0,188)]]
@@ -184,17 +196,14 @@ def main():
                               (args.claims,'german2',4),(args.homes,'south',5),(args.far,'north',6)]:
         folder = WORK/'runs'/tag
         if prior is not None:
-            require(np.array_equal(panel(folder/'before.png',TERRITORY), prior), 'drift before '+name)
+            same_regions(panel(folder/'before.png',TERRITORY), prior)
         prior = panel(folder/(name+'.png'),TERRITORY)
         verify_regions(prior,count)
     final = screen(args.final,'finalcheck')
     move = panel(final/'movement.png', MOVE)
     territory = panel(final/'regions.png', TERRITORY)
-    for a, box, saved in [(move,MOVE,WORK/'runs'/args.zoned/'ring.png'),
-                          (territory,TERRITORY,WORK/'runs'/args.far/'north.png')]:
-        delta = (a != panel(saved,box)).any(axis=-1)
-        print('changed since paint:', delta.sum(), '/', delta.size)
-        require(not delta.any(), 'overview changed')
+    same_regions(territory, panel(WORK/'runs'/args.far/'north.png', TERRITORY))
+    require(np.array_equal(move, panel(WORK/'runs'/args.zoned/'ring.png', MOVE)), 'movement changed')
     movement(move)
     for i, color in enumerate(LEGEND):
         y = 137+17*i
