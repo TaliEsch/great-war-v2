@@ -28,7 +28,7 @@ def restrict():
         raise RuntimeError('unexpected CPU topology')
     os.sched_setaffinity(0, cpus)
     if os.nice(15) < 10 or not os.sched_getaffinity(0) <= cpus:
-        raise RuntimeError('need two cores at low priority')
+        raise RuntimeError('need one core at low priority')
 
 
 def monitor(child, path, deadline):

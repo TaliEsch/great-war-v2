@@ -1,4 +1,5 @@
 """Host side of tools/start_editor/launch. No input or display operations here."""
+import fcntl
 import os
 from pathlib import Path
 import re
@@ -40,23 +41,41 @@ def check(condition, reason):
         raise SystemExit(reason)
 
 
-LOCK = Path('/home/tali/Tali/AI/GreatWar/game.lock')
+BASE = Path('/home/tali/Tali/AI/GreatWar')
+SLOTS = {BASE/f'editor-slot-{n}.lock' for n in (1, 2)}
 
 
 def locked():
-    # util-linux flock remains the parent through the bwrap call. Match
-    # the actual lock inode, not just an argv string or a global flag.
-    stat = LOCK.stat()
-    dev = stat.st_dev
-    ident = f'{os.major(dev):02x}:{os.minor(dev):02x}:{stat.st_ino}'
-    target = ['FLOCK', 'ADVISORY', 'WRITE', str(os.getppid()), ident, '0', 'EOF']
-    check(any(line.split()[1:] == target for line in Path('/proc/locks').read_text().splitlines()),
-          'shared game lock required; use heavy claim and launch')
+    # The slot wrapper opens a descriptor in bash. Its flock -n subprocess
+    # exits immediately so don't look for bash's PID in /proc/locks.
+    parent = Path(f'/proc/{os.getppid()}')
+    args = (parent/'cmdline').read_bytes().split(b'\0')
+    check(bytes(BASE/'editor-lock') in args and b'--game' not in args, 'use editor-lock')
+    for fd in Path('/proc/self/fd').iterdir():
+        slot = fd.resolve()
+        if slot not in SLOTS or not fd.samefile(parent/'fd'/fd.name):
+            continue
+        info = (Path('/proc/self/fdinfo')/fd.name).read_text()
+        if re.search(r'^lock:\s+\d+: FLOCK +ADVISORY +WRITE ', info, re.M):
+            return
+    raise SystemExit('missing inherited exclusive editor slot')
 
 
 def idle():
-    processes = sp.check_output(['ps', '-Aww', '-o', 'comm=,args='], text=True, errors='replace')
-    for line in processes.splitlines():
+    # Ignore only the separate editor slot's process tree; not arbitrary Wine.
+    processes = sp.check_output(['ps', '-Aww', '-o', 'pid=,ppid=,comm=,args='], text=True, errors='replace')
+    rows = [line.split(None, 2) for line in processes.splitlines()]
+    wrappers = {pid for pid, _, line in rows if re.match(
+        r'^(?:editor-lock|bash)\s+(?:/bin/)?bash /home/tali/Tali/AI/GreatWar/editor-lock (?!.*--game)', line)}
+    wrappers.discard(str(os.getppid()))
+    while True:
+        children = {pid for pid, parent, _ in rows if parent in wrappers}
+        if children <= wrappers:
+            break
+        wrappers.update(children)
+    for pid, _, line in rows:
+        if pid in wrappers and not re.search(r'(?i)TheGreatWar(?:64)?\.exe|SteamLaunch AppId=|compatdata/', line):
+            continue
         if re.search(r'(?i)^\s*(?:\S+\.exe\b|wine|proton|greatwar|thegreatwar|public_pg|pressure-vessel|reaper\b|steam-launch-wr)|(?:[\\/ ]TheGreatWar[\\/]|[\\/]compatdata[\\/]2109370\b|SteamLaunch AppId=)', line):
             raise SystemExit('Possible game process; refusing editor')
 
@@ -84,6 +103,8 @@ def main(tag, recipe):
     check(work.resolve() == work and work.is_dir(), 'work must be private local directory')
     check(work.stat().st_uid == os.getuid() and not work.stat().st_mode & 0o077, 'use chmod 700 on private work')
     sp.run(['git', 'check-ignore', '-q', 'work/probe'], check=True)
+    lease = os.open(work, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+    fcntl.flock(lease, fcntl.LOCK_EX | fcntl.LOCK_NB)
     recipe = Path(recipe).resolve()
     check(recipe.parent == root/'tools/start_editor' and recipe.name in
           ('init.steps', 'shared.steps', 'survey.steps', 'cp.steps', 'ally.steps',
