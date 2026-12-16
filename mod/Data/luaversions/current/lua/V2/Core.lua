@@ -29,7 +29,7 @@ function core.operations.region(runtime,root,item,intent,used,event,previous)
     used[region] = true
     if runtime.config.effects~=true then
         used.candidates = used.candidates+1
-        runtime.log.result(runtime.config,'candidate',region,false)
+        runtime.log.candidate(runtime.config,intent.source,region,root.round)
         return
     end
     if type(runtime.apply)~='function' then return end

@@ -1,2 +1,3 @@
 -- The private observer enables reducers, never writes. No campaign in the daily.
-return {schema=1, log_prefix='V2 memory ', enabled=false, effects=false, max_active=2, max_round=10000}
+-- Schema covers persisted subscriptions: v1 lacks the four stock event traces.
+return {schema=2, log_prefix='V2 memory ', enabled=false, effects=false, max_active=2, max_round=10000}

@@ -10,6 +10,14 @@ function log.event(cfg,e)
         ..' '..(e.object_type or '-')..' '..(e.count or '-'))
 end
 
+function log.stock(cfg,kind,round,name,start,context)
+    print(cfg.log_prefix..'stock '..kind..' r='..round..' '..name..' start='..start..' context='..context)
+end
+
+function log.candidate(cfg,source,dest,round)
+    print(cfg.log_prefix..'candidate '..dest..' confirmed=false from='..source..' r='..round)
+end
+
 function log.ignored(cfg,kind,round)
     print(cfg.log_prefix..'ignored '..kind..' r='..round)
 end
