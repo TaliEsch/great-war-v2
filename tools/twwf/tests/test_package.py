@@ -56,10 +56,28 @@ class DepotTest(unittest.TestCase):
     def setUp(self):
         self.sources = [sample(key) for key in ('A','B')]
         for kit in self.sources:
+            kit[CSV] = package.encode_rows([[key,'','']+[value]*20 for key,value in rows(kit)])
             kit[META] = kit[META].replace(b'<Description/>',b'<Description/><ModTypeText>field</ModTypeText>')
             kit[package.CONFIG] = (b'<ModConfigs><ModConfig><AdditionalInstancesXMLFiles>'
                                    b'<Entry>V2_Fields.xml</Entry></AdditionalInstancesXMLFiles></ModConfig></ModConfigs>')
         self.files = package.depot_daily('HEAD',*self.sources,b'daily','Test')
+
+    def test_no_collision_or_ragged_text(self):
+        first,second = self.sources
+        for path in (package.DEPOT,package.DEPOT.lower()):
+            with self.subTest(path=path), self.assertRaises(ValueError):
+                package.depot_daily('HEAD',first | {path:b'other'},second,b'daily','Test')
+        for kit in self.sources:
+            kit[CSV] = package.encode_rows([row[:2] for row in rows(kit)])
+        with self.assertRaises(ValueError):
+            package.depot_daily('HEAD',first,second,b'daily','Test')
+
+    def test_missing_registration_or_object(self):
+        for missing in (package.CONFIG,package.DEPOT):
+            files = self.files.copy()
+            del files[missing]
+            with self.subTest(missing=missing), self.assertRaises(ValueError):
+                package.verify_depot(files,*self.sources)
 
     def test_single_level_only(self):
         package.verify_depot(self.files,*self.sources)
@@ -202,6 +220,8 @@ class ObserverTest(unittest.TestCase):
     def test_no_cost_inputs_in_either_observer(self):
         for mode in (False, True):
             files = package.memory_observer('HEAD', b'fixture', receipt=mode)
+            self.assertNotIn(package.DEPOT,files)
+            self.assertNotIn(package.DEPOT_ROW[0],{row[0] for row in rows(files)})
             self.assertTrue(package.REBUILD_TEXT.keys().isdisjoint(row[0] for row in rows(files)))
             for name in package.REBUILD_XML.values():
                 with self.assertRaises(ValueError):

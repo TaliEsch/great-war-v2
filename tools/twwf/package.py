@@ -267,10 +267,11 @@ def verify_depot(files, first, second):
               '<StrategicStructureComponent><TurnsToBuild>1</TurnsToBuild></StrategicStructureComponent>'
               '</ObjectTypeClass></ObjectTypeList>')
     for key,xml in ((CONFIG,expected),(DEPOT,change)):
-        require(ET.canonicalize(files[key],strip_text=True)==ET.canonicalize(xml))
+        require(key in files and ET.canonicalize(files[key],strip_text=True)==ET.canonicalize(xml))
     manager = ET.fromstring(files[META]).find('ModInfo')
     require(manager.findtext('ModTypeText')==GENERAL and manager.findtext('VersionLow')=='7')
     lines = rows(files)
+    require(len(lines)>=2 and all(len(row)==len(DEPOT_ROW) for row in lines))
     require(lines[-1]==DEPOT_ROW and not any(line[0].upper()==DEPOT_ROW[0] for line in lines[:-1]))
     fields = files.copy()
     del fields[DEPOT]

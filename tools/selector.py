@@ -104,7 +104,8 @@ def selector(mod, game, *, crossing=False, solo=False, wood=None, integration=Fa
     config = ET.parse(mod / 'Data/XML/ModConfig.xml').getroot()
     if depot:
         objects = config.find('ModConfig/AdditionalGameObjectXMLFiles')
-        assert len(objects)==1 and objects.findtext('Entry')=='V2_Depot.xml'
+        assert objects is not None and len(objects)==1 and objects.findtext('Entry')=='V2_Depot.xml'
+        assert (mod / 'Data/XML/V2_Depot.xml').is_file()
         config[0].remove(objects)
     assert config.tag == 'ModConfigs' and len(config) == len(config[0]) == len(config[0][0]) == 1
     assert config.findtext('ModConfig/AdditionalInstancesXMLFiles/Entry') == 'V2_Fields.xml'

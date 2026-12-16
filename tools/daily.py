@@ -17,7 +17,7 @@ DESCRIPTION = ('PRIVATE TEST. Campaign: allow one turn for new Supply Depot I. N
 
 
 def tile():
-    """Label both cards and their limitations without implying a campaign binding."""
+    """Label the campaign depot experiment separately from the two skirmishes."""
     image, draw, caption = pkg.manager_frame()
     gold = '#e9bc75'
     caption(76, 268, 86, 'Supply depots', face='Serif')
