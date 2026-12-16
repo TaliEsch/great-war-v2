@@ -224,3 +224,7 @@ Owner trial target 21 December evening; deadline 22 December 2026. **Game-verifi
 ### 01:46 GMT · editor handoff
 
 * [Saved-position and ground check](docs/tests/wood-deployment.md#0146-gmt--handoff-survey-prepared-no-wood-received-yet) ready for Waist and Bourlon, calibrated on real editor panes. Contrasting marker overpaint can mask territory: get a clear view before accepting. Both woods still await editor handoff. No new registrations, launcher or installation changes.
+
+### 02:04 GMT · 16 December · shared editor slots
+
+* Updated [editor isolation](docs/tests/editor.md#16-dec--shared-editor-slots), launchers and [future packages](workers/README.md). The already-running import finished on its original lock. Future launches use the coordinator's two-slot helper once around the foreground tree. Each private root still admits only one writer. Real-game checks would require the helper's exclusive `--game` mode **and** clearance; still stopped. Inert inherited-slot check and offline guard cases only so far. Next: re-open the separate harvest tint in the editor under the new protocol.

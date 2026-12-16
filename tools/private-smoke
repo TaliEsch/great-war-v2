@@ -11,8 +11,9 @@ case ${1:-} in
         for dir in work/{game,proton,host}; do test -d "$dir" && test ! -L "$dir" || exit 2; done;;
     *) echo 'expected display, stock, v2 or server' >&2; exit 2;;
 esac
-exec 9>>/home/tali/Tali/AI/GreatWar/game.lock
-flock -w 12 9 || exit 3
+# No manual inner entry point. The shell only runs under all three locks.
+exec /home/tali/Tali/AI/GreatWar/editor-lock --game /bin/bash -eu -o pipefail -s -- "$1" <<'LOCKED_GAME'
+
 # Refuse to proceed when service status cannot be established.
 for unit in system user; do
     status=$(systemctl --"$unit" is-active llama.service || :)
@@ -57,4 +58,5 @@ python3 tools/smoke-guard.py bwrap --die-with-parent --new-session --clearenv \
   --setenv STEAM_COMPAT_DATA_PATH /compat --setenv STEAM_COMPAT_CLIENT_INSTALL_PATH /empty \
   --setenv PROTON_USE_XALIA 0 --setenv PROTON_USE_WINED3D 0 --setenv __EGL_VENDOR_LIBRARY_FILENAMES /usr/share/glvnd/egl_vendor.d/50_mesa.json \
   --setenv LP_NUM_THREADS 2 --setenv PROTON_LOG 1 --setenv PROTON_LOG_DIR /out --setenv DXVK_FRAME_RATE 12 \
-  /bin/bash /inside "$1" >"$run/session.log" 2>&1
+  /bin/bash /inside "$1" </dev/null >"$run/session.log" 2>&1
+LOCKED_GAME

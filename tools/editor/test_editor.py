@@ -78,6 +78,32 @@ class Checks(unittest.TestCase):
             output.return_value = 'python3 tools/editor/isolate.py'
             isolate.idle()
 
+    def test_other_editor(self):
+        peer = f'8 1 editor-lock /bin/bash {isolate.LOCK} python3 -I isolate.py\n'
+        procs = peer+'9 8 bwrap bwrap\n10 9 wine64 wine64 Public_PGTerrainEditor64.exe'
+        with patch('isolate.sp.check_output') as ps, patch('isolate.held') as slot:
+            ps.return_value = procs
+            slot.return_value = 22
+            isolate.idle(11)
+            for fd in (11, None):
+                slot.return_value = fd
+                with self.assertRaises(SystemExit):
+                    isolate.idle(11)
+            slot.return_value = 22
+            for data in (procs.replace('10 9', '10 1'), procs.replace('python3', '--game'),
+                         procs.replace('Public_PGTerrainEditor64', 'ClientG64'),
+                         procs+'\n11 1 wine64 wine64 other', procs.replace('8 1', '8 9').replace('bash ', 'sh ')):
+                ps.return_value = data
+                with self.assertRaises(SystemExit):
+                    isolate.idle(11)
+
+    def test_own_slot(self):
+        with patch('isolate.held') as slot:
+            slot.side_effect = [11, 11, 11, 22]
+            self.assertEqual(isolate.locked(), 11)
+            with self.assertRaises(SystemExit):
+                isolate.locked()
+
     def test_no_lock(self):
         with patch('isolate.Path.read_text', return_value=''), patch('isolate.Path.stat') as stat:
             stat.return_value.st_dev = 1

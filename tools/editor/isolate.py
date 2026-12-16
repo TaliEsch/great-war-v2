@@ -1,4 +1,5 @@
 """Host side of tools/editor/launch. No input or display operations here."""
+import fcntl
 import hashlib
 import os
 from pathlib import Path
@@ -13,25 +14,71 @@ def check(condition, reason):
         raise SystemExit(reason)
 
 
-LOCK = Path('/home/tali/Tali/AI/GreatWar/game.lock')
+LOCK = Path('/home/tali/Tali/AI/GreatWar/editor-lock')
+SLOTS = tuple(LOCK.with_name(f'editor-slot-{i}.lock') for i in (1, 2))
+
+
+def held(pid):
+    # editor-lock opens a descriptor in bash and flocks it in a short-lived
+    # subprocess. Check fdinfo for the actual locked open file description;
+    # /proc/locks can report the exited flock PID, not the living shell.
+    base = Path('/proc')/str(pid)
+    for fd in (base/'fd').iterdir():
+        try:
+            stat = fd.stat()
+            if not any(os.path.samestat(stat, path.stat()) for path in SLOTS):
+                continue
+            dev = stat.st_dev
+            ident = f'{os.major(dev):02x}:{os.minor(dev):02x}:{stat.st_ino}'
+            for line in (base/'fdinfo'/fd.name).read_text().splitlines():
+                parts = line.split()
+                if (len(parts) == 9 and parts[0] == 'lock:' and
+                        parts[2:5] == ['FLOCK','ADVISORY','WRITE'] and parts[6:] == [ident,'0','EOF']):
+                    return stat.st_ino
+        except FileNotFoundError:
+            continue  # e.g. transient directory fd
 
 
 def locked():
-    # util-linux flock remains the parent through the bwrap call. Match
-    # the actual lock inode, not just an argv string or a global flag.
-    stat = LOCK.stat()
-    dev = stat.st_dev
-    ident = f'{os.major(dev):02x}:{os.minor(dev):02x}:{stat.st_ino}'
-    target = ['FLOCK', 'ADVISORY', 'WRITE', str(os.getppid()), ident, '0', 'EOF']
-    check(any(line.split()[1:] == target for line in Path('/proc/locks').read_text().splitlines()),
-          'shared game lock required; use heavy claim and launch')
+    mine = held('self')
+    check(mine and mine == held(os.getppid()), 'editor slot required; use heavy claim and launch')
+    return mine
 
 
-def idle():
-    processes = sp.check_output(['ps', '-Aww', '-o', 'comm=,args='], text=True, errors='replace')
+def peer(pid, parents, mine):
+    # Only discount descendants of the other live editor-slot owner. A
+    # similarly named Wine process elsewhere must still stop the launch.
+    seen = set()
+    while pid in parents and pid not in seen:
+        seen.add(pid)
+        parent, command = parents[pid]
+        if re.match(r'^(?:/bin/)?bash '+re.escape(str(LOCK))+r' (?!\-\-game\b)', command):
+            try:
+                other = held(pid)
+            except OSError:
+                return False
+            return other and other != mine
+        pid = parent
+    return False
+
+
+def idle(mine=None):
+    processes = sp.check_output(['ps', '-Aww', '-o', 'pid=,ppid=,comm=,args='], text=True, errors='replace')
+    parents = {}
+    suspect = []
     for line in processes.splitlines():
+        match = re.match(r'^\s*(\d+)\s+(\d+)\s+(\S+)\s+(.*)', line)
+        if match:
+            pid, parent, name, args = match.groups()
+            parents[pid] = (parent, args)
+            line = name+' '+args
         if re.search(r'(?i)^\s*(?:\S+\.exe\b|wine|proton|greatwar|thegreatwar|public_pg|pressure-vessel|reaper\b|steam-launch-wr)|(?:[\\/ ]TheGreatWar[\\/]|[\\/]compatdata[\\/]2109370\b|SteamLaunch AppId=)', line):
-            raise SystemExit('Possible game process; refusing editor (' + ('shell or tool' if line.split()[0] in ('bash', 'sh', 'node', 'python3') else 'other') + ')')
+            suspect.append((pid if match else None, line))
+    for pid, line in suspect:
+        if (mine and pid and not re.search(r'(?i)Client(?:Launcher)?G\d+|InstanceServerG|SteamLaunch AppId=|compatdata[\\/]2109370', line)
+                and peer(pid, parents, mine)):
+            continue
+        raise SystemExit('Possible game process; refusing editor (' + ('shell or tool' if line.split()[0] in ('bash', 'sh', 'node', 'python3') else 'other') + ')')
 
 
 def inkling(user=False):
@@ -48,11 +95,11 @@ def inkling(user=False):
 
 
 def main(tag, recipe, overlay=None):
-    locked()
+    slot = locked()
     root = Path.cwd()
     recipe = Path(recipe).resolve()
     check(overlay is None or (overlay == "visual" and recipe.name in
-          {"crosscheck.steps", "crossground.steps", "crossheight.steps"}), "incorrect overlay")
+          {"crosscheck.steps", "crossground.steps", "crossheight.steps", "artcheck.steps"}), "incorrect overlay")
     visual = overlay == "visual" or recipe.name in {'scenery.steps', 'palette.steps', 'orchard.steps', 'grove.steps', 'dress.steps'}
     crossing = visual or recipe.name in {'crossing.steps', 'crosscheck.steps', 'crossground.steps', 'crossheight.steps'}
     work = root / 'work'
@@ -66,6 +113,9 @@ def main(tag, recipe, overlay=None):
            'first.steps', 'second.steps', 'zone.steps', 'banks.steps', 'claims.steps', 'homes.steps',
            'finalcheck.steps', 'heightcheck.steps')), 'unknown editor recipe')
     check(re.fullmatch('[a-zA-Z0-9_-]+', tag), 'bad run name')
+    # Two workers may run; two jobs may never use the same writable tree.
+    prefix_lock = os.open(work, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+    fcntl.flock(prefix_lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
     run = work / 'runs' / tag
     check(run.resolve() == run and not run.exists(), 'need fresh run directory')
     run.mkdir(mode=0o700, parents=True)
@@ -81,6 +131,9 @@ def main(tag, recipe, overlay=None):
         check(src.resolve() == src, 'unsafe bind')
         src.mkdir(exist_ok=True)
         args.extend(['--bind' if d in ('home','prefix','game') else '--ro-bind', str(src), '/'+d])
+    data = work/'game/Data'
+    check(data.resolve() == data and data.is_dir(), 'need private game data')
+    args.extend(['--ro-bind', str(data), '/game/Data'])
     maps = work/'prefix/pfx/drive_c/users/steamuser/Documents/Petroglyph/TheGreatWar/Custom_Maps'
     check(maps.resolve() == maps, 'unsafe Documents')
     if visual:
@@ -141,13 +194,13 @@ def main(tag, recipe, overlay=None):
     args.extend(['--ro-bind', str(sensor.resolve(strict=True)), '/temp',
                  '--ro-bind', str(root/'tools/editor/watch.py'), '/watch.py',
                  '--chdir', '/game', '/usr/bin/python3', '-I', '/watch.py'])
-    idle()
+    idle(slot)
     inkling(user=True)
     inkling()
-    idle()
-    locked()
+    idle(slot)
+    check(locked() == slot, 'lost slot')
     # Timeout inside PID namespace: PID 1 exits with driver; kernel reaps
-    # namespace children before the outer bwrap (and then flock) returns.
+    # namespace children before the outer bwrap (and then editor-lock) returns.
     with (run/'console').open('w') as out:
         raise SystemExit(sp.run(args, stdin=sp.DEVNULL, stdout=out, stderr=sp.STDOUT).returncode)
 

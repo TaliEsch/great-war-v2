@@ -23,7 +23,7 @@ def monitor(path, pause=time.sleep, stop=os._exit):
             pause(.5)
             read(path, 85000)
     finally:
-        # Exit the driver itself. Keep bwrap and the parent flock alive until
+        # Exit the driver itself. Keep bwrap and editor-lock alive until
         # the PID namespace has been torn down, including all Wine children.
         stop(75)
 
