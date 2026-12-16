@@ -56,3 +56,4 @@ status=0
 python3 -B -m unittest discover -s tools/twwf/tests -t .
 python3 -EB tools/test-smoke-guard.py
 "$v/usr/bin/lua5.1" tools/lua/front_memory.lua
+"$v/usr/bin/lua5.1" tools/lua/crises.lua
