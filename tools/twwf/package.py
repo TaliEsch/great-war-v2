@@ -303,6 +303,9 @@ def safe_names(files):
 
 LUA = 'Data/luaversions/current/lua/'
 MEMORY_XML = {'Instances':'V2_Memory.xml', 'GameConstants':'V2_Campaigns.xml'}
+MEMORY_MODULES = ('Config','Log','Util','Hooks','Store','Core','Mechanics/front_memory','Mechanics/front_memoryData')
+MEMORY_INPUTS = frozenset({META, CSV, LUA+'MapScripts/V2_Campaign.lua', *(LUA+'V2/'+m+'.lua' for m in MEMORY_MODULES),
+                           *('Data/XML/'+n for n in MEMORY_XML.values())})
 MEMORY_TEXT = {
     'TEXT_V2_MEMORY':'V2 | Verdun reports',
     'TEXT_V2_MEMORY_DESC':'Observer only. Allies, 1916. Watch for reports after a battle on the Verdun front.',
@@ -344,10 +347,7 @@ def memory_text(receipt):
 
 def memory_observer(rev, tile, *, receipt=False):
     """Assemble one private campaign variant. No flag or command to enable native writes."""
-    modules = ('Config','Log','Util','Hooks','Store','Core','Mechanics/front_memory','Mechanics/front_memoryData')
-    names = {META, CSV, LUA+'MapScripts/V2_Campaign.lua', *(LUA+'V2/'+m+'.lua' for m in modules),
-             *('Data/XML/'+n for n in MEMORY_XML.values())}
-    files = {name[4:]:data for name,data in snapshot(rev, {'mod/'+n for n in names}).items()}
+    files = {name[4:]:data for name,data in snapshot(rev, {'mod/'+n for n in MEMORY_INPUTS}).items()}
     config = LUA+'V2/Config.lua'
     require(files[config].count(b'enabled=false, effects=false') == 1)
     files[config] = files[config].replace(b'enabled=false', b'enabled=true', 1)
@@ -365,7 +365,7 @@ def memory_observer(rev, tile, *, receipt=False):
     for kind,name in MEMORY_XML.items():
         link = ET.SubElement(links,'Additional'+kind+'XMLFiles')
         ET.SubElement(link,'Entry').text = name
-    for name,doc in ((META,meta),('Data/XML/ModConfig.xml',root)):
+    for name,doc in ((META,meta),(CONFIG,root)):
         files[name] = xml_bytes(doc)
     header = rows(files)[0]
     require(len(header)==23 and header[3]=='ENGLISH')
@@ -376,6 +376,7 @@ def memory_observer(rev, tile, *, receipt=False):
 
 def verify_memory(files, *, receipt=False):
     """Require exactly the campaign registrations, without regional effects or avatar patches."""
+    require(files.keys()==MEMORY_INPUTS | {CONFIG,'TheGreatWar_Mod.jpg'})
     cfg = files[LUA+'V2/Config.lua']
     require(cfg.count(b'enabled=true, effects=false')==1)
     require(cfg.count(b'receipt=')==1 and (b'receipt=true' if receipt else b'receipt=false') in cfg)
@@ -384,25 +385,21 @@ def verify_memory(files, *, receipt=False):
     for name,text in files.items():
         if name.endswith('.lua'):
             require(b'PGServer' not in text and b'Strategic_Region_Effect' not in text)
-    config = 'Data/XML/ModConfig.xml'
-    require({key for key in files if key.lower().endswith('.xml')} ==
-            {META,config,*('Data/XML/'+n for n in MEMORY_XML.values())})
-    settings = ET.fromstring(files[config])
-    require(settings.tag=='ModConfigs' and len(settings)==1 and settings[0].tag=='ModConfig'
-            and len(settings[0])==len(MEMORY_XML))
-    for link,(kind,name) in zip(settings[0],MEMORY_XML.items(),strict=True):
-        require(link.tag=='Additional'+kind+'XMLFiles' and len(link)==1 and link[0].tag=='Entry'
-                and link[0].text==name and not len(link[0]))
-    maps = ET.fromstring(files['Data/XML/V2_Memory.xml'])
-    require(len(maps)==1 and maps[0].get('Variant')=='CAMPAIGN_STRATEGIC_ALLIES_01'
-            and maps[0].get('Name')=='V2_MEMORY_1916'
-            and maps[0].findtext('LuaMapScriptName')==r'lua\MapScripts\V2_Campaign.lua')
-    constants = ET.fromstring(files['Data/XML/V2_Campaigns.xml'])
-    require(constants.tag=='GameConstants' and len(constants)==1 and constants[0].tag=='GameConstantsClass'
-            and len(constants[0])==1 and constants[0][0].tag=='ModCampaigns')
-    entries = constants[0][0]
-    require(entries.get('append')=='' and len(entries)==1 and entries[0].findtext('Faction')=='Faction1_Strategic'
-            and [e.text for e in entries[0].findall('StrategicMapList/Entry')]==[maps[0].get('Name')]*2)
-    require(all('Modify' not in e.attrib for doc in (maps,constants) for e in doc.iter()))
-    require({e.text for e in maps.iter() if e.tag.endswith('TextID')}==set(MEMORY_TEXT))
+    # Pin the entire registration trees. A second script, victory override or map list
+    # beside a valid first child can pass selective findtext() checks.
+    links = ('<ModConfigs><ModConfig><AdditionalInstancesXMLFiles><Entry>V2_Memory.xml</Entry>'
+             '</AdditionalInstancesXMLFiles><AdditionalGameConstantsXMLFiles><Entry>V2_Campaigns.xml</Entry>'
+             '</AdditionalGameConstantsXMLFiles></ModConfig></ModConfigs>')
+    instance = ('<Instances><Instance Name="V2_MEMORY_1916" Variant="CAMPAIGN_STRATEGIC_ALLIES_01">'
+                '<LocationNameTextID>TEXT_V2_MEMORY</LocationNameTextID>'
+                '<LocationDescriptionTextID network="client">TEXT_V2_MEMORY_DESC</LocationDescriptionTextID>'
+                '<BattleLoadStrategicTitleTextID network="client">TEXT_V2_MEMORY</BattleLoadStrategicTitleTextID>'
+                '<BattleLoadStrategicDescriptionTextID network="client">TEXT_V2_MEMORY_DESC</BattleLoadStrategicDescriptionTextID>'
+                r'<LuaMapScriptName>lua\MapScripts\V2_Campaign.lua</LuaMapScriptName></Instance></Instances>')
+    selection = ('<GameConstants><GameConstantsClass><ModCampaigns append=""><Entry>'
+                 '<Faction>Faction1_Strategic</Faction><StrategicMapList>'
+                 '<Entry>V2_MEMORY_1916</Entry><Entry>V2_MEMORY_1916</Entry>'
+                 '</StrategicMapList></Entry></ModCampaigns></GameConstantsClass></GameConstants>')
+    for key,xml in ((CONFIG,links),('Data/XML/V2_Memory.xml',instance),('Data/XML/V2_Campaigns.xml',selection)):
+        require(ET.canonicalize(files[key],strip_text=True)==ET.canonicalize(xml))
     require(rows(files)[1:]==[[key,'','']+[text]*20 for key,text in memory_text(receipt).items()])

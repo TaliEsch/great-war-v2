@@ -9,7 +9,7 @@
 - `sim.probe(model, case, radius)` scores paired routes for a `Scenario`; the model supplies the solver.
 - `package.archive_check(files, out, basename, validate)` seals a private ZIP and returns a relative path and digest.
 - `package.supply_daily(rev,first,second,tile,description)` sets one order size; `verify_supply` checks that delta.
-- `package.memory_observer(rev,tile,receipt=False)` excludes supply-order and regional effect XML.
+- `package.memory_observer(rev,tile,receipt=False)` uses a fixed file list; `verify_memory` checks the full campaign registrations.
   `python3 -B -m tools.observer --receipt` opts into one diagnostic dialog, never region writes.
 - `package.rebuild_fragment(rev)` returns offline XML roots by registration kind. Never installed.
 - `game.install(pin)` checks that ZIP and returns a new, uninitialized scratch prefix. See `tools/daily.py`.
