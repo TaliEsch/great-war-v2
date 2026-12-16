@@ -27,6 +27,8 @@
 
 - [Research investment](docs/designs/research.md): owner chose option 1, common integer RP rescaling (measure around ×4). Frontline upkeep admitted after depot cut; labs wait for the next vacancy. Audit AI first; check all five as one economy. Do not replace the binding scale decision with fractional output or an unscaled +1. Supply fee optional; no balance or release claim.
 
+- **Queued AI, not a third slot:** [owner sequence and sources](docs/research/ai-opponent.md). Baseline first, including the mirrored over-commitment case. Whole-front defend/counter-stroke/retake choices, then coordinated assaults, campaign decisions and finally fair difficulty. Record choice frequencies separately from executed responses. No W29 dispatch.
+
 ## Open risks
 - **Play-testing (owner, 16 Dec 10:15, supersedes earlier operator/isolation notes)**: play-tests run in a play-test worker (`workers/P<n>.md` + twwf-start-worker.sh), never in the lead chat. The worker uses `../real-game-run --mod <tagged ZIP> [minutes]`, `../game-shot`, `../game-click`, `../game-key` (see AGENTS). real-game-run handles locking, the 92°C cutoff and cleanup. Steam offline; stop on auth prompts. The lead judges the evidence.
 - Cross-battle signals give counts, not coordinates/final owner. No campaign verification possible on skirmishes alone. Workshop refresh HTTP 429; previous public-page audit in docs/01-modding-map.md. Never subscribe or publish.
