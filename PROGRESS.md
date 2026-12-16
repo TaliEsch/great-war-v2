@@ -9,7 +9,7 @@
 | Regional memory: shelled ground, trenches, strongpoints | MUST | Partial on master: Verdun observer + [optional diagnostic dialog](docs/OBSERVER.md), no live effect | No | No |
 | Campaign battle variety: raids, holds, breakthroughs, sieges | MUST | No; two skirmish experiments only | No | No |
 | Home-front choices and delayed consequences | MUST | Partial: [1916 ballot → relief](docs/designs/crises.md), offline rule only; no delivery | No | No |
-| Multi-turn offensive preparation | MUST | No | No | No |
+| Multi-turn offensive preparation | MUST | Partial: [Verdun commitment](docs/designs/preparation.md), offline only; no live payment or benefit | No | No |
 | Seasons and mud | SHOULD | No V2 change | No | No |
 | AI reserves, counters, repeat-failure restraint | SHOULD | No V2 change | No | No |
 | Rail logistics | SHOULD | No | No | No |
@@ -24,6 +24,11 @@
 | Champagne AI | Deferred | No active change | No | No |
 
 **Trial 22 Dec 2026 evening · freeze 29 Dec evening · integration, play tests, fixes and guide 30–31 Dec · final 1 Jan 2027.** Keep all eight and the maps in scope. Both handoffs exclude unverified features. A skirmish does not verify a campaign feature. Play-tests run in play-test workers via `../real-game-run` (AGENTS, owner 16 Dec). At risk: precise physical damage replay, permanent point control and the cross-battle state bridge. No full railway simulator or per-unit XP system forecast.
+
+## 16 Dec 11:08 UTC · offline preparation and Bourlon review
+
+- #16 merged `42c32fc`, W27 retired, scratch `work/W27-f2c318c`. The stock attack fee has no confirmed order-specific hook. Hold payments. No gameplay credit.
+- #18 `4fafd33` vs `42c32fc`: lead reviewed all six fixes, including the second-strip projection, bounded shared step lookup, quarantine and copy tests. `tools/check` both trees (`68c2fc4` comparison only), `work/w26-final.plWmPKb2`: 11 folders, 193 files, 140 Python, 15,527 → 15,919 lines, zero duplicate blocks, 16 Lua, 49 → 57 shared, four smoke, three replays. No further editor work before the trial.
 
 ## 16 Dec 10:59 UTC · receipt prepared, deployment and movement reviews
 
