@@ -1,0 +1,112 @@
+#!/bin/bash
+# Offline injection checks from the repo root with the same TWWF_CHECK_ENV.
+set -euo pipefail
+umask 077
+unset CDPATH
+here=$PWD
+scratch=$(mktemp -d /tmp/twwf-clone-controls.XXXXXXXX)
+trap 'rm -rf -- "$scratch"' EXIT
+# A private index, never the caller's. Don't inherit paths to the real checkout.
+unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_COMMON_DIR
+export HOME=$scratch GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null
+cd "$scratch"
+git init -q --template=
+mkdir -p tools/lint .hidden work
+cp "$here"/tools/lint/{check-clones,jscpd.py,jscpd.sha256} tools/lint/
+printf 'not valid Python!\n' > work/private.py
+printf '{"ignore":["**/*"]}\n' > .jscpd.json
+printf '[tool.vulture]\nignore_names=["*"]\n' > pyproject.toml
+printf 'print(0)\n' > game-fixture
+printf 'print(1)\n' > real-game-mod
+printf 'print(2)\n' > example.lua
+printf '<root/>\n' > example.xml
+git add -f -- tools/lint work/private.py game-fixture real-game-mod example.*
+
+expect() {
+    local status=0
+    tools/lint/check-clones >log 2>&1 || status=$?
+    if [[ $status != "$1" ]] || ! grep -F -- "$2" log; then
+        cat log >&2
+        exit 1
+    fi
+}
+
+expect 0 'jscpd: 0 clones'
+for path in game-fixture real-game-mod; do
+    printf 'def orphan_control():\n    return 4\n' > "$path"
+    expect 1 "$path:1: unused function"
+    printf 'print(3)\n' > "$path"
+done
+for suffix in py lua xml; do
+    file=".hidden/injected pair.$suffix"
+    for i in {1..12}; do
+        if [[ $suffix == xml ]]; then
+            echo "<entry value=\"$i\">text</entry>"
+        else
+            echo "print($i * ($i + $i) - $i)"
+        fi
+    done > "$file"
+    cp "$file" "match.$suffix"
+    git add -f -- "$file" "match.$suffix"
+    expect 1 'jscpd: 1 clones'
+    grep -F "$file:" log | grep -F "match.$suffix:"
+    if [[ $suffix == py ]]; then
+        cp "$file" game-fixture
+        cp "$file" real-game-mod
+        : > "$file"
+        : > match.py
+        expect 1 'jscpd: 1 clones'
+        grep -F 'game-fixture:' log | grep -F 'real-game-mod:'
+        cp real-game-mod example.lua
+        : > real-game-mod
+        expect 1 'jscpd: 1 clones'
+        grep -F 'game-fixture:' log | grep -F 'example.lua:'
+        : > game-fixture
+        : > example.lua
+    fi
+    : > "$file"
+    : > "match.$suffix"
+done
+printf 'print(0) # %s\n' NoQa > game-fixture
+expect 1 'forbidden diagnostic suppression'
+printf 'def\n' > game-fixture
+expect 1 'invalid syntax'
+printf 'print(0)\n' > game-fixture
+printf '<!-- %s:%s -->\n' jscpd ignore-start > example.xml
+expect 1 'forbidden diagnostic suppression'
+printf '<root/>\n' > example.xml
+for tool in ruff flake8; do
+    printf '# %s: %s\n' "$tool" NoQa > game-fixture
+    expect 1 'forbidden diagnostic suppression'
+done
+
+# A clone past line 1000, with different whitespace and interspersed comments.
+for i in {1..1100}; do
+    echo "# header $i"
+done > game-fixture
+for i in {1..14}; do
+    echo "print($i * ($i + $i) - $i)" >> game-fixture
+    printf '# note %s\nprint( %s*(%s+%s)-%s )\n' "$i" "$i" "$i" "$i" "$i" >> real-game-mod
+done
+expect 1 'jscpd: 1 clones'
+grep -F 'game-fixture:1101-' log | grep -F 'real-game-mod:'
+rm game-fixture
+ln -s work/private.py game-fixture
+expect 1 'refusing symlinked source'
+rm game-fixture
+printf 'print(1)\n' > game-fixture
+
+blob=$(git hash-object -w game-fixture)
+printf '100644 %s 2\tconflict.py\n' "$blob" | git update-index --index-info
+expect 1 'Unresolved merge'
+
+# Never alter installed tools; only the deliberately broken private copies.
+mkdir -p bad-env/clones
+cp -- "$TWWF_CHECK_ENV/clones/"{vulture.whl,jscpd} bad-env/clones/
+export TWWF_CHECK_ENV=$scratch/bad-env
+mv bad-env/clones/jscpd original
+printf 'tampered' > bad-env/clones/jscpd
+expect 1 'jscpd: FAILED'
+mv original bad-env/clones/jscpd
+rm bad-env/clones/vulture.whl
+expect 1 'vulture.whl: FAILED'
