@@ -1,0 +1,15 @@
+# P8 · private Verdun receipt build, not daily · 16 Dec 2026 UTC · [brief](P8.md)
+- 15:31:33 · one offline `real-game-run --mod V2-receipt-d3a733479fba.zip 30`; brief SHA-256, revision and all 17 internal digests matched. Private `../play-evidence/P8/` PNG stems (`-full` originals), `times`, `runner.log`.
+- J01a 15:31:52 full-screen photosensitivity warning with corner notification → J01b 15:32:01 IWM credit (+28 s from launch) → J01c 15:32:34 intro movie. No input.
+- J01d–g BUILD 822194 → Mod Manager (all off) → enabled only V2 Verdun Receipt, Campaign (ZIP metadata 0.2) → Confirm → Yes. Restart click helper 15:34:55.500–15:34:55.758.
+- J01h logos 15:35:14.962 (+19.2 s from helper return) → J01i intro title 15:35:21.954 (+26.2 s). Game visibly foreground at samples, no nonresponse prompt seen; no splash/intro input or Space in either phase.
+- J01j–m 15:37:37 menu → 15:37:47 J01k only V2 Verdun Receipt yellow Loaded (+172 s) → Campaign. J02a–d Mod Campaign → Allies, Trainee, “Allies, 1916. One test dialog after qualifying losses. No gameplay effects.” → May 1916 V2 | VERDUN RECEIPT loading at 15:39:02.
+- J03a–g load → intro → 15:42:09 Campaign: 1916 → New Research Grants → May 1916 Allied map, 6,000 Gold / 2,000 Supply, Belgian Liberation and Demoralize Them! listed.
+- J04a–d 15:43 selected French Verdun. Right-click (1102,418) below German Thionville label opened **Verdun → Metz** preview; alerted lead. No battle committed there.
+- J04e–i 15:44:46 Cancel → Verdun still selected → 15:44:56 one corrected right-click on Thionville name (1098,369). Green arrow but no pending panel at +32 s; no retry. No J05–07 manual battle, losses or return; lock vs UI targeting unresolved.
+- J08a–g acknowledged both objectives → End Turn once 15:47:16 with no committed orders or purchases. J08h–q German turn, Enemy Spy! Noyon, 5 turns, SUCCESS! Counter Intelligence underway.
+- J08q→r 15:50:08.512 clicked the report’s orange check once (988,360) per lead; 15:50:11.501 June 1916 map. No intervening AI battle, loss report or warning observed.
+- J09a–c June income +1,500 Gold, +2 research → Spies Everywhere −5 National Will → 7,500 / 2,000; 575:580. J10a Verdun still French, Thionville and Metz German. Two unread alerts left unopened.
+- **Empty-turn negative control only.** No V2 field report seen; no qualifying destruction observed. Battle, receipt delivery and persistence remain untested. Resolve the target selection before another authorized trial.
+- J10b–e Quit without saving 15:51:45 → main menu → Exit to Desktop 15:52:13. Temporary previews removed; 59 private frame pairs.
+- 15:53:31.473 runner returned: `game ended: closed`, `removed: V2`. No restart marker in runner output; the restart sequence above is visual evidence.
