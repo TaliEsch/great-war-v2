@@ -28,6 +28,11 @@
 
 **Trial 22 Dec 2026 evening · freeze 29 Dec evening · integration, play tests, fixes and guide 30–31 Dec · final 1 Jan 2027.** Keep all eight and the maps in scope. Both handoffs exclude unverified features. A skirmish does not verify a campaign feature. Play-tests run in play-test workers via `../real-game-run` (AGENTS, owner 16 Dec). At risk: precise physical damage replay, permanent point control and the cross-battle state bridge. No full railway simulator or per-unit XP system forecast.
 
+## 16 Dec 12:57 UTC · comparison stopped before menu
+
+- P5 #25 merged `48c13b5`, worker retired. P6 reached only the photosensitivity screen. Lead checked all six private G01a–f frames were identical through 12:56:16; no input, menu, version, control quote or settlement. No explanation inferred. Await runner cleanup. No third Supply package; retain only the 0.8 transaction claim.
+- Next priority: front memory. [P2](workers/P2.md) is the separate schema 3 receipt kit; requested clearance via wa. Neither P6 cleanup nor explicit clearance can be assumed.
+
 ## 16 Dec 12:53 UTC · comparison underway
 
 - P5 chose campaign Quit without saving. The runner reported time limit and V2 removal at 12:51:03; not a normal application exit. P6 dispatched after that receipt. Same side and displayed difficulty, no order on a different offer, no repeat.

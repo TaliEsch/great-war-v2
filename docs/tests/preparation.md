@@ -18,7 +18,11 @@ The worker stopped before ordering under the original quote rule. At 12:45 UTC t
 
 **Verified for one Allied Soldier transaction, May 1916.** Lead inspected the original game frames and close crops in `../play-evidence/P5/`. F04b repeats the 1,000 Gold coins-to-crates offer. P5 reports a single click at 12:46:26 UTC. F05a is **after** that click: the tooltip reads 400 National Supply (5), 1,000, with 6,000 Gold and 2,000 Supply still showing beneath. F05b reads 400 National Supply (4), 1,000, with 5,000 Gold and 2,400 Supply. The tooltip describes a five-conversion limit. No intervening spending, income, objective reward or month change observed.
 
-F06b shows the menu closed; F07a shows it reopened with the same price but a tooltip over Gold. F07b shows it closed again, clear **5,000 Gold / 2,400 Supply**, still May 1916. Net −1,000 Gold, +400 Supply (0.4 per Gold), one fewer displayed conversion. The yield matches the post-click tooltip. Not a pre-click yield check, proof of enforced cap, AI behaviour, balance, or a measured change against the control. [P6](../../workers/P6.md) compares the same start without the override.
+F06b shows the menu closed; F07a shows it reopened with the same price but a tooltip over Gold. F07b shows it closed again, clear **5,000 Gold / 2,400 Supply**, still May 1916. Net −1,000 Gold, +400 Supply (0.4 per Gold), one fewer displayed conversion. The yield matches the post-click tooltip. Not a pre-click yield check, proof of enforced cap, AI behaviour, balance, or a measured change against the control. [P6](../../workers/P6.md) was assigned the same start without the override.
+
+### P6 · no matched result
+
+Lead checked private `../play-evidence/P6/G01a.png` through `G01f.png`. The six frames were identical over 12:53:15–12:56:16 UTC: photosensitivity warning only. Worker stopped without input. Neither the menu nor the version appeared. No observed control price, conversion or cap. P5 establishes what happened in 0.8, not the difference from stock. No further package for this comparison.
 
 ### Interactions that can invalidate the comparison
 
