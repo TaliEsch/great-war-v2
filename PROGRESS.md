@@ -9,7 +9,7 @@
 | Feature | Idea / priority | Built | In-game verified | In today's build |
 |---|---|---|---|---|
 | Regional memory: shelled ground, trenches, strongpoints | MUST | Partial on master: Verdun observer + [optional diagnostic dialog](docs/OBSERVER.md), no live effect | No | No |
-| Campaign battle variety: raids, holds, breakthroughs, sieges | MUST | [Offline hold](docs/tests/orders.md) on master; independent design review outstanding, no campaign binding | No | No |
+| Campaign battle variety: raids, holds, breakthroughs, sieges | MUST | [Offline hold](docs/tests/orders.md) on master; [Stage 5: revise](docs/egm/goldfish/orders/zoom_out_report.md), no campaign binding | No | No |
 | Home-front choices and delayed consequences | MUST | Partial: [1916 ballot → relief](docs/designs/crises.md), offline rule only; no delivery | No | No |
 | Multi-turn offensive preparation | MUST | Partial: [Verdun commitment](docs/designs/preparation.md) offline; 0.7 depot cut after P3/P4 | No | No |
 | Seasons and mud | SHOULD | No V2 change | No | No |
@@ -27,6 +27,11 @@
 | Champagne AI | Deferred | No active change | No | No |
 
 **Trial 22 Dec 2026 evening · freeze 29 Dec evening · integration, play tests, fixes and guide 30–31 Dec · final 1 Jan 2027.** Keep all eight and the maps in scope. Both handoffs exclude unverified features. A skirmish does not verify a campaign feature. Play-tests run in play-test workers via `../real-game-run` (AGENTS, owner 16 Dec). At risk: precise physical damage replay, permanent point control and the cross-battle state bridge. No full railway simulator or per-unit XP system forecast.
+
+## 16 Dec 14:17 UTC · separate decision and integration evidence
+
+- [Both independent orders reviews](docs/egm/goldfish/orders/zoom_out_report.md) preserved verbatim `b067182`. Test voluntary play separately from automation; hold the target fixed, vary the competing need, include a legal but pointless alternative. No approval to implement. Stage 6 requested via Claude; target still frozen at `efc006e`.
+- #30 `cde6d24` vs `b067182`: inspected shared selection, full registration validation, tests and contracts. Removed partial XML checks, no new tool or runtime module. Lead `tools/check` both sides (`work/p2-schema.970JQuJ8`): 11 tools folders / 194 files, 140 Python / 16,120 → 16,145 lines, both full duplicate reports zero, 18 mod Lua, 64 → 66 shared tests, 4 smoke, 4 replays. Both modes extracted offline. All 15 `V2/` files byte-identical between receipt preview and authorized P2; only guide, revision and checksums differ. No new launch authorized.
 
 ## 16 Dec 14:12 UTC · one diagnostic build cleared
 
