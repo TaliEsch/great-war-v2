@@ -18,7 +18,9 @@
 - `stock added/success/expired/failed` are diagnostic only, never receipts or reducer inputs.
   No generic completion hook, choice index, guessed side, event start or reward. All nine
   subscriptions are required on a new game; registration failure disables the observer.
-- Only new games register signals. Schema 2 assumes nine restored subscriptions; reject v1.
+- Only new games register signals. Schema 3 rejects older roots.
+- Invalid, unreadable or out-of-round ownership signals disable ownership subscribers for
+  this campaign. Other slots and active cleanup survive. No invented round or owner.
 - Dispatch is ordered; a reducer exception disables its slot. An invalid load disables V2.
 - Core routes by intent kind. Only `region` is supported, on contiguous round advances.
 - Cleanup precedes new requests. A write-enabled store requires a function adapter.

@@ -273,7 +273,9 @@ do
     advance()
     assert(#restored_calls==0 and lines[#lines]==log[#log])
     -- A persisted pre-trace VM still has the five original subscriptions.
-    assert(saved.state.version==2)
+    assert(saved.state.version==3)
+    saved.state.version=2
+    vm{restore=saved,reject_legacy=true}
     saved.state.version=1
     for kind in pairs(stock_signals) do saved.names[kind]=nil end
     vm{restore=saved,reject_legacy=true}
@@ -309,9 +311,8 @@ do
     e.V2_Signal({},nil)
     e.V2_Signal({}, {kind='bad raw text'})
     send('round',{Round=99})
-    send('ownership',{RegionID=-1})
     send('destroyed',report('bad raw text',b,2))
-    for i,kind in ipairs({'unknown','unknown','round','ownership','destroyed'}) do
+    for i,kind in ipairs({'unknown','unknown','round','destroyed'}) do
         assert(log[n+i]=='fixture ignored '..kind..' r=4')
     end
     assert(e.V2_State.round==4 and not next(e.V2_State.slots.front_memory.data))
@@ -332,6 +333,54 @@ do
     send('destroyed',report(a,b,2))
     advance()
     assert(#calls==0 and not next(e.V2_State.active))
+end
+-- A native ownership report can arrive while the getter has changed but the
+-- ordered round callback has not. Never let an older candidate slip through.
+for _,case in ipairs({'ahead','behind','throw','invalid','missing','bad_id','no_data'}) do
+    local e,send,tick,reload,calls,log=vm{receipt=true}
+    local getter=e.PGGame.Get_Campaign_Game_Round
+    local function read()
+        if case=='ahead' then return 5 end
+        if case=='behind' then return 3 end
+        if case=='throw' then error('private exception') end
+        if case=='invalid' then return 'private value' end
+        if case=='missing' then return nil end
+        return getter()
+    end
+    send('destroyed',report(a,c,2))
+    e.PGGame.Get_Campaign_Game_Round=read
+    local change={RegionID=case=='bad_id' and -1 or 32}
+    if case=='no_data' then change=nil end
+    local n=#log
+    send('ownership',change)
+    send('ownership',change)
+    assert(#log==n+3 and log[n+1]=='V2 memory disabled front_memory confirmed=false')
+    local r=({ahead='5',behind='3',bad_id='4',no_data='4'})[case] or '-'
+    assert(log[n+2]=='V2 memory ignored ownership r='..r and log[n+3]==log[n+2])
+    assert(e.V2_State.round==4 and e.V2_State.slots.front_memory.disabled)
+    e.PGGame.Get_Campaign_Game_Round=getter
+    reload()
+    tick()
+    send('destroyed',report(a,c,2))
+    tick()
+    assert(#calls==0 and e.V2_State.receipt_attempted==false and e.V2_State.slots.front_memory.disabled)
+    send('added',{EventObjectType='EVENT_TEST',StartingTurn=6,CompletionContext='None'})
+    assert(log[#log]=='V2 memory stock added r=6 EVENT_TEST start=6 context=NONE')
+end
+do
+    local e,send,tick,reload,calls=vm{writes=true}
+    send('destroyed',report(a,b,2))
+    tick()
+    local rt=e.V2_Runtime
+    -- An unrelated slot that does not subscribe to ownership must survive.
+    rt.modules[2]={rule={id='other',events={}}}
+    e.V2_State.slots.other={data={}}
+    send('ownership',{})
+    assert(e.V2_State.slots.front_memory.disabled and not e.V2_State.slots.other.disabled)
+    rt.modules[2],e.V2_State.slots.other=nil,nil
+    reload()
+    tick()
+    assert(#calls==2 and calls[1]=='add:'..b and calls[2]=='remove:'..b and not next(e.V2_State.active))
 end
 -- Transfer only plain state and subscription names into independent, newly loaded VMs.
 -- No native serialization or restored stock state is simulated here.

@@ -46,6 +46,22 @@ function core.operations.region(runtime,root,item,intent,used,event,previous)
     runtime.log.result(runtime.config,'add',region,record.confirmed)
 end
 
+function core.disable(runtime,root,id)
+    local slot = root.slots[id]
+    if not slot.disabled then
+        slot.disabled,slot.data = true,{}
+        runtime.log.result(runtime.config,'disabled',id,false)
+    end
+end
+
+-- Ownership has no round in the native payload. If its boundary is ambiguous,
+-- never advance early, assign it to a guessed turn, or keep continuity claims.
+function core.ownership_gap(runtime,root)
+    for _,item in ipairs(runtime.modules) do
+        if item.rule.events.ownership then runtime.core.disable(runtime,root,item.rule.id) end
+    end
+end
+
 function core.dispatch(runtime,root,event)
     local advance = event.kind=='round'
     if advance then
@@ -68,8 +84,7 @@ function core.dispatch(runtime,root,event)
                 return clean, copy(requests)
             end)
             if not ok or type(intents)~='table' then
-                slot.disabled,slot.data = true,{}
-                runtime.log.result(runtime.config,'disabled',rule.id,false)
+                runtime.core.disable(runtime,root,rule.id)
             else
                 slot.data = data
                 for _,intent in ipairs(intents) do
