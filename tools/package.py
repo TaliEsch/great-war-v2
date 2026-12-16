@@ -19,7 +19,9 @@ PAYLOAD = {
 
 
 def snapshot(rev):
-    entries = git('ls-tree', '-rz', rev, '--', 'mod', 'INSTALL.md').split(b'\0')[:-1]
+    # The tactical preview must never include unregistered campaign modules or contracts.
+    entries = git('ls-tree', '-rz', rev, '--', 'INSTALL.md',
+                  *sorted('mod/'+name for name in PAYLOAD)).split(b'\0')[:-1]
     expected = {'INSTALL.md', *('mod/' + name for name in PAYLOAD)}
     files = {}
     for entry in entries:

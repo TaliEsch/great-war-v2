@@ -24,3 +24,8 @@ files['mod/Data/luaversions/current/lua/MapScripts/V2_Field.lua'] = {
         'Stop_Timer', 'Create_Timer', 'Start_Timer'
     }
 }
+files['mod/Data/luaversions/current/lua/MapScripts/V2_Campaign.lua'] = {
+    globals = {'Main','TGWStrategicEventManager','V2_StockMain','V2_Initialize','V2_Signal',
+               'V2_State','V2_Runtime','V2_Busy','V2_Apply'},
+    read_globals = {'PG','PGGame','PGServer','Register_Global_Signal','Unregister_Global_Signal'}
+}

@@ -54,3 +54,4 @@ status=0
 "${lint[@]}" --filename "$mechanic" - <<< 'V2_probe = 1' >/dev/null || status=$?
 [[ $status == 1 ]] || { echo 'Sandbox lint failed to reject global write' >&2; exit 1; }
 python3 -B -m unittest discover -s tools/twwf/tests -t .
+"$v/usr/bin/lua5.1" tools/lua/front_memory.lua
