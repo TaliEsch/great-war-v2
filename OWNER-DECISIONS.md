@@ -151,3 +151,10 @@ This clarification supersedes prescriptive readings of the earlier AI examples. 
 - Guard restores saves but retains `Player_settings_*.bin` and `remotecache.vdf`. Next runs report warning, Loaded status and restart separately. Re-enable the correct ZIP in Mod Manager if necessary. Never edit settings files.
 - Up to **10 busy workers**, no total limit; keep 6 GB free admission and a single game. Parallelize offline builds and tests.
 - Revisit frontline upkeep, labs and Supply-priced unlocks during Better AI when AI thresholds can be matched. Test both buyers rather than assume permanent cuts. Two mechanic slots and clocks unchanged.
+
+## Evening 16 Dec 2026 · evidence and recovery
+
+- TEST builds only: give testers concise text of the relevant live state (owners, Supply, Gold, Will, count/age, raw instance, pending orders, turn/date); screenshots back it up. Unknown is not zero. No private files or gameplay bot.
+- Before play, a P worker and separate sceptical evaluator agree a short testable contract. After play the evaluator checks every criterion against original evidence and fails unmet criteria. The lead coordinates, never grades its own testers. Calibrate on P9 and P10. Only evaluators may promote mechanics in `features.json`; derive the PROGRESS count and anti-stall deadline from dated evidence.
+- After 20 consecutive game actions without contract progress, stop, write what failed and one change, then change approach if safe. For code/tools reflect after 8 failed attempts on the same problem; after another 8 hand off with notes to a fresh worker. Never override safety stops. Keep rules short for Claude's sanity audit.
+- Owner-provided references: Anthropic Engineering, *Harness design for long-running apps* and *Effective harnesses for long-running agents*; TITAN [2509.22170](https://arxiv.org/abs/2509.22170) (owner cites 95% → 72% without state abstraction and 20 actions); Osmani, *Code Agent Orchestra* (eight iterations, about 3% decline with agent-authored instructions). These are practices to test here, not local measurements.

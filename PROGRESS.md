@@ -58,6 +58,10 @@
 
 **Throughout:** tag, stage and launch the integrated daily. On 22 Dec give the owner a verified-only progress build unless cancelled, with unverified work listed separately. After feedback, correct failures before broadening scope. A new test or a cut is not ledger growth; record a missed checkpoint rather than relabel work.
 
+## 16 Dec 19:16 UTC · closeout and integration
+
+- P11 runner reports removal 19:14:55; no play. #45 `842e3ed` report only, `tools/check` `a2dbacf` vs `2f4e009` unchanged (`work/return-gate.2Cv4v8gC`). #44 merged `a2dbacf`; #43 `0f74c9a` proposed `ded686f` resolves contract overlap and supplies `package.front_stock`: 12 folders, 199→202 files, 143→144 Python / 16,737→16,887 lines, 21→22 Lua, 76→79 shared + four smoke, full duplicate reports zero (`work/return-gate.1njV4h1H`).
+
 ## 16 Dec 19:13 UTC · return tooling
 
 - Lead diff and `tools/check` (`work/return-gate.JEQ7cfQV`): `8e20782` → #44 `3125bf4` proposed `5599266`, #43 `c1c3080` proposed `9793401`: 12 folders, 196→199 files each, Python 140/16,199 → 143/16,737 and 141/16,349 respectively, Lua 21→21/22, shared tests 67→76/70, four smoke, zero duplicates throughout. Shared validators replace legacy imports; #44's forward `package.front_stock` reference is confirmed at #43 `c1c3080`, recheck after integration. No game credit.

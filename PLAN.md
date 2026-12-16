@@ -44,7 +44,7 @@ Revisit all three previous cuts below when AI thresholds can be matched, one at 
 
 - At least through mid-January 2027, then until the owner is completely satisfied. No freeze or final deadline. Use the time for verification, balance and regressions, not more simultaneous features.
 - [Live ledger](PROGRESS.md): two mechanics maximum including implementation and play-test. Reach real play within 48 hours of starting implementation or shrink/cut. Independently verified mechanic count must grow at least every 48 hours. No clock reset for a different method. Record missed gates and one-line cut reasons. The [roadmap](PROGRESS.md#roadmap--order-not-deadlines) is an order, not dates.
-- One integrated tagged master build daily; stage and launch via the [approved workflow](ARCHITECTURE.md#build-and-play-boundary). **22 December evening** is a verified-only owner trial unless cancelled. Keep unverified content out, not just labelled. Private offline single-player only; no publishing. The lead manages workers and judges evidence, Claude audits safety, Gemini reviews exact PR tips. No self-certification.
+- One integrated tagged master build daily; stage and launch via the [approved workflow](ARCHITECTURE.md#build-and-play-boundary). **22 December evening** is a verified-only owner trial unless cancelled. Keep unverified content out, not just labelled. Private offline single-player only; no publishing. The lead manages workers; a separate evaluator grades evidence, Claude audits safety, Gemini reviews exact PR tips. No self-certification.
 
 ## Runner ownership
 
@@ -57,3 +57,7 @@ Revisit all three previous cuts below when AI thresholds can be matched, one at 
 1. [W40](workers/W40.md): offline prediction from native XML, route, date and count; compare independent forecasts against real loads. Never invent pooled map assignments.
 2. Lead: gated private TEST-only battle end with chosen winner, investigate result tiers and turn shortcuts. Keep real settlement and show the actual result. Enforce exclusion in packaging and checks. No test helper in daily, trial or release.
 3. [Runner fixture request and recorded route](docs/tests/fast-return.md): Only the lead-owned runner handles save transfer. Verify import visibility in-game before relying on it. Every stable route step still needs a fresh foreground checkpoint; no battle bot.
+
+## Test evidence boundary
+
+[Owner practice](OWNER-DECISIONS.md#evening-16-dec-2026--evidence-and-recovery): add filtered state rows to TEST builds only, preserving unknowns and independent screenshots. P tester and E evaluator agree criteria before launch; evaluator alone checks original evidence and promotes `features.json`. Calibrate with P9/P10. Derive the PROGRESS count and 48-hour deadline from the ledger. [Reflection and handoff thresholds](AGENTS.md) apply to all workers.
