@@ -1,0 +1,8 @@
+#!/bin/bash
+# W21 offline editor only, within slot claim.
+set -euo pipefail
+umask 077
+cd "$(dirname "$(realpath "$0")")/../.."
+exec systemd-run --user --quiet --scope -p CPUQuota=49% -p CPUQuotaPeriodSec=10ms \
+    uclampset -M 144 -- /home/tali/Tali/AI/GreatWar/editor-lock \
+    python3 -IB tools/east_home/stand.py "$@"

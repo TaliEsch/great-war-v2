@@ -1,0 +1,16 @@
+#!/bin/bash
+# Use from physical W21 checkout. Mirror original scripts only to ignored clone.
+set -euo pipefail
+umask 077
+D=tools/east_home
+h=/home/tali/.local/lib/node_modules/@openchamber/web/build/bin/heavy.cjs
+if [[ $1 == wait ]]; then exec /usr/bin/node "$h" wait "W21 $2"; fi
+ticket=$1; shift
+git check-ignore -q "$D/private/probe"
+[[ -O $D/private && $(realpath "$D/private") == "$PWD/$D/private" && $(stat -c %a "$D/private") == 700 ]]
+mkdir -p "$D/private/$D"
+cp -T --remove-destination "$D/prepare" "$D/private/$D/prepare"
+find "$D" -maxdepth 1 -type f ! -name prepare -exec cp --remove-destination -t "$D/private/$D" {} +
+cd "$D/private"
+git check-ignore -q work/probe
+exec /usr/bin/node "$h" claim "$ticket" -- taskset -c 0 nice -n 19 env LP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 "$@"
