@@ -4,6 +4,7 @@
 - Run `tools/check` at the repository root under a heavy claim. See [setup](../../../ARCHITECTURE.md#check-environment).
 - Focused example: `python3 -B -m unittest tools.twwf.tests.test_thermal` under the same scheduler.
 - `test_thermal.py` exercises admission, monitoring, sparse evidence and lost sensor readings.
+- `test_mutation.py` checks the nightly queue, pauses, cleanup and scope with fakes only; no mutation campaign in CI.
 - `test_isolate.py` checks pinned recipes, mounts, links, admission order and coordinator teardown.
 - `test_editor_imports.py` compares legacy script and module CLIs in fresh Python processes.
 - `test_masks.py` and `test_reopen.py` supply synthetic pixels; `test_sim.py` supplies alternate geometry.

@@ -1,0 +1,26 @@
+[Unit]
+Description=Great War private incremental mutation reports
+
+[Service]
+Type=exec
+WorkingDirectory=%h/.local/lib/twwf-mutation
+ExecStart=%h/.local/lib/twwf-mutation/venv/bin/python -B -E -s -m tools.lint.nightly %h/Tali/AI/GreatWar/twwf-extended
+StateDirectory=twwf-mutation
+StateDirectoryMode=0700
+UMask=0077
+CPUQuota=35%
+Nice=19
+IOSchedulingClass=idle
+Environment=OPENBLAS_NUM_THREADS=1 PATH=/usr/bin
+TimeoutStartSec=infinity
+RuntimeMaxSec=infinity
+TimeoutStopSec=10s
+KillMode=control-group
+Restart=on-failure
+RestartSec=60s
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=read-only
+SystemCallFilter=~@network-io
+SystemCallErrorNumber=EPERM
