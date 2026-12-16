@@ -8,4 +8,4 @@ You are working on a private mod for The Great War: Western Front. Before doing 
 5. `git log --oneline -20`.
 
 Hard limits: never touch the owner's real Steam install, saves, compatdata or userdata; run the game/editor only from the private copy via /home/tali/Tali/AI/GreatWar/editor-lock (--game for real runs); Steam stays offline; never publish; never commit game files, binaries or files over 5 MB; never call the claude CLI.
-Merges: every worker branch gets an independent Gemini review (../reviews/) before merge; resolve high findings or explain why not.
+Branches and review: nobody commits directly to `master`. Workers work on `w/<id>`; the lead works on `lead/<topic>` branches. Every branch needs an independent Gemini review (REVIEW.md; reports in ../reviews/<branch>-<sha>.md) with `VERDICT: APPROVE` for its exact tip commit before it's merged with `git merge --no-ff`. The lead requests a review by replying `[REVIEW REQUEST] <branch>`; Claude runs it. On CHANGES-REQUESTED, fix the high findings and request again. A git hook enforces this.
