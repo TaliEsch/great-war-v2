@@ -7,7 +7,9 @@ import subprocess
 import tempfile
 import unittest
 import zipfile
+from unittest.mock import patch
 
+from tools.twwf import package
 
 COMMAND = Path(__file__).resolve().parents[2] / 'runner/game-fixture'
 NAME = 'DF-1916-05-19-32'
@@ -77,6 +79,25 @@ class GuardedFixture(unittest.TestCase):
     def capture(self):
         self.call('capture', 0)
         self.save.unlink()
+
+    def test_committed_finish_archive_round_trip(self):
+        """Keep the standalone guard in sync with the sealed TEST roster and modes."""
+        revision = package.git('rev-parse', 'HEAD').decode('ascii').strip()
+        with tempfile.TemporaryDirectory(dir=package.ROOT) as tmp:
+            work = Path(tmp).resolve()
+            out = work / 'build'
+            out.mkdir()
+            seen = []
+            with patch.object(package, 'WORK', work):
+                relative, digest = package.finish_archive(
+                    revision, out, winner='attacker', scale=1, validate=seen.append
+                )
+            self.assertEqual(seen, [out / 'V2_TEST'])
+            self.archive = work / relative
+            self.capture()
+            self.assertIn('test_zip_sha256=' + digest, self.meta.read_text().splitlines())
+            self.call('import', 0)
+            self.assertEqual(self.save.read_bytes(), DATA)
 
     def test_round_trip_legacy_receipt_and_manual_preference(self):
         settings = self.user / 'remote/Player_settings_fake.bin'
