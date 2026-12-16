@@ -111,5 +111,20 @@ class Checks(unittest.TestCase):
                 isolate.locked()
 
 
+class DisplayLifetime(unittest.TestCase):
+    def test_process_handles_not_overwritten_by_recipe_arguments(self):
+        import ast
+        from pathlib import Path
+        from collections import Counter
+        code = ast.parse(Path(__file__).with_name('drive.py').read_text())
+        stores = Counter(n.id for n in ast.walk(code) if isinstance(n, ast.Name)
+                         and isinstance(n.ctx, ast.Store))
+        handles = {n.targets[0].id for n in ast.walk(code) if isinstance(n, ast.Assign)
+                   and isinstance(n.value, ast.Call) and ast.unparse(n.value.func) == 'sp.Popen'}
+        self.assertEqual(len(handles), 2)
+        for variable in handles:
+            self.assertEqual(stores[variable], 1, variable)
+
+
 if __name__ == '__main__':
     unittest.main()

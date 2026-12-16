@@ -290,3 +290,7 @@ Owner trial target 21 December evening; deadline 22 December 2026. **Game-verifi
 ### 04:16 GMT · field checks before registration
 
 * [Waist terrain control](docs/tests/wood-deployment.md#16-december-0414--relief-handoff-control): verified all 30 saved elevations including parent marks, and the revised offer against the **dry** reference, not yet the final W19 export. Deployment cards now say that green patches are just paint when no forest effects were exported. No wood registration. The Bellicourt seam probe selected the correct Home region but left its overview unchanged. Trying a larger drag inside the existing Home on the disposable read-only copy.
+
+### 04:23 GMT · common private field builder
+
+* [Bellicourt ordinary stage still byte-identical](docs/tests/wood-deployment.md#16-december-0423--one-field-at-a-time) after factoring out the writer for the two wood maps. No wood registrations before final SHARED, reopens and review. The isolated optional east Home probe hit **84.25°C**; no paint saved. Parked until cooler and less contention. Keep the existing field for the first game test. No change to the Steam Cloud stop.

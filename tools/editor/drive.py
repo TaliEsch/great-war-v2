@@ -15,9 +15,9 @@ signal.alarm(240 if tall else 120)
 Path('/run/xdg').chmod(0o700)
 Path('/home/Documents').mkdir(exist_ok=True)
 screen = '1600x1600x24' if tall else '1600x1050x24'
-x = sp.Popen(['/x/usr/bin/Xvfb', ':93', '-screen', '0', screen, '-nolisten', 'tcp', '-noreset'])
+display_process = sp.Popen(['/x/usr/bin/Xvfb', ':93', '-screen', '0', screen, '-nolisten', 'tcp', '-noreset'])
 for _ in range(50):
-    if x.poll() is not None:
+    if display_process.poll() is not None:
         raise SystemExit('Xvfb exited')
     if Path('/tmp/.X11-unix/X93').is_socket():
         # The socket can exist before the server can accept an X client.
@@ -53,7 +53,7 @@ with (folder/'steps').open() as f:
         if not line:
             time.sleep(.1)
             continue
-        if x.poll() is not None or editor.poll() is not None:
+        if display_process.poll() is not None or editor.poll() is not None:
             raise SystemExit('private display or editor stopped before recipe end')
         op, *a = line.strip().split()
         print(round(time.monotonic()-start, 2), line.strip(), flush=True)
