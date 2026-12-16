@@ -57,6 +57,12 @@
 
 **Throughout:** tag, stage and launch the integrated daily. On 22 Dec give the owner a verified-only progress build unless cancelled, with unverified work listed separately. After feedback, correct failures before broadening scope. A new test or a cut is not ledger growth; record a missed checkpoint rather than relabel work.
 
+## 16 Dec 19:05 UTC · faster return preparation
+
+- #43 `1d67ebd`: fixed the load guard (`Sandbox.lua:219–236` omits false), exercised real sandbox cloning, actual stock field and both extracted HUD entries with phase doubles, moved `front_stock` to the shared package and disallowed `killhq` imports. Lead `tools/check` `3a92f14` vs `97165b2`, `work/return-gate.RnQgIaMB`: same trend as below except 16,349 Python lines. Both full duplicate reports zero. Reviewed shared fixture reuse, sealed both TEST choices, compared normal daily `V2/` byte-for-byte with `eef8077` (`work/test-validation.WR9lmnZU`). No game result.
+- #44 `0e5edfe`: reviewed CLI, shared resolver, defensive edge and alias checks, synthetic inputs and controls. Lead `tools/check` `3a92f14` vs `166760c`, `work/return-gate.2YIDRarR`: 11 folders, 195→197 files, 140→142 Python / 16,199→16,688 lines, full duplicate reports zero, 21 Lua, 67→75 shared tests, four smoke, five replays. First use against private XML: 19→32 Allied N0 May (0.080 s): `_1916` all three; N1 June (0.087 s): age 18/native 29 `_1916`, probe 58 `_1918`. 1→22 properly ambiguous. Prediction only.
+- [P11 overview](docs/tests/startup.md#p11--activities-overview-confirmed): runner logged no foreground at 18:44:20. Claude announced guarded fixtures and `game-focus`, then click/key refusal outside foreground. [Rules](workers/README.md). First real-run window raise and save discovery still unknown. No desktop input or profile access by the lead.
+
 ## 16 Dec 18:58 UTC · private TEST completion review
 
 - #43 `bfa65c2`: lead reviewed the explicit private CLI, shared selector registration and packing, separate root, normal-member refusal and one-shot phase guard. No `mod/` change. Compared `tools/check` on `cbeb749` vs proposed `82c5ab1` (`work/return-gate.Gi0BNO7K`): 11 folders, 195→198 files, 140→141 Python / 16,199→16,351 lines, both full duplicate reports zero, 21→22 Lua including private helper, 67→70 shared tests, four smoke, five→six replays. Two offline kits (attacker 1, defender 2) and an unchanged extracted daily `V2/` vs `eef8077` (`work/finish-check.u8RxtsIS`). No game claim, no replacement daily or new permission.

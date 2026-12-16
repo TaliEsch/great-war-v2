@@ -36,7 +36,7 @@ This plan and [ARCHITECTURE.md](ARCHITECTURE.md) are the project overview for ea
 
 ## Delivery and quality
 
-- [Desktop diagnosis](OWNER-DECISIONS.md#evening-16-dec-2026--desktop-diagnosis-and-recovery): P workers inspect full-desktop frames and may retain those that explain a stall privately. Never click or type outside the foreground game. Only Claude's announced runner helper may recover focus; require a fresh check afterwards. P11 showed the Activities overview. Next launch awaits cleanup, foreground clearance and Claude's fixture guard readiness, not another ordinary retry.
+- [Desktop diagnosis](OWNER-DECISIONS.md#evening-16-dec-2026--desktop-diagnosis-and-recovery): P workers inspect full-desktop frames and may retain those that explain a stall privately. Never click or type outside the foreground game. Only Claude's `game-focus` may recover focus; require a fresh check afterwards. P11 showed the Activities overview. Fixture guards are available; in-game save discovery is unverified. After P11 cleanup and tool review, use the controlled TEST route, not another ordinary retry.
 
 - At least through mid-January 2027, then until the owner is completely satisfied. No freeze or final deadline. Use the time for verification, balance and regressions, not more simultaneous features.
 - [Live ledger](PROGRESS.md): two mechanics maximum including implementation and play-test. Reach real play within 48 hours of starting implementation or shrink/cut. Independently verified mechanic count must grow at least every 48 hours. No clock reset for a different method. Record missed gates and one-line cut reasons. The [roadmap](PROGRESS.md#roadmap--order-not-deadlines) is an order, not dates.
