@@ -1,3 +1,19 @@
+---@class V2SignalData
+---@field EventObjectType? string
+---@field StartingTurn? integer
+---@field CompletionContext? string
+---@field Round? integer
+---@field RegionID? integer
+---@field Source? string
+---@field Dest? string
+---@field ObjectType? string
+---@field Count? integer
+
+---@alias V2Handle userdata|integer|string
+---@alias V2Handler fun(data: V2SignalData, params: {kind: string})
+---@alias V2Register fun(name: string, handler: V2Handler, params: {kind: string}): V2Handle?
+
+---@class V2Hooks
 local hooks = {
     bindings = {
         { 'ServerStrategicGameRoundAdvanced', 'round' },
@@ -13,6 +29,14 @@ local hooks = {
     },
 }
 
+---@param runtime V2Runtime
+---@param round integer
+---@param saved V2Root?
+---@param loading boolean?
+---@param register V2Register
+---@param unregister fun(handle:V2Handle)
+---@param handler V2Handler
+---@return V2Root
 function hooks.start(runtime, round, saved, loading, register, unregister, handler)
     local root = runtime.store.start(runtime, round, saved, loading)
     if not loading then
@@ -32,6 +56,12 @@ function hooks.start(runtime, round, saved, loading, register, unregister, handl
     return root
 end
 
+---@param runtime V2Runtime
+---@param root V2Root
+---@param round integer?
+---@param data V2SignalData
+---@param params {kind:string}
+---@return nil
 function hooks.receive(runtime, root, round, data, params)
     local function identifier(s)
         if type(s) == 'string' and #s <= 96 and string.match(s, '^[%w_]+$') then
@@ -88,6 +118,7 @@ function hooks.receive(runtime, root, round, data, params)
         end
         return runtime.log.stock(cfg, kind, round, name, start, actual)
     end
+    ---@type V2Event
     local event = { round = round, kind = kind }
     if event.kind == 'round' then
         if data.Round ~= round then

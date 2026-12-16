@@ -1,0 +1,11 @@
+-- Host records observed at the tactical boundary. No executable stubs.
+---@class V2Side
+---@field TeamRef integer
+---@field PlayerRef userdata
+---@field FactionRef string
+---@field CTrenchObjRef userdata
+---@field CTrenchMapLoc string
+
+---@class V2Control
+---@field CommandTrenchIds table<string, {obj_ref?: userdata}>
+---@field ControlPointsIds table<string, {obj_ref?: userdata}>

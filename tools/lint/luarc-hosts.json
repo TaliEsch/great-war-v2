@@ -1,0 +1,81 @@
+{
+    "campaign": {
+        "PGGame": "{Get_Campaign_Game_Round: (fun(): integer), Get_Instance_Name: fun(): string}",
+        "TGWStrategicEventManager": "{CampaignInstances: {CAMPAIGN_STRATEGIC_ALLIES_01: integer, V2_MEMORY_1916?: integer}}",
+        "Misc": "{DialogBox_Display_Popup: fun(name: string, text: string, dismiss: fun())}",
+        "Register_Global_Signal": "V2Register",
+        "Unregister_Global_Signal": "fun(handle: V2Handle)"
+    },
+    "load": {
+        "PG": "{IsLoad?: boolean}"
+    },
+    "map": {
+        "Get_Instance_Name": "fun(): string",
+        "MapData": "{SideAInfo: V2Side, SideBInfo: V2Side, CurrentModeStringCheck: string, ShowInstanceNameTimer: boolean, InstanceName: string, TrenchDataNorth: string, TrenchDataSouth: string, TrenchDataNorthPlayer: string, TrenchDataSouthPlayer: string, UsePLayerTenchData: boolean}"
+    },
+    "objectives": {
+        "Phase01_ObjectiveObjects": "{Bonus_01: {Obj: integer}, Bonus_02: {Obj: integer}, MainObjective: {Obj: integer}}"
+    },
+    "points": {
+        "Faction1Control": "V2Control",
+        "Faction2Control": "V2Control",
+        "Get_Capture_Point_Owning_Team": "fun(ref: userdata): integer"
+    },
+    "field": {
+        "Create_Timer": "fun(): userdata",
+        "Start_Timer": "fun(timer: userdata, repeating: boolean, seconds: number, callback: fun())",
+        "Stop_Timer": "fun(timer: userdata)"
+    },
+    "timer": {
+        "Get_Timer_Remaining_Time": "fun(timer: userdata): number?"
+    },
+    "front": {
+        "PGServer": "{Get_Current_Defender_Strategic_Region: (fun(): integer), Get_Current_Front_Age: (fun(): integer), Get_Current_Front_Battle_Count: fun(): integer}"
+    },
+    "rows": {
+        "Misc": "{ListBoxText_Set_Text: fun(group: string, row: integer, text: string, translate: boolean), ListBoxText_Add_Text: (fun(group: string, text: string, translate: boolean): integer), ListBoxText_Set_Hidden: fun(group: string, hide: boolean), TextControl_Set_Hidden: fun(group: string, hide: boolean)}"
+    },
+    "finish": {
+        "Get_Is_Campaign": "fun(): boolean",
+        "Get_Is_Human_Attacker": "fun(): boolean",
+        "Is_Player_Human": "fun(player: userdata): boolean",
+        "Client_Set_Victory_Scale": "fun(player: userdata, scale: integer)",
+        "Force_Team_Win": "fun(team: integer, scale: integer)",
+        "Force_Team_Loss": "fun(team: integer, scale: integer)"
+    },
+    "state": {
+        "PGGame": "{Get_Player_Supply: (fun(player: userdata): integer), Get_Campaign_Game_Round: (fun(): integer), Get_Campaign_Date_Year: (fun(): integer), Get_Campaign_Date_Month: fun(): integer}"
+    },
+    "editor": {
+        "Get_Is_Campaign": "fun(): boolean",
+        "Get_Object_By_Name": "fun(name: string): userdata?",
+        "Is_Object_Valid": "fun(ref: userdata): boolean",
+        "Get_Object_Name": "fun(ref: userdata): string",
+        "Get_Object_ID": "fun(ref: userdata): integer"
+    },
+    "observer": {
+        "Get_Player_Currency": "fun(player: userdata): number",
+        "Get_Object_X": "fun(ref: userdata): number",
+        "Get_Object_Y": "fun(ref: userdata): number",
+        "Get_Terrain_Region_Bits_At_Location": "fun(x: number, y: number): integer"
+    },
+    "probe": {
+        "PG_Import": "fun(name: 'Libs.PGGame'): V2ProbeGame"
+    },
+    "offline": {
+        "jit": "{version: string}",
+        "bit": "{band: fun(a: number, b: number): integer}",
+        "V2_SCRIPTS": "string",
+        "PAIRED_TRACES": "string",
+        "FIELD_BANDS": "string",
+        "D4_MODE": "'stock'|'data'",
+        "OBSERVER_ANCHORS": "string",
+        "OBSERVE_START": "boolean?",
+        "SOLO_FIELD": "boolean?",
+        "REHEARSE_DUTY": "boolean?",
+        "CROSSING_COUNT": "string?",
+        "CROSSING_TEMPLATES": "string?",
+        "FIELD_STEM": "string?",
+        "FIELD_COORDS": "string?"
+    }
+}
