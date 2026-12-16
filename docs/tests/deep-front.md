@@ -26,7 +26,7 @@ Require the same edge, independent first-visit history, defender 32, observed co
 
 This confirms the first leaf and visible V2 callback on the campaign route. Both stock and probe predict this first leaf. It does not by itself test a return or demonstrate movement of the front.
 
-**First return to campaign, not a second visit.** Lead checked L06e (live `DF A R32 N0 Age17` and same full `_1916` ID), L07g (Minor Loss, Verdun » Thionville, stars unchanged, 0 Gold, −100 Supply, Will −1/+1), L07h (still May), L08a–c (German Thionville and French Verdun, three padlocked cards and no pending second attack). The worker stopped on focus loss at 18:25:40 before End Turn. No evidence about which leaf a second battle selects. A lock in May says nothing about June or the native selector.
+**First return to campaign, not a second visit.** Lead checked L06d (29:51) and L06e (live `DF A R32 N0 Age17` and same full `_1916` ID), L07g (Minor Loss, Verdun » Thionville, stars unchanged, 0 Gold, −100 Supply, Will −1/+1), L07h (still May), L08a–c (German Thionville and French Verdun, three padlocked cards and no pending second attack). The worker stopped on focus loss at 18:25:40 before End Turn. No evidence about which leaf a second battle selects. A lock in May says nothing about June or the native selector.
 
 **Remaining observation:** [P11](../../workers/P11.md), once safe, must capture **both** visits in a fresh campaign and advance directly from the first May result to June, as P9 did. With N=1 and an observed age of 18, the age-only, stock and probe predictions are respectively 18, 29 and 58. These are calculations, not observations. No combining P10's May with a different campaign's June.
 

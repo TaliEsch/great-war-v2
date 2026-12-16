@@ -55,6 +55,11 @@
 
 **Throughout:** tag, stage and launch the integrated daily. On 22 Dec give the owner a verified-only progress build unless cancelled, with unverified work listed separately. After feedback, correct failures before broadening scope. A new test or a cut is not ledger growth; record a missed checkpoint rather than relabel work.
 
+## 16 Dec 18:40 UTC · P10 closed, second visit still outstanding
+
+- #41 `b0f539c`: report only. [L06d](docs/tests/deep-front.md#p10--daily-09) clearly shows A/32/0/17, `_1916`, 29:51. Reviewed phases: 34 inputs with preceding captures, 48 retained frame pairs. The worker discarded L08d and stopped despite [no focus transition in the marker record](docs/tests/startup.md#p10--a-missing-marker-is-not-permission-to-act). Runner out at 18:40:02 after time limit and removal. P11 still needs a clear window. No return verdict or credit.
+- Lead `tools/check` on `c4064c1` vs `f55f690`, `work/return-gate.kUzTM3l7`: both 11 folders / 195 files, 140 Python / 16,199 lines, full duplicate reports zero, 21 Lua, 67 shared and four smoke tests, five replays. No tool or runtime changes.
+
 ## 16 Dec 18:25 UTC · Deep Front pair interrupted
 
 - Lead checked [L06e, L07g–h and L08a–c](docs/tests/deep-front.md#p10--daily-09). Live A/32/0/17 `_1916`, Minor Loss, May return and locked cards; no second pending panel. Input stopped at focus loss. No June, no switch verdict or ledger increase. Await runner cleanup. [P11](workers/P11.md) held for a clear desktop window; measure both May and June directly in one new campaign. No more same-turn order attempts.
