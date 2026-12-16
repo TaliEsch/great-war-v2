@@ -1,0 +1,13 @@
+# P14 · [stock campaign observation](P14-contract.md) · 16 Dec 2026 UTC
+- One offline 30-minute allowance, build 17044257 per lead. `v2-day2` at `331ec90f99d5`, [brief](P14.md) SHA-256 and 33 member digests matched. No TEST changes, fixture or retry.
+- Private `../play-evidence/P14/`: `heavy.log`, `runner.log`, `phase.log` (69 inputs, Tctl samples 57.5–86.6°C), `frames.txt` (UTC), `state.txt`, 100 frame pairs including `-full` originals. Q01a partial splash discarded.
+- Q01b–q no warning seen in either startup. Initially unchecked; enabled V2, confirmed restart 23:01:29, only V2 Skirmish Map yellow Loaded (0.6 by archive).
+- Q02–03 new ordinary Allied Soldier, May 1916. Research 1 → 2 after grant; Will 580:580, Gold 6,000, Supply 2,000. No campaign purchases, research orders or turn advance.
+- Q04a–c German Thionville → French Verdun → right-click Thionville names: **Verdun » Thionville**, Allied attacker cards 100/5/5/1/8, 900+600, cost 100, German six corps, fatigue 0:0. Engage Battle.
+- Q05a–g May load → untouched trenches, 25:00. Blue HQ southeast facing red HQ northwest: player-left A → Control Point Y, other B → Control Point X. Both targets red; defender positions, weather and raw map ID unknown.
+- Q06a–k four matching 225 French Infantry, one holding B and three north of A, no support added. 0 → 4/30, 1,253 → 1,241 (+375). Begin 23:13:17; Q07a–e confirm → live 24:53, 1,616, 1× throughout.
+- Q07e–g red marks southwest of Y before orders; Q07g last before first order, Q07h German Infantry Retreated notice. Red mark near X in Q07g, another sighting closer to B in Q07i; identity unknown. First contact unresolved; both targets together only on HUD/minimap, not a wide view of both rings.
+- Q07h/l/p separate orders to Y, paths visible at 24:29/23:57/23:24; no reinforcements or retargeting. Q08a German banner in trench southwest of Y. Q08f–g only one company left; no confirmed Y contest, loss or retake.
+- Q08a Allied HQ normal 23:15 → Q08b partial red HUD 23:12 → Q08d German banner on HQ. Q09b–f A/B blue, B holder present, X/Y red. Q09h HQ still partly blue at 23:12 → Q09i Allied HQ Lost 23:10.
+- Q10a 23:18:15 UTC, 22:49, HQ still red, other flags unchanged. Q10b–k Cease Fire → Major Loss 560:2,260, objectives 0:1,200, Will −4:+14. Q10l–o quit without saving; closed 23:21:00, V2 removed, guard confirmed restoration (settings retained).
+- The HQ capture progressed while the timer held. Cannot time a reaction or distinguish a new response to the push toward Y; AI wait, advancing state, inspections and resources unknown. E4 to assess the evidence separately.
