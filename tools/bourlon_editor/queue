@@ -1,0 +1,11 @@
+#!/bin/bash
+# Reserve only when a slot may be free. Never retry editor failures.
+set -eu
+umask 077
+cd "$(dirname "$(realpath "$0")")"
+for i in 1 2 3; do
+    flock -w 480 /home/tali/Tali/AI/GreatWar/game.lock true
+    rc=0; ./job "$1" editor "$2" || rc=$?
+    [[ $rc == 73 && ! -e private/work/runs/$1 ]] || exit "$rc"
+done
+exit 73
