@@ -128,6 +128,12 @@ local function vm(options)
         assert(not e.V2_State and not next(subscriptions))
         return
     end
+    if options.reject_legacy then
+        assert(not e.V2_State and markers[#markers]=='V2 memory disabled: initialization')
+        subscriptions.destroyed.handler({},subscriptions.destroyed.params)
+        assert(markers[#markers]=='V2 memory disabled: initialization')
+        return
+    end
     assert(subscriptions.destroyed.name=='ServerStrategicTacticalObjectsDestroyed')
     local count=0
     for _ in pairs(subscriptions) do count=count+1 end
@@ -186,13 +192,22 @@ do
         assert(log[n+i]=='V2 memory stock '..pair[1]..' r=4 EVENT_CHOICE_F1_01 start=3 context='..pair[2]:upper())
     end
     for _,bad in ipairs({card('Expired',3),card('Success',5),card('Success',1.5),card('Success',0/0),
-        card('Success',-1),card('Success',nil),card(nil,3),card('Success',3,'EVENT_RAW\n'),
+        card('Success',3,'EVENT_'),card('Success',-1),card('Success',nil),card(nil,3),card('Success',3,'EVENT_RAW\n'),
         card('Success',3,'V2_CRISES_AUS_BALLOT'),card('Success',3,'EVENT_'..string.rep('x',91))}) do
         send('success',bad)
         assert(log[#log]=='V2 memory ignored success r=4')
     end
     send('added',card('Success',3))
     assert(log[#log]=='V2 memory ignored added r=4')
+    for _,kind in ipairs({'success','expired','failed'}) do
+        send(kind,card('Invalid',3))
+        assert(log[#log]=='V2 memory ignored '..kind..' r=4')
+    end
+    -- Native round may move first. The observation must not advance memory.
+    e.PGGame.Get_Campaign_Game_Round=function() return 5 end
+    send('added',card('None',0))
+    assert(log[#log]=='V2 memory stock added r=5 EVENT_CHOICE_F1_01 start=0 context=NONE')
+    assert(e.V2_State.round==4)
     e.V2_Runtime.core.dispatch=dispatch
     tick()
     assert(#calls==0 and log[#log]=='V2 memory candidate '..c..' confirmed=false from='..a..' r=5')
@@ -201,6 +216,11 @@ do
     assert(lines[#lines]=='V2 memory stock expired r=4 EVENT_CHOICE_F1_01 start=4 context=EXPIRED')
     advance()
     assert(#restored_calls==0 and lines[#lines]==log[#log])
+    -- A persisted pre-trace VM still has the five original subscriptions.
+    assert(saved.state.version==2)
+    saved.state.version=1
+    for kind in pairs(stock_signals) do saved.names[kind]=nil end
+    vm{restore=saved,reject_legacy=true}
 end
 -- Stale sandbox tables must not control restored policy, even when signals survive.
 do
