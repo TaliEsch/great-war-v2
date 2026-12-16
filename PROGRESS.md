@@ -16,6 +16,7 @@
 | AI reserves, counters, repeat-failure restraint | SHOULD | No V2 change | No | No |
 | Rail logistics | SHOULD | No rail rules | No | No |
 | Supply order size | Logistics pilot | [1,000 Gold per order](docs/designs/preparation.md#supply-orders--08-pilot), not rail or a delivery delay | **Yes**, [P5 F04b–F07b](docs/tests/preparation.md#p5--one-order-settled): −1,000 Gold, +400 Supply, (5) → (4) | Yes, 0.8 |
+| [Research labs and unlock economy](docs/designs/research.md) | Owner proposal after persistence and depot; integer scale chosen, factor pending | Design only | No | No |
 | Lessons and doctrine | COULD | No | No | No |
 | Belleau Waist | First play check | Skirmish; paint only, no forest effects | **Yes**, setup, movement and AI capture [A02–17](docs/tests/day2-results.md) | Yes, 0.8 |
 | Bellicourt | Second play check | Ordinary skirmish; M7 untested | **Yes**, [C05c–C10](docs/tests/day2-results.md#p1--1024-utc--field-pass-y-interrupted) movement and AI capture; Y transit unknown | Yes, 0.8 |
@@ -27,6 +28,11 @@
 | Champagne AI | Deferred | No active change | No | No |
 
 **Trial 22 Dec 2026 evening · freeze 29 Dec evening · integration, play tests, fixes and guide 30–31 Dec · final 1 Jan 2027.** Keep all eight and the maps in scope. Both handoffs exclude unverified features. A skirmish does not verify a campaign feature. Play-tests run in play-test workers via `../real-game-run` (AGENTS, owner 16 Dec). At risk: precise physical damage replay, permanent point control and the cross-battle state bridge. No full railway simulator or per-unit XP system forecast.
+
+## 16 Dec 14:50 UTC · research investment queued
+
+- [Owner selected integer rescaling](OWNER-DECISIONS.md#later-16-dec--binding-choice-rescale-research-option-1). Full independent design review after current priorities. Test ×4 first; exact no-lab timing required across starting banks, award paths, every price and both AI and human play. New lab +1 in scaled units only. Evaluate Supply fees independently, protecting attack affordability. No daily change or implementation approval.
+- Static audit: six AI structure priorities and a fixed `< 5` technology cutoff; research notification gives a technology name **after** unlock, not a debit authority. Every XML Tier is 1. `BonusResearchPoints` and `GainResearchPoints` were found in test definitions; real `TechPoints` rewards and the recurring Science Grant need explicit conversion too. See [audit](docs/designs/research.md#scale-audit-before-a-build). These are feasibility risks, not balance results.
 
 ## 16 Dec 14:45 UTC · orders review
 

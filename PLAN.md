@@ -5,7 +5,8 @@ Follow [owner decisions](OWNER-DECISIONS.md), [architecture](ARCHITECTURE.md) an
 1. **Front memory.** Establish the ordered Verdun report across a turn. The separate [receipt experiment](docs/OBSERVER.md) requires explicit clearance, a fresh campaign and an approved worker. It cannot prove a lasting effect. Verify signal continuity and reload before considering a scoped consequence.
 2. **Campaign battles.** [W30](workers/W30.md) starts one hold decision with independent design review. No activation until evidence supports the role, contested front and outcome. No map dressing before the trial.
 3. **Home front and preparation.** Keep [crises](docs/designs/crises.md) and [commitments](docs/designs/preparation.md) offline pending delivery and settlement evidence. The [larger Supply order](docs/tests/preparation.md) is a narrower logistics pilot, not delivery or railway simulation. Owner reopened the original 0.7 [regional depot test](workers/P7.md) immediately after P2. One order only; decide integration on observed delivery.
-4. **Integration.** Keep the [eight mechanics and maps](docs/designs/campaign-v2.md) in scope. One tagged master daily by evening. Evidence-only trial 22 Dec evening, freeze 29 Dec evening, checks, fixes and guide 30–31 Dec, final 1 Jan 2027.
+4. **Research investment (queued, after persistence and the depot test).** [Independent design review](docs/designs/research.md) → human/AI scale parity without labs → exposed, capped lab → evaluate Supply unlocks separately and together. Owner selected common integer scaling, initially ×4. No release slot until demonstrated balanced.
+5. **Integration.** Keep the [eight mechanics and maps](docs/designs/campaign-v2.md) in scope. One tagged master daily by evening. Evidence-only trial 22 Dec evening, freeze 29 Dec evening, checks, fixes and guide 30–31 Dec, final 1 Jan 2027.
 
 ## Historical checklist · superseded queue, dates and launch rules
 
