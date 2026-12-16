@@ -89,7 +89,9 @@ def fixture(folder):
 
 class Staging(unittest.TestCase):
     def setUp(self):
-        # Only the local ignored 0700 root may hold transient test output.
+        # Use a disposable 0700 root even in a clean checkout without private data.
+        scratch = self.enterContext(tempfile.TemporaryDirectory())
+        self.enterContext(patch.object(stage, "PRIVATE", Path(scratch).resolve()))
         with stage.directory(stage.PRIVATE) as fd:
             self.assertEqual(os.fstat(fd).st_mode & 0o777, 0o700)
         tmp = tempfile.TemporaryDirectory(dir=stage.PRIVATE)

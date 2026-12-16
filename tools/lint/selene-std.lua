@@ -143,11 +143,11 @@ end
 
 local function save(path, text)
     local f, open_error = io.open(arg[1] .. '/' .. path, 'w')
-    assert(f, open_error or 'cannot open ' .. path)
+    assert(f, open_error or ('cannot open ' .. path))
     local written, write_error = f:write(text)
-    assert(written, write_error or 'cannot write ' .. path)
+    assert(written, write_error or ('cannot write ' .. path))
     local closed, close_error = f:close()
-    assert(closed, close_error or 'cannot close ' .. path)
+    assert(closed, close_error or ('cannot close ' .. path))
 end
 
 -- arg[1] is the private output directory; path indices start at zero.

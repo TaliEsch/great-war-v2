@@ -1,5 +1,6 @@
 """Fault injections against the private sample; no filesystem mutations."""
 
+import os
 import unittest
 from pathlib import Path
 
@@ -8,12 +9,12 @@ from skirmish import MAGNET, STARTS, check, inspect
 
 from tools.twwf.tests import registered
 
-GAME = Path(__file__).resolve().parents[2] / "work/game"
+GAME = Path(os.environ.get("TWWF_SKIRMISH_SAMPLE", Path(__file__).resolve().parents[2] / "work/game"))
 SAMPLE = GAME / "SampleMods/SkirmishTestMap/Data/Art/Maps/ServerObjects"
 STEM = "PUB_20x25_MAP_01_00"
 
 
-@unittest.skipUnless(SAMPLE.is_dir(), "private skirmish sample not installed")
+@unittest.skipUnless("TWWF_SKIRMISH_SAMPLE" in os.environ or SAMPLE.is_dir(), "private skirmish sample not installed")
 class Intake(unittest.TestCase):
     @classmethod
     def setUpClass(cls):

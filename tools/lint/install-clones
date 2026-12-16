@@ -15,11 +15,11 @@ stage=$(mktemp -d "$1/.clones.XXXXXXXX")
 trap 'rm -rf -- "$stage"' EXIT
 (
     cd "$stage"
-    curl -qfsS --retry 3 -o jscpd.tgz \
+    curl -q -fsS --proto '=https' --max-time 120 --retry 3 -o jscpd.tgz \
         https://registry.npmjs.org/jscpd-linux-x64-gnu/-/jscpd-linux-x64-gnu-5.4.3.tgz
     echo 'd1848a5cea3695272911239398bf7a2986d171272c67e806db9d3e60e55c9565  jscpd.tgz' | sha256sum --strict -c -
     tar -xOzf jscpd.tgz package/bin/jscpd >jscpd
-    curl -qfsS --retry 3 -o vulture.whl \
+    curl -q -fsS --proto '=https' --max-time 120 --retry 3 -o vulture.whl \
         https://files.pythonhosted.org/packages/f5/be/f935130312330614811dae2ea9df3f395f6d63889eb6c2e68c14507152ee/vulture-2.16-py3-none-any.whl
     sha256sum --strict -c "$pins"
     chmod 700 jscpd

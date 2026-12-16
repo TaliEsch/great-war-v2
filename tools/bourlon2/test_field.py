@@ -3,7 +3,8 @@
 import sys
 import unittest
 from copy import deepcopy
-from uuid import uuid4
+from pathlib import Path
+from tempfile import TemporaryDirectory
 
 import numpy as np
 
@@ -31,7 +32,11 @@ class Field(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
-        cls.search = compile_grid(directory(cls.tag or "test-" + uuid4().hex[:16]))
+        if cls.tag:
+            cls.search = compile_grid(directory(cls.tag))
+        else:
+            with TemporaryDirectory() as build:
+                cls.search = compile_grid(Path(build))
 
     def test_roles(self):
         d = plan("saddles")

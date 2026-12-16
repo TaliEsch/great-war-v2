@@ -168,6 +168,8 @@ class Starts(unittest.TestCase):
             c.parse(b"<!DOCTYPE x><x/>")
 
     def test_quarantine(self):
+        scratch = self.enterContext(tempfile.TemporaryDirectory())
+        self.enterContext(patch.object(c, "PRIVATE", Path(scratch).resolve()))
         c.private_root()
         with tempfile.TemporaryDirectory(dir=c.PRIVATE) as temp:
             root = Path(temp)
