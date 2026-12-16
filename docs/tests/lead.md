@@ -252,6 +252,8 @@ Supersedes lower temporary preflights in prior notes and retired scratch wrapper
 
 ### 16 December · 0.6 daily acceptance (plan, not observation)
 
+[Claude operator card: click sequence, frame numbers and field-specific acceptance](day2-play.md).
+
 **HEAT 92 ONLY supersedes all earlier thresholds above.** Game and editor: refuse to start or stop at CPU Tctl ≥92°C; no separate cold start threshold. See [SANITY §11](../SANITY.md).
 
 **Updated after the 16 Dec real-game decision.** Older private-client routes, input probes and launch limits above are history, not instructions. Use the [current guarded daily procedure](../DAILY.md) with `v2-day2`, SHA-256 and path in [the build record](../../PROGRESS.md#16-dec-0757-utc--master-daily-06). No direct profile, save or prefix access. Only with a permitted test identity and thermal guard; no worker starts. The only expected initial notice is the previous-version saves acknowledgement, not a request to load, overwrite or delete anything. Stop on unfamiliar UI. A fresh screenshot showing the game in front is mandatory before **each** click or key. No blind input.
