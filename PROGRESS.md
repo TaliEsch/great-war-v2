@@ -25,6 +25,8 @@
 
 ## 16 Dec 09:10 UTC · thermal re-review and worker retirement
 
+- #10 approved, CI confirmed by `pr-merge`, squashed as `ee00733`. W34 notified. W25 approved for one synthetic 1916 dilemma with a later stockpile condition, not a choice-index inference. Belleau remains first live priority; requested isolated test identity or redacted play evidence. No game verification claimed.
+
 - #10 `e1d6934` vs `745de9d` (combined tree `832ec37`): reviewed both controls and contract. Gemini confirmed both low findings fixed; no debt. `tools/check`: 11 folders, 189→191 files, 140 Python, 15,469→15,485 lines, symilar 0→0, 12 Lua; 47→48 shared tests plus four smoke controls. Private comparison `work/recheck92.E0pDEU/{base,combined}`. No live run.
 - W21–23 unmerged and W33 squashed: removed four idle worktrees with the owner helper; retained tips and reports. Ignored private material moved before recursive chmod/removal (W21 includes shared hardlinks) to `work/retired-16dec/{W21-east_home,W22-waist_play,W33-offline}`. No W23 scratch. W25/W34 active.
 
