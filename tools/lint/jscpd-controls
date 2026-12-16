@@ -74,3 +74,39 @@ expect 1 'invalid syntax'
 printf 'print(0)\n' > game-fixture
 printf '<!-- %s:%s -->\n' jscpd ignore-start > example.xml
 expect 1 'forbidden diagnostic suppression'
+printf '<root/>\n' > example.xml
+for tool in ruff flake8; do
+    printf '# %s: %s\n' "$tool" NoQa > game-fixture
+    expect 1 'forbidden diagnostic suppression'
+done
+
+# A clone past line 1000, with different whitespace and interspersed comments.
+for i in {1..1100}; do
+    echo "# header $i"
+done > game-fixture
+for i in {1..14}; do
+    echo "print($i * ($i + $i) - $i)" >> game-fixture
+    printf '# note %s\nprint( %s*(%s+%s)-%s )\n' "$i" "$i" "$i" "$i" "$i" >> real-game-mod
+done
+expect 1 'jscpd: 1 clones'
+grep -F 'game-fixture:1101-' log | grep -F 'real-game-mod:'
+rm game-fixture
+ln -s work/private.py game-fixture
+expect 1 'refusing symlinked source'
+rm game-fixture
+printf 'print(1)\n' > game-fixture
+
+blob=$(git hash-object -w game-fixture)
+printf '100644 %s 2\tconflict.py\n' "$blob" | git update-index --index-info
+expect 1 'Unresolved merge'
+
+# Never alter installed tools; only the deliberately broken private copies.
+mkdir -p bad-env/clones
+cp -- "$TWWF_CHECK_ENV/clones/"{vulture.whl,jscpd} bad-env/clones/
+export TWWF_CHECK_ENV=$scratch/bad-env
+mv bad-env/clones/jscpd original
+printf 'tampered' > bad-env/clones/jscpd
+expect 1 'jscpd: FAILED'
+mv original bad-env/clones/jscpd
+rm bad-env/clones/vulture.whl
+expect 1 'vulture.whl: FAILED'

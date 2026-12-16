@@ -4,7 +4,10 @@ set -euo pipefail
 umask 077
 unset CDPATH
 : "${TWWF_CHECK_ENV:?set the absolute path provisioned by install-clones}"
-[[ $# == 0 && $TWWF_CHECK_ENV == /* && $PWD == "$(git rev-parse --show-toplevel)" ]]
+if [[ $# != 0 || $TWWF_CHECK_ENV != /* || $PWD != "$(git rev-parse --show-toplevel)" ]]; then
+    echo 'Run tools/lint/check-clones without arguments from the repo root with an absolute TWWF_CHECK_ENV.' >&2
+    exit 2
+fi
 (
     cd "$TWWF_CHECK_ENV/clones"
     sha256sum --strict --quiet -c "$OLDPWD/tools/lint/jscpd.sha256"
