@@ -34,7 +34,7 @@
 32. [x] Exercise ordinary stock AI discovery with both proxy target sets and F1's sparse proposal. Keep W13's historical deployment separate. No behavioural change or move to F1 authoring.
 33. [x] Stock Belgian linked vs split comparison: verify the real Lua choice of layout, handoff, player and AI table differences, both dated paths and seats before planning any UI or rules. Do not add a campaign edge.
 34. [x] Isolate D1 retention from merely reaching a point. Compare committing after a visible change against pressure on the other side, with fixed spending, score the *same histories* for any gain, hold, D2 and end majority. Look for robust reversals, not a higher completion rate. No live or AI change.
-35. [ ] [W14](workers/W14.md): challenge Bourlon route dominance and interaction dependence before editor adoption. Keep the original inputs as controls.
+35. [x] [W14](workers/W14.md): challenge Bourlon route dominance and interaction dependence before editor adoption. Keep the original inputs as controls.
 36. [x] Lead: preflight original-field starts against the official sample, both stock handoffs and the fallback on an unknown map name. No foreign templates or active registration.
 37. [x] W13 merged. Reproduce Allied setup problem before dispatching exports. W10 stays inactive.
 38. [ ] [W15](workers/W15.md) historical editor exports on an authenticated duplicate. Lead: investigate deterministic, instance-local AI initialization, not tactics or a delayed send.
@@ -42,3 +42,4 @@
 40. [x] Lead: turn the skirmish file assumptions into a read-only gate for original four-claim fields. Use sample and negative controls, not editor IDs or family name alone. Keep native timing and eligibility separate.
 41. [x] Lead: compare intended start positions against official editor and stock attachment references. Quantify the uncertainty before accepting a new field's first deployment. No editor, field edit or attempted live placement.
 42. [x] Lead: make a reusable offline four-claim startup check using field-local names on the sample's own ground. Exercise the stock skirmish path without its unrelated fallback or sample credits. No XML or terrain adoption.
+43. [ ] [W16](workers/W16.md): delegated Bourlon saddles editor export. W9 Waist + W15 Bellicourt, all serialized. Lead prioritize deployment & integration for the first available field and private smoke when cleared; no further tuning loop.
