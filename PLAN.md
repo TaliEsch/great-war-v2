@@ -1,6 +1,13 @@
-**Current priority: [W33 consolidation](workers/W33.md) before new campaign code.** [Architecture](ARCHITECTURE.md) · [Pre-merge rules](docs/SANITY.md). Older implementation paths and package order are superseded.
+# V2 · current priorities · 16 December 2026
 
-# V2 · active work
+Follow [owner decisions](OWNER-DECISIONS.md), [architecture](ARCHITECTURE.md) and [verification and review rules](docs/SANITY.md). [PROGRESS](PROGRESS.md) alone records feature status. [HANDOFF](HANDOFF.md) owns the worker queue and exact daily references. The lead dispatches workers. The shared tools and Lua core are merged.
+
+1. **Front memory.** Establish the ordered Verdun report across a turn. The separate [receipt experiment](docs/OBSERVER.md) requires explicit clearance, a fresh campaign and an approved worker. It cannot prove a lasting effect. Verify signal continuity and reload before considering a scoped consequence.
+2. **Campaign battles.** [W30](workers/W30.md) starts one hold decision with independent design review. No activation until evidence supports the role, contested front and outcome. No map dressing before the trial.
+3. **Home front and preparation.** Keep [crises](docs/designs/crises.md) and [commitments](docs/designs/preparation.md) offline pending delivery and settlement evidence. The [larger Supply order](docs/tests/preparation.md) is a narrower logistics pilot, not delivery or railway simulation. Do not repeat the cut depot method.
+4. **Integration.** Keep the [eight mechanics and maps](docs/designs/campaign-v2.md) in scope. One tagged master daily by evening. Evidence-only trial 22 Dec evening, freeze 29 Dec evening, checks, fixes and guide 30–31 Dec, final 1 Jan 2027.
+
+## Historical checklist · superseded queue, dates and launch rules
 
 1. [x] Separate developer plans from shipped content and identify the three historic placeholders ([04](docs/04-dev-plans.md)).
 2. [x] Claude dispatch [W1](workers/W1.md) fast simulator, [W2](workers/W2.md) map analyser and woodland evidence, [W3](workers/W3.md) isolated editor and St Quentin field. [Interfaces and ownership](workers/README.md).
