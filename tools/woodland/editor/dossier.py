@@ -57,20 +57,23 @@ def alignment(path):
         require(m.sum() >= 2, 'control not visible near '+key)
 
 
-def files():
+def files(shared=SHARED):
     yield MAPS/(TITLE+'.ted'), 'Maps'
-    for layer in ROLES:
+    for layer in [CTRL, shared]:
         for ext in ['sob', 'cpd', 'gpd']:
             yield MAPS/f'{TITLE}_{layer}.{ext}', 'Maps/'+('ServerObjects' if ext == 'sob' else 'Passability')
     yield WORK/'inputs'/(TITLE+'.tga'), 'Textures/SRGB'
 
 
-def manifest():
+def manifest(shared=SHARED):
     records = []
-    for f, folder in files():
+    for f, folder in files(shared):
         require(f.resolve() == f and f.is_file() and f.stat().st_nlink == 1 and f.stat().st_size, str(f))
         records.append(dict(source=str(f), target=f'Data/Art/{folder}/{f.name}', bytes=f.stat().st_size,
                             sha256=hashlib.sha256(f.read_bytes()).hexdigest()))
+    if shared != SHARED:
+        return dict(status='editor checkpoint only; DO NOT DEPLOY', deployable=False,
+                    painted=ORDER[:2], missing=ORDER[2:], files=records)
     return dict(battle='Belleau Wood', period='June 1918 composite', player='Faction1',
                 status='private editor candidate; no deployment, registration, layouts or gameplay proof',
                 MapFileName=TITLE+'.ted', PreviewLoadingTextureName=TITLE+'.tga',
