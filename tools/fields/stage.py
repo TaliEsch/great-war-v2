@@ -11,6 +11,7 @@ from tools.field_card import register
 from tools.package import digest, git, snapshot, WORK
 from .contract import saved
 from .deploy import WAIST, BOURLON
+from . import kit
 from .intake import ROOT, inspect, require, targets
 from .survey import verified
 from .tile import briefing, tile
@@ -51,37 +52,46 @@ def assemble(name, rev):
     return files
 
 
-def stage(name):
+def stage(name, *, archive=False):
     os.umask(0o077)
     require(__debug__ and Path.cwd()==ROOT and WORK.resolve()==WORK and WORK.stat().st_uid==os.getuid()
             and not WORK.stat().st_mode & 0o077,'private root required')
-    require(not git('status','--porcelain','--untracked-files=all','--','tools','mod'), 'commit tools and mod first')
+    require(not git('status','--porcelain','--untracked-files=all','--','tools','mod',kit.GUIDE), 'commit tools, guide and mod first')
     rev = git('rev-parse','HEAD').decode().strip()
     files = assemble(name,rev)
     record = REVIEWED[name]
-    with tempfile.TemporaryDirectory(dir=WORK) as tmp:
-        out = Path(tmp)
-        folder = out/'V2'
-        for key,data in files.items():
-            path = folder/key
-            path.parent.mkdir(parents=True,exist_ok=True)
-            with path.open('xb') as f:
-                f.write(data)
+    def validate(folder):
         options = ['--sparse'] if record.sparse else []
         subprocess.run([sys.executable,'-B','tools/lua/check.py','--mod-root',folder,
                         '--wood',record.stem,*options],check=True)
         require({str(p.relative_to(folder)):p.read_bytes() for p in folder.rglob('*') if p.is_file()}==files,
                 'stage changed during check')
-        checks = ''.join(f'{digest(data)}  V2/{k}\n' for k,data in sorted(files.items()))
-        (out/'SHA256SUMS').write_text(checks)
-        (out/'SOURCE').write_text(f'{rev}\n{name}\n{record.receipt[1]}\n')
+    checks = ''.join(f'{digest(data)}  V2/{k}\n' for k,data in sorted(files.items())).encode('ascii')
+    with tempfile.TemporaryDirectory(dir=WORK) as tmp:
+        out = Path(tmp)
+        if archive:
+            basename = kit.seal(name,record,files,checks,out,rev,validate)
+        else:
+            folder = out/'V2'
+            for key,data in files.items():
+                path = folder/key
+                path.parent.mkdir(parents=True,exist_ok=True)
+                with path.open('xb') as f:
+                    f.write(data)
+            validate(folder)
+            (out/'SHA256SUMS').write_bytes(checks)
+            (out/'SOURCE').write_text(f'{rev}\n{name}\n{record.receipt[1]}\n')
         final = Path(tempfile.mkdtemp(dir=WORK,prefix='field-'+name+'-'))
         out.rename(final)
-    print('Private smoke root:',final/'V2','SHA256SUMS',digest(checks.encode()))
+    if archive:
+        print('Private archive:',final/basename,'SHA256',digest((final/basename).read_bytes()))
+    else:
+        print('Private smoke root:',final/'V2','SHA256SUMS',digest(checks))
     print('No game verification or installation.')
 
 
 if __name__=='__main__':
     parser = argparse.ArgumentParser(allow_abbrev=False,description=__doc__)
     parser.add_argument('name',choices=sorted(REVIEWED))
-    stage(parser.parse_args().name)
+    parser.add_argument('--archive',action='store_true',help='requires a separately pinned kit')
+    stage(**vars(parser.parse_args()))

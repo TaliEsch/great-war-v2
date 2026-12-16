@@ -310,3 +310,7 @@ Owner trial target 21 December evening; deadline 22 December 2026. **Game-verifi
 ### 04:52 GMT · fresh archive check
 
 * [Both private archives re-extracted and verified](docs/tests/wood-deployment.md#16-december-0452--repeated-names-and-references). Shipped Lua correctly reused references across repeated claim and HQ lookups in the harness. Incorrect names, owner or identity stopped deployment. No game result or payload change. Next: final wood field receipts and first ordinary deployment on any eligible completion.
+
+### 04:59 GMT · field-specific instructions
+
+* [Separate setup-only versus woodland instructions](docs/tests/wood-deployment.md#16-december-0459--field-specific-guide-and-private-kit-checks) prepared for Belleau and Bourlon. Checks on disposable text only; no field or kit approval without final exports and receipt review. Neither changes the 0.3 preview or Bellicourt control. First game trial remains blocked.
