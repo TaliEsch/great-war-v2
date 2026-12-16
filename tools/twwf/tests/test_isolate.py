@@ -14,8 +14,9 @@ class Recipes(unittest.TestCase):
     def test_all(self):
         for name,row in mapio.MODEL['recipes'].items():
             with self.subTest(name=name):
-                job = mapio.recipe(name)
-                drive.validate(job.steps,job.mode)
+                if row['mode']!='inspection':
+                    job = mapio.recipe(name)
+                    drive.validate(job.steps,job.mode)
                 if row.get('visual') or row['mode']=='inspection':
                     view = mapio.recipe(name,'visual')
                     self.assertTrue(view.readonly)
@@ -25,7 +26,7 @@ class Recipes(unittest.TestCase):
         self.assertIn('dialog 307 999 Save As',mapio.recipe('bourlon/height').steps)
 
     def test_unreviewed(self):
-        for name in ('../height','tools/waist_finish/scout.steps','belleau/far','bourlon/objects'):
+        for name in ('../height','tools/waist_finish/scout.steps','belleau/far','bourlon/objects','quentin/forest'):
             with self.assertRaises(ValueError):
                 mapio.recipe(name)
         for name,v in [('belleau/extend','sealed'),('quentin/dress','visual'),('bourlon/init','sealed')]:
@@ -110,6 +111,7 @@ class Launch(unittest.TestCase):
     def test_edit_is_disjoint(self):
         f = self.work/'field/example.sob'
         f.write_text('baseline')
+        f.chmod(0o600)
         args = self.args('belleau/extend')
         self.assertNotIn(str(self.work/'field'),args)
         dest = self.run_dir/'copy'

@@ -47,6 +47,7 @@ def held(pid):
 
 def locked():
     """Require the same live editor slot in the worker and coordinator."""
+    check(not any(p.is_symlink() for p in SLOTS),'linked coordinator')
     mine = held('self')
     check(mine and mine == held(os.getppid()), 'editor slot required; use heavy claim and launch')
     return mine
@@ -165,7 +166,8 @@ def independent(root, *, runtime=False, skip=None):
                 dest = Path(os.path.normpath(local))
                 check(dest==Path('/') and path.name=='z:' or
                       dest.is_relative_to('/'+root.name) or dest.is_relative_to('/proton') or
-                      dest.is_relative_to('/usr') or dest.is_relative_to('/home/Documents'),
+                      dest.is_relative_to('/usr') or dest in {Path('/home')/name for name in
+                      ('Documents','Desktop','Downloads','Pictures','Music','Videos')},
                       'external runtime link')
             else:
                 check(stat.S_ISREG(st.st_mode), 'unexpected file or link')
@@ -201,9 +203,14 @@ def bind(work, job, run):
     binaries(work)
     args.extend(['--ro-bind',str(work/'game/Data'),'/game/Data'])
     maps = work/DOCS
-    check(maps.resolve()==maps,'unsafe Documents')
+    # Never resolve a Proton-internal alias against the host's home directory.
+    for path in reversed((maps,*maps.parents)):
+        if path.is_relative_to(work/'prefix'):
+            check(not path.is_symlink(),'unsafe Documents')
     if job.mode=='init':
         check(not any((work/'prefix').iterdir()),'need fresh prefix')
+        if job.linked:
+            mapio.overlay(work,job,run)  # authenticate, never mount before init
         return args
     check((work/'prefix/pfx').is_dir(),'uninitialized prefix')
     if maps.exists():
@@ -237,7 +244,7 @@ def sandbox(work, run, job, sensor):
     env = dict(PATH='/usr/bin:/bin', HOME='/home', USER='tali', LANG='C.UTF-8', DISPLAY=':93',
                XDG_RUNTIME_DIR='/run/xdg', STEAM_COMPAT_DATA_PATH='/prefix', STEAM_COMPAT_CLIENT_INSTALL_PATH='/steam',
                STEAM_COMPAT_INSTALL_PATH='/game', VK_DRIVER_FILES='/usr/share/vulkan/icd.d/lvp_icd.json',
-               __EGL_VENDOR_LIBRARY_FILENAMES='/usr/share/glvnd/egl_vendor.d/50_mesa.json', LIBGL_ALWAYS_SOFTWARE='1', LP_NUM_THREADS='1', OPENBLAS_NUM_THREADS='1', DXVK_FRAME_RATE='6' if job.mode=='sparse' else '12', PROTON_USE_WINED3D='1', PROTON_USE_XALIA='0', DXVK_LOG_LEVEL='info', DXVK_LOG_PATH='Z:\\evidence', WINEDEBUG='-all,err+all')
+               __EGL_VENDOR_LIBRARY_FILENAMES='/usr/share/glvnd/egl_vendor.d/50_mesa.json', LIBGL_ALWAYS_SOFTWARE='1', LP_NUM_THREADS='1', OPENBLAS_NUM_THREADS='1', DXVK_FRAME_RATE='6' if job.policy=='sparse' else '12', PROTON_USE_WINED3D='1', PROTON_USE_XALIA='0', DXVK_LOG_LEVEL='info', DXVK_LOG_PATH='Z:\\evidence', WINEDEBUG='-all,err+all')
     env.update(STEPS_HASH=hashlib.sha256(job.steps.encode('ascii')).hexdigest(),
                MAPS_READONLY=str(int(job.readonly)), BIND_MODE=job.mode)
     for key,val in env.items():
@@ -287,7 +294,7 @@ def main(tag, name, version=None):
         with (run/'console').open('x') as out:
             code = sp.run(args,stdin=sp.DEVNULL,stdout=out,stderr=sp.STDOUT).returncode
         check(locked()==slot,'lost slot')
-        if job.mode=='sparse':
+        if job.policy=='sparse':
             data(work/'game/Data',linked=True)
             mapio.confirm(work,run,code)
         raise SystemExit(code)

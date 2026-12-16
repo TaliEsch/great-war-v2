@@ -303,8 +303,8 @@
       "sha256": "00f89316034f3ebb30aa0df7c9d35465a844535227639fd77765615f3c44d92c"
     }
   },
-  "linked": [
-    "bourlon",
-    "belleau"
-  ]
+  "linked": {
+    "bourlon": "sparse",
+    "belleau": "sealed"
+  }
 }

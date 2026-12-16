@@ -5,7 +5,6 @@ import json
 import os
 from pathlib import Path
 import re
-import shutil
 import stat
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -50,15 +49,31 @@ def configuration(doc):
             numbers(controls['columns'],3,width) and len(set(controls['columns']))==3 and
             len(controls['rows'])==4 and all(numbers([i],1,tall) and c in ('b','g','m')
                                             for i,c in controls['rows']), 'bad controls')
-    require(all(re.fullmatch('V2_[A-Z0-9_]+',stem) for stem in doc['files'].values()),'map stems')
+    require(r-l==284 and b-t==3 and len({y for y,c in controls['rows']})==4 and
+            [c for y,c in controls['rows']]==['g','b','g','m'], 'incomplete seal controls')
+    files = doc['files']
+    require(len(set(files.values()))==len(files) and all(re.fullmatch('[a-z]+',key) and
+            re.fullmatch('V2_[A-Z0-9_]+',stem) for key,stem in files.items()),'map stems')
+    require(doc['linked']=={'bourlon':'sparse','belleau':'sealed'},'unknown input policy')
     for name,row in doc['recipes'].items():
         require(re.fullmatch('[a-z]+/[a-z]+',name) and name.split('/')[0] in doc['files'], 'recipe name')
-        require(row['mode'] in {'portal','field','crossing','inspection','visual','pocket','forest',
-                                'sealed','duplicate','sparse','init'}, 'unknown bind policy')
-        require(re.fullmatch('[0-9a-f]{64}',row['sha256']), 'missing recipe pin')
+        mode = row['mode']
+        policy = doc['linked'].get(name.split('/')[0])
+        allowed = {None:{'portal','field','crossing','inspection','visual','pocket','forest','init'},
+                   'sealed':{'sealed','duplicate'}, 'sparse':{'sparse'}}
+        require(mode in allowed[policy] and (mode=='init')==(name=='quentin/init'), 'unknown bind policy')
+        require(set(row)<={'mode','sha256','visual','source','terrain','paint'} and
+                ('visual' not in row or mode=='crossing' and row['visual'] is True) and
+                ('source' in row)==(mode=='portal') and row.get('source','') in ('','BASE','SHARED'),
+                'incorrect recipe options')
+        require(('paint' in row)==('terrain' in row)==(name=='quentin/dress'), 'unverified tint')
+        for key in ('sha256','terrain','paint'):
+            if key=='sha256' or key in row:
+                require(re.fullmatch('[0-9a-f]{64}',row[key]), 'missing recipe pin')
     return doc
 
 
+require(CONFIG.resolve()==CONFIG and CONFIG.is_file(),'nonlocal editor configuration')
 MODEL = configuration(json.loads(CONFIG.read_text()))
 STEM = MODEL['files']['bourlon']
 
@@ -86,8 +101,12 @@ class Job:
     version: str | None
 
     @property
+    def policy(self):
+        return MODEL['linked'].get(self.field)
+
+    @property
     def linked(self):
-        return self.field in MODEL['linked']
+        return self.policy is not None
 
     @property
     def lead(self):
@@ -110,7 +129,7 @@ def recipe(name, version=None):
     owner,step = name.split('/')
     row = MODEL['recipes'][name]
     mode = row['mode']
-    require(version is None or version=='sealed' and mode=='sealed' or
+    require(version is None and mode!='inspection' or version=='sealed' and mode=='sealed' or
             version=='visual' and (row.get('visual') or mode=='inspection'), 'incorrect overlay')
     path = recipe_path(owner,step)
     raw = path.read_bytes()
@@ -119,8 +138,6 @@ def recipe(name, version=None):
     if version=='visual' and row.get('visual'):
         from tools.editor.reopen import read_only
         text = read_only(path,text)
-    if mode=='inspection':
-        mode = 'visual' if version else 'field'
     if version=='visual':
         mode = 'visual'
     return Job(field,mode,text,row,version)
@@ -160,6 +177,9 @@ def selections(job, names):
 
 def private(path, folder=True, *, exact=False):
     """Require a local, owned, non-shared directory or an independent file."""
+    require(path.is_absolute() and '..' not in path.parts,path)
+    for parent in reversed(path.parents):
+        require(stat.S_ISDIR(parent.lstat().st_mode),path)
     s = path.lstat()
     kind = stat.S_ISDIR(s.st_mode) if folder else stat.S_ISREG(s.st_mode) and s.st_nlink==1
     require(kind and s.st_uid==os.getuid() and not s.st_mode & 0o077 and path.resolve()==path, path)
@@ -213,13 +233,16 @@ def sparse(work, create=False):
     folder = work/'sparse'
     if create:
         checkpoint(DROP)
-        shutil.copytree(DROP,root,copy_function=shutil.copyfile)
+        root.mkdir(mode=0o700)
+        # Only authenticated paths, never recursive copy or inherited permissions.
+        for path in DROP.rglob('*'):
+            if path.is_file():
+                copy(path,root/path.relative_to(DROP))
     paths = checkpoint(root)
     if create:
         folder.mkdir(mode=0o700)
         for p in paths:
-            with (folder/p.name).open('xb') as out:
-                out.write(p.read_bytes())
+            copy(p,folder/p.name)
     private(folder,exact=True)
     require(set(folder.iterdir())=={folder/p.name for p in paths},'unexpected overlay contents')
     for p,h in paths.items():
@@ -257,8 +280,16 @@ def waist_field(work, maps):
 
 def copy(source, destination):
     """Duplicate one verified file, never overwrite a previous output."""
-    destination.parent.mkdir(parents=True, exist_ok=True)
-    with destination.open('xb') as out:
+    private(source,False)
+    folders = []
+    for parent in destination.parents:
+        if parent.exists() or parent.is_symlink():
+            private(parent)
+            break
+        folders.append(parent)
+    for parent in reversed(folders):
+        parent.mkdir(mode=0o700)
+    with os.fdopen(os.open(destination,os.O_WRONLY|os.O_CREAT|os.O_EXCL|os.O_NOFOLLOW,0o600),'wb') as out:
         out.write(source.read_bytes())
 
 
@@ -386,10 +417,12 @@ def bank(work, tag):
     out = work/'height'
     out.mkdir(mode=0o700)
     saved = out/'out.png'
-    saved.write_bytes(raw)
+    copy(source,saved)
     require(digest(saved)==record['hashes']['out.png'],'copy changed')
     proof = out/'proof.json'
-    proof.write_text(json.dumps(record,indent=2)+'\n')
+    with os.fdopen(os.open(proof,os.O_WRONLY|os.O_CREAT|os.O_EXCL,0o600),'w') as out_file:
+        json.dump(record,out_file,indent=2)
+        out_file.write('\n')
     for p in (saved,proof):
         private(p,False,exact=True)
         p.chmod(0o400)
@@ -400,10 +433,11 @@ def bank(work, tag):
 
 def overlay(work, job, run):
     """Select authenticated readbacks or independent writing copies, never originals."""
-    mode = job.mode
+    mode = job.policy if job.mode=='init' else job.mode
     extra = []
     if mode=='sparse':
-        (run/'overlay').write_text(mode+'\n'+sparse(work))
+        with (run/'overlay').open('x') as marker:
+            marker.write(mode+'\n'+sparse(work))
         source = work/mode
     elif mode in ('duplicate','sealed'):
         waist_field(work,work/'field')
@@ -448,14 +482,17 @@ def confirm(work, run, code):
 
 
 def group(root, name):
+    """Find a named XML group in the editor object tree."""
     return root.find(f'.//Chunk[@Name="{name}"]')
 
 
 def prop(obj, name):
+    """Read one native object property element."""
     return obj.find(f'.//MicroChunk[@Name="{name}"]/*')
 
 
 def objects(root):
+    """Pair original object names with their XML records."""
     for item in group(root, '140'):
         yield prop(item, 'NAME_DATAPACK_MICROCHUNK').text, item
 
