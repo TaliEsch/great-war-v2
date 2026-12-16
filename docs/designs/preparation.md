@@ -2,9 +2,18 @@
 
 **Offline proposal, not in the observer or daily.** The narrow implementation is a strategic rule with synthetic receipts, not a tactical bonus. No live adapter, charge, effect, choice, activation or evidence of campaign save survival. [Checks and counterexamples](../tests/preparation.md).
 
+## Supply orders · 0.8 pilot
+
+**Test question:** If the front needs only a small top-up, is it worth committing 1,000 Gold now rather than keeping that cash for reinforcements? This is a new purchase size, not a fee, delay, rail network or mandatory reserve. It also risks making supply **easier**: if the number of purchases stays fixed, more Supply can be ordered in one turn. The lot size is a gameplay hypothesis, not a historical exchange rate. See the [official guide on supply](https://store.steampowered.com/news/app/2109370/view/3686800359991490101) and the preparation sources below.
+
+- Private build 17044257. `SampleMods/CampaignMod/Data/XML/ModConfig.xml:62–79,180–186` describes the scalar override (no `Modify`). `ModTools/src/xml/GameConstants.xml:210` gives 500, not the example in the adjacent stale comment. `V2_Supply.xml` sets just `StrategicPurchaseSupplyCostResources` to 1000. The depot object and rename are removed. Stock campaign, no custom campaign card, script or personal data.
+- Relative to `ModTools/src`: `xml/Instances.xml:8901–8959` gives the Allies in 1916 a nominal 6,000 Gold and 2,000 Supply plus Factory Construction I. `xml/Objects/Misc/Players.xml:80–101,232–237` shows a base rate of 0.3 and a separate purchase count. `xml/Objects/Strategic/Strategic_Tech_Tree_Objects.xml:2261–2290` sets 0.4 with that research. If the rate applies directly, expect +400 instead of +200; do **not** infer the live quote from XML. Record difficulty, events, actual balances and counters.
+- `lua/lua/UI/AdvisorManager_UI_Data_Volume_7.lua:470–572,628–674` distinguishes global Gold/Supply and Purchase → Supply conversion. Use the [daily checks](../DAILY.md); require matching visible cost, payment, credit and stable balances after reselection. No confirmation from a tile, tooltip or simulation. Compare a stock offer separately before claiming a measured change.
+- `lua/lua/AI/TGWStrategicAI.lua:120,2391–2411` passes an explicit 500 to the native conversion function and accounts for that much locally. No evidence the AI uses the same lot as the player. Before trial check Central Powers, both dates, AI parity, low funds, purchase caps and next-turn recovery. Cut if the UI misquotes, the conversion fails or AI accounting diverges. No strategic balance or long-run claim.
+
 ## Native alternative · one turn to establish a depot
 
-**0.7 daily experiment, independent of the fee idea below.** Choose a region now, tying up resources while the front can shift, or keep funds and rely on existing depots. This is advance staging for either attack or defence, not a reserved assault, railway graph, free stock or delayed grant. The one-turn interval is a game value, not a historical estimate. See the Verdun/Somme timing references below. Unlike a custom fee, the engine owns technology, purchase, region, completion and any resulting cap. No Lua debit, event, timer, second source of supply or data from a different VM.
+**Cut after 0.7.** P3 and P4 never reached the campaign. The failed restart does not identify a faulty file. No third depot run. Choose a region now, tying up resources while the front can shift, or keep funds and rely on existing depots. This is advance staging for either attack or defence, not a reserved assault, railway graph, free stock or delayed grant. The one-turn interval is a game value, not a historical estimate. See the Verdun/Somme timing references below. Unlike a custom fee, the engine owns technology, purchase, region, completion and any resulting cap. No Lua debit, event, timer, second source of supply or data from a different VM.
 
 Build 17044257. `SampleMods/CampaignMod/Data/XML/ModConfig.xml:127–176` documents leaf `Modify` and `AdditionalGameObjectXMLFiles`. Relative to `ModTools/src`:
 
@@ -16,7 +25,7 @@ Control refinement for [P4](../../workers/P4.md): `xml/Strategic/Regions_1916.xm
 
 The stock AI orders structures **after** attacking and planning (`lua/lua/AI/TGWStrategicAI.lua:1160–1194,1839–1865`). Its planning guard at 2628–2644 uses a structure count, not the completion flag checked before upgrading. Do not assume that a pending order counts or that a nonzero count proves a usable depot. Before release check next-turn readiness separately from the visible purchase.
 
-First test: [daily card](../DAILY.md). Require a visibly delayed completion, not merely a changed name. Record actual debit and cap; do not infer settlement from net next-turn cash. Reject instant access, repeated purchase/charge or a stuck queue. If unsupported, remove the change rather than simulating a delay with a tooltip.
+Original test: [0.7 card](../../workers/P3.md). Require a visibly delayed completion, not merely a changed name. Record actual debit and cap; do not infer settlement from net next-turn cash. Reject instant access, repeated purchase/charge or a stuck queue. If unsupported, remove the change rather than simulating a delay with a tooltip.
 
 ## Decision
 

@@ -234,49 +234,44 @@ def compose(first, second, tile, description, minor):
 
 
 CONFIG = 'Data/XML/ModConfig.xml'
-DEPOT = 'Data/XML/V2_Depot.xml'
-DEPOT_ID = 'STRATEGIC_STRUCTURE_Supply_Depot_01'
-DEPOT_ROW = ['TEXT_V2_DEPOT_1','','']+['V2 Supply Depot I (1 turn)']*20
+SUPPLY = 'Data/XML/V2_Supply.xml'
 GENERAL = 'TEXT_MOD_MANAGER_MOD_TYPE_GENERAL'
 
 
-def depot_daily(rev, first, second, tile, description):
-    """Add the single shared campaign object delta to the authenticated pair, not the observer."""
-    files = compose(first, second, tile, description, '7')
-    require(DEPOT.casefold() not in {name.casefold() for name in files})
-    files[DEPOT] = snapshot(rev, ['mod/'+DEPOT])['mod/'+DEPOT]
+def supply_daily(rev, first, second, tile, description):
+    """Add one strategic purchase constant to the pinned pair. No object or text overrides."""
+    files = compose(first, second, tile, description, '8')
+    require(SUPPLY.casefold() not in {name.casefold() for name in files})
+    files[SUPPLY] = snapshot(rev, ['mod/'+SUPPLY])['mod/'+SUPPLY]
     links = ET.fromstring(files[CONFIG])
-    group = ET.SubElement(links.find('ModConfig'),'AdditionalGameObjectXMLFiles')
-    ET.SubElement(group,'Entry').text = Path(DEPOT).name
+    group = ET.Element('AdditionalGameConstantsXMLFiles')
+    ET.SubElement(group,'Entry').text = Path(SUPPLY).name
+    links.find('ModConfig').insert(0,group)
     meta = ET.fromstring(files[META])
     meta.find('ModInfo/ModTypeText').text = GENERAL
     for name,root in ((CONFIG,links),(META,meta)):
         files[name] = xml_bytes(root)
-    files[CSV] = encode_rows(rows(files)+[DEPOT_ROW])
-    verify_depot(files, first, second)
+    verify_supply(files, first, second)
     return files
 
 
-def verify_depot(files, first, second):
-    """Check exact new registration, leaf overrides and label; authenticate the remaining pair."""
-    expected = ('<ModConfigs><ModConfig><AdditionalInstancesXMLFiles><Entry>V2_Fields.xml</Entry>'
-                '</AdditionalInstancesXMLFiles><AdditionalGameObjectXMLFiles><Entry>V2_Depot.xml</Entry>'
-                '</AdditionalGameObjectXMLFiles></ModConfig></ModConfigs>')
-    change = ('<ObjectTypeList><ObjectTypeClass Name="'+DEPOT_ID+'" Modify="">'
-              '<EncyclopediaComponent><ObjectNameTextID>TEXT_V2_DEPOT_1</ObjectNameTextID></EncyclopediaComponent>'
-              '<StrategicStructureComponent><TurnsToBuild>1</TurnsToBuild></StrategicStructureComponent>'
-              '</ObjectTypeClass></ObjectTypeList>')
-    for key,xml in ((CONFIG,expected),(DEPOT,change)):
+def verify_supply(files, first, second):
+    """Accept one purchase amount and a complete, unaltered two-field kit."""
+    expected = ('<ModConfigs><ModConfig><AdditionalGameConstantsXMLFiles><Entry>V2_Supply.xml</Entry>'
+                '</AdditionalGameConstantsXMLFiles><AdditionalInstancesXMLFiles><Entry>V2_Fields.xml</Entry>'
+                '</AdditionalInstancesXMLFiles></ModConfig></ModConfigs>')
+    change = ('<GameConstants><GameConstantsClass>'
+              '<StrategicPurchaseSupplyCostResources>1000</StrategicPurchaseSupplyCostResources>'
+              '</GameConstantsClass></GameConstants>')
+    for key,xml in ((CONFIG,expected),(SUPPLY,change)):
         require(key in files and ET.canonicalize(files[key],strip_text=True)==ET.canonicalize(xml))
     manager = ET.fromstring(files[META]).find('ModInfo')
-    require(manager.findtext('ModTypeText')==GENERAL and manager.findtext('VersionLow')=='7')
+    require(manager.findtext('ModTypeText')==GENERAL and manager.findtext('VersionLow')=='8')
     lines = rows(files)
-    require(len(lines)>=2 and all(len(row)==len(DEPOT_ROW) for row in lines))
-    require(lines[-1]==DEPOT_ROW and not any(line[0].upper()==DEPOT_ROW[0] for line in lines[:-1]))
+    require(len(lines)>=2 and all(len(row)==23 for row in lines))
     fields = files.copy()
-    del fields[DEPOT]
+    del fields[SUPPLY]
     fields[CONFIG] = first[CONFIG]
-    fields[CSV] = encode_rows(lines[:-1])
     compare(fields,first,second)
 
 

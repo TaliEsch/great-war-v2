@@ -1,0 +1,6 @@
+<?xml version="1.0"?>
+<GameConstants>
+  <GameConstantsClass>
+    <StrategicPurchaseSupplyCostResources>1000</StrategicPurchaseSupplyCostResources>
+  </GameConstantsClass>
+</GameConstants>

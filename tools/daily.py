@@ -1,4 +1,4 @@
-"""Build the depot and two-field private daily from the repository root: python3 -B -m tools.daily."""
+"""Build the supply order and two-field private daily from the repository root: python3 -B -m tools.daily."""
 import argparse
 import os
 from pathlib import Path
@@ -12,35 +12,32 @@ from tools.twwf import game, package as pkg
 
 GUIDE = 'docs/DAILY.md'
 FIELDS = ('belleau', 'bellicourt')
-DESCRIPTION = ('PRIVATE TEST. Campaign: allow one turn for new Supply Depot I. New games only. '
+DESCRIPTION = ('PRIVATE TEST. Campaign: order Supply in lots of 1,000 Gold. New games only. '
                'Skirmish: Belleau (setup only) and Bellicourt.')
 
 
 def tile():
-    """Label the campaign depot experiment separately from the two skirmishes."""
+    """Label the campaign supply experiment separately from the two skirmishes."""
     image, draw, caption = pkg.manager_frame()
     gold = '#e9bc75'
-    caption(76, 268, 86, 'Supply depots', face='Serif')
-    caption(80, 365, 40, 'Campaign  /  Allow one turn for level I', gold)
+    caption(76, 268, 86, 'Supply orders', face='Serif')
+    caption(80, 365, 40, 'Campaign  /  1,000 Gold per order', gold)
     draw.line((80, 455, 1120, 455), '#456365', 2)
     caption(80, 544, 52, 'Belleau and Bellicourt', face='Serif')
     caption(80, 620, 37, 'Skirmish  /  Belleau has no forest cover', gold)
-    caption(80, 716, 32, 'NEW CAMPAIGNS ONLY     /     SINGLE PLAYER     /     0.7', gold)
+    caption(80, 716, 32, 'NEW CAMPAIGNS ONLY     /     SINGLE PLAYER     /     0.8', gold)
     return pkg.manager_jpeg(image)
 
 
 def validate(folder, sources):
     """Check the combined selector, then replay each field's actual extracted scripts."""
     files = pkg.readback(folder)
-    pkg.verify_depot(files, *sources)
+    pkg.verify_supply(files, *sources)
     game_root = pkg.WORK/'game'
-    stock = ET.parse(game_root/'ModTools/src/xml/Objects/Strategic_Objects/Strategic_Structure_Objects.xml')
-    leaf, = stock.findall(f"ObjectTypeClass[@Name='{pkg.DEPOT_ID}']")
-    data = leaf.find('StrategicStructureComponent')
-    pkg.require(leaf.get('Classification')=='StrategicStructure' and data.findtext('Category').strip()=='SupplyDepot'
-                and data.findtext('Level').strip()=='1' and data.findtext('TurnsToBuild').strip()=='0'
-                and data.findtext('RegionSupplyCapModifier').strip()=='400')
-    selector(folder, game_root, pair=True, depot=True)
+    stock = ET.parse(game_root/'ModTools/src/xml/GameConstants.xml')
+    purchase, = stock.findall('GameConstantsClass/StrategicPurchaseSupplyCostResources')
+    pkg.require(purchase.text.strip()=='500')
+    selector(folder, game_root, pair=True, supply=True)
     # The harness requires a single registration and the matching solo manager art.
     shared = {pkg.CONFIG, pkg.CSV, pkg.FIELDS, pkg.META, 'TheGreatWar_Mod.jpg'}
     for name, control, flags in zip(FIELDS, sources, (('--wood', pkg.KITS['belleau'][0], '--sparse'),
@@ -58,7 +55,7 @@ def build(*, install=False):
     pkg.require(__debug__ and Path.cwd() == pkg.ROOT)
     rev = pkg.revision(GUIDE)
     sources = [pkg.original((rel, pin), stem=stem) for stem, rel, pin in (pkg.KITS[k] for k in FIELDS)]
-    files = pkg.depot_daily(rev, *sources, tile(), DESCRIPTION)
+    files = pkg.supply_daily(rev, *sources, tile(), DESCRIPTION)
     payload = pkg.manifest(files, rev, GUIDE)
     out = Path(tempfile.mkdtemp(prefix='daily-', dir=pkg.WORK))
     pin = pkg.archive_check(payload, out, f'V2-daily-{rev[:12]}.zip', lambda folder: validate(folder, sources))
