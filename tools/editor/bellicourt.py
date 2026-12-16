@@ -5,6 +5,7 @@ if __name__ == '__main__' and not __package__:
 
 import shutil
 import xml.etree.ElementTree as ET
+from tools.twwf.mapio import group, prop, objects
 from tools.editor.verify import MAPS, NAME, WORK, check_sob, field, require
 
 TITLE = 'V2_BELLICOURT_00'
@@ -18,19 +19,6 @@ ROLES = {
     'SHARED': {f'REINFORCEMENT_SPAWN_POINT_MAGNET_OBJECT_{i:03d}': xy
                for i, xy in enumerate((x, y) for x in (-11920, 11920)
                                       for y in (11760, 8600, 400, -9220, -12300))}}
-
-
-def group(root, name):
-    return root.find(f'.//Chunk[@Name="{name}"]')
-
-
-def prop(obj, name):
-    return obj.find(f'.//MicroChunk[@Name="{name}"]/*')
-
-
-def objects(root):
-    for item in group(root, '140'):
-        yield prop(item, 'NAME_DATAPACK_MICROCHUNK').text, item
 
 
 def seed(layer, output):

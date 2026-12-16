@@ -2,7 +2,7 @@
 import hashlib
 import os
 from pathlib import Path
-from tools.twwf.mapio import recipe_path
+from tools.twwf import mapio
 
 import numpy as np
 
@@ -13,17 +13,10 @@ from .paired import compare
 
 
 def local(tag, recipe, edited):
-    run = WORK/'runs'/tag
-    private(run)
-    script = recipe_path('belleau', recipe).read_text()
-    need((run/'steps').read_text()==script, 'recipe changed')
-    need('closing private session None' in (run/'console').read_text(), 'unfinished run')
-    if edited:
-        need((run/'source').read_text()=='sealed','wrong bind')
-    for line in script.splitlines():
-        if line.startswith('expect '):
-            _, name, title = line.split(' ', 2)
-            need(title in (run/(name+'.txt')).read_text(), line)
+    run = mapio.readback(WORK,'belleau',tag,recipe)
+    source = run/'source'
+    private(source,False)
+    need(source.read_text()==('sealed' if edited else 'field'),'wrong bind')
     return run
 
 

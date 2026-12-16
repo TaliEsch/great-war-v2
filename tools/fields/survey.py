@@ -13,7 +13,7 @@ from PIL import Image
 from .deploy import BOURLON, D, PHASES, WAIST, plan, positions, scripts
 from .intake import ROWS, collect, fetch, inspect, require
 
-from tools.twwf.screen import MOVE, PALETTE, SCALE, TERRITORY, check_grid, crop, patch, scale
+from tools.twwf.screen import MOVE, PALETTE, SCALE, TERRITORY, check_grid, crop, legend, patch, scale
 
 REGION = dict(zip(ROWS[BOURLON], PALETTE, strict=True))
 WAIST_REGION = dict(zip(ROWS[WAIST], PALETTE[:6], strict=True))
@@ -39,10 +39,7 @@ def panes(grid, regions, movement, *, stem):
             require(im.format=='PNG' and im.size==(1600,1600) and im.mode=='RGB', 'need tall editor view')
             return np.array(im)
     top, paint, travel = map(read,(grid,regions,movement))
-    for i,c in enumerate(PALETTE):
-        y = 137+17*i
-        hits=(paint[y-6:y+6,27:40]==c).all(axis=-1).sum()
-        require(hits==0 if stem==WAIST and i>=6 else hits>40, 'wrong region legend')
+    legend(paint,6 if stem==WAIST else 8,veto_extra=True)
     moves = crop(travel,MOVE)
     border(stem,moves)
     return top, crop(paint,TERRITORY), moves

@@ -11,7 +11,7 @@ from PIL import Image
 from tools.woodland.editor import competition, dossier as w
 from tools.woodland.terrain import D, decode, encode, pixel, surface, zone
 from tools.editor.verify import pixels
-from tools.twwf.screen import alignment, relative_scale, same_movement
+from tools.twwf.screen import alignment, legend, relative_scale, same_movement
 from .intake import WORK, field, need, private, verify
 
 MAPS = WORK/'field'
@@ -69,14 +69,14 @@ def overview(grid, final, reference=None):
     w.same_regions(regions, w.panel(ORIG/'regions.png', w.TERRITORY))
     w.movement(move)
     w.verify_regions(regions)
+    with Image.open(run/'regions.png') as im:
+        counts = legend(np.asarray(im.convert('RGB')),len(w.LEGEND))
     for i, color in enumerate(w.LEGEND):
-        y = 137+17*i
-        swatch = w.panel(run/'regions.png',(27,y-6,40,y+6))
-        n = (swatch == color).all(axis=-1).sum()
+        n = counts[i]
         mask = (regions == color).all(axis=-1)
         rows,cols = np.where(mask)
         print(w.ORDER[i],n,'x',cols.min(),cols.max(),'y',rows.min(),rows.max())
-        need(n > 40 and not mask[176:201].any(),'legend or centre')
+        need(not mask[176:201].any(),'legend or centre')
     for key, pt, exit_ in D['exits']:
         need(zone(pt)==zone([v+75 for v in pt])==key, 'wrong reserve assignment')
         blue = (move==(18,52,86)).all(axis=-1)

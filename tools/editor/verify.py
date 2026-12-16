@@ -10,7 +10,7 @@ import heapq
 import json
 import math
 from pathlib import Path
-from tools.twwf.mapio import DOCS, recipe_path
+from tools.twwf.mapio import DOCS, readback
 from tools.twwf.screen import travel as overview
 import xml.etree.ElementTree as ET
 
@@ -148,17 +148,7 @@ def main():
     parser.add_argument('reopen')
     args = parser.parse_args()
     for step, tag in vars(args).items():
-        here = WORK/'runs'/tag
-        require(here.resolve().parent == WORK/'runs', 'not a local run')
-        require((here/'steps').read_bytes() == recipe_path('quentin', step).read_bytes(), 'recipe drift')
-        require('closing private session None' in (here/'console').read_text(), 'incomplete run')
-        for line in (here/'steps').read_text().splitlines():
-            if line.startswith('expect '):
-                _, image, title = line.split(' ', 2)
-                require(title in (here/(image+'.txt')).read_text(), line)
-                with Image.open(here/(image+'.png')) as screenshot:
-                    require(screenshot.size == (1600, 1050), 'wrong display')
-                    screenshot.verify()
+        readback(WORK,'quentin',tag,step,verify_images=True)
     before = (WORK/'runs'/args.generate/'confirm.txt').read_text()
     after = (WORK/'runs'/args.generate/'after.txt').read_text()
     dialog = 'Generate Default Movement Passability'

@@ -2,7 +2,7 @@
 import numpy as np
 from PIL import Image
 
-from .mapio import MODEL, require as need
+from .mapio import MODEL, ROOT, private, require as need
 
 MOVE = tuple(MODEL['movement'])
 TERRITORY = tuple(MODEL['territory'])
@@ -51,10 +51,82 @@ def runs(before, after):
                   [(colors[k].tolist(),int(ns[k])) for k in ns.argsort()[::-1][:5]])
 
 
+def blend(pixels, rgb, message):
+    """Require one interpolation toward green across all channels, up to rounding."""
+    edge = pixels.astype(float)-GREEN
+    direction = np.subtract(rgb,GREEN,dtype=float)
+    need((direction!=0).any(),'clear as paint')
+    weight = (edge @ direction)/(direction @ direction)
+    need(((weight>0)&(weight<1)).all() and
+         (abs(edge-weight[:,None]*direction)<=1).all(),message)
+
+
+def paired(base, painted, rgb, boxes):
+    """The editor snaps to whole cells. Allow the rims to vary by one pixel."""
+    need(base.shape == painted.shape and len(boxes) == 2, 'unexpected control')
+    changed = (base!=painted).any(axis=2)
+    need((painted[changed]==rgb).all(), 'unexpected changed colour')
+    permitted = np.zeros_like(changed)
+    for left,top,right,bottom in boxes:  # half-open, overview-local XY
+        need(0 < left < right < changed.shape[1] and 0 < top < bottom < changed.shape[0], 'off overview')
+        need(right-left >= 6 and bottom-top >= 6, 'small patch')
+        rim = permitted[top-1:bottom+1,left-1:right+1]
+        need(not rim.any(), 'overlapping patches')
+        rim[:] = True
+        need(changed[top+1:bottom-1,left+1:right-1].all(), 'incomplete paint')
+    need(not changed[~permitted].any(), 'edited outside patches')
+    return changed
+
+
+def movement(base, painted, boxes):
+    """Two blue Movement patches on otherwise clear ground (not vehicle proof).
+
+    The overview can blend a boundary with the background. Accept only
+    green/blue interpolation there. Don't credit that fringe as blue.
+    """
+    need(base.shape == painted.shape and base.shape[-1] == 3, 'wrong overview')
+    changed = (painted != base).any(axis=2)
+    need((base[changed] == GREEN).all(), 'not clear ground')
+    faded = changed & (painted != BLUE).any(axis=2)
+    rgb = painted[faded]
+    need((rgb[:,0] == 0).all() and (rgb.sum(axis=1) == 255).all(), 'unexpected blend')
+    full, core = painted.copy(), painted.copy()
+    full[faded] = BLUE
+    core[faded] = base[faded]
+    paired(base, full, BLUE, boxes)  # no new mark, even blended, outside the margin
+    return paired(base, core, BLUE, boxes)
+
+
+def brush(base, painted, boxes, palette):
+    """Validate two different Brush colours, preserving the full fringe.
+
+    Palette must be read back from a reviewed control, not inferred from
+    these same pixels. A changed pixel outside the two margins is a veto.
+    The colour check does not replace reading Current Context Value.
+    """
+    need(base.shape == painted.shape and base.shape[-1] == 3, 'wrong overview')
+    need(len(palette) == len(boxes) == 2 and palette[0] != palette[1], 'distinct brush expected')
+    changed = (painted != base).any(axis=-1)
+    need((base[changed] == GREEN).all(), 'not clear ground')
+    full, core = base.copy(), base.copy()
+    for (left,top,right,bottom), rgb in zip(boxes,palette,strict=True):
+        need(tuple(rgb) not in (GREEN,BLUE), 'not a brush colour')
+        region = np.zeros_like(changed)
+        region[top-1:bottom+1,left-1:right+1] = True
+        region &= changed
+        exact = region & (painted==rgb).all(axis=-1)
+        blend(painted[region & ~exact], rgb, 'unknown brush colour')
+        full[region] = BLUE
+        core[exact] = BLUE
+    need(((full!=base).any(axis=-1)==changed).all(), 'changed outside brush')
+    paired(base, core, BLUE, boxes)
+    return paired(base, full, BLUE, boxes)
+
+
 def rectangles(before, after, boxes, colors):
     """Full changed footprint + exact solid cores. No unknown fringe pixels.
 
-    Like tools/editor/forest.py but with fixed calibrated half-open GUI boxes,
+    Unlike the snap-tolerant paired check, use fixed calibrated half-open GUI boxes,
     no slack, including a veto on an isolated cursor mark anywhere in-frame.
     """
     changed=delta(before,after)
@@ -67,12 +139,7 @@ def rectangles(before, after, boxes, colors):
         region=after[t:b,l:r]
         exact=(region==rgb).all(axis=2)
         need(exact[1:-1,1:-1].all(),'hole in solid core')
-        edge=region[~exact].astype(float)-GREEN
-        direction=np.subtract(rgb,GREEN,dtype=float)
-        need((direction!=0).any(),'clear as paint')
-        weight=(edge @ direction)/(direction @ direction)
-        need(((weight>0)&(weight<1)).all() and
-             (abs(edge-weight[:,None]*direction)<=1).all(),'unexpected edge colour')
+        blend(region[~exact], rgb, 'unexpected edge colour')
         full[t:b,l:r]=True
         solid[t:b,l:r]=exact
     need(np.array_equal(full,changed),'missing or excess change')
@@ -80,13 +147,14 @@ def rectangles(before, after, boxes, colors):
 
 
 def rim(solid, brush, margin):
-    need(brush.dtype==solid.dtype==bool and brush.shape==solid.shape and
+    """Require a complete movement exclusion rim around the full brush."""
+    need(solid.ndim==2 and brush.dtype==solid.dtype==bool and brush.shape==solid.shape and
          margin>0 and brush.any(),'invalid masks')
     h,w=brush.shape
     padded=np.pad(solid,margin)
     for j in range(2*margin+1):
         for i in range(2*margin+1):
-            need(padded[j:j+h,i:i+w][brush].all(),'insufficient inset')
+            need(padded[j:j+h,i:i+w][brush].all(),'not enough outer movement')
 
 
 def same_movement(move, saved):
@@ -141,9 +209,35 @@ def patch(a, x, y, radius=3):
     return a[j-radius:j+radius+1,i-radius:i+radius+1]
 
 
+def legend(frame, count, *, veto_extra=False):
+    """Count direct swatch hits, optionally vetoing unused palette rows."""
+    need(0<count<=len(PALETTE),'legend size')
+    counts = []
+    for i,c in enumerate(PALETTE if veto_extra else PALETTE[:count]):
+        y = 137+17*i
+        hits = (crop(frame,(27,y-6,40,y+6))==c).all(axis=-1).sum()
+        need(hits>40 if i<count else hits==0, 'wrong region legend '+str(i))
+        counts.append(hits)
+    return counts
+
+
+def region_at(pane, x, y, palette, index, name):
+    """Allow a brighter viewport glyph on the rim, never another region or lost centre."""
+    tile = patch(pane,x,y)
+    hit = (tile==palette[index]).all(axis=-1)
+    need(hit.shape==(7,7) and hit[3,3] and hit.mean()>=.75 and
+         (tile[~hit]>=palette[index]).all() and
+         not any((tile[~hit]==c).all(axis=-1).any() for c in palette),'region '+name)
+
+
+def project(x,y,scale=SCALE):
+    """Map world coordinates to the measured tall-view camera, before rounding."""
+    return CAMERA_X+scale*x,CAMERA_Y-scale*y
+
+
 def check_grid(top,role,xy,scale):
-    x,y = xy
-    col,row = round(CAMERA_X+scale*x),round(CAMERA_Y-scale*y)
+    """Require a visible marker or control around the predicted anchor."""
+    col,row = map(round,project(*xy,scale))
     area = top[row-4:row+5,col-4:col+5].astype(int)
     need(area.shape==(9,9,3), 'out of view '+role)
     if role in ('S','N') or role.startswith('MARKER_'):
@@ -233,3 +327,28 @@ def clearances(mask):
     points = terrain.clearances('saddles',wood,preserve_village=True)
     need(points.keys()==terrain.check('saddles')[0].keys(), 'roster')
     return wood
+
+
+def main():
+    """Compare existing W18 run/tag views without moving or provisioning evidence."""
+    import argparse
+    import re
+    parser = argparse.ArgumentParser(description=main.__doc__)
+    parser.add_argument('views',nargs='+',metavar='run/view')
+    args = parser.parse_args()
+    root = ROOT/'tools/bourlon_finish/private/work'
+    private(root)
+    base = None
+    for name in args.views:
+        need(re.fullmatch(r'[a-zA-Z0-9_-]+/[a-zA-Z0-9_-]+',name), 'need run/view')
+        path = root/'runs'/(name+'.png')
+        private(path,False)
+        if base is None:
+            base = overview(path)
+        else:
+            print(path.relative_to(root))
+            runs(base,overview(path))
+
+
+if __name__=='__main__':
+    main()

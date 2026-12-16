@@ -445,3 +445,91 @@ def confirm(work, run, code):
     if code==0:
         with (run/'complete').open('x') as out:
             out.write(after)
+
+
+def group(root, name):
+    return root.find(f'.//Chunk[@Name="{name}"]')
+
+
+def prop(obj, name):
+    return obj.find(f'.//MicroChunk[@Name="{name}"]/*')
+
+
+def objects(root):
+    for item in group(root, '140'):
+        yield prop(item, 'NAME_DATAPACK_MICROCHUNK').text, item
+
+
+def inventory(path, roles, regions, *, control, lattice):
+    """Verify native anchors, factions, attachment offsets and lattice against design."""
+    from tools.maps.editor import parse_sob
+    root,data = parse_sob(path,path.read_bytes())
+    require(data['size']==MODEL['world'] and data['bounds']==[[-12440,-15540],[12440,15540]] and
+            data['region_grid']==dict(columns=683, rows=838, cell=40), 'unexpected frame')
+    require(data['regions']==regions,'region declaration drift')
+    objs = {obj['id']:obj for obj in data['objects']}
+    expected = sum(1 if name.startswith('MARKER_') else 2 for name in roles)
+    require(len(objs)==expected,'wrong object count')
+    by_name = {obj['name']:obj for obj in objs.values()}
+    records = dict(objects(root))
+    for name,xy in roles.items():
+        obj = by_name[name]
+        require(obj['type']==name[:-4] and obj['xyz'][:2]==list(xy),name)
+        if name.startswith('MARKER_'):
+            facing = prop(records[name],'FACING_DATAPACK_CHUNK').text
+            require(list(map(float,facing.split()))==[0,0,45.010986],'start rotated')
+            require(obj['faction']=='HUMANPLAYER' and obj['parent'] is None and lattice(*xy),name)
+        else:
+            flag = objs[obj['parent']]
+            faction = 'ENEMYPLAYER' if control else 'ENVIRONMENTPLAYER'
+            require(flag['type']=='SPAWNER' and flag['faction']==faction,'wrong flag')
+            require(flag['xyz'][:2]==[c+75 for c in xy],'detached flag')
+    return data
+
+
+def native_files(maps, inputs, title, layers):
+    """Yield a terrain, complete companion sets and the original preview, in order."""
+    yield maps/(title+'.ted'), 'Maps'
+    for layer in layers:
+        for ext in ('sob','cpd','gpd'):
+            yield maps/f'{title}_{layer}.{ext}', 'Maps/'+('ServerObjects' if ext=='sob' else 'Passability')
+    yield inputs/(title+'.tga'), 'Textures/SRGB'
+
+
+def file_records(files):
+    """Index independent editor saves only; do not interpret opaque companions."""
+    records = []
+    for f,folder in files:
+        require(f.resolve()==f and f.is_file() and f.stat().st_nlink==1 and f.stat().st_size, str(f))
+        records.append(dict(source=str(f), target=f'Data/Art/{folder}/{f.name}', bytes=f.stat().st_size,
+                            sha256=digest(f)))
+    return records
+
+
+def readback(work, field, tag, step, *, verify_images=False):
+    """Check local evidence against its actual recipe, titles and completion marker."""
+    require(re.fullmatch('[a-zA-Z0-9_-]+',tag),'bad run tag')
+    run = work/'runs'/tag
+    private(work)
+    private(run)
+    def file(name):
+        path = run/name
+        private(path,False)
+        return path
+    path = recipe_path(field,step)
+    script = path.read_bytes()
+    if (run/'overlay').exists() and MODEL['recipes'].get(field+'/'+step,{}).get('visual'):
+        require(file('overlay').read_text()=='visual\n','wrong overlay')
+        script = recipe(field+'/'+step,'visual').steps.encode('ascii')
+    require(file('steps').read_bytes()==script,'recipe mismatch')
+    require('closing private session None' in file('console').read_text().splitlines(),'unfinished run')
+    for line in script.decode('ascii').splitlines():
+        if line.startswith('expect '):
+            _,name,title = line.split(' ',2)
+            require(re.fullmatch('[a-zA-Z0-9_-]+',name) and title in file(name+'.txt').read_text(),line)
+            if verify_images:
+                from PIL import Image
+                with Image.open(file(name+'.png')) as screenshot:
+                    require(screenshot.size==display(script.decode('ascii')),'wrong display')
+                    screenshot.verify()
+    return run

@@ -1,6 +1,6 @@
 """Waist import gates and unpainted XML inputs. Run with python -B -m."""
 from pathlib import Path
-from tools.twwf.mapio import recipe_path
+from tools.twwf import mapio
 import shutil
 import xml.etree.ElementTree as ET
 
@@ -10,7 +10,7 @@ from tools.woodland.terrain import D, ROOT, decode, encode, pixel, surface, zone
 from .paint import TITLE
 
 from tools.editor.verify import MAPS, WORK, check_sob, overview, pixels, require
-from tools.editor.bellicourt import group, objects
+from tools.twwf.mapio import group, objects
 
 CTRL = 'ALLIED_CTRL'
 SHARED = 'SHARED'
@@ -24,16 +24,7 @@ ROLES = {
 
 
 def screen(tag, step):
-    run = WORK/'runs'/tag
-    require(run.resolve().parent == WORK/'runs', 'not local evidence')
-    steps = recipe_path('belleau', step).read_text()
-    require((run/'steps').read_text() == steps, 'recipe drift')
-    require('closing private session None' in (run/'console').read_text(), 'unfinished run')
-    for line in steps.splitlines():
-        if line.startswith('expect '):
-            _, name, text = line.split(' ', 2)
-            require(text in (run/(name+'.txt')).read_text(), line)
-    return run
+    return mapio.readback(WORK,'belleau',tag,step)
 
 
 def relief(export):

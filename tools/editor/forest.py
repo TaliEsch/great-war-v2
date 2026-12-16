@@ -8,7 +8,7 @@ from pathlib import Path
 
 from tools.editor.crossing import create, PRIVATE, digest, require
 from tools.editor.scenery import visual_files
-from tools.fields.canopy import border, brush, movement, paired
+from tools.twwf.screen import rim as border, brush, movement, paired
 
 
 TED = '25c42fef6fd4ea89d084f85a733f6c5b7b553300a5b9bfea32de8af59ca5959f'
