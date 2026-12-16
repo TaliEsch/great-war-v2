@@ -1,0 +1,135 @@
+"""Veto a proposed ordinary layout using the actual two tall-view reopens.
+
+No registration, terrain inference or binary editing. Caller must review the
+receipt, evidence provenance and separate height survey before using a result.
+"""
+from io import BytesIO
+import hashlib
+from pathlib import Path
+
+import numpy as np
+from PIL import Image
+
+from .deploy import BOURLON, D, PHASES, WAIST, plan, positions, scripts
+from .intake import collect, fetch, inspect, require
+
+# W5 fixed-Xvfb method, tools/editor/bundle.py:68–105,138–152. Only these
+# calibrated panes and exact colours. Don't threshold a blended pixel as clear.
+PALETTE = ((181,230,29), (179,255,255), (213,162,213), (136,0,21),
+           (94,72,0), (202,156,0), (18,92,40), (0,121,121))
+REGION = dict(zip('ABXY'+'SN', (PALETTE[i] for i in (0,1,3,4,6,7)), strict=True))
+ZONE, CLEAR, SKIRT = (18,52,86), (0,255,0), (188,0,188)
+
+
+def panes(grid, regions, movement):
+    def read(data):
+        with Image.open(BytesIO(data)) as im:
+            require(im.format=='PNG' and im.size==(1600,1600) and im.mode=='RGB', 'need tall editor view')
+            return np.array(im)
+    top, paint, travel = map(read,(grid,regions,movement))
+    for i,c in enumerate(PALETTE):
+        y = 137+17*i
+        require((paint[y-6:y+6,27:40]==c).all(axis=-1).sum()>40, 'wrong region legend')
+    moves = travel[369:754,101:413]
+    edge = (moves==SKIRT).all(axis=-1)
+    require(edge[[0,-1]].all() and edge[:,[0,-1]].all(), 'wrong movement pane')
+    return top, paint[521:898,104:410], moves
+
+
+def check_grid(top,role,xy):
+    x,y = xy
+    col,row = round(1067+.03796*x),round(828-.03796*y)
+    area = top[row-4:row+5,col-4:col+5].astype(int)
+    require(area.shape==(9,9,3), 'out of view '+role)
+    if role in ('S','N'):
+        marked = (area[:,:,2]-area[:,:,0]>35) & (area[:,:,2]>135)
+    else:
+        marked = (area==(0,122,0)).all(axis=-1)
+    require(marked.sum()>=2, 'control not visible near '+role)
+
+
+def sample(pane,xy,c,r,what):
+    x,y=xy
+    h,w=pane.shape[:2]
+    i,j=round((w-1)/2+x*w/27320),round((h-1)/2-y*h/33520)
+    square=pane[j-r:j+r+1,i-r:i+r+1]
+    require(square.shape==(2*r+1,2*r+1,3) and (square==c).all(), f'{what} at {xy}')
+
+
+def approaches(stem):
+    if stem==BOURLON:
+        for key,x,y,a,b in plan('saddles')['exits']:
+            yield key,(x,y),(a,b)
+    else:
+        require(stem==WAIST, 'unknown design')
+        for key,start,end in D['exits']:
+            yield {'south':'S','north':'N'}.get(key,key),tuple(start),tuple(end)
+
+
+def placements(stem, anchors, parents, views):
+    top, paint, travel=views
+    def ground(role,xy,r=2,kind=CLEAR):
+        sample(paint,xy,REGION[role],r,'territory '+role)
+        sample(travel,xy,kind,r,'movement '+role)
+    def flag(name,xy):
+        parent=parents.pop(name)
+        require(tuple(parent)==tuple(k+75 for k in xy), 'flag offset '+name)
+        return parent
+    parents=parents.copy()
+    marks=positions(stem)
+    for role,xy in marks.items():
+        require(list(xy)==anchors[role]['xy'], 'review saved placement '+role)
+        check_grid(top,role,xy)
+        ground(role,xy)
+        if role in ('S','N'):
+            x,y=xy
+            require((x%960,y%1600) in PHASES, 'review command lattice '+role)
+            for dx in (-960,960):
+                ground(role,(x+dx,y))
+        else:
+            ground(role,flag(role,xy))
+    magnets={tuple(row['xy']):name for name,row in anchors.items() if name.startswith('M')}
+    require(len(magnets)==10 and len(anchors)==16, 'unexpected reserve count')
+    for role,start,exit_xy in approaches(stem):
+        require(start in magnets, 'unmatched magnet '+str(start))
+        name=magnets.pop(start)
+        ground(role,start,2,ZONE)
+        ground(role,flag(name,start),2,ZONE)
+        ground(role,exit_xy)
+    require(not magnets and not parents, 'unmatched approach or flag')
+    return scripts(stem,ground)
+
+
+def review(stem,files,views):
+    result=inspect(stem,files)
+    require(not result['review'], str(result['review']))
+    from skirmish import parse_sob  # local reader loaded by intake.inspect
+    objs={}
+    for name,data in files.items():
+        if name.endswith('.sob'):
+            _,doc=parse_sob(Path(name),data)
+            objs.update((row['id'],row) for row in doc['objects'])
+        elif name.endswith('.tga'):
+            with Image.open(BytesIO(data)) as im:
+                require(im.size==(1024,1024) and im.mode=='RGBA' and im.format=='TGA','preview')
+                im.load()
+    anchors=result['anchors']
+    parents={}
+    for key,row in anchors.items():
+        p=objs[row['anchor']]['parent']
+        if p is not None:
+            parents[key]=objs[p]['xyz'][:2]
+    return placements(stem,anchors,parents,views)
+
+
+def survey(stem,root,receipt,views):
+    # Paths and expected hashes must come from the reviewed handoff, never
+    # discovered from sibling working trees. Use private local copies only.
+    size,sha=receipt
+    files=collect(stem,root,root/'receipt.json',size,sha)
+    images=[]
+    for tag in ('grid','regions','movement'):
+        size,sha=views[tag]
+        images.append(fetch(root,root/(tag+'.png'),size,sha))
+    layout=review(stem,files,panes(*images))
+    return {name:hashlib.sha256(data).hexdigest() for name,data in layout.items()}

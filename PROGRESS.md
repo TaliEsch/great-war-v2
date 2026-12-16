@@ -220,3 +220,7 @@ Owner trial target 21 December evening; deadline 22 December 2026. **Game-verifi
 ### 01:39 GMT · private field archive
 
 * **Bellicourt 0.4**: first [real editor-field archive](docs/tests/bellicourt-layers.md#lead--16-dec-0139-gmt--first-private-field-archive), **not game-verified**, one card, no proxies. Includes a dedicated [guide](docs/BELLICOURT.md); not an update to install over the offline studies. Both rebuilds reproduced SHA-256 `1262e7699b57ab34d8ced3dba9bfb85d34350a12d901de4003df68f305b26be0`. Keep sparse terrain until the separate scenery pass can run safely. Prioritize production editor jobs. No change to the Steam Cloud stop.
+
+### 01:46 GMT · editor handoff
+
+* [Saved-position and ground check](docs/tests/wood-deployment.md#0146-gmt--handoff-survey-prepared-no-wood-received-yet) ready for Waist and Bourlon, calibrated on real editor panes. Contrasting marker overpaint can mask territory: get a clear view before accepting. Both woods still await editor handoff. No new registrations, launcher or installation changes.
