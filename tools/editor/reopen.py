@@ -9,5 +9,7 @@ def read_only(recipe):
     original = 'wait 7\nexpect terrain V2_BELLICOURT_00.ted - <no server object file>\nclick 22 37\nwait 1\nclick 111 156\nwait 2\nexpect object Open\n'
     if text.count(original) != 1:
         raise ValueError('unknown object menu sequence')
+    if recipe.stem != 'crosscheck':
+        text = text.replace('wait 9\nclick 22 37', 'wait 17\nclick 22 37', 1).replace('click 83 83', 'dialog 83 83 Open', 1)
     return text.replace(original, original.replace('wait 7', 'wait 16').replace(
         'wait 1\nclick 111 156', 'wait 2\ndialog 111 156 Open'))

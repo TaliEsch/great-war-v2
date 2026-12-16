@@ -105,6 +105,8 @@ class Scenery(unittest.TestCase):
             path = Path(__file__).with_name(stem+'.steps')
             text = read_only(path)
             self.assertIn('wait 16\nexpect terrain', text)
+            if stem != "crosscheck":
+                self.assertIn("wait 17\nclick 22 37\nwait 1\ndialog 83 83 Open", text)
             self.assertIn('dialog 111 156 Open\nwait 2\nexpect object Open\ntype V2_', text)
             suffix = 'expect object Open\n'
             self.assertEqual(text.split(suffix)[1], path.read_text().split(suffix)[1])
