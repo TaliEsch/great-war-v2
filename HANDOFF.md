@@ -1,4 +1,4 @@
-# Lead handoff · 16 Dec 2026, 09:37 UTC · day 2
+# Lead handoff · 16 Dec 2026, 09:38 UTC · day 2
 ## Current state (five lines)
 1. Master: zero game-verified features, zero calibration battles. Daily 0.6 `v2-day2` at 331ec90, file-installed privately; no launch. See PROGRESS.md first.
 2. Private standalone Belleau Waist and Bellicourt skirmishes built; Bourlon sparse terrain has W18+20 evidence, no working forest. None bound to campaign.
@@ -15,7 +15,7 @@
 
 ## Worker queue · lead self-service, 16 Dec
 - Use `/home/tali/setup/twwf-start-worker.sh <id>` after checking the brief, then `/home/tali/setup/twwf-remove-worker.sh <id>` after merge. Max three busy workers; no Claude dispatch. Check ignored outputs and preserve private evidence before cleanup; never chmod shared hardlinks. Do not write through `work` symlinks. No worker game access.
-- W25 (`ses_d81e61fe3ffeyOVgjWqbRv5eev`) first Allied crisis slice inactive, PR #12 `0df31cd` under re-review. W34 contracts merged #11 `0ae3502`, worktree retired. Use workers/W34-report.md for 22 and 29 Dec drift checks. W26 awaits independent private editor provisioning. No third worker needed now.
+- W25 retired after #12 `f51cf63`. First Allied dilemma is an offline rule only. Hold the other chains until stock queue admission, completion order and fresh human balances (including Will) are proven. W34 contracts merged #11 `0ae3502`, worktree retired. Use workers/W34-report.md for 22 and 29 Dec drift checks. W26 awaits independent private editor provisioning. No active workers.
 - For follow-ups use OpenChamber session.send with worker's absolute directory ../twwf-wt-Wnn, sessionId, returnResult:true. Do not poll. Owner decisions and safety via wa.
 - W21, W22, W23, W33 worktrees removed. Preserved branches w/W21 f9f2857 (boundary unchanged; check placement/M7 in play), w/W22 1333941 and w/W23 fc56754 (acceptance notes), squashed/w/W33-4000674. See PROGRESS for private scratch. No more editor surveys for W21.
 

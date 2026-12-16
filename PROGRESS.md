@@ -6,7 +6,7 @@
 |---|---|---|---|---|
 | Regional memory: shelled ground, trenches, strongpoints | MUST | Partial on master: Verdun observer + offline fixture; no live effect | No | No |
 | Campaign battle variety: raids, holds, breakthroughs, sieges | MUST | No; two skirmish experiments only | No | No |
-| Home-front choices and delayed consequences | MUST | No | No | No |
+| Home-front choices and delayed consequences | MUST | Partial: [1916 ballot → relief](docs/designs/crises.md), offline rule only; no delivery | No | No |
 | Multi-turn offensive preparation | MUST | No | No | No |
 | Seasons and mud | SHOULD | No V2 change | No | No |
 | AI reserves, counters, repeat-failure restraint | SHOULD | No V2 change | No | No |
@@ -25,7 +25,7 @@
 
 ## 16 Dec 09:37 UTC · revised W25 slice · pre-merge
 
-- #12 `0df31cd` over `0ee36cf` (tree `784267e`): reviewed all three fixes, including unmodified input state on acceptance, invalid early dates, fresh relief-only Will and comparison at admission. CI now exercises the crisis replay. No live admission, payments or registration. `tools/check` comparison unchanged from first review (191→192 files, 12→14 Lua, 11 folders, 140 Python / 15,485 lines, zero detected duplicates). Independent private replay reproduced six of ten price pairs with different follow-ups; eight stock snapshots, all synthetic. Evidence `work/recheck12.yWJkMx/{base,combined,private-replay}`. Await exact-tip review and CI.
+- #12 `0df31cd` over `0ee36cf` (tree `784267e`): reviewed all three fixes, including unmodified input state on acceptance, invalid early dates, fresh relief-only Will and comparison at admission. CI now exercises the crisis replay. No live admission, payments or registration. `tools/check` comparison unchanged from first review (191→192 files, 12→14 Lua, 11 folders, 140 Python / 15,485 lines, zero detected duplicates). Independent private replay reproduced six of ten price pairs with different follow-ups; eight stock snapshots, all synthetic. Evidence `work/recheck12.yWJkMx/{base,combined,private-replay}`. 09:38: Gemini approved `0df31cd` with all three findings resolved; `pr-merge` confirmed CI and squashed as `f51cf63`. W25 retired. Not in `v2-day2`.
 
 ## 16 Dec 09:30 UTC · W25 first dilemma · pre-merge review
 
