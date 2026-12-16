@@ -28,6 +28,11 @@
 
 **Trial 22 Dec 2026 evening · freeze 29 Dec evening · integration, play tests, fixes and guide 30–31 Dec · final 1 Jan 2027.** Keep all eight and the maps in scope. Both handoffs exclude unverified features. A skirmish does not verify a campaign feature. Play-tests run in play-test workers via `../real-game-run` (AGENTS, owner 16 Dec). At risk: precise physical damage replay, permanent point control and the cross-battle state bridge. No full railway simulator or per-unit XP system forecast.
 
+## 16 Dec 13:19 UTC · orders, second review
+
+- #28 `da722e0`: reviewed both low fixes (early-end precedence and disabled save phases), replay and updated contract. No registration or activation; Stage 5 draft identical to `efc006e`. Standalone fixture exercised 196 fresh roots / 1,424 dispatches, simulated only.
+- Lead `tools/check` on `afc2cf1` and proposed `5b412c2`: 11 tools folders, 193→194 files, 140 Python / 16,120 lines, full duplicate reports zero, 16→18 mod Lua, 64 shared + 4 guard, existing offline replays. Private `work/hold-gate.j5PavSzP/`.
+
 ## 16 Dec 13:14 UTC · offline hold review
 
 - #28 `876f230`: lead inspected rule, data, contract and isolated recorder. No engine registration, HUD, score, payment or shared-state bypass. Rechecked the frozen draft against `efc006e` and both Stage 5 prompts; independent reviews outstanding. Keep the exact W30 worktree available while reviewers reference it. No activation or daily change.
