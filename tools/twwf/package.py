@@ -295,6 +295,11 @@ def memory_observer(rev, tile):
 
 def verify_memory(files):
     """Check append-only registration, one movement state and no unbound strings."""
+    cfg = files[LUA+'V2/Config.lua']
+    require(cfg.count(b'enabled=true, effects=false')==1)
+    for name,text in files.items():
+        if name.endswith('.lua'):
+            require(b'PGServer' not in text and b'Strategic_Region_Effect' not in text)
     settings = ET.fromstring(files['Data/XML/ModConfig.xml']).find('ModConfig')
     require(len(settings)==3)
     for kind,name in MEMORY_XML.items():

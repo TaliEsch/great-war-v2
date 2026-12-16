@@ -1,8 +1,25 @@
 -- CI: synthetic stock boundary. Private build: extracted V2 + shipped sandbox + stock Main.
 local path,source = arg[1] or 'mod/Data/luaversions/current/lua/',arg[2]
-local load,sandbox,restricted = assert(loadfile('tools/lua/harness.lua'))()(source)
+local load,sandbox,restricted,engine = assert(loadfile('tools/lua/harness.lua'))()(source)
 local function noop() end
 local function no() return false end
+-- Exercise the real dotted-name resolver and restricted require in the private build.
+-- All native modules are doubles. Only the extracted files and the one stock entry are read.
+local stock = 'MapScripts/FAR_STRATEGIC_EVENTS_FACTION_01.lua'
+if source then
+    local setup=sandbox()
+    setup.require,setup.ScriptRootPath=noop,''
+    load(source..'pglua/Init/Setup.lua',setup)
+    engine.PG_User_String,engine.PG_Print=setup.PG_User_String,noop
+    engine.ReadTextFile=function(name)
+        local file=assert(name:match('^lua/(.+)$'))
+        assert(file==stock or file:match('^V2/[%w_/]+%.lua$'))
+        local f=assert(io.open((file==stock and source..'lua/' or path)..file,'rb'))
+        local text=f:read('*a')
+        f:close()
+        return text
+    end
+end
 local function vm(options)
     local host = sandbox()
     local e = restricted and restricted:new():get_sandbox_env() or {
@@ -10,13 +27,13 @@ local function vm(options)
         pcall=pcall,next=next,error=error,table=table
     }
     local calls,markers,subscriptions,loaded = {},{},{},{}
-    local round,stock_calls = 4,0
+    local round,stock_calls = options.round or 4,0
     e.PG = {IsLoad=false}
     e.PG_Import = host.PG_Import
     e.print = function(line) markers[#markers+1] = line end
     e.GetTime = function() return 1 end
     if restricted then assert(e.math.randomseed); e.math.randomseed = noop end
-    local game,server = e.PG_Import('Libs.PGGame'),e.PG_Import('Libs.PGServer')
+    local game = e.PG_Import('Libs.PGGame')
     game.Get_Instance_Name = function() return 'V2_MEMORY_1916' end
     game.Get_Campaign_Game_Round = function() return round end
     game.Is_Object_In_State = no
@@ -38,20 +55,20 @@ local function vm(options)
     end
     e.Unregister_Global_Signal = function(handle) subscriptions[handle]=nil end
     local function record(action,region,id)
+        assert(action=='add' or action=='remove')
         assert(id=='V2_front_memory_BrokenApproaches')
         calls[#calls+1] = action..':'..region
         if options.reply then return options.reply(action) end
         return true
     end
-    server.Add_Strategic_Region_Effect = function(...) return record('add',...) end
-    server.Remove_Strategic_Region_Effect = function(...) return record('remove',...) end
+    local restricted_require=e.require
     function e.require(key)
         assert(not loaded[key],key)
         loaded[key] = true
         local file = key:gsub('%.','/')..'.lua'
-        if key=='MapScripts.FAR_STRATEGIC_EVENTS_FACTION_01' then
-            if source then return load(source..'lua/'..file,e) end
-            e.PGGame,e.PGServer=game,server
+        if restricted then return restricted_require(key) end
+        if file==stock then
+            e.PGGame=game
             e.TGWStrategicEventManager={CampaignInstances={CAMPAIGN_STRATEGIC_ALLIES_01=3}}
             e.Main=function() stock_calls=stock_calls+1 end
             return true
@@ -68,10 +85,19 @@ local function vm(options)
     end
     assert(rt.config.effects==false and rt.config.enabled==(arg[3]=='observer'))
     rt.config.enabled = not options.off
-    rt.config.effects = options.writes==true
+    assert(not rt.apply)
+    -- Synthetic effect trials supply a recording adapter *outside* the observer.
+    if options.restore then
+        e.PG.IsLoad=true
+        e.V2_State=rt.util.copy(options.restore.state)
+        for kind,name in pairs(options.restore.names) do
+            subscriptions[kind]={name=name,handler=e.V2_Signal,params={kind=kind}}
+        end
+    end
     e.Main()
+    if options.writes and e.V2_State then rt.config.effects,rt.apply=true,record end
     assert(stock_calls==1 and e.TGWStrategicEventManager.CampaignInstances.V2_MEMORY_1916==3)
-    if source then assert(next(e.TGWStrategicEventManager.StrategicEventsList)) end
+    if source and not options.restore then assert(next(e.TGWStrategicEventManager.StrategicEventsList)) end
     if options.off or options.fail then
         assert(not e.V2_State and not next(subscriptions))
         return
@@ -89,10 +115,18 @@ local function vm(options)
     local function reload()
         e.PG.IsLoad=true
         local saved=e.V2_State
-        e.Main()
+        if options.writes then
+            -- Test loads of the hypothetical active mode directly; the observer rejects them.
+            e.V2_State=rt.hooks.start(rt,round,saved,true,e.Register_Global_Signal,e.Unregister_Global_Signal,e.V2_Signal)
+        else e.Main() end
         assert(e.V2_State and e.V2_State~=saved and e.V2_State.round==round)
     end
-    return e,send,advance,reload,calls,markers
+    local function snapshot()
+        local names={}
+        for kind,sub in pairs(subscriptions) do names[kind]=sub.name end
+        return {state=rt.util.copy(e.V2_State),names=names}
+    end
+    return e,send,advance,reload,calls,markers,snapshot
 end
 
 local a,b,c='STRATEGIC_REGION_19','STRATEGIC_REGION_20','STRATEGIC_REGION_32'
@@ -102,6 +136,33 @@ local function report(from,to,n,name)
 end
 vm{off=true}
 vm{fail='destroyed'}
+-- Transfer only plain state and subscription names into independent, newly loaded VMs.
+-- No native serialization or restored stock state is simulated here.
+do
+    local original,send,advance,_,_,log,snapshot=vm{}
+    send('destroyed',report(a,b,2))
+    local saved=snapshot()
+    advance()
+    local candidate=log[#log]
+    assert(candidate:match('candidate '..b))
+    for _=1,2 do
+        local restored,emit,tick,reload,calls,lines=vm{restore=saved}
+        assert(restored.V2_Runtime~=original.V2_Runtime and lines[#lines]:match('restore r=4'))
+        assert(restored.V2_State and restored.V2_State~=saved.state)
+        emit('destroyed',report(a,b,2))
+        tick()
+        assert(lines[#lines]==candidate and #calls==0)
+        reload()
+        tick(5)
+        tick()
+        local count=0
+        for _,line in ipairs(lines) do if line==candidate then count=count+1 end end
+        assert(count==1 and #calls==0)
+    end
+    local fresh,_,tick,_,_,lines=vm{}
+    tick()
+    assert(not next(fresh.V2_State.slots.front_memory.data) and lines[#lines]~=candidate)
+end
 do
     local e,send,advance,_,calls,log=vm{}
     for _,r in ipairs({report(b,a,2),report(a,b,2),report(a,c,2)}) do send('destroyed',r) end
@@ -189,9 +250,10 @@ do
 end
 for _,damage in ipairs({function(s) s.round=1 end,function(s) s.version=99 end,
     function(s) s.slots.front_memory.version=3 end,function(s) s.slots.front_memory.data={round=4} end,
+    function(s) s.active[a]={owner='front_memory',expires=5,confirmed=true} end,
     function(s) s.bad=s end,function(s) s.bad=math.huge end,function(s) s.bad=noop end,
     function(s) s.bad=string.rep('x',129) end,function(s) s.active[a]={owner='unknown'} end}) do
-    local e=vm{writes=true}
+    local e=vm{}
     damage(e.V2_State)
     e.PG.IsLoad=true
     e.Main()

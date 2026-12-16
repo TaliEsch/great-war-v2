@@ -130,7 +130,10 @@ class ObserverTest(unittest.TestCase):
         self.assertNotIn(FIELDS,files)
         self.assertEqual(len(files),16)
         self.assertIn(b'enabled=true, effects=false', files[package.LUA+'V2/Config.lua'])
-        for name,token in [('Data/XML/V2_Campaigns.xml', b'append=""'),
+        with self.assertRaises(ValueError):
+            package.verify_memory(files | {package.LUA+'V2/Writer.lua':b'return PGServer'})
+        for name,token in [(package.LUA+'V2/Config.lua', b'effects=false'),
+                           ('Data/XML/V2_Campaigns.xml', b'append=""'),
                            ('Data/XML/V2_Approaches.xml', b'TacticalMovementSpeedDecrease'),
                            ('Data/XML/V2_Memory.xml', b'V2_Campaign.lua'),
                            ('Data/XML/ModConfig.xml', b'V2_Memory.xml')]:
