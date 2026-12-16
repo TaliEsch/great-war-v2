@@ -9,8 +9,7 @@
 - `test_masks.py` and `test_reopen.py` supply synthetic pixels; `test_sim.py` supplies alternate geometry.
 - `FinishTest` checks the fixed TEST payload, choices, exclusion from normal builds and scratch rejection.
   `tools/lua/finish.lua` tests both sides and scales, phase order and refusal. `test_state.lua` checks text fallbacks. Sealing checks both HUDs.
-- `test_variant.py` uses temporary synthetic XML for `tools.selector` and `variant.forecast` (string or Path).
-  Check monthly starts, conditioned pool output and CLI refusal on missing XML.
+- `test_variant.py` uses temporary synthetic XML for `tools.selector` and `variant.forecast` (string or Path). Check monthly starts, conditioned pool output and CLI refusal on missing XML.
 - `test_package.py` and `test_game.py` exercise config spacing, archive selection, sealing and scratch install.
 - `test_isolate` exercises SHARED digest pins, independent edits, and changed-input refusal.
   It checks author and pinned reopen evidence, shared control steps and drag timeout headroom.
@@ -21,6 +20,7 @@
 
 ## Invariants
 - `test_quality.py` uses mock formatters in a temporary Git repo and checks installer guard failures without downloads.
+- `test_ledger` uses disposable Git repositories, synthetic notes, UTC edges and PR identities to check independent clocks, drift, proof, role changes and the exact historical exception. No gameplay grading.
 - Use synthetic inputs, mocks and tracked sources only. No live game, editor, desktop or personal files.
 - A recorded refusal is not a launch. Count samples at both admission checks and exercise the independent running watchdog.
 - Exercise 91,999 and 92,000 millidegrees explicitly, not values derived from the implementation.

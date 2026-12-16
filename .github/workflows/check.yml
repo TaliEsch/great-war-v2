@@ -13,6 +13,17 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2  # PR merge commit and both actual parents
+      - name: Check ledger changes against the PR base
+        if: github.event_name == 'pull_request'
+        env:
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          HEAD_BRANCH: ${{ github.event.pull_request.head.repo.id == github.event.repository.id && github.head_ref || 'untrusted' }}
+        run: |
+          test "$(git rev-parse --verify HEAD^2)" = "$HEAD_SHA"
+          base=$(git rev-parse --verify HEAD^1)
+          python3 -B -m tools.twwf.ledger --check --base "$base" --branch="$HEAD_BRANCH"
       - name: Install lint and editor test dependencies (same layout tools/check expects)
         run: |
           sudo apt-get update -qq
