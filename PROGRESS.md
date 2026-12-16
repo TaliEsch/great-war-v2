@@ -168,3 +168,7 @@ Owner trial target 21 December evening; deadline 22 December 2026. **Game-verifi
 ### 00:05 GMT · Bellicourt starts
 
 * W13 merged and [reproduced](docs/tests/lead.md#16-dec-0003-gmt--historical-setup-review). Two missing start exports assigned to [W15](workers/W15.md), independently of the unresolved Allied AI handoff. No timed sends, card or campaign changes. See forecast above.
+
+### 00:10 GMT · Allied AI initialization
+
+* [14 delivery controls](docs/tests/bellicourt-start.md#lead--16-dec-0010-gmt--delivery-to-the-wrong-slot): a guarded binding works in the synthetic gap only. Early, late or failed sends still leave the wrong command; a caught module error can leave partial data. No documented ordering or isolated alternate hook found. Don't activate Bellicourt even if exports succeed. Return if a guaranteed handoff is identified. Next: check the skirmish deployment path for new fields. No live access.

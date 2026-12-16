@@ -8,11 +8,21 @@ from . import check
 
 class Setup(unittest.TestCase):
     def test_setup(self):
+        self.replay(False)
+
+    def test_delivery(self):
+        self.replay(True)
+
+    def replay(self, delivery):
         check.private_root()
         args = [check.read(check.HERE/'bind.lua')]
-        for row in check.read(check.HERE/'lua.sha256').decode().splitlines():
+        manifest = check.read(check.HERE/'lua.sha256')
+        if delivery:
+            manifest += check.read(check.HERE/'rpc.sha256')
+            args.extend([b'delivery', check.read(check.HERE/'delivery.lua')])
+        for row in manifest.decode().splitlines():
             digest, name = row.split()
-            self.assertRegex(name, r'^(pg)?lua/(AI|Design)/(data/)?\w+\.lua$')
+            self.assertRegex(name, r'^(pg)?lua/(AI|Design|Utils|Libs/AI)/(data/)?\w+\.lua$')
             data = check.read(check.PRIVATE/'ModTools/src/lua'/name)
             self.assertEqual(check.stage.digest(data), digest, name)
             args.extend([name.encode(), data])

@@ -4,6 +4,7 @@ local bind = assert(loadstring(args[1], '@bind.lua'))()
 local source = {}
 local first = #args-14
 for i=2,first-1,2 do source[args[i]] = args[i+1] end
+local delivery = source.delivery and assert(loadstring(source.delivery, '@delivery.lua'))(args[1], source)
 local unit = 'COMPANY_INFANTRY_BRITISH'
 local function noop() end
 local function shallow(t)
@@ -143,6 +144,12 @@ local function run(mode)
         if not libs[name] then libs[name] = load('pglua/'..name:gsub('%.','/')..'.lua') end
         return assert(libs[name])
     end
+    if delivery then
+        return delivery(mode, env, libs, load, fire, roles, lookups, signals, function()
+            assert(phase and not requested and #timers==0)
+            return nilSignal
+        end)
+    end
     env.PG_Import = env.PG_Require
     load('lua/AI/TGWAI.lua')
     env.InitializeAI(1)
@@ -221,7 +228,7 @@ local function run(mode)
         assert(mode=='endpoint' and requested and notified and available[unit]==2 and #result==1)
     end
 end
-for _,mode in ipairs({'baseline','return_only','late','early','reload','layout','foreign','extra','swapped',
+for _,mode in ipairs(delivery and source.modes or {'baseline','return_only','late','early','reload','layout','foreign','extra','swapped',
     'duplicate','missing','stale','invalid','wrong_side','capture','moved','alias','active',
     'lost_after_check','omitted','setup','full','empty','impassable','cost','endpoint'}) do
     local ok, why = xpcall(function() run(mode) end,debug.traceback)
