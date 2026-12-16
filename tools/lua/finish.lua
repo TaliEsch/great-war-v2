@@ -99,6 +99,12 @@ local function trial(winner, scale, variant, swap)
                 env.GamePhaseStarted_Handler({ PhaseName = 'GAME_PHASE_TACTICAL_' .. phase }, 'forwarded')
             confirm(n == phases and x == nil and y == 15)
         end
+        if variant == 'no timer' then
+            env.Phase01_ObjectiveObjects = nil
+            fire('PRE_BATTLE')
+            -- A missing timer spends the one chance even if the object appears later.
+            env.Phase01_ObjectiveObjects = { MainObjective = timer }
+        end
         if variant ~= 'early' then
             fire('PRE_BATTLE')
         end
@@ -191,5 +197,6 @@ for _, fault in ipairs({
 end
 if not selected or selected == 'clock' then
     trial('clock', tier or 40, 'custom')
+    trial('clock', tier or 40, 'no timer')
 end
 print('TEST only: private finish requests, stock forwarding, refusals and one attempt (offline)')

@@ -199,6 +199,7 @@ class FinishTest(unittest.TestCase):
             ("valid.lua", b"Force_Team_Loss"),
             ("valid.lua", b"require('KillHQ')"),
             ("valid.lua", b"Client_Set_Victory_Scale"),
+            ("valid.lua", b"objective.main_timer_count = 45"),
         ]:
             with self.subTest(key=key, value=value), self.assertRaisesRegex(ValueError, "TEST content"):
                 package.archive_check({key: value}, None, "V2-daily.zip", self.fail)

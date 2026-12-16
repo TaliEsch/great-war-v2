@@ -67,6 +67,7 @@ def player_only(files):
         b"client_set_victory_scale",
         b"kill_object",
         b"killhq",
+        b"main_timer_count",
     )
     for name, data in files.items():
         body = data.replace(b"\0", b"").lower() if name.lower().endswith((".lua", ".xml")) else b""
@@ -635,7 +636,7 @@ def finish_files(rev, *, winner, scale):
     files[CONFIG] = xml_bytes(links)
     _front_controls(files, fields=False)
     if clock:
-        # Change just the stock scalar; both kits run exactly the same tactical script.
+        # The scalar and A-entry tag differ; both kits execute the same clock path.
         age = ET.fromstring(files[FRONT_AGE])
         age.find("GameConstantsClass/BattleAgeBattleCountMultiplier").text = str(scale)
         files[FRONT_AGE] = xml_bytes(age)

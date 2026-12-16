@@ -41,7 +41,7 @@ if type(stock) == 'function' then
         if MapData.CurrentModeStringCheck ~= 'CAMPAIGN' then
             return
         end
-        -- P12 missed row five. Borrow the stock timer handle until the live timer redraws it.
+        -- Row five is clipped. Borrow the stock timer handle until the live timer redraws it.
         local row = Phase01_ObjectiveObjects.MainObjective.Obj
         if not attempted and type(row) == 'string' and row:match('^designerTextListBoxrow%d+$') then
             attempted = true
