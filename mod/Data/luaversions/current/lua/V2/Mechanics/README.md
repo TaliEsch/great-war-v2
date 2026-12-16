@@ -14,7 +14,7 @@
 - Output: zero or one `event` intent with exclusive expiry. No live adapter or registration.
 
 ## Invariants
-- `built`, `destroyed` and `captured` are distinct. Only destruction qualifies.
+- `built`, `destroyed` and `captured` are distinct. Only destruction qualifies; `front_memoryData.receipt` permits diagnostic UI.
 - Maximum count per direction, kind and type within a round, not the sum of callbacks.
 - Ownership churn excludes all incident reports for the round. Never infer a new owner.
 - No effect on a skipped round. A qualifying destination emits at most one regional intent.

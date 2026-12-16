@@ -30,6 +30,10 @@ function core.operations.region(runtime,root,item,intent,used,event,previous)
     if runtime.config.effects~=true then
         used.candidates = used.candidates+1
         runtime.log.candidate(runtime.config,intent.source,region,root.round)
+        -- Keep only the first validated edge, never an ID or caption from a save.
+        if data.receipt==true and not used.receipt and runtime.config.receipt then
+            used.receipt = {data.regions[intent.source],data.regions[region]}
+        end
         return
     end
     if type(runtime.apply)~='function' then return end
@@ -74,6 +78,12 @@ function core.dispatch(runtime,root,event)
                 end
             end
         end
+    end
+    if used.receipt and root.receipt_attempted==false then
+        -- One diagnostic request per campaign, even if the UI errors or never replies.
+        root.receipt_attempted = true
+        local ok = pcall(runtime.show_receipt,used.receipt[1],used.receipt[2])
+        if not ok then runtime.log.ignored(runtime.config,'receipt',root.round) end
     end
 end
 

@@ -124,6 +124,19 @@ class ArchiveTest(ScratchArchive):
 
 
 class ObserverTest(unittest.TestCase):
+    def test_receipt_is_opt_in(self):
+        receipt = package.memory_observer('HEAD', b'fixture', receipt=True)
+        silent = package.memory_observer('HEAD', b'fixture')
+        package.verify_memory(receipt, receipt=True)
+        self.assertEqual(set(receipt), set(silent))
+        keys = {row[0] for row in rows(receipt) if row[0].startswith('TEXT_V2_REPORT_')}
+        self.assertEqual(keys, {'TEXT_V2_REPORT_'+edge for edge in ('19_20','20_19','19_32','32_19')})
+        with self.assertRaises(ValueError):
+            package.verify_memory(receipt)
+        for key in (META,CSV,package.LUA+'V2/Config.lua'):
+            with self.assertRaises(ValueError):
+                package.verify_memory(receipt | {key:silent[key]}, receipt=True)
+
     def test_observer_only(self):
         files = package.memory_observer('HEAD', b'fixture')
         package.verify_memory(files)
