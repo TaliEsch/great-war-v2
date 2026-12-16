@@ -107,7 +107,7 @@ files['tools/lua/retired/V2_Relief.lua'] = {read_globals = {'Get_Timer_Remaining
 -- Only named offline harnesses get host Lua. Extras are check.py VM inputs,
 -- the observer's output, and the two LuaJIT fields the replay actually reads.
 for _, path in ipairs({
-    'bellicourt/test_probe', 'bellicourt_start/delivery', 'bellicourt_start/fixture',
+    'bellicourt/test_probe', 'bellicourt_start/delivery', 'bellicourt_start/fixture', 'lint/selene-std',
     'lua/crises', 'lua/field_refs', 'lua/finish', 'lua/fort', 'lua/front', 'lua/front_memory',
     'lua/harness', 'lua/layouts', 'lua/lobby', 'lua/orders', 'lua/preparation', 'lua/starts', 'lua/test_state'
 }) do

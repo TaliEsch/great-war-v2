@@ -8,10 +8,10 @@ lua=$bin/lua5.1
     echo "Missing Lua 5.1 or luacheck in $bin" >&2; exit 2;
 }
 selene=$(type -P selene) || { echo 'Missing selene on PATH' >&2; exit 2; }
-selene=$(realpath "$selene")
+selene=$(realpath -- "$selene")
 lint=("$lua" "$bin/luacheck" --config .luacheckrc --no-color --no-cache --codes
       --max-cyclomatic-complexity 15)
-root=$PWD
+root=$(pwd -P)
 out=$(mktemp -d)
 trap 'rm -rf -- "$out"' EXIT
 # Include local development sources as well as every tracked Lua file.
@@ -19,13 +19,18 @@ git ls-files -co --exclude-standard -z -- ':(icase)*.lua' > "$out/files"
 mapfile -d '' files < "$out/files"
 ((${#files[@]})) || { echo 'No Lua sources' >&2; exit 2; }
 for path in "${files[@]}"; do
-    [[ -f $path && ! -L $path && $(realpath "$path") == "$root/$path" ]] || {
+    [[ -f $path && ! -L $path && $(realpath -- "$path") == "$root/$path" ]] || {
         echo "Missing or indirect Lua source: $path" >&2; exit 2;
     }
 done
 # Config indices are zero-based positions in this list, including probe paths.
-probes=(mod/Data/luaversions/current/lua/V2/Mechanics/Probe.lua tools/lua/V2_TESTState.lua tools/lua/harness.lua)
-"$lua" tools/lint/selene-std "$out" "${probes[@]}" "${files[@]}"
+probes=(
+    mod/Data/luaversions/current/lua/V2/Mechanics/Probe.lua
+    tools/lua/V2_TESTState.lua
+    tools/lua/harness.lua
+    mod/Data/luaversions/current/lua/V2/tests/probe_spec.lua
+)
+"$lua" tools/lint/selene-std.lua "$out" "${probes[@]}" "${files[@]}"
 # Resolve custom standards only in private scratch, not from the project tree.
 check_selene() (
     cd "$out" || exit 2
@@ -64,6 +69,8 @@ forbid 1 'return Force_Team_Win'
 forbid 1 'PGGame.Get_Player_Supply = nil' W122 incorrect_standard_library_use
 accept 2 'return os.time()'
 forbid 2 'return PGGame'
+forbid 3 'return describe'
+forbid 3 'return it'
 
 # Collect both sets of diagnostics even during the initial cleanup.
 status=0
