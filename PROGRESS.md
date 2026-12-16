@@ -6,7 +6,7 @@
 
 | Feature | Idea / priority | Built | In-game verified | In today's build |
 |---|---|---|---|---|
-| Regional memory: shelled ground, trenches, strongpoints | MUST | Partial on master: Verdun observer + offline fixture; no live effect | No | No |
+| Regional memory: shelled ground, trenches, strongpoints | MUST | Partial on master: Verdun observer + [optional diagnostic dialog](docs/OBSERVER.md), no live effect | No | No |
 | Campaign battle variety: raids, holds, breakthroughs, sieges | MUST | No; two skirmish experiments only | No | No |
 | Home-front choices and delayed consequences | MUST | Partial: [1916 ballot → relief](docs/designs/crises.md), offline rule only; no delivery | No | No |
 | Multi-turn offensive preparation | MUST | No | No | No |
@@ -24,6 +24,12 @@
 | Champagne AI | Deferred | No active change | No | No |
 
 **Trial 22 Dec 2026 evening · freeze 29 Dec evening · integration, play tests, fixes and guide 30–31 Dec · final 1 Jan 2027.** Keep all eight and the maps in scope. Both handoffs exclude unverified features. A skirmish does not verify a campaign feature. Play-tests run in play-test workers via `../real-game-run` (AGENTS, owner 16 Dec). At risk: precise physical damage replay, permanent point control and the cross-battle state bridge. No full railway simulator or per-unit XP system forecast.
+
+## 16 Dec 10:59 UTC · receipt prepared, deployment and movement reviews
+
+- #15 merged `55c6252`. [P2](workers/P2.md) pins `work/receipt-1i4w3wfj/V2-receipt-55c625225bcf.zip`, a separate master campaign kit. Requested clearance for this non-daily probe; no campaign play claimed. No region writes.
+- Lead `tools/check` on `4c06ca9`, #16 `f2c318c`, #18 `bc53242` and both (`d41a637`, comparison only). `work/pr16-18.CXxUbPlh/`: all 11 folders, 140 Python, zero duplicates, four smoke. Baseline 192 files, 15,527 lines, 14 Lua, 49 shared, two replays. #16 adds a tools file, two Lua and one offline replay (207 starts); #18 adds 282 Python lines and five shared tests. Combined 193 files, 15,809 lines, 16 Lua, 54 shared, three replays.
+- #16: reviewed cancellation phase/identity assertions and report correction; final independent review clear. #18: inspected layered mounts and dual pins, no alternative launcher or format writer. `patchb` movement-only receipt digest checked, not for play. `north` timed out before confirmation, quarantined. Editor closed. Geometry and colours are not gameplay.
 
 ## 16 Dec 10:53 UTC · campaign priority, final integration comparison
 
