@@ -12,7 +12,9 @@ from tools.twwf import package
 
 HELPER = Path(__file__).resolve().parents[2]/'runner/real-game-mod'
 REV = 'a1'*20
-FRONT = package.LUA+'MapScripts/V2_FrontA.lua'
+MAPS = package.LUA+'MapScripts/'
+FRONT = MAPS+'V2_FrontA.lua'
+STATE = b"\nrequire('MapScripts.V2_TESTState')\n"
 
 
 def payload(root):
@@ -30,10 +32,12 @@ def payload(root):
                 for ext in ('cpd', 'gpd'):
                     names.add(f'Data/Art/Maps/Passability/{stem}{suffix}.{ext}')
     else:
-        names.add(package.LUA+'MapScripts/V2_TESTFinish.lua')
+        names.update((MAPS+'V2_TESTFinish.lua', MAPS+'V2_TESTState.lua'))
     files = {root+'/'+name: b'synthetic '+name.encode() for name in names}
     if root == 'V2_TEST':
         files[root+'/'+package.META] = b'<Name>V2_TEST attacker 1</Name>'
+        for leaf in 'AB':
+            files[root+'/'+MAPS+f'V2_Front{leaf}.lua'] += STATE
         files[root+'/'+FRONT] += b"\nrequire('MapScripts.V2_TESTFinish')('attacker',1)\n"
     return files | {'INSTALL.md': b'fake guide', 'REVISION.txt': (REV+'\n').encode()}
 
@@ -86,7 +90,7 @@ main(sys.argv[2:])'''
         return p.stdout
 
     def test_round_trip(self):
-        for root, kind, count in [('V2', 'daily', 36), ('V2_TEST', 'TEST-attacker-1', 9)]:
+        for root, kind, count in [('V2', 'daily', 36), ('V2_TEST', 'TEST-attacker-1', 10)]:
             with self.subTest(root=root):
                 data = payload(root)
                 path = self.seal(data, kind)
@@ -136,6 +140,23 @@ main(sys.argv[2:])'''
         self.assertFalse(list(self.mods.iterdir()))
         self.assertFalse(self.state.exists())
         self.assertFalse((self.home/'escape').exists())
+
+    def test_require_state_on_both_test_leaves_and_finish_only_on_a(self):
+        base = payload('V2_TEST')
+        prefix = 'V2_TEST/'+MAPS
+        missing = base.copy()
+        del missing[prefix+'V2_TESTState.lua']
+        self.invoke('install', self.seal(missing, 'TEST-attacker-1'), status=1)
+        for leaf in 'AB':
+            key = prefix+f'V2_Front{leaf}.lua'
+            for binding in (b'', STATE.replace(b'TESTState', b'TESTOther'), STATE*2):
+                bad = base | {key: base[key].replace(STATE, binding)}
+                self.invoke('install', self.seal(bad, 'TEST-attacker-1'), status=1)
+        key = prefix+'V2_FrontB.lua'
+        bad = base | {key: base['V2_TEST/'+FRONT]+STATE}
+        self.invoke('install', self.seal(bad, 'TEST-attacker-1'), status=1)
+        self.assertFalse(list(self.mods.iterdir()))
+        self.assertFalse(self.state.exists())
 
     def test_no_staging_on_rejected_archive(self):
         self.mods.rmdir()
