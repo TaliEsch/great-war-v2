@@ -23,6 +23,11 @@
 
 **Trial 22 Dec 2026 evening · freeze 29 Dec evening · integration, play tests, fixes and guide 30–31 Dec · final 1 Jan 2027.** Keep all eight and the maps in scope. Both handoffs exclude unverified features. A skirmish does not verify a campaign feature. No private-copy retries or direct owner access. Use only an operator permitted by the current binding instructions. At risk: precise physical damage replay, permanent point control and the cross-battle state bridge. No full railway simulator or per-unit XP system forecast.
 
+## 16 Dec 09:15 UTC · contract review and daily evidence correction
+
+- `v2-day2` **does not ship the bonus**. The ZIP's `V2_Fields.xml` selects `V2_WAIST_00.lua`, which requires `FAR_20x22_MAP_03`; neither `V2_BELLEAU.lua` nor `V2_Field.lua` is in the archive. Verify stock counter changes on Waist, not the preview timer. No new launch or live result.
+- #11 `b67d2e0` vs `a953711` (proposed `53fc641`): lead checked all 14 contract folders, three sections and 90 link targets. Documentation only, no new imports, runtime or packaged assets. `tools/check` unchanged: 11 folders, 191 files, 140 Python / 15,485 lines, 0 duplicates, 12 Lua, 48 shared and four smoke controls. `work/check11.8ULIFB/{base,combined}`. Corrected both lead-owned gaps (two-view CLI and host service stop). Independent review pending.
+
 ## 16 Dec 09:12 UTC · Belleau Waist · requested 20-minute play check — NOT RUN
 
 - Target: tagged `work/daily-c1rnxrc7/V2-daily-331ec90f99d5.zip`, enable V2, enter skirmish and capture the bonus objective changing in play. **Launch gate not met, not a gameplay failure.** No process started, no exit code, no screenshot, no desktop input. Objective unverified.

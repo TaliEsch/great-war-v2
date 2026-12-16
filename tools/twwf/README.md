@@ -6,7 +6,7 @@
 - `isolate.main(tag, name, version=None)` is internal to `tools/editor/launch`; the wrapper owns the editor slot.
 - `drive.validate(text, mode)` checks editor commands. Only the isolated driver executes them.
 - `thermal.sensor()` locates CPU Tctl. `read(path)` raises on refusal; `allowed(mC)` checks a sample in millidegrees.
-- `screen.py` measures masks and alignment; `python3 -B -m tools.twwf.screen --root DIR run/view` compares existing views.
+- `screen.py` measures masks and alignment; `python3 -B -m tools.twwf.screen --root DIR baseline/view candidate/view` compares the second view with the first.
 - `sim.probe(model, case, radius)` scores paired routes for a `Scenario`; the model supplies the solver.
 - `package.archive_check(files, out, basename, validate)` seals a private ZIP and returns a relative path and digest.
 - `game.install(pin)` checks that ZIP and returns a new, uninitialized scratch prefix. See `tools/daily.py`.
@@ -21,6 +21,7 @@
 - Seal only reviewed members; never install over another tree. No Steam, personal profile or real-game operations.
 
 ## Side effects
+- Before editor launch, `isolate.inkling` can stop an active `llama.service` in user and system managers. It does not restart it.
 - The editor wrapper starts isolated processes and writes private working files, traces and images.
 - `thermal.safe(path)` prints samples; `monitor` terminates the editor driver on refusal.
 - Map staging, simulator exports and packaging write selected private outputs, never tracked game files.
