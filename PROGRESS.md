@@ -236,3 +236,8 @@ Owner trial target 21 December evening; deadline 22 December 2026. **Game-verifi
 ### 02:08 GMT · 16 December · Bellicourt saved colour
 
 * [The new harvest paint survived an editor save, close, reopen and export](docs/tests/bellicourt-layers.md#16-dec--0208-gmt--saved-autumn-paint): every RGB value matched. The next preflight refused on temperature before opening the editor. Continue on reduced CPU only after cooling; the original trial archive is untouched. Still need the relief, grid, region, travel and paired deployment checks against this version.
+
+### 02:23 GMT · 16 December · two Bellicourt autumn trials
+
+* [Colour pass complete in the editor](docs/tests/bellicourt-layers.md#lead--16-dec-0223-gmt--autumn-field-rechecked). Height export, movement and sector views match the original. Both the six- and sixteen-piece versions have separate private trial roots. Original archive remains the first smoke control. No game launch, placement or playability claim. The painted village and station are landmarks, not buildings.
+* [Wood readback](docs/tests/wood-deployment.md#0221-gmt--keep-editor-files-separate-from-rehearsal) now separates proposed starts from actual editor exports in the harness. No wood registration without an authenticated field and a fresh deployment check. W9, W15 and W16 handoffs outstanding.
