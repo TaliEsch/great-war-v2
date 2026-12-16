@@ -1,0 +1,59 @@
+tall
+wait 17
+click 22 37
+wait 1
+click 83 83
+wait 2
+expect open Open
+type V2_BELLICOURT_00.ted
+key Return
+wait 17
+expect terrain V2_BELLICOURT_00.ted - <no server object file>
+click 22 37
+wait 1
+click 111 156
+wait 2
+expect seat Open
+type V2_BELLICOURT_00_StartObjects_CP_001.sob
+key Return
+wait 12
+expect loaded V2_BELLICOURT_00.ted - V2_BELLICOURT_00_StartObjects_CP_001.sob
+click 1236 62
+wait 9
+snap tree
+click 155 573
+wait 2
+snap marker
+move 250 588
+wheel 7 5
+wait 1
+snap nodes
+click 26 573
+wait 1
+click 45 589
+wait 1
+move 514 812
+wait 1
+snap list
+click 64 605
+wait 1
+click 155 605
+wait 1
+move 514 812
+wait 1
+snap anchor
+click 26 620
+wait 1
+click 105 605
+wait 1
+move 514 812
+wait 1
+snap spawn
+click 45 605
+wait 1
+click 168 605
+wait 2
+move 514 812
+wait 1
+snap command
+end
