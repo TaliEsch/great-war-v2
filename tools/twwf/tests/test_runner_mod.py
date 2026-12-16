@@ -1,4 +1,4 @@
-"""Only the checked-out helper, disposable staging roots and synthetic ZIPs."""
+"""Only the checked-out helper, disposable staging roots and offline ZIPs."""
 import fcntl
 import os
 from pathlib import Path
@@ -6,6 +6,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 import warnings
 import zipfile
 
@@ -109,6 +110,23 @@ main(sys.argv[2:])'''
                 self.invoke('remove')
                 self.assertEqual(list(self.home.iterdir()), [self.mods])
                 self.assertFalse(list(self.mods.iterdir()))
+
+    def test_finish_archive_round_trip(self):
+        # Exercise the actual packager at HEAD, not the synthetic layout above.
+        rev = package.git('rev-parse', 'HEAD').decode('ascii').strip()
+        with tempfile.TemporaryDirectory(dir=package.ROOT) as tmp, patch.object(package, 'WORK', Path(tmp).resolve()):
+            out = package.WORK/'build'
+            out.mkdir()
+            extracted = []
+            path, pin = package.finish_archive(rev, out, winner='defender', scale=2, validate=extracted.append)
+            self.assertEqual(extracted, [out/'V2_TEST'])
+            self.dst = self.mods/'V2_TEST'
+            inode = self.prior()
+            log = self.invoke('install', package.WORK/path)
+            self.assertIn('installed: V2_TEST sha256: '+pin, log)
+            self.assertEqual(package.readback(self.dst), package.readback(extracted[0]))
+            self.invoke('remove')
+            self.restored(inode)
 
     def test_explicit_guard_and_physical_paths(self):
         alias = self.home/'alias'
@@ -244,7 +262,7 @@ os.fstat = foreign"""
 
     def restored(self, inode):
         self.assertEqual(self.dst.stat().st_ino, inode)
-        self.assertEqual(package.readback(self.mods), {'V2/untouched': b'prior'})
+        self.assertEqual(package.readback(self.mods), {self.dst.name+'/untouched': b'prior'})
         self.assertFalse(self.state.exists())
         self.assertEqual(set(self.home.iterdir()), {self.mods, self.zip})
 
