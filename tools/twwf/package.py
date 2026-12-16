@@ -352,7 +352,9 @@ def verify_memory(files, *, receipt=False):
             and maps[0].get('Name')=='V2_MEMORY_1916'
             and maps[0].findtext('LuaMapScriptName')==r'lua\MapScripts\V2_Campaign.lua')
     constants = ET.fromstring(files['Data/XML/V2_Campaigns.xml'])
-    entries = constants.find('GameConstantsClass/ModCampaigns')
+    require(constants.tag=='GameConstants' and len(constants)==1 and constants[0].tag=='GameConstantsClass'
+            and len(constants[0])==1 and constants[0][0].tag=='ModCampaigns')
+    entries = constants[0][0]
     require(entries.get('append')=='' and len(entries)==1 and entries[0].findtext('Faction')=='Faction1_Strategic'
             and [e.text for e in entries[0].findall('StrategicMapList/Entry')]==[maps[0].get('Name')]*2)
     require(all('Modify' not in e.attrib for doc in (maps,constants) for e in doc.iter()))

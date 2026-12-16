@@ -18,7 +18,7 @@
 - A recorded refusal is not a launch. Count samples at both admission checks and exercise the independent running watchdog.
 - Exercise 91,999 and 92,000 millidegrees explicitly, not values derived from the implementation.
 - Check lost and malformed inputs before child creation as well as during a run. No unconditional test skips.
-- Receipt tests reject mismatched dialog mode, captions and manager label.
+- Receipt tests reject mismatched dialog mode, captions and manager label. Reject XML overrides and extra constants.
 - Both observer modes reject extra XML. `RebuildTest` follows the offline region → state →
   avatar generator → basic price and tooltip links, not engine behaviour.
 - Observer packaging reads committed inputs from HEAD; use a tip containing the tested mod sources.

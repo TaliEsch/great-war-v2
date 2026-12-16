@@ -152,6 +152,22 @@ class ObserverTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 package.verify_memory(files | {name:files[name].replace(token,b'')})
 
+    def test_no_observer_overrides(self):
+        files = package.memory_observer('HEAD', b'fixture')
+        for name,path,extra in (
+                ('V2_Memory', 'Instance', None),
+                ('V2_Campaigns', 'GameConstantsClass/ModCampaigns', None),
+                ('V2_Campaigns', 'GameConstantsClass', '<StrategicRegionEffectStatesToTextIDs append=""/>'),
+                ('V2_Campaigns', '.', '<GameConstantsClass/>')):
+            key = 'Data/XML/'+name+'.xml'
+            root = ET.fromstring(files[key])
+            if extra:
+                root.find(path).append(ET.fromstring(extra))
+            else:
+                root.find(path).set('Modify','')
+            with self.subTest(name=name,path=path), self.assertRaises(ValueError):
+                package.verify_memory(files | {key:ET.tostring(root)})
+
     def test_no_cost_inputs_in_either_observer(self):
         for mode in (False, True):
             files = package.memory_observer('HEAD', b'fixture', receipt=mode)
