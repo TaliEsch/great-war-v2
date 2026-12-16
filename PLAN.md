@@ -55,3 +55,5 @@
 53. [x] Lead: one-field manager art and concise player orientation for the proposed ordinary wood maps. Keep separate from the studies, no standby XML or game activation. Require saved-position check at intake.
 54. [x] Lead: switch coordinated authoring to the two-slot editor helper, retain private prefix, isolation and thermal checks, require the game mode for any eventual game probe. No interruption, access or authorisation change.
 55. [ ] Lead: [official editor forest pass](docs/designs/wood-deployment.md#16-dec--forest-pass-in-the-editor) for wood-map production. Pair distinct contexts with larger movement blocks; prove persistence on a disposable layer before using actual handoffs. No change to ordinary Bellicourt.
+56. [x] Lead: merge W15, verify the historical pair and omission XML independently against W5; retain the no-activation gate.
+57. [ ] [W17](workers/W17.md) · official editor scenery for the ordinary autumn Bellicourt trial only. Keep the clean control and challenge any change in movement, route clarity or reserves.
