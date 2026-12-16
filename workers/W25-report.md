@@ -1,0 +1,7 @@
+# W25 · review slice · `w/W25` · `abe0908` + this handoff
+- In-game proof: **none**. No launch, adapter, stock edits, registration or activation. Other four chains held for first-slice review.
+- `mod/Data/luaversions/current/lua/V2/Mechanics/{crises.lua,crisesData.lua,README.md}`: Allied October 1916 ballot → conditional November relief. Exact receipt then success, no index, no Lua payment.
+- [Design, adapter and extractable XML/English](../docs/designs/crises.md): [28 October ballot](https://www.awm.gov.au/articles/encyclopedia/conscription/ww1); E:494–623, C:37–181, GameSignals.lua:1311–1418 (full paths there).
+- [Offline evidence](../docs/tests/crises.md): `tools/check` 4.627 s; Lua 5.1.5 `work/checks/usr/bin/lua5.1 tools/lua/crises.lua` 118 starts/0.036 s; append `work/src/lua/` for private sandbox + eight stock pool snapshots, 122 starts/0.028 s.
+- Six of ten pairs split next-turn eligibility; intervening spending can reverse it. Competing missions can starve the window. No proof of queue safety, display, settlement, Will headroom or actual reload.
+- Lead: after exact-tip APPROVE and green check, `/home/tali/Tali/AI/GreatWar/pr-merge w/W25`; wire standalone fixture into CI. Require rechecked human snapshots, safe stock-first admission and bounded buffered completions before any live trial.
