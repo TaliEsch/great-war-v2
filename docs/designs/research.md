@@ -1,6 +1,6 @@
 # Research investment · a laboratory or an operation?
 
-**Author:** OpenChamber · **Date:** 16 December 2026 · **Status:** design review only. After persistence and the depot test. No gameplay changes or reserved trial slot.
+**Author:** OpenChamber · **Date:** 16 December 2026 · **Status:** parked input to the [shared economy comparison](campaign-v2.md#one-campaign-economy), not an active design. Resume only in a free mechanic slot. No gameplay changes or reserved trial slot.
 
 ## Overview
 
@@ -16,7 +16,7 @@ An automatic income boost can make the first lab compulsory. A fee on every unlo
 
 - A player changes their mind about **the same** investment when the front moves or a competing use of funds becomes urgent. Keep ordinary research close to stock, including for a side that skips labs.
 - Human and AI face the same costs, legal actions, construction delay, losses and income cap. A voluntary unlock must leave at least one normal attack affordable from national Supply. Defer the unlock, never the attack.
-- Establish whether either component works alone. Introduce neither if available interfaces cannot enforce parity, show consequences or support balance checks before freeze.
+- Establish whether either component works alone. Introduce neither if available interfaces cannot enforce parity, show consequences or support balance checks before release.
 
 ## Non-Goals
 
@@ -89,4 +89,4 @@ Proposed rejection limits for independent review: at 12-turn checkpoints and cam
 
 1. Freeze this proposal for independent review. Resolve findings before any prototype. First audit AI category safety, both purchase paths, all RP sources and the shared attack reserve. Stop each unsupported component; do not alter the strategic AI to obtain a test result.
 2. After the current priorities, use the shared simulator for paired accounting if supported. Demonstrate identical no-lab outcomes, then test labs alone, then fees alone and combined. Reserve independent unseen histories and voluntary player choices for validation; no fitting on holdouts.
-3. Only if those checks warrant it, propose a separately reviewed native experiment. Require real-game proof of cost, delayed income, transfer, refusal and AI parity for the chosen parts, and campaign-length comparisons before release. If evidence is insufficient at freeze, retain stock. No extension of the trial, freeze, package count or game permissions.
+3. Only if those checks warrant it, propose a separately reviewed native experiment. Require real-game proof of cost, delayed income, transfer, refusal and AI parity for the chosen parts, and campaign-length comparisons before release. If evidence is insufficient, retain stock. No change to the checkpoint, slot limit, test clock, package count or game permissions.

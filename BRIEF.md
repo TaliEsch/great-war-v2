@@ -1,5 +1,7 @@
 # Brief: extending The Great War: Western Front (Petroglyph/Frontier, Steam app 2109370)
 
+Historical brief. [Current owner decisions](OWNER-DECISIONS.md) and [SANITY](docs/SANITY.md) supersede its dates and restrictions on starting work.
+
 Owner (2026-12-15): the game had great potential but development stopped. After a few battles you've seen it
 all; it feels bland. Long-term goal: extend it with mods/code so it gets depth and variety, **following the
 game's existing balance and feel**. This is a large, multi-phase project. This first job is research and
