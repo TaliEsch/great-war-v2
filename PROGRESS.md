@@ -47,6 +47,10 @@
 
 **Daily integrated build · verified-only owner checkpoint 22 Dec evening unless cancelled · no freeze or fixed final deadline.** Keep all eight and maps in scope as backlog, not simultaneous designs. A skirmish does not verify a campaign feature. Play-tests run in play-test workers via `../real-game-run` (AGENTS, owner 16 Dec). At risk: precise physical damage replay, permanent point control and the cross-battle state bridge. No full railway simulator or per-unit XP system forecast.
 
+## 16 Dec 23:00 UTC · checkpoint attempt
+
+- #75 `b51b7b9`, tester report only. Lead compared `acecbf6` vs `4a10880` (`work/return-gate.xPr8H13S`): unchanged 13 folders / 257 files, 166 Python / 25,739 lines, full duplicate reports zero, 58 Lua, 211 shared + 155 legacy + 25 maps + 4 smoke. No slot selected. P14 released after the runner reported cleanup; separate AI control, no TEST changes.
+
 ## 16 Dec 22:33 UTC · stock control gate
 
 - #74 `300ab63` docs only: compared `e593aa9` vs `6e2c23d` (`work/return-gate.mHM0rGMp`); unchanged 13 folders / 257 files, 166 Python / 25,739 lines, zero duplicate blocks in both full reports, 58 Lua, 211 shared + 155 legacy + 25 maps + 4 smoke. Control excludes the TEST shortcut; no permission to play on merge.
