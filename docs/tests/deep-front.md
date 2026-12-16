@@ -1,6 +1,6 @@
 # Deep Front · Verdun → Thionville witness card
 
-**16 Dec 2026 · static audit, build 17044257. No play result.** A multiplier-only run has **no reliable stock visual key** here. Capture the engine's tactical instance ID on both deployments, independently of age and count. Do not identify a variant from a changed picture or a predicted label.
+**16 Dec 2026 · static method, build 17044257. [P10 evidence below](#p10--daily-09).** A multiplier-only run has **no reliable stock visual key** here. Capture the engine's tactical instance ID on both deployments, independently of age and count. Do not identify a variant from a changed picture or a predicted label.
 
 ## Why the stock display cannot decide it
 
@@ -19,3 +19,9 @@
 `xml/GameConstants.xml:194–96,2863–2901` and `xml/Instances.xml:8826–36,9016–19`: expected starting age 17 months from Dec 1914; **measure** it. Age + multiplier × prior battles ≤11 → base, 12–36 → `_1916`, 37–999999 → `_1918`. Use stock **11**, not stale examples using 5. With prior count **0→1** and return age 17/18, no battle gives 17/18, stock gives 28/29, probe **40** gives 57/58. Only the last crosses 36.
 
 Require the same edge, independent first-visit history, defender 32, observed counts and ages, and two positively identified tactical leaves (`…_000_ALLIED_1916` → `…_000_ALLIED_1918`; `pglua/Design/InstanceInfo.lua:161–65`). Require first age and both return controls (no battle and stock) in 12–36, probe return above 36. With the same controls, a confirmed repeat of `_1916` contradicts the predicted switch for this run; missing identity, unknown count/age, drift or ambiguous dispatch is **inconclusive**, not native failure. A switch supports count-dependent selection, not proof of terrain displacement, ownership transfer, balance or persistence across reload.
+
+## P10 · daily 0.9
+
+**First visit, 16 Dec 2026 UTC.** The lead checked private `../play-evidence/P10/` images against [the P10 brief](../../workers/P10.md). L04c: **Verdun » Thionville**, Corps Supply 900 + draw 600 = 1,500 available. L05a: same route, May 1916, Allies versus Central Powers. L05c (18:21:21, untouched deployment): `DF A R32 N0`, age digits `17` with a map marker over part of the label, and `FAR_20X25_MAP_02_000_ALLIED_1916`. The name is visible in the objective and raw-ID rows. These are two displays of the same getter, not independent readings. The entry tag is a literal in the A wrapper, not a lookup from `N` or `Age`.
+
+This confirms the first leaf and visible V2 callback on the campaign route. Both stock and probe predict this first leaf. It does not by itself test a return or demonstrate movement of the front.
