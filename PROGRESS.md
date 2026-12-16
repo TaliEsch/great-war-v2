@@ -43,6 +43,11 @@
 
 **Daily integrated build · verified-only owner checkpoint 22 Dec evening unless cancelled · no freeze or fixed final deadline.** Keep all eight and maps in scope as backlog, not simultaneous designs. A skirmish does not verify a campaign feature. Play-tests run in play-test workers via `../real-game-run` (AGENTS, owner 16 Dec). At risk: precise physical damage replay, permanent point control and the cross-battle state bridge. No full railway simulator or per-unit XP system forecast.
 
+## 16 Dec 18:15 UTC · prepayment review
+
+- #40 `e3cee3c`: inspected both docs and checked the AI request, tutorial selection/Apply and completed-tech event. At 129 Supply, a 30 fee breaks the 100 reserve; confirmation cannot be based on a stale quote of 130. No joint gate found. No runtime, tool or design module added.
+- Lead `tools/check` on `344ba82` vs `48b480c`, `work/return-gate.pRKJR6i7`: 11 tools folders / 195 files, 140 Python / 16,199 lines, both full duplicate reports zero, 21 mod Lua, 67 shared tests, four smoke and four offline replays unchanged.
+
 ## 16 Dec 18:05 UTC · Deep Front review follow-up
 
 - #38 `aef5602`: addressed both medium and both low findings. Inspected the missing-server path, repeat HUD setup preserving stock returns, all five input deletion/collision cases and actual stock field setup in the private replay. First replay exposed a missing object-lookup double in the fixture. Added that inert binding; the extracted adapter now runs the real stock `SetObjectiveText` in CAMPAIGN mode with synthetic engine/UI calls. Not evidence of native selection or rendered text.
