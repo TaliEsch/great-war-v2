@@ -99,6 +99,7 @@ def write(out, sources, grid, shared):
 
 
 def seal(tags):
+    require(VARIANT == "sparse", "no verified current context readings; woodland transfer blocked")
     exclusive('SHARED')
     for key in (CTRL,'SHARED'):
         check_objects(key)
@@ -107,19 +108,13 @@ def seal(tags):
     require(not review['review'] and review['files']=={TITLE+'_'+s+'.sob':digest(MAPS/(TITLE+'_'+s+'.sob'))
                                                        for s in (CTRL,'SHARED')},'skirmish review')
     shared,grid=observations(*tags)
-    if VARIANT=='sparse':
-        # Fresh Save As regenerates GPD bytes; don't interpret binary
-        # internals. Check size, XML, unchanged CPD and three GUI reopens.
-        require((MAPS/(TITLE+'_SHARED.gpd')).stat().st_size ==
-                (MAPS/(TITLE+'_SPARSE.gpd')).stat().st_size,'gpd size')
-        require(digest(MAPS/(TITLE+'_SHARED.cpd'))==digest(MAPS/(TITLE+'_SPARSE.cpd')),'cpd')
-        image, = [p for p in checkpoint(WORK/'checkpoint') if p.suffix=='.tga']
-        mask=np.zeros((838,683),bool)
-    else:
-        from canopy import review_wood
-        mask=review_wood(shared)
-        image=audit/(TITLE+'.tga')
-        preview(earth(),mask).save(image)
+    # Fresh Save As regenerates GPD bytes; don't interpret binary
+    # internals. Check size, XML, unchanged CPD and three GUI reopens.
+    require((MAPS/(TITLE+'_SHARED.gpd')).stat().st_size ==
+            (MAPS/(TITLE+'_SPARSE.gpd')).stat().st_size,'gpd size')
+    require(digest(MAPS/(TITLE+'_SHARED.cpd'))==digest(MAPS/(TITLE+'_SPARSE.cpd')),'cpd')
+    image, = [p for p in checkpoint(WORK/'checkpoint') if p.suffix=='.tga']
+    mask=np.zeros((838,683),bool)
     with Image.open(image) as im:
         require(im.size==(1024,1024) and im.mode=='RGBA' and
                 np.array_equal(np.asarray(im),np.asarray(preview(earth(),mask))),'preview mismatch')
