@@ -13,6 +13,11 @@ Each launch used `tools/editor/launch` under a heavy claim with its own editor-l
 - `swatch` (separate sparse duplicate): wait for the **settled** `one.png`, not `brush.png` (still changing at the skirt). `one` → `back`: identical A bounds, 432 solid (37,235,140); input still displayed 0. B at viewport (1109,687)–(1177,769) missed despite displaying 2. `back` → `miss`: zero changed pixels, including the gap. Aborted without saving. No second colour, stable context ID or live effect established. No Brush credit.
 - `north`: stepped movement only. Four generated drags from [strips.json](../../maps/bourlon/strips.json). `before` → `back1`, `back2`, `crown1`, `crown2`: cumulative changed counts 462, 852, 1,620, 1,932. `crown2.png` SHA256 `d67a7669e10bb7c604c6fcfe3296adb9e7b4676cb2a9a29edb7e4cb53c895114`. The editor received Save at 219.12 s; the 240 s alarm fired during the final wait. **No completion marker.** Quarantine `north/copy` regardless of apparent native deltas. No restart. An earlier overlapping slot attempt refused the private prefix lock before creating a run.
 
+Review follow-up (offline only): `north.steps` is now unregistered. It preserves the old
+probe positions, not the corrected generator. The later generator probes the exposed tail
+of each second strip; no historical screen or receipt is evidence for the revised cadence.
+`traffic` resolves to the same pinned `control.steps` bytes. No new runs.
+
 ## What can be measured
 
 `screen.stepped` on `north/before` and `north/crown2` with `[screen.BLUE]*2` and the following measured unions found 1,795 solid pixels. These are fitted to the pre-save frames, **not** an independent prediction. The second crown strip's hidden overlap is not measurable from its union. No changed pixel in the 16-column central gap or elsewhere outside these masks.

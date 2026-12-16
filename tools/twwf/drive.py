@@ -86,8 +86,8 @@ def snap(name):
 def strip(a):
     """Separate Ctrl transitions from the drag on the single-CPU tall display."""
     do('mousemove', *a[:2], 'sleep', '1.5', 'keydown', 'Control_L', 'sleep', '1.5')
-    do('mousedown', '1', 'sleep', '2', 'mousemove', *a[2:], 'sleep', '2',
-       'mouseup', '1', 'sleep', '1.5', 'keyup', 'Control_L')
+    do('mousedown', '1', 'sleep', '2', 'mousemove', *a[2:], 'sleep', '2')
+    do('mouseup', '1', 'sleep', '1.5', 'keyup', 'Control_L')
 
 
 def box(a):

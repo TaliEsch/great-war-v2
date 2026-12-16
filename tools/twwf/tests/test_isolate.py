@@ -67,6 +67,21 @@ class Recipes(unittest.TestCase):
             with self.subTest(name=name), self.assertRaises(ValueError):
                 mapio.configuration(bad)
 
+    def test_shared_steps(self):
+        with self.assertRaises(ValueError):
+            mapio.recipe('bourlon/north')  # historical, not executable
+        self.assertEqual(mapio.digest(mapio.recipe_path('bourlon','north')),
+                         '35604b9d26fee1eee3c51f6c03fc5c624bd4febad7a4ac60025bde80f5a9a6da')
+        self.assertEqual(mapio.recipe_path('bourlon','traffic'),mapio.recipe_path('bourlon','control'))
+        self.assertEqual(mapio.recipe('bourlon/traffic').steps,mapio.recipe('bourlon/control').steps)
+        for target in ('../control','traffic','height','patch','classes','absent',None):
+            bad = deepcopy(mapio.MODEL)
+            bad['recipes']['bourlon/traffic']['steps'] = target
+            if target=='height':
+                bad['recipes']['bourlon/traffic']['sha256'] = bad['recipes']['bourlon/height']['sha256']
+            with self.subTest(target=target), self.assertRaises(ValueError):
+                mapio.configuration(bad)
+
     def test_layer_configuration(self):
         pin = [1,'f'*64]
         valid = dict(run='north',cpd=pin,gpd=pin)
@@ -244,6 +259,76 @@ class Launch(unittest.TestCase):
         with self.assertRaises(ValueError):
             mapio.copy(m,self.work/'link/copy',root=self.work)
         self.assertFalse((drop/'copy').exists())
+
+    def test_strip_timeout_headroom(self):
+        with patch.object(drive,'do') as send:
+            drive.strip(['950','670','1000','750'])
+        self.assertEqual(send.call_count,3)
+        for event in send.call_args_list:
+            self.assertLessEqual(sum(float(event.args[i+1]) for i,key in enumerate(event.args)
+                                     if key=='sleep'),4)
+        self.assertEqual(send.call_args.args,('mouseup','1','sleep','1.5','keyup','Control_L'))
+
+    def test_layer_evidence(self):
+        from io import BytesIO
+        from PIL import Image
+        base = self.work/'runs'
+        base.mkdir(mode=0o700)
+        sparse = self.work/'sparse'
+        sparse.mkdir(mode=0o700)
+        png = BytesIO()
+        Image.new('RGB',(1600,1600)).save(png,format='PNG')
+        def write(path,raw):
+            path.write_bytes(raw)
+            path.chmod(0o600)
+        def trace(step,listing):
+            run = base/step
+            run.mkdir(mode=0o700)
+            (run/'copy').mkdir(mode=0o700)
+            job = mapio.recipe('bourlon/'+step)
+            log = ['Tctl 1.0 71000']
+            if job.readonly:
+                log.append('read-only Data and Custom_Maps, cpu0 nice19 lp1')
+            for line in job.steps.splitlines():
+                log.append('1.0 '+line)
+                op,*args = line.split()
+                if op in ('snap','expect'):
+                    title = ' '.join(args[1:]) if op=='expect' else 'V2_BOURLON_01.ted - V2_BOURLON_01_SHARED.sob'
+                    if title!='Open':
+                        title += ' Build: 0.204.822194 - DX11 - TerrainEditor'
+                    write(run/(args[0]+'.txt'),f'"{title}"'.encode())
+                    write(run/(args[0]+'.png'),png.getvalue())
+            log.append('closing private session None')
+            write(run/'console','\n'.join(log).encode())
+            write(run/'steps',job.steps.encode())
+            write(run/'complete',listing.encode())
+            write(run/'overlay',('sparse\n'+listing).encode())
+            return run
+        with patch.object(mapio,'sparse',return_value='baseline'):
+            run = trace('noop','baseline')
+            self.assertEqual(mapio.evidence(self.work,'noop','noop')[0],run)
+            with self.assertRaisesRegex(ValueError,'recipe mismatch'):
+                mapio.evidence(self.work,'noop','patch')
+            (run/'copy').rmdir()
+            with self.assertRaisesRegex(ValueError,'missing run copy'):
+                mapio.evidence(self.work,'noop','noop')
+            layer = mapio.MODEL['recipes']['bourlon/traffic']['layer']
+            listing = []
+            with patch.dict(layer):
+                for ext in ('cpd','gpd'):
+                    p = sparse/(mapio.STEM+'_SHARED.'+ext)
+                    write(p,b'edit')
+                    pin = mapio.digest(p)
+                    layer[ext] = [4,pin]
+                    listing.append(f'{pin}  {p.name}\n')
+                    write(p,b'base')
+                run = trace('traffic',''.join(listing))
+                for p in sparse.iterdir():
+                    write(run/'copy'/p.name,b'edit')
+                self.assertEqual(mapio.evidence(self.work,'traffic','traffic')[0],run)
+                write(run/'copy'/p.name,b'base')
+                with self.assertRaises(ValueError):
+                    mapio.evidence(self.work,'traffic','traffic')
 
     def test_layer_pins(self):
         from dataclasses import replace

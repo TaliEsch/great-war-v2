@@ -109,12 +109,18 @@ def configuration(doc):
         mode = row['mode']
         require(field in files and field!='portal' and mode in allowed[policies.get(field)] and
                 (mode=='init')==(step=='init')==(name==default+'/init'), 'unknown bind policy')
-        require(set(row)<={'mode','sha256','visual','source','terrain','paint','layer'} and
+        require(set(row)<={'mode','sha256','visual','source','terrain','paint','layer','steps'} and
                 ('visual' not in row or mode=='crossing' and row['visual'] in ('object','terrain')) and
                 ('source' in row)==(mode=='portal') and row.get('source','') in ('','BASE','SHARED'),
                 'incorrect recipe options')
         require(('paint' in row)==('terrain' in row)==(name==doc['tint']) and
                 ('paint' not in row or mode=='visual'), 'unverified tint')
+        if 'steps' in row:
+            target = row['steps']
+            require(mode=='sparse' and 'layer' in row and isinstance(target,str) and
+                    re.fullmatch('[a-z]+',target) and target!=doc['handoffs']['sparse']['height'] and
+                    recipes.get(field+'/'+target)=={'mode':mode,'sha256':row['sha256']},
+                    'expected matching unlayered sparse steps')
         if 'layer' in row:
             layer = row['layer']
             require(mode in ('sparse','author') and isinstance(layer,dict) and
@@ -153,6 +159,7 @@ def digest(path):
 def recipe_path(field, step):
     """Historical evidence can reference inactive steps; never execute by path."""
     require(field in MODEL['files'] and re.fullmatch('[a-z]+',step), 'bad recipe path')
+    step = MODEL['recipes'].get(field+'/'+step,{}).get('steps',step)
     path = ROOT/'maps'/field/'editor'/(step+'.steps')
     require(path.resolve()==path and path.is_file(), 'nonlocal recipe')
     return path
@@ -470,6 +477,10 @@ def evidence(work, tag, step=None):
     require(job.mode in ('sparse','author'), 'unexpected run')
     steps = job.steps
     before = sparse(work)
+    copied = job.mode=='author' or 'layer' in job.options
+    if copied:
+        require((run/'copy').is_dir(),'missing run copy')
+        local(run/'copy',True)
     if 'layer' in job.options:
         before = layer_listing(work,job,run)
     for name in ('overlay','complete','steps','console'):
@@ -498,9 +509,7 @@ def evidence(work, tag, step=None):
             require(im.size==screen and im.mode=='RGB' and im.format=='PNG', 'wrong display')
             im.verify()
     for p in run.iterdir():
-        if p.name=='copy' and (job.mode=='author' or 'layer' in job.options):
-            local(p,True)
-        else:
+        if not (copied and p.name=='copy'):
             local(p)
     return run,dict(seconds=float(commands[-1][0]), start_mC=temps[0],peak_mC=max(temps),
                     samples=len(temps), manifest=PIN, hashes={p.name:digest(p) for p in sorted(run.iterdir()) if p.is_file()})

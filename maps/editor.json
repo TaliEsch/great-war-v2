@@ -364,10 +364,6 @@
       "mode": "sparse",
       "sha256": "db93e5a02612b0158beee590b89e7f2385dfb9e0ab7144c58dd7445af465b12a"
     },
-    "bourlon/north": {
-      "mode": "author",
-      "sha256": "35604b9d26fee1eee3c51f6c03fc5c624bd4febad7a4ac60025bde80f5a9a6da"
-    },
     "bourlon/traffic": {
       "mode": "sparse",
       "sha256": "db93e5a02612b0158beee590b89e7f2385dfb9e0ab7144c58dd7445af465b12a",
@@ -381,7 +377,8 @@
           3174829,
           "2702cbde605439f616c20555d8b497e4b58781559907e0f155703819e5e23005"
         ]
-      }
+      },
+      "steps": "control"
     },
     "bourlon/classes": {
       "mode": "sparse",

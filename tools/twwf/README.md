@@ -15,6 +15,8 @@
   solid and full masks from exact half-open strip unions, one calibrated RGB per stand.
   `screen.strips(stands, inset=0)` yields named action strings from paired viewport
   rectangles. Positive inset generates a single interior Brush target per stand.
+  The second movement probe must fit wholly below the overlap. Author drags split
+  button release into a separate bounded command.
 
 ## Invariants
 - One cutoff: refuse or stop at Tctl ≥92°C. Require a valid positive reading. No separate cooldown threshold.
@@ -24,6 +26,8 @@
 - A field recipe is data, not an arbitrary script path. Keep handoffs immutable and use fresh run tags.
 - Only `author` can edit a sparse duplicate. `layer` names an earlier save with two digest
   pins; reopen on a fresh copy read-only via both mount paths. Retry gates are not proof.
+  Author and pinned reopen evidence require the private run copy. Pinned sparse recipes
+  may reuse a same-field control via `steps` with identical digest (no alias chains).
 - `Scenario` requires two ordered objective pairs. Route scores and masks are not game results.
 - Seal only reviewed members; never install over another tree. No Steam, personal profile or real-game operations.
 

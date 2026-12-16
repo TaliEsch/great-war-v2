@@ -13,8 +13,10 @@
 - `bourlon/noop` saves a disposable copy; `patch` and `swatch` are separate controls.
   `control` reads the sparse Brush background. Run only via the shared launcher, with
   no version argument; see [evidence and limits](../../../docs/tests/bourlon-layer.md).
-- `north` targets two overlapping strips each for back and crown. Planned readbacks
-  `traffic` and `classes` use pinned copies, not live or mutable authoring inputs.
+- **Quarantined**: [north.steps](north.steps) is historical only, unregistered after
+  the 240 s alarm during Save. Do not launch or use its output.
+- Planned readbacks `traffic` (reuses `control.steps`) and `classes` use pinned
+  `patchb` copies, not live or mutable authoring inputs.
 - `mapio.evidence(work, tag, step)` checks the trace against the named recipe.
 
 ## Invariants

@@ -10,7 +10,8 @@
 - `roads`, `rail`, `village` and `stands` describe proposed scenery. `stress` defines cuts.
   The [layer experiment](../../docs/designs/bourlon-layer.md) uses the four principal
   outlines without either plug. [strips.json](strips.json) gives ordered zoom-60
-  viewport pairs for `screen.strips` (back, crown, lip, spur). Its controls target `_01`, not a change to this baseline.
+  viewport pairs for `screen.strips` (back, crown, lip, spur). Leave room below the
+  overlap for a separate 5×5 retry probe. These controls target `_01`, not the baseline.
   The old `gaps` labels are not the active [variant definitions](../bourlon2/README.md).
 
 ## Invariants

@@ -154,8 +154,8 @@ def rectangles(before, after, boxes, colors):
 def strips(stands, inset=0):
     """Generate named drag + retry gates at W18 zoom 60, not measured masks.
 
-    Ordered viewport rectangles form a horizontal step; probe the centre of
-    each at the calibrated overview projection. Positive inset selects one smaller
+    Probe the first rectangle, then only the new lower part of the second
+    at the calibrated overview projection. Positive inset selects one smaller
     rectangle in the common span. Never trust the probe instead of a full reopen.
     """
     need(type(inset) is int and 0<=inset<=20, 'bad inset')
@@ -167,10 +167,17 @@ def strips(stands, inset=0):
              max(x,a)+2*inset<min(u,c),'detached steps')
         if inset:
             boxes = [(max(x,a)+inset,y+inset,min(u,c)-inset,d-inset)]
+        def project_y(row):
+            return 561.5+.302*(row-828)
         actions = []
         for i,(l,t,r,bot) in enumerate(boxes):
             need(min(r-l,bot-t)>=28,'short strip')
-            probe = (round(257+.301*((l+r)/2-1067)),round(561.5+.302*((t+bot)/2-828)))
+            # Keep the entire 5x5 retry gate inside new paint, allowing one
+            # extra pixel for the blended edge of the preceding rectangle.
+            top = v if i else t
+            py = round(project_y((top+bot)/2))
+            need(project_y(top)+1<py-2 and py+2<project_y(bot),'short probe span')
+            probe = (round(257+.301*((l+r)/2-1067)),py)
             op,tail = ('inset',()) if inset else ('paint',BLUE)
             actions.append(' '.join(map(str,(op,l,t,r,bot,*probe,*tail))))
             actions.append(f'snap {name}{i+1}')
@@ -187,10 +194,10 @@ def stepped(before, after, stands, colors):
     changed = delta(before,after)
     need((before[changed]==GREEN).all() and 2<=len(stands)==len(colors),'bad control')
     solid,full = np.zeros_like(changed),np.zeros_like(changed)
-    for strips,rgb in zip(stands,colors,strict=True):
-        need(strips and tuple(rgb)!=GREEN and len(rgb)==3,'empty stand')
+    for boxes,rgb in zip(stands,colors,strict=True):
+        need(boxes and tuple(rgb)!=GREEN and len(rgb)==3,'empty stand')
         region = np.zeros_like(changed)
-        for index,(l,t,r,b) in enumerate(strips):
+        for index,(l,t,r,b) in enumerate(boxes):
             need(0<l<r<312 and 0<t<b<385 and min(r-l,b-t)>=6,'bad strip')
             need(not full[t-1:b+1,l-1:r+1].any(),'touching stands')
             area = region[t:b,l:r]

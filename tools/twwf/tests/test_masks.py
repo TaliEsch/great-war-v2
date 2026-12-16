@@ -113,10 +113,19 @@ class Stepped(unittest.TestCase):
         from tools.twwf import mapio,screen
         plan = json.loads((mapio.ROOT/'maps/bourlon/strips.json').read_text())
         self.assertEqual(list(plan),['back','crown','lip','spur'])
-        north = mapio.recipe('bourlon/north').steps
         for name,actions in screen.strips(plan):
-            if name in ('back','crown'):
-                self.assertIn(actions,north)
+            first,second = plan[name]
+            line = actions.splitlines()[2].split()
+            self.assertEqual(list(map(int,line[1:5])),second)
+            py = int(line[6])
+            self.assertGreater(py-2,561.5+.302*(first[3]-828))
+            self.assertLess(py+2,561.5+.302*(second[3]-828))
+        # The second centre here is deep inside strip one; only its tail is new.
+        overlap = {'test':[(950,670,1000,750),(960,680,1000,780)]}
+        self.assertIn(' 542 0 0 255',dict(screen.strips(overlap))['test'])
+        overlap['test'][1] = (960,680,1000,760)
+        with self.assertRaisesRegex(ValueError,'short probe span'):
+            list(screen.strips(overlap))
         for name,actions in screen.strips(plan,14):
             self.assertTrue(actions.startswith('inset '))
             self.assertEqual(actions.count('snap '),1)
