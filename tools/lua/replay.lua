@@ -1,8 +1,9 @@
 -- Standalone, no game process. Keep fixture functions separate from shipped code.
+local host_fixture, confirm = dofile('tools/lua/harness.lua')
 local source = 'work/game/ModTools/src/lua/'
 local maps = source .. 'lua/MapScripts/'
-local mod = assert(V2_SCRIPTS)
-local load, sandbox, restricted, host = assert(loadfile('tools/lua/harness.lua'))()(source)
+local mod = confirm(V2_SCRIPTS)
+local load, sandbox, restricted, host = host_fixture(source)
 local function skirmishes()
     local collect, discover = assert(loadfile('tools/lua/discovery.lua'))()(source, load, sandbox, restricted)
     assert(loadfile('tools/lua/bridge.lua'))()(source, load, collect)
@@ -14,64 +15,71 @@ end
 
 local start = os.clock()
 local e = sandbox()
-local ai = load(source .. 'pglua/AI/OffenseManager.lua', e)
-local candidates = { 1, 2, 3 }
-function ai:GetPriorityTargets()
-    return candidates
-end
-math.randomseed(2109370)
-local totals = { 0, 0, 0 }
-for i = 1, 90000 do
-    local chosen = ai:GetPriorityTarget()
-    totals[chosen] = totals[chosen] + 1
-end
-for i, weight in ipairs({ 5, 3, 1 }) do
-    assert(math.abs(totals[i] - weight * 10000) < 1000)
-end
-print('Shipped final AI selection, three pre-ranked entries, seed 2109370:', unpack(totals))
-load(maps .. 'FAR_STRATEGIC_EVENTS_FACTION_01.lua', e)
-local events = e.TGWStrategicEventManager
-local function countPools(turn, active)
-    events.EventTurnTracker, events.ActiveObjectiveEvents = turn, active
-    local _, primary, _, secondary, choice = events:PoolViableEvents()
-    return #primary, #secondary, #choice
-end
-for _, list in ipairs({ events.StrategicEventsShared, events.StrategicEventsFaction1 }) do
-    for id, record in pairs(list) do
-        events.StrategicEventsList[id] = record
+local function sample_targets()
+    local ai = load(source .. 'pglua/AI/OffenseManager.lua', e)
+    local candidates = { 1, 2, 3 }
+    function ai.GetPriorityTargets(_)
+        return candidates
     end
+    math.randomseed(2109370)
+    local totals = { 0, 0, 0 }
+    for _ = 1, 90000 do
+        local chosen = ai:GetPriorityTarget()
+        totals[chosen] = totals[chosen] + 1
+    end
+    for i, weight in ipairs({ 5, 3, 1 }) do
+        confirm(math.abs(totals[i] - weight * 10000) < 1000)
+    end
+    print('Shipped final AI selection, three pre-ranked entries, seed 2109370:', unpack(totals))
 end
-local p, s, c = countPools(6, 0)
-assert(p == 2 and s == 16 and c == 1)
-print('Shipped event list, initial active flags at turn 6 (no progression):', p, s, c)
-local function entry(kind)
-    return {
-        active = true,
-        startTurn = 3,
-        endTurn = 6,
-        eventType = kind,
-        targetRegion = 4,
-        requiredRegions = {
-            2,
-        },
-    }
+sample_targets()
+local function event_pools()
+    load(maps .. 'FAR_STRATEGIC_EVENTS_FACTION_01.lua', e)
+    local events = e.TGWStrategicEventManager
+    local function countPools(turn, active)
+        events.EventTurnTracker, events.ActiveObjectiveEvents = turn, active
+        local _, primary, _, secondary, choice = events:PoolViableEvents()
+        return #primary, #secondary, #choice
+    end
+    for _, list in ipairs({ events.StrategicEventsShared, events.StrategicEventsFaction1 }) do
+        for id, record in pairs(list) do
+            events.StrategicEventsList[id] = record
+        end
+    end
+    local p, s, c = countPools(6, 0)
+    confirm(p == 2 and s == 16 and c == 1)
+    print('Shipped event list, initial active flags at turn 6 (no progression):', p, s, c)
+    local function entry(kind)
+        return {
+            active = true,
+            startTurn = 3,
+            endTurn = 6,
+            eventType = kind,
+            targetRegion = 4,
+            requiredRegions = {
+                2,
+            },
+        }
+    end
+    events.StrategicEventsList =
+        { a = entry('PrimaryMission'), b = entry('Choice'), c = entry('SecondaryMission') }
+    events.StartingTurn = 3
+    events.ConqueredRegions = { [2] = true }
+    for _, t in ipairs({
+        { 2, 0, 0, 0, 0 },
+        { 3, 0, 1, 1, 0 },
+        { 6, 2, 1, 0, 1 },
+        { 6, 1, 1, 1, 1 },
+        { 7, 0, 0, 0, 0 },
+    }) do
+        p, s, c = countPools(t[1], t[2])
+        confirm(p == t[3] and s == t[4] and c == t[5])
+    end
+    events.ConqueredRegions[4] = true
+    p, s, c = countPools(6, 0)
+    confirm(p == 0 and s == 0 and c == 1)
 end
-events.StrategicEventsList = { a = entry('PrimaryMission'), b = entry('Choice'), c = entry('SecondaryMission') }
-events.StartingTurn = 3
-events.ConqueredRegions = { [2] = true }
-for _, t in ipairs({
-    { 2, 0, 0, 0, 0 },
-    { 3, 0, 1, 1, 0 },
-    { 6, 2, 1, 0, 1 },
-    { 6, 1, 1, 1, 1 },
-    { 7, 0, 0, 0, 0 },
-}) do
-    p, s, c = countPools(t[1], t[2])
-    assert(p == t[3] and s == t[4] and c == t[5])
-end
-events.ConqueredRegions[4] = true
-p, s, c = countPools(6, 0)
-assert(p == 0 and s == 0 and c == 1)
+event_pools()
 
 local function clock(g)
     local running = false
@@ -80,16 +88,16 @@ local function clock(g)
         return {}
     end
     function g.Start_Timer(timer, repeatIt, interval, fn)
-        assert(not timer.at and interval > 0)
+        confirm(not timer.at and interval > 0)
         timer.at, timer.fn, timer.period = time + interval, fn, repeatIt and interval
         timers[#timers + 1] = timer
         running = true
     end
     function g.Get_Timer_Remaining_Time(t)
-        return assert(t.at) - time
+        return confirm(t.at) - time
     end
     function g.Stop_Timer(t)
-        assert(t.at)
+        confirm(t.at)
         t.at = nil
         running = false
         for _, timer in ipairs(timers) do
@@ -134,7 +142,7 @@ local cases = 0
 local function run(human, empty, cambrai, paired)
     local g = restricted:new():get_sandbox_env()
     g.PG_Import, g.print = sandbox().PG_Import, host.print
-    assert(not g.setmetatable and not g.io and not g.os)
+    confirm(not g.setmetatable and not g.io and not g.os)
     local enemy, callbacks = 1 - human, 0
     local owners = { a = enemy, b = enemy, home = human, hq = enemy, neutral = 2 }
     if cambrai or paired then
@@ -174,7 +182,7 @@ local function run(human, empty, cambrai, paired)
         if name == 'TrenchTemplates.INSTANCE_TRENCH_LIST' then
             return load(source .. 'lua/TrenchTemplates/INSTANCE_TRENCH_LIST.lua', g)
         end
-        assert(name == 'MapScripts.FAR_20x22_MAP_03')
+        confirm(name == 'MapScripts.FAR_20x22_MAP_03')
         load(maps .. 'FAR_20x22_MAP_03.lua', g)
         -- Execute stock text setup. Substitute callbacks that require simulation objects.
         for _, k in ipairs({
@@ -183,7 +191,7 @@ local function run(human, empty, cambrai, paired)
             'ServerTacticalStrategicScriptEvent_Handler',
             'MainObjectiveTimerComplete',
         }) do
-            assert(type(g[k]) == 'function')
+            confirm(type(g[k]) == 'function')
             g[k] = forward
         end
         local m = g.Misc
@@ -192,7 +200,7 @@ local function run(human, empty, cambrai, paired)
             return nextID
         end
         function m.ListBoxText_Set_Text(group, id, text, localized)
-            assert(group == 'designerTextListBox' and id == 1 and localized == false)
+            confirm(group == 'designerTextListBox' and id == 1 and localized == false)
             row = text
             if not active() and now() > 0 then
                 finished = now()
@@ -209,7 +217,7 @@ local function run(human, empty, cambrai, paired)
             return 'clock'
         end
         function g.Localize(id)
-            return assert(id)
+            return confirm(id)
         end
         function g.Replace_Tokens(id)
             return id
@@ -220,34 +228,42 @@ local function run(human, empty, cambrai, paired)
     end
     load(mod .. g.Get_Instance_Name() .. '.lua', g)
     local base = cambrai and 'FAR_20X22_MAP_05' or 'FAR_20X22_MAP_04'
-    assert(g.InstanceInfo.GetBaseInstance() == base .. (cambrai and '_1918' or '_1917'))
-    assert(g.InstanceInfo.GetTxtTagInstance() == 'TEXT_' .. g.Get_Instance_Name())
-    function g.Get_Is_Campaign()
-        return false
-    end
-    function g.GetTime()
-        return 456
-    end
-    local damage
-    function g.DestroyPropsForDamagedStates(_, year)
-        damage = year
-    end
-    g.FillTrenchDataByInstance()
-    assert(damage == 1918 and g.MapData.InstanceName == base)
-    for n = 0, 2 do
-        assert(g.SelectTrenchTemplatesForInstance('TrenchTemplates.INSTANCE_TRENCH_LIST', n))
-        for _, key in ipairs({ 'North', 'South', 'NorthPlayer', 'SouthPlayer' }) do
-            local name = g.MapData['TrenchData' .. key]
-            assert(name:upper():find(base))
-            assert(io.open(source .. 'lua/' .. name:gsub('%.', '/') .. '.lua')):close()
+    local function check_templates()
+        confirm(g.InstanceInfo.GetBaseInstance() == base .. (cambrai and '_1918' or '_1917'))
+        confirm(g.InstanceInfo.GetTxtTagInstance() == 'TEXT_' .. g.Get_Instance_Name())
+        function g.Get_Is_Campaign()
+            return false
+        end
+        function g.GetTime()
+            return 456
+        end
+        local damage
+        function g.DestroyPropsForDamagedStates(_, year)
+            damage = year
+        end
+        g.FillTrenchDataByInstance()
+        confirm(damage == 1918 and g.MapData.InstanceName == base)
+        for n = 0, 2 do
+            assert(g.SelectTrenchTemplatesForInstance('TrenchTemplates.INSTANCE_TRENCH_LIST', n))
+            for _, key in ipairs({ 'North', 'South', 'NorthPlayer', 'SouthPlayer' }) do
+                local name = g.MapData['TrenchData' .. key]
+                assert(name:upper():find(base))
+                assert(io.open(source .. 'lua/' .. name:gsub('%.', '/') .. '.lua')):close()
+            end
         end
     end
-    g.SetObjectiveText()
-    assert(nextID == 3 and not g.hidden and g.timerHidden and row:match(cambrai and 'match starting' or 'take'))
+    check_templates()
+    local function check_display()
+        g.SetObjectiveText()
+        confirm(
+            nextID == 3 and not g.hidden and g.timerHidden and row:match(cambrai and 'match starting' or 'take')
+        )
+    end
+    check_display()
     local function send(f, data)
         local n = callbacks
         f(data)
-        assert(callbacks == n + 1)
+        confirm(callbacks == n + 1)
     end
     local function take(id, who)
         owners[id] = who
@@ -257,21 +273,21 @@ local function run(human, empty, cambrai, paired)
         send(g.ServerTacticalStrategicScriptEvent_Handler, { ScriptString = id })
     end
     send(g.GamePhaseStarted_Handler, { PhaseName = 'GAME_PHASE_TACTICAL_PRE_BATTLE' })
-    assert(not active())
+    confirm(not active())
     send(g.GamePhaseStarted_Handler, { PhaseName = 'GAME_PHASE_TACTICAL_BATTLE' })
     if empty then
-        assert(row:match('unavailable') and not active())
+        confirm(row:match('unavailable') and not active())
         return
     end
     send(g.GamePhaseStarted_Handler, { PhaseName = 'GAME_PHASE_TACTICAL_BATTLE' })
-    if paired then
+    local function play_pair()
         local label, exclusive, limit, early =
             paired[1], paired[2] == 'event', tonumber(paired[3]), paired[4] == '1'
         local slot = { H = 'home', J = 'extra', X = 'a', Y = 'b', N = 'neutral', Q = 'hq' }
         local team = { us = human, them = enemy, neutral = 2 }
         for i = 8, #paired, 3 do
             tick(tonumber(paired[i]) - now(), exclusive)
-            take(assert(slot[paired[i + 1]]), assert(team[paired[i + 2]]))
+            take(confirm(slot[paired[i + 1]]), confirm(team[paired[i + 2]]))
         end
         tick(limit - now(), exclusive and early)
         event('SKIRMISH_MISSION_RESOLVE_Continue')
@@ -296,6 +312,9 @@ local function run(human, empty, cambrai, paired)
             row:find(expected[status], 1, true) and finished == due,
             label .. ' ' .. status .. ' ' .. row .. ' ' .. tostring(finished)
         )
+    end
+    if paired then
+        play_pair()
         return
     end
     take('hq', human)
@@ -304,7 +323,7 @@ local function run(human, empty, cambrai, paired)
     take('home', human)
     tick(90)
     if cambrai then
-        assert(row:match('90s') and row:match('Total 2/2'))
+        confirm(row:match('90s') and row:match('Total 2/2'))
         return function(mode)
             take('extra', enemy)
             tick(89.875)
@@ -328,7 +347,7 @@ local function run(human, empty, cambrai, paired)
                 error('unknown case')
             end
             tick(0.125)
-            assert(not active())
+            confirm(not active())
             local expected = {
                 recover = 'home line intact',
                 trade = 'loss offset',
@@ -374,7 +393,7 @@ local function run(human, empty, cambrai, paired)
             take('a', human)
             tick(60)
         end
-        assert(not active())
+        confirm(not active())
         if mode == 'retain' then
             assert(row:match('Bonus complete'))
         else
@@ -404,20 +423,23 @@ assert(loadfile('tools/lua/champagne.lua'))()(source, load, sandbox, restricted)
 
 assert(loadfile('tools/lua/relief.lua'))()(mod, maps, load, sandbox, restricted, clock)
 
-local n = 0
-for line in PAIRED_TRACES:gmatch('[^\n]+') do
-    local parts = {}
-    for v in line:gmatch('%S+') do
-        parts[#parts + 1] = v
+local function paired_traces()
+    local n = 0
+    for line in PAIRED_TRACES:gmatch('[^\n]+') do
+        local parts = {}
+        for v in line:gmatch('%S+') do
+            parts[#parts + 1] = v
+        end
+        for team = 0, 1 do
+            run(team, false, false, parts)
+            run(team, false, true, parts)
+            n = n + 2
+        end
     end
-    for team = 0, 1 do
-        run(team, false, false, parts)
-        run(team, false, true, parts)
-        n = n + 2
-    end
+    confirm(n == 88)
+    print('Paired synthetic histories, two clock orders, both roles and jobs:', n)
 end
-assert(n == 88)
-print('Paired synthetic histories, two clock orders, both roles and jobs:', n)
+paired_traces()
 
 assert(loadfile('tools/lua/fort.lua'))()(source, load, sandbox, restricted)
 

@@ -36,6 +36,23 @@ do
         local ok, info = pcall(position, name, point)
         emit(name .. (ok and info or ' ?'))
     end
+    local function report_positions()
+        local side = MapData.SideAInfo
+        local faction = side and side.FactionRef
+        emit('human=' .. (faction == 'Faction1' and 'allied' or faction == 'Faction2' and 'german' or '?'))
+        for _, name in ipairs({
+            'PLAYER_COMMAND_TRENCH',
+            'GERMAN_COMMAND_TRNCH',
+            'CAPTURE_POINT_ALLIED_01_000',
+            'CAPTURE_POINT_GERMAN_01_000',
+            'CAPTURE_POINT_GERMAN_02_000',
+        }) do
+            inspect(name, true)
+        end
+        for n = 0, 9 do
+            inspect('REINFORCEMENT_SPAWN_POINT_MAGNET_OBJECT_00' .. n, false)
+        end
+    end
     local function report(stage)
         if closed or PG.IsLoad or seen[stage] then
             return
@@ -58,21 +75,7 @@ do
         if stage ~= 'start' then
             return
         end
-        local side = MapData.SideAInfo
-        local faction = side and side.FactionRef
-        emit('human=' .. (faction == 'Faction1' and 'allied' or faction == 'Faction2' and 'german' or '?'))
-        for _, name in ipairs({
-            'PLAYER_COMMAND_TRENCH',
-            'GERMAN_COMMAND_TRNCH',
-            'CAPTURE_POINT_ALLIED_01_000',
-            'CAPTURE_POINT_GERMAN_01_000',
-            'CAPTURE_POINT_GERMAN_02_000',
-        }) do
-            inspect(name, true)
-        end
-        for n = 0, 9 do
-            inspect('REINFORCEMENT_SPAWN_POINT_MAGNET_OBJECT_00' .. n, false)
-        end
+        report_positions()
     end
     -- Varargs retain nils and all return values. Do not catch a stock error.
     local function after(stage, ...)

@@ -1,5 +1,6 @@
 -- Execute the real V2 skirmish lifecycle with synthetic labels and team IDs.
 -- No assumptions about final SOB names, starting owners or templates.
+local _, confirm = dofile('tools/lua/harness.lua')
 return function(mod, maps, load, sandbox, restricted, clock)
     local started, count, wins = os.clock(), 0, 0
     local function trial(human, refs, play)
@@ -17,7 +18,7 @@ return function(mod, maps, load, sandbox, restricted, clock)
         local g = restricted:new():get_sandbox_env()
         local tick, active = clock(g)
         local row
-        g.PG_Import, g.print = sandbox().PG_Import, function() end
+        g.PG_Import, g.print = sandbox().PG_Import, function(_) end
         function g.Get_Object_By_Name(name)
             return id[name]
         end
@@ -28,7 +29,7 @@ return function(mod, maps, load, sandbox, restricted, clock)
             return owner[ref]
         end
         function g.require(name)
-            assert(name == 'MapScripts.FAR_20x22_MAP_03')
+            confirm(name == 'MapScripts.FAR_20x22_MAP_03')
             load(maps .. 'FAR_20x22_MAP_03.lua', g)
             g.GamePhaseStarted_Handler, g.VictoryCPCheck = g.print, g.print
             g.MainObjectiveTimerComplete, g.ServerTacticalStrategicScriptEvent_Handler = g.print, g.print
@@ -37,7 +38,7 @@ return function(mod, maps, load, sandbox, restricted, clock)
             m.ListBoxText_Set_Hidden, m.TextControl_Set_Hidden = g.print, g.print
             function m.ListBoxText_Set_Text(_, _, text)
                 row = text
-                assert(#text <= 55)
+                confirm(#text <= 55)
             end
             g.MapData.SideAInfo, g.MapData.SideBInfo = { TeamRef = human }, { TeamRef = enemy }
         end
@@ -72,12 +73,12 @@ return function(mod, maps, load, sandbox, restricted, clock)
         else
             status('unavailable')
         end
-        assert(not active())
+        confirm(not active())
         local result = row
         endNow()
         take('V', true)
         tick(300)
-        assert(row == result)
+        confirm(row == result)
         if row:find('Bonus complete', 1, true) then
             wins = wins + 1
             return true
@@ -125,7 +126,7 @@ return function(mod, maps, load, sandbox, restricted, clock)
                         set(c)
                         tick(0.125)
                     end)
-                    assert(actual == expected(a, b, c))
+                    confirm(actual == expected(a, b, c))
                 end
             end
         end

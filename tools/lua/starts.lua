@@ -1,5 +1,6 @@
 -- Control: the documented new skirmish, not a substitute layout for any field.
 -- Distinguish the sample map's explicit credits from native build expenses.
+local _, confirm, checks = dofile('tools/lua/harness.lua')
 local sample = 'PUB_20x25_MAP_01_00'
 local folder = 'work/game/SampleMods/SkirmishTestMap/Data/luaversions/current/lua/'
 local unknown = 'V2_UNLISTED_FIXTURE'
@@ -9,7 +10,7 @@ local function probe(base, late, flat)
         t.map = folder .. 'MapScripts/' .. base .. '.lua'
         t.templates = folder .. 'TrenchTemplates/'
     else
-        assert(base == unknown)
+        confirm(base == unknown)
         function t.log(s)
             if
                 s:find('^ERROR: Look into since Instance%.Get')
@@ -32,71 +33,87 @@ local function probe(base, late, flat)
         t.ready = true
         t.finish = function(advance, signals, asked, reads, rows, ids, attempts, rejections)
             local m = g.MapData
-            assert(m.InstanceName == base and m.MainTimerValue == 900)
-            for _, s in ipairs({ m.SideAInfo, m.SideBInfo }) do
-                local own = late and 1 or 3
-                assert(s.CPoints.CPointsOwned == own and s.CPoints.CPointsMax == 2 * own)
-                assert(handlers[s.CTrenchObjRef] == g.VictoryCPCheck)
-            end
-            for key, r in pairs(refs) do
-                if key:find('^CAPTURE_POINT_') then
-                    assert(g.Get_Object_By_Name(key) == r and (handlers[r] ~= nil) == not late)
+            local function check_points()
+                confirm(m.InstanceName == base and m.MainTimerValue == 900)
+                for _, s in ipairs({ m.SideAInfo, m.SideBInfo }) do
+                    local own = late and 1 or 3
+                    confirm(s.CPoints.CPointsOwned == own and s.CPoints.CPointsMax == 2 * own)
+                    confirm(handlers[s.CTrenchObjRef] == g.VictoryCPCheck)
+                end
+                for key, r in pairs(refs) do
+                    if key:find('^CAPTURE_POINT_') then
+                        confirm(g.Get_Object_By_Name(key) == r and (handlers[r] ~= nil) == not late)
+                    end
                 end
             end
-            local loc = m.SideBInfo.CTrenchMapLoc
-            local ai = requests.LoadTrenchData
-            if flat then
-                assert(not loc and not ai)
-            else
-                assert(loc == (seat == 1 and 'NORTH' or 'SOUTH'))
-                local stem = base == sample and sample or 'FAR_20x22_MAP_03'
-                assert(ai == 'TrenchTemplates.' .. stem .. '_TMP_' .. loc .. '_000')
+            check_points()
+            local function check_load()
+                local loc = m.SideBInfo.CTrenchMapLoc
+                local ai = requests.LoadTrenchData
+                if flat then
+                    confirm(not loc and not ai)
+                else
+                    confirm(loc == (seat == 1 and 'NORTH' or 'SOUTH'))
+                    local stem = base == sample and sample or 'FAR_20x22_MAP_03'
+                    confirm(ai == 'TrenchTemplates.' .. stem .. '_TMP_' .. loc .. '_000')
+                end
             end
-            assert(#reads == 0)
+            check_load()
+            confirm(#reads == 0)
             signals.GamePhaseStarted({ PhaseName = 'GAME_PHASE_TACTICAL_PRE_BATTLE' })
-            assert(asked() == 0)
+            confirm(asked() == 0)
             advance(5)
             if base == unknown then
-                assert(#reads == 0 and not m.UsePLayerTenchData and asked() == 0)
-                assert(
+                confirm(#reads == 0 and not m.UsePLayerTenchData and asked() == 0)
+                confirm(
                     m.TrenchDataNorth == m.TrenchDataNorthPlayer
                         and m.TrenchDataSouth == m.TrenchDataSouthPlayer
                 )
-                assert(t.errors == 4 and rows[ids[1]].value:find('ERR See InstanceInfo.lua', 1, true))
+                confirm(t.errors == 4 and rows[ids[1]].value:find('ERR See InstanceInfo.lua', 1, true))
                 return
             end
-            assert(m.UsePlayerTrenchData and asked() == 1)
-            local n = seat == 1 and 160 or 172
-            local choice = t.reply == 'decline' and '02' or '01'
-            signals.ServerTacticalStrategicScriptEvent({
-                ScriptString = 'HARDCHOICE_GENERIC_USE_TRENCH_TEMPLATE_01_Choice_' .. choice .. '_Continue',
-            })
-            if choice == '02' then
-                assert(#reads == 0 and #attempts == 0 and t.writes == 0)
-                return
+            local function verify_cost(n)
+                local failed = t.reply == 'refuse' and n or 0
+                confirm(
+                    #attempts == n
+                        and rejections() == failed
+                        and t.writes == n + failed
+                        and t.balance == n - failed
+                )
             end
-            assert(
-                #reads == 1
-                    and reads[1] == sample .. '_TMP_' .. (seat == 1 and 'SOUTH' or 'NORTH') .. '_000_PLAYER'
-            )
-            local failed = t.reply == 'refuse' and n or 0
-            assert(
-                #attempts == n and rejections() == failed and t.writes == n + failed and t.balance == n - failed
-            )
+            local function choose_template()
+                confirm(m.UsePlayerTrenchData and asked() == 1)
+                local n = seat == 1 and 160 or 172
+                local choice = t.reply == 'decline' and '02' or '01'
+                signals.ServerTacticalStrategicScriptEvent({
+                    ScriptString = 'HARDCHOICE_GENERIC_USE_TRENCH_TEMPLATE_01_Choice_' .. choice .. '_Continue',
+                })
+                if choice == '02' then
+                    confirm(#reads == 0 and #attempts == 0 and t.writes == 0)
+                    return
+                end
+                confirm(
+                    #reads == 1
+                        and reads[1]
+                            == sample .. '_TMP_' .. (seat == 1 and 'SOUTH' or 'NORTH') .. '_000_PLAYER'
+                )
+                verify_cost(n)
+            end
+            choose_template()
         end
     end
     function t.credit(api, seat, reply)
         t.reply, t.balance, t.writes = reply, 0, 0
         api.Get_Default_Attribute_Value = function(_, key)
-            assert(key == 'TACTICALPRICE')
+            confirm(key == 'TACTICALPRICE')
             return 1
         end
         api.Get_Player_Currency = function(id)
-            assert(id == seat)
+            confirm(id == seat)
             return t.balance
         end
         api.Set_Player_Currency = function(id, value)
-            assert(id == seat and math.abs(value - t.balance) == 1)
+            confirm(id == seat and math.abs(value - t.balance) == 1)
             t.balance, t.writes = value, t.writes + 1
         end
     end
@@ -180,78 +197,80 @@ local function localProbe(reply, fault, expected, load, collect)
         end
         t.finish = function(advance, signals, asked, reads, rows, ids, attempts, rejections)
             local m = g.MapData
-            assert(
-                m.InstanceName == sample and m.MainTimerValue == 900 and m.CurrentModeStringCheck == 'SKIRMISH'
-            )
-            for _, s in ipairs({ m.SideAInfo, m.SideBInfo }) do
-                assert(s.CPoints.CPointsOwned == 3 and s.CPoints.CPointsMax == 6)
+            local function check_map()
+                confirm(
+                    m.InstanceName == sample
+                        and m.MainTimerValue == 900
+                        and m.CurrentModeStringCheck == 'SKIRMISH'
+                )
+                for _, s in ipairs({ m.SideAInfo, m.SideBInfo }) do
+                    confirm(s.CPoints.CPointsOwned == 3 and s.CPoints.CPointsMax == 6)
+                end
+                for _, obj in pairs(refs) do
+                    confirm(handlers[obj] == g.VictoryCPCheck)
+                end
             end
-            for _, obj in pairs(refs) do
-                assert(handlers[obj] == g.VictoryCPCheck)
+            check_map()
+            local function check_templates()
+                local north, south =
+                    'TrenchTemplates.' .. sample .. '_TMP_NORTH_000',
+                    'TrenchTemplates.' .. sample .. '_TMP_SOUTH_000'
+                confirm(requests.LoadTrenchData == (seat == 1 and north or south))
+                confirm(m.TrenchDataNorth == north and m.TrenchDataSouth == south)
+                confirm(
+                    m.TrenchDataNorthPlayer == north .. '_PLAYER'
+                        and m.TrenchDataSouthPlayer == south .. '_PLAYER'
+                )
             end
-            local north, south =
-                'TrenchTemplates.' .. sample .. '_TMP_NORTH_000',
-                'TrenchTemplates.' .. sample .. '_TMP_SOUTH_000'
-            assert(requests.LoadTrenchData == (seat == 1 and north or south))
-            assert(m.TrenchDataNorth == north and m.TrenchDataSouth == south)
-            assert(
-                m.TrenchDataNorthPlayer == north .. '_PLAYER' and m.TrenchDataSouthPlayer == south .. '_PLAYER'
-            )
+            check_templates()
             collect(seat, refs, requests)
             signals.GamePhaseStarted({ PhaseName = 'GAME_PHASE_TACTICAL_PRE_BATTLE' })
-            assert(advance(5) == 1 and asked() == 1 and #reads == 0)
+            confirm(advance(5) == 1 and asked() == 1 and #reads == 0)
             assert(rows[ids[1]].value:find('TEXT_NAME_PUB_20X25_MAP_01_00_CLN', 1, true))
             local choice = reply == 'decline' and '02' or '01'
             signals.ServerTacticalStrategicScriptEvent({
                 ScriptString = 'HARDCHOICE_GENERIC_USE_TRENCH_TEMPLATE_01_Choice_' .. choice .. '_Continue',
             })
             if choice == '02' then
-                assert(#attempts == 0 and #reads == 0 and skips == 0)
+                confirm(#attempts == 0 and #reads == 0 and skips == 0)
             else
-                local file = sample .. '_TMP_' .. (seat == 1 and 'SOUTH' or 'NORTH') .. '_000_PLAYER'
-                assert(#reads == 1 and reads[1] == file)
-                local n = 0
-                for _, r in ipairs(load(t.templates .. file .. '.lua', {})) do
-                    if
-                        r.ObjectType:match('^FIRING_TRENCH_BASIC')
-                        or r.ObjectType:match('^COMMUNICATION_TRENCH_')
-                        or r.ObjectType:match('^TRENCH_RESERVE_BUNKER')
-                    then
-                        n = n + 1
-                        assert(
-                            attempts[n]
-                                == string.format(
-                                    '%s,%.17g,%.17g,%.17g',
-                                    r.ObjectType,
-                                    r.Position.X,
-                                    r.Position.Y,
-                                    r.Facing
-                                )
-                        )
+                local function check_attempts()
+                    local file = sample .. '_TMP_' .. (seat == 1 and 'SOUTH' or 'NORTH') .. '_000_PLAYER'
+                    confirm(#reads == 1 and reads[1] == file)
+                    local n = 0
+                    for _, r in ipairs(load(t.templates .. file .. '.lua', {})) do
+                        if
+                            r.ObjectType:match('^FIRING_TRENCH_BASIC')
+                            or r.ObjectType:match('^COMMUNICATION_TRENCH_')
+                            or r.ObjectType:match('^TRENCH_RESERVE_BUNKER')
+                        then
+                            n = n + 1
+                            confirm(
+                                attempts[n]
+                                    == string.format(
+                                        '%s,%.17g,%.17g,%.17g',
+                                        r.ObjectType,
+                                        r.Position.X,
+                                        r.Position.Y,
+                                        r.Facing
+                                    )
+                            )
+                        end
                     end
+                    confirm(n == #attempts and n == (seat == 1 and 55 or 69))
+                    confirm(n + skips == (seat == 1 and 160 or 172))
                 end
-                assert(n == #attempts and n == (seat == 1 and 55 or 69))
-                assert(n + skips == (seat == 1 and 160 or 172))
+                check_attempts()
             end
-            assert(rejections() == (reply == 'refuse' and #attempts or 0))
+            confirm(rejections() == (reply == 'refuse' and #attempts or 0))
             signals.GamePhaseStarted({ PhaseName = 'GAME_PHASE_TACTICAL_BATTLE' })
-            assert(g.Get_Timer_Remaining_Time(m.MainTimer) == 900)
+            confirm(g.Get_Timer_Remaining_Time(m.MainTimer) == 900)
         end
     end
     if fault then
-        function t.log(s)
-            if s:match('^Timer handler error:') and s:match('probe: ' .. expected .. '$') then
-                assert(not t.stopped)
-                t.stopped = true
-                return true
-            end
-        end
-        function t.reject(requests, handlers, reads, attempts)
-            assert(
-                t.stopped and not next(requests) and not next(handlers) and #reads == 0 and #attempts == 0,
-                fault
-            )
-        end
+        checks.expect_stop(t, fault, function(s)
+            return s:match('probe: ' .. expected .. '$')
+        end)
     end
     return t
 end
@@ -305,13 +324,13 @@ return function(fixture, source, load, seeds, collect)
                 f:close()
                 return v
             end
-            assert(bytes('') == bytes('_PLAYER'))
+            confirm(bytes('') == bytes('_PLAYER'))
         end
         for _, reply in ipairs({ 'accept', 'refuse' }) do
             run(probe(sample, false), reply)
         end
     end
-    assert(failed == 24)
+    confirm(failed == 24)
     print('Sample local probe: 6 startups; refusals 55/69; invalid setups stopped before handoff:', failed)
     print('New-field controls: 10 sample + 6 unlisted; late controls and Y=0 omitted; sample credits 160/172')
 end
