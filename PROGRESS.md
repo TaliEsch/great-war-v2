@@ -68,6 +68,10 @@
 
 - #70 `9b2cc2b` vs `f6756f0` (proposed `c8991d4`, `work/return-gate.eVAORyJ2`): 13 folders, 252→257 files, 164→166 Python, 25,464→25,634 lines, both full duplicate reports zero, 58 Lua, 197→204 shared + 155 legacy + 25 map + four smoke. Reviewed launcher, sensor, offline and restoration boundaries; no launch credit.
 
+## 16 Dec 22:23 UTC · accelerated return
+
+- #71 `03fbaf5`: reviewed TEST-only import contract (outcome and selector scored separately, no fixture fallback). `tools/check` on `b20bab8` vs `1f8e217` (`work/return-gate.BeEKvaKb`): both 13 folders, 257 tools files, 166 Python / 25,739 lines, full duplicate reports zero, 58 Lua, 211 shared + 155 legacy + 25 maps + four smoke. No gameplay credit.
+
 ## 16 Dec 21:18 UTC · return preparation
 
 - `tools/check` on `c2ab913` vs #68 `bcd7bbd` and #69 `6934d00` (`work/return-gate.1xyFG69n`): 13 folders, 252 files, 164 Python (25,450 / 25,450 / 25,460 lines), all duplicate reports zero, 58 Lua and 197 shared + 155 legacy + 25 map + four smoke. Reviewed contract hold and independent detection of private reference fixtures. No play result.
