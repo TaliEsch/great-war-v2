@@ -107,3 +107,7 @@ cfbb8be4bd197a1da114eed795c7f543fa45ca465e4f4f3fa6f7ea36a16536e4 3084513 V2_BELL
 ## Lead · 16 Dec · scenery duplicate
 
 Use the same launch and temperature gates as for `swne`. `tools/editor/scenery.py` once, private `P/visual`: verify stock of seven earlier editor exports and duplicate into new files, preserving both starts and sidecars. Overlay these instead of the original Custom_Maps in the private namespace. See [visual scope](../designs/bellicourt-layers.md#visual-read-on-the-ordinary-field); manual Props (not Objects), no interactive scenery. `view1` (`scenery.steps`, 44.9 s, peak 79.875°C) confirmed the Props tab and original overview; `palette1` lock timeout, not launched.
+
+`palette2` (`palette.steps`, 42.89 s, peak 79.875°C) confirms Search Tree enumerates two birch clusters; Return does **not** select. All positions in these recipes refer only to the fixed 1600×1600 display after the top-down zoom-out, not coordinates to use at random zoom or on a live display.
+
+`orchard1`–`orchard3` all timed out waiting for the shared lock; no launches. From `orchard4` increase **only** the queue wait (`flock -w 320`); no extra editor runtime. Once acquired, same idle, heat, namespace cleanup and driver time limits. `orchard.steps` is a no-save fit check. For independent reopens pass `visual` as the final argument to the launcher with the three original check recipes; Custom_Maps is then read-only. Each such run records the input terrain hash and overlay before launch. No replacement if a reopen uses the plain control or any gameplay file changes.

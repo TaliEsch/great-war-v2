@@ -1,0 +1,51 @@
+tall
+wait 9
+click 22 37
+wait 1
+click 83 83
+wait 2
+expect open Open
+type V2_BELLICOURT_00.ted
+key Return
+wait 7
+expect terrain V2_BELLICOURT_00.ted - <no server object file>
+click 789 62
+wait 7
+move 1067 830
+key ctrl+d
+wait 1
+wheel 38 5
+wait 9
+dialog 140 121 Search Tree
+key ctrl+a
+type P_TREE_BIRCHCLUSTER_00
+wait 2
+snap trees
+click 673 624
+wait 1
+click 928 1022
+wait 3
+snap model
+prop 882 1027
+wait 3
+snap first
+prop 1295 627
+prop 777 532
+move 580 1184
+wait 3
+snap third
+dialog 140 121 Search Tree
+key ctrl+a
+type P_FARMS_WAGON_BROKEN_03
+wait 2
+snap carts
+click 670 624
+wait 1
+click 928 1022
+wait 3
+snap wagon
+prop 1017 844
+move 580 1184
+wait 2
+snap test
+end

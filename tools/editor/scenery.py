@@ -41,5 +41,35 @@ def visual_files():
     return files
 
 
+def survey(saved, grid, shared, height):
+    import json
+    from cross_bundle import (CTRL, ROLES, TARGETS, SECTORS, field, alignment,
+                              compare, pixels, regions, movement, screen)
+
+    os.umask(0o077)
+    files = visual_files()
+    ted = next(f['sha256'] for f in files if f['target'].endswith('.ted'))
+    evidence = {}
+    for tag, recipe in [(saved,'dress'),(grid,'crosscheck'),(shared,'crossground'),(height,'crossheight')]:
+        run = screen(tag, recipe, PRIVATE)
+        require((run/'overlay').read_text() == 'visual\n', 'wrong map overlay')
+        expected = ted if tag != saved else next(f['sha256'] for f in inventory() if f['target'].endswith('.ted'))
+        require((run/'terrain.sha256').read_text().strip() == expected, 'wrong terrain')
+        evidence[recipe] = run
+    alignment(evidence['crosscheck']/'grid.png', TARGETS)
+    original = field.encode(field.relief())
+    compare(original, pixels(evidence['crossheight']/'out.png'))
+    ground = evidence['crossground']
+    regions(ground/'regions.png', {CTRL: TARGETS, 'SHARED': ROLES['SHARED']},
+            {CTRL: [6, 7, 0, 3, 4], 'SHARED': SECTORS['SHARED']})
+    movement(ground/'movement.png', original, TARGETS)
+    receipt = dict(status='scenery trial only', files=files, evidence={k:str(v) for k,v in evidence.items()})
+    create(PRIVATE/'visual.json', (json.dumps(receipt, indent=2)+'\n').encode())
+
+
 if __name__ == '__main__':
-    prepare()
+    import sys
+    if len(sys.argv) == 1:
+        prepare()
+    else:
+        survey(*sys.argv[1:])

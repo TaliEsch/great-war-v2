@@ -3,4 +3,5 @@
 set -euo pipefail
 umask 077
 cd "$(dirname "$(realpath "$0")")/../.."
-exec flock -w 60 /home/tali/Tali/AI/GreatWar/game.lock python3 -I tools/editor/isolate.py "$@"
+# Up to two other editor jobs can be ahead of us. Wait for the lock, not another slot.
+exec flock -w 320 /home/tali/Tali/AI/GreatWar/game.lock python3 -I tools/editor/isolate.py "$@"

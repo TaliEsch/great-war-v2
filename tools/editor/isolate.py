@@ -1,4 +1,5 @@
 """Host side of tools/editor/launch. No input or display operations here."""
+import hashlib
 import os
 from pathlib import Path
 import re
@@ -46,11 +47,13 @@ def inkling(user=False):
     check('ActiveState=inactive' in state(), 'Inkling not inactive')
 
 
-def main(tag, recipe):
+def main(tag, recipe, overlay=None):
     locked()
     root = Path.cwd()
     recipe = Path(recipe).resolve()
-    visual = recipe.name in {'scenery.steps', 'palette.steps'}
+    check(overlay is None or (overlay == "visual" and recipe.name in
+          {"crosscheck.steps", "crossground.steps", "crossheight.steps"}), "incorrect overlay")
+    visual = overlay == "visual" or recipe.name in {'scenery.steps', 'palette.steps', 'orchard.steps'}
     crossing = visual or recipe.name in {'crossing.steps', 'crosscheck.steps', 'crossground.steps', 'crossheight.steps'}
     work = root / 'work'
     if crossing:
@@ -85,7 +88,10 @@ def main(tag, recipe):
         check(source.resolve() == source and source.is_dir() and not source.stat().st_mode & 0o077, 'need separate scenery copy')
         for path in source.rglob('*'):
             check(not path.is_symlink() and (path.is_dir() or path.is_file() and path.stat().st_nlink == 1), 'unsafe scenery copy')
-        args.extend(['--bind', str(source), '/'+str(maps.relative_to(work))])
+        (run/"overlay").write_text("visual\n")
+        terrain = source / "V2_BELLICOURT_00.ted"
+        (run/"terrain.sha256").write_text(hashlib.sha256(terrain.read_bytes()).hexdigest()+"\n")
+        args.extend(["--bind" if overlay is None else "--ro-bind", str(source), '/'+str(maps.relative_to(work))])
         maps = source
     outputs = {p.name.casefold() for p in maps.glob('*')}
     if crossing:
