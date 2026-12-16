@@ -21,7 +21,7 @@ def briefing(stem, *, sparse=False):
     name, title, choice = CARDS[stem]
     if sparse:
         return (f'V2 | Setup only: {name}',
-                'Deployment check only. No woodland. Check both starts and reserve arrivals. '
+                'Deployment check only. No woodland cover. Green patches are paint only. Check both starts and reserves. '
                 'Each side starts with two points plus HQ. Optional layout: eight basic trenches.')
     return (f'V2 | {name} Wood: {title}',
             f'Skirmish. {choice} Each side starts with two points plus HQ. Optional layout: eight basic trenches.')
@@ -57,7 +57,7 @@ def tile(stem, anchors, *, sparse=False):
     label(840,138,'PRIVATE TEST',32,gold,width=280)
     label(76,267,name,99,face='Serif')
     label(80,368,'SETUP ONLY' if sparse else 'WOOD',46,gold)
-    label(80,486,'No woodland' if sparse else title,55)
+    label(80,486,'No forest cover' if sparse else title,55)
     label(80,604,'4 points  ·  2 HQs',41)
     label(80,718,'SINGLE FIELD    /    SKIRMISH',30,gold)
     draw.rectangle([project((-13660,16760)),project((13660,-16760))],fill=sea)

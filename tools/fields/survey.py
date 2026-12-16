@@ -80,7 +80,7 @@ def approaches(stem):
             yield {'south':'S','north':'N'}.get(key,key),tuple(start),tuple(end)
 
 
-def placements(stem, anchors, parents, views):
+def placements(stem, anchors, parents, views, *, samples=None):
     top, paint, travel=views
     legend = WAIST_REGION if stem==WAIST else REGION
     def ground(role,xy,r=2,kind=CLEAR):
@@ -112,10 +112,14 @@ def placements(stem, anchors, parents, views):
         ground(role,flag(name,start),2,ZONE)
         ground(role,exit_xy)
     require(not magnets and not parents, 'unmatched approach or flag')
-    return scripts(stem,ground)
+    def offer(wing,xy):
+        ground(wing,xy)
+        if samples is not None:
+            samples.append(xy)
+    return scripts(stem,offer)
 
 
-def review(stem,files,views):
+def review(stem,files,views,*,objects=None,samples=None):
     result=inspect(stem,files)
     require(not result['review'], str(result['review']))
     from skirmish import parse_sob  # local reader loaded by intake.inspect
@@ -134,7 +138,9 @@ def review(stem,files,views):
         p=objs[row['anchor']]['parent']
         if p is not None:
             parents[key]=objs[p]['xyz'][:2]
-    return placements(stem,anchors,parents,views)
+    if objects is not None:
+        objects.extend(objs.values())
+    return placements(stem,anchors,parents,views,samples=samples)
 
 
 def survey(stem,root,receipt,views):
@@ -148,3 +154,17 @@ def survey(stem,root,receipt,views):
         images.append(fetch(root,root/(tag+'.png'),size,sha))
     layout=review(stem,files,panes(*images,stem=stem))
     return {name:hashlib.sha256(data).hexdigest() for name,data in layout.items()}
+
+
+def verified(stem,root,receipt,views):
+    """For reviewed final reopens only. Return the bytes actually surveyed."""
+    from .relief import check
+    require(set(views)=={'grid','regions','movement','height'}, 'incomplete field evidence')
+    files=collect(stem,root,root/'receipt.json',*receipt)
+    raw={k:fetch(root,root/(k+'.png'),*v) for k,v in views.items()}
+    top=panes(raw['grid'],raw['regions'],raw['movement'],stem=stem)
+    samples=[]
+    objects=[]
+    layout=review(stem,files,top,objects=objects,samples=samples)
+    heights=check(stem,raw['height'],objects,samples)
+    return files,layout,heights

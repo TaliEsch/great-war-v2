@@ -31,7 +31,8 @@ class Diagram(unittest.TestCase):
         for stem in (WAIST,BOURLON):
             title,desc=briefing(stem,sparse=True)
             self.assertTrue(title.startswith('V2 | Setup only: '))
-            self.assertTrue(desc.startswith('Deployment check only. No woodland.'))
+            self.assertTrue(desc.startswith('Deployment check only. No woodland cover.'))
+            self.assertIn("Green patches are paint only.",desc)
             self.assertIn('Optional layout: eight basic trenches.',desc)
             anchors=positions(stem)
             full=Image.open(BytesIO(tile(stem,anchors)))

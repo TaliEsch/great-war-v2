@@ -286,3 +286,7 @@ Owner trial target 21 December evening; deadline 22 December 2026. **Game-verifi
 ### 04:04 GMT · Belleau positions reconciled
 
 * W9's actual command locations now feed the ordinary paid offer. The rear of the Bouresches-side proposal touched the saved territory fringe. [One pair moved, rechecked against both editor reopens](docs/tests/wood-deployment.md#16-december-0404--waist-reopening-placement-veto-and-replacement). No changes to terrain or markers. Both seats in the Lua sandbox, not in-game. W19 relief and southern lip still outstanding; registration held. Next: Bellicourt east pocket on the isolated editor copy.
+
+### 04:16 GMT · field checks before registration
+
+* [Waist terrain control](docs/tests/wood-deployment.md#16-december-0414--relief-handoff-control): verified all 30 saved elevations including parent marks, and the revised offer against the **dry** reference, not yet the final W19 export. Deployment cards now say that green patches are just paint when no forest effects were exported. No wood registration. The Bellicourt seam probe selected the correct Home region but left its overview unchanged. Trying a larger drag inside the existing Home on the disposable read-only copy.
