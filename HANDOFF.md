@@ -1,17 +1,16 @@
-# Lead handoff · 16 Dec 2026, 20:48 UTC · day 2
+# Lead handoff · 16 Dec 2026, 21:13 UTC · day 2
 
 ## Current state
 1. Start with [AGENTS](AGENTS.md) in order. [PLAN](PLAN.md) + [ARCHITECTURE](ARCHITECTURE.md) are the living overview; update both on changes. [Ledger](PROGRESS.md) and `features.json` own dates and evidence.
 2. The one verified mechanic is the P5 Supply transaction on 0.8. Growth due 18 Dec 12:46:48 UTC; Deep Front test due 18 Dec 08:12 UTC. No full system or calibration claim.
 3. Tagged daily **0.9** `v2-day2.3` at `eef80779b0f5`: `work/daily-el_jw_c7/V2-daily-eef80779b0f5.zip`, two skirmishes plus selector probe. Not a trial kit. Daily build and verified-only 22 Dec checkpoint remain; no fixed end date.
 4. Two slots: Deep Front and Better AI research. No campaign scenery before 22 Dec. No new mechanic until a slot verifies or is explicitly cut. [AI study](docs/research/ai-study.md) merged; compare stock first, revisit the three economy cuts when AI thresholds can match.
-5. Strict tooling first. #62 one formatting pass; #56 LuaLS and type contracts; #63 automated PR formatting, CI format check and game reference validation. **Not all lint enforced yet.** Nightly mutation timer installed, report only.
+5. One formatting pass #62, LuaLS #56, automatic PR formatting #63, W53 cleanup #65 and strict gate #67. Nightly mutation timer installed, report only. No further cleanup worker.
 
 ## Workers and next actions
-- **W53** `w/W53`, sole cleanup worker. Integrating the reviewed tooling, including staged `tools/runner` scripts only. Contact through the worker's absolute checkout and `session.send` with `returnResult:true`; session ID in `~/setup/twwf-worker-W53-session-id`. Never write through `work` symlinks.
-- Lead wires `quality ruff`, `check-lua`, `check-types`, `check-clones` and their controls into `tools/check` after cleanup. Include offline legacy test discovery. Keep CI tools pinned; review `master-2f9bfdc.md` follow-ups. No exceptions or baselines. Formatting and lint do not verify gameplay.
-- Read `../RUNNER-SAFETY.md` before runner changes. W41–43 staged focus, fixture and mod helpers in git; no live replacement. Lead owns the tooling. Do not hot-swap or touch real saves, profile or game installation manually. Settings persist; report warning, initial activation and restart separately.
-- **No P worker active.** Prepare the [TEST return](docs/tests/fast-return.md) after the tooling gate. Use [E1 calibration](docs/tests/E1.md) and [P12 candidate](workers/P12-contract.md); a tester and an independent evaluator must agree explicitly **before** launch. E1's old checkout was retired. Reconfirm the evaluator on a new brief. Only an evaluator grades original evidence and promotes. Never run the game in lead.
+- W53 retired. No game active. Gate #67 merged `c2ab913`. Check the [P12](workers/P12.md) / [E2](workers/E2.md) briefs. Both must explicitly agree on the same contract blob before a separate release. Only E2 grades evidence. Never play in lead.
+- Before release, read `../RUNNER-SAFETY.md`. Six foreground/input helpers activated from `5dd5f04` under all locks, rollback retained. Staged fixture and mod helpers are **not** deployed. Verify fail-closed Tctl monitoring through startup/restarts, offline admission without credential access, guarded cleanup on all exits and explicit restore confirmation. No manual profile or install work. Exercise synthetic cases only; never hot-swap.
+- The sealed private TEST attacker 1 and forecast are pinned in P12. Capture the pre-order fixture only through the guarded runner. Keep national and tactical readings distinct. Check warning, initial activation and restart separately. No trial use of TEST or diagnostic multiplier.
 - P9 confirmed the name-to-name manual Verdun → Thionville attack and June return. P10 confirmed only A/R32/N0/Age17 and `_1916`. P11 stopped at Activities overview, zero inputs, removal confirmed 19:14:55. No splicing or unchanged retry. Require both tactical IDs in one campaign. [Forecast](docs/tests/selector.md) first; requested winner is not an actual result. No DLL work or large pilot before the selector evidence.
 
 ## Workflow

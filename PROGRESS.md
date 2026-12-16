@@ -65,6 +65,11 @@
 ## 16 Dec 21:18 UTC · return preparation
 
 - `tools/check` on `c2ab913` vs #68 `bcd7bbd` and #69 `6934d00` (`work/return-gate.1xyFG69n`): 13 folders, 252 files, 164 Python (25,450 / 25,450 / 25,460 lines), all duplicate reports zero, 58 Lua and 197 shared + 155 legacy + 25 map + four smoke. Reviewed contract hold and independent detection of private reference fixtures. No play result.
+- #69 revision `55c956f`: linked `work` fallback tested directly, no following descendants. `a3de505` vs `556c54c` (`work/return-gate.Vh6DsV96`) same counts except 25,450 → 25,464 Python lines; zero duplicate reports. P12 and E2 accepted the same contract; **not released**.
+
+## 16 Dec 21:13 UTC · strict gate and TEST preparation
+
+- #67 `30027ac`: compared `5dd5f04` and `78ced43` (`work/return-gate.ou0iUP5Z`). Same 13 folders, 252 files and 164 Python files, 25,424→25,450 lines, both full duplicate reports zero; 23→58 Lua. 197 shared and four smoke plus 155 legacy and 25 map cases. Reviewed source injection, portable discovery, CI pins and non-shipping boundary. Merged `c2ab913`; final low (standalone private sample detection) goes in the immediate follow-up. No play credit. [P12](workers/P12.md) and [E2](workers/E2.md) require agreement and separate release.
 
 ## 16 Dec 21:03 UTC · strict cleanup
 
