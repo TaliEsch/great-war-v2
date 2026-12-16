@@ -28,6 +28,11 @@
 
 **Trial 22 Dec 2026 evening · freeze 29 Dec evening · integration, play tests, fixes and guide 30–31 Dec · final 1 Jan 2027.** Keep all eight and the maps in scope. Both handoffs exclude unverified features. A skirmish does not verify a campaign feature. Play-tests run in play-test workers via `../real-game-run` (AGENTS, owner 16 Dec). At risk: precise physical damage replay, permanent point control and the cross-battle state bridge. No full railway simulator or per-unit XP system forecast.
 
+## 16 Dec 13:14 UTC · offline hold review
+
+- #28 `876f230`: lead inspected rule, data, contract and isolated recorder. No engine registration, HUD, score, payment or shared-state bypass. Rechecked the frozen draft against `efc006e` and both Stage 5 prompts; independent reviews outstanding. Keep the exact W30 worktree available while reviewers reference it. No activation or daily change.
+- Lead `tools/check` `962b5db` → proposed `0428965` (`work/orders-gate.h4DIXvus/`): 11 tools folders / 193→194 files (one fixture), 140 Python / 16,120 lines, both duplicate files zero; 16→18 mod Lua, 64 shared + 4 smoke and three existing replays. Ran the separate orders fixture on that tree: 188 roots, 1,374 dispatches, 54 refusals, four restore gaps, 16 rejected states and 16 authored branches. 301/302 show a trade in the authored histories only; 303/304 do not force a choice. The challenged point can always be kept in these examples. No claim of game decisions or balance.
+
 ## 16 Dec 13:10 UTC · P6 closure
 
 - Lead checked `../play-evidence/P6/runner.log`: game closed, V2 removed (13:09:35 UTC). Rechecked all six decoded frames at both resolutions: identical pixels within each series, no menu. Cause unknown. The 0.8 transaction stands on its own; no stock comparison or third Supply package.
