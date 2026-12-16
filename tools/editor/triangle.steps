@@ -1,11 +1,16 @@
-wait 19
+wait 22
 click 85 37
 wait 1
 snap view
-key Home Down Down Down
-wait 1
+key Home
+wait .3
+key Down
+key Down
+key Down
+wait .5
+snap focus
 key Right
-wait 2
+wait 1
 snap menu
 key Escape Escape
 end
