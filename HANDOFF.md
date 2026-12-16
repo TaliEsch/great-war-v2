@@ -1,4 +1,4 @@
-# Lead handoff · 16 Dec 2026, 21:13 UTC · day 2
+# Lead handoff · 16 Dec 2026, 21:39 UTC · day 2
 
 ## Current state
 1. Start with [AGENTS](AGENTS.md) in order. [PLAN](PLAN.md) + [ARCHITECTURE](ARCHITECTURE.md) are the living overview; update both on changes. [Ledger](PROGRESS.md) and `features.json` own dates and evidence.
@@ -8,7 +8,7 @@
 5. One formatting pass #62, LuaLS #56, automatic PR formatting #63, W53 cleanup #65 and strict gate #67. Nightly mutation timer installed, report only. No further cleanup worker.
 
 ## Workers and next actions
-- W53 retired. No game active. Gate #67 merged `c2ab913`. Check the [P12](workers/P12.md) / [E2](workers/E2.md) briefs. Both must explicitly agree on the same contract blob before a separate release. Only E2 grades evidence. Never play in lead.
+- W53 retired. No game active. Gate #67 merged `c2ab913`. Check the [P12](workers/P12.md) / [E2](workers/E2.md) briefs. Both agreed to contract blob `d8fe58afabc4870719fa970a1fb04d83a5be6490`. Hold until safety activation and a separate lead release. Only E2 grades evidence. Never play in lead.
 - Before release, read `../RUNNER-SAFETY.md`. Six foreground/input helpers activated from `5dd5f04` under all locks, rollback retained. Staged fixture and mod helpers are **not** deployed. Verify fail-closed Tctl monitoring through startup/restarts, offline admission without credential access, guarded cleanup on all exits and explicit restore confirmation. No manual profile or install work. Exercise synthetic cases only; never hot-swap.
 - The sealed private TEST attacker 1 and forecast are pinned in P12. Capture the pre-order fixture only through the guarded runner. Keep national and tactical readings distinct. Check warning, initial activation and restart separately. No trial use of TEST or diagnostic multiplier.
 - P9 confirmed the name-to-name manual Verdun → Thionville attack and June return. P10 confirmed only A/R32/N0/Age17 and `_1916`. P11 stopped at Activities overview, zero inputs, removal confirmed 19:14:55. No splicing or unchanged retry. Require both tactical IDs in one campaign. [Forecast](docs/tests/selector.md) first; requested winner is not an actual result. No DLL work or large pilot before the selector evidence.

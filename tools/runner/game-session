@@ -1,0 +1,128 @@
+#!/bin/bash
+# Internal entry. Only real-game-run invokes this under the three host locks.
+set -euo pipefail
+umask 077
+export PATH=/usr/bin:/bin
+D=$(dirname "$(realpath "$0")")
+[[ $D == "$HOME/Tali/AI/GreatWar" ]] || exit 2
+# Require the actual three enclosing flock parents, not just a user-supplied environment flag.
+parent=$PPID
+for item in editor-slot-2 editor-slot-1 game; do
+    [[ $(readlink /proc/$parent/exe) == /usr/bin/flock ]] || exit 2
+    mapfile -d '' -t args < /proc/$parent/cmdline
+    [[ ${args[1]} == -n && ${args[2]} == -o && ${args[3]} == "$D/$item.lock" ]] || exit 2
+    parent=$(awk '/^PPid:/{print $2}' "/proc/$parent/status")
+done
+unset TWWF_GUARD_U TWWF_GUARD_S TWWF_GAME_ACTIVE TWWF_ACF TWWF_FIXTURES RGM_MODS RGM_STATE
+[[ $# -ge 2 && $1 == --mod && $2 == /* && -f $2 && ! -L $2 ]] || exit 2
+zip=$2; shift 2
+mode=; name=
+case ${1:-} in
+  --capture-fixture|--save-fixture)
+    [[ ${2:-} == DF-1916-05-19-32 && ${zip##*/} == V2-TEST-attacker-1-*.zip ]] || exit 2
+    mode=$1; name=$2; shift 2;;
+esac
+minutes=${1:-15}
+[[ $# -le 1 && $minutes =~ ^([1-9]|[12][0-9]|30)$ ]] || exit 2
+read -r expected < "$D/.game-zip-sha256"
+[[ $expected =~ ^[0-9a-f]{64}$ ]] || exit 3
+client='[C]lient(Launcher)?G64\.exe|[I]nstanceServerG64\.exe'
+session='[r]eaper SteamLaunch AppId=2109370([^0-9]|$)'
+active() {
+    local rc=0
+    pgrep -u "$UID" -f "$1" >/dev/null || rc=$?
+    if ((rc>1)); then echo 'process status unavailable' >&2; return 2; fi
+    return "$rc"
+}
+absent() { local rc=0; active "$client|$session" || rc=$?; (( rc == 1 )); }
+safe() { timeout -k 1 4 "$D/game-ready"; }
+admit() {
+    [[ $(sha256sum -- "$zip") == "$expected  $zip" ]] && absent && safe || { echo 'REFUSED: game, pin or readiness'; exit 3; }
+}
+# A stale journal is not permission to restore a live profile or overwrite a snapshot.
+flag=$D/.game-run-active
+guard=$HOME/setup/twwf-userdata-guard.sh
+# Legacy guard leaves its .ok indefinitely. Isolate this protocol and retire only
+# our own completion marker after a confirmed restore; never reuse a stale one.
+export TWWF_GUARD_S=$D/.game-session-snapshot
+proof=$TWWF_GUARD_S.ok
+[[ ! -L $TWWF_GUARD_S ]] || exit 75
+for state in "$flag" "$D/.real-game-mod.json" "$proof"; do [[ ! -e $state && ! -L $state ]] || exit 75; done
+admit
+trap '' PIPE
+launched=0; staged=0; snapshot=0; markers=
+# Keep the guard until a late Steam launch or mod restart can no longer race teardown.
+drain() {
+    local quiet=$SECONDS stop=$SECONDS
+    while (( SECONDS - stop < 120 )); do
+        if active "$client|$session"; then
+            quiet=$SECONDS
+            if (( SECONDS - stop < 15 )); then
+                pkill -TERM -u "$UID" -f "$client" || :
+            else
+                pkill -KILL -u "$UID" -f "$client|$session" || :
+            fi
+        elif (( $? != 1 )); then return 1
+        elif (( SECONDS - quiet >= 65 )); then return 0
+        fi
+        sleep 1 || :
+    done
+    return 1
+}
+cleanup() {
+    local rc=$? failed=0
+    trap '' INT TERM HUP
+    if [[ -n $markers ]]; then
+        kill "$markers" 2>/dev/null || :
+        wait "$markers" 2>/dev/null || :
+    fi
+    if (( ! snapshot )); then echo 'BLOCKED: snapshot incomplete'; exit 75; fi
+    if (( launched )) && ! drain; then
+        echo 'BLOCKED: game closure unconfirmed, retaining guard for recovery'; exit 75
+    fi
+    if (( staged )); then "$D/real-game-mod" remove || failed=1; fi
+    if "$guard" restore >/dev/null && "$guard" check >/dev/null; then
+        echo 'guard: restoration confirmed (settings retained)'
+    else failed=1; fi
+    if (( failed )); then echo 'BLOCKED: incomplete guarded cleanup'; exit 75; fi
+    rm -- "$proof" "$flag"
+    exit "$rc"
+}
+( set -C; : >"$flag" )
+trap cleanup EXIT
+trap 'exit 75' INT TERM HUP
+"$guard" snapshot
+[[ -f $proof && ! -L $proof ]] || exit 75
+snapshot=1
+staged=1
+"$D/real-game-mod" install "$zip"
+if [[ $mode == --save-fixture ]]; then "$D/game-fixture" import "$name" "$zip" >/dev/null; echo "fixture import: $name verified"; fi
+admit
+echo "offline admission; verified archive $expected"
+start=$SECONDS; end=$((start + minutes*60)); last=0; started=0
+launched=1
+/usr/games/steam -applaunch 2109370 >/dev/null 2>&1 &
+"$D/game-markers" "$$" &
+markers=$!
+while :; do
+    safe || { echo 'game stopped: readiness lost'; exit 75; }
+    if active "$client"; then
+        if (( ! started )); then echo 'game client detected'; started=1; fi
+        last=$SECONDS
+    elif (( $? != 1 )); then exit 75
+    elif active "$session"; then last=$SECONDS
+    elif (( $? != 1 )); then exit 75
+    elif (( started && SECONDS-last >= 65 )); then break
+    fi
+    if (( ! started && SECONDS-start >= 180 )); then echo 'game did not start'; exit 4; fi
+    if (( SECONDS >= end )); then echo 'game stopped: time limit'; exit 4; fi
+    sleep 1
+done
+launched=0
+echo 'game ended: closed'
+if [[ $mode == --capture-fixture ]]; then
+    admit
+    if "$D/game-fixture" capture "$name" "$zip" >/dev/null; then
+        echo "fixture capture: $name verified for $expected"
+    else echo 'fixture unavailable'; exit 6; fi
+fi

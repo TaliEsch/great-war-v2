@@ -1,0 +1,10 @@
+#!/bin/bash
+# Run in a private session. flock --close keeps the locks out of Steam descendants.
+set -euo pipefail
+umask 077
+export PATH=/usr/bin:/bin
+D=$(dirname "$(realpath "$0")")
+entry=$D/real-game-run
+[[ ! -L $0 && $(realpath -s "$0") == "$entry" && $D == "$HOME/Tali/AI/GreatWar" ]] || exit 2
+exec setsid -w flock -n -o "$D/game.lock" flock -n -o "$D/editor-slot-1.lock" \
+    flock -n -o "$D/editor-slot-2.lock" "$D/game-session" "$@"
