@@ -56,6 +56,18 @@ Two stock events matter when interpreting the counters (paths relative to `ModTo
 
 An inconclusive restart provides no reason to replace the verified 0.8 transaction. If 0.7 shows real delayed delivery, prefer it as a regional preparation choice. Test integration separately before claiming both mechanics work together. Never infer a result from the build's title or from the intended XML values.
 
+### P7 · Amiens, one order
+
+Private `../play-evidence/P7/`, 16 Dec 2026. H01k: General **Supply depots** tile Loaded. H02e: Allied 1916 Soldier. This is tagged **0.7**, not the larger global order in 0.8. H04a: existing Villers-Bretonneux crates I, 400/900, upgrade offered at 700. H05a: Amiens empty, matching crates at 400. The 600/900 prices were expectations from the reference XML, **not** the observed prices; 0.7 did not explicitly change the price. Lead approved one basic order at the displayed 400 before purchase.
+
+| Frame | Date | Amiens | Gold | Global Supply | Pipeline / local |
+|---|---|---|---:|---:|---:|
+| H05b | May 1916 | Empty | 6,000 | 2,000 | 0 / 0 |
+| H06b | May 1916 | I; next offer Supply Depot II, 700 | 5,600 | 2,000 | 400 / 0 |
+| H07b | May 1916 | I after reselection | 5,600 | 2,000 | 400 / 0 |
+
+Immediate **400 Gold debit**, no national Supply purchase, no visible pending order. The II tooltip describes a future 600 cap; it is not a report of the current local stock. The zero on the right does not prove a one-turn delay. This does not tell us when the native engine counts a depot for tactical use or AI evaluation.
+
 ## W27 · Verdun supply reservation
 
 

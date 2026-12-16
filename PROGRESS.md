@@ -32,6 +32,7 @@
 ## 16 Dec 14:55 UTC · owner cadence comparison
 
 - #32 `7f34646` against `b80d456`: reviewed decision, slot rules, timestamps and queue changes across ten docs; no tool, runtime or deployment changes. Lead `tools/check` on master and proposed tree (`work/cadence.gLQShAKD`): 11 tools folders / 194 files, 140 Python / 16,149 lines, full duplicate reports both zero, 18 mod Lua, 66 shared + 4 smoke and 4 offline replays unchanged.
+- #32 `39e5b3c`: both findings addressed (P2 authorization closed and P7 screenshot citations added). Inspected diff; repeated `tools/check` on `fd8a46b` vs `2f28a24` (`base2`, `combined2`); same counts and zero duplicates in both reports.
 - P7 decision before purchase: H04a existing depot I in Villers-Bretonneux offered upgrade at 700. H05a Amiens empty, matching crates, 400. Lead approved exactly one basic order at the visible 400, not the 600 expected from the reference XML. Price was not modified by 0.7. No approval for a second order.
 
 ## 16 Dec 14:50 UTC · research investment queued
