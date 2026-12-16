@@ -40,6 +40,17 @@ For a no-override comparison, use `v2-day2` (0.6), **not** 0.7 (a depot change).
 
 Match side, campaign start, difficulty, date, pre-order balances, available order count if shown and objective context. Record any mismatch; no click on an ambiguous quote. Do not match an Allied 1916 run with Central Powers or 1914: `xml/Instances.xml:8932–8997,9136–9203` assigns Factory Construction I to Faction1 only in the 1916 starts. Read the actual quote. Distinguish the **minimum cash commitment** (price), **yield per Gold** (credit divided by price) and **slot usage** (counter change). If both price and credit double at one slot per purchase, this changes order size, not the exchange rate. It does not prove the maximum number of orders or an AI change.
 
+## Reading a regional order · 0.7
+
+[P7](../../workers/P7.md) is a fresh test of the original `7f77666` build, not a second purchase in P5. [Source and design](../designs/preparation.md#native-alternative--one-turn-to-establish-a-depot). P3 and P4 did not test the rule. Separate four observations:
+
+1. **Identity.** Check 0.7 Loaded, an empty slot in an owned non-source region, the Supply Depot category and level. Level II has the same art. A prebuilt depot can identify the icon but cannot show a new order was delayed.
+2. **Commitment.** Record Gold before the order and after counters settle, plus any simultaneous rewards or fees. Compare the visible price with the debit. Do not use next month's net balance to infer payment. Buying national Supply is a different operation.
+3. **Delay.** Require construction still pending on reselection before advancing, not just a transient progress animation. Record both local numbers separately. An empty store is not zero capacity. An immediate increase to the usable limit would contradict the intended delay even if the icon says one turn.
+4. **Delivery.** Compare the same region, ownership and construction status on the next player turn. Record any change common to the untouched control. A filled level-I slot and newly increased local limit support delayed capacity. A missing or unreadable limit can support a narrower construction observation only. This does not test tactical availability, capture during construction, AI planning or balance.
+
+An inconclusive restart provides no reason to replace the verified 0.8 transaction. If 0.7 shows real delayed delivery, prefer it as a regional preparation choice. Test integration separately before claiming both mechanics work together. Never infer a result from the build's title or from the intended XML values.
+
 ## W27 · Verdun supply reservation
 
 

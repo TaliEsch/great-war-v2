@@ -31,7 +31,7 @@
 ## 16 Dec 14:42 UTC · receipt evidence and depot handoff
 
 - Confirmed P2 runner time limit and V2 removal. No Loaded status or evidence for a strategic effect. Dispatched fresh P7 at 14:39 after cleanup, tagged 0.7 only. No combined build or subsequent purchase authorized.
-- #31 report only. Inspected diff and original D01h; `fdb01a4` corrects the semicolon, sole low finding on `df3f1bc`. Lead `tools/check` on `dfa903b`, both proposed trees (`2fa4717`, `b30b718`), unchanged: 11 folders / 194 files, 140 Python / 16,149 lines, all three full duplicate reports zero, 18 Lua, 66 shared + 4 smoke and 4 offline replays (`work/p2-gate.tT0tk84t`). No code or shipping content changed.
+- [P2 report](workers/P2-report.md) #31 merged `76e3da4` after exact approval; retired P2. Inspected diff and original D01h; `fdb01a4` corrects the semicolon, sole low finding on `df3f1bc`. Lead `tools/check` on `dfa903b`, both proposed trees (`2fa4717`, `b30b718`), unchanged: 11 folders / 194 files, 140 Python / 16,149 lines, all three full duplicate reports zero, 18 Lua, 66 shared + 4 smoke and 4 offline replays (`work/p2-gate.tT0tk84t`). No code or shipping content changed.
 
 ## 16 Dec 14:38 UTC · owner restores the depot test
 
