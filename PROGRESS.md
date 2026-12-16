@@ -172,3 +172,7 @@ Owner trial target 21 December evening; deadline 22 December 2026. **Game-verifi
 ### 00:10 GMT · Allied AI initialization
 
 * [14 delivery controls](docs/tests/bellicourt-start.md#lead--16-dec-0010-gmt--delivery-to-the-wrong-slot): a guarded binding works in the synthetic gap only. Early, late or failed sends still leave the wrong command; a caught module error can leave partial data. No documented ordering or isolated alternate hook found. Don't activate Bellicourt even if exports succeed. Return if a guaranteed handoff is identified. Next: check the skirmish deployment path for new fields. No live access.
+
+### 00:14 GMT · field integration
+
+* [Two skirmish controls](docs/tests/lead.md#16-dec--0014-gmt--new-skirmish-starts). Generic unknown name silently sends an unrelated AI layout; official sample explicitly credits player purchases, unlike stock. Both lose all four claim listeners if claims materialise just after map script evaluation. Require field-local templates, stock charging and early reference checks on Waist. No change to the preview or launch stop.

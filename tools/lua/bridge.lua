@@ -72,6 +72,7 @@ local function fixture(source,load,field,seat,alliedNorth,seed,control,omit,repl
         assert(control and field==probe.base)
         base,dated=field,field..probe.period
     end
+    local start=probe and probe.handoff and probe
     local host=setmetatable({print=noop,ScriptRootPath='root/'},{__index=_G})
     host._G=host
     local modules={}
@@ -88,6 +89,7 @@ local function fixture(source,load,field,seat,alliedNorth,seed,control,omit,repl
         if reply=='refuse' and s:match('^Unable to construct [%w_]+, provided error: fixture rejection$') then
             rejections=rejections+1; return
         end
+        if start and start.log and start.log(s) then return end
         if s:lower():match('error') then error(s) end
     end}
     local function provide(name)
@@ -116,14 +118,19 @@ local function fixture(source,load,field,seat,alliedNorth,seed,control,omit,repl
     local commands={refs.PLAYER_COMMAND_TRENCH,refs.GERMAN_COMMAND_TRNCH}
     local direction=alliedNorth and 1 or -1
     commands[1].northing,commands[2].northing=direction*8000,-direction*8000
+    if start and start.flat then commands[enemy].northing=0 end
     local lobby={[seat]='Tester',[enemy]='TEXT_AI_NAME_01',[3]='ENVIRONMENTPLAYER'}
     host.GetTime=function() return seed end
     local server=modules['Libs.PGServer']
     local attempts={}
     server[1]={'Request_Instance_Setting_Int','Request_Create_Structure'}
     server.Request_Create_Structure=function(id,kind,x,y,facing,pop,persist)
-        assert(id==seat and pop==false and persist==false)
-        assert(kind:find('^FIRING_TRENCH_BASIC') or kind:find('^COMMUNICATION_TRENCH_TRIANGLE_TEST'))
+        assert(id==seat and persist==false)
+        if start then
+            assert(start.map and type(pop)=='boolean')
+        else
+            assert(pop==false and (kind:find('^FIRING_TRENCH_BASIC') or kind:find('^COMMUNICATION_TRENCH_TRIANGLE_TEST')))
+        end
         attempts[#attempts+1]=string.format('%s,%.17g,%.17g,%.17g',kind,x,y,facing)
         if reply=='refuse' then return nil,'fixture rejection' end
         return {},''
@@ -175,7 +182,10 @@ local function fixture(source,load,field,seat,alliedNorth,seed,control,omit,repl
         end,
         Set_Map_Environment=function(weather,season) assert(weather=='standard' and season=='summer') end,
         Add_Object_State=function(id,state) assert(id~=3 and state=='StrategicWeatherSeasonSummer') end,
-        Get_Object_By_Name=function(name) return refs[name] end,
+        Get_Object_By_Name=function(name)
+            if start then return start.lookup(refs[name],name) end
+            return refs[name]
+        end,
         Get_Object_Name=function(ref) return ref.name end,
         Get_Capture_Point_Owning_Team=function(ref) return ref.team end,
         Register_Object_Signal=function(ref,signal,cb)
@@ -214,6 +224,7 @@ local function fixture(source,load,field,seat,alliedNorth,seed,control,omit,repl
             end
         end
     }
+    if start and start.map then start.credit(api,seat,reply) end
     local public={}
     for key,fn in pairs(api) do public[#public+1]=key; host[key]=fn end
     api[1]=public
@@ -231,7 +242,7 @@ local function fixture(source,load,field,seat,alliedNorth,seed,control,omit,repl
     end
     local north=(seat==1)==alliedNorth
     local playerTemplate=base:gsub('X','x')..'_TMP_'..(north and 'NORTH' or 'SOUTH')..'_000_PLAYER'
-    files[playerTemplate]=source..'lua/TrenchTemplates/'..playerTemplate..'.lua'
+    files[playerTemplate]=(start and start.templates or source..'lua/TrenchTemplates/')..playerTemplate..'.lua'
     local reads={}
     function host.ReadTextFile(path)
         local name=assert(path:match('^root/lua/MapScripts/([%w_]+)%.lua$') or
@@ -243,7 +254,7 @@ local function fixture(source,load,field,seat,alliedNorth,seed,control,omit,repl
         return data
     end
     local vm=provide('Utils.Sandbox').Sandbox:new()
-    local ok,msg=vm:run_file(job==stock and files[stock] or prefix..job..'.lua')
+    local ok,msg=vm:run_file(start and start.map or job==stock and files[stock] or prefix..job..'.lua')
     local g=vm:get_sandbox_env()
     if omit then assert(not ok and not g.VictoryCPCheck); return end
     assert(ok,msg)
@@ -278,9 +289,14 @@ local function fixture(source,load,field,seat,alliedNorth,seed,control,omit,repl
         return result
     end
     local m=g.MapData
+    if start then start.handoff(g,seat,refs,handlers,requests) end
     g.Main()
     assert(signals.GamePhaseStarted==g.GamePhaseStarted_Handler)
     assert(advance(1)==0)
+    assert(requests.LoadGameplayData==(enemy==1 and 'AI.data.ATTACK_ALLIES' or 'AI.data.ATTACK'))
+    if start then
+        return start.finish(advance,signals,function() return asked end,reads,rows,ids,attempts,function() return rejections end)
+    end
     assert(m.CurrentModeStringCheck=='SKIRMISH' and m.MainTimerValue==900 and m.InstanceName==base)
     assert(reads[#reads]=='INSTANCE_TRENCH_LIST')
     if base==dated then assert(#reads==1) else assert(reads[#reads-1]=='DESTROYABLE_PROPS_LIST') end
@@ -290,7 +306,6 @@ local function fixture(source,load,field,seat,alliedNorth,seed,control,omit,repl
         assert(side.CPoints.CPointsOwned==3 and side.CPoints.CPointsMax==6)
         assert(side.CTrenchObjRef==commands[side.PlayerRef])
     end
-    assert(requests.LoadGameplayData==(enemy==1 and 'AI.data.ATTACK_ALLIES' or 'AI.data.ATTACK'))
     local where=((enemy==1)==alliedNorth) and 'NORTH' or 'SOUTH'
     local template=requests.LoadTrenchData:upper()
     assert(template=='TRENCHTEMPLATES.'..base..'_TMP_'..where..'_00'..g.what_ai_template)
@@ -405,6 +420,7 @@ return function(source,load,observer)
         seeds[choice]=n
         if seeds[0] and seeds[1] and seeds[2] then break end
     end
+    assert(loadfile('tools/lua/starts.lua'))()(fixture,source,load,seeds)
     assert(loadfile('tools/lua/layouts.lua'))()(fixture,source,load,observer,seeds)
     local total,unresolved=0,0
     for seat=1,2 do
