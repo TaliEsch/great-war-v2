@@ -13,7 +13,7 @@ class ManagerCard(unittest.TestCase):
                 raw = artwork(depth, solo)
                 self.assertEqual(raw, artwork(depth, solo))
                 with Image.open(BytesIO(raw)) as card:
-                    self.assertEqual((card.format, card.mode, card.size), ('JPEG', 'RGB', (600, 429)))
-                    self.assertFalse(card.info.get('progressive'))
+                    self.assertEqual((card.format, card.mode, card.size), ("JPEG", "RGB", (600, 429)))
+                    self.assertFalse(card.info.get("progressive"))
                     images.add(card.tobytes())
         self.assertEqual(len(images), 4)

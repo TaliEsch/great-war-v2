@@ -1,4 +1,5 @@
 """Temperature guard for this machine's short private game probes only."""
+
 from pathlib import Path
 import os
 import runpy
@@ -9,8 +10,8 @@ import time
 
 
 # Also used by legacy launch scripts under python -I.
-thermal = runpy.run_path(str(Path(__file__).with_name('twwf')/'thermal.py'))
-safe, sensor = thermal['safe'], thermal['sensor']
+thermal = runpy.run_path(str(Path(__file__).with_name("twwf") / "thermal.py"))
+safe, sensor = thermal["safe"], thermal["sensor"]
 
 
 def guard(path, args):
@@ -21,7 +22,7 @@ def guard(path, args):
             deadline = time.monotonic() + 90
             while True:
                 try:
-                    return child.wait(timeout=.5)
+                    return child.wait(timeout=0.5)
                 except subprocess.TimeoutExpired:
                     if not safe(path) or time.monotonic() >= deadline:
                         return 75
@@ -35,8 +36,8 @@ def guard(path, args):
                     child.wait()
 
 
-if __name__ == '__main__':
-    if sys.argv[1:3] != ['bwrap', '--die-with-parent']:
+if __name__ == "__main__":
+    if sys.argv[1:3] != ["bwrap", "--die-with-parent"]:
         sys.exit(2)
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(143))
     os.sched_setaffinity(0, {0, 1, 8, 9})  # two physical cores, including their SMT siblings

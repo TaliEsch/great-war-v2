@@ -1,5 +1,6 @@
 #!/usr/bin/python3 -I
 """Runner-only UTC client and foreground transitions. No raw desktop output."""
+
 import os
 from pathlib import Path
 import runpy
@@ -7,17 +8,21 @@ import subprocess
 import sys
 import time
 
-guard = runpy.run_path(str(Path(__file__).resolve().with_name('game-front-check')))
+guard = runpy.run_path(str(Path(__file__).resolve().with_name("game-front-check")))
 
 
 def mark(message):
-    print(time.strftime('%H:%M:%S UTC marker:', time.gmtime()), message, flush=True)
+    print(time.strftime("%H:%M:%S UTC marker:", time.gmtime()), message, flush=True)
 
 
 def client():
-    result = subprocess.run(['pgrep', '-f', r'[C]lientG64\.exe '], timeout=3,
-                            stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
-                            stderr=subprocess.DEVNULL)
+    result = subprocess.run(
+        ["pgrep", "-f", r"[C]lientG64\.exe "],
+        timeout=3,
+        stdin=subprocess.DEVNULL,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.DEVNULL,
+    )
     if result.returncode == 1:
         return None
     pids = result.stdout.splitlines()
@@ -30,7 +35,7 @@ def markers(parent):
     started = time.monotonic()
     starts = 0
     last_pid = last_front = None
-    mark('run started, waiting for the game client')
+    mark("run started, waiting for the game client")
     while True:
         try:
             os.kill(parent, 0)
@@ -39,29 +44,34 @@ def markers(parent):
         pid = client()
         if pid != last_pid:
             if last_pid is not None:
-                mark(f'game client exited (start #{starts})')
+                mark(f"game client exited (start #{starts})")
             if pid:
                 starts += 1
                 elapsed = int(time.monotonic() - started)
-                mark(f'game client start #{starts} ({elapsed} s after run start)')
+                mark(f"game client start #{starts} ({elapsed} s after run start)")
             last_pid, last_front = pid, None
         if pid:
             try:
-                guard['foreground']()
-                front = 'yes'
-            except guard['Blocked'] as error:
-                front = f'no ({error})'
+                guard["foreground"]()
+                front = "yes"
+            except guard["Blocked"] as error:
+                front = f"no ({error})"
             if front != last_front:
-                mark(f'game in front: {front}')
+                mark(f"game in front: {front}")
                 last_front = front
         time.sleep(2)
 
 
-if __name__ == '__main__':
-    if (len(sys.argv) != 2 or not sys.argv[1].isascii() or not sys.argv[1].isdigit()
-            or len(sys.argv[1]) > 10 or not 0 < int(sys.argv[1]) < 2**31):
-        sys.exit('usage: game-markers PARENT_PID')
+if __name__ == "__main__":
+    if (
+        len(sys.argv) != 2
+        or not sys.argv[1].isascii()
+        or not sys.argv[1].isdigit()
+        or len(sys.argv[1]) > 10
+        or not 0 < int(sys.argv[1]) < 2**31
+    ):
+        sys.exit("usage: game-markers PARENT_PID")
     try:
         markers(int(sys.argv[1]))
     except (OSError, subprocess.SubprocessError):
-        sys.exit('client markers unavailable')
+        sys.exit("client markers unavailable")

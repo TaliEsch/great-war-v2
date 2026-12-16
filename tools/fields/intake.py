@@ -3,6 +3,7 @@
 No dispatch to an editor, no activation. Run from repo root. Never guess a
 worker path or digest: the caller supplies reviewed, pinned handoff metadata.
 """
+
 import hashlib
 import json
 import os
@@ -19,70 +20,73 @@ ROOT = Path(__file__).resolve().parents[2]
 
 def fetch(root, path, size, digest):
     path = Path(path)
-    require(path.is_relative_to(root) and '..' not in path.parts,'outside authorized drop')
-    require(type(size)==int and 0<size<=100<<20,'size')
+    require(path.is_relative_to(root) and ".." not in path.parts, "outside authorized drop")
+    require(type(size) == int and 0 < size <= 100 << 20, "size")
     with directory(path.parent) as folder:
-        flags = os.O_RDONLY|os.O_NOFOLLOW|os.O_NONBLOCK
-        with os.fdopen(os.open(path.name,flags,dir_fd=folder),'rb') as f:
-            s=os.fstat(f.fileno())
-            require(stat.S_ISREG(s.st_mode) and s.st_uid==os.getuid() and s.st_nlink==1 and s.st_size==size,
-                    'not a private single file of expected size')
-            data=f.read(size+1)
-    require(len(data)==size and hashlib.sha256(data).hexdigest()==digest,'content drift')
+        flags = os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK
+        with os.fdopen(os.open(path.name, flags, dir_fd=folder), "rb") as f:
+            s = os.fstat(f.fileno())
+            require(
+                stat.S_ISREG(s.st_mode) and s.st_uid == os.getuid() and s.st_nlink == 1 and s.st_size == size,
+                "not a private single file of expected size",
+            )
+            data = f.read(size + 1)
+    require(len(data) == size and hashlib.sha256(data).hexdigest() == digest, "content drift")
     return data
 
 
 def collect(stem, root, manifest, size, digest):
     with directory(root) as folder:
-        s=os.fstat(folder)
-        require(s.st_uid==os.getuid() and not s.st_mode&0o077, 'need private parent')
+        s = os.fstat(folder)
+        require(s.st_uid == os.getuid() and not s.st_mode & 0o077, "need private parent")
     doc = json.loads(fetch(root, manifest, size, digest))
-    pending=targets(stem)
-    files={}
-    for row in doc['files']:
-        name=row['target']
-        require(name in pending and Path(row['source']).name==Path(name).name,'unexpected field file')
+    pending = targets(stem)
+    files = {}
+    for row in doc["files"]:
+        name = row["target"]
+        require(name in pending and Path(row["source"]).name == Path(name).name, "unexpected field file")
         pending.remove(name)
-        files[name]=fetch(root,row['source'],row['bytes'],row['sha256'])
-    require(not pending,'missing field files')
+        files[name] = fetch(root, row["source"], row["bytes"], row["sha256"])
+    require(not pending, "missing field files")
     return files
 
 
 def receive(stem, root, manifest, size, digest):
     os.umask(0o077)
-    files=collect(stem,root,manifest,size,digest)
-    private=ROOT/'work'
+    files = collect(stem, root, manifest, size, digest)
+    private = ROOT / "work"
     with directory(private) as folder:
-        s=os.fstat(folder)
-        require(s.st_uid==os.getuid() and not s.st_mode&0o077, 'unsafe work')
-    receipt=Path(tempfile.mkdtemp(prefix=stem+'-',dir=private))
-    print('Private field copy, not registered:',receipt,flush=True)
-    index=[]
-    for name,data in sorted(files.items()):
-        dest=receipt/name
-        dest.parent.mkdir(parents=True,exist_ok=True)
-        with dest.open('xb') as f:
+        s = os.fstat(folder)
+        require(s.st_uid == os.getuid() and not s.st_mode & 0o077, "unsafe work")
+    receipt = Path(tempfile.mkdtemp(prefix=stem + "-", dir=private))
+    print("Private field copy, not registered:", receipt, flush=True)
+    index = []
+    for name, data in sorted(files.items()):
+        dest = receipt / name
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        with dest.open("xb") as f:
             f.write(data)
-        sha=hashlib.sha256(data).hexdigest()
-        require(fetch(receipt,dest,len(data),sha)==data, 'short copy')
-        index.append(dict(source=str(dest),target=name,bytes=len(data),sha256=sha))
-    result=inspect(stem,files)
-    record=dict(input_sha256=digest,stem=stem,files=index,objects=result)
-    with (receipt/'receipt.json').open('x') as out:
-        json.dump(record,out,sort_keys=True,indent=2)
-        out.write('\n')
-    print('receipt:',hashlib.sha256((receipt/'receipt.json').read_bytes()).hexdigest())
-    print(json.dumps(result,indent=2))
-    require(not result['review'],'manual review required')
+        sha = hashlib.sha256(data).hexdigest()
+        require(fetch(receipt, dest, len(data), sha) == data, "short copy")
+        index.append(dict(source=str(dest), target=name, bytes=len(data), sha256=sha))
+    result = inspect(stem, files)
+    record = dict(input_sha256=digest, stem=stem, files=index, objects=result)
+    with (receipt / "receipt.json").open("x") as out:
+        json.dump(record, out, sort_keys=True, indent=2)
+        out.write("\n")
+    print("receipt:", hashlib.sha256((receipt / "receipt.json").read_bytes()).hexdigest())
+    print(json.dumps(result, indent=2))
+    require(not result["review"], "manual review required")
     return receipt
 
 
-if __name__=='__main__':
+if __name__ == "__main__":
     import argparse
-    p=argparse.ArgumentParser(allow_abbrev=False,description=__doc__)
-    p.add_argument('stem',choices=[WAIST,BOURLON])
-    p.add_argument('root',type=Path)
-    p.add_argument('manifest',type=Path)
-    p.add_argument('size',type=int)
-    p.add_argument('digest')
+
+    p = argparse.ArgumentParser(allow_abbrev=False, description=__doc__)
+    p.add_argument("stem", choices=[WAIST, BOURLON])
+    p.add_argument("root", type=Path)
+    p.add_argument("manifest", type=Path)
+    p.add_argument("size", type=int)
+    p.add_argument("digest")
     receive(**vars(p.parse_args()))

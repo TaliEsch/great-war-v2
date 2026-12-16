@@ -12,7 +12,7 @@
 - `package.archive_check(files, out, basename, validate)` seals a normal ZIP; `player_only` excludes TEST code on write and read.
 - `python3 -B -m tools.finish --TEST attacker --scale 1` uses `package.finish_archive` for separate V2_TEST with A/B state and A-only finish, no install.
 - `package.front_daily(rev,first,second,tile,description)` adds one battle-age scalar and two tactical bindings.
-  `package.front_stock(src)` checks the private baseline; `verify_front(files,first,second,rev)` checks registrations, probe blobs and pair.
+  `package.front_stock(src)` checks the private baseline; `verify_front(files,first,second,rev)` checks registrations, probe blobs and both byte-pinned solo kits. Rebuild and re-pin after formatting their Lua.
 - `package.memory_observer(rev,tile,receipt=False)` checks literal flags independent of spacing; `verify_memory` checks the full campaign registrations.
   `python3 -B -m tools.observer --receipt` opts into one diagnostic dialog, never region writes.
 - `package.rebuild_fragment(rev)` returns offline XML roots by registration kind. Never installed.

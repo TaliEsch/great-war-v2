@@ -1,11 +1,12 @@
 """No game or Steam process, host service or sensor used."""
+
 from pathlib import Path
 import runpy
 import unittest
 from unittest.mock import Mock, patch
 
 
-guard = runpy.run_path(str(Path(__file__).with_name('smoke-guard.py')))['guard']
+guard = runpy.run_path(str(Path(__file__).with_name("smoke-guard.py")))["guard"]
 
 
 def probe(*samples):
@@ -15,21 +16,21 @@ def probe(*samples):
 
 class Guard(unittest.TestCase):
     def test_refuse_without_starting(self):
-        with patch('subprocess.Popen') as start:
-            for v in (0, -1, 92000, 92001, '', 'bad', OSError()):
-                self.assertEqual(guard(probe(v), ['must-not-start']), 75)
+        with patch("subprocess.Popen") as start:
+            for v in (0, -1, 92000, 92001, "", "bad", OSError()):
+                self.assertEqual(guard(probe(v), ["must-not-start"]), 75)
             start.assert_not_called()
 
     def test_start_and_then_hot(self):
-        self.assertEqual(guard(probe(85000, 91999, 92000), ['sleep', '3']), 75)
+        self.assertEqual(guard(probe(85000, 91999, 92000), ["sleep", "3"]), 75)
 
     def test_missing_read(self):
-        self.assertEqual(guard(probe(61000, ''), ['sleep', '3']), 75)
+        self.assertEqual(guard(probe(61000, ""), ["sleep", "3"]), 75)
 
     def test_keep_status(self):
-        self.assertEqual(guard(probe(91999), ['false']), 1)
-        self.assertEqual(guard(probe(91999), ['true']), 0)
+        self.assertEqual(guard(probe(91999), ["false"]), 1)
+        self.assertEqual(guard(probe(91999), ["true"]), 0)
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     unittest.main()

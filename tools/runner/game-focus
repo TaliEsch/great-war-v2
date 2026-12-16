@@ -1,58 +1,62 @@
 #!/usr/bin/python3 -I
 """One bounded recovery. Never send input, even if Shell refuses the request."""
+
 from pathlib import Path
 import re
 import runpy
 import sys
 import time
 
-g = runpy.run_path(str(Path(__file__).resolve().with_name('game-front-check')))
-Blocked = g['Blocked']
-command = g['command']
+g = runpy.run_path(str(Path(__file__).resolve().with_name("game-front-check")))
+Blocked = g["Blocked"]
+command = g["command"]
 
 
 def game_window():
     # Retain the host's game-title filter, but never trust a title as identity.
     candidates = set()
-    for line in command('xwininfo', '-root', '-tree').splitlines():
-        match = re.fullmatch(rb'\s*(0x[0-9a-fA-F]{1,8}) "[^"]*The Great War[^"]*": '
-                             rb'\("([^"]+)" "([^"]+)"\)\s+.*', line)
-        if match and g['APP'] in (match[2], match[3]) and int(match[1], 16):
+    for line in command("xwininfo", "-root", "-tree").splitlines():
+        match = re.fullmatch(
+            rb'\s*(0x[0-9a-fA-F]{1,8}) "[^"]*The Great War[^"]*": '
+            rb'\("([^"]+)" "([^"]+)"\)\s+.*',
+            line,
+        )
+        if match and g["APP"] in (match[2], match[3]) and int(match[1], 16):
             candidates.add(hex(int(match[1], 16)))
     if not candidates:
-        print('game window not found')
+        print("game window not found")
         sys.exit(2)
     if len(candidates) != 1:
-        raise Blocked('ambiguous game window')
+        raise Blocked("ambiguous game window")
     target = candidates.pop()
-    g['require_game'](target)
+    g["require_game"](target)
     return target
 
 
 def recover():
     target = game_window()
-    if g['overview']():
-        result = command(*g['SHELL'], g['PROPERTIES'] + 'Set', *g['OVERVIEW'], '<false>')
-        if result != b'()\n':
-            raise Blocked('overview close refused')
+    if g["overview"]():
+        result = command(*g["SHELL"], g["PROPERTIES"] + "Set", *g["OVERVIEW"], "<false>")
+        if result != b"()\n":
+            raise Blocked("overview close refused")
         time.sleep(1)
-        if g['overview']():
-            raise Blocked('overview still open')
-        print('overview closed')
-    if g['active']() != target:
-        if g['overview']():
-            raise Blocked('overview reopened')
-        g['require_game'](target)
-        command('xdotool', 'windowactivate', '--sync', target)
+        if g["overview"]():
+            raise Blocked("overview still open")
+        print("overview closed")
+    if g["active"]() != target:
+        if g["overview"]():
+            raise Blocked("overview reopened")
+        g["require_game"](target)
+        command("xdotool", "windowactivate", "--sync", target)
         time.sleep(1)
-    g['foreground'](target)
-    print('game in front')
+    g["foreground"](target)
+    print("game in front")
 
 
 if len(sys.argv) != 1:
-    print('usage: game-focus', file=sys.stderr)
+    print("usage: game-focus", file=sys.stderr)
     sys.exit(3)
 try:
     recover()
 except Blocked as error:
-    sys.exit(f'BLOCKED: {error}; take a screenshot, report, send no input')
+    sys.exit(f"BLOCKED: {error}; take a screenshot, report, send no input")

@@ -1,4 +1,5 @@
 """Private V2 archive I/O and field composition. Never installs or launches."""
+
 import csv
 from io import BytesIO, StringIO
 import xml.etree.ElementTree as ET
@@ -11,29 +12,35 @@ import subprocess
 import zipfile
 
 ROOT = Path(__file__).resolve().parents[2]
-WORK = ROOT / 'work'
-META = 'TheGreatWar_Mod.xml'
-CSV = 'Data/Text/V2.csv'
-FIELDS = 'Data/XML/V2_Fields.xml'
+WORK = ROOT / "work"
+META = "TheGreatWar_Mod.xml"
+CSV = "Data/Text/V2.csv"
+FIELDS = "Data/XML/V2_Fields.xml"
 
 
 KITS = {
-    'belleau': ('V2_WAIST_00', 'field-belleau-setup-d2gd0yrm/V2-belleau-setup-private-43c95e39d43a.zip',
-                'babc1441983f71bfd5f896b369c41e6e976ac61ccb9b8beaf0a90c3209fce7fa'),
-    'bellicourt': ('V2_BELLICOURT_00', 'lead-editor/solo-smoke-j_rk59tz/V2-Bellicourt-private-13201fc574c4.zip',
-                   '1262e7699b57ab34d8ced3dba9bfb85d34350a12d901de4003df68f305b26be0'),
+    "belleau": (
+        "V2_WAIST_00",
+        "field-belleau-setup-lmy6lvzj/V2-belleau-setup-private-46a7e4db0a81.zip",
+        "30f511eafe29ad7d28d0aa979742c05058390c48fd706c1d6c515acd49a8359d",
+    ),
+    "bellicourt": (
+        "V2_BELLICOURT_00",
+        "lead-editor/solo-smoke-iv9e1_ip/V2-Bellicourt-private-46a7e4db0a81.zip",
+        "868460b4aeb667acf91218879e3df70024cf3d2a893a3e7d33ae3b9b20fdaae2",
+    ),
 }
 
 
 def require(ok):
     """Reject a changed kit even under optimized Python."""
     if not ok:
-        raise ValueError('unexpected field archive or destination')
+        raise ValueError("unexpected field archive or destination")
 
 
 def git(*args):
     """Read repository metadata relative to the project root."""
-    return subprocess.check_output(['git', *args], cwd=ROOT)
+    return subprocess.check_output(["git", *args], cwd=ROOT)
 
 
 def digest(data):
@@ -43,44 +50,50 @@ def digest(data):
 
 def player_only(files):
     """Reject TEST entry names, bindings and completion primitives on every normal path."""
-    forbidden = (b'v2_test', b'force_team_win', b'force_team_loss', b'client_set_victory_scale', b'kill_object', b'killhq')
+    forbidden = (
+        b"v2_test",
+        b"force_team_win",
+        b"force_team_loss",
+        b"client_set_victory_scale",
+        b"kill_object",
+        b"killhq",
+    )
     for name, data in files.items():
-        body = data.replace(b'\0',b'').lower() if name.lower().endswith(('.lua','.xml')) else b''
-        if 'v2_test' in name.casefold() or any(token in body for token in forbidden):
-            raise ValueError('TEST content outside private test package: '+name)
+        body = data.replace(b"\0", b"").lower() if name.lower().endswith((".lua", ".xml")) else b""
+        if "v2_test" in name.casefold() or any(token in body for token in forbidden):
+            raise ValueError("TEST content outside private test package: " + name)
 
 
 def archive_check(files, out, basename, validate):
     """Seal a non-TEST archive only; no option here to enable shortcuts."""
     player_only(files)
-    return _seal(files, out, basename, validate, 'V2')
+    return _seal(files, out, basename, validate, "V2")
 
 
 def _seal(files, out, basename, validate, root):
     """Check a single extracted ZIP before releasing its final filename."""
     safe_names([basename, *files])
-    require(Path(basename).name == basename and basename.endswith('.zip'))
+    require(Path(basename).name == basename and basename.endswith(".zip"))
     require(WORK in out.parents and out.resolve() == out and out.is_dir() and not any(out.iterdir()))
     # Extract only our exact, verified entries. Execute the extracted scripts, not mod/.
-    tmp = out / 'UNVERIFIED.part'
-    with zipfile.ZipFile(tmp, 'x') as z:
+    tmp = out / "UNVERIFIED.part"
+    with zipfile.ZipFile(tmp, "x") as z:
         for name, data in sorted(files.items()):
             item = zipfile.ZipInfo(name, (1980, 1, 1, 0, 0, 0))
-            item.compress_type = zipfile.ZIP_DEFLATED if name.startswith('V2/Data/Art/') else zipfile.ZIP_STORED
+            item.compress_type = zipfile.ZIP_DEFLATED if name.startswith("V2/Data/Art/") else zipfile.ZIP_STORED
             item.external_attr = 0o100600 << 16
             z.writestr(item, data)
     with zipfile.ZipFile(tmp) as z:
         if z.namelist() != sorted(files):
-            raise ValueError('Unexpected archive layout')
+            raise ValueError("Unexpected archive layout")
         for name, data in files.items():
             if z.read(name) != data:
-                raise ValueError('Archive mismatch: ' + name)
+                raise ValueError("Archive mismatch: " + name)
             z.extract(name, out)
-    subprocess.run(['sha256sum', '-c', '--quiet', 'SHA256SUMS'], cwd=out, check=True)
+    subprocess.run(["sha256sum", "-c", "--quiet", "SHA256SUMS"], cwd=out, check=True)
     validate(out / root)
-    if {p.relative_to(out).as_posix():p.read_bytes() for p in out.rglob('*')
-            if p != tmp and p.is_file()} != files:
-        raise ValueError('Extracted snapshot changed')
+    if {p.relative_to(out).as_posix(): p.read_bytes() for p in out.rglob("*") if p != tmp and p.is_file()} != files:
+        raise ValueError("Extracted snapshot changed")
     archive = out / basename
     tmp.rename(archive)
     pin = (archive.relative_to(WORK), digest(archive.read_bytes()))
@@ -90,23 +103,23 @@ def _seal(files, out, basename, validate, root):
 
 def payload(files):
     """Put the mod files under the single installable V2 folder."""
-    return {'V2/'+k:v for k,v in files.items()}
+    return {"V2/" + k: v for k, v in files.items()}
 
 
 def checksums(files):
     """List members in stable order for the extracted sha256sum check."""
-    return ''.join(f'{digest(v)}  {k}\n' for k,v in sorted(files.items())).encode('ascii')
+    return "".join(f"{digest(v)}  {k}\n" for k, v in sorted(files.items())).encode("ascii")
 
 
 def revision(guide):
     """Require clean build inputs and a user-private ignored output root."""
     info = WORK.lstat()
     if not stat.S_ISDIR(info.st_mode) or info.st_uid != os.getuid() or stat.S_IMODE(info.st_mode) != 0o700:
-        raise ValueError('Use a private, real 0700 work directory owned by this user')
-    git('check-ignore', '-q', 'work/preview-probe')
-    if git('status', '--porcelain', '--untracked-files=all', '--', 'mod', guide, 'tools', 'maps'):
-        raise ValueError('Commit the payload, guide and tools first')
-    return git('rev-parse', 'HEAD').decode('ascii').strip()
+        raise ValueError("Use a private, real 0700 work directory owned by this user")
+    git("check-ignore", "-q", "work/preview-probe")
+    if git("status", "--porcelain", "--untracked-files=all", "--", "mod", guide, "tools", "maps"):
+        raise ValueError("Commit the payload, guide and tools first")
+    return git("rev-parse", "HEAD").decode("ascii").strip()
 
 
 def snapshot(rev, names):
@@ -115,12 +128,12 @@ def snapshot(rev, names):
     safe_names(expected)
     require(expected)
     files = {}
-    for entry in git('ls-tree', '-rz', rev, '--', *sorted(expected)).split(b'\0')[:-1]:
-        info, name = entry.decode('utf-8').split('\t', 1)
+    for entry in git("ls-tree", "-rz", rev, "--", *sorted(expected)).split(b"\0")[:-1]:
+        info, name = entry.decode("utf-8").split("\t", 1)
         mode, kind, oid = info.split()
-        require((mode, kind) == ('100644', 'blob') and name in expected)
+        require((mode, kind) == ("100644", "blob") and name in expected)
         expected.remove(name)
-        files[name] = git('cat-file', 'blob', oid)
+        files[name] = git("cat-file", "blob", oid)
     require(not expected)
     return files
 
@@ -133,9 +146,9 @@ def manifest(files, rev, guide):
 
 def _manifest(members, rev, guide):
     """Add the same guide, revision record and checksums to either archive class."""
-    members['INSTALL.md'] = git('show', rev+':'+guide)
-    members['REVISION.txt'] = (rev+'\n').encode('ascii')
-    members['SHA256SUMS'] = checksums(members)
+    members["INSTALL.md"] = git("show", rev + ":" + guide)
+    members["REVISION.txt"] = (rev + "\n").encode("ascii")
+    members["SHA256SUMS"] = checksums(members)
     return members
 
 
@@ -144,173 +157,185 @@ def original(pin, *, stem=None):
     safe_names([str(pin[0])])
     path = WORK / pin[0]
     if not path.is_relative_to(WORK) or path.resolve() != path or not path.is_file() or path.stat().st_nlink != 1:
-        raise ValueError('not a private archive')
+        raise ValueError("not a private archive")
     raw = path.read_bytes()
     if digest(raw) != pin[1]:
-        raise ValueError('private control changed')
+        raise ValueError("private control changed")
     with zipfile.ZipFile(BytesIO(raw)) as z:
         names = z.namelist()
         require(len(names) == len(set(names)))
         safe_names(names)
-        require({n for n in names if not n.startswith('V2/')} == {'INSTALL.md', 'REVISION.txt', 'SHA256SUMS'})
-        parts = {n: z.read(n) for n in names if n != 'SHA256SUMS'}
-        require(z.read('SHA256SUMS') == checksums(parts))
-    files = {n[3:]:v for n,v in parts.items() if n.startswith('V2/')}
+        require({n for n in names if not n.startswith("V2/")} == {"INSTALL.md", "REVISION.txt", "SHA256SUMS"})
+        parts = {n: z.read(n) for n in names if n != "SHA256SUMS"}
+        require(z.read("SHA256SUMS") == checksums(parts))
+    files = {n[3:]: v for n, v in parts.items() if n.startswith("V2/")}
     player_only(files)
     if stem:
         root = ET.fromstring(files[FIELDS])
-        require(len(files) == 18 and len(root) == 1 and root[0].get('Name') == stem)
-        require(root[0].findtext('IsMultiplayerMap') == 'false' and root[0].findtext('MapFileName') == stem+'.ted')
+        require(len(files) == 18 and len(root) == 1 and root[0].get("Name") == stem)
+        require(root[0].findtext("IsMultiplayerMap") == "false" and root[0].findtext("MapFileName") == stem + ".ted")
     return files
 
 
 def rows(source):
     """Decode the game's UTF-16 CSV without translating record separators."""
-    return list(csv.reader(StringIO(source[CSV].decode('utf-16'), newline=''), strict=True))
+    return list(csv.reader(StringIO(source[CSV].decode("utf-16"), newline=""), strict=True))
 
 
 def compare(files, first, second):
     """Only the manager has a separate identity; all card content must agree."""
     if files.keys() != first.keys() | second.keys():
-        raise ValueError('unexpected payload')
-    for source in (first,second):
-        for k in source.keys() - {META, 'TheGreatWar_Mod.jpg', CSV, FIELDS}:
+        raise ValueError("unexpected payload")
+    for source in (first, second):
+        for k in source.keys() - {META, "TheGreatWar_Mod.jpg", CSV, FIELDS}:
             if files[k] != source[k]:
-                raise ValueError('solo payload mismatch: '+k)
+                raise ValueError("solo payload mismatch: " + k)
 
-    left,right = rows(first),rows(second)
+    left, right = rows(first), rows(second)
     if left[0] != right[0] or rows(files) != left + right[1:]:
-        raise ValueError('changed assignment or field text')
+        raise ValueError("changed assignment or field text")
 
     def entries(source):
         """Ignore XML formatting, not field content or ordering."""
-        return [ET.canonicalize(ET.tostring(i),strip_text=True) for i in ET.fromstring(source[FIELDS])]
+        return [ET.canonicalize(ET.tostring(i), strip_text=True) for i in ET.fromstring(source[FIELDS])]
+
     if entries(files) != entries(first) + entries(second):
-        raise ValueError('changed field registration')
+        raise ValueError("changed field registration")
 
 
 def manager_frame():
     """Create a common private Mod Manager frame without game art."""
     from PIL import Image, ImageDraw, ImageFont
-    ink, gold, paper = '#172e33', '#e9bc75', '#fff2d8'
-    image = Image.new('RGB', (1200, 858), ink)
+
+    ink, gold, paper = "#172e33", "#e9bc75", "#fff2d8"
+    image = Image.new("RGB", (1200, 858), ink)
     pen = ImageDraw.Draw(image)
 
-    def caption(x, y, size, text, colour=paper, face='Sans', limit=1040):
+    def caption(x, y, size, text, colour=paper, face="Sans", limit=1040):
         """Fit a label within its reserved column."""
-        font = ImageFont.truetype(f'DejaVu{face}-Bold.ttf', size)
+        font = ImageFont.truetype(f"DejaVu{face}-Bold.ttf", size)
         if pen.textlength(text, font) >= limit:
             raise ValueError("manager caption too long")
-        pen.text((x, y), text, font=font, fill=colour, anchor='lm')
+        pen.text((x, y), text, font=font, fill=colour, anchor="lm")
 
     for y in (76, 782):
         pen.line((80, y, 1120, y), gold, 4)
-    caption(80, 138, 34, 'THE GREAT WAR   /   V2', gold)
-    caption(840, 138, 32, 'PRIVATE TEST', gold, limit=280)
+    caption(80, 138, 34, "THE GREAT WAR   /   V2", gold)
+    caption(840, 138, 32, "PRIVATE TEST", gold, limit=280)
     return image, pen, caption
 
 
 def manager_jpeg(image):
     """Match the sample RGB manager tile dimensions and baseline encoding."""
     from PIL import Image
+
     raw = BytesIO()
-    image.resize((600, 429), Image.Resampling.LANCZOS).save(raw, format='JPEG', quality=94)
+    image.resize((600, 429), Image.Resampling.LANCZOS).save(raw, format="JPEG", quality=94)
     return raw.getvalue()
 
 
 def encode_rows(lines):
     """Encode quoted text rows for the game, preserving the header and CRLF."""
-    data = StringIO(newline='')
+    data = StringIO(newline="")
     csv.writer(data, quoting=csv.QUOTE_ALL).writerows(lines)
-    return data.getvalue().encode('utf-16')
+    return data.getvalue().encode("utf-16")
 
 
 def xml_bytes(root):
     """Format a generated game XML document consistently."""
     ET.indent(root)
-    return ET.tostring(root, encoding='utf-8', xml_declaration=True)+b'\n'
+    return ET.tostring(root, encoding="utf-8", xml_declaration=True) + b"\n"
 
 
 def compose(first, second, tile, description, minor):
     """Join two checked registrations under one new manager identity, never overlay mods."""
     files = first | second
     if len({name.casefold() for name in files}) != len(files):
-        raise ValueError('case-insensitive file collision')
+        raise ValueError("case-insensitive file collision")
     fields = ET.fromstring(first[FIELDS])
     fields.extend(ET.fromstring(second[FIELDS]))
-    ids = [entry.get('Name').upper() for entry in fields]
+    ids = [entry.get("Name").upper() for entry in fields]
     if len(set(ids)) != len(ids):
-        raise ValueError('duplicate field')
+        raise ValueError("duplicate field")
     lines = rows(first) + rows(second)[1:]
     if len({row[0].upper() for row in lines}) != len(lines):
-        raise ValueError('duplicate text key')
+        raise ValueError("duplicate text key")
     files[CSV] = encode_rows(lines)
     meta = ET.fromstring(first[META])
-    meta.find('ModInfo/VersionLow').text = minor
-    meta.find('ModInfo/Description').text = description
+    meta.find("ModInfo/VersionLow").text = minor
+    meta.find("ModInfo/Description").text = description
     for name, root in ((META, meta), (FIELDS, fields)):
         files[name] = xml_bytes(root)
-    files['TheGreatWar_Mod.jpg'] = tile
+    files["TheGreatWar_Mod.jpg"] = tile
     compare(files, first, second)
     return files
 
 
-CONFIG = 'Data/XML/ModConfig.xml'
-SUPPLY = 'Data/XML/V2_Supply.xml'
-GENERAL = 'TEXT_MOD_MANAGER_MOD_TYPE_GENERAL'
+CONFIG = "Data/XML/ModConfig.xml"
+SUPPLY = "Data/XML/V2_Supply.xml"
+GENERAL = "TEXT_MOD_MANAGER_MOD_TYPE_GENERAL"
 
 
-LUA = 'Data/luaversions/current/lua/'
-FRONT_AGE = 'Data/XML/V2_FrontAge.xml'
-FRONT_LEAVES = 'Data/XML/V2_FrontLeaves.xml'
-FRONT_FAMILY = 'FAR_20x25_MAP_02_000_ALLIED'
-FRONT_TAGS = {'1916':'A', '1918':'B'}
-FRONT_INPUTS = (FRONT_AGE, FRONT_LEAVES, *(LUA+'MapScripts/V2_Front'+suffix+'.lua' for suffix in ('','A','B')))
+LUA = "Data/luaversions/current/lua/"
+FRONT_AGE = "Data/XML/V2_FrontAge.xml"
+FRONT_LEAVES = "Data/XML/V2_FrontLeaves.xml"
+FRONT_FAMILY = "FAR_20x25_MAP_02_000_ALLIED"
+FRONT_TAGS = {"1916": "A", "1918": "B"}
+FRONT_INPUTS = (FRONT_AGE, FRONT_LEAVES, *(LUA + "MapScripts/V2_Front" + suffix + ".lua" for suffix in ("", "A", "B")))
 
 
 def front_stock(src):
     """Refuse a changed stock family, date table or battle-age calculation baseline."""
-    constants = ET.parse(src/'xml/GameConstants.xml')
-    factor, = constants.findall('GameConstantsClass/BattleAgeBattleCountMultiplier')
-    table, = constants.findall('GameConstantsClass/BattleAgeToDateVariationStructList')
-    require(factor.text.strip()=='11' and
-                [(int(e.findtext('BattleAge')),int(e.findtext('Year'))) for e in table]
-                == [(11,1914),(36,1915),(999999,1917)])
-    instances = ET.parse(src/'xml/Instances.xml')
-    base, = instances.findall(f"Instance[@Name='{FRONT_FAMILY}']")
-    route, = instances.findall("Instance[@Name='FAR_MAP_I_NORMAL_SIDE_A']")
-    require(route.get('Variant')==FRONT_FAMILY and not len(route) and
-                base.findtext('LuaMapScriptName').strip()==r'lua\MapScripts\FAR_20x22_MAP_03.lua')
-    entries = base.find('AlternatesByDate')
-    require(len(entries)==2)
-    for alt,start,year in zip(entries,('1915','1917'),('1916','1918'),strict=True):
-        name = FRONT_FAMILY+'_'+year
-        leaf, = instances.findall(f"Instance[@Name='{name}']")
-        require(alt.findtext('AlternateInstance').strip()==name and alt.findtext('StartYear').strip()==start
-                    and leaf.get('Variant')==FRONT_FAMILY and leaf.find('LuaMapScriptName') is None
-                    and leaf.findtext('MapFileName').strip()==f'FAR_20x25_MAP_02_{year}.ted'
-                    and leaf.findtext('IsDateVariation').strip()=='true')
+    constants = ET.parse(src / "xml/GameConstants.xml")
+    (factor,) = constants.findall("GameConstantsClass/BattleAgeBattleCountMultiplier")
+    (table,) = constants.findall("GameConstantsClass/BattleAgeToDateVariationStructList")
+    require(
+        factor.text.strip() == "11"
+        and [(int(e.findtext("BattleAge")), int(e.findtext("Year"))) for e in table]
+        == [(11, 1914), (36, 1915), (999999, 1917)]
+    )
+    instances = ET.parse(src / "xml/Instances.xml")
+    (base,) = instances.findall(f"Instance[@Name='{FRONT_FAMILY}']")
+    (route,) = instances.findall("Instance[@Name='FAR_MAP_I_NORMAL_SIDE_A']")
+    require(
+        route.get("Variant") == FRONT_FAMILY
+        and not len(route)
+        and base.findtext("LuaMapScriptName").strip() == r"lua\MapScripts\FAR_20x22_MAP_03.lua"
+    )
+    entries = base.find("AlternatesByDate")
+    require(len(entries) == 2)
+    for alt, start, year in zip(entries, ("1915", "1917"), ("1916", "1918"), strict=True):
+        name = FRONT_FAMILY + "_" + year
+        (leaf,) = instances.findall(f"Instance[@Name='{name}']")
+        require(
+            alt.findtext("AlternateInstance").strip() == name
+            and alt.findtext("StartYear").strip() == start
+            and leaf.get("Variant") == FRONT_FAMILY
+            and leaf.find("LuaMapScriptName") is None
+            and leaf.findtext("MapFileName").strip() == f"FAR_20x25_MAP_02_{year}.ted"
+            and leaf.findtext("IsDateVariation").strip() == "true"
+        )
 
 
 def _register_front(links):
     """Register the scalar and leaf overrides in either Deep Front probe."""
-    group = ET.Element('AdditionalGameConstantsXMLFiles')
-    ET.SubElement(group,'Entry').text = Path(FRONT_AGE).name
-    links.find('ModConfig').insert(0,group)
-    ET.SubElement(links.find('ModConfig/AdditionalInstancesXMLFiles'),'Entry').text = Path(FRONT_LEAVES).name
+    group = ET.Element("AdditionalGameConstantsXMLFiles")
+    ET.SubElement(group, "Entry").text = Path(FRONT_AGE).name
+    links.find("ModConfig").insert(0, group)
+    ET.SubElement(links.find("ModConfig/AdditionalInstancesXMLFiles"), "Entry").text = Path(FRONT_LEAVES).name
 
 
 def front_daily(rev, first, second, tile, description):
     """Change only battle age and instrument two leaves of one tactical family."""
-    files = compose(first, second, tile, description, '9')
+    files = compose(first, second, tile, description, "9")
     require(set(map(str.casefold, FRONT_INPUTS)).isdisjoint(map(str.casefold, files)))
-    extra = snapshot(rev, ['mod/'+key for key in FRONT_INPUTS])
-    files.update({key:extra['mod/'+key] for key in FRONT_INPUTS})
+    extra = snapshot(rev, ["mod/" + key for key in FRONT_INPUTS])
+    files.update({key: extra["mod/" + key] for key in FRONT_INPUTS})
     links = ET.fromstring(files[CONFIG])
     _register_front(links)
     meta = ET.fromstring(files[META])
-    meta.find('ModInfo/ModTypeText').text = GENERAL
-    for name,root in ((CONFIG,links),(META,meta)):
+    meta.find("ModInfo/ModTypeText").text = GENERAL
+    for name, root in ((CONFIG, links), (META, meta)):
         files[name] = xml_bytes(root)
     verify_front(files, first, second, rev)
     return files
@@ -318,35 +343,39 @@ def front_daily(rev, first, second, tile, description):
 
 def _front_controls(files, *, fields):
     """Match both complete registrations, the multiplier and exact per-leaf script paths."""
-    expected = ('<ModConfigs><ModConfig><AdditionalGameConstantsXMLFiles><Entry>V2_FrontAge.xml</Entry>'
-                '</AdditionalGameConstantsXMLFiles><AdditionalInstancesXMLFiles><Entry>V2_Fields.xml</Entry>'
-                '<Entry>V2_FrontLeaves.xml</Entry></AdditionalInstancesXMLFiles></ModConfig></ModConfigs>')
+    expected = (
+        "<ModConfigs><ModConfig><AdditionalGameConstantsXMLFiles><Entry>V2_FrontAge.xml</Entry>"
+        "</AdditionalGameConstantsXMLFiles><AdditionalInstancesXMLFiles><Entry>V2_Fields.xml</Entry>"
+        "<Entry>V2_FrontLeaves.xml</Entry></AdditionalInstancesXMLFiles></ModConfig></ModConfigs>"
+    )
     if not fields:
-        expected = expected.replace('<Entry>V2_Fields.xml</Entry>', '')
-    change = ('<GameConstants><GameConstantsClass><BattleAgeBattleCountMultiplier>40</BattleAgeBattleCountMultiplier>'
-              '</GameConstantsClass></GameConstants>')
-    leaves = ET.Element('Instances')
-    for year,tag in FRONT_TAGS.items():
-        leaf = ET.SubElement(leaves,'Instance',Name=FRONT_FAMILY+'_'+year,Modify='')
-        ET.SubElement(leaf,'LuaMapScriptName').text = rf'lua\MapScripts\V2_Front{tag}.lua'
-    for key,xml in ((CONFIG,expected),(FRONT_AGE,change),(FRONT_LEAVES,ET.tostring(leaves))):
-        require(key in files and ET.canonicalize(files[key],strip_text=True)==ET.canonicalize(xml))
+        expected = expected.replace("<Entry>V2_Fields.xml</Entry>", "")
+    change = (
+        "<GameConstants><GameConstantsClass><BattleAgeBattleCountMultiplier>40</BattleAgeBattleCountMultiplier>"
+        "</GameConstantsClass></GameConstants>"
+    )
+    leaves = ET.Element("Instances")
+    for year, tag in FRONT_TAGS.items():
+        leaf = ET.SubElement(leaves, "Instance", Name=FRONT_FAMILY + "_" + year, Modify="")
+        ET.SubElement(leaf, "LuaMapScriptName").text = rf"lua\MapScripts\V2_Front{tag}.lua"
+    for key, xml in ((CONFIG, expected), (FRONT_AGE, change), (FRONT_LEAVES, ET.tostring(leaves))):
+        require(key in files and ET.canonicalize(files[key], strip_text=True) == ET.canonicalize(xml))
 
 
 def verify_front(files, first, second, rev):
     """Require the isolated count probe, two known script bindings and the intact pair."""
     player_only(files)
     _front_controls(files, fields=True)
-    manager = ET.fromstring(files[META]).find('ModInfo')
-    require(manager.findtext('ModTypeText')==GENERAL and manager.findtext('VersionLow')=='9')
+    manager = ET.fromstring(files[META]).find("ModInfo")
+    require(manager.findtext("ModTypeText") == GENERAL and manager.findtext("VersionLow") == "9")
     lines = rows(files)
-    require(len(lines)>=2 and all(len(row)==23 for row in lines))
-    sources = snapshot(rev, ['mod/'+key for key in FRONT_INPUTS])
+    require(len(lines) >= 2 and all(len(row) == 23 for row in lines))
+    sources = snapshot(rev, ["mod/" + key for key in FRONT_INPUTS])
     fields = files.copy()
     for key in FRONT_INPUTS:
-        require(fields.pop(key,None)==sources['mod/'+key])
+        require(fields.pop(key, None) == sources["mod/" + key])
     fields[CONFIG] = first[CONFIG]
-    compare(fields,first,second)
+    compare(fields, first, second)
 
 
 def stage(folder, files):
@@ -354,58 +383,85 @@ def stage(folder, files):
     safe_names(files)
     folder.mkdir(mode=0o700)
     for name, data in files.items():
-        path = folder/name
+        path = folder / name
         path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
-        with path.open('xb') as f:
+        with path.open("xb") as f:
             f.write(data)
     require(readback(folder) == files)
 
 
 def readback(folder):
     """Read only a newly staged tree, not the source checkout."""
-    return {p.relative_to(folder).as_posix():p.read_bytes() for p in folder.rglob('*') if p.is_file()}
+    return {p.relative_to(folder).as_posix(): p.read_bytes() for p in folder.rglob("*") if p.is_file()}
 
 
 def safe_names(files):
     """Reject path traversal and ambiguous archive member names before writing."""
     for name in files:
         path = Path(name)
-        if (path.is_absolute() or '..' in path.parts or str(path) != name or '\\' in name
-                or not path.parts or not name.isascii() or not name.isprintable()):
-            raise ValueError(f'Unsafe snapshot member: {name!r}')
+        if (
+            path.is_absolute()
+            or ".." in path.parts
+            or str(path) != name
+            or "\\" in name
+            or not path.parts
+            or not name.isascii()
+            or not name.isprintable()
+        ):
+            raise ValueError(f"Unsafe snapshot member: {name!r}")
 
 
-MEMORY_XML = {'Instances':'V2_Memory.xml', 'GameConstants':'V2_Campaigns.xml'}
-MEMORY_MODULES = ('Config','Log','Util','Hooks','Store','Core','Mechanics/front_memory','Mechanics/front_memoryData')
-MEMORY_INPUTS = frozenset({META, CSV, LUA+'MapScripts/V2_Campaign.lua', *(LUA+'V2/'+m+'.lua' for m in MEMORY_MODULES),
-                           *('Data/XML/'+n for n in MEMORY_XML.values())})
+MEMORY_XML = {"Instances": "V2_Memory.xml", "GameConstants": "V2_Campaigns.xml"}
+MEMORY_MODULES = (
+    "Config",
+    "Log",
+    "Util",
+    "Hooks",
+    "Store",
+    "Core",
+    "Mechanics/front_memory",
+    "Mechanics/front_memoryData",
+)
+MEMORY_INPUTS = frozenset(
+    {
+        META,
+        CSV,
+        LUA + "MapScripts/V2_Campaign.lua",
+        *(LUA + "V2/" + m + ".lua" for m in MEMORY_MODULES),
+        *("Data/XML/" + n for n in MEMORY_XML.values()),
+    }
+)
 MEMORY_TEXT = {
-    'TEXT_V2_MEMORY':'V2 | Verdun reports',
-    'TEXT_V2_MEMORY_DESC':'Observer only. Allies, 1916. Watch for reports after a battle on the Verdun front.',
+    "TEXT_V2_MEMORY": "V2 | Verdun reports",
+    "TEXT_V2_MEMORY_DESC": "Observer only. Allies, 1916. Watch for reports after a battle on the Verdun front.",
 }
 
 
-REBUILD_XML = {'ObjectState':'V2_RebuildState.xml', 'GameObject':'V2_Approaches.xml',
-               'GameConstants':'V2_RebuildTooltip.xml'}
+REBUILD_XML = {
+    "ObjectState": "V2_RebuildState.xml",
+    "GameObject": "V2_Approaches.xml",
+    "GameConstants": "V2_RebuildTooltip.xml",
+}
 REBUILD_TEXT = {
-    'TEXT_V2_APPROACHES':'Broken approaches',
-    'TEXT_V2_APPROACHES_DESC':'Earthworks lost last turn. Both sides pay more to dig basic firing trenches here this turn.',
-    'TEXT_V2_REBUILD_PRICE':'Basic firing trench: +1 Supply',
+    "TEXT_V2_APPROACHES": "Broken approaches",
+    "TEXT_V2_APPROACHES_DESC": "Earthworks lost last turn. Both sides pay more to dig basic firing trenches here this turn.",
+    "TEXT_V2_REBUILD_PRICE": "Basic firing trench: +1 Supply",
 }
 
 
 def rebuild_fragment(rev):
     """Read offline XML by registration kind. No mod config, adapter or installable payload."""
-    names = {kind:'mod/Data/XML/'+name for kind,name in REBUILD_XML.items()}
+    names = {kind: "mod/Data/XML/" + name for kind, name in REBUILD_XML.items()}
     sources = snapshot(rev, names.values())
-    return {kind:ET.fromstring(sources[path]) for kind,path in names.items()}
+    return {kind: ET.fromstring(sources[path]) for kind, path in names.items()}
 
 
-PILOT_REGIONS = {19:'Verdun',20:'Metz',32:'Thionville'}
+PILOT_REGIONS = {19: "Verdun", 20: "Metz", 32: "Thionville"}
 RECEIPT_TEXT = {
-    f'TEXT_V2_REPORT_{a}_{b}': f'V2 field report: {source} to {dest}. Works lost last turn. No effect applied.'
-    for a,source in PILOT_REGIONS.items()
-    for b,dest in PILOT_REGIONS.items() if (a==19)!=(b==19)
+    f"TEXT_V2_REPORT_{a}_{b}": f"V2 field report: {source} to {dest}. Works lost last turn. No effect applied."
+    for a, source in PILOT_REGIONS.items()
+    for b, dest in PILOT_REGIONS.items()
+    if (a == 19) != (b == 19)
 }
 
 
@@ -413,119 +469,143 @@ def memory_text(receipt):
     """Include the four directional captions only in the explicitly visible test kit."""
     if not receipt:
         return MEMORY_TEXT
-    return MEMORY_TEXT | RECEIPT_TEXT | {
-        'TEXT_V2_MEMORY':'V2 | Verdun receipt',
-        'TEXT_V2_MEMORY_DESC':'Allies, 1916. One test dialog after qualifying losses. No gameplay effects.'}
+    return (
+        MEMORY_TEXT
+        | RECEIPT_TEXT
+        | {
+            "TEXT_V2_MEMORY": "V2 | Verdun receipt",
+            "TEXT_V2_MEMORY_DESC": "Allies, 1916. One test dialog after qualifying losses. No gameplay effects.",
+        }
+    )
 
 
 def _observer_flags(config, *, enabled, receipt):
     """Match the three literal settings, regardless of formatting, never enable effects."""
-    for field, expected in ((b'enabled', enabled), (b'effects', False), (b'receipt', receipt)):
-        require(len(re.findall(rb'\b' + field + rb'\b', config)) == 1)
-        pattern = rb'\b' + field + rb'\s*=\s*([^,}\s]+)\s*[,}]'
-        require(re.findall(pattern, config) == [b'true' if expected else b'false'])
+    for field, expected in ((b"enabled", enabled), (b"effects", False), (b"receipt", receipt)):
+        require(len(re.findall(rb"\b" + field + rb"\b", config)) == 1)
+        pattern = rb"\b" + field + rb"\s*=\s*([^,}\s]+)\s*[,}]"
+        require(re.findall(pattern, config) == [b"true" if expected else b"false"])
 
 
 def memory_observer(rev, tile, *, receipt=False):
     """Assemble one private campaign variant. No flag or command to enable native writes."""
-    files = {name[4:]:data for name,data in snapshot(rev, {'mod/'+n for n in MEMORY_INPUTS}).items()}
-    config = LUA+'V2/Config.lua'
+    files = {name[4:]: data for name, data in snapshot(rev, {"mod/" + n for n in MEMORY_INPUTS}).items()}
+    config = LUA + "V2/Config.lua"
     _observer_flags(files[config], enabled=False, receipt=False)
-    for field in ([b'enabled', b'receipt'] if receipt else [b'enabled']):
-        files[config], count = re.subn(rb'\b' + field + rb'\s*=\s*false\b', field + b' = true', files[config])
+    for field in [b"enabled", b"receipt"] if receipt else [b"enabled"]:
+        files[config], count = re.subn(rb"\b" + field + rb"\s*=\s*false\b", field + b" = true", files[config])
         require(count == 1)
     meta = ET.fromstring(files[META])
-    title = 'V2 Verdun Receipt' if receipt else 'V2 Verdun Observer'
-    for tag,value in {'Name':title, 'VersionLow':'2' if receipt else '1',
-                      'Description':'Private campaign test. Allies 1916; reports only. Not for balance.',
-                      'ModTypeText':'TEXT_MOD_MANAGER_MOD_TYPE_CAMPAIGN'}.items():
-        meta.find('ModInfo/'+tag).text = value
-    root = ET.Element('ModConfigs')
-    links = ET.SubElement(root,'ModConfig')
-    for kind,name in MEMORY_XML.items():
-        link = ET.SubElement(links,'Additional'+kind+'XMLFiles')
-        ET.SubElement(link,'Entry').text = name
-    for name,doc in ((META,meta),(CONFIG,root)):
+    title = "V2 Verdun Receipt" if receipt else "V2 Verdun Observer"
+    for tag, value in {
+        "Name": title,
+        "VersionLow": "2" if receipt else "1",
+        "Description": "Private campaign test. Allies 1916; reports only. Not for balance.",
+        "ModTypeText": "TEXT_MOD_MANAGER_MOD_TYPE_CAMPAIGN",
+    }.items():
+        meta.find("ModInfo/" + tag).text = value
+    root = ET.Element("ModConfigs")
+    links = ET.SubElement(root, "ModConfig")
+    for kind, name in MEMORY_XML.items():
+        link = ET.SubElement(links, "Additional" + kind + "XMLFiles")
+        ET.SubElement(link, "Entry").text = name
+    for name, doc in ((META, meta), (CONFIG, root)):
         files[name] = xml_bytes(doc)
     header = rows(files)[0]
-    require(len(header)==23 and header[3]=='ENGLISH')
-    files[CSV] = encode_rows([header]+[[key,'','']+[value]*20 for key,value in memory_text(receipt).items()])
-    files['TheGreatWar_Mod.jpg'] = tile
+    require(len(header) == 23 and header[3] == "ENGLISH")
+    files[CSV] = encode_rows([header] + [[key, "", ""] + [value] * 20 for key, value in memory_text(receipt).items()])
+    files["TheGreatWar_Mod.jpg"] = tile
     return files
 
 
 def verify_memory(files, *, receipt=False):
     """Require exactly the campaign registrations, without regional effects or avatar patches."""
-    require(files.keys()==MEMORY_INPUTS | {CONFIG,'TheGreatWar_Mod.jpg'})
-    cfg = files[LUA+'V2/Config.lua']
+    require(files.keys() == MEMORY_INPUTS | {CONFIG, "TheGreatWar_Mod.jpg"})
+    cfg = files[LUA + "V2/Config.lua"]
     _observer_flags(cfg, enabled=True, receipt=receipt)
-    require(ET.fromstring(files[META]).findtext('ModInfo/Name')==(
-        'V2 Verdun Receipt' if receipt else 'V2 Verdun Observer'))
-    for name,text in files.items():
-        if name.endswith('.lua'):
-            require(b'PGServer' not in text and b'Strategic_Region_Effect' not in text)
+    require(
+        ET.fromstring(files[META]).findtext("ModInfo/Name")
+        == ("V2 Verdun Receipt" if receipt else "V2 Verdun Observer")
+    )
+    for name, text in files.items():
+        if name.endswith(".lua"):
+            require(b"PGServer" not in text and b"Strategic_Region_Effect" not in text)
     # Pin the entire registration trees. A second script, victory override or map list
     # beside a valid first child can pass selective findtext() checks.
-    links = ('<ModConfigs><ModConfig><AdditionalInstancesXMLFiles><Entry>V2_Memory.xml</Entry>'
-             '</AdditionalInstancesXMLFiles><AdditionalGameConstantsXMLFiles><Entry>V2_Campaigns.xml</Entry>'
-             '</AdditionalGameConstantsXMLFiles></ModConfig></ModConfigs>')
-    instance = ('<Instances><Instance Name="V2_MEMORY_1916" Variant="CAMPAIGN_STRATEGIC_ALLIES_01">'
-                '<LocationNameTextID>TEXT_V2_MEMORY</LocationNameTextID>'
-                '<LocationDescriptionTextID network="client">TEXT_V2_MEMORY_DESC</LocationDescriptionTextID>'
-                '<BattleLoadStrategicTitleTextID network="client">TEXT_V2_MEMORY</BattleLoadStrategicTitleTextID>'
-                '<BattleLoadStrategicDescriptionTextID network="client">TEXT_V2_MEMORY_DESC</BattleLoadStrategicDescriptionTextID>'
-                r'<LuaMapScriptName>lua\MapScripts\V2_Campaign.lua</LuaMapScriptName></Instance></Instances>')
-    selection = ('<GameConstants><GameConstantsClass><ModCampaigns append=""><Entry>'
-                 '<Faction>Faction1_Strategic</Faction><StrategicMapList>'
-                 '<Entry>V2_MEMORY_1916</Entry><Entry>V2_MEMORY_1916</Entry>'
-                 '</StrategicMapList></Entry></ModCampaigns></GameConstantsClass></GameConstants>')
-    for key,xml in ((CONFIG,links),('Data/XML/V2_Memory.xml',instance),('Data/XML/V2_Campaigns.xml',selection)):
-        require(ET.canonicalize(files[key],strip_text=True)==ET.canonicalize(xml))
-    require(rows(files)[1:]==[[key,'','']+[text]*20 for key,text in memory_text(receipt).items()])
+    links = (
+        "<ModConfigs><ModConfig><AdditionalInstancesXMLFiles><Entry>V2_Memory.xml</Entry>"
+        "</AdditionalInstancesXMLFiles><AdditionalGameConstantsXMLFiles><Entry>V2_Campaigns.xml</Entry>"
+        "</AdditionalGameConstantsXMLFiles></ModConfig></ModConfigs>"
+    )
+    instance = (
+        '<Instances><Instance Name="V2_MEMORY_1916" Variant="CAMPAIGN_STRATEGIC_ALLIES_01">'
+        "<LocationNameTextID>TEXT_V2_MEMORY</LocationNameTextID>"
+        '<LocationDescriptionTextID network="client">TEXT_V2_MEMORY_DESC</LocationDescriptionTextID>'
+        '<BattleLoadStrategicTitleTextID network="client">TEXT_V2_MEMORY</BattleLoadStrategicTitleTextID>'
+        '<BattleLoadStrategicDescriptionTextID network="client">TEXT_V2_MEMORY_DESC</BattleLoadStrategicDescriptionTextID>'
+        r"<LuaMapScriptName>lua\MapScripts\V2_Campaign.lua</LuaMapScriptName></Instance></Instances>"
+    )
+    selection = (
+        '<GameConstants><GameConstantsClass><ModCampaigns append=""><Entry>'
+        "<Faction>Faction1_Strategic</Faction><StrategicMapList>"
+        "<Entry>V2_MEMORY_1916</Entry><Entry>V2_MEMORY_1916</Entry>"
+        "</StrategicMapList></Entry></ModCampaigns></GameConstantsClass></GameConstants>"
+    )
+    for key, xml in ((CONFIG, links), ("Data/XML/V2_Memory.xml", instance), ("Data/XML/V2_Campaigns.xml", selection)):
+        require(ET.canonicalize(files[key], strip_text=True) == ET.canonicalize(xml))
+    require(rows(files)[1:] == [[key, "", ""] + [text] * 20 for key, text in memory_text(receipt).items()])
 
 
-TEST_SCRIPT = 'tools/lua/V2_TESTFinish.lua'
-TEST_STATE = 'tools/lua/V2_TESTState.lua'
-TEST_GUIDE = 'docs/tests/fast-return.md'
-TEST_ROOT = 'V2_TEST'
+TEST_SCRIPT = "tools/lua/V2_TESTFinish.lua"
+TEST_STATE = "tools/lua/V2_TESTState.lua"
+TEST_GUIDE = "docs/tests/fast-return.md"
+TEST_ROOT = "V2_TEST"
 
 
 def finish_files(rev, *, winner, scale):
     """Compose the entire private TEST payload from pinned blobs, never from a daily ZIP."""
-    require(winner in ('attacker','defender') and type(scale) is int and scale in (1,2))
-    src = snapshot(rev, ['mod/'+key for key in (*FRONT_INPUTS,META)] + [TEST_SCRIPT,TEST_STATE])
+    require(winner in ("attacker", "defender") and type(scale) is int and scale in (1, 2))
+    src = snapshot(rev, ["mod/" + key for key in (*FRONT_INPUTS, META)] + [TEST_SCRIPT, TEST_STATE])
     helper = src.pop(TEST_SCRIPT)
     state = src.pop(TEST_STATE)
-    files = {name[4:]:data for name,data in src.items()}
+    files = {name[4:]: data for name, data in src.items()}
     player_only(files)
-    links = ET.fromstring('<ModConfigs><ModConfig><AdditionalInstancesXMLFiles/></ModConfig></ModConfigs>')
+    links = ET.fromstring("<ModConfigs><ModConfig><AdditionalInstancesXMLFiles/></ModConfig></ModConfigs>")
     _register_front(links)
     files[CONFIG] = xml_bytes(links)
     _front_controls(files, fields=False)
-    files[LUA+'MapScripts/V2_TESTState.lua'] = state
-    for leaf in 'AB':
-        files[LUA+f'MapScripts/V2_Front{leaf}.lua'] += b"\nrequire('MapScripts.V2_TESTState')\n"
-    files[LUA+'MapScripts/V2_FrontA.lua'] += f"\nrequire('MapScripts.V2_TESTFinish')('{winner}',{scale})\n".encode('ascii')
-    files[LUA+'MapScripts/V2_TESTFinish.lua'] = helper
+    files[LUA + "MapScripts/V2_TESTState.lua"] = state
+    for leaf in "AB":
+        files[LUA + f"MapScripts/V2_Front{leaf}.lua"] += b"\nrequire('MapScripts.V2_TESTState')\n"
+    files[LUA + "MapScripts/V2_FrontA.lua"] += f"\nrequire('MapScripts.V2_TESTFinish')('{winner}',{scale})\n".encode(
+        "ascii"
+    )
+    files[LUA + "MapScripts/V2_TESTFinish.lua"] = helper
     meta = ET.fromstring(files[META])
-    for tag,value in {'Name':f'V2_TEST {winner} {scale}', 'VersionLow':'1', 'ModTypeText':GENERAL,
-                      'Description':'TEST ONLY. Forces first Thionville result. Not for normal play.'}.items():
-        meta.find('ModInfo/'+tag).text = value
+    for tag, value in {
+        "Name": f"V2_TEST {winner} {scale}",
+        "VersionLow": "1",
+        "ModTypeText": GENERAL,
+        "Description": "TEST ONLY. Forces first Thionville result. Not for normal play.",
+    }.items():
+        meta.find("ModInfo/" + tag).text = value
     files[META] = xml_bytes(meta)
     image, _, caption = manager_frame()
-    caption(80,330,92,'TEST ONLY', '#e9bc75')
-    caption(80,470,56,f'{winner.upper()} WIN   /   SCALE {scale}')
-    caption(80,665,36,'THIONVILLE    /    FIRST BATTLE ONLY')
-    files['TheGreatWar_Mod.jpg'] = manager_jpeg(image)
+    caption(80, 330, 92, "TEST ONLY", "#e9bc75")
+    caption(80, 470, 56, f"{winner.upper()} WIN   /   SCALE {scale}")
+    caption(80, 665, 36, "THIONVILLE    /    FIRST BATTLE ONLY")
+    files["TheGreatWar_Mod.jpg"] = manager_jpeg(image)
     return files
 
 
 def finish_archive(rev, out, *, winner, scale, validate):
     """Only TEST gate: no caller-supplied payload, basename, root or installation option."""
     files = finish_files(rev, winner=winner, scale=scale)
+
     def check(root):
         """Validate the extracted TEST kit before its harness runs."""
-        require(readback(root)==files)
+        require(readback(root) == files)
         validate(root)
-    data = _manifest({TEST_ROOT+'/'+k:v for k,v in files.items()}, rev, TEST_GUIDE)
-    return _seal(data,out,f'V2-TEST-{winner}-{scale}-{rev[:12]}.zip',check,TEST_ROOT)
+
+    data = _manifest({TEST_ROOT + "/" + k: v for k, v in files.items()}, rev, TEST_GUIDE)
+    return _seal(data, out, f"V2-TEST-{winner}-{scale}-{rev[:12]}.zip", check, TEST_ROOT)
