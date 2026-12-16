@@ -200,3 +200,7 @@ Owner trial target 21 December evening; deadline 22 December 2026. **Game-verifi
 ### 00:54 GMT · private skirmish smoke root
 
 * `work/lead-editor/smoke-2ghi4lm7/V2`, source 273560f, SHA256SUMS digest `009e5e3c5acce62ac549ae0da38234b7175dbb8459190da6ac1ee9389a79e170`. [21 files and both seats](docs/tests/bellicourt-layers.md#lead--16-dec--ordinary-private-smoke-candidate), no game launch. Stock AI on the short layout requested 88 extra supply even when all six purchases succeeded under stubs. Check real deployment on both banks and compare normal layouts. **Not in 0.3**, don't install together. No change to first-launch stop. Next: finish field handoff for actual game checks, keep editor production moving.
+
+### 01:15 GMT · two Bellicourt deployments
+
+* Separate [in-depth deployment](docs/tests/bellicourt-layers.md#lead--16-dec--paid-defence-in-depth-alternate-only) in `work/lead-editor/depth-cbe_rqht/V2`. Preserves the original six and adds ten more paid requests per side, both banks exercised via Lua, not the game. Stock supplement still +68 under full acceptance. Keep the six-piece control first for live checks. No change to owner preview or Cloud stop. Scenery experiment still isolated.

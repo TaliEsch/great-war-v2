@@ -113,3 +113,13 @@ Use the same launch and temperature gates as for `swne`. `tools/editor/scenery.p
 `orchard1`–`orchard3` all timed out waiting for the shared lock; no launches. From `orchard4` increase **only** the queue wait (`flock -w 320`); no extra editor runtime. Once acquired, same idle, heat, namespace cleanup and driver time limits. `orchard.steps` is a no-save fit check. For independent reopens pass `visual` as the final argument to the launcher with the three original check recipes; Custom_Maps is then read-only. Each such run records the input terrain hash and overlay before launch. No replacement if a reopen uses the plain control or any gameplay file changes.
 
 `orchard4` (82.90 s, peak 78.375°C) selected the cluster in the pane, but no model preview and no named wagon in this catalogue; a name in the model index isn't enough. No save. Check explicit selection and model scale with `grove.steps`. No guessing sizes and no using the interactive object palette instead.
+
+`grove1` refused before X at the process check; leave it stopped until free, no change to that gate. No save.
+
+## Lead · 16 Dec · paid defence in depth, alternate only
+
+Rebuild under the same scheduling with `env OPENBLAS_NUM_THREADS=1 python3 -B tools/editor/cross_stage.py` then the same with `--depth`. Revision `7e0eb6b`, private `work/lead-editor/`:
+
+* `smoke-5kztxkpu/V2` repeats the original six-piece SHA256SUMS digest `009e5e3c5acce62ac549ae0da38234b7175dbb8459190da6ac1ee9389a79e170`. `depth-cbe_rqht/V2` separate, digest `73bb1997e06039fa855e20d98472ae57b6efcb475c47bf4d3d6996866d32ad66`. Same editor files, code and front six, change only four deployment tables and explanatory copy. **One or the other**, never install together.
+* [Design](../designs/bellicourt-layers.md#ordinary-skirmish--second-deployment-16-dec). Per bank 4/6/6 pieces by lane. The centre's rear approaches run either side of the HQ. The north is narrow; an extra row on the south allows a longer retreat behind the cut. Existing grid, movement/paint and price checks applied also to these rows. Centres >1,500 apart; nine samples along each piece >2,800 from own marker and >800 from other pairs' samples. No native radius, legality, contact or cover guarantee.
+* Both roots ran the same twelve Lua histories, 16 opening failures and six private AI histories. For depth, 16 / 10 / 0 AI purchases in the three host scenarios, nominal spend 32 / 20 / 0, supplement +68 / +80 / +100. The 20 decrease from +88 in full acceptance is **not** proof of smaller actual imbalance; the higher spend also changes cash and defensive assets. Compare actual starting supply, offers, placements and reserve access with stock before deciding whether to use either. No game or historical-start access.
