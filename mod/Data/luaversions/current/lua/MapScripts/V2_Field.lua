@@ -5,43 +5,63 @@ require('MapScripts.FAR_20x22_MAP_03')
 local endings = {
     HARDCHOICE_AI_CEASE_FIRE_00_Choice_02_Continue = true,
     HARDCHOICE_AI_SURRENDER_00_Choice_02_Continue = true,
-    SKIRMISH_MISSION_RESOLVE_Continue = true
+    SKIRMISH_MISSION_RESOLVE_Continue = true,
 }
 
 return function(spec)
     -- Let the normal script do dated damage and template selection. Do not
     -- change the shared InstanceInfo library (other maps must not see this).
     InstanceInfo = {
-        GetBaseInstance = function() return spec.base end,
-        GetTxtTagInstance = function() return spec.tag end
+        GetBaseInstance = function()
+            return spec.base
+        end,
+        GetTxtTagInstance = function()
+            return spec.tag
+        end,
     }
     MapData.ShowInstanceNameTimer = false
     local message, row = spec.intro, nil
-    local field = {home={}, away={}}
+    local field = { home = {}, away = {} }
     local timers, started, ended = {}, false, false
-    local function log(text) print(spec.tag .. ': ' .. text) end
+    local function log(text)
+        print(spec.tag .. ': ' .. text)
+    end
     function field.show(text)
-        if message == text then return end
+        if message == text then
+            return
+        end
         message = text
-        if row then Misc.ListBoxText_Set_Text('designerTextListBox', row, text, false) end
+        if row then
+            Misc.ListBoxText_Set_Text('designerTextListBox', row, text, false)
+        end
     end
     -- The normal skirmish hides these rows and sometimes passes already
     -- formatted text as a translation ID. Only adapt this map's bindings.
     local stock = Misc
     Misc = {}
-    for key, fn in pairs(stock) do Misc[key] = fn end
+    for key, fn in pairs(stock) do
+        Misc[key] = fn
+    end
     local function formatted(group, text, useID)
-        return group == 'designerTextListBox' and useID == true
-            and type(text) == 'string' and not string.match(text, '^TEXT_[%w_]+$')
+        return group == 'designerTextListBox'
+            and useID == true
+            and type(text) == 'string'
+            and not string.match(text, '^TEXT_[%w_]+$')
     end
     function Misc.ListBoxText_Add_Text(group, text, useID)
-        if not row and formatted(group, text, useID) then useID = false end
+        if not row and formatted(group, text, useID) then
+            useID = false
+        end
         return stock.ListBoxText_Add_Text(group, text, useID)
     end
     function Misc.ListBoxText_Set_Text(group, id, text, useID)
         local objectives = Phase01_ObjectiveObjects
-        if (id == objectives.Bonus_02.Obj or id == objectives.MainObjective.Obj)
-            and formatted(group, text, useID) then useID = false end
+        if
+            (id == objectives.Bonus_02.Obj or id == objectives.MainObjective.Obj)
+            and formatted(group, text, useID)
+        then
+            useID = false
+        end
         return stock.ListBoxText_Set_Text(group, id, text, useID)
     end
     local setup = SetObjectiveText
@@ -63,17 +83,27 @@ return function(spec)
         local timer = Create_Timer()
         timers[timer] = true
         Start_Timer(timer, repeating, seconds, function()
-            if ended or not timers[timer] then return end
-            if not repeating then timers[timer] = nil end
+            if ended or not timers[timer] then
+                return
+            end
+            if not repeating then
+                timers[timer] = nil
+            end
             callback()
         end)
         return timer
     end
-    function field.after(seconds, callback) return schedule(seconds, false, callback) end
+    function field.after(seconds, callback)
+        return schedule(seconds, false, callback)
+    end
     function field.finish(text)
-        if ended then return end
+        if ended then
+            return
+        end
         ended = true
-        for timer in pairs(timers) do field.cancel(timer) end
+        for timer in pairs(timers) do
+            field.cancel(timer)
+        end
         field.show(text)
         log(text)
     end
@@ -84,7 +114,9 @@ return function(spec)
         return Get_Capture_Point_Owning_Team(point) == field.team
     end
     local function begin()
-        if started or ended then return end
+        if started or ended then
+            return
+        end
         started = true
         field.team = MapData.SideAInfo.TeamRef
         local other = MapData.SideBInfo.TeamRef
@@ -92,14 +124,17 @@ return function(spec)
             return field.finish('Bonus unavailable: unknown teams')
         end
         local seen = {}
-        for _, faction in ipairs({Faction1Control, Faction2Control}) do
+        for _, faction in ipairs({ Faction1Control, Faction2Control }) do
             for _, slot in pairs(faction.ControlPointsIds) do
                 local ref = slot.obj_ref
                 if ref and not seen[ref] then
                     seen[ref] = true
                     local owner = Get_Capture_Point_Owning_Team(ref)
-                    if owner == field.team then table.insert(field.home, ref)
-                    elseif owner == other then table.insert(field.away, ref) end
+                    if owner == field.team then
+                        table.insert(field.home, ref)
+                    elseif owner == other then
+                        table.insert(field.away, ref)
+                    end
                 end
             end
         end
@@ -107,16 +142,24 @@ return function(spec)
         spec.begin(field)
         if not ended then
             field.update()
-            if not ended then schedule(1, true, function() field.update() end) end
+            if not ended then
+                schedule(1, true, function()
+                    field.update()
+                end)
+            end
         end
     end
     local phase, capture = GamePhaseStarted_Handler, VictoryCPCheck
     function GamePhaseStarted_Handler(data)
         phase(data)
-        if data.PhaseName == 'GAME_PHASE_TACTICAL_BATTLE' then begin() end
+        if data.PhaseName == 'GAME_PHASE_TACTICAL_BATTLE' then
+            begin()
+        end
     end
     function VictoryCPCheck(data)
-        if started and not ended and data.CaptureEventType == 'Captured' then field.update(data) end
+        if started and not ended and data.CaptureEventType == 'Captured' then
+            field.update(data)
+        end
         return capture(data)
     end
     local expire, resolve = MainObjectiveTimerComplete, ServerTacticalStrategicScriptEvent_Handler
@@ -125,7 +168,9 @@ return function(spec)
         return expire(...)
     end
     function ServerTacticalStrategicScriptEvent_Handler(data)
-        if endings[data.ScriptString] then field.finish(spec.early or 'Bonus incomplete: battle ended') end
+        if endings[data.ScriptString] then
+            field.finish(spec.early or 'Bonus incomplete: battle ended')
+        end
         return resolve(data)
     end
     log('objective loaded')

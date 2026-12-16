@@ -1,4 +1,5 @@
 """Inert controls for editor temperature abort."""
+
 import unittest
 from unittest.mock import Mock
 from tools.twwf.thermal import monitor, read
@@ -7,7 +8,7 @@ from tools.twwf.mapio import temperatures
 
 class Watch(unittest.TestCase):
     def test_preflight(self):
-        for value in [0, 92000, 92001, -1, 'bad', OSError()]:
+        for value in [0, 92000, 92001, -1, "bad", OSError()]:
             probe = Mock()
             probe.read_text.side_effect = [value]
             with self.assertRaises(RuntimeError):
@@ -18,16 +19,23 @@ class Watch(unittest.TestCase):
             read(Mock(read_text=Mock(return_value=temp)))
 
     def test_evidence_matches_live_limit(self):
-        trace = ['Tctl 1.0 85000', 'driver message', 'Tctl 1.5 91999']
+        trace = ["Tctl 1.0 85000", "driver message", "Tctl 1.5 91999"]
         self.assertEqual(temperatures(trace), [85000, 91999])
-        for bad in [[], ['Tctl 1.0 92000'], trace + ['Tctl 2.0 92000'],
-                    trace + ['Tctl 2.0 0'], trace + ['Tctl'], trace + ['Tctl bad 65000'],
-                    trace + ['Tctl 2.0'], trace + ['Tctl 2.0 bad']]:
+        for bad in [
+            [],
+            ["Tctl 1.0 92000"],
+            trace + ["Tctl 2.0 92000"],
+            trace + ["Tctl 2.0 0"],
+            trace + ["Tctl"],
+            trace + ["Tctl bad 65000"],
+            trace + ["Tctl 2.0"],
+            trace + ["Tctl 2.0 bad"],
+        ]:
             with self.assertRaises(ValueError):
                 temperatures(bad)
 
     def test_stops(self):
-        for last in [92000, 92001, 0, '', OSError()]:
+        for last in [92000, 92001, 0, "", OSError()]:
             probe, sleep, stop = Mock(), Mock(), Mock()
             probe.read_text.side_effect = [85000, 91999, last]
             read(probe)
@@ -37,5 +45,5 @@ class Watch(unittest.TestCase):
             self.assertEqual(sleep.call_count, 2)
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     unittest.main()

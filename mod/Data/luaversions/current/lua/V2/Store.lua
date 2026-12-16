@@ -3,38 +3,44 @@ local store = {}
 
 function store.start(runtime, round, saved, loading)
     local cfg, util = runtime.config, runtime.util
-    assert(cfg.enabled==true and util.integer(round,0,cfg.max_round))
-    assert(cfg.effects==false or (cfg.effects==true and type(runtime.apply)=='function'))
-    local root = {version=cfg.schema, round=round, slots={}, active={}}
+    assert(cfg.enabled == true and util.integer(round, 0, cfg.max_round))
+    assert(cfg.effects == false or (cfg.effects == true and type(runtime.apply) == 'function'))
+    local root = { version = cfg.schema, round = round, slots = {}, active = {} }
     if loading then
         root = util.copy(saved)
-        assert(root.version==cfg.schema and root.round==round and type(root.slots)=='table')
+        assert(root.version == cfg.schema and root.round == round and type(root.slots) == 'table')
     end
     -- A private receipt run and a silent observer may not load each other's state.
     if cfg.receipt then
-        assert(cfg.effects==false and type(runtime.show_receipt)=='function')
-        if not loading then root.receipt_attempted = false end
-        assert(type(root.receipt_attempted)=='boolean')
+        assert(cfg.effects == false and type(runtime.show_receipt) == 'function')
+        if not loading then
+            root.receipt_attempted = false
+        end
+        assert(type(root.receipt_attempted) == 'boolean')
     else
-        assert(root.receipt_attempted==nil)
+        assert(root.receipt_attempted == nil)
     end
     local known = {}
-    for _,item in ipairs(runtime.modules) do
+    for _, item in ipairs(runtime.modules) do
         local m = item.rule
         assert(not known[m.id])
         known[m.id] = item
-        if not loading then root.slots[m.id] = {version=m.version, data={}} end
+        if not loading then
+            root.slots[m.id] = { version = m.version, data = {} }
+        end
         local slot = root.slots[m.id]
-        assert(slot.disabled==nil or slot.disabled==true)
-        assert(slot.version==m.version and m.valid(slot.data,util.copy(item.data),round,util))
+        assert(slot.disabled == nil or slot.disabled == true)
+        assert(slot.version == m.version and m.valid(slot.data, util.copy(item.data), round, util))
     end
-    for id in pairs(root.slots) do assert(known[id]) end
+    for id in pairs(root.slots) do
+        assert(known[id])
+    end
     local count = 0
-    for region,record in pairs(root.active) do
-        count = count+1
+    for region, record in pairs(root.active) do
+        count = count + 1
         local data = known[record.owner].data
-        assert(count<=cfg.max_active and cfg.effects==true and data.regions[region])
-        assert(util.integer(record.expires,1,round+1) and type(record.confirmed)=='boolean')
+        assert(count <= cfg.max_active and cfg.effects == true and data.regions[region])
+        assert(util.integer(record.expires, 1, round + 1) and type(record.confirmed) == 'boolean')
     end
     return root
 end

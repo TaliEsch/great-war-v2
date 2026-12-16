@@ -1,4 +1,5 @@
 """Audit saved Waist against authoring evidence, not hidden masks or a running game."""
+
 import argparse
 import json
 
@@ -6,44 +7,55 @@ import numpy as np
 from PIL import Image
 
 from .paint import preview
-from .seed import (CTRL, D, MAPS, ROLES, SHARED, TITLE, WORK, lattice,
-                   relief, require, screen, zone)
+from .seed import CTRL, D, MAPS, ROLES, SHARED, TITLE, WORK, lattice, relief, require, screen, zone
 from tools.twwf import mapio
 from tools.twwf import screen as readback
 from tools.twwf.screen import MOVE, TERRITORY, panel, patch
 
-ORDER = ['A','B','X','Y','south','north']
-NAMES = ['Capturable_Region_'+D['zones'][k]['label'] for k in ORDER]
+ORDER = ["A", "B", "X", "Y", "south", "north"]
+NAMES = ["Capturable_Region_" + D["zones"][k]["label"] for k in ORDER]
 
 
 def inventory(layer, suffix, count):
-    path = MAPS/f'{TITLE}_{suffix}.sob'
-    data = mapio.inventory(path,ROLES[layer],NAMES[:count],control=layer==CTRL,lattice=lattice)
-    by_name = {obj['name']:obj for obj in data['objects']}
-    for name,xy in ROLES[layer].items():
+    path = MAPS / f"{TITLE}_{suffix}.sob"
+    data = mapio.inventory(path, ROLES[layer], NAMES[:count], control=layer == CTRL, lattice=lattice)
+    by_name = {obj["name"]: obj for obj in data["objects"]}
+    for name, xy in ROLES[layer].items():
         obj = by_name[name]
-        print(obj['id'], name, obj['xyz'], zone(xy))
+        print(obj["id"], name, obj["xyz"], zone(xy))
     return data
 
 
 def alignment(path):
-    readback.alignment(path,ROLES[CTRL])
+    readback.alignment(path, ROLES[CTRL])
 
 
 def files(shared=SHARED):
-    return mapio.native_files(MAPS,WORK/'inputs',TITLE,[CTRL,shared])
+    return mapio.native_files(MAPS, WORK / "inputs", TITLE, [CTRL, shared])
 
 
 def manifest(shared=SHARED):
     records = mapio.file_records(files(shared))
     if shared != SHARED:
-        return dict(status='editor checkpoint only; DO NOT DEPLOY', deployable=False,
-                    painted=ORDER[:2], missing=ORDER[2:], files=records)
-    return dict(battle='Belleau Wood', period='June 1918 composite', player='Faction1',
-                status='private editor candidate; no deployment, registration, layouts or gameplay proof',
-                MapFileName=TITLE+'.ted', PreviewLoadingTextureName=TITLE+'.tga',
-                ServerObjectFileName=TITLE+'_'+CTRL+'.sob', ArtServerObjectFileName=TITLE+'_SHARED.sob',
-                PassabilityFilePrefix=TITLE+'_SHARED', files=records)
+        return dict(
+            status="editor checkpoint only; DO NOT DEPLOY",
+            deployable=False,
+            painted=ORDER[:2],
+            missing=ORDER[2:],
+            files=records,
+        )
+    return dict(
+        battle="Belleau Wood",
+        period="June 1918 composite",
+        player="Faction1",
+        status="private editor candidate; no deployment, registration, layouts or gameplay proof",
+        MapFileName=TITLE + ".ted",
+        PreviewLoadingTextureName=TITLE + ".tga",
+        ServerObjectFileName=TITLE + "_" + CTRL + ".sob",
+        ArtServerObjectFileName=TITLE + "_SHARED.sob",
+        PassabilityFilePrefix=TITLE + "_SHARED",
+        files=records,
+    )
 
 
 LEGEND = list(readback.PALETTE[:6])
@@ -54,136 +66,161 @@ def verify_regions(a, count=6):
     for i, key in enumerate(ORDER):
         mask = (a == LEGEND[i]).all(axis=-1)
         if i >= count:
-            require(not mask.any(), 'unexpected '+key)
+            require(not mask.any(), "unexpected " + key)
             continue
         present[key] = int(mask.sum())
         # Intended region cores and allowable perimeter. No assumptions about
         # subpixel fill or stacking. White viewport glyphs are unknowns.
-        l,b,r,t = D['zones'][key]['box']
-        x = (np.arange(306)-152.5)*27320/306
-        y = (188-np.arange(377))[:,None]*33520/377
-        inside = (x >= max(-12200,l+450)) & (x <= min(12200,r-450)) & (y >= max(-15300,b+450)) & (y <= min(15300,t-450))
-        require(mask[inside].mean() > .99, 'missing region core '+key)
-        outside = (x < l-420) | (x > r+420) | (y < b-420) | (y > t+420)
-        require(not mask[outside].any(), 'overrun '+key)
+        l, b, r, t = D["zones"][key]["box"]
+        x = (np.arange(306) - 152.5) * 27320 / 306
+        y = (188 - np.arange(377))[:, None] * 33520 / 377
+        inside = (
+            (x >= max(-12200, l + 450))
+            & (x <= min(12200, r - 450))
+            & (y >= max(-15300, b + 450))
+            & (y <= min(15300, t - 450))
+        )
+        require(mask[inside].mean() > 0.99, "missing region core " + key)
+        outside = (x < l - 420) | (x > r + 420) | (y < b - 420) | (y > t + 420)
+        require(not mask[outside].any(), "overrun " + key)
     for layer, roles in ROLES.items():
         for name, pt in roles.items():
             key = zone(pt)
             i = ORDER.index(key)
             if i >= count:
                 continue
-            for d in ([0] if name.startswith('MARKER_') else [0,75]):
-                readback.region_at(a,pt[0]+d,pt[1]+d,LEGEND,i,name)
-    print('region pixels:', present)
+            for d in [0] if name.startswith("MARKER_") else [0, 75]:
+                readback.region_at(a, pt[0] + d, pt[1] + d, LEGEND, i, name)
+    print("region pixels:", present)
 
 
 def same_regions(a, b):
     # A moving viewport mark in the outer skirt columns can toggle opaque
     # white on black. Never exempt a territory colour, even in the skirt.
     delta = (a != b).any(axis=-1)
-    print('region delta, including frame:', delta.sum(), '/', delta.size)
-    require(not delta[:,3:-1].any(), 'territory changed away from frame')
-    for image in (a,b):
+    print("region delta, including frame:", delta.sum(), "/", delta.size)
+    require(not delta[:, 3:-1].any(), "territory changed away from frame")
+    for image in (a, b):
         changed = image[delta]
-        require(((changed == 0).all(axis=1) | (changed == 255).all(axis=1)).all(),
-                'territory change in frame')
+        require(((changed == 0).all(axis=1) | (changed == 255).all(axis=1)).all(), "territory change in frame")
 
 
 def movement(a):
-    band, clear, skirt = [(a == color).all(axis=-1) for color in
-                          [(18,52,86), (0,255,0), (188,0,188)]]
+    band, clear, skirt = [(a == color).all(axis=-1) for color in [(18, 52, 86), (0, 255, 0), (188, 0, 188)]]
     # Viewport outline can occlude the outermost pixels. Demand solid inner
     # skirt strips, away from corners, and no known movement in the skirt.
     for mask in [skirt, skirt.T]:
-        require(mask[3:10,14:-14].all() and mask[-10:-3,14:-14].all(), 'skirt')
+        require(mask[3:10, 14:-14].all() and mask[-10:-3, 14:-14].all(), "skirt")
     for mask in [clear | band, (clear | band).T]:
-        require(not mask[:12].any() and not mask[-12:].any(), 'skirt encroachment')
-    require(not skirt[15:-15,15:-15].any(), 'interior Impassable')
-    for key, pt, exit_ in D['exits']:
-        for d in (0,75):
-            require(patch(band, pt[0]+d, pt[1]+d).mean() > .95, f'magnet off band {pt}')
-        require(patch(clear, *exit_, radius=2).all(), 'blocked exit '+key)
+        require(not mask[:12].any() and not mask[-12:].any(), "skirt encroachment")
+    require(not skirt[15:-15, 15:-15].any(), "interior Impassable")
+    for key, pt, exit_ in D["exits"]:
+        for d in (0, 75):
+            require(patch(band, pt[0] + d, pt[1] + d).mean() > 0.95, f"magnet off band {pt}")
+        require(patch(clear, *exit_, radius=2).all(), "blocked exit " + key)
     for pt in ROLES[CTRL].values():
-        require(patch(clear,*pt).mean() > .95, 'blocked control')
-    require(band[16:369,17:22].all() and band[16:369,290:295].all() and
-            band[16:21,17:295].all() and band[364:369,17:295].all(), 'broken perimeter')
-    print('south skirt-adjacent clear (check in play):', int(clear[370].sum()))
-    print('zone, clear, skirt:', *(int(x.sum()) for x in (band,clear,skirt)))
+        require(patch(clear, *pt).mean() > 0.95, "blocked control")
+    require(
+        band[16:369, 17:22].all()
+        and band[16:369, 290:295].all()
+        and band[16:21, 17:295].all()
+        and band[364:369, 17:295].all(),
+        "broken perimeter",
+    )
+    print("south skirt-adjacent clear (check in play):", int(clear[370].sum()))
+    print("zone, clear, skirt:", *(int(x.sum()) for x in (band, clear, skirt)))
     # Interior mesh: sample each link at <=20 units. No magnet stubs here:
     # each would enter the blue strip where ordinary travel is not evidenced.
     from tools.woodland.access import graph
     from tools.woodland.terrain import decode, encode, surface
-    g = graph('waist', decode(encode(surface())))
-    nodes = {n['id']: np.array([n['x'], n['y']]) for n in g['nodes']}
+
+    g = graph("waist", decode(encode(surface())))
+    nodes = {n["id"]: np.array([n["x"], n["y"]]) for n in g["nodes"]}
     samples = np.zeros_like(clear)
-    for edge in g['edges']:
-        p, q = (nodes[edge[k]] for k in ('a','b'))
-        n = int(np.ceil(np.linalg.norm(p-q)/20))+1
-        x,y = np.linspace(p,q,n).T
-        cols = np.rint(155.5+x*312/27320).astype(int)
-        rows = np.rint(192-y*385/33520).astype(int)
-        for j in range(-2,3):
-            for i in range(-2,3):
-                samples[rows+j,cols+i] = True
-    print('interior links, pixels, unknown:',len(g['edges']), samples.sum(), (~clear & samples).sum())
-    require(not (samples & (band | skirt)).any() and clear[samples].mean() > .998, 'obstructed mesh')
+    for edge in g["edges"]:
+        p, q = (nodes[edge[k]] for k in ("a", "b"))
+        n = int(np.ceil(np.linalg.norm(p - q) / 20)) + 1
+        x, y = np.linspace(p, q, n).T
+        cols = np.rint(155.5 + x * 312 / 27320).astype(int)
+        rows = np.rint(192 - y * 385 / 33520).astype(int)
+        for j in range(-2, 3):
+            for i in range(-2, 3):
+                samples[rows + j, cols + i] = True
+    print("interior links, pixels, unknown:", len(g["edges"]), samples.sum(), (~clear & samples).sum())
+    require(not (samples & (band | skirt)).any() and clear[samples].mean() > 0.998, "obstructed mesh")
 
 
 def main():
     parser = argparse.ArgumentParser()
-    for name in ('grid','three','named','zoned','south','west','claims','homes','far','final'):
+    for name in ("grid", "three", "named", "zoned", "south", "west", "claims", "homes", "far", "final"):
         parser.add_argument(name)
-    parser.add_argument('export', nargs='?')
-    parser.add_argument('--write', action='store_true')
+    parser.add_argument("export", nargs="?")
+    parser.add_argument("--write", action="store_true")
     args = parser.parse_args()
-    require(MAPS.resolve() == MAPS and not WORK.stat().st_mode & 0o077, 'private clone required')
-    screen('tint','tint')
-    screen('control','control')
-    alignment(screen(args.grid,'grid')/'grid.png')
-    inventory(CTRL,CTRL,0)
-    for tag, recipe, suffix, count in [(args.three,'first','THREE',3),(args.named,'second','NAMED',6),
-                                       (args.zoned,'zone','ZONED',6),(args.south,'claims','SOUTH',6),
-                                       (args.west,'north','WEST',6),(args.claims,'east','CLAIMS',6),
-                                       (args.homes,'homes','BASES',6),(args.far,'far',SHARED,6)]:
-        screen(tag,recipe)
-        inventory(SHARED,suffix,count)
+    require(MAPS.resolve() == MAPS and not WORK.stat().st_mode & 0o077, "private clone required")
+    screen("tint", "tint")
+    screen("control", "control")
+    alignment(screen(args.grid, "grid") / "grid.png")
+    inventory(CTRL, CTRL, 0)
+    for tag, recipe, suffix, count in [
+        (args.three, "first", "THREE", 3),
+        (args.named, "second", "NAMED", 6),
+        (args.zoned, "zone", "ZONED", 6),
+        (args.south, "claims", "SOUTH", 6),
+        (args.west, "north", "WEST", 6),
+        (args.claims, "east", "CLAIMS", 6),
+        (args.homes, "homes", "BASES", 6),
+        (args.far, "far", SHARED, 6),
+    ]:
+        screen(tag, recipe)
+        inventory(SHARED, suffix, count)
     prior = None
-    for tag, name, count in [(args.south,'allied2',2),(args.west,'german1',3),
-                              (args.claims,'german2',4),(args.homes,'south',5),(args.far,'north',6)]:
-        folder = WORK/'runs'/tag
+    for tag, name, count in [
+        (args.south, "allied2", 2),
+        (args.west, "german1", 3),
+        (args.claims, "german2", 4),
+        (args.homes, "south", 5),
+        (args.far, "north", 6),
+    ]:
+        folder = WORK / "runs" / tag
         if prior is not None:
-            same_regions(panel(folder/'before.png',TERRITORY), prior)
-        prior = panel(folder/(name+'.png'),TERRITORY)
-        verify_regions(prior,count)
-    final = screen(args.final,'finalcheck')
-    move = panel(final/'movement.png', MOVE)
-    territory = panel(final/'regions.png', TERRITORY)
-    same_regions(territory, panel(WORK/'runs'/args.far/'north.png', TERRITORY))
-    saved = panel(WORK/'runs'/args.zoned/'ring.png', MOVE)
-    readback.same_movement(move,saved)
+            same_regions(panel(folder / "before.png", TERRITORY), prior)
+        prior = panel(folder / (name + ".png"), TERRITORY)
+        verify_regions(prior, count)
+    final = screen(args.final, "finalcheck")
+    move = panel(final / "movement.png", MOVE)
+    territory = panel(final / "regions.png", TERRITORY)
+    same_regions(territory, panel(WORK / "runs" / args.far / "north.png", TERRITORY))
+    saved = panel(WORK / "runs" / args.zoned / "ring.png", MOVE)
+    readback.same_movement(move, saved)
     movement(move)
-    with Image.open(final/'regions.png') as im:
-        readback.legend(np.asarray(im.convert('RGB')),len(LEGEND))
+    with Image.open(final / "regions.png") as im:
+        readback.legend(np.asarray(im.convert("RGB")), len(LEGEND))
     verify_regions(territory)
-    export = (screen(args.export,'heightcheck') if args.export else screen('roundtrip','reopen'))/'out.png'
+    export = (screen(args.export, "heightcheck") if args.export else screen("roundtrip", "reopen")) / "out.png"
     relief(export)
-    require(export.read_bytes() == (screen('roundtrip','reopen')/'out.png').read_bytes(), 'height drift')
+    require(export.read_bytes() == (screen("roundtrip", "reopen") / "out.png").read_bytes(), "height drift")
     result = manifest()
     if not args.export:
-        result.update(status='reopened editor checkpoint; final height re-export outstanding; do not deploy',
-                      deployable=False)
-        require(result['files'][0]['sha256'] == '75712e5f5d01a26f366beef88199c51994d0f6b39593ce7b248d406e5d569aa5',
-                'terrain changed since SOUTH')
-    with Image.open(result['files'][-1]['source']) as tga:
-        require(tga.size == (1024,1024) and tga.mode == 'RGBA' and
-                np.array_equal(np.asarray(tga), np.asarray(preview())), 'preview drift')
+        result.update(
+            status="reopened editor checkpoint; final height re-export outstanding; do not deploy", deployable=False
+        )
+        require(
+            result["files"][0]["sha256"] == "75712e5f5d01a26f366beef88199c51994d0f6b39593ce7b248d406e5d569aa5",
+            "terrain changed since SOUTH",
+        )
+    with Image.open(result["files"][-1]["source"]) as tga:
+        require(
+            tga.size == (1024, 1024) and tga.mode == "RGBA" and np.array_equal(np.asarray(tga), np.asarray(preview())),
+            "preview drift",
+        )
     print(json.dumps(result, indent=2))
     if args.write:
-        name = 'waist.json' if args.export else 'waist-reopened.json'
-        with (WORK/name).open('x') as f:
+        name = "waist.json" if args.export else "waist-reopened.json"
+        with (WORK / name).open("x") as f:
             json.dump(result, f, indent=2)
-            f.write('\n')
+            f.write("\n")
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     main()
