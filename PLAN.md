@@ -38,6 +38,8 @@ Revisit all three previous cuts below when AI thresholds can be matched, one at 
 
 ## Delivery and quality
 
+[Public source, protected master](OWNER-DECISIONS.md#16-dec-2040--public-source-protected-master): batch even notes and briefs in a same-repository PR. Both `gemini-review` (automatic precheck for Markdown only) and `check` must pass before `pr-merge` squashes. No bypass, direct master update or fork merge. Keep game files, builds and evidence private; no Workshop publication.
+
 - **Build and test more, write less.** TEST shortcuts and fixtures first. Parallelize offline builds and checks. One short note per result, no more than one design review round, no paper cut unless clearly impossible. The runner restores saves but retains `Player_settings_*.bin` and `remotecache.vdf`; check subsequent warning, activation and restart separately and re-enable the intended mod when needed.
 
 - [Desktop diagnosis](OWNER-DECISIONS.md#evening-16-dec-2026--desktop-diagnosis-and-recovery): P workers inspect full-desktop frames and may retain those that explain a stall privately. Never click or type outside the foreground game. Only the runner’s `game-focus` may recover focus; require a fresh check afterwards. P11 showed the Activities overview. Fixture guards are available; in-game save discovery is unverified. After P11 cleanup and tool review, use the controlled TEST route, not another ordinary retry.

@@ -1,5 +1,7 @@
 # Owner decisions
 
+**Current Git policy:** [public source, protected master](#16-dec-2040--public-source-protected-master) supersedes older private-remote and direct-note instructions.
+
 **Project overview:** [plan](PLAN.md) and [architecture](ARCHITECTURE.md). **Current schedule:** [evening time budget](#evening-16-dec-2026--quality-and-time-budget) and [16 Dec afternoon rules](#afternoon-decisions--16-dec-2026--current-schedule-and-scope) supersede all earlier deadlines.
 
 - 2026-12-15: The owner states they have authorisation for modding use of The Great War: Western Front. Agents may
@@ -178,3 +180,7 @@ Every PR starts with `### Why` and one to three plain-English sentences about th
 
 - Enforce docs in `tools/check` during the single cleanup. Shared Lua exports (V2 core and other shared modules): LuaLS `missing-global-doc`, `missing-local-export-doc`, `incomplete-signature-doc` and checked `---@param`, `---@return`, `---@class` annotations as applicable. Public functions, methods and classes in `tools/twwf`: Ruff missing-docstring D1xx; a one-liner is fine. Internal helpers, tests and harnesses are exempt from documentation requirements by scope, never suppression comments. All ordinary lint still applies.
 - [Reviewer](REVIEW.md) flags absent one-line reasons for non-obvious workarounds, engine quirks, sandbox constraints and magic numbers (medium); history and code narration (low); comments contradicting code (high). Explain why, not what.
+
+## 16 Dec 20:40 · public source, protected master
+
+The owner made `TaliEsch/great-war-v2` public so GitHub can enforce **master gate**. No bypass for anyone: every change, including notes, requires a same-repository PR, successful `gemini-review` and `check` on its tip, and a squash merge. No direct master commits, pushes, force-pushes or deletion. Ignore all fork PRs and never merge one. Batch docs, handoffs and briefs on a branch; Markdown-only changes get deterministic precheck approval instead of a code review. No scheduled bulk pushes. This is not permission to publish on the Workshop or share builds, game content, credentials, personal data or private evidence.
