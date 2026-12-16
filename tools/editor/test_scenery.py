@@ -42,3 +42,37 @@ class Scenery(unittest.TestCase):
                 (copy/'field.cpd').hardlink_to(p/'field.cpd')
                 with self.assertRaisesRegex(ValueError, 'field.cpd'):
                     scenery.visual_files()
+
+    def test_colour_registration(self):
+        from verify import field
+        import numpy as np
+        image = scenery.harvest.paint()
+        self.assertEqual(image.size,(683,838))
+        rgb = np.asarray(image,dtype=int)
+        # Only the actual bed should read as blue. Use a one-pixel margin
+        # for interpolation around the two waterlines.
+        z = field.relief()
+        water = (rgb[:,:,2]-rgb[:,:,0]) > 18
+        self.assertFalse(water[z>60].any())
+        self.assertTrue(water[z<-100].all())
+        for y in [-5550,-14000]:
+            self.assertTrue(water[field.pixel(0,y)[::-1]])
+        for y in [-9220,400,8600]:
+            self.assertFalse(water[field.pixel(0,y)[::-1]])
+        preview = scenery.harvest.preview(image)
+        self.assertEqual(preview.size,(1024,1024))
+        self.assertEqual(preview.getextrema()[3],(255,255))
+
+    def test_colour_inputs_pinned(self):
+        with tempfile.TemporaryDirectory() as folder, patch.object(scenery,'PRIVATE',Path(folder).resolve()):
+            mask = os.umask(0o077)
+            try:
+                paths = scenery.paint_files(write=True)
+                self.assertEqual(paths,scenery.paint_files())
+                with self.assertRaises(FileExistsError):
+                    scenery.paint_files(write=True)
+                paths['Harvest.tga'].write_bytes(b'bad')
+                with self.assertRaisesRegex(ValueError,'changed paint'):
+                    scenery.paint_files()
+            finally:
+                os.umask(mask)

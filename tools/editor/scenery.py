@@ -4,6 +4,7 @@ from pathlib import Path
 
 from cross_bundle import inventory, PRIVATE, digest, require
 from crossing import create
+import harvest
 
 
 def prepare():
@@ -21,20 +22,38 @@ def prepare():
         create(work/path.name, blob)
 
 
-def visual_files():
+def paint_files(write=False):
+    os.umask(0o077)
+    folder = PRIVATE/'harvest'
+    require(folder.resolve() == folder, 'unsafe harvest path')
+    if write:
+        folder.mkdir()
+    require(folder.is_dir() and not folder.stat().st_mode & 0o077, 'unsafe harvest directory')
+    results = {}
+    for name, blob in harvest.outputs():
+        path = folder/name
+        if write:
+            create(path, blob)
+        require(path.resolve() == path and path.is_file() and path.stat().st_nlink == 1
+                and path.read_bytes() == blob, 'changed paint '+name)
+        results[name] = path
+    return results
+
+
+def visual_files(paint=None):
     files = inventory()
     work = PRIVATE/'visual'
     require(work.resolve() == work and not work.stat().st_mode & 0o077, 'unsafe scenery directory')
     for item in files:
         base = Path(item['source'])
-        if base.suffix == '.tga':
+        if base.suffix == '.tga' and not paint:
             continue
-        actual = work/base.name
+        actual = paint[base.name] if base.suffix == '.tga' else work/base.name
         require(actual.resolve() == actual and actual.is_file() and actual.stat().st_nlink == 1, base.name)
         blob = actual.read_bytes()
         sha = digest(blob)
-        if base.suffix == '.ted':
-            require(sha != item['sha256'] and len(blob) > item['bytes'], 'no new scenery')
+        if base.suffix in ('.ted', '.tga'):
+            require(blob and sha != item['sha256'], 'no new scenery')
         else:
             require(sha == item['sha256'], 'movement or gameplay list changed: '+base.name)
         item.update(source=str(actual), bytes=len(blob), sha256=sha)
@@ -47,7 +66,8 @@ def survey(saved, grid, shared, height):
                               compare, pixels, regions, movement, screen)
 
     os.umask(0o077)
-    files = visual_files()
+    paint = paint_files()
+    files = visual_files(paint)
     ted = next(f['sha256'] for f in files if f['target'].endswith('.ted'))
     evidence = {}
     for tag, recipe in [(saved,'dress'),(grid,'crosscheck'),(shared,'crossground'),(height,'crossheight')]:
@@ -56,6 +76,8 @@ def survey(saved, grid, shared, height):
         expected = ted if tag != saved else next(f['sha256'] for f in inventory() if f['target'].endswith('.ted'))
         require((run/'terrain.sha256').read_text().strip() == expected, 'wrong terrain')
         evidence[recipe] = run
+    require((evidence['dress']/'paint.sha256').read_text().strip() ==
+            digest(paint['Harvest.tga'].read_bytes()), 'wrong import')
     alignment(evidence['crosscheck']/'grid.png', TARGETS)
     original = field.encode(field.relief())
     compare(original, pixels(evidence['crossheight']/'out.png'))
@@ -71,5 +93,7 @@ if __name__ == '__main__':
     import sys
     if len(sys.argv) == 1:
         prepare()
+    elif sys.argv[1:] == ['paint']:
+        paint_files(write=True)
     else:
         survey(*sys.argv[1:])

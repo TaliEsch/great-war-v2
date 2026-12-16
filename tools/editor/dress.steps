@@ -1,0 +1,25 @@
+wait 12
+click 22 37
+wait 1
+click 83 83
+wait 2
+expect open Open
+type V2_BELLICOURT_00.ted
+key Return
+wait 10
+expect terrain V2_BELLICOURT_00.ted - <no server object file>
+click 855 61
+wait 6
+snap before
+dialog 87 684 Open
+expect colour Open
+type Z:\harvest\Harvest.tga
+key Return
+wait 8
+expect art V2_BELLICOURT_00.ted - <no server object file>
+click 22 37
+wait 1
+click 85 105
+wait 9
+expect saved V2_BELLICOURT_00.ted - <no server object file>
+end
