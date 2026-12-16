@@ -23,18 +23,15 @@ wait 9
 snap tree
 click 155 573
 wait 2
-snap marker
 move 250 588
 wheel 7 5
 wait 1
-snap nodes
 click 26 573
 wait 1
 click 45 589
 wait 1
 move 514 812
 wait 1
-snap list
 click 64 605
 wait 1
 click 155 605

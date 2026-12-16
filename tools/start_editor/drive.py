@@ -31,7 +31,7 @@ def do(*args):
 
 
 def snap(name):
-    ImageGrab.grab(xdisplay=':93').save(folder/(name+'.png'))
+    ImageGrab.grab(xdisplay=':93').save(folder/(name+'.png'), compress_level=1)
     with (folder/(name+'.txt')).open('w') as out:
         sp.run(['xwininfo', '-root', '-tree'], stdout=out, check=True)
 

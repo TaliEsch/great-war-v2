@@ -1,0 +1,144 @@
+tall
+wait 15
+click 22 37
+wait 1
+click 83 83
+wait 2
+expect open Open
+type V2_BELLICOURT_00.ted
+key Return
+wait 16
+expect terrain V2_BELLICOURT_00.ted - <no server object file>
+click 22 37
+wait 1
+click 111 156
+wait 2
+expect first Open
+type V2_BELLICOURT_00_CENTRAL_CTRL.sob
+key Return
+wait 12
+expect control V2_BELLICOURT_00.ted - V2_BELLICOURT_00_CENTRAL_CTRL.sob
+click 22 37
+wait 1
+click 111 245
+wait 3
+key Return
+wait 5
+expect empty V2_BELLICOURT_00.ted - <no server object file>
+click 22 37
+wait 1
+click 111 222
+wait 2
+expect blank Save As
+key Home shift+End
+type Z:\evidence\V2_BELLICOURT_00_StartObjects_ALLY_001
+key Return
+wait 9
+expect saved V2_BELLICOURT_00.ted - V2_BELLICOURT_00_StartObjects_ALLY_001.sob
+click 1236 62
+wait 9
+click 155 121
+wait 1
+type MARKER_PLAYER_START
+wait 1
+click 590 624
+click 928 1022
+wait 2
+place 1067 830
+wait 3
+place 1102 818
+wait 3
+click 138 589
+wait 1
+snap selected
+move 985 864
+key Delete
+wait 2
+snap removed
+click 148 605
+wait 1
+click 91 723
+key Home shift+End
+type -8620
+click 149 723
+key Home shift+End
+type -380
+click 305 723
+key Home shift+End
+type 0
+click 88 755
+wait 1
+snap moved
+click 232 849
+wait 1
+snap allegiance
+key Escape
+click 155 121
+wait 1
+key Home shift+End
+type STRUCTURE_FACTION1_HQ_00_SPAWN_OBJECT
+wait 1
+click 590 624
+click 928 1022
+wait 5
+place 1086 859
+wait 4
+snap sethq
+click 103 605
+wait 2
+snap flag
+click 91 723
+key Home shift+End
+type -8545
+click 149 723
+key Home shift+End
+type -305
+click 305 723
+key Home shift+End
+type 0
+click 88 755
+wait 1
+snap flagpos
+wait 4
+move 260 578
+wheel 6 5
+move 510 859
+wait 1
+snap tree
+click 45 605
+wait 1
+click 170 605
+wait 2
+wait 1
+snap child
+click 142 674
+key Home shift+End
+type PLAYER_COMMAND_TRENCH
+click 91 723
+key Home shift+End
+type -8620
+click 149 723
+key Home shift+End
+type -380
+click 305 723
+key Home shift+End
+type 0
+click 88 755
+wait 2
+click 211 755
+key Home shift+End
+type 90
+click 88 755
+wait 2
+snap hqfinal
+click 22 37
+wait 1
+click 111 222
+wait 2
+expect finish Save As
+key Home shift+End
+type Z:\evidence\final\V2_BELLICOURT_00_StartObjects_ALLY_001
+key Return
+wait 8
+expect finalsave V2_BELLICOURT_00.ted* - V2_BELLICOURT_00_StartObjects_ALLY_001.sob
+end
