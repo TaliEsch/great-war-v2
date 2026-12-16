@@ -40,6 +40,11 @@
 
 **Daily integrated build · verified-only owner checkpoint 22 Dec evening unless cancelled · no freeze or fixed final deadline.** Keep all eight and maps in scope as backlog, not simultaneous designs. A skirmish does not verify a campaign feature. Play-tests run in play-test workers via `../real-game-run` (AGENTS, owner 16 Dec). At risk: precise physical damage replay, permanent point control and the cross-battle state bridge. No full railway simulator or per-unit XP system forecast.
 
+## 16 Dec 17:56 UTC · Deep Front candidate
+
+- #38 `12edf4c` vs `725fce9`, proposed `156f891`: reviewed single shared packaging path, two literal tags and common read-only adapter. No stock copy, custom maps, mechanic store, outcome change or new campaign hook. 0.9 replaces the 0.8 Supply override. The scalar affects all fronts; the two bindings affect selected leaves only. Instance modification and visible text are unproven.
+- Lead `tools/check` and both full duplicate files `work/return-gate.OoY7VhIZ`: 11 tools folders, 194→195 files, 140 Python / 16,149→16,199 lines, zero duplicates both, 18→21 Lua, 66→67 shared tests, four smoke and four→five replays. Private preview replays the extracted adapter in the restricted environment with doubles, including contradictory reports. No campaign evidence. Next: P10 from tagged master only.
+
 ## 16 Dec 17:51 UTC · second slot reassigned
 
 - W35 #37 `b3e8d20` APPROVE, no findings, merged `43e0a2b`; W36 #36 merged `7db7154`. Both retired. No gameplay credit. W37 audits research units only. Deep Front remains first, same clocks.
