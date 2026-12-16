@@ -484,6 +484,7 @@ def verify_memory(files, *, receipt=False):
 
 
 TEST_SCRIPT = 'tools/lua/V2_TESTFinish.lua'
+TEST_STATE = 'tools/lua/V2_TESTState.lua'
 TEST_GUIDE = 'docs/tests/fast-return.md'
 TEST_ROOT = 'V2_TEST'
 
@@ -491,14 +492,18 @@ TEST_ROOT = 'V2_TEST'
 def finish_files(rev, *, winner, scale):
     """Compose the entire private TEST payload from pinned blobs, never from a daily ZIP."""
     require(winner in ('attacker','defender') and type(scale) is int and scale in (1,2))
-    src = snapshot(rev, ['mod/'+key for key in (*FRONT_INPUTS,META)] + [TEST_SCRIPT])
+    src = snapshot(rev, ['mod/'+key for key in (*FRONT_INPUTS,META)] + [TEST_SCRIPT,TEST_STATE])
     helper = src.pop(TEST_SCRIPT)
+    state = src.pop(TEST_STATE)
     files = {name[4:]:data for name,data in src.items()}
     player_only(files)
     links = ET.fromstring('<ModConfigs><ModConfig><AdditionalInstancesXMLFiles/></ModConfig></ModConfigs>')
     _register_front(links)
     files[CONFIG] = xml_bytes(links)
     _front_controls(files, fields=False)
+    files[LUA+'MapScripts/V2_TESTState.lua'] = state
+    for leaf in 'AB':
+        files[LUA+f'MapScripts/V2_Front{leaf}.lua'] += b"\nrequire('MapScripts.V2_TESTState')\n"
     files[LUA+'MapScripts/V2_FrontA.lua'] += f"\nrequire('MapScripts.V2_TESTFinish')('{winner}',{scale})\n".encode('ascii')
     files[LUA+'MapScripts/V2_TESTFinish.lua'] = helper
     meta = ET.fromstring(files[META])

@@ -115,13 +115,17 @@ class FinishTest(unittest.TestCase):
             for scale in (1,2):
                 files = package.finish_files('HEAD', winner=winner, scale=scale)
                 helper = package.LUA+'MapScripts/V2_TESTFinish.lua'
-                self.assertEqual(set(files), {*package.FRONT_INPUTS, META, package.CONFIG, helper, 'TheGreatWar_Mod.jpg'})
+                state = package.LUA+'MapScripts/V2_TESTState.lua'
+                self.assertEqual(set(files), {*package.FRONT_INPUTS, META, package.CONFIG, helper, state, 'TheGreatWar_Mod.jpg'})
+                self.assertEqual(files[state], Path(package.TEST_STATE).read_bytes())
                 self.assertEqual(files[helper], Path(package.TEST_SCRIPT).read_bytes())
                 self.assertEqual(ET.fromstring(files[META]).findtext('ModInfo/Name'), f'V2_TEST {winner} {scale}')
                 links = ET.fromstring(files[package.CONFIG]).find('ModConfig')
                 self.assertEqual([e.text for e in links.findall('*/Entry')],['V2_FrontAge.xml','V2_FrontLeaves.xml'])
                 for name in package.FRONT_INPUTS:
                     expected = (Path('mod')/name).read_bytes()
+                    if name.endswith(('FrontA.lua','FrontB.lua')):
+                        expected += b"\nrequire('MapScripts.V2_TESTState')\n"
                     if name.endswith('FrontA.lua'):
                         expected += f"\nrequire('MapScripts.V2_TESTFinish')('{winner}',{scale})\n".encode()
                     self.assertEqual(files[name],expected)
@@ -133,6 +137,7 @@ class FinishTest(unittest.TestCase):
 
     def test_no_leak_into_normal_builds(self):
         for key,value in [('V2_TEST/file',b''), ('MapScripts/v2_testFINISH.Lua',b''),
+                          ('ordinary.lua',Path(package.TEST_STATE).read_bytes()),
                           ('normal.xml','V2_TestFinish'.encode('utf-16')), ('ordinary.lua',b'PGServer.Kill_Object'),
                           ('valid.lua',b'Force_Team_Win'), ('valid.lua',b'Force_Team_Loss'),
                           ('valid.lua',b"require('KillHQ')"), ('valid.lua',b'Client_Set_Victory_Scale')]:
