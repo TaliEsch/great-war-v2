@@ -1,5 +1,7 @@
 # Owner decisions
 
+**Current schedule:** [16 Dec afternoon decisions](#afternoon-decisions--16-dec-2026--current-schedule-and-scope) supersede all earlier deadlines.
+
 - 2026-12-15: The owner states they have authorisation for modding use of The Great War: Western Front. Agents may
   read the game's own XML/Lua/data files for modding work (private, single-player). Still: nothing
   published, no multiplayer/anti-cheat, no game files committed to git.
@@ -59,3 +61,17 @@ Campaign experience includes the battles it generates. Keep all eight mechanics 
 
 - The owner chose **integer rescaling**, not a choice still open to review. Use one common factor for base RP income and **every** technology's `UnlockPointCost`, starting RP, one-off and recurring event/technology RP awards (including `BonusResearchPoints` and `GainResearchPoints`), other point amounts and AI research thresholds. Preserve stock research timing without labs for both human and AI. Keep zero costs zero, percentages unchanged and existing unlocks intact.
 - Begin measurement around **×4**; the lead chooses the final factor from measured results. Each eligible lab adds **+1 in the new units**, not +1 old RP. Evaluate caps, exposure and costs alongside this; neither fractional production nor an unscaled +1 is a fallback. If scale parity cannot be shown, hold labs. The Supply charge is a separate design question, not automatically approved. Priority and verification requirements above stand.
+
+## Afternoon decisions · 16 Dec 2026 · current schedule and scope
+
+Recorded by the lead at the owner's request. These decisions supersede conflicting dates, plans, worker prompts and earlier notes above. They do not expand runtime permissions.
+
+- **No final deadline.** The 29 Dec feature freeze, 30–31 Dec integration-only window and 1 Jan 2027 deadline no longer bind. Keep the integrated daily build. The **22 Dec evening owner trial** remains a progress checkpoint, not a release deadline; the owner may cancel it.
+- **Persistence between battles is the headline and first priority.** P2, then the already authorized P7 depot test, come first. After those, choose the next two candidates by expected value, subject to the [binding two-mechanic and two-day limits](docs/SANITY.md). No new mechanic starts design until an active one is verified in-game or cut. Reach a real test within two days of starting implementation or shrink to a testable slice or cut. The verified mechanic count must grow at least every two days; Claude flags any stall to the owner.
+- **One Supply and research economy.** Explore all five candidates below and balance the retained combination, not five independent additions. A cut is a good outcome when warranted; record a one-line reason for each. These are options to evaluate, not five concurrent designs or promises to ship.
+  1. Regional Supply Depot I: test 0.7 fairly, including debit, delay and delivery in one region.
+  2. Larger Supply orders: 0.8 has one verified transaction. Compare against stock; decide if the larger order belongs alongside the depot or should be replaced.
+  3. Buildable, costly, vulnerable labs: keep the [chosen common RP scale](#later-16-dec--binding-choice-rescale-research-option-1), initially around ×4. Each lab contributes +1 new unit; preserve stock pace without labs and stay close to stock with them.
+  4. A Supply cost for unlocking technologies that competes with attacks, without locking the player out of operations.
+  5. Frontline upkeep for held land to represent stretched supply lines and slow snowballing. Evaluate Claude's suggestions: small charges on exposed or remote regions, not quiet rear areas; consider `FactionSupplyLineRegionsMap`, local depot relief and a visible pre-attack estimate. Capture should remain rewarding. These are review options, not fixed formulas.
+- **Balance is mandatory.** Check `TGWStrategicAI` Supply handling first. Apply the same rules to the AI and player. Test purchases, supply lines and depot benefits against the 100-Supply attack fee, upkeep and research together. Reject campaign stalls, runaway research or one-sided rules. No promotion on a single transaction alone.
