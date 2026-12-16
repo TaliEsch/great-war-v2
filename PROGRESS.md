@@ -23,6 +23,11 @@
 
 **Trial 22 Dec 2026 evening · freeze 29 Dec evening · integration, play tests, fixes and guide 30–31 Dec · final 1 Jan 2027.** Keep all eight and the maps in scope. Both handoffs exclude unverified features. A skirmish does not verify a campaign feature. No private-copy retries or direct owner access. Use only an operator permitted by the current binding instructions. At risk: precise physical damage replay, permanent point control and the cross-battle state bridge. No full railway simulator or per-unit XP system forecast.
 
+## 16 Dec 09:12 UTC · Belleau Waist · requested 20-minute play check — NOT RUN
+
+- Target: tagged `work/daily-c1rnxrc7/V2-daily-331ec90f99d5.zip`, enable V2, enter skirmish and capture the bonus objective changing in play. **Launch gate not met, not a gameplay failure.** No process started, no exit code, no screenshot, no desktop input. Objective unverified.
+- Exact stop: `real-game-run:21` invokes `editor-lock --game`, whose lines 10 and 12 run `twwf-userdata-guard.sh snapshot` and `restore` on personal save data. This session cannot touch those saves, even temporarily. The issue is access, not backup reliability. Independent evidence still needed: active V2, selected Waist, live battle and before/after objective counter from the same run.
+
 ## 16 Dec 09:10 UTC · thermal re-review and worker retirement
 
 - #10 approved, CI confirmed by `pr-merge`, squashed as `ee00733`. W34 notified. W25 approved for one synthetic 1916 dilemma with a later stockpile condition, not a choice-index inference. Belleau remains first live priority; requested isolated test identity or redacted play evidence. No game verification claimed.
