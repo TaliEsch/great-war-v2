@@ -1,6 +1,6 @@
 # V2 feature ledger · 16 December 2026 · day 2
 
-**0 game-verified. Master 0.6 `v2-day2` built, tagged and file-installed privately; not launched.** Uninitialized prefix, activation unknown. [Build record](#16-dec-0757-utc--master-daily-06). [Binding rules](docs/SANITY.md) · [campaign hooks and ranking](docs/designs/campaign-v2.md). First target: load Belleau Waist, play into the battle and see a point change the objective count. The solo ZIP, editor views and Lua traces are **not** proof. **Launch pending:** private attempts stopped. Real-game staging authorized; personal saves are still visible to the wrapper (below). Offline Steam, Cloud off, protected staging and owner data isolation required. No direct owner access. Stop on Steam/auth errors. Calibration: **0 real battles**, balance unverified.
+**0 game-verified. Master 0.6 `v2-day2` built, tagged and file-installed privately; awaiting operator evidence.** Scratch prefix uninitialized; activation unknown. [Build record](#16-dec-0757-utc--master-daily-06). [Binding rules](docs/SANITY.md) · [campaign hooks and ranking](docs/designs/campaign-v2.md). First target: load Belleau Waist, play into the battle and see a point change the objective count. The solo ZIP, editor views and Lua traces are **not** proof. **Claude is the operator:** private attempts stopped. Real-game staging authorized; personal saves are still visible to the wrapper (below). Offline Steam, Cloud off, protected staging and owner data isolation required. No direct owner access. Stop on Steam/auth errors. Calibration: **0 real battles**, balance unverified.
 
 | Feature | Idea / priority | Built | In-game verified | In today's build |
 |---|---|---|---|---|
@@ -22,6 +22,10 @@
 | Champagne AI | Deferred | No active change | No | No |
 
 **Trial 22 Dec 2026 evening · freeze 29 Dec evening · integration, play tests, fixes and guide 30–31 Dec · final 1 Jan 2027.** Keep all eight and the maps in scope. Both handoffs exclude unverified features. A skirmish does not verify a campaign feature. No private-copy retries or direct owner access. Use only an operator permitted by the current binding instructions. At risk: precise physical damage replay, permanent point control and the cross-battle state bridge. No full railway simulator or per-unit XP system forecast.
+
+## 16 Dec 09:37 UTC · revised W25 slice · pre-merge
+
+- #12 `0df31cd` over `0ee36cf` (tree `784267e`): reviewed all three fixes, including unmodified input state on acceptance, invalid early dates, fresh relief-only Will and comparison at admission. CI now exercises the crisis replay. No live admission, payments or registration. `tools/check` comparison unchanged from first review (191→192 files, 12→14 Lua, 11 folders, 140 Python / 15,485 lines, zero detected duplicates). Independent private replay reproduced six of ten price pairs with different follow-ups; eight stock snapshots, all synthetic. Evidence `work/recheck12.yWJkMx/{base,combined,private-replay}`. Await exact-tip review and CI.
 
 ## 16 Dec 09:30 UTC · W25 first dilemma · pre-merge review
 
