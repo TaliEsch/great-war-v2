@@ -12,25 +12,27 @@
 - **Cut · Depot delay** (`40a6500`, 16 Dec 11:25; tested 14:53). [P7 H05b–H07b, H09c–d](docs/tests/preparation.md#p7--amiens-one-order): the first level and 400 pipeline appeared immediately for 400 Gold and were unchanged in June. No verified delay. Does not increase the count.
 - **Queue, not active:** [Fair difficulty and better decisions](OWNER-DECISIONS.md#evening-16-dec-2026--fair-difficulty-and-better-ai) join Supply-priced unlocks behind the two current slots. Within AI: [one dedicated research worker first](docs/research/ai-opponent.md#research-worker--only-at-ai-admission), then matched experiments with ongoing research, then fair difficulty. No setting changes now. See [expected value and parked work](PLAN.md). Admit only after verification or an explicit cut. W30 and other prototypes parked. Preserve evidence; report missed gates, not retrospective passes.
 
-**Current daily 0.8 `v2-day2.2`**: both skirmishes plus a larger Supply order. Built from master `3672629`; lead verified [P5](workers/P5.md) Loaded, Allied May 1916 Soldier and settlement. Owner reopened the separate tagged 0.7 depot test after P2. P3 and P4 never reached campaign; [P7](workers/P7.md) ordered once in Amiens, no visible delay (H05b–H07b, H09c). Closed and removed.
+**Current daily 0.9 `v2-day2.3`** · `eef80779b0f5`: two skirmishes plus [Deep Front selector probe](docs/tests/deep-front.md). [P10](workers/P10.md) is the play check. No Supply or receipt changes included.
+
+**Earlier daily 0.8 `v2-day2.2`**: both skirmishes plus a larger Supply order. Built from master `3672629`; lead verified [P5](workers/P5.md) Loaded, Allied May 1916 Soldier and settlement. Owner reopened the separate tagged 0.7 depot test after P2. P3 and P4 never reached campaign; [P7](workers/P7.md) ordered once in Amiens, no visible delay (H05b–H07b, H09c). Closed and removed.
 
 **Play-testing (owner, 16 Dec 10:15):** agents run the game themselves in play-test workers via `../real-game-run` (see AGENTS). Older entries about operators, isolation or profile access are superseded.
 
 | Feature | Idea / priority | Built | In-game verified | In today's build |
 |---|---|---|---|---|
-| Deep Front: sliding battlefield, trenches and ground | MUST | Partial on master: Verdun observer + [optional diagnostic dialog](docs/OBSERVER.md), no live effect | No | No |
+| Deep Front: sliding battlefield, trenches and ground | MUST | Two dated leaves, independent tactical readout; no sliding terrain | No | Probe only, 0.9 |
 | Campaign battle variety: raids, holds, breakthroughs, sieges | MUST | [Offline hold](docs/tests/orders.md) on master; [Stage 8: parked](docs/egm/goldfish/orders/draft8_zoom_out.report.md), no campaign binding | No | No |
 | Home-front choices and delayed consequences | MUST | Partial: [1916 ballot → relief](docs/designs/crises.md), offline rule only; no delivery | No | No |
 | Multi-turn offensive preparation | MUST | Partial: [Verdun commitment](docs/designs/preparation.md) offline; 0.7 delay cut after P7 | No | No |
 | Seasons and mud | SHOULD | No V2 change | No | No |
 | [Better AI and fair difficulty](docs/research/ai-opponent.md) | SHOULD · queued | Evidence and owner sequence recorded; no V2 change | No | No |
 | Rail logistics | SHOULD | No rail rules | No | No |
-| Supply order size | Logistics pilot | [1,000 Gold per order](docs/designs/preparation.md#supply-orders--08-pilot), not rail or a delivery delay | **Yes**, [P5 F04b–F07b](docs/tests/preparation.md#p5--one-order-settled): −1,000 Gold, +400 Supply, (5) → (4) | Yes, 0.8 |
+| Supply order size | Logistics pilot | [1,000 Gold per order](docs/designs/preparation.md#supply-orders--08-pilot), not rail or a delivery delay | **Yes**, [P5 F04b–F07b](docs/tests/preparation.md#p5--one-order-settled): −1,000 Gold, +400 Supply, (5) → (4) | No, 0.8 only |
 | [Research labs and unlock economy](docs/designs/research.md) | Queued; integer scale chosen, factor pending | Parked proposal | No | No |
 | Frontline upkeep | [Cut: quote and settlement missing](docs/designs/upkeep.md); see [shared economy](docs/designs/campaign-v2.md#one-campaign-economy) | No | No | No |
 | Lessons and doctrine | COULD | No | No | No |
-| Belleau Waist | First play check | Skirmish; paint only, no forest effects | **Yes**, setup, movement and AI capture [A02–17](docs/tests/day2-results.md) | Yes, 0.8 |
-| Bellicourt | Second play check | Ordinary skirmish; M7 untested | **Yes**, [C05c–C10](docs/tests/day2-results.md#p1--1024-utc--field-pass-y-interrupted) movement and AI capture; Y transit unknown | Yes, 0.8 |
+| Belleau Waist | First play check | Skirmish; paint only, no forest effects | **Yes**, setup, movement and AI capture [A02–17](docs/tests/day2-results.md) | Yes, 0.9 |
+| Bellicourt | Second play check | Ordinary skirmish; M7 untested | **Yes**, [C05c–C10](docs/tests/day2-results.md#p1--1024-utc--field-pass-y-interrupted) movement and AI capture; Y transit unknown | Yes, 0.9 |
 | Bourlon | Third play check | Partial: sparse editor field, no working woods | No | No |
 | New maps in campaign | MUST | No front bindings yet | No | No |
 | Foothold, line inspection and HUD | Skirmish controls | Two stock-map prototypes, Lua only | No | No |
@@ -75,6 +77,10 @@
 
 - Slot 1 stays persistence; slot 2 remains frontline upkeep feasibility, no activation. No new credit or reset. P9 supplies the manual route (Verdun → Thionville), not evidence of a revisit. Start with **two variants of that one field**, fresh campaign and same side. Park the unregistered rebuilding cost. Leave the threshold observer out of this test.
 - `GameConstants.xml:2863–2901` names a native selector upstream of tactical Lua: front age + prior count × multiplier → date bucket → alternate instance. `Instances.xml:13148–13238,14294–14300` supplies two physically distinct terrain references with one control layout. Verify actual selection before assuming translation of geometry, victory direction, ownership or AI adaptation.
+
+## 16 Dec 18:08 UTC · Deep Front test daily
+
+- #38 `aef5602` APPROVE, all four findings resolved. Built and staged exact master `eef80779b0f5`, tag `v2-day2.3`, via `python3 -B -m tools.daily --install`. Private `work/daily-el_jw_c7/V2-daily-eef80779b0f5.zip` SHA-256 `2bdc0bd270bb3d57dd656d51f77231042daa9e5065375e29a262e0062da60744`. Scratch `work/private/daily-10ned4l3` is not a launch. No selector verdict before two matched deployments. No terrain or AI claims.
 
 ## Roadmap · order, not deadlines
 
