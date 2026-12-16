@@ -59,6 +59,7 @@
 
 - #41 `b0f539c`: report only. [L06d](docs/tests/deep-front.md#p10--daily-09) clearly shows A/32/0/17, `_1916`, 29:51. Reviewed phases: 34 inputs with preceding captures, 48 retained frame pairs. The worker discarded L08d and stopped despite [no focus transition in the marker record](docs/tests/startup.md#p10--a-missing-marker-is-not-permission-to-act). Runner out at 18:40:02 after time limit and removal. P11 still needs a clear window. No return verdict or credit.
 - Lead `tools/check` on `c4064c1` vs `f55f690`, `work/return-gate.kUzTM3l7`: both 11 folders / 195 files, 140 Python / 16,199 lines, full duplicate reports zero, 21 Lua, 67 shared and four smoke tests, five replays. No tool or runtime changes.
+- [P10 report](workers/P10-report.md) #41 exact `b0f539c` APPROVE, no findings. Squashed `80cb48c`, checkout retired.
 
 ## 16 Dec 18:25 UTC · Deep Front pair interrupted
 
