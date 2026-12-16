@@ -150,7 +150,7 @@ local function fixture(source,load,field,seat,alliedNorth,seed,control,omit,repl
     local countTrace,clockTrace={},{}
     local scores={[seat]=100,[enemy]=100}
     local api={
-        Get_Instance_Name=function() return control and dated or field end,
+        Get_Instance_Name=function() return probe and probe.current or control and dated or field end,
         Set_Forwards_Barks=assert, Set_Game_Victory_Mode_None=noop,
         Register_Global_Signal=function(key,fn)
             assert(not signals[key]); signals[key]=fn; return true
@@ -256,6 +256,9 @@ local function fixture(source,load,field,seat,alliedNorth,seed,control,omit,repl
         local data=file:read('*a'); file:close()
         reads[#reads+1]=name
         return data
+    end
+    if probe and probe.sequence then
+        return assert(loadfile("tools/lua/switch_fields.lua"))()(host,modules,provide,reads,signals,advance,probe)
     end
     local vm=provide('Utils.Sandbox').Sandbox:new()
     local ok,msg=vm:run_file(start and start.map or job==stock and files[stock] or prefix..job..'.lua')
@@ -429,6 +432,13 @@ return function(source,load,observer)
     end
     if CROSSING_TEMPLATES then assert(loadfile('tools/lua/crossings.lua'))()(fixture,source,load,seeds,observer) end
     if SOLO_FIELD then assert(CROSSING_TEMPLATES); return end
+    if CROSSING_TEMPLATES and not FIELD_COORDS then
+        local a,b,c="V2_BELLEAU","V2_CAMBRAI",FIELD_STEM
+        for _,sequence in ipairs({{a,b,c,a},{c,b,a,c},{a,c,b,a},{b,c,a,b}}) do
+            fixture(source,load,a,1,false,1,false,nil,nil,{sequence=sequence})
+        end
+        print("Three-card selection: four shared-library runs, 16 fresh sandboxes, no timers dispatched")
+    end
     assert(loadfile('tools/lua/starts.lua'))()(fixture,source,load,seeds,observer)
     assert(loadfile('tools/lua/layouts.lua'))()(fixture,source,load,observer,seeds)
     local total,unresolved=0,0

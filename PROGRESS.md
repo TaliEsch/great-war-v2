@@ -322,3 +322,7 @@ Owner trial target 21 December evening; deadline 22 December 2026. **Game-verifi
 ### 05:07 GMT · one folder for the later integration trial
 
 * [0.5 internal rehearsal](docs/tests/bellicourt-layers.md#lead--16-dec-0507-gmt--one-folder-private-rehearsal) reproduced twice: the two stock assignments and the ordinary Bellicourt field in a single mod. Pinned to the earlier controls. No game launch; not a replacement for either first test, not the weekly build. Continue to withhold the woods pending final editor handoffs and review.
+
+### 05:13 GMT · card changes
+
+* [Sixteen fresh script environments](docs/tests/bellicourt-layers.md#lead--16-dec-0513-gmt--switching-between-cards) shared the required-file cache across 0.5 card changes without carrying assignment bindings to ordinary Bellicourt. No real menu, timer teardown or placement observed. First tests remain the single-purpose controls after clearance. Awaiting completed editor exports; no game launch.
