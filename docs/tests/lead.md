@@ -213,3 +213,7 @@ See `FAR_20x22_MAP_03.lua`:52–53,94–132,201–269,439,2098–2151,2425–247
 ## 23:58 GMT · Bourlon reproduction
 
 W12 merged `ae430de`. [Documented commands](bourlon.md#repeat) in one sequential claim, private `tools/bourlon/.private/{field,contact}` on this checkout, umask 077: seven fixtures, build, both interaction grids, SHA-256 verification, 5.30 s / 130,468 KiB peak. Same 134-file manifest digest and both independent contact hashes. Western bypasses **1.459/1.398** in sealed; X relief 5832 → 9363 after handover on the 40 grid. Keep only as W14's control, no editor or game. A reaction to a cut alone is not proof of ordinary dominance; check the mirror cut, ordinary circumstances and the interaction ambiguity separately.
+
+### 16 Dec 00:03 GMT · historical setup review
+
+Merged W13 `5a1be1e`. Repeated [its suite](bellicourt-start.md#repeat-from-a-physical-clean-checkout) in 0.259 s with independent minimal reference copies, 7 methods including 26 Lua cases. The disabled default still selects the wrong command for Allied AI; late changes split manager state. A synthetic fresh synchronous slot is *not* an engine hook. Also check the actual environment player set before treating a two-seat validator as live-compatible (contrast skirmish `Misc.GetPlayers` with W13's id loop). Keep the historical card out. W15 has a private copy of the W5 eight for separate editor exports; neither new start files nor an initialization solution yet.

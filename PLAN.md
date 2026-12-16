@@ -25,7 +25,7 @@
 23. [x] Review W11 and remove the retired duty from `mod/`. No substitute on Bellicourt. [Decision](docs/tests/lead.md#2300-gmt--retire-both-bellicourt-duties).
 24. [x] Claude dispatch [W12](workers/W12.md) original Bourlon four-point field. No real launches; W9, W10, W12 deliver separate branches. Lead continues F1 measurement, offline tests and private assembly.
 25. [x] F1b offline bounds; no legal join implied. W10 merged, only quarantined overlay eligible for lead preflight. W12 running.
-26. [ ] Claude dispatch [W13](workers/W13.md) field-specific historical starts and Allied setup. No launch. Lead retains packaging, guide, Lua integration and final checks.
+26. [x] Claude dispatch [W13](workers/W13.md) field-specific historical starts and Allied setup. No launch. Lead retains packaging, guide, Lua integration and final checks.
 27. [x] D1/D2 paired start from `Main` in the extracted preview, including both template decisions and refusal control. Not native placement or a resolution of #4.
 28. [x] F1b [grid and endpoint checks](docs/tests/douaumont-fit.md#f1b--centre-alignment-and-the-one-change-rule--15-dec-2326-gmt). Any further claim needs an authorised placement comparison; no change to #16 or #4.
 29. [x] D5: [raw display contract](docs/designs/belleau.md#d5-follow-up--visible-count-and-clock-15-dec-2331-gmt), stock paired RPC checks and official skirmish registration preflight. No menu claim.
@@ -35,3 +35,6 @@
 33. [x] Stock Belgian linked vs split comparison: verify the real Lua choice of layout, handoff, player and AI table differences, both dated paths and seats before planning any UI or rules. Do not add a campaign edge.
 34. [x] Isolate D1 retention from merely reaching a point. Compare committing after a visible change against pressure on the other side, with fixed spending, score the *same histories* for any gain, hold, D2 and end majority. Look for robust reversals, not a higher completion rate. No live or AI change.
 35. [ ] [W14](workers/W14.md): challenge Bourlon route dominance and interaction dependence before editor adoption. Keep the original inputs as controls.
+36. [ ] Lead: preflight original-field starts against the official sample, both stock handoffs and the fallback on an unknown map name. No foreign templates or active registration.
+37. [x] W13 merged. Reproduce Allied setup problem before dispatching exports. W10 stays inactive.
+38. [ ] [W15](workers/W15.md) historical editor exports on an authenticated duplicate. Lead: investigate deterministic, instance-local AI initialization, not tactics or a delayed send.

@@ -2,6 +2,14 @@
 
 Owner trial target 21 December evening; deadline 22 December 2026. **Game-verified features: 0.** No playable build claimed. Record private evidence paths and both sides' results before counting a map. Time-box an obstruction to about two hours, then switch work and record a return path.
 
+## 21 December delivery forecast · 16 Dec, day 2 of 7
+
+* **Ready to hand over offline now:** [one private preview](docs/tests/lead.md#2345-gmt--current-private-preview-with-settlement-warning) (`work/preview-fj83kx5_/V2-offline-9aef61870bbb.zip`), [install, removal, features and limitations](INSTALL.md). Two PvE cards on **stock** French Woods and French Farms, optional 60-second foothold / three-minute line inspection, English progress HUD. No score change. Lua, packaging and synthetic comparisons only. **No game-tested content shippable today.**
+* **Minimum trial target, conditional:** those two cards and HUD. Need clearance for isolated stock calibration and a private smoke before claiming load, visibility, two-seat setup or script reliability. [Steam Cloud stop](docs/tests/lead.md#2206-gmt--gamescope-opens-stop-at-steam-cloud) still applies. D1's minute has not distinguished choices from any gain, D2 can saturate, and the stock 41% gap can stall settlement. Without further evidence these stay labelled experiments, not balance improvements.
+* **At risk, not in preview:** Belleau Waist (W9 editor; field-specific starts, exits and paired balance still needed); Cambrai/Bourlon (W14 must break route dominance before editor work); Bellicourt plain map (W5 layers exist; W15 starts needed, W13 confirms default Allied AI chooses the wrong HQ, no safe initialization yet). No claim that the disabled developer cards are restored. Both St Quentin duties are retired.
+* **Outside the minimum:** Douaumont surface study still needs legal placement and separate field approval. Champagne AI needs a measured stock opportunity. Neither goes in by default; no fortress interiors, campaign overhaul or multiplayer. [Scope and limits](docs/04-dev-plans.md).
+* **Cut line:** 16–18 Dec prioritize deployment and a first eligible new field. 19–20 Dec compare both seats and decide inclusions; 21 Dec reassemble from a pinned revision, repeat extracted checks and record exact smoke status. If access never clears, deliver the offline archive and evidence only, not a playable sign-off. No publication or changes to the owner's install.
+
 ## 2026-12-15
 
 * **Done:** approved battle-first [strategy](docs/designs/strategy.md); [developer plan audit](docs/04-dev-plans.md) maps three disabled historical cards, a specific AI experiment and a progress-display idea against what actually shipped. No mod features tested yet.
@@ -156,3 +164,7 @@ Owner trial target 21 December evening; deadline 22 December 2026. **Game-verifi
 ### 00:01 GMT · D1 decision after contact
 
 * [Paired response comparison](docs/tests/paired-objectives.md#after-the-first-gain--16-dec-0001-gmt): the minute never clearly reverses an opening preference for a simple gain. After capture, 1,930 eligible base cases, no stable pair across sensitivities. End majority does change the response. No promotion or timer tuning; need real approach / recapture evidence. Next: official sample deployment vs new-map requirements, without launching anything. Cloud gate unchanged.
+
+### 00:05 GMT · Bellicourt starts
+
+* W13 merged and [reproduced](docs/tests/lead.md#16-dec-0003-gmt--historical-setup-review). Two missing start exports assigned to [W15](workers/W15.md), independently of the unresolved Allied AI handoff. No timed sends, card or campaign changes. See forecast above.
