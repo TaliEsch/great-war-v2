@@ -52,7 +52,7 @@ class MergeTest(unittest.TestCase):
                 stage(root, sample('B'))
 
 
-class SupplyTest(unittest.TestCase):
+class FrontTest(unittest.TestCase):
     def setUp(self):
         self.sources = [sample(key) for key in ('A','B')]
         for kit in self.sources:
@@ -60,46 +60,52 @@ class SupplyTest(unittest.TestCase):
             kit[META] = kit[META].replace(b'<Description/>',b'<Description/><ModTypeText>field</ModTypeText>')
             kit[package.CONFIG] = (b'<ModConfigs><ModConfig><AdditionalInstancesXMLFiles>'
                                    b'<Entry>V2_Fields.xml</Entry></AdditionalInstancesXMLFiles></ModConfig></ModConfigs>')
-        self.files = package.supply_daily('HEAD',*self.sources,b'daily','Test')
+        self.files = package.front_daily('HEAD',*self.sources,b'daily','Test')
 
     def test_no_collision_or_ragged_text(self):
         first,second = self.sources
-        for path in (package.SUPPLY,package.SUPPLY.lower()):
+        for path in (*package.FRONT_INPUTS, *map(str.lower,package.FRONT_INPUTS)):
             with self.subTest(path=path), self.assertRaises(ValueError):
-                package.supply_daily('HEAD',first | {path:b'other'},second,b'daily','Test')
+                package.front_daily('HEAD',first | {path:b'other'},second,b'daily','Test')
         for kit in self.sources:
             kit[CSV] = package.encode_rows([row[:2] for row in rows(kit)])
         with self.assertRaises(ValueError):
-            package.supply_daily('HEAD',first,second,b'daily','Test')
+            package.front_daily('HEAD',first,second,b'daily','Test')
 
     def test_missing_registration_or_constant(self):
-        for missing in (package.CONFIG,package.SUPPLY):
+        for missing in (package.CONFIG,*package.FRONT_INPUTS):
             files = self.files.copy()
             del files[missing]
             with self.subTest(missing=missing), self.assertRaises(ValueError):
-                package.verify_supply(files,*self.sources)
+                package.verify_front(files,*self.sources,'HEAD')
 
-    def test_single_purchase_only(self):
-        package.verify_supply(self.files,*self.sources)
-        self.assertEqual(set(self.files)-set(self.sources[0])-set(self.sources[1]),{'Data/XML/V2_Supply.xml'})
+    def test_one_scalar_and_two_script_bindings(self):
+        package.verify_front(self.files,*self.sources,'HEAD')
+        self.assertEqual(set(self.files)-set(self.sources[0])-set(self.sources[1]),set(package.FRONT_INPUTS))
         self.assertEqual(rows(self.files),rows(self.sources[0])+rows(self.sources[1])[1:])
-        self.assertIn(b'<StrategicPurchaseSupplyCostResources>1000</StrategicPurchaseSupplyCostResources>',
-                      self.files[package.SUPPLY])
-        for key,before,after in ((package.SUPPLY,b'1000',b'500'),
-                                 (package.SUPPLY,b'PurchaseSupply',b'PurchaseNationalWill'),
-                                 (package.SUPPLY,b'</GameConstantsClass>',b'<Extra/></GameConstantsClass>'),
-                                 (package.CONFIG,b'V2_Supply.xml',b'V2_Depot.xml'),
-                                 (package.CONFIG,b'GameConstantsXMLFiles',b'GameObjectXMLFiles'),
-                                 (META,b'GENERAL',b'SKIRMISH'), (META,b'>8<',b'>7<')):
+        self.assertNotIn(package.SUPPLY,self.files)
+        for key,before,after in ((package.FRONT_AGE,b'40',b'11'),
+                                 (package.FRONT_AGE,b'BattleAgeBattleCountMultiplier',b'StrategicPurchaseSupplyCostResources'),
+                                 (package.FRONT_LEAVES,b'_1918',b'_1916'),
+                                 (package.FRONT_LEAVES,b'FrontB',b'FrontA'),
+                                 (package.FRONT_LEAVES,b'Modify',b'Variant'),
+                                 (package.CONFIG,b'V2_FrontAge.xml',b'V2_Supply.xml'),
+                                 (package.CONFIG,b'V2_FrontLeaves.xml',b'V2_Fields.xml'),
+                                 (META,b'GENERAL',b'SKIRMISH'), (META,b'>9<',b'>7<')):
             tampered = self.files[key].replace(before,after)
             with self.subTest(key=key,before=before), self.assertRaises(ValueError):
-                package.verify_supply(self.files | {key:tampered},*self.sources)
+                package.verify_front(self.files | {key:tampered},*self.sources,'HEAD')
+
+    def test_no_swapped_or_missing_witness(self):
+        for key in package.FRONT_INPUTS:
+            with self.subTest(key=key), self.assertRaises(ValueError):
+                package.verify_front(self.files | {key:b'<empty/>'},*self.sources,'HEAD')
 
     def test_preserves_pinned_field_files_and_rejects_additions(self):
         for diff in ({'A':b'new'}, {CSV:self.sources[0][CSV]}, {'Data/XML/extra.xml':b''},
                      {FIELDS:self.sources[1][FIELDS]}):
             with self.assertRaises(ValueError):
-                package.verify_supply(self.files | diff,*self.sources)
+                package.verify_front(self.files | diff,*self.sources,'HEAD')
 
 
 class ScratchArchive(unittest.TestCase):

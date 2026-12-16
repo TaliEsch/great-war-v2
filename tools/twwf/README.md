@@ -8,7 +8,8 @@
 - `screen.py` measures masks and alignment; `python3 -B -m tools.twwf.screen --root DIR baseline/view candidate/view` compares the second view with the first.
 - `sim.probe(model, case, radius)` scores paired routes for a `Scenario`; the model supplies the solver.
 - `package.archive_check(files, out, basename, validate)` seals a private ZIP and returns a relative path and digest.
-- `package.supply_daily(rev,first,second,tile,description)` sets one order size; `verify_supply` checks that delta.
+- `package.front_daily(rev,first,second,tile,description)` adds one battle-age scalar and two tactical bindings.
+  `verify_front(files,first,second,rev)` checks the registrations, exact probe blobs and preserved pair.
 - `package.memory_observer(rev,tile,receipt=False)` uses a fixed file list; `verify_memory` checks the full campaign registrations.
   `python3 -B -m tools.observer --receipt` opts into one diagnostic dialog, never region writes.
 - `package.rebuild_fragment(rev)` returns offline XML roots by registration kind. Never installed.

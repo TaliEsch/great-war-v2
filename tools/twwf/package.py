@@ -238,39 +238,54 @@ SUPPLY = 'Data/XML/V2_Supply.xml'
 GENERAL = 'TEXT_MOD_MANAGER_MOD_TYPE_GENERAL'
 
 
-def supply_daily(rev, first, second, tile, description):
-    """Add one strategic purchase constant to the pinned pair. No object or text overrides."""
-    files = compose(first, second, tile, description, '8')
-    require(SUPPLY.casefold() not in {name.casefold() for name in files})
-    files[SUPPLY] = snapshot(rev, ['mod/'+SUPPLY])['mod/'+SUPPLY]
+LUA = 'Data/luaversions/current/lua/'
+FRONT_AGE = 'Data/XML/V2_FrontAge.xml'
+FRONT_LEAVES = 'Data/XML/V2_FrontLeaves.xml'
+FRONT_FAMILY = 'FAR_20x25_MAP_02_000_ALLIED'
+FRONT_TAGS = {'1916':'A', '1918':'B'}
+FRONT_INPUTS = (FRONT_AGE, FRONT_LEAVES, *(LUA+'MapScripts/V2_Front'+suffix+'.lua' for suffix in ('','A','B')))
+
+
+def front_daily(rev, first, second, tile, description):
+    """Change only battle age and instrument two leaves of one tactical family."""
+    files = compose(first, second, tile, description, '9')
+    require(set(map(str.casefold, FRONT_INPUTS)).isdisjoint(map(str.casefold, files)))
+    extra = snapshot(rev, ['mod/'+key for key in FRONT_INPUTS])
+    files.update({key:extra['mod/'+key] for key in FRONT_INPUTS})
     links = ET.fromstring(files[CONFIG])
     group = ET.Element('AdditionalGameConstantsXMLFiles')
-    ET.SubElement(group,'Entry').text = Path(SUPPLY).name
+    ET.SubElement(group,'Entry').text = Path(FRONT_AGE).name
     links.find('ModConfig').insert(0,group)
+    ET.SubElement(links.find('ModConfig/AdditionalInstancesXMLFiles'),'Entry').text = Path(FRONT_LEAVES).name
     meta = ET.fromstring(files[META])
     meta.find('ModInfo/ModTypeText').text = GENERAL
     for name,root in ((CONFIG,links),(META,meta)):
         files[name] = xml_bytes(root)
-    verify_supply(files, first, second)
+    verify_front(files, first, second, rev)
     return files
 
 
-def verify_supply(files, first, second):
-    """Accept one purchase amount and a complete, unaltered two-field kit."""
-    expected = ('<ModConfigs><ModConfig><AdditionalGameConstantsXMLFiles><Entry>V2_Supply.xml</Entry>'
+def verify_front(files, first, second, rev):
+    """Require the isolated count probe, two known script bindings and the intact pair."""
+    expected = ('<ModConfigs><ModConfig><AdditionalGameConstantsXMLFiles><Entry>V2_FrontAge.xml</Entry>'
                 '</AdditionalGameConstantsXMLFiles><AdditionalInstancesXMLFiles><Entry>V2_Fields.xml</Entry>'
-                '</AdditionalInstancesXMLFiles></ModConfig></ModConfigs>')
-    change = ('<GameConstants><GameConstantsClass>'
-              '<StrategicPurchaseSupplyCostResources>1000</StrategicPurchaseSupplyCostResources>'
+                '<Entry>V2_FrontLeaves.xml</Entry></AdditionalInstancesXMLFiles></ModConfig></ModConfigs>')
+    change = ('<GameConstants><GameConstantsClass><BattleAgeBattleCountMultiplier>40</BattleAgeBattleCountMultiplier>'
               '</GameConstantsClass></GameConstants>')
-    for key,xml in ((CONFIG,expected),(SUPPLY,change)):
+    leaves = ET.Element('Instances')
+    for year,tag in FRONT_TAGS.items():
+        leaf = ET.SubElement(leaves,'Instance',Name=FRONT_FAMILY+'_'+year,Modify='')
+        ET.SubElement(leaf,'LuaMapScriptName').text = rf'lua\MapScripts\V2_Front{tag}.lua'
+    for key,xml in ((CONFIG,expected),(FRONT_AGE,change),(FRONT_LEAVES,ET.tostring(leaves))):
         require(key in files and ET.canonicalize(files[key],strip_text=True)==ET.canonicalize(xml))
     manager = ET.fromstring(files[META]).find('ModInfo')
-    require(manager.findtext('ModTypeText')==GENERAL and manager.findtext('VersionLow')=='8')
+    require(manager.findtext('ModTypeText')==GENERAL and manager.findtext('VersionLow')=='9')
     lines = rows(files)
     require(len(lines)>=2 and all(len(row)==23 for row in lines))
+    sources = snapshot(rev, ['mod/'+key for key in FRONT_INPUTS])
     fields = files.copy()
-    del fields[SUPPLY]
+    for key in FRONT_INPUTS:
+        require(fields.pop(key,None)==sources['mod/'+key])
     fields[CONFIG] = first[CONFIG]
     compare(fields,first,second)
 
@@ -301,7 +316,6 @@ def safe_names(files):
             raise ValueError(f'Unsafe snapshot member: {name!r}')
 
 
-LUA = 'Data/luaversions/current/lua/'
 MEMORY_XML = {'Instances':'V2_Memory.xml', 'GameConstants':'V2_Campaigns.xml'}
 MEMORY_MODULES = ('Config','Log','Util','Hooks','Store','Core','Mechanics/front_memory','Mechanics/front_memoryData')
 MEMORY_INPUTS = frozenset({META, CSV, LUA+'MapScripts/V2_Campaign.lua', *(LUA+'V2/'+m+'.lua' for m in MEMORY_MODULES),

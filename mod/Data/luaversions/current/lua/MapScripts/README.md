@@ -1,6 +1,11 @@
 # Engine entries · skirmish previews and campaign observer
 
 ## Interface
+- Daily 0.9 `V2_FrontA` / `V2_FrontB` pass literal entry tags to `V2_Front`. The shared adapter
+  loads the stock campaign field once, then reads the raw ID and wraps `SetObjectiveText`.
+  Keep stock returns. Show tag, defender, count, age and ID in the hidden list, reusing the ID row.
+  Presentation only: no selection, state, events or effects. Missing getters show `?`.
+  [Offline replay](../../../../../../tools/lua/front.lua) cannot prove variant selection.
 - [V2_Fields.xml](../../../../XML/V2_Fields.xml) selects one tactical entry per preview instance.
   Example: `V2_BELLEAU.lua` calls the installer returned by `require('MapScripts.V2_Field')`
   with named keys `base`, `tag`, `intro`, `begin`. `V2_CAMBRAI.lua` adds `early` for premature endings.

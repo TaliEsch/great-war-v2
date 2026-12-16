@@ -1,0 +1,9 @@
+<?xml version="1.0"?>
+<Instances>
+  <Instance Name="FAR_20x25_MAP_02_000_ALLIED_1916" Modify="">
+    <LuaMapScriptName>lua\MapScripts\V2_FrontA.lua</LuaMapScriptName>
+  </Instance>
+  <Instance Name="FAR_20x25_MAP_02_000_ALLIED_1918" Modify="">
+    <LuaMapScriptName>lua\MapScripts\V2_FrontB.lua</LuaMapScriptName>
+  </Instance>
+</Instances>
