@@ -57,6 +57,15 @@ local function vm(options)
     game.Get_Campaign_Game_Round = function() return round end
     game.Is_Object_In_State = no
     local misc = e.PG_Import('Design.Misc')
+    e.Misc=misc
+    misc.DialogBox_Display_Popup = function(id,text,handler)
+        assert(options.receipt and e.V2_State.receipt_attempted==true and e.V2_Busy)
+        assert(id=='V2_front_memory_report' and handler==e.V2_DismissReceipt)
+        assert(not debug.getupvalue(handler,1) and not debug.getupvalue(e.V2_ShowReceipt,1))
+        calls[#calls+1]=text
+        if options.dialog_error then error('no dialog') end
+        handler(id,2)
+    end
     misc.IsTutorialCampaign = no
     misc.GetPlayers = function() stock_calls=stock_calls+1; return {1,2} end
     e.Is_Player_Human = function(id) return id==1 end
@@ -98,7 +107,9 @@ local function vm(options)
         loaded[key] = true
         local value = read_module(key)
         if key=='V2.Config' then
-            assert(value.effects==false and value.enabled==(arg[3]=='observer'))
+            assert(value.effects==false and value.enabled==(arg[3]=='observer' or arg[3]=='receipt'))
+            assert(value.receipt==(arg[3]=='receipt'))
+            value.receipt = options.receipt==true
             value.enabled = not options.off
         end
         return value
@@ -169,6 +180,44 @@ local a,b,c='STRATEGIC_REGION_19','STRATEGIC_REGION_20','STRATEGIC_REGION_32'
 local trench,bunker='FIRING_TRENCH_BASIC_01','TRENCH_RESERVE_BUNKER'
 local function report(from,to,n,name)
     return {Source=from,Dest=to,Count=n,ObjectType=name or trench}
+end
+-- Exercise both directions, one-shot reservation, control and reload boundaries.
+for _,edge in ipairs({{a,b,'19_20'},{b,a,'20_19'},{a,c,'19_32'},{c,a,'32_19'}}) do
+    local e,send,tick,reload,calls,_,snapshot=vm{receipt=true}
+    local function loss() send('destroyed',report(edge[1],edge[2],2)) end
+    tick() -- empty advance
+    loss()
+    send('ownership',{RegionID=19})
+    tick()
+    loss()
+    tick(8) -- skipped round
+    loss()
+    reload()
+    assert(#calls==0 and e.V2_State.receipt_attempted==false)
+    local before=snapshot()
+    tick()
+    assert(#calls==1 and calls[1]=='TEXT_V2_REPORT_'..edge[3] and e.V2_State.receipt_attempted)
+    reload()
+    loss()
+    tick()
+    assert(#calls==1)
+    local _,_,advance,_,restored=vm{receipt=true,restore=before}
+    advance()
+    assert(#restored==1 and restored[1]==calls[1])
+    vm{restore=before,reject_legacy=true} -- no cross-mode loads
+    before.state.receipt_attempted=nil
+    vm{receipt=true,restore=before,reject_legacy=true}
+end
+do
+    local e,send,tick,reload,calls,log=vm{receipt=true,dialog_error=true}
+    for i=1,2 do
+        send('destroyed',report(a,b,2))
+        send('destroyed',report(c,a,2)) -- first destination in stable order
+        tick()
+        assert(e.V2_State.receipt_attempted and #calls==1 and calls[1]=='TEXT_V2_REPORT_32_19')
+        if i==1 then assert(log[#log]=='V2 memory ignored receipt r=5') end
+        reload()
+    end
 end
 vm{off=true}
 vm{fail='destroyed'}

@@ -26,8 +26,9 @@ files['mod/Data/luaversions/current/lua/MapScripts/V2_Field.lua'] = {
 }
 files['mod/Data/luaversions/current/lua/MapScripts/V2_Campaign.lua'] = {
     globals = {'Main','V2_StockMain','V2_Initialize','V2_Signal','V2_LoadRuntime',
-               'V2_State','V2_Runtime','V2_Busy'},
+               'V2_State','V2_Runtime','V2_Busy','V2_ShowReceipt','V2_DismissReceipt'},
     read_globals = {'PG','PGGame','Register_Global_Signal','Unregister_Global_Signal',
+                    Misc = {fields = {'DialogBox_Display_Popup'}},
                     TGWStrategicEventManager = {fields = {CampaignInstances = {fields = {
                         'CAMPAIGN_STRATEGIC_ALLIES_01', V2_MEMORY_1916 = {read_only = false}
                     }}}}}

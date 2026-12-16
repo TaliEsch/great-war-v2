@@ -264,7 +264,24 @@ MEMORY_TEXT = {
 }
 
 
-def memory_observer(rev, tile):
+PILOT_REGIONS = {19:'Verdun',20:'Metz',32:'Thionville'}
+RECEIPT_TEXT = {
+    f'TEXT_V2_REPORT_{a}_{b}': f'V2 field report: {source} to {dest}. Works lost last turn. No effect applied.'
+    for a,source in PILOT_REGIONS.items()
+    for b,dest in PILOT_REGIONS.items() if (a==19)!=(b==19)
+}
+
+
+def memory_text(receipt):
+    """Include the four directional captions only in the explicitly visible test kit."""
+    if not receipt:
+        return MEMORY_TEXT
+    return MEMORY_TEXT | RECEIPT_TEXT | {
+        'TEXT_V2_MEMORY':'V2 | Verdun receipt',
+        'TEXT_V2_MEMORY_DESC':'Allies, 1916. One test dialog after qualifying losses. No gameplay effects.'}
+
+
+def memory_observer(rev, tile, *, receipt=False):
     """Assemble one private campaign variant. No flag or command to enable native writes."""
     modules = ('Config','Log','Util','Hooks','Store','Core','Mechanics/front_memory','Mechanics/front_memoryData')
     names = {META, CSV, LUA+'MapScripts/V2_Campaign.lua', *(LUA+'V2/'+m+'.lua' for m in modules),
@@ -273,8 +290,12 @@ def memory_observer(rev, tile):
     config = LUA+'V2/Config.lua'
     require(files[config].count(b'enabled=false, effects=false') == 1)
     files[config] = files[config].replace(b'enabled=false', b'enabled=true', 1)
+    if receipt:
+        require(files[config].count(b'receipt=false') == 1)
+        files[config] = files[config].replace(b'receipt=false', b'receipt=true')
     meta = ET.fromstring(files[META])
-    for tag,value in {'Name':'V2 Verdun Observer', 'VersionLow':'1',
+    title = 'V2 Verdun Receipt' if receipt else 'V2 Verdun Observer'
+    for tag,value in {'Name':title, 'VersionLow':'2' if receipt else '1',
                       'Description':'Private campaign test. Allies 1916; reports only. Not for balance.',
                       'ModTypeText':'TEXT_MOD_MANAGER_MOD_TYPE_CAMPAIGN'}.items():
         meta.find('ModInfo/'+tag).text = value
@@ -288,15 +309,18 @@ def memory_observer(rev, tile):
         files[name] = ET.tostring(doc, encoding='utf-8', xml_declaration=True)+b'\n'
     header = rows(files)[0]
     require(len(header)==23 and header[3]=='ENGLISH')
-    files[CSV] = encode_rows([header]+[[key,'','']+[value]*20 for key,value in MEMORY_TEXT.items()])
+    files[CSV] = encode_rows([header]+[[key,'','']+[value]*20 for key,value in memory_text(receipt).items()])
     files['TheGreatWar_Mod.jpg'] = tile
     return files
 
 
-def verify_memory(files):
+def verify_memory(files, *, receipt=False):
     """Check append-only registration, one movement state and no unbound strings."""
     cfg = files[LUA+'V2/Config.lua']
     require(cfg.count(b'enabled=true, effects=false')==1)
+    require(cfg.count(b'receipt=')==1 and (b'receipt=true' if receipt else b'receipt=false') in cfg)
+    require(ET.fromstring(files[META]).findtext('ModInfo/Name')==(
+        'V2 Verdun Receipt' if receipt else 'V2 Verdun Observer'))
     for name,text in files.items():
         if name.endswith('.lua'):
             require(b'PGServer' not in text and b'Strategic_Region_Effect' not in text)
@@ -322,4 +346,4 @@ def verify_memory(files):
     for factions in state[2:4]:
         require(sorted(e.text for e in factions)==['Faction1','Faction1_Strategic','Faction2','Faction2_Strategic'])
     require({e.text for doc in (maps,effects) for e in doc.iter() if e.tag.endswith('TextID')}==set(MEMORY_TEXT))
-    require(rows(files)[1:]==[[key,'','']+[text]*20 for key,text in MEMORY_TEXT.items()])
+    require(rows(files)[1:]==[[key,'','']+[text]*20 for key,text in memory_text(receipt).items()])

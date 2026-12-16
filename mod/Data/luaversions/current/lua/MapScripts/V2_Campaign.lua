@@ -18,6 +18,14 @@ function V2_Signal(data,params)
     end
 end
 
+-- Private receipt kit only. Stock expects a callable handler even for OK.
+function V2_DismissReceipt() end
+
+function V2_ShowReceipt(source,dest)
+    Misc.DialogBox_Display_Popup('V2_front_memory_report',
+        'TEXT_V2_REPORT_'..source..'_'..dest,V2_DismissReceipt)
+end
+
 -- The engine restores sandbox globals, including tables inside V2_Runtime.
 -- Restricted require re-evaluates the current files. Never trust restored policy.
 function V2_LoadRuntime()
@@ -36,6 +44,7 @@ function V2_Initialize()
     assert(rt.config.effects==false and rt.apply==nil)
     if rt.config.enabled~=true then return end
     if saved and not PG.IsLoad then V2_State = saved; return end
+    if rt.config.receipt then rt.show_receipt = V2_ShowReceipt end
     assert(PGGame.Get_Instance_Name()=='V2_MEMORY_1916')
     V2_State = rt.hooks.start(rt,PGGame.Get_Campaign_Game_Round(),saved,PG.IsLoad,
         Register_Global_Signal,Unregister_Global_Signal,V2_Signal)

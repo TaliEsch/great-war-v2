@@ -10,6 +10,14 @@ function store.start(runtime, round, saved, loading)
         root = util.copy(saved)
         assert(root.version==cfg.schema and root.round==round and type(root.slots)=='table')
     end
+    -- A private receipt run and a silent observer may not load each other's state.
+    if cfg.receipt then
+        assert(cfg.effects==false and type(runtime.show_receipt)=='function')
+        if not loading then root.receipt_attempted = false end
+        assert(type(root.receipt_attempted)=='boolean')
+    else
+        assert(root.receipt_attempted==nil)
+    end
     local known = {}
     for _,item in ipairs(runtime.modules) do
         local m = item.rule

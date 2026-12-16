@@ -30,6 +30,9 @@
 - `ignored` logs use a known signal kind or `unknown`, never raw malformed input.
 - Changes only VM state and subscriptions, with bounded log fields; no filesystem access.
 - Candidate traces include the ordered source and advance round, not a claim of a live effect.
-- No write adapter in the observer. Only the offline fixture supplies simulated add/remove.
+- In receipt mode only, Core requests one dialog after the first qualifying dispatch,
+  in stable region order. Reserve `receipt_attempted` before calling `show_receipt(fromID,toID)`;
+  do not retry on error or accept a receipt-mode save in silent mode (or vice versa).
+- No gameplay write adapter in the observer. Only the offline fixture supplies simulated add/remove.
 - False add rolls back. Uncertain add or failed removal retains a cleanup obligation.
 - The engine's actual save, signal and cleanup behaviour is unverified. See `docs/OBSERVER.md`.

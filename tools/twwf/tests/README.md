@@ -14,6 +14,7 @@
 - A recorded refusal is not a launch. Count samples at both admission checks and exercise the independent running watchdog.
 - Exercise 91,999 and 92,000 millidegrees explicitly, not values derived from the implementation.
 - Check lost and malformed inputs before child creation as well as during a run. No unconditional test skips.
+- Receipt tests reject mismatched dialog mode, captions and manager label.
 - Observer packaging reads committed inputs from HEAD; use a tip containing the tested mod sources.
 
 ## Side effects
