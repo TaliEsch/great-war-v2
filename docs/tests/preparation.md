@@ -8,6 +8,12 @@ P5 checks **one transaction**, not balance or rail capacity. See [lot size](../d
 - `G − 1,000` and `S + Q` both immediately and after reopening. Where a count is visible, expect one fewer purchase, not one fewer unit of Supply. Report a missing counter as unknown. Record a discrepancy before any further action. Never buy again just to disambiguate.
 - If another transaction or reward coincides, retain the actual frames. A net zero debit does not establish a free order. Don't claim an isolated transaction without a separate clean observation. A displayed price alone establishes the offered choice but not its execution.
 
+### P5 · decision point before purchase
+
+Lead review, private `../play-evidence/P5/`: F01k is Loaded 0.8 General (Supply orders); F01l build 822194; F02e Allied Soldier default; F03f the May 1916 Allied campaign map, active events *The Road to Sedan: Break the Line* and *Men in Uniform*. F03h shows 6,000 Gold and 2,000 Supply. F04a displays **Global Purchases** with the matching coin → crates icons priced at **1,000**, distinct from the 900 and 600 items; the Purchase Menu tooltip covers part of the balances. No visible yield or remaining purchase count. No visible Supply conversion objective in these frames.
+
+The worker stopped before ordering under the original quote rule. At 12:45 UTC the lead authorized **one** actual purchase on a fresh identical offer, based on the matching global icons and stock tutorial, without a pre-displayed output. This tests price, debit and realized credit only. It cannot validate a missing advance quote. Reopening cannot be substituted for pre-purchase evidence. No added input method, forced advance or second purchase.
+
 ### Interactions that can invalidate the comparison
 
 References below are relative to the private `ModTools/src/`. They are inputs to the test, not observations.
