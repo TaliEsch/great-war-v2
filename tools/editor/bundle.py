@@ -54,18 +54,18 @@ def check_objects(layer):
     return data
 
 
-def screen(tag, step):
-    run = WORK/'runs'/tag
-    require(run.resolve().parent == WORK/'runs', 'not a private run')
+def screen(tag, step, work=WORK):
+    run = work/'runs'/tag
+    require(run.resolve().parent == work/'runs', 'not a private run')
     recipe = Path(__file__).with_name(step+'.steps')
     require((run/'steps').read_bytes() == recipe.read_bytes(), 'recipe mismatch')
     require('closing private session None' in (run/'console').read_text(), 'unfinished run')
     return run
 
 
-def alignment(grid):
+def alignment(grid, controls=ROLES[CTRL]):
     a = np.array(Image.open(grid).convert('RGB'), dtype=int)
-    for key, (x, y) in ROLES[CTRL].items():
+    for key, (x, y) in controls.items():
         i, j = round(1067+.03796*x), round(828-.03796*y)
         area = a[j-4:j+5, i-4:i+5]
         if key.startswith('MARKER_'):
@@ -81,7 +81,7 @@ def patch(a, x, y, radius=3):
     return a[j-radius:j+radius+1,i-radius:i+radius+1]
 
 
-def regions(path):
+def regions(path, roles=ROLES, sectors=SECTORS):
     im = Image.open(path).convert('RGB')
     a = np.asarray(im.crop((104,521,410,898)))
     colors = [(181,230,29), (179,255,255), (213,162,213), (136,0,21), (94,72,0),
@@ -90,8 +90,8 @@ def regions(path):
         y = 137+17*i
         swatch = np.asarray(im.crop((27,y-6,40,y+6)))
         require((swatch == color).all(axis=-1).sum() > 40, 'legend '+str(i))
-    for layer, names in ROLES.items():
-        for name, region in zip(names, SECTORS[layer], strict=True):
+    for layer, names in roles.items():
+        for name, region in zip(names, sectors[layer], strict=True):
             x, y = names[name]
             for offset in [0,75]:
                 sample = patch(a, x+offset, y+offset)
@@ -135,7 +135,7 @@ def manifest():
                 PassabilityFilePrefix=TITLE+'_SHARED', files=records)
 
 
-def movement(path, raster):
+def movement(path, raster, controls=ROLES[CTRL]):
     im = Image.open(path).convert('RGB')
     a = np.asarray(im.crop((101,369,413,754)))
     zone, pit, clear, skirt = [(a == color).all(axis=-1) for color in
@@ -147,7 +147,7 @@ def movement(path, raster):
         for d in (0,75):
             require(patch(zone, x+d, y+d).mean() > .95, f'magnet off band {x} {y}')
         require(patch(clear, np.sign(x)*10300, y).all(), 'blocked adjacent shoulder')
-    for x, y in ROLES[CTRL].values():
+    for x, y in controls.values():
         require(patch(clear, x, y).mean() > .95, 'blocked start or point')
     require(zone[45:-45,17:23].all() and zone[45:-45,290:296].all() and
             zone[16:22,40:-40].all(), 'missing west/east/north band')
