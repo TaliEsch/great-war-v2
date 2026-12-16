@@ -2,7 +2,7 @@
 
 **2 standalone skirmish fields verified in-game: Belleau Waist (setup only) and Bellicourt (field, not Y crossing). 0 campaign mechanics verified.** Master 0.6 `v2-day2` [built](#16-dec-0757-utc--master-daily-06), tagged and played by Claude and P1. [Independent review](docs/tests/day2-results.md): A07–17 Belleau movement, captures and score; [P1 C05c–C10](docs/tests/day2-results.md#p1--1024-utc--field-pass-y-interrupted) Bellicourt arrival, west-bank order, Station and HQ lost before Y transit. Two completed skirmishes plus one partial, **0 matched calibration comparisons**. No balance claim. [Binding rules](docs/SANITY.md) · [campaign priorities](docs/designs/campaign-v2.md).
 
-**Current daily 0.7 `v2-day2.1`**: both skirmishes plus a one-turn Supply Depot I experiment. P3 reported launch, no game focus or gameplay. Claude confirmed cleanup 11:42. [P4](workers/P4.md) released at 12:09 UTC on early owner clearance; awaiting evidence.
+**Current daily 0.7 `v2-day2.1`**: both skirmishes plus a one-turn Supply Depot I experiment. P3 reported launch, no game focus or gameplay. Claude confirmed cleanup 11:42. [P4](workers/P4.md) selected 0.7; no Loaded confirmation after restart. Interaction stopped on unresponsive game. No campaign entered, **depot cut**.
 
 **Play-testing (owner, 16 Dec 10:15):** agents run the game themselves in play-test workers via `../real-game-run` (see AGENTS). Older entries about operators, isolation or profile access are superseded.
 
@@ -11,7 +11,7 @@
 | Regional memory: shelled ground, trenches, strongpoints | MUST | Partial on master: Verdun observer + [optional diagnostic dialog](docs/OBSERVER.md), no live effect | No | No |
 | Campaign battle variety: raids, holds, breakthroughs, sieges | MUST | No; two skirmish experiments only | No | No |
 | Home-front choices and delayed consequences | MUST | Partial: [1916 ballot → relief](docs/designs/crises.md), offline rule only; no delivery | No | No |
-| Multi-turn offensive preparation | MUST | Partial: [Verdun commitment](docs/designs/preparation.md) offline; separate native depot delay | No | Depot only, 0.7 |
+| Multi-turn offensive preparation | MUST | Partial: [Verdun commitment](docs/designs/preparation.md) offline; 0.7 depot cut after P3/P4 | No | Depot only, 0.7 |
 | Seasons and mud | SHOULD | No V2 change | No | No |
 | AI reserves, counters, repeat-failure restraint | SHOULD | No V2 change | No | No |
 | Rail logistics | SHOULD | No | No | No |
@@ -26,6 +26,12 @@
 | Champagne AI | Deferred | No active change | No | No |
 
 **Trial 22 Dec 2026 evening · freeze 29 Dec evening · integration, play tests, fixes and guide 30–31 Dec · final 1 Jan 2027.** Keep all eight and the maps in scope. Both handoffs exclude unverified features. A skirmish does not verify a campaign feature. Play-tests run in play-test workers via `../real-game-run` (AGENTS, owner 16 Dec). At risk: precise physical damage replay, permanent point control and the cross-battle state bridge. No full railway simulator or per-unit XP system forecast.
+
+## 16 Dec 12:21 UTC · P4 restart and alternative order size
+
+- P4: lead inspected private `../play-evidence/P4/E01a–h` and `E01p.png`. Menu build 822194 and daily 0.7 Supply depots selected; restart 12:12:11, still at photosensitivity screen 12:15:18 without an actionable button. P4 reports system not-responding prompt 12:15:59, stopped input. Not proof of Loaded, gameplay or a specific cause. Await cleanup; no third depot attempt.
+- #23 `9814421` vs master `cc05ca9`. Different method: global Supply order step rather than building delay. No depot XML, tactical change, runtime fork or change to the AI's separate 500 request. Inspected diff for contract updates and sole registration; same package, selector and two field controls. Not regional memory, rail routes or trial content.
+- Lead `tools/check` before/after: 11 tools folders / 193 files, 140 Python / 16,129 → 16,120 lines, both complete duplicate reports zero, 16 Lua, 64 shared + 4 smoke, three offline replays (`work/supply-check.HZ1uYttT`). Branch 0.8 preview extracted and replayed offline only. No game claim.
 
 ## 16 Dec 12:09 UTC · owner released P4 early
 
