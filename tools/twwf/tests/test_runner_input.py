@@ -18,7 +18,7 @@ TOOLS = ('gdbus', 'xprop', 'xwininfo', 'pgrep', 'xdotool', 'ydotool', 'claude-sc
 BOOT = r'''
 import os, runpy, subprocess, sys, time
 from pathlib import Path
-root = Path.cwd()
+root = Path.home()
 bin_dir = root / 'bin'
 allowed = {str(p) for p in bin_dir.iterdir() if not p.is_symlink()}
 def guard(event, args):
@@ -37,7 +37,7 @@ run = subprocess.run
 def bounded(command, **kwargs):
     if not 0 < kwargs.get('timeout', 0) <= 15:
         os._exit(99)
-    if command[0] == os.environ.get('FAKE_TIMEOUT'):
+    if Path(command[0]).name == os.environ.get('FAKE_TIMEOUT'):
         raise subprocess.TimeoutExpired(command, kwargs['timeout'])
     return run(command, **kwargs)
 subprocess.run = bounded
@@ -138,7 +138,7 @@ class RunnerTest(unittest.TestCase):
         self.out = self.run_dir / 'A.png'
         self.full = self.run_dir / 'A-full.png'
 
-    def invoke(self, command, *args, status=0, samples=0, **state):
+    def invoke(self, command, *args, status=0, samples=0, cwd=None, entry=None, **state):
         state.setdefault('tree', TREE)
         (self.home / 'state').write_text(json.dumps(state))
         log = self.home / 'calls'
@@ -146,8 +146,9 @@ class RunnerTest(unittest.TestCase):
         env = {'PATH': str(self.bin), 'HOME': str(self.home), 'DISPLAY': 'invalid:',
                'XDG_RUNTIME_DIR': str(self.home), 'DBUS_SESSION_BUS_ADDRESS': 'disabled:',
                'FAKE_TIMEOUT': state.get('timeout', '')}
+        script = entry or self.home / ('game-' + command)
         result = subprocess.run([sys.executable, '-ISB', '-c', BOOT, str(samples),
-                                 self.home / ('game-' + command), *args], cwd=self.home,
+                                 script, *args], cwd=cwd or self.home,
                                 env=env, capture_output=True, text=True, timeout=10)
         self.calls = [json.loads(line) for line in log.read_text().splitlines()]
         self.actions = [call for call in self.calls if call[0] in ('ydotool', 'xdotool')
@@ -157,6 +158,17 @@ class RunnerTest(unittest.TestCase):
         self.assertNotIn(OTHER, output)
         self.assertEqual(result.returncode, status, output)
         return output
+
+    def test_invalid_usage_never_probes_or_acts(self):
+        for command, args, status in [('focus', ['extra'], 3), ('front-check', ['extra'], 2),
+                                      ('markers', [], 1), ('markers', ['0'], 1),
+                                      ('markers', ['123', 'extra'], 1), ('shot', [], 1),
+                                      ('shot', [self.out, 'extra'], 1), ('key', [], 2),
+                                      ('click', [], 2)]:
+            with self.subTest(command=command, args=args):
+                output = self.invoke(command, *args, status=status)
+                self.assertNotIn('BLOCKED', output)
+                self.assertFalse(self.calls)
 
     def test_approved_keys_only(self):
         for key, code in [('esc', 1), ('enter', 28), ('space', 57)]:
@@ -198,15 +210,27 @@ class RunnerTest(unittest.TestCase):
         for state in [dict(overview=['(<false>,)'] * 2 + ['(<true>,)']),
                       dict(active=['0x10', '0x10', '0x11']), dict(failure='ydotool'),
                       dict(identity=[f'WM_CLASS(STRING) = "{GAME}", "client"', OTHER])]:
-            self.invoke('click', '1', '9', status=1, **state)
+            failed_move = state.get('failure') == 'ydotool'
+            output = self.invoke('click', '1', '9', status=3 if failed_move else 1, **state)
+            self.assertEqual('BLOCKED' in output, not failed_move)
             self.assertEqual(self.actions, [['ydotool', 'mousemove', '-a', '-x', '1', '-y', '9']])
+
+    def test_input_error_is_not_a_focus_refusal(self):
+        for command, args, failure, expected in [
+                ('key', ['enter'], 'ydotool', ['key']),
+                ('click', ['4', '2'], '0xC0', ['mousemove', 'click'])]:
+            output = self.invoke(command, *args, status=3, failure=failure)
+            self.assertNotIn('BLOCKED', output)
+            self.assertIn('outcome unknown', output)
+            self.assertEqual([action[1] for action in self.actions], expected)
 
     def test_missing_tools(self):
         for tool, cmd, args in [('gdbus', 'key', ['esc']), ('xprop', 'click', ['7', '8']),
                                 ('xwininfo', 'focus', []), ('ydotool', 'key', ['space'])]:
             path = self.bin / tool
             path.rename(self.home / tool)
-            self.invoke(cmd, *args, status=1)
+            output = self.invoke(cmd, *args, status=3 if tool == 'ydotool' else 1)
+            self.assertEqual('BLOCKED' in output, tool != 'ydotool')
             self.assertFalse(self.actions)
             (self.home / tool).rename(path)
 
@@ -243,6 +267,29 @@ class RunnerTest(unittest.TestCase):
         self.assertIn('UTC marker: game client start #2', out)
         self.assertFalse(self.actions)
 
+    def test_marker_direct_pid_change_logs_exit_before_restart(self):
+        out = self.invoke('markers', '123', samples=3, clients=[42, 43, 43])
+        self.assertEqual(out.count('game client exited'), 1)
+        self.assertLess(out.index('game client start #1'), out.index('game client exited (start #1)'))
+        self.assertLess(out.index('game client exited (start #1)'), out.index('game client start #2'))
+        self.assertEqual(out.count('game in front: yes'), 2)
+        self.assertFalse(self.actions)
+
+    def test_shot_from_sibling_worktree(self):
+        worker = self.home / 'worker'
+        worker.mkdir()
+        alias = self.home / 'host-alias'
+        alias.symlink_to(self.home)
+        for entry, path in [('../game-shot', '../play-evidence/P1/relative.png'),
+                            ('../game-shot', self.run_dir / 'absolute.png'),
+                            (self.home / 'game-shot', '../play-evidence/P1/mixed.png'),
+                            (alias / 'game-shot', alias / 'play-evidence/P1/ancestor.png')]:
+            with self.subTest(entry=entry, path=path):
+                result = self.invoke('shot', path, entry=entry, cwd=worker)
+                self.assertEqual(result, str(path) + '\n')
+                self.assertTrue((self.run_dir / Path(path).name).is_file())
+                self.assertTrue((self.run_dir / (Path(path).stem + '-full.png')).is_file())
+
     def test_shot_publishes_two_private_files_once(self):
         self.assertEqual(self.invoke('shot', self.out), str(self.out) + '\n')
         self.assertEqual([c[0] for c in self.calls], ['claude-screenshot', 'ffmpeg'])
@@ -255,7 +302,10 @@ class RunnerTest(unittest.TestCase):
     def test_shot_rejects_paths_before_capture(self):
         alias = self.run_dir.with_name('alias')
         alias.symlink_to(self.run_dir)
+        fixtures = self.run_dir.with_name('fixtures')
+        fixtures.mkdir(mode=0o700)
         for path in [self.home / 'out.png', self.run_dir / 'bad.jpg', alias / 'out.png',
+                     fixtures / 'out.png', str(self.out) + '/', str(self.out) + '/.',
                      self.run_dir / '../P1/out.png', self.run_dir / 'bad%02d.png']:
             self.invoke('shot', path, status=1)
             self.assertFalse(self.calls)
@@ -272,8 +322,17 @@ class RunnerTest(unittest.TestCase):
         self.invoke('shot', self.out, status=1)
         self.assertFalse(self.calls)
 
+    def test_shot_rejects_symlinked_evidence_root(self):
+        root = self.run_dir.parent
+        moved = root.rename(self.home / 'elsewhere')
+        root.symlink_to(moved)
+        self.invoke('shot', self.out, status=1)
+        self.assertFalse(self.calls)
+        self.assertEqual(list((moved / 'P1').iterdir()), [])
+
     def test_shot_never_publishes_failed_pair(self):
         for state in [dict(failure='ffmpeg'), dict(failure='claude-screenshot'),
+                      dict(timeout='claude-screenshot'), dict(timeout='ffmpeg'),
                       dict(size=[720, 1280]), dict(linked='ffmpeg'), dict(linked='claude-screenshot')]:
             self.invoke('shot', self.out, status=1, **state)
             self.assertEqual(list(self.run_dir.iterdir()), [])

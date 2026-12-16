@@ -5,14 +5,14 @@
 - The external `../real-game-run --mod <zip> [minutes]` remains the play-test boundary.
 - Only a dispatched P worker may run a cleared test; the lead reviews private evidence.
 - `game-shot <out.png>` observes the whole desktop. Use a fresh simple name in
-  `play-evidence/<run>/` beside the invoked entry point (not the resolved snapshot).
+  `play-evidence/<run>/` beside the invoked entry, e.g. `../game-shot ../play-evidence/P1/A.png`.
 - `game-key esc|enter|space` and `game-click X Y [left|right]` take one action.
   Use canonical decimal X=1..1279 and Y=1..719. Invalid input exits 2 before motion.
 - `game-front-check` and both inputs exit 1 on focus refusal (`BLOCKED`). An input
-  command error is **not** a refusal: outcome unknown, stop and report.
+  command error exits 3: outcome unknown, stop and report, **no recovery**.
 - Only `game-focus` (no arguments) may recover. Exit 0: inspect a fresh shot;
-  1: screenshot/report, no input; 2: no matching game window, stop.
-- Runner-only `game-markers <parent-pid>` prints UTC client and focus changes.
+  1: screenshot/report, no input; 2: no matching game window, stop; 3: bad usage.
+- Runner-only `game-markers <parent-pid>` logs UTC transitions; PID changes log exit before restart.
 - [Worker protocol](../../workers/README.md) covers current external commands and statuses.
 - The reviewed migration is staged, not automatic deployment. See [architecture](../../ARCHITECTURE.md#runner-ownership-and-migration).
 

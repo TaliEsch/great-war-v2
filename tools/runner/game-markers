@@ -38,12 +38,12 @@ def markers(parent):
             return
         pid = client()
         if pid != last_pid:
+            if last_pid is not None:
+                mark(f'game client exited (start #{starts})')
             if pid:
                 starts += 1
                 elapsed = int(time.monotonic() - started)
                 mark(f'game client start #{starts} ({elapsed} s after run start)')
-            else:
-                mark(f'game client exited (start #{starts})')
             last_pid, last_front = pid, None
         if pid:
             try:

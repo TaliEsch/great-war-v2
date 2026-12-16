@@ -7,3 +7,5 @@
 - Heavy claim `python3 -B -m unittest tools.twwf.tests.test_runner_input` (3.14.4): 10 offline tests, 6.089 s. Temporary fake-only PATH/HOME, process audit, synthetic PNG headers, mocked parent/time. Initial harness rejected fake absolute spawn; constrained it to the disposable bin.
 - Unverified: real GNOME/X reply formats, capture backend, socket, desktop timing. A foreground sample cannot exclude overlays or a change during dispatch. Fresh visual inspection remains mandatory.
 - Lead next: full gate and independent exact-tip review; only when idle consider pinned activation preserving entry paths, rollback and a separately dispatched P check. No shared plan or test-contract changes here.
+- #47 review of `fb04be6`: allow sibling `../game-shot ../play-evidence/<run>/...` and mixed absolute paths; keep root/run link, fixture and trailing slash refusals. Input errors and `game-focus` misuse exit 3, not a focus refusal. Direct PID changes log exit before restart.
+- Same heavy-claimed focused command after corrections: 15 synthetic tests, 7.512 s, including both capture/resize timeout paths. No live validation or activation; new tip awaits independent review.

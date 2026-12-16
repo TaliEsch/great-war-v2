@@ -65,7 +65,8 @@ def send(*args):
     try:
         command('ydotool', *args)
     except Blocked:
-        sys.exit('Input command failed; outcome unknown, stop and report')
+        print('Input command failed; outcome unknown, stop and report', file=sys.stderr)
+        sys.exit(3)
 
 
 if __name__ == '__main__':

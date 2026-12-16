@@ -50,7 +50,8 @@ def recover():
 
 
 if len(sys.argv) != 1:
-    sys.exit('usage: game-focus')
+    print('usage: game-focus', file=sys.stderr)
+    sys.exit(3)
 try:
     recover()
 except Blocked as error:

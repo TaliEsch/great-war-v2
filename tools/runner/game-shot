@@ -12,9 +12,12 @@ import tempfile
 
 def enter_run(out):
     # Evidence belongs next to the host entry point, not the snapshot it links to.
-    root = Path(__file__).absolute().parent / 'play-evidence'
+    root = Path(__file__).parent.resolve(strict=True) / 'play-evidence'
     run = out.parent
-    if (run.parent != root or run.resolve(strict=True) != run or
+    # Allow ../ from sibling worktrees and aliases above the host directory,
+    # never a redirected evidence root, run, or traversal below play-evidence.
+    if (run.parent.name != root.name or run.parent.parent.resolve(strict=True) != root.parent or
+            run.parent.is_symlink() or run.is_symlink() or run.resolve(strict=True) != root / run.name or
             not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9_.-]*', run.name) or
             run.name == 'fixtures' or
             not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9_.-]*\.png', out.name)):
@@ -80,7 +83,10 @@ os.umask(0o077)
 if len(sys.argv) != 2:
     sys.exit('usage: game-shot OUT.png')
 try:
-    capture(Path(sys.argv[1]).absolute())
+    out = Path(sys.argv[1])
+    if os.path.basename(sys.argv[1]) != out.name:  # Path drops trailing / and /.
+        raise ValueError
+    capture(out)
 except (OSError, ValueError, RuntimeError, subprocess.SubprocessError):
     sys.exit('Screenshot refused or capture failed; check private run directory and fresh names')
 print(sys.argv[1])
