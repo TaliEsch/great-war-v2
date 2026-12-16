@@ -11,7 +11,7 @@
 - **Cut · Depot delay** (`40a6500`, 16 Dec 11:25; tested 14:53). [P7 H05b–H07b, H09c–d](docs/tests/preparation.md#p7--amiens-one-order): the first level and 400 pipeline appeared immediately for 400 Gold and were unchanged in June. No verified delay. Does not increase the count.
 - **Queue, not active:** vulnerable research labs next; unlock cost later. See [expected value and parked work](PLAN.md). Admit only after verification or an explicit cut. W30 and other prototypes parked. Preserve evidence; report missed gates, not retrospective passes.
 
-**Current daily 0.8 `v2-day2.2`**: both skirmishes plus a larger Supply order. Built from master `3672629`; lead verified [P5](workers/P5.md) Loaded, Allied May 1916 Soldier and settlement. Owner reopened the separate tagged 0.7 depot test after P2. P3 and P4 never reached campaign; [P7](workers/P7.md) reached Allied May 1916 and ordered once in Amiens (H01k, H02e, H05b–H07b).
+**Current daily 0.8 `v2-day2.2`**: both skirmishes plus a larger Supply order. Built from master `3672629`; lead verified [P5](workers/P5.md) Loaded, Allied May 1916 Soldier and settlement. Owner reopened the separate tagged 0.7 depot test after P2. P3 and P4 never reached campaign; [P7](workers/P7.md) ordered once in Amiens, no visible delay (H05b–H07b, H09c). Closed and removed.
 
 **Play-testing (owner, 16 Dec 10:15):** agents run the game themselves in play-test workers via `../real-game-run` (see AGENTS). Older entries about operators, isolation or profile access are superseded.
 
@@ -38,6 +38,11 @@
 | Champagne AI | Deferred | No active change | No | No |
 
 **Daily integrated build · verified-only owner checkpoint 22 Dec evening unless cancelled · no freeze or fixed final deadline.** Keep all eight and maps in scope as backlog, not simultaneous designs. A skirmish does not verify a campaign feature. Play-tests run in play-test workers via `../real-game-run` (AGENTS, owner 16 Dec). At risk: precise physical damage replay, permanent point control and the cross-battle state bridge. No full railway simulator or per-unit XP system forecast.
+
+## 16 Dec 15:04 UTC · P7 cleanup and report
+
+- Verified runner receipt: `game ended: closed`, `removed: V2`. H08m states +1,200 Gold, +2 RP on advance; this reconciles the June balance without a second observed depot payment. No further run.
+- #33 `d841d51` APPROVE, no findings. Reviewed 14-line report against the game frames and brief. No code, modules or assets changed. Lead `tools/check` on `53d2376` and combined `3b913cd`: 11 tools folders / 194 files, 140 Python / 16,149 lines, both duplicate reports zero, 18 mod Lua, 66 shared + 4 smoke and four replays (`work/p7-check.oh9gsxVk`).
 
 ## 16 Dec 15:02 UTC · orders parked, no further rounds
 
