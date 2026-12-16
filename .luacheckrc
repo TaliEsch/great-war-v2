@@ -47,6 +47,7 @@ files['tools/lua/V2_TESTFinish.lua'] = {
         PGServer = {fields = {'Get_Current_Defender_Strategic_Region','Get_Current_Front_Age',
                               'Get_Current_Front_Battle_Count'}}}
 }
+-- Isolate read-only TEST state getters from the shipping and result-request sandboxes.
 files['tools/lua/V2_TESTState.lua'] = {
     globals = {'SetObjectiveText'},
     read_globals = {'MapData', PGGame = {fields = {'Get_Campaign_Game_Round','Get_Campaign_Date_Year',
