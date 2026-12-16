@@ -40,6 +40,11 @@
 
 **Daily integrated build · verified-only owner checkpoint 22 Dec evening unless cancelled · no freeze or fixed final deadline.** Keep all eight and maps in scope as backlog, not simultaneous designs. A skirmish does not verify a campaign feature. Play-tests run in play-test workers via `../real-game-run` (AGENTS, owner 16 Dec). At risk: precise physical damage replay, permanent point control and the cross-battle state bridge. No full railway simulator or per-unit XP system forecast.
 
+## 16 Dec 18:05 UTC · Deep Front review follow-up
+
+- #38 `aef5602`: addressed both medium and both low findings. Inspected the missing-server path, repeat HUD setup preserving stock returns, all five input deletion/collision cases and actual stock field setup in the private replay. First replay exposed a missing object-lookup double in the fixture. Added that inert binding; the extracted adapter now runs the real stock `SetObjectiveText` in CAMPAIGN mode with synthetic engine/UI calls. Not evidence of native selection or rendered text.
+- Lead `tools/check` on `7bdd8c9` and proposed `10e3984`, `work/return-gate.KKX2Nwh4`: 11 tools folders / 194→195 files, 140 Python / 16,149→16,199 lines, both full duplicate reports zero, 18→21 mod Lua, 66→67 shared tests, four smoke, four→five offline replays. Private preview `work/countprobe.X0mo3esu/stock3`; launch only the subsequent master ZIP.
+
 ## 16 Dec 18:00 UTC · no-lab conversion review
 
 - W37 #39 `525e3dd`: inspected the source-only assessment and confirmed `TGWStrategicAI.lua:1198–1221` branches on an unscaled literal `< 5` when an unowned entry is not unlockable. At ×4 an 8-point bank can continue past a block where 2 stock points stop. This is a counterexample to data-only parity, not observed spending or a finding that a later AI change is impossible.
