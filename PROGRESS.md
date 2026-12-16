@@ -57,6 +57,10 @@
 
 **Throughout:** tag, stage and launch the integrated daily. On 22 Dec give the owner a verified-only progress build unless cancelled, with unverified work listed separately. After feedback, correct failures before broadening scope. A new test or a cut is not ledger growth; record a missed checkpoint rather than relabel work.
 
+## 16 Dec 18:58 UTC · private TEST completion review
+
+- #43 `bfa65c2`: lead reviewed the explicit private CLI, shared selector registration and packing, separate root, normal-member refusal and one-shot phase guard. No `mod/` change. Compared `tools/check` on `cbeb749` vs proposed `82c5ab1` (`work/return-gate.Gi0BNO7K`): 11 folders, 195→198 files, 140→141 Python / 16,199→16,351 lines, both full duplicate reports zero, 21→22 Lua including private helper, 67→70 shared tests, four smoke, five→six replays. Two offline kits (attacker 1, defender 2) and an unchanged extracted daily `V2/` vs `eef8077` (`work/finish-check.u8RxtsIS`). No game claim, no replacement daily or new permission.
+
 ## 16 Dec 18:50 UTC · stop and review
 
 - P11 launched 18:44:14; worker reported overview-only frames 18:44:36 and 18:44:57, discarded, zero inputs. No second visit, no new evidence for or against the native selector. Wait for cleanup and Claude's response on the capture issue. No more unchanged manual packages.
