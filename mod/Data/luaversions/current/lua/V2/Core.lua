@@ -31,7 +31,7 @@ function core.operations.region(runtime,root,item,intent,used,event,previous)
         used.candidates = used.candidates+1
         runtime.log.candidate(runtime.config,intent.source,region,root.round)
         -- Keep only the first validated edge, never an ID or caption from a save.
-        if item.rule.id=='front_memory' and not used.receipt and runtime.config.receipt then
+        if data.receipt==true and not used.receipt and runtime.config.receipt then
             used.receipt = {data.regions[intent.source],data.regions[region]}
         end
         return

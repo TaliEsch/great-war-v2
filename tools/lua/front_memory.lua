@@ -57,7 +57,6 @@ local function vm(options)
     game.Get_Campaign_Game_Round = function() return round end
     game.Is_Object_In_State = no
     local misc = e.PG_Import('Design.Misc')
-    e.Misc=misc
     misc.DialogBox_Display_Popup = function(id,text,handler)
         assert(options.receipt and e.V2_State.receipt_attempted==true and e.V2_Busy)
         assert(id=='V2_front_memory_report' and handler==e.V2_DismissReceipt)
@@ -94,7 +93,7 @@ local function vm(options)
         local file = key:gsub('%.','/')..'.lua'
         if restricted then return restricted_require(key) end
         if file==stock then
-            e.PGGame=game
+            e.PGGame,e.Misc=game,misc
             e.TGWStrategicEventManager={CampaignInstances={CAMPAIGN_STRATEGIC_ALLIES_01=3}}
             e.Main=function() stock_calls=stock_calls+1 end
             return true
@@ -115,6 +114,7 @@ local function vm(options)
         return value
     end
     load(path..'MapScripts/V2_Campaign.lua',e)
+    assert(e.Misc==misc and e.PGGame==game) -- private validation relies on the stock imports
     local rt=e.V2_Runtime
     for _,library in ipairs({rt.hooks,rt.core,rt.core.operations,rt.util,rt.store,rt.modules[1].rule,rt.log}) do
         for k,v in pairs(library) do
@@ -180,6 +180,13 @@ local a,b,c='STRATEGIC_REGION_19','STRATEGIC_REGION_20','STRATEGIC_REGION_32'
 local trench,bunker='FIRING_TRENCH_BASIC_01','TRENCH_RESERVE_BUNKER'
 local function report(from,to,n,name)
     return {Source=from,Dest=to,Count=n,ObjectType=name or trench}
+end
+do
+    local e,send,tick,_,calls=vm{receipt=true}
+    e.V2_Runtime.modules[1].data.receipt=nil
+    send('destroyed',report(a,b,2))
+    tick()
+    assert(#calls==0 and e.V2_State.receipt_attempted==false)
 end
 -- Exercise both directions, one-shot reservation, control and reload boundaries.
 for _,edge in ipairs({{a,b,'19_20'},{b,a,'20_19'},{a,c,'19_32'},{c,a,'32_19'}}) do
@@ -296,6 +303,7 @@ do
 end
 do
     local e,send,advance,_,calls,log=vm{}
+    assert(e.Misc==misc and e.PGGame==game) -- private validation relies on the stock imports
     local rt=e.V2_Runtime
     rt.config.log_prefix='fixture '
     local n=#log
@@ -423,6 +431,7 @@ for _,answer in ipairs({false,'unknown','throws'}) do
 end
 do
     local e,send,advance,reload,calls=vm{writes=true}
+    assert(e.Misc==misc and e.PGGame==game) -- private validation relies on the stock imports
     local rt=e.V2_Runtime
     local rule=rt.modules[1].rule
     local step=rule.step
