@@ -6,7 +6,7 @@
 
 **Design slots: 2/2.** First implementation commits below give latest possible start times, not permission to reset a clock. Use earlier work where known. UTC, December 2026:
 
-- **1 · Persistence between battles (first priority).** `1923be2`, 16 Dec 08:12; reach a real mechanic test by 18 Dec 08:12 at latest. P2 stopped before Loaded. Narrow or cut this approach if it cannot reach play. Claude separately requested [one P8 retry](workers/P8.md) after the [startup investigation](docs/tests/startup.md). P8 reached June with no battle. [Empty-turn control](docs/tests/startup.md#p8-campaign-control--not-daily-evidence) only. Retire this one-shot diagnostic method: no detectable difference between absent qualifying losses and missing delivery. P8 authority closed. [P9](workers/P9.md) separately requested by Claude: identify the province first and commit the named manual battle.
+- **1 · Persistence between battles (first priority).** `1923be2`, 16 Dec 08:12; reach a real mechanic test by 18 Dec 08:12 at latest. P2 stopped before Loaded. Narrow or cut this approach if it cannot reach play. Claude separately requested [one P8 retry](workers/P8.md) after the [startup investigation](docs/tests/startup.md). P8 reached June with no battle. [Empty-turn control](docs/tests/startup.md#p8-campaign-control--not-daily-evidence) only. Retire this one-shot diagnostic method: no detectable difference between absent qualifying losses and missing delivery. P8 authority closed. [P9](workers/P9.md) manually engaged Verdun → Thionville and returned to the map ([K05c–K07l](docs/designs/campaign-fronts.md#p9--manual-battle-and-campaign-return)). No promotion from stock results.
 - **2 · Frontline upkeep** (admitted 16 Dec 15:01 UTC after the depot cut). Feasibility only; no implementation yet. Require visible pre-attack cost, AI parity and no loss of the last attack. Keep Supply orders as a measured comparison, not a balanced release feature.
 - **Cut · Depot delay** (`40a6500`, 16 Dec 11:25; tested 14:53). [P7 H05b–H07b, H09c–d](docs/tests/preparation.md#p7--amiens-one-order): the first level and 400 pipeline appeared immediately for 400 Gold and were unchanged in June. No verified delay. Does not increase the count.
 - **Queue, not active:** vulnerable research labs next; unlock cost later. See [expected value and parked work](PLAN.md). Admit only after verification or an explicit cut. W30 and other prototypes parked. Preserve evidence; report missed gates, not retrospective passes.
@@ -38,6 +38,10 @@
 | Champagne AI | Deferred | No active change | No | No |
 
 **Daily integrated build · verified-only owner checkpoint 22 Dec evening unless cancelled · no freeze or fixed final deadline.** Keep all eight and maps in scope as backlog, not simultaneous designs. A skirmish does not verify a campaign feature. Play-tests run in play-test workers via `../real-game-run` (AGENTS, owner 16 Dec). At risk: precise physical damage replay, permanent point control and the cross-battle state bridge. No full railway simulator or per-unit XP system forecast.
+
+## 16 Dec 16:19 UTC · manual battle returned
+
+- Independently checked `../play-evidence/P9/` K05c/h/i, K06p, K07b/e/l: deployment, ceasefire, infantry casualties, **Minor Loss Verdun » Thionville** on the campaign map. Reported −15 Gold, −100 Supply and −1/+1 Will. The attack was committed; no confirmed qualifying destruction or V2 recall in these frames. Diagnostic build only. No matched calibration.
 
 ## 16 Dec 16:11 UTC · P9 manual route
 

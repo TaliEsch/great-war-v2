@@ -34,3 +34,14 @@ Lead review of `../play-evidence/P9/`, not the daily. K04b/d2 showed **Units to 
 3. K04n: right-click the Thionville name. **Battlefield Deployment** identifies **Verdun » Thionville**, Allies attacking, Central Powers defending, 1,500 available Supply and attack cost 100. Choose **Engage Battle** on the matching panel. The Minor Victory estimate belongs to auto-resolution, not the manual result.
 
 This is one successful preview, not a claim that terrain clicks always fail. Use fresh labels and the full pending header rather than copied coordinates.
+
+### P9 · manual battle and campaign return
+
+The named engagement went beyond the preview. Lead checked these private receipt-build frames:
+
+- **K05c, K05h, K05i:** deployment at Thionville, three French infantry markers and the Begin Battle confirmation.
+- **K06p, K07b:** the Cease Fire confirmation explicitly retains the current results, followed by the May 1916 Thionville ceasefire screen.
+- **K07e:** Battle for Thionville, Minor Loss. The casualty rows list infantry. Neither these rows nor the score establish a destroyed trench or bunker.
+- **K07l, 16:19:21 UTC:** back on the campaign map, **Minor Loss, Verdun » Thionville**. Gold Reserves Spent −15, Global Supply Spent −100, National Will −1 Allies / +1 Central Powers. The four Thionville stars are unchanged. The manual result was **not** the auto-resolution estimate.
+
+The campaign result confirms the direction, return and reported cost. It is stock feedback, **not** a V2 field report. Only a separate next-round message naming the relevant front can establish receipt of a qualifying loss report in this kit. Even that would not show a price effect, repeated-visit behaviour or survival across a saved-game reload.
