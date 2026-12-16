@@ -31,7 +31,7 @@ def idle():
     processes = sp.check_output(['ps', '-Aww', '-o', 'comm=,args='], text=True, errors='replace')
     for line in processes.splitlines():
         if re.search(r'(?i)^\s*(?:\S+\.exe\b|wine|proton|greatwar|thegreatwar|public_pg|pressure-vessel|reaper\b|steam-launch-wr)|(?:[\\/ ]TheGreatWar[\\/]|[\\/]compatdata[\\/]2109370\b|SteamLaunch AppId=)', line):
-            raise SystemExit('Possible game process; refusing editor')
+            raise SystemExit('Possible game process; refusing editor (' + ('shell or tool' if line.split()[0] in ('bash', 'sh', 'node', 'python3') else 'other') + ')')
 
 
 def inkling(user=False):
