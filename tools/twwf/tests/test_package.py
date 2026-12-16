@@ -1,3 +1,4 @@
+import codecs
 import re
 import tempfile
 import unittest
@@ -21,6 +22,21 @@ def sample(names):
 
 
 class MergeTest(unittest.TestCase):
+    def test_english_fallback_table(self):
+        text = {"TEXT_Z": 'Crête, "north"', "TEXT_A": "Bridge"}
+        encoded = package.english_table(text)
+        self.assertTrue(encoded.startswith(codecs.BOM_UTF16))
+        header, row_z, row_a = rows({CSV: encoded})
+        self.assertEqual(len(header), 23)
+        self.assertEqual(
+            ",".join(header),
+            "TEXT ID,AUDIO TAG,CHARACTER,ENGLISH,UNITED_KINGDOM,GERMAN,FRENCH,SPANISH,ITALIAN,JAPANESE,"
+            "KOREAN,CHINESE,RUSSIAN,POLISH,THAI,CZECH,TURKISH,PORTUGUESE,HUNGARIAN,DUTCH_NL,ARABIC,"
+            "ROMANIAN,CHINESE_TAIWAN",
+        )
+        self.assertEqual(row_z, ["TEXT_Z", "", "", *([text["TEXT_Z"]] * 20)])
+        self.assertEqual(row_a, ["TEXT_A", "", "", *([text["TEXT_A"]] * 20)])
+
     def test_preserve_cards(self):
         first, second, all_three = sample("AB"), sample("C"), sample("ABC")
         compare(all_three, first, second)

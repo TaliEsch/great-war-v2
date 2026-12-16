@@ -14,7 +14,7 @@ from PIL import Image
 from tools.maps.skirmish import parse_sob
 from tools.twwf.screen import MOVE, PALETTE, SCALE, TERRITORY, check_grid, crop, legend, patch, scale
 
-from . import relief, waist_extension
+from . import relief, waist_evidence
 from .deploy import BOURLON, PHASES, WAIST, D, plan, positions, scripts
 from .intake import ROWS, collect, fetch, inspect, require
 
@@ -211,5 +211,5 @@ def verified(stem, root, receipt, views):
     layout, objects, samples = surveyed(stem, files, raw)
     heights = relief.check(stem, raw["height"], objects, samples)
     if stem == WAIST:
-        require(waist_extension.compare(files, raw) == heights, "W19 relief mismatch")
+        require(waist_evidence.compare(files, raw, panes=panes, surveyed=surveyed) == heights, "W19 relief mismatch")
     return files, layout, heights

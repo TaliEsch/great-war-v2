@@ -1,16 +1,19 @@
 """Generate our own mod card and official UTF-16 text table."""
 
-import sys
-from importlib import import_module
-from pathlib import Path
+if __name__ == "__main__" and not __package__:
+    import os
+    import sys
+    from pathlib import Path
+
+    # The script writes only repository-relative assets, even when invoked from elsewhere.
+    os.chdir(Path(__file__).resolve().parents[2])
+    os.execv(sys.executable, [sys.executable, "-B", "-m", "tools.lua.presentation", *sys.argv[1:]])
 
 from PIL import Image, ImageDraw, ImageFont
 
-root = Path(__file__).resolve().parents[2]
-if not __package__:
-    sys.path.insert(0, str(root))
-package = import_module("tools.twwf.package")
-mod = root / "mod"
+from tools.twwf.package import ROOT, english_table
+
+mod = ROOT / "mod"
 strings = {
     "TEXT_V2_CAMBRAI": "V2 | Cambrai: A line in the balance",
     "TEXT_V2_CAMBRAI_DESC": (
@@ -24,7 +27,7 @@ strings = {
         "for 60s. Losing it resets its clock. Separate bonus clock; normal victory. Try the Allies."
     ),
 }
-(mod / "Data/Text/V2.csv").write_bytes(package.english_table(strings))
+(mod / "Data/Text/V2.csv").write_bytes(english_table(strings))
 
 card = Image.new("RGB", (1200, 858), "#172e33")
 d = ImageDraw.Draw(card)
