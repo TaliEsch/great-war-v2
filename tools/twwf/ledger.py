@@ -5,7 +5,7 @@ import json
 import re
 import subprocess
 
-from .package import ROOT, git, snapshot
+from .package import ROOT, git
 from .validation import label, require, unique
 
 MECHANICS = {
@@ -32,7 +32,7 @@ def proof(root, link):
     require(re.fullmatch(r'docs/tests/[A-Za-z0-9_-]+\.md(#[a-z0-9_-]+)?', label(link)),
             f'invalid evidence link: {link}')
     name, _, anchor = link.partition('#')
-    path = root / name
+    path = root.resolve() / name
     require(path.resolve() == path and path.is_file(), f'missing or indirect evidence: {name}')
     body = path.read_text(encoding='utf-8')
     if anchor:
@@ -45,16 +45,27 @@ def proof(root, link):
     return body
 
 
-def validate(data, now, root=ROOT):
-    """Check the full inventory and return verified rows keyed by stable ID."""
+def inventory(data):
+    """Check both trees structurally without looking up old evidence in a new checkout."""
     require(isinstance(data, dict) and data.keys() == {'mechanics', 'pending_tests'}, 'invalid ledger')
     rows, pending = data['mechanics'], data['pending_tests']
-    require(isinstance(rows, dict) and rows.keys() == MECHANICS, 'unexpected mechanic inventory')
-    verified = {}
-    used = set()
+    require(isinstance(rows, dict) and rows.keys() <= MECHANICS and rows, 'invalid mechanic inventory')
+    require(isinstance(pending, dict) and pending.keys() <= rows.keys(), 'invalid pending tests')
+    for start in pending.values():
+        utc(start)
     for key, row in rows.items():
         require(isinstance(row, dict) and row.keys() == P5.keys()
                 and type(row['verified_in_game']) is bool, f'invalid row: {key}')
+    return rows, pending
+
+
+def validate(data, now, root=ROOT):
+    """Check the full inventory and return verified rows keyed by stable ID."""
+    rows, pending = inventory(data)
+    require(rows.keys() == MECHANICS, 'incomplete mechanic inventory')
+    verified = {}
+    used = set()
+    for key, row in rows.items():
         link, stamp, evaluator = row['evidence'], row['utc'], row['evaluator']
         if not row['verified_in_game']:
             require((link, stamp, evaluator) == (None, None, None), f'unverified metadata: {key}')
@@ -68,7 +79,7 @@ def validate(data, now, root=ROOT):
                     and re.search(rf'\b{evaluator}\b', text),
                     f'need evaluator and dated proof: {key}')
         verified[key] = row
-    require(isinstance(pending, dict) and len(pending) <= 2 and pending.keys() <= MECHANICS - verified.keys(),
+    require(len(pending) <= 2 and not pending.keys() & verified.keys(),
             'invalid pending test slots')
     for key, start in pending.items():
         require(utc(start) <= now, f'future implementation: {key}')
@@ -98,13 +109,16 @@ def check_changes(previous, current, branch):
         require(current['pending_tests'].get(key, start) <= start, f'{key}: test clock moved later')
 
 
-def base_data(sha):
+def base_data(sha, root=ROOT):
     """Distinguish initial ledger adoption from missing history or a corrupt base."""
     require(re.fullmatch('[0-9a-f]{40}', sha), 'expected full base SHA')
-    if not git('ls-tree', sha, '--', 'features.json'):
+    repo = ('-C', str(root.resolve()))
+    entry = git(*repo, 'ls-tree', sha + '^{commit}', '--', 'features.json')
+    if not entry:
         return None
-    data = json.loads(snapshot(sha, ['features.json'])['features.json'], object_pairs_hook=unique)
-    require(isinstance(data, dict), 'invalid ledger base')
+    require(entry.startswith(b'100644 blob '), 'expected regular ledger in base')
+    data = json.loads(git(*repo, 'cat-file', 'blob', sha + ':features.json'), object_pairs_hook=unique)
+    inventory(data)
     return data
 
 
@@ -160,7 +174,7 @@ def main(argv=None, root=ROOT):
         verified = validate(data, now, root)
         require((args.base is None) == (args.branch is None), 'pair --base and --branch')
         if args.base is not None:
-            check_changes(base_data(args.base), data, args.branch)
+            check_changes(base_data(args.base, root), data, args.branch)
         line, status = report(verified, data['pending_tests'], now)
         print(line)
         print(status)

@@ -3,7 +3,9 @@ from contextlib import redirect_stdout, redirect_stderr
 from copy import deepcopy
 from io import StringIO
 import json
+import os
 from pathlib import Path
+import subprocess
 from tempfile import TemporaryDirectory
 import unittest
 
@@ -43,6 +45,54 @@ class LedgerTest(unittest.TestCase):
         with redirect_stdout(out), redirect_stderr(StringIO()):
             ledger.main(['--at', at, *args], self.root)
         return out.getvalue()
+
+    def fixture_git(self, *args):
+        """Only the temporary repository, without inherited Git settings or hooks."""
+        return subprocess.check_output(
+            ['git', '-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid', *args],
+            cwd=self.root, env={'PATH': os.environ['PATH'], 'HOME': str(self.root),
+                                'GIT_CONFIG_NOSYSTEM': '1'}, text=True).strip()
+
+    def commit_base(self, data=None):
+        if data is not None:
+            self.source.write_text(json.dumps(data))
+            self.fixture_git('add', 'features.json')
+        self.fixture_git('commit', '-q', '--allow-empty', '-m', 'fixture')
+        return self.fixture_git('rev-parse', 'HEAD')
+
+    def test_cli_git_base_and_branch(self):
+        self.fixture_git('init', '-q', '--template=', '--object-format=sha1')
+        empty = self.commit_base()
+        self.assertIsNone(ledger.base_data(empty, self.root))
+        self.cli('--write')
+        self.cli('--check', '--base', empty, '--branch=w/W44')
+        base = self.commit_base(self.base)
+        self.rows['better_ai'] = NEW.copy()
+        self.source.write_text(json.dumps(self.data))
+        self.cli('--write')
+        self.assertEqual(ledger.base_data(base, self.root), self.base)
+        self.assertRaises(SystemExit, self.cli, '--check', '--base', empty, '--branch=w/E21')
+        self.assertRaises(SystemExit, self.cli, '--check', '--base', base, '--branch=untrusted')
+        self.cli('--check', '--base', base, '--branch=w/E21')
+        advanced = self.commit_base(self.data)
+        self.cli('--check', '--base', advanced, '--branch=w/W44')
+
+    def test_bad_base_is_not_bootstrap(self):
+        self.fixture_git('init', '-q', '--template=', '--object-format=sha1')
+        for bad in ['HEAD', '', '0' * 40, 'a' * 39, '--help']:
+            self.assertRaises(SystemExit, self.cli, '--base', bad, '--branch=w/W44')
+        for bad in [{}, {'mechanics': self.rows}, {'pending_tests': {}},
+                    dict(self.base, pending_tests=[]), dict(self.base, mechanics={'deep_front': {}})]:
+            sha = self.commit_base(bad)
+            self.source.write_text(json.dumps(self.data))
+            self.assertRaises(ValueError, ledger.base_data, sha, self.root)
+            self.assertRaises(SystemExit, self.cli, '--base', sha, '--branch=w/W44')
+
+    def test_evidence_root_aliases(self):
+        alias = self.root / 'alias'
+        alias.symlink_to(self.root, target_is_directory=True)
+        for root in [alias, Path(os.path.relpath(self.root))]:
+            self.assertIn('Synthetic.', ledger.proof(root, ledger.P5['evidence']))
 
     def test_inventory_schema_and_duplicates(self):
         self.assertEqual(len(self.rows), 14)
