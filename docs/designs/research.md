@@ -1,6 +1,6 @@
 # Research investment · a laboratory or an operation?
 
-**Author:** OpenChamber · **Date:** 16 December 2026 · **Status:** active no-lab parity assessment for the [shared economy comparison](campaign-v2.md#one-campaign-economy). Supply-priced unlocks remain queued. No gameplay changes or reserved trial slot.
+**Author:** OpenChamber · **Date:** 16 December 2026 · **Status:** parked after the [XML scale audit](../research/scale-parity.md) and [unlock fee cut](../research/unlock-payment.md). The tests below are conditions for any different approach, not a current assignment. No gameplay changes or reserved trial slot.
 
 ## Overview
 
@@ -62,7 +62,7 @@ Use one positive integer factor **k**. For every resolved stock value in RP, inc
 
 ### Candidate and boundaries
 
-Test a two-turn, 1,200-Gold lab on an owned front-line region, exposed to capture. This is an experimental price, twice a basic depot, not evidence of affordability. Require adjacency to an enemy region at order and on each qualifying income interval. If the front moves away the building remains but pays nothing. Start with **one shared bonus per side**, not per lab: +1 rescaled RP for a complete eligible interval, regardless of captured duplicates. Disallow buying another while one is owned or queued. Extra captured labs cannot stack or trigger catch-up. If eligibility changes during the interval, skip the affected grant; verify lifecycle order rather than guessing from end-turn ownership.
+Test a two-turn, 1,200-Gold lab on an owned front-line region, exposed to capture. This is an experimental price, twice the reference price but three times the [400 Gold P7 actually paid](../tests/preparation.md#p7--amiens-one-order), not evidence of affordability. Require adjacency to an enemy region at order and on each qualifying income interval. If the front moves away the building remains but pays nothing. Start with **one shared bonus per side**, not per lab: +1 rescaled RP for a complete eligible interval, regardless of captured duplicates. Disallow buying another while one is owned or queued. Extra captured labs cannot stack or trigger catch-up. If eligibility changes during the interval, skip the affected grant; verify lifecycle order rather than guessing from end-turn ownership.
 
 A continuous +1 on a base of 4 is still **25%**, or **12.5%** while a +4 Science Grant applies. A one-lab cap alone cannot ensure near-stock pace. Test shorter uptime, higher cost and a different common factor; do not use Supply starvation to mask excessive RP production. Measure the no-threat, earliest-build case as well as repeated losses. A successful permanent runaway economy rejects that configuration.
 

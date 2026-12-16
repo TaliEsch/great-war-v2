@@ -17,12 +17,13 @@ This plan and [ARCHITECTURE.md](ARCHITECTURE.md) are the project overview for ea
 ### 2. Better AI · research only
 
 [W39](workers/W39.md) is the **one dedicated research worker**. Require a sourced comparison of strategy/RTS/wargame techniques, this game's Lua and community evidence, concrete engine options and quality measures. Keep that research running alongside implementation. The [research brief](docs/research/ai-opponent.md#research-worker--only-at-ai-admission) details the remit; the existing note is not the deliverable. Then establish matched stock baselines and test one improvement at a time, from battlefield decisions to campaign choices. Counter-attacks, over-commitment responses and temperaments are examples to challenge, not rules to encode. Keep what plays best: challenging, fair and varied.
+
 ## Supply and research · findings, no active slot
 
 [Frontline upkeep cut](docs/designs/upkeep.md): no shared pre-attack quote or confirmed once-only national debit that protects both sides’ last 100 Supply.
 
 - **[W37 XML-only labs cut](docs/research/scale-parity.md).** The strategic buyer's literal `< 5` threshold changes the decision at ×4. Keep stock RP. A future parity attempt needs a supported AI threshold change, grant controls and the same integer scale for both buyers; never substitute fractional output.
-- **[W38 Supply-priced unlocks cut](workers/W38.md).** No supported common pre-commit gate for RP and national Supply. Keep stock prices. Neither an Apply listener nor billing after a grant protects both buyers.
+- **[W38 Supply-priced unlocks cut](docs/research/unlock-payment.md).** No supported common pre-commit gate for RP and national Supply. Keep stock prices. Neither an Apply listener nor billing after a grant protects both buyers.
 - Ordinary depots stay. [P7](docs/tests/preparation.md#p7--amiens-one-order) showed immediate level I and pipeline capacity; the 0.7 delay is cut. [P5](docs/tests/preparation.md#p5--one-order-settled) proved one 0.8 purchase, not balance or AI parity. P6 did not establish a stock result. No third unchanged comparison package.
 - Evaluate the [five candidates as one economy](docs/designs/campaign-v2.md#one-campaign-economy), **not** as concurrent designs. Admit the next item only after verification or an explicit cut frees a slot.
 
