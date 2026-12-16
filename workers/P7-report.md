@@ -1,0 +1,14 @@
+# P7 · one regional depot test · 16 Dec 2026 UTC · [brief](P7.md)
+- 14:40:23 · one offline `real-game-run --mod V2-daily-7f77666f2d0c.zip 25`; `v2-day2.1`, ZIP SHA-256 per brief, REVISION and all 34 hashes matched. Private `../play-evidence/P7/` PNG stems below (`-full` originals).
+- 14:40–14:46 · H01a–h BUILD 822194, Mod Manager → only The Great War V2 (General, Supply depots, 0.7), enabled and accepted restart. H01i–l same build; H01k yellow Loaded.
+- 14:46–14:48 · H02a–f new Allied Nations 1916, changed Trainee to Soldier (H02e), H03a–c May 1916 Strategic Frontline → intro.
+- 14:50–51 · H03d intro → H03e–g first map, 6,000 Gold / 2,000 global Supply, New Research Grants +1 (2/turn), Belgian Liberation and Deadly Nest listed.
+- 14:51–52 · H04a–b untouched Villers-Bretonneux: three crates I, 700 upgrade, 400 pipeline / 900 local. H05a selected Amiens: 0 / 0, six empty slots, same crates marked `--`, **400** (not 600), no pending order. Sent frame reference to lead before spending.
+- 14:53:38 · H05b reconfirmed after lead authorized 400. One click on Amiens crates at 14:53:48; no confirmation or second purchase. H06a still shows pre-debit state.
+- 14:53:54 · H06b already **5,600 / 2,000** (−400 Gold only), **400 pipeline / 0 local**. Tooltip now Supply Depot II, 700, cap to 600. No pending timer seen; no level I tooltip captured.
+- 14:54 · H07a Villers-Bretonneux → H07b reselected Amiens: I, upgrade 700, still 400 / 0 and 5,600 / 2,000, same May turn.
+- 14:54–57 · H08a–d acknowledged Belgian Liberation and Deadly Nest objectives (no reward), ended turn once. H08e–j Enemy Spy! report at Lille.
+- 14:57–58 · H08k–l forced AI battle at Châtillon-sur-Marne, auto-resolved Major Loss (−80 Gold / −100 Supply). H08m June 1916: 5,520 / 1,900 before +1,200 Gold income, +2 research.
+- 14:58–59 · H09a–b Spies Everywhere (−5 National Will), Raw Conversion listed. H09c Allied Amiens still I, 700 upgrade, 400 / 0; globals 6,720 / 1,900. H09d untouched Montdidier empty, 400 price, 0 / 0.
+- **No visible one-turn delay:** tier and pipeline changed in May, not June. Neither actual tactical availability nor the cause of the price difference was tested. Recommend against claiming delayed capacity from this build.
+- 14:59–15:00 · H10a–d quit without saving, then Exit to Desktop. 15:01:47 `runner.log`: `game ended: closed`, `removed: V2`. 54 private frame pairs; temporary previews removed.
