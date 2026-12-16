@@ -100,7 +100,8 @@ def main(tag, recipe, overlay=None):
     recipe = Path(recipe).resolve()
     check(overlay is None or (overlay == "visual" and recipe.name in
           {"crosscheck.steps", "crossground.steps", "crossheight.steps", "artcheck.steps", "forest.steps", "seasons.steps", "vertex.steps", "triangle.steps"}), "incorrect overlay")
-    stand = recipe.name in ('woodpair.steps', 'woodsave.steps', 'woodcheck.steps')
+    pocket = recipe.name in ('pocket.steps', 'pocketsave.steps', 'pocketcheck.steps')
+    stand = pocket or recipe.name in ('woodpair.steps', 'woodsave.steps', 'woodcheck.steps')
     visual = overlay == "visual" or recipe.name in {'scenery.steps', 'palette.steps', 'orchard.steps', 'grove.steps', 'dress.steps'}
     crossing = stand or visual or recipe.name in {'crossing.steps', 'crosscheck.steps', 'crossground.steps', 'crossheight.steps'}
     work = root / 'work'
@@ -141,7 +142,7 @@ def main(tag, recipe, overlay=None):
     maps = work/'prefix/pfx/drive_c/users/steamuser/Documents/Petroglyph/TheGreatWar/Custom_Maps'
     check(maps.resolve() == maps, 'unsafe Documents')
     if visual or stand:
-        label = 'forest' if stand else 'visual'
+        label = 'pocket' if pocket else 'forest' if stand else 'visual'
         source = work/label
         check(source.resolve() == source and source.is_dir() and not source.stat().st_mode & 0o077, 'need separate scenery copy')
         for path in source.rglob('*'):
@@ -160,7 +161,9 @@ def main(tag, recipe, overlay=None):
                   "504d4b52958582d83055df26bdd66901547cbdb8b10d2a6c1f435fe6d1266f09", "unreviewed tint")
             (run/'paint.sha256').write_text(hashlib.sha256(paint.read_bytes()).hexdigest()+'\n')
             args.extend(['--ro-bind', str(paint), '/harvest/Harvest.tga'])
-        writable = recipe.stem == 'woodsave' if stand else overlay is None
+        writable = recipe.stem in ('woodsave','pocketsave') if stand else overlay is None
+        if recipe.stem == 'pocketsave':
+            check(not any('pocket' in name.name.lower() for name in source.iterdir()), 'keep previous pocket safe')
         args.extend(["--bind" if writable else "--ro-bind", str(source), '/'+str(maps.relative_to(work))])
         maps = source
     outputs = {p.name.casefold() for p in maps.glob('*')}

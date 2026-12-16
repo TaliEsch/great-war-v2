@@ -9,13 +9,14 @@ from scenery import visual_files
 TED = '25c42fef6fd4ea89d084f85a733f6c5b7b553300a5b9bfea32de8af59ca5959f'
 
 
-def scratch(write=False):
-    folder = PRIVATE/'forest'
+def scratch(write=False, label='forest'):
+    require(label in ('forest','pocket'), 'unknown stand')
+    folder = PRIVATE/label
     require(folder.resolve() == folder and not PRIVATE.stat().st_mode & 0o077, 'unsafe private path')
     entries = visual_files()
     if write:
         folder.mkdir(mode=0o700)
-    require(folder.is_dir() and not folder.stat().st_mode & 0o077, 'need private forest overlay')
+    require(folder.is_dir() and not folder.stat().st_mode & 0o077, 'need private stand overlay')
     for item in entries:
         src = Path(item['source'])
         if src.suffix == '.tga':
@@ -31,20 +32,37 @@ def scratch(write=False):
 
 
 
-def exclusive_layer(folder):
+def region_change(old, new):
+    """Require exactly one editor-produced region payload change; never interpret it."""
+    tag = b'<Chunk Name="TERRAIN_REGION_BITS_DATA_64_CHUNK" Id="8032016">'
+    def parts(xml):
+        require(xml.count(tag) == 1, 'missing unique region data')
+        head, rest = xml.split(tag)
+        marker, start, raw = rest.partition(b'<Raw>')
+        payload, end, tail = raw.partition(b'</Raw>')
+        require(start and end and not marker.strip() and payload and b'<' not in payload, 'region field')
+        return (head,marker,tail), payload
+    a, before = parts(old)
+    b, after = parts(new)
+    require(a == b and len(before) == len(after) and before != after, 'unexpected region XML drift')
+
+
+def exclusive_layer(folder, layer='FOREST'):
     """The original TED, control and shared layers must survive Save As.
 
     Require the renamed XML to differ only where the editor records its
-    name. Treat the two new native passability files as opaque, not a test
+    name (plus the region payload in the POCKET experiment). Treat the
+    two new native passability files as opaque, not a test
     of the paint or the contexts. Those must be read back through the GUI.
     """
     from crossing import TITLE
     baseline = TITLE+'_SHARED'
-    saved = TITLE+'_FOREST'
+    require(layer in ('FOREST', 'POCKET'), 'unexpected layer')
+    saved = TITLE+'_'+layer
     originals = {TITLE+'.ted'} | {f'{TITLE}_{layer}.{ext}' for layer in
                                   ('SHARED','ALLIED_CTRL') for ext in ('sob','cpd','gpd')}
     names = {saved+'.'+ext for ext in ('sob','cpd','gpd')}
-    require({p.name for p in folder.iterdir()} == originals|names, 'unexpected forest outputs')
+    require({p.name for p in folder.iterdir()} == originals|names, 'unexpected stand outputs')
     results = {}
     for name in sorted(names):
         path = folder/name
@@ -54,8 +72,12 @@ def exclusive_layer(folder):
         if path.suffix == '.sob':
             source = (folder/(baseline+'.sob')).read_bytes()
             old = (baseline+'.sob').encode()
-            require(source.count(old) == 1 and blob == source.replace(old,name.encode()),
-                    'unexpected shared XML drift')
+            require(source.count(old) == 1, 'unexpected internal name')
+            reference = source.replace(old,name.encode())
+            if layer == 'POCKET':
+                region_change(reference, blob)
+            else:
+                require(blob == reference, 'unexpected shared XML drift')
         results[name] = digest(blob)
     return results
 

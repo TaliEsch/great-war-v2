@@ -1,0 +1,39 @@
+tall
+wait 17
+click 22 37
+wait 1
+dialog 83 83 Open
+wait 2
+expect open Open
+type V2_BELLICOURT_00.ted
+key Return
+wait 16
+expect terrain V2_BELLICOURT_00.ted - <no server object file>
+click 22 37
+wait 2
+dialog 111 156 Open
+wait 2
+expect object Open
+type V2_BELLICOURT_00_SHARED.sob
+key Return
+wait 12
+expect shared V2_BELLICOURT_00.ted - V2_BELLICOURT_00_SHARED.sob
+click 1374 62
+wait 26
+move 1067 830
+key ctrl+d
+wait 1
+wheel 38 5
+wait 13
+snap before
+click 111 256
+wait 9
+move 1360 813
+wait 1
+click 1360 813
+wait 6
+paint 1305 776 1450 799 348 696 0 121 121
+move 550 820
+wait 3
+snap pocket
+end
