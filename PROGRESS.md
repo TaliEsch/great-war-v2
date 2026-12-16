@@ -25,6 +25,11 @@
 
 **Trial 22 Dec 2026 evening · freeze 29 Dec evening · integration, play tests, fixes and guide 30–31 Dec · final 1 Jan 2027.** Keep all eight and the maps in scope. Both handoffs exclude unverified features. A skirmish does not verify a campaign feature. Play-tests run in play-test workers via `../real-game-run` (AGENTS, owner 16 Dec). At risk: precise physical damage replay, permanent point control and the cross-battle state bridge. No full railway simulator or per-unit XP system forecast.
 
+## 16 Dec 10:41 UTC · directional receipt review
+
+- #14 merged `c89819d`. W27 dispatched from `628bd34` for one offline supply commitment; no activation. W26 has its own editor copy. Keep the campaign observer separate from `v2-day2`.
+- #15 `823bcd7` vs `628bd34`: lead inspected Core → entry, Store and kit selection. Diagnostic UI only, first validated ordered candidate, no second subscription or engine effect. Lead `tools/check` comparison: 11 tools folders / 192 files, 140 Python / 15,485 → 15,527 lines, both `duplicates.txt` zero, 14 Lua, 48 → 49 shared + 4 smoke controls and two offline replays (`work/receipt-gate.x9OZxh/`). Separate silent and receipt ZIPs exercised against stock sandbox and simulated dialog API. No live campaign evidence.
+
 ## 16 Dec 10:28 UTC · observer review and play-test dispatch
 
 - P1 restarted from master after the explicit `real-game-run` exception. Worker reported launch at 10:24 UTC; the earlier handoff request is superseded. Await ordered game frames, not a second launch. Runner sensor-loss gap raised to Claude. W26: lead independently ran `tools.fields.deploy.reference()` against the five private stock inputs and `deploy.pair` on `V2_BOURLON_01`: radius 960, 272 samples, 264 distinct positions. No terrain/woodland claim.
