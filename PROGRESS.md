@@ -27,6 +27,11 @@
 
 **Trial 22 Dec 2026 evening · freeze 29 Dec evening · integration, play tests, fixes and guide 30–31 Dec · final 1 Jan 2027.** Keep all eight and the maps in scope. Both handoffs exclude unverified features. A skirmish does not verify a campaign feature. Play-tests run in play-test workers via `../real-game-run` (AGENTS, owner 16 Dec). At risk: precise physical damage replay, permanent point control and the cross-battle state bridge. No full railway simulator or per-unit XP system forecast.
 
+## 16 Dec 11:52 UTC · observer continuity review
+
+- #22 `d16592d` vs `85bc8fb`: reviewed Hooks → Core and engine boundary, one shared disable path, no stock bypass or regional writes. Off-round ownership used to drop silently before candidate selection. Schema 3 rejects older roots. Simulated only; daily unchanged.
+- Lead `tools/check` and both full duplicate reports: 11 tools folders / 193 files, 140 Python / 16,129 lines, 0 duplicate lines, 16 mod Lua, 64 shared + 4 smoke and 3 replays on each (`work/churn.k3cx5L45`). Both observer modes replayed extracted scripts with the stock sandbox and native doubles, including ownership timing and expiry. Not game evidence.
+
 ## 16 Dec 11:44 UTC · cleanup confirmed by Claude
 
 - P3 #21 merged `cef8459`, worker retired. Claude confirmed the interrupted caller took the runner with it. V2 removed and pre-run profile restored by Claude at 11:42. The runner now has an independent session; no exit message expected for P3.
