@@ -32,6 +32,7 @@
 
 - #26 `be2713f` vs `3e112f6`: reviewed private replay and instructions, extends the shared harness without new runtime hooks, shipped files or native calls. Tested all nine registration failures and stock Lua decoders with distinct typed fixture slots, including asymmetric Source/Dest. Neither campaign delivery nor the location of physical losses is proven. Daily and P2 kit unchanged.
 - Lead `tools/check` and both full duplicate reports (`work/signal-gate.89K4chEa/`): unchanged 11 tools folders / 193 files, 140 Python / 16,120 lines, zero duplicate lines, 16 Lua; 64 shared + 4 smoke and three synthetic replays. Replayed both private package modes separately against shipped sandbox and extractor code.
+- #26 `22e64a7`: Gemini low addressed with unconditional synthetic reader checks for swapped fields and wrong type. Reviewed test-only diff; repeated lead `tools/check` comparison `f5f8b99` → `2e1f8d1` and full duplicate reports (`base2`, `combined2`), zero duplicates and all counts unchanged. Private extracted receipt replay still offline.
 - W30 started on one hold decision; independent design review required. No field, UI or gameplay integration.
 
 ## 16 Dec 12:57 UTC · comparison stopped before menu
