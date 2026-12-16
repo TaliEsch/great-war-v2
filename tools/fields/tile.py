@@ -17,8 +17,12 @@ CARDS = {
 }
 
 
-def briefing(stem):
+def briefing(stem, *, sparse=False):
     name, title, choice = CARDS[stem]
+    if sparse:
+        return (f'V2 | Setup only: {name}',
+                'Deployment check only. No woodland. Check both starts and reserve arrivals. '
+                'Each side starts with two points plus HQ. Optional layout: eight basic trenches.')
     return (f'V2 | {name} Wood: {title}',
             f'Skirmish. {choice} Each side starts with two points plus HQ. Optional layout: eight basic trenches.')
 
@@ -30,7 +34,7 @@ def project(xy):
     return 914+round(x/68),427-round(y/68)
 
 
-def tile(stem, anchors):
+def tile(stem, anchors, *, sparse=False):
     name, title, _ = CARDS[stem]
     targets = positions(stem)
     if any(tuple(anchors[k]) != tuple(xy) for k,xy in targets.items()):
@@ -52,16 +56,17 @@ def tile(stem, anchors):
     label(80,138,'THE GREAT WAR   /   V2',34,gold)
     label(840,138,'PRIVATE TEST',32,gold,width=280)
     label(76,267,name,99,face='Serif')
-    label(80,368,'WOOD',46,gold)
-    label(80,486,title,55)
+    label(80,368,'SETUP ONLY' if sparse else 'WOOD',46,gold)
+    label(80,486,'No woodland' if sparse else title,55)
     label(80,604,'4 points  ·  2 HQs',41)
     label(80,718,'SINGLE FIELD    /    SKIRMISH',30,gold)
     draw.rectangle([project((-13660,16760)),project((13660,-16760))],fill=sea)
     for step in range(-12000,12001,4000):
         for a,b in [((step,-16760),(step,16760)),((-13660,step),(13660,step))]:
             draw.line((project(a),project(b)),fill='#305357',width=2)
-    for points in trees.values():
-        draw.polygon(list(map(project,points)),fill='#59846d',outline='#89aa81',width=3)
+    if not sparse:
+        for points in trees.values():
+            draw.polygon(list(map(project,points)),fill='#59846d',outline='#89aa81',width=3)
     for path in roads:
         draw.line(list(map(project,path)),fill='#bfab87',width=5,joint='curve')
     if stem==BOURLON:

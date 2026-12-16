@@ -21,7 +21,10 @@ fields.add_argument('--wood', choices=woods, help='one reviewed wood skirmish in
 fields.add_argument('--wood-plan', choices=woods, help='exercise unregistered deployment Lua only')
 fields.add_argument('--crossing', action='store_true', help='private editor smoke root only')
 fields.add_argument('--solo', action='store_true', help='one genuine Bellicourt skirmish; no bonus scripts')
+parser.add_argument('--sparse', action='store_true', help='require the deployment-only wood control')
 args = parser.parse_args()
+if args.sparse and not args.wood:
+    parser.error('--sparse requires --wood, not a plan or a different field')
 wood = args.wood or args.wood_plan
 observe = False
 single = args.solo or bool(args.wood)
@@ -136,7 +139,7 @@ if single:
     assert instances[stem].findtext('LuaMapScriptName').replace('\\','/') == f'lua/MapScripts/{stem}.lua'
     if args.wood:
         from tools.fields.contract import check_files
-        xy = check_files(args.mod_root, stem, texts)
+        xy = check_files(args.mod_root, stem, texts, sparse=args.sparse)
     if args.solo:
         control = Path('tools/editor') / (stem+'.lua')
         actual = (root/'lua/MapScripts'/control.name).read_bytes()

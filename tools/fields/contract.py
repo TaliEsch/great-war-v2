@@ -11,15 +11,15 @@ def saved(stem, result):
     return actual
 
 
-def check_files(folder, stem, texts):
+def check_files(folder, stem, texts, *, sparse=False):
     # Post-build consistency only. The builder must first authenticate the
     # original receipt and separately survey the reopens, including exits.
     selector(folder, ROOT/'work/game', solo=True, wood=stem)
     tag = 'TEXT_'+stem
-    require((texts[tag], texts[tag+'_DESC']) == briefing(stem), 'incorrect briefing')
+    require((texts[tag], texts[tag+'_DESC']) == briefing(stem, sparse=sparse), 'incorrect briefing')
     names = {str(p.relative_to(folder)) for p in (folder/'Data/Art').rglob('*') if p.is_file()}
     require(names == targets(stem), 'field inventory')
     files = {k:(folder/k).read_bytes() for k in names if k.endswith('.sob')}
     coords = saved(stem,inspect(stem,files))
-    require((folder/'TheGreatWar_Mod.jpg').read_bytes() == tile(stem,coords), 'diagram mismatch')
+    require((folder/'TheGreatWar_Mod.jpg').read_bytes() == tile(stem,coords,sparse=sparse), 'diagram mismatch')
     return coords

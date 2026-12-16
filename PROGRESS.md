@@ -258,3 +258,7 @@ Owner trial target 21 December evening; deadline 22 December 2026. **Game-verifi
 ### 03:16 GMT · Bourlon placement screen
 
 * [W16 preliminary read](docs/tests/wood-deployment.md#0315-gmt--w16-intake-before-shared): real anchor positions and first movement/region pictures admit the proposed paid layouts. Need final shared pairs, reopens and visibility separation. Lead scratch Brush work parked after missed paint and ambiguous context; W18 now owns the real editor pass. No game launch. Next: make the first wood deployment comparison visibly distinct from finished woodland, without authorizing a checkpoint as SHARED.
+
+### 03:19 GMT · distinguish deployment controls
+
+* [Wood cards](docs/tests/wood-deployment.md#0319-gmt--deployment-only-ab-labels) now have a separate **Setup only / No woodland** briefing and manager diagram. They require a complete reviewed field, never the SPARSE checkpoint. No change to either archive. W9/W18 exports pending. Bellicourt ordinary is still first for game checks when authorized.
