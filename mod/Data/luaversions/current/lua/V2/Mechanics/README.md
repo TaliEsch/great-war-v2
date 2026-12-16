@@ -9,7 +9,7 @@
 - `front_memoryData` provides exact pilot edges, thresholds, region order, effect name and `region_cause` accepted by Core.
 
 - `crisesData` sets the single Allied calendar window, two object types and stock limits.
-- Proposed `crises` inputs: `round` with human `side`, payload `{year,month,supply,resources}`;
+- Proposed `crises` inputs: `round` with human `side`, payload `{year,month,supply,resources,national_will}`;
   `event_result` and `completion` with `round,side,id,object_type,result` (completion adds `payload.start`).
 - Output: zero or one `event` intent with exclusive expiry. No live adapter or registration.
 
@@ -21,12 +21,14 @@
 - No inference about shell impacts or positions. No replacement for native trench persistence.
 - IDs are candidates until matched to real signals. See `docs/designs/front_memory.md`.
 
+- Crises: reject invalid dates from the first observation (positive integer year, integer month 1–12).
+- `national_will` is optional except for relief: require a fresh integer 1–994 for the +5 branch.
 - Crises: require September observation, October eligibility and exact start receipt then success
-  before November consideration. Recheck both balances; never infer the answer from them.
+  before November consideration. Recheck all required balances; never infer the answer from them.
 - Missing receipt, rejection, timeout or lost eligibility gives no retry. Never pay a native price in Lua.
 
 ## Side effects
 - None outside private input state. No engine calls, sibling imports, RNG, timers or logging.
 - Only Core arbitrates proposals; observer candidates never change the battlefield.
 - `tools/lua/front_memory.lua` covers two fronts, duplicate reports, reload and rejection.
-- `tools/lua/crises.lua` exercises the proposed fact boundary only; see `docs/designs/crises.md`.
+- `tools/check` runs `tools/lua/crises.lua` to exercise the proposed fact boundary only; see `docs/designs/crises.md`.

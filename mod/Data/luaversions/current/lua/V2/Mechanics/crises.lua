@@ -19,8 +19,8 @@ function rule.step(state,event,cfg)
     local round, phase, payload = event.round, state.phase, event.payload
     local function close() return {phase='closed'},{} end
     local function id(card) return 'V2_crises_'..card..'_'..round end
-    local function enough(value,minimum,gain)
-        return type(value)=='number' and value>=minimum and value<=cfg.max_currency-gain
+    local function integer(value,minimum,maximum)
+        return type(value)=='number' and value>=minimum and value<=maximum
             and value==math.floor(value)
     end
     if phase=='closed' then return state,{} end
@@ -29,7 +29,7 @@ function rule.step(state,event,cfg)
         if event.side~=cfg.side or type(payload)~='table' then return close() end
         -- Observe September first: no late entry, skipped month or replay.
         if not phase then
-            if type(payload.year)~='number' or payload.year>cfg.year or type(payload.month)~='number'
+            if not integer(payload.year,1,cfg.year) or not integer(payload.month,1,12)
                 or (payload.year==cfg.year and payload.month>=cfg.month) then return close() end
             if payload.year==cfg.year and payload.month==cfg.month-1 then
                 return {phase='watch',start=round},{}
@@ -42,8 +42,11 @@ function rule.step(state,event,cfg)
         elseif phase=='armed' and payload.month==cfg.month+1 then card='relief'
         else return close() end
         local terms = cfg[card]
-        if not enough(payload.supply,cfg.supply_floor+terms.supply_cost,terms.supply_gain)
-            or not enough(payload.resources,cfg.resources_floor+terms.resources_cost,0) then return close() end
+        if not integer(payload.supply,cfg.supply_floor+terms.supply_cost,cfg.max_currency-terms.supply_gain)
+            or not integer(payload.resources,cfg.resources_floor+terms.resources_cost,cfg.max_currency)
+            or (card=='relief' and not integer(payload.national_will,1,cfg.max_will-terms.will_gain)) then
+            return close()
+        end
         return {phase='offered',card=card,start=round},{{kind='event',id=id(card),side=cfg.side,
             object_type=terms.object_type,cause=terms.cause,expires=round+1}}
     end
@@ -52,7 +55,7 @@ function rule.step(state,event,cfg)
         or event.object_type~=cfg[state.card].object_type then return state,{} end
     if event.kind=='event_result' and phase=='offered' then
         if event.result~='accepted' then return close() end
-        state.phase='started'
+        return {phase='started',card=state.card,start=state.start},{}
     elseif event.kind=='completion' and phase=='started' and type(payload)=='table' and payload.start==round then
         if event.result=='success' and state.card=='ballot' then return {phase='armed',start=round},{} end
         return close()

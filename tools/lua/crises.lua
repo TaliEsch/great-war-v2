@@ -39,6 +39,11 @@ local function fact(round,month,supply,resources,side)
     return {kind='round',round=round,side=side or allied,
         payload={year=1916,month=month,supply=supply,resources=resources}}
 end
+local function november(supply,resources,will,round)
+    local e=fact(round or 24,11,supply,resources)
+    e.payload.national_will=will
+    return e
+end
 local function callback(q,kind,result)
     return {kind=kind,round=q.expires-1,side=q.side,object_type=q.object_type,id=q.id,result=result,
         payload=kind=='completion' and {start=q.expires-1} or nil}
@@ -60,8 +65,8 @@ local function arm()
     assert(state().phase=='armed')
 end
 local function no_return()
-    assert(not send(fact(24,11,2000,2000)))
-    assert(not send(fact(25,11,2000,2000)))
+    assert(not send(november(2000,2000,500)))
+    assert(not send(november(2000,2000,500,25)))
     assert(state().phase=='closed')
 end
 
@@ -87,18 +92,43 @@ assert(not send(fact(23,10,800,2000))) -- no September
 september()
 assert(not send(fact(24,10,800,2000)))
 arm()
-assert(not send(fact(25,11,800,2000)))
+assert(not send(november(800,2000,500,25)))
+
+-- A malformed earlier month must not be forgotten when valid dates resume.
+for _,date in ipairs({{1915,13},{1915,0},{1916,8.5},{1915.5,8},{0,8},{'1915',8},{1915,'8'}}) do
+    new(20)
+    local early=fact(21,date[2],800,2000)
+    early.payload.year=date[1]
+    assert(not send(early) and state().phase=='closed')
+    assert(not send(fact(22,9,800,2000)))
+    assert(not send(fact(23,10,800,2000)) and state().phase=='closed')
+end
+
+-- Call step without Core's defensive copy: acceptance must preserve the input.
+do
+    local q=offer()
+    local before=state()
+    local after,intents=rule.step(before,callback(q,'event_result','accepted'),cfg)
+    assert(before.phase=='offered' and before.card=='ballot' and before.start==23)
+    assert(after~=before and after.phase=='started' and after.card=='ballot' and after.start==23)
+    assert(not next(intents))
+end
 
 -- Apply the very same adverse cases to opening and follow-up snapshots.
 for _,month in ipairs({10,11}) do
     local function check(change,expected)
         if month==10 then september() else arm() end
-        local e=fact(month+13,month,700,month==10 and 1100 or 1000)
+        local e=month==10 and fact(23,10,700,1100) or november(700,1000,994)
         change(e,e.payload)
         assert((send(e)~=nil)==expected)
         if not expected then assert(state().phase=='closed') end
     end
     check(function() end,true)
+    check(function(_,p) p.national_will=nil end,month==10)
+    check(function(_,p) p.national_will=1 end,true)
+    for _,v in ipairs({-1,0,1.5,995,999,1000,'994',false}) do
+        check(function(_,p) p.national_will=v end,month==10)
+    end
     check(function(e) e.side=central end,false)
     check(function(e) e.side=nil end,false)
     check(function(e) e.payload=nil end,false)
@@ -190,7 +220,7 @@ for _,index in ipairs({false,0,1,2,-1}) do
     complete(q,'success')
     reload()
     assert(not send({kind='ownership',round=23,region='STRATEGIC_REGION_42'}))
-    local nextq=assert(send(fact(24,11,700,1000)))
+    local nextq=assert(send(november(700,1000,500)))
     assert(nextq.object_type=='V2_CRISES_AUS_RELIEF')
     receipt(nextq,'accepted')
     reload()
@@ -216,7 +246,8 @@ local function admit(q,original,current,gate)
     local a,b=original.payload,current.payload
     if gate.clear~=true or gate.tutorial or gate.ai or gate.unread or gate.stored or gate.delayed
         or gate.mission or gate.choice or current.round~=q.expires-1 or current.side~=q.side
-        or a.year~=b.year or a.month~=b.month or a.supply~=b.supply or a.resources~=b.resources then
+        or a.year~=b.year or a.month~=b.month or a.supply~=b.supply or a.resources~=b.resources
+        or (q.object_type==cfg.relief.object_type and a.national_will~=b.national_will) then
         receipt(q,'deferred')
         return false
     end
@@ -238,9 +269,19 @@ assert(not compete({clear=true},function(b) b.payload.resources=1099 end))
 assert(not compete({clear=true},function(b) b.payload.supply=799 end))
 assert(not compete({clear=true},function(b) b.round=24 end))
 arm()
-local nov=fact(24,11,800,2000)
+local nov=november(800,2000,500)
 assert(not admit(assert(send(nov)),nov,nov,{clear=true,mission=true}))
-assert(not send(fact(25,11,800,2000)))
+assert(not send(november(800,2000,500,25)))
+
+-- Compare independent snapshots. Even a still-affordable change is stale.
+local function recheck(will)
+    arm()
+    local a,b=november(800,2000,994),november(800,2000,will)
+    local started=admit(assert(send(a)),a,b,{clear=true})
+    assert(state().phase=='closed')
+    return started
+end
+assert(recheck(994) and not recheck(993) and not recheck(995) and not recheck(nil))
 
 -- With private sources, invoke the real stock pool over its initial flags
 -- (not an actual played campaign). Force no regional rolls, vary mission cap.
@@ -291,6 +332,8 @@ local parcels,stores=prices('relief')
 assert(appeal.NationalWill==0 and depots.NationalWill==0 and parcels.Resources==0 and stores.Resources==0)
 assert(appeal.Resources==-100 and appeal.Supply==0 and depots.Supply==-200 and depots.Resources==0)
 assert(parcels.Supply==-200 and parcels.NationalWill==5 and stores.Supply==100 and stores.NationalWill==0)
+assert(cfg.max_will==999 and cfg.relief.will_gain==parcels.NationalWill)
+local will=994
 local pairs_checked,split=0,0
 for _,s in ipairs({700,800,899,900,2000}) do
     for _,r in ipairs({1100,2000}) do
@@ -301,11 +344,12 @@ for _,s in ipairs({700,800,899,900,2000}) do
             simulate(q,true)
             local supply,resources=s+price.Supply,r+price.Resources
             assert(supply>=500 and resources>=1000)
-            eligible[i]=send(fact(24,11,supply,resources))~=nil
+            eligible[i]=send(november(supply,resources,will))~=nil
             assert(eligible[i]==(supply>=700))
             if eligible[i] then
                 assert(supply+parcels.Supply>=500 and supply+stores.Supply>supply+parcels.Supply)
                 assert(parcels.NationalWill>stores.NationalWill)
+                assert(will+parcels.NationalWill==999)
             end
         end
         pairs_checked=pairs_checked+1
@@ -313,13 +357,20 @@ for _,s in ipairs({700,800,899,900,2000}) do
     end
 end
 assert(split==6)
+-- The very same affordable pair loses both follow-ups at the first unsafe Will.
+for _,price in ipairs({appeal,depots}) do
+    september()
+    simulate(assert(send(fact(23,10,2000,2000))),true)
+    assert(not send(november(2000+price.Supply,2000+price.Resources,995)))
+    assert(state().phase=='closed')
+end
 -- Reverse the apparent association: identical October stock, 100 Resources
 -- used elsewhere before November. Only the depot choice now keeps both floors.
 for _,price in ipairs({appeal,depots}) do
     september()
     local q=assert(send(fact(23,10,2000,1100)))
     simulate(q,true,1)
-    local eligible=send(fact(24,11,2000+price.Supply,1100+price.Resources-100))
+    local eligible=send(november(2000+price.Supply,1100+price.Resources-100,500))
     assert((eligible~=nil)==(price==depots))
 end
 -- At 700 Supply only returning stores preserves the 500 warning floor
