@@ -27,7 +27,7 @@
 - Formatting is automated before PR submission; CI independently checks, never reformats.
 - No suppression, violation baseline, skipped files, disabled checks or deleted tests.
 - Config changes need a `lint-config` title, review, and may only get stricter.
-- Missing tools and broken diagnostics fail the gate. No silent fallbacks or ignored errors.
+- Local stock inputs always come from main. Worker `work/` links never receive output. Missing inputs fail.
 - Passing this gate does not certify gameplay or replace independent review.
 
 ## Side effects
