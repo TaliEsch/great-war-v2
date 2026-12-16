@@ -39,9 +39,11 @@ def text(path):
         return list(csv.reader(f, strict=True))
 
 
-def selector(mod, game, *, crossing=False):
+def selector(mod, game, *, crossing=False, solo=False):
     if not __debug__:
         raise RuntimeError('Assertions must be enabled')
+    assert crossing or not solo
+    count = 1 if solo else 2 + crossing
     sample = game / 'SampleMods/SkirmishTestMap'
     assert card(sample) == card(mod) == ('JPEG', 'RGB', (600, 429), False)
     meta = ET.parse(mod / 'TheGreatWar_Mod.xml').getroot()
@@ -54,12 +56,12 @@ def selector(mod, game, *, crossing=False):
     assert header == text(sample_csv)[0] and len(header) == 23
     assert all(len(r) == 23 and r[1:3] == ['', ''] and r[3].strip() and len(set(r[3:])) == 1 for r in rows)
     labels = {row[0]: row[3] for row in rows}
-    assert len(rows) == len(labels) == len(set(labels.values())) == 4 + 2*crossing
+    assert len(rows) == len(labels) == len(set(labels.values())) == 2*count
     config = ET.parse(mod / 'Data/XML/ModConfig.xml').getroot()
     assert config.tag == 'ModConfigs' and len(config) == len(config[0]) == len(config[0][0]) == 1
     assert config.findtext('ModConfig/AdditionalInstancesXMLFiles/Entry') == 'V2_Fields.xml'
     fields = ET.parse(mod / 'Data/XML/V2_Fields.xml').getroot()
-    assert fields.tag == 'Instances' and len(fields) == 2 + crossing
+    assert fields.tag == 'Instances' and len(fields) == count
     sample_xml, = (sample / 'Data/XML').glob('*_Instances.xml')
     example = ET.parse(sample_xml).find('Instance')
     parent = example.get('Variant')
@@ -73,7 +75,7 @@ def selector(mod, game, *, crossing=False):
     attrs['IsMultiplayerMap'] = {}
     maps = names(game / 'Data/MAPS.MEG')
     previews = names(game / 'Data/TEXTURES2.MEG')
-    wanted = {'V2_BELLEAU': (187, 421), 'V2_CAMBRAI': (186, 500)}
+    wanted = {} if solo else {'V2_BELLEAU': (187, 421), 'V2_CAMBRAI': (186, 500)}
     extra = 'V2_BELLICOURT_00'
     if crossing:
         wanted[extra] = (197, 381)
@@ -90,6 +92,8 @@ def selector(mod, game, *, crossing=False):
         desc = i.findtext('LocationDescriptionTextID')
         assert i.findtext('RandomLoadingTextIDs/Entry') == desc and labels.pop(desc)
         if key == extra:
+            assert i.findtext('LuaMapScriptName') == 'lua\\MapScripts\\'+key+'.lua'
+            assert i.findtext('LocationNameTextID') == 'TEXT_'+key and desc == 'TEXT_'+key+'_DESC'
             for tag, folder, suffix in [('MapFileName','Maps','.ted'),
                                          ('PreviewLoadingTextureName','Textures/SRGB','.tga'),
                                          ('ServerObjectFileName','Maps/ServerObjects','_ALLIED_CTRL.sob'),

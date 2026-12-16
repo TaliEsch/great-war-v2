@@ -18,7 +18,11 @@ parser.add_argument('--mod-root', type=Path, default=Path('mod'), help='trusted 
 fields = parser.add_mutually_exclusive_group()
 fields.add_argument('--wood-plan', choices=['V2_WAIST_00','V2_BOURLON_01'], help='exercise unregistered deployment Lua only')
 fields.add_argument('--crossing', action='store_true', help='private editor smoke root only')
+fields.add_argument('--solo', action='store_true', help='one genuine Bellicourt skirmish; no bonus scripts')
 args = parser.parse_args()
+if args.solo:
+    if args.d4: parser.error('solo does not accept any D4 mode')
+    args.crossing = True
 modes = args.d4 or ['stock']
 if len(modes) != 1:
     parser.error('specify one D4 mode')
@@ -114,7 +118,19 @@ for name in card_files:
     original.find('BattleNameHeaderTextID').text = 'TEXT_' + variant
     original.find('BattleDescriptionTextID').text = 'TEXT_' + variant + '_DESC'
     assert signature(cards[0]) == signature(original)
-for key, terrain, period in [('BELLEAU', '04', '_1917'), ('CAMBRAI', '05', '_1918')]:
+studies = [('BELLEAU', '04', '_1917'), ('CAMBRAI', '05', '_1918')]
+if args.solo:
+    stem = 'V2_BELLICOURT_00'
+    assert instance_files == ['V2_Fields.xml'] and not card_files
+    assert tags == {'TEXT_'+stem, 'TEXT_'+stem+'_DESC'}
+    assert [i.get('Name') for i in xml.parse(mod/'XML/V2_Fields.xml').getroot()] == [stem]
+    expected = {'MapScripts/'+stem+'.lua'} | {
+        f'TrenchTemplates/{stem}_TMP_{side}_000{player}.lua'
+        for side in ('NORTH','SOUTH') for player in ('','_PLAYER')}
+    assert {str(p.relative_to(root/'lua')) for p in root.rglob('*') if p.is_file()} == expected
+    assert instances[stem].findtext('LuaMapScriptName').replace('\\','/') == f'lua/MapScripts/{stem}.lua'
+    studies = []
+for key, terrain, period in studies:
     b = instances['V2_' + key]
     assert b.get('Variant') == 'Base_SimpleRTS_Skirmish_Instance'
     assert b.findtext('IsDeveloper') == 'false'
@@ -196,6 +212,9 @@ vm = c.c_void_p(lib.luaL_newstate())
 if not vm: raise MemoryError()
 try:
     lib.luaL_openlibs(vm)
+    if args.solo:
+        lib.lua_pushboolean(vm, 1)
+        lib.lua_setfield(vm, -10002, b'SOLO_FIELD')
     if args.crossing or args.wood_plan:
         lib.lua_pushstring(vm, (args.wood_plan or 'V2_BELLICOURT_00').encode('ascii'))
         lib.lua_setfield(vm, -10002, b'FIELD_STEM')

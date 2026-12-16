@@ -424,6 +424,7 @@ return function(source,load,observer)
         if seeds[0] and seeds[1] and seeds[2] then break end
     end
     if CROSSING_TEMPLATES then assert(loadfile('tools/lua/crossings.lua'))()(fixture,source,load,seeds,observer) end
+    if SOLO_FIELD then assert(CROSSING_TEMPLATES); return end
     assert(loadfile('tools/lua/starts.lua'))()(fixture,source,load,seeds,observer)
     assert(loadfile('tools/lua/layouts.lua'))()(fixture,source,load,observer,seeds)
     local total,unresolved=0,0

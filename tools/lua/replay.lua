@@ -15,6 +15,18 @@ local function sandbox()
     e._G = e
     return setmetatable(e, {__index=_G})
 end
+-- Use the actual restricted user global table for all skirmish chunks. The
+-- harness itself and engine library doubles are outside that table.
+local host = sandbox()
+host.PG_Require('Utils.SaveLoad.Functions').Blacklist_Function = function() end
+local restricted = load(source .. 'pglua/Utils/Sandbox.lua', host).Sandbox
+local function skirmishes()
+    local collect,discover=assert(loadfile("tools/lua/discovery.lua"))()(source,load,sandbox,restricted)
+    assert(loadfile("tools/lua/bridge.lua"))()(source,load,collect)
+    discover()
+end
+if SOLO_FIELD then return skirmishes() end
+
 local start = os.clock()
 local e = sandbox()
 local ai = load(source .. 'pglua/AI/OffenseManager.lua', e)
@@ -53,11 +65,6 @@ end
 events.ConqueredRegions[4]=true
 p,s,c=countPools(6,0); assert(p==0 and s==0 and c==1)
 
--- Use the actual restricted user global table for all skirmish chunks. The
--- harness itself and engine library doubles are outside that table.
-local host = sandbox()
-host.PG_Require('Utils.SaveLoad.Functions').Blacklist_Function = function() end
-local restricted = load(source .. 'pglua/Utils/Sandbox.lua', host).Sandbox
 local function clock(g)
     local running = false
     local time, timers = 0, {}
@@ -261,6 +268,4 @@ print('Paired synthetic histories, two clock orders, both roles and jobs:',n)
 
 assert(loadfile('tools/lua/fort.lua'))()(source,load,sandbox,restricted)
 
-local collect,discover=assert(loadfile("tools/lua/discovery.lua"))()(source,load,sandbox,restricted)
-assert(loadfile("tools/lua/bridge.lua"))()(source,load,collect)
-discover()
+skirmishes()

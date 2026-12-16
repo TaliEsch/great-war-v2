@@ -92,7 +92,7 @@ def layouts(view, depth=False):
             yield LUA+'TrenchTemplates/'+TITLE+'_TMP_'+key+'_000'+suffix+'.lua', data
 
 
-def register(files, depth=False):
+def register(files, depth=False, solo=False):
     def edit(key, fn):
         root = ET.fromstring(files[key])
         fn(root)
@@ -110,16 +110,20 @@ def register(files, depth=False):
             'RandomLoadingTextIDs/Entry':'TEXT_'+TITLE+'_DESC', 'MapFlagPosition/X':'197',
             'MapFlagPosition/Y':'381'}.items():
             entry.find(field).text = value
+        if solo:
+            del root[:]
         root.append(entry)
     def meta(root):
         root.find('ModInfo/VersionLow').text = '4'
-        root.find('ModInfo/Description').text = 'PRIVATE SMOKE ONLY. Bellicourt, Belleau Wood and Cambrai. English.'
+        fields = 'Bellicourt' if solo else 'Bellicourt, Belleau Wood and Cambrai'
+        root.find('ModInfo/Description').text = f'PRIVATE SMOKE ONLY. {fields}. English.'
     edit('TheGreatWar_Mod.xml',meta)
     edit('Data/XML/V2_Fields.xml',card)
     key = 'Data/Text/V2.csv'
     data = io.StringIO(newline='')
     writer = csv.writer(data,quoting=csv.QUOTE_ALL)
-    writer.writerows(csv.reader(io.StringIO(files[key].decode('utf-16'))))
+    rows = list(csv.reader(io.StringIO(files[key].decode('utf-16'))))
+    writer.writerows(rows[:1] if solo else rows)
     labels = NAMES
     if depth:
         labels = (NAMES[0], NAMES[1].replace('two basic trenches per route.',
@@ -129,13 +133,16 @@ def register(files, depth=False):
     files[key] = data.getvalue().encode('utf-16')
 
 
-def stage(depth=False):
+def stage(depth=False, solo=False):
     os.umask(0o077)
     require(__debug__ and PRIVATE.resolve()==PRIVATE and not PRIVATE.stat().st_mode & 0o077,'private root')
     require(not git('status','--porcelain','--untracked-files=all','--','tools','mod'), 'commit tools and mod first')
     rev = git('rev-parse','HEAD').decode().strip()
     files = {k[3:]:v for k,v in snapshot(rev).items() if k.startswith('V2/')}
-    register(files, depth)
+    register(files, depth, solo)
+    if solo:
+        for module in ('V2_BELLEAU','V2_CAMBRAI','V2_Field'):
+            del files[LUA+'MapScripts/'+module+'.lua']
     record = (PRIVATE/'crossing.json').read_bytes()
     assert digest(record)=='9c0b8116a85cda9b810542db0915dae20c5362f57b24d0b6a40fbde4c69d3d09'
     manifest = json.loads(record)
@@ -148,8 +155,9 @@ def stage(depth=False):
         files[item['target']] = data
     files.update(layouts(view, depth))
     files[LUA+'MapScripts/'+TITLE+'.lua'] = Path(__file__).with_name(TITLE+'.lua').read_bytes()
-    assert len(files)==21
-    out = Path(tempfile.mkdtemp(prefix='depth-' if depth else 'smoke-',dir=PRIVATE))
+    assert len(files)==(18 if solo else 21)
+    prefix = ('solo-' if solo else '') + ('depth-' if depth else 'smoke-')
+    out = Path(tempfile.mkdtemp(prefix=prefix,dir=PRIVATE))
     folder = out/'V2'
     print('private stage:',folder,flush=True)
     for name,data in files.items():
@@ -157,8 +165,8 @@ def stage(depth=False):
         path.parent.mkdir(parents=True,exist_ok=True)
         with path.open('xb') as f:
             f.write(data)
-    selector(folder, WORK/'game', crossing=True)
-    subprocess.run([sys.executable,'-B','tools/lua/check.py','--mod-root',folder,'--crossing'],cwd=ROOT,check=True)
+    selector(folder, WORK/'game', crossing=True, solo=solo)
+    subprocess.run([sys.executable,'-B','tools/lua/check.py','--mod-root',folder,'--solo' if solo else '--crossing'],cwd=ROOT,check=True)
     assert {str(p.relative_to(folder)):p.read_bytes() for p in folder.rglob('*') if p.is_file()} == files
     checks = ''.join(f'{digest(data)}  V2/{k}\n' for k,data in sorted(files.items()))
     (out/'SHA256SUMS').write_text(checks)
@@ -168,5 +176,6 @@ def stage(depth=False):
 
 if __name__=='__main__':
     parser = argparse.ArgumentParser(allow_abbrev=False)
+    parser.add_argument('--solo', action='store_true', help='only the real field; omit both studies and bonus code')
     parser.add_argument('--depth', action='store_true', help='second, longer layout instead of first smoke control')
     stage(**vars(parser.parse_args()))

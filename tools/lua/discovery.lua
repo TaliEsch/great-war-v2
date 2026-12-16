@@ -197,9 +197,14 @@ return function(source, load, sandbox, restricted)
     end
     local function run()
         local extra=CROSSING_TEMPLATES and 6 or 0
-        assert(#queue==48+72+6+extra)
+        assert(#queue==(SOLO_FIELD and 0 or 48+72+6)+extra)
         local states=0
         for _,case in ipairs(queue) do states=states+exercise(unpack(case)) end
+        if SOLO_FIELD then
+            assert(extra==6 and states==(FIELD_COORDS and 16 or 8)*extra)
+            print('Single-field AI handoffs:',extra,'ownership queries:',states)
+            return
+        end
         for human=1,2 do
             local req={LoadGameplayData=human==1 and 'AI.data.ATTACK' or 'AI.data.ATTACK_ALLIES'}
             states=states+exercise(human,symmetrical(1),req) -- F1
