@@ -31,7 +31,7 @@
   Uncorrelated payment or ambiguous attack closes it. Ignore only the exact mirror and 19→20 control.
   Empty late starts grant nothing. Only settlement confirms use; no retry or renewal.
 - Orders: first visible feasible challenge locks one home. No retry; only natural expiry can confirm a hold.
-  One fresh root per battle. Send `orders_gap` on load or uncertainty before any further dispatch.
+  Fresh root per battle. Forced live timeout voids; discontinuity is silent. Send `orders_gap` on load or uncertainty.
 
 ## Side effects
 - Private state only. No engine calls, sibling imports, RNG, timers or logging. Core alone arbitrates; observer never writes.

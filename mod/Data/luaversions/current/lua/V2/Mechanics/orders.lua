@@ -27,7 +27,8 @@ function rule.step(state,e,cfg)
     local function positive(n,limit)
         return type(n)=='number' and n>=1 and n<=limit and n==math.floor(n)
     end
-    local live=p.continuous==true and (p.clock=='running' or p.clock=='paused') and e.result==nil
+    local live_clock=p.clock=='running' or p.clock=='paused'
+    local live=p.continuous==true and live_clock and e.result==nil
     if kind=='orders_start' then
         if not live or not positive(e.id,999999) or p.verified~=true or p.manual~=true
             or p.campaign~=true or p.role~='defender' or p.source_owner~=edge.enemy or p.dest_owner~=e.side
@@ -46,10 +47,12 @@ function rule.step(state,e,cfg)
     end
     local function known(owner) return owner=='ours' or owner=='neutral' or owner=='theirs' end
     if kind=='orders_end' then
-        if phase~='holding' then return close() end
+        if phase~='holding' or p.continuous==false then return close() end
         -- Early settlement can itself change ownership. Never score those transfers.
         if e.result~='timeout' then return row('void') end
-        if p.continuous~=true or p.clock~='expired' or not known(p.A) or not known(p.B) then return close() end
+        if p.continuous~=true or not known(p.A) or not known(p.B) then return close() end
+        if p.natural==false and live_clock then return row('void') end
+        if p.clock~='expired' then return close() end
         if p.natural~=true or p[state.target]~='ours' then return row('void') end
         return row('held')
     end

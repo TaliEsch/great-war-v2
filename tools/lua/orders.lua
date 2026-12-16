@@ -126,7 +126,18 @@ for _,result in ipairs({'surrender','ceasefire','retreat','all_points','forced',
     local e=fact('orders_end',{},result or nil)
     send(e,'void','A'); send(e); send(watch(nil,'theirs','theirs')); send(watch()); retired()
 end
-fresh(); lock('A'); local forced=finish(); forced.payload.natural=false; send(forced,'void','A'); retired()
+-- Discontinuity takes precedence even when settlement is otherwise known.
+for _,result in ipairs({'surrender','unknown','timeout'}) do
+    fresh(); lock('A'); local e=finish(); e.result=result; e.payload.continuous=false
+    send(e); retired()
+end
+for _,clock in ipairs({'running','paused'}) do
+    fresh(); lock('A')
+    local e=finish(); e.payload.clock=clock; e.payload.natural=false
+    send(e,'void','A'); send(e); retired()
+    fresh(); lock('A'); e.payload.continuous=false; send(e); retired()
+    fresh(); lock('A'); e.payload.continuous=true; e.payload.natural=true; send(e); retired()
+end
 fresh(); lock('B'); send(finish(nil,'neutral'),'void','B'); retired()
 for _,make in ipairs({watch,finish}) do
     for _,key in ipairs({'source','dest','side','id','payload'}) do
@@ -176,6 +187,12 @@ for _,phase in ipairs({'empty','armed','holding','closed'}) do
     elseif phase=='closed' then gap(); corrupt('side',side) end
     corrupt('extra',1); corrupt('phase','resumed')
     local saved=root
+    -- Only inactive saves remain valid with the rule switched back off.
+    cfg.enabled=false
+    local ok,restored=pcall(rt.hooks.start,rt,saved.round,saved,true)
+    assert(ok==(phase=='empty' or phase=='closed'))
+    if ok then assert(restored.slots.orders.data.phase==state().phase) end
+    cfg.enabled=true
     root=rt.hooks.start(rt,saved.round,saved,true)
     assert(state()~=saved.slots.orders.data)
     gap(); retired(); reloads=reloads+1

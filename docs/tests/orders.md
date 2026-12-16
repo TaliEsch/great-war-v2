@@ -29,6 +29,8 @@ For the same 19→32 setup, trial ID 51, fixed round 18 and raw age 2, replay `s
 
 A declined offer is a live observation. A later challenge at B, a duplicate start or a clock pause cannot replace A. During a pause a live neutral or opposing owner at A breaks the order once. If the first contrary ownership arrives only with timeout, there is no ordered live loss: void, not held or broken. Early endings close **before** any awarded transfers, even if stock subsequently runs the timer callback. Every closure is final for that root.
 
+PR #28 regression cases: explicit `continuous=false` closes silently even on surrender, unknown or forced endings. A continuous `timeout` with a complete snapshot, `natural=false` and a running or paused clock withdraws once (`void`). A live clock cannot confirm natural expiry. Four additional Store probes with the rule disabled accept empty and closed saves but reject armed and holding saves.
+
 ## Boundary that is still missing
 
 - [Rule](../../mod/Data/luaversions/current/lua/V2/Mechanics/orders.lua) and [data](../../mod/Data/luaversions/current/lua/V2/Mechanics/ordersData.lua) are unregistered. Only a private harness copy opts in. `Hooks.start` uses dummy tokens. No native `orders_*` subscription exists. `Core.dispatch` routes synthetic facts; only this fixture's local Core records `orders_row`. Never install that recorder as a host operation.
@@ -36,14 +38,14 @@ A declined offer is a live observation. A later challenge at B, a duplicate star
 - For callback and presentation requirements see [technical plan](../designs/orders.md#technical-plan). The normalized stream is a trust boundary. One actual start only; drop proved exact echoes, convert inconsistent starts, stale reversals, incomplete or simultaneous events and missing evidence to `orders_gap` **at the current round**. Core would drop an off-round event before the reducer could invalidate continuity. A matching ID alone cannot authenticate an echo. On any load retire even a well-formed restored slot with a gap before any other event. If continuity cannot be certified, never start. No retrospective replay from strategic reports. Clear a stale row on silent retirement, disablement or HUD failure.
 - Nothing here establishes calibration, balance, path costs or an AI comparison. No four-goal geometry for this decision or campaign observations to fit the shared `tools.twwf.sim` model; no substitute simulator or speculative thousands of battles. No evidence for inclusion in the 22 Dec trial. Keep existing skirmish controls separate.
 
-## Reproduce from w/W30 · a2043a7
+## Reproduce from w/W30 · PR #28 revision
 
 Use a private ignored physical `work/` mode 0700. Substitute the ticket returned by `wait`. The standalone replay is **not** part of `tools/check`.
 
 ```sh
 H=/home/tali/.local/lib/node_modules/@openchamber/web/build/bin/heavy.cjs
-/usr/bin/node "$H" wait 'W30 final histories'
+/usr/bin/node "$H" wait 'W30 early outcome and load checks'
 /usr/bin/node "$H" claim TICKET -- taskset -c 0 nice -n 15 bash -ec 'umask 077; export OPENBLAS_NUM_THREADS=1 TWWF_CHECK_ENV=/home/tali/Tali/AI/GreatWar/twwf-extended/work/checks; { "$TWWF_CHECK_ENV/usr/bin/lua5.1" -v; time "$TWWF_CHECK_ENV/usr/bin/lua5.1" tools/lua/orders.lua; time tools/check; } >work/w30.log 2>&1'
 ```
 
-Lua 5.1.5: 188 fresh roots, 1,374 dispatches, 54 explicit refusal cases, 4 Store restores followed by gaps, 16 malformed restores rejected, 16 seed branches (4 × 2 choices × 2 priors), 0.058 s wall. Counts overlap. Includes the default-off control, three field names, role and owner checks, both splits, sides and targets, paused switches, duplicates, missing clocks and objects, wrong IDs, withdrawal, forced timeout, gaps and round change. Asserts row identity, destination audience, ordering, terminal count, no active region and no slot errors. `tools/check`: 18 Lua files, 64 unit and 4 guard tests plus existing shared replays, 6.172 s wall. Private output `work/w30.log`. Timing is one local run, not in-game performance.
+Lua 5.1.5: 196 fresh roots, 1,424 dispatches, 54 explicit refusal cases, 4 enabled Store restores followed by gaps, 16 malformed restores rejected, 16 seed branches (4 × 2 choices × 2 priors), 0.061 s wall. Counts overlap. Includes the default-off control, three field names, role and owner checks, both splits, sides and targets, paused switches, duplicates, missing clocks and objects, wrong IDs, withdrawal, forced timeout, gaps and round change. Asserts row identity, destination audience, ordering, terminal count, no active region and no slot errors. `tools/check`: 18 Lua files, 64 unit and 4 guard tests plus existing shared replays, 6.140 s wall. Private output `work/w30.log`. Timing is one local run, not in-game performance.
