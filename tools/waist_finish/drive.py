@@ -101,6 +101,27 @@ with (folder/'steps').open() as f:
             else:
                 snap('notready')
                 raise SystemExit('missing indication: '+line)
+        elif op == 'rectangle':
+            # One narrow rectangle only after fitting the entire terrain and
+            # seeing skirt, band, lip and inboard clear. Fail closed on lag.
+            if a != ['560','1421','1573','1458']:
+                raise ValueError(a)
+            im = ImageGrab.grab(xdisplay=':93').convert('RGB')
+            for x in [668, 961, 1365]:
+                for y, channel in [(1360,'g'), (1410,'b'), (1439,'g'), (1460,'m')]:
+                    r,g,b = im.getpixel((x,y))
+                    observed = 'b' if b>g+5 and b>r+7 else 'g' if g>max(b,r)+10 else 'm' if min(r,b)>g+7 else '?'
+                    if observed != channel:
+                        snap('view')
+                        raise SystemExit(f'bad view {x},{y}: {observed}')
+            do('mousemove', *a[:2], 'sleep', '1.2', 'keydown', 'Control_L', 'sleep', '.8',
+               'mousedown', '1', 'sleep', '1.15', 'mousemove', *a[2:], 'sleep', '1.8',
+               'mouseup', '1', 'sleep', '1', 'keyup', 'Control_L')
+        elif op == 'sealed':
+            im = ImageGrab.grab(xdisplay=':93').convert('RGB')
+            for x in range(115,399):
+                if any(im.getpixel((x,y)) != (18,52,86) for y in range(737,740)):
+                    raise SystemExit(f'not sealed at {x}')
         elif op == 'type':
             do('type', '--delay', '25', '--', ' '.join(a))
         elif op == 'key':

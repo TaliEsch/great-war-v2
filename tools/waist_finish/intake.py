@@ -84,3 +84,29 @@ if __name__ == '__main__':
             copy(orig/dest, WORK/('inputs' if dest.suffix == '.tga' else 'field')/dest.name)
     field(WORK/'field', WORK/'inputs')
     print(len(items), PIN)
+
+
+# Only the two native passability companions may differ. Pin actual saved
+# outputs, not guesses about the encoding. Re-authoring requires fresh review.
+COMPANIONS = {
+    'V2_WAIST_00_SHARED.cpd': (72009, 'ca01b7a41839e7738aeb9735d5d37f5342a4b2a44fa0240b46159c67b48a6b1c'),
+    'V2_WAIST_00_SHARED.gpd': (3007093, '4de9af01d10ab6d267687730d1528f48bc422b1173cf8f9d7b413ecfd1294352'),
+}
+
+
+def sealed(create=False):
+    field(WORK/'field', WORK/'inputs')
+    src = WORK/'runs/extend/copy'
+    dest = WORK/'sealed'
+    private(src)
+    if create:
+        dest.mkdir(mode=0o700)
+    private(dest)
+    for p in (WORK/'field').iterdir():
+        record = COMPANIONS.get(p.name, (p.stat().st_size, hashlib.sha256(p.read_bytes()).hexdigest()))
+        digest(src/p.name, *record)
+        if create:
+            copy(src/p.name, dest/p.name)
+        digest(dest/p.name, *record)
+    need({p.name for p in dest.iterdir()} == {p.name for p in (WORK/'field').iterdir()}, 'unexpected copy')
+    return dest

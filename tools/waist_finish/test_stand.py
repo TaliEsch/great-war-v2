@@ -41,3 +41,19 @@ class Launch(unittest.TestCase):
                 stand.bind(work,True)
             with self.assertRaises(ValueError):
                 private(work/'prefix/pfx')
+
+    def test_edit_is_disjoint(self):
+        with tempfile.TemporaryDirectory() as path, patch.object(stand,'field'):
+            work = Path(path).resolve()
+            for name in ['proton','x','home','prefix','inputs','game','game/Data','field']:
+                (work/name).mkdir(mode=0o700)
+            (work/'game/Public_PGTerrainEditor64.exe').touch()
+            f = work/'field/example.sob'
+            f.write_text('baseline')
+            args = stand.bind(work,False,work/'copy')
+            self.assertNotIn(str(work/'field'),args)
+            self.assertEqual(args[-3:],['--bind',str(work/'copy'),'/'+stand.DOCS])
+            (work/'copy/example.sob').write_text('edit')
+            self.assertEqual(f.read_text(),'baseline')
+            with self.assertRaises(FileExistsError):
+                stand.bind(work,False,work/'copy')
