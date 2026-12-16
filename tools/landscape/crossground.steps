@@ -1,5 +1,5 @@
 tall
-wait 17
+wait 24
 click 22 37
 wait 1
 dialog 83 83 Open
@@ -7,7 +7,7 @@ wait 2
 expect open Open
 type V2_BELLICOURT_00.ted
 key Return
-wait 16
+wait 24
 expect terrain V2_BELLICOURT_00.ted - <no server object file>
 click 22 37
 wait 2
@@ -16,17 +16,17 @@ wait 2
 expect object Open
 type V2_BELLICOURT_00_SHARED.sob
 key Return
-wait 12
+wait 18
 expect shared V2_BELLICOURT_00.ted - V2_BELLICOURT_00_SHARED.sob
 click 1327 62
-wait 12
+wait 18
 move 1067 830
 key ctrl+d
 wait 1
 wheel 38 5
-wait 12
+wait 18
 snap movement
 click 1374 62
-wait 39
+wait 54
 snap regions
 end
