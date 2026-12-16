@@ -1,0 +1,11 @@
+tall
+wait 15
+click 85 37
+wait 1
+move 245 126
+wait 1
+key Right
+wait 2
+snap menu
+key Escape Escape
+end

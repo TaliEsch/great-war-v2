@@ -99,7 +99,7 @@ def main(tag, recipe, overlay=None):
     root = Path.cwd()
     recipe = Path(recipe).resolve()
     check(overlay is None or (overlay == "visual" and recipe.name in
-          {"crosscheck.steps", "crossground.steps", "crossheight.steps", "artcheck.steps", "forest.steps", "seasons.steps", "vertex.steps"}), "incorrect overlay")
+          {"crosscheck.steps", "crossground.steps", "crossheight.steps", "artcheck.steps", "forest.steps", "seasons.steps", "vertex.steps", "triangle.steps"}), "incorrect overlay")
     stand = recipe.name in ('woodpair.steps', 'woodsave.steps', 'woodcheck.steps')
     visual = overlay == "visual" or recipe.name in {'scenery.steps', 'palette.steps', 'orchard.steps', 'grove.steps', 'dress.steps'}
     crossing = stand or visual or recipe.name in {'crossing.steps', 'crosscheck.steps', 'crossground.steps', 'crossheight.steps'}
