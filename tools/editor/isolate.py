@@ -119,7 +119,10 @@ def main(tag, recipe, overlay=None):
     run = work / 'runs' / tag
     check(run.resolve() == run and not run.exists(), 'need fresh run directory')
     run.mkdir(mode=0o700, parents=True)
-    (run/'steps').write_text(recipe.read_text())
+    steps = recipe.read_text()
+    if overlay == "visual" and recipe.stem.startswith("cross"):
+        steps = runpy.run_path(str(recipe.with_name("reopen.py")))["read_only"](recipe)
+    (run/"steps").write_text(steps)
     args = ['bwrap', '--unshare-all', '--unshare-user', '--disable-userns', '--die-with-parent', '--new-session', '--clearenv',
             '--proc', '/proc', '--dev', '/dev', '--tmpfs', '/tmp', '--tmpfs', '/run', '--dir', '/run/xdg', '--dir', '/steam']
     for d in ['bin', 'lib', 'lib64', 'sbin']:

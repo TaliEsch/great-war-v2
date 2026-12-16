@@ -58,7 +58,11 @@ def screen(tag, step, work=WORK):
     run = work/'runs'/tag
     require(run.resolve().parent == work/'runs', 'not a private run')
     recipe = Path(__file__).with_name(step+'.steps')
-    require((run/'steps').read_bytes() == recipe.read_bytes(), 'recipe mismatch')
+    expected = recipe.read_bytes()
+    if (run/"overlay").exists() and step in ("crosscheck", "crossground", "crossheight"):
+        from reopen import read_only
+        expected = read_only(recipe).encode()
+    require((run/"steps").read_bytes() == expected, "recipe mismatch")
     require('closing private session None' in (run/'console').read_text(), 'unfinished run')
     return run
 

@@ -98,3 +98,15 @@ class Scenery(unittest.TestCase):
             sample.resize((1024,1024)).save(output)
             with self.assertRaisesRegex(ValueError, 'native colour'):
                 scenery.paint_roundtrip(src,output)
+
+    def test_reopen_timing(self):
+        from reopen import read_only
+        for stem in ('crosscheck', 'crossground', 'crossheight'):
+            path = Path(__file__).with_name(stem+'.steps')
+            text = read_only(path)
+            self.assertIn('wait 16\nexpect terrain', text)
+            self.assertIn('dialog 111 156 Open\nwait 2\nexpect object Open\ntype V2_', text)
+            suffix = 'expect object Open\n'
+            self.assertEqual(text.split(suffix)[1], path.read_text().split(suffix)[1])
+        with self.assertRaisesRegex(ValueError,'not a read-only'):
+            read_only(Path('dress.steps'))
