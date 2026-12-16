@@ -108,13 +108,11 @@ def review(text, layouts):
     regions += [('PLAYER_COMMAND_TRENCH', 'Allied_Home'), ('GERMAN_COMMAND_TRNCH', 'German_Home')]
     found = [(i, s) for i, s in enumerate(lines) if ' is in Region:' in s]
     require(len(found) == 6, 'need six region prints')
-    indices = set()
-    for (i, s), (obj, sector) in zip(found, regions):
-        match = re.fullmatch(obj + ' is in Region: Capturable_Region_' + sector + r' with Index: (\d+)', s)
-        require(i > pos and match, 'wrong region, order or format')
-        indices.add(int(match[1]))
+    # W19 SHARED.sob:3123–3229. Saved bit slots, not team or editor IDs.
+    for bit, ((i, s), (obj, sector)) in enumerate(zip(found, regions), 20):
+        want = f'{obj} is in Region: Capturable_Region_{sector} with Index: {bit}'
+        require(i > pos and s == want, 'wrong region, slot, order or format')
         pos = i
-    require(len(indices) == 6, 'repeated region index')
     print('six named regions through line', pos+1, '(not ownership counters)')
 
     accept = 'Player picked build template: ' + CHOICE + '1_Continue'
@@ -154,7 +152,7 @@ def main():
     parser.add_argument('--server', action='store_true', help='also inspect private/work/server.txt')
     args = parser.parse_args()
     work = ROOT / 'work'
-    require(ROOT.is_dir() and ROOT.resolve() == ROOT and not ROOT.stat().st_mode & 0o077,
+    require(ROOT.resolve() == ROOT and ROOT.is_dir() and not ROOT.stat().st_mode & 0o077,
             'need real, private directory')
     layouts = stage(work / 'input')
     print('W19 extension: 18 pinned files; no gameplay inferred')
