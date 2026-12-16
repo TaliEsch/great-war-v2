@@ -1,0 +1,185 @@
+"""Synthetic public/private reference checks. No dependency on the game tree."""
+
+import contextlib
+import io
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+from tools.twwf import game_data as data
+from tools.twwf import package
+
+
+class ReferenceTest(unittest.TestCase):
+    def setUp(self):
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        base = Path(directory.name)
+        self.mod = base / "mod"
+        self.mod.mkdir()
+        self.stock = base / "src"
+        self.xml = self.mod / "probe.xml"
+        self.script = self.mod / package.LUA / "Probe.lua"
+        self.script.parent.mkdir(parents=True)
+        xml = self.stock / "xml"
+        xml.mkdir(parents=True)
+        (xml / "stock.xml").write_text('<ObjectTypeList><ObjectTypeClass Name="Base"/></ObjectTypeList>')
+        self.manual = base / "manual.txt"
+        self.manual.write_text("   Functions\n   Known_Timer (id)\nMentioned_Timer() is only prose.\n")
+        libs = self.stock / "lua/pglua/Libs"
+        libs.mkdir(parents=True)
+        (libs / "PGServer.lua").write_text("""
+local lib = {Flag=true, {"Flag"}}
+PG_Merge_Lib_Tables(lib,PG_Require('Libs.Extra'))
+return lib
+""")
+        (libs / "Extra.lua").write_text("""
+local function go() end
+-- local function fake() end
+local lib = {Go=go, Fake=fake, Internal=go, {'Go','Fake'}}
+return lib
+""")
+
+    def objects(self, body):
+        self.xml.write_text(f"<ObjectTypeList>{body}</ObjectTypeList>")
+        return data.check_xml(self.mod, self.stock)
+
+    def test_forward_reference_modify_and_separate_namespaces(self):
+        refs = self.objects("""
+<ObjectTypeClass Name="Base" Modify="">
+<StartingGeneratorSet><Entry>Later</Entry></StartingGeneratorSet></ObjectTypeClass>
+<EffectGeneratorTypeClass Name="Later"><EffectName>Later</EffectName></EffectGeneratorTypeClass>
+<EffectTypeClass Name="Later"><ObjectTypes><entry>Base</entry></ObjectTypes></EffectTypeClass>
+""")
+        self.assertEqual(refs, 3)
+
+    def test_invalid_records(self):
+        for body, error in [
+            ('<ObjectTypeClass Name="Base"/>', "Base"),
+            ('<ObjectTypeClass Name="Bad" Modify=""/>', "Bad"),
+            ('<ObjectTypeClass Name="Only" Variant="Missing"/>', "Missing"),
+            ('<ObjectTypeClass Name="Only" Variant="Only"/>', "Only"),
+            ('<ObjectTypeClass Name="A" Variant="B"/><ObjectTypeClass Name="B" Variant="A"/>', "cyclic"),
+            ('<ObjectTypeClass Name="A"><Faction>Base</Faction></ObjectTypeClass>', "Faction"),
+            ("<ObjectTypeClass/>", "Name"),
+            ('<ObjectTypeClass Name="Invalid">', "mismatched"),
+            ('<ObjectTypeClass Name="New"><EffectName>Base</EffectName></ObjectTypeClass>', "Base"),
+            ('<ObjectTypeClass Name="New"><UnknownType>Base</UnknownType></ObjectTypeClass>', "UnknownType"),
+            ('<ObjectTypeClass Name="New"><ObjectTypes/></ObjectTypeClass>', "ObjectTypes"),
+            ('<ObjectTypeClass Name="New"><ObjectTypes>Missing</ObjectTypes></ObjectTypeClass>', "Missing"),
+            ('<ObjectTypeClass Name="New" Classification="Typo"/>', "Typo"),
+            (
+                '<EffectTypeClass Name="New"><ComponentTypes><Entry type="Bad"/></ComponentTypes></EffectTypeClass>',
+                "Bad",
+            ),
+        ]:
+            with self.subTest(body=body), self.assertRaisesRegex(ValueError, rf"probe.xml:.*{error}"):
+                self.objects(body)
+
+    def test_cross_file_duplicate(self):
+        (self.mod / "a.XML").write_text('<ObjectTypeList><ObjectTypeClass Name="Upper"/></ObjectTypeList>')
+        with self.assertRaisesRegex(ValueError, "duplicate .*upper"):
+            self.objects('<ObjectTypeClass Name="upper"/>')
+
+    def test_project_script_and_text(self):
+        self.script.write_text("return true")
+        csv = self.mod / "words.csv"
+        csv.write_text("TEXT ID,ENGLISH\nHERE,Hello\n", encoding="utf-16")
+        self.xml.write_text("""<Instances><Instance Name="Local"><LuaMapScriptName>lua/Probe.lua</LuaMapScriptName>
+<LocationNameTextID>HERE</LocationNameTextID></Instance></Instances>""")
+        self.assertEqual(data.check_xml(self.mod, None), 2)
+        csv.unlink()
+        with self.assertRaisesRegex(ValueError, "HERE"):
+            data.check_xml(self.mod, None)
+        self.script.unlink()
+        with self.assertRaisesRegex(ValueError, "Probe.lua"):
+            data.check_xml(self.mod, None)
+
+    def lua(self, source):
+        self.script.write_text(source)
+        return data.check_lua(self.mod, self.stock, self.manual)
+
+    def test_lexical_scope_exports_imports_and_manual(self):
+        (self.script.parent / "Local.lua").write_text("return {}")
+        count = self.lua("""--[=[ PGServer.NotThere() ]=]
+local imported=require 'Local'
+local Go = 'PGGame.Nope()' .. [==[Another_Missing()]==]
+local function run(PGGame) PGGame:Fake() end
+local function Mentioned_Timer() return 1 end
+imported.Run(Go,Mentioned_Timer(),run)
+local server=type(PGServer)=='table' and PGServer or {}
+pcall(server['Go'])
+server:Go()
+PGServer.Go()
+Known_Timer()
+""")
+        self.assertEqual(count, 2)
+
+    def test_unknowns_are_errors(self):
+        for source, symbol in [
+            ("PGServer:Typo()", "PGServer.Typo"),
+            ("(Hidden() and PGServer).Go()", "Hidden"),
+            ("PGServer.Go = function() end", "PGServer.Go"),
+            ("print(require)", "require"),
+            ("PGGame.Go()", "PGGame.Go"),
+            ("PGServer.Fake()", "Fake"),
+            ("PGServer.Internal()", "Internal"),
+            ("PGServer.Flag()", "Flag"),
+            ("pcall(PGServer.Bad)", "Bad"),
+            ('local m=PGServer; m["Typo"]()', "Typo"),
+            ('local m=type(PGServer)=="table" and PGServer or {}; print(m.Bad)', "Bad"),
+            ("local m=PGServer; m[key]()", "PGServer"),
+            ("local m=PGServer; print(m)", "PGServer"),
+            ("local m=PGServer; m={}; m.Go()", "PGServer"),
+            ("local f=PGServer.Bad; f()", "Bad"),
+            ("local function f() local PGServer = {} end; PGServer.Nope()", "Nope"),
+            ("Mentioned_Timer()", "Mentioned_Timer"),
+            ("do local function Local() end end; Local()", "Local"),
+            ('require("Missing")', "Missing"),
+            ("require(name)", "require"),
+            ('pcall(require,"Missing")', "require"),
+            ('local run=pcall; run(require,"Missing")', "require"),
+            ("local r=require; r(name)", "require"),
+            ("PGServer.Go(", "invalid Lua"),
+        ]:
+            with self.subTest(source=source), self.assertRaisesRegex(ValueError, rf"Probe.lua:.*{symbol}"):
+                self.lua(source)
+
+    def test_map_callbacks_need_matching_import_and_definition(self):
+        module = "MapScripts.FAR_STRATEGIC_EVENTS_FACTION_01"
+        source = f'require("{module}")\nMain()'
+        path = self.stock / "lua/lua/MapScripts/FAR_STRATEGIC_EVENTS_FACTION_01.lua"
+        path.parent.mkdir(parents=True)
+        path.write_text("function Main() end")
+        self.assertEqual(self.lua(source), 0)
+        with self.assertRaisesRegex(ValueError, "Main"):
+            self.lua("Main()")
+        with self.assertRaisesRegex(ValueError, "VictoryCPCheck"):
+            self.lua(source + "\nVictoryCPCheck()")
+        path.write_text("local function Main() end")
+        with self.assertRaisesRegex(ValueError, "Main"):
+            self.lua(source)
+
+    def test_project_field_not_callable(self):
+        self.script.write_text("if PG.IsLoad then PGGame.Get_Instance_Name() end")
+        self.assertEqual(data.check_lua(self.mod, None, None), 1)
+        for source in ("PG.IsLoad()", "local f=PG.IsLoad; f()", "pcall(PG.IsLoad)"):
+            self.script.write_text(source)
+            with self.subTest(source=source), self.assertRaisesRegex(ValueError, "PG.IsLoad"):
+                data.check_lua(self.mod, None, None)
+
+    def test_no_implicit_fallback(self):
+        self.manual.unlink()
+        with self.assertRaisesRegex(FileNotFoundError, "manual.txt"):
+            self.lua("PGGame.Get_Instance_Name()")
+        with self.assertRaisesRegex(ValueError, "missing .xml"):
+            data.check_xml(self.mod, self.stock / "absent")
+        with (
+            patch.object(sys, "argv", ["game_data", "--project-only", "--stock", "src"]),
+            contextlib.redirect_stderr(io.StringIO()),
+            self.assertRaises(SystemExit) as failure,
+        ):
+            data.main()
+        self.assertNotEqual(failure.exception.code, 0)

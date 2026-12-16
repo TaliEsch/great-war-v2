@@ -1,0 +1,655 @@
+"""Read-only reference checks with luacheck. Never execute game code."""
+
+import argparse
+import csv
+import graphlib
+import os
+import re
+import subprocess
+import xml.etree.ElementTree as ET
+from pathlib import Path
+
+from . import package
+from .validation import require
+
+# Namespaces, not one bag of strings. The CI boundary lists only dependencies
+# already named by the project; private runs derive their evidence independently.
+OBJECT = "ObjectTypeClass"
+STATE = "ObjectStateTypeClass"
+GENERATOR = "EffectGeneratorTypeClass"
+EFFECT = "EffectTypeClass"
+ROOTS = {
+    "Instances": {"Instance"},
+    "ObjectTypeList": {OBJECT, GENERATOR, EFFECT},
+    "Effects": {OBJECT, GENERATOR, EFFECT},
+    "ObjectStates": {STATE},
+    "EffectClasses": {"EffectClassClass"},
+    "ModConfigs": {"ModConfig"},
+    "GreatWarMods": {"ModInfo"},
+    "GameConstants": {"GameConstantsClass"},
+}
+SCALARS = {
+    "Faction": "Faction",
+    "MPSkirmishAttackerFaction": "Faction",
+    "MPSkirmishDefenderFaction": "Faction",
+    "ObjectType": OBJECT,
+    "ObjectTypeName": OBJECT,
+    "ObjectState": STATE,
+    "state": STATE,
+    "EffectName": EFFECT,
+    "EffectGeneratorName": GENERATOR,
+    "Class": "EffectClassClass",
+    "text_id": "text",
+    "ObjectNameTextID": "text",
+    "ObjectDescriptionTextID": "text",
+    "LocationNameTextID": "text",
+    "LocationDescriptionTextID": "text",
+    "BattleLoadStrategicTitleTextID": "text",
+    "BattleLoadStrategicDescriptionTextID": "text",
+    "LuaMapScriptName": "script",
+}
+LISTS = {
+    "ObjectTypes": OBJECT,
+    "AffectsFactions": "Faction",
+    "AffectsFactionTypes": "Faction",
+    "PlayerTacticalModifierStates": STATE,
+    "IncludedStates": STATE,
+    "ExcludedStates": STATE,
+    "StartingGeneratorSet": GENERATOR,
+    "StrategicMapList": "Instance",
+    "RandomLoadingTextIDs": "text",
+    "AdditionalInstancesXMLFiles": "file:Instances",
+    "AdditionalGameObjectXMLFiles": "file:ObjectTypeList",
+    "AdditionalGameConstantsXMLFiles": "file:GameConstants",
+    "AdditionalObjectStateXMLFiles": "file:ObjectStates",
+}
+# Unknown vocabulary is not implicitly a scalar. Extend alongside new features.
+STRUCTURE = {
+    "Name",
+    "Description",
+    "Author",
+    "VersionHigh",
+    "VersionLow",
+    "ModTypeText",
+    "IsDeveloper",
+    "IsMultiplayerMap",
+    "MapFileName",
+    "ServerObjectFileName",
+    "ArtServerObjectFileName",
+    "PassabilityFilePrefix",
+    "MPSkirmishTechLevel",
+    "PreviewLoadingTextureName",
+    "LoadingTextureNames",
+    "MapFlagPosition",
+    "X",
+    "Y",
+    "EncyclopediaComponent",
+    "DefaultIcons",
+    "SmallIconName",
+    "LargeIconName",
+    "StrategicRegionEffectComponent",
+    "IsPermanentEffect",
+    "IsEventEffect",
+    "EffectSystemComponent",
+    "ActivationTrackingUndoDirective",
+    "StartsActive",
+    "GeneratorEntryTypes",
+    "TargetGatheringMask",
+    "DurationFormula",
+    "ObjectStateChecks",
+    "CheckStateType",
+    "ShouldClientBeAware",
+    "ComponentTypes",
+    "IsAdditive",
+    "ModifierValue",
+    "ModCampaigns",
+    "BattleAgeBattleCountMultiplier",
+    "IsRefCounted",
+    "StrategicRegionEffectStatesToTextIDs",
+    "StrategicPurchaseSupplyCostResources",
+    "Entry",
+    "entry",
+}
+EXTERNAL = {
+    OBJECT: "Faction1 Faction2 Faction1_Strategic Faction2_Strategic Discipline_Default AI_Avatar Firing_Trench_Basic",
+    "Faction": "Faction1 Faction2 Faction1_Strategic Faction2_Strategic",
+    "Instance": "FAR_20x25_MAP_02_000_ALLIED_1916 FAR_20x25_MAP_02_000_ALLIED_1918 "
+    "Base_SimpleRTS_Skirmish_Instance CAMPAIGN_STRATEGIC_ALLIES_01",
+    "Classification": "StrategicRegionEffect Faction",
+    "EffectClassClass": "AlwaysEffectClass",
+    "GeneratorEntryTypes": "EffectGeneratorEntryTypeClass",
+    "ComponentTypes": "ModifyPlayerObjectPriceEffectComponentTypeClass",
+}
+
+
+def files(root, suffix):
+    """Find inputs regardless of extension case, with deterministic diagnostics."""
+    paths = sorted(p for p in root.rglob("*") if p.suffix.lower() == suffix and p.is_file())
+    require(paths, f"{root}: missing {suffix} inputs")
+    return paths
+
+
+def parse(path):
+    try:
+        return ET.parse(path).getroot()
+    except ET.ParseError as exc:
+        raise ValueError(f"{path}: {exc}") from exc
+
+
+def symbol(kind, name):
+    return kind, name.casefold()
+
+
+def add_definition(names, node, name):
+    names.add(symbol(node.tag, name))
+    if node.tag == OBJECT and node.get("Classification") == "Faction":
+        names.add(symbol("Faction", name))
+
+
+def stock_symbols(stock):
+    if stock is None:
+        return {symbol(k, n) for k, v in EXTERNAL.items() for n in v.split()}
+    names = set()
+    for path in files(stock / "xml", ".xml"):
+        # Vendor Enum includes numeric element names, not XML or object records.
+        if "Enum" in path.relative_to(stock / "xml").parts:
+            continue
+        root = parse(path)
+        if root.tag == "ObjectClassifications":
+            names.update(symbol("Classification", n.text.strip()) for n in root.iter("Key") if n.text)
+        for node in root:
+            if node.tag in ROOTS.get(root.tag, ()) and node.get("Name"):
+                name = node.get("Name")
+                require(symbol(node.tag, name) not in names, f"{path}: ambiguous stock {node.tag} {name}")
+                add_definition(names, node, name)
+        for kind in ("ComponentTypes", "GeneratorEntryTypes"):
+            names.update(symbol(kind, n.get("type")) for group in root.iter(kind) for n in group if n.get("type"))
+    require(names, f"{stock}/xml: no stock IDs")
+    return names
+
+
+def attributes(node, path, parent):
+    allowed = {"append", "network"}
+    if parent is None:
+        allowed.update(("Name", "Variant", "Modify"))
+    if node.tag == OBJECT:
+        allowed.add("Classification")
+        if "Classification" in node.attrib:
+            yield "Classification", node.get("Classification")
+    if parent in {"GeneratorEntryTypes", "ComponentTypes"}:
+        allowed.update(("Name", "type"))
+        yield parent, node.get("type", "")
+    for key in node.attrib.keys() - allowed:
+        raise ValueError(f"{path}: unsupported {key}={node.get(key)} on {node.tag}")
+
+
+def references(node, path, parent=None):
+    """Walk only the supported dialect; reject unknown attributes and empty references."""
+    yield from attributes(node, path, parent)
+    if node.tag in LISTS:
+        require(len(node) and not (node.text or "").strip(), f"{path}: expected entries in {node.tag}: {node.text}")
+    entries = set()
+    for child in node:
+        tag = child.tag
+        require(not (child.tail or "").strip(), f"{path}: unexpected text after {tag}: {child.tail}")
+        if "Name" in child.attrib:
+            name = child.get("Name")
+            require(name.strip() and name.casefold() not in entries, f"{path}: duplicate or empty {tag} {name}")
+            entries.add(name.casefold())
+        if node.tag in LISTS:
+            require(tag.lower() == "entry", f"{path}: expected Entry in {node.tag}: {tag}")
+            kind = LISTS[node.tag]
+        else:
+            kind = SCALARS.get(tag)
+        if kind:
+            require(not len(child), f"{path}: expected literal {tag}")
+            yield kind, (child.text or "").strip()
+        else:
+            require(tag in STRUCTURE or tag in LISTS, f"{path}: unsupported tag {tag}")
+        yield from references(child, path, node.tag)
+
+
+def records(path, root):
+    require(root.tag in ROOTS and len(root), f"{path}: unknown/empty root {root.tag}")
+    require(not root.attrib, f"{path}: unsupported attributes on {root.tag}")
+    for node in root:
+        require(node.tag in ROOTS[root.tag], f"{path}: unexpected {node.tag}")
+        if node.tag not in {"ModInfo", "ModConfig", "GameConstantsClass"}:
+            name = node.get("Name", "")
+            require(
+                name.strip() and name == name.strip(),
+                f"{path}: missing/invalid {node.tag} Name",
+            )
+            yield node, name
+        else:
+            require(not node.attrib, f"{path}: unexpected attributes on {node.tag}")
+            yield node, None
+
+
+def text_ids(mod):
+    ids = set()
+    for group in (package.MEMORY_TEXT, package.REBUILD_TEXT, package.RECEIPT_TEXT):
+        ids.update(symbol("text", n) for n in group)
+    for path in sorted(p for p in mod.rglob("*") if p.suffix.lower() == ".csv"):
+        with path.open(encoding="utf-16", newline="") as stream:
+            rows = csv.reader(stream)
+            require(next(rows, [])[:1] == ["TEXT ID"], f"{path}: expected TEXT ID")
+            for row in rows:
+                require(row and row[0].strip(), f"{path}: empty text ID")
+                key = symbol("text", row[0])
+                require(key not in ids, f"{path}: duplicate text {row[0]}")
+                ids.add(key)
+    return ids
+
+
+def links(path, node):
+    if "Variant" in node.attrib:
+        base = node.get("Variant")
+        require("Modify" not in node.attrib, f"{path}: Modify and Variant {base}")
+        require(base.casefold() != node.get("Name").casefold(), f"{path}: self Variant {base}")
+        yield node.tag, base
+    for kind, value in references(node, path):
+        if kind == "script":
+            script = value.replace("\\", "/")
+            require(script.startswith("lua/"), f"{path}: invalid script {value}")
+            yield kind, script.removeprefix("lua/")
+        else:
+            yield kind, value
+
+
+def check_xml(mod, stock):
+    names = stock_symbols(stock) | text_ids(mod)
+    names.update(
+        symbol("script", p.relative_to(mod / package.LUA).as_posix()) for p in (mod / package.LUA).rglob("*.lua")
+    )
+    seen = {}
+    variants = graphlib.TopologicalSorter()
+    refs = []
+    for path in files(mod, ".xml"):
+        root = parse(path)
+        file_key = symbol("file:" + root.tag, path.name)
+        require(file_key not in names, f"{path}: ambiguous XML registration {path.name}")
+        names.add(file_key)
+        for node, name in records(path, root):
+            if name:
+                key = symbol(node.tag, name)
+                require(key not in seen, f"{path}: duplicate {node.tag} {name}")
+                seen[key] = path
+                if "Variant" in node.attrib:
+                    variants.add(key, symbol(node.tag, node.get("Variant")))
+                modify = "Modify" in node.attrib
+                require(
+                    modify == (key in names),
+                    f"{path}: collision or missing Modify target {name}",
+                )
+                add_definition(names, node, name)
+            refs.extend((path, k, v) for k, v in links(path, node))
+    for path, kind, value in refs:
+        require(
+            value and symbol(kind, value) in names,
+            f"{path}: unresolved {kind} {value!r}",
+        )
+    try:
+        variants.prepare()
+    except graphlib.CycleError as exc:
+        cycle = exc.args[1]
+        raise ValueError(f"{seen[cycle[0]]}: cyclic Variant {cycle}") from exc
+    return len(refs)
+
+
+# Keep the AST on the parser side. Only names/locations cross the pipe, not
+# source, comments or diagnostic excerpts. Input files are never executed.
+_LUA = r"""
+local function parse(path)
+    local file = assert(io.open(path, 'rb'))
+    local s = require('luacheck.check_state').new(file:read('*a'))
+    file:close()
+    for _,stage in ipairs({'parse', 'unwrap_parens', 'linearize'}) do
+        local ok,err = pcall(require('luacheck.stages.'..stage).run, s)
+        if not ok then error(path..':'..tostring(err.line)..': invalid Lua ('..stage..')') end
+    end
+    return s.ast
+end
+local function emit(path, node, kind, name)
+    assert(not path:find('%c') and not name:find('%c'), path..': invalid symbol')
+    io.write(path, ':', node.line or 1, '\t', kind, '\t', name, '\n')
+end
+local function literal(node)
+    return node and node.tag=='String' and node[1] or '?'
+end
+local function spelling(node)
+    if not node then return end
+    if node.tag=='Id' then return node[1] end
+    if node.tag=='Index' then return (spelling(node[1]) or '?')..'.'..literal(node[2]) end
+end
+-- PG libraries expose a bindings table and an array of public names. Neither
+-- a string in a comment nor an internal helper establishes a callable export.
+local function exports(path, ast)
+    local funcs,lib,returned = {},nil,nil
+    for _,n in ipairs(ast) do
+        if n.tag=='Local' or n.tag=='Set' or n.tag=='Localrec' then
+            for i,lhs in ipairs(n[1]) do
+                local key,rhs=spelling(lhs),n[2] and n[2][i]
+                if rhs and rhs.tag=='Function' then funcs[key]=true end
+                if key=='lib' and rhs and rhs.tag=='Table' then lib=rhs end
+                if key=='sandbox_accessible_globals' then
+                    for _,pair in ipairs(rhs) do
+                        if pair.tag=='Pair' and literal(pair[1])=='PG' then
+                            for _,field in ipairs(pair[2]) do emit(path,field,'field','PG.'..literal(field)) end
+                        end
+                    end
+                end
+            end
+        elseif n.tag=='Return' then returned=spelling(n[1]) end
+    end
+    if not lib or returned~='lib' then return end
+    local public,bindings={},{}
+    for _,entry in ipairs(lib) do
+        if entry.tag=='Table' then
+            for _,field in ipairs(entry) do public[literal(field)]=true end
+        elseif entry.tag=='Pair' then bindings[literal(entry[1])]=entry[2] end
+    end
+    for key,value in pairs(bindings) do
+        if public[key] and (value.tag=='Function' or funcs[spelling(value)]) then
+            emit(path,value,'export',key)
+        end
+    end
+    for _,n in ipairs(ast) do
+        if n.tag=='Call' and spelling(n[1])=='PG_Merge_Lib_Tables' and spelling(n[2])=='lib'
+            and n[3].tag=='Call' and spelling(n[3][1])=='PG_Require' then
+            emit(path,n,'merge',literal(n[3][2]))
+        end
+    end
+end
+-- Linearize assigns a distinct var to every lexical binding (including
+-- parameters). Trace aliases, including the guarded PGServer or {} idiom.
+local function origin(n,seen)
+    if not n or seen[n] then return end
+    seen[n]=true
+    if n.tag=='Id' then
+        if not n.var then return n[1] end
+        local result
+        for _,v in ipairs(n.var.values) do
+            local name=origin(v.node,seen)
+            if name and (name:match('^PG') or name:match('^Misc') or name=='require'
+                or name=='pcall' or name=='xpcall') then
+                if #n.var.values~=1 then return name..'.?' end
+                result=name
+            end
+        end
+        return result
+    elseif n.tag=='Index' or n.tag=='Invoke' then
+        local base=origin(n[1],seen)
+        if base then
+            local field=literal(n[2])
+            if not field:match('^[%a_][%w_]*$') then field='?' end
+            return base..'.'..field
+        end
+    elseif n.tag=='Paren' then return origin(n[1],seen)
+    elseif n.tag=='Op' and (n[1]=='and' or n[1]=='or') then
+        local a,b=origin(n[2],seen),origin(n[3],seen)
+        if a and b and a~=b then return a..'.?' end
+        return a or b
+    end
+end
+-- The skirmish adapter copies the full table before overriding two functions.
+-- Only accept that exact forwarding loop, not arbitrary dynamic member writes.
+local function copies_misc(node)
+    local vars,iter,body=node[1],node[2][1],node[3]
+    if #vars~=2 or #node[2]~=1 or iter.tag~='Call' or #iter~=2
+        or iter[1].tag~='Id' or origin(iter[1],{})~='pairs'
+        or iter[2].tag~='Id' or origin(iter[2],{})~='Misc'
+        or #body~=1 or body[1].tag~='Set' then return false end
+    local lhs,rhs=body[1][1],body[1][2]
+    return #lhs==1 and #rhs==1 and lhs[1].tag=='Index' and lhs[1][1].tag=='Id'
+        and origin(lhs[1][1],{})=='Misc'
+        and lhs[1][2].var==vars[1].var and rhs[1].var==vars[2].var
+end
+local function inspect(path,node,mode)
+    if type(node)~='table' then return end
+    local tag=node.tag
+    if tag=='Forin' and copies_misc(node) then return end
+    if tag=='Id' or tag=='Index' or tag=='Invoke' then
+        local name=origin(node,{})
+        if name then emit(path,node,tag=='Invoke' and 'call' or mode or 'read',name) end
+        if tag~='Id' then
+            -- Also visit nested expressions in a computed receiver: resolving
+            -- (probe() and PGServer).Go must not swallow probe().
+            if not name or node[1].tag~='Id' then inspect(path,node[1],'alias') end
+            inspect(path,node[2])
+            for i=3,#node do inspect(path,node[i]) end
+        end
+    elseif tag=='Call' then
+        local callee=origin(node[1],{})
+        if callee=='require' then emit(path,node,'import',#node==2 and literal(node[2]) or '?') end
+        inspect(path,node[1],'call')
+        for i=2,#node do
+            local callback=i==2 and (callee=='pcall' or callee=='xpcall') or i==3 and callee=='xpcall'
+            if callback and origin(node[i],{})=='require' then emit(path,node,'import','?') end
+            local argmode=callee=='type' and 'type' or 'read'
+            inspect(path,node[i],callback and 'call' or argmode)
+        end
+    elseif tag=='Set' or tag=='Local' or tag=='Localrec' then
+        for i,lhs in ipairs(node[1]) do
+            local rhs=node[2] and node[2][i]
+            if tag=='Set' then inspect(path,lhs,'write') end
+            local alias=lhs.tag=='Id' and lhs.var
+            inspect(path,rhs,alias and 'alias' or 'read')
+        end
+        for i=#node[1]+1,#(node[2] or {}) do inspect(path,node[2][i]) end
+    elseif tag=='Op' and (node[1]=='and' or node[1]=='or') then
+        inspect(path,node[2],mode)
+        inspect(path,node[3],mode)
+    elseif tag=='Paren' then inspect(path,node[1],mode)
+    else
+        for _,child in ipairs(node) do inspect(path,child) end
+    end
+end
+for i=2,#arg do
+    local path=arg[i]
+    local ast=parse(path)
+    if arg[1]=='stock' then exports(path,ast)
+    elseif arg[1]=='map' then
+        for _,n in ipairs(ast) do
+            if n.tag=='Set' and n[1][1].tag=='Id' and not n[1][1].var and n[2][1].tag=='Function' then
+                emit(path,n,'callback',n[1][1][1])
+            end
+        end
+    else inspect(path,ast) end
+end
+"""
+
+
+def facts(paths, mode):
+    checks = Path(os.environ.get("TWWF_CHECK_ENV", "work/checks")) / "usr"
+    modules = checks / "share/lua/5.1"
+    result = subprocess.run(
+        [checks / "bin/lua5.1", "-", mode, *paths],
+        input=_LUA,
+        text=True,
+        capture_output=True,
+        check=False,
+        env={"LUA_PATH": f"{modules}/?.lua;{modules}/?/init.lua"},
+    )
+    require(result.returncode == 0, result.stderr.strip())
+    return [line.split("\t") for line in result.stdout.splitlines()]
+
+
+CALLS = {
+    "PGGame.Get_Instance_Name",
+    "PGGame.Get_Campaign_Game_Round",
+    "PGServer.Get_Current_Front_Age",
+    "PGServer.Get_Current_Front_Battle_Count",
+    "PGServer.Get_Current_Defender_Strategic_Region",
+    "Misc.ListBoxText_Add_Text",
+    "Misc.ListBoxText_Set_Text",
+    "Misc.ListBoxText_Set_Hidden",
+    "Misc.TextControl_Set_Hidden",
+    "Misc.DialogBox_Display_Popup",
+    "Create_Timer",
+    "Start_Timer",
+    "Stop_Timer",
+    "Get_Timer_Remaining_Time",
+    "Get_Capture_Point_Owning_Team",
+    "Register_Global_Signal",
+    "Unregister_Global_Signal",
+    "Get_Instance_Name",
+}
+LIBRARIES = {
+    "Libs.PGGame": "PGGame",
+    "Libs.PGServer": "PGServer",
+    "Libs.PGClient": "PGClient",
+    "Design.Misc": "Misc",
+    "Utils.Sandbox": "PG",
+}
+BUILTINS = {
+    "assert",
+    "error",
+    "ipairs",
+    "next",
+    "pairs",
+    "pcall",
+    "print",
+    "require",
+    "select",
+    "tonumber",
+    "tostring",
+    "type",
+    "unpack",
+    "xpcall",
+    "math",
+    "string",
+    "table",
+}
+MAP_DATA = {
+    "InstanceInfo",
+    "MapData",
+    "Phase01_ObjectiveObjects",
+    "Faction1Control",
+    "Faction2Control",
+    "TGWStrategicEventManager",
+}
+MAP_IMPORTS = {
+    "MapScripts.FAR_STRATEGIC_EVENTS_FACTION_01": {"Main"},
+    "MapScripts.FAR_20x22_MAP_03": {
+        "Main",
+        "GamePhaseStarted_Handler",
+        "VictoryCPCheck",
+        "MainObjectiveTimerComplete",
+        "SetObjectiveText",
+        "ServerTacticalStrategicScriptEvent_Handler",
+    },
+}
+
+
+def documented(stock, manual):
+    if stock is None:
+        return CALLS, {"PG.IsLoad"}
+    text = manual.read_text(encoding="utf-8")
+    # Manual function headings, never examples or prose mentions.
+    calls = set(re.findall(r"^ {3}([A-Z]\w*(?:\.\w+)?) \([^()\n]*\) *$", text, re.M))
+    require(calls, f"{manual}: missing function headings")
+    base = stock / "lua/pglua"
+    paths = {".".join(p.relative_to(base).with_suffix("").parts): p for p in files(base, ".lua")}
+    fields = set()
+    todo = {paths[k]: v for k, v in LIBRARIES.items() if k in paths}
+    require(todo, f"{base}: missing pglua libraries")
+    seen = set()
+    while todo:
+        batch, todo = todo, {}
+        seen.update(batch)
+        for loc, kind, name in facts(sorted(batch), "stock"):
+            prefix = batch[Path(loc.rsplit(":", 1)[0])]
+            if kind == "merge":
+                require(name in paths, f"{loc}: missing merged library {name}")
+                if paths[name] not in seen:
+                    todo[paths[name]] = prefix
+            elif kind == "field":
+                fields.add(name)
+            else:
+                calls.add(prefix + "." + name)
+                if prefix.startswith("PG"):
+                    calls.add(name)
+    return calls, fields
+
+
+def imports(mod, scripts, rows, stock):
+    callbacks = set()
+    modules = {
+        ".".join(p.relative_to(mod / package.LUA).with_suffix("").parts)
+        for p in scripts
+        if p.is_relative_to(mod / package.LUA)
+    }
+    for loc, kind, name in rows:
+        if kind != "import":
+            continue
+        if name in modules:
+            require(name not in MAP_IMPORTS, f"{loc}: shadowed map {name}")
+            continue
+        require(name in MAP_IMPORTS, f"{loc}: unresolved require {name}")
+        source = loc.rsplit(":", 1)[0]
+        if stock is None:
+            callbacks.update((source, k) for k in MAP_IMPORTS[name])
+        else:
+            path = stock / "lua/lua" / Path(*name.split(".")).with_suffix(".lua")
+            require(path.is_file(), f"{loc}: unresolved require {name}")
+            callbacks.update((source, k) for _, _, k in facts([path], "map") if k in MAP_IMPORTS[name])
+    return callbacks
+
+
+def check_lua(mod, stock, manual):
+    calls, fields = documented(stock, manual)
+    scripts = files(mod, ".lua")
+    rows = facts(scripts, "mod")
+    callbacks = imports(mod, scripts, rows, stock)
+    own = {
+        (loc.rsplit(":", 1)[0], name)
+        for loc, kind, name in rows
+        if kind == "write" and name.startswith("V2_") and "." not in name
+    }
+    checked = set()
+    for loc, kind, name in rows:
+        if kind == "import":
+            continue
+        root = name.partition(".")[0]
+        if root == "require":
+            require(kind in {"alias", "call"} and name == root, f"{loc}: unresolved require use {name}")
+        if root in BUILTINS or (loc.rsplit(":", 1)[0], name) in callbacks or (loc.rsplit(":", 1)[0], root) in own:
+            continue
+        if root in MAP_DATA and kind != "call":
+            continue
+        if kind in {"alias", "type"} and name in LIBRARIES.values():
+            continue
+        if kind == "write" and name == "Misc":
+            continue
+        require(kind != "write" or name.startswith("Misc."), f"{loc}: unexpected API write {name}")
+        if kind not in {"call", "write"} and name in fields:
+            continue
+        require(name in calls, f"{loc}: undocumented Lua {kind} {name}")
+        checked.add(name)
+    return len(checked)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--project-only", action="store_true")
+    parser.add_argument("--stock", type=Path)
+    parser.add_argument("--manual", type=Path)
+    args = parser.parse_args()
+    if args.project_only and (args.stock or args.manual):
+        parser.error("cannot combine private inputs with --project-only")
+    stock = manual = None
+    if not args.project_only:
+        stock = args.stock or Path("work/game/ModTools/src")
+        manual = args.manual or Path("work/web/manual.txt")
+    try:
+        refs = check_xml(Path("mod"), stock)
+        apis = check_lua(Path("mod"), stock, manual)
+    except (ValueError, OSError, csv.Error) as exc:
+        parser.error(str(exc))
+    mode = "project contracts only" if args.project_only else "private inputs"
+    print(f"game data ({mode}): {refs} XML references, {apis} Lua API symbols")
+
+
+if __name__ == "__main__":
+    main()
