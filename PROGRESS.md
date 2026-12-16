@@ -23,6 +23,11 @@
 
 **Trial 22 Dec 2026 evening · freeze 29 Dec evening · integration, play tests, fixes and guide 30–31 Dec · final 1 Jan 2027.** Keep all eight and the maps in scope. Both handoffs exclude unverified features. A skirmish does not verify a campaign feature. No private-copy retries or direct owner access. Use only an operator permitted by the current binding instructions. At risk: precise physical damage replay, permanent point control and the cross-battle state bridge. No full railway simulator or per-unit XP system forecast.
 
+## 16 Dec 08:58 UTC · consolidated tools and shared-core comparison
+
+- #9 `4000674` exact Gemini APPROVE (all eight findings fixed), CI confirmed by `pr-merge`, squashed to `93beec2`. Exact proposed tree. W34 contracts released. #2 import-chain debt closed: fresh script and module CLI checks, parser identity, no sys.path mutation in this chain.
+- #8 `7957f21`, lead premerge vs `93beec2`: `tools/check` 11 tool folders, 186→189 files; 139→140 Python files, 15,317→15,469 lines; symilar 0→0. Lua 3→12, shared tests 46→47 plus offline Lua replay. `work/integrate.SOMjsn/{base,with-tip}`. First comparison used master HEAD for the committed observer allowlist (missing new files); reran on the same proposed tree with the PR tip as HEAD so the snapshot reads the actual mod files. Inspected shared archive selection, daily separation, common harness, lifecycle, config and mechanic isolation. No native effect adapter or live claim.
+
 ## 16 Dec 08:56 UTC · revised pre-merge checks and launch boundary
 
 - `0a0e875` supersedes the private game rule. Rechecked `v2-day2` ZIP SHA-256 against the build record. [Current instructions](docs/DAILY.md) replace the embedded private-client route. No launch, activation or screenshots. The staging helper is not the blocker: `editor-lock --game` invokes a guard that copies and restores personal saves. Requested an isolated test profile via Claude and alignment of the wrapper's delayed heat stop with SANITY §11. No real profile or save access permitted in this session.
@@ -100,7 +105,7 @@ Claude confirmed the owner merged #3 fba608b via GitHub after approval and CI. *
 
 ## Known debt
 
-- PR #2 low: `tools/editor/cross_stage.py` still depends on legacy `cross_bundle` → `crossing` / `verify` path mutations. Migrating the chain, `fort_grid` path and old CLI callers together exceeds 15 minutes and overlaps W33. Assigned explicitly to W33 with import and CLI regression checks. The new daily CLI does not import that chain.
+- PR #2 low: legacy cross-stage imports resolved in #9. Remaining W2 parser/topology and safe directory opener are shared dependencies, not copies.
 
 - Both PR #1 low findings resolved via PR #4 (a88e8ac).
 
