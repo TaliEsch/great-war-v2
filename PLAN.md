@@ -62,3 +62,4 @@
 60. [ ] [W18](workers/W18.md): save and verify complete Bourlon fallback, then independent four-stand SHARED layer and preview in the editor. Preserve both for deployment checks.
 61. [x] Lead: label the [deployment-only control](docs/designs/wood-deployment.md#0317--deployment-control-is-not-woodland) at both selection surfaces; prevent confusion with the complete woodland field. No checkpoint registration.
 62. [x] Lead: [verify skirmish season set](docs/designs/bellicourt-layers.md#16-dec--seasonal-edge-acceptance) and MapEdge in the reopened official editor before owner trials.
+63. [ ] Lead: [ordinary marker and placement grid](docs/designs/bellicourt-layers.md#16-dec--start-marker-check-at-deployment-scale) in the reopened editor. Compare both banks to the paid layout, no configurator or gameplay inference.
