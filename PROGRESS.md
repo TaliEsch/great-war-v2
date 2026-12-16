@@ -2,6 +2,7 @@
 
 Owner trial target 21 December evening; deadline 22 December 2026. **Game-verified features: 0.** No playable build claimed. Record private evidence paths and both sides' results before counting a map. Time-box an obstruction to about two hours, then switch work and record a return path.
 
+**16 Dec, 06:46 change of priority:** [campaign plus its battles](docs/designs/campaign-v2.md), front memory first. Earlier standalone card estimates below describe the controls only, not campaign integration. No actual campaign play authorized.
 ## 21 December delivery forecast · 16 Dec, day 2 of 7
 
 * **Ready to hand over offline now:** [one private preview](docs/tests/lead.md#2345-gmt--current-private-preview-with-settlement-warning) (`work/preview-fj83kx5_/V2-offline-9aef61870bbb.zip`), [install, removal, features and limitations](INSTALL.md). Two PvE cards on **stock** French Woods and French Farms, optional 60-second foothold / three-minute line inspection, English progress HUD. No score change. Lua, packaging and synthetic comparisons only. **No game-tested content shippable today.**
@@ -374,3 +375,8 @@ Owner trial target 21 December evening; deadline 22 December 2026. **Game-verifi
 
 * Owner re-confirmed real-run authorization; Steam is now offline and any Steam/auth failure is **BLOCKED**, no workarounds. W22 and W23 own Belleau and Bellicourt evidence respectively, one operator queue. `tools/smoke_field.py` checked the distinct ZIP digests, checksums, IDs and all 18 staged files per field; stock wrapper checks repeated on each independent extraction. No deployment inference.
 * W17 merged `cc646f2`: eight pinned files copied to `work/review/w17-lu1f46qi`, four birches only on a candidate, western and layer reviews outstanding. Keep original Bellicourt for the first game trial. W20 merged `4e713a7`: `work/review/w20-atq7rfmt` height and receipt checksums verified and completion record matched all seven W18 overlay files. No usable woodland object; Bourlon stays setup-only.
+
+### 06:46 GMT · campaign mandate supersedes skirmish-first ordering
+
+* [Campaign plan, feasibility and dates](docs/designs/campaign-v2.md) and [promise audit](docs/research/front-memory.md). All eight commissioned. Front memory first; battles inside a campaign are part of this scope. The ordinary skirmishes remain fast checks, **not** automatic campaign entries. W24–32 queued at most three at once, W26 direct authored-layer attempt then improved screenshot automation, never owner painting. No deadline promise for full physical replay, new rail/XP subsystems, AI tuning or campaign verification. No real campaign play permitted.
+* W18/W20 joined on exact inputs: 572,354 samples, mean/max error 0.545275/0.990997 levels, maximum object offset 0.014706 and 272 deployment samples at most 1.32042 world units from re-export. No forest claim. Private no-game display control `display.XST0VXwF` rendered two cube frames; no confirmed button receipt. No new Steam contact or game launch. Keep the offline Steam/auth stop in force.

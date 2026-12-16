@@ -88,3 +88,12 @@
 86. [x] Lead: [recheck W19 extension](docs/designs/wood-deployment.md#0617--w19-camera-and-band-decision), pin one sparse setup receipt only, build and recheck a full standalone guide and field. No game or deployment approval.
 87. [ ] Lead: authorized short real skirmish gate, Belleau → Bellicourt → Bourlon. Pin the individual trial builds, exercise scoped display input without starting Steam, confirm separate test storage and use the guarded private launcher only. Record observed limits, not estimated balance. No campaign or backup access.
 88. [ ] [W22](workers/W22.md) Belleau real deployment and objective verification; [W23](workers/W23.md) Bellicourt play and point checks. Single lead launch queue, no duplicated play time.
+
+## Campaign priority · 16 Dec · [all eight, including campaign battles](docs/designs/campaign-v2.md)
+
+89. [ ] [W24 front memory](workers/W24.md) first. Lead: typed signal bridge, repair decision, persistent-state gate and campaign pair mapping; protect native repeat setup.
+90. [ ] [W25 home front](workers/W25.md), five dilemmas with deferred costs.
+91. [ ] [W26 Bourlon](workers/W26.md): own patch differencer, 60 min then screenshot-verified automation. No owner painting.
+92. [ ] [W27 offensive preparation](workers/W27.md); [W28 rail logistics](workers/W28.md); [W32 seasons](workers/W32.md). Shared limits enforced once by lead.
+93. [ ] [W29 AI](workers/W29.md), [W30 battle variety](workers/W30.md), [W31 doctrine](workers/W31.md). Full EGM for AI and new victory types before activation.
+94. [ ] Lead: compare front bindings and all eight adapters, campaign start-scoped build, play checks within permissions, report unsupported features by 21 Dec. No campaign launch.
