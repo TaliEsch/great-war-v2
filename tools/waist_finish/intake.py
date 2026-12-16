@@ -2,11 +2,11 @@
 import os
 from pathlib import Path
 from tools.twwf.mapio import (waist_manifest as verify, waist_field, copy, private,
-                              sealed as waist_sealed, require as need, COMPANIONS, WAIST_PIN as PIN)
+                              sealed as waist_sealed, require as need, COMPANIONS, DROPS, SEALED, WAIST_PIN as PIN)
 
 ROOT = Path(__file__).resolve().parents[2]
 WORK = ROOT/'work'
-SOURCE = Path('/tmp/opencode/v2-w19.s7hcybda')
+SOURCE = DROPS/SEALED['drop']
 
 
 def field(maps, preview):

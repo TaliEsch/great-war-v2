@@ -342,10 +342,12 @@ def main():
     """Compare existing W18 run/tag views without moving or provisioning evidence."""
     import argparse
     import re
+    from pathlib import Path
     parser = argparse.ArgumentParser(description=main.__doc__)
+    parser.add_argument('--root',type=Path,default=ROOT/'work',help='physical private evidence root')
     parser.add_argument('views',nargs='+',metavar='run/view')
     args = parser.parse_args()
-    root = ROOT/'tools/bourlon_finish/private/work'
+    root = args.root.absolute()
     private(root)
     base = None
     for name in args.views:

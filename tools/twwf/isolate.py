@@ -133,17 +133,20 @@ def cooldown(sensor, attempts=180, pause=time.sleep):
     raise SystemExit('not cool enough')
 
 
-def data(folder, *, linked):
-    """Only immutable Data can alias the authorized private reference copy."""
-    private(folder)
-    check({p.name for p in folder.iterdir()}==NAMES, 'different Data contents')
-    if linked:
-        private(DATA)
-        check({p.name for p in DATA.iterdir()}==NAMES,'different reference contents')
-    for p in folder.iterdir():
-        st = p.lstat()
-        check(stat.S_ISREG(st.st_mode) and st.st_uid==os.getuid() and st.st_size, 'unsafe Data')
-        check(os.path.samestat(st,(DATA/p.name).lstat()) if linked else st.st_nlink==1,
+def data(folder):
+    """Accept standalone Data and only authorized aliases; always mount it read-only."""
+    def inventory(root):
+        """Never follow an alias, including on the reference side."""
+        private(root)
+        files = {p.name:p.lstat() for p in root.iterdir()}
+        check(files.keys()==NAMES, 'different Data contents')
+        for st in files.values():
+            check(stat.S_ISREG(st.st_mode) and st.st_uid==os.getuid() and st.st_size, 'unsafe Data')
+        return files
+    shared = {name:st for name,st in inventory(folder).items() if st.st_nlink>1}
+    if shared:
+        reference = inventory(DATA)
+        check(all(os.path.samestat(st,reference[name]) for name,st in shared.items()),
               'unexpected Data link')
 
 
@@ -201,7 +204,7 @@ def bind(work, job, run):
         src = work/name
         independent(src, runtime=name in ('proton','prefix'), skip=work/'game/Data')
         args.extend(['--bind' if name in ('home','prefix','game') else '--ro-bind', str(src), '/'+name])
-    data(work/'game/Data',linked=job.linked)
+    data(work/'game/Data')
     binaries(work)
     args.extend(['--ro-bind',str(work/'game/Data'),'/game/Data'])
     maps = work/DOCS
@@ -211,7 +214,7 @@ def bind(work, job, run):
             check(not path.is_symlink(),'unsafe Documents')
     if job.mode=='init':
         check(not any((work/'prefix').iterdir()),'need fresh prefix')
-        if job.linked:
+        if job.policy:
             mapio.overlay(work,job,run)  # authenticate, never mount before init
         return args
     check((work/'prefix/pfx').is_dir(),'uninitialized prefix')
@@ -270,12 +273,11 @@ def main(tag, name, version=None):
     if job.lead:
         work /= 'lead-editor'
         private(work,exact=True)
-    if job.linked:
-        private(ROOT,exact=True)
     sp.run(['git','check-ignore','-q',str(work/'probe')],check=True,timeout=10)
     fd = os.open(work,os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
     try:
         fcntl.flock(fd,fcntl.LOCK_EX | fcntl.LOCK_NB)
+        (work/'runs').mkdir(mode=0o700,exist_ok=True)
         private(work/'runs',exact=True)
         run = work/'runs'/tag
         run.mkdir(mode=0o700)
@@ -297,7 +299,7 @@ def main(tag, name, version=None):
             code = sp.run(args,stdin=sp.DEVNULL,stdout=out,stderr=sp.STDOUT).returncode
         check(locked()==slot,'lost slot')
         if job.policy=='sparse':
-            data(work/'game/Data',linked=True)
+            data(work/'game/Data')
             mapio.confirm(work,run,code)
         raise SystemExit(code)
     finally:

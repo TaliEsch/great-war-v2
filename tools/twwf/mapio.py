@@ -10,8 +10,7 @@ import stat
 ROOT = Path(__file__).resolve().parents[2]
 CONFIG = ROOT/'maps/editor.json'
 DOCS = 'prefix/pfx/drive_c/users/steamuser/Documents/Petroglyph/TheGreatWar/Custom_Maps'
-DROP = Path('/tmp/opencode/v2-w20.pdbhaz_0')
-PIN = '47fbfef465fd49b94098e608276e3012d24b06ef8ba5c3c533575add98647d22'
+DROPS = Path('/tmp/opencode')
 
 
 def require(ok, message):
@@ -23,6 +22,49 @@ def require(ok, message):
 def numbers(seq, size, upper):
     """Only nonnegative integer coordinates; no bools or float truncation."""
     return len(seq)==size and all(type(v) is int and 0<=v<upper for v in seq)
+
+
+def record(size, pin):
+    """Validate an expected byte count and SHA-256 pair, never a host path."""
+    require(type(size) is int and 0<size<=100<<20 and re.fullmatch('[0-9a-f]{64}',pin),
+            'invalid handoff pin')
+
+
+def handoffs(doc):
+    """Only known overlay types; drops, views and evidence tags are single tokens."""
+    entries = doc['handoffs']
+    require(entries.keys()=={'sealed','sparse'}, 'unknown input policy')
+    sectors = doc['sectors']
+    require(len(sectors)==len(set(sectors.values()))==8 and all(
+        re.fullmatch('[A-Z]',key) and re.fullmatch('(Allied|German)_(0[123]|Home)',value)
+        for key,value in sectors.items()),'territory labels')
+    common = {'field','rows','drop','bytes','sha256'}
+    policies = {}
+    for mode,item in entries.items():
+        extra = {'edit','companions'} if mode=='sealed' else {'height','views'}
+        require(item.keys()==common|extra and re.fullmatch(r'v2-w[0-9]+\.[a-z0-9_]{8}',item['drop']),
+                'bad handoff metadata')
+        record(item['bytes'],item['sha256'])
+        field,rows = item['field'],item['rows']
+        require(field in doc['files'] and field not in (doc['default'],'portal') and
+                field not in policies, 'bad handoff field')
+        policies[field] = mode
+        require(isinstance(rows,str) and len(rows)==len(set(rows)) and set(rows)<=sectors.keys() and
+                len(rows) in (6,8) and [sectors[k] for k in rows[-2:]]==['Allied_Home','German_Home'],
+                'bad territory rows')
+        key,expected = ('edit','duplicate') if mode=='sealed' else ('height','sparse')
+        step = item[key]
+        require(re.fullmatch('[a-z]+',step) and
+                doc['recipes'].get(field+'/'+step,{}).get('mode')==expected, 'wrong handoff recipe')
+    require(entries['sealed']['drop']!=entries['sparse']['drop'], 'shared drop')
+    companions = entries['sealed']['companions']
+    require(companions.keys()=={'cpd','gpd'}, 'bad companions')
+    for size,pin in companions.values():
+        record(size,pin)
+    views = entries['sparse']['views']
+    require(len(views)==len(set(views))==4 and all(re.fullmatch('[a-z]+',v) for v in views),
+            'bad views')
+    return policies
 
 
 def configuration(doc):
@@ -54,19 +96,25 @@ def configuration(doc):
     files = doc['files']
     require(len(set(files.values()))==len(files) and all(re.fullmatch('[a-z]+',key) and
             re.fullmatch('V2_[A-Z0-9_]+',stem) for key,stem in files.items()),'map stems')
-    require(doc['linked']=={'bourlon':'sparse','belleau':'sealed'},'unknown input policy')
-    for name,row in doc['recipes'].items():
-        require(re.fullmatch('[a-z]+/[a-z]+',name) and name.split('/')[0] in doc['files'], 'recipe name')
+    default = doc['default']
+    recipes = doc['recipes']
+    require('portal' in files and default in files and default!='portal' and default+'/init' in recipes
+            and doc['tint'] in recipes, 'unknown default recipes')
+    policies = handoffs(doc)
+    allowed = {None:{'portal','field','crossing','inspection','visual','pocket','forest','init'},
+               'sealed':{'sealed','duplicate'}, 'sparse':{'sparse'}}
+    for name,row in recipes.items():
+        require(re.fullmatch('[a-z]+/[a-z]+',name), 'recipe name')
+        field,step = name.split('/')
         mode = row['mode']
-        policy = doc['linked'].get(name.split('/')[0])
-        allowed = {None:{'portal','field','crossing','inspection','visual','pocket','forest','init'},
-                   'sealed':{'sealed','duplicate'}, 'sparse':{'sparse'}}
-        require(mode in allowed[policy] and (mode=='init')==(name=='quentin/init'), 'unknown bind policy')
+        require(field in files and field!='portal' and mode in allowed[policies.get(field)] and
+                (mode=='init')==(step=='init')==(name==default+'/init'), 'unknown bind policy')
         require(set(row)<={'mode','sha256','visual','source','terrain','paint'} and
-                ('visual' not in row or mode=='crossing' and row['visual'] is True) and
+                ('visual' not in row or mode=='crossing' and row['visual'] in ('object','terrain')) and
                 ('source' in row)==(mode=='portal') and row.get('source','') in ('','BASE','SHARED'),
                 'incorrect recipe options')
-        require(('paint' in row)==('terrain' in row)==(name=='quentin/dress'), 'unverified tint')
+        require(('paint' in row)==('terrain' in row)==(name==doc['tint']) and
+                ('paint' not in row or mode=='visual'), 'unverified tint')
         for key in ('sha256','terrain','paint'):
             if key=='sha256' or key in row:
                 require(re.fullmatch('[0-9a-f]{64}',row[key]), 'missing recipe pin')
@@ -75,7 +123,16 @@ def configuration(doc):
 
 require(CONFIG.resolve()==CONFIG and CONFIG.is_file(),'nonlocal editor configuration')
 MODEL = configuration(json.loads(CONFIG.read_text()))
-STEM = MODEL['files']['bourlon']
+SPARSE = MODEL['handoffs']['sparse']
+SEALED = MODEL['handoffs']['sealed']
+POLICIES = {row['field']:mode for mode,row in MODEL['handoffs'].items()}
+STEM = MODEL['files'][SPARSE['field']]
+DROP, PIN = DROPS/SPARSE['drop'], SPARSE['sha256']
+WAIST_PIN = SEALED['sha256']
+COMPANIONS = {MODEL['files'][SEALED['field']]+'_SHARED.'+ext:tuple(pair)
+              for ext,pair in SEALED['companions'].items()}
+SECTORS = MODEL['sectors']
+ROWS = {MODEL['files'][item['field']]:item['rows'] for item in MODEL['handoffs'].values()}
 
 
 def digest(path):
@@ -103,12 +160,7 @@ class Job:
     @property
     def policy(self):
         """Select the required authenticated handoff, if any."""
-        return MODEL['linked'].get(self.field)
-
-    @property
-    def linked(self):
-        """Whether Data must alias the private immutable reference."""
-        return self.policy is not None
+        return POLICIES.get(self.field)
 
     @property
     def lead(self):
@@ -125,13 +177,15 @@ def read_only(recipe, text=None):
     """Preserve historical checks, allowing for one-CPU menu latency."""
     # Title changes before a newly loaded TED is actually painted. Menus may
     # still be unresponsive; also require a real modal before typing the SOB.
-    if recipe.stem not in ('crosscheck', 'crossground', 'crossheight'):
+    field = recipe.parent.parent.name
+    timing = MODEL['recipes'].get(field+'/'+recipe.stem,{}).get('visual')
+    if not timing or recipe!=recipe_path(field,recipe.stem):
         raise ValueError('not a read-only check')
     text = recipe.read_text() if text is None else text
-    original = 'wait 7\nexpect terrain V2_BELLICOURT_00.ted - <no server object file>\nclick 22 37\nwait 1\nclick 111 156\nwait 2\nexpect object Open\n'
+    original = f'wait 7\nexpect terrain {MODEL["files"][field]}.ted - <no server object file>\nclick 22 37\nwait 1\nclick 111 156\nwait 2\nexpect object Open\n'
     if text.count(original) != 1:
         raise ValueError('unknown object menu sequence')
-    if recipe.stem != 'crosscheck':
+    if timing=='terrain':
         text = text.replace('wait 9\nclick 22 37', 'wait 17\nclick 22 37', 1).replace('click 83 83', 'dialog 83 83 Open', 1)
     return text.replace(original, original.replace('wait 7', 'wait 16').replace(
         'wait 1\nclick 111 156', 'wait 2\ndialog 111 156 Open'))
@@ -141,10 +195,10 @@ def recipe(name, version=None):
     """Resolve only named, pinned recipes. Keep the documented editor launch alias."""
     legacy = re.fullmatch(r'tools/editor/([a-z]+)\.steps',name)
     if legacy:
-        name = 'quentin/'+legacy[1]
+        name = MODEL['default']+'/'+legacy[1]
     field = name.split('/')[0]
-    if field in MODEL['linked'] and name==field+'/init':
-        name = 'quentin/init'
+    if field in POLICIES and name==field+'/init':
+        name = MODEL['default']+'/init'
     require(name in MODEL['recipes'], 'unknown editor recipe')
     owner,step = name.split('/')
     row = MODEL['recipes'][name]
@@ -155,6 +209,7 @@ def recipe(name, version=None):
     raw = path.read_bytes()
     require(hashlib.sha256(raw).hexdigest()==row['sha256'],'recipe drift')
     text = raw.decode('ascii')
+    require(('harvest' in text.lower())==('paint' in row), 'unverified paint input')
     if version=='visual' and row.get('visual'):
         text = read_only(path,text)
     if version=='visual':
@@ -238,14 +293,6 @@ def manifest(base, size, pin, targets=None, *, exact=False):
     return rows
 
 
-# Saved editor order, not a rule about every skirmish. The two unused
-# rows in Bourlon shift every swatch from German 01 through German Home.
-SECTORS = {'A':'Allied_01', 'B':'Allied_02', 'C':'Allied_03',
-           'X':'German_01', 'Y':'German_02', 'Z':'German_03',
-           'S':'Allied_Home', 'N':'German_Home'}
-ROWS = {MODEL['files']['belleau']:'ABXYSN', STEM:'ABCXYZSN'}
-
-
 def targets(stem):
     """Eight native files required for the two approved two-layer fields."""
     if stem not in ROWS:
@@ -288,7 +335,8 @@ def inspect(stem,files):
 def checkpoint(folder, archive=None):
     """Authenticate W20's eight SHARED field files and four evidence views."""
     files = targets(STEM)
-    rows = manifest(folder,1988,PIN,files|{'grid.png','movement.png','vehicle.png','regions.png'},exact=True)
+    views = {name+'.png' for name in SPARSE['views']}
+    rows = manifest(folder,SPARSE['bytes'],PIN,files|views,exact=True)
     if archive is not None:
         archive.mkdir(mode=0o700)
         for name in ['manifest.json',*(r['target'] for r in rows)]:
@@ -315,12 +363,9 @@ def sparse(work, create=False):
     return ''.join(f'{h}  {p.name}\n' for p,h in sorted(paths.items()))
 
 
-WAIST_PIN = '0ed55bd47e8d7bbdd113b7bccc35e48b38c67b234dd10126dec4d616add8fe43'
-
-
 def waist_manifest(base):
     """Authenticate the full W19 field and control images."""
-    return manifest(base,1967,WAIST_PIN)
+    return manifest(base,SEALED['bytes'],WAIST_PIN)
 
 
 def waist_field(work, maps):
@@ -363,18 +408,10 @@ def copy(source, destination, *, root=None):
                 out.write(inp.read())
 
 
-# Only the two native passability companions may differ. Pin actual saved
-# outputs, not guesses about the encoding. Re-authoring requires fresh review.
-COMPANIONS = {
-    'V2_WAIST_00_SHARED.cpd': (72009, 'ca01b7a41839e7738aeb9735d5d37f5342a4b2a44fa0240b46159c67b48a6b1c'),
-    'V2_WAIST_00_SHARED.gpd': (3007093, '4de9af01d10ab6d267687730d1528f48bc422b1173cf8f9d7b413ecfd1294352'),
-}
-
-
 def sealed(work, create=False):
     """Pin only the reviewed pair of changed W19 companions."""
     waist_field(work, work/'field')
-    src = work/'runs/extend/copy'
+    src = work/'runs'/SEALED['edit']/'copy'
     dest = work/'sealed'
     private(src)
     if create:
@@ -407,7 +444,7 @@ def evidence(work, tag):
     require(re.fullmatch('[a-zA-Z0-9_-]+',tag), 'bad tag')
     run = work/'runs'/tag
     local(run,True)
-    job = recipe('bourlon/height')
+    job = recipe(SPARSE['field']+'/'+SPARSE['height'])
     variant,steps = job.mode,job.steps
     before = sparse(work)
     for name in ('overlay','complete','steps','console'):
@@ -628,7 +665,7 @@ def readback(work, field, tag, step, *, verify_images=False):
         require(file('overlay').read_text()=='visual\n','wrong overlay')
         script = recipe(field+'/'+step,'visual').steps.encode('ascii')
     require(file('steps').read_bytes()==script,'recipe mismatch')
-    require('closing private session None' in file('console').read_text().splitlines(),'unfinished run')
+    require('closing private session None' in file('console').read_text(errors='replace').splitlines(),'unfinished run')
     for line in script.decode('ascii').splitlines():
         if line.startswith('expect '):
             _,name,title = line.split(' ',2)

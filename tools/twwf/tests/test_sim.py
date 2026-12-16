@@ -25,6 +25,21 @@ class Comparison(unittest.TestCase):
         with self.assertRaises(ValueError):
             Scenario(case.seats,case.exits,{'oak':'Q'},case.reserves,case.closure)
 
+    def test_terminal_origin(self):
+        case = Scenario({'red':'LM','blue':'PQ'}, {'oak':'red','ash':'blue'},
+                        {}, {}, lambda path,goal: goal)
+        class Terminal(Routes):
+            def solve(self, goal, radius, ids, closed=None):
+                return {key:(int(closed is not None and self.detour),[self.xy[key]]) for key in ids}
+        model = Terminal()
+        model.detour = False
+        result = probe(model,case,2200)
+        self.assertEqual(result['role']['L'],[1.0,1.0])
+        self.assertEqual(result['attacks']['Q']['bypass']['multiple'],1.0)
+        model.detour = True
+        with self.assertRaisesRegex(ValueError,'undefined bypass'):
+            probe(model,case,2200)
+
     def test_crossing(self):
         path = [(0,0),(0,4)]
         options = dict(size=(7,5),pixel=lambda p:p,band=(1,2),radius=1,clear=1)

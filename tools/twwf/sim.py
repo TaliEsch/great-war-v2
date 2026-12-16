@@ -115,6 +115,15 @@ def overlap(a,b):
     return round(sum(dist(p,q) for p,q in zip(b,b[1:]) if frozenset((p,q)) in edges))
 
 
+def ratio(value, baseline, places):
+    """Equal instant arrivals tie; a positive detour from zero has no finite multiple."""
+    require(value>=0 and baseline>=0,'negative route cost')
+    if baseline==0:
+        require(value==0,'undefined bypass from zero cost')
+        return 1.0
+    return round(value/baseline,places)
+
+
 def alternative(model, case, routes, g, radius, ids):
     """Block the crossing and retain any alternate route and cost."""
     cost,key = best(routes,ids)
@@ -124,7 +133,7 @@ def alternative(model, case, routes, g, radius, ids):
     if alt:
         v,k = best(alt,ids)
         q = alt[k][1]
-        result['bypass'] = dict(start=k,cost=round(v),multiple=round(v/cost,5),
+        result['bypass'] = dict(start=k,cost=round(v),multiple=ratio(v,cost,5),
                                 shared=overlap(path,q),path=q)
     return result
 
@@ -202,7 +211,7 @@ def probe(model,case,radius,out=None):
                 loss[lost]['attacks'] = {g:alternative(model,case,routes[g],g,radius,own)
                                          for g in seats[sides[1-i]]}
     first,second = seats.values()
-    role = {g:[round(min(a,b)/max(a,b),4) for a,b in zip(races[g],races[q])]
+    role = {g:[ratio(min(a,b),max(a,b),4) for a,b in zip(races[g],races[q])]
             for g,q in zip(first,second)}
     shared = {a+b:overlap(attacks[a]['path'],attacks[b]['path']) for a in second for b in first}
     result = dict(origins=model.xy,costs=costs,opening=races,lost=loss,attacks=attacks,

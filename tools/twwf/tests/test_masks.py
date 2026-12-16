@@ -44,3 +44,26 @@ class Evidence(unittest.TestCase):
             a[y,x]=True
             with self.subTest(x=x,y=y), self.assertRaises(ValueError): check(a)
             a[y,x]=False
+
+    def test_root(self):
+        from pathlib import Path
+        import tempfile
+        from unittest.mock import patch
+        from tools.twwf import screen
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve()
+            for name in ('work','archive'):
+                folder = root/name/'runs/tag'
+                folder.mkdir(mode=0o700,parents=True)
+                (root/name).chmod(0o700)
+                image = folder/'view.png'
+                image.touch(mode=0o600)
+                args = [] if name=='work' else ['--root',str(root/name)]
+                with (patch.object(screen,'ROOT',root),patch.object(screen,'overview') as view,
+                      patch('sys.argv',['screen',*args,'tag/view'])):
+                    screen.main()
+                    view.assert_called_once_with(image)
+                    image.unlink()
+                    image.symlink_to(root)
+                    with self.assertRaises(ValueError):
+                        screen.main()

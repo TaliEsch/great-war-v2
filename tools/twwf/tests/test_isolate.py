@@ -5,7 +5,7 @@ import os
 from pathlib import Path
 import tempfile
 import unittest
-from unittest.mock import Mock, patch
+from unittest.mock import Mock, patch, call
 
 from tools.twwf import drive, isolate, mapio
 
@@ -21,7 +21,7 @@ class Recipes(unittest.TestCase):
                     view = mapio.recipe(name,'visual')
                     self.assertTrue(view.readonly)
                     drive.validate(view.steps,view.mode)
-        self.assertTrue(mapio.recipe('bourlon/init').linked)
+        self.assertEqual(mapio.recipe('bourlon/init').policy,'sparse')
         self.assertEqual(mapio.recipe('tools/editor/grid.steps'),mapio.recipe('quentin/grid'))
         self.assertIn('dialog 307 999 Save As',mapio.recipe('bourlon/height').steps)
 
@@ -49,6 +49,23 @@ class Recipes(unittest.TestCase):
         bad['recipes']['bourlon/height']['mode']='write'
         with self.assertRaises(ValueError):
             mapio.configuration(bad)
+
+    def test_handoff_policy(self):
+        for mode,key,value in [('sparse','height','../height'),('sealed','edit','../extend'),
+                               ('sealed','field','quentin'),('sealed','sha256','0'*63),
+                               ('sealed','drop','v2-w19../private'),('sparse','drop','/tmp/elsewhere'),
+                               ('sparse','views',['a','b','c','../view']),('sparse','rows','ABCXZZSN'),
+                               ('sealed','bytes',True),('sealed','companions',{'ted':[1,'0'*64]})]:
+            bad = deepcopy(mapio.MODEL)
+            bad['handoffs'][mode][key] = value
+            with self.subTest(key=key,value=value), self.assertRaises(ValueError):
+                mapio.configuration(bad)
+        for name,mode in [('belleau/scout','field'),('bourlon/height','duplicate'),
+                          ('quentin/dress','pocket'),('quentin/init','visual')]:
+            bad = deepcopy(mapio.MODEL)
+            bad['recipes'][name]['mode'] = mode
+            with self.subTest(name=name), self.assertRaises(ValueError):
+                mapio.configuration(bad)
 
     def test_companions_and_overwrites(self):
         job = mapio.recipe('bourlon/height')
@@ -124,19 +141,49 @@ class Launch(unittest.TestCase):
 
     def test_links(self):
         root = self.work/'game/Data'
-        for name in isolate.NAMES:
-            (root/name).write_bytes(b'x')
-        isolate.data(root,linked=False)
-        p = root/'MAPS.MEG'
-        os.link(p,self.work/'prefix/pfx/alias')
-        with self.assertRaises(SystemExit):
-            isolate.data(root,linked=False)
-        with self.assertRaises(SystemExit):
-            isolate.independent(self.work/'prefix',runtime=True)
-        p.unlink()
-        p.symlink_to(self.work)
-        with self.assertRaises(SystemExit):
-            isolate.data(root,linked=False)
+        ref = self.work/'authorized'
+        with patch.object(isolate,'DATA',ref):
+            for name in isolate.NAMES:
+                (root/name).write_bytes(b'x')
+            isolate.data(root)  # no reference at all for an independent copy
+            ref.mkdir(mode=0o700)
+            for name in isolate.NAMES:
+                (ref/name).write_bytes(b'x')
+            p = root/'MAPS.MEG'
+            os.link(p,self.work/'prefix/pfx/alias')
+            with self.assertRaisesRegex(SystemExit,'unexpected Data link'):
+                isolate.data(root)
+            with self.assertRaises(SystemExit):
+                isolate.independent(self.work/'prefix',runtime=True)
+            p.unlink()
+            p.symlink_to(ref/p.name)
+            with self.assertRaises(SystemExit):
+                isolate.data(root)
+            p.unlink()
+            p.hardlink_to(ref/p.name)
+            isolate.data(root)  # mixed independent and reviewed links
+            other = ref/'MUSIC.MEG'
+            other.unlink()
+            other.symlink_to(root/other.name)
+            with self.assertRaises(SystemExit):
+                isolate.data(root)
+            os.link(p,self.work/'game/other')
+            with self.assertRaises(SystemExit):
+                isolate.independent(self.work/'game',skip=root)
+
+    def test_console(self):
+        run = self.work/'runs/first'
+        run.parent.mkdir(mode=0o700)
+        self.run_dir.rename(run)
+        (run/'steps').write_text(mapio.recipe('quentin/init').steps)
+        (run/'ready.txt').write_text('Build: 0.204.822194')
+        (run/'console').write_bytes(b'\xff\nclosing private session None\n')
+        for path in run.iterdir():
+            path.chmod(0o600)
+        self.assertEqual(mapio.readback(self.work,'quentin','first','init'),run)
+        (run/'console').write_bytes(b'closing private session None\xff\n')
+        with self.assertRaisesRegex(ValueError,'unfinished'):
+            mapio.readback(self.work,'quentin','first','init')
 
     def test_manifest(self):
         base = self.work/'field'
@@ -212,3 +259,111 @@ class Launch(unittest.TestCase):
             with self.assertRaises(SystemExit):
                 isolate.independent(runtime,runtime=True)
             path.unlink()
+
+
+class Coordinator(unittest.TestCase):
+    """Exercise the full host sequence with inert, disposable filesystem inputs."""
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.addCleanup(os.umask,os.umask(0o077))
+        self.root = Path(tmp.name).resolve()/'checkout'
+        self.root.mkdir()
+        self.root.chmod(0o775)
+        modules = self.root/'tools/twwf'
+        modules.mkdir(parents=True)
+        for name in ('drive','mapio','screen','thermal'):
+            (modules/(name+'.py')).touch()
+        self.work = self.root/'work'
+        self.lead = self.work/'lead-editor'
+        self.ref = self.root/'authorized'
+        for work in (self.work,self.lead):
+            work.mkdir()
+            for name in ('proton','x','game/Data','home','prefix/pfx','inputs'):
+                (work/name).mkdir(parents=True)
+            for name in isolate.NAMES:
+                (work/'game/Data'/name).write_bytes(b'x')
+        for folder,field in [(self.work/'field','belleau'),(self.work/'sparse','bourlon'),
+                             (self.lead/'pocket','quentin')]:
+            folder.mkdir()
+            stem = mapio.MODEL['files'][field]
+            for suffix in ('.ted','_SHARED.sob','_SHARED.gpd','_SHARED.cpd'):
+                (folder/(stem+suffix)).write_bytes(b'x')
+
+    def coordinator(self, name, tag, code=0):
+        work = self.lead if name=='quentin/pocket' else self.work
+        run = work/'runs'/tag
+        log = Mock()
+        log.locked.return_value = 17
+        log.sensor.return_value = self.root
+        log.run.return_value.returncode = code
+        log.sparse.return_value = 'rechecked'
+        log.confirm.side_effect = mapio.confirm
+        with (patch.object(Path,'cwd',return_value=self.root),
+              patch.multiple(isolate,ROOT=self.root,DATA=self.ref,locked=log.locked,binaries=log.binaries,
+                             idle=log.idle,inkling=log.inkling,cooldown=log.cooldown),
+              patch.multiple(os,sched_getaffinity=Mock(return_value={0}),nice=Mock(return_value=19)),
+              patch.multiple(mapio,waist_field=log.field,sparse=log.sparse,confirm=log.confirm),
+              patch.multiple(isolate.thermal,sensor=log.sensor,read=log.read),
+              patch.object(isolate.fcntl,'flock',log.flock),patch.object(isolate.sp,'run',log.run),
+              self.assertRaises(SystemExit) as result):
+            isolate.main(tag,name)
+        self.assertEqual(result.exception.code,code)
+        self.assertEqual((run/'steps').read_text(),mapio.recipe(name).steps)
+        self.assertEqual(run.parent.stat().st_mode & 0o777,0o700)
+        log.flock.assert_called_once()
+        self.assertEqual(log.flock.call_args.args[1],isolate.fcntl.LOCK_EX|isolate.fcntl.LOCK_NB)
+        git,launch = log.run.call_args_list
+        self.assertEqual(git,call(['git','check-ignore','-q',str(work/'probe')],check=True,timeout=10))
+        args = launch.args[0]
+        self.assertEqual(args[0],'bwrap')
+        i = args.index('/game/Data')
+        self.assertEqual(args[i-2:i],['--ro-bind',str(work/'game/Data')])
+        self.assertIn(str(work/'prefix'),args)
+        peer = None if work==self.lead else 17
+        order = [c for c in log.mock_calls if c[0] in
+                 ('locked','run','flock','cooldown','read','idle','inkling','confirm')]
+        self.assertEqual([c[0] for c in order[:3]],['locked','run','flock'])
+        self.assertEqual(order[3:11],[call.cooldown(self.root),call.read(self.root),call.idle(peer),
+                                     call.inkling(user=True),call.inkling(),call.idle(peer),
+                                     call.locked(),call.read(self.root)])
+        self.assertEqual([c[0] for c in order[11:13]],['run','locked'])
+        sparse = name=='bourlon/height'
+        self.assertEqual(order[13:],[call.confirm(work,run,code)] if sparse else [])
+        self.assertEqual((run/'complete').exists(),sparse and code==0)
+        if sparse:
+            self.assertEqual(log.sparse.call_count,2)
+
+    def test_standalone_and_linked(self):
+        for kind in ('standalone','linked'):
+            if kind=='linked':
+                self.ref.mkdir()
+                for name in isolate.NAMES:
+                    (self.ref/name).write_bytes(b'x')
+                    for work in (self.work,self.lead):
+                        p = work/'game/Data'/name
+                        p.unlink()
+                        p.hardlink_to(self.ref/name)
+            for name in ('quentin/create','belleau/scout','bourlon/height','quentin/pocket'):
+                with self.subTest(kind=kind,name=name):
+                    self.coordinator(name,kind+name.split('/')[1])
+        self.coordinator('bourlon/height','failed',75)
+
+    def test_refusals(self):
+        with (patch.object(isolate,'locked',return_value=17),patch.object(Path,'cwd',return_value=self.root),
+              patch.object(isolate,'ROOT',self.root),patch.object(isolate.sp,'run') as run,
+              patch.object(os,'sched_getaffinity') as cpu,patch.object(os,'nice') as nice):
+            for cpu.return_value,nice.return_value in [({1},19),({0},15)]:
+                with self.assertRaisesRegex(SystemExit,'require slot wrapper'):
+                    isolate.main('bad','belleau/scout')
+            nice.return_value = 19
+            for folder,name in [(self.work,'belleau/scout'),(self.lead,'quentin/pocket')]:
+                folder.chmod(0o755)
+                with self.assertRaises(ValueError):
+                    isolate.main('bad',name)
+                folder.chmod(0o700)
+            run.assert_not_called()
+            (self.work/'runs').symlink_to(self.lead)
+            with self.assertRaises(ValueError):
+                isolate.main('bad','bourlon/height')
+            self.assertFalse((self.lead/'bad').exists())

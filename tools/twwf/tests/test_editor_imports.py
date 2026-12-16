@@ -14,6 +14,12 @@ class Imports(unittest.TestCase):
         self.assertIn('--integration', script)
         self.assertEqual(script, self.python('-m', 'tools.editor.cross_stage', '--help'))
 
+    def test_reject_rebased_arguments(self):
+        result = subprocess.run([sys.executable,'-EB','editor/cross_stage.py','--help'],
+                                cwd='tools',capture_output=True,text=True,timeout=30)
+        self.assertNotEqual(result.returncode,0)
+        self.assertIn('repository root',result.stderr)
+
     def test_imports(self):
         self.python('-c', '''
 import sys

@@ -1,7 +1,7 @@
 """Stricter than the crossing screen: separate launches and whole paths."""
 import sys
 
-from tools.twwf.sim import group, best, overlap, write
+from tools.twwf.sim import group, best, overlap, ratio, write
 from .terrain import CASES, WITHHELD, SEATS, VARIANTS, GOALS, require
 from .models import Grid, Mesh, compile_grid
 from .control import directory, sums, scenario
@@ -37,7 +37,7 @@ def audit(model, case):
                 b,j = best(alt,available)
                 q = alt[j][1]
                 require(j!=k and not overlap(path,q),'shared')
-                r['bypass'] = dict(start=j,cost=round(b),multiple=round(b/cost,5),path=q)
+                r['bypass'] = dict(start=j,cost=round(b),multiple=ratio(b,cost,5),path=q)
             rows.setdefault(label,{})[g] = r
     return rows
 
