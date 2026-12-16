@@ -69,10 +69,12 @@ def minimap(stem, terrain, picture, sparse):
         raise ValueError('unreviewed terrain/minimap pair')
 
 
-def selector(mod, game, *, crossing=False, solo=False, wood=None, integration=False, sparse=None):
+def selector(mod, game, *, crossing=False, solo=False, wood=None, integration=False, sparse=None, pair=False):
     if not __debug__:
         raise RuntimeError('Assertions must be enabled')
     flag = {'V2_WAIST_00': (187, 421), 'V2_BOURLON_01': (186, 500)}
+    if pair:
+        assert not any((solo, wood, crossing, integration)) and sparse is None
     if wood is not None:
         assert wood in flag and solo and not crossing and type(sparse) is bool
     else:
@@ -86,7 +88,7 @@ def selector(mod, game, *, crossing=False, solo=False, wood=None, integration=Fa
     assert meta.findtext(role) == ET.parse(sample / 'TheGreatWar_Mod.xml').findtext(role)
     if integration:
         assert crossing and not solo and not wood
-    minor = '5' if integration else ('4' if crossing or wood else '3')
+    minor = '6' if pair else '5' if integration else ('4' if crossing or wood else '3')
     assert (meta.findtext('ModInfo/VersionHigh'), meta.findtext('ModInfo/VersionLow')) == ('0', minor)
     header, *rows = text(mod / 'Data/Text/V2.csv')
     sample_csv, = (sample / 'Data/Text').glob('*.csv')
@@ -112,12 +114,15 @@ def selector(mod, game, *, crossing=False, solo=False, wood=None, integration=Fa
     attrs['IsMultiplayerMap'] = {}
     maps = names(game / 'Data/MAPS.MEG')
     previews = names(game / 'Data/TEXTURES2.MEG')
-    wanted = {} if solo else {'V2_BELLEAU': (187, 421), 'V2_CAMBRAI': (186, 500)}
-    extra = wood or 'V2_BELLICOURT_00'
-    if wood:
-        wanted[extra] = flag[wood]
-    elif crossing:
-        wanted[extra] = (197, 381)
+    wanted = {} if solo or pair else {'V2_BELLEAU': (187, 421), 'V2_CAMBRAI': (186, 500)}
+    exports = {}
+    if pair or wood:
+        name = wood or 'V2_WAIST_00'
+        wanted[name] = flag[name]
+        exports[name] = True if pair else sparse
+    if pair or crossing:
+        wanted['V2_BELLICOURT_00'] = (197, 381)
+        exports['V2_BELLICOURT_00'] = None
     for i in fields:
         key = i.get('Name')
         assert i.tag == 'Instance' and i.attrib == {'Name': key, 'Variant': parent}
@@ -130,7 +135,7 @@ def selector(mod, game, *, crossing=False, solo=False, wood=None, integration=Fa
         assert labels.pop(i.findtext('LocationNameTextID')).startswith('V2 | ')
         desc = i.findtext('LocationDescriptionTextID')
         assert i.findtext('RandomLoadingTextIDs/Entry') == desc and labels.pop(desc)
-        if key == extra:
+        if key in exports:
             assert i.findtext('LuaMapScriptName') == 'lua\\MapScripts\\'+key+'.lua'
             assert i.findtext('LocationNameTextID') == 'TEXT_'+key and desc == 'TEXT_'+key+'_DESC'
             for tag, folder, suffix in [('MapFileName','Maps','.ted'),
@@ -144,7 +149,7 @@ def selector(mod, game, *, crossing=False, solo=False, wood=None, integration=Fa
                     assert (mod/'Data/Art'/folder/(stem+ext)).is_file()
             art=mod/'Data/Art'
             minimap(key,(art/'Maps'/(key+'.ted')).read_bytes(),
-                    (art/'Textures/SRGB'/(key+'.tga')).read_bytes(),sparse)
+                    (art/'Textures/SRGB'/(key+'.tga')).read_bytes(),exports[key])
             continue
         assert 'DATA\\ART\\MAPS\\' + i.findtext('MapFileName').upper() in maps
         preview = Path(i.findtext('PreviewLoadingTextureName')).with_suffix('.dds')

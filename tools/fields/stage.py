@@ -8,7 +8,8 @@ import sys
 import tempfile
 
 from tools.field_card import register
-from tools.package import digest, git, snapshot, WORK
+from tools.twwf.package import digest, git, WORK, checksums, payload, readback, stage as write_tree
+from tools.package import snapshot
 from .contract import saved
 from .deploy import WAIST, BOURLON
 from . import kit
@@ -67,20 +68,16 @@ def stage(name, *, archive=False):
         options = ['--sparse'] if record.sparse else []
         subprocess.run([sys.executable,'-B','tools/lua/check.py','--mod-root',folder,
                         '--wood',record.stem,*options],check=True)
-        require({str(p.relative_to(folder)):p.read_bytes() for p in folder.rglob('*') if p.is_file()}==files,
+        require(readback(folder)==files,
                 'stage changed during check')
-    checks = ''.join(f'{digest(data)}  V2/{k}\n' for k,data in sorted(files.items())).encode('ascii')
+    checks = checksums(payload(files))
     with tempfile.TemporaryDirectory(dir=WORK) as tmp:
         out = Path(tmp)
         if archive:
             basename = kit.seal(name,record,files,checks,out,rev,validate)
         else:
             folder = out/'V2'
-            for key,data in files.items():
-                path = folder/key
-                path.parent.mkdir(parents=True,exist_ok=True)
-                with path.open('xb') as f:
-                    f.write(data)
+            write_tree(folder,files)
             validate(folder)
             (out/'SHA256SUMS').write_bytes(checks)
             (out/'SOURCE').write_text(f'{rev}\n{name}\n{record.receipt[1]}\n')

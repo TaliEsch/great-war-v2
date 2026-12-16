@@ -1,24 +1,12 @@
-"""Original private mod-manager artwork. No stock graphics or game data."""
-from io import BytesIO
-from PIL import Image, ImageDraw, ImageFont
+"""Original Bellicourt diagram for legacy single-field and assignment builds."""
+from tools.twwf.package import manager_frame, manager_jpeg
 
 
 def artwork(depth, solo):
     # A north-up diagram of the *skirmish* field, deliberately without owner
     # colours: Faction1 and Faction2 mean different things to either seat.
     ink, grid, gold, paper = '#172e33', '#295052', '#e9bc75', '#fff2d8'
-    image = Image.new('RGB', (1200, 858), ink)
-    pen = ImageDraw.Draw(image)
-
-    def caption(x, y, size, text, colour=paper, face='Sans', limit=1040):
-        font = ImageFont.truetype(f'DejaVu{face}-Bold.ttf', size)
-        assert pen.textlength(text, font) < limit
-        pen.text((x, y), text, font=font, fill=colour, anchor='lm')
-
-    for y in (76, 782):
-        pen.line((80, y, 1120, y), gold, 4)
-    caption(80, 138, 34, 'THE GREAT WAR   /   V2', gold)
-    caption(840, 138, 32, 'PRIVATE TEST', gold, limit=280)
+    image, pen, caption = manager_frame()
     caption(76, 266, 98, 'Bellicourt', face='Serif', limit=635)
     caption(80, 374, 47, 'Three approaches', limit=590)
     caption(80, 534, 36, 'DEPLOYMENT', gold)
@@ -38,6 +26,4 @@ def artwork(depth, solo):
     for x, y in ((911, 283), (921, 420), (916, 580)):
         pen.ellipse((x-18, y-18, x+18, y+18), ink, gold, 6)
         pen.ellipse((x-6, y-6, x+6, y+6), paper)
-    raw = BytesIO()
-    image.resize((600, 429), Image.Resampling.LANCZOS).save(raw, format='JPEG', quality=94)
-    return raw.getvalue()
+    return manager_jpeg(image)

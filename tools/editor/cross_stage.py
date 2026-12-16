@@ -18,9 +18,10 @@ from smoke_card import artwork
 from verify import ROOT, WORK
 from fort_grid import endpoints, dimensions, PHASES, BASE, SRC
 
-sys.path.insert(0, str(ROOT/'tools'))
-from field_card import register as register_card
-from package import snapshot, git, selector, archive_check
+from tools.field_card import register as register_card
+from tools.package import snapshot
+from tools.selector import selector
+from tools.twwf.package import git, archive_check, checksums, payload as mod_payload, readback, stage as write_tree
 
 LUA = 'Data/luaversions/current/lua/'
 CONTROL = 'V2_BELLICOURT_00_ALLIED_CTRL'
@@ -162,8 +163,8 @@ def stage(depth=False, solo=False, archive=False, autumn=False, observe=False, i
     prefix = ('solo-' if solo else '') + ('depth-' if depth else 'smoke-')
     if observe:
         # Keep the private probe out of the released descriptor and all other roots.
-        control = ''.join(f'{digest(data)}  V2/{k}\n' for k,data in sorted(files.items()))
-        require(digest(control.encode())=='8979866748a3cc6c91738f6627d0ded8236bd53992a832a845c1e56e6d133460',
+        control = checksums(mod_payload(files))
+        require(digest(control)=='8979866748a3cc6c91738f6627d0ded8236bd53992a832a845c1e56e6d133460',
                     'not the reviewed 18-file field')
         files[LUA+'MapScripts/'+TITLE+'.lua'] += Path(__file__).with_name('check_start.lua').read_bytes()
         prefix = 'observe-' + prefix
@@ -181,30 +182,24 @@ def stage(depth=False, solo=False, archive=False, autumn=False, observe=False, i
         selector(folder, WORK/'game', crossing=True, solo=solo, integration=integration)
         subprocess.run([sys.executable,'-B','tools/lua/check.py','--mod-root',folder,'--solo' if solo else '--crossing'],cwd=ROOT,check=True)
     if archive or integration:
-        payload = {'V2/'+name:data for name,data in files.items()}
-        def sums():
-            return ''.join(f'{digest(data)}  {k}\n' for k,data in sorted(payload.items())).encode('ascii')
+        payload = mod_payload(files)
         if not integration:
-            require(digest(sums())=='8979866748a3cc6c91738f6627d0ded8236bd53992a832a845c1e56e6d133460',
+            require(digest(checksums(payload))=='8979866748a3cc6c91738f6627d0ded8236bd53992a832a845c1e56e6d133460',
                     'not the reviewed 18-file field')
         name = 'Integration' if integration else 'Bellicourt'
         guide = 'INTEGRATION' if integration else 'BELLICOURT'
         payload['INSTALL.md'] = git('show',rev+':docs/'+guide+'.md')
         payload['REVISION.txt'] = (rev+'\n').encode('ascii')
-        payload['SHA256SUMS'] = sums()
+        payload['SHA256SUMS'] = checksums(payload)
         archive_check(payload,out,f'V2-{name}-private-{rev[:12]}.zip',validate)
         return
-    for name,data in files.items():
-        path = folder/name
-        path.parent.mkdir(parents=True,exist_ok=True)
-        with path.open('xb') as f:
-            f.write(data)
+    write_tree(folder,files)
     validate(folder)
-    assert {str(p.relative_to(folder)):p.read_bytes() for p in folder.rglob('*') if p.is_file()} == files
-    checks = ''.join(f'{digest(data)}  V2/{k}\n' for k,data in sorted(files.items()))
-    (out/'SHA256SUMS').write_text(checks)
+    assert readback(folder) == files
+    checks = checksums(mod_payload(files))
+    (out/'SHA256SUMS').write_bytes(checks)
     (out/'SOURCE').write_text(rev+'\n')
-    print('Unverified game, no install. SHA256SUMS',digest(checks.encode()))
+    print('Unverified game, no install. SHA256SUMS',digest(checks))
 
 
 if __name__=='__main__':

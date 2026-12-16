@@ -1,8 +1,7 @@
 """Original field diagrams. Not an editor preview, selector entry or cover map."""
-from io import BytesIO
 from math import dist
 
-from PIL import Image, ImageDraw, ImageFont
+from tools.twwf.package import manager_frame, manager_jpeg
 
 from .deploy import WAIST, BOURLON, D, positions, plan
 
@@ -43,23 +42,12 @@ def tile(stem, anchors, *, sparse=False):
     roads = ground['lanes' if stem == WAIST else 'roads']
     trees = ground['woods' if stem == WAIST else 'stands']
     ink, sea, gold, ivory = '#172e33', '#244347', '#e9bc75', '#fff2d8'
-    image = Image.new('RGB',(1200,858),ink)
-    draw = ImageDraw.Draw(image)
-
-    def label(x,y,text,size,colour=ivory,face='Sans',width=590):
-        font = ImageFont.truetype(f'DejaVu{face}-Bold.ttf',size)
-        assert draw.textlength(text,font=font)<width
-        draw.text((x,y),text,fill=colour,font=font,anchor='lm')
-
-    for y in [76,782]:
-        draw.line((80,y,1120,y),gold,4)
-    label(80,138,'THE GREAT WAR   /   V2',34,gold)
-    label(840,138,'PRIVATE TEST',32,gold,width=280)
-    label(76,267,name,99,face='Serif')
-    label(80,368,'SETUP ONLY' if sparse else 'WOOD',46,gold)
-    label(80,486,'No forest cover' if sparse else title,55)
-    label(80,604,'4 points  ·  2 HQs',41)
-    label(80,718,'SINGLE FIELD    /    SKIRMISH',30,gold)
+    image, draw, caption = manager_frame()
+    caption(76,267,99,name,face='Serif',limit=590)
+    caption(80,368,46,'SETUP ONLY' if sparse else 'WOOD',gold,limit=590)
+    caption(80,486,55,'No forest cover' if sparse else title,limit=590)
+    caption(80,604,41,'4 points  ·  2 HQs',limit=590)
+    caption(80,718,30,'SINGLE FIELD    /    SKIRMISH',gold,limit=590)
     draw.rectangle([project((-13660,16760)),project((13660,-16760))],fill=sea)
     for step in range(-12000,12001,4000):
         for a,b in [((step,-16760),(step,16760)),((-13660,step),(13660,step))]:
@@ -86,6 +74,4 @@ def tile(stem, anchors, *, sparse=False):
         rings.append((x,y))
         draw.ellipse((x-18,y-18,x+18,y+18),ink,gold,6)
         draw.ellipse((x-6,y-6,x+6,y+6),ivory)
-    out=BytesIO()
-    image.resize((600,429),Image.Resampling.LANCZOS).save(out,format='JPEG',quality=94)
-    return out.getvalue()
+    return manager_jpeg(image)
