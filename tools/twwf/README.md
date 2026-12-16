@@ -6,6 +6,7 @@
 - `drive.validate(text, mode)` checks editor commands. Only the isolated driver executes them.
 - `thermal.sensor()` locates CPU Tctl. `read(path)` raises on refusal; `allowed(mC)` checks a sample in millidegrees.
 - `screen.py` measures masks and alignment; `python3 -B -m tools.twwf.screen --root DIR baseline/view candidate/view` compares the second view with the first.
+- [TEST panel](../../docs/tests/panel.md): `python3 -B -m tools.twwf.panel --TEST P12 map M04a` emits one private frame row on stdout, never input or gameplay.
 - `validation` provides `SEATS`, `require`, `number`, `integer`, `label`, `unique`, `one` and `text`; `tools.sim.data` re-exports them.
 - `variant.forecast(xml, visit, multiplier=None)` reads private XML by directory (`str` or `Path`); [CLI](../../docs/tests/selector.md) returns candidates, never proof.
 - `sim.probe(model, case, radius)` scores paired routes for a `Scenario`; the model supplies the solver.
