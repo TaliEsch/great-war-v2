@@ -27,7 +27,7 @@ Existing private observer: `MapScripts/V2_Campaign.lua` → `V2/Core.lua` → `V
 
 ## Feature boundaries
 
-The [plan](PLAN.md) sets admission. The following describes **where work belongs**, not what the daily already does. Only Deep Front and the shared technology prepayment audit occupy slots. No new runtime or per-feature toolchain.
+The [plan](PLAN.md) sets admission. The following describes **where work belongs**, not what the daily already does. Only Deep Front and Better AI research occupy slots. No new runtime or per-feature toolchain.
 
 ### Deep Front
 
@@ -50,11 +50,11 @@ The retired [receipt experiment](docs/OBSERVER.md) only observed strategic repor
 
 Use the same quote, eligibility, affordability and settlement rules for human and AI. Inspect `TGWStrategicAI.lua:2391–2412`: its own conversion amount and local bookkeeping are not proof of a native payment. Core must prevent duplicate spending across upkeep, attacks, depot relief and any later unlock fee. The engine remains the currency authority. Do not layer a Lua charge over a stock charge. Check [campaign recovery and the 100-Supply attack budget](docs/designs/campaign-v2.md#one-campaign-economy) before retaining a change.
 
-**Deferred:** [XML-only rescaling fails AI parity](docs/research/scale-parity.md). Future [research conversion](docs/designs/research.md#scale-audit-before-a-build) belongs in validated XML/data selection and matching AI thresholds, not an independent RP wallet. Apply one common integer factor once to RP amounts and costs, including start banks, income and awards; preserve zero, multipliers and percentages. Prove no-lab parity before a +1 scaled lab. **Active audit only:** a Supply fee requires one engine-authoritative atomic pre-unlock gate for both buyers, fresh balances and a confirmed national debit alongside RP. A post-research notification cannot enforce a fee. The offline `preparation` fixture supplies neither ability.
+**Deferred:** [XML-only rescaling fails AI parity](docs/research/scale-parity.md). Future [research conversion](docs/designs/research.md#scale-audit-before-a-build) belongs in validated XML/data selection and matching AI thresholds, not an independent RP wallet. Apply one common integer factor once to RP amounts and costs, including start banks, income and awards; preserve zero, multipliers and percentages. Prove no-lab parity before a +1 scaled lab. **[Unlock fee cut](workers/W38.md):** no shared gate found. A Supply fee requires one engine-authoritative atomic pre-unlock gate for both buyers, fresh balances and a confirmed national debit alongside RP. A post-research notification cannot enforce a fee. The offline `preparation` fixture supplies neither ability.
 
 ### Better AI and fair difficulty
 
-**Queued, no module activated.** First commission [one dedicated research worker](docs/research/ai-opponent.md#research-worker--only-at-ai-admission) when Better AI is admitted. Carry the research alongside implementation. Compare concrete Lua options in matched games before choosing policy. Owner examples are hypotheses, not a fixed response tree. Full independent design review precedes AI implementation.
+**[W39 research only](workers/W39.md), no module activated.** One dedicated researcher first checks decision surfaces, load paths and measurement. Fair difficulty remains queued. Carry the research alongside implementation. Compare concrete Lua options in matched games before choosing policy. Owner examples are hypotheses, not a fixed response tree. Full independent design review precedes AI implementation.
 
 - **Tactical decisions:** `TGWAI.lua`, mode data, events and stock managers are candidate integration points, not files to fork. Distinguish an opportunity, a requested order and a confirmed result. No two controllers for the same action. Future rules use normalized facts, private state, explicit replayable variation and the shared adapter boundary. Preserve stock control on missing facts.
 - **Campaign decisions:** `TGWStrategicAI.lua` owns native planning and budgeting. Feed it only proven front and economy facts through supported adapters. AI uses player-equivalent eligibility, costs and consequences. Inspect the same resource limits before and after changing decisions. Do not infer strategic outcomes from tactical requests.

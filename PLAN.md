@@ -14,20 +14,22 @@ This plan and [ARCHITECTURE.md](ARCHITECTURE.md) are the project overview for ea
 - **If inconclusive:** identify the missing observation. Do not infer an engine limit from a startup stall, an unknown count or a different front. Shrink or change method within the original clock and package limit.
 - **If native support fails:** record the exact XML/Lua/editor limit and game evidence, propose the closest native alternative and park the blocked feature, not the goal. [Standing approval](ARCHITECTURE.md#conditional-engine-fallback) is for a guarded end-of-project fallback only. No DLL work now.
 
-### 2. Supply and research · unlock payment feasibility
+### 2. Better AI · research only
+
+[W39](workers/W39.md) is the **one dedicated research worker**. Require a sourced comparison of strategy/RTS/wargame techniques, this game's Lua and community evidence, concrete engine options and quality measures. Keep that research running alongside implementation. The [research brief](docs/research/ai-opponent.md#research-worker--only-at-ai-admission) details the remit; the existing note is not the deliverable. Then establish matched stock baselines and test one improvement at a time, from battlefield decisions to campaign choices. Counter-attacks, over-commitment responses and temperaments are examples to challenge, not rules to encode. Keep what plays best: challenging, fair and varied.
+## Supply and research · findings, no active slot
 
 [Frontline upkeep cut](docs/designs/upkeep.md): no shared pre-attack quote or confirmed once-only national debit that protects both sides’ last 100 Supply.
 
 - **[W37 XML-only labs cut](docs/research/scale-parity.md).** The strategic buyer's literal `< 5` threshold changes the decision at ×4. Keep stock RP. A future parity attempt needs a supported AI threshold change, grant controls and the same integer scale for both buyers; never substitute fractional output.
-- **[W38](workers/W38.md):** source check only. Can both buyers see and atomically pay RP plus national Supply *before* learning a technology without losing the last attack? Require an authoritative common gate. No implementation, no new currency or post-payment workaround.
+- **[W38 Supply-priced unlocks cut](workers/W38.md).** No supported common pre-commit gate for RP and national Supply. Keep stock prices. Neither an Apply listener nor billing after a grant protects both buyers.
 - Ordinary depots stay. [P7](docs/tests/preparation.md#p7--amiens-one-order) showed immediate level I and pipeline capacity; the 0.7 delay is cut. [P5](docs/tests/preparation.md#p5--one-order-settled) proved one 0.8 purchase, not balance or AI parity. P6 did not establish a stock result. No third unchanged comparison package.
 - Evaluate the [five candidates as one economy](docs/designs/campaign-v2.md#one-campaign-economy), **not** as concurrent designs. Admit the next item only after verification or an explicit cut frees a slot.
 
 ## Queue · not authorized to start
 
-1. **Better AI.** Only when the roadmap reaches it, first start **one dedicated research worker**. Require a sourced comparison of strategy/RTS/wargame techniques, this game's Lua and community evidence, concrete engine options and quality measures. Keep that research running alongside implementation. The [research brief](docs/research/ai-opponent.md#research-worker--only-at-ai-admission) details the remit; the existing note is not the deliverable. Then establish matched stock baselines and test one improvement at a time, from battlefield decisions to campaign choices. Counter-attacks, over-commitment responses and temperaments are examples to challenge, not rules to encode. Keep what plays best: challenging, fair and varied.
-2. **Fair difficulty.** After measuring decision quality, map menu labels to actual settings before editing. Remove damage/health cheats; test allowed challenge levers separately so Hard and Very Hard stay challenging. [AI boundaries](ARCHITECTURE.md#better-ai-and-fair-difficulty) apply. Full independent review before AI implementation.
-3. **Parked backlog.** Preserve the [eight campaign themes](docs/designs/campaign-v2.md) and maps. No new work on orders, crises, commitment fixtures, seasons, doctrine or map dressing while both slots are occupied. No scenery before the December checkpoint. Historical maps require sources and testing on both sides; no owner hand-painting.
+1. **Fair difficulty.** After measuring decision quality, map menu labels to actual settings before editing. Remove damage/health cheats; test allowed challenge levers separately so Hard and Very Hard stay challenging. [AI boundaries](ARCHITECTURE.md#better-ai-and-fair-difficulty) apply. Full independent review before AI implementation.
+2. **Parked backlog.** Preserve the [eight campaign themes](docs/designs/campaign-v2.md) and maps. No new work on orders, crises, commitment fixtures, seasons, doctrine or map dressing while both slots are occupied. No scenery before the December checkpoint. Historical maps require sources and testing on both sides; no owner hand-painting.
 
 ## Delivery and quality
 

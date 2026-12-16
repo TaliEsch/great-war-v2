@@ -1,6 +1,6 @@
 # A better opponent · evidence and queued research
 
-**16 December 2026 · not an active slot, implementation or gameplay result.** [Owner direction](../../OWNER-DECISIONS.md#evening-16-dec-2026--fair-difficulty-and-better-ai) · [ledger](../../PROGRESS.md) · [stock code study](../03-code-study.md#6--field-commander-why-waves-waits-and-surprising-reserves-coexist). Deep Front and frontline Supply upkeep stay first. This records the brief for later admission; it is not permission to launch a test, start parallel designs or replace the stock AI.
+**16 December 2026 · research admitted, not implementation or a gameplay result.** [Owner direction](../../OWNER-DECISIONS.md#evening-16-dec-2026--fair-difficulty-and-better-ai) · [ledger](../../PROGRESS.md) · [stock code study](../03-code-study.md#6--field-commander-why-waves-waits-and-surprising-reserves-coexist). Deep Front stays first. This records the input to [W39](../../workers/W39.md); it is not permission to launch a test, start parallel designs or replace the stock AI.
 
 **One illustrative player question:** after taking a position, can I safely send everybody on, or do I need to consolidate? The owner rarely sees the AI contest a fresh gain. In the other role the owner expects a coordinated push, not a succession of isolated companies. The test of improvement is a different decision for the player at the **same** budget, not more enemy bodies or a higher casualty multiplier.
 
@@ -28,7 +28,7 @@ Static inspection only. Paths relative to `ModTools/src/lua/`: **A** = `lua/AI/`
 
 ## Research worker · only at AI admission
 
-**Do not dispatch now.** When the [roadmap](../../PROGRESS.md#roadmap--order-not-deadlines) reaches Better AI, the lead first starts **one dedicated research worker** with a new, research-only brief. This existing note and the historical W29 card are inputs, not that study. No AI code or third slot is implied.
+**Admitted after the Supply audit.** The [roadmap](../../PROGRESS.md#roadmap--order-not-deadlines) calls for **one dedicated research worker**, [W39](../../workers/W39.md), before any policy work. This existing note and the historical W29 card are inputs, not that study. No AI code or third slot is implied.
 
 The worker's first deliverable is a sourced study in `docs/research/` with concrete options for this game's Lua, not a generic algorithm list. Cover:
 
