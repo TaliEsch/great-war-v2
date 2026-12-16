@@ -4,7 +4,7 @@
 
 | Feature | Idea / priority | Built | In-game verified | In today's build |
 |---|---|---|---|---|
-| Regional memory: shelled ground, trenches, strongpoints | MUST | Partial branch only: Verdun report reducer + offline fixture; no live effect | No | No |
+| Regional memory: shelled ground, trenches, strongpoints | MUST | Partial on master: Verdun observer + offline fixture; no live effect | No | No |
 | Campaign battle variety: raids, holds, breakthroughs, sieges | MUST | No; two skirmish experiments only | No | No |
 | Home-front choices and delayed consequences | MUST | No | No | No |
 | Multi-turn offensive preparation | MUST | No | No | No |
@@ -22,6 +22,11 @@
 | Champagne AI | Deferred | No active change | No | No |
 
 **Trial 22 Dec 2026 evening · freeze 29 Dec evening · integration, play tests, fixes and guide 30–31 Dec · final 1 Jan 2027.** Keep all eight and the maps in scope. Both handoffs exclude unverified features. A skirmish does not verify a campaign feature. No private-copy retries or direct owner access. Use only an operator permitted by the current binding instructions. At risk: precise physical damage replay, permanent point control and the cross-battle state bridge. No full railway simulator or per-unit XP system forecast.
+
+## 16 Dec 09:00 UTC · observer integrated separately, no gameplay
+
+- #8 `7957f21` approved and CI confirmed via `pr-merge`, squashed as `9cc46a8`. Rebuilt standalone observer `work/observer-za4mup4j/V2-observer-9cc46a85fa79.zip` (SHA-256 `06328b3b72d6aa7683cd0a6d3ac41c743831709746a874f07cba4b1d8dbebde6`). Offline only. Separate skirmish packaging regression: extracted `V2/` byte-identical to the tagged daily. Do **not** change `v2-day2` or substitute the observer.
+- W33 closed. W34 folder contracts and W25 first callback/choice slice released; W26 awaits tool contracts and private editor provisioning. Owner HEAT 92: game cutoff 92°C, start below 74°C unchanged; editor cutoff remains 85°C. No game starts pending profile isolation.
 
 ## 16 Dec 08:58 UTC · consolidated tools and shared-core comparison
 
