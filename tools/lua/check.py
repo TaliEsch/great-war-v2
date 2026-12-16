@@ -238,6 +238,12 @@ try:
         lib.lua_pushboolean(vm, 1)
         lib.lua_setfield(vm, -10002, b'REHEARSE_DUTY')
     if observe:
+        sys.path.insert(0, str(Path.cwd()/'tools/editor'))
+        from deployment import reference, compare
+        observed = reference(args.mod_root)
+        placements = '\n'.join(f'{name} {x} {y} {bits}' for name,(x,y,bits,_) in observed[0].items())
+        lib.lua_pushstring(vm, placements.encode('ascii'))
+        lib.lua_setfield(vm, -10002, b'OBSERVER_ANCHORS')
         lib.lua_pushboolean(vm, 1)
         lib.lua_setfield(vm, -10002, b'OBSERVE_START')
     if single:
@@ -273,5 +279,19 @@ try:
     if lib.luaL_loadfile(vm, b'tools/lua/replay.lua') or lib.lua_pcall(vm, 0, 0, 0):
         lib.lua_tolstring.restype = c.c_char_p
         raise SystemExit(lib.lua_tolstring(vm, -1, None).decode(errors='replace'))
+    if observe:
+        lib.lua_getfield(vm, -10002, b'OBSERVER_RUNS')
+        lib.lua_tolstring.restype = c.c_char_p
+        reports = lib.lua_tolstring(vm, -1, None).decode('ascii').split('\n\n')
+        assert len(reports)==12
+        for i, report in enumerate(reports):
+            reply = 'decline' if i%3==1 else 'accept'
+            seat = 'allied' if i<6 else 'german'
+            actual = compare(report.splitlines(), observed, seat, reply)
+            assert actual['allied']==i%6//3 and actual['german']==1-actual['allied']
+            assert actual['start']==(900,800) and not actual['other_bits']
+            for phase, delta in actual['human_ai_changes'].items():
+                assert delta==(0,50 if phase=='deployment to offer' else 0)
+        print('Bellicourt diagnostic: 12 simulated openings compared with the two saved object lists')
 finally:
     lib.lua_close(vm)

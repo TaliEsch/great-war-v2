@@ -1,12 +1,20 @@
 -- Compare an independently loaded copy of the ordinary six-piece control
 -- against the staged observer. The engine calls are still test doubles.
-local function trial(make,run,seat,reply,mode)
+local reports, terrain, anchors = {}, {}, {}
+for name, x, y, bits in OBSERVER_ANCHORS:gmatch('([%w_]+) (%-?%d+) (%-?%d+) (%d+)') do
+    x,y=tonumber(x),tonumber(y)
+    terrain[x]=terrain[x] or {}
+    assert(not terrain[x][y]); terrain[x][y]=tonumber(bits)
+    anchors[name]={name=name,easting=x,northing=y}
+end
+local function trial(make,run,seat,reply,mode,swapped)
     local t=make(reply)
+    if swapped then t.team={1,0,2} end
     local messages, balance, exits = {}, {[seat]=900,[3-seat]=800}, {}
     local prefix='REINFORCEMENT_SPAWN_POINT_MAGNET_OBJECT_00'
     for n=0,9 do
         local name=prefix..n
-        exits[name]={name=name,easting=n<5 and -11920 or 11920,northing=({11760,8600,400,-9220,-12300})[1+n%5]}
+        exits[name]=assert(anchors[name])
     end
     if mode=='control' or mode=='controlEarly' then t.map='tools/editor/V2_BELLICOURT_00.lua' end
     local lookup,credit=t.lookup,t.credit
@@ -22,7 +30,7 @@ local function trial(make,run,seat,reply,mode)
         end
         function api.Get_Terrain_Region_Bits_At_Location(x,y)
             if mode=='broken' and x<0 then return nil end
-            return x<0 and 1 or 2
+            return assert(terrain[x][y])
         end
         local state=api.Add_Object_State
         function api.Add_Object_State(id,key)
@@ -72,17 +80,19 @@ local function trial(make,run,seat,reply,mode)
     expect(1,'entry early human=? ai=?')
     expect(2,'start ready human='..human..' ai=800')
     expect(3,'human='..(seat==1 and 'allied' or 'german'))
-    local west=mode=='broken' and '?' or '1'
-    expect(4,'PLAYER_COMMAND_TRENCH x=-8620 y=-380 bits='..west..' team=0')
-    expect(5,'GERMAN_COMMAND_TRNCH x=8180 y=420 bits=2 team=1')
-    expect(6,'CAPTURE_POINT_ALLIED_01_000 x=-280 y=8600 bits='..west..' team=0')
-    expect(7,'CAPTURE_POINT_GERMAN_01_000 x=320 y=400 bits=2 team=1')
-    expect(8,'CAPTURE_POINT_GERMAN_02_000 x=0 y=-9220 bits=2 team=1')
-    for n=0,9 do
-        local obj=exits[prefix..n]
-        local pos=' x='..obj.easting..' y='..obj.northing..' bits='..(n<5 and west or '2')
-        expect(9+n,obj.name..(mode=='broken' and n==2 and ' ?' or pos))
+    local function position(i,key,team)
+        local obj=assert(anchors[key]); local x,y=obj.easting,obj.northing
+        local bits=mode=='broken' and x<0 and '?' or tostring(terrain[x][y])
+        local pos=' x='..x..' y='..y..' bits='..bits..(team and ' team='..team or '')
+        expect(i,key..(mode=='broken' and key==prefix..2 and ' ?' or pos))
     end
+    position(4,'PLAYER_COMMAND_TRENCH',t.team[1])
+    position(5,'GERMAN_COMMAND_TRNCH',t.team[2])
+    position(6,'CAPTURE_POINT_ALLIED_01_000',t.team[1])
+    position(7,'CAPTURE_POINT_GERMAN_01_000',t.team[2])
+    position(8,'CAPTURE_POINT_GERMAN_02_000',t.team[2])
+    for n=0,9 do position(9+n,prefix..n) end
+    if mode=='normal' then reports[#reports+1]=table.concat(messages,'\n') end
     expect(19,'deployment ready human='..human..' ai=800')
     expect(20,'offer ready human='..human..' ai=850')
     expect(21,(reply=='decline' and 'decline' or 'accept')..' ready human='..human..' ai=850')
@@ -95,10 +105,15 @@ return function(make,run)
         trial(make,run,seat,"accept","load")
         trial(make,run,seat,'accept','controlEarly')
         trial(make,run,seat,'accept','early')
-        for _,reply in ipairs({'accept','decline','refuse'}) do
-            local control=trial(make,run,seat,reply,'control')
-            for _,mode in ipairs({'normal','broken','mute'}) do assert(trial(make,run,seat,reply,mode)==control) end
+        for _,swap in ipairs({false,true}) do
+            for _,reply in ipairs({'accept','decline','refuse'}) do
+                local control=trial(make,run,seat,reply,'control',swap)
+                for _,mode in ipairs({'normal','broken','mute'}) do
+                    assert(trial(make,run,seat,reply,mode,swap)==control)
+                end
+            end
         end
     end
-    print('Bellicourt setup: 18 matched diagnostic paths; 2 early phase pairs')
+    OBSERVER_RUNS=table.concat(reports,'\n\n')
+    print('Bellicourt setup: 36 matched diagnostic paths; 2 early phase pairs')
 end
