@@ -56,3 +56,22 @@ The first `count2` refusal left a run directory; the next attempt refused to reu
 `count4` and `pair2` refused during passive admission; no X. `pair1 save-pairs` (147 s / 79.625°C) correctly aborted **before save** when the counter went backwards: preview at one site moved to the next then vanished (37→34→0 px >40). Reduced foreground quota again to 46%, ten readings <61°C. `count5 census groves3` read-only 147.39 s, 80.875°C: selection blanks and shifted scale, reject. Increased wheel-down to 60 to seat camera at limit. `pair3 save-group` (180.95 s, 81.75°C) started Shift while outside the viewport; zero persisted changes in view >80, refused save. Try starting with cursor over terrain, hold Shift and move between placements. All observations bounded to these captures; do not assume the underlying editor event behaviour.
 
 Replay notes: use each committed `.steps` with its matching driver version. Earlier failures are not required to reproduce the candidate. Unsuccessful, archived writer tags are never new inputs for a further save. All exports use the mounted evidence directory, not the prefix's default Documents.
+
+## Time-box handoff · review only
+
+`pair4` no cool window before X. Set private quota 44%, six readings <66°C before slot, unchanged thermal guards. `pair5` failed title at 48.96 s / 76.625°C; lengthened waits. `pair6 save-hold` 197.46 s / 80.625°C and `census6 pairs pair6` 159.83 / 80.5; `pair7 save-slow` 215.92 / 81 and `census7 pairs pair7` 159.96 / 82.125. Four counted, three visible after fresh opens; e not selectable. Reject both. Behaviour consistent with a one-site lag even holding Shift. `save-prime.steps` starts over e, then visits a b d e, deselects, selects e and Ctrl+S saves the TED. No sidecar open for writing.
+
+Final sessions (one each, same command wrapper above):
+
+* `pair8 save-prime` 203.35 s / 80.5°C. `census8 pairs pair8` 159.96 / 80.0. `pair8/pick` → `census8/rested` 139 pixels >40, bounds x888–1319 y611–1059; 114 >80. Rested PNG SHA-256 `f2cf68336c603a196459f5d50d62bdef95ac1ebdd95d8b07127284311287f2d7`. Reopened `census8/{a,b,d,e}` show model P_TREE_BIRCH_07_04, suffix 001,002,003,000 respectively, zero angles and offset −0. Frame hashes in `proof.py:CENSUS`.
+* `east8 east pair8` 174.22 / 80.625. `still` and `near` at x725–1445 y420–1060: two separated upright olive crowns and pale trunks at edge of dark stain, both visible without selection. SHA-256 `06d84e99c78c0fa311f944ce28465b9fae46daa5dd3dbd67b1c164b2e1f209e0` and `3192c16f1e73d459033ecda95c950d82af1a9a5dad2ecc5b8653c7afaa410de5`. `west8 west pair8` 173.99 / 79.625 **missed**; `shifted` near southern edge, `still` no pair in centre. Do not treat as confirmation at play height. `ground0 crossground` 185.31 / 80.375 original control captured only.
+* `env OPENBLAS_NUM_THREADS=1 python3 -B tools/landscape/proof.py` 0.850 s incl claim, rechecks writer, reader evidence, saved site distances and eight-file inventory; emits **review only** `P/pair8.json`, not full playback. All six companions and TGA byte-identical. No manual edits to files.
+
+XYZ | nearest route | Basic | Depth | lane
+---|---:|---:|---:|---:
+6521,4938,257 | 1101 | 2243.4 | 753.7 | 5654.4
+6390,5605,253 | 970 | 1632.3 | 914.9 | 6082.2
+−4559,−5925,253 | 861 | 1797.3 | 1797.3 | 739.1
+−4268,−5422,253 | 1152 | 2375.1 | 2375.1 | 616.5
+
+Minimum to command 4813, claim 5625.1, reserve 6289, road/rail 2710.2, cut 1468, edge 5919. Tightest paid margin only 3.7 beyond design buffer; veto on any visual or physical encroachment. At lead time-box, candidate layer/mark/export comparisons and western close view **outstanding**; keep original active.

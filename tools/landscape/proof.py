@@ -95,7 +95,7 @@ def inventory(candidate):
 def receipt(candidate, views):
     rows = inventory(candidate)
     check(len(rows) == 8 and len(set(r['source'] for r in rows)) == 8, 'incomplete map')
-    record = dict(stem=NAME, status='ordinary editor landscape only; no game or balance verification',
+    record = dict(stem=NAME, status='REVIEW ONLY: western framing, export and layer checks pending; no game or balance verification',
                   MapFileName=NAME+'.ted', PreviewLoadingTextureName=NAME+'.tga',
                   ServerObjectFileName=NAME+'_ALLIED_CTRL.sob', ArtServerObjectFileName=NAME+'_SHARED.sob',
                   PassabilityFilePrefix=NAME+'_SHARED', files=rows,
@@ -145,3 +145,11 @@ def check_save():
     selected('pair8',{reader/(name+'.png'):record for name,record in CENSUS.items()})
     print(inventory('pair8')[0])
     return dict(writer=writer,census=reader)
+
+
+if __name__ == '__main__':
+    os.umask(0o077)
+    views = check_save()
+    views.update(east=session('east8','east','pair8'), west_missed=session('west8','west','pair8'),
+                 control=session('ground0','crossground','original'))
+    receipt('pair8',views)
