@@ -30,6 +30,11 @@
 
 `lead/check-tool` 59d6c1d Gemini APPROVE. Master 4012727 with proposed gate vs merge contents: identical duplicate reports (1,004 lines, 5.23%), 19 folders / 413 files / 205 Python / 19,195 lines, three mod Lua files and three thermal tests. Only gate and scoped lint config added; no duplicate implementation or gameplay code. Follow up on writable shared check env and sandbox whitelist. W22/23 closed with operator notes only; W33 requested. No live token issued.
 
+## 16 Dec 07:30 UTC · daily candidate and checks
+
+- PR #1 `claude/ci-check` 8f0d386: CI check SUCCESS confirmed by Claude, exact Gemini APPROVE. Compared master 26b019c and proposed merge: identical duplicate report (1,004 lines, 5.23%), 19 folders / 413 files / 205 Python / 19,195 lines; unchanged Lua and thermal checks. Read-only workflow delegates to the gate, no second implementation. Follow-up: pin pylint and state Lua deps explicitly.
+- PR #2 `lead/daily-fields` 7142326: two-field private **branch candidate only**, `work/daily-5jgqa65h/V2-daily-7142326f183c.zip`, SHA-256 `acb76ad73eeea46b5d6f291554739a72ae09f06dea44dcea6dc9f9fc06b585e7`. Paired selector and per-field replays offline only. No live launch, tag or verification. W33 requested; W34 contracts queued after W33. W21/22/23 closed without map changes or further launches.
+
 ## Historical notes · not feature status
 
 ## 2026-12-15
