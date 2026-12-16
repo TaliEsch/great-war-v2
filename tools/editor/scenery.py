@@ -60,7 +60,22 @@ def visual_files(paint=None):
     return files
 
 
-def survey(saved, grid, shared, height):
+def paint_roundtrip(source, output):
+    """Compare RGB at full resolution, not the preview or toolbar thumbnail."""
+    from PIL import Image
+    import numpy as np
+
+    def pixels(path):
+        with Image.open(path) as im:
+            require(im.format == 'TGA' and im.size == (683,838) and im.mode in ('RGB','RGBA'),
+                    'need native colour export')
+            return np.asarray(im.convert('RGB'), dtype=np.int16)
+    diff = np.abs(pixels(source)-pixels(output))
+    print('Vertex colours, mean/max channel error:', float(diff.mean()), int(diff.max()))
+    require(not diff.any(), "colour mismatch")
+
+
+def survey(saved, colour, grid, shared, height):
     import json
     from cross_bundle import (CTRL, ROLES, TARGETS, SECTORS, field, alignment,
                               compare, pixels, regions, movement, screen)
@@ -70,7 +85,7 @@ def survey(saved, grid, shared, height):
     files = visual_files(paint)
     ted = next(f['sha256'] for f in files if f['target'].endswith('.ted'))
     evidence = {}
-    for tag, recipe in [(saved,'dress'),(grid,'crosscheck'),(shared,'crossground'),(height,'crossheight')]:
+    for tag, recipe in [(saved,'dress'),(colour,'artcheck'),(grid,'crosscheck'),(shared,'crossground'),(height,'crossheight')]:
         run = screen(tag, recipe, PRIVATE)
         require((run/'overlay').read_text() == 'visual\n', 'wrong map overlay')
         expected = ted if tag != saved else next(f['sha256'] for f in inventory() if f['target'].endswith('.ted'))
@@ -78,6 +93,7 @@ def survey(saved, grid, shared, height):
         evidence[recipe] = run
     require((evidence['dress']/'paint.sha256').read_text().strip() ==
             digest(paint['Harvest.tga'].read_bytes()), 'wrong import')
+    paint_roundtrip(paint["Harvest.tga"], evidence["artcheck"]/"again.tga")
     alignment(evidence['crosscheck']/'grid.png', TARGETS)
     original = field.encode(field.relief())
     compare(original, pixels(evidence['crossheight']/'out.png'))

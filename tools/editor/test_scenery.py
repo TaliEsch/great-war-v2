@@ -76,3 +76,25 @@ class Scenery(unittest.TestCase):
                     scenery.paint_files()
             finally:
                 os.umask(mask)
+
+    def test_paint_reopen(self):
+        from PIL import Image
+        with tempfile.TemporaryDirectory() as folder:
+            src = Path(folder)/'paint.tga'
+            output = Path(folder)/'after.tga'
+            sample = Image.new('RGB',(683,838),(127,62,33))
+            sample.putpixel((11,97),(81,108,102))
+            sample.save(src)
+            sample.convert('RGBA').save(output)
+            scenery.paint_roundtrip(src,output)
+            tinted = sample.copy()
+            tinted.putpixel((11,97),(82,108,102))
+            tinted.save(output)
+            with self.assertRaisesRegex(ValueError, "colour mismatch"):
+                scenery.paint_roundtrip(src,output)
+            sample.transpose(Image.Transpose.FLIP_TOP_BOTTOM).save(output)
+            with self.assertRaisesRegex(ValueError, 'colour mismatch'):
+                scenery.paint_roundtrip(src,output)
+            sample.resize((1024,1024)).save(output)
+            with self.assertRaisesRegex(ValueError, 'native colour'):
+                scenery.paint_roundtrip(src,output)

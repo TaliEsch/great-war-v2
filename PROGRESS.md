@@ -232,3 +232,7 @@ Owner trial target 21 December evening; deadline 22 December 2026. **Game-verifi
 ### 02:05 GMT · 16 December · wood briefings
 
 * [Manager cards and short player briefings](docs/tests/wood-deployment.md#0205-gmt--one-field-manager-cards) ready for the two proposed ordinary wood deployments. Titles and maps distinguish Belleau's waist from Bourlon's two saddles. No saved-position acceptance, registration or change to the private archive yet. Awaiting actual author handoffs; first check each against the saved claims, then recheck both seats.
+
+### 02:08 GMT · 16 December · Bellicourt saved colour
+
+* [The new harvest paint survived an editor save, close, reopen and export](docs/tests/bellicourt-layers.md#16-dec--0208-gmt--saved-autumn-paint): every RGB value matched. The next preflight refused on temperature before opening the editor. Continue on reduced CPU only after cooling; the original trial archive is untouched. Still need the relief, grid, region, travel and paired deployment checks against this version.
