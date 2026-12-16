@@ -7,10 +7,10 @@
 **Design slots: 2/2.** First implementation commits below give latest possible start times, not permission to reset a clock. Use earlier work where known. UTC, December 2026:
 
 - **1 · Persistence between battles (first priority).** `1923be2`, 16 Dec 08:12; reach a real mechanic test by 18 Dec 08:12 at latest. P2 stopped before Loaded. Narrow or cut this approach if it cannot reach play. No repeat of the one-off diagnostic authorization.
-- **2 · Depot delay.** `40a6500`, 16 Dec 11:25; real test due by 18 Dec 11:25 at latest. P7 reached the map; verify delivery separately. No slot opens just for reaching the menu or the test.
+- **2 · Depot delay.** `40a6500`, 16 Dec 11:25; real test due by 18 Dec 11:25 at latest. Test reached 16 Dec 14:53 UTC: P7 H05b → H06b, one order; verify delivery separately. No slot opens just for reaching the menu or the test.
 - **Queue, not active:** frontline upkeep, then vulnerable research labs; unlock cost later. See [expected value and parked work](PLAN.md). Admit only after verification or an explicit cut; give every cut a one-line reason. Park W30 and all other prototypes. Preserve prior evidence and report missed gates, not retrospective passes.
 
-**Current daily 0.8 `v2-day2.2`**: both skirmishes plus a larger Supply order. Built from master `3672629`; lead verified [P5](workers/P5.md) Loaded, Allied May 1916 Soldier and settlement. Owner reopened the separate tagged 0.7 depot test after P2. P3 and P4 never reached campaign; [P7](workers/P7.md) dispatched after P2 cleanup.
+**Current daily 0.8 `v2-day2.2`**: both skirmishes plus a larger Supply order. Built from master `3672629`; lead verified [P5](workers/P5.md) Loaded, Allied May 1916 Soldier and settlement. Owner reopened the separate tagged 0.7 depot test after P2. P3 and P4 never reached campaign; [P7](workers/P7.md) reached Allied May 1916 and ordered once in Amiens (H01k, H02e, H05b–H07b).
 
 **Play-testing (owner, 16 Dec 10:15):** agents run the game themselves in play-test workers via `../real-game-run` (see AGENTS). Older entries about operators, isolation or profile access are superseded.
 
@@ -49,7 +49,7 @@
 
 ## 16 Dec 14:42 UTC · receipt evidence and depot handoff
 
-- Confirmed P2 runner time limit and V2 removal. No Loaded status or evidence for a strategic effect. Dispatched fresh P7 at 14:39 after cleanup, tagged 0.7 only. No combined build or subsequent purchase authorized.
+- Confirmed P2 runner time limit and V2 removal. No Loaded status or evidence for a strategic effect. Dispatched fresh P7 at 14:39 after cleanup, tagged 0.7 only. No combined build or subsequent purchase authorized. Update 14:57: lead inspected `../play-evidence/P7/` H01k Loaded, H02e Allied Soldier, H05b → H06b empty Amiens → level I, 6,000 → 5,600 Gold, 2,000 global Supply unchanged, local panel 0/0 → 400/0 in May, still 400/0 on reselection H07b. Not evidence for delayed capacity.
 - [P2 report](workers/P2-report.md) #31 merged `76e3da4` after exact approval; retired P2. Inspected diff and original D01h; `fdb01a4` corrects the semicolon, sole low finding on `df3f1bc`. Lead `tools/check` on `dfa903b`, both proposed trees (`2fa4717`, `b30b718`), unchanged: 11 folders / 194 files, 140 Python / 16,149 lines, all three full duplicate reports zero, 18 Lua, 66 shared + 4 smoke and 4 offline replays (`work/p2-gate.tT0tk84t`). No code or shipping content changed.
 
 ## 16 Dec 14:38 UTC · owner restores the depot test
