@@ -2,7 +2,7 @@ from io import BytesIO
 import unittest
 from PIL import Image
 
-from smoke_card import artwork
+from tools.editor.smoke_card import artwork
 
 
 class ManagerCard(unittest.TestCase):

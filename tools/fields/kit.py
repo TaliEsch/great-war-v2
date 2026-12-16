@@ -1,7 +1,7 @@
 """Seal a re-verified single field for an internal test, not distribution."""
 import re
 
-from tools.package import archive_check, digest, git
+from tools.twwf.package import archive_check, checksums, digest, git
 from .deploy import WAIST, BOURLON
 from .intake import require
 from .tile import CARDS, briefing
@@ -56,13 +56,11 @@ def authorize(name, record, checks):
 def seal(name, record, files, checks, out, rev, validate):
     authorize(name, record, checks)
     payload = {'V2/'+k:v for k,v in files.items()}
-    def sums():
-        return ''.join(f'{digest(v)}  {k}\n' for k,v in sorted(payload.items())).encode('ascii')
-    require(len(payload)==18 and sums()==checks, 'not the exact field')
+    require(len(payload)==18 and checksums(payload)==checks, 'not the exact field')
     template = git('show',rev+':'+GUIDE).decode('utf-8')
     payload['INSTALL.md'] = guide(template,record.stem,record.sparse).encode('utf-8')
     payload['REVISION.txt'] = (rev+'\n').encode('ascii')
-    payload['SHA256SUMS'] = sums()
+    payload['SHA256SUMS'] = checksums(payload)
     basename = f'V2-{name}-private-{rev[:12]}.zip'
     archive_check(payload, out, basename, validate)
     return basename

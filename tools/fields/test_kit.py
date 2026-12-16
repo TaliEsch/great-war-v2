@@ -3,7 +3,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from tools.package import WORK, digest
+from tools.twwf.package import WORK, digest
 from . import kit
 from .stage import BOURLON, WAIST, Handoff
 
