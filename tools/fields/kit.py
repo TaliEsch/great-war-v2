@@ -8,10 +8,16 @@ from .tile import CARDS, briefing
 
 # Keyed by stage name: (stem, deployment-only flag, SHA256SUMS digest).
 # A stage that can be built is NOT automatically a kit.
-APPROVED: dict[str, tuple[str, bool, str]] = {}
+APPROVED: dict[str, tuple[str, bool, str]] = {
+    "belleau-setup": (WAIST,True,"d090acd08ce6c3f4be19e1e01d441b513b808b9e68e2cb69d347362e3284000b"),
+}
 GUIDE = 'docs/WOOD-TRIAL.md'
 CHECKS = {
-    WAIST: ('Trace all three southern reserve entries, then the western and eastern side entries. '
+    # W19: a destination snapping back inboard is not access to the former strip.
+    WAIST: ('Start with the middle southern reserve. Follow the actual arrival inboard, then compare the requested '
+            'destination, accepted destination and path when trying to return behind the reserve band. '
+            'A rejected order alone is inconclusive. Repeat with infantry and vehicles. '
+            'Trace all three southern reserve entries, then the western and eastern side entries. '
             'Can arrivals escape the blue band, walk along the extreme southern edge or slip around a corner? '
             'After a point changes hands, check whether queued arrivals and side access change. '
             'Compare a crossing through the narrow middle with the outside lanes.'),
