@@ -69,3 +69,4 @@
 67. [ ] [W19](workers/W19.md): Belleau Waist final height re-export and southern boundary in official editor from verified W9 SHARED copy. No renaming, no activation.
 68. [x] Lead: [rebind the ordinary Waist layout to W9](docs/designs/wood-deployment.md#0402--waist-editor-revision); move the B return off the territory seam. Repeat on W19 before staging.
 69. [ ] Lead: [bind complete editor handoffs to reopened relief](docs/designs/wood-deployment.md#0409--reopened-relief-is-part-of-the-smoke-receipt), deployment survey and saved elevations before field checks. Re-evaluate on W18 and W19.
+70. [ ] Lead: [single-field private staging](docs/designs/wood-deployment.md#0418--one-receipt-one-private-smoke-root); preserve the original Bellicourt control exactly. Never register an unreviewed map.
