@@ -20,13 +20,14 @@ while IFS= read -r -d '' file; do
         mod/*/MapScripts/V2_Front*.lua) vm=front ;;
         mod/*/MapScripts/V2_Field.lua|mod/*/MapScripts/V2_BELLEAU.lua|mod/*/MapScripts/V2_CAMBRAI.lua) vm=field ;;
         mod/*/V2/Mechanics/*.lua) vm=pure ;;
-        mod/*/MapScripts/V2_Campaign.lua|mod/*/V2/*.lua) vm=campaign ;;
+        mod/*/V2/*.lua) vm=core ;;
+        mod/*/MapScripts/V2_Campaign.lua) vm=campaign ;;
         tools/lua/V2_TESTFinish.lua) vm=finish ;;
         tools/lua/V2_TESTState.lua) vm=state ;;
         tools/editor/check_start.lua) vm=observer ;;
         tools/editor/V2_*.lua|tools/lua/local_field.lua) vm=editor ;;
-        tools/bellicourt/V2_*.lua|tools/lint/types-probe.lua) vm=probe ;;
-        tools/lint/types-map.lua) vm=front ;;
+        tools/bellicourt/V2_*.lua) vm=probe ;;
+        tools/lint/types-map.lua|tools/lint/types-probe.lua) vm=types ;;
         tools/lua/retired/*.lua) vm=retired ;;
         tools/bellicourt_start/bind.lua) vm=pure ;;
         mod/*|tools/lua/V2_TEST*|tools/lint/types*) echo "Assign a Lua VM: $file" >&2; exit 2 ;;
@@ -41,11 +42,35 @@ done < "$tmp/files"
 check() {
     local vm=$1 root="$tmp/$1" status=0
     shift
-    [[ -d $root ]] || return 0
-    if [[ $vm != front && " $* " == *' map '* ]]; then
-        (cd "$tmp/front" && cp --parents tools/lint/types-map.lua "$root/")
+    if [[ ! -d $root ]]; then
+        [[ $vm == state ]] && return 0  # Pending the separate TEST state entry.
+        echo "LuaLS: missing required $vm workspace" >&2
+        exit 2
     fi
-    python3 -I - "$root" "$vm" "$@" <<'PY'
+    if [[ $vm == campaign ]]; then
+        # Check the registered rule from the entry itself. LuaLS table-shape checks
+        # see constructor keys only; valid and step are attached after construction.
+        cat > "$root/registration.lua" <<'LUA'
+local item = V2_LoadRuntime().modules[1]
+local rule = item.rule
+---@type V2Rule
+local registered = {
+    id = rule.id,
+    version = rule.version,
+    events = rule.events,
+    valid = rule.valid,
+    step = rule.step,
+}
+---@type V2RuleData
+local data = item.data
+return registered, data
+LUA
+    elif [[ " $* " == *' map '* ]]; then
+        (cd "$tmp/types" && cp --parents tools/lint/types-map.lua "$root/")
+    elif [[ $vm == probe ]]; then
+        (cd "$tmp/types" && cp --parents tools/lint/types-probe.lua "$root/")
+    fi
+    python3 -I - "$root" "$@" <<'PY'
 import json
 import sys
 from pathlib import Path
@@ -53,20 +78,29 @@ from pathlib import Path
 root = Path(sys.argv[1])
 config = json.loads(Path('tools/lint/luarc.json').read_text())
 hosts = json.loads(Path('tools/lint/luarc-hosts.json').read_text())
-if sys.argv[2] != 'offline':
+# Each library is checked as source in its own restricted VM. Never import
+# the campaign entry, host bindings or offline harness globals into pure rules.
+if root.name in ('campaign', 'pure', 'offline'):
+    config['workspace.library'] = [str(root.parent / 'core/mod')]
+if root.name == 'campaign':
+    config['workspace.library'].append(str(root.parent / 'pure/mod'))
+for library in config.get('workspace.library', []):
+    if not Path(library).is_dir():
+        sys.exit(f'LuaLS: missing required library {library}')
+if root.name != 'offline':
     config['runtime.builtin'] = dict.fromkeys(('os', 'io', 'debug', 'coroutine'), 'disable')
-    if sys.argv[2] not in ('campaign', 'front', 'field', 'editor'):
+    if root.name not in ('campaign', 'front', 'field', 'editor'):
         config['runtime.builtin']['package'] = 'disable'
 (root / 'config.json').write_text(json.dumps(config))
 with (root / 'bindings.lua').open('x') as declarations:
-    for group in sys.argv[3:]:
+    for group in sys.argv[2:]:
         for name, signature in hosts[group].items():
             print(f'---@type {signature}\n_G.{name} = nil', file=declarations)
 PY
     mkdir "$root-log"
     # No inherited LLS_* options, plugins or workspace settings. A worker
     # error can still produce [] and exit 0; require a complete run.
-    (cd "$root" && env -i PATH="$PATH" HOME="$tmp" "$server" --check=. --checklevel=Hint \
+    (cd "$root" && env -i PATH="$PATH" HOME="$tmp" LC_ALL=C.UTF-8 "$server" --check=. --checklevel=Hint \
         --locale=en-us --configpath=config.json --check_format=json \
         --logpath="$root-log" --metapath="$root-meta") >"$root-log/output" 2>&1 || status=$?
     python3 -I - "$root" "$status" <<'PY' || failed=1
@@ -80,7 +114,7 @@ log = Path(f'{root}-log')
 output = (log / 'output').read_text()
 count = sum(f.is_file() and f.suffix.lower() == '.lua' for f in root.rglob('*'))
 errors = [line for path in log.glob('*.log') for line in path.read_text().splitlines() if '][error]' in line]
-complete = f' {count}/{count}' in output and 'Diagnosis complete' in output and 'stack traceback:' not in output
+complete = f'{count}/{count}' in output.split() and 'Diagnosis complete' in output and 'stack traceback:' not in output
 report = log / 'check.json'
 if errors or not report.is_file() or not complete:
     print(output, *errors, sep='\n', file=sys.stderr)
@@ -96,6 +130,8 @@ if root.name == 'control':
     sys.exit(0)
 for uri, diagnostics in sorted(results.items()):
     file = Path(unquote(urlsplit(uri).path)).relative_to(root)
+    if file.name == 'registration.lua':
+        print('V2_Campaign.lua: V2_LoadRuntime().modules[1] contract:')
     for diagnostic in sorted(diagnostics, key=lambda item: item['range']['start']['line']):
         start = diagnostic['range']['start']
         print(f"{file}:{start['line'] + 1}:{start['character'] + 1}: {diagnostic['code']}: {diagnostic['message']}")
@@ -116,6 +152,8 @@ LUA
 failed=0
 check control
 (( failed == 0 )) || exit 2
+check core
+check pure
 check campaign load campaign
 check front map front objectives rows
 check field map field timer objectives rows points
@@ -124,7 +162,6 @@ check state map state rows
 check editor map editor points
 check observer map load editor points observer
 check probe load probe
-check pure
 check retired timer
 check offline offline
 exit "$failed"

@@ -5,7 +5,9 @@
 - Six V2 modules: annotations and spacing only; compared nonblank, non-annotation lines against HEAD before commit.
 - Every run requires two `assign-type-mismatch` errors (string and fractional number assigned to integers).
 - Private fixture: clean run; rejected wrong host field/argument, seven cross-VM globals, symlink and incomplete zero-exit report. Untracked malformed Lua stayed outside.
-- Cleanup worker: 248 diagnostics across 15 files (217 nil checks; 199 total findings in `tools/lua/front_memory.lua`). No baseline.
-- `V2/Hooks.lua`: four optional round/start flows after custom validation. `V2_TESTFinish.lua`: two optional side and two negative scale types. Remaining 240 in offline harnesses; rerun for lines.
+- Cleanup worker: 248–250 diagnostics across 15 files (217–219 nil checks; 199 total findings in `tools/lua/front_memory.lua`). No baseline.
+- `V2/Hooks.lua`: four optional round/start flows after custom validation. `V2_TESTFinish.lua`: 2–4 optional side and two negative scale types. Remaining 240 in offline harnesses; rerun for lines.
+- Review: Core state opaque; regional fields optional. Pure rules see Core types, not campaign bindings. Campaign imports both checked libraries.
+- Scratch mutations: wrong rule ID/version and receipt rejected through campaign registration; missing VM and inflated progress totals rejected.
 - Host records model project uses, not engine verification. W47 enforces per-file permissions. No game or host install.
 - Lead: integrate after single cleanup; preserve nonzero exit and file/line output.

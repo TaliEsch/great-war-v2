@@ -23,18 +23,14 @@
 ---@field [string] boolean|integer|integer[]
 
 ---@class V2RuleState
----@field round? integer
----@field blocked? table<string, boolean>
----@field reports? table<string, table<string, table<string, integer>>>
 
 ---@class V2RuleData
 ---@field effect? string
 ---@field region_cause? string
 ---@field receipt? boolean
 ---@field order? string[]
----@field regions table<string, integer>
----@field edges table<string, boolean>
----@field thresholds table<string, integer>
+---@field regions? table<string, integer>
+---@field edges? table<string, boolean>
 
 ---@class V2Rule
 ---@field id string
