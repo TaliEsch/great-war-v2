@@ -57,6 +57,10 @@ Compared each independently with cbf18c2 in a disposable worktree (`work/review.
 
 Gemini approved 66e8d77 with three findings. e072360 adds direct archive integrity and round-trip cases, output-name and private directory guards; new review required. Branch-only files still at previous install. No activation, launch or master tag.
 
+## 16 Dec 07:52 UTC · PR #2 revised comparison
+
+Gemini APPROVE e072360 confirms archive guards and tests fixed; legacy import migration assigned below. `tools/check` on 59b6a58 and proposed tree (`work/review.MeeEWB86`): 19 folders both; tools files 413 → 418; tools + maps Python 209 → 214 files / 19,610 → 19,909 lines; core tests 3 → 15. Duplicate groups identical, 1,004 lines (5.12% → 5.04%). Revised tests reuse a shared synthetic archive and isolate the output root. No new game content or launch. PR #3 already present as fba608b matching 98645ee changes; exact-tip review provenance requested from Claude.
+
 ## Known debt
 
 - PR #2 low: `tools/editor/cross_stage.py` still depends on legacy `cross_bundle` → `crossing` / `verify` path mutations. Migrating the chain, `fort_grid` path and old CLI callers together exceeds 15 minutes and overlaps W33. Assigned explicitly to W33 with import and CLI regression checks. The new daily CLI does not import that chain.
