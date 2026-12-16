@@ -38,3 +38,4 @@
 36. [ ] Lead: preflight original-field starts against the official sample, both stock handoffs and the fallback on an unknown map name. No foreign templates or active registration.
 37. [x] W13 merged. Reproduce Allied setup problem before dispatching exports. W10 stays inactive.
 38. [ ] [W15](workers/W15.md) historical editor exports on an authenticated duplicate. Lead: investigate deterministic, instance-local AI initialization, not tactics or a delayed send.
+39. [ ] Lead #38: compare actual AI receiver / sandbox load semantics at each setup boundary with W13's ordered control. Require an instance-local, ordered handoff or document the counterexample. No activation.
