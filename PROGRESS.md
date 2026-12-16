@@ -28,6 +28,11 @@
 
 **Trial 22 Dec 2026 evening · freeze 29 Dec evening · integration, play tests, fixes and guide 30–31 Dec · final 1 Jan 2027.** Keep all eight and the maps in scope. Both handoffs exclude unverified features. A skirmish does not verify a campaign feature. Play-tests run in play-test workers via `../real-game-run` (AGENTS, owner 16 Dec). At risk: precise physical damage replay, permanent point control and the cross-battle state bridge. No full railway simulator or per-unit XP system forecast.
 
+## 16 Dec 14:23 UTC · P2 selection only so far
+
+- **Receipt build**, not daily. Lead inspected private `../play-evidence/P2/D01i.png` (V2 Verdun Receipt, Campaign, pending restart) and `D01m.png` (photosensitivity warning, no visible continuation). D01k–m byte-identical, 14:17:12–14:21:53. Restart accepted 14:16:52. Neither a diagnosis nor proof of Loaded, a new campaign, callbacks or a dialog. No blind inputs or relaunch.
+- #30 medium addressed in `be0a9b1`: forbidden Lua tokens now tested independently inside an allowed module; unknown member tested with harmless content. Reviewed diff and repeated lead `tools/check` `83f0c52` → `86c7503` combined (`work/p2-schema.970JQuJ8` base2/combined2): 16,120 → 16,149 Python lines, both full duplicate reports zero, other counts as below. No package change in this correction.
+
 ## 16 Dec 14:17 UTC · separate decision and integration evidence
 
 - [Both independent orders reviews](docs/egm/goldfish/orders/zoom_out_report.md) preserved verbatim `b067182`. Test voluntary play separately from automation; hold the target fixed, vary the competing need, include a legal but pointless alternative. No approval to implement. Stage 6 requested via Claude; target still frozen at `efc006e`.
