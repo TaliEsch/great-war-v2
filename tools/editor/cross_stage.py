@@ -164,7 +164,9 @@ def verify_repaint(control, updated):
     }, 'not the reviewed pair of autumn files')
 
 
-def stage(depth=False, solo=False, archive=False, autumn=False):
+def stage(depth=False, solo=False, archive=False, autumn=False, observe=False):
+    if observe and (not solo or archive or autumn or depth):
+        raise ValueError('observe requires the single six-piece control only, never archive')
     if autumn and (archive or not solo):
         raise ValueError('autumn needs --solo, no archive')
     if archive and (not solo or depth):
@@ -192,6 +194,13 @@ def stage(depth=False, solo=False, archive=False, autumn=False):
     files[LUA+'MapScripts/'+TITLE+'.lua'] = Path(__file__).with_name(TITLE+'.lua').read_bytes()
     assert len(files)==(18 if solo else 21)
     prefix = ('solo-' if solo else '') + ('depth-' if depth else 'smoke-')
+    if observe:
+        # Keep the private probe out of the released descriptor and all other roots.
+        control = ''.join(f'{digest(data)}  V2/{k}\n' for k,data in sorted(files.items()))
+        require(digest(control.encode())=='8979866748a3cc6c91738f6627d0ded8236bd53992a832a845c1e56e6d133460',
+                'not the reviewed 18-file field')
+        files[LUA+'MapScripts/'+TITLE+'.lua'] += Path(__file__).with_name('check_start.lua').read_bytes()
+        prefix = 'observe-' + prefix
     if autumn:
         files = autumn_field(files, depth)
         prefix = 'autumn-' + prefix
@@ -231,4 +240,5 @@ if __name__=='__main__':
     parser.add_argument('--depth', action='store_true', help='second, longer layout instead of first smoke control')
     parser.add_argument('--archive', action='store_true', help='internal trial with its own guide; requires --solo')
     parser.add_argument('--autumn', action='store_true', help='trial on the repainted ground; requires --solo')
+    parser.add_argument('--observe', action='store_true', help='private first-deployment diagnostic only; requires --solo')
     stage(**vars(parser.parse_args()))

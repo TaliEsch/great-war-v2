@@ -23,6 +23,7 @@ fields.add_argument('--crossing', action='store_true', help='private editor smok
 fields.add_argument('--solo', action='store_true', help='one genuine Bellicourt skirmish; no bonus scripts')
 args = parser.parse_args()
 wood = args.wood or args.wood_plan
+observe = False
 single = args.solo or bool(args.wood)
 if single:
     if args.d4: parser.error('solo does not accept any D4 mode')
@@ -136,6 +137,13 @@ if single:
     if args.wood:
         from tools.fields.contract import check_files
         xy = check_files(args.mod_root, stem, texts)
+    if args.solo:
+        control = Path('tools/editor') / (stem+'.lua')
+        actual = (root/'lua/MapScripts'/control.name).read_bytes()
+        observe = actual != control.read_bytes()
+        if observe:
+            assert actual == control.read_bytes()+control.with_name('check_start.lua').read_bytes()
+            assert 'two basic trenches per route.' in texts['TEXT_'+stem+'_DESC']
     studies = []
 for key, terrain, period in studies:
     b = instances['V2_' + key]
@@ -219,6 +227,9 @@ vm = c.c_void_p(lib.luaL_newstate())
 if not vm: raise MemoryError()
 try:
     lib.luaL_openlibs(vm)
+    if observe:
+        lib.lua_pushboolean(vm, 1)
+        lib.lua_setfield(vm, -10002, b'OBSERVE_START')
     if single:
         lib.lua_pushboolean(vm, 1)
         lib.lua_setfield(vm, -10002, b'SOLO_FIELD')

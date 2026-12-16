@@ -294,6 +294,7 @@ local function fixture(source,load,field,seat,alliedNorth,seed,control,omit,repl
     if start then start.handoff(g,seat,refs,handlers,requests) end
     g.Main()
     assert(signals.GamePhaseStarted==g.GamePhaseStarted_Handler)
+    if start and start.early then return start.early(signals) end
     assert(advance(1)==0)
     if start and start.reject then return start.reject(requests,handlers,reads,attempts) end
     assert(requests.LoadGameplayData==(enemy==1 and 'AI.data.ATTACK_ALLIES' or 'AI.data.ATTACK'))

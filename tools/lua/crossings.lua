@@ -71,6 +71,7 @@ local function crossing(reply,fault,expected,collect,load)
             assert(requests.LoadTrenchData=='TrenchTemplates.'..ai)
             if not fault and not t.award then collect(seat,refs,requests,reply) end
             signals.GamePhaseStarted{PhaseName='GAME_PHASE_TACTICAL_PRE_BATTLE'}
+            if t.deployed then t.deployed() end
             assert(advance(5)==1 and asked()==1 and #reads==0)
             assert(rows[ids[1]].value:find('TEXT_'..base,1,true))
             local choice=reply=='decline' and '02' or '01'
@@ -85,6 +86,7 @@ local function crossing(reply,fault,expected,collect,load)
             end
             assert(rejections()==(reply=='refuse' and pieces or 0))
             signals.GamePhaseStarted{PhaseName='GAME_PHASE_TACTICAL_BATTLE'}
+            if t.battle then t.battle(signals) end
             assert(g.Get_Timer_Remaining_Time(m.MainTimer)==900)
             local function event(name,kind)
                 local r=refs[name]
@@ -145,6 +147,10 @@ local function crossing(reply,fault,expected,collect,load)
                 advance(0)
             end
             assert(#outcome==4 and outcome[3]=='win:'..(winner-1)..':2')
+            if t.result then
+                t.result(asked(),table.concat(reads,'/'),table.concat(attempts,'/'),rejections(),
+                         requests.LoadGameplayData,requests.LoadTrenchData,table.concat(outcome,'/'))
+            end
         end
     end
     if expected then
@@ -160,6 +166,11 @@ local function crossing(reply,fault,expected,collect,load)
     return t
 end
 return function(fixture,source,load,seeds,collect)
+    if OBSERVE_START then
+        local verify=assert(loadfile('tools/lua/observe_start.lua'))()
+        verify(function(reply) return crossing(reply,nil,nil,function() end,load) end,
+               function(t,seat,reply) fixture(source,load,base,seat,false,seeds[1],true,nil,reply,t) end)
+    end
     for seat=1,2 do
         local function run(reply,fault,expected)
             fixture(source,load,base,seat,false,seeds[1],true,nil,reply,crossing(reply,fault,expected,collect,load))
