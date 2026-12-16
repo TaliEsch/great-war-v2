@@ -15,7 +15,7 @@
 ## Invariants
 - Private offline single-player only. No login, secret, Steam settings or Cloud changes.
 - One game or editor at a time. Stop or refuse on missing heat reading or Tctl ≥92°C.
-- Guard restores saves and verifies cleanup; player settings and remotecache persist. A stale marker blocks new runs. No manual access.
+- Guard restores saves and verifies cleanup; player settings and remotecache persist. A stale marker blocks new runs. Use a separate `.game-session-snapshot` and retire its proof only after cleanup. Uncertain closure after a bounded drain blocks live restoration. No manual access.
 - Migration targets below are not drop-in replacements for existing external mod/fixture helpers.
 - `game-fixture import|capture NAME ZIP`: gated runner only, one exact-build TEST fixture.
   Requires `TWWF_GUARDED_RUN=1`, absolute `TWWF_GUARD_U`, `TWWF_GUARD_S` (plus `.ok`), `TWWF_FIXTURES`, `TWWF_ACF`; exits 0 verified copy, 2 usage, 3 refusal.

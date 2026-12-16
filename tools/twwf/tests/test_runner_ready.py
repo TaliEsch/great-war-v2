@@ -46,12 +46,19 @@ class ReadyTest(unittest.TestCase):
 
     def test_network_is_not_an_account(self):
         self.check(event=LOGGED_OFF + f"\n[{STAMP}] Connectivity test: result=Connected")
-        for event in ["[Logged On, 0, 0]", LOGGED_OFF + f"\n[{STAMP}] LogOn()", LOGGED_OFF + "\n" + HEADER]:
+        self.check(event="[Logged Off, 0, 0] [U:0:0] CCMInterface::SetSteamID( [U:0:0] )", offset=0.95)
+        for event in [
+            "[Logged On, 0, 0]",
+            LOGGED_OFF + f"\n[{STAMP}] LogOn()",
+            LOGGED_OFF + "\n" + HEADER,
+            "[Logged Off, 0, 0] LogOn()",
+            "[Logged Off, 0, 0] [U:0:0] StartAutoReconnect()",
+        ]:
             with self.assertRaises(ValueError):
                 self.check(event=event)
 
     def test_no_stale_positive(self):
-        for offset in [1, -91]:
+        for offset in [2, -91]:
             with self.assertRaises(ValueError):
                 self.check(offset=offset)
         for report in [
@@ -63,6 +70,35 @@ class ReadyTest(unittest.TestCase):
         ]:
             with self.assertRaises(ValueError):
                 self.check(report)
+
+    def test_missing_pause_and_redirected_log(self):
+        with self.assertRaises(FileNotFoundError):
+            GUARD["permit"](self.root / "pause", {})
+        self.check()
+        link = self.root / "alias"
+        link.symlink_to(self.root / "connection_log.txt")
+        with self.assertRaises(OSError):
+            GUARD["session"](link, self.start, self.start + 1)
+
+    def test_client_identity(self):
+        proc = self.root / "proc"
+        for pid in [1, 2]:
+            item = proc / str(pid)
+            item.mkdir(parents=True)
+            (item / "comm").write_text("steam\n")
+            (item / "exe").symlink_to(self.root / "steamrt64/steam")
+            (item / "stat").write_text("0 " * 21 + str(pid * 100))
+            (item / "cmdline").write_bytes(b"steam\0")
+        clients = GUARD["clients"]
+        before = clients(self.root, proc)
+        self.assertEqual(before, {(1, 100), (2, 200)})
+        (proc / "2/cmdline").write_bytes(b"steam\0-applaunch\x002109370\0")
+        self.assertEqual(clients(self.root, proc), {(1, 100)})
+        (proc / "1/stat").write_text("0 " * 21 + "101")
+        self.assertEqual(clients(self.root, proc), {(1, 101)})
+        (proc / "1/comm").write_text("other")
+        with self.assertRaises(ValueError):
+            clients(self.root, proc)
 
 
 load_tests = registered(ReadyTest)

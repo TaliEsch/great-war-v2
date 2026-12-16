@@ -62,6 +62,8 @@
 
 - Revised #46 `5c7feb9`, #55 `ac1be3f` vs `7759cf6` (`work/return-gate.VSXFrQ0y`): 237→239 tools files, 157→158/159 Python, 20,106→20,461/20,420 lines, 156→171/163 shared; 13 folders, 23 Lua, four smoke and zero full duplicates throughout. Checked contract reconciliation and Hypothesis isolation. #62 held for Lua source-sensitive packaging fixes. Reviewed nightly user timer installed.
 
+- #70 `9b2cc2b` vs `f6756f0` (proposed `c8991d4`, `work/return-gate.eVAORyJ2`): 13 folders, 252→257 files, 164→166 Python, 25,464→25,634 lines, both full duplicate reports zero, 58 Lua, 197→204 shared + 155 legacy + 25 map + four smoke. Reviewed launcher, sensor, offline and restoration boundaries; no launch credit.
+
 ## 16 Dec 21:18 UTC · return preparation
 
 - `tools/check` on `c2ab913` vs #68 `bcd7bbd` and #69 `6934d00` (`work/return-gate.1xyFG69n`): 13 folders, 252 files, 164 Python (25,450 / 25,450 / 25,460 lines), all duplicate reports zero, 58 Lua and 197 shared + 155 legacy + 25 map + four smoke. Reviewed contract hold and independent detection of private reference fixtures. No play result.

@@ -15,7 +15,7 @@
 - `test_variant.py` uses temporary synthetic XML for `tools.selector` and `variant.forecast` (string or Path). Check monthly starts, conditioned pool output and CLI refusal on missing XML.
 - `test_package.py` and `test_game.py` exercise config spacing, archive selection, sealing and scratch install.
 - `test_masks.Stepped` rejects holes, touching or missing strips, stray marks, wrong colours and retry probes sampling a previous strip.
-- `test_runner_ready.py` checks offline and thermal refusal. `test_game_session.py` exercises flock, restart and cleanup using fake commands only; no desktop or deployment.
+- `test_runner_ready.py` checks offline and thermal refusal. `test_game_session.py` exercises relative paths, import, flock, stale journals, failed snapshots, restart, bounded teardown and cleanup using fake commands only; no desktop or deployment.
   `test_runner_input.py` checks focus and input guards; `test_runner_fixture.py` round-trips a synthetic save against a sealed `finish_archive` ZIP. `test_runner_mod.py` checks ZIP staging, rollback and prior-mod restoration.
 
 ## Invariants

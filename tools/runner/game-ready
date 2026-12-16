@@ -14,7 +14,6 @@ LOG_LIMIT = 8 << 20
 OFFLINE = b"[login=false][offlineMode=true]"
 # A working network link is not a Steam account connection. Reject unknown CM transitions.
 DISCONNECTED = (
-    b"[Logged Off, ",
     b"Connectivity test",
     b"IPv6 HTTP connectivity test",
     b"IPv6 UDP connectivity test",
@@ -32,13 +31,13 @@ def session(path, started, now):
         info = os.fstat(log.fileno())
         require(stat.S_ISREG(info.st_mode) and info.st_uid == os.getuid() and info.st_size <= LOG_LIMIT)
         raw = log.read(LOG_LIMIT + 1)
-        require(len(raw) == info.st_size and raw.endswith(b"\n"))
+        require(len(raw) <= LOG_LIMIT and raw.endswith(b"\n"))
     entries = reversed(raw.splitlines())
     lines = []
     for line in entries:
         if re.fullmatch(rb"\[.{19}\] Client version: \d+", line):
             stamp = time.mktime(time.strptime(line[1:20].decode("ascii"), "%Y-%m-%d %H:%M:%S"))
-            require(started <= stamp <= min(started + START_WINDOW, now))
+            require(started - 1 <= stamp <= min(started + START_WINDOW, now))
             break
         if line:
             lines.append(line)
@@ -58,23 +57,30 @@ def offline(logs, started, now):
         )
     )
     events = session(logs / "connection_log.txt", started, now)
-    require(any(line.startswith(b"[Logged Off, ") for line in events))
-    require(all(line.startswith(DISCONNECTED) for line in events))
+    # An action can *leave* Logged Off; the prior state alone is not evidence.
+    logged_off = re.compile(
+        rb"\[Logged Off, \d+, \d+\] (?:\[\w:\d+:\d+\] )?"
+        rb"(?:LogOff\(\)|CCMInterface::SetSteamID\( \[\w:\d+:\d+\] \))"
+    )
+    require(any(logged_off.fullmatch(line) for line in events))
+    require(all(line.startswith(DISCONNECTED) or logged_off.fullmatch(line) for line in events))
 
 
-def latest_start(steam):
-    # Both processes use the same executable. A restart invalidates older mode reports.
-    boot = time.time() - time.clock_gettime(time.CLOCK_BOOTTIME)
-    ticks = os.sysconf("SC_CLK_TCK")
-    starts = []
-    for folder in Path("/proc").glob("[0-9]*"):
+def clients(steam, proc=Path("/proc")):
+    found = set()
+    for folder in proc.glob("[0-9]*"):
         try:
-            if folder.stat().st_uid == os.getuid() and (folder / "comm").read_text().strip() == "steam":
-                require((folder / "exe").readlink() == steam / "steamrt64/steam")
-                starts.append(int((folder / "stat").read_text().split()[21]))
+            if folder.stat().st_uid != os.getuid() or (folder / "comm").read_text().strip() != "steam":
+                continue
+            require((folder / "exe").readlink() == steam / "steamrt64/steam")
+            # The short-lived request to an existing client is not a new session.
+            if b"-applaunch" in (folder / "cmdline").read_bytes().split(b"\0"):
+                continue
+            found.add((int(folder.name), int((folder / "stat").read_text().split()[21])))
         except (ProcessLookupError, FileNotFoundError):
             continue
-    return int(boot + max(starts) / ticks)
+    require(found)
+    return found
 
 
 def permit(pause, thermal):
@@ -84,11 +90,16 @@ def permit(pause, thermal):
 
 def ready():
     steam = (Path.home() / ".steam/debian-installation").resolve(strict=True)
-    started = latest_start(steam)
+    identity = clients(steam)
+    # Log timestamps have second precision. Compare the original tick identities, not rounded wall time.
+    boot = time.time() - time.clock_gettime(time.CLOCK_BOOTTIME)
+    started = boot + max(tick for _, tick in identity) / os.sysconf("SC_CLK_TCK")
     offline(steam / "logs", started, time.time())
-    require(latest_start(steam) == started)
+    require(clients(steam) == identity)
     # Installed next to the reviewed snapshot, independent of the working branch.
-    permit(Path.home() / "setup/game-pause-until", runpy.run_path(str(Path(__file__).with_name("thermal.py"))))
+    permit(
+        Path.home() / "setup/game-pause-until", runpy.run_path(str(Path(__file__).resolve().with_name("thermal.py")))
+    )
 
 
 if __name__ == "__main__":
