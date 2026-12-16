@@ -222,11 +222,11 @@ class ObserverTest(unittest.TestCase):
         for mode in (False, True):
             files = package.memory_observer('HEAD', b'fixture', receipt=mode)
             self.assertNotIn(package.SUPPLY,files)
-            self.assertNotIn('TEXT_V2_DEPOT_1',{row[0] for row in rows(files)})
             self.assertTrue(package.REBUILD_TEXT.keys().isdisjoint(row[0] for row in rows(files)))
-            for name in package.REBUILD_XML.values():
-                with self.assertRaises(ValueError):
-                    package.verify_memory(files | {'Data/XML/'+name:b'<extra/>'}, receipt=mode)
+            extras = ['Data/XML/'+name for name in package.REBUILD_XML.values()]
+            for key in [package.SUPPLY, *extras]:
+                with self.subTest(key=key, receipt=mode), self.assertRaises(ValueError):
+                    package.verify_memory(files | {key:b'<extra/>'}, receipt=mode)
             key = 'Data/XML/ModConfig.xml'
             extra = files[key].replace(b'</ModConfigs>', b'<ModConfig/></ModConfigs>')
             with self.assertRaises(ValueError):

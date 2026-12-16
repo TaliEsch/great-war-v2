@@ -20,7 +20,7 @@
 - Check lost and malformed inputs before child creation as well as during a run. No unconditional test skips.
 - `SupplyTest` checks the single purchase constant, registrations, collisions, text width and both pinned fields.
 - Receipt tests reject mismatched dialog mode, captions and manager label. Reject XML overrides and extra constants.
-- Both observer modes reject extra XML. `RebuildTest` follows the offline region → state →
+- Both observer modes reject injected supply-order and regional XML. `RebuildTest` follows the offline region → state →
   avatar generator → basic price and tooltip links, not engine behaviour.
 - Observer packaging reads committed inputs from HEAD; use a tip containing the tested mod sources.
 
