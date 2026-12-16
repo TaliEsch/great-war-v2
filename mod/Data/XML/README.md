@@ -9,13 +9,16 @@
 - [Design and source audit](../../../docs/designs/front_memory.md). Never install the source tree.
 
 ## Invariants
-- The daily uses pinned skirmish kits, not these campaign files.
+- Daily 0.7 adds only `V2_Depot.xml` to the pinned skirmish kits via `package.depot_daily`.
+  Modify level I only: name and build time. Preserve price, cap, unlock and later levels.
 - Never register the rebuild fragment in an observer. No `Modify` in observer inputs.
 - Keep one private state, one additive basic price adjustment, and append only to the
   two leaf avatars' generator sets. Do not borrow the rain or holiday states.
 - The effect name must agree with Core's mechanic data. Never use a name from a save.
 
 ## Side effects
+- The delay targets new basic supply depots for both factions in all campaigns while loaded.
+  Use a fresh campaign only. The engine owns payment and completion. No Lua counterpart.
 - XML is inert outside the selected registrations. The observer adds a campaign card;
   its script and UI boundaries are described in the MapScripts and V2 contracts.
 - A future effect package would modify both avatars globally while loaded. Test actual

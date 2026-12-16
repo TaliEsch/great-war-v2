@@ -69,7 +69,7 @@ def minimap(stem, terrain, picture, sparse):
         raise ValueError('unreviewed terrain/minimap pair')
 
 
-def selector(mod, game, *, crossing=False, solo=False, wood=None, integration=False, sparse=None, pair=False):
+def selector(mod, game, *, crossing=False, solo=False, wood=None, integration=False, sparse=None, pair=False, depot=False):
     if not __debug__:
         raise RuntimeError('Assertions must be enabled')
     flag = {'V2_WAIST_00': (187, 421), 'V2_BOURLON_01': (186, 500)}
@@ -85,18 +85,28 @@ def selector(mod, game, *, crossing=False, solo=False, wood=None, integration=Fa
     meta = ET.parse(mod / 'TheGreatWar_Mod.xml').getroot()
     assert meta.tag == 'GreatWarMods' and len(meta) == 1
     role = 'ModInfo/ModTypeText'
-    assert meta.findtext(role) == ET.parse(sample / 'TheGreatWar_Mod.xml').findtext(role)
+    if depot:
+        assert pair and meta.findtext(role) == 'TEXT_MOD_MANAGER_MOD_TYPE_GENERAL'
+    else:
+        assert meta.findtext(role) == ET.parse(sample / 'TheGreatWar_Mod.xml').findtext(role)
     if integration:
         assert crossing and not solo and not wood
-    minor = '6' if pair else '5' if integration else ('4' if crossing or wood else '3')
+    minor = '7' if depot else '6' if pair else '5' if integration else ('4' if crossing or wood else '3')
     assert (meta.findtext('ModInfo/VersionHigh'), meta.findtext('ModInfo/VersionLow')) == ('0', minor)
     header, *rows = text(mod / 'Data/Text/V2.csv')
     sample_csv, = (sample / 'Data/Text').glob('*.csv')
     assert header == text(sample_csv)[0] and len(header) == 23
     assert all(len(r) == 23 and r[1:3] == ['', ''] and r[3].strip() and len(set(r[3:])) == 1 for r in rows)
+    if depot:
+        assert rows.pop() == ['TEXT_V2_DEPOT_1','',''] + ['V2 Supply Depot I (1 turn)']*20
     labels = {row[0]: row[3] for row in rows}
     assert len(rows) == len(labels) == len(set(labels.values())) == 2*count
     config = ET.parse(mod / 'Data/XML/ModConfig.xml').getroot()
+    if depot:
+        objects = config.find('ModConfig/AdditionalGameObjectXMLFiles')
+        assert objects is not None and len(objects)==1 and objects.findtext('Entry')=='V2_Depot.xml'
+        assert (mod / 'Data/XML/V2_Depot.xml').is_file()
+        config[0].remove(objects)
     assert config.tag == 'ModConfigs' and len(config) == len(config[0]) == len(config[0][0]) == 1
     assert config.findtext('ModConfig/AdditionalInstancesXMLFiles/Entry') == 'V2_Fields.xml'
     fields = ET.parse(mod / 'Data/XML/V2_Fields.xml').getroot()
