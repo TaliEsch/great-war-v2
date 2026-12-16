@@ -1,6 +1,6 @@
 # V2 feature ledger · 16 December 2026 · day 2
 
-**0 game-verified. Master 0.6 `v2-day2` built, tagged and file-installed privately; not launched.** Uninitialized prefix, activation unknown. [Build record](#16-dec-0757-utc--master-daily-06). [Binding rules](docs/SANITY.md) · [campaign hooks and ranking](docs/designs/campaign-v2.md). First target: load Belleau Waist, play into the battle and see a point change the objective count. The solo ZIP, editor views and Lua traces are **not** proof. **No launches:** private attempts stopped. Await Claude-reviewed `twwf-play`; offline Steam, Cloud off, guarded snapshot and restore mandatory. No direct owner access. Stop on Steam/auth errors. Calibration: **0 real battles**, balance unverified.
+**0 game-verified. Master 0.6 `v2-day2` built, tagged and file-installed privately; not launched.** Uninitialized prefix, activation unknown. [Build record](#16-dec-0757-utc--master-daily-06). [Binding rules](docs/SANITY.md) · [campaign hooks and ranking](docs/designs/campaign-v2.md). First target: load Belleau Waist, play into the battle and see a point change the objective count. The solo ZIP, editor views and Lua traces are **not** proof. **Launch pending:** private attempts stopped. 16 Dec REAL GAME NOW proposes `real-game-run`; binding operator limits still conflict (below). Offline Steam, Cloud off, protected staging and owner data isolation required. No direct owner access. Stop on Steam/auth errors. Calibration: **0 real battles**, balance unverified.
 
 | Feature | Idea / priority | Built | In-game verified | In today's build |
 |---|---|---|---|---|
@@ -21,7 +21,12 @@
 | Fort scenery | COULD, after campaign priorities and 22 Dec trial | Not started; prefer stock references | No | No |
 | Champagne AI | Deferred | No active change | No | No |
 
-**Trial 22 Dec 2026 evening · freeze 29 Dec evening · integration, play tests, fixes and guide 30–31 Dec · final 1 Jan 2027.** Keep all eight and the maps in scope. Both handoffs exclude unverified features. A skirmish does not verify a campaign feature. 16 Dec LAUNCH ROUTE supersedes private play plans. Do not use either route until the new operator is reviewed, released and reflected in the binding instructions. At risk: precise physical damage replay, permanent point control and the cross-battle state bridge. No full railway simulator or per-unit XP system forecast.
+**Trial 22 Dec 2026 evening · freeze 29 Dec evening · integration, play tests, fixes and guide 30–31 Dec · final 1 Jan 2027.** Keep all eight and the maps in scope. Both handoffs exclude unverified features. A skirmish does not verify a campaign feature. No private-copy retries or direct owner access. Use only an operator permitted by the current binding instructions. At risk: precise physical damage replay, permanent point control and the cross-battle state bridge. No full railway simulator or per-unit XP system forecast.
+
+## 16 Dec 08:36 UTC · PR #8 and live gate
+
+- `lead/front-memory` PR #8 `b7dfe5e`, separate observer ZIP `work/observer-lha7tbxv/V2-observer-b7dfe5ecf5a3.zip` (SHA-256 `6442d1a282b75a44eac8fcec8195ae0fd0c89449f2fb8a0ca89215e1f3d242af`). Offline stock script plus simulated callbacks. One destruction report, no second report, two new VMs with copied plain state, a duplicate, skipped advance, expiry, ownership and negative controls. No native serialization, region writes, deployment or activation. `work/pre-memory-b7dfe5e.log`: 19 tool folders / 421 files, 215 Python / 20,061 lines, 1,004 duplicates (5.00%), 12 Lua files and 16 unit tests. Recheck against consolidated master before integration. Daily payload unchanged. PR #7 merged `a00cb3d`; W33 notified.
+- REAL GAME NOW: owner requested Steam run via `../real-game-run`. Current AGENTS still forbids real install, compatdata and userdata; guard snapshots are not isolated profiles. Asked for binding operator update, protected staging and thermal reconciliation. No game start, no desktop input, no access to owner folders. First target stays tagged 0.6 Belleau under an authorized operator. Controller reaching a stock menu is not a V2 observation.
 
 ## 16 Dec 08:26 UTC · consolidation dependencies and persistence
 
