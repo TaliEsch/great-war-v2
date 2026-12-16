@@ -1,14 +1,27 @@
 -- Independent of the historical starts. Use coordinates checked on the editor pair.
-local base='V2_BELLICOURT_00'
+local base=assert(FIELD_STEM)
+local wood=base~='V2_BELLICOURT_00'
+local label=wood and base or 'Bellicourt'
 local pieces=assert(tonumber(CROSSING_COUNT))
 local stem=base..'_TMP_'
 local station,village,deck='CAPTURE_POINT_ALLIED_01_000','CAPTURE_POINT_GERMAN_01_000','CAPTURE_POINT_GERMAN_02_000'
 local west,east='PLAYER_COMMAND_TRENCH','GERMAN_COMMAND_TRNCH'
 local places={[station]={-280,8600},[village]={320,400},[deck]={0,-9220},[west]={-8620,-380},[east]={8180,420}}
+local second='CAPTURE_POINT_ALLIED_02_000'
+local total=wood and 6 or 5
+local claims={station,deck,village}
+local takeAllied={station,west}
+if wood then
+    local coords={}
+    for value in FIELD_COORDS:gmatch('[^,]+') do coords[#coords+1]=assert(tonumber(value)) end
+    assert(#coords==12)
+    for i,k in ipairs({west,east,station,second,village,deck}) do places[k]={coords[i*2-1],coords[i*2]} end
+    claims[4],takeAllied[3]=second,second
+end
 local function crossing(reply,fault,expected,collect,load)
     local t={base=base,period='',map=V2_SCRIPTS..base..'.lua',templates=CROSSING_TEMPLATES,imports='FAR_20x22_MAP_03'}
     function t.points(refs)
-        refs.CAPTURE_POINT_ALLIED_02_000=nil
+        if not wood then refs[second]=nil end
         for name,ref in pairs(refs) do ref.easting,ref.northing=unpack(places[name]) end
         if fault=='zero' then refs[east].northing=0 end
     end
@@ -16,7 +29,7 @@ local function crossing(reply,fault,expected,collect,load)
         if name==station then
             if fault=='absent' or fault=='late' and not t.ready then return nil end
             if fault=='changed' and t.ready then return {name=name,team=0} end
-        elseif name=='CAPTURE_POINT_ALLIED_02_000' and fault=='extra' then return {name=name,team=0} end
+        elseif name==(wood and 'CAPTURE_POINT_ALLIED_03_000' or second) and fault=='extra' then return {name=name,team=0} end
         return ref
     end
     function t.credit(api)
@@ -36,10 +49,10 @@ local function crossing(reply,fault,expected,collect,load)
             local m=g.MapData
             assert(m.InstanceName==base and m.MainTimerValue==900 and m.CurrentModeStringCheck=='SKIRMISH')
             local function counts(human)
-                assert(m.SideAInfo.CPoints.CPointsOwned==human and m.SideBInfo.CPoints.CPointsOwned==5-human)
-                assert(m.SideAInfo.CPoints.CPointsMax==5 and m.SideBInfo.CPoints.CPointsMax==5)
+                assert(m.SideAInfo.CPoints.CPointsOwned==human and m.SideBInfo.CPoints.CPointsOwned==total-human)
+                assert(m.SideAInfo.CPoints.CPointsMax==total and m.SideBInfo.CPoints.CPointsMax==total)
             end
-            counts(seat+1)
+            counts(wood and 3 or seat+1)
             for name in pairs(places) do assert(handlers[refs[name]]==g.VictoryCPCheck) end
             local ai=stem..(seat==1 and 'NORTH' or 'SOUTH')..'_000'
             assert(requests.LoadTrenchData=='TrenchTemplates.'..ai)
@@ -69,16 +82,16 @@ local function crossing(reply,fault,expected,collect,load)
                 for _,p in pairs(refs) do if p.team==seat-1 then n=n+1 end end
                 counts(n)
             end
-            for _,name in ipairs({station,deck,village}) do
+            for _,name in ipairs(claims) do
                 event(name,'Attacking'); advance(1); assert(g.Is_Timer_Paused(m.MainTimer))
                 event(name,'Captured'); advance(1); assert(g.Is_Timer_Active(m.MainTimer))
-                event(name,'Captured'); advance(1); counts(seat+1)
+                event(name,'Captured'); advance(1); counts(wood and 3 or seat+1)
             end
             local winner=reply=='decline' and 3-seat or seat
             scores[winner]=400
             if reply=='refuse' then advance(g.Get_Timer_Remaining_Time(m.MainTimer))
             else
-                for _,name in ipairs(winner==1 and {village,deck,east} or {station,west}) do event(name,'Captured') end
+                for _,name in ipairs(winner==1 and {village,deck,east} or takeAllied) do event(name,'Captured') end
                 advance(0)
             end
             assert(#outcome==4 and outcome[3]=='win:'..(winner-1)..':2')
@@ -86,7 +99,7 @@ local function crossing(reply,fault,expected,collect,load)
     end
     if expected then
         function t.log(s)
-            if s:match('^Timer handler error:') and s:find('Bellicourt: '..expected,1,true) then
+            if s:match('^Timer handler error:') and s:find(label..': '..expected,1,true) then
                 assert(not t.stopped); t.stopped=true; return true
             end
         end
@@ -105,5 +118,5 @@ return function(fixture,source,load,seeds,collect)
         for fault,reason in pairs({zero='start',invalid='absent',absent='absent',duplicate='identity',
                 changed='changed',neutral='owner',owner='owner',extra='extra'}) do run('decline',fault,reason) end
     end
-    print('Bellicourt: 12 skirmish starts through settlement, 16 invalid setups stopped; pieces per bank: '..pieces)
+    print(label..': 12 skirmish starts through settlement, 16 invalid setups stopped; pieces per bank: '..pieces)
 end

@@ -1,0 +1,140 @@
+"""Ordinary north/south deployment. Original paid starts, never borrowed tables."""
+from math import dist
+from pathlib import Path
+import re
+
+import numpy as np
+from PIL import Image, ImageDraw
+
+from tools.bourlon2.terrain import layers, plan, TITLE as BOURLON
+from tools.woodland.terrain import D, W, H, pixel
+from tools.maps.fort_grid import BASE, PHASES, SRC, dimensions, endpoints
+
+WAIST = 'V2_WAIST_00'
+FACING = {
+    'S': {0: ('_03',90.022003173828), -1: ('_04',149.0110168457), 1: ('_02',30.945068359375)},
+    'N': {0: ('',269.97802734375), -1: ('_05',210.98901367188), 1: ('_01',329.05499267578)},
+}
+
+
+def reference():
+    root = SRC/'lua/lua/TrenchTemplates'
+    for side, direction in [('S','SOUTH'),('N','NORTH')]:
+        text = (root/f'FAR_20x25_MAP_01_TMP_{direction}_000_PLAYER.lua').read_text()
+        for suffix,angle in FACING[side].values():
+            assert re.search(r'\["Facing"\] = '+re.escape(str(angle))+r',\s*\["ObjectType"\] = "'+BASE+suffix+'"',text)
+    return dimensions()[BASE]
+
+
+def ground(stem):
+    if stem == BOURLON:
+        source = plan('saddles')
+        boxes = {k:v[1:] for k,v in source['regions'].items()}
+        commands = {k:v[-2:] for k,v in source['commands'].items()}
+        flags = {k:v[-2:] for k,v in source['claims'].items()}
+        exits = [v[-2:] for v in source['exits']]
+        trees,_,town = layers('saddles')
+        return boxes, commands, flags, exits, trees|town
+    assert stem == WAIST
+    boxes = {k:v['box'] for k,v in D['zones'].items()}
+    commands = {k:D['zones'][key]['command'] for k,key in [('S','south'),('N','north')]}
+    flags = D['layouts']['waist']
+    exits = [v[-1] for v in D['exits']]
+    mask = Image.new('L',(W,H))
+    draw = ImageDraw.Draw(mask)
+    for path in D['woods'].values():
+        draw.polygon([pixel(*p) for p in path],fill=1)
+    for key in ('Lucy-le-Bocage','Belleau fringe','Bouresches'):
+        x,y=D['landmarks'][key]
+        draw.rectangle((pixel(x-690,y+690),pixel(x+690,y-690)),fill=1)
+    return boxes,commands,flags,exits,np.asarray(mask,bool)
+
+
+def pair(size,side,run):
+    x,y,k = run
+    assert k in (-1,1)
+    tip = x+960*k,y
+    bend = x+1440*k,y+(-800 if side=='S' else 800)
+    for turn,centre in ((0,(x,y)),(k,bend)):
+        suffix,angle = FACING[side][turn]
+        assert (centre[0]%960,centre[1]%1600) in PHASES
+        a,b = endpoints(centre,angle,size,'grid')
+        assert tip in (a,b)
+        other = b if a==tip else a
+        samples = [(tip[0]+(other[0]-tip[0])*i//16,tip[1]+(other[1]-tip[1])*i//16) for i in range(17)]
+        yield BASE+suffix,angle,centre,samples
+
+
+def clear(ground_data,wing,p):
+    boxes,commands,flags,exits,obstacles = ground_data
+    x,y=p
+    l,b,r,t=boxes[wing]
+    if min(x-l,y-b,r-x,t-y,11400-abs(x),14500-abs(y)) < 360: return False
+    if any(dist(p,q)<2700 for q in commands.values()): return False
+    if any(dist(p,q)<1350 for q in flags.values()): return False
+    if any(dist(p,q)<1200 for q in exits): return False
+    col,row=pixel(x,y)
+    return not obstacles[row-8:row+9,col-8:col+9].any()
+
+
+def map_script(stem):
+    """Use the same local stock handoff with two Allied and two German claims."""
+    assert stem in (WAIST, BOURLON)
+    source = Path('tools/editor/V2_BELLICOURT_00.lua').read_text()
+    assert source.count("'ALLIED',1)") == 1 and source.count('V2_BELLICOURT_00') == 2
+    text = source.replace("'ALLIED',1)", "'ALLIED',2)")
+    return text.replace('V2_BELLICOURT_00',stem).replace('Bellicourt:',stem+':').encode('ascii')
+
+
+def positions(stem):
+    _,commands,flags,_,_ = ground(stem)
+    return {**commands,**flags}
+
+
+# (centre of the long front, bend to west -1 / east 1). The breaks
+# between two works are intentional: these are not sealed perimeter rings.
+RUNS = {
+    WAIST: {
+        'A': [(-8140,-2780,-1),(-4780,-6780,-1)],
+        'B': [(6740,-1980,1),(7220,-7580,-1)],
+        'X': [(-7180,2020,-1),(-5260,6820,-1)],
+        'Y': [(7220,2020,1),(5300,6820,1)],
+    },
+    BOURLON: {
+        'A': [(-8140,-2780,-1),(-4300,-5980,-1)],
+        'B': [(7700,-1980,1),(4340,-5980,1)],
+        'X': [(-8140,2020,-1),(-4300,5220,1)],
+        'Y': [(8180,2020,1),(4340,5220,1)],
+    },
+}
+
+
+def layout(stem, check=None):
+    size = reference()
+    ground_data = ground(stem)
+    occupied, centres = [], []
+    for side, direction, wings in [('S','SOUTH','AB'),('N','NORTH','XY')]:
+        lines = []
+        for wing in wings:
+            for run in RUNS[stem][wing]:
+                current = []
+                for kind,angle,centre,samples in pair(size,side,run):
+                    assert all(dist(centre,c)>1500 for c in centres), centre
+                    centres.append(centre)
+                    for p in samples:
+                        assert clear(ground_data,wing,p), (wing,p)
+                        assert all(dist(p,prior)>1000 for prior in occupied), (wing,p)
+                        if check is not None:
+                            check(wing,p)
+                    current.extend(samples)
+                    lines.append('    {ObjectType="%s", Position={X=%d, Y=%d}, Facing=%s},' %
+                                 (kind,*centre,angle))
+                occupied.extend(current)
+        assert len(lines)==8
+        data = ('return {\n'+'\n'.join(lines)+'\n}\n').encode('ascii')
+        for suffix in ('','_PLAYER'):
+            yield 'TrenchTemplates/'+stem+'_TMP_'+direction+'_000'+suffix+'.lua',data
+
+
+def scripts(stem, check=None):
+    return dict(layout(stem,check)) | {'MapScripts/'+stem+'.lua':map_script(stem)}

@@ -38,7 +38,7 @@ return function(source, load, sandbox, restricted)
         local pub=template and template:match('^TrenchTemplates%.(PUB_20x25_MAP_01_00_TMP_%u+_000)$')
         local localField=reply~=nil
         if localField then
-            assert(CROSSING_TEMPLATES and template=='TrenchTemplates.V2_BELLICOURT_00_TMP_'..(cpu==1 and 'SOUTH' or 'NORTH')..'_000')
+            assert(CROSSING_TEMPLATES and template=='TrenchTemplates.'..FIELD_STEM..'_TMP_'..(cpu==1 and 'SOUTH' or 'NORTH')..'_000')
             files[template]=true
         elseif pub then
             assert(pub=='PUB_20x25_MAP_01_00_TMP_'..(cpu==1 and 'SOUTH' or 'NORTH')..'_000')
@@ -145,7 +145,11 @@ return function(source, load, sandbox, restricted)
         if n==8 then
             assert(#all==8 and avg.x==100)
         else
-            if localField then
+            if localField and FIELD_COORDS then
+                local x,y=0,0
+                for _,r in pairs(refs) do x=x+r.easting; y=y+r.northing end
+                assert(n==6 and a==3 and #all==a and math.abs(avg.x-x/a)<1e-6 and math.abs(avg.y-y/a)<1e-6)
+            elseif localField then
                 assert(n==5 and a==cpu+1 and #all==a and avg.x==-400/a and avg.y==-180/a)
             else assert((n==4 or n==6) and #all==a and avg.x==200) end
             for i=1,a do assert(own[all[i].name]) end
@@ -204,7 +208,7 @@ return function(source, load, sandbox, restricted)
                 if case[1]==human and case[3].LoadTrenchData:find("20x22") then exercise(human,symmetrical(2),case[3],true); break end
             end
         end
-        assert(states==904+78*16+8*extra)
+        assert(states==904+78*16+(FIELD_COORDS and 16 or 8)*extra)
         print('Stock AI handoffs: 48 + 72 Belgian + 6 sample + 2 F1 + 2 dense; +',extra,'private; ownership queries:',states,'; missing profile controls: 2')
     end
     return collect,run

@@ -1,5 +1,5 @@
 -- Use the shipped AI purchase code; replace only the host queries/placement.
--- No validity claim: either all requests work, all fail, or the southern group fails.
+-- No validity claim: either all requests work, all fail, or one group fails (west for woods, south for canal).
 return function(host,source,load,provide,game,server,misc,cpu,reply)
     local mgr=provide('AI.PreBattleManager')
     function host.require(key)
@@ -13,7 +13,7 @@ return function(host,source,load,provide,game,server,misc,cpu,reply)
     function game.Get_Object_Type_Name(o) return assert(o.kind) end
     function game.Get_Object_Attribute_Value(o,attr)
         if o==1 or o==2 then return 0 end -- player company counts, as in discovery.lua
-        assert(attr=='TACTICALPRICE' and o.kind:match('^FIRING_TRENCH_BASIC_0[1245]$')); return 2
+        assert(attr=='TACTICALPRICE' and (o.kind=='FIRING_TRENCH_BASIC' or o.kind:match('^FIRING_TRENCH_BASIC_0[1-5]$'))); return 2
     end
     function game.Get_Player_Currency(id) assert(id==cpu); return cash end
     function server.Set_Player_Currency(id,value)
@@ -31,7 +31,8 @@ return function(host,source,load,provide,game,server,misc,cpu,reply)
         local a=assert(wanted[k])
         assert(id==cpu and pop and not persist and kind==a[1] and facing==a[2])
         wanted[k]=nil
-        if reply=='refuse' or reply=='decline' and y < -7000 then return nil,'fixture rejection' end
+        local group=(FIELD_COORDS and x<0) or (not FIELD_COORDS and y < -7000)
+        if reply=='refuse' or reply=='decline' and group then return nil,'fixture rejection' end
         local o={kind=kind,easting=x,northing=y,team=cpu-1}
         placed[k]=o; cash=cash-2; n=n+1
         return o,''
@@ -40,7 +41,7 @@ return function(host,source,load,provide,game,server,misc,cpu,reply)
     local function purchase(self,id,budget,layout)
         local size=tonumber(CROSSING_COUNT)
         assert(#layout==size and budget==400)
-        local survivors=assert(({[6]=4,[16]=10})[size])
+        local survivors=FIELD_COORDS and size/2 or assert(({[6]=4,[16]=10})[size])
         for _,r in ipairs(layout) do
             local k=key(r.Position.X,r.Position.Y)
             assert(not wanted[k]); wanted[k]={r.ObjectType,r.Facing}

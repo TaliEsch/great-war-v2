@@ -15,7 +15,9 @@ if not __debug__:
 parser = argparse.ArgumentParser(allow_abbrev=False)
 parser.add_argument('--d4', action='append', choices=('stock', 'data', 'candidate'))
 parser.add_argument('--mod-root', type=Path, default=Path('mod'), help='trusted V2 directory (executes Lua)')
-parser.add_argument('--crossing', action='store_true', help='private editor smoke root only')
+fields = parser.add_mutually_exclusive_group()
+fields.add_argument('--wood-plan', choices=['V2_WAIST_00','V2_BOURLON_01'], help='exercise unregistered deployment Lua only')
+fields.add_argument('--crossing', action='store_true', help='private editor smoke root only')
 args = parser.parse_args()
 modes = args.d4 or ['stock']
 if len(modes) != 1:
@@ -83,6 +85,12 @@ for name in instance_files:
                 continue
         assert script and (root / script).is_file(), script
 assert ('V2_BELLICOURT_00' in instances) == args.crossing
+if args.wood_plan:
+    assert args.wood_plan not in instances, 'not an editor export test'
+    sys.path.insert(0, str(Path.cwd()))
+    from tools.fields.deploy import positions, scripts
+    for path, data in scripts(args.wood_plan).items():
+        assert (root / 'lua' / path).read_bytes() == data
 assert (variant in instances) == (d4 != 'stock')
 
 
@@ -188,12 +196,22 @@ vm = c.c_void_p(lib.luaL_newstate())
 if not vm: raise MemoryError()
 try:
     lib.luaL_openlibs(vm)
-    if args.crossing:
+    if args.crossing or args.wood_plan:
+        lib.lua_pushstring(vm, (args.wood_plan or 'V2_BELLICOURT_00').encode('ascii'))
+        lib.lua_setfield(vm, -10002, b'FIELD_STEM')
         lib.lua_pushstring(vm, os.fsencode(root / 'lua/TrenchTemplates') + b'/')
         lib.lua_setfield(vm, -10002, b'CROSSING_TEMPLATES')
+    if args.crossing:
         label = texts['TEXT_V2_BELLICOURT_00_DESC']
         size = b'16' if '16 basic trenches:' in label else b'6'
         assert (size == b'6') == ('two basic trenches per route.' in label)
+    if args.wood_plan:
+        size = b'8'
+        xy = positions(args.wood_plan)
+        coords = ','.join(str(value) for k in 'SNABXY' for value in xy[k])
+        lib.lua_pushstring(vm, coords.encode('ascii'))
+        lib.lua_setfield(vm, -10002, b'FIELD_COORDS')
+    if args.crossing or args.wood_plan:
         lib.lua_pushstring(vm, size)
         lib.lua_setfield(vm, -10002, b'CROSSING_COUNT')
     lib.lua_pushstring(vm, os.fsencode(root / 'lua/MapScripts') + b'/')
