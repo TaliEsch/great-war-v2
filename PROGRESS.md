@@ -47,6 +47,10 @@
 
 **Daily integrated build · verified-only owner checkpoint 22 Dec evening unless cancelled · no freeze or fixed final deadline.** Keep all eight and maps in scope as backlog, not simultaneous designs. A skirmish does not verify a campaign feature. Play-tests run in play-test workers via `../real-game-run` (AGENTS, owner 16 Dec). At risk: precise physical damage replay, permanent point control and the cross-battle state bridge. No full railway simulator or per-unit XP system forecast.
 
+## 16 Dec 21:59 UTC · accelerated return admission
+
+- #70 `743608a`: checked resident vs transient Steam identity (including a shell wrapper), bounded shutdown and snapshot completion marker. `tools/check` on `f6756f0` vs `33176a3` (`work/return-gate.sm5XxgTS`): 13 folders, 252→257 files, 164→166 Python / 25,464→25,739 lines, zero duplicates in both full reports, 58 Lua, 197→211 shared + 155 legacy + 25 map + four smoke. No game credit.
+
 ## Roadmap · order, not deadlines
 
 [Owner budget](OWNER-DECISIONS.md#evening-16-dec-2026--quality-and-time-budget): **at least through mid-January 2027**, then continue until the owner is completely satisfied. Use extra time for repeat play, both factions, balance and regressions. The two active slots and the original 48-hour clocks above remain binding. Each numbered item is a priority, **not** a multi-mechanic slot. After an independent verification or a documented cut, admit only the next small, testable piece.
