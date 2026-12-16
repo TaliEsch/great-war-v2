@@ -28,6 +28,11 @@
 
 **Trial 22 Dec 2026 evening · freeze 29 Dec evening · integration, play tests, fixes and guide 30–31 Dec · final 1 Jan 2027.** Keep all eight and the maps in scope. Both handoffs exclude unverified features. A skirmish does not verify a campaign feature. Play-tests run in play-test workers via `../real-game-run` (AGENTS, owner 16 Dec). At risk: precise physical damage replay, permanent point control and the cross-battle state bridge. No full railway simulator or per-unit XP system forecast.
 
+## 16 Dec 14:12 UTC · one diagnostic build cleared
+
+- Claude confirmed P6 cleanup and authorized a single [P2](workers/P2.md) run of the **receipt build**, not a daily. Verified master ancestry and SHA-256 `f358fed12b763ef02f0f383e7215885df0070c5b557c1742a84eace3ba2f4f02` of `V2-receipt-d3a733479fba.zip`. No permission for repeats, manual saves or a regional effect. No promotion from clearance.
+- Two independent Stage 5 reviews started in the W30 checkout. Verdicts pending; no objective enabled.
+
 ## 16 Dec 13:24 UTC · hold prototype merged, not enabled
 
 - #28 `da722e0` exact APPROVE and CI; both prior lows closed, squash `0d8a779`. Independent Stage 5 design review still separate. Frozen proposal and W30 checkout retained. No daily changes or game result.
