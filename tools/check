@@ -1,5 +1,5 @@
 #!/bin/bash
-# Pre-merge gate. Offline locally; GitHub Actions installs the Hypothesis pin. Run under the heavy scheduler. No game or Steam access.
+# Pre-merge gate. Offline locally; GitHub Actions provisions the pinned check environment. Run under the heavy scheduler. No game or Steam access.
 set -euo pipefail
 cd "$(dirname "$(realpath "$0")")/.."
 umask 077
@@ -25,9 +25,24 @@ out=$(mktemp -d "$PWD/work/check-report.XXXXXXXX")
 export XDG_CACHE_HOME="$out/cache"
 export HYPOTHESIS_STORAGE_DIRECTORY="$out/hypothesis"
 if [[ -n $(git ls-files -u) ]]; then echo 'Unresolved merge' >&2; exit 2; fi
+export TWWF_CHECK_ENV="$v" PATH="$v/bin:$PATH"
+# The workflow supplies a short-lived environment. Never install into a developer's venv.
 if [[ ${GITHUB_ACTIONS:-} == true ]]; then
+    [[ -n ${RUNNER_TEMP:-} && $v == "$RUNNER_TEMP/checks" && -O $v && ! -L $v &&
+       $(realpath -e -- "$v") == "$v" && -f $v/pyvenv.cfg ]] || {
+        echo 'Expected the private Actions checks venv' >&2; exit 2;
+    }
+    chmod 700 "$v"
     "$v/bin/python3" -m pip install hypothesis==6.151.9
+    "$v/bin/python3" -m pip install --only-binary=:all: --require-hashes -r tools/lint/ruff.txt
+    tools/lint/install-lua "$v"
+    data=(--project-only)
+else
+    data=()
 fi
+# pr-open formats before submission; CI checks the submitted tree without editing it.
+tools/lint/quality check
+"$v/bin/python3" -B -m tools.twwf.game_data "${data[@]}"
 "$v/bin/python3" -B -m tools.twwf.ledger --check
 # Use git paths only: no proprietary work, hidden clones, ignored artifacts or venvs.
 git diff --quiet --diff-filter=D -- tools maps mod || { echo 'Stage deleted inputs before checking.' >&2; exit 2; }

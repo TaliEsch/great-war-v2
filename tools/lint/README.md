@@ -2,13 +2,14 @@
 
 ## Interface
 - `tools/check` owns the gate; CI uses it for every PR. Run from the repository root.
-- `install-lua DIR` provisions pinned Linux executables below a private check environment.
+- `install-lua DIR` and `install-clones DIR` provision pinned Linux executables under the same
+  owned mode-0700 venv (absolute path). Install once, before running offline checks.
 - `check-lua` runs luacheck and selene. `check-types` runs LuaLS on project sources only.
 - Install Ruff with `uv pip install --python "$TWWF_CHECK_ENV/bin/python" --require-hashes -r tools/lint/ruff.txt`.
 - `tools/lint/quality format|check|ruff` applies formatting, verifies it, or checks all tracked Python.
   Ruff also checks public class, method and function docstrings in `tools/twwf`; only this pass
   excludes private helpers and the tests and harnesses directories.
-- `pr-open` runs `preflight BRANCH` from master once formatting is enforced in master’s `tools/check`.
+- `pr-open` runs `preflight BRANCH` from master. The gate rejects unformatted branches.
   It needs the named branch checked out and tracked files clean. No commit for an unchanged tree.
 - `TWWF_CHECK_ENV` resolves from the caller before changing directories; default: main checkout `work/checks`.
   Ruff-only mode needs no Lua tools. Refuse unresolved merges or tracked symlinks.
@@ -26,6 +27,7 @@
 - Setup downloads pinned dependencies outside version control, never game files.
 - Keep private caches, temporary inputs and reports out of source control.
 - PR preparation may create a single `style: format` commit on the named author branch only.
-- No network during checks, game launches, editor launches or profile access.
+- Local checks stay offline. CI provisions pinned tools only in its temporary venv.
+- No game, editor, profile or Steam access. Only local XML/API checks read the private reference copy.
 - Static vulture/jscpd checks run with the gate; mutation testing is a separate report-only user timer.
 - Nightly reports queue; pause mutation for game/editor activity or ≥85°C. Only active time counts.
