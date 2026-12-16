@@ -1,0 +1,61 @@
+tall
+wait 17
+click 22 37
+wait 1
+dialog 83 83 Open
+wait 2
+expect open Open
+type V2_BELLICOURT_00.ted
+key Return
+wait 16
+expect terrain V2_BELLICOURT_00.ted - <no server object file>
+click 22 37
+wait 1
+dialog 111 156 Open
+wait 2
+expect object Open
+type V2_BELLICOURT_00_ALLIED_CTRL.sob
+key Return
+wait 12
+expect shared V2_BELLICOURT_00.ted - V2_BELLICOURT_00_ALLIED_CTRL.sob
+move 1067 830
+key ctrl+d
+wait 2
+wheel 60 5
+wait 5
+snap off
+click 85 37
+wait 1
+click 305 127
+wait 1
+snap before
+click 426 408
+wait 3
+move 1067 830
+wait 2
+snap on
+click 85 37
+wait 1
+click 305 127
+wait 1
+snap after
+key Escape Escape
+move 740 842
+wheel 4 4
+wait 3
+snap mid
+wheel 5 4
+wait 3
+snap near
+wheel 6 4
+wait 4
+snap detail
+click 85 37
+wait 1
+click 305 127
+wait 1
+click 426 408
+move 740 842
+wait 4
+snap detailoff
+end
