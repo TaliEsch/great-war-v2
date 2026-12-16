@@ -90,6 +90,8 @@ Keep tests beside the shared package under `tools/twwf/tests/`. `tools/lua/` con
 
 Only a dispatched play-test worker runs `../real-game-run --mod <tagged-daily.zip>` following [AGENTS](AGENTS.md) and the [worker rules](workers/README.md). The runner owns staging, locks, profile protection and cleanup. No manual installation, profile access or Steam changes. `twwf-play` is parked. Keep frames outside git; the lead independently checks them. Separate diagnostic kits need explicit clearance. The [ledger](PROGRESS.md) records launches and outcomes, not just ZIP generation.
 
+**Focus boundary.** `game-shot` is observational: [P workers](workers/README.md) may inspect full-desktop frames and retain diagnostic ones privately. A sampled window class is context, never authority for input. Only the foreground game accepts a click or key after a fresh visual check. Outside-game focus recovery belongs solely to Claude's runner helper once announced; no window management in V2, route code or worker scripts. Require fresh confirmation after recovery. No recovery on a safety stop.
+
 ## Migration and review
 
 W33 consolidated the editor tools. Keep superseded workflows retired. Preserve tested CLI behaviour through thin delegates only where needed. Migrate remaining active tooling by responsibility; never rename a fork and count that as consolidation. A new map means a data file and an existing command. New feature briefs name reused and extended modules, data paths and regression checks. Helpers require short docstrings. No new top-level tool directory without adding its role here first.

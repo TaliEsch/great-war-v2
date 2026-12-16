@@ -1,5 +1,11 @@
 # V2 · parallel contracts · 15 December 2026
-**16 Dec play-test override:** The game prohibitions below apply to W workers. Only a dispatched **P** worker runs `../real-game-run --mod` under [AGENTS](../AGENTS.md); no manual profile, save or Steam access. Retain evidence in `../play-evidence/<run>/` outside git. If the image viewer cannot access that directory, use one temporary 1280×720 preview at a time in a physical 0700 directory inside your own worktree (umask 077, local ignore via `.gitignore` inside that temporary directory, never the `work` symlink). Remove each preview after viewing and remove the directory on exit. No sharing personal frames. Check game focus and target on a fresh shot before each input. Stop and notify lead on any conflict.
+**16 Dec play-test override:** The game prohibitions below apply to W workers. Only a dispatched **P** worker runs `../real-game-run --mod` under [AGENTS](../AGENTS.md); no manual profile, save or Steam access. Retain evidence in `../play-evidence/<run>/` outside git. If the image viewer cannot access that directory, use one temporary 1280×720 preview at a time in a physical 0700 directory inside your own worktree (umask 077, local ignore via `.gitignore` inside that temporary directory, never the `work` symlink). Remove each preview after viewing and remove the directory on exit. No sharing personal frames.
+
+**Owner, 16 Dec evening · P-worker focus protocol.** Supersedes older game-only frame and blind-discard instructions. W workers have no desktop permission.
+
+1. Inspect the full `game-shot`, even when it shows the desktop. Identify what obscures the game (e.g. Activities overview, dialog, another window, partial startup). Keep explanatory frames in the private run folder. Report the obstacle, UTC and frame stem, not unrelated screen content. Never commit or publish frames.
+2. Suspend input on any uncertainty. **No click or key unless the actual game is in front** and a fresh shot shows the intended game target. A background game, overview thumbnail, conflicting marker or overlay is not clearance. Never click through, press a desktop shortcut, dismiss a system dialog or switch windows. Owner activity, Steam/auth, thermal or other safety stops: stop and notify lead, no recovery attempt.
+3. Outside-game recovery is **only** through Claude's runner bring-to-front helper once announced, following its documented limits. Until available, or if recovery fails, stop and notify lead. Never guess a command or improvise a replacement. Reinspect a fresh game-shot after recovery and before every single input. No relaunch.
 
 **P workers after P8:** Keep `real-game-run` output as private `runner.log` in the run folder. [Compare UTC client starts, exits and focus transitions](../docs/tests/startup.md#next-run--phase-evidence) against capture and input times. No routine key on a startup warning. The markers do not replace a fresh game-shot. Do not run or edit the Claude-maintained `game-markers` helper.
 
@@ -35,7 +41,7 @@ For **future editor packages** only, avoid duplicating the ~13 GB installation. 
 
 ## W22–23 · closed, no live-run allocation
 
-The private-client route is retired. No worker is authorized to start the game, use the desktop, inspect personal data or invoke the real-game operator. W22 and W23 supplied observation criteria only. See the [lead acceptance sequence](../docs/tests/lead.md#16-december--06-daily-acceptance-plan-not-observation); provide independent review only from specifically shared, redacted evidence. Keep editor work on assigned private inputs under the editor lock.
+The private-client route is retired. No W worker is authorized to start the game, use the desktop, inspect personal data or invoke the real-game operator. Dispatched P workers follow the override at the top. W22 and W23 supplied observation criteria only. See the [lead acceptance sequence](../docs/tests/lead.md#16-december--06-daily-acceptance-plan-not-observation); provide independent review only from specifically shared, redacted evidence. Keep editor work on assigned private inputs under the editor lock.
 
 ## W24–W32 · campaign priority, including its battles · 16 Dec
 

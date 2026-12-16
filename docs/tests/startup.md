@@ -58,3 +58,10 @@ Lead compared the private `../play-evidence/P10/{phase,runner}.log` records. Cli
 This is a discrepancy, **not** proof of continuous focus, a particular cause or a missed OS transition. A fresh inspected frame overrides the marker. P10 correctly stopped input on conflict. Claude confirmed the marker samples every two seconds, so the discrepancy could reflect a shorter interruption or a misread frame. The frame was discarded; cause unknown.
 
 **P11 clarification (Claude 18:44):** after cleanup and desktop clearance, [the return test](../../workers/P11.md) may check one fresh game-shot if focus appears to change. Suspend input first. Only if the actual game is clearly in front with a safe inert area may a single game-click there restore keyboard focus. Recheck before continuing. A desktop overview, background window or unclear target is not eligible. Owner activity or a safety stop always takes precedence.
+
+
+## P11 · Activities overview confirmed
+
+At 18:44:20 UTC the runner logged client start and `game in front: no`. The worker reported overview-only views at 18:44:36 and 18:44:57 and sent no input. Claude independently observed GNOME Activities with the game's main menu (822194) in a thumbnail. This is consistent with the marker. What opened Activities is unknown; it does not establish the cause of P10. No campaign measurement. Do not resume P11.
+
+For subsequent runs use the [current focus protocol](../../workers/README.md), not the earlier P10/P11 discard practice. Study the full frame, retain explanatory evidence privately, and send no input outside the game. Recovery only through Claude's approved runner helper once announced.
