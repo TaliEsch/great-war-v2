@@ -226,6 +226,9 @@ local function fixture(source,load,field,seat,alliedNorth,seed,control,omit,repl
         end
     }
     if start and start.credit then start.credit(api,seat,reply) end
+    if start and start.wrapped then
+        assert(loadfile('tools/lua/field_refs.lua'))()(host,modules,provide,api,refs,start)
+    end
     local public={}
     for key,fn in pairs(api) do public[#public+1]=key; host[key]=fn end
     api[1]=public

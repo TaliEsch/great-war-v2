@@ -98,7 +98,7 @@ local function crossing(reply,fault,expected,collect,load)
                 local r=refs[name]
                 local team=1-r.team
                 if kind=='Captured' then r.team=team end
-                handlers[r]({Object=r,OwningTeamID=r.team,TeamID=team,CaptureEventType=kind})
+                handlers[r]({Object=t.eventObject and t.eventObject(r) or r,OwningTeamID=r.team,TeamID=team,CaptureEventType=kind})
                 local n=0
                 for _,p in pairs(refs) do if p.team==t.team[seat] then n=n+1 end end
                 counts(n)
@@ -202,6 +202,15 @@ return function(fixture,source,load,seeds,collect)
             swapped.team={1,0,2}
             fixture(source,load,base,seat,false,seeds[1],true,nil,reply,swapped)
         end
+        local function wrapped(fault,expected)
+            local t=crossing('accept',fault,expected,function() end,load)
+            t.wrapped,t.badName=true,fault=='badName'
+            fixture(source,load,base,seat,false,seeds[1],true,nil,'accept',t)
+        end
+        wrapped(); wrapped('late')
+        for fault,reason in pairs({invalid='absent',neutral='owner',changed='changed',badName='identity'}) do
+            wrapped(fault,reason)
+        end
         for _,mode in ipairs({'native','exchange','silent','old'}) do
             local t=crossing('decline',nil,nil,collect,load)
             t.award=mode
@@ -210,5 +219,5 @@ return function(fixture,source,load,seeds,collect)
         for fault,reason in pairs({zero='start',invalid='absent',absent='absent',duplicate='identity',
                 changed='changed',neutral='owner',owner='owner',extra='extra'}) do run('decline',fault,reason) end
     end
-    print(label..': 18 skirmish starts through settlement, 16 invalid setups stopped; 8 surrender probes; 64 lobby cases; pieces per bank: '..pieces)
+    print(label..': 18 skirmish starts through settlement, 16 invalid setups stopped; 8 surrender probes; 64 lobby cases; 4 wrapped starts + 8 invalid; pieces per bank: '..pieces)
 end

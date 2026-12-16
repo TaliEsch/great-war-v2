@@ -306,3 +306,7 @@ Owner trial target 21 December evening; deadline 22 December 2026. **Game-verifi
 ### 04:46 GMT · swapped teams in both Lua environments
 
 * [Bellicourt deployment and targeting](docs/tests/wood-deployment.md#16-december-0446--player-ids-are-not-team-numbers) passed the reversed team-number check on the two paid layouts. The player/team distinction now follows each map into its AI harness. No new gameplay or launch. Proposed wood openings use the same check; still require final editor receipts.
+
+### 04:52 GMT · fresh archive check
+
+* [Both private archives re-extracted and verified](docs/tests/wood-deployment.md#16-december-0452--repeated-names-and-references). Shipped Lua correctly reused references across repeated claim and HQ lookups in the harness. Incorrect names, owner or identity stopped deployment. No game result or payload change. Next: final wood field receipts and first ordinary deployment on any eligible completion.
