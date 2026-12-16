@@ -3,8 +3,8 @@
 - 12:32 · single offline `real-game-run --mod <zip> 18`; private `../play-evidence/P5/` (PNG stems below, `-full` originals; `runner.log`).
 - 12:32:47–12:35:05 · F01a–e startup through main menu. F01f–h (12:35:23–12:36:01) Mod Manager: only The Great War V2 (General, Supply orders, 0.8) selected for activation.
 - 12:36:14 accepted restart; F01i 12:36:42 intro movie resumed without input.
-- 12:38:48–12:39:12 · F01j–l BUILD 822794; F01k only The Great War V2 0.8 yellow Loaded, then Campaign.
-- 12:39:30–12:41:48 · F02a–g new Allied Nations, May 1916, Soldier (changed from Trainee); F02e starting Gold 6,000, F02g Strategic Frontline.
+- 12:38:48–12:39:12 · F01j–l BUILD 822194 (F01l-full, lower left); F01k only The Great War V2 0.8 yellow Loaded, then Campaign.
+- 12:39:30–12:41:48 · F02a–g new Allied Nations, May 1916. F02c–d initially Trainee (1914 then 1916); F02e selected Soldier, starting Gold 6,000, F02g Strategic Frontline.
 - 12:42:03–12:44:52 · F03a–h intro → May 1916 map. F03f/h: 6,000 Gold / 2,000 global Supply. F03g research grant; no conversion objective listed in F03h.
 - 12:45:04 · F04a stopped: Global Purchases coins → crates 1,000; pre-click yield/count unknown. Lead reviewed F04a and authorized one order on identical fresh view; F04b 12:46:08 unchanged.
 - 12:46:26 · clicked once. F05a 12:46:28 **after click**: 400 National Supply (5), price 1,000, five conversions per turn; balances still 6,000 / 2,000.
