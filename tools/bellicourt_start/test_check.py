@@ -12,7 +12,11 @@ from tools.twwf.tests import registered
 from . import check as c
 
 CP, ALLY = c.SEATS
-GAME = Path(os.environ.get("TWWF_SKIRMISH_SAMPLE", Path(__file__).resolve().parents[2] / "work/game"))
+# Workers share only the work root; keep descendant and explicit paths subject to no-follow checks.
+if "TWWF_SKIRMISH_SAMPLE" in os.environ:
+    GAME = Path(os.environ["TWWF_SKIRMISH_SAMPLE"])
+else:
+    GAME = (Path(__file__).resolve().parents[2] / "work").resolve() / "game"
 INSTANCES = GAME / "ModTools/src/xml/Instances.xml"
 OBJECTS = GAME / "SampleMods/HistoricVimyRidge/Data/Art/Maps/ServerObjects"
 
