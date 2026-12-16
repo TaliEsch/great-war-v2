@@ -66,7 +66,10 @@ function core.dispatch(runtime,root,event)
     local advance = event.kind=='round'
     if advance then
         if not runtime.util.integer(event.round,root.round+1,runtime.config.max_round) then return end
-    elseif event.round~=root.round then return end
+    elseif event.round~=root.round then
+        if event.kind=='ownership' then runtime.core.ownership_gap(runtime,root) end
+        return
+    end
     local used, previous = {candidates=0}, root.round
     if advance then
         root.round = event.round

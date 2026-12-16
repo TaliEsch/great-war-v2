@@ -334,6 +334,15 @@ do
     advance()
     assert(#calls==0 and not next(e.V2_State.active))
 end
+do
+    local e,send,tick=vm{receipt=true}
+    local rt,root=e.V2_Runtime,e.V2_State
+    send('destroyed',report(a,c,2))
+    rt.core.dispatch(rt,root,{kind='ownership',round=5,region=c})
+    assert(root.round==4 and root.slots.front_memory.disabled)
+    tick()
+    assert(not root.receipt_attempted)
+end
 -- A native ownership report can arrive while the getter has changed but the
 -- ordered round callback has not. Never let an older candidate slip through.
 for _,case in ipairs({'ahead','behind','throw','invalid','missing','bad_id','no_data'}) do
@@ -349,6 +358,10 @@ for _,case in ipairs({'ahead','behind','throw','invalid','missing','bad_id','no_
     end
     send('destroyed',report(a,c,2))
     e.PGGame.Get_Campaign_Game_Round=read
+    if case=='throw' or case=='invalid' or case=='missing' then
+        send('destroyed',report(a,c,2))
+        assert(log[#log]=='V2 memory ignored destroyed r=-' and not e.V2_State.slots.front_memory.disabled)
+    end
     local change={RegionID=case=='bad_id' and -1 or 32}
     if case=='no_data' then change=nil end
     local n=#log

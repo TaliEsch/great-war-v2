@@ -20,7 +20,7 @@
   subscriptions are required on a new game; registration failure disables the observer.
 - Only new games register signals. Schema 3 rejects older roots.
 - Invalid, unreadable or out-of-round ownership signals disable ownership subscribers for
-  this campaign. Other slots and active cleanup survive. No invented round or owner.
+  this campaign. Core also rejects off-round ownership on direct dispatch. Cleanup survives.
 - Dispatch is ordered; a reducer exception disables its slot. An invalid load disables V2.
 - Core routes by intent kind. Only `region` is supported, on contiguous round advances.
 - Cleanup precedes new requests. A write-enabled store requires a function adapter.
