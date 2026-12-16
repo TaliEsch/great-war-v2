@@ -39,6 +39,10 @@
 
 **Daily integrated build · verified-only owner checkpoint 22 Dec evening unless cancelled · no freeze or fixed final deadline.** Keep all eight and maps in scope as backlog, not simultaneous designs. A skirmish does not verify a campaign feature. Play-tests run in play-test workers via `../real-game-run` (AGENTS, owner 16 Dec). At risk: precise physical damage replay, permanent point control and the cross-battle state bridge. No full railway simulator or per-unit XP system forecast.
 
+## 16 Dec 16:11 UTC · P9 manual route
+
+- Lead verified [K04l–n](docs/designs/campaign-fronts.md#p9--pending-attack-confirmed-on-the-receipt-build): region-label selection opened **Verdun » Thionville** after terrain arrows did not. P9 reported pressing Engage Battle at 16:11:02 UTC. This is the separate receipt build, not a daily. No persistence promotion from a route or a click.
+
 ## 16 Dec 15:56 UTC · named manual engagement
 
 - Claude directed one new P-worker test. [P9](workers/P9.md) verifies the target by left-selection before ordering from Verdun, then requires **Verdun » Thionville** and **Engage Battle** in the pending panel. P8 J04d showed the wrong name (Metz) but confirmed this control. Not a third empty-turn test. Same exact master receipt build, not a daily. No growth credit for UI alone. Use 12:46 UTC for the P5 clock, not the later ledger commit.

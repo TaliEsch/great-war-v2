@@ -1,4 +1,4 @@
-# Which battlefield is this? · 16 December · static audit, no live observations
+# Which battlefield is this? · 16 December · static audit and campaign evidence
 
 ## A matched pair for the first persistence check
 
@@ -24,3 +24,13 @@ The 0.6 ZIP has only `_ALLIED_CTRL` for each field. Its two `FillTrenchDataByIns
 The stock tutorial (`lua/lua/UI/AdvisorManager_UI_Data_Volume_5.lua:2446–2457,2512–2546,2572–2583`) links the selected origin to an enabled neighbouring target, then `UI_StrategicScene_PendingAttack` to the manual `Combat_Button`. Its particular tutorial branch disables manual play; it is not a campaign input binding. In the actual receipt campaign **P8 J04d** shows the translated command **Engage Battle** alongside Cancel and Auto-Resolve. The header reads *Verdun » Metz*, even though the map click appeared to be under Thionville's label. J04i had no such panel. Neither frame proves battle entry.
 
 [P9](../../workers/P9.md) uses the name in the region information panel to identify target terrain before ordering, then the pending header as the final route check. Separate the preview's estimated Supply cost and outcome from actual settlement. Establish tactical entry from loading and deployment, play from a moving clock and action, and return from the result and campaign map. Compare with [P8's empty advance](../tests/startup.md#p8-campaign-control--not-daily-evidence). Even a correctly named receipt on the next turn would show directional recall only, not terrain restoration, a successful reload or a working region effect.
+
+### P9 · pending attack confirmed on the receipt build
+
+Lead review of `../play-evidence/P9/`, not the daily. K04b/d2 showed **Units to Move** with the aircraft tile selected. Even after clearing unit selection, the terrain gesture in K04h–i left a green arrow without the pending panel. Do not interpret the arrow as confirmation. The successful route used **region labels**:
+
+1. K04l: the target panel names German Thionville, four stars.
+2. K04m: left-select the Verdun name. Check the French region panel, not an individual unit selection. It shows 600 and 900 in the two local fields.
+3. K04n: right-click the Thionville name. **Battlefield Deployment** identifies **Verdun » Thionville**, Allies attacking, Central Powers defending, 1,500 available Supply and attack cost 100. Choose **Engage Battle** on the matching panel. The Minor Victory estimate belongs to auto-resolution, not the manual result.
+
+This is one successful preview, not a claim that terrain clicks always fail. Use fresh labels and the full pending header rather than copied coordinates.
