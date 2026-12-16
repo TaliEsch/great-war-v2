@@ -17,6 +17,7 @@ from PIL import Image
 
 from cross_bundle import inventory, PRIVATE, TITLE, OUTPUT, digest, require
 from bundle import patch, screen
+from smoke_card import artwork
 from verify import ROOT, WORK
 from fort_grid import endpoints, dimensions, PHASES, BASE, SRC
 
@@ -116,7 +117,9 @@ def register(files, depth=False, solo=False):
     def meta(root):
         root.find('ModInfo/VersionLow').text = '4'
         fields = 'Bellicourt' if solo else 'Bellicourt, Belleau Wood and Cambrai'
-        root.find('ModInfo/Description').text = f'PRIVATE SMOKE ONLY. {fields}. English.'
+        pieces = 16 if depth else 6
+        root.find('ModInfo/Description').text = f'PRIVATE SMOKE ONLY. {fields}. Bellicourt layout: {pieces} pieces. English.'
+    files['TheGreatWar_Mod.jpg'] = artwork(depth, solo)
     edit('TheGreatWar_Mod.xml',meta)
     edit('Data/XML/V2_Fields.xml',card)
     key = 'Data/Text/V2.csv'
