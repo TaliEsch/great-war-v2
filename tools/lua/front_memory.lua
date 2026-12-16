@@ -57,6 +57,23 @@ local function check_extractor(signals,name,fields)
     local result=decode(slots)
     for _,field in ipairs(fields) do assert(result[field[1]]==field[3],name..'.'..field[1]) end
 end
+-- Exercise the private checker itself in public CI with original synthetic data.
+do
+    local fixture=[[LuaName="Pair", Extractor = function(slots)
+        local data_table={}
+        local read=pgm_cluavalue.Raw_Get_CValue_Int_Value
+        local get=pgmc_gamesignals.LuaAPI_Get_Signal_CValue
+        data_table.first=read(get(slots,0))
+        data_table.second=read(get(slots,1))
+        return data_table
+    end,]]
+    local pair={{'first','int',19},{'second','int',32}}
+    check_extractor(fixture,'Pair',pair)
+    local swapped=fixture:gsub('slots,([01])', {['0']='slots,1',['1']='slots,0'})
+    local wrong=fixture:gsub('Int_Value','Double_Value')
+    assert(not pcall(check_extractor,swapped,'Pair',pair))
+    assert(not pcall(check_extractor,wrong,'Pair',pair))
+end
 if source then
     local file=assert(io.open(source..'pglua/Utils/GameSignals.lua','rb'))
     local signals=file:read('*a')
