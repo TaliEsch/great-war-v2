@@ -3,7 +3,7 @@
 ## Interface
 - Read `../../../RUNNER-SAFETY.md` on the host and the [owner rules](../../OWNER-DECISIONS.md#evening-16-dec-2026--lead-owns-runner-and-testing).
 - `../real-game-run --mod <pinned ZIP> [fixture option] [minutes]` owns game.lock and both editor slots. `game-session` is internal.
-- `game-ready` requires current offline session markers, owner pause clear and a safe sample from pinned `thermal.py`. Only a dispatched P worker runs a cleared test. The lead coordinates; only the independent evaluator grades and promotes.
+- `game-ready` requires a resident Steam client (not its transient launch wrappers), current offline session markers, owner pause clear and a safe sample from pinned `thermal.py`. Only a dispatched P worker runs a cleared test. The lead coordinates; only the independent evaluator grades and promotes.
 - `game-shot <out.png>` observes the whole desktop. Use a fresh simple name in `play-evidence/<run>/` beside the invoked entry, e.g. `../game-shot ../play-evidence/P1/A.png`.
 - `game-key esc|enter|space` and `game-click X Y [left|right]` take one action. Use canonical decimal X=1..1279 and Y=1..719. Invalid input exits 2 before motion.
 - `game-front-check` and both inputs exit 1 on focus refusal (`BLOCKED`). An input command error exits 3: outcome unknown, stop and report, **no recovery**.

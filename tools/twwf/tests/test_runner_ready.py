@@ -87,15 +87,29 @@ class ReadyTest(unittest.TestCase):
             item.mkdir(parents=True)
             (item / "comm").write_text("steam\n")
             (item / "exe").symlink_to(self.root / "steamrt64/steam")
-            (item / "stat").write_text("0 " * 21 + str(pid * 100))
+            (item / "stat").write_text(f"{pid} (steam) " + "0 " * 19 + str(pid * 100))
             (item / "cmdline").write_bytes(b"steam\0")
         clients = GUARD["clients"]
         before = clients(self.root, proc)
         self.assertEqual(before, {(1, 100), (2, 200)})
         (proc / "2/cmdline").write_bytes(b"steam\0-applaunch\x002109370\0")
         self.assertEqual(clients(self.root, proc), {(1, 100)})
-        (proc / "1/stat").write_text("0 " * 21 + "101")
+        (proc / "1/stat").write_text("1 (renamed ) client) " + "0 " * 19 + "101")
         self.assertEqual(clients(self.root, proc), {(1, 101)})
+        exe = proc / "2/exe"
+        args = proc / "2/cmdline"
+        for target in [self.root / "ubuntu12_32/steam", Path("/usr/bin/bash"), Path("/usr/bin/dash")]:
+            exe.unlink()
+            exe.symlink_to(target)
+            args.write_bytes(b"/usr/games/steam\0-applaunch\x002109370\0")
+            self.assertEqual(clients(self.root, proc), {(1, 101)})
+            args.write_bytes(b"/usr/games/steam\0")
+            with self.assertRaises(ValueError):
+                clients(self.root, proc)
+        args.write_bytes(b"unknown\0-applaunch\x002109370\0")
+        with self.assertRaises(ValueError):
+            clients(self.root, proc)
+        args.write_bytes(b"/usr/games/steam\0-applaunch\x002109370\0")
         (proc / "1/comm").write_text("other")
         with self.assertRaises(ValueError):
             clients(self.root, proc)
