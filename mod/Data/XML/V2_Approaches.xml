@@ -20,7 +20,49 @@
         <entry>Faction1</entry><entry>Faction2</entry>
         <entry>Faction1_Strategic</entry><entry>Faction2_Strategic</entry>
       </AffectsFactionTypes>
-      <PlayerTacticalModifierStates><entry>TacticalMovementSpeedDecrease</entry></PlayerTacticalModifierStates>
+      <PlayerTacticalModifierStates><entry>V2_front_memory_Rebuilding</entry></PlayerTacticalModifierStates>
     </StrategicRegionEffectComponent>
   </ObjectTypeClass>
+
+  <!-- Bind to the two leaf avatars. Never replace either starting set. -->
+  <ObjectTypeClass Name="Discipline_Default" Modify="">
+    <EffectSystemComponent>
+      <StartingGeneratorSet append=""><Entry>V2_front_memory_RebuildCheck</Entry></StartingGeneratorSet>
+    </EffectSystemComponent>
+  </ObjectTypeClass>
+  <ObjectTypeClass Name="AI_Avatar" Modify="">
+    <EffectSystemComponent>
+      <StartingGeneratorSet append=""><Entry>V2_front_memory_RebuildCheck</Entry></StartingGeneratorSet>
+    </EffectSystemComponent>
+  </ObjectTypeClass>
+
+  <EffectGeneratorTypeClass Name="V2_front_memory_RebuildCheck">
+    <ActivationTrackingUndoDirective>OnDeactivateAdditive</ActivationTrackingUndoDirective>
+    <StartsActive>True</StartsActive>
+    <GeneratorEntryTypes>
+      <Entry Name="Rebuild" type="EffectGeneratorEntryTypeClass">
+        <EffectName>V2_front_memory_BasicCost</EffectName>
+        <TargetGatheringMask>Source</TargetGatheringMask>
+        <DurationFormula>-1</DurationFormula>
+        <ObjectStateChecks>
+          <Entry>
+            <IncludedStates><Entry>V2_front_memory_Rebuilding</Entry></IncludedStates>
+            <CheckStateType>SourcePlayer</CheckStateType>
+          </Entry>
+        </ObjectStateChecks>
+      </Entry>
+    </GeneratorEntryTypes>
+  </EffectGeneratorTypeClass>
+
+  <EffectTypeClass Name="V2_front_memory_BasicCost">
+    <Class>AlwaysEffectClass</Class>
+    <ShouldClientBeAware>True</ShouldClientBeAware>
+    <ComponentTypes>
+      <Entry network="server" type="ModifyPlayerObjectPriceEffectComponentTypeClass">
+        <ObjectTypes><entry>Firing_Trench_Basic</entry></ObjectTypes>
+        <IsAdditive>True</IsAdditive>
+        <ModifierValue>1</ModifierValue>
+      </Entry>
+    </ComponentTypes>
+  </EffectTypeClass>
 </ObjectTypeList>

@@ -141,14 +141,74 @@ class ObserverTest(unittest.TestCase):
         files = package.memory_observer('HEAD', b'fixture')
         package.verify_memory(files)
         self.assertNotIn(FIELDS,files)
-        self.assertEqual(len(files),16)
+        self.assertEqual(len(files),15)
         self.assertIn(b'enabled=true, effects=false', files[package.LUA+'V2/Config.lua'])
         with self.assertRaises(ValueError):
             package.verify_memory(files | {package.LUA+'V2/Writer.lua':b'return PGServer'})
         for name,token in [(package.LUA+'V2/Config.lua', b'effects=false'),
                            ('Data/XML/V2_Campaigns.xml', b'append=""'),
-                           ('Data/XML/V2_Approaches.xml', b'TacticalMovementSpeedDecrease'),
                            ('Data/XML/V2_Memory.xml', b'V2_Campaign.lua'),
                            ('Data/XML/ModConfig.xml', b'V2_Memory.xml')]:
             with self.assertRaises(ValueError):
                 package.verify_memory(files | {name:files[name].replace(token,b'')})
+
+    def test_no_cost_inputs_in_either_observer(self):
+        for mode in (False, True):
+            files = package.memory_observer('HEAD', b'fixture', receipt=mode)
+            self.assertTrue(package.REBUILD_TEXT.keys().isdisjoint(row[0] for row in rows(files)))
+            for name in package.REBUILD_XML.values():
+                with self.assertRaises(ValueError):
+                    package.verify_memory(files | {'Data/XML/'+name:b'<extra/>'}, receipt=mode)
+            key = 'Data/XML/ModConfig.xml'
+            extra = files[key].replace(b'</ModConfigs>', b'<ModConfig/></ModConfigs>')
+            with self.assertRaises(ValueError):
+                package.verify_memory(files | {key:extra}, receipt=mode)
+
+
+class RebuildTest(unittest.TestCase):
+    def test_one_state_and_one_basic_price(self):
+        xml = package.rebuild_fragment('HEAD')
+        state,objects,constants = (xml[k] for k in ('ObjectState','GameObject','GameConstants'))
+        self.assertEqual((state.tag,len(state),state[0].tag),('ObjectStates',1,'ObjectStateTypeClass'))
+        token = state[0].get('Name')
+        self.assertEqual(token,'V2_front_memory_Rebuilding')
+        self.assertEqual(state[0].findtext('IsRefCounted'),'false')
+        self.assertEqual(objects.tag,'ObjectTypeList')
+        region,human,ai,generator,effect = objects
+        self.assertEqual(region.get('Classification'),'StrategicRegionEffect')
+        data = package.LUA+'V2/Mechanics/front_memoryData.lua'
+        self.assertIn("effect='"+region.get('Name')+"'",package.snapshot('HEAD',['mod/'+data])['mod/'+data].decode())
+        scope = region.find('StrategicRegionEffectComponent')
+        self.assertEqual(scope.findtext('IsPermanentEffect'),'false')
+        self.assertEqual(scope.findtext('IsEventEffect'),'false')
+        for key in ('AffectsFactions','AffectsFactionTypes'):
+            self.assertCountEqual([e.text for e in scope.find(key)],
+                                  ['Faction1','Faction1_Strategic','Faction2','Faction2_Strategic'])
+        self.assertEqual([e.text for e in scope.find('PlayerTacticalModifierStates')],[token])
+        for avatar,name in ((human,'Discipline_Default'),(ai,'AI_Avatar')):
+            self.assertEqual(avatar.attrib,{'Name':name,'Modify':''})
+            self.assertEqual([e.tag for e in avatar.iter()],
+                             ['ObjectTypeClass','EffectSystemComponent','StartingGeneratorSet','Entry'])
+            self.assertEqual(avatar[0][0].attrib,{'append':''})
+            self.assertEqual(avatar[0][0][0].text,generator.get('Name'))
+        self.assertEqual(generator.tag,'EffectGeneratorTypeClass')
+        self.assertEqual(generator.findtext('ActivationTrackingUndoDirective'),'OnDeactivateAdditive')
+        self.assertEqual(generator.findtext('StartsActive'),'True')
+        entry, = generator.find('GeneratorEntryTypes')
+        self.assertEqual(entry.findtext('EffectName'),effect.get('Name'))
+        self.assertEqual(entry.findtext('TargetGatheringMask'),'Source')
+        self.assertEqual(entry.findtext('DurationFormula'),'-1')
+        check, = entry.find('ObjectStateChecks')
+        self.assertEqual(check.findtext('CheckStateType'),'SourcePlayer')
+        self.assertEqual([e.text for e in check.find('IncludedStates')],[token])
+        self.assertEqual(effect.tag,'EffectTypeClass')
+        price, = effect.find('ComponentTypes')
+        self.assertEqual(price.attrib,{'network':'server','type':'ModifyPlayerObjectPriceEffectComponentTypeClass'})
+        self.assertEqual([e.text for e in price.find('ObjectTypes')],['Firing_Trench_Basic'])
+        self.assertEqual((price.findtext('IsAdditive'),price.findtext('ModifierValue')),('True','1'))
+        mapping = constants.find('GameConstantsClass/StrategicRegionEffectStatesToTextIDs')
+        self.assertEqual(mapping.attrib,{'network':'client','append':''})
+        tooltip, = mapping
+        self.assertEqual(tooltip.findtext('state'),token)
+        keys = {e.text for e in region.iter() if e.tag.endswith('TextID')}
+        self.assertEqual(keys | {tooltip.findtext('text_id')},set(package.REBUILD_TEXT))

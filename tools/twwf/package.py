@@ -255,13 +255,27 @@ def safe_names(files):
 
 
 LUA = 'Data/luaversions/current/lua/'
-MEMORY_XML = {'Instances':'V2_Memory.xml', 'GameConstants':'V2_Campaigns.xml', 'GameObject':'V2_Approaches.xml'}
+MEMORY_XML = {'Instances':'V2_Memory.xml', 'GameConstants':'V2_Campaigns.xml'}
 MEMORY_TEXT = {
     'TEXT_V2_MEMORY':'V2 | Verdun reports',
     'TEXT_V2_MEMORY_DESC':'Observer only. Allies, 1916. Watch for reports after a battle on the Verdun front.',
-    'TEXT_V2_APPROACHES':'Broken approaches',
-    'TEXT_V2_APPROACHES_DESC':'Fighting has torn up the earthworks. Expect slower movement on both sides this round.'
 }
+
+
+REBUILD_XML = {'ObjectState':'V2_RebuildState.xml', 'GameObject':'V2_Approaches.xml',
+               'GameConstants':'V2_RebuildTooltip.xml'}
+REBUILD_TEXT = {
+    'TEXT_V2_APPROACHES':'Broken approaches',
+    'TEXT_V2_APPROACHES_DESC':'Earthworks lost last turn. Both sides pay more to dig basic firing trenches here this turn.',
+    'TEXT_V2_REBUILD_PRICE':'Basic firing trench: +1 Supply',
+}
+
+
+def rebuild_fragment(rev):
+    """Read offline XML by registration kind. No mod config, adapter or installable payload."""
+    names = {kind:'mod/Data/XML/'+name for kind,name in REBUILD_XML.items()}
+    sources = snapshot(rev, names.values())
+    return {kind:ET.fromstring(sources[path]) for kind,path in names.items()}
 
 
 PILOT_REGIONS = {19:'Verdun',20:'Metz',32:'Thionville'}
@@ -315,7 +329,7 @@ def memory_observer(rev, tile, *, receipt=False):
 
 
 def verify_memory(files, *, receipt=False):
-    """Check append-only registration, one movement state and no unbound strings."""
+    """Require exactly the campaign registrations, without regional effects or avatar patches."""
     cfg = files[LUA+'V2/Config.lua']
     require(cfg.count(b'enabled=true, effects=false')==1)
     require(cfg.count(b'receipt=')==1 and (b'receipt=true' if receipt else b'receipt=false') in cfg)
@@ -324,10 +338,15 @@ def verify_memory(files, *, receipt=False):
     for name,text in files.items():
         if name.endswith('.lua'):
             require(b'PGServer' not in text and b'Strategic_Region_Effect' not in text)
-    settings = ET.fromstring(files['Data/XML/ModConfig.xml']).find('ModConfig')
-    require(len(settings)==3)
-    for kind,name in MEMORY_XML.items():
-        require([e.text for e in settings.findall('Additional'+kind+'XMLFiles/Entry')]==[name])
+    config = 'Data/XML/ModConfig.xml'
+    require({key for key in files if key.lower().endswith('.xml')} ==
+            {META,config,*('Data/XML/'+n for n in MEMORY_XML.values())})
+    settings = ET.fromstring(files[config])
+    require(settings.tag=='ModConfigs' and len(settings)==1 and settings[0].tag=='ModConfig'
+            and len(settings[0])==len(MEMORY_XML))
+    for link,(kind,name) in zip(settings[0],MEMORY_XML.items(),strict=True):
+        require(link.tag=='Additional'+kind+'XMLFiles' and len(link)==1 and link[0].tag=='Entry'
+                and link[0].text==name and not len(link[0]))
     maps = ET.fromstring(files['Data/XML/V2_Memory.xml'])
     require(len(maps)==1 and maps[0].get('Variant')=='CAMPAIGN_STRATEGIC_ALLIES_01'
             and maps[0].get('Name')=='V2_MEMORY_1916'
@@ -336,14 +355,6 @@ def verify_memory(files, *, receipt=False):
     entries = constants.find('GameConstantsClass/ModCampaigns')
     require(entries.get('append')=='' and len(entries)==1 and entries[0].findtext('Faction')=='Faction1_Strategic'
             and [e.text for e in entries[0].findall('StrategicMapList/Entry')]==[maps[0].get('Name')]*2)
-    effects = ET.fromstring(files['Data/XML/V2_Approaches.xml'])
-    require(len(effects)==1 and effects[0].get('Name')=='V2_front_memory_BrokenApproaches'
-            and effects[0].get('Classification')=='StrategicRegionEffect')
-    state = effects[0].find('StrategicRegionEffectComponent')
-    require([e.tag for e in state]==['IsPermanentEffect','IsEventEffect','AffectsFactions','AffectsFactionTypes',
-                                     'PlayerTacticalModifierStates'])
-    require(state[0].text==state[1].text=='false' and [e.text for e in state[4]]==['TacticalMovementSpeedDecrease'])
-    for factions in state[2:4]:
-        require(sorted(e.text for e in factions)==['Faction1','Faction1_Strategic','Faction2','Faction2_Strategic'])
-    require({e.text for doc in (maps,effects) for e in doc.iter() if e.tag.endswith('TextID')}==set(MEMORY_TEXT))
+    require(all('Modify' not in e.attrib for doc in (maps,constants) for e in doc.iter()))
+    require({e.text for e in maps.iter() if e.tag.endswith('TextID')}==set(MEMORY_TEXT))
     require(rows(files)[1:]==[[key,'','']+[text]*20 for key,text in memory_text(receipt).items()])
