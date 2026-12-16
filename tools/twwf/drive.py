@@ -59,10 +59,15 @@ def validate(text, mode):
     return lines
 
 
-def readonly(mounts, maps):
+def readonly(mounts, maps, copied=False):
     """Check effective mounts inside the namespace, not just host arguments."""
     flags = {m[4]:m[5].split(',') for m in map(str.split,mounts)}
-    return all('ro' in flags.get(path,[]) for path in (['/game/Data','/'+DOCS] if maps else ['/game/Data']))
+    paths = ['/game/Data']
+    if maps:
+        paths.append('/'+DOCS)
+        if copied:
+            paths.append('/evidence/copy')
+    return all('ro' in flags.get(path,[]) for path in paths)
 
 
 def do(*args):
@@ -76,6 +81,13 @@ def snap(name):
     ImageGrab.grab(xdisplay=':93').save(folder/(name+'.png'))
     with (folder/(name+'.txt')).open('w') as out:
         sp.run(['xwininfo', '-root', '-tree'], stdout=out, check=True)
+
+
+def strip(a):
+    """Separate Ctrl transitions from the drag on the single-CPU tall display."""
+    do('mousemove', *a[:2], 'sleep', '1.5', 'keydown', 'Control_L', 'sleep', '1.5')
+    do('mousedown', '1', 'sleep', '2', 'mousemove', *a[2:], 'sleep', '2')
+    do('mouseup', '1', 'sleep', '1.5', 'keyup', 'Control_L')
 
 
 def box(a):
@@ -94,7 +106,7 @@ def main():
         raise SystemExit('not in editor sandbox')
     signal.alarm(240)
     maps = os.environ['MAPS_READONLY']=='1'
-    if not readonly(Path('/proc/self/mountinfo').read_text().splitlines(),maps):
+    if not readonly(Path('/proc/self/mountinfo').read_text().splitlines(),maps,(folder/'copy').exists()):
         raise SystemExit('unprotected mount')
     if maps:
         print('read-only Data and Custom_Maps, cpu0 nice19 lp1',flush=True)
@@ -225,7 +237,10 @@ def main():
                 if attempt == 4:
                     snap('miss')
                     raise SystemExit('missed paint: '+line)
-                box(a[:4])
+                if os.environ['BIND_MODE']=='author':
+                    strip(a[:4])
+                else:
+                    box(a[:4])
                 do('mousemove', '550', '820')
                 time.sleep(2.0)
         elif op == 'type':

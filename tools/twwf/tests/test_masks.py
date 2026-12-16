@@ -67,3 +67,71 @@ class Evidence(unittest.TestCase):
                     image.symlink_to(root)
                     with self.assertRaises(ValueError):
                         screen.main()
+
+
+class Stepped(unittest.TestCase):
+    def setUp(self):
+        self.base = np.full((385,312,3),GREEN,dtype='uint8')
+        self.after = self.base.copy()
+        self.stands = [[(120,135,146,172),(130,130,140,150)],
+                       [(168,140,198,162),(170,150,186,180)]]
+        self.colors = [(37,235,140),(168,15,237)]
+        for boxes,rgb in zip(self.stands,self.colors):
+            for l,t,r,b in boxes:
+                self.after[t:b,l:r] = rgb
+
+    def compare(self):
+        from tools.twwf.screen import stepped
+        return stepped(self.base,self.after,self.stands,self.colors)
+
+    def test_full_mask(self):
+        self.after[130,131]=(19,245,70)
+        solid,full = self.compare()
+        self.assertTrue(full[130,131] and not solid[130,131])
+        self.assertEqual(full.sum(),26*37+10*5+30*22+16*18)
+        for x,y,c in [(161,192,BLUE),(155,140,self.colors[0]),(169,144,self.colors[0]),
+                      (127,148,(19,245,70)),(131,130,GREEN),(134,131,GREEN)]:
+            old = self.after[y,x].copy()
+            self.after[y,x]=c
+            with self.subTest(x=x,y=y),self.assertRaises(ValueError):
+                self.compare()
+            self.after[y,x]=old
+        self.after[130:135]=GREEN
+        with self.assertRaises(ValueError):
+            self.compare()
+
+    def test_geometry(self):
+        for box in [(146,140,176,160),(146,172,180,179),(180,180,190,190),
+                    (170,142,183,150),(0,145,170,155)]:
+            self.stands[1].append(box)
+            with self.subTest(box=box),self.assertRaises(ValueError):
+                self.compare()
+            self.stands[1].pop()
+
+    def test_strip_generation(self):
+        import json
+        from tools.twwf import mapio,screen
+        plan = json.loads((mapio.ROOT/'maps/bourlon/strips.json').read_text())
+        self.assertEqual(list(plan),['back','crown','lip','spur'])
+        for name,actions in screen.strips(plan):
+            first,second = plan[name]
+            line = actions.splitlines()[2].split()
+            self.assertEqual(list(map(int,line[1:5])),second)
+            py = int(line[6])
+            self.assertGreater(py-2,561.5+.302*(first[3]-828))
+            self.assertLess(py+2,561.5+.302*(second[3]-828))
+        # The second centre here is deep inside strip one; only its tail is new.
+        overlap = {'test':[(950,670,1000,750),(960,680,1000,780)]}
+        self.assertIn(' 542 0 0 255',dict(screen.strips(overlap))['test'])
+        overlap['test'][1] = (960,680,1000,760)
+        with self.assertRaisesRegex(ValueError,'short probe span'):
+            list(screen.strips(overlap))
+        for name,actions in screen.strips(plan,14):
+            self.assertTrue(actions.startswith('inset '))
+            self.assertEqual(actions.count('snap '),1)
+        for bad in [30,True,-1]:
+            with self.assertRaises(ValueError):
+                list(screen.strips(plan,bad))
+        for bad in [0,14]:
+            with self.assertRaises(ValueError):
+                list(screen.strips({'test':[(950,670,1000,710),(960,710,1000,760)]},bad))

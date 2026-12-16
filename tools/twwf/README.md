@@ -12,6 +12,13 @@
 - `package.memory_observer(rev,tile,receipt=False)` builds the separate observer payload.
   `python3 -B -m tools.observer --receipt` opts into one diagnostic dialog, never region writes.
 - `game.install(pin)` checks that ZIP and returns a new, uninitialized scratch prefix. See `tools/daily.py`.
+- `mapio.evidence(work, tag, step=None)` defaults to the height recipe; supply a registered
+  local step to check a layer run. `screen.stepped(before, after, stands, colors)` returns
+  solid and full masks from exact half-open strip unions, one calibrated RGB per stand.
+  `screen.strips(stands, inset=0)` yields named action strings from paired viewport
+  rectangles. Positive inset generates a single interior Brush target per stand.
+  The second movement probe must fit wholly below the overlap. Author drags split
+  button release into a separate bounded command.
 
 ## Invariants
 - One cutoff: refuse or stop at Tctl ≥92°C. Require a valid positive reading. No separate cooldown threshold.
@@ -19,12 +26,17 @@
 - Fail closed on lost sensors. An editor abort exits the driver; the namespace reaps its children.
 - Require a private physical work directory, slot and prefix lock, reviewed binaries, and read-only Data.
 - A field recipe is data, not an arbitrary script path. Keep handoffs immutable and use fresh run tags.
+- Only `author` can edit a sparse duplicate. `layer` names an earlier save with two digest
+  pins; reopen on a fresh copy read-only via both mount paths. Retry gates are not proof.
+  Author and pinned reopen evidence require the private run copy. Pinned sparse recipes
+  may reuse a same-field control via `steps` with identical digest (no alias chains).
 - `Scenario` requires two ordered objective pairs. Route scores and masks are not game results.
 - Seal only reviewed members; never install over another tree. No Steam, personal profile or real-game operations.
 
 ## Side effects
 - Before editor launch, `isolate.inkling` can stop an active `llama.service` in user and system managers. It does not restart it.
 - The editor wrapper starts isolated processes and writes private working files, traces and images.
+  Its namespace links NumPy's BLAS and LAPACK alternatives to read-only `/usr` libraries.
 - `thermal.safe(path)` prints samples; `monitor` terminates the editor driver on refusal.
 - Map staging, simulator exports and packaging write selected private outputs, never tracked game files.
 - `tools/check` exercises [offline controls](tests/README.md). See [architecture](../../ARCHITECTURE.md).

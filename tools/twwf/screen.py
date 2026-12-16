@@ -2,7 +2,7 @@
 import numpy as np
 from PIL import Image
 
-from .mapio import MODEL, ROOT, private, require as need
+from .mapio import MODEL, ROOT, numbers, private, require as need
 
 MOVE = tuple(MODEL['movement'])
 TERRITORY = tuple(MODEL['territory'])
@@ -147,6 +147,69 @@ def rectangles(before, after, boxes, colors):
         blend(region[~exact], rgb, 'unexpected edge colour')
         full[t:b,l:r]=True
         solid[t:b,l:r]=exact
+    need(np.array_equal(full,changed),'missing or excess change')
+    return solid,full
+
+
+def strips(stands, inset=0):
+    """Generate named drag + retry gates at W18 zoom 60, not measured masks.
+
+    Probe the first rectangle, then only the new lower part of the second
+    at the calibrated overview projection. Positive inset selects one smaller
+    rectangle in the common span. Never trust the probe instead of a full reopen.
+    """
+    need(type(inset) is int and 0<=inset<=20, 'bad inset')
+    for name,boxes in stands.items():
+        need(name.isascii() and name.isalpha() and len(boxes)==2,'bad stand')
+        need(all(numbers(box,4,1600) for box in boxes),'bad drag')
+        (x,y,u,v),(a,b,c,d) = boxes
+        need(250<=y<b<v<d<=1410 and 650<=min(x,a) and max(u,c)<=1460 and
+             max(x,a)+2*inset<min(u,c),'detached steps')
+        if inset:
+            boxes = [(max(x,a)+inset,y+inset,min(u,c)-inset,d-inset)]
+        def project_y(row):
+            return 561.5+.302*(row-828)
+        actions = []
+        for i,(l,t,r,bot) in enumerate(boxes):
+            need(min(r-l,bot-t)>=28,'short strip')
+            # Keep the entire 5x5 retry gate inside new paint, allowing one
+            # extra pixel for the blended edge of the preceding rectangle.
+            top = v if i else t
+            py = round(project_y((top+bot)/2))
+            need(project_y(top)+1<py-2 and py+2<project_y(bot),'short probe span')
+            probe = (round(257+.301*((l+r)/2-1067)),py)
+            op,tail = ('inset',()) if inset else ('paint',BLUE)
+            actions.append(' '.join(map(str,(op,l,t,r,bot,*probe,*tail))))
+            actions.append(f'snap {name}{i+1}')
+        yield name,'\n'.join(actions)+'\n'
+
+
+def stepped(before, after, stands, colors):
+    """Match the full overview against calibrated unions of overlapping strips.
+
+    Each stand has one swatch and an ordered list of half-open overview boxes.
+    A new strip must overlap the previous footprint and add visible area. Only
+    the outer one-pixel boundary may blend. No inter-stand contact, even diagonal.
+    """
+    changed = delta(before,after)
+    need((before[changed]==GREEN).all() and 2<=len(stands)==len(colors),'bad control')
+    solid,full = np.zeros_like(changed),np.zeros_like(changed)
+    for boxes,rgb in zip(stands,colors,strict=True):
+        need(boxes and tuple(rgb)!=GREEN and len(rgb)==3,'empty stand')
+        region = np.zeros_like(changed)
+        for index,(l,t,r,b) in enumerate(boxes):
+            need(0<l<r<312 and 0<t<b<385 and min(r-l,b-t)>=6,'bad strip')
+            need(not full[t-1:b+1,l-1:r+1].any(),'touching stands')
+            area = region[t:b,l:r]
+            need(not area.all() and (index==0 or area.any()),'isolated or hidden strip')
+            area[:] = True
+        exact = region & (after==rgb).all(axis=2)
+        interior = np.logical_and.reduce([np.roll(region,(dy,dx),axis=(0,1))
+                                          for dy in (-1,0,1) for dx in (-1,0,1)])
+        need(exact[interior].all(),'hole in solid stand')
+        blend(after[region & ~exact],rgb,'unexpected stand edge')
+        solid |= exact
+        full |= region
     need(np.array_equal(full,changed),'missing or excess change')
     return solid,full
 

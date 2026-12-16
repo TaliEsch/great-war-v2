@@ -347,6 +347,53 @@
     "quentin/init": {
       "mode": "init",
       "sha256": "00f89316034f3ebb30aa0df7c9d35465a844535227639fd77765615f3c44d92c"
+    },
+    "bourlon/noop": {
+      "mode": "author",
+      "sha256": "ce9699ea4372d65f6b69d108d5edec5d86db06b9c9b348ff49095aef50d14a5f"
+    },
+    "bourlon/patch": {
+      "mode": "author",
+      "sha256": "9d50a4bc1944e5a0f19fdf98fad1b8b4db7128101f6d7f32b0ab2e7c506c87fe"
+    },
+    "bourlon/swatch": {
+      "mode": "author",
+      "sha256": "4267ae169afd788636bb57fc035b882ab84b835f2627af9ad4159de01a161dd4"
+    },
+    "bourlon/control": {
+      "mode": "sparse",
+      "sha256": "db93e5a02612b0158beee590b89e7f2385dfb9e0ab7144c58dd7445af465b12a"
+    },
+    "bourlon/traffic": {
+      "mode": "sparse",
+      "sha256": "db93e5a02612b0158beee590b89e7f2385dfb9e0ab7144c58dd7445af465b12a",
+      "layer": {
+        "run": "patchb",
+        "cpd": [
+          50932,
+          "bb1f578d59b054d839355bc2f6abad27d663baae5958f3d5c77fff4d93784d22"
+        ],
+        "gpd": [
+          3174829,
+          "2702cbde605439f616c20555d8b497e4b58781559907e0f155703819e5e23005"
+        ]
+      },
+      "steps": "control"
+    },
+    "bourlon/classes": {
+      "mode": "sparse",
+      "sha256": "268c868dc2f02d9e54fd2a4844f5185cc53489d96dea191d9059922fb5f47151",
+      "layer": {
+        "run": "patchb",
+        "cpd": [
+          50932,
+          "bb1f578d59b054d839355bc2f6abad27d663baae5958f3d5c77fff4d93784d22"
+        ],
+        "gpd": [
+          3174829,
+          "2702cbde605439f616c20555d8b497e4b58781559907e0f155703819e5e23005"
+        ]
+      }
     }
   }
 }

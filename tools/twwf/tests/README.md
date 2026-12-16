@@ -8,6 +8,10 @@
 - `test_editor_imports.py` compares legacy script and module CLIs in fresh Python processes.
 - `test_masks.py` and `test_reopen.py` supply synthetic pixels; `test_sim.py` supplies alternate geometry.
 - `test_package.py` and `test_game.py` exercise archive selection, sealing and scratch install.
+- `test_isolate` exercises SHARED digest pins, independent edits, and changed-input refusal.
+  It checks author and pinned reopen evidence, shared control steps and drag timeout headroom.
+  `test_masks.Stepped` rejects holes, touching or missing strips, stray marks, wrong colours
+  and retry probes that would sample a previous strip.
 
 ## Invariants
 - Use synthetic inputs, mocks and tracked sources only. No live game, editor, desktop or personal files.
