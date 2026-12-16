@@ -87,15 +87,6 @@ class Launch(unittest.TestCase):
             (self.work/name).mkdir(mode=0o700)
         self.run_dir = self.work/'run'
 
-    def test_cool(self):
-        sensor = Mock()
-        sensor.read_text.side_effect = [73999,74000,60000,61000,60000]
-        isolate.cooldown(sensor,5,Mock())
-        for t in [0,85000,74000]:
-            sensor.read_text.side_effect = [t,61000]
-            with self.assertRaises(SystemExit):
-                isolate.cooldown(sensor,2,Mock())
-
     def test_lock(self):
         with patch.object(isolate,'held',return_value=None), self.assertRaises(SystemExit):
             isolate.main('inert','bourlon/init')
@@ -301,7 +292,7 @@ class Coordinator(unittest.TestCase):
         log.confirm.side_effect = mapio.confirm
         with (patch.object(Path,'cwd',return_value=self.root),
               patch.multiple(isolate,ROOT=self.root,DATA=self.ref,locked=log.locked,binaries=log.binaries,
-                             idle=log.idle,inkling=log.inkling,cooldown=log.cooldown),
+                             idle=log.idle,inkling=log.inkling),
               patch.multiple(os,sched_getaffinity=Mock(return_value={0}),nice=Mock(return_value=19)),
               patch.multiple(mapio,waist_field=log.field,sparse=log.sparse,confirm=log.confirm),
               patch.multiple(isolate.thermal,sensor=log.sensor,read=log.read),
@@ -322,17 +313,34 @@ class Coordinator(unittest.TestCase):
         self.assertIn(str(work/'prefix'),args)
         peer = None if work==self.lead else 17
         order = [c for c in log.mock_calls if c[0] in
-                 ('locked','run','flock','cooldown','read','idle','inkling','confirm')]
+                 ('locked','run','flock','read','idle','inkling','confirm')]
         self.assertEqual([c[0] for c in order[:3]],['locked','run','flock'])
-        self.assertEqual(order[3:11],[call.cooldown(self.root),call.read(self.root),call.idle(peer),
+        self.assertEqual(order[3:10],[call.read(self.root),call.idle(peer),
                                      call.inkling(user=True),call.inkling(),call.idle(peer),
                                      call.locked(),call.read(self.root)])
-        self.assertEqual([c[0] for c in order[11:13]],['run','locked'])
+        self.assertEqual([c[0] for c in order[10:12]],['run','locked'])
         sparse = name=='bourlon/height'
-        self.assertEqual(order[13:],[call.confirm(work,run,code)] if sparse else [])
+        self.assertEqual(order[12:],[call.confirm(work,run,code)] if sparse else [])
         self.assertEqual((run/'complete').exists(),sparse and code==0)
         if sparse:
             self.assertEqual(log.sparse.call_count,2)
+
+    def test_refuse_at_either_preflight(self):
+        for tag, samples in [('initial', ['92000']), ('final', ['91999', '92000'])]:
+            sensor, sandbox = Mock(), Mock()
+            sensor.read_text.side_effect = samples
+            with (patch.object(Path,'cwd',return_value=self.root),
+                  patch.multiple(isolate,ROOT=self.root,locked=Mock(return_value=17),
+                                 idle=Mock(),inkling=Mock(),sandbox=sandbox),
+                  patch.multiple(os,sched_getaffinity=Mock(return_value={0}),nice=Mock(return_value=19)),
+                  patch.object(isolate.thermal,'sensor',return_value=sensor),
+                  patch.object(isolate.sp,'run') as run,
+                  self.assertRaisesRegex(RuntimeError, 'temperature')):
+                isolate.main(tag,'quentin/create')
+            self.assertEqual(sensor.read_text.call_count, len(samples))
+            self.assertEqual(sandbox.call_count, 0 if tag=='initial' else 1)
+            run.assert_called_once_with(['git','check-ignore','-q',str(self.work/'probe')],
+                                        check=True,timeout=10)
 
     def test_standalone_and_linked(self):
         for kind in ('standalone','linked'):

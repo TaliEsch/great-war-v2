@@ -252,9 +252,11 @@ Supersedes lower temporary preflights in prior notes and retired scratch wrapper
 
 ### 16 December · 0.6 daily acceptance (plan, not observation)
 
+**HEAT 92 ONLY supersedes all earlier thresholds above.** Game and editor: refuse to start or stop at CPU Tctl ≥92°C; no separate cold start threshold. See [SANITY §11](../SANITY.md).
+
 **Updated after the 16 Dec real-game decision.** Older private-client routes, input probes and launch limits above are history, not instructions. Use the [current guarded daily procedure](../DAILY.md) with `v2-day2`, SHA-256 and path in [the build record](../../PROGRESS.md#16-dec-0757-utc--master-daily-06). No direct profile, save or prefix access. Only with a permitted test identity and thermal guard; no worker starts. The only expected initial notice is the previous-version saves acknowledgement, not a request to load, overwrite or delete anything. Stop on unfamiliar UI. A fresh screenshot showing the game in front is mandatory before **each** click or key. No blind input.
 
-Evidence handoff: keep ordered, redacted gameplay-only frames in a private 0700 directory outside git. Include a short run ID, ZIP digest, times or frame numbers and stop reason. Exclude desktop captures, account names, identifiers, private saves and other applications. Focus and cooldown checks are safety gates, not feature proof. Minimum useful sequence:
+Evidence handoff: keep ordered, redacted gameplay-only frames in a private 0700 directory outside git. Include a short run ID, ZIP digest, times or frame numbers and stop reason. Exclude desktop captures, account names, identifiers, private saves and other applications. Focus and thermal checks are safety gates, not feature proof. Minimum useful sequence:
 
 - **Activation.** 0.6 title, description and enabled status after restart. Keep the same run ID with a restart suffix if the operator must start again. A selected tile alone is insufficient.
 - **Menu → Skirmish → Map List.** Wait for input locks. Confirm highlighted name *and* matching preview before advancing. No community features. Record faction, difficulty, season, damage and time if visible. A lobby, loading screen or button press does not prove the map script ran.

@@ -5,8 +5,7 @@ import runpy
 import threading
 import time
 
-START = 74_000
-STOP = 85_000
+LIMIT = 92_000
 
 
 def sensor(root=Path('/sys/class/hwmon')):
@@ -16,21 +15,25 @@ def sensor(root=Path('/sys/class/hwmon')):
     return device/'temp1_input'
 
 
-def safe(path, limit=START):
-    """Accept only a positive reading strictly below the applicable limit."""
-    value = int(path.read_text())
-    print(f'Tctl {time.monotonic():.2f} {value}', flush=True)
-    return 0 < value < limit
+def allowed(value):
+    """Apply the same millidegree cutoff to admission, monitoring and evidence."""
+    return 0 < value < LIMIT
 
 
-def read(path, limit=START):
-    """Fail closed when the editor cannot get a valid, safe reading."""
+def safe(path):
+    """Report one CPU sample; sensor failure is never a cool reading."""
     try:
-        if safe(path, limit):
-            return
+        value = int(path.read_text())
     except (OSError, ValueError):
-        pass
-    raise RuntimeError('temperature unsafe or unavailable')
+        return False
+    print(f'Tctl {time.monotonic():.2f} {value}', flush=True)
+    return allowed(value)
+
+
+def read(path):
+    """Fail closed when the editor cannot get a valid, safe reading."""
+    if not safe(path):
+        raise RuntimeError('temperature unsafe or unavailable')
 
 
 def monitor(path, pause=time.sleep, stop=os._exit):
@@ -38,7 +41,7 @@ def monitor(path, pause=time.sleep, stop=os._exit):
     try:
         while True:
             pause(.5)
-            read(path, STOP)
+            read(path)
     finally:
         stop(75)
 

@@ -23,6 +23,11 @@
 
 **Trial 22 Dec 2026 evening · freeze 29 Dec evening · integration, play tests, fixes and guide 30–31 Dec · final 1 Jan 2027.** Keep all eight and the maps in scope. Both handoffs exclude unverified features. A skirmish does not verify a campaign feature. No private-copy retries or direct owner access. Use only an operator permitted by the current binding instructions. At risk: precise physical damage replay, permanent point control and the cross-battle state bridge. No full railway simulator or per-unit XP system forecast.
 
+## 16 Dec 09:10 UTC · thermal re-review and worker retirement
+
+- #10 `e1d6934` vs `745de9d` (combined tree `832ec37`): reviewed both controls and contract. Gemini confirmed both low findings fixed; no debt. `tools/check`: 11 folders, 189→191 files, 140 Python, 15,469→15,485 lines, symilar 0→0, 12 Lua; 47→48 shared tests plus four smoke controls. Private comparison `work/recheck92.E0pDEU/{base,combined}`. No live run.
+- W21–23 unmerged and W33 squashed: removed four idle worktrees with the owner helper; retained tips and reports. Ignored private material moved before recursive chmod/removal (W21 includes shared hardlinks) to `work/retired-16dec/{W21-east_home,W22-waist_play,W33-offline}`. No W23 scratch. W25/W34 active.
+
 ## 16 Dec 09:05 UTC · HEAT 92 ONLY supersedes the earlier thresholds
 
 - Owner: **CPU Tctl ≥92°C refuses start or stops the run**, game and editor alike. No lower admission gate. Missing/invalid sensor readings remain failures. No editor runs pending policy integration. No game launches or personal data access.

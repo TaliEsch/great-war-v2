@@ -10,7 +10,7 @@ import time
 
 # Also used by legacy launch scripts under python -I.
 thermal = runpy.run_path(str(Path(__file__).with_name('twwf')/'thermal.py'))
-safe, sensor, STOP = (thermal[key] for key in ('safe', 'sensor', 'STOP'))
+safe, sensor = thermal['safe'], thermal['sensor']
 
 
 def guard(path, args):
@@ -23,7 +23,7 @@ def guard(path, args):
                 try:
                     return child.wait(timeout=.5)
                 except subprocess.TimeoutExpired:
-                    if not safe(path, STOP) or time.monotonic() >= deadline:
+                    if not safe(path) or time.monotonic() >= deadline:
                         return 75
         finally:
             if child.poll() is None:
