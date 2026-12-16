@@ -16,6 +16,12 @@ from isolate import check, idle, inkling, locked
 DOCS = 'prefix/pfx/drive_c/users/steamuser/Documents/Petroglyph/TheGreatWar/Custom_Maps'
 W9 = HERE.parent/'woodland/editor'
 RECIPES = {'init': HERE.parent/'start_editor/init.steps',
+           'scout': HERE/'scout.steps',
+           'detail': HERE/'detail.steps',
+           'south': HERE/'south.steps',
+           'close': HERE/'close.steps',
+           'stripe': HERE/'stripe.steps',
+           'corners': HERE/'corners.steps',
            **{name: W9/(name+'.steps') for name in ('heightcheck','grid','finalcheck')}}
 
 
@@ -25,7 +31,7 @@ def cooldown(sensor, attempts=180, pause=time.sleep):
         t = int(sensor.read_text())
         check(0 < t < 85000, 'invalid or hot sensor')
         cold = cold+1 if t < 62000 else 0
-        if cold >= 2:
+        if cold >= 3:
             return
         pause(1)
     raise SystemExit('not cool enough')

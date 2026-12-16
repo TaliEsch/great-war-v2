@@ -11,8 +11,8 @@ from intake import private
 class Launch(unittest.TestCase):
     def test_cool(self):
         sensor = Mock()
-        sensor.read_text.side_effect = [61999,62000,60000,61000]
-        stand.cooldown(sensor, 4, Mock())
+        sensor.read_text.side_effect = [61999,62000,60000,61000,60000]
+        stand.cooldown(sensor, 5, Mock())
         for t in [0,85000,62000]:
             sensor.read_text.side_effect = [t,61000]
             with self.assertRaises(SystemExit):
