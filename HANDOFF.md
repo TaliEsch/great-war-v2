@@ -1,8 +1,8 @@
-# Lead handoff · 16 Dec 2026, 11:44 UTC · day 2
+# Lead handoff · 16 Dec 2026, 12:01 UTC · day 2
 ## Current state (five lines)
 1. Daily 0.6 `v2-day2` at 331ec90 played by Claude and P1. Belleau setup-only and Bellicourt skirmish field verified; Y transit unknown. No campaign mechanics verified or matched calibration yet. See PROGRESS.md first.
 2. Current daily **0.7** (#20, `v2-day2.1` at `7f77666`) adds one-turn Supply Depot I to the two skirmishes. `work/daily-30mgsc97/V2-daily-7f77666f2d0c.zip`, offline rehearsal `work/private/daily-1f56vstg`. No campaign map bindings; no woods.
-3. P3 interrupted (no game focus or inputs); Claude confirmed cleanup at 11:42. **Owner pause through 11:58:35 UTC**; honour extensions. [P4](workers/P4.md) is the last native depot test package, ready after pause.
+3. P3 interrupted (no game focus or inputs); Claude confirmed cleanup at 11:42. **Owner pause extended through 12:19:30 UTC**; honour extensions. [P4](workers/P4.md) started pre-restart, confirmed no game invocation, awaits explicit release via session.send to `ses_d8147d06cffe4naOJXkpn017JL` in `../twwf-wt-P4`. Resume this same last depot test package.
 4. W33 consolidation #9, Lua core #8, observer #14–15, crises #12, preparation #16, separate dormant rebuilding cost #19 merged. None enabled in the daily. No native persistence claim.
 5. [Skirmish review](docs/tests/day2-results.md) is for 0.6 (`work/daily-c1rnxrc7/V2-daily-331ec90f99d5.zip`), not a 0.7 regression check.
 
@@ -28,7 +28,7 @@
 2. PR #2 2cc8fac approved, CI checked and squashed as 331ec90. PR #3 fba608b was owner merged, confirmed by Claude; **#6 closed** (obsolete revert). PR #4 a88e8ac fixed both #1 findings.
 3. Daily built via `python3 -B -m tools.daily --install` under heavy claim. Play-test the tagged ZIP via real-game-run in a play-test worker, not the private prefix. Do not run the old clientless command.
 4. [P1 complete](docs/tests/day2-results.md#p1--1024-utc--field-pass-y-interrupted): responsive movement and Station capture; HQ lost before Y transit, no measured counter. No unchanged repeat. Owner 5f1b004: **first visible campaign mechanic next**. real-game-run only; launcher parked, scenery after 22 Dec trial. W26 stopped; no certified woods.
-5. #15 `55c6252` merged. [P2](workers/P2.md) names the exact master receipt ZIP. Distinct from the daily; requested separate clearance via wa. No launch without it. #14 `c89819d` merged: stock timing observation and ordered candidates only, no new write path. Keep the observer separate. Integrate confirmed event adapters only (see docs/designs/campaign-v2.md strategic adapter constraints on persisted signal registrations, closure hazards and non-caching require), then release queued campaign slices. See docs/designs/campaign-fronts.md for the Verdun test and W30 prerequisites. EGM-lite 20–40 line contracts after W33; same branch updates, drift checks 22/29 Dec.
+5. #22 `d3a7334` supersedes #15 `55c6252` (ownership continuity, schema 3). [P2](workers/P2.md) names the exact master receipt ZIP. Distinct from the daily; requested separate clearance via wa. No launch without it. #14 `c89819d` merged: stock timing observation and ordered candidates only, no new write path. Keep the observer separate. Integrate confirmed event adapters only (see docs/designs/campaign-v2.md strategic adapter constraints on persisted signal registrations, closure hazards and non-caching require), then release queued campaign slices. See docs/designs/campaign-fronts.md for the Verdun test and W30 prerequisites. EGM-lite 20–40 line contracts after W33; same branch updates, drift checks 22/29 Dec.
 
 6. Only after campaign priorities and 22 Dec trial: optional stock-first fort scenery, see PROGRESS and ARCHITECTURE. One half-day maximum custom-art test, then cut on failure. No converter in work/game/ModTools at last check; never source it from Steam.
 
