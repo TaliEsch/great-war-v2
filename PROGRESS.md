@@ -44,6 +44,8 @@
 - K01f shows the receipt already loaded. Runner markers: one client started 15:59:41, foreground from 15:59:43, closed 16:21:56; V2 removed, runner returned 16:23:14. No restart or startup intervention. Not evidence of a supported bypass. The authority for this diagnostic is exhausted.
 - #35 `ce5f5b8`: inspected report-only diff against the battle frames, runner and phase record (85 shots, 58 inputs, 51.5–74.9°C at samples). No runtime or tool changes. Lead `tools/check` on master `8f3c4f9` and proposed `42a628b`, `work/p9gate.Ymh7BX0D`: 11 tools folders / 194 files, 140 Python / 16,149 lines, both full duplicate reports zero, 18 mod Lua, 66 shared tests, four smoke, four offline replays unchanged.
 
+- #35 follow-up `b31cfb2`: confirmed the two green **+375** reserve figures from native K05c/h crops, not a subtraction. Checked report line 10 correction and repeated `tools/check` on `d2c2ed6` vs `86cde2e` (`base2`, `combined2`); all counts unchanged and both full duplicate reports zero.
+
 ## 16 Dec 16:23 UTC · P9 reached June
 
 - Lead checked K07n and K08a–d. One advance from May 5,985 Gold / 1,900 Supply to June 7,485 / 1,900, same visible owners. Spy and turn notices only. Manual route solved; no confirmed qualifying destruction or cross-turn delivery. No promotion, no repeat of this diagnostic and no clock reset.
