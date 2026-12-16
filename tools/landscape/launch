@@ -6,4 +6,4 @@ cd "$(dirname "$(realpath "$0")")/../.."
 python3 -I tools/landscape/cool.py
 # Don't nest this in another editor-lock. Hold a slot through bwrap teardown.
 # Transient CPU cap for this foreground tree, no change to the host governor.
-exec systemd-run --user --scope --quiet -p CPUQuota=56% -p CPUQuotaPeriodSec=40ms /home/tali/Tali/AI/GreatWar/editor-lock python3 -I tools/landscape/isolate.py "$@"
+exec systemd-run --user --scope --quiet -p CPUQuota=50% -p CPUQuotaPeriodSec=40ms /home/tali/Tali/AI/GreatWar/editor-lock python3 -I tools/landscape/isolate.py "$@"

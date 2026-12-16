@@ -76,13 +76,14 @@ with Path('/steps').open() as f:
                 raise SystemExit('missing dialog ' + title)
         elif op == 'click':
             do('mousemove', *a, 'sleep', '0.12', 'click', '1')
-        elif op == 'prop':
+        elif op in ('prop', 'plant'):
             # Props pane: place decorative model, not an interactive object.
             x, y = a
             if not (590 <= int(x) <= 1520 and 186 <= int(y) <= 1440):
                 raise SystemExit('outside terrain')
-            do('mousemove', x, y, 'sleep', '1.2', 'keydown', 'Shift_L',
-               'sleep', '1.2', 'mousedown', '1', 'sleep', '.55', 'mouseup', '1',
+            rest = '1.8' if op == 'plant' else '1.2'
+            do('mousemove', x, y, 'sleep', rest, 'keydown', 'Shift_L',
+               'sleep', rest, 'mousedown', '1', 'sleep', '1.1' if op == 'plant' else '.55', 'mouseup', '1',
                'sleep', '.8', 'keyup', 'Shift_L')
         elif op == 'pan':
             # Manual p6: Alt+right. Endpoints must remain in the viewport.

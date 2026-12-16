@@ -11,8 +11,8 @@ if __name__ == '__main__':
         value = int(path.read_text())
         if not 0 < value < 85000:
             raise SystemExit('unsafe or unreadable Tctl')
-        consecutive = consecutive + 1 if value < 69000 else 0
-        if consecutive >= 6:
+        consecutive = consecutive + 1 if value < 64000 else 0
+        if consecutive >= 8:
             print('cool admission', value)
             break
         time.sleep(2)

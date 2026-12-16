@@ -97,7 +97,9 @@ def inkling(user=False):
 source = runpy.run_path(str(Path(__file__).with_name('source.py')))
 
 
-TERRAIN = {'original': source['TED']}
+TERRAIN = {'original': source['TED'],
+           'groves2': 'b7c2faf8cb3706e04e9bf8e252c9d19fc8709b04a89b5c693e7ef420ad29ebbd',
+           'pilot1': '838b5c9fda8cb94b7ca20067d6a657c0db40c47e216d6306ccb713c53d76d019'}
 
 
 def approved(recipe):
