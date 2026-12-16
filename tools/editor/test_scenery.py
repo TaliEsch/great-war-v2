@@ -110,3 +110,13 @@ class Scenery(unittest.TestCase):
             self.assertEqual(text.split(suffix)[1], path.read_text().split(suffix)[1])
         with self.assertRaisesRegex(ValueError,'not a read-only'):
             read_only(Path('dress.steps'))
+
+    def test_private_trial(self):
+        import cross_stage
+        with self.assertRaisesRegex(ValueError, 'needs --solo'):
+            cross_stage.stage(autumn=True)
+        with self.assertRaisesRegex(ValueError, 'no archive'):
+            cross_stage.stage(autumn=True, solo=True, archive=True)
+        for missing in [True,False]:
+            with self.assertRaisesRegex(ValueError, 'changed file list' if missing else 'reviewed pair'):
+                cross_stage.verify_repaint({'map.sob': b'a'}, {} if missing else {'map.sob': b'b'})

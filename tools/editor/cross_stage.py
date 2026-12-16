@@ -136,7 +136,37 @@ def register(files, depth=False, solo=False):
     files[key] = data.getvalue().encode('utf-16')
 
 
-def stage(depth=False, solo=False, archive=False):
+def autumn_field(files, depth):
+    from scenery import reviewed
+    inventory, view = reviewed()
+    updated = files.copy()
+    for row in inventory:
+        data = Path(row['source']).read_bytes()
+        require(digest(data) == row['sha256'], 'changed survey input')
+        updated[row['target']] = data
+    updated.update(layouts(view, depth))
+    verify_repaint(files, updated)
+    key = 'TheGreatWar_Mod.xml'
+    meta = ET.fromstring(updated[key])
+    desc = meta.find('ModInfo/Description')
+    desc.text = desc.text.replace('Bellicourt layout:', 'Autumn layout:')
+    updated[key] = ET.tostring(meta, encoding='utf-8', xml_declaration=True)+b'\n'
+    require('Autumn layout:' in desc.text, 'missing trial label')
+    return updated
+
+
+def verify_repaint(control, updated):
+    require(control.keys() == updated.keys(), 'changed file list')
+    changes = {key:digest(data) for key, data in updated.items() if control[key] != data}
+    require(changes == {
+        'Data/Art/Maps/'+TITLE+'.ted': '25c42fef6fd4ea89d084f85a733f6c5b7b553300a5b9bfea32de8af59ca5959f',
+        'Data/Art/Textures/SRGB/'+TITLE+'.tga': '098dfa7938ee2b922e205f10cae954608ddc8fa45b87cbb2343165cf2f5ee448',
+    }, 'not the reviewed pair of autumn files')
+
+
+def stage(depth=False, solo=False, archive=False, autumn=False):
+    if autumn and (archive or not solo):
+        raise ValueError('autumn needs --solo, no archive')
     if archive and (not solo or depth):
         raise ValueError("only the single six-piece field has an archive guide")
     os.umask(0o077)
@@ -162,6 +192,9 @@ def stage(depth=False, solo=False, archive=False):
     files[LUA+'MapScripts/'+TITLE+'.lua'] = Path(__file__).with_name(TITLE+'.lua').read_bytes()
     assert len(files)==(18 if solo else 21)
     prefix = ('solo-' if solo else '') + ('depth-' if depth else 'smoke-')
+    if autumn:
+        files = autumn_field(files, depth)
+        prefix = 'autumn-' + prefix
     out = Path(tempfile.mkdtemp(prefix=prefix,dir=PRIVATE))
     folder = out/'V2'
     print('private stage:',folder,flush=True)
@@ -197,4 +230,5 @@ if __name__=='__main__':
     parser.add_argument('--solo', action='store_true', help='only the real field; omit both studies and bonus code')
     parser.add_argument('--depth', action='store_true', help='second, longer layout instead of first smoke control')
     parser.add_argument('--archive', action='store_true', help='internal trial with its own guide; requires --solo')
+    parser.add_argument('--autumn', action='store_true', help='trial on the repainted ground; requires --solo')
     stage(**vars(parser.parse_args()))

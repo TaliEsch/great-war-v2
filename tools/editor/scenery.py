@@ -1,4 +1,5 @@
 """Duplicate only the authenticated skirmish map; never work on the control."""
+import json
 import os
 from pathlib import Path
 
@@ -76,7 +77,6 @@ def paint_roundtrip(source, output):
 
 
 def survey(saved, colour, grid, shared, height):
-    import json
     from cross_bundle import (CTRL, ROLES, TARGETS, SECTORS, field, alignment,
                               compare, pixels, regions, movement, screen)
 
@@ -102,7 +102,18 @@ def survey(saved, colour, grid, shared, height):
             {CTRL: [6, 7, 0, 3, 4], 'SHARED': SECTORS['SHARED']})
     movement(ground/'movement.png', original, TARGETS)
     receipt = dict(status='scenery trial only', files=files, evidence={k:str(v) for k,v in evidence.items()})
-    create(PRIVATE/'visual.json', (json.dumps(receipt, indent=2)+'\n').encode())
+    return receipt
+
+
+def reviewed():
+    """Re-run each visual check against its original evidence before staging."""
+    path = PRIVATE/'visual.json'
+    require(path.resolve() == path and path.stat().st_nlink == 1, 'not a private receipt')
+    record = json.loads(path.read_bytes())
+    recipes = ('dress', 'artcheck', 'crosscheck', 'crossground', 'crossheight')
+    tags = [Path(record['evidence'][key]).name for key in recipes]
+    require(survey(*tags) == record, 'invalid visual receipt')
+    return record['files'], Path(record['evidence']['crossground'])
 
 
 if __name__ == '__main__':
@@ -112,4 +123,5 @@ if __name__ == '__main__':
     elif sys.argv[1:] == ['paint']:
         paint_files(write=True)
     else:
-        survey(*sys.argv[1:])
+        receipt = survey(*sys.argv[1:])
+        create(PRIVATE/'visual.json', (json.dumps(receipt, indent=2)+'\n').encode())
