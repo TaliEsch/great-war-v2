@@ -65,6 +65,9 @@ Private `../play-evidence/P7/`, 16 Dec 2026. H01k: General **Supply depots** til
 | H05b | May 1916 | Empty | 6,000 | 2,000 | 0 / 0 |
 | H06b | May 1916 | I; next offer Supply Depot II, 700 | 5,600 | 2,000 | 400 / 0 |
 | H07b | May 1916 | I after reselection | 5,600 | 2,000 | 400 / 0 |
+| H09c | June 1916 | I retained; next price 700 | 6,720 | 1,900 | 400 / 0 |
+
+**Cut the 0.7 one-turn delay.** H09d shows untreated Montdidier still empty at 0/0 with a 400 offer. At Amiens the level and pipeline appeared in May, not on advance, and were unchanged in June. H08l shows Rethel → Châtillon-sur-Marne, Major Loss (−80 Gold / −100 Supply). The June balance is consistent with +1,200 net other Gold income (`5,600 − 80 + 1,200 = 6,720`); the balance alone cannot isolate every charge or reward. No claim about which loader or native rule produced this result. No second order.
 
 Immediate **400 Gold debit**, no national Supply purchase, no visible pending order. The II tooltip describes a future 600 cap; it is not a report of the current local stock. The zero on the right does not prove a one-turn delay. This does not tell us when the native engine counts a depot for tactical use or AI evaluation.
 

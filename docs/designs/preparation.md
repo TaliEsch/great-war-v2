@@ -15,7 +15,9 @@
 
 ## Native alternative · one turn to establish a depot
 
-**Reopened by the owner, 16 Dec.** P3 and P4 never reached the campaign. The failed restart does not identify a faulty file. [P7](../../workers/P7.md) tests one region on the original 0.7 after P2. Choose a region now, tying up resources while the front can shift, or keep funds and rely on existing depots. This is advance staging for either attack or defence, not a reserved assault, railway graph, free stock or delayed grant. The one-turn interval is a game value, not a historical estimate. See the Verdun/Somme timing references below. Unlike a custom fee, the engine owns technology, purchase, region, completion and any resulting cap. No Lua debit, event, timer, second source of supply or data from a different VM.
+**Cut after [P7](../tests/preparation.md#p7--amiens-one-order):** the level-I icon and pipeline appeared immediately after payment and were unchanged next month. Keep ordinary native depots, not this delay.
+
+**Prior hypothesis, reopened by the owner, 16 Dec.** P3 and P4 never reached the campaign. The failed restart does not identify a faulty file. [P7](../../workers/P7.md) tested one region on the original 0.7 after P2. Choose a region now, tying up resources while the front can shift, or keep funds and rely on existing depots. This is advance staging for either attack or defence, not a reserved assault, railway graph, free stock or delayed grant. The one-turn interval is a game value, not a historical estimate. See the Verdun/Somme timing references below. Unlike a custom fee, the engine owns technology, purchase, region, completion and any resulting cap. No Lua debit, event, timer, second source of supply or data from a different VM.
 
 Build 17044257. `SampleMods/CampaignMod/Data/XML/ModConfig.xml:127–176` documents leaf `Modify` and `AdditionalGameObjectXMLFiles`. Relative to `ModTools/src`:
 

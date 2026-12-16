@@ -7,8 +7,9 @@
 **Design slots: 2/2.** First implementation commits below give latest possible start times, not permission to reset a clock. Use earlier work where known. UTC, December 2026:
 
 - **1 · Persistence between battles (first priority).** `1923be2`, 16 Dec 08:12; reach a real mechanic test by 18 Dec 08:12 at latest. P2 stopped before Loaded. Narrow or cut this approach if it cannot reach play. No repeat of the one-off diagnostic authorization.
-- **2 · Depot delay.** `40a6500`, 16 Dec 11:25; real test due by 18 Dec 11:25 at latest. Test reached 16 Dec 14:53 UTC: P7 H05b → H06b, one order; verify delivery separately. No slot opens just for reaching the menu or the test.
-- **Queue, not active:** frontline upkeep, then vulnerable research labs; unlock cost later. See [expected value and parked work](PLAN.md). Admit only after verification or an explicit cut; give every cut a one-line reason. Park W30 and all other prototypes. Preserve prior evidence and report missed gates, not retrospective passes.
+- **2 · Frontline upkeep** (admitted 16 Dec 15:01 UTC after the depot cut). Feasibility only; no implementation yet. Require visible pre-attack cost, AI parity and no loss of the last attack. Keep Supply orders as a measured comparison, not a balanced release feature.
+- **Cut · Depot delay** (`40a6500`, 16 Dec 11:25; tested 14:53). [P7 H05b–H07b, H09c–d](docs/tests/preparation.md#p7--amiens-one-order): the first level and 400 pipeline appeared immediately for 400 Gold and were unchanged in June. No verified delay. Does not increase the count.
+- **Queue, not active:** vulnerable research labs next; unlock cost later. See [expected value and parked work](PLAN.md). Admit only after verification or an explicit cut. W30 and other prototypes parked. Preserve evidence; report missed gates, not retrospective passes.
 
 **Current daily 0.8 `v2-day2.2`**: both skirmishes plus a larger Supply order. Built from master `3672629`; lead verified [P5](workers/P5.md) Loaded, Allied May 1916 Soldier and settlement. Owner reopened the separate tagged 0.7 depot test after P2. P3 and P4 never reached campaign; [P7](workers/P7.md) reached Allied May 1916 and ordered once in Amiens (H01k, H02e, H05b–H07b).
 
@@ -19,13 +20,13 @@
 | Regional memory: shelled ground, trenches, strongpoints | MUST | Partial on master: Verdun observer + [optional diagnostic dialog](docs/OBSERVER.md), no live effect | No | No |
 | Campaign battle variety: raids, holds, breakthroughs, sieges | MUST | [Offline hold](docs/tests/orders.md) on master; [Stage 7: revise](docs/egm/goldfish/orders/critic_report.md), no campaign binding | No | No |
 | Home-front choices and delayed consequences | MUST | Partial: [1916 ballot → relief](docs/designs/crises.md), offline rule only; no delivery | No | No |
-| Multi-turn offensive preparation | MUST | Partial: [Verdun commitment](docs/designs/preparation.md) offline; 0.7 depot reopened for one regional order after P2 | No | No |
+| Multi-turn offensive preparation | MUST | Partial: [Verdun commitment](docs/designs/preparation.md) offline; 0.7 delay cut after P7 | No | No |
 | Seasons and mud | SHOULD | No V2 change | No | No |
 | AI reserves, counters, repeat-failure restraint | SHOULD | No V2 change | No | No |
 | Rail logistics | SHOULD | No rail rules | No | No |
 | Supply order size | Logistics pilot | [1,000 Gold per order](docs/designs/preparation.md#supply-orders--08-pilot), not rail or a delivery delay | **Yes**, [P5 F04b–F07b](docs/tests/preparation.md#p5--one-order-settled): −1,000 Gold, +400 Supply, (5) → (4) | Yes, 0.8 |
 | [Research labs and unlock economy](docs/designs/research.md) | Queued; integer scale chosen, factor pending | Parked proposal | No | No |
-| Frontline upkeep | Queued; see [shared economy](docs/designs/campaign-v2.md#one-campaign-economy) | No | No | No |
+| Frontline upkeep | Active feasibility; see [shared economy](docs/designs/campaign-v2.md#one-campaign-economy) | No | No | No |
 | Lessons and doctrine | COULD | No | No | No |
 | Belleau Waist | First play check | Skirmish; paint only, no forest effects | **Yes**, setup, movement and AI capture [A02–17](docs/tests/day2-results.md) | Yes, 0.8 |
 | Bellicourt | Second play check | Ordinary skirmish; M7 untested | **Yes**, [C05c–C10](docs/tests/day2-results.md#p1--1024-utc--field-pass-y-interrupted) movement and AI capture; Y transit unknown | Yes, 0.8 |
@@ -37,6 +38,11 @@
 | Champagne AI | Deferred | No active change | No | No |
 
 **Daily integrated build · verified-only owner checkpoint 22 Dec evening unless cancelled · no freeze or fixed final deadline.** Keep all eight and maps in scope as backlog, not simultaneous designs. A skirmish does not verify a campaign feature. Play-tests run in play-test workers via `../real-game-run` (AGENTS, owner 16 Dec). At risk: precise physical damage replay, permanent point control and the cross-battle state bridge. No full railway simulator or per-unit XP system forecast.
+
+## 16 Dec 15:01 UTC · owner rules merged, depot tested
+
+- #32 `39e5b3c` APPROVE, no open findings, squash `aa46c16`. Daily retained, 22 Dec cancellable checkpoint; no freeze or final deadline. Two slots, 48-hour clocks. P2 authorization exhausted. No new W30 design work.
+- Lead inspected P7 H08l, H09c and H09d plus May frames. [One regional transaction](docs/tests/preparation.md#p7--amiens-one-order), no visible delay. Cut the delay, not native depots. **Do not replace the 0.8 Supply pilot with 0.7.** Stock XML and AI specify 500 vs the observed 1,000 human order; P6 did not establish stock settlement. Do not carry the larger order into a balanced handoff without parity.
 
 ## 16 Dec 14:55 UTC · owner cadence comparison
 
