@@ -3,4 +3,4 @@
 set -euo pipefail
 umask 077
 cd "$(dirname "$(realpath "$0")")/../.."
-exec flock -E 73 -w 60 /home/tali/Tali/AI/GreatWar/game.lock python3 -I tools/bourlon_editor/isolate.py "$@"
+exec /home/tali/Tali/AI/GreatWar/editor-lock bash -ec 'sleep 65; exec python3 -I tools/bourlon_editor/isolate.py "$@"' -- "$@"

@@ -27,7 +27,7 @@ folder = Path('/evidence')
 
 
 def do(*args):
-    sp.run(['xdotool', *args], check=True, timeout=7)
+    sp.run(['xdotool', *args], check=True, timeout=18)
 
 
 def snap(name):
@@ -37,9 +37,9 @@ def snap(name):
 
 
 def box(a):
-    do('mousemove', *a[:2], 'sleep', '.8', 'keydown', 'Control_L', 'sleep', '.6',
-       'mousedown', '1', 'sleep', '.75', 'mousemove', *a[2:], 'sleep', '.95',
-       'mouseup', '1', 'sleep', '.6', 'keyup', 'Control_L')
+    do('mousemove', *a[:2], 'sleep', '1.5', 'keydown', 'Control_L', 'sleep', '1.5',
+       'mousedown', '1', 'sleep', '2', 'mousemove', *a[2:], 'sleep', '2',
+       'mouseup', '1', 'sleep', '1.5', 'keyup', 'Control_L')
 
 
 with (folder/'steps').open() as f:
@@ -60,6 +60,11 @@ with (folder/'steps').open() as f:
             snap(a[0])
         elif op == 'expect':
             name, *title = a
+            for _ in range(20):
+                tree = sp.check_output(["xwininfo", "-root", "-tree"], text=True, timeout=5)
+                if " ".join(title) in tree:
+                    break
+                time.sleep(1)
             snap(name)
             if (' '.join(title)) not in (folder/(name+'.txt')).read_text():
                 raise SystemExit('wrong window at ' + name)

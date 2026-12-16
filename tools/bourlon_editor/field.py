@@ -38,10 +38,12 @@ def relief(folder):
         require(im.size == (683,838) and im.mode == 'RGB', 'wrong export')
         exported = np.array(im).astype(float)
     require((exported == exported[:,:,:1]).all(), 'neutral export required')
-    expected = (Z.astype(float)-150)*255/59
+    # Entire field above water: editor stretches from zero, not minimum land.
+    z = Z.astype(float)*1110/255-570
+    expected = z*255/z.max()
     delta = abs(exported[:,:,0]-expected)
     print('height MAE, max:', delta.mean(), delta.max())
-    require(delta.max() <= 2 and delta.mean() <= 1, 'registration drift')
+    require(delta.max() <= 1.01 and delta.mean() <= 1, 'registration drift')
     for xy in [(0,0),(-7600,7800),(4640,2640),(4400,-9400)]:
         c,r = pixel(xy)
         print(xy, (c,r), int(Z[r,c]), int(exported[r,c,0]), height(Z,xy))

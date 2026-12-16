@@ -31,8 +31,8 @@ expect complete V2_BOURLON_01.ted - V2_BOURLON_01_ALLIED_CTRL.sob
 move 1067 830
 key ctrl+d
 wait 1
-wheel 60 5
-wait 5
+wheel 38 5
+wait 40
 snap plain
 move 995 1268
 wait 2

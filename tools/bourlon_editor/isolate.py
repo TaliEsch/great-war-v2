@@ -13,24 +13,56 @@ def check(condition, reason):
         raise SystemExit(reason)
 
 
-LOCK = Path('/home/tali/Tali/AI/GreatWar/game.lock')
+BASE = Path('/home/tali/Tali/AI/GreatWar')
+
+
+def slot(pid):
+    # editor-lock's short-lived flock -n FD process has exited. Its
+    # open file description is kept locked in the parent shell.
+    proc = Path('/proc')/str(pid)
+    if (proc/'cmdline').read_bytes().split(b'\0')[1:2] != [os.fsencode(BASE/'editor-lock')]:
+        return None
+    for fd in (proc/'fd').iterdir():
+        path = Path(os.readlink(fd))
+        if path not in [BASE/'editor-slot-1.lock', BASE/'editor-slot-2.lock']:
+            continue
+        st = path.stat()
+        ident = f'{os.major(st.st_dev):02x}:{os.minor(st.st_dev):02x}:{st.st_ino}'
+        for line in (proc/'fdinfo'/fd.name).read_text().splitlines():
+            words = line.split()
+            if words[2:5] == ['FLOCK','ADVISORY','WRITE'] and words[6:] == [ident,'0','EOF']:
+                return path
+    return None
 
 
 def locked():
-    # util-linux flock remains the parent through the bwrap call. Match
-    # the actual lock inode, not just an argv string or a global flag.
-    stat = LOCK.stat()
-    dev = stat.st_dev
-    ident = f'{os.major(dev):02x}:{os.minor(dev):02x}:{stat.st_ino}'
-    target = ['FLOCK', 'ADVISORY', 'WRITE', str(os.getppid()), ident, '0', 'EOF']
-    check(any(line.split()[1:] == target for line in Path('/proc/locks').read_text().splitlines()),
-          'shared game lock required; use heavy claim and launch')
+    check(slot(os.getppid()), 'locked editor parent required')
+
+
+def peer(pid, rows):
+    sandbox = False
+    while pid in rows:
+        pid0 = pid
+        pid, comm, argv = rows[pid]
+        if comm == 'bwrap' and '--unshare-all' in argv and '--chdir /game ' in argv:
+            sandbox = True
+        if sandbox and comm == 'editor-lock':
+            other = slot(pid0)
+            return other and other != slot(os.getppid())
+    return False
 
 
 def idle():
-    processes = sp.check_output(['ps', '-Aww', '-o', 'comm=,args='], text=True, errors='replace')
+    processes = sp.check_output(['ps', '-Aww', '-o', 'pid=,ppid=,comm=,args='], text=True, errors='replace')
+    rows = {}
     for line in processes.splitlines():
+        pid, parent, comm, *args = line.split(None, 3)
+        rows[pid] = parent, comm, ''.join(args)
+    for pid, (_, comm, argv) in rows.items():
+        line = comm+' '+argv
         if re.search(r'(?i)^\s*(?:\S+\.exe\b|wine|proton|greatwar|thegreatwar|public_pg|pressure-vessel|reaper\b|steam-launch-wr)|(?:[\\/ ]TheGreatWar[\\/]|[\\/]compatdata[\\/]2109370\b|SteamLaunch AppId=)', line):
+            if peer(pid, rows):
+                continue
             raise SystemExit('Possible game process; refusing editor')
 
 
@@ -114,7 +146,7 @@ def main(tag, recipe):
     env = dict(PATH='/usr/bin:/bin', HOME='/home', USER='tali', LANG='C.UTF-8', DISPLAY=':93',
                XDG_RUNTIME_DIR='/run/xdg', STEAM_COMPAT_DATA_PATH='/prefix', STEAM_COMPAT_CLIENT_INSTALL_PATH='/steam',
                STEAM_COMPAT_INSTALL_PATH='/game', VK_DRIVER_FILES='/usr/share/vulkan/icd.d/lvp_icd.json',
-               __EGL_VENDOR_LIBRARY_FILENAMES='/usr/share/glvnd/egl_vendor.d/50_mesa.json', LIBGL_ALWAYS_SOFTWARE='1', LP_NUM_THREADS='2', DXVK_FRAME_RATE='12', PROTON_USE_WINED3D='1', PROTON_USE_XALIA='0', DXVK_LOG_LEVEL='info', DXVK_LOG_PATH='Z:\\evidence', WINEDEBUG='-all,err+all')
+               __EGL_VENDOR_LIBRARY_FILENAMES='/usr/share/glvnd/egl_vendor.d/50_mesa.json', LIBGL_ALWAYS_SOFTWARE='1', LP_NUM_THREADS='2', DXVK_FRAME_RATE='6', PROTON_USE_WINED3D='1', PROTON_USE_XALIA='0', DXVK_LOG_LEVEL='info', DXVK_LOG_PATH='Z:\\evidence', WINEDEBUG='-all,err+all')
     for key, val in env.items():
         args.extend(['--setenv', key, val])
     guard = runpy.run_path(str(root/'tools/smoke-guard.py'))

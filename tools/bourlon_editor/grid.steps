@@ -28,7 +28,7 @@ move 1067 830
 key ctrl+d
 wait 1
 wheel 60 5
-wait 5
+wait 20
 move 534 828
 wait 1
 snap grid
