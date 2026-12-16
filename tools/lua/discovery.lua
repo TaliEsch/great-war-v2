@@ -13,8 +13,11 @@ return function(source, load, sandbox, restricted)
         end
         return seen,n
     end
-    local function exercise(human, refs, request, drop, reply)
+    local function exercise(human, refs, request, drop, reply, team)
         local cpu=3-human
+        team=team or {0,1,2}
+        local owner={[team[1]]=1,[team[2]]=2,[team[3]]=3}
+        assert(owner[0] and owner[1] and owner[2]==3)
         local host=sandbox()
         host.PG_Print=noop
         local game,server=host.PG_Require('Libs.PGGame'),host.PG_Require('Libs.PGServer')
@@ -71,8 +74,8 @@ return function(source, load, sandbox, restricted)
         ai.PGAI={Initialize_This_Player=function(id) assert(id==cpu) end, Get_Local_Player=function() return cpu end}
         function game.Get_Player_Faction(id) return 'Faction'..id end
         function game.Is_Player_Human(id) return id==human end
-        function game.Get_Player_Team_ID(id) return id-1 end
-        function game.Get_Object_Owner_Player(obj) return obj.team+1 end
+        function game.Get_Player_Team_ID(id) return assert(team[id]) end
+        function game.Get_Object_Owner_Player(obj) return assert(owner[obj.team]) end
         function game.Get_Object_By_Name(name) return refs[name] end
         function game.Get_Object_Name(obj) return obj.name end
         function game.Is_Object_Valid(obj) return obj~=nil and refs[obj.name]==obj end
@@ -129,7 +132,7 @@ return function(source, load, sandbox, restricted)
             assert(mine.team==1 and enemy.team==0 and gd.DisableDefense and not next(gd.Events))
             return
         end
-        assert(mine.team==cpu-1 and enemy.team==human-1)
+        assert(mine.team==team[cpu] and enemy.team==team[human])
         local all=gd.AttackTargets.Targets
         local found,n=names(all)
         local own,a=names(gd.MyControlPoints)
@@ -137,7 +140,7 @@ return function(source, load, sandbox, restricted)
         assert(missing==1 and (localField or a==b) and a+b==n)
         for name,r in pairs(refs) do
             assert(found[name] and seen[r]==(r==enemy and 2 or 1),name)
-            assert(own[name]==(r.team==cpu-1 or nil) and other[name]==(r.team==human-1 or nil))
+            assert(own[name]==(r.team==team[cpu] or nil) and other[name]==(r.team==team[human] or nil))
         end
         local avg=misc.GetAveragePosition(all)
         -- LuaJIT 2.1 with these files; # on a table with holes is not portable.
@@ -165,13 +168,13 @@ return function(source, load, sandbox, restricted)
             local expected,lost=1,false
             for j,p in ipairs(points) do
                 local theirs=math.floor(mask/2^(j-1))%2==1
-                p.team=(theirs and human or cpu)-1
+                p.team=team[theirs and human or cpu]
                 if theirs then expected=expected+1; lost=lost or own[p.name] or false end
             end
             local choices,retake=offense:GetPriorityTargets()
             local keys,count=names(choices)
             assert(count==expected and keys[enemy.name] and retake==lost)
-            for _,r in ipairs(choices) do assert(r.team==human-1) end
+            for _,r in ipairs(choices) do assert(r.team==team[human]) end
             local values=offense:GetPriorityTargets(false,nil,nil,true)
             for _,entry in ipairs(values) do assert(entry.value==0 and keys[entry.target.name]) end
         end
@@ -190,18 +193,29 @@ return function(source, load, sandbox, restricted)
         return refs
     end
     local queue={}
-    local function collect(seat,refs,requests,reply)
+    local cases={}
+    local function collect(seat,refs,requests,reply,team)
+        if reply then
+            -- Keep the named opening independent of both the lobby and the CPU.
+            for name,r in pairs(refs) do
+                local allied=name=='PLAYER_COMMAND_TRENCH' or name:match('^CAPTURE_POINT_ALLIED_')
+                assert(r.team==team[allied and 1 or 2],name)
+            end
+            team={unpack(team)}
+            local key=seat..':'..reply..':'..team[1]
+            assert(not cases[key]); cases[key]=true
+        end
         local copy={}
         for k,r in pairs(refs) do copy[k]={name=r.name,team=r.team,northing=r.northing,easting=r.easting} end
-        queue[#queue+1]={seat,copy,requests,false,reply}
+        queue[#queue+1]={seat,copy,requests,false,reply,team}
     end
     local function run()
-        local extra=CROSSING_TEMPLATES and 6 or 0
+        local extra=CROSSING_TEMPLATES and 12 or 0
         assert(#queue==(SOLO_FIELD and 0 or 48+72+6)+extra)
         local states=0
         for _,case in ipairs(queue) do states=states+exercise(unpack(case)) end
         if SOLO_FIELD then
-            assert(extra==6 and states==(FIELD_COORDS and 16 or 8)*extra)
+            assert(extra==12 and states==(FIELD_COORDS and 16 or 8)*extra)
             print('Single-field AI handoffs:',extra,'ownership queries:',states)
             return
         end

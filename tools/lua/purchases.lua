@@ -33,7 +33,7 @@ return function(host,source,load,provide,game,server,misc,cpu,reply)
         wanted[k]=nil
         local group=(FIELD_COORDS and x<0) or (not FIELD_COORDS and y < -7000)
         if reply=='refuse' or reply=='decline' and group then return nil,'fixture rejection' end
-        local o={kind=kind,easting=x,northing=y,team=cpu-1}
+        local o={kind=kind,easting=x,northing=y,team=game.Get_Player_Team_ID(id)}
         placed[k]=o; cash=cash-2; n=n+1
         return o,''
     end
@@ -51,6 +51,9 @@ return function(host,source,load,provide,game,server,misc,cpu,reply)
         -- Record, do not compensate for, stock minimum supplement on *spend*.
         assert(spent==100 and #writes==1 and writes[1]==100-2*n)
         assert(#self.GameplayData.Assets.DefensiveTrenches==n)
+        for _,o in pairs(placed) do
+            assert(game.Get_Object_Owner_Player(o)==id and o.team==game.Get_Player_Team_ID(id))
+        end
         return spent
     end
     return purchase

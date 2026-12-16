@@ -72,4 +72,4 @@
 70. [ ] Lead: [single-field private staging](docs/designs/wood-deployment.md#0418--one-receipt-one-private-smoke-root); preserve the original Bellicourt control exactly. Never register an unreviewed map.
 71. [x] Lead: [pair D1/D2 with the local skirmish handoff](docs/designs/wood-deployment.md#0426--rehearse-an-existing-duty-on-each-field-never-the-first-smoke) in temporary, unregistered Lua only. No effect on the ordinary private stages.
 72. [x] Lead: [compare deployment observations with saved roles and territories](docs/designs/bellicourt-layers.md#16-dec--compare-the-deployment-report-to-what-was-saved). Replace side-only terrain stubs; never infer reserve eligibility or AI supply grants.
-73. [ ] Lead: [exercise the private AI handoff under reversed team numbering](docs/designs/wood-deployment.md#0444--carry-the-actual-seat-map-across-the-ai-handoff), distinguishing player from team in placement and subsequent ownership.
+73. [x] Lead: [exercise the private AI handoff under reversed team numbering](docs/designs/wood-deployment.md#0444--carry-the-actual-seat-map-across-the-ai-handoff), distinguishing player from team in placement and subsequent ownership.

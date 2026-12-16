@@ -302,3 +302,7 @@ Owner trial target 21 December evening; deadline 22 December 2026. **Game-verifi
 ### 04:39 GMT · Bellicourt start comparison
 
 * [Private diagnostic now compared to the editor lists](docs/tests/bellicourt-layers.md#lead--16-dec-0439-gmt--observations-against-saved-objects) instead of assuming each bank has only one region. Three reserve locations need their point-specific checks. Twelve synthetic openings, no game evidence, no change to the ordinary stage or diagnostic. Waiting on official field handoffs and launch clearance.
+
+### 04:46 GMT · swapped teams in both Lua environments
+
+* [Bellicourt deployment and targeting](docs/tests/wood-deployment.md#16-december-0446--player-ids-are-not-team-numbers) passed the reversed team-number check on the two paid layouts. The player/team distinction now follows each map into its AI harness. No new gameplay or launch. Proposed wood openings use the same check; still require final editor receipts.

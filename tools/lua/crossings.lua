@@ -75,7 +75,7 @@ local function crossing(reply,fault,expected,collect,load)
             for name in pairs(places) do assert(handlers[refs[name]]==g.VictoryCPCheck) end
             local ai=stem..(seat==1 and 'NORTH' or 'SOUTH')..'_000'
             assert(requests.LoadTrenchData=='TrenchTemplates.'..ai)
-            if not fault and not t.award then collect(seat,refs,requests,reply) end
+            if not fault and not t.award then collect(seat,refs,requests,reply,t.team) end
             signals.GamePhaseStarted{PhaseName='GAME_PHASE_TACTICAL_PRE_BATTLE'}
             if t.deployed then t.deployed() end
             assert(advance(5)==1 and asked()==1 and #reads==0)
@@ -196,7 +196,12 @@ return function(fixture,source,load,seeds,collect)
         local function run(reply,fault,expected)
             fixture(source,load,base,seat,false,seeds[1],true,nil,reply,crossing(reply,fault,expected,collect,load))
         end
-        for _,reply in ipairs({'accept','decline','refuse'}) do run(reply); run(reply,'late') end
+        for _,reply in ipairs({'accept','decline','refuse'}) do
+            run(reply); run(reply,'late')
+            local swapped=crossing(reply,nil,nil,collect,load)
+            swapped.team={1,0,2}
+            fixture(source,load,base,seat,false,seeds[1],true,nil,reply,swapped)
+        end
         for _,mode in ipairs({'native','exchange','silent','old'}) do
             local t=crossing('decline',nil,nil,collect,load)
             t.award=mode
@@ -205,5 +210,5 @@ return function(fixture,source,load,seeds,collect)
         for fault,reason in pairs({zero='start',invalid='absent',absent='absent',duplicate='identity',
                 changed='changed',neutral='owner',owner='owner',extra='extra'}) do run('decline',fault,reason) end
     end
-    print(label..': 12 skirmish starts through settlement, 16 invalid setups stopped; 8 surrender probes; 64 lobby cases; pieces per bank: '..pieces)
+    print(label..': 18 skirmish starts through settlement, 16 invalid setups stopped; 8 surrender probes; 64 lobby cases; pieces per bank: '..pieces)
 end
