@@ -32,6 +32,7 @@
 - P4: lead inspected private `../play-evidence/P4/E01a–h` and `E01p.png`. Menu build 822194 and daily 0.7 Supply depots selected; restart 12:12:11, still at photosensitivity screen 12:15:18 without an actionable button. P4 reports system not-responding prompt 12:15:59, stopped input. Not proof of Loaded, gameplay or a specific cause. Await cleanup; no third depot attempt.
 - #23 `9814421` vs master `cc05ca9`. Different method: global Supply order step rather than building delay. No depot XML, tactical change, runtime fork or change to the AI's separate 500 request. Inspected diff for contract updates and sole registration; same package, selector and two field controls. Not regional memory, rail routes or trial content.
 - Lead `tools/check` before/after: 11 tools folders / 193 files, 140 Python / 16,129 → 16,120 lines, both complete duplicate reports zero, 16 Lua, 64 shared + 4 smoke, three offline replays (`work/supply-check.HZ1uYttT`). Branch 0.8 preview extracted and replayed offline only. No game claim.
+- #23 `6fcc16e` resolves both lows on `9814421`: contract now names Supply; tests inject `V2_Supply.xml` in both observers, not the obsolete depot caption. Inspected follow-up; lead `tools/check` master `339793d` vs proposed `29e90a2`, same counts and both full duplicate reports zero (`base2` / `combined2` in the same directory). No payload changes.
 
 ## 16 Dec 12:09 UTC · owner released P4 early
 
