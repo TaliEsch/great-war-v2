@@ -98,6 +98,9 @@ source = runpy.run_path(str(Path(__file__).with_name('source.py')))
 
 
 TERRAIN = {'original': source['TED'],
+           'pair8': '5ebb702de7b5ceff7ce38c1fb1703d7a7db4b84db58aea3484543a0268d16c53',
+           'pair7': '0d029371b9154302a8791cbca7ad8106fe595fafb8eba028718dc8ac7f819a11',
+           'pair6': 'c21f2045b431c6b522e03bc67e70cced7e14e291c5b4fa54e18dd6aa835df8ac',
            'groves3': 'a80ab940c6c1be46e610b7d3627e1409d62f3cbc8bbae57aa711bb1e6cfbc89c',
            'groves2': 'b7c2faf8cb3706e04e9bf8e252c9d19fc8709b04a89b5c693e7ef420ad29ebbd',
            'pilot1': '838b5c9fda8cb94b7ca20067d6a657c0db40c47e216d6306ccb713c53d76d019'}

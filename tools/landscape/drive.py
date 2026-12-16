@@ -122,6 +122,27 @@ with Path('/steps').open() as f:
             do('mousemove', x, y, 'sleep', rest, 'keydown', 'Shift_L',
                'sleep', rest, 'mousedown', '1', 'sleep', '1.1' if op == 'plant' else '.55', 'mouseup', '1',
                'sleep', '.8', 'keyup', 'Shift_L')
+        elif op in ('group','slowgroup','prime'):
+            if not tall or len(a)!=8 or count()!=0:
+                raise SystemExit('bad group')
+            first = a[-2:] if op == 'prime' else a[:2]
+            do('mousemove',*first,'sleep','2','keydown','Shift_L','sleep','2')
+            if op == 'prime':
+                do('mousemove','903','1033','sleep','2','mousemove',*first,'sleep','4')
+                snap('primed')
+            for i, (x,y) in enumerate(zip(a[::2],a[1::2])):
+                if not (880 <= int(x) <= 1320 and 590 <= int(y) <= 1060):
+                    raise SystemExit('check site')
+                do('mousemove',str(int(x)-2),y,'sleep','1.5','mousemove',x,y,'sleep','3')
+                if op == 'slowgroup':
+                    do('mousemove',x,str(int(y)+1),'sleep','2','mousemove',x,y,'sleep','3')
+                snap(f'hover{i}')
+                do('mousedown','1','sleep','.35','mouseup','1','sleep','4')
+                snap(f'planted{i}')
+            do('keyup','Shift_L','sleep','4')
+        elif op == 'four':
+            if count()!=4:
+                raise SystemExit('wrong final count')
         elif op == 'tree':
             place(*map(int,a))
         elif op == 'pan':

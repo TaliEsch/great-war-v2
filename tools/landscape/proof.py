@@ -4,7 +4,6 @@ import json
 import os
 from pathlib import Path
 import re
-import sys
 
 from PIL import Image
 
@@ -20,6 +19,8 @@ def session(tag, recipe, candidate):
     check(re.fullmatch('[a-zA-Z0-9_-]+',tag), 'bad tag')
     run = WORK/'runs'/tag
     private(run, True)
+    for name in ['steps','input','console']:
+        private(run/name)
     expected = approved(Path(__file__).resolve().with_name(recipe+'.steps'))
     check((run/'steps').read_bytes() == expected, 'steps drift')
     check((run/'input').read_text() == candidate+' '+TERRAIN[candidate]+'\n','wrong input')
@@ -36,6 +37,9 @@ def session(tag, recipe, candidate):
         if op in ('expect','snap'):
             for ext in ['.txt','.png']:
                 private(folder/(args[0]+ext))
+    if recipe.startswith('save-'):
+        check(NAME+'.ted* -' in (folder/'after.txt').read_text() and
+              NAME+'.ted -' in (folder/'saved.txt').read_text(), 'missing dirty to clean transition')
     return folder
 
 
@@ -73,6 +77,7 @@ def playback(candidate, control, ground, grid, height, art):
         check(colour.format=='TGA' and colour.size == (683,838) and
               colour.convert('RGB').tobytes()==paint.tobytes(), 'colour drift')
     print('height',digest(png),'colour',digest(tga))
+    evidence['control'] = WORK/'runs'/control/'evidence'
     return evidence
 
 
@@ -122,3 +127,21 @@ def selected(candidate, checks):
         points.append(xy)
     check(len(points)==4 and sum(x>0 and y>0 for x,y in points)==2 and
           sum(x<0 and y<0 for x,y in points)==2,'need two separated pairs')
+
+
+# Manual transcription of the reopened Object Control panel. Pin original frames,
+# not crops or OCR; re-review if a session is replaced.
+CENSUS = {
+    'a': ((6521,4938,257), '55f9f351539bb51e918f28efea52d1767d89989c10ca80aba02ff6c82e187216'),
+    'b': ((6390,5605,253), '0f6061a11f33ed7eb5902967e41d563a2a7ddd5e13a8198f89dee81577501db7'),
+    'd': ((-4559,-5925,253), '91fe205c13c9137d195563db8d64bde3f1d7f1000a1a62c0fcc60a7b882f16b0'),
+    'e': ((-4268,-5422,253), 'de0261c57d318a6a7c009b8f76bc69187a4ebeaef6cb755f6e6d0e62f2c3057e'),
+}
+
+
+def check_save():
+    writer = session('pair8','save-prime','original')
+    reader = session('census8','pairs','pair8')
+    selected('pair8',{reader/(name+'.png'):record for name,record in CENSUS.items()})
+    print(inventory('pair8')[0])
+    return dict(writer=writer,census=reader)

@@ -15,7 +15,7 @@ wait 10
 move 1067 830
 key ctrl+d
 wait 2
-wheel 38 5
+wheel 60 5
 wait 10
 snap approach
 click 1067 828

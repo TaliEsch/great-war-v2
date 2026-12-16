@@ -23,7 +23,7 @@ wait 18
 move 1067 830
 key ctrl+d
 wait 1
-wheel 38 5
+wheel 60 5
 wait 18
 snap movement
 click 1374 62
