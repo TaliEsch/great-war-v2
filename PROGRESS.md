@@ -46,6 +46,8 @@
 
 - #35 follow-up `b31cfb2`: confirmed the two green **+375** reserve figures from native K05c/h crops, not a subtraction. Checked report line 10 correction and repeated `tools/check` on `d2c2ed6` vs `86cde2e` (`base2`, `combined2`); all counts unchanged and both full duplicate reports zero.
 
+- #35 `b31cfb2` APPROVE, no outstanding findings; [P9 report](workers/P9-report.md) merged `d415ef4`, worktree retired. No new verified mechanic. Keep the private receipt out of the daily.
+
 ## 16 Dec 16:23 UTC · P9 reached June
 
 - Lead checked K07n and K08a–d. One advance from May 5,985 Gold / 1,900 Supply to June 7,485 / 1,900, same visible owners. Spy and turn notices only. Manual route solved; no confirmed qualifying destruction or cross-turn delivery. No promotion, no repeat of this diagnostic and no clock reset.
