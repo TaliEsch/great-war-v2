@@ -31,6 +31,7 @@
 
 - #22 `d16592d` vs `85bc8fb`: reviewed Hooks → Core and engine boundary, one shared disable path, no stock bypass or regional writes. Off-round ownership used to drop silently before candidate selection. Schema 3 rejects older roots. Simulated only; daily unchanged.
 - Lead `tools/check` and both full duplicate reports: 11 tools folders / 193 files, 140 Python / 16,129 lines, 0 duplicate lines, 16 mod Lua, 64 shared + 4 smoke and 3 replays on each (`work/churn.k3cx5L45`). Both observer modes replayed extracted scripts with the stock sandbox and native doubles, including ownership timing and expiry. Not game evidence.
+- #22 follow-up `30a6afd`: fixed both low findings from `d16592d` (direct off-round Core dispatch and non-ownership unreadable round controls). Inspected changes and repeated lead comparison `ad02659` → combined `aca72e0`, both duplicate files zero and all counts unchanged (`base2`, `combined2`, `kit2` under the same private directory). Same shared disable path; receipt replay offline only.
 
 ## 16 Dec 11:44 UTC · cleanup confirmed by Claude
 
