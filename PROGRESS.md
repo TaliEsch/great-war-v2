@@ -246,3 +246,7 @@ Owner trial target 21 December evening; deadline 22 December 2026. **Game-verifi
 
 * [W15 historical starts](docs/tests/bellicourt-exports.md) merged `5b7f8f6`. Lead checked the two private exports and omission-only join against the original W5 assets. This removes the missing-file blocker only. The historical Allied AI still picks the wrong command, the straight Village links almost intersect the commands, and no historical card is active. The [ordinary skirmish](docs/BELLICOURT.md) remains the first Bellicourt game candidate; no launch.
 * [W17](workers/W17.md) prepares visible scenery on a **copy** of the ordinary autumn trial, with no movement changes. Original autumn and basic controls retained. W9 and W16 pending. No change to the Steam stop.
+
+### 03:01 GMT · private deployment comparison
+
+* Kept the original Bellicourt archive first. A [separate diagnostic](docs/tests/bellicourt-layers.md#lead--16-dec-0301-gmt--deployment-diagnostic-not-the-first-trial) records the two starts, five claims including commands, ten exits, template choice and both supply readings during deployment. Verified matched behavior in the sandbox, including broken reads. Does not infer actual placement or reserve availability. No game clearance or preview change. Forest work next.
