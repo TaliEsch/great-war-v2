@@ -17,12 +17,13 @@ def artwork(depth, solo):
 
     for y in (76, 782):
         pen.line((80, y, 1120, y), gold, 4)
-    caption(80, 138, 34, 'THE GREAT WAR     /     V2                         PRIVATE TEST', gold)
+    caption(80, 138, 34, 'THE GREAT WAR   /   V2', gold)
+    caption(840, 138, 32, 'PRIVATE TEST', gold, limit=280)
     caption(76, 266, 98, 'Bellicourt', face='Serif', limit=635)
     caption(80, 374, 47, 'Three approaches', limit=590)
     caption(80, 534, 36, 'DEPLOYMENT', gold)
     caption(80, 604, 45, '16 pieces' if depth else '6 pieces')
-    caption(80, 718, 32, 'SINGLE FIELD' if solo else 'ALSO INCLUDES BELLEAU WOOD AND CAMBRAI', gold)
+    caption(80, 718, 30, 'SINGLE FIELD' if solo else 'ALSO INCLUDES BELLEAU WOOD AND CAMBRAI', gold)
 
     for i in range(7):
         x = 724+64*i
