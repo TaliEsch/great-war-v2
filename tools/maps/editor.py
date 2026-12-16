@@ -16,7 +16,10 @@ def vector(value):
 
 def read_sob(file):
     path = Path(file)
-    raw = path.read_bytes()
+    return parse_sob(path, path.read_bytes())[1]
+
+
+def parse_sob(path, raw):
     require(b'<!DOCTYPE' not in raw and b'\0' not in raw, 'expected UTF-8 SOB, no DTD')
     root = ET.fromstring(raw.decode('utf-8-sig'))
     require(root.tag == 'ChunkFile', 'not a ChunkFile')
@@ -71,7 +74,7 @@ def read_sob(file):
     require(len(entries) == len(root.findall('.//MicroChunk[@Name="GameModeClass::MAP_OBJECT_TYPE_NAME_MICROCHUNK"]'))
             + len(root.findall('.//MicroChunk[@Name="SPAWNER_OBJECT_TYPE_NAME_MICROCHUNK"]')),
             'unsupported SOB object nesting')
-    return dict(file=path.name, sha256=hashlib.sha256(raw).hexdigest(), size=size,
+    return root, dict(file=path.name, sha256=hashlib.sha256(raw).hexdigest(), size=size,
                 bounds=[lo, hi], region_grid=grid, regions=regions, objects=entries,
                 counts=dict(Counter(o['type'] for o in entries)))
 

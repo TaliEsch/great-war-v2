@@ -176,3 +176,7 @@ Owner trial target 21 December evening; deadline 22 December 2026. **Game-verifi
 ### 00:14 GMT · field integration
 
 * [Two skirmish controls](docs/tests/lead.md#16-dec--0014-gmt--new-skirmish-starts). Generic unknown name silently sends an unrelated AI layout; official sample explicitly credits player purchases, unlike stock. Both lose all four claim listeners if claims materialise just after map script evaluation. Require field-local templates, stock charging and early reference checks on Waist. No change to the preview or launch stop.
+
+### 00:19 GMT · two-file skirmish intake
+
+* [Offline role checks](docs/tests/map-analysis.md#16-dec--four-claim-intake) now distinguish start markers, named claim children and reserve magnets from the flags that spawn them. Official final and tutorial pairs differ despite matching role counts. Use the final sample as a control, not a template to transplant. This is not native placement or a Waist handoff. Next: start alignment. No change to trial scope or isolation stop.
