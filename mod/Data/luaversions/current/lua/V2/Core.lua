@@ -1,6 +1,6 @@
 -- Exactly one supported operation: a scoped one-round regional condition.
 -- Cleanup uses the original module's allowlist, never an effect ID from a save.
-local core = {}
+local core = {operations={}}
 
 function core.expire(runtime, root, used)
     for _,item in ipairs(runtime.modules) do
@@ -10,17 +10,18 @@ function core.expire(runtime, root, used)
                 used[region] = true
                 local ok, result = pcall(runtime.apply,'remove',region,item.data.effect)
                 if ok and result==true then root.active[region] = nil end
-                runtime.log.result('remove',region,ok and result==true)
+                runtime.log.result(runtime.config,'remove',region,ok and result==true)
             end
         end
     end
 end
 
-function core.request(runtime,root,item,intent,used)
+function core.operations.region(runtime,root,item,intent,used,event,previous)
     local region, data = intent.region, item.data
-    if intent.kind~='region' or not data.regions[region] or not data.regions[intent.source]
+    if event.kind~='round' or previous+1~=root.round or not data.effect or not data.region_cause
+        or not data.regions[region] or not data.regions[intent.source]
         or intent.id~='V2_'..item.rule.id..'_'..region..'_'..root.round
-        or intent.expires~=root.round+1 or intent.cause~='destroyed' or not data.effect
+        or intent.expires~=root.round+1 or intent.cause~=data.region_cause
         or not data.edges[intent.source..':'..region] or used[region] or root.active[region] then return end
     local n = used.candidates
     for _ in pairs(root.active) do n = n+1 end
@@ -28,16 +29,17 @@ function core.request(runtime,root,item,intent,used)
     used[region] = true
     if runtime.config.effects~=true then
         used.candidates = used.candidates+1
-        runtime.log.result('candidate',region,false)
+        runtime.log.result(runtime.config,'candidate',region,false)
         return
     end
+    if type(runtime.apply)~='function' then return end
     -- Reserve cleanup before crossing into native code. Unknown outcome is not success.
     local record = {owner=item.rule.id,expires=intent.expires,confirmed=false}
     root.active[region] = record
     local ok, result = pcall(runtime.apply,'add',region,data.effect)
     if ok and result==false then root.active[region] = nil end
     record.confirmed = ok and result==true
-    runtime.log.result('add',region,record.confirmed)
+    runtime.log.result(runtime.config,'add',region,record.confirmed)
 end
 
 function core.dispatch(runtime,root,event)
@@ -63,13 +65,12 @@ function core.dispatch(runtime,root,event)
             end)
             if not ok or type(intents)~='table' then
                 slot.disabled,slot.data = true,{}
-                runtime.log.result('disabled',rule.id,false)
+                runtime.log.result(runtime.config,'disabled',rule.id,false)
             else
                 slot.data = data
-                if advance and previous+1==root.round then
-                    for _,intent in ipairs(intents) do
-                        if type(intent)=='table' then runtime.core.request(runtime,root,item,intent,used) end
-                    end
+                for _,intent in ipairs(intents) do
+                    local op = type(intent)=='table' and runtime.core.operations[intent.kind]
+                    if op then op(runtime,root,item,intent,used,event,previous) end
                 end
             end
         end

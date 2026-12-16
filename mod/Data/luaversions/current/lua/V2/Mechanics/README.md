@@ -6,7 +6,7 @@
 - `step(state,event,cfg)` receives private copies; returns next state and ordered intents.
 - Example: consume a `destroyed` report at round 4, then `{kind='round',round=5}`.
 - Inputs: `source`, `dest`, `object_type`, `count` for reports; `region` for ownership.
-- `front_memoryData` provides exact pilot edges, thresholds, region order and effect name.
+- `front_memoryData` provides exact pilot edges, thresholds, region order, effect name and `region_cause` accepted by Core.
 
 ## Invariants
 - `built`, `destroyed` and `captured` are distinct. Only destruction qualifies.

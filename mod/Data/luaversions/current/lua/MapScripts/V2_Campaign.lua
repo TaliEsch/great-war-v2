@@ -8,7 +8,7 @@ V2_StockMain = Main
 
 -- Global callbacks have no captured locals. Only V2_State is mechanic save data.
 function V2_Signal(data,params)
-    if V2_State and not V2_Busy then
+    if not V2_Busy and V2_State and V2_Runtime.config.enabled==true then
         V2_Busy = true
         local ok = pcall(function()
             V2_Runtime.hooks.receive(V2_Runtime,V2_State,PGGame.Get_Campaign_Game_Round(),data,params)
@@ -18,27 +18,38 @@ function V2_Signal(data,params)
     end
 end
 
+-- The engine restores sandbox globals, including tables inside V2_Runtime.
+-- Restricted require re-evaluates the current files. Never trust restored policy.
+function V2_LoadRuntime()
+    return {
+        config=require('V2.Config'), core=require('V2.Core'), store=require('V2.Store'),
+        util=require('V2.Util'), log=require('V2.Log'), hooks=require('V2.Hooks'),
+        modules={{rule=require('V2.Mechanics.front_memory'),data=require('V2.Mechanics.front_memoryData')}}
+    }
+end
+
 function V2_Initialize()
+    local saved = V2_State
+    V2_State = nil
+    if PG.IsLoad then V2_Runtime = V2_LoadRuntime() end
     local rt = V2_Runtime
     assert(rt.config.effects==false and rt.apply==nil)
-    if not rt.config.enabled or (V2_State and not PG.IsLoad) then return end
+    if rt.config.enabled~=true then return end
+    if saved and not PG.IsLoad then V2_State = saved; return end
     assert(PGGame.Get_Instance_Name()=='V2_MEMORY_1916')
-    V2_Busy = false
-    V2_State = rt.hooks.start(rt,PGGame.Get_Campaign_Game_Round(),V2_State,PG.IsLoad,
+    V2_State = rt.hooks.start(rt,PGGame.Get_Campaign_Game_Round(),saved,PG.IsLoad,
         Register_Global_Signal,Unregister_Global_Signal,V2_Signal)
 end
 
 function Main()
+    V2_Busy = true
     V2_StockMain()
     if not pcall(V2_Initialize) then
         V2_State = nil
         print('V2 memory disabled: initialization')
     end
+    V2_Busy = false
 end
 
--- Load once before the engine registers functions for save/load, not on each callback.
-V2_Runtime = {
-    config=require('V2.Config'), core=require('V2.Core'), store=require('V2.Store'),
-    util=require('V2.Util'), log=require('V2.Log'), hooks=require('V2.Hooks'),
-    modules={{rule=require('V2.Mechanics.front_memory'),data=require('V2.Mechanics.front_memoryData')}}
-}
+-- Register functions before play, not on each callback.
+V2_Runtime = V2_LoadRuntime()

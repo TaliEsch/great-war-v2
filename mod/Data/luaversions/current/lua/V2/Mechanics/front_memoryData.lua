@@ -1,5 +1,6 @@
 -- Ordered source/destination pairs, not a list of independently swappable region IDs.
-local data = {effect='V2_front_memory_BrokenApproaches', order={}, regions={}, edges={}, thresholds={}}
+local data = {region_cause='destroyed',effect='V2_front_memory_BrokenApproaches',
+              order={}, regions={}, edges={}, thresholds={}}
 for _,id in ipairs({19,20,32}) do
     local region = 'STRATEGIC_REGION_'..id
     data.order[#data.order+1] = region

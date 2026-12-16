@@ -25,7 +25,7 @@ files['mod/Data/luaversions/current/lua/MapScripts/V2_Field.lua'] = {
     }
 }
 files['mod/Data/luaversions/current/lua/MapScripts/V2_Campaign.lua'] = {
-    globals = {'Main','V2_StockMain','V2_Initialize','V2_Signal',
+    globals = {'Main','V2_StockMain','V2_Initialize','V2_Signal','V2_LoadRuntime',
                'V2_State','V2_Runtime','V2_Busy'},
     read_globals = {'PG','PGGame','Register_Global_Signal','Unregister_Global_Signal',
                     TGWStrategicEventManager = {fields = {CampaignInstances = {fields = {

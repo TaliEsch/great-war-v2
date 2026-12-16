@@ -4,6 +4,7 @@ local store = {}
 function store.start(runtime, round, saved, loading)
     local cfg, util = runtime.config, runtime.util
     assert(cfg.enabled==true and util.integer(round,0,cfg.max_round))
+    assert(cfg.effects==false or (cfg.effects==true and type(runtime.apply)=='function'))
     local root = {version=cfg.schema, round=round, slots={}, active={}}
     if loading then
         root = util.copy(saved)

@@ -65,9 +65,7 @@ local function vm(options)
         return true
     end
     local restricted_require=e.require
-    function e.require(key)
-        assert(not loaded[key],key)
-        loaded[key] = true
+    local function read_module(key)
         local file = key:gsub('%.','/')..'.lua'
         if restricted then return restricted_require(key) end
         if file==stock then
@@ -79,15 +77,23 @@ local function vm(options)
         assert(key:match('^V2%.'))
         return load(path..file,e)
     end
+    function e.require(key)
+        assert(not loaded[key] or (e.PG.IsLoad and key:match('^V2%.')),key)
+        loaded[key] = true
+        local value = read_module(key)
+        if key=='V2.Config' then
+            assert(value.effects==false and value.enabled==(arg[3]=='observer'))
+            value.enabled = not options.off
+        end
+        return value
+    end
     load(path..'MapScripts/V2_Campaign.lua',e)
     local rt=e.V2_Runtime
-    for _,library in ipairs({rt.hooks,rt.core,rt.util,rt.store,rt.modules[1].rule,rt.log}) do
+    for _,library in ipairs({rt.hooks,rt.core,rt.core.operations,rt.util,rt.store,rt.modules[1].rule,rt.log}) do
         for k,v in pairs(library) do
             if type(v)=='function' then assert(debug.getupvalue(v,1)==nil,k) end
         end
     end
-    assert(rt.config.effects==false and rt.config.enabled==(arg[3]=='observer'))
-    rt.config.enabled = not options.off
     assert(not rt.apply)
     -- Synthetic effect trials supply a recording adapter *outside* the observer.
     if options.restore then
@@ -98,6 +104,7 @@ local function vm(options)
         end
     end
     e.Main()
+    rt=e.V2_Runtime
     if options.writes and e.V2_State then rt.config.effects,rt.apply=true,record end
     assert(stock_calls==1 and e.TGWStrategicEventManager.CampaignInstances.V2_MEMORY_1916==3)
     if source and not options.restore then assert(next(e.TGWStrategicEventManager.StrategicEventsList)) end
@@ -121,7 +128,7 @@ local function vm(options)
         if options.writes then
             -- Test loads of the hypothetical active mode directly; the observer rejects them.
             e.V2_State=rt.hooks.start(rt,round,saved,true,e.Register_Global_Signal,e.Unregister_Global_Signal,e.V2_Signal)
-        else e.Main() end
+        else e.Main(); rt=e.V2_Runtime end
         assert(e.V2_State and e.V2_State~=saved and e.V2_State.round==round)
     end
     local function snapshot()
@@ -139,6 +146,61 @@ local function report(from,to,n,name)
 end
 vm{off=true}
 vm{fail='destroyed'}
+-- Stale sandbox tables must not control restored policy, even when signals survive.
+do
+    local opts={}
+    local e,send,_,reload,_,log=vm(opts)
+    local previous=e.V2_Runtime
+    previous.config.enabled,previous.config.effects=false,true
+    previous.apply=noop
+    previous.modules[1].data.effect='STALE'
+    previous.modules[1].data.regions[a]=nil
+    reload()
+    local current=e.V2_Runtime
+    assert(current~=previous and current.config.enabled and not current.config.effects and not current.apply)
+    assert(current.modules[1].data.effect=='V2_front_memory_BrokenApproaches' and current.modules[1].data.regions[a]==19)
+    local n=#log
+    current.config.enabled=false
+    send('destroyed',report(a,b,2))
+    assert(#log==n and not next(e.V2_State.slots.front_memory.data))
+    current.config.enabled,opts.off=true,true
+    e.Main()
+    assert(not e.V2_State and not e.V2_Runtime.config.enabled)
+    send('destroyed',report(a,b,2))
+    assert(#log==n)
+end
+do
+    local e,send,advance,_,calls,log=vm{}
+    local rt=e.V2_Runtime
+    rt.config.log_prefix='fixture '
+    local n=#log
+    e.V2_Signal({},nil)
+    e.V2_Signal({}, {kind='bad raw text'})
+    send('round',{Round=99})
+    send('ownership',{RegionID=-1})
+    send('destroyed',report('bad raw text',b,2))
+    for i,kind in ipairs({'unknown','unknown','round','ownership','destroyed'}) do
+        assert(log[n+i]=='fixture ignored '..kind..' r=4')
+    end
+    assert(e.V2_State.round==4 and not next(e.V2_State.slots.front_memory.data))
+    local dispatch=rt.core.dispatch
+    local nested=0
+    rt.core.dispatch=function(...)
+        nested=nested+1
+        if nested==1 then send('destroyed',report(a,b,2)) end
+        dispatch(...)
+    end
+    send('built',report(b,a,1))
+    rt.core.dispatch=dispatch
+    assert(nested==1 and not e.V2_Busy)
+    advance()
+    assert(not log[#log]:match('candidate'))
+    rt.config.effects=true
+    assert(not pcall(rt.store.start,rt,5,nil,false))
+    send('destroyed',report(a,b,2))
+    advance()
+    assert(#calls==0 and not next(e.V2_State.active))
+end
 -- Transfer only plain state and subscription names into independent, newly loaded VMs.
 -- No native serialization or restored stock state is simulated here.
 do
