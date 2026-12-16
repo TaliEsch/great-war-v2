@@ -1,0 +1,29 @@
+#!/bin/bash
+# Linux x86-64 glibc. Use the native npm artifact and a pure Python wheel as-is:
+# no package manager, install hooks, unpinned dependencies or host writes.
+set -euo pipefail
+umask 077
+unset CDPATH
+if [[ $# != 1 || $1 != /* || $1 == / || $(realpath -ms -- "$1") != "$(realpath -m -- "$1")" ]]; then
+    echo 'Usage: tools/lint/install-clones /absolute/physical/check-env' >&2
+    exit 2
+fi
+pins=$(realpath "$(dirname "$0")/jscpd.sha256")
+mkdir -p -- "$1"
+[[ -O $1 && -d $1 && ! -L $1/clones ]]
+stage=$(mktemp -d "$1/.clones.XXXXXXXX")
+trap 'rm -rf -- "$stage"' EXIT
+(
+    cd "$stage"
+    curl -qfsS --retry 3 -o jscpd.tgz \
+        https://registry.npmjs.org/jscpd-linux-x64-gnu/-/jscpd-linux-x64-gnu-5.4.3.tgz
+    echo 'd1848a5cea3695272911239398bf7a2986d171272c67e806db9d3e60e55c9565  jscpd.tgz' | sha256sum -c -
+    tar -xOzf jscpd.tgz package/bin/jscpd >jscpd
+    curl -qfsS --retry 3 -o vulture.whl \
+        https://files.pythonhosted.org/packages/f5/be/f935130312330614811dae2ea9df3f395f6d63889eb6c2e68c14507152ee/vulture-2.16-py3-none-any.whl
+    sha256sum -c "$pins"
+    chmod 700 jscpd
+)
+mkdir -p -- "$1/clones"
+mv -fT -- "$stage/jscpd" "$1/clones/jscpd"
+mv -fT -- "$stage/vulture.whl" "$1/clones/vulture.whl"

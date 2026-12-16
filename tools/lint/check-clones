@@ -1,0 +1,12 @@
+#!/bin/bash
+# Run from the repository root. No config discovery, pip, npm, or shared caches.
+set -euo pipefail
+umask 077
+unset CDPATH
+: "${TWWF_CHECK_ENV:?set the absolute path provisioned by install-clones}"
+[[ $# == 0 && $TWWF_CHECK_ENV == /* && $PWD == "$(git rev-parse --show-toplevel)" ]]
+(
+    cd "$TWWF_CHECK_ENV/clones"
+    sha256sum --strict --quiet -c "$OLDPWD/tools/lint/jscpd.sha256"
+)
+exec python3 -ISB tools/lint/jscpd.py
