@@ -171,6 +171,23 @@ class FinishTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 package.finish_files("HEAD", winner=winner, scale=scale)
 
+    def test_clock_is_a_matched_pair_without_winner_selection(self):
+        kits = [package.finish_files("HEAD", winner="clock", scale=n) for n in (11, 40)]
+        for files, n in zip(kits, (11, 40), strict=True):
+            age = ET.fromstring(files[package.FRONT_AGE])
+            self.assertEqual(age.findtext("GameConstantsClass/BattleAgeBattleCountMultiplier"), str(n))
+            self.assertEqual(ET.fromstring(files[META]).findtext("ModInfo/Name"), f"V2_TEST clock {n}")
+            self.assertIn(f"('clock',{n})".encode(), files[package.LUA + "MapScripts/V2_FrontA.lua"])
+            with self.assertRaisesRegex(ValueError, "TEST content"):
+                package.manifest(files, "HEAD", "docs/DAILY.md")
+        self.assertEqual(
+            {k for k in kits[0] if kits[0][k] != kits[1][k]},
+            {package.FRONT_AGE, META, "TheGreatWar_Mod.jpg", package.LUA + "MapScripts/V2_FrontA.lua"},
+        )
+        for mode, value in (("clock", 1), ("attacker", 40), ("clock", 11.0), ("clock", 39)):
+            with self.assertRaises(ValueError):
+                package.finish_files("HEAD", winner=mode, scale=value)
+
     def test_no_leak_into_normal_builds(self):
         for key, value in [
             ("V2_TEST/file", b""),
@@ -182,6 +199,7 @@ class FinishTest(unittest.TestCase):
             ("valid.lua", b"Force_Team_Loss"),
             ("valid.lua", b"require('KillHQ')"),
             ("valid.lua", b"Client_Set_Victory_Scale"),
+            ("valid.lua", b"objective.main_timer_count = 45"),
         ]:
             with self.subTest(key=key, value=value), self.assertRaisesRegex(ValueError, "TEST content"):
                 package.archive_check({key: value}, None, "V2-daily.zip", self.fail)

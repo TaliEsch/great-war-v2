@@ -148,6 +148,20 @@ main(sys.argv[2:])"""
             self.invoke("remove")
             self.restored(inode)
 
+    def test_clock_archives(self):
+        for multiplier, other_multiplier in ((11, 40), (40, 11)):
+            files = package.finish_files("HEAD", winner="clock", scale=multiplier)
+            tree = payload("V2_TEST") | {"V2_TEST/" + name: body for name, body in files.items()}
+            title = f"TEST-clock-{multiplier}"
+            self.invoke("install", self.seal(tree, title))
+            self.invoke("remove")
+            other = package.finish_files("HEAD", winner="clock", scale=other_multiplier)
+            for xml in (b"<GameConstants/>", other[package.FRONT_AGE]):
+                changed = tree | {"V2_TEST/" + package.FRONT_AGE: xml}
+                self.invoke("install", self.seal(changed, title), status=1)
+            for wrong in ("TEST-clock-1", "TEST-attacker-40"):
+                self.invoke("install", self.seal(tree, wrong), status=1)
+
     def test_explicit_guard_and_physical_paths(self):
         alias = self.home / "alias"
         alias.symlink_to(self.mods)
@@ -243,6 +257,7 @@ os.fstat = foreign"""
             base | {"REVISION.txt": REV.encode()},
             base | {meta: b"V2_Test"},
             base | {"V2/" + FRONT: b"force_\0TEAM_win"},
+            base | {"V2/" + FRONT: b"Main_Timer_Count"},
         ]:
             self.invoke("install", self.seal(bad), status=1)
         for kw in [dict(sums=False), dict(link=meta), dict(duplicate=True)]:
