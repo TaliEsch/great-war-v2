@@ -37,3 +37,8 @@ Campaign experience includes the battles it generates. Keep all eight mechanics 
 - **Roles:** the lead manages its workers. Claude is the owner's safety net above the lead (audits, rules, safety), not a worker manager. **Gemini does independent code review** of every worker branch before merge and of the lead's own master commits daily (reviews in ../reviews/).
 - **Fresh lead session every day** from written handoff notes (HANDOFF.md), to avoid long-session drift.
 - Git: private remote TaliEsch/great-war-v2, pushed automatically. Never publish anything without the owner.
+
+### 16 Dec 2026 (later) · real game (recorded by Claude)
+- **Play-tests run in the owner's real copy of the game** through Steam (offline, Steam Cloud off). This supersedes "private copy only" for game runs. Owner: "It's really not a massive issue, messing with my game for now." Campaign play is allowed.
+- Use only `../real-game-run` (and its `--mod` option); its guards snapshot and restore the owner's saves. Backups: `../owner-real-backup-2026-12-16`, `../owner-cloud-backup-2026-12-16`.
+- A separately built launcher (`twwf-play`) replaces it after Claude's review.
