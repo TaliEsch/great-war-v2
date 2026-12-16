@@ -22,6 +22,10 @@
 
 **Trial 22 Dec 2026 evening · freeze 29 Dec evening · integration, play tests, fixes and guide 30–31 Dec · final 1 Jan 2027.** Keep all eight and the maps in scope. Both handoffs exclude unverified features. A skirmish does not verify a campaign feature. Campaign play and save/reload trials need separate permission and a clean test environment. At risk: precise physical damage replay, permanent point control and the cross-battle state bridge. No full railway simulator or per-unit XP system forecast.
 
+## Maintenance baseline · 16 Dec 07:06 UTC (not game proof)
+
+`tools/check` baseline on master sources with the proposed gate (lead/check-tool, 59d6c1d; review requested, not merged): 19 top-level tool folders, 413 files, 205 Python files, 19,195 Python lines. Pylint symilar: 52 groups, 1,004 duplicate lines (5.23%). Luacheck: 3 mod files, no warnings/errors. 3 core thermal tests. Shared preflight now <74°C and abort ≥85°C or lost sensor. W21 reopened; W22/W23 returned acceptance notes only; no new worker merge. W33 consolidation requested next. No campaign code or additional game launch.
+
 ## Historical notes · not feature status
 
 ## 2026-12-15
