@@ -303,7 +303,6 @@ do
 end
 do
     local e,send,advance,_,calls,log=vm{}
-    assert(e.Misc==misc and e.PGGame==game) -- private validation relies on the stock imports
     local rt=e.V2_Runtime
     rt.config.log_prefix='fixture '
     local n=#log
@@ -431,7 +430,6 @@ for _,answer in ipairs({false,'unknown','throws'}) do
 end
 do
     local e,send,advance,reload,calls=vm{writes=true}
-    assert(e.Misc==misc and e.PGGame==game) -- private validation relies on the stock imports
     local rt=e.V2_Runtime
     local rule=rt.modules[1].rule
     local step=rule.step

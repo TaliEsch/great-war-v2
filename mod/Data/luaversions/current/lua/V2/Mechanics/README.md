@@ -6,7 +6,7 @@
 - `step(state,event,cfg)` receives private copies; returns next state and ordered intents.
 - Example: consume a `destroyed` report at round 4, then `{kind='round',round=5}`.
 - Inputs: `source`, `dest`, `object_type`, `count` for reports; `region` for ownership.
-- `front_memoryData` provides exact pilot edges, thresholds, region order, receipt eligibility, effect name and `region_cause` accepted by Core.
+- `front_memoryData` provides exact pilot edges, thresholds, region order, effect name and `region_cause` accepted by Core.
 
 - `crisesData` sets the single Allied calendar window, two object types and stock limits.
 - Proposed `crises` inputs: `round` with human `side`, payload `{year,month,supply,resources,national_will}`;
@@ -14,7 +14,7 @@
 - Output: zero or one `event` intent with exclusive expiry. No live adapter or registration.
 
 ## Invariants
-- `built`, `destroyed` and `captured` are distinct. Only destruction qualifies.
+- `built`, `destroyed` and `captured` are distinct. Only destruction qualifies; `front_memoryData.receipt` permits diagnostic UI.
 - Maximum count per direction, kind and type within a round, not the sum of callbacks.
 - Ownership churn excludes all incident reports for the round. Never infer a new owner.
 - No effect on a skipped round. A qualifying destination emits at most one regional intent.
