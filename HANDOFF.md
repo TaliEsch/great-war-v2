@@ -1,8 +1,8 @@
-# Lead handoff · 16 Dec 2026, 12:25 UTC · day 2
+# Lead handoff · 16 Dec 2026, 12:33 UTC · day 2
 ## Current state (five lines)
 1. Daily 0.6 `v2-day2` at 331ec90 played by Claude and P1. Belleau setup-only and Bellicourt skirmish field verified; Y transit unknown. No campaign mechanics verified or matched calibration yet. See PROGRESS.md first.
-2. Current daily **0.8** (#23, `v2-day2.2` at `3672629`) adds a 1,000 Gold Supply order to the two skirmishes. `work/daily-6g95o9i2/V2-daily-3672629ca303.zip`, offline rehearsal `work/private/daily-yz_tab4r`. [P5](workers/P5.md) only after confirmed P4 cleanup. No campaign map bindings; no woods.
-3. P3 interrupted (no game focus or inputs); Claude confirmed cleanup at 11:42. Owner lifted pause early. [P4](workers/P4.md) released 12:09 in `../twwf-wt-P4` (`ses_d8147d06cffe4naOJXkpn017JL`). Stopped on unresponsive restart, no campaign; await cleanup. Depot cut. No repeat or 12:19 release. #23 tests a different mechanism: purchase size.
+2. Current daily **0.8** (#23, `v2-day2.2` at `3672629`) adds a 1,000 Gold Supply order to the two skirmishes. `work/daily-6g95o9i2/V2-daily-3672629ca303.zip`, offline rehearsal `work/private/daily-yz_tab4r`. [P5](workers/P5.md) dispatched at 12:31 (`ses_d8129c524ffeIQWMb8KAynqmbE`, `../twwf-wt-P5`). Await evidence, no repeat launch. No campaign map bindings; no woods.
+3. P3 interrupted (no game focus or inputs); Claude confirmed cleanup at 11:42. P4 enabled 0.7, no Loaded status or campaign. Claude closed the frozen game and confirmed V2 removal and profile restoration at 12:31. Depot cut, no retry. #23 tests a different mechanism: purchase size.
 4. W33 consolidation #9, Lua core #8, observer #14–15, crises #12, preparation #16, separate dormant rebuilding cost #19 merged. None enabled in the daily. No native persistence claim.
 5. [Skirmish review](docs/tests/day2-results.md) is for 0.6 (`work/daily-c1rnxrc7/V2-daily-331ec90f99d5.zip`), not a 0.8 regression check.
 
