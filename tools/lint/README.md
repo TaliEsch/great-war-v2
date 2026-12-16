@@ -2,7 +2,8 @@
 
 ## Interface
 - `tools/check` owns the gate; CI uses it for every PR. Run from the repository root.
-- `install-lua DIR` provisions pinned Linux executables below a private check environment.
+- `install-lua DIR` and `install-clones DIR` provision pinned Linux executables under the same
+  owned mode-0700 venv (absolute path). Install once, before running offline checks.
 - `check-lua` runs luacheck and selene. `check-types` runs LuaLS on project sources only.
   Put the pinned `bin` on PATH. LuaLS checks tracked Lua 5.1 through Hint in isolated scratch VMs.
   `luarc-exports.json` adds docs only for shared `mod/.../lua/V2/` globals and returned APIs,
@@ -12,7 +13,7 @@
 - `tools/lint/quality format|check|ruff` applies formatting, verifies it, or checks all tracked Python.
   Ruff also checks public class, method and function docstrings in `tools/twwf`; only this pass
   excludes private helpers and the tests and harnesses directories.
-- `pr-open` runs `preflight BRANCH` from master once formatting is enforced in master’s `tools/check`.
+- `pr-open` runs `preflight BRANCH` from master. The gate rejects unformatted branches.
   It needs the named branch checked out and tracked files clean. No commit for an unchanged tree.
 - `TWWF_CHECK_ENV` resolves from the caller before changing directories; default: main checkout `work/checks`.
   Ruff-only mode needs no Lua tools. Refuse unresolved merges or tracked symlinks.
@@ -26,13 +27,14 @@
 - Formatting is automated before PR submission; CI independently checks, never reformats.
 - No suppression, violation baseline, skipped files, disabled checks or deleted tests.
 - Config changes need a `lint-config` title, review, and may only get stricter.
-- Missing tools and broken diagnostics fail the gate. No silent fallbacks or ignored errors.
+- Local stock inputs always come from main. Worker `work/` links never receive output. Missing inputs fail.
 - Passing this gate does not certify gameplay or replace independent review.
 
 ## Side effects
 - Setup downloads pinned dependencies outside version control, never game files.
 - Keep private caches, temporary inputs and reports out of source control.
 - PR preparation may create a single `style: format` commit on the named author branch only.
-- No network during checks, game launches, editor launches or profile access.
+- Local checks stay offline. CI provisions pinned tools only in its temporary venv.
+- No game, editor, profile or Steam access. Only local XML/API checks read the private reference copy.
 - Static vulture/jscpd checks run with the gate; mutation testing is a separate report-only user timer.
 - Nightly reports queue; pause mutation for game/editor activity or ≥85°C. Only active time counts.

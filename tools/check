@@ -1,10 +1,12 @@
 #!/bin/bash
-# Pre-merge gate. Offline locally; GitHub Actions installs the Hypothesis pin. Run under the heavy scheduler. No game or Steam access.
+# Pre-merge gate. Offline locally; GitHub Actions provisions the pinned check environment. Run under the heavy scheduler. No game or Steam access.
 set -euo pipefail
 cd "$(dirname "$(realpath "$0")")/.."
 umask 077
 export PYTHONDONTWRITEBYTECODE=1 OPENBLAS_NUM_THREADS=1
-v=${TWWF_CHECK_ENV:-"$PWD/work/checks"}
+common=$(git rev-parse --path-format=absolute --git-common-dir)
+main=${common%/*}
+v=${TWWF_CHECK_ENV:-"$main/work/checks"}
 if [[ ! -x "$v/bin/python3" || ! -x $v/bin/symilar || ! -x $v/usr/bin/lua5.1 || ! -f $v/usr/bin/luacheck ]]; then
     echo 'Missing local lint tools. See ARCHITECTURE.md: check environment.' >&2
     exit 2
@@ -13,21 +15,43 @@ export LUA_PATH="$v/usr/share/lua/5.1/?.lua;$v/usr/share/lua/5.1/?/init.lua"
 export LUA_CPATH="$v/usr/lib/x86_64-linux-gnu/lua/5.1/?.so"
 # Never write into a shared lint environment. Each comparison owns its report.
 if [[ -L work ]]; then
-    echo 'Refusing symlinked work/. Use a private real directory.' >&2
-    exit 2
+    # Worker links are read-only inputs, never report destinations.
+    [[ $PWD != "$main" && ! -L $main/work && $(realpath -e work) == "$main/work" ]] || {
+        echo 'Unexpected work/ symlink' >&2; exit 2;
+    }
+    out=$(mktemp -d "${TMPDIR:-/tmp}/twwf-check.XXXXXXXX")
+else
+    [[ -e work ]] || mkdir -m 700 work
+    if [[ ! -d work || ! -O work || $(stat -c %a work) != 700 ]]; then
+        echo 'Expected a private work/ directory owned by this user with mode 0700.' >&2
+        exit 2
+    fi
+    out=$(mktemp -d "$PWD/work/check-report.XXXXXXXX")
 fi
-[[ -e work ]] || mkdir -m 700 work
-if [[ ! -d work || ! -O work || $(stat -c %a work) != 700 ]]; then
-    echo 'Expected a private work/ directory owned by this user with mode 0700.' >&2
-    exit 2
-fi
-out=$(mktemp -d "$PWD/work/check-report.XXXXXXXX")
 export XDG_CACHE_HOME="$out/cache"
 export HYPOTHESIS_STORAGE_DIRECTORY="$out/hypothesis"
 if [[ -n $(git ls-files -u) ]]; then echo 'Unresolved merge' >&2; exit 2; fi
+export TWWF_CHECK_ENV="$v" PATH="$v/bin:$PATH"
+# The workflow supplies a short-lived environment. Never install into a developer's venv.
 if [[ ${GITHUB_ACTIONS:-} == true ]]; then
+    [[ -n ${RUNNER_TEMP:-} && $v == "$RUNNER_TEMP/checks" && -O $v && ! -L $v &&
+       $(realpath -e -- "$v") == "$v" && -f $v/pyvenv.cfg ]] || {
+        echo 'Expected the private Actions checks venv' >&2; exit 2;
+    }
+    chmod 700 "$v"
     "$v/bin/python3" -m pip install hypothesis==6.151.9
+    "$v/bin/python3" -m pip install --only-binary=:all: --require-hashes -r tools/lint/ruff.txt
+    tools/lint/install-lua "$v"
+    data=(--project-only)
+else
+    [[ -d $main/work && ! -L $main/work && -O $main/work && $(stat -c %a "$main/work") == 700 ]] || {
+        echo 'Expected private stock inputs in the main checkout' >&2; exit 2;
+    }
+    data=(--stock "$main/work/game/ModTools/src" --manual "$main/work/web/manual.txt")
 fi
+# pr-open formats before submission; CI checks the submitted tree without editing it.
+tools/lint/quality check
+"$v/bin/python3" -B -m tools.twwf.game_data "${data[@]}"
 "$v/bin/python3" -B -m tools.twwf.ledger --check
 # Use git paths only: no proprietary work, hidden clones, ignored artifacts or venvs.
 git diff --quiet --diff-filter=D -- tools maps mod || { echo 'Stage deleted inputs before checking.' >&2; exit 2; }
