@@ -42,13 +42,20 @@ PR #2 superseding tip 66e8d77: `python3 -B -m tools.daily --install`, `work/dail
 
 ## 16 Dec 07:45 UTC · review follow-ups
 
-- PR #4 `claude/ci-check` 2195355 Gemini APPROVE, no findings. Pre-merge comparison vs 6b695ea: same 19 folders / 413 files / 205 Python / 19,195 lines; identical 1,004 duplicates (5.23%). No new implementation, only explicit Lua packages and a pinned pylint version. Pending GitHub `check` confirmation.
+- PR #4 `claude/ci-check` 2195355 Gemini APPROVE, no findings. Pre-merge comparison vs 6b695ea: same 19 folders / 413 files / 205 Python / 19,195 lines; identical 1,004 duplicates (5.23%). No new implementation, only explicit Lua packages and a pinned pylint version. Claude landed #4 as a88e8ac; commit records `check` passed and exact reviewed tip, workflow identical.
 - PR #3 `lead/sandbox-gate`: both 9f3952d findings addressed in 98645ee; unsafe root diagnostics, documented 0700 setup and stricter sandbox controls. Re-review requested. No new game runs.
 - Fort scenery, COULD: after the trial and campaign priorities, reuse suitable native models by reference first. Only if necessary, one half-day maximum for a decorative concrete casemate, headless render and visual revision, FBX, private Wine converter and isolated screenshot in play. Cut custom art if the chain fails. `../assets/README.md` describes CC0 Poly Haven inputs; never commit them. `work/game/ModTools/` currently contains only `src/`, no converter there.
 
+## 16 Dec 07:48 UTC · proposed trees, not merges
+
+Compared each independently with cbf18c2 in a disposable worktree (`work/review.dRm39ibA`). Baseline 19 folders / 413 files / 205 Python / 19,195 lines. Same 1,004 duplicate lines in all three, report differences only in totals. No new gameplay. Repeat comparison for changed code.
+
+- #2 66e8d77: 19 / 418 / 210 / 19,434; 5.17% vs 5.23%. Shared ZIP, checksums, staging, readback, manager tile and kit validation replace legacy repeats; selector and private install separated. 10 core tests vs 3.
+- #3 98645ee: 19 / 413 / 209 / 19,610; 5.12% vs 5.23% because `maps` in scope (+4 Python files), no tool fork. 3 tests, scoped sandbox and isolated report/cache.
+
 ## Known debt
 
-- PR #1 merged at 8f0d386 before follow-up policy. Low: pin pylint and explicitly install Lua dependencies. Claude has the fix on `claude/ci-check` 2195355; leave to separate review rather than overlap PR #3.
+- Both PR #1 low findings resolved via PR #4 (a88e8ac).
 
 ## Historical notes · not feature status
 
