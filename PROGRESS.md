@@ -23,6 +23,11 @@
 
 **Trial 22 Dec 2026 evening · freeze 29 Dec evening · integration, play tests, fixes and guide 30–31 Dec · final 1 Jan 2027.** Keep all eight and the maps in scope. Both handoffs exclude unverified features. A skirmish does not verify a campaign feature. No private-copy retries or direct owner access. Use only an operator permitted by the current binding instructions. At risk: precise physical damage replay, permanent point control and the cross-battle state bridge. No full railway simulator or per-unit XP system forecast.
 
+## 16 Dec 09:05 UTC · HEAT 92 ONLY supersedes the earlier thresholds
+
+- Owner: **CPU Tctl ≥92°C refuses start or stops the run**, game and editor alike. No lower admission gate. Missing/invalid sensor readings remain failures. No editor runs pending policy integration. No game launches or personal data access.
+- PR #10 `lead/heat-92` `f43c35d` vs `82788a0`: `tools/check` 11 folders, 189→191 files (two contracts), 140 Python files, 15,469→15,483 lines, symilar 0→0; 12 Lua, 47→48 shared tests plus 4 legacy guard controls, offline replay. `work/gate92.MGR5ej/{base,combined}`. Reviewed single predicate, preflights, monitor, smoke and evidence consumers, removed wait loop and lower thresholds, boundary and failure cases. Await Gemini and CI. W34: review these two contracts, no duplicate authorship.
+
 ## 16 Dec 09:00 UTC · observer integrated separately, no gameplay
 
 - #8 `7957f21` approved and CI confirmed via `pr-merge`, squashed as `9cc46a8`. Rebuilt standalone observer `work/observer-za4mup4j/V2-observer-9cc46a85fa79.zip` (SHA-256 `06328b3b72d6aa7683cd0a6d3ac41c743831709746a874f07cba4b1d8dbebde6`). Offline only. Separate skirmish packaging regression: extracted `V2/` byte-identical to the tagged daily. Do **not** change `v2-day2` or substitute the observer.
