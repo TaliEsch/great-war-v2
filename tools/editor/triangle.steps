@@ -1,6 +1,7 @@
-wait 13
+wait 19
 click 85 37
 wait 1
+snap view
 key Home Down Down Down
 wait 1
 key Right
