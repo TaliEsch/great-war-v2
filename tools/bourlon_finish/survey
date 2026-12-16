@@ -1,0 +1,5 @@
+#!/bin/bash
+set -eu
+export TMPDIR=$PWD/private/work VARIANT=$1
+case $1 in sparse|wood) ;; *) exit 2;; esac
+time prlimit --as=1073741824 python3 -B survey.py
