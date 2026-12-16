@@ -1,15 +1,28 @@
-# The Great War V2 · private build ledger
+# V2 feature ledger · 16 December 2026 · day 2
 
-Owner trial target 21 December evening; deadline 22 December 2026. **Game-verified features: 0.** No playable build claimed. Record private evidence paths and both sides' results before counting a map. Time-box an obstruction to about two hours, then switch work and record a return path.
+**0 game-verified. No integrated ZIP installed or launched today.** [Binding rules](docs/SANITY.md) · [campaign hooks and ranking](docs/designs/campaign-v2.md). First target: load Belleau Waist, play into the battle and see a point change the objective count. The solo ZIP, editor views and Lua traces are **not** proof. Confirm private storage before authenticated play. Steam offline; no campaign play. Calibration: **0 real battles**, balance unverified.
 
-**16 Dec, 06:46 change of priority:** [campaign plus its battles](docs/designs/campaign-v2.md), front memory first. Earlier standalone card estimates below describe the controls only, not campaign integration. No actual campaign play authorized.
-## 21 December delivery forecast · 16 Dec, day 2 of 7
+| Feature | Idea / priority | Built | In-game verified | In today's build |
+|---|---|---|---|---|
+| Regional memory: shelled ground, trenches, strongpoints | MUST | No; native behaviour researched only | No | No |
+| Campaign battle variety: raids, holds, breakthroughs, sieges | MUST | No; two skirmish experiments only | No | No |
+| Home-front choices and delayed consequences | MUST | No | No | No |
+| Multi-turn offensive preparation | SHOULD | No | No | No |
+| Seasons and mud | SHOULD | No V2 change | No | No |
+| AI reserves, counters, repeat-failure restraint | SHOULD | No V2 change | No | No |
+| Rail logistics | COULD | No | No | No |
+| Lessons and doctrine | COULD | No | No | No |
+| Belleau Waist | First play check | Standalone skirmish; paint only, no forest effects | No | No |
+| Bellicourt | Second play check | Standalone skirmish; historical starts not enabled | No | No |
+| Bourlon | Third play check | Partial: sparse editor field, no working woods | No | No |
+| New maps in campaign | MUST | No front bindings yet | No | No |
+| Foothold, line inspection and HUD | Skirmish controls | Two stock-map prototypes, Lua only | No | No |
+| Douaumont | Deferred | No map | No | No |
+| Champagne AI | Deferred | No active change | No | No |
 
-* **Ready to hand over offline now:** [one private preview](docs/tests/lead.md#2345-gmt--current-private-preview-with-settlement-warning) (`work/preview-fj83kx5_/V2-offline-9aef61870bbb.zip`), [install, removal, features and limitations](INSTALL.md). Two PvE cards on **stock** French Woods and French Farms, optional 60-second foothold / three-minute line inspection, English progress HUD. No score change. Lua, packaging and synthetic comparisons only. **No game-tested content shippable today.**
-* **Minimum trial target, conditional:** those two cards and HUD. Owner approved short skirmish probes on 16 Dec. Confirm isolated local storage before an authenticated launch; a private smoke is still needed for load, visibility, two-seat setup and script reliability. D1's minute has not distinguished choices from any gain, D2 can saturate, and the stock 41% gap can stall settlement. Without further evidence these stay labelled experiments, not balance improvements.
-* **At risk, not in preview:** Belleau Waist ([W19 field kit](docs/tests/wood-deployment.md#16-december-0619--southern-extension-accepted-for-setup-only), no forest effects; native deployment and southern edge still to check); Cambrai/Bourlon (W18 sparse SHARED received, no forest effects, height evidence pending; west access and D2 unresolved); Bellicourt ([ordinary skirmish archived for game checks](docs/tests/bellicourt-layers.md#lead--16-dec-0139-gmt--first-private-field-archive), AI supplement risk; historical starts reopened and rechecked, still no safe Allied initialization). No claim that the disabled developer cards are restored. Both St Quentin duties are retired.
-* **Outside the minimum:** Douaumont surface study still needs legal placement and separate field approval. Champagne AI needs a measured stock opportunity. Neither goes in by default; no fortress interiors, campaign overhaul or multiplayer. [Scope and limits](docs/04-dev-plans.md).
-* **Cut line:** 16–18 Dec prioritize deployment and a first eligible new field. 19–20 Dec compare both seats and decide inclusions; 21 Dec reassemble from a pinned revision, repeat extracted checks and record exact smoke status. If access never clears, deliver the offline archive and evidence only, not a playable sign-off. No publication or changes to the owner's install.
+**Freeze 19 Dec evening.** 20–21 Dec: integrate, play-test, fix and document only. Exclude all unverified content on 21 Dec, even MUSTs. A skirmish does not verify campaign persistence. No campaign certification possible under skirmish-only permission.
+
+## Historical notes · not feature status
 
 ## 2026-12-15
 

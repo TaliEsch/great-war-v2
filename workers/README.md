@@ -1,4 +1,5 @@
 # V2 · parallel contracts · 15 December 2026
+**Binding:** [SANITY](../docs/SANITY.md) supersedes every earlier package and report format. At most 15 report lines: in-game proof, what failed or remains unverified, next. Commit every 60–90 minutes or sooner. No new package without lead checking remaining slots, attempts and freeze. No self-certification.
 
 Read `BRIEF.md` through the latest addition, `OWNER-DECISIONS.md`, `docs/04-dev-plans.md` and your own package. Work on `w/<id>` only. No merging, package installs into the host, publishing, spending, secrets, Claude CLI, native disassembly, injection, anti-cheat or multiplayer. Do not touch any real profiles, saves, settings, Steam/Workshop client state or subscriptions. Leave Qwen running. Do not use the owner's desktop. Build only original code, notes, tests and fixtures. Do not submit game code, extracts, map binaries or art to git or external services. Never commit generated private data, prefixes, downloaded material, screenshots or logs.
 
