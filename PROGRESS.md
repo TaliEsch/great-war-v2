@@ -18,7 +18,7 @@
 | Feature | Idea / priority | Built | In-game verified | In today's build |
 |---|---|---|---|---|
 | Regional memory: shelled ground, trenches, strongpoints | MUST | Partial on master: Verdun observer + [optional diagnostic dialog](docs/OBSERVER.md), no live effect | No | No |
-| Campaign battle variety: raids, holds, breakthroughs, sieges | MUST | [Offline hold](docs/tests/orders.md) on master; [Stage 7: revise](docs/egm/goldfish/orders/critic_report.md), no campaign binding | No | No |
+| Campaign battle variety: raids, holds, breakthroughs, sieges | MUST | [Offline hold](docs/tests/orders.md) on master; [Stage 8: parked](docs/egm/goldfish/orders/draft8_zoom_out.report.md), no campaign binding | No | No |
 | Home-front choices and delayed consequences | MUST | Partial: [1916 ballot → relief](docs/designs/crises.md), offline rule only; no delivery | No | No |
 | Multi-turn offensive preparation | MUST | Partial: [Verdun commitment](docs/designs/preparation.md) offline; 0.7 delay cut after P7 | No | No |
 | Seasons and mud | SHOULD | No V2 change | No | No |
@@ -38,6 +38,10 @@
 | Champagne AI | Deferred | No active change | No | No |
 
 **Daily integrated build · verified-only owner checkpoint 22 Dec evening unless cancelled · no freeze or fixed final deadline.** Keep all eight and maps in scope as backlog, not simultaneous designs. A skirmish does not verify a campaign feature. Play-tests run in play-test workers via `../real-game-run` (AGENTS, owner 16 Dec). At risk: precise physical damage replay, permanent point control and the cross-battle state bridge. No full railway simulator or per-unit XP system forecast.
+
+## 16 Dec 15:02 UTC · orders parked, no further rounds
+
+- [Stage 8](docs/egm/goldfish/orders/draft8_zoom_out.report.md), independent session `ses_d80a4635cffeQCwjF1GbvareXN`, same `efc006e` design and `137b249` prompt. Verdict revise; two majors, two nits. No Stage 9 on this scope. If a slot opens and the owner prioritizes it, try the smaller [voluntary comparison](docs/tests/orders.md#voluntary-comparison--before-building-a-live-adapter) before any adapter: automation cannot establish that a player would trade another opportunity to keep the same point. No dispatch. W30 retired; original reports and session provenance preserved privately, tracked copy normalized for trailing spaces only.
 
 ## 16 Dec 15:01 UTC · owner rules merged, depot tested
 
