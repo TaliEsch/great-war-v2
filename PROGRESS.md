@@ -318,3 +318,7 @@ Owner trial target 21 December evening; deadline 22 December 2026. **Game-verifi
 ### 05:04 GMT · territory identity
 
 * [Checked the actual region lists](docs/tests/wood-deployment.md#16-december-0504--saved-region-order): the same pink swatch means German 01 at Waist and unused Allied 03 at Bourlon. Readback now rejects swapped names/indices even when marker positions and colours look correct. The W16 screen is pre-save, not a substitute for W18. No change to the game or first trial.
+
+### 05:07 GMT · one folder for the later integration trial
+
+* [0.5 internal rehearsal](docs/tests/bellicourt-layers.md#lead--16-dec-0507-gmt--one-folder-private-rehearsal) reproduced twice: the two stock assignments and the ordinary Bellicourt field in a single mod. Pinned to the earlier controls. No game launch; not a replacement for either first test, not the weekly build. Continue to withhold the woods pending final editor handoffs and review.
