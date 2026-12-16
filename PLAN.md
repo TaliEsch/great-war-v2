@@ -85,4 +85,4 @@
 83. [x] Lead: [Bourlon sparse deployment evidence](docs/designs/wood-deployment.md#0602--sparse-bourlon-must-match-both-movement-panes) from both movement classes and reserve approaches, before W20 relief. No cover claim.
 84. [x] Lead: [read the saved entry numbers](docs/designs/wood-deployment.md#0607--put-the-ten-actual-entry-labels-beside-the-field) against the actual sectors and generate private sparse setup references, not cover or route predictions.
 85. [ ] [W21](workers/W21.md) takes over #66: optional Bellicourt command boundary only, new fitted-camera approach on an isolated copy. Keep the original for first trials. No more lead launches for this probe.
-86. [ ] Lead: [recheck W19 extension](docs/designs/wood-deployment.md#0617--w19-camera-and-band-decision), pin one sparse setup receipt only, build and recheck a full standalone guide and field. No game or deployment approval.
+86. [x] Lead: [recheck W19 extension](docs/designs/wood-deployment.md#0617--w19-camera-and-band-decision), pin one sparse setup receipt only, build and recheck a full standalone guide and field. No game or deployment approval.
