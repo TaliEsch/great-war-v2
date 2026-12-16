@@ -28,13 +28,18 @@
 
 **Trial 22 Dec 2026 evening · freeze 29 Dec evening · integration, play tests, fixes and guide 30–31 Dec · final 1 Jan 2027.** Keep all eight and the maps in scope. Both handoffs exclude unverified features. A skirmish does not verify a campaign feature. Play-tests run in play-test workers via `../real-game-run` (AGENTS, owner 16 Dec). At risk: precise physical damage replay, permanent point control and the cross-battle state bridge. No full railway simulator or per-unit XP system forecast.
 
+## 16 Dec 12:53 UTC · comparison underway
+
+- P5 chose campaign Quit without saving. The runner reported time limit and V2 removal at 12:51:03; not a normal application exit. P6 dispatched after that receipt. Same side and displayed difficulty, no order on a different offer, no repeat.
+- #25 `222684d`: report-only diff; lead checked original F01l at native size and F02d/e. BUILD 822194; Soldier explicitly chosen from Trainee. Asked P5 to fix the build digit, also flagged by review. Lead `tools/check` on `3b2ecf0` vs `f1e04af`: 11 tools folders/193 files, 140 Python/16,120 lines, both duplicate reports zero, 16 mod Lua, 64 shared + 4 smoke and three offline replays unchanged (`work/p5-gate.0NMSEaoO`).
+
 ## 16 Dec 12:50 UTC · first verified campaign transaction
 
 - Lead inspected private P5 F03f/h, F04a/b, F05a/b, F06a/b, F07a/b. Same-turn settlement held through the menu cycle. [Evidence and exception](docs/tests/preparation.md#p5--decision-point-before-purchase): at 12:45 authorized one clearly identified purchase without a pre-click yield; 400 appeared **after** the click. No advance yield or measured baseline claim. [P6](workers/P6.md) is the final package for this feature: 0.6 control, not a second treatment.
 
 ## 16 Dec 12:43 UTC · 0.8 campaign entry
 
-- Lead inspected private `../play-evidence/P5/` frames. F01k shows the yellow Loaded check for the General 0.8 Supply orders tile, other visible entries unchecked. F01l shows menu build 822194. F02e shows Allied May 1916 Soldier (default), 580 Will, 1 research point and 6,000 starting Gold. F02g shows the matching May 1916 Strategic Frontline introduction. Those are not yet map balances, a quotation or a purchase. No gameplay promotion from these frames.
+- Lead inspected private `../play-evidence/P5/` frames. F01k shows the yellow Loaded check for the General 0.8 Supply orders tile, other visible entries unchecked. F01l shows menu build 822194. F02e shows Allied May 1916 Soldier (changed from Trainee in F02d), 580 Will, 1 research point and 6,000 starting Gold. F02g shows the matching May 1916 Strategic Frontline introduction. Those are not yet map balances, a quotation or a purchase. No gameplay promotion from these frames.
 
 ## 16 Dec 12:33 UTC · P4 closed, P5 dispatched
 

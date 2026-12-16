@@ -10,7 +10,7 @@ P5 checks **one transaction**, not balance or rail capacity. See [lot size](../d
 
 ### P5 · decision point before purchase
 
-Lead review, private `../play-evidence/P5/`: F01k is Loaded 0.8 General (Supply orders); F01l build 822194; F02e Allied Soldier default; F03f the May 1916 Allied campaign map, active events *The Road to Sedan: Break the Line* and *Men in Uniform*. F03h shows 6,000 Gold and 2,000 Supply. F04a displays **Global Purchases** with the matching coin → crates icons priced at **1,000**, distinct from the 900 and 600 items; the Purchase Menu tooltip covers part of the balances. No visible yield or remaining purchase count. No visible Supply conversion objective in these frames.
+Lead review, private `../play-evidence/P5/`: F01k is Loaded 0.8 General (Supply orders); F01l build 822194; F02d Trainee → F02e Allied Soldier; F03f the May 1916 Allied campaign map, active events *The Road to Sedan: Break the Line* and *Men in Uniform*. F03h shows 6,000 Gold and 2,000 Supply. F04a displays **Global Purchases** with the matching coin → crates icons priced at **1,000**, distinct from the 900 and 600 items; the Purchase Menu tooltip covers part of the balances. No visible yield or remaining purchase count. No visible Supply conversion objective in these frames.
 
 The worker stopped before ordering under the original quote rule. At 12:45 UTC the lead authorized **one** actual purchase on a fresh identical offer, based on the matching global icons and stock tutorial, without a pre-displayed output. This tests price, debit and realized credit only. It cannot validate a missing advance quote. Reopening cannot be substituted for pre-purchase evidence. No added input method, forced advance or second purchase.
 
