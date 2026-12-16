@@ -77,3 +77,4 @@
 75. [ ] Lead: [field-specific private test kits](docs/designs/wood-deployment.md#0455--private-deployment-kit-not-the-weekly-build) after one-folder checks. No owner install or automatic approval from a worker receipt.
 76. [x] Lead: [tie deployment colours to the correct editor sectors](docs/designs/wood-deployment.md#0502--match-the-territory-legend-to-the-object-list) for the six- and eight-row fields. Reject mismatches on stage readback.
 77. [x] Lead: [one folder, three-card rehearsal](docs/designs/bellicourt-layers.md#16-dec--one-folder-integration-rehearsal). Check exact agreement with the two solo controls and the existing combined stage. No replacement of first tests or activation.
+78. [ ] Lead: [three-card switch check](docs/designs/bellicourt-layers.md#16-dec--changing-fields-without-restarting-the-mod) for the combined archive. Exercise shared text cache and fresh sandbox startup registration, not saves or native UI.
