@@ -163,3 +163,9 @@ This clarification supersedes prescriptive readings of the earlier AI examples. 
 
 - Scripts, not agent memory: before PR submission run StyLua and Ruff format and automatically commit changes as `style: format`. CI rejects unformatted code. `tools/check` runs strict sandbox luacheck (including line length, complexity, unused arguments/variables/values and shadowing), matching selene, LuaLS `--check` with shared core annotations, Ruff check (E,F,W,I,B,UP,SIM,C90,N,PL,RUF with complexity limit) and symilar. Keep pylint where Ruff does not cover it. Return diagnostics to authors.
 - One scripted formatting commit, then **one** cleanup worker for all existing violations, aim within a day. No grandfathering. PR precheck rejects new suppressions, deleted tests and config changes unless titled `lint-config`; configs may only tighten. Keep Gemini focused on judgment. Lint is not verification.
+
+## Evening 16 Dec 2026 · automatic quality checks
+
+- `tools/check`: validate mod XML, unique IDs, references to stock or mod definitions and documented Lua engine calls against the private ModTools/API/manual inputs. Keep proprietary inputs private. Hypothesis economy properties: nonnegative Supply, equal costs under identical rules, no resources created by capture, bounded research. Strict vulture and jscpd (Python, Lua, XML) alongside existing checks. No suppressions.
+- Nightly only, **report, not PR gate**: incremental mutmut and Lua core mutations on changes since the last run. User timer near 03:00, nice 19, idle I/O, CPUQuota, about two hours hard limit. Skip on game/editor lock or Tctl ≥80°C. Give a worker a short survivor task list. This lower limit is for the nightly job only.
+- Owner declined import-linter or architecture scripts, document size gates and gitleaks. Architecture judgment stays with Gemini.

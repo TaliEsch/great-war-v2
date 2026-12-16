@@ -125,3 +125,5 @@ Three parallel tools serve [one return question](docs/tests/fast-return.md), not
 ### Automated quality gate · rollout
 
 [tools/lint](tools/lint/README.md) owns pinned formatter and static analysis entry points, not gameplay. PR preparation applies StyLua and Ruff format on the author branch only. `tools/check` independently checks formatting and runs strict Ruff, sandbox luacheck/selene, LuaLS and symilar for CI and local feedback. Tool environments and reports stay private. No skip lists, suppressions or diagnostic baselines. See [rollout](PLAN.md).
+
+[Shared tooling](tools/twwf/README.md) owns game-data/API validation and economy simulation; CI uses synthetic controls and project data only. The mandatory private check reads the official private copy, never uploads it. `tools/lint/` owns dead-code/clone drivers and a separate incremental mutation timer. Nightly runs from pinned tracked code in private scratch without game data, checks game/editor locks and the **nightly-only** 80°C threshold; reports survivors, never blocks PRs. Use one worker per task below, not new mechanic modules.
