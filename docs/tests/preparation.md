@@ -49,6 +49,11 @@ Match side, campaign start, difficulty, date, pre-order balances, available orde
 3. **Delay.** Require construction still pending on reselection before advancing, not just a transient progress animation. Record both local numbers separately. An empty store is not zero capacity. An immediate increase to the usable limit would contradict the intended delay even if the icon says one turn.
 4. **Delivery.** Compare the same region, ownership and construction status on the next player turn. Record any change common to the untouched control. A filled level-I slot and newly increased local limit support delayed capacity. A missing or unreadable limit can support a narrower construction observation only. This does not test tactical availability, capture during construction, AI planning or balance.
 
+Two stock events matter when interpreting the counters (paths relative to `ModTools/src`):
+
+- `lua/lua/MapScripts/FAR_STRATEGIC_EVENTS_FACTION_01.lua:226,271` schedules *Home for Bullets* (`EVENT_OBJ_107`) in rounds 3–17, before the May 1916 round 18 start. `xml/Objects/Strategic/Events_Objective.xml:790–836` requires research and a tier-I depot, with 500 **national Supply** as the reward. Not an expected new draw in P7. In a 1914 campaign an extra turn of construction could matter near its five-turn deadline; the data does not tell us whether the order or completion counts.
+- The same script lists *Preemptive Distribution* (`EVENT_HIST_17`) in May 1916. `xml/Objects/Strategic/Events_Historical.xml:876–914` defines 800 **Resources** for the Allies. The calendar is not proof of delivery on a fresh start. Use visible balances around the order itself; neither add this value to the starting total nor subtract it from a later one without an observed award.
+
 An inconclusive restart provides no reason to replace the verified 0.8 transaction. If 0.7 shows real delayed delivery, prefer it as a regional preparation choice. Test integration separately before claiming both mechanics work together. Never infer a result from the build's title or from the intended XML values.
 
 ## W27 · Verdun supply reservation
