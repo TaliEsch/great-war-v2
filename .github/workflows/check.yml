@@ -13,13 +13,24 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2  # PR merge commit and both actual parents
+      - name: Check ledger changes against the PR base
+        if: github.event_name == 'pull_request'
+        env:
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          HEAD_BRANCH: ${{ github.event.pull_request.head.repo.id == github.event.repository.id && github.head_ref || 'untrusted' }}
+        run: |
+          test "$(git rev-parse --verify HEAD^2)" = "$HEAD_SHA"
+          base=$(git rev-parse --verify HEAD^1)
+          python3 -B -m tools.twwf.ledger --check --base "$base" --branch="$HEAD_BRANCH"
       - name: Install lint and editor test dependencies (same layout tools/check expects)
         run: |
           sudo apt-get update -qq
           sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq lua5.1 lua-check lua-argparse lua-filesystem >/dev/null
           v="$RUNNER_TEMP/checks"
           python3 -m venv "$v"
-          "$v/bin/pip" install -q pylint==4.0.5 numpy==2.3.5 Pillow==12.1.1 hypothesis==6.151.9
+          "$v/bin/pip" install -q pylint==4.0.5 numpy==2.3.5 Pillow==12.1.1
           echo "$v/bin" >> "$GITHUB_PATH"
           mkdir -p "$v/usr/bin" "$v/usr/share/lua" "$v/usr/lib/x86_64-linux-gnu/lua"
           ln -s /usr/bin/lua5.1 "$v/usr/bin/lua5.1"
@@ -29,5 +40,5 @@ jobs:
           echo "TWWF_CHECK_ENV=$v" >> "$GITHUB_ENV"
       - name: tools/check
         run: |
-          "$TWWF_CHECK_ENV/bin/python3" -EB -c 'import hypothesis, numpy, PIL.Image'
+          python3 -EB -c 'import numpy, PIL.Image'
           tools/check

@@ -1,5 +1,5 @@
 #!/bin/bash
-# Offline pre-merge gate. Run under the heavy scheduler. No game or Steam access.
+# Pre-merge gate. Offline locally; GitHub Actions installs the Hypothesis pin. Run under the heavy scheduler. No game or Steam access.
 set -euo pipefail
 cd "$(dirname "$(realpath "$0")")/.."
 umask 077
@@ -25,6 +25,10 @@ out=$(mktemp -d "$PWD/work/check-report.XXXXXXXX")
 export XDG_CACHE_HOME="$out/cache"
 export HYPOTHESIS_STORAGE_DIRECTORY="$out/hypothesis"
 if [[ -n $(git ls-files -u) ]]; then echo 'Unresolved merge' >&2; exit 2; fi
+if [[ ${GITHUB_ACTIONS:-} == true ]]; then
+    "$v/bin/python3" -m pip install hypothesis==6.151.9
+fi
+"$v/bin/python3" -B -m tools.twwf.ledger --check
 # Use git paths only: no proprietary work, hidden clones, ignored artifacts or venvs.
 git diff --quiet --diff-filter=D -- tools maps mod || { echo 'Stage deleted inputs before checking.' >&2; exit 2; }
 mapfile -d '' all < <(git ls-files -co --exclude-standard -z -- tools)
@@ -42,7 +46,7 @@ grep "^TOTAL " "$report"
 mv "$report" "$out/duplicates.txt"
 echo "Full duplicate report: $out/duplicates.txt"
 lint=("$v/usr/bin/lua5.1" "$v/usr/bin/luacheck" --config .luacheckrc --no-color --no-cache)
-"${lint[@]}" "${lua[@]}" tools/lua/V2_TESTFinish.lua
+"${lint[@]}" "${lua[@]}" tools/lua/V2_TESTFinish.lua tools/lua/V2_TESTState.lua
 # Scan actual source paths as well as the generated archive controls in test_package.
 "$v/bin/python3" -B - <<'PY'
 from pathlib import Path
@@ -68,3 +72,4 @@ status=0
 "$v/usr/bin/lua5.1" tools/lua/orders.lua
 "$v/usr/bin/lua5.1" tools/lua/front.lua
 "$v/usr/bin/lua5.1" tools/lua/finish.lua
+"$v/usr/bin/lua5.1" tools/lua/test_state.lua
