@@ -7,6 +7,7 @@
 - `test_isolate.py` checks pinned recipes, mounts, links, admission order and coordinator teardown.
 - `test_editor_imports.py` compares legacy script and module CLIs in fresh Python processes.
 - `test_masks.py` and `test_reopen.py` supply synthetic pixels; `test_sim.py` supplies alternate geometry.
+- `test_economy.py` uses Hypothesis 6.151.9 for deterministic reserve costs, order limits, capture conservation and bounded RP; compare [P5](../../../docs/tests/preparation.md) separately.
 - `FinishTest` checks the fixed TEST payload, choices, exclusion from normal builds and scratch rejection.
   `tools/lua/finish.lua` tests both sides and scales, phase order and refusal. Private sealing checks cloned PG flags and the real field HUD.
 - `test_variant.py` uses temporary synthetic XML for `tools.selector` and `variant.forecast` (string or Path).
