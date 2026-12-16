@@ -32,6 +32,10 @@ def guide(template, stem, sparse):
         scope = ('Test woodland behaviour separately. At each marked stand, compare entry by infantry '
                  'and vehicles. Check sight from outside, inside, across a clear gap and into a second stand. '
                  'Paint alone is not evidence of concealment or a blocked route.')
+        if stem==WAIST:
+            scope += (' Check the two dark centres outlined in pale green on the manager tile, not every '
+                      'painted tree. One is north of the inner Central Powers point, one south of the '
+                      'inner Allied point. The narrow ground between those points should stay open.')
     return template.format(place=place, tile='Setup only / No forest cover' if sparse else label,
                            title=title, description=desc, scope=scope, checks=CHECKS[stem])
 

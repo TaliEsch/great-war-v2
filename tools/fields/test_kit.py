@@ -19,6 +19,7 @@ class TestKit(unittest.TestCase):
                 self.assertEqual('village turn' in text,stem==BOURLON)
                 self.assertEqual('No forest cover' in text,mode)
                 self.assertEqual('each marked stand' in text,not mode)
+                self.assertEqual('two dark centres' in text,stem==WAIST and not mode)
                 self.assertNotIn('{',text)
 
     def test_reject_drift(self):

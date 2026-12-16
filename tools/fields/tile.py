@@ -9,7 +9,7 @@ from .deploy import WAIST, BOURLON, D, positions, plan
 
 CARDS = {
     WAIST: ('Belleau', 'The waist',
-            'Allies hold the southern field and wood shoulder. Central Powers hold the north wood and eastern edge. '
+            'Allies hold the south field and shoulder. Central Powers hold the north wood and east rim. Test the two dark cores. '
             'Push through the narrow middle or skirt the wood toward Bouresches?'),
     BOURLON: ('Bourlon', 'Two saddles',
               'Allies hold the road bend and southern spur. Central Powers hold the village gate and eastern fold. '
@@ -67,6 +67,12 @@ def tile(stem, anchors, *, sparse=False):
     if not sparse:
         for points in trees.values():
             draw.polygon(list(map(project,points)),fill='#59846d',outline='#89aa81',width=3)
+        if stem==WAIST:
+            from .waist_cores import OUTER, inset
+            # Show where to check mechanical behaviour, not every coloured patch.
+            for rect in OUTER.values():
+                l,b,r,t=inset(rect,720)
+                draw.rectangle([project((l,t)),project((r,b))],fill='#132b2c',outline='#b8df92',width=3)
     for path in roads:
         draw.line(list(map(project,path)),fill='#bfab87',width=5,joint='curve')
     if stem==BOURLON:
