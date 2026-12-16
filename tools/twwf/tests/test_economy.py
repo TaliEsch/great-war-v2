@@ -70,6 +70,7 @@ class EconomyTest(unittest.TestCase):
         self.assertEqual(ai, opening.convert(human=True, tenths=4))
         short = replace(opening, gold=999)
         self.assertEqual(short.convert(human=True, tenths=4, player_lot=lot), short)
+        self.assertEqual(short.convert(human=False, tenths=4, player_lot=lot), economy.Account(499, 2200, 1, 4))
 
     @bounded
     @given(start=st.sampled_from((1, 3)), actions=research)
@@ -99,6 +100,16 @@ class EconomyTest(unittest.TestCase):
             self.assertGreaterEqual(account.research, 0)
             self.assertEqual(account.research + sum(prices[t] for t in learned), earned)
 
+    @staticmethod
+    def capture_case():
+        return Scenario(
+            {"allied": "AB", "central": "XY"},
+            dict(zip("abcdef", ("allied",) * 3 + ("central",) * 3, strict=True)),
+            {"a": "A", "b": "A", "c": "B", "d": "X", "e": "Y"},
+            {},
+            lambda path, goal: (path, goal),
+        )
+
     @bounded
     @given(
         stocks=st.lists(st.integers(0, 1200), min_size=6, max_size=6),
@@ -107,13 +118,7 @@ class EconomyTest(unittest.TestCase):
     @example([10, 20, 30, 40, 50, 60], ["A", "A", None, "Y", None, "B", "X"])
     def test_capture_moves_local_stock_only(self, stocks, losses):
         # Each state is relative to launch, not a stack of cumulative losses.
-        case = Scenario(
-            {"allied": "AB", "central": "XY"},
-            dict(zip("abcdef", ("allied",) * 3 + ("central",) * 3, strict=True)),
-            {"a": "A", "b": "A", "c": "B", "d": "X", "e": "Y"},
-            {},
-            lambda path, goal: (path, goal),
-        )
+        case = self.capture_case()
         depots = dict(zip("abcdef", stocks, strict=True))
         a, b, c, d, e, _ = stocks
         net = {None: 0, "A": -a - b, "B": -c, "X": d, "Y": e}
@@ -139,13 +144,40 @@ class EconomyTest(unittest.TestCase):
             self.assertEqual(accounts["central"].local, sum(stocks) - allied)
             self.assertEqual(accounts["central"].research, 2)
 
+    def test_invalid_holdings(self):
+        case = self.capture_case()
+        accounts = dict.fromkeys(SEATS, economy.Account(0, 0, 1))
+        depots = dict.fromkeys(case.exits, 10)
         with self.assertRaises(ValueError):
             economy.holdings(accounts, case, {**depots, "f": -1})
         with self.assertRaises(ValueError):
-            economy.holdings(accounts, case, {"a": a})
+            economy.holdings(accounts, case, {"a": 10})
+        with self.assertRaises(ValueError):
+            economy.holdings(accounts, case, depots, "Z")
+        with self.assertRaises(ValueError):
+            economy.holdings({"allied": accounts["allied"]}, case, depots)
+        with self.assertRaises(ValueError):
+            economy.holdings({**accounts, "central": None}, case, depots)
 
     def test_invalid_receipts(self):
         account = economy.Account(0, 0, 1)
+        for rate in (2, 5):
+            with self.assertRaises(ValueError):
+                account.convert(human=True, tenths=rate)
+        with self.assertRaises(ValueError):
+            account.convert(human=1, tenths=3)
+        with self.assertRaises(ValueError):
+            replace(account, science=0)
+        for tech in ("", "  ", 1):
+            with self.assertRaises(ValueError):
+                account.unlock(tech, 1)
+            with self.assertRaises(ValueError):
+                replace(account, unlocked=frozenset({tech}))
+        with self.assertRaises(ValueError):
+            account.unlock("a", 6)
+        for invalid in (-1, 6, True, 1.5):
+            with self.assertRaises(ValueError):
+                replace(account, orders=invalid)
         for invalid in (-1, True, 1.5):
             with self.assertRaises(ValueError):
                 replace(account, supply=invalid)

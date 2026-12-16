@@ -34,6 +34,8 @@ class Account:
         integer(self.orders, 0, ORDERS)
         require(type(self.science) is bool, "invalid grant")
         require(isinstance(self.unlocked, frozenset), "expected frozen tech IDs")
+        for tech in self.unlocked:
+            label(tech)
 
     def convert(self, *, human: bool, tenths: int, player_lot: int = STOCK_LOT):
         """Model a paid order, not the AI's decision or its unchecked cache.
@@ -93,6 +95,7 @@ def holdings(
     Rebuild from the full snapshot, never pay out per capture notification.
     """
     require(accounts.keys() == case.seats.keys() == set(SEATS), "expected both seats")
+    require(all(isinstance(account, Account) for account in accounts.values()), "expected Account for each seat")
     require(stocks.keys() == case.exits.keys(), "expected stock for each exit")
     owners = case.starts(lost)
     return {
