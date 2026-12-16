@@ -93,6 +93,31 @@ def revision(guide):
     return git('rev-parse', 'HEAD').decode('ascii').strip()
 
 
+def snapshot(rev, names):
+    """Read only explicitly selected regular git blobs, never a folder or symlink."""
+    expected = set(names)
+    safe_names(expected)
+    require(expected)
+    files = {}
+    for entry in git('ls-tree', '-rz', rev, '--', *sorted(expected)).split(b'\0')[:-1]:
+        info, name = entry.decode('utf-8').split('\t', 1)
+        mode, kind, oid = info.split()
+        require((mode, kind) == ('100644', 'blob') and name in expected)
+        expected.remove(name)
+        files[name] = git('cat-file', 'blob', oid)
+    require(not expected)
+    return files
+
+
+def manifest(files, rev, guide):
+    """Give every build the same install layout and exact revision record."""
+    members = payload(files)
+    members['INSTALL.md'] = git('show', rev+':'+guide)
+    members['REVISION.txt'] = (rev+'\n').encode('ascii')
+    members['SHA256SUMS'] = checksums(members)
+    return members
+
+
 def original(pin, *, stem=None):
     """Authenticate a private ZIP before decoding its mod, optionally a single field."""
     safe_names([str(pin[0])])
@@ -171,6 +196,13 @@ def manager_jpeg(image):
     return raw.getvalue()
 
 
+def encode_rows(lines):
+    """Encode quoted text rows for the game, preserving the header and CRLF."""
+    data = StringIO(newline='')
+    csv.writer(data, quoting=csv.QUOTE_ALL).writerows(lines)
+    return data.getvalue().encode('utf-16')
+
+
 def compose(first, second, tile, description, minor):
     """Join two checked registrations under one new manager identity, never overlay mods."""
     files = first | second
@@ -181,12 +213,10 @@ def compose(first, second, tile, description, minor):
     ids = [entry.get('Name').upper() for entry in fields]
     if len(set(ids)) != len(ids):
         raise ValueError('duplicate field')
-    data = StringIO(newline='')
     lines = rows(first) + rows(second)[1:]
     if len({row[0].upper() for row in lines}) != len(lines):
         raise ValueError('duplicate text key')
-    csv.writer(data, quoting=csv.QUOTE_ALL).writerows(lines)
-    files[CSV] = data.getvalue().encode('utf-16')
+    files[CSV] = encode_rows(lines)
     meta = ET.fromstring(first[META])
     meta.find('ModInfo/VersionLow').text = minor
     meta.find('ModInfo/Description').text = description
@@ -222,3 +252,74 @@ def safe_names(files):
         if (path.is_absolute() or '..' in path.parts or str(path) != name or '\\' in name
                 or not path.parts or not name.isascii() or not name.isprintable()):
             raise ValueError(f'Unsafe snapshot member: {name!r}')
+
+
+LUA = 'Data/luaversions/current/lua/'
+MEMORY_XML = {'Instances':'V2_Memory.xml', 'GameConstants':'V2_Campaigns.xml', 'GameObject':'V2_Approaches.xml'}
+MEMORY_TEXT = {
+    'TEXT_V2_MEMORY':'V2 | Verdun reports',
+    'TEXT_V2_MEMORY_DESC':'Observer only. Allies, 1916. Watch for reports after a battle on the Verdun front.',
+    'TEXT_V2_APPROACHES':'Broken approaches',
+    'TEXT_V2_APPROACHES_DESC':'Fighting has torn up the earthworks. Expect slower movement on both sides this round.'
+}
+
+
+def memory_observer(rev, tile):
+    """Assemble one private campaign variant. No flag or command to enable native writes."""
+    modules = ('Config','Log','Util','Hooks','Store','Core','Mechanics/front_memory','Mechanics/front_memoryData')
+    names = {META, CSV, LUA+'MapScripts/V2_Campaign.lua', *(LUA+'V2/'+m+'.lua' for m in modules),
+             *('Data/XML/'+n for n in MEMORY_XML.values())}
+    files = {name[4:]:data for name,data in snapshot(rev, {'mod/'+n for n in names}).items()}
+    config = LUA+'V2/Config.lua'
+    require(files[config].count(b'enabled=false, effects=false') == 1)
+    files[config] = files[config].replace(b'enabled=false', b'enabled=true', 1)
+    meta = ET.fromstring(files[META])
+    for tag,value in {'Name':'V2 Verdun Observer', 'VersionLow':'1',
+                      'Description':'Private campaign test. Allies 1916; reports only. Not for balance.',
+                      'ModTypeText':'TEXT_MOD_MANAGER_MOD_TYPE_CAMPAIGN'}.items():
+        meta.find('ModInfo/'+tag).text = value
+    root = ET.Element('ModConfigs')
+    links = ET.SubElement(root,'ModConfig')
+    for kind,name in MEMORY_XML.items():
+        link = ET.SubElement(links,'Additional'+kind+'XMLFiles')
+        ET.SubElement(link,'Entry').text = name
+    for name,doc in ((META,meta),('Data/XML/ModConfig.xml',root)):
+        ET.indent(doc)
+        files[name] = ET.tostring(doc, encoding='utf-8', xml_declaration=True)+b'\n'
+    header = rows(files)[0]
+    require(len(header)==23 and header[3]=='ENGLISH')
+    files[CSV] = encode_rows([header]+[[key,'','']+[value]*20 for key,value in MEMORY_TEXT.items()])
+    files['TheGreatWar_Mod.jpg'] = tile
+    return files
+
+
+def verify_memory(files):
+    """Check append-only registration, one movement state and no unbound strings."""
+    cfg = files[LUA+'V2/Config.lua']
+    require(cfg.count(b'enabled=true, effects=false')==1)
+    for name,text in files.items():
+        if name.endswith('.lua'):
+            require(b'PGServer' not in text and b'Strategic_Region_Effect' not in text)
+    settings = ET.fromstring(files['Data/XML/ModConfig.xml']).find('ModConfig')
+    require(len(settings)==3)
+    for kind,name in MEMORY_XML.items():
+        require([e.text for e in settings.findall('Additional'+kind+'XMLFiles/Entry')]==[name])
+    maps = ET.fromstring(files['Data/XML/V2_Memory.xml'])
+    require(len(maps)==1 and maps[0].get('Variant')=='CAMPAIGN_STRATEGIC_ALLIES_01'
+            and maps[0].get('Name')=='V2_MEMORY_1916'
+            and maps[0].findtext('LuaMapScriptName')==r'lua\MapScripts\V2_Campaign.lua')
+    constants = ET.fromstring(files['Data/XML/V2_Campaigns.xml'])
+    entries = constants.find('GameConstantsClass/ModCampaigns')
+    require(entries.get('append')=='' and len(entries)==1 and entries[0].findtext('Faction')=='Faction1_Strategic'
+            and [e.text for e in entries[0].findall('StrategicMapList/Entry')]==[maps[0].get('Name')]*2)
+    effects = ET.fromstring(files['Data/XML/V2_Approaches.xml'])
+    require(len(effects)==1 and effects[0].get('Name')=='V2_front_memory_BrokenApproaches'
+            and effects[0].get('Classification')=='StrategicRegionEffect')
+    state = effects[0].find('StrategicRegionEffectComponent')
+    require([e.tag for e in state]==['IsPermanentEffect','IsEventEffect','AffectsFactions','AffectsFactionTypes',
+                                     'PlayerTacticalModifierStates'])
+    require(state[0].text==state[1].text=='false' and [e.text for e in state[4]]==['TacticalMovementSpeedDecrease'])
+    for factions in state[2:4]:
+        require(sorted(e.text for e in factions)==['Faction1','Faction1_Strategic','Faction2','Faction2_Strategic'])
+    require({e.text for doc in (maps,effects) for e in doc.iter() if e.tag.endswith('TextID')}==set(MEMORY_TEXT))
+    require(rows(files)[1:]==[[key,'','']+[text]*20 for key,text in MEMORY_TEXT.items()])

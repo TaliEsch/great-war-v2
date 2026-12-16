@@ -50,10 +50,7 @@ def build(*, install=False):
     rev = pkg.revision(GUIDE)
     sources = [pkg.original((rel, pin), stem=stem) for stem, rel, pin in (pkg.KITS[k] for k in FIELDS)]
     files = pkg.compose(*sources, tile(), DESCRIPTION, '6')
-    payload = pkg.payload(files)
-    payload['INSTALL.md'] = pkg.git('show', rev+':'+GUIDE)
-    payload['REVISION.txt'] = (rev+'\n').encode('ascii')
-    payload['SHA256SUMS'] = pkg.checksums(payload)
+    payload = pkg.manifest(files, rev, GUIDE)
     out = Path(tempfile.mkdtemp(prefix='daily-', dir=pkg.WORK))
     pin = pkg.archive_check(payload, out, f'V2-daily-{rev[:12]}.zip', lambda folder: validate(folder, sources))
     if install:

@@ -121,3 +121,21 @@ class ArchiveTest(ScratchArchive):
         with patch.object(package, 'WORK', self.work/'elsewhere'), self.assertRaises(ValueError):
             package.archive_check(self.members, out, 'safe.zip', self.fail)
         self.assertFalse(list(out.iterdir()))
+
+
+class ObserverTest(unittest.TestCase):
+    def test_observer_only(self):
+        files = package.memory_observer('HEAD', b'fixture')
+        package.verify_memory(files)
+        self.assertNotIn(FIELDS,files)
+        self.assertEqual(len(files),16)
+        self.assertIn(b'enabled=true, effects=false', files[package.LUA+'V2/Config.lua'])
+        with self.assertRaises(ValueError):
+            package.verify_memory(files | {package.LUA+'V2/Writer.lua':b'return PGServer'})
+        for name,token in [(package.LUA+'V2/Config.lua', b'effects=false'),
+                           ('Data/XML/V2_Campaigns.xml', b'append=""'),
+                           ('Data/XML/V2_Approaches.xml', b'TacticalMovementSpeedDecrease'),
+                           ('Data/XML/V2_Memory.xml', b'V2_Campaign.lua'),
+                           ('Data/XML/ModConfig.xml', b'V2_Memory.xml')]:
+            with self.assertRaises(ValueError):
+                package.verify_memory(files | {name:files[name].replace(token,b'')})

@@ -1,0 +1,14 @@
+<?xml version="1.0"?>
+<GameConstants>
+  <GameConstantsClass>
+    <ModCampaigns append="">
+      <Entry>
+        <Faction>Faction1_Strategic</Faction>
+        <StrategicMapList>
+          <Entry>V2_MEMORY_1916</Entry>
+          <Entry>V2_MEMORY_1916</Entry>
+        </StrategicMapList>
+      </Entry>
+    </ModCampaigns>
+  </GameConstantsClass>
+</GameConstants>

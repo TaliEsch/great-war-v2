@@ -1,0 +1,328 @@
+-- CI: synthetic stock boundary. Private build: extracted V2 + shipped sandbox + stock Main.
+local path,source = arg[1] or 'mod/Data/luaversions/current/lua/',arg[2]
+local load,sandbox,restricted,engine = assert(loadfile('tools/lua/harness.lua'))()(source)
+local function noop() end
+local function no() return false end
+-- Exercise the real dotted-name resolver and restricted require in the private build.
+-- All native modules are doubles. Only the extracted files and the one stock entry are read.
+local stock = 'MapScripts/FAR_STRATEGIC_EVENTS_FACTION_01.lua'
+if source then
+    -- Other Setup functions require LuaJIT syntax and the native host, not Lua 5.1.
+    local setup={ScriptRootPath='',string=string}
+    local init=assert(io.open(source..'pglua/Init/Setup.lua','rb'))
+    local resolver=assert(init:read('*a'):match('function PG_User_String%b().-\nend'))
+    init:close()
+    setfenv(assert(loadstring(resolver)),setup)()
+    engine.PG_User_String,engine.PG_Print=setup.PG_User_String,noop
+    engine.ReadTextFile=function(name)
+        local file=assert(name:match('^lua/(.+)$'))
+        assert(file==stock or file:match('^V2/[%w_/]+%.lua$'))
+        local f=assert(io.open((file==stock and source..'lua/' or path)..file,'rb'))
+        local text=f:read('*a')
+        f:close()
+        return text
+    end
+end
+local function vm(options)
+    local host = sandbox()
+    local e = restricted and restricted:new():get_sandbox_env() or {
+        type=type,tostring=tostring,string=string,math=math,assert=assert,ipairs=ipairs,pairs=pairs,
+        pcall=pcall,next=next,error=error,table=table
+    }
+    local calls,markers,subscriptions,loaded = {},{},{},{}
+    local round,stock_calls = options.round or 4,0
+    e.PG = {IsLoad=false}
+    e.PG_Import = host.PG_Import
+    e.print = function(line) markers[#markers+1] = line end
+    e.GetTime = function() return 1 end
+    if restricted then assert(e.math.randomseed); e.math.randomseed = noop end
+    local game = e.PG_Import('Libs.PGGame')
+    game.Get_Instance_Name = function() return 'V2_MEMORY_1916' end
+    game.Get_Campaign_Game_Round = function() return round end
+    game.Is_Object_In_State = no
+    local misc = e.PG_Import('Design.Misc')
+    misc.IsTutorialCampaign = no
+    misc.GetPlayers = function() stock_calls=stock_calls+1; return {1,2} end
+    e.Is_Player_Human = function(id) return id==1 end
+    e.Get_Player_Faction = function() return 'Faction1_Strategic' end
+    e.Get_Player_Name = function() return 'AIPLAYER' end
+    e.Set_Forwards_Barks = noop
+    e.PG_Import('Design.AdvisorManager').RegisterSignals = noop
+    function e.Register_Global_Signal(name,handler,params)
+        if handler~=e.V2_Signal then return {} end
+        if options.fail==params.kind then return nil end
+        assert(not subscriptions[params.kind] and not e.PG.IsLoad)
+        assert(debug.getupvalue(handler,1)==nil)
+        subscriptions[params.kind] = {name=name,handler=handler,params=params}
+        return params.kind
+    end
+    e.Unregister_Global_Signal = function(handle) subscriptions[handle]=nil end
+    local function record(action,region,id)
+        assert(action=='add' or action=='remove')
+        assert(id=='V2_front_memory_BrokenApproaches')
+        calls[#calls+1] = action..':'..region
+        if options.reply then return options.reply(action) end
+        return true
+    end
+    local restricted_require=e.require
+    local function read_module(key)
+        local file = key:gsub('%.','/')..'.lua'
+        if restricted then return restricted_require(key) end
+        if file==stock then
+            e.PGGame=game
+            e.TGWStrategicEventManager={CampaignInstances={CAMPAIGN_STRATEGIC_ALLIES_01=3}}
+            e.Main=function() stock_calls=stock_calls+1 end
+            return true
+        end
+        assert(key:match('^V2%.'))
+        return load(path..file,e)
+    end
+    function e.require(key)
+        assert(not loaded[key] or (e.PG.IsLoad and key:match('^V2%.')),key)
+        loaded[key] = true
+        local value = read_module(key)
+        if key=='V2.Config' then
+            assert(value.effects==false and value.enabled==(arg[3]=='observer'))
+            value.enabled = not options.off
+        end
+        return value
+    end
+    load(path..'MapScripts/V2_Campaign.lua',e)
+    local rt=e.V2_Runtime
+    for _,library in ipairs({rt.hooks,rt.core,rt.core.operations,rt.util,rt.store,rt.modules[1].rule,rt.log}) do
+        for k,v in pairs(library) do
+            if type(v)=='function' then assert(debug.getupvalue(v,1)==nil,k) end
+        end
+    end
+    assert(not rt.apply)
+    -- Synthetic effect trials supply a recording adapter *outside* the observer.
+    if options.restore then
+        e.PG.IsLoad=true
+        e.V2_State=rt.util.copy(options.restore.state)
+        for kind,name in pairs(options.restore.names) do
+            subscriptions[kind]={name=name,handler=e.V2_Signal,params={kind=kind}}
+        end
+    end
+    e.Main()
+    rt=e.V2_Runtime
+    if options.writes and e.V2_State then rt.config.effects,rt.apply=true,record end
+    assert(stock_calls==1 and e.TGWStrategicEventManager.CampaignInstances.V2_MEMORY_1916==3)
+    if source and not options.restore then assert(next(e.TGWStrategicEventManager.StrategicEventsList)) end
+    if options.off or options.fail then
+        assert(not e.V2_State and not next(subscriptions))
+        return
+    end
+    assert(subscriptions.destroyed.name=='ServerStrategicTacticalObjectsDestroyed')
+    local function send(kind,data)
+        local sub = assert(subscriptions[kind])
+        sub.handler(data,sub.params)
+        assert(markers[#markers]~='V2 memory signal error')
+    end
+    local function advance(n)
+        round=n or round+1
+        send('round',{Round=round})
+    end
+    local function reload()
+        e.PG.IsLoad=true
+        local saved=e.V2_State
+        if options.writes then
+            -- Test loads of the hypothetical active mode directly; the observer rejects them.
+            e.V2_State=rt.hooks.start(rt,round,saved,true,e.Register_Global_Signal,e.Unregister_Global_Signal,e.V2_Signal)
+        else e.Main(); rt=e.V2_Runtime end
+        assert(e.V2_State and e.V2_State~=saved and e.V2_State.round==round)
+    end
+    local function snapshot()
+        local names={}
+        for kind,sub in pairs(subscriptions) do names[kind]=sub.name end
+        return {state=rt.util.copy(e.V2_State),names=names}
+    end
+    return e,send,advance,reload,calls,markers,snapshot
+end
+
+local a,b,c='STRATEGIC_REGION_19','STRATEGIC_REGION_20','STRATEGIC_REGION_32'
+local trench,bunker='FIRING_TRENCH_BASIC_01','TRENCH_RESERVE_BUNKER'
+local function report(from,to,n,name)
+    return {Source=from,Dest=to,Count=n,ObjectType=name or trench}
+end
+vm{off=true}
+vm{fail='destroyed'}
+-- Stale sandbox tables must not control restored policy, even when signals survive.
+do
+    local opts={}
+    local e,send,_,reload,_,log=vm(opts)
+    local previous=e.V2_Runtime
+    previous.config.enabled,previous.config.effects=false,true
+    previous.apply=noop
+    previous.modules[1].data.effect='STALE'
+    previous.modules[1].data.regions[a]=nil
+    reload()
+    local current=e.V2_Runtime
+    assert(current~=previous and current.config.enabled and not current.config.effects and not current.apply)
+    assert(current.modules[1].data.effect=='V2_front_memory_BrokenApproaches' and current.modules[1].data.regions[a]==19)
+    local n=#log
+    current.config.enabled=false
+    send('destroyed',report(a,b,2))
+    assert(#log==n and not next(e.V2_State.slots.front_memory.data))
+    current.config.enabled,opts.off=true,true
+    e.Main()
+    assert(not e.V2_State and not e.V2_Runtime.config.enabled)
+    send('destroyed',report(a,b,2))
+    assert(#log==n)
+end
+do
+    local e,send,advance,_,calls,log=vm{}
+    local rt=e.V2_Runtime
+    rt.config.log_prefix='fixture '
+    local n=#log
+    e.V2_Signal({},nil)
+    e.V2_Signal({}, {kind='bad raw text'})
+    send('round',{Round=99})
+    send('ownership',{RegionID=-1})
+    send('destroyed',report('bad raw text',b,2))
+    for i,kind in ipairs({'unknown','unknown','round','ownership','destroyed'}) do
+        assert(log[n+i]=='fixture ignored '..kind..' r=4')
+    end
+    assert(e.V2_State.round==4 and not next(e.V2_State.slots.front_memory.data))
+    local dispatch=rt.core.dispatch
+    local nested=0
+    rt.core.dispatch=function(...)
+        nested=nested+1
+        if nested==1 then send('destroyed',report(a,b,2)) end
+        dispatch(...)
+    end
+    send('built',report(b,a,1))
+    rt.core.dispatch=dispatch
+    assert(nested==1 and not e.V2_Busy)
+    advance()
+    assert(not log[#log]:match('candidate'))
+    rt.config.effects=true
+    assert(not pcall(rt.store.start,rt,5,nil,false))
+    send('destroyed',report(a,b,2))
+    advance()
+    assert(#calls==0 and not next(e.V2_State.active))
+end
+-- Transfer only plain state and subscription names into independent, newly loaded VMs.
+-- No native serialization or restored stock state is simulated here.
+do
+    local original,send,advance,_,_,log,snapshot=vm{}
+    send('destroyed',report(a,b,2))
+    local saved=snapshot()
+    advance()
+    local candidate=log[#log]
+    assert(candidate:match('candidate '..b))
+    for attempt=1,2 do
+        local restored,emit,tick,reload,calls,lines=vm{restore=saved}
+        assert(restored.V2_Runtime~=original.V2_Runtime and lines[#lines]:match('restore r=4'))
+        assert(restored.V2_State and restored.V2_State~=saved.state)
+        -- First restore must qualify without any new input. Second sees a duplicate.
+        if attempt==2 then emit('destroyed',report(a,b,2)) end
+        tick()
+        assert(lines[#lines]==candidate and #calls==0)
+        reload()
+        tick(5)
+        tick()
+        local count=0
+        for _,line in ipairs(lines) do if line==candidate then count=count+1 end end
+        assert(count==1 and #calls==0)
+    end
+    local fresh,_,tick,_,_,lines=vm{}
+    tick()
+    assert(not next(fresh.V2_State.slots.front_memory.data) and lines[#lines]~=candidate)
+end
+do
+    local e,send,advance,_,calls,log=vm{}
+    for _,r in ipairs({report(b,a,2),report(a,b,2),report(a,c,2)}) do send('destroyed',r) end
+    advance()
+    assert(#calls==0 and not next(e.V2_State.active))
+    assert(log[#log-1]:match('candidate '..a) and log[#log]:match('candidate '..b))
+end
+do
+    local e,send,advance,reload,calls=vm{writes=true}
+    for _,r in ipairs({{},report(b,a,2,'UNKNOWN'),report(a,a,5),report(b,c,9),report(b,a,1.5),
+        report(a,b,-1),report(a,b,0),report(a,b,0/0),report(c,a,math.huge),report('bad\n',a,2)}) do
+        send('destroyed',r)
+    end
+    assert(not next(e.V2_State.slots.front_memory.data))
+    send('captured',report(a,b,5,bunker))
+    send('built',report(a,b,10))
+    send('destroyed',report(b,a,1))
+    reload()
+    send('destroyed',report(b,a,1))
+    send('destroyed',report(b,a,1,'FIRING_TRENCH_BASIC_02'))
+    advance()
+    advance() -- auto-resolve without reports
+    assert(#calls==0)
+    send('destroyed',report(a,b,2))
+    send('destroyed',report(a,b,1))
+    send('destroyed',report(c,a,1,bunker:lower()))
+    send('destroyed',report(b,a,2))
+    send('destroyed',report(a,c,2))
+    reload()
+    advance()
+    reload()
+    reload()
+    advance(7)
+    assert(#calls==2 and calls[1]=='add:'..a and calls[2]=='add:'..b)
+    assert(e.V2_State.active[a].confirmed and not e.V2_State.active[c])
+    send('destroyed',report(a,b,3))
+    advance()
+    assert(#calls==4 and calls[3]=='remove:'..a and calls[4]=='remove:'..b and not next(e.V2_State.active))
+    send('destroyed',report(a,b,2))
+    for _,side in ipairs({11,12,11}) do send('ownership',{RegionID=19,FactionType=side}) end
+    send('destroyed',report(c,a,2))
+    advance()
+    send('destroyed',report(a,b,2))
+    advance(12)
+    assert(#calls==4)
+end
+for _,answer in ipairs({false,'unknown','throws'}) do
+    local opts={writes=true,reply=function()
+        if answer=='throws' then error('native error') end
+        if answer=='unknown' then return nil end
+        return answer
+    end}
+    local e,send,advance,reload,calls=vm(opts)
+    send('destroyed',report(a,c,1,bunker))
+    advance()
+    assert(#calls==1)
+    if answer==false then assert(not next(e.V2_State.active))
+    else
+        assert(e.V2_State.active[c].confirmed==false)
+        reload()
+        advance()
+        assert(calls[2]=='remove:'..c and e.V2_State.active[c])
+        opts.reply=nil
+        advance()
+        assert(calls[3]=='remove:'..c and not next(e.V2_State.active))
+    end
+end
+do
+    local e,send,advance,reload,calls=vm{writes=true}
+    local rt=e.V2_Runtime
+    local rule=rt.modules[1].rule
+    local step=rule.step
+    send('destroyed',report(a,b,2))
+    advance()
+    rule.step=function(state,event,cfg)
+        cfg.regions[a],event.round,state.bad=nil,77,true
+        error('failed module')
+    end
+    send('destroyed',report(b,a,2))
+    rule.step=step
+    assert(e.V2_State.slots.front_memory.disabled and rt.modules[1].data.regions[a]==19)
+    advance()
+    reload()
+    assert(#calls==2 and calls[2]=='remove:'..b and not next(e.V2_State.active))
+end
+for _,damage in ipairs({function(s) s.round=1 end,function(s) s.version=99 end,
+    function(s) s.slots.front_memory.version=3 end,function(s) s.slots.front_memory.data={round=4} end,
+    function(s) s.active[a]={owner='front_memory',expires=5,confirmed=true} end,
+    function(s) s.bad=s end,function(s) s.bad=math.huge end,function(s) s.bad=noop end,
+    function(s) s.bad=string.rep('x',129) end,function(s) s.active[a]={owner='unknown'} end}) do
+    local e=vm{}
+    damage(e.V2_State)
+    e.PG.IsLoad=true
+    e.Main()
+    assert(e.V2_State==nil)
+end
+print('Front memory: offline reducer, callback and plain-state checks only')

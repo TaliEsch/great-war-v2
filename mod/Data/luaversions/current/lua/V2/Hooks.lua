@@ -1,0 +1,57 @@
+local hooks = {bindings={
+    {'ServerStrategicGameRoundAdvanced','round'},
+    {'ServerStrategicRegionOwnershipChanged','ownership'},
+    {'ServerStrategicTacticalObjectsBuilt','built'},
+    {'ServerStrategicTacticalObjectsDestroyed','destroyed'},
+    {'ServerStrategicTacticalObjectsCaptured','captured'}
+}}
+
+function hooks.start(runtime,round,saved,loading,register,unregister,handler)
+    local root = runtime.store.start(runtime,round,saved,loading)
+    if not loading then
+        local handles = {}
+        for _,binding in ipairs(runtime.hooks.bindings) do
+            local ok,token = pcall(register,binding[1],handler,{kind=binding[2]})
+            if not ok or not token then
+                for _,handle in ipairs(handles) do pcall(unregister,handle) end
+                error('registration failed')
+            end
+            handles[#handles+1] = token
+        end
+    end
+    runtime.log.event(runtime.config,{kind=loading and 'restore' or 'new',round=round})
+    return root
+end
+
+function hooks.receive(runtime,root,round,data,params)
+    local function identifier(s)
+        if type(s)=='string' and #s<=96 and string.match(s,'^[%w_]+$') then return string.upper(s) end
+    end
+    local cfg = runtime.config
+    if not runtime.util.integer(round,0,cfg.max_round) then return runtime.log.ignored(cfg,'unknown','-') end
+    local kind = 'unknown'
+    if type(params)=='table' then
+        for _,binding in ipairs(runtime.hooks.bindings) do
+            if binding[2]==params.kind then kind = binding[2]; break end
+        end
+    end
+    local function reject() return runtime.log.ignored(cfg,kind,round) end
+    if type(data)~='table' then return reject() end
+    local event = {round=round,kind=kind}
+    if event.kind=='round' then
+        if data.Round~=round then return reject() end
+    elseif event.kind=='ownership' then
+        if not runtime.util.integer(data.RegionID,1,9999) then return reject() end
+        event.region = 'STRATEGIC_REGION_'..data.RegionID
+    elseif event.kind=='destroyed' or event.kind=='built' or event.kind=='captured' then
+        event.source,event.dest = identifier(data.Source),identifier(data.Dest)
+        event.object_type = identifier(data.ObjectType)
+        if not event.source or not event.dest or not event.object_type
+            or not runtime.util.integer(data.Count,1,9999) then return reject() end
+        event.count = data.Count
+    else return reject() end
+    runtime.log.event(runtime.config,event)
+    runtime.core.dispatch(runtime,root,event)
+end
+
+return hooks

@@ -2,24 +2,7 @@
 local source = 'work/game/ModTools/src/lua/'
 local maps = source .. 'lua/MapScripts/'
 local mod = assert(V2_SCRIPTS)
-local function load(path, env)
-    return setfenv(assert(loadfile(path)), env)()
-end
-local function sandbox()
-    local libs = {['Utils.LazyAPI'] = {Copy_API_Into_Table = function() end}}
-    local function import(name)
-        if not libs[name] then libs[name] = {} end
-        return libs[name]
-    end
-    local e = {PG_Import=import, PG_Require=import, print=function() end}
-    e._G = e
-    return setmetatable(e, {__index=_G})
-end
--- Use the actual restricted user global table for all skirmish chunks. The
--- harness itself and engine library doubles are outside that table.
-local host = sandbox()
-host.PG_Require('Utils.SaveLoad.Functions').Blacklist_Function = function() end
-local restricted = load(source .. 'pglua/Utils/Sandbox.lua', host).Sandbox
+local load,sandbox,restricted,host = assert(loadfile("tools/lua/harness.lua"))()(source)
 local function skirmishes()
     local collect,discover=assert(loadfile("tools/lua/discovery.lua"))()(source,load,sandbox,restricted)
     assert(loadfile("tools/lua/bridge.lua"))()(source,load,collect)

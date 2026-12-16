@@ -1,0 +1,26 @@
+<?xml version="1.0"?>
+<ObjectTypeList>
+  <ObjectTypeClass Name="V2_front_memory_BrokenApproaches" Classification="StrategicRegionEffect">
+    <EncyclopediaComponent>
+      <ObjectNameTextID>TEXT_V2_APPROACHES</ObjectNameTextID>
+      <ObjectDescriptionTextID>TEXT_V2_APPROACHES_DESC</ObjectDescriptionTextID>
+      <DefaultIcons>
+        <SmallIconName>UI_Tactical_RegionConditions_BoulderField.tga</SmallIconName>
+        <LargeIconName>UI_Tactical_RegionConditions_BoulderField.tga</LargeIconName>
+      </DefaultIcons>
+    </EncyclopediaComponent>
+    <StrategicRegionEffectComponent>
+      <IsPermanentEffect>false</IsPermanentEffect>
+      <IsEventEffect>false</IsEventEffect>
+      <AffectsFactions>
+        <entry>Faction1</entry><entry>Faction2</entry>
+        <entry>Faction1_Strategic</entry><entry>Faction2_Strategic</entry>
+      </AffectsFactions>
+      <AffectsFactionTypes>
+        <entry>Faction1</entry><entry>Faction2</entry>
+        <entry>Faction1_Strategic</entry><entry>Faction2_Strategic</entry>
+      </AffectsFactionTypes>
+      <PlayerTacticalModifierStates><entry>TacticalMovementSpeedDecrease</entry></PlayerTacticalModifierStates>
+    </StrategicRegionEffectComponent>
+  </ObjectTypeClass>
+</ObjectTypeList>
