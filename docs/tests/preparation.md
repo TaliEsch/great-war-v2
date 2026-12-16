@@ -1,4 +1,25 @@
-# W27 · Verdun supply reservation · 16 Dec 2026
+# Campaign preparation checks · 16 Dec 2026
+
+## Reading a Supply purchase · 0.8
+
+P5 checks **one transaction**, not balance or rail capacity. See [lot size](../designs/preparation.md#supply-orders--08-pilot). In a new 1916 Allied campaign compare the last unchanged quote, the immediate receipt and reopening Purchase **without another order or passing time**. Use the same two global counters, not the regional stockpile or pipeline. Let `G`, `S` be the balances just before ordering and `Q` the visible credit. Require:
+
+- Loaded 0.8, a quote for 1,000 Gold and `Q > 0`, and no other confirmed spending, income or reward in the interval.
+- `G − 1,000` and `S + Q` both immediately and after reopening. Where a count is visible, expect one fewer purchase, not one fewer unit of Supply. Report a missing counter as unknown. Record a discrepancy before any further action. Never buy again just to disambiguate.
+- If another transaction or reward coincides, retain the actual frames. A net zero debit does not establish a free order. Don't claim an isolated transaction without a separate clean observation. A displayed price alone establishes the offered choice but not its execution.
+
+### Interactions that can invalidate the comparison
+
+References below are relative to the private `ModTools/src/`. They are inputs to the test, not observations.
+
+- `lua/lua/MapScripts/FAR_STRATEGIC_EVENTS_FACTION_01.lua:264` includes `EVENT_OBJ_306` among the secondary draws from round 2 through 48. `xml/Objects/Strategic/Events_Objective.xml:3271–3319` sets a five-turn `PurchaseSupplyStrategic` objective of 400 with **1,000 Resources back** for either faction. One 400-Supply order could complete it if the game counts Supply bought. Do not infer the counting unit or delivery time. Capture any card or reward separately. With the same 0.4 rate the old two 500 orders would cost the same total; the difference is the ability to split spending, and perhaps one transaction slot.
+- `xml/Objects/Misc/Players.xml:75–102` initializes the human's two count fields to 5. `xml/Attributes.xml:2533–2549` describes a decrement for available count but questions cap use. Five purchases at a constant 0.4 rate would change the ceiling from 1,000 to 2,000 Supply and tie up 5,000 instead of 2,500 Gold. This conditional arithmetic is **not** evidence of an enforced limit. Compare a later normal turn, not a series of purchases in P5.
+- `xml/AI/Personality/BalancedPersonality.xml:43` lists 1,000 for AI conversion. `lua/lua/AI/TGWStrategicAI.lua:120,940–941,2391–2417` instead requests **500** up to five times using a strict `>` funds check. `lua/pglua/Libs/AI/PGAI.lua:299` passes the amount explicitly. The loop updates its estimates without checking the returned success value. Neither number proves the live debit. No AI change here. An unobserved opponent is not evidence of parity; require independent evidence before a balance claim.
+
+If a normal quote is absent or the modified game never reaches the campaign, retain the separate failure stage (restart, Loaded, selection, map or Purchase). Do not substitute a run with the older depot build. A baseline requires the same start, difficulty, technology and visible offer without the override; the unmodified XML is not a played baseline.
+
+## W27 · Verdun supply reservation
+
 
 **Synthetic replay only.** [Decision, sources and unmet adapter contract](../designs/preparation.md). No installed mod, in-game proof, payment, strategic attack interception, native reload, calibration, AI decision or battle simulation. No live Core operation or registration. `tools/check` runs `tools/lua/preparation.lua` after crises. The standalone command below times the same fixture separately.
 
