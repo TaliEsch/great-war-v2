@@ -1,10 +1,10 @@
-# Lead handoff · 16 Dec 2026, 12:21 UTC · day 2
+# Lead handoff · 16 Dec 2026, 12:25 UTC · day 2
 ## Current state (five lines)
 1. Daily 0.6 `v2-day2` at 331ec90 played by Claude and P1. Belleau setup-only and Bellicourt skirmish field verified; Y transit unknown. No campaign mechanics verified or matched calibration yet. See PROGRESS.md first.
-2. Current daily **0.7** (#20, `v2-day2.1` at `7f77666`) adds one-turn Supply Depot I to the two skirmishes. `work/daily-30mgsc97/V2-daily-7f77666f2d0c.zip`, offline rehearsal `work/private/daily-1f56vstg`. No campaign map bindings; no woods.
+2. Current daily **0.8** (#23, `v2-day2.2` at `3672629`) adds a 1,000 Gold Supply order to the two skirmishes. `work/daily-6g95o9i2/V2-daily-3672629ca303.zip`, offline rehearsal `work/private/daily-yz_tab4r`. [P5](workers/P5.md) only after confirmed P4 cleanup. No campaign map bindings; no woods.
 3. P3 interrupted (no game focus or inputs); Claude confirmed cleanup at 11:42. Owner lifted pause early. [P4](workers/P4.md) released 12:09 in `../twwf-wt-P4` (`ses_d8147d06cffe4naOJXkpn017JL`). Stopped on unresponsive restart, no campaign; await cleanup. Depot cut. No repeat or 12:19 release. #23 tests a different mechanism: purchase size.
 4. W33 consolidation #9, Lua core #8, observer #14–15, crises #12, preparation #16, separate dormant rebuilding cost #19 merged. None enabled in the daily. No native persistence claim.
-5. [Skirmish review](docs/tests/day2-results.md) is for 0.6 (`work/daily-c1rnxrc7/V2-daily-331ec90f99d5.zip`), not a 0.7 regression check.
+5. [Skirmish review](docs/tests/day2-results.md) is for 0.6 (`work/daily-c1rnxrc7/V2-daily-331ec90f99d5.zip`), not a 0.8 regression check.
 
 ## Decisions
 - Read AGENTS.md in order. SANITY, owner decisions and architecture supersede stale brief dates/process. Dec 22 evening verified trial, Dec 29 freeze, Dec 30–31 integrate/test/fix/guide, Jan 1 2027 final. No unverified content in either handoff.

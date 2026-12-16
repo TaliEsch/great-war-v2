@@ -2,7 +2,7 @@
 
 **2 standalone skirmish fields verified in-game: Belleau Waist (setup only) and Bellicourt (field, not Y crossing). 0 campaign mechanics verified.** Master 0.6 `v2-day2` [built](#16-dec-0757-utc--master-daily-06), tagged and played by Claude and P1. [Independent review](docs/tests/day2-results.md): A07–17 Belleau movement, captures and score; [P1 C05c–C10](docs/tests/day2-results.md#p1--1024-utc--field-pass-y-interrupted) Bellicourt arrival, west-bank order, Station and HQ lost before Y transit. Two completed skirmishes plus one partial, **0 matched calibration comparisons**. No balance claim. [Binding rules](docs/SANITY.md) · [campaign priorities](docs/designs/campaign-v2.md).
 
-**Current daily 0.7 `v2-day2.1`**: both skirmishes plus a one-turn Supply Depot I experiment. P3 reported launch, no game focus or gameplay. Claude confirmed cleanup 11:42. [P4](workers/P4.md) selected 0.7; no Loaded confirmation after restart. Interaction stopped on unresponsive game. No campaign entered, **depot cut**.
+**Current daily 0.8 `v2-day2.2`**: both skirmishes plus a larger Supply order. Built from master `3672629`; [P5](workers/P5.md) awaits P4 cleanup. Prior 0.7 depot cut: P3 focus conflict, P4 unresponsive restart, neither reached campaign.
 
 **Play-testing (owner, 16 Dec 10:15):** agents run the game themselves in play-test workers via `../real-game-run` (see AGENTS). Older entries about operators, isolation or profile access are superseded.
 
@@ -11,13 +11,14 @@
 | Regional memory: shelled ground, trenches, strongpoints | MUST | Partial on master: Verdun observer + [optional diagnostic dialog](docs/OBSERVER.md), no live effect | No | No |
 | Campaign battle variety: raids, holds, breakthroughs, sieges | MUST | No; two skirmish experiments only | No | No |
 | Home-front choices and delayed consequences | MUST | Partial: [1916 ballot → relief](docs/designs/crises.md), offline rule only; no delivery | No | No |
-| Multi-turn offensive preparation | MUST | Partial: [Verdun commitment](docs/designs/preparation.md) offline; 0.7 depot cut after P3/P4 | No | Depot only, 0.7 |
+| Multi-turn offensive preparation | MUST | Partial: [Verdun commitment](docs/designs/preparation.md) offline; 0.7 depot cut after P3/P4 | No | No |
 | Seasons and mud | SHOULD | No V2 change | No | No |
 | AI reserves, counters, repeat-failure restraint | SHOULD | No V2 change | No | No |
-| Rail logistics | SHOULD | No | No | No |
+| Rail logistics | SHOULD | No rail rules | No | No |
+| Supply order size | Logistics pilot | [1,000 Gold per order](docs/designs/preparation.md#supply-orders--08-pilot), not rail or a delivery delay | No | Yes, 0.8 |
 | Lessons and doctrine | COULD | No | No | No |
-| Belleau Waist | First play check | Skirmish; paint only, no forest effects | **Yes**, setup, movement and AI capture [A02–17](docs/tests/day2-results.md) | Yes, 0.6 and 0.7 |
-| Bellicourt | Second play check | Ordinary skirmish; M7 untested | **Yes**, [C05c–C10](docs/tests/day2-results.md#p1--1024-utc--field-pass-y-interrupted) movement and AI capture; Y transit unknown | Yes, 0.6 and 0.7 |
+| Belleau Waist | First play check | Skirmish; paint only, no forest effects | **Yes**, setup, movement and AI capture [A02–17](docs/tests/day2-results.md) | Yes, 0.8 |
+| Bellicourt | Second play check | Ordinary skirmish; M7 untested | **Yes**, [C05c–C10](docs/tests/day2-results.md#p1--1024-utc--field-pass-y-interrupted) movement and AI capture; Y transit unknown | Yes, 0.8 |
 | Bourlon | Third play check | Partial: sparse editor field, no working woods | No | No |
 | New maps in campaign | MUST | No front bindings yet | No | No |
 | Foothold, line inspection and HUD | Skirmish controls | Two stock-map prototypes, Lua only | No | No |
@@ -26,6 +27,11 @@
 | Champagne AI | Deferred | No active change | No | No |
 
 **Trial 22 Dec 2026 evening · freeze 29 Dec evening · integration, play tests, fixes and guide 30–31 Dec · final 1 Jan 2027.** Keep all eight and the maps in scope. Both handoffs exclude unverified features. A skirmish does not verify a campaign feature. Play-tests run in play-test workers via `../real-game-run` (AGENTS, owner 16 Dec). At risk: precise physical damage replay, permanent point control and the cross-battle state bridge. No full railway simulator or per-unit XP system forecast.
+
+## 16 Dec 12:25 UTC · master daily 0.8
+
+- #23 `6fcc16e` approved without outstanding findings, merged `3672629`, tagged `v2-day2.2`. Master `python3 -B -m tools.daily --install` → `work/daily-6g95o9i2/V2-daily-3672629ca303.zip` SHA-256 `b377ee65d76058c998499f3f61f1f5b17e19326f337e774e586f9e458a1f8a5f`, offline rehearsal `work/private/daily-yz_tab4r` only. Not played yet.
+- Compared actual archive to 0.6: only `V2_Supply.xml`, `ModConfig.xml` and manager XML/JPEG differ under V2. Field files and CSV unchanged. Not a stock campaign baseline. P5 must see Loaded, a 1,000 Gold quote, one debit, matching global Supply credit and stable re-open before any transaction claim. Do not promote a rail network, an AI change or calibrated balance.
 
 ## 16 Dec 12:21 UTC · P4 restart and alternative order size
 
