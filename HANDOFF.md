@@ -1,10 +1,10 @@
-# Lead handoff · 16 Dec 2026, 09:38 UTC · day 2
+# Lead handoff · 16 Dec 2026, 10:06 UTC · day 2
 ## Current state (five lines)
-1. Master: zero game-verified features, zero calibration battles. Daily 0.6 `v2-day2` at 331ec90, file-installed privately; no launch. See PROGRESS.md first.
+1. Daily 0.6 `v2-day2` at 331ec90 played by Claude. Belleau setup-only skirmish verified; Bellicourt partial. No campaign mechanics verified or matched calibration yet. See PROGRESS.md first.
 2. Private standalone Belleau Waist and Bellicourt skirmishes built; Bourlon sparse terrain has W18+20 evidence, no working forest. None bound to campaign.
 3. `work/daily-c1rnxrc7/V2-daily-331ec90f99d5.zip` combines Belleau Waist and Bellicourt. `work/private/daily-gyab2vgm` uninitialized prefix; 31 files checked, not game proof. Old 0.5 included two stock proxies, not Waist.
 4. Architecture committed be429fc. Single 92°C limit #10 ee00733. `tools/check` 59d6c1d merged 8e3289f; GitHub CI PR #1 merged 651f678; W33 #9 merged 93beec2. CI dependencies PR #7 merged a00cb3d.
-5. W24 absorbed by lead per 16 Dec CONTINUE; default-off Lua core and observer merged #8 9cc46a8, not in day-two ZIP. No live game processes launched this shift; isolated display/input proof only (docs/tests/lead.md 06:50).
+5. W24 absorbed by lead per 16 Dec CONTINUE; default-off Lua core and observer merged #8 9cc46a8, not in day-two ZIP. Operator run 09:29–09:50; [independent review](docs/tests/day2-results.md).
 
 ## Decisions
 - Read AGENTS.md in order. SANITY, owner decisions and architecture supersede stale brief dates/process. Dec 22 evening verified trial, Dec 29 freeze, Dec 30–31 integrate/test/fix/guide, Jan 1 2027 final. No unverified content in either handoff.
@@ -27,7 +27,7 @@
 1. Consolidation and shared core merged. Review code via `/home/tali/Tali/AI/GreatWar/pr-open <branch> "type(scope): summary"` only. After any fixes commit and run `pr-open <branch>` again immediately. Never gh, git push or Claude CLI. Conventional Commits. Only .md-only notes directly on master. Require exact-tip Gemini APPROVE and CI check SUCCESS. Fix quick findings, record slower ones under Known debt in PROGRESS. Compare tools/check on master and proposed tree, inspect diff, record trend. Lead uses `/home/tali/Tali/AI/GreatWar/pr-merge <branch>` only: squash on GitHub, fast-forward master, branch archived as `squashed/<branch>-<sha>`. Never merge into master by hand. Start follow-ups on new branches from master.
 2. PR #2 2cc8fac approved, CI checked and squashed as 331ec90. PR #3 fba608b was owner merged, confirmed by Claude; **#6 closed** (obsolete revert). PR #4 a88e8ac fixed both #1 findings.
 3. Daily built via `python3 -B -m tools.daily --install` under heavy claim. Use the tagged ZIP only through Claude, not the private prefix. Do not run the old clientless command.
-4. Claude has the [ordered operator card](docs/tests/day2-play.md) for Belleau then Bellicourt. Judge selection, deployment, live action, movement and capture separately. Bourlon later when included. Capture play, AI, movement and changed stock objective counter. No foothold bonus in the tagged ZIP; that belongs to a separate preview. Keep launches short; no worker token issued. Update ledger with private evidence.
+4. Next: Claude [Bellicourt movement and Y retest](docs/tests/day2-results.md#retest--bellicourt-only). No standalone timer fix indicated. Bourlon later when included. Capture play, AI, movement and changed stock objective counter. No foothold bonus in the tagged ZIP; that belongs to a separate preview. Keep launches short; no worker token issued. Update ledger with private evidence.
 5. Keep the observer separate. Integrate confirmed event adapters only (see docs/designs/campaign-v2.md strategic adapter constraints on persisted signal registrations, closure hazards and non-caching require), then release queued campaign slices. See docs/designs/campaign-fronts.md for the Verdun test and W30 prerequisites. EGM-lite 20–40 line contracts after W33; same branch updates, drift checks 22/29 Dec.
 
 6. Only after campaign priorities and 22 Dec trial: optional stock-first fort scenery, see PROGRESS and ARCHITECTURE. One half-day maximum custom-art test, then cut on failure. No converter in work/game/ModTools at last check; never source it from Steam.

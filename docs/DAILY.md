@@ -1,6 +1,6 @@
 # The Great War V2 0.6 · private daily
 
-**Unverified. Internal test only, not the owner trial.** English single-player skirmishes. No campaign changes, bonus objectives, stock-map variants, replacement AI or multiplayer. Do not publish or share. These are original interpretations, not reconstructions of historical missions.
+**Internal test only, not the owner trial.** The tagged 0.6 build reached live play on both maps. Belleau passed as a setup-only skirmish; Bellicourt movement and southern crossing still need confirmation. English single-player skirmishes. No campaign changes, bonus objectives, stock-map variants, replacement AI or multiplayer. Do not publish or share. These are original interpretations, not reconstructions of historical missions.
 
 ## Internal build and protected play-test
 

@@ -1,6 +1,6 @@
 # V2 feature ledger · 16 December 2026 · day 2
 
-**0 game-verified. Master 0.6 `v2-day2` built, tagged and file-installed privately; awaiting operator evidence.** Scratch prefix uninitialized; activation unknown. [Build record](#16-dec-0757-utc--master-daily-06). [Binding rules](docs/SANITY.md) · [campaign hooks and ranking](docs/designs/campaign-v2.md). First target: load Belleau Waist, play into the battle and see a point change the objective count. The solo ZIP, editor views and Lua traces are **not** proof. **Claude is the operator:** private attempts stopped. Real-game staging authorized; personal saves are still visible to the wrapper (below). Offline Steam, Cloud off, protected staging and owner data isolation required. No direct owner access. Stop on Steam/auth errors. Calibration: **0 real battles**, balance unverified.
+**1 field verified in-game: Belleau Waist (setup-only skirmish). 0 campaign mechanics verified.** Master 0.6 `v2-day2` [built](#16-dec-0757-utc--master-daily-06), tagged and played by Claude in the real game. [Independent screenshot review](docs/tests/day2-results.md): A01 loaded; A07–14 live movement and captures; A16–17 rout and score. Bellicourt reached live play; [retest movement and the crossing](docs/tests/day2-results.md#retest--bellicourt-only). One completed and one partial skirmish, **0 matched calibration comparisons**. No balance claim. [Binding rules](docs/SANITY.md) · [campaign priorities](docs/designs/campaign-v2.md).
 
 | Feature | Idea / priority | Built | In-game verified | In today's build |
 |---|---|---|---|---|
@@ -12,8 +12,8 @@
 | AI reserves, counters, repeat-failure restraint | SHOULD | No V2 change | No | No |
 | Rail logistics | SHOULD | No | No | No |
 | Lessons and doctrine | COULD | No | No | No |
-| Belleau Waist | First play check | Skirmish; paint only, no forest effects | No | Yes, 0.6 |
-| Bellicourt | Second play check | Ordinary skirmish; W21 unchanged, placement and M7 untested | No | Yes, 0.6 |
+| Belleau Waist | First play check | Skirmish; paint only, no forest effects | **Yes**, setup, movement and AI capture [A02–17](docs/tests/day2-results.md) | Yes, 0.6 |
+| Bellicourt | Second play check | Ordinary skirmish; M7 untested | Partial: [B01–10](docs/tests/day2-results.md) live, Station changed; movement and crossing open | Yes, 0.6 |
 | Bourlon | Third play check | Partial: sparse editor field, no working woods | No | No |
 | New maps in campaign | MUST | No front bindings yet | No | No |
 | Foothold, line inspection and HUD | Skirmish controls | Two stock-map prototypes, Lua only | No | No |
@@ -22,6 +22,11 @@
 | Champagne AI | Deferred | No active change | No | No |
 
 **Trial 22 Dec 2026 evening · freeze 29 Dec evening · integration, play tests, fixes and guide 30–31 Dec · final 1 Jan 2027.** Keep all eight and the maps in scope. Both handoffs exclude unverified features. A skirmish does not verify a campaign feature. No private-copy retries or direct owner access. Use only an operator permitted by the current binding instructions. At risk: precise physical damage replay, permanent point control and the cross-battle state bridge. No full railway simulator or per-unit XP system forecast.
+
+## 16 Dec 10:06 UTC · first live proof · tagged daily 0.6
+
+- `../play-evidence/day2-belleau/`: A01 loaded. Six-site start, A07-live-1→A09 19:45→19:20; A10→11 British company moves; A12→14 Central takes A, B and command. A17 settles 2,800 objectives + 20 casualties = 2,820. No measured live count, Allied gain or forest claim.
+- `../play-evidence/day2-bellicourt/`: B07–10 Station A blue → contested → red on HUD and minimap; clock 19:52→19:25→19:25→19:10 consistent with stock contests. Only one post-change view. Time limit, no proven blockage. [Review and operator retest](docs/tests/day2-results.md). Frames remain private. No campaign content in this ZIP.
 
 ## 16 Dec 09:37 UTC · revised W25 slice · pre-merge
 
