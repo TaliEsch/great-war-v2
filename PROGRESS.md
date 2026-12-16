@@ -6,7 +6,7 @@
 
 **Design slots: 2/2.** First implementation commits below give latest possible start times, not permission to reset a clock. Use earlier work where known. UTC, December 2026:
 
-- **1 · Persistence between battles (first priority).** `1923be2`, 16 Dec 08:12; reach a real mechanic test by 18 Dec 08:12 at latest. P2 stopped before Loaded. Narrow or cut this approach if it cannot reach play. Claude separately requested [one P8 retry](workers/P8.md) after the [startup investigation](docs/tests/startup.md). P8 reached June with no battle. [Empty-turn control](docs/tests/startup.md#p8-campaign-control--not-daily-evidence) only. Retire this one-shot diagnostic method: no detectable difference between absent qualifying losses and missing delivery. P8 authority closed. [P9](workers/P9.md) manually engaged Verdun → Thionville and returned to the map ([K05c–K07l](docs/designs/campaign-fronts.md#p9--manual-battle-and-campaign-return)). [K07n–K08d](docs/designs/campaign-fronts.md#p9--first-advance-after-the-battle) confirm the first June advance, no V2 receipt observed. Not a verified mechanic.
+- **1 · [Deep Front](OWNER-DECISIONS.md#evening-16-dec-2026--deep-front-sliding-battlefield) — flagship persistence.** First gate: one map, two variants, same campaign edge twice; vary selection via prior battle count only. No large map work, outcome logic or defender bonus before proof. If blocked, document the exact limit and native alternative, park the full goal for later owner review. No DLL work. Original clock: `1923be2`, 16 Dec 08:12; reach a real mechanic test by 18 Dec 08:12 at latest. P2 stopped before Loaded. Narrow or cut this approach if it cannot reach play. Claude separately requested [one P8 retry](workers/P8.md) after the [startup investigation](docs/tests/startup.md). P8 reached June with no battle. [Empty-turn control](docs/tests/startup.md#p8-campaign-control--not-daily-evidence) only. Retire this one-shot diagnostic method: no detectable difference between absent qualifying losses and missing delivery. P8 authority closed. [P9](workers/P9.md) manually engaged Verdun → Thionville and returned to the map ([K05c–K07l](docs/designs/campaign-fronts.md#p9--manual-battle-and-campaign-return)). [K07n–K08d](docs/designs/campaign-fronts.md#p9--first-advance-after-the-battle) confirm the first June advance, no V2 receipt observed. Not a verified mechanic.
 - **2 · Frontline upkeep** (admitted 16 Dec 15:01 UTC after the depot cut). Feasibility only; no implementation yet. Require visible pre-attack cost, AI parity and no loss of the last attack. Keep Supply orders as a measured comparison, not a balanced release feature.
 - **Cut · Depot delay** (`40a6500`, 16 Dec 11:25; tested 14:53). [P7 H05b–H07b, H09c–d](docs/tests/preparation.md#p7--amiens-one-order): the first level and 400 pipeline appeared immediately for 400 Gold and were unchanged in June. No verified delay. Does not increase the count.
 - **Queue, not active:** vulnerable research labs next; unlock cost later. See [expected value and parked work](PLAN.md). Admit only after verification or an explicit cut. W30 and other prototypes parked. Preserve evidence; report missed gates, not retrospective passes.
@@ -17,7 +17,7 @@
 
 | Feature | Idea / priority | Built | In-game verified | In today's build |
 |---|---|---|---|---|
-| Regional memory: shelled ground, trenches, strongpoints | MUST | Partial on master: Verdun observer + [optional diagnostic dialog](docs/OBSERVER.md), no live effect | No | No |
+| Deep Front: sliding battlefield, trenches and ground | MUST | Partial on master: Verdun observer + [optional diagnostic dialog](docs/OBSERVER.md), no live effect | No | No |
 | Campaign battle variety: raids, holds, breakthroughs, sieges | MUST | [Offline hold](docs/tests/orders.md) on master; [Stage 8: parked](docs/egm/goldfish/orders/draft8_zoom_out.report.md), no campaign binding | No | No |
 | Home-front choices and delayed consequences | MUST | Partial: [1916 ballot → relief](docs/designs/crises.md), offline rule only; no delivery | No | No |
 | Multi-turn offensive preparation | MUST | Partial: [Verdun commitment](docs/designs/preparation.md) offline; 0.7 delay cut after P7 | No | No |
@@ -38,6 +38,11 @@
 | Champagne AI | Deferred | No active change | No | No |
 
 **Daily integrated build · verified-only owner checkpoint 22 Dec evening unless cancelled · no freeze or fixed final deadline.** Keep all eight and maps in scope as backlog, not simultaneous designs. A skirmish does not verify a campaign feature. Play-tests run in play-test workers via `../real-game-run` (AGENTS, owner 16 Dec). At risk: precise physical damage replay, permanent point control and the cross-battle state bridge. No full railway simulator or per-unit XP system forecast.
+
+## 16 Dec 16:54 UTC · Deep Front replaces the receipt path
+
+- Slot 1 stays persistence; slot 2 remains frontline upkeep feasibility, no activation. No new credit or reset. P9 supplies the manual route (Verdun → Thionville), not evidence of a revisit. Start with **two variants of that one field**, fresh campaign and same side. Park the unregistered rebuilding cost. Leave the threshold observer out of this test.
+- `GameConstants.xml:2863–2901` names a native selector upstream of tactical Lua: front age + prior count × multiplier → date bucket → alternate instance. `Instances.xml:13148–13238,14294–14300` supplies two physically distinct terrain references with one control layout. Verify actual selection before assuming translation of geometry, victory direction, ownership or AI adaptation.
 
 ## 16 Dec 16:25 UTC · P9 closure and report review
 

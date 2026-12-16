@@ -1,4 +1,4 @@
-# Lead handoff · 16 Dec 2026, 16:29 UTC · day 2
+# Lead handoff · 16 Dec 2026, 16:54 UTC · day 2
 ## Current state (five lines)
 1. Daily 0.6 `v2-day2` at 331ec90 played by Claude and P1. Belleau setup-only and Bellicourt skirmish field verified; Y transit unknown. One Supply transaction verified in 0.8; no complete campaign system or matched battle calibration yet. See PROGRESS.md first.
 2. Current daily **0.8** (#23, `v2-day2.2` at `3672629`) adds a 1,000 Gold Supply order to the two skirmishes. `work/daily-6g95o9i2/V2-daily-3672629ca303.zip`, offline rehearsal `work/private/daily-yz_tab4r`. [P5](workers/P5.md) dispatched at 12:31 (`ses_d8129c524ffeIQWMb8KAynqmbE`, `../twwf-wt-P5`). [F04b–F07b](docs/tests/preparation.md#p5--one-order-settled) show −1,000 Gold / +400 Supply, counter 5→4. No repeat launch. P5 time limit, removal confirmed, #25 merged, retired. [P6](workers/P6.md) 0.6 control stopped before menu; 13:09:35 game closed and V2 removed, [report](workers/P6-report.md) #27 merged `d493320`, worker retired. No third package. No campaign map bindings; no woods.
@@ -12,6 +12,8 @@
 - Owner `5f1b004`: first visible campaign mechanic takes priority. No trees, buildings or props until after the 22 Dec trial. `twwf-play` parked.
 - One tagged daily installable master ZIP from a single command, launched by a play-test worker via real-game-run. Done requires visible, independently checked game proof. Two to three real short battles before trusting simulation.
 - W33 consolidation and the shared Lua core are in master; extend them. Update old briefs to name shared modules. No tool forks. Max two packages per feature; worker reports ≤15 lines; commits every 60–90 min.
+
+**Evening supersession:** [Deep Front](OWNER-DECISIONS.md#evening-16-dec-2026--deep-front-sliding-battlefield) replaces further receipt testing. First check only two variants of the same campaign field via native battle age. No conditional loss popup, no second slot, no clock reset, no DLL work. See ledger and PLAN.
 
 ## Worker queue · lead self-service, 16 Dec
 - **[P9](workers/P9-report.md) merged #35 `d415ef4` and retired**. Claude explicitly requested one manual Verdun → Thionville engagement after the control. K04l–n: select the Verdun name, then right-click the Thionville name without Units to Move; check pending direction. [K07l](docs/designs/campaign-fronts.md#p9--manual-battle-and-campaign-return) confirmed a manual Minor Loss and campaign return, not memory. No auto-resolve substitute, second launch or alternate target. K08d confirms June after one advance; no visible V2 report. Client closed normally; runner confirmed removal and returned at 16:23:14. No workers active. Do not repeat the threshold-only kit. Separate acquisition from recall before testing an effect. P5 F05b settled 12:46:48, so the ledger must grow by 18 Dec **12:46 UTC**, not 12:50.
