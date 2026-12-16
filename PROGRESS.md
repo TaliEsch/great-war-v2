@@ -32,6 +32,7 @@
 
 - P5 chose campaign Quit without saving. The runner reported time limit and V2 removal at 12:51:03; not a normal application exit. P6 dispatched after that receipt. Same side and displayed difficulty, no order on a different offer, no repeat.
 - #25 `222684d`: report-only diff; lead checked original F01l at native size and F02d/e. BUILD 822194; Soldier explicitly chosen from Trainee. Asked P5 to fix the build digit, also flagged by review. Lead `tools/check` on `3b2ecf0` vs `f1e04af`: 11 tools folders/193 files, 140 Python/16,120 lines, both duplicate reports zero, 16 mod Lua, 64 shared + 4 smoke and three offline replays unchanged (`work/p5-gate.0NMSEaoO`).
+- #25 `54af07d` APPROVE, no remaining findings. Inspected corrected F01l/F02d–e references, report only. Lead `tools/check` repeated `ea1d230` vs `a447e43`; both full duplicate reports zero, all counts unchanged (`base2`, `proposed2` under the same private directory).
 
 ## 16 Dec 12:50 UTC · first verified campaign transaction
 
