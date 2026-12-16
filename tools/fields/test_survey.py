@@ -131,3 +131,25 @@ class SavedPlacement(unittest.TestCase):
         a[36,156]=0
         with self.assertRaisesRegex(ValueError,'shoulder e4'):
             s.sparse_ground(self.regions,a)
+
+    def test_waist_zoom(self):
+        from .waist_extension import scale
+        with self.assertRaisesRegex(ValueError,'silhouette'):
+            scale(self.grid)
+        for width in (945,964,958):
+            self.grid.fill(0)
+            self.grid[810:850,550:550+width,1]=35
+            z=scale(self.grid)
+            self.assertAlmostEqual(z,.03796*width/945)
+            self.grid[824,550+width+6,1]=40
+            with self.assertRaisesRegex(ValueError,'silhouette'):
+                scale(self.grid)
+        self.grid[810:850,550+958:550+970,1]=40
+        with self.assertRaisesRegex(ValueError,'silhouette'):
+            scale(self.grid)
+
+    def test_waist_requires_fitted_views(self):
+        for key in 'ground','vehicle':
+            evidence=dict.fromkeys({'grid','movement','regions','height','ground','vehicle'}-{key})
+            with self.assertRaisesRegex(ValueError,'evidence'):
+                s.verified(s.WAIST,None,None,evidence)

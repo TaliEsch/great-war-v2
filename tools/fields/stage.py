@@ -12,6 +12,7 @@ from tools.package import digest, git, snapshot, WORK
 from .contract import saved
 from .deploy import WAIST, BOURLON
 from . import kit
+from . import waist_extension as waist
 from .intake import ROOT, inspect, require, targets
 from .survey import verified
 from .tile import briefing, tile
@@ -28,7 +29,9 @@ class Handoff:
 
 # Lead approvals only. Add one after reviewing the completion report, native
 # reopens, boundary, and exactly which gameplay layers the preview represents.
-REVIEWED: dict[str,Handoff] = {}
+REVIEWED: dict[str,Handoff] = {
+    "belleau-setup": Handoff(WAIST,waist.DIRECTORY,True,waist.RECEIPT,waist.VIEWS),
+}
 
 
 def assemble(name, rev):

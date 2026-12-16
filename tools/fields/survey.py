@@ -50,9 +50,9 @@ def panes(grid, regions, movement, *, stem):
     return top, paint[521:898,104:410], moves
 
 
-def check_grid(top,role,xy):
+def check_grid(top,role,xy,scale):
     x,y = xy
-    col,row = round(1067+.03796*x),round(828-.03796*y)
+    col,row = round(1067+scale*x),round(828-scale*y)
     area = top[row-4:row+5,col-4:col+5].astype(int)
     require(area.shape==(9,9,3), 'out of view '+role)
     if role in ('S','N'):
@@ -82,6 +82,8 @@ def approaches(stem):
 
 def placements(stem, anchors, parents, views, *, samples=None):
     top, paint, travel=views
+    from .waist_extension import scale
+    zoom=scale(top) if stem==WAIST else .03796
     require(stem in ROWS, 'unknown territory layout')
     legend = WAIST_REGION if stem==WAIST else REGION
     for role in 'CZ':
@@ -98,7 +100,7 @@ def placements(stem, anchors, parents, views, *, samples=None):
     marks=positions(stem)
     for role,xy in marks.items():
         require(list(xy)==anchors[role]['xy'], 'review saved placement '+role)
-        check_grid(top,role,xy)
+        check_grid(top,role,xy,zoom)
         ground(role,xy)
         if role in ('S','N'):
             x,y=xy
@@ -204,6 +206,8 @@ def verified(stem,root,receipt,views):
     """For reviewed final reopens only. Return the bytes actually surveyed."""
     from .relief import check
     expected={'grid','regions','movement','height'}
+    if stem==WAIST:
+        expected.update(('ground','vehicle'))
     if stem==BOURLON:
         expected.add('vehicle')
     require(set(views)==expected, 'incomplete field evidence')
@@ -211,4 +215,7 @@ def verified(stem,root,receipt,views):
     raw={k:fetch(root,root/(k+'.png'),*v) for k,v in views.items()}
     layout,objects,samples=surveyed(stem,files,raw)
     heights=check(stem,raw['height'],objects,samples)
+    if stem==WAIST:
+        from .waist_extension import compare
+        require(compare(files,raw)==heights,"W19 relief mismatch")
     return files,layout,heights
