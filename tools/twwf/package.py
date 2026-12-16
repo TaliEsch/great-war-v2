@@ -5,6 +5,7 @@ import xml.etree.ElementTree as ET
 import hashlib
 import os
 from pathlib import Path
+import re
 import stat
 import subprocess
 import zipfile
@@ -417,15 +418,21 @@ def memory_text(receipt):
         'TEXT_V2_MEMORY_DESC':'Allies, 1916. One test dialog after qualifying losses. No gameplay effects.'}
 
 
+def _observer_flags(config, *, enabled, receipt):
+    """Match the three literal settings, regardless of formatting, never enable effects."""
+    for field, expected in ((b'enabled', enabled), (b'effects', False), (b'receipt', receipt)):
+        pattern = rb'\b' + field + rb'\s*=\s*([^,}\s]+)\s*[,}]'
+        require(re.findall(pattern, config) == [b'true' if expected else b'false'])
+
+
 def memory_observer(rev, tile, *, receipt=False):
     """Assemble one private campaign variant. No flag or command to enable native writes."""
     files = {name[4:]:data for name,data in snapshot(rev, {'mod/'+n for n in MEMORY_INPUTS}).items()}
     config = LUA+'V2/Config.lua'
-    require(files[config].count(b'enabled=false, effects=false') == 1)
-    files[config] = files[config].replace(b'enabled=false', b'enabled=true', 1)
-    if receipt:
-        require(files[config].count(b'receipt=false') == 1)
-        files[config] = files[config].replace(b'receipt=false', b'receipt=true')
+    _observer_flags(files[config], enabled=False, receipt=False)
+    for field in ([b'enabled', b'receipt'] if receipt else [b'enabled']):
+        files[config], count = re.subn(rb'\b' + field + rb'\s*=\s*false\b', field + b' = true', files[config])
+        require(count == 1)
     meta = ET.fromstring(files[META])
     title = 'V2 Verdun Receipt' if receipt else 'V2 Verdun Observer'
     for tag,value in {'Name':title, 'VersionLow':'2' if receipt else '1',
@@ -450,8 +457,7 @@ def verify_memory(files, *, receipt=False):
     """Require exactly the campaign registrations, without regional effects or avatar patches."""
     require(files.keys()==MEMORY_INPUTS | {CONFIG,'TheGreatWar_Mod.jpg'})
     cfg = files[LUA+'V2/Config.lua']
-    require(cfg.count(b'enabled=true, effects=false')==1)
-    require(cfg.count(b'receipt=')==1 and (b'receipt=true' if receipt else b'receipt=false') in cfg)
+    _observer_flags(cfg, enabled=True, receipt=receipt)
     require(ET.fromstring(files[META]).findtext('ModInfo/Name')==(
         'V2 Verdun Receipt' if receipt else 'V2 Verdun Observer'))
     for name,text in files.items():

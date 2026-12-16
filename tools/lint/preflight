@@ -1,0 +1,43 @@
+#!/bin/bash
+# pr-open uses the reviewed master copy. Never run a candidate branch's scripts.
+set -euo pipefail
+umask 077
+branch=${1:?expected branch}
+[[ $branch =~ ^(w|lead|claude)/[[:alnum:]_.-]+$ ]] || exit 2
+export TWWF_CHECK_ENV=${TWWF_CHECK_ENV:-$PWD/work/checks}
+root=$(git for-each-ref --format='%(worktreepath)' "refs/heads/$branch")
+[[ -n $root ]] || { echo "Check out $branch before PR submission" >&2; exit 2; }
+cd -- "$root"
+before=$(git rev-parse HEAD)
+clean() {
+    [[ $(git symbolic-ref --short HEAD) == "$branch" && $(git rev-parse HEAD) == "$before" ]] &&
+        git diff --quiet && git diff --cached --quiet &&
+        ! test -e "$(git rev-parse --git-path MERGE_HEAD)"
+}
+clean || { echo 'Commit tracked changes before PR formatting' >&2; exit 2; }
+scratch=$(mktemp -d)
+trap 'rm -rf -- "$scratch"' EXIT
+# Format only an isolated export of this exact tip. Ignore no tracked files or dirty edits.
+for cfg in ruff.toml stylua.toml; do
+    git cat-file -e "HEAD:$cfg" || { echo 'Merge formatted master first' >&2; exit 2; }
+done
+mkdir "$scratch/tree"
+git checkout-index --all --prefix="$scratch/tree/"
+git show master:tools/lint/quality >"$scratch/.format-driver"
+index=$(git rev-parse --absolute-git-dir)
+(
+    cd "$scratch/tree"
+    export GIT_DIR="$index" GIT_WORK_TREE="$scratch/tree" GIT_OPTIONAL_LOCKS=0
+    # StyLua can expand a nested call in one pass and its enclosing table in the next.
+    for attempt in 1 2 3 4; do
+        bash ../.format-driver format
+        if bash ../.format-driver check >../diagnostics 2>&1; then break; fi
+        if ((attempt == 4)); then cat ../diagnostics >&2; exit 1; fi
+    done
+    git diff --no-ext-diff --binary -- >../.format-patch
+)
+clean || { echo 'Branch changed during formatting' >&2; exit 2; }
+if [[ -s $scratch/.format-patch ]]; then
+    git apply --index -- "$scratch/.format-patch"
+    git commit -m 'style: format'
+fi

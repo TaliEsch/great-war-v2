@@ -1,3 +1,4 @@
+import re
 import unittest
 from unittest.mock import patch
 from zipfile import ZipFile
@@ -222,6 +223,14 @@ class ArchiveTest(ScratchArchive):
 
 
 class ObserverTest(unittest.TestCase):
+    def test_observer_config_formatting(self):
+        flags = b'return { enabled = true,\n effects = false,\n receipt = false, }'
+        package._observer_flags(flags, enabled=True, receipt=False)
+        for bad in (flags.replace(b'effects = false', b'effects = true'), flags + flags,
+                    flags.replace(b'receipt = false', b'receipt = false or true')):
+            with self.assertRaises(ValueError):
+                package._observer_flags(bad, enabled=True, receipt=False)
+
     def test_receipt_is_opt_in(self):
         receipt = package.memory_observer('HEAD', b'fixture', receipt=True)
         silent = package.memory_observer('HEAD', b'fixture')
@@ -240,14 +249,14 @@ class ObserverTest(unittest.TestCase):
         package.verify_memory(files)
         self.assertNotIn(FIELDS,files)
         self.assertEqual(len(files),15)
-        self.assertIn(b'enabled=true, effects=false', files[package.LUA+'V2/Config.lua'])
+        self.assertRegex(files[package.LUA+'V2/Config.lua'], rb'enabled\s*=\s*true,\s*effects\s*=\s*false')
         with self.assertRaises(ValueError):
             package.verify_memory(files | {package.LUA+'V2/Writer.lua':b'return nil'})
         key = package.LUA+'V2/Core.lua'
         for token in (b'PGServer', b'Strategic_Region_Effect'):
             with self.subTest(token=token), self.assertRaises(ValueError):
                 package.verify_memory(files | {key:b'local forbidden = '+token+b'\n'+files[key]})
-        for name,token in [(package.LUA+'V2/Config.lua', b'effects=false'),
+        for name,token in [(package.LUA+'V2/Config.lua', b'effects'),
                            ('Data/XML/V2_Campaigns.xml', b'append=""'),
                            ('Data/XML/V2_Memory.xml', b'V2_Campaign.lua'),
                            ('Data/XML/ModConfig.xml', b'V2_Memory.xml')]:
@@ -325,7 +334,8 @@ class RebuildTest(unittest.TestCase):
         region,human,ai,generator,effect = objects
         self.assertEqual(region.get('Classification'),'StrategicRegionEffect')
         data = package.LUA+'V2/Mechanics/front_memoryData.lua'
-        self.assertIn("effect='"+region.get('Name')+"'",package.snapshot('HEAD',['mod/'+data])['mod/'+data].decode())
+        self.assertRegex(package.snapshot('HEAD',['mod/'+data])['mod/'+data].decode(),
+                         r"\beffect\s*=\s*'" + re.escape(region.get('Name')) + "'")
         scope = region.find('StrategicRegionEffectComponent')
         self.assertEqual(scope.findtext('IsPermanentEffect'),'false')
         self.assertEqual(scope.findtext('IsEventEffect'),'false')
