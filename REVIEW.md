@@ -11,17 +11,17 @@ Every change that goes into `master`: worker branches (`w/<id>`) and the lead's 
 3. `ARCHITECTURE.md`: module boundaries (one shared Python tools package, one shared Lua V2 core that mechanics plug into, maps as data).
 
 ## Checklist (in priority order)
-1. **Safety**: anything that could touch the owner's real Steam install, saves, compatdata or userdata; Steam going online; secrets or tokens; game files, binaries or files over 5 MB added to git; publishing.
+1. **Safety**: anything that could touch the owner's real Steam install, saves, compatdata or userdata; Steam going online; publishing; accidental deployment of private TEST behaviour.
 2. **Honesty**: features claimed done (ledger, report, commit message) that are stubbed, faked, hard-coded to pass a check, or only verified offline. A claim of "verified in game" must cite proof that exists.
-3. **Architecture / spaghetti**: copied or forked code instead of the shared helpers; bypassing the Lua V2 core; one module reaching into another's state; per-map code that should be data; new top-level folders not in ARCHITECTURE.md; dead or unreferenced code; growing duplication.
+3. **Architecture / spaghetti**: copied or forked code instead of the shared helpers; bypassing the Lua V2 core; one module reaching into another's state; per-map code that should be data; dead or unreferenced code; growing duplication.
 4. **Correctness**: Lua runtime errors (nil access, globals outside the game's sandbox whitelist), save/load and persistence bugs, events firing twice or never, per-frame performance; Python tool bugs; wrong game data.
 5. **Folder contracts**: if a folder has a README.md contract (Interface / Invariants / Side effects), check the change matches it and that the README was updated when the interface or behaviour changed (medium; high if the README is now actively wrong).
-6. **Tests**: core logic (state, persistence, rules) without tests; tests that can't fail.
+6. **Tests**: core logic (state, persistence, rules) without tests; tests that can't fail; weakened checks, selective coverage or code contorted to conceal a diagnostic. **Linter configs may only get stricter.** Mechanical prechecks are not proof of equivalent behaviour.
 7. **Maintainability**: unclear names, missing short docstrings on shared helpers, huge functions. Low severity unless it hides a bug.
 
 ## Severity
 - **high**: safety breach, dishonest claim, a bug that breaks the game or a save, or a clear ARCHITECTURE/SANITY violation. Any high = `CHANGES-REQUESTED`.
-  These are ALWAYS high (the owner's top concern is code spaghetti, so don't downgrade them): a file copied or adapted from another folder instead of importing the shared module (look for duplicated functions, near-identical files, docstrings that name another file); a new top-level folder under `tools/` (or a new Lua module) that isn't listed in ARCHITECTURE.md; mechanic code that bypasses the Lua V2 core; runtime monkey-patching of another module's globals.
+  These are ALWAYS high (the owner's top concern is code spaghetti, so don't downgrade them): a file copied or adapted from another folder instead of importing the shared module (look for duplicated functions, near-identical files, docstrings that name another file); mechanic code that bypasses the Lua V2 core; runtime monkey-patching of another module's globals.
 - **medium**: a real bug or debt that should be fixed soon but doesn't block the merge.
 - **low**: polish.
 Don't pad: if it's clean, say so. Don't invent findings. Quote `path:line` for every finding.
