@@ -1,6 +1,6 @@
 # V2 feature ledger · 16 December 2026 · day 2
 
-**0 game-verified. No integrated ZIP installed or launched today.** [Binding rules](docs/SANITY.md) · [campaign hooks and ranking](docs/designs/campaign-v2.md). First target: load Belleau Waist, play into the battle and see a point change the objective count. The solo ZIP, editor views and Lua traces are **not** proof. Steam offline. All real runs via `editor-lock --game`; keep the save guard. Stop on Steam/auth errors. Calibration: **0 real battles**, balance unverified.
+**0 game-verified. No master daily installed, tagged or launched.** Branch-only 0.6 ZIP installed to a fresh, uninitialized private prefix; no game run. [Binding rules](docs/SANITY.md) · [campaign hooks and ranking](docs/designs/campaign-v2.md). First target: load Belleau Waist, play into the battle and see a point change the objective count. The solo ZIP, editor views and Lua traces are **not** proof. Steam offline. All real runs via `editor-lock --game`; keep the save guard. Stop on Steam/auth errors. Calibration: **0 real battles**, balance unverified.
 
 | Feature | Idea / priority | Built | In-game verified | In today's build |
 |---|---|---|---|---|
@@ -12,12 +12,13 @@
 | AI reserves, counters, repeat-failure restraint | SHOULD | No V2 change | No | No |
 | Rail logistics | SHOULD | No | No | No |
 | Lessons and doctrine | COULD | No | No | No |
-| Belleau Waist | First play check | Standalone skirmish; paint only, no forest effects | No | No |
-| Bellicourt | Second play check | Standalone skirmish; W21 unchanged, placement and M7 untested | No | No |
+| Belleau Waist | First play check | Standalone + PR #2 candidate; paint only, no forest effects | No | No |
+| Bellicourt | Second play check | Standalone + PR #2 candidate; W21 unchanged, placement and M7 untested | No | No |
 | Bourlon | Third play check | Partial: sparse editor field, no working woods | No | No |
 | New maps in campaign | MUST | No front bindings yet | No | No |
 | Foothold, line inspection and HUD | Skirmish controls | Two stock-map prototypes, Lua only | No | No |
 | Douaumont | Deferred | No map | No | No |
+| Fort scenery | COULD, after campaign priorities and 22 Dec trial | Not started; prefer stock references | No | No |
 | Champagne AI | Deferred | No active change | No | No |
 
 **Trial 22 Dec 2026 evening · freeze 29 Dec evening · integration, play tests, fixes and guide 30–31 Dec · final 1 Jan 2027.** Keep all eight and the maps in scope. Both handoffs exclude unverified features. A skirmish does not verify a campaign feature. Claude reports authorization for short private campaigns under `editor-lock --game` (16 Dec GO); OWNER-DECISIONS.md still excludes them. Confirm written scope before campaign testing; skirmishes explicitly authorized. At risk: precise physical damage replay, permanent point control and the cross-battle state bridge. No full railway simulator or per-unit XP system forecast.
@@ -29,6 +30,42 @@
 ## Merge checks · 16 Dec 07:17 UTC
 
 `lead/check-tool` 59d6c1d Gemini APPROVE. Master 4012727 with proposed gate vs merge contents: identical duplicate reports (1,004 lines, 5.23%), 19 folders / 413 files / 205 Python / 19,195 lines, three mod Lua files and three thermal tests. Only gate and scoped lint config added; no duplicate implementation or gameplay code. Follow up on writable shared check env and sandbox whitelist. W22/23 closed with operator notes only; W33 requested. No live token issued.
+
+## 16 Dec 07:30 UTC · daily candidate and checks
+
+- PR #1 `claude/ci-check` 8f0d386: CI check SUCCESS confirmed by Claude, exact Gemini APPROVE. Compared master 26b019c and proposed merge: identical duplicate report (1,004 lines, 5.23%), 19 folders / 413 files / 205 Python / 19,195 lines; unchanged Lua and thermal checks. Read-only workflow delegates to the gate, no second implementation. Follow-up: pin pylint and state Lua deps explicitly.
+- PR #2 `lead/daily-fields` 7142326: two-field private **branch candidate only**, `work/daily-5jgqa65h/V2-daily-7142326f183c.zip`, SHA-256 `acb76ad73eeea46b5d6f291554739a72ae09f06dea44dcea6dc9f9fc06b585e7`. Paired selector and per-field replays offline only. No live launch, tag or verification. W33 requested; W34 contracts queued after W33. W21/22/23 closed without map changes or further launches.
+
+## 16 Dec 07:36 UTC · branch installation, not master
+
+PR #2 superseding tip 66e8d77: `python3 -B -m tools.daily --install`, `work/daily-t6jrwgiz/V2-daily-66e8d775c44b.zip` SHA-256 `b71721057590ba70303baadae8db61c260146c080a950a72a15cdb77cb58c9a0`, files under `work/private/daily-28oz0xp_/pfx/drive_c/users/steamuser/Documents/Petroglyph/TheGreatWar/Mods/V2`. Fresh installation read back, no Proton initialization or enablement. Prior clientless Steam/auth failure remains BLOCKED; no retry. Save guard remains mandatory, storage resolved. PR #3 tightens lint and isolates reports. Both need independent exact-tip approval and CI.
+
+## 16 Dec 07:45 UTC · review follow-ups
+
+- PR #4 `claude/ci-check` 2195355 Gemini APPROVE, no findings. Pre-merge comparison vs 6b695ea: same 19 folders / 413 files / 205 Python / 19,195 lines; identical 1,004 duplicates (5.23%). No new implementation, only explicit Lua packages and a pinned pylint version. Claude landed #4 as a88e8ac; commit records `check` passed and exact reviewed tip, workflow identical.
+- PR #3 `lead/sandbox-gate`: both 9f3952d findings addressed in 98645ee; unsafe root diagnostics, documented 0700 setup and stricter sandbox controls. Re-review requested. No new game runs.
+- Fort scenery, COULD: after the trial and campaign priorities, reuse suitable native models by reference first. Only if necessary, one half-day maximum for a decorative concrete casemate, headless render and visual revision, FBX, private Wine converter and isolated screenshot in play. Cut custom art if the chain fails. `../assets/README.md` describes CC0 Poly Haven inputs; never commit them. `work/game/ModTools/` currently contains only `src/`, no converter there.
+
+## 16 Dec 07:48 UTC · proposed trees, not merges
+
+Compared each independently with cbf18c2 in a disposable worktree (`work/review.dRm39ibA`). Baseline 19 folders / 413 files / 205 Python / 19,195 lines. Same 1,004 duplicate lines in all three, report differences only in totals. No new gameplay. Repeat comparison for changed code.
+
+- #2 66e8d77: 19 / 418 / 210 / 19,434; 5.17% vs 5.23%. Shared ZIP, checksums, staging, readback, manager tile and kit validation replace legacy repeats; selector and private install separated. 10 core tests vs 3.
+- #3 98645ee: 19 / 413 / 209 / 19,610; 5.12% vs 5.23% because `maps` in scope (+4 Python files), no tool fork. 3 tests, scoped sandbox and isolated report/cache.
+
+## 16 Dec · PR #2 follow-up
+
+Gemini approved 66e8d77 with three findings. e072360 adds direct archive integrity and round-trip cases, output-name and private directory guards; new review required. Branch-only files still at previous install. No activation, launch or master tag.
+
+## 16 Dec 07:52 UTC · PR #2 revised comparison
+
+Gemini APPROVE e072360 confirms archive guards and tests fixed; legacy import migration assigned below. `tools/check` on 59b6a58 and proposed tree (`work/review.MeeEWB86`): 19 folders both; tools files 413 → 418; tools + maps Python 209 → 214 files / 19,610 → 19,909 lines; core tests 3 → 15. Duplicate groups identical, 1,004 lines (5.12% → 5.04%). Revised tests reuse a shared synthetic archive and isolate the output root. No new game content or launch. PR #3 already present as fba608b matching 98645ee changes; exact-tip review provenance requested from Claude.
+
+## Known debt
+
+- PR #2 low: `tools/editor/cross_stage.py` still depends on legacy `cross_bundle` → `crossing` / `verify` path mutations. Migrating the chain, `fort_grid` path and old CLI callers together exceeds 15 minutes and overlaps W33. Assigned explicitly to W33 with import and CLI regression checks. The new daily CLI does not import that chain.
+
+- Both PR #1 low findings resolved via PR #4 (a88e8ac).
 
 ## Historical notes · not feature status
 
