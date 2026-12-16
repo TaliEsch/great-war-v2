@@ -326,3 +326,7 @@ Owner trial target 21 December evening; deadline 22 December 2026. **Game-verifi
 ### 05:13 GMT · card changes
 
 * [Sixteen fresh script environments](docs/tests/bellicourt-layers.md#lead--16-dec-0513-gmt--switching-between-cards) shared the required-file cache across 0.5 card changes without carrying assignment bindings to ordinary Bellicourt. No real menu, timer teardown or placement observed. First tests remain the single-purpose controls after clearance. Awaiting completed editor exports; no game launch.
+
+### 05:28 GMT · editor grid correction
+
+* [Rechecked the centre and both banks separately](docs/tests/bellicourt-layers.md#lead--16-dec-0528-gmt--where-the-triangle-overlay-is-visible). The reopened editor captures support the proposed grid at centre for Bellicourt, Belleau and Bourlon. None shows enough grid under the actual starts to establish alignment there. No coordinate change or game launch. First placement trial remains essential.
