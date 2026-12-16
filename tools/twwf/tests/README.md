@@ -13,6 +13,8 @@
   `test_masks.Stepped` rejects holes, touching or missing strips, stray marks, wrong colours
   and retry probes that would sample a previous strip.
 
+- Runner input tests use only disposable fake commands, no desktop session or deployment.
+
 ## Invariants
 - Use synthetic inputs, mocks and tracked sources only. No live game, editor, desktop or personal files.
 - A recorded refusal is not a launch. Count samples at both admission checks and exercise the independent running watchdog.
