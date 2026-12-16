@@ -18,11 +18,15 @@ export RAYON_NUM_THREADS=2 LC_ALL=C
 scratch=$(mktemp -d)
 trap 'rm -rf -- "$scratch"' EXIT
 git ls-files -z >"$scratch/files"
-py=() lua=()
+py=() lua=() shared=()
 while IFS= read -r -d '' path; do
     [[ -f $path && ! -L $path ]] || {
         echo "Unsafe or missing tracked file: $path" >&2; exit 2;
     }
+    case ${path,,} in
+        tools/twwf/tests/*|tools/twwf/harnesses/*) ;;
+        tools/twwf/*.py) shared+=("./$path") ;;
+    esac
     case ${path,,} in
         *.lua) lua+=("./$path") ;;
         *.py|*.pyi|*.pyw) py+=("./$path") ;;
@@ -38,8 +42,13 @@ done <"$scratch/files"
 printf 'Quality: %s Python, %s Lua\n' "${#py[@]}" "${#lua[@]}"
 # A file list, not a directory walk: worktrees may have private mounts under work/.
 if [[ $1 == ruff ]]; then
-    "$ruff" check --no-cache --config ruff.toml --ignore-noqa -- "${py[@]}"
-    exit 0
+    status=0
+    "$ruff" check --no-cache --config ruff.toml --ignore-noqa -- "${py[@]}" || status=1
+    if ((${#shared[@]})); then
+        "$ruff" check --no-cache --config ruff.toml --ignore-noqa \
+            --select D101,D102,D103,D106,D107 -- "${shared[@]}" || status=1
+    fi
+    exit "$status"
 fi
 opts=()
 if [[ $1 == check ]]; then opts+=(--check); fi

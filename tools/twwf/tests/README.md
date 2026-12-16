@@ -19,7 +19,7 @@
 - Runner tests use disposable fake commands, profiles, manifests and staging roots; no desktop or deployment.
 
 ## Invariants
-- `test_quality.py` uses mock formatters in a temporary Git repo and checks installer guard failures without downloads.
+- `test_quality.py` uses mock formatters in a temporary Git repo and checks installer guard failures without downloads and read-only lint scope.
 - `test_ledger` uses disposable Git repositories, synthetic notes, UTC edges and PR identities to check independent clocks, drift, proof, role changes and the exact historical exception. No gameplay grading.
 - Use synthetic inputs, mocks and tracked sources only. No live game, editor, desktop or personal files.
 - A recorded refusal is not a launch. Count samples at both admission checks and exercise the independent running watchdog.

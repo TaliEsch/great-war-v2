@@ -12,6 +12,7 @@ LINT = Path(__file__).resolve().parents[2] / "lint"
 STUB = """#!/bin/bash
 set -eu
 if [[ $1 == --version ]]; then echo '@VERSION@'; exit 0; fi
+if [[ $1 == check ]]; then printf '%s\\n' "$*"; exit 0; fi
 for arg do
     case "$arg" in
         ./*) if [[ " $* " == *' --check '* ]]; then
@@ -85,7 +86,24 @@ class Formatting(unittest.TestCase):
 
     def test_ruff_is_independent(self):
         (self.bin / "stylua").unlink()
-        self.invoke("./quality", "ruff")
+        shared = self.repo / "tools/twwf"
+        files = ["api.py", "child/public.py", "tests/example.py", "harnesses/local.py"]
+        for name in files:
+            path = shared / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text("raw\n")
+        self.invoke("git", "add", "../twwf")
+        output = self.invoke("./quality", "ruff")
+        checks = [line for line in output.splitlines() if line.startswith("check ")]
+        self.assertEqual(len(checks), 2)
+        self.assertIn("--select D101,D102,D103,D106,D107", checks[1])
+        self.assertIn("--ignore-noqa", checks[1])
+        self.assertEqual(checks[1].split(" -- ")[1].split(), [f"./tools/twwf/{name}" for name in files[:2]])
+        for name in files:
+            self.assertIn(f"./tools/twwf/{name}", checks[0])
+            self.assertEqual((shared / name).read_text(), "raw\n")
+        self.assertEqual((self.repo / "script.py").read_text(), "raw\n")
+        self.assertTrue(self.command.read_text().endswith("raw\n"))
         self.invoke("./quality", "check", success=False)
 
     def test_refuse_installer_before_download(self):
