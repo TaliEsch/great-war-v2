@@ -4,7 +4,7 @@ local load,sandbox,restricted,engine = assert(loadfile('tools/lua/harness.lua'))
 local function noop() end
 local function no() return false end
 -- Exercise the real dotted-name resolver and restricted require in the private build.
--- All native modules are doubles. Only the extracted files and the one stock entry are read.
+-- All native modules are doubles. No native calls or game state are available.
 local stock = 'MapScripts/FAR_STRATEGIC_EVENTS_FACTION_01.lua'
 if source then
     -- Other Setup functions require LuaJIT syntax and the native host, not Lua 5.1.
@@ -23,20 +23,54 @@ if source then
         return text
     end
 end
--- Verify the four diagnostic signal definitions against the private game's
--- extractor fields as well as the independent synthetic registration checks.
+-- Pin independent names even in CI: a synthetic send by kind can otherwise
+-- hide crossed subscriptions or a typo in the name used at registration.
 local stock_signals={added='ServerStrategicEventAdded',success='ServerStrategicEventCompletedSuccess',
     expired='ServerStrategicEventCompletedExpired',failed='ServerStrategicEventCompletedFailed'}
+local memory_signals={round='ServerStrategicGameRoundAdvanced',ownership='ServerStrategicRegionOwnershipChanged',
+    built='ServerStrategicTacticalObjectsBuilt',destroyed='ServerStrategicTacticalObjectsDestroyed',
+    captured='ServerStrategicTacticalObjectsCaptured'}
+
+-- Private replay only: execute the stock Lua extractors against distinct typed
+-- slot values. No engine bindings, registration side effects or user globals.
+local function check_extractor(signals,name,fields)
+    local start='LuaName%s*=%s*"'..name..'"'
+    local _,n=signals:gsub(start,'')
+    assert(n==1,name)
+    local definition=assert(signals:match(start..'(.-return%s+data_table%s+end)%s*,'),name)
+    assert(not definition:find('LuaName'),name)
+    local code=assert(definition:match('Extractor%s*=%s*(function.*)$'),name)
+    local slots,buffer={},{}
+    for i,field in ipairs(fields) do slots[i-1]={kind=field[2],value=field[3]} end
+    local function read(slot,kind)
+        assert(slot.kind==kind,name..' expected '..kind)
+        return slot.value
+    end
+    local env={PG={TempCString=buffer},PG_Get_CObject=function(obj) return obj end,
+        pgmc_gamesignals={LuaAPI_Get_Signal_CValue=function(data,index) return assert(data[index],name) end},
+        pgm_cluavalue={
+            Raw_Get_CValue_String_Value=function(slot,obj) obj.value=read(slot,'string') end,
+            Raw_Get_CValue_Int_Value=function(slot) return read(slot,'int') end,
+            Raw_Get_CValue_Double_Value=function(slot) return read(slot,'double') end},
+        pgm_string={CString_To_LuaString=function(obj) return obj.value end}}
+    local decode=setfenv(assert(loadstring('return '..code,'='..name)),env)()
+    local result=decode(slots)
+    for _,field in ipairs(fields) do assert(result[field[1]]==field[3],name..'.'..field[1]) end
+end
 if source then
     local file=assert(io.open(source..'pglua/Utils/GameSignals.lua','rb'))
     local signals=file:read('*a')
     file:close()
+    check_extractor(signals,memory_signals.round,{{'Round','double',19}})
+    check_extractor(signals,memory_signals.ownership,{{'RegionID','int',32},{'FactionType','int',2}})
+    for _,kind in ipairs({'built','destroyed','captured'}) do
+        check_extractor(signals,memory_signals[kind],{{'ObjectType','string','FIRING_TRENCH_BASIC'},
+            {'Source','string','STRATEGIC_REGION_19'},{'Dest','string','STRATEGIC_REGION_32'},{'Count','double',3}})
+    end
     for _,name in pairs(stock_signals) do
-        local body=assert(signals:match('LuaName%s*=%s*"'..name..'"(.-)return data_table'))
-        assert(not body:find('LuaName'))
-        for _,key in ipairs({'EventObjectType','StartingTurn','CompletionContext'}) do
-            assert(body:match('data_table%.'..key..'%s*='))
-        end
+        check_extractor(signals,name,{{'EventObjectType','string','EVENT_CHOICE_F1_01'},
+            {'RegionObjectType','string','STRATEGIC_REGION_19'},{'CompletionContext','string','sample_context'},
+            {'StartingTurn','double',18},{'PlayerChoiceIndex','double',2}})
     end
 end
 local function vm(options)
@@ -145,7 +179,7 @@ local function vm(options)
         assert(markers[#markers]=='V2 memory disabled: initialization')
         return
     end
-    assert(subscriptions.destroyed.name=='ServerStrategicTacticalObjectsDestroyed')
+    for kind,name in pairs(memory_signals) do assert(subscriptions[kind].name==name,kind) end
     local count=0
     for _ in pairs(subscriptions) do count=count+1 end
     assert(count==9) -- no generic completion subscription
@@ -227,8 +261,9 @@ do
     end
 end
 vm{off=true}
-vm{fail='destroyed'}
-vm{fail='failed'} -- last registration must roll back every earlier one
+-- Failure at any slot must roll back every earlier registration.
+for kind in pairs(memory_signals) do vm{fail=kind} end
+for kind in pairs(stock_signals) do vm{fail=kind} end
 -- Deliberately no reducer or start API for stock observations, including
 -- duplicated and contradictory signals around a qualifying memory report.
 do
