@@ -4,6 +4,8 @@
 
 ## Private installation and removal
 
+Lead build command (clean checkout with pinned private kits, under a heavy claim): `python3 -B -m tools.daily --install`. Omit `--install` for ZIP only. The flag checks the newly sealed ZIP again and performs the file installation below in a new `work/private/daily-*/` compatibility root. It does not initialize Proton, contact Steam, enable the mod or launch the game. Never reuse a previously populated prefix. Check that Documents still contains the same files after initialization before starting the client.
+
 1. Use only the approved private game copy and a fresh disposable test prefix, Steam offline, via the lead's isolated operator under `editor-lock --game`. Never use the real Steam installation, personal folders, Workshop or saves. Stop on any Steam/auth error or unexpected prompt.
 2. Check the ZIP digest against the private build record. Extract to an empty private staging directory, not Mods. Run `sha256sum -c SHA256SUMS` there. Expect `INSTALL.md`, `REVISION.txt` and 31 files under `V2/` in the list. Reject changes or extras.
 3. With the game closed, copy only `V2/` to the test user's `Documents/Petroglyph/TheGreatWar/Mods/`. Expect `Mods/V2/TheGreatWar_Mod.xml` beside the JPG and `Data/`. Never overlay a previous V2, install `mod/` or combine the solo kits. Enable only **The Great War V2 0.6** (Belleau and Bellicourt on one tile). Follow reload prompts. Stop on script errors, missing cards or wrong previews.

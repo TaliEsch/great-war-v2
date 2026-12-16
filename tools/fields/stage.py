@@ -8,7 +8,7 @@ import sys
 import tempfile
 
 from tools.field_card import register
-from tools.twwf.package import digest, git, WORK, readback, stage as write_tree
+from tools.twwf.package import digest, git, WORK, checksums, payload, readback, stage as write_tree
 from tools.package import snapshot
 from .contract import saved
 from .deploy import WAIST, BOURLON
@@ -70,7 +70,7 @@ def stage(name, *, archive=False):
                         '--wood',record.stem,*options],check=True)
         require(readback(folder)==files,
                 'stage changed during check')
-    checks = ''.join(f'{digest(data)}  V2/{k}\n' for k,data in sorted(files.items())).encode('ascii')
+    checks = checksums(payload(files))
     with tempfile.TemporaryDirectory(dir=WORK) as tmp:
         out = Path(tmp)
         if archive:

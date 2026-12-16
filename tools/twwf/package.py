@@ -65,7 +65,14 @@ def archive_check(files, out, basename, validate):
         raise ValueError('Extracted snapshot changed')
     archive = out / basename
     tmp.rename(archive)
-    print(digest(archive.read_bytes()), archive.relative_to(ROOT))
+    pin = (archive.relative_to(WORK), digest(archive.read_bytes()))
+    print(pin[1], archive.relative_to(ROOT))
+    return pin
+
+
+def payload(files):
+    """Put the mod files under the single installable V2 folder."""
+    return {'V2/'+k:v for k,v in files.items()}
 
 
 def checksums(files):
@@ -86,6 +93,7 @@ def revision(guide):
 
 def original(pin, *, stem=None):
     """Authenticate a private ZIP before decoding its mod, optionally a single field."""
+    safe_names([str(pin[0])])
     path = WORK / pin[0]
     if not path.is_relative_to(WORK) or path.resolve() != path or not path.is_file() or path.stat().st_nlink != 1:
         raise ValueError('not a private archive')

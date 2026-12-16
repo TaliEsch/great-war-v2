@@ -1,7 +1,7 @@
 """Seal a re-verified single field for an internal test, not distribution."""
 import re
 
-from tools.twwf.package import archive_check, checksums, digest, git
+from tools.twwf.package import archive_check, checksums, digest, git, payload as mod_payload
 from .deploy import WAIST, BOURLON
 from .intake import require
 from .tile import CARDS, briefing
@@ -55,7 +55,7 @@ def authorize(name, record, checks):
 
 def seal(name, record, files, checks, out, rev, validate):
     authorize(name, record, checks)
-    payload = {'V2/'+k:v for k,v in files.items()}
+    payload = mod_payload(files)
     require(len(payload)==18 and checksums(payload)==checks, 'not the exact field')
     template = git('show',rev+':'+GUIDE).decode('utf-8')
     payload['INSTALL.md'] = guide(template,record.stem,record.sparse).encode('utf-8')

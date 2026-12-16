@@ -1,4 +1,5 @@
 """Build the two-field private daily from the repository root: python3 -B -m tools.daily."""
+import argparse
 import os
 from pathlib import Path
 import subprocess
@@ -6,7 +7,7 @@ import sys
 import tempfile
 
 from tools.selector import selector
-from tools.twwf import package as pkg
+from tools.twwf import game, package as pkg
 
 GUIDE = 'docs/DAILY.md'
 FIELDS = ('belleau', 'bellicourt')
@@ -42,20 +43,25 @@ def validate(folder, sources):
                            cwd=pkg.ROOT, check=True)
 
 
-def build():
+def build(*, install=False):
     """Emit one private ZIP only after both pinned kits and their union check out."""
     os.umask(0o077)
     pkg.require(__debug__ and Path.cwd() == pkg.ROOT)
     rev = pkg.revision(GUIDE)
     sources = [pkg.original((rel, pin), stem=stem) for stem, rel, pin in (pkg.KITS[k] for k in FIELDS)]
     files = pkg.compose(*sources, tile(), DESCRIPTION, '6')
-    payload = {'V2/'+k:v for k,v in files.items()}
+    payload = pkg.payload(files)
     payload['INSTALL.md'] = pkg.git('show', rev+':'+GUIDE)
     payload['REVISION.txt'] = (rev+'\n').encode('ascii')
     payload['SHA256SUMS'] = pkg.checksums(payload)
     out = Path(tempfile.mkdtemp(prefix='daily-', dir=pkg.WORK))
-    pkg.archive_check(payload, out, f'V2-daily-{rev[:12]}.zip', lambda folder: validate(folder, sources))
+    pin = pkg.archive_check(payload, out, f'V2-daily-{rev[:12]}.zip', lambda folder: validate(folder, sources))
+    if install:
+        prefix = game.install(pin)
+        print('Private mod installed, prefix not initialized; no launch or activation:', prefix.relative_to(pkg.ROOT))
 
 
 if __name__ == '__main__':
-    build()
+    parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
+    parser.add_argument('--install', action='store_true', help='Install this ZIP in a fresh private prefix; no launch')
+    build(install=parser.parse_args().install)

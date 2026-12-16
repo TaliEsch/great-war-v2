@@ -21,7 +21,7 @@ from fort_grid import endpoints, dimensions, PHASES, BASE, SRC
 from tools.field_card import register as register_card
 from tools.package import snapshot
 from tools.selector import selector
-from tools.twwf.package import git, archive_check, checksums, readback, stage as write_tree
+from tools.twwf.package import git, archive_check, checksums, payload as mod_payload, readback, stage as write_tree
 
 LUA = 'Data/luaversions/current/lua/'
 CONTROL = 'V2_BELLICOURT_00_ALLIED_CTRL'
@@ -163,8 +163,8 @@ def stage(depth=False, solo=False, archive=False, autumn=False, observe=False, i
     prefix = ('solo-' if solo else '') + ('depth-' if depth else 'smoke-')
     if observe:
         # Keep the private probe out of the released descriptor and all other roots.
-        control = ''.join(f'{digest(data)}  V2/{k}\n' for k,data in sorted(files.items()))
-        require(digest(control.encode())=='8979866748a3cc6c91738f6627d0ded8236bd53992a832a845c1e56e6d133460',
+        control = checksums(mod_payload(files))
+        require(digest(control)=='8979866748a3cc6c91738f6627d0ded8236bd53992a832a845c1e56e6d133460',
                     'not the reviewed 18-file field')
         files[LUA+'MapScripts/'+TITLE+'.lua'] += Path(__file__).with_name('check_start.lua').read_bytes()
         prefix = 'observe-' + prefix
@@ -182,7 +182,7 @@ def stage(depth=False, solo=False, archive=False, autumn=False, observe=False, i
         selector(folder, WORK/'game', crossing=True, solo=solo, integration=integration)
         subprocess.run([sys.executable,'-B','tools/lua/check.py','--mod-root',folder,'--solo' if solo else '--crossing'],cwd=ROOT,check=True)
     if archive or integration:
-        payload = {'V2/'+name:data for name,data in files.items()}
+        payload = mod_payload(files)
         if not integration:
             require(digest(checksums(payload))=='8979866748a3cc6c91738f6627d0ded8236bd53992a832a845c1e56e6d133460',
                     'not the reviewed 18-file field')
@@ -196,10 +196,10 @@ def stage(depth=False, solo=False, archive=False, autumn=False, observe=False, i
     write_tree(folder,files)
     validate(folder)
     assert readback(folder) == files
-    checks = ''.join(f'{digest(data)}  V2/{k}\n' for k,data in sorted(files.items()))
-    (out/'SHA256SUMS').write_text(checks)
+    checks = checksums(mod_payload(files))
+    (out/'SHA256SUMS').write_bytes(checks)
     (out/'SOURCE').write_text(rev+'\n')
-    print('Unverified game, no install. SHA256SUMS',digest(checks.encode()))
+    print('Unverified game, no install. SHA256SUMS',digest(checks))
 
 
 if __name__=='__main__':
