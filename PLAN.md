@@ -58,3 +58,5 @@
 56. [x] Lead: merge W15, verify the historical pair and omission XML independently against W5; retain the no-activation gate.
 57. [ ] [W17](workers/W17.md) · official editor scenery for the ordinary autumn Bellicourt trial only. Keep the clean control and challenge any change in movement, route clarity or reserves.
 58. [x] Lead: [short ordinary Bellicourt check](docs/designs/bellicourt-layers.md#ordinary-skirmish--short-diagnostic-comparison-16-dec) on separate private root. Capture setup timing, reserves and supply at source without changing deployment. Keep original first and no activation.
+59. [x] Lead: merge and authenticate W16's reopened sparse checkpoint. Don't alias SPARSE as a finished map.
+60. [ ] [W18](workers/W18.md): save and verify complete Bourlon fallback, then independent four-stand SHARED layer and preview in the editor. Preserve both for deployment checks.
