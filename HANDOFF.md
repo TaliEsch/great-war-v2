@@ -1,4 +1,4 @@
-# Lead handoff · 16 Dec 2026, 07:36 UTC · day 2
+# Lead handoff · 16 Dec 2026, 07:45 UTC · day 2
 ## Current state (five lines)
 1. Master: zero game-verified features, zero calibration battles. No daily integrated install, launch or tag yet. See PROGRESS.md first.
 2. Private standalone Belleau Waist and Bellicourt skirmishes built; Bourlon sparse terrain has W18+20 evidence, no working forest. None bound to campaign.
@@ -27,10 +27,12 @@
 
 ## Next actions in order
 1. Start W33. Review code via `/home/tali/Tali/AI/GreatWar/pr-open <branch> "type(scope): summary"` only. After any fixes commit and run `pr-open <branch>` again immediately. Never gh, git push or Claude CLI. Conventional Commits. Only .md-only notes directly on master. Require exact-tip Gemini APPROVE and CI check SUCCESS. Fix quick findings, record slower ones under Known debt in PROGRESS. Compare tools/check on master and proposed tree, inspect diff, record trend. Use `git merge --no-ff --no-commit`, verify MERGE_HEAD, run `.git/hooks/pre-merge-commit` explicitly then commit with conventional subject (hook needs MERGE_HEAD).
-2. Await bot + CI: `lead/daily-fields` PR #2 66e8d77, `lead/sandbox-gate` #3 9f3952d (59d6c1d follow-ups, maps added to duplicate counts; report under work/check-report.*/). Claude owns PR #1 dependency follow-up 2195355. No checks assumed for changed tips.
+2. Await bot + CI: `lead/daily-fields` PR #2 66e8d77, `lead/sandbox-gate` #3 98645ee (59d6c1d follow-ups, maps added to duplicate counts; report under work/check-report.*/). PR #4 2195355 fixes both #1 findings, Gemini approved; need CI confirmation. No checks assumed for changed tips.
 3. Once daily merged build `python3 -B -m tools.daily --install` under heavy claim. Tag master revision `v2-day2`. This installs files in fresh compatibility root only. Require private Documents readback after Proton initialization; no activation assumption. Do not run the old clientless command.
 4. With approved operator, test Belleau then Bellicourt, later Bourlon when included. Capture play, AI, movement and changed objective counter. Keep launches short; no worker token issued. Update ledger with private evidence.
 5. After consolidation implement shared V2 core, then release queued campaign slices. EGM-lite 20–40 line contracts after W33; same branch updates, drift checks 22/29 Dec.
+
+6. Only after campaign priorities and 22 Dec trial: optional stock-first fort scenery, see PROGRESS and ARCHITECTURE. One half-day maximum custom-art test, then cut on failure. No converter in work/game/ModTools at last check; never source it from Steam.
 
 ## Gotchas
 - All builds/tests/scripts/stands/sims: /usr/bin/node /home/tali/.local/lib/node_modules/@openchamber/web/build/bin/heavy.cjs wait LABEL (timeout 800ms), then same helper claim TICKET -- taskset -c 0 nice -n 15 env OPENBLAS_NUM_THREADS=1 COMMAND. Start within two minutes. Await background notifications.

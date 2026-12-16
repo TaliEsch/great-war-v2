@@ -27,6 +27,7 @@ Run from the repository root. Public commands are thin entry points; Python impo
 | `mapio` | Read, validate and write original map inputs and editor outputs. Map dimensions, palettes, steps and geometry are data, not Python branches per field. |
 | `sim` | Consume the map model and explicit inputs, return paired results. Route and experiment *screens* belong here, not in UI `screen`. No launching, packaging or result promotion. |
 | `package` | Combine selected XML, text, Lua and approved field exports into one installable ZIP. No edits to worker inputs, Steam or owner folders. |
+| `art` (optional, after trial) | Shared `tools/twwf/art.py` only if stock scenery is unsuitable. Original decorative meshes via headless Blender → FBX → private 2alo under `isolate`; `package` consumes private exports. No shipped or third-party assets, textures or binaries in git. |
 | `game` | Install one ZIP in a disposable private prefix, orchestrate short authorized play through `isolate` and `screen`, report evidence. No campaign by default. |
 
 Keep tests beside the shared package under `tools/twwf/tests/`. `tools/lua/` contains harness fixtures, not another runtime. `tools/check` is the pre-merge gate. `work/` holds ignored private inputs, environments and output; never a Python dependency or a source of personal data. Shipped mod never imports development tools.

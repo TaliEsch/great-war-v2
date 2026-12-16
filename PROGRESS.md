@@ -18,6 +18,7 @@
 | New maps in campaign | MUST | No front bindings yet | No | No |
 | Foothold, line inspection and HUD | Skirmish controls | Two stock-map prototypes, Lua only | No | No |
 | Douaumont | Deferred | No map | No | No |
+| Fort scenery | COULD, after campaign priorities and 22 Dec trial | Not started; prefer stock references | No | No |
 | Champagne AI | Deferred | No active change | No | No |
 
 **Trial 22 Dec 2026 evening · freeze 29 Dec evening · integration, play tests, fixes and guide 30–31 Dec · final 1 Jan 2027.** Keep all eight and the maps in scope. Both handoffs exclude unverified features. A skirmish does not verify a campaign feature. Claude reports authorization for short private campaigns under `editor-lock --game` (16 Dec GO); OWNER-DECISIONS.md still excludes them. Confirm written scope before campaign testing; skirmishes explicitly authorized. At risk: precise physical damage replay, permanent point control and the cross-battle state bridge. No full railway simulator or per-unit XP system forecast.
@@ -38,6 +39,12 @@
 ## 16 Dec 07:36 UTC · branch installation, not master
 
 PR #2 superseding tip 66e8d77: `python3 -B -m tools.daily --install`, `work/daily-t6jrwgiz/V2-daily-66e8d775c44b.zip` SHA-256 `b71721057590ba70303baadae8db61c260146c080a950a72a15cdb77cb58c9a0`, files under `work/private/daily-28oz0xp_/pfx/drive_c/users/steamuser/Documents/Petroglyph/TheGreatWar/Mods/V2`. Fresh installation read back, no Proton initialization or enablement. Prior clientless Steam/auth failure remains BLOCKED; no retry. Save guard remains mandatory, storage resolved. PR #3 tightens lint and isolates reports. Both need independent exact-tip approval and CI.
+
+## 16 Dec 07:45 UTC · review follow-ups
+
+- PR #4 `claude/ci-check` 2195355 Gemini APPROVE, no findings. Pre-merge comparison vs 6b695ea: same 19 folders / 413 files / 205 Python / 19,195 lines; identical 1,004 duplicates (5.23%). No new implementation, only explicit Lua packages and a pinned pylint version. Pending GitHub `check` confirmation.
+- PR #3 `lead/sandbox-gate`: both 9f3952d findings addressed in 98645ee; unsafe root diagnostics, documented 0700 setup and stricter sandbox controls. Re-review requested. No new game runs.
+- Fort scenery, COULD: after the trial and campaign priorities, reuse suitable native models by reference first. Only if necessary, one half-day maximum for a decorative concrete casemate, headless render and visual revision, FBX, private Wine converter and isolated screenshot in play. Cut custom art if the chain fails. `../assets/README.md` describes CC0 Poly Haven inputs; never commit them. `work/game/ModTools/` currently contains only `src/`, no converter there.
 
 ## Known debt
 
