@@ -83,4 +83,4 @@
 81. [x] Lead: [first field identification sheet](docs/designs/bellicourt-layers.md#16-dec--field-identification-sheet) for the 0.4 control, separate from the mod and any future authorization.
 82. [ ] [W20](workers/W20.md): independent Bourlon sparse height handoff and bounded, separate editor object-list landmark feasibility. No third context-paint attempt or gameplay claims.
 83. [x] Lead: [Bourlon sparse deployment evidence](docs/designs/wood-deployment.md#0602--sparse-bourlon-must-match-both-movement-panes) from both movement classes and reserve approaches, before W20 relief. No cover claim.
-84. [ ] Lead: [read the saved entry numbers](docs/designs/wood-deployment.md#0607--put-the-ten-actual-entry-labels-beside-the-field) against the actual sectors and generate private sparse setup references, not cover or route predictions.
+84. [x] Lead: [read the saved entry numbers](docs/designs/wood-deployment.md#0607--put-the-ten-actual-entry-labels-beside-the-field) against the actual sectors and generate private sparse setup references, not cover or route predictions.

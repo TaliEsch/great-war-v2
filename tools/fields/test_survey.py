@@ -50,6 +50,12 @@ class SavedPlacement(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,'magnet'):
             self.run_check()
 
+    def test_reversed_entries(self):
+        for p in self.xy, self.parents:
+            p["M004"],p["M001"]=p["M001"],p["M004"]
+        with self.assertRaisesRegex(ValueError,"reserve alias"):
+            self.run_check()
+
     def test_joins(self):
         # Western A pair's front turns at (-9100,-2780).
         for a,kind in [(self.regions,'territory'),(self.moves,'movement')]:

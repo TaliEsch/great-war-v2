@@ -109,9 +109,10 @@ def placements(stem, anchors, parents, views, *, samples=None):
             ground(role,flag(role,xy))
     magnets={tuple(row['xy']):name for name,row in anchors.items() if name.startswith('M')}
     require(len(magnets)==10 and len(anchors)==16, 'unexpected reserve count')
-    for role,start,exit_xy in approaches(stem):
+    for i,(role,start,exit_xy) in enumerate(approaches(stem)):
         require(start in magnets, 'unmatched magnet '+str(start))
         name=magnets.pop(start)
+        require(name==f"M{i:03}", "reserve alias at "+str(start))
         ground(role,start,2,ZONE)
         ground(role,flag(name,start),2,ZONE)
         ground(role,exit_xy)

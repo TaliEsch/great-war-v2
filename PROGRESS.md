@@ -351,3 +351,7 @@ Owner trial target 21 December evening; deadline 22 December 2026. **Game-verifi
 ### 06:04 GMT · Bourlon setup evidence
 
 * [Both W18 movement views match](docs/tests/wood-deployment.md#16-december-0604--bourlon-shared-sparse-two-classes), including the ten clear landing checks. Northern middle entry still needs an actual arrival check beside the HQ. No registration before W20 height evidence. Optional Bellicourt seam probe declined by cold gate before launch; no changes to either private control.
+
+### 06:09 GMT · reserve references
+
+* [W18 Bourlon and W9 Belleau reference sheets](docs/tests/wood-deployment.md#16-december-0609--identify-the-reserve-entries): confirmed ten numbered links on each exact SHARED, including four lateral sectors. W9 is not the pending W19 southern-boundary result. Not part of the mod. Still waiting for final field evidence; no game or Steam access.
