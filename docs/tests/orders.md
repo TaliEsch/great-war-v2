@@ -2,7 +2,19 @@
 
 **Leave off.** No play-test, UI, field detection, AI result, save compatibility or campaign effect. [Frozen draft and static source locators](../designs/orders.md) · [front controls](../designs/campaign-fronts.md) · [replay](../../tools/lua/orders.lua). Independent EGM review is separate from code review.
 
-## What would change a decision?
+## Voluntary comparison · before building a live adapter
+
+**Proposed only.** This addresses [Stage 5 Z1, I1 and Z2](../egm/goldfish/orders/zoom_out_report.md), not a change to the frozen review target or permission to run a game. Keep three questions separate: does anyone value the choice, can the rule classify known histories, and can the engine actually supply the facts and show the order? No answer substitutes for another.
+
+Use ordinary play without a V2 order, prompt, reward or altered rules. Only a willing human can supply preference evidence; the owner need not operate anything. An automated worker can document a feasible opportunity, not human preference. Without independent observations, leave preference **unknown**.
+
+1. **Before contact.** Match field, side, difficulty, starting means and visible home labels. Give the ordinary instruction “Play for your usual result” or the voluntary instruction “If you wish, keep the first visibly challenged home point continuously until ordinary time expires. Retaking it won't count. No reward; early finish not assessed.” Never prescribe a response. Compare ordinary then voluntary and the reverse order with fresh participants where available. Record prior exposure; a person who has already heard the rule cannot supply a naïve baseline.
+2. **At contact, before knowing outcomes.** Identify the first uniquely challenged, still-owned home **A** and the alternative **B**. Record the visible cue, remaining allowance and both timely, affordable, mutually exclusive uses. Name what could be lost at B and why acting there could help. Log ties, missing visibility, one viable option and unmatched starts as exclusions, not evidence against the idea. Don't replay until a favoured case appears.
+3. **Fixed-target contrast.** Keep the named home A and the voluntary instruction fixed. Seek comparable decisions with a visible, time-sensitive reason to spend at B, then a stronger or weaker competing need. Separately record a negative control where B is reachable and affordable but safe, with nothing apparent to gain. That control tests the opportunity screen; never count it as a costly choice. Changing the named home tests symmetry, not a reversal. If the game doesn't present a contrast, record it as missing.
+4. **After each decision.** Log protect A / spend elsewhere / neither, actual cost, what became unavailable, later recovery and normal result separately. A witnessed loss can disprove retention; scattered screenshots cannot establish uninterrupted ownership. Gaps and uncertain endings remain unassessed. Never prolong a battle for the test.
+5. **After the pair.** Ask “Which version, if either, would you play again? What made the difference?” Preserve dissent, no preference and learning effects. Look for an actual costly departure from ordinary play, a reversal with A fixed attributable to the changed visible need, and a preference explained by the decision rather than the outcome. If responses simply follow A, stock already dominates or players avoid an otherwise desirable early finish, do not invest in activation. Unmatched cases and attention carryover cannot establish an effect. No numerical balance inference.
+
+## Authored histories · classification only
 
 One synthetic 2-home, 1-away setup. A and B start ours. The defender can still spend the same last allowance at either point after first pressure, not both. Both responses are stipulated legal. Each seed is a **fixed pair of authored histories**, not a random draw. Keep initial conditions and first pressure fixed within a pair. Compare a preference for final home count with one for continuous retention, breaking ties by final count. Neither is a prediction of stock victory. The game gets no command or price change.
 
