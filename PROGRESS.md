@@ -208,3 +208,7 @@ Owner trial target 21 December evening; deadline 22 December 2026. **Game-verifi
 ### 01:24 GMT · original wood deployments
 
 * [Waist and Bourlon](docs/tests/wood-deployment.md): four field-specific paid works per seat, stock skirmish handoff through settlement on proposed coordinates, supply caveat +84 under full acceptance. No new XML or activation. Authenticated eight-file intake ready; check against actual reopens, starts and paint before staging. No game, Steam or preview changes. Bellicourt scenery trials remain on an isolated duplicate.
+
+### 01:33 GMT · one genuine field per smoke
+
+* [Single-card root](docs/tests/bellicourt-layers.md#lead--16-dec--isolated-registration-and-outstanding-surrender-check) with distinct test art separates the plain Bellicourt skirmish from both proxy studies. Next: guard the inherited surrender transfer against missing slots here and on both proposed woods. Editor preflight remains occupied; no changes to W5 control, launch limits or access. Zero verified game features.
