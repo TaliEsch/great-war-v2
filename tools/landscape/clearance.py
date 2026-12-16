@@ -109,3 +109,12 @@ if __name__ == '__main__':
     for arg in sys.argv[1:]:
         p = tuple(map(float,arg.split(',')))
         print(p, {k:round(v) for k,v in distances(folder,p).items()})
+
+
+def safe(values):
+    # Design exclusions, not engine extents. A 250-unit visual allowance
+    # around each trunk, over and above the gaps reserved for the other use.
+    gaps = dict(command=2800, claim=1950, reserve=1500, basic=500, depth=500,
+                route=hypot(400,400), road_rail=600, lane=180, cut=0, edge=1043)
+    for kind, margin in gaps.items():
+        check(values[kind] > margin + 250, 'too close: '+kind)

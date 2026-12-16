@@ -1,4 +1,5 @@
 """Private X server and standalone editor driver. Runs only in isolate.py."""
+import hashlib
 import os
 from pathlib import Path
 import signal
@@ -28,14 +29,50 @@ editor = sp.Popen(['/proton/proton', 'run', './Public_PGTerrainEditor64.exe'])
 folder = Path('/evidence')
 
 
-def do(*args):
-    sp.run(['xdotool', *args], check=True, timeout=7)
+def do(*args, timeout=7):
+    sp.run(['xdotool', *args], check=True, timeout=timeout)
 
 
 def snap(name):
     ImageGrab.grab(xdisplay=':93').save(folder/(name+'.png'), compress_level=1)
     with (folder/(name+'.txt')).open('w') as out:
         sp.run(['xwininfo', '-root', '-tree'], stdout=out, check=True)
+
+
+# GUI-only feedback for a four-tree writer. Glyph hashes read at rest
+# (no hover preview) on the tall layout. Reject an unknown count.
+GLYPHS = [
+    'ed313c1690ce17182f8ffcb46018942c1707e253942ec744cfed09c1aad81d44',
+    '45f8aab788d673b5624f7baee7417456cf6f5d4f8866e109fb7e6440696a3846',
+    '2271607ebc3904b5298fb2c66976d327e68322a87cc81040ae1778f70c1b62d4',
+    'a73978e425a60a74d5eb091a87b4909c2065c1de1064d1830f1df87e1ed49bc3',
+    '08c23661292040a387255a910fd9c3c58c63071dff31c36424995639bec7bab6',
+]
+
+
+def count():
+    patch = ImageGrab.grab(xdisplay=':93').crop((1109,1584,1131,1597)).convert('L')
+    return GLYPHS.index(hashlib.sha256(patch.tobytes()).hexdigest())
+
+
+def place(number, x, y):
+    if not tall or not (1 <= number <= 4 and 880 <= x <= 1320 and 590 <= y <= 1060):
+        raise SystemExit('check site')
+    for attempt in range(3):
+        if count() != number-1:
+            raise SystemExit('wrong initial count')
+        do('mousemove', '152', '286', 'sleep', '.2', 'click', '1', 'sleep', '1.8',
+           'mousemove', str(x-2), str(y), 'sleep', '1', 'keydown', 'Shift_L',
+           'sleep', '1', 'mousemove', str(x), str(y), 'sleep', '1.7',
+           'mousedown', '1', 'sleep', '.45', 'mouseup', '1', 'sleep', '.75',
+           'keyup', 'Shift_L', 'sleep', '1.6', 'mousemove', '1430', '1330',
+           'sleep', '1', 'click', '1', 'sleep', '3', timeout=17)
+        snap(f'tree{number}-{attempt}')
+        actual = count()
+        print('tree',number,'attempt',attempt,'resting count',actual,flush=True)
+        if actual == number:
+            return
+    raise SystemExit('missing prop')
 
 
 with Path('/steps').open() as f:
@@ -85,6 +122,8 @@ with Path('/steps').open() as f:
             do('mousemove', x, y, 'sleep', rest, 'keydown', 'Shift_L',
                'sleep', rest, 'mousedown', '1', 'sleep', '1.1' if op == 'plant' else '.55', 'mouseup', '1',
                'sleep', '.8', 'keyup', 'Shift_L')
+        elif op == 'tree':
+            place(*map(int,a))
         elif op == 'pan':
             # Manual p6: Alt+right. Endpoints must remain in the viewport.
             if not tall or len(a) != 4 or not all(590 <= int(x) <= 1520 and 186 <= int(y) <= 1440

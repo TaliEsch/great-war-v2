@@ -22,3 +22,13 @@ class Setbacks(unittest.TestCase):
                             ((-11920,-9220),'reserve'), ((-4860,-5250),'lane'),
                             ((5420,5300),'route'), ((0,-6200),'cut')]:
             self.assertEqual(distances(root,point)[role],0)
+
+    def test_margins(self):
+        from clearance import safe
+        from math import hypot
+        clear = distances(WORK/'original/maps',(6363,4808))
+        safe(clear)
+        for role,minimum in [('route',hypot(400,400)+250), ('depth',750),
+                             ('lane',430), ('command',3050), ('claim',2200)]:
+            with self.assertRaises(SystemExit):
+                safe({**clear,role:minimum})

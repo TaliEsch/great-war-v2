@@ -104,3 +104,21 @@ def receipt(candidate, views):
             json.dump(record,stream,indent=2)
             stream.write('\n')
     print(path, digest(path))
+
+
+def selected(candidate, checks):
+    from clearance import safe
+    from math import dist
+    folder = WORK/'runs'/candidate/'maps'
+    verify(folder,TERRAIN[candidate])
+    points = []
+    for image, (xyz, pin) in checks.items():
+        check(digest(image)==pin, 'recheck XYZ and type: '+str(image))
+        xy = xyz[:2]
+        values = distances(folder,xy)
+        print(xyz,{k:round(v,1) for k,v in values.items()})
+        safe(values)
+        check(all(dist(xy,p)>500 for p in points), 'overlapping visual buffers')
+        points.append(xy)
+    check(len(points)==4 and sum(x>0 and y>0 for x,y in points)==2 and
+          sum(x<0 and y<0 for x,y in points)==2,'need two separated pairs')
