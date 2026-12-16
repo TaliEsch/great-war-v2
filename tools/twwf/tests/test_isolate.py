@@ -327,16 +327,18 @@ class Coordinator(unittest.TestCase):
 
     def test_refuse_at_either_preflight(self):
         for tag, samples in [('initial', ['92000']), ('final', ['91999', '92000'])]:
-            sensor = Mock()
+            sensor, sandbox = Mock(), Mock()
             sensor.read_text.side_effect = samples
             with (patch.object(Path,'cwd',return_value=self.root),
                   patch.multiple(isolate,ROOT=self.root,locked=Mock(return_value=17),
-                                 idle=Mock(),inkling=Mock(),sandbox=Mock()),
+                                 idle=Mock(),inkling=Mock(),sandbox=sandbox),
                   patch.multiple(os,sched_getaffinity=Mock(return_value={0}),nice=Mock(return_value=19)),
                   patch.object(isolate.thermal,'sensor',return_value=sensor),
                   patch.object(isolate.sp,'run') as run,
                   self.assertRaisesRegex(RuntimeError, 'temperature')):
                 isolate.main(tag,'quentin/create')
+            self.assertEqual(sensor.read_text.call_count, len(samples))
+            self.assertEqual(sandbox.call_count, 0 if tag=='initial' else 1)
             run.assert_called_once_with(['git','check-ignore','-q',str(self.work/'probe')],
                                         check=True,timeout=10)
 
