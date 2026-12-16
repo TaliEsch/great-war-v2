@@ -4,6 +4,10 @@
 - `tools/check` owns the gate; CI uses it for every PR. Run from the repository root.
 - `install-lua DIR` provisions pinned Linux executables below a private check environment.
 - `check-lua` runs luacheck and selene. `check-types` runs LuaLS on project sources only.
+  Put the pinned `bin` on PATH. LuaLS checks tracked Lua 5.1 through Hint in isolated scratch VMs.
+  `luarc-exports.json` adds docs only for shared `mod/.../lua/V2/` globals and returned APIs,
+  including Mechanics. Document parameters and return slots; use a doc line for no-arg void exports.
+  This extra pass excludes private locals, tests and harnesses. Ordinary type checks still apply.
 - Install Ruff with `uv pip install --python "$TWWF_CHECK_ENV/bin/python" --require-hashes -r tools/lint/ruff.txt`.
 - `tools/lint/quality format|check|ruff` applies formatting, verifies it, or checks all tracked Python.
   Ruff also checks public class, method and function docstrings in `tools/twwf`; only this pass
@@ -15,6 +19,9 @@
 
 ## Invariants
 - All tracked Python and Lua are in scope, including helpers, tests and developer harnesses.
+- LuaLS 3.19.4 misses direct table methods. Its parser projects static exports onto the supported
+  local-function form, preserving original locations. Controls require both clean and missing docs.
+- Check each literal campaign registration separately; iterating merges unlike types in LuaLS.
 - Preserve the restricted Lua 5.1 game environment; no host library access for mechanics.
 - Formatting is automated before PR submission; CI independently checks, never reformats.
 - No suppression, violation baseline, skipped files, disabled checks or deleted tests.

@@ -1,0 +1,313 @@
+#!/bin/bash
+# Run from the repository root. LuaLS scans workspace directories, not file lists;
+# expose only tracked sources, never the checkout, work/ or ignored dependencies.
+set -euo pipefail
+umask 077
+server=$(type -P lua-language-server) || { echo 'Missing lua-language-server' >&2; exit 2; }
+server=$(realpath -e "$server")
+tmp=$(mktemp -d /tmp/twwf-types.XXXXXXXX)
+trap 'rm -rf -- "$tmp"' EXIT
+export LC_ALL=C.UTF-8
+
+git ls-files -z -- ':(icase)*.lua' > "$tmp/files"
+[[ -s $tmp/files ]] || { echo 'No tracked Lua' >&2; exit 2; }
+shared=()
+while IFS= read -r -d '' file; do
+    if [[ -L $file || $(realpath -e -- "$file") != "$(pwd -P)/$file" || ! -f $file ]]; then
+        echo "Missing or symlinked Lua: $file" >&2
+        exit 2
+    fi
+    case $file in
+        mod/*/MapScripts/V2_Front*.lua) vm=front ;;
+        mod/*/MapScripts/V2_Field.lua|mod/*/MapScripts/V2_BELLEAU.lua|mod/*/MapScripts/V2_CAMBRAI.lua) vm=field ;;
+        mod/*/V2/Mechanics/*.lua) vm=pure ;;
+        mod/*/V2/*.lua) vm=core ;;
+        mod/*/MapScripts/V2_Campaign.lua) vm=campaign ;;
+        tools/lua/V2_TESTFinish.lua) vm=finish ;;
+        tools/lua/V2_TESTState.lua) vm=state ;;
+        tools/editor/check_start.lua) vm=observer ;;
+        tools/editor/V2_*.lua|tools/lua/local_field.lua) vm=editor ;;
+        tools/bellicourt/V2_*.lua) vm=probe ;;
+        tools/lint/types-map.lua|tools/lint/types-probe.lua) vm=types ;;
+        tools/lua/retired/*.lua) vm=retired ;;
+        tools/bellicourt_start/bind.lua) vm=pure ;;
+        mod/*|tools/lua/V2_TEST*|tools/lint/types*) echo "Assign a Lua VM: $file" >&2; exit 2 ;;
+        *) vm=offline ;;
+    esac
+    # Only the additional export diagnostics use this scope.
+    case ${file,,} in
+        */test/*|*/tests/*|*/spec/*|*/harness/*|*/harnesses/*|*/test_*.lua|*_spec.lua|*_test.lua|*/harness.lua) ;;
+        mod/*/v2/*.lua) shared+=("$vm/$file") ;;
+    esac
+    mkdir -p "$tmp/$vm"
+    cp --parents -- "$file" "$tmp/$vm/"
+done < "$tmp/files"
+
+# Type the actual host bindings instead of exempting global names. The sandbox
+# linters additionally restrict individual basic functions and writable names.
+check() {
+    local vm=$1 root="$tmp/$1" status=0
+    shift
+    if [[ ! -d $root ]]; then
+        echo "LuaLS: missing required $vm workspace" >&2
+        exit 2
+    fi
+    if [[ " $* " == *' map '* ]]; then
+        (cd "$tmp/types" && cp --parents tools/lint/types-map.lua "$root/")
+    elif [[ $vm == probe ]]; then
+        (cd "$tmp/types" && cp --parents tools/lint/types-probe.lua "$root/")
+    fi
+    python3 -I - "$root" "$@" <<'PY'
+import json
+import sys
+from pathlib import Path
+
+root = Path(sys.argv[1])
+config = json.loads(Path('tools/lint/luarc.json').read_text())
+hosts = json.loads(Path('tools/lint/luarc-hosts.json').read_text())
+# Each library is checked as source in its own restricted VM. Never import
+# the campaign entry, host bindings or offline harness globals into pure rules.
+if root.name in ('campaign', 'pure', 'offline'):
+    config['workspace.library'] = [str(root.parent / 'core/mod')]
+if root.name == 'campaign':
+    config['workspace.library'].append(str(root.parent / 'pure/mod'))
+for library in config.get('workspace.library', []):
+    if not Path(library).is_dir():
+        sys.exit(f'LuaLS: missing required library {library}')
+if root.name != 'offline':
+    config['runtime.builtin'] = dict.fromkeys(('os', 'io', 'debug', 'coroutine'), 'disable')
+    if root.name not in ('campaign', 'front', 'field', 'editor'):
+        config['runtime.builtin']['package'] = 'disable'
+(root / 'config.json').write_text(json.dumps(config))
+with (root / 'bindings.lua').open('x') as declarations:
+    for group in sys.argv[2:]:
+        for name, signature in hosts[group].items():
+            print(f'---@type {signature}\n_G.{name} = nil', file=declarations)
+PY
+    mkdir "$root-log"
+    # No inherited LLS_* options, plugins or workspace settings. A worker
+    # error can still produce [] and exit 0; require a complete run.
+    (cd "$root" && env -i PATH="$PATH" HOME="$tmp" LC_ALL=C.UTF-8 "$server" --check=. --checklevel=Hint \
+        --locale=en-us --configpath=config.json --check_format=json \
+        --logpath="$root-log" --metapath="$root-meta") >"$root-log/output" 2>&1 || status=$?
+    python3 -I - "$root" "$status" <<'PY' || failed=1
+import json
+import sys
+from pathlib import Path
+from urllib.parse import unquote, urlsplit
+
+root = Path(sys.argv[1])
+log = Path(f'{root}-log')
+output = (log / 'output').read_text()
+count = sum(f.is_file() and f.suffix.lower() == '.lua' for f in root.rglob('*'))
+errors = [line for path in log.glob('*.log') for line in path.read_text().splitlines() if '][error]' in line]
+complete = f'{count}/{count}' in output.split() and 'Diagnosis complete' in output and 'stack traceback:' not in output
+report = log / 'check.json'
+if errors or not report.is_file() or not complete:
+    print(output, *errors, sep='\n', file=sys.stderr)
+    sys.exit(f'LuaLS: incomplete {root.name} run (expected {count} files)')
+results = json.loads(report.read_text())
+if results == []:  # LuaLS serializes an empty table as a JSON array.
+    results = {}
+if root.name == 'control':
+    expected = {f'{root.as_uri()}/bad.lua': ['assign-type-mismatch'] * 2}
+    codes = {uri: [d['code'] for d in items] for uri, items in results.items()}
+    if sys.argv[2] != '1' or codes != expected:
+        sys.exit(f'LuaLS: type control failed: {results}')
+    sys.exit(0)
+for uri, diagnostics in sorted(results.items()):
+    file = Path(unquote(urlsplit(uri).path)).relative_to(root)
+    if root.name == 'campaign' and file.name.startswith('registration-'):
+        index = file.stem.removeprefix('registration-')
+        print(f'V2_Campaign.lua: V2_LoadRuntime().modules[{index}] contract:')
+    for diagnostic in sorted(diagnostics, key=lambda item: item['range']['start']['line']):
+        start = diagnostic['range']['start']
+        print(f"{file}:{start['line'] + 1}:{start['character'] + 1}: {diagnostic['code']}: {diagnostic['message']}")
+if results or sys.argv[2] != '0' or 'Diagnosis completed, no problems found' not in output:
+    sys.exit(f'LuaLS: {root.name} failed (exit {sys.argv[2]})')
+PY
+}
+
+mkdir "$tmp/control"
+# The second mismatch also checks that strict numeric conversion was loaded.
+cat > "$tmp/control/bad.lua" <<'LUA'
+---@type integer
+local value = "wrong"
+---@type integer
+local fractional = 1.5
+return value, fractional
+LUA
+failed=0
+check control
+(( failed == 0 )) || exit 2
+check core
+check pure
+check front map front objectives rows
+check field map field timer objectives rows points
+check finish map load front finish
+check state map state rows
+check editor map editor points
+check observer map load editor points observer
+check probe load probe
+check retired timer
+check offline offline
+
+# LuaLS 3.19.4 sees M.f = localFn but misses function M.f(...). Use its own
+# parser and diagnostic modules on a signature-only view, after the full check
+# of unmodified sources. No project code is loaded or executed.
+cat > "$tmp/exports.lua" <<'LUA'
+local home, scratch = ...
+package.path = home .. '/script/?.lua;' .. home .. '/script/?/init.lua'
+local fs = require 'bee.filesystem'
+ROOT, LOGPATH, METAPATH = fs.path(home), scratch, scratch .. '/meta'
+log = require 'log'
+log.init(ROOT, fs.path(scratch) / 'exports.log')
+require 'language'('en-us')
+local parser, files = require 'parser', require 'files'
+local read = require 'utility'.loadFile
+local config = require 'config'
+local key = 'diagnostics.neededFileStatus'
+local settings = require 'json'.decode(assert(read('luarc-exports.json')))
+config.set(nil, 'Lua.' .. key, settings[key])
+local uri = 'file:///signature.lua'
+files.fileMap[uri] = { uri = uri }
+
+-- Attach original locations, annotations, arguments and all return sites to
+-- the canonical export shape. Body helpers are not part of the signature.
+local function diagnose(fn, name, global, report)
+    local shape = global and 'function f() end' or 'local M = {}; local function f() end; M.f = f; return M'
+    local view = parser.compile(shape, 'Lua', 'Lua 5.1')
+    local decl = view.ast[global and 1 or 2]
+    decl[1] = tostring(name)
+    local sig = decl.value
+    sig.start, sig.finish = fn.start, fn.finish
+    sig.args, sig.returns, sig.bindDocs = fn.args, fn.returns, fn.bindDocs
+    -- A colon method with no explicit args still needs the same doc as M.f().
+    if sig.args and #sig.args == 1 and sig.args[1].type == 'self' then sig.args = nil end
+    files.stateMap[uri] = view
+    for _, code in ipairs({'missing-global-doc', 'missing-local-export-doc', 'incomplete-signature-doc'}) do
+        assert(config.get(uri, 'Lua.' .. key)[code] == 'Any', code)
+        require('core.diagnostics.' .. code)(uri, function(d)
+            local row, col = parser.guide.rowColOf(d.start)
+            report(code, row + 1, col + 1, d.message)
+        end)
+    end
+end
+
+-- Follow lexical bindings (not names) from chunk returns into constructors,
+-- aliases and field writes, including nested paths like core.operations.region.
+local function exports(text, report)
+    local state = parser.compile(text, 'Lua', 'Lua 5.1')
+    parser.luadoc(state)
+    local seen = {}
+    local function visit(node, name, global)
+        if not node or seen[node] then return end
+        seen[node] = true
+        local kind = node.type
+        if kind == 'function' then
+            diagnose(node, name, global, report)
+        elseif kind == 'table' then
+            for _, field in ipairs(node) do
+                visit(field.value, parser.guide.getKeyName(field) or name, global)
+            end
+        elseif kind == 'paren' then
+            visit(node.exp, name, global)
+        elseif kind == 'getlocal' then
+            visit(node.node, name, global)
+        elseif kind == 'local' then
+            visit(node.value, name, global)
+            for _, ref in ipairs(node.ref or {}) do
+                if ref.type == 'setlocal' then visit(ref.value, name, global) end
+                if ref.parent.type == 'local' then visit(ref.parent, name, global) end
+                visit(ref.next, name, global)
+            end
+        elseif kind == 'getfield' or kind == 'getindex' or kind == 'getglobal' then
+            visit(node.next, name, global)
+        elseif kind == 'setfield' or kind == 'setindex' or kind == 'setmethod' or kind == 'setglobal' then
+            visit(node.value, parser.guide.getKeyName(node) or name, global)
+        end
+    end
+    parser.guide.eachSourceTypes(state.ast, {'setglobal', 'getglobal'}, function(g) visit(g, g[1], true) end)
+    for _, ret in ipairs(state.ast.returns or {}) do
+        for _, node in ipairs(ret) do visit(node, parser.guide.getKeyName(node) or 'return') end
+    end
+end
+
+local function control(text, expected)
+    local got = {}
+    exports(text, function(code, row) got[#got+1] = code .. ':' .. row end)
+    table.sort(got)
+    assert(table.concat(got, ',') == expected, 'LuaLS export control: ' .. table.concat(got, ','))
+end
+control([[
+local M = { nested = {} }
+function Global(x) end
+local function helper(x) end
+M.alias = helper
+function M.nested.open(x) end
+---@param x integer
+function M:partial(x) return x end
+local alias = M
+function alias:close() end
+return M
+]], 'incomplete-signature-doc:7,missing-global-doc:2,missing-local-export-doc:3,missing-local-export-doc:5,missing-local-export-doc:7,missing-local-export-doc:9')
+control([[
+local M = {}
+---@param x integer
+local function private(x) return x end
+---@param x integer
+---@return integer
+function M.open(x) return private(x) end
+---Close.
+function M:close() end
+---@param x integer
+---@return integer
+function Global(x) return x end
+return M
+]], '')
+
+for i = 3, #arg do
+    local path = arg[i]
+    exports(assert(read(path)), function(code, row, col, message)
+        print(('%s:%d:%d: %s: %s'):format(path:match('^[^/]+/(.*)$'), row, col, code, message))
+    end)
+end
+-- ipairs would merge unlike rule types; give LuaLS each literal registration
+-- separately. Shape checks alone miss methods added after construction.
+local campaign = assert(read('campaign/mod/Data/luaversions/current/lua/MapScripts/V2_Campaign.lua'),
+    'Missing campaign entry V2_Campaign.lua')
+local ast = parser.compile(campaign, 'Lua', 'Lua 5.1').ast
+local modules = parser.guide.eachSourceType(ast, 'tablefield', function(field)
+    local owner = parser.guide.getParentFunction(field).parent
+    if parser.guide.getKeyName(field) == 'modules' and owner and owner[1] == 'V2_LoadRuntime' then
+        return field.value
+    end
+end)
+assert(modules and modules.type == 'table' and #modules > 0, 'V2_LoadRuntime: expected modules array')
+for i, field in ipairs(modules) do
+    assert(field.type == 'tableexp', 'V2_LoadRuntime: expected consecutive modules')
+    local out = assert(io.open(('campaign/registration-%d.lua'):format(i), 'w'))
+    assert(out:write(([=[
+local item = V2_LoadRuntime().modules[%d]
+local rule = item.rule
+---@type V2Rule
+local registered = {
+    id = rule.id, version = rule.version, events = rule.events,
+    valid = rule.valid, step = rule.step,
+}
+---@type V2RuleData
+local data = item.data
+return registered, data
+]=]):format(i)))
+    assert(out:close())
+end
+assert(not log.firstError, log.firstError)
+assert(io.open('exports.done', 'w')):close()
+LUA
+cp tools/lint/luarc-exports.json "$tmp/"
+((${#shared[@]})) || { echo 'Missing shared V2 sources' >&2; exit 2; }
+(cd "$tmp" && env -i HOME="$tmp" LC_ALL=C.UTF-8 "$server" exports.lua "${server%/bin/*}" "$tmp" "${shared[@]}") > "$tmp/docs"
+[[ -f $tmp/exports.done ]] || { cat "$tmp/docs" >&2; echo 'Incomplete LuaLS export check' >&2; exit 2; }
+if [[ -s $tmp/docs ]]; then cat "$tmp/docs"; failed=1; fi
+check campaign load campaign
+exit "$failed"

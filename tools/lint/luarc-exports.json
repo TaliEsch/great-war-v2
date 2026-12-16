@@ -1,0 +1,7 @@
+{
+    "diagnostics.neededFileStatus": {
+        "missing-global-doc": "Any",
+        "missing-local-export-doc": "Any",
+        "incomplete-signature-doc": "Any"
+    }
+}
