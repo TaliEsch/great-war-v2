@@ -51,3 +51,4 @@
 49. [ ] Lead after W9/W16 handoffs: authenticate each field independently, adapt to the saved coordinates, survey deployments against real paint and movement, stage only qualifying fields. Keep first game check independent of D1 and D2.
 50. [x] Lead: single-card private smoke root, no proxy dependencies, using accepted Bellicourt editor files and six-piece control. Verify a two-seat Lua handoff in isolation. No authenticated access or game launch.
 51. [x] Lead: eliminate absent-control queries at accepted AI surrender on the new ordinary fields. Keep native transfer, event and scoring behavior; exercise both player choices and confirm no additional authority.
+52. [ ] Lead: package the first playable-format map candidate (Bellicourt only, 6-piece control) with an accurate private check sheet, install/rollback notes and verified eight editor files, independent of the 0.3 studies. No new game access, no playability claim.
