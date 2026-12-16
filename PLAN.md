@@ -59,7 +59,7 @@
 57. [ ] [W17](workers/W17.md) · official editor scenery for the ordinary autumn Bellicourt trial only. Keep the clean control and challenge any change in movement, route clarity or reserves.
 58. [x] Lead: [short ordinary Bellicourt check](docs/designs/bellicourt-layers.md#ordinary-skirmish--short-diagnostic-comparison-16-dec) on separate private root. Capture setup timing, reserves and supply at source without changing deployment. Keep original first and no activation.
 59. [x] Lead: merge and authenticate W16's reopened sparse checkpoint. Don't alias SPARSE as a finished map.
-60. [ ] [W18](workers/W18.md): save and verify complete Bourlon fallback, then independent four-stand SHARED layer and preview in the editor. Preserve both for deployment checks.
+60. [x] [W18](workers/W18.md): save and verify complete Bourlon fallback, then independent four-stand SHARED layer and preview in the editor. Only sparse certified; preserve both for deployment checks.
 61. [x] Lead: label the [deployment-only control](docs/designs/wood-deployment.md#0317--deployment-control-is-not-woodland) at both selection surfaces; prevent confusion with the complete woodland field. No checkpoint registration.
 62. [x] Lead: [verify skirmish season set](docs/designs/bellicourt-layers.md#16-dec--seasonal-edge-acceptance) and MapEdge in the reopened official editor before owner trials.
 63. [x] Lead: [ordinary marker and placement grid](docs/designs/bellicourt-layers.md#16-dec--start-marker-check-at-deployment-scale) in the reopened editor. Compare both banks to the paid layout, no configurator or gameplay inference.
@@ -81,3 +81,4 @@
 79. [x] Lead: [two separate Belleau interiors](docs/designs/wood-deployment.md#0531--make-the-two-belleau-interiors-paintable). Supply a constrained four-stroke target and readback checks against the reopened field, not an edit to W19.
 80. [x] Lead: [check the actual minimap](docs/designs/wood-deployment.md#0543--check-the-in-battle-map-not-just-the-catalogue-tile) against its terrain, including the skirt and both axes; keep live company offsets open.
 81. [x] Lead: [first field identification sheet](docs/designs/bellicourt-layers.md#16-dec--field-identification-sheet) for the 0.4 control, separate from the mod and any future authorization.
+82. [ ] [W20](workers/W20.md): independent Bourlon sparse height handoff and bounded, separate editor object-list landmark feasibility. No third context-paint attempt or gameplay claims.
