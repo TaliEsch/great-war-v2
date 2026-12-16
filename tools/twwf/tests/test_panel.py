@@ -3,6 +3,7 @@
 import json
 import sys
 import unittest
+import zlib
 from contextlib import redirect_stderr, redirect_stdout
 from io import StringIO
 from pathlib import Path
@@ -57,6 +58,68 @@ class PanelTest(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "conflict"):
                 self.row("map", "gold=0")
             self.assertEqual(self.row("map", "gold=0", manual=True)["gold"], 0)
+
+    def test_map_strips(self):
+        rgb = np.full((720, 1280, 3), 127, dtype=np.uint8)
+        # Mark distinct pixels in the four digit strips to check channels and bounds.
+        rgb[693, 49, 1] = rgb[712, 189, 1] = 0
+        rgb[1, 559, 2] = rgb[26, 720, 0] = 255
+        readings = {(20, 48, 0): 6123, (20, 59, 1179): 2345, (26, 43, 0): 572, (26, 43, 1117): 581}
+
+        def read(mask, alphabet, pattern):
+            self.assertEqual(mask.sum(), 1)
+            self.assertIs(alphabet, panel.BALANCE if "," in pattern else panel.WILL)
+            return readings[(*mask.shape, mask.argmax())]
+
+        matches = {}
+        with (
+            patch.object(panel, "fingerprint", side_effect=lambda mask: matches.get(mask.shape)),
+            patch.object(panel, "digits", side_effect=read),
+        ):
+            self.assertEqual(panel.templates(rgb, "map"), {})
+            matches[(26, 77)] = "3d83fe8077b07bf8"
+            will = {"will_allied": 572, "will_central": 581}
+            self.assertEqual(panel.templates(rgb, "map"), {**will, "date": None})
+            # Both flag fingerprints match: only one selected panel can be reported.
+            matches.update(
+                {
+                    (24, 92, 3): "896728173ecf8bc0",
+                    (24, 115, 3): "a5f7b4dbfa4e43d1",
+                    (17, 80): "b4e49c00bf5b4453",
+                    (20, 28): "6bcc0633bdd7833e",
+                }
+            )
+            self.assertEqual(
+                panel.templates(rgb, "map"), {**will, "date": "1916-05", "gold": 6123, "owner19": "allied"}
+            )
+            del matches[(24, 92, 3)], matches[(20, 28)]
+            matches.update({(17, 80): "418db220fc12d54c", (20, 26): "575c2de0ebb684af"})
+            self.assertEqual(
+                panel.templates(rgb, "map"), {**will, "date": "1916-06", "campaign_supply": 2345, "owner32": "central"}
+            )
+
+    def test_map_observations(self):
+        for date in ("1916-01", "1916-05", "1916-12"):
+            self.assertEqual(self.row("map", f"date={date}", manual=True)["date"], date)
+        for item in ("date=1916-00", "date=1916-13", "date=1916-5", "owner19=neutral", "owner32=32"):
+            with self.subTest(item=item), self.assertRaises(ValueError):
+                self.row("map", item, manual=True)
+
+    def test_corrupt_png_cli(self):
+        Image.new("RGB", (1280, 720)).save(self.frame)
+        for error in (SyntaxError, zlib.error):
+            stderr = StringIO()
+            with (
+                self.subTest(error=error),
+                patch.object(sys, "argv", ["panel", "--TEST", "P123", "map", "X1"]),
+                patch.object(Image.Image, "convert", side_effect=error("bad chunk")),
+                redirect_stderr(stderr),
+                self.assertRaises(SystemExit) as caught,
+            ):
+                panel.main()
+            self.assertEqual(caught.exception.code, 2)
+            self.assertIn("--manual", stderr.getvalue())
+            self.assertNotIn("bad chunk", stderr.getvalue())
 
     def test_pending(self):
         for size, alpha in [((1280, 720), 0), ((640, 360), 255)]:

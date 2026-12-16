@@ -7,6 +7,7 @@ import os
 import re
 import stat
 import sys
+import zlib
 
 import numpy as np
 from PIL import Image
@@ -93,15 +94,17 @@ def templates(rgb, phase):
         owners["owner32"] = "central"
     balances = {}
     if fingerprint(crop(rgb, (20, 693, 48, 713))[:, :, 1] > PAPER) == "6bcc0633bdd7833e":
-        balances["gold"] = digits(rgb[693:713, 49:97, 1] < PAPER, BALANCE, "[1-9],[0-9]{3}")
+        balances["gold"] = digits(crop(rgb, (49, 693, 97, 713))[:, :, 1] < PAPER, BALANCE, "[1-9],[0-9]{3}")
     if fingerprint(crop(rgb, (105, 693, 131, 713))[:, :, 1] > PAPER) == "575c2de0ebb684af":
-        balances["campaign_supply"] = digits(rgb[693:713, 131:190, 1] < PAPER, BALANCE, "[1-9],[0-9]{3}")
+        balances["campaign_supply"] = digits(
+            crop(rgb, (131, 693, 190, 713))[:, :, 1] < PAPER, BALANCE, "[1-9],[0-9]{3}"
+        )
     return {
         **owners,
         **balances,
         "date": {"b4e49c00bf5b4453": "1916-05", "418db220fc12d54c": "1916-06"}.get(date),
-        "will_allied": digits(rgb[1:27, 559:602, 2] > SCORE, WILL, "[1-9][0-9]{2}"),
-        "will_central": digits(rgb[1:27, 678:721, 0] > SCORE, WILL, "[1-9][0-9]{2}"),
+        "will_allied": digits(crop(rgb, (559, 1, 602, 27))[:, :, 2] > SCORE, WILL, "[1-9][0-9]{2}"),
+        "will_central": digits(crop(rgb, (678, 1, 721, 27))[:, :, 0] > SCORE, WILL, "[1-9][0-9]{2}"),
     }
 
 
@@ -190,7 +193,7 @@ def main():
             dest = EVIDENCE / args.TEST / "state.jsonl"
             private(dest, False)
             require(os.path.samestat(out, dest.stat()), "redirect only to state.jsonl in this run")
-    except (OSError, ValueError, Image.DecompressionBombError):
+    except (OSError, ValueError, SyntaxError, zlib.error, Image.DecompressionBombError):
         parser.error("check private frame, output and fields; for unreadable/conflicting templates use --manual")
     print(json.dumps(row, separators=(",", ":")))
 
