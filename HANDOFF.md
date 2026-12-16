@@ -1,9 +1,9 @@
-# Lead handoff · 16 Dec 2026, 09:00 UTC · day 2
+# Lead handoff · 16 Dec 2026, 09:11 UTC · day 2
 ## Current state (five lines)
 1. Master: zero game-verified features, zero calibration battles. Daily 0.6 `v2-day2` at 331ec90, file-installed privately; no launch. See PROGRESS.md first.
 2. Private standalone Belleau Waist and Bellicourt skirmishes built; Bourlon sparse terrain has W18+20 evidence, no working forest. None bound to campaign.
 3. `work/daily-c1rnxrc7/V2-daily-331ec90f99d5.zip` combines Belleau Waist and Bellicourt. `work/private/daily-gyab2vgm` uninitialized prefix; 31 files checked, not game proof. Old 0.5 included two stock proxies, not Waist.
-4. Architecture committed be429fc. Shared thermal policy 3531296. `tools/check` 59d6c1d merged 8e3289f; GitHub CI PR #1 merged 651f678; W33 #9 merged 93beec2. CI dependencies PR #7 merged a00cb3d.
+4. Architecture committed be429fc. Single 92°C limit #10 ee00733. `tools/check` 59d6c1d merged 8e3289f; GitHub CI PR #1 merged 651f678; W33 #9 merged 93beec2. CI dependencies PR #7 merged a00cb3d.
 5. W24 absorbed by lead per 16 Dec CONTINUE; default-off Lua core and observer merged #8 9cc46a8, not in day-two ZIP. No live game processes launched this shift; isolated display/input proof only (docs/tests/lead.md 06:50).
 
 ## Decisions
@@ -13,16 +13,14 @@
 - One tagged daily installable master ZIP from a single command, staged and launched by authorized operator. Done requires visible, independently checked game proof. Two to three real short battles before trusting simulation.
 - No new mechanics until W33 consolidation and one shared Lua core. Update old briefs to name shared modules. No tool forks. Max two packages per feature; worker reports ≤15 lines; commits every 60–90 min.
 
-## Worker queue (lead manages; Claude creates/removes worktrees and forwards messages)
-- W21 w/W21 f9f2857 returned **unchanged, unverified**. Three surveys never confirmed the territory overlay. No paint, no map candidate. Retain ordinary field, check native placement and M7 in play. No further editor attempt.
-- W21/22/23 closed without merging. Preserve notes; no further slot needed.
-- W22 w/W22 1333941 and W23 w/W23 fc56754 idle, acceptance notes only; no token or game. W22 removed standalone fork on request. Neither merged. Sessions ses_d826947afffePhGxFg3Az05cD2 and ses_d8268efdfffeQeOW3az9GLlZeF.
-- W33 closed. W34 contracts and W25 choices released; W26 next after contracts and independent private editor provisioning. Lead owns build/game CLI, checks, shared core and integration. Max three workers.
-- Use OpenChamber session.send with worker's absolute directory ../twwf-wt-Wnn, sessionId, returnResult:true. No Claude CLI. Do not poll. Ask Claude only for worktree operations, owner decisions or safety.
+## Worker queue · lead self-service, 16 Dec
+- Use `/home/tali/setup/twwf-start-worker.sh <id>` after checking the brief, then `/home/tali/setup/twwf-remove-worker.sh <id>` after merge. Max three busy workers; no Claude dispatch. Check ignored outputs and preserve private evidence before cleanup; never chmod shared hardlinks. Do not write through `work` symlinks. No worker game access.
+- W25 (`ses_d81e61fe3ffeyOVgjWqbRv5eev`) first Allied crisis slice and W34 (`ses_d81e67713ffePWAgyEu1Elbd7O`) contracts active. W34 notified of #10. W26 awaits contracts and independent private editor provisioning. No third worker needed now.
+- For follow-ups use OpenChamber session.send with worker's absolute directory ../twwf-wt-Wnn, sessionId, returnResult:true. Do not poll. Owner decisions and safety via wa.
+- W21, W22, W23, W33 worktrees removed. Preserved branches w/W21 f9f2857 (boundary unchanged; check placement/M7 in play), w/W22 1333941 and w/W23 fc56754 (acceptance notes), squashed/w/W33-4000674. See PROGRESS for private scratch. No more editor surveys for W21.
 
 ## Open risks
 - **16 Dec REAL GAME RULES**: AGENTS and OWNER-DECISIONS at 0a0e875 replace private-only. See docs/DAILY.md, not the older guide in the tagged ZIP. Only `../real-game-run --mod <tagged ZIP> [minutes]` may stage, start and remove. No personal profile or save access even through a guard in this session. Current guard copies and restores actual userdata; asked Claude via wa for disposable identity. HEAT 92 ONLY supersedes separate thermal thresholds. No private retries, desktop input or game start pending those safeguards. Steam offline, Cloud off, stop on auth failure, no workaround.
-- W33 contact: `ses_d822547f4ffeyrJ1jH2CWisrsD`, absolute directory `../twwf-wt-W33` resolved from checkout. PR #7 SHA sent; worker addressed decoupling of simulation and screen from field folders. All #9 findings resolved.
 - Cross-battle signals give counts, not coordinates/final owner. No campaign verification possible on skirmishes alone. Workshop refresh HTTP 429; previous public-page audit in docs/01-modding-map.md. Never subscribe or publish.
 
 ## Next actions in order

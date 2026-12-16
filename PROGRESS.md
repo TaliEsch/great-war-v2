@@ -23,7 +23,14 @@
 
 **Trial 22 Dec 2026 evening · freeze 29 Dec evening · integration, play tests, fixes and guide 30–31 Dec · final 1 Jan 2027.** Keep all eight and the maps in scope. Both handoffs exclude unverified features. A skirmish does not verify a campaign feature. No private-copy retries or direct owner access. Use only an operator permitted by the current binding instructions. At risk: precise physical damage replay, permanent point control and the cross-battle state bridge. No full railway simulator or per-unit XP system forecast.
 
+## 16 Dec 09:12 UTC · Belleau Waist · requested 20-minute play check — NOT RUN
+
+- Target: tagged `work/daily-c1rnxrc7/V2-daily-331ec90f99d5.zip`, enable V2, enter skirmish and capture the bonus objective changing in play. **Launch gate not met, not a gameplay failure.** No process started, no exit code, no screenshot, no desktop input. Objective unverified.
+- Exact stop: `real-game-run:21` invokes `editor-lock --game`, whose lines 10 and 12 run `twwf-userdata-guard.sh snapshot` and `restore` on personal save data. This session cannot touch those saves, even temporarily. The issue is access, not backup reliability. Independent evidence still needed: active V2, selected Waist, live battle and before/after objective counter from the same run.
+
 ## 16 Dec 09:10 UTC · thermal re-review and worker retirement
+
+- #10 approved, CI confirmed by `pr-merge`, squashed as `ee00733`. W34 notified. W25 approved for one synthetic 1916 dilemma with a later stockpile condition, not a choice-index inference. Belleau remains first live priority; requested isolated test identity or redacted play evidence. No game verification claimed.
 
 - #10 `e1d6934` vs `745de9d` (combined tree `832ec37`): reviewed both controls and contract. Gemini confirmed both low findings fixed; no debt. `tools/check`: 11 folders, 189→191 files, 140 Python, 15,469→15,485 lines, symilar 0→0, 12 Lua; 47→48 shared tests plus four smoke controls. Private comparison `work/recheck92.E0pDEU/{base,combined}`. No live run.
 - W21–23 unmerged and W33 squashed: removed four idle worktrees with the owner helper; retained tips and reports. Ignored private material moved before recursive chmod/removal (W21 includes shared hardlinks) to `work/retired-16dec/{W21-east_home,W22-waist_play,W33-offline}`. No W23 scratch. W25/W34 active.
