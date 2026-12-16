@@ -1,16 +1,16 @@
 #!/usr/bin/python3 -I
 """Foreground guard and shared, fail-closed desktop probes for sibling commands."""
+
 import os
 import re
 import subprocess
 import sys
 
-APP = b'steam_app_2109370'
-SHELL = ('gdbus', 'call', '--session', '--dest', 'org.gnome.Shell',
-         '--object-path', '/org/gnome/Shell', '--method')
-PROPERTIES = 'org.freedesktop.DBus.Properties.'
-OVERVIEW = ('org.gnome.Shell', 'OverviewActive')
-os.environ['DISPLAY'] = os.environ.get('DISPLAY') or ':0'
+APP = b"steam_app_2109370"
+SHELL = ("gdbus", "call", "--session", "--dest", "org.gnome.Shell", "--object-path", "/org/gnome/Shell", "--method")
+PROPERTIES = "org.freedesktop.DBus.Properties."
+OVERVIEW = ("org.gnome.Shell", "OverviewActive")
+os.environ["DISPLAY"] = os.environ.get("DISPLAY") or ":0"
 
 
 class Blocked(Exception):
@@ -19,60 +19,61 @@ class Blocked(Exception):
 
 def command(*args):
     try:
-        return subprocess.run(args, check=True, timeout=3, stdin=subprocess.DEVNULL,
-                              stdout=subprocess.PIPE, stderr=subprocess.DEVNULL).stdout
+        return subprocess.run(
+            args, check=True, timeout=3, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL
+        ).stdout
     except (OSError, subprocess.SubprocessError):
-        raise Blocked('desktop command failed') from None
+        raise Blocked("desktop command failed") from None
 
 
 def overview():
-    reply = command(*SHELL, PROPERTIES + 'Get', *OVERVIEW)
-    if reply not in (b'(<true>,)\n', b'(<false>,)\n'):
-        raise Blocked('unknown Activities state')
-    return reply == b'(<true>,)\n'
+    reply = command(*SHELL, PROPERTIES + "Get", *OVERVIEW)
+    if reply not in (b"(<true>,)\n", b"(<false>,)\n"):
+        raise Blocked("unknown Activities state")
+    return reply == b"(<true>,)\n"
 
 
 def active():
-    raw = command('xprop', '-root', '_NET_ACTIVE_WINDOW')
-    match = re.fullmatch(rb'_NET_ACTIVE_WINDOW\(WINDOW\): window id # (0x[0-9a-fA-F]{1,8})\n', raw)
+    raw = command("xprop", "-root", "_NET_ACTIVE_WINDOW")
+    match = re.fullmatch(rb"_NET_ACTIVE_WINDOW\(WINDOW\): window id # (0x[0-9a-fA-F]{1,8})\n", raw)
     if not match:
-        raise Blocked('unknown active window')
+        raise Blocked("unknown active window")
     return hex(int(match[1], 16))
 
 
 def require_game(window):
-    raw = command('xprop', '-id', window, 'WM_CLASS')
+    raw = command("xprop", "-id", window, "WM_CLASS")
     pair = re.fullmatch(rb'WM_CLASS\(STRING\) = "([^"\r\n]+)", "([^"\r\n]+)"\n', raw)
     if not pair or APP not in pair.groups():
-        raise Blocked('not the game window')
+        raise Blocked("not the game window")
 
 
 def foreground(expected=None):
     if overview():
-        raise Blocked('Activities overview open')
+        raise Blocked("Activities overview open")
     window = active()
-    if window == '0x0' or (expected is not None and window != expected):
-        raise Blocked('game not active')
+    if window == "0x0" or (expected is not None and window != expected):
+        raise Blocked("game not active")
     require_game(window)
     if overview() or active() != window:
-        raise Blocked('foreground changed')
+        raise Blocked("foreground changed")
     return window
 
 
 def send(*args):
     # Always use the current user's socket; no inherited override or fallback.
-    os.environ['YDOTOOL_SOCKET'] = f'/run/user/{os.getuid()}/.ydotool_socket'
+    os.environ["YDOTOOL_SOCKET"] = f"/run/user/{os.getuid()}/.ydotool_socket"
     try:
-        command('ydotool', *args)
+        command("ydotool", *args)
     except Blocked:
-        print('Input command failed; outcome unknown, stop and report', file=sys.stderr)
+        print("Input command failed; outcome unknown, stop and report", file=sys.stderr)
         sys.exit(3)
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     if len(sys.argv) != 1:
         sys.exit(2)
     try:
         foreground()
     except Blocked as error:
-        sys.exit(f'BLOCKED: {error}')
+        sys.exit(f"BLOCKED: {error}")
