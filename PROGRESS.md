@@ -2,7 +2,7 @@
 
 **2 standalone skirmish fields verified in-game: Belleau Waist (setup only) and Bellicourt (field, not Y crossing). 1 campaign logistics pilot verified: [one Supply order](docs/tests/preparation.md#p5--one-order-settled). None of the eight full systems verified.** Master 0.6 `v2-day2` [built](#16-dec-0757-utc--master-daily-06), tagged and played by Claude and P1. [Independent review](docs/tests/day2-results.md): A07–17 Belleau movement, captures and score; [P1 C05c–C10](docs/tests/day2-results.md#p1--1024-utc--field-pass-y-interrupted) Bellicourt arrival, west-bank order, Station and HQ lost before Y transit. Two completed skirmishes plus one partial, **0 matched calibration comparisons**. No balance claim. [Binding rules](docs/SANITY.md) · [campaign priorities](docs/designs/campaign-v2.md).
 
-**Current daily 0.8 `v2-day2.2`**: both skirmishes plus a larger Supply order. Built from master `3672629`; lead verified [P5](workers/P5.md) Loaded, Allied May 1916 Soldier and settlement. Owner reopened the separate tagged 0.7 depot test after P2. P3 and P4 never reached campaign; [P7](workers/P7.md) next.
+**Current daily 0.8 `v2-day2.2`**: both skirmishes plus a larger Supply order. Built from master `3672629`; lead verified [P5](workers/P5.md) Loaded, Allied May 1916 Soldier and settlement. Owner reopened the separate tagged 0.7 depot test after P2. P3 and P4 never reached campaign; [P7](workers/P7.md) dispatched after P2 cleanup.
 
 **Play-testing (owner, 16 Dec 10:15):** agents run the game themselves in play-test workers via `../real-game-run` (see AGENTS). Older entries about operators, isolation or profile access are superseded.
 
@@ -27,6 +27,11 @@
 | Champagne AI | Deferred | No active change | No | No |
 
 **Trial 22 Dec 2026 evening · freeze 29 Dec evening · integration, play tests, fixes and guide 30–31 Dec · final 1 Jan 2027.** Keep all eight and the maps in scope. Both handoffs exclude unverified features. A skirmish does not verify a campaign feature. Play-tests run in play-test workers via `../real-game-run` (AGENTS, owner 16 Dec). At risk: precise physical damage replay, permanent point control and the cross-battle state bridge. No full railway simulator or per-unit XP system forecast.
+
+## 16 Dec 14:42 UTC · receipt evidence and depot handoff
+
+- Confirmed P2 runner time limit and V2 removal. No Loaded status or evidence for a strategic effect. Dispatched fresh P7 at 14:39 after cleanup, tagged 0.7 only. No combined build or subsequent purchase authorized.
+- #31 report only. Inspected diff and original D01h; `fdb01a4` corrects the semicolon, sole low finding on `df3f1bc`. Lead `tools/check` on `dfa903b`, both proposed trees (`2fa4717`, `b30b718`), unchanged: 11 folders / 194 files, 140 Python / 16,149 lines, all three full duplicate reports zero, 18 Lua, 66 shared + 4 smoke and 4 offline replays (`work/p2-gate.tT0tk84t`). No code or shipping content changed.
 
 ## 16 Dec 14:38 UTC · owner restores the depot test
 
