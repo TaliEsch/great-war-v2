@@ -43,3 +43,8 @@ Campaign experience includes the battles it generates. Keep all eight mechanics 
 - Use `../real-game-run` (with `--mod`) plus `../game-shot`, `../game-click`, `../game-key`. Run each play-test in a play-test worker, not in the lead chat (owner, 16 Dec: "use a subagent each time to avoid blocking the main chat"). If Astra cannot do it, Claude can hand it to Gemini.
 - The separate launcher (`twwf-play`) is **parked** (owner, 16 Dec): real-game-run is the play-test tool; effort goes to the mod.
 - **Map scenery (trees, buildings, props) comes after the 22 Dec trial** (owner, 16 Dec). The trial maps may look bare; gameplay and campaign mechanics come first.
+
+## 16 Dec 2026 · owner reopens the 0.7 regional depot test (recorded by lead at owner's request)
+
+- Persistence remains the headline. After P2's persistence run, the **next play-test** is one fair campaign test of the original tagged 0.7 Supply Depot I experiment. P3 lost focus and P4 stalled on restart; neither reached campaign play or tested depot construction. This specific owner authorization supersedes the earlier cut after those two attempts. Do not restart P4. No general change to package limits.
+- The decision worth testing is **where to commit resources while the front can shift**. As in P5, observe one purchase: one region, visible debit, delay and result. No repeat purchases. The lead may retain the depot alongside Supply orders or replace them based on the evidence. This is not approval to ship an unverified feature.
