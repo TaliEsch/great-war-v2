@@ -6,30 +6,28 @@
 - `drive.validate(text, mode)` checks editor commands. Only the isolated driver executes them.
 - `thermal.sensor()` locates CPU Tctl. `read(path)` raises on refusal; `allowed(mC)` checks a sample in millidegrees.
 - `screen.py` measures masks and alignment; `python3 -B -m tools.twwf.screen --root DIR baseline/view candidate/view` compares the second view with the first.
+- `validation` provides `SEATS`, `require`, `number`, `integer`, `label`, `unique`, `one` and `text`; `tools.sim.data` re-exports them.
+- `variant.forecast(xml, visit, multiplier=None)` reads private XML by directory (`str` or `Path`); [CLI](../../docs/tests/selector.md) returns candidates, never proof.
 - `sim.probe(model, case, radius)` scores paired routes for a `Scenario`; the model supplies the solver.
-- `package.archive_check(files, out, basename, validate)` seals a private ZIP and returns a relative path and digest.
+- `package.archive_check(files, out, basename, validate)` seals a normal ZIP; `player_only` excludes TEST code on write and read.
+- `python3 -B -m tools.finish --TEST attacker --scale 1` uses `package.finish_archive` for separate V2_TEST with A/B state and A-only finish, no install.
 - `package.front_daily(rev,first,second,tile,description)` adds one battle-age scalar and two tactical bindings.
-  `verify_front(files,first,second,rev)` checks the registrations, exact probe blobs and preserved pair.
+  `package.front_stock(src)` checks the private baseline; `verify_front(files,first,second,rev)` checks registrations, probe blobs and pair.
 - `package.memory_observer(rev,tile,receipt=False)` uses a fixed file list; `verify_memory` checks the full campaign registrations.
   `python3 -B -m tools.observer --receipt` opts into one diagnostic dialog, never region writes.
 - `package.rebuild_fragment(rev)` returns offline XML roots by registration kind. Never installed.
-- `game.install(pin)` checks that ZIP and returns a new, uninitialized scratch prefix. See `tools/daily.py`.
-- `mapio.evidence(work, tag, step=None)` defaults to the height recipe; supply a registered
-  local step to check a layer run. `screen.stepped(before, after, stands, colors)` returns
-  solid and full masks from exact half-open strip unions, one calibrated RGB per stand.
-  `screen.strips(stands, inset=0)` yields named action strings from paired viewport
-  rectangles. Positive inset generates a single interior Brush target per stand.
+- `game.install(pin)` checks a daily ZIP and returns a new, uninitialized scratch prefix. See `tools/daily.py`.
+- `mapio.evidence(work, tag, step=None)` defaults to height; pass a registered local step for a layer run.
+- `screen.stepped(before, after, stands, colors)` returns solid and full masks from exact half-open strip unions, one calibrated RGB per stand.
+  `screen.strips(stands, inset=0)` names paired viewport actions; positive inset targets one interior Brush point per stand.
   Probe two sits below the overlap; author drags split button release into a bounded command.
 ## Invariants
 - One cutoff: refuse or stop at Tctl ≥92°C. Require a valid positive reading. No separate cooldown threshold.
 - Host admission, namespace watchdog, sparse evidence and legacy smoke guard share `thermal.py`.
 - Fail closed on lost sensors. An editor abort exits the driver; the namespace reaps its children.
-- Require a private physical work directory, slot and prefix lock, reviewed binaries, and read-only Data.
-- A field recipe is data, not an arbitrary script path. Keep handoffs immutable and use fresh run tags.
-- Only `author` can edit a sparse duplicate. `layer` names an earlier save with two digest
-  pins; reopen on a fresh copy read-only via both mount paths. Retry gates are not proof.
-  Author and pinned reopen evidence require the private run copy. Pinned sparse recipes
-  may reuse a same-field control via `steps` with identical digest (no alias chains).
+- Require a private physical work directory, slot and prefix lock, reviewed binaries, and read-only Data. A field recipe is data, not an arbitrary script path. Keep handoffs immutable and use fresh run tags.
+- Only `author` can edit a sparse duplicate. `layer` names an earlier save with two digest pins; reopen on a fresh copy read-only via both mount paths. Retry gates are not proof.
+  Author and pinned reopen require the private run copy. Sparse `steps` reuse requires same field and digest, no alias chains.
 - `Scenario` requires two ordered objective pairs. Route scores and masks are not game results.
 - Seal only reviewed members; never install over another tree. No Steam, personal profile or real-game operations.
 ## Side effects

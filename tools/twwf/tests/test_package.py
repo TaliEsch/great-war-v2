@@ -108,6 +108,53 @@ class FrontTest(unittest.TestCase):
                 package.verify_front(self.files | diff,*self.sources,'HEAD')
 
 
+class FinishTest(unittest.TestCase):
+    def test_test_only_exact_members_and_modes(self):
+        for winner in ('attacker','defender'):
+            for scale in (1,2):
+                files = package.finish_files('HEAD', winner=winner, scale=scale)
+                helper = package.LUA+'MapScripts/V2_TESTFinish.lua'
+                state = package.LUA+'MapScripts/V2_TESTState.lua'
+                self.assertEqual(set(files), {*package.FRONT_INPUTS, META, package.CONFIG, helper, state, 'TheGreatWar_Mod.jpg'})
+                self.assertEqual(files[state], Path(package.TEST_STATE).read_bytes())
+                self.assertEqual(files[helper], Path(package.TEST_SCRIPT).read_bytes())
+                self.assertEqual(ET.fromstring(files[META]).findtext('ModInfo/Name'), f'V2_TEST {winner} {scale}')
+                links = ET.fromstring(files[package.CONFIG]).find('ModConfig')
+                self.assertEqual([e.text for e in links.findall('*/Entry')],['V2_FrontAge.xml','V2_FrontLeaves.xml'])
+                for name in package.FRONT_INPUTS:
+                    expected = (Path('mod')/name).read_bytes()
+                    if name.endswith(('FrontA.lua','FrontB.lua')):
+                        expected += b"\nrequire('MapScripts.V2_TESTState')\n"
+                    if name.endswith('FrontA.lua'):
+                        expected += f"\nrequire('MapScripts.V2_TESTFinish')('{winner}',{scale})\n".encode()
+                    self.assertEqual(files[name],expected)
+                with self.assertRaisesRegex(ValueError,'TEST content'):
+                    package.manifest(files,'HEAD','docs/DAILY.md')
+        for winner,scale in [('wrong',1),('attacker',True),('defender',0),('attacker',3)]:
+            with self.assertRaises(ValueError):
+                package.finish_files('HEAD',winner=winner,scale=scale)
+
+    def test_no_leak_into_normal_builds(self):
+        for key,value in [('V2_TEST/file',b''), ('MapScripts/v2_testFINISH.Lua',b''),
+                          ('ordinary.lua',Path(package.TEST_STATE).read_bytes()),
+                          ('normal.xml','V2_TestFinish'.encode('utf-16')), ('ordinary.lua',b'PGServer.Kill_Object'),
+                          ('valid.lua',b'Force_Team_Win'), ('valid.lua',b'Force_Team_Loss'),
+                          ('valid.lua',b"require('KillHQ')"), ('valid.lua',b'Client_Set_Victory_Scale')]:
+            with self.subTest(key=key,value=value), self.assertRaisesRegex(ValueError,'TEST content'):
+                package.archive_check({key:value},None,'V2-daily.zip',self.fail)
+
+    def test_test_archive_not_installable_as_daily(self):
+        with tempfile.TemporaryDirectory(dir=package.ROOT) as tmp, patch.object(package,'WORK',Path(tmp).resolve()):
+            out = package.WORK/'build'
+            out.mkdir(parents=True)
+            seen = []
+            pin = package.finish_archive('HEAD',out,winner='attacker',scale=2,validate=seen.append)
+            self.assertEqual(seen,[out/'V2_TEST'])
+            self.assertTrue(pin[0].name.startswith('V2-TEST-attacker-2-'))
+            with self.assertRaises(ValueError):
+                package.original(pin)
+
+
 class ScratchArchive(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()

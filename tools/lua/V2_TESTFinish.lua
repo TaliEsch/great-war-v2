@@ -1,0 +1,50 @@
+-- Private TEST package only. This module never selects a map or plays a battle.
+local function sides()
+    -- Sandbox cloning drops false fields. A reload preserves true.
+    if not PG or PG.IsLoad or Get_Is_Campaign() ~= true or MapData.CurrentModeStringCheck ~= 'CAMPAIGN'
+        or Get_Is_Human_Attacker() ~= true or Get_Instance_Name():upper() ~= 'FAR_20X25_MAP_02_000_ALLIED_1916'
+        or PGServer.Get_Current_Defender_Strategic_Region() ~= 32
+        or PGServer.Get_Current_Front_Age() ~= 17 or PGServer.Get_Current_Front_Battle_Count() ~= 0 then
+        return
+    end
+    local a,b = MapData.SideAInfo, MapData.SideBInfo
+    if a.FactionRef == 'Faction1' and b.FactionRef == 'Faction2'
+        and a.PlayerRef and b.PlayerRef and a.PlayerRef ~= b.PlayerRef
+        and Is_Player_Human(a.PlayerRef) == true and Is_Player_Human(b.PlayerRef) == false
+        and ((a.TeamRef == 0 and b.TeamRef == 1) or (a.TeamRef == 1 and b.TeamRef == 0)) then
+        return a,b
+    end
+end
+
+local function request(winner,scale)
+    local a,b = sides()
+    if not a or type(Client_Set_Victory_Scale) ~= 'function' or type(Force_Team_Win) ~= 'function'
+        or type(Force_Team_Loss) ~= 'function' then return end
+    if winner == 'defender' then a,b = b,a end
+    Client_Set_Victory_Scale(a.PlayerRef,scale)
+    Client_Set_Victory_Scale(b.PlayerRef,-scale)
+    Force_Team_Win(a.TeamRef,scale)
+    Force_Team_Loss(b.TeamRef,-scale)
+end
+
+return function(winner,scale)
+    local stock = GamePhaseStarted_Handler
+    if type(stock) ~= 'function' or (winner ~= 'attacker' and winner ~= 'defender')
+        or (scale ~= 1 and scale ~= 2) then return end
+    local ready,spent = false,false
+    local function after(data,...)
+        if not spent and type(data) == 'table' then
+            if data.PhaseName == 'GAME_PHASE_TACTICAL_PRE_BATTLE' then
+                ready = true
+            elseif data.PhaseName == 'GAME_PHASE_TACTICAL_BATTLE' then
+                spent = true
+                -- No retries, including a missing API or a partial engine failure.
+                if ready then pcall(request,winner,scale) end
+            end
+        end
+        return ...
+    end
+    function GamePhaseStarted_Handler(data,...)
+        return after(data,stock(data,...))
+    end
+end

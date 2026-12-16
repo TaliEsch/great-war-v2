@@ -39,3 +39,18 @@ files['mod/Data/luaversions/current/lua/MapScripts/V2_Front.lua'] = {
         PGServer = {fields = {'Get_Current_Defender_Strategic_Region','Get_Current_Front_Battle_Count','Get_Current_Front_Age'}},
         Misc = {fields = {'ListBoxText_Set_Text','ListBoxText_Add_Text','ListBoxText_Set_Hidden'}}}
 }
+-- The private TEST-only entry is not a mod source. No gameplay privilege in mod/.
+files['tools/lua/V2_TESTFinish.lua'] = {
+    globals = {'GamePhaseStarted_Handler'},
+    read_globals = {'PG','MapData','Get_Is_Campaign','Get_Is_Human_Attacker','Get_Instance_Name',
+        'Is_Player_Human','Client_Set_Victory_Scale','Force_Team_Win','Force_Team_Loss',
+        PGServer = {fields = {'Get_Current_Defender_Strategic_Region','Get_Current_Front_Age',
+                              'Get_Current_Front_Battle_Count'}}}
+}
+-- Isolate read-only TEST state getters from the shipping and result-request sandboxes.
+files['tools/lua/V2_TESTState.lua'] = {
+    globals = {'SetObjectiveText'},
+    read_globals = {'MapData', PGGame = {fields = {'Get_Campaign_Game_Round','Get_Campaign_Date_Year',
+        'Get_Campaign_Date_Month','Get_Player_Supply'}},
+        Misc = {fields = {'ListBoxText_Set_Text','ListBoxText_Add_Text'}}}
+}

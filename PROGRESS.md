@@ -8,6 +8,7 @@
 
 - **1 · [Deep Front](OWNER-DECISIONS.md#evening-16-dec-2026--deep-front-sliding-battlefield) — flagship persistence.** First gate: one map, two variants, same campaign edge twice; vary selection via prior battle count only. No large map work, outcome logic or defender bonus before proof. If blocked, document the exact limit and native alternative, park the full goal under the [conditional standing approval](OWNER-DECISIONS.md#evening-16-dec-2026--deep-front-sliding-battlefield). No DLL work now. Original clock: `1923be2`, 16 Dec 08:12; reach a real mechanic test by 18 Dec 08:12 at latest. [P10](docs/tests/deep-front.md#p10--daily-09) exercised A, not the return: no June after focus loss. [P11](workers/P11.md) stopped on [confirmed Activities overview](docs/tests/startup.md#p11--activities-overview-confirmed), zero inputs. No retry of the ordinary procedure. Next method: a private [TEST return](docs/tests/fast-return.md) with a forecast and a scripted first finish, only after the capture/foreground issue is resolved. Do not repeat the [retired receipt method](#16-dec-1654-utc--deep-front-replaces-the-receipt-path).
 - **2 · [Better AI research](docs/research/ai-study.md)** (16 Dec 18:15 UTC after cutting the unlock fee). One dedicated researcher; no AI implementation or difficulty change. First requirement: evidence for a testable, legal decision at equal resources.
+- **Revisit the next three during Better AI** when AI purchase thresholds can match. Earlier cuts describe those methods only.
 - **Cut · [Technology prepayment](docs/research/unlock-payment.md).** No supported shared pre-commit check and atomic RP + national Supply payment for both buyers. A completion event cannot refuse a purchase. Keep stock unlocks.
 - **Cut · [XML-only lab scaling](docs/research/scale-parity.md)**: the AI's literal `< 5` RP stop cannot scale via XML. At ×4, 2 becomes 8, admitting a later purchase that was previously skipped. Keep stock RP. No verification credit.
 - **Cut · Frontline upkeep.** [Frontline upkeep cut](docs/designs/upkeep.md): no shared pre-attack quote or confirmed once-only national debit that protects both sides’ last 100 Supply.
@@ -56,6 +57,27 @@
 4. **Fair difficulty (queued after decision tests).** Map menu labels to actual campaign and tactical settings. Remove combat-stat advantages, then compare acceptable challenge levers one at a time with the measured AI held fixed. Recheck both sides, attack affordability and research pace. Do not mask weak decisions with richer settings.
 
 **Throughout:** tag, stage and launch the integrated daily. On 22 Dec give the owner a verified-only progress build unless cancelled, with unverified work listed separately. After feedback, correct failures before broadening scope. A new test or a cut is not ledger growth; record a missed checkpoint rather than relabel work.
+
+## 16 Dec 20:02 UTC · reviewed follow-ups
+
+- `tools/check` vs `2f9bfdc` (13 folders/203 files, 144 Python/16,887 lines, 22 Lua, 79 shared + 4 smoke), `work/return-gate.{oOXkqyiG,Gmytdmef,dJ0q5pDK}`: #53 `c098df2` +1 file; #48 `2899ea2` +2 files/+10 Python lines/+1 Lua; #47 `e6b5e37` +7 files/+1 Python/+338 lines/+15 tests; #58 `92eee84` +2 files; #52 `e0bebce` +2 files/+2 Python/+401 lines/+11 tests; #61 `f74e955` unchanged. All full duplicate reports zero. #50 expanded ledger CI scope was lead-approved. #61 covers the template and instructions; external helpers tested separately on a fake remote and all 14 open descriptions updated in place.
+
+## 16 Dec 19:52 UTC · quality rollout first
+
+- Lead reviewed tool boundaries and ran `tools/check` on `447f458` vs #53 `3dd081c`, #54 `703dc4b`, #56 `24e24be`, #57 `92c582e`, #58 `28de6c7`: 13 folders, 203→204/206/208/208/205 files, 144 Python / 16,887 lines except #54 +16 lines and #57 +1 file/+149 lines. 22 Lua, 79 shared (+1 #54), four smoke, zero duplicates across full reports (`work/return-gate.{vBhcFCWw,kZQpxP4u,UMl52PRw}`). Strict rehearsal `7219f72` formatted 191 files once; existing gate still green, strict diagnostics to W53. Not live yet.
+- Same `kZQpxP4u` comparison: #48 `08e6dfa`, #50 `197ae04`, #55 `63a7b82`, #51 `3af36ba`, #46 `af68315`: 13 folders, 205 files; Python files/lines 144/16,897, 146/17,279, 146/17,166, 145/17,217, 145/17,172; 22 Lua (23 #48), 79/89/85/93/93 shared, four smoke, full duplicates zero. No live runner replacement. #49 merged `447f458`; no new promotion.
+
+## 16 Dec 19:27 UTC · independent evaluation and TEST tooling
+
+- Lead reviewed #47 `fb04be6` (offline focus guards), #48 `1d720c9` (TEST only), #49 `710df52` (calibration/criteria). `tools/check` master `236515a` vs `ea4e4b2`, `98920a7`, `07d3358` (`work/return-gate.{9ffyyx7j,tk3hO6Dl}`): 12 folders, 202→209/204/202 files, Python 144/16,887→145/17,166, 144/16,897, unchanged; 22→22/23/22 Lua, 79→89/79/79 shared plus four smoke; all full duplicate reports zero. No live deployment or promotion.
+
+## 16 Dec 19:16 UTC · closeout and integration
+
+- P11 runner reports removal 19:14:55; no play. #45 `842e3ed` report only, `tools/check` `a2dbacf` vs `2f4e009` unchanged (`work/return-gate.2Cv4v8gC`). #44 merged `a2dbacf`; #43 `0f74c9a` proposed `ded686f` resolves contract overlap and supplies `package.front_stock`: 12 folders, 199→202 files, 143→144 Python / 16,737→16,887 lines, 21→22 Lua, 76→79 shared + four smoke, full duplicate reports zero (`work/return-gate.1njV4h1H`).
+
+## 16 Dec 19:13 UTC · return tooling
+
+- Lead diff and `tools/check` (`work/return-gate.JEQ7cfQV`): `8e20782` → #44 `3125bf4` proposed `5599266`, #43 `c1c3080` proposed `9793401`: 12 folders, 196→199 files each, Python 140/16,199 → 143/16,737 and 141/16,349 respectively, Lua 21→21/22, shared tests 67→76/70, four smoke, zero duplicates throughout. Shared validators replace legacy imports; #44's forward `package.front_stock` reference is confirmed at #43 `c1c3080`, recheck after integration. No game credit.
 
 ## 16 Dec 19:05 UTC · faster return preparation
 
@@ -517,6 +539,8 @@ Gemini APPROVE e072360 confirms archive guards and tests fixed; legacy import mi
 Claude confirmed the owner merged #3 fba608b via GitHub after approval and CI. **Do not merge the superseded revert #6**; requested closure. #2 e072360 approved, but `pr-merge` refused the missing GitHub check. Synced master into the PR branch and requested fresh review for 2cc8fac, same proposed tree as the 07:52 comparison except four ledger lines. No tag, launch or game proof.
 
 ## Known debt
+
+- #53: add the offline installer refusal regression in the gate integration branch, outside the installer worker’s scope; no live installs.
 
 - PR #2 low: legacy cross-stage imports resolved in #9. Remaining W2 parser/topology and safe directory opener are shared dependencies, not copies.
 
