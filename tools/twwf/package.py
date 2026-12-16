@@ -395,7 +395,7 @@ def front_daily(rev, first, second, tile, description):
     return files
 
 
-def _front_controls(files, *, fields):
+def _front_controls(files, *, fields, multiplier=40):
     """Match both complete registrations, the multiplier and exact per-leaf script paths."""
     expected = (
         "<ModConfigs><ModConfig><AdditionalGameConstantsXMLFiles><Entry>V2_FrontAge.xml</Entry>"
@@ -405,7 +405,7 @@ def _front_controls(files, *, fields):
     if not fields:
         expected = expected.replace("<Entry>V2_Fields.xml</Entry>", "")
     change = (
-        "<GameConstants><GameConstantsClass><BattleAgeBattleCountMultiplier>40</BattleAgeBattleCountMultiplier>"
+        f"<GameConstants><GameConstantsClass><BattleAgeBattleCountMultiplier>{multiplier}</BattleAgeBattleCountMultiplier>"
         "</GameConstantsClass></GameConstants>"
     )
     leaves = ET.Element("Instances")
@@ -621,7 +621,10 @@ TEST_ROOT = "V2_TEST"
 
 def finish_files(rev, *, winner, scale):
     """Compose the entire private TEST payload from pinned blobs, never from a daily ZIP."""
-    require(winner in ("attacker", "defender") and type(scale) is int and scale in (1, 2))
+    clock = winner == "clock"
+    require(
+        type(scale) is int and (scale in (11, 40) if clock else winner in ("attacker", "defender") and scale in (1, 2))
+    )
     src = snapshot(rev, ["mod/" + key for key in (*FRONT_INPUTS, META)] + [TEST_SCRIPT, TEST_STATE])
     helper = src.pop(TEST_SCRIPT)
     state = src.pop(TEST_STATE)
@@ -631,6 +634,12 @@ def finish_files(rev, *, winner, scale):
     _register_front(links)
     files[CONFIG] = xml_bytes(links)
     _front_controls(files, fields=False)
+    if clock:
+        # Change just the stock scalar; both kits run exactly the same tactical script.
+        age = ET.fromstring(files[FRONT_AGE])
+        age.find("GameConstantsClass/BattleAgeBattleCountMultiplier").text = str(scale)
+        files[FRONT_AGE] = xml_bytes(age)
+        _front_controls(files, fields=False, multiplier=scale)
     files[LUA + "MapScripts/V2_TESTState.lua"] = state
     for leaf in "AB":
         files[LUA + f"MapScripts/V2_Front{leaf}.lua"] += b"\nrequire('MapScripts.V2_TESTState')\n"
@@ -643,13 +652,15 @@ def finish_files(rev, *, winner, scale):
         "Name": f"V2_TEST {winner} {scale}",
         "VersionLow": "1",
         "ModTypeText": GENERAL,
-        "Description": "TEST ONLY. Forces first Thionville result. Not for normal play.",
+        "Description": "TEST ONLY. May Thionville: 45 seconds, stock scoring."
+        if clock
+        else "TEST ONLY. Requests first Thionville result. Not for normal play.",
     }.items():
         meta.find("ModInfo/" + tag).text = value
     files[META] = xml_bytes(meta)
     image, _, caption = manager_frame()
     caption(80, 330, 92, "TEST ONLY", "#e9bc75")
-    caption(80, 470, 56, f"{winner.upper()} WIN   /   SCALE {scale}")
+    caption(80, 470, 56, f"45 SEC   /   AGE x{scale}" if clock else f"{winner.upper()} WIN   /   SCALE {scale}")
     caption(80, 665, 36, "THIONVILLE    /    FIRST BATTLE ONLY")
     files["TheGreatWar_Mod.jpg"] = manager_jpeg(image)
     return files

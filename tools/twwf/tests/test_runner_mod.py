@@ -148,6 +148,16 @@ main(sys.argv[2:])"""
             self.invoke("remove")
             self.restored(inode)
 
+    def test_clock_archives(self):
+        for multiplier in (11, 40):
+            files = package.finish_files("HEAD", winner="clock", scale=multiplier)
+            tree = payload("V2_TEST") | {"V2_TEST/" + name: body for name, body in files.items()}
+            title = f"TEST-clock-{multiplier}"
+            self.invoke("install", self.seal(tree, title))
+            self.invoke("remove")
+            changed = tree | {"V2_TEST/" + package.FRONT_AGE: b"<GameConstants/>"}
+            self.invoke("install", self.seal(changed, title), status=1)
+
     def test_explicit_guard_and_physical_paths(self):
         alias = self.home / "alias"
         alias.symlink_to(self.mods)

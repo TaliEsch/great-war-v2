@@ -1,7 +1,7 @@
 -- Offline negative controls. The tactical VM must not fabricate strategic fields.
 local host_fixture, confirm = dofile('tools/lua/harness.lua')
 local load = host_fixture()
-local text, calls, added = nil, 0, 0
+local text, calls, writes = nil, 0, 0
 local env = setmetatable({}, { __index = getfenv(0) })
 env.MapData = {
     CurrentModeStringCheck = 'SKIRMISH',
@@ -15,18 +15,19 @@ local function stock(n)
     return n, nil, 4
 end
 env.SetObjectiveText = stock
+env.Phase01_ObjectiveObjects = { MainObjective = { Obj = 'designerTextListBoxrow3' } }
 env.Misc = {
-    ListBoxText_Add_Text = function(_, line)
-        added = added + 1
-        text = line
-        return 6
-    end,
     ListBoxText_Set_Text = function(_, row, line)
-        confirm(row == 6)
+        confirm(row == 'designerTextListBoxrow3')
+        writes = writes + 1
         text = line
     end,
 }
-load('tools/lua/V2_TESTState.lua', env)
+local function install()
+    env.SetObjectiveText = stock
+    load('tools/lua/V2_TESTState.lua', env)
+end
+install()
 local function refresh()
     local n = calls + 1
     local x, y, z = env.SetObjectiveText(n)
@@ -37,6 +38,8 @@ confirm(not text)
 env.MapData.CurrentModeStringCheck = 'CAMPAIGN'
 refresh()
 confirm(text == 'V2_TEST T? Y? M? local A/B ?/?')
+refresh()
+confirm(writes == 1, 'do not overwrite live timer')
 ---@type integer, integer|string, number, integer?
 local turn, year, month, supply = 18, 1916, 0, 0
 env.PGGame = {
@@ -59,18 +62,27 @@ env.PGGame = {
         return supply
     end,
 }
+install()
 refresh()
 confirm(text == 'V2_TEST T18 Y1916 M0 local A/B 0/991')
+install()
 turn, year, month, supply = -1, '1916', 5.5, nil
 refresh()
-confirm(text == 'V2_TEST T? Y? M? local A/B ?/?' and added == 1)
+confirm(text == 'V2_TEST T? Y? M? local A/B ?/?' and writes == 3)
+install()
 turn, year, month, supply = 10000, 1913, 13, 1000000
 env.MapData.SideBInfo = nil
 refresh()
 confirm(text == 'V2_TEST T? Y? M? local A/B ?/?', 'out-of-range snapshot')
+install()
 supply = 999999
 refresh()
 confirm(text == 'V2_TEST T? Y? M? local A/B 999999/?', 'missing side was not unknown')
+env.Phase01_ObjectiveObjects.MainObjective.Obj = 1
+install()
+refresh()
+confirm(writes == 5, 'do not overwrite DF')
+env.Phase01_ObjectiveObjects.MainObjective.Obj = 'designerTextListBoxrow3'
 local wrapped = env.SetObjectiveText
 for _, raises in ipairs({ false, true }) do
     local tries = 0
@@ -82,7 +94,7 @@ for _, raises in ipairs({ false, true }) do
         end
         return nil
     end
-    env.Misc.ListBoxText_Add_Text = unavailable
+    env.Misc.ListBoxText_Set_Text = unavailable
     load('tools/lua/V2_TESTState.lua', env)
     refresh()
     refresh()

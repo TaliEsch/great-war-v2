@@ -36,17 +36,16 @@ end
 
 local stock = SetObjectiveText
 if type(stock) == 'function' then
-    local row, attempted
+    local attempted = false
     local function show()
         if MapData.CurrentModeStringCheck ~= 'CAMPAIGN' then
             return
         end
-        local text = snapshot()
-        if row then
-            Misc.ListBoxText_Set_Text('designerTextListBox', row, text, false)
-        elseif not attempted then
+        -- P12 missed row five. Borrow the stock timer handle until the live timer redraws it.
+        local row = Phase01_ObjectiveObjects.MainObjective.Obj
+        if not attempted and type(row) == 'string' and row:match('^designerTextListBoxrow%d+$') then
             attempted = true
-            row = Misc.ListBoxText_Add_Text('designerTextListBox', text, false)
+            Misc.ListBoxText_Set_Text('designerTextListBox', row, snapshot(), false)
         end
     end
     local function after(...)

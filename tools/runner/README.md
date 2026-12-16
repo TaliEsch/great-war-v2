@@ -22,7 +22,7 @@
 - `real-game-mod install ZIP|remove`: runner only, under the game lock with `TWWF_GUARDED_RUN=1`. No direct writes to game paths.
   Use physical absolute paths for ZIP, `RGM_MODS` and `RGM_STATE` (persistent journal outside Mods). Reserve `.stage` and `.prior` journal siblings.
   Mods and journal must share a filesystem with existing parents owned and writable only by the runner user.
-- Only exact two-field daily (`V2`) or TEST (`V2_TEST`, state on both leaves, finish only on A) layouts. Verify revision, manifest and readback.
+- Only exact two-field daily (`V2`) or TEST (`V2_TEST`, state on both leaves, finish or clock only on A; clock tag must match XML, no fixtures) layouts. Verify revision, manifest and readback.
 - Runner must match logged SHA-256 to the approved pin before launch. Run `remove` on recovery and teardown to restore prior mods; stop on error.
 - Diagnostics never authorize input. Inspect a fresh shot before each individual action.
 - Shared guard requires closed Activities and a stable active XID with an exact game WM_CLASS field. Recheck the same XID after motion. These samples are not atomic.

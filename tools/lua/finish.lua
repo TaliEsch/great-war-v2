@@ -80,6 +80,9 @@ local function trial(winner, scale, variant, swap)
             return variant == 'june' and 18 or 17
         end,
     }
+    local original = variant == 'custom' and 900 or 1800
+    local timer = { main_timer_count = original }
+    env.Phase01_ObjectiveObjects = { MainObjective = timer }
     local function exercise_phases()
         if variant == 'team' then
             env.MapData.SideBInfo.TeamRef = a
@@ -96,12 +99,20 @@ local function trial(winner, scale, variant, swap)
             fire('PRE_BATTLE')
         end
         confirm(#log == 0)
+        local shortened = winner == 'clock' and not variant
+        confirm(timer.main_timer_count == (shortened and 45 or original), 'unexpected pre-battle timer')
+        timer.main_timer_count = original
         fire('BATTLE')
         fire('PRE_BATTLE')
         fire('BATTLE')
     end
     exercise_phases()
     local function check_result()
+        confirm(timer.main_timer_count == original, 'duplicate or late phase changed clock')
+        if winner == 'clock' then
+            confirm(#log == 0, 'clock must never request victory')
+            return
+        end
         if variant == 'fault' then
             confirm(#log == 1)
             return
@@ -141,6 +152,9 @@ else
             trial(winner, scale, nil, true)
         end
     end
+    trial('clock', 11)
+    trial('clock', 40, nil, true)
+    trial('clock', 1, 'tier')
     trial('other', 1, 'winner')
     trial('attacker', 3, 'tier')
 end
@@ -161,6 +175,14 @@ for _, fault in ipairs({
     'early',
     'fault',
 }) do
-    trial(selected or 'attacker', tier or 1, fault)
+    if selected ~= 'clock' then
+        trial(selected or 'attacker', tier or 1, fault)
+    end
+    if (not selected or selected == 'clock') and fault ~= 'missing' and fault ~= 'fault' then
+        trial('clock', tier or 40, fault)
+    end
+end
+if not selected or selected == 'clock' then
+    trial('clock', tier or 40, 'custom')
 end
 print('TEST only: private finish requests, stock forwarding, refusals and one attempt (offline)')
