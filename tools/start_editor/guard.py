@@ -21,13 +21,13 @@ def safe(path, limit):
 
 
 def restrict():
-    cpus = {0, 1, 8, 9}
+    cpus = {0, 1}
     topology = Path('/sys/devices/system/cpu')
     cores = {(topology/f'cpu{i}/topology/thread_siblings_list').read_text().strip() for i in cpus}
     if cores != {'0,8', '1,9'}:
         raise RuntimeError('unexpected CPU topology')
     os.sched_setaffinity(0, cpus)
-    if os.nice(10) < 10 or not os.sched_getaffinity(0) <= cpus:
+    if os.nice(15) < 10 or not os.sched_getaffinity(0) <= cpus:
         raise RuntimeError('need two cores at low priority')
 
 

@@ -1,0 +1,24 @@
+tall
+wait 13
+click 22 37
+wait 1
+click 83 83
+wait 2
+expect open Open
+type V2_BELLICOURT_00.ted
+key Return
+wait 13
+expect terrain V2_BELLICOURT_00.ted - <no server object file>
+click 22 37
+wait 1
+click 111 156
+wait 2
+expect first Open
+type V2_BELLICOURT_00_SHARED.sob
+key Return
+wait 24
+expect control V2_BELLICOURT_00.ted - V2_BELLICOURT_00_SHARED.sob
+click 1374 62
+wait 43
+snap regions
+end

@@ -1,4 +1,4 @@
 tall
-wait 23
+wait 30
 expect ready Build: 0.204.822194
 end

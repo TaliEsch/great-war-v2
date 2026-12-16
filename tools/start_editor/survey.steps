@@ -30,24 +30,4 @@ wait 1
 wheel 60 5
 wait 10
 snap grid
-click 22 37
-wait 1
-click 111 245
-wait 3
-snap clear
-key Return
-wait 6
-expect empty V2_BELLICOURT_00.ted - <no server object file>
-click 22 37
-wait 1
-click 111 156
-wait 2
-expect object Open
-type V2_BELLICOURT_00_SHARED.sob
-key Return
-wait 12
-expect shared V2_BELLICOURT_00.ted - V2_BELLICOURT_00_SHARED.sob
-click 1374 62
-wait 51
-snap regions
 end

@@ -36,15 +36,6 @@ def snap(name):
         sp.run(['xwininfo', '-root', '-tree'], stdout=out, check=True)
 
 
-with (folder/(name+'.txt')).open('w') as out:
-        sp.run(['xwininfo', '-root', '-tree'], stdout=out, check=True)
-
-
-def box(a):
-    do('mousemove', *a[:2], 'sleep', '.8', 'keydown', 'Control_L', 'sleep', '.6',
-       'mousedown', '1', 'sleep', '.75', 'mousemove', *a[2:], 'sleep', '.95',
-       'mouseup', '1', 'sleep', '.6', 'keyup', 'Control_L')
-
 
 with (folder/'steps').open() as f:
     while True:

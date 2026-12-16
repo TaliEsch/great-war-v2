@@ -86,13 +86,14 @@ def main(tag, recipe):
     sp.run(['git', 'check-ignore', '-q', 'work/probe'], check=True)
     recipe = Path(recipe).resolve()
     check(recipe.parent == root/'tools/start_editor' and recipe.name in
-          ('init.steps', 'survey.steps', 'probe.steps', 'cp.steps', 'ally.steps',
+          ('init.steps', 'shared.steps', 'survey.steps', 'probe.steps', 'cp.steps', 'ally.steps',
            'checkcp.steps', 'checkally.steps'), 'unknown editor recipe')
     check(re.fullmatch('[a-zA-Z0-9_-]+', tag), 'bad run name')
     run = work / 'runs' / tag
     check(run.resolve() == run and not run.exists(), 'need fresh run directory')
     run.mkdir(mode=0o700, parents=True)
     (run/'steps').write_text(recipe.read_text())
+    (run/'final').mkdir()
     args = ['bwrap', '--unshare-all', '--unshare-user', '--disable-userns', '--die-with-parent', '--new-session', '--clearenv',
             '--proc', '/proc', '--dev', '/dev', '--tmpfs', '/tmp', '--tmpfs', '/run', '--dir', '/run/xdg', '--dir', '/steam']
     for d in ['bin', 'lib', 'lib64', 'sbin']:
@@ -121,7 +122,7 @@ def main(tag, recipe):
     env = dict(PATH='/usr/bin:/bin', HOME='/home', USER='tali', LANG='C.UTF-8', DISPLAY=':93',
                XDG_RUNTIME_DIR='/run/xdg', STEAM_COMPAT_DATA_PATH='/prefix', STEAM_COMPAT_CLIENT_INSTALL_PATH='/steam',
                STEAM_COMPAT_INSTALL_PATH='/game', VK_DRIVER_FILES='/usr/share/vulkan/icd.d/lvp_icd.json',
-               __EGL_VENDOR_LIBRARY_FILENAMES='/usr/share/glvnd/egl_vendor.d/50_mesa.json', LIBGL_ALWAYS_SOFTWARE='1', LP_NUM_THREADS='2', DXVK_FRAME_RATE='12', PROTON_USE_WINED3D='1', PROTON_USE_XALIA='0', DXVK_LOG_LEVEL='info', DXVK_LOG_PATH='Z:\\evidence', WINEDEBUG='-all,err+all')
+               __EGL_VENDOR_LIBRARY_FILENAMES='/usr/share/glvnd/egl_vendor.d/50_mesa.json', LIBGL_ALWAYS_SOFTWARE='1', LP_NUM_THREADS='2', GALLIUM_THREAD='0', DXVK_FRAME_RATE='5', PROTON_USE_WINED3D='1', PROTON_USE_XALIA='0', DXVK_LOG_LEVEL='info', DXVK_LOG_PATH='Z:\\evidence', WINEDEBUG='-all,err+all')
     for key, val in env.items():
         args.extend(['--setenv', key, val])
     args.extend(['--chdir', '/game', '/usr/bin/python3', '-I', '/drive.py'])
