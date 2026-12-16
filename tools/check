@@ -23,6 +23,7 @@ if [[ ! -d work || ! -O work || $(stat -c %a work) != 700 ]]; then
 fi
 out=$(mktemp -d "$PWD/work/check-report.XXXXXXXX")
 export XDG_CACHE_HOME="$out/cache"
+export HYPOTHESIS_STORAGE_DIRECTORY="$out/hypothesis"
 if [[ -n $(git ls-files -u) ]]; then echo 'Unresolved merge' >&2; exit 2; fi
 # Use git paths only: no proprietary work, hidden clones, ignored artifacts or venvs.
 git diff --quiet --diff-filter=D -- tools maps mod || { echo 'Stage deleted inputs before checking.' >&2; exit 2; }

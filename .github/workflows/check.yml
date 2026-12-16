@@ -19,7 +19,7 @@ jobs:
           sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq lua5.1 lua-check lua-argparse lua-filesystem >/dev/null
           v="$RUNNER_TEMP/checks"
           python3 -m venv "$v"
-          "$v/bin/pip" install -q pylint==4.0.5 numpy==2.3.5 Pillow==12.1.1
+          "$v/bin/pip" install -q pylint==4.0.5 numpy==2.3.5 Pillow==12.1.1 hypothesis==6.151.9
           echo "$v/bin" >> "$GITHUB_PATH"
           mkdir -p "$v/usr/bin" "$v/usr/share/lua" "$v/usr/lib/x86_64-linux-gnu/lua"
           ln -s /usr/bin/lua5.1 "$v/usr/bin/lua5.1"
