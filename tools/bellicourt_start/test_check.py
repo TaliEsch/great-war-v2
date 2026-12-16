@@ -12,6 +12,10 @@ from tools.twwf.tests import registered
 from . import check as c
 
 CP, ALLY = c.SEATS
+GAME = Path(os.environ.get("TWWF_SKIRMISH_SAMPLE", c.PRIVATE))
+private_sample = unittest.skipUnless(
+    "TWWF_SKIRMISH_SAMPLE" in os.environ or GAME.is_dir(), "private historical samples not installed"
+)
 
 
 def put(parent, key, value):
@@ -131,8 +135,9 @@ class Starts(unittest.TestCase):
         with self.assertRaises(ValueError):
             c.ground(ET.tostring(ctrl))
 
+    @private_sample
     def test_historical_states(self):
-        xml = c.read(c.PRIVATE / "ModTools/src/xml/Instances.xml")
+        xml = c.read(GAME / "ModTools/src/xml/Instances.xml")
         self.assertEqual(c.stage.digest(xml), "78a3b6f3da2a713d2c16c84a1c3b047e3f4f25a1b753c6c67f4250b3bd73aa57")
         root = ET.fromstring(xml)
         proposal = c.settings(c.read(c.HERE / "states.xml"))
@@ -195,9 +200,10 @@ class Starts(unittest.TestCase):
             with self.assertRaises(ValueError):
                 c.stage.snapshot(folder)
 
+    @private_sample
     def test_editor_signatures(self):
         # Private, read-only evidence; never materialize a reduced list.
-        ref = c.PRIVATE / "SampleMods/HistoricVimyRidge/Data/Art/Maps/ServerObjects"
+        ref = GAME / "SampleMods/HistoricVimyRidge/Data/Art/Maps/ServerObjects"
         for side, sha in [
             ("CP", "053573bb6baa4076a9b5ac72e61f4f932ca00c52e1e7491cfee787b001fad80e"),
             ("ALLY", "c23946599dd0fa63ddaa50f41d2ed069a4f794b4ba26fbdc29174a82e361cb08"),

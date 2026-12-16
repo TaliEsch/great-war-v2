@@ -22,7 +22,7 @@
 - `test_quality.py` uses mock formatters in a temporary Git repo and checks installer guard failures without downloads and read-only lint scope.
 - `test_ledger` uses disposable Git repositories, synthetic notes, UTC edges and PR identities to check independent clocks, drift, proof, role changes and the exact historical exception.
 - Only an independent evaluator grades gameplay, never the lead or tests.
-- Shared fixtures use synthetic inputs, mocks and tracked sources. Legacy field, editor, simulator and map suites run separately. Only local checks compare the private placement radius and skirmish example; no live game, editor, desktop or personal files.
+- Shared fixtures use synthetic inputs, mocks and tracked sources. Legacy field, editor, simulator and map suites run separately. Only local checks compare the private placement radius, skirmish and historical examples; no live game, editor, desktop or personal files.
 - A recorded refusal is not a launch. Count samples at both admission checks and exercise the independent running watchdog.
 - Exercise 91,999 and 92,000 millidegrees explicitly, not values derived from the implementation.
 - Check lost and malformed inputs before child creation as well as during a run. No unconditional test skips.

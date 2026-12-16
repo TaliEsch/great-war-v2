@@ -95,14 +95,12 @@ if [[ ${GITHUB_ACTIONS:-} != true ]]; then
 import sys
 from pathlib import Path
 from tools.fields import deploy
-from tools.maps import fort_grid
-deploy.SRC = fort_grid.SRC = Path(sys.argv[1])
-if deploy.reference() != 960:
+if deploy.reference(Path(sys.argv[1])) != 960:
     raise SystemExit("Private placement radius differs from the portable fixtures")
 PYTHON
 fi
 suites=(tools/{bourlon2,editor,fields,sim/tests,woodland,woodland/editor}/test_*.py)
-suites+=(tools.bellicourt.test_stage tools.bellicourt_start.test_check.Starts.{test_roles,test_ctrl_ground,test_joins,test_quarantine})
+suites+=(tools.bellicourt.test_stage tools.bellicourt_start.test_check)
 "$v/bin/python3" -B -m unittest "${suites[@]}"
 # Legacy map modules use sibling imports, so discovery must start in this directory.
 "$v/bin/python3" -B -m unittest discover -s tools/maps

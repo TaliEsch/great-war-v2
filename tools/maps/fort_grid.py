@@ -27,8 +27,8 @@ V, T = (-3360, 2520), (3360, -2520)
 R, F = (3360, 2320), (6800, -1600)
 
 
-def dimensions():
-    root = SRC / "xml"
+def dimensions(src=SRC):
+    root = src / "xml"
     cells = ET.parse(root / "GameConstants.xml").findall(".//StructureTriangleGridCellSize")
     assert len(cells) == GRID_CELLS
     assert all(tuple(int(e.findtext(k)) * 2 for k in "XY") == PERIOD for e in cells)
