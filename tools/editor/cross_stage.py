@@ -1,8 +1,5 @@
 """Private Bellicourt skirmish smoke root. No archive, installation or game launch."""
 import argparse
-import csv
-from copy import deepcopy
-import io
 import json
 from math import dist
 import os
@@ -22,6 +19,7 @@ from verify import ROOT, WORK
 from fort_grid import endpoints, dimensions, PHASES, BASE, SRC
 
 sys.path.insert(0, str(ROOT/'tools'))
+from field_card import register as register_card
 from package import snapshot, git, selector, archive_check
 
 LUA = 'Data/luaversions/current/lua/'
@@ -94,46 +92,15 @@ def layouts(view, depth=False):
 
 
 def register(files, depth=False, solo=False):
-    def edit(key, fn):
-        root = ET.fromstring(files[key])
-        fn(root)
-        ET.indent(root)
-        files[key] = ET.tostring(root, encoding='utf-8', xml_declaration=True)+b'\n'
-    def card(root):
-        assert OUTPUT == CONTROL and len(root)==2
-        entry = deepcopy(root[1])
-        entry.set('Name', TITLE)
-        for field, value in {
-            'LocationNameTextID':'TEXT_'+TITLE, 'LocationDescriptionTextID':'TEXT_'+TITLE+'_DESC',
-            'LuaMapScriptName':'lua\\MapScripts\\'+TITLE+'.lua', 'MapFileName':TITLE+'.ted',
-            'ServerObjectFileName':OUTPUT+'.sob', 'ArtServerObjectFileName':TITLE+'_SHARED.sob',
-            'PassabilityFilePrefix':TITLE+'_SHARED', 'PreviewLoadingTextureName':TITLE+'.tga',
-            'RandomLoadingTextIDs/Entry':'TEXT_'+TITLE+'_DESC', 'MapFlagPosition/X':'197',
-            'MapFlagPosition/Y':'381'}.items():
-            entry.find(field).text = value
-        if solo:
-            del root[:]
-        root.append(entry)
-    def meta(root):
-        root.find('ModInfo/VersionLow').text = '4'
-        fields = 'Bellicourt' if solo else 'Bellicourt, Belleau Wood and Cambrai'
-        pieces = 16 if depth else 6
-        root.find('ModInfo/Description').text = f'PRIVATE SMOKE ONLY. {fields}. Bellicourt layout: {pieces} pieces. English.'
-    files['TheGreatWar_Mod.jpg'] = artwork(depth, solo)
-    edit('TheGreatWar_Mod.xml',meta)
-    edit('Data/XML/V2_Fields.xml',card)
-    key = 'Data/Text/V2.csv'
-    data = io.StringIO(newline='')
-    writer = csv.writer(data,quoting=csv.QUOTE_ALL)
-    rows = list(csv.reader(io.StringIO(files[key].decode('utf-16'))))
-    writer.writerows(rows[:1] if solo else rows)
+    assert OUTPUT == CONTROL == TITLE+'_ALLIED_CTRL'
+    fields = 'Bellicourt' if solo else 'Bellicourt, Belleau Wood and Cambrai'
+    pieces = 16 if depth else 6
+    description = f'PRIVATE SMOKE ONLY. {fields}. Bellicourt layout: {pieces} pieces. English.'
     labels = NAMES
     if depth:
         labels = (NAMES[0], NAMES[1].replace('two basic trenches per route.',
                   '16 basic trenches: four north, six centre, six south.'))
-    for suffix,line in zip(('', '_DESC'),labels,strict=True):
-        writer.writerow(['TEXT_'+TITLE+suffix,'','']+[line]*20)
-    files[key] = data.getvalue().encode('utf-16')
+    register_card(files,TITLE,solo=solo,labels=labels,description=description,art=artwork(depth,solo))
 
 
 def autumn_field(files, depth):
@@ -176,10 +143,6 @@ def stage(depth=False, solo=False, archive=False, autumn=False, observe=False):
     require(not git('status','--porcelain','--untracked-files=all','--','tools','mod'), 'commit tools and mod first')
     rev = git('rev-parse','HEAD').decode().strip()
     files = {k[3:]:v for k,v in snapshot(rev).items() if k.startswith('V2/')}
-    register(files, depth, solo)
-    if solo:
-        for module in ('V2_BELLEAU','V2_CAMBRAI','V2_Field'):
-            del files[LUA+'MapScripts/'+module+'.lua']
     record = (PRIVATE/'crossing.json').read_bytes()
     assert digest(record)=='9c0b8116a85cda9b810542db0915dae20c5362f57b24d0b6a40fbde4c69d3d09'
     manifest = json.loads(record)
@@ -190,6 +153,7 @@ def stage(depth=False, solo=False, archive=False, autumn=False, observe=False):
         data = Path(item['source']).read_bytes()
         assert digest(data)==item['sha256']
         files[item['target']] = data
+    register(files, depth, solo)
     files.update(layouts(view, depth))
     files[LUA+'MapScripts/'+TITLE+'.lua'] = Path(__file__).with_name(TITLE+'.lua').read_bytes()
     assert len(files)==(18 if solo else 21)
