@@ -32,6 +32,7 @@ def height(tag):
     expected = image(ORIG/'dry.png',(683,838))
     actual = pixels(out)
     need(np.array_equal(actual,pixels(expected)), 'dry export changed')
+    need(out.read_bytes()==expected.read_bytes(), 'dry PNG encoding changed')
     native = encode(surface())
     source = WORK/'inputs/BW.png'
     if not source.exists():
@@ -82,14 +83,16 @@ def grid_alignment(path):
         need(mask.sum()>=2,key)
 
 
-def overview(grid, final):
+def overview(grid, final, reference=None):
     grid_alignment(image(w.screen(grid,'grid')/'grid.png'))
     w.inventory(w.CTRL,w.CTRL,0)
     w.inventory(w.SHARED,w.SHARED,6)
     run = w.screen(final,'finalcheck')
     move = w.panel(image(run/'movement.png'),w.MOVE)
     regions = w.panel(image(run/'regions.png'),w.TERRITORY)
-    same_movement(move, w.panel(ORIG/'movement.png',w.MOVE))
+    if reference is None:
+        reference = w.panel(ORIG/'movement.png',w.MOVE)
+    same_movement(move, reference)
     w.same_regions(regions, w.panel(ORIG/'regions.png', w.TERRITORY))
     w.movement(move)
     w.verify_regions(regions)
@@ -109,10 +112,19 @@ def overview(grid, final):
               exit_,*(w.patch(green,*exit_,radius=r).sum() for r in (2,3)))
 
 
-def bank():
+def bank(revised=False):
     result = w.manifest()
     result.update(deployable=False,status='Reopened W9 SHARED; southern lip under investigation, no game checks')
     records = verify(ORIG)
+    output = WORK/'waist.json'
+    if revised:
+        from .intake import COMPANIONS
+        result['status'] = 'Native southern reserve extension; reopened in editor only, engine checks outstanding'
+        output = WORK/'extension.json'
+        for item in records:
+            key = Path(item['target']).name
+            if key in COMPANIONS:
+                item['bytes'],item['sha256'] = COMPANIONS[key]
     rows = []
     for item in result['files']:
         src = Path(item['source'])
@@ -123,9 +135,13 @@ def bank():
     need(len(rows)==8 and sorted(rows,key=lambda x:x['target'])==records[:8],'field drift')
     with Image.open(result['files'][-1]['source']) as im:
         need(im.mode=='RGBA' and im.size==(1024,1024) and np.array_equal(np.asarray(im),np.asarray(w.preview())), 'preview')
-    with (WORK/'waist.json').open('x') as f:
-        json.dump(result,f,indent=2)
-        f.write('\n')
+    record = json.dumps(result,indent=2)+'\n'
+    if output.exists():
+        private(output,False)
+        need(output.read_text()==record,'manifest changed')
+    else:
+        with output.open('x') as f:
+            f.write(record)
 
 
 if __name__ == '__main__':
