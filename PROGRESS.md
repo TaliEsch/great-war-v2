@@ -266,3 +266,7 @@ Owner trial target 21 December evening; deadline 22 December 2026. **Game-verifi
 ### 03:25 GMT · Bellicourt weather and map edge
 
 * [Reopened all three seasonal settings](docs/tests/bellicourt-layers.md#lead--16-dec-0322-gmt--persisted-seasons-on-autumn-copy) on the read-only autumn terrain. Exported set matches the intended 22×27 preset. The edge crosses both reserve bands, not any command or objective centre. Verify emergence, actual weather, and the rear ends of deep layouts at play height. No changes to the existing archives; game access still blocked.
+
+### 03:32 GMT · Bellicourt lobby handoff
+
+* [Both seats, swapped teams and four seasons](docs/tests/bellicourt-layers.md#lead--16-dec-0332-gmt--ordinary-weather-time-and-team-options) through the shipped Lua on all four separate trial roots. Winter requests player states but doesn't set the environment. Start with summer; compare winter to stock before attributing visuals to the field. No change to the archive, game stop or count. Next: verify grid visibility at the start flags.

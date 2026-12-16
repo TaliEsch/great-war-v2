@@ -137,7 +137,7 @@ local function fixture(source,load,field,seat,alliedNorth,seed,control,omit,repl
         return {},''
     end
     server.Request_Instance_Setting_Int=function(key)
-        return assert(({match_time_minutes=15,map_weather_index=1})[key],key)
+        return assert((start and start.settings or {match_time_minutes=15,map_weather_index=1})[key],key)
     end
     local outcome={}
     local function record(method)

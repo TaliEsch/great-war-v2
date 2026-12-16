@@ -20,9 +20,13 @@ if wood then
 end
 local function crossing(reply,fault,expected,collect,load)
     local t={base=base,period='',map=V2_SCRIPTS..base..'.lua',templates=CROSSING_TEMPLATES,imports='FAR_20x22_MAP_03'}
+    t.team={0,1,2}; t.seconds=900
     function t.points(refs)
         if not wood then refs[second]=nil end
-        for name,ref in pairs(refs) do ref.easting,ref.northing=unpack(places[name]) end
+        for name,ref in pairs(refs) do
+            ref.easting,ref.northing=unpack(places[name])
+            ref.team=t.team[ref.team+1]
+        end
         if fault=='zero' then refs[east].northing=0 end
     end
     function t.lookup(ref,name)
@@ -34,6 +38,7 @@ local function crossing(reply,fault,expected,collect,load)
     end
     local awarding, query, transfer
     function t.credit(api,seat)
+        function api.Get_Player_Team_ID(id) return assert(t.team[id]) end
         local owner=api.Get_Capture_Point_Owning_Team
         function api.Get_Capture_Point_Owning_Team(ref)
             if awarding then
@@ -43,7 +48,7 @@ local function crossing(reply,fault,expected,collect,load)
             return owner(ref)
         end
         function api.Set_Capture_Point_Owning_Team(ref,player)
-            assert(awarding and query[ref] and player==seat and ref.team~=seat-1 and not transfer[ref])
+            assert(awarding and query[ref] and player==seat and ref.team~=t.team[seat] and not transfer[ref])
             transfer[ref]=true
         end
         function api.Is_Object_Valid(ref) return not (fault=='invalid' and ref.name==station) end
@@ -60,7 +65,8 @@ local function crossing(reply,fault,expected,collect,load)
         if fault=='neutral' then refs[village].team=nil end
         function t.finish(advance,signals,asked,reads,rows,ids,attempts,rejections,scores,outcome)
             local m=g.MapData
-            assert(m.InstanceName==base and m.MainTimerValue==900 and m.CurrentModeStringCheck=='SKIRMISH')
+            assert(m.InstanceName==base and m.MainTimerValue==t.seconds and m.CurrentModeStringCheck=='SKIRMISH')
+            assert(m.SideAInfo.TeamRef==t.team[seat] and m.SideBInfo.TeamRef==t.team[3-seat])
             local function counts(human)
                 assert(m.SideAInfo.CPoints.CPointsOwned==human and m.SideBInfo.CPoints.CPointsOwned==total-human)
                 assert(m.SideAInfo.CPoints.CPointsMax==total and m.SideBInfo.CPoints.CPointsMax==total)
@@ -87,14 +93,14 @@ local function crossing(reply,fault,expected,collect,load)
             assert(rejections()==(reply=='refuse' and pieces or 0))
             signals.GamePhaseStarted{PhaseName='GAME_PHASE_TACTICAL_BATTLE'}
             if t.battle then t.battle(signals) end
-            assert(g.Get_Timer_Remaining_Time(m.MainTimer)==900)
+            assert(g.Get_Timer_Remaining_Time(m.MainTimer)==t.seconds)
             local function event(name,kind)
                 local r=refs[name]
                 local team=1-r.team
                 if kind=='Captured' then r.team=team end
                 handlers[r]({Object=r,OwningTeamID=r.team,TeamID=team,CaptureEventType=kind})
                 local n=0
-                for _,p in pairs(refs) do if p.team==seat-1 then n=n+1 end end
+                for _,p in pairs(refs) do if p.team==t.team[seat] then n=n+1 end end
                 counts(n)
             end
             for _,name in ipairs(claims) do
@@ -125,7 +131,7 @@ local function crossing(reply,fault,expected,collect,load)
                 awarding=false
                 assert(m.Override_Victory and m.Override_Victory_Value==7 and #outcome==0)
                 for _,ref in pairs(refs) do
-                    assert(query[ref] and (transfer[ref]==true)==(ref.team~=seat-1))
+                    assert(query[ref] and (transfer[ref]==true)==(ref.team~=t.team[seat]))
                 end
                 if t.award=='silent' then
                     advance(1); counts(wood and 3 or seat+1)
@@ -136,7 +142,7 @@ local function crossing(reply,fault,expected,collect,load)
                 for ref in pairs(transfer) do event(ref.name,'Captured') end
                 counts(total); advance(0)
                 assert(#outcome==4 and outcome[1]=='scale:'..seat..':7' and outcome[2]=='scale:'..(3-seat)..':7')
-                assert(outcome[3]=='win:'..(seat-1)..':2')
+                assert(outcome[3]=='win:'..t.team[seat]..':2')
                 return
             end
             local winner=reply=='decline' and 3-seat or seat
@@ -146,7 +152,7 @@ local function crossing(reply,fault,expected,collect,load)
                 for _,name in ipairs(winner==1 and {village,deck,east} or takeAllied) do event(name,'Captured') end
                 advance(0)
             end
-            assert(#outcome==4 and outcome[3]=='win:'..(winner-1)..':2')
+            assert(#outcome==4 and outcome[3]=='win:'..t.team[winner]..':2')
             if t.result then
                 t.result(asked(),table.concat(reads,'/'),table.concat(attempts,'/'),rejections(),
                          requests.LoadGameplayData,requests.LoadTrenchData,table.concat(outcome,'/'))
@@ -166,6 +172,9 @@ local function crossing(reply,fault,expected,collect,load)
     return t
 end
 return function(fixture,source,load,seeds,collect)
+    local lobby=assert(loadfile("tools/lua/lobby.lua"))()
+    lobby(function(reply) return crossing(reply,nil,nil,function() end,load) end,
+          function(t,seat,reply) fixture(source,load,base,seat,false,seeds[1],true,nil,reply,t) end)
     if OBSERVE_START then
         local verify=assert(loadfile('tools/lua/observe_start.lua'))()
         verify(function(reply) return crossing(reply,nil,nil,function() end,load) end,
@@ -184,5 +193,5 @@ return function(fixture,source,load,seeds,collect)
         for fault,reason in pairs({zero='start',invalid='absent',absent='absent',duplicate='identity',
                 changed='changed',neutral='owner',owner='owner',extra='extra'}) do run('decline',fault,reason) end
     end
-    print(label..': 12 skirmish starts through settlement, 16 invalid setups stopped; 8 surrender probes; pieces per bank: '..pieces)
+    print(label..': 12 skirmish starts through settlement, 16 invalid setups stopped; 8 surrender probes; 64 lobby cases; pieces per bank: '..pieces)
 end
