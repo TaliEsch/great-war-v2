@@ -10,7 +10,7 @@
 - `variant.forecast(xml, visit, multiplier=None)` reads private XML by directory (`str` or `Path`); [CLI](../../docs/tests/selector.md) returns candidates, never proof.
 - `sim.probe(model, case, radius)` scores paired routes for a `Scenario`; the model supplies the solver.
 - `package.archive_check(files, out, basename, validate)` seals a normal ZIP; `player_only` excludes TEST code on write and read.
-- `python3 -B -m tools.finish --TEST attacker --scale 1` uses `package.finish_archive` for a separate V2_TEST root, never installed here.
+- `python3 -B -m tools.finish --TEST attacker --scale 1` uses `package.finish_archive` for separate V2_TEST with A/B state and A-only finish, no install.
 - `package.front_daily(rev,first,second,tile,description)` adds one battle-age scalar and two tactical bindings.
   `package.front_stock(src)` checks the private baseline; `verify_front(files,first,second,rev)` checks registrations, probe blobs and pair.
 - `package.memory_observer(rev,tile,receipt=False)` uses a fixed file list; `verify_memory` checks the full campaign registrations.
