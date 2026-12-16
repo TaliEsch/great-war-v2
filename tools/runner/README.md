@@ -14,6 +14,7 @@
 - One game or editor at a time. Stop or refuse on missing heat reading or Tctl ≥92°C.
 - Guard restores saves; player settings and remotecache persist. No manual access.
 - `game-fixture import|capture NAME ZIP`: gated runner only, one exact-build TEST fixture.
+  Requires `TWWF_GUARDED_RUN=1`, absolute `TWWF_GUARD_U`, `TWWF_GUARD_S` (plus `.ok`), `TWWF_FIXTURES`, `TWWF_ACF`; exits 0 verified copy, 2 usage, 3 refusal.
 - `real-game-mod install ZIP|remove`: verified temporary staging with rollback only.
 - Verified temporary mod staging only. Clean up on exit; no direct writes to game paths.
 - Diagnostics never authorize input. If in doubt about foreground, do not send input.

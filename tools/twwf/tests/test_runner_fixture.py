@@ -16,18 +16,20 @@ DATA = b'only synthetic data\x00\xff'
 BUILD = '  "buildid"\t\t"123"\r\n'
 
 
-def kit(path, *, root='V2_TEST', more=(), link=False):
+def kit(path, *, root='V2_TEST', more=(), mode=0o100600, state=True):
     """Dummy finish_archive shape. No real mod files or install validation."""
     members = ['INSTALL.md', 'REVISION.txt', 'SHA256SUMS',
                *[root + '/TheGreatWar_Mod.' + ext for ext in ('xml', 'jpg')],
                *[root + '/Data/XML/' + name + '.xml'
                  for name in ('ModConfig', 'V2_FrontAge', 'V2_FrontLeaves')],
                *[root + '/Data/luaversions/current/lua/MapScripts/V2_' + name + '.lua'
-                 for name in ('Front', 'FrontA', 'FrontB', 'TESTFinish')], *more]
+                 for name in ('Front', 'FrontA', 'FrontB', 'TESTFinish', 'TESTState')], *more]
     with zipfile.ZipFile(path, 'w') as archive:
         for name in members:
+            if not state and name.endswith('/V2_TESTState.lua'):
+                continue
             item = zipfile.ZipInfo(name)
-            item.external_attr = (0o120600 if link and name == members[-1] else 0o100600) << 16
+            item.external_attr = mode << 16
             archive.writestr(item, b'synthetic')
 
 
@@ -150,7 +152,8 @@ class GuardedFixture(unittest.TestCase):
         self.acf.write_text(BUILD)
         self.archive.write_bytes(b'not a zip')
         self.call('capture')
-        for options in ({'root': 'V2'}, {'link': True}, {'more': ['V2/Data/other']},
+        for options in ({'root': 'V2'}, {'state': False}, {'mode': 0o120600},
+                        {'mode': 0o100644}, {'more': ['V2/Data/other']},
                         {'more': ['V2_TEST/Data/../../outside']}):
             kit(self.archive, **options)
             self.call('capture')

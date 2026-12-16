@@ -23,7 +23,7 @@ TEST_MEMBERS = {
     'V2_TEST/TheGreatWar_Mod.xml', 'V2_TEST/TheGreatWar_Mod.jpg',
     *('V2_TEST/Data/XML/' + n + '.xml' for n in ('ModConfig', 'V2_FrontAge', 'V2_FrontLeaves')),
     *('V2_TEST/Data/luaversions/current/lua/MapScripts/V2_' + n + '.lua'
-      for n in ('Front', 'FrontA', 'FrontB', 'TESTFinish')),
+      for n in ('Front', 'FrontA', 'FrontB', 'TESTFinish', 'TESTState')),
 }
 
 
@@ -86,7 +86,7 @@ def binding(stack, acf, archive):
             entries = z.infolist()
             require(len(entries) == len(TEST_MEMBERS) and
                     {i.orig_filename for i in entries} == TEST_MEMBERS and
-                    all(stat.S_ISREG(i.external_attr >> 16) and i.file_size for i in entries),
+                    all(i.external_attr == 0o100600 << 16 and i.file_size for i in entries),
                     'expected private TEST archive')
         return build, digest(raw)
 
