@@ -1,5 +1,14 @@
 -- Exactly one supported operation: a scoped one-round regional condition.
 -- Cleanup uses the original module's allowlist, never an effect ID from a save.
+---@class V2Config
+---@field schema integer
+---@field log_prefix string
+---@field enabled boolean
+---@field effects boolean
+---@field receipt boolean
+---@field max_active integer
+---@field max_round integer
+
 ---@class V2Event
 ---@field kind string
 ---@field round integer
