@@ -39,6 +39,11 @@
 
 **Daily integrated build · verified-only owner checkpoint 22 Dec evening unless cancelled · no freeze or fixed final deadline.** Keep all eight and maps in scope as backlog, not simultaneous designs. A skirmish does not verify a campaign feature. Play-tests run in play-test workers via `../real-game-run` (AGENTS, owner 16 Dec). At risk: precise physical damage replay, permanent point control and the cross-battle state bridge. No full railway simulator or per-unit XP system forecast.
 
+## 16 Dec 17:49 UTC · W35 source audit
+
+- #37 `b3e8d20`: reviewed both notes and checked the AI's strict `>500` threshold, unchecked 500-Gold conversion and void currency API against the shipped scripts. Even 501 → 500 can block an AI assault. No new payment, game test or credit.
+- Lead `tools/check` on `7db7154` vs `442f84e` (`work/return-gate.3A6Vudul`): unchanged 11 folders, 194 files, 140 Python / 16,149 lines, both full duplicate reports zero, 18 mod Lua, 66 shared and four smoke tests, four offline replays.
+
 ## 16 Dec 17:48 UTC · identify the actual leaf before attempting a return
 
 - #36 `93bc0bd` APPROVE, no findings. Reviewed W36's static [witness card](docs/tests/deep-front.md) and report. Distinct terrain references but identical stock minimaps: record the tactical ID independently of dispatch and age. No stock assets included, no in-game credit.
