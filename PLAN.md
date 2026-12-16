@@ -66,7 +66,7 @@
 64. [x] Lead: exercise [stock lobby combinations](docs/designs/bellicourt-layers.md#16-dec--skirmish-options-and-teams) on the private cards; keep game-managed weather separate from the editor preset.
 65. [x] Lead: check [both skirmish command pockets](docs/designs/bellicourt-layers.md#16-dec--ordinary-command-pockets) and the turn from the two middle reserves on the reopened ordinary field, not W15's historical anchors.
 66. [ ] Lead: [east Home seam experiment](docs/designs/bellicourt-layers.md#16-dec--east-home-seam-experiment) in disposable official-editor copy. Check four lost midpoints and unchanged Village before retaining any output.
-67. [ ] [W19](workers/W19.md): Belleau Waist final height re-export and southern boundary in official editor from verified W9 SHARED copy. No renaming, no activation.
+67. [x] [W19](workers/W19.md): Belleau Waist final height re-export and southern boundary in official editor from verified W9 SHARED copy. No renaming, no activation.
 68. [x] Lead: [rebind the ordinary Waist layout to W9](docs/designs/wood-deployment.md#0402--waist-editor-revision); move the B return off the territory seam. Repeat on W19 before staging.
 69. [ ] Lead: [bind complete editor handoffs to reopened relief](docs/designs/wood-deployment.md#0409--reopened-relief-is-part-of-the-smoke-receipt), deployment survey and saved elevations before field checks. Re-evaluate on W18 and W19.
 70. [ ] Lead: [single-field private staging](docs/designs/wood-deployment.md#0418--one-receipt-one-private-smoke-root); preserve the original Bellicourt control exactly. Never register an unreviewed map.
@@ -84,3 +84,4 @@
 82. [ ] [W20](workers/W20.md): independent Bourlon sparse height handoff and bounded, separate editor object-list landmark feasibility. No third context-paint attempt or gameplay claims.
 83. [x] Lead: [Bourlon sparse deployment evidence](docs/designs/wood-deployment.md#0602--sparse-bourlon-must-match-both-movement-panes) from both movement classes and reserve approaches, before W20 relief. No cover claim.
 84. [x] Lead: [read the saved entry numbers](docs/designs/wood-deployment.md#0607--put-the-ten-actual-entry-labels-beside-the-field) against the actual sectors and generate private sparse setup references, not cover or route predictions.
+85. [ ] [W21](workers/W21.md) takes over #66: optional Bellicourt command boundary only, new fitted-camera approach on an isolated copy. Keep the original for first trials. No more lead launches for this probe.
