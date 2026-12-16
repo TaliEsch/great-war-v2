@@ -7,6 +7,8 @@
 - `test_isolate.py` checks pinned recipes, mounts, links, admission order and coordinator teardown.
 - `test_editor_imports.py` compares legacy script and module CLIs in fresh Python processes.
 - `test_masks.py` and `test_reopen.py` supply synthetic pixels; `test_sim.py` supplies alternate geometry.
+- `test_variant.py` uses temporary synthetic XML for `tools.selector` and `variant.forecast` (string or Path).
+  Check monthly starts, conditioned pool output and CLI refusal on missing XML.
 - `test_package.py` and `test_game.py` exercise archive selection, sealing and scratch install.
 - `test_isolate` exercises SHARED digest pins, independent edits, and changed-input refusal.
   It checks author and pinned reopen evidence, shared control steps and drag timeout headroom.
@@ -20,6 +22,7 @@
 - A recorded refusal is not a launch. Count samples at both admission checks and exercise the independent running watchdog.
 - Exercise 91,999 and 92,000 millidegrees explicitly, not values derived from the implementation.
 - Check lost and malformed inputs before child creation as well as during a run. No unconditional test skips.
+- Compare age-only, native and probe at both visits. Reject broken aliases, dates and edges; never assign an unknown pool member.
 - `FrontTest` checks the battle-age scalar, registrations, all missing/colliding inputs, Lua bindings, text width and both pinned fields.
   `tools/lua/front.lua` supplies independent count, raw ID and entry cases, including contradictory reports.
 - Receipt tests reject mismatched dialog mode, captions and manager label. Reject extra members, nested overrides, missing scripts and duplicate campaign settings.
