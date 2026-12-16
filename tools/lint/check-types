@@ -43,7 +43,6 @@ check() {
     local vm=$1 root="$tmp/$1" status=0
     shift
     if [[ ! -d $root ]]; then
-        [[ $vm == state ]] && return 0  # Pending the separate TEST state entry.
         echo "LuaLS: missing required $vm workspace" >&2
         exit 2
     fi
