@@ -28,10 +28,10 @@
 
 **Trial 22 Dec 2026 evening · freeze 29 Dec evening · integration, play tests, fixes and guide 30–31 Dec · final 1 Jan 2027.** Keep all eight and the maps in scope. Both handoffs exclude unverified features. A skirmish does not verify a campaign feature. Play-tests run in play-test workers via `../real-game-run` (AGENTS, owner 16 Dec). At risk: precise physical damage replay, permanent point control and the cross-battle state bridge. No full railway simulator or per-unit XP system forecast.
 
-## 16 Dec 13:22 UTC · hold prototype merged, not enabled
+## 16 Dec 13:24 UTC · hold prototype merged, not enabled
 
 - #28 `da722e0` exact APPROVE and CI; both prior lows closed, squash `0d8a779`. Independent Stage 5 design review still separate. Frozen proposal and W30 checkout retained. No daily changes or game result.
-- #29 `cec7080`: reviewed one extra `tools/check` invocation of the existing orders harness in its own Lua process and matching contract/notes. Lead comparison against `0d8a779` (`work/orders-ci.w7V558nQ`): both 11 tools folders, 194 files, 140 Python / 16,120 lines, both duplicate reports zero, 18 mod Lua, 64 shared + 4 smoke. Three → four offline replays, including 196 orders roots, 1,424 dispatches, 54 refusals and 16 malformed restores. No engine or package change.
+- #29 `cec7080` exact APPROVE, no findings, CI and squash `2292bd8`: reviewed one extra `tools/check` invocation of the existing orders harness in its own Lua process and matching contract/notes. Lead comparison against `0d8a779` (`work/orders-ci.w7V558nQ`): both 11 tools folders, 194 files, 140 Python / 16,120 lines, both duplicate reports zero, 18 mod Lua, 64 shared + 4 smoke. Three → four offline replays, including 196 orders roots, 1,424 dispatches, 54 refusals and 16 malformed restores. No engine or package change.
 
 ## 16 Dec 13:19 UTC · orders, second review
 

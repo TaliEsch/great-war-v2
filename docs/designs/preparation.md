@@ -1,8 +1,10 @@
 # Reserve now or keep the Supply? · Verdun pilot · 16 Dec 2026
 
-**Offline proposal, not in the observer or daily.** The narrow implementation is a strategic rule with synthetic receipts, not a tactical bonus. No live adapter, charge, effect, choice, activation or evidence of campaign save survival. [Checks and counterexamples](../tests/preparation.md).
+**Verdun reservation: offline proposal, not in the observer or daily.** The narrow implementation is a strategic rule with synthetic receipts, not a tactical bonus. No live adapter, charge, effect, choice, activation or evidence of campaign save survival. [Checks and counterexamples](../tests/preparation.md).
 
 ## Supply orders · 0.8 pilot
+
+**0.8 observation:** [P5](../tests/preparation.md#p5--one-order-settled) confirmed one Allied May 1916 Soldier order: 1,000 Gold for 400 Supply. The output appeared after the click. P6 did not reach the menu; 500 is the stock data value, not a measured comparison.
 
 **Test question:** If the front needs only a small top-up, is it worth committing 1,000 Gold now rather than keeping that cash for reinforcements? This is a new purchase size, not a fee, delay, rail network or mandatory reserve. It also risks making supply **easier**: if the number of purchases stays fixed, more Supply can be ordered in one turn. The lot size is a gameplay hypothesis, not a historical exchange rate. See the [official guide on supply](https://store.steampowered.com/news/app/2109370/view/3686800359991490101) and the preparation sources below.
 
