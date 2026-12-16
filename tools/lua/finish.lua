@@ -2,7 +2,7 @@
 local host_fixture, confirm = dofile('tools/lua/harness.lua')
 local dir, source, selected, tier = arg[1], arg[2], arg[3], tonumber(arg[4])
 local load, _, restricted, host, field = host_fixture(source)
-local function trial(winner, scale, variant, swap)
+local function environment(variant, swap)
     host.PG = { IsLoad = variant == 'load' }
     local env
     if restricted then
@@ -19,6 +19,10 @@ local function trial(winner, scale, variant, swap)
         end
         env = setmetatable({ PG = host.PG }, { __index = getfenv(0) })
     end
+    return env
+end
+local function trial(winner, scale, variant, swap)
+    local env = environment(variant, swap)
     local log, phases = {}, 0
     local a, b = swap and 1 or 0, swap and 0 or 1
     local function record(name)
@@ -158,6 +162,14 @@ else
     trial('other', 1, 'winner')
     trial('attacker', 3, 'tier')
 end
+local function refusals(fault)
+    if selected ~= 'clock' then
+        trial(selected or 'attacker', tier or 1, fault)
+    end
+    if (not selected or selected == 'clock') and fault ~= 'missing' and fault ~= 'fault' then
+        trial('clock', tier or 40, fault)
+    end
+end
 for _, fault in ipairs({
     'load',
     'no PG',
@@ -175,12 +187,7 @@ for _, fault in ipairs({
     'early',
     'fault',
 }) do
-    if selected ~= 'clock' then
-        trial(selected or 'attacker', tier or 1, fault)
-    end
-    if (not selected or selected == 'clock') and fault ~= 'missing' and fault ~= 'fault' then
-        trial('clock', tier or 40, fault)
-    end
+    refusals(fault)
 end
 if not selected or selected == 'clock' then
     trial('clock', tier or 40, 'custom')

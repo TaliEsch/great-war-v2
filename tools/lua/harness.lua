@@ -40,8 +40,8 @@ local function host_fixture(source)
             return group .. 'row' .. #rows
         end
         misc.ListBoxText_Set_Text = function(group, handle, text)
-            local row = tonumber(handle:match('^' .. group .. 'row(%d+)$'))
-            confirm(row and rows[row])
+            local row = assert(tonumber(handle:match('^' .. group .. 'row(%d+)$')), 'bad HUD handle')
+            confirm(rows[row])
             rows[row] = text
         end
         misc.ListBoxText_Set_Hidden = function(_, flag)
