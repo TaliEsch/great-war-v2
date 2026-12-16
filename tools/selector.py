@@ -39,10 +39,14 @@ def text(path):
         return list(csv.reader(f, strict=True))
 
 
-def selector(mod, game, *, crossing=False, solo=False):
+def selector(mod, game, *, crossing=False, solo=False, wood=None):
     if not __debug__:
         raise RuntimeError('Assertions must be enabled')
-    assert crossing or not solo
+    flag = {'V2_WAIST_00': (187, 421), 'V2_BOURLON_01': (186, 500)}
+    if wood is not None:
+        assert wood in flag and solo and not crossing
+    else:
+        assert crossing or not solo
     count = 1 if solo else 2 + crossing
     sample = game / 'SampleMods/SkirmishTestMap'
     assert card(sample) == card(mod) == ('JPEG', 'RGB', (600, 429), False)
@@ -50,7 +54,7 @@ def selector(mod, game, *, crossing=False, solo=False):
     assert meta.tag == 'GreatWarMods' and len(meta) == 1
     role = 'ModInfo/ModTypeText'
     assert meta.findtext(role) == ET.parse(sample / 'TheGreatWar_Mod.xml').findtext(role)
-    assert (meta.findtext('ModInfo/VersionHigh'), meta.findtext('ModInfo/VersionLow')) == ('0', '4' if crossing else '3')
+    assert (meta.findtext('ModInfo/VersionHigh'), meta.findtext('ModInfo/VersionLow')) == ('0', '4' if crossing or wood else '3')
     header, *rows = text(mod / 'Data/Text/V2.csv')
     sample_csv, = (sample / 'Data/Text').glob('*.csv')
     assert header == text(sample_csv)[0] and len(header) == 23
@@ -76,8 +80,10 @@ def selector(mod, game, *, crossing=False, solo=False):
     maps = names(game / 'Data/MAPS.MEG')
     previews = names(game / 'Data/TEXTURES2.MEG')
     wanted = {} if solo else {'V2_BELLEAU': (187, 421), 'V2_CAMBRAI': (186, 500)}
-    extra = 'V2_BELLICOURT_00'
-    if crossing:
+    extra = wood or 'V2_BELLICOURT_00'
+    if wood:
+        wanted[extra] = flag[wood]
+    elif crossing:
         wanted[extra] = (197, 381)
     for i in fields:
         key = i.get('Name')

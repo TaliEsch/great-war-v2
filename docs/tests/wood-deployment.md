@@ -19,3 +19,9 @@
 ## 02:05 GMT · one-field manager cards
 
 [Source](../../tools/fields/tile.py), [intent](../designs/wood-deployment.md#private-wood-tile-and-briefing). `python3 -B -m unittest tools.fields.test_tile tools.fields.test_deploy tools.fields.test_survey tools.fields.test_intake` (12 cases). Viewed both JPEGs at 600×429 in `work/panel-7minzmi9/`: four distinct light centres, open road and wood neck on Waist, rail, yards and four stands on Bourlon. Baseline RGB JPEG, labels fit, repeatable bytes locally, wrong claim vetoed. Art is derived from **designs** and does not predict where the game will draw anything. No evidence of game legibility or placement yet. For real intake, use `tile(stem, anchors)` with *saved*, not proposed, XY positions after survey. Briefing counts refer to eight pieces per side on the optional layout. No XML or selector changes.
+
+## 02:21 GMT · keep editor files separate from rehearsal
+
+The new `tools/lua/check.py --wood STEM --mod-root PRIVATE_ROOT` is for one **actual**, independently surveyed map only. [Readback](../../tools/fields/contract.py) checks the saved object files and takes six coordinates from them, compares the eight art paths, fixed briefing, tile and field-local script set, and uses the single-field branch without the studies. This does **not** replace pre-build receipt or survey checks. No registration yet. Neither `--wood` invocation accepted the preview. Positive checks still pending both real editor handoffs.
+
+`python3 -B -m unittest tools.fields.test_{contract,deploy,intake,survey,tile}` 14 checks including coordinate drift and selector mix-ups. Repeated `-m tools.fields.rehearse` (proposals only): each 12 histories + 16 bad setups + 8 surrender probes. Existing single and three-card Bellicourt controls `solo-smoke-02lyn4ub`, `smoke-oy981v3j` still cover their 12 histories, 16 bad setups and eight surrender probes separately.

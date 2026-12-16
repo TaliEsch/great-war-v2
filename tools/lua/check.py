@@ -16,13 +16,17 @@ parser = argparse.ArgumentParser(allow_abbrev=False)
 parser.add_argument('--d4', action='append', choices=('stock', 'data', 'candidate'))
 parser.add_argument('--mod-root', type=Path, default=Path('mod'), help='trusted V2 directory (executes Lua)')
 fields = parser.add_mutually_exclusive_group()
-fields.add_argument('--wood-plan', choices=['V2_WAIST_00','V2_BOURLON_01'], help='exercise unregistered deployment Lua only')
+woods = ('V2_WAIST_00','V2_BOURLON_01')
+fields.add_argument('--wood', choices=woods, help='one reviewed wood skirmish in isolation')
+fields.add_argument('--wood-plan', choices=woods, help='exercise unregistered deployment Lua only')
 fields.add_argument('--crossing', action='store_true', help='private editor smoke root only')
 fields.add_argument('--solo', action='store_true', help='one genuine Bellicourt skirmish; no bonus scripts')
 args = parser.parse_args()
-if args.solo:
+wood = args.wood or args.wood_plan
+single = args.solo or bool(args.wood)
+if single:
     if args.d4: parser.error('solo does not accept any D4 mode')
-    args.crossing = True
+    args.crossing = args.solo
 modes = args.d4 or ['stock']
 if len(modes) != 1:
     parser.error('specify one D4 mode')
@@ -89,11 +93,11 @@ for name in instance_files:
                 continue
         assert script and (root / script).is_file(), script
 assert ('V2_BELLICOURT_00' in instances) == args.crossing
-if args.wood_plan:
-    assert args.wood_plan not in instances, 'not an editor export test'
+assert set(woods).intersection(instances) == ({args.wood} if args.wood else set())
+if wood:
     sys.path.insert(0, str(Path.cwd()))
     from tools.fields.deploy import positions, scripts
-    for path, data in scripts(args.wood_plan).items():
+    for path, data in scripts(wood).items():
         assert (root / 'lua' / path).read_bytes() == data
 assert (variant in instances) == (d4 != 'stock')
 
@@ -119,8 +123,8 @@ for name in card_files:
     original.find('BattleDescriptionTextID').text = 'TEXT_' + variant + '_DESC'
     assert signature(cards[0]) == signature(original)
 studies = [('BELLEAU', '04', '_1917'), ('CAMBRAI', '05', '_1918')]
-if args.solo:
-    stem = 'V2_BELLICOURT_00'
+if single:
+    stem = args.wood or 'V2_BELLICOURT_00'
     assert instance_files == ['V2_Fields.xml'] and not card_files
     assert tags == {'TEXT_'+stem, 'TEXT_'+stem+'_DESC'}
     assert [i.get('Name') for i in xml.parse(mod/'XML/V2_Fields.xml').getroot()] == [stem]
@@ -129,6 +133,9 @@ if args.solo:
         for side in ('NORTH','SOUTH') for player in ('','_PLAYER')}
     assert {str(p.relative_to(root/'lua')) for p in root.rglob('*') if p.is_file()} == expected
     assert instances[stem].findtext('LuaMapScriptName').replace('\\','/') == f'lua/MapScripts/{stem}.lua'
+    if args.wood:
+        from tools.fields.contract import check_files
+        xy = check_files(args.mod_root, stem, texts)
     studies = []
 for key, terrain, period in studies:
     b = instances['V2_' + key]
@@ -212,11 +219,11 @@ vm = c.c_void_p(lib.luaL_newstate())
 if not vm: raise MemoryError()
 try:
     lib.luaL_openlibs(vm)
-    if args.solo:
+    if single:
         lib.lua_pushboolean(vm, 1)
         lib.lua_setfield(vm, -10002, b'SOLO_FIELD')
-    if args.crossing or args.wood_plan:
-        lib.lua_pushstring(vm, (args.wood_plan or 'V2_BELLICOURT_00').encode('ascii'))
+    if args.crossing or wood:
+        lib.lua_pushstring(vm, (wood or 'V2_BELLICOURT_00').encode('ascii'))
         lib.lua_setfield(vm, -10002, b'FIELD_STEM')
         lib.lua_pushstring(vm, os.fsencode(root / 'lua/TrenchTemplates') + b'/')
         lib.lua_setfield(vm, -10002, b'CROSSING_TEMPLATES')
@@ -224,13 +231,14 @@ try:
         label = texts['TEXT_V2_BELLICOURT_00_DESC']
         size = b'16' if '16 basic trenches:' in label else b'6'
         assert (size == b'6') == ('two basic trenches per route.' in label)
-    if args.wood_plan:
+    if wood:
         size = b'8'
-        xy = positions(args.wood_plan)
+        if args.wood_plan:
+            xy = positions(wood)
         coords = ','.join(str(value) for k in 'SNABXY' for value in xy[k])
         lib.lua_pushstring(vm, coords.encode('ascii'))
         lib.lua_setfield(vm, -10002, b'FIELD_COORDS')
-    if args.crossing or args.wood_plan:
+    if args.crossing or wood:
         lib.lua_pushstring(vm, size)
         lib.lua_setfield(vm, -10002, b'CROSSING_COUNT')
     lib.lua_pushstring(vm, os.fsencode(root / 'lua/MapScripts') + b'/')
