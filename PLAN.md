@@ -78,3 +78,4 @@
 76. [x] Lead: [tie deployment colours to the correct editor sectors](docs/designs/wood-deployment.md#0502--match-the-territory-legend-to-the-object-list) for the six- and eight-row fields. Reject mismatches on stage readback.
 77. [x] Lead: [one folder, three-card rehearsal](docs/designs/bellicourt-layers.md#16-dec--one-folder-integration-rehearsal). Check exact agreement with the two solo controls and the existing combined stage. No replacement of first tests or activation.
 78. [x] Lead: [three-card switch check](docs/designs/bellicourt-layers.md#16-dec--changing-fields-without-restarting-the-mod) for the combined archive. Exercise shared text cache and fresh sandbox startup registration, not saves or native UI.
+79. [ ] Lead: [two separate Belleau interiors](docs/designs/wood-deployment.md#0531--make-the-two-belleau-interiors-paintable). Supply a constrained four-stroke target and readback checks against the reopened field, not an edit to W19.
