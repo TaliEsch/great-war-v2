@@ -162,10 +162,19 @@ This clarification supersedes prescriptive readings of the earlier AI examples. 
 ## Evening 16 Dec 2026 · strict automated quality gate
 
 - Scripts, not agent memory: before PR submission run StyLua and Ruff format and automatically commit changes as `style: format`. CI rejects unformatted code. `tools/check` runs strict sandbox luacheck (including line length, complexity, unused arguments/variables/values and shadowing), matching selene, LuaLS `--check` with shared core annotations, Ruff check (E,F,W,I,B,UP,SIM,C90,N,PL,RUF with complexity limit) and symilar. Keep pylint where Ruff does not cover it. Return diagnostics to authors.
-- One scripted formatting commit, then **one** cleanup worker for all existing violations, aim within a day. No grandfathering. PR precheck rejects new suppressions, deleted tests and config changes unless titled `lint-config`; configs may only tighten. Keep Gemini focused on judgment. Lint is not verification.
+- **First priority (19:36), ahead of new work.** One scripted formatting commit, then **one** cleanup worker for all existing violations, aim within a day. No grandfathering. PR precheck rejects new suppressions, deleted tests and config changes unless titled `lint-config`; configs may only tighten. Keep Gemini focused on judgment. Lint is not verification.
 
 ## Evening 16 Dec 2026 · automatic quality checks
 
 - `tools/check`: validate mod XML, unique IDs, references to stock or mod definitions and documented Lua engine calls against the private ModTools/API/manual inputs. Keep proprietary inputs private. Hypothesis economy properties: nonnegative Supply, equal costs under identical rules, no resources created by capture, bounded research. Strict vulture and jscpd (Python, Lua, XML) alongside existing checks. No suppressions.
-- Nightly only, **report, not PR gate**: incremental mutmut and Lua core mutations on changes since the last run. User timer near 03:00, nice 19, idle I/O, CPUQuota, about two hours hard limit. Skip on game/editor lock or Tctl ≥80°C. Give a worker a short survivor task list. This lower limit is for the nightly job only.
+- Nightly only, **report, not PR gate**: incremental mutmut and Lua core mutations on changes since the last run. User timer near 03:00, nice 19, idle I/O, CPUQuota, about two **active** hours maximum, never count waiting. **Correction:** never skip a night. Wait or pause only mutation work for a game/editor lock or Tctl ≥85°C (also pause on invalid sensor), resume on clearance even after morning. Produce a dated report every night and queue overlapping nights; never pause or delay the game. Give a worker a short survivor task list. This lower limit is for the nightly job only.
 - Owner declined import-linter or architecture scripts, document size gates and gitleaks. Architecture judgment stays with Gemini.
+
+## Evening 16 Dec 2026 · explain why
+
+Every PR starts with `### Why` and one to three plain-English sentences about the owner goal or problem, never a placeholder. Require `--why` for new and updated PRs, backfill open ones without changing their tips, and put that paragraph first in each squash body. Use the shared `.gitmessage` template for worker commits and teach this in worker dispatch.
+
+## Evening 16 Dec 2026 · lean shared documentation
+
+- Enforce docs in `tools/check` during the single cleanup. Shared Lua exports (V2 core and other shared modules): LuaLS `missing-global-doc`, `missing-local-export-doc`, `incomplete-signature-doc` and checked `---@param`, `---@return`, `---@class` annotations as applicable. Public functions, methods and classes in `tools/twwf`: Ruff missing-docstring D1xx; a one-liner is fine. Internal helpers, tests and harnesses are exempt from documentation requirements by scope, never suppression comments. All ordinary lint still applies.
+- [Reviewer](REVIEW.md) flags absent one-line reasons for non-obvious workarounds, engine quirks, sandbox constraints and magic numbers (medium); history and code narration (low); comments contradicting code (high). Explain why, not what.

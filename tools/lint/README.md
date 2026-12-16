@@ -4,8 +4,14 @@
 - `tools/check` owns the gate; CI uses it for every PR. Run from the repository root.
 - `install-lua DIR` provisions pinned Linux executables below a private check environment.
 - `check-lua` runs luacheck and selene. `check-types` runs LuaLS on project sources only.
-- The lead integrates the formatter and Ruff; the rollout is not complete until the gate is active.
-- `TWWF_CHECK_ENV` identifies the tool environment. Never use the owner's Steam installation.
+- Install Ruff with `uv pip install --python "$TWWF_CHECK_ENV/bin/python" --require-hashes -r tools/lint/ruff.txt`.
+- `tools/lint/quality format|check|ruff` applies formatting, verifies it, or checks all tracked Python.
+  Ruff also checks public class, method and function docstrings in `tools/twwf`; only this pass
+  excludes private helpers and the tests and harnesses directories.
+- `pr-open` runs `preflight BRANCH` from master once formatting is enforced in master’s `tools/check`.
+  It needs the named branch checked out and tracked files clean. No commit for an unchanged tree.
+- `TWWF_CHECK_ENV` resolves from the caller before changing directories; default: main checkout `work/checks`.
+  Ruff-only mode needs no Lua tools. Refuse unresolved merges or tracked symlinks.
 
 ## Invariants
 - All tracked Python and Lua are in scope, including helpers, tests and developer harnesses.
@@ -22,4 +28,4 @@
 - PR preparation may create a single `style: format` commit on the named author branch only.
 - No network during checks, game launches, editor launches or profile access.
 - Static vulture/jscpd checks run with the gate; mutation testing is a separate report-only user timer.
-- Nightly checks must skip game/editor activity and unsafe temperature, leaving the checkout alone.
+- Nightly reports queue; pause mutation for game/editor activity or ≥85°C. Only active time counts.
