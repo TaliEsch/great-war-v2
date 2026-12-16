@@ -89,6 +89,18 @@ with (folder/'steps').open() as f:
                'sleep', '.3', 'click', '1', 'sleep', '.35', 'keyup', 'Shift_L')
         elif op == 'move':
             do('mousemove', *a)
+        elif op == 'hover':
+            # Absolute unbuttoned moves can leave the editor's readout stale.
+            # Stay within the sample; send motion but no clicks or wheel.
+            x, y = map(int, a)
+            if not (tall and 650 <= x <= 1460 and 250 <= y <= 1410):
+                raise SystemExit('outside tall view')
+            do('mousemove', str(x-6), str(y), 'sleep', '.4')
+            for _ in range(3):
+                do('mousemove_relative', '2', '1', 'sleep', '.35',
+                   'mousemove_relative', '--', '2', '-1', 'sleep', '.35')
+            with (folder/'hover.txt').open('a') as dst:
+                sp.run(['xdotool', 'getmouselocation'], stdout=dst, check=True, timeout=3)
         elif op == 'wheel':
             do('click', '--repeat', a[0], '--delay', '85', a[1])
         elif op == 'box':
