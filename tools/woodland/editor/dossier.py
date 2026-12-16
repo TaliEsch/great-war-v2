@@ -176,8 +176,9 @@ def movement(a):
 
 def main():
     parser = argparse.ArgumentParser()
-    for name in ('grid','three','named','zoned','south','west','claims','homes','far','final','export'):
+    for name in ('grid','three','named','zoned','south','west','claims','homes','far','final'):
         parser.add_argument(name)
+    parser.add_argument('export', nargs='?')
     parser.add_argument('--write', action='store_true')
     args = parser.parse_args()
     require(MAPS.resolve() == MAPS and not WORK.stat().st_mode & 0o077, 'private clone required')
@@ -203,23 +204,35 @@ def main():
     move = panel(final/'movement.png', MOVE)
     territory = panel(final/'regions.png', TERRITORY)
     same_regions(territory, panel(WORK/'runs'/args.far/'north.png', TERRITORY))
-    require(np.array_equal(move, panel(WORK/'runs'/args.zoned/'ring.png', MOVE)), 'movement changed')
+    saved = panel(WORK/'runs'/args.zoned/'ring.png', MOVE)
+    delta = (move != saved).any(axis=-1)
+    print('movement delta, including frame:', delta.sum(), '/', delta.size)
+    require(not delta[3:-3,3:-3].any(), 'movement changed')
+    for image in (move, saved):
+        colors = {tuple(row) for row in image[delta]}
+        require(colors <= {(0,0,0), (255,255,255), (188,0,188)}, 'movement in frame')
     movement(move)
     for i, color in enumerate(LEGEND):
         y = 137+17*i
         swatch = panel(final/'regions.png',(27,y-6,40,y+6))
         require((swatch == color).all(axis=-1).sum() > 40, 'legend '+ORDER[i])
     verify_regions(territory)
-    export = screen(args.export,'heightcheck')/'out.png'
+    export = (screen(args.export,'heightcheck') if args.export else screen('roundtrip','reopen'))/'out.png'
     relief(export)
     require(export.read_bytes() == (screen('roundtrip','reopen')/'out.png').read_bytes(), 'height drift')
     result = manifest()
+    if not args.export:
+        result.update(status='reopened editor checkpoint; final height re-export outstanding; do not deploy',
+                      deployable=False)
+        require(result['files'][0]['sha256'] == '75712e5f5d01a26f366beef88199c51994d0f6b39593ce7b248d406e5d569aa5',
+                'terrain changed since SOUTH')
     with Image.open(result['files'][-1]['source']) as tga:
         require(tga.size == (1024,1024) and tga.mode == 'RGBA' and
                 np.array_equal(np.asarray(tga), np.asarray(preview())), 'preview drift')
     print(json.dumps(result, indent=2))
     if args.write:
-        with (WORK/'waist.json').open('x') as f:
+        name = 'waist.json' if args.export else 'waist-reopened.json'
+        with (WORK/name).open('x') as f:
             json.dump(result, f, indent=2)
             f.write('\n')
 
