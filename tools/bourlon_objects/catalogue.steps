@@ -1,0 +1,75 @@
+tall
+wait 15
+click 22 37
+wait 1
+dialog 83 83 Open
+wait 2
+expect open Open
+type V2_BOURLON_01.ted
+key Return
+wait 12
+expect terrain V2_BOURLON_01.ted - <no server object file>
+click 22 37
+wait 1
+dialog 111 156 Open
+wait 2
+expect object Open
+type V2_BOURLON_01_SHARED.sob
+key Return
+wait 14
+expect shared V2_BOURLON_01.ted - V2_BOURLON_01_SHARED.sob
+click 1236 62
+wait 11
+snap objects
+click 155 121
+wait 2
+snap search
+key Home shift+End
+type MARKER_PLAYER_START
+wait 3
+snap q_MARKER_PLAYER_START
+key Home shift+End
+type TREE
+wait 3
+snap q_TREE
+key Home shift+End
+type P_TREE_CLUSTER_00
+wait 3
+snap q_P_TREE_CLUSTER_00
+key Home shift+End
+type CLUSTER
+wait 3
+snap q_CLUSTER
+key Home shift+End
+type FOREST
+wait 3
+snap q_FOREST
+key Home shift+End
+type WOOD
+wait 3
+snap q_WOOD
+key Home shift+End
+type BIRCH
+wait 3
+snap q_BIRCH
+key Home shift+End
+type BUSH
+wait 3
+snap q_BUSH
+key Home shift+End
+type HEDGE
+wait 3
+snap q_HEDGE
+key Home shift+End
+type GROVE
+wait 3
+snap q_GROVE
+key Home shift+End
+type ORCHARD
+wait 3
+snap q_ORCHARD
+key Home shift+End
+type P_FARM_BARN_00_DESTROYABLE
+wait 3
+snap q_P_FARM_BARN_00_DESTROYABLE
+end

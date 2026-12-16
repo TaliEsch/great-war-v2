@@ -80,3 +80,12 @@ class Guards(unittest.TestCase):
                 watch['monitor'](p,pause=lambda _: None,stop=stops.append)
             p.unlink(missing_ok=True)
         self.assertEqual(stops,[75,75])
+
+    def test_catalogue(self):
+        variant,steps = inputs('objects')
+        self.assertEqual(variant,'catalogue')
+        self.assertTrue(steps.startswith('tall\n'+inputs('height')[1].split('click 1327')[0]))
+        pane = steps.split('click 1236 62\n')[1]
+        self.assertEqual([l for l in pane.splitlines() if l.startswith('click')],['click 155 121'])
+        for line in pane.splitlines():
+            self.assertRegex(line,r'^(wait \d+|snap \w+|type [A-Z0-9_]+|key Home shift\+End|click 155 121|end)$')

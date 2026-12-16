@@ -17,6 +17,8 @@ GUARD = runpy.run_path(str(ROOT/'tools/smoke-guard.py'))
 HEIGHT = ROOT/'tools/bourlon_finish/heightcheck.steps'
 PINS = {'init': ('sparse',ROOT/'tools/start_editor/init.steps',
                  '00f89316034f3ebb30aa0df7c9d35465a844535227639fd77765615f3c44d92c'),
+        'objects': ('catalogue',PACKAGE/'catalogue.steps',
+                    'c832dbc09763539e35fa27eb99cac394c7f380ac210f7eff2f56b35d20150b8a'),
         'height': ('sparse',HEIGHT,'6e934f55d2b3cb00e7546c2d0047ce7f452e28a5549d2c8c7a1a500cccecb291')}
 CUSTOM = Path('prefix/pfx/drive_c/users/steamuser/Documents/Petroglyph/TheGreatWar/Custom_Maps')
 
