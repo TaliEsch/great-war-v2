@@ -8,16 +8,23 @@ local function begin(field)
     local function count(points, event)
         local n = 0
         for _, ref in ipairs(points) do
-            if field.owns(ref, event) then n = n + 1 end
+            if field.owns(ref, event) then
+                n = n + 1
+            end
         end
         return n
     end
     local deadline = field.after(180, function()
         local home = count(field.home)
-        if home == 0 then field.finish('Bonus missed: no home point at inspection')
-        elseif home == target then field.finish('Bonus complete: home line intact')
-        elseif home + count(field.away) >= target then field.finish('Bonus complete: loss offset elsewhere')
-        else field.finish('Bonus missed: too few points at inspection') end
+        if home == 0 then
+            field.finish('Bonus missed: no home point at inspection')
+        elseif home == target then
+            field.finish('Bonus complete: home line intact')
+        elseif home + count(field.away) >= target then
+            field.finish('Bonus complete: loss offset elsewhere')
+        else
+            field.finish('Bonus missed: too few points at inspection')
+        end
     end)
     function field.update(event)
         local home = count(field.home, event)
@@ -27,6 +34,10 @@ local function begin(field)
         field.show('Check in ' .. left .. 's | ' .. status .. ' | Total ' .. total .. '/' .. target)
     end
 end
-install{base='FAR_20X22_MAP_05_1918', tag='TEXT_V2_CAMBRAI', begin=begin,
-        intro='At 3 min: match starting count and keep 1 home point',
-        early='Bonus unassessed: battle ended before inspection'}
+install({
+    base = 'FAR_20X22_MAP_05_1918',
+    tag = 'TEXT_V2_CAMBRAI',
+    begin = begin,
+    intro = 'At 3 min: match starting count and keep 1 home point',
+    early = 'Bonus unassessed: battle ended before inspection',
+})

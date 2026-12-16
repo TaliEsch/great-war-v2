@@ -1,0 +1,112 @@
+#!/usr/bin/python3 -I
+"""Private desktop evidence: game-shot <run>/<name>.png and its -full companion."""
+
+import os
+from pathlib import Path
+import re
+import stat
+import struct
+import subprocess
+import sys
+import tempfile
+
+
+def enter_run(out):
+    # Evidence belongs next to the host entry point, not the snapshot it links to.
+    root = Path(__file__).parent.resolve(strict=True) / "play-evidence"
+    run = out.parent
+    # Allow ../ from sibling worktrees and aliases above the host directory,
+    # never a redirected evidence root, run, or traversal below play-evidence.
+    if (
+        run.parent.name != root.name
+        or run.parent.parent.resolve(strict=True) != root.parent
+        or run.parent.is_symlink()
+        or run.is_symlink()
+        or run.resolve(strict=True) != root / run.name
+        or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]*", run.name)
+        or run.name == "fixtures"
+        or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]*\.png", out.name)
+    ):
+        raise ValueError
+    flags = os.O_DIRECTORY | os.O_NOFOLLOW | os.O_RDONLY
+    base = os.open(root, flags)
+    try:
+        parent = os.fstat(base)
+        if parent.st_uid != os.getuid() or parent.st_mode & 0o022:
+            raise ValueError
+        directory = os.open(run.name, flags, dir_fd=base)
+    finally:
+        os.close(base)
+    try:
+        info = os.fstat(directory)
+        if info.st_uid != os.getuid() or stat.S_IMODE(info.st_mode) != 0o700:
+            raise ValueError
+        os.fchdir(directory)
+    finally:
+        os.close(directory)
+
+
+def check_png(path, size=None):
+    info = path.lstat()
+    if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1 or info.st_uid != os.getuid():
+        raise ValueError
+    path.chmod(0o600)
+    with path.open("rb") as stream:
+        header = stream.read(24)
+    if not header.startswith(b"\x89PNG\r\n\x1a\n\0\0\0\rIHDR") or len(header) != 24:
+        raise ValueError
+    dimensions = struct.unpack(">II", header[16:])
+    if not all(dimensions) or (size and dimensions != size):
+        raise ValueError
+
+
+def capture(out):
+    enter_run(out)
+    small = Path(out.name)
+    full = Path(out.stem + "-full.png")
+    if os.path.lexists(small) or os.path.lexists(full):
+        raise FileExistsError
+    options = dict(
+        stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=True, timeout=15
+    )
+    with tempfile.TemporaryDirectory(dir=".") as tmp:
+        original = Path(tmp).absolute() / "full.png"
+        preview = original.with_name("preview.png")
+        subprocess.run([Path.home() / "bin/claude-screenshot", original], **options)
+        check_png(original)
+        subprocess.run(
+            [
+                "ffmpeg",
+                "-nostdin",
+                "-loglevel",
+                "error",
+                "-n",
+                "-i",
+                original,
+                "-vf",
+                "scale=1280:720:flags=area",
+                preview,
+            ],
+            **options,
+        )
+        check_png(preview, (1280, 720))
+        # Never let either tool open the final names. link() refuses even dangling links.
+        os.link(original, full)
+        try:
+            os.link(preview, small)
+        except OSError:
+            full.unlink()
+            raise
+
+
+os.umask(0o077)
+if len(sys.argv) != 2:
+    sys.exit("usage: game-shot OUT.png")
+try:
+    out = Path(sys.argv[1])
+    if os.path.basename(sys.argv[1]) != out.name:  # Path drops trailing / and /.
+        raise ValueError
+    capture(out)
+except (OSError, ValueError, RuntimeError, subprocess.SubprocessError):
+    sys.exit("Screenshot refused or capture failed; check private run directory and fresh names")
+print(sys.argv[1])

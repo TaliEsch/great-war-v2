@@ -1,4 +1,5 @@
 """Extract one reviewed artifact in work/private. No Steam, game or prefix access."""
+
 from pathlib import Path
 import sys
 
@@ -10,14 +11,14 @@ else:
 
 def stage(name, run):
     storage = WORK
-    root = storage/'private'
+    root = storage / "private"
     require(root.resolve() == root and run.resolve() == run and run.parent == root)
-    require(run.is_dir() and run.name.startswith(name+'.') and not (run.stat().st_mode & 0o077))
+    require(run.is_dir() and run.name.startswith(name + ".") and not (run.stat().st_mode & 0o077))
     stem, rel, pin = KITS[name]
-    contents = original((rel,pin),stem=stem)
-    write_tree(run/'V2', contents)
-    print(name, stem, pin, len(contents), 'files')
+    contents = original((rel, pin), stem=stem)
+    write_tree(run / "V2", contents)
+    print(name, stem, pin, len(contents), "files")
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     stage(sys.argv[1], Path(sys.argv[2]))

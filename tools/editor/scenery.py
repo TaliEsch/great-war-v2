@@ -1,6 +1,8 @@
 """Duplicate only the authenticated skirmish map; never work on the control."""
-if __name__ == '__main__' and not __package__:
+
+if __name__ == "__main__" and not __package__:
     from _cli import as_module
+
     as_module(__file__)
 
 import json
@@ -15,52 +17,54 @@ from maps.quentin import harvest
 def prepare():
     os.umask(0o077)
     files = inventory()
-    work = PRIVATE/'visual'
-    require(work.resolve() == work, 'link')
+    work = PRIVATE / "visual"
+    require(work.resolve() == work, "link")
     work.mkdir()
     for f in files:
-        path = Path(f['source'])
-        if path.suffix == '.tga':
+        path = Path(f["source"])
+        if path.suffix == ".tga":
             continue
         blob = path.read_bytes()
-        require(digest(blob) == f['sha256'], 'changed source')
-        create(work/path.name, blob)
+        require(digest(blob) == f["sha256"], "changed source")
+        create(work / path.name, blob)
 
 
 def paint_files(write=False):
     os.umask(0o077)
-    folder = PRIVATE/'harvest'
-    require(folder.resolve() == folder, 'unsafe harvest path')
+    folder = PRIVATE / "harvest"
+    require(folder.resolve() == folder, "unsafe harvest path")
     if write:
         folder.mkdir()
-    require(folder.is_dir() and not folder.stat().st_mode & 0o077, 'unsafe harvest directory')
+    require(folder.is_dir() and not folder.stat().st_mode & 0o077, "unsafe harvest directory")
     results = {}
     for name, blob in harvest.outputs():
-        path = folder/name
+        path = folder / name
         if write:
             create(path, blob)
-        require(path.resolve() == path and path.is_file() and path.stat().st_nlink == 1
-                and path.read_bytes() == blob, 'changed paint '+name)
+        require(
+            path.resolve() == path and path.is_file() and path.stat().st_nlink == 1 and path.read_bytes() == blob,
+            "changed paint " + name,
+        )
         results[name] = path
     return results
 
 
 def visual_files(paint=None):
     files = inventory()
-    work = PRIVATE/'visual'
-    require(work.resolve() == work and not work.stat().st_mode & 0o077, 'unsafe scenery directory')
+    work = PRIVATE / "visual"
+    require(work.resolve() == work and not work.stat().st_mode & 0o077, "unsafe scenery directory")
     for item in files:
-        base = Path(item['source'])
-        if base.suffix == '.tga' and not paint:
+        base = Path(item["source"])
+        if base.suffix == ".tga" and not paint:
             continue
-        actual = paint[base.name] if base.suffix == '.tga' else work/base.name
+        actual = paint[base.name] if base.suffix == ".tga" else work / base.name
         require(actual.resolve() == actual and actual.is_file() and actual.stat().st_nlink == 1, base.name)
         blob = actual.read_bytes()
         sha = digest(blob)
-        if base.suffix in ('.ted', '.tga'):
-            require(blob and sha != item['sha256'], 'no new scenery')
+        if base.suffix in (".ted", ".tga"):
+            require(blob and sha != item["sha256"], "no new scenery")
         else:
-            require(sha == item['sha256'], 'movement or gameplay list changed: '+base.name)
+            require(sha == item["sha256"], "movement or gameplay list changed: " + base.name)
         item.update(source=str(actual), bytes=len(blob), sha256=sha)
     return files
 
@@ -72,60 +76,85 @@ def paint_roundtrip(source, output):
 
     def pixels(path):
         with Image.open(path) as im:
-            require(im.format == 'TGA' and im.size == (683,838) and im.mode in ('RGB','RGBA'),
-                    'need native colour export')
-            return np.asarray(im.convert('RGB'), dtype=np.int16)
-    diff = np.abs(pixels(source)-pixels(output))
-    print('Vertex colours, mean/max channel error:', float(diff.mean()), int(diff.max()))
+            require(
+                im.format == "TGA" and im.size == (683, 838) and im.mode in ("RGB", "RGBA"), "need native colour export"
+            )
+            return np.asarray(im.convert("RGB"), dtype=np.int16)
+
+    diff = np.abs(pixels(source) - pixels(output))
+    print("Vertex colours, mean/max channel error:", float(diff.mean()), int(diff.max()))
     require(not diff.any(), "colour mismatch")
 
 
 def survey(saved, colour, grid, shared, height):
-    from tools.editor.cross_bundle import (CTRL, ROLES, TARGETS, SECTORS, field, alignment,
-                              compare, pixels, regions, movement, screen)
+    from tools.editor.cross_bundle import (
+        CTRL,
+        ROLES,
+        TARGETS,
+        SECTORS,
+        field,
+        alignment,
+        compare,
+        pixels,
+        regions,
+        movement,
+        screen,
+    )
 
     os.umask(0o077)
     paint = paint_files()
     files = visual_files(paint)
-    ted = next(f['sha256'] for f in files if f['target'].endswith('.ted'))
+    ted = next(f["sha256"] for f in files if f["target"].endswith(".ted"))
     evidence = {}
-    for tag, recipe in [(saved,'dress'),(colour,'artcheck'),(grid,'crosscheck'),(shared,'crossground'),(height,'crossheight')]:
+    for tag, recipe in [
+        (saved, "dress"),
+        (colour, "artcheck"),
+        (grid, "crosscheck"),
+        (shared, "crossground"),
+        (height, "crossheight"),
+    ]:
         run = screen(tag, recipe, PRIVATE)
-        require((run/'overlay').read_text() == 'visual\n', 'wrong map overlay')
-        expected = ted if tag != saved else next(f['sha256'] for f in inventory() if f['target'].endswith('.ted'))
-        require((run/'terrain.sha256').read_text().strip() == expected, 'wrong terrain')
+        require((run / "overlay").read_text() == "visual\n", "wrong map overlay")
+        expected = ted if tag != saved else next(f["sha256"] for f in inventory() if f["target"].endswith(".ted"))
+        require((run / "terrain.sha256").read_text().strip() == expected, "wrong terrain")
         evidence[recipe] = run
-    require((evidence['dress']/'paint.sha256').read_text().strip() ==
-            digest(paint['Harvest.tga'].read_bytes()), 'wrong import')
-    paint_roundtrip(paint["Harvest.tga"], evidence["artcheck"]/"again.tga")
-    alignment(evidence['crosscheck']/'grid.png', TARGETS)
+    require(
+        (evidence["dress"] / "paint.sha256").read_text().strip() == digest(paint["Harvest.tga"].read_bytes()),
+        "wrong import",
+    )
+    paint_roundtrip(paint["Harvest.tga"], evidence["artcheck"] / "again.tga")
+    alignment(evidence["crosscheck"] / "grid.png", TARGETS)
     original = field.encode(field.relief())
-    compare(original, pixels(evidence['crossheight']/'out.png'))
-    ground = evidence['crossground']
-    regions(ground/'regions.png', {CTRL: TARGETS, 'SHARED': ROLES['SHARED']},
-            {CTRL: [6, 7, 0, 3, 4], 'SHARED': SECTORS['SHARED']})
-    movement(ground/'movement.png', original, TARGETS)
-    receipt = dict(status='scenery trial only', files=files, evidence={k:str(v) for k,v in evidence.items()})
+    compare(original, pixels(evidence["crossheight"] / "out.png"))
+    ground = evidence["crossground"]
+    regions(
+        ground / "regions.png",
+        {CTRL: TARGETS, "SHARED": ROLES["SHARED"]},
+        {CTRL: [6, 7, 0, 3, 4], "SHARED": SECTORS["SHARED"]},
+    )
+    movement(ground / "movement.png", original, TARGETS)
+    receipt = dict(status="scenery trial only", files=files, evidence={k: str(v) for k, v in evidence.items()})
     return receipt
 
 
 def reviewed():
     """Re-run each visual check against its original evidence before staging."""
-    path = PRIVATE/'visual.json'
-    require(path.resolve() == path and path.stat().st_nlink == 1, 'not a private receipt')
+    path = PRIVATE / "visual.json"
+    require(path.resolve() == path and path.stat().st_nlink == 1, "not a private receipt")
     record = json.loads(path.read_bytes())
-    recipes = ('dress', 'artcheck', 'crosscheck', 'crossground', 'crossheight')
-    tags = [Path(record['evidence'][key]).name for key in recipes]
-    require(survey(*tags) == record, 'invalid visual receipt')
-    return record['files'], Path(record['evidence']['crossground'])
+    recipes = ("dress", "artcheck", "crosscheck", "crossground", "crossheight")
+    tags = [Path(record["evidence"][key]).name for key in recipes]
+    require(survey(*tags) == record, "invalid visual receipt")
+    return record["files"], Path(record["evidence"]["crossground"])
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     import sys
+
     if len(sys.argv) == 1:
         prepare()
-    elif sys.argv[1:] == ['paint']:
+    elif sys.argv[1:] == ["paint"]:
         paint_files(write=True)
     else:
         receipt = survey(*sys.argv[1:])
-        create(PRIVATE/'visual.json', (json.dumps(receipt, indent=2)+'\n').encode())
+        create(PRIVATE / "visual.json", (json.dumps(receipt, indent=2) + "\n").encode())

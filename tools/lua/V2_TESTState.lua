@@ -1,0 +1,60 @@
+-- V2_TEST: one deployment snapshot, not a strategic balance or forecast.
+local function number(getter, low, high, ...)
+    if type(getter) ~= 'function' then
+        return '?'
+    end
+    local ok, value = pcall(getter, ...)
+    if ok and type(value) == 'number' and value >= low and value <= high and value == math.floor(value) then
+        return tostring(value)
+    end
+    return '?'
+end
+
+local function supply(side)
+    if not PGGame or not side or not side.PlayerRef then
+        return '?'
+    end
+    return number(PGGame.Get_Player_Supply, 0, 999999, side.PlayerRef)
+end
+
+local function snapshot()
+    local turn = number(PGGame and PGGame.Get_Campaign_Game_Round, 0, 9999)
+    local year = number(PGGame and PGGame.Get_Campaign_Date_Year, 1914, 9999)
+    -- Keep the engine's raw month; do not assume its index convention.
+    local month = number(PGGame and PGGame.Get_Campaign_Date_Month, 0, 12)
+    return 'V2_TEST T'
+        .. turn
+        .. ' Y'
+        .. year
+        .. ' M'
+        .. month
+        .. ' local A/B '
+        .. supply(MapData.SideAInfo)
+        .. '/'
+        .. supply(MapData.SideBInfo)
+end
+
+local stock = SetObjectiveText
+if type(stock) == 'function' then
+    local row, attempted
+    local function show()
+        if MapData.CurrentModeStringCheck ~= 'CAMPAIGN' then
+            return
+        end
+        local text = snapshot()
+        if row then
+            Misc.ListBoxText_Set_Text('designerTextListBox', row, text, false)
+        elseif not attempted then
+            attempted = true
+            row = Misc.ListBoxText_Add_Text('designerTextListBox', text, false)
+        end
+    end
+    local function after(...)
+        pcall(show)
+        return ...
+    end
+    function SetObjectiveText(...)
+        return after(stock(...))
+    end
+end
+return true

@@ -7,149 +7,150 @@ from . import survey as s
 
 class SavedPlacement(unittest.TestCase):
     def setUp(self):
-        self.stem=s.BOURLON
-        self.marks=s.positions(self.stem)
-        self.xy={k:dict(xy=list(xy)) for k,xy in self.marks.items()}
-        self.magnets=list(s.approaches(self.stem))
-        for i,(role,start,end) in enumerate(self.magnets):
-            self.xy[f'M{i:03}']=dict(xy=list(start))
-        self.parents={k:[v+75 for v in a['xy']] for k,a in self.xy.items() if k not in ('S','N')}
-        self.grid=np.zeros((1600,1600,3),np.uint8)
-        for key,(x,y) in self.marks.items():
-            i,j=round(1067+.03796*x),round(828-.03796*y)
-            self.grid[j-1:j+2,i-1:i+2]=(0,0,255) if key in ('S','N') else (0,122,0)
-        self.regions=np.zeros((377,306,3),np.uint8)
-        self.moves=np.zeros((385,312,3),np.uint8)
-        self.moves[:]=s.CLEAR
+        self.stem = s.BOURLON
+        self.marks = s.positions(self.stem)
+        self.xy = {k: dict(xy=list(xy)) for k, xy in self.marks.items()}
+        self.magnets = list(s.approaches(self.stem))
+        for i, (role, start, end) in enumerate(self.magnets):
+            self.xy[f"M{i:03}"] = dict(xy=list(start))
+        self.parents = {k: [v + 75 for v in a["xy"]] for k, a in self.xy.items() if k not in ("S", "N")}
+        self.grid = np.zeros((1600, 1600, 3), np.uint8)
+        for key, (x, y) in self.marks.items():
+            i, j = round(1067 + 0.03796 * x), round(828 - 0.03796 * y)
+            self.grid[j - 1 : j + 2, i - 1 : i + 2] = (0, 0, 255) if key in ("S", "N") else (0, 122, 0)
+        self.regions = np.zeros((377, 306, 3), np.uint8)
+        self.moves = np.zeros((385, 312, 3), np.uint8)
+        self.moves[:] = s.CLEAR
         # Independent synthetic map, with play bands and straight sector edges.
-        for a in (self.regions,self.moves):
-            h,w=a.shape[:2]
-            x,y=np.meshgrid(np.linspace(-13660,13660,w),np.linspace(16760,-16760,h))
+        for a in (self.regions, self.moves):
+            h, w = a.shape[:2]
+            x, y = np.meshgrid(np.linspace(-13660, 13660, w), np.linspace(16760, -16760, h))
             if a is self.regions:
-                for k,(_,l,b,r,t) in s.plan('saddles')['regions'].items():
-                    a[(x>l)&(x<r)&(y>b)&(y<t)]=s.REGION[k]
+                for k, (_, l, b, r, t) in s.plan("saddles")["regions"].items():
+                    a[(x > l) & (x < r) & (y > b) & (y < t)] = s.REGION[k]
             else:
-                a[(abs(x)>11400)|(abs(y)>14500)]=s.ZONE
-        self.views=self.grid,self.regions,self.moves
+                a[(abs(x) > 11400) | (abs(y) > 14500)] = s.ZONE
+        self.views = self.grid, self.regions, self.moves
 
     def run_check(self):
-        return s.placements(self.stem,self.xy,self.parents,self.views)
+        return s.placements(self.stem, self.xy, self.parents, self.views)
 
     def test_full_and_partial(self):
-        self.assertEqual(len(self.run_check()),5)
-        self.grid[:]=0
-        with self.assertRaisesRegex(ValueError,'not visible'):
+        self.assertEqual(len(self.run_check()), 5)
+        self.grid[:] = 0
+        with self.assertRaisesRegex(ValueError, "not visible"):
             self.run_check()
 
     def test_broken_pairs(self):
-        self.parents['A'][1]+=5
-        with self.assertRaisesRegex(ValueError,'offset A'):
+        self.parents["A"][1] += 5
+        with self.assertRaisesRegex(ValueError, "offset A"):
             self.run_check()
-        self.parents['A'][1]-=5
-        self.xy['M008']['xy'][0]+=1
-        with self.assertRaisesRegex(ValueError,'magnet'):
+        self.parents["A"][1] -= 5
+        self.xy["M008"]["xy"][0] += 1
+        with self.assertRaisesRegex(ValueError, "magnet"):
             self.run_check()
 
     def test_reversed_entries(self):
         for p in self.xy, self.parents:
-            p["M004"],p["M001"]=p["M001"],p["M004"]
-        with self.assertRaisesRegex(ValueError,"reserve alias"):
+            p["M004"], p["M001"] = p["M001"], p["M004"]
+        with self.assertRaisesRegex(ValueError, "reserve alias"):
             self.run_check()
 
     def test_joins(self):
         # Western A pair's front turns at (-9100,-2780).
-        for a,kind in [(self.regions,'territory'),(self.moves,'movement')]:
-            h,w=a.shape[:2]
-            col,row=round((w-1)/2-9100*w/27320),round((h-1)/2+2780*h/33520)
-            before=a[row,col].copy()
-            a[row,col]=0
-            with self.assertRaisesRegex(ValueError,kind+' A'):
+        for a, kind in [(self.regions, "territory"), (self.moves, "movement")]:
+            h, w = a.shape[:2]
+            col, row = round((w - 1) / 2 - 9100 * w / 27320), round((h - 1) / 2 + 2780 * h / 33520)
+            before = a[row, col].copy()
+            a[row, col] = 0
+            with self.assertRaisesRegex(ValueError, kind + " A"):
                 self.run_check()
-            a[row,col]=before
+            a[row, col] = before
 
     def test_moved_marker(self):
-        self.xy['S']['xy'][0]+=1
-        with self.assertRaisesRegex(ValueError,'placement S'):
+        self.xy["S"]["xy"][0] += 1
+        with self.assertRaisesRegex(ValueError, "placement S"):
             self.run_check()
 
     def test_waist(self):
-        rows=list(s.approaches(s.WAIST))
-        self.assertEqual(''.join(r[0] for r in rows),'SSSNNNABXY')
-        self.assertEqual(len(set(r[1] for r in rows)),10)
+        rows = list(s.approaches(s.WAIST))
+        self.assertEqual("".join(r[0] for r in rows), "SSSNNNABXY")
+        self.assertEqual(len(set(r[1] for r in rows)), 10)
 
     def test_waist_skirt(self):
-        moves=self.moves
-        moves[:10]=moves[-10:]=s.SKIRT
-        moves[:,:10]=moves[:,-10:]=s.SKIRT
-        moves[:2]=0
-        moves[::2,-3:]=255
-        s.border(s.WAIST,moves)
-        with self.assertRaisesRegex(ValueError,'movement'):
-            s.border(s.BOURLON,moves)
-        moves[120,1]=s.CLEAR
-        with self.assertRaisesRegex(ValueError,'viewport'):
-            s.border(s.WAIST,moves)
-        moves[120,1]=0
-        moves[3,120]=255
-        with self.assertRaisesRegex(ValueError,'skirt'):
-            s.border(s.WAIST,moves)
+        moves = self.moves
+        moves[:10] = moves[-10:] = s.SKIRT
+        moves[:, :10] = moves[:, -10:] = s.SKIRT
+        moves[:2] = 0
+        moves[::2, -3:] = 255
+        s.border(s.WAIST, moves)
+        with self.assertRaisesRegex(ValueError, "movement"):
+            s.border(s.BOURLON, moves)
+        moves[120, 1] = s.CLEAR
+        with self.assertRaisesRegex(ValueError, "viewport"):
+            s.border(s.WAIST, moves)
+        moves[120, 1] = 0
+        moves[3, 120] = 255
+        with self.assertRaisesRegex(ValueError, "skirt"):
+            s.border(s.WAIST, moves)
 
     def test_waist_field_revision(self):
-        marks=s.positions(s.WAIST)
-        self.assertEqual([marks[k] for k in 'SN'],[[-3820,-11580],[4340,11620]])
-        self.assertEqual(s.WAIST_REGION['N'],s.PALETTE[5])
-        self.assertEqual(s.WAIST_REGION['X'],s.PALETTE[2])
-        tail=[]
-        s.scripts(s.WAIST,lambda wing,p:tail.append(p) if wing=='B' else None)
-        self.assertIn((5780,-8380),tail)
-        self.assertGreater(min(y for _,y in tail),-9000)
+        marks = s.positions(s.WAIST)
+        self.assertEqual([marks[k] for k in "SN"], [[-3820, -11580], [4340, 11620]])
+        self.assertEqual(s.WAIST_REGION["N"], s.PALETTE[5])
+        self.assertEqual(s.WAIST_REGION["X"], s.PALETTE[2])
+        tail = []
+        s.scripts(s.WAIST, lambda wing, p: tail.append(p) if wing == "B" else None)
+        self.assertIn((5780, -8380), tail)
+        self.assertGreater(min(y for _, y in tail), -9000)
 
     def test_unused_rows_off_route(self):
-        for c in [(213,162,213),(202,156,0)]:
-            self.regions[60,150]=c
-            with self.assertRaisesRegex(ValueError,'unused sector'):
+        for c in [(213, 162, 213), (202, 156, 0)]:
+            self.regions[60, 150] = c
+            with self.assertRaisesRegex(ValueError, "unused sector"):
                 self.run_check()
 
     def test_bourlon_second_view_required(self):
-        with self.assertRaisesRegex(ValueError,'evidence'):
-            s.verified(s.BOURLON,None,None,dict.fromkeys(('grid','movement','regions','height')))
+        with self.assertRaisesRegex(ValueError, "evidence"):
+            s.verified(s.BOURLON, None, None, dict.fromkeys(("grid", "movement", "regions", "height")))
 
     def test_bourlon_sparse_only(self):
-        a=self.moves
-        for view in a,a.transpose(1,0,2):
-            view[16:-16,17:23]=s.ZONE
-            view[16:-16,-23:-17]=s.ZONE
-        s.sparse_ground(self.regions,a)
-        a[17,120]=s.CLEAR
-        with self.assertRaisesRegex(ValueError,'ring'):
-            s.sparse_ground(self.regions,a)
-        a[17,120]=s.ZONE
-        self.regions[190,75]=s.REGION['A']
-        with self.assertRaisesRegex(ValueError,'gap'):
-            s.sparse_ground(self.regions,a)
-        self.regions[190,75]=0
-        a[36,156]=0
-        with self.assertRaisesRegex(ValueError,'shoulder e4'):
-            s.sparse_ground(self.regions,a)
+        a = self.moves
+        for view in a, a.transpose(1, 0, 2):
+            view[16:-16, 17:23] = s.ZONE
+            view[16:-16, -23:-17] = s.ZONE
+        s.sparse_ground(self.regions, a)
+        a[17, 120] = s.CLEAR
+        with self.assertRaisesRegex(ValueError, "ring"):
+            s.sparse_ground(self.regions, a)
+        a[17, 120] = s.ZONE
+        self.regions[190, 75] = s.REGION["A"]
+        with self.assertRaisesRegex(ValueError, "gap"):
+            s.sparse_ground(self.regions, a)
+        self.regions[190, 75] = 0
+        a[36, 156] = 0
+        with self.assertRaisesRegex(ValueError, "shoulder e4"):
+            s.sparse_ground(self.regions, a)
 
     def test_waist_zoom(self):
         from .waist_extension import scale
-        with self.assertRaisesRegex(ValueError,'silhouette'):
+
+        with self.assertRaisesRegex(ValueError, "silhouette"):
             scale(self.grid)
-        for width in (945,964,958):
+        for width in (945, 964, 958):
             self.grid.fill(0)
-            self.grid[810:850,550:550+width,1]=35
-            z=scale(self.grid)
-            self.assertAlmostEqual(z,.03796*width/945)
-            self.grid[824,550+width+6,1]=40
-            with self.assertRaisesRegex(ValueError,'silhouette'):
+            self.grid[810:850, 550 : 550 + width, 1] = 35
+            z = scale(self.grid)
+            self.assertAlmostEqual(z, 0.03796 * width / 945)
+            self.grid[824, 550 + width + 6, 1] = 40
+            with self.assertRaisesRegex(ValueError, "silhouette"):
                 scale(self.grid)
-        self.grid[810:850,550+958:550+970,1]=40
-        with self.assertRaisesRegex(ValueError,'silhouette'):
+        self.grid[810:850, 550 + 958 : 550 + 970, 1] = 40
+        with self.assertRaisesRegex(ValueError, "silhouette"):
             scale(self.grid)
 
     def test_waist_requires_fitted_views(self):
-        for key in 'ground','vehicle':
-            evidence=dict.fromkeys({'grid','movement','regions','height','ground','vehicle'}-{key})
-            with self.assertRaisesRegex(ValueError,'evidence'):
-                s.verified(s.WAIST,None,None,evidence)
+        for key in "ground", "vehicle":
+            evidence = dict.fromkeys({"grid", "movement", "regions", "height", "ground", "vehicle"} - {key})
+            with self.assertRaisesRegex(ValueError, "evidence"):
+                s.verified(s.WAIST, None, None, evidence)
