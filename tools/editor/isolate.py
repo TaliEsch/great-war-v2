@@ -49,10 +49,17 @@ def check_processes(processes, host):
     peers = {n for n,c,a in rows if n in boxes and c == 'Public_PGTerrai'
              and 'Public_PGTerrainEditor64.exe' in a}
     check(len(peers) <= 1, 'both editors already active')
+    supervisors = {a for n,c,a in rows if n in peers and c == 'bwrap'
+                   and '--unshare-all' in a and '/drive.py' in a and '--clearenv' in a}
     wine = {'wineserver', 'services.exe', 'winedevice.exe', 'plugplay.exe', 'svchost.exe',
             'explorer.exe', 'rpcss.exe', 'tabtip.exe'}
     for n, comm, args in rows:
         line = comm + ' ' + args
+        # A peer can bind its private Documents using the game directory
+        # name. Exempt only the exact supervisor/namespace command pair.
+        if comm == 'bwrap' and args in supervisors and (n in peers or n == host):
+            check(not re.search(r'(?i)compatdata|SteamLaunch|\.exe\b', args), 'unexpected bind')
+            continue
         if n in peers and (comm in wine or (comm in {'steam.exe', 'Public_PGTerrai'} and
                                             'Public_PGTerrainEditor64.exe' in args)):
             check(not re.search(r'(?i)TheGreatWar|compatdata|SteamLaunch', args), 'unexpected peer')
@@ -161,8 +168,23 @@ def waist_inputs(recipe, outputs):
             check(not any(n.startswith(name+'.') for n in outputs), 'preserve existing Waist save')
 
 
-def main(tag, recipe):
+def settle(path):
+    # Bounded quiet interval before normal preflight. No editor running yet.
+    streak = 0
+    for _ in range(80):
+        value = int(path.read_text())
+        check(value > 0, 'missing Tctl')
+        streak = streak+1 if value < 71000 else 0
+        if streak >= 3:
+            return
+        time.sleep(1)
+    raise SystemExit('background load too high')
+
+
+def main(tag, recipe, quiet=False):
     locked()
+    if quiet:
+        settle(sensor())
     root = Path.cwd()
     work = root / 'work'
     check(work.resolve() == work and work.is_dir(), 'work must be private local directory')
@@ -236,4 +258,5 @@ def main(tag, recipe):
 
 
 if __name__ == '__main__':
-    main(*sys.argv[1:])
+    quiet = sys.argv[1:2] == ['--settle']
+    main(*sys.argv[2 if quiet else 1:], quiet=quiet)

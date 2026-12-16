@@ -22,12 +22,27 @@ class Guard(unittest.TestCase):
                 '2 Public_PGTerrai Public_PGTerrainEditor64.exe\n'
                 '2 steam.exe steam.exe Public_PGTerrainEditor64.exe\n2 wineserver wineserver\n')
         isolate.check_processes(peer, '1')
-        for invalid in [peer.replace('2 ', '1 '), peer.split('\n',1)[1],
+        command = ' bwrap bwrap --unshare-all --clearenv /TheGreatWar/local /drive.py\n'
+        isolate.check_processes(peer + '1'+command + '2'+command, '1')
+        for invalid in [peer + '1'+command, peer.replace('2 ', '1 '), peer.split('\n',1)[1],
                         peer + '2 game.exe game.exe', peer + '1 wine wine',
                         peer + '2 steam.exe steam.exe TheGreatWar.exe',
                         peer + peer.replace('2 ', '3 '), 'garbage']:
             with self.assertRaises(SystemExit):
                 isolate.check_processes(invalid, '1')
+
+    @patch('isolate.time.sleep')
+    def test_settling(self, sleep):
+        path = Mock()
+        path.read_text.side_effect = [69000, 70500, 71000, 69500, 69000, 69999]
+        isolate.settle(path)
+        self.assertEqual(sleep.call_count, 5)
+        path.read_text.side_effect = [71500] * 80
+        with self.assertRaises(SystemExit):
+            isolate.settle(path)
+        path.read_text.side_effect = [0]
+        with self.assertRaises(SystemExit):
+            isolate.settle(path)
 
     def test_start(self):
         for value, ok in [('73999', True), ('74000', False), ('0', False),

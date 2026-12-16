@@ -5,7 +5,4 @@ umask 077
 cd "$(dirname "$(realpath "$0")")/../.."
 # Coordinator's two-slot helper owns the flock for this whole command.
 # Optional quiet interval inside the slot, before the normal preflight.
-exec /home/tali/Tali/AI/GreatWar/editor-lock bash -ec '
-    if [[ ${1:-} == --settle ]]; then shift; sleep 22; fi
-    exec python3 -I tools/editor/isolate.py "$@"
-' -- "$@"
+exec /home/tali/Tali/AI/GreatWar/editor-lock python3 -I tools/editor/isolate.py "$@"

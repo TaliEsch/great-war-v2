@@ -72,10 +72,10 @@ class Checks(unittest.TestCase):
         with patch('isolate.sp.check_output') as output:
             for line in ('wine64-preloader game', 'foo SteamLaunch AppId=123',
                          'steam /x/TheGreatWar/game', 'game.exe', 'proton run'):
-                output.return_value = line
+                output.return_value = '1 ' + line + ' arg'
                 with self.assertRaises(SystemExit):
                     isolate.idle()
-            output.return_value = 'python3 tools/editor/isolate.py'
+            output.return_value = '1 python3 tools/editor/isolate.py'
             isolate.idle()
 
     def test_no_lock(self):
