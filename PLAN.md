@@ -1,3 +1,5 @@
+**Current priority: [W33 consolidation](workers/W33.md) before new campaign code.** [Architecture](ARCHITECTURE.md) · [Pre-merge rules](docs/SANITY.md). Older implementation paths and package order are superseded.
+
 # V2 · active work
 
 1. [x] Separate developer plans from shipped content and identify the three historic placeholders ([04](docs/04-dev-plans.md)).
