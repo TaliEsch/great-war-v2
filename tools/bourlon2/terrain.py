@@ -1,28 +1,152 @@
-"""Expand the frozen differences without mutating W12."""
+"""Frozen design geometry and raster layers for the Bourlon comparisons."""
 from copy import deepcopy
 from functools import lru_cache
 import json
+from itertools import combinations
+from math import dist
+from pathlib import Path
 
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 
-from tools.bourlon.field import (D, ROOT, SIZE, TITLE as OLD, LOW, HIGH, box,
-                                  height, layout, masks, pixel, relief, require)
-from tools.bourlon.paint import road_mask
+from maps.cambrai.bourlon import relief, LOW, HIGH, COLS, ROWS
+from tools.maps.topology import require
+
+ROOT = Path(__file__).resolve().parents[2]
+SPEC = ROOT/'maps/bourlon/field.json'
+D = json.loads(SPEC.read_text())
+SIZE = COLS, ROWS
+OLD = 'V2_BOURLON_00'
+
+
+
+def pixel(p):
+    x, y = p
+    return 341+round(x/40), 419-round(y/40)
+
+
+def height(z, p):
+    c, r = pixel(p)
+    return round(LOW+int(z[r, c])*(HIGH-LOW)/255, 2)
+
+
+def box(rect):
+    a, b, c, d = rect
+    return pixel((a, d)), pixel((c, b))
+
+
+def clearance(p, rect):
+    x, y = p
+    a, b, c, d = rect
+    return min(x-a, c-x, y-b, d-y)
+
+
+def layout(d, z, blocked):
+    frame = dict(patches=[22,27], pixels=[COLS,ROWS], origin=[341,419], step=40,
+                 north='+Y', half=[13660,16760], skirt=1220, band=1040, range=[LOW,HIGH], water=0)
+    require(d['prefix'] == OLD and d['frame'] == frame, 'frame')
+    require(z.shape == (ROWS, COLS) and z.dtype == np.uint8 and height(z, (0, 0)) > 0, 'height')
+    zones = d['regions']
+    require(set(zones) == set('SNABXY'), 'region plan')
+    for k,suffix in zip('SABXYN', ('Allied_Home','Allied_01','Allied_02',
+                                 'German_01','German_02','German_Home')):
+        name,a,b,c,e = zones[k]
+        require(name == suffix and -13660 <= a < c <= 13660 and -16760 <= b < e <= 16760,
+                'region role')
+    for (_,a,b,c,e),(_,i,j,u,v) in combinations(zones.values(),2):
+        require(c<=i or u<=a or e<=j or v<=b, 'overlapping regions')
+    require(set(d['claims']) == set('ABXY') and set(d['commands']) == set('SN'), 'roles')
+    interior = [-11400,-14500,11400,14500]
+    playable = [-12440,-15540,12440,15540]
+    points, pads = {}, {}
+
+    def pad(key, zone, p, radius):
+        require(all(type(v) is int for v in p), 'coordinate')
+        require(clearance(p, d['regions'][zone][1:]) >= radius and
+                clearance(p, interior) >= radius, 'zone clearance '+key)
+        x, y = p
+        (l,t),(r,b) = box((x-radius,y-radius,x+radius,y+radius))
+        require(not blocked[t:b+1,l:r+1].any(), 'obstruction '+key)
+        require(LOW+int(z[t:b+1,l:r+1].min())*(HIGH-LOW)/255 > 0, 'wet pad')
+        points[key], pads[key] = p, radius
+
+    for k, (start, faction, x, y) in d['commands'].items():
+        require([start, faction] == (['000','Faction1'] if k == 'S' else ['001','Faction2']), 'seat')
+        require((x-20)%960 == (y-1220)%1600 == 0, 'grid hypothesis')
+        pad(k, k, (x,y), 1600)
+    for k, (label, x, y) in d['claims'].items():
+        require(label == D['claims'][k][0], 'claim role')
+        pad(k, k, (x,y), 800)
+    for a,b in combinations(d['claims'], 2):
+        require(max(abs(x-y) for x,y in zip(points[a],points[b])) > 5200, 'tracking spacing')
+    require([e[0] for e in d['exits']] == list('SSSNNNABXY'), 'magnet roles')
+    for i, (zone,x,y,u,v) in enumerate(d['exits']):
+        flag = (x,y)
+        for p in (flag,(x+75,y+75)):
+            require(clearance(p, playable) >= 400 and clearance(p, interior) <= -400 and
+                    clearance(p, d['regions'][zone][1:]) >= 400, 'band')
+        require((x == u) != (y == v) and 1200 <= dist(flag,(u,v)) <= 1600, 'offset')
+        (l,t),(r,b) = box((min(x,u)-400,min(y,v)-400,max(x,u)+400,max(y,v)+400))
+        require(not blocked[t:b+1,l:r+1].any(), 'exit obstruction')
+        require(LOW+int(z[t:b+1,l:r+1].min())*(HIGH-LOW)/255 > 0, 'wet exit')
+        # Sweep a disc down the flag-to-interior segment, not just endpoints.
+        for k,radius in pads.items():
+            a,b = points[k]
+            nearest = (max(min(x,u), min(a,max(x,u))), max(min(y,v), min(b,max(y,v))))
+            require(dist((a,b),nearest) >= radius+400, 'exit spacing '+k)
+        pad('e'+str(i), zone, (u,v), 400)
+        points['m'+str(i)], pads['m'+str(i)] = flag, 400
+    for a,b in combinations(points, 2):
+        require(dist(points[a], points[b]) >= pads[a]+pads[b], 'spacing '+a+b)
+    records = {}
+    for k,p in points.items():
+        if k in ('S','N'):
+            role = 'MARKER_PLAYER_START_'+d['commands'][k][0]
+        elif k in d['claims']:
+            role = 'CAPTURE_POINT_'+zones[k][0].upper()+'_000'
+        elif k.startswith('m'):
+            role = f'REINFORCEMENT_SPAWN_POINT_MAGNET_OBJECT_{int(k[1:]):03d}'
+        else:
+            role = 'survey anchor only; do not place'
+        records[k] = dict(xy=p, pixel=pixel(p), height=height(z,p), pad=pads[k], role=role)
+    return records
+
+
+def routes(d, widths, inks):
+    for width, ink in zip(widths, inks, strict=True):
+        for i, road in enumerate(D['roads']):
+            d.line(list(map(pixel,road)),ink,width+(2 if i in (0,1) else 0),joint='curve')
+
+
+def road_mask():
+    im = Image.new('L',SIZE)
+    routes(ImageDraw.Draw(im),[7],[255])
+    return np.asarray(im,bool)
+
 
 OPTIONS = ROOT/'maps/bourlon2/options.json'
 VARIANTS = json.loads(OPTIONS.read_text())
 TITLE = 'V2_BOURLON_01'
 Z = relief()
 GOALS = {k:tuple(v[1:]) for k,v in D['claims'].items()}
-RESERVES = dict(g22=(-5200,-5480),g62=(4640,-5480),g26=(-5200,5480),g66=(4640,5480))
-CASES = dict(plain={}, costly=dict(factor=2), dense=dict(factor=3, porous=True),
-             commands=dict(hq=1840), fixed=dict(fixed=True),
-             west=dict(cut='west'), east=dict(cut='east'), crest=dict(cut='crest'),
-             slowWest=dict(cut='west',factor=2), slowEast=dict(cut='east',factor=2),
-             sealed=dict(cut='west',fixed=True,porous=True,factor=3),
-             reverse=dict(cut='east',fixed=True,porous=True,factor=3))
-WITHHELD = dict(buffer=640, hq=1840, factor=2, short=True)
+SCENARIOS = ROOT/'maps/bourlon2/scenarios.json'
+CONFIG = json.loads(SCENARIOS.read_text())
+SEATS = CONFIG['seats']
+RESERVES = {k:tuple(xy) for k,xy in CONFIG['reserves'].items()}
+CASES = CONFIG['cases']
+WITHHELD = CONFIG['withheld']
+require(list(SEATS.items()) == [('allied','AB'),('central','XY')] and
+        ''.join(SEATS.values()) == ''.join(GOALS), 'control roles')
+require(set(RESERVES) == {'g22','g62','g26','g66'} and
+        all(len(p)==2 and all(type(v) is int and abs(v)<11400 and v%40==0 for v in p)
+            for p in RESERVES.values()), 'reserve positions')
+for case in [*CASES.values(), WITHHELD]:
+    require(case.keys() <= {'factor','cut','hq','buffer','fixed','porous','short'} and
+            all(type(case[k]) is bool for k in case.keys() & {'fixed','porous','short'}) and
+            all(type(case[k]) is int and 0 < case[k] <= 2000 and case[k]%40 == 0
+                for k in case.keys() & {'hq','buffer'}) and
+            ('cut' not in case or case['cut'] in D['stress']) and
+            type(case.get('factor',1)) is int and 1 <= case.get('factor',1) < 10, 'scenario')
 
 
 def plan(name):
@@ -46,10 +170,15 @@ def origins(name):
 @lru_cache(None)
 def layers(name):
     wood = Image.new('L', SIZE)
-    for pts in plan(name)['stands'].values():
+    plug = Image.new('L', SIZE)
+    for key, pts in plan(name)['stands'].items():
         ImageDraw.Draw(wood).polygon(list(map(pixel,pts)),1)
-    _,plug,town = masks('lane')
-    return np.asarray(wood,bool), plug if name == 'lane' else np.zeros_like(plug), town
+        if key.endswith('plug'):
+            ImageDraw.Draw(plug).polygon(list(map(pixel,pts)),1)
+    town = Image.new('L', SIZE)
+    for rect in D['village']:
+        ImageDraw.Draw(town).rectangle(box(rect), 1)
+    return tuple(np.asarray(im, bool) for im in (wood, plug, town))
 
 
 def check(name):

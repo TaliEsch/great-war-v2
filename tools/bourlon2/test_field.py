@@ -6,13 +6,21 @@ from copy import deepcopy
 
 import numpy as np
 
-from tools.bourlon.field import D
-from tools.bourlon.test_field import orientation
 from .control import directory
 from .models import grid_search, hit, sample
-from .screen import (CASES, WITHHELD, GOALS, Mesh, Grid, compile_grid, starts,
+from tools.twwf.sim import (CASES, WITHHELD, GOALS, Mesh, Grid, compile_grid, starts,
                      probe, choices, group)
-from .terrain import (OLD, TITLE, Z, check, layers, layout, pixel, plan, surface)
+from .terrain import (D, OLD, TITLE, Z, check, layers, layout, pixel, plan, surface)
+
+
+def orientation(player, side_b_location):
+    # Player is Side A. Side B is the other faction; test the proposed fixed S/N.
+    ai = 3-player
+    north = ai if side_b_location == 'NORTH' else player
+    ordered = (3-north,north)
+    if tuple('Faction'+str(i) for i in ordered) != tuple(D['commands'][k][1] for k in 'SN'):
+        raise ValueError('reversed control')
+    return ('NorthPlayer','South') if player == north else ('SouthPlayer','North')
 
 
 class Field(unittest.TestCase):

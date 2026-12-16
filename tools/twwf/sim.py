@@ -3,14 +3,34 @@ from math import dist
 import sys
 
 from tools.maps.topology import analyse, require
-from tools.bourlon.screen import responses, write
-from tools.bourlon.field import SEATS
-from .control import directory, sums
-from .terrain import CASES, WITHHELD, GOALS, RESERVES, VARIANTS, check, sweep
-from .models import Mesh, Grid, compile_grid
+import json
+from tools.bourlon2.control import directory, sums
+from tools.bourlon2.terrain import SEATS, CASES, WITHHELD, GOALS, RESERVES, VARIANTS, check, sweep
+from tools.bourlon2.models import Mesh, Grid, compile_grid
 
 SIDES = tuple(SEATS)
+ALLOWANCES = (7000,9000,12000)
 RADII = [0,1800,2200,2600]
+
+
+def write(path,data):
+    with path.open('x') as f:
+        json.dump(data,f,indent=2,allow_nan=False)
+        f.write('\n')
+
+
+def responses(moves):
+    """Classify each reserve's options after exactly one home loss."""
+    result = {}
+    for seat, home in SEATS.items():
+        away = SEATS[SIDES[1-SIDES.index(seat)]]
+        result[seat] = {limit:{} for limit in ALLOWANCES}
+        for start, costs in moves[seat].items():
+            trade = min(costs[g] for g in away)
+            for goal in home:
+                for limit, action in zip(ALLOWANCES, choices(costs[goal], trade), strict=True):
+                    result[seat][limit][start+'-'+goal] = action
+    return result
 
 
 def starts(case,lost=None):
@@ -53,7 +73,7 @@ def alternative(model, routes, g, radius, ids):
 
 def choices(restore,trade):
     return ['both' if max(restore,trade)<=a else 'trade' if trade<=a else
-            'restore' if restore<=a else 'neither' for a in (7000,9000,12000)]
+            'restore' if restore<=a else 'neither' for a in ALLOWANCES]
 
 
 def w2(out,model,case,g,radius,routes):
@@ -136,6 +156,7 @@ def line(label,r):
 
 
 def run(out,variants,cases):
+    require(set(variants) <= VARIANTS.keys() and set(cases) <= CASES.keys() | {'withheld'}, 'scenario selection')
     search = compile_grid(out)
     for name in variants:
         check(name)

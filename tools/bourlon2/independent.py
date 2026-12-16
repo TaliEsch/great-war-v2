@@ -1,7 +1,7 @@
 """Stricter than the crossing screen: separate launches and whole paths."""
 import sys
 
-from .screen import (CASES, WITHHELD, SEATS, SIDES, VARIANTS, GOALS, Grid, Mesh,
+from tools.twwf.sim import (CASES, WITHHELD, SEATS, SIDES, VARIANTS, GOALS, Grid, Mesh,
                      compile_grid, require, starts, group, best, sweep, overlap,
                      directory, sums, write)
 
