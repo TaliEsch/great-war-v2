@@ -13,8 +13,12 @@ OVERVIEW = ("org.gnome.Shell", "OverviewActive")
 os.environ["DISPLAY"] = os.environ.get("DISPLAY") or ":0"
 
 
-class Blocked(Exception):
+class BlockedError(Exception):
     """Only constant, non-personal messages may cross this boundary."""
+
+
+# Sibling scripts look up this name in the guard's runpy namespace.
+Blocked = BlockedError
 
 
 def command(*args):

@@ -1,13 +1,15 @@
 #!/usr/bin/python3 -I
 """One allowlisted key press/release, no typing."""
 
-from pathlib import Path
 import runpy
 import sys
+from pathlib import Path
+
+KEY_ARGC = 2
 
 guard = runpy.run_path(str(Path(__file__).resolve().with_name("game-front-check")))
 keys = {"esc": 1, "enter": 28, "space": 57}
-if len(sys.argv) != 2 or sys.argv[1] not in keys:
+if len(sys.argv) != KEY_ARGC or sys.argv[1] not in keys:
     print("usage: game-key esc|enter|space", file=sys.stderr)
     sys.exit(2)
 code = keys[sys.argv[1]]
