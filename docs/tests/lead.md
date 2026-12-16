@@ -245,3 +245,7 @@ Owner authorized isolated, playtime-counting skirmish only. Never inspect, copy 
 ### 16 December 06:50 · input control only
 
 `tools/private-smoke display` on a cold start (heavy queue, `editor-lock --game`, private headless Gamescope, no game or Steam mounted). A static surface earlier exited without a receipt despite zero process status. Now require the actual foreground title and 1600×900 geometry, reject wrong title and bounds, require receipt of the exact button release at (321,712), check both composed frame colours away from the heartbeat and require the completion line. `work/private/display.WnmPkqyp` recorded all three and peak sampled Tctl 70.875°C. Guard now refuses at 62°C before start; 85°C abort and 90 seconds unchanged. This is **not** gameplay or proof of authentication. The previous personal client path remains closed; asked for isolated client storage and separately for campaign test authority. No Steam or authentication retry.
+
+### 16 December 07:04 · one temperature policy
+
+Supersedes lower temporary preflights in prior notes and retired scratch wrappers. All tracked editor and game launch paths use `tools/twwf/thermal.py`: admit below 74°C; terminate at 85°C or sensor loss. Removed four editor watchdog copies, including the pocket-specific 58°C override. Inert CPU-0 checks: thermal 3, game guard 4, start/stand 8 and editor 40. No launch. W21 remains reopened without an accepted boundary change. W22 and W23 returned observation criteria, not in-game evidence.

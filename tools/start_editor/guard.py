@@ -6,18 +6,7 @@ import signal
 import subprocess as sp
 import time
 
-
-def sensor(root=Path('/sys/class/hwmon')):
-    devices = [p.parent for p in root.glob('hwmon*/name') if p.read_text().strip() == 'k10temp'
-               and (p.parent/'temp1_label').read_text().strip() == 'Tctl']
-    device, = devices
-    return device/'temp1_input'
-
-
-def safe(path, limit):
-    sample = int(path.read_text())
-    print(f'{time.monotonic():.2f} Tctl {sample}', flush=True)
-    return 0 < sample < limit
+from tools.twwf.thermal import safe, sensor, STOP
 
 
 def restrict():
@@ -36,7 +25,7 @@ def monitor(child, path, deadline):
         try:
             return child.wait(timeout=.5)
         except sp.TimeoutExpired:
-            if not safe(path, 85000) or time.monotonic() >= deadline:
+            if not safe(path, STOP) or time.monotonic() >= deadline:
                 return 75
 
 
@@ -45,7 +34,7 @@ def run(args, folder, limit):
     # bwrap writes child-pid before unblocking the sandbox.
     signal.signal(signal.SIGTERM, lambda *_: exit_signal())
     path = sensor()
-    if not safe(path, 74000):
+    if not safe(path):
         return 75
     deadline = time.monotonic()+limit
     info = folder/'namespace.json'

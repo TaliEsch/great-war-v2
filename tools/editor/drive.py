@@ -134,8 +134,8 @@ with (folder/'steps').open() as f:
         elif op == 'wheel':
             do('click', '--repeat', a[0], '--delay', '85', a[1])
         elif op == 'seam':
-            if os.environ.get('COLD_SEAM') != '1' or a != ['1305','776','1450','875']:
-                raise SystemExit('not the cold seam')
+            if os.environ.get('POCKET_RECIPE') != '1' or a != ['1305','776','1450','875']:
+                raise SystemExit('not the approved pocket recipe')
             do('mousemove', *a[:2], 'keydown', 'Control_L', 'sleep', '1.3',
                'mousedown', '1', 'sleep', '1.3', 'mousemove', *a[2:], 'sleep', '1.6',
                'mouseup', '1', 'sleep', '.9', 'keyup', 'Control_L')

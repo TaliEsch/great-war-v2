@@ -30,7 +30,7 @@ def evidence(tag, recipe):
     check('read-only Data and Custom_Maps, cpu0 nice19 lp1' in lines and
           'closing private session None' in lines, 'incomplete session')
     temps = [int(line.split()[2]) for line in lines if line.startswith('Tctl ')]
-    check(0<min(temps) and temps[0]<62000 and max(temps)<85000, 'unsafe Tctl')
+    check(0<min(temps) and temps[0]<74000 and max(temps)<85000, 'unsafe Tctl')
     commands = [line.split(' ',1) for line in lines if re.match(r'^\d+\.\d+ ',line)]
     check([line for t,line in commands]==steps.splitlines(), 'driver trace mismatch')
     screen = (1600,1600 if steps.startswith('tall\n') else 1050)

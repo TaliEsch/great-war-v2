@@ -13,7 +13,7 @@
 | Rail logistics | SHOULD | No | No | No |
 | Lessons and doctrine | COULD | No | No | No |
 | Belleau Waist | First play check | Standalone skirmish; paint only, no forest effects | No | No |
-| Bellicourt | Second play check | Standalone skirmish; historical starts not enabled | No | No |
+| Bellicourt | Second play check | Standalone skirmish; W21 reopened, no verified boundary change | No | No |
 | Bourlon | Third play check | Partial: sparse editor field, no working woods | No | No |
 | New maps in campaign | MUST | No front bindings yet | No | No |
 | Foothold, line inspection and HUD | Skirmish controls | Two stock-map prototypes, Lua only | No | No |

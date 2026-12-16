@@ -67,12 +67,12 @@ class Guards(unittest.TestCase):
             local(p)
 
     def test_thermal(self):
-        watch = runpy.run_path(str(ROOT/'tools/editor/watch.py'))
+        watch = runpy.run_path(str(ROOT/'tools/twwf/thermal.py'))
         p = self.tmp/'temp'
-        for value in ('62000','0','bad'):
+        for value in ('74000','0','bad'):
             p.write_text(value)
             with self.assertRaises(RuntimeError):
-                watch['read'](p,62000)
+                watch['read'](p,74000)
         p.write_text('85000')
         stops=[]
         for _ in range(2):

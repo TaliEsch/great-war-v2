@@ -176,12 +176,12 @@ def main(tag, name, candidate='original'):
         args.extend(['--setenv', key, val])
     guard = runpy.run_path(str(root/'tools/smoke-guard.py'))
     sensor = guard['sensor']()
-    check(guard['safe'](sensor, 74000), 'Tctl too high')
+    check(guard['safe'](sensor), 'Tctl too high')
     os.sched_setaffinity(0, {0} & os.sched_getaffinity(0))
     if os.nice(0) < 15:
         os.nice(15 - os.nice(0))
     args.extend(['--ro-bind', str(sensor.resolve(strict=True)), '/temp',
-                 '--ro-bind', str(root/'tools/landscape/watch.py'), '/watch.py',
+                 '--ro-bind', str(root/'tools/twwf/thermal.py'), '/watch.py',
                  '--chdir', '/game', '/usr/bin/python3', '-I', '/watch.py'])
     idle(slot)
     inkling(user=True)

@@ -66,7 +66,7 @@ def sandbox(run, variant, sensor, init=False):
         args.extend(['--ro-bind',str(WORK/variant),'/'+str(CUSTOM)])
     args.extend(['--bind',str(run),'/evidence',
                  '--ro-bind',str(ROOT/'tools/editor/drive.py'),'/drive.py',
-                 '--ro-bind',str(ROOT/'tools/editor/watch.py'),'/watch.py',
+                 '--ro-bind',str(ROOT/'tools/twwf/thermal.py'),'/watch.py',
                  '--ro-bind',str(PACKAGE/'preflight.py'),'/preflight.py',
                  '--ro-bind',str(sensor.resolve(strict=True)),'/temp'])
     env = dict(PATH='/usr/bin:/bin', HOME='/home', USER='tali', LANG='C.UTF-8', DISPLAY=':93',
@@ -101,19 +101,13 @@ def main(tag, recipe):
     (run/'overlay').write_text(variant+'\n'+before)
     sensor = GUARD['sensor']()
     args = sandbox(run,variant,sensor,recipe=='init')
-    for _ in range(60):
-        check(GUARD['safe'](sensor,85000),'Tctl unsafe')
-        if GUARD['safe'](sensor,62000):
-            break
-        time.sleep(5)
-    else:
-        raise SystemExit('Tctl not cool')
+    check(GUARD['safe'](sensor),'Tctl unsafe')
     HOST['idle'](slot)
     HOST['inkling'](user=True)
     HOST['inkling']()
     HOST['idle'](slot)
     check(locked()==slot, 'lost slot')
-    check(GUARD['safe'](sensor,62000),'Tctl rose')
+    check(GUARD['safe'](sensor),'Tctl rose')
     with (run/'console').open('x') as out:
         code = sp.run(args,stdin=sp.DEVNULL,stdout=out,stderr=sp.STDOUT).returncode
     check(locked()==slot and overlay(variant)==before,'lock or field drift')

@@ -28,11 +28,12 @@ RECIPES = {'extend': HERE/'extend.steps',
 
 
 def cooldown(sensor, attempts=180, pause=time.sleep):
+    thermal = runpy.run_path(str(ROOT/'tools/twwf/thermal.py'))
     cold = 0
     for _ in range(attempts):
         t = int(sensor.read_text())
-        check(0 < t < 85000, 'invalid or hot sensor')
-        cold = cold+1 if t < 62000 else 0
+        check(0 < t < thermal['STOP'], 'invalid or hot sensor')
+        cold = cold+1 if t < thermal['START'] else 0
         if cold >= 3:
             return
         pause(1)
@@ -102,19 +103,19 @@ def main(tag, recipe, version=None):
     guard = runpy.run_path(str(root/'tools/smoke-guard.py'))
     sensor = guard['sensor']()
     cooldown(sensor)
-    check(guard['safe'](sensor, 62000), 'Tctl too high')
+    check(guard['safe'](sensor), 'Tctl too high')
     os.sched_setaffinity(0, {0, 1} & os.sched_getaffinity(0))
     if os.nice(0) < 15:
         os.nice(15 - os.nice(0))
     args.extend(['--ro-bind', str(sensor.resolve(strict=True)), '/temp',
-                 '--ro-bind', str(root/'tools/editor/watch.py'), '/watch.py',
+                 '--ro-bind', str(root/'tools/twwf/thermal.py'), '/watch.py',
                  '--chdir', '/game', '/usr/bin/python3', '-I', '/watch.py'])
     idle(slot)
     inkling(user=True)
     inkling()
     idle(slot)
     check(locked() == slot, 'lost slot')
-    check(guard['safe'](sensor, 62000), 'Tctl rose during preflight')
+    check(guard['safe'](sensor), 'Tctl rose during preflight')
     # Timeout inside PID namespace: PID 1 exits with driver; kernel reaps
     # namespace children before the outer bwrap (and then editor-lock) returns.
     with (run/'console').open('w') as out:

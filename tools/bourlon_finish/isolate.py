@@ -169,18 +169,14 @@ def main(tag, recipe, variant):
                __EGL_VENDOR_LIBRARY_FILENAMES='/usr/share/glvnd/egl_vendor.d/50_mesa.json', LIBGL_ALWAYS_SOFTWARE='1', LP_NUM_THREADS='1', DXVK_FRAME_RATE='6', PROTON_USE_WINED3D='1', PROTON_USE_XALIA='0', DXVK_LOG_LEVEL='info', DXVK_LOG_PATH='Z:\\evidence', WINEDEBUG='-all,err+all')
     for key, val in env.items():
         args.extend(['--setenv', key, val])
-    guard = runpy.run_path(str(root/'tools/smoke-guard.py'))
+    guard = runpy.run_path(str(package.parent/'smoke-guard.py'))
     sensor = guard['sensor']()
-    for _ in range(24):
-        if guard['safe'](sensor, 63000):
-            break
-        time.sleep(5)
-    check(guard['safe'](sensor, 67000), 'Tctl too high')
+    check(guard['safe'](sensor), 'Tctl too high')
     os.sched_setaffinity(0, {0, 1} & os.sched_getaffinity(0))
     if os.nice(0) < 15:
         os.nice(15 - os.nice(0))
     args.extend(['--ro-bind', str(sensor.resolve(strict=True)), '/temp',
-                 '--ro-bind', str(package/'watch.py'), '/watch.py',
+                 '--ro-bind', str(package.parent/'twwf/thermal.py'), '/watch.py',
                  '--chdir', '/game', '/usr/bin/python3', '-I', '/watch.py'])
     idle()
     inkling(user=True)

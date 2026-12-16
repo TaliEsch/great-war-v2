@@ -22,7 +22,7 @@ Run from the repository root. Public commands are thin entry points; Python impo
 
 | Module | Responsibility and boundary |
 |---|---|
-| `isolate` | Private roots, namespace, lock, process/service checks, thermal guard, timeout and teardown. Sole launcher for `drive` and `game`. No map logic. |
+| `isolate` | Private roots, namespace, lock, process/service checks, thermal guard, timeout and teardown. Uses `thermal.py` (start <74°C, abort ≥85°C or missing). Sole launcher for `drive` and `game`. No map logic. |
 | `drive` | Interpret validated editor actions, wait for observed states, emit evidence. `screen` reads images, transforms coordinates and compares masks; never launches or clicks. |
 | `mapio` | Read, validate and write original map inputs and editor outputs. Map dimensions, palettes, steps and geometry are data, not Python branches per field. |
 | `sim` | Consume the map model and explicit inputs, return paired results. Route and experiment *screens* belong here, not in UI `screen`. No launching, packaging or result promotion. |

@@ -1,28 +1,20 @@
 """Temperature guard for this machine's short private game probes only."""
 from pathlib import Path
 import os
+import runpy
 import signal
 import subprocess
 import sys
 import time
 
 
-def sensor():
-    files = [p.parent / 'temp1_input' for p in Path('/sys/class/hwmon').glob('hwmon*/name')
-             if p.read_text().strip() == 'k10temp' and (p.parent / 'temp1_label').read_text().strip() == 'Tctl']
-    if len(files) != 1:
-        raise RuntimeError('Require one k10temp Tctl input')
-    return files[0]
-
-
-def safe(path, limit):
-    value = int(path.read_text())
-    print(f'Tctl {time.monotonic():.2f} {value}', flush=True)
-    return 0 < value < limit
+# Also used by legacy launch scripts under python -I.
+thermal = runpy.run_path(str(Path(__file__).with_name('twwf')/'thermal.py'))
+safe, sensor, STOP = (thermal[key] for key in ('safe', 'sensor', 'STOP'))
 
 
 def guard(path, args):
-    if not safe(path, 62000):
+    if not safe(path):
         return 75
     with subprocess.Popen(args) as child:
         try:
@@ -31,7 +23,7 @@ def guard(path, args):
                 try:
                     return child.wait(timeout=.5)
                 except subprocess.TimeoutExpired:
-                    if not safe(path, 85000) or time.monotonic() >= deadline:
+                    if not safe(path, STOP) or time.monotonic() >= deadline:
                         return 75
         finally:
             if child.poll() is None:
