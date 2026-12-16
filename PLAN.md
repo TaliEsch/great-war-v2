@@ -36,11 +36,15 @@ This plan and [ARCHITECTURE.md](ARCHITECTURE.md) are the project overview for ea
 
 ## Delivery and quality
 
-- [Desktop diagnosis](OWNER-DECISIONS.md#evening-16-dec-2026--desktop-diagnosis-and-recovery): P workers inspect full-desktop frames and may retain those that explain a stall privately. Never click or type outside the foreground game. Only Claude's `game-focus` may recover focus; require a fresh check afterwards. P11 showed the Activities overview. Fixture guards are available; in-game save discovery is unverified. After P11 cleanup and tool review, use the controlled TEST route, not another ordinary retry.
+- [Desktop diagnosis](OWNER-DECISIONS.md#evening-16-dec-2026--desktop-diagnosis-and-recovery): P workers inspect full-desktop frames and may retain those that explain a stall privately. Never click or type outside the foreground game. Only the runner’s `game-focus` may recover focus; require a fresh check afterwards. P11 showed the Activities overview. Fixture guards are available; in-game save discovery is unverified. After P11 cleanup and tool review, use the controlled TEST route, not another ordinary retry.
 
 - At least through mid-January 2027, then until the owner is completely satisfied. No freeze or final deadline. Use the time for verification, balance and regressions, not more simultaneous features.
 - [Live ledger](PROGRESS.md): two mechanics maximum including implementation and play-test. Reach real play within 48 hours of starting implementation or shrink/cut. Independently verified mechanic count must grow at least every 48 hours. No clock reset for a different method. Record missed gates and one-line cut reasons. The [roadmap](PROGRESS.md#roadmap--order-not-deadlines) is an order, not dates.
 - One integrated tagged master build daily; stage and launch via the [approved workflow](ARCHITECTURE.md#build-and-play-boundary). **22 December evening** is a verified-only owner trial unless cancelled. Keep unverified content out, not just labelled. Private offline single-player only; no publishing. The lead manages workers and judges evidence, Claude audits safety, Gemini reviews exact PR tips. No self-certification.
+
+## Runner ownership
+
+[Owner transfer](OWNER-DECISIONS.md#evening-16-dec-2026--lead-owns-runner-and-testing): the lead builds and maintains every runner and test tool, including future guarded installation if the conditional Deep Front fallback qualifies. Delegate scoped offline work to workers; Claude audits only. Contact Claude for owner decisions or genuine blockers, not implementation. Move the current commands into reviewed `tools/runner/` in stages, retaining the [seven safeguards](ARCHITECTURE.md#runner-ownership-and-migration), stable external command paths and a rollback. Exercise synthetic roots before activation, never replace a live run's helpers. No current engine work.
 
 ## Parallel tooling · not mechanic slots
 
@@ -48,4 +52,4 @@ This plan and [ARCHITECTURE.md](ARCHITECTURE.md) are the project overview for ea
 
 1. [W40](workers/W40.md): offline prediction from native XML, route, date and count; compare independent forecasts against real loads. Never invent pooled map assignments.
 2. Lead: gated private TEST-only battle end with chosen winner, investigate result tiers and turn shortcuts. Keep real settlement and show the actual result. Enforce exclusion in packaging and checks. No test helper in daily, trial or release.
-3. [Runner fixture request and recorded route](docs/tests/fast-return.md): Claude handles guarded save transfer only. Until available use fresh games. Every stable route step still needs a fresh foreground checkpoint; no battle bot.
+3. [Runner fixture request and recorded route](docs/tests/fast-return.md): Only the lead-owned runner handles save transfer. Verify import visibility in-game before relying on it. Every stable route step still needs a fresh foreground checkpoint; no battle bot.
