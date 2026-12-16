@@ -69,7 +69,7 @@ def minimap(stem, terrain, picture, sparse):
         raise ValueError('unreviewed terrain/minimap pair')
 
 
-def selector(mod, game, *, crossing=False, solo=False, wood=None, integration=False, sparse=None, pair=False, supply=False):
+def selector(mod, game, *, crossing=False, solo=False, wood=None, integration=False, sparse=None, pair=False, front=False):
     if not __debug__:
         raise RuntimeError('Assertions must be enabled')
     flag = {'V2_WAIST_00': (187, 421), 'V2_BOURLON_01': (186, 500)}
@@ -85,13 +85,13 @@ def selector(mod, game, *, crossing=False, solo=False, wood=None, integration=Fa
     meta = ET.parse(mod / 'TheGreatWar_Mod.xml').getroot()
     assert meta.tag == 'GreatWarMods' and len(meta) == 1
     role = 'ModInfo/ModTypeText'
-    if supply:
+    if front:
         assert pair and meta.findtext(role) == 'TEXT_MOD_MANAGER_MOD_TYPE_GENERAL'
     else:
         assert meta.findtext(role) == ET.parse(sample / 'TheGreatWar_Mod.xml').findtext(role)
     if integration:
         assert crossing and not solo and not wood
-    minor = '8' if supply else '6' if pair else '5' if integration else ('4' if crossing or wood else '3')
+    minor = '9' if front else '6' if pair else '5' if integration else ('4' if crossing or wood else '3')
     assert (meta.findtext('ModInfo/VersionHigh'), meta.findtext('ModInfo/VersionLow')) == ('0', minor)
     header, *rows = text(mod / 'Data/Text/V2.csv')
     sample_csv, = (sample / 'Data/Text').glob('*.csv')
@@ -100,10 +100,14 @@ def selector(mod, game, *, crossing=False, solo=False, wood=None, integration=Fa
     labels = {row[0]: row[3] for row in rows}
     assert len(rows) == len(labels) == len(set(labels.values())) == 2*count
     config = ET.parse(mod / 'Data/XML/ModConfig.xml').getroot()
-    if supply:
+    if front:
         constants = config.find('ModConfig/AdditionalGameConstantsXMLFiles')
-        assert constants is not None and len(constants)==1 and constants.findtext('Entry')=='V2_Supply.xml'
-        assert (mod / 'Data/XML/V2_Supply.xml').is_file()
+        assert constants is not None and len(constants)==1 and constants.findtext('Entry')=='V2_FrontAge.xml'
+        assert (mod / 'Data/XML/V2_FrontAge.xml').is_file()
+        entries = config.find('ModConfig/AdditionalInstancesXMLFiles')
+        assert [e.text for e in entries] == ['V2_Fields.xml','V2_FrontLeaves.xml']
+        assert (mod / 'Data/XML/V2_FrontLeaves.xml').is_file()
+        entries.remove(entries[1])
         config[0].remove(constants)
     assert config.tag == 'ModConfigs' and len(config) == len(config[0]) == len(config[0][0]) == 1
     assert config.findtext('ModConfig/AdditionalInstancesXMLFiles/Entry') == 'V2_Fields.xml'

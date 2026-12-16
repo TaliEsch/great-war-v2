@@ -9,16 +9,17 @@
 - [Design and source audit](../../../docs/designs/front_memory.md). Never install the source tree.
 
 ## Invariants
-- Daily 0.8 adds only `V2_Supply.xml` to the pinned skirmish kits via `package.supply_daily`.
-  One purchase amount; preserve rates, balances, limits and field text. No depot override.
+- Daily 0.9 uses `package.front_daily` to add `V2_FrontAge.xml` and `V2_FrontLeaves.xml`.
+  Change only the battle-count multiplier and the two dated leaf scripts of one family.
+  `Modify` on an Instance is a hypothesis. No new maps, Supply override or observer.
 - Never register the rebuild fragment in an observer. No `Modify` in observer inputs.
 - Keep one private state, one additive basic price adjustment, and append only to the
   two leaf avatars' generator sets. Do not borrow the rain or holiday states.
 - The effect name must agree with Core's mechanic data. Never use a name from a save.
 
 ## Side effects
-- The order step is global while loaded. Use a new campaign. The engine owns conversion;
-  AI orders may use their separate amount. No new Lua payment or campaign registration.
+- The battle-age multiplier is global. Use a disposable new campaign; never reuse a save.
+  Even unrelated fronts could age faster. Historical 0.8 Supply input excluded.
 - XML is inert outside the selected registrations. The observer adds a campaign card;
   its script and UI boundaries are described in the MapScripts and V2 contracts.
 - A future effect package would modify both avatars globally while loaded. Test actual

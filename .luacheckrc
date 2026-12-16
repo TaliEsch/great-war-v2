@@ -33,3 +33,9 @@ files['mod/Data/luaversions/current/lua/MapScripts/V2_Campaign.lua'] = {
                         'CAMPAIGN_STRATEGIC_ALLIES_01', V2_MEMORY_1916 = {read_only = false}
                     }}}}}
 }
+files['mod/Data/luaversions/current/lua/MapScripts/V2_Front.lua'] = {
+    globals = {'SetObjectiveText'},
+    read_globals = {'Get_Instance_Name','MapData','Phase01_ObjectiveObjects',
+        PGServer = {fields = {'Get_Current_Defender_Strategic_Region','Get_Current_Front_Battle_Count','Get_Current_Front_Age'}},
+        Misc = {fields = {'ListBoxText_Set_Text','ListBoxText_Add_Text','ListBoxText_Set_Hidden'}}}
+}
