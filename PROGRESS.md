@@ -29,6 +29,11 @@
 
 **Trial 22 Dec 2026 evening · freeze 29 Dec evening · integration, play tests, fixes and guide 30–31 Dec · final 1 Jan 2027.** Keep all eight and the maps in scope. Both handoffs exclude unverified features. A skirmish does not verify a campaign feature. Play-tests run in play-test workers via `../real-game-run` (AGENTS, owner 16 Dec). At risk: precise physical damage replay, permanent point control and the cross-battle state bridge. No full railway simulator or per-unit XP system forecast.
 
+## 16 Dec 14:55 UTC · owner cadence comparison
+
+- #32 `7f34646` against `b80d456`: reviewed decision, slot rules, timestamps and queue changes across ten docs; no tool, runtime or deployment changes. Lead `tools/check` on master and proposed tree (`work/cadence.gLQShAKD`): 11 tools folders / 194 files, 140 Python / 16,149 lines, full duplicate reports both zero, 18 mod Lua, 66 shared + 4 smoke and 4 offline replays unchanged.
+- P7 decision before purchase: H04a existing depot I in Villers-Bretonneux offered upgrade at 700. H05a Amiens empty, matching crates, 400. Lead approved exactly one basic order at the visible 400, not the 600 expected from the reference XML. Price was not modified by 0.7. No approval for a second order.
+
 ## 16 Dec 14:50 UTC · research investment queued
 
 - [Owner selected integer rescaling](OWNER-DECISIONS.md#later-16-dec--binding-choice-rescale-research-option-1). Full independent design review after current priorities. Test ×4 first; exact no-lab timing required across starting banks, award paths, every price and both AI and human play. New lab +1 in scaled units only. Evaluate Supply fees independently, protecting attack affordability. No daily change or implementation approval.
