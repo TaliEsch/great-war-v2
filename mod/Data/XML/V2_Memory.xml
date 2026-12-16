@@ -1,0 +1,10 @@
+<?xml version="1.0"?>
+<Instances>
+  <Instance Name="V2_MEMORY_1916" Variant="CAMPAIGN_STRATEGIC_ALLIES_01">
+    <LocationNameTextID>TEXT_V2_MEMORY</LocationNameTextID>
+    <LocationDescriptionTextID network="client">TEXT_V2_MEMORY_DESC</LocationDescriptionTextID>
+    <BattleLoadStrategicTitleTextID network="client">TEXT_V2_MEMORY</BattleLoadStrategicTitleTextID>
+    <BattleLoadStrategicDescriptionTextID network="client">TEXT_V2_MEMORY_DESC</BattleLoadStrategicDescriptionTextID>
+    <LuaMapScriptName>lua\MapScripts\V2_Campaign.lua</LuaMapScriptName>
+  </Instance>
+</Instances>

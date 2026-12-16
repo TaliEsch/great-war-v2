@@ -6,9 +6,9 @@ import subprocess
 import sys
 import tempfile
 if __package__:
-    from .twwf.package import ROOT, WORK, archive_check, checksums, git, revision
+    from .twwf.package import ROOT, WORK, archive_check, manifest, revision, snapshot as selected
 else:
-    from twwf.package import ROOT, WORK, archive_check, checksums, git, revision
+    from twwf.package import ROOT, WORK, archive_check, manifest, revision, snapshot as selected
 
 PAYLOAD = {
     'TheGreatWar_Mod.xml', 'TheGreatWar_Mod.jpg', 'Data/Text/V2.csv',
@@ -20,22 +20,8 @@ PAYLOAD = {
 
 def snapshot(rev):
     # The tactical preview must never include unregistered campaign modules or contracts.
-    entries = git('ls-tree', '-rz', rev, '--', 'INSTALL.md',
-                  *sorted('mod/'+name for name in PAYLOAD)).split(b'\0')[:-1]
-    expected = {'INSTALL.md', *('mod/' + name for name in PAYLOAD)}
-    files = {}
-    for entry in entries:
-        info, name = entry.decode('utf-8').split('\t', 1)
-        mode, kind, oid = info.split()
-        if (mode, kind) != ('100644', 'blob') or name not in expected:
-            raise ValueError('Unexpected file or mode: ' + name)
-        expected.remove(name)
-        files[name.replace('mod/', 'V2/', 1)] = git('cat-file', 'blob', oid)
-    if expected:
-        raise ValueError(f'Missing files: {sorted(expected)}')
-    files['REVISION.txt'] = (rev + '\n').encode('ascii')
-    files['SHA256SUMS'] = checksums(files)
-    return files
+    source = selected(rev, {'mod/'+name for name in PAYLOAD})
+    return manifest({k[4:]:v for k,v in source.items()}, rev, 'INSTALL.md')
 
 
 def validate_preview(folder):
