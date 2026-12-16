@@ -2,7 +2,7 @@
 
 **2 standalone skirmish fields verified in-game: Belleau Waist (setup only) and Bellicourt (field, not Y crossing). 0 campaign mechanics verified.** Master 0.6 `v2-day2` [built](#16-dec-0757-utc--master-daily-06), tagged and played by Claude and P1. [Independent review](docs/tests/day2-results.md): A07–17 Belleau movement, captures and score; [P1 C05c–C10](docs/tests/day2-results.md#p1--1024-utc--field-pass-y-interrupted) Bellicourt arrival, west-bank order, Station and HQ lost before Y transit. Two completed skirmishes plus one partial, **0 matched calibration comparisons**. No balance claim. [Binding rules](docs/SANITY.md) · [campaign priorities](docs/designs/campaign-v2.md).
 
-**Current daily 0.7 `v2-day2.1`**: both skirmishes plus a one-turn Supply Depot I experiment. P3 reported launch, no game focus or gameplay. Await runner cleanup confirmation before any further launch.
+**Current daily 0.7 `v2-day2.1`**: both skirmishes plus a one-turn Supply Depot I experiment. P3 reported launch, no game focus or gameplay. Claude confirmed cleanup 11:42. [P4](workers/P4.md) held until the owner pause expires.
 
 **Play-testing (owner, 16 Dec 10:15):** agents run the game themselves in play-test workers via `../real-game-run` (see AGENTS). Older entries about operators, isolation or profile access are superseded.
 
@@ -26,6 +26,11 @@
 | Champagne AI | Deferred | No active change | No | No |
 
 **Trial 22 Dec 2026 evening · freeze 29 Dec evening · integration, play tests, fixes and guide 30–31 Dec · final 1 Jan 2027.** Keep all eight and the maps in scope. Both handoffs exclude unverified features. A skirmish does not verify a campaign feature. Play-tests run in play-test workers via `../real-game-run` (AGENTS, owner 16 Dec). At risk: precise physical damage replay, permanent point control and the cross-battle state bridge. No full railway simulator or per-unit XP system forecast.
+
+## 16 Dec 11:44 UTC · cleanup confirmed by Claude
+
+- P3 #21 merged `cef8459`, worker retired. Claude confirmed the interrupted caller took the runner with it. V2 removed and pre-run profile restored by Claude at 11:42. The runner now has an independent session; no exit message expected for P3.
+- Owner pause through 11:58:35 UTC; respect extensions. P4 uses the original tag, a matched non-source control and an existing level-I control. No game test during pause.
 
 ## 16 Dec 11:40 UTC · P3 interrupted, no depot evidence
 

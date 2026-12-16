@@ -6,3 +6,4 @@ Could not rule out a focus conflict. No attempt to switch windows, no further ca
 11:38:40 · clearance received, but original shell PID gone, no game session detected; 11:39:01 no heavy run. Exit cause and cleanup **unconfirmed**: no closure or removal receipt. Escalated to lead; no manual intervention.
 E02–10 not reached: build display, mod status, campaign settings, regions, price, balances, pending order, turn and delivery all unobserved. No purchase or gameplay claim.
 Next: keep [0.7 depot delay](../docs/designs/preparation.md#native-alternative--one-turn-to-establish-a-depot) unverified pending a separately authorized foreground campaign comparison.
+11:42 UTC · Claude confirmed the caller and runner were killed together, then removed V2 and restored the pre-run profile. No runner exit expected. No gameplay evidence.
