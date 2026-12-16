@@ -17,8 +17,13 @@ Path('/home/Documents').mkdir(exist_ok=True)
 screen = '1600x1600x24' if tall else '1600x1050x24'
 x = sp.Popen(['/x/usr/bin/Xvfb', ':93', '-screen', '0', screen, '-nolisten', 'tcp', '-noreset'])
 for _ in range(50):
+    if x.poll() is not None:
+        raise SystemExit('Xvfb exited')
     if Path('/tmp/.X11-unix/X93').is_socket():
-        break
+        # The socket can exist before the server can accept an X client.
+        ready = sp.run(['xwininfo', '-root'], stdout=sp.DEVNULL, timeout=3)
+        if ready.returncode == 0:
+            break
     time.sleep(.1)
 else:
     raise SystemExit('Xvfb failed')
@@ -48,6 +53,8 @@ with (folder/'steps').open() as f:
         if not line:
             time.sleep(.1)
             continue
+        if x.poll() is not None or editor.poll() is not None:
+            raise SystemExit('private display or editor stopped before recipe end')
         op, *a = line.strip().split()
         print(round(time.monotonic()-start, 2), line.strip(), flush=True)
         if op == 'tall':
