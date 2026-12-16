@@ -67,3 +67,4 @@
 65. [x] Lead: check [both skirmish command pockets](docs/designs/bellicourt-layers.md#16-dec--ordinary-command-pockets) and the turn from the two middle reserves on the reopened ordinary field, not W15's historical anchors.
 66. [ ] Lead: [east Home seam experiment](docs/designs/bellicourt-layers.md#16-dec--east-home-seam-experiment) in disposable official-editor copy. Check four lost midpoints and unchanged Village before retaining any output.
 67. [ ] [W19](workers/W19.md): Belleau Waist final height re-export and southern boundary in official editor from verified W9 SHARED copy. No renaming, no activation.
+68. [ ] Lead: [rebind the ordinary Waist layout to W9](docs/designs/wood-deployment.md#0402--waist-editor-revision); move the B return off the territory seam. Repeat on W19 before staging.
