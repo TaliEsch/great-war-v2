@@ -22,4 +22,4 @@
 - PR preparation may create a single `style: format` commit on the named author branch only.
 - No network during checks, game launches, editor launches or profile access.
 - Static vulture/jscpd checks run with the gate; mutation testing is a separate report-only user timer.
-- Nightly checks must skip game/editor activity and unsafe temperature, leaving the checkout alone.
+- Nightly reports queue; pause mutation for game/editor activity or ≥85°C. Only active time counts.
