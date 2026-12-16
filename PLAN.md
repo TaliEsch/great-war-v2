@@ -52,3 +52,4 @@
 50. [x] Lead: single-card private smoke root, no proxy dependencies, using accepted Bellicourt editor files and six-piece control. Verify a two-seat Lua handoff in isolation. No authenticated access or game launch.
 51. [x] Lead: eliminate absent-control queries at accepted AI surrender on the new ordinary fields. Keep native transfer, event and scoring behavior; exercise both player choices and confirm no additional authority.
 52. [x] Lead: package the first playable-format map candidate (Bellicourt only, 6-piece control) with an accurate private check sheet, install/rollback notes and verified eight editor files, independent of the 0.3 studies. No new game access, no playability claim.
+53. [ ] Lead: one-field manager art and concise player orientation for the proposed ordinary wood maps. Keep separate from the studies, no standby XML or game activation. Require saved-position check at intake.
