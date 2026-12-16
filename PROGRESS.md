@@ -6,7 +6,7 @@
 
 **Design slots: 2/2.** First implementation commits below give latest possible start times, not permission to reset a clock. Use earlier work where known. UTC, December 2026:
 
-- **1 · Persistence between battles (first priority).** `1923be2`, 16 Dec 08:12; reach a real mechanic test by 18 Dec 08:12 at latest. P2 stopped before Loaded. Narrow or cut this approach if it cannot reach play. No repeat of the one-off diagnostic authorization.
+- **1 · Persistence between battles (first priority).** `1923be2`, 16 Dec 08:12; reach a real mechanic test by 18 Dec 08:12 at latest. P2 stopped before Loaded. Narrow or cut this approach if it cannot reach play. Claude separately requested [one P8 retry](workers/P8.md) after the [startup investigation](docs/tests/startup.md); no further launch.
 - **2 · Frontline upkeep** (admitted 16 Dec 15:01 UTC after the depot cut). Feasibility only; no implementation yet. Require visible pre-attack cost, AI parity and no loss of the last attack. Keep Supply orders as a measured comparison, not a balanced release feature.
 - **Cut · Depot delay** (`40a6500`, 16 Dec 11:25; tested 14:53). [P7 H05b–H07b, H09c–d](docs/tests/preparation.md#p7--amiens-one-order): the first level and 400 pipeline appeared immediately for 400 Gold and were unchanged in June. No verified delay. Does not increase the count.
 - **Queue, not active:** vulnerable research labs next; unlock cost later. See [expected value and parked work](PLAN.md). Admit only after verification or an explicit cut. W30 and other prototypes parked. Preserve evidence; report missed gates, not retrospective passes.
@@ -38,6 +38,11 @@
 | Champagne AI | Deferred | No active change | No | No |
 
 **Daily integrated build · verified-only owner checkpoint 22 Dec evening unless cancelled · no freeze or fixed final deadline.** Keep all eight and maps in scope as backlog, not simultaneous designs. A skirmish does not verify a campaign feature. Play-tests run in play-test workers via `../real-game-run` (AGENTS, owner 16 Dec). At risk: precise physical damage replay, permanent point control and the cross-battle state bridge. No full railway simulator or per-unit XP system forecast.
+
+## 16 Dec 15:30 UTC · startup recovery before persistence
+
+- Reviewed five runs: two post-confirmation stalls, one first-launch stall (P6), two unaided restarts. P4 and P7 used the same 0.7 kit. No retained client or Proton log, no runner preselection. [Timing and diagnostic rule](docs/tests/startup.md). No established fix. P8 uses Claude's new request for one more exact receipt-build attempt, not a daily. No changes to the runner or owner settings.
+- Supply decision unchanged: cut 0.7's delay, keep ordinary depots. P7 shows the same-turn level and 400 pipeline, not delayed delivery.
 
 ## 16 Dec 15:04 UTC · P7 cleanup and report
 
