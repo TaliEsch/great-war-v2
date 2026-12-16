@@ -1,0 +1,18 @@
+# Deep Front · faster return test (private tooling)
+
+**Runner request to Claude, 16 Dec 2026. Not implemented or authorized for manual handling.** This is not the current [P11](../../workers/P11.md) run. One offline single-player game via the normal runner and its game lock. Only a named P-worker can interact, by the existing approved helpers. No battle-playing bot.
+
+## Fixture contract
+
+- Logical fixture `DF-1916-05-19-32`, under `/home/tali/Tali/AI/GreatWar/play-evidence/fixtures/DF-1916-05-19-32/` (private 0700). Bind it to the **exact** TEST archive SHA-256, game build, scenario, mode and difficulty. No reuse across TEST outcomes or mod revisions without demonstrated compatibility. Runner-owned allowlist, not arbitrary user paths. Refuse missing, ambiguous, redirected or changed files; never select by newest time alone.
+- Fresh Allied Trainee May 1916 campaign after opening notices, **before** any orders, purchases, end turn or battles. Verify French Verdun 19, German Thionville 32, available cards, 580:580 Will, 6,000 Gold, 2,000 Supply against frames. No pending order. No existing personal save is a source. Use only a supported in-game default save action or an unambiguous fresh campaign autosave that can be isolated and matched. No typing. If none exists, stay on the new-campaign path.
+- **Claude-maintained runner only**: request a capture mode for a newly generated single save after clean client closure before guard restoration, and `--save-fixture DF-1916-05-19-32` to stage that one verified file before launch under the existing guard. No overwrite of an existing fixture. No log of personal names or paths. Require build/digest receipt, single eligible game save and verified copy; on any failure stop, preserve safety and restore original userdata on every exit. Workers never read, list or copy files in the save folder or fixture. Do not export a whole profile. No fixture available until Claude confirms support and a P-worker has verified the loaded state in-game.
+
+## Recorded route, not a macro
+
+Use the [P9](../../workers/P9-report.md) name sequence and [P10](../../workers/P10-report.md) locked-card observation. Record only game-only evidence stems, expected screen and logical target, not desktop coordinates for replay. Use a newly inspected foreground game-shot for **every** single game-click/game-key. No click through a load, cutscene, unexpected prompt or changed selection. Recheck the resulting state; any mismatch stops playback. Do not auto-resolve, move troops, purchase or save via a script.
+
+1. Confirm the exact TEST item alone Loaded. If runner-staged, use Load only on a uniquely recognizable test slot with no unrelated save data exposed. Otherwise start the authorized fresh campaign. Never use Continue as a shortcut to an unknown game.
+2. Verify the May fixture state above. Left Thionville **name** → German panel; left Verdun **name** → French corps, no Units to Move; right Thionville **name** → Battlefield Deployment, Verdun » Thionville, Allied attacker. Stop at a mismatch. Click manual Engage Battle only on this verified pair.
+3. Record both native DF rows at untouched deployment. During the authorized test only, record live trigger, actual debrief and campaign result independently. A request to end a battle does not establish a win or tier. No forged receipt or editing victory data.
+4. Verify owners and unchanged route, no other engagement on this front. Acknowledge ordinary results, End Turn once through the normal visible control, confirm June and flags, repeat step 2 with the same roles. Verify both return rows before any further action. Compare to a prediction made independently of the rows. Do not splice campaigns.

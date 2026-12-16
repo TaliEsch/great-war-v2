@@ -39,3 +39,11 @@ This plan and [ARCHITECTURE.md](ARCHITECTURE.md) are the project overview for ea
 - At least through mid-January 2027, then until the owner is completely satisfied. No freeze or final deadline. Use the time for verification, balance and regressions, not more simultaneous features.
 - [Live ledger](PROGRESS.md): two mechanics maximum including implementation and play-test. Reach real play within 48 hours of starting implementation or shrink/cut. Independently verified mechanic count must grow at least every 48 hours. No clock reset for a different method. Record missed gates and one-line cut reasons. The [roadmap](PROGRESS.md#roadmap--order-not-deadlines) is an order, not dates.
 - One integrated tagged master build daily; stage and launch via the [approved workflow](ARCHITECTURE.md#build-and-play-boundary). **22 December evening** is a verified-only owner trial unless cancelled. Keep unverified content out, not just labelled. Private offline single-player only; no publishing. The lead manages workers and judges evidence, Claude audits safety, Gemini reviews exact PR tips. No self-certification.
+
+## Parallel tooling · not mechanic slots
+
+[Owner, 16 Dec evening](OWNER-DECISIONS.md#evening-16-dec-2026--faster-tests-alongside-features): prioritize faster evidence while both features continue. Aim for the predictor and TEST builds in about two days (18 Dec evening), without extending feature clocks. First feature use: [Deep Front return](docs/tests/fast-return.md), **not** a rerun of the unchanged P11 method. Three busy workers maximum, 6 GB admission, one game via the runner. Offline whenever possible.
+
+1. [W40](workers/W40.md): offline prediction from native XML, route, date and count; compare independent forecasts against real loads. Never invent pooled map assignments.
+2. Lead: gated private TEST-only battle end with chosen winner, investigate result tiers and turn shortcuts. Keep real settlement and show the actual result. Enforce exclusion in packaging and checks. No test helper in daily, trial or release.
+3. [Runner fixture request and recorded route](docs/tests/fast-return.md): Claude handles guarded save transfer only. Until available use fresh games. Every stable route step still needs a fresh foreground checkpoint; no battle bot.
