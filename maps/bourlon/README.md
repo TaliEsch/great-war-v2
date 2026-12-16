@@ -8,6 +8,9 @@
   `[label, x, y]`. `t.layout(t.D, t.Z, blocked)` returns keyed placement records for
   a boolean obstruction mask of the same shape, including roles, pixels, heights and pads.
 - `roads`, `rail`, `village` and `stands` describe proposed scenery. `stress` defines cuts.
+  The [layer experiment](../../docs/designs/bourlon-layer.md) uses the four principal
+  outlines without either plug. [strips.json](strips.json) gives ordered zoom-60
+  viewport pairs for `screen.strips` (back, crown, lip, spur). Its controls target `_01`, not a change to this baseline.
   The old `gaps` labels are not the active [variant definitions](../bourlon2/README.md).
 
 ## Invariants

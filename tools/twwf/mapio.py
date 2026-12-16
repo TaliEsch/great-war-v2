@@ -102,19 +102,29 @@ def configuration(doc):
             and doc['tint'] in recipes, 'unknown default recipes')
     policies = handoffs(doc)
     allowed = {None:{'portal','field','crossing','inspection','visual','pocket','forest','init'},
-               'sealed':{'sealed','duplicate'}, 'sparse':{'sparse'}}
+               'sealed':{'sealed','duplicate'}, 'sparse':{'sparse','author'}}
     for name,row in recipes.items():
         require(re.fullmatch('[a-z]+/[a-z]+',name), 'recipe name')
         field,step = name.split('/')
         mode = row['mode']
         require(field in files and field!='portal' and mode in allowed[policies.get(field)] and
                 (mode=='init')==(step=='init')==(name==default+'/init'), 'unknown bind policy')
-        require(set(row)<={'mode','sha256','visual','source','terrain','paint'} and
+        require(set(row)<={'mode','sha256','visual','source','terrain','paint','layer'} and
                 ('visual' not in row or mode=='crossing' and row['visual'] in ('object','terrain')) and
                 ('source' in row)==(mode=='portal') and row.get('source','') in ('','BASE','SHARED'),
                 'incorrect recipe options')
         require(('paint' in row)==('terrain' in row)==(name==doc['tint']) and
                 ('paint' not in row or mode=='visual'), 'unverified tint')
+        if 'layer' in row:
+            layer = row['layer']
+            require(mode in ('sparse','author') and isinstance(layer,dict) and
+                    layer.keys()=={'run','cpd','gpd'} and isinstance(layer['run'],str) and
+                    re.fullmatch('[a-z][a-z0-9]*',layer['run']) and
+                    step!=doc['handoffs']['sparse']['height'], 'bad layer source')
+            for ext in ('cpd','gpd'):
+                pair = layer[ext]
+                require(isinstance(pair,list) and len(pair)==2 and isinstance(pair[1],str), 'bad layer pin')
+                record(*pair)
         for key in ('sha256','terrain','paint'):
             if key=='sha256' or key in row:
                 require(re.fullmatch('[0-9a-f]{64}',row[key]), 'missing recipe pin')
@@ -446,8 +456,8 @@ def temperatures(lines):
     return samples
 
 
-def evidence(work, tag):
-    """Reconcile a sparse height run against its exact steps, views and inputs."""
+def evidence(work, tag, step=None):
+    """Reconcile a sparse or authored run against its exact steps, views and inputs."""
     from PIL import Image
     def local(path, folder=False):
         """Check strict W20 ownership and permissions."""
@@ -456,16 +466,19 @@ def evidence(work, tag):
     require(re.fullmatch('[a-zA-Z0-9_-]+',tag), 'bad tag')
     run = work/'runs'/tag
     local(run,True)
-    job = recipe(SPARSE['field']+'/'+SPARSE['height'])
-    variant,steps = job.mode,job.steps
+    job = recipe(SPARSE['field']+'/'+(step or SPARSE['height']))
+    require(job.mode in ('sparse','author'), 'unexpected run')
+    steps = job.steps
     before = sparse(work)
+    if 'layer' in job.options:
+        before = layer_listing(work,job,run)
     for name in ('overlay','complete','steps','console'):
         local(run/name)
-    require((run/'overlay').read_text()==variant+'\n'+before and (run/'complete').read_text()==before,
+    require((run/'overlay').read_text()=='sparse\n'+before and (run/'complete').read_text()==before,
           'unconfirmed overlay')
     require((run/'steps').read_text()==steps, 'recipe mismatch')
     lines = (run/'console').read_text(errors='replace').splitlines()
-    require('read-only Data and Custom_Maps, cpu0 nice19 lp1' in lines and
+    require((not job.readonly or 'read-only Data and Custom_Maps, cpu0 nice19 lp1' in lines) and
           'closing private session None' in lines, 'incomplete session')
     temps = temperatures(lines)
     commands = [line.split(' ',1) for line in lines if re.match(r'^\d+\.\d+ ',line)]
@@ -485,7 +498,10 @@ def evidence(work, tag):
             require(im.size==screen and im.mode=='RGB' and im.format=='PNG', 'wrong display')
             im.verify()
     for p in run.iterdir():
-        local(p)
+        if p.name=='copy' and (job.mode=='author' or 'layer' in job.options):
+            local(p,True)
+        else:
+            local(p)
     return run,dict(seconds=float(commands[-1][0]), start_mC=temps[0],peak_mC=max(temps),
                     samples=len(temps), manifest=PIN, hashes={p.name:digest(p) for p in sorted(run.iterdir()) if p.is_file()})
 
@@ -547,14 +563,64 @@ def bank(work, tag, transfer, design):
     print({k:v for k,v in record.items() if k not in ('objects','hashes')})
 
 
+def layer_records(work, layer):
+    """Only the two reviewed SHARED companions may differ from authenticated sparse."""
+    records = {p.name:(p.stat().st_size,digest(p)) for p in (work/'sparse').iterdir()}
+    if layer:
+        for ext in ('cpd','gpd'):
+            records[STEM+'_SHARED.'+ext] = layer[ext]
+    return records
+
+
+def layer_source(work, layer):
+    """Locate an independently saved editor output without exposing its directory."""
+    if not layer:
+        return work/'sparse'
+    source = work/'runs'/layer['run']/'copy'
+    private(source.parent,exact=True)
+    private(source,exact=True)
+    return source
+
+
+def authored(work, layer, dest):
+    """Make a new copy from pinned inputs. Never mount a previous save for writing."""
+    source = layer_source(work,layer)
+    dest.mkdir(mode=0o700)
+    for name,expected in layer_records(work,layer).items():
+        verify_file(source/name,*expected,exact=True)
+        copy(source/name,dest/name)
+        verify_file(dest/name,*expected,exact=True)
+    return dest
+
+
+def layer_listing(work, job, run):
+    """Recheck the immutable source of an edit, or the read-only copy of a reopen."""
+    layer = job.options['layer']
+    folder = run/'copy' if job.readonly else layer_source(work,layer)
+    private(folder,exact=True)
+    listing = []
+    for name,pin in sorted(layer_records(work,layer).items()):
+        verify_file(folder/name,*pin,exact=True)
+        listing.append(f'{pin[1]}  {name}\n')
+    if job.readonly:
+        require(len(list(folder.iterdir()))==len(listing), 'unexpected layer file')
+    return ''.join(listing)
+
+
 def overlay(work, job, run):
     """Select authenticated readbacks or independent writing copies, never originals."""
     mode = job.policy if job.mode=='init' else job.mode
     extra = []
-    if mode=='sparse':
+    if mode in ('sparse','author'):
+        before = sparse(work)
+        source = work/'sparse'
+        layer = job.options.get('layer')
+        if mode=='author' or layer:
+            source = authored(work,layer,run/'copy')
+        if layer:
+            before = layer_listing(work,job,run)
         with (run/'overlay').open('x') as marker:
-            marker.write(mode+'\n'+sparse(work))
-        source = work/mode
+            marker.write('sparse\n'+before)
     elif mode in ('duplicate','sealed'):
         waist_field(work,work/'field')
         source = sealed(work) if job.version else work/'field'
@@ -586,9 +652,11 @@ def overlay(work, job, run):
     return source,extra
 
 
-def confirm(work, run, code):
+def confirm(work, run, code, job=None):
     """Recheck the sparse overlay after teardown, mark only a clean return."""
     after = sparse(work)
+    if job is not None and 'layer' in job.options:
+        after = layer_listing(work,job,run)
     private(run,exact=True)
     private(run/'overlay',False,exact=True)
     require((run/'overlay').read_text()=='sparse\n'+after,'changed overlay')

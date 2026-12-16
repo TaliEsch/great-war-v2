@@ -7,7 +7,9 @@
   `job = mapio.recipe('bourlon/height')`; `drive.validate(job.steps, job.mode)` returns action lines.
 - `recipe(name, version=None)` returns a Job with field, mode, steps, options and version.
   Use `field/step`; the legacy `tools/editor/STEP.steps` spelling aliases `quentin/STEP`.
-  Version selects an allowed overlay, not a map revision.
+  Version selects an allowed overlay, not a map revision. `author` writes only a new
+  sparse duplicate. Optional `layer` pins an earlier run tag and its SHARED CPD/GPD
+  byte counts and digests; use `sparse` for the matching read-only reopen.
 - [Belleau](belleau/README.md) and [St Quentin](quentin/README.md) own separate designs.
   [Cambrai relief](cambrai/README.md) combines with the [Bourlon baseline](bourlon/README.md)
   to model [variants](bourlon2/README.md). A design is not a native field or a registration.

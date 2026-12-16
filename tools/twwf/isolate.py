@@ -209,7 +209,7 @@ def bind(work, job, run):
     source,extras = mapio.overlay(work,job,run)
     if source!=maps:
         independent(source)
-        if job.mode in ('sparse','sealed','duplicate'):
+        if job.mode in ('sparse','sealed','duplicate','author'):
             check(not any(maps.glob('*')),'unexpected Documents maps')
         args.extend(extras)
         args.extend(['--ro-bind' if job.readonly else '--bind',str(source),'/'+DOCS])
@@ -225,8 +225,16 @@ def sandbox(work, run, job, sensor):
         args.extend(['--symlink', 'usr/' + d, '/' + d])
     for d in ['/usr', '/etc/fonts', '/etc/ld.so.cache', '/etc/passwd', '/etc/group', '/etc/localtime', '/etc/X11/xkb', '/sys/devices/system/cpu']:
         args.extend(['--ro-bind', d, d])
+    # Debian NumPy resolves these via alternatives. Link only to libraries
+    # already on the read-only /usr mount, never expose host /etc/alternatives.
+    for lib in ('blas', 'lapack'):
+        soname = f'lib{lib}.so.3'
+        args.extend(['--symlink', f'/usr/lib/x86_64-linux-gnu/{lib}/{soname}',
+                     '/etc/alternatives/'+soname+'-x86_64-linux-gnu'])
     args.extend(bind(work,job,run))
     args.extend(['--bind',str(run),'/evidence','--ro-bind',str(sensor.resolve(strict=True)),'/temp'])
+    if job.readonly and 'layer' in job.options:
+        args.extend(['--ro-bind',str(run/'copy'),'/evidence/copy'])
     for name in ('drive.py','mapio.py','screen.py','thermal.py'):
         path = ROOT/'tools/twwf'/name
         check(path.resolve()==path and path.is_file(),'unsafe module')
@@ -285,7 +293,7 @@ def main(tag, name, version=None):
         check(locked()==slot,'lost slot')
         if job.policy=='sparse':
             data(work/'game/Data')
-            mapio.confirm(work,run,code)
+            mapio.confirm(work,run,code,job)
         raise SystemExit(code)
     finally:
         os.close(fd)
