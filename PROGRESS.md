@@ -13,7 +13,7 @@
 | Rail logistics | SHOULD | No | No | No |
 | Lessons and doctrine | COULD | No | No | No |
 | Belleau Waist | First play check | Standalone skirmish; paint only, no forest effects | No | No |
-| Bellicourt | Second play check | Standalone skirmish; W21 reopened, no verified boundary change | No | No |
+| Bellicourt | Second play check | Standalone skirmish; W21 unchanged, placement and M7 untested | No | No |
 | Bourlon | Third play check | Partial: sparse editor field, no working woods | No | No |
 | New maps in campaign | MUST | No front bindings yet | No | No |
 | Foothold, line inspection and HUD | Skirmish controls | Two stock-map prototypes, Lua only | No | No |
@@ -24,7 +24,7 @@
 
 ## Maintenance baseline · 16 Dec 07:06 UTC (not game proof)
 
-`tools/check` baseline on master sources with the proposed gate (lead/check-tool, 59d6c1d; review requested, not merged): 19 top-level tool folders, 413 files, 205 Python files, 19,195 Python lines. Pylint symilar: 52 groups, 1,004 duplicate lines (5.23%). Luacheck: 3 mod files, no warnings/errors. 3 core thermal tests. Shared preflight now <74°C and abort ≥85°C or lost sensor. W21 reopened; W22/W23 returned acceptance notes only; no new worker merge. W33 consolidation requested next. No campaign code or additional game launch.
+`tools/check` baseline on master sources with the proposed gate (lead/check-tool, 59d6c1d; review requested, not merged): 19 top-level tool folders, 413 files, 205 Python files, 19,195 Python lines. Pylint symilar: 52 groups, 1,004 duplicate lines (5.23%). Luacheck: 3 mod files, no warnings/errors. 3 core thermal tests. Shared preflight now <74°C and abort ≥85°C or lost sensor. W21 closed without a map change; W22/W23 returned acceptance notes only; no new worker merge. W33 consolidation requested next. No campaign code or additional game launch.
 
 ## Historical notes · not feature status
 
