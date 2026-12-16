@@ -1,9 +1,47 @@
 """Whole-frame editor overview checks. Coordinates relative to (101,369)."""
 
+import argparse
+import re
+from dataclasses import dataclass
+from pathlib import Path
+
 import numpy as np
 from PIL import Image
 
-from .mapio import MODEL, ROOT, numbers, private, require as need
+from .mapio import MODEL, ROOT, numbers, private
+from .mapio import require as need
+
+CONTROL_BOXES = 2
+MIN_PATCH = 6
+RGB_CHANNELS = 3
+FULL_CHANNEL = 255
+MOVE_WIDTH = 312
+MOVE_HEIGHT = 385
+MIN_EXTENT = 8
+MAX_INSET = 20
+STAND_BOXES = 2
+PAINT_TOP = 250
+PAINT_BOTTOM = 1410
+PAINT_LEFT = 650
+PAINT_RIGHT = 1460
+MIN_DRAG = 28
+MIN_STANDS = 2
+MASK_DIMENSIONS = 2
+MAX_RESIDUAL = 43
+MIN_BLUE = 981
+MIN_LEGEND_HITS = 40
+MIN_COVERAGE = 0.75
+BLUE_ADVANTAGE = 35
+MIN_BLUE_CHANNEL = 135
+MIN_MARKS = 2
+BAND_THRESHOLD = 34
+MAX_WIDTH_DRIFT = 6
+MIN_ZOOM = 0.97
+MAX_ZOOM = 1.03
+EDGE_THRESHOLD = 100
+INTERIOR_LIMIT = 50
+GREEN_LEVEL = 200
+
 
 MOVE = tuple(MODEL["movement"])
 TERRITORY = tuple(MODEL["territory"])
@@ -23,9 +61,9 @@ def panel(path, box, *, tall=False):
 
 def crop(array, box):
     """Apply the same half-open PIL coordinates to an in-memory RGB frame."""
-    l, t, r, b = box
-    need(0 <= l < r <= array.shape[1] and 0 <= t < b <= array.shape[0], "outside frame")
-    return array[t:b, l:r]
+    left, t, r, b = box
+    need(0 <= left < r <= array.shape[1] and 0 <= t < b <= array.shape[0], "outside frame")
+    return array[t:b, left:r]
 
 
 def overview(path):
@@ -52,14 +90,14 @@ def runs(before, after):
         return np.flatnonzero(p[1:] != p[:-1]).reshape(-1, 2)
 
     for t, b in spans(changed.any(axis=1)):
-        for l, r in spans(changed[t:b].any(axis=0)):
-            region = after[t:b, l:r][changed[t:b, l:r]]
+        for left, r in spans(changed[t:b].any(axis=0)):
+            region = after[t:b, left:r][changed[t:b, left:r]]
             colors, ns = np.unique(region, axis=0, return_counts=True)
             print(
-                (int(l), int(t), int(r), int(b)),
+                (int(left), int(t), int(r), int(b)),
                 len(region),
                 "of",
-                (b - t) * (r - l),
+                (b - t) * (r - left),
                 [(colors[k].tolist(), int(ns[k])) for k in ns.argsort()[::-1][:5]],
             )
 
@@ -75,13 +113,13 @@ def blend(pixels, rgb, message):
 
 def paired(base, painted, rgb, boxes):
     """The editor snaps to whole cells. Allow the rims to vary by one pixel."""
-    need(base.shape == painted.shape and len(boxes) == 2, "unexpected control")
+    need(base.shape == painted.shape and len(boxes) == CONTROL_BOXES, "unexpected control")
     changed = (base != painted).any(axis=2)
     need((painted[changed] == rgb).all(), "unexpected changed colour")
     permitted = np.zeros_like(changed)
     for left, top, right, bottom in boxes:  # half-open, overview-local XY
         need(0 < left < right < changed.shape[1] and 0 < top < bottom < changed.shape[0], "off overview")
-        need(right - left >= 6 and bottom - top >= 6, "small patch")
+        need(right - left >= MIN_PATCH and bottom - top >= MIN_PATCH, "small patch")
         rim = permitted[top - 1 : bottom + 1, left - 1 : right + 1]
         need(not rim.any(), "overlapping patches")
         rim[:] = True
@@ -96,12 +134,12 @@ def movement(base, painted, boxes):
     The overview can blend a boundary with the background. Accept only
     green/blue interpolation there. Don't credit that fringe as blue.
     """
-    need(base.shape == painted.shape and base.shape[-1] == 3, "wrong overview")
+    need(base.shape == painted.shape and base.shape[-1] == RGB_CHANNELS, "wrong overview")
     changed = (painted != base).any(axis=2)
     need((base[changed] == GREEN).all(), "not clear ground")
     faded = changed & (painted != BLUE).any(axis=2)
     rgb = painted[faded]
-    need((rgb[:, 0] == 0).all() and (rgb.sum(axis=1) == 255).all(), "unexpected blend")
+    need((rgb[:, 0] == 0).all() and (rgb.sum(axis=1) == FULL_CHANNEL).all(), "unexpected blend")
     full, core = painted.copy(), painted.copy()
     full[faded] = BLUE
     core[faded] = base[faded]
@@ -116,8 +154,8 @@ def brush(base, painted, boxes, palette):
     these same pixels. A changed pixel outside the two margins is a veto.
     The colour check does not replace reading Current Context Value.
     """
-    need(base.shape == painted.shape and base.shape[-1] == 3, "wrong overview")
-    need(len(palette) == len(boxes) == 2 and palette[0] != palette[1], "distinct brush expected")
+    need(base.shape == painted.shape and base.shape[-1] == RGB_CHANNELS, "wrong overview")
+    need(len(palette) == len(boxes) == CONTROL_BOXES and palette[0] != palette[1], "distinct brush expected")
     changed = (painted != base).any(axis=-1)
     need((base[changed] == GREEN).all(), "not clear ground")
     full, core = base.copy(), base.copy()
@@ -145,15 +183,15 @@ def rectangles(before, after, boxes, colors):
     need((before[changed] == GREEN).all(), "not originally clear")
     full = np.zeros_like(changed)
     solid = np.zeros_like(changed)
-    for (l, t, r, b), rgb in zip(boxes, colors, strict=True):
-        need(0 < l < r < 312 and 0 < t < b < 385 and min(r - l, b - t) >= 8, "bad extent")
-        need(not full[t - 1 : b + 1, l - 1 : r + 1].any(), "touching stands")
-        region = after[t:b, l:r]
+    for (left, t, r, b), rgb in zip(boxes, colors, strict=True):
+        need(0 < left < r < MOVE_WIDTH and 0 < t < b < MOVE_HEIGHT and min(r - left, b - t) >= MIN_EXTENT, "bad extent")
+        need(not full[t - 1 : b + 1, left - 1 : r + 1].any(), "touching stands")
+        region = after[t:b, left:r]
         exact = (region == rgb).all(axis=2)
         need(exact[1:-1, 1:-1].all(), "hole in solid core")
         blend(region[~exact], rgb, "unexpected edge colour")
-        full[t:b, l:r] = True
-        solid[t:b, l:r] = exact
+        full[t:b, left:r] = True
+        solid[t:b, left:r] = exact
     need(np.array_equal(full, changed), "missing or excess change")
     return solid, full
 
@@ -165,35 +203,34 @@ def strips(stands, inset=0):
     at the calibrated overview projection. Positive inset selects one smaller
     rectangle in the common span. Never trust the probe instead of a full reopen.
     """
-    need(type(inset) is int and 0 <= inset <= 20, "bad inset")
+    need(type(inset) is int and 0 <= inset <= MAX_INSET, "bad inset")
     for name, boxes in stands.items():
-        need(name.isascii() and name.isalpha() and len(boxes) == 2, "bad stand")
+        need(name.isascii() and name.isalpha() and len(boxes) == STAND_BOXES, "bad stand")
         need(all(numbers(box, 4, 1600) for box in boxes), "bad drag")
         (x, y, u, v), (a, b, c, d) = boxes
         need(
-            250 <= y < b < v < d <= 1410
-            and 650 <= min(x, a)
-            and max(u, c) <= 1460
+            PAINT_TOP <= y < b < v < d <= PAINT_BOTTOM
+            and min(x, a) >= PAINT_LEFT
+            and max(u, c) <= PAINT_RIGHT
             and max(x, a) + 2 * inset < min(u, c),
             "detached steps",
         )
-        if inset:
-            boxes = [(max(x, a) + inset, y + inset, min(u, c) - inset, d - inset)]
+        drags = [(max(x, a) + inset, y + inset, min(u, c) - inset, d - inset)] if inset else boxes
 
         def project_y(row):
             return 561.5 + 0.302 * (row - 828)
 
         actions = []
-        for i, (l, t, r, bot) in enumerate(boxes):
-            need(min(r - l, bot - t) >= 28, "short strip")
+        for i, (left, t, r, bot) in enumerate(drags):
+            need(min(r - left, bot - t) >= MIN_DRAG, "short strip")
             # Keep the entire 5x5 retry gate inside new paint, allowing one
             # extra pixel for the blended edge of the preceding rectangle.
             top = v if i else t
             py = round(project_y((top + bot) / 2))
             need(project_y(top) + 1 < py - 2 and py + 2 < project_y(bot), "short probe span")
-            probe = (round(257 + 0.301 * ((l + r) / 2 - 1067)), py)
+            probe = (round(257 + 0.301 * ((left + r) / 2 - 1067)), py)
             op, tail = ("inset", ()) if inset else ("paint", BLUE)
-            actions.append(" ".join(map(str, (op, l, t, r, bot, *probe, *tail))))
+            actions.append(" ".join(map(str, (op, left, t, r, bot, *probe, *tail))))
             actions.append(f"snap {name}{i + 1}")
         yield name, "\n".join(actions) + "\n"
 
@@ -206,15 +243,17 @@ def stepped(before, after, stands, colors):
     the outer one-pixel boundary may blend. No inter-stand contact, even diagonal.
     """
     changed = delta(before, after)
-    need((before[changed] == GREEN).all() and 2 <= len(stands) == len(colors), "bad control")
+    need((before[changed] == GREEN).all() and MIN_STANDS <= len(stands) == len(colors), "bad control")
     solid, full = np.zeros_like(changed), np.zeros_like(changed)
     for boxes, rgb in zip(stands, colors, strict=True):
-        need(boxes and tuple(rgb) != GREEN and len(rgb) == 3, "empty stand")
+        need(boxes and tuple(rgb) != GREEN and len(rgb) == RGB_CHANNELS, "empty stand")
         region = np.zeros_like(changed)
-        for index, (l, t, r, b) in enumerate(boxes):
-            need(0 < l < r < 312 and 0 < t < b < 385 and min(r - l, b - t) >= 6, "bad strip")
-            need(not full[t - 1 : b + 1, l - 1 : r + 1].any(), "touching stands")
-            area = region[t:b, l:r]
+        for index, (left, t, r, b) in enumerate(boxes):
+            need(
+                0 < left < r < MOVE_WIDTH and 0 < t < b < MOVE_HEIGHT and min(r - left, b - t) >= MIN_PATCH, "bad strip"
+            )
+            need(not full[t - 1 : b + 1, left - 1 : r + 1].any(), "touching stands")
+            area = region[t:b, left:r]
             need(not area.all() and (index == 0 or area.any()), "isolated or hidden strip")
             area[:] = True
         exact = region & (after == rgb).all(axis=2)
@@ -232,7 +271,7 @@ def stepped(before, after, stands, colors):
 def rim(solid, brush, margin):
     """Require a complete movement exclusion rim around the full brush."""
     need(
-        solid.ndim == 2
+        solid.ndim == MASK_DIMENSIONS
         and brush.dtype == solid.dtype == bool
         and brush.shape == solid.shape
         and margin > 0
@@ -289,15 +328,20 @@ def fit_residual(green, blue):
     # Keep even single outliers outside the reported windows fatal.
     j, i = np.where(green)
     x, y = i + 536, j + 1428
+
+    def within(start, stop):
+        return (x >= start) & (x <= stop)
+
+    north_limit, west_top, west_bottom, row, last_row = 1433, 1435, 1437, 1441, 1442
     known = (
-        (1063 <= x) & (x <= 1068) & (y <= 1433)
-        | (573 <= x) & (x <= 575) & (1435 <= y) & (y <= 1437)
-        | (y == 1441) & ((x == 611) | (x == 646) | ((1066 <= x) & (x <= 1072)) | ((1147 <= x) & (x <= 1149)))
-        | (y == 1442) & (1071 <= x) & (x <= 1072)
+        within(1063, 1068) & (y <= north_limit)
+        | within(573, 575) & (y >= west_top) & (y <= west_bottom)
+        | (y == row) & (np.isin(x, [611, 646]) | within(1066, 1072) | within(1147, 1149))
+        | (y == last_row) & within(1071, 1072)
     )
-    need(known.all() and len(x) <= 43, "new residual in south")
+    need(known.all() and len(x) <= MAX_RESIDUAL, "new residual in south")
     print("strict blue under former strip", *blue[10:13].sum(1))
-    need(blue[10:13].sum(1).min() >= 981, "lost blue at south")
+    need(blue[10:13].sum(1).min() >= MIN_BLUE, "lost blue at south")
 
 
 def patch(a, x, y, radius=3):
@@ -315,22 +359,32 @@ def legend(frame, count, *, veto_extra=False):
     for i, c in enumerate(PALETTE if veto_extra else PALETTE[:count]):
         y = 137 + 17 * i
         hits = (crop(frame, (27, y - 6, 40, y + 6)) == c).all(axis=-1).sum()
-        need(hits > 40 if i < count else hits == 0, "wrong region legend " + str(i))
+        need(hits > MIN_LEGEND_HITS if i < count else hits == 0, "wrong region legend " + str(i))
         counts.append(hits)
     return counts
 
 
-def region_at(pane, x, y, palette, index, name):
+@dataclass(frozen=True, slots=True)
+class RegionSample:
+    """Expected region and legend colours for one overview sample."""
+
+    palette: list
+    index: int
+    name: str
+
+
+def region_at(pane, x, y, *args, **kwargs):
     """Allow a brighter viewport glyph on the rim, never another region or lost centre."""
+    region = RegionSample(*args, **kwargs)
     tile = patch(pane, x, y)
-    hit = (tile == palette[index]).all(axis=-1)
+    hit = (tile == region.palette[region.index]).all(axis=-1)
     need(
         hit.shape == (7, 7)
         and hit[3, 3]
-        and hit.mean() >= 0.75
-        and (tile[~hit] >= palette[index]).all()
-        and not any((tile[~hit] == c).all(axis=-1).any() for c in palette),
-        "region " + name,
+        and hit.mean() >= MIN_COVERAGE
+        and (tile[~hit] >= region.palette[region.index]).all()
+        and not any((tile[~hit] == c).all(axis=-1).any() for c in region.palette),
+        "region " + region.name,
     )
 
 
@@ -345,10 +399,10 @@ def check_grid(top, role, xy, scale):
     area = top[row - 4 : row + 5, col - 4 : col + 5].astype(int)
     need(area.shape == (9, 9, 3), "out of view " + role)
     if role in ("S", "N") or role.startswith("MARKER_"):
-        marked = (area[:, :, 2] - area[:, :, 0] > 35) & (area[:, :, 2] > 135)
+        marked = (area[:, :, 2] - area[:, :, 0] > BLUE_ADVANTAGE) & (area[:, :, 2] > MIN_BLUE_CHANNEL)
     else:
         marked = (area == (0, 122, 0)).all(axis=-1)
-    need(marked.sum() >= 2, "control not visible near " + role)
+    need(marked.sum() >= MIN_MARKS, "control not visible near " + role)
 
 
 def alignment(grid, controls, scale=SCALE):
@@ -361,9 +415,9 @@ def alignment(grid, controls, scale=SCALE):
 
 def silhouette(top):
     """Measure terrain width independently of the locations of the flags."""
-    band = top[810:850, 540:1590, 1] > 34
+    band = top[810:850, 540:1590, 1] > BAND_THRESHOLD
     widths = band.shape[1] - band.argmax(axis=1) - band[:, ::-1].argmax(axis=1)
-    need(band.any(axis=1).all() and np.ptp(widths) <= 6, "unstable field silhouette")
+    need(band.any(axis=1).all() and np.ptp(widths) <= MAX_WIDTH_DRIFT, "unstable field silhouette")
     return float(np.median(widths))
 
 
@@ -384,7 +438,7 @@ def relative_scale(saved, current):
             return silhouette(np.asarray(im.convert("RGB")))
 
     old, new = width(saved), width(current)
-    need(0.97 < new / old < 1.03, "unexpected zoom")
+    need(MIN_ZOOM < new / old < MAX_ZOOM, "unexpected zoom")
     return SCALE * new / old
 
 
@@ -420,8 +474,8 @@ def travel(path):
     # boundaries, icons and anything unclassified unknown.
     a = panel(path, MOVE)
     r, g, b = a.transpose(2, 0, 1)
-    edge = (r > 100) & (g < 100) & (b > 100)
-    interior = (r < 50) & (g > 200) & (b < 50)
+    edge = (r > EDGE_THRESHOLD) & (g < EDGE_THRESHOLD) & (b > EDGE_THRESHOLD)
+    interior = (r < INTERIOR_LIMIT) & (g > GREEN_LEVEL) & (b < INTERIOR_LIMIT)
     need(edge[0].all() and edge[:, 0].all(), "wrong overview frame")
     result = np.zeros(edge.shape, dtype="int8")
     result[interior] = 1
@@ -437,9 +491,6 @@ def mask_raster(mask, size):
 
 def main():
     """Compare existing W18 run/tag views without moving or provisioning evidence."""
-    import argparse
-    import re
-    from pathlib import Path
 
     parser = argparse.ArgumentParser(description=main.__doc__)
     parser.add_argument("--root", type=Path, default=ROOT / "work", help="physical private evidence root")

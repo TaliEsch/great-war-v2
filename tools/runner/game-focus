@@ -1,11 +1,11 @@
 #!/usr/bin/python3 -I
 """One bounded recovery. Never send input, even if Shell refuses the request."""
 
-from pathlib import Path
 import re
 import runpy
 import sys
 import time
+from pathlib import Path
 
 g = runpy.run_path(str(Path(__file__).resolve().with_name("game-front-check")))
 Blocked = g["Blocked"]

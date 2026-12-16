@@ -2,15 +2,19 @@
 
 import fcntl
 import hashlib
-import stat
 import os
-from pathlib import Path
 import re
+import stat
 import subprocess as sp
 import sys
+from contextlib import suppress
+from pathlib import Path
 
 from . import drive, mapio, thermal
 from .mapio import DOCS, ROOT, private
+
+LOCK_FIELDS = 9
+REQUIRED_NICE = 19
 
 
 def check(condition, reason):
@@ -23,6 +27,15 @@ LOCK = Path("/home/tali/Tali/AI/GreatWar/editor-lock")
 SLOTS = tuple(LOCK.with_name(f"editor-slot-{i}.lock") for i in (1, 2))
 
 
+def _slot_matches(st):
+    # The wrapper creates slots independently, so earlier slots may not exist yet.
+    for path in SLOTS:
+        with suppress(FileNotFoundError):
+            if os.path.samestat(st, path.stat()):
+                return True
+    return False
+
+
 def held(pid):
     """Return the actual flock inode held by this process, never just an open fd."""
     # editor-lock opens a descriptor in bash and flocks it in a short-lived
@@ -31,20 +44,20 @@ def held(pid):
     base = Path("/proc") / str(pid)
     for fd in (base / "fd").iterdir():
         try:
-            stat = fd.stat()
-            if not any(os.path.samestat(stat, path.stat()) for path in SLOTS):
+            st = fd.stat()
+            if not _slot_matches(st):
                 continue
-            dev = stat.st_dev
-            ident = f"{os.major(dev):02x}:{os.minor(dev):02x}:{stat.st_ino}"
+            dev = st.st_dev
+            ident = f"{os.major(dev):02x}:{os.minor(dev):02x}:{st.st_ino}"
             for line in (base / "fdinfo" / fd.name).read_text().splitlines():
                 parts = line.split()
                 if (
-                    len(parts) == 9
+                    len(parts) == LOCK_FIELDS
                     and parts[0] == "lock:"
                     and parts[2:5] == ["FLOCK", "ADVISORY", "WRITE"]
                     and parts[6:] == [ident, "0", "EOF"]
                 ):
-                    return stat.st_ino
+                    return st.st_ino
         except FileNotFoundError:
             continue  # e.g. transient directory fd
 
@@ -80,14 +93,17 @@ def idle(mine=None):
     processes = sp.check_output(["ps", "-Aww", "-o", "pid=,ppid=,comm=,args="], timeout=10, text=True, errors="replace")
     parents = {}
     suspect = []
-    for line in processes.splitlines():
+    for raw in processes.splitlines():
+        line = raw
         match = re.match(r"^\s*(\d+)\s+(\d+)\s+(\S+)\s+(.*)", line)
         if match:
             pid, parent, name, args = match.groups()
             parents[pid] = (parent, args)
             line = name + " " + args
         if re.search(
-            r"(?i)^\s*(?:\S+\.exe\b|wine|proton|greatwar|thegreatwar|public_pg|pressure-vessel|reaper\b|steam-launch-wr)|(?:[\\/ ]TheGreatWar[\\/]|[\\/]compatdata[\\/]2109370\b|SteamLaunch AppId=)",
+            r"(?i)^\s*(?:\S+\.exe\b|wine|proton|greatwar|thegreatwar|public_pg|"
+            r"pressure-vessel|reaper\b|steam-launch-wr)|"
+            r"(?:[\\/ ]TheGreatWar[\\/]|[\\/]compatdata[\\/]2109370\b|SteamLaunch AppId=)",
             line,
         ):
             suspect.append((pid if match else None, line))
@@ -115,7 +131,7 @@ def inkling(user=False):
     def state():
         """Read both load and activity state from the same manager."""
         return sp.check_output(
-            cmd + ["show", "llama.service", "-p", "LoadState", "-p", "ActiveState"], timeout=10, text=True
+            [*cmd, "show", "llama.service", "-p", "LoadState", "-p", "ActiveState"], timeout=10, text=True
         ).splitlines()
 
     s = state()
@@ -123,16 +139,31 @@ def inkling(user=False):
         return
     check("LoadState=loaded" in s, "Cannot identify Inkling")
     if "ActiveState=active" in s:
-        sp.run(cmd + ["stop", "llama.service"], check=True, timeout=30)
+        sp.run([*cmd, "stop", "llama.service"], check=True, timeout=30)
     check("ActiveState=inactive" in state(), "Inkling not inactive")
 
 
 DATA = Path("/home/tali/Tali/AI/GreatWar/twwf-extended/work/game/Data")
-NAMES = set(
-    """CONFIG.MEG MAPS.MEG MEGAFILES.XML MODELS.MEG MOVIES.MEG MUSIC.MEG
-SFX2D_ALL.MEG SFX2D_DE-DE.MEG SFX2D_EN-US.MEG SFX2D_ES-ES.MEG SFX2D_FR-FR.MEG
-SFX2D_RU-RU.MEG SFX3D.MEG SHADERS.MEG TEXTURES1.MEG TEXTURES2.MEG TEXTURES3.MEG TEXTURES4.MEG""".split()
-)
+NAMES = {
+    "CONFIG.MEG",
+    "MAPS.MEG",
+    "MEGAFILES.XML",
+    "MODELS.MEG",
+    "MOVIES.MEG",
+    "MUSIC.MEG",
+    "SFX2D_ALL.MEG",
+    "SFX2D_DE-DE.MEG",
+    "SFX2D_EN-US.MEG",
+    "SFX2D_ES-ES.MEG",
+    "SFX2D_FR-FR.MEG",
+    "SFX2D_RU-RU.MEG",
+    "SFX3D.MEG",
+    "SHADERS.MEG",
+    "TEXTURES1.MEG",
+    "TEXTURES2.MEG",
+    "TEXTURES3.MEG",
+    "TEXTURES4.MEG",
+}
 
 
 EDITOR = "Public_PGTerrainEditor64.exe"
@@ -182,8 +213,7 @@ def independent(root, *, runtime=False, skip=None):
                 local = Path("/") / root.name / path.relative_to(root).parent / target
                 dest = Path(os.path.normpath(local))
                 check(
-                    dest == Path("/")
-                    and path.name == "z:"
+                    (dest == Path("/") and path.name == "z:")
                     or dest.is_relative_to("/" + root.name)
                     or dest.is_relative_to("/proton")
                     or dest.is_relative_to("/usr")
@@ -345,7 +375,7 @@ def sandbox(work, run, job, sensor):
 def main(tag, name, version=None):
     """Only under editor-lock; keep the slot and independent prefix lock to teardown."""
     slot = locked()
-    check(os.sched_getaffinity(0) == {0} and os.nice(0) == 19, "require slot wrapper")
+    check(os.sched_getaffinity(0) == {0} and os.nice(0) == REQUIRED_NICE, "require slot wrapper")
     check(Path.cwd() == ROOT and re.fullmatch("[a-zA-Z0-9_-]+", tag), "bad checkout or tag")
     os.umask(0o077)
     job = mapio.recipe(name, version)
@@ -377,7 +407,7 @@ def main(tag, name, version=None):
         # The in-namespace alarm and thermal abort terminate the driver. PID 1
         # then reaps all children before bwrap returns to the coordinator.
         with (run / "console").open("x") as out:
-            code = sp.run(args, stdin=sp.DEVNULL, stdout=out, stderr=sp.STDOUT).returncode
+            code = sp.run(args, check=False, stdin=sp.DEVNULL, stdout=out, stderr=sp.STDOUT).returncode
         check(locked() == slot, "lost slot")
         if job.policy == "sparse":
             data(work / "game/Data")

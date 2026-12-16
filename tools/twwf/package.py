@@ -1,15 +1,25 @@
 """Private V2 archive I/O and field composition. Never installs or launches."""
 
 import csv
-from io import BytesIO, StringIO
-import xml.etree.ElementTree as ET
 import hashlib
 import os
-from pathlib import Path
 import re
 import stat
 import subprocess
+import xml.etree.ElementTree as ET
 import zipfile
+from dataclasses import dataclass
+from importlib import import_module
+from io import BytesIO, StringIO
+from pathlib import Path
+
+PRIVATE_MODE = 0o700
+FIELD_FILES = 18
+ALTERNATE_COUNT = 2
+MIN_TEXT_ROWS = 2
+TEXT_COLUMNS = 23
+VERDUN = 19
+
 
 ROOT = Path(__file__).resolve().parents[2]
 WORK = ROOT / "work"
@@ -114,7 +124,7 @@ def checksums(files):
 def revision(guide):
     """Require clean build inputs and a user-private ignored output root."""
     info = WORK.lstat()
-    if not stat.S_ISDIR(info.st_mode) or info.st_uid != os.getuid() or stat.S_IMODE(info.st_mode) != 0o700:
+    if not stat.S_ISDIR(info.st_mode) or info.st_uid != os.getuid() or stat.S_IMODE(info.st_mode) != PRIVATE_MODE:
         raise ValueError("Use a private, real 0700 work directory owned by this user")
     git("check-ignore", "-q", "work/preview-probe")
     if git("status", "--porcelain", "--untracked-files=all", "--", "mod", guide, "tools", "maps"):
@@ -172,7 +182,7 @@ def original(pin, *, stem=None):
     player_only(files)
     if stem:
         root = ET.fromstring(files[FIELDS])
-        require(len(files) == 18 and len(root) == 1 and root[0].get("Name") == stem)
+        require(len(files) == FIELD_FILES and len(root) == 1 and root[0].get("Name") == stem)
         require(root[0].findtext("IsMultiplayerMap") == "false" and root[0].findtext("MapFileName") == stem + ".ted")
     return files
 
@@ -203,20 +213,33 @@ def compare(files, first, second):
         raise ValueError("changed field registration")
 
 
+@dataclass(frozen=True, slots=True)
+class CaptionStyle:
+    """Font, ink and exclusive width limit for a Mod Manager caption."""
+
+    colour: str = "#fff2d8"
+    face: str = "Sans"
+    limit: int = 1040
+
+
 def manager_frame():
     """Create a common private Mod Manager frame without game art."""
-    from PIL import Image, ImageDraw, ImageFont
+    # Archive validation itself does not depend on the rendering stack.
+    pil_image = import_module("PIL.Image")
+    pil_imagedraw = import_module("PIL.ImageDraw")
+    pil_imagefont = import_module("PIL.ImageFont")
 
-    ink, gold, paper = "#172e33", "#e9bc75", "#fff2d8"
-    image = Image.new("RGB", (1200, 858), ink)
-    pen = ImageDraw.Draw(image)
+    ink, gold = "#172e33", "#e9bc75"
+    image = pil_image.new("RGB", (1200, 858), ink)
+    pen = pil_imagedraw.Draw(image)
 
-    def caption(x, y, size, text, colour=paper, face="Sans", limit=1040):
+    def caption(x, y, size, text, *args, **kwargs):
         """Fit a label within its reserved column."""
-        font = ImageFont.truetype(f"DejaVu{face}-Bold.ttf", size)
-        if pen.textlength(text, font) >= limit:
+        style = CaptionStyle(*args, **kwargs)
+        font = pil_imagefont.truetype(f"DejaVu{style.face}-Bold.ttf", size)
+        if pen.textlength(text, font) >= style.limit:
             raise ValueError("manager caption too long")
-        pen.text((x, y), text, font=font, fill=colour, anchor="lm")
+        pen.text((x, y), text, font=font, fill=style.colour, anchor="lm")
 
     for y in (76, 782):
         pen.line((80, y, 1120, y), gold, 4)
@@ -227,10 +250,10 @@ def manager_frame():
 
 def manager_jpeg(image):
     """Match the sample RGB manager tile dimensions and baseline encoding."""
-    from PIL import Image
+    pil_image = import_module("PIL.Image")
 
     raw = BytesIO()
-    image.resize((600, 429), Image.Resampling.LANCZOS).save(raw, format="JPEG", quality=94)
+    image.resize((600, 429), pil_image.Resampling.LANCZOS).save(raw, format="JPEG", quality=94)
     return raw.getvalue()
 
 
@@ -239,6 +262,37 @@ def encode_rows(lines):
     data = StringIO(newline="")
     csv.writer(data, quoting=csv.QUOTE_ALL).writerows(lines)
     return data.getvalue().encode("utf-16")
+
+
+LANGUAGES = (
+    "ENGLISH",
+    "UNITED_KINGDOM",
+    "GERMAN",
+    "FRENCH",
+    "SPANISH",
+    "ITALIAN",
+    "JAPANESE",
+    "KOREAN",
+    "CHINESE",
+    "RUSSIAN",
+    "POLISH",
+    "THAI",
+    "CZECH",
+    "TURKISH",
+    "PORTUGUESE",
+    "HUNGARIAN",
+    "DUTCH_NL",
+    "ARABIC",
+    "ROMANIAN",
+    "CHINESE_TAIWAN",
+)
+
+
+def english_table(strings):
+    """Fill the original language slots with the same English fallback."""
+    header = ["TEXT ID", "AUDIO TAG", "CHARACTER", *LANGUAGES]
+    lines = ([tag, "", "", *([text] * len(LANGUAGES))] for tag, text in strings.items())
+    return encode_rows([header, *lines])
 
 
 def xml_bytes(root):
@@ -303,7 +357,7 @@ def front_stock(src):
         and base.findtext("LuaMapScriptName").strip() == r"lua\MapScripts\FAR_20x22_MAP_03.lua"
     )
     entries = base.find("AlternatesByDate")
-    require(len(entries) == 2)
+    require(len(entries) == ALTERNATE_COUNT)
     for alt, start, year in zip(entries, ("1915", "1917"), ("1916", "1918"), strict=True):
         name = FRONT_FAMILY + "_" + year
         (leaf,) = instances.findall(f"Instance[@Name='{name}']")
@@ -369,7 +423,7 @@ def verify_front(files, first, second, rev):
     manager = ET.fromstring(files[META]).find("ModInfo")
     require(manager.findtext("ModTypeText") == GENERAL and manager.findtext("VersionLow") == "9")
     lines = rows(files)
-    require(len(lines) >= 2 and all(len(row) == 23 for row in lines))
+    require(len(lines) >= MIN_TEXT_ROWS and all(len(row) == TEXT_COLUMNS for row in lines))
     sources = snapshot(rev, ["mod/" + key for key in FRONT_INPUTS])
     fields = files.copy()
     for key in FRONT_INPUTS:
@@ -444,7 +498,9 @@ REBUILD_XML = {
 }
 REBUILD_TEXT = {
     "TEXT_V2_APPROACHES": "Broken approaches",
-    "TEXT_V2_APPROACHES_DESC": "Earthworks lost last turn. Both sides pay more to dig basic firing trenches here this turn.",
+    "TEXT_V2_APPROACHES_DESC": (
+        "Earthworks lost last turn. Both sides pay more to dig basic firing trenches here this turn."
+    ),
     "TEXT_V2_REBUILD_PRICE": "Basic firing trench: +1 Supply",
 }
 
@@ -461,7 +517,7 @@ RECEIPT_TEXT = {
     f"TEXT_V2_REPORT_{a}_{b}": f"V2 field report: {source} to {dest}. Works lost last turn. No effect applied."
     for a, source in PILOT_REGIONS.items()
     for b, dest in PILOT_REGIONS.items()
-    if (a == 19) != (b == 19)
+    if (a == VERDUN) != (b == VERDUN)
 }
 
 
@@ -512,7 +568,7 @@ def memory_observer(rev, tile, *, receipt=False):
     for name, doc in ((META, meta), (CONFIG, root)):
         files[name] = xml_bytes(doc)
     header = rows(files)[0]
-    require(len(header) == 23 and header[3] == "ENGLISH")
+    require(len(header) == TEXT_COLUMNS and header[3] == "ENGLISH")
     files[CSV] = encode_rows([header] + [[key, "", ""] + [value] * 20 for key, value in memory_text(receipt).items()])
     files["TheGreatWar_Mod.jpg"] = tile
     return files
@@ -542,7 +598,8 @@ def verify_memory(files, *, receipt=False):
         "<LocationNameTextID>TEXT_V2_MEMORY</LocationNameTextID>"
         '<LocationDescriptionTextID network="client">TEXT_V2_MEMORY_DESC</LocationDescriptionTextID>'
         '<BattleLoadStrategicTitleTextID network="client">TEXT_V2_MEMORY</BattleLoadStrategicTitleTextID>'
-        '<BattleLoadStrategicDescriptionTextID network="client">TEXT_V2_MEMORY_DESC</BattleLoadStrategicDescriptionTextID>'
+        '<BattleLoadStrategicDescriptionTextID network="client">'
+        "TEXT_V2_MEMORY_DESC</BattleLoadStrategicDescriptionTextID>"
         r"<LuaMapScriptName>lua\MapScripts\V2_Campaign.lua</LuaMapScriptName></Instance></Instances>"
     )
     selection = (

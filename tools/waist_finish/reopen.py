@@ -2,15 +2,22 @@
 
 import hashlib
 import os
-from pathlib import Path
-from tools.twwf import mapio
 
 import numpy as np
 
-from .audit import WORK, bank, height, image, need, overview, w
+from tools.twwf import mapio
 from tools.twwf.screen import classify, densest, extension, fit_residual, same_movement
+
+from .audit import WORK, bank, height, image, need, overview, w
 from .intake import private, sealed
 from .paired import compare
+
+PRIOR_GREEN = 640
+MAX_GREEN = 10
+FULL_PATCH = 400
+MAX_PATCH = 100
+MIN_HITS = 105
+MIN_BASELINE = 950
 
 
 def local(tag, recipe, edited):
@@ -21,13 +28,17 @@ def local(tag, recipe, edited):
     return run
 
 
+def aligned_pair(before, after, name):
+    f, g = [image(run / (name + ".png")) for run in (before, after)]
+    # Ground and Vehicle labels are the fixed UI anchors for both zoom levels.
+    label = (104, 798, 191, 811)
+    need(np.array_equal(w.panel(f, label), w.panel(g, label)), "class selector changed")
+    return f, g
+
+
 def magnified(before, after, names):
     for name in names:
-        f, g = [image(run / (name + ".png")) for run in (before, after)]
-        # Ground and Vehicle labels visually identified at corresponding
-        # baseline before using those same UI pixels as post-edit anchors.
-        label = (104, 798, 191, 811)
-        need(np.array_equal(w.panel(f, label), w.panel(g, label)), "class selector changed")
+        f, g = aligned_pair(before, after, name)
         area = (536, 390, 1598, 1000)
         prior = classify(w.panel(f, area))[0]
         green, blue, skirt = classify(w.panel(g, area))
@@ -46,26 +57,24 @@ def magnified(before, after, names):
             densest(green, 5),
             densest(green, 20),
         )
-        need(prior[y].sum() >= 640 and green[y].sum() < 10, "gap persists")
-        need(densest(prior, 20) == 400 and densest(green, 20) < 100, "substantial green patch")
+        need(prior[y].sum() >= PRIOR_GREEN and green[y].sum() < MAX_GREEN, "gap persists")
+        need(densest(prior, 20) == FULL_PATCH and densest(green, 20) < MAX_PATCH, "substantial green patch")
 
 
 def fitted(before, after):
     for name in ("ground", "vehicle"):
-        f, g = [image(run / (name + ".png")) for run in (before, after)]
-        label = (104, 798, 191, 811)
-        need(np.array_equal(w.panel(f, label), w.panel(g, label)), "class selector changed")
+        f, g = aligned_pair(before, after, name)
         extension(w.panel(f, w.MOVE), w.panel(g, w.MOVE))
         # Independent approximate 11x11 windows, including likely glyphs.
         for p in (f, g):
             for x in (754, 1067, 1374):
 
-                def count(i, j, k):
+                def count(i, j, k, p=p):
                     return classify(w.panel(p, (i - 5, j - 5, i + 6, j + 6)))[k].sum()
 
                 hits = [count(x, 1418, 1), count(x + 3, 1415, 1), count(x, 1370, 0), count(x, 1360, 0)]
                 print(p.parent.name, name, x, "child/flag/patch/exit", *hits)
-                need(min(hits) > 105, "southern window drift")
+                need(min(hits) > MIN_HITS, "southern window drift")
         # Steady no-wheel top-down camera; inspect entire southern width.
         patch = (536, 1428, 1598, 1450)
         old = classify(w.panel(f, patch))[0]
@@ -82,7 +91,7 @@ def fitted(before, after):
             densest(old, 3),
             densest(new, 3),
         )
-        need(old.any(0).sum() > 950, "baseline missing")
+        need(old.any(0).sum() > MIN_BASELINE, "baseline missing")
         fit_residual(new, blue)
 
 

@@ -2,6 +2,7 @@
 
 import io
 import math
+from itertools import pairwise
 
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
@@ -54,6 +55,45 @@ def fields(x, y, rng):
     return earth + light[..., None]
 
 
+def towpath_and_woods(line, stain, rng):
+    # Continue the towpath and the exposed rim beyond each wet reach to
+    # either side of the dry causeway, not across the street at the portal.
+    for a, b in [(-4150, -8360), (-10080, -16800)]:
+        for side in (-1, 1):
+            rim = [(0.045 * (v + 9220) + side * 1600, v) for v in (a, b)]
+            line(rim, (9, "#928468"), (5, "#dfcea7"), (2, "#f5e8c0"))
+            line([(u + side * 165, v) for u, v in rim], (2, "#807557"))
+    line([(-1350, -4160), (1820, -4160)], (4, "#786650"), (2, "#e2cda3"))
+
+    for cx, cy, r in [(-4860, -5250, 690), (6000, 5300, 550), (-7650, 7810, 400)]:
+        for _k in range(62):
+            dx, dy = rng.uniform(-1, 1, 2) * r
+            radius = rng.uniform(70, 235)
+            stain(
+                cx + dx,
+                cy + dy,
+                radius,
+                radius * 0.78,
+                rng.choice(["#787955", "#657051", "#969555", "#475c42", "#898b56"]),
+            )
+    for _ in range(18):
+        dx, dy = rng.uniform(-1, 1, 2)
+        stain(2900 + dx * 430, -6630 + dy * 270, 330, 205, rng.choice(["#ebd6ab", "#fff0d2", "#c1ac84"]))
+
+
+def road_and_rail(line):
+    for path in [ROAD, STREET, DECK]:
+        line(path, (12, "#826f59"), (9, "#d5b68b"), (6, "#fae7bc"), (2, "#ead2a9"))
+    for path in [SIDING, LINE]:
+        line(path, (10, "#a9947c"), (7, "#625d58"), (3, "#bfb29f"))
+        for (a, b), (c, e) in pairwise(path):
+            length = math.hypot(c - a, e - b)
+            dx, dy = (c - a) / length, (e - b) / length
+            for t in range(0, int(length), 176):
+                p, q = a + t * dx, b + t * dy
+                line([(p - 120 * dy, q + 120 * dx), (p + 120 * dy, q - 120 * dx)], (1, "#575451"))
+
+
 def paint():
     x, y = field.grid()
     z = field.relief()
@@ -78,7 +118,8 @@ def paint():
         for width, ink in passes:
             d.line([field.pixel(*p) for p in points], fill=ink, width=width, joint="curve")
 
-    def plot(cx, cy, w, h, ink, slope=0):
+    def plot(centre, w, h, ink, slope=0):
+        cx, cy = centre
         d.polygon(
             [
                 field.pixel(cx + i * w - j * h * slope, cy + i * w * slope + j * h)
@@ -90,30 +131,7 @@ def paint():
     def stain(cx, cy, w, h, ink):
         d.ellipse([field.pixel(cx - w, cy + h), field.pixel(cx + w, cy - h)], fill=ink)
 
-    # Continue the towpath and the exposed rim beyond each wet reach to
-    # either side of the dry causeway, not across the street at the portal.
-    for a, b in [(-4150, -8360), (-10080, -16800)]:
-        for side in (-1, 1):
-            rim = [(0.045 * (v + 9220) + side * 1600, v) for v in (a, b)]
-            line(rim, (9, "#928468"), (5, "#dfcea7"), (2, "#f5e8c0"))
-            line([(u + side * 165, v) for u, v in rim], (2, "#807557"))
-    line([(-1350, -4160), (1820, -4160)], (4, "#786650"), (2, "#e2cda3"))
-
-    for cx, cy, r in [(-4860, -5250, 690), (6000, 5300, 550), (-7650, 7810, 400)]:
-        for k in range(62):
-            dx, dy = rng.uniform(-1, 1, 2) * r
-            radius = rng.uniform(70, 235)
-            stain(
-                cx + dx,
-                cy + dy,
-                radius,
-                radius * 0.78,
-                rng.choice(["#787955", "#657051", "#969555", "#475c42", "#898b56"]),
-            )
-    for _ in range(18):
-        dx, dy = rng.uniform(-1, 1, 2)
-        stain(2900 + dx * 430, -6630 + dy * 270, 330, 205, rng.choice(["#ebd6ab", "#fff0d2", "#c1ac84"]))
-
+    towpath_and_woods(line, stain, rng)
     # Unpaved lanes and paddocks leading to asymmetrical groups of earth,
     # rubble and brick yards. No roofs, shadows or solid vertical silhouettes.
     for path in [
@@ -137,23 +155,14 @@ def paint():
         (290, -350, 320, 345, -0.24),
         (1630, -100, 320, 300, 0.08),
     ]:
-        plot(cx, cy, w + 80, h + 60, "#b19776", slope)
-        plot(cx, cy, w, h, "#d1b399", slope)
+        plot((cx, cy), w + 80, h + 60, "#b19776", slope)
+        plot((cx, cy), w, h, "#d1b399", slope)
         for _ in range(9):
             dx, dy = rng.uniform(-0.84, 0.84, 2)
             ink = rng.choice(["#ae7350", "#875e4d", "#ac795f", "#ce996f", "#766c5d", "#efd7b1"])
-            plot(cx + w * dx, cy + h * dy, rng.uniform(48, 160), rng.uniform(48, 125), ink, slope)
+            plot((cx + w * dx, cy + h * dy), rng.uniform(48, 160), rng.uniform(48, 125), ink, slope)
     line([(-2060, -9450), (2060, -8990)], (30, "#87745d"), (26, "#e4d4b0"), (20, "#b99b73"))
-    for path in [ROAD, STREET, DECK]:
-        line(path, (12, "#826f59"), (9, "#d5b68b"), (6, "#fae7bc"), (2, "#ead2a9"))
-    for path in [SIDING, LINE]:
-        line(path, (10, "#a9947c"), (7, "#625d58"), (3, "#bfb29f"))
-        for (a, b), (c, e) in zip(path, path[1:]):
-            length = math.hypot(c - a, e - b)
-            dx, dy = (c - a) / length, (e - b) / length
-            for t in range(0, int(length), 176):
-                p, q = a + t * dx, b + t * dy
-                line([(p - 120 * dy, q + 120 * dx), (p + 120 * dy, q - 120 * dx)], (1, "#575451"))
+    road_and_rail(line)
     # Underlying medium and fine variation also cross the edges of the
     # hand-painted marks. Keep file orientation compatible with W5's import.
     grain = rng.normal(0, 6, z.shape)
@@ -170,10 +179,7 @@ def preview(tint):
     gy, gx = np.gradient(z, field.STEP)
     shade = 0.96 + 0.27 * np.tanh(7 * (gx + gy))
     shade[z < 0] = 1
-    rgb = np.asarray(tint) * shade[..., None]
-    return (
-        Image.fromarray(rgb.clip(0, 255).astype("uint8")).resize((1024, 1024), Image.Resampling.LANCZOS).convert("RGBA")
-    )
+    return field.preview_image(tint, shade)
 
 
 def outputs():

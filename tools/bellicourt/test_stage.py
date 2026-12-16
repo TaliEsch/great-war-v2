@@ -1,19 +1,24 @@
 """Original shape fixtures only. No game files, no production fixture mode."""
 
-from contextlib import redirect_stderr, redirect_stdout
 import csv
 import io
 import os
-from pathlib import Path
 import re
 import tempfile
 import unittest
-from unittest.mock import patch
 import xml.etree.ElementTree as ET
+from contextlib import redirect_stderr, redirect_stdout
+from pathlib import Path
+from unittest.mock import patch
 
 from PIL import Image
 
+from tools.twwf.tests import registered
+
 from . import cards, field, stage
+
+WEST_MAGNETS = 5
+TEXT_COLUMNS = 23
 
 
 def layer(shared):
@@ -25,7 +30,8 @@ def layer(shared):
     def put(node, name, value):
         ET.SubElement(ET.SubElement(node, "MicroChunk", Name=name), "String").text = str(value)
 
-    def item(node, idx, name, x, y, faction=None):
+    def item(node, idx, name, position, faction=None):
+        x, y = position
         top = node is tree
         obj = chunk(node, "125" if top else "SPAWNER_OBJECT_CHUNK")
         meta = chunk(obj, "126" if top else "SPAWNER_OBJECT_VARIABLES_CHUNK")
@@ -42,8 +48,8 @@ def layer(shared):
         return obj
 
     def pair(idx, name, x, y):
-        flag = item(tree, idx + 1, "SPAWNER", x + 75, y + 75, "ENVIRONMENTPLAYER" if shared else "ENEMYPLAYER")
-        item(flag, idx, name, x, y)
+        flag = item(tree, idx + 1, "SPAWNER", (x + 75, y + 75), "ENVIRONMENTPLAYER" if shared else "ENEMYPLAYER")
+        item(flag, idx, name, (x, y))
 
     if shared:
         for region in (
@@ -58,10 +64,12 @@ def layer(shared):
         ):
             ET.SubElement(chunk(tree, "TERRAIN_REGION_INSTANCE_NAME"), "String").text = "Capturable_Region_" + region
         for i, y in enumerate((11760, 8600, 400, -9220, -12300) * 2):
-            pair(12 + 3 * i, f"REINFORCEMENT_SPAWN_POINT_MAGNET_OBJECT_{i:03d}", -11920 if i < 5 else 11920, y)
+            pair(
+                12 + 3 * i, f"REINFORCEMENT_SPAWN_POINT_MAGNET_OBJECT_{i:03d}", -11920 if i < WEST_MAGNETS else 11920, y
+            )
     else:
-        item(tree, 3, "MARKER_PLAYER_START_000", 8660, -380, "HUMANPLAYER")
-        item(tree, 5, "MARKER_PLAYER_START_001", -8620, -380, "HUMANPLAYER")
+        item(tree, 3, "MARKER_PLAYER_START_000", (8660, -380), "HUMANPLAYER")
+        item(tree, 5, "MARKER_PLAYER_START_001", (-8620, -380), "HUMANPLAYER")
         pair(7, "CAPTURE_POINT_ALLIED_01_000", -280, 8600)
         pair(14, "CAPTURE_POINT_GERMAN_01_000", 320, 400)
         pair(17, "CAPTURE_POINT_GERMAN_02_000", 0, -9220)
@@ -149,7 +157,7 @@ class Staging(unittest.TestCase):
         with (payload / "Data/Text/V2_Bellicourt.csv").open(encoding="utf-16", newline="") as text:
             header, *rows = csv.reader(text)
         self.assertEqual(len(header), 23)
-        self.assertTrue(all(len(row) == 23 and len(set(row[3:])) == 1 for row in rows))
+        self.assertTrue(all(len(row) == TEXT_COLUMNS and len(set(row[3:])) == 1 for row in rows))
         self.assertEqual({row[0]: row[3] for row in rows}, cards.LABELS)
         self.assertIn("29 September 1918", cards.LABELS.values())
         with redirect_stderr(io.StringIO()), self.assertRaises(SystemExit) as ctx:
@@ -259,3 +267,6 @@ class Staging(unittest.TestCase):
         ):
             with self.subTest(old=old), self.assertRaises(ValueError):
                 stage.registration({**sources, name: sources[name].replace(old, new)})
+
+
+load_tests = registered(Staging)

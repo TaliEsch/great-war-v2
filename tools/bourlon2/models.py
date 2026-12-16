@@ -1,15 +1,20 @@
 """Two independent searches; shared 40-unit design paint, not observed access."""
 
-import ctypes as C
+import ctypes as c
+import subprocess
 from functools import lru_cache
 from math import dist, inf, isfinite
 from pathlib import Path
-import subprocess
 
 import numpy as np
 
-from tools.maps.topology import shortest, path_to
-from .terrain import Z, GOALS, height, origins, require, surface
+from tools.maps.topology import path_to, shortest
+
+from .terrain import GOALS, Z, height, origins, require, surface
+
+BLOCKED = 10
+PAD_RADIUS = 800
+LINK_RADIUS = 2100
 
 
 def compile_grid(out):
@@ -30,11 +35,16 @@ def compile_grid(out):
         check=True,
         cwd=out,
     )
-    search = C.CDLL(str(so)).search_grid
+    search = c.CDLL(str(so)).search_grid
     search.restype = None
-    arr = lambda t: np.ctypeslib.ndpointer(dtype=t, flags="C_CONTIGUOUS")
-    search.argtypes = [C.c_int] * 3 + [arr("uint8"), arr("float64"), arr("int32"), C.c_int, arr("int32")]
+
+    def arr(t):
+        return np.ctypeslib.ndpointer(dtype=t, flags="C_CONTIGUOUS")
+
+    signature = [c.c_int] * 3 + [arr("uint8"), arr("float64"), arr("int32"), c.c_int, arr("int32")]
+    search.argtypes = signature
     so.unlink()
+    require(search.restype is None and search.argtypes == signature, "grid search ABI")
     return search
 
 
@@ -62,7 +72,7 @@ class Grid:
         self.x, self.y = x, y = axis(11400), axis(14500)
         self.idx = np.ix_(419 - y // 40, 341 + x // 40)
         w = surface(name, case)[self.idx]
-        w[w >= 10] = 0
+        w[w >= BLOCKED] = 0
         w[[0, -1], :] = w[:, [0, -1]] = 0
         self.w = w
         self.start = {k: int(abs(y - b).argmin() * len(x) + abs(x - a).argmin()) for k, (a, b) in origins(name).items()}
@@ -82,7 +92,7 @@ class Grid:
             d = np.where((w > 0) & (sq <= radius**2), 0.0, inf)
         else:
             # Flat terminal charge only, from first legal row along a pad face.
-            edge = ((dx <= 800) & (dy <= 800 + self.step)) | ((dy <= 800) & (dx <= 800 + self.step))
+            edge = ((dx <= PAD_RADIUS) & (dy <= 800 + self.step)) | ((dy <= PAD_RADIUS) & (dx <= 800 + self.step))
             d = np.where((w > 0) & edge, np.sqrt(sq), inf)
         paths = grid_search(self.search, self.step, w, d, [self.start[k] for k in ids])
         results = {}
@@ -115,7 +125,7 @@ def links(side_y):
                     pairs.append((f"p{i}_{j}", b))
     for key, x, y in side_y:
         xy[key] = x, y
-        pairs.extend((key, k) for k, p in fixed if dist(p, (x, y)) <= 2100)
+        pairs.extend((key, k) for k, p in fixed if dist(p, (x, y)) <= LINK_RADIUS)
     return xy, pairs, sample(xy, pairs)
 
 
@@ -145,7 +155,7 @@ def weights(cost, indices, g=None):
     w = cost.copy()
     if g:
         w[w == 10 + list(GOALS).index(g)] = 1
-    bad = hit((w == 0) | (w >= 10), indices)
+    bad = hit((w == 0) | (w >= BLOCKED), indices)
     costs = lengths * (w[r, c] * use).sum(1) / use.sum(1)
     costs[bad] = inf
     return costs
@@ -157,7 +167,7 @@ class Mesh:
         self.xy = origins(name)
         self.cost = surface(name, case)
         self.blocked = [
-            k for k, (x, y) in self.xy.items() if not 0 < self.cost[419 - round(y / 40), 341 + round(x / 40)] < 10
+            k for k, (x, y) in self.xy.items() if not 0 < self.cost[419 - round(y / 40), 341 + round(x / 40)] < BLOCKED
         ]
         self.nodes, self.pairs, self.samples = links(tuple((k, *p) for k, p in self.xy.items()))
         self.costs = weights(self.cost, self.samples)
@@ -176,12 +186,12 @@ class Mesh:
                 continue
             t = max(0, 1 - radius / length) if length else 0
             xy[k] = p
-            xy["@" + k] = ends[k] = tuple(a + (b - a) * t for a, b in zip(p, (x, y)))
+            xy["@" + k] = ends[k] = tuple(a + (b - a) * t for a, b in zip(p, (x, y), strict=False))
         idx = sample(xy, [(k, "@" + k) for k in ends])
         costs = weights(self.cost, idx, g if not radius else None)
         # Do not start a centre spoke from inside a pad.
-        for i, k in enumerate(ends):
-            if self.cost[idx[0][i, 0], idx[1][i, 0]] >= 10:
+        for i, _key in enumerate(ends):
+            if self.cost[idx[0][i, 0], idx[1][i, 0]] >= BLOCKED:
                 costs[i] = inf
         self.cache[g, radius] = ends, idx, costs
         return ends, idx, costs
@@ -190,9 +200,8 @@ class Mesh:
         edges = {}
         ends, idx, values = self.terminal(g, radius)
         for pairs, costs, samples in [(self.pairs, self.costs, self.samples), ([(k, g) for k in ends], values, idx)]:
-            if mask is not None:
-                costs = np.where(hit(mask, samples), inf, costs)
-            for pair, v in zip(pairs, costs):
+            active = costs if mask is None else np.where(hit(mask, samples), inf, costs)
+            for pair, v in zip(pairs, active, strict=False):
                 if isfinite(v):
                     edges[pair] = max(0.00001, round(float(v), 5))
         return edges

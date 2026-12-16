@@ -1,12 +1,11 @@
 """Hermetic runner commands. No session inheritance, real process probes or input."""
 
 import json
-from pathlib import Path
 import subprocess
 import sys
 import tempfile
 import unittest
-
+from pathlib import Path
 
 RUNNER = Path(__file__).resolve().parents[2] / "runner"
 GAME = "steam_app_2109370"
@@ -155,6 +154,7 @@ class RunnerTest(unittest.TestCase):
         script = entry or self.home / ("game-" + command)
         result = subprocess.run(
             [sys.executable, "-ISB", "-c", BOOT, str(samples), script, *args],
+            check=False,
             cwd=cwd or self.home,
             env=env,
             capture_output=True,

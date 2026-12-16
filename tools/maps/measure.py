@@ -9,6 +9,9 @@ import tempfile
 import time
 from pathlib import Path
 
+EXPECTED_FILES = 2
+
+
 HERE = Path(__file__).resolve().parent
 
 
@@ -16,7 +19,9 @@ def check(label, expected, *args):
     times = []
     for _ in range(5):
         start = time.perf_counter_ns()
-        p = subprocess.run([sys.executable, HERE / "mapgate.py", *args], stdout=subprocess.PIPE, timeout=10)
+        p = subprocess.run(
+            [sys.executable, HERE / "mapgate.py", *args], check=False, stdout=subprocess.PIPE, timeout=10
+        )
         times.append((time.perf_counter_ns() - start) / 1e6)
         report = json.loads(p.stdout)
         if p.returncode != expected:
@@ -55,7 +60,7 @@ def main():
     phases = root / "TerrainEditorData/ModSampleFiles/MyNewMap_01_00"
     for base in [sample, phases / "Phase01Mod_Data", phases / "Phase02Mod_Data"]:
         files = sorted((base / "Art/Maps/ServerObjects").glob("*.sob"))
-        if len(files) != 2:
+        if len(files) != EXPECTED_FILES:
             raise SystemExit(f"expected two sample files in {base}")
         r = check(base.name, 3, "sob", *files)
         print("  objects:", [len(d["objects"]) for d in r["editor"]], "missing:", r["gate"]["missing"])

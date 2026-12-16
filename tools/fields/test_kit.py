@@ -1,9 +1,10 @@
-from pathlib import Path
 import tempfile
 import unittest
+from pathlib import Path
 from unittest.mock import patch
 
 from tools.twwf.package import WORK, digest
+
 from . import kit
 from .stage import BOURLON, WAIST, Handoff
 
@@ -26,9 +27,8 @@ class TestKit(unittest.TestCase):
         record = Handoff(WAIST, "", True, (0, ""), {})
         checks = b"test"
         for mode, pin, stem in ((True, digest(checks), BOURLON), (False, digest(checks), WAIST), (True, "", WAIST)):
-            with patch.dict(kit.APPROVED, probe=(stem, mode, pin)):
-                with self.assertRaisesRegex(ValueError, "drift"):
-                    kit.authorize("probe", record, checks)
+            with patch.dict(kit.APPROVED, probe=(stem, mode, pin)), self.assertRaisesRegex(ValueError, "drift"):
+                kit.authorize("probe", record, checks)
         with self.assertRaisesRegex(ValueError, "no reviewed"):
             kit.authorize("probe", record, checks)
 

@@ -2,9 +2,15 @@
 
 import argparse
 import json
-from pathlib import Path
 import re
 import xml.etree.ElementTree as ET
+from pathlib import Path
+
+PLAYABLE_X = 12440
+PLAYABLE_Y = 15540
+SHARED_BAND = 1043
+ANCHOR_COUNT = 16
+
 
 if __package__:
     from .editor import parse_sob, vector
@@ -158,7 +164,7 @@ def inspect(stem, control, shared):
         if regions and not is_shared:
             review.append(name + ": regions on control")
         require(
-            (not is_shared or REGIONS <= set(regions)) and len(set(regions)) == len(regions),
+            (not is_shared or set(regions) >= REGIONS) and len(set(regions)) == len(regions),
             "wrong region declarations",
         )
         names = [o["name"] for o in doc["objects"]]
@@ -170,14 +176,16 @@ def inspect(stem, control, shared):
             x, y, _ = o["xyz"]
             require((x, y) not in locations and role not in anchors, "duplicate placement or role")
             locations.add((x, y))
-            require(abs(x) < 12440 and abs(y) < 15540, "outside playable bounds " + role)
+            require(abs(x) < PLAYABLE_X and abs(y) < PLAYABLE_Y, "outside playable bounds " + role)
             # Manual p.69: ~1043 units, not the actual painted edge.
-            if (min(12440 - abs(x), 15540 - abs(y)) <= 1043) != is_shared:
+            if (min(12440 - abs(x), 15540 - abs(y)) <= SHARED_BAND) != is_shared:
                 review.append(role + ": recheck reserve band")
             if not is_shared:
                 require(y < 0 if role in "SAB" else y > 0, "wrong half " + role)
             anchors[role] = dict(anchor=o["id"], name=o["name"], xy=[x, y])
-    require(set("SNABXY") <= anchors.keys() and len(anchors) == 16, "need two starts, four claims, ten magnets")
+    require(
+        set("SNABXY") <= anchors.keys() and len(anchors) == ANCHOR_COUNT, "need two starts, four claims, ten magnets"
+    )
     return dict(files=hashes, anchors=anchors, review=review, activation="unverified", balance="unverified")
 
 

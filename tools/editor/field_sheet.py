@@ -7,13 +7,21 @@ if __name__ == "__main__" and not __package__:
 
 import os
 import re
+from dataclasses import dataclass
+from itertools import pairwise
 from zipfile import ZipFile
 
-from PIL import Image, ImageDraw, ImageFont, ImageEnhance
+from PIL import Image, ImageDraw, ImageEnhance, ImageFont
 
-from tools.editor.deployment import reference
 from tools.editor.crossing import PRIVATE, TITLE, digest, require
+from tools.editor.deployment import reference
 from tools.maps.fort_grid import endpoints
+
+LAYOUT_LINES = 8
+INVENTORY_SIZE = 18
+FIRST_MAGNET = 5
+HQ_COUNT = 2
+
 
 SOURCE = PRIVATE / "solo-smoke-j_rk59tz"
 PIN = "1262e7699b57ab34d8ced3dba9bfb85d34350a12d901de4003df68f305b26be0"
@@ -25,7 +33,7 @@ POINTS = ("Station", "Village", "Crossing")
 
 def pairs(text, west):
     lines = text.splitlines()
-    require(len(lines) == 8 and lines[0] == "return {" and lines[-1] == "}", "not the short layout")
+    require(len(lines) == LAYOUT_LINES and lines[0] == "return {" and lines[-1] == "}", "not the short layout")
     pieces = []
     for i, line in enumerate(lines[1:-1]):
         m = ROW.fullmatch(line)
@@ -50,7 +58,7 @@ def inputs():
     require(path.resolve() == path and digest(path.read_bytes()) == PIN, "wrong trial archive")
     with ZipFile(path) as archive:
         names = [name for name in archive.namelist() if name.startswith("V2/")]
-        require(len(names) == len(set(names)) == 18, "wrong inventory")
+        require(len(names) == len(set(names)) == INVENTORY_SIZE, "wrong inventory")
         for name in names:
             file = SOURCE / name
             require(file.resolve() == file and file.read_bytes() == archive.read(name), "control changed")
@@ -58,7 +66,8 @@ def inputs():
     refs = list(reference(folder)[0].values())
     require([r[3] for r in refs[:5]] == [0, 1, 0, 1, 1], "wrong teams")
     reserves = [
-        (i, next((label for label, r in zip(POINTS, refs[2:5]) if r[2] == m[2]), None)) for i, m in enumerate(refs[5:])
+        (i, next((label for label, r in zip(POINTS, refs[2:5], strict=False) if r[2] == m[2]), None))
+        for i, m in enumerate(refs[5:])
     ]
     require([(i, k) for i, k in reserves if k] == [(1, "Station"), (7, "Village"), (8, "Crossing")], "review exits")
     require(all(k or refs[5 + i][2] == refs[i // 5][2] for i, k in reserves), "review Home")
@@ -75,18 +84,31 @@ def project(x, y):
     return 470 + round(x / 32), 654 - round(y / 32)
 
 
+INK = "#172f34"
+
+
+@dataclass(frozen=True, slots=True)
+class LabelStyle:
+    colour: str = INK
+    anchor: str = "lm"
+    limit: int = 655
+    face: str = "Sans"
+    bold: bool = True
+
+
 def draw(texture, refs, offers):
-    ink, paper, gold, dark = "#172f34", "#f8f0dd", "#f6c379", "#0d2629"
+    ink, paper, gold, dark = INK, "#f8f0dd", "#f6c379", "#0d2629"
     west, east = "#b4e7f1", "#ffcb86"
     sheet = Image.new("RGB", (1640, 1280), paper)
     base = ImageEnhance.Color(texture).enhance(0.8).resize((854, 1048), Image.Resampling.LANCZOS)
     sheet.paste(base, (43, 130))
     d = ImageDraw.Draw(sheet)
 
-    def label(x, y, s, n=29, colour=ink, anchor="lm", limit=655, face="Sans", bold=True):
-        font = ImageFont.truetype("DejaVu" + face + ("-Bold" if bold else "") + ".ttf", n)
-        require(d.textlength(s, font) < limit, "text overflow: " + s)
-        d.text((x, y), s, fill=colour, anchor=anchor, font=font)
+    def label(x, y, s, n=29, *args, **kwargs):
+        style = LabelStyle(*args, **kwargs)
+        font = ImageFont.truetype("DejaVu" + style.face + ("-Bold" if style.bold else "") + ".ttf", n)
+        require(d.textlength(s, font) < style.limit, "text overflow: " + s)
+        d.text((x, y), s, fill=style.colour, anchor=style.anchor, font=font)
 
     label(43, 68, "Bellicourt", 58, face="Serif")
     label(422, 75, "THREE APPROACHES   /   0.4", 26)
@@ -105,16 +127,16 @@ def draw(texture, refs, offers):
             pts = [project(*xy) for xy in pair]
             d.line(pts, dark, 17, joint="curve")
             d.line(pts, colour, 8, joint="curve")
-            for a, b in zip(pts, pts[1:]):
+            for a, b in pairwise(pts):
                 d.ellipse(box((a[0] + b[0]) // 2, (a[1] + b[1]) // 2, 5), dark)
     for i, (x, y, _, side) in enumerate(refs):
         a, b = project(x, y)
-        if i >= 5:
+        if i >= FIRST_MAGNET:
             d.ellipse(box(a, b, 26), dark, paper, 2)
             label(a, b, "M" + str(i - 5), 21, gold if i in (6, 12, 13) else paper, "mm")
             continue
         colour = (west, east)[side]
-        if i < 2:
+        if i < HQ_COUNT:
             d.rectangle(box(a, b, 32), ink, colour, 5)
             label(a, b, "HQ", 26, colour, "mm")
         else:

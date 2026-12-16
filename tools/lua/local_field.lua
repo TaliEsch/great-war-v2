@@ -41,10 +41,11 @@ function FillTrenchDataByInstance()
     side(sides.Faction1, Faction1Control, 'SOUTH', 'PLAYER_COMMAND_TRENCH', 'ALLIED')
     side(sides.Faction2, Faction2Control, 'NORTH', 'GERMAN_COMMAND_TRNCH', 'GERMAN')
     MapData.InstanceName = instance
-    local prefix = 'TrenchTemplates.' .. instance .. '_TMP_'
-    MapData.TrenchDataNorth = prefix .. 'NORTH_000'
-    MapData.TrenchDataSouth = prefix .. 'SOUTH_000'
-    MapData.TrenchDataNorthPlayer = MapData.TrenchDataNorth .. '_PLAYER'
-    MapData.TrenchDataSouthPlayer = MapData.TrenchDataSouth .. '_PLAYER'
+    local function templates(side_name)
+        local ai_template = 'TrenchTemplates.' .. instance .. '_TMP_' .. side_name .. '_000'
+        return ai_template, ai_template .. '_PLAYER'
+    end
+    MapData.TrenchDataNorth, MapData.TrenchDataNorthPlayer = templates('NORTH')
+    MapData.TrenchDataSouth, MapData.TrenchDataSouthPlayer = templates('SOUTH')
     MapData.UsePLayerTenchData = true
 end

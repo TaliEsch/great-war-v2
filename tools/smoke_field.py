@@ -1,12 +1,14 @@
 """Extract one reviewed artifact in work/private. No Steam, game or prefix access."""
 
-from pathlib import Path
 import sys
+from pathlib import Path
 
 if __package__:
-    from .twwf.package import KITS, WORK, original, require, stage as write_tree
+    from .twwf.package import KITS, WORK, original, require
+    from .twwf.package import stage as write_tree
 else:
-    from twwf.package import KITS, WORK, original, require, stage as write_tree
+    from twwf.package import KITS, WORK, original, require
+    from twwf.package import stage as write_tree
 
 
 def stage(name, run):

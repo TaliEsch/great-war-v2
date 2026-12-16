@@ -6,10 +6,14 @@ stretching a crop of the bright part to fit the texture.
 """
 
 from pathlib import Path
-from tools.twwf.screen import project
 
 import numpy as np
 from PIL import Image, ImageFilter
+
+from tools.twwf.screen import project
+
+MESH_X = 6400
+MESH_Y = 5500
 
 
 def chroma(image):
@@ -32,7 +36,7 @@ def compare(preview, grid, signal=light):
     # Common playable interior only, with the large UI stamps and shadowed
     # outer bands excluded. Do not search for a best scale or translation.
     x, y = np.meshgrid(np.arange(-10800, 10801, 100), np.arange(-13800, 13801, 100))
-    off_mesh = (np.abs(x) > 6400) | (np.abs(y) > 5500)
+    off_mesh = (np.abs(x) > MESH_X) | (np.abs(y) > MESH_Y)
     x, y = x[off_mesh], y[off_mesh]
 
     def sample(channel, x, y):

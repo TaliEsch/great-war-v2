@@ -1,4 +1,16 @@
 -- Candidate object types only. Native prices live in docs/designs/crises.md.
+---@class V2CrisisData
+---@field year integer
+---@field month integer
+---@field side string
+---@field max_currency integer
+---@field max_will integer
+---@field supply_floor integer
+---@field resources_floor integer
+---@field ballot V2CrisisTerms
+---@field relief V2CrisisTerms
+
+---@type V2CrisisData
 return {
     side = 'Faction1_Strategic',
     year = 1916,

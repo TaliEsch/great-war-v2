@@ -94,13 +94,15 @@ function hooks.receive(runtime, root, round, data, params)
         runtime.core.ownership_gap(runtime, root)
         return reject()
     end
-    if not valid_round then
+    if not valid_round or round == nil then
         return reject()
     end
     if type(data) ~= 'table' then
         return reject()
     end
-    if context then
+    ---@param observed integer
+    ---@return nil
+    local function record_stock(observed)
         -- No attribution, choice index, recipient or dispatch to a reducer. Log the
         -- observed round even when the ordered round callback hasn't arrived yet.
         local name = identifier(data.EventObjectType)
@@ -108,7 +110,8 @@ function hooks.receive(runtime, root, round, data, params)
         if
             not name
             or not string.match(name, '^EVENT_[A-Z0-9_]+$')
-            or not runtime.util.integer(start, 0, round)
+            or not runtime.util.integer(start, 0, observed)
+            or start == nil
         then
             return reject()
         end
@@ -116,33 +119,41 @@ function hooks.receive(runtime, root, round, data, params)
         if actual ~= context and not (kind == 'added' and actual == 'INVALID') then
             return reject()
         end
-        return runtime.log.stock(cfg, kind, round, name, start, actual)
+        return runtime.log.stock(cfg, kind, observed, name, start, actual)
     end
-    ---@type V2Event
-    local event = { round = round, kind = kind }
-    if event.kind == 'round' then
-        if data.Round ~= round then
+    if context then
+        return record_stock(round)
+    end
+    ---@param observed integer
+    ---@return nil
+    local function dispatch(observed)
+        ---@type V2Event
+        local event = { round = observed, kind = kind }
+        if event.kind == 'round' then
+            if data.Round ~= observed then
+                return reject()
+            end
+        elseif event.kind == 'ownership' then
+            event.region = 'STRATEGIC_REGION_' .. data.RegionID
+        elseif event.kind == 'destroyed' or event.kind == 'built' or event.kind == 'captured' then
+            event.source, event.dest = identifier(data.Source), identifier(data.Dest)
+            event.object_type = identifier(data.ObjectType)
+            if
+                not event.source
+                or not event.dest
+                or not event.object_type
+                or not runtime.util.integer(data.Count, 1, 9999)
+            then
+                return reject()
+            end
+            event.count = data.Count
+        else
             return reject()
         end
-    elseif event.kind == 'ownership' then
-        event.region = 'STRATEGIC_REGION_' .. data.RegionID
-    elseif event.kind == 'destroyed' or event.kind == 'built' or event.kind == 'captured' then
-        event.source, event.dest = identifier(data.Source), identifier(data.Dest)
-        event.object_type = identifier(data.ObjectType)
-        if
-            not event.source
-            or not event.dest
-            or not event.object_type
-            or not runtime.util.integer(data.Count, 1, 9999)
-        then
-            return reject()
-        end
-        event.count = data.Count
-    else
-        return reject()
+        runtime.log.event(runtime.config, event)
+        runtime.core.dispatch(runtime, root, event)
     end
-    runtime.log.event(runtime.config, event)
-    runtime.core.dispatch(runtime, root, event)
+    return dispatch(round)
 end
 
 return hooks

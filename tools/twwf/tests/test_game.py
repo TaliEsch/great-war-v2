@@ -1,8 +1,8 @@
 """Synthetic scratch prefix only. No runtime required."""
 
-from .test_package import ScratchArchive
-
 from tools.twwf import game, package
+
+from .test_package import ScratchArchive
 
 
 class InstallTest(ScratchArchive):

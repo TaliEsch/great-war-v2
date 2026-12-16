@@ -6,14 +6,16 @@ import json
 import re
 import subprocess
 import sys
-from pathlib import Path
 
 import numpy as np
 from PIL import Image
 
 from tools.maps.topology import analyse
 from tools.woodland.access import contrast, decision, graph, overlap, stress
-from tools.woodland.terrain import D, H, ROOT, SOURCE, W, decode, encode, guide, surface, verify
+from tools.woodland.terrain import ROOT, SOURCE, D, H, W, decode, encode, guide, surface, verify
+
+INCOMPLETE_EXIT = 3
+
 
 PRIVATE = ROOT / "tools/woodland/.private"
 
@@ -75,9 +77,9 @@ def build(tag):
         path = out / (name + ".json")
         save(path, data)
         cmd = [sys.executable, "-B", str(ROOT / "tools/maps/mapgate.py"), "graph", str(path)]
-        run = subprocess.run(cmd, capture_output=True, text=True)
+        run = subprocess.run(cmd, check=False, capture_output=True, text=True)
         report = json.loads(run.stdout)
-        if run.returncode != 3 or report["gate"]["status"] != "incomplete":
+        if run.returncode != INCOMPLETE_EXIT or report["gate"]["status"] != "incomplete":
             raise ValueError((run.stderr, report["gate"]))
         save(out / (name + "-gate.json"), report)
         save(out / (name + "-stress.json"), stress(data))

@@ -2,13 +2,14 @@
 
 import argparse
 import os
-from pathlib import Path
 import subprocess
 import sys
 import tempfile
+from pathlib import Path
 
 from tools.selector import selector
-from tools.twwf import game, package as pkg
+from tools.twwf import game
+from tools.twwf import package as pkg
 
 GUIDE = "docs/DAILY.md"
 FIELDS = ("belleau", "bellicourt")

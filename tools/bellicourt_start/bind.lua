@@ -35,24 +35,27 @@ return function(ctx, stock, allied)
             and g.Get_Player_Team_ID(human) == 0,
         'seat'
     )
-    assert(
-        stock.DisableOffense
-            and stock.DisableAttack
-            and stock.DisableDefense
-            and not stock.Managers
-            and not stock.AIPlayer
-            and not next(stock.Events)
-            and stock.AttackTargets.HQTrench == west
-            and #stock.AttackTargets.Targets == 6
-            and stock.Allocations.PreBattle.SpawnTarget == east,
-        'expected pristine default'
-    )
-    assert(
-        allied.AttackTargets.HQTrench == east
-            and allied.Allocations.PreBattle.SpawnTarget == west
-            and allied.Allocations.PreBattle.DefensiveUnits.COMPANY_INFANTRY_BRITISH,
-        'wrong faction data'
-    )
+    local function check_defaults()
+        assert(
+            stock.DisableOffense
+                and stock.DisableAttack
+                and stock.DisableDefense
+                and not stock.Managers
+                and not stock.AIPlayer
+                and not next(stock.Events)
+                and stock.AttackTargets.HQTrench == west
+                and #stock.AttackTargets.Targets == 6
+                and stock.Allocations.PreBattle.SpawnTarget == east,
+            'expected pristine default'
+        )
+        assert(
+            allied.AttackTargets.HQTrench == east
+                and allied.Allocations.PreBattle.SpawnTarget == west
+                and allied.Allocations.PreBattle.DefensiveUnits.COMPANY_INFANTRY_BRITISH,
+            'wrong faction data'
+        )
+    end
+    check_defaults()
 
     local ids = {}
     local function resolve(kind, name, owner, x, y, claim)

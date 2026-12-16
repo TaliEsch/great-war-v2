@@ -1,8 +1,18 @@
 """Static, two-seat corridor screen. Nothing here estimates a win probability."""
 
 from collections import Counter
+from dataclasses import dataclass
 from heapq import heappop, heappush
+from itertools import pairwise
 from math import dist, isfinite
+
+NUMBER_LIMIT = 1e9
+NODE_LIMIT = 2000
+GOAL_LIMIT = 32
+PAIR_SIZE = 2
+MIN_COST = 1e-6
+WORK_LIMIT = 2_000_000
+
 
 SIDES = ("allied", "central")
 LAYERS = ("geometry", "movement", "height", "cover", "visible", "artillery")
@@ -21,7 +31,8 @@ def text(s):
 
 def number(x):
     require(
-        type(x) in (float, int) and isfinite(x) and abs(x) <= 1e9, f"expected finite number within +/-1e9, got {x!r}"
+        type(x) in (float, int) and isfinite(x) and abs(x) <= NUMBER_LIMIT,
+        f"expected finite number within +/-1e9, got {x!r}",
     )
     return x
 
@@ -74,10 +85,10 @@ def validate(data):
             if key in n:
                 fields(n[key], (), SIDES)
                 require(all(type(b) is bool for b in n[key].values()), f"expected booleans on {i}")
-    require(0 < len(nodes) <= 2000 and len(goals) <= 32, "need 1..2000 nodes, <=32 objectives")
+    require(0 < len(nodes) <= NODE_LIMIT and len(goals) <= GOAL_LIMIT, "need 1..2000 nodes, <=32 objectives")
     pairs = {g: g for g in goals}
     for pair in array(data.get("pairs", [])):
-        require(len(array(pair)) == 2, "expected pair of objective IDs")
+        require(len(array(pair)) == PAIR_SIZE, "expected pair of objective IDs")
         a, b = map(text, pair)
         require(a != b and pairs.get(a) == a and pairs.get(b) == b, "bad or overlapping pair")
         pairs[a], pairs[b] = b, a
@@ -87,7 +98,7 @@ def validate(data):
         a, b = text(edge["a"]), text(edge["b"])
         require(a in nodes and b in nodes and a != b and b not in adj[a], f"bad endpoints or duplicate edge {a}-{b}")
         cost = number(edge.get("cost", dist(xy[a], xy[b])))
-        require(cost >= 1e-6, f"nonpositive or unsupported tiny cost {a}-{b}")
+        require(cost >= MIN_COST, f"nonpositive or unsupported tiny cost {a}-{b}")
         adj[a][b] = adj[b][a] = cost
     return nodes, xy, starts, goals, pairs, adj
 
@@ -125,7 +136,7 @@ def path_to(previous, end):
 
 def describe(nodes, xy, path, cost, side):
     """Average at edge endpoints weighted by drawn length; don't fill holes."""
-    lengths = [dist(xy[a], xy[b]) for a, b in zip(path, path[1:])]
+    lengths = [dist(xy[a], xy[b]) for a, b in pairwise(path)]
     length = sum(lengths)
 
     def average(layer, seat=None):
@@ -134,12 +145,12 @@ def describe(nodes, xy, path, cost, side):
             return None
         if not length:
             return values[0] if len(path) == 1 else None
-        return sum(w * (a + b) / 2 for w, a, b in zip(lengths, values, values[1:])) / length
+        return sum(w * (a + b) / 2 for w, a, b in zip(lengths, values, values[1:], strict=False)) / length
 
     heights = [nodes[i].get("height") for i in path]
     ascent = descent = None
     if None not in heights:
-        deltas = [b - a for a, b in zip(heights, heights[1:])]
+        deltas = [b - a for a, b in pairwise(heights)]
         ascent = sum(max(0, d) for d in deltas)
         descent = sum(max(0, -d) for d in deltas)
     other = SIDES[1 - SIDES.index(side)]
@@ -178,34 +189,43 @@ def preference(best, bypass):
     return "tradeoff"
 
 
-def approach(nodes, xy, adj, starts, side, goal, tree):
-    costs, prev = tree
-    if goal not in costs:
+@dataclass(frozen=True, slots=True)
+class RouteQuery:
+    starts: list
+    side: str
+    goal: str
+    tree: tuple
+
+
+def approach(nodes, xy, adj, *args, **kwargs):
+    query = RouteQuery(*args, **kwargs)
+    costs, prev = query.tree
+    if query.goal not in costs:
         return {"reachable": False, "cost": None}
-    path = path_to(prev, goal)
-    cost = costs[goal]
-    best = describe(nodes, xy, path, cost, side)
+    path = path_to(prev, query.goal)
+    cost = costs[query.goal]
+    best = describe(nodes, xy, path, cost, query.side)
     best.update(reachable=True, bypass=None, chokes=[], detours=[])
     if not cost:
         best["choice"] = "already_at_goal"
         return best
-    edges = set(zip(path, path[1:]))
+    edges = set(pairwise(path))
     # A different source is fine. Forbid all interior nodes AND edges, including
     # the direct one-hop case. This is relative to the chosen shortest path.
-    alt, prev = shortest(adj, starts, goal, set(path[1:-1]), edges)
+    alt, prev = shortest(adj, query.starts, query.goal, set(path[1:-1]), edges)
     limit = LIMITS["bypass_multiple"] * cost
-    if goal in alt:
-        best["bypass"] = describe(nodes, xy, path_to(prev, goal), alt[goal], side)
-        best["bypass"]["multiple"] = alt[goal] / cost
+    if query.goal in alt:
+        best["bypass"] = describe(nodes, xy, path_to(prev, query.goal), alt[query.goal], query.side)
+        best["bypass"]["multiple"] = alt[query.goal] / cost
         best["profile_preference"] = preference(best, best["bypass"])
-        if alt[goal] <= limit:
+        if alt[query.goal] <= limit:
             best["choice"] = "viable_bypass"
             return best  # also witnesses a cheap detour for every single deletion
 
     # Every compulsory edge or interior vertex is on this path. Test each
     # separately: no disjoint bypass need not mean any one point is essential.
     def check(item, **kwargs):
-        replacement = shortest(adj, starts, goal, **kwargs)[0].get(goal)
+        replacement = shortest(adj, query.starts, query.goal, **kwargs)[0].get(query.goal)
         if replacement is None:
             best["chokes"].append(item)
         elif replacement > limit:
@@ -213,7 +233,7 @@ def approach(nodes, xy, adj, starts, side, goal, tree):
 
     for i in path[1:-1]:
         check({"node": i}, omit=(i,))
-    for edge in zip(path, path[1:]):
+    for edge in pairwise(path):
         check({"edge": list(edge)}, omit_edges=(edge,))
     best["choice"] = "forced" if best["chokes"] else "dominant" if best["detours"] else "no_cheap_disjoint_bypass"
     return best
@@ -258,11 +278,7 @@ def gate(blockers, missing, warnings):
     }
 
 
-def analyse(data, expected=None, gaps=()):
-    nodes, xy, starts, goals, pairs, adj = validate(data)
-    missing, warnings, blockers = list(gaps), [], []
-    scope = data.get("scope", "partial")
-    units = data["units"]
+def check_scope(data, units, scope, expected, missing):
     if expected is not None:
         require(units == expected, "coordinate unit mismatch")
     if units not in ("game", "synthetic"):
@@ -276,63 +292,19 @@ def analyse(data, expected=None, gaps=()):
     for layer in LAYERS:
         if layer not in data.get("provenance", {}):
             missing.append("source:" + layer)
+
+
+def layer_holes(nodes):
     holes = {}
     for key in LAYERS[2:]:
         for seat in SIDES if key in ("visible", "artillery") else [None]:
             absent = [i for i, n in nodes.items() if key not in n or (seat and seat not in n[key])]
             if absent:
                 holes[key + (":" + seat if seat else "")] = sorted(absent)
-    missing.extend(holes)
-    if scope == "partial" and not data["edges"]:
-        missing.append("movement_edges")
-    if not goals:
-        missing.append("objectives")
-    for side in SIDES:
-        if not starts[side]:
-            missing.append("spawn:" + side)
-    if len(set(xy.values())) != len(nodes):
-        warnings.append("coincident_nodes")
-    isolated = sorted(i for i in nodes if not adj[i])
-    trees = {s: shortest(adj, starts[s]) for s in SIDES}
-    inaccessible = sorted(nodes.keys() - trees["allied"][0].keys() - trees["central"][0].keys())
-    if isolated:
-        warnings.append("isolated_nodes")
-    if inaccessible:
-        warnings.append("unserved_component")
-    # Cap worst-case repeated Dijkstra work for a corridor, not pixel, graph.
-    steps = sum(len(path_to(t[1], end)) for t in trees.values() for end in goals.values())
-    require(
-        steps * (len(nodes) + 2 * len(data["edges"])) <= 2_000_000,
-        "replacement budget exceeded: reduce to surveyed corridors",
-    )
-    routes, counts = {}, Counter()
-    points = {name: point_data(nodes[i]) for name, i in goals.items()}
-    for name, goal in sorted(goals.items()):
-        routes[name] = {}
-        to_goal = shortest(adj, [goal])[0]
-        for side in SIDES:
-            if not starts[side]:
-                routes[name][side] = {"reachable": None, "cost": None}
-                continue
-            r = approach(nodes, xy, adj, starts[side], side, goal, trees[side])
-            routes[name][side] = r
-            label = f"{side}:{name}"
-            r["spawn_costs"] = {i: to_goal.get(i) for i in starts[side]}
-            if r["reachable"] and None in r["spawn_costs"].values():
-                warnings.append("disconnected_exit:" + label)
-            if not r["reachable"]:
-                # An omitted corridor on an unfinished survey isn't proof of a cut.
-                if scope == "partial":
-                    r["reachable"] = None
-                    missing.append("unconfirmed_path:" + label)
-                else:
-                    blockers.append("unreachable:" + label)
-            else:
-                counts.update(x["node"] for x in r["chokes"] if "node" in x)
-                if r["choice"] != "viable_bypass":
-                    warnings.append(r["choice"] + ":" + label)
-                elif r["profile_preference"] in ("best", "bypass"):
-                    warnings.append("profile_dominance:" + label)
+    return holes
+
+
+def compare_routes(routes, pairs, points, warnings):
     comparisons, scores = [], []
     for name, sides in routes.items():
         other = pairs[name]
@@ -353,7 +325,75 @@ def analyse(data, expected=None, gaps=()):
             gap = row[key + "_delta"]
             if gap is not None and abs(gap) > LIMITS["fraction_gap"]:
                 warnings.append(f"{key}_gap:{name}:{other}")
-    symmetry = sum(scores) / len(scores) if scores and len(scores) == len(goals) else None
+    symmetry = sum(scores) / len(scores) if scores and len(scores) == len(routes) else None
+    return comparisons, symmetry
+
+
+def check_route(r, label, scope, counts, issues):
+    blockers, missing, warnings = issues
+    if r["reachable"] and None in r["spawn_costs"].values():
+        warnings.append("disconnected_exit:" + label)
+    if not r["reachable"]:
+        # An omitted corridor on an unfinished survey isn't proof of a cut.
+        if scope == "partial":
+            r["reachable"] = None
+            missing.append("unconfirmed_path:" + label)
+        else:
+            blockers.append("unreachable:" + label)
+    else:
+        counts.update(x["node"] for x in r["chokes"] if "node" in x)
+        if r["choice"] != "viable_bypass":
+            warnings.append(r["choice"] + ":" + label)
+        elif r["profile_preference"] in ("best", "bypass"):
+            warnings.append("profile_dominance:" + label)
+
+
+def analyse(data, expected=None, gaps=()):
+    nodes, xy, starts, goals, pairs, adj = validate(data)
+    missing, warnings, blockers = list(gaps), [], []
+    scope = data.get("scope", "partial")
+    units = data["units"]
+    check_scope(data, units, scope, expected, missing)
+    holes = layer_holes(nodes)
+    missing.extend(holes)
+    if scope == "partial" and not data["edges"]:
+        missing.append("movement_edges")
+    if not goals:
+        missing.append("objectives")
+    for side in SIDES:
+        if not starts[side]:
+            missing.append("spawn:" + side)
+    if len(set(xy.values())) != len(nodes):
+        warnings.append("coincident_nodes")
+    isolated = sorted(i for i in nodes if not adj[i])
+    trees = {s: shortest(adj, starts[s]) for s in SIDES}
+    inaccessible = sorted(nodes.keys() - trees["allied"][0].keys() - trees["central"][0].keys())
+    if isolated:
+        warnings.append("isolated_nodes")
+    if inaccessible:
+        warnings.append("unserved_component")
+    # Cap worst-case repeated Dijkstra work for a corridor, not pixel, graph.
+    steps = sum(len(path_to(t[1], end)) for t in trees.values() for end in goals.values())
+    require(
+        steps * (len(nodes) + 2 * len(data["edges"])) <= WORK_LIMIT,
+        "replacement budget exceeded: reduce to surveyed corridors",
+    )
+    issues = (blockers, missing, warnings)
+    routes, counts = {}, Counter()
+    points = {name: point_data(nodes[i]) for name, i in goals.items()}
+    for name, goal in sorted(goals.items()):
+        routes[name] = {}
+        to_goal = shortest(adj, [goal])[0]
+        for side in SIDES:
+            if not starts[side]:
+                routes[name][side] = {"reachable": None, "cost": None}
+                continue
+            r = approach(nodes, xy, adj, starts[side], side, goal, trees[side])
+            routes[name][side] = r
+            label = f"{side}:{name}"
+            r["spawn_costs"] = {i: to_goal.get(i) for i in starts[side]}
+            check_route(r, label, scope, counts, issues)
+    comparisons, symmetry = compare_routes(routes, pairs, points, warnings)
     return dict(
         version=1,
         name=data["name"],

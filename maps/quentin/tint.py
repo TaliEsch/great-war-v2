@@ -3,6 +3,9 @@
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 
+WATER_CUTOFF = 130
+
+
 if __package__:
     from . import field
 else:  # direct script
@@ -54,7 +57,7 @@ def palette():
         stroke(track, "#746463", 6)
         stroke(track, "#c9b4a3", 2)
     z = field.relief()
-    out.paste("#947f6c", mask=Image.fromarray(z < 130))
+    out.paste("#947f6c", mask=Image.fromarray(z < WATER_CUTOFF))
     out.paste("#557c86", mask=Image.fromarray(z < 0))
     return out.filter(ImageFilter.GaussianBlur(0.85))
 
@@ -66,10 +69,7 @@ def preview():
     gy, gx = np.gradient(z, field.STEP)
     shade = 0.91 + 0.35 * np.tanh(6 * (gx + gy))
     shade[z < 0] = 1
-    rgb = np.asarray(palette()) * shade[..., None]
-    return (
-        Image.fromarray(rgb.clip(0, 255).astype("uint8")).resize((1024, 1024), Image.Resampling.LANCZOS).convert("RGBA")
-    )
+    return field.preview_image(palette(), shade)
 
 
 if __name__ == "__main__":

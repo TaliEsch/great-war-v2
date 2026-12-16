@@ -6,24 +6,26 @@ approved build pin. RGM_STATE is a journal file outside RGM_MODS on the same
 filesystem. Its .stage and .prior siblings never appear in the mod manager.
 """
 
-from contextlib import ExitStack
 import ctypes
 import fcntl
 import hashlib
 import io
 import json
 import os
-from pathlib import Path
 import re
 import stat
 import sys
 import zipfile
-
+from contextlib import ExitStack
+from pathlib import Path
 
 LUA = "Data/luaversions/current/lua/"
 MAPS = LUA + "MapScripts/"
 META = "TheGreatWar_Mod.xml"
 LIMIT = 128 << 20
+MAX_DIRECTORY_BYTES = 16384
+JOURNAL_MODE = 0o600
+INSTALL_ARGC = 2
 ROOTS = ("V2", "V2_TEST")
 AT_FDCWD = -100
 RENAME_NOREPLACE = 1
@@ -92,7 +94,7 @@ def archive(path):
         and raw[-22:-18] == b"PK\x05\x06"
         and raw.endswith(b"\0\0")
         and raw[-42:-38] != b"PK\x06\x07"
-        and int.from_bytes(raw[-10:-6], "little") < 16384
+        and int.from_bytes(raw[-10:-6], "little") < MAX_DIRECTORY_BYTES
     )
     with zipfile.ZipFile(io.BytesIO(raw)) as z:
         require(z.namelist() == names and sum(i.file_size for i in z.infolist()) <= LIMIT)
@@ -246,7 +248,7 @@ class Run:
             self.clear()
             print("nothing installed")
             return
-        require(stat.S_IMODE(self.state.lstat().st_mode) == 0o600)
+        require(stat.S_IMODE(self.state.lstat().st_mode) == JOURNAL_MODE)
         raw = regular(self.state, 16384)
         record = json.loads(raw.split(b"\n", 1)[1])
         require(encode(record) == raw)
@@ -277,7 +279,7 @@ class Run:
 
 def main(args):
     require(os.environ.get("TWWF_GUARDED_RUN") == "1")
-    require(args == ["remove"] or len(args) == 2 and args[0] == "install")
+    require(args == ["remove"] or (len(args) == INSTALL_ARGC and args[0] == "install"))
     os.umask(0o077)
     run = Run(Path(os.environ["RGM_MODS"]), Path(os.environ["RGM_STATE"]))
     fd = os.open(run.state.parent, os.O_DIRECTORY | os.O_NOFOLLOW)

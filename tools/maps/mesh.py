@@ -6,16 +6,23 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 
-from tools.fields.deploy import BOURLON, WAIST, RUNS, pair, positions
+from tools.fields.deploy import BOURLON, RUNS, WAIST, pair, positions
 from tools.maps.fort_grid import PHASES
 from tools.twwf.screen import project
+
+MIN_LIGHT = 112
+MAX_SPREAD = 45
+MAX_DENSITY = 0.4
+MIN_HITS = 2
+LIMIT_X = 3000
+LIMIT_Y = 2600
 
 
 def bright(im):
     assert im.size == (1600, 1600) and im.mode == "RGB"
     rgb = np.asarray(im)
     lo = rgb.min(axis=-1)
-    return (lo >= 112) & ((rgb.max(axis=-1) - lo) <= 45)
+    return (lo >= MIN_LIGHT) & ((rgb.max(axis=-1) - lo) <= MAX_SPREAD)
 
 
 def support(mask, xy):
@@ -29,14 +36,14 @@ def support(mask, xy):
 
     c, r = round(u), round(v)
     area = mask[r - 16 : r + 17, c - 16 : c + 17]
-    if area.shape != (33, 33) or area.mean() > 0.4:
+    if area.shape != (33, 33) or area.mean() > MAX_DENSITY:
         return False
     if not hit(u, v):
         return False
     for dx, dy in [(1, 0), (480, 800), (480, -800)]:
         for sign in (-1, 1):
             factor = sign / hypot(dx, dy)
-            if sum(hit(u + k * factor * dx, v + k * factor * dy) for k in (7, 11, 15)) < 2:
+            if sum(hit(u + k * factor * dx, v + k * factor * dy) for k in (7, 11, 15)) < MIN_HITS:
                 return False
     return True
 
@@ -47,7 +54,7 @@ def block():
         for x, y in PHASES
         for i in range(-4, 4)
         for j in range(-3, 3)
-        if abs(x + i * 960) < 3000 and abs(y + j * 1600) < 2600
+        if abs(x + i * 960) < LIMIT_X and abs(y + j * 1600) < LIMIT_Y
     )
 
 

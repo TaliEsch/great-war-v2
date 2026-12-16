@@ -6,21 +6,29 @@ if __name__ == "__main__" and not __package__:
     as_module(__file__)
 
 import argparse
-from collections import defaultdict
 import hashlib
 import heapq
 import json
 import math
-from pathlib import Path
-from tools.twwf.mapio import DOCS, readback, require
-from tools.twwf.screen import travel as overview
 import xml.etree.ElementTree as ET
+from collections import defaultdict
+from pathlib import Path
 
 import numpy as np
 from PIL import Image
 
-ROOT = Path(__file__).resolve().parents[2]
 from maps.quentin import field
+from tools.twwf.mapio import DOCS, readback, require
+from tools.twwf.screen import travel as overview
+
+MIN_OVERLAP = 0.8
+GOAL_COUNT = 3
+MIN_COVERAGE = 0.98
+MAX_ERROR = 2
+
+
+ROOT = Path(__file__).resolve().parents[2]
+
 
 WORK = ROOT / "work"
 MAPS = WORK / DOCS
@@ -54,14 +62,14 @@ def movement(before, reopened, raster):
         area = (rows, slice(16, -16))
         intersection = (wet & marked)[area].sum()
         union = (wet | marked)[area].sum()
-        require(union > 0 and intersection / union > 0.8, "missing or displaced movement feature")
+        require(union > 0 and intersection / union > MIN_OVERLAP, "missing or displaced movement feature")
         print("movement preview overlap:", intersection, "/", union)
 
 
 def routes(graph, raster, preview=None):
     nodes = {n["id"]: n for n in graph["nodes"]}
     goals = [i for i, n in nodes.items() if "objective" in n]
-    require(len(goals) == 3 and len(nodes) == len(graph["nodes"]), "objectives or IDs")
+    require(len(goals) == GOAL_COUNT and len(nodes) == len(graph["nodes"]), "objectives or IDs")
     edges = defaultdict(list)
     min_z, max_slope = math.inf, 0
     z = field.LOW + raster.astype(float) * (field.HIGH - field.LOW) / 255
@@ -89,7 +97,7 @@ def routes(graph, raster, preview=None):
         surveyed = np.asarray(Image.fromarray(cells).resize((312, 385), Image.Resampling.NEAREST))
         print("preview corridor pixels, unclassified:", surveyed.sum(), (preview[surveyed] == 0).sum())
         require(
-            not np.any(preview[surveyed] == -1) and np.mean(preview[surveyed] == 1) > 0.98,
+            not np.any(preview[surveyed] == -1) and np.mean(preview[surveyed] == 1) > MIN_COVERAGE,
             "route disagrees with coarse movement overview",
         )
     print("minimum height, max rise/run:", round(min_z, 2), round(max_slope, 3))
@@ -110,7 +118,7 @@ def compare(original, exported):
     expected = (original.astype(float) - lo) * 255 / (hi - lo)
     delta = np.abs(exported - expected)
     print("source extrema, normalized MAE, max:", lo, hi, round(delta.mean(), 3), round(delta.max(), 3))
-    require(delta.max() <= 2 and delta.mean() <= 1, "round trip changed relief")
+    require(delta.max() <= MAX_ERROR and delta.mean() <= 1, "round trip changed relief")
 
 
 def pixels(path):

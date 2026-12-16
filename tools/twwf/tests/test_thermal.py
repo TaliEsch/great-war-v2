@@ -2,8 +2,10 @@
 
 import unittest
 from unittest.mock import Mock
-from tools.twwf.thermal import monitor, read
+
 from tools.twwf.mapio import temperatures
+from tools.twwf.tests import registered
+from tools.twwf.thermal import monitor, read
 
 
 class Watch(unittest.TestCase):
@@ -24,12 +26,12 @@ class Watch(unittest.TestCase):
         for bad in [
             [],
             ["Tctl 1.0 92000"],
-            trace + ["Tctl 2.0 92000"],
-            trace + ["Tctl 2.0 0"],
-            trace + ["Tctl"],
-            trace + ["Tctl bad 65000"],
-            trace + ["Tctl 2.0"],
-            trace + ["Tctl 2.0 bad"],
+            [*trace, "Tctl 2.0 92000"],
+            [*trace, "Tctl 2.0 0"],
+            [*trace, "Tctl"],
+            [*trace, "Tctl bad 65000"],
+            [*trace, "Tctl 2.0"],
+            [*trace, "Tctl 2.0 bad"],
         ]:
             with self.assertRaises(ValueError):
                 temperatures(bad)
@@ -43,6 +45,9 @@ class Watch(unittest.TestCase):
                 monitor(probe, sleep, stop)
             stop.assert_called_once_with(75)
             self.assertEqual(sleep.call_count, 2)
+
+
+load_tests = registered(Watch)
 
 
 if __name__ == "__main__":

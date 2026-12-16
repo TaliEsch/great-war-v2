@@ -8,11 +8,20 @@ if __name__ == "__main__" and not __package__:
 import argparse
 
 import numpy as np
-from tools.twwf.screen import panel, MOVE, TERRITORY
 
-from tools.editor.forest import scratch, TED
-from tools.editor.cross_bundle import CTRL, TARGETS, ROLES, SECTORS, regions, PRIVATE, screen, require
-from tools.editor.pockets import STARTS, AXES, reviewed, turns
+from tools.editor.cross_bundle import CTRL, PRIVATE, ROLES, SECTORS, TARGETS, regions, require, screen
+from tools.editor.forest import TED, scratch
+from tools.editor.pockets import AXES, STARTS, reviewed, turns
+from tools.twwf.screen import MOVE, TERRITORY, panel
+
+LEFT_MIN = 222
+LEFT_MAX = 227
+RIGHT_MIN = 261
+RIGHT_MAX = 268
+TOP_MIN = 172
+TOP_MAX = 174
+BOTTOM_ROW = 175
+ORIGINAL_MIDPOINTS = 3
 
 
 HOME = (0, 121, 121)
@@ -29,7 +38,10 @@ def extension(old, new):
     rows, cols = np.where(changed)
     require(rows.size and not old[changed].any() and (new[changed] == HOME).all(), "not clear to Home")
     require(
-        222 <= cols.min() <= 227 and 261 <= cols.max() <= 268 and 172 <= rows.min() <= 174 and rows.max() == 175,
+        LEFT_MIN <= cols.min() <= LEFT_MAX
+        and RIGHT_MIN <= cols.max() <= RIGHT_MAX
+        and TOP_MIN <= rows.min() <= TOP_MAX
+        and rows.max() == BOTTOM_ROW,
         "outside seam",
     )
     x = slice(cols.min(), cols.max() + 1)
@@ -53,7 +65,7 @@ def compare(before, after, clear):
                 if bank == 0:
                     require(np.array_equal(old, new), "west changed")
                 if bank == 1 and axis == AXES[0]:
-                    require(old[:, 0].sum() == 3 and new[:, 0].all(), "missing east midpoint")
+                    require(old[:, 0].sum() == ORIGINAL_MIDPOINTS and new[:, 0].all(), "missing east midpoint")
                 if axis == AXES[0] or (new != old).any():
                     print("WE"[bank], direction, old.sum(axis=0), "->", new.sum(axis=0))
 

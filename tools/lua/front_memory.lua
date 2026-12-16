@@ -1,6 +1,7 @@
 -- CI: synthetic stock boundary. Private build: extracted V2 + shipped sandbox + stock Main.
+local host_fixture, confirm = dofile('tools/lua/harness.lua')
 local path, source = arg[1] or 'mod/Data/luaversions/current/lua/', arg[2]
-local load, sandbox, restricted, engine = assert(loadfile('tools/lua/harness.lua'))()(source)
+local load, sandbox, restricted, engine = host_fixture(source)
 local function noop() end
 local function no()
     return false
@@ -18,7 +19,7 @@ if source then
     engine.PG_User_String, engine.PG_Print = setup.PG_User_String, noop
     engine.ReadTextFile = function(name)
         local file = assert(name:match('^lua/(.+)$'))
-        assert(file == stock or file:match('^V2/[%w_/]+%.lua$'))
+        confirm(file == stock or file:match('^V2/[%w_/]+%.lua$'))
         local f = assert(io.open((file == stock and source .. 'lua/' or path) .. file, 'rb'))
         local text = f:read('*a')
         f:close()
@@ -105,8 +106,8 @@ do
     check_extractor(fixture, 'Pair', pair)
     local swapped = fixture:gsub('slots,([01])', { ['0'] = 'slots,1', ['1'] = 'slots,0' })
     local wrong = fixture:gsub('Int_Value', 'Double_Value')
-    assert(not pcall(check_extractor, swapped, 'Pair', pair))
-    assert(not pcall(check_extractor, wrong, 'Pair', pair))
+    confirm(not pcall(check_extractor, swapped, 'Pair', pair))
+    confirm(not pcall(check_extractor, wrong, 'Pair', pair))
 end
 if source then
     local file = assert(io.open(source .. 'pglua/Utils/GameSignals.lua', 'rb'))
@@ -136,7 +137,7 @@ if source then
         })
     end
 end
-local function vm(options)
+local function trial(options)
     local host = sandbox()
     local e = restricted and restricted:new():get_sandbox_env()
         or {
@@ -163,7 +164,7 @@ local function vm(options)
         return 1
     end
     if restricted then
-        assert(e.math.randomseed)
+        confirm(e.math.randomseed)
         e.math.randomseed = noop
     end
     local game = e.PG_Import('Libs.PGGame')
@@ -176,9 +177,9 @@ local function vm(options)
     game.Is_Object_In_State = no
     local misc = e.PG_Import('Design.Misc')
     misc.DialogBox_Display_Popup = function(id, text, handler)
-        assert(options.receipt and e.V2_State.receipt_attempted == true and e.V2_Busy)
-        assert(id == 'V2_front_memory_report' and handler == e.V2_DismissReceipt)
-        assert(not debug.getupvalue(handler, 1) and not debug.getupvalue(e.V2_ShowReceipt, 1))
+        confirm(options.receipt and e.V2_State.receipt_attempted == true and e.V2_Busy)
+        confirm(id == 'V2_front_memory_report' and handler == e.V2_DismissReceipt)
+        confirm(not debug.getupvalue(handler, 1) and not debug.getupvalue(e.V2_ShowReceipt, 1))
         calls[#calls + 1] = text
         if options.dialog_error then
             error('no dialog')
@@ -208,8 +209,8 @@ local function vm(options)
         if options.fail == params.kind then
             return nil
         end
-        assert(not subscriptions[params.kind] and not e.PG.IsLoad)
-        assert(debug.getupvalue(handler, 1) == nil)
+        confirm(not subscriptions[params.kind] and not e.PG.IsLoad)
+        confirm(debug.getupvalue(handler, 1) == nil)
         subscriptions[params.kind] = { name = name, handler = handler, params = params }
         return params.kind
     end
@@ -217,8 +218,8 @@ local function vm(options)
         subscriptions[handle] = nil
     end
     local function record(action, region, id)
-        assert(action == 'add' or action == 'remove')
-        assert(id == 'V2_front_memory_BrokenApproaches')
+        confirm(action == 'add' or action == 'remove')
+        confirm(id == 'V2_front_memory_BrokenApproaches')
         calls[#calls + 1] = action .. ':' .. region
         if options.reply then
             return options.reply(action)
@@ -247,74 +248,83 @@ local function vm(options)
         loaded[key] = true
         local value = read_module(key)
         if key == 'V2.Config' then
-            assert(value.effects == false and value.enabled == (arg[3] == 'observer' or arg[3] == 'receipt'))
-            assert(value.receipt == (arg[3] == 'receipt'))
+            confirm(value.effects == false and value.enabled == (arg[3] == 'observer' or arg[3] == 'receipt'))
+            confirm(value.receipt == (arg[3] == 'receipt'))
             value.receipt = options.receipt == true
             value.enabled = not options.off
         end
         return value
     end
     load(path .. 'MapScripts/V2_Campaign.lua', e)
-    assert(e.Misc == misc and e.PGGame == game) -- private validation relies on the stock imports
+    confirm(e.Misc == misc and e.PGGame == game) -- private validation relies on the stock imports
     local rt = e.V2_Runtime
-    for _, library in ipairs({
-        rt.hooks,
-        rt.core,
-        rt.core.operations,
-        rt.util,
-        rt.store,
-        rt.modules[1].rule,
-        rt.log,
-    }) do
-        for k, v in pairs(library) do
-            if type(v) == 'function' then
-                assert(debug.getupvalue(v, 1) == nil, k)
+    local function check_libraries()
+        for _, library in ipairs({
+            rt.hooks,
+            rt.core,
+            rt.core.operations,
+            rt.util,
+            rt.store,
+            rt.modules[1].rule,
+            rt.log,
+        }) do
+            for k, v in pairs(library) do
+                if type(v) == 'function' then
+                    assert(debug.getupvalue(v, 1) == nil, k)
+                end
             end
         end
+        confirm(not rt.apply)
     end
-    assert(not rt.apply)
+    check_libraries()
     -- Synthetic effect trials supply a recording adapter *outside* the observer.
-    if options.restore then
-        e.PG.IsLoad = true
-        e.V2_State = rt.util.copy(options.restore.state)
-        for kind, name in pairs(options.restore.names) do
-            subscriptions[kind] = { name = name, handler = e.V2_Signal, params = { kind = kind } }
+    local function start()
+        if options.restore then
+            e.PG.IsLoad = true
+            e.V2_State = rt.util.copy(options.restore.state)
+            for kind, name in pairs(options.restore.names) do
+                subscriptions[kind] = { name = name, handler = e.V2_Signal, params = { kind = kind } }
+            end
+        end
+        e.Main()
+        rt = e.V2_Runtime
+        if options.writes and e.V2_State then
+            rt.config.effects, rt.apply = true, record
+        end
+        confirm(stock_calls == 1 and e.TGWStrategicEventManager.CampaignInstances.V2_MEMORY_1916 == 3)
+        if source and not options.restore then
+            assert(next(e.TGWStrategicEventManager.StrategicEventsList))
         end
     end
-    e.Main()
-    rt = e.V2_Runtime
-    if options.writes and e.V2_State then
-        rt.config.effects, rt.apply = true, record
-    end
-    assert(stock_calls == 1 and e.TGWStrategicEventManager.CampaignInstances.V2_MEMORY_1916 == 3)
-    if source and not options.restore then
-        assert(next(e.TGWStrategicEventManager.StrategicEventsList))
-    end
+    start()
     if options.off or options.fail then
-        assert(not e.V2_State and not next(subscriptions))
+        confirm(not e.V2_State and not next(subscriptions))
         return
     end
     if options.reject_legacy then
-        assert(not e.V2_State and markers[#markers] == 'V2 memory disabled: initialization')
+        confirm(not e.V2_State and markers[#markers] == 'V2 memory disabled: initialization')
         subscriptions.destroyed.handler({}, subscriptions.destroyed.params)
-        assert(markers[#markers] == 'V2 memory disabled: initialization')
+        confirm(markers[#markers] == 'V2 memory disabled: initialization')
         return
     end
-    for kind, name in pairs(memory_signals) do
-        assert(subscriptions[kind].name == name, kind)
+    local function check_subscriptions()
+        for kind, name in pairs(memory_signals) do
+            assert(subscriptions[kind].name == name, kind)
+        end
+        local count = 0
+        for _ in pairs(subscriptions) do
+            count = count + 1
+        end
+        confirm(count == 9) -- no generic completion subscription
+        for kind, name in pairs(stock_signals) do
+            confirm(subscriptions[kind].name == name)
+        end
     end
-    local count = 0
-    for _ in pairs(subscriptions) do
-        count = count + 1
-    end
-    assert(count == 9) -- no generic completion subscription
-    for kind, name in pairs(stock_signals) do
-        assert(subscriptions[kind].name == name)
-    end
+    check_subscriptions()
     local function send(kind, data)
-        local sub = assert(subscriptions[kind])
+        local sub = confirm(subscriptions[kind])
         sub.handler(data, sub.params)
-        assert(markers[#markers] ~= 'V2 memory signal error')
+        confirm(markers[#markers] ~= 'V2 memory signal error')
     end
     local function advance(n)
         round = n or round + 1
@@ -338,7 +348,7 @@ local function vm(options)
             e.Main()
             rt = e.V2_Runtime
         end
-        assert(e.V2_State and e.V2_State ~= saved and e.V2_State.round == round)
+        confirm(e.V2_State and e.V2_State ~= saved and e.V2_State.round == round)
     end
     local function snapshot()
         local names = {}
@@ -349,469 +359,547 @@ local function vm(options)
     end
     return e, send, advance, reload, calls, markers, snapshot
 end
-
+-- Only positive cases require a complete callback set.
+local function vm(options)
+    local e, send, advance, reload, calls, markers, snapshot = trial(options)
+    assert(e and send and advance and reload and calls and markers and snapshot, 'VM failed to start')
+    return e, send, advance, reload, calls, markers, snapshot
+end
 local a, b, c = 'STRATEGIC_REGION_19', 'STRATEGIC_REGION_20', 'STRATEGIC_REGION_32'
 local trench, bunker = 'FIRING_TRENCH_BASIC_01', 'TRENCH_RESERVE_BUNKER'
 local function report(from, to, n, name)
     return { Source = from, Dest = to, Count = n, ObjectType = name or trench }
 end
-do
-    local e, send, tick, _, calls = vm({ receipt = true })
-    e.V2_Runtime.modules[1].data.receipt = nil
-    send('destroyed', report(a, b, 2))
-    tick()
-    assert(#calls == 0 and e.V2_State.receipt_attempted == false)
-end
--- Exercise both directions, one-shot reservation, control and reload boundaries.
-for _, edge in ipairs({ { a, b, '19_20' }, { b, a, '20_19' }, { a, c, '19_32' }, { c, a, '32_19' } }) do
-    local e, send, tick, reload, calls, _, snapshot = vm({ receipt = true })
-    local function loss()
-        send('destroyed', report(edge[1], edge[2], 2))
-    end
-    tick() -- empty advance
-    loss()
-    send('ownership', { RegionID = 19 })
-    tick()
-    loss()
-    tick(8) -- skipped round
-    loss()
-    reload()
-    assert(#calls == 0 and e.V2_State.receipt_attempted == false)
-    local before = snapshot()
-    tick()
-    assert(#calls == 1 and calls[1] == 'TEXT_V2_REPORT_' .. edge[3] and e.V2_State.receipt_attempted)
-    reload()
-    loss()
-    tick()
-    assert(#calls == 1)
-    local _, _, advance, _, restored = vm({ round = 8, receipt = true, restore = before })
-    advance()
-    assert(#restored == 1 and restored[1] == calls[1])
-    vm({ round = 8, restore = before, reject_legacy = true }) -- no cross-mode loads
-    before.state.receipt_attempted = nil
-    vm({ round = 8, receipt = true, restore = before, reject_legacy = true })
-end
-do
-    local e, send, tick, reload, calls, log = vm({ receipt = true, dialog_error = true })
-    for i = 1, 2 do
+local function receipt_paths()
+    do
+        local e, send, tick, _, calls = vm({ receipt = true })
+        e.V2_Runtime.modules[1].data.receipt = nil
         send('destroyed', report(a, b, 2))
-        send('destroyed', report(c, a, 2)) -- first destination in stable order
         tick()
-        assert(e.V2_State.receipt_attempted and #calls == 1 and calls[1] == 'TEXT_V2_REPORT_32_19')
-        if i == 1 then
-            assert(log[#log] == 'V2 memory ignored receipt r=5')
+        confirm(#calls == 0 and e.V2_State.receipt_attempted == false)
+    end
+    -- Exercise both directions, one-shot reservation, control and reload boundaries.
+    for _, edge in ipairs({ { a, b, '19_20' }, { b, a, '20_19' }, { a, c, '19_32' }, { c, a, '32_19' } }) do
+        local e, send, tick, reload, calls, _, snapshot = vm({ receipt = true })
+        local function loss()
+            send('destroyed', report(edge[1], edge[2], 2))
         end
+        tick() -- empty advance
+        loss()
+        send('ownership', { RegionID = 19 })
+        tick()
+        loss()
+        tick(8) -- skipped round
+        loss()
         reload()
+        confirm(#calls == 0 and e.V2_State.receipt_attempted == false)
+        local before = snapshot()
+        tick()
+        confirm(#calls == 1 and calls[1] == 'TEXT_V2_REPORT_' .. edge[3] and e.V2_State.receipt_attempted)
+        reload()
+        loss()
+        tick()
+        confirm(#calls == 1)
+        local _, _, advance, _, restored = vm({ round = 8, receipt = true, restore = before })
+        advance()
+        confirm(#restored == 1 and restored[1] == calls[1])
+        trial({ round = 8, restore = before, reject_legacy = true }) -- no cross-mode loads
+        before.state.receipt_attempted = nil
+        trial({ round = 8, receipt = true, restore = before, reject_legacy = true })
     end
 end
-vm({ off = true })
--- Failure at any slot must roll back every earlier registration.
-for kind in pairs(memory_signals) do
-    vm({ fail = kind })
-end
-for kind in pairs(stock_signals) do
-    vm({ fail = kind })
-end
--- Deliberately no reducer or start API for stock observations, including
--- duplicated and contradictory signals around a qualifying memory report.
-do
-    local e, send, tick, _, calls, log, snapshot = vm({})
-    send('destroyed', report(a, c, 2))
-    local saved = snapshot()
-    local function card(context, start, name)
-        return {
-            EventObjectType = name or 'event_choice_f1_01',
-            CompletionContext = context,
-            StartingTurn = start,
-            PlayerChoiceIndex = 1,
-            RegionObjectType = 'untrusted\ntext',
-        }
-    end
-    local dispatch = e.V2_Runtime.core.dispatch
-    e.V2_Runtime.core.dispatch = function()
-        error('stock signal reached core')
-    end
-    local n = #log
-    for i, pair in ipairs({
-        { 'added', 'None' },
-        { 'added', 'Invalid' },
-        { 'success', 'Success' },
-        { 'success', 'SUCCESS' },
-        { 'expired', 'Expired' },
-        { 'failed', 'Failed' },
-    }) do
-        send(pair[1], card(pair[2], 3))
-        assert(
-            log[n + i]
-                == 'V2 memory stock '
-                    .. pair[1]
-                    .. ' r=4 EVENT_CHOICE_F1_01 start=3 context='
-                    .. pair[2]:upper()
-        )
-    end
-    for _, bad in ipairs({
-        card('Expired', 3),
-        card('Success', 5),
-        card('Success', 1.5),
-        card('Success', 0 / 0),
-        card('Success', 3, 'EVENT_'),
-        card('Success', -1),
-        card('Success', nil),
-        card(nil, 3),
-        card('Success', 3, 'EVENT_RAW\n'),
-        card('Success', 3, 'V2_CRISES_AUS_BALLOT'),
-        card('Success', 3, 'EVENT_' .. string.rep('x', 91)),
-    }) do
-        send('success', bad)
-        assert(log[#log] == 'V2 memory ignored success r=4')
-    end
-    send('added', card('Success', 3))
-    assert(log[#log] == 'V2 memory ignored added r=4')
-    for _, kind in ipairs({ 'success', 'expired', 'failed' }) do
-        send(kind, card('Invalid', 3))
-        assert(log[#log] == 'V2 memory ignored ' .. kind .. ' r=4')
-    end
-    -- Native round may move first. The observation must not advance memory.
-    e.PGGame.Get_Campaign_Game_Round = function()
-        return 5
-    end
-    send('added', card('None', 0))
-    assert(log[#log] == 'V2 memory stock added r=5 EVENT_CHOICE_F1_01 start=0 context=NONE')
-    assert(e.V2_State.round == 4)
-    e.V2_Runtime.core.dispatch = dispatch
-    tick()
-    assert(#calls == 0 and log[#log] == 'V2 memory candidate ' .. c .. ' confirmed=false from=' .. a .. ' r=5')
-    local _, emit, advance, _, restored_calls, lines = vm({ restore = saved })
-    emit('expired', card('Expired', 4))
-    assert(lines[#lines] == 'V2 memory stock expired r=4 EVENT_CHOICE_F1_01 start=4 context=EXPIRED')
-    advance()
-    assert(#restored_calls == 0 and lines[#lines] == log[#log])
-    -- A persisted pre-trace VM still has the five original subscriptions.
-    assert(saved.state.version == 3)
-    saved.state.version = 2
-    vm({ restore = saved, reject_legacy = true })
-    saved.state.version = 1
-    for kind in pairs(stock_signals) do
-        saved.names[kind] = nil
-    end
-    vm({ restore = saved, reject_legacy = true })
-end
--- Stale sandbox tables must not control restored policy, even when signals survive.
-do
-    local opts = {}
-    local e, send, _, reload, _, log = vm(opts)
-    local previous = e.V2_Runtime
-    previous.config.enabled, previous.config.effects = false, true
-    previous.apply = noop
-    previous.modules[1].data.effect = 'STALE'
-    previous.modules[1].data.regions[a] = nil
-    reload()
-    local current = e.V2_Runtime
-    assert(current ~= previous and current.config.enabled and not current.config.effects and not current.apply)
-    assert(
-        current.modules[1].data.effect == 'V2_front_memory_BrokenApproaches'
-            and current.modules[1].data.regions[a] == 19
-    )
-    local n = #log
-    current.config.enabled = false
-    send('destroyed', report(a, b, 2))
-    assert(#log == n and not next(e.V2_State.slots.front_memory.data))
-    current.config.enabled, opts.off = true, true
-    e.Main()
-    assert(not e.V2_State and not e.V2_Runtime.config.enabled)
-    send('destroyed', report(a, b, 2))
-    assert(#log == n)
-end
-do
-    local e, send, advance, _, calls, log = vm({})
-    local rt = e.V2_Runtime
-    rt.config.log_prefix = 'fixture '
-    local n = #log
-    e.V2_Signal({}, nil)
-    e.V2_Signal({}, { kind = 'bad raw text' })
-    send('round', { Round = 99 })
-    send('destroyed', report('bad raw text', b, 2))
-    for i, kind in ipairs({ 'unknown', 'unknown', 'round', 'destroyed' }) do
-        assert(log[n + i] == 'fixture ignored ' .. kind .. ' r=4')
-    end
-    assert(e.V2_State.round == 4 and not next(e.V2_State.slots.front_memory.data))
-    local dispatch = rt.core.dispatch
-    local nested = 0
-    rt.core.dispatch = function(...)
-        nested = nested + 1
-        if nested == 1 then
+receipt_paths()
+local function registration_failures()
+    do
+        local e, send, tick, reload, calls, log = vm({ receipt = true, dialog_error = true })
+        for i = 1, 2 do
             send('destroyed', report(a, b, 2))
+            send('destroyed', report(c, a, 2)) -- first destination in stable order
+            tick()
+            confirm(e.V2_State.receipt_attempted and #calls == 1 and calls[1] == 'TEXT_V2_REPORT_32_19')
+            if i == 1 then
+                confirm(log[#log] == 'V2 memory ignored receipt r=5')
+            end
+            reload()
         end
-        dispatch(...)
     end
-    send('built', report(b, a, 1))
-    rt.core.dispatch = dispatch
-    assert(nested == 1 and not e.V2_Busy)
-    advance()
-    assert(not log[#log]:match('candidate'))
-    rt.config.effects = true
-    assert(not pcall(rt.store.start, rt, 5, nil, false))
-    send('destroyed', report(a, b, 2))
-    advance()
-    assert(#calls == 0 and not next(e.V2_State.active))
+    trial({ off = true })
+    -- Failure at any slot must roll back every earlier registration.
+    for kind in pairs(memory_signals) do
+        trial({ fail = kind })
+    end
+    for kind in pairs(stock_signals) do
+        trial({ fail = kind })
+    end
 end
-do
-    local e, send, tick = vm({ receipt = true })
-    local rt, root = e.V2_Runtime, e.V2_State
-    send('destroyed', report(a, c, 2))
-    rt.core.dispatch(rt, root, { kind = 'ownership', round = 5, region = c })
-    assert(root.round == 4 and root.slots.front_memory.disabled)
-    tick()
-    assert(not root.receipt_attempted)
-end
--- A native ownership report can arrive while the getter has changed but the
--- ordered round callback has not. Never let an older candidate slip through.
-for _, case in ipairs({ 'ahead', 'behind', 'throw', 'invalid', 'missing', 'bad_id', 'no_data' }) do
-    local e, send, tick, reload, calls, log = vm({ receipt = true })
-    local getter = e.PGGame.Get_Campaign_Game_Round
-    local function read()
-        if case == 'ahead' then
+registration_failures()
+local function stock_signals_only()
+    -- Deliberately no reducer or start API for stock observations, including
+    -- duplicated and contradictory signals around a qualifying memory report.
+    do
+        local e, send, tick, _, calls, log, snapshot = vm({})
+        send('destroyed', report(a, c, 2))
+        local saved = snapshot()
+        local function card(context, start, name)
+            return {
+                EventObjectType = name or 'event_choice_f1_01',
+                CompletionContext = context,
+                StartingTurn = start,
+                PlayerChoiceIndex = 1,
+                RegionObjectType = 'untrusted\ntext',
+            }
+        end
+        local dispatch = e.V2_Runtime.core.dispatch
+        e.V2_Runtime.core.dispatch = function()
+            error('stock signal reached core')
+        end
+        local n = #log
+        for i, pair in ipairs({
+            { 'added', 'None' },
+            { 'added', 'Invalid' },
+            { 'success', 'Success' },
+            { 'success', 'SUCCESS' },
+            { 'expired', 'Expired' },
+            { 'failed', 'Failed' },
+        }) do
+            send(pair[1], card(pair[2], 3))
+            confirm(
+                log[n + i]
+                    == 'V2 memory stock '
+                        .. pair[1]
+                        .. ' r=4 EVENT_CHOICE_F1_01 start=3 context='
+                        .. pair[2]:upper()
+            )
+        end
+        for _, bad in ipairs({
+            card('Expired', 3),
+            card('Success', 5),
+            card('Success', 1.5),
+            card('Success', 0 / 0),
+            card('Success', 3, 'EVENT_'),
+            card('Success', -1),
+            card('Success', nil),
+            card(nil, 3),
+            card('Success', 3, 'EVENT_RAW\n'),
+            card('Success', 3, 'V2_CRISES_AUS_BALLOT'),
+            card('Success', 3, 'EVENT_' .. string.rep('x', 91)),
+        }) do
+            send('success', bad)
+            confirm(log[#log] == 'V2 memory ignored success r=4')
+        end
+        send('added', card('Success', 3))
+        confirm(log[#log] == 'V2 memory ignored added r=4')
+        for _, kind in ipairs({ 'success', 'expired', 'failed' }) do
+            send(kind, card('Invalid', 3))
+            confirm(log[#log] == 'V2 memory ignored ' .. kind .. ' r=4')
+        end
+        -- Native round may move first. The observation must not advance memory.
+        e.PGGame.Get_Campaign_Game_Round = function()
             return 5
         end
-        if case == 'behind' then
-            return 3
-        end
-        if case == 'throw' then
-            error('private exception')
-        end
-        if case == 'invalid' then
-            return 'private value'
-        end
-        if case == 'missing' then
-            return nil
-        end
-        return getter()
-    end
-    send('destroyed', report(a, c, 2))
-    e.PGGame.Get_Campaign_Game_Round = read
-    if case == 'throw' or case == 'invalid' or case == 'missing' then
-        send('destroyed', report(a, c, 2))
-        assert(log[#log] == 'V2 memory ignored destroyed r=-' and not e.V2_State.slots.front_memory.disabled)
-    end
-    local change = { RegionID = case == 'bad_id' and -1 or 32 }
-    if case == 'no_data' then
-        change = nil
-    end
-    local n = #log
-    send('ownership', change)
-    send('ownership', change)
-    assert(#log == n + 3 and log[n + 1] == 'V2 memory disabled front_memory confirmed=false')
-    local r = ({ ahead = '5', behind = '3', bad_id = '4', no_data = '4' })[case] or '-'
-    assert(log[n + 2] == 'V2 memory ignored ownership r=' .. r and log[n + 3] == log[n + 2])
-    assert(e.V2_State.round == 4 and e.V2_State.slots.front_memory.disabled)
-    e.PGGame.Get_Campaign_Game_Round = getter
-    reload()
-    tick()
-    send('destroyed', report(a, c, 2))
-    tick()
-    assert(#calls == 0 and e.V2_State.receipt_attempted == false and e.V2_State.slots.front_memory.disabled)
-    send('added', { EventObjectType = 'EVENT_TEST', StartingTurn = 6, CompletionContext = 'None' })
-    assert(log[#log] == 'V2 memory stock added r=6 EVENT_TEST start=6 context=NONE')
-end
-do
-    local e, send, tick, reload, calls = vm({ writes = true })
-    send('destroyed', report(a, b, 2))
-    tick()
-    local rt = e.V2_Runtime
-    -- An unrelated slot that does not subscribe to ownership must survive.
-    rt.modules[2] = { rule = { id = 'other', events = {} } }
-    e.V2_State.slots.other = { data = {} }
-    send('ownership', {})
-    assert(e.V2_State.slots.front_memory.disabled and not e.V2_State.slots.other.disabled)
-    rt.modules[2], e.V2_State.slots.other = nil, nil
-    reload()
-    tick()
-    assert(
-        #calls == 2 and calls[1] == 'add:' .. b and calls[2] == 'remove:' .. b and not next(e.V2_State.active)
-    )
-end
--- Transfer only plain state and subscription names into independent, newly loaded VMs.
--- No native serialization or restored stock state is simulated here.
-do
-    local original, send, advance, _, _, log, snapshot = vm({})
-    send('destroyed', report(a, b, 2))
-    local saved = snapshot()
-    advance()
-    local candidate = log[#log]
-    assert(candidate:match('candidate ' .. b))
-    for attempt = 1, 2 do
-        local restored, emit, tick, reload, calls, lines = vm({ restore = saved })
-        assert(restored.V2_Runtime ~= original.V2_Runtime and lines[#lines]:match('restore r=4'))
-        assert(restored.V2_State and restored.V2_State ~= saved.state)
-        -- First restore must qualify without any new input. Second sees a duplicate.
-        if attempt == 2 then
-            emit('destroyed', report(a, b, 2))
-        end
+        send('added', card('None', 0))
+        confirm(log[#log] == 'V2 memory stock added r=5 EVENT_CHOICE_F1_01 start=0 context=NONE')
+        confirm(e.V2_State.round == 4)
+        e.V2_Runtime.core.dispatch = dispatch
         tick()
-        assert(lines[#lines] == candidate and #calls == 0)
+        confirm(
+            #calls == 0 and log[#log] == 'V2 memory candidate ' .. c .. ' confirmed=false from=' .. a .. ' r=5'
+        )
+        local _, emit, advance, _, restored_calls, lines = vm({ restore = saved })
+        emit('expired', card('Expired', 4))
+        confirm(lines[#lines] == 'V2 memory stock expired r=4 EVENT_CHOICE_F1_01 start=4 context=EXPIRED')
+        advance()
+        confirm(#restored_calls == 0 and lines[#lines] == log[#log])
+        -- A persisted pre-trace VM still has the five original subscriptions.
+        confirm(saved.state.version == 3)
+        saved.state.version = 2
+        trial({ restore = saved, reject_legacy = true })
+        saved.state.version = 1
+        for kind in pairs(stock_signals) do
+            saved.names[kind] = nil
+        end
+        trial({ restore = saved, reject_legacy = true })
+    end
+end
+stock_signals_only()
+local function restore_policy()
+    -- Stale sandbox tables must not control restored policy, even when signals survive.
+    do
+        local opts = {}
+        local e, send, _, reload, _, log = vm(opts)
+        local previous = e.V2_Runtime
+        previous.config.enabled, previous.config.effects = false, true
+        previous.apply = noop
+        previous.modules[1].data.effect = 'STALE'
+        previous.modules[1].data.regions[a] = nil
         reload()
-        tick(5)
-        tick()
-        local count = 0
-        for _, line in ipairs(lines) do
-            if line == candidate then
-                count = count + 1
-            end
+        local current = e.V2_Runtime
+        confirm(
+            current ~= previous and current.config.enabled and not current.config.effects and not current.apply
+        )
+        confirm(
+            current.modules[1].data.effect == 'V2_front_memory_BrokenApproaches'
+                and current.modules[1].data.regions[a] == 19
+        )
+        local n = #log
+        current.config.enabled = false
+        send('destroyed', report(a, b, 2))
+        confirm(#log == n and not next(e.V2_State.slots.front_memory.data))
+        current.config.enabled, opts.off = true, true
+        e.Main()
+        confirm(not e.V2_State and not e.V2_Runtime.config.enabled)
+        send('destroyed', report(a, b, 2))
+        confirm(#log == n)
+    end
+end
+restore_policy()
+local function dispatch_boundaries()
+    do
+        local e, send, advance, _, calls, log = vm({})
+        local rt = e.V2_Runtime
+        rt.config.log_prefix = 'fixture '
+        local n = #log
+        e.V2_Signal({}, nil)
+        e.V2_Signal({}, { kind = 'bad raw text' })
+        send('round', { Round = 99 })
+        send('destroyed', report('bad raw text', b, 2))
+        for i, kind in ipairs({ 'unknown', 'unknown', 'round', 'destroyed' }) do
+            confirm(log[n + i] == 'fixture ignored ' .. kind .. ' r=4')
         end
-        assert(count == 1 and #calls == 0)
-    end
-    local fresh, _, tick, _, _, lines = vm({})
-    tick()
-    assert(not next(fresh.V2_State.slots.front_memory.data) and lines[#lines] ~= candidate)
-end
-do
-    local e, send, advance, _, calls, log = vm({})
-    for _, r in ipairs({ report(b, a, 2), report(a, b, 2), report(a, c, 2) }) do
-        send('destroyed', r)
-    end
-    advance()
-    assert(#calls == 0 and not next(e.V2_State.active))
-    assert(log[#log - 1]:match('candidate ' .. a) and log[#log]:match('candidate ' .. b))
-end
-do
-    local e, send, advance, reload, calls = vm({ writes = true })
-    for _, r in ipairs({
-        {},
-        report(b, a, 2, 'UNKNOWN'),
-        report(a, a, 5),
-        report(b, c, 9),
-        report(b, a, 1.5),
-        report(a, b, -1),
-        report(a, b, 0),
-        report(a, b, 0 / 0),
-        report(c, a, math.huge),
-        report('bad\n', a, 2),
-    }) do
-        send('destroyed', r)
-    end
-    assert(not next(e.V2_State.slots.front_memory.data))
-    send('captured', report(a, b, 5, bunker))
-    send('built', report(a, b, 10))
-    send('destroyed', report(b, a, 1))
-    reload()
-    send('destroyed', report(b, a, 1))
-    send('destroyed', report(b, a, 1, 'FIRING_TRENCH_BASIC_02'))
-    advance()
-    advance() -- auto-resolve without reports
-    assert(#calls == 0)
-    send('destroyed', report(a, b, 2))
-    send('destroyed', report(a, b, 1))
-    send('destroyed', report(c, a, 1, bunker:lower()))
-    send('destroyed', report(b, a, 2))
-    send('destroyed', report(a, c, 2))
-    reload()
-    advance()
-    reload()
-    reload()
-    advance(7)
-    assert(#calls == 2 and calls[1] == 'add:' .. a and calls[2] == 'add:' .. b)
-    assert(e.V2_State.active[a].confirmed and not e.V2_State.active[c])
-    send('destroyed', report(a, b, 3))
-    advance()
-    assert(
-        #calls == 4
-            and calls[3] == 'remove:' .. a
-            and calls[4] == 'remove:' .. b
-            and not next(e.V2_State.active)
-    )
-    send('destroyed', report(a, b, 2))
-    for _, side in ipairs({ 11, 12, 11 }) do
-        send('ownership', { RegionID = 19, FactionType = side })
-    end
-    send('destroyed', report(c, a, 2))
-    advance()
-    send('destroyed', report(a, b, 2))
-    advance(12)
-    assert(#calls == 4)
-end
-for _, answer in ipairs({ false, 'unknown', 'throws' }) do
-    local opts = {
-        writes = true,
-        reply = function()
-            if answer == 'throws' then
-                error('native error')
+        confirm(e.V2_State.round == 4 and not next(e.V2_State.slots.front_memory.data))
+        local dispatch = rt.core.dispatch
+        local nested = 0
+        rt.core.dispatch = function(...)
+            nested = nested + 1
+            if nested == 1 then
+                send('destroyed', report(a, b, 2))
             end
-            if answer == 'unknown' then
+            dispatch(...)
+        end
+        send('built', report(b, a, 1))
+        rt.core.dispatch = dispatch
+        confirm(nested == 1 and not e.V2_Busy)
+        advance()
+        confirm(not log[#log]:match('candidate'))
+        rt.config.effects = true
+        confirm(not pcall(rt.store.start, rt, 5, nil, false))
+        send('destroyed', report(a, b, 2))
+        advance()
+        confirm(#calls == 0 and not next(e.V2_State.active))
+    end
+    do
+        local e, send, tick = vm({ receipt = true })
+        local rt, root = e.V2_Runtime, e.V2_State
+        send('destroyed', report(a, c, 2))
+        rt.core.dispatch(rt, root, { kind = 'ownership', round = 5, region = c })
+        confirm(root.round == 4 and root.slots.front_memory.disabled)
+        tick()
+        confirm(not root.receipt_attempted)
+    end
+end
+dispatch_boundaries()
+local function unordered_ownership()
+    -- A native ownership report can arrive while the getter has changed but the
+    -- ordered round callback has not. Never let an older candidate slip through.
+    for _, case in ipairs({ 'ahead', 'behind', 'throw', 'invalid', 'missing', 'bad_id', 'no_data' }) do
+        local e, send, tick, reload, calls, log = vm({ receipt = true })
+        local getter = e.PGGame.Get_Campaign_Game_Round
+        local function read()
+            if case == 'ahead' then
+                return 5
+            end
+            if case == 'behind' then
+                return 3
+            end
+            if case == 'throw' then
+                error('private exception')
+            end
+            if case == 'invalid' then
+                return 'private value'
+            end
+            if case == 'missing' then
                 return nil
             end
-            return answer
-        end,
-    }
-    local e, send, advance, reload, calls = vm(opts)
-    send('destroyed', report(a, c, 1, bunker))
-    advance()
-    assert(#calls == 1)
-    if answer == false then
-        assert(not next(e.V2_State.active))
-    else
-        assert(e.V2_State.active[c].confirmed == false)
+            return getter()
+        end
+        send('destroyed', report(a, c, 2))
+        e.PGGame.Get_Campaign_Game_Round = read
+        if case == 'throw' or case == 'invalid' or case == 'missing' then
+            send('destroyed', report(a, c, 2))
+            confirm(
+                log[#log] == 'V2 memory ignored destroyed r=-' and not e.V2_State.slots.front_memory.disabled
+            )
+        end
+        local change = { RegionID = case == 'bad_id' and -1 or 32 }
+        if case == 'no_data' then
+            change = nil
+        end
+        local n = #log
+        send('ownership', change)
+        send('ownership', change)
+        confirm(#log == n + 3 and log[n + 1] == 'V2 memory disabled front_memory confirmed=false')
+        local r = ({ ahead = '5', behind = '3', bad_id = '4', no_data = '4' })[case] or '-'
+        confirm(log[n + 2] == 'V2 memory ignored ownership r=' .. r and log[n + 3] == log[n + 2])
+        confirm(e.V2_State.round == 4 and e.V2_State.slots.front_memory.disabled)
+        e.PGGame.Get_Campaign_Game_Round = getter
+        reload()
+        tick()
+        send('destroyed', report(a, c, 2))
+        tick()
+        confirm(
+            #calls == 0 and e.V2_State.receipt_attempted == false and e.V2_State.slots.front_memory.disabled
+        )
+        send('added', { EventObjectType = 'EVENT_TEST', StartingTurn = 6, CompletionContext = 'None' })
+        confirm(log[#log] == 'V2 memory stock added r=6 EVENT_TEST start=6 context=NONE')
+    end
+end
+unordered_ownership()
+local function unrelated_slot()
+    do
+        local e, send, tick, reload, calls = vm({ writes = true })
+        send('destroyed', report(a, b, 2))
+        tick()
+        local rt = e.V2_Runtime
+        -- An unrelated slot that does not subscribe to ownership must survive.
+        rt.modules[2] = { rule = { id = 'other', events = {} } }
+        e.V2_State.slots.other = { data = {} }
+        send('ownership', {})
+        confirm(e.V2_State.slots.front_memory.disabled and not e.V2_State.slots.other.disabled)
+        rt.modules[2], e.V2_State.slots.other = nil, nil
+        reload()
+        tick()
+        confirm(
+            #calls == 2
+                and calls[1] == 'add:' .. b
+                and calls[2] == 'remove:' .. b
+                and not next(e.V2_State.active)
+        )
+    end
+end
+unrelated_slot()
+local function restore_state()
+    -- Transfer only plain state and subscription names into independent, newly loaded VMs.
+    -- No native serialization or restored stock state is simulated here.
+    do
+        local original, send, advance, _, _, log, snapshot = vm({})
+        send('destroyed', report(a, b, 2))
+        local saved = snapshot()
+        advance()
+        local candidate = log[#log]
+        assert(candidate:match('candidate ' .. b))
+        for attempt = 1, 2 do
+            local restored, emit, tick, reload, calls, lines = vm({ restore = saved })
+            confirm(restored.V2_Runtime ~= original.V2_Runtime and lines[#lines]:match('restore r=4'))
+            confirm(restored.V2_State and restored.V2_State ~= saved.state)
+            -- First restore must qualify without any new input. Second sees a duplicate.
+            if attempt == 2 then
+                emit('destroyed', report(a, b, 2))
+            end
+            tick()
+            confirm(lines[#lines] == candidate and #calls == 0)
+            reload()
+            tick(5)
+            tick()
+            local count = 0
+            for _, line in ipairs(lines) do
+                if line == candidate then
+                    count = count + 1
+                end
+            end
+            confirm(count == 1 and #calls == 0)
+        end
+        local fresh, _, tick, _, _, lines = vm({})
+        tick()
+        confirm(not next(fresh.V2_State.slots.front_memory.data) and lines[#lines] ~= candidate)
+    end
+    do
+        local e, send, advance, _, calls, log = vm({})
+        for _, r in ipairs({ report(b, a, 2), report(a, b, 2), report(a, c, 2) }) do
+            send('destroyed', r)
+        end
+        advance()
+        confirm(#calls == 0 and not next(e.V2_State.active))
+        confirm(log[#log - 1]:match('candidate ' .. a) and log[#log]:match('candidate ' .. b))
+    end
+end
+restore_state()
+local function report_counts()
+    do
+        local e, send, advance, reload, calls = vm({ writes = true })
+        for _, r in ipairs({
+            {},
+            report(b, a, 2, 'UNKNOWN'),
+            report(a, a, 5),
+            report(b, c, 9),
+            report(b, a, 1.5),
+            report(a, b, -1),
+            report(a, b, 0),
+            report(a, b, 0 / 0),
+            report(c, a, math.huge),
+            report('bad\n', a, 2),
+        }) do
+            send('destroyed', r)
+        end
+        confirm(not next(e.V2_State.slots.front_memory.data))
+        send('captured', report(a, b, 5, bunker))
+        send('built', report(a, b, 10))
+        send('destroyed', report(b, a, 1))
+        reload()
+        send('destroyed', report(b, a, 1))
+        send('destroyed', report(b, a, 1, 'FIRING_TRENCH_BASIC_02'))
+        advance()
+        advance() -- auto-resolve without reports
+        confirm(#calls == 0)
+        send('destroyed', report(a, b, 2))
+        send('destroyed', report(a, b, 1))
+        send('destroyed', report(c, a, 1, bunker:lower()))
+        send('destroyed', report(b, a, 2))
+        send('destroyed', report(a, c, 2))
         reload()
         advance()
-        assert(calls[2] == 'remove:' .. c and e.V2_State.active[c])
-        opts.reply = nil
+        reload()
+        reload()
+        advance(7)
+        confirm(#calls == 2 and calls[1] == 'add:' .. a and calls[2] == 'add:' .. b)
+        confirm(e.V2_State.active[a].confirmed and not e.V2_State.active[c])
+        send('destroyed', report(a, b, 3))
         advance()
-        assert(calls[3] == 'remove:' .. c and not next(e.V2_State.active))
+        confirm(
+            #calls == 4
+                and calls[3] == 'remove:' .. a
+                and calls[4] == 'remove:' .. b
+                and not next(e.V2_State.active)
+        )
+        send('destroyed', report(a, b, 2))
+        for _, side in ipairs({ 11, 12, 11 }) do
+            send('ownership', { RegionID = 19, FactionType = side })
+        end
+        send('destroyed', report(c, a, 2))
+        advance()
+        send('destroyed', report(a, b, 2))
+        advance(12)
+        confirm(#calls == 4)
     end
 end
-do
-    local e, send, advance, reload, calls = vm({ writes = true })
-    local rt = e.V2_Runtime
-    local rule = rt.modules[1].rule
-    local step = rule.step
-    send('destroyed', report(a, b, 2))
-    advance()
-    rule.step = function(state, event, cfg)
-        cfg.regions[a], event.round, state.bad = nil, 77, true
-        error('failed module')
+report_counts()
+local function write_failures()
+    for _, answer in ipairs({ false, 'unknown', 'throws' }) do
+        local opts = {
+            writes = true,
+            reply = function()
+                if answer == 'throws' then
+                    error('native error')
+                end
+                if answer == 'unknown' then
+                    return nil
+                end
+                return answer
+            end,
+        }
+        local e, send, advance, reload, calls = vm(opts)
+        send('destroyed', report(a, c, 1, bunker))
+        advance()
+        confirm(#calls == 1)
+        if answer == false then
+            confirm(not next(e.V2_State.active))
+        else
+            confirm(e.V2_State.active[c].confirmed == false)
+            reload()
+            advance()
+            confirm(calls[2] == 'remove:' .. c and e.V2_State.active[c])
+            opts.reply = nil
+            advance()
+            confirm(calls[3] == 'remove:' .. c and not next(e.V2_State.active))
+        end
     end
-    send('destroyed', report(b, a, 2))
-    rule.step = step
-    assert(e.V2_State.slots.front_memory.disabled and rt.modules[1].data.regions[a] == 19)
-    advance()
-    reload()
-    assert(#calls == 2 and calls[2] == 'remove:' .. b and not next(e.V2_State.active))
+    do
+        local e, send, advance, reload, calls = vm({ writes = true })
+        local rt = e.V2_Runtime
+        local rule = rt.modules[1].rule
+        local step = rule.step
+        send('destroyed', report(a, b, 2))
+        advance()
+        rule.step = function(state, event, cfg)
+            cfg.regions[a], event.round, state.bad = nil, 77, true
+            error('failed module')
+        end
+        send('destroyed', report(b, a, 2))
+        rule.step = step
+        confirm(e.V2_State.slots.front_memory.disabled and rt.modules[1].data.regions[a] == 19)
+        advance()
+        reload()
+        confirm(#calls == 2 and calls[2] == 'remove:' .. b and not next(e.V2_State.active))
+    end
 end
-for _, damage in ipairs({
-    function(s)
-        s.round = 1
-    end,
-    function(s)
-        s.version = 99
-    end,
-    function(s)
-        s.slots.front_memory.version = 3
-    end,
-    function(s)
-        s.slots.front_memory.data = { round = 4 }
-    end,
-    function(s)
-        s.active[a] = { owner = 'front_memory', expires = 5, confirmed = true }
-    end,
-    function(s)
-        s.bad = s
-    end,
-    function(s)
-        s.bad = math.huge
-    end,
-    function(s)
-        s.bad = noop
-    end,
-    function(s)
-        s.bad = string.rep('x', 129)
-    end,
-    function(s)
-        s.active[a] = { owner = 'unknown' }
-    end,
-}) do
-    local e = vm({})
-    damage(e.V2_State)
-    e.PG.IsLoad = true
-    e.Main()
-    assert(e.V2_State == nil)
+write_failures()
+local function store_diagnostics()
+    -- Direct callers should see Store diagnostics, not incidental nil-index errors.
+    do
+        local e = vm({})
+        local rt, saved = e.V2_Runtime, e.V2_State
+        local function refused(reason, change)
+            local damaged = rt.util.copy(saved)
+            change(damaged)
+            local ok, message = pcall(rt.store.start, rt, saved.round, damaged, true)
+            assert(not ok and string.find(message, reason, 1, true), reason)
+        end
+        refused('invalid module slot', function(s)
+            s.slots.front_memory = nil
+        end)
+        refused('invalid module slot', function(s)
+            s.slots.front_memory = 7
+        end)
+        refused('invalid active table', function(s)
+            s.active = nil
+        end)
+        refused('invalid active table', function(s)
+            s.active = false
+        end)
+        refused('invalid active record', function(s)
+            s.active[a] = true
+        end)
+        refused('unknown active owner', function(s)
+            s.active[a] = { owner = 'unknown' }
+        end)
+    end
+    for _, damage in ipairs({
+        function(s)
+            s.round = 1
+        end,
+        function(s)
+            s.version = 99
+        end,
+        function(s)
+            s.slots.front_memory.version = 3
+        end,
+        function(s)
+            s.slots.front_memory.data = { round = 4 }
+        end,
+        function(s)
+            s.active[a] = { owner = 'front_memory', expires = 5, confirmed = true }
+        end,
+        function(s)
+            s.bad = s
+        end,
+        function(s)
+            s.bad = math.huge
+        end,
+        function(s)
+            s.bad = noop
+        end,
+        function(s)
+            s.bad = string.rep('x', 129)
+        end,
+        function(s)
+            s.active[a] = { owner = 'unknown' }
+        end,
+    }) do
+        local e = vm({})
+        damage(e.V2_State)
+        e.PG.IsLoad = true
+        e.Main()
+        confirm(e.V2_State == nil)
+    end
 end
+store_diagnostics()
 print('Front memory: offline reducer, callback and plain-state checks only')

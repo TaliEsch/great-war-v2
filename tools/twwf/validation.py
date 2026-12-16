@@ -23,7 +23,7 @@ def integer(x, low=0, high=10000):
 
 def label(x):
     """Return a bounded, nonblank string without changing its spelling."""
-    require(isinstance(x, str) and x.strip() and len(x) <= 200, "missing/invalid label")
+    require(isinstance(x, str) and x.strip() and len(x) <= LABEL_LIMIT, "missing/invalid label")
     return x
 
 
@@ -46,3 +46,6 @@ def one(node, path):
 def text(node, path="."):
     """Read the stripped, nonblank text of a unique XML element."""
     return label(one(node, path).text).strip()
+
+
+LABEL_LIMIT = 200

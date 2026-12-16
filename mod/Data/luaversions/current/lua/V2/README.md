@@ -12,7 +12,7 @@
 ## Invariants
 - One VM, one `V2_State`. Never infer shared tactical globals or use a profile as storage.
 - `Util.copy` admits bounded plain trees; no aliases, native references, closures or cycles.
-- Store checks schema, round, module versions, active records and module validators on load.
+- Store checks schema, round, slots (disabled absent or true), active records and module validators on load.
 - On reload, re-read V2 libraries including config and allowlists, not the saved runtime.
 - Disabled config clears restored state and blocks callbacks. Nested signals are ignored.
 - `stock added/success/expired/failed` are diagnostic only, never receipts or reducer inputs.

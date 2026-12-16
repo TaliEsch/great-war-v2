@@ -2,7 +2,13 @@ import unittest
 
 import numpy as np
 
+from tools.twwf.tests import registered
+
 from . import survey as s
+from .waist_extension import scale
+
+EDGE_X = 11400
+EDGE_Y = 14500
 
 
 class SavedPlacement(unittest.TestCase):
@@ -11,7 +17,7 @@ class SavedPlacement(unittest.TestCase):
         self.marks = s.positions(self.stem)
         self.xy = {k: dict(xy=list(xy)) for k, xy in self.marks.items()}
         self.magnets = list(s.approaches(self.stem))
-        for i, (role, start, end) in enumerate(self.magnets):
+        for i, (_role, start, _end) in enumerate(self.magnets):
             self.xy[f"M{i:03}"] = dict(xy=list(start))
         self.parents = {k: [v + 75 for v in a["xy"]] for k, a in self.xy.items() if k not in ("S", "N")}
         self.grid = np.zeros((1600, 1600, 3), np.uint8)
@@ -26,10 +32,10 @@ class SavedPlacement(unittest.TestCase):
             h, w = a.shape[:2]
             x, y = np.meshgrid(np.linspace(-13660, 13660, w), np.linspace(16760, -16760, h))
             if a is self.regions:
-                for k, (_, l, b, r, t) in s.plan("saddles")["regions"].items():
-                    a[(x > l) & (x < r) & (y > b) & (y < t)] = s.REGION[k]
+                for k, (_, left, b, r, t) in s.plan("saddles")["regions"].items():
+                    a[(x > left) & (x < r) & (y > b) & (y < t)] = s.REGION[k]
             else:
-                a[(abs(x) > 11400) | (abs(y) > 14500)] = s.ZONE
+                a[(abs(x) > EDGE_X) | (abs(y) > EDGE_Y)] = s.ZONE
         self.views = self.grid, self.regions, self.moves
 
     def run_check(self):
@@ -133,8 +139,6 @@ class SavedPlacement(unittest.TestCase):
             s.sparse_ground(self.regions, a)
 
     def test_waist_zoom(self):
-        from .waist_extension import scale
-
         with self.assertRaisesRegex(ValueError, "silhouette"):
             scale(self.grid)
         for width in (945, 964, 958):
@@ -154,3 +158,6 @@ class SavedPlacement(unittest.TestCase):
             evidence = dict.fromkeys({"grid", "movement", "regions", "height", "ground", "vehicle"} - {key})
             with self.assertRaisesRegex(ValueError, "evidence"):
                 s.verified(s.WAIST, None, None, evidence)
+
+
+load_tests = registered(SavedPlacement)

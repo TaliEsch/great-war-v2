@@ -1,20 +1,25 @@
 """Private, receipt-bound sparse setup sheet. Not a card, spawn forecast or height check."""
 
 import hashlib
-from io import BytesIO
 import os
+from dataclasses import KW_ONLY, dataclass
+from io import BytesIO
+
 from PIL import Image, ImageDraw, ImageFont
 
 from tools.selector import minimap
-from .deploy import WAIST, BOURLON
+
+from .deploy import BOURLON, WAIST
 from .intake import ROOT, collect, fetch, inspect, require
 from .survey import approaches, surveyed
 from .tile import CARDS
 
+FIRST_HIGHLIGHT = 6
+
 
 NOTES = {
     WAIST: (
-        "Watch M0–M2",
+        "Watch M0\N{EN DASH}M2",
         "Can all three leave the south edge?",
         "Check both corners for a way around.",
         "Can arrivals reach the narrow middle?",
@@ -33,17 +38,33 @@ def project(p):
     return 470 + round(x / 32), 654 - round(y / 32)
 
 
+INK = "#162d31"
+
+
+@dataclass(frozen=True, slots=True)
+class LabelStyle:
+    c: str = INK
+    anchor: str = "lm"
+    _: KW_ONLY
+    serif: bool = False
+    bold: bool = True
+    w: int = 655
+
+
 def draw(stem, texture, anchors, receipt):
-    ink, paper, gold = "#162d31", "#f6f0e3", "#ffd892"
+    ink, paper, gold = INK, "#f6f0e3", "#ffd892"
     allied, central = "#a7ecff", "#ffbf76"
     sheet = Image.new("RGB", (1640, 1280), paper)
     sheet.paste(texture.resize((854, 1048), Image.Resampling.LANCZOS), (43, 130))
     d = ImageDraw.Draw(sheet)
 
-    def label(x, y, text, n=29, c=ink, anchor="lm", *, serif=False, bold=True, w=655):
-        font = ImageFont.truetype("DejaVu" + ("Serif" if serif else "Sans") + ("-Bold" if bold else "") + ".ttf", n)
-        require(d.textlength(text, font) < w, "text overflow: " + text)
-        d.text((x, y), text, font=font, fill=c, anchor=anchor)
+    def label(x, y, text, n=29, *args, **kwargs):
+        style = LabelStyle(*args, **kwargs)
+        font = ImageFont.truetype(
+            "DejaVu" + ("Serif" if style.serif else "Sans") + ("-Bold" if style.bold else "") + ".ttf", n
+        )
+        require(d.textlength(text, font) < style.w, "text overflow: " + text)
+        d.text((x, y), text, font=font, fill=style.c, anchor=style.anchor)
 
     label(43, 68, CARDS[stem][0], 58, serif=True)
     label(425, 75, "RESERVE CHECK   /   SPARSE", 26)
@@ -70,7 +91,7 @@ def draw(stem, texture, anchors, receipt):
         a, b = project(end)
         c = allied if role in "SAB" else central
         d.ellipse(box(x, y, 26), ink, c, 3)
-        label(x, y, "M" + str(i), 21, gold if i >= 6 else paper, "mm")
+        label(x, y, "M" + str(i), 21, gold if i >= FIRST_HIGHLIGHT else paper, "mm")
         d.ellipse(box(a, b, 7), paper, ink, 3)
     for y, lines in [
         (
@@ -86,7 +107,7 @@ def draw(stem, texture, anchors, receipt):
             643,
             (
                 "Trace each entry",
-                "M0–2: south Home. M3–5: north Home.",
+                "M0\N{EN DASH}2: south Home. M3\N{EN DASH}5: north Home.",
                 "M6: A     M7: B     M8: X     M9: Y",
                 "Check side access after a point flips.",
             ),

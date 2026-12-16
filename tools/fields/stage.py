@@ -1,23 +1,28 @@
 """Stage exactly one reviewed wood handoff. No activation or public output."""
 
 import argparse
-from dataclasses import dataclass
 import os
-from pathlib import Path
 import subprocess
 import sys
 import tempfile
+from dataclasses import dataclass
+from pathlib import Path
 
 from tools.field_card import register
-from tools.twwf.package import digest, git, WORK, checksums, payload, readback, stage as write_tree
 from tools.package import snapshot
-from .contract import saved
-from .deploy import WAIST, BOURLON
+from tools.twwf.package import WORK, checksums, digest, git, payload, readback
+from tools.twwf.package import stage as write_tree
+
 from . import kit
 from . import waist_extension as waist
+from .contract import saved
+from .deploy import BOURLON, WAIST
 from .intake import ROOT, inspect, require, targets
 from .survey import verified
 from .tile import briefing, tile
+
+LAYOUT_FILES = 5
+FIELD_FILES = 18
 
 
 @dataclass(frozen=True)
@@ -44,7 +49,7 @@ def assemble(name, rev):
     require(base.parent == WORK and base.resolve() == base and base.name.startswith(stem + "-"), "unsafe receipt root")
     require(stem in (WAIST, BOURLON) and type(record.sparse) is bool, "ambiguous card")
     field, layout, heights = verified(stem, base, record.receipt, record.views)
-    require(set(field) == targets(stem) and len(layout) == 5, "incomplete field")
+    require(set(field) == targets(stem) and len(layout) == LAYOUT_FILES, "incomplete field")
     coords = saved(stem, inspect(stem, field))
     labels = briefing(stem, sparse=record.sparse)
     files = {k[3:]: v for k, v in snapshot(rev).items() if k.startswith("V2/")}
@@ -58,7 +63,7 @@ def assemble(name, rev):
     )
     files.update(field)
     files.update({"Data/luaversions/current/lua/" + k: v for k, v in layout.items()})
-    require(len(files) == 18, "unexpected number of files")
+    require(len(files) == FIELD_FILES, "unexpected number of files")
     print("Rechecked heights:", heights)
     return files
 

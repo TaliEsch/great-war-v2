@@ -1,5 +1,6 @@
 -- Independent of the historical starts. Use coordinates checked on the editor pair.
-local base = assert(FIELD_STEM)
+local _, confirm, checks = dofile('tools/lua/harness.lua')
+local base = confirm(FIELD_STEM)
 local wood = base ~= 'V2_BELLICOURT_00'
 local label = wood and base or 'Bellicourt'
 local pieces = assert(tonumber(CROSSING_COUNT))
@@ -23,7 +24,7 @@ if wood then
     for value in FIELD_COORDS:gmatch('[^,]+') do
         coords[#coords + 1] = assert(tonumber(value))
     end
-    assert(#coords == 12)
+    confirm(#coords == 12)
     for i, k in ipairs({ west, east, station, second, village, deck }) do
         places[k] = { coords[i * 2 - 1], coords[i * 2] }
     end
@@ -67,19 +68,19 @@ local function crossing(reply, fault, expected, collect, load)
     local awarding, query, transfer
     function t.credit(api, seat)
         function api.Get_Player_Team_ID(id)
-            return assert(t.team[id])
+            return confirm(t.team[id])
         end
         local owner = api.Get_Capture_Point_Owning_Team
         function api.Get_Capture_Point_Owning_Team(ref)
             if awarding then
                 assert(ref, 'missing surrender target')
-                assert(not query[ref])
+                confirm(not query[ref])
                 query[ref] = true
             end
             return owner(ref)
         end
         function api.Set_Capture_Point_Owning_Team(ref, player)
-            assert(
+            confirm(
                 awarding and query[ref] and player == seat and ref.team ~= t.team[seat] and not transfer[ref]
             )
             transfer[ref] = true
@@ -124,64 +125,76 @@ local function crossing(reply, fault, expected, collect, load)
             clockTrace
         )
             local m = g.MapData
-            assert(
-                m.InstanceName == base
-                    and m.MainTimerValue == t.seconds
-                    and m.CurrentModeStringCheck == 'SKIRMISH'
-            )
-            assert(m.SideAInfo.TeamRef == t.team[seat] and m.SideBInfo.TeamRef == t.team[3 - seat])
+            local function check_sides()
+                confirm(
+                    m.InstanceName == base
+                        and m.MainTimerValue == t.seconds
+                        and m.CurrentModeStringCheck == 'SKIRMISH'
+                )
+                confirm(m.SideAInfo.TeamRef == t.team[seat] and m.SideBInfo.TeamRef == t.team[3 - seat])
+            end
+            check_sides()
             local function counts(human)
-                assert(
+                confirm(
                     m.SideAInfo.CPoints.CPointsOwned == human
                         and m.SideBInfo.CPoints.CPointsOwned == total - human
                 )
-                assert(m.SideAInfo.CPoints.CPointsMax == total and m.SideBInfo.CPoints.CPointsMax == total)
+                confirm(m.SideAInfo.CPoints.CPointsMax == total and m.SideBInfo.CPoints.CPointsMax == total)
             end
-            counts(wood and 3 or seat + 1)
-            for name in pairs(places) do
-                assert(handlers[refs[name]] == g.VictoryCPCheck)
-            end
-            local ai = stem .. (seat == 1 and 'NORTH' or 'SOUTH') .. '_000'
-            assert(requests.LoadTrenchData == 'TrenchTemplates.' .. ai)
-            if not fault and not t.award then
-                collect(seat, refs, requests, reply, t.team)
-            end
-            signals.GamePhaseStarted({ PhaseName = 'GAME_PHASE_TACTICAL_PRE_BATTLE' })
-            if t.deployed then
-                t.deployed()
-            end
-            assert(advance(5) == 1 and asked() == 1 and #reads == 0)
-            if not t.duty then
-                assert(rows[ids[1]].value:find('TEXT_' .. base, 1, true))
-            end
-            local choice = reply == 'decline' and '02' or '01'
-            signals.ServerTacticalStrategicScriptEvent({
-                ScriptString = 'HARDCHOICE_GENERIC_USE_TRENCH_TEMPLATE_01_Choice_' .. choice .. '_Continue',
-            })
-            if choice == '02' then
-                assert(#attempts == 0 and #reads == 0)
-            else
-                local file = stem .. (seat == 1 and 'SOUTH' or 'NORTH') .. '_000_PLAYER'
-                assert(#reads == 1 and reads[1] == file and #attempts == pieces)
-                for i, r in ipairs(load(t.templates .. file .. '.lua', {})) do
-                    assert(
-                        attempts[i]
-                            == string.format(
-                                '%s,%.17g,%.17g,%.17g',
-                                r.ObjectType,
-                                r.Position.X,
-                                r.Position.Y,
-                                r.Facing
-                            )
-                    )
+            local function verify_handoff()
+                counts(wood and 3 or seat + 1)
+                for name in pairs(places) do
+                    confirm(handlers[refs[name]] == g.VictoryCPCheck)
+                end
+                local ai = stem .. (seat == 1 and 'NORTH' or 'SOUTH') .. '_000'
+                confirm(requests.LoadTrenchData == 'TrenchTemplates.' .. ai)
+                if not fault and not t.award then
+                    collect(seat, refs, requests, reply, t.team)
                 end
             end
-            assert(rejections() == (reply == 'refuse' and pieces or 0))
+            verify_handoff()
+            local function deploy()
+                signals.GamePhaseStarted({ PhaseName = 'GAME_PHASE_TACTICAL_PRE_BATTLE' })
+                if t.deployed then
+                    t.deployed()
+                end
+                confirm(advance(5) == 1 and asked() == 1 and #reads == 0)
+                if not t.duty then
+                    assert(rows[ids[1]].value:find('TEXT_' .. base, 1, true))
+                end
+            end
+            deploy()
+            local function choose_template()
+                local choice = reply == 'decline' and '02' or '01'
+                signals.ServerTacticalStrategicScriptEvent({
+                    ScriptString = 'HARDCHOICE_GENERIC_USE_TRENCH_TEMPLATE_01_Choice_' .. choice .. '_Continue',
+                })
+                if choice == '02' then
+                    confirm(#attempts == 0 and #reads == 0)
+                else
+                    local file = stem .. (seat == 1 and 'SOUTH' or 'NORTH') .. '_000_PLAYER'
+                    confirm(#reads == 1 and reads[1] == file and #attempts == pieces)
+                    for i, r in ipairs(load(t.templates .. file .. '.lua', {})) do
+                        confirm(
+                            attempts[i]
+                                == string.format(
+                                    '%s,%.17g,%.17g,%.17g',
+                                    r.ObjectType,
+                                    r.Position.X,
+                                    r.Position.Y,
+                                    r.Facing
+                                )
+                        )
+                    end
+                end
+                confirm(rejections() == (reply == 'refuse' and pieces or 0))
+            end
+            choose_template()
             signals.GamePhaseStarted({ PhaseName = 'GAME_PHASE_TACTICAL_BATTLE' })
             if t.battle then
                 t.battle(signals)
             end
-            assert(g.Get_Timer_Remaining_Time(m.MainTimer) == t.seconds)
+            confirm(g.Get_Timer_Remaining_Time(m.MainTimer) == t.seconds)
             local function event(name, kind)
                 local r = refs[name]
                 local team = 1 - r.team
@@ -202,22 +215,25 @@ local function crossing(reply, fault, expected, collect, load)
                 end
                 counts(n)
             end
-            if t.tape then
-                t.tape(g, event, advance, rows, ids, visibility)
-                counts(3)
-            else
-                for _, name in ipairs(claims) do
-                    event(name, 'Attacking')
-                    advance(1)
-                    assert(g.Is_Timer_Paused(m.MainTimer))
-                    event(name, 'Captured')
-                    advance(1)
-                    assert(g.Is_Timer_Active(m.MainTimer))
-                    event(name, 'Captured')
-                    advance(1)
-                    counts(wood and 3 or seat + 1)
+            local function check_captures()
+                if t.tape then
+                    t.tape(g, event, advance, rows, ids, visibility)
+                    counts(3)
+                else
+                    for _, name in ipairs(claims) do
+                        event(name, 'Attacking')
+                        advance(1)
+                        assert(g.Is_Timer_Paused(m.MainTimer))
+                        event(name, 'Captured')
+                        advance(1)
+                        assert(g.Is_Timer_Active(m.MainTimer))
+                        event(name, 'Captured')
+                        advance(1)
+                        counts(wood and 3 or seat + 1)
+                    end
                 end
             end
+            check_captures()
             if t.award then
                 local function decide(choice)
                     signals.ServerTacticalStrategicScriptEvent({
@@ -226,14 +242,17 @@ local function crossing(reply, fault, expected, collect, load)
                 end
                 awarding, query, transfer = true, {}, {}
                 decide(1)
-                assert(
+                confirm(
                     not next(query) and not next(transfer) and #outcome == 0 and g.Is_Timer_Active(m.MainTimer)
                 )
                 if t.award == 'old' then
                     -- Negative control: put a declared but empty stock slot back.
                     g.Faction1Control.ControlPointsIds.CAPTURE_POINT_ALLIED_03_000 = {}
                     local ok, msg = pcall(decide, 2)
-                    assert(not ok and msg:find('missing surrender target', 1, true), tostring(msg))
+                    assert(
+                        not ok and type(msg) == 'string' and msg:find('missing surrender target', 1, true),
+                        tostring(msg)
+                    )
                     return
                 end
                 if t.award == 'exchange' then
@@ -242,99 +261,94 @@ local function crossing(reply, fault, expected, collect, load)
                     event(deck, 'Captured')
                     awarding = true
                 end
-                decide(2)
-                awarding = false
-                assert(m.Override_Victory and m.Override_Victory_Value == 7 and #outcome == 0)
-                for _, ref in pairs(refs) do
-                    assert(query[ref] and (transfer[ref] == true) == (ref.team ~= t.team[seat]))
+                local function verify_transfer()
+                    decide(2)
+                    awarding = false
+                    confirm(m.Override_Victory and m.Override_Victory_Value == 7 and #outcome == 0)
+                    for _, ref in pairs(refs) do
+                        confirm(query[ref] and (transfer[ref] == true) == (ref.team ~= t.team[seat]))
+                    end
                 end
+                verify_transfer()
                 if t.award == 'silent' then
                     advance(1)
                     counts(wood and 3 or seat + 1)
-                    assert(#outcome == 0 and g.Is_Timer_Active(m.MainTimer))
+                    confirm(#outcome == 0 and g.Is_Timer_Active(m.MainTimer))
                     return
                 end
-                scores[seat] = 400
-                for ref in pairs(transfer) do
-                    event(ref.name, 'Captured')
+                local function settle_award()
+                    scores[seat] = 400
+                    for ref in pairs(transfer) do
+                        event(ref.name, 'Captured')
+                    end
+                    counts(total)
+                    advance(0)
+                    confirm(
+                        #outcome == 4
+                            and outcome[1] == 'scale:' .. seat .. ':7'
+                            and outcome[2] == 'scale:' .. (3 - seat) .. ':7'
+                    )
+                    confirm(outcome[3] == 'win:' .. t.team[seat] .. ':2')
                 end
-                counts(total)
-                advance(0)
-                assert(
-                    #outcome == 4
-                        and outcome[1] == 'scale:' .. seat .. ':7'
-                        and outcome[2] == 'scale:' .. (3 - seat) .. ':7'
-                )
-                assert(outcome[3] == 'win:' .. t.team[seat] .. ':2')
+                settle_award()
                 return
             end
-            local winner = reply == 'decline' and 3 - seat or seat
-            scores[winner] = 400
-            if reply == 'refuse' then
-                advance(g.Get_Timer_Remaining_Time(m.MainTimer))
-            else
-                for _, name in ipairs(winner == 1 and { village, deck, east } or takeAllied) do
-                    event(name, 'Captured')
+            local function settle_battle()
+                local winner = reply == 'decline' and 3 - seat or seat
+                scores[winner] = 400
+                if reply == 'refuse' then
+                    advance(g.Get_Timer_Remaining_Time(m.MainTimer))
+                else
+                    for _, name in ipairs(winner == 1 and { village, deck, east } or takeAllied) do
+                        event(name, 'Captured')
+                    end
+                    advance(0)
                 end
-                advance(0)
+                confirm(#outcome == 4 and outcome[3] == 'win:' .. t.team[winner] .. ':2')
+                if t.compare then
+                    t.compare(rows[ids[1]].value, countTrace, clockTrace)
+                end
+                if t.result then
+                    t.result(
+                        asked(),
+                        table.concat(reads, '/'),
+                        table.concat(attempts, '/'),
+                        rejections(),
+                        requests.LoadGameplayData,
+                        requests.LoadTrenchData,
+                        table.concat(outcome, '/')
+                    )
+                end
             end
-            assert(#outcome == 4 and outcome[3] == 'win:' .. t.team[winner] .. ':2')
-            if t.compare then
-                t.compare(rows[ids[1]].value, countTrace, clockTrace)
-            end
-            if t.result then
-                t.result(
-                    asked(),
-                    table.concat(reads, '/'),
-                    table.concat(attempts, '/'),
-                    rejections(),
-                    requests.LoadGameplayData,
-                    requests.LoadTrenchData,
-                    table.concat(outcome, '/')
-                )
-            end
+            settle_battle()
         end
     end
     if expected then
-        function t.log(s)
-            if s:match('^Timer handler error:') and s:find(label .. ': ' .. expected, 1, true) then
-                assert(not t.stopped)
-                t.stopped = true
-                return true
-            end
-        end
-        function t.reject(requests, handlers, reads, attempts)
-            assert(
-                t.stopped and not next(requests) and not next(handlers) and #reads == 0 and #attempts == 0,
-                fault
-            )
-        end
+        checks.expect_stop(t, fault, function(s)
+            return s:find(label .. ': ' .. expected, 1, true)
+        end)
     end
     return t
 end
 return function(fixture, source, load, seeds, collect)
-    local lobby = assert(loadfile('tools/lua/lobby.lua'))()
-    lobby(function(reply)
+    local function make(reply)
         return crossing(reply, nil, nil, function() end, load)
-    end, function(t, seat, reply)
+    end
+    local function play(t, seat, reply)
         fixture(source, load, base, seat, false, seeds[1], true, nil, reply, t)
-    end)
+    end
+    local lobby = assert(loadfile('tools/lua/lobby.lua'))()
+    lobby(make, play)
     if REHEARSE_DUTY then
-        assert(wood and not SOLO_FIELD)
+        confirm(wood and not SOLO_FIELD)
         local duty = assert(loadfile('tools/lua/wood_duty.lua'))()
-        duty(function(reply)
-            return crossing(reply, nil, nil, function() end, load)
-        end, function(t, seat, reply)
+        duty(make, function(t, seat, reply)
             fixture(source, load, base, seat, false, seeds[1], not t.duty, nil, reply, t)
         end)
     end
     if OBSERVE_START then
         local verify = assert(loadfile('tools/lua/observe_start.lua'))()
-        verify(function(reply)
-            return crossing(reply, nil, nil, function() end, load)
-        end, function(t, seat, reply)
-            fixture(source, load, base, seat, false, seeds[1], true, nil, reply, t)
-        end)
+        verify(make, play)
     end
     for seat = 1, 2 do
         local function run(reply, fault, expected)
@@ -393,7 +407,8 @@ return function(fixture, source, load, seeds, collect)
     end
     print(
         label
-            .. ': 18 skirmish starts through settlement, 16 invalid setups stopped; 8 surrender probes; 64 lobby cases; 4 wrapped starts + 8 invalid; pieces per bank: '
+            .. ': 18 skirmish starts through settlement, 16 invalid setups stopped; '
+            .. '8 surrender probes; 64 lobby cases; 4 wrapped starts + 8 invalid; pieces per bank: '
             .. pieces
     )
 end

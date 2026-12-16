@@ -17,13 +17,13 @@ function util.copy(value)
     local seen, left = {}, 2048
     local function visit(x, depth)
         left = left - 1
-        assert(left >= 0 and depth <= 10)
+        assert(left >= 0 and depth <= 10, 'state exceeds size or nesting budget')
         if type(x) == 'table' then
-            assert(not seen[x])
+            assert(not seen[x], 'aliased or cyclic state')
             seen[x] = true
             local out = {}
             for k, v in pairs(x) do
-                assert(type(k) == 'string' or type(k) == 'number')
+                assert(type(k) == 'string' or type(k) == 'number', 'unsupported state key')
                 out[visit(k, depth + 1)] = visit(v, depth + 1)
             end
             return out
@@ -31,7 +31,8 @@ function util.copy(value)
         assert(
             type(x) == 'boolean'
                 or (type(x) == 'string' and #x <= 128 and not string.find(x, '%z'))
-                or (type(x) == 'number' and math.abs(x) < math.huge)
+                or (type(x) == 'number' and math.abs(x) < math.huge),
+            'unsupported state value'
         )
         return x
     end

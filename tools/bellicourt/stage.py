@@ -1,16 +1,23 @@
 """Offline W5 staging only. Never register, install, launch or overwrite anything."""
 
 import argparse
-from contextlib import contextmanager
 import hashlib
 import os
-from pathlib import Path
 import re
 import stat
 import xml.etree.ElementTree as ET
+from contextlib import suppress
+from pathlib import Path
+
+from tools.twwf.mapio import directory
 
 from . import cards, field
 from .field import require
+
+FIELD_FILES = 8
+BUNDLE_FILES = 16
+PRIVATE_MODE = 0o700
+
 
 HERE = Path(__file__).parent
 PRIVATE = HERE / ".private"
@@ -30,26 +37,6 @@ Only a complete SHA256SUMS and successful command indicate completed staging.
 
 def digest(blob):
     return hashlib.sha256(blob).hexdigest()
-
-
-@contextmanager
-def directory(path):
-    """Open the absolute path one component at a time, refusing links even in ancestors."""
-    raw = os.fspath(path)
-    require(
-        raw.startswith("/") and all(part not in ("", ".", "..") for part in raw.split("/")[1:]),
-        "use a canonical absolute directory, no aliases",
-    )
-    flags = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
-    fd = os.open("/", flags)
-    try:
-        for part in Path(raw).parts[1:]:
-            child = os.open(part, flags, dir_fd=fd)
-            os.close(fd)
-            fd = child
-        yield fd
-    finally:
-        os.close(fd)
 
 
 def snapshot(input_path):
@@ -82,7 +69,7 @@ def snapshot(input_path):
 
     with directory(input_path) as root:
         walk(root, "")
-    require(len(files) == 8 and files.keys() == field.PINS.keys(), "incomplete field")
+    require(len(files) == FIELD_FILES and files.keys() == field.PINS.keys(), "incomplete field")
     field.check_roles(files)
     return files
 
@@ -181,7 +168,7 @@ def assemble(input_path):
     files["Data/luaversions/current/lua/MapScripts/" + SCRIPT] = sources[SCRIPT]
     for name in (FIELD, LIST):
         files["Data/XML/" + name] = sources[name]
-    require(len(files) == 16 and len({p.casefold() for p in files}) == len(files), "destination collision")
+    require(len(files) == BUNDLE_FILES and len({p.casefold() for p in files}) == len(files), "destination collision")
     result = {"BLOCKED.txt": WARNING, FRAGMENT: sources[FRAGMENT]}
     result.update({"overlay/" + name: blob for name, blob in files.items()})
     result["SHA256SUMS"] = "".join(f"{digest(result[p])}  {p}\n" for p in sorted(result)).encode("ascii")
@@ -193,7 +180,7 @@ def stage(input_path, tag, dry_run):
     name = "blocked-" + tag
     with directory(PRIVATE) as parent:
         st = os.fstat(parent)
-        require(st.st_uid == os.getuid() and stat.S_IMODE(st.st_mode) == 0o700, "private root must be own 0700")
+        require(st.st_uid == os.getuid() and stat.S_IMODE(st.st_mode) == PRIVATE_MODE, "private root must be own 0700")
         require(name not in {n.casefold() for n in os.listdir(parent)}, "output already exists")
         files = assemble(input_path)
         if not dry_run:
@@ -206,10 +193,8 @@ def stage(input_path, tag, dry_run):
                     fd = os.dup(dest)
                     try:
                         for part in parts[:-1]:
-                            try:
+                            with suppress(FileExistsError):
                                 os.mkdir(part, mode=0o700, dir_fd=fd)
-                            except FileExistsError:
-                                pass
                             child = os.open(part, os.O_RDONLY | os.O_NOFOLLOW | os.O_DIRECTORY, dir_fd=fd)
                             os.close(fd)
                             fd = child

@@ -1,18 +1,25 @@
 """Four artificial contests, one paid commitment each. python3 -B -m tools.sim.paired -h"""
 
 import argparse
-from collections import Counter
-from itertools import combinations, product
 import json
 import sys
 import time
+from collections import Counter
+from dataclasses import dataclass
+from itertools import combinations, product
 from xml.etree.ElementTree import ParseError
 
-from .battle import Group, STEP, tape
+from .battle import STEP, Group, tape
 from .data import SEATS, integer, load, require, synthetic
 from .experiment import estimate, paired, rate
 from .objectives import OURS, THEIRS, score
 from .settlement import reverse
+
+DECISION_LIMIT = 60
+FIRST_TICK = 5
+CAPTURE_BALANCE = 3.5
+MIN_FIXED = 20
+AGREEMENT_COUNT = 2
 
 
 INITIAL = {"H": OURS, "J": OURS, "X": THEIRS, "Y": THEIRS}
@@ -43,16 +50,25 @@ def choose(plan, owners):
     return POINTS.index(plan)
 
 
+@dataclass(frozen=True, slots=True)
+class Deployment:
+    initial: tuple
+    budget: float
+    layout: str
+    extra: int
+
+
 class Pool:
-    def __init__(self, unit, side, human, initial, budget, layout, extra):
-        require(unit.stock >= sum(initial) + 2, "insufficient companies")
-        require(sum(initial) * unit.setup + 2 * unit.price <= budget, "insufficient supply")
-        self.groups = [Group(unit, n, 0, 0) for n in initial]
+    def __init__(self, unit, side, human, *args, **kwargs):
+        deployment = Deployment(*args, **kwargs)
+        require(unit.stock >= sum(deployment.initial) + 2, "insufficient companies")
+        require(sum(deployment.initial) * unit.setup + 2 * unit.price <= deployment.budget, "insufficient supply")
+        self.groups = [Group(unit, n, 0, 0) for n in deployment.initial]
         self.delays = []
         for owner in INITIAL.values():
             local = (owner == OURS) == human
-            delay = (5 if local else 30) if layout == "offset" and side == "allied" else 10
-            self.delays.append(delay + extra)
+            delay = (5 if local else 30) if deployment.layout == "offset" and side == "allied" else 10
+            self.delays.append(delay + deployment.extra)
         self.order = None
 
     def send(self, i, t):
@@ -66,46 +82,63 @@ class Pool:
         return dict(self.order, **{k: sum(row[k] for row in rows) for k in ("lost", "broken", "supply")})
 
 
-def play(units, human, pressure, layout, plan, rival, draws, supply, extra, crowded, order):
+@dataclass(frozen=True, slots=True)
+class Match:
+    pressure: str
+    layout: str
+    plan: str
+    rival: str
+    draws: list
+    supply: dict
+    extra: int
+    crowded: bool
+    order: str
+
+
+def play(units, human, *args, **kwargs):
     """One shared tape in time-major, H/J/X/Y order. Both act on the pre-step state."""
-    require(rival in ("H", "X") and layout in LAYOUTS and pressure in PRESSURE, "unsupported situation")
+    matchup = Match(*args, **kwargs)
+    require(
+        matchup.rival in ("H", "X") and matchup.layout in LAYOUTS and matchup.pressure in PRESSURE,
+        "unsupported situation",
+    )
     enemy = reverse(human)
     u, v = units[human], units[enemy]
-    ours = Pool(u, human, True, OPEN, supply[human], layout, extra)
-    theirs = Pool(v, enemy, False, PRESSURE[pressure], supply[enemy], layout, extra)
+    ours = Pool(u, human, True, OPEN, matchup.supply[human], matchup.layout, matchup.extra)
+    theirs = Pool(v, enemy, False, PRESSURE[matchup.pressure], matchup.supply[enemy], matchup.layout, matchup.extra)
     rate_us = 0.04 * STEP / u.period * u.damage / v.hp * u.size
     rate_them = 0.04 * STEP / v.period * v.damage / u.hp * v.size
     owns = [True, True, False, False]
     balances = [0.0] * len(POINTS)
     changes = []
-    zones = list(enumerate(zip(ours.groups, theirs.groups)))
-    require(len(draws) == END // STEP * len(zones), "incomplete tape")
-    stream = iter(draws)
+    zones = list(enumerate(zip(ours.groups, theirs.groups, strict=False)))
+    require(len(matchup.draws) == END // STEP * len(zones), "incomplete tape")
+    stream = iter(matchup.draws)
     for t in range(0, END, STEP):
-        if plan in AFTER:
-            if ours.order is None and (any(owns[2:]) or t == 60):
-                ours.send(respond(plan, owns) if any(owns[2:]) else 2, t)
+        if matchup.plan in AFTER:
+            if ours.order is None and (any(owns[2:]) or t == DECISION_LIMIT):
+                ours.send(respond(matchup.plan, owns) if any(owns[2:]) else 2, t)
                 ours.order["snapshot"] = tuple(owns)
-        elif t == (35 if plan == "wait" else 5):
-            ours.send(choose(plan, owns), t)
-        if t == 5:
-            theirs.send(choose(rival, owns), t)
+        elif t == (35 if matchup.plan == "wait" else 5):
+            ours.send(choose(matchup.plan, owns), t)
+        if t == FIRST_TICK:
+            theirs.send(choose(matchup.rival, owns), t)
         for i, (a, b) in zones:
             qa, qb, noise = next(stream)
             x, y = a.strength(t), b.strength(t)
             if x + y == 0:
                 continue
             x, y = min(3.0, x), min(3.0, y)
-            a.apply(rate_them * y * qb, crowded)
-            b.apply(rate_us * x * qa, crowded)
+            a.apply(rate_them * y * qb, matchup.crowded)
+            b.apply(rate_us * x * qa, matchup.crowded)
             gap = x - y + noise * min(x, y)
             balances[i] = max(0.0, balances[i] + (-gap if owns[i] else gap))
-            if balances[i] >= 3.5:
+            if balances[i] >= CAPTURE_BALANCE:
                 owns[i] = not owns[i]
                 changes.append((t + STEP, POINTS[i], OURS if owns[i] else THEIRS))
                 balances[i] = 0.0
     return dict(
-        score(INITIAL, changes, END, order=order, challenged=True),
+        score(INITIAL, changes, END, order=matchup.order, challenged=True),
         changes=changes,
         us=ours.ledger(),
         them=theirs.ledger(),
@@ -144,8 +177,8 @@ def contrast(samples, a, b, jobs=JOBS):
             key = job + "_tie"
             oriented = pairs if winner == a else [(y, x) for x, y in pairs]
             worst = [(0 if x[key] else x[job]) - (1 if y[key] else y[job]) for x, y in oriented]
-            fixed = sum(d != 0 and not x[key] and not y[key] for d, (x, y) in zip(diffs, pairs))
-            if fixed < 20 or paired(worst)["preference"] != "early":
+            fixed = sum(d != 0 and not x[key] and not y[key] for d, (x, y) in zip(diffs, pairs, strict=False))
+            if fixed < MIN_FIXED or paired(worst)["preference"] != "early":
                 winner = "unclear"
         stat["preferred"] = winner
         out[job] = stat
@@ -158,10 +191,18 @@ def contrast(samples, a, b, jobs=JOBS):
     return out
 
 
-def screen(units, seed, trials, supply, extra=0, crowded=False, order="timer"):
+@dataclass(frozen=True, slots=True)
+class Sensitivity:
+    extra: int = 0
+    crowded: bool = False
+    order: str = "timer"
+
+
+def screen(units, seed, trials, supply, *args, **kwargs):
+    options = Sensitivity(*args, **kwargs)
     integer(trials, 1, 500)
     integer(seed, 0, 2**63 - 1)
-    require(extra in (0, 20), "unsupported journey increment")
+    require(options.extra in (0, 20), "unsupported journey increment")
     for side in SEATS:
         integer(supply[side], 1)
     tapes = [tape(seed + i, END * len(POINTS)) for i in range(trials)]
@@ -170,7 +211,22 @@ def screen(units, seed, trials, supply, extra=0, crowded=False, order="timer"):
     pair_flips, winner_flips = Counter(), Counter()
     for human, pressure, layout, rival in product(SEATS, PRESSURE, LAYOUTS, ("H", "X")):
         samples = {
-            p: [play(units, human, pressure, layout, p, rival, draws, supply, extra, crowded, order) for draws in tapes]
+            p: [
+                play(
+                    units,
+                    human,
+                    pressure,
+                    layout,
+                    p,
+                    rival,
+                    draws,
+                    supply,
+                    options.extra,
+                    options.crowded,
+                    options.order,
+                )
+                for draws in tapes
+            ]
             for p in PLANS
         }
         diffs = [contrast(samples, a, b) for a, b in combinations(PLANS, 2)]
@@ -179,7 +235,7 @@ def screen(units, seed, trials, supply, extra=0, crowded=False, order="timer"):
         winners = {}
         for j in JOBS:
             prefs = [d[j]["preferred"] for d in diffs]
-            winners[j] = next((p for p in PLANS if prefs.count(p) == 2), "unclear")
+            winners[j] = next((p for p in PLANS if prefs.count(p) == AGREEMENT_COUNT), "unclear")
             counts[j][winners[j]] += 1
         for j, k in combinations(JOBS, 2):
             if winners[j] != winners[k] and "unclear" not in (winners[j], winners[k]):
@@ -228,7 +284,13 @@ def main():
         args.allied = args.allied or "british"
         r = load(args.src, args.build, args.allied)
     result = screen(
-        r.units, args.seed, args.trials, dict(zip(SEATS, args.supply)), args.extra, args.crowded, args.order
+        r.units,
+        args.seed,
+        args.trials,
+        dict(zip(SEATS, args.supply, strict=False)),
+        args.extra,
+        args.crowded,
+        args.order,
     )
     print(
         json.dumps(

@@ -1,4 +1,4 @@
-"""Bellicourt–Riqueval blockout; original geometry in editor units, not GIS."""
+"""Bellicourt-Riqueval blockout; original geometry in editor units, not GIS."""
 
 import json
 from pathlib import Path
@@ -13,6 +13,14 @@ WIDTH, HEIGHT = 683, 838
 LOW, HIGH = -570, 540
 # Proposed control centres and nearby route separation (not capture radii).
 CLAIMS = [("Station", -280, 8600, 1950), ("Village", 320, 400, 1950), ("Bridge", 0, -9220, 1250)]
+
+
+def preview_image(tint, shade):
+    """Bake light at vertex resolution before resizing to the square RGBA preview."""
+    rgb = np.asarray(tint) * shade[..., None]
+    return (
+        Image.fromarray(rgb.clip(0, 255).astype("uint8")).resize((1024, 1024), Image.Resampling.LANCZOS).convert("RGBA")
+    )
 
 
 def grid():

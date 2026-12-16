@@ -1,5 +1,6 @@
 -- F1a: isolate the ordinary skirmish lists from any custom goal or settlement.
 -- Nothing here installs templates or infers control from occupancy.
+local _, confirm = dofile('tools/lua/harness.lua')
 return function(source, load, sandbox, restricted)
     local names = {
         'CAPTURE_POINT_ALLIED_01_000',
@@ -15,11 +16,11 @@ return function(source, load, sandbox, restricted)
             refs[name] = { name = name, owner = (i - 1) % 2 + 1 }
         end
         function host.Register_Object_Signal(ref, signal, handler)
-            assert(signal == 'ObjectCaptureEvent' and not handlers[ref] and handler == g.VictoryCPCheck)
+            confirm(signal == 'ObjectCaptureEvent' and not handlers[ref] and handler == g.VictoryCPCheck)
             handlers[ref] = handler
         end
         function host.RPC_Widget_Call_Function(_, widget, method, _, column, _, text)
-            assert(
+            confirm(
                 widget == 'designerTextListBox'
                     and column == 'Column0'
                     and method == 'Set_Text_Data_Via_Text_ID'
@@ -77,10 +78,10 @@ return function(source, load, sandbox, restricted)
                 misc.UpdateCPointsOwned(list, side)
                 misc.RegisterCPMapData(list, g.VictoryCPCheck)
             end
-            assert(side.CPoints.CPointsOwned == 2)
+            confirm(side.CPoints.CPointsOwned == 2)
         end
         for _, ref in pairs(refs) do
-            assert(handlers[ref])
+            confirm(handlers[ref])
         end
         m.SideAInfo, m.SideBInfo = players[human], players[3 - human]
         local function event(index, kind, duplicate)
@@ -97,7 +98,7 @@ return function(source, load, sandbox, restricted)
                 end
             end
             local actual = m.SideAInfo.CPoints.CPointsOwned
-            assert(actual + m.SideBInfo.CPoints.CPointsOwned == 4)
+            confirm(actual + m.SideBInfo.CPoints.CPointsOwned == 4)
             return actual == count
         end
         return g, event, rows
@@ -109,24 +110,24 @@ return function(source, load, sandbox, restricted)
             local g, event, rows = fixture(seat)
             for i = 0, 3 do
                 local pick = 1 + math.floor(mask / 2 ^ i) % 2
-                assert(event(pick, 'Attacking') and g.MapData.MainTimer.paused)
-                assert(event(pick, 'Captured') and not g.MapData.MainTimer.paused)
-                assert(not g.MapData.MainTimer.ended)
-                assert(rows[i + 1] == '4:' .. g.MapData.SideAInfo.CPoints.CPointsOwned)
+                confirm(event(pick, 'Attacking') and g.MapData.MainTimer.paused)
+                confirm(event(pick, 'Captured') and not g.MapData.MainTimer.paused)
+                confirm(not g.MapData.MainTimer.ended)
+                confirm(rows[i + 1] == '4:' .. g.MapData.SideAInfo.CPoints.CPointsOwned)
                 steps = steps + 1
             end
             sequences = sequences + 1
         end
         local g, event = fixture(seat)
-        assert(event(1, 'Attacking') and event(2, 'Attacking'))
-        assert(event(1, 'Captured') and g.MapData.MainTimer.paused)
-        assert(event(2, 'Captured') and not g.MapData.MainTimer.paused)
+        confirm(event(1, 'Attacking') and event(2, 'Attacking'))
+        confirm(event(1, 'Captured') and g.MapData.MainTimer.paused)
+        confirm(event(2, 'Captured') and not g.MapData.MainTimer.paused)
         -- Duplicate delivery is a negative control, not a claim it happens.
-        assert(not event(2, 'Captured', true))
+        confirm(not event(2, 'Captured', true))
         for side = 1, 2 do
             local f, take = fixture(seat)
-            assert(take(side, 'Captured') and not f.MapData.MainTimer.ended)
-            assert(take(side + 2, 'Captured') and f.MapData.MainTimer.ended)
+            confirm(take(side, 'Captured') and not f.MapData.MainTimer.ended)
+            confirm(take(side + 2, 'Captured') and f.MapData.MainTimer.ended)
         end
         -- Execute dispatch with the north held by each faction in turn.
         function g.Get_Is_Campaign()
@@ -138,9 +139,9 @@ return function(source, load, sandbox, restricted)
             function g.SpawnPlayerAssetsCount(owner, key)
                 local letter, faction =
                     key:match('^TrenchTemplates%.FAR_20x25_MAP_02_TMP_FORT_([ABC])_0([12])$')
-                assert(tonumber(faction) == owner and not seen[letter])
+                confirm(tonumber(faction) == owner and not seen[letter])
                 local north = (location == 'NORTH') and 3 - seat or seat
-                assert(owner == (letter == 'C' and north or 3 - north))
+                confirm(owner == (letter == 'C' and north or 3 - north))
                 local entries = load(source .. 'lua/' .. key:gsub('%.', '/') .. '.lua', {})
                 local n, nearest = 0, math.huge
                 for _, item in ipairs(entries) do
@@ -163,7 +164,7 @@ return function(source, load, sandbox, restricted)
                 end
             end
             g.Build_20x25_MAP_02_Fort_Guns()
-            assert(seen.A and seen.B and seen.C)
+            confirm(seen.A and seen.B and seen.C)
         end
     end
     print('F1a stock capture sequences / flips', sequences, steps)

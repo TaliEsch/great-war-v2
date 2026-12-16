@@ -2,9 +2,17 @@
 
 import hashlib
 import re
+import struct
 import xml.etree.ElementTree as ET
 from collections import Counter
 from pathlib import Path
+
+VECTOR_AXES = 3
+OFFSET_AXES = 2
+DIRECTORY_HEADER = 24
+MAX_FILES = 10000
+MAX_DIRECTORY_BYTES = 2_000_000
+
 
 if __package__:
     from .topology import analyse, array, gate, number, require, text
@@ -14,7 +22,7 @@ else:  # direct script
 
 def vector(value):
     parts = text(value).split()
-    require(len(parts) == 3, "expected Vector3")
+    require(len(parts) == VECTOR_AXES, "expected Vector3")
     return [number(float(s)) for s in parts]
 
 
@@ -40,7 +48,7 @@ def parse_sob(path, raw):
 
     size = [number(float(header(k))) for k in ("WIDTH", "HEIGHT")]
     lo, hi = [vector(header(b + "_BOUNDS"))[:2] for b in ("MIN", "MAX")]
-    require(all(0 < b - a <= limit for a, b, limit in zip(lo, hi, size)), "invalid map bounds")
+    require(all(0 < b - a <= limit for a, b, limit in zip(lo, hi, size, strict=False)), "invalid map bounds")
     region = root.find('.//Chunk[@Name="TERRAIN_REGION_VARS_CHUNK"]')
     grid = None
     if region is not None:
@@ -117,8 +125,16 @@ def editor(files, layers=None):
             editor=docs,
             gate=gate(
                 [],
-                gaps
-                + ["movement", "spawn_assignments", "objective_assignments", "height", "cover", "visible", "artillery"],
+                [
+                    *gaps,
+                    "movement",
+                    "spawn_assignments",
+                    "objective_assignments",
+                    "height",
+                    "cover",
+                    "visible",
+                    "artillery",
+                ],
                 [],
             ),
         )
@@ -148,7 +164,7 @@ def editor(files, layers=None):
             require(ref in objects and "x" not in n and "y" not in n, f"bad SOB anchor {ref}")
             x, y, _ = objects[ref]["xyz"]
             offset = array(n.pop("offset", [0, 0]))
-            require(len(offset) == 2, "expected XY offset")
+            require(len(offset) == OFFSET_AXES, "expected XY offset")
             n["x"], n["y"] = x + number(offset[0]), y + number(offset[1])
             bindings[text(n.get("id"))] = dict(anchor=ref, offset=offset, x=n["x"], y=n["y"])
             require(ref not in inactive, "inactive anchor " + ref)
@@ -192,13 +208,12 @@ def template(file):
         file=file.name,
         count=len(points),
         distinct=len(set(map(tuple, points))),
-        extent=[[min(axis), max(axis)] for axis in zip(*points)],
+        extent=[[min(axis), max(axis)] for axis in zip(*points, strict=False)],
     )
 
 
 def woods(game):
     """Inventory only the loose files, template coordinates and plain MAPS name table."""
-    import struct
 
     root = Path(game)
     stem = "FAR_20x22_MAP_04"
@@ -209,9 +224,9 @@ def woods(game):
     )
     with (root / "Data/MAPS.MEG").open("rb") as f:
         header = f.read(24)
-        require(len(header) == 24 and header[:4] == b"\xff" * 4, "not plain MAPS directory")
+        require(len(header) == DIRECTORY_HEADER and header[:4] == b"\xff" * 4, "not plain MAPS directory")
         count, size = struct.unpack_from("<II", header, 16)
-        require(0 < count <= 10000 and size <= 2_000_000, "unsupported MAPS directory")
+        require(0 < count <= MAX_FILES and size <= MAX_DIRECTORY_BYTES, "unsupported MAPS directory")
         buf = f.read(size)
         require(len(buf) == size, "truncated MAPS directory")
     names = []

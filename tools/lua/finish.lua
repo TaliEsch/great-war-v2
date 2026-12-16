@@ -1,22 +1,23 @@
 -- Replay one private completion request; never run the game or infer a result.
+local host_fixture, confirm = dofile('tools/lua/harness.lua')
 local dir, source, selected, tier = arg[1], arg[2], arg[3], tonumber(arg[4])
-local load, _, restricted, host, field = assert(loadfile('tools/lua/harness.lua'))()(source)
+local load, _, restricted, host, field = host_fixture(source)
 local function trial(winner, scale, variant, swap)
     host.PG = { IsLoad = variant == 'load' }
     local env
     if restricted then
         env = restricted:new():get_sandbox_env()
         if variant == 'load' then
-            assert(env.PG.IsLoad == true)
+            confirm(env.PG.IsLoad == true)
         else
-            assert(env.PG.IsLoad == nil)
+            confirm(env.PG.IsLoad == nil)
         end
     else
         -- CI covers the cloned nil and the explicit false form without stock sources.
         if not swap and variant ~= 'load' then
             host.PG.IsLoad = nil
         end
-        env = setmetatable({ PG = host.PG }, { __index = _G })
+        env = setmetatable({ PG = host.PG }, { __index = getfenv(0) })
     end
     local log, phases = {}, 0
     local a, b = swap and 1 or 0, swap and 0 or 1
@@ -34,7 +35,7 @@ local function trial(winner, scale, variant, swap)
         env.Force_Team_Loss = nil
     end
     local function phase_handler(_, extra)
-        assert(extra == 'forwarded')
+        confirm(extra == 'forwarded')
         phases = phases + 1
         return phases, nil, 15
     end
@@ -79,50 +80,56 @@ local function trial(winner, scale, variant, swap)
             return variant == 'june' and 18 or 17
         end,
     }
-    if variant == 'team' then
-        env.MapData.SideBInfo.TeamRef = a
-    end
-    if variant == 'role' then
-        env.MapData.SideAInfo.FactionRef = 'Faction2'
-    end
-    local function fire(phase)
-        local n, x, y =
-            env.GamePhaseStarted_Handler({ PhaseName = 'GAME_PHASE_TACTICAL_' .. phase }, 'forwarded')
-        assert(n == phases and x == nil and y == 15)
-    end
-    if variant ~= 'early' then
+    local function exercise_phases()
+        if variant == 'team' then
+            env.MapData.SideBInfo.TeamRef = a
+        end
+        if variant == 'role' then
+            env.MapData.SideAInfo.FactionRef = 'Faction2'
+        end
+        local function fire(phase)
+            local n, x, y =
+                env.GamePhaseStarted_Handler({ PhaseName = 'GAME_PHASE_TACTICAL_' .. phase }, 'forwarded')
+            confirm(n == phases and x == nil and y == 15)
+        end
+        if variant ~= 'early' then
+            fire('PRE_BATTLE')
+        end
+        confirm(#log == 0)
+        fire('BATTLE')
         fire('PRE_BATTLE')
+        fire('BATTLE')
     end
-    assert(#log == 0)
-    fire('BATTLE')
-    fire('PRE_BATTLE')
-    fire('BATTLE')
-    if variant == 'fault' then
-        assert(#log == 1)
-        return
+    exercise_phases()
+    local function check_result()
+        if variant == 'fault' then
+            confirm(#log == 1)
+            return
+        end
+        if variant then
+            assert(#log == 0, variant)
+            return
+        end
+        local win, lose = 'A', 'B'
+        if winner == 'defender' then
+            win, lose = lose, win
+            a, b = b, a
+        end
+        confirm(
+            table.concat(log, ',')
+                == ('2:ui:%s:%d,2:ui:%s:%d,2:win:%d:%d,2:loss:%d:%d'):format(
+                    win,
+                    scale,
+                    lose,
+                    -scale,
+                    a,
+                    scale,
+                    b,
+                    -scale
+                )
+        )
     end
-    if variant then
-        assert(#log == 0, variant)
-        return
-    end
-    local win, lose = 'A', 'B'
-    if winner == 'defender' then
-        win, lose = lose, win
-        a, b = b, a
-    end
-    assert(
-        table.concat(log, ',')
-            == ('2:ui:%s:%d,2:ui:%s:%d,2:win:%d:%d,2:loss:%d:%d'):format(
-                win,
-                scale,
-                lose,
-                -scale,
-                a,
-                scale,
-                b,
-                -scale
-            )
-    )
+    check_result()
 end
 if dir then
     trial(selected, tier)

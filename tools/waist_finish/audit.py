@@ -3,17 +3,23 @@
 import hashlib
 import json
 import os
-from pathlib import Path
 import sys
+from pathlib import Path
 
 import numpy as np
 from PIL import Image
 
-from tools.woodland.editor import competition, dossier as w
-from tools.woodland.terrain import D, decode, encode, pixel, surface, zone
 from tools.editor.verify import pixels
 from tools.twwf.screen import alignment, legend, relative_scale, same_movement
-from .intake import WORK, field, need, private, verify
+from tools.woodland.editor import competition
+from tools.woodland.editor import dossier as w
+from tools.woodland.terrain import D, decode, encode, pixel, surface, zone
+
+from .intake import COMPANIONS, WORK, field, need, private, verify
+
+FIELD_ROWS = 8
+MAX_ARGC = 2
+
 
 MAPS = WORK / "field"
 ORIG = WORK / "original"
@@ -97,8 +103,6 @@ def bank(revised=False):
     records = verify(ORIG)
     output = WORK / "waist.json"
     if revised:
-        from .intake import COMPANIONS
-
         result["status"] = "Native southern reserve extension; reopened in editor only, engine checks outstanding"
         output = WORK / "extension.json"
         for item in records:
@@ -112,7 +116,7 @@ def bank(revised=False):
         with src.open("rb") as f:
             need(hashlib.file_digest(f, "sha256").hexdigest() == item["sha256"], src)
         rows.append({k: v for k, v in item.items() if k != "source"})
-    need(len(rows) == 8 and sorted(rows, key=lambda x: x["target"]) == records[:8], "field drift")
+    need(len(rows) == FIELD_ROWS and sorted(rows, key=lambda x: x["target"]) == records[:8], "field drift")
     with Image.open(result["files"][-1]["source"]) as im:
         need(
             im.mode == "RGBA" and im.size == (1024, 1024) and np.array_equal(np.asarray(im), np.asarray(w.preview())),
@@ -136,6 +140,6 @@ if __name__ == "__main__":
         competition.main()
     else:
         height(sys.argv[1])
-        if len(sys.argv) > 2:
+        if len(sys.argv) > MAX_ARGC:
             overview(*sys.argv[2:])
             bank()

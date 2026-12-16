@@ -1,7 +1,9 @@
 import unittest
 from pathlib import Path
 
-from .contract import saved, selector, positions
+from tools.twwf.tests import registered
+
+from .contract import positions, saved, selector
 from .deploy import BOURLON, WAIST
 
 
@@ -28,3 +30,6 @@ class Readback(unittest.TestCase):
         ]:
             with self.assertRaises(AssertionError):
                 selector(Path("mod"), Path("work/game"), **opts)
+
+
+load_tests = registered(Readback)

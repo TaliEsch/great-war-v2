@@ -1,4 +1,11 @@
 -- Hypothetical normalized inputs for an isolated replay, not discovered bindings.
+---@class V2OrdersData
+---@field enabled boolean
+---@field prefix string
+---@field defenders table<string,V2Defender>
+---@field fields table<string,boolean>
+
+---@type V2OrdersData
 return {
     enabled = false,
     prefix = 'V2_orders_',

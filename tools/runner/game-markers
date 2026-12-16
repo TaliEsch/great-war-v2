@@ -2,11 +2,14 @@
 """Runner-only UTC client and foreground transitions. No raw desktop output."""
 
 import os
-from pathlib import Path
 import runpy
 import subprocess
 import sys
 import time
+from pathlib import Path
+
+MARKER_ARGC = 2
+MAX_PID_DIGITS = 10
 
 guard = runpy.run_path(str(Path(__file__).resolve().with_name("game-front-check")))
 
@@ -19,6 +22,7 @@ def client():
     result = subprocess.run(
         ["pgrep", "-f", r"[C]lientG64\.exe "],
         timeout=3,
+        check=False,
         stdin=subprocess.DEVNULL,
         stdout=subprocess.PIPE,
         stderr=subprocess.DEVNULL,
@@ -64,10 +68,10 @@ def markers(parent):
 
 if __name__ == "__main__":
     if (
-        len(sys.argv) != 2
+        len(sys.argv) != MARKER_ARGC
         or not sys.argv[1].isascii()
         or not sys.argv[1].isdigit()
-        or len(sys.argv[1]) > 10
+        or len(sys.argv[1]) > MAX_PID_DIGITS
         or not 0 < int(sys.argv[1]) < 2**31
     ):
         sys.exit("usage: game-markers PARENT_PID")

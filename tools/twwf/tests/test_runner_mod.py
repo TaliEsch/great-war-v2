@@ -2,17 +2,17 @@
 
 import fcntl
 import os
-from pathlib import Path
 import subprocess
 import sys
 import tempfile
 import unittest
-from unittest.mock import patch
 import warnings
 import zipfile
+from dataclasses import dataclass
+from pathlib import Path
+from unittest.mock import patch
 
 from tools.twwf import package
-
 
 HELPER = Path(__file__).resolve().parents[2] / "runner/real-game-mod"
 REV = "a1" * 20
@@ -46,6 +46,16 @@ def payload(root):
     return files | {"INSTALL.md": b"fake guide", "REVISION.txt": (REV + "\n").encode()}
 
 
+@dataclass(frozen=True, kw_only=True)
+class ArchiveOptions:
+    """Independent ways to break the manifest, directory or a particular member."""
+
+    sums: bool = True
+    duplicate: bool = False
+    link: str | None = None
+    wrong_method: str | None = None
+
+
 class ModTest(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
@@ -57,20 +67,21 @@ class ModTest(unittest.TestCase):
         self.dst = self.mods / "V2"
         self.zip = self.seal(payload("V2"))
 
-    def seal(self, files, kind="daily", *, sums=True, duplicate=False, link=None, wrong_method=None):
+    def seal(self, files, kind="daily", **options):
+        archive = ArchiveOptions(**options)
         path = self.home / f"V2-{kind}-{REV[:12]}.zip"
         entries = dict(files)
-        if sums:
+        if archive.sums:
             entries["SHA256SUMS"] = package.checksums(files)
         names = sorted(entries)
-        if duplicate:
+        if archive.duplicate:
             names.append(names[-1])
         with zipfile.ZipFile(path, "w") as z, warnings.catch_warnings():
             warnings.simplefilter("ignore", UserWarning)
             for name in names:
                 i = zipfile.ZipInfo(name)
-                i.external_attr = (0o120777 if name == link else 0o100600) << 16
-                if name.startswith("V2/Data/Art/") != (name == wrong_method):
+                i.external_attr = (0o120777 if name == archive.link else 0o100600) << 16
+                if name.startswith("V2/Data/Art/") != (name == archive.wrong_method):
                     i.compress_type = zipfile.ZIP_DEFLATED
                 z.writestr(i, entries[name])
         return path
@@ -88,6 +99,7 @@ main(sys.argv[2:])"""
         p = subprocess.run(
             [*command, HELPER, *args],
             cwd=self.home,
+            check=False,
             env=self.env if env is None else env,
             stdin=subprocess.DEVNULL,
             capture_output=True,

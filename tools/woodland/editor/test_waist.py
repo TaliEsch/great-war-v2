@@ -4,8 +4,10 @@ import unittest
 
 import numpy as np
 
+from .competition import competition, layers
+from .dossier import LEGEND, ORDER, movement, same_regions, verify_regions
 from .paint import colors, preview
-from .seed import CTRL, D, ROLES, SHARED, STARTS, lattice, zone
+from .seed import CTRL, ROLES, SHARED, STARTS, D, lattice, zone
 
 
 class TestField(unittest.TestCase):
@@ -44,8 +46,6 @@ class TestCompetition(unittest.TestCase):
         ]
 
     def test_reserve_switch(self):
-        from .competition import competition, layers
-
         for case, side in [("opening", "allied"), ("B-switch", "central"), ("B-off", None)]:
             data = layers(self.docs, case)
             self.assertEqual([n["spawn"] for n in data["nodes"] if n["id"] == "M7"], [side] if side else [])
@@ -58,8 +58,6 @@ class TestCompetition(unittest.TestCase):
             self.assertTrue(all(None not in r["costs"].values() for r in probes["allied"]))
 
     def test_fan(self):
-        from .competition import layers
-
         data = layers(self.docs, "fan")
         for i in range(10):
             exits = {e["b"] for e in data["edges"] if e["a"] == f"M{i}"}
@@ -67,8 +65,6 @@ class TestCompetition(unittest.TestCase):
         self.assertEqual(data["scope"], "partial")
 
     def test_moved_marker(self):
-        from .competition import layers
-
         self.docs[1]["objects"][3]["xyz"][1] -= 40
         with self.assertRaisesRegex(ValueError, "object drift"):
             layers(self.docs, "opening")
@@ -76,14 +72,12 @@ class TestCompetition(unittest.TestCase):
 
 class TestPanels(unittest.TestCase):
     def test_regions(self):
-        from .dossier import LEGEND, ORDER, verify_regions
-
         a = np.zeros((377, 306, 3), dtype=np.uint8)
         x = (np.arange(306) - 152.5) * 27320 / 306
         y = (188 - np.arange(377))[:, None] * 33520 / 377
-        for color, key in zip(LEGEND, ORDER):
-            l, b, r, t = D["zones"][key]["box"]
-            a[(x >= l) & (x < r) & (y >= b) & (y < t)] = color
+        for color, key in zip(LEGEND, ORDER, strict=False):
+            left, b, r, t = D["zones"][key]["box"]
+            a[(x >= left) & (x < r) & (y >= b) & (y < t)] = color
         verify_regions(a)
         for corrupt in [a[::-1], a[:, ::-1], np.roll(a, 12, axis=1)]:
             with self.assertRaises(ValueError):
@@ -93,8 +87,6 @@ class TestPanels(unittest.TestCase):
             verify_regions(a)
 
     def test_outline(self):
-        from .dossier import LEGEND, same_regions
-
         a = np.zeros((377, 306, 3), dtype=np.uint8)
         b = a.copy()
         b[45:, 0] = 255
@@ -108,8 +100,6 @@ class TestPanels(unittest.TestCase):
             same_regions(a, b)
 
     def test_movement(self):
-        from .dossier import movement
-
         a = np.zeros((385, 312, 3), dtype=np.uint8)
         a[:] = (188, 0, 188)
         a[14:-14, 14:-14] = (18, 52, 86)

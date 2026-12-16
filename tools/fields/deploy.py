@@ -1,15 +1,26 @@
 """Ordinary north/south deployment. Original paid starts, never borrowed tables."""
 
+import re
 from math import dist
 from pathlib import Path
-import re
 
 import numpy as np
 from PIL import Image, ImageDraw
 
-from tools.bourlon2.terrain import layers, plan, TITLE as BOURLON
-from tools.woodland.terrain import D, W, H, pixel
+from tools.bourlon2.terrain import TITLE as BOURLON
+from tools.bourlon2.terrain import layers, plan
 from tools.maps.fort_grid import BASE, PHASES, SRC, dimensions, endpoints
+from tools.woodland.terrain import D, H, W, pixel
+
+EDGE_MARGIN = 360
+COMMAND_MARGIN = 2700
+FLAG_MARGIN = 1350
+EXIT_MARGIN = 1200
+STEM_REFERENCES = 2
+CENTRE_GAP = 1500
+PIECE_GAP = 1000
+LAYOUT_SIZE = 8
+
 
 WAIST = "V2_WAIST_00"
 FACING = {
@@ -72,14 +83,14 @@ def pair(size, side, run):
 def clear(ground_data, wing, p):
     boxes, commands, flags, exits, obstacles = ground_data
     x, y = p
-    l, b, r, t = boxes[wing]
-    if min(x - l, y - b, r - x, t - y, 11400 - abs(x), 14500 - abs(y)) < 360:
+    left, b, r, t = boxes[wing]
+    if min(x - left, y - b, r - x, t - y, 11400 - abs(x), 14500 - abs(y)) < EDGE_MARGIN:
         return False
-    if any(dist(p, q) < 2700 for q in commands.values()):
+    if any(dist(p, q) < COMMAND_MARGIN for q in commands.values()):
         return False
-    if any(dist(p, q) < 1350 for q in flags.values()):
+    if any(dist(p, q) < FLAG_MARGIN for q in flags.values()):
         return False
-    if any(dist(p, q) < 1200 for q in exits):
+    if any(dist(p, q) < EXIT_MARGIN for q in exits):
         return False
     col, row = pixel(x, y)
     return not obstacles[row - 8 : row + 9, col - 8 : col + 9].any()
@@ -91,7 +102,7 @@ def map_script(stem):
     source = Path("tools/editor/V2_BELLICOURT_00.lua").read_text()
     # Change only the claim count; preserve the surrounding bytes for the sealed kit.
     text, count = re.subn(r"('ALLIED'\s*,\s*)1(?=\s*\))", r"\g<1>2", source)
-    if count != 1 or source.count("V2_BELLICOURT_00") != 2:
+    if count != 1 or source.count("V2_BELLICOURT_00") != STEM_REFERENCES:
         raise ValueError("expected exactly one Allied single-claim binding")
     return text.replace("V2_BELLICOURT_00", stem).replace("Bellicourt:", stem + ":").encode("ascii")
 
@@ -129,17 +140,19 @@ def layout(stem, check=None):
             for run in RUNS[stem][wing]:
                 current = []
                 for kind, angle, centre, samples in pair(size, side, run):
-                    assert all(dist(centre, c) > 1500 for c in centres), centre
+                    assert all(dist(centre, c) > CENTRE_GAP for c in centres), centre
                     centres.append(centre)
                     for p in samples:
                         assert clear(ground_data, wing, p), (wing, p)
-                        assert all(dist(p, prior) > 1000 for prior in occupied), (wing, p)
+                        assert all(dist(p, prior) > PIECE_GAP for prior in occupied), (wing, p)
                         if check is not None:
                             check(wing, p)
                     current.extend(samples)
-                    lines.append('    {ObjectType="%s", Position={X=%d, Y=%d}, Facing=%s},' % (kind, *centre, angle))
+                    lines.append(
+                        f'    {{ObjectType="{kind}", Position={{X={centre[0]:d}, Y={centre[1]:d}}}, Facing={angle!s}}},'
+                    )
                 occupied.extend(current)
-        assert len(lines) == 8
+        assert len(lines) == LAYOUT_SIZE
         data = ("return {\n" + "\n".join(lines) + "\n}\n").encode("ascii")
         for suffix in ("", "_PLAYER"):
             yield "TrenchTemplates/" + stem + "_TMP_" + direction + "_000" + suffix + ".lua", data

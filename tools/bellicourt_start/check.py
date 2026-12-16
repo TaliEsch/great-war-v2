@@ -3,13 +3,22 @@
 import argparse
 import json
 import os
-from pathlib import Path
 import re
 import stat
 import xml.etree.ElementTree as ET
+from pathlib import Path
 
 from tools.bellicourt import field, stage
 from tools.bellicourt.field import require
+
+PRIVATE_MODE = 0o700
+ROOT_CHUNKS = 9
+TOP_LEVEL_OBJECTS = 2
+HEIGHT_TOLERANCE = 0.05
+OFFSET_TOLERANCE = 0.02
+FLAG_HEIGHT_LIMIT = 20
+LOCAL_IDS = 3
+
 
 HERE = Path(__file__).parent
 PRIVATE = HERE / ".private"
@@ -30,7 +39,8 @@ def private_root():
     with stage.directory(PRIVATE) as fd:
         info = os.fstat(fd)
         require(
-            info.st_uid == os.getuid() and stat.S_IMODE(info.st_mode) == 0o700, "expected owned private root mode 0700"
+            info.st_uid == os.getuid() and stat.S_IMODE(info.st_mode) == PRIVATE_MODE,
+            "expected owned private root mode 0700",
         )
 
 
@@ -115,10 +125,11 @@ def signature(node, variable, skip=None):
         shell = ET.Element(node.tag, node.attrib)
         shell.text = node.text
         for child in node:
-            if child is skip:
-                child = ET.Element(skip.tag, skip.attrib)
-                child.text, child.tail = skip.text, skip.tail
-            shell.append(child)
+            if child is not skip:
+                shell.append(child)
+            else:
+                stub = ET.SubElement(shell, skip.tag, skip.attrib)
+                stub.text, stub.tail = skip.text, skip.tail
         node = shell
     return stage.digest(json.dumps(normalized(node, dynamic), separators=(",", ":")).encode())
 
@@ -201,7 +212,10 @@ def record(obj, child=False):
 
 
 def start(root, filename, height, inherited):
-    require(root.tag == "ChunkFile" and len(root) == 9 and len(root[4]) == 2, "expected exactly anchor and flag")
+    require(
+        root.tag == "ChunkFile" and len(root) == ROOT_CHUNKS and len(root[4]) == TOP_LEVEL_OBJECTS,
+        "expected exactly anchor and flag",
+    )
     require(signatures(root) == SIGNATURES, "unrecognized structure, defaults, facing or extra records")
     for key, value in [
         ("WIDTH", (27320,)),
@@ -228,8 +242,8 @@ def start(root, filename, height, inherited):
     mid, kind, name, xy, z, dz, angles = record(marker)
     require(
         (kind, name, xy, angles) == ("MARKER_PLAYER_START", anchor, (x, y), (0, 0, 45.010986))
-        and abs(z - dz - height) <= 0.05
-        and (z == 0 or abs(dz) <= 0.02),
+        and abs(z - dz - height) <= HEIGHT_TOLERANCE
+        and (z == 0 or abs(dz) <= OFFSET_TOLERANCE),
         "wrong anchor",
     )
     fid, kind, name, xy, z, dz, angles = record(flag)
@@ -238,20 +252,20 @@ def start(root, filename, height, inherited):
         and re.fullmatch("SPAWNER_[0-9]{3}", name)
         and xy == (x + 75, y + 75)
         and angles == (0, 0, 0)
-        and abs(dz) <= 0.02
-        and abs(z - height) < 20,
+        and abs(dz) <= OFFSET_TOLERANCE
+        and abs(z - height) < FLAG_HEIGHT_LIMIT,
         "detached flag",
     )
     (child,) = flag.findall('.//Chunk[@Name="SPAWNER_OBJECT_CHUNK"]')
     cid, kind, name, xy, z, dz, angles = record(child, True)
-    require(len({mid, fid, cid}) == 3, "duplicate local ID")
+    require(len({mid, fid, cid}) == LOCAL_IDS, "duplicate local ID")
     require(
         kind == f"STRUCTURE_FACTION{faction}_HQ_00_SPAWN_OBJECT"
         and name == command
         and xy == (x, y)
         and angles == (0, 0, 90.022003)
-        and abs(dz) <= 0.02
-        and abs(z - dz - height) <= 0.05,
+        and abs(dz) <= OFFSET_TOLERANCE
+        and abs(z - dz - height) <= HEIGHT_TOLERANCE,
         "wrong command",
     )
 

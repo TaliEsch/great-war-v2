@@ -39,48 +39,55 @@ local module = [[
 ]]
 return function(mode, host, libs, load, fire, roles, lookups, signals, inspect)
     local count, rpc = 0, nil
-    local files = {
-        ['lua/AI/AICommon.lua'] = "PGAI=PG_Import('Libs.AI.PGAI')",
-        ['lua/test/case.lua'] = module,
-        ['lua/test/binding.lua'] = binding,
-    }
-    if mode == 'missing_file' then
-        files['lua/test/case.lua'] = nil
-    end
-    if mode == 'bad_return' then
-        files['lua/test/case.lua'] = 'return {unexpected=true}'
-    end
-    if mode == 'bad_binding' then
-        files['lua/test/binding.lua'] = "error('rejected binding')"
-    end
-    if mode == 'partial' then
-        -- Show why a data assignment before a caught chunk error is not atomic.
-        files['lua/test/case.lua'] = "AIData={partial=true}; error('unfinished')"
-    end
-    libs['Utils.UniqueGuard'] = { Get_Stored_Value = function() end, Store_Value = function() end }
-    libs['Utils.SaveLoad.Functions'] = { Blacklist_Function = function() end }
-    libs['Utils.PGTypeManager'] = {
-        Is_PG_Type = function()
-            return false
-        end,
-    }
-    libs['Utils.PGRPC'] = {
-        Register_RPC_Function = function(key, fn)
-            assert(key == 'ServerAI' and not rpc)
-            rpc = fn
-        end,
-    }
-    libs['Libs.AI.PGAI'] = host.PGAI
-    libs['pglua.AI.Trench_Equivalents'] = {}
-    for _, lib in pairs(libs) do
-        local public = {}
-        for k, f in pairs(lib) do
-            if type(f) == 'function' then
-                public[#public + 1] = k
-            end
+    local function test_files()
+        local files = {
+            ['lua/AI/AICommon.lua'] = "PGAI=PG_Import('Libs.AI.PGAI')",
+            ['lua/test/case.lua'] = module,
+            ['lua/test/binding.lua'] = binding,
+        }
+        if mode == 'missing_file' then
+            files['lua/test/case.lua'] = nil
         end
-        lib[1] = public
+        if mode == 'bad_return' then
+            files['lua/test/case.lua'] = 'return {unexpected=true}'
+        end
+        if mode == 'bad_binding' then
+            files['lua/test/binding.lua'] = "error('rejected binding')"
+        end
+        if mode == 'partial' then
+            -- Show why a data assignment before a caught chunk error is not atomic.
+            files['lua/test/case.lua'] = "AIData={partial=true}; error('unfinished')"
+        end
+        return files
     end
+    local files = test_files()
+    local function publish_doubles()
+        libs['Utils.UniqueGuard'] = { Get_Stored_Value = function() end, Store_Value = function() end }
+        libs['Utils.SaveLoad.Functions'] = { Blacklist_Function = function() end }
+        libs['Utils.PGTypeManager'] = {
+            Is_PG_Type = function()
+                return false
+            end,
+        }
+        libs['Utils.PGRPC'] = {
+            Register_RPC_Function = function(key, fn)
+                assert(key == 'ServerAI' and not rpc, 'unexpected receiver')
+                rpc = fn
+            end,
+        }
+        libs['Libs.AI.PGAI'] = host.PGAI
+        libs['pglua.AI.Trench_Equivalents'] = {}
+        for _, lib in pairs(libs) do
+            local public = {}
+            for k, f in pairs(lib) do
+                if type(f) == 'function' then
+                    public[#public + 1] = k
+                end
+            end
+            lib[1] = public
+        end
+    end
+    publish_doubles()
     -- Engine library doubles only. Keep restricted user globals and lookup,
     -- import/export lists for shipped managers, call_function and receiver.
     host.PG = { IsLoad = mode == 'reload' }
@@ -97,7 +104,7 @@ return function(mode, host, libs, load, fire, roles, lookups, signals, inspect)
         'setmetatable',
         'getmetatable',
     }) do
-        host[name] = _G[name]
+        host[name] = getfenv(0)[name]
     end
     host.PG_Mod_String = function(name)
         return name
@@ -114,52 +121,75 @@ return function(mode, host, libs, load, fire, roles, lookups, signals, inspect)
             count = count + 1
         end
     end
-    local sandbox = load('pglua/Utils/Sandbox.lua').Sandbox:new()
-    local e = sandbox.localg
-    assert(not e.io and not e.os and not e.setfenv)
-    assert(e.PG.IsLoad == nil or (mode == 'reload' and e.PG.IsLoad == true))
-    if mode == 'reload' then
-        assert(e.PG.IsLoad)
+    local function make_sandbox()
+        local sandbox = load('pglua/Utils/Sandbox.lua').Sandbox:new()
+        local e = sandbox.localg
+        assert(not e.io and not e.os and not e.setfenv, 'sandbox leak')
+        assert(e.PG.IsLoad == nil or (mode == 'reload' and e.PG.IsLoad == true), 'load flag mismatch')
+        if mode == 'reload' then
+            assert(e.PG.IsLoad, 'missing reload flag')
+        end
+        return sandbox, e
     end
+    local sandbox, e = make_sandbox()
     load('pglua/Libs/AI/AIRPC.lua')
+    local receiver = assert(rpc, 'receiver not installed')
     local function send()
-        assert(rpc('LoadGameplayData', 'test.case') == nil)
+        assert(receiver('LoadGameplayData', 'test.case') == nil, 'unexpected receiver response')
     end
-    if mode == 'unbound' then
-        send()
+    local function initialize()
+        if mode == 'unbound' then
+            send()
+        end
+        host.PG.Sandbox = sandbox
+        assert(sandbox:run_string(source['lua/AI/TGWAI.lua']))
+        assert(sandbox:call_function('InitializeAI', 1))
+        if mode == 'before_zero' then
+            send()
+        end
+        assert(not e.AIData, 'premature data')
+        fire(0)
     end
-    host.PG.Sandbox = sandbox
-    assert(sandbox:run_string(source['lua/AI/TGWAI.lua']))
-    assert(sandbox:call_function('InitializeAI', 1))
-    if mode == 'before_zero' then
-        send()
-    end
-    assert(not e.AIData)
-    fire(0)
+    initialize()
     local stock = e.AIData
-    assert(stock and stock.DisableDefense and stock.AttackTargets.HQTrench == roles[1].name)
-    if mode == 'wrong_side' then
-        roles[3].owner = roles[2].owner
+    assert(
+        stock and stock.DisableDefense and stock.AttackTargets.HQTrench == roles[1].name,
+        'stock default missing'
+    )
+    local function deliver()
+        if mode == 'wrong_side' then
+            roles[3].owner = roles[2].owner
+        end
+        if mode ~= 'after_five' and mode ~= 'absent' and mode ~= 'unbound' and mode ~= 'before_zero' then
+            send()
+        end
     end
-    if mode ~= 'after_five' and mode ~= 'absent' and mode ~= 'unbound' and mode ~= 'before_zero' then
-        send()
-    end
+    deliver()
     local selected = e.AIData
-    if mode == 'twice' then
-        send()
-        assert(e.AIData == selected and count == 2)
-    elseif mode == 'partial' then
-        assert(selected.partial and count == 1)
-        -- No attempt to run invalid managers. Query the actual TGWAI slot via
-        -- the stock scalar setter; proving the slot changed, not just AIData.
-        rpc('AIDisableSurrender')
-        assert(selected.AllowSurrender == false and stock.AllowSurrender == nil)
-        assert(sandbox.loaded_user_libs['lua/test/case.lua']:find('unfinished', 1, true))
+    local function check_selection()
+        if mode == 'twice' then
+            send()
+            assert(e.AIData == selected and count == 2, 'duplicate delivery diverged')
+        elseif mode == 'partial' then
+            assert(selected.partial and count == 1, 'expected partial assignment')
+            -- No attempt to run invalid managers. Query the actual TGWAI slot via
+            -- the stock scalar setter; proving the slot changed, not just AIData.
+            receiver('AIDisableSurrender')
+            assert(
+                selected.AllowSurrender == false and stock.AllowSurrender == nil,
+                'partial slot not selected'
+            )
+            assert(sandbox.loaded_user_libs['lua/test/case.lua']:find('unfinished', 1, true))
+            return false
+        elseif mode == 'bad_binding' then
+            assert(sandbox.loaded_user_libs['lua/test/binding.lua']:find('rejected binding', 1, true))
+        elseif mode == 'late_loss' then
+            roles[5].invalid = true
+        end
+        return true
+    end
+    if not check_selection() then
         return
-    elseif mode == 'bad_binding' then
-        assert(sandbox.loaded_user_libs['lua/test/binding.lua']:find('rejected binding', 1, true))
-    elseif mode == 'late_loss' then
-        roles[5].invalid = true
     end
     if mode == 'wrong_side' then
         roles[3].owner = roles[1].owner
@@ -171,21 +201,42 @@ return function(mode, host, libs, load, fire, roles, lookups, signals, inspect)
         send()
     end
     local gd = d.GameplayData
-    assert(gd == selected and gd == e.AIData and gd == o.GameplayData and gd == e.PreBattleManager.GameplayData)
-    assert(gd.DisableOffense and gd.DisableAttack and gd.DisableDefense and not next(gd.Events))
-    assert(count == ((mode == 'unbound' or mode == 'absent') and 0 or mode == 'twice' and 2 or 1))
+    local function check_managers()
+        assert(
+            gd == selected and gd == e.AIData and gd == o.GameplayData and gd == e.PreBattleManager.GameplayData,
+            'managers disagree'
+        )
+        assert(
+            gd.DisableOffense and gd.DisableAttack and gd.DisableDefense and not next(gd.Events),
+            'expected disabled default'
+        )
+        assert(
+            count == ((mode == 'unbound' or mode == 'absent') and 0 or mode == 'twice' and 2 or 1),
+            'delivery count'
+        )
+    end
+    check_managers()
     local nilSignal = inspect()
-    if mode == 'gap' or mode == 'twice' or mode == 'late_loss' then
-        assert(gd ~= stock and not stock.Managers and not nilSignal and #lookups - before == 6)
-        assert(gd.MyHQTrench == roles[1] and gd.AttackTargets.HQTrench == roles[2])
-        assert(d.SpawnTarget == roles[1] and o.RallyObject == roles[1])
-        assert(gd.Allocations.PreBattle.DefensiveUnits.COMPANY_INFANTRY_BRITISH)
+    local function check_bound()
+        assert(
+            gd ~= stock and not stock.Managers and not nilSignal and #lookups - before == 6,
+            'proposal lookup count'
+        )
+        assert(gd.MyHQTrench == roles[1] and gd.AttackTargets.HQTrench == roles[2], 'proposal HQ roles')
+        assert(d.SpawnTarget == roles[1] and o.RallyObject == roles[1], 'proposal spawn roles')
+        assert(gd.Allocations.PreBattle.DefensiveUnits.COMPANY_INFANTRY_BRITISH, 'missing Allied allocation')
         local lost = mode == 'late_loss'
-        assert(#gd.MyControlPoints == 2 and #gd.EnemyControlPoints == (lost and 2 or 3))
-        assert(signals[roles[1]] == 2 and signals[roles[2]] == 2)
-        assert((signals[roles[5]] == nil) == lost)
+        assert(#gd.MyControlPoints == 2 and #gd.EnemyControlPoints == (lost and 2 or 3), 'claim counts')
+        assert(signals[roles[1]] == 2 and signals[roles[2]] == 2, 'HQ registration counts')
+        assert((signals[roles[5]] == nil) == lost, 'lost claim signal')
+    end
+    if mode == 'gap' or mode == 'twice' or mode == 'late_loss' then
+        check_bound()
     else
-        assert(gd == stock and nilSignal and #lookups - before == 9)
-        assert(gd.MyHQTrench == roles[2] and d.SpawnTarget == roles[2] and o.RallyObject == roles[2])
+        assert(gd == stock and nilSignal and #lookups - before == 9, 'stock lookup count')
+        assert(
+            gd.MyHQTrench == roles[2] and d.SpawnTarget == roles[2] and o.RallyObject == roles[2],
+            'stock HQ roles'
+        )
     end
 end

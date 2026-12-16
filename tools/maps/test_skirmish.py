@@ -1,10 +1,12 @@
 """Fault injections against the private sample; no filesystem mutations."""
 
-from pathlib import Path
 import unittest
+from pathlib import Path
 
 from editor import parse_sob
-from skirmish import check, inspect, MAGNET, STARTS
+from skirmish import MAGNET, STARTS, check, inspect
+
+from tools.twwf.tests import registered
 
 GAME = Path(__file__).resolve().parents[2] / "work/game"
 SAMPLE = GAME / "SampleMods/SkirmishTestMap/Data/Art/Maps/ServerObjects"
@@ -17,7 +19,7 @@ class Intake(unittest.TestCase):
     def setUpClass(cls):
         cls.files = [SAMPLE / (STEM + suffix + ".sob") for suffix in ("_ALLIED_CTRL", "_SHARED")]
         cls.data = [p.read_bytes() for p in cls.files]
-        cls.layers = [parse_sob(p, raw) for p, raw in zip(cls.files, cls.data)]
+        cls.layers = [parse_sob(p, raw) for p, raw in zip(cls.files, cls.data, strict=False)]
 
     def changed(self, layer, old, new):
         layers = list(self.layers)
@@ -86,3 +88,6 @@ class Intake(unittest.TestCase):
                     start = raw.index('"SPAWNER_' + field + '"')
                     key = raw[start : raw.index(">" + before + "<", start) + 1]
                     self.changed(layer, key + before, key + after)
+
+
+load_tests = registered(Intake)

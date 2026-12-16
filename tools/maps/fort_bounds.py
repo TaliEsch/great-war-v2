@@ -1,12 +1,17 @@
 """F1: measure the supplied guide and exported local points. Not a placement test."""
 
+import re
+import xml.etree.ElementTree as ET
 from collections import Counter
 from math import dist, hypot
 from pathlib import Path
-import re
-import xml.etree.ElementTree as ET
-from PIL import Image
+
 from editor import read_sob
+from PIL import Image
+
+EXPECTED_LABELS = 4
+SAMPLE_FILES = 6
+SAMPLE_PIECES = 78
 
 
 def xy(node):
@@ -19,7 +24,7 @@ def guide(sample):
     w, h = im.size
     assert raw["size"] == [w * 40, h * 40]
     labels = [o for o in raw["objects"] if o["parent"] and (o["name"] or "").startswith("CAPTURE_POINT_")]
-    assert len(labels) == 4
+    assert len(labels) == EXPECTED_LABELS
     px = im.load()
     for o in labels:
         x, y = o["xyz"][:2]
@@ -32,7 +37,7 @@ def guide(sample):
                 for j in range(round(v) - 80, round(v) + 81)
                 if px[i, j] == color
             ]
-            xs, ys = zip(*pixels)
+            xs, ys = zip(*pixels, strict=False)
             box = min(xs), min(ys), max(xs), max(ys)
             centre = (box[0] + box[2]) / 2, (box[1] + box[3]) / 2
             result.append(
@@ -61,7 +66,7 @@ def geometry(src):
     for tag in ["AttachPoint", "TrenchBoundaryPoints/Entry/Entry", "TrenchOuterBoundaryPoints/Entry/Entry"]:
         pts = [xy(node) for node in base.findall(".//" + tag)]
         radii.append(max(hypot(*p) for p in pts))
-        print(tag, len(pts), [(min(a), max(a)) for a in zip(*pts)], radii[-1])
+        print(tag, len(pts), [(min(a), max(a)) for a in zip(*pts, strict=False)], radii[-1])
     for tag in ["PassabilityExtent", "PlacementPlanningDecalCollisionExtents"]:
         p = xy(base.find("StructureComponent/" + tag))
         print(tag, p, hypot(*p))
@@ -75,12 +80,13 @@ def geometry(src):
         files += 1
         text = path.read_text()
         rows = re.findall(
-            r'\["Facing"\]\s*=\s*([-\d.]+),\s*(?:\["Position"\] = \{[^}]*\},\s*)?\["ObjectType"\]\s*=\s*"(FIRING_TRENCH_BASIC\w*)"',
+            r'\["Facing"\]\s*=\s*([-\d.]+),\s*'
+            r'(?:\["Position"\] = \{[^}]*\},\s*)?\["ObjectType"\]\s*=\s*"(FIRING_TRENCH_BASIC\w*)"',
             text,
         )
         assert len(rows) == text.count('"FIRING_TRENCH_BASIC')
         cases.update((kind, round(float(angle))) for angle, kind in rows)
-    assert files == 6 and sum(cases.values()) == 78
+    assert files == SAMPLE_FILES and sum(cases.values()) == SAMPLE_PIECES
     print("rounded template headings, not attachments", cases)
 
 

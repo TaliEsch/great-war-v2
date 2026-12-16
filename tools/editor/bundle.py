@@ -7,17 +7,20 @@ if __name__ == "__main__" and not __package__:
 
 import argparse
 import json
-from pathlib import Path
-from tools.twwf import mapio
 
 import numpy as np
 from PIL import Image
 
+from maps.quentin import tint
+from tools.editor.bellicourt import CTRL, ROLES, TITLE
+from tools.editor.verify import MAPS, WORK, compare, field, pixels, require, routes
+from tools.twwf import mapio
 from tools.twwf import screen as readback
 from tools.twwf.screen import patch
-from tools.editor.verify import WORK, MAPS, field, require, compare, pixels, routes
-from tools.editor.bellicourt import TITLE, CTRL, ROLES
-from maps.quentin import tint
+
+CORE_COVERAGE = 0.99
+PATCH_COVERAGE = 0.95
+
 
 NAMES = [
     f"Capturable_Region_{name}"
@@ -80,7 +83,7 @@ def regions(path, roles=ROLES, sectors=SECTORS):
     }.items():
         for x, y, right, bottom in rects:
             core = a[y:bottom, x:right]
-            require((core == colors[region]).all(axis=-1).mean() > 0.99, "missing sector " + str(region))
+            require((core == colors[region]).all(axis=-1).mean() > CORE_COVERAGE, "missing sector " + str(region))
     for i in (1, 2, 5):
         require(not (a == colors[i]).all(axis=-1).any(), "unexpected painted region")
     print("region pixels:", [(a == color).all(axis=-1).sum().item() for color in colors])
@@ -113,10 +116,10 @@ def movement(path, raster, controls=ROLES[CTRL]):
     # Check both the child and its parent. The overview can't prove a valid exit.
     for x, y in ROLES["SHARED"].values():
         for d in (0, 75):
-            require(patch(zone, x + d, y + d).mean() > 0.95, f"magnet off band {x} {y}")
+            require(patch(zone, x + d, y + d).mean() > PATCH_COVERAGE, f"magnet off band {x} {y}")
         require(patch(clear, np.sign(x) * 10300, y).all(), "blocked adjacent shoulder")
     for x, y in controls.values():
-        require(patch(clear, x, y).mean() > 0.95, "blocked start or point")
+        require(patch(clear, x, y).mean() > PATCH_COVERAGE, "blocked start or point")
     require(
         zone[45:-45, 17:23].all() and zone[45:-45, 290:296].all() and zone[16:22, 40:-40].all(),
         "missing west/east/north band",
@@ -130,7 +133,7 @@ def movement(path, raster, controls=ROLES[CTRL]):
     require(pit[247:263, 148:166].all() and pit[331:371, 145:163].all(), "cut")
     tunnel = np.s_[60:228, 129:173]
     # The viewport icon obscures up to 65 pixels in the short layout.
-    require(clear[tunnel].mean() > 0.99 and not (pit | zone | skirt)[tunnel].any(), "tunnel")
+    require(clear[tunnel].mean() > CORE_COVERAGE and not (pit | zone | skirt)[tunnel].any(), "tunnel")
     print("zone, pit, clear, skirt:", *(int(x.sum()) for x in (zone, pit, clear, skirt)))
     preview = np.zeros(zone.shape, dtype="int8")
     preview[clear] = 1
