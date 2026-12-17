@@ -8,7 +8,9 @@ from pathlib import Path
 import numpy as np
 
 from tools.maps.mapformat import identity
-from tools.maps.mapformat.contours import _extend, envelope
+from tools.maps.mapformat.contours import _copies, _extend, envelope
+from tools.maps.mapformat.design import Design, design
+from tools.maps.mapformat.ted import STEP
 from tools.twwf.tests import registered
 
 from .test_probes import cli
@@ -56,6 +58,35 @@ class Contours(unittest.TestCase):
         self.assertEqual(result["extension"]["selective"], dict(at=301, wrong=1, over=1))
         self.assertEqual(result["extension"]["never"], 1)
 
+    def test_copies(self):
+        field = design("elevation")
+        pixels = field.encode(field.relief())
+        self.assertEqual(np.unique(pixels).tolist(), list(range(151, 156)))
+        base = ((-570 + pixels[::-1].astype(float) * 1110 / 255) / STEP).astype("<i2")
+        # The residual control must have cells still able to rise after 300 steps.
+        centre = envelope(base[458:579, 311:372])
+        self.assertTrue(np.any(envelope(centre, 1) > centre))
+        error = np.zeros_like(base)
+        error[519, 343] = error[220, 340] = -3
+        error[519, 33] = -1
+        error[0, 0] = 1
+        result = _copies(field, base, error)
+        self.assertEqual(result["outside"], 1)
+        self.assertEqual(
+            result["scores"],
+            {
+                "centre": dict(centre=[341, 518], misses=1, different=0),
+                "west": dict(centre=[31, 518], misses=1, different=1),
+                "east": dict(centre=[651, 518], misses=0, different=1),
+                "turned": dict(centre=[341, 218], misses=1, different=0),
+            },
+        )
+        with self.assertRaisesRegex(ValueError, "wrong imported heights"):
+            _copies(field, base[::-1], error)
+        for radius, why in [([32, 60], "outside raster"), ([12, 18], "unbounded copy")]:
+            with self.assertRaisesRegex(ValueError, why):
+                _copies(Design(dict(field.recipe, graph=dict(radius=radius))), base, error)
+
     def test_predictions(self):
         root = Path(self.enterContext(tempfile.TemporaryDirectory())).resolve()
 
@@ -83,6 +114,8 @@ class Contours(unittest.TestCase):
 
         base = np.ones((4, 5), dtype="<i2")
         train = save("train.ted", base, 255)
+        with self.assertRaisesRegex(ValueError, "wrong imported heights"):
+            cli("contours", *train, "--copies", "elevation")
         (single,) = cli("contours", *save("raised.ted", base, 255, raised=38))
         self.assertEqual(set(single), {"train"})
         heights = single["train"]["heights"]
