@@ -2,18 +2,23 @@
 
 import numpy as np
 
-from maps.quentin import field
 from tools.twwf import mapio
 
-LOW, HIGH = field.LOW, field.HIGH
+# Preserve the editor import range: zero remains the waterline, not the lowest hill.
+LOW, HIGH = -570, 540
 
 
 def height():
     """Return the full north-up height input, never a scaled or cropped window."""
-    x, y = field.grid()
+    rows, cols = mapio.RASTER_ROWS, mapio.RASTER_COLS
+    world_width, depth = mapio.MODEL["world"]
+    # Use the centre sample, not the midpoint between rows 418 and 419.
+    south, east = np.ogrid[:rows, :cols]
+    x = (east - cols // 2) * (world_width / cols)
+    y = (rows // 2 - south) * (depth / rows)
 
     def fold(dx, dy, width, length):
-        return field.bell(dx / width) * field.bell(dy / length)
+        return np.exp(-((dx / width) ** 2 + (dy / length) ** 2))
 
     # Broken high ground to the west falls into a lower northern fan.
     z = 228 - 42 * np.tanh((x + 1300) / 4700) - 36 * np.tanh((y - 5700) / 3400)
@@ -34,4 +39,4 @@ def height():
 
     mapio.require(z.shape == (mapio.RASTER_ROWS, mapio.RASTER_COLS), "Thionville frame")
     mapio.require(0 < z.min() <= z.max() < HIGH, "wet or clipped Thionville surface")
-    return field.encode(z)
+    return np.rint(np.interp(z, (LOW, HIGH), (0, 255))).astype(np.uint8)

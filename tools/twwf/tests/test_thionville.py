@@ -5,16 +5,22 @@ import unittest
 
 import numpy as np
 
-from maps.quentin import field
 from maps.thionville import relief
 from tools.twwf.tests import registered
+
+# Independent pilot survey: sample spacing and world origin after import.
+STEP = 40
+
+
+def at(x, y):
+    return round(419 - y / STEP), round(341 + x / STEP)
 
 
 def worst_grade(z, samples):
     """Bound all corner gradients, including opposing edges of each square."""
     dx = np.abs(z[:, samples:] - z[:, :-samples])
     dy = np.abs(z[samples:] - z[:-samples])
-    run = samples * field.STEP
+    run = samples * STEP
     return np.hypot(np.maximum(dx[:-samples], dx[samples:]), np.maximum(dy[:, :-samples], dy[:, samples:])).max() / run
 
 
@@ -39,13 +45,13 @@ class Thionville(unittest.TestCase):
         # Check every possible site, not just the centres of the proposed pads.
         self.assertAlmostEqual(worst_grade(np.array([[0, 0], [0, 40]]), 1), np.sqrt(2))
         self.assertLess(worst_grade(self.z, 1), 0.18)
-        for radius in (400, 800, 1600):
-            with self.subTest(radius=radius):
-                self.assertLess(worst_grade(self.z, radius // field.STEP), 0.085)
+        for span in (400, 800, 1600, 3200):
+            with self.subTest(span=span):
+                self.assertLess(worst_grade(self.z, span // STEP), 0.085)
 
     def test_repeat_landmarks(self):
         def elevation(x, y):
-            return self.z[field.pixel(x, y)[::-1]]
+            return self.z[at(x, y)]
 
         # A high western crown, a lower eastern tongue and a dip south of the gap.
         west, centre, east = (elevation(x, 0) for x in (-6000, 0, 6000))
@@ -57,15 +63,15 @@ class Thionville(unittest.TestCase):
         # Follow the hollow diagonally from the north rim to the south rim of the overlap.
         self.assertGreater(elevation(2000, 3200) - elevation(2000, -3200), 80)
         self.assertGreater(elevation(-2000, -3200) - elevation(-2000, 3200), 60)
-        # The proposed shared trench runs downhill to the east, not along the crest.
-        self.assertGreater(elevation(-2860, 1220) - elevation(-940, 1220), 40)
+        # The shared trench on the eastern slope rises towards the spur.
+        self.assertGreater(elevation(3380, -1180) - elevation(1460, -1180), 40)
 
     def test_new_ground(self):
         # The opening's low centre becomes a high back on the new southern ground.
         for y, direction in ((10000, -1), (-10000, 1)):
-            mid = self.z[field.pixel(0, y)[::-1]]
+            mid = self.z[at(0, y)]
             for flank in (-6000, 6000):
-                side = self.z[field.pixel(flank, y)[::-1]]
+                side = self.z[at(flank, y)]
                 self.assertGreater(direction * (mid - side), 80)
 
     def test_two_way_flanks(self):
@@ -73,8 +79,8 @@ class Thionville(unittest.TestCase):
         for top, bottom in ((14400, -3200), (3200, -14400)):
             for x in (-8600, 8600):
                 with self.subTest(top=top, x=x):
-                    left, first = field.pixel(x - 400, top)
-                    right, last = field.pixel(x + 400, bottom)
+                    first, left = at(x - 400, top)
+                    last, right = at(x + 400, bottom)
                     change = np.diff(self.z[first : last + 1, left : right + 1], axis=0)
                     self.assertEqual(change.shape, (440, 21))
                     for rise in (change, -change):
