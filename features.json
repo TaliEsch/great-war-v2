@@ -1,5 +1,5 @@
 {
-  "pending_tests": {},
+  "pending_tests": {"battle_variety": "2026-12-17T23:30:09Z"},
   "mechanics": {
     "deep_front":            {"verified_in_game": false, "evidence": null, "utc": null, "evaluator": null},
     "battle_variety":        {"verified_in_game": false, "evidence": null, "utc": null, "evaluator": null},
