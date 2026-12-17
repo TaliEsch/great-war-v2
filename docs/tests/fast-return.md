@@ -21,6 +21,12 @@ Use the [P9](../../workers/P9-report.md) name sequence and [P10](../../workers/P
 3. Record both native DF rows at untouched deployment. During the authorized test only, record live trigger, actual debrief and campaign result independently. A request to end a battle does not establish a win or tier. No forged receipt or editing victory data.
 4. Verify owners and unchanged route, no other engagement on this front. Acknowledge ordinary results, End Turn once through the normal visible control, confirm June and flags, repeat step 2 with the same roles. Verify both return rows before any further action. Compare to a prediction made independently of the rows. Do not splice campaigns.
 
+## Opposing command trench
+
+`python3 -B -m tools.finish --TEST hq --multiplier 40` (or `11` for the matched control). Fresh starts only; no fixture, no clock shortcut. Check General `V2_TEST hq 40` or `11` alone Loaded and the matching **ENEMY HQ** tile. Same count predictions and first-visit eligibility as below; verify the exact pending edge manually **before** entering battle.
+
+At first live play, after stock setup, `V2_TESTCommand` matches both side references from `pglua/Design/Misc.lua:1064–1112` to the named map objects. Require distinct valid IDs and both corresponding capture teams. Attempt `PGServer.Kill_Object` on the opponent’s command trench only. `V2_TEST HQ requested` is not a receipt. `blocked` means refusal, `unknown` an exception; missing text is inconclusive. Record both HQs, actual settlement path, grade, scores and campaign effect independently. The stock map also checks other points (`FAR_20x22_MAP_03.lua:2378–2445`); loss of an HQ need not end play. A subsequent manual Cease Fire does **not** count as automatic settlement. Neither result is a balance sample.
+
 ## Matched clocks
 
 `python3 -B -m tools.finish --TEST clock --multiplier 40` builds the probe; substitute `11` for the stock-factor control. Both are TEST-only. Confirm the named kit and tile, **fresh** campaign, no fixtures. Follow the name-to-name route above. Do not force a result or select a save. Keep the unmodified daily separate.
