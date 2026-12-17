@@ -13,11 +13,12 @@
 - `unflag FILE MESH X Y LAYER TRIANGLE` sets a navigation flag 1→0. `mesh-diff BEFORE AFTER` separates links; checks zero signs.
 - `occupancy CPD GPD [--before CPD GPD] [--reference CPD GPD]` counts centres on/in triangles per lane pair.
   `border VALE|RIDGE CPD GPD` checks the planned Thionville ring and samples lanes. Neither checks pathfinding.
-- `bump FILE PLANE X Y` adds one height unit. `tint FILE X Y R G B` changes RGB only. Edits accept `--output DEST`.
+- `bump FILE PLANE X Y` adds one height unit. `Terrain.with_heights(donor)` replaces all four 820 grids only. `tint FILE X Y R G B` changes RGB only. Edits accept `--output DEST`.
 - `texture FILE X Y INDEX` sets a zero-based material. `terrain` reports disagreements with both candidate surface grids.
 - `diff BEFORE AFTER` compares bytes without realignment; `cpd-diff` compares lanes, `terrain-diff` compares same-layout leaves.
 - `zones SOB CPD` checks magnets; `registration SOB CPD TED` compares heights, cyclic ±1 offsets (dy,dx), bands and regions.
 - `waist SOB CPD SOUTH NORTH [--cut CTRL.sob]` surveys Basic midpoints; `--cut` removes full-width claims, not CPD.
+- `elevation SLICES CHECKPOINT [--candidate]` compares native dry CPD/GPD or fingerprints the [VALE control](../../../workers/W72-report.md#dry-elevations). `elevation.candidate` returns four pinned files in memory only.
 - `quartet SAMPLE MODE` audits [Skirmish](../../../workers/W72-report.md#skirmish-ctrl--carriage-only) in memory. `quartet.build(mode, parts)` takes `stock(sample)` suffix→bytes (`shared=True` for `shared-stock`/`shared`, adding both SHARED navigation files). `verify(mode, parts)` checks `pins(mode)` and signed zeros.
 
 ## Invariants
@@ -28,7 +29,7 @@
 - `gpd.Navigation(data)` checks stored CH, metadata, slots, v7 triangles and polygons. `clear` edits flags; `signed_zero` marks one +0 vertex.
 - `cpd.Passability(data)` validates single-part CH, CRC32(stored then header[12:28]) and canonical zlib.
   Read-only `[x,y]` primary/secondary records have 9/5 bytes. `paint` changes primary lane 1, `reserve` lane 2.
-  Bounds are zero-based, half-open. `lower_ulp` marks one secondary float32. No GPD regeneration.
+  Bounds are zero-based, half-open. `lower_ulp` marks one secondary float32. `elevations` and `with_elevations(z)` use finite `<f4` `[y,x]` for replacement. No GPD regeneration.
 - `sob.Objects(path, bytes)` uses `tools.maps.editor.parse_sob`; `serialize()` rebuilds vectors and Raw text
   preserving unknown spans and formatting. Read-only uint64 `cells[row,column]` uses `slots` for bit indices.
   `regions(cells)` only clears declared bits. No build permission inferred. [Thionville](../thionville/territory.py).

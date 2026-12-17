@@ -16,6 +16,7 @@ from .border import border
 from .calibration import compare, compare_records
 from .ch import trace
 from .cpd import Passability, inspect_cpd
+from .elevation import candidate, elevation
 from .gpd import Navigation, inspect_gpd
 from .integrity import ranges, residuals
 from .mesh_diff import compare_gpd
@@ -97,7 +98,7 @@ def run(args):
     if args.verb in comparisons:
         yield comparisons[args.verb](args.before, args.after)
         return
-    if hasattr(args, "sob"):
+    if hasattr(args, "sob") or args.verb == "elevation":
         yield _ground(args)
         return
     if args.verb == "quartet":
@@ -127,6 +128,10 @@ def run(args):
 
 
 def _ground(args):
+    if args.verb == "elevation":
+        if args.candidate:
+            return {name: identity(raw) for name, raw in candidate(args.slices, args.checkpoint).items()}
+        return elevation(args.slices, args.checkpoint)
     if args.verb == "registration":
         return registration(args.sob, args.cpd, args.ted)
     if args.verb == "zones":
@@ -234,6 +239,10 @@ def main():
     scan.add_argument("--layout", action="store_true")
     for name in ("terrain", "gpd", "sob", "cpd", "trace"):
         verbs.add_parser(name).add_argument("paths", type=Path, nargs="*")
+    cross = verbs.add_parser("elevation")
+    cross.add_argument("slices", type=Path)
+    cross.add_argument("checkpoint", type=Path)
+    cross.add_argument("--candidate", action="store_true")
     trial = verbs.add_parser("quartet")
     trial.add_argument("sample", type=Path)
     trial.add_argument("mode", choices=MODES)

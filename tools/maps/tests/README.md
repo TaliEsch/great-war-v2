@@ -12,6 +12,7 @@
 - [CPD](test_cpd.py) checks movement edits, integrity and [calibration](../mapformat/calibration.py). Set `TWWF_SKIRMISH_SAMPLE=work/game` for the stock hash check.
 - `test_windows.py`, `test_thionville.py`, `test_reserve.py`, `test_author.py` and `test_layout.py` cover geometry, height, approach, lost bounds, CPD and lattice constraints. `test_edge.py` also replays the combined leaf with private stock and Lua 5.1.
 - [Occupancy](test_occupancy.py) checks native navigation coverage against a synthetic frame and [optional exports](../../../workers/W72-report.md).
+- [Elevation](test_elevation.py) checks CPD axis order and VALE control pins. `TWWF_SLICE_MAPS` + `TWWF_W20_CHECKPOINT` enable the [private comparison](../../../workers/W72-report.md#dry-elevations).
 - Field-specific suites stay with the corresponding studio, historical and field tools.
 
 ## Invariants
