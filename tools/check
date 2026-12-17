@@ -121,3 +121,4 @@ LUA
 "$v/usr/bin/lua5.1" tools/lua/finish.lua
 "$v/usr/bin/lua5.1" tools/lua/test_state.lua
 "$v/usr/bin/lua5.1" tools/lua/test_wallet.lua
+"$v/usr/bin/lua5.1" tools/lua/work.lua

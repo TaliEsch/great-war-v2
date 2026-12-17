@@ -97,6 +97,15 @@ files['tools/lua/V2_TESTWallet.lua'] = {
         Misc = {fields = {'ListBoxText_Set_Text','ListBoxText_Set_Hidden'}}}
 }
 
+local test_player = {fields = {'PlayerRef'}}
+files['tools/lua/V2_TESTWork.lua'] = {
+    read_globals = {MapData = {fields = {SideAInfo = test_player, SideBInfo = test_player}},
+        PGGame = {fields = {'Create_ObjectSet', 'ObjectSet_Values', 'Collect_Objects_In_Range_Of_Point',
+            'Is_Object_Valid', 'Get_Object_ID', 'Get_Object_Type_Name', 'Get_Object_Classification',
+            'Get_Object_X', 'Get_Object_Y', 'Get_Object_Facing', 'Is_Object_In_State',
+            'Get_Object_Owner_Player', 'Get_Player_Faction', 'Get_Trench_Occupation', 'Get_Trench_Max_Occupation'}}}
+}
+
 -- Game-loaded probes are NOT host harnesses, even when stored under tools/.
 files['tools/bellicourt/V2_Bellicourt_Probe.lua'] = {
     globals = {'Main'}, read_globals = {'PG_Import', 'print', PG = {fields = {'IsLoad'}}}
@@ -130,7 +139,7 @@ for _, path in ipairs({
     'bellicourt/test_probe', 'bellicourt_start/delivery', 'bellicourt_start/fixture', 'lint/selene-std',
     'lua/crises', 'lua/field_refs', 'lua/finish', 'lua/fort', 'lua/front', 'lua/front_memory',
     'lua/harness', 'lua/layouts', 'lua/lobby', 'lua/orders', 'lua/preparation', 'lua/starts', 'lua/test_state',
-    'lua/test_wallet'
+    'lua/test_wallet', 'lua/work'
 }) do
     files['tools/' .. path .. '.lua'] = {std = 'lua51'}
 end

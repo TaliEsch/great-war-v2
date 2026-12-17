@@ -1,0 +1,155 @@
+-- Stock sandbox optional. All gameplay inputs, references and results here are synthetic.
+local host_fixture, confirm = dofile('tools/lua/harness.lua')
+local load, sandbox, restricted = host_fixture(arg and arg[1])
+local env = restricted and restricted:new():get_sandbox_env() or sandbox()
+local x, y = 2420, -1180
+local one, two = { id = 11, side = 'Faction1' }, { id = 12, side = 'Faction2' }
+local map = { SideAInfo = { PlayerRef = two }, SideBInfo = { PlayerRef = one } }
+local function trench(id, name, dx, dy)
+    return {
+        id = id,
+        name = name,
+        class = 'Building',
+        x = x + dx,
+        y = y + dy,
+        facing = 89.976,
+        owner = one,
+        Dead = false,
+        Damaged = false,
+        CanGarrison = true,
+        limit = 2,
+        [one] = 0,
+        [two] = 1,
+    }
+end
+local strip = trench(1, 'Firing_Trench_Basic_02', 0, 0)
+local neighbour = trench(2, 'FIRING_TRENCH_ADVANCED', -480, 800)
+local unrelated = { id = 3, name = 'Test debris-01' }
+local objects, queries, steps, counts = {}, 0, 0, 0
+local function getter(field)
+    return function(ref)
+        return ref[field]
+    end
+end
+local api = {
+    Create_ObjectSet = function()
+        return {}
+    end,
+    Collect_Objects_In_Range_Of_Point = function(set, u, v, r)
+        confirm(not next(set) and u == x and v == y and r == 1000)
+        queries = queries + 1
+        set.objects = objects
+    end,
+    ObjectSet_Values = function(set)
+        local index = 0
+        return function()
+            index, steps = index + 1, steps + 1
+            return set.objects[index]
+        end
+    end,
+    Is_Object_Valid = function(ref)
+        return not ref.expired
+    end,
+    Get_Object_ID = getter('id'),
+    Get_Object_Type_Name = getter('name'),
+    Get_Object_Classification = getter('class'),
+    Get_Object_X = getter('x'),
+    Get_Object_Y = getter('y'),
+    Get_Object_Facing = getter('facing'),
+    Get_Object_Owner_Player = getter('owner'),
+    Get_Player_Faction = getter('side'),
+    Is_Object_In_State = function(ref, name)
+        return ref[name]
+    end,
+    Get_Trench_Max_Occupation = getter('limit'),
+    Get_Trench_Occupation = function(ref, player)
+        counts = counts + 1
+        return ref[player]
+    end,
+}
+env.PGGame, env.MapData = api, map
+local read = load('tools/lua/V2_TESTWork.lua', env)
+confirm(read(x, 0 / 0) == '?' and read('2420', y) == '?' and read(math.huge, y) == '?')
+confirm(queries == 0)
+local function check(expected, ...)
+    objects, steps, counts = { ... }, 0, 0
+    local before = queries
+    local row, extra = read(x, y)
+    confirm(row == expected and extra == nil, tostring(row) .. ' not ' .. expected)
+    confirm(queries == before + 1 and steps <= 129 and counts <= 2)
+end
+local basic = 'B02 2420,-1180 @90 F1 001 0/1'
+check('none')
+check('none', unrelated)
+check(basic, unrelated, strip)
+confirm(counts == 2)
+check('multi', neighbour, strip)
+confirm(counts == 0)
+check('multi', strip, neighbour)
+check('?', strip, strip)
+check('?', strip, trench(1, 'FIRING_TRENCH_BASIC', 960, 0))
+check('?', neighbour, strip, { id = 4, expired = true })
+check('A 1940,-380 @90 F1 001 0/1', neighbour)
+check('B 3380,-1180 @90 F1 001 0/1', trench(5, 'FIRING_TRENCH_BASIC', 960, 0))
+check('A05 1420,-1180 @90 F1 001 0/1', trench(6, 'FIRING_TRENCH_ADVANCED_05', -1000, 0))
+check('none', trench(7, 'FIRING_TRENCH_BASIC', 800, 601))
+check('?', trench(8, 'FIRING_TRENCH_BASIC_06', 0, 0))
+check('?', { id = 0, name = 'OTHER' })
+check('?', { id = 1.5, name = 'OTHER' })
+check('?', { id = math.huge, name = 'OTHER' })
+check('?', { id = 100, name = 'OTHER\n' })
+check('?', { id = 101, name = string.rep('A', 129) })
+check('?', { id = 102, name = 'FIRING_TRENCH_BASIC', class = 'Unit' })
+check('?', trench(9, 'FIRING_TRENCH_BASIC', 0 / 0, 0))
+check('?', trench(10, 'FIRING_TRENCH_BASIC', 0, math.huge))
+local many = { strip }
+for i = 2, 129 do
+    many[i] = { id = 100 + i, name = 'UNIT' }
+end
+check(basic, unpack(many, 1, 128))
+check('?', unpack(many))
+confirm(steps == 129 and counts == 0)
+-- Same work, changed owner, then destruction. Neither faction nor occupation implies the other.
+strip.owner, strip.Damaged = two, true
+strip[one], strip[two] = 2, 0
+check('B02 2420,-1180 @90 F2 011 2/0', strip)
+strip.Dead, strip.CanGarrison, strip[one] = true, false, 0
+check('B02 2420,-1180 @90 F2 110 0/0', strip)
+check('none')
+strip.owner, strip.Damaged, strip.facing = nil, 1, -math.huge
+strip[two] = 3
+check('B02 2420,-1180 @? ? 1?0 0/?', strip)
+strip[one], strip[two] = -1, 0.5
+check('B02 2420,-1180 @? ? 1?0 ?/?', strip)
+map.SideBInfo.PlayerRef = two
+local unknown = 'A 1940,-380 @90 F1 001 ?/?'
+check(unknown, neighbour)
+confirm(counts == 0)
+map.SideBInfo.PlayerRef = { id = 12, side = 'Faction1' }
+check(unknown, neighbour)
+map.SideBInfo.PlayerRef = one
+two.side = 'Faction1'
+check(unknown, neighbour)
+two.side = 'Faction2'
+map.SideAInfo.PlayerRef, map.SideBInfo.PlayerRef = one, two
+neighbour.limit = 0
+check(unknown, neighbour)
+neighbour.limit = 2
+check('A 1940,-380 @90 F1 001 0/1', neighbour)
+env.MapData = nil
+check(unknown, neighbour)
+env.MapData = map
+local function fail()
+    error('not available\n')
+end
+api.Get_Object_Facing, api.Get_Object_Owner_Player, api.Get_Trench_Occupation = fail, fail, fail
+api.Is_Object_In_State = nil
+check('A 1940,-380 @? ? ??? ?/?', neighbour)
+api.Get_Object_Type_Name = fail
+check('?', strip)
+api.ObjectSet_Values = fail
+check('?')
+api.Collect_Objects_In_Range_Of_Point = fail
+confirm(read(x, y) == '?')
+env.PGGame = nil
+confirm(read(x, y) == '?')
