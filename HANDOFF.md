@@ -1,4 +1,4 @@
-# Lead handoff · 17 Dec 2026, 05:00 UTC · day 3
+# Lead handoff · 17 Dec 2026, 05:14 UTC · day 3
 
 ## Current state
 1. Start with [AGENTS](AGENTS.md) in order. [PLAN](PLAN.md) + [ARCHITECTURE](ARCHITECTURE.md) are the living overview; update both on changes. [Ledger](PROGRESS.md) and `features.json` own dates and evidence.
@@ -8,7 +8,7 @@
 5. One formatting pass #62, LuaLS #56, automatic PR formatting #63, W53 cleanup #65 and strict gate #67. Nightly mutation timer installed, report only. No further cleanup worker.
 
 ## Workers and next actions
-- [W54](workers/W54.md) scoped offline forecast tests from the 17 Dec survivor list. [P16](workers/P16.md)/[E6](workers/E6.md) are briefs only, not dispatched. After P15 and any matched control, require separate evidence access and contract agreement for the Day 3 skirmish. No stock campaign retry. Access request for E4 and E5 renewed 04:57 UTC; no retries until explicitly cleared.
+- [W54](workers/W54-report.md) merged `fa58a81` and retired. No production change. [P16](workers/P16.md)/[E6](workers/E6.md) are briefs only, not dispatched. After P15 and any matched control, require separate evidence access and contract agreement for the Day 3 skirmish. No stock campaign retry. Claude has asked the owner for narrow read-only evidence access. No OpenCode configuration changes, copies, retries or workarounds while awaiting approval.
 - P12/E2 and P13/E3 retired. [E2](docs/tests/E2.md): May A, automatic close to a Minor Loss despite SWEEP, no June. [E3](docs/tests/E3.md): no independent access to original P13 evidence, no credit. Tester reported an ambiguous Load list. Do not repeat either method.
 - [P14 report](workers/P14-report.md) #79 merged `ae9456d`; P14 retired. [E4](workers/E4.md) (`w/E4`, `ses_d7f023cf3ffeIrNhtbaQxJ3iDP`) agreed `14f5e0a0` before the run. Stock control, 0.6 skirmish-only kit, tester reports 23:21:00 normal exit and 23:22:04 restoration and runner return; warning not seen, reactivation and restart needed. E4 could read one line of the frame index but the next evidence request was denied. **No grade** until access to originals. No repeat authorized.
 - [P15](workers/P15.md) and [E5](workers/E5.md): HOLD. `w/P15` (`ses_d7eda746dffeoOFdNMTcocz7bn`) and `w/E5` (`ses_d7eda3bbdffeqUAuRwaSp6tpw9`) both accepted `ff86141d`. E5 was denied even the empty access marker. Requested scoped read-only E5→P15 and E4→P14 permissions at 23:18 UTC. No retry, copy or workaround without explicit clearance. Require a successful access check, clear pause/build and safe pin switch before release. One fresh game, 45-second May expiry, normal scoring, one advance, June deployment. No fixture or forced win. Only compare a separately authorized ×11 control if the route works. No game evidence from the offline harness.
