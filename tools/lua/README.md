@@ -1,6 +1,9 @@
-# Tactical TEST · Thionville trench reader
+# Tactical TEST · Thionville and Belleau
+
 
 ## Interface
+- HQ relief, under heavy: `lua5.1 tools/lua/handover.lua [LUA_ROOT/ [work/game/ModTools/src/lua/]]`. Use the extracted directory containing `MapScripts/` and `V2/`.
+- Relief CI doubles the host; private mode loads the stock sandbox and objective setup. Both simulate timers, objects and callback delivery. No game writes or proof of timing or visibility.
 - [Work](V2_TESTWork.lua) returns `read(x,y)` for stock tactical Lua. [Survey](V2_TESTSurvey.lua) calls it at the [pad](../maps/thionville/README.md) (2420,−1180).
 - `B02 2420,-1180 @90 F1 001 0/1`: Basic (A Advanced), optional variant 01–05, rounded centre and facing, owner's faction, Dead/Damaged/CanGarrison, companies F1/F2.
 - `none`/`multi`: zero/several centres returned within 1000. `?`: failed field or scan. Errors `?set` collection, `?id` invalid, `?dup` duplicate, `?cap` overflow, `?pos` type or centre, `?api` exception.
