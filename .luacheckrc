@@ -91,9 +91,10 @@ files['tools/lua/V2_TESTState.lua'] = {
 }
 
 files['tools/lua/V2_TESTWallet.lua'] = {
-    globals = {'SetObjectiveText', 'GamePhaseStarted_Handler'},
-    read_globals = {'Get_Instance_Name', 'Is_Player_Human', 'Get_Player_Currency', MapData = test_map,
-        Phase01_ObjectiveObjects = {fields = {Bonus_01 = objective}},
+    globals = {'FillTrenchDataByInstance', 'SetObjectiveText', 'GamePhaseStarted_Handler'},
+    read_globals = {'Get_Instance_Name', 'Is_Player_Human', 'Get_Player_Currency', 'Get_Is_Campaign', MapData = test_map,
+        PGGame = {fields = {'Get_Object_Attribute_Value', 'Get_Player_Population'}},
+        Phase01_ObjectiveObjects = {fields = {Bonus_01 = objective, Bonus_02 = objective}},
         Misc = {fields = {'ListBoxText_Set_Text','ListBoxText_Set_Hidden'}}}
 }
 
