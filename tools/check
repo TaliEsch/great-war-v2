@@ -99,7 +99,7 @@ if deploy.reference(Path(sys.argv[1])) != 960:
     raise SystemExit("Private placement radius differs from the portable fixtures")
 PYTHON
 fi
-suites=(tools/maps/{bourlon2,studio,fields,woodland,woodland/editor,tests}/test_*.py tools/sim/tests/test_*.py)
+suites=(tools/maps/{bourlon2,studio,fields,woodland,woodland/editor}/test_*.py tools/sim/tests/test_*.py)
 suites+=(tools.maps.historical.bellicourt.test_stage tools.maps.historical.bellicourt_start.test_check)
 "$v/bin/python3" -B -m unittest "${suites[@]}"
 # Legacy map modules use sibling imports, so discovery must start in this directory.

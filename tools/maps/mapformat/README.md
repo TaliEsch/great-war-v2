@@ -1,0 +1,30 @@
+# Offline map layers
+
+## Interface
+- `tools/check` discovers [offline tests](../tests/test_mapformat.py) from `tools/maps`; the private sample is optional.
+From the repository root, under a heavy claim, use `python3 -B -m tools.maps.mapformat` with:
+- `inventory [--layout] [PATH ...]` for byte identities and optional layout probes (JSON lines).
+  Defaults to `work/game/{SampleMods,TerrainEditorData/ModSampleFiles}`; explicit paths are private files or trees.
+  Explicit files must match the command; directory scans filter by extension.
+  CH probes bound the first stored part (32 MiB inflation limit); a TED sync flush may end a part.
+  These are not integrity validators. Trace lists at most eight complete candidate sections.
+- `trace [PATH ...]` tests candidate CRC32 coverage and lists tentative chunk boundaries on binary layers.
+- `sob [PATH ...]` decodes, serializes and checks all ten sample SOBs by default.
+- `move FILE ID AXIS VALUE [--output DEST]` edits one top-level leaf coordinate by editor ID.
+- `clear FILE NAME COLUMN ROW [--output DEST]` removes one existing declared region bit at zero-based raster indices.
+- `diff BEFORE AFTER` compares hashes, lengths and unequal offsets (including an unmatched tail, no realignment).
+
+## Invariants
+- `sob.Objects(path, bytes)` uses `tools.maps.editor.parse_sob` for semantic readback. `serialize()` rebuilds
+  vector and Raw text while preserving unknown spans, whitespace, encoding and line endings. `move` and `clear` return new bytes.
+- `cells[row,column]` is a read-only little-endian uint64 view; use `slots` for bit indices. Skirmish SHARED has
+  capturable bits 20–27 and Water 28, not a proven construction switch. For designed territories use the stricter
+  [Thionville](../thionville/territory.py) frame and declaration checks; stock has different rows.
+- Reproduce the +40 X trial (Skirmish ALLIED_CTRL, 9,213,361 bytes, only offsets 1725–1726 differ):
+  `python3 -B -m tools.maps.mapformat move work/game/SampleMods/SkirmishTestMap/Data/Art/Maps/ServerObjects/PUB_20x25_MAP_01_00_ALLIED_CTRL.sob 3 x -8591.274414`
+  Compare `inventory --layout` before/after. `TWWF_SKIRMISH_SAMPLE=work/game python3 -B -m unittest tools.maps.tests.test_mapformat` pins both hashes.
+
+## Side effects
+- Only edits create files: a new 0600 layer in a fresh directory under `/tmp/opencode`, or `--output` an absent
+  absolute file in a private physical 0700 subdirectory there. Keep outputs and diagnostics private.
+- No editor, packaging or game access. A decoded edit is not an engine result. Lead owns scripted isolated reopen.
