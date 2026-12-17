@@ -40,6 +40,7 @@ def member(path, pin):
     require(identity(data)["sha256"] == pin, "not the stock sample: sample drift")
     return data
 
+
 def pins(version, *, edited):
     """The unchanged SHARED objects must accompany the two new navigation inputs."""
     require(version is None or version in VARIANTS, "bad sample overlay")
