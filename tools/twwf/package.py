@@ -614,6 +614,7 @@ def verify_memory(files, *, receipt=False):
     require(rows(files)[1:] == [[key, "", ""] + [text] * 20 for key, text in memory_text(receipt).items()])
 
 
+TEST_COMMAND = "tools/lua/V2_TESTCommand.lua"
 TEST_SCRIPT = "tools/lua/V2_TESTFinish.lua"
 TEST_STATE = "tools/lua/V2_TESTState.lua"
 TEST_WALLET = "tools/lua/V2_TESTWallet.lua"
@@ -624,9 +625,10 @@ TEST_ROOT = "V2_TEST"
 
 def finish_files(rev, *, winner, scale):
     """Compose the entire private TEST payload from pinned blobs, never from a daily ZIP."""
-    clock = winner == "clock"
+    matched = winner in ("clock", "hq")
     require(
-        type(scale) is int and (scale in (11, 40) if clock else winner in ("attacker", "defender") and scale in (1, 2))
+        type(scale) is int
+        and (scale in (11, 40) if matched else winner in ("attacker", "defender") and scale in (1, 2))
     )
     src = snapshot(rev, ["mod/" + key for key in (*FRONT_INPUTS, META)] + [TEST_SCRIPT, TEST_STATE])
     helper = src.pop(TEST_SCRIPT)
@@ -637,8 +639,8 @@ def finish_files(rev, *, winner, scale):
     _register_front(links)
     files[CONFIG] = xml_bytes(links)
     _front_controls(files, fields=False)
-    if clock:
-        # The scalar and A-entry tag differ; both kits execute the same clock path.
+    if matched:
+        # Only the scalar, A-entry tag and manager labelling vary within each pair.
         age = ET.fromstring(files[FRONT_AGE])
         age.find("GameConstantsClass/BattleAgeBattleCountMultiplier").text = str(scale)
         files[FRONT_AGE] = xml_bytes(age)
@@ -646,24 +648,31 @@ def finish_files(rev, *, winner, scale):
     files[LUA + "MapScripts/V2_TESTState.lua"] = state
     for leaf in "AB":
         files[LUA + f"MapScripts/V2_Front{leaf}.lua"] += b"\nrequire('MapScripts.V2_TESTState')\n"
-    files[LUA + "MapScripts/V2_FrontA.lua"] += f"\nrequire('MapScripts.V2_TESTFinish')('{winner}',{scale})\n".encode(
-        "ascii"
-    )
+    command = ""
+    if winner == "hq":
+        files[LUA + "MapScripts/V2_TESTCommand.lua"] = snapshot(rev, [TEST_COMMAND])[TEST_COMMAND]
+        command = ",require('MapScripts.V2_TESTCommand')"
+    call = f"\nrequire('MapScripts.V2_TESTFinish')('{winner}',{scale}{command})\n"
+    files[LUA + "MapScripts/V2_FrontA.lua"] += call.encode("ascii")
     files[LUA + "MapScripts/V2_TESTFinish.lua"] = helper
+    description, label = {
+        "clock": ("May Thionville: 45 seconds, stock scoring.", f"45 SEC   /   AGE x{scale}"),
+        "hq": ("May Thionville: enemy HQ only, stock scoring.", f"ENEMY HQ   /   AGE x{scale}"),
+    }.get(
+        winner, ("Requests first Thionville result. Not for normal play.", f"{winner.upper()} WIN   /   SCALE {scale}")
+    )
     meta = ET.fromstring(files[META])
     for tag, value in {
         "Name": f"V2_TEST {winner} {scale}",
         "VersionLow": "1",
         "ModTypeText": GENERAL,
-        "Description": "TEST ONLY. May Thionville: 45 seconds, stock scoring."
-        if clock
-        else "TEST ONLY. Requests first Thionville result. Not for normal play.",
+        "Description": "TEST ONLY. " + description,
     }.items():
         meta.find("ModInfo/" + tag).text = value
     files[META] = xml_bytes(meta)
     image, _, caption = manager_frame()
     caption(80, 330, 92, "TEST ONLY", "#e9bc75")
-    caption(80, 470, 56, f"45 SEC   /   AGE x{scale}" if clock else f"{winner.upper()} WIN   /   SCALE {scale}")
+    caption(80, 470, 56, label)
     caption(80, 665, 36, "THIONVILLE    /    FIRST BATTLE ONLY")
     files["TheGreatWar_Mod.jpg"] = manager_jpeg(image)
     return files

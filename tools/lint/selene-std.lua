@@ -87,6 +87,7 @@ local signatures = {
     ['PGGame.Get_Player_Supply'] = 'any',
     ['PGServer.Get_Current_Defender_Strategic_Region'] = '',
     ['PGServer.Get_Current_Front_Battle_Count'] = '',
+    ['PGServer.Kill_Object'] = 'any',
     ['PGServer.Get_Current_Front_Age'] = '',
 }
 

@@ -69,6 +69,13 @@ files['tools/lua/V2_TESTFinish.lua'] = {
                               'Get_Current_Front_Battle_Count'}}}
 }
 
+files['tools/lua/V2_TESTCommand.lua'] = {
+    read_globals = {'Get_Object_By_Name','Is_Object_Valid','Get_Object_Name','Get_Object_ID',
+        'Get_Capture_Point_Owning_Team', PGServer = {fields = {'Kill_Object'}},
+        Phase01_ObjectiveObjects = {fields = {Bonus_02 = objective}},
+        Misc = {fields = {'ListBoxText_Set_Text'}}}
+}
+
 -- Isolate read-only TEST state getters from the shipping and result-request sandboxes.
 files['tools/lua/V2_TESTState.lua'] = {
     globals = {'SetObjectiveText'},
