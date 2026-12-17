@@ -1,10 +1,15 @@
 -- Private campaign leaves only. Stock Start selects by the AI's command Y, not by seat or team ID.
+-- Northward pilot: visit order is the reverse of geometry generation.
+local leaves = { VALE = 'V2_THIONVILLE_ALLIED_1916', RIDGE = 'V2_THIONVILLE_ALLIED_1918' }
 return function(window)
-    assert(window == 'RIDGE' or window == 'VALE', 'unknown Thionville window')
+    assert(type(FillTrenchDataByInstance) == 'function', 'load V2_Front before Ground')
+    local leaf = assert(leaves[window], 'unknown Thionville window')
     local prefix = 'TrenchTemplates.V2_THIONVILLE_' .. window .. '_TMP_'
     -- Do not chain the original: it can create forts before the age/count check in PRE_BATTLE.
     function FillTrenchDataByInstance()
-        MapData.InstanceName = Get_Instance_Name()
+        local id = Get_Instance_Name()
+        assert(id:upper() == leaf, 'wrong Thionville window for this leaf')
+        MapData.InstanceName = id
         MapData.TrenchDataNorth = prefix .. 'NORTH_000'
         MapData.TrenchDataSouth = prefix .. 'SOUTH_000'
         MapData.UsePLayerTenchData = false

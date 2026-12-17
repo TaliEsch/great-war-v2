@@ -29,10 +29,12 @@
   restricted environment with the same fake getters. Neither replay launches the game.
 
 ## Thionville AI ground (private campaign TEST only)
-- After `V2_Front` and before the survey, call `require('MapScripts.V2_TESTGround')('VALE')`
-  (A, 1916) or `('RIDGE')` (B, 1918). [Ground](V2_TESTGround.lua) replaces `FillTrenchDataByInstance()` only (no returns).
-- At entry both players are known. Keep the raw leaf and bind [AI offers](../../maps/thionville/layout.py)
-  `_000` only. Stock selects by absolute HQ Y: German >0 north, Allied <0 south. No fort call, player template
-  or age seed. This neither requests nor certifies native restoration. No automatic packaging.
-- Under heavy run `lua5.1 tools/lua/ground.lua [work/game/ModTools/src/lua/ [LAYOUT_ROOT/]]`.
-  Optional private replay uses fake engine calls; the second argument loads generated `TrenchTemplates/`.
+- Follow the [northward pilot](../../docs/designs/deep-front.md#first-playable-pair), **reverse** of the
+  geometry generator: VALE A/1916 (May) → RIDGE B/1918 (June). Dates are leaf IDs, not a victory rule.
+- After `V2_Front` and before the survey, call `require('MapScripts.V2_TESTGround')('VALE')` or `('RIDGE')`.
+  [Ground](V2_TESTGround.lua) requires stock `FillTrenchDataByInstance()` and replaces only that callback.
+  On fill (no returns), check the raw leaf before writes. Bind AI `_000` by HQ Y (>0 north, <0 south).
+  No player, age or fort seed, automatic packaging or assurance of native restoration.
+- Under heavy: `lua5.1 tools/lua/ground.lua [work/game/ModTools/src/lua/ [LAYOUT_ROOT/ [advance]]]`.
+  Fake engine; default [layouts](../../maps/thionville/layout.py) require two offers per side, no pad.
+  `advance` requires one extra first VALE north offer at (2420,−1180). Never offer it on RIDGE.

@@ -1,6 +1,7 @@
 -- Public controls, then optional real campaign map + AI imports. No native objects or purchases.
 local fixture, confirm = dofile('tools/lua/harness.lua')
 local source, layouts = arg[1], arg[2]
+confirm(not arg[3] or (arg[3] == 'advance' and layouts), 'expected optional advance mode with layouts')
 local load, sandbox, restricted = fixture(source)
 local path = 'tools/lua/V2_TESTGround.lua'
 local windows = { VALE = 'A', RIDGE = 'B' }
@@ -24,11 +25,16 @@ local function synthetic(window)
     local original = function()
         error('stock seed')
     end
-    g.FillTrenchDataByInstance = original
-    g.Get_Instance_Name = constant('RAW_LEAF')
     local install = load(path, g)
+    confirm(not pcall(install, window) and not g.FillTrenchDataByInstance)
+    g.FillTrenchDataByInstance = original
     confirm(not pcall(install, 'RIDGE_001') and g.FillTrenchDataByInstance == original)
     install(window)
+    local id = 'v2_thionville_allied_' .. years[window]
+    g.MapData = {}
+    g.Get_Instance_Name = constant('V2_THIONVILLE_ALLIED_' .. (window == 'VALE' and 1918 or 1916))
+    confirm(not pcall(g.FillTrenchDataByInstance) and next(g.MapData) == nil)
+    g.Get_Instance_Name = constant(id)
     for _, count in ipairs({ 0, 1 }) do
         local map = {
             TrenchDataNorthPlayer = 'old',
@@ -39,7 +45,7 @@ local function synthetic(window)
         }
         g.MapData = map
         confirm(select('#', g.FillTrenchDataByInstance()) == 0)
-        check_binding(map, window, 'RAW_LEAF')
+        check_binding(map, window, id)
         confirm(map.CampaignMapAge == 17 + count and map.CampaignPrePlaceTrenches == (count == 0))
     end
 end
@@ -108,6 +114,7 @@ local function players(host, game, refs, cpu)
     function game.Get_Player_Team_ID(player)
         return player - 1
     end
+    game.Get_Trench_Occupation, game.Get_Object_Name = constant(0), host.Get_Object_Name
     host.Create_ObjectSet, host.ObjectSet_Values = game.Create_ObjectSet, game.ObjectSet_Values
     host.Get_Player_Faction, host.Get_Player_Team_ID = game.Get_Player_Faction, game.Get_Player_Team_ID
     host.Get_Object_ID = tonumber
@@ -156,9 +163,11 @@ local function engine(g, host, id, count, attacker)
     end
 end
 local function timers(g, host)
-    local pending = {}
+    local pending = { raw = {} }
     function host.Create_Timer()
-        return {}
+        local timer = {}
+        table.insert(pending.raw, timer)
+        return timer
     end
     function host.Start_Timer(timer, loop, seconds, callback)
         confirm(not loop)
@@ -173,8 +182,28 @@ local function timers(g, host)
     return pending
 end
 
+-- The W69 baseline excludes the shared pad entirely. In the northward experiment only
+-- VALE's German buyer gets an extra first offer. Pin all centres, not just exact pad matches.
+local function check_layout(layout, window, cpu)
+    local north = cpu == 2
+    local extra = arg[3] == 'advance' and window == 'VALE' and north and 1 or 0
+    local function order(index, x, y)
+        local item = layout[index]
+        confirm(item.Position.X == x and item.Position.Y == y)
+        confirm(item.ObjectType == (north and 'FIRING_TRENCH_BASIC' or 'FIRING_TRENCH_BASIC_03'))
+        confirm(math.abs(item.Facing - (north and 270 or 90)) < 0.03)
+    end
+    confirm(#layout == 2 + extra)
+    if extra == 1 then
+        order(1, 2420, -1180)
+    end
+    local y = (north and 8420 or 2820) - (window == 'VALE' and 11200 or 0)
+    order(1 + extra, north and -7180 or -7660, y)
+    order(2 + extra, north and 7220 or 7700, y)
+end
+
 -- Exercise TGWAI's campaign choice and LoadTrenchData, stopping before delayed SetupDefense.
-local function receive(g, pending, cpu, payload)
+local function receive(g, pending, cpu, payload, window)
     local ai = restricted:new():get_sandbox_env()
     ai.PG_Import, ai.print, ai.GetTime = g.PG_Import, g.print, constant(1)
     ai.PGAI = {
@@ -199,15 +228,7 @@ local function receive(g, pending, cpu, payload)
                 return {}
             end
             local layout = load(layouts .. relative, ai)
-            -- Only the explicit first-visit German probe may offer the shared work.
-            local witness = 0
-            for _, order in ipairs(layout) do
-                if order.Position.X == 2420 and order.Position.Y == -1180 then
-                    confirm(payload == expected('VALE', 'NORTH'))
-                    witness = witness + 1
-                end
-            end
-            confirm(witness <= 1 and #layout == 2 + witness)
+            check_layout(layout, window, cpu)
             return layout
         end
         confirm(name == profile or name == 'AI.data.EVENT_LIBRARY' or name == 'AI.data.ModCompanyData', name)
@@ -328,11 +349,14 @@ local function replay(window, cpu, attacker, count, fault)
     if fault then
         return
     end
-    receive(g, pending, cpu, payload)
+    receive(g, pending, cpu, payload, window)
     g.GamePhaseStarted_Handler({ PhaseName = 'GAME_PHASE_TACTICAL_PRE_BATTLE' })
     confirm(map.CampaignPrePlaceTrenches == (count == 0) and (count > 0 or map.CampaignMapAge == 27))
     confirm(pending.CTrenchPauseTimer.callback == g.CTrenchPauseTimer)
+    confirm(#pending.raw == 1 and pending.raw[1] == g.SetObjectiveTimer)
     g.SetObjectiveTimer.callback()
+    pending.CTrenchPauseTimer.callback()
+    confirm(pending.CTrenchPauseTimerAgain.callback == g.CTrenchPauseTimer and #pending.raw == 1)
     confirm(
         rows.designerTextListBoxrow1
             == 'DF ' .. windows[window] .. '  R32  N' .. count .. '  Age' .. (17 + count)
@@ -340,6 +364,8 @@ local function replay(window, cpu, attacker, count, fault)
     confirm(rows.designerTextListBoxrow2 == '6:3' and rows.designerTextListBoxrow4 == id)
     g.GamePhaseStarted_Handler({ PhaseName = 'GAME_PHASE_TACTICAL_BATTLE' })
     confirm(map.MainTimer.callback == g.MainObjectiveTimerComplete and map.MainTimer.seconds == 1800)
+    confirm(#pending.raw == 3 and pending.raw[2] == map.MainTimer)
+    confirm(pending.raw[3].callback == g.Misc.CreateVisualTimerTracker_Localized)
     check_binding(map, window, id)
 end
 
