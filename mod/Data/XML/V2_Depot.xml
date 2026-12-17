@@ -1,0 +1,11 @@
+<?xml version="1.0"?>
+<ObjectTypeList>
+  <ObjectTypeClass Name="STRATEGIC_STRUCTURE_Supply_Depot_01" Modify="">
+    <EncyclopediaComponent>
+      <ObjectNameTextID>TEXT_V2_DEPOT_1</ObjectNameTextID>
+    </EncyclopediaComponent>
+    <StrategicStructureComponent>
+      <TurnsToBuild>2</TurnsToBuild>
+    </StrategicStructureComponent>
+  </ObjectTypeClass>
+</ObjectTypeList>

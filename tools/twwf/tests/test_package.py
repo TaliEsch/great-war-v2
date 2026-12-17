@@ -78,16 +78,94 @@ class MergeTest(unittest.TestCase):
                 stage(root, sample("B"))
 
 
-class FrontTest(unittest.TestCase):
+class DailyPair(unittest.TestCase):
     def setUp(self):
         self.sources = [sample(key) for key in ("A", "B")]
         for kit in self.sources:
-            kit[CSV] = package.encode_rows([[key, "", ""] + [value] * 20 for key, value in rows(kit)])
+            kit[CSV] = package.english_table(dict(rows(kit)[1:]))
+            kit[META] = kit[META].replace(b"<ModInfo>", b"<ModInfo><VersionHigh>0</VersionHigh>")
             kit[META] = kit[META].replace(b"<Description/>", b"<Description/><ModTypeText>field</ModTypeText>")
             kit[package.CONFIG] = (
                 b"<ModConfigs><ModConfig><AdditionalInstancesXMLFiles>"
                 b"<Entry>V2_Fields.xml</Entry></AdditionalInstancesXMLFiles></ModConfig></ModConfigs>"
             )
+
+
+class DepotTest(DailyPair):
+    def setUp(self):
+        super().setUp()
+        self.pair = compose(*self.sources, b"art", "Quote first", "6")
+        self.files = package.depot_daily("HEAD", self.pair)
+
+    def verify(self, files):
+        package.verify_depot(files, self.pair, *self.sources, "HEAD")
+
+    def test_single_request_and_localized_quote(self):
+        self.verify(self.files)
+        self.assertEqual(set(self.files) - set(self.pair), {"Data/XML/V2_Depot.xml"})
+        self.assertEqual(
+            rows(self.files), [*rows(self.pair), ["TEXT_V2_DEPOT_1", "", "", *(["V2 Depot I (2 turns)"] * 20)]]
+        )
+        self.assertEqual(ET.fromstring(self.pair[META]).findtext("ModInfo/VersionLow"), "6")
+        entries = ET.fromstring(self.files[package.CONFIG]).findall("ModConfig/*/Entry")
+        self.assertEqual([e.text for e in entries], ["V2_Fields.xml", "V2_Depot.xml"])
+        (obj,) = ET.fromstring(self.files[package.DEPOT])
+        self.assertEqual(obj.attrib, {"Name": "STRATEGIC_STRUCTURE_Supply_Depot_01", "Modify": ""})
+        self.assertEqual(obj.findtext("EncyclopediaComponent/ObjectNameTextID"), "TEXT_V2_DEPOT_1")
+        self.assertEqual(obj.findtext("StrategicStructureComponent/TurnsToBuild"), "2")
+
+    def test_reject_changed_committed_request(self):
+        key = "mod/" + package.DEPOT
+        for old, new in (
+            (b"_01", b"_02"),
+            (b"Modify", b"Variant"),
+            (b"DEPOT_1", b"DEPOT_2"),
+            (b">2<", b">1<"),
+            (b"</TurnsToBuild>", b"</TurnsToBuild><RegionSupplyCapModifier>800</RegionSupplyCapModifier>"),
+        ):
+            blob = self.files[package.DEPOT].replace(old, new)
+            with (
+                self.subTest(old=old),
+                patch.object(package, "snapshot", return_value={key: blob}),
+                self.assertRaises(ValueError),
+            ):
+                package.depot_daily("HEAD", self.pair)
+
+    def test_reject_collisions_and_malformed_text(self):
+        for path in (package.DEPOT, package.DEPOT.lower()):
+            with self.assertRaises(ValueError):
+                package.depot_daily("HEAD", self.pair | {path: b"other"})
+        header, first, second = rows(self.pair)
+        for line in (first[:-1], ["text_v2_depot_1", *first[1:]], [*first[:-1], "V2 Depot I (2 turns)"]):
+            with self.assertRaises(ValueError):
+                package.depot_daily("HEAD", self.pair | {CSV: package.encode_rows([header, line, second])})
+
+    def test_reject_tampered_readback(self):
+        for key in self.files:
+            with self.subTest(key=key), self.assertRaises(ValueError):
+                self.verify({k: v for k, v in self.files.items() if k != key})
+        lines = rows(self.files)
+        lines[-1][-1] = "V2 Depot I (1 turn)"
+        for key, data in (
+            (package.CONFIG, self.files[package.CONFIG].replace(b"V2_Depot.xml", b"V2_Supply.xml")),
+            (META, self.files[META].replace(b"GENERAL", b"SKIRMISH")),
+            (META, self.files[META].replace(b">10<", b">9<")),
+            (CSV, package.encode_rows(lines)),
+            (CSV, package.encode_rows(lines[:-1])),
+            (package.SUPPLY, b"extra"),
+            (package.FRONT_AGE, b"extra"),
+            ("A", b"replacement"),
+            (FIELDS, self.sources[0][FIELDS]),
+            ("TheGreatWar_Mod.jpg", b"replacement"),
+            (package.DEPOT, self.files[package.DEPOT].replace(b">2<", b">3<")),
+        ):
+            with self.subTest(key=key), self.assertRaises(ValueError):
+                self.verify(self.files | {key: data})
+
+
+class FrontTest(DailyPair):
+    def setUp(self):
+        super().setUp()
         self.files = package.front_daily("HEAD", *self.sources, b"daily", "Test")
 
     def test_no_collision_or_ragged_text(self):
