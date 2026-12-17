@@ -94,8 +94,15 @@ local function surrender(env, variant, record)
         end
     end
     return function()
-        local later =
-            { unavailable = true, fault = true, stopped = true, stale = true, changed = true, resumed = true, replaced = true }
+        local later = {
+            unavailable = true,
+            fault = true,
+            stopped = true,
+            stale = true,
+            changed = true,
+            resumed = true,
+            replaced = true,
+        }
         confirm(attempts == ((not variant or later[variant]) and 1 or 0), variant)
         if callback then
             objective.main_timer_count = variant == 'stopped' and 1800 or variant == 'stale' and 1770 or 1790
