@@ -1,0 +1,14 @@
+# P35 · [Does a paid trench return after a hold?](P35-contract.md) · 17 Dec 2026 UTC
+- E25 agreement `0b79d4b303af`, separate preflights and releases, pause clear, build 17044257, [Dig](P35.md) ZIP, revision and 33 digests matched. Private originals keyed in `state.txt`, `phase.log`, `runner.log`; P35b also `replay.log`.
+- P35 I2–8 photosensitivity unchanged through Space and click; I9 Not Responding, stopped before manager. Lead TERM, guarded closure, TEST removed, restoration confirmed (settings retained), peak 72°C, exit 75 at 18:41:15, not timeout.
+- P35b passive +105 s both clients, cinematics, no notices or warnings seen. `auto-manager-end` not loaded → enabled Dig only, one restart → `loaded` General V2_TEST Dig alone Loaded, DIG / HOLD VALE.
+- Manual handoffs at `auto-campaign-3` and `auto-return-1`. C1–`auto-briefing-end` fresh Allied Trainee May 1916, Will 580:580 Gold 6,000 Supply 2,000. `auto-front-2/3` German Thionville 4/4 French Verdun 3/4, no Units to Move.
+- Both months first name right-click accepted, no repeat. F1/D2 and J5/JReady manual Verdun » Thionville, Allied attacker 100/5/5/1/8 vs six then four corps, 1,500 available, fee 100.
+- Both `V2_THIONVILLE_ALLIED_1916` X ±12440 Y −14400…3200. May D3–8 `DF A R32 N0 Age17`, E none, D42–55 samples none. South/Spot bare furrows right of HQ toward B; pre-order overview via minimap, Wide/Overview after purchase.
+- Basic/Dig/Placed/Paid one Basic Firing Trench quote 2, 1,125→1,123 (+375 reserve), `B03 -2860,-11580 @90 F1 001 0/0`. Target/Garrison2 French Infantry 3 → 1,120; same work D45 `1/0`.
+- No live orders, 1×. Setup 00:45, Live6 L1 00:43, Live13 A/B blue X/Y red, numeric live score unread. Live15 L22 00:00 COMPLETED `B03 -2860,-11580 @90 F1 001 1/0`.
+- Automatic cease fire, Deb3 Minor Loss 500:1,000 base only. Back2/Set1–3 unchanged flags and stars, 579:581 Gold 6,000 Supply 1,900. One End Turn, Turn7 Metz Enemy Spy! acknowledged once.
+- June1–3 +1,500 Gold +2 RP, Spies Everywhere −5 Will, 574:581 Gold 7,500 Supply 1,900. J1–3 same owners and stars, no Units to Move. No intervening engagement.
+- JD1–5 `DF A R32 N1 Age18`, E and untouched D43/45/47/52/53 `B03 -2860,-11580 @90 F1 001 0/0`. JSouth/JWide match Paid zigzag and furrows, empty. No June construction.
+- JTarget two slots; one French Infantry 1,125→1,122 (+375 reserve). JIn D4 still empty → JHeld/JFinal D7/16 `1/0`, 1/30 deployed. No June Begin. E25 to assess unchanged ground only, not object identity or a shift.
+- Quit1–5 without saving, closed 19:22:52, peak 89.625°C, TEST removed, restoration confirmed (settings retained), exit 0 at 19:23:55, no timeout.
