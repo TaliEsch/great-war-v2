@@ -14,6 +14,11 @@ def build(*, winner, scale):
     os.umask(0o077)
     pkg.require(__debug__ and Path.cwd() == pkg.ROOT)
     wallet = winner == "wallet"
+    lua = Path(os.environ.get("TWWF_CHECK_ENV", pkg.WORK / "checks")) / "usr/bin/lua5.1"
+    if winner == "ground":
+        pkg.require(scale is None)
+        rev = pkg.revision(pkg.GROUND_GUIDE)
+        return pkg.ground_archive(rev, Path(tempfile.mkdtemp(prefix="TEST-", dir=pkg.WORK)), lua)
     rev = pkg.revision(pkg.WALLET_GUIDE if wallet else pkg.TEST_GUIDE)
     src = pkg.WORK / "game/ModTools/src"
     if not wallet:
@@ -21,7 +26,6 @@ def build(*, winner, scale):
 
     def validate(root):
         """Run only the sealed script pair against offline engine doubles."""
-        lua = Path(os.environ.get("TWWF_CHECK_ENV", pkg.WORK / "checks")) / "usr/bin/lua5.1"
         script = "test_wallet" if wallet else "finish"
         params = [] if wallet else [winner, str(scale)]
         subprocess.run(
@@ -42,9 +46,9 @@ if __name__ == "__main__":
     parser.add_argument(
         "--TEST",
         required=True,
-        choices=("attacker", "defender", "clock", "hq", "offer", "wallet"),
+        choices=("attacker", "defender", "clock", "hq", "offer", "wallet", "ground"),
         dest="winner",
-        help="choose a winner, shorten the clock, test HQ, offer German surrender or observe budgets",
+        help="request victory, shorten time, test HQ, offer German surrender, observe budgets or try VALE to RIDGE",
     )
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--scale", type=int, choices=(1, 2), help="1 ordinary, 2 great (requested only)")
@@ -53,5 +57,5 @@ if __name__ == "__main__":
     if (args.winner in {"clock", "hq"}) != (args.multiplier is not None) or (
         args.winner in {"attacker", "defender"}
     ) != (args.scale is not None):
-        parser.error("clock or hq requires --multiplier; a winner requires --scale; offer and wallet take neither")
+        parser.error("clock or hq: --multiplier; winner: --scale; offer, wallet and ground take neither")
     build(winner=args.winner, scale=11 if args.winner == "offer" else args.multiplier or args.scale)
