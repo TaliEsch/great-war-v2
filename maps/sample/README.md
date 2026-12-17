@@ -1,9 +1,7 @@
 # Read-only marker experiment · lead only
 
 ## Interface
-Start from a clean checkout with a fresh, physical 0700 `work` directory.
-`SOURCE` is an existing isolated editor's absolute, private work directory (not running);
-`SAMPLE` is the absolute private `work/game` copy with build 17044257 samples.
+Start in a clean checkout with physical 0700 `work`. Absolute paths: `SOURCE` = idle private editor work directory, `SAMPLE` = private `work/game` copy (17044257).
 Use `umask 077`, the heavy scheduler, and only one game/editor, including during preparation.
 
 ```bash
@@ -14,16 +12,14 @@ tools/maps/studio/launch marker-view sample/marker
 python3 -B -m tools.maps.mapformat.reopen "$SAMPLE" --verify marker-view
 ```
 
-For the **separate four-format overlay**, keep that room and the authenticated sample. Use the same pinned steps:
-
+Then in the same room:
 ```bash
 python3 -B -m tools.maps.mapformat.reopen "$SAMPLE" --variant combined
 tools/maps/studio/launch quartet-view sample/marker combined
 python3 -B -m tools.maps.mapformat.reopen "$SAMPLE" --variant combined --verify quartet-view
 ```
 
-For the game’s actual pathing prefix, repeat with `--variant shared` on both Python commands,
-`tools/maps/studio/launch shared-view sample/shared shared` between them. The separate read-only
+For the actual pathing prefix, repeat using `--variant shared` and `--verify shared-view`, with `tools/maps/studio/launch shared-view sample/shared shared` between them.
 `work/sample-shared` has the quartet, unchanged SHARED SOB and both edited SHARED companions.
 
 ## Invariants

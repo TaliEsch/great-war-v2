@@ -37,7 +37,7 @@ class Recipes(unittest.TestCase):
         for name, row in mapio.MODEL["recipes"].items():
             with self.subTest(name=name):
                 if row["mode"] != "inspection":
-                    job = mapio.recipe(name)
+                    job = mapio.recipe(name, "shared" if name == "sample/shared" else None)
                     drive.validate(job.steps, job.mode)
                 if row.get("visual") or row["mode"] == "inspection":
                     view = mapio.recipe(name, "visual")
