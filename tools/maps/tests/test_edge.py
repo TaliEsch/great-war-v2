@@ -8,9 +8,10 @@ from tempfile import TemporaryDirectory
 from unittest.mock import patch
 from xml.etree import ElementTree as ET
 
-from tools.maps import edge, variant
+from tools.maps import variant
+from tools.maps.mapformat import edge
 from tools.maps.tests.test_variant import CAMPAIGN_REGION, JUNE, MAY, fields, fixture
-from tools.maps.thionville import kit, layout, probe
+from tools.maps.thionville import layout
 from tools.twwf import package
 from tools.twwf.tests import registered
 
@@ -129,8 +130,27 @@ class Edge(unittest.TestCase):
         self.check_regions(src, ET.fromstring(files[edge.REGIONS]))
         self.check_instances(src, ET.fromstring(files[edge.INSTANCES]))
 
+    def test_recipe(self):
+        pins = edge.PINS
+        for key, value in [
+            ("extra", 1),
+            ("source", True),
+            ("target", edge.SOURCE),
+            ("target", 1.5),
+            ("windows", [42, "B"]),
+            ("windows", ["A", "A"]),
+            ("windows", ["A", "../B"]),
+            ("title", " "),
+            ("description", None),
+            ("subtitle", []),
+            ("pins", {}),
+            ("pins", dict.fromkeys(pins, "g" * 64)),
+        ]:
+            with self.subTest(key=key), self.assertRaises(ValueError):
+                edge.recipe({**edge.GROUND, key: value})
+
     def test_probe(self):
-        files = probe.controls("HEAD", self.src)
+        files = edge.controls("HEAD", self.src)
         with self.assertRaisesRegex(ValueError, "TEST content"):
             package.manifest(files, "HEAD", "docs/DAILY.md")
         exact = {**edge.layers(self.src), **{package.LUA + k: v for k, v in layout.layout(advance=True).items()}}
@@ -138,7 +158,8 @@ class Edge(unittest.TestCase):
         for name, body in exact.items():
             self.assertEqual(files[name], body)
         helpers = {
-            probe.SCRIPTS + "V2_TEST" + suffix + ".lua" for suffix in ("Offer", "Finish", "Ground", "Survey", "Work")
+            edge.SCRIPTS + "V2_TEST" + suffix + ".lua"
+            for suffix in ("Offer", "Finish", "Ground", "Survey", "Work", "Bounds")
         }
         base = set(package.FRONT_INPUTS) - {package.FRONT_LEAVES}
         self.assertEqual(
@@ -165,14 +186,16 @@ class Edge(unittest.TestCase):
             script = files[folder + "V2_Front" + leaf + ".lua"].decode()
             self.assertNotIn("V2_TESTState", script)
             self.assertIn(
-                f"require('MapScripts.V2_TESTGround')('{window}')\nrequire('MapScripts.V2_TESTSurvey')", script
+                f"require('MapScripts.V2_TESTGround')('{window}')\nrequire('MapScripts.V2_TESTSurvey')"
+                "(require('MapScripts.V2_TESTBounds'))",
+                script,
             )
             self.assertEqual("V2_TESTFinish" in script, leaf == "A")
             self.assertEqual("('offer',11,require('MapScripts.V2_TESTOffer'))" in script, leaf == "A")
         gate = files[folder + "V2_TESTFinish.lua"]
         self.assertIn(b"~= 'V2_THIONVILLE_ALLIED_1916'", gate)
         self.assertNotIn(b"FAR_20X25", gate)
-        for helper in ("Offer", "Ground", "Survey", "Work"):
+        for helper in ("Offer", "Ground", "Survey", "Work", "Bounds"):
             name = f"V2_TEST{helper}.lua"
             self.assertEqual(files[folder + name], (Path("tools/lua") / name).read_bytes())
 
@@ -183,16 +206,21 @@ class Edge(unittest.TestCase):
                 for ext in ("sob", "cpd", "gpd"):
                     name = f"V2_THIONVILLE_{window}_{layer}.{ext}"
                     layers[name] = name.encode("ascii")
-        self.assertEqual(layers.keys(), kit.PINS.keys())
-        source = self.enterContext(patch.object(kit.readback, "assets", return_value=layers))
+        self.assertEqual(layers.keys(), edge.PINS.keys())
+        source = self.enterContext(patch.object(edge.readback, "assets", return_value=layers))
         with self.assertRaisesRegex(ValueError, "unreviewed ground"):
-            kit.art()
-        self.enterContext(patch.object(kit, "PINS", {k: package.digest(v) for k, v in layers.items()}))
+            edge.art()
+        self.enterContext(patch.object(edge, "PINS", {k: package.digest(v) for k, v in layers.items()}))
         folder = Path(self.enterContext(TemporaryDirectory(dir=package.ROOT)))
         self.enterContext(patch.object(package, "WORK", folder))
-        controls = probe.controls("HEAD", self.src)
-        self.enterContext(patch.object(probe, "controls", return_value=controls))
-        replay = self.enterContext(patch.object(probe, "replay"))
+        controls = edge.controls("HEAD", self.src)
+        self.enterContext(patch.object(edge, "controls", return_value=controls))
+        with (
+            patch.dict(controls, {"Data/ART/hidden.ted": b"other"}),
+            self.assertRaisesRegex(ValueError, "unexpected bundled art"),
+        ):
+            edge.files("HEAD", self.src)
+        replay = self.enterContext(patch.object(edge, "replay"))
         out = folder / "trial"
         out.mkdir()
         pin = package.ground_archive("HEAD", out, "test-lua")
@@ -209,7 +237,7 @@ class Edge(unittest.TestCase):
         for other in (dict(list(layers.items())[1:]), {**layers, "other.ted": b"other"}):
             source.return_value = other
             with self.assertRaisesRegex(ValueError, "unreviewed ground"):
-                kit.art()
+                edge.art()
 
     def test_synthetic(self):
         before = {p: p.read_bytes() for p in self.src.rglob("*") if p.is_file()}
@@ -223,8 +251,8 @@ class Edge(unittest.TestCase):
         lua = Path(os.environ.get("TWWF_CHECK_ENV", package.WORK / "checks")) / "usr/bin/lua5.1"
         self.assertTrue(lua.is_file(), lua)
         folder = self.src / "V2_TEST"
-        package.stage(folder, probe.controls("HEAD", src))
-        probe.replay(lua, folder, src)
+        package.stage(folder, edge.controls("HEAD", src))
+        edge.replay(lua, folder, src)
 
     def reject(self, root, message, path=REGIONS):
         ET.ElementTree(root).write(self.src / path)

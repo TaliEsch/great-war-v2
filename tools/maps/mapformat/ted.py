@@ -2,6 +2,7 @@
 
 import struct
 from collections import Counter
+from collections.abc import Mapping
 from types import MappingProxyType
 
 import numpy as np
@@ -108,6 +109,29 @@ class Terrain:
         require(z[y, x] < np.iinfo(z.dtype).max, "TED height overflow")
         z[y, x] += 1
         return self._build({(plane, HEIGHT): z})
+
+    def with_elevation_grids(self, grids):
+        """Encode selected world-height grids in stored row order; never infer other planes."""
+        require(isinstance(grids, Mapping) and grids, "expected TED elevation grids")
+        changes = {}
+        limits = np.iinfo("<i2")
+        for plane, z in grids.items():
+            require(type(plane) is int and plane in PLANES, "unknown TED plane")
+            require(
+                type(z) is np.ndarray and z.shape == self.shape and z.dtype.kind in "iuf",
+                "invalid TED elevation grid",
+            )
+            require(
+                np.isfinite(z).all() and float(z.min()) >= limits.min * STEP and float(z.max()) <= limits.max * STEP,
+                "invalid TED elevation grid",
+            )
+            changes[plane, HEIGHT] = np.trunc(z.astype(np.float64) / STEP).astype("<i2")
+        return self._build(changes)
+
+    def with_heights(self, donor):
+        """Copy only the four 820 grids from another same-sized TED. No derived updates."""
+        require(isinstance(donor, Terrain) and donor.shape == self.shape, "different TED shapes")
+        return self._build({(p, HEIGHT): z for p, z in donor.heights.items()})
 
     def texture(self, x, y, index):
         """Set a single palette index without changing the observed surface type."""

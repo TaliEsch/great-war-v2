@@ -121,9 +121,11 @@
     "bourlon": "V2_BOURLON_01",
     "belleau": "V2_WAIST_00",
     "thionville": "V2_THIONVILLE",
+    "elevation": "V2_ELEVATION_VALE",
     "sample": "V2_FORMAT"
   },
   "default": "quentin",
+  "ground": "thionville",
   "tint": "quentin/dress",
   "sectors": {
     "A": "Allied_01",
@@ -405,6 +407,10 @@
         ]
       }
     },
+    "elevation/save": {
+      "mode": "relief",
+      "sha256": "0b2f0af11acdde41788cf8f9eab16ccf7d3ce8762c2a1d972f4fd303c156bdd0"
+    },
     "thionville/ridgecontrol": {
       "mode": "field",
       "sha256": "24ca315502aef7031cf2ec7bca55e621c1769bf761c59fec15da485700c3ec27"
@@ -435,6 +441,10 @@
       "mode": "portal",
       "source": "SHARED",
       "sha256": "9f9a1bce971a8eeac5b37b080c37cd33ac35654d5c59e6ff643f6e825a55522c"
+    },
+    "sample/shared": {
+      "mode": "sample",
+      "sha256": "fa1a334c6633b2710ff416ec2d314da1c25b282eb4a3c54aef9564217330b383"
     },
     "sample/marker": {
       "mode": "sample",

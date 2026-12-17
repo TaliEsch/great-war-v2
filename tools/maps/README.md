@@ -1,7 +1,9 @@
 # Map tools · offline and isolated editor
 
 ## Interface
+- [Relief](../../maps/elevation/README.md) permits only `elevation/save` on four authenticated scratch inputs.
 - Import `tools.maps` modules from the checkout root. Example: `mapio.recipe('bourlon/height')` returns a validated Job, not a launch. `mapio.py` reads `maps/editor.json`, pins steps and handoffs, prepares overlays and checks reopened evidence. `mapio.directory(path)` yields a directory fd without following links.
+- `mapio.asset(filename)` maps one bare TED, CPD, GPD or SOB name to a game-relative art path.
 - `grid` shares the 683×838 editor workspace, dry-layer checks, pixel projection and start lattice. `pixel` rounds to a north-up height sample, not a territory cell.
 - `mapio.position` sets a marker or child and its +75 parent at supplied elevations. `inventory` validates explicit play bounds or full field. `territory_payload` validates region declarations and dimensions before allowing access to the raster.
 - `isolate.main(tag, name, version=None)` is internal to `tools/maps/studio/launch`; the wrapper owns the editor slot. `held(pid)` checks both slots independently for an exclusive flock. `drive.validate(text, mode)` checks editor commands. Only the isolated driver executes them.
@@ -13,12 +15,13 @@
   Probe two sits below the overlap; author drags split button release into a bounded command.
 - `mapgate.py` checks offline fields. `editor.py` reads SOB, not the launcher. `studio/` holds editor CLI adapters.
 - `fields/`, `woodland/`, `bourlon2/` and `historical/` consume field inputs for rehearsal, validation or export.
-- `quentin/` and `cambrai/` generate terrain. [Thionville](thionville/README.md) owns the two proposed windows.
-- [Format reader](mapformat/README.md) handles stock-preserving edits, not installation. [Sample reopen](../../maps/sample/README.md) stages one pinned marker change for a read-only editor run.
+- `python3 -B -m tools.maps.mapformat.render FIELD ABS_DIR [STYLE ...]` draws [Cambrai](../../maps/cambrai/README.md) or [Quentin](../../maps/quentin/README.md) inputs. [Thionville](thionville/README.md) owns the two proposed windows.
+- [Format reader](mapformat/README.md) handles stock-preserving edits, not installation. [Sample reopen](../../maps/sample/README.md) stages pinned marker, quartet or SHARED changes for a read-only editor run.
 - Keep map data and registered recipes in [maps](../../maps/README.md); see [tests](tests/README.md).
 
 ## Invariants
-- One cutoff: refuse or stop at Tctl ≥92°C. Require a valid positive reading. No separate cooldown threshold. Host admission, namespace watchdog, sparse evidence and legacy smoke guard share `tools.twwf.thermal`.
+- Stop at Tctl ≥95°C immediately or ≥92°C continuously for 10 seconds. Reset the interval below 92°C. Require a valid positive reading. No separate cooldown threshold. Host admission, namespace watchdog, sparse evidence and legacy smoke guard share `tools.twwf.thermal`.
+- [SHARED-FOLDERS](SHARED-FOLDERS) is the PR precheck allowlist (one name per line, `#` comments). Propose new shared folders in the same PR. Except in tests and fixtures, new shared files cannot be named after `maps/<name>/` directories. Keep field values and recipes there, not in shared code.
 - Fail closed on lost sensors. An editor abort exits the driver; the namespace reaps its children.
 - Require a private physical work directory, slot and prefix lock, reviewed binaries, and read-only Data. A field recipe is data, not an arbitrary script path. Keep handoffs immutable and use fresh run tags.
 - Only `author` can edit a sparse duplicate. `layer` names an earlier save with two digest pins; reopen on a fresh copy read-only via both mount paths. Retry gates are not proof.
@@ -30,4 +33,5 @@
 - Before editor launch, `isolate.inkling` can stop an active `llama.service` in user and system managers. It does not restart it.
 - The editor wrapper starts isolated processes and writes private working files, traces and images. Its namespace links NumPy's BLAS and LAPACK alternatives to read-only `/usr` libraries.
 - Only isolated jobs operate the editor. Offline inspection, prediction and validation do not change live files.
+- `render` creates original images and graphs only, never replaces a file. Use fresh physical 0700 directories; discard partial output on failure.
 - Keep exported native files and images private. No mod install or promotion.

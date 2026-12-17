@@ -13,7 +13,7 @@ from PIL import Image
 
 from tools.maps import mapio
 from tools.maps import screen as readback
-from tools.maps.quentin import tint
+from tools.maps.mapformat.paint import layers
 from tools.maps.screen import patch
 from tools.maps.studio.bellicourt import CTRL, ROLES, TITLE
 from tools.maps.studio.verify import MAPS, WORK, compare, field, pixels, require, routes
@@ -22,24 +22,8 @@ CORE_COVERAGE = 0.99
 PATCH_COVERAGE = 0.95
 
 
-NAMES = [
-    f"Capturable_Region_{name}"
-    for name in [
-        "Allied_01",
-        "Allied_02",
-        "Allied_03",
-        "German_01",
-        "German_02",
-        "German_03",
-        "Allied_Home",
-        "German_Home",
-    ]
-]
+NAMES = ["Capturable_Region_" + mapio.SECTORS[key] for key in "ABCXYZSN"]
 SECTORS = {CTRL: [7, 6, 0, 3, 4], "SHARED": [6, 0, 6, 6, 6, 7, 7, 3, 4, 7]}
-
-
-def inputs():
-    return mapio.native_files(MAPS, WORK / "inputs", TITLE, ROLES)
 
 
 def check_objects(layer):
@@ -89,7 +73,7 @@ def regions(path, roles=ROLES, sectors=SECTORS):
 
 
 def manifest():
-    records = mapio.file_records(inputs())
+    records = mapio.file_records(mapio.native_files(MAPS, WORK / "inputs", TITLE, ROLES))
     return dict(
         battle="St Quentin Canal",
         date="1918-09-29",
@@ -156,9 +140,10 @@ def main():
     regions(run / "regions.png")
     movement(run / "movement.png", original)
     result = manifest()
+    (_, _), (_, preview) = layers(field, "tint")
     tga = Image.open(result["files"][-1]["source"])
     require(
-        tga.size == (1024, 1024) and tga.mode == "RGBA" and np.array_equal(np.asarray(tga), np.asarray(tint.preview())),
+        tga.size == (1024, 1024) and tga.mode == "RGBA" and np.array_equal(np.asarray(tga), np.asarray(preview)),
         "preview drift",
     )
     print(json.dumps(result, indent=2))

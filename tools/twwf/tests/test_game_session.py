@@ -29,7 +29,19 @@ class Session(unittest.TestCase):
         self.fake(
             "game-ready",
             """echo ready >>events
-[[ $(grep -c ready events) != "${STOP_AT:-0}" ]]""",
+n=$(grep -c ready events)
+[[ $1 == --track ]] || exit 1
+if (( n <= 3 )); then
+    if (( n == 1 )); then [[ $2 == clear ]] || exit 1; else [[ $2 == 100 ]] || exit 1; fi
+    echo "Tctl 0.000000100 92625"
+    echo 100
+else
+    if (( n == 4 )); then [[ $2 == 100 ]] || exit 1; else [[ $2 == clear ]] || exit 1; fi
+    if [[ $n == "${STOP_AT:-0}" ]]; then echo 'Tctl 3.0 95000'; exit 1; fi
+    echo 'Tctl 3.0 70000'
+    echo clear
+fi
+[[ $n != "${STOP_AT:-0}" ]]""",
         )
         self.fake("steam", "echo launch >>events")
         self.fake("game-markers", ":")
@@ -90,6 +102,7 @@ exit 1""",
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(events, ["snapshot", "install", "launch", "capture", "remove", "restore", "check"])
         self.assertIn("restoration confirmed", result.stdout)
+        self.assertIn("peak Tctl (mC): 92625", result.stdout)
 
     def test_failed_admission(self):
         result, events = self.play(STOP_AT="1")
@@ -99,6 +112,7 @@ exit 1""",
     def test_abort_at_restart(self):
         result, events = self.play(STOP_AT="4")
         self.assertNotEqual(result.returncode, 0)
+        self.assertIn("peak Tctl (mC): 95000", result.stdout)
         self.assertNotIn("capture", events)
         self.assertEqual(events[-3:], ["remove", "restore", "check"])
 

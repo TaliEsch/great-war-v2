@@ -12,9 +12,15 @@
 - [CPD](test_cpd.py) checks movement edits, integrity and [calibration](../mapformat/calibration.py). Set `TWWF_SKIRMISH_SAMPLE=work/game` for the stock hash check.
 - `test_windows.py`, `test_thionville.py`, `test_reserve.py`, `test_author.py` and `test_layout.py` cover geometry, height, approach, lost bounds, CPD and lattice constraints. `test_edge.py` also replays the combined leaf with private stock and Lua 5.1.
 - [Occupancy](test_occupancy.py) checks native navigation coverage against a synthetic frame and [optional exports](../../../workers/W72-report.md).
+- [Elevation](test_elevation.py) checks CPD axis order and VALE control pins. `TWWF_SLICE_MAPS` + `TWWF_W20_CHECKPOINT` enable the [private comparison](../../../workers/W72-report.md#dry-elevations).
+- [Relief](test_relief.py) enforces a fresh authenticated overlay and distinguishes link-only saves from flag and raster changes.
+- [Transfer](test_transfer.py) checks shifted masks and triangles without coverage sampling. `TWWF_SLICE_MAPS` enables the native pair. [TED](test_ted.py) checks independent height writes.
+- `test_render.py` checks both graphs, rounding, guide and tint, invalid rasters, unsafe names, links, overwrites and source attestation drift. [Replay](../../../workers/W83-report.md) compares separate public source archives in private scratch.
+- [Contours](test_contours.py) checks synchronous rounding, selective versus uniform smoothing and held-out byte classes; the same private inputs as Elevation enable the native pair.
 - Field-specific suites stay with the corresponding studio, historical and field tools.
 
 ## Invariants
+- [Carriage](test_carriage.py) checks the extracted private sample, labels, membership and SHARED pathing pair.
 - [Quartet](test_quartet.py) checks CPD float steps and GPD zero signs; set `TWWF_SKIRMISH_SAMPLE=work/game` for six CTRL variants, two extended SHARED variants, triangle registration and recompression.
 - Compare age-only, native and probe at both visits with direct bases and aliases. Reject mixed XML, malformed rows, inherited dates, broken aliases, pairs, edges and non-strategic objects; never assign an unknown pool member. Check unsigned ASCII, signed 32-bit bounds and 200-character labels independently of bucket exhaustion.
 - Only local runs inspect private samples. A recipe pass or unmodified byte round-trip does not establish movement.

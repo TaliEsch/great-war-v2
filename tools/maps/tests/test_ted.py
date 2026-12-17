@@ -10,9 +10,9 @@ from unittest.mock import patch
 import numpy as np
 
 from tools.maps.bourlon2.build import earth
-from tools.maps.cambrai import bourlon
 from tools.maps.mapformat import identity, ted_container, ted_content
 from tools.maps.mapformat.cpd import Passability
+from tools.maps.mapformat.design import HIGH, LOW, design, encode
 from tools.maps.mapformat.ted import STEP, Terrain, surface_mismatch
 from tools.twwf.tests import registered
 
@@ -46,17 +46,19 @@ BASE, SECOND = 36, 37
 
 def _groups(heights=(1, -2, 3, 4, 5, 6), colour=COLOUR, material=bytes(6), unknown=b"unchanged", **options):
     w, h = options.get("shape", (3, 2))
+    size = w * h
     surface, overlay = options.get("surface", 2), options.get("overlay", 2)
-    meta = b"".join(_micro(k, v) for k, v in [(0, w), (1, h), (49, 40.0), (4, 6), (5, 2)])
+    meta = b"".join(_micro(k, v) for k, v in [(0, w), (1, h), (49, 40.0), (4, size), (5, 2)])
     header = b"".join(_micro(k, v) for k, v in enumerate((1, w, h, 40.0, 0.048828125)))
     blocks = [(0, meta)]
+    planes = {BASE: heights, **options.get("planes", {})}
     for plane in range(36, 40):
-        z = struct.pack("<6h", *heights) if plane == BASE else bytes(12)
-        grids = [(819, header), (820, z), (821, bytes(6))]
+        z = struct.pack(f"<{size}h", *planes[plane]) if plane in planes else bytes(2 * size)
+        grids = [(819, header), (820, z), (821, options.get("masks", {}).get(plane, bytes(size)))]
         if plane == BASE:
-            grids.extend([(822, colour), (823, material), (824, bytes([2]) * 6), (825, bytes(6))])
+            grids.extend([(822, colour), (823, material), (824, bytes([2]) * size), (825, bytes(size))])
         if plane == SECOND:
-            grids.append((824, bytes([overlay]) * 6))
+            grids.append((824, bytes([overlay]) * size))
         blocks.append((plane, grids))
     textures = [
         (3, _micro(12, name) + _micro(19, "b") + _micro(73, "s") + _micro(20, value))
@@ -90,6 +92,25 @@ class TerrainTests(unittest.TestCase):
         self.assertEqual(layer.serialize(), data)
         with self.assertRaises(ValueError):
             layer.material[0, 0] = 1
+
+    def test_independent_heights(self):
+        auxiliary = (6, 5, 4, 3, 2, 1)
+        original = _sample(planes={38: auxiliary})
+        layer = Terrain(original)
+        height = np.array([[-32768, -4.75, -0.9], [1.99, 0, 32767]]) * STEP
+        extra = np.zeros((2, 3), dtype=int)
+        extra[0, 1] = 1
+        edited = layer.with_elevation_grids({36: height, 39: extra})
+        self.assertEqual(
+            edited, _sample(heights=(-32768, -4, 0, 1, 0, 32767), planes={38: auxiliary, 39: (0, 20, 0, 0, 0, 0)})
+        )
+        self.assertEqual(layer.serialize(), original)
+        for bad in (None, {}, {36.0: height}, {40: height}, {36: None}, {36: height.T}, {37: extra.astype(bool)}):
+            with self.assertRaises(ValueError):
+                layer.with_elevation_grids(bad)
+        for invalid in (np.inf, np.nan, -32769 * STEP, 32768 * STEP):
+            with self.assertRaisesRegex(ValueError, "invalid TED elevation grid"):
+                layer.with_elevation_grids({36: height, 38: np.full_like(height, invalid)})
 
     def test_texture(self):
         layer = Terrain(_sample())
@@ -309,7 +330,7 @@ class TerrainTests(unittest.TestCase):
             dict(bytes=1093182, sha256="bcfeb6dc99c33165b1c193ad4b4f6f8c8499404c0c3cea05a3dbde8aa48f50ed"),
         )
         layer = Terrain(data)
-        z = bourlon.relief().astype(float) * (bourlon.HIGH - bourlon.LOW) / 255 + bourlon.LOW
+        z = encode(design("cambrai").relief()).astype(float) * (HIGH - LOW) / 255 + LOW
         for plane in (36, 37, 39):
             np.testing.assert_array_equal(layer.heights[plane], (z[::-1] / STEP).astype("<i2"))
         self.assertFalse(np.array_equal(layer.heights[36], layer.heights[38]))

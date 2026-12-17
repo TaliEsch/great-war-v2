@@ -398,7 +398,8 @@ def main(tag, name, version=None):
         run.mkdir(mode=0o700)
         (run / "steps").write_text(job.steps)
         sensor = thermal.sensor()
-        thermal.read(sensor)
+        watch = thermal.Window()
+        thermal.read(sensor, watch)
         args = sandbox(work, run, job, sensor)
         peer_slot = None if job.mode == "pocket" else slot
         idle(peer_slot)
@@ -406,7 +407,8 @@ def main(tag, name, version=None):
         inkling()
         idle(peer_slot)
         check(locked() == slot, "lost slot")
-        thermal.read(sensor)
+        thermal.read(sensor, watch)
+        args.append(watch.token())
         # The in-namespace alarm and thermal abort terminate the driver. PID 1
         # then reaps all children before bwrap returns to the coordinator.
         with (run / "console").open("x") as out:

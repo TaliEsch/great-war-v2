@@ -1,0 +1,10 @@
+# P32 · March to Y · 17 Dec 2026 UTC
+
+[Contract](P31-contract.md) `0f21f1c3d053c8c1e1e673feaa68906295d3ce2c` with E22. Private P32 originals, `phase.log`, `state.txt`, `replay.log`, `heavy.log`, `runner.log`.
+- Offline 17044257, [0.6 pin](P14.md). Notice cleared unaided; `auto-manager-end` Skirmish alone Loaded first client, no activation/restart. Soldier replay mismatch before input → manual `soldier`. May Allied 580:580, Gold 6,000, Supply 2,000, grant 1→2 RP.
+- `auto-front-2/3/end` preview only → `preview` unchanged French panel → one confirmed `order` Verdun » Thionville, 100/5/5/1/8, 900+600, cost 100 vs six corps, fatigue 0:0. One `load` then `untouched`, weather unknown.
+- Compared 13 supplied Hold views before Begin. Same axes, A north and B northeast, `emptyHQ` → `HQ1/2` both roofed slots below star, north empty. `formation` 4×225, 4/30, stock 100→96, 1,253→1,250→1,247→1,244→1,241 (+375). Extra balloon mission 0/3, not pursued.
+- `ready` → `live0` 16:36:51, 24:58, 1×, 1,616. Red marks already SW of Y. No grouped input available. HQ banners `select1/2` (cards 2 then 3), `aim1/2`, separate moves into Y at +17/+46 s. `order1/2` no clear endpoint marker; NW paths and departures `live15/45` (actual +21/+50); `select2` at +30. No other orders.
+- `live60/75` first card of pair red then retreat notice, 3/30. German banner NW and selected 93/225 at +90; German at HQ +120. Second retreat notice +135, 2/30, both remaining 225. No confirmed Y arrival. Approaches mostly minimap only.
+- Through `live180` A/B blue, X/Y red, no outer contest or offer seen. HQ blue with growing red arc, clock 22:58 at +120 through +180; no observed fall or retake. No inference across gaps.
+- `cease` after endpoint → `debrief3` Minor Loss 540:1,040, objectives 0:0, 444 Allied casualties. `returnMap` Gold spent 30, Supply 100, Will −1:+1. `quit` without saving → `exitPrompt`; closed, V2 removed, restoration confirmed (settings retained), peak 86.125°C, exit 0 at 16:44:32. E22 to assess common interval.

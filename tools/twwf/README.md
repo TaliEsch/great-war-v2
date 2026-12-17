@@ -1,7 +1,7 @@
 # Shared V2 tools
 ## Interface
 - For map authoring and forecasts see [map tools](../maps/README.md).
-- `thermal.sensor()` locates CPU Tctl. `read(path)` raises on refusal; `allowed(mC)` checks a sample in millidegrees.
+- `thermal.sensor()` locates CPU Tctl. `read(path, window)` raises on refusal. Share one `Window` through the run. `allowed(mC)` checks only immediate limits.
 - [TEST panel](../../docs/tests/panel.md): `python3 -B -m tools.twwf.panel --TEST P12 map M04a` emits one private frame row on stdout, never input or gameplay.
 - `validation` provides `SEATS`, `require`, `number`, `integer`, `label`, `unique`, `one` and `text`; `tools.sim.data` re-exports them.
 - `python3 -B -m tools.twwf.game_data` reads private `--stock work/game/ModTools/src --manual work/web/manual.txt` by default. CI `--project-only` checks XML links and Lua API usage against declared project imports only. Both use luacheck’s parser, never execute or copy game code.
@@ -9,6 +9,7 @@
 - `package.english_table(strings)` writes ordered IDs with English in all 20 locale columns. `package.archive_check(files, out, basename, validate)` seals a normal ZIP; `player_only` excludes TEST code and clock overrides on write and read.
 - `python3 -B -m tools.finish --TEST clock --multiplier 11` (or 40) uses `package.finish_archive`: TEST-only May clock, not `--TEST attacker --scale 1` (forced). No install.
 - `--TEST hq --multiplier 40` (or 11) requests only opposing HQ destruction. `--TEST offer` requests German surrender at ×11. Like `--TEST wallet` it takes neither parameter. `package.wallet_archive` seals the [Belleau budget observer](../../docs/tests/wallet.md) only.
+- `--TEST layers` takes neither parameter. `package.layers_archive` checks the [private sample edits](../../docs/tests/layers.md), not a player field.
 - `--TEST ground` takes neither scale nor multiplier. `package.ground_archive` seals [one scheduled field pair](../../docs/tests/ground.md) from the checked editor workspace; unknown layers fail closed.
 - `package.front_daily(rev,first,second,tile,description)` adds one battle-age scalar and two tactical bindings. `package.front_stock(src)` checks the private baseline; `verify_front(files,first,second,rev)` checks registrations, probe blobs and both byte-pinned solo kits. Rebuild and re-pin after formatting their Lua.
 - `package.memory_observer(rev,tile,receipt=False)` checks literal flags independent of spacing; `verify_memory` checks the full campaign registrations.
@@ -18,11 +19,11 @@
 - `python3 -B -m tools.twwf.ledger [--at YYYY-MM-DDTHH:MM:SSZ]` reports count and clocks. `--check` checks PROGRESS; only `--write` refreshes its summary line.
 - `ledger.check_changes(previous,current,branch)` takes parsed ledgers and a verified PR ref (`--base SHA --branch REF` in CI); only same-repo `w/E<number>` can promote.
 ## Invariants
-- One cutoff: refuse or stop at Tctl ≥92°C. Require a valid positive reading. No separate cooldown threshold. Host admission, namespace watchdog, sparse evidence and legacy smoke guard share `thermal.py`.
+- Stop at Tctl ≥95°C immediately or ≥92°C continuously for 10 seconds. Reset the interval below 92°C. Require a valid positive reading. No separate cooldown threshold. Host admission, namespace watchdog, sparse evidence and legacy smoke guard share `thermal.py`.
 - `Scenario` requires two ordered objective pairs. Route scores and masks are not game results. `sweep(path, goal, full=False, *, size, pixel, band, radius, clear)` binds the five grid options by name only.
 - Seal only reviewed members; never install over another tree. No Steam, personal profile or real-game operations.
 - `features.json`: new credit needs matching evaluator ID and evidence UTC in the linked `docs/tests/*.md` note or simple heading section. P5 alone predates evaluation. `pending_tests` tracks original implementation UTC until real test or explicit cut. Both clocks show overdue, not a merge failure.
 ## Side effects
-- `thermal.safe(path)` prints samples; `monitor` terminates the editor driver on refusal.
+- `thermal.safe(path, window)` prints samples; `monitor` terminates the editor driver on refusal.
 - Map staging, simulator exports and packaging write selected private outputs, never tracked game files.
 - `tools/check` exercises [offline controls](tests/README.md). See [architecture](../../ARCHITECTURE.md).

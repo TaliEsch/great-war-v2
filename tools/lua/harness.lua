@@ -6,6 +6,19 @@ local function confirm(value, ...)
     end
     return value, ...
 end
+local function survey_rows(env, rows)
+    confirm(rows[2] == 'D0 none' and rows[3] == 'E none', 'ground deployment rows')
+    for _ = 1, 4 do
+        env.CTrenchPauseTimer()
+    end
+    confirm(rows[2] == 'D2 none' and rows[3] == 'X-81:349 Y-710:101', 'loaded bounds')
+    for _ = 1, 4 do
+        env.CTrenchPauseTimer()
+    end
+    confirm(rows[2] == 'D4 none' and rows[3] == 'E none', 'preserved first read')
+    env.GamePhaseStarted_Handler({ PhaseName = 'GAME_PHASE_TACTICAL_BATTLE' })
+    confirm(rows[2] == 'L0 none' and rows[3] == 'E none', 'ground live row')
+end
 local function host_fixture(source)
     local function load(path, env)
         return setfenv(assert(loadfile(path)), env)()
@@ -77,6 +90,7 @@ local function host_fixture(source)
         local instruments = {
             ['MapScripts.V2_TESTGround'] = true,
             ['MapScripts.V2_TESTWork'] = true,
+            ['MapScripts.V2_TESTBounds'] = true,
             ['MapScripts.V2_TESTSurvey'] = true,
         }
         env.require = function(key)
@@ -87,6 +101,9 @@ local function host_fixture(source)
                 -- after stock imports, before installing either entry's wrappers.
                 if phase then
                     env.GamePhaseStarted_Handler = phase
+                    if ground then
+                        env.CTrenchPauseTimer = noop
+                    end
                 end
                 return loaded
             end
@@ -140,6 +157,9 @@ local function host_fixture(source)
                 env.Get_Is_Campaign = function()
                     return true
                 end
+                env.PGGame.Get_Map_Playable_Boundary_Coordinates = function()
+                    return { MinX = -81, MaxX = 349, MinY = -710, MaxY = 101 }
+                end
                 env.PGGame.Create_ObjectSet = function()
                     return {}
                 end
@@ -154,9 +174,7 @@ local function host_fixture(source)
             confirm(rows[1] == 'DF ' .. entry .. '  R32  N0  Age17')
             confirm(hidden == false and #rows == 4 and rows[4] == id)
             if survey then
-                confirm(rows[2] == 'D0 none' and rows[3] == 'E none', 'ground deployment rows')
-                env.GamePhaseStarted_Handler({ PhaseName = 'GAME_PHASE_TACTICAL_BATTLE' })
-                confirm(rows[2] == 'L0 none' and rows[3] == 'E none', 'ground live row')
+                survey_rows(env, rows)
             end
             if ground then
                 env.FillTrenchDataByInstance()

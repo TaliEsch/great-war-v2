@@ -10,7 +10,7 @@ from dataclasses import dataclass
 from importlib import import_module
 from pathlib import Path
 
-from tools.twwf.thermal import allowed
+from tools.twwf.thermal import SECOND, Window
 
 SECTOR_COUNT = 8
 VIEW_COUNT = 4
@@ -171,6 +171,8 @@ def configuration(doc):
     recipes = doc["recipes"]
     require(
         "portal" in files
+        and doc["ground"] in files
+        and doc["ground"] != "portal"
         and default in files
         and default != "portal"
         and default + "/init" in recipes
@@ -179,7 +181,7 @@ def configuration(doc):
     )
     policies = handoffs(doc)
     allowed = {
-        None: {"portal", "field", "crossing", "inspection", "visual", "pocket", "forest", "init", "sample"},
+        None: {"portal", "field", "crossing", "inspection", "visual", "pocket", "forest", "init", "sample", "relief"},
         "sealed": {"sealed", "duplicate"},
         "sparse": {"sparse", "author"},
     }
@@ -191,7 +193,8 @@ def configuration(doc):
             field in files
             and field != "portal"
             and mode in allowed[policies.get(field)]
-            and (mode == "sample") == (field == "sample") == (name == "sample/marker")
+            and (mode == "relief") == (field == "elevation") == (name == "elevation/save")
+            and (mode == "sample") == (field == "sample") == (name in ("sample/marker", "sample/shared"))
             and (mode == "init") == (step == "init") == (name == default + "/init"),
             "unknown bind policy",
         )
@@ -332,10 +335,11 @@ def recipe(name, version=None):
     owner, step = name.split("/")
     row = MODEL["recipes"][name]
     mode = row["mode"]
+    require((version == "shared") == (name == "sample/shared"), "incorrect overlay")
     require(
         (version is None and mode != "inspection")
         or (version == "sealed" and mode == "sealed")
-        or (version == "combined" and mode == "sample")
+        or (version in ("combined", "shared") and mode == "sample")
         or (version == "visual" and (row.get("visual") or mode == "inspection")),
         "incorrect overlay",
     )
@@ -429,6 +433,13 @@ def manifest(base, size, pin, targets=None, *, exact=False):
         expected.add(base / rel)
     require(set(base.rglob("*")) == expected, "unexpected handoff")
     return rows
+
+
+def asset(name):
+    """Return the install path for one native map layer, never an arbitrary relative path."""
+    require(re.fullmatch(r"[A-Za-z0-9_]+\.(ted|sob|gpd|cpd)", name), "bad layer name")
+    folders = {".ted": "", ".cpd": "Passability/", ".gpd": "Passability/", ".sob": "ServerObjects/"}
+    return "Data/Art/Maps/" + folders[Path(name).suffix] + name
 
 
 def targets(stem):
@@ -696,12 +707,15 @@ def temperatures(lines):
     """Reject an absent, malformed or unsafe sample in the editor console trace."""
 
     samples = []
+    window = Window()
     for line in lines:
         if line.split(maxsplit=1)[:1] == ["Tctl"]:
-            sample = re.fullmatch(r"Tctl [0-9]+(?:\.[0-9]+)? ([0-9]+)", line)
+            sample = re.fullmatch(r"Tctl ([0-9]+)(?:\.([0-9]{1,9}))? ([0-9]+)", line)
             require(sample, "invalid Tctl sample")
-            samples.append(int(sample[1]))
-    require(samples and all(map(allowed, samples)), "unsafe Tctl")
+            stamp = int(sample[1]) * SECOND + int((sample[2] or "").ljust(9, "0"))
+            samples.append(int(sample[3]))
+            require(window.accept(stamp, samples[-1]), "unsafe Tctl")
+    require(samples, "unsafe Tctl")
     return samples
 
 
@@ -914,6 +928,9 @@ def overlay(work, job, run):
             before = layer_listing(work, job, run)
         with (run / "overlay").open("x") as marker:
             marker.write("sparse\n" + before)
+    elif mode == "relief":
+        source = work / DOCS
+        import_module("tools.maps.mapformat.relief").verify_inputs(source)
     elif mode == "sample":
         reopen = import_module("tools.maps.mapformat.reopen")
         source = reopen.directory(work, job.version)

@@ -25,6 +25,7 @@
 - The JSON writes nothing. Under a heavy claim, comparison compiles a temporary grid solver
   and writes mesh and 40/80-unit grid results and checksums under `tools/maps/bourlon2/.private/TAG`.
   Require an owned physical 0700 parent and a new tag. [build.py](../../tools/maps/bourlon2/build.py)
-  separately writes a Saddles source kit, not native terrain or installed content.
+  separately writes a Saddles source kit, not native terrain or installed content. Its input list
+  includes the [relief recipe](../cambrai/relief.json), generator, sample spacing and raster dimensions.
 - See [research](../../docs/research/bourlon2.md) and [experiment limits](../../docs/tests/bourlon2.md).
   Model costs are neither observed travel times nor win rates.

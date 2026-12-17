@@ -9,7 +9,7 @@ from copy import deepcopy
 from dataclasses import replace
 from io import BytesIO
 from pathlib import Path
-from unittest.mock import Mock, call, patch
+from unittest.mock import ANY, Mock, call, patch
 
 from PIL import Image
 
@@ -37,7 +37,7 @@ class Recipes(unittest.TestCase):
         for name, row in mapio.MODEL["recipes"].items():
             with self.subTest(name=name):
                 if row["mode"] != "inspection":
-                    job = mapio.recipe(name)
+                    job = mapio.recipe(name, "shared" if name == "sample/shared" else None)
                     drive.validate(job.steps, job.mode)
                 if row.get("visual") or row["mode"] == "inspection":
                     view = mapio.recipe(name, "visual")
@@ -76,6 +76,8 @@ class Recipes(unittest.TestCase):
 
     def test_config(self):
         for k, v in [
+            ("ground", "portal"),
+            ("ground", "unknown"),
             ("display", [1600, 1050, 1599]),
             ("palette", [[1, 2, 3]] * 8),
             ("camera", [True, 1, 0.03]),
@@ -112,6 +114,8 @@ class Recipes(unittest.TestCase):
             ("bourlon/height", "duplicate"),
             ("quentin/dress", "pocket"),
             ("quentin/init", "visual"),
+            ("elevation/save", "field"),
+            ("quentin/dress", "relief"),
         ]:
             bad = deepcopy(mapio.MODEL)
             bad["recipes"][name]["mode"] = mode
@@ -197,14 +201,31 @@ class Launch(unittest.TestCase):
         with patch.object(isolate, "held", return_value=None), self.assertRaises(SystemExit):
             isolate.main("inert", "bourlon/init")
 
-    def args(self, name):
+    def args(self, name, version=None):
         with (
             patch.object(isolate, "binaries"),
             patch.object(isolate, "data"),
             patch.object(mapio, "waist_field"),
             patch.object(mapio, "selections"),
         ):
-            return isolate.sandbox(self.work, self.run_dir, mapio.recipe(name), self.work)
+            return isolate.sandbox(self.work, self.run_dir, mapio.recipe(name, version), self.work)
+
+    def test_versioned_sample(self):
+        for key, variant in [("sample/marker", "shared"), ("sample/shared", None), ("sample/shared", "combined")]:
+            with self.assertRaisesRegex(ValueError, "incorrect overlay"):
+                mapio.recipe(key, variant)
+        for key, variant in [("sample/marker", "combined"), ("sample/shared", "shared")]:
+            sample = self.work / ("sample-" + variant)
+            sample.mkdir(mode=0o700)
+            job = mapio.recipe(key, variant)
+            self.assertTrue(job.readonly)
+            drive.validate(job.steps, job.mode)
+            with patch("tools.maps.mapformat.reopen.inspect", return_value="receipt") as inspect:
+                args = self.args(key, variant)
+                inspect.assert_called_once_with(sample, variant)
+                i = args.index("/" + mapio.DOCS)
+                self.assertEqual(args[i - 2 : i], ["--ro-bind", str(sample)])
+                (self.run_dir / "overlay").unlink()
 
     def test_stock_sample_overlay(self):
         sample = self.work / "sample"
@@ -629,15 +650,17 @@ class Coordinator(unittest.TestCase):
         self.assertEqual(
             order[3:10],
             [
-                call.read(self.root),
+                call.read(self.root, ANY),
                 call.idle(peer),
                 call.inkling(user=True),
                 call.inkling(),
                 call.idle(peer),
                 call.locked(),
-                call.read(self.root),
+                call.read(self.root, ANY),
             ],
         )
+        self.assertIs(order[3].args[1], order[9].args[1])
+        self.assertEqual(args[-1], "clear")
         self.assertEqual([c[0] for c in order[10:12]], ["run", "locked"])
         sparse = name == "bourlon/height"
         self.assertEqual(order[12:], [call.confirm(work, run, code, mapio.recipe(name))] if sparse else [])
@@ -646,7 +669,7 @@ class Coordinator(unittest.TestCase):
             self.assertEqual(log.sparse.call_count, 2)
 
     def test_refuse_at_either_preflight(self):
-        for tag, samples in [("initial", ["92000"]), ("final", ["91999", "92000"])]:
+        for tag, samples in [("initial", ["95000"]), ("final", ["91999", "95000"])]:
             sensor, sandbox = Mock(), Mock()
             sensor.read_text.side_effect = samples
             with (

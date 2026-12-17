@@ -28,7 +28,7 @@ class Layers(unittest.TestCase):
             self.assertEqual(3, sum("objective" in n for n in data["nodes"]))
             self.assertEqual(10, sum("spawn" in n for n in data["nodes"]) + len(data["inactive"]))
             self.assertTrue(all("offset" not in n for n in data["nodes"]))
-            for goal, *_ in field.CLAIMS:
+            for goal in ("Station", "Village", "Bridge"):
                 paths = sum(goal in (e["a"], e["b"]) for e in data["edges"])
                 self.assertEqual(paths, 0 if goal == blocked else 4)
         docs[0]["objects"][0]["xyz"][0] *= -1

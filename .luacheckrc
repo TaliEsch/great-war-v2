@@ -105,6 +105,10 @@ files['tools/lua/V2_TESTSurvey.lua'] = {
         Misc = {fields = {'ListBoxText_Set_Text'}}}
 }
 
+files['tools/lua/V2_TESTBounds.lua'] = {
+    read_globals = {PGGame = {fields = {'Get_Map_Playable_Boundary_Coordinates'}}}
+}
+
 local test_player = {fields = {'PlayerRef'}}
 files['tools/lua/V2_TESTWork.lua'] = {
     read_globals = {MapData = {fields = {SideAInfo = test_player, SideBInfo = test_player}},
@@ -156,7 +160,7 @@ for _, path in ipairs({
     'maps/historical/bellicourt/test_probe', 'maps/historical/bellicourt_start/delivery', 'maps/historical/bellicourt_start/fixture', 'lint/selene-std',
     'lua/crises', 'lua/field_refs', 'lua/finish', 'lua/fort', 'lua/front', 'lua/front_memory', 'lua/ground',
     'lua/harness', 'lua/layouts', 'lua/lobby', 'lua/orders', 'lua/preparation', 'lua/starts', 'lua/test_state',
-    'lua/survey', 'lua/test_wallet', 'lua/work'
+    'lua/bounds', 'lua/survey', 'lua/test_wallet', 'lua/work'
 }) do
     files['tools/' .. path .. '.lua'] = {std = 'lua51'}
 end

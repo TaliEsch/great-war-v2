@@ -15,7 +15,9 @@ from . import BINARY, OBJECTS, SUFFIXES, files, identity
 from .border import border
 from .calibration import compare, compare_records
 from .ch import trace
+from .contours import contours
 from .cpd import Passability, inspect_cpd
+from .elevation import candidate, elevation
 from .gpd import Navigation, inspect_gpd
 from .integrity import ranges, residuals
 from .mesh_diff import compare_gpd
@@ -25,6 +27,7 @@ from .quartet import MODES, audit
 from .sob import AXES, Objects
 from .ted import Terrain, probe_ted
 from .ted_diff import compare_ted
+from .transfer import transfer
 from .waist import waist
 from .zones import registration, zones
 
@@ -97,8 +100,11 @@ def run(args):
     if args.verb in comparisons:
         yield comparisons[args.verb](args.before, args.after)
         return
-    if hasattr(args, "sob"):
+    if hasattr(args, "sob") or hasattr(args, "slices"):
         yield _ground(args)
+        return
+    if args.verb == "contours":
+        yield contours(args.training, args.holdout)
         return
     if args.verb == "quartet":
         yield audit(args.sample, args.mode)
@@ -127,6 +133,12 @@ def run(args):
 
 
 def _ground(args):
+    if args.verb == "transfer":
+        return transfer(args.slices)
+    if args.verb == "elevation":
+        if args.candidate:
+            return {name: identity(raw) for name, raw in candidate(args.slices, args.checkpoint).items()}
+        return elevation(args.slices, args.checkpoint)
     if args.verb == "registration":
         return registration(args.sob, args.cpd, args.ted)
     if args.verb == "zones":
@@ -234,6 +246,14 @@ def main():
     scan.add_argument("--layout", action="store_true")
     for name in ("terrain", "gpd", "sob", "cpd", "trace"):
         verbs.add_parser(name).add_argument("paths", type=Path, nargs="*")
+    verbs.add_parser("transfer").add_argument("slices", type=Path)
+    contour = verbs.add_parser("contours")
+    contour.add_argument("training", nargs=2, metavar="TED_SHA")
+    contour.add_argument("--holdout", nargs=2, metavar=("TED", "SHA"))
+    cross = verbs.add_parser("elevation")
+    cross.add_argument("slices", type=Path)
+    cross.add_argument("checkpoint", type=Path)
+    cross.add_argument("--candidate", action="store_true")
     trial = verbs.add_parser("quartet")
     trial.add_argument("sample", type=Path)
     trial.add_argument("mode", choices=MODES)

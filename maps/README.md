@@ -32,5 +32,5 @@
 - Only assigned editor work uses `tools/maps/studio/launch TAG field/step [version]` under a heavy claim.
   The wrapper takes the editor slot; use an independent private prefix and read-only game Data.
   Host preflight can stop an active `llama.service`; resolving a recipe never calls it.
-- Require `0 < CPU Tctl < 92°C` both at admission and throughout the run ([policy](../docs/SANITY.md)).
+- Require valid positive readings throughout; stop on Tctl ≥95°C immediately or ≥92°C continuously for 10 seconds ([policy](../docs/SANITY.md)).
   Keep traces, exports and native layers private. Editor evidence does not establish gameplay.
