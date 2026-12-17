@@ -136,7 +136,8 @@ local function partial()
         return read
     end
     env.SetObjectiveText = function() end
-    env.FillTrenchDataByInstance, env.GamePhaseStarted_Handler = env.SetObjectiveText, env.SetObjectiveText
+    env.FillTrenchDataByInstance = env.SetObjectiveText
+    env.GamePhaseStarted_Handler = function(_) end
     env.Get_Is_Campaign = function()
         return true
     end

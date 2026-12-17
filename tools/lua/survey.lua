@@ -233,10 +233,10 @@ local function rectangle(fault, text, expected)
     end
     confirm(s.hud[early] == 'clock' and s.hud[current] == 'L4 none')
 end
-local box = 'X-12440:12440 Y-14400:3200'
-rectangle(nil, box, box)
-rectangle('bounds', box, 'Map ?')
-for _, bad in ipairs({ false, '', 'invalid', box .. '\n', box .. '0123456789' }) do
+local expectedBounds = 'X-12440:12440 Y-14400:3200'
+rectangle(nil, expectedBounds, expectedBounds)
+rectangle('bounds', expectedBounds, 'Map ?')
+for _, bad in ipairs({ false, '', 'invalid', expectedBounds .. '\n', expectedBounds .. '0123456789' }) do
     rectangle(nil, bad, 'Map ?')
 end
 local function brokenHud()
