@@ -18,47 +18,47 @@ class Relief(unittest.TestCase):
         self.work = Path(self.enterContext(tempfile.TemporaryDirectory())).resolve()
         self.maps = self.work / mapio.DOCS
         self.maps.parent.mkdir(mode=0o700, parents=True)
-        self.parts = {k:k.encode() for k in elevation.PINS}
-        pins = {k:identity(v)['sha256'] for k,v in self.parts.items()}
-        self.enterContext(patch.object(elevation,'PINS',pins))
-        self.enterContext(patch.object(elevation,'candidate',return_value=self.parts))
-        self.readback=self.enterContext(patch.object(mapio,'readback',return_value=self.work))
+        self.parts = {k: k.encode() for k in elevation.PINS}
+        pins = {k: identity(v)["sha256"] for k, v in self.parts.items()}
+        self.enterContext(patch.object(elevation, "PINS", pins))
+        self.enterContext(patch.object(elevation, "candidate", return_value=self.parts))
+        self.readback = self.enterContext(patch.object(mapio, "readback", return_value=self.work))
         self.stage()
 
     def stage(self):
-        relief.stage(self.work,self.work,self.work)
+        relief.stage(self.work, self.work, self.work)
 
     def test_room(self):
-        self.readback.assert_called_once_with(self.work,'quentin','relief-init','init',verify_images=True)
-        job=mapio.recipe('elevation/save')
-        mapio.selections(job,list(self.parts))
-        self.assertEqual(mapio.overlay(self.work,job,self.work),(self.maps,[]))
-        with self.assertRaisesRegex(ValueError,'not empty'):
+        self.readback.assert_called_once_with(self.work, "quentin", "relief-init", "init", verify_images=True)
+        job = mapio.recipe("elevation/save")
+        mapio.selections(job, list(self.parts))
+        self.assertEqual(mapio.overlay(self.work, job, self.work), (self.maps, []))
+        with self.assertRaisesRegex(ValueError, "not empty"):
             self.stage()
-        local(self.maps/'other.sob')
-        with self.assertRaisesRegex(ValueError,'unexpected relief'):
-            mapio.overlay(self.work,job,self.work)
-        (self.maps/'other.sob').unlink()
-        local(self.maps/(elevation.TRIAL+'.ted'))
-        with self.assertRaisesRegex(ValueError,'VALE control pins'):
-            mapio.overlay(self.work,job,self.work)
+        local(self.maps / "other.sob")
+        with self.assertRaisesRegex(ValueError, "unexpected relief"):
+            mapio.overlay(self.work, job, self.work)
+        (self.maps / "other.sob").unlink()
+        local(self.maps / (elevation.TRIAL + ".ted"))
+        with self.assertRaisesRegex(ValueError, "VALE control pins"):
+            mapio.overlay(self.work, job, self.work)
 
     def test_save(self):
-        native=local(self.work/relief.NATIVE,stored())
-        self.enterContext(patch.dict(relief.kit.PINS,{relief.NATIVE:mapio.digest(native)}))
-        local(self.work/'console',b'Tctl 1 87000\n')
-        local(self.maps/(relief.OUTPUT+'.sob'))
-        cpd=local(self.maps/(relief.OUTPUT+'.cpd'), self.parts[elevation.TRIAL+elevation.SOURCE+'.cpd'])
-        nav=local(self.maps/(relief.OUTPUT+'.gpd'),stored(link=2))
-        with patch('builtins.print') as report:
-            relief.compare(self.work,self.work)
-            self.assertIn('87000',report.call_args.args[0])
-            local(nav,stored(flag=0))
-            with self.assertRaisesRegex(ValueError,'different navigation'):
-                relief.compare(self.work,self.work)
+        native = local(self.work / relief.NATIVE, stored())
+        self.enterContext(patch.dict(relief.kit.PINS, {relief.NATIVE: mapio.digest(native)}))
+        local(self.work / "console", b"Tctl 1 87000\n")
+        local(self.maps / (relief.OUTPUT + ".sob"))
+        cpd = local(self.maps / (relief.OUTPUT + ".cpd"), self.parts[elevation.TRIAL + elevation.SOURCE + ".cpd"])
+        nav = local(self.maps / (relief.OUTPUT + ".gpd"), stored(link=2))
+        with patch("builtins.print") as report:
+            relief.compare(self.work, self.work)
+            self.assertIn("87000", report.call_args.args[0])
+            local(nav, stored(flag=0))
+            with self.assertRaisesRegex(ValueError, "different navigation"):
+                relief.compare(self.work, self.work)
             local(cpd)
-            with self.assertRaisesRegex(ValueError,'different elevation'):
-                relief.compare(self.work,self.work)
+            with self.assertRaisesRegex(ValueError, "different elevation"):
+                relief.compare(self.work, self.work)
 
 
-load_tests=registered(Relief)
+load_tests = registered(Relief)

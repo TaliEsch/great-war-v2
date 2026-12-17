@@ -11,8 +11,8 @@ from tools.twwf.validation import require
 
 from . import elevation, mesh_diff
 
-OUTPUT = elevation.TRIAL + '_SHARED'
-NATIVE = elevation.STEM + '_VALE_SHARED.gpd'
+OUTPUT = elevation.TRIAL + "_SHARED"
+NATIVE = elevation.STEM + "_VALE_SHARED.gpd"
 
 
 def verify_inputs(folder, *, saved=False):
@@ -20,60 +20,70 @@ def verify_inputs(folder, *, saved=False):
     mapio.private(folder)
     expected = set(elevation.PINS)
     if saved:
-        expected.update(OUTPUT + suffix for suffix in ('.cpd', '.sob', '.gpd'))
-    require({p.name for p in folder.iterdir()} == expected,'unexpected relief files')
+        expected.update(OUTPUT + suffix for suffix in (".cpd", ".sob", ".gpd"))
+    require({p.name for p in folder.iterdir()} == expected, "unexpected relief files")
     for name in expected:
-        mapio.private(folder/name,False)
-    elevation.verify({k:(folder/k).read_bytes() for k in elevation.PINS})
+        mapio.private(folder / name, False)
+    elevation.verify({k: (folder / k).read_bytes() for k in elevation.PINS})
 
 
 def stage(work, slices, checkpoint):
     """Populate the empty private Documents map folder once, only after init."""
-    mapio.readback(work,'quentin','relief-init','init',verify_images=True)
+    mapio.readback(work, "quentin", "relief-init", "init", verify_images=True)
     folder = work / mapio.DOCS
     mapio.private(folder.parent)
-    folder.mkdir(mode=0o700,exist_ok=True)
+    folder.mkdir(mode=0o700, exist_ok=True)
     mapio.private(folder)
-    require(not any(folder.iterdir()),'not empty')
-    parts=elevation.candidate(slices,checkpoint)
+    require(not any(folder.iterdir()), "not empty")
+    parts = elevation.candidate(slices, checkpoint)
     elevation.verify(parts)
-    for name,body in parts.items():
-        with (folder/name).open('xb') as out:
+    for name, body in parts.items():
+        with (folder / name).open("xb") as out:
             out.write(body)
     verify_inputs(folder)
 
 
-def compare(work,slices):
+def compare(work, slices):
     """Check native readback by tile, never infer travel or engine safety."""
-    run=mapio.readback(work,'elevation','relief-save','save',verify_images=True)
-    peak=max(mapio.temperatures((run/'console').read_text(errors='replace').splitlines()))
-    folder=work/mapio.DOCS
-    verify_inputs(folder,saved=True)
-    original=slices/NATIVE
-    mapio.private(original,False)
-    require(mapio.digest(original)==kit.PINS[NATIVE],'wrong native reference')
-    output=folder/(OUTPUT+'.cpd')
-    require(mapio.digest(output)==elevation.PINS[elevation.TRIAL+elevation.SOURCE+'.cpd'],'different elevation or mask')
-    result=mesh_diff.compare_gpd(original,folder/(OUTPUT+'.gpd'))
-    print(json.dumps({'peak':peak,'navigation':result}))
-    require(result['meshes'] and all(not any(row[key] for key in ('metadata','removed','added','nonlink')) for row in result['meshes'].values()),'different navigation')
+    run = mapio.readback(work, "elevation", "relief-save", "save", verify_images=True)
+    peak = max(mapio.temperatures((run / "console").read_text(errors="replace").splitlines()))
+    folder = work / mapio.DOCS
+    verify_inputs(folder, saved=True)
+    original = slices / NATIVE
+    mapio.private(original, False)
+    require(mapio.digest(original) == kit.PINS[NATIVE], "wrong native reference")
+    output = folder / (OUTPUT + ".cpd")
+    require(
+        mapio.digest(output) == elevation.PINS[elevation.TRIAL + elevation.SOURCE + ".cpd"],
+        "different elevation or mask",
+    )
+    result = mesh_diff.compare_gpd(original, folder / (OUTPUT + ".gpd"))
+    print(json.dumps({"peak": peak, "navigation": result}))
+    require(
+        result["meshes"]
+        and all(
+            not any(row[key] for key in ("metadata", "removed", "added", "nonlink"))
+            for row in result["meshes"].values()
+        ),
+        "different navigation",
+    )
 
 
 def main():
-    parser=argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('slices',type=Path)
-    mode=parser.add_mutually_exclusive_group(required=True)
-    mode.add_argument('--stage',type=Path,metavar='CHECKPOINT')
-    mode.add_argument('--compare',action='store_true')
-    args=parser.parse_args()
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("slices", type=Path)
+    mode = parser.add_mutually_exclusive_group(required=True)
+    mode.add_argument("--stage", type=Path, metavar="CHECKPOINT")
+    mode.add_argument("--compare", action="store_true")
+    args = parser.parse_args()
     os.umask(0o077)
-    work=mapio.ROOT/'work'
-    mapio.private(work,exact=True)
+    work = mapio.ROOT / "work"
+    mapio.private(work, exact=True)
     if args.compare:
-        compare(work,args.slices)
+        compare(work, args.slices)
     else:
-        stage(work,args.slices,args.stage)
+        stage(work, args.slices, args.stage)
 
 
-if __name__=='__main__':
+if __name__ == "__main__":
     main()
