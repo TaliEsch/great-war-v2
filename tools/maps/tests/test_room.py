@@ -27,6 +27,7 @@ class Room(unittest.TestCase):
         self.sample = self.base / "game"
         self.sample.mkdir(mode=0o700)
         self.enterContext(patch.object(isolate, "DATA", self.sample / "Data"))
+        self.recipe_root = mapio.ROOT
         self.enterContext(patch.object(mapio, "ROOT", self.base))
 
     def test_provision(self):
@@ -103,7 +104,8 @@ class Room(unittest.TestCase):
             build.assert_called_once_with("combined", dict.fromkeys(fake, b"fixture"))
             run = self.work / "run"
             run.mkdir(mode=0o700)
-            job = mapio.recipe("sample/marker", "combined")
+            with patch.object(mapio, "ROOT", self.recipe_root):
+                job = mapio.recipe("sample/marker", "combined")
             folder, extras = mapio.overlay(self.work, job, run)
             self.assertEqual((folder, extras), (self.work / "sample-combined", []))
             self.assertEqual((run / "overlay").read_text(), reopen.inspect(folder, "combined"))
