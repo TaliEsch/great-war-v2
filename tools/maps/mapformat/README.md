@@ -2,7 +2,7 @@
 
 ## Interface
 - Lead only: `python3 -EsB -m tools.maps.mapformat.prepare SOURCE` provisions fresh scratch.
-  `python3 -B -m tools.maps.mapformat.reopen SAMPLE [--variant combined] [--verify TAG]` stages or verifies the isolated overlay.
+  `python3 -B -m tools.maps.mapformat.reopen SAMPLE [--variant combined|shared] [--verify TAG]` stages or verifies the isolated overlay.
 - [Trials and tests](../../../workers/W72-report.md): under a heavy claim use `python3 -B -m tools.maps.mapformat` with:
 - `inventory [--layout] [PATH ...]` emits identities and layout probes (JSON lines). Defaults: `work/game/{SampleMods,TerrainEditorData/ModSampleFiles}`. `trace [PATH ...]` probes CRC32 and up to eight chunk boundaries.
   Probes bound the first stored part (32 MiB inflation limit); these are not integrity validators.
