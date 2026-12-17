@@ -6,13 +6,13 @@ from copy import deepcopy
 from functools import lru_cache
 from itertools import combinations
 from math import dist
-from pathlib import Path
 
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 
 from tools.maps.mapformat.design import COLS, HIGH, LOW, ROWS, design, encode
 from tools.maps.mapformat.design import pixel as sample_pixel
+from tools.maps.mapio import ROOT
 from tools.maps.topology import require
 
 HALF_WIDTH = 13660
@@ -28,7 +28,6 @@ BLOCKED = 10
 MAX_SLOPE = 0.18
 
 
-ROOT = Path(__file__).resolve().parents[3]
 SPEC = ROOT / "maps/bourlon/field.json"
 D = json.loads(SPEC.read_text())
 SIZE = COLS, ROWS

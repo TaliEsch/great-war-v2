@@ -4,7 +4,8 @@
 - [relief.json](relief.json) contains the original relief and separate early corridor sketch.
   `from tools.maps.mapformat.design import design`; `field = design('cambrai')`.
   `image = field.encode(field.relief())` gives a NumPy byte raster; `field.graph(image)` the v1 graph.
-- [Bourlon terrain](../../tools/maps/bourlon2/terrain.py) uses only the relief and sample frame.
+- [Bourlon terrain](../../tools/maps/bourlon2/terrain.py) uses the relief and sample frame.
+  `soil` holds the ordered RGB choices for the downstream Saddles ground, not for height generation.
   Its four claims come from [field.json](../bourlon/field.json), not this three-goal graph.
 - See the [dated study and scale limits](../../docs/research/cambrai-terrain.md).
 

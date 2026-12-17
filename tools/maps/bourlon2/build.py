@@ -7,6 +7,7 @@ import numpy as np
 import PIL
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
+from tools.maps.mapformat.design import design
 from tools.twwf.sim import write
 
 from .control import digest, directory, sums
@@ -27,18 +28,7 @@ def earth():
     v = y + 0.17 * x + 5 * np.sin(u / 72)
     row = np.floor(v / 34).astype(int)
     col = np.floor((u + 53 * (row % 3)) / 124).astype(int) + 2
-    soil = np.array(
-        [
-            (201, 180, 143),
-            (224, 210, 167),
-            (215, 196, 153),
-            (174, 178, 136),
-            (198, 192, 149),
-            (192, 165, 136),
-            (187, 181, 139),
-            (217, 211, 172),
-        ]
-    )
+    soil = np.array(design("cambrai").recipe["soil"])
     tint = soil[rng.integers(0, len(soil), (32, 10))[row, col]]
     light = 4 * np.sin(v * 1.53) + 3 * np.sin(u * 0.12) + rng.normal(0, 6, x.shape)
     light -= np.where(v % 34 < FURROW_WIDTH, 17, 0)

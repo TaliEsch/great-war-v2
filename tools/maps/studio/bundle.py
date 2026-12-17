@@ -26,10 +26,6 @@ NAMES = ["Capturable_Region_" + mapio.SECTORS[key] for key in "ABCXYZSN"]
 SECTORS = {CTRL: [7, 6, 0, 3, 4], "SHARED": [6, 0, 6, 6, 6, 7, 7, 3, 4, 7]}
 
 
-def inputs():
-    return mapio.native_files(MAPS, WORK / "inputs", TITLE, ROLES)
-
-
 def check_objects(layer):
     path = MAPS / f"{TITLE}_{layer}.sob"
     return mapio.inventory(
@@ -77,7 +73,7 @@ def regions(path, roles=ROLES, sectors=SECTORS):
 
 
 def manifest():
-    records = mapio.file_records(inputs())
+    records = mapio.file_records(mapio.native_files(MAPS, WORK / "inputs", TITLE, ROLES))
     return dict(
         battle="St Quentin Canal",
         date="1918-09-29",

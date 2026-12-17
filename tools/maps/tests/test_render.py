@@ -11,6 +11,7 @@ from tools.maps.grid import pixels
 from tools.maps.mapformat.design import Design, design, encode
 from tools.maps.mapformat.render import render
 from tools.maps.mapio import ROOT
+from tools.maps.tests.replay import normalize
 from tools.twwf.tests import registered
 
 
@@ -57,6 +58,16 @@ class Render(unittest.TestCase):
             field = Design(dict(round="absolute", paint={"tint": style}))
             with tempfile.TemporaryDirectory() as root, self.assertRaisesRegex(ValueError, "colour basename"):
                 render(field, Path(root).resolve(), ["tint"])
+
+    def test_attestation(self):
+        sources = {"original": "a", "fixed": "b"}
+        data = json.dumps(dict(inputs=sources, map=7), indent=2).encode()
+        result = normalize(data, sources, ["original"])
+        self.assertEqual(json.loads(result), dict(inputs={"fixed": "b"}, map=7))
+        for altered in (dict(reversed(sources.items())), dict(sources, original="c"), dict(sources, extra="d")):
+            with self.assertRaisesRegex(ValueError, "source list"):
+                normalize(data, altered, ["original"])
+        self.assertNotEqual(result, normalize(data + b" ", sources, ["original"]))
 
     def test_bounds(self):
         field = Design(dict(round="offset", level=541, hills=[], anchors=[["a", -14000, 0, {}]]))

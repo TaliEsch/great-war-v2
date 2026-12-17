@@ -79,14 +79,18 @@ def verified(root, legacy):
         "tools/maps/bourlon2/terrain.py",
     ]
     sources = {name: digest((root / name).read_bytes()) for name in names}
-    block = json.dumps(sources, indent=2).replace("\n", "\n  ").encode()
-    require(files[key].count(b'  "inputs": ' + block + b",\n") == 1, "source list or digest")
     print(digest(files[key]), key, digest(sums), "SHA256SUMS")
-    # Compare unchanged source identities as well as every byte outside this verified object.
-    for name in [*changed, "tools/maps/bourlon2/build.py", "tools/maps/bourlon2/terrain.py"]:
-        del sources[name]
-    files[key] = files[key].replace(block, json.dumps(sources).encode(), 1)
+    changed = [*changed, "tools/maps/bourlon2/build.py", "tools/maps/bourlon2/terrain.py"]
+    files[key] = normalize(files[key], sources, changed)
     return files
+
+
+def normalize(data, sources, changed):
+    # Match only the exact ordered member, including its position at the outer indent.
+    block = b'\n  "inputs": ' + json.dumps(sources, indent=2).replace("\n", "\n  ").encode() + b",\n"
+    require(data.count(block) == 1, "source list or digest")
+    common = {k: v for k, v in sources.items() if k not in changed}
+    return data.replace(block, b'\n  "inputs": ' + json.dumps(common).encode() + b",\n", 1)
 
 
 def compare(before, after):
