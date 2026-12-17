@@ -87,6 +87,7 @@ local signatures = {
     ['PGGame.Get_Instance_Name'] = '',
     ['PGGame.Get_Object_Attribute_Value'] = 'any string',
     ['PGGame.Get_Player_Population'] = 'any',
+    ['PGGame.Get_Map_Playable_Boundary_Coordinates'] = '',
     ['PGGame.Get_Player_Supply'] = 'any',
     ['PGGame.Create_ObjectSet'] = '',
     ['PGGame.ObjectSet_Values'] = 'any',

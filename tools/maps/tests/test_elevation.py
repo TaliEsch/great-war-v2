@@ -95,14 +95,15 @@ class Elevations(unittest.TestCase):
 
     def test_candidate(self):
         data = _inputs()
-        donor = _sample(heights=(7, 2, 3, 4, 5, 6), colour=bytes(24), unknown=b"donor only")
+        planes = {p: (0, p, 0, -p, 0, 2 * p) for p in (37, 38, 39)}
+        donor = _sample(heights=(7, 2, 3, 4, 5, 6), planes=planes, colour=bytes(24), unknown=b"donor only")
         data[mapio.STEM + ".ted"] = donor
         cpd = _cpd([n * 0.048828125 for n in (7, 4, 2, 5, 3, 6)])
         data[mapio.STEM + "_ALLIED_CTRL.cpd"] = cpd
         trial = "V2_ELEVATION_VALE"
         prefix = trial + "_SRC_SHARED"
         expected = {
-            trial + ".ted": _sample(heights=(7, 2, 3, 4, 5, 6)),
+            trial + ".ted": _sample(heights=(7, 2, 3, 4, 5, 6), planes=planes),
             prefix + ".cpd": Passability(cpd).reserve(0, 0, 1, 1),
             prefix + ".sob": b"original refs",
             prefix + ".gpd": stored(),
