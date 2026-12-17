@@ -20,6 +20,7 @@
 - Keep map data and registered recipes in [maps](../../maps/README.md); see [tests](tests/README.md).
 
 ## Invariants
+- [SHARED-FOLDERS](SHARED-FOLDERS) is the PR precheck allowlist (one name per line, `#` comments). Propose new shared folders in the same PR. Except in tests and fixtures, new shared files cannot be named after `maps/<name>/` directories. Keep field values and recipes there, not in shared code.
 - One cutoff: refuse or stop at Tctl ≥92°C. Require a valid positive reading. No separate cooldown threshold. Host admission, namespace watchdog, sparse evidence and legacy smoke guard share `tools.twwf.thermal`.
 - Fail closed on lost sensors. An editor abort exits the driver; the namespace reaps its children.
 - Require a private physical work directory, slot and prefix lock, reviewed binaries, and read-only Data. A field recipe is data, not an arbitrary script path. Keep handoffs immutable and use fresh run tags.
