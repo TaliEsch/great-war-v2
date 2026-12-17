@@ -67,10 +67,13 @@ class Replay(unittest.TestCase):
         for route, box in [
             ("front", (320, 626, 480, 710)),
             ("manager", (65, 30, 130, 50)),
+            ("belleau", (920, 420, 1040, 460)),
+            ("belleau", (1120, 480, 1200, 520)),
             ("notice", (266, 108, 1014, 530)),
         ]:
             self.image.paste("white", box)
             self.assertEqual(self.replay("P99b", route), 1)
+            (self.run_dir / f"auto-{route}-1.png").unlink()
             self.image.paste("gray", box)
         self.assertFalse(self.inputs())
 
@@ -98,8 +101,22 @@ class Replay(unittest.TestCase):
         self.assertEqual(len(self.inputs()), 6)
         self.assertEqual(self.inputs()[-2:], [call("game-click", "1121", "572"), call("game-click", "982", "669")])
 
-    def test_difficulty_check_before_start(self):
-        for route, box in [("campaign", (1005, 563, 1066, 584)), ("soldier", (1102, 535, 1120, 551))]:
+    def test_stop_at_player_loadout(self):
+        for route in ("belleau", "infantry"):
+            self.assertEqual(self.replay("P99b", route), 0)
+        self.assertEqual(len(self.inputs()), 6)
+        self.assertEqual(
+            self.inputs()[3:],
+            [call("game-click", "802", "660"), call("game-click", "334", "235"), call("game-click", "198", "279")],
+        )
+
+    def test_wrong_selection_before_commit(self):
+        for route, box in [
+            ("campaign", (1005, 563, 1066, 584)),
+            ("soldier", (1102, 535, 1120, 551)),
+            ("belleau", (323, 351, 535, 438)),
+            ("infantry", (32, 177, 92, 237)),
+        ]:
             name = self.env["ROUTES"][route][-1].reference
             path = self.evidence / (name + ".png")
             image = self.image.copy()

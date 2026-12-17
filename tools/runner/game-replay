@@ -39,12 +39,21 @@ DIGESTS = {
     "P20b/R09a": "6144b75b256e37ff10a8382d6cf9edba65c253bee98ad30c3671f310799f7249",
     "P20b/R09b": "d1883e7c948b82007b18471e89b8c3ecc4311907a43df35595d55dec1bc4ed36",
     "P20b/R09c": "c44f533e7d4b96328ff637dc21a8eb89f513f8dcae1f9739c8a582cbc7c44cc7",
+    "P22/S01p": "f9f1c6962f3babae47e7cebebb05734db6ae1875ce523e051525aaad48228611",
+    "P22/S02a": "20424afbd19e0a144dd0cbc9857b2b027fb46a180cab21544fbdb94f82106db5",
+    "P22/S02c": "a4daec3258213bfc9e7bb7f3aedd0e2f553ba09df5560d6a802a8abacfafceab",
+    "P22/S02d": "7e4a4208133c9b73873a8c5f4d3ffe42cccf61fae457ab949f6d506b7c191e14",
+    "P16/S03b": "8da4b95175076595706cc3c3aec6df682c7fef5610a47c3ea058af617ea4c5cd",
+    "P16/S03c": "416369246b0afdcdabbc08d542165812cd317c416ff90c297eeda4f44b65afb7",
 }
 
 # RGB mean absolute differences on the preview and disambiguating panels.
 MAP = (((320, 626, 480, 710), 10), ((310, 562, 910, 705), 10))
 # The map recentres after End Turn. Distinguish the month and any attack preview.
 JUNE = (*MAP, ((1180, 697, 1240, 713), 6), ((522, 337, 581, 421), 18))
+# The Next button does not change when the map selection changes.
+MAP_LIST = (((323, 351, 535, 438), 8),)
+ARMY = (((32, 177, 370, 355), 6),)
 # Check scenario, difficulty label and third star separately. The panel alone
 # matched Soldier and Trainee despite the different difficulty settings.
 DIFFICULTY = (
@@ -72,6 +81,17 @@ ALLIED = (
 ROUTES = {
     "notice": (Step("P17/R01h", ("game-key", "space"), 1, 0, (((266, 108, 1014, 530), 1),)),),
     "manager": (Step("P19/R01j", ("game-click", "97", "40"), 18, 8),),
+    "belleau": (
+        # Manager layout alone matches both campaign and disabled kits.
+        Step("P22/S01p", ("game-click", "267", "587"), 7, 8, (((920, 420, 1040, 460), 7), ((1120, 480, 1200, 520), 8))),
+        Step("P22/S02a", ("game-click", "125", "365"), 18, 8),
+        Step("P22/S02c", ("game-click", "352", "366"), 7, 8, MAP_LIST),
+        Step("P22/S02d", ("game-click", "802", "660"), 7, 8, MAP_LIST),
+    ),
+    "infantry": (
+        Step("P16/S03b", ("game-click", "334", "235"), 7, 8, ARMY),
+        Step("P16/S03c", ("game-click", "198", "279"), 7, 8, ARMY),
+    ),
     "campaign": (
         Step("P19/R01k", ("game-click", "280", "589"), 7, 8),
         *ALLIED,
