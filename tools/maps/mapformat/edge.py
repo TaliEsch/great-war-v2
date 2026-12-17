@@ -10,7 +10,7 @@ from xml.etree import ElementTree as ET
 from tools.maps import mapio, variant
 from tools.maps.thionville import layout, readback
 from tools.twwf import package
-from tools.twwf.validation import label, one, require, text, unique
+from tools.twwf.validation import integer, label, one, require, text, unique
 
 INSTANCES = "Data/XML/V2_TESTEdgeInstances.xml"
 REGIONS = "Data/XML/V2_TESTEdgeRegions.xml"
@@ -18,15 +18,29 @@ FIELD = mapio.MODEL["ground"]
 STEM = mapio.MODEL["files"][FIELD]
 RECIPE = mapio.ROOT / "maps" / FIELD / "ground.json"
 require(RECIPE.resolve() == RECIPE and RECIPE.is_file(), "nonlocal campaign recipe")
-GROUND = json.loads(RECIPE.read_bytes(), object_pairs_hook=unique)
+
+
+def recipe(doc):
+    """Check one directed campaign pair and the exact art inventory."""
+    headers = {"title", "subtitle", "description"}
+    require(isinstance(doc, dict) and doc.keys() == headers | {"windows", "pins", "source", "target"}, "ground keys")
+    for key in headers:
+        label(doc[key])
+    require(integer(doc["source"], 1) != integer(doc["target"], 1), "same region")
+    visits = doc["windows"]
+    require(isinstance(visits, list) and all(re.fullmatch("[A-Z]+", label(w)) for w in visits)
+            and len(visits) == len(set(visits)) == len(package.FRONT_TAGS), "unsafe window")
+    expected = {f"{STEM}_{w}_{role}.{ext}" for w in visits for role in ("CTRL", "SHARED") for ext in ("sob", "cpd", "gpd")}
+    pins = doc["pins"]
+    require(isinstance(pins, dict) and pins.keys() == expected | {STEM + ".ted"}, "layer names")
+    require(all(re.fullmatch("[0-9a-f]{64}", label(pin)) for pin in pins.values()), "layer pin")
+    return doc
+
+
+GROUND = recipe(json.loads(RECIPE.read_bytes(), object_pairs_hook=unique))
 FAMILY = STEM + "_ALLIED"
 WINDOWS = GROUND["windows"]
-require(
-    isinstance(WINDOWS, list)
-    and len(WINDOWS) == len(set(WINDOWS)) == len(package.FRONT_TAGS)
-    and all(re.fullmatch("[A-Z]+", w) for w in WINDOWS),
-    "unsafe window",
-)
+SOURCE = GROUND["source"]
 TARGET = GROUND["target"]
 PINS = GROUND["pins"]
 SCRIPTS = package.LUA + "MapScripts/"
@@ -73,7 +87,7 @@ def _regions(xml):
     stock = ET.parse(xml / "Objects/Strategic/Strategic_Regions.xml").getroot()
     regions = unique((label(obj.get("Name")).strip().casefold(), obj) for obj in stock)
     result = ET.Element("ObjectTypeList")
-    for source, target, owner, other in ((package.VERDUN, TARGET, 1, 2), (TARGET, package.VERDUN, 2, 1)):
+    for source, target, owner, other in ((SOURCE, TARGET, 1, 2), (TARGET, SOURCE, 2, 1)):
         name = f"Strategic_Region_{source}"
         obj = regions.get(name.casefold())
         require(obj is not None and obj.get("Name") == name, f"missing exact {name}")
@@ -99,7 +113,7 @@ def layers(src: Path) -> dict[str, bytes]:
     """Read private ModTools/src and return two registration payloads. No scalar, config or writes."""
     xml = src / "xml"
     # Validate reciprocal markers, aliases and paired layouts BEFORE splitting the Allied side.
-    opening = variant.forecast(xml, variant.Visit(package.VERDUN, TARGET, "allied", date(1916, 5, 1), 0))
+    opening = variant.forecast(xml, variant.Visit(SOURCE, TARGET, "allied", date(1916, 5, 1), 0))
     require(opening.marker == 0 and opening.families == (package.FRONT_FAMILY,), f"wrong {FIELD.title()} orientation")
     package.front_stock(src)
     return {INSTANCES: _instances(xml), REGIONS: _regions(xml)}

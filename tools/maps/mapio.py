@@ -171,6 +171,7 @@ def configuration(doc):
     recipes = doc["recipes"]
     require(
         "portal" in files
+        and doc["ground"] in files and doc["ground"] != "portal"
         and default in files
         and default != "portal"
         and default + "/init" in recipes

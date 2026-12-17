@@ -76,6 +76,8 @@ class Recipes(unittest.TestCase):
 
     def test_config(self):
         for k, v in [
+            ("ground", "portal"),
+            ("ground", "unknown"),
             ("display", [1600, 1050, 1599]),
             ("palette", [[1, 2, 3]] * 8),
             ("camera", [True, 1, 0.03]),
