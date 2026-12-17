@@ -207,6 +207,21 @@ class FinishTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 package.finish_files("HEAD", winner="hq", scale=bad)
 
+    def test_offer_requires_unscaled_stock_opening(self):
+        clock = package.finish_files("HEAD", winner="clock", scale=11)
+        files = package.finish_files("HEAD", winner="offer", scale=11)
+        helper = package.LUA + "MapScripts/V2_TESTOffer.lua"
+        entry = package.LUA + "MapScripts/V2_FrontA.lua"
+        self.assertEqual(files.keys() - clock.keys(), {helper})
+        self.assertEqual(files[helper], Path(package.TEST_OFFER).read_bytes())
+        self.assertEqual({k for k in clock if clock[k] != files[k]}, {META, "TheGreatWar_Mod.jpg", entry})
+        self.assertTrue(files[entry].endswith(b"('offer',11,require('MapScripts.V2_TESTOffer'))\n"))
+        with self.assertRaisesRegex(ValueError, "TEST content"):
+            package.manifest(files, "HEAD", "docs/DAILY.md")
+        for bad in (1, 11.0, 40):
+            with self.assertRaises(ValueError):
+                package.finish_files("HEAD", winner="offer", scale=bad)
+
     def test_wallet_isolated_from_campaign(self):
         stem, *pin = package.KITS["belleau"]
         entry = package.LUA + f"MapScripts/{stem}.lua"
@@ -244,6 +259,8 @@ class FinishTest(unittest.TestCase):
             ("ordinary.lua", Path(package.TEST_STATE).read_bytes()),
             ("ordinary.lua", Path(package.TEST_WALLET).read_bytes()),
             ("ordinary.lua", Path(package.TEST_COMMAND).read_bytes()),
+            ("ordinary.lua", Path(package.TEST_OFFER).read_bytes()),
+            ("ordinary.lua", b"HARDCHOICE_AI_SURRENDER_AS_GERMANS_00"),
             ("normal.xml", "V2_TestFinish".encode("utf-16")),
             ("ordinary.lua", b"PGServer.Kill_Object"),
             ("valid.lua", b"Force_Team_Win"),

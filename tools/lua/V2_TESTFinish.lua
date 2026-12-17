@@ -50,9 +50,9 @@ end
 
 local function request(winner, scale, command)
     local a, b = sides()
-    if winner == 'hq' then
+    if winner == 'hq' or winner == 'offer' then
         if a and b then
-            command(a, b)
+            command(a, b, sides)
         end
         return
     end
@@ -100,6 +100,9 @@ local function clock_after()
 end
 
 local function supported(winner, scale, command)
+    if winner == 'offer' then
+        return type(command) == 'function' and scale == 11
+    end
     if winner == 'hq' then
         return type(command) == 'function' and (scale == 11 or scale == 40)
     end

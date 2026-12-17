@@ -67,6 +67,8 @@ def player_only(files):
         b"client_set_victory_scale",
         b"kill_object",
         b"killhq",
+        b"aieventtest",
+        b"hardchoice_ai_surrender_as_",
         b"main_timer_count",
     )
     for name, data in files.items():
@@ -615,6 +617,8 @@ def verify_memory(files, *, receipt=False):
 
 
 TEST_COMMAND = "tools/lua/V2_TESTCommand.lua"
+TEST_OFFER = "tools/lua/V2_TESTOffer.lua"
+TEST_CALLBACKS = {"hq": TEST_COMMAND, "offer": TEST_OFFER}
 TEST_SCRIPT = "tools/lua/V2_TESTFinish.lua"
 TEST_STATE = "tools/lua/V2_TESTState.lua"
 TEST_WALLET = "tools/lua/V2_TESTWallet.lua"
@@ -626,10 +630,8 @@ TEST_ROOT = "V2_TEST"
 def finish_files(rev, *, winner, scale):
     """Compose the entire private TEST payload from pinned blobs, never from a daily ZIP."""
     matched = winner in ("clock", "hq")
-    require(
-        type(scale) is int
-        and (scale in (11, 40) if matched else winner in ("attacker", "defender") and scale in (1, 2))
-    )
+    scales = {"attacker": (1, 2), "defender": (1, 2), "offer": (11,)}
+    require(type(scale) is int and scale in ((11, 40) if matched else scales.get(winner, ())))
     src = snapshot(rev, ["mod/" + key for key in (*FRONT_INPUTS, META)] + [TEST_SCRIPT, TEST_STATE])
     helper = src.pop(TEST_SCRIPT)
     state = src.pop(TEST_STATE)
@@ -639,7 +641,7 @@ def finish_files(rev, *, winner, scale):
     _register_front(links)
     files[CONFIG] = xml_bytes(links)
     _front_controls(files, fields=False)
-    if matched:
+    if matched or winner == "offer":
         # Only the scalar, A-entry tag and manager labelling vary within each pair.
         age = ET.fromstring(files[FRONT_AGE])
         age.find("GameConstantsClass/BattleAgeBattleCountMultiplier").text = str(scale)
@@ -649,14 +651,16 @@ def finish_files(rev, *, winner, scale):
     for leaf in "AB":
         files[LUA + f"MapScripts/V2_Front{leaf}.lua"] += b"\nrequire('MapScripts.V2_TESTState')\n"
     command = ""
-    if winner == "hq":
-        files[LUA + "MapScripts/V2_TESTCommand.lua"] = snapshot(rev, [TEST_COMMAND])[TEST_COMMAND]
-        command = ",require('MapScripts.V2_TESTCommand')"
+    if script := TEST_CALLBACKS.get(winner):
+        callback = Path(script).stem
+        files[LUA + f"MapScripts/{callback}.lua"] = snapshot(rev, [script])[script]
+        command = f",require('MapScripts.{callback}')"
     call = f"\nrequire('MapScripts.V2_TESTFinish')('{winner}',{scale}{command})\n"
     files[LUA + "MapScripts/V2_FrontA.lua"] += call.encode("ascii")
     files[LUA + "MapScripts/V2_TESTFinish.lua"] = helper
     description, label = {
         "clock": ("May Thionville: 45 seconds, stock scoring.", f"45 SEC   /   AGE x{scale}"),
+        "offer": ("May Thionville: German surrender offer. Choose in UI.", "SURRENDER OFFER"),
         "hq": ("May Thionville: enemy HQ only, stock scoring.", f"ENEMY HQ   /   AGE x{scale}"),
     }.get(
         winner, ("Requests first Thionville result. Not for normal play.", f"{winner.upper()} WIN   /   SCALE {scale}")

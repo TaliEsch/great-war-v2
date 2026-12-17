@@ -1,5 +1,6 @@
 -- Host records observed at the tactical boundary. No executable stubs.
 ---@class V2Side
+---@field CPoints {CPointsOwned: integer, CPointsMax: integer}
 ---@field TeamRef integer
 ---@field PlayerRef userdata
 ---@field FactionRef string
