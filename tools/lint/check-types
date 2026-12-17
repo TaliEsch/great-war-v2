@@ -157,15 +157,17 @@ check finish map load front finish
 check state map state rows
 check wallet map wallet rows
 check survey survey
-mkdir -p "$tmp/bounds"
-cat > "$tmp/bounds/coordinate.lua" <<'LUA'
+mkdir "$tmp/coordinate"
+cat > "$tmp/coordinate/coordinate.lua" <<'LUA'
 local area = PGGame.Get_Map_Playable_Boundary_Coordinates()
 if area then
     return (area.MaxX - area.MinX) * (area.MaxY - area.MinY)
 end
 return nil
 LUA
-check bounds bounds
+check coordinate bounds
+# Require the separate real VM as soon as either the reader or its harness lands.
+if [[ -e tools/lua/V2_TESTBounds.lua || -e tools/lua/bounds.lua ]]; then check bounds bounds; fi
 check work work
 check ground ground
 check editor map editor points
