@@ -7,14 +7,14 @@ from difflib import SequenceMatcher
 
 LUA = "mod/Data/luaversions/current/lua/"
 CORE = tuple(LUA + f"V2/{name}.lua" for name in ("Core", "Store", "Util"))
-PYTHON = ("tools/twwf/validation.py", "tools/twwf/variant.py")
+PYTHON = ("tools/twwf/validation.py", "tools/maps/variant.py")
 EXPORT = (
     *CORE,
     *PYTHON,
     "tools/twwf/__init__.py",
     "tools/twwf/tests/__init__.py",
-    "tools/twwf/tests/test_variant.py",
-    "tools/selector.py",
+    "tools/maps/tests/test_variant.py",
+    "tools/maps/selector.py",
     "tools/lua/harness.lua",
     "tools/lua/front_memory.lua",
     LUA + "MapScripts/V2_Campaign.lua",

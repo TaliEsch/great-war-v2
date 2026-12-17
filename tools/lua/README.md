@@ -2,7 +2,7 @@
 
 ## Interface
 - [V2_TESTWork.lua](V2_TESTWork.lua) returns `read(x,y)` for the tactical VM after stock imports.
-  Call `read(2420,-1180)` at the [shared pad](../../maps/thionville/README.md). Caller owns phase and display.
+  Call `read(2420,-1180)` at the [shared pad](../maps/thionville/README.md). Caller owns phase and display.
 - One ASCII string, e.g. `B02 2420,-1180 @90 F1 001 0/1`. `B` Basic or `A` Advanced;
   `01`–`05` is the exact variant when present. Centre and logical facing round to the nearest unit.
   `F1` is the owner's faction, not the builder. Bits: Dead, Damaged, CanGarrison, in that order.
@@ -36,5 +36,5 @@
   On fill (no returns), check the raw leaf before writes. Bind AI `_000` by HQ Y (>0 north, <0 south).
   No player, age or fort seed, automatic packaging or assurance of native restoration.
 - Under heavy: `lua5.1 tools/lua/ground.lua [work/game/ModTools/src/lua/ [LAYOUT_ROOT/ [advance]]]`.
-  Fake engine; default [layouts](../../maps/thionville/layout.py) require two offers per side, no pad.
+  Fake engine; default [layouts](../maps/thionville/layout.py) require two offers per side, no pad.
   `advance` requires one extra first VALE north offer at (2420,−1180). Never offer it on RIDGE.

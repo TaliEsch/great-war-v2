@@ -9,13 +9,13 @@ Linux, Python 3.14.4, Pillow 12.1.1 (including `ImageDraw.circle`), DejaVu Sans 
 ```bash
 set -eu
 umask 077
-P=tools/bellicourt/.private
+P=tools/maps/historical/bellicourt/.private
 git check-ignore -q "$P/probe"
 mkdir -m 700 "$P"             # must be new, not a symlink
 H=/home/tali/.local/lib/node_modules/@openchamber/web/build/bin/heavy.cjs
 /usr/bin/node "$H" wait 'Bellicourt fixture suite'
 # Use the new ticket returned by wait, not the literal placeholder.
-/usr/bin/node "$H" claim TICKET -- taskset -c 0 nice -n 15 /usr/bin/time -f '%e s wall %M KB' python3 -B -m unittest discover -s tools/bellicourt -t . -v
+/usr/bin/node "$H" claim TICKET -- taskset -c 0 nice -n 15 /usr/bin/time -f '%e s wall %M KB' python3 -B -m unittest discover -s tools/maps/historical/bellicourt -t . -v
 ```
 
 Each `wait` gets its own short foreground timeout; claim only after admission, keeping the command in the foreground until exit. No game lock needed for these offline commands. No dependency on a game copy for staging or fixtures. No private files in git.
@@ -37,7 +37,7 @@ ModTools/src/lua/pglua/Libs/PGGame/{ObjectManipulation,Players,TerrainRegions}.l
 
 ```bash
 /usr/bin/node "$H" wait 'Bellicourt shipped references'
-/usr/bin/node "$H" claim TICKET -- taskset -c 0 nice -n 15 /usr/bin/time -f '%e s wall %M KB' python3 -B -m tools.bellicourt.study
+/usr/bin/node "$H" claim TICKET -- taskset -c 0 nice -n 15 /usr/bin/time -f '%e s wall %M KB' python3 -B -m tools.maps.historical.bellicourt.study
 ```
 
 This compares the sample append and tags, base inheritance, seat assignments, year and Central UI references, active card/variant counts, start files, states, object types, claim overrides and public API identifiers. It does **not** execute those sources, validate native XML defaults, prove loader order, parse packed files, or certify the menu has a free slot.
@@ -49,10 +49,10 @@ Use **one** canonical absolute path to the existing dedicated import root contai
 ```bash
 IN="$PWD/work/review/wave3.6qAwMzuX/bellicourt"
 /usr/bin/node "$H" wait 'Bellicourt W5 preflight'
-/usr/bin/node "$H" claim TICKET -- taskset -c 0 nice -n 15 python3 -B -m tools.bellicourt.stage --dry-run "$IN" first
+/usr/bin/node "$H" claim TICKET -- taskset -c 0 nice -n 15 python3 -B -m tools.maps.historical.bellicourt.stage --dry-run "$IN" first
 # Only on completion; same input, same new tag, different ticket.
 /usr/bin/node "$H" wait 'Bellicourt W5 blocked overlay'
-/usr/bin/node "$H" claim TICKET -- taskset -c 0 nice -n 15 python3 -B -m tools.bellicourt.stage "$IN" first
+/usr/bin/node "$H" claim TICKET -- taskset -c 0 nice -n 15 python3 -B -m tools.maps.historical.bellicourt.stage "$IN" first
 (cd "$P/blocked-first" && sha256sum -c SHA256SUMS)
 ```
 
@@ -66,7 +66,7 @@ IN="$PWD/work/review/wave3.6qAwMzuX/bellicourt"
 
 One CPU (0), nice 15, separate claimed jobs, times exclude queue. Wall and peak RSS from GNU time, fixture duration per unittest. No private inputs or raw logs needed in git.
 
-* `tools/bellicourt/study.py`, one local comparison: 0.07 s wall, 40,164 KiB. Seven historical variants, six listed, each variant specifies two start SOBs; matched sample append, Central seat, seven observer types, 14 public Lua symbols. Not a claim that every example works.
+* `tools/maps/historical/bellicourt/study.py`, one local comparison: 0.07 s wall, 40,164 KiB. Seven historical variants, six listed, each variant specifies two start SOBs; matched sample append, Central seat, seven observer types, 14 public Lua symbols. Not a claim that every example works.
 * `test_stage.py` + `test_lua.py` with `test_probe.lua`: 12 unittest methods, 0.256 s (0.34 s process wall, 136,188 KiB peak). One synthetic positive CLI dry/build pair, readback, deterministic manifest, text and four exact-size TGA checks. Temporary 0700 test output discarded. Negative cases include aliases, directory and file links, FIFO, extra directory, truncation, equal-size corruption, wrong seat, duplicate destination, seven independently re-pinned role faults and eight XML mutations. Production pins cross-checked against W5's recorded hashes; tiny stand-ins rejected under those pins. Test-only dictionary substitution inside the Python process, no other input mode. Discovery uses the package marker; overwrite at the CLI is argparse exit 2, not a returned exception from the lower-level routine.
 * LuaJIT exercises our file in an isolated stub environment, not the shipped scripts. Six cases: expected, empty, partial/error/overflow, wrong instance, load, registration failure. One complete synthetic trace: 21 collections, 55 tagged lines after repeated Main, unrelated and duplicate phase events. Empty: 25 lines. Partial: missing HQ, overflow, unavailable bridge, sanitized invalid name and continued reserve inspection. No inference about signal timing, CObjectRef validity, runtime print destination, actual claims, lease, visibility, balance or performance in battle.
 * Zero real bundle runs here, zero launches, combat simulations and calibration observations; error unknown. The [W5 survey](bellicourt-layers.md#w2--what-to-test-first) has nine paired incomplete cases, not a W1 input. A diagnostic deliberately adds no decision or bonus to score. Still need independent review, legal exits, route alternatives, cover/sight/elevation and timing, then calibrated paired simulator policies from both seats and a short safe smoke per BRIEF. Do not convert fixture counts into wins.
