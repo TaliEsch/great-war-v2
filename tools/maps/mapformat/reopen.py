@@ -2,10 +2,11 @@
 
 import argparse
 import os
+import stat
 from importlib import import_module
 from pathlib import Path
 
-from tools.maps import mapio
+from tools.maps import isolate, mapio
 from tools.maps.mapio import require
 
 from . import identity
@@ -22,12 +23,22 @@ PINS = {
 
 def marker(sample):
     """Rename a sample quartet; change only the one known coordinate in the bytes."""
+    require(sample == isolate.DATA.parent, "not the private sample root")
+    mapio.private(sample, exact=True)
     folder = sample / "SampleMods/SkirmishTestMap/Data/Art/Maps"
     result = {}
     for suffix, pin in PINS.items():
         sub = {".ted": "", ".sob": "ServerObjects"}.get(Path(STEM + suffix).suffix, "Passability")
         path = folder / sub / (STEM + suffix)
-        require(path.resolve(strict=True) == path and path.is_file(), "linked sample")
+        require(path.parent.resolve(strict=True) == path.parent, "linked sample directory")
+        info = path.lstat()
+        require(
+            path.resolve(strict=True) == path
+            and stat.S_ISREG(info.st_mode)
+            and info.st_uid == os.getuid()
+            and info.st_nlink == 1,
+            "unsafe sample",
+        )
         data = path.read_bytes()
         require(identity(data)["sha256"] == pin, "not the stock sample")
         if suffix.endswith(".sob"):

@@ -7,7 +7,7 @@ Start from a clean checkout with a fresh, physical 0700 `work` directory.
 Use `umask 077`, the heavy scheduler, and only one game/editor, including during preparation.
 
 ```bash
-tools/maps/mapformat/prepare "$SOURCE"
+python3 -EsB -m tools.maps.mapformat.prepare "$SOURCE"
 python3 -B -m tools.maps.mapformat.reopen "$SAMPLE"
 tools/maps/studio/launch marker-init quentin/init
 tools/maps/studio/launch marker-view sample/marker
