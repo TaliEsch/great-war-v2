@@ -39,11 +39,14 @@ def difference(before, after):
 
 
 def emit(name, data):
+    require(name and name == Path(name).name and name not in (".", ".."), "expected basename")
     folder = Path(tempfile.mkdtemp(dir=mapio.DROPS, prefix="mapformat-"))
     mapio.private(folder, exact=True)
-    with mapio.directory(folder) as fd:
-        with os.fdopen(os.open(name, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600, dir_fd=fd), "wb") as out:
-            out.write(data)
+    with (
+        mapio.directory(folder) as fd,
+        os.fdopen(os.open(name, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600, dir_fd=fd), "wb") as out,
+    ):
+        out.write(data)
     dest = folder / name
     mapio.verify_file(dest, len(data), identity(data)["sha256"], exact=True)
     return str(dest)
@@ -67,9 +70,13 @@ def inspect(path):
 def run(args):
     if args.verb == "diff":
         yield difference(args.before.read_bytes(), args.after.read_bytes())
-    elif args.verb == "move":
+    elif args.verb in ("move", "clear"):
         data = args.source.read_bytes()
-        changed = Objects(args.source, data).move(args.key, args.axis, args.value)
+        layer = Objects(args.source, data)
+        if args.verb == "move":
+            changed = layer.move(args.key, args.axis, args.value)
+        else:
+            changed = layer.clear(args.name, args.column, args.row)
         yield dict(**difference(data, changed), output=emit(args.source.name, changed))
     else:
         for path in files(args.paths):
@@ -94,6 +101,11 @@ def main():
     move.add_argument("key", type=int)
     move.add_argument("axis", choices=AXES)
     move.add_argument("value", type=float)
+    clear = verbs.add_parser("clear")
+    clear.add_argument("source", type=Path)
+    clear.add_argument("name")
+    clear.add_argument("column", type=int)
+    clear.add_argument("row", type=int)
     for result in run(parser.parse_args()):
         print(json.dumps(result))
 

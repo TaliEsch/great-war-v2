@@ -96,3 +96,22 @@ class Objects:
             updated.serialize() == result and updated.locations[key].text.split()[pos] == new, "coordinate readback"
         )
         return result
+
+    def clear(self, name, column, row):
+        """Erase one declared swatch at a raster address; never assign overlapping territory."""
+        height, width = self.cells.shape
+        y = integer(row, 0, height - 1)
+        x = integer(column, 0, width - 1)
+        require(name in self.slots, "unknown region")
+        mask = 1 << self.slots[name]
+        original = int(self.cells[y, x])
+        require(original & mask, "region not present")
+        word = (original ^ mask).to_bytes(WORD.itemsize, "little").hex()
+        if self.raw.text.isupper():
+            word = word.upper()
+        start = self.spans[self.raw][0] + (y * width + x) * len(word)
+        data = self.serialize()
+        result = data[:start] + word.encode() + data[start + len(word) :]
+        updated = Objects(self.path, result)
+        require(updated.serialize() == result and int(updated.cells[y, x]) == original ^ mask, "region readback")
+        return result

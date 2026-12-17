@@ -23,7 +23,7 @@ def survey(path, data):
     size = struct.unpack_from("<I", data, 16)[0]
     part = data[36 : 36 + size]
     check = struct.unpack_from("<I", data, 8)[0]
-    payload = zlib.decompressobj().decompress(part) if part.startswith(b"\x78\x9c") else part
+    payload = zlib.decompressobj().decompress(part, 32 << 20) if part.startswith(b"\x78\x9c") else part
     probes = dict(
         payload=payload,
         part=part,
