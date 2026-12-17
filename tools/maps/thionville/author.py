@@ -52,6 +52,8 @@ def dry():
     mapio.readback(WORK, "quentin", "df-init", "init", verify_images=True)
     mapio.readback(WORK, "thionville", "df-generate", "generate", verify_images=True)
     run = mapio.readback(WORK, "thionville", "df-reopen", "reopen", verify_images=True)
+    mapio.private(DRY, False)
+    mapio.private(INPUT, False)
     check_sob(DRY)
     src, z = image()
     require(np.array_equal(src, pixels(INPUT)), "input drift")

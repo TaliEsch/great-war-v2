@@ -99,6 +99,9 @@ class Author(unittest.TestCase):
 
     def test_evidence(self):
         self.save(self.dry, ET.tostring(layer("before.sob")))
+        source = self.root / "input.png"
+        self.enterContext(patch.object(author, "INPUT", source))
+        self.save(source, b"pixels")
         raw, z = author.image()
         with (
             patch.object(mapio, "readback", return_value=self.root),
@@ -140,6 +143,30 @@ class Author(unittest.TestCase):
             del changes[14]
             with self.assertRaisesRegex(ValueError, "wrong navigation rebake"):
                 verify()
+
+    def test_control_links_only(self):
+        self.save(self.root / "console", b"Tctl 1 55000\n")
+        self.enterContext(patch.object(mapio, "readback", return_value=self.root))
+        path = self.root / (author.TITLE + "_RIDGE_CTRL.sob")
+        base = layer(path.name, shared=False)
+        name, item = next(mapio.objects(base))
+        xy = self.visit["anchors"][name] = (-4300, -1180)
+        mapio.position(item, name, xy, lambda x, y: 1)
+        self.save(path, ET.tostring(base))
+        self.save(self.dry.with_suffix(".cpd"), b"dry")
+        self.save(path.with_suffix(".cpd"), b"other")
+        self.save(path.with_suffix(".gpd"), b"mesh")
+        self.save(self.dry.with_suffix(".gpd"), b"source")
+        change = dict(metadata=False, added=False, removed=False, nonlink=False)
+        result = dict(after=identity(b"mesh"), meshes={0: change})
+        with patch.object(readback, "compare_gpd", return_value=result):
+            with self.assertRaisesRegex(ValueError, "changed CPD"):
+                readback._layer("RIDGE", self.visit, shared=False)
+            self.save(path.with_suffix(".cpd"), b"dry")
+            self.assertEqual(len(readback._layer("RIDGE", self.visit, shared=False)), 3)
+            change["nonlink"] = True
+            with self.assertRaisesRegex(ValueError, "wrong navigation rebake"):
+                readback._layer("RIDGE", self.visit, shared=False)
 
     def test_terrain_identity(self):
         title = author.TITLE + ".ted"
