@@ -67,7 +67,7 @@ Use the same quote, eligibility, affordability and settlement rules for human an
 
 ### Separate TEST grade investigation
 
-[One offline worker](workers/W67.md) assesses a supported route to a chosen tactical grade. No loader or install guard exists for this. Require supported interfaces, a reviewed, version-bound backup/install/verify/remove guard with failure recovery and one independent P/E test before claiming any result. Keep private, no Steam interaction or campaign edits. Cut if impractical. This exception does not activate the gameplay fallback.
+[Owner reopened the DLL track](OWNER-DECISIONS.md#17-dec--parallel-instant-victory-tests) alongside the native offer. [W68](workers/W68.md) alone checks Proton loading boundaries and engine settlement. No guard exists yet. Before one contracted probe, require a reviewed lead runner with build and artifact checks, backup, verified staging, failure recovery and logged unconditional removal. Keep Steam untouched. Whichever route first demonstrates an attacker victory and settled push wins. Not a gameplay fallback.
 
 ### Conditional engine fallback
 
@@ -146,3 +146,7 @@ Three parallel tools serve [one return question](docs/tests/fast-return.md), not
 [Shared tooling](tools/twwf/README.md) owns game-data/API validation and economy simulation; CI uses synthetic controls and project data only. The mandatory private check reads the official private copy, never uploads it. `tools/lint/` owns dead-code/clone drivers and a separate incremental mutation timer. Nightly runs from pinned tracked code in private scratch without game data, checks game/editor locks and the **nightly-only** 85°C pause threshold. Wait without holding locks, pause/resume only the mutation process group, never the game. Charge two hours of active time only, queue overlaps, persist one dated report per night even when it takes until after morning. Never block PRs. Use one worker per task below, not new mechanic modules.
 
 **PR rationale boundary:** host `../pr-open` validates `--why` on every submission, preserving existing text after the opening section. `../pr-merge` reads the single leading `### Why` from the live PR via the same `../pr-reason` validator before it can squash, retaining `Reviewed-tip`. A shared repository-local `commit.template` points to `.gitmessage`; it prompts authors but never substitutes for the mandatory PR reason.
+
+## Terminal map authoring · parallel tooling
+
+[W72](workers/W72.md) adds lossless readers/writers beside `tools.twwf.mapio`. Reuse `tools.maps.editor`, existing coordinate and region checks and authenticated private inputs. Preserve unknown chunks; copying an opaque file is not decoding. Keep stock, diffs and edited game files private. Track per-format byte identity, changed fields, editor reopen and independent P/E game evidence separately. The isolated editor and one-game discipline still apply. No player build change.
