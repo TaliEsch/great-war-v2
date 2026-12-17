@@ -17,6 +17,7 @@
   then `tools/maps/studio/launch texture-edit bourlon/tint`. Both select `wt_grass_02_d`
   at (117,213), move to (1067,830) and save TED. Only tint clicks once at the latter point.
   Check `palette` → `selected` (`wt_rdt_soil_03_d` → `wt_grass_02_d`), `painted`, `menu`, `complete`.
+  `mapio.evidence` requires `ted*` for painted and menu only on tint, then the clean title after Save.
 - Compare with `python3 -B -m tools.maps.mapformat terrain-diff work/runs/texture-{control,edit}/copy/V2_BOURLON_01.ted`.
   Expected one changed material cell (352,420), 0 → 17. Both are surface 2; this cannot explain
   how to change surface type. No player map, install or gameplay evidence.

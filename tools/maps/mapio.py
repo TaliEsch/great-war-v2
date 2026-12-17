@@ -618,6 +618,15 @@ def temperatures(lines):
     return samples
 
 
+def _title(step, op, args, view):
+    if op == "expect":
+        return " ".join(args[1:])
+    require(view, "snapshot before terrain")
+    if step == "tint" and args[0] in ("painted", "menu"):
+        return f"{STEM}.ted* - <no server object file>"
+    return view
+
+
 def evidence(work, tag, step=None):
     """Reconcile a sparse or authored run against its exact steps, views and inputs."""
     pil_image = import_module("PIL.Image")
@@ -666,8 +675,7 @@ def evidence(work, tag, step=None):
         tree = image.with_suffix(".txt")
         local(image)
         local(tree)
-        title = " ".join(a[1:]) if op == "expect" else view
-        require(title, "snapshot before terrain")
+        title = _title(step, op, a, view)
         if title.startswith(f"{STEM}.ted - "):
             view = title
         require(
