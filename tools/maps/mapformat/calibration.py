@@ -80,3 +80,30 @@ def compare(path):
         crc_xor=hex(zlib.crc32(original) ^ zlib.crc32(edited)),
         check_delta=hex((after["check"] - before["check"]) % (1 << 32)),
     )
+
+
+def compare_records(before, after):
+    """Locate each changed CPD lane and its half-open index bounds."""
+    a, b = before.read_bytes(), after.read_bytes()
+    left, right = Passability(a), Passability(b)
+    require(left.movement.shape == right.movement.shape, "different CPD shapes")
+    changes = []
+    for name in ("primary", "secondary"):
+        for i, (old, new) in enumerate(
+            zip(getattr(left, name).transpose(2, 0, 1), getattr(right, name).transpose(2, 0, 1), strict=True)
+        ):
+            mask = old != new
+            indices = np.argwhere(mask)
+            if len(indices):
+                bounds = indices.min(axis=0).tolist() + (indices.max(axis=0) + 1).tolist()
+                changes.append(
+                    dict(
+                        section=name,
+                        lane=i,
+                        count=len(indices),
+                        bounds=bounds,
+                        old=np.unique(old[mask]).tolist(),
+                        new=np.unique(new[mask]).tolist(),
+                    )
+                )
+    return dict(before=identity(a), after=identity(b), changes=changes)

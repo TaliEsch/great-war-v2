@@ -1,0 +1,34 @@
+tall
+wait 26
+expect ready Build: 0.204.822194
+click 22 37
+wait 2
+dialog 83 83 Open
+wait 3
+expect open Open
+type V2_FORMAT.ted
+key Return
+wait 24
+expect terrain V2_FORMAT.ted - <no server object file>
+click 22 37
+wait 2
+dialog 111 156 Open
+wait 3
+expect object Open
+type V2_FORMAT_ALLIED_CTRL.sob
+key Return
+wait 15
+expect shared V2_FORMAT.ted - V2_FORMAT_ALLIED_CTRL.sob
+click 85 37
+wait 1
+click 305 127
+wait 1
+click 426 408
+wait 3
+move 1067 830
+key ctrl+d
+wait 2
+wheel 60 5
+wait 9
+expect grid V2_FORMAT.ted - V2_FORMAT_ALLIED_CTRL.sob
+end

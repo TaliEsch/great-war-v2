@@ -12,12 +12,15 @@ from tools.maps import mapio
 from tools.twwf.validation import require
 
 from . import BINARY, OBJECTS, SUFFIXES, files, identity
-from .calibration import compare
+from .calibration import compare, compare_records
 from .ch import trace
 from .cpd import Passability, inspect_cpd
+from .gpd import Navigation, inspect_gpd
 from .integrity import ranges, residuals
+from .mesh_diff import compare_gpd
 from .probe import survey
 from .sob import AXES, Objects
+from .zones import zones
 
 
 def inventory(path, layout):
@@ -84,6 +87,13 @@ def inspect(path):
 
 def run(args):
     """Yield one JSON-compatible record per action or layer."""
+    comparisons = {"cpd-diff": compare_records, "mesh-diff": compare_gpd}
+    if args.verb in comparisons:
+        yield comparisons[args.verb](args.before, args.after)
+        return
+    if args.verb == "zones":
+        yield zones(args.sob, args.cpd)
+        return
     if args.verb in ("ranges", "residuals"):
         for path in files(args.paths, BINARY):
             yield ranges(path) if args.verb == "ranges" else residuals(path)
@@ -92,10 +102,17 @@ def run(args):
         yield compare(args.patch)
     elif args.verb == "diff":
         yield difference(args.before.read_bytes(), args.after.read_bytes())
-    elif args.verb == "paint":
+    elif args.verb == "unflag":
+        require(args.source.suffix.lower() == ".gpd", "expected .gpd file")
+        data = args.source.read_bytes()
+        changed = Navigation(data).clear(args.mesh, tuple(args.tile), args.index)
+        yield dict(**difference(data, changed), output=emit(args.source.name, changed, args.output))
+    elif args.verb in ("paint", "reserve"):
         require(args.source.suffix.lower() == ".cpd", "expected .cpd file")
         data = args.source.read_bytes()
-        changed = Passability(data).paint(*args.bounds)
+        plane = Passability(data)
+        change = plane.reserve if args.verb == "reserve" else plane.paint
+        changed = change(*args.bounds)
         yield dict(**difference(data, changed), output=emit(args.source.name, changed, args.output))
     elif args.verb in ("move", "clear"):
         require(args.source.suffix.lower() in OBJECTS, "expected .sob file")
@@ -112,10 +129,12 @@ def run(args):
 
 def scan_files(args):
     """Apply the selected probe or canonical reader to matching layers."""
-    suffixes = {"inventory": SUFFIXES, "trace": BINARY, "sob": OBJECTS, "cpd": {".cpd"}}
+    suffixes = {"gpd": {".gpd"}, "inventory": SUFFIXES, "trace": BINARY, "sob": OBJECTS, "cpd": {".cpd"}}
     for path in files(args.paths, suffixes[args.verb]):
         if args.verb == "inventory":
             yield inventory(path, args.layout)
+        elif args.verb == "gpd":
+            yield inspect_gpd(path)
         elif args.verb == "trace":
             yield trace(path)
         else:
@@ -132,11 +151,16 @@ def main():
     scan = verbs.add_parser("inventory")
     scan.add_argument("paths", type=Path, nargs="*")
     scan.add_argument("--layout", action="store_true")
+    verbs.add_parser("gpd").add_argument("paths", type=Path, nargs="*")
+    zone = verbs.add_parser("zones")
+    zone.add_argument("sob", type=Path)
+    zone.add_argument("cpd", type=Path)
     verbs.add_parser("sob").add_argument("paths", type=Path, nargs="*")
     verbs.add_parser("trace").add_argument("paths", type=Path, nargs="*")
-    diff = verbs.add_parser("diff")
-    diff.add_argument("before", type=Path)
-    diff.add_argument("after", type=Path)
+    for name in ("diff", "mesh-diff", "cpd-diff"):
+        diff = verbs.add_parser(name)
+        diff.add_argument("before", type=Path)
+        diff.add_argument("after", type=Path)
     move = verbs.add_parser("move")
     move.add_argument("source", type=Path)
     move.add_argument("key", type=int)
@@ -149,9 +173,16 @@ def main():
     clear.add_argument("row", type=int)
     verbs.add_parser("cpd").add_argument("paths", type=Path, nargs="*")
     paint = verbs.add_parser("paint")
-    paint.add_argument("source", type=Path)
-    paint.add_argument("bounds", type=int, nargs=4, metavar=("X0", "Y0", "X1", "Y1"))
-    for action in (move, clear, paint):
+    reserve = verbs.add_parser("reserve")
+    for command in (paint, reserve):
+        command.add_argument("source", type=Path)
+        command.add_argument("bounds", type=int, nargs=4, metavar="BOUND", help="X0 Y0 X1 Y1")
+    unflag = verbs.add_parser("unflag")
+    unflag.add_argument("source", type=Path)
+    unflag.add_argument("mesh", type=int)
+    unflag.add_argument("tile", type=int, nargs=3, metavar="COORD", help="tile X Y layer")
+    unflag.add_argument("index", type=int)
+    for action in (move, clear, paint, reserve, unflag):
         action.add_argument("--output", type=Path)
     for result in run(parser.parse_args()):
         print(json.dumps(result))

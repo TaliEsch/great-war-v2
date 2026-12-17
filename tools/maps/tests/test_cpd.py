@@ -40,6 +40,29 @@ class Movement(unittest.TestCase):
         with self.assertRaises(ValueError):
             layer.movement[1, 1] = 4
 
+    def test_reserve(self):
+        raw = raster()
+        layer = Passability(packed(raw))
+        changed = layer.reserve(2, 0, 3, 1)
+        self.assertEqual(changed, packed(raw[:94] + b"\x02" + raw[95:]))
+        self.assertEqual(layer.serialize(), packed(raw))
+        for data in (changed, layer.paint(2, 0, 3, 1)):
+            with self.assertRaises(ValueError):
+                Passability(data).reserve(1, 0, 3, 2)
+
+    def test_private_reserve(self):
+        if "TWWF_RESERVE_RUNS" not in os.environ:
+            self.skipTest("private matched editor saves not provisioned")
+        root = Path(os.environ["TWWF_RESERVE_RUNS"])
+        a, b = [(root / f"reserve-{name}" / "copy" / calibration.SHARED).read_bytes() for name in ("control", "edit")]
+        self.assertEqual(
+            identity(a), dict(bytes=50677, sha256="8a8b82663b9f89cbeff7fbcb4d7f6e0be972b5c06562a6154be41360e5bb01d1")
+        )
+        self.assertEqual(
+            identity(b), dict(bytes=50942, sha256="a7683159924ed46b802a0fbf11747b526be86ca198aca7f92c5418dbd7e064a8")
+        )
+        self.assertEqual(Passability(a).reserve(273, 459, 311, 512), b)
+
     def test_rectangle(self):
         layer = Passability(Passability(packed(raster())).paint(1, 0, 3, 2))
         self.assertEqual(layer.movement.tolist(), [[0, 0], [4, 4], [4, 4]])
@@ -120,6 +143,18 @@ class Commands(unittest.TestCase):
         for args in [("paint", other, 2, 0, 3, 1), ("calibrate", other)]:
             with self.assertRaisesRegex(ValueError, "expected .cpd"):
                 cli(*args)
+
+    def test_reserve_command(self):
+        folder = self.root / "reserve"
+        folder.mkdir(mode=0o700)
+        target = folder / "edited.cpd"
+        with patch.object(calibration.mapio, "DROPS", self.root):
+            (result,) = cli("reserve", self.source, 1, 0, 3, 2, "--output", target)
+        (delta,) = cli("cpd-diff", self.source, target)
+        self.assertEqual(result["after"], delta["after"])
+        self.assertEqual(
+            delta["changes"], [dict(section="primary", lane=2, bounds=[1, 0, 3, 2], count=4, old=[0], new=[2])]
+        )
 
     def test_probes(self):
         data = self.source.read_bytes()
