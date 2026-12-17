@@ -6,7 +6,7 @@
 
 **Verified milestones (separate, no growth credit):** [E10](docs/tests/E10.md) ×40 A→B with [E11](docs/tests/E11.md) ×11 A→A matched control; [E17](docs/tests/E17.md) German surrender → attacking Great Victory → Thionville 4→3; [E24](docs/tests/E24.md) loaded VALE bounds and saw two German companies in the May Advanced trench (narrow scan only).
 
-**Next expected mechanic: Deep Front, push versus hold on 19→32, target 18 Dec morning UTC. At risk.** P34 did not reach June. P35/E25 (17 Dec evening) tests a paid player trench on a hold only. A growth run needs a real win at Thionville, a settled star loss and a return on the shifted window with the captured trench usable, not a TEST visit schedule. No supported grade selector confirmed yet; no honest growth forecast from the control. No clock reset.
+**Next expected mechanic: Deep Front, push versus hold on 19→32, target 18 Dec morning UTC. At risk.** P34 did not reach June. [P35/E25](workers/P35-contract.md) (17 Dec evening) tests a paid player trench on a hold only. A growth run needs a real win at Thionville, a settled star loss and a return on the shifted window with the captured trench usable, not a TEST visit schedule. No supported grade selector confirmed yet; no honest growth forecast from the control. No clock reset.
 
 - [E10](docs/tests/E10.md): selected B after **losing**; a global test multiplier isn't movement earned in battle.
 - [E11](docs/tests/E11.md): held A after the matched loss; the control isolates selection, not possession or persistence.
@@ -22,6 +22,8 @@
 - **Cut · Frontline upkeep.** [Frontline upkeep cut](docs/designs/upkeep.md): no shared pre-attack quote or confirmed once-only national debit that protects both sides’ last 100 Supply.
 - **Cut · Depot delay** (`40a6500`, 16 Dec 11:25; tested 14:53). [P7 H05b–H07b, H09c–d](docs/tests/preparation.md#p7--amiens-one-order): the first level and 400 pipeline appeared immediately for 400 Gold and were unchanged in June. No verified delay. Does not increase the count.
 - **Queue, not active:** [Fair difficulty](OWNER-DECISIONS.md#evening-16-dec-2026--fair-difficulty-and-better-ai) remains queued behind the two current slots. Within AI: [one dedicated research worker first](docs/research/ai-opponent.md#research-worker--only-at-ai-admission), then matched experiments with ongoing research, then fair difficulty. No setting changes now. See [expected value and parked work](PLAN.md). Admit only after verification or an explicit cut. W30 and other prototypes parked. Preserve evidence; report missed gates, not retrospective passes.
+
+**17 Dec 18:29 UTC · [Dig](workers/P35.md) ready.** Sealed `52d1fd3`. Test a paid non-template trench after a hold on unchanged ground. No outcome credit from the 45-second clock. [Layers](workers/P33-contract.md) stopped at the second notice, then played on retained activation; both closed, removed and restored. E23 pending. Lead inspection, `tools/check` and full duplicates vs `c999bab` 34,367 lines/574 tests: #220 and #221 each →34,423/575, zero duplicate lines throughout.
 
 **17 Dec 17:50 UTC · [E24](docs/tests/E24.md) no return.** [P34](workers/P34-report.md) saw the German work, lost a star for Thionville and closed cleanly during the German turn. Confirmation safeguard failed (white outline), wide scan overflowed. No June, payment, transfer or game-limit inference. Two Ground packages used. Change to [Dig](docs/tests/ground.md#player-dig-control). #217 deployed under idle locks. Lead diff, `tools/check` and full duplicate reports vs `f8759c6` 34,170/565 tests: #214, #215, #218, #219 unchanged, #216 →34,240/566, #217 →34,193/567. #212 including merged master →34,367/574. Zero duplicates throughout.
 
@@ -69,7 +71,7 @@
 
 | Feature | Idea / priority | Built | In-game verified | In today's build |
 |---|---|---|---|---|
-| Deep Front: sliding battlefield, trenches and ground | MUST | Two dated leaves, independent tactical readout; no sliding terrain | No | Probe only, 0.9 |
+| Deep Front: sliding battlefield, trenches and ground | MUST | Two offset windows built; VALE observed, no shifted return | No | Probe only, 0.9 |
 | Campaign battle variety: raids, holds, breakthroughs, sieges | MUST | [Offline hold](docs/tests/orders.md) on master; [Stage 8: parked](docs/egm/goldfish/orders/draft8_zoom_out.report.md), no campaign binding | No | No |
 | Home-front choices and delayed consequences | MUST | Partial: [1916 ballot → relief](docs/designs/crises.md), offline rule only; no delivery | No | No |
 | Multi-turn offensive preparation | MUST | Partial: [Verdun commitment](docs/designs/preparation.md) offline; 0.7 delay cut after P7 | No | No |

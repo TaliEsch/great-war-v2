@@ -136,5 +136,67 @@
     ],
     "checks": "Start with the middle southern reserve. Follow the actual arrival inboard, then compare the requested destination, accepted destination and path when trying to return behind the reserve band. A rejected order alone is inconclusive. Repeat with infantry and vehicles. Trace all three southern reserve entries, then the western and eastern side entries. Can arrivals escape the blue band, walk along the extreme southern edge or slip around a corner? After a point changes hands, check whether queued arrivals and side access change. Compare a crossing through the narrow middle with the outside lanes.",
     "scope": " Check the two dark centres outlined in pale green on the manager tile, not every painted tree. One is north of the inner Central Powers point, one south of the inner Allied point. The narrow ground between those points should stay open."
-  }
+  },
+  "runs": {
+    "A": [
+      [
+        -8140,
+        -2780,
+        -1
+      ],
+      [
+        -4780,
+        -6780,
+        -1
+      ]
+    ],
+    "B": [
+      [
+        6740,
+        -1980,
+        1
+      ],
+      [
+        7700,
+        -6780,
+        -1
+      ]
+    ],
+    "X": [
+      [
+        -7180,
+        2020,
+        -1
+      ],
+      [
+        -5260,
+        6820,
+        -1
+      ]
+    ],
+    "Y": [
+      [
+        7220,
+        2020,
+        1
+      ],
+      [
+        5300,
+        6820,
+        1
+      ]
+    ]
+  },
+  "commands": {
+    "S": [
+      -3820,
+      -11580
+    ],
+    "N": [
+      4340,
+      11620
+    ]
+  },
+  "elevations": "d9ef0b51adf664ad312980049c298ddf3fc21eeb9edafdd8b9d26bebcf4b58a5",
+  "peak": 432
 }
