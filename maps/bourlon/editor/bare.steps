@@ -1,0 +1,29 @@
+tall
+wait 18
+click 22 37
+wait 1
+dialog 83 83 Open
+wait 2
+expect open Open
+type V2_BOURLON_01.ted
+key Return
+wait 16
+expect terrain V2_BOURLON_01.ted - <no server object file>
+click 745 62
+wait 28
+snap palette
+click 117 213
+wait 4
+snap selected
+move 1067 830
+wait 2
+move 550 820
+wait 3
+snap painted
+click 22 37
+wait 3
+snap menu
+click 85 105
+wait 20
+expect complete V2_BOURLON_01.ted - <no server object file>
+end
