@@ -19,6 +19,32 @@ local function survey_rows(env, rows)
     env.GamePhaseStarted_Handler({ PhaseName = 'GAME_PHASE_TACTICAL_BATTLE' })
     confirm(rows[2] == 'L0 none' and rows[3] == 'E none', 'ground live row')
 end
+local function command_pair(api)
+    local ids = { PLAYER_COMMAND_TRENCH = 41, GERMAN_COMMAND_TRNCH = 83 }
+    api.Get_Object_By_Name = function(name)
+        return ids[name]
+    end
+    api.Get_Object_ID = function(ref)
+        return ref
+    end
+    api.Is_Object_Valid = function(ref)
+        return ref == 41 or ref == 83
+    end
+    api.Get_Object_Type_Name = function()
+        return 'Trench_HQ_Triangle'
+    end
+    api.Collect_Objects_By_Classification = function(set, class)
+        confirm(class == 'Building')
+        set[1], set[2] = 41, 83
+    end
+    api.ObjectSet_Values = function(set)
+        local n = 0
+        return function()
+            n = n + 1
+            return set[n]
+        end
+    end
+end
 local function host_fixture(source)
     local function load(path, env)
         return setfenv(assert(loadfile(path)), env)()
@@ -166,6 +192,10 @@ local function host_fixture(source)
                 env.PGGame.Collect_Objects_In_Range_Of_Point = noop
                 env.PGGame.ObjectSet_Values = function()
                     return noop
+                end
+                if survey == 'dig' then
+                    env.PGGame.Collect_Objects_In_Range_Of_Point = nil
+                    command_pair(env.PGGame)
                 end
                 env.FillTrenchDataByInstance()
                 env.GamePhaseStarted_Handler({ PhaseName = 'GAME_PHASE_TACTICAL_PRE_BATTLE' })

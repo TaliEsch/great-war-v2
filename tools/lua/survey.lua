@@ -13,7 +13,7 @@ local function environment()
 end
 
 -- All four callbacks must forward the argument count, holes and trailing nils in both directions.
-local function fixture(fault)
+local function fixture(fault, low, high)
     local e = environment()
     local state = { reads = 0, writes = 0, result = 'none', hud = {}, events = {} }
     local function mark(label)
@@ -23,8 +23,9 @@ local function fixture(fault)
         if fault == 'import' then
             error('not installed')
         end
-        return function(x, y)
-            mark(key .. ':' .. x .. ',' .. y)
+        return function(x, y, dig)
+            state.strip = { x, y, dig }
+            mark(key .. ':' .. tostring(x) .. ',' .. tostring(y))
             state.reads = state.reads + 1
             if state.result == 'missing' then
                 return nil
@@ -85,7 +86,7 @@ local function fixture(fault)
                 error('unavailable')
             end
             return state.bounds
-        end)
+        end, low, high)
     end
     if fault == 'no phase' or fault == 'no setup' then
         confirm(e.FillTrenchDataByInstance == fill)
@@ -123,6 +124,7 @@ end
 local function sequence()
     local s = fixture()
     s.fill()
+    confirm(s.strip[3] == false)
     s.result = trench
     s.fill()
     s.step()
@@ -166,6 +168,19 @@ local function sequence()
     confirm(not ok and tostring(message):match('stock failure') and s.reads == 105)
 end
 sequence()
+
+-- Even a partial strip must stay in Dig mode; Work rejects it without probing the pad.
+local function stripBinding(low, high)
+    local s = fixture(nil, low, high)
+    for _, step in ipairs({ s.fill, s.deploy, s.battle }) do
+        s.strip = nil
+        step()
+        confirm(s.strip[1] == low and s.strip[2] == high and s.strip[3] == true)
+    end
+end
+stripBinding(-14400, -8000)
+stripBinding(nil, -8000)
+stripBinding(-14400, nil)
 
 for _, fault in ipairs({ 'no phase', 'no setup' }) do
     local s = fixture(fault)

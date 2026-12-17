@@ -113,6 +113,7 @@ local test_player = {fields = {'PlayerRef'}}
 files['tools/lua/V2_TESTWork.lua'] = {
     read_globals = {MapData = {fields = {SideAInfo = test_player, SideBInfo = test_player}},
         PGGame = {fields = {'Create_ObjectSet', 'ObjectSet_Values', 'Collect_Objects_In_Range_Of_Point',
+            'Get_Object_By_Name', 'Collect_Objects_By_Classification',
             'Is_Object_Valid', 'Get_Object_ID', 'Get_Object_Type_Name', 'Get_Object_Classification',
             'Get_Object_X', 'Get_Object_Y', 'Get_Object_Facing', 'Is_Object_In_State',
             'Get_Object_Owner_Player', 'Get_Player_Faction', 'Get_Trench_Occupation', 'Get_Trench_Max_Occupation'}}}

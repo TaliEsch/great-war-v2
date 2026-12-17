@@ -23,7 +23,7 @@
 - LuaLS 3.19.4 misses direct table methods. Its parser projects static exports onto the supported
   local-function form, preserving original locations. Controls require both clean and missing docs.
 - Check each literal campaign registration separately; iterating merges unlike types in LuaLS.
-- Preserve the restricted Lua 5.1 game environment; no host library access for mechanics. Only `V2_TESTBounds` can read the playable rectangle.
+- Preserve the restricted Lua 5.1 game environment; no host library access for mechanics. Only `V2_TESTBounds` can read the playable rectangle. `V2_TESTWork` can read named command objects and collect by classification for the Dig positive controls.
 - Formatting is automated before PR submission; CI independently checks, never reformats.
 - No suppression, violation baseline, skipped files, disabled checks or deleted tests.
 - Config changes need a `lint-config` title, review, and may only get stricter.

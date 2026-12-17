@@ -1,6 +1,12 @@
 {
   "source": 19,
   "target": 32,
+  "dig": {
+    "description": "TEST ONLY. One player trench on VALE. 45 seconds in May, stock scoring and age.",
+    "title": "DIG   /   HOLD VALE",
+    "subtitle": "THIONVILLE   /   MAY CLOCK",
+    "strip": [-14400, -8000]
+  },
   "windows": [
     "VALE",
     "RIDGE"

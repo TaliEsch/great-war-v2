@@ -714,20 +714,22 @@ def layers_archive(rev, out):
     return _test_archive(rev, out, kit.files(WORK / "game"), "layers", kit.check)
 
 
-def ground_archive(rev, out, lua):
-    """Seal only the private scheduled pair, with its own guide and extracted-script replay."""
+def ground_archive(rev, out, lua, *, dig=False):
+    """Seal only the scheduled pair or player-dig control, with its own guide and extracted-script replay."""
     kit = import_module("tools.maps.mapformat.edge")
     src = WORK / "game/ModTools/src"
-    files = kit.files(rev, src)
+    files = kit.files(rev, src, dig=dig)
 
     def validate(root):
-        kit.replay(lua, root, src)
+        kit.replay(lua, root, src, dig=dig)
 
-    return _test_archive(rev, out, files, "ground", validate)
+    return _test_archive(rev, out, files, "dig" if dig else "ground", validate)
 
 
 def _test_archive(rev, out, files, name, validate):
-    guide = {"wallet": WALLET_GUIDE, "ground": GROUND_GUIDE, "layers": LAYERS_GUIDE}.get(name, TEST_GUIDE)
+    guide = {"wallet": WALLET_GUIDE, "ground": GROUND_GUIDE, "dig": GROUND_GUIDE, "layers": LAYERS_GUIDE}.get(
+        name, TEST_GUIDE
+    )
 
     def check(root):
         """Validate the extracted TEST kit before its harness runs."""

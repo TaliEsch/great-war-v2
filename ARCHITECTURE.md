@@ -47,6 +47,8 @@ The [plan](PLAN.md) sets admission. The following describes **where work belongs
 
 **Pilot wiring, private TEST only:** [Readback](maps/thionville/README.md) requires independent native navigation exports and restores two lost bounds vectors per layer without altering the source. No guarantee the game clips to them. A = VALE (May, south window); B = RIDGE (June, north window). Bind the captured strip in that order, opposite the initial southward geometry exercise. Aim for a single identifiable AI purchase at (2420,−1180) in VALE only. The RIDGE layout must leave that pad empty. Use the [edge generator](workers/W75-report.md) → two explicit field bindings → stock `V2_Front` then [AI-only setup](workers/W73-report.md) then [early and current trench readings](workers/W74-report.md). Keep the original [reader](tools/lua/README.md), [template](workers/W69-report.md) and engine purchase path. Observe before construction. Scheduled selection is a restoration experiment, never the movement rule. The [control builder](tools/maps/mapformat/edge.py) replaces the old TESTState hook with Ground → Survey and changes the exact May eligibility ID. Package two injects [Bounds](workers/W81-report.md) into Survey, alternating the actual rectangle with the frozen first sample at deployment only. If a 1000-unit scan fails, display the error alongside one independent 80-unit reading; never extrapolate it. The original callback returns and live clock stay intact. Keep the offer argument 11 (protocol), separate from the diagnostic ×40 age multiplier (global). Only `tools.finish --TEST ground` can combine those controls with the [13 pinned artifacts](maps/thionville/ground.json). Recheck the archive and replay its extracted scripts before any contracted launch. No editor outputs in git or the daily.
 
+**[Dig control](docs/tests/ground.md#player-dig-control):** the same assets at stock ×11, short May timer and no surrender or shared-pad request. `tools.finish --TEST dig` passes the data-defined home strip to Survey. Compare the entire returned Building set against both command IDs before trusting the census. Keep the first and latest results separate. No trench placement by script. A non-template player purchase and a verified hold distinguish native same-leaf retention from an attempted transfer.
+
 The retired [receipt experiment](docs/OBSERVER.md) only observed strategic reports. Its missing popup establishes neither support nor failure for this selector. Do not import it into the probe.
 
 ### Supply and research
@@ -167,7 +169,7 @@ Three parallel tools serve [one return question](docs/tests/fast-return.md), not
 
 ### Evidence boundary · 17 Dec
 
-`features.json` and `tools.twwf.ledger` cover only finished independently verified player-visible mechanics. [PROGRESS](PROGRESS.md) owns the next run/date and a separate linked milestone line, not counted by the ledger. For [P34/E24](PLAN.md), measure loaded bounds and the original work before any AI placement. Map selection, a native push or an instrument reading alone cannot demonstrate a playable captured trench.
+`features.json` and `tools.twwf.ledger` cover only finished independently verified player-visible mechanics. [PROGRESS](PROGRESS.md) owns the next run/date and a separate linked milestone line, not counted by the ledger. [E24](docs/tests/E24.md) distinguishes observed May occupation from untested survival. Map selection, a native push or an instrument reading alone cannot demonstrate a playable captured trench.
 
 ### Map consolidation · 17 Dec
 
