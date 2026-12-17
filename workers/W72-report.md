@@ -58,3 +58,26 @@ python3 -B -m "$m" texture "$r"/texture-control/copy/V2_BOURLON_01.ted 352 420 1
 TWWF_TEXTURE_RUNS="$r" python3 -B -m unittest tools.maps.tests.test_ted
 ```
 - Lead's `bourlon/bare` vs `bourlon/tint` (060b2f9): one click, 36:823 `[420,352]` 0→17 (`wt_grass_02_d`), no other leaf or directory changes. Reproduced both directions (1,093,182 B bcfeb6dc99c3… ↔ 1,093,193 B 73019cb3746a…). Both surfaces 2. Don't regenerate 824 by guessing: Vimy disagrees with the palette at 22,845 cells on each plane; Skirmish at 34,523 on plane 37 alone.
+
+## Navigation coverage · native Save As, not play
+Use lead's private Thionville `Custom_Maps` export (slice-export 39dcef6, portal dry + both visits before and after Save As). Set `TWWF_SLICE_MAPS` to that **private export**, never a live profile. Bash, under heavy:
+```sh
+r=../lead-format-room/work/runs; m=tools.maps.mapformat; d=$TWWF_SLICE_MAPS
+for f in "$r"/reserve-edit/copy work/W26-4fafd33/layer/Data/Art/Maps/Passability; do
+  python3 -B -m "$m" occupancy "$f"/*SHARED.{cpd,gpd} --before "$r"/reserve-control/copy/*SHARED.{cpd,gpd}
+done
+for v in VALE RIDGE; do
+  s=$d/V2_THIONVILLE_$v
+  python3 -B -m "$m" occupancy "$s"_CTRL.{cpd,gpd} --reference "$d"/V2_QC_PORTAL_SHARED.{cpd,gpd}
+  python3 -B -m "$m" occupancy "$s"_SHARED.{cpd,gpd} --before "$s"_CTRL.{cpd,gpd}
+  python3 -B -m "$m" border "$v" "$s"_SHARED.{cpd,gpd}
+  for k in SRC_SHARED SHARED CTRL; do
+    python3 -B -m "$m" zones "$s"_"$k".{sob,cpd}
+    python3 -B -m "$m" gpd "$s"_"$k".gpd
+  done
+done
+TWWF_RESERVE_RUNS="$r" TWWF_SLICE_MAPS="$d" python3 -B -m unittest tools.maps.tests.test_occupancy
+```
+- `overlap` maps lane 1 + 256 × lane 2 to [covered,total]. `--before` tracks centre coverage inside/outside changed lanes; `--reference` requires identical CPD and matching decoded meshes by tile key except link tables and firstLink. W20 reserve removes every painted centre from 0/13/14/16/18/19; W26 movement 4 from 13–18 instead. Neither proves which mesh a unit uses.
+- Both CTRL match dry. Both SHARED CPDs survive exactly; source GPDs still dry, **native** VALE 3,285,277 B efb803c82416… and RIDGE 3,282,813 B 858a58200603… exclude all 52,520 reserve centres on those six meshes. Native SOB bounds revert to full height. GPD still extends beyond both visits.
+- Both visits: all ten native magnets hit reserve and one owner each. Planned lanes (magnet order, `[covered,length]` runs) reach covered exits on all meshes; only 1/2/15/17/20 cover all 30 samples throughout. Test both rear lips and x=+12440: this unpainted east boundary column remains covered on 2/3/21, unlike x=−12440. Don't treat the ring as a wall.

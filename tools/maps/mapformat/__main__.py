@@ -12,12 +12,14 @@ from tools.maps import mapio
 from tools.twwf.validation import require
 
 from . import BINARY, OBJECTS, SUFFIXES, files, identity
+from .border import border
 from .calibration import compare, compare_records
 from .ch import trace
 from .cpd import Passability, inspect_cpd
 from .gpd import Navigation, inspect_gpd
 from .integrity import ranges, residuals
 from .mesh_diff import compare_gpd
+from .occupancy import occupancy
 from .probe import survey
 from .sob import AXES, Objects
 from .ted import Terrain, probe_ted
@@ -92,6 +94,12 @@ def run(args):
     comparisons = {"terrain-diff": compare_ted, "cpd-diff": compare_records, "mesh-diff": compare_gpd}
     if args.verb in comparisons:
         yield comparisons[args.verb](args.before, args.after)
+        return
+    if args.verb == "border":
+        yield border(args.cpd, args.gpd, args.visit)
+        return
+    if args.verb == "occupancy":
+        yield occupancy(args.cpd, args.gpd, args.before, args.reference)
         return
     if args.verb == "registration":
         yield registration(args.sob, args.cpd, args.ted)
@@ -213,6 +221,15 @@ def main():
     scan.add_argument("--layout", action="store_true")
     for name in ("terrain", "gpd", "sob", "cpd", "trace"):
         verbs.add_parser(name).add_argument("paths", type=Path, nargs="*")
+    edge = verbs.add_parser("border")
+    edge.add_argument("visit", choices=("VALE", "RIDGE"))
+    edge.add_argument("cpd", type=Path)
+    edge.add_argument("gpd", type=Path)
+    occ = verbs.add_parser("occupancy")
+    occ.add_argument("cpd", type=Path)
+    occ.add_argument("gpd", type=Path)
+    for option in ("--before", "--reference"):
+        occ.add_argument(option, type=Path, nargs=2, metavar=("CPD", "GPD"))
     reg = verbs.add_parser("registration")
     for name in ("sob", "cpd", "ted"):
         reg.add_argument(name, type=Path)
