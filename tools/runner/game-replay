@@ -82,7 +82,8 @@ ROUTES = {
     "notice": (Step("P17/R01h", ("game-key", "space"), 1, 0, (((266, 108, 1014, 530), 1),)),),
     "manager": (Step("P19/R01j", ("game-click", "97", "40"), 18, 8),),
     "belleau": (
-        Step("P22/S01p", ("game-click", "267", "587"), 7, 8),
+        # Manager layout alone matches both campaign and disabled kits.
+        Step("P22/S01p", ("game-click", "267", "587"), 7, 8, (((920, 420, 1040, 460), 7), ((1120, 480, 1200, 520), 8))),
         Step("P22/S02a", ("game-click", "125", "365"), 18, 8),
         Step("P22/S02c", ("game-click", "352", "366"), 7, 8, MAP_LIST),
         Step("P22/S02d", ("game-click", "802", "660"), 7, 8, MAP_LIST),

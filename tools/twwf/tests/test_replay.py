@@ -67,6 +67,7 @@ class Replay(unittest.TestCase):
         for route, box in [
             ("front", (320, 626, 480, 710)),
             ("manager", (65, 30, 130, 50)),
+            ("belleau", (920, 420, 1040, 460)),
             ("notice", (266, 108, 1014, 530)),
         ]:
             self.image.paste("white", box)
