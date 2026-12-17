@@ -25,6 +25,7 @@ from .quartet import MODES, audit
 from .sob import AXES, Objects
 from .ted import Terrain, probe_ted
 from .ted_diff import compare_ted
+from .waist import waist
 from .zones import registration, zones
 
 
@@ -96,6 +97,9 @@ def run(args):
     if args.verb in comparisons:
         yield comparisons[args.verb](args.before, args.after)
         return
+    if hasattr(args, "sob"):
+        yield _ground(args)
+        return
     if args.verb == "quartet":
         yield audit(args.sample, args.mode)
         return
@@ -104,12 +108,6 @@ def run(args):
         return
     if args.verb == "occupancy":
         yield occupancy(args.cpd, args.gpd, args.before, args.reference)
-        return
-    if args.verb == "registration":
-        yield registration(args.sob, args.cpd, args.ted)
-        return
-    if args.verb == "zones":
-        yield zones(args.sob, args.cpd)
         return
     if args.verb in ("ranges", "residuals"):
         for path in files(args.paths, BINARY):
@@ -126,6 +124,17 @@ def run(args):
         yield dict(**difference(data, changed), output=emit(args.source.name, changed, args.output))
     else:
         yield from scan_files(args)
+
+
+def _ground(args):
+    if args.verb == "registration":
+        return registration(args.sob, args.cpd, args.ted)
+    if args.verb == "zones":
+        return zones(args.sob, args.cpd)
+    report, changed = waist(args.sob, args.cpd, args.south, args.north, args.cut)
+    if changed is not None:
+        report["output"] = emit(args.sob.name, changed)
+    return report
 
 
 def _terrain_edit(args, terrain):
@@ -240,9 +249,13 @@ def main():
     reg = verbs.add_parser("registration")
     for name in ("sob", "cpd", "ted"):
         reg.add_argument(name, type=Path)
-    zone = verbs.add_parser("zones")
-    zone.add_argument("sob", type=Path)
-    zone.add_argument("cpd", type=Path)
+    belt = verbs.add_parser("waist")
+    for zone in (verbs.add_parser("zones"), belt):
+        zone.add_argument("sob", type=Path)
+        zone.add_argument("cpd", type=Path)
+    belt.add_argument("south", type=int)
+    belt.add_argument("north", type=int)
+    belt.add_argument("--cut", type=Path, metavar="CTRL")
     for name in ("diff", "mesh-diff", "cpd-diff", "terrain-diff"):
         diff = verbs.add_parser(name)
         diff.add_argument("before", type=Path)

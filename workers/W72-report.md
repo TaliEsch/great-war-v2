@@ -93,3 +93,13 @@ TWWF_SKIRMISH_SAMPLE=work/game python3 -B -m unittest tools.maps.tests.test_quar
 - [Input](../tools/maps/mapformat/reopen.py) and [output](../tools/maps/mapformat/quartet.py) SHA-256 pins, suffixes `.ted`, `_ALLIED_CTRL.{sob,cpd,gpd}`. Each single edit replaces only its layer; combined is their union. SHARED is not in the quartet. Check `quartet.verify(mode, parts)` **after extraction** on bytes, not float equality.
 - SOB #3 south start +40 X (file offsets 1725–26). At destination cell (126,129), TED BGRA (50,39,156,255)→(255,255,0,255) (group 1 payload 2077451–53); CPD secondary elevation −317.333984375→−317.334014892578125 (decoded body 5679836), no movement or reserve edit.
 - GPD mesh 0 tile (3,3,0) vertex 3 elevation +0→−0 (file offset 103972 and CRC 8–11). No triangle, link or numeric coordinate changes. These probes test byte carriage, not layer consumption, visibility, loading or safe navigation. Lead owns guarded reopen and game route.
+
+## Neutral middle · not a build test
+Under heavy, with the private roots above:
+```sh
+s=work/game/SampleMods/SkirmishTestMap/Data/Art/Maps; m=tools.maps.mapformat
+python3 -B -m "$m" waist "$s"/ServerObjects/*SHARED.sob "$s"/Passability/*SHARED.cpd -2400 2400 --cut "$s"/ServerObjects/*CTRL.sob
+TWWF_SKIRMISH_SAMPLE=work/game TWWF_SLICE_MAPS="$d" python3 -B -m unittest tools.maps.tests.test_waist
+```
+- Manual pp. 72–75: friendly ownership necessary at trench midpoint; gaps can also break trench travel. Report **input** on 683×838 SHARED: all columns in aligned world Y [south,north); [Basic](../tools/maps/fort_grid.py) centres within bounds fall exactly on X seams. Count east claims; compare west neighbours. Witnesses agree across seam with CPD lanes 1–2 zero, not necessarily diggable.
+- Skirmish: cuts 10,698 claim cells incl. 19/153 midpoints (try Allied 02 at 3860,−1980 vs unchanged stock). SHARED SOB alone e8fec514db4e… → 3441520df5c9…, 9,305,926 B; refuses starts, captures or magnets in strip. VALE [−8000,−3200) and RIDGE [3200,8000) before and after native save: 153/153 already unclaimed, 141 clear pairs each. Control radii, slopes and engine placement untested.

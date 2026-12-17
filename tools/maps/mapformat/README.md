@@ -4,8 +4,7 @@
 - Lead only: `python3 -EsB -m tools.maps.mapformat.prepare SOURCE` provisions fresh scratch.
   `python3 -B -m tools.maps.mapformat.reopen SAMPLE [--verify TAG]` stages or verifies the isolated overlay.
 - [Trials and tests](../../../workers/W72-report.md): under a heavy claim use `python3 -B -m tools.maps.mapformat` with:
-- `inventory [--layout] [PATH ...]` for identities and layout probes (JSON lines). Roots default to
-  `work/game/{SampleMods,TerrainEditorData/ModSampleFiles}`. `trace [PATH ...]` probes CRC32 and up to eight chunk boundaries.
+- `inventory [--layout] [PATH ...]` emits identities and layout probes (JSON lines). Defaults: `work/game/{SampleMods,TerrainEditorData/ModSampleFiles}`. `trace [PATH ...]` probes CRC32 and up to eight chunk boundaries.
   Probes bound the first stored part (32 MiB inflation limit); these are not integrity validators.
 - `ranges PATH ...` probes body then directory CRC; `residuals PATH ...` compares alternatives (needs libxxhash.so.0).
 - `sob`, `cpd`, `gpd` or `terrain` with `[PATH ...]` verify exact reconstruction and inventory decoded fields.
@@ -19,6 +18,7 @@
 - `texture FILE X Y INDEX` sets a zero-based material. `terrain` reports disagreements with both candidate surface grids.
 - `diff BEFORE AFTER` compares bytes without realignment; `cpd-diff` compares lanes, `terrain-diff` compares same-layout leaves.
 - `zones SOB CPD` checks magnets; `registration SOB CPD TED` compares heights, cyclic ±1 offsets (dy,dx), bands and regions.
+- `waist SOB CPD SOUTH NORTH [--cut CTRL.sob]` surveys Basic midpoints; `--cut` removes full-width claims, not CPD.
 - `quartet SAMPLE MODE` checks [Skirmish CTRL](../../../workers/W72-report.md#skirmish-ctrl--carriage-only) in memory. `quartet.build(mode, parts)` takes stock `reopen.PINS` suffix→bytes, returns the same keys; `verify(mode, parts)` checks `pins(mode)` and signed zero.
 
 ## Invariants
@@ -32,7 +32,7 @@
   Bounds are zero-based, half-open. `lower_ulp` marks one secondary float32. No GPD regeneration.
 - `sob.Objects(path, bytes)` uses `tools.maps.editor.parse_sob`; `serialize()` rebuilds vectors and Raw text
   preserving unknown spans and formatting. Read-only uint64 `cells[row,column]` uses `slots` for bit indices.
-  Stock bits do not prove build permission. Designed territories: [Thionville checks](../thionville/territory.py).
+  `regions(cells)` only clears declared bits. No build permission inferred. [Thionville](../thionville/territory.py).
 
 ## Side effects
 - `calibrate` temporarily stages an authenticated independent W20 checkpoint. Offline edits emit a new 0600 layer in
