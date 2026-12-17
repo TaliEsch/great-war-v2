@@ -122,6 +122,15 @@ local function refused(variant)
     end
     return variant == 'missing'
 end
+local function helper(env, winner, variant)
+        local scripts = { hq = 'Command', offer = 'Offer' }
+        local script = scripts[winner]
+        local command = script
+                and variant ~= 'no command'
+                and load('tools/lua/V2_TEST' .. script .. '.lua', env)
+            or nil
+    return command
+end
 local function trial(winner, scale, variant, swap)
     local env = environment(variant, swap)
     local log, phases = {}, 0
@@ -149,12 +158,7 @@ local function trial(winner, scale, variant, swap)
         verify()
     else
         env.GamePhaseStarted_Handler = phase_handler
-        local scripts = { hq = 'Command', offer = 'Offer' }
-        local script = scripts[winner]
-        local command = script
-                and variant ~= 'no command'
-                and load('tools/lua/V2_TEST' .. script .. '.lua', env)
-            or nil
+        local command = helper(env, winner, variant)
         load('tools/lua/V2_TESTFinish.lua', env)(winner, scale, command)
     end
     if variant == 'no PG' then
@@ -226,18 +230,8 @@ local function trial(winner, scale, variant, swap)
         fire('BATTLE')
     end
     exercise_phases()
+    confirm(timer.main_timer_count == original, 'duplicate or late phase changed clock')
     local function check_result()
-        confirm(timer.main_timer_count == original, 'duplicate or late phase changed clock')
-        if resolve then
-            confirm(#log == 0)
-            resolve()
-            local sent = not variant or variant == 'fault'
-            confirm(
-                table.concat(log) == (sent and '4:event:HARDCHOICE_AI_SURRENDER_AS_GERMANS_00' or ''),
-                variant
-            )
-            return
-        end
         if winner == 'clock' then
             confirm(#log == 0, 'clock must never request victory')
             return
@@ -281,7 +275,17 @@ local function trial(winner, scale, variant, swap)
                 )
         )
     end
-    check_result()
+        if resolve then
+            confirm(#log == 0)
+            resolve()
+            local sent = not variant or variant == 'fault'
+            confirm(
+                table.concat(log) == (sent and '4:event:HARDCHOICE_AI_SURRENDER_AS_GERMANS_00' or ''),
+                variant
+            )
+        else
+            check_result()
+        end
 end
 if dir then
     trial(selected, tier)
@@ -307,17 +311,20 @@ else
     trial('other', 1, 'winner')
     trial('attacker', 3, 'tier')
 end
+local function testing(mode)
+    return not selected or selected == mode
+end
 local function refusals(fault)
-    if not selected or selected == 'hq' then
+    if testing('hq') then
         trial('hq', tier or 40, fault)
     end
-    if not selected or selected == 'offer' then
+    if testing('offer') then
         trial('offer', tier or 11, fault)
     end
-    if not selected or selected == 'attacker' or selected == 'defender' then
+    if testing('attacker') or selected == 'defender' then
         trial(selected or 'attacker', tier or 1, fault)
     end
-    if (not selected or selected == 'clock') and fault ~= 'missing' and fault ~= 'fault' then
+    if (testing('clock')) and fault ~= 'missing' and fault ~= 'fault' then
         trial('clock', tier or 40, fault)
     end
 end
@@ -340,17 +347,17 @@ for _, fault in ipairs({
 }) do
     refusals(fault)
 end
-if not selected or selected == 'hq' then
+if testing('hq') then
     for _, bad in ipairs(blocked) do
         trial('hq', tier or 40, bad)
     end
 end
-if not selected or selected == 'offer' then
+if testing('offer') then
     for _, bad in ipairs({ 'custom', 'taken', 'stopped', 'stale', 'changed', 'resumed', 'replaced' }) do
         trial('offer', tier or 11, bad)
     end
 end
-if not selected or selected == 'clock' then
+if testing('clock') then
     trial('clock', tier or 40, 'custom')
     trial('clock', tier or 40, 'no timer')
 end
