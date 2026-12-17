@@ -62,7 +62,7 @@ class Transfer(unittest.TestCase):
             save(key + ".gpd", stored())
             save(key + ".cpd", data)
         with (
-            patch.object(transfer.kit, "PINS", pins),
+            patch.object(transfer.edge, "PINS", pins),
             patch.object(transfer.plan, "STEP", 40),
             patch.object(transfer.relief, "height", return_value=np.ones((2, 3), dtype=np.uint8)),
         ):

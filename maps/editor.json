@@ -125,6 +125,7 @@
     "sample": "V2_FORMAT"
   },
   "default": "quentin",
+  "ground": "thionville",
   "tint": "quentin/dress",
   "sectors": {
     "A": "Allied_01",

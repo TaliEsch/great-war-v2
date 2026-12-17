@@ -5,9 +5,10 @@ from math import ceil
 
 import numpy as np
 
-from tools.maps.thionville import kit, plan, relief
+from tools.maps.thionville import plan, relief
 from tools.twwf.validation import require
 
+from . import edge
 from .cpd import CELL_SIZE, RESERVE, RESERVE_LANE, Passability
 from .elevation import STEM, pinned
 from .gpd import META, Navigation
@@ -105,7 +106,7 @@ def transfer(slices):
 
     def read(suffix):
         name = STEM + "_" + suffix
-        return pinned(root / name, kit.PINS[name])
+        return pinned(root / name, edge.PINS[name])
 
     step, remaining = divmod(plan.STEP, CELL_SIZE)
     require(not remaining, "non-cell translation")
@@ -115,7 +116,7 @@ def transfer(slices):
     require(dry.keys() == vale.keys() == ridge.keys(), "different GPD meshes")
     require(dry, "empty transfer mesh set")
     return dict(
-        synthetic=_synthetic(pinned(root / (STEM + ".ted"), kit.PINS[STEM + ".ted"])),
+        synthetic=_synthetic(pinned(root / (STEM + ".ted"), edge.PINS[STEM + ".ted"])),
         world_y=plan.STEP,
         cells_y=step,
         **masks,
