@@ -46,13 +46,19 @@ def _span(low, high, extent):
     return slice(start, end)
 
 
+def extent(bounds):
+    """Half-open cell-centre spans, in CPD (x,y) order, shared with the SOB claims."""
+    (left, bottom), (right, top) = bounds
+    return _span(left, right, X), _span(bottom, top, Y)
+
+
 def _rectangles(zones):
     require(isinstance(zones, dict) and zones.keys() == BITS.keys(), "expected all six territory labels")
     result = {}
     for name, box in zones.items():
         require(isinstance(box, (tuple, list)) and len(box) == BOX_SIZE, "expected rectangle")
         left, bottom, right, top = box
-        result[name] = _span(bottom, top, Y), _span(left, right, X)
+        result[name] = extent(((left, bottom), (right, top)))[::-1]
     # Reject even a sliver of world overlap that contains no cell centre.
     for a, b in combinations(zones.values(), 2):
         require(a[2] <= b[0] or b[2] <= a[0] or a[3] <= b[1] or b[3] <= a[1], "overlapping territories")

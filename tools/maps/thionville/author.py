@@ -14,6 +14,7 @@ from tools.maps.woodland.editor.dossier import NAMES
 from tools.maps.woodland.editor.seed import CORE_COVERAGE, CTRL, HEIGHT_ERROR, MEAN_ERROR, SHARED, lattice, pixel
 
 from .plan import windows
+from .reserve import band
 from .relief import HIGH, LOW, height
 from .territory import paint
 
@@ -104,16 +105,39 @@ def layers():
         require(names == set(window["anchors"]), "missing role")
 
 
+def reserves():
+    """Replace only verified dry SHARED source CPDs. Final outputs must not exist yet."""
+    mapio.private(MAPS)
+    original = DRY.with_suffix(".cpd")
+    mapio.private(original, False)
+    data = original.read_bytes()
+    outputs = {}
+    for label, window in zip(("RIDGE", "VALE"), windows(), strict=True):
+        mapio.selections(mapio.recipe("thionville/" + label.lower() + "ground"), [p.name for p in MAPS.iterdir()])
+        path = MAPS / f"{TITLE}_{label}_SRC_SHARED.cpd"
+        mapio.private(path, False)
+        require(path.read_bytes() == data, "expected a fresh dry layer")
+        outputs[path] = band(data, window["bounds"])
+    for path, changed in outputs.items():
+        pending = path.with_suffix(".new")
+        with pending.open("xb") as out:
+            out.write(changed)
+        pending.replace(path)
+        print(path.name, mapio.digest(path))
+
+
 def main():
     """Write only to this checkout's private editor scratch."""
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("stage", choices=("height", "layers"))
+    parser.add_argument("stage", choices=("height", "layers", "reserve"))
     args = parser.parse_args()
     mapio.private(WORK)
     if args.stage == "height":
         mapio.private(INPUT.parent)
         with INPUT.open("xb") as out:
             Image.fromarray(image()[0]).convert("RGB").save(out, format="PNG")
+    elif args.stage == "reserve":
+        reserves()
     else:
         layers()
 
