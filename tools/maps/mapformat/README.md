@@ -18,7 +18,7 @@
 - `diff BEFORE AFTER` compares bytes without realignment; `cpd-diff` compares lanes, `terrain-diff` compares same-layout leaves.
 - `zones SOB CPD` checks magnets; `registration SOB CPD TED` compares heights, cyclic ±1 offsets (dy,dx), bands and regions.
 - `waist SOB CPD SOUTH NORTH [--cut CTRL.sob]` surveys Basic midpoints; `--cut` removes full-width claims, not CPD.
-- `elevation SLICES CHECKPOINT [--candidate]` compares native dry CPD/GPD or fingerprints the [VALE control](../../../workers/W72-report.md#dry-elevations). `elevation.candidate` returns four pinned files in memory only.
+- `elevation SLICES CHECKPOINT [--candidate]` compares native dry CPD/GPD or fingerprints the [VALE control](../../../workers/W72-report.md#dry-elevations). [relief](../../../maps/elevation/README.md) stages only those four pinned files to empty scratch; `--compare` checks native CPD and mesh differences.
 - `quartet SAMPLE MODE` audits [Skirmish](../../../workers/W72-report.md#skirmish-ctrl--carriage-only) in memory. `quartet.build(mode, parts)` takes `stock(sample)` suffix→bytes (`shared=True` for `shared-stock`/`shared`, adding both SHARED navigation files). `verify(mode, parts)` checks `pins(mode)` and signed zeros.
 
 ## Invariants
