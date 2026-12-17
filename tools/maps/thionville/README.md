@@ -1,7 +1,7 @@
 # Thionville · two TEST visits
 
 ## Interface
-- `tools.maps.thionville.plan.windows()` returns two fresh dictionaries: opening, then push back.
+- `tools.maps.thionville.plan.windows()` returns two fresh dictionaries: RIDGE, then VALE.
   Coordinates are world units, north +Y; `bounds` is `((xmin,ymin),(xmax,ymax))`.
 - `exits` holds the targets returned by `plan.survey(window)` in magnet order. Recompute
   after editing anchors. `plan.span(point)` gives horizontal lattice tips; `plan.margin(box, point)`
@@ -11,15 +11,16 @@
   Retain child transforms except placement; put spawner parents at child + (75,75).
 - `zones` maps six exact Capturable_Region names to half-open `(xmin,ymin,xmax,ymax)`.
   Paint by cell centre. At x=0 the east claim wins; verify raster edges separately.
-- `witness` is a dig target, **not** a template: (2420,−1180), Allied Home → German 02.
-  Try one paid north-facing horizontal Basic (~90°, tips x=1460,3380). Never turn it on capture.
+- `witness` (2420,−1180) changes from German 02 to Allied Home on VALE → RIDGE.
+  For the reverse visit order leave this pad clear for a player dig. Never turn it on capture.
 - `tools.maps.thionville.layout.layout()` → four ASCII byte strings keyed by relative Lua path:
-  `TrenchTemplates/V2_THIONVILLE_{RIDGE|VALE}_TMP_{NORTH|SOUTH}_000.lua` (opening then push back).
-  AI purchase requests only, one Basic per claim. No player seed, map binding or installation.
+  `TrenchTemplates/V2_THIONVILLE_{RIDGE|VALE}_TMP_{NORTH|SOUTH}_000.lua` (visit VALE first for an Allied push).
+  AI requests only: one Basic per claim. `layout(advance=True)` first offers an extra Basic
+  at the witness to VALE NORTH only (~270°, tips x=1460,3380). No proof of sale or survival.
 
 ## Invariants
-- Both visits are 24880 × 17600 in one 27320 × 33520 world. Translate all anchors and sectors
-  south 11200 (seven lattice periods), not the witness, surviving works or terrain.
+- Both visits are 24880 × 17600 in one 27320 × 33520 world. On VALE → RIDGE, translate all anchors and sectors
+  north 11200 (seven lattice periods), not the witness, surviving works or terrain.
 - Shared Y [−3200,3200) changes hands in full. Each end has 3200 Home + 3200 claims;
   the middle 4800 is neutral. No unowned reserve cutouts or implied no-build cells.
 - Magnets 000–005 are south then north rear, west to east; 006–009 serve A/B/X/Y.
