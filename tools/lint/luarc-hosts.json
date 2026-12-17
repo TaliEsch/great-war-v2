@@ -61,7 +61,6 @@
         "Force_Team_Loss": "fun(team: integer, scale: integer)"
     },
     "wallet": {
-        "FillTrenchDataByInstance": "(fun())?",
         "Get_Is_Campaign": "fun(): boolean",
         "PGGame": "{Get_Object_Attribute_Value: (fun(player: userdata, name: string): number?), Get_Player_Population: (fun(player: userdata): number?)}",
         "Phase01_ObjectiveObjects": "{Bonus_01: {Obj: string}, Bonus_02: {Obj: string}}",
