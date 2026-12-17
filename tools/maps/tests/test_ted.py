@@ -136,7 +136,9 @@ class TerrainTests(unittest.TestCase):
         folder.mkdir(mode=0o700)
         before = root / "sample.ted"
         before.write_bytes(_sample())
-        self.assertTrue(cli("terrain", before)[0]["roundtrip"])
+        (terrain,) = cli("terrain", before)
+        self.assertTrue(terrain["roundtrip"])
+        self.assertEqual(terrain["palette"][0], dict(diffuse="one", bump="b", specular="s", surface=2))
         with patch("tools.maps.mapio.DROPS", root):
             for verb, args, key in [("bump", [36, 2, 0], "36:820"), ("tint", [2, 0, 1, 2, 3], "36:822")]:
                 after = folder / (verb + ".ted")

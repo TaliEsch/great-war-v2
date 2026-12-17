@@ -56,6 +56,7 @@ class Terrain:
     """Read-only terrain layers, palette and scene inventory. Edits return independent files."""
 
     def __init__(self, data):
+        """Validate the container, terrain geometry and every material index."""
         self._groups = ted_container.decode(data)
         self._blocks, self.palette, self.names = ted_content.index(self._groups)
         self.shape = _shape(self._blocks, len(self.palette))
@@ -130,7 +131,7 @@ def probe_ted(path):
             f"{p}:{k}": dict(**identity(a.tobytes()), low=int(a.min()), high=int(a.max()))
             for (p, k), a in layer.layers.items()
         },
-        palette=layer.palette,
+        palette=[dict(diffuse=m.diffuse, bump=m.bump, specular=m.specular, surface=m.surface) for m in layer.palette],
         usage=dict(Counter(layer.material.tobytes())),
         names={k: dict(Counter(v)) for k, v in layer.names.items()},
     )
