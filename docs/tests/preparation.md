@@ -71,6 +71,12 @@ Private `../play-evidence/P7/`, 16 Dec 2026. H01k: General **Supply depots** til
 
 Immediate **400 Gold debit**, no national Supply purchase, no visible pending order. The II tooltip describes a future 600 cap; it is not a report of the current local stock. The zero on the right does not prove a one-turn delay. This does not tell us when the native engine counts a depot for tactical use or AI evaluation.
 
+### Why the 1916 price can be 400
+
+**Source prediction, not an extra purchase.** In build 17044257 under `ModTools/src/xml/`, `Instances.xml:8935–8943` gives the Allied May start Sourced Materials. `Objects/Strategic/Strategic_Tech_Tree_Objects.xml:1932–1954` applies `TECH_LOG_SourcedMaterials`. The human avatar registers the matching generator (`Objects/Avatars/Avatar_Default.xml:36–47`). Its active definition (`Effects/Research_Effect_Generators.xml:1054–1105`) subtracts **200 Gold** from each depot price. The base prices (`Objects/Strategic_Objects/Strategic_Structure_Objects.xml:633–712`) therefore predict **600 − 200 = 400** for I and **900 − 200 = 700** for II. Both fit P7 without a V2 price change.
+
+Use the [pre-agreed quote rule](../../workers/P38-contract.md) unchanged. A 400 quote is compatible with either stock or modified construction time. A 600 quote would match the base alone and need explanation. Neither price identifies the active duration. Never infer the discount from a capacity of 400 or the amount charged from the June balance.
+
 ## W27 · Verdun supply reservation
 
 
