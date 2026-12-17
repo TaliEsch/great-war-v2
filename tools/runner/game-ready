@@ -9,6 +9,7 @@ import sys
 import time
 from pathlib import Path
 
+TRACK_ARGC = 3
 START_WINDOW = 90
 LOG_LIMIT = 8 << 20
 OFFLINE = b"[login=false][offlineMode=true]"
@@ -90,9 +91,11 @@ def clients(steam, proc=Path("/proc")):
     return found
 
 
-def permit(pause, thermal):
+def permit(pause, thermal, token="clear"):
     require(int(pause.read_text()) <= time.time())
-    thermal["read"](thermal["sensor"]())
+    window = thermal["Window"](token)
+    thermal["read"](thermal["sensor"](), window)
+    return window.token()
 
 
 def ready():
@@ -104,9 +107,15 @@ def ready():
     offline(steam / "logs", started, time.time())
     require(clients(steam) == identity)
     # Installed next to the reviewed snapshot, independent of the working branch.
-    permit(
-        Path.home() / "setup/game-pause-until", runpy.run_path(str(Path(__file__).resolve().with_name("thermal.py")))
+    tracking = len(sys.argv) == TRACK_ARGC and sys.argv[1] == "--track"
+    require(tracking or len(sys.argv) == 1)
+    token = permit(
+        Path.home() / "setup/game-pause-until",
+        runpy.run_path(str(Path(__file__).resolve().with_name("thermal.py"))),
+        sys.argv[2] if tracking else "clear",
     )
+    if tracking:
+        print(token)
 
 
 if __name__ == "__main__":

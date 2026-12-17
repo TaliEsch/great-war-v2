@@ -55,7 +55,7 @@ class Relief(unittest.TestCase):
         with patch("builtins.print") as report:
             relief.compare(self.work, self.work)
             self.assertIn("87000", report.call_args.args[0])
-            console = local(self.work / "console", b"Tctl 2 92000\n")
+            console = local(self.work / "console", b"Tctl 2 95000\n")
             with self.assertRaisesRegex(ValueError, "unsafe Tctl"):
                 relief.compare(self.work, self.work)
             local(console, b"Tctl 3 88000\n")

@@ -14,7 +14,8 @@ safe, sensor = thermal["safe"], thermal["sensor"]
 
 
 def guard(path, args):
-    if not safe(path):
+    window = thermal["Window"]()
+    if not safe(path, window):
         return 75
     with subprocess.Popen(args) as child:
         try:
@@ -23,7 +24,7 @@ def guard(path, args):
                 try:
                     return child.wait(timeout=0.5)
                 except subprocess.TimeoutExpired:
-                    if not safe(path) or time.monotonic() >= deadline:
+                    if not safe(path, window) or time.monotonic() >= deadline:
                         return 75
         finally:
             if child.poll() is None:

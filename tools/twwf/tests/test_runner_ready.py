@@ -1,10 +1,12 @@
 """Synthetic session status only. Never access an actual Steam client or its files."""
 
 import runpy
+import sys
 import tempfile
 import time
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 from tools.twwf import thermal
 from tools.twwf.tests import registered
@@ -33,16 +35,42 @@ class ReadyTest(unittest.TestCase):
         pause = self.root / "pause"
         pause.write_text("0")
         sensor = self.root / "Tctl"
-        api = {"read": thermal.read, "sensor": lambda: sensor}
-        for value in ["0", "92000", "unknown"]:
+        api = {**vars(thermal), "sensor": lambda: sensor}
+        for value in ["0", "95000", "unknown"]:
             sensor.write_text(value)
             with self.assertRaises(RuntimeError):
                 GUARD["permit"](pause, api)
+        sensor.write_text("92000")
+        with patch.object(thermal.time, "monotonic_ns", side_effect=[100, 200, 10 * thermal.SECOND + 100]):
+            token = GUARD["permit"](pause, api)
+            self.assertEqual(GUARD["permit"](pause, api, token), token)
+            with self.assertRaises(RuntimeError):
+                GUARD["permit"](pause, api, token)
         sensor.write_text("91999")
-        GUARD["permit"](pause, api)
+        self.assertEqual(GUARD["permit"](pause, api, token), "clear")
         pause.write_text(str(int(time.time()) + 3600))
         with self.assertRaises(ValueError):
             GUARD["permit"](pause, api)
+
+    def test_cli(self):
+        ready = GUARD["ready"]
+        (self.root / ".steam/debian-installation").mkdir(parents=True)
+        with (
+            patch.object(Path, "home", return_value=self.root),
+            patch.dict(ready.__globals__, clients=lambda _: [(1, 1)], offline=lambda *_: None),
+            patch.object(runpy, "run_path", return_value={}),
+            patch.dict(ready.__globals__, permit=lambda _path, _api, token: token),
+            patch("builtins.print") as output,
+        ):
+            with patch.object(sys, "argv", ["game-ready", "--track", "412"]):
+                ready()
+                output.assert_called_once_with("412")
+            with patch.object(sys, "argv", ["game-ready"]):
+                ready()
+                output.assert_called_once()
+            for args in [["--track"], ["--other", "12"], ["--track", "clear", "extra"]]:
+                with patch.object(sys, "argv", ["game-ready", *args]), self.assertRaises(ValueError):
+                    ready()
 
     def test_network_is_not_an_account(self):
         self.check(event=LOGGED_OFF + f"\n[{STAMP}] Connectivity test: result=Connected")
