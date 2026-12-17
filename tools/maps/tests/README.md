@@ -16,7 +16,7 @@
 - [Relief](test_relief.py) enforces a fresh authenticated overlay and distinguishes link-only saves from flag and raster changes.
 - [Transfer](test_transfer.py) checks shifted masks and triangles without coverage sampling. `TWWF_SLICE_MAPS` enables the native pair. [TED](test_ted.py) checks independent height writes.
 - `test_render.py` checks both graphs, rounding, guide and tint, invalid rasters, unsafe names, links, overwrites and source attestation drift. [Replay](../../../workers/W83-report.md) compares separate public source archives in private scratch.
-- [Contours](test_contours.py) checks synchronous rounding, selective versus uniform smoothing and held-out byte classes; the same private inputs as Elevation enable the native pair.
+- [Contours](test_contours.py) checks synchronous rounding, selective versus uniform smoothing, aligned troughs and held-out byte classes; the same private inputs as Elevation enable the native pair.
 - Field-specific suites stay with the corresponding studio, historical and field tools.
 
 ## Invariants
