@@ -57,7 +57,8 @@ def validate_relief(folder, rev):
     lua = Path(os.environ.get("TWWF_CHECK_ENV", pkg.WORK / "checks")) / "usr/bin/lua5.1"
     subprocess.run(
         [lua, "tools/lua/handover.lua", str(folder / pkg.LUA) + "/", str(src / "lua") + "/"],
-        cwd=pkg.ROOT, check=True,
+        cwd=pkg.ROOT,
+        check=True,
     )
 
 
@@ -96,5 +97,7 @@ def build(*, install=False, relief=False):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     parser.add_argument("--install", action="store_true", help="Install this ZIP in a fresh private prefix; no launch")
-    parser.add_argument("--relief", action="store_true", help="Build only the campaign HQ assignment instead of the two skirmishes")
+    parser.add_argument(
+        "--relief", action="store_true", help="Build only the campaign HQ assignment instead of the two skirmishes"
+    )
     build(**vars(parser.parse_args()))

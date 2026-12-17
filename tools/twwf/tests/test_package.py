@@ -694,13 +694,13 @@ class ReliefTest(unittest.TestCase):
         self.assertNotIn(CSV, self.files)
         for key in self.files:
             with self.subTest(missing=key), self.assertRaises(ValueError):
-                package.verify_relief({k:v for k,v in self.files.items() if k!=key}, "HEAD")
+                package.verify_relief({k: v for k, v in self.files.items() if k != key}, "HEAD")
         for key in paths:
             self.reject(key, self.files[key] + b"\n-- different source\n")
 
     def reject(self, key, data):
         with self.subTest(key=key), self.assertRaises(ValueError):
-            package.verify_relief(self.files | {key:data}, "HEAD")
+            package.verify_relief(self.files | {key: data}, "HEAD")
 
     def test_no_other_bindings(self):
         for key in (package.FRONT_AGE, package.FRONT_LEAVES, FIELDS, "Data/XML/V2_Depot.xml"):
@@ -714,16 +714,20 @@ class ReliefTest(unittest.TestCase):
             (META, b"0</VersionHigh>", b"1</VersionHigh>"),
             (META, b"12</VersionLow>", b"11</VersionLow>"),
         ):
-            self.assertIn(old,self.files[key])
-            self.reject(key, self.files[key].replace(old,new))
+            self.assertIn(old, self.files[key])
+            self.reject(key, self.files[key].replace(old, new))
 
     def test_replay_uses_extracted_tree(self):
-        with tempfile.TemporaryDirectory() as tmp, patch.object(package,"front_stock") as stock, patch.object(daily, "subprocess") as run:
-            folder=Path(tmp)/"V2"
-            stage(folder,self.files)
-            daily.validate_relief(folder,"HEAD")
+        with (
+            tempfile.TemporaryDirectory() as tmp,
+            patch.object(package, "front_stock") as stock,
+            patch.object(daily, "subprocess") as run,
+        ):
+            folder = Path(tmp) / "V2"
+            stage(folder, self.files)
+            daily.validate_relief(folder, "HEAD")
             stock.assert_called_once_with(package.WORK / "game/ModTools/src")
-            self.assertEqual(run.run.call_args.args[0][2], str(folder/package.LUA)+"/")
+            self.assertEqual(run.run.call_args.args[0][2], str(folder / package.LUA) + "/")
 
 
 class ObserverTest(unittest.TestCase):
