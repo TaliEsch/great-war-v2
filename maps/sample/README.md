@@ -14,11 +14,21 @@ tools/maps/studio/launch marker-view sample/marker
 python3 -B -m tools.maps.mapformat.reopen "$SAMPLE" --verify marker-view
 ```
 
+For the **separate four-format overlay**, keep that room and the authenticated sample. Use the same pinned steps:
+
+```bash
+python3 -B -m tools.maps.mapformat.reopen "$SAMPLE" --variant combined
+tools/maps/studio/launch quartet-view sample/marker combined
+python3 -B -m tools.maps.mapformat.reopen "$SAMPLE" --variant combined --verify quartet-view
+```
+
 ## Invariants
 - `prepare` checks private runtime, Data and binary pins; creates a new prefix root, never copies a prefix.
 - [Reopen](../../tools/maps/mapformat/reopen.py) checks all four exact Skirmish sample files and the
-  [marker edit](../../tools/maps/mapformat/README.md). File names change for isolation; only two bytes
+  [marker edit](../../tools/maps/mapformat/README.md). File names change for isolation. By default only two bytes
   of one SOB may change. No conversion of TED, CPD or GPD. No Save As or edits in this recipe.
+- `combined` selects only `work/sample-combined`, with all four [pinned edits](../../workers/W72-report.md).
+  Do not infer that the editor consumed an individual layer from successful opening. No SHARED inputs.
 - Inspect the `terrain`, `shared` and `grid` title captures for a visible field and any warning.
   A title proves neither marker placement nor game loading. Do not claim either from the overlay hash.
 
@@ -26,3 +36,7 @@ python3 -B -m tools.maps.mapformat.reopen "$SAMPLE" --verify marker-view
 - Creates private copies, read-only Data aliases, an isolated editor profile and `work/runs/TAG` evidence.
 - The editor sees only the pinned sample quartet in Custom_Maps, mounted read-only. Verification checks
   the same input set after closure. No host game, live profile, Steam or Workshop access.
+
+17 Dec · Private `quartet-view`: after closure all four combined digests matched,
+peak 86,625 m°C. Terrain and grid visible after opening CTRL, no warning in
+those captures. No claim of pathfinding, per-layer consumption or a game load.

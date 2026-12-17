@@ -335,6 +335,7 @@ def recipe(name, version=None):
     require(
         (version is None and mode != "inspection")
         or (version == "sealed" and mode == "sealed")
+        or (version == "combined" and mode == "sample")
         or (version == "visual" and (row.get("visual") or mode == "inspection")),
         "incorrect overlay",
     )
@@ -914,8 +915,9 @@ def overlay(work, job, run):
         with (run / "overlay").open("x") as marker:
             marker.write("sparse\n" + before)
     elif mode == "sample":
-        source = work / "sample"
-        listing = import_module("tools.maps.mapformat.reopen").inspect(source)
+        reopen = import_module("tools.maps.mapformat.reopen")
+        source = reopen.directory(work, job.version)
+        listing = reopen.inspect(source, job.version)
         with (run / "overlay").open("x") as marker:
             marker.write(listing)
     elif mode in ("duplicate", "sealed"):

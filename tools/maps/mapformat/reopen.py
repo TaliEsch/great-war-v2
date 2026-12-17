@@ -1,4 +1,4 @@
-"""Rehearse a single stock change on a private read-only editor overlay."""
+"""Rehearse pinned sample changes on a private read-only editor overlay."""
 
 import argparse
 import os
@@ -21,8 +21,8 @@ PINS = {
 }
 
 
-def marker(sample):
-    """Rename a sample quartet; change only the one known coordinate in the bytes."""
+def marker(sample, version=None):
+    """Rename a sample quartet; edit just the marker or all four pinned parts."""
     require(sample == isolate.DATA.parent, "not the private sample root")
     mapio.private(sample, exact=True)
     folder = sample / "SampleMods/SkirmishTestMap/Data/Art/Maps"
@@ -41,18 +41,31 @@ def marker(sample):
         )
         data = path.read_bytes()
         require(identity(data)["sha256"] == pin, "not the stock sample")
-        if suffix.endswith(".sob"):
+        if version is None and suffix.endswith(".sob"):
             data = import_module("tools.maps.mapformat.sob").Objects(path, data).move(3, "x", -8591.274414)
             require(identity(data)["sha256"] == MOVE, "unexpected edit")
-        result[mapio.MODEL["files"]["sample"] + suffix] = data
-    return result
+        result[suffix] = data
+    if version is not None:
+        require(version == "combined", "bad sample overlay")
+        result = import_module("tools.maps.mapformat.quartet").build(version, result)
+    return {mapio.MODEL["files"]["sample"] + suffix: data for suffix, data in result.items()}
 
 
-def inspect(folder):
+def directory(work, version):
+    """Do not replace or reuse the single-marker input for a four-format trial."""
+    require(version in (None, "combined"), "bad sample overlay")
+    return work / ("sample" if version is None else "sample-combined")
+
+
+def inspect(folder, version=None):
     """Authenticate *every* overlay input independently of the staging process."""
     mapio.private(folder, exact=True)
     stem = mapio.MODEL["files"]["sample"]
     files = {stem + suffix: MOVE if suffix.endswith(".sob") else pin for suffix, pin in PINS.items()}
+    if version is not None:
+        require(version == "combined", "bad sample overlay")
+        pins = import_module("tools.maps.mapformat.quartet").pins(version)
+        files = {stem + suffix: pin for suffix, pin in pins.items()}
     require({p.name for p in folder.iterdir()} == files.keys(), "different input set")
     for name, pin in files.items():
         path = folder / name
@@ -61,13 +74,13 @@ def inspect(folder):
     return "".join(f"{digest}  {name}\n" for name, digest in sorted(files.items()))
 
 
-def verify(work, tag):
+def verify(work, tag, version=None):
     """Require matching recipe, unbroken title evidence, mount, temperature and closure."""
     run = mapio.readback(work, "sample", tag, "marker", verify_images=True)
     lines = (run / "console").read_text(errors="replace").splitlines()
     require("read-only Data and Custom_Maps, cpu0 nice19 lp1" in lines, "missing mount")
     mapio.private(run / "overlay", False, exact=True)
-    require((run / "overlay").read_text() == inspect(work / "sample"), "incorrect input receipt")
+    require((run / "overlay").read_text() == inspect(directory(work, version), version), "incorrect input receipt")
     print("peak mC", max(mapio.temperatures(lines)))
 
 
@@ -76,20 +89,21 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("sample", type=Path, help="absolute private work/game copy")
     parser.add_argument("--verify", metavar="TAG")
+    parser.add_argument("--variant", choices=("combined",))
     args = parser.parse_args()
     os.umask(0o077)
-    files = marker(args.sample)
+    files = marker(args.sample, args.variant)
     work = mapio.ROOT / "work"
     mapio.private(work, exact=True)
-    folder = work / "sample"
+    folder = directory(work, args.variant)
     if args.verify is None:
         folder.mkdir(mode=0o700)
         for name, data in files.items():
             with (folder / name).open("xb") as out:
                 out.write(data)
-    inspect(folder)
+    inspect(folder, args.variant)
     if args.verify is not None:
-        verify(work, args.verify)
+        verify(work, args.verify, args.variant)
     for name, data in files.items():
         print(name, identity(data))
 
