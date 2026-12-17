@@ -333,6 +333,83 @@ SUPPLY = "Data/XML/V2_Supply.xml"
 GENERAL = "TEXT_MOD_MANAGER_MOD_TYPE_GENERAL"
 
 
+DEPOT = "Data/XML/V2_Depot.xml"
+DEPOT_ID = "STRATEGIC_STRUCTURE_Supply_Depot_01"
+DEPOT_TEXT = {"TEXT_V2_DEPOT_1": "V2 Depot I (2 turns)"}
+
+
+def depot_stock(src):
+    """Target the purchasable derived tier, not its parent or upgrade."""
+    objects = ET.parse(src / "xml/Objects/Strategic_Objects/Strategic_Structure_Objects.xml")
+    (depot,) = objects.findall(f"ObjectTypeClass[@Name='{DEPOT_ID}']")
+    require(depot.get("Variant") == "Base_Strategic_Structure" and depot.get("Classification") == "StrategicStructure")
+    (title,) = depot.findall("EncyclopediaComponent/ObjectNameTextID")
+    require(title.text.strip() == "TEXT_NAME_STRATEGIC_STRUCTURE_SUPPLY_DEPOT_01")
+    (component,) = depot.findall("StrategicStructureComponent")
+    for tag, expected in {
+        "Category": "SupplyDepot",
+        "Level": "1",
+        "RegionSupplyCapModifier": "400",
+        "TurnsToBuild": "0",
+        "UpgradesTo": "STRATEGIC_STRUCTURE_Supply_Depot_02",
+    }.items():
+        (value,) = component.findall(tag)
+        require(value.text.strip() == expected)
+
+
+def depot_daily(rev, pair):
+    """Extend only the 0.6 skirmish pair with a named two-turn request."""
+    player_only(pair)
+    require(DEPOT.casefold() not in {path.casefold() for path in pair})
+    depot = snapshot(rev, ["mod/" + DEPOT])["mod/" + DEPOT]
+    expected = (
+        f'<ObjectTypeList><ObjectTypeClass Name="{DEPOT_ID}" Modify="">'
+        "<EncyclopediaComponent><ObjectNameTextID>TEXT_V2_DEPOT_1</ObjectNameTextID></EncyclopediaComponent>"
+        "<StrategicStructureComponent><TurnsToBuild>2</TurnsToBuild></StrategicStructureComponent>"
+        "</ObjectTypeClass></ObjectTypeList>"
+    )
+    require(ET.canonicalize(depot, strip_text=True) == ET.canonicalize(expected))
+    links = ET.fromstring(pair[CONFIG])
+    group = ET.SubElement(links.find("ModConfig"), "AdditionalGameObjectXMLFiles")
+    ET.SubElement(group, "Entry").text = Path(DEPOT).name
+    meta = ET.fromstring(pair[META])
+    meta.find("ModInfo/VersionLow").text = "10"
+    meta.find("ModInfo/ModTypeText").text = GENERAL
+    header, label = rows({CSV: english_table(DEPOT_TEXT)})
+    require(label == ["TEXT_V2_DEPOT_1", "", "", *(["V2 Depot I (2 turns)"] * len(LANGUAGES))])
+    lines = rows(pair)
+    require(len(lines) >= MIN_TEXT_ROWS and lines[0] == header)
+    for row in lines[1:]:
+        require(len(row) == TEXT_COLUMNS and row[0].strip().casefold() != label[0].casefold())
+        require(all(text.strip().casefold() != label[3].casefold() for text in row[3:]))
+    files = pair | {CONFIG: xml_bytes(links), META: xml_bytes(meta), CSV: encode_rows([*lines, label]), DEPOT: depot}
+    player_only(files)
+    return files
+
+
+def verify_depot(files, pair, first, second, rev):
+    """Verify the extracted delta, undo it and compare both fields to their pinned sources."""
+    player_only(files)
+    require(files == depot_daily(rev, pair))
+    expected = (
+        "<ModConfigs><ModConfig><AdditionalInstancesXMLFiles><Entry>V2_Fields.xml</Entry>"
+        "</AdditionalInstancesXMLFiles><AdditionalGameObjectXMLFiles><Entry>V2_Depot.xml</Entry>"
+        "</AdditionalGameObjectXMLFiles></ModConfig></ModConfigs>"
+    )
+    require(ET.canonicalize(files[CONFIG], strip_text=True) == ET.canonicalize(expected))
+    manager = ET.fromstring(files[META]).find("ModInfo")
+    require(
+        manager.findtext("ModTypeText") == GENERAL
+        and manager.findtext("VersionHigh") == "0"
+        and manager.findtext("VersionLow") == "10"
+    )
+    fields = files.copy()
+    del fields[DEPOT]
+    fields[CONFIG] = first[CONFIG]
+    fields[CSV] = encode_rows(rows(files)[:-1])
+    compare(fields, first, second)
+
+
 LUA = "Data/luaversions/current/lua/"
 FRONT_AGE = "Data/XML/V2_FrontAge.xml"
 FRONT_LEAVES = "Data/XML/V2_FrontLeaves.xml"

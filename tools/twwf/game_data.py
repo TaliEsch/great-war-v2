@@ -87,6 +87,8 @@ STRUCTURE = {
     "DefaultIcons",
     "SmallIconName",
     "LargeIconName",
+    "StrategicStructureComponent",
+    "TurnsToBuild",
     "StrategicRegionEffectComponent",
     "IsPermanentEffect",
     "IsEventEffect",
@@ -111,7 +113,8 @@ STRUCTURE = {
     "entry",
 }
 EXTERNAL = {
-    OBJECT: "Faction1 Faction2 Faction1_Strategic Faction2_Strategic Discipline_Default AI_Avatar Firing_Trench_Basic",
+    OBJECT: "Faction1 Faction2 Faction1_Strategic Faction2_Strategic Discipline_Default AI_Avatar Firing_Trench_Basic "
+    "STRATEGIC_STRUCTURE_Supply_Depot_01",
     "Faction": "Faction1 Faction2 Faction1_Strategic Faction2_Strategic",
     "Instance": "FAR_20x25_MAP_02_000_ALLIED_1916 FAR_20x25_MAP_02_000_ALLIED_1918 "
     "Base_SimpleRTS_Skirmish_Instance CAMPAIGN_STRATEGIC_ALLIES_01",
@@ -235,7 +238,7 @@ def records(path, root):
 def text_ids(mod):
     """Combine generated package text IDs with unique translation keys."""
     ids = set()
-    for group in (package.MEMORY_TEXT, package.REBUILD_TEXT, package.RECEIPT_TEXT):
+    for group in (package.MEMORY_TEXT, package.REBUILD_TEXT, package.RECEIPT_TEXT, package.DEPOT_TEXT):
         ids.update(symbol("text", n) for n in group)
     for path in files(mod, ".csv", required=False):
         with path.open(encoding="utf-16", newline="") as stream:
