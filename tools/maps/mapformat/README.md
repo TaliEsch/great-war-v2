@@ -19,7 +19,7 @@
 - `diff BEFORE AFTER` compares bytes without realignment; `cpd-diff` compares lanes, `terrain-diff` compares same-layout leaves.
 - `zones SOB CPD` checks magnets; `registration SOB CPD TED` compares heights, cyclic ±1 offsets (dy,dx), bands and regions.
 - `waist SOB CPD SOUTH NORTH [--cut CTRL.sob]` surveys Basic midpoints; `--cut` removes full-width claims, not CPD.
-- `quartet SAMPLE MODE` checks [Skirmish CTRL](../../../workers/W72-report.md#skirmish-ctrl--carriage-only) in memory. `quartet.build(mode, parts)` takes stock `reopen.PINS` suffix→bytes, returns the same keys; `verify(mode, parts)` checks `pins(mode)` and signed zero.
+- `quartet SAMPLE MODE` audits [Skirmish](../../../workers/W72-report.md#skirmish-ctrl--carriage-only) in memory. `quartet.build(mode, parts)` takes `stock(sample)` suffix→bytes (`shared=True` for `shared-stock`/`shared`, adding both SHARED navigation files). `verify(mode, parts)` checks `pins(mode)` and signed zeros.
 
 ## Invariants
 - `ted.Terrain(data)` validates five pairs of CH segments, two interleaved zlib streams, CRCs, trees and 13 raster leaves.
