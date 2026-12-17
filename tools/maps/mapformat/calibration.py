@@ -26,7 +26,7 @@ def baseline():
         (source,) = (p for p in paths if p.name == SHARED)
         data = source.read_bytes()
         require(identity(data)["sha256"] == paths[source], "checkpoint changed")
-        return data
+        return data, {p.name: dict(bytes=p.stat().st_size, sha256=h) for p,h in paths.items()}
 
 
 def _profile(data):
@@ -45,10 +45,10 @@ def _profile(data):
 
 def compare(path):
     """Locate changed record lanes and test additive and CRC32 differences."""
-    source = baseline()
+    source, pins = baseline()
     plane = Passability(source)
-    predicted = plane.paint(272,460,312,513)
-    require(identity(predicted)["sha256"] == PATCH,"patchb prediction failed")
+    predicted = plane.paint(272, 460, 312, 513)
+    require(identity(predicted)["sha256"] == PATCH, "patchb prediction failed")
     patch = path.read_bytes()
     require(patch == predicted, "not W26 patchb")
     before, original = _profile(source)
@@ -62,9 +62,24 @@ def compare(path):
         indices = np.argwhere(changes)
         if len(indices):
             positions = np.flatnonzero(changes) + start
-            planes.append(dict(tag=chunk["tag"], low=indices.min(axis=0).tolist(), high=indices.max(axis=0).tolist(),
-                               old=np.unique(np.frombuffer(original, "u1")[positions]).tolist(),
-                               new=np.unique(np.frombuffer(edited, "u1")[positions]).tolist()))
-    return dict(predicted=identity(predicted), one_cell=identity(plane.paint(272,460,273,461)), before=before, after=after, count=int(np.count_nonzero(delta)), planes=planes,
-                check_xor=hex(before["check"] ^ after["check"]), crc_xor=hex(zlib.crc32(original)^zlib.crc32(edited)),
-                check_delta=hex((after["check"]-before["check"]) % (1<<32)))
+            planes.append(
+                dict(
+                    tag=chunk["tag"],
+                    low=indices.min(axis=0).tolist(),
+                    high=indices.max(axis=0).tolist(),
+                    old=np.unique(np.frombuffer(original, "u1")[positions]).tolist(),
+                    new=np.unique(np.frombuffer(edited, "u1")[positions]).tolist(),
+                )
+            )
+    return dict(
+        pins=pins,
+        predicted=identity(predicted),
+        one_cell=identity(plane.paint(272, 460, 273, 461)),
+        before=before,
+        after=after,
+        count=int(np.count_nonzero(delta)),
+        planes=planes,
+        check_xor=hex(before["check"] ^ after["check"]),
+        crc_xor=hex(zlib.crc32(original) ^ zlib.crc32(edited)),
+        check_delta=hex((after["check"] - before["check"]) % (1 << 32)),
+    )

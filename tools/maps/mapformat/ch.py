@@ -79,25 +79,25 @@ def trace(path):
 MAGIC = 0x01024843
 PACKED = 0xFFFFFF21
 STORED = 0xFFFFFF00
-DIRECTORY = struct.Struct('<4I')
+DIRECTORY = struct.Struct("<4I")
 
 
 def encode(plain, flags):
     """Construct a single-part CH with a body-first, directory-last CRC32."""
-    require(flags in (PACKED, STORED) and 0 < len(plain) <= MAX_PLAIN, 'unsupported CH output')
+    require(flags in (PACKED, STORED) and 0 < len(plain) <= MAX_PLAIN, "unsupported CH output")
     part = zlib.compress(plain) if flags == PACKED else plain
-    directory = DIRECTORY.pack(8,len(part),0,0)
-    check = zlib.crc32(directory,zlib.crc32(part))
-    return struct.pack('<3I',MAGIC,flags,check)+directory+bytes(8)+part
+    directory = DIRECTORY.pack(8, len(part), 0, 0)
+    check = zlib.crc32(directory, zlib.crc32(part))
+    return struct.pack("<3I", MAGIC, flags, check) + directory + bytes(8) + part
 
 
 def decode(data, flags):
     """Accept only a complete canonical single-part stream with a valid directory and CRC."""
-    require(len(data) >= HEADER.size, 'short CH header')
-    magic,mode,check,offset,size,*reserved = HEADER.unpack_from(data)
-    require(magic==MAGIC and mode==flags and offset==PAIR.size and not any(reserved), 'unexpected CH header')
-    require(size==len(data)-HEADER.size and 0<size<=MAX_PLAIN+65536,'unexpected CH length')
-    require(zlib.crc32(data[12:28],zlib.crc32(memoryview(data)[HEADER.size:]))==check,'CH checksum mismatch')
+    require(len(data) >= HEADER.size, "short CH header")
+    magic, mode, check, offset, size, *reserved = HEADER.unpack_from(data)
+    require(magic == MAGIC and mode == flags and offset == PAIR.size and not any(reserved), "unexpected CH header")
+    require(size == len(data) - HEADER.size and 0 < size <= MAX_PLAIN + 65536, "unexpected CH length")
+    require(zlib.crc32(data[12:28], zlib.crc32(memoryview(data)[HEADER.size :])) == check, "CH checksum mismatch")
     plain = first_part(data)[2]
-    require(encode(plain,flags)==data, 'noncanonical CH stream')
+    require(encode(plain, flags) == data, "noncanonical CH stream")
     return plain

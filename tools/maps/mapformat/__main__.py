@@ -93,8 +93,8 @@ def run(args):
         yield difference(args.before.read_bytes(), args.after.read_bytes())
     elif args.verb == "paint":
         require(args.source.suffix.lower() == ".cpd", "expected .cpd file")
-        data=args.source.read_bytes()
-        changed=Passability(data).paint(*args.bounds)
+        data = args.source.read_bytes()
+        changed = Passability(data).paint(*args.bounds)
         yield dict(**difference(data, changed), output=emit(args.source.name, changed, args.output))
     elif args.verb in ("move", "clear"):
         require(args.source.suffix.lower() in OBJECTS, "expected .sob file")
@@ -106,14 +106,19 @@ def run(args):
             changed = layer.clear(args.name, args.column, args.row)
         yield dict(**difference(data, changed), output=emit(args.source.name, changed, args.output))
     else:
-        suffixes = {"inventory": SUFFIXES, "trace": BINARY, "sob": OBJECTS,"cpd":{".cpd"}}
-        for path in files(args.paths, suffixes[args.verb]):
-            if args.verb == "inventory":
-                yield inventory(path, args.layout)
-            elif args.verb == "trace":
-                yield trace(path)
-            else:
-                yield inspect_cpd(path) if args.verb == "cpd" else inspect(path)
+        yield from scan_files(args)
+
+
+def scan_files(args):
+    """Apply the selected probe or canonical reader to matching layers."""
+    suffixes = {"inventory": SUFFIXES, "trace": BINARY, "sob": OBJECTS, "cpd": {".cpd"}}
+    for path in files(args.paths, suffixes[args.verb]):
+        if args.verb == "inventory":
+            yield inventory(path, args.layout)
+        elif args.verb == "trace":
+            yield trace(path)
+        else:
+            yield inspect_cpd(path) if args.verb == "cpd" else inspect(path)
 
 
 def main():
@@ -142,9 +147,9 @@ def main():
     clear.add_argument("column", type=int)
     clear.add_argument("row", type=int)
     verbs.add_parser("cpd").add_argument("paths", type=Path, nargs="*")
-    paint=verbs.add_parser("paint")
-    paint.add_argument("source",type=Path)
-    paint.add_argument("bounds", type=int, nargs=4, metavar=("X0","Y0","X1","Y1"))
+    paint = verbs.add_parser("paint")
+    paint.add_argument("source", type=Path)
+    paint.add_argument("bounds", type=int, nargs=4, metavar=("X0", "Y0", "X1", "Y1"))
     for action in (move, clear, paint):
         action.add_argument("--output", type=Path)
     for result in run(parser.parse_args()):
