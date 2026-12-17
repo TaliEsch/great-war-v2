@@ -61,6 +61,7 @@ ROUTES = {
     "continue": (Step("P19/R03b", ("game-click", "1110", "683"), 6, 8),),
     "briefing": (
         Step("P19/R03h", ("game-click", "766", "405"), 7, 8),
+        # Cross-run research progress meters vary by ~24 even at the same grant.
         Step("P19/R03i", ("game-click", "876", "451"), 15, 27),
     ),
     "front": (
@@ -93,6 +94,7 @@ def matches(step, reference, current):
     regions = [(None, step.frame), *step.regions]
     if step.action[0] == "game-click":
         x, y = map(int, step.action[1:3])
+        # Cover the central 100 x 32 label, independent of the surrounding panel.
         regions.append(((x - 50, y - 16, x + 50, y + 16), step.target))
     for box, limit in regions:
         means = ImageStat.Stat(delta.crop(box) if box else delta).mean
@@ -102,11 +104,12 @@ def matches(step, reference, current):
 
 
 def call(tool, *args):
+    # Allow one slow screenshot without tying up the rest of the run on a hung helper.
     subprocess.run([HOST / tool, *args], check=True, timeout=35, stdin=subprocess.DEVNULL)
 
 
 def ready():
-    for name in (".game-run-active", ".game-session-snapshot.ok"):
+    for name in (".game-run-active", ".game-session-snapshot.ok", "game.lock"):
         path = HOST / name
         if not path.is_file() or path.is_symlink():
             raise ValueError
@@ -125,11 +128,9 @@ def log(*fields):
 
 
 def replay(run, route):
-    if not re.fullmatch(r"P[1-9][0-9]*[a-z]?", run) or route not in ROUTES:
-        raise ValueError
+    steps = [(step, recorded(step.reference)) for step in ROUTES[route]]
     directory = EVIDENCE / run
-    for i, step in enumerate(ROUTES[route], 1):
-        reference = recorded(step.reference)
+    for i, (step, reference) in enumerate(steps, 1):
         frame = directory / f"auto-{route}-{i}.png"
         ready()
         call("game-shot", frame)
@@ -139,6 +140,7 @@ def replay(run, route):
         ready()
         log(frame.name, step.reference, "sending", *step.action)
         call(*step.action)
+        # Let panel fades finish; the next check, not the delay, confirms arrival.
         time.sleep(1.5)
     ready()
     call("game-shot", directory / f"auto-{route}-end.png")
@@ -146,12 +148,17 @@ def replay(run, route):
     return 0
 
 
-if __name__ == "__main__":
-    os.umask(0o077)
-    if len(sys.argv) != ARGC:
-        sys.exit("usage: game-replay P<number> " + "|".join(ROUTES))
+def main(argv):
+    if len(argv) != ARGC or not re.fullmatch(r"P[1-9][0-9]*[a-z]?", argv[1]) or argv[2] not in ROUTES:
+        print("usage: game-replay P<number> " + "|".join(ROUTES), file=sys.stderr)
+        return 2
     try:
-        sys.exit(replay(*sys.argv[1:]))
+        return replay(argv[1], argv[2])
     except (OSError, ValueError, RuntimeError, subprocess.SubprocessError):
         log("STOP: guard, input or evidence error; last action may have landed; never repeat")
-        sys.exit(3)
+        return 3
+
+
+if __name__ == "__main__":
+    os.umask(0o077)
+    sys.exit(main(sys.argv))

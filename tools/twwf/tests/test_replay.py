@@ -27,6 +27,7 @@ class Replay(unittest.TestCase):
         self.replay = runpy.run_path(str(SCRIPT))["replay"]
         self.env = self.replay.__globals__
         self.image = Image.new("RGB", self.env["SIZE"], "gray")
+        self.call = self.env["call"]
         self.commands = Mock(side_effect=self.fake)
         self.env.update(HOST=self.host, EVIDENCE=self.evidence, call=self.commands, time=Mock(), log=Mock())
         self.lock = self.enterContext((self.host / "game.lock").open("wb"))
@@ -95,9 +96,6 @@ class Replay(unittest.TestCase):
         self.assertFalse(self.inputs())
 
     def test_require_guard_and_fixed_references(self):
-        for run, route in [("../P99b", "notice"), ("P99b", "arbitrary")]:
-            with self.assertRaises(ValueError):
-                self.replay(run, route)
         (self.evidence / "P17/R01h.png").write_bytes(b"other")
         with self.assertRaises(ValueError):
             self.replay("P99b", "notice")
@@ -106,6 +104,35 @@ class Replay(unittest.TestCase):
         self.lock.close()
         with self.assertRaises(ValueError):
             self.replay("P99b", "front")
+        self.commands.assert_not_called()
+
+    def test_cli(self):
+        main = self.env["main"]
+        with patch("sys.stderr"):
+            for args in [[], ["../P99b", "notice"], ["P99b", "arbitrary"]]:
+                self.assertEqual(main(["game-replay", *args]), 2)
+        self.commands.assert_not_called()
+        for route in ("continue", "briefing"):
+            self.assertEqual(main(["game-replay", "P99b", route]), 0)
+        self.image.paste("white", (954, 159, 1140, 366))
+        self.assertEqual(main(["game-replay", "P99b", "campaign"]), 1)
+        self.assertEqual(len(self.inputs()), 6)
+        self.commands.side_effect = subprocess.TimeoutExpired("helper", 35)
+        self.assertEqual(main(["game-replay", "P99b", "notice"]), 3)
+        with patch("subprocess.run") as run:
+            self.call("game-front-check")
+            run.assert_called_once_with([self.host / "game-front-check"], check=True, timeout=35, stdin=subprocess.DEVNULL)
+
+    def test_refuse_redirect_or_late_missing_reference_before_first_action(self):
+        for path in [self.host / "game.lock", self.host / ".game-run-active", self.evidence / "P10/L04b.png"]:
+            moved = path.rename(path.with_suffix(".original"))
+            path.symlink_to(moved)
+            with self.assertRaises(ValueError):
+                self.replay("P99b", "front")
+            moved.replace(path)
+        (self.evidence / "P19/R02d.png").unlink()
+        with self.assertRaises(FileNotFoundError):
+            self.replay("P99b", "campaign")
         self.commands.assert_not_called()
 
 

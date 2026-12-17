@@ -9,7 +9,7 @@
 - `game-front-check` and both inputs exit 1 on focus refusal (`BLOCKED`). An input command error exits 3: outcome unknown, stop and report, **no recovery**.
 - `game-focus` (no arguments) recovers the game. Exit 0: inspect a fresh shot; 1: screenshot/report, no input; 2: no matching game window, stop; 3: bad usage.
 - Runner-only `game-markers <parent-pid>` logs UTC transitions; PID changes log exit before restart.
-- `game-replay P<number>[suffix] notice|manager|campaign|continue|briefing|front`: one [segment](../../docs/tests/fast-return.md#checked-route-to-battle) inside a live run. 0 inspect, 1 mismatch, 3 guard/error: never repeat. Fixed private references, one-use `auto-*.png` pairs and UTC stdout.
+- `game-replay P<number>[suffix] notice|manager|campaign|continue|briefing|front`: one [segment](../../docs/tests/fast-return.md#checked-route-to-battle) inside a live run. 0 inspect, 1 mismatch, 2 bad arguments, 3 guard/error: never repeat. Fixed private references, one-use `auto-*.png` pairs and UTC stdout.
 - See [staged migration](../../ARCHITECTURE.md#runner-ownership-and-migration); activate only a pinned reviewed snapshot while idle, with rollback available.
 
 ## Invariants
