@@ -2,6 +2,7 @@
 
 import os
 import struct
+import tempfile
 import unittest
 import zlib
 from pathlib import Path
@@ -80,19 +81,24 @@ class Quartet(unittest.TestCase):
             self.assertEqual(quartet.pins(mode), {**reopen.PINS, key: quartet.EDITS[key]})
 
     def test_synthetic_variants(self):
-        raw = raster()[:-4] + struct.pack("<f", -1)
-        parts = {SOB: sob_sample().replace(b">4<", b">3<", 1), TED: ted_sample(), CPD: packed(raw), GPD: stored(mesh=0)}
+        raw = raster()[:-14] + struct.pack("<f", -1) + raster()[-10:]
+        parts = {
+            SOB: sob_sample().replace(b">4<", b">3<", 1).replace(b"1  2  3", b"1.000000  2  3", 1),
+            TED: ted_sample(),
+            CPD: packed(raw),
+            GPD: stored(mesh=0),
+        }
         edited = {
-            SOB: parts[SOB].replace(b"1  2  3", b"5.000000  2  3", 1),
-            TED: ted_sample(colour=bytes(range(20)) + bytes([255, 255, 0, 23])),
-            CPD: packed(raw[:-4] + struct.pack("<I", 0xBF800001)),
+            SOB: parts[SOB].replace(b"1.000000  2  3", b"5.000000  2  3", 1),
+            TED: ted_sample(colour=bytes(range(16)) + bytes([255, 255, 0]) + bytes(range(19, 24))),
+            CPD: packed(raw[:-14] + struct.pack("<I", 0xBF800001) + raw[-10:]),
             GPD: stored(mesh=0, points=(4, 0, 0, 4, 0, 4, 8, -0.0, 4)),
         }
         with (
             patch.object(reopen, "PINS", {k: identity(v)["sha256"] for k, v in parts.items()}),
             patch.multiple(
                 quartet,
-                X=2,
+                X=1,
                 Y=1,
                 TILE=(1, 0, 0),
                 VERTEX=2,
@@ -100,6 +106,7 @@ class Quartet(unittest.TestCase):
                 EDITS={k: identity(v)["sha256"] for k, v in edited.items()},
             ),
         ):
+            self._audit(parts)
             self.assertEqual(quartet.build("combined", parts), edited)
             self.assertEqual(quartet.build("stock", parts), parts)
             for k in parts:
@@ -109,6 +116,25 @@ class Quartet(unittest.TestCase):
                 self.assertRaisesRegex(ValueError, "pin mismatch"),
             ):
                 quartet.build("gpd", parts)
+
+    def _audit(self, parts):
+        sample = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        root = sample / "SampleMods/SkirmishTestMap/Data/Art/Maps"
+        for suffix, folder in ((SOB, "ServerObjects"), (TED, ""), (CPD, "Passability"), (GPD, "Passability")):
+            target = root / folder / (reopen.STEM + suffix)
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes(parts[suffix])
+        (report,) = cli("quartet", sample, "combined")
+        self.assertEqual(report["before"]["start"], [1, 2, 3])
+        self.assertEqual(report["after"]["start"], [5, 2, 3])
+        self.assertEqual(report["after"]["cell"], [1, 1])
+        self.assertEqual(report["after"]["bgra"], [255, 255, 0, 19])
+        self.assertEqual(report["layers"][SOB]["offsets"], [parts[SOB].index(b"1.000000")])
+        self.assertEqual(report["layers"][CPD]["offsets"], [len(raster()) - 14])
+        self.assertEqual(len(report["layers"][TED]["offsets"]), 3)
+        for value, reason in ((15, "outside playable bounds"), (8, "misaligned quartet")):
+            with patch.object(quartet, "TARGET", value), self.assertRaisesRegex(ValueError, reason):
+                cli("quartet", sample, "stock")
 
     def test_private_quartet(self):
         if "TWWF_SKIRMISH_SAMPLE" not in os.environ:
