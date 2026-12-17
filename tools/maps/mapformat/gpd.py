@@ -78,6 +78,15 @@ class Tile:
             ]
         )
 
+    def signed_zero(self, index):
+        """Mark a positive-zero elevation without changing its numeric value."""
+        require(type(index) is int and 0 <= index < len(self.vertices), "bad vertex index")
+        vertices = list(self.vertices)
+        x, z, y = vertices[index]
+        require(struct.pack("<f", z) == bytes(4), "expected positive zero")
+        vertices[index] = (x, -0.0, y)
+        return replace(self, vertices=tuple(vertices))
+
     def clear(self, index):
         """Clear flag 1 on a single triangle; make no change to connectivity."""
         require(type(index) is int and 0 <= index < len(self.polygons), "bad triangle index")
@@ -151,6 +160,13 @@ class Navigation:
 
     def clear(self, mesh_id, key, index):
         """Return a new GPD for a single triangle-flag experiment, not a CPD rebake."""
+        return self._edit(mesh_id, key, Tile.clear, index)
+
+    def signed_zero(self, mesh_id, key, index):
+        """Mark one vertex for a carriage test, checking stored bits rather than float equality."""
+        return self._edit(mesh_id, key, Tile.signed_zero, index)
+
+    def _edit(self, mesh_id, key, edit, index):
         require(type(mesh_id) is int and mesh_id in self.meshes, "unknown mesh")
         mesh = self.meshes[mesh_id]
         require(
@@ -159,11 +175,16 @@ class Navigation:
         slots = list(mesh.slots)
         position = next((i for i, tile in enumerate(slots) if tile and tile.key == key), None)
         require(position is not None, "unknown tile")
-        slots[position] = slots[position].clear(index)
+        slots[position] = edit(slots[position], index)
         edited = replace(mesh, slots=tuple(slots))
         body = b"".join((edited if original is mesh else original).serialize() for original in self.meshes.values())
         changed = ch.encode(body, ch.STORED)
-        require(Navigation(changed).meshes == {**self.meshes, mesh_id: edited}, "GPD readback")
+        check = Navigation(changed).meshes
+        require(
+            check == {**self.meshes, mesh_id: edited}
+            and check[mesh_id].slots[position].serialize() == slots[position].serialize(),
+            "GPD readback",
+        )
         return changed
 
 

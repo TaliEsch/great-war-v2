@@ -48,14 +48,30 @@ class Passability:
         self.secondary, _ = _section(raw, offset, 3, (x, y, SECONDARY))
         self.movement = self.primary[:, :, 1]
 
-    def _build(self, records):
+    def _build(self, records, secondary):
         a = ch.PAIR.pack(4, records.nbytes) + records.tobytes()
-        b = ch.PAIR.pack(3, self.secondary.nbytes) + self.secondary.tobytes()
+        b = ch.PAIR.pack(3, secondary.nbytes) + secondary.tobytes()
         return ch.encode(_metadata(*self.movement.shape) + a + b, ch.PACKED)
 
     def serialize(self):
         """Reconstruct the directory, metadata, records and compression from decoded fields."""
-        return self._build(self.primary)
+        return self._build(self.primary, self.secondary)
+
+    def lower_ulp(self, x, y):
+        """Mark one secondary elevation by a float32 step; do not touch movement or reserve."""
+        w, h = self.movement.shape
+        require(type(x) is int and type(y) is int and 0 <= x < w and 0 <= y < h, "bad CPD cell")
+        records = self.secondary.copy()
+        z = records[x, y, 1:].view("<f4")
+        require(np.isfinite(z[0]) and z[0] > np.finfo("f4").min, "invalid CPD elevation")
+        z[0] = np.nextafter(z[0], np.float32(-np.inf))
+        changed = self._build(self.primary, records)
+        check = Passability(changed)
+        require(
+            np.array_equal(check.primary, self.primary) and np.array_equal(check.secondary, records),
+            "CPD elevation readback",
+        )
+        return changed
 
     def paint(self, x0, y0, x1, y1):
         """Paint movement 0 to 4 on a half-open index rectangle without modifying this instance."""
@@ -77,7 +93,7 @@ class Passability:
             require(not self.primary[x0:x1, y0:y1, lane].any(), "expected clear reserve lane")
         records = self.primary.copy()
         records[x0:x1, y0:y1, lane] = value
-        changed = self._build(records)
+        changed = self._build(records, self.secondary)
         check = Passability(changed)
         require(
             np.array_equal(check.primary, records) and np.array_equal(check.secondary, self.secondary), "CPD readback"

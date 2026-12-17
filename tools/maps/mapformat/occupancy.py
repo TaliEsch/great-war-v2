@@ -8,7 +8,7 @@ from tools.twwf.validation import require
 
 from . import identity
 from .cpd import CELL_SIZE, RESERVE_LANE, Passability
-from .gpd import Navigation
+from .gpd import META, Navigation
 from .mesh_diff import compare_mesh
 
 
@@ -65,7 +65,10 @@ def _read(cpd, gpd):
 def _compatible(old, new):
     require(old.flags.shape == new.flags.shape, "different CPD shapes")
     require(old.meshes.keys() == new.meshes.keys(), "different GPD mesh sets")
-    require(all(a.meta == new.meshes[k].meta for k, a in old.meshes.items()), "different GPD metadata")
+    require(
+        all(META.pack(*a.meta) == META.pack(*new.meshes[k].meta) for k, a in old.meshes.items()),
+        "different GPD metadata",
+    )
 
 
 def _verify(pair, reference):

@@ -15,6 +15,7 @@
 - Field-specific suites stay with the corresponding studio, historical and field tools.
 
 ## Invariants
+- [Quartet](test_quartet.py) checks CPD float steps and GPD zero signs; set `TWWF_SKIRMISH_SAMPLE=work/game` for six pinned variants and recompression.
 - Compare age-only, native and probe at both visits with direct bases and aliases. Reject mixed XML, malformed rows, inherited dates, broken aliases, pairs, edges and non-strategic objects; never assign an unknown pool member. Check unsigned ASCII, signed 32-bit bounds and 200-character labels independently of bucket exhaustion.
 - Only local runs inspect private samples. A recipe pass or unmodified byte round-trip does not establish movement.
 - Use synthetic fixtures or authenticated private samples. Reject aliases and missing evidence before interpreting masks.

@@ -81,3 +81,15 @@ TWWF_RESERVE_RUNS="$r" TWWF_SLICE_MAPS="$d" python3 -B -m unittest tools.maps.te
 - `overlap` maps lane 1 + 256 × lane 2 to [covered,total]. `--before` tracks centre coverage inside/outside changed lanes; `--reference` requires identical CPD and matching decoded meshes by tile key except link tables and firstLink. W20 reserve removes every painted centre from 0/13/14/16/18/19; W26 movement 4 from 13–18 instead. Neither proves which mesh a unit uses.
 - Both CTRL match dry. Both SHARED CPDs survive exactly; source GPDs still dry, **native** VALE 3,285,277 B efb803c82416… and RIDGE 3,282,813 B 858a58200603… exclude all 52,520 reserve centres on those six meshes. Native SOB bounds revert to full height. GPD still extends beyond both visits.
 - Both visits: all ten native magnets hit reserve and one owner each. Planned lanes (magnet order, `[covered,length]` runs) reach covered exits on all meshes; only 1/2/15/17/20 cover all 30 samples throughout. Test both rear lips and x=+12440: this unpainted east boundary column remains covered on 2/3/21, unlike x=−12440. Don't treat the ring as a wall.
+
+## Skirmish CTRL · carriage only
+Under heavy, private build 17044257 `work/game` copy; no overlay, package or disk edits:
+```sh
+for mode in stock sob ted cpd gpd combined; do
+  python3 -B -m tools.maps.mapformat quartet work/game "$mode"
+done
+TWWF_SKIRMISH_SAMPLE=work/game python3 -B -m unittest tools.maps.tests.test_quartet
+```
+- [Input](../tools/maps/mapformat/reopen.py) and [output](../tools/maps/mapformat/quartet.py) SHA-256 pins, suffixes `.ted`, `_ALLIED_CTRL.{sob,cpd,gpd}`. Each single edit replaces only its layer; combined is their union. SHARED is not in the quartet. Check `quartet.verify(mode, parts)` **after extraction** on bytes, not float equality.
+- SOB #3 south start +40 X (file offsets 1725–26). At destination cell (126,129), TED BGRA (50,39,156,255)→(255,255,0,255) (group 1 payload 2077451–53); CPD secondary elevation −317.333984375→−317.334014892578125 (decoded body 5679836), no movement or reserve edit.
+- GPD mesh 0 tile (3,3,0) vertex 3 elevation +0→−0 (file offset 103972 and CRC 8–11). No triangle, link or numeric coordinate changes. These probes test byte carriage, not layer consumption, visibility, loading or safe navigation. Lead owns guarded reopen and game route.
