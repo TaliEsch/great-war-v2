@@ -86,6 +86,33 @@ class Room(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "different input set"):
             reopen.inspect(overlay)
 
+    def test_combined(self):
+        self.stage()
+        sample = self.work / "sample"
+        original = reopen.inspect(sample)
+        with self.assertRaisesRegex(ValueError, "bad sample overlay"):
+            reopen.directory(self.work, "../sample")
+        fake = {k: k.encode() for k in reopen.PINS}
+        hashes = {k: identity(data)["sha256"] for k, data in fake.items()}
+        with (
+            patch("tools.maps.mapformat.quartet.build", return_value=fake) as build,
+            patch("tools.maps.mapformat.quartet.pins", return_value=hashes),
+            patch("sys.argv", ["reopen", str(self.sample), "--variant", "combined"]),
+        ):
+            reopen.main()
+            build.assert_called_once_with("combined", dict.fromkeys(fake, b"fixture"))
+            run = self.work / "run"
+            run.mkdir(mode=0o700)
+            job = mapio.recipe("sample/marker", "combined")
+            folder, extras = mapio.overlay(self.work, job, run)
+            self.assertEqual((folder, extras), (self.work / "sample-combined", []))
+            self.assertEqual((run / "overlay").read_text(), reopen.inspect(folder, "combined"))
+            with self.assertRaisesRegex(ValueError, "different sample bytes"):
+                reopen.inspect(folder)
+            with self.assertRaises(FileExistsError):
+                reopen.main()
+            self.assertEqual(reopen.inspect(sample), original)
+
     def test_receipt(self):
         self.stage()
         run = self.work / "run"
