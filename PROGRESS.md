@@ -17,7 +17,7 @@
 
 ## Latest results · 17 Dec UTC
 
-- 20:46 · P37 released once, first client alone Loaded required. Both readers agreed all three contracts and read the new text and image. June after a settled push is the measurement; compare only with the [published hold](docs/tests/E11.md).
+- 21:05 · P37 reached June but stopped before order confirmation: passive frames landed outside the agreed 15 seconds. No June field measurement. P37b: capture the passive sequence before opening the viewer, not more clicks. Compare only with the [published hold](docs/tests/E11.md).
 - 20:15 · P36 ran out of time before the return. P36b closed before Loaded verification, overlapping a network outage. Both removed and restored. Guard refused later playback. No June observation. [P37](workers/P37.md) uses a fresh tester on the unchanged offer.
 
 - 19:23 · P35b reached an untouched June deployment. [E25](docs/tests/E25.md) confirmed the same position, facing and owner, empty before new infantry. No capture or shifted bounds. Closed, removed and restored.
