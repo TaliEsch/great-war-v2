@@ -84,9 +84,12 @@ exit 1""",
         path.write_text("#!/bin/bash\n" + body + "\n")
         path.chmod(0o700)
 
-    def play(self, *, entry=ENTRY, mode="--capture-fixture", **settings):
+    def play(self, *, entry=ENTRY, mode="--capture-fixture", minutes="2", **settings):
+        fixture = [mode, "DF-1916-05-19-32"] if mode else []
+        if minutes is not None:
+            fixture.append(minutes)
         result = subprocess.run(
-            [entry if entry.startswith("../") else self.root / entry, "--mod", self.zip, mode, "DF-1916-05-19-32", "2"],
+            [entry if entry.startswith("../") else self.root / entry, "--mod", self.zip, *fixture],
             cwd=self.root,
             env={"HOME": str(self.home), **settings},
             timeout=12,
@@ -103,6 +106,26 @@ exit 1""",
         self.assertEqual(events, ["snapshot", "install", "launch", "capture", "remove", "restore", "check"])
         self.assertIn("restoration confirmed", result.stdout)
         self.assertIn("peak Tctl (mC): 92625", result.stdout)
+
+    def test_omitted_minutes(self):
+        result, _ = self.play(mode="", minutes=None)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("session limit: 15 min", result.stdout)
+
+    def test_bounded_return(self):
+        for mode in ["--capture-fixture", "--save-fixture", ""]:
+            self.assertEqual(self.play(mode=mode, minutes="45")[0].returncode, 2)
+        for name in ["ground", "dig"]:
+            self.zip = self.zip.rename(self.root / f"V2-TEST-{name}-1234567890ab.zip")
+            for bad in ["", "0", "31", "044", "45 ", "46", "60"]:
+                self.assertEqual(self.play(mode="", minutes=bad)[0].returncode, 2)
+            self.assertFalse(self.events.read_text())
+            result, events = self.play(mode="", minutes="45")
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertIn("session limit: 45 min", result.stdout)
+            self.assertEqual(events, ["snapshot", "install", "launch", "remove", "restore", "check"])
+            self.events.write_text("")
+            (self.root / "seen").unlink()
 
     def test_failed_admission(self):
         result, events = self.play(STOP_AT="1")
