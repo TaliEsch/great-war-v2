@@ -97,6 +97,13 @@ files['tools/lua/V2_TESTWallet.lua'] = {
         Misc = {fields = {'ListBoxText_Set_Text','ListBoxText_Set_Hidden'}}}
 }
 
+files['tools/lua/V2_TESTSurvey.lua'] = {
+    globals = {'FillTrenchDataByInstance','SetObjectiveText','GamePhaseStarted_Handler','CTrenchPauseTimer'},
+    read_globals = {'require','Get_Is_Campaign', MapData = {fields = {'CurrentModeStringCheck'}},
+        Phase01_ObjectiveObjects = {fields = {Bonus_02 = objective, MainObjective = objective}},
+        Misc = {fields = {'ListBoxText_Set_Text'}}}
+}
+
 local test_player = {fields = {'PlayerRef'}}
 files['tools/lua/V2_TESTWork.lua'] = {
     read_globals = {MapData = {fields = {SideAInfo = test_player, SideBInfo = test_player}},
@@ -139,7 +146,7 @@ for _, path in ipairs({
     'bellicourt/test_probe', 'bellicourt_start/delivery', 'bellicourt_start/fixture', 'lint/selene-std',
     'lua/crises', 'lua/field_refs', 'lua/finish', 'lua/fort', 'lua/front', 'lua/front_memory',
     'lua/harness', 'lua/layouts', 'lua/lobby', 'lua/orders', 'lua/preparation', 'lua/starts', 'lua/test_state',
-    'lua/test_wallet', 'lua/work'
+    'lua/survey', 'lua/test_wallet', 'lua/work'
 }) do
     files['tools/' .. path .. '.lua'] = {std = 'lua51'}
 end
