@@ -16,7 +16,7 @@
 - `test_package.py` and `test_game.py` exercise config spacing, archive selection, sealing and scratch install.
 - `test_masks.Stepped` rejects holes, touching or missing strips, stray marks, wrong colours and retry probes sampling a previous strip.
 - `test_runner_ready.py` checks resident vs transient launch identities, offline and thermal refusal. `test_game_session.py` exercises relative paths, import, flock, stale journals, failed snapshots, restart, bounded teardown and cleanup using fake commands only; no desktop or deployment.
-  `test_runner_input.py` checks focus and input guards; `test_replay.py` checks bounded routes, wrong date, difficulty, map and loadout selection, preview and screens, lost focus, guards and pins with generated pixels; `test_runner_fixture.py` round-trips a synthetic save against a sealed `finish_archive` ZIP. `test_runner_mod.py` checks swapped scalars, mismatched clock tags, ZIP staging, rollback and prior-mod restoration.
+  `test_runner_input.py` checks focus and input guards; `test_replay.py` checks optional notice, bounded routes, wrong date, difficulty, map and loadout selection, preview and screens, lost focus, guards and pins with generated pixels; `test_runner_fixture.py` round-trips a synthetic save against a sealed `finish_archive` ZIP. `test_runner_mod.py` checks swapped scalars, mismatched clock tags, ZIP staging, rollback and prior-mod restoration.
 
 ## Invariants
 - `test_quality.py` uses mock formatters in a temporary Git repo and checks installer guard failures without downloads and read-only lint scope.

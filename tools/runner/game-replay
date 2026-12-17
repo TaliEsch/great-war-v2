@@ -39,6 +39,7 @@ DIGESTS = {
     "P20b/R09a": "6144b75b256e37ff10a8382d6cf9edba65c253bee98ad30c3671f310799f7249",
     "P20b/R09b": "d1883e7c948b82007b18471e89b8c3ecc4311907a43df35595d55dec1bc4ed36",
     "P20b/R09c": "c44f533e7d4b96328ff637dc21a8eb89f513f8dcae1f9739c8a582cbc7c44cc7",
+    "P21/auto-notice-1": "d6f6f972c18190fc4ce8634a86186439d5b3aaf32ae5c936ffef9ffeb0bf53b9",
     "P22/S01p": "f9f1c6962f3babae47e7cebebb05734db6ae1875ce523e051525aaad48228611",
     "P22/S02a": "20424afbd19e0a144dd0cbc9857b2b027fb46a180cab21544fbdb94f82106db5",
     "P22/S02c": "a4daec3258213bfc9e7bb7f3aedd0e2f553ba09df5560d6a802a8abacfafceab",
@@ -122,6 +123,13 @@ ROUTES = {
 }
 
 
+# Recognition only. Reuse the settled menu test without executing its button.
+PAST_NOTICE = (
+    Step("P21/auto-notice-1", ("observe",), 1, 0, (((400, 180, 880, 540), 1),)),
+    *ROUTES["manager"],
+)
+
+
 def preview(raw):
     with Image.open(io.BytesIO(raw), formats=["PNG"]) as image:
         if image.size != SIZE:
@@ -177,14 +185,26 @@ def log(*fields):
     print(datetime.now(UTC).isoformat(timespec="milliseconds"), *fields, flush=True)
 
 
+def already_past(past, frame, current):
+    for later, reference in past:
+        if matches(later, reference, current):
+            log(frame.name, later.reference, "notice already passed; no input")
+            return True
+    return False
+
+
 def replay(run, route):
     steps = [(step, recorded(step.reference)) for step in ROUTES[route]]
+    past = [(step, recorded(step.reference)) for step in PAST_NOTICE] if route == "notice" else []
     directory = EVIDENCE / run
     for i, (step, reference) in enumerate(steps, 1):
         frame = directory / f"auto-{route}-{i}.png"
         ready()
         call("game-shot", frame)
-        if not matches(step, reference, preview(frame.read_bytes())):
+        current = preview(frame.read_bytes())
+        if not matches(step, reference, current):
+            if already_past(past, frame, current):
+                continue
             log("wrong screen", frame.name, step.reference)
             return 1
         ready()

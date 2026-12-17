@@ -205,6 +205,8 @@ Owner via Claude: a failure **before the battle or measured step** (startup, per
 
 Owner via Claude: high priority. Replace the manual-only recorded route with **checked playback** in lead-owned runner tools. Reuse verified steps through splash/ordinary photosensitivity notice, menus, campaign start and known routes up to battle. Compare recorded game views to catch a wrong screen and return unfamiliar steps or the measurement to P. No battle bot.
 
+**17 Dec follow-up:** the photosensitivity notice can dismiss itself. If the frame matches a known later intro or menu, skip the key rather than stopping. List this playback and the enemy HQ test in the [architecture inventory](ARCHITECTURE.md#what-exists-now).
+
 ## 17 Dec · dedicated desktop
 
 Owner clarification via Claude, **all agents**: dedicated AI machine, not a personal desktop. Supersedes earlier desktop restrictions including the per-input focus and screenshot requirement in the initial macro request. Desktop clicks, typing, focus recovery and simple replay are allowed. Frame checks detect wrong screens, not permission to click. Keep measurement evidence. Steam stays offline: no credential files, Steam/account settings or logins. Never access credentials, `.env` or keys. No publication or spending. Guarded game access, profile and install boundaries, thermal cutoff, cleanup and worker roles remain.

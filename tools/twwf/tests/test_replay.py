@@ -137,6 +137,32 @@ class Replay(unittest.TestCase):
         self.assertEqual(self.replay("P99b", "campaign"), 1)
         self.assertEqual(self.inputs(), [call("game-click", "280", "589")])
 
+    def test_notice_only_sends_space_on_notice(self):
+        self.assertEqual(self.replay("P99b", "notice"), 0)
+        self.assertEqual(self.inputs(), [call("game-key", "space")])
+
+    def test_already_past_notice_keeps_checkpoint_without_input(self):
+        for colour, later in zip(("red", "blue"), self.env["PAST_NOTICE"], strict=True):
+            self.image.paste(colour, (0, 0, *self.image.size))
+            path = self.evidence / (later.reference + ".png")
+            self.image.save(path)
+            self.env["DIGESTS"][later.reference] = hashlib.sha256(path.read_bytes()).hexdigest()
+            self.assertEqual(self.replay("P99b", "notice"), 0)
+            self.env["log"].assert_any_call("auto-notice-1.png", later.reference, "notice already passed; no input")
+            for name in ("1", "end"):
+                (self.run_dir / f"auto-notice-{name}.png").unlink()
+        self.assertFalse(self.inputs())
+
+    def test_local_change_in_thanks_screen(self):
+        ref = "P21/auto-notice-1"
+        path = self.evidence / (ref + ".png")
+        self.image.paste("blue", (0, 0, *self.image.size))
+        self.image.save(path)
+        self.env["DIGESTS"][ref] = hashlib.sha256(path.read_bytes()).hexdigest()
+        self.image.paste("white", (615, 335, 665, 385))
+        self.assertEqual(self.replay("P99b", "notice"), 1)
+        self.assertFalse(self.inputs())
+
     def test_lost_focus_before_input(self):
         def lost(tool, *args):
             if tool == "game-front-check" and (self.run_dir / "auto-notice-1.png").exists():
@@ -149,9 +175,12 @@ class Replay(unittest.TestCase):
         self.assertFalse(self.inputs())
 
     def test_require_guard_and_fixed_references(self):
-        (self.evidence / "P17/R01h.png").write_bytes(b"other")
-        with self.assertRaises(ValueError):
-            self.replay("P99b", "notice")
+        for name in ("P21/auto-notice-1.png", "P17/R01h.png"):
+            path = self.evidence / name
+            path.write_bytes(b"other")
+            with self.assertRaises(ValueError):
+                self.replay("P99b", "notice")
+            self.image.save(path)
         with patch.dict(self.env, HOST=self.host / "missing"), self.assertRaises(ValueError):
             self.replay("P99b", "front")
         self.lock.close()
