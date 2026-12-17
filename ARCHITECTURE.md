@@ -31,11 +31,11 @@ Existing private observer: `MapScripts/V2_Campaign.lua` → `V2/Core.lua` → `V
 
 ## Feature boundaries
 
-The [plan](PLAN.md) sets admission. The following describes **where work belongs**, not what the daily already does. Deep Front is active. The Better AI slot is reserved but paused. No new runtime or per-feature toolchain.
+The [plan](PLAN.md) sets admission. The following describes **where work belongs**, not what the daily already does. Depot 1A is active. Deep Front’s date method is cut. The Better AI slot is reserved but paused. No new runtime or per-feature toolchain.
 
 ### Deep Front
 
-[P37](workers/P37.md) uses [P36’s contract](workers/P36-contract.md) and P27’s offer unchanged against the published E11 clock control. Same ×11 selector and instance leaves; compare the actual June entry and inputs, not surrender against the expiry clock itself. No new build or launcher. The earlier offer and clock archives differ in how May ends, not in their date table. At age 18 and count 1, the ×11 input is 29 whether Thionville has three stars or four; the required windows differ. A different clock alone is not a remedy.
+**Date choice cut.** [E27](docs/tests/E27.md) saw exactly the same June `_1916` at three stars as [E11](docs/tests/E11.md) at four. Build 17044257, Verdun → Thionville: 18 + 1 × 11 = 29. The sealed [clock](workers/P21.md) and [offer](workers/P27.md) archives have byte-identical registration, multiplier, leaves and front reader. They differ in A’s finish logic, May result and subsequent resources. This rules out a fixed date table as the push/hold switch, not every loader. [W77](workers/W77-report.md) found no preselection override. [A different approach after full capture](docs/tests/selector.md#what-a-repeat-after-a-push-would-rule-out) is the nearest native alternative. Neither shifted persistence nor reversal was measured. No DLL decision from those gaps.
 
 **Selection precedes observation.** The campaign engine selects the front and tactical instance before the tactical map script runs. The first experiment uses only two date variants of one existing field. It is not a Lua map loader or an implementation of sliding terrain.
 
@@ -54,6 +54,8 @@ The [plan](PLAN.md) sets admission. The following describes **where work belongs
 The retired [receipt experiment](docs/OBSERVER.md) only observed strategic reports. Its missing popup establishes neither support nor failure for this selector. Do not import it into the probe.
 
 ### Supply and research
+
+**[Depot 1A](workers/W84.md) · target 0.10 private daily.** Reuse `tools.daily` and the two sealed skirmishes. Replace the age experiment, not the fields. One registered object patch on the derived Supply Depot I and a distinct local name. Compare `TurnsToBuild=2` on I with P7’s earlier 1 rather than buying two tiers. The old tooltip was missed; require an actual hover quote this time. Neither a preview nor a pending badge proves the cap changed. The native game owns the charge, queue, completion and cap. No script or new store. No AI change, analysis or parity claim; no trial inclusion. A missing label is a load or display question, not proof that the engine ignores duration.
 
 **Historical 0.8 path (`v2-day2.2` only):** `tools.daily` → `tools.twwf.package.supply_daily` → [registered XML](mod/Data/XML/README.md) → native purchase and settlement. `verify_supply` checks the selected change. The 0.8 order changes one amount, not conversion rates or AI policy. [P5 and P7](docs/tests/preparation.md) distinguish a paid global purchase from local depot capacity. The 0.7 delay is cut; ordinary depot behaviour remains stock.
 
