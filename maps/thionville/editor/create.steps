@@ -1,7 +1,7 @@
 wait 23
 expect ready Build: 0.204.822194
 click 22 60
-wait 5
+wait 10
 expect new Map Context Information
 click 912 398
 wait 2
@@ -23,11 +23,14 @@ click 819 695
 wait 2
 expect warning Warning
 key Return
-wait 11
+wait 30
 click 697 62
-wait 5
+wait 10
 click 517 989
 wait 4
+await_rgb 76 960 106 106 106 60
+await_rgb 211 960 106 106 106 10
+wait 3
 snap controls
 click 103 960
 key Home shift+End
@@ -46,7 +49,7 @@ wait 2
 expect open Open
 type Z:\inputs\V2_QC_PORTAL.png
 key Return
-wait 10
+wait 21
 snap loaded
 click 22 37
 wait 1
@@ -55,7 +58,7 @@ wait 2
 expect saving Save As
 type V2_QC_PORTAL
 key Return
-wait 5
+wait 10
 expect saved V2_QC_PORTAL.ted - <no server object file>
 click 22 37
 wait 1
@@ -72,6 +75,6 @@ wait 2
 expect sob Save As
 type V2_QC_PORTAL_BASE
 key Return
-wait 5
+wait 10
 expect complete V2_QC_PORTAL.ted - V2_QC_PORTAL_BASE.sob
 end
