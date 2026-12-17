@@ -21,10 +21,18 @@ local function survey_rows(env, rows)
 end
 local function command_pair(api)
     local ids = { PLAYER_COMMAND_TRENCH = 41, GERMAN_COMMAND_TRNCH = 83 }
-    api.Get_Object_By_Name = function(name) return ids[name] end
-    api.Get_Object_ID = function(ref) return ref end
-    api.Is_Object_Valid = function(ref) return ref == 41 or ref == 83 end
-    api.Get_Object_Type_Name = function() return 'Trench_HQ_Triangle' end
+    api.Get_Object_By_Name = function(name)
+        return ids[name]
+    end
+    api.Get_Object_ID = function(ref)
+        return ref
+    end
+    api.Is_Object_Valid = function(ref)
+        return ref == 41 or ref == 83
+    end
+    api.Get_Object_Type_Name = function()
+        return 'Trench_HQ_Triangle'
+    end
     api.Collect_Objects_By_Classification = function(set, class)
         confirm(class == 'Building')
         set[1], set[2] = 41, 83

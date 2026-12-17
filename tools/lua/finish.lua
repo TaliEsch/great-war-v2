@@ -5,7 +5,10 @@ local function ground_id(variant)
     if not arg[5] then
         return nil
     end
-    confirm(tier == 11 and ((arg[5] == 'ground' and selected == 'offer') or (arg[5] == 'dig' and selected == 'clock')))
+    confirm(
+        tier == 11
+            and ((arg[5] == 'ground' and selected == 'offer') or (arg[5] == 'dig' and selected == 'clock'))
+    )
     return 'V2_THIONVILLE_ALLIED_' .. (variant == 'B' and '1918' or '1916')
 end
 local load, _, restricted, host, field = host_fixture(source)

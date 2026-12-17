@@ -727,7 +727,9 @@ def ground_archive(rev, out, lua, *, dig=False):
 
 
 def _test_archive(rev, out, files, name, validate):
-    guide = {"wallet": WALLET_GUIDE, "ground": GROUND_GUIDE, "dig": GROUND_GUIDE, "layers": LAYERS_GUIDE}.get(name, TEST_GUIDE)
+    guide = {"wallet": WALLET_GUIDE, "ground": GROUND_GUIDE, "dig": GROUND_GUIDE, "layers": LAYERS_GUIDE}.get(
+        name, TEST_GUIDE
+    )
 
     def check(root):
         """Validate the extracted TEST kit before its harness runs."""

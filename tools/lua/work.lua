@@ -192,7 +192,9 @@ local function player_control()
     local dig = trench(23, 'Firing_Trench_Basic_03', -3600, -9600)
     local list = { home, away, neighbour }
     api.Get_Object_By_Name = function(name)
-        if name == 'PLAYER_COMMAND_TRENCH' then return home end
+        if name == 'PLAYER_COMMAND_TRENCH' then
+            return home
+        end
         confirm(name == 'GERMAN_COMMAND_TRNCH')
         return away
     end
@@ -219,7 +221,9 @@ local function player_control()
     list = { home, dig }
     expect('?hq')
     list[3] = away
-    for i = 4, 513 do list[i] = { id = 1000 + i, name = 'Building' } end
+    for i = 4, 513 do
+        list[i] = { id = 1000 + i, name = 'Building' }
+    end
     expect('?cap')
     away.id = home.id
     expect('?hq')

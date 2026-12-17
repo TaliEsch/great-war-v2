@@ -23,7 +23,9 @@ require(RECIPE.resolve() == RECIPE and RECIPE.is_file(), "nonlocal campaign reci
 def recipe(doc):
     """Check one directed campaign pair and the exact art inventory."""
     headers = {"title", "subtitle", "description"}
-    require(isinstance(doc, dict) and doc.keys() == headers | {"windows", "pins", "source", "target", "dig"}, "ground keys")
+    require(
+        isinstance(doc, dict) and doc.keys() == headers | {"windows", "pins", "source", "target", "dig"}, "ground keys"
+    )
     for key in headers:
         label(doc[key])
     require(integer(doc["source"], 1) != integer(doc["target"], 1), "same region")
