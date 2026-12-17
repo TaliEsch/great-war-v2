@@ -1,0 +1,54 @@
+<?xml version="1.0"?>
+<ObjectTypeList>
+  <ObjectTypeClass Name="STRATEGIC_STRUCTURE_Supply_Depot_Staging" Classification="StrategicStructure"
+                   Variant="STRATEGIC_STRUCTURE_Supply_Depot_01">
+    <EncyclopediaComponent>
+      <ObjectNameTextID>TEXT_V2_DEPOT_SITE</ObjectNameTextID>
+      <ObjectDescriptionTextID>TEXT_V2_DEPOT_SITE_DESC</ObjectDescriptionTextID>
+      <EncyclopediaDescriptionTextID>TEXT_V2_DEPOT_SITE_DESC</EncyclopediaDescriptionTextID>
+    </EncyclopediaComponent>
+    <StrategicStructureComponent>
+      <Level>0</Level>
+      <RegionSupplyCapModifier>0</RegionSupplyCapModifier>
+      <EnemyEspionageTheftSupplyReduction>0</EnemyEspionageTheftSupplyReduction>
+      <TurnsToBuild>0</TurnsToBuild>
+      <UpgradesTo>STRATEGIC_STRUCTURE_Supply_Depot_01</UpgradesTo>
+    </StrategicStructureComponent>
+  </ObjectTypeClass>
+
+  <ObjectTypeClass Name="Faction1_Strategic" Modify="">
+    <FactionComponent>
+      <BuildableStrategicStructureObjects append="">
+        <entry>STRATEGIC_STRUCTURE_Supply_Depot_Staging</entry>
+      </BuildableStrategicStructureObjects>
+    </FactionComponent>
+  </ObjectTypeClass>
+  <ObjectTypeClass Name="Faction2_Strategic" Modify="">
+    <FactionComponent>
+      <BuildableStrategicStructureObjects append="">
+        <entry>STRATEGIC_STRUCTURE_Supply_Depot_Staging</entry>
+      </BuildableStrategicStructureObjects>
+    </FactionComponent>
+  </ObjectTypeClass>
+
+  <ObjectTypeClass Name="TECH_NODE_Storage_And_Preservation_1" Modify="">
+    <TechTreeNodeComponent>
+      <FactionBuildableTypesUnlocked overwrite="">
+        <entry>
+          <Faction>Faction1_Strategic</Faction>
+          <Types>
+            <entry>STRATEGIC_STRUCTURE_Supply_Depot_Staging</entry>
+            <entry>STRATEGIC_STRUCTURE_Supply_Depot_01</entry>
+          </Types>
+        </entry>
+        <entry>
+          <Faction>Faction2_Strategic</Faction>
+          <Types>
+            <entry>STRATEGIC_STRUCTURE_Supply_Depot_Staging</entry>
+            <entry>STRATEGIC_STRUCTURE_Supply_Depot_01</entry>
+          </Types>
+        </entry>
+      </FactionBuildableTypesUnlocked>
+    </TechTreeNodeComponent>
+  </ObjectTypeClass>
+</ObjectTypeList>

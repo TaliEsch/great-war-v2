@@ -95,10 +95,10 @@ class DepotTest(DailyPair):
     def setUp(self):
         super().setUp()
         self.pair = compose(*self.sources, b"art", "Quote first", "6")
-        self.files = package.depot_daily("HEAD", self.pair)
+        self.files = package.depot_daily("HEAD", self.pair, historical=True)
 
     def verify(self, files):
-        package.verify_depot(files, self.pair, *self.sources, "HEAD")
+        package.verify_depot(files, self.pair, self.sources, "HEAD", historical=True)
 
     def test_single_request_and_localized_quote(self):
         self.verify(self.files)
@@ -129,16 +129,18 @@ class DepotTest(DailyPair):
                 patch.object(package, "snapshot", return_value={key: blob}),
                 self.assertRaises(ValueError),
             ):
-                package.depot_daily("HEAD", self.pair)
+                package.depot_daily("HEAD", self.pair, historical=True)
 
     def test_reject_collisions_and_malformed_text(self):
         for path in (package.DEPOT, package.DEPOT.lower()):
             with self.assertRaises(ValueError):
-                package.depot_daily("HEAD", self.pair | {path: b"other"})
+                package.depot_daily("HEAD", self.pair | {path: b"other"}, historical=True)
         header, first, second = rows(self.pair)
         for line in (first[:-1], ["text_v2_depot_1", *first[1:]], [*first[:-1], "V2 Depot I (2 turns)"]):
             with self.assertRaises(ValueError):
-                package.depot_daily("HEAD", self.pair | {CSV: package.encode_rows([header, line, second])})
+                package.depot_daily(
+                    "HEAD", self.pair | {CSV: package.encode_rows([header, line, second])}, historical=True
+                )
 
     def test_reject_tampered_readback(self):
         for key in self.files:
@@ -161,6 +163,212 @@ class DepotTest(DailyPair):
         ):
             with self.subTest(key=key), self.assertRaises(ValueError):
                 self.verify(self.files | {key: data})
+
+    def test_wrong_base_pair(self):
+        for historical in (True, False):
+            wrong = self.pair | {"A": b"different field"}
+            files = package.depot_daily("HEAD", wrong, historical=historical)
+            with self.subTest(historical=historical), self.assertRaises(ValueError):
+                package.verify_depot(files, wrong, self.sources, "HEAD", historical=historical)
+            with self.assertRaises(ValueError):
+                package.verify_depot(files, self.pair, self.sources, "HEAD", historical=historical)
+
+
+class SiteTest(DailyPair):
+    def setUp(self):
+        super().setUp()
+        self.pair = compose(*self.sources, b"site art", "May only", "6")
+        self.files = package.depot_daily("HEAD", self.pair)
+
+    def test_site_first_not_instead_of_i(self):
+        package.verify_depot(self.files, self.pair, self.sources, "HEAD")
+        self.assertEqual(self.files.keys() - self.pair.keys(), {"Data/XML/V2_DepotSite.xml"})
+        self.assertEqual(ET.fromstring(self.files[META]).findtext("ModInfo/VersionLow"), "11")
+        site, first, second, tech = ET.fromstring(self.files[package.SITE])
+        stock = "STRATEGIC_STRUCTURE_Supply_Depot_01"
+        new = "STRATEGIC_STRUCTURE_Supply_Depot_Staging"
+        self.assertEqual(site.attrib, {"Name": new, "Classification": "StrategicStructure", "Variant": stock})
+        self.assertEqual(
+            {tag.tag: tag.text for tag in site.find("StrategicStructureComponent")},
+            {
+                "Level": "0",
+                "RegionSupplyCapModifier": "0",
+                "EnemyEspionageTheftSupplyReduction": "0",
+                "TurnsToBuild": "0",
+                "UpgradesTo": stock,
+            },
+        )
+        self.assertEqual(tech.attrib, {"Name": "TECH_NODE_Storage_And_Preservation_1", "Modify": ""})
+        unlocks = tech.find("TechTreeNodeComponent/FactionBuildableTypesUnlocked")
+        self.assertEqual(unlocks.attrib, {"overwrite": ""})
+        for number, (faction, entry) in enumerate(zip((first, second), unlocks, strict=True), 1):
+            name = f"Faction{number}_Strategic"
+            self.assertEqual(faction.attrib, {"Name": name, "Modify": ""})
+            builds = faction.find("FactionComponent/BuildableStrategicStructureObjects")
+            self.assertEqual(builds.attrib, {"append": ""})
+            self.assertEqual([node.text for node in builds], [new])
+            self.assertEqual(entry.findtext("Faction"), name)
+            self.assertEqual([node.text for node in entry.find("Types")], [new, stock])
+        self.assertEqual(
+            rows(self.files),
+            [
+                *rows(self.pair),
+                ["TEXT_V2_DEPOT_SITE", "", "", *(["V2 Depot Site"] * 20)],
+                ["TEXT_V2_DEPOT_SITE_DESC", "", "", *(["No supply capacity. Test site only. Do not upgrade."] * 20)],
+            ],
+        )
+
+    def test_committed_site_changes(self):
+        key = "mod/" + package.SITE
+        source = self.files[package.SITE]
+        for old, new in (
+            (b'Depot_01"', b'Depot_02"'),
+            (b"<Level>0", b"<Level>1"),
+            (b"CapModifier>0", b"CapModifier>400"),
+            (b"Reduction>0", b"Reduction>100"),
+            (b"TurnsToBuild>0", b"TurnsToBuild>2"),
+            (b"Depot_01</UpgradesTo>", b"Depot_02</UpgradesTo>"),
+            (b"SITE_DESC", b"SITE"),
+            (b"append", b"overwrite"),
+            (b"overwrite", b"append"),
+            (b"Faction2_Strategic", b"Faction1_Strategic"),
+            (b"Faction1_Strategic</Faction>", b"Faction2_Strategic</Faction>"),
+            (b"Preservation_1", b"Preservation_2"),
+            (b"Depot_01</entry>", b"Depot_Staging</entry>"),
+            (b"</Level>", b"</Level><StrategicPrice>0</StrategicPrice>"),
+        ):
+            blob = source.replace(old, new, 1)
+            self.assertNotEqual(blob, source)
+            with (
+                self.subTest(old=old),
+                patch.object(package, "snapshot", return_value={key: blob}),
+                self.assertRaises(ValueError),
+            ):
+                package.depot_daily("HEAD", self.pair)
+        root = ET.fromstring(source)
+        types = root.find(".//Types")
+        types[:] = reversed(list(types))
+        with patch.object(package, "snapshot", return_value={key: ET.tostring(root)}), self.assertRaises(ValueError):
+            package.depot_daily("HEAD", self.pair)
+
+    def test_collisions_and_bad_locales(self):
+        for name in (package.DEPOT, package.SITE.lower()):
+            with self.assertRaises(ValueError):
+                package.depot_daily("HEAD", self.pair | {name: b"extra"})
+        for column, change in (
+            (0, " text_v2_depot_site_desc "),
+            (0, "TEXT_V2_DEPOT_1"),
+            (-1, "V2 DEPOT SITE"),
+            (-1, ""),
+        ):
+            lines = rows(self.pair)
+            lines[1][column] = change
+            with self.assertRaises(ValueError):
+                package.depot_daily("HEAD", self.pair | {CSV: package.encode_rows(lines)})
+
+    def test_extracted_site_only(self):
+        lines = rows(self.files)
+        lines[-1][-1] = "Upgrade now"
+        for changed in (
+            {CSV: package.encode_rows(lines)},
+            {CSV: package.encode_rows(lines[:-1])},
+            {package.DEPOT: Path("mod", package.DEPOT).read_bytes()},
+            {package.SUPPLY: b"extra"},
+            {package.CONFIG: self.files[package.CONFIG].replace(b"DepotSite", b"Depot")},
+            {META: self.files[META].replace(b">11<", b">10<")},
+            {META: self.files[META].replace(b"May only", b"Buy twice")},
+            {package.SITE: self.files[package.SITE].replace(b">0<", b">2<")},
+            {"TheGreatWar_Mod.jpg": b"other"},
+        ):
+            with self.subTest(keys=list(changed)), self.assertRaises(ValueError):
+                package.verify_depot(self.files | changed, self.pair, self.sources, "HEAD")
+
+
+class DepotStockTest(unittest.TestCase):
+    def setUp(self):
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.src = Path(directory.name)
+        self.depot = self.stock(
+            "Objects/Strategic_Objects/Strategic_Structure_Objects",
+            """
+<ObjectTypeClass Name="STRATEGIC_STRUCTURE_Supply_Depot_01" Variant="Base_Strategic_Structure"
+ Classification="StrategicStructure">
+<EncyclopediaComponent>
+<ObjectNameTextID>TEXT_NAME_STRATEGIC_STRUCTURE_SUPPLY_DEPOT_01</ObjectNameTextID>
+</EncyclopediaComponent>
+<StrategicStructureComponent><Category>SupplyDepot</Category><Level>1</Level>
+<RegionSupplyCapModifier>400</RegionSupplyCapModifier><RequiresTechTreeUnlock>true</RequiresTechTreeUnlock>
+<TurnsToBuild>0</TurnsToBuild><UpgradesTo>STRATEGIC_STRUCTURE_Supply_Depot_02</UpgradesTo>
+<EnemyEspionageTheftSupplyReduction>100</EnemyEspionageTheftSupplyReduction></StrategicStructureComponent>
+<AttributeDirectoryComponent><DynamicBaseValues><Entry><Key>StrategicPrice</Key>
+<Value><OverrideValue>600</OverrideValue></Value></Entry></DynamicBaseValues></AttributeDirectoryComponent>
+</ObjectTypeClass>""",
+        )
+        structures = [
+            f"STRATEGIC_STRUCTURE_{name}_0{tier}"
+            for name in ("Air_Field", "Field_Hospital", "Mechanic_Garage", "Canteen", "SafeHouse", "Supply_Depot")
+            for tier in ("12345" if name == "Supply_Depot" else "123")
+        ]
+        entries = "".join(f"<entry>{name}</entry>" for name in structures)
+        self.factions = []
+        awards = ""
+        for base in ("Faction1", "Faction2"):
+            self.factions.append(
+                self.stock(
+                    f"Objects/Misc/{base}_Strategic",
+                    f'<ObjectTypeClass Name="{base}_Strategic" Classification="Faction" Variant="{base}">'
+                    f"<FactionComponent><BuildableStrategicStructureObjects>{entries}</BuildableStrategicStructureObjects>"
+                    "</FactionComponent></ObjectTypeClass>",
+                )
+            )
+            awards += (
+                f"<entry><Faction>{base}_Strategic</Faction><Types><entry>{structures[-5]}</entry></Types></entry>"
+            )
+        self.tech = self.stock(
+            "Objects/Strategic/Strategic_Tech_Tree_Objects",
+            '<ObjectTypeClass Name="TECH_NODE_Storage_And_Preservation_1" Classification="TechTreeNode">'
+            f"<TechTreeNodeComponent><FactionBuildableTypesUnlocked>{awards}</FactionBuildableTypesUnlocked>"
+            "</TechTreeNodeComponent></ObjectTypeClass>",
+        )
+        self.effect = self.stock(
+            "Effects/Research_Effect_Generators",
+            '<EffectTypeClass Name="SourcedMaterials_StrategicStructures_Cost_Reduction_Effect"><ComponentTypes>'
+            '<Entry type="ModifyPlayerObjectPriceEffectComponentTypeClass" network="server">'
+            f"<ObjectTypes>{entries.replace('entry', 'Entry')}</ObjectTypes><IsAdditive>True</IsAdditive>"
+            "<ModifierValue>-200</ModifierValue></Entry></ComponentTypes></EffectTypeClass>",
+        )
+
+    def stock(self, name, node):
+        path = self.src / "xml" / (name + ".xml")
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(f"<ObjectTypeList>{node}</ObjectTypeList>")
+        return path
+
+    def test_stock_drift(self):
+        package.depot_stock(self.src)
+        for path, old, new in (
+            (self.depot, "Base_Strategic_Structure", "Other"),
+            (self.depot, "Depot_01", "Depot_02"),
+            (self.depot, ">1<", ">2<"),
+            (self.depot, "400", "401"),
+            (self.depot, "600", "400"),
+            (self.depot, "true", "false"),
+            (self.depot, ">0<", ">2<"),
+            (self.depot, "Depot_02", "Depot_03"),
+            (self.tech, "Faction2", "Faction1"),
+            (self.tech, "Depot_01", "Depot_02"),
+            (self.tech, "</Types>", "<entry>More</entry></Types>"),
+            (self.effect, "-200", "-100"),
+            (self.effect, "Depot_05", "Depot_Staging"),
+            (self.factions[0], "Depot_04", "Depot_05"),
+            (self.factions[1], "Depot_05", "Depot_Staging"),
+        ):
+            original = path.read_text()
+            path.write_text(original.replace(old, new, 1))
+            with self.subTest(name=path.stem, old=old), self.assertRaises(ValueError):
+                package.depot_stock(self.src)
+            path.write_text(original)
 
 
 class FrontTest(DailyPair):

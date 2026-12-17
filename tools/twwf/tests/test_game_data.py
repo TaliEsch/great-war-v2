@@ -71,6 +71,23 @@ return lib
             with self.assertRaisesRegex(ValueError, "unresolved text.*TEXT_V2_DEPOT_2"):
                 data.check_xml(self.mod, stock)
 
+    def test_site_reference_namespaces(self):
+        source = (Path("mod") / package.SITE).read_text()
+        self.xml.write_text(source)
+        self.assertEqual(data.check_xml(self.mod, None), 14)
+        for old, error in (
+            ('Variant="STRATEGIC_STRUCTURE_Supply_Depot_01"', "ObjectTypeClass"),
+            ("<UpgradesTo>STRATEGIC_STRUCTURE_Supply_Depot_01", "ObjectTypeClass"),
+            ("<entry>STRATEGIC_STRUCTURE_Supply_Depot_Staging", "ObjectTypeClass"),
+            ("<entry>STRATEGIC_STRUCTURE_Supply_Depot_01", "ObjectTypeClass"),
+            ("<Faction>Faction2_Strategic", "Faction"),
+            ("<EncyclopediaDescriptionTextID>TEXT_V2_DEPOT_SITE_DESC", "text"),
+            ("TECH_NODE_Storage_And_Preservation_1", "missing Modify target"),
+        ):
+            self.xml.write_text(source.replace(old, old.replace("_", "_BAD_", 1), 1))
+            with self.subTest(old=old), self.assertRaisesRegex(ValueError, error):
+                data.check_xml(self.mod, None)
+
     def test_invalid_records(self):
         for body, error in [
             ('<ObjectTypeClass Name="Base"/>', "Base"),

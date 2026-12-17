@@ -1,4 +1,4 @@
-"""Build the regional depot probe and two-field private daily from the repository root: python3 -B -m tools.daily."""
+"""Build the depot site probe and two-field private daily from the repository root: python3 -B -m tools.daily."""
 
 import argparse
 import os
@@ -14,28 +14,28 @@ from tools.twwf import package as pkg
 GUIDE = "docs/DAILY.md"
 FIELDS = ("belleau", "bellicourt")
 DESCRIPTION = (
-    "PRIVATE TEST. Campaign: check the Depot I quote at Amiens before buying. New games only. "
+    "PRIVATE TEST. Campaign: May only. Check for V2 Depot Site at Amiens. Do not upgrade. New games only. "
     "Skirmish: Belleau (setup only) and Bellicourt."
 )
 
 
 def tile():
-    """Label the regional depot probe separately from the two skirmishes."""
+    """Label the depot site probe separately from the two skirmishes."""
     image, draw, caption = pkg.manager_frame()
     gold = "#e9bc75"
-    caption(76, 268, 86, "Supply depots", face="Serif")
-    caption(80, 365, 40, "Campaign  /  Amiens pipeline test", gold)
+    caption(76, 268, 86, "V2 Depot Site", face="Serif")
+    caption(80, 365, 40, "Amiens  /  May only  /  Do not upgrade", gold)
     draw.line((80, 455, 1120, 455), "#456365", 2)
     caption(80, 544, 52, "Belleau and Bellicourt", face="Serif")
     caption(80, 620, 37, "Skirmish  /  Belleau has no forest cover", gold)
-    caption(80, 716, 32, "NEW CAMPAIGNS ONLY     /     SINGLE PLAYER     /     0.10", gold)
+    caption(80, 716, 32, "NEW CAMPAIGNS ONLY     /     SINGLE PLAYER     /     0.11", gold)
     return pkg.manager_jpeg(image)
 
 
 def validate(folder, pair, sources, rev):
     """Check the combined selector, then replay each field's actual extracted scripts."""
     files = pkg.readback(folder)
-    pkg.verify_depot(files, pair, *sources, rev)
+    pkg.verify_depot(files, pair, sources, rev)
     game_root = pkg.WORK / "game"
     pkg.depot_stock(game_root / "ModTools/src")
     with tempfile.TemporaryDirectory(dir=pkg.WORK, prefix="pair-replay-") as tmp:
