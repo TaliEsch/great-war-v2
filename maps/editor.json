@@ -120,6 +120,7 @@
     "quentin": "V2_BELLICOURT_00",
     "bourlon": "V2_BOURLON_01",
     "belleau": "V2_WAIST_00",
+    "thionville": "V2_THIONVILLE",
     "sample": "V2_FORMAT"
   },
   "default": "quentin",
@@ -404,9 +405,56 @@
         ]
       }
     },
+    "thionville/ridgecontrol": {
+      "mode": "field",
+      "sha256": "24ca315502aef7031cf2ec7bca55e621c1769bf761c59fec15da485700c3ec27"
+    },
+    "thionville/ridgeground": {
+      "mode": "field",
+      "sha256": "647ce18b5a7c013f081834c1b21fd96a1b5aa8de13d2c9f3d959143823188560"
+    },
+    "thionville/valecontrol": {
+      "mode": "field",
+      "sha256": "8c44d1d585b13eec29802f35c82c9293b10ec2fb626bc19f30dae471f6c53db6"
+    },
+    "thionville/valeground": {
+      "mode": "field",
+      "sha256": "dc042bd69978d8c5f766a0a31a68dc2a9184524924618f94ac52995a509ca6ee"
+    },
+    "thionville/create": {
+      "mode": "portal",
+      "source": "",
+      "sha256": "010484bb3421ca5812dd079174ea31a4c1508087a071ab66a72ae0e5898f5571"
+    },
+    "thionville/generate": {
+      "mode": "portal",
+      "source": "BASE",
+      "sha256": "60c43f3fbc1e8b6fa4ff434f51244e4ab9fab6242a3a835c79f025e9f0a1b3b7"
+    },
+    "thionville/reopen": {
+      "mode": "portal",
+      "source": "SHARED",
+      "sha256": "9f9a1bce971a8eeac5b37b080c37cd33ac35654d5c59e6ff643f6e825a55522c"
+    },
     "sample/marker": {
       "mode": "sample",
       "sha256": "629f5650fbc44ba6e0a801b9aae7daa0374af26cda0bd916e9bf30b2eb4a63c1"
+    },
+    "thionville/valeinspect": {
+      "mode": "field",
+      "sha256": "cdaceb81946c1763a0737440489a372ea37e8c5c9d2d2f20e8cc2bdea60584e1"
+    },
+    "thionville/valeownership": {
+      "mode": "field",
+      "sha256": "aa539fe9ab18b93200187aeba0d92559b1ffa24cd4633f43767b0a808b022e4a"
+    },
+    "thionville/ridgeinspect": {
+      "mode": "field",
+      "sha256": "c6008781d2d5de8c119906ece9215d29c93aac8370a924d0504f869e0985529a"
+    },
+    "thionville/ridgeownership": {
+      "mode": "field",
+      "sha256": "ca2a35ec255ecdbf34bf66246ce36774f84fc350200807df490ce834f13b025a"
     },
     "bourlon/palette": {
       "mode": "sparse",

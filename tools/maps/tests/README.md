@@ -10,11 +10,12 @@
 - `test_masks.Stepped` rejects holes, touching or missing strips, stray marks, wrong colours and retry probes sampling a previous strip.
 - `test_territory.py` checks cell ownership, axis order, declarations and masked writes.
 - [CPD](test_cpd.py) checks movement edits, integrity and [calibration](../mapformat/calibration.py). Set `TWWF_SKIRMISH_SAMPLE=work/game` for the stock hash check.
+- `test_windows.py`, `test_thionville.py`, `test_reserve.py`, `test_author.py` and `test_layout.py` cover geometry, height, approach, lost bounds, CPD and lattice constraints. `test_edge.py` also replays the combined leaf with private stock and Lua 5.1.
 - [Occupancy](test_occupancy.py) checks native navigation coverage against a synthetic frame and [optional exports](../../../workers/W72-report.md).
-- `test_windows.py`, `test_thionville.py` and `test_layout.py` cover geometry, height, approach and lattice constraints.
 - Field-specific suites stay with the corresponding studio, historical and field tools.
 
 ## Invariants
+- [Quartet](test_quartet.py) checks CPD float steps and GPD zero signs; set `TWWF_SKIRMISH_SAMPLE=work/game` for six pinned variants and recompression.
 - Compare age-only, native and probe at both visits with direct bases and aliases. Reject mixed XML, malformed rows, inherited dates, broken aliases, pairs, edges and non-strategic objects; never assign an unknown pool member. Check unsigned ASCII, signed 32-bit bounds and 200-character labels independently of bucket exhaustion.
 - Only local runs inspect private samples. A recipe pass or unmodified byte round-trip does not establish movement.
 - Use synthetic fixtures or authenticated private samples. Reject aliases and missing evidence before interpreting masks.

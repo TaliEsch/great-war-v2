@@ -1,5 +1,6 @@
 """Build the non-terrain half of the one-edge TEST. Never select a player map or install."""
 
+import subprocess
 from pathlib import Path
 from xml.etree import ElementTree as ET
 
@@ -61,3 +62,12 @@ def controls(rev, src):
     caption(80, 665, 36, "THIONVILLE   /   MAY OFFER")
     files["TheGreatWar_Mod.jpg"] = package.manager_jpeg(image)
     return files
+
+
+def replay(lua, root, src):
+    """Exercise only the extracted private hooks against stock in the offline harness."""
+    subprocess.run(
+        [lua, "tools/lua/finish.lua", str(root / package.LUA) + "/", str(src / "lua") + "/", "offer", "11", "ground"],
+        cwd=package.ROOT,
+        check=True,
+    )

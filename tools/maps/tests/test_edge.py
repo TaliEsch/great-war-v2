@@ -218,7 +218,13 @@ class Edge(unittest.TestCase):
 
     @unittest.skipUnless("TWWF_SKIRMISH_SAMPLE" in os.environ, "private ModTools not provisioned")
     def test_private(self):
-        self.readback(Path(os.environ["TWWF_SKIRMISH_SAMPLE"]) / "ModTools/src")
+        src = Path(os.environ["TWWF_SKIRMISH_SAMPLE"]) / "ModTools/src"
+        self.readback(src)
+        lua = Path(os.environ.get("TWWF_CHECK_ENV", package.WORK / "checks")) / "usr/bin/lua5.1"
+        self.assertTrue(lua.is_file(), lua)
+        folder = self.src / "V2_TEST"
+        package.stage(folder, probe.controls("HEAD", src))
+        probe.replay(lua, folder, src)
 
     def reject(self, root, message, path=REGIONS):
         ET.ElementTree(root).write(self.src / path)

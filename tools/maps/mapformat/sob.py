@@ -2,6 +2,7 @@
 
 import re
 from binascii import unhexlify
+from hashlib import sha256
 
 import numpy as np
 
@@ -73,6 +74,24 @@ class Objects:
             parts.append(value.encode())
             cursor = end
         return b"".join([*parts, self.data[cursor:]])
+
+    def bounds(self, bounds):
+        """Reframe using exactly two literal vectors. Reparse and check all other fields."""
+        raw = self.serialize()
+        changes = []
+        for key, (x, y) in zip(("MIN", "MAX"), bounds, strict=True):
+            node = one(self.root, f'./Chunk/MicroChunk[@Name="GameModeClass::MAP_{key}_BOUNDS_CHUNK"]/Vector3')
+            require(node.text.split()[-1] == "0.000000", "unexpected bounds height")
+            left, right = self.spans[node]
+            changes.append((left, right, f"{x:.6f} {y:.6f} 0.000000".encode()))
+        for left, right, new in sorted(changes, reverse=True):
+            raw = raw[:left] + new + raw[right:]
+        updated = Objects(self.path, raw)
+        require(
+            updated.doc == {**self.doc, "sha256": sha256(raw).hexdigest(), "bounds": [list(pair) for pair in bounds]},
+            "changed objects",
+        )
+        return updated.serialize()
 
     def move(self, key, axis, value):
         """Change one world coordinate on a leaf. Never detach a child from a spawner."""
