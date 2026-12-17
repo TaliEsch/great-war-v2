@@ -357,6 +357,14 @@
       "mode": "author",
       "sha256": "9d50a4bc1944e5a0f19fdf98fad1b8b4db7128101f6d7f32b0ab2e7c506c87fe"
     },
+    "bourlon/spawn": {
+      "mode": "author",
+      "sha256": "22a2aa414f3f1762e78d4b7c78315facb8406efc7deb1a8df4747206179cb957"
+    },
+    "bourlon/still": {
+      "mode": "author",
+      "sha256": "4dc9b8beca945ad3a756ad35c974fe25638c39d377da970c898f12b43ccf9aad"
+    },
     "bourlon/swatch": {
       "mode": "author",
       "sha256": "4267ae169afd788636bb57fc035b882ab84b835f2627af9ad4159de01a161dd4"
