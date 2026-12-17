@@ -86,7 +86,7 @@ local function host_fixture(source)
                 return loaded
             end
             local allowed = key == 'MapScripts.V2_TESTState'
-                or (entry == 'A' and (key == 'MapScripts.V2_TESTFinish' or key == 'MapScripts.V2_TESTCommand'))
+                or (entry == 'A' and (key == 'MapScripts.V2_TESTFinish' or key == 'MapScripts.V2_TESTCommand' or key == 'MapScripts.V2_TESTOffer'))
             if wallet then
                 confirm(key == 'MapScripts.V2_TESTWallet')
             else

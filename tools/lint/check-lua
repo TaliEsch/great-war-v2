@@ -32,6 +32,7 @@ probes=(
     tools/lua/V2_TESTWallet.lua
     tools/lua/V2_TESTCommand.lua
     tools/lua/V2_TESTFinish.lua
+    tools/lua/V2_TESTOffer.lua
 )
 "$lua" tools/lint/selene-std.lua "$out" "${probes[@]}" "${files[@]}"
 # Resolve custom standards only in private scratch, not from the project tree.
@@ -86,6 +87,12 @@ forbid 5 'return Force_Team_Win'
 forbid 5 'return PGServer.Request_Cease_Fire'
 forbid 6 'return PGServer.Kill_Object'
 forbid 1 'return PGServer'
+
+accept 7 'return AIEventTest'
+forbid 7 'return PGServer'
+forbid 7 'return Force_Team_Win'
+forbid 7 'Phase01_ObjectiveObjects.MainObjective.main_timer_count = 1' W122 incorrect_standard_library_use
+for i in {0..6}; do forbid "$i" 'return AIEventTest'; done
 
 # Collect both sets of diagnostics even during the initial cleanup.
 status=0

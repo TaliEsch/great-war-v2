@@ -65,6 +65,45 @@ local function commands(env, variant, record)
         end,
     }
 end
+-- Inject one clock edge, not the result. The sealed replay uses stock AIEventTest.
+local function surrender(env, variant, record)
+    local a, b = env.MapData.SideAInfo, env.MapData.SideBInfo
+    local objective = env.Phase01_ObjectiveObjects.MainObjective
+    a.CPoints = { CPointsOwned = 3, CPointsMax = 6 }
+    b.CPoints = { CPointsOwned = variant == 'taken' and 2 or 3, CPointsMax = 6 }
+    local callback
+    env.Create_Timer = function()
+        if variant ~= 'missing' then
+            return 'timer'
+        end
+    end
+    local attempts = 0
+    env.Start_Timer = function(handle, repeating, seconds, fn)
+        attempts = attempts + 1
+        if handle == 'timer' and repeating == false and seconds == 10 then
+            callback = fn
+        end
+    end
+    env.Misc.MSPrint = function() end
+    env.Misc.StartTacticalStrategicGameEvent = record('event')
+    if not dir then
+        env.AIEventTest = function(data)
+            env.Misc.StartTacticalStrategicGameEvent('HARDCHOICE_AI_' .. data.event .. '_AS_' .. data.faction .. '_00')
+        end
+    end
+    return function()
+        local later = {fault=true, stopped=true, stale=true, changed=true, resumed=true, replaced=true}
+        confirm(attempts == ((not variant or later[variant]) and 1 or 0), variant)
+        if callback then
+            objective.main_timer_count = variant == 'stopped' and 1800 or variant == 'stale' and 1770 or 1790
+            if variant == 'changed' then a.CPoints.CPointsMax = 5 end
+            if variant == 'resumed' then env.PG.IsLoad = true end
+            if variant == 'replaced' then env.Phase01_ObjectiveObjects.MainObjective = {} end
+            callback()
+            callback()
+        end
+    end
+end
 local blocked = { 'absent', 'alias', 'wrong', 'invalid', 'duplicate', 'bad id', 'neutral', 'captured' }
 local function refused(variant)
     for _, reason in ipairs(blocked) do
@@ -101,8 +140,9 @@ local function trial(winner, scale, variant, swap)
         verify()
     else
         env.GamePhaseStarted_Handler = phase_handler
-        local command = winner == 'hq' and variant ~= 'no command' and load('tools/lua/V2_TESTCommand.lua', env)
-            or nil
+        local scripts = { hq = 'Command', offer = 'Offer' }
+        local script = scripts[winner]
+        local command = script and variant ~= 'no command' and load('tools/lua/V2_TEST' .. script .. '.lua', env) or nil
         load('tools/lua/V2_TESTFinish.lua', env)(winner, scale, command)
     end
     if variant == 'no PG' then
@@ -143,6 +183,7 @@ local function trial(winner, scale, variant, swap)
     local timer = { main_timer_count = original }
     env.Phase01_ObjectiveObjects = { MainObjective = timer }
     commands(env, variant, record)
+    local resolve = winner == 'offer' and surrender(env, variant, record)
     local function exercise_phases()
         if variant == 'team' then
             env.MapData.SideBInfo.TeamRef = a
@@ -175,6 +216,13 @@ local function trial(winner, scale, variant, swap)
     exercise_phases()
     local function check_result()
         confirm(timer.main_timer_count == original, 'duplicate or late phase changed clock')
+        if resolve then
+            confirm(#log == 0)
+            resolve()
+            local sent = not variant or variant == 'fault'
+            confirm(table.concat(log) == (sent and '4:event:HARDCHOICE_AI_SURRENDER_AS_GERMANS_00' or ''), variant)
+            return
+        end
         if winner == 'clock' then
             confirm(#log == 0, 'clock must never request victory')
             return
@@ -230,6 +278,10 @@ else
             trial(winner, scale, nil, true)
         end
     end
+    trial('offer', 11)
+    trial('offer', 11, nil, true)
+    trial('offer', 40, 'tier')
+    trial('offer', 11, 'no command')
     trial('hq', 11)
     trial('hq', 40, nil, true)
     trial('hq', 2, 'tier')
@@ -244,7 +296,10 @@ local function refusals(fault)
     if not selected or selected == 'hq' then
         trial('hq', tier or 40, fault)
     end
-    if selected ~= 'clock' and selected ~= 'hq' then
+    if not selected or selected == 'offer' then
+        trial('offer', tier or 11, fault)
+    end
+    if not selected or selected == 'attacker' or selected == 'defender' then
         trial(selected or 'attacker', tier or 1, fault)
     end
     if (not selected or selected == 'clock') and fault ~= 'missing' and fault ~= 'fault' then
@@ -273,6 +328,11 @@ end
 if not selected or selected == 'hq' then
     for _, bad in ipairs(blocked) do
         trial('hq', tier or 40, bad)
+    end
+end
+if not selected or selected == 'offer' then
+    for _, bad in ipairs({'custom', 'taken', 'stopped', 'stale', 'changed', 'resumed', 'replaced'}) do
+        trial('offer', tier or 11, bad)
     end
 end
 if not selected or selected == 'clock' then
