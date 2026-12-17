@@ -12,7 +12,7 @@ from tools.maps.mapio import RASTER_COLS, RASTER_ROWS, require
 from tools.maps.woodland.terrain import decode, encode, surface
 from tools.maps.woodland.terrain import pixel as waist_pixel
 
-from .deploy import BOURLON, WAIST
+from .deploy import BOURLON, SEALED, WAIST
 
 OBJECT_COUNT = 30
 SAMPLE_COUNT = 272
@@ -23,19 +23,22 @@ def design(stem):
     # Same import range for both maps; W9's peak is the UI reading, W16's
     # is the decoded maximum. Never fit against the test export.
     if stem == WAIST:
-        return decode(encode(surface())), 432, waist_pixel
+        return decode(encode(surface())), SEALED["peak"], waist_pixel
     require(stem == BOURLON, "unknown terrain")
     ground = Z.astype(float) * 1110 / 255 - 570
     return ground, float(ground.max()), lambda x, y: bourlon_pixel((x, y))
 
 
-def transfer(stem, data):
+def transfer(stem, data, *, pin=None):
     with Image.open(BytesIO(data)) as image:
         require(
             image.size == (RASTER_COLS, RASTER_ROWS) and image.mode == "RGB" and image.format == "PNG", "height format"
         )
         pixels = np.asarray(image)
     require((pixels == pixels[:, :, :1]).all(), "not neutral height")
+    # W9 pins the dry RGB samples, not PNG metadata or a fitted tolerance.
+    if pin is not None:
+        require(hashlib.sha256(pixels.tobytes()).hexdigest() == pin, "not identical to W9 dry elevations")
     z, peak, pixel = design(stem)
     actual = pixels[:, :, 0].astype(float)
     diff = np.abs(actual - z * 255 / peak)
@@ -45,16 +48,7 @@ def transfer(stem, data):
 
 
 def check(stem, data, objects, samples):
-    z, actual, pixel, delta = transfer(stem, data)
-    if stem == WAIST:
-        # Compare samples, not PNG container metadata, against the original
-        # W9 dry reopen. Don't fit an independent tolerance to the final map.
-        with Image.open(BytesIO(data)) as image:
-            require(
-                hashlib.sha256(image.tobytes()).hexdigest()
-                == "d9ef0b51adf664ad312980049c298ddf3fc21eeb9edafdd8b9d26bebcf4b58a5",
-                "not identical to W9 dry elevations",
-            )
+    z, actual, pixel, delta = transfer(stem, data, pin=SEALED["elevations"] if stem == WAIST else None)
 
     def read(x, y):
         c, r = pixel(x, y)

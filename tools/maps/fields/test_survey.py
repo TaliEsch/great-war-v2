@@ -126,23 +126,26 @@ class SavedPlacement(unittest.TestCase):
     def test_reopen_policy(self):
         data = json.loads((s.ROOT / "maps/bourlon/editor/reopens.json").read_text())
         row = data["selected"]
-        for key, value in (("directory", "../outside"), ("views", {}), ("receipt", [True, "0" * 64])):
-            with (
-                patch.dict(row, {key: value}),
-                patch.object(Path, "read_text", return_value=json.dumps(data)),
-                self.assertRaises(ValueError),
-            ):
-                s.recipe("sparse")
-        with (
-            patch.object(Path, "read_text", return_value=json.dumps(dict(data, before=row))),
-            self.assertRaises(ValueError),
+        for change in (
+            dict(selected=dict(row, directory="../outside")),
+            dict(selected=dict(row, views={})),
+            dict(selected=dict(row, receipt=[True, "0" * 64])),
+            dict(before=row),
         ):
-            s.recipe("sparse")
+            with patch.object(Path, "read_text", return_value=json.dumps(data | change)), self.assertRaises(ValueError):
+                deploy.recipe("sparse")
 
     def test_paired_recipe(self):
         data = json.loads((s.ROOT / "maps/belleau/editor/reopens.json").read_text())
         for change in (
             dict(frame=True),
+            dict(peak=False),
+            dict(elevations="weak"),
+            dict(commands=dict(data["commands"], N=[0, -17000])),
+            dict(runs={}),
+            dict(runs=dict(data["runs"], A=[])),
+            dict(runs=dict(data["runs"], A=[[0, 0, True], [0, 0, 1]])),
+            dict(runs=dict(data["runs"], A=[[0, 0, 0], [0, 0, 1]])),
             dict(window=[0, 1, 0, 2]),
             dict(counts={}),
             dict(neck=[0, False]),
@@ -152,7 +155,7 @@ class SavedPlacement(unittest.TestCase):
             dict(before=data["card"]),
         ):
             with patch.object(Path, "read_text", return_value=json.dumps(data | change)), self.assertRaises(ValueError):
-                s.recipe("sealed")
+                deploy.recipe("sealed")
         for key in ("a/b", "../grid", "grid.png"):
             with self.assertRaisesRegex(ValueError, "view name"):
                 s.read(s.WAIST, None, None, {key: None})

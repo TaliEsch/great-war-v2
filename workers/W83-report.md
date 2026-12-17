@@ -53,7 +53,7 @@ base=838501f
 t=$(mktemp -d /tmp/opencode/reopens.XXXXXX)
 mkdir "$t"/{old,new}
 git archive "$base" tools maps mod docs/WOOD-TRIAL.md | tar -xC "$t/old"
-git archive HEAD tools maps mod docs/WOOD-TRIAL.md | tar -xC "$t/new"
+git archive c999bab tools maps mod docs/WOOD-TRIAL.md | tar -xC "$t/new"
 cp "$t/"{new,old}/tools/maps/tests/replay.py
 args=("$(realpath -e work)" "$PWD" "$(git rev-parse "$base")")
 (cd "$t/old" && python3 -EB -m tools.maps.tests.replay legacy "${args[@]}")
@@ -63,3 +63,9 @@ args=("$(realpath -e work)" "$PWD" "$(git rev-parse "$base")")
 Replay against 838501f: 52 byte-identical files (SHA-256 of `exact` stdout `644a09238458e810e3023e49b5151fd90d1b8505565e8b362401f991f92364bb`), including all 18 staged members, three deployment and survey sets, target distances, brush drags, both guides and card diagrams, and reserve sheets. No provenance exceptions. No new editor or gameplay claim.
 
 Tracked `tools/maps/`: Python 23,948 → 24,052 (+104); all text 25,601 → 25,705 (+104). Production Python −73, tests and replay +177, including paired refusal and dirty-tree controls. Across these two folds: +99 Python, +101 text. Overall +681 Python vs f5d81dc, including other development. Recover the temporary growth through deployment and shared moving-window work, not reduced coverage. Next: deployment runs and W9 pins; other inventory groups and the Thionville native comparison remain open.
+
+## Deployment runs and W9 pins
+
+Both fields now define their own wing order and bends. The W9 saved starts, UI peak and RGB sample pin stay independent of the candidate export. Repeat the survey commands above with `base=c999bab`, `git archive HEAD` for `new`, and `current` in **both** archives. All 52 files identical, including projected mesh sites in each survey (`exact` stdout SHA-256 `88e995065191c501e4e5ca78f0026a6c8ebb0beb49a5e7065d74bee56b015ea4`). No exceptions or live tests.
+
+Tracked `tools/maps/` Python 24,122 → 24,120; all text 25,775 → 25,773 (both −2). Three increments net +97 Python, +99 text including test coverage; still +749 Python overall vs f5d81dc. Next: moving-window relief, offers and native readback, not yet proved.

@@ -12,7 +12,7 @@
   `second`, `zone`, `claims`, `north`, `east`, `homes`, `far`.
   `belleau/init` uses the shared init steps with Belleau's handoff policy.
 
-- `python3 -B -m tools.maps.fields.survey sealed` checks both [reopens](reopens.json), including relief. `targets` gives ordered W9 boxes, Brush contexts, independently measured colour chips and nearest inner claims.
+- `python3 -B -m tools.maps.fields.survey sealed` checks both [reopens](reopens.json), including relief. `commands` uses saved S/N starts; `peak` is the UI reading and `elevations` pins RGB sample bytes, not PNG metadata. `runs` lists two [x,y,bend] fronts per wing in ABXY order; −1 bends west, +1 east. `targets` gives ordered W9 boxes, Brush contexts, independently measured colour chips and nearest inner claims.
 
 ## Invariants
 - [Intake](../../../tools/maps/waist_finish/intake.py) checks the pinned W19 manifest, preview and

@@ -11,7 +11,7 @@ from unittest.mock import patch
 
 from PIL import Image
 
-from tools.maps import mapio, selector
+from tools.maps import mapio, mesh, selector
 from tools.maps.bourlon2 import build
 from tools.maps.fields import deploy, kit, reserves, stage, tile, waist_cores
 from tools.maps.fields import survey as field
@@ -100,6 +100,7 @@ def reopen(out, legacy, work, checkout, revision):
             raw = {k: reader.fetch(folder, folder / (k + ".png"), *pin) for k, pin in row.views.items()}
             layout, objects, samples = field.surveyed(stem, files, raw)
             result = dict(objects=objects, samples=samples, plan=field.survey(stem, folder, row.receipt, row.views))
+            result["sites"] = mesh.sites(stem)
             anchors = mapio.inspect(stem, files)["anchors"]
             if stem == deploy.WAIST:
                 result["distances"] = waist_cores.target(

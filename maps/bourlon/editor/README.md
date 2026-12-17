@@ -9,7 +9,7 @@
   `mapio.sparse(work)` verifies them and returns the sorted file digest listing.
 - After an authorized run via the [shared launcher](../../README.md), use
   `from tools.maps.fields import survey`; `survey.bank(work, tag)` checks and
-  preserves that run against `terrain.check('saddles')`, not the older baseline. `python3 -B -m tools.maps.fields.survey sparse` checks the four views, not heights.
+  preserves that run against `terrain.check('saddles')`, not the older baseline. `python3 -B -m tools.maps.fields.survey sparse` checks the four views, not heights. `runs` gives two [x,y,bend] fronts per wing in ABXY order; −1 bends west, +1 east.
 - `bourlon/noop` saves a disposable copy; `patch` and `swatch` are separate controls.
   `control` reads the sparse Brush background. Run only via the shared launcher, with
   no version argument; see [evidence and limits](../../../docs/tests/bourlon-layer.md).

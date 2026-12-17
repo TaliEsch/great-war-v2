@@ -16,6 +16,9 @@ from tools.maps import mapio, screen
 from tools.maps.mapio import ROOT, directory, require, targets
 from tools.twwf.validation import integer, unique
 
+RUN_COUNT = 2
+PAIRED = {"before", "frame", "window", "counts", "targets", "neck", "commands", "elevations", "peak"}
+
 
 @dataclass(frozen=True)
 class Handoff:
@@ -37,6 +40,12 @@ def _card(card):
 
 
 def _paired(spec):
+    integer(spec["peak"], 1)
+    mapio.record(1, spec["elevations"])
+    commands = spec["commands"]
+    require(isinstance(commands, dict) and list(commands) == list("SN"), "command order")
+    for point in commands.values():
+        _point(point)
     integer(spec["frame"], 0, screen.MOVE_WIDTH * screen.MOVE_HEIGHT)
     box = spec["window"]
     require(isinstance(box, list) and mapio.numbers(box, 4, mapio.TALL_SIZE + 1), "detail bounds")
@@ -78,11 +87,19 @@ def recipe(policy):
     require(path.resolve() == path, "nonlocal reopens")
     spec = json.loads(path.read_text(), object_pairs_hook=unique)
     paired = policy == "sealed"
-    keys = {"before", "frame", "window", "counts", "targets", "neck"} if paired else set()
-    require(spec.keys() == {"labels", "selected", "card"} | keys, "reopen fields")
+    keys = PAIRED if paired else set()
+    require(spec.keys() == {"labels", "selected", "card", "runs"} | keys, "reopen fields")
     names = set(mapio.SPARSE["views"]) | ({"height", "ground"} if paired else set())
     require(spec["labels"].keys() == {"ground" if paired else "movement", "vehicle"}, "class labels")
     _card(spec["card"])
+    runs = spec["runs"]
+    require(isinstance(runs, dict) and list(runs) == list("ABXY"), "deployment wings")
+    for pair in runs.values():
+        require(isinstance(pair, list) and len(pair) == RUN_COUNT, "deployment count")
+        for run in pair:
+            require(isinstance(run, list) and run, "empty run")
+            _point(run[:-1])
+            require(integer(run[-1], -1, 1) in (-1, 1), "deployment bend")
     if paired:
         _paired(spec)
     for digest in spec["labels"].values():
