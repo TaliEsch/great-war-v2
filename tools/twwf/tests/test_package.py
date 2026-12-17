@@ -717,6 +717,30 @@ class ReliefTest(unittest.TestCase):
             self.assertIn(old, self.files[key])
             self.reject(key, self.files[key].replace(old, new))
 
+    def test_campaign_seals_only_the_assignment(self):
+        rev = package.git("rev-parse", "HEAD").decode().strip()
+        with (
+            tempfile.TemporaryDirectory(dir=package.ROOT) as tmp,
+            patch.object(package, "WORK", Path(tmp).resolve()),
+            patch.object(package, "revision", return_value=rev) as version,
+            patch.object(package, "manager_frame", return_value=(None, None, lambda *_args, **_kw: None)),
+            patch.object(package, "manager_jpeg", return_value=b"tile"),
+            patch.object(daily, "pair") as fields,
+            patch.object(daily, "validate_relief") as validate,
+            patch.object(daily.game, "install") as install,
+        ):
+            daily.build(relief=True)
+            version.assert_called_once_with("docs/RELIEF.md")
+            fields.assert_not_called()
+            install.assert_not_called()
+            (archive,) = package.WORK.glob("relief-*/V2-relief-*.zip")
+            validate.assert_called_once_with(archive.parent / "V2", rev)
+            pin = archive.relative_to(package.WORK), package.digest(archive.read_bytes())
+            self.assertEqual(package.original(pin), self.files)
+            with ZipFile(archive) as bundle:
+                self.assertEqual(bundle.read("INSTALL.md"), Path("docs/RELIEF.md").read_bytes())
+                self.assertEqual(bundle.read("REVISION.txt"), (rev + "\n").encode())
+
     def test_replay_uses_extracted_tree(self):
         with (
             tempfile.TemporaryDirectory() as tmp,

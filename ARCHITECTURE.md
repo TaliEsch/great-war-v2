@@ -7,6 +7,7 @@
 | Boundary | Implemented | Does not imply |
 |---|---|---|
 | Private daily 0.6 pair | Only the two skirmishes. Check both solo controls, the combined registration and extracted scripts. | Not the Day 2 ZIP. No campaign, experiment or bonus. |
+| [Campaign relief 0.12](docs/RELIEF.md) | One tactical binding, stock time and results. No skirmishes. | Not in the default daily. A local objective is not strategic progression. |
 | Retired private daily 0.11 | Two pinned skirmishes and a zero-capacity depot site. | No edits to stock prices or tiers, no battle-age change, leaf witnesses or TEST. |
 | Private TEST clocks, sealed at `5c52f37` | Two historical 0.9 witnesses, isolated May timer and state text, either ×40 or ×11. No skirmishes. | Not the daily. [×40 expiry and June B](docs/tests/E10.md); [×11 expiry and June A](docs/tests/E11.md). Neither demonstrates an advance. |
 | Private [enemy HQ](docs/tests/fast-return.md#opposing-command-trench) | `tools.finish --TEST hq` requests destruction of the opposing command trench only at May battle start. | [E13](docs/tests/E13.md): destruction unconfirmed, no automatic finish. Retired. |
@@ -36,7 +37,9 @@ The [plan](PLAN.md) sets admission. The following describes **where work belongs
 
 ### Campaign battle variety · [Relief in place](workers/W86.md)
 
-One tactical VM for the first Allied attack on Thionville. Bind just the A leaf, gate the shared entry by region, role and fresh front, and keep the stock battlefield and campaign result. A thin entry forwards the stock lifecycle. Hooks convert the command trench and company observations to bounded facts. A fresh Store and the existing Core dispatch the pure relief rule. Only a dedicated optional objective row may change. No retained engine references in state, strategic adapter, opponent orders, TEST shortcuts or edits to the Day 4 pair. Verify both live branches before considering this player mechanic for inclusion.
+`tools.daily --relief` selects **instead of** the skirmish pair. `package.front_stock` checks the unmodified date table, route and map family. Generate only a script override on `FAR_20x25_MAP_02_000_ALLIED_1916`. Check the exact nine reviewed Lua blobs, registration, manager identity and absence of other files; replay the extracted entry against build 17044257’s sandbox and objective setup. No campaign settings, strategic adapter, TEST shortcuts or player saves.
+
+[Handover](mod/Data/luaversions/current/lua/MapScripts/V2_Handover.lua) forwards the stock lifecycle. Only the fresh human Allied attack on R32 at N0 Age17 can start. `Hooks.battle` opens a local round-zero Store. Core dispatches `relief_start` and `relief_tick` to [one rule](mod/Data/luaversions/current/lua/V2/Mechanics/relief.lua). IDs, not handles. Check command ownership and both directions of the garrison roster, including the surviving original after departure. Add row 4 after stock setup and own one game timer. A missing ID cannot prove relief. The deadline is 90 samples, not wall time. No orders, score changes or shared state. Only [paired play](workers/P42-contract.md) can establish visibility, native observations, timing and both outcomes.
 
 ### Deep Front
 
