@@ -416,6 +416,16 @@
       "mode": "portal",
       "source": "",
       "sha256": "17543d2e3796ac27878019015a03f4fd09e0016c04d61f6246ca38368adce308"
+    },
+    "thionville/generate": {
+      "mode": "portal",
+      "source": "BASE",
+      "sha256": "60c43f3fbc1e8b6fa4ff434f51244e4ab9fab6242a3a835c79f025e9f0a1b3b7"
+    },
+    "thionville/reopen": {
+      "mode": "portal",
+      "source": "SHARED",
+      "sha256": "727e460e77395fa9c81b125cd97dcb08d620739b038c0e30619bd9508ce58d45"
     }
   }
 }

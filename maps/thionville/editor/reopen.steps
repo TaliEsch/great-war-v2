@@ -1,0 +1,37 @@
+tall
+wait 25
+expect ready Build: 0.204.822194
+click 22 37
+wait 2
+dialog 83 83 Open
+wait 3
+expect open Open
+type V2_QC_PORTAL.ted
+key Return
+wait 23
+expect terrain V2_QC_PORTAL.ted - <no server object file>
+click 22 37
+wait 2
+dialog 111 156 Open
+wait 3
+expect object Open
+type V2_QC_PORTAL_SHARED.sob
+key Return
+wait 17
+expect shared V2_QC_PORTAL.ted - V2_QC_PORTAL_SHARED.sob
+click 1327 62
+wait 22
+snap movement
+click 697 62
+wait 14
+click 517 1539
+wait 20
+snap heights
+dialog 307 1552 Save As
+wait 3
+expect export Save As
+type Z:\evidence\out.png
+key Return
+wait 10
+snap exported
+end
