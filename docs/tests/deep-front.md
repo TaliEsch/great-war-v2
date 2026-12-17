@@ -31,3 +31,13 @@ This confirms the first leaf and visible V2 callback on the campaign route. Both
 **Remaining observation:** [P11](../../workers/P11.md), once safe, must capture **both** visits in a fresh campaign and advance directly from the first May result to June, as P9 did. With N=1 and an observed age of 18, the age-only, stock and probe predictions are respectively 18, 29 and 58. These are calculations, not observations. No combining P10's May with a different campaign's June.
 
 **Why advance instead of retrying May:** `ModTools/src/lua/lua/AI/TGWStrategicAI.lua:2551–2568` rejects a repeat attack from a region already used this turn and separately checks native origin and target eligibility. That is an AI guard, not proof of the human lock's cause. `xml/GameConstants.xml:206–207` describes clearing a morale modifier next round, not permission to attack. Check the actual June pending panel; do not infer eligibility from fatigue or turn number. Even a different loaded leaf would not by itself [move the playable boundary](../research/front-memory.md#what-an-alternate-would-have-to-move).
+
+## Thionville TEST · read before building
+
+Keep **DF** and the **raw ID** in frame on both visits. Before giving orders, record both middle rows at the [shared pad](../../tools/maps/thionville/README.md) (2420,−1180):
+
+- **E** is frozen at first `FillTrenchDataByInstance` entry, before ground selection. An unavailable first read stays `?`. The stock clock replaces E at battle start.
+- **D0** is deployment after objective setup. **L0** is live after stock battle start. Each refreshes after two completed stock `CTrenchPauseTimer` callbacks, not necessarily two wall seconds. Numbers wrap after 99. Wait for the number to change after each action; a frozen row, stock point update or clipped text is missing evidence.
+- Example only: `D1 B02 2420,-1180 @90 F1 001 0/1` = Basic variant 02, rounded centre and facing, owner Faction1, Dead **0** / Damaged **0** / CanGarrison **1**, companies Faction1 **0** / Faction2 **1**. `A` = Advanced. [Reader limits](../../tools/lua/README.md): `none` = no firing centre returned within 1000, `multi` = several, `?` = unknown scan or field.
+
+Record actual owner and occupants, not an expected side or visit order. If a trench appears between E and D, record both even when the AI builds before orders. Verify payment separately or mark it unknown. Compare the last fresh live reading with return E and untouched D. A late match can be a rebuild. Even an early match does not prove continuity, builder, capture or cover; `none` does not prove erasure.
