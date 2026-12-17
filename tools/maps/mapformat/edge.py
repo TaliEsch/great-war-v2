@@ -21,8 +21,12 @@ require(RECIPE.resolve() == RECIPE and RECIPE.is_file(), "nonlocal campaign reci
 GROUND = json.loads(RECIPE.read_bytes(), object_pairs_hook=unique)
 FAMILY = STEM + "_ALLIED"
 WINDOWS = GROUND["windows"]
-require(isinstance(WINDOWS, list) and len(WINDOWS) == len(set(WINDOWS)) == len(package.FRONT_TAGS)
-    and all(re.fullmatch("[A-Z]+", w) for w in WINDOWS), "unsafe window")
+require(
+    isinstance(WINDOWS, list)
+    and len(WINDOWS) == len(set(WINDOWS)) == len(package.FRONT_TAGS)
+    and all(re.fullmatch("[A-Z]+", w) for w in WINDOWS),
+    "unsafe window",
+)
 TARGET = GROUND["target"]
 PINS = GROUND["pins"]
 SCRIPTS = package.LUA + "MapScripts/"
