@@ -6,16 +6,16 @@ import xml.etree.ElementTree as ET
 import numpy as np
 from PIL import Image
 
-from tools.maps.studio.verify import MAPS, NAME, WORK, check_sob, overview, pixels
 from tools.maps import mapio
-from tools.twwf import package
 from tools.maps.mapio import require
+from tools.maps.studio.verify import MAPS, NAME, WORK, check_sob, overview, pixels
 from tools.maps.woodland.editor.dossier import NAMES
 from tools.maps.woodland.editor.seed import CORE_COVERAGE, CTRL, HEIGHT_ERROR, MEAN_ERROR, SHARED, lattice, pixel
+from tools.twwf import package
 
 from .plan import windows
-from .reserve import band
 from .relief import HIGH, LOW, height
+from .reserve import band
 from .territory import paint
 
 TITLE = "V2_THIONVILLE"

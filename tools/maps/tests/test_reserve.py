@@ -6,7 +6,7 @@ import numpy as np
 
 from tools.maps.mapformat import ch
 from tools.maps.mapformat.cpd import PRIMARY, SECONDARY, Passability, _metadata
-from tools.maps.thionville.plan import windows
+from tools.maps.thionville.plan import RING, windows
 from tools.maps.thionville.reserve import band
 from tools.twwf.tests import registered
 
@@ -23,18 +23,18 @@ class Reserves(unittest.TestCase):
     def test_both(self):
         original = empty()
         for visit, low in zip(windows(), (-3200, -14400), strict=True):
-            raw = band(original, visit['bounds'])
+            raw = band(original, visit["bounds"])
             layer = Passability(raw)
             x, y = np.ogrid[-13640:13660:40, -16740:16760:40]
-            distance = np.minimum(np.minimum(x+12440, 12439-x), np.minimum(y-low, low+17599-y))
-            mask = (distance >= 0) & (distance < 1040)
-            np.testing.assert_array_equal(layer.primary[:, :, 2], 2*mask)
+            distance = np.minimum(np.minimum(x + 12440, 12439 - x), np.minimum(y - low, low + 17599 - y))
+            mask = (distance >= 0) & (distance < RING)
+            np.testing.assert_array_equal(layer.primary[:, :, 2], 2 * mask)
             self.assertEqual(np.count_nonzero(layer.primary), mask.sum())
             self.assertFalse(layer.secondary.any())
-            with self.assertRaisesRegex(ValueError, 'clear reserve'):
-                band(raw, visit['bounds'])
-        with self.assertRaisesRegex(ValueError, 'reserve width'):
-            band(original, ((0,0), (2080, 4000)))
+            with self.assertRaisesRegex(ValueError, "clear reserve"):
+                band(raw, visit["bounds"])
+        with self.assertRaisesRegex(ValueError, "reserve width"):
+            band(original, ((0, 0), (2080, 4000)))
 
 
 load_tests = registered(Reserves)
