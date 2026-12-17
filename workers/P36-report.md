@@ -1,0 +1,12 @@
+# P36 · [Does a push change June’s battlefield?](P36-contract.md) · 17 Dec 2026 UTC
+- Neither run reached June. No comparison with [E11’s hold](../docs/tests/E11.md). E26 to check each separately against private frames, `state.txt`, `phase.log`, `replay.log` and `runner.log`.
+- Separate releases and viewer checks; E26 agreement `c610587def09` + `176429fb6eb4` §§1–3 + `0b79d4b303af` §2. Build 17044257 attested, pause clear, [offer](P27.md) ZIP, revision and 13 hashes matched. Passive intros +105 s or longer; no warning observed.
+- P36 A1–4/B1–2: unchecked → enabled offer only → one restart → `loaded` General V2_TEST offer 11 alone Loaded, SURRENDER OFFER.
+- Manual handoff at `auto-campaign-3`. C1–`auto-briefing-end` fresh Allied Trainee May 1916, Will 580:580, Gold 6,000 Supply 2,000. `auto-front-2/3` German Thionville 4/4 French Verdun 3/4, no Units to Move.
+- First right-click preview only. F1 green, F2 fading, F3–4 passive; F4 partial lime curve, unchanged French cards and funds. Confirmed once. F6 Verdun » Thionville, Allied attacker 100/5/5/1/8 vs six corps, 1,500 available, cost 100. Manual Engage → Mload/D1.
+- D3–6/O2 `DF A R32 N0 Age17`, `FAR_20X25_MAP_02_000_ALLIED_1916`, `T0 Y? M0` local 1253/1195. One French Infantry right of HQ (736,257), 1,253→1,250.
+- O2–9 1× no live orders, blue bar longer, numeric score unread. 29:50, 3/6, GERMANS REQUEST TO SURRENDER → Accept → S1 surrendered. W2 6/6, X/Y/HQ credited, minimap still red, completed 00:00 vs 29:50 header. W6 automatic Sweep.
+- R2 Great Victory 3,300:1,000 (500 + 2,800 vs 1,000). Viewer gap 19:52:49→20:00:14 before world map click, not load time. X2 shows 4→3, Will 599:579 Gold 6,300 Supply 2,200. Exit margin: no settled panel pair or End Turn.
+- X3–7 quit without saving. Client exited 20:03:36; timeout during cleanup, peak 87.25°C, TEST removed, restoration confirmed (settings retained), exit 4 at 20:04:52.
+- P36b A1–2 cinematic → menu 20:08:52. Another session delay despite small preview. Activities overview 20:14:21, client exited 20:14:37. Closed, peak 83.125°C, TEST removed, restoration confirmed (settings retained), exit 0 at 20:15:41.
+- Before closure notification arrived, manager playback at 20:17:34 refused (3) before first checkpoint; no send logged, no retry. No activation or restart, Loaded unknown. No campaign.
