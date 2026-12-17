@@ -14,6 +14,7 @@ from tools.twwf.validation import integer, label, one, require, text, unique
 
 INSTANCES = "Data/XML/V2_TESTEdgeInstances.xml"
 REGIONS = "Data/XML/V2_TESTEdgeRegions.xml"
+ENDPOINTS = 2
 FIELD = mapio.MODEL["ground"]
 STEM = mapio.MODEL["files"][FIELD]
 RECIPE = mapio.ROOT / "maps" / FIELD / "ground.json"
@@ -60,7 +61,6 @@ TARGET = GROUND["target"]
 PINS = GROUND["pins"]
 SCRIPTS = package.LUA + "MapScripts/"
 SIDE = "FAR_MAP_I_NORMAL_SIDE_"
-ENDPOINTS = 2
 
 
 def _instances(xml):
