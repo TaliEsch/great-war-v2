@@ -11,7 +11,7 @@ This plan and [ARCHITECTURE.md](ARCHITECTURE.md) are the project overview for ea
 
 ### 1. [Regional depot 1A](#supply-and-research--reopen-parity-questions-during-better-ai) · one commitment at Amiens
 
-[W84](workers/W84.md): ask for two turns on level I itself; the 0.7 one-turn request delivered immediately but the tooltip was missed. Photograph the named quote **before** the only purchase. Compare pipeline capacity in May, June and July with an untouched region and a prebuilt depot. No second order, upgrade, shortcut or change to national Supply orders. A different date from P7 alone cannot prove an off-by-one error. Target [P38 and E28](workers/P38-contract.md) before 18 Dec 11:25 UTC, original clock.
+[W84](workers/W84.md): the integrated [0.10 build](docs/DAILY.md) asks for two turns on level I itself; the 0.7 one-turn request delivered immediately but the tooltip was missed. Photograph the named quote **before** the only purchase. Compare pipeline capacity in May, June and July with an untouched region and a prebuilt depot. No second order, upgrade, shortcut or change to national Supply orders. A different date from P7 alone cannot prove an off-by-one error. Target [P38 and E28](workers/P38-contract.md) before 18 Dec 11:25 UTC, original clock.
 
 ### Deep Front · flagship persistence, date method cut
 
@@ -64,7 +64,7 @@ Revisit all three previous cuts below when AI thresholds can be matched, one at 
 
 - At least through mid-January 2027, then until the owner is completely satisfied. No freeze or final deadline. Use the time for verification, balance and regressions, not more simultaneous features.
 - [Live ledger](PROGRESS.md): two mechanics maximum including implementation and play-test. Reach real play within 48 hours of starting implementation or shrink/cut. Independently verified mechanic count must grow at least every 48 hours. No clock reset for a different method. Record missed gates and one-line cut reasons. The [roadmap](PROGRESS.md#roadmap--order-not-deadlines) is an order, not dates.
-- The [Day 3 daily](docs/tests/E6.md) ran once on Belleau, not in campaign. Its global probe excludes this archive from the trial. One integrated tagged master build daily; stage and launch via the [approved workflow](ARCHITECTURE.md#build-and-play-boundary). **22 December evening** is a verified-only owner trial unless cancelled. Keep unverified content out, not just labelled. Private offline single-player only; no publishing. The lead manages workers; a separate evaluator grades evidence, Claude audits safety, Gemini reviews exact PR tips. No self-certification.
+- The [first Day 3 daily](docs/tests/E6.md) ran once on Belleau, not in campaign. The 0.10 depot test replaces its global probe. Neither experiment qualifies for the trial. One integrated tagged master build daily; stage and launch via the [approved workflow](ARCHITECTURE.md#build-and-play-boundary). **22 December evening** is a verified-only owner trial unless cancelled. Keep unverified content out, not just labelled. Private offline single-player only; no publishing. The lead manages workers; a separate evaluator grades evidence, Claude audits safety, Gemini reviews exact PR tips. No self-certification.
 
 ## Runner ownership
 
