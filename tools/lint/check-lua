@@ -36,6 +36,7 @@ probes=(
     tools/lua/V2_TESTWork.lua
     tools/lua/V2_TESTGround.lua
     tools/lua/V2_TESTSurvey.lua
+    tools/lua/V2_TESTBounds.lua
 )
 "$lua" tools/lint/selene-std.lua "$out" "${probes[@]}" "${files[@]}"
 # Resolve custom standards only in private scratch, not from the project tree.
@@ -131,6 +132,14 @@ for bad in PGGame PGServer Create_Timer Force_Team_Win Misc.ListBoxText_Add_Text
     forbid 10 "return $bad"
 done
 forbid 10 'Phase01_ObjectiveObjects.MainObjective.Obj = nil' W122 incorrect_standard_library_use
+
+accept 11 'return PGGame.Get_Map_Playable_Boundary_Coordinates()'
+reject incorrect_standard_library_use 'return PGGame.Get_Map_Playable_Boundary_Coordinates(1)' check_selene 11 -
+forbid 11 'PGGame.Get_Map_Playable_Boundary_Coordinates = nil' W122 incorrect_standard_library_use
+for bad in PGServer MapData PGGame.Get_Player_Supply PGGame.Get_Object_X require; do
+    forbid 11 "return $bad"
+done
+for i in 0 1 4 5 6 7 8 9 10; do forbid "$i" 'return PGGame.Get_Map_Playable_Boundary_Coordinates'; done
 
 # Collect both sets of diagnostics even during the initial cleanup.
 status=0

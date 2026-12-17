@@ -13,6 +13,10 @@ def build(*, winner, scale):
     """Check the private stock family and exercise extracted scripts in the Lua harness."""
     os.umask(0o077)
     pkg.require(__debug__ and Path.cwd() == pkg.ROOT)
+    if winner == "layers":
+        pkg.require(scale is None)
+        rev = pkg.revision(pkg.LAYERS_GUIDE)
+        return pkg.layers_archive(rev, Path(tempfile.mkdtemp(prefix="TEST-", dir=pkg.WORK)))
     wallet = winner == "wallet"
     lua = Path(os.environ.get("TWWF_CHECK_ENV", pkg.WORK / "checks")) / "usr/bin/lua5.1"
     if winner == "ground":
@@ -46,9 +50,9 @@ if __name__ == "__main__":
     parser.add_argument(
         "--TEST",
         required=True,
-        choices=("attacker", "defender", "clock", "hq", "offer", "wallet", "ground"),
+        choices=("attacker", "defender", "clock", "hq", "offer", "wallet", "ground", "layers"),
         dest="winner",
-        help="request victory, shorten time, test HQ, offer German surrender, observe budgets or try VALE to RIDGE",
+        help="private battle result, budget, VALE to RIDGE or terminal map test",
     )
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--scale", type=int, choices=(1, 2), help="1 ordinary, 2 great (requested only)")
@@ -57,5 +61,5 @@ if __name__ == "__main__":
     if (args.winner in {"clock", "hq"}) != (args.multiplier is not None) or (
         args.winner in {"attacker", "defender"}
     ) != (args.scale is not None):
-        parser.error("clock or hq: --multiplier; winner: --scale; offer, wallet and ground take neither")
+        parser.error("clock or hq: --multiplier; winner: --scale; offer, wallet, layers and ground take neither")
     build(winner=args.winner, scale=11 if args.winner == "offer" else args.multiplier or args.scale)

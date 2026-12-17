@@ -119,3 +119,13 @@ python3 -B -m unittest tools.maps.tests.test_elevation
 - **Hypothesis only:** keep the exact native SHARED GPD for the **same** dry slice, frame, movement and reserve mask. RIDGE→VALE changes lane 2 at 88,400 cells and non-link data on meshes 0/3/13/14/16/18/19/21. Never swap the visits. No evidence for water, obstacles, newly impassable slopes, another mask or engine safety.
 - Lead-only control: [elevation.candidate](../tools/maps/mapformat/elevation.py)`(Path(d), Path(w))` returns four names→bytes; `verify(parts)` checks all pins. Stage in empty private scratch, **new names only**, verify again. `V2_ELEVATION_VALE.ted` (524,582 B) changes only four 820 grids to W20; 821, colour and unknowns stay Thionville. `_SRC_SHARED.cpd` (53,770 B) equals W20 CTRL plus VALE band. Source SOB (including heights and old internal names) and dry source GPD unchanged. Not a playable set.
 - In an isolated lead recipe explicitly select new TED and source SOB, stop on binding ambiguity. Save SOB As `V2_ELEVATION_VALE_SHARED` once, no paint or TED save. Require unchanged inputs, saved CPD identical to trial CPD and `mesh-diff` against **native VALE SHARED** with metadata false, no added/removed/nonlink tiles on any mesh. Not yet run.
+
+## Dry transfer
+Under heavy with the same pinned private export:
+```sh
+python3 -B -m tools.maps.mapformat transfer "$TWWF_SLICE_MAPS"
+TWWF_SLICE_MAPS="$TWWF_SLICE_MAPS" python3 -B -m unittest tools.maps.tests.test_{transfer,ted,elevation}
+```
+- VALE→RIDGE: all 52,520 reserve cells translate +280 rows (8,320 shared in place). Clearing either ring exactly restores dry CTRL records. GPD metadata stays fixed at (−12420,−15500); every occupied key bounds absolute vertices on a 21×26 grid, 1,200 units/30 cells per tile except final width 880 and height 1,080. +11,200 is **nine tiles plus 400**, not a tile shift.
+- `vertices` (unique coordinates) and `triangles` (unordered corner triples with multiplicity) exclude VALE CTRL geometry on both sides. Mesh 0: 84/112 added vertices match at that offset, **0/212 triangles**; zero translated added triangles on all eight affected meshes. Use the native SHARED bake at each exact mask, not dry CTRL or a shifted template. Whole-tile moves untested. Relief-only reuse still a hypothesis, not engine evidence.
+- Re-encoding generated `thionville.relief.height()` from north-up bytes via `−570 + 1110 × pixel/255`, reverse rows, truncate world height / STEP on 36/37/39: identical TED. Plane 38 differs in 450,471 cells; preserve it unless independently supplied. No derivation of 38 or 821. For CPD use decoded base × STEP, not pre-quantized height.
