@@ -1,5 +1,4 @@
 # Repository quality tools
-
 ## Interface
 - `tools/check` owns the gate; CI uses it for every PR. Run from the repository root.
 - `install-lua DIR` and `install-clones DIR` provision pinned Linux executables under the same
@@ -24,6 +23,7 @@
   local-function form, preserving original locations. Controls require both clean and missing docs.
 - Check each literal campaign registration separately; iterating merges unlike types in LuaLS.
 - Preserve the restricted Lua 5.1 game environment; no host library access for mechanics. Only `V2_TESTBounds` can read the playable rectangle. `V2_TESTWork` can read named command objects and collect by classification for the Dig positive controls.
+- The dedicated `V2_Handover` VM can query trench occupants and manage a game timer, never override scoring or issue unit orders. Host Lua is restricted to the separate offline replay.
 - Formatting is automated before PR submission; CI independently checks, never reformats.
 - No suppression, violation baseline, skipped files, disabled checks or deleted tests.
 - Config changes need a `lint-config` title, review, and may only get stricter.
