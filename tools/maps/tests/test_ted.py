@@ -1,0 +1,232 @@
+"""Independent tiny descriptor trees and optional private terrain calibration."""
+
+import os
+import struct
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+import numpy as np
+
+from tools.maps.bourlon2.build import earth
+from tools.maps.cambrai import bourlon
+from tools.maps.mapformat import identity, ted_container, ted_content
+from tools.maps.mapformat.ted import STEP, Terrain
+from tools.twwf.tests import registered
+
+from .test_cpd import packed, raster
+from .test_mapformat import sample
+from .test_probes import cli
+
+
+def _tree(tag, children):
+    if isinstance(children, bytes):
+        return children, struct.pack("<II", tag, len(children))
+    parts = [_tree(t, c) for t, c in children]
+    return b"".join(r for r, _ in parts), struct.pack("<II", tag, 0x80000000 + len(parts)) + b"".join(
+        t for _, t in parts
+    )
+
+
+def _micro(key, value):
+    if isinstance(value, str):
+        value = struct.pack("<H", len(value)) + value.encode("ascii")
+    elif isinstance(value, float):
+        value = struct.pack("<f", value)
+    else:
+        value = struct.pack("<I", value)
+    return bytes([key, len(value)]) + value
+
+
+COLOUR = bytes(range(24))
+BASE, SECOND = 36, 37
+
+
+def _groups(heights=(1, -2, 3, 4, 5, 6), colour=COLOUR, material=bytes(6), unknown=b"unchanged"):
+    meta = b"".join(_micro(k, v) for k, v in [(0, 3), (1, 2), (49, 40.0), (4, 6), (5, 2)])
+    header = b"".join(_micro(k, v) for k, v in enumerate((1, 3, 2, 40.0, 0.048828125)))
+    blocks = [(0, meta)]
+    for plane in range(36, 40):
+        z = struct.pack("<6h", *heights) if plane == BASE else bytes(12)
+        grids = [(819, header), (820, z), (821, bytes(6))]
+        if plane == BASE:
+            grids.extend([(822, colour), (823, material), (824, bytes([2]) * 6), (825, bytes(6))])
+        if plane == SECOND:
+            grids.append((824, bytes(6)))
+        blocks.append((plane, grids))
+    textures = [(3, _micro(12, name) + _micro(19, "b") + _micro(73, "s") + _micro(20, 2)) for name in ("one", "two")]
+    blocks.extend([(45, [(2, textures)]), (999, unknown)])
+    return [
+        _tree(0, b"a"),
+        _tree(1, [(257, blocks)]),
+        _tree(140, [(125, [(126, _micro(3, "example"))])]),
+        _tree(7000, []),
+        _tree(8000, b""),
+    ]
+
+
+def _sample(**kwargs):
+    return ted_container.encode(_groups(**kwargs))
+
+
+class TerrainTests(unittest.TestCase):
+    def test_layers(self):
+        data = _sample()
+        layer = Terrain(data)
+        self.assertEqual(layer.serialize(), data)
+        self.assertEqual(layer.heights[36].tolist(), [[1, -2, 3], [4, 5, 6]])
+        self.assertEqual(layer.bump(36, 1, 0), _sample(heights=(1, -1, 3, 4, 5, 6)))
+        self.assertEqual(layer.tint(2, 1, 9, 8, 7), _sample(colour=bytes(range(20)) + bytes([7, 8, 9, 23])))
+        self.assertEqual(layer.names, {"props": ["example"]})
+        self.assertEqual(layer.palette[1].diffuse, "two")
+        self.assertEqual(layer.serialize(), data)
+        with self.assertRaises(ValueError):
+            layer.material[0, 0] = 1
+
+    def test_guards(self):
+        layer = Terrain(_sample())
+        for key in [(40, 0, 0), (36.0, 1, 1), (36, -1, 0), (36, 0, 2), (36, 3, 0), (36, True, 0)]:
+            with self.assertRaises(ValueError):
+                layer.bump(*key)
+        with self.assertRaisesRegex(ValueError, "overflow"):
+            Terrain(_sample(heights=(32767,) * 6)).bump(36, 0, 0)
+        for rgb in [(-1, 0, 0), (0, True, 0), (256, 0, 0)]:
+            with self.assertRaises(ValueError):
+                layer.tint(0, 0, *rgb)
+        for a in [np.zeros((3, 2, 3), dtype=np.uint8), np.zeros((2, 3, 3))]:
+            with self.assertRaises(ValueError):
+                layer.colour(a)
+        for data in [_sample(colour=bytes(23)), _sample(material=bytes([2]) * 6)]:
+            with self.assertRaises(ValueError):
+                Terrain(data)
+
+    def test_container(self):
+        data = _sample()
+        for offset in (0, 8, 12, 25, 28, 36, -13, -12, -1):
+            edited = bytearray(data)
+            edited[offset] ^= 1
+            with self.subTest(offset=offset), self.assertRaises(ValueError):
+                Terrain(bytes(edited))
+        for bad in [data[:15], data[:-2], data + b"!"]:
+            with self.assertRaises(ValueError):
+                Terrain(bad)
+        with patch.object(ted_container, "LIMIT", 64), self.assertRaisesRegex(ValueError, "expansion"):
+            Terrain(data)
+
+    def test_descriptors(self):
+        for part in [
+            _tree(99, b""),
+            (b"x", b"!"),
+            (b"", struct.pack("<II", 0, 1)),
+            (b"a", struct.pack("<II", 0, 0)),
+            (b"", struct.pack("<II", 0, 0x80000001)),
+        ]:
+            groups = _groups()
+            groups[0] = part
+            with self.assertRaises(ValueError):
+                Terrain(ted_container.encode(groups))
+        for block in [b"!", bytes([1, 3, 4]), bytes([1, 0, 1, 0])]:
+            with self.assertRaises(ValueError):
+                ted_content.fields(block)
+
+    def test_commands(self):
+        root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        folder = root / "out"
+        folder.mkdir(mode=0o700)
+        before = root / "sample.ted"
+        before.write_bytes(_sample())
+        (terrain,) = cli("terrain", before)
+        self.assertTrue(terrain["roundtrip"])
+        self.assertEqual(terrain["palette"][0], dict(diffuse="one", bump="b", specular="s", surface=2))
+        with patch("tools.maps.mapio.DROPS", root):
+            for verb, args, key in [("bump", [36, 2, 0], "36:820"), ("tint", [2, 0, 1, 2, 3], "36:822")]:
+                after = folder / (verb + ".ted")
+                (report,) = cli(verb, before, *args, "--output", after)
+                (delta,) = cli("terrain-diff", before, after)
+                self.assertEqual(report["after"], delta["after"])
+                self.assertEqual(delta["other"], [])
+                self.assertEqual(list(delta["grids"]), [key])
+                self.assertEqual(delta["grids"][key]["bounds"], [2, 0, 3, 1])
+        after.write_bytes(_sample(unknown=b"replaced"))
+        (delta,) = cli("terrain-diff", before, after)
+        self.assertEqual(delta["other"][0]["tags"], [1, 257, 999])
+        self.assertEqual(delta["directories"], [1])
+        with self.assertRaisesRegex(ValueError, "expected .ted"):
+            cli("bump", before.with_suffix(".sob"), 36, 2, 0)
+
+    def test_registration(self):
+        root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        sob, cpd, ted = (root / ("test." + ext) for ext in ("sob", "cpd", "ted"))
+        sob.write_bytes(sample().replace(b">10<", b">40<").replace(b">30<", b">120<").replace(b">20<", b">80<"))
+        ted.write_bytes(_sample())
+
+        def elevation(values):
+            cpd.write_bytes(packed(raster()[:-30] + b"".join(struct.pack("<Bf", 36, z * STEP) for z in values)))
+
+        elevation([1, 4, -2, 5, 3, 6])
+        (report,) = cli("registration", sob, cpd, ted)
+        self.assertEqual(report["deltas"]["36"]["offsets"], [[6, 6, 6], [6, 0, 6], [6, 6, 6]])
+        self.assertEqual(report["deltas"]["37"]["unequal"], 6)
+        self.assertEqual(report["blank"], {"count": 0})
+        elevation([1, 4, float("inf"), 5, 3, 6])
+        with self.assertRaisesRegex(ValueError, "invalid CPD elevation"):
+            cli("registration", sob, cpd, ted)
+
+    def test_private_skirmish(self):
+        if "TWWF_SKIRMISH_SAMPLE" not in os.environ:
+            self.skipTest("private sample not provisioned")
+        root = Path(os.environ["TWWF_SKIRMISH_SAMPLE"]) / "SampleMods/SkirmishTestMap/Data/Art/Maps"
+        (source,) = root.glob("*.ted")
+        data = source.read_bytes()
+        self.assertEqual(
+            identity(data),
+            dict(bytes=903234, sha256="2d50b25d44329344d404a2ca8cae2299c0523349cd8e64a5d53fcf6bd4dad49f"),
+        )
+        layer = Terrain(data)
+        self.assertEqual(layer.serialize(), data)
+        self.assertEqual(layer.shape, (838, 683))
+        self.assertEqual(len(layer.palette), 96)
+        self.assertEqual(len(layer.names["props"]), 54)
+        self.assertEqual(
+            identity(layer.bump(36, 341, 419)),
+            dict(bytes=903235, sha256="687f4ec125be9de66f588fca8da9fb7aab7d44a641a9fa2c26556a52dcf76499"),
+        )
+        self.assertEqual(
+            identity(layer.tint(341, 419, 64, 128, 192)),
+            dict(bytes=903231, sha256="6be31e43a16b889c4e464a7b2594b704d0b958fff2d052acd515832a7fc3c625"),
+        )
+
+    def test_private_import(self):
+        if "TWWF_BOURLON_TED" not in os.environ:
+            self.skipTest("private W20 checkpoint not provisioned")
+
+        data = Path(os.environ["TWWF_BOURLON_TED"]).read_bytes()
+        self.assertEqual(
+            identity(data),
+            dict(bytes=1093182, sha256="bcfeb6dc99c33165b1c193ad4b4f6f8c8499404c0c3cea05a3dbde8aa48f50ed"),
+        )
+        layer = Terrain(data)
+        z = bourlon.relief().astype(float) * (bourlon.HIGH - bourlon.LOW) / 255 + bourlon.LOW
+        for plane in (36, 37, 39):
+            np.testing.assert_array_equal(layer.heights[plane], (z[::-1] / STEP).astype("<i2"))
+        self.assertFalse(np.array_equal(layer.heights[36], layer.heights[38]))
+        rgb = np.asarray(earth())[::-1]
+        np.testing.assert_array_equal(layer.bgra[:, :, 2::-1], rgb)
+        self.assertEqual(layer.colour(rgb), data)
+        file = Path(os.environ["TWWF_BOURLON_TED"])
+        (sob,) = (file.parent / "ServerObjects").glob("*SHARED.sob")
+        (cpd,) = (file.parent / "Passability").glob("*SHARED.cpd")
+        (record,) = cli("registration", sob, cpd, file)
+        self.assertEqual(record["deltas"]["36"]["unequal"], 0)
+        self.assertEqual(record["ambiguous"]["count"], 2055)
+        self.assertEqual(record["blank"]["count"], 1320)
+        (result,) = cli("zones", sob, cpd)
+        self.assertEqual(result["ring"]["footprint"]["bounds"], [30, 31, 653, 808])
+        self.assertEqual(len(result["points"]), 10)
+        for point in result["points"]:
+            self.assertEqual(point["primary"][1:3], [0, 2])
+            self.assertEqual(len(point["regions"]), 1)
+
+
+load_tests = registered(TerrainTests)
