@@ -49,6 +49,11 @@
 
 **Daily integrated build · verified-only owner checkpoint 22 Dec evening unless cancelled · no freeze or fixed final deadline.** Keep all eight and maps in scope as backlog, not simultaneous designs. A skirmish does not verify a campaign feature. Play-tests run in play-test workers via `../real-game-run` (AGENTS, owner 16 Dec). At risk: precise physical damage replay, permanent point control and the cross-battle state bridge. No full railway simulator or per-unit XP system forecast.
 
+## 17 Dec 06:24 UTC · stock construction control
+
+- [Offline replay](docs/research/front-memory.md#a-rebuilt-trench-can-look-like-a-survivor): 29–33 of 33 trench positions repeated on empty ground. Not a persistence result. P17/E7 held before session creation pending owner trust in OpenChamber. No game launch or clock change.
+- `tools/check` #90 `ab28fae`: `ce3f714` vs `8007d30` (`work/return-gate.d20KtceU`). Unchanged 13 folders, 257 files, 166 Python, 25,930 lines, 58 Lua, 224 shared, 155 legacy, 25 maps, 4 smoke. Both full duplicate reports zero.
+
 ## 17 Dec 05:57 UTC · Day 3 closed
 
 - [E6](docs/tests/E6.md): A contested with both defenders still there, plain blue again, first seen lost **after** the three-minute window. No B or HQ contest seen. Do not count surrender awards as live captures. No unit track, posture or parity verdict. [Offline replay](docs/research/ai-study.md#living-experiment-record) found a stock AI grant conditional on low trench spend, not necessarily low funds. No observed AI balance in P16. Keep stock.
