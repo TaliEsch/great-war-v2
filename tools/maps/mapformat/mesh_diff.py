@@ -22,7 +22,8 @@ def _changes(a, b):
             yield name
 
 
-def _compare(a, b):
+def compare_mesh(a, b):
+    """Compare two decoded slot tables by tile key, retaining link change counts."""
     old = {tile.key: tile for tile in a.slots if tile}
     new = {tile.key: tile for tile in b.slots if tile}
     counts = Counter()
@@ -46,4 +47,6 @@ def compare_gpd(before, after):
     a, b = before.read_bytes(), after.read_bytes()
     left, right = Navigation(a).meshes, Navigation(b).meshes
     require(left.keys() == right.keys(), "different GPD mesh sets")
-    return dict(before=identity(a), after=identity(b), meshes={k: _compare(mesh, right[k]) for k, mesh in left.items()})
+    return dict(
+        before=identity(a), after=identity(b), meshes={k: compare_mesh(mesh, right[k]) for k, mesh in left.items()}
+    )

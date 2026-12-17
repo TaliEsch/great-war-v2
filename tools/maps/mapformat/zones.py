@@ -16,11 +16,13 @@ from .ted import STEP, Terrain
 SKIRT = 8
 
 
-def _runs(line):
+def runs(line):
+    """Describe contiguous runs of integer values in scan order."""
     return [(int(k), sum(1 for _ in g)) for k, g in groupby(line)]
 
 
-def _footprint(mask):
+def footprint(mask):
+    """Count cells and report half-open bounds on an X-major mask."""
     x, y = mask.nonzero()
     if not len(x):
         return dict(count=0)
@@ -33,12 +35,12 @@ def _footprint(mask):
 
 def _ring(plane, objects):
     mask = plane.primary[:, :, RESERVE_LANE] == RESERVE
-    footprint = _footprint(mask)
+    bounds = footprint(mask)
     overlaps = {}
     for k, v in objects.slots.items():
         region = (objects.cells.T & (1 << v)) != 0
-        overlaps[k] = dict(full=_footprint(region), reserve=_footprint(mask & region))
-    return dict(footprint=footprint, regions=overlaps)
+        overlaps[k] = dict(full=footprint(region), reserve=footprint(mask & region))
+    return dict(footprint=bounds, regions=overlaps)
 
 
 def _pair(sob, cpd):
@@ -50,6 +52,13 @@ def _pair(sob, cpd):
     return objects, plane, identity(source)
 
 
+def cell(shape, point):
+    """Project a world coordinate into its centred half-open raster cell."""
+    index = tuple(floor(a / CELL_SIZE + n / 2) for a, n in zip(point, shape, strict=True))
+    require(all(0 <= i < n for i, n in zip(index, shape, strict=True)), "magnet outside grid")
+    return index
+
+
 def zones(sob, cpd):
     """Compare X-major primary records and SOB region bits at child locations."""
     objects, plane, source = _pair(sob, cpd)
@@ -58,8 +67,7 @@ def zones(sob, cpd):
     for obj in objects.doc["objects"]:
         if obj["type"] != MAGNET:
             continue
-        x, y = (floor(a / CELL_SIZE + b / 2) for a, b in zip(obj["xyz"][:2], (w, h), strict=True))
-        require(0 <= x < w and 0 <= y < h, "magnet outside grid")
+        x, y = cell((w, h), obj["xyz"][:2])
         points.append(
             dict(
                 id=obj["id"],
@@ -84,7 +92,7 @@ def zones(sob, cpd):
         points=points,
         ring=_ring(plane, objects),
         lanes=lanes,
-        mid={i: [_runs(records[:, h // 2, i]), _runs(records[w // 2, :, i])] for i in (1, 2)},
+        mid={i: [runs(records[:, h // 2, i]), runs(records[w // 2, :, i])] for i in (1, 2)},
     )
 
 
@@ -99,7 +107,7 @@ def _offsets(z, layer):
 
 def _axes(a):
     h, w = a.shape
-    return [_runs(a[h // 2]), _runs(a[:, w // 2])]
+    return [runs(a[h // 2]), runs(a[:, w // 2])]
 
 
 def registration(sob, cpd, ted):
@@ -119,8 +127,8 @@ def registration(sob, cpd, ted):
         deltas={p: _offsets(z, layer) for p, layer in terrain.heights.items()},
         edge=_axes(ring),
         skirt=_axes(plane.movement.T == SKIRT),
-        ambiguous=_footprint(((regions & (regions - 1)) != 0).T),
-        blank=_footprint(((regions == 0) & ring).T),
+        ambiguous=footprint(((regions & (regions - 1)) != 0).T),
+        blank=footprint(((regions == 0) & ring).T),
         axes=_axes(regions),
         height_range=[float(z.min()), float(z.max())],
     )
