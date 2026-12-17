@@ -6,13 +6,15 @@
 - `none`/`multi`: zero/several centres returned within 1000. `?`: failed field or scan. Errors `?set` collection, `?id` invalid, `?dup` duplicate, `?cap` overflow, `?pos` type or centre, `?api` exception.
 - On a scan error only, append `/` and one independent radius-80 read. Its result **never** resolves the larger disc. No recursion or handle reuse.
 
+- [Dig](../../docs/tests/ground.md#player-dig-control) calls `read(low,high,true)` instead. One `Building` set, at most 512 objects and one overflow probe; no radius fallback. `?hq` if either named HQ lacks a distinct valid ID or is missing from the returned set. Filter by **unrounded** Y `[low,high)`, never by faction or payment.
+
 ## Invariants
 - Per radius: fresh set, unrounded distance check, 128 references plus one overflow probe. Unsupported firing types or malformed names invalidate the sample. Require Building case-insensitively (`Design/Misc.lua:649`, `TWG_TestMap_02_NoTrenches.lua:150`).
 - Occupation needs two distinct player refs with opposite factions and capacity 1 or 2. Zero capacity gives `?/?`. Neither zero companies nor an absent owner implies destruction. Flags are not hit points.
 - No native delivery receipt. Even a matching centre cannot prove cover, payment, continuity or absence of a rebuild. A reported rectangle does not prove movement or construction rights.
 
 ## Side effects
-- Only Survey wraps display callbacks. Bind `require('MapScripts.V2_TESTSurvey')(require('MapScripts.V2_TESTBounds'))` after Ground. No new timer, game writes or logs.
+- Only Survey wraps display callbacks. Bind `require('MapScripts.V2_TESTSurvey')(require('MapScripts.V2_TESTBounds'))` after Ground; Dig passes `(bounds, low, high)` instead. No new timer, game writes or logs.
 - Row 2: D setup, L live. Row 3 **only** in deployment: alternate frozen first fill E with the [loaded bounds](V2_TESTBounds.lua) every two samples. See [timing](../../docs/tests/deep-front.md#thionville-test--read-before-building).
 - `tools/check` runs synthetic controls via [harness](harness.lua). Under heavy run `lua5.1 tools/lua/{work,bounds,survey}.lua` separately, optionally with `work/game/ModTools/src/lua/`.
 

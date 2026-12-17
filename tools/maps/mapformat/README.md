@@ -13,7 +13,7 @@
 - `unflag FILE MESH X Y LAYER TRIANGLE` sets a navigation flag 1→0. `mesh-diff BEFORE AFTER` separates links; checks zero signs.
 - `occupancy CPD GPD [--before CPD GPD] [--reference CPD GPD]` counts centres on/in triangles per lane pair. `border VALE|RIDGE CPD GPD` checks ring and lanes. `transfer SLICES` checks [exact VALE→RIDGE translation](../../../workers/W72-report.md#dry-transfer) and synthetic heights, not pathfinding.
 - `bump FILE PLANE X Y` adds one height unit. `Terrain.with_heights(donor)` replaces all four 820 grids only. `tint FILE X Y R G B` changes RGB only. Edits accept `--output DEST`.
-- `texture FILE X Y INDEX` sets a zero-based material. `terrain` checks surface grids. `contours TED SHA [--holdout TED SHA | --copies FIELD]` scores [dry 38 and 821](../../../workers/W72-report.md#dry-contours), testing through pass 600 or comparing aligned [copies](../../../workers/W72-report.md#dry-copies) with identical imported relief. No writes.
+- `texture FILE X Y INDEX` sets a zero-based material. `terrain` checks surface grids. `contours TED SHA [--holdout TED SHA | --copies FIELD]` scores [dry 38 and 821](../../../workers/W72-report.md#dry-contours), testing column pass limits through 600 and optionally comparing aligned [copies](../../../workers/W72-report.md#dry-copies) with identical imported relief. No writes.
 - `diff BEFORE AFTER` compares bytes without realignment; `cpd-diff` compares lanes, `terrain-diff` compares same-layout leaves.
 - `zones SOB CPD` checks magnets; `registration SOB CPD TED` compares heights, cyclic ±1 offsets (dy,dx), bands and regions.
 - `waist SOB CPD SOUTH NORTH [--cut CTRL.sob]` surveys Basic midpoints; `--cut` removes full-width claims, not CPD.
@@ -35,6 +35,6 @@
 
 ## Side effects
 - `render` accepts any existing private physical 0700 directory. Creates new 0600 files only; discard partial output on failure.
-- `edge.files(rev, src)` authenticates [Ground](../../../maps/thionville/ground.json), validates regions, windows and digests; uses the pilot layout and readback adapters pending W83 and joins their private controls. `edge.replay(lua, root, src)` checks the extracted scripts, never installs.
+- `edge.files(rev, src, dig=False)` authenticates [Ground](../../../maps/thionville/ground.json), validates regions, windows and digests; uses the pilot layout and readback adapters pending W83 and joins their private controls. Use `dig=True` for the stock-age player control. `edge.replay(lua, root, src, dig=False)` checks the extracted scripts, never installs.
 - `calibrate` temporarily stages an authenticated independent W20 checkpoint. Offline edits emit a new 0600 layer in fresh scratch under `/tmp/opencode`, or `--output` an absent absolute file in a private physical 0700 subdirectory there.
 - `carriage.files(game)` returns the private [Layers](../../../docs/tests/layers.md) kit. `check(root)` verifies the extracted set, including SHARED navigation. Keep outputs private; no CLI launches, installs or packaging.
