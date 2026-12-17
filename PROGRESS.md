@@ -17,6 +17,7 @@
 
 ## Latest results · 17 Dec UTC
 
+- 19:23 · P35b reached an untouched June deployment. The player recorded the trench and a second garrison. Closed, removed and restored. Await E25; no slide or promotion.
 - 18:56 · [Gameplay first](OWNER-DECISIONS.md#17-dec--gameplay-before-tools). W72 smoothing and W83 conversions stopped. Map edits only for the next playable slice; no identified player-visible defect warrants reopening successful asset tools.
 - 18:46 · [P35](workers/P35.md) stalled before activation. Guarded abort, closure, removal and restoration. P35b released with new preflights and passive startup on sealed `52d1fd3`; no verdict yet.
 - 18:27 · [E23](docs/tests/E23.md): Four Layers loaded and played; an individual edit’s effect is unknown.
