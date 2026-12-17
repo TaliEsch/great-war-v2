@@ -1,0 +1,15 @@
+# P27 · [German surrender offer](P27-contract.md) · 17 Dec 2026 UTC
+- The question is whether accepting an enemy surrender actually costs Thionville a star, not just whether a victory screen appears.
+- P27/E17 agreed `176429fb6eb4` and viewed both preflight files. Build 17044257 attested, pause clear. [Sealed offer](P27.md) revision `1350991b736d`, ZIP and 13 member hashes matched. Private originals keyed by `actions`, `state.txt`, `replay.log` and `runner.log`.
+- P27 A1–19: no warning seen on first client; notice playback stopped on splash. General `V2_TEST offer 11` unchecked → enabled only that kit, confirmed one restart. B2–16: photosensitivity notice persisted through Space and click → OS not responding dialog at 12:19:41. Stopped without further input. Loaded status and battle unobserved.
+- Lead requested guarded abort 12:21:21; runner returned 75 at 12:22:28, not timeout. Closure by guard drain, no separate second client exit marker. TEST removed, restoration confirmed (settings retained).
+- P27b separately released after fresh preflights. A2 notice cleared unaided. `auto-manager-end`: first client, same General alone Loaded, SURRENDER OFFER tile. No activation or restart. Playback handed back on notice splash and campaign transition.
+- C1–`auto-briefing-end`: fresh Allied Trainee May 1916, Will 580:580, Gold 6,000, Supply 2,000. `auto-front-2/3`: German Thionville 4/4, French Verdun 3/4, no Units to Move.
+- One right-click → F1 pending Verdun » Thionville. Allied attacker 100/5/5/1/8 vs six corps, 1,500 available, cost 100. Manual Engage → F2 named load.
+- D1–5, L2: 30:00, both commands, `DF A R32 N0 Age17`, `FAR_20X25_MAP_02_000_ALLIED_1916`, `V2_TEST T0 Y? M0 local A/B 1253/1195`. One French Infantry beside Allied command, 1,253 → 1,250.
+- D6–L13: 1×, no live orders. Blue bar longer, no numeric live score read. At 29:50, 3/6, “GERMANS REQUEST TO SURRENDER”. Accepted 12:34:51 → S7 Germans surrendered → Continue.
+- T2: 6/6 and Daylight 00:00 completed; X, Y and Central HQ capture notices, blue rings. Upper clock still 29:50, minimap still red X/Y, German flag and four stars. Automatic end → T8 SWEEP!
+- R2–3 Great Victory 3,300:1,000. Allies 500 base + 2,800 objectives (800 X, 800 Y, 1,200 command); Central 1,000 base. R13 campaign Will +14/−6 vs R2 +10/−10.
+- M3–7 settled German Thionville 3/4, French Verdun still 3/4. Will 594:574, Gold 6,300, Supply 2,125. No reorder or End Turn.
+- X1–5 Quit without saving → Exit to Desktop confirmed 12:39:39. Client exited 12:39:40. Runner closed, removed TEST, confirmed restoration (settings retained); heavy exit 0 at 12:40:45, no timeout.
+- Next: E17 to check both runs, especially the conflicting tactical indicators and settled stars. No claim about natural AI behaviour or persistence.
