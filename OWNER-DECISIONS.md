@@ -7,7 +7,7 @@
 - [Daily integrated build](#evening-16-dec-2026--quality-and-time-budget); verified-only trial 22 Dec evening unless cancelled. At least through mid-January, no freeze or final deadline. Two mechanics maximum. Test within 48 h of implementation or shrink/cut; [finished verified count](#17-dec--verified-mechanics-and-milestones) grows every 48 h. No resets.
 - [Build small](#evening-16-dec-2026--build-and-test-more-write-less). One design round at most; ≤10 busy workers, 6 GB free admission. [Independent contract before play](#evening-16-dec-2026--evidence-and-recovery); only evaluators grade and promote. Stop and write what failed / one change after 20 consecutive stalled actions or 8 failed attempts on one coding issue. Another 8 → fresh worker with notes.
 - [P workers play](#16-dec-2026-later--play-testing-in-the-game-recorded-by-claude) via the [lead-owned guard](#evening-16-dec-2026--lead-owns-runner-and-testing). One game or editor, offline single-player, restore saves and remove the mod. No manual profile/install access, Steam changes, secrets, spending or publishing. TEST stays private.
-- [Tctl](#17-dec--short-loading-spikes): abort at ≥95°C immediately, ≥92°C for 10 continuous seconds or a missing, ambiguous or invalid reading. No CPU changes. [Dedicated desktop](#17-dec--dedicated-desktop), [ordinary notice allowed](#17-dec--project-read-access); [fix premeasurement failures and relaunch the same day](#17-dec--fix-and-relaunch) after cleanup, never waive safety.
+- [Tctl](#17-dec--short-loading-spikes): abort at ≥95°C immediately, ≥92°C for 10 continuous seconds or a missing, ambiguous or invalid reading. [Boost capped by owner](#17-dec--cpu-boost-cap); no CPU changes. [Dedicated desktop](#17-dec--dedicated-desktop), [ordinary notice allowed](#17-dec--project-read-access); [fix premeasurement failures and relaunch the same day](#17-dec--fix-and-relaunch) after cleanup, never waive safety.
 - [Protected master](#16-dec-2040--public-source-protected-master): same-repo PR even for notes, [plain-English reason](#evening-16-dec-2026--explain-why), [strict checks](#evening-16-dec-2026--strict-automated-quality-gate), both review and CI green at the tip, squash only. [Maps are data](#17-dec--maps-as-data). [Keep both overviews current](#evening-16-dec-2026--living-project-overview) and [the ledger short](#17-dec--lead-housekeeping).
 
 **Current Git policy:** [public source, protected master](#16-dec-2040--public-source-protected-master) supersedes older private-remote and direct-note instructions.
@@ -263,7 +263,7 @@ Owner decision delegated to Claude. The main count is **finished, player-visible
 
 ## 17 Dec · short loading spikes
 
-Owner via Claude: the Ryzen 7 8700G boosts up to its 95°C junction limit. P31 lost the load on a brief 92.625°C sample. Superseding the instantaneous 92°C cutoff: abort on Tctl ≥95°C immediately or ≥92°C continuously for 10 seconds. A cooler reading breaks the interval. Retain peak evidence. Missing, ambiguous or invalid readings still stop the run. No lower admission threshold, cooldown or unchanged retry. This does not change the nightly mutation pause at 85°C. Claude manages the separate service that disables boost during the client and restores it afterwards; agents never change CPU or boost settings and safety must not rely on that service.
+Owner via Claude: the Ryzen 7 8700G boosts up to its 95°C junction limit. P31 lost the load on a brief 92.625°C sample. Superseding the instantaneous 92°C cutoff: abort on Tctl ≥95°C immediately or ≥92°C continuously for 10 seconds. A cooler reading breaks the interval. Retain peak evidence. Missing, ambiguous or invalid readings still stop the run. No lower admission threshold, cooldown or unchanged retry. This does not change the nightly mutation pause at 85°C. The earlier run-specific boost service is superseded by the [owner’s cap](#17-dec--cpu-boost-cap); agents never change CPU or boost settings and safety must not rely on that service.
 
 ## 17 Dec · maps as data
 
@@ -298,3 +298,7 @@ The 07:30 and rotation `[METER]` reports mod gameplay feat/fix, mod style, tools
 ## 17 Dec · mechanics and Lua studies
 
 Owner via Claude: read the two completed studies as **offline proposals**. Depot route 1A first, 1B fallback. Same-turn debit, turn-start upkeep with tooltip and the `AIDefaultPersonalities.xml` wrapper pointer are acceptable. Start none before the current Deep Front step unless a better next mechanic warrants it. The cap and AI pause stand. A small player-visible stock fix verified in play may count as a milestone, not as a mechanic. Leave AI bugs until the separate AI study and owner decision.
+
+## 17 Dec · CPU boost cap
+
+Owner via Claude, corrected: CPU turbo boost is on but capped at 4.8 GHz, enforced by a root service at boot and every 30 seconds. This supersedes switching boost around a run and the brief 4.2 GHz boost-off setting. Expect slower CPU-bound work; no action by the lead or workers. Keep all [thermal safeguards](#17-dec--short-loading-spikes).
