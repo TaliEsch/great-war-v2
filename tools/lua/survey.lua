@@ -265,6 +265,19 @@ local function brokenHud()
 end
 brokenHud()
 
+local function observeCycle(e, timers, writes)
+    for i = 2, 9 do
+        confirm(timers[i][1] == 1 and timers[i][2] == e.CTrenchPauseTimer)
+        timers[i][2]()
+        if i == 3 then
+            confirm(#timers == 4 and writes[current] == 'D1 none')
+        elseif i == 5 then
+            confirm(writes[early] == expectedBounds and writes[current] == 'D2 none')
+        end
+    end
+    confirm(#timers == 10 and writes[early] == 'E none' and writes[current] == 'D4 none')
+end
+
 -- Stock dispatch, objective setup, recurring check and clock start. Fake timers, score and world only.
 local function private(entry)
     local e, host = environment(), sandbox()
@@ -335,16 +348,7 @@ local function private(entry)
     confirm(#timers == 2 and timers[1][2] == e.SetObjectiveText and timers[2][2] == e.CTrenchPauseTimer)
     setup() -- also checks DF and the raw fourth row
     confirm(writes[early] == 'E none' and writes[current] == 'D0 none')
-    for i = 2, 9 do
-        confirm(timers[i][1] == 1 and timers[i][2] == e.CTrenchPauseTimer)
-        timers[i][2]()
-        if i == 3 then
-            confirm(#timers == 4 and writes[current] == 'D1 none')
-        elseif i == 5 then
-            confirm(writes[early] == expectedBounds and writes[current] == 'D2 none')
-        end
-    end
-    confirm(#timers == 10 and writes[early] == 'E none' and writes[current] == 'D4 none')
+    observeCycle(e, timers, writes)
     e.GamePhaseStarted_Handler(live)
     confirm(#timers == 12 and timers[11][2] == e.MainObjectiveTimerComplete and timers[11][1] == 1200)
     confirm(
