@@ -137,6 +137,22 @@ class Replay(unittest.TestCase):
         self.assertEqual(self.replay("P99b", "campaign"), 1)
         self.assertEqual(self.inputs(), [call("game-click", "280", "589")])
 
+    def test_notice_only_sends_space_on_notice(self):
+        self.assertEqual(self.replay("P99b", "notice"), 0)
+        self.assertEqual(self.inputs(), [call("game-key", "space")])
+
+    def test_already_past_notice_keeps_checkpoint_without_input(self):
+        for colour, later in zip(("red", "blue"), self.env["PAST_NOTICE"], strict=True):
+            self.image.paste(colour, (0, 0, *self.image.size))
+            path = self.evidence / (later.reference + ".png")
+            self.image.save(path)
+            self.env["DIGESTS"][later.reference] = hashlib.sha256(path.read_bytes()).hexdigest()
+            self.assertEqual(self.replay("P99b", "notice"), 0)
+            self.env["log"].assert_any_call("auto-notice-1.png", later.reference, "notice already passed; no input")
+            for name in ("1", "end"):
+                (self.run_dir / f"auto-notice-{name}.png").unlink()
+        self.assertFalse(self.inputs())
+
     def test_lost_focus_before_input(self):
         def lost(tool, *args):
             if tool == "game-front-check" and (self.run_dir / "auto-notice-1.png").exists():

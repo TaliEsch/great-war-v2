@@ -8,6 +8,9 @@
 |---|---|---|
 | Integrated daily 0.9 probe | Two pinned skirmish kits plus a global battle-age multiplier and two leaf witnesses. | Not a moving front. No new field, economy change, AI change or observer. |
 | Private TEST clocks, sealed at `5c52f37` | Same two witnesses, isolated May timer and state text, either ×40 or ×11. No skirmishes. | Not the daily. [×40 expiry and June B](docs/tests/E10.md); [×11 expiry and June A](docs/tests/E11.md). Neither demonstrates an advance. |
+| Private [enemy HQ](docs/tests/fast-return.md#opposing-command-trench) | `tools.finish --TEST hq` requests destruction of the opposing command trench only at May battle start. | No result request. Check destruction, settlement and grade separately. |
+| Private [wallet](docs/tests/wallet.md) | `tools.finish --TEST wallet` samples two tactical balances on Belleau. | Not a purchase log or proof of equal forces. |
+| [Checked macro](docs/tests/fast-return.md#checked-route-to-battle) | `tools/runner/game-replay` checks fixed game frames on the way to campaign or skirmish. A recognized IWM splash or settled menu skips the optional notice key. | Not a battle bot. Unknown screens stop playback. P checks the result. |
 | Separate strategic observer | Default-off Core and `front_memory`; private silent and receipt builds. | No game write adapter or verified handoff of captured works. |
 | Offline only | `crises`, `preparation`, `orders`, dormant rebuilding XML and `tools/lua/` replays. | Not registered in the daily. Synthetic responses are not native receipts. |
 | Authoring | W33 consolidated shared Python tools; original map inputs and private editor exports. | No per-field tool forks, shipped game files or automatic campaign binding. |
