@@ -179,7 +179,7 @@ def configuration(doc):
     )
     policies = handoffs(doc)
     allowed = {
-        None: {"portal", "field", "crossing", "inspection", "visual", "pocket", "forest", "init", "sample"},
+        None: {"portal", "field", "crossing", "inspection", "visual", "pocket", "forest", "init", "sample", "relief"},
         "sealed": {"sealed", "duplicate"},
         "sparse": {"sparse", "author"},
     }
@@ -192,6 +192,7 @@ def configuration(doc):
             and field != "portal"
             and mode in allowed[policies.get(field)]
             and (mode == "sample") == (field == "sample") == (name == "sample/marker")
+            and (mode == "relief") == (field == "elevation") == (name == "elevation/save")
             and (mode == "init") == (step == "init") == (name == default + "/init"),
             "unknown bind policy",
         )
@@ -914,6 +915,9 @@ def overlay(work, job, run):
             before = layer_listing(work, job, run)
         with (run / "overlay").open("x") as marker:
             marker.write("sparse\n" + before)
+    elif mode == "relief":
+        source = work / DOCS
+        import_module("tools.maps.mapformat.relief").verify_inputs(source)
     elif mode == "sample":
         reopen = import_module("tools.maps.mapformat.reopen")
         source = reopen.directory(work, job.version)
