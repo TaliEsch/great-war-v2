@@ -1,0 +1,1 @@
+[E16 independent evaluation](../docs/tests/E16.md): Infantry left 6,700 Player vs 6,750 Enemy including reserves. The unit mixes account for the 50 gap. No battle, no tactical comparison or promotion. Verify actual funds before comparing AI decisions.
