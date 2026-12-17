@@ -89,7 +89,16 @@ class Formatting(unittest.TestCase):
     def test_ruff_is_independent(self):
         (self.bin / "stylua").unlink()
         shared = self.repo / "tools"
-        public = ["maps/mapformat/reader.py", "twwf/api.py", "twwf/child/public.py"]
+        public = [
+            "maps/drive.py",
+            "maps/isolate.py",
+            "maps/mapformat/reader.py",
+            "maps/mapio.py",
+            "maps/screen.py",
+            "maps/variant.py",
+            "twwf/api.py",
+            "twwf/child/public.py",
+        ]
         files = [*public, "maps/tests/test_reader.py", "twwf/tests/example.py", "twwf/harnesses/local.py"]
         for name in files:
             path = shared / name

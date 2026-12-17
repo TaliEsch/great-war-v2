@@ -107,10 +107,10 @@ files['tools/lua/V2_TESTWork.lua'] = {
 }
 
 -- Game-loaded probes are NOT host harnesses, even when stored under tools/.
-files['tools/bellicourt/V2_Bellicourt_Probe.lua'] = {
+files['tools/maps/historical/bellicourt/V2_Bellicourt_Probe.lua'] = {
     globals = {'Main'}, read_globals = {'PG_Import', 'print', PG = {fields = {'IsLoad'}}}
 }
-files['tools/editor/check_start.lua'] = {
+files['tools/maps/studio/check_start.lua'] = {
     globals = {'Main_NoLoad', 'Start', 'GamePhaseStarted_Handler', 'DelayedAskAboutPlayerSkirmishTemplate',
                'ServerTacticalStrategicScriptEvent_Handler'},
     read_globals = {'print', 'Get_Player_Currency', 'Get_Object_By_Name', 'Is_Object_Valid', 'Get_Object_Name',
@@ -129,14 +129,14 @@ local field = {
                         UsePLayerTenchData = {read_only = false}
                     }}}
 }
-files['tools/editor/V2_BELLICOURT_00.lua'] = field
+files['tools/maps/studio/V2_BELLICOURT_00.lua'] = field
 files['tools/lua/local_field.lua'] = field
 files['tools/lua/retired/V2_Relief.lua'] = {read_globals = {'Get_Timer_Remaining_Time'}}
 
 -- Only named offline harnesses get host Lua. Extras are check.py VM inputs,
 -- the observer's output, and the two LuaJIT fields the replay actually reads.
 for _, path in ipairs({
-    'bellicourt/test_probe', 'bellicourt_start/delivery', 'bellicourt_start/fixture', 'lint/selene-std',
+    'maps/historical/bellicourt/test_probe', 'maps/historical/bellicourt_start/delivery', 'maps/historical/bellicourt_start/fixture', 'lint/selene-std',
     'lua/crises', 'lua/field_refs', 'lua/finish', 'lua/fort', 'lua/front', 'lua/front_memory',
     'lua/harness', 'lua/layouts', 'lua/lobby', 'lua/orders', 'lua/preparation', 'lua/starts', 'lua/test_state',
     'lua/test_wallet', 'lua/work'

@@ -1,0 +1,4 @@
+#!/bin/bash
+# Historical W19 spelling, same shared foreground launcher.
+set -euo pipefail
+exec "$(dirname "$(realpath "$0")")/../studio/launch" "$1" "belleau/$2" "${@:3}"

@@ -9,7 +9,7 @@ from pathlib import Path
 from tools.lint.mutation_scope import CORE, EXPORT, PYTHON, Edit, changed, git, lua_edits, snapshot
 from tools.lint.nightly import save
 
-PY_TEST = (sys.executable, "-B", "-E", "-s", "-m", "unittest", "tools.twwf.tests.test_variant")
+PY_TEST = (sys.executable, "-B", "-E", "-s", "-m", "unittest", "tools.maps.tests.test_variant")
 LUA_TEST = (str(Path(sys.executable).with_name("lua5.1")), "tools/lua/front_memory.lua")
 MAX_SURVIVORS = 20
 

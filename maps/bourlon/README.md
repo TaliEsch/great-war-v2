@@ -2,9 +2,9 @@
 
 ## Interface
 - [field.json](field.json) is the [23–24 November 1917 design](../../docs/research/bourlon.md).
-  [tools.bourlon2.terrain](../../tools/bourlon2/terrain.py) reads it as `D` and imports
+  [tools.maps.bourlon2.terrain](../../tools/maps/bourlon2/terrain.py) reads it as `D` and imports
   `relief()` from [Cambrai](../cambrai/README.md) to compute `Z`. Treat `D` and `Z` as read-only.
-- Example: `from tools.bourlon2 import terrain as t`; `t.D['claims']['A']` gives
+- Example: `from tools.maps.bourlon2 import terrain as t`; `t.D['claims']['A']` gives
   `[label, x, y]`. `t.layout(t.D, t.Z, blocked)` returns keyed placement records for
   a boolean obstruction mask of the same shape, including roles, pixels, heights and pads.
 - `roads`, `rail`, `village` and `stands` describe proposed scenery. `stress` defines cuts.
@@ -22,7 +22,7 @@
 - Exit order is `SSSNNNABXY`: `[region, flagX, flagY, exitX, exitY]`. The inner endpoint
   is a survey anchor, not another object. Keep the flag and offset attachment in the band.
 - `layout` rejects overlapping regions, off-lattice starts, wet or obstructed pads and
-  spacing violations. Use [negative controls](../../tools/bourlon2/test_field.py) for examples.
+  spacing violations. Use [negative controls](../../tools/maps/bourlon2/test_field.py) for examples.
 
 ## Side effects
 - No writes or launches. The terrain module reads related JSON and computes relief at import.
