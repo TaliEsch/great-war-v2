@@ -1,6 +1,8 @@
 -- Replay one private completion request; never run the game or infer a result.
 local host_fixture, confirm = dofile('tools/lua/harness.lua')
 local dir, source, selected, tier = arg[1], arg[2], arg[3], tonumber(arg[4])
+local ground = arg[5] == 'ground'
+confirm(not arg[5] or (ground and selected == 'offer' and tier == 11))
 local load, _, restricted, host, field = host_fixture(source)
 local function environment(variant, swap)
     host.PG = { IsLoad = variant == 'load' }
@@ -158,8 +160,9 @@ local function trial(winner, scale, variant, swap)
         phases = phases + 1
         return phases, nil, 15
     end
+    local id = ground and ('V2_THIONVILLE_ALLIED_' .. (variant == 'B' and '1918' or '1916'))
     if dir then
-        local verify = field(dir, env, variant == 'B' and 'B' or 'A', phase_handler)
+        local verify = field(dir, env, variant == 'B' and 'B' or 'A', phase_handler, id)
         verify()
     else
         env.GamePhaseStarted_Handler = phase_handler
@@ -184,7 +187,7 @@ local function trial(winner, scale, variant, swap)
         return p == 'A' or variant == 'two humans'
     end
     env.Get_Instance_Name = function()
-        return variant == 'leaf' and 'FAR_MAP_I_NORMAL_SIDE_A' or 'FAR_20x25_MAP_02_000_ALLIED_1916'
+        return variant == 'leaf' and 'FAR_MAP_I_NORMAL_SIDE_A' or id or 'FAR_20x25_MAP_02_000_ALLIED_1916'
     end
     env.PGServer = {
         Get_Current_Defender_Strategic_Region = function()

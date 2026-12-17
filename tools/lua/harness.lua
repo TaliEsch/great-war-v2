@@ -28,12 +28,12 @@ local function host_fixture(source)
     host.PG_Require('Utils.SaveLoad.Functions').Blacklist_Function = function() end
     local restricted = source and load(source .. 'pglua/Utils/Sandbox.lua', host).Sandbox
     -- Shared private field fixture: load the real map, check its objective rows.
-    local function field(dir, env, entry, phase)
+    local function field(dir, env, entry, phase, ground)
         local stock = 'MapScripts.FAR_20x22_MAP_03'
         local libs = sandbox()
         local function noop() end
         local wallet = entry == 'V2_WAIST_00'
-        local id = wallet and entry or 'FAR_20x25_MAP_02_000_ALLIED_1916'
+        local id = ground or wallet and entry or 'FAR_20x25_MAP_02_000_ALLIED_1916'
         local rows, hidden = {}, nil
         local misc = libs.PG_Import('Design.Misc')
         misc.ListBoxText_Add_Text = function(group, text)
@@ -85,7 +85,8 @@ local function host_fixture(source)
                 end
                 return loaded
             end
-            local allowed = key == 'MapScripts.V2_TESTState'
+            local allowed = not ground and key == 'MapScripts.V2_TESTState'
+                or ground and (key == 'MapScripts.V2_TESTGround' or key == 'MapScripts.V2_TESTWork' or key == 'MapScripts.V2_TESTSurvey')
                 or (
                     entry == 'A'
                     and (
@@ -133,7 +134,14 @@ local function host_fixture(source)
             env.SetObjectiveText()
             confirm(rows[1] == 'DF ' .. entry .. '  R32  N0  Age17')
             confirm(hidden == false and #rows == 4 and rows[4] == id)
-            if phase then
+            if ground then
+                env.FillTrenchDataByInstance()
+                local window = entry == 'A' and 'VALE' or 'RIDGE'
+                confirm(
+                    env.MapData.TrenchDataNorth
+                        == 'TrenchTemplates.V2_THIONVILLE_' .. window .. '_TMP_NORTH_000'
+                )
+            elseif phase then
                 confirm(rows[3] == 'V2_TEST T18 Y1916 M5 local A/B 101/?')
             end
         end

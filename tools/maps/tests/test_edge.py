@@ -9,6 +9,7 @@ from xml.etree import ElementTree as ET
 
 from tools.maps import edge, variant
 from tools.maps.tests.test_variant import CAMPAIGN_REGION, JUNE, MAY, fields, fixture
+from tools.maps.thionville import probe
 from tools.twwf import package
 from tools.twwf.tests import registered
 
@@ -126,6 +127,42 @@ class Edge(unittest.TestCase):
         self.assertEqual(set(files), {"Data/XML/V2_TESTEdgeInstances.xml", "Data/XML/V2_TESTEdgeRegions.xml"})
         self.check_regions(src, ET.fromstring(files[edge.REGIONS]))
         self.check_instances(src, ET.fromstring(files[edge.INSTANCES]))
+
+    def test_probe(self):
+        files = probe.controls("HEAD", self.src)
+        with self.assertRaisesRegex(ValueError, "TEST content"):
+            package.manifest(files, "HEAD", "docs/DAILY.md")
+        self.assertNotIn(package.FRONT_LEAVES, files)
+        settings = ET.fromstring(files[package.CONFIG]).find("ModConfig")
+        self.assertEqual(
+            {group.tag: [e.text for e in group] for group in settings},
+            {
+                "AdditionalInstancesXMLFiles": ["V2_TESTEdgeInstances.xml"],
+                "AdditionalGameConstantsXMLFiles": ["V2_FrontAge.xml"],
+                "AdditionalGameObjectXMLFiles": ["V2_TESTEdgeRegions.xml"],
+            },
+        )
+        self.assertEqual(ET.fromstring(files[package.FRONT_AGE]).findtext(".//BattleAgeBattleCountMultiplier"), "40")
+        self.assertEqual(ET.fromstring(files[package.META]).findtext("ModInfo/Name"), "V2_TEST Ground")
+        self.readback_probe(files)
+
+    def readback_probe(self, files):
+        folder = package.LUA + "MapScripts/"
+        self.assertNotIn(folder + "V2_TESTState.lua", files)
+        for leaf, window in [("A", "VALE"), ("B", "RIDGE")]:
+            script = files[folder + "V2_Front" + leaf + ".lua"].decode()
+            self.assertNotIn("V2_TESTState", script)
+            self.assertIn(
+                f"require('MapScripts.V2_TESTGround')('{window}')\nrequire('MapScripts.V2_TESTSurvey')", script
+            )
+            self.assertEqual("V2_TESTFinish" in script, leaf == "A")
+            self.assertEqual("('offer',11,require('MapScripts.V2_TESTOffer'))" in script, leaf == "A")
+        gate = files[folder + "V2_TESTFinish.lua"]
+        self.assertIn(b"~= 'V2_THIONVILLE_ALLIED_1916'", gate)
+        self.assertNotIn(b"FAR_20X25", gate)
+        for helper in ("Offer", "Ground", "Survey", "Work"):
+            name = f"V2_TEST{helper}.lua"
+            self.assertEqual(files[folder + name], (Path("tools/lua") / name).read_bytes())
 
     def test_synthetic(self):
         before = {p: p.read_bytes() for p in self.src.rglob("*") if p.is_file()}
