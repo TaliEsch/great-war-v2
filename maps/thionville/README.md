@@ -26,3 +26,14 @@ python3 -B -m tools.maps.thionville.readback
 ## Side effects
 - `author` creates a new image and source layers and replaces only the two untouched SHARED source CPDs at `reserve`. The wrapper writes private traces, images and editor output. `readback` writes no files.
 - Optional visual diagnostics `thionville/{vale,ridge}{inspect,ownership}` reopen a final SHARED without saving. Keep zoom separate from Save As: one combined attempt stayed on the movement view. No game launch, settlement or promotion.
+
+**Replay the data conversion.** At the conversion commit, under heavy in the same physical workspace as [P30](../../workers/P30.md), with the same native inputs, private ModTools source and `TWWF_CHECK_ENV`, compare the **entire** deterministic ZIP. Pin Lua, guide and revision bytes to the original. Temporary comparison only; never launch it.
+
+```python
+import os, tempfile
+from pathlib import Path
+from tools.twwf import package
+with tempfile.TemporaryDirectory(dir=package.WORK) as tmp:
+    _, sha = package.ground_archive('aeda3f6f0918d892ca37610d3860792c9896e3ed', Path(tmp), Path(os.environ['TWWF_CHECK_ENV']) / 'usr/bin/lua5.1')
+    if sha != '0b822e0420e19093fb1e37284a067215af297ffd5ca15a368e913ce2db02c8e7': raise SystemExit('not P30')
+```

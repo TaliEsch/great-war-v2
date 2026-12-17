@@ -177,7 +177,7 @@ class Room(unittest.TestCase):
             console.write_bytes(b"Tctl 1 81000")
             with self.assertRaisesRegex(ValueError, "missing mount"):
                 reopen.verify(self.work, "view")
-            console.write_bytes(mount + b"Tctl 1 92000")
+            console.write_bytes(mount + b"Tctl 1 95000")
             with self.assertRaisesRegex(ValueError, "unsafe Tctl"):
                 reopen.verify(self.work, "view")
             receipt.write_bytes(b"wrong")

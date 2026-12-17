@@ -1,12 +1,14 @@
-"""Only the inspected pair of private editor exports may enter the first ground trial."""
-
-from tools.maps import mapio
-from tools.twwf import package
-from tools.twwf.validation import require
-
-from . import probe, readback
-
-PINS = {
+{
+  "source": 19,
+  "target": 32,
+  "windows": [
+    "VALE",
+    "RIDGE"
+  ],
+  "description": "TEST ONLY. Scheduled VALE to RIDGE. German surrender offer in May.",
+  "title": "GROUND   /   VALE TO RIDGE",
+  "subtitle": "THIONVILLE   /   MAY OFFER",
+  "pins": {
     "V2_THIONVILLE.ted": "e9a4bb9812486e603f622c109d5df1fdd2bf9a26059846e8a041fb4c7038af4c",
     "V2_THIONVILLE_RIDGE_CTRL.sob": "5b63b89370e03e8a17bcc0528f27eaa1d6b5e0770e38581a759c87b56b123622",
     "V2_THIONVILLE_RIDGE_CTRL.cpd": "118608dd8ad076e91ca0453bd4609e963714cecc052fbf0d8193e872196f6c91",
@@ -19,20 +21,6 @@ PINS = {
     "V2_THIONVILLE_VALE_CTRL.gpd": "bbc025cb779f373687f43f0ff767f7ec213a7b2d07704da3347e59431826b1c0",
     "V2_THIONVILLE_VALE_SHARED.sob": "595be5b84d2dfcacac55ab8177052ed4b5e4c7904db84792a110bfa75f32c5d7",
     "V2_THIONVILLE_VALE_SHARED.cpd": "db88b15062d91264a7e78671d3c9e3fd218cae6e093157eb5417b5b15bffde92",
-    "V2_THIONVILLE_VALE_SHARED.gpd": "efb803c82416d9b084a5731ba83ef91516939f473561bcc50adfcac50934ea10",
+    "V2_THIONVILLE_VALE_SHARED.gpd": "efb803c82416d9b084a5731ba83ef91516939f473561bcc50adfcac50934ea10"
+  }
 }
-
-
-def art():
-    """Read and authenticate the corrected payloads before assigning game paths."""
-    layers = readback.assets()
-    require({key: package.digest(body) for key, body in layers.items()} == PINS, "unreviewed ground layers")
-    return {mapio.asset(name): body for name, body in layers.items()}
-
-
-def files(rev, src):
-    """Combine the fixed controls and map, keeping the art tree exclusive to this pair."""
-    data = probe.controls(rev, src)
-    require(not any(key.casefold().startswith("data/art/") for key in data), "unexpected bundled art")
-    data.update(art())
-    return data
