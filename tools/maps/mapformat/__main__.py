@@ -8,11 +8,14 @@ from pathlib import Path
 
 import numpy as np
 
-from tools.twwf import mapio
+from tools.maps import mapio
 from tools.twwf.validation import require
 
 from . import BINARY, OBJECTS, SUFFIXES, files, identity
+from .calibration import compare
 from .ch import trace
+from .cpd import Passability, inspect_cpd
+from .integrity import ranges, residuals
 from .probe import survey
 from .sob import AXES, Objects
 
@@ -81,8 +84,19 @@ def inspect(path):
 
 def run(args):
     """Yield one JSON-compatible record per action or layer."""
-    if args.verb == "diff":
+    if args.verb in ("ranges", "residuals"):
+        for path in files(args.paths, BINARY):
+            yield ranges(path) if args.verb == "ranges" else residuals(path)
+    elif args.verb == "calibrate":
+        require(args.patch.suffix.lower() == ".cpd", "expected .cpd file")
+        yield compare(args.patch)
+    elif args.verb == "diff":
         yield difference(args.before.read_bytes(), args.after.read_bytes())
+    elif args.verb == "paint":
+        require(args.source.suffix.lower() == ".cpd", "expected .cpd file")
+        data = args.source.read_bytes()
+        changed = Passability(data).paint(*args.bounds)
+        yield dict(**difference(data, changed), output=emit(args.source.name, changed, args.output))
     elif args.verb in ("move", "clear"):
         require(args.source.suffix.lower() in OBJECTS, "expected .sob file")
         data = args.source.read_bytes()
@@ -93,20 +107,28 @@ def run(args):
             changed = layer.clear(args.name, args.column, args.row)
         yield dict(**difference(data, changed), output=emit(args.source.name, changed, args.output))
     else:
-        suffixes = {"inventory": SUFFIXES, "trace": BINARY, "sob": OBJECTS}
-        for path in files(args.paths, suffixes[args.verb]):
-            if args.verb == "inventory":
-                yield inventory(path, args.layout)
-            elif args.verb == "trace":
-                yield trace(path)
-            else:
-                yield inspect(path)
+        yield from scan_files(args)
+
+
+def scan_files(args):
+    """Apply the selected probe or canonical reader to matching layers."""
+    suffixes = {"inventory": SUFFIXES, "trace": BINARY, "sob": OBJECTS, "cpd": {".cpd"}}
+    for path in files(args.paths, suffixes[args.verb]):
+        if args.verb == "inventory":
+            yield inventory(path, args.layout)
+        elif args.verb == "trace":
+            yield trace(path)
+        else:
+            yield inspect_cpd(path) if args.verb == "cpd" else inspect(path)
 
 
 def main():
     """Dispatch offline map commands."""
     parser = argparse.ArgumentParser(description=__doc__)
     verbs = parser.add_subparsers(required=True, dest="verb")
+    verbs.add_parser("calibrate").add_argument("patch", type=Path)
+    verbs.add_parser("residuals").add_argument("paths", type=Path, nargs="+")
+    verbs.add_parser("ranges").add_argument("paths", type=Path, nargs="+")
     scan = verbs.add_parser("inventory")
     scan.add_argument("paths", type=Path, nargs="*")
     scan.add_argument("--layout", action="store_true")
@@ -125,7 +147,11 @@ def main():
     clear.add_argument("name")
     clear.add_argument("column", type=int)
     clear.add_argument("row", type=int)
-    for action in (move, clear):
+    verbs.add_parser("cpd").add_argument("paths", type=Path, nargs="*")
+    paint = verbs.add_parser("paint")
+    paint.add_argument("source", type=Path)
+    paint.add_argument("bounds", type=int, nargs=4, metavar=("X0", "Y0", "X1", "Y1"))
+    for action in (move, clear, paint):
         action.add_argument("--output", type=Path)
     for result in run(parser.parse_args()):
         print(json.dumps(result))

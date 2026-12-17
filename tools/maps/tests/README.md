@@ -1,0 +1,24 @@
+# Map controls
+
+## Interface
+- `tools/check` discovers the map suites, including [format tests](../mapformat/README.md), under a heavy claim.
+- Run one suite as `python3 -B -m unittest tools.maps.tests.test_windows` from the repository root.
+- `test_isolate.py` checks pinned recipes and SHARED digest pins, mounts, links, admission order and coordinator teardown.
+  It covers independent edits, changed-input refusal, author and pinned reopen evidence, shared control steps and drag timeout headroom.
+- `test_editor_imports.py` checks both preview selector imports and compares legacy script and module CLIs in fresh Python processes.
+- `test_variant.py` uses temporary synthetic XML for `tools.maps.selector` and `variant.forecast` (string or Path). Check monthly starts, conditioned pool output and CLI refusal on missing XML.
+- `test_masks.Stepped` rejects holes, touching or missing strips, stray marks, wrong colours and retry probes sampling a previous strip.
+- `test_territory.py` checks cell ownership, axis order, declarations and masked writes.
+- [CPD](test_cpd.py) checks movement edits, integrity and [calibration](../mapformat/calibration.py). Set `TWWF_SKIRMISH_SAMPLE=work/game` for the stock hash check.
+- `test_windows.py`, `test_thionville.py` and `test_layout.py` cover geometry, height, approach and lattice constraints.
+- Field-specific suites stay with the corresponding studio, historical and field tools.
+
+## Invariants
+- Compare age-only, native and probe at both visits with direct bases and aliases. Reject mixed XML, malformed rows, inherited dates, broken aliases, pairs, edges and non-strategic objects; never assign an unknown pool member. Check unsigned ASCII, signed 32-bit bounds and 200-character labels independently of bucket exhaustion.
+- Only local runs inspect private samples. A recipe pass or unmodified byte round-trip does not establish movement.
+- Use synthetic fixtures or authenticated private samples. Reject aliases and missing evidence before interpreting masks.
+- Confirm malformed controls fail before applying them. Never launch the editor, game or desktop from a unit test.
+
+## Side effects
+- Temporary fixtures, fake prefixes and subprocesses only. No user state, real saves or service changes.
+- Keep all private outputs outside the tracked source. No gameplay or verification credit.

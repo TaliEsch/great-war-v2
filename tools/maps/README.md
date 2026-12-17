@@ -1,0 +1,32 @@
+# Map tools · offline and isolated editor
+
+## Interface
+- Import `tools.maps` modules from the checkout root. Example: `mapio.recipe('bourlon/height')` returns a validated Job, not a launch. `mapio.py` reads `maps/editor.json`, pins steps and handoffs, prepares overlays and checks reopened evidence. `mapio.directory(path)` yields a directory fd without following links.
+- `mapio.position` sets a marker or child and its +75 parent at supplied elevations. `inventory` validates explicit play bounds or full field. `territory_payload` validates region declarations and dimensions before allowing access to the raster.
+- `isolate.main(tag, name, version=None)` is internal to `tools/maps/studio/launch`; the wrapper owns the editor slot. `held(pid)` checks both slots independently for an exclusive flock. `drive.validate(text, mode)` checks editor commands. Only the isolated driver executes them.
+- `screen.py` measures masks and alignment; `python3 -B -m tools.maps.screen --root DIR baseline/view candidate/view` compares the second view with the first.
+- `variant.forecast(xml, visit, multiplier=None)` reads private XML by directory (`str` or `Path`); [CLI](../../docs/tests/selector.md) returns candidates, never proof.
+- `mapio.evidence(work, tag, step=None)` defaults to height; pass a registered local step for a layer run.
+- `screen.stepped(before, after, stands, colors)` returns solid and full masks from exact half-open strip unions, one calibrated RGB per stand.
+  `screen.strips(stands, inset=0)` names paired viewport actions; positive inset targets one interior Brush point per stand.
+  Probe two sits below the overlap; author drags split button release into a bounded command.
+- `mapgate.py` checks offline fields. `editor.py` reads SOB, not the launcher. `studio/` holds editor CLI adapters.
+- `fields/`, `woodland/`, `bourlon2/` and `historical/` consume field inputs for rehearsal, validation or export.
+- `quentin/` and `cambrai/` generate terrain. [Thionville](thionville/README.md) owns the two proposed windows.
+- [Format reader](mapformat/README.md) handles stock-preserving edits, not installation.
+- Keep map data and registered recipes in [maps](../../maps/README.md); see [tests](tests/README.md).
+
+## Invariants
+- One cutoff: refuse or stop at Tctl ≥92°C. Require a valid positive reading. No separate cooldown threshold. Host admission, namespace watchdog, sparse evidence and legacy smoke guard share `tools.twwf.thermal`.
+- Fail closed on lost sensors. An editor abort exits the driver; the namespace reaps its children.
+- Require a private physical work directory, slot and prefix lock, reviewed binaries, and read-only Data. A field recipe is data, not an arbitrary script path. Keep handoffs immutable and use fresh run tags.
+- Only `author` can edit a sparse duplicate. `layer` names an earlier save with two digest pins; reopen on a fresh copy read-only via both mount paths. Retry gates are not proof.
+  Author and pinned reopen require the private run copy. Sparse `steps` reuse requires same field and digest, no alias chains.
+- Use only `tools/maps/studio/launch TAG FIELD/STEP` under heavy, one editor or game at a time. Never call the driver directly.
+- Do not write through worker work links. An offline edit or editor reopen is not a game test.
+
+## Side effects
+- Before editor launch, `isolate.inkling` can stop an active `llama.service` in user and system managers. It does not restart it.
+- The editor wrapper starts isolated processes and writes private working files, traces and images. Its namespace links NumPy's BLAS and LAPACK alternatives to read-only `/usr` libraries.
+- Only isolated jobs operate the editor. Offline inspection, prediction and validation do not change live files.
+- Keep exported native files and images private. No mod install or promotion.

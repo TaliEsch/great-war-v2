@@ -4,17 +4,13 @@
 - Run `tools/check` at the repository root under a [heavy claim](../../../ARCHITECTURE.md#check-environment); likewise for focused runs such as `python3 -B -m unittest tools.twwf.tests.test_thermal`. `registered(*cases)` checks discovery counts without changing order or filters.
 - `test_thermal.py` exercises admission, monitoring, sparse evidence and lost sensor readings.
 - `test_mutation.py` checks the nightly queue, pauses, cleanup and replay outcomes with fakes only; no real mutation campaign in CI.
-- `test_isolate.py` checks pinned recipes and SHARED digest pins, mounts, links, admission order and coordinator teardown.
-  It covers independent edits, changed-input refusal, author and pinned reopen evidence, shared control steps and drag timeout headroom.
-- `test_editor_imports.py` compares legacy script and module CLIs in fresh Python processes.
-- `test_masks.py` and `test_reopen.py` supply synthetic pixels; `test_sim.py` supplies alternate geometry. `test_thionville.py` checks the height bytes, shared landmarks, placement grades and two-way approaches. `test_economy.py` uses Hypothesis 6.151.9 for deterministic reserve costs, order limits, capture conservation and bounded RP; compare [P5](../../../docs/tests/preparation.md) separately.
+- See [map controls](../../maps/tests/README.md) for editor, field and selector coverage.
+- `test_sim.py` supplies alternate geometry. `test_economy.py` uses Hypothesis 6.151.9 for deterministic reserve costs, order limits, capture conservation and bounded RP; compare [P5](../../../docs/tests/preparation.md) separately.
 - `test_panel.py` covers exact glyphs, phase separation, filtered tactical rows and private TEST paths using only synthetic frames.
 - `FinishTest` checks the 11/40 clock and HQ pairs, the fixed ×11 surrender offer and its delayed-event checks, fixed TEST payload, choices, exclusion from normal builds and scratch rejection.
   `tools/lua/finish.lua` tests both sides and scales, phase order, command trench identity, ownership, HUD status and refusal. `test_state.lua` checks text fallbacks. Sealing checks cloned PG flags and both HUDs.
 - `test_game_data.py` supplies synthetic XML, pglua exports and manual headings; checks ID namespaces, unresolved references, lexical bindings, callbacks, aliases, dynamic keys and absent inputs.
-- `test_variant.py` uses temporary synthetic XML for `tools.selector` and `variant.forecast` (string or Path). Check monthly starts, conditioned pool output and CLI refusal on missing XML.
 - `test_package.py` and `test_game.py` exercise config spacing, archive selection, sealing and scratch install.
-- `test_masks.Stepped` rejects holes, touching or missing strips, stray marks, wrong colours and retry probes sampling a previous strip.
 - `test_runner_ready.py` checks resident vs transient launch identities, offline and thermal refusal. `test_game_session.py` exercises relative paths, import, flock, stale journals, failed snapshots, restart, bounded teardown and cleanup using fake commands only; no desktop or deployment.
   `test_runner_input.py` checks focus and input guards; `test_replay.py` checks optional notice, bounded routes, wrong date, difficulty, map and loadout selection, preview and screens, lost focus, guards and pins with generated pixels; `test_runner_fixture.py` round-trips a synthetic save against a sealed `finish_archive` ZIP. `test_runner_mod.py` checks swapped scalars, mismatched clock tags, ZIP staging, rollback and prior-mod restoration.
 
@@ -26,7 +22,6 @@
 - A recorded refusal is not a launch. Count samples at both admission checks and exercise the independent running watchdog.
 - Exercise 91,999 and 92,000 millidegrees explicitly, not values derived from the implementation.
 - Check lost and malformed inputs before child creation as well as during a run. No unconditional test skips.
-- Compare age-only, native and probe at both visits with direct bases and aliases. Reject mixed XML, malformed rows, inherited dates, broken aliases, pairs, edges and non-strategic objects; never assign an unknown pool member. Check unsigned ASCII, signed 32-bit bounds and 200-character labels independently of bucket exhaustion.
 - `FrontTest` checks the battle-age scalar, registrations, all missing/colliding inputs, Lua bindings, text width and both pinned fields.
   `tools/lua/front.lua` supplies independent count, raw ID and entry cases, including contradictory reports.
 - Receipt tests reject mismatched dialog mode, captions and manager label. Reject extra members, nested overrides, missing scripts and duplicate campaign settings.
