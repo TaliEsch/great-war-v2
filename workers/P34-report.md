@@ -1,0 +1,12 @@
+# P34 · [Thionville trench return](P34-contract.md) · 17 Dec 2026 UTC
+- E24 agreement `6972df2a395e` incl. P27 §§2–3, independent preflights, pause clear, build 17044257, [Ground](P34.md) `c285435427f0` ZIP and 34 hashes matched. Private originals, `actions`, `state.txt`, playback logs and `runner.log`.
+- Passive intros, photosensitivity notices not observed, no save warnings seen. Enabled Ground only, one restart → `loaded` General V2_TEST Ground alone Loaded, GROUND / VALE TO RIDGE.
+- Campaign playback handed back at transition. C1–`auto-briefing-end` fresh Allied Trainee May 1916, Will 580:580 Gold 6,000 Supply 2,000. `auto-front-2/3` German Thionville 4/4, French Verdun 3/4, no Units to Move.
+- First name click → `auto-front-end`–F3 green arrow, Verdun panel unchanged. Second → F4b Verdun » Thionville, Allied attacker 100/5/5/1/8 vs six corps, 1,500 available cost 100. Manual Engage → Mready named load.
+- D1–8 before orders `DF A R32 N0 Age17` `V2_THIONVILLE_ALLIED_1916`, `E none`, X ±12440 Y −14400…3200. A/B south X/Y north, both HQs, dark edge by Allied command. Landmarks and actual build limits unclear.
+- D53–56 `?cap/A 2420,-1180 @270 F2 001 0/2`: wide overflow, radius 80 Advanced not requested Basic, undamaged, garrisonable, two F2 companies. Variant, physical identification, builder and payment unknown.
+- D12–14 one French Infantry by own command 1,125→1,122 plus 375, no dig. Same readout D12→D19, Live2–6 L1→L5 29:58→29:50. 1× no orders, A/B blue X/Y red, blue bar longer, numeric live score unread.
+- Live7 Germans Request to Surrender → accepted 17:25:10 → Sweep4 Germans surrendered. Win2 X/Y and Central HQ captures, completed 00:00 clock 29:50 → automatic SWEEP.
+- Deb3–Back5 Great Victory 3,300:1,000 (500 + 800 each X/Y + 1,200 HQ vs base only). Set2 German Thionville 3/4 French Verdun 3/4, Will 599:579 Gold 6,300 Supply 2,200.
+- One End Turn 17:27:42 → Turn21 17:32:45 still animated German May turn. Stopped for exit. No June order or deployment; RIDGE, shift, continuity, transfer and use unobserved. Next: allow longer for the turn and return.
+- Quit2–5 Quit without saving → Exit to Desktop. Closed, peak 86.625°C, TEST removed, restoration confirmed (settings retained). Exit 0 at 17:34:58, no timeout. E24 to assess.
