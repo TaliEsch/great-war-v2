@@ -32,7 +32,8 @@ def image():
 
 def dry():
     """Require all three editor sessions and an independent reopen of the dry layer."""
-    for step in ("init", "create", "generate"):
+    mapio.readback(WORK, "thionville", "df-ground", "create", verify_images=True)
+    for step in ("init", "generate"):
         mapio.readback(WORK, "quentin", "df-" + step, step, verify_images=True)
     run = mapio.readback(WORK, "quentin", "df-reopen", "reopen", verify_images=True)
     check_sob(DRY)
