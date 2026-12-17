@@ -14,6 +14,7 @@ SLOT = struct.Struct("<HI")
 HEADER = struct.Struct("<15I10f")
 VERTEX = struct.Struct("<3f")
 POLY = struct.Struct("<I7HBBII")  # firstLink, vertices[3], neighbours[3], flags, count, area/type, two extra words
+KEY_LENGTH = 3
 FLAGS = 7
 TRIANGLE = 3
 AUX = dict(links=12, details=12, extra_vertices=12, triangles=4, bounds=16, connections=36)
@@ -152,7 +153,9 @@ class Navigation:
         """Return a new GPD for a single triangle-flag experiment, not a CPD rebake."""
         require(type(mesh_id) is int and mesh_id in self.meshes, "unknown mesh")
         mesh = self.meshes[mesh_id]
-        require(all(type(i) is int for i in key), "noninteger tile key")
+        require(
+            isinstance(key, tuple) and len(key) == KEY_LENGTH and all(type(i) is int for i in key), "invalid tile key"
+        )
         slots = list(mesh.slots)
         position = next((i for i, tile in enumerate(slots) if tile and tile.key == key), None)
         require(position is not None, "unknown tile")

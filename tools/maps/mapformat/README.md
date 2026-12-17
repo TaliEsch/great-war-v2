@@ -13,7 +13,7 @@ From the repository root, under a heavy claim, use `python3 -B -m tools.maps.map
 - `ranges PATH ...` probes body then directory CRC; `residuals PATH ...` compares alternatives (needs libxxhash.so.0).
 - `calibrate PATCH.cpd` uses [mapio](../mapio.py) to stage W20 and predict the pinned Bourlon paint, then compares W26 patchb byte-for-byte.
 - `cpd [PATH ...]` checks exact reconstruction and counts movement values; `paint FILE X0 Y0 X1 Y1 [--output DEST]`
-  sets zero to 4 on a half-open index rectangle. See [W20 → W26 calibration](../../../workers/W72-cpd-report.md).
+  sets [movement](../../../workers/W72-cpd-report.md) 0→4; `reserve` with the same arguments paints MapSpawnZone 0→2.
 - `gpd [PATH ...]` verifies navigation; `unflag FILE MESH X Y LAYER TRIANGLE [--output DEST]` sets flag 1 to 0.
 - `mesh-diff BEFORE AFTER` separates link churn from other tile changes. `zones SOB CPD` samples both grids at reinforcement magnets.
 - `sob [PATH ...]` decodes, serializes and checks all ten sample SOBs by default.
@@ -25,8 +25,8 @@ From the repository root, under a heavy claim, use `python3 -B -m tools.maps.map
 - `gpd.Navigation(data)` checks and rebuilds stored CH, metadata, slots, v7 triangle geometry and polygon fields.
   `clear(mesh_id,(x,y,layer),index)` preserves auxiliary blocks, including links. [Offline experiments](../../../workers/W72-report.md).
 - `cpd.Passability(data)` validates single-part CH, CRC32(stored then header[12:28]) and canonical zlib.
-  Read-only X-major primary and secondary records have 9 and 5 bytes per 40-unit cell. `paint()` returns new bytes;
-  only primary lane 1 changes. No GPD regeneration, world projection or inference about other movement values.
+  Read-only X-major primary and secondary records have 9 and 5 bytes per 40-unit cell. `paint` changes lane 1, `reserve` lane 2, primary only.
+  Half-open index bounds; no GPD regeneration. `cpd-diff BEFORE AFTER` reports changed lanes, counts and bounds.
 - `sob.Objects(path, bytes)` uses `tools.maps.editor.parse_sob` for semantic readback. `serialize()` rebuilds
   vector and Raw text while preserving unknown spans, whitespace, encoding and line endings. `move` and `clear` return new bytes.
 - `cells[row,column]` is a read-only little-endian uint64 view; use `slots` for bit indices. Skirmish SHARED has
