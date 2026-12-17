@@ -1,6 +1,6 @@
 # The Great War V2 · private preview 0.3
 
-**Private test build.** Install and play-test it only through `../real-game-run --mod` (see docs/DAILY.md). Nothing to publish or subscribe to.
+**Archived prototype, not a daily build or trial.** These are proposed assignments on stock terrain. They are not the two custom fields in the [daily](docs/DAILY.md). No launch authorized.
 
 ## What's in this build
 
@@ -11,35 +11,15 @@ One local mod, two optional **Skirmish** assignments. They use the game's own la
 
 HQs and points neutral at battle start don't count. The bonus uses its **own** game timer. It may advance while a contested point stops the normal battle countdown. Follow the bonus row, not wall time. Ending early can leave the assignment incomplete or unassessed. There is no reward or change to normal victory, supply or AI rules. A bonus is **not** a win.
 
-## Manual layout and activation (play-tests use `../real-game-run --mod` instead)
+## Identification only
 
-1. Establish an unmodified baseline (a stock skirmish), then close the game.
-2. Extract the private archive into an empty staging directory, **not** the game, Workshop or Mods folder. Check its SHA-256 against the build record. From the extracted directory, `sha256sum -c SHA256SUMS` verifies the guide, revision and eight mod files. Reject any missing, changed or extra files. In a source checkout `mod/` is the corresponding payload.
-3. With the test game closed, copy only `V2/` (or the contents of `mod/` into a new `V2/`) under the **test user's Windows Documents** folder. Keep spelling and case. The result should be:
+The archived `tools.package` preview has its own Skirmish card, version 0.3. It pairs Belleau Wood with **Cambrai**, not Bellicourt. A separate assignment row sits beside the point count and battle clock in the upper left; the centre clock is hidden. Read the bonus message, not the colour. Cambrai shares a marker location with stock maps.
 
-   ```text
-   Documents/Petroglyph/TheGreatWar/Mods/V2/
-       TheGreatWar_Mod.xml
-       TheGreatWar_Mod.jpg
-       Data/
-           XML/ModConfig.xml
-           XML/V2_Fields.xml
-           Text/V2.csv
-           luaversions/current/lua/MapScripts/
-               V2_Field.lua
-               V2_BELLEAU.lua
-               V2_CAMBRAI.lua
-   ```
+Never install, remove or edit game files manually. Only a dispatched play-test worker with an agreed contract and explicit release can run a sealed build through `../real-game-run --mod`. The guard stages and removes the mod and restores saves. There is no such release for this prototype. Do not select a substitute build.
 
-   No `V2/mod/`, `V2/V2/`, archive or guide inside the mod. Do not merge with an older copy. Duplicate name/version pairs can hide one another. Use one local copy and no other active mods.
-4. In the isolated test game's **Mod Manager**, look for **The Great War V2**, version 0.3. Enable only this mod and follow any reload prompt. Look for both `V2 |` entries under single-player Skirmish, not Campaign or Historical Battles. The ordinary fields should remain. Select by name, not flag position: Cambrai shares a marker location with stock maps. Check the assignment, standard control count (including HQ) and clock in the upper left. The normal centre clock is hidden. The group can flash with the battle clock; read the bonus text, not the colour. Stop at a missing entry, missing text, broken controls, wrong field or script error. Don't use multiplayer or load a save.
-
-## Known issues and rollback
+## Known limits
 
 * Discovery, field selection, HUD fit, timer behaviour at exact ties, actual starts, AI pressure and balance remain unverified in game. English only, including fallback columns. No saved-game, campaign, multiplayer or other-mod compatibility claim.
 * A stock end-of-battle script can reach 00:00 without sending a result when the tracked score difference is 41% after rounding down (for example, 241 vs 159). V2 preserves this behaviour. Whether the game closes the match another way is unknown. If the clock stops without a result, record both scores if visible and end the isolated test; don’t assume a win or a draw.
 * “Bonus unavailable” means the starting ownership or teams did not meet the rule. Cambrai requires at least two home and one opposing point. Do not treat this as a loss or continue the test as if the bonus were working.
-* For a failure, note the build revision, entry, seat, phase, text and time. Check only the isolated copy's `Log/Mod_Log_0.txt` and `Log/Mod_Log_Client0.txt` if present. Keep evidence private. No Bellicourt, Douaumont, Champagne changes or editor outputs belong in this package.
-* Disable The Great War V2 in the test Mod Manager, close the game and move **only the test `V2/` folder** out of Mods. If the manager cannot open, close the game first and remove that same disposable copy. Recheck the clean baseline and absence of both entries before reusing the test environment. Never override a save/mod mismatch.
-
-Layout references: [official mod structure](https://modding.playthegreatwar.com/mod-structure), [XML registration](https://modding.playthegreatwar.com/xml/modifying-existing-xml), [editor manual](https://hosting.zaonce.net/thegreatwar/modding/TGW-MAP_Editor.pdf) (“MyNewMap”). These document the intended route, not a verified installation.
+* Stop on a wrong card, script error, unexpected prompt or missing controls. Never override a save/mod mismatch. Report the revision, phase and observed problem privately. The operator must verify closure, removal and restoration before any further run.

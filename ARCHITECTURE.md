@@ -6,7 +6,7 @@
 
 | Boundary | Implemented | Does not imply |
 |---|---|---|
-| Integrated private daily 0.10 | Two pinned skirmishes and a named, two-turn request for Depot I. | No price, tier II or AI edits. No battle-age change, leaf witnesses or TEST. |
+| Retired private daily 0.11 | Two pinned skirmishes and a zero-capacity depot site. | No edits to stock prices or tiers, no battle-age change, leaf witnesses or TEST. |
 | Private TEST clocks, sealed at `5c52f37` | Two historical 0.9 witnesses, isolated May timer and state text, either ×40 or ×11. No skirmishes. | Not the daily. [×40 expiry and June B](docs/tests/E10.md); [×11 expiry and June A](docs/tests/E11.md). Neither demonstrates an advance. |
 | Private [enemy HQ](docs/tests/fast-return.md#opposing-command-trench) | `tools.finish --TEST hq` requests destruction of the opposing command trench only at May battle start. | [E13](docs/tests/E13.md): destruction unconfirmed, no automatic finish. Retired. |
 | Private [wallet](docs/tests/wallet.md) | `tools.finish --TEST wallet` samples two tactical balances on Belleau. | Not a purchase log or proof of equal forces. |
@@ -31,7 +31,11 @@ Existing private observer: `MapScripts/V2_Campaign.lua` → `V2/Core.lua` → `V
 
 ## Feature boundaries
 
-The [plan](PLAN.md) sets admission. The following describes **where work belongs**, not what the daily already does. Depot 1B is active. Deep Front’s date method is cut. The Better AI slot is reserved but paused. No new runtime or per-feature toolchain.
+The [plan](PLAN.md) sets admission. The following describes **where work belongs**, not what the daily already does. Depot 1B is cut. Restore the verified skirmish pair without campaign registrations for the next daily. Deep Front’s date method is cut. The Better AI slot is reserved but paused. No new runtime or per-feature toolchain.
+
+### Campaign battle variety · [Relief in place](workers/W86.md)
+
+One tactical VM for the first Allied attack on Thionville. Bind just the A leaf, gate the shared entry by region, role and fresh front, and keep the stock battlefield and campaign result. A thin entry forwards the stock lifecycle. Hooks convert the command trench and company observations to bounded facts. A fresh Store and the existing Core dispatch the pure relief rule. Only a dedicated optional objective row may change. No retained engine references in state, strategic adapter, opponent orders, TEST shortcuts or edits to the Day 4 pair. Verify both live branches before considering this player mechanic for inclusion.
 
 ### Deep Front
 
@@ -55,7 +59,7 @@ The retired [receipt experiment](docs/OBSERVER.md) only observed strategic repor
 
 ### Supply and research
 
-**[Depot 1B](workers/W85.md) · next daily.** Keep the two original skirmishes, 0.6 pair check and extracted-delta verification in `tools.daily` and `tools.twwf.package`. Replace the duration patch with a distinct zero-capacity site inheriting stock I. Add to **both** faction structure lists as well as the storage unlock. `UpgradesTo` points to ordinary I. Test rather than assume that the slot accepts level zero. The [1916 discount](docs/tests/preparation.md#why-the-1916-price-can-be-400) names existing tiers, not this new object. No free direct depot. No change to prebuilt I, timing, effects, scripts or AI. Only the initial offer and site are under test.
+**[Depot 1B](workers/W85.md) · 0.11 retired.** [E29](docs/tests/E29.md): neither empty slot offered the site. `tools.twwf.package` checked the zero-capacity site, both faction lists and storage unlock, and `UpgradesTo` stock I. [Source checks](workers/W85-report.md) are not proof of level zero acceptance or the [discount](docs/tests/preparation.md#why-the-1916-price-can-be-400). No change to prebuilt I, timing or effects.
 
 **[Depot 1A](docs/tests/E28.md) · 0.10 retired.** `package.depot_daily` added the derived I name and two-turn request. The observed 400 Gold payment and immediate 400 pipeline match P7. A name proves neither the duration field nor usable tactical Supply. Both scripts in the 0.10 pair match Day 2 after StyLua formatting; all other field bytes and text rows unchanged. No TEST or global age changes.
 
