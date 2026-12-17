@@ -99,7 +99,7 @@ local function host_fixture(source)
         confirm(env.Misc == misc and env.PGServer == server)
         if wallet then
             return function()
-                confirm(hidden == false and #rows == 3 and rows[3] == 'timer')
+                confirm(hidden == false and #rows == 3 and rows[3] == id .. ' - timer')
                 return rows[1]
             end
         end

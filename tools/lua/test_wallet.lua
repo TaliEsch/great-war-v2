@@ -32,6 +32,7 @@ local function install(env, phase)
 end
 local function sides(env, h, ai, fault)
     env.MapData = {
+        ShowInstanceNameTimer = true,
         CurrentModeStringCheck = fault == 'mode' and 'CAMPAIGN' or 'SKIRMISH',
         SideAInfo = { TeamRef = 1, PlayerRef = h, CPoints = { CPointsMax = 2, CPointsOwned = 2 } },
         SideBInfo = { TeamRef = fault == 'team' and 1 or 0, PlayerRef = ai },
