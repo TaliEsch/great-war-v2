@@ -115,6 +115,9 @@ check('?cap/?cap', unpack(many))
 confirm(steps == 258 and counts == 0)
 nearby = { strip }
 check('?cap/' .. basic, unpack(many))
+strip.facing = -360
+check('?cap/B02 2420,-1180 @-360 F1 001 0/1', unpack(many))
+strip.facing = 90
 check('?dup/' .. basic, strip, strip)
 nearby = { neighbour }
 check('?cap/none', unpack(many))
