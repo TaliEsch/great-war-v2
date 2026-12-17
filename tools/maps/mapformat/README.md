@@ -9,27 +9,27 @@
   Probes bound the first stored part (32 MiB inflation limit); these are not integrity validators.
 - `ranges PATH ...` probes body then directory CRC; `residuals PATH ...` compares alternatives (needs libxxhash.so.0).
 - `sob`, `cpd`, `gpd` or `terrain` with `[PATH ...]` verify exact reconstruction and inventory decoded fields.
-- `move FILE ID AXIS VALUE` edits one top-level coordinate. `clear FILE NAME COLUMN ROW` removes one declared region bit.
+- `move FILE ID AXIS VALUE` edits one top-level coordinate. `clear FILE NAME COLUMN ROW` removes one declared region bit. `Objects.bounds(pair)` replaces two horizontal bounds and verifies the reparse.
 - `paint FILE X0 Y0 X1 Y1` sets [movement](../../../workers/W72-cpd-report.md) 0→4; `reserve` paints MapSpawnZone 0→2.
   `calibrate PATCH.cpd` stages W20 and compares predicted paint to W26 patchb byte-for-byte.
-- `unflag FILE MESH X Y LAYER TRIANGLE` sets a navigation flag 1→0. `mesh-diff BEFORE AFTER` separates link churn.
+- `unflag FILE MESH X Y LAYER TRIANGLE` sets a navigation flag 1→0. `mesh-diff BEFORE AFTER` separates links; checks zero signs.
 - `occupancy CPD GPD [--before CPD GPD] [--reference CPD GPD]` counts centres on/in triangles per lane pair.
   `border VALE|RIDGE CPD GPD` checks the planned Thionville ring and samples lanes. Neither checks pathfinding.
 - `bump FILE PLANE X Y` adds one height unit. `tint FILE X Y R G B` changes RGB only. Edits accept `--output DEST`.
 - `texture FILE X Y INDEX` sets a zero-based material. `terrain` reports disagreements with both candidate surface grids.
 - `diff BEFORE AFTER` compares bytes without realignment; `cpd-diff` compares lanes, `terrain-diff` compares same-layout leaves.
-- `zones SOB CPD` samples magnet positions and region overlap. `registration SOB CPD TED` compares elevations,
-  cyclic ±1 offsets (dy rows, dx columns), central bands and ownership under the centred 40-unit cell projection.
+- `zones SOB CPD` checks magnets; `registration SOB CPD TED` compares heights, cyclic ±1 offsets (dy,dx), bands and regions.
+- `quartet SAMPLE MODE` checks [Skirmish CTRL](../../../workers/W72-report.md#skirmish-ctrl--carriage-only) in memory. `quartet.build(mode, parts)` takes stock `reopen.PINS` suffix→bytes, returns the same keys; `verify(mode, parts)` checks `pins(mode)` and signed zero.
 
 ## Invariants
 - `ted.Terrain(data)` validates five pairs of CH segments, two interleaved zlib streams, CRCs, trees and 13 raster leaves.
   Read-only `[y,x]` grids: `heights[36..39]` signed × 0.048828125, `bgra`, `material` (palette index).
   `textures(raster)` takes uint8 indices, rejecting surface changes and edits where either 824 raster disagrees.
   `colour(rgb)` takes uint8 in stored order, south first. Preserve alpha, scene records and unknowns. No derived updates.
-- `gpd.Navigation(data)` checks stored CH, metadata, slots, v7 triangles and polygons. `clear` preserves auxiliary blocks.
+- `gpd.Navigation(data)` checks stored CH, metadata, slots, v7 triangles and polygons. `clear` edits flags; `signed_zero` marks one +0 vertex.
 - `cpd.Passability(data)` validates single-part CH, CRC32(stored then header[12:28]) and canonical zlib.
   Read-only `[x,y]` primary/secondary records have 9/5 bytes. `paint` changes primary lane 1, `reserve` lane 2.
-  Bounds are zero-based, half-open. No GPD regeneration.
+  Bounds are zero-based, half-open. `lower_ulp` marks one secondary float32. No GPD regeneration.
 - `sob.Objects(path, bytes)` uses `tools.maps.editor.parse_sob`; `serialize()` rebuilds vectors and Raw text
   preserving unknown spans and formatting. Read-only uint64 `cells[row,column]` uses `slots` for bit indices.
   Stock bits do not prove build permission. Designed territories: [Thionville checks](../thionville/territory.py).

@@ -4,8 +4,7 @@
 - `tools.maps.thionville.plan.windows()` returns two fresh dictionaries: RIDGE, then VALE.
   Coordinates are world units, north +Y; `bounds` is `((xmin,ymin),(xmax,ymax))`.
 - `exits` holds the targets returned by `plan.survey(window)` in magnet order. Recompute
-  after editing anchors. `plan.span(point)` gives horizontal lattice tips; `plan.margin(box, point)`
-  gives signed edge clearance and `plan.gap(first, second)` separates point-set bounding boxes.
+  after editing anchors. `span`, `margin` and `gap` measure tips, clearance and bounding-box gaps.
 - `anchors` maps original direct start or spawned child names to `(x,y)`, never parent names.
   Keep marker facing (45.011°); the 90° horizontal command is a separate footprint hypothesis.
   Retain child transforms except placement; put spawner parents at child + (75,75).
@@ -34,7 +33,7 @@
   [Margins](../../../workers/W69-report.md) unverified. TEST age ×40 schedules B; A alone asks for surrender.
 
 ## Side effects
-- Reads the shared map registry on import. No desktop, editor, native assets or state changes.
-  `probe.controls(revision, stock_src)` builds private TEST XML, scripts and manager labels in memory only.
+- [Private editor procedure](../../../maps/thionville/README.md): `author` writes sources; `readback.assets()` returns 13 files in memory.
+  `probe.controls(revision, stock_src)` builds private TEST XML, scripts and manager labels in memory; `probe.replay` checks the sealed Lua.
 - [Pilot criteria](../../../docs/designs/deep-front.md): a scheduled move proves neither a native
   push nor persistence. Inspect actual work, condition, facing and ownership before construction.
