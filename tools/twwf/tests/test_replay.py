@@ -93,6 +93,23 @@ class Replay(unittest.TestCase):
             self.image.paste("gray", box)
         self.assertFalse(self.inputs())
 
+    def test_soldier(self):
+        self.assertEqual(self.replay("P99b", "soldier"), 0)
+        self.assertEqual(len(self.inputs()), 6)
+        self.assertEqual(self.inputs()[-2:], [call("game-click", "1121", "572"), call("game-click", "982", "669")])
+
+    def test_difficulty_check_before_start(self):
+        for route, box in [("campaign", (1005, 563, 1066, 584)), ("soldier", (1102, 535, 1120, 551))]:
+            name = self.env["ROUTES"][route][-1].reference
+            path = self.evidence / (name + ".png")
+            image = self.image.copy()
+            image.paste("white", box)
+            image.save(path)
+            self.env["DIGESTS"][name] = hashlib.sha256(path.read_bytes()).hexdigest()
+            self.commands.reset_mock()
+            self.assertEqual(self.replay("P99b", route), 1)
+            self.assertEqual(len(self.inputs()), len(self.env["ROUTES"][route]) - 1)
+
     def test_mid_route(self):
         def change(tool, *args):
             self.fake(tool, *args)

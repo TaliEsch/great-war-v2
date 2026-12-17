@@ -20,6 +20,9 @@ ARGC = 3
 HOST = Path(__file__).parent.resolve()
 EVIDENCE = HOST / "play-evidence"
 DIGESTS = {
+    "P14/Q01q": "8c09b31ef0acd67a489beda5f2b946ac420cc359e184b1b674684a8d6b8afe2b",
+    "P14/Q02e": "3bc13ebc16fc30803cbdf66a12ce756be98403e515fb53674759942c1127c092",
+    "P14/Q02f": "a147065b837bd029bb95aa5ad090ea4fd67a57cb2ba39fab6b9c0fa72d93b5f0",
     "P17/R01h": "94ee1276b8d39c9d1eb44023a6110e5eff1f6662c50a2385771c4ad3af85caf7",
     "P19/R01j": "9512d36bf1cb78d4af6143c3f626b152c02f53ca9cf8f8f1da153f8da5e314e1",
     "P19/R01k": "8ccdb6b3315299773e6f18881a922056b3a6fd20c14414992b91a0f1e4503a96",
@@ -42,7 +45,14 @@ DIGESTS = {
 MAP = (((320, 626, 480, 710), 10), ((310, 562, 910, 705), 10))
 # The map recentres after End Turn. Distinguish the month and any attack preview.
 JUNE = (*MAP, ((1180, 697, 1240, 713), 6), ((522, 337, 581, 421), 18))
-DIFFICULTY = (((954, 159, 1140, 366), 30), ((935, 480, 1125, 560), 6))
+# Check scenario, difficulty label and third star separately. The panel alone
+# matched Soldier and Trainee despite the different difficulty settings.
+DIFFICULTY = (
+    ((954, 159, 1140, 366), 30),
+    ((935, 480, 1125, 560), 6),
+    ((1005, 563, 1066, 584), 7),
+    ((1102, 535, 1120, 551), 10),
+)
 
 
 class Step(NamedTuple):
@@ -53,15 +63,25 @@ class Step(NamedTuple):
     regions: tuple = ()
 
 
+ALLIED = (
+    Step("P19/R01l", ("game-click", "125", "192"), 18, 8),
+    Step("P19/R02b", ("game-click", "380", "245"), 7, 8),
+    Step("P19/R02c", ("game-click", "1033", "515"), 7, 8, DIFFICULTY),
+)
+
 ROUTES = {
     "notice": (Step("P17/R01h", ("game-key", "space"), 1, 0, (((266, 108, 1014, 530), 1),)),),
     "manager": (Step("P19/R01j", ("game-click", "97", "40"), 18, 8),),
     "campaign": (
         Step("P19/R01k", ("game-click", "280", "589"), 7, 8),
-        Step("P19/R01l", ("game-click", "125", "192"), 18, 8),
-        Step("P19/R02b", ("game-click", "380", "245"), 7, 8),
-        Step("P19/R02c", ("game-click", "1033", "515"), 7, 8, DIFFICULTY),
+        *ALLIED,
         Step("P19/R02d", ("game-click", "1005", "668"), 7, 8, DIFFICULTY),
+    ),
+    "soldier": (
+        Step("P14/Q01q", ("game-click", "276", "593"), 7, 8),
+        *ALLIED,
+        Step("P14/Q02e", ("game-click", "1121", "572"), 7, 8, DIFFICULTY),
+        Step("P14/Q02f", ("game-click", "982", "669"), 7, 8, DIFFICULTY),
     ),
     "continue": (Step("P19/R03b", ("game-click", "1110", "683"), 6, 8),),
     "briefing": (
