@@ -42,6 +42,14 @@ class Offers(unittest.TestCase):
         for other in test.values():
             self.assertNotIn(b"X=2420", other)
 
+    def test_witness_blocks_claim_route(self):
+        # Shift Y inwards. Survey still clears the exits and flag, but the new
+        # witness would block the approach between Y and its flank magnet.
+        with patch.dict(plan.SITES, Y=(1460, -1180)), patch.object(plan, "WITNESS", (7220, -1180)):
+            layout.layout()
+            with self.assertRaisesRegex(ValueError, "blocked approach"):
+                layout.layout(advance=True)
+
     def test_refuse_broken_offers(self):
         for pad, reason in (
             (layout.PADS["A"], "overlapping work"),

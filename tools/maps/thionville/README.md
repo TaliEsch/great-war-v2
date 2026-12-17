@@ -19,7 +19,7 @@
   at the witness to VALE NORTH only (~270°, tips x=1460,3380). No proof of sale or survival.
 
 ## Invariants
-- Both visits are 24880 × 17600 in one 27320 × 33520 world. Translate all anchors and sectors
+- Both visits are 24880 × 17600 in one 27320 × 33520 world. On VALE → RIDGE, translate all anchors and sectors
   north 11200 (seven lattice periods), not the witness, surviving works or terrain.
 - Shared Y [−3200,3200) changes hands in full. Each end has 3200 Home + 3200 claims;
   the middle 4800 is neutral. No unowned reserve cutouts or implied no-build cells.
