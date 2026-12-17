@@ -116,7 +116,37 @@ confirm(steps == 258 and counts == 0)
 nearby = { strip }
 check('?cap/' .. basic, unpack(many))
 strip.facing = -360
-check('?cap/B02 2420,-1180 @-360 F1 001 0/1', unpack(many))
+local widest = '?cap/B02 2420,-1180 @-360 F1 001 0/1'
+check(widest, unpack(many))
+-- Replay the actual Work result through both objective rows at the length boundary.
+local function partial()
+    local rows = {}
+    env.Misc = {
+        ListBoxText_Set_Text = function(_, row, text)
+            rows[row] = text
+        end,
+    }
+    local current, first = 'designerTextListBoxrow2', 'designerTextListBoxrow3'
+    env.Phase01_ObjectiveObjects = { Bonus_02 = { Obj = current }, MainObjective = { Obj = first } }
+    env.require = function(key)
+        confirm(key == 'MapScripts.V2_TESTWork')
+        return read
+    end
+    env.SetObjectiveText = function() end
+    env.FillTrenchDataByInstance, env.GamePhaseStarted_Handler = env.SetObjectiveText, env.SetObjectiveText
+    env.Get_Is_Campaign = function()
+        return true
+    end
+    load('tools/lua/V2_TESTSurvey.lua', env)
+    env.FillTrenchDataByInstance()
+    map.CurrentModeStringCheck = 'CAMPAIGN'
+    env.GamePhaseStarted_Handler({ PhaseName = 'GAME_PHASE_TACTICAL_PRE_BATTLE' })
+    env.SetObjectiveText()
+    confirm(#widest == 36 and rows[first] == 'E ' .. widest and rows[current] == 'D0 ' .. widest)
+    env.GamePhaseStarted_Handler({ PhaseName = 'GAME_PHASE_TACTICAL_BATTLE' })
+    confirm(rows[current] == 'L0 ' .. widest)
+end
+partial()
 strip.facing = 90
 check('?dup/' .. basic, strip, strip)
 nearby = { neighbour }
