@@ -132,12 +132,22 @@ class Edge(unittest.TestCase):
 
     def test_recipe(self):
         pins = edge.PINS
-        for key, value in [("extra", 1), ("source", True), ("target", edge.SOURCE), ("target", 1.5),
-        ("windows", [42, "B"]), ("windows", ["A", "A"]), ("windows", ["A", "../B"]),
-        ("title", " "), ("description", None), ("subtitle", []), ("pins", {}),
-        ("pins", dict.fromkeys(pins, "g" * 64))]:
+        for key, value in [
+            ("extra", 1),
+            ("source", True),
+            ("target", edge.SOURCE),
+            ("target", 1.5),
+            ("windows", [42, "B"]),
+            ("windows", ["A", "A"]),
+            ("windows", ["A", "../B"]),
+            ("title", " "),
+            ("description", None),
+            ("subtitle", []),
+            ("pins", {}),
+            ("pins", dict.fromkeys(pins, "g" * 64)),
+        ]:
             with self.subTest(key=key), self.assertRaises(ValueError):
-                edge.recipe({**edge.GROUND, key:value})
+                edge.recipe({**edge.GROUND, key: value})
 
     def test_probe(self):
         files = edge.controls("HEAD", self.src)

@@ -28,9 +28,15 @@ def recipe(doc):
         label(doc[key])
     require(integer(doc["source"], 1) != integer(doc["target"], 1), "same region")
     visits = doc["windows"]
-    require(isinstance(visits, list) and all(re.fullmatch("[A-Z]+", label(w)) for w in visits)
-            and len(visits) == len(set(visits)) == len(package.FRONT_TAGS), "unsafe window")
-    expected = {f"{STEM}_{w}_{role}.{ext}" for w in visits for role in ("CTRL", "SHARED") for ext in ("sob", "cpd", "gpd")}
+    require(
+        isinstance(visits, list)
+        and all(re.fullmatch("[A-Z]+", label(w)) for w in visits)
+        and len(visits) == len(set(visits)) == len(package.FRONT_TAGS),
+        "unsafe window",
+    )
+    expected = {
+        f"{STEM}_{w}_{role}.{ext}" for w in visits for role in ("CTRL", "SHARED") for ext in ("sob", "cpd", "gpd")
+    }
     pins = doc["pins"]
     require(isinstance(pins, dict) and pins.keys() == expected | {STEM + ".ted"}, "layer names")
     require(all(re.fullmatch("[0-9a-f]{64}", label(pin)) for pin in pins.values()), "layer pin")
