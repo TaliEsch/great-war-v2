@@ -1,0 +1,1 @@
+[E23 independent review](../docs/tests/E23.md): P33 stopped before Loaded was verified. P33b loaded Four Layers and one company moved east from HQ towards A. The sealed edits were present; their individual effects and travel through the edited cell remain unproved. No promotion.
