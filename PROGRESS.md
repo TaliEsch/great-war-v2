@@ -1,6 +1,6 @@
 # V2 feature ledger · 17 December 2026 · day 3
 
-**Mechanics verified in-game: 1** ([ledger](features.json)). Latest: [P5 Supply order](docs/tests/preparation.md#p5--one-order-settled) at 2026-12-16T12:46:48Z. Growth due **2026-12-18T12:46:48Z**. Claude flags stalls to the owner.
+**Mechanics verified in-game: 1** ([ledger](features.json)). Latest: [P5 Supply order](docs/tests/preparation.md#p5--one-order-settled) at 2026-12-16T12:46:48Z. Growth due **2026-12-18T12:46:48Z**. Battle Variety test due **2026-12-19T23:30:09Z**. Claude flags stalls to the owner.
 
 **Verified milestones (separate, no growth credit):** [E10](docs/tests/E10.md) ×40 A→B with [E11](docs/tests/E11.md) ×11 A→A matched control; [E17](docs/tests/E17.md) German surrender → attacking Great Victory → Thionville 4→3; [E24](docs/tests/E24.md) loaded VALE bounds and saw two German companies in the May Advanced trench (narrow scan only); [E23](docs/tests/E23.md) Four Layers loaded and one company moved (no per-file effect inferred); [E25](docs/tests/E25.md) a paid trench returned empty on VALE after a hold and accepted a fresh garrison; [E27](docs/tests/E27.md) matched June after a push to the hold, ruling out this selector.
 
@@ -12,7 +12,7 @@
 
 ## Active slots
 
-1. **Campaign relief** after depot cut. Both depot methods tested within the original window (`40a6500`, 16 Dec 11:25:01). Keep ordinary depots.
+1. **Campaign relief** after depot cut, clock from W86 dispatch 23:30:09 UTC. Both depot methods tested within the original window (`40a6500`, 16 Dec 11:25:01). Keep ordinary depots.
 2. **Better AI · paused (owner, until Gemini study)**. [Wait for owner direction](OWNER-DECISIONS.md#17-dec--ai-pause). No replacement slot, AI runs, research, designs or access to the independent study.
 
 ## Latest results · 17 Dec UTC
@@ -40,20 +40,22 @@
 
 ## Daily and scope
 
+**Next · clean 0.6 pair.** [Day 4 candidate](docs/DAILY.md) selects only Belleau and Bellicourt from the pinned solo builds. Same manager version as Day 2, new archive. Compare the actual members before the Central-side runs. No launch or play claim yet.
+
 **0.11 `v2-day3.2`** · `0f25430a01ff`, staged from master with `python3 -B -m tools.daily --install`. [Sealed site build](HANDOFF.md#operational-pins) loaded alone after one restart. Only site XML, registration, labels and art changed from 0.10. Retired.
 
 **0.10 `v2-day3.1`** · `6cd774048a44`: private daily sealed and staged 22:06 UTC with `python3 -B -m tools.daily --install`. The Depot I name and timing request changed from P7; both skirmish scripts match Day 3. Loaded alone after one restart in P38. Retired. No TEST. [Archive pin](HANDOFF.md#operational-pins). Not for the trial.
 
 **Earlier 0.9 `v2-day3`** · `21097e9d14b0`: [staged offline](docs/archive/PROGRESS-archive.md#17-dec-0455-utc--day-3-offline-rehearsal-only), played once in [P16](docs/tests/E6.md), Belleau only. Initially disabled; enabled alone, restarted and Loaded. Normal exit, removal and restoration confirmed. The sealed ZIP's instructions predate this clarification; they do not authorize play.
 
-**2 standalone skirmish fields with limited proof** ([Day 2](docs/tests/day2-results.md)): Belleau Waist setup and Bellicourt field, not Y transit. One campaign purchase pilot. **0/8 full systems; 0 matched calibration comparisons.** No balance claim. The depot experiment excludes this daily from the trial.
+**2 standalone skirmish fields with limited proof** ([Day 2](docs/tests/day2-results.md)): Belleau Waist setup and Bellicourt field, not Y transit. One campaign purchase pilot. **0/8 full systems; 0 matched calibration comparisons.** No balance claim. The depot experiment excludes 0.10 and 0.11 from the trial.
 
-| Feature | Idea / priority | Built | In-game verified | In today's build |
+| Feature | Idea / priority | Built | In-game verified | In next candidate |
 |---|---|---|---|---|
 | Deep Front: sliding battlefield, trenches and ground | MUST | Two offset windows built; VALE returned after a hold, no shifted return | No | No |
 | Campaign battle variety: raids, holds, breakthroughs, sieges | MUST | [Offline hold](docs/tests/orders.md) on master; [Stage 8: parked](docs/egm/goldfish/orders/draft8_zoom_out.report.md); [HQ relief](workers/W86.md) next | No | No |
 | Home-front choices and delayed consequences | MUST | Partial: [1916 ballot → relief](docs/designs/crises.md), offline rule only; no delivery | No | No |
-| Multi-turn offensive preparation | MUST | Partial: [Verdun commitment](docs/designs/preparation.md) offline; one- and two-turn requests cut after P7 and P38 | No | Site only, 0.11 |
+| Multi-turn offensive preparation | MUST | Partial: [Verdun commitment](docs/designs/preparation.md) offline; duration cut after P7/P38, staging site cut after [P39](docs/tests/E29.md) | No | No |
 | Seasons and mud | SHOULD | No V2 change | No | No |
 | [Better AI and fair difficulty](docs/research/ai-opponent.md) | SHOULD · paused | Stock observations only; no matched arms or V2 change | No | No |
 | Rail logistics | SHOULD | No rail rules | No | No |
@@ -61,8 +63,8 @@
 | [Research labs and unlock economy](docs/designs/research.md) | XML-only labs and unlock payment cut | No implementation | No | No |
 | Frontline upkeep | [Cut: quote and settlement missing](docs/designs/upkeep.md); see [shared economy](docs/designs/campaign-v2.md#one-campaign-economy) | No | No | No |
 | Lessons and doctrine | COULD | No | No | No |
-| Belleau Waist | First play check | Skirmish; paint only, no forest effects | **Yes**, setup, movement and AI capture [A02–17](docs/tests/day2-results.md) | Yes, 0.11 |
-| Bellicourt | Second play check | Ordinary skirmish; M7 untested | **Yes**, [C05c–C10](docs/tests/day2-results.md#p1--1024-utc--field-pass-y-interrupted) movement and AI capture; Y transit unknown | Yes, 0.11 |
+| Belleau Waist | First play check | Skirmish; paint only, no forest effects | **Yes**, setup, movement and AI capture [A02–17](docs/tests/day2-results.md) | Candidate, 0.6 |
+| Bellicourt | Second play check | Ordinary skirmish; M7 untested | **Yes**, [C05c–C10](docs/tests/day2-results.md#p1--1024-utc--field-pass-y-interrupted) movement and AI capture; Y transit unknown | Candidate, 0.6 |
 | Bourlon | Third play check | Partial: sparse editor field, no working woods | No | No |
 | New maps in campaign | MUST | Private VALE loaded; no verified shift | No | No |
 | Foothold, line inspection and HUD | Skirmish controls | Two stock-map prototypes, Lua only | No | No |

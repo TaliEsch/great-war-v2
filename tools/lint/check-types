@@ -22,6 +22,7 @@ while IFS= read -r -d '' file; do
         mod/*/MapScripts/V2_Field.lua|mod/*/MapScripts/V2_BELLEAU.lua|mod/*/MapScripts/V2_CAMBRAI.lua) vm=field ;;
         mod/*/V2/Mechanics/*.lua) vm=pure ;;
         mod/*/V2/*.lua) vm=core ;;
+        mod/Data/luaversions/current/lua/MapScripts/V2_Handover.lua) vm=handover ;;
         mod/*/MapScripts/V2_Campaign.lua) vm=campaign ;;
         tools/lua/V2_TESTOffer.lua) vm=offer ;;
         tools/lua/V2_TESTCommand.lua) vm=command ;;
@@ -74,16 +75,16 @@ config = json.loads(Path('tools/lint/luarc.json').read_text())
 hosts = json.loads(Path('tools/lint/luarc-hosts.json').read_text())
 # Each library is checked as source in its own restricted VM. Never import
 # the campaign entry, host bindings or offline harness globals into pure rules.
-if root.name in ('campaign', 'pure', 'offline'):
+if root.name in ('campaign', 'handover', 'pure', 'offline'):
     config['workspace.library'] = [str(root.parent / 'core/mod')]
-if root.name == 'campaign':
+if root.name in ('campaign', 'handover'):
     config['workspace.library'].append(str(root.parent / 'pure/mod'))
 for library in config.get('workspace.library', []):
     if not Path(library).is_dir():
         sys.exit(f'LuaLS: missing required library {library}')
 if root.name != 'offline':
     config['runtime.builtin'] = dict.fromkeys(('os', 'io', 'debug', 'coroutine'), 'disable')
-    if root.name not in ('campaign', 'front', 'field', 'editor'):
+    if root.name not in ('campaign', 'handover', 'front', 'field', 'editor'):
         config['runtime.builtin']['package'] = 'disable'
 (root / 'config.json').write_text(json.dumps(config))
 with (root / 'bindings.lua').open('x') as declarations:
@@ -151,6 +152,17 @@ check core
 check pure
 check front map front objectives rows
 check field map field timer objectives rows points
+# Check the handover bindings even before the new entry is present.
+mkdir -p "$tmp/handover"
+cat > "$tmp/handover/occupants.lua" <<'LUA'
+local set = PGGame.Create_ObjectSet()
+PGGame.Get_Companies_Occupying_Trench(MapData.SideAInfo.CTrenchObjRef, set)
+for ref in PGGame.ObjectSet_Values(set) do
+    if ref then return PGGame.Get_Company_Health(ref) end
+end
+return nil
+LUA
+check handover map load front objectives rows timer handover
 check command map command
 check offer map offer
 check finish map load front finish

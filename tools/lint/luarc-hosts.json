@@ -121,5 +121,15 @@
         "CROSSING_TEMPLATES": "string?",
         "FIELD_STEM": "string?",
         "FIELD_COORDS": "string?"
+    },
+    "handover": {
+        "Is_Timer_Active": "fun(timer: userdata): boolean",
+        "Get_Is_Campaign": "fun(): boolean",
+        "Get_Is_Human_Attacker": "fun(): boolean",
+        "Is_Player_Human": "fun(player: userdata): boolean",
+        "Create_Timer": "fun(): userdata?",
+        "Start_Timer": "fun(timer: userdata, repeating: boolean, seconds: number, callback: fun(data?: table, handle?: userdata))",
+        "Stop_Timer": "fun(timer: userdata)",
+        "PGGame": "{Create_ObjectSet: (fun(): userdata), ObjectSet_Values: (fun(set: userdata): (fun(): userdata?)), Get_Object_By_Name: (fun(name: string): userdata?), Get_Object_By_ID: (fun(id: integer): userdata?), Is_Object_Valid: (fun(ref: userdata): boolean), Get_Object_ID: (fun(ref: userdata): integer?), Get_Object_Name: (fun(ref: userdata): string?), Get_Capture_Point_Owning_Team: (fun(ref: userdata): integer?), Get_Object_Owner_Player: (fun(ref: userdata): userdata?), Get_Company_Health: (fun(ref: userdata): number?), Is_Object_In_State: (fun(ref: userdata, state: string): boolean?), Get_Trench_Occupation: (fun(ref: userdata, player: userdata): integer?), Get_Trench_Occupied_By_Company: (fun(ref: userdata): userdata?), Get_Companies_Occupying_Trench: (fun(ref: userdata, set: userdata): nil)}"
     }
 }
