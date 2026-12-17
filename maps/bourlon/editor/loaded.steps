@@ -10,6 +10,8 @@ key Return
 wait 16
 expect terrain V2_BOURLON_01.ted - <no server object file>
 click 745 62
-wait 68
+wait 25
+snap loading
+wait 24
 snap palette
 end
