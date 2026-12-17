@@ -1,9 +1,14 @@
-# P30 · [Thionville ground survey](P30-contract.md) · 17 Dec 2026 UTC
-- Can a second attack reveal new ground while keeping a trench from the first battle?
-- P30/E20 agreed `ef6e7da04d96` including P27 §§2–3 and viewed both preflight files. Build 17044257 attested, pause clear, [Ground](P30.md) `aeda3f6f0918` ZIP and all 33 manifest hashes matched.
-- Private `actions`, `state.txt`, `replay.log`, `runner.log` and original frames. A2–6 and both notice replay views: identical photosensitivity warning despite Space at 14:25:26 and one click at 14:26:15.
-- A7 14:26:31: OS Not Responding dialog on first client. Stopped input and notified lead. No save warning seen, Loaded unknown, no activation or restart attempted. Neither deployment reached.
-- Guarded abort requested 14:26:57. Closure by guard drain, no separate client exit marker. TEST removed, restoration confirmed (settings retained); runner exit 75 at 14:28:04, not timeout.
-- P30b separately released after fresh preflights on the same build and ZIP. Passive startup, no playback. A3–8: identical photosensitivity screen 14:30:00–14:31:39, including after one Space 103 seconds into startup (14:31:20).
-- No OS dialog or save warning observed on P30b. Stopped on unchanged notice and notified lead. No manager, activation or restart. Loaded unknown. Private `actions`, `state.txt`, `runner.log` and original frames.
-- P30b abort requested 14:32:10, closure by guard drain without client exit marker. TEST removed, restoration confirmed (settings retained). Exit 75 at 14:33:17, not timeout.
+# P30 · [Thionville](P30-contract.md) · Can a trench survive a shift north? · 17 Dec 2026 UTC
+- Three separate releases and preflights. P30/E20 agreed `ef6e7da04d96` incl. P27 §§2–3. Build 17044257, pause clear, [Ground](P30.md) `aeda3f6f0918` ZIP and 33 hashes matched. Private frames, `actions`, `state.txt`, `runner.log`, playback logs where used.
+- P30 A2–7 photosensitivity notice persisted through playback Space and click → OS Not Responding 14:26:31. P30b A3–8 identical notice 14:30:00–14:31:39 despite delayed Space, no playback or OS dialog. Neither reached activation or restart; Loaded unknown.
+- Both stopped, lead requested guarded aborts 14:26:57 / 14:32:10. Closure by guard drain without client exit markers. TEST removed, restoration confirmed (settings retained), exit 75 at 14:28:04 / 14:33:17, neither timed out.
+- P30c quiet startup without intro input. A2 notice cleared unaided. A8–10 enabled only Ground, one restart. Second notice not captured. B5 General Ground alone Loaded, GROUND / VALE TO RIDGE. No save warnings seen across runs.
+- Campaign playback handed back at transition. C1–12 fresh Allied Trainee May 1916, Will 580:580 Gold 6,000 Supply 2,000. `auto-front-2/3` German Thionville 4/4, French Verdun 3/4, no Units to Move.
+- One right click → F1 pending Verdun » Thionville, Allied attacker 100/5/5/1/8 vs six corps, 1,500 available cost 100. Manual Engage → F2 named load.
+- D2–12 untouched `DF A R32 N0 Age17` `V2_THIONVILLE_ALLIED_1916`. A/B south X/Y north, both HQs, dark edge by Allied HQ. Limits and landmarks unclear. `E none`, `D18 ?` through `D56 ?`; no reliable trench identification.
+- D14–17 one French Infantry by friendly command, 1,125→1,122 plus 375, `D77 ?`. No dig. L32–35 1× no orders, blue bar longer, numeric live score unread. `L4 ?` 29:52 → `L5 ?` 29:50. L49 A/B blue X/Y red, GERMANS REQUEST TO SURRENDER.
+- Accepted 14:53:21 → S8 Germans surrendered. T2 X/Y and Central HQ blue with capture notices, 00:00 completed but clock 29:50, minimap X/Y red and German four stars. Automatic T16 SWEEP.
+- R2 Great Victory 3,300:1,000 (500 + 800 each X/Y + 1,200 HQ vs base only). R6 Will +14/−6. M1–3 German Thionville 3/4, French Verdun 3/4, Will 594:574 Gold 6,300 Supply 2,125.
+- One End Turn, no other battle. J1–4 June Will 589:574 Gold 7,800 Supply 2,125, owners and levels unchanged, no Units to Move. J5–6 one right click still showed Verdun. Stopped for exit per lead, no retry.
+- E20 to assess all three runs. No June deployment or second Begin. RIDGE, actual shift, trench condition, payment and continuity unknown.
+- P30c X1–4 Quit without saving → Exit to Desktop. Client exited 15:01:07, **then** Tctl 92°C and readiness lost. TEST removed, restoration confirmed (settings retained); exit 75 at 15:02:15, not timeout (`runner.log:1447–1454`).
