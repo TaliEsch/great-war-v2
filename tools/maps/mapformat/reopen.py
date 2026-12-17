@@ -21,6 +21,23 @@ PINS = {
 }
 
 
+def member(path, pin):
+    """Read a single independent sample member with the exact pinned identity."""
+    require(path.is_absolute(), "unsafe sample root")
+    require(path.parent.resolve(strict=True) == path.parent, "linked sample directory")
+    info = path.lstat()
+    require(
+        path.resolve(strict=True) == path
+        and stat.S_ISREG(info.st_mode)
+        and info.st_uid == os.getuid()
+        and info.st_nlink == 1,
+        "unsafe sample",
+    )
+    data = path.read_bytes()
+    require(identity(data)["sha256"] == pin, "not the stock sample: sample drift")
+    return data
+
+
 def marker(sample, version=None):
     """Rename a sample quartet; edit just the marker or all four pinned parts."""
     require(sample == isolate.DATA.parent, "not the private sample root")
@@ -30,17 +47,7 @@ def marker(sample, version=None):
     for suffix, pin in PINS.items():
         sub = {".ted": "", ".sob": "ServerObjects"}.get(Path(STEM + suffix).suffix, "Passability")
         path = folder / sub / (STEM + suffix)
-        require(path.parent.resolve(strict=True) == path.parent, "linked sample directory")
-        info = path.lstat()
-        require(
-            path.resolve(strict=True) == path
-            and stat.S_ISREG(info.st_mode)
-            and info.st_uid == os.getuid()
-            and info.st_nlink == 1,
-            "unsafe sample",
-        )
-        data = path.read_bytes()
-        require(identity(data)["sha256"] == pin, "not the stock sample")
+        data = member(path, pin)
         if version is None and suffix.endswith(".sob"):
             data = import_module("tools.maps.mapformat.sob").Objects(path, data).move(3, "x", -8591.274414)
             require(identity(data)["sha256"] == MOVE, "unexpected edit")

@@ -4,8 +4,7 @@
 - Lead only: `python3 -EsB -m tools.maps.mapformat.prepare SOURCE` provisions fresh scratch.
   `python3 -B -m tools.maps.mapformat.reopen SAMPLE [--variant combined] [--verify TAG]` stages or verifies the isolated overlay.
 - [Trials and tests](../../../workers/W72-report.md): under a heavy claim use `python3 -B -m tools.maps.mapformat` with:
-- `inventory [--layout] [PATH ...]` emits identities and layout probes (JSON lines). Defaults: `work/game/{SampleMods,TerrainEditorData/ModSampleFiles}`. `trace [PATH ...]` probes CRC32 and up to eight chunk boundaries.
-  Probes bound the first stored part (32 MiB inflation limit); these are not integrity validators.
+- `inventory [--layout] [PATH ...]` emits identities and layout probes (JSON lines). Defaults: `work/game/{SampleMods,TerrainEditorData/ModSampleFiles}`. `trace [PATH ...]` probes CRC32 and up to eight chunk boundaries. Probes bound the first stored part (32 MiB inflation limit); these are not integrity validators.
 - `ranges PATH ...` probes body then directory CRC; `residuals PATH ...` compares alternatives (needs libxxhash.so.0).
 - `sob`, `cpd`, `gpd` or `terrain` with `[PATH ...]` verify exact reconstruction and inventory decoded fields.
 - `move FILE ID AXIS VALUE` edits one top-level coordinate. `clear FILE NAME COLUMN ROW` removes one declared region bit. `Objects.bounds(pair)` replaces two horizontal bounds and verifies the reparse.

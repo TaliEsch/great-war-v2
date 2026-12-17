@@ -1,7 +1,5 @@
 """Rehearse a terminal map edit in the private Skirmish sample, never a daily."""
 
-import os
-import stat
 from xml.etree import ElementTree as ET
 
 from tools.maps import mapio
@@ -27,14 +25,7 @@ STOCK = {
 
 def source(folder, pins):
     """Read only a closed list of local, independently authenticated sample members."""
-    files = {}
-    for name, pin in pins.items():
-        path = folder / name
-        require(folder.is_absolute() and path.resolve(strict=True) == path and path.stat().st_uid == os.getuid() and stat.S_ISREG(path.lstat().st_mode) and path.stat().st_nlink == 1, 'unsafe sample member')
-        data = path.read_bytes()
-        require(package.digest(data) == pin, 'sample drift: ' + name)
-        files[name] = data
-    return files
+    return {name: reopen.member(folder / name, pin) for name, pin in pins.items()}
 
 
 def labels(xml):
