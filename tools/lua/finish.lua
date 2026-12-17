@@ -1,6 +1,13 @@
 -- Replay one private completion request; never run the game or infer a result.
 local host_fixture, confirm = dofile('tools/lua/harness.lua')
 local dir, source, selected, tier = arg[1], arg[2], arg[3], tonumber(arg[4])
+local function ground_id(variant)
+    if not arg[5] then
+        return nil
+    end
+    confirm(arg[5] == 'ground' and selected == 'offer' and tier == 11)
+    return 'V2_THIONVILLE_ALLIED_' .. (variant == 'B' and '1918' or '1916')
+end
 local load, _, restricted, host, field = host_fixture(source)
 local function environment(variant, swap)
     host.PG = { IsLoad = variant == 'load' }
@@ -158,8 +165,9 @@ local function trial(winner, scale, variant, swap)
         phases = phases + 1
         return phases, nil, 15
     end
+    local id = ground_id(variant)
     if dir then
-        local verify = field(dir, env, variant == 'B' and 'B' or 'A', phase_handler)
+        local verify = field(dir, env, variant == 'B' and 'B' or 'A', phase_handler, id)
         verify()
     else
         env.GamePhaseStarted_Handler = phase_handler
@@ -184,7 +192,10 @@ local function trial(winner, scale, variant, swap)
         return p == 'A' or variant == 'two humans'
     end
     env.Get_Instance_Name = function()
-        return variant == 'leaf' and 'FAR_MAP_I_NORMAL_SIDE_A' or 'FAR_20x25_MAP_02_000_ALLIED_1916'
+        if variant == 'old leaf' then
+            return 'FAR_20x25_MAP_02_000_ALLIED_1916'
+        end
+        return variant == 'leaf' and 'FAR_MAP_I_NORMAL_SIDE_A' or id or 'FAR_20x25_MAP_02_000_ALLIED_1916'
     end
     env.PGServer = {
         Get_Current_Defender_Strategic_Region = function()
@@ -295,9 +306,19 @@ local function trial(winner, scale, variant, swap)
     end
     conclude()
 end
-if dir then
+local function replay_kit()
+    if arg[5] then
+        for _, entry in ipairs({ 'A', 'B' }) do
+            local verify = field(dir, environment(entry), entry, function() end, ground_id(entry))
+            verify(true)
+        end
+        trial(selected, tier, 'old leaf')
+    end
     trial(selected, tier)
     trial(selected, tier, 'B')
+end
+if dir then
+    replay_kit()
 else
     for _, winner in ipairs({ 'attacker', 'defender' }) do
         for scale = 1, 2 do
