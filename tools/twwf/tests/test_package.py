@@ -682,6 +682,50 @@ class ArchiveTest(ScratchArchive):
         self.assertFalse(list(out.iterdir()))
 
 
+class ReliefTest(unittest.TestCase):
+    def setUp(self):
+        self.files = package.relief_files("HEAD", b"tile")
+
+    def test_single_tactical_leaf(self):
+        package.verify_relief(self.files, "HEAD")
+        paths = [name for name in self.files if name.endswith(".lua")]
+        self.assertEqual(len(paths), 9)
+        self.assertEqual(len(self.files), 13)
+        self.assertNotIn(CSV, self.files)
+        for key in self.files:
+            with self.subTest(missing=key), self.assertRaises(ValueError):
+                package.verify_relief({k:v for k,v in self.files.items() if k!=key}, "HEAD")
+        for key in paths:
+            self.reject(key, self.files[key] + b"\n-- different source\n")
+
+    def reject(self, key, data):
+        with self.subTest(key=key), self.assertRaises(ValueError):
+            package.verify_relief(self.files | {key:data}, "HEAD")
+
+    def test_no_other_bindings(self):
+        for key in (package.FRONT_AGE, package.FRONT_LEAVES, FIELDS, "Data/XML/V2_Depot.xml"):
+            self.reject(key, b"<extra/>")
+        for key, old, new in (
+            (package.CONFIG, b"</Entry>", b"</Entry><Entry>V2_FrontLeaves.xml</Entry>"),
+            (package.RELIEF_XML, b"_1916", b"_1918"),
+            (package.RELIEF_XML, b"V2_Handover.lua", b"V2_FrontA.lua"),
+            (package.RELIEF_XML, b"</Instance>", b"<MapFileName>other.ted</MapFileName></Instance>"),
+            (META, b"GENERAL", b"SKIRMISH"),
+            (META, b"0</VersionHigh>", b"1</VersionHigh>"),
+            (META, b"12</VersionLow>", b"11</VersionLow>"),
+        ):
+            self.assertIn(old,self.files[key])
+            self.reject(key, self.files[key].replace(old,new))
+
+    def test_replay_uses_extracted_tree(self):
+        with tempfile.TemporaryDirectory() as tmp, patch.object(package,"front_stock") as stock, patch.object(daily, "subprocess") as run:
+            folder=Path(tmp)/"V2"
+            stage(folder,self.files)
+            daily.validate_relief(folder,"HEAD")
+            stock.assert_called_once_with(package.WORK / "game/ModTools/src")
+            self.assertEqual(run.run.call_args.args[0][2], str(folder/package.LUA)+"/")
+
+
 class ObserverTest(unittest.TestCase):
     def test_observer_config_formatting(self):
         flags = b"return { enabled = true,\n effects = false,\n receipt = false, }"

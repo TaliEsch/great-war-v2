@@ -4,6 +4,9 @@
 - `ModConfig.xml` here selects `V2_Fields.xml` for the original field prototype only.
 - `tools.twwf.package.memory_observer` generates its own registration for `V2_Memory.xml`
   and `V2_Campaigns.xml`. Both private modes inherit the Allied 1916 campaign.
+- The alternative `--relief` package generates `V2_Handover.xml` and its own ModConfig.
+  Bind `MapScripts/V2_Handover.lua` on the Allied 1916 branch of `FAR_20x25_MAP_02_000_ALLIED` only.
+  Never register the full `V2_FrontLeaves.xml`, any GameConstants or a strategic entry with it.
 - `package.rebuild_fragment(rev)` reads the three separate cost inputs for offline review:
   `V2_RebuildState.xml`, `V2_Approaches.xml` and `V2_RebuildTooltip.xml`.
 - [Design and source audit](../../../docs/designs/front_memory.md). Never install the source tree.

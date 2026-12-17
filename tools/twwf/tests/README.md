@@ -26,6 +26,7 @@
 - `DepotStockTest` mutates synthetic tier, price, build, discount and research inputs. `ReferenceTest` resolves variants, modifications, upgrades, build lists, faction unlocks and generated text.
 - `FrontTest` checks the battle-age scalar, registrations, all missing/colliding inputs, Lua bindings, text width and both pinned fields.
   `tools/lua/front.lua` supplies independent count, raw ID and entry cases, including contradictory reports.
+- `ReliefTest` rejects missing or altered scripts, additional registrations and routing to a different tactical map. Check archive replay paths without launching.
 - Receipt tests reject mismatched dialog mode, captions and manager label. Reject extra members, nested overrides, missing scripts and duplicate campaign settings.
 - Test the forbidden Lua tokens inside an allowed member separately from the file list.
 - Both observer modes reject injected supply-order and regional XML. `RebuildTest` follows the offline region → state → avatar generator → basic price and tooltip links, not engine behaviour.

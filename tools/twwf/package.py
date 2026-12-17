@@ -652,13 +652,16 @@ def safe_names(files):
 
 
 MEMORY_XML = {"Instances": "V2_Memory.xml", "GameConstants": "V2_Campaigns.xml"}
-MEMORY_MODULES = (
+CORE_MODULES = (
     "Config",
     "Log",
     "Util",
     "Hooks",
     "Store",
     "Core",
+)
+MEMORY_MODULES = (
+    *CORE_MODULES,
     "Mechanics/front_memory",
     "Mechanics/front_memoryData",
 )
@@ -727,6 +730,50 @@ def _observer_flags(config, *, enabled, receipt):
         require(len(re.findall(rb"\b" + field + rb"\b", config)) == 1)
         pattern = rb"\b" + field + rb"\s*=\s*([^,}\s]+)\s*[,}]"
         require(re.findall(pattern, config) == [b"true" if expected else b"false"])
+
+
+RELIEF_XML = "Data/XML/V2_Handover.xml"
+RELIEF_SCRIPTS = frozenset({
+    LUA + "MapScripts/V2_Handover.lua",
+    *(LUA + "V2/" + module + ".lua" for module in (*CORE_MODULES, "Mechanics/relief", "Mechanics/reliefData")),
+})
+RELIEF_DESCRIPTION = "PRIVATE TEST. Allies 1916: relieve the HQ garrison in the first attack on Thionville. New games only."
+
+
+def relief_files(rev, tile):
+    """Bind only the inherited 1916 Allied tactical leaf, never the age table."""
+    files = {k[4:]: v for k,v in snapshot(rev, {"mod/" + name for name in RELIEF_SCRIPTS | {META}}).items()}
+    meta = ET.fromstring(files[META])
+    for key,value in (("VersionLow", "12"), ("Description", RELIEF_DESCRIPTION), ("ModTypeText", GENERAL)):
+        meta.find("ModInfo/" + key).text = value
+    config = ET.Element("ModConfigs")
+    links = ET.SubElement(ET.SubElement(config, "ModConfig"), "AdditionalInstancesXMLFiles")
+    ET.SubElement(links, "Entry").text = Path(RELIEF_XML).name
+    instances = ET.Element("Instances")
+    leaf = ET.SubElement(instances, "Instance", Name=FRONT_FAMILY + "_1916", Modify="")
+    ET.SubElement(leaf, "LuaMapScriptName").text = r"lua\MapScripts\V2_Handover.lua"
+    return files | {META: xml_bytes(meta), CONFIG: xml_bytes(config), RELIEF_XML: xml_bytes(instances), "TheGreatWar_Mod.jpg":tile}
+
+
+def verify_relief(files, rev):
+    """Reject any additional campaign registration, script changes or TEST payload."""
+    player_only(files)
+    require(files.keys() == RELIEF_SCRIPTS | {META, CONFIG, RELIEF_XML, "TheGreatWar_Mod.jpg"})
+    expected = {
+        CONFIG: "<ModConfigs><ModConfig><AdditionalInstancesXMLFiles><Entry>V2_Handover.xml</Entry>"
+                "</AdditionalInstancesXMLFiles></ModConfig></ModConfigs>",
+        RELIEF_XML: '<Instances><Instance Name="FAR_20x25_MAP_02_000_ALLIED_1916" Modify="">'
+                    r'<LuaMapScriptName>lua\MapScripts\V2_Handover.lua</LuaMapScriptName></Instance></Instances>',
+        META: '<GreatWarMods><ModInfo><Name>The Great War V2</Name>'
+              f'<Description>{RELIEF_DESCRIPTION}</Description><Author>V2 project</Author>'
+              '<VersionHigh>0</VersionHigh><VersionLow>12</VersionLow>'
+              '<ModTypeText>TEXT_MOD_MANAGER_MOD_TYPE_GENERAL</ModTypeText></ModInfo></GreatWarMods>',
+    }
+    for key,xml in expected.items():
+        require(ET.canonicalize(files[key], strip_text=True) == ET.canonicalize(xml))
+    _observer_flags(files[LUA + "V2/Config.lua"], enabled=False, receipt=False)
+    blobs = snapshot(rev, {"mod/" + name for name in RELIEF_SCRIPTS})
+    require(all(files[name] == blobs["mod/" + name] for name in RELIEF_SCRIPTS))
 
 
 def memory_observer(rev, tile, *, receipt=False):
