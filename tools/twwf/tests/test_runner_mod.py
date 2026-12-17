@@ -258,6 +258,8 @@ os.fstat = foreign"""
             base | {meta: b"V2_Test"},
             base | {"V2/" + FRONT: b"force_\0TEAM_win"},
             base | {"V2/" + FRONT: b"Main_Timer_Count"},
+            base | {"V2/" + FRONT: b"AIEventTest"},
+            base | {"V2/" + FRONT: b"HARDCHOICE_AI_SURRENDER_AS_GERMANS_00"},
         ]:
             self.invoke("install", self.seal(bad), status=1)
         for kw in [dict(sums=False), dict(link=meta), dict(duplicate=True)]:

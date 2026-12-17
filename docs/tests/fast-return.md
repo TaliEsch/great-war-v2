@@ -65,7 +65,7 @@ Keep a private TEST state log keyed by frame stem. At each strategic checkpoint 
 
 ## One German surrender offer
 
-`python3 -B -m tools.finish --TEST offer` from clean master seals `V2_TEST offer 11` (General). No optional flags, fixture, timer shortening, HQ destruction, grade choice or direct result. The multiplier remains stock. [W67](../../workers/W67-report.md) found no supported DLL route to a chosen grade. This test skips the AI's decision to offer, **not** the human choice or native settlement. Not an AI sample.
+`python3 -B -m tools.finish --TEST offer` from clean master seals `V2_TEST offer 11` (General). No optional flags, fixture, timer shortening, HQ destruction, grade choice or direct result. The multiplier remains stock. [W67](../../workers/W67-report.md) found no supported DLL route to a chosen grade; [W68](../../workers/W68.md) has reopened that investigation in parallel. This test skips the AI's decision to offer, **not** the human choice or native settlement. Not an AI sample.
 
 Use the checked May route above, no End Turn. Only the eligible human attack on German Thionville at N0/17, fresh A entry, pre-battle then live, 30:00 and 3 of 6 each can schedule the request. At ten seconds recheck sides, phase objective identity, ownership totals and a running clock above 29:30. Ask stock `AIEventTest` once for the German surrender event. A missed guard, missing interface, invalid clock or failure gets no retry. No shortened battle as backup.
 
