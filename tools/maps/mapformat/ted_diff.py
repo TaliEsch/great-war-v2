@@ -17,8 +17,8 @@ def _delta(a, b):
     return dict(
         count=len(y),
         bounds=[int(x.min()), int(y.min()), int(x.max() + 1), int(y.max() + 1)],
-        old=np.unique(a[changed]).tolist()[:16],
-        new=np.unique(b[changed]).tolist()[:16],
+        old=np.unique(a[changed], axis=0)[:16].tolist(),
+        new=np.unique(b[changed], axis=0)[:16].tolist(),
     )
 
 
@@ -29,9 +29,9 @@ def compare_ted(before, after):
     require(first.shape == last.shape, "different TED dimensions")
     other = []
     directories = [
-        i for i, ((_, a_toc), (_, b_toc)) in enumerate(zip(first._groups, last._groups, strict=True)) if a_toc != b_toc
+        i for i, ((_, a_toc), (_, b_toc)) in enumerate(zip(first.groups, last.groups, strict=True)) if a_toc != b_toc
     ]
-    for i, ((p, _, old), (q, _, new)) in enumerate(zip(leaves(first._groups), leaves(last._groups), strict=True)):
+    for i, ((p, _, old), (q, _, new)) in enumerate(zip(leaves(first.groups), leaves(last.groups), strict=True)):
         require(p == q, "different TED tree layouts")
         if old != new and not (p[:2] == GRID and p[2:] in first.layers):
             other.append(dict(leaf=i, tags=p, before=identity(old), after=identity(new)))

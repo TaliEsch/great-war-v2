@@ -15,13 +15,15 @@ From the repository root under a heavy claim use `python3 -B -m tools.maps.mapfo
   `calibrate PATCH.cpd` stages W20 and compares predicted paint to W26 patchb byte-for-byte.
 - `unflag FILE MESH X Y LAYER TRIANGLE` sets a navigation flag 1→0. `mesh-diff BEFORE AFTER` separates link churn.
 - `bump FILE PLANE X Y` adds one height unit. `tint FILE X Y R G B` changes RGB only. Edits accept `--output DEST`.
+- `texture FILE X Y INDEX` sets a zero-based material. `terrain` reports disagreements with both candidate surface grids.
 - `diff BEFORE AFTER` compares bytes without realignment; `cpd-diff` compares lanes, `terrain-diff` compares same-layout leaves.
 - `zones SOB CPD` samples magnet positions and region overlap. `registration SOB CPD TED` compares elevations,
   cyclic ±1 offsets (dy rows, dx columns), central bands and ownership under the centred 40-unit cell projection.
 
 ## Invariants
 - `ted.Terrain(data)` validates five pairs of CH segments, two interleaved zlib streams, CRCs, trees and 13 raster leaves.
-  Read-only `[y,x]` grids: `heights[36..39]` signed × 0.048828125, `bgra`, `material` (candidate palette index).
+  Read-only `[y,x]` grids: `heights[36..39]` signed × 0.048828125, `bgra`, `material` (palette index).
+  `textures(raster)` takes uint8 indices, rejecting surface changes and edits where either 824 raster disagrees.
   `colour(rgb)` takes uint8 in stored order, south first. Preserve alpha, scene records and unknowns. No derived updates.
 - `gpd.Navigation(data)` checks stored CH, metadata, slots, v7 triangles and polygons. `clear` preserves auxiliary blocks.
 - `cpd.Passability(data)` validates single-part CH, CRC32(stored then header[12:28]) and canonical zlib.
