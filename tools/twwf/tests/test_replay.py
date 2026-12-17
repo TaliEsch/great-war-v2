@@ -121,7 +121,9 @@ class Replay(unittest.TestCase):
         self.assertEqual(main(["game-replay", "P99b", "notice"]), 3)
         with patch("subprocess.run") as run:
             self.call("game-front-check")
-            run.assert_called_once_with([self.host / "game-front-check"], check=True, timeout=35, stdin=subprocess.DEVNULL)
+            run.assert_called_once_with(
+                [self.host / "game-front-check"], check=True, timeout=35, stdin=subprocess.DEVNULL
+            )
 
     def test_refuse_redirect_or_late_missing_reference_before_first_action(self):
         for path in [self.host / "game.lock", self.host / ".game-run-active", self.evidence / "P10/L04b.png"]:
