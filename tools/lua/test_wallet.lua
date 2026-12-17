@@ -109,8 +109,8 @@ local function replay(fault)
     end
     local first, blank, last = env.SetObjectiveText()
     if not dir then
-        env.SetObjectiveText()
         env.Phase01_ObjectiveObjects.Bonus_01.Obj = 'designerTextListBoxrow1'
+        env.SetObjectiveText()
         confirm(first == 'stock' and blank == nil and last == 5)
     end
     if blocked[fault] then
