@@ -1,0 +1,12 @@
+# P25 · first ordinary campaign defence · 17 Dec 2026 UTC
+- P25/E15 agreed [contract](P25-contract.md) `a597866dd35f` and verified both preflight files. Build 17044257 per lead, [P14](P14.md) SHA-256, `v2-day2` revision and 33 member digests matched. One offline 30-minute allowance, no fixture.
+- Private `../play-evidence/P25/`: originals, `state.txt`, UTC `phase.log`, `runner.log`, `heavy.log`. D01b photosensitivity notice passed before playback; no notice observed on restart, no acknowledgement input. Partial desktop splashes discarded.
+- D01i–u enabled only The Great War V2 0.6 Skirmish Map, confirmed restart 11:24:44 → yellow Loaded. D02b–f fresh Allied Nations 1916 Soldier → May Strategic Frontline.
+- D03l–r May map, Will 580:580, Gold 6,000, Supply 2,000. New Research Grants → 2. Acknowledged The Road to Sedan: Break the Line and Raw Conversion. No purchases, research choice, movement or attack orders.
+- D04a–e End Turn once → Enemy Spy! Noyon → first manual defence, Rethel (Central, eight corps) → Châtillon-sur-Marne (French), two stars each. Allied cards 40/2/2, fatigue 0:0, 360+400 available, cost not legible as a number. Manual Engage Battle.
+- D06a–i May 1916, 25:00, existing trenches, 0/30. From southeast Allied HQ facing northwest: B left toward Y, A right toward X. D06j–n two French Infantry in trenches at each, B then A, 640 → 637 → 634 → 631 → 628 (+190), 4/30.
+- D06o–D07c Begin Battle → Continue 11:37:57. D07d–D09a 11:38:07–11:43:10, 1×, camera only. Red minimap marks to the east, then a German banner at HQ (D08f 23:07); first partial red HQ seen D08g.
+- D08g–u clock held at 23:04 as HQ capture progressed. D08p–s German banners west of A, then fire near its western holder. D08v Allied HQ Lost at 22:57. No reaction timing or intent inferred.
+- D08x–z A partly red at 22:42, two French banners at B. D09a Control Point A Lost 22:38, B still blue, two cards left. No retake or unsolicited offer observed.
+- After the sample D09b–g menu → Resume, 2/30, 818 supply. Tried bottom-centre flag; effect unknown. Only Surrender visible as an end option, no Cease Fire confirmation. D10a–e quit without saving or surrender, no result. Exit to Desktop confirmed 11:45:53.
+- Client exited 11:45:54. Runner closed, removed V2, guard confirmed restoration (settings retained); heavy exit 0 at 11:47:01. Next: E15 independent review of 115 frame pairs and logs.
