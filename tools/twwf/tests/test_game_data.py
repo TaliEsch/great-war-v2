@@ -56,6 +56,21 @@ return lib
 """)
         self.assertEqual(refs, 3)
 
+    def test_depot_needs_derived_target_and_registered_text(self):
+        source = (Path("mod") / package.DEPOT).read_text()
+        self.xml.write_text(source)
+        self.assertEqual(data.check_xml(self.mod, None), 1)
+        with self.assertRaisesRegex(ValueError, "missing Modify target"):
+            data.check_xml(self.mod, self.stock)
+        (self.stock / "xml/stock.xml").write_text(
+            '<ObjectTypeList><ObjectTypeClass Name="STRATEGIC_STRUCTURE_Supply_Depot_01"/></ObjectTypeList>'
+        )
+        self.assertEqual(data.check_xml(self.mod, self.stock), 1)
+        self.xml.write_text(source.replace("TEXT_V2_DEPOT_1", "TEXT_V2_DEPOT_2"))
+        for stock in (None, self.stock):
+            with self.assertRaisesRegex(ValueError, "unresolved text.*TEXT_V2_DEPOT_2"):
+                data.check_xml(self.mod, stock)
+
     def test_invalid_records(self):
         for body, error in [
             ('<ObjectTypeClass Name="Base"/>', "Base"),

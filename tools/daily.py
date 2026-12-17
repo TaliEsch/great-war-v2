@@ -1,4 +1,4 @@
-"""Build the Deep Front probe and two-field private daily from the repository root: python3 -B -m tools.daily."""
+"""Build the regional depot probe and two-field private daily from the repository root: python3 -B -m tools.daily."""
 
 import argparse
 import os
@@ -14,36 +14,34 @@ from tools.twwf import package as pkg
 GUIDE = "docs/DAILY.md"
 FIELDS = ("belleau", "bellicourt")
 DESCRIPTION = (
-    "PRIVATE TEST. Campaign: read the variant on two visits to Thionville. New games only. "
+    "PRIVATE TEST. Campaign: check the Depot I quote at Amiens before buying. New games only. "
     "Skirmish: Belleau (setup only) and Bellicourt."
 )
 
 
 def tile():
-    """Label the campaign return probe separately from the two skirmishes."""
+    """Label the regional depot probe separately from the two skirmishes."""
     image, draw, caption = pkg.manager_frame()
     gold = "#e9bc75"
-    caption(76, 268, 86, "Deep Front", face="Serif")
-    caption(80, 365, 40, "Campaign  /  Thionville return test", gold)
+    caption(76, 268, 86, "Supply depots", face="Serif")
+    caption(80, 365, 40, "Campaign  /  Amiens pipeline test", gold)
     draw.line((80, 455, 1120, 455), "#456365", 2)
     caption(80, 544, 52, "Belleau and Bellicourt", face="Serif")
     caption(80, 620, 37, "Skirmish  /  Belleau has no forest cover", gold)
-    caption(80, 716, 32, "NEW CAMPAIGNS ONLY     /     SINGLE PLAYER     /     0.9", gold)
+    caption(80, 716, 32, "NEW CAMPAIGNS ONLY     /     SINGLE PLAYER     /     0.10", gold)
     return pkg.manager_jpeg(image)
 
 
-def validate(folder, sources, rev):
+def validate(folder, pair, sources, rev):
     """Check the combined selector, then replay each field's actual extracted scripts."""
     files = pkg.readback(folder)
-    pkg.verify_front(files, *sources, rev)
+    pkg.verify_depot(files, pair, *sources, rev)
     game_root = pkg.WORK / "game"
-    src = game_root / "ModTools/src"
-    pkg.front_stock(src)
-    selector(folder, game_root, pair=True, front=True)
-    lua = Path(os.environ.get("TWWF_CHECK_ENV", pkg.WORK / "checks")) / "usr/bin/lua5.1"
-    subprocess.run(
-        [lua, "tools/lua/front.lua", str(folder / pkg.LUA) + "/", str(src / "lua") + "/"], cwd=pkg.ROOT, check=True
-    )
+    pkg.depot_stock(game_root / "ModTools/src")
+    with tempfile.TemporaryDirectory(dir=pkg.WORK, prefix="pair-replay-") as tmp:
+        root = Path(tmp) / "V2"
+        pkg.stage(root, pair)
+        selector(root, game_root, pair=True)
     # The harness requires a single registration and the matching solo manager art.
     shared = {pkg.CONFIG, pkg.CSV, pkg.FIELDS, pkg.META, "TheGreatWar_Mod.jpg"}
     for name, control, flags in zip(
@@ -63,10 +61,13 @@ def build(*, install=False):
     pkg.require(__debug__ and Path.cwd() == pkg.ROOT)
     rev = pkg.revision(GUIDE)
     sources = [pkg.original((rel, pin), stem=stem) for stem, rel, pin in (pkg.KITS[k] for k in FIELDS)]
-    files = pkg.front_daily(rev, *sources, tile(), DESCRIPTION)
+    pair = pkg.compose(*sources, tile(), DESCRIPTION, "6")
+    files = pkg.depot_daily(rev, pair)
     payload = pkg.manifest(files, rev, GUIDE)
     out = Path(tempfile.mkdtemp(prefix="daily-", dir=pkg.WORK))
-    pin = pkg.archive_check(payload, out, f"V2-daily-{rev[:12]}.zip", lambda folder: validate(folder, sources, rev))
+    pin = pkg.archive_check(
+        payload, out, f"V2-daily-{rev[:12]}.zip", lambda folder: validate(folder, pair, sources, rev)
+    )
     if install:
         prefix = game.install(pin)
         print("Private mod installed, prefix not initialized; no launch or activation:", prefix.relative_to(pkg.ROOT))
