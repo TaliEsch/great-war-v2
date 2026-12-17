@@ -119,7 +119,8 @@
     "portal": "V2_QC_PORTAL",
     "quentin": "V2_BELLICOURT_00",
     "bourlon": "V2_BOURLON_01",
-    "belleau": "V2_WAIST_00"
+    "belleau": "V2_WAIST_00",
+    "thionville": "V2_THIONVILLE"
   },
   "default": "quentin",
   "tint": "quentin/dress",
@@ -394,6 +395,22 @@
           "2702cbde605439f616c20555d8b497e4b58781559907e0f155703819e5e23005"
         ]
       }
+    },
+    "thionville/ridgecontrol": {
+      "mode": "field",
+      "sha256": "a06f05dda92c71dbda7a84381cd933eb3e16f36543b5f8fdbff8221b4939c0c3"
+    },
+    "thionville/ridgeground": {
+      "mode": "field",
+      "sha256": "aa9c6f917400e4b6ebf9e61940bbc5f1e7e4c41309c3faff064cdab6d3887de7"
+    },
+    "thionville/valecontrol": {
+      "mode": "field",
+      "sha256": "01dec9a4f5dc8d173e8adfed2aa43a55e5bf44757e43f5e7e5f53322a13e4840"
+    },
+    "thionville/valeground": {
+      "mode": "field",
+      "sha256": "280c04c2dc237aee7b24909960e672fc1ad287f0b6c16d48b250d741f7d964ee"
     }
   }
 }

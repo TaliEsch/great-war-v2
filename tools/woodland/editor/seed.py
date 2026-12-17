@@ -67,15 +67,7 @@ def write(layer, z):
     for name, item in objects(example):
         if name not in ROLES[layer]:
             continue
-        x, y = ROLES[layer][name]
-        positions = item.findall('.//MicroChunk[@Name="POSITION_DATAPACK_CHUNK"]/*')
-        require(len(positions) == (1 if name.startswith("MARKER_") else 2), name)
-        for i, pos in enumerate(positions):
-            a, b = x + 75 * i, y + 75 * i
-            c, r = pixel(a, b)
-            pos.text = f"{a:.6f} {b:.6f} {z[r, c] + 0.01:.6f}"
-        for offset in item.findall('.//MicroChunk[@Name="Z_OFFSET_DATAPACK_CHUNK"]/*'):
-            offset.text = "0.010000"
+        mapio.position(item, name, ROLES[layer][name], lambda x,y: z[pixel(x,y)[::-1]])
         group(tree, "140").append(item)
     require(list(dict(objects(tree))) == list(ROLES[layer]), "example mismatch")
     ET.indent(tree, space="\t")

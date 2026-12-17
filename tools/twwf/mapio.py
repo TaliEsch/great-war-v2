@@ -874,14 +874,25 @@ def objects(root):
         yield prop(item, "NAME_DATAPACK_MICROCHUNK").text, item
 
 
-def inventory(path, roles, regions, *, control, lattice):
+def position(item, name, xy, elevation):
+    """Place an editor child/marker plus its optional spawner on the same height grid."""
+    positions = item.findall('.//MicroChunk[@Name="POSITION_DATAPACK_CHUNK"]/*')
+    require(len(positions) == (1 if name.startswith("MARKER_") else 2), name)
+    for i, pos in enumerate(positions):
+        a, b = (v + 75 * i for v in xy)
+        pos.text = f"{a:.6f} {b:.6f} {elevation(a,b) + 0.01:.6f}"
+    for offset in item.findall('.//MicroChunk[@Name="Z_OFFSET_DATAPACK_CHUNK"]/*'):
+        offset.text = "0.010000"
+
+
+def inventory(path, roles, regions, *, control, lattice, bounds=((-12440, -15540), (12440,15540))):
     """Verify native anchors, factions, attachment offsets and lattice against design."""
     parse_sob = import_module("tools.maps.editor").parse_sob
 
     root, data = parse_sob(path, path.read_bytes())
     require(
         data["size"] == MODEL["world"]
-        and data["bounds"] == [[-12440, -15540], [12440, 15540]]
+        and data["bounds"] == [list(end) for end in bounds]
         and data["region_grid"] == dict(columns=683, rows=838, cell=40),
         "unexpected frame",
     )
