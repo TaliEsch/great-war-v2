@@ -32,7 +32,8 @@ local function host_fixture(source)
         local stock = 'MapScripts.FAR_20x22_MAP_03'
         local libs = sandbox()
         local function noop() end
-        local id = 'FAR_20x25_MAP_02_000_ALLIED_1916'
+        local wallet = entry == 'V2_WAIST_00'
+        local id = wallet and entry or 'FAR_20x25_MAP_02_000_ALLIED_1916'
         local rows, hidden = {}, nil
         local misc = libs.PG_Import('Design.Misc')
         misc.ListBoxText_Add_Text = function(group, text)
@@ -86,11 +87,22 @@ local function host_fixture(source)
             end
             local allowed = key == 'MapScripts.V2_TESTState'
                 or (entry == 'A' and (key == 'MapScripts.V2_TESTFinish' or key == 'MapScripts.V2_TESTCommand'))
-            confirm(key == 'MapScripts.V2_Front' or (phase and allowed), 'unexpected tactical helper')
+            if wallet then
+                confirm(key == 'MapScripts.V2_TESTWallet')
+            else
+                confirm(key == 'MapScripts.V2_Front' or (phase and allowed), 'unexpected tactical helper')
+            end
             return load(dir .. key:gsub('%.', '/') .. '.lua', env)
         end
-        load(dir .. 'MapScripts/V2_Front' .. entry .. '.lua', env)
+        local script = wallet and entry or 'V2_Front' .. entry
+        load(dir .. 'MapScripts/' .. script .. '.lua', env)
         confirm(env.Misc == misc and env.PGServer == server)
+        if wallet then
+            return function()
+                confirm(hidden == false and #rows == 3 and rows[3] == id .. ' - timer')
+                return rows[1]
+            end
+        end
         return function()
             env.MapData.CurrentModeStringCheck = 'CAMPAIGN'
             env.MapData.SideAInfo.CPoints = { CPointsMax = 3, CPointsOwned = 1 }

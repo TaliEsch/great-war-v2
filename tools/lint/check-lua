@@ -29,6 +29,7 @@ probes=(
     tools/lua/V2_TESTState.lua
     tools/lua/harness.lua
     mod/Data/luaversions/current/lua/V2/tests/probe_spec.lua
+    tools/lua/V2_TESTWallet.lua
     tools/lua/V2_TESTCommand.lua
     tools/lua/V2_TESTFinish.lua
 )
@@ -73,11 +74,17 @@ accept 2 'return os.time()'
 forbid 2 'return PGGame'
 forbid 3 'return describe'
 forbid 3 'return it'
-
-accept 4 'return PGServer.Kill_Object'
+accept 4 'return Get_Player_Currency'
+forbid 4 'return Set_Player_Currency'
+forbid 4 'return PGServer'
 forbid 4 'return Force_Team_Win'
-forbid 4 'return PGServer.Request_Cease_Fire'
-forbid 5 'return PGServer.Kill_Object'
+forbid 1 'return Get_Player_Currency'
+forbid 4 'MapData.SideAInfo = nil' W122 incorrect_standard_library_use
+
+accept 5 'return PGServer.Kill_Object'
+forbid 5 'return Force_Team_Win'
+forbid 5 'return PGServer.Request_Cease_Fire'
+forbid 6 'return PGServer.Kill_Object'
 forbid 1 'return PGServer'
 
 # Collect both sets of diagnostics even during the initial cleanup.

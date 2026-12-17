@@ -656,6 +656,8 @@ Claude confirmed the owner merged #3 fba608b via GitHub after approval and CI. *
 
 ## Known debt
 
+- #97 low: the staged `tools/runner/real-game-mod` deliberately rejects unrecognized TEST layouts including wallet. Keep it closed; support surviving private kits with strict manifest tests before migrating, not by loosening the guard for temporary experiments. No change to deployed helpers.
+
 - Master review `2f9bfdc`: move field-specific survey geometry into map data after lint cleanup; requires private editor comparisons, not a formatting-only change. #53 installer refusal covered by `test_quality.py`.
 
 - PR #2 low: legacy cross-stage imports resolved in #9. Remaining W2 parser/topology and safe directory opener are shared dependencies, not copies.

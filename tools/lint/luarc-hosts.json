@@ -54,6 +54,11 @@
         "Force_Team_Win": "fun(team: integer, scale: integer)",
         "Force_Team_Loss": "fun(team: integer, scale: integer)"
     },
+    "wallet": {
+        "Phase01_ObjectiveObjects": "{Bonus_01: {Obj: string}}",
+        "Get_Player_Currency": "fun(player: userdata): number",
+        "Is_Player_Human": "fun(player: userdata): boolean"
+    },
     "state": {
         "Phase01_ObjectiveObjects": "{MainObjective: {Obj: string}}",
         "PGGame": "{Get_Player_Supply: (fun(player: userdata): integer), Get_Campaign_Game_Round: (fun(): integer), Get_Campaign_Date_Year: (fun(): integer), Get_Campaign_Date_Month: fun(): integer}"
