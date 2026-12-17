@@ -117,7 +117,7 @@ def registration(sob, cpd, ted):
     raw = ted.read_bytes()
     terrain = Terrain(raw)
     require(terrain.shape == objects.cells.shape, "registration shape mismatch")
-    z = plane.secondary[:, :, 1:].copy().view("<f4")[:, :, 0].T
+    z = plane.elevations
     require(np.isfinite(z).all(), "invalid CPD elevation")
     ring = plane.primary[:, :, RESERVE_LANE].T == RESERVE
     regions = objects.cells & sum(1 << v for k, v in objects.slots.items() if k.startswith("Capturable_Region_"))

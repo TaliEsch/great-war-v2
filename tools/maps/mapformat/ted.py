@@ -109,6 +109,11 @@ class Terrain:
         z[y, x] += 1
         return self._build({(plane, HEIGHT): z})
 
+    def with_heights(self, donor):
+        """Copy only the four 820 grids from another same-sized TED. No derived updates."""
+        require(isinstance(donor, Terrain) and donor.shape == self.shape, "different TED shapes")
+        return self._build({(p, HEIGHT): z for p, z in donor.heights.items()})
+
     def texture(self, x, y, index):
         """Set a single palette index without changing the observed surface type."""
         self._bounds(x, y)
