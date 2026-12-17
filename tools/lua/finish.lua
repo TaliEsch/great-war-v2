@@ -26,7 +26,9 @@ local function commands(env, variant, record)
     local home, away = 'PLAYER_COMMAND_TRENCH', 'GERMAN_COMMAND_TRNCH'
     a.CTrenchObjRef, b.CTrenchObjRef = home, away
     env.Get_Object_By_Name = function(name)
-        if name == away and variant == 'absent' then return end
+        if name == away and variant == 'absent' then
+            return
+        end
         return variant == 'alias' and home or name
     end
     env.Get_Object_Name = function(ref)
@@ -36,17 +38,29 @@ local function commands(env, variant, record)
         return ref == away or (ref == home and variant ~= 'invalid')
     end
     env.Get_Object_ID = function(ref)
-        if variant == 'duplicate' then return 3 end
-        if variant == 'bad id' then return -1 end
+        if variant == 'duplicate' then
+            return 3
+        end
+        if variant == 'bad id' then
+            return -1
+        end
         return ref == away and 2 or 1
     end
     env.Get_Capture_Point_Owning_Team = function(ref)
-        if variant == 'neutral' then return end
+        if variant == 'neutral' then
+            return
+        end
         return ref == away and variant ~= 'captured' and b.TeamRef or a.TeamRef
     end
-    if variant ~= 'missing' then env.PGServer.Kill_Object = record('kill') end
+    if variant ~= 'missing' then
+        env.PGServer.Kill_Object = record('kill')
+    end
     env.Phase01_ObjectiveObjects.Bonus_02 = { Obj = 'designerTextListBoxrow2' }
-    env.Misc = { ListBoxText_Set_Text = function(_, _, text) env.note = text end }
+    env.Misc = {
+        ListBoxText_Set_Text = function(_, _, text)
+            env.note = text
+        end,
+    }
 end
 local function trial(winner, scale, variant, swap)
     local env = environment(variant, swap)
@@ -241,7 +255,7 @@ for _, fault in ipairs({
     refusals(fault)
 end
 if not selected or selected == 'hq' then
-    for _, bad in ipairs({ 'absent','alias','wrong','invalid','duplicate','bad id','neutral','captured' }) do
+    for _, bad in ipairs({ 'absent', 'alias', 'wrong', 'invalid', 'duplicate', 'bad id', 'neutral', 'captured' }) do
         trial('hq', tier or 40, bad)
     end
 end

@@ -625,7 +625,8 @@ def finish_files(rev, *, winner, scale):
     """Compose the entire private TEST payload from pinned blobs, never from a daily ZIP."""
     matched = winner in ("clock", "hq")
     require(
-        type(scale) is int and (scale in (11, 40) if matched else winner in ("attacker", "defender") and scale in (1, 2))
+        type(scale) is int
+        and (scale in (11, 40) if matched else winner in ("attacker", "defender") and scale in (1, 2))
     )
     src = snapshot(rev, ["mod/" + key for key in (*FRONT_INPUTS, META)] + [TEST_SCRIPT, TEST_STATE])
     helper = src.pop(TEST_SCRIPT)
@@ -655,7 +656,9 @@ def finish_files(rev, *, winner, scale):
     description, label = {
         "clock": ("May Thionville: 45 seconds, stock scoring.", f"45 SEC   /   AGE x{scale}"),
         "hq": ("May Thionville: enemy HQ only, stock scoring.", f"ENEMY HQ   /   AGE x{scale}"),
-    }.get(winner, ("Requests first Thionville result. Not for normal play.", f"{winner.upper()} WIN   /   SCALE {scale}"))
+    }.get(
+        winner, ("Requests first Thionville result. Not for normal play.", f"{winner.upper()} WIN   /   SCALE {scale}")
+    )
     meta = ET.fromstring(files[META])
     for tag, value in {
         "Name": f"V2_TEST {winner} {scale}",

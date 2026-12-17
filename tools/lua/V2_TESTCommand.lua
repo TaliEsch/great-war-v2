@@ -8,9 +8,15 @@ local function identity(side, name)
         return
     end
     local id = Get_Object_ID(ref)
-    if type(id) == 'number' and id > 0 and id < math.huge and id == math.floor(id)
-        and Get_Object_ID(named) == id and Get_Object_Name(ref) == name
-        and Get_Capture_Point_Owning_Team(ref) == side.TeamRef then
+    if
+        type(id) == 'number'
+        and id > 0
+        and id < math.huge
+        and id == math.floor(id)
+        and Get_Object_ID(named) == id
+        and Get_Object_Name(ref) == name
+        and Get_Capture_Point_Owning_Team(ref) == side.TeamRef
+    then
         return id
     end
 end
@@ -29,6 +35,11 @@ return function(a, b)
     local ok, status = pcall(strike, a, b)
     local row = Phase01_ObjectiveObjects.Bonus_02.Obj
     if type(row) == 'string' and row:match('^designerTextListBoxrow%d+$') then
-        Misc.ListBoxText_Set_Text('designerTextListBox', row, 'V2_TEST HQ ' .. (ok and status or 'unknown'), false)
+        Misc.ListBoxText_Set_Text(
+            'designerTextListBox',
+            row,
+            'V2_TEST HQ ' .. (ok and status or 'unknown'),
+            false
+        )
     end
 end

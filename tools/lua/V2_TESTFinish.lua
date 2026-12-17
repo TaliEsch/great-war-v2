@@ -51,7 +51,9 @@ end
 local function request(winner, scale, command)
     local a, b = sides()
     if winner == 'hq' then
-        if a and b then command(a,b) end
+        if a and b then
+            command(a, b)
+        end
         return
     end
     if
@@ -113,10 +115,7 @@ return function(winner, scale, command)
         end
         return
     end
-    if
-        type(stock) ~= 'function'
-        or not supported(winner, scale, command)
-    then
+    if type(stock) ~= 'function' or not supported(winner, scale, command) then
         return
     end
     local ready, spent = false, false
