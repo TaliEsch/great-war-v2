@@ -116,12 +116,17 @@ def run(args):
         yield from scan_files(args)
 
 
+def _terrain_edit(args, terrain):
+    if args.verb == "texture":
+        return terrain.texture(args.x, args.y, args.index)
+    if args.verb == "tint":
+        return terrain.tint(args.x, args.y, *args.rgb)
+    return terrain.bump(args.plane, args.x, args.y)
+
+
 def _edit(args, data):
-    if args.verb in ("bump", "tint"):
-        terrain = Terrain(data)
-        if args.verb == "tint":
-            return terrain.tint(args.x, args.y, *args.rgb)
-        return terrain.bump(args.plane, args.x, args.y)
+    if args.ext == ".ted":
+        return _terrain_edit(args, Terrain(data))
     elif args.verb == "unflag":
         return Navigation(data).clear(args.mesh, tuple(args.tile), args.index)
     elif args.verb in ("paint", "reserve"):
@@ -176,18 +181,20 @@ def _edits(verbs):
     unflag.add_argument("index", type=int)
     bump = verbs.add_parser("bump")
     tint = verbs.add_parser("tint")
-    for action in (bump, tint):
+    texture = verbs.add_parser("texture")
+    for action in (bump, tint, texture):
         action.add_argument("source", type=Path)
         if action is bump:
             action.add_argument("plane", type=int)
         action.add_argument("x", type=int)
         action.add_argument("y", type=int)
     tint.add_argument("rgb", type=int, nargs=3)
+    texture.add_argument("index", type=int)
     for ext, commands in (
         (".sob", (move, clear)),
         (".cpd", (paint, reserve)),
         (".gpd", (unflag,)),
-        (".ted", (bump, tint)),
+        (".ted", (bump, tint, texture)),
     ):
         for action in commands:
             action.set_defaults(ext=ext)

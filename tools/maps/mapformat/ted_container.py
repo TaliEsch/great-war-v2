@@ -25,6 +25,7 @@ def _record(i, a, b):
 def encode(groups):
     """Full flush, not sync flush: each nonempty segment resets the compression dictionary."""
     require(len(groups) == GROUPS, "expected five TED groups")
+    require(any(raw for raw, _ in groups) and all(toc for _, toc in groups), "empty TED stream or directory")
     streams = [zlib.compressobj(), zlib.compressobj()]
     result = bytearray(PREFIX)
     for i, group in enumerate(groups):
