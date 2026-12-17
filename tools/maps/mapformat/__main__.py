@@ -14,6 +14,7 @@ from tools.twwf.validation import require
 from . import BINARY, OBJECTS, SUFFIXES, files, identity
 from .calibration import compare
 from .ch import trace
+from .integrity import residuals
 from .probe import survey
 from .sob import AXES, Objects
 
@@ -82,7 +83,10 @@ def inspect(path):
 
 def run(args):
     """Yield one JSON-compatible record per action or layer."""
-    if args.verb == "calibrate":
+    if args.verb == "residuals":
+        for path in files(args.paths, BINARY):
+            yield residuals(path)
+    elif args.verb == "calibrate":
         yield compare(args.patch)
     elif args.verb == "diff":
         yield difference(args.before.read_bytes(), args.after.read_bytes())
@@ -111,6 +115,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     verbs = parser.add_subparsers(required=True, dest="verb")
     verbs.add_parser("calibrate").add_argument("patch", type=Path)
+    verbs.add_parser("residuals").add_argument("paths", type=Path, nargs="+")
     scan = verbs.add_parser("inventory")
     scan.add_argument("paths", type=Path, nargs="*")
     scan.add_argument("--layout", action="store_true")

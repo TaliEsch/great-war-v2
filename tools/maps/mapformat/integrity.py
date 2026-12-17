@@ -1,0 +1,57 @@
+"""Identify candidate CH coverage and checksum families without emitting edits."""
+
+import ctypes
+import hashlib
+import zlib
+
+import numpy as np
+
+from .ch import ALL, HEADER, first_part
+
+
+def _crc(data, polynomial):
+    table = np.arange(256, dtype='u4')
+    for _ in range(8):
+        table = (table >> 1) ^ ((table & 1) * np.uint32(polynomial))
+    lut = table.tolist()
+    value = ALL
+    for byte in data:
+        value = (value >> 8) ^ lut[(byte ^ value) & 255]
+    return value ^ ALL
+
+
+def _hashes(data):
+    yield 'crc', zlib.crc32(data)
+    yield 'adler', zlib.adler32(data)
+    yield 'crc32c', _crc(data, 0x82F63B78)
+    reverse = bytes(int(f'{v:08b}'[::-1],2) for v in range(256))
+    big = zlib.crc32(data.translate(reverse))
+    yield 'bzip', int(f'{big:032b}'[::-1],2)
+    lib = ctypes.CDLL('libxxhash.so.0')
+    for name in ('XXH32','XXH64','XXH3_64bits'):
+        fn = getattr(lib,name)
+        fn.restype = ctypes.c_uint64
+        val = fn(data,ctypes.c_size_t(len(data)),ctypes.c_uint64(0))
+        yield name,val & ALL
+        if name != 'XXH32':
+            yield name+'hi',val >> 32
+    for name in ['md5','sha1','sha256']:
+        digest = hashlib.new(name,data).digest()
+        for index, word in enumerate(np.frombuffer(digest, '<u4')):
+            yield name+str(index),int(word)
+
+
+def residuals(path):
+    """A repeated residual at equal sizes suggests a missing fixed prefix or seed."""
+    data = path.read_bytes()
+    head,stored,plain = first_part(data)
+    value = head[2]
+    results = {}
+    for name,source in [('raw',plain),('stored',stored)]:
+        if name == 'stored' and plain == stored:
+            continue
+        for key,answer in _hashes(source):
+            diff = answer ^ value
+            if key in ('crc','adler','crc32c','bzip','XXH32') or diff in (0,ALL):
+                results[name+'_'+key]=f'{diff:08x}'
+    return dict(file=path.name,head=HEADER.unpack_from(data),plain=len(plain),residuals=results)
