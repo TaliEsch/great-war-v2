@@ -26,7 +26,7 @@ umask 077
 export OPENBLAS_NUM_THREADS=1
 t=$(mktemp -d /tmp/opencode/relief.XXXXXX)
 mkdir "$t"/{old,new}
-git archive c647505 tools maps | tar -xC "$t/old"
+git archive e1d5565 tools maps | tar -xC "$t/old"
 git archive HEAD tools maps | tar -xC "$t/new"
 cp "$t/"{new,old}/tools/maps/tests/replay.py
 (cd "$t/old" && python3 -EB -m tools.maps.tests.replay legacy)
@@ -34,5 +34,9 @@ cp "$t/"{new,old}/tools/maps/tests/replay.py
 ```
 
 Same interpreter, public design inputs, seeded images and synthetic SOB records on both sides. No game, editor, installation or private evidence. Compare every file, including both W2 reports, nine survey variants, both paints/previews and the downstream Saddles kit. Both partial graphs must remain incomplete. Only source attestations differ: `manifest.json` replaces `cambrai/bourlon.py` with `maps/cambrai/relief.json`, `mapformat/{design,cpd}.py` and `mapio.py`, and rehashes `bourlon2/{terrain,build}.py`. Recompute each exact ordered input block and the entire `SHA256SUMS` independently; compare all remaining bytes, including unchanged source pins. The historical portal source label is part of the frozen graph.
+
+Replay against e1d5565: 24 byte-identical files (SHA-256 of `compare` stdout after its two attestation lines: `3ca56b8e1e1874ade01b6556d7dd29037482ce7f3788db058a97d06731a579d1`). In both scratch trees independently, refusal controls changed trailing bytes, source membership, hash, order, indent or map bytes and rebuilt checksums; also tested checksum padding and an extra file. All 16 rejected.
+
+All tracked `tools/maps/` lines (`git grep -I -c '^' REV -- tools/maps`, sum all and `.py`): Python 23,545 → 23,528 (−17); all text 25,196 → 25,181 (−15). Still +157 Python vs f5d81dc. Includes new replay and tests.
 
 Next after squash: shared survey and receipt checks. Remaining seven families and native reopens are not proved by this slice.
