@@ -1,13 +1,14 @@
-# Lead handoff · 16 Dec 2026, 23:27 UTC · day 2
+# Lead handoff · 17 Dec 2026, 05:00 UTC · day 3
 
 ## Current state
 1. Start with [AGENTS](AGENTS.md) in order. [PLAN](PLAN.md) + [ARCHITECTURE](ARCHITECTURE.md) are the living overview; update both on changes. [Ledger](PROGRESS.md) and `features.json` own dates and evidence.
 2. The one verified mechanic is the P5 Supply transaction on 0.8. Growth due 18 Dec 12:46:48 UTC; Deep Front test due 18 Dec 08:12 UTC. No full system or calibration claim.
-3. Tagged daily **0.9** `v2-day2.3` at `eef80779b0f5`: `work/daily-el_jw_c7/V2-daily-eef80779b0f5.zip`, two skirmishes plus selector probe. Not a trial kit. Daily build and verified-only 22 Dec checkpoint remain; no fixed end date.
+3. Daily **0.9** `v2-day3` at `21097e9d14b0`: `work/daily-1imf5ez8/V2-daily-21097e9d14b0.zip`. Private staging checked, **not launched**. Two skirmishes plus selector probe. [Day 3 card](workers/P16.md) on hold. Not a trial kit. Daily and verified-only 22 Dec checkpoint remain; no fixed end date.
 4. Two slots: Deep Front and Better AI research. No campaign scenery before 22 Dec. No new mechanic until a slot verifies or is explicitly cut. [AI study](docs/research/ai-study.md) merged; compare stock first, revisit the three economy cuts when AI thresholds can match.
 5. One formatting pass #62, LuaLS #56, automatic PR formatting #63, W53 cleanup #65 and strict gate #67. Nightly mutation timer installed, report only. No further cleanup worker.
 
 ## Workers and next actions
+- [W54](workers/W54.md) scoped offline forecast tests from the 17 Dec survivor list. [P16](workers/P16.md)/[E6](workers/E6.md) are briefs only, not dispatched. After P15 and any matched control, require separate evidence access and contract agreement for the Day 3 skirmish. No stock campaign retry. Access request for E4 and E5 renewed 04:57 UTC; no retries until explicitly cleared.
 - P12/E2 and P13/E3 retired. [E2](docs/tests/E2.md): May A, automatic close to a Minor Loss despite SWEEP, no June. [E3](docs/tests/E3.md): no independent access to original P13 evidence, no credit. Tester reported an ambiguous Load list. Do not repeat either method.
 - [P14 report](workers/P14-report.md) #79 merged `ae9456d`; P14 retired. [E4](workers/E4.md) (`w/E4`, `ses_d7f023cf3ffeIrNhtbaQxJ3iDP`) agreed `14f5e0a0` before the run. Stock control, 0.6 skirmish-only kit, tester reports 23:21:00 normal exit and 23:22:04 restoration and runner return; warning not seen, reactivation and restart needed. E4 could read one line of the frame index but the next evidence request was denied. **No grade** until access to originals. No repeat authorized.
 - [P15](workers/P15.md) and [E5](workers/E5.md): HOLD. `w/P15` (`ses_d7eda746dffeoOFdNMTcocz7bn`) and `w/E5` (`ses_d7eda3bbdffeqUAuRwaSp6tpw9`) both accepted `ff86141d`. E5 was denied even the empty access marker. Requested scoped read-only E5→P15 and E4→P14 permissions at 23:18 UTC. No retry, copy or workaround without explicit clearance. Require a successful access check, clear pause/build and safe pin switch before release. One fresh game, 45-second May expiry, normal scoring, one advance, June deployment. No fixture or forced win. Only compare a separately authorized ×11 control if the route works. No game evidence from the offline harness.

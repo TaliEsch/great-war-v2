@@ -1,4 +1,4 @@
-# V2 feature ledger · 16 December 2026 · day 2
+# V2 feature ledger · 17 December 2026 · day 3
 
 **2 standalone skirmish fields verified in-game: Belleau Waist (setup only) and Bellicourt (field, not Y crossing). 1 campaign logistics pilot verified: [one Supply order](docs/tests/preparation.md#p5--one-order-settled). None of the eight full systems verified.** Master 0.6 `v2-day2` [built](#16-dec-0757-utc--master-daily-06), tagged and played by Claude and P1. [Independent review](docs/tests/day2-results.md): A07–17 Belleau movement, captures and score; [P1 C05c–C10](docs/tests/day2-results.md#p1--1024-utc--field-pass-y-interrupted) Bellicourt arrival, west-bank order, Station and HQ lost before Y transit. Two completed skirmishes plus one partial, **0 matched calibration comparisons**. No balance claim. [Binding rules](docs/SANITY.md) · [campaign priorities](docs/designs/campaign-v2.md).
 
@@ -47,11 +47,18 @@
 
 **Daily integrated build · verified-only owner checkpoint 22 Dec evening unless cancelled · no freeze or fixed final deadline.** Keep all eight and maps in scope as backlog, not simultaneous designs. A skirmish does not verify a campaign feature. Play-tests run in play-test workers via `../real-game-run` (AGENTS, owner 16 Dec). At risk: precise physical damage replay, permanent point control and the cross-battle state bridge. No full railway simulator or per-unit XP system forecast.
 
+## 17 Dec 04:55 UTC · Day 3 offline rehearsal only
+
+- `v2-day3` at `21097e9d14b0`, [0.9](docs/DAILY.md) `work/daily-1imf5ez8/V2-daily-21097e9d14b0.zip` SHA-256 `ef47317bf296e4faa69843015cbbd3a39763eafd16c9ec84826b77a2c7b19d9d`. `python3 -B -m tools.daily --install`: 38 manifest digests, read back 36 staged V2 files in private scratch `work/private/daily-326gnv5f`. Compared to `v2-day2.3`: three Lua sources changed but Lua 5.1 instruction listings matched after removing line locations and addresses. Other payload files identical. No TEST clock, no new selector attempt. **Not launched**; [P16](workers/P16-contract.md) reserved for a defended skirmish after independent access, not before P15. Not a trial package.
+- 03:00 UTC report: 23 of 123 mutations survived, none timed out. [W54](workers/W54.md) targets selector inputs in the current comparison. No change to the feature count, deadlines or P14/E4 and P15/E5 access holds.
+
 ## 16 Dec 23:26 UTC · stock report, no verdict
 
 - #79 `4571e57` adds only the tester’s observations. `tools/check` on `5c52f37` vs `12c8318` and draft handoff `f4b6901` (`work/return-gate.yEURc1zX`): unchanged 13 folders / 257 files, 166 Python / 25,789 lines, full duplicate reports zero, 58 Lua, 213 shared + 155 legacy + 25 maps + 4 smoke. E4 stopped on a platform denial after one line of the frame index; the report is not an evaluation.
 
 - [P14 report](workers/P14-report.md) merged `ae9456d`. Evaluator E4 and the next game P15 are held for read-only access to their respective evidence. No change to either clock.
+
+- #80 `31f5cf3` updates only the handoff, overview and ledger. `ae9456d` vs `19878ef` (`work/return-gate.2g6X2GtP`): same counts as #79, both full duplicate reports zero.
 
 ## 16 Dec 23:17 UTC · clock isolation and evidence access
 
