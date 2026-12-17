@@ -126,12 +126,12 @@ This clarification supersedes prescriptive readings of the earlier AI examples. 
 - Build **all three tooling tracks in parallel** with Deep Front and AI research. Tooling consumes no mechanic slot, but still obeys ten busy workers maximum, 6 GB admission, one game via the runner lock, and the same safety/review rules. Aim for tracks 1 and 2 within about two days; their first feature use is the Deep Front return. No change to either anti-stall clock. Prediction, automation and forced outcomes are not proof of normal gameplay.
 - **Offline prediction:** extend shared simulation and selector tools to read the actual region, battle-age settings and dated variants, predict in seconds and compare to an in-game confirmation. Keep uncertain inputs explicit.
 - **Private TEST package only:** explicit flag, never in daily, trial or real builds. Enforce the separation in `tools/check` and `tools/twwf/package.py`. Shorten a battle by choosing the winning side (stock `killhq.lua` precedent); investigate tier control and shorter turns/routes only where supported. No battle-playing bot.
-- **Prepared saves and recorded routes:** use guarded `real-game-run --save-fixture` support. Only lead-owned runner tooling may export/import the one named fixture in private evidence, protecting and restoring original userdata. No direct save access by workers. Use recorded stable menu/load/region/attack paths with a fresh screenshot checkpoint before each approved input. No blind playback. See the [fixture spec](docs/tests/fast-return.md).
+- **Prepared saves and recorded routes:** use guarded `real-game-run --save-fixture` support. Only lead-owned runner tooling may export/import the one named fixture in private evidence, protecting and restoring original userdata. No direct save access by workers. Use [recorded routes](#17-dec--checked-macro). See the [fixture spec](docs/tests/fast-return.md).
 
 ## Evening 16 Dec 2026 · desktop diagnosis and recovery
 
 - The owner permits dispatched play-test workers to inspect full-desktop screenshots, including non-game frames. Study the frame to diagnose a stall (Activities overview, a dialog, another window covering the game). Keep it in private run evidence when it explains the problem; do not discard it blindly. This supersedes older game-only capture/discard instructions. No public sharing or unrelated data collection.
-- **Observation is not input permission.** No click or key unless a fresh shot shows the actual game in front. A thumbnail is not the foreground game. Outside-game recovery is exclusively through the lead-owned `game-focus` helper. After any recovery check a fresh shot again. No desktop clicks, shortcuts or manual window manipulation. Steam/auth and owner activity remain stop conditions.
+- **Superseded by [dedicated desktop](#17-dec--dedicated-desktop).** No click or key unless a fresh shot shows the actual game in front. A thumbnail is not the foreground game. Outside-game recovery is exclusively through the lead-owned `game-focus` helper. After any recovery check a fresh shot again. No desktop clicks, shortcuts or manual window manipulation. Steam/auth and owner activity remain stop conditions.
 
 ## Evening 16 Dec 2026 · lead owns runner and testing
 
@@ -143,7 +143,7 @@ This clarification supersedes prescriptive readings of the earlier AI examples. 
 2. One game or editor at a time using the locks, 92°C cutoff, no idle game left running.
 3. Snapshot the profile before every run and restore saves afterwards via `twwf-userdata-guard`; settings and remotecache carry over. Fixtures only through a guarded run.
 4. No writes to the game install or Proton prefix outside guarded, verified, logged install and unconditional removal.
-5. Input only to the foreground game, hard blocked by `game-front-check` otherwise. Full-desktop inspection allowed.
+5. [Dedicated desktop](#17-dec--dedicated-desktop); account and credential protections remain absolute.
 6. Offline single-player only. No multiplayer, publishing, Workshop uploader, spending, logins or secrets in git.
 7. TEST shortcuts and fixtures never enter daily, trial or player builds.
 
@@ -191,7 +191,7 @@ The owner approved broad read access for the lead and all Great War worker sessi
 
 **17 Dec · timed return clearance (Claude).** The zero-input P15 viewer failure was an infrastructure stop, not one of the two packages. One fresh run with the same sealed ×40 is authorized after viewer checks; one sealed ×11 control only if the route is demonstrated. No new build, clock reset or general retry permission.
 
-**17 Dec · after P17 (Claude).** P19/E9 cleared once with the same sealed ×40 and carried settings: only that mod already Loaded on client one, no activation or restart. ×11 stays conditional on a complete route. Acknowledging the game's normal photosensitivity notice with an ordinary game key or click is allowed on either client, as the owner does at launch. This supersedes earlier no-input instructions for that notice only, not any other warning or safety stop. Foreground and fresh-frame rules still apply.
+**17 Dec · after P17 (Claude).** P19/E9 cleared once with the same sealed ×40 and carried settings: only that mod already Loaded on client one, no activation or restart. ×11 stays conditional on a complete route. Acknowledging the game's normal photosensitivity notice with an ordinary game key or click is allowed on either client, as the owner does at launch. This supersedes earlier no-input instructions for that notice only, not any other warning or safety stop.
 
 ## 17 Dec · enemy HQ test after P19
 
@@ -203,4 +203,8 @@ Owner via Claude: a failure **before the battle or measured step** (startup, per
 
 ## 17 Dec · checked macro
 
-Owner via Claude: high priority. Replace the manual-only recorded route with **checked playback** in lead-owned runner tools. Reuse verified steps through splash/ordinary photosensitivity notice, menus, campaign start and known routes up to battle. Before **every** click or key, require focused game and a fresh perceptual match to that step’s recorded game-only reference. Any mismatch, unknown screen or focus loss stops playback and hands back to P. No blind input, desktop control or battle bot. P handles new screens and the measurement. All runner safety and cleanup rules stand.
+Owner via Claude: high priority. Replace the manual-only recorded route with **checked playback** in lead-owned runner tools. Reuse verified steps through splash/ordinary photosensitivity notice, menus, campaign start and known routes up to battle. Compare recorded game views to catch a wrong screen and return unfamiliar steps or the measurement to P. No battle bot.
+
+## 17 Dec · dedicated desktop
+
+Owner clarification via Claude, **all agents**: dedicated AI machine, not a personal desktop. Supersedes earlier desktop restrictions including the per-input focus and screenshot requirement in the initial macro request. Desktop clicks, typing, focus recovery and simple replay are allowed. Frame checks detect wrong screens, not permission to click. Keep measurement evidence. Steam stays offline: no credential files, Steam/account settings or logins. Never access credentials, `.env` or keys. No publication or spending. Guarded game access, profile and install boundaries, thermal cutoff, cleanup and worker roles remain.
