@@ -1,6 +1,7 @@
 # Map tools · offline and isolated editor
 
 ## Interface
+- [Relief](../../maps/elevation/README.md) permits only `elevation/save` on four authenticated scratch inputs.
 - Import `tools.maps` modules from the checkout root. Example: `mapio.recipe('bourlon/height')` returns a validated Job, not a launch. `mapio.py` reads `maps/editor.json`, pins steps and handoffs, prepares overlays and checks reopened evidence. `mapio.directory(path)` yields a directory fd without following links.
 - `mapio.asset(filename)` maps one bare TED, CPD, GPD or SOB name to a game-relative art path.
 - `grid` shares the 683×838 editor workspace, dry-layer checks, pixel projection and start lattice. `pixel` rounds to a north-up height sample, not a territory cell.

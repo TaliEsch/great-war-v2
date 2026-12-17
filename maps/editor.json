@@ -121,6 +121,7 @@
     "bourlon": "V2_BOURLON_01",
     "belleau": "V2_WAIST_00",
     "thionville": "V2_THIONVILLE",
+    "elevation": "V2_ELEVATION_VALE",
     "sample": "V2_FORMAT"
   },
   "default": "quentin",
@@ -404,6 +405,10 @@
           "2702cbde605439f616c20555d8b497e4b58781559907e0f155703819e5e23005"
         ]
       }
+    },
+    "elevation/save": {
+      "mode": "relief",
+      "sha256": "0b2f0af11acdde41788cf8f9eab16ccf7d3ce8762c2a1d972f4fd303c156bdd0"
     },
     "thionville/ridgecontrol": {
       "mode": "field",
