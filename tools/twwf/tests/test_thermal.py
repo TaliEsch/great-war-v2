@@ -21,6 +21,12 @@ class Watch(unittest.TestCase):
         for temp in [58001, 74000, 85000, 91999, 92000, 92001, 94999]:
             read(Mock(read_text=Mock(return_value=temp)), Window())
 
+    def test_invalid_start(self):
+        with self.assertRaises(ValueError):
+            Window("bad")
+        for start in ("-1", "101"):
+            self.assertFalse(Window(start).accept(100, 91000))
+
     def test_elapsed_not_sample_count(self):
         window = Window()
         for i in range(100):
