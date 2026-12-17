@@ -1,0 +1,32 @@
+#!/bin/bash
+# Provision from an existing private, authenticated editor copy, never the host game.
+set -euo pipefail
+umask 077
+cd "$(dirname "$(realpath "$0")")/../../.."
+python3 -EsB - "${1:?absolute private editor root}" <<'PY'
+import subprocess
+import sys
+from pathlib import Path
+from tools.maps import isolate, mapio
+
+source=Path(sys.argv[1])
+work=mapio.ROOT/'work'
+mapio.private(source,exact=True)
+mapio.private(work,exact=True)
+for root in ('proton','x','game'):
+    isolate.independent(source/root, runtime=root=='proton',skip=source/'game/Data')
+isolate.data(source/'game/Data')
+isolate.binaries(source)
+for name in ('game','home','inputs','prefix'):
+    (work/name).mkdir(mode=0o700)
+for root in ('proton','x'):
+    target=work/root
+    target.mkdir(mode=0o700)
+    subprocess.run(['cp','-aT',source/root,target],check=True)
+for name in (isolate.EDITOR,'Public_PGTerrainEditor64.ver','TerrainEditor.logger.properties','TerrainEditorData','TerrainMasks','KeplerAPI.dll','libcrypto-1_1-x64.dll','libcurl-x64.dll','libssl-1_1-x64.dll','mfc140.dll','steam_api64.dll','tbbG.dll','xaudio2_9redist64.dll'):
+    subprocess.run(['cp','-aT',source/'game'/name,work/'game'/name],check=True)
+isolate.data(isolate.DATA)
+subprocess.run(['cp','-alT',isolate.DATA,work/'game/Data'],check=True)
+isolate.data(work/'game/Data')
+isolate.binaries(work)
+PY
