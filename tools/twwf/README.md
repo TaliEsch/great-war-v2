@@ -9,6 +9,7 @@
 - `package.english_table(strings)` writes ordered IDs with English in all 20 locale columns. `package.archive_check(files, out, basename, validate)` seals a normal ZIP; `player_only` excludes TEST code and clock overrides on write and read.
 - `python3 -B -m tools.finish --TEST clock --multiplier 11` (or 40) uses `package.finish_archive`: TEST-only May clock, not `--TEST attacker --scale 1` (forced). No install.
 - `--TEST hq --multiplier 40` (or 11) requests only opposing HQ destruction. `--TEST offer` requests German surrender at ×11. Like `--TEST wallet` it takes neither parameter. `package.wallet_archive` seals the [Belleau budget observer](../../docs/tests/wallet.md) only.
+- `--TEST layers` takes neither parameter. `package.layers_archive` checks the [private sample edits](../../docs/tests/layers.md), not a player field.
 - `--TEST ground` takes neither scale nor multiplier. `package.ground_archive` seals [one scheduled field pair](../../docs/tests/ground.md) from the checked editor workspace; unknown layers fail closed.
 - `package.front_daily(rev,first,second,tile,description)` adds one battle-age scalar and two tactical bindings. `package.front_stock(src)` checks the private baseline; `verify_front(files,first,second,rev)` checks registrations, probe blobs and both byte-pinned solo kits. Rebuild and re-pin after formatting their Lua.
 - `package.memory_observer(rev,tile,receipt=False)` checks literal flags independent of spacing; `verify_memory` checks the full campaign registrations.

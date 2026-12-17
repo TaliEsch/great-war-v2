@@ -1,8 +1,7 @@
 # Offline map layers
 
 ## Interface
-- Lead only: `python3 -EsB -m tools.maps.mapformat.prepare SOURCE` provisions fresh scratch.
-  `python3 -B -m tools.maps.mapformat.reopen SAMPLE [--variant combined|shared] [--verify TAG]` stages or verifies the isolated overlay.
+- Lead only: `python3 -EsB -m tools.maps.mapformat.prepare SOURCE` provisions fresh scratch. `python3 -B -m tools.maps.mapformat.reopen SAMPLE [--variant combined|shared] [--verify TAG]` stages or verifies the isolated overlay.
 - [Trials and tests](../../../workers/W72-report.md): under a heavy claim use `python3 -B -m tools.maps.mapformat` with:
 - `inventory [--layout] [PATH ...]` emits identities and layout probes (JSON lines). Defaults: `work/game/{SampleMods,TerrainEditorData/ModSampleFiles}`. `trace [PATH ...]` probes CRC32 and up to eight chunk boundaries. Probes bound the first stored part (32 MiB inflation limit); these are not integrity validators.
 - `ranges PATH ...` probes body then directory CRC; `residuals PATH ...` compares alternatives (needs libxxhash.so.0).
@@ -37,4 +36,5 @@
 ## Side effects
 - `calibrate` temporarily stages an authenticated independent W20 checkpoint. Offline edits emit a new 0600 layer in
   fresh scratch under `/tmp/opencode`, or `--output` an absent absolute file in a private physical 0700 subdirectory there.
-- Keep outputs private. No editor launch, packaging or game access. Lead owns [isolated reopen](../../../maps/sample/README.md).
+- Keep outputs private. No CLI editor launch, packaging or game access. Lead owns [isolated reopen](../../../maps/sample/README.md).
+- `carriage.files(game)` returns the private [Layers](../../../docs/tests/layers.md) kit. `check(root)` verifies the extracted set, including SHARED navigation. Neither installs.
