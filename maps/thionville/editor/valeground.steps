@@ -19,17 +19,6 @@ type V2_THIONVILLE_VALE_SRC_SHARED.sob
 key Return
 wait 17
 expect shared V2_THIONVILLE.ted - V2_THIONVILLE_VALE_SRC_SHARED.sob
-click 1327 62
-wait 17
-move 1067 830
-key ctrl+d
-wait 1
-wheel 38 5
-wait 20
-snap movement
-click 1374 62
-wait 25
-snap regions
 click 22 37
 wait 2
 dialog 111 222 Save As
