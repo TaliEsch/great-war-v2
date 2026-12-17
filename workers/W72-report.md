@@ -143,6 +143,8 @@ python3 -B -m unittest tools.maps.tests.test_contours
 - Same `contours` command: `heights.extension` continues from pass 300 until exact stability or pass 600. `best` = fewest wrong and earliest pass; `peak` = most original misses fixed together, first such pass, and original matches lost then. `never` counts original misses not hit even once; `still_low` separates lag from overshoot. All misses eventually hit, but neither improves globally. Thionville peaks at 857 recovered on 319, losing 36,209; W20 at 1,114 on 346, losing 26,459.
 - `selective` freezes cells exactly matching native after 300 and each further pass. Stops on equality, overshoot, stability or 600. Exact at 324 and 355 respectively with **no clipping**. This is a feasibility control using the answer, **not** a predictor. A single extra pass count cannot explain either field.
 
+- `heights.peaks`: largest absolute error per half, measured from each side (centre column goes west). Insets: Thionville east 28; W20 west 26, east 27. `extension.columns` tests picking a different **snapshot** of the global run per column. `tightest` = X, earliest pass without undershoot, latest without overshoot, bounded to 300–600 (601/299 mean impossible). 34 columns incompatible on Thionville (X=641 needs ≥310 and ≤300); 122 on W20 (X=39 needs ≥332 and ≤312). This does not exclude a sweep that feeds updates back into neighbouring columns.
+
 ## Dry copies
 One isolated import, lead only. Follow [VALE](../maps/elevation/README.md) through `prepare` in a fresh room. Separate heavy claim per command. Keep `loaded`, `saved`, `complete` readbacks; stop on any warning beyond the scripted size confirmation. No movement generation or game.
 ```sh
