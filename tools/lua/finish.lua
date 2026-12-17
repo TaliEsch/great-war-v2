@@ -274,14 +274,17 @@ local function trial(winner, scale, variant, swap)
         )
     end
     local function conclude()
-    if resolve then
-        confirm(#log == 0)
-        resolve()
-        local sent = not variant or variant == 'fault'
-        confirm(table.concat(log) == (sent and '4:event:HARDCHOICE_AI_SURRENDER_AS_GERMANS_00' or ''), variant)
-    else
-        check_result()
-    end
+        if resolve then
+            confirm(#log == 0)
+            resolve()
+            local sent = not variant or variant == 'fault'
+            confirm(
+                table.concat(log) == (sent and '4:event:HARDCHOICE_AI_SURRENDER_AS_GERMANS_00' or ''),
+                variant
+            )
+        else
+            check_result()
+        end
     end
     conclude()
 end
