@@ -2,86 +2,86 @@
 
 import argparse
 import os
+from importlib import import_module
 from pathlib import Path
 
 from tools.maps import mapio
 from tools.maps.mapio import require
 
 from . import identity
-from importlib import import_module
 
-STEM = 'PUB_20x25_MAP_01_00'
-MOVE = '3c8c0f8704732344110026964bf874304c2314c58fe8933562a9dcf66c32f8b5'
+STEM = "PUB_20x25_MAP_01_00"
+MOVE = "3c8c0f8704732344110026964bf874304c2314c58fe8933562a9dcf66c32f8b5"
 PINS = {
-    '.ted':'2d50b25d44329344d404a2ca8cae2299c0523349cd8e64a5d53fcf6bd4dad49f',
-    '_ALLIED_CTRL.cpd':'2026fee1dd6f0fee5880b1c09b276e773c92d3f1afa1f8000fabbafd76aaa712',
-    '_ALLIED_CTRL.gpd':'e0c7f03cdb483266f4ca42bbed195136874b373142aa757040615d602807c685',
-    '_ALLIED_CTRL.sob':'a76dbe7524ef039ac4db416b103f755b831afd5037027396e3cdc6f7dd1a2fd7',
+    ".ted": "2d50b25d44329344d404a2ca8cae2299c0523349cd8e64a5d53fcf6bd4dad49f",
+    "_ALLIED_CTRL.cpd": "2026fee1dd6f0fee5880b1c09b276e773c92d3f1afa1f8000fabbafd76aaa712",
+    "_ALLIED_CTRL.gpd": "e0c7f03cdb483266f4ca42bbed195136874b373142aa757040615d602807c685",
+    "_ALLIED_CTRL.sob": "a76dbe7524ef039ac4db416b103f755b831afd5037027396e3cdc6f7dd1a2fd7",
 }
 
 
 def marker(sample):
     """Rename a sample quartet; change only the one known coordinate in the bytes."""
-    folder = sample / 'SampleMods/SkirmishTestMap/Data/Art/Maps'
+    folder = sample / "SampleMods/SkirmishTestMap/Data/Art/Maps"
     result = {}
-    for suffix,pin in PINS.items():
-        sub = {'.ted':'','.sob':'ServerObjects'}.get(Path(STEM+suffix).suffix,'Passability')
-        path=folder/sub/(STEM+suffix)
-        require(path.resolve(strict=True)==path and path.is_file(),'linked sample')
-        data=path.read_bytes()
-        require(identity(data)['sha256']==pin,'not the stock sample')
-        if suffix.endswith('.sob'):
-            data=import_module('tools.maps.mapformat.sob').Objects(path,data).move(3,'x',-8591.274414)
-            require(identity(data)['sha256']==MOVE,'unexpected edit')
-        result[mapio.MODEL['files']['sample']+suffix]=data
+    for suffix, pin in PINS.items():
+        sub = {".ted": "", ".sob": "ServerObjects"}.get(Path(STEM + suffix).suffix, "Passability")
+        path = folder / sub / (STEM + suffix)
+        require(path.resolve(strict=True) == path and path.is_file(), "linked sample")
+        data = path.read_bytes()
+        require(identity(data)["sha256"] == pin, "not the stock sample")
+        if suffix.endswith(".sob"):
+            data = import_module("tools.maps.mapformat.sob").Objects(path, data).move(3, "x", -8591.274414)
+            require(identity(data)["sha256"] == MOVE, "unexpected edit")
+        result[mapio.MODEL["files"]["sample"] + suffix] = data
     return result
 
 
 def inspect(folder):
     """Authenticate *every* overlay input independently of the staging process."""
-    mapio.private(folder,exact=True)
-    stem = mapio.MODEL['files']['sample']
-    files = {stem+suffix:MOVE if suffix.endswith('.sob') else pin for suffix,pin in PINS.items()}
-    require({p.name for p in folder.iterdir()}==files.keys(),'different input set')
-    for name,pin in files.items():
-        path=folder/name
-        mapio.private(path,False,exact=True)
-        require(mapio.digest(path)==pin,'different sample bytes')
-    return ''.join(f'{digest}  {name}\n' for name,digest in sorted(files.items()))
+    mapio.private(folder, exact=True)
+    stem = mapio.MODEL["files"]["sample"]
+    files = {stem + suffix: MOVE if suffix.endswith(".sob") else pin for suffix, pin in PINS.items()}
+    require({p.name for p in folder.iterdir()} == files.keys(), "different input set")
+    for name, pin in files.items():
+        path = folder / name
+        mapio.private(path, False, exact=True)
+        require(mapio.digest(path) == pin, "different sample bytes")
+    return "".join(f"{digest}  {name}\n" for name, digest in sorted(files.items()))
 
 
-def verify(work,tag):
+def verify(work, tag):
     """Require matching recipe, unbroken title evidence, mount, temperature and closure."""
-    run=mapio.readback(work,'sample',tag,'marker',verify_images=True)
-    lines=(run/'console').read_text(errors='replace').splitlines()
-    require('read-only Data and Custom_Maps, cpu0 nice19 lp1' in lines, 'missing mount')
-    mapio.private(run/'overlay',False,exact=True)
-    require((run/'overlay').read_text()==inspect(work/'sample'),'incorrect input receipt')
-    print('peak mC',max(mapio.temperatures(lines)))
+    run = mapio.readback(work, "sample", tag, "marker", verify_images=True)
+    lines = (run / "console").read_text(errors="replace").splitlines()
+    require("read-only Data and Custom_Maps, cpu0 nice19 lp1" in lines, "missing mount")
+    mapio.private(run / "overlay", False, exact=True)
+    require((run / "overlay").read_text() == inspect(work / "sample"), "incorrect input receipt")
+    print("peak mC", max(mapio.temperatures(lines)))
 
 
 def main():
     """Stage once, or check the same input bytes after a guarded reopen."""
-    parser=argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('sample',type=Path,help='absolute private work/game copy')
-    parser.add_argument('--verify',metavar='TAG')
-    args=parser.parse_args()
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("sample", type=Path, help="absolute private work/game copy")
+    parser.add_argument("--verify", metavar="TAG")
+    args = parser.parse_args()
     os.umask(0o077)
-    files=marker(args.sample)
-    work=mapio.ROOT/'work'
-    mapio.private(work,exact=True)
-    folder=work/'sample'
+    files = marker(args.sample)
+    work = mapio.ROOT / "work"
+    mapio.private(work, exact=True)
+    folder = work / "sample"
     if args.verify is None:
         folder.mkdir(mode=0o700)
-        for name,data in files.items():
-            with (folder/name).open('xb') as out:
+        for name, data in files.items():
+            with (folder / name).open("xb") as out:
                 out.write(data)
     inspect(folder)
     if args.verify is not None:
-        verify(work,args.verify)
-    for name,data in files.items():
-        print(name,identity(data))
+        verify(work, args.verify)
+    for name, data in files.items():
+        print(name, identity(data))
 
 
-if __name__=='__main__':
+if __name__ == "__main__":
     main()

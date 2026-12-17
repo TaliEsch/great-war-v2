@@ -816,9 +816,9 @@ def overlay(work, job, run):
         with (run / "overlay").open("x") as marker:
             marker.write("sparse\n" + before)
     elif mode == "sample":
-        source=work/"sample"
-        listing=import_module("tools.maps.mapformat.reopen").inspect(source)
-        with (run/"overlay").open("x") as marker:
+        source = work / "sample"
+        listing = import_module("tools.maps.mapformat.reopen").inspect(source)
+        with (run / "overlay").open("x") as marker:
             marker.write(listing)
     elif mode in ("duplicate", "sealed"):
         waist_field(work, work / "field")
