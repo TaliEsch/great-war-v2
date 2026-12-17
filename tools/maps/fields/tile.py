@@ -5,40 +5,24 @@ from math import dist
 from tools.twwf.package import manager_frame, manager_jpeg
 
 from .deploy import BOURLON, WAIST, D, plan, positions
+from .survey import SEALED, SPARSE
 from .waist_cores import OUTER, inset
 
 RING_CLEARANCE = 44
 
 
-CARDS = {
-    WAIST: (
-        "Belleau",
-        "The waist",
-        "Allies hold the south field and shoulder. Central Powers"
-        " hold the north wood and east rim. Test the two dark cores. "
-        "Push through the narrow middle or skirt the wood toward Bouresches?",
-    ),
-    BOURLON: (
-        "Bourlon",
-        "Two saddles",
-        "Allies hold the road bend and southern spur. Central Powers hold the village gate and eastern fold. "
-        "Fight for the western lanes or cross the eastern shoulder?",
-    ),
-}
+CARDS = {item["selected"].stem: item["card"] for item in (SEALED, SPARSE)}
 
 
 def briefing(stem, *, sparse=False):
-    name, title, choice = CARDS[stem]
+    name, title, choice = CARDS[stem]["caption"]
+    rules = "Each side starts with two points plus HQ. Optional layout: eight basic trenches."
     if sparse:
-        return (
-            f"V2 | Setup only: {name}",
-            "Deployment check only. No woodland cover. Green patches are paint only. Check both starts and reserves. "
-            "Each side starts with two points plus HQ. Optional layout: eight basic trenches.",
+        warning = (
+            "Deployment check only. No woodland cover. Green patches are paint only. Check both starts and reserves."
         )
-    return (
-        f"V2 | {name} Wood: {title}",
-        f"Skirmish. {choice} Each side starts with two points plus HQ. Optional layout: eight basic trenches.",
-    )
+        return f"V2 | Setup only: {name}", f"{warning} {rules}"
+    return f"V2 | {name} Wood: {title}", f"Skirmish. {choice} {rules}"
 
 
 def project(xy):
@@ -49,7 +33,7 @@ def project(xy):
 
 
 def tile(stem, anchors, *, sparse=False):
-    name, title, _ = CARDS[stem]
+    name, title, _ = CARDS[stem]["caption"]
     targets = positions(stem)
     if any(tuple(anchors[k]) != tuple(xy) for k, xy in targets.items()):
         raise ValueError("diagram differs from deployment")

@@ -163,7 +163,7 @@ Three parallel tools serve [one return question](docs/tests/fast-return.md), not
 
 [W72](workers/W72.md) adds lossless readers/writers in [`tools/maps/mapformat`](tools/maps/mapformat/README.md). Reuse `tools.maps.editor`, existing coordinate and region checks and authenticated private inputs. Preserve unknown chunks; copying an opaque file is not decoding. Keep stock, diffs and edited game files private. Track per-format byte identity, changed fields, editor reopen and independent P/E game evidence separately. The isolated editor and one-game discipline still apply. No player build change.
 
-[Layers](docs/tests/layers.md) reuses the `shared` read-only editor inputs. `mapformat.carriage` maps them back to the pinned sample names and rechecks the extracted set under `package.layers_archive`. The instance names SHARED for navigation; checking CTRL alone would miss that pair. A load proves compatibility, not which files were consulted.
+[Layers](docs/tests/layers.md) reuses the `shared` read-only editor inputs. `mapformat.carriage` maps them back to the pinned sample names and rechecks the extracted set under `package.layers_archive`. The instance names SHARED for navigation; checking CTRL alone would miss that pair. The editor checked the seven inputs together in `shared-view`. The [P33 contract](workers/P33-contract.md) separates the sealed archive, named game load and observed movement; even all three cannot identify which files the game consulted.
 
 ### Evidence boundary · 17 Dec
 
