@@ -1,5 +1,15 @@
 # Owner decisions
 
+## Active rules
+
+- [Deep Front first](#17-dec--same-size-slices-and-captured-trenches): equal windows, only the former enemy build zone overlaps. [Native pushes only](#17-dec--grade-depth-and-persistent-ground); preserve actual works and damage by depth. [No gameplay DLL now](#evening-16-dec-2026--deep-front-sliding-battlefield).
+- [All AI paused](#17-dec--ai-pause) until the owner decides after the study. No replacement mechanic. [Prioritize mod play](#17-dec--gameplay-before-tools), freeze successful asset tools and leave unneeded worker slots empty.
+- [Daily integrated build](#evening-16-dec-2026--quality-and-time-budget); verified-only trial 22 Dec evening unless cancelled. At least through mid-January, no freeze or final deadline. Two mechanics maximum. Test within 48 h of implementation or shrink/cut; [finished verified count](#17-dec--verified-mechanics-and-milestones) grows every 48 h. No resets.
+- [Build small](#evening-16-dec-2026--build-and-test-more-write-less). One design round at most; ≤10 busy workers, 6 GB free admission. [Independent contract before play](#evening-16-dec-2026--evidence-and-recovery); only evaluators grade and promote. Stop and write what failed / one change after 20 consecutive stalled actions or 8 failed attempts on one coding issue. Another 8 → fresh worker with notes.
+- [P workers play](#16-dec-2026-later--play-testing-in-the-game-recorded-by-claude) via the [lead-owned guard](#evening-16-dec-2026--lead-owns-runner-and-testing). One game or editor, offline single-player, restore saves and remove the mod. No manual profile/install access, Steam changes, secrets, spending or publishing. TEST stays private.
+- [Tctl](#17-dec--short-loading-spikes): abort at ≥95°C immediately, ≥92°C for 10 continuous seconds or a missing, ambiguous or invalid reading. No CPU changes. [Dedicated desktop](#17-dec--dedicated-desktop), [ordinary notice allowed](#17-dec--project-read-access); [fix premeasurement failures and relaunch the same day](#17-dec--fix-and-relaunch) after cleanup, never waive safety.
+- [Protected master](#16-dec-2040--public-source-protected-master): same-repo PR even for notes, [plain-English reason](#evening-16-dec-2026--explain-why), [strict checks](#evening-16-dec-2026--strict-automated-quality-gate), both review and CI green at the tip, squash only. [Maps are data](#17-dec--maps-as-data). [Keep both overviews current](#evening-16-dec-2026--living-project-overview) and [the ledger short](#17-dec--lead-housekeeping).
+
 **Current Git policy:** [public source, protected master](#16-dec-2040--public-source-protected-master) supersedes older private-remote and direct-note instructions.
 
 **Project overview:** [plan](PLAN.md) and [architecture](ARCHITECTURE.md). **Current schedule:** [evening time budget](#evening-16-dec-2026--quality-and-time-budget) and [16 Dec afternoon rules](#afternoon-decisions--16-dec-2026--current-schedule-and-scope) supersede all earlier deadlines.
@@ -272,3 +282,19 @@ Claude's separate 24-hour offline Gemini study is independent. Do not access it,
 ## 17 Dec · AI pause
 
 Owner via Claude: **pause all AI work** pending the independent Gemini study, expected around 18 Dec 16:00 UTC. Finish only the runs and evaluations already under way (Hold versus March). No new AI runs, workers, research or designs. Do not read or depend on the separate study. The expected time is not permission to resume: wait for the owner to decide what to share and what comes next. Focus on the first Deep Front slide (P34) and map work. No new mechanic in place of AI.
+
+## 17 Dec · lead housekeeping
+
+Owner via Claude: check private work before retiring merged lead worktrees; automate retirement in `pr-merge`. Keep [PROGRESS](PROGRESS.md) around 150 lines with the ledger, verified milestones, next mechanic, slots and recent results. Move Days 1–2 to the [archive](docs/archive/PROGRESS-archive.md); drop per-PR line-count and duplicate boilerplate. Keep a linked summary of active rules above the intact history. Review reads the rules from master, not the candidate branch.
+
+## 17 Dec · gameplay before tools
+
+Owner via Claude, effective immediately. Prioritize `mod/` and real play-tests. Idle worker slots are preferable to speculative tooling; the lead keeps pushing gameplay. Start a tooling worker only to unblock a named `mod/` change or a specific failed play-test. Play-test speed and reliability count. At most **one general tooling worker** at a time. Every PR touching `tools/` must name the `mod/` mechanic or failed P-run it unblocks in `--why`. Accuracy, extra regression coverage and nicer abstractions wait for gameplay need.
+
+**Freeze** a tool once its asset loads and plays in-game. Reopen only for a player-visible defect found in play. Map work counts as Deep Front only when producing the next playable slice. Prefer written heights and one recorded editor Save As, not byte-perfect editor internals. This takes precedence over earlier open-ended map investigations and consolidation work.
+
+The 07:30 and rotation `[METER]` reports mod gameplay feat/fix, mod style, tools, docs-only and verified count. Information only, not a quota or a change to the evidence clocks. Batch the rules and housekeeping in one PR.
+
+## 17 Dec · mechanics and Lua studies
+
+Owner via Claude: read the two completed studies as **offline proposals**. Depot route 1A first, 1B fallback. Same-turn debit, turn-start upkeep with tooltip and the `AIDefaultPersonalities.xml` wrapper pointer are acceptable. Start none before the current Deep Front step unless a better next mechanic warrants it. The cap and AI pause stand. A small player-visible stock fix verified in play may count as a milestone, not as a mechanic. Leave AI bugs until the separate AI study and owner decision.
