@@ -12,6 +12,7 @@ from tools.twwf import mapio
 from tools.twwf.validation import require
 
 from . import BINARY, OBJECTS, SUFFIXES, files, identity
+from .calibration import compare
 from .ch import trace
 from .probe import survey
 from .sob import AXES, Objects
@@ -81,7 +82,9 @@ def inspect(path):
 
 def run(args):
     """Yield one JSON-compatible record per action or layer."""
-    if args.verb == "diff":
+    if args.verb == "calibrate":
+        yield compare(args.patch)
+    elif args.verb == "diff":
         yield difference(args.before.read_bytes(), args.after.read_bytes())
     elif args.verb in ("move", "clear"):
         require(args.source.suffix.lower() in OBJECTS, "expected .sob file")
@@ -107,6 +110,7 @@ def main():
     """Dispatch offline map commands."""
     parser = argparse.ArgumentParser(description=__doc__)
     verbs = parser.add_subparsers(required=True, dest="verb")
+    verbs.add_parser("calibrate").add_argument("patch", type=Path)
     scan = verbs.add_parser("inventory")
     scan.add_argument("paths", type=Path, nargs="*")
     scan.add_argument("--layout", action="store_true")
