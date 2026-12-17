@@ -38,3 +38,17 @@
 - Under heavy: `lua5.1 tools/lua/ground.lua [work/game/ModTools/src/lua/ [LAYOUT_ROOT/ [advance]]]`.
   Fake engine; default [layouts](../maps/thionville/layout.py) require two offers per side, no pad.
   `advance` requires one extra first VALE north offer at (2420,−1180). Never offer it on RIDGE.
+
+## Belleau wallet (private skirmish TEST only)
+- [Interface and row key](../../docs/tests/wallet.md): require [V2_TESTWallet](V2_TESTWallet.lua) last
+  in `V2_WAIST_00`. Existing fill, objective and phase callbacks forward stock arguments and results.
+- Invariants: F only at first fill entry before mode assignment, pre-battle, setup or Live; require
+  non-campaign. S/L require `SKIRMISH`. All require distinct human Allied A / nonhuman German B
+  on opposing teams. Snapshot once per stage, never retry. A missed Setup disables Live.
+- At most 35 ASCII characters. Only whole nonnegative readings: currency ≤999999, reserves ≤999,
+  population ≤99. No estimation. An unavailable field does not invalidate other getters.
+- Side effects: expose the designer group, write S then L to bonus row 1 and F once to bonus row 2
+  at setup. No new rows, clock edits, player writes, AI requests or score changes.
+- Under heavy: `lua5.1 tools/lua/test_wallet.lua [LUA_ROOT/ STOCK_SRC/lua/]`. Private replay uses
+  the instrumented Belleau entry, stock objectives and one stock Live dispatch. Timer, scoring,
+  point objects and player getters are doubles. Neither replay establishes native timing or fit.
