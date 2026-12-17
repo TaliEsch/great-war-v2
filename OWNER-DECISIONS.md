@@ -184,3 +184,9 @@ Every PR starts with `### Why` and one to three plain-English sentences about th
 ## 16 Dec 20:40 · public source, protected master
 
 The owner made `TaliEsch/great-war-v2` public so GitHub can enforce **master gate**. No bypass for anyone: every change, including notes, requires a same-repository PR, successful `gemini-review` and `check` on its tip, and a squash merge. No direct master commits, pushes, force-pushes or deletion. Ignore all fork PRs and never merge one. Batch docs, handoffs and briefs on a branch; Markdown-only changes get deterministic precheck approval instead of a code review. No scheduled bulk pushes. This is not permission to publish on the Workshop or share builds, game content, credentials, personal data or private evidence.
+
+## 17 Dec · project read access
+
+The owner approved broad read access for the lead and all Great War worker sessions, including future worktrees. No per-evaluator grants needed. Credential files, private keys, service configuration and environment secrets stay excluded. This does not widen task scope or permit manual profile, save, install or Workshop access. Evaluators only read assigned evidence; testers write only their own run folder. Keep originals private.
+
+**17 Dec · timed return clearance (Claude).** The zero-input P15 viewer failure was an infrastructure stop, not one of the two packages. One fresh run with the same sealed ×40 is authorized after viewer checks; one sealed ×11 control only if the route is demonstrated. No new build, clock reset or general retry permission.

@@ -1,0 +1,9 @@
+# Deep Front · P17 probe and conditional P18 control
+
+Both arms incorporate all five [timed return criteria](P15-contract.md) at `ff86141dd82fd1a37db8d311cc585103fcb04a06`. Replace P15/E5 with the assigned pair below throughout. Before **each** launch both workers must agree both contract blobs and independently read the [preflight files](README.md#evidence-access-before-launch). Each evaluator checks only their own uninterrupted campaign against all five criteria. Score telemetry gaps separately. No fixture, save, reload, forced result, substitution across games or retry.
+
+- **P17 / E7 · ×40.** The [sealed probe](P17.md), unchanged. P15 stopped at the warning without input. Neither P15 nor the Day 3 skirmish contributes evidence. Prediction: May A → June B.
+- **P18 / E8 · ×11 only on separate clearance.** Require E7 confirmation of P17’s timed route through June with both visits identified, same owners, measured N0/17 → N1/18 and clean closure. Otherwise hold. Use only the [sealed control](P18.md), `V2_TEST clock 11` General Loaded with its matching tile. For criterion 4 predict May `DF A R32 N0 Age17` → June `DF A R32 N1 Age18`, both `FAR_20X25_MAP_02_000_ALLIED_1916`. If B appears instead with those inputs, record a contradiction. Do not infer an ID from the tag.
+- Hold opening, route, manual engagement, deployment (one ordinary French infantry at the friendly command approach), 1×, natural expiry and one turn advance fixed. Record any deviations, actual result and owner continuity, not just the final month. Stop after the June deployment readings; **no second live battle**. Reserve time to quit normally without saving.
+
+Only matched ×40 A → B and ×11 A → A support the [predicted count effect](../docs/tests/selector.md). Use E7’s independent findings for comparison, not a second folder of originals. Neither assignment promotes a mechanic, proves an outcome-driven shift or establishes transfer of trenches.
