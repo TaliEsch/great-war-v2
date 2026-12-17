@@ -19,7 +19,7 @@
 
 - 19:23 · P35b reached an untouched June deployment. [E25](docs/tests/E25.md) confirmed the same position, facing and owner, empty before new infantry. No capture or shifted bounds. Closed, removed and restored.
 - 18:56 · [Gameplay first](OWNER-DECISIONS.md#17-dec--gameplay-before-tools). W72 smoothing and W83 conversions stopped. Map edits only for the next playable slice; no identified player-visible defect warrants reopening successful asset tools.
-- 18:46 · [P35](workers/P35.md) stalled before activation. Guarded abort, closure, removal and restoration. P35b released with new preflights and passive startup on sealed `52d1fd3`; no verdict yet.
+- 18:46 · [P35](workers/P35.md) stalled before activation. Guarded abort, closure, removal and restoration. P35b used new preflights and passive startup on sealed `52d1fd3`.
 - 18:27 · [E23](docs/tests/E23.md): Four Layers loaded and played; an individual edit’s effect is unknown.
 - 17:35 · [E24](docs/tests/E24.md): May push, occupied work, no June. White outline rather than green on the confirmation frame. Earlier [E20](docs/tests/E20.md) reached June but no clear order. Change method, no third Ground package.
 - 16:55 · [E22](docs/tests/E22.md) matched the [E21](docs/tests/E21.md) setup. No Y contact established, no calibration or promotion. Hold versus March closed.
