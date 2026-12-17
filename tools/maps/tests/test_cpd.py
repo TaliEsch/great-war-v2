@@ -88,7 +88,6 @@ class Movement(unittest.TestCase):
                     identity(changed)["sha256"], "acb7ee7c3ea23362e84464104c10d4bff1b6bb84c699d9f781c54f43079a8804"
                 )
 
-
     def test_container_modes(self):
         raw = raster()
         self.assertEqual(ch.decode(ch.encode(raw, ch.STORED), ch.STORED), raw)
@@ -102,62 +101,64 @@ class Movement(unittest.TestCase):
 class Commands(unittest.TestCase):
     def setUp(self):
         self.root = Path(self.enterContext(tempfile.TemporaryDirectory()))
-        self.source = self.root / 'sample.CPD'
+        self.source = self.root / "sample.CPD"
         self.source.write_bytes(packed(raster()))
 
     def test_paint(self):
-        (record,) = cli('cpd', self.root)
-        self.assertTrue(record['roundtrip'])
-        self.assertEqual(record['shape'], [3,2])
-        self.assertEqual(record['movement'], {'0':6})
-        folder = self.root / 'output'
+        (record,) = cli("cpd", self.root)
+        self.assertTrue(record["roundtrip"])
+        self.assertEqual(record["shape"], [3, 2])
+        self.assertEqual(record["movement"], {"0": 6})
+        folder = self.root / "output"
         folder.mkdir(mode=0o700)
-        target = folder / 'edited.cpd'
-        with patch.object(calibration.mapio,'DROPS',self.root):
-            (report,) = cli('paint', self.source, 2,0,3,1,'--output',target)
-        self.assertEqual(report['after'], identity(target.read_bytes()))
-        self.assertEqual(cli('cpd', target)[0]['movement'], {'0':5, '4':1})
-        other = self.source.with_suffix('.sob')
-        for args in [('paint',other,2,0,3,1),('calibrate',other)]:
-            with self.assertRaisesRegex(ValueError,'expected .cpd'):
+        target = folder / "edited.cpd"
+        with patch.object(calibration.mapio, "DROPS", self.root):
+            (report,) = cli("paint", self.source, 2, 0, 3, 1, "--output", target)
+        self.assertEqual(report["after"], identity(target.read_bytes()))
+        self.assertEqual(cli("cpd", target)[0]["movement"], {"0": 5, "4": 1})
+        other = self.source.with_suffix(".sob")
+        for args in [("paint", other, 2, 0, 3, 1), ("calibrate", other)]:
+            with self.assertRaisesRegex(ValueError, "expected .cpd"):
                 cli(*args)
 
     def test_probes(self):
         data = self.source.read_bytes()
-        (record,) = cli('ranges',self.root)
-        self.assertIn(['stored',0,[12,28],data[12:28].hex(),0],record['matches'])
-        with patch.object(integrity.ctypes,'CDLL') as lib:
-            for name in ('XXH32','XXH64','XXH3_64bits'):
-                getattr(lib.return_value,name).return_value = 0
-            (record,) = cli('residuals', self.source)
-        self.assertEqual(record['head'],list(ch.HEADER.unpack_from(data)))
-        self.assertIn('stored_crc32c',record['residuals'])
+        (record,) = cli("ranges", self.root)
+        self.assertIn(["stored", 0, [12, 28], data[12:28].hex(), 0], record["matches"])
+        with patch.object(integrity.ctypes, "CDLL") as lib:
+            for name in ("XXH32", "XXH64", "XXH3_64bits"):
+                getattr(lib.return_value, name).return_value = 0
+            (record,) = cli("residuals", self.source)
+        self.assertEqual(record["head"], list(ch.HEADER.unpack_from(data)))
+        self.assertIn("stored_crc32c", record["residuals"])
         self.source.write_bytes(data[:35])
-        with self.assertRaisesRegex(ValueError,'short CH header'):
-            cli('ranges',self.source)
+        with self.assertRaisesRegex(ValueError, "short CH header"):
+            cli("ranges", self.source)
         truncated = packed(raster()[:112])
         names = [name for name, _ in integrity._coverage(*ch.first_part(truncated))]
-        self.assertEqual(names, ['plain','stored','deflate','stream'])
+        self.assertEqual(names, ["plain", "stored", "deflate", "stream"])
 
     def test_calibrate(self):
         fields = list(META.unpack_from(raster()))
         fields[5], fields[7] = 513, 312
         cells = fields[5] * fields[7]
-        raw = META.pack(*fields) + b''.join(ch.PAIR.pack(tag,cells*n)+bytes(cells*n) for tag,n in [(4,9),(3,5)])
+        raw = META.pack(*fields) + b"".join(
+            ch.PAIR.pack(tag, cells * n) + bytes(cells * n) for tag, n in [(4, 9), (3, 5)]
+        )
         data = packed(raw)
-        painted = Passability(data).paint(272,460,312,513)
+        painted = Passability(data).paint(272, 460, 312, 513)
         self.source.write_bytes(painted)
         with (
-            patch.object(calibration,'baseline',return_value=(data,{})),
-            patch.object(calibration,'PATCH_SIZE',len(painted)),
-            patch.object(calibration,'PATCH',identity(painted)['sha256']),
+            patch.object(calibration, "baseline", return_value=(data, {})),
+            patch.object(calibration, "PATCH_SIZE", len(painted)),
+            patch.object(calibration, "PATCH", identity(painted)["sha256"]),
         ):
-            (result,) = cli('calibrate',self.source)
-            self.assertEqual(result['count'],2120)
-            self.assertEqual(result['planes'],[dict(tag=4,low=[272,460,1],high=[311,512,1],old=[0],new=[4])])
+            (result,) = cli("calibrate", self.source)
+            self.assertEqual(result["count"], 2120)
+            self.assertEqual(result["planes"], [dict(tag=4, low=[272, 460, 1], high=[311, 512, 1], old=[0], new=[4])])
             self.source.write_bytes(data)
-            with self.assertRaisesRegex(ValueError,'not W26'):
-                cli('calibrate',self.source)
+            with self.assertRaisesRegex(ValueError, "not W26"):
+                cli("calibrate", self.source)
 
 
 load_tests = registered(Movement, Commands)

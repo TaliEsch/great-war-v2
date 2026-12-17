@@ -88,9 +88,9 @@ def _coverage(fields, part, plain):
         return
     p = plain[RECORDS_START:end]
     q = plain[end + PAIR.size :]
-    for h in [plain[META.size:RECORDS_START], PAIR.pack(4, 0), b""]:
+    for h in [plain[META.size : RECORDS_START], PAIR.pack(4, 0), b""]:
         for t in [plain[end : end + PAIR.size], PAIR.pack(3, 0), b""]:
-            for meta in [plain[:META.size], plain[8:META.size], plain[16:META.size], b""]:
+            for meta in [plain[: META.size], plain[8 : META.size], plain[16 : META.size], b""]:
                 yield f"{len(meta)}-{h.hex()}-{t.hex()}", meta + h + p + t + q
     yield "first", p
     yield "second", q
