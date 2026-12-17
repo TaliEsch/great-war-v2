@@ -21,6 +21,7 @@ from .integrity import ranges, residuals
 from .mesh_diff import compare_gpd
 from .occupancy import occupancy
 from .probe import survey
+from .quartet import MODES, audit
 from .sob import AXES, Objects
 from .ted import Terrain, probe_ted
 from .ted_diff import compare_ted
@@ -94,6 +95,9 @@ def run(args):
     comparisons = {"terrain-diff": compare_ted, "cpd-diff": compare_records, "mesh-diff": compare_gpd}
     if args.verb in comparisons:
         yield comparisons[args.verb](args.before, args.after)
+        return
+    if args.verb == "quartet":
+        yield audit(args.sample, args.mode)
         return
     if args.verb == "border":
         yield border(args.cpd, args.gpd, args.visit)
@@ -221,6 +225,9 @@ def main():
     scan.add_argument("--layout", action="store_true")
     for name in ("terrain", "gpd", "sob", "cpd", "trace"):
         verbs.add_parser(name).add_argument("paths", type=Path, nargs="*")
+    trial = verbs.add_parser("quartet")
+    trial.add_argument("sample", type=Path)
+    trial.add_argument("mode", choices=MODES)
     edge = verbs.add_parser("border")
     edge.add_argument("visit", choices=("VALE", "RIDGE"))
     edge.add_argument("cpd", type=Path)

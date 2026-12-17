@@ -5,13 +5,16 @@ from collections import Counter
 from tools.twwf.validation import require
 
 from . import identity
-from .gpd import AUX, Navigation
+from .gpd import AUX, HEADER, META, VERTEX, Navigation
 
 
 def _changes(a, b):
-    if a.header != b.header:
+    if HEADER.pack(*a.header) != HEADER.pack(*b.header):
         yield "header"
-    if a.vertices != b.vertices:
+    # Float equality alone would erase a signed-zero carriage marker.
+    if len(a.vertices) != len(b.vertices) or any(
+        VERTEX.pack(*p) != VERTEX.pack(*q) for p, q in zip(a.vertices, b.vertices, strict=True)
+    ):
         yield "vertices"
     if len(a.polygons) != len(b.polygons) or any(p[1:] != q[1:] for p, q in zip(a.polygons, b.polygons, strict=True)):
         yield "polygons"
@@ -34,7 +37,7 @@ def compare_mesh(a, b):
         if differences - {"links", "first_link"}:
             changed.append(key)
     return dict(
-        metadata=a.meta != b.meta,
+        metadata=META.pack(*a.meta) != META.pack(*b.meta),
         removed=sorted(old.keys() - new.keys()),
         added=sorted(new.keys() - old.keys()),
         counts=counts,
