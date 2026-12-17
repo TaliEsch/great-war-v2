@@ -70,6 +70,12 @@ class Quartet(unittest.TestCase):
                 quartet.build("sob", invalid)
         with self.assertRaisesRegex(ValueError, "pin mismatch"):
             quartet.build("stock", parts)
+        parts[GPD] = stored(mesh=9)
+        with (
+            patch.object(reopen, "PINS", {k: identity(v)["sha256"] for k, v in parts.items()}),
+            self.assertRaisesRegex(ValueError, "missing GPD mesh 0"),
+        ):
+            quartet.verify("stock", parts)
         parts[GPD] = stored(mesh=0)
         fake = {k: identity(v)["sha256"] for k, v in parts.items()}
         with (
@@ -84,6 +90,10 @@ class Quartet(unittest.TestCase):
     def test_pins(self):
         self.assertEqual(quartet.pins("stock"), reopen.PINS)
         self.assertEqual(quartet.pins("combined"), quartet.EDITS)
+        self.assertEqual(quartet.pins("shared-stock"), {**reopen.PINS, **quartet.SHARED_PINS})
+        self.assertEqual(quartet.pins("shared"), {**quartet.EDITS, **quartet.SHARED_EDITS})
+        for key in (CPD_SHARED, GPD_SHARED):
+            self.assertNotEqual(quartet.SHARED_EDITS[key], quartet.SHARED_PINS[key])
         for key, mode in [(SOB, "sob"), (TED, "ted"), (CPD, "cpd"), (GPD, "gpd")]:
             self.assertNotEqual(quartet.EDITS[key], reopen.PINS[key])
             self.assertEqual(quartet.pins(mode), {**reopen.PINS, key: quartet.EDITS[key]})

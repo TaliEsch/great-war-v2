@@ -66,7 +66,8 @@ def pins(mode):
 
 
 def _tile(data):
-    mesh = Navigation(data).meshes[0]
+    mesh = Navigation(data).meshes.get(0)
+    require(mesh is not None, "missing GPD mesh 0")
     tile = next((t for t in mesh.slots if t and t.key == TILE), None)
     require(tile is not None and len(tile.vertices) > VERTEX, "no GPD marker vertex")
     return tile
