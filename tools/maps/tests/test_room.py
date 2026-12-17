@@ -133,16 +133,32 @@ class Room(unittest.TestCase):
                 / (reopen.STEM + suffix)
             )
         sha = identity(b"fixture")["sha256"]
+        edited = {k: k.encode() for k in parts}
+        hashes = {"shared-stock": dict.fromkeys(parts, sha), "shared": {k: identity(v)["sha256"] for k, v in edited.items()}}
+        with self.assertRaisesRegex(ValueError, "bad sample overlay"):
+            reopen.edits("stock", parts)
         with (
             patch.object(reopen, "SHARED_PIN", sha),
-            patch("tools.maps.mapformat.quartet.pins", return_value=dict.fromkeys(parts, sha)),
-            patch("tools.maps.mapformat.quartet.build", return_value=parts) as build,
+            patch("tools.maps.mapformat.quartet.pins", side_effect=hashes.__getitem__),
+            patch("tools.maps.mapformat.quartet.build", return_value=edited) as build,
             patch("sys.argv", ["reopen", str(self.sample), "--variant", "shared"]),
         ):
             reopen.main()
             build.assert_called_once_with("shared", parts)
             folder = self.work / "sample-shared"
-            self.assertEqual(len(reopen.inspect(folder, "shared").splitlines()), 7)
+            receipt = reopen.inspect(folder, "shared")
+            self.assertEqual(len(receipt.splitlines()), 7)
+            for suffix, expected in (edited | {reopen.SHARED:b"fixture"}).items():
+                self.assertEqual((folder/(mapio.MODEL["files"]["sample"]+suffix)).read_bytes(), expected)
+            run = self.work / "run"
+            local(run / "console", b"read-only Data and Custom_Maps, cpu0 nice19 lp1\nTctl 1 81000")
+            overlay = local(run / "overlay", receipt.encode())
+            with patch.object(mapio, "readback", return_value=run) as read:
+                reopen.verify(self.work, "view", "shared")
+                read.assert_called_once_with(self.work, "sample", "view", "shared", verify_images=True)
+                overlay.write_text(reopen.inspect(self.work / "sample"))
+                with self.assertRaisesRegex(ValueError, "incorrect input"):
+                    reopen.verify(self.work, "view", "shared")
             with self.assertRaisesRegex(ValueError, "different input set"):
                 reopen.inspect(folder)
 

@@ -36,7 +36,7 @@ def pins(version, *, edited):
 
 
 def marker(sample, version=None):
-    """Rename a sample quartet; edit just the marker or all four pinned parts."""
+    """Rename a pinned sample; edit the marker alone, CTRL quartet or both navigation pairs."""
     require(sample == isolate.DATA.parent, "not the private sample root")
     mapio.private(sample, exact=True)
     folder = sample / "SampleMods/SkirmishTestMap/Data/Art/Maps"
@@ -66,13 +66,14 @@ def marker(sample, version=None):
 
 def edits(version, result):
     """Apply the pinned layer transforms, passing SHARED objects through untouched."""
+    require(version in VARIANTS, "bad sample overlay")
     parts = dict(result)
     fixed = {SHARED: parts.pop(SHARED)} if version == "shared" else {}
     return import_module("tools.maps.mapformat.quartet").build(version, parts) | fixed
 
 
 def directory(work, version):
-    """Do not replace or reuse the single-marker input for a four-format trial."""
+    """Keep the marker, CTRL and SHARED input sets separate."""
     require(version is None or version in VARIANTS, "bad sample overlay")
     return work / ("sample" if version is None else "sample-" + version)
 
