@@ -4,7 +4,8 @@ from datetime import date
 from pathlib import Path
 from xml.etree import ElementTree as ET
 
-from tools.twwf import package, variant
+from tools.maps import variant
+from tools.twwf import package
 from tools.twwf.validation import label, one, require, text, unique
 
 INSTANCES = "Data/XML/V2_TESTEdgeInstances.xml"

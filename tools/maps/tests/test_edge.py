@@ -7,10 +7,10 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from xml.etree import ElementTree as ET
 
-from tools.maps import edge
-from tools.twwf import package, variant
+from tools.maps import edge, variant
+from tools.maps.tests.test_variant import CAMPAIGN_REGION, JUNE, MAY, fields, fixture
+from tools.twwf import package
 from tools.twwf.tests import registered
-from tools.twwf.tests.test_variant import CAMPAIGN_REGION, JUNE, MAY, fields, fixture
 
 FAMILY = "V2_THIONVILLE_ALLIED"
 REGIONS = "xml/Objects/Strategic/Strategic_Regions.xml"
