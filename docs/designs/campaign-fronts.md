@@ -1,5 +1,7 @@
 # Which battlefield is this? · 16 December · static audit and campaign evidence
 
+Current [Deep Front pilot](deep-front.md): same-size slices, not a fixed build line. The stock layout below is a control.
+
 ## A matched pair for the first persistence check
 
 Start with **Verdun → Thionville**, not a random skirmish. Use **Verdun → Metz** as a separate unvisited comparison if still available. These are distinct edges but have the **same pinned layout family and orientation**. A return to the same terrain is therefore not evidence that the game remembered a battle. Conversely, different aged terrain need not mean the edge changed. The 1916 start also gives the two destinations different forces: neither balance nor combat results are matched controls.
