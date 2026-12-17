@@ -3,6 +3,7 @@
 import argparse
 import json
 import os
+import re
 from pathlib import Path
 
 from tools.maps import mapio
@@ -20,7 +21,18 @@ def verify_inputs(folder, *, saved=False):
     expected = set(elevation.PINS)
     if saved:
         expected.update(OUTPUT + suffix for suffix in (".cpd", ".sob", ".gpd"))
-    require({p.name for p in folder.iterdir()} == expected, "unexpected relief files")
+    names = {p.name for p in folder.iterdir()}
+    backup = folder / "Backup"
+    if saved and backup.name in names:
+        names.remove(backup.name)
+        mapio.private(backup)
+        copies = list(backup.iterdir())
+        pattern = re.escape(OUTPUT) + r"![0-9]{4}(?:_[0-9]{2}){2}-[0-9]{2}(?:;[0-9]{2}){2}\.sob"
+        require(len(copies) == 1 and re.fullmatch(pattern, copies[0].name), "unexpected backup")
+        original = folder / (OUTPUT + ".sob")
+        mapio.private(original, False)
+        mapio.verify_file(copies[0], original.stat().st_size, mapio.digest(original))
+    require(names == expected, "unexpected relief files")
     for name in expected:
         mapio.private(folder / name, False)
     elevation.verify({k: (folder / k).read_bytes() for k in elevation.PINS})
