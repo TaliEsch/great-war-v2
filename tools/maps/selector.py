@@ -235,7 +235,6 @@ def selector(mod, game, **kwargs):
 def main(argv=None, *, xml=Path("work/game/ModTools/src/xml")):
     """Print an offline campaign forecast or report invalid inputs as CLI errors."""
 
-    # Also imported as top-level selector by the standalone preview builder.
     seats = import_module("tools.twwf.validation").SEATS
     variant = import_module("tools.maps.variant")
 

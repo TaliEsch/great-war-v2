@@ -16,9 +16,9 @@ From worktree root, queue **one job at a time**. This shorthand shows the action
 ```text
 tools/maps/studio/prepare
 python3 -B tools/maps/quentin/field.py
-tools/maps/studio/launch clean tools/maps/studio/create.steps
-tools/maps/studio/launch freshpass tools/maps/studio/generate.steps
-tools/maps/studio/launch opened tools/maps/studio/reopen.steps
+tools/maps/studio/launch clean tools/editor/create.steps
+tools/maps/studio/launch freshpass tools/editor/generate.steps
+tools/maps/studio/launch opened tools/editor/reopen.steps
 python3 -B tools/maps/studio/verify.py clean freshpass opened
 python3 -B tools/maps/studio/test_editor.py
 ```

@@ -6,7 +6,7 @@
 - Example from the repo root: `from tools.maps import mapio, drive`;
   `job = mapio.recipe('bourlon/height')`; `drive.validate(job.steps, job.mode)` returns action lines.
 - `recipe(name, version=None)` returns a Job with field, mode, steps, options and version.
-  Use `field/step`; the legacy `tools/maps/studio/STEP.steps` spelling aliases `quentin/STEP`.
+  Use `field/step`; the legacy `tools/editor/STEP.steps` spelling aliases `quentin/STEP`.
   Version selects an allowed overlay, not a map revision. `author` writes only a new
   sparse duplicate. Optional `layer` pins an earlier run tag and its SHARED CPD/GPD
   byte counts and digests; use `sparse` for the matching read-only reopen.

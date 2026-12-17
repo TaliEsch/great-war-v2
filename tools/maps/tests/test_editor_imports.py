@@ -18,6 +18,31 @@ class Imports(unittest.TestCase):
         self.assertIn("--integration", script)
         self.assertEqual(script, self.python("-m", "tools.maps.studio.cross_stage", "--help"))
 
+    def test_preview_selector(self):
+        for package, module, cwd in [
+            ("tools.package", "tools.maps.selector", "."),
+            ("package", "maps.selector", "tools"),
+        ]:
+            with self.subTest(package=package):
+                subprocess.run(
+                    [
+                        sys.executable,
+                        "-EB",
+                        "-c",
+                        f"""
+from unittest.mock import patch
+from {package} import validate_preview, WORK
+with patch('{module}.selector') as run, patch('subprocess.run') as check:
+    validate_preview('fixture')
+    run.assert_called_once_with('fixture', WORK / 'game')
+    check.assert_called_once()
+""",
+                    ],
+                    cwd=cwd,
+                    check=True,
+                    timeout=30,
+                )
+
     def test_reject_rebased_arguments(self):
         result = subprocess.run(
             [sys.executable, "-EB", "maps/studio/cross_stage.py", "--help"],

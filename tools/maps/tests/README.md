@@ -5,7 +5,7 @@
 - Run one suite as `python3 -B -m unittest tools.maps.tests.test_windows` from the repository root.
 - `test_isolate.py` checks pinned recipes and SHARED digest pins, mounts, links, admission order and coordinator teardown.
   It covers independent edits, changed-input refusal, author and pinned reopen evidence, shared control steps and drag timeout headroom.
-- `test_editor_imports.py` compares legacy script and module CLIs in fresh Python processes.
+- `test_editor_imports.py` checks both preview selector imports and compares legacy script and module CLIs in fresh Python processes.
 - `test_variant.py` uses temporary synthetic XML for `tools.maps.selector` and `variant.forecast` (string or Path). Check monthly starts, conditioned pool output and CLI refusal on missing XML.
 - `test_masks.Stepped` rejects holes, touching or missing strips, stray marks, wrong colours and retry probes sampling a previous strip.
 - `test_territory.py` checks cell ownership, axis order, declarations and masked writes.

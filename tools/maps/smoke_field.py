@@ -3,7 +3,7 @@
 import sys
 from pathlib import Path
 
-if not __package__:
+if __name__ == "__main__" and not __package__:
     import os
 
     if Path.cwd() != Path(__file__).resolve().parents[2]:
