@@ -206,6 +206,7 @@ class FinishTest(unittest.TestCase):
         for bad in (1, 2, 11.0, 39):
             with self.assertRaises(ValueError):
                 package.finish_files("HEAD", winner="hq", scale=bad)
+
     def test_wallet_isolated_from_campaign(self):
         stem, *pin = package.KITS["belleau"]
         entry = package.LUA + f"MapScripts/{stem}.lua"
