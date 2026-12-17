@@ -47,6 +47,11 @@ class Carriage(unittest.TestCase):
             carriage.labels(sample_xml().replace(b"_SHARED", b"_CTRL"))
         with self.assertRaisesRegex(ValueError, "incomplete sample"):
             carriage.labels(sample_xml().replace(b"DESC1", b"DESC2"))
+        for replacement in (b"", b" ", b"\t"):
+            with self.assertRaisesRegex(ValueError, "incomplete sample"):
+                carriage.labels(sample_xml().replace(b"TITLE1", replacement))
+        with self.assertRaisesRegex(ValueError, "incomplete sample"):
+            carriage.labels(sample_xml().replace(b"LocationDescriptionTextID", b"Other"))
 
     def test_paths(self):
         self.enterContext(patch.object(carriage, "STOCK", self.stock))
