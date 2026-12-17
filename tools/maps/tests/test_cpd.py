@@ -12,7 +12,6 @@ from tools.maps.mapformat import calibration, ch, files, identity, integrity
 from tools.maps.mapformat.cpd import META, Passability
 from tools.twwf.tests import registered
 
-
 from .test_probes import cli
 
 
@@ -79,7 +78,12 @@ class Movement(unittest.TestCase):
                 self.assertEqual(
                     identity(data)["sha256"], "28ed26316f51055226a7a0898854563647d56f99a78bda5e5df3040b52e31118"
                 )
-                changed = layer.paint(272, 460, 273, 461)
+                # Pick a cell sampled by an overview pixel centre under nearest-neighbour scaling.
+                left, top, right, bottom = calibration.mapio.MODEL["movement"]
+                x = int(124.5 * layer.movement.shape[0] / (right - left))
+                y = int(211.5 * layer.movement.shape[1] / (bottom - top))
+                self.assertEqual((x, y), (272, 460))
+                changed = layer.paint(x, y, x + 1, y + 1)
                 self.assertEqual(
                     identity(changed)["sha256"], "acb7ee7c3ea23362e84464104c10d4bff1b6bb84c699d9f781c54f43079a8804"
                 )
