@@ -68,7 +68,7 @@ def player_only(files):
         b"kill_object",
         b"killhq",
         b"aieventtest",
-        b"hardchoice_ai_surrender",
+        b"hardchoice_ai_surrender_as_",
         b"main_timer_count",
     )
     for name, data in files.items():
