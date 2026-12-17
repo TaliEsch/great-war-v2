@@ -29,6 +29,8 @@ probes=(
     tools/lua/V2_TESTState.lua
     tools/lua/harness.lua
     mod/Data/luaversions/current/lua/V2/tests/probe_spec.lua
+    tools/lua/V2_TESTCommand.lua
+    tools/lua/V2_TESTFinish.lua
 )
 "$lua" tools/lint/selene-std.lua "$out" "${probes[@]}" "${files[@]}"
 # Resolve custom standards only in private scratch, not from the project tree.
@@ -71,6 +73,12 @@ accept 2 'return os.time()'
 forbid 2 'return PGGame'
 forbid 3 'return describe'
 forbid 3 'return it'
+
+accept 4 'return PGServer.Kill_Object'
+forbid 4 'return Force_Team_Win'
+forbid 4 'return PGServer.Request_Cease_Fire'
+forbid 5 'return PGServer.Kill_Object'
+forbid 1 'return PGServer'
 
 # Collect both sets of diagnostics even during the initial cleanup.
 status=0

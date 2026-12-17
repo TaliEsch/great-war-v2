@@ -21,6 +21,33 @@ local function environment(variant, swap)
     end
     return env
 end
+local function commands(env, variant, record)
+    local a, b = env.MapData.SideAInfo, env.MapData.SideBInfo
+    local home, away = 'PLAYER_COMMAND_TRENCH', 'GERMAN_COMMAND_TRNCH'
+    a.CTrenchObjRef, b.CTrenchObjRef = home, away
+    env.Get_Object_By_Name = function(name)
+        if name == away and variant == 'absent' then return end
+        return variant == 'alias' and home or name
+    end
+    env.Get_Object_Name = function(ref)
+        return variant == 'wrong' and home or ref
+    end
+    env.Is_Object_Valid = function(ref)
+        return ref == away or (ref == home and variant ~= 'invalid')
+    end
+    env.Get_Object_ID = function(ref)
+        if variant == 'duplicate' then return 3 end
+        if variant == 'bad id' then return -1 end
+        return ref == away and 2 or 1
+    end
+    env.Get_Capture_Point_Owning_Team = function(ref)
+        if variant == 'neutral' then return end
+        return ref == away and variant ~= 'captured' and b.TeamRef or a.TeamRef
+    end
+    if variant ~= 'missing' then env.PGServer.Kill_Object = record('kill') end
+    env.Phase01_ObjectiveObjects.Bonus_02 = { Obj = 'designerTextListBoxrow2' }
+    env.Misc = { ListBoxText_Set_Text = function(_, _, text) env.note = text end }
+end
 local function trial(winner, scale, variant, swap)
     local env = environment(variant, swap)
     local log, phases = {}, 0
@@ -48,7 +75,8 @@ local function trial(winner, scale, variant, swap)
         verify()
     else
         env.GamePhaseStarted_Handler = phase_handler
-        load('tools/lua/V2_TESTFinish.lua', env)(winner, scale)
+        local command = winner == 'hq' and load('tools/lua/V2_TESTCommand.lua', env) or nil
+        load('tools/lua/V2_TESTFinish.lua', env)(winner, scale, command)
     end
     if variant == 'no PG' then
         env.PG = nil
@@ -87,6 +115,7 @@ local function trial(winner, scale, variant, swap)
     local original = variant == 'custom' and 900 or 1800
     local timer = { main_timer_count = original }
     env.Phase01_ObjectiveObjects = { MainObjective = timer }
+    commands(env, variant, record)
     local function exercise_phases()
         if variant == 'team' then
             env.MapData.SideBInfo.TeamRef = a
@@ -121,6 +150,16 @@ local function trial(winner, scale, variant, swap)
         confirm(timer.main_timer_count == original, 'duplicate or late phase changed clock')
         if winner == 'clock' then
             confirm(#log == 0, 'clock must never request victory')
+            return
+        end
+        if winner == 'hq' then
+            local sent = not variant or variant == 'fault'
+            confirm(table.concat(log) == (sent and '2:kill:GERMAN_COMMAND_TRNCH' or ''), variant)
+            if sent then
+                confirm(env.note == (variant and 'V2_TEST HQ unknown' or 'V2_TEST HQ requested'))
+            elseif variant == 'captured' then
+                confirm(env.note == 'V2_TEST HQ blocked')
+            end
             return
         end
         if variant == 'fault' then
@@ -162,6 +201,9 @@ else
             trial(winner, scale, nil, true)
         end
     end
+    trial('hq', 11)
+    trial('hq', 40, nil, true)
+    trial('hq', 2, 'tier')
     trial('clock', 11)
     trial('clock', 40, nil, true)
     trial('clock', 1, 'tier')
@@ -169,7 +211,10 @@ else
     trial('attacker', 3, 'tier')
 end
 local function refusals(fault)
-    if selected ~= 'clock' then
+    if not selected or selected == 'hq' then
+        trial('hq', tier or 40, fault)
+    end
+    if selected ~= 'clock' and selected ~= 'hq' then
         trial(selected or 'attacker', tier or 1, fault)
     end
     if (not selected or selected == 'clock') and fault ~= 'missing' and fault ~= 'fault' then
@@ -194,6 +239,11 @@ for _, fault in ipairs({
     'fault',
 }) do
     refusals(fault)
+end
+if not selected or selected == 'hq' then
+    for _, bad in ipairs({ 'absent','alias','wrong','invalid','duplicate','bad id','neutral','captured' }) do
+        trial('hq', tier or 40, bad)
+    end
 end
 if not selected or selected == 'clock' then
     trial('clock', tier or 40, 'custom')

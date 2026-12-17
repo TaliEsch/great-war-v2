@@ -85,7 +85,7 @@ local function host_fixture(source)
                 return loaded
             end
             local allowed = key == 'MapScripts.V2_TESTState'
-                or (entry == 'A' and key == 'MapScripts.V2_TESTFinish')
+                or (entry == 'A' and (key == 'MapScripts.V2_TESTFinish' or key == 'MapScripts.V2_TESTCommand'))
             confirm(key == 'MapScripts.V2_Front' or (phase and allowed), 'unexpected tactical helper')
             return load(dir .. key:gsub('%.', '/') .. '.lua', env)
         end

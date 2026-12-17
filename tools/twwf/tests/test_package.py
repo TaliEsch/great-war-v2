@@ -188,6 +188,25 @@ class FinishTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 package.finish_files("HEAD", winner=mode, scale=value)
 
+    def test_only_hq_loads_the_command_callback(self):
+        for n in (11, 40):
+            clock = package.finish_files("HEAD", winner="clock", scale=n)
+            files = package.finish_files("HEAD", winner="hq", scale=n)
+            helper = package.LUA + "MapScripts/V2_TESTCommand.lua"
+            a = package.LUA + "MapScripts/V2_FrontA.lua"
+            self.assertNotIn(helper, clock)
+            self.assertEqual(files.keys(), clock.keys() | {helper})
+            self.assertEqual(files[helper], Path(package.TEST_COMMAND).read_bytes())
+            self.assertEqual({k for k in clock if clock[k] != files[k]}, {a, META, "TheGreatWar_Mod.jpg"})
+            expected = f"('hq',{n},require('MapScripts.V2_TESTCommand'))\n"
+            self.assertTrue(files[a].endswith(expected.encode()))
+            self.assertEqual(ET.fromstring(files[META]).findtext("ModInfo/Name"), f"V2_TEST hq {n}")
+            with self.assertRaisesRegex(ValueError, "TEST content"):
+                package.manifest(files, "HEAD", "docs/DAILY.md")
+        for bad in (1, 2, 11.0, 39):
+            with self.assertRaises(ValueError):
+                package.finish_files("HEAD", winner="hq", scale=bad)
+
     def test_no_leak_into_normal_builds(self):
         for key, value in [
             ("V2_TEST/file", b""),
