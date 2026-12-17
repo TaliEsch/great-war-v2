@@ -157,6 +157,27 @@ class Meshes(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "degenerate"):
             cli("occupancy", a, d)
 
+    def test_incompatible_pairs(self):
+        root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        cpd, gpd, other = (root / name for name in ("a.cpd", "a.gpd", "other.gpd"))
+        cpd.write_bytes(packed(raster()))
+        gpd.write_bytes(stored())
+        other.write_bytes(stored(mesh=10))
+        with self.assertRaisesRegex(ValueError, "different GPD mesh sets"):
+            cli("occupancy", cpd, gpd, "--before", cpd, other)
+        shifted = bytearray(fixture())
+        struct.pack_into("<f", shifted, 16, 1.0)  # first origin component
+        other.write_bytes(ch.encode(bytes(shifted), ch.STORED))
+        with self.assertRaisesRegex(ValueError, "different GPD metadata"):
+            cli("occupancy", cpd, gpd, "--reference", cpd, other)
+        swapped = bytearray(raster())
+        struct.pack_into("<I", swapped, 20, 3)
+        struct.pack_into("<I", swapped, 28, 2)
+        other_cpd = other.with_suffix(".cpd")
+        other_cpd.write_bytes(packed(swapped))
+        with self.assertRaisesRegex(ValueError, "different CPD shapes"):
+            cli("occupancy", cpd, gpd, "--before", other_cpd, gpd)
+
     def test_placement(self):
         root = Path(self.enterContext(tempfile.TemporaryDirectory()))
         sob, cpd = root / "a.sob", root / "a.cpd"

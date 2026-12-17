@@ -5,10 +5,12 @@ import struct
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 import numpy as np
 
-from tools.maps.mapformat import calibration
+from tools.maps.mapformat import calibration, ch
+from tools.maps.mapformat.cpd import Passability
 from tools.twwf.tests import registered
 
 from .test_cpd import packed, raster
@@ -54,11 +56,38 @@ class Borders(unittest.TestCase):
         self.assertEqual(mesh["east"], 440)
         self.assertEqual(mesh["border"], report["ring"])
         self.assertEqual(mesh["core_missing"], {"count": 0})
+        self.assertEqual(mesh["outside"], 683 * 838 - 622 * 440)
+        # Last painted centre (+12400) is a vertex, +12440 is the first unpainted column.
+        gpd.write_bytes(stored(points=(-12440, 0, -14400, -12440, 0, 3200, 12400, 0, -14380)))
+        partial = cli("border", "VALE", cpd, gpd)[0]["meshes"]["9"]
+        self.assertEqual(partial["west"], 440)
+        self.assertEqual(partial["east"], 0)
+        self.assertEqual(partial["outside"], 0)
+        self.assertGreater(partial["core_missing"]["count"], 0)
         with self.assertRaisesRegex(ValueError, "reserve frame"):
             cli("border", "RIDGE", cpd, gpd)
+        cpd.write_bytes(Passability(cpd.read_bytes()).paint(341, 200, 342, 201))
+        with self.assertRaisesRegex(ValueError, "unexpected movement inside visit"):
+            cli("border", "VALE", cpd, gpd)
         cpd.write_bytes(packed(raster()))
         with self.assertRaisesRegex(ValueError, "shape"):
             cli("border", "VALE", cpd, gpd)
+
+    def test_empty_navigation(self):
+        root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        cpd, gpd = _pair(root, "test")
+        cpd.write_bytes(_band())
+        # The CH codec already rejects empty bodies, before either mesh check.
+        with self.assertRaisesRegex(ValueError, "unsupported CH output"):
+            ch.encode(b"", ch.STORED)
+        gpd.write_bytes(ch.HEADER.pack(ch.MAGIC, ch.STORED, 0, 8, 0, 0, 0, 0, 0))
+        for name, args in [("occupancy", ()), ("border", ("VALE",))]:
+            with self.assertRaisesRegex(ValueError, "unexpected CH length"):
+                cli(name, *args, cpd, gpd)
+            with patch(f"tools.maps.mapformat.{name}.Navigation") as reader:
+                reader.return_value.meshes = {}
+                with self.assertRaisesRegex(ValueError, "no GPD meshes"):
+                    cli(name, *args, cpd, gpd)
 
     @unittest.skipUnless("TWWF_RESERVE_RUNS" in os.environ, "private reserve saves not provisioned")
     def test_matched_reserve(self):
