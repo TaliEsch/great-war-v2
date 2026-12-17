@@ -9,7 +9,8 @@ From the repository root, under a heavy claim, use `python3 -B -m tools.maps.map
   CH probes bound the first stored part (32 MiB inflation limit); a TED sync flush may end a part.
   These are not integrity validators. Trace lists at most eight complete candidate sections.
 - `trace [PATH ...]` tests candidate CRC32 coverage and lists tentative chunk boundaries on binary layers.
-- `ranges FILE` probes body then directory CRC; `residuals FILE` compares alternatives (needs libxxhash.so.0).
+- `ranges PATH ...` probes body then directory CRC; `residuals PATH ...` compares alternatives (needs libxxhash.so.0).
+- `calibrate PATCH.cpd` predicts the pinned Bourlon paint from W20, then compares W26 patchb byte-for-byte.
 - `cpd [PATH ...]` checks exact reconstruction and counts movement values; `paint FILE X0 Y0 X1 Y1 [--output DEST]`
   sets zero to 4 on a half-open index rectangle. See [W20 → W26 calibration](../../../workers/W72-cpd-report.md).
 - `sob [PATH ...]` decodes, serializes and checks all ten sample SOBs by default.

@@ -2,13 +2,18 @@
 
 import os
 import struct
+import tempfile
 import unittest
 import zlib
 from pathlib import Path
+from unittest.mock import patch
 
-from tools.maps.mapformat import ch, files, identity
-from tools.maps.mapformat.cpd import Passability
+from tools.maps.mapformat import calibration, ch, files, identity, integrity
+from tools.maps.mapformat.cpd import META, Passability
 from tools.twwf.tests import registered
+
+
+from .test_probes import cli
 
 
 def raster():
@@ -18,7 +23,10 @@ def raster():
 
 
 def packed(raw):
-    body = zlib.compress(raw)
+    return wrapped(zlib.compress(raw))
+
+
+def wrapped(body):
     directory = struct.pack("<4I", 8, len(body), 0, 0)
     return struct.pack("<III", 0x01024843, 0xFFFFFF21, zlib.crc32(body + directory)) + directory + bytes(8) + body
 
@@ -77,4 +85,75 @@ class Movement(unittest.TestCase):
                 )
 
 
-load_tests = registered(Movement)
+    def test_container_modes(self):
+        raw = raster()
+        self.assertEqual(ch.decode(ch.encode(raw, ch.STORED), ch.STORED), raw)
+        stream = zlib.compressobj()
+        partial = stream.compress(raw) + stream.flush(zlib.Z_SYNC_FLUSH)
+        for part in [partial, zlib.compress(raw, 1)]:
+            with self.assertRaisesRegex(ValueError, "noncanonical"):
+                ch.decode(wrapped(part), ch.PACKED)
+
+
+class Commands(unittest.TestCase):
+    def setUp(self):
+        self.root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        self.source = self.root / 'sample.CPD'
+        self.source.write_bytes(packed(raster()))
+
+    def test_paint(self):
+        (record,) = cli('cpd', self.root)
+        self.assertTrue(record['roundtrip'])
+        self.assertEqual(record['shape'], [3,2])
+        self.assertEqual(record['movement'], {'0':6})
+        folder = self.root / 'output'
+        folder.mkdir(mode=0o700)
+        target = folder / 'edited.cpd'
+        with patch.object(calibration.mapio,'DROPS',self.root):
+            (report,) = cli('paint', self.source, 2,0,3,1,'--output',target)
+        self.assertEqual(report['after'], identity(target.read_bytes()))
+        self.assertEqual(cli('cpd', target)[0]['movement'], {'0':5, '4':1})
+        other = self.source.with_suffix('.sob')
+        for args in [('paint',other,2,0,3,1),('calibrate',other)]:
+            with self.assertRaisesRegex(ValueError,'expected .cpd'):
+                cli(*args)
+
+    def test_probes(self):
+        data = self.source.read_bytes()
+        (record,) = cli('ranges',self.root)
+        self.assertIn(['stored',0,[12,28],data[12:28].hex(),0],record['matches'])
+        with patch.object(integrity.ctypes,'CDLL') as lib:
+            for name in ('XXH32','XXH64','XXH3_64bits'):
+                getattr(lib.return_value,name).return_value = 0
+            (record,) = cli('residuals', self.source)
+        self.assertEqual(record['head'],list(ch.HEADER.unpack_from(data)))
+        self.assertIn('stored_crc32c',record['residuals'])
+        self.source.write_bytes(data[:35])
+        with self.assertRaisesRegex(ValueError,'short CH header'):
+            cli('ranges',self.source)
+        truncated = packed(raster()[:112])
+        names = [name for name, _ in integrity._coverage(*ch.first_part(truncated))]
+        self.assertEqual(names, ['plain','stored','deflate','stream'])
+
+    def test_calibrate(self):
+        fields = list(META.unpack_from(raster()))
+        fields[5], fields[7] = 513, 312
+        cells = fields[5] * fields[7]
+        raw = META.pack(*fields) + b''.join(ch.PAIR.pack(tag,cells*n)+bytes(cells*n) for tag,n in [(4,9),(3,5)])
+        data = packed(raw)
+        painted = Passability(data).paint(272,460,312,513)
+        self.source.write_bytes(painted)
+        with (
+            patch.object(calibration,'baseline',return_value=(data,{})),
+            patch.object(calibration,'PATCH_SIZE',len(painted)),
+            patch.object(calibration,'PATCH',identity(painted)['sha256']),
+        ):
+            (result,) = cli('calibrate',self.source)
+            self.assertEqual(result['count'],2120)
+            self.assertEqual(result['planes'],[dict(tag=4,low=[272,460,1],high=[311,512,1],old=[0],new=[4])])
+            self.source.write_bytes(data)
+            with self.assertRaisesRegex(ValueError,'not W26'):
+                cli('calibrate',self.source)
+
+
+load_tests = registered(Movement, Commands)

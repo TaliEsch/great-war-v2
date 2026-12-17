@@ -88,6 +88,7 @@ def run(args):
         for path in files(args.paths, BINARY):
             yield ranges(path) if args.verb == "ranges" else residuals(path)
     elif args.verb == "calibrate":
+        require(args.patch.suffix.lower() == ".cpd", "expected .cpd file")
         yield compare(args.patch)
     elif args.verb == "diff":
         yield difference(args.before.read_bytes(), args.after.read_bytes())

@@ -7,8 +7,9 @@ import zlib
 import numpy as np
 
 from .ch import ALL, HEADER, PAIR, first_part
+from .cpd import META
 
-RECORDS_START = 56
+RECORDS_START = META.size + PAIR.size
 
 
 def _crc(data, polynomial):
@@ -58,7 +59,7 @@ def residuals(path):
             diff = answer ^ value
             if key in ("crc", "adler", "crc32c", "bzip", "XXH32") or diff in (0, ALL):
                 results[name + "_" + key] = f"{diff:08x}"
-    return dict(file=path.name, head=HEADER.unpack_from(data), plain=len(plain), residuals=results)
+    return dict(file=path.name, head=head, plain=len(plain), residuals=results)
 
 
 def _slices(head):
@@ -74,8 +75,7 @@ def _prefixes(head):
     yield (0, 0), b""
 
 
-def _coverage(data):
-    fields, part, plain = first_part(data)
+def _coverage(fields, part, plain):
     yield "plain", plain
     yield "stored", part
     if fields[1] & 1:
@@ -83,12 +83,14 @@ def _coverage(data):
         yield "stream", part[:-4]
     if len(plain) < RECORDS_START or not plain.startswith(PAIR.pack(0, 0x80000003)):
         return
-    end = 56 + PAIR.unpack_from(plain, 48)[1]
-    p = plain[56:end]
-    q = plain[end + 8 :]
-    for h in [plain[48:56], PAIR.pack(4, 0), b""]:
-        for t in [plain[end : end + 8], PAIR.pack(3, 0), b""]:
-            for meta in [plain[:48], plain[8:48], plain[16:48], b""]:
+    end = RECORDS_START + PAIR.unpack_from(plain, META.size)[1]
+    if end + PAIR.size > len(plain):
+        return
+    p = plain[RECORDS_START:end]
+    q = plain[end + PAIR.size :]
+    for h in [plain[META.size:RECORDS_START], PAIR.pack(4, 0), b""]:
+        for t in [plain[end : end + PAIR.size], PAIR.pack(3, 0), b""]:
+            for meta in [plain[:META.size], plain[8:META.size], plain[16:META.size], b""]:
                 yield f"{len(meta)}-{h.hex()}-{t.hex()}", meta + h + p + t + q
     yield "first", p
     yield "second", q
@@ -97,10 +99,11 @@ def _coverage(data):
 def ranges(path):
     """Test CRC of body with appended section directory slices."""
     data = path.read_bytes()
-    value = HEADER.unpack_from(data)[2]
+    fields, part, plain = first_part(data)
+    value = fields[2]
     head = data[: HEADER.size]
     matches = []
-    for name, body in _coverage(data):
+    for name, body in _coverage(fields, part, plain):
         for init in (0, ALL):
             crc = zlib.crc32(body, init)
             for bounds, suffix in _prefixes(head):

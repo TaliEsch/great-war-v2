@@ -11,10 +11,10 @@ from tools.twwf.validation import require
 
 from . import identity
 from .ch import PAIR, first_part
-from .cpd import Passability
+from .cpd import META, Passability
 
-PATCH = "bb1f578d59b054d839355bc2f6abad27d663baae5958f3d5c77fff4d93784d22"
-SHARED = "V2_BOURLON_01_SHARED.cpd"
+PATCH_SIZE, PATCH = mapio.MODEL["recipes"]["bourlon/traffic"]["layer"]["cpd"]
+SHARED = mapio.STEM + "_SHARED.cpd"
 
 
 def baseline():
@@ -29,17 +29,14 @@ def baseline():
         return data, {p.name: dict(bytes=p.stat().st_size, sha256=h) for p, h in paths.items()}
 
 
-def _profile(data):
+def _profile(data, plane):
     fields, part, raw = first_part(data)
-    offset = 48
+    offset = META.size
     chunks = []
-    shape = (PAIR.unpack_from(raw, 28)[0], PAIR.unpack_from(raw, 20)[0])
-    while offset < len(raw):
-        tag, size = PAIR.unpack_from(raw, offset)
+    for tag, cells in [(4, plane.primary), (3, plane.secondary)]:
         offset += PAIR.size
-        cells = np.frombuffer(raw, "u1", size, offset).reshape(*shape, -1)
         chunks.append(dict(offset=offset, tag=tag, shape=cells.shape, masks=cells.max(axis=(0, 1)).tolist()))
-        offset += size
+        offset += cells.nbytes
     return dict(**identity(data), check=fields[2], zlib=zlib.compress(raw) == part, chunks=chunks), raw
 
 
@@ -48,11 +45,11 @@ def compare(path):
     source, pins = baseline()
     plane = Passability(source)
     predicted = plane.paint(272, 460, 312, 513)
-    require(identity(predicted)["sha256"] == PATCH, "patchb prediction failed")
+    require(len(predicted) == PATCH_SIZE and identity(predicted)["sha256"] == PATCH, "patchb prediction failed")
     patch = path.read_bytes()
     require(patch == predicted, "not W26 patchb")
-    before, original = _profile(source)
-    after, edited = _profile(patch)
+    before, original = _profile(source, plane)
+    after, edited = _profile(patch, Passability(patch))
     delta = np.frombuffer(original, "u1") ^ np.frombuffer(edited, "u1")
     planes = []
     for chunk in before["chunks"]:
