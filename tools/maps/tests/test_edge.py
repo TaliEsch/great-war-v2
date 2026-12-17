@@ -192,6 +192,11 @@ class Edge(unittest.TestCase):
         self.enterContext(patch.object(package, "WORK", folder))
         controls = probe.controls("HEAD", self.src)
         self.enterContext(patch.object(probe, "controls", return_value=controls))
+        with (
+            patch.dict(controls, {"Data/ART/hidden.ted": b"other"}),
+            self.assertRaisesRegex(ValueError, "unexpected bundled art"),
+        ):
+            kit.files("HEAD", self.src)
         replay = self.enterContext(patch.object(probe, "replay"))
         out = folder / "trial"
         out.mkdir()

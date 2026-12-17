@@ -432,6 +432,13 @@ def manifest(base, size, pin, targets=None, *, exact=False):
     return rows
 
 
+def asset(name):
+    """Return the install path for one native map layer, never an arbitrary relative path."""
+    require(re.fullmatch(r"[A-Za-z0-9_]+\.(ted|sob|gpd|cpd)", name), "bad layer name")
+    folders = {".ted": "", ".cpd": "Passability/", ".gpd": "Passability/", ".sob": "ServerObjects/"}
+    return "Data/Art/Maps/" + folders[Path(name).suffix] + name
+
+
 def targets(stem):
     """Eight native files required for the two approved two-layer fields."""
     if stem not in ROWS:

@@ -1,7 +1,6 @@
 """Only the inspected pair of private editor exports may enter the first ground trial."""
 
-from pathlib import Path
-
+from tools.maps import mapio
 from tools.twwf import package
 from tools.twwf.validation import require
 
@@ -22,14 +21,13 @@ PINS = {
     "V2_THIONVILLE_VALE_SHARED.cpd": "db88b15062d91264a7e78671d3c9e3fd218cae6e093157eb5417b5b15bffde92",
     "V2_THIONVILLE_VALE_SHARED.gpd": "efb803c82416d9b084a5731ba83ef91516939f473561bcc50adfcac50934ea10",
 }
-FOLDERS = {".ted": "", ".cpd": "Passability/", ".gpd": "Passability/", ".sob": "ServerObjects/"}
 
 
 def art():
     """Read and authenticate the corrected payloads before assigning game paths."""
     layers = readback.assets()
     require({key: package.digest(body) for key, body in layers.items()} == PINS, "unreviewed ground layers")
-    return {"Data/Art/Maps/" + FOLDERS[Path(name).suffix] + name: body for name, body in layers.items()}
+    return {mapio.asset(name): body for name, body in layers.items()}
 
 
 def files(rev, src):
