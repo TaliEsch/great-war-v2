@@ -196,3 +196,11 @@ The owner approved broad read access for the lead and all Great War worker sessi
 ## 17 Dec · enemy HQ test after P19
 
 Owner via Claude: **queue, do not start before P19.** Try a separate fast-result TEST method based on the idea behind stock `killhq.lua`, but identify the opposing team and destroy **only its HQ** at battle start. Let the game end the battle and grade it on the normal debrief instead of requesting a winner or guessing the victory tier. The result is unknown until observed. Private TEST build only, never daily, trial or release. No change to the sealed P19 run or its control.
+
+## 17 Dec · fix and relaunch
+
+Owner via Claude: a failure **before the battle or measured step** (startup, permissions, warning, focus, wrong click route, runner or tester problem) is **not a package or attempt**. Supersedes earlier retry limits for these stops. Lead fixes the cause and relaunches that same package through a P worker the same day without asking. No safety waiver, extra measured attempt or clock reset. Keep the independent contract, use a new evidence folder and confirm cleanup first. Decide routine matters locally under these rules, [SANITY](docs/SANITY.md) and `../RUNNER-SAFETY.md`. Ask Claude only about owner-only matters: publishing, spending, logins, real install writes or a major direction change. None is authorized here.
+
+## 17 Dec · checked macro
+
+Owner via Claude: high priority. Replace the manual-only recorded route with **checked playback** in lead-owned runner tools. Reuse verified steps through splash/ordinary photosensitivity notice, menus, campaign start and known routes up to battle. Before **every** click or key, require focused game and a fresh perceptual match to that step’s recorded game-only reference. Any mismatch, unknown screen or focus loss stops playback and hands back to P. No blind input, desktop control or battle bot. P handles new screens and the measurement. All runner safety and cleanup rules stand.
