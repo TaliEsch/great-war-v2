@@ -1,4 +1,9 @@
 -- Private TEST only. Install after the field and ground adapters, before the finish hook.
+local phase, setup, tick = GamePhaseStarted_Handler, SetObjectiveText, CTrenchPauseTimer
+if type(phase) ~= 'function' or type(setup) ~= 'function' then
+    return true
+end
+
 local imported, read = pcall(require, 'MapScripts.V2_TESTWork')
 local function sample()
     if imported and type(read) == 'function' then
@@ -27,7 +32,6 @@ if type(fill) == 'function' then
     end
 end
 
-local phase, setup, tick = GamePhaseStarted_Handler, SetObjectiveText, CTrenchPauseTimer
 local stage, ready, half, serial = nil, false, false, 0
 local function showEarly()
     local row = Phase01_ObjectiveObjects.MainObjective.Obj
@@ -85,18 +89,16 @@ local function after(observe, data, ...)
     return ...
 end
 
-if type(phase) == 'function' and type(setup) == 'function' then
-    function GamePhaseStarted_Handler(...)
-        local data = ...
-        return after(onPhase, data, phase(...))
-    end
-    function SetObjectiveText(...)
-        return after(onSetup, nil, setup(...))
-    end
-    if type(tick) == 'function' then
-        function CTrenchPauseTimer(...)
-            return after(onTick, nil, tick(...))
-        end
+function GamePhaseStarted_Handler(...)
+    local data = ...
+    return after(onPhase, data, phase(...))
+end
+function SetObjectiveText(...)
+    return after(onSetup, nil, setup(...))
+end
+if type(tick) == 'function' then
+    function CTrenchPauseTimer(...)
+        return after(onTick, nil, tick(...))
     end
 end
 return true

@@ -72,7 +72,16 @@ local function fixture(fault)
     end
     e.GamePhaseStarted_Handler, e.SetObjectiveText = stock('phase'), stock('front')
     e.CTrenchPauseTimer = stock('tick')
+    if fault == 'no phase' then
+        e.GamePhaseStarted_Handler = nil
+    elseif fault == 'no setup' then
+        e.SetObjectiveText = nil
+    end
+    local fill = e.FillTrenchDataByInstance
     confirm(load(survey, e))
+    if fault == 'no phase' or fault == 'no setup' then
+        confirm(e.FillTrenchDataByInstance == fill)
+    end
     local function call(fn, data)
         local function check(...)
             local a, b, c, d, f = ...
@@ -83,10 +92,16 @@ local function fixture(fault)
     function state.fill()
         call(e.FillTrenchDataByInstance)
     end
-    function state.deploy()
+    function state.prepare()
         e.MapData.CurrentModeStringCheck = fault == 'skirmish' and 'SKIRMISH' or 'CAMPAIGN'
         call(e.GamePhaseStarted_Handler, pre)
+    end
+    function state.text()
         call(e.SetObjectiveText)
+    end
+    function state.deploy()
+        state.prepare()
+        state.text()
     end
     function state.battle()
         call(e.GamePhaseStarted_Handler, live)
@@ -143,6 +158,31 @@ local function sequence()
     confirm(not ok and tostring(message):match('stock failure') and s.reads == 105)
 end
 sequence()
+
+for _, fault in ipairs({ 'no phase', 'no setup' }) do
+    local s = fixture(fault)
+    s.fill()
+    confirm(s.reads == 0 and table.concat(s.events) == 'ground')
+end
+
+local function phaseOrder()
+    local late = fixture()
+    late.fill()
+    late.prepare()
+    late.battle()
+    confirm(late.writes == 0)
+    late.text()
+    confirm(late.writes == 1 and late.hud[early] == 'clock' and late.hud[current] == 'L0 none')
+
+    local reload, e = fixture()
+    e.MapData.CurrentModeStringCheck = 'CAMPAIGN'
+    reload.battle()
+    reload.text()
+    reload.step()
+    reload.step()
+    confirm(reload.reads == 0 and reload.writes == 0 and reload.hud[early] == 'clock')
+end
+phaseOrder()
 
 for _, fault in ipairs({ 'import', 'mode', 'no fill', 'raise', 'skirmish' }) do
     local s = fixture(fault)
