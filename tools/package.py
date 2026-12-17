@@ -33,7 +33,11 @@ def snapshot(rev):
 
 def validate_preview(folder):
     # Keep preview validation dependencies out of snapshot-only clients.
-    selector = import_module(".selector", __package__).selector if __package__ else import_module("selector").selector
+    selector = (
+        import_module(".maps.selector", __package__).selector
+        if __package__
+        else import_module("maps.selector").selector
+    )
     selector(folder, WORK / "game")
     subprocess.run([sys.executable, "-B", "tools/lua/check.py", "--mod-root", folder], cwd=ROOT, check=True)
 

@@ -2,7 +2,7 @@
 
 ## Interface
 - [V2_TESTWork.lua](V2_TESTWork.lua) returns `read(x,y)` for the tactical VM after stock imports.
-  Call `read(2420,-1180)` at the [shared pad](../../maps/thionville/README.md). Caller owns phase and display.
+  Call `read(2420,-1180)` at the [shared pad](../maps/thionville/README.md). Caller owns phase and display.
 - One ASCII string, e.g. `B02 2420,-1180 @90 F1 001 0/1`. `B` Basic or `A` Advanced;
   `01`–`05` is the exact variant when present. Centre and logical facing round to the nearest unit.
   `F1` is the owner's faction, not the builder. Bits: Dead, Damaged, CanGarrison, in that order.
