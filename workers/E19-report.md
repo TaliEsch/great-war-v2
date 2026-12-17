@@ -1,0 +1,1 @@
+[E19 evaluation](../docs/tests/E19.md): P29’s German regular and elite reserves matched Siege/Air, but both early balances were 12,000, not 4,500. Human control and cleanup confirmed. Require direct purchase evidence before attributing the difference. No promotion.

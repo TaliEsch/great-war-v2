@@ -5,11 +5,12 @@ import unittest
 from copy import deepcopy
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from unittest.mock import patch
 from xml.etree import ElementTree as ET
 
 from tools.maps import edge, variant
 from tools.maps.tests.test_variant import CAMPAIGN_REGION, JUNE, MAY, fields, fixture
-from tools.maps.thionville import layout, probe
+from tools.maps.thionville import kit, layout, probe
 from tools.twwf import package
 from tools.twwf.tests import registered
 
@@ -174,6 +175,41 @@ class Edge(unittest.TestCase):
         for helper in ("Offer", "Ground", "Survey", "Work"):
             name = f"V2_TEST{helper}.lua"
             self.assertEqual(files[folder + name], (Path("tools/lua") / name).read_bytes())
+
+    def test_ground_archive(self):
+        layers = {"V2_THIONVILLE.ted": b"height"}
+        for window in ("VALE", "RIDGE"):
+            for layer in ("CTRL", "SHARED"):
+                for ext in ("sob", "cpd", "gpd"):
+                    name = f"V2_THIONVILLE_{window}_{layer}.{ext}"
+                    layers[name] = name.encode("ascii")
+        self.assertEqual(layers.keys(), kit.PINS.keys())
+        source = self.enterContext(patch.object(kit.readback, "assets", return_value=layers))
+        with self.assertRaisesRegex(ValueError, "unreviewed ground"):
+            kit.art()
+        self.enterContext(patch.object(kit, "PINS", {k: package.digest(v) for k, v in layers.items()}))
+        folder = Path(self.enterContext(TemporaryDirectory(dir=package.ROOT)))
+        self.enterContext(patch.object(package, "WORK", folder))
+        controls = probe.controls("HEAD", self.src)
+        self.enterContext(patch.object(probe, "controls", return_value=controls))
+        replay = self.enterContext(patch.object(probe, "replay"))
+        out = folder / "trial"
+        out.mkdir()
+        pin = package.ground_archive("HEAD", out, "test-lua")
+        root = out / "V2_TEST"
+        replay.assert_called_once_with("test-lua", root, folder / "game/ModTools/src")
+        self.assertEqual((out / "INSTALL.md").read_bytes(), Path("docs/tests/ground.md").read_bytes())
+        art = package.readback(root / "Data/Art/Maps")
+        self.assertEqual(len(art), 13)
+        for name, data in layers.items():
+            directory = "" if name.endswith(".ted") else "ServerObjects/" if name.endswith(".sob") else "Passability/"
+            self.assertEqual(art[directory + name], data)
+        with self.assertRaises(ValueError):
+            package.original(pin)
+        for other in (dict(list(layers.items())[1:]), {**layers, "other.ted": b"other"}):
+            source.return_value = other
+            with self.assertRaisesRegex(ValueError, "unreviewed ground"):
+                kit.art()
 
     def test_synthetic(self):
         before = {p: p.read_bytes() for p in self.src.rglob("*") if p.is_file()}
