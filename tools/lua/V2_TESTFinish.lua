@@ -48,8 +48,14 @@ local function finish(a, b, scale)
     Force_Team_Loss(b.TeamRef, loss)
 end
 
-local function request(winner, scale)
+local function request(winner, scale, command)
     local a, b = sides()
+    if winner == 'hq' then
+        if a and b then
+            command(a, b)
+        end
+        return
+    end
     if
         not a
         or not b
@@ -93,7 +99,14 @@ local function clock_after()
     end
 end
 
-return function(winner, scale)
+local function supported(winner, scale, command)
+    if winner == 'hq' then
+        return type(command) == 'function' and (scale == 11 or scale == 40)
+    end
+    return (winner == 'attacker' or winner == 'defender') and (scale == 1 or scale == 2)
+end
+
+return function(winner, scale, command)
     local stock = GamePhaseStarted_Handler
     if type(stock) == 'function' and winner == 'clock' and (scale == 11 or scale == 40) then
         local apply = clock_after()
@@ -102,11 +115,7 @@ return function(winner, scale)
         end
         return
     end
-    if
-        type(stock) ~= 'function'
-        or (winner ~= 'attacker' and winner ~= 'defender')
-        or (scale ~= 1 and scale ~= 2)
-    then
+    if type(stock) ~= 'function' or not supported(winner, scale, command) then
         return
     end
     local ready, spent = false, false
@@ -118,7 +127,7 @@ return function(winner, scale)
                 spent = true
                 -- No retries, including a missing API or a partial engine failure.
                 if ready then
-                    pcall(request, winner, scale)
+                    pcall(request, winner, scale, command)
                 end
             end
         end
