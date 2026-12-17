@@ -19,7 +19,7 @@
 - Migration targets below are not drop-in replacements for existing external mod/fixture helpers.
 - `game-fixture import|capture NAME ZIP`: gated runner only, one exact-build TEST fixture.
   Requires `TWWF_GUARDED_RUN=1`, absolute `TWWF_GUARD_U`, `TWWF_GUARD_S` (plus `.ok`), `TWWF_FIXTURES`, `TWWF_ACF`; exits 0 verified copy, 2 usage, 3 refusal.
-- `real-game-mod install ZIP|remove`: runner only, under the game lock with `TWWF_GUARDED_RUN=1`. No direct writes to game paths.
+- `real-game-mod install ZIP|remove`: runner only, under the game lock with `TWWF_GUARDED_RUN=1`. No direct writes to game paths. The player-only scan also excludes surrender event shortcuts.
   Use physical absolute paths for ZIP, `RGM_MODS` and `RGM_STATE` (persistent journal outside Mods). Reserve `.stage` and `.prior` journal siblings.
   Mods and journal must share a filesystem with existing parents owned and writable only by the runner user.
 - Only exact two-field daily (`V2`) or TEST (`V2_TEST`, state on both leaves, finish or clock only on A; clock tag must match XML, no fixtures) layouts. Reject clock overrides in V2. Verify revision, manifest and readback.

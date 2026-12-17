@@ -141,7 +141,8 @@ def archive(path):
             if name.endswith((".lua", ".xml")):
                 require(
                     not re.search(
-                        rb"v2_test|force_team_win|force_team_loss|client_set_victory_scale|kill_object|killhq|main_timer_count",
+                        rb"v2_test|force_team_win|force_team_loss|client_set_victory_scale|kill_object|killhq|main_timer_count"
+                        rb"|aieventtest|hardchoice_ai_surrender_as_",
                         body.replace(b"\0", b"").lower(),
                     )
                 )

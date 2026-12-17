@@ -9,7 +9,7 @@
 - `test_editor_imports.py` compares legacy script and module CLIs in fresh Python processes.
 - `test_masks.py` and `test_reopen.py` supply synthetic pixels; `test_sim.py` supplies alternate geometry. `test_thionville.py` checks the height bytes, shared landmarks, placement grades and two-way approaches. `test_economy.py` uses Hypothesis 6.151.9 for deterministic reserve costs, order limits, capture conservation and bounded RP; compare [P5](../../../docs/tests/preparation.md) separately.
 - `test_panel.py` covers exact glyphs, phase separation, filtered tactical rows and private TEST paths using only synthetic frames.
-- `FinishTest` checks the 11/40 clock and HQ pairs, fixed TEST payload, choices, exclusion from normal builds and scratch rejection.
+- `FinishTest` checks the 11/40 clock and HQ pairs, the fixed ×11 surrender offer and its delayed-event checks, fixed TEST payload, choices, exclusion from normal builds and scratch rejection.
   `tools/lua/finish.lua` tests both sides and scales, phase order, command trench identity, ownership, HUD status and refusal. `test_state.lua` checks text fallbacks. Sealing checks cloned PG flags and both HUDs.
 - `test_game_data.py` supplies synthetic XML, pglua exports and manual headings; checks ID namespaces, unresolved references, lexical bindings, callbacks, aliases, dynamic keys and absent inputs.
 - `test_variant.py` uses temporary synthetic XML for `tools.selector` and `variant.forecast` (string or Path). Check monthly starts, conditioned pool output and CLI refusal on missing XML.
