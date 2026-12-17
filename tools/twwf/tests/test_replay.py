@@ -153,6 +153,16 @@ class Replay(unittest.TestCase):
                 (self.run_dir / f"auto-notice-{name}.png").unlink()
         self.assertFalse(self.inputs())
 
+    def test_local_change_in_thanks_screen(self):
+        ref = "P21/auto-notice-1"
+        path = self.evidence / (ref + ".png")
+        self.image.paste("blue", (0, 0, *self.image.size))
+        self.image.save(path)
+        self.env["DIGESTS"][ref] = hashlib.sha256(path.read_bytes()).hexdigest()
+        self.image.paste("white", (615, 335, 665, 385))
+        self.assertEqual(self.replay("P99b", "notice"), 1)
+        self.assertFalse(self.inputs())
+
     def test_lost_focus_before_input(self):
         def lost(tool, *args):
             if tool == "game-front-check" and (self.run_dir / "auto-notice-1.png").exists():
@@ -165,9 +175,12 @@ class Replay(unittest.TestCase):
         self.assertFalse(self.inputs())
 
     def test_require_guard_and_fixed_references(self):
-        (self.evidence / "P17/R01h.png").write_bytes(b"other")
-        with self.assertRaises(ValueError):
-            self.replay("P99b", "notice")
+        for name in ("P21/auto-notice-1.png", "P17/R01h.png"):
+            path = self.evidence / name
+            path.write_bytes(b"other")
+            with self.assertRaises(ValueError):
+                self.replay("P99b", "notice")
+            self.image.save(path)
         with patch.dict(self.env, HOST=self.host / "missing"), self.assertRaises(ValueError):
             self.replay("P99b", "front")
         self.lock.close()

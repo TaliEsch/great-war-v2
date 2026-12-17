@@ -185,9 +185,9 @@ def log(*fields):
     print(datetime.now(UTC).isoformat(timespec="milliseconds"), *fields, flush=True)
 
 
-def already_past(frame, current):
-    for later in PAST_NOTICE:
-        if matches(later, recorded(later.reference), current):
+def already_past(past, frame, current):
+    for later, reference in past:
+        if matches(later, reference, current):
             log(frame.name, later.reference, "notice already passed; no input")
             return True
     return False
@@ -195,6 +195,7 @@ def already_past(frame, current):
 
 def replay(run, route):
     steps = [(step, recorded(step.reference)) for step in ROUTES[route]]
+    past = [(step, recorded(step.reference)) for step in PAST_NOTICE] if route == "notice" else []
     directory = EVIDENCE / run
     for i, (step, reference) in enumerate(steps, 1):
         frame = directory / f"auto-{route}-{i}.png"
@@ -202,7 +203,7 @@ def replay(run, route):
         call("game-shot", frame)
         current = preview(frame.read_bytes())
         if not matches(step, reference, current):
-            if route == "notice" and already_past(frame, current):
+            if already_past(past, frame, current):
                 continue
             log("wrong screen", frame.name, step.reference)
             return 1
