@@ -26,7 +26,7 @@ From the repository root, under a heavy claim, use `python3 -B -m tools.maps.map
   vector and Raw text while preserving unknown spans, whitespace, encoding and line endings. `move` and `clear` return new bytes.
 - `cells[row,column]` is a read-only little-endian uint64 view; use `slots` for bit indices. Skirmish SHARED has
   capturable bits 20–27 and Water 28, not a proven construction switch. For designed territories use the stricter
-  [Thionville](../../../maps/thionville/territory.py) frame and declaration checks; stock has different rows.
+  [Thionville](../thionville/territory.py) frame and declaration checks; stock has different rows.
 - Reproduce the +40 X trial (Skirmish ALLIED_CTRL, 9,213,361 bytes, only offsets 1725–1726 differ):
   `python3 -B -m tools.maps.mapformat move work/game/SampleMods/SkirmishTestMap/Data/Art/Maps/ServerObjects/PUB_20x25_MAP_01_00_ALLIED_CTRL.sob 3 x -8591.274414`
   Compare `inventory --layout` before/after. `TWWF_SKIRMISH_SAMPLE=work/game python3 -B -m unittest tools.maps.tests.test_mapformat` pins both hashes.
