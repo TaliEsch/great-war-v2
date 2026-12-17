@@ -24,6 +24,8 @@ class Relief(unittest.TestCase):
         self.enterContext(patch.object(elevation, "candidate", return_value=self.parts))
         self.readback = self.enterContext(patch.object(mapio, "readback", return_value=self.work))
         self.stage()
+        for name in self.parts:
+            mapio.private(self.maps / name, False, exact=True)
 
     def stage(self):
         relief.stage(self.work, self.work, self.work)
@@ -53,11 +55,22 @@ class Relief(unittest.TestCase):
         with patch("builtins.print") as report:
             relief.compare(self.work, self.work)
             self.assertIn("87000", report.call_args.args[0])
+            console = local(self.work / "console", b"Tctl 2 92000\n")
+            with self.assertRaisesRegex(ValueError, "unsafe Tctl"):
+                relief.compare(self.work, self.work)
+            local(console, b"Tctl 3 88000\n")
+            local(native, stored(link=1))
+            with self.assertRaisesRegex(ValueError, "wrong native"):
+                relief.compare(self.work, self.work)
+            local(native, stored())
             local(nav, stored(flag=0))
             with self.assertRaisesRegex(ValueError, "different navigation"):
                 relief.compare(self.work, self.work)
             local(cpd)
             with self.assertRaisesRegex(ValueError, "different elevation"):
+                relief.compare(self.work, self.work)
+            local(self.maps / (elevation.TRIAL + ".ted"))
+            with self.assertRaisesRegex(ValueError, "VALE control pins"):
                 relief.compare(self.work, self.work)
 
 

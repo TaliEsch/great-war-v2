@@ -112,6 +112,8 @@ class Recipes(unittest.TestCase):
             ("bourlon/height", "duplicate"),
             ("quentin/dress", "pocket"),
             ("quentin/init", "visual"),
+            ("elevation/save", "field"),
+            ("quentin/dress", "relief"),
         ]:
             bad = deepcopy(mapio.MODEL)
             bad["recipes"][name]["mode"] = mode

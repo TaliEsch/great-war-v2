@@ -38,7 +38,8 @@ def stage(work, slices, checkpoint):
     parts = elevation.candidate(slices, checkpoint)
     elevation.verify(parts)
     for name, body in parts.items():
-        with (folder / name).open("xb") as out:
+        flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW
+        with os.fdopen(os.open(folder / name, flags, 0o600), "wb") as out:
             out.write(body)
     verify_inputs(folder)
 
@@ -70,6 +71,7 @@ def compare(work, slices):
 
 
 def main():
+    """Stage an isolated input set or check the resulting native save."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("slices", type=Path)
     mode = parser.add_mutually_exclusive_group(required=True)
