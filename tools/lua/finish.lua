@@ -86,7 +86,7 @@ local function surrender(env, variant, record)
     end
     env.Misc.MSPrint = function() end
     env.Misc.StartTacticalStrategicGameEvent = record('event')
-    if not dir then
+    if not dir and variant ~= 'unavailable' then
         env.AIEventTest = function(data)
             env.Misc.StartTacticalStrategicGameEvent(
                 'HARDCHOICE_AI_' .. data.event .. '_AS_' .. data.faction .. '_00'
@@ -95,7 +95,7 @@ local function surrender(env, variant, record)
     end
     return function()
         local later =
-            { fault = true, stopped = true, stale = true, changed = true, resumed = true, replaced = true }
+            { unavailable = true, fault = true, stopped = true, stale = true, changed = true, resumed = true, replaced = true }
         confirm(attempts == ((not variant or later[variant]) and 1 or 0), variant)
         if callback then
             objective.main_timer_count = variant == 'stopped' and 1800 or variant == 'stale' and 1770 or 1790
@@ -302,6 +302,7 @@ else
     trial('offer', 11, nil, true)
     trial('offer', 40, 'tier')
     trial('offer', 11, 'no command')
+    trial('offer', 11, 'unavailable')
     trial('hq', 11)
     trial('hq', 40, nil, true)
     trial('hq', 2, 'tier')
