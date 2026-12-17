@@ -34,6 +34,8 @@ probes=(
     tools/lua/V2_TESTFinish.lua
     tools/lua/V2_TESTOffer.lua
     tools/lua/V2_TESTWork.lua
+    tools/lua/V2_TESTGround.lua
+    tools/lua/V2_TESTSurvey.lua
 )
 "$lua" tools/lint/selene-std.lua "$out" "${probes[@]}" "${files[@]}"
 # Resolve custom standards only in private scratch, not from the project tree.
@@ -103,6 +105,20 @@ forbid 8 'return PGGame.Get_Player_Supply'
 forbid 8 'PGGame.Get_Trench_Occupation = nil' W122 incorrect_standard_library_use
 forbid 8 'MapData.SideBInfo.PlayerRef = nil' W122 incorrect_standard_library_use
 forbid 1 'return PGGame.Get_Trench_Occupation'
+
+accept 9 'MapData.TrenchDataNorthPlayer = nil'
+forbid 9 'return PGServer'
+forbid 9 'return SpawnPlayerAssetsCount'
+forbid 9 'return Send_AI_Function_Call'
+forbid 9 'return MapData.SideAInfo'
+forbid 9 'return Set_Player_Currency'
+forbid 8 'return FillTrenchDataByInstance'
+
+accept 10 'return CTrenchPauseTimer, FillTrenchDataByInstance, Phase01_ObjectiveObjects.Bonus_02.Obj'
+for bad in PGGame PGServer Create_Timer Force_Team_Win Misc.ListBoxText_Add_Text Phase01_ObjectiveObjects.Bonus_01; do
+    forbid 10 "return $bad"
+done
+forbid 10 'Phase01_ObjectiveObjects.MainObjective.Obj = nil' W122 incorrect_standard_library_use
 
 # Collect both sets of diagnostics even during the initial cleanup.
 status=0

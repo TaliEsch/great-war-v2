@@ -35,7 +35,7 @@ def _clear(span, window, routes, *, restored):
             require(plan.gap(span, (site,)) >= plan.COMMAND, "near command")
 
 
-def layout():
+def layout(*, advance=False):
     """Return four AI-only templates keyed by relative Lua path, without writing files."""
     windows = plan.windows()
     routes = [tuple(_routes(window)) for window in windows]
@@ -48,6 +48,12 @@ def layout():
             suffix, angle = deploy.FACING[side[0]][0]
             require(round(angle) == heading, "wrong firing direction")
             records = []
+            if advance and stem == "VALE" and side == "NORTH":
+                # plan.survey already checks the facing-independent pad in both windows.
+                # Keep it first, distinct from every other offer and absent from RIDGE.
+                for index, other in enumerate(windows):
+                    _clear(occupied[0], other, routes[index], restored=index != visit)
+                records.append((fort_grid.BASE + suffix, window["witness"], angle))
             for role in claims:
                 box = window["zones"][plan.REGION[role]]
                 x, y = PADS[role]

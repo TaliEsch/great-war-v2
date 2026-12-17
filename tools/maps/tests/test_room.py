@@ -8,6 +8,7 @@ from unittest.mock import call, patch
 
 from tools.maps import isolate, mapio
 from tools.maps.mapformat import identity, prepare, reopen
+from tools.twwf.tests import registered
 
 
 def local(path, data=b"fixture"):
@@ -103,3 +104,6 @@ class Room(unittest.TestCase):
             receipt.write_bytes(b"wrong")
             with self.assertRaisesRegex(ValueError, "incorrect input"):
                 reopen.verify(self.work, "view")
+
+
+load_tests = registered(Room)
