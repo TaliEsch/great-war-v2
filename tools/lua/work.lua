@@ -238,5 +238,14 @@ api.ObjectSet_Values = fail
 check('?api/?api')
 api.Collect_Objects_In_Range_Of_Point = fail
 confirm(read(x, y) == '?api/?api')
+api.Collect_Objects_In_Range_Of_Point = function()
+    return false
+end
+confirm(read(x, y) == '?set/?set')
+api.Create_ObjectSet = function()
+    return nil
+end
+api.Collect_Objects_In_Range_Of_Point = fail
+confirm(read(x, y) == '?set/?set')
 env.PGGame = nil
 confirm(read(x, y) == '?api/?api')

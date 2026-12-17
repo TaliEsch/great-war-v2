@@ -79,12 +79,14 @@ local function fixture(fault)
     end
     local fill = e.FillTrenchDataByInstance
     local bind = confirm(load(survey, e))
-    bind(function()
-        if fault == 'bounds' then
-            error('unavailable')
-        end
-        return state.bounds
-    end)
+    if fault ~= 'unbound' then
+        bind(function()
+            if fault == 'bounds' then
+                error('unavailable')
+            end
+            return state.bounds
+        end)
+    end
     if fault == 'no phase' or fault == 'no setup' then
         confirm(e.FillTrenchDataByInstance == fill)
     end
@@ -236,6 +238,7 @@ end
 local expectedBounds = 'X-12440:12440 Y-14400:3200'
 rectangle(nil, expectedBounds, expectedBounds)
 rectangle('bounds', expectedBounds, 'Map ?')
+rectangle('unbound', expectedBounds, 'Map ?')
 for _, bad in ipairs({ false, '', 'invalid', expectedBounds .. '\n', expectedBounds .. '0123456789' }) do
     rectangle(nil, bad, 'Map ?')
 end
@@ -261,6 +264,19 @@ local function brokenHud()
     confirm(s.writes == 4)
 end
 brokenHud()
+
+local function observeCycle(e, timers, writes)
+    for i = 2, 9 do
+        confirm(timers[i][1] == 1 and timers[i][2] == e.CTrenchPauseTimer)
+        timers[i][2]()
+        if i == 3 then
+            confirm(#timers == 4 and writes[current] == 'D1 none')
+        elseif i == 5 then
+            confirm(writes[early] == expectedBounds and writes[current] == 'D2 none')
+        end
+    end
+    confirm(#timers == 10 and writes[early] == 'E none' and writes[current] == 'D4 none')
+end
 
 -- Stock dispatch, objective setup, recurring check and clock start. Fake timers, score and world only.
 local function private(entry)
@@ -321,24 +337,24 @@ local function private(entry)
     e.FillTrenchDataByInstance = function()
         confirm(queries == 1)
     end
-    load(survey, e)
+    e.PGGame.Get_Map_Playable_Boundary_Coordinates = function()
+        return { MinX = -12440, MaxX = 12440, MinY = -14400, MaxY = 3200 }
+    end
+    local bind = load(survey, e)
+    bind(load('tools/lua/V2_TESTBounds.lua', e))
     e.FillTrenchDataByInstance()
     e.MapData.CurrentModeStringCheck = 'CAMPAIGN'
     e.GamePhaseStarted_Handler(pre)
     confirm(#timers == 2 and timers[1][2] == e.SetObjectiveText and timers[2][2] == e.CTrenchPauseTimer)
     setup() -- also checks DF and the raw fourth row
     confirm(writes[early] == 'E none' and writes[current] == 'D0 none')
-    for i = 2, 3 do
-        confirm(timers[i][1] == 1 and timers[i][2] == e.CTrenchPauseTimer)
-        timers[i][2]()
-    end
-    confirm(#timers == 4 and writes[current] == 'D1 none')
+    observeCycle(e, timers, writes)
     e.GamePhaseStarted_Handler(live)
-    confirm(#timers == 6 and timers[5][2] == e.MainObjectiveTimerComplete and timers[5][1] == 1200)
+    confirm(#timers == 12 and timers[11][2] == e.MainObjectiveTimerComplete and timers[11][1] == 1200)
     confirm(
         scores == 2 and writes[early] == e.Get_Instance_Name() .. ' - 20:00' and writes[current] == 'L0 none'
     )
-    confirm(queries == 4)
+    confirm(queries == 7)
 end
 if source then
     private('B')
