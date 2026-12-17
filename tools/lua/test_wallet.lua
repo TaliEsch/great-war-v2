@@ -41,7 +41,7 @@ local function sides(env, h, ai, fault)
         return p == h or fault == 'two'
     end
 end
-local blocked = {late=true, mode=true, team=true, two=true}
+local blocked = { late = true, mode = true, team = true, two = true }
 local function readings(line, fault, battle)
     local missing = fault == 'fraction' or fault == 'throw'
     confirm(line(1) == 'V2_TEST Setup H/AI 6684/' .. (missing and '?' or '6000'))
