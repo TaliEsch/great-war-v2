@@ -1,6 +1,8 @@
 # Offline map layers
 
 ## Interface
+- Lead only: `python3 -EsB -m tools.maps.mapformat.prepare SOURCE` provisions fresh scratch.
+  `python3 -B -m tools.maps.mapformat.reopen SAMPLE [--verify TAG]` stages or verifies the isolated overlay.
 - `tools/check` discovers [SOB](../tests/test_mapformat.py), [CPD](../tests/test_cpd.py) and [GPD](../tests/test_gpd.py) tests from `tools/maps`; the private sample is optional.
 From the repository root, under a heavy claim, use `python3 -B -m tools.maps.mapformat` with:
 - `inventory [--layout] [PATH ...]` for byte identities and optional layout probes (JSON lines).
@@ -35,6 +37,6 @@ From the repository root, under a heavy claim, use `python3 -B -m tools.maps.map
   Compare `inventory --layout` before/after. `TWWF_SKIRMISH_SAMPLE=work/game python3 -B -m unittest tools.maps.tests.test_mapformat` pins both hashes.
 
 ## Side effects
-- `calibrate` temporarily stages an authenticated independent W20 checkpoint. Only edits persist files: a new 0600 layer in a fresh directory under `/tmp/opencode`, or `--output` an absent
+- `calibrate` temporarily stages an authenticated independent W20 checkpoint. In the offline CLI, only edits persist files: a new 0600 layer in a fresh directory under `/tmp/opencode`, or `--output` an absent
   absolute file in a private physical 0700 subdirectory there. Keep outputs and diagnostics private.
-- No editor, packaging or game access. A decoded edit is not an engine result. Lead owns scripted isolated reopen.
+- No editor launch, packaging or game access. A decoded edit is not an engine result. Lead owns [scripted isolated reopen](../../../maps/sample/README.md).

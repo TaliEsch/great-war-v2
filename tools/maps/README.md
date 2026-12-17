@@ -12,7 +12,7 @@
 - `mapgate.py` checks offline fields. `editor.py` reads SOB, not the launcher. `studio/` holds editor CLI adapters.
 - `fields/`, `woodland/`, `bourlon2/` and `historical/` consume field inputs for rehearsal, validation or export.
 - `quentin/` and `cambrai/` generate terrain. [Thionville](thionville/README.md) owns the two proposed windows.
-- [Format reader](mapformat/README.md) handles stock-preserving edits, not installation.
+- [Format reader](mapformat/README.md) handles stock-preserving edits, not installation. [Sample reopen](../../maps/sample/README.md) stages one pinned marker change for a read-only editor run.
 - Keep map data and registered recipes in [maps](../../maps/README.md); see [tests](tests/README.md).
 
 ## Invariants
