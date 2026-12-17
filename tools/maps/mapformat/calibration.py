@@ -26,7 +26,7 @@ def baseline():
         (source,) = (p for p in paths if p.name == SHARED)
         data = source.read_bytes()
         require(identity(data)["sha256"] == paths[source], "checkpoint changed")
-        return data, {p.name: dict(bytes=p.stat().st_size, sha256=h) for p,h in paths.items()}
+        return data, {p.name: dict(bytes=p.stat().st_size, sha256=h) for p, h in paths.items()}
 
 
 def _profile(data):

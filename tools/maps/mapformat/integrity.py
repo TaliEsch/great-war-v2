@@ -9,6 +9,9 @@ import numpy as np
 from .ch import ALL, HEADER, PAIR, first_part
 
 
+RECORDS_START = 56
+
+
 def _crc(data, polynomial):
     table = np.arange(256, dtype="u4")
     for _ in range(8):
@@ -30,8 +33,10 @@ def _hashes(data):
     lib = ctypes.CDLL("libxxhash.so.0")
     for name in ("XXH32", "XXH64", "XXH3_64bits"):
         fn = getattr(lib, name)
-        fn.restype = ctypes.c_uint64
-        val = fn(data, ctypes.c_size_t(len(data)), ctypes.c_uint64(0))
+        fn.restype = ctypes.c_uint32 if name == 'XXH32' else ctypes.c_uint64
+        seed = [] if name == 'XXH3_64bits' else [fn.restype]
+        fn.argtypes = [ctypes.c_char_p, ctypes.c_size_t, *seed]
+        val = fn(data, len(data), *([0] if seed else []))
         yield name, val & ALL
         if name != "XXH32":
             yield name + "hi", val >> 32
@@ -77,7 +82,7 @@ def _coverage(data):
     if fields[1] & 1:
         yield "deflate", part[2:-4]
         yield "stream", part[:-4]
-    if not plain.startswith(PAIR.pack(0, 0x80000003)):
+    if len(plain) < RECORDS_START or not plain.startswith(PAIR.pack(0, 0x80000003)):
         return
     end = 56 + PAIR.unpack_from(plain, 48)[1]
     p = plain[56:end]
@@ -91,7 +96,7 @@ def _coverage(data):
 
 
 def ranges(path):
-    """Test CRC of body with prepended or appended section directory slices."""
+    """Test CRC of body with appended section directory slices."""
     data = path.read_bytes()
     value = HEADER.unpack_from(data)[2]
     head = data[: HEADER.size]
