@@ -268,3 +268,7 @@ Afternoon SANITY audit: new map work uses shared `tools/maps/mapformat/` readers
 Owner via Claude: if a model declines or waters down a game-AI task, stop rather than repeatedly rewording it. For permitted game development work, the designated alternate is Gemini, run headless in an isolated scratch directory with a written brief, read-only copies of the minimum inputs and scratch-only output. Review the result through the normal worker and pull-request process; no exceptions to safety, privacy or review rules. Do not delegate a prohibited request to bypass a safeguard.
 
 Claude's separate 24-hour offline Gemini study is independent. Do not access it, modify it or depend on its results. The owner will decide whether to share it.
+
+## 17 Dec · AI pause
+
+Owner via Claude: **pause all AI work** pending the independent Gemini study, expected around 18 Dec 16:00 UTC. Finish only the runs and evaluations already under way (Hold versus March). No new AI runs, workers, research or designs. Do not read or depend on the separate study. The expected time is not permission to resume: wait for the owner to decide what to share and what comes next. Focus on the first Deep Front slide (P34) and map work. No new mechanic in place of AI.
