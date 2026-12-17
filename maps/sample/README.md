@@ -36,3 +36,7 @@ python3 -B -m tools.maps.mapformat.reopen "$SAMPLE" --variant combined --verify 
 - Creates private copies, read-only Data aliases, an isolated editor profile and `work/runs/TAG` evidence.
 - The editor sees only the pinned sample quartet in Custom_Maps, mounted read-only. Verification checks
   the same input set after closure. No host game, live profile, Steam or Workshop access.
+
+17 Dec · Private `quartet-view`: after closure all four combined digests matched,
+peak 86,625 m°C. Terrain and grid visible after opening CTRL, no warning in
+those captures. No claim of pathfinding, per-layer consumption or a game load.

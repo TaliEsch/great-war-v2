@@ -1,4 +1,4 @@
-"""Rehearse a single stock change on a private read-only editor overlay."""
+"""Rehearse pinned sample changes on a private read-only editor overlay."""
 
 import argparse
 import os
@@ -22,7 +22,7 @@ PINS = {
 
 
 def marker(sample, version=None):
-    """Rename a sample quartet; change only the one known coordinate in the bytes."""
+    """Rename a sample quartet; edit just the marker or all four pinned parts."""
     require(sample == isolate.DATA.parent, "not the private sample root")
     mapio.private(sample, exact=True)
     folder = sample / "SampleMods/SkirmishTestMap/Data/Art/Maps"
