@@ -8,7 +8,6 @@ import numpy as np
 
 from .ch import ALL, HEADER, PAIR, first_part
 
-
 RECORDS_START = 56
 
 
