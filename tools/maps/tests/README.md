@@ -9,6 +9,7 @@
 - `test_variant.py` uses temporary synthetic XML for `tools.maps.selector` and `variant.forecast` (string or Path). Check monthly starts, conditioned pool output and CLI refusal on missing XML.
 - `test_masks.Stepped` rejects holes, touching or missing strips, stray marks, wrong colours and retry probes sampling a previous strip.
 - `test_territory.py` checks cell ownership, axis order, declarations and masked writes.
+- [CPD](test_cpd.py) checks movement edits, integrity and [calibration](../mapformat/calibration.py). Set `TWWF_SKIRMISH_SAMPLE=work/game` for the stock hash check.
 - `test_windows.py`, `test_thionville.py` and `test_layout.py` cover geometry, height, approach and lattice constraints.
 - Field-specific suites stay with the corresponding studio, historical and field tools.
 
