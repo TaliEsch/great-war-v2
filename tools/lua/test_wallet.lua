@@ -3,19 +3,11 @@ local host_fixture, confirm = dofile('tools/lua/harness.lua')
 local dir, source = arg[1], arg[2]
 local load, sandbox, restricted, _, field = host_fixture(source)
 local instance = 'V2_WAIST_00'
-local function replay(fault)
-    local env = restricted and restricted:new():get_sandbox_env() or sandbox()
-    local reads, phases, writes = 0, 0, {}
-    local h, ai = {}, {}
-    local function phase(_, extra)
-        confirm(extra == h)
-        phases = phases + 1
-        return phases, nil, ai
-    end
-    local actual
+local function install(env, phase)
     if dir then
-        actual = field(dir, env, instance, phase)
-    else
+        return field(dir, env, instance, phase)
+    end
+    local writes = {}
         env.GamePhaseStarted_Handler = phase
         env.Get_Instance_Name = function()
             return instance
@@ -34,7 +26,9 @@ local function replay(fault)
             end,
         }
         load('tools/lua/V2_TESTWallet.lua', env)
-    end
+    return function(i) return writes[i] end
+end
+local function sides(env,h,ai,fault)
     env.MapData = {
         CurrentModeStringCheck = fault == 'mode' and 'CAMPAIGN' or 'SKIRMISH',
         SideAInfo = { TeamRef = 1, PlayerRef = h, CPoints = { CPointsMax = 2, CPointsOwned = 2 } },
@@ -43,6 +37,18 @@ local function replay(fault)
     env.Is_Player_Human = function(p)
         return p == h or fault == 'two'
     end
+end
+local function replay(fault)
+    local env = restricted and restricted:new():get_sandbox_env() or sandbox()
+    local reads, phases = 0, 0
+    local h, ai = {}, {}
+    local function phase(_, extra)
+        confirm(extra == h)
+        phases = phases + 1
+        return phases, nil, ai
+    end
+    local line = install(env, phase)
+    sides(env, h, ai, fault)
     env.Get_Player_Currency = function(p)
         reads = reads + 1
         if p == h then
@@ -69,16 +75,17 @@ local function replay(fault)
     end
     if fault == 'late' or fault == 'mode' or fault == 'team' or fault == 'two' then
         battle(phases + 1)
-        confirm(reads == 0 and #writes == 0)
+        confirm(reads == 0)
+        if not dir then confirm(line(1)==nil) end
         return
     end
     local missing = fault == 'fraction' or fault == 'throw'
-    confirm((actual and actual() or writes[1]) == 'V2_TEST Setup H/AI 6684/' .. (missing and '?' or '6000'))
+    confirm(line(1) == 'V2_TEST Setup H/AI 6684/' .. (missing and '?' or '6000'))
     battle(1)
     battle(2)
     confirm(
         reads == 4
-            and (actual and actual() or writes[2]) == 'V2_TEST Live H/AI 6679/' .. (missing and '?' or '0')
+            and line(2) == 'V2_TEST Live H/AI 6679/' .. (missing and '?' or '0')
     )
 end
 replay()

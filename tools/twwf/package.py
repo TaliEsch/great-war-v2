@@ -672,7 +672,7 @@ def finish_files(rev, *, winner, scale):
 def finish_archive(rev, out, *, winner, scale, validate):
     """Only TEST gate: no caller-supplied payload, basename, root or installation option."""
     files = finish_files(rev, winner=winner, scale=scale)
-    return _test_archive(rev, out, files, f"{winner}-{scale}", TEST_GUIDE, validate)
+    return _test_archive(rev, out, files, f"{winner}-{scale}", validate)
 
 
 def wallet_archive(rev, out, validate):
@@ -690,10 +690,12 @@ def wallet_archive(rev, out, validate):
     caption(80, 330, 92, "TEST ONLY", "#e9bc75")
     caption(80, 470, 56, "BELLEAU   /   WALLET")
     files["TheGreatWar_Mod.jpg"] = manager_jpeg(image)
-    return _test_archive(rev, out, files, "wallet", WALLET_GUIDE, validate)
+    return _test_archive(rev, out, files, "wallet", validate)
 
 
-def _test_archive(rev, out, files, name, guide, validate):
+def _test_archive(rev, out, files, name, validate):
+    guide = WALLET_GUIDE if name == "wallet" else TEST_GUIDE
+
     def check(root):
         """Validate the extracted TEST kit before its harness runs."""
         require(readback(root) == files)
