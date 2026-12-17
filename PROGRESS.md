@@ -17,7 +17,7 @@
 
 ## Latest results · 17 Dec UTC
 
-- 21:05 · P37 reached June but stopped before order confirmation: passive frames landed outside the agreed 15 seconds. No June field measurement. P37b: capture the passive sequence before opening the viewer, not more clicks. Compare only with the [published hold](docs/tests/E11.md).
+- 21:05 · P37 reached June but stopped before order confirmation: passive frames landed outside the agreed 15 seconds. No June field measurement. Client exited normally at 21:06:33. Tctl hit 95°C **after** exit. Guard stopped (75), removed and restored 21:07:50. P37b held pending a safe change, then capture the passive sequence before opening the viewer, not more clicks. Compare only with the [published hold](docs/tests/E11.md).
 - 20:15 · P36 ran out of time before the return. P36b closed before Loaded verification, overlapping a network outage. Both removed and restored. Guard refused later playback. No June observation. [P37](workers/P37.md) uses a fresh tester on the unchanged offer.
 
 - 19:23 · P35b reached an untouched June deployment. [E25](docs/tests/E25.md) confirmed the same position, facing and owner, empty before new infantry. No capture or shifted bounds. Closed, removed and restored.
