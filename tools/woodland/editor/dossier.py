@@ -27,7 +27,7 @@ NAMES = ["Capturable_Region_" + D["zones"][k]["label"] for k in ORDER]
 
 def inventory(layer, suffix, count):
     path = MAPS / f"{TITLE}_{suffix}.sob"
-    data = mapio.inventory(path, ROLES[layer], NAMES[:count], control=layer == CTRL, lattice=lattice)
+    data = mapio.inventory(path, ROLES[layer], NAMES[:count], lattice=lattice)
     by_name = {obj["name"]: obj for obj in data["objects"]}
     for name, xy in ROLES[layer].items():
         obj = by_name[name]

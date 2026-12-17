@@ -48,7 +48,6 @@ def check_objects(layer):
         path,
         ROLES[layer],
         NAMES if layer == "SHARED" else [],
-        control=layer == CTRL,
         lattice=lambda x, y: (x % 960, y % 1600) == (20, 1220),
     )
 

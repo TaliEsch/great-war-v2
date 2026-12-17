@@ -67,7 +67,7 @@ def write(layer, z):
     for name, item in objects(example):
         if name not in ROLES[layer]:
             continue
-        mapio.position(item, name, ROLES[layer][name], lambda x,y: z[pixel(x,y)[::-1]])
+        mapio.position(item, name, ROLES[layer][name], lambda x, y: z[pixel(x, y)[::-1]])
         group(tree, "140").append(item)
     require(list(dict(objects(tree))) == list(ROLES[layer]), "example mismatch")
     ET.indent(tree, space="\t")

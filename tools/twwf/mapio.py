@@ -440,6 +440,92 @@ def targets(stem):
     }
 
 
+def _unique_element(parent, selector):
+    return import_module("tools.twwf.validation").one(parent, selector)
+
+
+def _chunk(parent, name, code):
+    node = _unique_element(parent, f'Chunk[@Name="{name}"]')
+    require(
+        node.get("Id") == str(code) and _unique_element(parent, f'Chunk[@Id="{code}"]') is node, f"wrong id for {name}"
+    )
+    return node
+
+
+def _grid_header(root, grid, cell):
+    expected = (
+        ("WIDTH", "Int32", str(RASTER_COLS)),
+        ("HEIGHT", "Int32", str(RASTER_ROWS)),
+        ("CELLSIZE", "Float", f"{cell:.6f}"),
+    )
+    for code, (key, kind, value) in enumerate(expected):
+        name = f"TERRAIN_REGION_{key}_MC"
+        entry = _unique_element(root, f'.//MicroChunk[@Name="{name}"]')
+        require(entry in grid and entry.get("Id") == str(code) and len(entry) == 1, f"wrong header for {name}")
+        require(entry[0].tag == kind and not len(entry[0]) and entry[0].text == value, f"wrong value for {name}")
+    require(len(grid) == len(expected), "unexpected grid entry")
+
+
+def _declarations(root, rows, stem):
+    territory_rows(stem, root)
+    require(len(rows) == len(ROWS[stem]), "incomplete territory list")
+    for row in rows:
+        require(
+            row.tag == "Chunk" and row.get("Name") == "TERRAIN_REGION_INSTANCE_CHUNK" and row.get("Id") == "8032015",
+            "unexpected territory row",
+        )
+        name = _chunk(row, "TERRAIN_REGION_INSTANCE_NAME", 8032112)
+        variables = _chunk(row, "TERRAIN_REGION_INSTANCE_VARIABLES_CHUNK", 8032111)
+        slot = _unique_element(variables, 'MicroChunk[@Id="0"]')
+        require(
+            slot.get("Name") == "TERRAIN_REGION_INSTANCE_BITINDEX_MC"
+            and len(slot) == len(name) == 1
+            and not len(slot[0])
+            and not len(name[0]),
+            "unexpected territory declaration",
+        )
+
+
+def territory_payload(root, stem, cell):
+    """Validate the entire editor territory layer before exposing its sole Raw element."""
+    scalar = import_module("tools.maps.skirmish").scalar
+    require(root.tag == "ChunkFile", "expected editor XML")
+    name = scalar(root, "SOB_INSTANCE_DATA_SOB_NAME_MICROCHUNK")
+    require(
+        name
+        and re.fullmatch(r"[A-Za-z0-9_]+_SHARED\.sob", name)
+        and scalar(root, "GameModeClass::MAP_AI_PLAYER_LIST_ENTRY_MICROCHUNK") == "ENVIRONMENTPLAYER",
+        "expected SHARED layer",
+    )
+    for key, size in (("WIDTH", RASTER_COLS), ("HEIGHT", RASTER_ROWS)):
+        require(scalar(root, f"GameModeClass::MAP_{key}_CHUNK") == f"{size * cell:.6f}", "world size changed")
+
+    group = _chunk(root, "6000", 6000)
+    main = _chunk(group, "TERRAIN_REGION_MAIN_CHUNK", 8032011)
+    grid = _chunk(main, "TERRAIN_REGION_VARS_CHUNK", 8032012)
+    data = _chunk(main, "TERRAIN_REGION_BITS_DATA_64_CHUNK", 8032016)
+    rows = _chunk(main, "TERRAIN_REGION_INSTANCE_LIST_CHUNK", 8032014)
+    require(list(group) == [main] and list(main) == [grid, data, rows], "unexpected territory layout")
+    for node in (group, main, grid, data, rows):
+        require(
+            _unique_element(root, f'.//*[@Id="{node.get("Id")}"]') is node
+            and _unique_element(root, f'.//*[@Name="{node.get("Name")}"]') is node,
+            "ambiguous terrain chunk",
+        )
+    _grid_header(root, grid, cell)
+    _declarations(root, rows, stem)
+    raw = _unique_element(data, "Raw")
+    require(
+        len(data) == 1
+        and not len(raw)
+        and not raw.attrib
+        and not (data.text or "").strip()
+        and not (raw.tail or "").strip(),
+        "expected one plain Raw payload",
+    )
+    return raw
+
+
 def territory_rows(stem, root):
     """Check every saved swatch and bit index, including unused rows."""
     require(stem in ROWS, "unknown territory list")
@@ -880,12 +966,12 @@ def position(item, name, xy, elevation):
     require(len(positions) == (1 if name.startswith("MARKER_") else 2), name)
     for i, pos in enumerate(positions):
         a, b = (v + 75 * i for v in xy)
-        pos.text = f"{a:.6f} {b:.6f} {elevation(a,b) + 0.01:.6f}"
+        pos.text = f"{a:.6f} {b:.6f} {elevation(a, b) + 0.01:.6f}"
     for offset in item.findall('.//MicroChunk[@Name="Z_OFFSET_DATAPACK_CHUNK"]/*'):
         offset.text = "0.010000"
 
 
-def inventory(path, roles, regions, *, control, lattice, bounds=((-12440, -15540), (12440,15540))):
+def inventory(path, roles, regions, *, lattice, bounds=((-12440, -15540), (12440, 15540))):
     """Verify native anchors, factions, attachment offsets and lattice against design."""
     parse_sob = import_module("tools.maps.editor").parse_sob
 
@@ -897,6 +983,7 @@ def inventory(path, roles, regions, *, control, lattice, bounds=((-12440, -15540
         "unexpected frame",
     )
     require(data["regions"] == regions, "region declaration drift")
+    control = not regions
     objs = {obj["id"]: obj for obj in data["objects"]}
     expected = sum(1 if name.startswith("MARKER_") else 2 for name in roles)
     require(len(objs) == expected, "wrong object count")
