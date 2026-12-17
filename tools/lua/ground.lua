@@ -32,8 +32,14 @@ local function synthetic(window)
     install(window)
     local id = 'v2_thionville_allied_' .. years[window]
     g.MapData = {}
-    g.Get_Instance_Name = constant('V2_THIONVILLE_ALLIED_' .. (window == 'VALE' and 1918 or 1916))
-    confirm(not pcall(g.FillTrenchDataByInstance) and next(g.MapData) == nil)
+    local function refuse(value)
+        g.Get_Instance_Name = constant(value)
+        local ok, message = pcall(g.FillTrenchDataByInstance)
+        confirm(not ok and message:match('wrong Thionville window for this leaf$') and next(g.MapData) == nil)
+    end
+    refuse(nil)
+    refuse(1916)
+    refuse('V2_THIONVILLE_ALLIED_' .. (window == 'VALE' and 1918 or 1916))
     g.Get_Instance_Name = constant(id)
     for _, count in ipairs({ 0, 1 }) do
         local map = {

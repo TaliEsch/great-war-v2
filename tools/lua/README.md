@@ -30,7 +30,7 @@
 
 ## Thionville AI ground (private campaign TEST only)
 - Follow the [northward pilot](../../docs/designs/deep-front.md#first-playable-pair), **reverse** of the
-  geometry generator: VALE A/1916 (May) → RIDGE B/1918 (June). Dates are leaf IDs, not a victory rule.
+  geometry generator: VALE A (May, `V2_THIONVILLE_ALLIED_1916`) → RIDGE B (June, `V2_THIONVILLE_ALLIED_1918`).
 - After `V2_Front` and before the survey, call `require('MapScripts.V2_TESTGround')('VALE')` or `('RIDGE')`.
   [Ground](V2_TESTGround.lua) requires stock `FillTrenchDataByInstance()` and replaces only that callback.
   On fill (no returns), check the raw leaf before writes. Bind AI `_000` by HQ Y (>0 north, <0 south).

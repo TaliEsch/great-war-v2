@@ -8,7 +8,7 @@ return function(window)
     -- Do not chain the original: it can create forts before the age/count check in PRE_BATTLE.
     function FillTrenchDataByInstance()
         local id = Get_Instance_Name()
-        assert(id:upper() == leaf, 'wrong Thionville window for this leaf')
+        assert(type(id) == 'string' and id:upper() == leaf, 'wrong Thionville window for this leaf')
         MapData.InstanceName = id
         MapData.TrenchDataNorth = prefix .. 'NORTH_000'
         MapData.TrenchDataSouth = prefix .. 'SOUTH_000'
