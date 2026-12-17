@@ -13,6 +13,7 @@
 - `test_windows.py`, `test_thionville.py`, `test_reserve.py`, `test_author.py` and `test_layout.py` cover geometry, height, approach, lost bounds, CPD and lattice constraints. `test_edge.py` also replays the combined leaf with private stock and Lua 5.1.
 - [Occupancy](test_occupancy.py) checks native navigation coverage against a synthetic frame and [optional exports](../../../workers/W72-report.md).
 - [Elevation](test_elevation.py) checks CPD axis order and VALE control pins. `TWWF_SLICE_MAPS` + `TWWF_W20_CHECKPOINT` enable the [private comparison](../../../workers/W72-report.md#dry-elevations).
+- [Transfer](test_transfer.py) checks shifted masks and triangles without coverage sampling. `TWWF_SLICE_MAPS` enables the native pair. [TED](test_ted.py) checks independent height writes.
 - Field-specific suites stay with the corresponding studio, historical and field tools.
 
 ## Invariants

@@ -26,6 +26,7 @@ from .quartet import MODES, audit
 from .sob import AXES, Objects
 from .ted import Terrain, probe_ted
 from .ted_diff import compare_ted
+from .transfer import transfer
 from .waist import waist
 from .zones import registration, zones
 
@@ -98,7 +99,7 @@ def run(args):
     if args.verb in comparisons:
         yield comparisons[args.verb](args.before, args.after)
         return
-    if hasattr(args, "sob") or args.verb == "elevation":
+    if hasattr(args, "sob") or hasattr(args, "slices"):
         yield _ground(args)
         return
     if args.verb == "quartet":
@@ -128,6 +129,8 @@ def run(args):
 
 
 def _ground(args):
+    if args.verb == "transfer":
+        return transfer(args.slices)
     if args.verb == "elevation":
         if args.candidate:
             return {name: identity(raw) for name, raw in candidate(args.slices, args.checkpoint).items()}
@@ -239,6 +242,7 @@ def main():
     scan.add_argument("--layout", action="store_true")
     for name in ("terrain", "gpd", "sob", "cpd", "trace"):
         verbs.add_parser(name).add_argument("paths", type=Path, nargs="*")
+    verbs.add_parser("transfer").add_argument("slices", type=Path)
     cross = verbs.add_parser("elevation")
     cross.add_argument("slices", type=Path)
     cross.add_argument("checkpoint", type=Path)
