@@ -6,9 +6,9 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 
-from tools.fields.deploy import BOURLON, RUNS, WAIST, pair, positions
+from tools.maps.fields.deploy import BOURLON, RUNS, WAIST, pair, positions
 from tools.maps.fort_grid import PHASES
-from tools.twwf.screen import project
+from tools.maps.screen import project
 
 MIN_LIGHT = 112
 MAX_SPREAD = 45
