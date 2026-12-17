@@ -4,7 +4,7 @@
 
 **Verified milestones (separate, no growth credit):** [E10](docs/tests/E10.md) ×40 A→B with [E11](docs/tests/E11.md) ×11 A→A matched control; [E17](docs/tests/E17.md) German surrender → attacking Great Victory → Thionville 4→3; [E24](docs/tests/E24.md) loaded VALE bounds and saw two German companies in the May Advanced trench (narrow scan only); [E23](docs/tests/E23.md) Four Layers loaded and one company moved (no per-file effect inferred).
 
-**Next expected mechanic: Deep Front, push versus hold on 19→32, target 18 Dec morning UTC. At risk.** P34 did not reach June. [P35/E25](workers/P35-contract.md) (17 Dec evening) tests a paid player trench on a hold only. A growth run needs a real win at Thionville, a settled star loss and a return on the shifted window with the captured trench usable, not a TEST visit schedule. No supported grade selector confirmed yet; no honest growth forecast from the control. No clock reset.
+**Next expected mechanic: Deep Front, push versus hold on 19→32, target 18 Dec morning UTC. At risk.** P34 did not reach June. [P35/E25](workers/P35-contract.md) (17 Dec evening) tests a paid player trench on a hold only. [P36/E26](workers/P36-contract.md) then tests the same selector after a win, not movement. A growth run needs a real win at Thionville, a settled star loss and a return on the shifted window with the captured trench usable, not a TEST visit schedule. No supported grade selector confirmed yet; no honest growth forecast from the control. No clock reset.
 
 - [E10](docs/tests/E10.md): selected B after **losing**; a global test multiplier isn't movement earned in battle.
 - [E11](docs/tests/E11.md): held A after the matched loss; the control isolates selection, not possession or persistence.

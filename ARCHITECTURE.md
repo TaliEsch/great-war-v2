@@ -35,6 +35,8 @@ The [plan](PLAN.md) sets admission. The following describes **where work belongs
 
 ### Deep Front
 
+[P36](workers/P36-contract.md) reuses P27’s offer unchanged against the published E11 clock control. Same ×11 selector and instance leaves; compare the actual June entry and inputs, not surrender against the expiry clock itself. No new build or launcher.
+
 **Selection precedes observation.** The campaign engine selects the front and tactical instance before the tactical map script runs. The first experiment uses only two date variants of one existing field. It is not a Lua map loader or an implementation of sliding terrain.
 
 `tools.daily` → `tools.twwf.package.front_daily` combines `V2_FrontAge.xml` (global multiplier 11 → 40) with `V2_FrontLeaves.xml` (only two leaf script bindings). `verify_front` compares the XML shape, committed probe inputs and both pinned kits; `package.front_stock` checks the private stock dates, maps and parent. The engine, not Lua, decides the variant. `MapScripts/V2_FrontA` and `V2_FrontB` pass constant A/B identities to one read-only `V2_Front` adapter. It forwards stock setup and exposes the tag, raw instance ID and native region, count and age in the objective list. No new mechanic state or stock file copy. The [witness card](docs/tests/deep-front.md) separates script dispatch, instance identity and terrain. This diagnostic never infers one from another.
