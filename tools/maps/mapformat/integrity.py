@@ -33,8 +33,8 @@ def _hashes(data):
     lib = ctypes.CDLL("libxxhash.so.0")
     for name in ("XXH32", "XXH64", "XXH3_64bits"):
         fn = getattr(lib, name)
-        fn.restype = ctypes.c_uint32 if name == 'XXH32' else ctypes.c_uint64
-        seed = [] if name == 'XXH3_64bits' else [fn.restype]
+        fn.restype = ctypes.c_uint32 if name == "XXH32" else ctypes.c_uint64
+        seed = [] if name == "XXH3_64bits" else [fn.restype]
         fn.argtypes = [ctypes.c_char_p, ctypes.c_size_t, *seed]
         val = fn(data, len(data), *([0] if seed else []))
         yield name, val & ALL

@@ -67,10 +67,14 @@ class Movement(unittest.TestCase):
             data = path.read_bytes()
             layer = Passability(data)
             self.assertEqual(layer.serialize(), data)
-            if path.name.endswith('_SHARED.cpd'):
-                self.assertEqual(identity(data)['sha256'], '28ed26316f51055226a7a0898854563647d56f99a78bda5e5df3040b52e31118')
-                changed = layer.paint(272,460,273,461)
-                self.assertEqual(identity(changed)['sha256'], 'acb7ee7c3ea23362e84464104c10d4bff1b6bb84c699d9f781c54f43079a8804')
+            if path.name.endswith("_SHARED.cpd"):
+                self.assertEqual(
+                    identity(data)["sha256"], "28ed26316f51055226a7a0898854563647d56f99a78bda5e5df3040b52e31118"
+                )
+                changed = layer.paint(272, 460, 273, 461)
+                self.assertEqual(
+                    identity(changed)["sha256"], "acb7ee7c3ea23362e84464104c10d4bff1b6bb84c699d9f781c54f43079a8804"
+                )
 
 
 load_tests = registered(Movement)
