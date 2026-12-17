@@ -411,6 +411,10 @@
     "bourlon/palette": {
       "mode": "author",
       "sha256": "15998ac5cea3293c8b689b9638224aed0208b044c55db4ec1e5af9cca67ff1de"
+    },
+    "bourlon/loaded": {
+      "mode": "author",
+      "sha256": "cecd9210e1dd0080be831bf3e2b27313f950b6243d09eb3c89ec4c39d5c7353e"
     }
   }
 }
