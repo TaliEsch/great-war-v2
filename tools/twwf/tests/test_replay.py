@@ -102,7 +102,10 @@ class Replay(unittest.TestCase):
         for route in ("belleau", "infantry"):
             self.assertEqual(self.replay("P99b", route), 0)
         self.assertEqual(len(self.inputs()), 6)
-        self.assertEqual(self.inputs()[3:], [call("game-click", "802", "660"), call("game-click", "334", "235"), call("game-click", "198", "279")])
+        self.assertEqual(
+            self.inputs()[3:],
+            [call("game-click", "802", "660"), call("game-click", "334", "235"), call("game-click", "198", "279")],
+        )
 
     def test_wrong_selection_before_commit(self):
         for route, box in [
