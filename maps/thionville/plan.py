@@ -67,6 +67,8 @@ def _gap(first, second):
 def _survey(window):
     (left, low), (right, high) = window["bounds"]
     bounds = left, low, right, high
+    require(low in (-HALF_END, -STEP - HALF_END), "unknown visit offset")
+    require((left, right, high - low) == (-X, X, STEP + 2 * HALF_END), "wrong visit size")
     anchors, zones = window["anchors"], window["zones"]
     require(zones.keys() == skirmish.REGIONS, "sector names")
     require(len(set(anchors.values())) == len(anchors) == skirmish.ANCHOR_COUNT, "duplicate or missing anchor")

@@ -47,6 +47,12 @@ class Front(unittest.TestCase):
                 for left, b, right, t in end:
                     self.assertTrue(-plan.X <= left < right <= plan.X and bottom <= b < t <= bottom + 6400)
 
+    def test_witness_changes_hands(self):
+        for window, sector in zip(plan.windows(), ("Allied_Home", "German_02"), strict=True):
+            box = window["zones"]["Capturable_Region_" + sector]
+            for point in (window["witness"], *plan._span(window["witness"])):
+                self.assertGreater(plan._margin(box, point), 0)
+
     def test_survey_buffers(self):
         self.assertEqual(
             (plan.EDGE, plan.COMMAND, plan.FLAG, plan.ARRIVAL, plan.SPACING),
@@ -81,11 +87,12 @@ class Front(unittest.TestCase):
                     self.assertLess(rear / side, LIMITS["bypass_multiple"])
 
     def test_shared_work_options(self):
-        # Survey spare pads independently, not permission for simultaneous digs.
+        # Independent geometry fixtures only. (-1900, 1220) matches a template,
+        # so it cannot serve as evidence of a surviving work.
         for window in plan.windows():
             for point in [(1460, -1180), (-1900, 1220)]:
                 plan._survey({**window, "witness": point})
-        # Shift only the central return magnet onto the western spare.
+        # Shift only the central return magnet onto the western fixture.
         first, second = plan.windows()
         first["witness"] = second["witness"] = (-1900, 1220)
         second["anchors"][skirmish.MAGNET + "_004"] = (-1900, 2680)
@@ -97,15 +104,28 @@ class Front(unittest.TestCase):
         window = plan.windows()[0]
         for point, reason in [
             ((-1901, 1220), "off lattice"),
+            ((2420, 10020), "wrong witness owner"),
+            ((2420, -2780), "reserve conflict"),
             ((-3820, 1220), "work near S"),
             ((-7660, 1220), "work near A"),
             ((-940, 1220), "sector edge"),
         ]:
             with self.subTest(point=point), self.assertRaisesRegex(ValueError, reason):
                 plan._survey({**window, "witness": point})
-        window["anchors"][skirmish.MAGNET + "_000"] = (-10240, -2180)
-        with self.assertRaisesRegex(ValueError, "reserve band"):
-            plan._survey(window)
+        for name, point, reason in [
+            (skirmish.MAGNET + "_000", (-10240, -2180), "reserve band"),
+            (skirmish.MAGNET + "_001", (-9000, -2680), "crowded exits"),
+            (skirmish.MARKER + "_000", (-5260, -1180), "control spacing"),
+        ]:
+            anchors = {**window["anchors"], name: point}
+            with self.subTest(name=name), self.assertRaisesRegex(ValueError, reason):
+                plan._survey({**window, "anchors": anchors})
+
+    def test_refuse_other_visits(self):
+        with self.assertRaisesRegex(ValueError, "unknown visit offset"):
+            plan._survey(plan._window(plan.STEP))
+        with self.assertRaisesRegex(ValueError, "wrong visit size"):
+            plan._survey({**plan.windows()[0], "bounds": ((-12440, -3200), (12440, 14440))})
 
 
 load_tests = registered(Front)
