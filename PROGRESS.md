@@ -1,10 +1,10 @@
 # V2 feature ledger · 17 December 2026 · day 3
 
-**Mechanics verified in-game: 1** ([ledger](features.json)). Latest: [P5 Supply order](docs/tests/preparation.md#p5--one-order-settled) at 2026-12-16T12:46:48Z. Growth due **2026-12-18T12:46:48Z**. Depot Delay test due **2026-12-18T11:25:01Z**. Claude flags stalls to the owner.
+**Mechanics verified in-game: 1** ([ledger](features.json)). Latest: [P5 Supply order](docs/tests/preparation.md#p5--one-order-settled) at 2026-12-16T12:46:48Z. Growth due **2026-12-18T12:46:48Z**. Claude flags stalls to the owner.
 
 **Verified milestones (separate, no growth credit):** [E10](docs/tests/E10.md) ×40 A→B with [E11](docs/tests/E11.md) ×11 A→A matched control; [E17](docs/tests/E17.md) German surrender → attacking Great Victory → Thionville 4→3; [E24](docs/tests/E24.md) loaded VALE bounds and saw two German companies in the May Advanced trench (narrow scan only); [E23](docs/tests/E23.md) Four Layers loaded and one company moved (no per-file effect inferred); [E25](docs/tests/E25.md) a paid trench returned empty on VALE after a hold and accepted a fresh garrison; [E27](docs/tests/E27.md) matched June after a push to the hold, ruling out this selector.
 
-**Next expected mechanic: regional depot delay, 18 Dec morning UTC, at risk.** [P39/E29](workers/P39-contract.md) first test whether a paid site can precede a working depot. Only an enforced wait and actual delivery could qualify; this run alone cannot. No clock reset.
+**Next expected mechanic: campaign battle variety, 18 Dec morning UTC, at risk.** First isolate the trial fields. [P40–41](workers/P40-contract.md) cannot advance the clock. No reset.
 
 - [E10](docs/tests/E10.md): selected B after **losing**; a global test multiplier isn't movement earned in battle.
 - [E11](docs/tests/E11.md): held A after the matched loss; the control isolates selection, not possession or persistence.
@@ -12,11 +12,12 @@
 
 ## Active slots
 
-1. **Depot delay · route 1B.** [Owner priority](OWNER-DECISIONS.md#17-dec--mechanics-and-lua-studies), original `40a6500` clock. Keep the order size, national pool and shared buyer rules separate from local pipeline capacity.
+1. **Depot cut.** Both methods tested within the original window (`40a6500`, 16 Dec 11:25:01). Keep ordinary depots.
 2. **Better AI · paused (owner, until Gemini study)**. [Wait for owner direction](OWNER-DECISIONS.md#17-dec--ai-pause). No replacement slot, AI runs, research, designs or access to the independent study.
 
 ## Latest results · 17 Dec UTC
 
+- 23:11 · **Cut depot 1B.** [P39/E29](docs/tests/E29.md): both empty towns quoted working I for 400, not the site for 600. No eligible payment. No evidence on paid capacity or upgrade. Normal exit, peak 76.375°C, removed and restored 23:11:57.
 - 22:26 · **Cut depot 1A.** [P38/E28](docs/tests/E28.md): despite “2 turns” before the order, Amiens already showed 400 pipeline in May after one 400 Gold debit. E03 was Light Rain. Thermal stop during End Turn, peak 95.125°C, removed and restored 22:26:17. June and July unobserved. No retry. [W85](workers/W85.md) tests a different site in May only.
 - 21:42 · **Cut Deep Front’s date method** (started `1923be2`, 16 Dec 08:12; original limit 18 Dec 08:12). [P37b/E27](docs/tests/E27.md) saw `_1916` again after a settled 4→3, the same as [E11](docs/tests/E11.md) at four. [Equal date inputs](docs/tests/selector.md#what-a-repeat-after-a-push-would-rule-out) cannot implement a push. No shifted return or reversed depth measured. Keep the pilot goal; no DLL now. Client exited 21:36:53, peak 91.25°C, closed, removed and restored 21:37:57.
 - 21:05 · P37 reached June but stopped before order confirmation: passive frames landed outside the agreed 15 seconds. No June field measurement. Client exited normally at 21:06:33. Tctl hit 95°C **after** exit. Guard stopped (75), removed and restored 21:07:50. Claude extended the external boost guard through drain. P37b released 21:16: capture the passive sequence before opening the viewer, not more clicks. Compare only with the [published hold](docs/tests/E11.md).
@@ -30,7 +31,7 @@
 
 ## Roadmap · order, not deadlines
 
-[Plan](PLAN.md) · [binding checks](docs/SANITY.md) · [earlier results and Days 1–2](docs/archive/PROGRESS-archive.md). Depth selection blocked; depot next. Revisit economic parity during Better AI. Fair difficulty follows decision tests. No new design without verification or an explicit cut.
+[Plan](PLAN.md) · [binding checks](docs/SANITY.md) · [earlier results and Days 1–2](docs/archive/PROGRESS-archive.md). Depth selection blocked; both depot routes cut. Revisit economic parity during Better AI. Fair difficulty follows decision tests. No new design without verification or an explicit cut.
 
 - **Cut · [Technology prepayment](docs/research/unlock-payment.md).** Earlier cut: no shared gate for both buyers. The [same-turn proposal](OWNER-DECISIONS.md#17-dec--mechanics-and-lua-studies) is unverified. A completion event cannot refuse a purchase. Keep stock unlocks.
 - **Cut · [XML-only lab scaling](docs/research/scale-parity.md)**: the AI's literal `< 5` RP stop cannot scale via XML. At ×4, 2 becomes 8, admitting a later purchase that was previously skipped. Keep stock RP. No verification credit.
@@ -38,6 +39,8 @@
 - **Cut · 0.7 depot delay** (`40a6500`, 16 Dec 11:25; tested 14:53). [P7 H05b–H07b, H09c–d](docs/tests/preparation.md#p7--amiens-one-order): the first level and 400 pipeline appeared immediately for 400 Gold and were unchanged in June. No verified delay. Does not increase the count.
 
 ## Daily and scope
+
+**0.11 `v2-day3.2`** · `0f25430a01ff`, staged from master with `python3 -B -m tools.daily --install`. [Sealed site build](HANDOFF.md#operational-pins) loaded alone after one restart. Only site XML, registration, labels and art changed from 0.10. Retired.
 
 **0.10 `v2-day3.1`** · `6cd774048a44`: private daily sealed and staged 22:06 UTC with `python3 -B -m tools.daily --install`. The Depot I name and timing request changed from P7; both skirmish scripts match Day 3. Loaded alone after one restart in P38. Retired. No TEST. [Archive pin](HANDOFF.md#operational-pins). Not for the trial.
 

@@ -4,16 +4,16 @@
 
 This plan and [ARCHITECTURE.md](ARCHITECTURE.md) are the project overview for each new lead. Update **both when the plan or structure changes**, not at handoff. Reflect every owner decision and priority change here. [Owner decisions](OWNER-DECISIONS.md) and [SANITY](docs/SANITY.md) bind; [PROGRESS](PROGRESS.md) owns dated proof, counts and clocks. [HANDOFF](HANDOFF.md) records live work, exact builds and operational notes. The obsolete numbered checklist is in git history (`git show 8ad2e5c:PLAN.md`), not a dispatch queue.
 
-## What to do next · Depot 1B active, AI paused
+## What to do next · both depot methods cut, AI paused
 
 [Gameplay before tools](OWNER-DECISIONS.md#17-dec--gameplay-before-tools). Keep the lead on the next playable change and real play-tests. Idle slots are fine. Tooling must directly unblock a named mod change or failed play-test; name it in `--why`. One general tooling worker maximum. The daily meter is not a quota. [Keep the ledger short](OWNER-DECISIONS.md#17-dec--lead-housekeeping) and retire merged lead worktrees after checking private work.
 [CPU boost is capped](OWNER-DECISIONS.md#17-dec--cpu-boost-cap). Allow for slower builds; keep checks out of game runs and leave temperature limits and CPU settings alone.
 
-### 1. [Regional depot 1B](#supply-and-research--reopen-parity-questions-during-better-ai) · one commitment at Amiens
+### 1. Close the depot test and isolate the trial fields
 
-Cut the native duration request. [E28](docs/tests/E28.md) saw the two-turn name and 400 capacity in May after one payment. [W85](workers/W85.md) tests a different method: does a paid site come **before** the working depot? [P39/E29](workers/P39-contract.md) compare two empty towns and a working depot, buying only a distinct site at Amiens. Keep the opening price and capacity separate. No upgrade, no End Turn after P38’s thermal stop. Target before 18 Dec 11:25 UTC, original clock.
+**Cut both methods.** [E28](docs/tests/E28.md): working capacity in May, despite the two-turn name. [E29](docs/tests/E29.md): both empty towns offered ordinary Depot I for 400, not the 600 site. Correct stop before payment. Neither the 0/0 readings nor a loaded mod establish a paid site. No third package, no engine-limit inference. Ordinary depots only.
 
-A visible site with zero capacity is necessary but insufficient. Before a real delayed order we still need an enforced wait, delivery without another bill, no bypass and the same rules for both buyers. Cut if there is no credible path. No free first tier or unsupported discount. No timing, balance or trial claim.
+First rebuild the two skirmishes **without** campaign changes. [P40/E30 and P41/E31](workers/P40-contract.md) check a human Central player can deploy and move on each field in the tagged 18 Dec daily. No opponent experiment, bonus, campaign or Y-crossing claim. Keep unproven material out of the 22 Dec checkpoint. These map checks are not a second mechanic or growth credit.
 
 ### Deep Front · flagship persistence, date method cut
 
@@ -34,7 +34,7 @@ A visible site with zero capacity is necessary but insufficient. Before a real d
 
 ## Supply and research · reopen parity questions during Better AI
 
-[Owner research choices](OWNER-DECISIONS.md#17-dec--mechanics-and-lua-studies), not extra slots. The 1A comparison with P7 is closed; 1B is its fallback, not another slot. Do not start the AI-dependent changes during the pause. The Lua stock bug catalogue is a source index, not evidence or a parallel queue; a verified correction such as restoring the Central Powers Verdun mission is at most a milestone.
+[Owner research choices](OWNER-DECISIONS.md#17-dec--mechanics-and-lua-studies), not extra slots. The 1A comparison with P7 and its 1B fallback are closed. Do not start the AI-dependent changes during the pause. The Lua stock bug catalogue is a source index, not evidence or a parallel queue; a verified correction such as restoring the Central Powers Verdun mission is at most a milestone.
 
 Revisit all three previous cuts below when AI thresholds can be matched, one at a time within the two slots. Prototype and test with both buyers; prior concerns are failure cases, not permanent vetoes.
 
