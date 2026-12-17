@@ -1,13 +1,13 @@
 # V2 feature ledger · 17 December 2026 · day 3
 
-**2 standalone skirmish fields verified in-game: Belleau Waist (setup only) and Bellicourt (field, not Y crossing). 1 campaign logistics pilot verified: [one Supply order](docs/tests/preparation.md#p5--one-order-settled). None of the eight full systems verified.** Master 0.6 `v2-day2` [built](#16-dec-0757-utc--master-daily-06), tagged and played by Claude and P1. [Independent review](docs/tests/day2-results.md): A07–17 Belleau movement, captures and score; [P1 C05c–C10](docs/tests/day2-results.md#p1--1024-utc--field-pass-y-interrupted) Bellicourt arrival, west-bank order, Station and HQ lost before Y transit. Two completed skirmishes plus one partial, **0 matched calibration comparisons**. No balance claim. [Binding rules](docs/SANITY.md) · [campaign priorities](docs/designs/campaign-v2.md).
+**2 standalone skirmish fields verified in-game: Belleau Waist (setup only) and Bellicourt (field, not Y crossing). 1 campaign logistics pilot verified: [one Supply order](docs/tests/preparation.md#p5--one-order-settled). None of the eight full systems verified.** Master 0.6 `v2-day2` [built](#16-dec-0757-utc--master-daily-06), tagged and played by Claude and P1. [Independent review](docs/tests/day2-results.md): A07–17 Belleau movement, captures and score; [P1 C05c–C10](docs/tests/day2-results.md#p1--1024-utc--field-pass-y-interrupted) Bellicourt arrival, west-bank order, Station and HQ lost before Y transit. Day 2: two completed skirmishes plus one partial. Day 3: [one defended Belleau observation](docs/tests/E6.md). **0 matched calibration comparisons**. No balance claim. [Binding rules](docs/SANITY.md) · [campaign priorities](docs/designs/campaign-v2.md).
 
 **Mechanics verified in-game: 1** ([ledger](features.json)). Latest: [P5 Supply order](docs/tests/preparation.md#p5--one-order-settled) at 2026-12-16T12:46:48Z. Growth due **2026-12-18T12:46:48Z**. Deep Front test due **2026-12-18T08:12:00Z**. Claude flags stalls to the owner.
 
 **Design slots: 2/2.** First implementation commits below give latest possible start times, not permission to reset a clock. Use earlier work where known. UTC, December 2026:
 
 - **1 · [Deep Front](OWNER-DECISIONS.md#evening-16-dec-2026--deep-front-sliding-battlefield) — flagship persistence.** First gate: one map, two variants, same campaign edge twice; vary selection via prior battle count only. No large map work, outcome logic or defender bonus before proof. If blocked, document the exact limit and native alternative, park the full goal under the [conditional standing approval](OWNER-DECISIONS.md#evening-16-dec-2026--deep-front-sliding-battlefield). No DLL work now. Original clock: `1923be2`, 16 Dec 08:12; reach a real mechanic test by 18 Dec 08:12 at latest. [P10](docs/tests/deep-front.md#p10--daily-09) exercised A, not the return: no June after focus loss. [P11](workers/P11.md) stopped on [confirmed Activities overview](docs/tests/startup.md#p11--activities-overview-confirmed), zero inputs. No retry of the ordinary procedure. [E2](docs/tests/E2.md) confirmed P12 May A and Minor Loss, not the requested win or a return. [E3](docs/tests/E3.md) could not access P13 evidence and credited no return. No more save-list or forced-result attempts. [E5](docs/tests/E5.md) confirmed a stop at the startup warning, no clock evidence. Claude excluded the infrastructure stop from the package count. One sealed [×40 test and conditional ×11](workers/P17-contract.md) cleared, not yet played. Do not repeat the [retired receipt method](#16-dec-1654-utc--deep-front-replaces-the-receipt-path).
-- **2 · [Better AI research](docs/research/ai-study.md)** (16 Dec 18:15 UTC after cutting the unlock fee). Study complete; [E4](docs/tests/E4.md) confirmed the loss of Allied HQ, not a response to pressure on Y. No AI implementation or difficulty change. First requirement: evidence for a testable, legal decision at equal resources.
+- **2 · [Better AI research](docs/research/ai-study.md)** (16 Dec 18:15 UTC after cutting the unlock fee). Study complete; [E4](docs/tests/E4.md) confirmed the loss of Allied HQ, not a response to pressure on Y. [E6](docs/tests/E6.md) confirmed pressure on defended A in skirmish, not how the AI chose it. No AI implementation or difficulty change. First requirement: evidence for a testable, legal decision at equal resources.
 - **Revisit the next three during Better AI** when AI purchase thresholds can match. Earlier cuts describe those methods only.
 - **Cut · [Technology prepayment](docs/research/unlock-payment.md).** No supported shared pre-commit check and atomic RP + national Supply payment for both buyers. A completion event cannot refuse a purchase. Keep stock unlocks.
 - **Cut · [XML-only lab scaling](docs/research/scale-parity.md)**: the AI's literal `< 5` RP stop cannot scale via XML. At ×4, 2 becomes 8, admitting a later purchase that was previously skipped. Keep stock RP. No verification credit.
@@ -17,7 +17,7 @@
 
 **Tooling in parallel, no extra mechanic:** [W40 prediction](workers/W40.md), private TEST winner/turn shortcuts and [guarded fixture request plus checkpointed route](docs/tests/fast-return.md). Aim for prediction and TEST by 18 Dec evening, first applied to the Deep Front return. No feature clock extension or verification credit. P11 remains unchanged.
 
-**Current daily 0.9 `v2-day3`** · `21097e9d14b0`: [staged offline](#17-dec-0455-utc--day-3-offline-rehearsal-only), released to [P16](workers/P16-contract.md) for one Belleau observation at 05:38 UTC, not a campaign retry. The sealed ZIP's instructions predate this clarification; they do not authorize play.
+**Current daily 0.9 `v2-day3`** · `21097e9d14b0`: [staged offline](#17-dec-0455-utc--day-3-offline-rehearsal-only), played once in [P16](docs/tests/E6.md), Belleau only. Initially disabled; enabled alone, restarted and Loaded. Normal exit, removal and restoration confirmed. The sealed ZIP's instructions predate this clarification; they do not authorize play.
 
 **Earlier daily 0.9 `v2-day2.3`** · `eef80779b0f5`: two skirmishes plus [Deep Front selector probe](docs/tests/deep-front.md). [P10](docs/tests/deep-front.md#p10--daily-09) reached the first tactical leaf; no second deployment before focus loss. No Supply or receipt changes included.
 
@@ -32,7 +32,7 @@
 | Home-front choices and delayed consequences | MUST | Partial: [1916 ballot → relief](docs/designs/crises.md), offline rule only; no delivery | No | No |
 | Multi-turn offensive preparation | MUST | Partial: [Verdun commitment](docs/designs/preparation.md) offline; 0.7 delay cut after P7 | No | No |
 | Seasons and mud | SHOULD | No V2 change | No | No |
-| [Better AI and fair difficulty](docs/research/ai-opponent.md) | SHOULD · research only | Stock baseline needed; difficulty queued, no V2 change | No | No |
+| [Better AI and fair difficulty](docs/research/ai-opponent.md) | SHOULD · research only | Stock observations only; no matched arms or V2 change | No | No |
 | Rail logistics | SHOULD | No rail rules | No | No |
 | Supply order size | Logistics pilot | [1,000 Gold per order](docs/designs/preparation.md#supply-orders--08-pilot), not rail or a delivery delay | **Yes**, [P5 F04b–F07b](docs/tests/preparation.md#p5--one-order-settled): −1,000 Gold, +400 Supply, (5) → (4) | No, 0.8 only |
 | [Research labs and unlock economy](docs/designs/research.md) | XML-only labs and unlock payment cut | No implementation | No | No |
@@ -48,6 +48,11 @@
 | Champagne AI | Deferred | No active change | No | No |
 
 **Daily integrated build · verified-only owner checkpoint 22 Dec evening unless cancelled · no freeze or fixed final deadline.** Keep all eight and maps in scope as backlog, not simultaneous designs. A skirmish does not verify a campaign feature. Play-tests run in play-test workers via `../real-game-run` (AGENTS, owner 16 Dec). At risk: precise physical damage replay, permanent point control and the cross-battle state bridge. No full railway simulator or per-unit XP system forecast.
+
+## 17 Dec 05:57 UTC · Day 3 closed
+
+- [E6](docs/tests/E6.md): A contested with both defenders still there, plain blue again, first seen lost **after** the three-minute window. No B or HQ contest seen. Do not count surrender awards as live captures. No unit track, posture or parity verdict. [Offline replay](docs/research/ai-study.md#living-experiment-record) found a stock AI grant conditional on low trench spend, not necessarily low funds. No observed AI balance in P16. Keep stock.
+- `tools/check`: #87 `eda5605` `c0403af` vs `c29dfbd` (`work/return-gate.iVXLzpqh`); #88 `b502ca6` `678911b` vs `0e27bb6` (`RTjk9nWo`); #89 `fe8f502` `874605f` vs `06d0448` (`Arh5dQN0`). Unchanged 13 folders, 257 files, 166 Python, 25,930 lines, 58 Lua, 224 shared, 155 legacy, 25 maps, 4 smoke. All six full duplicate reports zero.
 
 ## 17 Dec 05:32 UTC · startup interrupted, not a selector result
 
