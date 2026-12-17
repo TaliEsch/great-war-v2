@@ -208,3 +208,7 @@ Owner via Claude: high priority. Replace the manual-only recorded route with **c
 ## 17 Dec · dedicated desktop
 
 Owner clarification via Claude, **all agents**: dedicated AI machine, not a personal desktop. Supersedes earlier desktop restrictions including the per-input focus and screenshot requirement in the initial macro request. Desktop clicks, typing, focus recovery and simple replay are allowed. Frame checks detect wrong screens, not permission to click. Keep measurement evidence. Steam stays offline: no credential files, Steam/account settings or logins. Never access credentials, `.env` or keys. No publication or spending. Guarded game access, profile and install boundaries, thermal cutoff, cleanup and worker roles remain.
+
+## 17 Dec · lead autonomy
+
+Owner via Claude: decide locally without waiting for approval except publishing, spending and logins. None is authorized here. Global read and package installation via pip, pipx and npm are enabled. If a permission or tool still blocks work, report the exact denied command once via `~/bin/wa` and work on another ready item. Guarded installs only, no manual profile or Workshop access, unchanged offline and credential boundaries. This does not waive the PR or independent evidence gates.
