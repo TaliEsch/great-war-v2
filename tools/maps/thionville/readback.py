@@ -3,7 +3,8 @@
 from hashlib import sha256
 
 from tools.maps import mapio
-from tools.maps.mapformat.gpd import Navigation
+from tools.maps.mapformat import identity
+from tools.maps.mapformat.mesh_diff import compare_gpd
 from tools.maps.mapformat.sob import Objects
 from tools.maps.skirmish import MAGNET, PLAYABLE_X, PLAYABLE_Y
 from tools.twwf.validation import one, require
@@ -57,14 +58,22 @@ def _layer(label, window, *, shared):
         require(mapio.prop(doc.root, "SOB_INSTANCE_DATA_" + key + "_MICROCHUNK").text == expected, key)
     if shared:
         print("witness", at(doc.root, *window["witness"]))
+        original = doc.raw.text
         paint(doc.root, window["zones"])
-        require(doc.serialize() == doc.data, "editor changed claims")
+        require(doc.raw.text == original, "editor changed claims")
     sob = restore(doc, window["bounds"])
     dry_grid = _read(DRY.with_suffix(".cpd"))
     grid = _read(path.with_suffix(".cpd"))
     require(grid == (band(dry_grid, window["bounds"]) if shared else dry_grid), "changed CPD")
     mesh = _read(path.with_suffix(".gpd"))
-    require(Navigation(mesh).serialize() == mesh and mesh != _read(DRY.with_suffix(".gpd")), "missing native rebake")
+    source = DRY.with_suffix(".gpd")
+    mapio.private(source, False)
+    diff = compare_gpd(source, path.with_suffix(".gpd"))
+    require(diff["after"] == identity(mesh), "changed during readback")
+    changes = diff["meshes"]
+    require(changes and not any(record["metadata"] for record in changes.values()), "unexpected mesh metadata")
+    geometry = {k for k, v in changes.items() if v["removed"] or v["added"] or v["nonlink"]}
+    require({0, 13, 14, 16, 18, 19} <= geometry if shared else not geometry, "wrong navigation rebake")
     return {path.name: sob, path.with_suffix(".cpd").name: grid, path.with_suffix(".gpd").name: mesh}
 
 

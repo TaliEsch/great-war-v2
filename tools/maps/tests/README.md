@@ -10,7 +10,7 @@
 - `test_masks.Stepped` rejects holes, touching or missing strips, stray marks, wrong colours and retry probes sampling a previous strip.
 - `test_territory.py` checks cell ownership, axis order, declarations and masked writes.
 - [CPD](test_cpd.py) checks movement edits, integrity and [calibration](../mapformat/calibration.py). Set `TWWF_SKIRMISH_SAMPLE=work/game` for the stock hash check.
-- `test_windows.py`, `test_thionville.py` and `test_layout.py` cover geometry, height, approach and lattice constraints.
+- `test_windows.py`, `test_thionville.py` `test_reserve.py` and `test_layout.py` cover geometry, height, approach, lost bounds, CPD and lattice constraints. `test_edge.py` also replays the combined leaf with private stock and Lua 5.1.
 - Field-specific suites stay with the corresponding studio, historical and field tools.
 
 ## Invariants
