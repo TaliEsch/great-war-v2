@@ -78,7 +78,19 @@ accept 2 'return os.time()'
 forbid 2 'return PGGame'
 forbid 3 'return describe'
 forbid 3 'return it'
-accept 4 'return Get_Player_Currency'
+accept 4 'return Get_Player_Currency, FillTrenchDataByInstance, Get_Is_Campaign(), Phase01_ObjectiveObjects.Bonus_02.Obj'
+accept 4 'local side = MapData.SideAInfo
+return PGGame.Get_Object_Attribute_Value(side.PlayerRef, "A")'
+accept 4 'local side = MapData.SideBInfo
+return PGGame.Get_Player_Population(side.PlayerRef)'
+forbid 4 'return PGGame.Get_Player_Supply'
+for symbol in PGGame.Get_Object_Attribute_Value PGGame.Get_Player_Population; do
+    forbid 4 "$symbol = nil" W122 incorrect_standard_library_use
+    for i in 1 8; do forbid "$i" "return $symbol"; done
+    reject incorrect_standard_library_use "return $symbol()" check_selene 4 -
+done
+forbid 4 'Phase01_ObjectiveObjects.Bonus_02.Obj = nil' W122 incorrect_standard_library_use
+reject incorrect_standard_library_use 'return PGGame.Get_Object_Attribute_Value(1, false)' check_selene 4 -
 forbid 4 'return Set_Player_Currency'
 forbid 4 'return PGServer'
 forbid 4 'return Force_Team_Win'

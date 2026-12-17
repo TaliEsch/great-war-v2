@@ -156,6 +156,20 @@ class Commands(unittest.TestCase):
             delta["changes"], [dict(section="primary", lane=2, bounds=[1, 0, 3, 2], count=4, old=[0], new=[2])]
         )
 
+    def test_record_comparison(self):
+        target = self.root / "other.cpd"
+        self.assertEqual(calibration.compare_records(self.source, self.source)["changes"], [])
+        raw = raster()
+        target.write_bytes(packed(raw[:-1] + b"\xff"))
+        self.assertEqual(
+            calibration.compare_records(self.source, target)["changes"],
+            [dict(section="secondary", lane=4, count=1, bounds=[2, 1, 3, 2], old=[29], new=[255])],
+        )
+        # Swap row and column counts, keeping the same record count.
+        target.write_bytes(packed(raw[:20] + raw[28:32] + raw[24:28] + raw[20:24] + raw[32:]))
+        with self.assertRaisesRegex(ValueError, "different CPD shapes"):
+            calibration.compare_records(self.source, target)
+
     def test_probes(self):
         data = self.source.read_bytes()
         (record,) = cli("ranges", self.root)
