@@ -14,6 +14,7 @@ WORD = np.dtype("<u8")
 
 
 def declarations(root):
+    """Map unique region names to declared bit positions."""
     pairs = []
     for node in root.findall('.//Chunk[@Name="TERRAIN_REGION_INSTANCE_CHUNK"]'):
         name = text(node, 'Chunk[@Name="TERRAIN_REGION_INSTANCE_NAME"]/String')
@@ -34,6 +35,7 @@ class Objects:
     """Rebuild literal vectors and region bytes between immutable unknown spans."""
 
     def __init__(self, path, data):
+        """Associate parsed objects and region cells with literal source spans."""
         self.path = path
         self.data = data
         self.root, self.doc = parse_sob(path, data)

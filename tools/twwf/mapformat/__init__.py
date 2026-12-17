@@ -8,10 +8,12 @@ STOCK = (Path("work/game/SampleMods"), Path("work/game/TerrainEditorData/ModSamp
 
 
 def identity(data):
+    """Return byte count and SHA-256 for private comparisons."""
     return {"bytes": len(data), "sha256": sha256(data).hexdigest()}
 
 
 def files(paths):
+    """Expand explicit paths or walk both stock sample roots."""
     for path in paths or STOCK:
         if path.is_file():
             yield path

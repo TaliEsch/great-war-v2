@@ -10,6 +10,7 @@ from . import identity
 
 
 def survey(path, data):
+    """Collect format clues without claiming a verified parse."""
     if path.suffix.lower() == ".sob":
         root, doc = parse_sob(path, data)
         raw = root.findall(".//Raw")

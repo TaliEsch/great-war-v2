@@ -17,6 +17,7 @@ from .sob import AXES, Objects
 
 
 def inventory(path, layout):
+    """Fingerprint one map layer and optionally report header hypotheses."""
     data = path.read_bytes()
     return {
         "file": str(path),
@@ -28,6 +29,7 @@ def inventory(path, layout):
 
 
 def difference(before, after):
+    """Report mismatched byte positions without realigning insertions."""
     size = min(len(before), len(after))
     delta = np.flatnonzero(np.frombuffer(before, "u1", size) != np.frombuffer(after, "u1", size))
     return dict(
@@ -39,6 +41,7 @@ def difference(before, after):
 
 
 def emit(name, data, output=None):
+    """Create and verify a new private output without replacing any file."""
     require(name and name == Path(name).name and name not in (".", ".."), "expected basename")
     if output is None:
         folder = Path(tempfile.mkdtemp(dir=mapio.DROPS, prefix="mapformat-"))
@@ -60,6 +63,7 @@ def emit(name, data, output=None):
 
 
 def inspect(path):
+    """Verify SOB reconstruction and describe its bit plane."""
     data = path.read_bytes()
     layer = Objects(path, data)
     require(layer.serialize() == data, "stock byte mismatch")
@@ -75,6 +79,7 @@ def inspect(path):
 
 
 def run(args):
+    """Yield one JSON-compatible record per action or layer."""
     if args.verb == "diff":
         yield difference(args.before.read_bytes(), args.after.read_bytes())
     elif args.verb in ("move", "clear"):
@@ -94,6 +99,7 @@ def run(args):
 
 
 def main():
+    """Dispatch offline map commands."""
     parser = argparse.ArgumentParser(description=__doc__)
     verbs = parser.add_subparsers(required=True, dest="verb")
     scan = verbs.add_parser("inventory")
