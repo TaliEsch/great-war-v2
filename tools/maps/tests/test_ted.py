@@ -13,7 +13,7 @@ from tools.maps.bourlon2.build import earth
 from tools.maps.cambrai import bourlon
 from tools.maps.mapformat import identity, ted_container, ted_content
 from tools.maps.mapformat.cpd import Passability
-from tools.maps.mapformat.ted import STEP, Terrain
+from tools.maps.mapformat.ted import STEP, Terrain, surface_mismatch
 from tools.twwf.tests import registered
 
 from .test_cpd import packed, raster
@@ -107,6 +107,7 @@ class TerrainTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "different TED surface"):
             Terrain(_sample(surface=5)).texture(1, 1, 1)
         overlay = Terrain(_sample(overlay=0))
+        self.assertEqual(surface_mismatch(overlay), {36: 0, 37: 6})
         with self.assertRaisesRegex(ValueError, "ambiguous TED surface"):
             overlay.texture(1, 1, 1)
         self.assertEqual(overlay.textures(overlay.material), _sample(overlay=0))
@@ -203,6 +204,7 @@ class TerrainTests(unittest.TestCase):
         before.write_bytes(_sample())
         (terrain,) = cli("terrain", before)
         self.assertTrue(terrain["roundtrip"])
+        self.assertEqual(terrain["surface_mismatch"], {"36": 0, "37": 0})
         self.assertEqual(terrain["palette"][0], dict(diffuse="one", bump="b", specular="s", surface=2))
         with patch("tools.maps.mapio.DROPS", root):
             for verb, args, key in [

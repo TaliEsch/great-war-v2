@@ -3,8 +3,7 @@
 ## Interface
 - Lead only: `python3 -EsB -m tools.maps.mapformat.prepare SOURCE` provisions fresh scratch.
   `python3 -B -m tools.maps.mapformat.reopen SAMPLE [--verify TAG]` stages or verifies the isolated overlay.
-- `tools/check` discovers [synthetic and optional private tests](../tests). See [exact trials](../../../workers/W72-report.md).
-From the repository root under a heavy claim use `python3 -B -m tools.maps.mapformat` with:
+- [Trials and tests](../../../workers/W72-report.md): under a heavy claim use `python3 -B -m tools.maps.mapformat` with:
 - `inventory [--layout] [PATH ...]` for identities and layout probes (JSON lines). Roots default to
   `work/game/{SampleMods,TerrainEditorData/ModSampleFiles}`. `trace [PATH ...]` probes CRC32 and up to eight chunk boundaries.
   Probes bound the first stored part (32 MiB inflation limit); these are not integrity validators.
@@ -14,6 +13,8 @@ From the repository root under a heavy claim use `python3 -B -m tools.maps.mapfo
 - `paint FILE X0 Y0 X1 Y1` sets [movement](../../../workers/W72-cpd-report.md) 0→4; `reserve` paints MapSpawnZone 0→2.
   `calibrate PATCH.cpd` stages W20 and compares predicted paint to W26 patchb byte-for-byte.
 - `unflag FILE MESH X Y LAYER TRIANGLE` sets a navigation flag 1→0. `mesh-diff BEFORE AFTER` separates link churn.
+- `occupancy CPD GPD [--before CPD GPD] [--reference CPD GPD]` counts centres on/in triangles per lane pair.
+  `border VALE|RIDGE CPD GPD` checks the planned Thionville ring and samples lanes. Neither checks pathfinding.
 - `bump FILE PLANE X Y` adds one height unit. `tint FILE X Y R G B` changes RGB only. Edits accept `--output DEST`.
 - `texture FILE X Y INDEX` sets a zero-based material. `terrain` reports disagreements with both candidate surface grids.
 - `diff BEFORE AFTER` compares bytes without realignment; `cpd-diff` compares lanes, `terrain-diff` compares same-layout leaves.
@@ -31,8 +32,7 @@ From the repository root under a heavy claim use `python3 -B -m tools.maps.mapfo
   Bounds are zero-based, half-open. No GPD regeneration.
 - `sob.Objects(path, bytes)` uses `tools.maps.editor.parse_sob`; `serialize()` rebuilds vectors and Raw text
   preserving unknown spans and formatting. Read-only uint64 `cells[row,column]` uses `slots` for bit indices.
-  Skirmish SHARED capturable bits 20–27 and Water 28 are not a proven construction switch. For designed territories
-  use stricter [Thionville](../thionville/territory.py) checks; stock has different rows.
+  Stock bits do not prove build permission. Designed territories: [Thionville checks](../thionville/territory.py).
 
 ## Side effects
 - `calibrate` temporarily stages an authenticated independent W20 checkpoint. Offline edits emit a new 0600 layer in
