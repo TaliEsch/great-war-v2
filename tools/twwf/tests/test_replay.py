@@ -98,8 +98,19 @@ class Replay(unittest.TestCase):
         self.assertEqual(len(self.inputs()), 6)
         self.assertEqual(self.inputs()[-2:], [call("game-click", "1121", "572"), call("game-click", "982", "669")])
 
-    def test_difficulty_check_before_start(self):
-        for route, box in [("campaign", (1005, 563, 1066, 584)), ("soldier", (1102, 535, 1120, 551))]:
+    def test_stop_at_player_loadout(self):
+        for route in ("belleau", "infantry"):
+            self.assertEqual(self.replay("P99b", route), 0)
+        self.assertEqual(len(self.inputs()), 6)
+        self.assertEqual(self.inputs()[3:], [call("game-click", "802", "660"), call("game-click", "334", "235"), call("game-click", "198", "279")])
+
+    def test_wrong_selection_before_commit(self):
+        for route, box in [
+            ("campaign", (1005, 563, 1066, 584)),
+            ("soldier", (1102, 535, 1120, 551)),
+            ("belleau", (323, 351, 535, 438)),
+            ("infantry", (32, 177, 370, 355)),
+        ]:
             name = self.env["ROUTES"][route][-1].reference
             path = self.evidence / (name + ".png")
             image = self.image.copy()
