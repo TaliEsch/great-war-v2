@@ -246,3 +246,13 @@ Owner via Claude: start **one worker now**, in parallel as tooling, to decode te
 ## 17 Dec · group tools by subject
 
 Standing rule from the owner via Claude: when several tools address one subject, keep them together under a dedicated `tools/<subject>/` folder, not flat or in a catch-all package. All map tooling belongs in `tools/maps/`, including the format readers/writers, map I/O, editor driver and screen helpers, map gate, tests and README contracts. Start new map work there now. Move existing map tools in **one behaviour-preserving refactor PR**, updating imports, tests and documentation together. Field inputs and evidence are not tool implementations.
+
+## 17 Dec · verified mechanics and milestones
+
+Owner decision delegated to Claude. The main count is **finished, player-visible mechanics independently verified in the real game**. Only that count satisfies the two-day growth rule. Under it, [PROGRESS](PROGRESS.md) lists separately verified milestones: evaluator-passed building blocks and test tools, starting with [E10](docs/tests/E10.md)/[E11](docs/tests/E11.md) and [E17](docs/tests/E17.md). Name the next expected mechanic, run and date alongside the deadline. A milestone never changes it. No retrospective promotion.
+
+## 17 Dec · maps as data
+
+Afternoon SANITY audit: new map work uses shared `tools/maps/mapformat/` readers, writers and operations plus per-map data and recipes under `maps/`, **not** new field-specific Python. As existing per-field scripts are touched, fold those operations into shared tools. Moving field code under another directory name is not consolidation.
+
+**Owner enforcement, 17 Dec via Claude.** PR precheck already rejects new per-map code directories in `tools/maps/`. Allowed shared folders: `mapformat`, `editor`, `survey`, `checks`, `shared`, `tests`, `fixtures`. Existing folders may be edited until folded. One worker [W83](workers/W83.md) inventories and consolidates `bourlon2`, `cambrai`, `quentin`, `thionville`, `waist_finish`, `woodland`, `historical`, `fields`, `studio` in parallel with play. Script byte comparisons for every map; remove replaced code only after identical results. The daily audit tracks falling total lines in `tools/maps/`, not renames.
