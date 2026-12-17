@@ -1,0 +1,11 @@
+# P38 · [Amiens depot timing](P38-contract.md) · 17 Dec 2026 UTC
+- One guarded offline run, 22:08:06, 30-minute limit. Build 17044257 per lead; `v2-day3.1` at `6cd774048a44`, ZIP SHA-256 `c7586ddf0d30441603d33838d58577404805941045d681963a5a17271e88e1b7`, revision and 34 hashes matched.
+- Private P38 evidence: PNG stems below with `-full` originals, `seal.log`, `phase.log`, `replay.log`, `runner.log`. Partial A01 splash discarded. A02 and B01 photosensitivity notices, both intros passive.
+- `auto-manager-end` initially unchecked → A06–07 enabled only The Great War V2, one restart → B05 General alone Loaded, Amiens description and artwork, 0.10 by archive.
+- B06–C05 manual new Allied Nations 1916 Soldier → C06–10 May → `auto-briefing-end`. May balances: 6,000 Gold / 2,000 national Supply.
+- D01 British Villers-Bretonneux I, upgrade 700, pipeline/local 400/900. D06 Allied Montdidier empty, 400 offer, 0/0. D07 Allied Amiens empty, 0/0, no visible pending order.
+- D08 hover before purchase: **V2 DEPOT I (2 TURNS)**, Level I, 400 Gold, increases regional supply cap to 400. No separate duration seen.
+- 22:21:28 one click, no confirmation. D09 still 6,000/2,000 and 0/0. D10 at 22:21:32 already **5,600/2,000 and 400/0 in May**; Supply Depot II offered for 700, cap to 600.
+- D11 Montdidier unchanged → D12 reselected Amiens I, 400/0, 700 upgrade, no visible timer, same balances. Like [P7](P7-report.md), the pipeline appeared before End Turn; P7 lacked the pre-order tooltip.
+- E01–04 Belgian Liberation and Deadly Nest acknowledged. End Turn once at 22:23:12. E05–14 opposing turn, Enemy Spy! at Noyon. No June or July readings, battle settlement or income observed.
+- Thermal stop at 95.125°C peak, not timeout or normal quit. Guarded shutdown, V2 removed, restoration confirmed (settings retained), exit 75 at 22:26:17. No retry. E28 to assess the May evidence and missing later turns.
