@@ -11,7 +11,7 @@
 
 ## W72 · material index
 - Same authenticated sparse input in the same private room. No SHARED or zoom; each run starts fresh.
-  `bourlon/palette` and `bourlon/loaded` are the short and long no-save checks for a black preview.
+  `bourlon/palette` and `bourlon/loaded` are now read-only short and long checks for a black preview.
   It remains black after 49 s. Read the texture name under the palette instead.
 - Under heavy one at a time, `tools/maps/studio/launch texture-control bourlon/bare`
   then `tools/maps/studio/launch texture-edit bourlon/tint`. Both select `wt_grass_02_d`

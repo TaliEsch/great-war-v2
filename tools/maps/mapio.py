@@ -657,6 +657,7 @@ def evidence(work, tag, step=None):
     commands = [line.split(" ", 1) for line in lines if re.match(r"^\d+\.\d+ ", line)]
     require([line for t, line in commands] == steps.splitlines(), "driver trace mismatch")
     screen = display(steps)
+    view = None
     for _, line in commands:
         op, *a = line.split()
         if op not in ("snap", "expect"):
@@ -665,7 +666,10 @@ def evidence(work, tag, step=None):
         tree = image.with_suffix(".txt")
         local(image)
         local(tree)
-        title = " ".join(a[1:]) if op == "expect" else f"{STEM}.ted - {STEM}_SHARED.sob"
+        title = " ".join(a[1:]) if op == "expect" else view
+        require(title, "snapshot before terrain")
+        if title.startswith(f"{STEM}.ted - "):
+            view = title
         require(
             '"' + title + ('"' if title in ("Open", "Save As") else ' Build: 0.204.822194 - DX11 - TerrainEditor"')
             in tree.read_text(),

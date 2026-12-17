@@ -17,7 +17,7 @@
   the 240 s alarm during Save. Do not launch or use its output.
 - Planned readbacks `traffic` (reuses `control.steps`) and `classes` use pinned
   `patchb` copies, not live or mutable authoring inputs.
-- `mapio.evidence(work, tag, step)` checks the trace against the named recipe.
+- `mapio.evidence(work, tag, step)` checks the trace against the named recipe and snapshots against the last confirmed map title.
 
 ## Invariants
 - [mapio.py](../../../tools/maps/mapio.py) authenticates the W20 manifest, eight native files

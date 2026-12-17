@@ -413,6 +413,12 @@ class Launch(unittest.TestCase):
         trace = self.trace_writer(base, png)
         write = self.write_private
         with patch.object(mapio, "sparse", return_value="baseline"):
+            material = trace("bare", "baseline")
+            with self.assertRaisesRegex(ValueError, "window palette"):
+                mapio.evidence(self.work, "bare", "bare")
+            for view in ("palette", "selected", "painted", "menu"):
+                write(material / (view + ".txt"), (material / "terrain.txt").read_bytes())
+            self.assertEqual(mapio.evidence(self.work, "bare", "bare")[0], material)
             run = trace("noop", "baseline")
             self.assertEqual(mapio.evidence(self.work, "noop", "noop")[0], run)
             with self.assertRaisesRegex(ValueError, "recipe mismatch"):
