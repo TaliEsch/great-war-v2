@@ -338,62 +338,168 @@ DEPOT_ID = "STRATEGIC_STRUCTURE_Supply_Depot_01"
 DEPOT_TEXT = {"TEXT_V2_DEPOT_1": "V2 Depot I (2 turns)"}
 
 
+SITE = "Data/XML/V2_DepotSite.xml"
+SITE_ID = "STRATEGIC_STRUCTURE_Supply_Depot_Staging"
+SITE_TEXT = {
+    "TEXT_V2_DEPOT_SITE": "V2 Depot Site",
+    "TEXT_V2_DEPOT_SITE_DESC": "No supply capacity. Test site only. Do not upgrade.",
+}
+DEPOT_FACTIONS = ("Faction1_Strategic", "Faction2_Strategic")
+DEPOT_TECH = "TECH_NODE_Storage_And_Preservation_1"
+
+
+def _unlocks(*, site):
+    """The entire collection being replaced, before or after adding the site."""
+    opening = '<FactionBuildableTypesUnlocked overwrite="">' if site else "<FactionBuildableTypesUnlocked>"
+    types = (f"<entry>{SITE_ID}</entry>" if site else "") + f"<entry>{DEPOT_ID}</entry>"
+    entries = (f"<entry><Faction>{name}</Faction><Types>{types}</Types></entry>" for name in DEPOT_FACTIONS)
+    return opening + "".join(entries) + "</FactionBuildableTypesUnlocked>"
+
+
+def _stock_xml(parent, path, expected):
+    """Match one complete stock collection including order, attributes and cardinality."""
+    (node,) = parent.findall(path)
+    require(ET.canonicalize(ET.tostring(node), strip_text=True) == ET.canonicalize(expected))
+
+
+def _depot_lists(xml):
+    """Check both build lists, the common price reduction and the two original unlocks."""
+    families = ("Air_Field", "Field_Hospital", "Mechanic_Garage", "Canteen", "SafeHouse", "Supply_Depot")
+    structures = [
+        f"STRATEGIC_STRUCTURE_{family}_{level:02}"
+        for family in families
+        for level in range(1, 6 if family == "Supply_Depot" else 4)
+    ]
+    entries = "".join(f"<entry>{key}</entry>" for key in structures)
+    for name in DEPOT_FACTIONS:
+        faction = ET.parse(xml / f"Objects/Misc/{name}.xml")
+        (record,) = faction.findall(f"ObjectTypeClass[@Name='{name}']")
+        require(record.get("Classification") == "Faction" and record.get("Variant") == name.removesuffix("_Strategic"))
+        _stock_xml(
+            record,
+            "FactionComponent/BuildableStrategicStructureObjects",
+            f"<BuildableStrategicStructureObjects>{entries}</BuildableStrategicStructureObjects>",
+        )
+    effects = ET.parse(xml / "Effects/Research_Effect_Generators.xml")
+    (discount,) = effects.findall("EffectTypeClass[@Name='SourcedMaterials_StrategicStructures_Cost_Reduction_Effect']")
+    targets = "".join(f"<Entry>{key}</Entry>" for key in structures)
+    _stock_xml(
+        discount,
+        "ComponentTypes",
+        '<ComponentTypes><Entry network="server" type="ModifyPlayerObjectPriceEffectComponentTypeClass">'
+        f"<ObjectTypes>{targets}</ObjectTypes><IsAdditive>True</IsAdditive>"
+        "<ModifierValue>-200</ModifierValue></Entry></ComponentTypes>",
+    )
+    tech = ET.parse(xml / "Objects/Strategic/Strategic_Tech_Tree_Objects.xml")
+    (node,) = tech.findall(f"ObjectTypeClass[@Name='{DEPOT_TECH}']")
+    require(node.get("Classification") == "TechTreeNode")
+    _stock_xml(node, "TechTreeNodeComponent/FactionBuildableTypesUnlocked", _unlocks(site=False))
+
+
 def depot_stock(src):
-    """Target the purchasable derived tier, not its parent or upgrade."""
+    """Pin the derived tier inherited by the site, not its parent or upgrade."""
     objects = ET.parse(src / "xml/Objects/Strategic_Objects/Strategic_Structure_Objects.xml")
     (depot,) = objects.findall(f"ObjectTypeClass[@Name='{DEPOT_ID}']")
     require(depot.get("Variant") == "Base_Strategic_Structure" and depot.get("Classification") == "StrategicStructure")
-    (title,) = depot.findall("EncyclopediaComponent/ObjectNameTextID")
-    require(title.text.strip() == "TEXT_NAME_STRATEGIC_STRUCTURE_SUPPLY_DEPOT_01")
+    _stock_xml(
+        depot,
+        "EncyclopediaComponent/ObjectNameTextID",
+        "<ObjectNameTextID>TEXT_NAME_STRATEGIC_STRUCTURE_SUPPLY_DEPOT_01</ObjectNameTextID>",
+    )
     (component,) = depot.findall("StrategicStructureComponent")
     for tag, expected in {
         "Category": "SupplyDepot",
         "Level": "1",
         "RegionSupplyCapModifier": "400",
+        "RequiresTechTreeUnlock": "true",
         "TurnsToBuild": "0",
         "UpgradesTo": "STRATEGIC_STRUCTURE_Supply_Depot_02",
+        "EnemyEspionageTheftSupplyReduction": "100",
     }.items():
-        (value,) = component.findall(tag)
-        require(value.text.strip() == expected)
-
-
-def depot_daily(rev, pair):
-    """Extend only the 0.6 skirmish pair with a named two-turn request."""
-    player_only(pair)
-    require(DEPOT.casefold() not in {path.casefold() for path in pair})
-    depot = snapshot(rev, ["mod/" + DEPOT])["mod/" + DEPOT]
-    expected = (
-        f'<ObjectTypeList><ObjectTypeClass Name="{DEPOT_ID}" Modify="">'
-        "<EncyclopediaComponent><ObjectNameTextID>TEXT_V2_DEPOT_1</ObjectNameTextID></EncyclopediaComponent>"
-        "<StrategicStructureComponent><TurnsToBuild>2</TurnsToBuild></StrategicStructureComponent>"
-        "</ObjectTypeClass></ObjectTypeList>"
+        _stock_xml(component, tag, f"<{tag}>{expected}</{tag}>")
+    _stock_xml(
+        depot,
+        "AttributeDirectoryComponent/DynamicBaseValues",
+        "<DynamicBaseValues><Entry><Key>StrategicPrice</Key><Value><OverrideValue>600</OverrideValue>"
+        "</Value></Entry></DynamicBaseValues>",
     )
-    require(ET.canonicalize(depot, strip_text=True) == ET.canonicalize(expected))
-    links = ET.fromstring(pair[CONFIG])
-    group = ET.SubElement(links.find("ModConfig"), "AdditionalGameObjectXMLFiles")
-    ET.SubElement(group, "Entry").text = Path(DEPOT).name
-    meta = ET.fromstring(pair[META])
-    meta.find("ModInfo/VersionLow").text = "10"
-    meta.find("ModInfo/ModTypeText").text = GENERAL
-    header, label = rows({CSV: english_table(DEPOT_TEXT)})
-    require(label == ["TEXT_V2_DEPOT_1", "", "", *(["V2 Depot I (2 turns)"] * len(LANGUAGES))])
+    _depot_lists(src / "xml")
+
+
+def _depot_request(*, historical):
+    """Allow only the retired direct edit or the site and its three registration targets."""
+    if historical:
+        return (
+            f'<ObjectTypeList><ObjectTypeClass Name="{DEPOT_ID}" Modify="">'
+            "<EncyclopediaComponent><ObjectNameTextID>TEXT_V2_DEPOT_1</ObjectNameTextID></EncyclopediaComponent>"
+            "<StrategicStructureComponent><TurnsToBuild>2</TurnsToBuild></StrategicStructureComponent>"
+            "</ObjectTypeClass></ObjectTypeList>"
+        )
+    factions = "".join(
+        f'<ObjectTypeClass Name="{name}" Modify=""><FactionComponent><BuildableStrategicStructureObjects append="">'
+        f"<entry>{SITE_ID}</entry></BuildableStrategicStructureObjects></FactionComponent></ObjectTypeClass>"
+        for name in DEPOT_FACTIONS
+    )
+    return (
+        f'<ObjectTypeList><ObjectTypeClass Name="{SITE_ID}" Classification="StrategicStructure" Variant="{DEPOT_ID}">'
+        "<EncyclopediaComponent><ObjectNameTextID>TEXT_V2_DEPOT_SITE</ObjectNameTextID>"
+        "<ObjectDescriptionTextID>TEXT_V2_DEPOT_SITE_DESC</ObjectDescriptionTextID>"
+        "<EncyclopediaDescriptionTextID>TEXT_V2_DEPOT_SITE_DESC</EncyclopediaDescriptionTextID></EncyclopediaComponent>"
+        "<StrategicStructureComponent><Level>0</Level><RegionSupplyCapModifier>0</RegionSupplyCapModifier>"
+        "<EnemyEspionageTheftSupplyReduction>0</EnemyEspionageTheftSupplyReduction><TurnsToBuild>0</TurnsToBuild>"
+        f"<UpgradesTo>{DEPOT_ID}</UpgradesTo></StrategicStructureComponent></ObjectTypeClass>{factions}"
+        f'<ObjectTypeClass Name="{DEPOT_TECH}" Modify=""><TechTreeNodeComponent>{_unlocks(site=True)}'
+        "</TechTreeNodeComponent></ObjectTypeClass></ObjectTypeList>"
+    )
+
+
+def _depot_text(pair, strings):
+    """Keep the field table intact and reserve both probes' labels, in every locale."""
+    header, *labels = rows({CSV: english_table(strings)})
+    require(labels == [[tag, "", "", *([text] * len(LANGUAGES))] for tag, text in strings.items()])
     lines = rows(pair)
     require(len(lines) >= MIN_TEXT_ROWS and lines[0] == header)
+    reserved = DEPOT_TEXT | SITE_TEXT
+    ids = {key.casefold() for key in reserved}
+    values = {text.casefold() for text in reserved.values()}
     for row in lines[1:]:
-        require(len(row) == TEXT_COLUMNS and row[0].strip().casefold() != label[0].casefold())
-        require(all(text.strip().casefold() != label[3].casefold() for text in row[3:]))
-    files = pair | {CONFIG: xml_bytes(links), META: xml_bytes(meta), CSV: encode_rows([*lines, label]), DEPOT: depot}
+        require(len(row) == TEXT_COLUMNS and row[0].strip() and row[0].strip().casefold() not in ids)
+        ids.add(row[0].strip().casefold())
+        require(all(text.strip() and text.strip().casefold() not in values for text in row[3:]))
+    return encode_rows([*lines, *labels])
+
+
+def depot_daily(rev, pair, *, historical=False):
+    """Extend only the 0.6 pair. Never combine the site with the historical delay."""
+    player_only(pair)
+    require({DEPOT.casefold(), SITE.casefold()}.isdisjoint(map(str.casefold, pair)))
+    path, strings, minor = (DEPOT, DEPOT_TEXT, "10") if historical else (SITE, SITE_TEXT, "11")
+    depot = snapshot(rev, ["mod/" + path])["mod/" + path]
+    require(ET.canonicalize(depot, strip_text=True) == ET.canonicalize(_depot_request(historical=historical)))
+    links = ET.fromstring(pair[CONFIG])
+    group = ET.SubElement(links.find("ModConfig"), "AdditionalGameObjectXMLFiles")
+    ET.SubElement(group, "Entry").text = Path(path).name
+    meta = ET.fromstring(pair[META])
+    (version,) = meta.findall("ModInfo/VersionLow")
+    require(version.text == "6")
+    version.text = minor
+    meta.find("ModInfo/ModTypeText").text = GENERAL
+    files = pair | {CONFIG: xml_bytes(links), META: xml_bytes(meta), CSV: _depot_text(pair, strings), path: depot}
     player_only(files)
     return files
 
 
-def verify_depot(files, pair, first, second, rev):
-    """Verify the extracted delta, undo it and compare both fields to their pinned sources."""
+def verify_depot(files, pair, sources, rev, *, historical=False):
+    """Verify the extracted delta and reconstruct the starting pair from both pinned sources."""
     player_only(files)
-    require(files == depot_daily(rev, pair))
+    first, second = sources
+    description = ET.fromstring(pair[META]).findtext("ModInfo/Description")
+    require(pair == compose(first, second, pair["TheGreatWar_Mod.jpg"], description, "6"))
+    require(files == depot_daily(rev, pair, historical=historical))
+    name = "V2_Depot.xml" if historical else "V2_DepotSite.xml"
     expected = (
         "<ModConfigs><ModConfig><AdditionalInstancesXMLFiles><Entry>V2_Fields.xml</Entry>"
-        "</AdditionalInstancesXMLFiles><AdditionalGameObjectXMLFiles><Entry>V2_Depot.xml</Entry>"
+        f"</AdditionalInstancesXMLFiles><AdditionalGameObjectXMLFiles><Entry>{name}</Entry>"
         "</AdditionalGameObjectXMLFiles></ModConfig></ModConfigs>"
     )
     require(ET.canonicalize(files[CONFIG], strip_text=True) == ET.canonicalize(expected))
@@ -401,12 +507,12 @@ def verify_depot(files, pair, first, second, rev):
     require(
         manager.findtext("ModTypeText") == GENERAL
         and manager.findtext("VersionHigh") == "0"
-        and manager.findtext("VersionLow") == "10"
+        and manager.findtext("VersionLow") == ("10" if historical else "11")
     )
     fields = files.copy()
-    del fields[DEPOT]
+    del fields[DEPOT if historical else SITE]
     fields[CONFIG] = first[CONFIG]
-    fields[CSV] = encode_rows(rows(files)[:-1])
+    fields[CSV] = encode_rows(rows(files)[: -len(DEPOT_TEXT if historical else SITE_TEXT)])
     compare(fields, first, second)
 
 
