@@ -6,9 +6,9 @@
 - One ASCII string, e.g. `B02 2420,-1180 @90 F1 001 0/1`. `B` Basic or `A` Advanced;
   `01`–`05` is the exact variant when present. Centre and logical facing round to the nearest unit.
   `F1` is the owner's faction, not the builder. Bits: Dead, Damaged, CanGarrison, in that order.
-  The last pair counts companies for Faction1/Faction2, regardless of side order, owner or team.
+  Last pair: Faction1/Faction2 companies. [Survey](V2_TESTSurvey.lua): E first fill, D setup, L live.
 - `none` = no firing centre returned within 1000 world units, including adjacent lattice snaps.
-  `multi` = several; never pick the nearest. `?` alone = failed scan; inside a row = missing field.
+  `multi` = several; `?` alone = failed scan; inside a row = missing field.
 
 ## Invariants
 - One fresh `PGGame` set per valid query. Recheck unrounded centre distance. Inspect at most
@@ -25,8 +25,8 @@
 ## Side effects
 - No retained state, callbacks, HUD writes, logging or gameplay changes. No automatic inclusion.
 - `tools/check` runs the [synthetic controls](work.lua) via [harness.lua](harness.lua). Under a heavy
-  claim run `lua5.1 tools/lua/work.lua` alone. Optional argument `work/game/ModTools/src/lua/` uses the stock
-  restricted environment with the same fake getters. Neither replay launches the game.
+  claim run `lua5.1 tools/lua/{work,ground,survey}.lua` separately, optionally with `work/game/ModTools/src/lua/`.
+  Only Survey wraps callbacks: it writes rows 2–3 after setup, only 2 live; no new timers.
 
 ## Thionville AI ground (private campaign TEST only)
 - Follow the [northward pilot](../../docs/designs/deep-front.md#first-playable-pair), **reverse** of the
@@ -34,7 +34,7 @@
 - After `V2_Front` and before the survey, call `require('MapScripts.V2_TESTGround')('VALE')` or `('RIDGE')`.
   [Ground](V2_TESTGround.lua) requires stock `FillTrenchDataByInstance()` and replaces only that callback.
   On fill (no returns), check the raw leaf before writes. Bind AI `_000` by HQ Y (>0 north, <0 south).
-  No player, age or fort seed, automatic packaging or assurance of native restoration.
+  No player, age or fort seed. Test extracted hooks: `lua5.1 tools/lua/finish.lua LUA/ SRC/lua/ offer 11 ground`.
 - Under heavy: `lua5.1 tools/lua/ground.lua [work/game/ModTools/src/lua/ [LAYOUT_ROOT/ [advance]]]`.
   Fake engine; default [layouts](../maps/thionville/layout.py) require two offers per side, no pad.
   `advance` requires one extra first VALE north offer at (2420,−1180). Never offer it on RIDGE.
