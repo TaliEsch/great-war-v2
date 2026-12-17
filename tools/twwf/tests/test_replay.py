@@ -68,10 +68,12 @@ class Replay(unittest.TestCase):
             ("front", (320, 626, 480, 710)),
             ("manager", (65, 30, 130, 50)),
             ("belleau", (920, 420, 1040, 460)),
+            ("belleau", (1120, 480, 1200, 520)),
             ("notice", (266, 108, 1014, 530)),
         ]:
             self.image.paste("white", box)
             self.assertEqual(self.replay("P99b", route), 1)
+            (self.run_dir / f"auto-{route}-1.png").unlink()
             self.image.paste("gray", box)
         self.assertFalse(self.inputs())
 
@@ -113,7 +115,7 @@ class Replay(unittest.TestCase):
             ("campaign", (1005, 563, 1066, 584)),
             ("soldier", (1102, 535, 1120, 551)),
             ("belleau", (323, 351, 535, 438)),
-            ("infantry", (32, 177, 370, 355)),
+            ("infantry", (32, 177, 92, 237)),
         ]:
             name = self.env["ROUTES"][route][-1].reference
             path = self.evidence / (name + ".png")
