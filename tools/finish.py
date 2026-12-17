@@ -19,10 +19,10 @@ def build(*, winner, scale):
         return pkg.layers_archive(rev, Path(tempfile.mkdtemp(prefix="TEST-", dir=pkg.WORK)))
     wallet = winner == "wallet"
     lua = Path(os.environ.get("TWWF_CHECK_ENV", pkg.WORK / "checks")) / "usr/bin/lua5.1"
-    if winner == "ground":
+    if winner in ("ground", "dig"):
         pkg.require(scale is None)
         rev = pkg.revision(pkg.GROUND_GUIDE)
-        return pkg.ground_archive(rev, Path(tempfile.mkdtemp(prefix="TEST-", dir=pkg.WORK)), lua)
+        return pkg.ground_archive(rev, Path(tempfile.mkdtemp(prefix="TEST-", dir=pkg.WORK)), lua, dig=winner == "dig")
     rev = pkg.revision(pkg.WALLET_GUIDE if wallet else pkg.TEST_GUIDE)
     src = pkg.WORK / "game/ModTools/src"
     if not wallet:
@@ -50,9 +50,9 @@ if __name__ == "__main__":
     parser.add_argument(
         "--TEST",
         required=True,
-        choices=("attacker", "defender", "clock", "hq", "offer", "wallet", "ground", "layers"),
+        choices=("attacker", "defender", "clock", "hq", "offer", "wallet", "ground", "dig", "layers"),
         dest="winner",
-        help="private battle result, budget, VALE to RIDGE or terminal map test",
+        help="private battle result, budget, ground or player dig or terminal map test",
     )
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--scale", type=int, choices=(1, 2), help="1 ordinary, 2 great (requested only)")
@@ -61,5 +61,5 @@ if __name__ == "__main__":
     if (args.winner in {"clock", "hq"}) != (args.multiplier is not None) or (
         args.winner in {"attacker", "defender"}
     ) != (args.scale is not None):
-        parser.error("clock or hq: --multiplier; winner: --scale; offer, wallet, layers and ground take neither")
+        parser.error("clock or hq: --multiplier; winner: --scale; offer, wallet, layers, dig and ground take neither")
     build(winner=args.winner, scale=11 if args.winner == "offer" else args.multiplier or args.scale)

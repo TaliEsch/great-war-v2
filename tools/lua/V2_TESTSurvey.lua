@@ -5,9 +5,10 @@ if type(phase) ~= 'function' or type(setup) ~= 'function' then
 end
 
 local imported, read = pcall(require, 'MapScripts.V2_TESTWork')
+local x, y, dig = 2420, -1180, false
 local function sample()
     if imported and type(read) == 'function' then
-        local ok, text = pcall(read, 2420, -1180)
+        local ok, text = pcall(read, x, y, dig)
         if ok and type(text) == 'string' and #text > 0 and #text <= 36 and text:match('^[ -~]+$') then
             return text
         end
@@ -115,6 +116,9 @@ if type(tick) == 'function' then
         return after(onTick, nil, tick(...))
     end
 end
-return function(reader)
+return function(reader, low, high)
     bounds = reader
+    if low ~= nil or high ~= nil then
+        x, y, dig = low, high, true
+    end
 end

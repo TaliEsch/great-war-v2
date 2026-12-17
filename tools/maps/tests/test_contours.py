@@ -58,6 +58,21 @@ class Contours(unittest.TestCase):
         self.assertEqual(result["extension"]["selective"], dict(at=301, wrong=1, over=1))
         self.assertEqual(result["extension"]["never"], 1)
 
+    def test_column_conflict(self):
+        # Two independently reachable values in one column require disjoint passes.
+        base = np.ones((7, 3), dtype=np.int32)
+        base[[1, 5], 0] = 33
+        target = base.copy()
+        target[5, 1] = 5
+        result = _extend(base.copy(), target, base != target)["extension"]
+        self.assertEqual(result["never"], 0)
+        self.assertEqual(result["columns"], dict(incompatible=1, tightest=[1, 301, 300]))
+        target[5, 1] = 1
+        target[0, 0] = 2
+        target[0, 2] = 0
+        result = _extend(base.copy(), target, base != target)["extension"]
+        self.assertEqual(result["columns"], dict(incompatible=2, tightest=[0, 601, 600]))
+
     def test_copies(self):
         field = design("elevation")
         pixels = field.encode(field.relief())
@@ -86,6 +101,17 @@ class Contours(unittest.TestCase):
         for radius, why in [([32, 60], "outside raster"), ([12, 18], "unbounded copy")]:
             with self.assertRaisesRegex(ValueError, why):
                 _copies(Design(dict(field.recipe, graph=dict(radius=radius))), base, error)
+
+        centre, west, east, turned = field.recipe["anchors"]
+        for anchors, why in [
+            ([centre, [*turned[:3], {"quarter": 2}]], "invalid quarter flag"),
+            ([centre, centre], "duplicate copy"),
+            ([centre, ["copy", 0, 4040, {}]], "invalid copy window"),
+            ([centre, ["copy", -12400, 4040, {}]], "unequal copies"),
+            ([centre, west, east], "expected a flat surround"),
+        ]:
+            with self.assertRaisesRegex(ValueError, why):
+                _copies(Design(dict(field.recipe, anchors=anchors)), base, error)
 
     def test_predictions(self):
         root = Path(self.enterContext(tempfile.TemporaryDirectory())).resolve()
@@ -121,6 +147,7 @@ class Contours(unittest.TestCase):
         heights = single["train"]["heights"]
         self.assertEqual(heights["error"], [-7, 0])
         self.assertEqual(heights["missing"]["count"], 1)
+        self.assertEqual(heights["peaks"], [dict(edge="west", row=1, inset=1, error=-7)])
         self.assertEqual(heights["prior"], 1)
         self.assertEqual(heights["next_pass"], 1)
         self.assertEqual(heights["extension"]["selective"], dict(at=301, wrong=1, over=0))
@@ -164,11 +191,15 @@ class Contours(unittest.TestCase):
         first = report["train"]
         self.assertEqual(first["heights"]["missing"]["count"], 1468)
         self.assertEqual(first["heights"]["error"], [-6, 0])
+        self.assertEqual(first["heights"]["extension"]["columns"], dict(incompatible=34, tightest=[641, 310, 300]))
+        self.assertEqual(first["heights"]["peaks"], [dict(edge="east", row=367, inset=28, error=-6)])
         self.assertEqual(first["masks"]["wrong_known"], 0)
         self.assertEqual(first["masks"]["off_band"], 0)
         second = report["holdout"]
         self.assertEqual(second["heights"]["missing"]["count"], 3153)
         self.assertEqual(second["heights"]["error"], [-10, 0])
+        self.assertEqual(second["heights"]["extension"]["columns"], dict(incompatible=122, tightest=[39, 332, 312]))
+        self.assertEqual([p["inset"] for p in second["heights"]["peaks"]], [26, 27])
         self.assertEqual(second["masks"]["wrong_known"], 0)
         self.assertEqual(second["masks"]["unseen"], 898)
         self.assertEqual(second["masks"]["unequal_36_37"], 0)

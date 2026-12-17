@@ -186,6 +186,73 @@ check('A 1940,-380 @90 F1 001 0/1', neighbour)
 env.MapData = nil
 check(unknown, neighbour)
 env.MapData = map
+local function player_control()
+    local home = { id = 21, name = 'HQ_WEST' }
+    local away = { id = 22, name = 'HQ_EAST' }
+    local dig = trench(23, 'Firing_Trench_Basic_03', -3600, -9600)
+    local list = { home, away, neighbour }
+    api.Get_Object_By_Name = function(name)
+        if name == 'PLAYER_COMMAND_TRENCH' then
+            return home
+        end
+        confirm(name == 'GERMAN_COMMAND_TRNCH')
+        return away
+    end
+    local invalid
+    api.Collect_Objects_By_Classification = function(set, kind)
+        if invalid then
+            return invalid()
+        end
+        confirm(kind == 'Building' and not next(set))
+        set.objects = list
+    end
+    local function expect(row)
+        local before = queries
+        local got = read(-14400, -8000, true)
+        confirm(got == row and queries == before, tostring(got))
+    end
+    expect('none')
+    list[4] = dig
+    expect('B03 -1180,-10780 @90 F1 001 0/1')
+    dig.y = -8000
+    expect('none')
+    dig.y = -8000.1
+    expect('B03 -1180,-8000 @90 F1 001 0/1')
+    dig.y = -14400.1
+    expect('none')
+    dig.y = -14400
+    expect('B03 -1180,-14400 @90 F1 001 0/1')
+    list[5] = trench(24, 'Firing_Trench_Basic', 480, -7200)
+    expect('multi')
+    list[5] = home
+    expect('?dup')
+    list = { home, dig }
+    expect('?hq')
+    list[3] = away
+    for i = 4, 512 do
+        list[i] = { id = 1000 + i, name = 'Building' }
+    end
+    expect('B03 -1180,-14400 @90 F1 001 0/1')
+    list[513] = unrelated
+    expect('?cap')
+    away.id = home.id
+    expect('?hq')
+    away.id = 22
+    invalid = function()
+        return false
+    end
+    expect('?set')
+    invalid = function()
+        error('collection failed')
+    end
+    expect('?api')
+    away.expired = true
+    expect('?hq')
+    away = nil
+    expect('?hq')
+    confirm(read(-2, -2, true) == '?')
+end
+player_control()
 local function fail()
     error('not available\n')
 end
