@@ -9,6 +9,7 @@
 - `test_panel.py` covers exact glyphs, phase separation, filtered tactical rows and private TEST paths using only synthetic frames.
 - `FinishTest` checks the 11/40 clock and HQ pairs, the fixed ×11 surrender offer and its delayed-event checks, fixed TEST payload, choices, exclusion from normal builds and scratch rejection.
   `tools/lua/finish.lua` tests both sides and scales, phase order, command trench identity, ownership, HUD status and refusal. `test_state.lua` checks text fallbacks. Sealing checks cloned PG flags and both HUDs.
+- `test_game_data.py` rejects unscoped HQ garrison reads and missing private exports even for the declared handover entry.
 - `test_game_data.py` supplies synthetic XML, pglua exports and manual headings; checks ID namespaces, unresolved references, lexical bindings, callbacks, aliases, dynamic keys and absent inputs.
 - `test_package.py` and `test_game.py` exercise config spacing, archive selection, sealing and scratch install. `SkirmishDailyTest` rejects both depot packages and a stray campaign registration in the trial pair.
 - `test_runner_ready.py` checks resident vs transient launch identities, offline and thermal refusal. `test_game_session.py` exercises relative paths, import, flock, stale journals, failed snapshots, restart, bounded teardown and cleanup using fake commands only; no desktop or deployment.

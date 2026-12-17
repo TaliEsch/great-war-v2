@@ -37,6 +37,8 @@ probes=(
     tools/lua/V2_TESTGround.lua
     tools/lua/V2_TESTSurvey.lua
     tools/lua/V2_TESTBounds.lua
+    mod/Data/luaversions/current/lua/MapScripts/V2_Handover.lua
+    tools/lua/handover.lua
 )
 "$lua" tools/lint/selene-std.lua "$out" "${probes[@]}" "${files[@]}"
 # Resolve custom standards only in private scratch, not from the project tree.
@@ -140,6 +142,23 @@ for bad in PGServer MapData PGGame.Get_Player_Supply PGGame.Get_Object_X require
     forbid 11 "return $bad"
 done
 for i in 0 1 4 5 6 7 8 9 10; do forbid "$i" 'return PGGame.Get_Map_Playable_Boundary_Coordinates'; done
+
+accept 12 'function V2_HandoverTick()
+    return Is_Timer_Active
+end'
+forbid 0 'V2_HandoverTick = 1' W111 unscoped_variables
+accept 12 'PGGame.Get_Companies_Occupying_Trench(MapData.SideAInfo.CTrenchObjRef, PGGame.Create_ObjectSet())'
+accept 12 'return PGGame.Get_Object_By_ID(12), PGGame.Get_Company_Health(MapData.SideAInfo.PlayerRef)'
+for bad in os io debug Force_Team_Win AIEventTest PGServer.Kill_Object PGGame.Get_Player_Supply \
+           PGGame.Collect_Objects_By_Classification Phase01_ObjectiveObjects.MainObjective.main_timer_count; do
+    forbid 12 "return $bad"
+done
+forbid 12 'PGGame.Get_Company_Health = nil' W122 incorrect_standard_library_use
+forbid 12 'MapData.SideAInfo.PlayerRef = nil' W122 incorrect_standard_library_use
+reject incorrect_standard_library_use 'return PGGame.Get_Object_By_ID("12")' check_selene 12 -
+reject incorrect_standard_library_use 'PGGame.Get_Companies_Occupying_Trench(1)' check_selene 12 -
+accept 13 'return arg[1]'
+for i in 0 8 13; do forbid "$i" 'return PGGame.Get_Companies_Occupying_Trench'; done
 
 # Collect both sets of diagnostics even during the initial cleanup.
 status=0
