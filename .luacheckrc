@@ -69,6 +69,11 @@ files['tools/lua/V2_TESTFinish.lua'] = {
                               'Get_Current_Front_Battle_Count'}}}
 }
 
+files['tools/lua/V2_TESTOffer.lua'] = {
+    read_globals = {'Create_Timer','Start_Timer','AIEventTest',
+        Phase01_ObjectiveObjects = {fields = {MainObjective = {fields = {'main_timer_count'}}}}}
+}
+
 files['tools/lua/V2_TESTCommand.lua'] = {
     read_globals = {'Get_Object_By_Name','Is_Object_Valid','Get_Object_Name','Get_Object_ID',
         'Get_Capture_Point_Owning_Team', PGServer = {fields = {'Kill_Object'}},
@@ -90,6 +95,15 @@ files['tools/lua/V2_TESTWallet.lua'] = {
     read_globals = {'Get_Instance_Name', 'Is_Player_Human', 'Get_Player_Currency', MapData = test_map,
         Phase01_ObjectiveObjects = {fields = {Bonus_01 = objective}},
         Misc = {fields = {'ListBoxText_Set_Text','ListBoxText_Set_Hidden'}}}
+}
+
+local test_player = {fields = {'PlayerRef'}}
+files['tools/lua/V2_TESTWork.lua'] = {
+    read_globals = {MapData = {fields = {SideAInfo = test_player, SideBInfo = test_player}},
+        PGGame = {fields = {'Create_ObjectSet', 'ObjectSet_Values', 'Collect_Objects_In_Range_Of_Point',
+            'Is_Object_Valid', 'Get_Object_ID', 'Get_Object_Type_Name', 'Get_Object_Classification',
+            'Get_Object_X', 'Get_Object_Y', 'Get_Object_Facing', 'Is_Object_In_State',
+            'Get_Object_Owner_Player', 'Get_Player_Faction', 'Get_Trench_Occupation', 'Get_Trench_Max_Occupation'}}}
 }
 
 -- Game-loaded probes are NOT host harnesses, even when stored under tools/.
@@ -125,7 +139,7 @@ for _, path in ipairs({
     'bellicourt/test_probe', 'bellicourt_start/delivery', 'bellicourt_start/fixture', 'lint/selene-std',
     'lua/crises', 'lua/field_refs', 'lua/finish', 'lua/fort', 'lua/front', 'lua/front_memory',
     'lua/harness', 'lua/layouts', 'lua/lobby', 'lua/orders', 'lua/preparation', 'lua/starts', 'lua/test_state',
-    'lua/test_wallet'
+    'lua/test_wallet', 'lua/work'
 }) do
     files['tools/' .. path .. '.lua'] = {std = 'lua51'}
 end

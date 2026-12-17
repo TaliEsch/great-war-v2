@@ -230,3 +230,19 @@ Supersedes narrower readings of [Deep Front](#evening-16-dec-2026--deep-front-sl
 Owner via Claude: run **one** parallel investigation of a small TEST-only DLL injection to end a battle immediately with a chosen native victory grade. Clocks give holds, not the attacker pushes needed to test the slide. Research Proton loading (including the proposed proxy approach) and engine result entry points first. If practical and safe, one guarded in-game probe. Let the game settle debrief, campaign and front movement; no campaign edits. Report briefly and cut an impractical route. This is a narrow exception for test tooling only, **not** permission to implement the Deep Front or AI fallback now.
 
 Private TEST only. No daily, trial, release or public binary. Only the lead-owned runner may install, with backup, identity checks, verification, logging and unconditional removal on every exit, including failure. Never manually. Steam remains offline and untouched, no client or credential files, no multiplayer. All existing runner, review and independent play-test rules remain.
+
+## 17 Dec · parallel instant victory tests
+
+Owner via Claude supersedes [W67's cut](workers/W67-report.md). Treat **17044257 as final**. The owner has permission for private TEST mod tooling. Neither a hypothetical future build breaking startup nor licensing is an objection to this work. Keep exact current-build and file identity checks.
+
+Reopen the [private battle grade tool](#17-dec--private-battle-grade-tool) with **one** worker. Research Proton DLL loading (proxy DLL / `WINEDLLOVERRIDES`, local `../reference-docs/`) and the engine battle-end and result path. Pursue one guarded in-game probe in parallel with the native surrender experiment, not instead of it. The first method independently shown to give a real attacker victory **and** push the front wins. No simultaneous game runs. Same private TEST limits, lead-owned guarded installation and unconditional cleanup, Steam untouched. No gameplay DLL authorization here.
+
+## 17 Dec · terminal map authoring
+
+Owner via Claude: start **one worker now**, in parallel as tooling, to decode terrain (TED heights, textures and other layers), regions/buildability, passability (CPD/GPD) and server objects (SOB). Goal: create slices entirely from the terminal. Use private stock maps, the official editor manual and controlled one-change editor diffs. For **each format**, shared Python reader and writer, byte-identical stock round trip, then a deliberate small edit the editor reopens and the game loads. Report separately as each is decoded. No fallback work; owner discussion only after prolonged lack of progress. Later uses: catalogue by region × capture level, real-elevation extensions slice by slice, a no-build middle and balance checks.
+
+**Reproducibility (owner, same day).** Every experiment including inventory, editor change, byte comparison and decoding step must be a committed rerunnable script, not a transcript of manual actions. Prefer one shared `tools/` map-format tool with round-trip tests. Integrate findings in the reader/writer and short README with exact commands. A fresh agent must be able to reproduce everything from this repo and the documented private inputs without chat history. If a step cannot yet be scripted, record the precise manual procedure and why. Never commit private game files.
+
+## 17 Dec · group tools by subject
+
+Standing rule from the owner via Claude: when several tools address one subject, keep them together under a dedicated `tools/<subject>/` folder, not flat or in a catch-all package. All map tooling belongs in `tools/maps/`, including the format readers/writers, map I/O, editor driver and screen helpers, map gate, tests and README contracts. Start new map work there now. Move existing map tools in **one behaviour-preserving refactor PR**, updating imports, tests and documentation together. Field inputs and evidence are not tool implementations.

@@ -4,14 +4,14 @@
 - `tools/check` owns the gate; CI uses it for every PR. Run from the repository root.
 - `install-lua DIR` and `install-clones DIR` provision pinned Linux executables under the same
   owned mode-0700 venv (absolute path). Install once, before running offline checks.
-- `check-lua` runs luacheck and selene. Only the TEST phase adapter can shorten the initial timer. Only the isolated TEST command VM can request HQ destruction. HUD handles are strings. The separate wallet VM reads currency but cannot change it or call results. `check-types` runs LuaLS on project sources only.
+- `check-lua` runs luacheck and selene. Only the TEST phase adapter can shorten the initial timer. Only the isolated TEST command VM can request HQ destruction. Only the TEST offer VM sees `AIEventTest`, restricted by LuaLS to the German surrender request. HUD handles are strings. The separate wallet VM reads currency but cannot change it or call results. `check-types` runs LuaLS on project sources only.
   Put the pinned `bin` on PATH. LuaLS checks tracked Lua 5.1 through Hint in isolated scratch VMs.
   `luarc-exports.json` adds docs only for shared `mod/.../lua/V2/` globals and returned APIs,
   including Mechanics. Document parameters and return slots; use a doc line for no-arg void exports.
   This extra pass excludes private locals, tests and harnesses. Ordinary type checks still apply.
 - Install Ruff with `uv pip install --python "$TWWF_CHECK_ENV/bin/python" --require-hashes -r tools/lint/ruff.txt`.
 - `tools/lint/quality format|check|ruff` applies formatting, verifies it, or checks all tracked Python.
-  Ruff also checks public class, method and function docstrings in `tools/twwf`; only this pass
+  Ruff also checks public class, method and function docstrings in `tools/twwf` and `tools/maps/mapformat`; only this pass
   excludes private helpers and the tests and harnesses directories.
 - `pr-open` runs `preflight BRANCH` from master. The gate rejects unformatted branches.
   It needs the named branch checked out and tracked files clean. No commit for an unchanged tree.

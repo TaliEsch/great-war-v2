@@ -130,12 +130,21 @@ RUNS = {
 }
 
 
+def template(records):
+    """Encode ordered (object type, centre, facing) offers as one Lua table."""
+    lines = [
+        f'    {{ObjectType="{kind}", Position={{X={centre[0]:d}, Y={centre[1]:d}}}, Facing={angle!s}}},'
+        for kind, centre, angle in records
+    ]
+    return ("return {\n" + "\n".join(lines) + "\n}\n").encode("ascii")
+
+
 def layout(stem, check=None):
     size = reference()
     ground_data = ground(stem)
     occupied, centres = [], []
     for side, direction, wings in [("S", "SOUTH", "AB"), ("N", "NORTH", "XY")]:
-        lines = []
+        records = []
         for wing in wings:
             for run in RUNS[stem][wing]:
                 current = []
@@ -148,12 +157,10 @@ def layout(stem, check=None):
                         if check is not None:
                             check(wing, p)
                     current.extend(samples)
-                    lines.append(
-                        f'    {{ObjectType="{kind}", Position={{X={centre[0]:d}, Y={centre[1]:d}}}, Facing={angle!s}}},'
-                    )
+                    records.append((kind, centre, angle))
                 occupied.extend(current)
-        assert len(lines) == LAYOUT_SIZE
-        data = ("return {\n" + "\n".join(lines) + "\n}\n").encode("ascii")
+        assert len(records) == LAYOUT_SIZE
+        data = template(records)
         for suffix in ("", "_PLAYER"):
             yield "TrenchTemplates/" + stem + "_TMP_" + direction + "_000" + suffix + ".lua", data
 
