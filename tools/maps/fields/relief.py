@@ -8,14 +8,12 @@ from PIL import Image
 
 from tools.maps.bourlon2.terrain import Z
 from tools.maps.bourlon2.terrain import pixel as bourlon_pixel
+from tools.maps.mapio import RASTER_COLS, RASTER_ROWS, require
 from tools.maps.woodland.terrain import decode, encode, surface
 from tools.maps.woodland.terrain import pixel as waist_pixel
 
 from .deploy import BOURLON, WAIST
-from .intake import require
 
-RASTER_ROWS = 838
-RASTER_COLS = 683
 OBJECT_COUNT = 30
 SAMPLE_COUNT = 272
 HEIGHT_TOLERANCE = 6
@@ -33,7 +31,9 @@ def design(stem):
 
 def transfer(stem, data):
     with Image.open(BytesIO(data)) as image:
-        require(image.size == (683, 838) and image.mode == "RGB" and image.format == "PNG", "height format")
+        require(
+            image.size == (RASTER_COLS, RASTER_ROWS) and image.mode == "RGB" and image.format == "PNG", "height format"
+        )
         pixels = np.asarray(image)
     require((pixels == pixels[:, :, :1]).all(), "not neutral height")
     z, peak, pixel = design(stem)

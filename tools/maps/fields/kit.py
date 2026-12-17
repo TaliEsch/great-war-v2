@@ -5,11 +5,11 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
+from tools.maps.mapio import require
 from tools.twwf.package import archive_check, checksums, digest, git
 from tools.twwf.package import payload as mod_payload
 
-from .deploy import BOURLON, WAIST
-from .intake import require
+from .deploy import WAIST
 from .tile import CARDS, briefing
 
 FIELD_FILES = 18
@@ -21,29 +21,11 @@ APPROVED: dict[str, tuple[str, bool, str]] = {
     "belleau-setup": (WAIST, True, "53b17d32d4c9ed3f9f21c11071d7edb981d6e98c9bd71eb623b289db5cae4d57"),
 }
 GUIDE = "docs/WOOD-TRIAL.md"
-CHECKS = {
-    # W19: a destination snapping back inboard is not access to the former strip.
-    WAIST: (
-        "Start with the middle southern reserve. Follow the actual arrival inboard, then compare the requested "
-        "destination, accepted destination and path when trying to return behind the reserve band. "
-        "A rejected order alone is inconclusive. Repeat with infantry and vehicles. "
-        "Trace all three southern reserve entries, then the western and eastern side entries. "
-        "Can arrivals escape the blue band, walk along the extreme southern edge or slip around a corner? "
-        "After a point changes hands, check whether queued arrivals and side access change. "
-        "Compare a crossing through the narrow middle with the outside lanes."
-    ),
-    BOURLON: (
-        "Compare the middle northern reserve near the command with its southern counterpart. "
-        "Check for blocked arrivals, diversions or overlapping starts, then test both side entries. "
-        "Compare the western village turn with the eastern gap. Can either side move between them? "
-        "Check side access again after a point changes hands. Flag any unavoidable western shortcut."
-    ),
-}
 
 
 def guide(template, stem, sparse):
-    require(stem in CHECKS and type(sparse) is bool, "unknown field variant")
-    place, label, _ = CARDS[stem]
+    require(stem in CARDS and type(sparse) is bool, "unknown field variant")
+    place, label, _ = CARDS[stem]["caption"]
     title, desc = briefing(stem, sparse=sparse)
     if sparse:
         scope = (
@@ -56,19 +38,14 @@ def guide(template, stem, sparse):
             "and vehicles. Check sight from outside, inside, across a clear gap and into a second stand. "
             "Paint alone is not evidence of concealment or a blocked route."
         )
-        if stem == WAIST:
-            scope += (
-                " Check the two dark centres outlined in pale green on the manager tile, not every "
-                "painted tree. One is north of the inner Central Powers point, one south of the "
-                "inner Allied point. The narrow ground between those points should stay open."
-            )
+        scope += CARDS[stem]["scope"]
     return template.format(
         place=place,
         tile="Setup only / No forest cover" if sparse else label,
         title=title,
         description=desc,
         scope=scope,
-        checks=CHECKS[stem],
+        checks=CARDS[stem]["checks"],
     )
 
 

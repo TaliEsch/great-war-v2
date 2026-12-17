@@ -5,9 +5,11 @@ import unittest
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
+from tools.maps.mapformat.evidence import collect
+from tools.maps.mapio import targets, territory_rows
 from tools.twwf.tests import registered
 
-from .intake import BOURLON, WAIST, collect, targets, territory_rows
+from .deploy import BOURLON, WAIST
 
 
 def digest(data):

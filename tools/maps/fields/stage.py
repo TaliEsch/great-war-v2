@@ -5,39 +5,28 @@ import os
 import subprocess
 import sys
 import tempfile
-from dataclasses import dataclass
 from pathlib import Path
 
 from tools.maps.field_card import register
+from tools.maps.mapformat.evidence import Handoff
+from tools.maps.mapio import ROOT, inspect, require, targets
 from tools.package import snapshot
 from tools.twwf.package import WORK, checksums, digest, git, payload, readback
 from tools.twwf.package import stage as write_tree
 
 from . import kit
-from . import waist_extension as waist
 from .contract import saved
 from .deploy import BOURLON, WAIST
-from .intake import ROOT, inspect, require, targets
-from .survey import verified
+from .survey import SEALED, verified
 from .tile import briefing, tile
 
 LAYOUT_FILES = 5
-FIELD_FILES = 18
-
-
-@dataclass(frozen=True)
-class Handoff:
-    stem: str
-    directory: str
-    sparse: bool
-    receipt: tuple[int, str]
-    views: dict[str, tuple[int, str]]
 
 
 # Lead approvals only. Add one after reviewing the completion report, native
 # reopens, boundary, and exactly which gameplay layers the preview represents.
 REVIEWED: dict[str, Handoff] = {
-    "belleau-setup": Handoff(WAIST, waist.DIRECTORY, True, waist.RECEIPT, waist.VIEWS),
+    "belleau-setup": SEALED["selected"],
 }
 
 
@@ -63,7 +52,7 @@ def assemble(name, rev):
     )
     files.update(field)
     files.update({"Data/luaversions/current/lua/" + k: v for k, v in layout.items()})
-    require(len(files) == FIELD_FILES, "unexpected number of files")
+    require(len(files) == kit.FIELD_FILES, "unexpected number of files")
     print("Rechecked heights:", heights)
     return files
 

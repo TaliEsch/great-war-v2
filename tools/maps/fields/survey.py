@@ -11,14 +11,19 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 
+from tools.maps import mapio, screen
+from tools.maps.bourlon2 import terrain
+from tools.maps.mapformat.evidence import classes, read, recipe, tall
+from tools.maps.mapio import ROOT, ROWS, inspect, require
 from tools.maps.screen import MOVE, PALETTE, SCALE, TERRITORY, check_grid, crop, legend, patch, scale
 from tools.maps.skirmish import parse_sob
 
-from . import relief, waist_evidence
+from . import relief
 from .deploy import BOURLON, PHASES, WAIST, D, plan, positions, scripts
-from .intake import ROWS, collect, fetch, inspect, require
 
-WHITE_CHANNEL = 255
+SPARSE = recipe("sparse")
+SEALED = recipe("sealed")
+
 MAGNET_COUNT = 10
 ANCHOR_COUNT = 16
 
@@ -35,20 +40,15 @@ def border(stem, moves):
         return
     # W9 places the viewport outline over the outermost three pixels.
     require(stem == WAIST, "unknown movement pane")
-    border_ok = edge | (moves == 0).all(axis=-1) | (moves == WHITE_CHANNEL).all(axis=-1)
+    border_ok = edge | (moves == 0).all(axis=-1) | (moves == screen.FULL_CHANNEL).all(axis=-1)
     for ok, purple in ((border_ok, edge), (border_ok.T, edge.T)):
         require(ok[:3].all() and ok[-3:].all(), "wrong viewport frame")
         require(purple[3:10, 14:-14].all() and purple[-10:-3, 14:-14].all(), "missing skirt")
 
 
 def panes(grid, regions, movement, *, stem):
-    def read(data):
-        with Image.open(BytesIO(data)) as im:
-            require(im.format == "PNG" and im.size == (1600, 1600) and im.mode == "RGB", "need tall editor view")
-            return np.array(im)
-
-    top, paint, travel = map(read, (grid, regions, movement))
-    legend(paint, 6 if stem == WAIST else 8, veto_extra=True)
+    top, paint, travel = map(tall, (grid, regions, movement))
+    legend(paint, len(ROWS[stem]), veto_extra=True)
     moves = crop(travel, MOVE)
     border(stem, moves)
     return top, crop(paint, TERRITORY), moves
@@ -146,32 +146,10 @@ def review(stem, files, views, *, objects=None, samples=None):
 def survey(stem, root, receipt, views):
     # Paths and expected hashes must come from the reviewed handoff, never
     # discovered from sibling working trees. Use private local copies only.
-    size, sha = receipt
-    files = collect(stem, root, root / "receipt.json", size, sha)
-    images = []
-    for tag in ("grid", "regions", "movement"):
-        size, sha = views[tag]
-        images.append(fetch(root, root / (tag + ".png"), size, sha))
-    layout = review(stem, files, panes(*images, stem=stem))
+    required = {tag: views[tag] for tag in ("grid", "regions", "movement")}
+    files, images = read(stem, root, receipt, required)
+    layout = review(stem, files, panes(*images.values(), stem=stem))
     return {name: hashlib.sha256(data).hexdigest() for name, data in layout.items()}
-
-
-# W18 seal.py:54-73, two independently read class names from ss/ss2.
-LABELS = {
-    "movement": "843bec013e73620c565b59216c47f663a4a56ce8ebb443a141589f4425ec1402",
-    "vehicle": "05e2a7c5209a10a130f64b1a0f8d6ad8e253d63bcf0cde3288ff13095ea622ce",
-}
-
-
-def sparse_bourlon(raw, regions, moves):
-    """One specific sparse layout; do not apply these checks to a wood variant."""
-    for tag, digest in LABELS.items():
-        with Image.open(BytesIO(raw[tag])) as im:
-            require(im.format == "PNG" and im.size == (1600, 1600) and im.mode == "RGB", "wrong view " + tag)
-            label = im.crop((100, 794, 206, 817)).tobytes()
-            require(hashlib.sha256(label).hexdigest() == digest, "wrong movement label " + tag)
-            require(np.array_equal(moves, np.asarray(im.crop(MOVE))), "class mismatch " + tag)
-    sparse_ground(regions, moves)
 
 
 def sparse_ground(regions, moves):
@@ -190,7 +168,8 @@ def surveyed(stem, files, raw):
     views = panes(raw["grid"], raw["regions"], raw["movement"], stem=stem)
     if stem == BOURLON:
         require("vehicle" in raw, "need second movement class")
-        sparse_bourlon(raw, *views[1:])
+        classes(SPARSE, raw, views[2])
+        sparse_ground(*views[1:])
     samples = []
     objects = []
     layout = review(stem, files, views, objects=objects, samples=samples)
@@ -200,16 +179,63 @@ def surveyed(stem, files, raw):
 def verified(stem, root, receipt, views):
     """For reviewed final reopens only. Return the bytes actually surveyed."""
 
-    expected = {"grid", "regions", "movement", "height"}
-    if stem == WAIST:
-        expected.update(("ground", "vehicle"))
-    if stem == BOURLON:
-        expected.add("vehicle")
-    require(set(views) == expected, "incomplete field evidence")
-    files = collect(stem, root, root / "receipt.json", *receipt)
-    raw = {k: fetch(root, root / (k + ".png"), *v) for k, v in views.items()}
-    layout, objects, samples = surveyed(stem, files, raw)
+    spec = {WAIST: SEALED, BOURLON: SPARSE}[stem]
+    require(views.keys() == spec["selected"].views.keys() | {"height"}, "incomplete field evidence")
+    files, raw = read(stem, root, receipt, views)
+    result = surveyed(stem, files, raw)
+    layout, objects, samples = result
     heights = relief.check(stem, raw["height"], objects, samples)
-    if stem == WAIST:
-        require(waist_evidence.compare(files, raw, panes=panes, surveyed=surveyed) == heights, "W19 relief mismatch")
+    if "before" in spec:
+        require(compare(spec, files, raw, result) == heights, "W19 relief mismatch")
     return files, layout, heights
+
+
+def compare(spec, files, raw, result):
+    before = spec["before"]
+    stem = before.stem
+    old, prior = read(stem, ROOT / "work" / before.directory, before.receipt, before.views)
+    require(
+        old.keys() == files.keys()
+        and {k for k in old if old[k] != files[k]} == {mapio.asset(name) for name in mapio.COMPANIONS},
+        "expected only SHARED companions to change",
+    )
+
+    def view(data):
+        return panes(data["grid"], data["regions"], data["movement"], stem=stem)
+
+    _, r, m = view(prior)
+    _, region, moves = view(raw)
+    require(np.array_equal(r, region) and prior["height"] == raw["height"], "terrain or region drift")
+    screen.extension(m, moves)
+    classes(spec, prior, m, "before")
+    classes(spec, raw, moves, residual=screen.fit_residual)
+    baseline = surveyed(stem, old, prior)
+    require(baseline == result, "deployment drift")
+    return relief.check(stem, prior["height"], *baseline[1:])
+
+
+def bank(work, tag):
+    """Bank a W20 height reopen only against the original Bourlon design."""
+    mapio.bank(work, tag, relief.transfer, terrain.check("saddles")[0])
+
+
+def clearances(mask):
+    """Reject W18 village, lane, pad and road encroachment on a measured mask."""
+    wood = screen.mask_raster(mask, terrain.SIZE)
+    points = terrain.clearances("saddles", wood, preserve_village=True)
+    mapio.require(points.keys() == terrain.check("saddles")[0].keys(), "roster")
+    return wood
+
+
+if __name__ == "__main__":
+    import argparse
+
+    parser = argparse.ArgumentParser(allow_abbrev=False)
+    parser.add_argument("policy", choices=mapio.MODEL["handoffs"])
+    record = {"sealed": SEALED, "sparse": SPARSE}[parser.parse_args().policy]["selected"]
+    base = ROOT / "work" / record.directory
+    if "height" in record.views:
+        print(verified(record.stem, base, record.receipt, record.views)[2])
+    else:
+        result = surveyed(record.stem, *read(record.stem, base, record.receipt, record.views))
+        print("Bourlon sparse: scripts, objects, samples", *map(len, result))

@@ -8,8 +8,8 @@
 - `mapio.sparse(work, create=True)` prepares the private checkpoint and overlay once;
   `mapio.sparse(work)` verifies them and returns the sorted file digest listing.
 - After an authorized run via the [shared launcher](../../README.md), use
-  `from tools.maps.fields import bourlon_sparse`; `bourlon_sparse.bank(work, tag)` checks and
-  preserves that run against `terrain.check('saddles')`, not the older baseline.
+  `from tools.maps.fields import survey`; `survey.bank(work, tag)` checks and
+  preserves that run against `terrain.check('saddles')`, not the older baseline. `python3 -B -m tools.maps.fields.survey sparse` checks the four views, not heights.
 - `bourlon/noop` saves a disposable copy; `patch` and `swatch` are separate controls.
   `control` reads the sparse Brush background. Run only via the shared launcher, with
   no version argument; see [evidence and limits](../../../docs/tests/bourlon-layer.md).
@@ -29,7 +29,7 @@
 - Only a clean return with unchanged sparse hashes earns `complete`. Banking also checks
   the steps, driver trace, temperature samples, window titles, images and height transfer.
 - Keep SHARED rows `ABCXYZSN` including unused entries. Reject role, attachment or height
-  drift in the 30 saved objects. See [field binding](../../../tools/maps/fields/bourlon_sparse.py),
+  drift in the 30 saved objects. See [reopen recipe](reopens.json), [survey](../../../tools/maps/fields/survey.py),
   [transfer](../../../tools/maps/fields/relief.py) and [isolation tests](../../../tools/maps/tests/test_isolate.py).
 
 ## Side effects
@@ -37,5 +37,4 @@
   `work/runs/TAG` evidence. Banking creates `work/height/{out.png,proof.json}` read-only;
   it does not replace previous evidence or authorize staging, play or a balance claim.
 - [Earlier surveys](../../../docs/tests/bourlon-finish.md) are evidence, not launch instructions.
-
 - [Map-format controls](format.md) use disposable copies only.

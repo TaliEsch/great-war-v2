@@ -1,13 +1,17 @@
+import hashlib
+import json
 import unittest
+from pathlib import Path
 from unittest.mock import patch
 
 import numpy as np
 
+from tools.maps.screen import scale
 from tools.twwf.tests import registered
 
 from . import deploy
 from . import survey as s
-from .waist_extension import scale
+from .test_relief import png
 
 EDGE_X = 11400
 EDGE_Y = 14500
@@ -118,6 +122,35 @@ class SavedPlacement(unittest.TestCase):
             self.regions[60, 150] = c
             with self.assertRaisesRegex(ValueError, "unused sector"):
                 self.run_check()
+
+    def test_reopen_policy(self):
+        data = json.loads((s.ROOT / "maps/bourlon/editor/reopens.json").read_text())
+        row = data["selected"]
+        for key, value in (("directory", "../outside"), ("views", {}), ("receipt", [True, "0" * 64])):
+            with (
+                patch.dict(row, {key: value}),
+                patch.object(Path, "read_text", return_value=json.dumps(data)),
+                self.assertRaises(ValueError),
+            ):
+                s.recipe("sparse")
+        with (
+            patch.object(Path, "read_text", return_value=json.dumps(dict(data, before=row))),
+            self.assertRaises(ValueError),
+        ):
+            s.recipe("sparse")
+
+    def test_class_identity(self):
+        image = np.zeros_like(self.grid)
+        label = hashlib.sha256(image[794:817, 100:206].tobytes()).hexdigest()
+        spec = {"labels": {"vehicle": label}}
+        raw = {"vehicle": png(image)}
+        moves = s.crop(image, s.MOVE)
+        s.classes(spec, raw, moves)
+        with self.assertRaisesRegex(ValueError, "class mismatch"):
+            s.classes(spec, raw, moves + 1)
+        image[794, 100] = 1
+        with self.assertRaisesRegex(ValueError, "label"):
+            s.classes(spec, {"vehicle": png(image)}, moves)
 
     def test_bourlon_second_view_required(self):
         with self.assertRaisesRegex(ValueError, "evidence"):

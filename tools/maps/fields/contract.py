@@ -1,8 +1,8 @@
 """Read back an isolated skirmish. Never use a design to stand in for an SOB."""
 
+from tools.maps.mapio import ROOT, inspect, require, targets
 from tools.maps.selector import selector
 
-from .intake import ROOT, inspect, require, targets
 from .tile import briefing, positions, tile
 
 

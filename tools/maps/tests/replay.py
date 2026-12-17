@@ -4,13 +4,21 @@ import json
 import subprocess
 import sys
 from contextlib import redirect_stdout
+from importlib import import_module
+from io import BytesIO
 from pathlib import Path
 from unittest.mock import patch
 
+from PIL import Image
+
+from tools.maps import mapio, selector
 from tools.maps.bourlon2 import build
+from tools.maps.fields import deploy, kit, reserves, stage, tile, waist_cores
+from tools.maps.fields import survey as field
 from tools.maps.mapio import DROPS, private
 from tools.maps.studio import bundle, scenery, survey
 from tools.maps.topology import require
+from tools.twwf import package
 from tools.twwf.package import checksums, digest
 from tools.twwf.sim import write
 
@@ -59,10 +67,68 @@ def generate(out, legacy):
     build.build(out / KIT)
 
 
+def handoffs(legacy):
+    if legacy:
+        sparse = import_module("tools.maps.fields.bourlon_sparse")
+        source = import_module("tools.maps.fields.waist_evidence")
+
+        before = stage.Handoff(deploy.WAIST, source.BASE, True, source.ORIGINAL, source.BEFORE)
+        second = stage.Handoff(deploy.BOURLON, sparse.DIRECTORY, True, sparse.RECEIPT, sparse.VIEWS)
+    else:
+        source = field
+        before, second = field.SEALED["before"], field.SPARSE["selected"]
+    return source, (before, stage.REVIEWED["belleau-setup"], second)
+
+
+def reopen(out, legacy, work, checkout, revision):
+    source, records = handoffs(legacy)
+    reader = import_module("tools.maps.fields.intake" if legacy else "tools.maps.mapformat.evidence")
+    require(work.is_absolute() and work.resolve() == work and work.name == "work", "physical inputs")
+    with (
+        patch.object(package, "ROOT", checkout),
+        patch.object(stage, "WORK", work),
+        patch.object(source, "ROOT", work.parent),
+        patch.object(deploy, "reference", return_value=960),
+    ):
+        package.stage(out / "card", stage.assemble("belleau-setup", revision))
+        with (out / "drags.txt").open("x") as report, redirect_stdout(report):
+            waist_cores.screen()
+        for row in records:
+            stem, folder = row.stem, work / row.directory
+            require(folder.parent == work and row.directory.startswith(stem + "-"), "receipt name")
+            files = reader.collect(stem, folder, folder / "receipt.json", *row.receipt)
+            raw = {k: reader.fetch(folder, folder / (k + ".png"), *pin) for k, pin in row.views.items()}
+            layout, objects, samples = field.surveyed(stem, files, raw)
+            result = dict(objects=objects, samples=samples, plan=field.survey(stem, folder, row.receipt, row.views))
+            anchors = mapio.inspect(stem, files)["anchors"]
+            if stem == deploy.WAIST:
+                result["distances"] = waist_cores.target(
+                    files, field.panes(raw["grid"], raw["regions"], raw["movement"], stem=stem)
+                )
+                if row == records[1]:
+                    data, scripts, result["height"] = field.verified(stem, folder, row.receipt, row.views)
+                    require(data == files and scripts == layout, "deployment drift")
+            dest = out / row.directory
+            package.stage(dest, layout)
+            write(dest / "survey.json", result)
+            for sparse in (True, False):
+                guide = kit.guide(Path(kit.GUIDE).read_text(), stem, sparse)
+                (dest / f"{sparse}.md").write_text(guide)
+                image = tile.tile(stem, {k: v["xy"] for k, v in anchors.items()}, sparse=sparse)
+                (dest / f"{sparse}.jpg").write_bytes(image)
+            picture = files[f"Data/Art/Textures/SRGB/{stem}.tga"]
+            selector.minimap(stem, files[f"Data/Art/Maps/{stem}.ted"], picture, True)
+            with Image.open(BytesIO(picture)) as im:
+                reserves.draw(stem, im.convert("RGB"), anchors, row.receipt[1]).save(dest / "reserves.png")
+
+
 def verified(root, legacy):
     out = root / "work"
     private(out, exact=True)
     files = {p.relative_to(out): p.read_bytes() for p in sorted(out.rglob("*")) if p.is_file()}
+    require(files, "empty replay")
+    if legacy is None:
+        return files
     sums = files.pop(KIT / "SHA256SUMS")
     require(sums == checksums({p.name: data for p, data in files.items() if p.parent == KIT}), "kit checksums")
     key = KIT / "manifest.json"
@@ -93,21 +159,26 @@ def normalize(data, sources, changed):
     return data.replace(block, b'\n  "inputs": ' + json.dumps(common).encode() + b",\n", 1)
 
 
-def compare(before, after):
-    old, new = verified(before, True), verified(after, False)
+def compare(before, after, *, exact=False):
+    old, new = verified(before, None if exact else True), verified(after, None if exact else False)
     require(old.keys() == new.keys(), "artifact inventory")
     for name, data in old.items():
         require(data == new[name], str(name))
-        if name != KIT / "manifest.json":
+        if exact or name != KIT / "manifest.json":
             print(digest(data), name)
 
 
 if __name__ == "__main__":
     require(Path.cwd().is_relative_to(DROPS) and not Path(".git").exists(), "disposable archive only")
-    if sys.argv[1] == "compare":
-        compare(Path(sys.argv[2]).absolute(), Path(sys.argv[3]).absolute())
+    mode, *args = sys.argv[1:]
+    if mode in {"compare", "exact"}:
+        compare(*(Path(arg).absolute() for arg in args), exact=mode == "exact")
     else:
         out = Path.cwd() / "work"
-        require(sys.argv[1] in {"legacy", "current"}, "unknown replay mode")
+        require(mode in {"legacy", "current"}, "unknown replay mode")
         out.mkdir(mode=0o700)
-        generate(out, sys.argv[1] == "legacy")
+        if args:
+            inputs, repo, rev = args
+            reopen(out, mode == "legacy", Path(inputs), Path(repo), rev)
+        else:
+            generate(out, mode == "legacy")

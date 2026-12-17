@@ -2,6 +2,7 @@
 
 ## Interface
 - `python3 -B -m tools.maps.mapformat.render FIELD ABS_DIR [STYLE ...]` writes `design.design(FIELD)` height PNG and graph, or `paint.layers` TGAs for named styles. See [recipes](../../../workers/W83-report.md).
+- `evidence.recipe(policy)` loads `editor/reopens.json` via the handoff registry; `read` verifies all requested views and receipt members without following links. `classes` compares authenticated label crops before full-pane or paired measurements. Read-only; never approves staging.
 - Lead only: `python3 -EsB -m tools.maps.mapformat.prepare SOURCE` provisions fresh scratch. `python3 -B -m tools.maps.mapformat.reopen SAMPLE [--variant combined|shared] [--verify TAG]` stages or verifies the [isolated overlay](../../../maps/sample/README.md) offline.
 - [Trials and tests](../../../workers/W72-report.md): under a heavy claim use `python3 -B -m tools.maps.mapformat` with:
 - `inventory [--layout] [PATH ...]` emits identities and layout probes (JSON lines). Defaults: `work/game/{SampleMods,TerrainEditorData/ModSampleFiles}`. `trace [PATH ...]` probes CRC32 and up to eight chunk boundaries. Probes bound the first stored part (32 MiB inflation limit); these are not integrity validators.
@@ -30,8 +31,7 @@
   Read-only `[x,y]` primary/secondary records have 9/5 bytes. `paint` changes primary lane 1, `reserve` lane 2.
   Bounds are zero-based, half-open. `lower_ulp` marks one secondary float32. `elevations` and `with_elevations(z)` use finite `<f4` `[y,x]` for replacement. No GPD regeneration.
 - `sob.Objects(path, bytes)` uses `tools.maps.editor.parse_sob`; `serialize()` rebuilds vectors and Raw text
-  preserving unknown spans and formatting. Read-only uint64 `cells[row,column]` uses `slots` for bit indices.
-  `regions(cells)` only clears declared bits. No build permission inferred. [Thionville](../thionville/territory.py).
+  preserving unknown spans and formatting. Read-only uint64 `cells[row,column]` uses `slots` for bit indices. `regions(cells)` only clears declared bits. No build permission inferred. [Thionville](../thionville/territory.py).
 
 ## Side effects
 - `render` accepts any existing private physical 0700 directory. Creates new 0600 files only; discard partial output on failure.

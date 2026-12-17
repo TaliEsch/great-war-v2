@@ -26,8 +26,8 @@ umask 077
 export OPENBLAS_NUM_THREADS=1
 t=$(mktemp -d /tmp/opencode/relief.XXXXXX)
 mkdir "$t"/{old,new}
-git archive e1d5565 tools maps | tar -xC "$t/old"
-git archive HEAD tools maps | tar -xC "$t/new"
+git archive 30f6771 tools maps | tar -xC "$t/old"
+git archive 2396c15 tools maps | tar -xC "$t/new"
 cp "$t/"{new,old}/tools/maps/tests/replay.py
 (cd "$t/old" && python3 -EB -m tools.maps.tests.replay legacy)
 (cd "$t/new" && python3 -EB -m tools.maps.tests.replay current && python3 -EB -m tools.maps.tests.replay compare "$t/old" "$t/new")
@@ -35,8 +35,31 @@ cp "$t/"{new,old}/tools/maps/tests/replay.py
 
 Same interpreter, public design inputs, seeded images and synthetic SOB records on both sides. No game, editor, installation or private evidence. Compare every file, including both W2 reports, nine survey variants, both paints/previews and the downstream Saddles kit. Both partial graphs must remain incomplete. Only source attestations differ: `manifest.json` replaces `cambrai/bourlon.py` with `maps/cambrai/relief.json`, `mapformat/{design,cpd}.py` and `mapio.py`, and rehashes `bourlon2/{terrain,build}.py`. Recompute each exact ordered input block and the entire `SHA256SUMS` independently; compare all remaining bytes, including unchanged source pins. The historical portal source label is part of the frozen graph.
 
-Replay against e1d5565: 24 byte-identical files (SHA-256 of `compare` stdout after its two attestation lines: `3ca56b8e1e1874ade01b6556d7dd29037482ce7f3788db058a97d06731a579d1`). In both scratch trees independently, refusal controls changed trailing bytes, source membership, hash, order, indent or map bytes and rebuilt checksums; also tested checksum padding and an extra file. All 16 rejected.
+Replay against 30f6771: 25 byte-identical files (SHA-256 of `compare` stdout after its two attestation lines: `baeb234765a177792044347b2052eea2201a71b9b0dad3fd3f885993bdcb6769`). In both scratch trees independently, refusal controls changed trailing bytes, source membership, hash, order, indent or map bytes and rebuilt checksums; also tested checksum padding and an extra file. All 16 rejected.
 
-All tracked `tools/maps/` lines (`git grep -I -c '^' REV -- tools/maps`, sum all and `.py`): Python 23,545 → 23,528 (−17); all text 25,196 → 25,181 (−15). Still +157 Python vs f5d81dc. Includes new replay and tests.
+All tracked `tools/maps/` lines (`git grep -I -c '^' REV -- tools/maps`, sum all and `.py`): Python 23,831 → 23,826 (−5); all text 25,482 → 25,479 (−3). Still +455 Python vs f5d81dc. Includes new replay and tests.
 
-Next after squash: shared survey and receipt checks. Remaining seven families and native reopens are not proved by this slice.
+## Paired and single field surveys
+
+The editor evidence now lives with its field. `mapformat.evidence` verifies receipt members, RGB views and movement labels. A setup-only handoff is not evidence of woodland behaviour. No activation or launches.
+
+Approved physical `work` only: two Belleau and one Bourlon offline handoffs named in `maps/{belleau,bourlon}/editor/reopens.json`. Run the following under one heavy claim from this change’s checkout. Use the same interpreter, fonts and fixed public payload revision on both sides. The archived reader needs the original physical receipt roots because the authenticated receipts include absolute source names. No writes there. Supply 960 as in `test_deploy`, not stock files.
+
+```bash
+set -euo pipefail
+umask 077
+export OPENBLAS_NUM_THREADS=1
+base=2396c15
+t=$(mktemp -d /tmp/opencode/reopens.XXXXXX)
+mkdir "$t"/{old,new}
+git archive "$base" tools maps mod docs/WOOD-TRIAL.md | tar -xC "$t/old"
+git archive HEAD tools maps mod docs/WOOD-TRIAL.md | tar -xC "$t/new"
+cp "$t/"{new,old}/tools/maps/tests/replay.py
+args=("$(realpath -e work)" "$PWD" "$(git rev-parse "$base")")
+(cd "$t/old" && python3 -EB -m tools.maps.tests.replay legacy "${args[@]}")
+(cd "$t/new" && python3 -EB -m tools.maps.tests.replay current "${args[@]}" && python3 -EB -m tools.maps.tests.replay exact "$t/old" "$t/new" | sha256sum)
+```
+
+Replay against 2396c15: 52 byte-identical files (SHA-256 of `exact` stdout `644a09238458e810e3023e49b5151fd90d1b8505565e8b362401f991f92364bb`), including all 18 staged members, three deployment and survey sets, target distances, brush drags, both guides and card diagrams, and reserve sheets. No provenance exceptions. No new editor or gameplay claim.
+
+Tracked `tools/maps/`: Python 23,826 → 23,824 (−2); all text 25,479 → 25,477 (−2). This includes the second replay and synthetic refusal tests. Still +453 Python vs f5d81dc. Next: deployment runs and W9 pins; other inventory groups and the Thionville native comparison remain open.
