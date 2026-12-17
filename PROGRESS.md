@@ -53,6 +53,7 @@
 
 - No active workers or game. One verified purchase, no additional mechanic, clocks unchanged. [E7](docs/tests/E7.md) confirmed cleanup. Claude cleared one retained-activation probe and normal photosensitivity acknowledgement. P19/E9 first for the new lead. No control release or new package.
 - `tools/check` #94 `d660c3a`: `afbda94` vs `6a4b18f` (`work/return-gate.5U9rcahc`). Unchanged 13 folders, 257 files, 166 Python, 25,930 lines, 58 Lua, 224 shared, 155 legacy, 25 maps, 4 smoke. Both full duplicate reports zero.
+- Handoff #95 `5fde2b7`: `0046e07` vs `c93bdb8` (`work/return-gate.0sU26C7B`), same counts and zero duplicates in both full reports. Owner queued the [enemy HQ test](OWNER-DECISIONS.md#17-dec--enemy-hq-test-after-p19) after P19; no build or play credit.
 
 ## 17 Dec 08:45 UTC · restart without campaign entry
 
