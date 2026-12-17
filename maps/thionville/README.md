@@ -3,6 +3,9 @@
 ## Interface
 - `maps.thionville.plan.windows()` returns two fresh dictionaries: opening, then push back.
   Coordinates are world units, north +Y; `bounds` is `((xmin,ymin),(xmax,ymax))`.
+- `exits` holds the targets returned by `plan.survey(window)` in magnet order. Recompute
+  after editing anchors. `plan.span(point)` gives horizontal lattice tips; `plan.margin(box, point)`
+  gives signed edge clearance and `plan.gap(first, second)` separates point-set bounding boxes.
 - `anchors` maps original direct start or spawned child names to `(x,y)`, never parent names.
   Keep marker facing (45.011°); the 90° horizontal command is a separate footprint hypothesis.
   Retain child transforms except placement; put spawner parents at child + (75,75).
@@ -10,6 +13,9 @@
   Paint by cell centre. At x=0 the east claim wins; verify raster edges separately.
 - `witness` is a dig target, **not** a template: (2420,−1180), Allied Home → German 02.
   Try one paid north-facing horizontal Basic (~90°, tips x=1460,3380). Never turn it on capture.
+- `maps.thionville.layout.layout()` → four ASCII byte strings keyed by relative Lua path:
+  `TrenchTemplates/V2_THIONVILLE_{RIDGE|VALE}_TMP_{NORTH|SOUTH}_000.lua` (opening then push back).
+  AI purchase requests only, one Basic per claim. No player seed, map binding or installation.
 
 ## Invariants
 - Both visits are 24880 × 17600 in one 27320 × 33520 world. Translate all anchors and sectors
@@ -21,9 +27,13 @@
   Check both rear lips, side access and surviving works against actual movement and placement.
 - [Tests](../../tools/twwf/tests/test_windows.py) compare Belleau survey buffers, alternate pads
   and two approaches per claim. Planar clearance and length are not pathfinding or balance.
+- New works avoid the reserve band. Check spans against **both** visits’ exits, approaches,
+  claims, witness and all proposed works. On return, shared works lie in the rear band;
+  allow ≥1200 from the horizontal HQ span instead of ≥2700 from the centre for fresh builds.
+  [Margins and stock grants](../../workers/W69-report.md) need native follow-up.
 
 ## Side effects
 - Reads the shared map registry on import. No desktop, editor, native assets or state changes.
-  Run `python3 -B -m unittest tools.twwf.tests.test_windows` under a heavy claim.
+  Run `python3 -B -m unittest tools.twwf.tests.test_windows tools.twwf.tests.test_layout` under a heavy claim.
 - [Pilot criteria](../../docs/designs/deep-front.md): a scheduled move proves neither a native
   push nor persistence. Inspect actual work, condition, facing and ownership before construction.
