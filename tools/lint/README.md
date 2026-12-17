@@ -1,5 +1,4 @@
 # Repository quality tools
-
 ## Interface
 - `tools/check` owns the gate; CI uses it for every PR. Run from the repository root.
 - `install-lua DIR` and `install-clones DIR` provision pinned Linux executables under the same
