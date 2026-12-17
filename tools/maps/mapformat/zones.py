@@ -43,7 +43,8 @@ def _ring(plane, objects):
     return dict(footprint=bounds, regions=overlaps)
 
 
-def _pair(sob, cpd):
+def pair(sob, cpd):
+    """Read co-sized southwest SOB and CPD rasters and return the CPD identity."""
     source = cpd.read_bytes()
     plane = Passability(source)
     objects = Objects(sob, sob.read_bytes())
@@ -61,7 +62,7 @@ def cell(shape, point):
 
 def zones(sob, cpd):
     """Compare X-major primary records and SOB region bits at child locations."""
-    objects, plane, source = _pair(sob, cpd)
+    objects, plane, source = pair(sob, cpd)
     w, h = plane.movement.shape
     points = []
     for obj in objects.doc["objects"]:
@@ -112,7 +113,7 @@ def _axes(a):
 
 def registration(sob, cpd, ted):
     """Check CPD against TED elevations and the SOB capturable mask on the same grid."""
-    objects, plane, source = _pair(sob, cpd)
+    objects, plane, source = pair(sob, cpd)
     raw = ted.read_bytes()
     terrain = Terrain(raw)
     require(terrain.shape == objects.cells.shape, "registration shape mismatch")

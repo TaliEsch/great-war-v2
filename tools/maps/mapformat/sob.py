@@ -127,12 +127,24 @@ class Objects:
         mask = 1 << self.slots[name]
         original = int(self.cells[y, x])
         require(original & mask, "region not present")
-        word = (original ^ mask).to_bytes(WORD.itemsize, "little").hex()
+        cells = self.cells.copy()
+        cells[y, x] = original ^ mask
+        return self.regions(cells)
+
+    def regions(self, cells):
+        """Serialize bit removals only, without changing any undeclared field."""
+        require(
+            isinstance(cells, np.ndarray) and cells.dtype == WORD and cells.shape == self.cells.shape, "bad region grid"
+        )
+        edits = self.cells ^ cells
+        mask = np.uint64(sum(1 << bit for bit in self.slots.values()))
+        require(not (edits & ~mask).any() and not (edits & cells).any(), "only declared bit removals")
+        raw = cells.tobytes().hex()
         if self.raw.text.isupper():
-            word = word.upper()
-        start = self.spans[self.raw][0] + (y * width + x) * len(word)
+            raw = raw.upper()
+        start, end = self.spans[self.raw]
         data = self.serialize()
-        result = data[:start] + word.encode() + data[start + len(word) :]
+        result = data[:start] + raw.encode() + data[end:]
         updated = Objects(self.path, result)
-        require(updated.serialize() == result and int(updated.cells[y, x]) == original ^ mask, "region readback")
+        require(updated.serialize() == result and np.array_equal(updated.cells, cells), "region readback")
         return result

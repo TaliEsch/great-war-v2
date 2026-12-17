@@ -10,6 +10,8 @@ Public source: keep private materials out of commits and PRs. All work including
 
 ## P workers only
 
+Name any private screenshot shorthand `shot` or `capture`, never `snap` (a system package command). The supported helper remains `../game-shot`.
+
 - No launch until you and the independent evaluator agree on a short pass contract. Verify exact ZIP, revision/digests, owner pause, approved duration and game build. One `../real-game-run --mod <ZIP> [minutes]` foreground inside the heavy claim; no retry. Steam offline. Leave runner cleanup intact. No other game, editor, settings, save folder, Steam or profile access.
 - Private `../play-evidence/<run>/`: `runner.log`, UTC actions/phase log, focused TEST state text and named frames. One temporary preview at a time in a private ignored physical directory, remove after viewing. `../game-shot <file.png>` gives 1280×720 click coordinates. Record original frames at evidence checkpoints and unexpected screens. Keep frames private.
 - [Dedicated desktop](../OWNER-DECISIONS.md#17-dec--dedicated-desktop) supersedes older desktop instructions in briefs: clicks, typing, focus recovery and macros allowed. No per-click shot required. Use `../game-click X Y [left|right]`, `../game-key esc|enter|space` for the game; these still refuse lost focus. `../game-focus` can restore it. A wrong screen means reorient, not an extra attempt. Never interact with Steam, account settings, credentials, `.env` or keys. Measurement and role boundaries still apply.
