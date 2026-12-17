@@ -1,5 +1,6 @@
 # Shared V2 tools · offline and private editor
 ## Interface
+- [Map formats](mapformat/README.md): `python3 -B -m tools.twwf.mapformat inventory` lists private layers; `sob` checks byte identity.
 - Import `tools.twwf` modules from the checkout root. Example: `mapio.recipe('bourlon/height')` returns a validated Job, not a launch. `mapio.py` reads `maps/editor.json`, pins steps and handoffs, prepares overlays and checks reopened evidence. `mapio.directory(path)` yields a directory fd without following links.
 - `isolate.main(tag, name, version=None)` is internal to `tools/editor/launch`; the wrapper owns the editor slot. `held(pid)` checks both slots independently for an exclusive flock. `drive.validate(text, mode)` checks editor commands. Only the isolated driver executes them.
 - `thermal.sensor()` locates CPU Tctl. `read(path)` raises on refusal; `allowed(mC)` checks a sample in millidegrees.

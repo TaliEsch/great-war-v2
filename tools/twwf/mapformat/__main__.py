@@ -38,9 +38,16 @@ def difference(before, after):
     )
 
 
-def emit(name, data):
+def emit(name, data, output=None):
     require(name and name == Path(name).name and name not in (".", ".."), "expected basename")
-    folder = Path(tempfile.mkdtemp(dir=mapio.DROPS, prefix="mapformat-"))
+    if output is None:
+        folder = Path(tempfile.mkdtemp(dir=mapio.DROPS, prefix="mapformat-"))
+    else:
+        folder, name = output.parent, output.name
+        require(
+            folder.is_relative_to(mapio.DROPS) and folder != mapio.DROPS and name not in ("", ".."),
+            "private scratch only",
+        )
     mapio.private(folder, exact=True)
     with (
         mapio.directory(folder) as fd,
@@ -77,7 +84,7 @@ def run(args):
             changed = layer.move(args.key, args.axis, args.value)
         else:
             changed = layer.clear(args.name, args.column, args.row)
-        yield dict(**difference(data, changed), output=emit(args.source.name, changed))
+        yield dict(**difference(data, changed), output=emit(args.source.name, changed, args.output))
     else:
         for path in files(args.paths):
             if args.verb == "inventory":
@@ -106,6 +113,8 @@ def main():
     clear.add_argument("name")
     clear.add_argument("column", type=int)
     clear.add_argument("row", type=int)
+    for action in (move, clear):
+        action.add_argument("--output", type=Path)
     for result in run(parser.parse_args()):
         print(json.dumps(result))
 

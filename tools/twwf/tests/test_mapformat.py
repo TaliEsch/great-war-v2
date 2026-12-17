@@ -1,11 +1,13 @@
 """Native layer round trips without private content or an editor."""
 
 import os
+import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 from tools.twwf.mapformat import identity
-from tools.twwf.mapformat.__main__ import difference
+from tools.twwf.mapformat.__main__ import difference, emit
 from tools.twwf.mapformat.sob import Objects
 from tools.twwf.tests import registered
 
@@ -65,6 +67,22 @@ class ServerObjects(unittest.TestCase):
         ]:
             with self.assertRaises(ValueError):
                 Objects(SOB, data)
+
+    def test_independent_output(self):
+        with tempfile.TemporaryDirectory() as tmp, patch("tools.twwf.mapio.DROPS", Path(tmp)):
+            base = Path(tmp) / "private"
+            base.mkdir(mode=0o700)
+            path = base / SOB
+            self.assertEqual(emit(SOB.name, b"data", path), str(path))
+            with self.assertRaises(FileExistsError):
+                emit(SOB.name, b"other", path)
+            self.assertEqual(path.read_bytes(), b"data")
+            alias = Path(tmp) / "link"
+            alias.symlink_to(base)
+            for target in (alias / "new", base / ".." / "escape", Path(tmp) / "outside"):
+                with self.assertRaises(ValueError):
+                    emit(SOB.name, b"data", target)
+            self.assertEqual(Path(emit(SOB.name, b"other")).read_bytes(), b"other")
 
     def test_private_sob(self):
         if "TWWF_SKIRMISH_SAMPLE" not in os.environ:
