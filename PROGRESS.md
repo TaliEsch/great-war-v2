@@ -4,7 +4,7 @@
 
 **Verified milestones (separate, no growth credit):** [E10](docs/tests/E10.md) ×40 A→B with [E11](docs/tests/E11.md) ×11 A→A matched control; [E17](docs/tests/E17.md) German surrender → attacking Great Victory → Thionville 4→3; [E24](docs/tests/E24.md) loaded VALE bounds and saw two German companies in the May Advanced trench (narrow scan only); [E23](docs/tests/E23.md) Four Layers loaded and one company moved (no per-file effect inferred); [E25](docs/tests/E25.md) a paid trench returned empty on VALE after a hold and accepted a fresh garrison; [E27](docs/tests/E27.md) matched June after a push to the hold, ruling out this selector.
 
-**Next expected mechanic: regional depot delay, P38, target 18 Dec morning UTC.** [W84](workers/W84.md) asks for two turns on Depot I. [P38](workers/P38.md) and [E28](workers/E28.md): one Amiens purchase and two turn changes. At risk: P7 saw immediate delivery. Only a usable change in timing, not a label or a debit, can qualify. No clock reset.
+**Next expected mechanic: regional depot delay, 18 Dec morning UTC, at risk.** [P39/E29](workers/P39-contract.md) first test whether a paid site can precede a working depot. Only an enforced wait and actual delivery could qualify; this run alone cannot. No clock reset.
 
 - [E10](docs/tests/E10.md): selected B after **losing**; a global test multiplier isn't movement earned in battle.
 - [E11](docs/tests/E11.md): held A after the matched loss; the control isolates selection, not possession or persistence.
@@ -12,11 +12,12 @@
 
 ## Active slots
 
-1. **Depot delay · route 1A.** [Owner priority](OWNER-DECISIONS.md#17-dec--mechanics-and-lua-studies), original `40a6500` clock. Keep the order size, national pool and shared buyer rules separate from local pipeline capacity.
+1. **Depot delay · route 1B.** [Owner priority](OWNER-DECISIONS.md#17-dec--mechanics-and-lua-studies), original `40a6500` clock. Keep the order size, national pool and shared buyer rules separate from local pipeline capacity.
 2. **Better AI · paused (owner, until Gemini study)**. [Wait for owner direction](OWNER-DECISIONS.md#17-dec--ai-pause). No replacement slot, AI runs, research, designs or access to the independent study.
 
 ## Latest results · 17 Dec UTC
 
+- 22:26 · **Cut depot 1A.** [P38/E28](docs/tests/E28.md): despite “2 turns” before the order, Amiens already showed 400 pipeline in May after one 400 Gold debit. E03 was Light Rain. Thermal stop during End Turn, peak 95.125°C, removed and restored 22:26:17. June and July unobserved. No retry. [W85](workers/W85.md) tests a different site in May only.
 - 21:42 · **Cut Deep Front’s date method** (started `1923be2`, 16 Dec 08:12; original limit 18 Dec 08:12). [P37b/E27](docs/tests/E27.md) saw `_1916` again after a settled 4→3, the same as [E11](docs/tests/E11.md) at four. [Equal date inputs](docs/tests/selector.md#what-a-repeat-after-a-push-would-rule-out) cannot implement a push. No shifted return or reversed depth measured. Keep the pilot goal; no DLL now. Client exited 21:36:53, peak 91.25°C, closed, removed and restored 21:37:57.
 - 21:05 · P37 reached June but stopped before order confirmation: passive frames landed outside the agreed 15 seconds. No June field measurement. Client exited normally at 21:06:33. Tctl hit 95°C **after** exit. Guard stopped (75), removed and restored 21:07:50. Claude extended the external boost guard through drain. P37b released 21:16: capture the passive sequence before opening the viewer, not more clicks. Compare only with the [published hold](docs/tests/E11.md).
 - 20:15 · [P36/E26](docs/tests/E26.md) confirmed the settled 4→3 but ran out of time before the return. P36b closed before Loaded verification, overlapping a network outage. Both removed and restored. Guard refused later playback. No June observation. [P37](workers/P37.md) uses a fresh tester on the unchanged offer.
@@ -38,7 +39,7 @@
 
 ## Daily and scope
 
-**0.10 `v2-day3.1`** · `6cd774048a44`: private daily sealed and staged 22:06 UTC with `python3 -B -m tools.daily --install`. The Depot I name and timing request changed from P7; both skirmish scripts match Day 3. No TEST. [Archive pin](HANDOFF.md#operational-pins). Not for the trial.
+**0.10 `v2-day3.1`** · `6cd774048a44`: private daily sealed and staged 22:06 UTC with `python3 -B -m tools.daily --install`. The Depot I name and timing request changed from P7; both skirmish scripts match Day 3. Loaded alone after one restart in P38. Retired. No TEST. [Archive pin](HANDOFF.md#operational-pins). Not for the trial.
 
 **Earlier 0.9 `v2-day3`** · `21097e9d14b0`: [staged offline](docs/archive/PROGRESS-archive.md#17-dec-0455-utc--day-3-offline-rehearsal-only), played once in [P16](docs/tests/E6.md), Belleau only. Initially disabled; enabled alone, restarted and Loaded. Normal exit, removal and restoration confirmed. The sealed ZIP's instructions predate this clarification; they do not authorize play.
 
@@ -49,7 +50,7 @@
 | Deep Front: sliding battlefield, trenches and ground | MUST | Two offset windows built; VALE returned after a hold, no shifted return | No | No |
 | Campaign battle variety: raids, holds, breakthroughs, sieges | MUST | [Offline hold](docs/tests/orders.md) on master; [Stage 8: parked](docs/egm/goldfish/orders/draft8_zoom_out.report.md), no campaign binding | No | No |
 | Home-front choices and delayed consequences | MUST | Partial: [1916 ballot → relief](docs/designs/crises.md), offline rule only; no delivery | No | No |
-| Multi-turn offensive preparation | MUST | Partial: [Verdun commitment](docs/designs/preparation.md) offline; 0.7 cut after P7, two-turn request on the same tier | No | Depot only, 0.10 |
+| Multi-turn offensive preparation | MUST | Partial: [Verdun commitment](docs/designs/preparation.md) offline; one- and two-turn requests cut after P7 and P38 | No | Depot only, 0.10 |
 | Seasons and mud | SHOULD | No V2 change | No | No |
 | [Better AI and fair difficulty](docs/research/ai-opponent.md) | SHOULD · paused | Stock observations only; no matched arms or V2 change | No | No |
 | Rail logistics | SHOULD | No rail rules | No | No |

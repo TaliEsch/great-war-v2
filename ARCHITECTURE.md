@@ -31,7 +31,7 @@ Existing private observer: `MapScripts/V2_Campaign.lua` → `V2/Core.lua` → `V
 
 ## Feature boundaries
 
-The [plan](PLAN.md) sets admission. The following describes **where work belongs**, not what the daily already does. Depot 1A is active. Deep Front’s date method is cut. The Better AI slot is reserved but paused. No new runtime or per-feature toolchain.
+The [plan](PLAN.md) sets admission. The following describes **where work belongs**, not what the daily already does. Depot 1B is active. Deep Front’s date method is cut. The Better AI slot is reserved but paused. No new runtime or per-feature toolchain.
 
 ### Deep Front
 
@@ -55,7 +55,9 @@ The retired [receipt experiment](docs/OBSERVER.md) only observed strategic repor
 
 ### Supply and research
 
-**[Depot 1A](workers/W84.md) · 0.10 private daily.** `tools.daily` checks both original skirmishes with the 0.6 selector. `package.depot_daily` adds the object request to the pair; `verify_depot` checks the extracted delta, removes it in memory and compares both fields to their sealed originals. The age experiment is absent. One registered object patch on the derived Supply Depot I and a distinct local name. Compare `TurnsToBuild=2` on I with P7’s earlier 1 rather than buying two tiers. The old tooltip was missed; require the [P38 hover quote and three dated panels](workers/P38-contract.md). The [1916 Sourced Materials discount](docs/tests/preparation.md#why-the-1916-price-can-be-400) can explain P7’s price without a V2 change. Neither a preview nor a pending badge proves the cap changed. The native game owns the charge, queue, completion and cap. No script or new store. No AI change, analysis or parity claim; no trial inclusion. A missing label is a load or display question, not proof that the engine ignores duration.
+**[Depot 1B](workers/W85.md) · next daily.** Keep the two original skirmishes, 0.6 pair check and extracted-delta verification in `tools.daily` and `tools.twwf.package`. Replace the duration patch with a distinct zero-capacity site inheriting stock I. Add to **both** faction structure lists as well as the storage unlock. `UpgradesTo` points to ordinary I. Test rather than assume that the slot accepts level zero. The [1916 discount](docs/tests/preparation.md#why-the-1916-price-can-be-400) names existing tiers, not this new object. No free direct depot. No change to prebuilt I, timing, effects, scripts or AI. Only the initial offer and site are under test.
+
+**[Depot 1A](docs/tests/E28.md) · 0.10 retired.** `package.depot_daily` added the derived I name and two-turn request. The observed 400 Gold payment and immediate 400 pipeline match P7. A name proves neither the duration field nor usable tactical Supply. Both scripts in the 0.10 pair match Day 2 after StyLua formatting; all other field bytes and text rows unchanged. No TEST or global age changes.
 
 **Historical 0.8 path (`v2-day2.2` only):** `tools.daily` → `tools.twwf.package.supply_daily` → [registered XML](mod/Data/XML/README.md) → native purchase and settlement. `verify_supply` checks the selected change. The 0.8 order changes one amount, not conversion rates or AI policy. [P5 and P7](docs/tests/preparation.md) distinguish a paid global purchase from local depot capacity. The 0.7 delay was cut. Its missing tooltip is why the new test requires a named quote.
 
