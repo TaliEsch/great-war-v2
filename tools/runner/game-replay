@@ -1,0 +1,164 @@
+#!/usr/bin/python3 -I
+"""P-worker playback to a checkpoint, under an existing supervised game run only."""
+
+import fcntl
+import hashlib
+import io
+import os
+import re
+import subprocess
+import sys
+import time
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import NamedTuple
+
+from PIL import Image, ImageChops, ImageStat
+
+SIZE = (1280, 720)
+ARGC = 3
+HOST = Path(__file__).parent.resolve()
+EVIDENCE = HOST / "play-evidence"
+DIGESTS = {
+    "P17/R01h": "94ee1276b8d39c9d1eb44023a6110e5eff1f6662c50a2385771c4ad3af85caf7",
+    "P19/R01j": "9512d36bf1cb78d4af6143c3f626b152c02f53ca9cf8f8f1da153f8da5e314e1",
+    "P19/R01k": "8ccdb6b3315299773e6f18881a922056b3a6fd20c14414992b91a0f1e4503a96",
+    "P19/R01l": "e2e65c0c3562e75798635507bce452836ec5c16eb7267b913954c298f5aa6c3e",
+    "P19/R02b": "0c48ccb1a921e9c7225eb864ce57c0eee45cea33a13dcfc2c17a3106a705370a",
+    "P19/R02c": "42d5f4a8007eda1f6617866031ff8ebae7fbe739d4372937c90e6efd5e08e3d7",
+    "P19/R02d": "76b43f52914f59383c2dcef23d9713869e266e2e7df4e87fbb65b8afd92575b1",
+    "P19/R03b": "8379a2b4431f6a6f299d558c2322e915124de4cbb3100559d6b0fb0f8b676ace",
+    "P19/R03h": "a5021b2b3be23a893a65befde6e68e9cbc92071a7c887301048abb052e49dc27",
+    "P19/R03i": "c7027c8dd71dd2ef1200448cdb48c7a7f748489d9af3a06f4e66b9524ddd97cb",
+    "P19/R03j": "9a1cf33112f67d461d799a0442c2a416432a672e2c0acc40bf156ee10e559063",
+    "P19/R04a": "49357bc97e7a876dbd8d7ce16901dabf165a17d6211492e3b7af3dad43f29e53",
+    "P10/L04b": "da410b77c063e9e8dc949f6bcc85dc7106084195d431ca984b11e5805584cd2c",
+}
+
+# RGB mean absolute differences on the preview and disambiguating panels.
+MAP = (((320, 626, 480, 710), 10), ((310, 562, 910, 705), 10))
+DIFFICULTY = (((954, 159, 1140, 366), 30), ((935, 480, 1125, 560), 6))
+
+
+class Step(NamedTuple):
+    reference: str
+    action: tuple[str, ...]
+    frame: float
+    target: float
+    regions: tuple = ()
+
+
+ROUTES = {
+    "notice": (Step("P17/R01h", ("game-key", "space"), 1, 0, (((266, 108, 1014, 530), 1),)),),
+    "manager": (Step("P19/R01j", ("game-click", "97", "40"), 18, 8),),
+    "campaign": (
+        Step("P19/R01k", ("game-click", "280", "589"), 7, 8),
+        Step("P19/R01l", ("game-click", "125", "192"), 18, 8),
+        Step("P19/R02b", ("game-click", "380", "245"), 7, 8),
+        Step("P19/R02c", ("game-click", "1033", "515"), 7, 8, DIFFICULTY),
+        Step("P19/R02d", ("game-click", "1005", "668"), 7, 8, DIFFICULTY),
+    ),
+    "continue": (Step("P19/R03b", ("game-click", "1110", "683"), 6, 8),),
+    "briefing": (
+        Step("P19/R03h", ("game-click", "766", "405"), 7, 8),
+        # Cross-run research progress meters vary by ~24 even at the same grant.
+        Step("P19/R03i", ("game-click", "876", "451"), 15, 27),
+    ),
+    "front": (
+        Step("P19/R03j", ("game-click", "1098", "369"), 15, 16, MAP),
+        Step("P19/R04a", ("game-click", "964", "429"), 15, 16, MAP),
+        Step("P10/L04b", ("game-click", "1098", "369", "right"), 15, 16, MAP),
+    ),
+}
+
+
+def preview(raw):
+    with Image.open(io.BytesIO(raw), formats=["PNG"]) as image:
+        if image.size != SIZE:
+            raise ValueError
+        return image.convert("RGB")
+
+
+def recorded(name):
+    path = EVIDENCE / (name + ".png")
+    if path.resolve(strict=True) != path:
+        raise ValueError
+    raw = path.read_bytes()
+    if hashlib.sha256(raw).hexdigest() != DIGESTS[name]:
+        raise ValueError
+    return preview(raw)
+
+
+def matches(step, reference, current):
+    delta = ImageChops.difference(reference, current)
+    regions = [(None, step.frame), *step.regions]
+    if step.action[0] == "game-click":
+        x, y = map(int, step.action[1:3])
+        # Cover the central 100 x 32 label, independent of the surrounding panel.
+        regions.append(((x - 50, y - 16, x + 50, y + 16), step.target))
+    for box, limit in regions:
+        means = ImageStat.Stat(delta.crop(box) if box else delta).mean
+        if sum(means) > limit * len(means):
+            return False
+    return True
+
+
+def call(tool, *args):
+    # Allow one slow screenshot without tying up the rest of the run on a hung helper.
+    subprocess.run([HOST / tool, *args], check=True, timeout=35, stdin=subprocess.DEVNULL)
+
+
+def ready():
+    for name in (".game-run-active", ".game-session-snapshot.ok", "game.lock"):
+        path = HOST / name
+        if not path.is_file() or path.is_symlink():
+            raise ValueError
+    with (HOST / "game.lock").open("rb") as lock:
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            call("game-ready")
+            call("game-front-check")
+            return
+    raise ValueError
+
+
+def log(*fields):
+    print(datetime.now(UTC).isoformat(timespec="milliseconds"), *fields, flush=True)
+
+
+def replay(run, route):
+    steps = [(step, recorded(step.reference)) for step in ROUTES[route]]
+    directory = EVIDENCE / run
+    for i, (step, reference) in enumerate(steps, 1):
+        frame = directory / f"auto-{route}-{i}.png"
+        ready()
+        call("game-shot", frame)
+        if not matches(step, reference, preview(frame.read_bytes())):
+            log("wrong screen", frame.name, step.reference)
+            return 1
+        ready()
+        log(frame.name, step.reference, "sending", *step.action)
+        call(*step.action)
+        # Let panel fades finish; the next check, not the delay, confirms arrival.
+        time.sleep(1.5)
+    ready()
+    call("game-shot", directory / f"auto-{route}-end.png")
+    log("inspect result before continuing", route)
+    return 0
+
+
+def main(argv):
+    if len(argv) != ARGC or not re.fullmatch(r"P[1-9][0-9]*[a-z]?", argv[1]) or argv[2] not in ROUTES:
+        print("usage: game-replay P<number> " + "|".join(ROUTES), file=sys.stderr)
+        return 2
+    try:
+        return replay(argv[1], argv[2])
+    except (OSError, ValueError, RuntimeError, subprocess.SubprocessError):
+        log("STOP: guard, input or evidence error; last action may have landed; never repeat")
+        return 3
+
+
+if __name__ == "__main__":
+    os.umask(0o077)
+    sys.exit(main(sys.argv))

@@ -1,0 +1,141 @@
+"""Exercise the supervised route using only generated images and mocked helpers."""
+
+import fcntl
+import hashlib
+import runpy
+import subprocess
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import Mock, call, patch
+
+from PIL import Image
+
+from tools.twwf.tests import registered
+
+SCRIPT = Path(__file__).resolve().parents[2] / "runner/game-replay"
+
+
+class Replay(unittest.TestCase):
+    def setUp(self):
+        scratch = tempfile.TemporaryDirectory()
+        self.addCleanup(scratch.cleanup)
+        self.host = Path(scratch.name).resolve()
+        self.evidence = self.host / "play-evidence"
+        self.run_dir = self.evidence / "P99b"
+        self.run_dir.mkdir(parents=True)
+        self.replay = runpy.run_path(str(SCRIPT))["replay"]
+        self.env = self.replay.__globals__
+        self.image = Image.new("RGB", self.env["SIZE"], "gray")
+        self.call = self.env["call"]
+        self.commands = Mock(side_effect=self.fake)
+        self.env.update(HOST=self.host, EVIDENCE=self.evidence, call=self.commands, time=Mock(), log=Mock())
+        self.lock = self.enterContext((self.host / "game.lock").open("wb"))
+        fcntl.flock(self.lock, fcntl.LOCK_EX)
+        for name in (".game-run-active", ".game-session-snapshot.ok"):
+            (self.host / name).touch()
+        for ref in self.env["DIGESTS"]:
+            path = self.evidence / (ref + ".png")
+            path.parent.mkdir(exist_ok=True)
+            self.image.save(path)
+            self.env["DIGESTS"][ref] = hashlib.sha256(path.read_bytes()).hexdigest()
+
+    def fake(self, tool, *args):
+        if tool == "game-shot":
+            with args[0].open("xb") as stream:
+                self.image.save(stream, format="PNG")
+
+    def inputs(self):
+        return [entry for entry in self.commands.call_args_list if entry.args[0] in ("game-key", "game-click")]
+
+    def test_checkpoint(self):
+        self.assertEqual(self.replay("P99b", "front"), 0)
+        self.assertEqual(
+            self.inputs(),
+            [
+                call("game-click", "1098", "369"),
+                call("game-click", "964", "429"),
+                call("game-click", "1098", "369", "right"),
+            ],
+        )
+        self.assertTrue((self.run_dir / "auto-front-end.png").is_file())
+        with self.assertRaises(FileExistsError):
+            self.replay("P99b", "front")
+        self.assertEqual(len(self.inputs()), 3)
+
+    def test_stop_on_wrong_selection_or_missing_target(self):
+        for route, box in [
+            ("front", (320, 626, 480, 710)),
+            ("manager", (65, 30, 130, 50)),
+            ("notice", (266, 108, 1014, 530)),
+        ]:
+            self.image.paste("white", box)
+            self.assertEqual(self.replay("P99b", route), 1)
+            self.image.paste("gray", box)
+        self.assertFalse(self.inputs())
+
+    def test_mid_route(self):
+        def change(tool, *args):
+            self.fake(tool, *args)
+            if tool == "game-click":
+                self.image.paste("white", (0, 0, *self.image.size))
+
+        self.commands.side_effect = change
+        self.assertEqual(self.replay("P99b", "campaign"), 1)
+        self.assertEqual(self.inputs(), [call("game-click", "280", "589")])
+
+    def test_lost_focus_before_input(self):
+        def lost(tool, *args):
+            if tool == "game-front-check" and (self.run_dir / "auto-notice-1.png").exists():
+                raise subprocess.CalledProcessError(1, tool)
+            self.fake(tool, *args)
+
+        self.commands.side_effect = lost
+        with self.assertRaises(subprocess.CalledProcessError):
+            self.replay("P99b", "notice")
+        self.assertFalse(self.inputs())
+
+    def test_require_guard_and_fixed_references(self):
+        (self.evidence / "P17/R01h.png").write_bytes(b"other")
+        with self.assertRaises(ValueError):
+            self.replay("P99b", "notice")
+        with patch.dict(self.env, HOST=self.host / "missing"), self.assertRaises(ValueError):
+            self.replay("P99b", "front")
+        self.lock.close()
+        with self.assertRaises(ValueError):
+            self.replay("P99b", "front")
+        self.commands.assert_not_called()
+
+    def test_cli(self):
+        main = self.env["main"]
+        with patch("sys.stderr"):
+            for args in [[], ["../P99b", "notice"], ["P99b", "arbitrary"]]:
+                self.assertEqual(main(["game-replay", *args]), 2)
+        self.commands.assert_not_called()
+        for route in ("continue", "briefing"):
+            self.assertEqual(main(["game-replay", "P99b", route]), 0)
+        self.image.paste("white", (954, 159, 1140, 366))
+        self.assertEqual(main(["game-replay", "P99b", "campaign"]), 1)
+        self.assertEqual(len(self.inputs()), 6)
+        self.commands.side_effect = subprocess.TimeoutExpired("helper", 35)
+        self.assertEqual(main(["game-replay", "P99b", "notice"]), 3)
+        with patch("subprocess.run") as run:
+            self.call("game-front-check")
+            run.assert_called_once_with(
+                [self.host / "game-front-check"], check=True, timeout=35, stdin=subprocess.DEVNULL
+            )
+
+    def test_refuse_redirect_or_late_missing_reference_before_first_action(self):
+        for path in [self.host / "game.lock", self.host / ".game-run-active", self.evidence / "P10/L04b.png"]:
+            moved = path.rename(path.with_suffix(".original"))
+            path.symlink_to(moved)
+            with self.assertRaises(ValueError):
+                self.replay("P99b", "front")
+            moved.replace(path)
+        (self.evidence / "P19/R02d.png").unlink()
+        with self.assertRaises(FileNotFoundError):
+            self.replay("P99b", "campaign")
+        self.commands.assert_not_called()
+
+
+load_tests = registered(Replay)
