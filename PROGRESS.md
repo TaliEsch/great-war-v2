@@ -4,7 +4,7 @@
 
 **Verified milestones (separate, no growth credit):** [E10](docs/tests/E10.md) ×40 A→B with [E11](docs/tests/E11.md) ×11 A→A matched control; [E17](docs/tests/E17.md) German surrender → attacking Great Victory → Thionville 4→3; [E24](docs/tests/E24.md) loaded VALE bounds and saw two German companies in the May Advanced trench (narrow scan only); [E23](docs/tests/E23.md) Four Layers loaded and one company moved (no per-file effect inferred); [E25](docs/tests/E25.md) a paid trench returned empty on VALE after a hold and accepted a fresh garrison; [E27](docs/tests/E27.md) matched June after a push to the hold, ruling out this selector.
 
-**Next expected mechanic: regional depot delay, P38, target 18 Dec morning UTC.** [W84](workers/W84.md) asks for two turns on Depot I. One Amiens purchase and two turn changes. At risk: P7 saw immediate delivery. Only a usable change in timing, not a label or a debit, can qualify. No clock reset.
+**Next expected mechanic: regional depot delay, P38, target 18 Dec morning UTC.** [W84](workers/W84.md) asks for two turns on Depot I. [P38](workers/P38.md) and [E28](workers/E28.md): one Amiens purchase and two turn changes. At risk: P7 saw immediate delivery. Only a usable change in timing, not a label or a debit, can qualify. No clock reset.
 
 - [E10](docs/tests/E10.md): selected B after **losing**; a global test multiplier isn't movement earned in battle.
 - [E11](docs/tests/E11.md): held A after the matched loss; the control isolates selection, not possession or persistence.
