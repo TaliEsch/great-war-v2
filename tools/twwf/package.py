@@ -91,7 +91,7 @@ def _seal(files, out, basename, validate, root):
     with zipfile.ZipFile(tmp, "x") as z:
         for name, data in sorted(files.items()):
             item = zipfile.ZipInfo(name, (1980, 1, 1, 0, 0, 0))
-            item.compress_type = zipfile.ZIP_DEFLATED if name.startswith("V2/Data/Art/") else zipfile.ZIP_STORED
+            item.compress_type = zipfile.ZIP_DEFLATED if name.startswith(root + "/Data/Art/") else zipfile.ZIP_STORED
             item.external_attr = 0o100600 << 16
             z.writestr(item, data)
     with zipfile.ZipFile(tmp) as z:
@@ -616,6 +616,8 @@ def verify_memory(files, *, receipt=False):
 
 TEST_SCRIPT = "tools/lua/V2_TESTFinish.lua"
 TEST_STATE = "tools/lua/V2_TESTState.lua"
+TEST_WALLET = "tools/lua/V2_TESTWallet.lua"
+WALLET_GUIDE = "docs/tests/wallet.md"
 TEST_GUIDE = "docs/tests/fast-return.md"
 TEST_ROOT = "V2_TEST"
 
@@ -670,11 +672,34 @@ def finish_files(rev, *, winner, scale):
 def finish_archive(rev, out, *, winner, scale, validate):
     """Only TEST gate: no caller-supplied payload, basename, root or installation option."""
     files = finish_files(rev, winner=winner, scale=scale)
+    return _test_archive(rev, out, files, f"{winner}-{scale}", validate)
+
+
+def wallet_archive(rev, out, validate):
+    """Add only a TEST HUD reader to the sealed single-field Belleau skirmish."""
+    stem, *pin = KITS["belleau"]
+    files = original(tuple(pin), stem=stem)
+    folder = LUA + "MapScripts/"
+    files[folder + stem + ".lua"] += b"\nrequire('MapScripts.V2_TESTWallet')\n"
+    files[folder + "V2_TESTWallet.lua"] = snapshot(rev, [TEST_WALLET])[TEST_WALLET]
+    meta = ET.fromstring(files[META])
+    meta.find("ModInfo/Name").text = "V2_TEST wallet"
+    meta.find("ModInfo/Description").text = "TEST ONLY. Belleau starting budgets. Stock opponent."
+    files[META] = xml_bytes(meta)
+    image, _, caption = manager_frame()
+    caption(80, 330, 92, "TEST ONLY", "#e9bc75")
+    caption(80, 470, 56, "BELLEAU   /   WALLET")
+    files["TheGreatWar_Mod.jpg"] = manager_jpeg(image)
+    return _test_archive(rev, out, files, "wallet", validate)
+
+
+def _test_archive(rev, out, files, name, validate):
+    guide = WALLET_GUIDE if name == "wallet" else TEST_GUIDE
 
     def check(root):
         """Validate the extracted TEST kit before its harness runs."""
         require(readback(root) == files)
         validate(root)
 
-    data = _manifest({TEST_ROOT + "/" + k: v for k, v in files.items()}, rev, TEST_GUIDE)
-    return _seal(data, out, f"V2-TEST-{winner}-{scale}-{rev[:12]}.zip", check, TEST_ROOT)
+    data = _manifest({TEST_ROOT + "/" + k: v for k, v in files.items()}, rev, guide)
+    return _seal(data, out, f"V2-TEST-{name}-{rev[:12]}.zip", check, TEST_ROOT)

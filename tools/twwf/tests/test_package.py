@@ -188,11 +188,42 @@ class FinishTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 package.finish_files("HEAD", winner=mode, scale=value)
 
+    def test_wallet_isolated_from_campaign(self):
+        stem, *pin = package.KITS["belleau"]
+        entry = package.LUA + f"MapScripts/{stem}.lua"
+        art = "Data/Art/example.ted"
+        files = sample([entry, art])
+        files[META] = b"<GreatWarMods><ModInfo><Name/><Description/></ModInfo></GreatWarMods>"
+        with tempfile.TemporaryDirectory(dir=package.ROOT) as tmp, patch.object(package, "WORK", Path(tmp).resolve()):
+            out = package.WORK / "build"
+            out.mkdir()
+            with patch.object(package, "original", return_value=files.copy()) as load:
+                sealed = package.wallet_archive(
+                    "HEAD", out, lambda folder: self.assertEqual(folder, out / package.TEST_ROOT)
+                )
+                load.assert_called_once_with(tuple(pin), stem=stem)
+            self.assertTrue(sealed[0].name.startswith("V2-TEST-wallet-"))
+            with ZipFile(package.WORK / sealed[0]) as archive:
+                self.assertEqual(archive.read("INSTALL.md"), Path(package.WALLET_GUIDE).read_bytes())
+                self.assertEqual(archive.getinfo(package.TEST_ROOT + "/" + art).compress_type, ZIP_DEFLATED)
+            with self.assertRaises(ValueError):
+                package.original(sealed)
+            result = package.readback(out / package.TEST_ROOT)
+            helper = package.LUA + "MapScripts/V2_TESTWallet.lua"
+            self.assertEqual(set(result), {*files, helper})
+            self.assertEqual(result[helper], Path(package.TEST_WALLET).read_bytes())
+            self.assertEqual(result[entry], files[entry] + b"\nrequire('MapScripts.V2_TESTWallet')\n")
+            self.assertEqual(result[FIELDS], files[FIELDS])
+            self.assertEqual(ET.fromstring(result[META]).findtext("ModInfo/Name"), "V2_TEST wallet")
+            with self.assertRaises(ValueError):
+                package.player_only(result)
+
     def test_no_leak_into_normal_builds(self):
         for key, value in [
             ("V2_TEST/file", b""),
             ("MapScripts/v2_testFINISH.Lua", b""),
             ("ordinary.lua", Path(package.TEST_STATE).read_bytes()),
+            ("ordinary.lua", Path(package.TEST_WALLET).read_bytes()),
             ("normal.xml", "V2_TestFinish".encode("utf-16")),
             ("ordinary.lua", b"PGServer.Kill_Object"),
             ("valid.lua", b"Force_Team_Win"),
