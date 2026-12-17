@@ -207,6 +207,8 @@ class Edge(unittest.TestCase):
     def test_dig(self):
         with self.assertRaisesRegex(ValueError, "invalid player control"):
             edge.controls("HEAD", self.src, dig="yes")
+        with self.assertRaisesRegex(ValueError, "invalid player control"):
+            edge.replay("test-lua", self.src, self.src, dig=1)
         files = edge.controls("HEAD", self.src, dig=True)
         self.assertEqual(ET.fromstring(files[package.FRONT_AGE]).findtext(".//BattleAgeBattleCountMultiplier"), "11")
         self.assertEqual(ET.fromstring(files[package.META]).findtext("ModInfo/Name"), "V2_TEST Dig")
@@ -235,18 +237,31 @@ class Edge(unittest.TestCase):
         folder = Path(self.enterContext(TemporaryDirectory(dir=package.ROOT)))
         self.enterContext(patch.object(package, "WORK", folder))
         controls = edge.controls("HEAD", self.src)
-        self.enterContext(patch.object(edge, "controls", return_value=controls))
-        with (
-            patch.dict(controls, {"Data/ART/hidden.ted": b"other"}),
-            self.assertRaisesRegex(ValueError, "unexpected bundled art"),
-        ):
+        with patch.object(edge, "controls", return_value=controls), patch.dict(
+            controls, {"Data/ART/hidden.ted": b"other"}
+        ), self.assertRaisesRegex(ValueError, "unexpected bundled art"):
             edge.files("HEAD", self.src)
-        replay = self.enterContext(patch.object(edge, "replay"))
-        out = folder / "trial"
+        for dig in (False, True):
+            with self.subTest(dig=dig):
+                self.check_archive(folder, layers, dig=dig)
+        for other in (dict(list(layers.items())[1:]), {**layers, "other.ted": b"other"}):
+            source.return_value = other
+            with self.assertRaisesRegex(ValueError, "unreviewed ground"):
+                edge.art()
+
+    def check_archive(self, folder, layers, *, dig):
+        mode = "dig" if dig else "ground"
+        out = folder / mode
         out.mkdir()
-        pin = package.ground_archive("HEAD", out, "test-lua")
+        src = folder / "game/ModTools/src"
+        with patch.object(edge, "replay") as replay, patch.object(edge, "files", wraps=edge.files) as files, patch.object(
+            edge, "layers", return_value=edge.layers(self.src)
+        ):
+            pin = package.ground_archive("HEAD", out, "test-lua", dig=dig)
         root = out / "V2_TEST"
-        replay.assert_called_once_with("test-lua", root, folder / "game/ModTools/src", dig=False)
+        self.assertEqual(pin[0], Path(mode, f"V2-TEST-{mode}-HEAD.zip"))
+        files.assert_called_once_with("HEAD", src, dig=dig)
+        replay.assert_called_once_with("test-lua", root, src, dig=dig)
         self.assertEqual((out / "INSTALL.md").read_bytes(), Path("docs/tests/ground.md").read_bytes())
         art = package.readback(root / "Data/Art/Maps")
         self.assertEqual(len(art), 13)
@@ -255,10 +270,6 @@ class Edge(unittest.TestCase):
             self.assertEqual(art[directory + name], data)
         with self.assertRaises(ValueError):
             package.original(pin)
-        for other in (dict(list(layers.items())[1:]), {**layers, "other.ted": b"other"}):
-            source.return_value = other
-            with self.assertRaisesRegex(ValueError, "unreviewed ground"):
-                edge.art()
 
     def test_synthetic(self):
         before = {p: p.read_bytes() for p in self.src.rglob("*") if p.is_file()}

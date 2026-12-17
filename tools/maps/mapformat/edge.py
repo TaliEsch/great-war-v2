@@ -195,6 +195,7 @@ def controls(rev, src, *, dig=False):
 
 def replay(lua, root, src, *, dig=False):
     """Exercise only the extracted private hooks against stock in the offline harness."""
+    require(type(dig) is bool, "invalid player control")
     mode = ["clock", "11", "dig"] if dig else ["offer", "11", "ground"]
     subprocess.run(
         [lua, "tools/lua/finish.lua", str(root / package.LUA) + "/", str(src / "lua") + "/", *mode],

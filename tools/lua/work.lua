@@ -212,6 +212,10 @@ local function player_control()
     expect('B03 -1180,-10780 @90 F1 001 0/1')
     dig.y = -8000
     expect('none')
+    dig.y = -8000.1
+    expect('B03 -1180,-8000 @90 F1 001 0/1')
+    dig.y = -14400.1
+    expect('none')
     dig.y = -14400
     expect('B03 -1180,-14400 @90 F1 001 0/1')
     list[5] = trench(24, 'Firing_Trench_Basic', 480, -7200)
@@ -221,11 +225,26 @@ local function player_control()
     list = { home, dig }
     expect('?hq')
     list[3] = away
-    for i = 4, 513 do
+    for i = 4, 512 do
         list[i] = { id = 1000 + i, name = 'Building' }
     end
+    expect('B03 -1180,-14400 @90 F1 001 0/1')
+    list[513] = unrelated
     expect('?cap')
     away.id = home.id
+    expect('?hq')
+    away.id = 22
+    api.Collect_Objects_By_Classification = function()
+        return false
+    end
+    expect('?set')
+    api.Collect_Objects_By_Classification = function()
+        error('collection failed')
+    end
+    expect('?api')
+    away.expired = true
+    expect('?hq')
+    away = nil
     expect('?hq')
     confirm(read(-2, -2, true) == '?')
 end

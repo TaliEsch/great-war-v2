@@ -14,7 +14,7 @@
 - No native delivery receipt. Even a matching centre cannot prove cover, payment, continuity or absence of a rebuild. A reported rectangle does not prove movement or construction rights.
 
 ## Side effects
-- Only Survey wraps display callbacks. Bind `require('MapScripts.V2_TESTSurvey')(require('MapScripts.V2_TESTBounds'))` after Ground. No new timer, game writes or logs.
+- Only Survey wraps display callbacks. Bind `require('MapScripts.V2_TESTSurvey')(require('MapScripts.V2_TESTBounds'))` after Ground; Dig passes `(bounds, low, high)` instead. No new timer, game writes or logs.
 - Row 2: D setup, L live. Row 3 **only** in deployment: alternate frozen first fill E with the [loaded bounds](V2_TESTBounds.lua) every two samples. See [timing](../../docs/tests/deep-front.md#thionville-test--read-before-building).
 - `tools/check` runs synthetic controls via [harness](harness.lua). Under heavy run `lua5.1 tools/lua/{work,bounds,survey}.lua` separately, optionally with `work/game/ModTools/src/lua/`.
 
