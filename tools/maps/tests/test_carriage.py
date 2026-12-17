@@ -32,7 +32,7 @@ class Carriage(unittest.TestCase):
         members[carriage.INSTANCES]=sample_xml()
         for name,body in members.items():
             local(self.folder/name,body)
-        self.enterContext(patch.object(carriage,'STOCK',{k:package.digest(v) for k,v in members.items()}))
+        self.stock={k:package.digest(v) for k,v in members.items()}
 
     def test_distinct_labels(self):
         csv=carriage.labels(sample_xml()).decode('utf-16')
@@ -44,6 +44,7 @@ class Carriage(unittest.TestCase):
             carriage.labels(sample_xml().replace(b'DESC1',b'DESC2'))
 
     def test_paths(self):
+        self.enterContext(patch.object(carriage,"STOCK",self.stock))
         for name in ('../bad.ted','/bad.sob','dir/h.gpd','x.xml'):
             with self.assertRaisesRegex(ValueError,'bad layer'):
                 mapio.asset(name)
@@ -56,6 +57,7 @@ class Carriage(unittest.TestCase):
             carriage.files(self.work/'game')
 
     def test_seal(self):
+        self.enterContext(patch.object(carriage,"STOCK",self.stock))
         parts={s:s.encode() for s in quartet.pins('shared')}
         layers={**parts,reopen.SHARED:b'unchanged'}
         pins={s:package.digest(v) for s,v in layers.items()}
