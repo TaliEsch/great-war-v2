@@ -23,6 +23,11 @@ class Contours(unittest.TestCase):
         expected[1, 1] = 3
         np.testing.assert_array_equal(envelope(base, 1), expected)
         self.assertEqual(base[1, 1], 1)
+        # A left-to-right in-place sweep would leak the new 5 into the next cell, raising it to 2.
+        base[1, 0] = 33
+        expected = base.copy()
+        expected[1, 1] = 5
+        np.testing.assert_array_equal(envelope(base, 1), expected)
         flat = np.full((4, 3), 32767, dtype="<i2")
         np.testing.assert_array_equal(envelope(flat), flat)
         for bad in (None, base.T.astype(float), base.ravel(), base - 1):
@@ -34,15 +39,19 @@ class Contours(unittest.TestCase):
     def test_predictions(self):
         root = Path(self.enterContext(tempfile.TemporaryDirectory())).resolve()
 
-        def save(name, base, byte):
+        def save(name, base, byte, *, raised=None):
             direct = base.ravel().tolist()
+            planes = dict.fromkeys((37, 38, 39), direct)
+            if raised is not None:
+                planes[raised] = direct.copy()
+                planes[raised][base.shape[1] + 1] += 7
             mask = np.full_like(base, byte, dtype="u1")
             edge = mask.copy()
             edge[-2, :-1] = edge[:-1, -2] = 1
             data = _sample(
                 shape=base.shape[::-1],
                 heights=direct,
-                planes=dict.fromkeys((37, 38, 39), direct),
+                planes=planes,
                 masks={36: mask.tobytes(), 37: edge.tobytes(), 38: edge.tobytes()},
                 material=bytes(mask.size),
                 colour=bytes(4 * mask.size),
@@ -54,6 +63,19 @@ class Contours(unittest.TestCase):
 
         base = np.ones((4, 5), dtype="<i2")
         train = save("train.ted", base, 255)
+        (single,) = cli("contours", *save("raised.ted", base, 255, raised=38))
+        self.assertEqual(set(single), {"train"})
+        heights = single["train"]["heights"]
+        self.assertEqual(heights["error"], [-7, 0])
+        self.assertEqual(heights["missing"]["count"], 1)
+        self.assertEqual(heights["prior"], 1)
+        self.assertEqual(heights["next_pass"], 1)
+        for small in (base[:2], base[:, :2]):
+            with self.assertRaisesRegex(ValueError, "expected TED interior"):
+                cli("contours", *save("small.ted", small, 255))
+        for plane in (37, 39):
+            with self.assertRaisesRegex(ValueError, "different direct heights"):
+                cli("contours", *save("different.ted", base, 255, raised=plane))
         base[0, 0] = 17
         second = save("test.ted", base, 215)
         (report,) = cli("contours", *train, "--holdout", *second)
