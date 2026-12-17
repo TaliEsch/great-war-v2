@@ -7,38 +7,23 @@ if __name__ == "__main__" and not __package__:
 
 import argparse
 import hashlib
-import heapq
 import json
 import math
-from collections import defaultdict
 
 import numpy as np
 from PIL import Image
 
 from tools.maps.grid import MAPS, NAME, WORK, check_sob, pixels
+from tools.maps.mapformat.design import design
 from tools.maps.mapio import ROOT, readback, require
-from tools.maps.quentin import field
 from tools.maps.screen import travel as overview
+from tools.maps.topology import shortest
 
+field = design("quentin")
 MIN_OVERLAP = 0.8
 GOAL_COUNT = 3
 MIN_COVERAGE = 0.98
 MAX_ERROR = 2
-
-
-def distances(edges, sources, omitted=None):
-    best = {}
-    queue = [(0, v) for v in sources]
-    heapq.heapify(queue)
-    while queue:
-        cost, v = heapq.heappop(queue)
-        if v in best or v == omitted:
-            continue
-        best[v] = cost
-        for w, d in edges[v]:
-            if w not in best:
-                heapq.heappush(queue, (cost + d, w))
-    return best
 
 
 def movement(before, reopened, raster):
@@ -61,7 +46,7 @@ def routes(graph, raster, preview=None):
     nodes = {n["id"]: n for n in graph["nodes"]}
     goals = [i for i, n in nodes.items() if "objective" in n]
     require(len(goals) == GOAL_COUNT and len(nodes) == len(graph["nodes"]), "objectives or IDs")
-    edges = defaultdict(list)
+    edges = {key: {} for key in nodes}
     min_z, max_slope = math.inf, 0
     z = field.LOW + raster.astype(float) * (field.HIGH - field.LOW) / 255
     # At most a half-cell between samples. Check the whole +/-400u square
@@ -74,8 +59,7 @@ def routes(graph, raster, preview=None):
         a, b = [(nodes[i]["x"], nodes[i]["y"]) for i in (u, v)]
         length = math.dist(a, b)
         require(length > 0, "zero length")
-        edges[u].append((v, length))
-        edges[v].append((u, length))
+        edges[u][v] = edges[v][u] = length
         for x, y in np.linspace(a, b, 1 + math.ceil(length / 20)):
             require(abs(x) + 400 < 13660 - 1220 - 1043 and abs(y) + 400 < 16760 - 1220 - 1043, "boundary")
             c, r = field.pixel(x, y)
@@ -94,9 +78,9 @@ def routes(graph, raster, preview=None):
     print("minimum height, max rise/run:", round(min_z, 2), round(max_slope, 3))
     for side in ["allied", "central"]:
         starts = [i for i, n in nodes.items() if n.get("spawn") == side]
-        best = distances(edges, starts)
+        best, _ = shortest(edges, starts)
         for i in nodes:
-            alternative = distances(edges, starts, omitted=i)
+            alternative, _ = shortest(edges, starts, omit=(i,))
             require(all(g == i or g in alternative for g in goals), f"{side} depends on {i}")
         print(side, {g: round(best[g]) for g in goals})
 
