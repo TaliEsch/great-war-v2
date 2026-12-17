@@ -84,7 +84,7 @@ class Territory(unittest.TestCase):
         expected[420:422, 338:341] |= 1 << 22
         expected[420:422, 341:344] |= 1 << 23
         expected[422:] |= 1 << 25
-        self.assertTrue(bytes.fromhex(painted) == expected.tobytes())
+        self.assertTrue(painted == expected.tobytes().hex().upper())
         paint(self.root, dict(reversed(ZONES.items())))
         self.assertTrue(self.raw.text == painted)
 
@@ -169,6 +169,7 @@ class Territory(unittest.TestCase):
             ("SOB_INSTANCE_DATA_SOB_NAME_MICROCHUNK", "MAP_ALLIED_CTRL.sob"),
             ("GameModeClass::MAP_AI_PLAYER_LIST_ENTRY_MICROCHUNK", "ENEMYPLAYER"),
             ("GameModeClass::MAP_WIDTH_CHUNK", "27000.000000"),
+            ("GameModeClass::MAP_HEIGHT_CHUNK", "33500.000000"),
             ("TERRAIN_REGION_WIDTH_MC", "838"),
             ("TERRAIN_REGION_HEIGHT_MC", "683"),
             ("TERRAIN_REGION_CELLSIZE_MC", "20.000000"),

@@ -98,7 +98,7 @@ def _grid(root):
     return raw
 
 
-@lru_cache(maxsize=1)
+@lru_cache(maxsize=2)
 def _decode(text):
     # Cache immutable text, never a mutable tree. Recheck declarations on every lookup.
     require(type(text) is str and len(text) == WIDTH * HEIGHT * WORD.itemsize * 2, "wrong region payload size")
