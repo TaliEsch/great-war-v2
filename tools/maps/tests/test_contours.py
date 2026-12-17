@@ -115,7 +115,7 @@ class Contours(unittest.TestCase):
         self.assertTrue(np.any(envelope(centre, 1) > centre))
         error = np.zeros_like(base)
         error[519, 343] = error[220, 340] = -3
-        error[519, 33] = -1
+        error[518, 33] = -1
         error[0, 0] = 1
         result = _copies(field, base, error)
         self.assertEqual(result["outside"], 1)
@@ -123,14 +123,14 @@ class Contours(unittest.TestCase):
             result["scores"],
             {
                 "centre": dict(centre=[341, 518], misses=1, different=0, xflip=2, yflip=2, mass=-3, mirror=[]),
-                "west": dict(centre=[31, 518], misses=1, different=1, xflip=2, yflip=2, mass=-1, mirror=[]),
+                "west": dict(centre=[31, 518], misses=1, different=2, xflip=2, yflip=0, mass=-1, mirror=[]),
                 "east": dict(centre=[651, 518], misses=0, different=1, xflip=0, yflip=0, mass=0, mirror=[]),
                 "turned": dict(centre=[341, 218], misses=1, different=0, xflip=2, yflip=2, mass=-3, mirror=[]),
             },
         )
-        error[519, 649] = -1
+        error[518, 649] = -1
         self.assertEqual(_copies(field, base, error)["scores"]["east"]["mirror"], ["west"])
-        error[519, 649] = 1
+        error[518, 649] = 1
         self.assertEqual(_copies(field, base, error)["scores"]["east"]["mirror"], [])
         with self.assertRaisesRegex(ValueError, "wrong imported heights"):
             _copies(field, base[::-1], error)
