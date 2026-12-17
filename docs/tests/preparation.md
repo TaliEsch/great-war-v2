@@ -81,6 +81,14 @@ Use the [pre-agreed quote rule](../../workers/P38-contract.md) unchanged. A 400 
 
 **Which number to watch.** `ModTools/src/lua/lua/UI/AdvisorManager_UI_Data_Volume_1.lua:4845–4884` ends the right-hand local highlight and starts the left-hand pipeline highlight while enabling depot slot `05`. At Villers-Bretonneux the right-hand 900 seen by P7 matches five starting British corps × 180 (`xml/Strategic/Regions_1916.xml:476–489`, `xml/Objects/Misc/Corps_Objects.xml:28–62`). Amiens and Montdidier start without corps. Read the left number for the pipeline. Do not count the right as a shipment, infer that it will fill next month or claim a measured tactical allowance.
 
+### Is a depot site a real step?
+
+The [1B test](../../workers/P39-contract.md) needs more than an empty pipeline. Build 17044257 `xml/GameConstants.xml:198–199` already describes an **empty region** as simulated level zero. The 20 stock structures in `Objects/Strategic_Objects/Strategic_Structure_Objects.xml` start at I. `Enum/StrategicStructureCategoryType.xml` has one depot category. Adding a new member to the faction list and the Storage I unlock does not say which member the empty slot will quote. A tooltip for stock I instead would defeat this offer, not disprove XML additions in general.
+
+The site inherits the 600 base. Sourced Materials names I–V but not the site. A 600 site plus a 400 upgrade would cost **1,000**, not the 400 for ordinary I. Setting ordinary I to zero would risk a free direct purchase and still leave the −200 modifier. Neither is a fair commission path. No second order in this test.
+
+`Objects/Strategic/Strategic_Region_Effects.xml:270–299` uses `BlocksStructureTypes` for airfields. The depot entries at 811–815 are **commented out**. Blocking an upgrade would not deliver it. `lua/pglua/Utils/GameSignals.lua:1073–1103` reports object type, source, destination and count, not a Gold receipt. It does not establish that a site emits this signal. Adding or removing a region effect (`lua/pglua/Libs/InstanceServer/ServerTGWUtils.lua:180–193`) is not a strategic build order. No such hooks in the test.
+
 ## W27 · Verdun supply reservation
 
 
