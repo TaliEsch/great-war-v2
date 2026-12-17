@@ -74,6 +74,11 @@ local function host_fixture(source)
             return true
         end
         env.Localize, env.Replace_Tokens = tostring, tostring
+        local instruments = {
+            ['MapScripts.V2_TESTGround'] = true,
+            ['MapScripts.V2_TESTWork'] = true,
+            ['MapScripts.V2_TESTSurvey'] = true,
+        }
         env.require = function(key)
             if key == stock then
                 local loaded = load(source .. 'lua/MapScripts/FAR_20x22_MAP_03.lua', env)
@@ -86,7 +91,7 @@ local function host_fixture(source)
                 return loaded
             end
             local allowed = not ground and key == 'MapScripts.V2_TESTState'
-                or ground and (key == 'MapScripts.V2_TESTGround' or key == 'MapScripts.V2_TESTWork' or key == 'MapScripts.V2_TESTSurvey')
+                or ground and instruments[key]
                 or (
                     entry == 'A'
                     and (
