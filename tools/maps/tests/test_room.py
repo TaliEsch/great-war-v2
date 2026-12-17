@@ -134,7 +134,10 @@ class Room(unittest.TestCase):
             )
         sha = identity(b"fixture")["sha256"]
         edited = {k: k.encode() for k in parts}
-        hashes = {"shared-stock": dict.fromkeys(parts, sha), "shared": {k: identity(v)["sha256"] for k, v in edited.items()}}
+        hashes = {
+            "shared-stock": dict.fromkeys(parts, sha),
+            "shared": {k: identity(v)["sha256"] for k, v in edited.items()},
+        }
         with self.assertRaisesRegex(ValueError, "bad sample overlay"):
             reopen.edits("stock", parts)
         with (
@@ -148,8 +151,8 @@ class Room(unittest.TestCase):
             folder = self.work / "sample-shared"
             receipt = reopen.inspect(folder, "shared")
             self.assertEqual(len(receipt.splitlines()), 7)
-            for suffix, expected in (edited | {reopen.SHARED:b"fixture"}).items():
-                self.assertEqual((folder/(mapio.MODEL["files"]["sample"]+suffix)).read_bytes(), expected)
+            for suffix, expected in (edited | {reopen.SHARED: b"fixture"}).items():
+                self.assertEqual((folder / (mapio.MODEL["files"]["sample"] + suffix)).read_bytes(), expected)
             run = self.work / "run"
             local(run / "console", b"read-only Data and Custom_Maps, cpu0 nice19 lp1\nTctl 1 81000")
             overlay = local(run / "overlay", receipt.encode())
