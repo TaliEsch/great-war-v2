@@ -115,10 +115,10 @@ assert ("V2_BELLICOURT_00" in instances) == args.crossing
 assert set(woods).intersection(instances) == ({args.wood} if args.wood else set())
 if wood:
     sys.path.insert(0, str(Path.cwd()))
-    from tools.fields.deploy import positions, scripts
+    from tools.maps.fields.deploy import positions, scripts
 
     if args.wood_plan:
-        from tools.fields.rehearse import duty
+        from tools.maps.fields.rehearse import duty
 
         scripts_dir = root / "lua/MapScripts"
         assert (scripts_dir / (wood + "_trial.lua")).read_bytes() == duty(wood, scripts_dir)
@@ -163,11 +163,11 @@ if single:
     assert {str(p.relative_to(root / "lua")) for p in root.rglob("*") if p.is_file()} == expected
     assert instances[stem].findtext("LuaMapScriptName").replace("\\", "/") == f"lua/MapScripts/{stem}.lua"
     if args.wood:
-        from tools.fields.contract import check_files
+        from tools.maps.fields.contract import check_files
 
         xy = check_files(args.mod_root, stem, texts, sparse=args.sparse)
     if args.solo:
-        control = Path("tools/editor") / (stem + ".lua")
+        control = Path("tools/maps/studio") / (stem + ".lua")
         actual = (root / "lua/MapScripts" / control.name).read_bytes()
         observe = actual != control.read_bytes()
         if observe:
@@ -203,7 +203,7 @@ for key, terrain, period in studies:
 # Stock SM10. Both selectors share art, never substitute one start or prefix
 # for the other. Use only plain file indexes for terrain/preview references.
 sys.path.insert(0, str(Path.cwd()))
-names = import_module("tools.selector").names
+names = import_module("tools.maps.selector").names
 
 maps, art = (names(source.parents[1] / "Data" / name) for name in ["MAPS.MEG", "TEXTURES2.MEG"])
 belgium = "FAR_20X25_MAP_03"
@@ -285,8 +285,7 @@ try:
         lib.lua_pushboolean(vm, 1)
         lib.lua_setfield(vm, -10002, b"REHEARSE_DUTY")
     if observe:
-        sys.path.insert(0, str(Path.cwd() / "tools/editor"))
-        from deployment import compare, reference
+        from tools.maps.studio.deployment import compare, reference
 
         observed = reference(args.mod_root)
         placements = "\n".join(f"{name} {x} {y} {bits}" for name, (x, y, bits, _) in observed[0].items())

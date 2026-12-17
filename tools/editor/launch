@@ -1,8 +1,0 @@
-#!/bin/bash
-# Under heavy claim only. One editor slot, no real-game/Steam wrapper.
-set -euo pipefail
-umask 077
-cd "$(dirname "$(realpath "$0")")/../.."
-exec systemd-run --user --quiet --scope -p CPUQuota=65% -p CPUQuotaPeriodSec=10ms \
-    uclampset -M 200 -- taskset -c 0 nice -n 19 \
-    /home/tali/Tali/AI/GreatWar/editor-lock /usr/bin/python3 -EsB -m tools.twwf.isolate "$@"
