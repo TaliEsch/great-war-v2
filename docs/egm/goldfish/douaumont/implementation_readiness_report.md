@@ -183,7 +183,7 @@ The frozen command should consequently produce eight fitting rows, one failing r
 
 **Target:** `docs/designs/douaumont.md:102–108`.
 
-The proposed coordinate convention agrees with `tools/tools/maps/quentin/field.py:10–24` and `docs/designs/quentin-field.md:15`.
+The proposed coordinate convention agrees with `maps/quentin/field.py:10–24` and `docs/designs/quentin-field.md:15`.
 
 - Raster dimensions: 683 × 838.
 - Centre indices: `(341,419)`.
@@ -194,7 +194,7 @@ The proposed coordinate convention agrees with `tools/tools/maps/quentin/field.p
 - R raster location: `(425,361)`.
 - F raster location: `(511,459)`.
 
-The existing W3 `pixel()` function rounds coordinates. The proposed prohibition on rounding is compatible with the exact-grid validation in F1a. Reusing the entire W3 module would unnecessarily introduce NumPy and Pillow dependencies (`tools/tools/maps/quentin/field.py:5–6`); the standard-library implementation is justified.
+The existing W3 `pixel()` function rounds coordinates. The proposed prohibition on rounding is compatible with the exact-grid validation in F1a. Reusing the entire W3 module would unnecessarily introduce NumPy and Pillow dependencies (`maps/quentin/field.py:5–6`); the standard-library implementation is justified.
 
 `docs/tests/editor.md:34` records measured playable limits of ±12,440 and ±15,540. Subtracting the proposed extra 1,080 gives the stated 11,360 and 14,460. The additional margin is a design choice, correctly distinguished from the approximate W3 reserve.
 

@@ -4,9 +4,9 @@
 - Example: `from tools.maps.quentin import field, tint, harvest`;
   `raster = field.encode(field.relief())`; `field.graph(raster)` returns the v1 corridor
   proposal stored in [portal.json](portal.json). `field.guide(field.relief())` draws an RGB trace.
-- [field.py](field.py) supplies world and pixel transforms, heights and three claim centres.
-  [tint.py](tint.py) supplies `palette()` (RGB) and `preview()` (1024-square RGBA).
-- [harvest.py](harvest.py) offers alternative `paint()` and `preview(tint)` images;
+- [field.py](../../tools/maps/quentin/field.py) supplies world and pixel transforms, heights and three claim centres.
+  [tint.py](../../tools/maps/quentin/tint.py) supplies `palette()` (RGB) and `preview()` (1024-square RGBA).
+- [harvest.py](../../tools/maps/quentin/harvest.py) offers alternative `paint()` and `preview(tint)` images;
   `outputs()` yields `(filename, TGA bytes)` for Harvest and the field preview.
 - See [regional sources and compromises](../../docs/research/quentin.md) and [editor inputs](editor/README.md).
 

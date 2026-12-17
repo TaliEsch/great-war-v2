@@ -1,7 +1,7 @@
 # Cambrai · Bourlon shoulder study
 
 ## Interface
-- [bourlon.py](bourlon.py) supplies original relief and a separate early corridor sketch.
+- [bourlon.py](../../tools/maps/cambrai/bourlon.py) supplies original relief and a separate early corridor sketch.
   Example: `from tools.maps.cambrai.bourlon import relief, approaches`;
   `image = relief()` returns a NumPy uint8 array; `approaches(image)` returns a v1 graph.
 - [Bourlon terrain](../../tools/maps/bourlon2/terrain.py) imports `relief`, `LOW`, `HIGH`, `COLS`, `ROWS`.

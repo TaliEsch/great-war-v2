@@ -43,7 +43,7 @@ The offline rejection principle is worthwhile. The proposed maintained Python in
 
 The implementation would increase confidence in arithmetic without increasing confidence in the assumptions responsible for the decision. In particular, testing deliberately invalid geometry cannot establish whether an ordinary position fits the actual editor grid.
 
-The permitted code search found W3's drafting convention in `tools/tools/maps/quentin/field.py:10–24`, but no equivalent disc-to-square checker in the supplied code. Importing that field generator would also introduce unrelated NumPy, Pillow and Quentin-specific behaviour. Neither duplication nor extraction into shared infrastructure is justified here.
+The permitted code search found W3's drafting convention in `maps/quentin/field.py:10–24`, but no equivalent disc-to-square checker in the supplied code. Importing that field generator would also introduce unrelated NumPy, Pillow and Quentin-specific behaviour. Neither duplication nor extraction into shared infrastructure is justified here.
 
 **Simpler alternative**
 

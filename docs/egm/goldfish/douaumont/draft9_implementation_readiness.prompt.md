@@ -17,7 +17,7 @@ Read only this additional baseline (do not recurse into links or load URLs):
 * `/home/tali/Tali/AI/GreatWar/twwf-extended/docs/tests/simulator.md`
 * `/home/tali/Tali/AI/GreatWar/twwf-extended/docs/designs/quentin-field.md`
 * `/home/tali/Tali/AI/GreatWar/twwf-extended/BRIEF.md`
-* `/home/tali/Tali/AI/GreatWar/twwf-extended/tools/tools/maps/quentin/field.py`
+* `/home/tali/Tali/AI/GreatWar/twwf-extended/maps/quentin/field.py`
 * `/home/tali/Tali/AI/GreatWar/twwf-extended/tools/editor/isolate.py`
 * `/home/tali/Tali/AI/GreatWar/twwf-extended/tools/editor/create.steps`
 * `/home/tali/Tali/AI/GreatWar/twwf-extended/mod/TheGreatWar_Mod.xml`
