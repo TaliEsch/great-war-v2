@@ -28,6 +28,7 @@ while IFS= read -r -d '' file; do
         tools/lua/V2_TESTFinish.lua) vm=finish ;;
         tools/lua/V2_TESTWallet.lua) vm=wallet ;;
         tools/lua/V2_TESTSurvey.lua) vm=survey ;;
+        tools/lua/V2_TESTBounds.lua) vm=bounds ;;
         tools/lua/V2_TESTWork.lua) vm=work ;;
         tools/lua/V2_TESTGround.lua) vm=ground ;;
         tools/lua/V2_TESTState.lua) vm=state ;;
@@ -156,6 +157,17 @@ check finish map load front finish
 check state map state rows
 check wallet map wallet rows
 check survey survey
+mkdir "$tmp/coordinate"
+cat > "$tmp/coordinate/coordinate.lua" <<'LUA'
+local area = PGGame.Get_Map_Playable_Boundary_Coordinates()
+if area then
+    return (area.MaxX - area.MinX) * (area.MaxY - area.MinY)
+end
+return nil
+LUA
+check coordinate bounds
+# Require the separate real VM as soon as either the reader or its harness lands.
+if [[ -e tools/lua/V2_TESTBounds.lua || -e tools/lua/bounds.lua ]]; then check bounds bounds; fi
 check work work
 check ground ground
 check editor map editor points
