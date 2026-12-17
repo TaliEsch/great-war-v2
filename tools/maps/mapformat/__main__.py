@@ -15,6 +15,7 @@ from . import BINARY, OBJECTS, SUFFIXES, files, identity
 from .border import border
 from .calibration import compare, compare_records
 from .ch import trace
+from .contours import contours
 from .cpd import Passability, inspect_cpd
 from .elevation import candidate, elevation
 from .gpd import Navigation, inspect_gpd
@@ -101,6 +102,9 @@ def run(args):
         return
     if hasattr(args, "sob") or hasattr(args, "slices"):
         yield _ground(args)
+        return
+    if args.verb == "contours":
+        yield contours(args.training, args.holdout)
         return
     if args.verb == "quartet":
         yield audit(args.sample, args.mode)
@@ -243,6 +247,9 @@ def main():
     for name in ("terrain", "gpd", "sob", "cpd", "trace"):
         verbs.add_parser(name).add_argument("paths", type=Path, nargs="*")
     verbs.add_parser("transfer").add_argument("slices", type=Path)
+    contour = verbs.add_parser("contours")
+    contour.add_argument("training", nargs=2, metavar="TED_SHA")
+    contour.add_argument("--holdout", nargs=2, metavar=("TED", "SHA"))
     cross = verbs.add_parser("elevation")
     cross.add_argument("slices", type=Path)
     cross.add_argument("checkpoint", type=Path)
