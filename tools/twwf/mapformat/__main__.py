@@ -2,10 +2,18 @@
 
 import argparse
 import json
+import os
+import tempfile
 from pathlib import Path
+
+import numpy as np
+
+from tools.twwf import mapio
+from tools.twwf.validation import require
 
 from . import files, identity
 from .probe import survey
+from .sob import AXES, Objects
 
 
 def inventory(path, layout):
@@ -14,20 +22,80 @@ def inventory(path, layout):
         "file": str(path),
         **identity(data),
         "xml": data.startswith((b"<?xml", b"<ChunkFile", b"\xef\xbb\xbf<")),
-        "head": data[:48].hex(),
+        "prefix": data[:48].hex(),
         **(survey(path, data) if layout else {}),
     }
 
 
+def difference(before, after):
+    size = min(len(before), len(after))
+    delta = np.flatnonzero(np.frombuffer(before, "u1", size) != np.frombuffer(after, "u1", size))
+    return dict(
+        before=identity(before),
+        after=identity(after),
+        changed_offsets=int(delta.size) + abs(len(before) - len(after)),
+        first=int(delta[0]) if delta.size else (size if len(before) != len(after) else None),
+    )
+
+
+def emit(name, data):
+    folder = Path(tempfile.mkdtemp(dir=mapio.DROPS, prefix="mapformat-"))
+    mapio.private(folder, exact=True)
+    with mapio.directory(folder) as fd:
+        with os.fdopen(os.open(name, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600, dir_fd=fd), "wb") as out:
+            out.write(data)
+    dest = folder / name
+    mapio.verify_file(dest, len(data), identity(data)["sha256"], exact=True)
+    return str(dest)
+
+
+def inspect(path):
+    data = path.read_bytes()
+    layer = Objects(path, data)
+    require(layer.serialize() == data, "stock byte mismatch")
+    return dict(
+        file=str(path),
+        **identity(data),
+        roundtrip=True,
+        objects=len(layer.doc["objects"]),
+        slots=layer.slots,
+        shape=layer.cells.shape,
+        combined=int(np.bitwise_or.reduce(layer.cells.ravel())),
+    )
+
+
+def run(args):
+    if args.verb == "diff":
+        yield difference(args.before.read_bytes(), args.after.read_bytes())
+    elif args.verb == "move":
+        data = args.source.read_bytes()
+        changed = Objects(args.source, data).move(args.key, args.axis, args.value)
+        yield dict(**difference(data, changed), output=emit(args.source.name, changed))
+    else:
+        for path in files(args.paths):
+            if args.verb == "inventory":
+                yield inventory(path, args.layout)
+            elif path.suffix.lower() == ".sob":
+                yield inspect(path)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    verbs = parser.add_subparsers(required=True)
+    verbs = parser.add_subparsers(required=True, dest="verb")
     scan = verbs.add_parser("inventory")
     scan.add_argument("paths", type=Path, nargs="*")
     scan.add_argument("--layout", action="store_true")
-    args = parser.parse_args()
-    for path in files(args.paths):
-        print(json.dumps(inventory(path, args.layout)))
+    verbs.add_parser("sob").add_argument("paths", type=Path, nargs="*")
+    diff = verbs.add_parser("diff")
+    diff.add_argument("before", type=Path)
+    diff.add_argument("after", type=Path)
+    move = verbs.add_parser("move")
+    move.add_argument("source", type=Path)
+    move.add_argument("key", type=int)
+    move.add_argument("axis", choices=AXES)
+    move.add_argument("value", type=float)
+    for result in run(parser.parse_args()):
+        print(json.dumps(result))
 
 
 if __name__ == "__main__":
