@@ -8,10 +8,10 @@ From the repo root, Python 3.14.4, NumPy 2.3.5, Pillow 12.1.1, Linux. Use a fres
 
 ```bash
 bash -ec '
-  time python3 -B -m unittest tools.woodland.test_woodland
-  time python3 -B -m tools.woodland.build new01
-  time python3 -B -m tools.woodland.build new02
-  cd tools/woodland/.private
+  time python3 -B -m unittest tools.maps.woodland.test_woodland
+  time python3 -B -m tools.maps.woodland.build new01
+  time python3 -B -m tools.maps.woodland.build new02
+  cd tools/maps/woodland/.private
   diff -q new01/SHA256SUMS new02/SHA256SUMS
   cd new01
   sha256sum -c SHA256SUMS
@@ -19,10 +19,10 @@ bash -ec '
 '
 ```
 
-`tools/woodland/build.py:24–91` creates a local mode-0700 directory under ignored `.private`, refuses a linked root, writes and re-reads neutral RGB `BW.png` and `{waist,fork}.tga`, `manifest.json` (source hash, frame, placements, zones, tests), then for each stem `S`:
+`tools/maps/woodland/build.py:24–91` creates a local mode-0700 directory under ignored `.private`, refuses a linked root, writes and re-reads neutral RGB `BW.png` and `{waist,fork}.tga`, `manifest.json` (source hash, frame, placements, zones, tests), then for each stem `S`:
 
-* `S.json` [W2 v1](../designs/map-analysis.md#author-a-graph), `S-gate.json` from the **actual** CLI `python3 -B tools/maps/mapgate.py graph tools/woodland/.private/new01/waist.json` (repeat with `fork.json`). Expected exit **3 incomplete**, parsed by builder. No W1 projection: uncalibrated units, partial survey. `S-stress.json` has costs by scenario then seat then A,B,X,Y; `null` = no candidate path in the modified sketch, not measured unreachability. `S-sensitivity.json` has literal and same-flank gate comparisons and individual relay costs. `S-fine.json`, `S-fine-gate.json`, `S-fine-stress.json` repeat on the denser graph with the same `topology.analyse`; `S-overlap.json` compares both resolutions.
-* W7 reference folders `tools/woodland/.private/{june,repeat}`. 10 offline controls **0.306 s** wall; **0.546, 0.534 s** per complete bundle including interpreter, both CLI runs and writes, excluding queue. Identical 20 entries; SHA-256 of `SHA256SUMS` `369b74752970fcd9498f78012764cb58cef3f1638eac9ce9eba1a90f84236b20`. Includes height `67a3ba135a749ab3629cfffc66457baa34b94b594c571fbb73526f4bfe80102e`, Waist TGA `ad884a2c2cde2591788e6dcf5acd1d198dcfc733afd1658c9d21647c748d4ce7`, Fork TGA `2fc70100a65ae726f7406e2949d6071e909d8debf02c71214f86b9c163e78e7f`. Compare bytes in this environment only. No generated files in git.
+* `S.json` [W2 v1](../designs/map-analysis.md#author-a-graph), `S-gate.json` from the **actual** CLI `python3 -B tools/maps/mapgate.py graph tools/maps/woodland/.private/new01/waist.json` (repeat with `fork.json`). Expected exit **3 incomplete**, parsed by builder. No W1 projection: uncalibrated units, partial survey. `S-stress.json` has costs by scenario then seat then A,B,X,Y; `null` = no candidate path in the modified sketch, not measured unreachability. `S-sensitivity.json` has literal and same-flank gate comparisons and individual relay costs. `S-fine.json`, `S-fine-gate.json`, `S-fine-stress.json` repeat on the denser graph with the same `topology.analyse`; `S-overlap.json` compares both resolutions.
+* W7 reference folders `tools/maps/woodland/.private/{june,repeat}`. 10 offline controls **0.306 s** wall; **0.546, 0.534 s** per complete bundle including interpreter, both CLI runs and writes, excluding queue. Identical 20 entries; SHA-256 of `SHA256SUMS` `369b74752970fcd9498f78012764cb58cef3f1638eac9ce9eba1a90f84236b20`. Includes height `67a3ba135a749ab3629cfffc66457baa34b94b594c571fbb73526f4bfe80102e`, Waist TGA `ad884a2c2cde2591788e6dcf5acd1d198dcfc733afd1658c9d21647c748d4ce7`, Fork TGA `2fc70100a65ae726f7406e2949d6071e909d8debf02c71214f86b9c163e78e7f`. Compare bytes in this environment only. No generated files in git.
 
 ### Geometry checks
 

@@ -91,7 +91,7 @@ class ServerObjects(unittest.TestCase):
         self.assertEqual(Objects(SOB, upper).clear("Example", 0, 0), upper.replace(b"<Raw>0F", b"<Raw>0D"))
 
     def test_independent_output(self):
-        with tempfile.TemporaryDirectory() as tmp, patch("tools.twwf.mapio.DROPS", Path(tmp)):
+        with tempfile.TemporaryDirectory() as tmp, patch("tools.maps.mapio.DROPS", Path(tmp)):
             base = Path(tmp) / "private"
             base.mkdir(mode=0o700)
             path = base / SOB

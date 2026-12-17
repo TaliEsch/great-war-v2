@@ -7,7 +7,7 @@ import sys
 import tempfile
 from pathlib import Path
 
-from tools.selector import selector
+from tools.maps.selector import selector
 from tools.twwf import game
 from tools.twwf import package as pkg
 
