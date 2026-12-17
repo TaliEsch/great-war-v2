@@ -8,7 +8,7 @@ from pathlib import Path
 import numpy as np
 
 from tools.maps.mapformat import identity
-from tools.maps.mapformat.contours import envelope
+from tools.maps.mapformat.contours import _extend, envelope
 from tools.twwf.tests import registered
 
 from .test_probes import cli
@@ -35,6 +35,26 @@ class Contours(unittest.TestCase):
                 envelope(bad)
         with self.assertRaisesRegex(ValueError, "invalid pass count"):
             envelope(base, -1)
+
+    def test_later_hits(self):
+        base = np.ones((3, 5), dtype="<i2")
+        base[1, 0] = 33
+        # One extra step recovers the second interior cell, losing the first.
+        start = envelope(base, 1).astype(np.int32)
+        goal = start.copy()
+        goal[1, 2] = 2
+        result = _extend(start, goal, goal != start)
+        self.assertEqual(result["extension"]["peak"], (1, 301, 1))
+        self.assertEqual(result["extension"]["best"], (1, 300))
+        self.assertEqual(result["extension"]["never"], 0)
+        self.assertEqual(result["extension"]["selective"], dict(at=301, wrong=0, over=0))
+        # Starting below the target, the first step jumps from 1 to 5, not a clipped 3.
+        start = base.astype(np.int32)
+        goal = start.copy()
+        goal[1, 1] = 3
+        result = _extend(start, goal, goal != start)
+        self.assertEqual(result["extension"]["selective"], dict(at=301, wrong=1, over=1))
+        self.assertEqual(result["extension"]["never"], 1)
 
     def test_predictions(self):
         root = Path(self.enterContext(tempfile.TemporaryDirectory())).resolve()
@@ -70,6 +90,11 @@ class Contours(unittest.TestCase):
         self.assertEqual(heights["missing"]["count"], 1)
         self.assertEqual(heights["prior"], 1)
         self.assertEqual(heights["next_pass"], 1)
+        self.assertEqual(heights["extension"]["selective"], dict(at=301, wrong=1, over=0))
+        self.assertEqual(heights["extension"]["never"], 1)
+        self.assertEqual(heights["extension"]["still_low"], 1)
+        self.assertTrue(heights["extension"]["fixed"])
+        self.assertEqual(heights["extension"]["through"], 301)
         for small in (base[:2], base[:, :2]):
             with self.assertRaisesRegex(ValueError, "expected TED interior"):
                 cli("contours", *save("small.ted", small, 255))
@@ -82,6 +107,7 @@ class Contours(unittest.TestCase):
         self.assertEqual(report["train"]["heights"]["missing"], {"count": 0})
         self.assertEqual(report["train"]["masks"]["special"], 6)
         self.assertEqual(report["train"]["masks"]["off_band"], 0)
+        self.assertGreater(report["holdout"]["heights"]["extension"]["selective"]["over"], 0)
         self.assertEqual(report["holdout"]["masks"]["trained"], 1)
         self.assertEqual(report["holdout"]["masks"]["unseen"], 4)
         self.assertEqual(report["holdout"]["masks"]["wrong_known"], 2)
@@ -113,7 +139,12 @@ class Contours(unittest.TestCase):
         self.assertEqual(second["masks"]["wrong_known"], 0)
         self.assertEqual(second["masks"]["unseen"], 898)
         self.assertEqual(second["masks"]["unequal_36_37"], 0)
-        for record in report.values():
+        for record, peak, step in ((first, [857, 319, 36209], 324), (second, [1114, 346, 26459], 355)):
+            extra = record["heights"]["extension"]
+            self.assertEqual(extra["best"], [record["heights"]["missing"]["count"], 300])
+            self.assertEqual(extra["peak"], peak)
+            self.assertEqual(extra["never"], 0)
+            self.assertEqual(extra["selective"], dict(at=step, wrong=0, over=0))
             self.assertEqual(record["masks"]["unequal_37_38"], 0)
             self.assertEqual(record["masks"]["values"]["39"], [255])
             for key in ("prior", "next_pass"):

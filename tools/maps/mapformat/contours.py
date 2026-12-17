@@ -82,6 +82,54 @@ def _bytes(terrain, table):
     ), table
 
 
+def _selective(prediction, target):
+    # Oracle control only: freeze exact cells, without clipping any individual step.
+    grid = prediction.copy()
+    step = PASSES
+    while step < 2 * PASSES and np.any(grid != target) and not np.any(grid > target):
+        step += 1
+        previous = grid.copy()
+        _step(grid)
+        np.copyto(grid, previous, where=previous == target)
+        if np.array_equal(previous, grid):
+            break
+    return dict(at=step, wrong=int(np.count_nonzero(grid != target)), over=int(np.count_nonzero(grid > target)))
+
+
+def _extend(prediction, target, missed):
+    # A rising cell may skip the target or reach it and then overshoot.
+    selective = _selective(prediction, target)
+    reached = np.zeros_like(missed)
+    best, peak = (int(missed.sum()), PASSES), (0, PASSES, 0)
+    for step in range(PASSES + 1, 2 * PASSES + 1):
+        previous = prediction.copy()
+        _step(prediction)
+        fixed = np.array_equal(previous, prediction)
+        hit = prediction == target
+        reached |= hit
+        wrong = int(hit.size - hit.sum())
+        if step == PASSES + 1:
+            following = wrong
+        best = min(best, (wrong, step))
+        recovered = int(np.count_nonzero(hit & missed))
+        if recovered > peak[0]:
+            peak = recovered, step, int(np.count_nonzero(~hit & ~missed))
+        if fixed:
+            break
+    return dict(
+        next_pass=following,
+        extension=dict(
+            through=step,
+            fixed=fixed,
+            best=best,
+            peak=peak,
+            selective=selective,
+            never=int(np.count_nonzero(missed & ~reached)),
+            still_low=int(np.count_nonzero(prediction < target)),
+        ),
+    )
+
+
 def _heights(terrain):
     base = terrain.heights[BASE]
     target = terrain.heights[38].astype(np.int32)
@@ -90,14 +138,14 @@ def _heights(terrain):
     before = int(np.count_nonzero(prediction != target))
     _step(prediction)
     error = prediction - target
-    _step(prediction)
+    missed = error != 0
     return dict(
         delta=[int(delta.min()), int(delta.max())],
         raised=int(np.count_nonzero(delta > 0)),
         prior=before,
-        next_pass=int(np.count_nonzero(prediction != target)),
+        **_extend(prediction, target, missed),
         error=[int(error.min()), int(error.max())],
-        missing=footprint((error != 0).T),
+        missing=footprint(missed.T),
     )
 
 
