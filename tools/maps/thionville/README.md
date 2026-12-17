@@ -34,7 +34,6 @@
 
 ## Side effects
 - [Private editor procedure](../../../maps/thionville/README.md): `author` writes sources; `readback.assets()` returns 13 files in memory.
-  [Ground](../../../docs/tests/ground.md): `kit.files(rev, src)` admits only the 13 pinned layers and private controls.
-  `probe.controls(revision, stock_src)` builds private TEST XML, scripts and manager labels in memory; `probe.replay` checks the sealed Lua.
+  [Ground](../../../docs/tests/ground.md) authenticates these against [reviewed pins](../../../maps/thionville/ground.json) before packaging.
 - [Pilot criteria](../../../docs/designs/deep-front.md): a scheduled move proves neither a native
   push nor persistence. Inspect actual work, condition, facing and ownership before construction.

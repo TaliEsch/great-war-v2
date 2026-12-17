@@ -716,12 +716,12 @@ def layers_archive(rev, out):
 
 def ground_archive(rev, out, lua):
     """Seal only the private scheduled pair, with its own guide and extracted-script replay."""
-    kit = import_module("tools.maps.thionville.kit")
+    kit = import_module("tools.maps.mapformat.edge")
     src = WORK / "game/ModTools/src"
     files = kit.files(rev, src)
 
     def validate(root):
-        kit.probe.replay(lua, root, src)
+        kit.replay(lua, root, src)
 
     return _test_archive(rev, out, files, "ground", validate)
 
