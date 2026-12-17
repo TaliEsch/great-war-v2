@@ -47,7 +47,7 @@ class Relief(unittest.TestCase):
 
     def test_save(self):
         native = local(self.work / relief.NATIVE, stored())
-        self.enterContext(patch.dict(relief.kit.PINS, {relief.NATIVE: mapio.digest(native)}))
+        self.enterContext(patch.dict(relief.edge.PINS, {relief.NATIVE: mapio.digest(native)}))
         local(self.work / "console", b"Tctl 1 87000\n")
         local(self.maps / (relief.OUTPUT + ".sob"))
         cpd = local(self.maps / (relief.OUTPUT + ".cpd"), self.parts[elevation.TRIAL + elevation.SOURCE + ".cpd"])

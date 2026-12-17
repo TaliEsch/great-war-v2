@@ -34,7 +34,7 @@
   `regions(cells)` only clears declared bits. No build permission inferred. [Thionville](../thionville/territory.py).
 
 ## Side effects
-- `calibrate` temporarily stages an authenticated independent W20 checkpoint. Offline edits emit a new 0600 layer in
-  fresh scratch under `/tmp/opencode`, or `--output` an absent absolute file in a private physical 0700 subdirectory there.
+- `edge.files(rev, src)` authenticates [Ground](../../../maps/thionville/ground.json), composes both TEST windows and joins their private controls. `edge.replay(lua, root, src)` checks the extracted scripts, never installs.
+- `calibrate` temporarily stages an authenticated independent W20 checkpoint. Offline edits emit a new 0600 layer in fresh scratch under `/tmp/opencode`, or `--output` an absent absolute file in a private physical 0700 subdirectory there.
 - Keep outputs private. No CLI editor launch, packaging or game access. Lead owns [isolated reopen](../../../maps/sample/README.md).
 - `carriage.files(game)` returns the private [Layers](../../../docs/tests/layers.md) kit. `check(root)` verifies the extracted set, including SHARED navigation. Neither installs.

@@ -8,9 +8,10 @@ from tempfile import TemporaryDirectory
 from unittest.mock import patch
 from xml.etree import ElementTree as ET
 
-from tools.maps import edge, variant
+from tools.maps import variant
+from tools.maps.mapformat import edge
 from tools.maps.tests.test_variant import CAMPAIGN_REGION, JUNE, MAY, fields, fixture
-from tools.maps.thionville import kit, layout, probe
+from tools.maps.thionville import layout
 from tools.twwf import package
 from tools.twwf.tests import registered
 
@@ -130,7 +131,7 @@ class Edge(unittest.TestCase):
         self.check_instances(src, ET.fromstring(files[edge.INSTANCES]))
 
     def test_probe(self):
-        files = probe.controls("HEAD", self.src)
+        files = edge.controls("HEAD", self.src)
         with self.assertRaisesRegex(ValueError, "TEST content"):
             package.manifest(files, "HEAD", "docs/DAILY.md")
         exact = {**edge.layers(self.src), **{package.LUA + k: v for k, v in layout.layout(advance=True).items()}}
@@ -138,7 +139,7 @@ class Edge(unittest.TestCase):
         for name, body in exact.items():
             self.assertEqual(files[name], body)
         helpers = {
-            probe.SCRIPTS + "V2_TEST" + suffix + ".lua" for suffix in ("Offer", "Finish", "Ground", "Survey", "Work")
+            edge.SCRIPTS + "V2_TEST" + suffix + ".lua" for suffix in ("Offer", "Finish", "Ground", "Survey", "Work")
         }
         base = set(package.FRONT_INPUTS) - {package.FRONT_LEAVES}
         self.assertEqual(
@@ -183,21 +184,21 @@ class Edge(unittest.TestCase):
                 for ext in ("sob", "cpd", "gpd"):
                     name = f"V2_THIONVILLE_{window}_{layer}.{ext}"
                     layers[name] = name.encode("ascii")
-        self.assertEqual(layers.keys(), kit.PINS.keys())
-        source = self.enterContext(patch.object(kit.readback, "assets", return_value=layers))
+        self.assertEqual(layers.keys(), edge.PINS.keys())
+        source = self.enterContext(patch.object(edge.readback, "assets", return_value=layers))
         with self.assertRaisesRegex(ValueError, "unreviewed ground"):
-            kit.art()
-        self.enterContext(patch.object(kit, "PINS", {k: package.digest(v) for k, v in layers.items()}))
+            edge.art()
+        self.enterContext(patch.object(edge, "PINS", {k: package.digest(v) for k, v in layers.items()}))
         folder = Path(self.enterContext(TemporaryDirectory(dir=package.ROOT)))
         self.enterContext(patch.object(package, "WORK", folder))
-        controls = probe.controls("HEAD", self.src)
-        self.enterContext(patch.object(probe, "controls", return_value=controls))
+        controls = edge.controls("HEAD", self.src)
+        self.enterContext(patch.object(edge, "controls", return_value=controls))
         with (
             patch.dict(controls, {"Data/ART/hidden.ted": b"other"}),
             self.assertRaisesRegex(ValueError, "unexpected bundled art"),
         ):
-            kit.files("HEAD", self.src)
-        replay = self.enterContext(patch.object(probe, "replay"))
+            edge.files("HEAD", self.src)
+        replay = self.enterContext(patch.object(edge, "replay"))
         out = folder / "trial"
         out.mkdir()
         pin = package.ground_archive("HEAD", out, "test-lua")
@@ -214,7 +215,7 @@ class Edge(unittest.TestCase):
         for other in (dict(list(layers.items())[1:]), {**layers, "other.ted": b"other"}):
             source.return_value = other
             with self.assertRaisesRegex(ValueError, "unreviewed ground"):
-                kit.art()
+                edge.art()
 
     def test_synthetic(self):
         before = {p: p.read_bytes() for p in self.src.rglob("*") if p.is_file()}
@@ -228,8 +229,8 @@ class Edge(unittest.TestCase):
         lua = Path(os.environ.get("TWWF_CHECK_ENV", package.WORK / "checks")) / "usr/bin/lua5.1"
         self.assertTrue(lua.is_file(), lua)
         folder = self.src / "V2_TEST"
-        package.stage(folder, probe.controls("HEAD", src))
-        probe.replay(lua, folder, src)
+        package.stage(folder, edge.controls("HEAD", src))
+        edge.replay(lua, folder, src)
 
     def reject(self, root, message, path=REGIONS):
         ET.ElementTree(root).write(self.src / path)

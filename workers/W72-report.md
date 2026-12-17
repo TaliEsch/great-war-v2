@@ -106,7 +106,7 @@ TWWF_SKIRMISH_SAMPLE=work/game TWWF_SLICE_MAPS="$d" python3 -B -m unittest tools
 - Skirmish: cuts 10,698 claim cells incl. 19/153 midpoints (try Allied 02 at 3860,−1980 vs unchanged stock). SHARED SOB alone e8fec514db4e… → 3441520df5c9…, 9,305,926 B; refuses starts, captures or magnets in strip. VALE [−8000,−3200) and RIDGE [3200,8000) before and after native save: 153/153 already unclaimed, 141 clear pairs each. Control radii, slopes and engine placement untested.
 
 ## Dry elevations
-Under heavy, `TWWF_SLICE_MAPS` as above, with original VALE source SOB/GPD and [kit pins](../tools/maps/thionville/kit.py):
+Under heavy, `TWWF_SLICE_MAPS` as above, with original VALE source SOB/GPD and [kit pins](../maps/thionville/ground.json):
 ```sh
 export TWWF_W20_CHECKPOINT=work/W26-4fafd33/checkpoint
 d=$TWWF_SLICE_MAPS; w=$TWWF_W20_CHECKPOINT; m=tools.maps.mapformat
