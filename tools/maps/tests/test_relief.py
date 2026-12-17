@@ -52,6 +52,11 @@ class Relief(unittest.TestCase):
             relief.verify_inputs(self.maps)
         for ext in ("cpd", "gpd", "sob"):
             local(self.maps / (relief.OUTPUT + "." + ext))
+        original = self.maps / (relief.OUTPUT + ".sob")
+        original.unlink()
+        with self.assertRaisesRegex(ValueError, "unexpected relief"):
+            relief.verify_inputs(self.maps, saved=True)
+        local(original)
         relief.verify_inputs(self.maps, saved=True)
         local(copy, b"changed")
         with self.assertRaises(ValueError):

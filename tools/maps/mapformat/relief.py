@@ -23,18 +23,19 @@ def verify_inputs(folder, *, saved=False):
         expected.update(OUTPUT + suffix for suffix in (".cpd", ".sob", ".gpd"))
     names = {p.name for p in folder.iterdir()}
     backup = folder / "Backup"
-    if saved and backup.name in names:
+    present = saved and backup.name in names
+    if present:
         names.remove(backup.name)
+    require(names == expected, "unexpected relief files")
+    for name in expected:
+        mapio.private(folder / name, False)
+    if present:
         mapio.private(backup)
         copies = list(backup.iterdir())
         pattern = re.escape(OUTPUT) + r"![0-9]{4}(?:_[0-9]{2}){2}-[0-9]{2}(?:;[0-9]{2}){2}\.sob"
         require(len(copies) == 1 and re.fullmatch(pattern, copies[0].name), "unexpected backup")
         original = folder / (OUTPUT + ".sob")
-        mapio.private(original, False)
         mapio.verify_file(copies[0], original.stat().st_size, mapio.digest(original))
-    require(names == expected, "unexpected relief files")
-    for name in expected:
-        mapio.private(folder / name, False)
     elevation.verify({k: (folder / k).read_bytes() for k in elevation.PINS})
 
 
