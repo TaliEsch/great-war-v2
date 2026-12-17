@@ -5,6 +5,7 @@ From the repository root, under a heavy claim, use `python3 -B -m tools.twwf.map
 - `inventory [--layout] [PATH ...]` for byte identities and optional layout probes (JSON lines).
   Defaults to `work/game/{SampleMods,TerrainEditorData/ModSampleFiles}`; explicit paths are private files or trees.
   The CH probe inspects only the first stored part, not an integrity validator. TED's zlib stream can end at a flush.
+- `trace [PATH ...]` tests candidate CRC32 coverage and lists tentative chunk boundaries on binary layers.
 - `sob [PATH ...]` decodes, serializes and checks all ten sample SOBs by default.
 - `move FILE ID AXIS VALUE [--output DEST]` edits one top-level leaf coordinate by editor ID.
 - `clear FILE NAME COLUMN ROW [--output DEST]` removes one existing declared region bit at zero-based raster indices.

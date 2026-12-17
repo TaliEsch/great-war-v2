@@ -12,6 +12,7 @@ from tools.twwf import mapio
 from tools.twwf.validation import require
 
 from . import files, identity
+from .ch import trace
 from .probe import survey
 from .sob import AXES, Objects
 
@@ -94,6 +95,9 @@ def run(args):
         for path in files(args.paths):
             if args.verb == "inventory":
                 yield inventory(path, args.layout)
+            elif args.verb == "trace":
+                if path.suffix.lower() != ".sob":
+                    yield trace(path)
             elif path.suffix.lower() == ".sob":
                 yield inspect(path)
 
@@ -106,6 +110,7 @@ def main():
     scan.add_argument("paths", type=Path, nargs="*")
     scan.add_argument("--layout", action="store_true")
     verbs.add_parser("sob").add_argument("paths", type=Path, nargs="*")
+    verbs.add_parser("trace").add_argument("paths", type=Path, nargs="*")
     diff = verbs.add_parser("diff")
     diff.add_argument("before", type=Path)
     diff.add_argument("after", type=Path)
