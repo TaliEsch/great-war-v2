@@ -27,19 +27,19 @@ key Return
 wait 30
 click 697 62
 wait 10
-click 517 1539
+click 217 1108
 wait 16
 snap controls
-click 103 1510
+click 103 1108
 key Home shift+End
 type -570
-click 232 1510
+click 232 1108
 key Home shift+End
 type 540
-click 307 1510
+click 307 1108
 wait 4
 snap range
-click 230 1539
+click 230 1137
 wait 3
 expect scale Information
 key Return
