@@ -263,7 +263,7 @@ Owner decision delegated to Claude. The main count is **finished, player-visible
 
 ## 17 Dec · short loading spikes
 
-Owner via Claude: the Ryzen 7 8700G boosts up to its 95°C junction limit. P31 lost the load on a brief 92.625°C sample. Superseding the instantaneous 92°C cutoff: abort on Tctl ≥95°C immediately or ≥92°C continuously for 10 seconds. A cooler reading breaks the interval. Retain peak evidence. Missing, ambiguous or invalid readings still stop the run. No lower admission threshold, cooldown or unchanged retry. This does not change the nightly mutation pause at 85°C. Claude manages the separate service that disables boost during the client and restores it afterwards; agents never change CPU or boost settings and safety must not rely on that service.
+Owner via Claude: the Ryzen 7 8700G boosts up to its 95°C junction limit. P31 lost the load on a brief 92.625°C sample. Superseding the instantaneous 92°C cutoff: abort on Tctl ≥95°C immediately or ≥92°C continuously for 10 seconds. A cooler reading breaks the interval. Retain peak evidence. Missing, ambiguous or invalid readings still stop the run. No lower admission threshold, cooldown or unchanged retry. This does not change the nightly mutation pause at 85°C. The earlier run-specific boost service is superseded by the [owner’s cap](#17-dec--cpu-boost-cap); agents never change CPU or boost settings and safety must not rely on that service.
 
 ## 17 Dec · maps as data
 
