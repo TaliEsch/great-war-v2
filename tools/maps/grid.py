@@ -24,10 +24,12 @@ def pixel(x, y):
 
 
 def lattice(x, y):
+    """Check a proposed start against known field lattice phases."""
     return (x % PERIOD[0], y % PERIOD[1]) in PHASES
 
 
 def pixels(path):
+    """Read a full neutral RGB height image as one channel."""
     with Image.open(path) as image:
         require(image.mode == "RGB" and image.size == (RASTER_COLS, RASTER_ROWS), "unexpected image")
         a = np.asarray(image)
@@ -36,6 +38,7 @@ def pixels(path):
 
 
 def check_sob(path):
+    """Require an unoccupied base at the default native dimensions."""
     tree = ET.parse(path)
     require(tree.getroot().tag == "ChunkFile", "unexpected object format")
     for name, expected in [

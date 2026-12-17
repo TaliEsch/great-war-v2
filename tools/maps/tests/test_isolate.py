@@ -154,6 +154,9 @@ class Recipes(unittest.TestCase):
     def test_sample_is_readonly(self):
         job = mapio.recipe("sample/marker")
         self.assertTrue(job.readonly)
+        self.assertTrue(mapio.recipe("sample/marker", "combined").readonly)
+        with self.assertRaisesRegex(ValueError, "incorrect overlay"):
+            mapio.recipe("quentin/init", "combined")
         drive.validate(job.steps, job.mode)
         for key, mode in [("sample/marker", "field"), ("sample/write", "sample"), ("quentin/grid", "sample")]:
             bad = deepcopy(mapio.MODEL)
@@ -210,7 +213,7 @@ class Launch(unittest.TestCase):
             self.args("sample/marker")
         with patch("tools.maps.mapformat.reopen.inspect", return_value="sample-receipt") as inspect:
             args = self.args("sample/marker")
-            inspect.assert_called_once_with(sample)
+            inspect.assert_called_once_with(sample, None)
             self.assertEqual(
                 args[args.index("/" + mapio.DOCS) - 2 : args.index("/" + mapio.DOCS)], ["--ro-bind", str(sample)]
             )
