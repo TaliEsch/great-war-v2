@@ -92,6 +92,7 @@ Run from the repository root. Public commands are thin entry points; Python impo
 | `isolate` | Private roots, namespace, lock, process/service checks, thermal guard, timeout and teardown. Uses `thermal.py` (refuse/abort at ≥92°C or missing). Sole editor launcher for `drive`. No game launch or map logic. |
 | `drive` | Interpret validated editor actions, wait for observed states, emit evidence. `screen` reads images, transforms coordinates and compares masks; never launches or clicks. |
 | `mapio` | Read, validate and write original map inputs and editor outputs. Map dimensions, palettes, steps and geometry are data, not Python branches per field. |
+| `grid` | Shared 22 × 27 patch workspace, dry terrain checks and sample projection. No import of any individual field design. |
 | `sim` | Consume the map model and explicit inputs, return paired results. Route and experiment *screens* belong here, not in UI `screen`. No launching, packaging or result promotion. |
 | `package` | Combine selected XML, text, Lua and approved field exports into one installable ZIP. No edits to worker inputs, Steam or owner folders. |
 | `art` (optional, after trial) | Shared `tools/twwf/art.py` only if stock scenery is unsuitable. Original decorative meshes via headless Blender → FBX → private 2alo under `isolate`; `package` consumes private exports. No shipped or third-party assets, textures or binaries in git. |

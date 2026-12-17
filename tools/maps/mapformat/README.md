@@ -9,7 +9,7 @@
   Probes bound the first stored part (32 MiB inflation limit); these are not integrity validators.
 - `ranges PATH ...` probes body then directory CRC; `residuals PATH ...` compares alternatives (needs libxxhash.so.0).
 - `sob`, `cpd`, `gpd` or `terrain` with `[PATH ...]` verify exact reconstruction and inventory decoded fields.
-- `move FILE ID AXIS VALUE` edits one top-level coordinate. `clear FILE NAME COLUMN ROW` removes one declared region bit.
+- `move FILE ID AXIS VALUE` edits one top-level coordinate. `clear FILE NAME COLUMN ROW` removes one declared region bit. `Objects.bounds(pair)` replaces two horizontal bounds and verifies the reparse.
 - `paint FILE X0 Y0 X1 Y1` sets [movement](../../../workers/W72-cpd-report.md) 0→4; `reserve` paints MapSpawnZone 0→2.
   `calibrate PATCH.cpd` stages W20 and compares predicted paint to W26 patchb byte-for-byte.
 - `unflag FILE MESH X Y LAYER TRIANGLE` sets a navigation flag 1→0. `mesh-diff BEFORE AFTER` separates link churn.

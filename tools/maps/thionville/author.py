@@ -1,24 +1,38 @@
 """Prepare a private pair for the native editor. Not an installer or playable package."""
 
 import argparse
+import os
 import xml.etree.ElementTree as ET
 
 import numpy as np
 from PIL import Image
 
 from tools.maps import mapio
+from tools.maps.grid import (
+    CORE_COVERAGE,
+    CTRL,
+    HEIGHT_ERROR,
+    MAPS,
+    MEAN_ERROR,
+    NAME,
+    SHARED,
+    WORK,
+    check_sob,
+    lattice,
+    pixel,
+    pixels,
+)
 from tools.maps.mapio import require
-from tools.maps.studio.verify import MAPS, NAME, WORK, check_sob, overview, pixels
-from tools.maps.woodland.editor.dossier import NAMES
-from tools.maps.woodland.editor.seed import CORE_COVERAGE, CTRL, HEIGHT_ERROR, MEAN_ERROR, SHARED, lattice, pixel
+from tools.maps.screen import travel as overview
 from tools.twwf import package
 
 from .plan import windows
 from .relief import HIGH, LOW, height
 from .reserve import band
-from .territory import paint
+from .territory import BITS, paint
 
-TITLE = "V2_THIONVILLE"
+NAMES = list(BITS)
+TITLE = mapio.MODEL["files"]["thionville"]
 INPUT = WORK / "inputs" / (NAME + ".png")
 DRY = MAPS / (NAME + "_SHARED.sob")
 
@@ -128,6 +142,7 @@ def reserves():
 
 def main():
     """Write only to this checkout's private editor scratch."""
+    os.umask(0o077)
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("stage", choices=("height", "layers", "reserve"))
     args = parser.parse_args()

@@ -10,14 +10,13 @@ import hashlib
 import heapq
 import json
 import math
-import xml.etree.ElementTree as ET
 from collections import defaultdict
-from pathlib import Path
 
 import numpy as np
 from PIL import Image
 
-from tools.maps.mapio import DOCS, readback, require
+from tools.maps.grid import MAPS, NAME, WORK, check_sob, pixels
+from tools.maps.mapio import ROOT, readback, require
 from tools.maps.quentin import field
 from tools.maps.screen import travel as overview
 
@@ -25,14 +24,6 @@ MIN_OVERLAP = 0.8
 GOAL_COUNT = 3
 MIN_COVERAGE = 0.98
 MAX_ERROR = 2
-
-
-ROOT = Path(__file__).resolve().parents[3]
-
-
-WORK = ROOT / "work"
-MAPS = WORK / DOCS
-NAME = "V2_QC_PORTAL"
 
 
 def distances(edges, sources, omitted=None):
@@ -121,34 +112,12 @@ def compare(original, exported):
     require(delta.max() <= MAX_ERROR and delta.mean() <= 1, "round trip changed relief")
 
 
-def pixels(path):
-    with Image.open(path) as image:
-        require(image.mode == "RGB" and image.size == (field.WIDTH, field.HEIGHT), "unexpected image")
-        a = np.asarray(image)
-        require(np.all(a == a[:, :, :1]), "expected neutral height")
-        return a[:, :, 0]
-
-
 def artifact(path):
     require(path.resolve() == path and path.is_file() and path.stat().st_size > 0, str(path))
     data = path.read_bytes()
     digest = hashlib.sha256(data).hexdigest()
     print(path.name, len(data), digest)
     return digest
-
-
-def check_sob(path):
-    tree = ET.parse(path)
-    require(tree.getroot().tag == "ChunkFile", "unexpected object format")
-    for name, expected in [
-        ("MAP_WIDTH_CHUNK", [27320]),
-        ("MAP_HEIGHT_CHUNK", [33520]),
-        ("MAP_MIN_BOUNDS_CHUNK", [-12440, -15540, 0]),
-        ("MAP_MAX_BOUNDS_CHUNK", [12440, 15540, 0]),
-    ]:
-        value = tree.findtext(f'.//MicroChunk[@Name="GameModeClass::{name}"]/*')
-        require(value and list(map(float, value.split())) == expected, "wrong dimensions: " + name)
-    require(not tree.findall('.//String[.="MARKER_PLAYER_START"]'), "stray control markers")
 
 
 def main():
