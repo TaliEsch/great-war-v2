@@ -57,6 +57,24 @@ class Passability:
         """Reconstruct the directory, metadata, records and compression from decoded fields."""
         return self._build(self.primary, self.secondary)
 
+    @property
+    def elevations(self):
+        """Return secondary float32 elevations [y,x], aligned with TED rows."""
+        return self.secondary[:, :, 1:].view("<f4")[:, :, 0].T
+
+    def with_elevations(self, z):
+        """Replace only the secondary float32s, preserving every other lane. No navigation update."""
+        require(
+            isinstance(z, np.ndarray)
+            and z.dtype == np.dtype("<f4")
+            and z.shape == self.elevations.shape
+            and np.isfinite(z).all(),
+            "invalid CPD elevation grid",
+        )
+        records = self.secondary.copy()
+        records[:, :, 1:].view("<f4")[:, :, 0] = z.T
+        return self._replace_secondary(records)
+
     def lower_ulp(self, x, y):
         """Mark one secondary elevation by a float32 step; do not touch movement or reserve."""
         w, h = self.movement.shape
@@ -65,6 +83,9 @@ class Passability:
         z = records[x, y, 1:].view("<f4")
         require(np.isfinite(z[0]) and z[0] > np.finfo("f4").min, "invalid CPD elevation")
         z[0] = np.nextafter(z[0], np.float32(-np.inf))
+        return self._replace_secondary(records)
+
+    def _replace_secondary(self, records):
         changed = self._build(self.primary, records)
         check = Passability(changed)
         require(
