@@ -198,6 +198,21 @@ Known_Timer()
         with self.assertRaisesRegex(ValueError, "Main"):
             self.lua(source)
 
+    def test_handover_getters_require_exact_entry_and_private_export(self):
+        source = "return PGGame.Get_Trench_Occupied_By_Company(1)"
+        self.script.write_text(source)
+        with self.assertRaisesRegex(ValueError, "undocumented Lua"):
+            data.check_lua(self.mod, None, None)
+        path = self.script.parent / "MapScripts/V2_Handover.lua"
+        path.parent.mkdir()
+        self.script.rename(path)
+        self.assertEqual(data.check_lua(self.mod, None, None), 1)
+        with self.assertRaisesRegex(ValueError, "undocumented Lua"):
+            data.check_lua(self.mod, self.stock, self.manual)
+        path.write_text("PGServer.Kill_Object(1)")
+        with self.assertRaisesRegex(ValueError, "undocumented Lua"):
+            data.check_lua(self.mod, None, None)
+
     def test_project_field_not_callable(self):
         self.script.write_text("if PG.IsLoad then PGGame.Get_Instance_Name() end")
         self.assertEqual(data.check_lua(self.mod, None, None), 1)

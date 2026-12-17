@@ -5,6 +5,7 @@
 - [TEST panel](../../docs/tests/panel.md): `python3 -B -m tools.twwf.panel --TEST P12 map M04a` emits one private frame row on stdout, never input or gameplay.
 - `validation` provides `SEATS`, `require`, `number`, `integer`, `label`, `unique`, `one` and `text`; `tools.sim.data` re-exports them.
 - `python3 -B -m tools.twwf.game_data` reads private `--stock work/game/ModTools/src --manual work/web/manual.txt` by default. CI `--project-only` checks XML links and Lua API usage against declared project imports only. Both use luacheck’s parser, never execute or copy game code.
+- Only `MapScripts/V2_Handover.lua` gets the extra campaign and garrison API declarations in project-only checks. Private checks still resolve the actual exported names.
 - `sim.probe(model, case, radius)` scores paired routes for a `Scenario`; the model supplies the solver. `economy.Account` models paid orders, attacks and research; `holdings` projects local stocks after one loss. Hypothesis checks these offline assumptions, not game behaviour.
 - `package.english_table(strings)` writes ordered IDs with English in all 20 locale columns. `package.archive_check(files, out, basename, validate)` seals a normal ZIP; `player_only` excludes TEST code and clock overrides on write and read.
 - `python3 -B -m tools.finish --TEST clock --multiplier 11` (or 40) uses `package.finish_archive`: TEST-only May clock, not `--TEST attacker --scale 1` (forced). No install.

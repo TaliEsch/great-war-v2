@@ -57,6 +57,25 @@ files['mod/Data/luaversions/current/lua/MapScripts/V2_Front.lua'] = {
                               'Get_Current_Front_Age'}},
         Misc = {fields = {'ListBoxText_Set_Text','ListBoxText_Add_Text','ListBoxText_Set_Hidden'}}}
 }
+-- The campaign handover can observe the garrison but never order it.
+files['mod/Data/luaversions/current/lua/MapScripts/V2_Handover.lua'] = {
+    globals = {'SetObjectiveText', 'GamePhaseStarted_Handler', 'MainObjectiveTimerComplete',
+               'ServerTacticalStrategicScriptEvent_Handler'},
+    read_globals = {
+        'Get_Is_Campaign', 'Get_Is_Human_Attacker', 'Get_Instance_Name', 'Is_Player_Human',
+        'Create_Timer', 'Start_Timer', 'Stop_Timer', 'Is_Timer_Active', PG = {fields = {'IsLoad'}},
+        MapData = {fields = {'CurrentModeStringCheck', SideAInfo = {fields = {'PlayerRef', 'TeamRef', 'CTrenchObjRef',
+            'CTrenchMapLoc', 'FactionRef'}}, SideBInfo = {fields = {'PlayerRef', 'TeamRef', 'FactionRef'}}}},
+        Phase01_ObjectiveObjects = {fields = {Bonus_01 = objective, Bonus_02 = objective, MainObjective = objective}},
+        PGServer = {fields = {'Get_Current_Defender_Strategic_Region', 'Get_Current_Front_Age',
+                              'Get_Current_Front_Battle_Count'}},
+        Misc = {fields = {'ListBoxText_Set_Text', 'ListBoxText_Add_Text', 'ListBoxText_Set_Hidden'}},
+        PGGame = {fields = {'Get_Object_By_Name', 'Get_Object_By_ID', 'Is_Object_Valid', 'Get_Object_ID',
+            'Get_Object_Name', 'Get_Capture_Point_Owning_Team', 'Get_Object_Owner_Player', 'Get_Company_Health',
+            'Is_Object_In_State', 'Get_Trench_Occupation', 'Get_Trench_Occupied_By_Company',
+            'Get_Companies_Occupying_Trench', 'Create_ObjectSet', 'ObjectSet_Values'}}
+    }
+}
 -- Private TEST entries, never gameplay privileges in mod/.
 local test_map = {fields = {'CurrentModeStringCheck', 'SideAInfo', 'SideBInfo'}}
 files['tools/lua/V2_TESTFinish.lua'] = {
@@ -160,7 +179,7 @@ files['tools/lua/retired/V2_Relief.lua'] = {read_globals = {'Get_Timer_Remaining
 for _, path in ipairs({
     'maps/historical/bellicourt/test_probe', 'maps/historical/bellicourt_start/delivery', 'maps/historical/bellicourt_start/fixture', 'lint/selene-std',
     'lua/crises', 'lua/field_refs', 'lua/finish', 'lua/fort', 'lua/front', 'lua/front_memory', 'lua/ground',
-    'lua/harness', 'lua/layouts', 'lua/lobby', 'lua/orders', 'lua/preparation', 'lua/starts', 'lua/test_state',
+    'lua/handover', 'lua/harness', 'lua/layouts', 'lua/lobby', 'lua/orders', 'lua/preparation', 'lua/starts', 'lua/test_state',
     'lua/bounds', 'lua/survey', 'lua/test_wallet', 'lua/work'
 }) do
     files['tools/' .. path .. '.lua'] = {std = 'lua51'}
