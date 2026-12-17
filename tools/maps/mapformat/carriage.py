@@ -11,15 +11,17 @@ from . import quartet, reopen
 LABELS = 6
 STEM = reopen.STEM
 INSTANCES = "Data/XML/" + STEM + "_Instances.xml"
+LUA = "Data/luaversions/current/lua/"
+TEMPLATE = LUA + "TrenchTemplates/" + STEM + "_TMP_"
 STOCK = {
-    "Data/Art/Textures/SRGB/PUB_20x25_MAP_01_00.tga": "c9a68d726517fbe8165815df32317a2c44c2b48e9f0726673b60c06de235cc60",
+    "Data/Art/Textures/SRGB/" + STEM + ".tga": "c9a68d726517fbe8165815df32317a2c44c2b48e9f0726673b60c06de235cc60",
     "Data/XML/ModConfig.xml": "5c832de6f30729dea57469cd34acb9ea5ba0e793b6e7787d7207bca5d897cdb2",
-    "Data/XML/PUB_20x25_MAP_01_00_Instances.xml": "ab717ed411d19d2d3245fec55b69eb5766d0c8d5dbeca8450cf7d5793f5aefd2",
-    "Data/luaversions/current/lua/MapScripts/PUB_20x25_MAP_01_00.lua": "f0d6704f32cce2cd7da8f97898840432f6f2fd6d2e314c69aa58023e7b5f175b",
-    "Data/luaversions/current/lua/TrenchTemplates/PUB_20x25_MAP_01_00_TMP_NORTH_000.lua": "5c701e4c32306d369633941e23b04053087f74835a01bce853d01486fc1f6408",
-    "Data/luaversions/current/lua/TrenchTemplates/PUB_20x25_MAP_01_00_TMP_NORTH_000_PLAYER.lua": "5c701e4c32306d369633941e23b04053087f74835a01bce853d01486fc1f6408",
-    "Data/luaversions/current/lua/TrenchTemplates/PUB_20x25_MAP_01_00_TMP_SOUTH_000.lua": "3e027eed8f58e77a18ca8cee0d3c53c79ba97b2e5bf70d16da3c04c027f4eb61",
-    "Data/luaversions/current/lua/TrenchTemplates/PUB_20x25_MAP_01_00_TMP_SOUTH_000_PLAYER.lua": "3e027eed8f58e77a18ca8cee0d3c53c79ba97b2e5bf70d16da3c04c027f4eb61",
+    INSTANCES: "ab717ed411d19d2d3245fec55b69eb5766d0c8d5dbeca8450cf7d5793f5aefd2",
+    LUA + "MapScripts/" + STEM + ".lua": "f0d6704f32cce2cd7da8f97898840432f6f2fd6d2e314c69aa58023e7b5f175b",
+    TEMPLATE + "NORTH_000.lua": "5c701e4c32306d369633941e23b04053087f74835a01bce853d01486fc1f6408",
+    TEMPLATE + "NORTH_000_PLAYER.lua": "5c701e4c32306d369633941e23b04053087f74835a01bce853d01486fc1f6408",
+    TEMPLATE + "SOUTH_000.lua": "3e027eed8f58e77a18ca8cee0d3c53c79ba97b2e5bf70d16da3c04c027f4eb61",
+    TEMPLATE + "SOUTH_000_PLAYER.lua": "3e027eed8f58e77a18ca8cee0d3c53c79ba97b2e5bf70d16da3c04c027f4eb61",
 }
 
 

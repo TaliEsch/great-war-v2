@@ -52,7 +52,7 @@ if __name__ == "__main__":
         required=True,
         choices=("attacker", "defender", "clock", "hq", "offer", "wallet", "ground", "layers"),
         dest="winner",
-        help="request victory, shorten time, test HQ, offer German surrender, observe budgets, try VALE to RIDGE or check sample layers",
+        help="private battle result, budget, VALE to RIDGE or terminal map test",
     )
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--scale", type=int, choices=(1, 2), help="1 ordinary, 2 great (requested only)")
