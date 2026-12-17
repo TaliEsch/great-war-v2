@@ -237,9 +237,11 @@ class Edge(unittest.TestCase):
         folder = Path(self.enterContext(TemporaryDirectory(dir=package.ROOT)))
         self.enterContext(patch.object(package, "WORK", folder))
         controls = edge.controls("HEAD", self.src)
-        with patch.object(edge, "controls", return_value=controls), patch.dict(
-            controls, {"Data/ART/hidden.ted": b"other"}
-        ), self.assertRaisesRegex(ValueError, "unexpected bundled art"):
+        with (
+            patch.object(edge, "controls", return_value=controls),
+            patch.dict(controls, {"Data/ART/hidden.ted": b"other"}),
+            self.assertRaisesRegex(ValueError, "unexpected bundled art"),
+        ):
             edge.files("HEAD", self.src)
         for dig in (False, True):
             with self.subTest(dig=dig):
@@ -254,8 +256,10 @@ class Edge(unittest.TestCase):
         out = folder / mode
         out.mkdir()
         src = folder / "game/ModTools/src"
-        with patch.object(edge, "replay") as replay, patch.object(edge, "files", wraps=edge.files) as files, patch.object(
-            edge, "layers", return_value=edge.layers(self.src)
+        with (
+            patch.object(edge, "replay") as replay,
+            patch.object(edge, "files", wraps=edge.files) as files,
+            patch.object(edge, "layers", return_value=edge.layers(self.src)),
         ):
             pin = package.ground_archive("HEAD", out, "test-lua", dig=dig)
         root = out / "V2_TEST"
