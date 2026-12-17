@@ -61,7 +61,9 @@
         "Force_Team_Loss": "fun(team: integer, scale: integer)"
     },
     "wallet": {
-        "Phase01_ObjectiveObjects": "{Bonus_01: {Obj: string}}",
+        "Get_Is_Campaign": "fun(): boolean",
+        "PGGame": "{Get_Object_Attribute_Value: (fun(player: userdata, name: string): number?), Get_Player_Population: (fun(player: userdata): number?)}",
+        "Phase01_ObjectiveObjects": "{Bonus_01: {Obj: string}, Bonus_02: {Obj: string}}",
         "Get_Player_Currency": "fun(player: userdata): number",
         "Is_Player_Human": "fun(player: userdata): boolean"
     },
