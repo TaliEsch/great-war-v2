@@ -2,12 +2,37 @@
 
 import struct
 import zlib
+from itertools import islice
+
+from tools.twwf.validation import require
 
 from . import identity
 
 HEADER = struct.Struct("<9I")
 PAIR = struct.Struct("<2I")
 ALL = 0xFFFFFFFF
+MAX_PLAIN = 32 << 20
+
+
+def first_part(data):
+    """Bound the first stored part and distinguish a sync flush from an entire stream."""
+    require(len(data) >= HEADER.size, "short CH header")
+    fields = HEADER.unpack_from(data)
+    size = fields[4]
+    require(0 < size <= len(data) - HEADER.size, "invalid first CH part size")
+    part = data[HEADER.size : HEADER.size + size]
+    if not fields[1] & 1:
+        return fields, part, part
+    stream = zlib.decompressobj()
+    try:
+        plain = stream.decompress(part, MAX_PLAIN + 1)
+    except zlib.error as error:
+        raise ValueError("invalid CH zlib stream") from error
+    require(len(plain) <= MAX_PLAIN and not stream.unconsumed_tail, "CH probe expansion limit")
+    require(
+        not stream.unused_data and (stream.eof or part.endswith(b"\x00\x00\xff\xff")), "unexpected CH stream boundary"
+    )
+    return fields, part, plain
 
 
 def _checks(data, payload):
@@ -29,6 +54,8 @@ def _sections(data):
         tag, size = PAIR.unpack_from(data, offset)
         if size >> 31:
             size &= 0x7FFFFFFF
+        if size > len(data) - offset - PAIR.size:
+            return  # Only report complete candidate sections in this part.
         yield tag, size, data[offset + 8 : offset + 8 + min(32, size)].hex()
         offset += 8 + size
 
@@ -36,9 +63,7 @@ def _sections(data):
 def trace(path):
     """Test candidate checksums and inspect apparent binary chunk boundaries."""
     data = path.read_bytes()
-    fields = HEADER.unpack_from(data)
-    first = data[36 : 36 + fields[4]]
-    payload = zlib.decompressobj().decompress(first, 32 << 20) if fields[1] & 1 else first
+    fields, first, payload = first_part(data)
     return dict(
         name=path.name,
         **identity(data),
@@ -46,6 +71,6 @@ def trace(path):
         plain=len(payload),
         check=hex(fields[2]),
         matches=list(_checks(data, payload)),
-        chunks=list(_sections(payload))[:8],
+        chunks=list(islice(_sections(payload), 8)),
         end=payload[-16:].hex(),
     )

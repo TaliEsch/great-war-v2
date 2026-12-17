@@ -11,7 +11,7 @@ import numpy as np
 from tools.twwf import mapio
 from tools.twwf.validation import require
 
-from . import files, identity
+from . import BINARY, OBJECTS, SUFFIXES, files, identity
 from .ch import trace
 from .probe import survey
 from .sob import AXES, Objects
@@ -84,6 +84,7 @@ def run(args):
     if args.verb == "diff":
         yield difference(args.before.read_bytes(), args.after.read_bytes())
     elif args.verb in ("move", "clear"):
+        require(args.source.suffix.lower() in OBJECTS, "expected .sob file")
         data = args.source.read_bytes()
         layer = Objects(args.source, data)
         if args.verb == "move":
@@ -92,13 +93,13 @@ def run(args):
             changed = layer.clear(args.name, args.column, args.row)
         yield dict(**difference(data, changed), output=emit(args.source.name, changed, args.output))
     else:
-        for path in files(args.paths):
+        suffixes = {"inventory": SUFFIXES, "trace": BINARY, "sob": OBJECTS}
+        for path in files(args.paths, suffixes[args.verb]):
             if args.verb == "inventory":
                 yield inventory(path, args.layout)
             elif args.verb == "trace":
-                if path.suffix.lower() != ".sob":
-                    yield trace(path)
-            elif path.suffix.lower() == ".sob":
+                yield trace(path)
+            else:
                 yield inspect(path)
 
 
