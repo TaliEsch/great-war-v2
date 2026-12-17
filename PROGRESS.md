@@ -38,6 +38,8 @@
 
 ## Daily and scope
 
+**0.10 `v2-day3.1`** · `6cd774048a44`: private daily sealed and staged 22:06 UTC with `python3 -B -m tools.daily --install`. The Depot I name and timing request changed from P7; both skirmish scripts match Day 3. No TEST. [Archive pin](HANDOFF.md#operational-pins). Not for the trial.
+
 **Earlier 0.9 `v2-day3`** · `21097e9d14b0`: [staged offline](docs/archive/PROGRESS-archive.md#17-dec-0455-utc--day-3-offline-rehearsal-only), played once in [P16](docs/tests/E6.md), Belleau only. Initially disabled; enabled alone, restarted and Loaded. Normal exit, removal and restoration confirmed. The sealed ZIP's instructions predate this clarification; they do not authorize play.
 
 **2 standalone skirmish fields with limited proof** ([Day 2](docs/tests/day2-results.md)): Belleau Waist setup and Bellicourt field, not Y transit. One campaign purchase pilot. **0/8 full systems; 0 matched calibration comparisons.** No balance claim. The depot experiment excludes this daily from the trial.
@@ -67,6 +69,8 @@
 **Daily integrated build · verified-only owner checkpoint 22 Dec evening unless cancelled · no freeze or fixed final deadline.** Keep all eight and maps in scope as backlog, not simultaneous designs. A skirmish does not verify a campaign feature. Play-tests run in play-test workers via `../real-game-run` (AGENTS, owner 16 Dec). At risk: precise physical damage replay, permanent point control and the cross-battle state bridge. No full railway simulator or per-unit XP system forecast.
 
 ## Known debt
+
+- #239 lows: synthetic stock-node mutation and mismatched base-pair tests deferred under [gameplay first](OWNER-DECISIONS.md#17-dec--gameplay-before-tools). The private build checks real stock and both immutable kit digests, and readback checks the composed pair. Add those isolated negatives when this path next needs a gameplay change.
 
 - #202 low: shared edge selection still imports the two legacy layout/readback adapters. [W83](workers/W83.md) prepared a conversion. Held with #224 under the asset freeze; no qualifying defect.
 
