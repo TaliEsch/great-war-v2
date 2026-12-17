@@ -34,6 +34,7 @@ probes=(
     tools/lua/V2_TESTFinish.lua
     tools/lua/V2_TESTOffer.lua
     tools/lua/V2_TESTWork.lua
+    tools/lua/V2_TESTGround.lua
 )
 "$lua" tools/lint/selene-std.lua "$out" "${probes[@]}" "${files[@]}"
 # Resolve custom standards only in private scratch, not from the project tree.
@@ -103,6 +104,14 @@ forbid 8 'return PGGame.Get_Player_Supply'
 forbid 8 'PGGame.Get_Trench_Occupation = nil' W122 incorrect_standard_library_use
 forbid 8 'MapData.SideBInfo.PlayerRef = nil' W122 incorrect_standard_library_use
 forbid 1 'return PGGame.Get_Trench_Occupation'
+
+accept 9 'MapData.TrenchDataNorthPlayer = nil'
+forbid 9 'return PGServer'
+forbid 9 'return SpawnPlayerAssetsCount'
+forbid 9 'return Send_AI_Function_Call'
+forbid 9 'return MapData.SideAInfo'
+forbid 9 'return Set_Player_Currency'
+forbid 8 'return FillTrenchDataByInstance'
 
 # Collect both sets of diagnostics even during the initial cleanup.
 status=0

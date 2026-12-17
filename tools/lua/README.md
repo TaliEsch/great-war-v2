@@ -27,3 +27,14 @@
 - `tools/check` runs the [synthetic controls](work.lua) via [harness.lua](harness.lua). Under a heavy
   claim run `lua5.1 tools/lua/work.lua` alone. Optional argument `work/game/ModTools/src/lua/` uses the stock
   restricted environment with the same fake getters. Neither replay launches the game.
+
+## Thionville AI ground (private campaign TEST only)
+- Follow the [northward pilot](../../docs/designs/deep-front.md#first-playable-pair), **reverse** of the
+  geometry generator: VALE A (May, `V2_THIONVILLE_ALLIED_1916`) → RIDGE B (June, `V2_THIONVILLE_ALLIED_1918`).
+- After `V2_Front` and before the survey, call `require('MapScripts.V2_TESTGround')('VALE')` or `('RIDGE')`.
+  [Ground](V2_TESTGround.lua) requires stock `FillTrenchDataByInstance()` and replaces only that callback.
+  On fill (no returns), check the raw leaf before writes. Bind AI `_000` by HQ Y (>0 north, <0 south).
+  No player, age or fort seed, automatic packaging or assurance of native restoration.
+- Under heavy: `lua5.1 tools/lua/ground.lua [work/game/ModTools/src/lua/ [LAYOUT_ROOT/ [advance]]]`.
+  Fake engine; default [layouts](../maps/thionville/layout.py) require two offers per side, no pad.
+  `advance` requires one extra first VALE north offer at (2420,−1180). Never offer it on RIDGE.
