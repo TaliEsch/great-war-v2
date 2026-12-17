@@ -9,6 +9,7 @@ from unittest.mock import patch
 
 from tools.maps import mapio
 from tools.maps.mapformat import ch, identity
+from tools.maps.mapformat.cpd import Passability
 from tools.maps.mapformat.gpd import Navigation
 from tools.maps.skirmish import MAGNET
 from tools.twwf.tests import registered
@@ -18,12 +19,14 @@ from .test_mapformat import sample
 from .test_probes import cli
 
 
-def fixture(flag=1, link=0, vertex=2, empty=False, mesh=9):
+def fixture(flag=1, link=0, vertex=2, empty=False, **options):
+    mesh = options.get("mesh", 9)
+    points = options.get("points")
     meta = struct.pack("<HIH3fH3fHfHfHB", 1045, mesh, 3095, 0, 0, 0, 3096, 8, 0, 4, 1049, 4, 1050, 4, 283, 1)
     header = struct.pack(
         "<15I10f", 0x444E4156, 7, 1, 0, 0, 0, 1, 3, 1, 1, 0, 1, 2, 0, 1, 2, 3, 2, 4, 0, 0, 8, 0, 4, 0.025
     )
-    vertices = struct.pack("<9f", 4, 0, 0, 4, 0, 4, 8, 0, 4)
+    vertices = struct.pack("<9f", *(points or (4, 0, 0, 4, 0, 4, 8, 0, 4)))
     polygon = struct.pack("<I7HBBII", link, 0, 1, vertex, 0, 0, 0, flag, 3, 63, 5, 12)
     tile = header + vertices + polygon + bytes([link]) * 12 + bytes(range(48))
     body = struct.pack("<HI", 0x41D, 0) + struct.pack("<HI", 0x41D, 0 if empty else len(tile))
@@ -116,6 +119,64 @@ class Meshes(unittest.TestCase):
             self.assertEqual(mesh["nonlink"], nonlink)
         after.write_bytes(stored(empty=True))
         self.assertEqual(cli("mesh-diff", before, after)[0]["meshes"]["9"]["removed"], [[1, 0, 0]])
+
+    def test_occupancy(self):
+        root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        a, b, c, d = (root / name for name in ("a.cpd", "a.gpd", "b.cpd", "b.gpd"))
+        a.write_bytes(packed(raster()))
+        c.write_bytes(Passability(a.read_bytes()).reserve(2, 0, 3, 1))
+        # Centres (-40,0,40) x (-20,20). Include both vertices and shared edges.
+        corners = ((-40, 0, -20), (-40, 0, 20), (40, 0, -20))
+        points = sum(corners, ())
+        b.write_bytes(stored(points=points))
+        d.write_bytes(stored(empty=True))
+        (report,) = cli("occupancy", c, d, "--before", a, b)
+        self.assertEqual(report["changed"], 1)
+        mesh = report["meshes"]["9"]
+        self.assertEqual(mesh["overlap"], {"0": [0, 5], "512": [0, 1]})
+        self.assertEqual(
+            mesh["transition"],
+            dict(lost=4, gained=0, before_inside=1, after_inside=0, lost_outside=3, gained_outside=0),
+        )
+        (reverse,) = cli("occupancy", a, b, "--before", c, d)
+        full = reverse["meshes"]["9"]
+        self.assertEqual(full["transition"]["gained_outside"], 3)
+        self.assertEqual(full["overlap"], {"0": [4, 6]})
+        d.write_bytes(stored(points=sum(reversed(corners), ())))
+        self.assertEqual(cli("occupancy", a, d)[0]["meshes"]["9"]["digest"], full["digest"])
+        d.write_bytes(stored(points=points, link=1))
+        (match,) = cli("occupancy", a, d, "--reference", a, b)
+        self.assertEqual(match["reference"]["gpd"], identity(b.read_bytes()))
+        with self.assertRaisesRegex(ValueError, "reference CPD"):
+            cli("occupancy", c, d, "--reference", a, b)
+        for kwargs in ({"empty": True}, {"flag": 0, "points": points}, {"points": sum(reversed(corners), ())}):
+            d.write_bytes(stored(**kwargs))
+            with self.assertRaisesRegex(ValueError, "non-link"):
+                cli("occupancy", a, d, "--reference", a, b)
+        d.write_bytes(stored(vertex=1))
+        with self.assertRaisesRegex(ValueError, "degenerate"):
+            cli("occupancy", a, d)
+
+    def test_incompatible_pairs(self):
+        root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        cpd, gpd, other = (root / name for name in ("a.cpd", "a.gpd", "other.gpd"))
+        cpd.write_bytes(packed(raster()))
+        gpd.write_bytes(stored())
+        other.write_bytes(stored(mesh=10))
+        with self.assertRaisesRegex(ValueError, "different GPD mesh sets"):
+            cli("occupancy", cpd, gpd, "--before", cpd, other)
+        shifted = bytearray(fixture())
+        struct.pack_into("<f", shifted, 16, 1.0)  # first origin component
+        other.write_bytes(ch.encode(bytes(shifted), ch.STORED))
+        with self.assertRaisesRegex(ValueError, "different GPD metadata"):
+            cli("occupancy", cpd, gpd, "--reference", cpd, other)
+        swapped = bytearray(raster())
+        struct.pack_into("<I", swapped, 20, 3)
+        struct.pack_into("<I", swapped, 28, 2)
+        other_cpd = other.with_suffix(".cpd")
+        other_cpd.write_bytes(packed(swapped))
+        with self.assertRaisesRegex(ValueError, "different CPD shapes"):
+            cli("occupancy", cpd, gpd, "--before", other_cpd, gpd)
 
     def test_placement(self):
         root = Path(self.enterContext(tempfile.TemporaryDirectory()))
