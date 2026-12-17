@@ -141,7 +141,9 @@ def _register(files):
 def _scripts(rev, files):
     """Keep stock phase and eligibility checks except the sole permitted May ID."""
     files.pop(SCRIPTS + "V2_TESTState.lua")
-    added = package.snapshot(rev, [f"tools/lua/V2_TEST{script}.lua" for script in ("Ground", "Work", "Survey")])
+    added = package.snapshot(
+        rev, [f"tools/lua/V2_TEST{script}.lua" for script in ("Ground", "Work", "Survey", "Bounds")]
+    )
     for path, data in added.items():
         files[SCRIPTS + Path(path).name] = data
     for entry, window in zip("AB", WINDOWS, strict=True):
@@ -149,6 +151,7 @@ def _scripts(rev, files):
         state = b"require('MapScripts.V2_TESTState')"
         require(files[name].count(state) == 1, "lost private observer")
         hook = f"require('MapScripts.V2_TESTGround')('{window}')\nrequire('MapScripts.V2_TESTSurvey')"
+        hook += "(require('MapScripts.V2_TESTBounds'))"
         files[name] = files[name].replace(state, hook.encode("ascii"))
     name = SCRIPTS + "V2_TESTFinish.lua"
     stock = (package.FRONT_FAMILY.upper() + "_1916").encode("ascii")

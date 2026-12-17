@@ -13,11 +13,11 @@
 - `unflag FILE MESH X Y LAYER TRIANGLE` sets a navigation flag 1→0. `mesh-diff BEFORE AFTER` separates links; checks zero signs.
 - `occupancy CPD GPD [--before CPD GPD] [--reference CPD GPD]` counts centres on/in triangles per lane pair. `border VALE|RIDGE CPD GPD` checks ring and lanes. `transfer SLICES` checks [exact VALE→RIDGE translation](../../../workers/W72-report.md#dry-transfer) and synthetic heights, not pathfinding.
 - `bump FILE PLANE X Y` adds one height unit. `Terrain.with_heights(donor)` replaces all four 820 grids only. `tint FILE X Y R G B` changes RGB only. Edits accept `--output DEST`.
-- `texture FILE X Y INDEX` sets a zero-based material. `terrain` checks surface grids. `contours TED SHA [--holdout TED SHA]` scores [dry 38 and 821](../../../workers/W72-report.md#dry-contours) without writing.
+- `texture FILE X Y INDEX` sets a zero-based material. `terrain` checks surface grids. `contours TED SHA [--holdout TED SHA]` scores [dry 38 and 821](../../../workers/W72-report.md#dry-contours), testing extra smoothing up to pass 600. No writes.
 - `diff BEFORE AFTER` compares bytes without realignment; `cpd-diff` compares lanes, `terrain-diff` compares same-layout leaves.
 - `zones SOB CPD` checks magnets; `registration SOB CPD TED` compares heights, cyclic ±1 offsets (dy,dx), bands and regions.
 - `waist SOB CPD SOUTH NORTH [--cut CTRL.sob]` surveys Basic midpoints; `--cut` removes full-width claims, not CPD.
-- `elevation SLICES CHECKPOINT [--candidate]` compares native dry CPD/GPD or fingerprints the [VALE control](../../../workers/W72-report.md#dry-elevations). [relief](../../../maps/elevation/README.md) stages only those four pinned files to empty scratch; `--compare` checks native CPD and mesh differences.
+- `elevation SLICES CHECKPOINT [--candidate]` compares native dry CPD/GPD or fingerprints the [VALE control](../../../workers/W72-report.md#dry-elevations). [relief](../../../maps/elevation/README.md) stages only those four pinned files to empty scratch; `--compare` checks native CPD and mesh differences, accepting only one exact timestamped SOB duplicate in an optional post-save Backup.
 - `quartet SAMPLE MODE` audits [Skirmish](../../../workers/W72-report.md#skirmish-ctrl--carriage-only) in memory. `quartet.build(mode, parts)` takes `stock(sample)` suffix→bytes (`shared=True` for `shared-stock`/`shared`, adding both SHARED navigation files). `verify(mode, parts)` checks `pins(mode)` and signed zeros.
 
 ## Invariants

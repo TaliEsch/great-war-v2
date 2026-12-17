@@ -1,5 +1,4 @@
--- V2_TEST only. One radius query; retain no handles or readings across phases.
-local radius = 1000
+-- V2_TEST only. One set per radius; retain no handles or readings across phases.
 
 local function coordinate(n)
     return type(n) == 'number' and n >= -20000 and n <= 20000
@@ -23,7 +22,8 @@ local function kind(ref)
     if not name:match('^FIRING_TRENCH') then
         return
     end
-    assert(PGGame.Get_Object_Classification(ref) == 'Building', 'class')
+    local class = PGGame.Get_Object_Classification(ref)
+    assert(type(class) == 'string' and class:upper() == 'BUILDING', 'class')
     local suffix = name:match('_(0[1-5])$') or ''
     local base = name:gsub('_0[1-5]$', '')
     if base == 'FIRING_TRENCH_BASIC' then
@@ -101,7 +101,7 @@ local function describe(ref, centre)
     )
 end
 
-local function position(ref, x, y)
+local function position(ref, x, y, radius)
     local tag = kind(ref)
     if tag then
         local u, v = PGGame.Get_Object_X(ref), PGGame.Get_Object_Y(ref)
@@ -112,27 +112,27 @@ local function position(ref, x, y)
     end
 end
 
-local function sample(x, y)
-    if not coordinate(x) or not coordinate(y) then
-        return '?'
-    end
+local function sample(x, y, radius)
     local set = PGGame.Create_ObjectSet()
     if not set or PGGame.Collect_Objects_In_Range_Of_Point(set, x, y, radius) ~= nil then
-        return '?'
+        return '?set'
     end
     local seen, refs, size, matches = {}, {}, 0, 0
     local witness, centre
     for ref in PGGame.ObjectSet_Values(set) do
         size = size + 1
         if size > 128 then
-            return '?'
+            return '?cap'
         end
         local id = identity(ref)
         if not id or seen[id] or refs[ref] then
-            return '?'
+            return id and '?dup' or '?id'
         end
         seen[id], refs[ref] = true, true
-        local found = position(ref, x, y)
+        local ok, found = pcall(position, ref, x, y, radius)
+        if not ok then
+            return '?pos'
+        end
         if found then
             matches = matches + 1
             witness, centre = ref, found
@@ -146,7 +146,21 @@ local function sample(x, y)
     return describe(witness, centre)
 end
 
+local function scan(x, y, radius)
+    local ok, row = pcall(sample, x, y, radius)
+    return ok and row or '?api'
+end
+
 return function(x, y)
-    local ok, row = pcall(sample, x, y)
-    return ok and row or '?'
+    if not coordinate(x) or not coordinate(y) then
+        return '?'
+    end
+    local row = scan(x, y, 1000)
+    if row:sub(1, 1) ~= '?' then
+        return row
+    end
+    -- Keep the first failure visible. A smaller independent query cannot
+    -- clear the original radius or establish uniqueness outside its own disc.
+    local narrow = scan(x, y, 80)
+    return row .. '/' .. narrow
 end

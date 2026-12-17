@@ -158,7 +158,8 @@ class Edge(unittest.TestCase):
         for name, body in exact.items():
             self.assertEqual(files[name], body)
         helpers = {
-            edge.SCRIPTS + "V2_TEST" + suffix + ".lua" for suffix in ("Offer", "Finish", "Ground", "Survey", "Work")
+            edge.SCRIPTS + "V2_TEST" + suffix + ".lua"
+            for suffix in ("Offer", "Finish", "Ground", "Survey", "Work", "Bounds")
         }
         base = set(package.FRONT_INPUTS) - {package.FRONT_LEAVES}
         self.assertEqual(
@@ -185,14 +186,16 @@ class Edge(unittest.TestCase):
             script = files[folder + "V2_Front" + leaf + ".lua"].decode()
             self.assertNotIn("V2_TESTState", script)
             self.assertIn(
-                f"require('MapScripts.V2_TESTGround')('{window}')\nrequire('MapScripts.V2_TESTSurvey')", script
+                f"require('MapScripts.V2_TESTGround')('{window}')\nrequire('MapScripts.V2_TESTSurvey')"
+                "(require('MapScripts.V2_TESTBounds'))",
+                script,
             )
             self.assertEqual("V2_TESTFinish" in script, leaf == "A")
             self.assertEqual("('offer',11,require('MapScripts.V2_TESTOffer'))" in script, leaf == "A")
         gate = files[folder + "V2_TESTFinish.lua"]
         self.assertIn(b"~= 'V2_THIONVILLE_ALLIED_1916'", gate)
         self.assertNotIn(b"FAR_20X25", gate)
-        for helper in ("Offer", "Ground", "Survey", "Work"):
+        for helper in ("Offer", "Ground", "Survey", "Work", "Bounds"):
             name = f"V2_TEST{helper}.lua"
             self.assertEqual(files[folder + name], (Path("tools/lua") / name).read_bytes())
 

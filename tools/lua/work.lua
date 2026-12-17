@@ -26,6 +26,7 @@ local strip = trench(1, 'Firing_Trench_Basic_02', 0, 0)
 local neighbour = trench(2, 'FIRING_TRENCH_ADVANCED', -480, 800)
 local unrelated = { id = 3, name = 'Test debris-01' }
 local objects, queries, steps, counts = {}, 0, 0, 0
+local nearby, radius
 local function getter(field)
     return function(ref)
         return ref[field]
@@ -36,9 +37,10 @@ local api = {
         return {}
     end,
     Collect_Objects_In_Range_Of_Point = function(set, u, v, r)
-        confirm(not next(set) and u == x and v == y and r == 1000)
+        confirm(not next(set) and u == x and v == y and (r == 1000 or r == 80))
         queries = queries + 1
-        set.objects = objects
+        radius = r
+        set.objects = r == 80 and nearby or objects
     end,
     ObjectSet_Values = function(set)
         local index = 0
@@ -76,7 +78,9 @@ local function check(expected, ...)
     local before = queries
     local row, extra = read(x, y)
     confirm(row == expected and extra == nil, tostring(row) .. ' not ' .. expected)
-    confirm(queries == before + 1 and steps <= 129 and counts <= 2)
+    local calls = expected:sub(1, 1) == '?' and 2 or 1
+    confirm(radius == (calls == 1 and 1000 or 80))
+    confirm(queries == before + calls and steps <= 129 * calls and counts <= 2)
 end
 local basic = 'B02 2420,-1180 @90 F1 001 0/1'
 check('none')
@@ -86,29 +90,72 @@ confirm(counts == 2)
 check('multi', neighbour, strip)
 confirm(counts == 0)
 check('multi', strip, neighbour)
-check('?', strip, strip)
-check('?', strip, trench(1, 'FIRING_TRENCH_BASIC', 960, 0))
-check('?', neighbour, strip, { id = 4, expired = true })
+strip.class = 'BUILDING'
+check(basic, strip)
+strip.class = 'Building'
+check('?dup/?dup', strip, strip)
+check('?dup/?dup', strip, trench(1, 'FIRING_TRENCH_BASIC', 960, 0))
+check('?id/?id', neighbour, strip, { id = 4, expired = true })
 check('A 1940,-380 @90 F1 001 0/1', neighbour)
 check('B 3380,-1180 @90 F1 001 0/1', trench(5, 'FIRING_TRENCH_BASIC', 960, 0))
 check('A05 1420,-1180 @90 F1 001 0/1', trench(6, 'FIRING_TRENCH_ADVANCED_05', -1000, 0))
 check('none', trench(7, 'FIRING_TRENCH_BASIC', 800, 601))
-check('?', trench(8, 'FIRING_TRENCH_BASIC_06', 0, 0))
-check('?', { id = 0, name = 'OTHER' })
-check('?', { id = 1.5, name = 'OTHER' })
-check('?', { id = math.huge, name = 'OTHER' })
-check('?', { id = 100, name = 'OTHER\n' })
-check('?', { id = 101, name = string.rep('A', 129) })
-check('?', { id = 102, name = 'FIRING_TRENCH_BASIC', class = 'Unit' })
-check('?', trench(9, 'FIRING_TRENCH_BASIC', 0 / 0, 0))
-check('?', trench(10, 'FIRING_TRENCH_BASIC', 0, math.huge))
+check('?pos/?pos', trench(8, 'FIRING_TRENCH_BASIC_06', 0, 0))
+check('?id/?id', { id = 0, name = 'OTHER' })
+check('?id/?id', { id = 1.5, name = 'OTHER' })
+check('?id/?id', { id = math.huge, name = 'OTHER' })
+check('?pos/?pos', { id = 100, name = 'OTHER\n' })
+check('?pos/?pos', { id = 101, name = string.rep('A', 129) })
+check('?pos/?pos', { id = 102, name = 'FIRING_TRENCH_BASIC', class = 'Unit' })
+check('?pos/?pos', trench(9, 'FIRING_TRENCH_BASIC', 0 / 0, 0))
+check('?pos/?pos', trench(10, 'FIRING_TRENCH_BASIC', 0, math.huge))
 local many = { strip }
 for i = 2, 129 do
     many[i] = { id = 100 + i, name = 'UNIT' }
 end
 check(basic, unpack(many, 1, 128))
-check('?', unpack(many))
-confirm(steps == 129 and counts == 0)
+check('?cap/?cap', unpack(many))
+confirm(steps == 258 and counts == 0)
+nearby = { strip }
+check('?cap/' .. basic, unpack(many))
+strip.facing = -360
+local widest = '?cap/B02 2420,-1180 @-360 F1 001 0/1'
+check(widest, unpack(many))
+-- Replay the actual Work result through both objective rows at the length boundary.
+local function partial()
+    local rows = {}
+    env.Misc = {
+        ListBoxText_Set_Text = function(_, row, text)
+            rows[row] = text
+        end,
+    }
+    local current, first = 'designerTextListBoxrow2', 'designerTextListBoxrow3'
+    env.Phase01_ObjectiveObjects = { Bonus_02 = { Obj = current }, MainObjective = { Obj = first } }
+    env.require = function(key)
+        confirm(key == 'MapScripts.V2_TESTWork')
+        return read
+    end
+    env.SetObjectiveText = function() end
+    env.FillTrenchDataByInstance = env.SetObjectiveText
+    env.GamePhaseStarted_Handler = function(_) end
+    env.Get_Is_Campaign = function()
+        return true
+    end
+    load('tools/lua/V2_TESTSurvey.lua', env)
+    env.FillTrenchDataByInstance()
+    map.CurrentModeStringCheck = 'CAMPAIGN'
+    env.GamePhaseStarted_Handler({ PhaseName = 'GAME_PHASE_TACTICAL_PRE_BATTLE' })
+    env.SetObjectiveText()
+    confirm(#widest == 36 and rows[first] == 'E ' .. widest and rows[current] == 'D0 ' .. widest)
+    env.GamePhaseStarted_Handler({ PhaseName = 'GAME_PHASE_TACTICAL_BATTLE' })
+    confirm(rows[current] == 'L0 ' .. widest)
+end
+partial()
+strip.facing = 90
+check('?dup/' .. basic, strip, strip)
+nearby = { neighbour }
+check('?cap/none', unpack(many))
+nearby = nil
 -- Same work, changed owner, then destruction. Neither faction nor occupation implies the other.
 strip.owner, strip.Damaged = two, true
 strip[one], strip[two] = 2, 0
@@ -146,10 +193,10 @@ api.Get_Object_Facing, api.Get_Object_Owner_Player, api.Get_Trench_Occupation = 
 api.Is_Object_In_State = nil
 check('A 1940,-380 @? ? ??? ?/?', neighbour)
 api.Get_Object_Type_Name = fail
-check('?', strip)
+check('?pos/?pos', strip)
 api.ObjectSet_Values = fail
-check('?')
+check('?api/?api')
 api.Collect_Objects_In_Range_Of_Point = fail
-confirm(read(x, y) == '?')
+confirm(read(x, y) == '?api/?api')
 env.PGGame = nil
-confirm(read(x, y) == '?')
+confirm(read(x, y) == '?api/?api')

@@ -45,6 +45,30 @@ class Relief(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "VALE control pins"):
             mapio.overlay(self.work, job, self.work)
 
+    def test_identical_backup_only_after_save(self):
+        backup = self.maps / "Backup"
+        copy = local(backup / (relief.OUTPUT + "!2026_12_17-16;48;45.sob"))
+        with self.assertRaisesRegex(ValueError, "unexpected relief"):
+            relief.verify_inputs(self.maps)
+        for ext in ("cpd", "gpd", "sob"):
+            local(self.maps / (relief.OUTPUT + "." + ext))
+        original = self.maps / (relief.OUTPUT + ".sob")
+        original.unlink()
+        with self.assertRaisesRegex(ValueError, "unexpected relief"):
+            relief.verify_inputs(self.maps, saved=True)
+        local(original)
+        relief.verify_inputs(self.maps, saved=True)
+        local(copy, b"changed")
+        with self.assertRaises(ValueError):
+            relief.verify_inputs(self.maps, saved=True)
+        copy.unlink()
+        local(backup / "other.sob")
+        with self.assertRaisesRegex(ValueError, "unexpected backup"):
+            relief.verify_inputs(self.maps, saved=True)
+        local(copy)
+        with self.assertRaisesRegex(ValueError, "unexpected backup"):
+            relief.verify_inputs(self.maps, saved=True)
+
     def test_save(self):
         native = local(self.work / relief.NATIVE, stored())
         self.enterContext(patch.dict(relief.edge.PINS, {relief.NATIVE: mapio.digest(native)}))

@@ -166,8 +166,7 @@ end
 return nil
 LUA
 check coordinate bounds
-# Require the separate real VM as soon as either the reader or its harness lands.
-if [[ -e tools/lua/V2_TESTBounds.lua || -e tools/lua/bounds.lua ]]; then check bounds bounds; fi
+check bounds bounds
 check work work
 check ground ground
 check editor map editor points

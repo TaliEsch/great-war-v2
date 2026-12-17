@@ -19,3 +19,7 @@ python3 -B -m tools.maps.mapformat.relief "$SLICES" --compare
 
 ## Side effects
 - Writes private scratch, prefix, runs and one new SHARED layer. Inspect the original terrain, shared and complete frames. No package or deployment.
+
+## Result · 17 Dec 16:48 UTC
+- `30f6771` opened and saved the W20 heights on VALE. All three views showed terrain without a warning, peak 89°C. `Backup` contained one timestamped byte-identical SHARED SOB. `--compare` now verifies that optional copy rather than discarding it. A second, wrong or changed file is a failure.
+- CPD identical. GPD `efb803c82416…` → `5653b696d7da…`, both 3,285,277 bytes. All 13 meshes differed only in links and first-link indices; no change in navigation geometry or metadata. No inference about other slopes, connectivity or movement in play.
