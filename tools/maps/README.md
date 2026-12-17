@@ -20,7 +20,7 @@
 - Keep map data and registered recipes in [maps](../../maps/README.md); see [tests](tests/README.md).
 
 ## Invariants
-- One cutoff: refuse or stop at Tctl ≥92°C. Require a valid positive reading. No separate cooldown threshold. Host admission, namespace watchdog, sparse evidence and legacy smoke guard share `tools.twwf.thermal`.
+- Stop at Tctl ≥95°C immediately or ≥92°C continuously for 10 seconds. Reset the interval below 92°C. Require a valid positive reading. No separate cooldown threshold. Host admission, namespace watchdog, sparse evidence and legacy smoke guard share `tools.twwf.thermal`.
 - Fail closed on lost sensors. An editor abort exits the driver; the namespace reaps its children.
 - Require a private physical work directory, slot and prefix lock, reviewed binaries, and read-only Data. A field recipe is data, not an arbitrary script path. Keep handoffs immutable and use fresh run tags.
 - Only `author` can edit a sparse duplicate. `layer` names an earlier save with two digest pins; reopen on a fresh copy read-only via both mount paths. Retry gates are not proof.

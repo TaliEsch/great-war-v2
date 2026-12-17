@@ -5,6 +5,7 @@ import tempfile
 import time
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 from tools.twwf import thermal
 from tools.twwf.tests import registered
@@ -33,11 +34,17 @@ class ReadyTest(unittest.TestCase):
         pause = self.root / "pause"
         pause.write_text("0")
         sensor = self.root / "Tctl"
-        api = {"read": thermal.read, "sensor": lambda: sensor}
-        for value in ["0", "92000", "unknown"]:
+        api = {**vars(thermal), "sensor": lambda: sensor}
+        for value in ["0", "95000", "unknown"]:
             sensor.write_text(value)
             with self.assertRaises(RuntimeError):
                 GUARD["permit"](pause, api)
+        sensor.write_text("92000")
+        with patch.object(thermal.time, "monotonic_ns", side_effect=[100, 200, 10 * thermal.SECOND + 100]):
+            token = GUARD["permit"](pause, api)
+            self.assertEqual(GUARD["permit"](pause, api, token), token)
+            with self.assertRaises(RuntimeError):
+                GUARD["permit"](pause, api, token)
         sensor.write_text("91999")
         GUARD["permit"](pause, api)
         pause.write_text(str(int(time.time()) + 3600))

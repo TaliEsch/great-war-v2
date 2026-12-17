@@ -9,7 +9,7 @@ from copy import deepcopy
 from dataclasses import replace
 from io import BytesIO
 from pathlib import Path
-from unittest.mock import Mock, call, patch
+from unittest.mock import ANY, Mock, call, patch
 
 from PIL import Image
 
@@ -648,15 +648,17 @@ class Coordinator(unittest.TestCase):
         self.assertEqual(
             order[3:10],
             [
-                call.read(self.root),
+                call.read(self.root, ANY),
                 call.idle(peer),
                 call.inkling(user=True),
                 call.inkling(),
                 call.idle(peer),
                 call.locked(),
-                call.read(self.root),
+                call.read(self.root, ANY),
             ],
         )
+        self.assertIs(order[3].args[1], order[9].args[1])
+        self.assertEqual(args[-1], "clear")
         self.assertEqual([c[0] for c in order[10:12]], ["run", "locked"])
         sparse = name == "bourlon/height"
         self.assertEqual(order[12:], [call.confirm(work, run, code, mapio.recipe(name))] if sparse else [])
@@ -665,7 +667,7 @@ class Coordinator(unittest.TestCase):
             self.assertEqual(log.sparse.call_count, 2)
 
     def test_refuse_at_either_preflight(self):
-        for tag, samples in [("initial", ["92000"]), ("final", ["91999", "92000"])]:
+        for tag, samples in [("initial", ["95000"]), ("final", ["91999", "95000"])]:
             sensor, sandbox = Mock(), Mock()
             sensor.read_text.side_effect = samples
             with (

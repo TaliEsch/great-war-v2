@@ -35,7 +35,20 @@ active() {
     return "$rc"
 }
 absent() { local rc=0; active "$client|$session" || rc=$?; (( rc == 1 )); }
-safe() { timeout -k 1 4 "$D/game-ready"; }
+# One monotonic hot interval across both admissions, restarts and exit observation.
+watch=clear; peak=0
+safe() {
+    local out sample value rc=0
+    out=$(timeout -k 1 4 "$D/game-ready" --track "$watch") || rc=$?
+    sample=${out%%$'\n'*}
+    printf '%s\n' "$sample"
+    [[ $sample =~ ^Tctl\ [0-9]+\.[0-9]+\ ([1-9][0-9]{0,8})$ ]] || return 1
+    value=${BASH_REMATCH[1]}
+    if (( value > peak )); then peak=$value; fi
+    (( rc == 0 )) || return 1
+    watch=${out#*$'\n'}
+    [[ $watch =~ ^(clear|[0-9]+)$ ]]
+}
 admit() {
     [[ $(sha256sum -- "$zip") == "$expected  $zip" ]] && absent && safe || { echo 'REFUSED: game, pin or readiness'; exit 3; }
 }
@@ -72,6 +85,7 @@ drain() {
 cleanup() {
     local rc=$? failed=0
     trap '' INT TERM HUP
+    echo "peak Tctl (mC): $peak"
     if [[ -n $markers ]]; then
         kill "$markers" 2>/dev/null || :
         wait "$markers" 2>/dev/null || :

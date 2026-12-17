@@ -140,7 +140,7 @@ This clarification supersedes prescriptive readings of the earlier AI examples. 
 [RUNNER-SAFETY.md](../RUNNER-SAFETY.md) under `/home/tali/Tali/AI/GreatWar/` binds every change:
 
 1. Refuse unless Steam is offline. Never change Steam settings, launch options or Cloud; never read credential files.
-2. One game or editor at a time using the locks, 92°C cutoff, no idle game left running.
+2. One game or editor at a time using the locks, [17 Dec thermal rule](#17-dec--short-loading-spikes), no idle game left running.
 3. Snapshot the profile before every run and restore saves afterwards via `twwf-userdata-guard`; settings and remotecache carry over. Fixtures only through a guarded run.
 4. No writes to the game install or Proton prefix outside guarded, verified, logged install and unconditional removal.
 5. [Dedicated desktop](#17-dec--dedicated-desktop); account and credential protections remain absolute.
@@ -250,6 +250,10 @@ Standing rule from the owner via Claude: when several tools address one subject,
 ## 17 Dec · verified mechanics and milestones
 
 Owner decision delegated to Claude. The main count is **finished, player-visible mechanics independently verified in the real game**. Only that count satisfies the two-day growth rule. Under it, [PROGRESS](PROGRESS.md) lists separately verified milestones: evaluator-passed building blocks and test tools, starting with [E10](docs/tests/E10.md)/[E11](docs/tests/E11.md) and [E17](docs/tests/E17.md). Name the next expected mechanic, run and date alongside the deadline. A milestone never changes it. No retrospective promotion.
+
+## 17 Dec · short loading spikes
+
+Owner via Claude: the Ryzen 7 8700G boosts up to its 95°C junction limit. P31 lost the load on a brief 92.625°C sample. Superseding the instantaneous 92°C cutoff: abort on Tctl ≥95°C immediately or ≥92°C continuously for 10 seconds. A cooler reading breaks the interval. Retain peak evidence. Missing, ambiguous or invalid readings still stop the run. No lower admission threshold, cooldown or unchanged retry. This does not change the nightly mutation pause at 85°C. Claude manages the separate service that disables boost during the client and restores it afterwards; agents never change CPU or boost settings and safety must not rely on that service.
 
 ## 17 Dec · maps as data
 
