@@ -23,6 +23,7 @@ while IFS= read -r -d '' file; do
         mod/*/V2/Mechanics/*.lua) vm=pure ;;
         mod/*/V2/*.lua) vm=core ;;
         mod/*/MapScripts/V2_Campaign.lua) vm=campaign ;;
+        tools/lua/V2_TESTCommand.lua) vm=command ;;
         tools/lua/V2_TESTFinish.lua) vm=finish ;;
         tools/lua/V2_TESTWallet.lua) vm=wallet ;;
         tools/lua/V2_TESTState.lua) vm=state ;;
@@ -145,6 +146,7 @@ check core
 check pure
 check front map front objectives rows
 check field map field timer objectives rows points
+check command map command
 check finish map load front finish
 check state map state rows
 check wallet map wallet rows

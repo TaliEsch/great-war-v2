@@ -188,6 +188,25 @@ class FinishTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 package.finish_files("HEAD", winner=mode, scale=value)
 
+    def test_only_hq_loads_the_command_callback(self):
+        for n in (11, 40):
+            clock = package.finish_files("HEAD", winner="clock", scale=n)
+            files = package.finish_files("HEAD", winner="hq", scale=n)
+            helper = package.LUA + "MapScripts/V2_TESTCommand.lua"
+            a = package.LUA + "MapScripts/V2_FrontA.lua"
+            self.assertNotIn(helper, clock)
+            self.assertEqual(files.keys(), clock.keys() | {helper})
+            self.assertEqual(files[helper], Path(package.TEST_COMMAND).read_bytes())
+            self.assertEqual({k for k in clock if clock[k] != files[k]}, {a, META, "TheGreatWar_Mod.jpg"})
+            expected = f"('hq',{n},require('MapScripts.V2_TESTCommand'))\n"
+            self.assertTrue(files[a].endswith(expected.encode()))
+            self.assertEqual(ET.fromstring(files[META]).findtext("ModInfo/Name"), f"V2_TEST hq {n}")
+            with self.assertRaisesRegex(ValueError, "TEST content"):
+                package.manifest(files, "HEAD", "docs/DAILY.md")
+        for bad in (1, 2, 11.0, 39):
+            with self.assertRaises(ValueError):
+                package.finish_files("HEAD", winner="hq", scale=bad)
+
     def test_wallet_isolated_from_campaign(self):
         stem, *pin = package.KITS["belleau"]
         entry = package.LUA + f"MapScripts/{stem}.lua"
@@ -224,6 +243,7 @@ class FinishTest(unittest.TestCase):
             ("MapScripts/v2_testFINISH.Lua", b""),
             ("ordinary.lua", Path(package.TEST_STATE).read_bytes()),
             ("ordinary.lua", Path(package.TEST_WALLET).read_bytes()),
+            ("ordinary.lua", Path(package.TEST_COMMAND).read_bytes()),
             ("normal.xml", "V2_TestFinish".encode("utf-16")),
             ("ordinary.lua", b"PGServer.Kill_Object"),
             ("valid.lua", b"Force_Team_Win"),
