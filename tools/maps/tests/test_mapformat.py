@@ -68,6 +68,28 @@ class ServerObjects(unittest.TestCase):
             with self.assertRaises(ValueError):
                 Objects(SOB, data)
 
+    def test_spawner(self):
+        child = f"""<Chunk Name="SPAWNER_OBJECT_CHUNK"><Chunk Name="SPAWNER_OBJECT_VARIABLES_CHUNK">
+        {field("SPAWNER_OBJECT_EDITOR_ID_MICROCHUNK", 5)}
+        {field("SPAWNER_OBJECT_TYPE_NAME_MICROCHUNK", "Spawn", "String")}</Chunk>
+        <Chunk Name="SPAWNER_OBJECT_COMPONENT_CHUNK"><Chunk>
+        {field("POSITION_DATAPACK_CHUNK", "0 0 0", "Vector3")}</Chunk></Chunk></Chunk>""".encode()
+        data = sample().replace(b'<Chunk Name="141">', child + b'<Chunk Name="141">')
+        layer = Objects(SOB, data)
+        self.assertEqual(layer.serialize(), data)
+        with self.assertRaisesRegex(ValueError, "spawner has children"):
+            layer.move(4, "y", 1)
+
+    def test_region_declarations(self):
+        data = sample()
+        begin = data.index(b'<Chunk Name="TERRAIN_REGION_INSTANCE_CHUNK">')
+        end = data.index(b"<!-- untouched")
+        for duplicate in [data[begin:end].replace(b"Example", b"Other"), data[begin:end].replace(b"63<", b"62<")]:
+            with self.assertRaisesRegex(ValueError, "duplicate region"):
+                Objects(SOB, data[:end] + duplicate + data[end:])
+        upper = data.replace(b"63<", b"1<").replace(b"<Raw>00", b"<Raw>0F")
+        self.assertEqual(Objects(SOB, upper).clear("Example", 0, 0), upper.replace(b"<Raw>0F", b"<Raw>0D"))
+
     def test_independent_output(self):
         with tempfile.TemporaryDirectory() as tmp, patch("tools.twwf.mapio.DROPS", Path(tmp)):
             base = Path(tmp) / "private"
