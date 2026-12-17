@@ -60,12 +60,12 @@ files['mod/Data/luaversions/current/lua/MapScripts/V2_Front.lua'] = {
 -- The campaign handover can observe the garrison but never order it.
 files['mod/Data/luaversions/current/lua/MapScripts/V2_Handover.lua'] = {
     globals = {'SetObjectiveText', 'GamePhaseStarted_Handler', 'MainObjectiveTimerComplete',
-               'ServerTacticalStrategicScriptEvent_Handler'},
+               'ServerTacticalStrategicScriptEvent_Handler', 'V2_HandoverTick'},
     read_globals = {
         'Get_Is_Campaign', 'Get_Is_Human_Attacker', 'Get_Instance_Name', 'Is_Player_Human',
         'Create_Timer', 'Start_Timer', 'Stop_Timer', 'Is_Timer_Active', PG = {fields = {'IsLoad'}},
         MapData = {fields = {'CurrentModeStringCheck', SideAInfo = {fields = {'PlayerRef', 'TeamRef', 'CTrenchObjRef',
-            'CTrenchMapLoc', 'FactionRef'}}, SideBInfo = {fields = {'PlayerRef', 'TeamRef', 'FactionRef'}}}},
+            'FactionRef'}}, SideBInfo = {fields = {'PlayerRef', 'TeamRef', 'FactionRef'}}}},
         Phase01_ObjectiveObjects = {fields = {Bonus_01 = objective, Bonus_02 = objective, MainObjective = objective}},
         PGServer = {fields = {'Get_Current_Defender_Strategic_Region', 'Get_Current_Front_Age',
                               'Get_Current_Front_Battle_Count'}},

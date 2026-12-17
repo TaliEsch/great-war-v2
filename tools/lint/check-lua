@@ -143,6 +143,8 @@ for bad in PGServer MapData PGGame.Get_Player_Supply PGGame.Get_Object_X require
 done
 for i in 0 1 4 5 6 7 8 9 10; do forbid "$i" 'return PGGame.Get_Map_Playable_Boundary_Coordinates'; done
 
+accept 12 'function V2_HandoverTick() return Is_Timer_Active end'
+forbid 0 'V2_HandoverTick = 1' W111 unscoped_variables
 accept 12 'PGGame.Get_Companies_Occupying_Trench(MapData.SideAInfo.CTrenchObjRef, PGGame.Create_ObjectSet())'
 accept 12 'return PGGame.Get_Object_By_ID(12), PGGame.Get_Company_Health(MapData.SideAInfo.PlayerRef)'
 for bad in os io debug Force_Team_Win AIEventTest PGServer.Kill_Object PGGame.Get_Player_Supply \
