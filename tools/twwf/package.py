@@ -630,8 +630,8 @@ TEST_ROOT = "V2_TEST"
 def finish_files(rev, *, winner, scale):
     """Compose the entire private TEST payload from pinned blobs, never from a daily ZIP."""
     matched = winner in ("clock", "hq")
-    scales = {"attacker": (1,2), "defender": (1,2), "offer": (11,)}
-    require(type(scale) is int and scale in ((11,40) if matched else scales.get(winner, ())))
+    scales = {"attacker": (1, 2), "defender": (1, 2), "offer": (11,)}
+    require(type(scale) is int and scale in ((11, 40) if matched else scales.get(winner, ())))
     src = snapshot(rev, ["mod/" + key for key in (*FRONT_INPUTS, META)] + [TEST_SCRIPT, TEST_STATE])
     helper = src.pop(TEST_SCRIPT)
     state = src.pop(TEST_STATE)

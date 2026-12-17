@@ -88,17 +88,26 @@ local function surrender(env, variant, record)
     env.Misc.StartTacticalStrategicGameEvent = record('event')
     if not dir then
         env.AIEventTest = function(data)
-            env.Misc.StartTacticalStrategicGameEvent('HARDCHOICE_AI_' .. data.event .. '_AS_' .. data.faction .. '_00')
+            env.Misc.StartTacticalStrategicGameEvent(
+                'HARDCHOICE_AI_' .. data.event .. '_AS_' .. data.faction .. '_00'
+            )
         end
     end
     return function()
-        local later = {fault=true, stopped=true, stale=true, changed=true, resumed=true, replaced=true}
+        local later =
+            { fault = true, stopped = true, stale = true, changed = true, resumed = true, replaced = true }
         confirm(attempts == ((not variant or later[variant]) and 1 or 0), variant)
         if callback then
             objective.main_timer_count = variant == 'stopped' and 1800 or variant == 'stale' and 1770 or 1790
-            if variant == 'changed' then a.CPoints.CPointsMax = 5 end
-            if variant == 'resumed' then env.PG.IsLoad = true end
-            if variant == 'replaced' then env.Phase01_ObjectiveObjects.MainObjective = {} end
+            if variant == 'changed' then
+                a.CPoints.CPointsMax = 5
+            end
+            if variant == 'resumed' then
+                env.PG.IsLoad = true
+            end
+            if variant == 'replaced' then
+                env.Phase01_ObjectiveObjects.MainObjective = {}
+            end
             callback()
             callback()
         end
@@ -142,7 +151,10 @@ local function trial(winner, scale, variant, swap)
         env.GamePhaseStarted_Handler = phase_handler
         local scripts = { hq = 'Command', offer = 'Offer' }
         local script = scripts[winner]
-        local command = script and variant ~= 'no command' and load('tools/lua/V2_TEST' .. script .. '.lua', env) or nil
+        local command = script
+                and variant ~= 'no command'
+                and load('tools/lua/V2_TEST' .. script .. '.lua', env)
+            or nil
         load('tools/lua/V2_TESTFinish.lua', env)(winner, scale, command)
     end
     if variant == 'no PG' then
@@ -220,7 +232,10 @@ local function trial(winner, scale, variant, swap)
             confirm(#log == 0)
             resolve()
             local sent = not variant or variant == 'fault'
-            confirm(table.concat(log) == (sent and '4:event:HARDCHOICE_AI_SURRENDER_AS_GERMANS_00' or ''), variant)
+            confirm(
+                table.concat(log) == (sent and '4:event:HARDCHOICE_AI_SURRENDER_AS_GERMANS_00' or ''),
+                variant
+            )
             return
         end
         if winner == 'clock' then
@@ -331,7 +346,7 @@ if not selected or selected == 'hq' then
     end
 end
 if not selected or selected == 'offer' then
-    for _, bad in ipairs({'custom', 'taken', 'stopped', 'stale', 'changed', 'resumed', 'replaced'}) do
+    for _, bad in ipairs({ 'custom', 'taken', 'stopped', 'stale', 'changed', 'resumed', 'replaced' }) do
         trial('offer', tier or 11, bad)
     end
 end
