@@ -67,7 +67,7 @@ Use the same quote, eligibility, affordability and settlement rules for human an
 
 ### Separate TEST grade investigation
 
-[Owner reopened the DLL track](OWNER-DECISIONS.md#17-dec--parallel-instant-victory-tests) alongside the native offer. [W68](workers/W68.md) alone checks Proton loading boundaries and engine settlement. No guard exists yet. Before one contracted probe, require a reviewed lead runner with build and artifact checks, backup, verified staging, failure recovery and logged unconditional removal. Keep Steam untouched. Whichever route first demonstrates an attacker victory and settled push wins. Not a gameplay fallback.
+[Owner reopened the DLL track](OWNER-DECISIONS.md#17-dec--parallel-instant-victory-tests) alongside the native offer. [W68](workers/W68-report.md) found neither a proven battle-only load via the existing launcher nor a documented grade selector. Do not change Steam or the prefix. No guard exists yet. Before one contracted probe, require a reviewed lead runner with build and artifact checks, backup, verified staging, failure recovery and logged unconditional removal. Keep Steam untouched. Whichever route first demonstrates an attacker victory and settled push wins. Not a gameplay fallback.
 
 [Private offer probe](docs/tests/fast-return.md#one-german-surrender-offer): `tools.finish --TEST offer` → `package.finish_archive` at ×11 → A-only `V2_TESTFinish` first live gate → `V2_TESTOffer` one-shot timer → stock `AIEventTest`. A human accepts in the UI. This bypasses AI eligibility, not scoring or ownership signals. Distinguish visible offer, automatic end, objective credit, native debrief, campaign result and [settled stars](workers/W64-report.md). No campaign mutation.
 
