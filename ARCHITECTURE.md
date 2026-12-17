@@ -35,7 +35,7 @@ The [plan](PLAN.md) sets admission. The following describes **where work belongs
 
 ### Deep Front
 
-[P36](workers/P36-contract.md) reuses P27’s offer unchanged against the published E11 clock control. Same ×11 selector and instance leaves; compare the actual June entry and inputs, not surrender against the expiry clock itself. No new build or launcher.
+[P37](workers/P37.md) uses [P36’s contract](workers/P36-contract.md) and P27’s offer unchanged against the published E11 clock control. Same ×11 selector and instance leaves; compare the actual June entry and inputs, not surrender against the expiry clock itself. No new build or launcher. The earlier offer and clock archive differ in how May ends, not in their date table. At age 18 and count 1, the ×11 input is 29 whether Thionville has three stars or four; the required windows differ. A different clock alone is not a remedy.
 
 **Selection precedes observation.** The campaign engine selects the front and tactical instance before the tactical map script runs. The first experiment uses only two date variants of one existing field. It is not a Lua map loader or an implementation of sliding terrain.
 

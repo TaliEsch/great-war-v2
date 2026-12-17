@@ -4,7 +4,7 @@
 
 **Verified milestones (separate, no growth credit):** [E10](docs/tests/E10.md) ×40 A→B with [E11](docs/tests/E11.md) ×11 A→A matched control; [E17](docs/tests/E17.md) German surrender → attacking Great Victory → Thionville 4→3; [E24](docs/tests/E24.md) loaded VALE bounds and saw two German companies in the May Advanced trench (narrow scan only); [E23](docs/tests/E23.md) Four Layers loaded and one company moved (no per-file effect inferred); [E25](docs/tests/E25.md) a player-paid trench returned empty on VALE after a hold and accepted a fresh garrison without rebuilding.
 
-**Next expected mechanic: Deep Front, push versus hold on 19→32, target 18 Dec morning UTC. At risk.** P34 did not reach June. [P35b/E25](docs/tests/E25.md) established retention on a hold only. [P36/E26](workers/P36-contract.md) then tests the same selector after a win, not movement. A growth run needs a real win at Thionville, a settled star loss and a return on the shifted window with the captured trench usable, not a TEST visit schedule. No supported grade selector confirmed yet; no honest growth forecast from the control. No clock reset.
+**Next expected mechanic: Deep Front, push versus hold on 19→32, target 18 Dec morning UTC. At risk.** P34 did not reach June. [P35b/E25](docs/tests/E25.md) established retention on a hold only. [P37/E27](workers/P37.md) tests the same selector after a win, not movement. A growth run needs a real win at Thionville, a settled star loss and a return on the shifted window with the captured trench usable, not a TEST visit schedule. No supported grade selector confirmed yet; no honest growth forecast from the control. No clock reset.
 
 - [E10](docs/tests/E10.md): selected B after **losing**; a global test multiplier isn't movement earned in battle.
 - [E11](docs/tests/E11.md): held A after the matched loss; the control isolates selection, not possession or persistence.
@@ -17,6 +17,7 @@
 
 ## Latest results · 17 Dec UTC
 
+- 20:46 · P37 released once, first client alone Loaded required. Both readers agreed all three contracts and read the new text and image. June after a settled push is the measurement; compare only with the [published hold](docs/tests/E11.md).
 - 20:15 · P36 ran out of time before the return. P36b closed before Loaded verification, overlapping a network outage. Both removed and restored. Guard refused later playback. No June observation. [P37](workers/P37.md) uses a fresh tester on the unchanged offer.
 
 - 19:23 · P35b reached an untouched June deployment. [E25](docs/tests/E25.md) confirmed the same position, facing and owner, empty before new infantry. No capture or shifted bounds. Closed, removed and restored.
