@@ -12,14 +12,18 @@
 
 ## Invariants
 - One fresh `PGGame` set per valid query. Recheck unrounded centre distance. Inspect at most
-  128 objects plus one overflow probe. Reject invalid references, repeated IDs and unknown firing types.
+  128 objects plus one overflow probe. The radius query includes non-buildings. A crowded battle
+  at expiry can exceed the cap. Overflow, an invalid reference, a duplicate ID, an unsupported type
+  name (even on an unrelated prop) or an unknown firing variant makes the entire row `?`, not `none`.
 - Both `MapData` player refs must be distinct and resolve to opposite factions for occupation.
+  Only capacities of 1 or 2 per faction are understood. If a destroyed or ungarrisonable trench
+  reports zero capacity, counts read `?/?`, not `0/0`. Native behaviour here is unverified.
   Neither zero companies nor an absent owner implies destruction. State flags are not hit points.
 - Compare before purchases and at deployment. A matching row cannot rule out a rebuild, prove
   cover or establish continuous occupation. The native collector has no delivery receipt.
 
 ## Side effects
 - No retained state, callbacks, HUD writes, logging or gameplay changes. No automatic inclusion.
-- From the root under a heavy claim run `lua5.1 tools/lua/work.lua` for [synthetic controls](work.lua)
-  via [harness.lua](harness.lua). Optional argument `work/game/ModTools/src/lua/` uses the stock
+- `tools/check` runs the [synthetic controls](work.lua) via [harness.lua](harness.lua). Under a heavy
+  claim run `lua5.1 tools/lua/work.lua` alone. Optional argument `work/game/ModTools/src/lua/` uses the stock
   restricted environment with the same fake getters. Neither replay launches the game.

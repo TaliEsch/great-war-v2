@@ -1,4 +1,4 @@
--- TEST only. One radius query; retain no handles or readings across phases.
+-- V2_TEST only. One radius query; retain no handles or readings across phases.
 local radius = 1000
 
 local function coordinate(n)
