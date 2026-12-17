@@ -1,0 +1,11 @@
+# P21 · [×11 Verdun return](P21.md) · 17 Dec 2026 UTC
+- P21/E11 agreed `3539decda5c3` + `ff86141dd82f` and independently read both preflight files. Build 17044257 attested, pause clear, sealed ×11 SHA, revision `5c52f37e5aa7` and 12 hashes matched. Private `state.txt`, `phase.log`, `runner.log`, `replay-*.log` and 131 original frame pairs.
+- R01b and R01o photosensitivity notices advanced unaided on both clients; `auto-notice-1` already a logo, no Space or intro input. `auto-manager-end` Not Loaded → R01l–m enabled only General `V2_TEST clock 11`, one restart → R01v–w alone Loaded, 45 SEC / AGE ×11 tile.
+- `auto-campaign-3` stopped during transition before faction choice. R02a–d manual takeover, fresh Allied Nations Trainee; R03b–i, `auto-continue`, `auto-briefing` → May 1916 Will 580:580, Gold 6,000, Supply 2,000.
+- `auto-front`/R04a–e and R09b–f: German Thionville name → French Verdun name, no Units to Move. May right-click preview only; rechecked green arrow, unchanged cards and balances, confirmed on same name. June one right-click opened pending; no repeat.
+- Both manual Allied attacks Verdun » Thionville, 1,500 available, cost 100; German corps six then three. R05a–g May named load → untouched 00:45, `DF A R32 N0 Age17` (clear R06d).
+- R05i–k one French Infantry in trench at 736,257 right of HQ star, 0/30→1/30, tactical Supply 1,253→1,250. R06d–R07b 1×, no live orders, Daylight 00:41 → 00:01 → 00:00 COMPLETED (HUD 00:01), 3/6, automatic Cease Fire.
+- R07e–p Minor Loss 520:1,000, 3 spent, four stars and owners unchanged. Will 579:581, Gold 6,000, Supply 1,900. One End Turn, no reorder or intervening battle.
+- R08a–R09a spy at Noyon (not Lille) → June 1916, Spies Everywhere −5 Will → 574:581, Gold 7,500, Supply 1,900.
+- R09h–n June named load → untouched 30:00, `DF A R32 N1 Age18`. Both deployments read `FAR_20X25_MAP_02_000_ALLIED_1916`, `V2_TEST T0 Y? M0 local A/B` 1253/1195 then 1125/788. No June play.
+- R10a–d Quit without saving → Exit to Desktop. Client exited 10:55:33; runner closed, removed `V2_TEST`, confirmed restoration (settings retained), returned 0 at 10:56:38. Independent review: E11.
