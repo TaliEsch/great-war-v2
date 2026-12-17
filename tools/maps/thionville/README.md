@@ -31,10 +31,10 @@
 - New works avoid the reserve band. Check spans against **both** visits’ exits, approaches,
   claims, witness and all proposed works. On return, shared works lie in the rear band;
   allow ≥1200 from the horizontal HQ span instead of ≥2700 from the centre for fresh builds.
-  [Margins and stock grants](../../../workers/W69-report.md) need native follow-up.
+  [Margins](../../../workers/W69-report.md) unverified. TEST age ×40 schedules B; A alone asks for surrender.
 
 ## Side effects
 - Reads the shared map registry on import. No desktop, editor, native assets or state changes.
-  Run `python3 -B -m unittest tools.maps.tests.test_windows tools.maps.tests.test_layout` under a heavy claim.
+  `probe.controls(revision, stock_src)` builds private TEST XML, scripts and manager labels in memory only.
 - [Pilot criteria](../../../docs/designs/deep-front.md): a scheduled move proves neither a native
   push nor persistence. Inspect actual work, condition, facing and ownership before construction.
