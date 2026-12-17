@@ -407,6 +407,22 @@
     "sample/marker": {
       "mode": "sample",
       "sha256": "629f5650fbc44ba6e0a801b9aae7daa0374af26cda0bd916e9bf30b2eb4a63c1"
+    },
+    "bourlon/palette": {
+      "mode": "sparse",
+      "sha256": "15998ac5cea3293c8b689b9638224aed0208b044c55db4ec1e5af9cca67ff1de"
+    },
+    "bourlon/loaded": {
+      "mode": "sparse",
+      "sha256": "ae92a1269ad6ed10f5755499411551a3a95257d3a0bd57bd449103f4234a1bc8"
+    },
+    "bourlon/bare": {
+      "mode": "author",
+      "sha256": "069d3b783126b68fe45a9c6044570893719ce540438413dd7348ccde7bd354f6"
+    },
+    "bourlon/tint": {
+      "mode": "author",
+      "sha256": "e0e07fb361a9856d4b9ed41634354b1bffa141e6a7ffa5c826e82d5645bd4015"
     }
   }
 }

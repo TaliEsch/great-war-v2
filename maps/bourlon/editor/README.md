@@ -17,7 +17,7 @@
   the 240 s alarm during Save. Do not launch or use its output.
 - Planned readbacks `traffic` (reuses `control.steps`) and `classes` use pinned
   `patchb` copies, not live or mutable authoring inputs.
-- `mapio.evidence(work, tag, step)` checks the trace against the named recipe.
+- `mapio.evidence(work, tag, step)` checks the trace against the named recipe and snapshots against the last confirmed map title.
 
 ## Invariants
 - [mapio.py](../../../tools/maps/mapio.py) authenticates the W20 manifest, eight native files
@@ -38,11 +38,4 @@
   it does not replace previous evidence or authorize staging, play or a balance claim.
 - [Earlier surveys](../../../docs/tests/bourlon-finish.md) are evidence, not launch instructions.
 
-## W72 · movement class control (not a new Bourlon field)
-- After [private runtime setup and marker verification](../../sample/README.md), same empty Documents maps:
-  `python3 -B -c 'from tools.maps import mapio; mapio.sparse(mapio.ROOT / "work", create=True)'` with umask 077.
-- Under heavy, run `tools/maps/studio/launch reserve-control bourlon/still` then `tools/maps/studio/launch reserve-edit bourlon/spawn`.
-  Independent `author` copies: select the same reserve swatch; only the second sends the W26 rectangle.
-  Check `selected`, `back`, `complete` and each receipt. Compare all files including GPD with
-  `python3 -B -m tools.maps.mapformat inventory work/runs/reserve-{control,edit}/copy`.
-  No default generation. A dark-blue preview alone cannot identify a stored bit or prove reinforcements.
+- [Map-format controls](format.md) use disposable copies only.
