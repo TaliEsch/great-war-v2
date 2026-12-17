@@ -12,11 +12,12 @@ import numpy as np
 from tools.maps.bourlon2.build import earth
 from tools.maps.cambrai import bourlon
 from tools.maps.mapformat import identity, ted_container, ted_content
+from tools.maps.mapformat.cpd import Passability
 from tools.maps.mapformat.ted import STEP, Terrain
 from tools.twwf.tests import registered
 
 from .test_cpd import packed, raster
-from .test_mapformat import sample
+from .test_mapformat import field, sample
 from .test_probes import cli
 
 
@@ -43,9 +44,11 @@ COLOUR = bytes(range(24))
 BASE, SECOND = 36, 37
 
 
-def _groups(heights=(1, -2, 3, 4, 5, 6), colour=COLOUR, material=bytes(6), unknown=b"unchanged"):
-    meta = b"".join(_micro(k, v) for k, v in [(0, 3), (1, 2), (49, 40.0), (4, 6), (5, 2)])
-    header = b"".join(_micro(k, v) for k, v in enumerate((1, 3, 2, 40.0, 0.048828125)))
+def _groups(heights=(1, -2, 3, 4, 5, 6), colour=COLOUR, material=bytes(6), unknown=b"unchanged", **options):
+    w, h = options.get("shape", (3, 2))
+    surface, overlay = options.get("surface", 2), options.get("overlay", 2)
+    meta = b"".join(_micro(k, v) for k, v in [(0, w), (1, h), (49, 40.0), (4, 6), (5, 2)])
+    header = b"".join(_micro(k, v) for k, v in enumerate((1, w, h, 40.0, 0.048828125)))
     blocks = [(0, meta)]
     for plane in range(36, 40):
         z = struct.pack("<6h", *heights) if plane == BASE else bytes(12)
@@ -53,10 +56,14 @@ def _groups(heights=(1, -2, 3, 4, 5, 6), colour=COLOUR, material=bytes(6), unkno
         if plane == BASE:
             grids.extend([(822, colour), (823, material), (824, bytes([2]) * 6), (825, bytes(6))])
         if plane == SECOND:
-            grids.append((824, bytes(6)))
+            grids.append((824, bytes([overlay]) * 6))
         blocks.append((plane, grids))
-    textures = [(3, _micro(12, name) + _micro(19, "b") + _micro(73, "s") + _micro(20, 2)) for name in ("one", "two")]
-    blocks.extend([(45, [(2, textures)]), (999, unknown)])
+    textures = [
+        (3, _micro(12, name) + _micro(19, "b") + _micro(73, "s") + _micro(20, value))
+        for name, value in (("one", 2), ("two", surface))
+    ]
+    blocks.extend([(45, [(2, textures)]), (options.get("tag", 999), unknown)])
+    blocks.extend(options.get("extras", ()))
     return [
         _tree(0, b"a"),
         _tree(1, [(257, blocks)]),
@@ -84,6 +91,48 @@ class TerrainTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             layer.material[0, 0] = 1
 
+    def test_texture(self):
+        layer = Terrain(_sample())
+        self.assertEqual(layer.texture(1, 1, 1), _sample(material=bytes([0, 0, 0, 0, 1, 0])))
+        self.assertEqual(layer.texture(1, 1, 0), _sample())
+        pixels = np.array([[1, 0, 1], [0, 0, 0]], dtype=np.uint8)
+        self.assertEqual(layer.textures(pixels), _sample(material=pixels.tobytes()))
+        self.assertEqual(layer.serialize(), _sample())
+        for x, y, i in [(1, 2, 1), (-1, 0, 1), (0, 0, -1), (2, 0, 2), (1, 0, True), (1, 0, 1.0)]:
+            with self.assertRaises(ValueError):
+                layer.texture(x, y, i)
+        for bad in [pixels.T, pixels.astype(float), pixels * 2]:
+            with self.assertRaises(ValueError):
+                layer.textures(bad)
+        with self.assertRaisesRegex(ValueError, "different TED surface"):
+            Terrain(_sample(surface=5)).texture(1, 1, 1)
+        overlay = Terrain(_sample(overlay=0))
+        with self.assertRaisesRegex(ValueError, "ambiguous TED surface"):
+            overlay.texture(1, 1, 1)
+        self.assertEqual(overlay.textures(overlay.material), _sample(overlay=0))
+
+    def test_private_texture(self):
+        if "TWWF_TEXTURE_RUNS" not in os.environ:
+            self.skipTest("private W20 texture pair not provisioned")
+        root = Path(os.environ["TWWF_TEXTURE_RUNS"])
+        control, edit = [root / f"texture-{n}" / "copy" / "V2_BOURLON_01.ted" for n in ("control", "edit")]
+        (delta,) = cli("terrain-diff", control, edit)
+        self.assertEqual(
+            delta["before"],
+            dict(bytes=1093182, sha256="bcfeb6dc99c33165b1c193ad4b4f6f8c8499404c0c3cea05a3dbde8aa48f50ed"),
+        )
+        self.assertEqual(
+            delta["after"],
+            dict(bytes=1093193, sha256="73019cb3746a8eb9bff4fb85f02eea9b95fd56ae472928d30ea222e540372b58"),
+        )
+        self.assertEqual(delta["grids"], {"36:823": dict(count=1, bounds=[352, 420, 353, 421], old=[0], new=[17])})
+        self.assertEqual(delta["directories"], [])
+        self.assertEqual(delta["other"], [])
+        layer = Terrain(control.read_bytes())
+        self.assertEqual(layer.palette[17].diffuse, "wt_grass_02_d")
+        self.assertEqual(layer.texture(352, 420, 17), edit.read_bytes())
+        self.assertEqual(Terrain(edit.read_bytes()).texture(352, 420, 0), control.read_bytes())
+
     def test_guards(self):
         layer = Terrain(_sample())
         for key in [(40, 0, 0), (36.0, 1, 1), (36, -1, 0), (36, 0, 2), (36, 3, 0), (36, True, 0)]:
@@ -102,6 +151,9 @@ class TerrainTests(unittest.TestCase):
                 Terrain(data)
 
     def test_container(self):
+        for empty in [[(b"", b"abc")] * 5, [(b"x", b"")] * 5]:
+            with self.assertRaisesRegex(ValueError, "empty TED"):
+                ted_container.encode(empty)
         data = _sample()
         for offset in (0, 8, 12, 25, 28, 36, -13, -12, -1):
             edited = bytearray(data)
@@ -130,6 +182,19 @@ class TerrainTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 ted_content.fields(block)
 
+    def test_scene_names(self):
+        def decal(block):
+            return (15, [(256, [(256, block)])])
+
+        group = [decal(b"\x03\x00mud"), (32, [(33, [(0, [(0, _micro(0, "field"))])])])]
+        layer = Terrain(_sample(extras=group))
+        self.assertEqual(layer.names["decals"], ["mud"])
+        self.assertEqual(layer.names["grass"], ["field"])
+        self.assertIsInstance(layer.groups, tuple)
+        for item in (decal(b"\x02\x00mud"), (45, [(2, [(3, _micro(12, "missing"))])])):
+            with self.assertRaises(ValueError):
+                Terrain(_sample(extras=[item]))
+
     def test_commands(self):
         root = Path(self.enterContext(tempfile.TemporaryDirectory()))
         folder = root / "out"
@@ -140,7 +205,11 @@ class TerrainTests(unittest.TestCase):
         self.assertTrue(terrain["roundtrip"])
         self.assertEqual(terrain["palette"][0], dict(diffuse="one", bump="b", specular="s", surface=2))
         with patch("tools.maps.mapio.DROPS", root):
-            for verb, args, key in [("bump", [36, 2, 0], "36:820"), ("tint", [2, 0, 1, 2, 3], "36:822")]:
+            for verb, args, key in [
+                ("bump", [36, 2, 0], "36:820"),
+                ("tint", [2, 0, 1, 2, 3], "36:822"),
+                ("texture", [2, 0, 1], "36:823"),
+            ]:
                 after = folder / (verb + ".ted")
                 (report,) = cli(verb, before, *args, "--output", after)
                 (delta,) = cli("terrain-diff", before, after)
@@ -148,6 +217,13 @@ class TerrainTests(unittest.TestCase):
                 self.assertEqual(delta["other"], [])
                 self.assertEqual(list(delta["grids"]), [key])
                 self.assertEqual(delta["grids"][key]["bounds"], [2, 0, 3, 1])
+                if verb == "tint":
+                    self.assertEqual(delta["grids"][key]["old"], [[8, 9, 10, 11]])
+                    self.assertEqual(delta["grids"][key]["new"], [[3, 2, 1, 11]])
+        for reason, other in [("dimensions", _sample(shape=(2, 3))), ("layouts", _sample(tag=998))]:
+            after.write_bytes(other)
+            with self.assertRaisesRegex(ValueError, reason):
+                cli("terrain-diff", before, after)
         after.write_bytes(_sample(unknown=b"replaced"))
         (delta,) = cli("terrain-diff", before, after)
         self.assertEqual(delta["other"][0]["tags"], [1, 257, 999])
@@ -172,6 +248,30 @@ class TerrainTests(unittest.TestCase):
         elevation([1, 4, float("inf"), 5, 3, 6])
         with self.assertRaisesRegex(ValueError, "invalid CPD elevation"):
             cli("registration", sob, cpd, ted)
+
+    def test_ownership(self):
+        root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        sob, cpd, ted = (root / ("test." + ext) for ext in ("sob", "cpd", "ted"))
+        declarations = "".join(
+            '<Chunk Name="TERRAIN_REGION_INSTANCE_CHUNK"><Chunk Name="TERRAIN_REGION_INSTANCE_NAME">'
+            f"<String>Capturable_Region_{i}</String></Chunk>"
+            f"{field('TERRAIN_REGION_INSTANCE_BITINDEX_MC', i)}</Chunk>"
+            for i in (0, 1)
+        )
+        source = sample().replace(b">10<", b">40<").replace(b">30<", b">120<").replace(b">20<", b">80<")
+        sob.write_bytes(source.replace(b"</ChunkFile>", declarations.encode() + b"</ChunkFile>"))
+        ted.write_bytes(_sample())
+        first = Passability(packed(raster())).reserve(1, 1, 2, 2)
+        cpd.write_bytes(Passability(first).reserve(2, 0, 3, 1))
+        (report,) = cli("registration", sob, cpd, ted)
+        self.assertEqual(report["ambiguous"], dict(count=1, bounds=[1, 1, 2, 2], world=[-20, 0, 20, 40]))
+        self.assertEqual(report["blank"], dict(count=1, bounds=[2, 0, 3, 1], world=[20, -40, 60, 0]))
+        self.assertEqual(report["axes"], [[[0, 1], [3, 1], [0, 1]], [[0, 1], [3, 1]]])
+        (z,) = cli("zones", sob, cpd)
+        ring = z["ring"]
+        self.assertEqual(ring["footprint"], dict(count=2, bounds=[1, 0, 3, 2], world=[-20, -40, 60, 40]))
+        for i in (0, 1):
+            self.assertEqual(ring["regions"][f"Capturable_Region_{i}"]["reserve"], report["ambiguous"])
 
     def test_private_skirmish(self):
         if "TWWF_SKIRMISH_SAMPLE" not in os.environ:

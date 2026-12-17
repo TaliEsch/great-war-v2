@@ -16,8 +16,14 @@ BASE = 36
 HEIGHT = 820
 COLOR = 822
 MATERIAL = 823
+SURFACE = 824
 HEADER = 819
-PLANES = {BASE: (HEIGHT, 821, COLOR, MATERIAL, 824, 825), 37: (HEIGHT, 821, 824), 38: (HEIGHT, 821), 39: (HEIGHT, 821)}
+PLANES = {
+    BASE: (HEIGHT, 821, COLOR, MATERIAL, SURFACE, 825),
+    37: (HEIGHT, 821, SURFACE),
+    38: (HEIGHT, 821),
+    39: (HEIGHT, 821),
+}
 LAYOUT = struct.Struct("<HIHIHIHfHf")
 
 
@@ -66,6 +72,11 @@ class Terrain:
         self.material = self.layers[BASE, MATERIAL]
         require(int(self.material.max()) < len(self.palette), "bad TED material index")
 
+    @property
+    def groups(self):
+        """Read-only payload and directory pairs in file order."""
+        return tuple(self._groups)
+
     def serialize(self):
         """Rebuild all parsed rasters and compress both streams."""
         return self._build({})
@@ -98,6 +109,33 @@ class Terrain:
         z[y, x] += 1
         return self._build({(plane, HEIGHT): z})
 
+    def texture(self, x, y, index):
+        """Set a single palette index without changing the observed surface type."""
+        self._bounds(x, y)
+        require(
+            type(index) is int and 0 <= index < len(self.palette) and index <= np.iinfo(np.uint8).max,
+            "bad TED palette index",
+        )
+        raster = self.material.copy()
+        raster[y, x] = index
+        return self.textures(raster)
+
+    def textures(self, raster):
+        """Repaint a uint8 material grid only where palette and surface rasters agree."""
+        require(
+            isinstance(raster, np.ndarray) and raster.dtype == np.uint8 and raster.shape == self.shape,
+            "bad TED texture grid",
+        )
+        require(int(raster.max()) < len(self.palette), "bad TED palette index")
+        changed = raster != self.material
+        surfaces = np.array([m.surface for m in self.palette])
+        expected = surfaces[raster[changed]]
+        require(np.array_equal(expected, surfaces[self.material[changed]]), "different TED surface type")
+        for (_, tag), grid in self.layers.items():
+            if tag == SURFACE:
+                require(np.array_equal(expected, grid[changed]), "ambiguous TED surface")
+        return self._build({(BASE, MATERIAL): raster})
+
     def tint(self, x, y, r, g, b):
         """Set one RGB vertex colour, preserving alpha."""
         self._bounds(x, y)
@@ -126,12 +164,19 @@ def probe_ted(path):
         **identity(data),
         shape=layer.shape,
         roundtrip=True,
-        groups=[(len(a), len(b)) for a, b in layer._groups],
+        groups=[(len(a), len(b)) for a, b in layer.groups],
         layers={
             f"{p}:{k}": dict(**identity(a.tobytes()), low=int(a.min()), high=int(a.max()))
             for (p, k), a in layer.layers.items()
         },
         palette=[dict(diffuse=m.diffuse, bump=m.bump, specular=m.specular, surface=m.surface) for m in layer.palette],
         usage=dict(Counter(layer.material.tobytes())),
+        surface_mismatch=surface_mismatch(layer),
         names={k: dict(Counter(v)) for k, v in layer.names.items()},
     )
+
+
+def surface_mismatch(layer):
+    """Count disagreements between the palette field and candidate surface rasters."""
+    expected = np.array([m.surface for m in layer.palette])[layer.material]
+    return {p: int(np.count_nonzero(grid != expected)) for (p, t), grid in layer.layers.items() if t == SURFACE}
