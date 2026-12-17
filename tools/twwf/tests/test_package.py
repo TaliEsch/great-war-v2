@@ -7,6 +7,7 @@ from unittest.mock import patch
 from xml.etree import ElementTree as ET
 from zipfile import ZIP_DEFLATED, ZIP_STORED, ZipFile
 
+from tools import daily
 from tools.twwf import package
 from tools.twwf.package import CSV, FIELDS, META, compare, compose, rows, stage
 
@@ -89,6 +90,37 @@ class DailyPair(unittest.TestCase):
                 b"<ModConfigs><ModConfig><AdditionalInstancesXMLFiles>"
                 b"<Entry>V2_Fields.xml</Entry></AdditionalInstancesXMLFiles></ModConfig></ModConfigs>"
             )
+
+
+class SkirmishDailyTest(DailyPair):
+    def test_trial_replays_each_solo_after_combined_selection(self):
+        pair = compose(*self.sources, b"art", daily.DESCRIPTION, "6")
+        with tempfile.TemporaryDirectory() as tmp, patch.object(daily, "selector") as select:
+            folder = Path(tmp) / "V2"
+            stage(folder, pair)
+            replays = []
+
+            def replay(args, *, cwd, check):
+                self.assertEqual(cwd, package.ROOT)
+                self.assertTrue(check)
+                tree = Path(args[args.index("--mod-root") + 1])
+                replays.append((package.readback(tree), args[-1]))
+
+            with patch.object(package, "WORK", Path(tmp)), patch.object(daily.subprocess, "run", replay):
+                daily.validate(folder, self.sources)
+            select.assert_called_once_with(folder, Path(tmp) / "game", pair=True)
+            self.assertEqual(replays, [(self.sources[0], "--sparse"), (self.sources[1], "--solo")])
+
+    def test_no_depot_registration_in_trial_pair(self):
+        pair = compose(*self.sources, b"art", daily.DESCRIPTION, "6")
+        site = package.depot_daily("HEAD", pair)
+        delay = package.depot_daily("HEAD", pair, historical=True)
+        for extra in (site, delay, pair | {package.CONFIG: site[package.CONFIG]}):
+            with tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp) / "V2"
+                stage(root, extra)
+                with self.assertRaises(ValueError):
+                    daily.validate(root, self.sources)
 
 
 class DepotTest(DailyPair):
