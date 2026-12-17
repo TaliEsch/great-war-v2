@@ -134,6 +134,11 @@ class Edge(unittest.TestCase):
         pins = edge.PINS
         for key, value in [
             ("extra", 1),
+            ("dig", None),
+            ("dig", {**edge.GROUND["dig"], "title": ""}),
+            ("dig", {**edge.GROUND["dig"], "strip": [True, 82]}),
+            ("dig", {**edge.GROUND["dig"], "strip": [-1, -2]}),
+            ("dig", {**edge.GROUND["dig"], "strip": [-1]}),
             ("source", True),
             ("target", edge.SOURCE),
             ("target", 1.5),
@@ -199,6 +204,22 @@ class Edge(unittest.TestCase):
             name = f"V2_TEST{helper}.lua"
             self.assertEqual(files[folder + name], (Path("tools/lua") / name).read_bytes())
 
+    def test_dig(self):
+        with self.assertRaisesRegex(ValueError, "invalid player control"):
+            edge.controls("HEAD", self.src, dig="yes")
+        files = edge.controls("HEAD", self.src, dig=True)
+        self.assertEqual(ET.fromstring(files[package.FRONT_AGE]).findtext(".//BattleAgeBattleCountMultiplier"), "11")
+        self.assertEqual(ET.fromstring(files[package.META]).findtext("ModInfo/Name"), "V2_TEST Dig")
+        for name, data in layout.layout(advance=False).items():
+            self.assertEqual(files[package.LUA + name], data)
+        for leaf in "AB":
+            script = files[edge.SCRIPTS + "V2_Front" + leaf + ".lua"]
+            self.assertIn(b"(require('MapScripts.V2_TESTBounds'),-14400,-8000)", script)
+            self.assertEqual(b"V2_TESTFinish')('clock',11)" in script, leaf == "A")
+        self.assertNotIn(edge.SCRIPTS + "V2_TESTOffer.lua", files)
+        self.assertNotIn(edge.SCRIPTS + "V2_TESTCommand.lua", files)
+        self.assertIn(b"~= 'V2_THIONVILLE_ALLIED_1916'", files[edge.SCRIPTS + "V2_TESTFinish.lua"])
+
     def test_ground_archive(self):
         layers = {"V2_THIONVILLE.ted": b"height"}
         for window in ("VALE", "RIDGE"):
@@ -225,7 +246,7 @@ class Edge(unittest.TestCase):
         out.mkdir()
         pin = package.ground_archive("HEAD", out, "test-lua")
         root = out / "V2_TEST"
-        replay.assert_called_once_with("test-lua", root, folder / "game/ModTools/src")
+        replay.assert_called_once_with("test-lua", root, folder / "game/ModTools/src", dig=False)
         self.assertEqual((out / "INSTALL.md").read_bytes(), Path("docs/tests/ground.md").read_bytes())
         art = package.readback(root / "Data/Art/Maps")
         self.assertEqual(len(art), 13)
@@ -250,9 +271,10 @@ class Edge(unittest.TestCase):
         self.readback(src)
         lua = Path(os.environ.get("TWWF_CHECK_ENV", package.WORK / "checks")) / "usr/bin/lua5.1"
         self.assertTrue(lua.is_file(), lua)
-        folder = self.src / "V2_TEST"
-        package.stage(folder, edge.controls("HEAD", src))
-        edge.replay(lua, folder, src)
+        for dig in (False, True):
+            folder = self.src / ("dig" if dig else "ground")
+            package.stage(folder, edge.controls("HEAD", src, dig=dig))
+            edge.replay(lua, folder, src, dig=dig)
 
     def reject(self, root, message, path=REGIONS):
         ET.ElementTree(root).write(self.src / path)

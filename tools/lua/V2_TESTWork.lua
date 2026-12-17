@@ -106,22 +106,19 @@ local function position(ref, x, y, radius)
     if tag then
         local u, v = PGGame.Get_Object_X(ref), PGGame.Get_Object_Y(ref)
         assert(coordinate(u) and coordinate(v), 'centre')
-        if (u - x) ^ 2 + (v - y) ^ 2 <= radius ^ 2 then
+        -- Dig searches the whole opening strip (both lateral sectors and home).
+        if radius and (u - x) ^ 2 + (v - y) ^ 2 <= radius ^ 2 or not radius and v >= x and v < y then
             return string.format('%s %d,%d', tag, math.floor(u + 0.5), math.floor(v + 0.5))
         end
     end
 end
 
-local function sample(x, y, radius)
-    local set = PGGame.Create_ObjectSet()
-    if not set or PGGame.Collect_Objects_In_Range_Of_Point(set, x, y, radius) ~= nil then
-        return '?set'
-    end
+local function inspect(set, x, y, radius, commands)
     local seen, refs, size, matches = {}, {}, 0, 0
     local witness, centre
     for ref in PGGame.ObjectSet_Values(set) do
         size = size + 1
-        if size > 128 then
+        if size > (commands and 512 or 128) then
             return '?cap'
         end
         local id = identity(ref)
@@ -129,6 +126,9 @@ local function sample(x, y, radius)
             return id and '?dup' or '?id'
         end
         seen[id], refs[ref] = true, true
+        if commands then
+            commands[id] = nil
+        end
         local ok, found = pcall(position, ref, x, y, radius)
         if not ok then
             return '?pos'
@@ -138,6 +138,9 @@ local function sample(x, y, radius)
             witness, centre = ref, found
         end
     end
+    if commands and next(commands) then
+        return '?hq'
+    end
     if matches == 0 then
         return 'none'
     elseif matches > 1 then
@@ -146,14 +149,44 @@ local function sample(x, y, radius)
     return describe(witness, centre)
 end
 
+local function sample(x, y, radius)
+    local set = PGGame.Create_ObjectSet()
+    if not set or PGGame.Collect_Objects_In_Range_Of_Point(set, x, y, radius) ~= nil then
+        return '?set'
+    end
+    return inspect(set, x, y, radius)
+end
+
+-- Player dig control: search every returned building, not a chosen position or owner.
+-- Require both named command trenches in the same snapshot as positive controls.
+local function census(low, high)
+    local left = identity(PGGame.Get_Object_By_Name('PLAYER_COMMAND_TRENCH'))
+    local right = identity(PGGame.Get_Object_By_Name('GERMAN_COMMAND_TRNCH'))
+    if not left or not right or left == right then
+        return '?hq'
+    end
+    local set = PGGame.Create_ObjectSet()
+    if not set or PGGame.Collect_Objects_By_Classification(set, 'Building') ~= nil then
+        return '?set'
+    end
+    return inspect(set, low, high, nil, { [left] = true, [right] = true })
+end
+
 local function scan(x, y, radius)
     local ok, row = pcall(sample, x, y, radius)
     return ok and row or '?api'
 end
 
-return function(x, y)
+return function(x, y, dig)
     if not coordinate(x) or not coordinate(y) then
         return '?'
+    end
+    if dig then
+        if x >= y then
+            return '?'
+        end
+        local ok, row = pcall(census, x, y)
+        return ok and row or '?api'
     end
     local row = scan(x, y, 1000)
     if row:sub(1, 1) ~= '?' then

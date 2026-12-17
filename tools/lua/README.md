@@ -6,6 +6,8 @@
 - `none`/`multi`: zero/several centres returned within 1000. `?`: failed field or scan. Errors `?set` collection, `?id` invalid, `?dup` duplicate, `?cap` overflow, `?pos` type or centre, `?api` exception.
 - On a scan error only, append `/` and one independent radius-80 read. Its result **never** resolves the larger disc. No recursion or handle reuse.
 
+- [Dig](../../docs/tests/ground.md#player-dig-control) calls `read(low,high,true)` instead. One `Building` set, at most 512 objects and one overflow probe; no radius fallback. `?hq` if either named HQ lacks a distinct valid ID or is missing from the returned set. Filter by **unrounded** Y `[low,high)`, never by faction or payment.
+
 ## Invariants
 - Per radius: fresh set, unrounded distance check, 128 references plus one overflow probe. Unsupported firing types or malformed names invalidate the sample. Require Building case-insensitively (`Design/Misc.lua:649`, `TWG_TestMap_02_NoTrenches.lua:150`).
 - Occupation needs two distinct player refs with opposite factions and capacity 1 or 2. Zero capacity gives `?/?`. Neither zero companies nor an absent owner implies destruction. Flags are not hit points.

@@ -5,7 +5,7 @@ local function ground_id(variant)
     if not arg[5] then
         return nil
     end
-    confirm(arg[5] == 'ground' and selected == 'offer' and tier == 11)
+    confirm(tier == 11 and ((arg[5] == 'ground' and selected == 'offer') or (arg[5] == 'dig' and selected == 'clock')))
     return 'V2_THIONVILLE_ALLIED_' .. (variant == 'B' and '1918' or '1916')
 end
 local load, _, restricted, host, field = host_fixture(source)
@@ -310,7 +310,7 @@ local function replay_kit()
     if arg[5] then
         for _, entry in ipairs({ 'A', 'B' }) do
             local verify = field(dir, environment(entry), entry, function() end, ground_id(entry))
-            verify(true)
+            verify(arg[5])
         end
         trial(selected, tier, 'old leaf')
     end

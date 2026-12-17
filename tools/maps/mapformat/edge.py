@@ -23,10 +23,17 @@ require(RECIPE.resolve() == RECIPE and RECIPE.is_file(), "nonlocal campaign reci
 def recipe(doc):
     """Check one directed campaign pair and the exact art inventory."""
     headers = {"title", "subtitle", "description"}
-    require(isinstance(doc, dict) and doc.keys() == headers | {"windows", "pins", "source", "target"}, "ground keys")
+    require(isinstance(doc, dict) and doc.keys() == headers | {"windows", "pins", "source", "target", "dig"}, "ground keys")
     for key in headers:
         label(doc[key])
     require(integer(doc["source"], 1) != integer(doc["target"], 1), "same region")
+    dig = doc["dig"]
+    require(isinstance(dig, dict) and dig.keys() == headers | {"strip"}, "dig keys")
+    for key in headers:
+        label(dig[key])
+    strip = dig["strip"]
+    require(isinstance(strip, list) and len(strip) == 2, "dig strip")
+    require(integer(strip[0], -20000, 20000) < integer(strip[1], -20000, 20000), "reversed strip")
     visits = doc["windows"]
     require(
         isinstance(visits, list)
@@ -125,7 +132,7 @@ def layers(src: Path) -> dict[str, bytes]:
     return {INSTANCES: _instances(xml), REGIONS: _regions(xml)}
 
 
-def _register(files):
+def _register(files, dig):
     """Narrow the shared diagnostic to two new leaves and one stock front binding."""
     files.pop(package.FRONT_LEAVES)
     config = ET.fromstring(files[package.CONFIG])
@@ -133,12 +140,14 @@ def _register(files):
     row.find("AdditionalInstancesXMLFiles/Entry").text = Path(INSTANCES).name
     ET.SubElement(ET.SubElement(row, "AdditionalGameObjectXMLFiles"), "Entry").text = Path(REGIONS).name
     files[package.CONFIG] = package.xml_bytes(config)
+    if dig:
+        return  # Keep stock ×11; no scheduled change of ground.
     clock = ET.fromstring(files[package.FRONT_AGE])
     clock.find("GameConstantsClass/BattleAgeBattleCountMultiplier").text = "40"
     files[package.FRONT_AGE] = package.xml_bytes(clock)
 
 
-def _scripts(rev, files):
+def _scripts(rev, files, dig):
     """Keep stock phase and eligibility checks except the sole permitted May ID."""
     files.pop(SCRIPTS + "V2_TESTState.lua")
     added = package.snapshot(
@@ -146,43 +155,47 @@ def _scripts(rev, files):
     )
     for path, data in added.items():
         files[SCRIPTS + Path(path).name] = data
+    strip = "".join(f",{n}" for n in GROUND["dig"]["strip"]) if dig else ""
     for entry, window in zip("AB", WINDOWS, strict=True):
         name = SCRIPTS + f"V2_Front{entry}.lua"
         state = b"require('MapScripts.V2_TESTState')"
         require(files[name].count(state) == 1, "lost private observer")
         hook = f"require('MapScripts.V2_TESTGround')('{window}')\nrequire('MapScripts.V2_TESTSurvey')"
-        hook += "(require('MapScripts.V2_TESTBounds'))"
+        hook += f"(require('MapScripts.V2_TESTBounds'){strip})"
         files[name] = files[name].replace(state, hook.encode("ascii"))
     name = SCRIPTS + "V2_TESTFinish.lua"
     stock = (package.FRONT_FAMILY.upper() + "_1916").encode("ascii")
-    require(files[name].count(stock) == 1, "unexpected offer gate")
+    require(files[name].count(stock) == 1, "unexpected May gate")
     files[name] = files[name].replace(stock, (FAMILY + "_1916").encode("ascii"))
-    for key, data in layout.layout(advance=True).items():
+    for key, data in layout.layout(advance=not dig).items():
         files[package.LUA + key] = data
 
 
-def controls(rev, src):
+def controls(rev, src, *, dig=False):
     """Return XML, AI offers, stock-based scripts and labels. No map bytes or archive."""
-    files = package.finish_files(rev, winner="offer", scale=11)
-    _register(files)
-    _scripts(rev, files)
+    require(type(dig) is bool, "invalid player control")
+    files = package.finish_files(rev, winner="clock" if dig else "offer", scale=11)
+    _register(files, dig)
+    _scripts(rev, files, dig)
     files.update(layers(src))
+    card = GROUND["dig"] if dig else GROUND
     info = ET.fromstring(files[package.META])
-    info.find("ModInfo/Name").text = "V2_TEST Ground"
-    info.find("ModInfo/Description").text = GROUND["description"]
+    info.find("ModInfo/Name").text = "V2_TEST Dig" if dig else "V2_TEST Ground"
+    info.find("ModInfo/Description").text = card["description"]
     files[package.META] = package.xml_bytes(info)
     image, _, caption = package.manager_frame()
     caption(80, 330, 92, "TEST ONLY", "#e9bc75")
-    caption(80, 470, 56, GROUND["title"])
-    caption(80, 665, 36, GROUND["subtitle"])
+    caption(80, 470, 56, card["title"])
+    caption(80, 665, 36, card["subtitle"])
     files["TheGreatWar_Mod.jpg"] = package.manager_jpeg(image)
     return files
 
 
-def replay(lua, root, src):
+def replay(lua, root, src, *, dig=False):
     """Exercise only the extracted private hooks against stock in the offline harness."""
+    mode = ["clock", "11", "dig"] if dig else ["offer", "11", "ground"]
     subprocess.run(
-        [lua, "tools/lua/finish.lua", str(root / package.LUA) + "/", str(src / "lua") + "/", "offer", "11", "ground"],
+        [lua, "tools/lua/finish.lua", str(root / package.LUA) + "/", str(src / "lua") + "/", *mode],
         cwd=package.ROOT,
         check=True,
     )
@@ -195,9 +208,9 @@ def art():
     return {mapio.asset(name): body for name, body in assets.items()}
 
 
-def files(rev, src):
+def files(rev, src, *, dig=False):
     """Combine the fixed controls and map, keeping the art tree exclusive to this pair."""
-    data = controls(rev, src)
+    data = controls(rev, src, dig=dig)
     require(not any(key.casefold().startswith("data/art/") for key in data), "unexpected bundled art")
     data.update(art())
     return data

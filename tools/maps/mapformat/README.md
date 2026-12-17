@@ -35,6 +35,6 @@
 
 ## Side effects
 - `render` accepts any existing private physical 0700 directory. Creates new 0600 files only; discard partial output on failure.
-- `edge.files(rev, src)` authenticates [Ground](../../../maps/thionville/ground.json), validates regions, windows and digests; uses the pilot layout and readback adapters pending W83 and joins their private controls. `edge.replay(lua, root, src)` checks the extracted scripts, never installs.
+- `edge.files(rev, src, dig=False)` authenticates [Ground](../../../maps/thionville/ground.json), validates regions, windows and digests; uses the pilot layout and readback adapters pending W83 and joins their private controls. Use `dig=True` for the stock-age player control. `edge.replay(lua, root, src, dig=False)` checks the extracted scripts, never installs.
 - `calibrate` temporarily stages an authenticated independent W20 checkpoint. Offline edits emit a new 0600 layer in fresh scratch under `/tmp/opencode`, or `--output` an absent absolute file in a private physical 0700 subdirectory there.
 - `carriage.files(game)` returns the private [Layers](../../../docs/tests/layers.md) kit. `check(root)` verifies the extracted set, including SHARED navigation. Keep outputs private; no CLI launches, installs or packaging.
