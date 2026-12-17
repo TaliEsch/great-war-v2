@@ -11,7 +11,8 @@
 - `--TEST hq --multiplier 40` (or 11) requests only opposing HQ destruction. `--TEST offer` requests German surrender at ×11. Like `--TEST wallet` it takes neither parameter. `package.wallet_archive` seals the [Belleau budget observer](../../docs/tests/wallet.md) only.
 - `--TEST layers` takes neither parameter. `package.layers_archive` checks the [private sample edits](../../docs/tests/layers.md), not a player field.
 - `--TEST ground` (or `dig` for the stock-age control) takes neither scale nor multiplier. `package.ground_archive` seals [one scheduled field pair](../../docs/tests/ground.md) from the checked editor workspace; unknown layers fail closed.
-- `package.depot_daily(rev,pair)` adds the named level I request to a 0.6 pair. `depot_stock(src)` checks the derived target. `verify_depot(files,pair,first,second,rev)` checks the extracted 0.10 delta and both fields. Run the unmodified pair selector separately.
+- `package.depot_daily(rev,pair)` adds the 0.11 site to a 0.6 pair. `verify_depot(files,pair,sources,rev)` checks the extracted delta against both pinned controls. `historical=True` selects the separate 0.10 request in both functions, never in the daily CLI.
+- `depot_stock(src)` checks stock Depot I, its price, both build lists, the original two unlocks and discount targets. Run the unmodified pair selector separately. No claim of in-game order or price.
 - Historical `package.front_daily(rev,first,second,tile,description)` adds one battle-age scalar and two tactical bindings. `package.front_stock(src)` checks the private baseline; `verify_front(files,first,second,rev)` checks registrations, probe blobs and both byte-pinned solo kits. Rebuild and re-pin after formatting their Lua.
 - `package.memory_observer(rev,tile,receipt=False)` checks literal flags independent of spacing; `verify_memory` checks the full campaign registrations.
   `python3 -B -m tools.observer --receipt` opts into one diagnostic dialog, never region writes.

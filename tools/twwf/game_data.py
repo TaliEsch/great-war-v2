@@ -34,6 +34,7 @@ SCALARS = {
     "MPSkirmishDefenderFaction": "Faction",
     "ObjectType": OBJECT,
     "ObjectTypeName": OBJECT,
+    "UpgradesTo": OBJECT,
     "ObjectState": STATE,
     "state": STATE,
     "EffectName": EFFECT,
@@ -42,6 +43,7 @@ SCALARS = {
     "text_id": "text",
     "ObjectNameTextID": "text",
     "ObjectDescriptionTextID": "text",
+    "EncyclopediaDescriptionTextID": "text",
     "LocationNameTextID": "text",
     "LocationDescriptionTextID": "text",
     "BattleLoadStrategicTitleTextID": "text",
@@ -50,6 +52,8 @@ SCALARS = {
 }
 LISTS = {
     "ObjectTypes": OBJECT,
+    "BuildableStrategicStructureObjects": OBJECT,
+    "Types": OBJECT,
     "AffectsFactions": "Faction",
     "AffectsFactionTypes": "Faction",
     "PlayerTacticalModifierStates": STATE,
@@ -89,6 +93,12 @@ STRUCTURE = {
     "LargeIconName",
     "StrategicStructureComponent",
     "TurnsToBuild",
+    "Level",
+    "RegionSupplyCapModifier",
+    "EnemyEspionageTheftSupplyReduction",
+    "FactionComponent",
+    "TechTreeNodeComponent",
+    "FactionBuildableTypesUnlocked",
     "StrategicRegionEffectComponent",
     "IsPermanentEffect",
     "IsEventEffect",
@@ -114,11 +124,11 @@ STRUCTURE = {
 }
 EXTERNAL = {
     OBJECT: "Faction1 Faction2 Faction1_Strategic Faction2_Strategic Discipline_Default AI_Avatar Firing_Trench_Basic "
-    "STRATEGIC_STRUCTURE_Supply_Depot_01",
+    "STRATEGIC_STRUCTURE_Supply_Depot_01 TECH_NODE_Storage_And_Preservation_1",
     "Faction": "Faction1 Faction2 Faction1_Strategic Faction2_Strategic",
     "Instance": "FAR_20x25_MAP_02_000_ALLIED_1916 FAR_20x25_MAP_02_000_ALLIED_1918 "
     "Base_SimpleRTS_Skirmish_Instance CAMPAIGN_STRATEGIC_ALLIES_01",
-    "Classification": "StrategicRegionEffect Faction",
+    "Classification": "StrategicRegionEffect Faction StrategicStructure",
     "EffectClassClass": "AlwaysEffectClass",
     "GeneratorEntryTypes": "EffectGeneratorEntryTypeClass",
     "ComponentTypes": "ModifyPlayerObjectPriceEffectComponentTypeClass",
@@ -178,6 +188,8 @@ def stock_symbols(stock):
 def attributes(node, path, parent):
     """Yield typed attribute references and reject unknown attributes."""
     allowed = {"append", "network"}
+    if node.tag == "FactionBuildableTypesUnlocked":
+        allowed.add("overwrite")
     if parent is None:
         allowed.update(("Name", "Variant", "Modify"))
     if node.tag == OBJECT:
@@ -238,7 +250,13 @@ def records(path, root):
 def text_ids(mod):
     """Combine generated package text IDs with unique translation keys."""
     ids = set()
-    for group in (package.MEMORY_TEXT, package.REBUILD_TEXT, package.RECEIPT_TEXT, package.DEPOT_TEXT):
+    for group in (
+        package.MEMORY_TEXT,
+        package.REBUILD_TEXT,
+        package.RECEIPT_TEXT,
+        package.DEPOT_TEXT,
+        package.SITE_TEXT,
+    ):
         ids.update(symbol("text", n) for n in group)
     for path in files(mod, ".csv", required=False):
         with path.open(encoding="utf-16", newline="") as stream:
