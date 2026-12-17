@@ -2,7 +2,13 @@
 local function currency(player)
     local ok, amount = pcall(Get_Player_Currency, player)
     -- The stock getter can return a number. Never coerce or round a missing or fractional reading.
-    if ok and type(amount) == 'number' and amount >= 0 and amount <= 999999 and amount == math.floor(amount) then
+    if
+        ok
+        and type(amount) == 'number'
+        and amount >= 0
+        and amount <= 999999
+        and amount == math.floor(amount)
+    then
         return tostring(amount)
     end
     return '?'
@@ -16,8 +22,13 @@ local function observe(tag)
     if not ((h.TeamRef == 0 and ai.TeamRef == 1) or (h.TeamRef == 1 and ai.TeamRef == 0)) then
         return
     end
-    if not h.PlayerRef or not ai.PlayerRef or h.PlayerRef == ai.PlayerRef
-        or Is_Player_Human(h.PlayerRef) ~= true or Is_Player_Human(ai.PlayerRef) ~= false then
+    if
+        not h.PlayerRef
+        or not ai.PlayerRef
+        or h.PlayerRef == ai.PlayerRef
+        or Is_Player_Human(h.PlayerRef) ~= true
+        or Is_Player_Human(ai.PlayerRef) ~= false
+    then
         return
     end
     local row = Phase01_ObjectiveObjects.Bonus_01.Obj

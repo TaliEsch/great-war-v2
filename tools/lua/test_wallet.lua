@@ -17,13 +17,17 @@ local function replay(fault)
         actual = field(dir, env, instance, phase)
     else
         env.GamePhaseStarted_Handler = phase
-        env.Get_Instance_Name = function() return instance end
-        env.SetObjectiveText = function() return 'stock', nil, 5 end
-        env.Phase01_ObjectiveObjects = {Bonus_01 = {Obj = 'designerTextListBoxrow1'}}
+        env.Get_Instance_Name = function()
+            return instance
+        end
+        env.SetObjectiveText = function()
+            return 'stock', nil, 5
+        end
+        env.Phase01_ObjectiveObjects = { Bonus_01 = { Obj = 'designerTextListBoxrow1' } }
         env.Misc = {
             ListBoxText_Set_Text = function(group, row, text, flag)
                 confirm(group == 'designerTextListBox' and row == group .. 'row1' and flag == false)
-                writes[#writes+1] = text
+                writes[#writes + 1] = text
             end,
             ListBoxText_Set_Hidden = function(group, flag)
                 confirm(group == 'designerTextGroup' and flag == false)
@@ -33,24 +37,36 @@ local function replay(fault)
     end
     env.MapData = {
         CurrentModeStringCheck = fault == 'mode' and 'CAMPAIGN' or 'SKIRMISH',
-        SideAInfo = {TeamRef = 1, PlayerRef = h, CPoints = {CPointsMax=2,CPointsOwned=2}},
-        SideBInfo = {TeamRef = fault == 'team' and 1 or 0, PlayerRef = ai},
+        SideAInfo = { TeamRef = 1, PlayerRef = h, CPoints = { CPointsMax = 2, CPointsOwned = 2 } },
+        SideBInfo = { TeamRef = fault == 'team' and 1 or 0, PlayerRef = ai },
     }
-    env.Is_Player_Human = function(p) return p == h or fault == 'two' end
+    env.Is_Player_Human = function(p)
+        return p == h or fault == 'two'
+    end
     env.Get_Player_Currency = function(p)
         reads = reads + 1
-        if p == h then return phases == 0 and 6684 or 6679 end
-        if fault == 'throw' then error('offline') end
-        if fault == 'fraction' then return 0.5 end
+        if p == h then
+            return phases == 0 and 6684 or 6679
+        end
+        if fault == 'throw' then
+            error('offline')
+        end
+        if fault == 'fraction' then
+            return 0.5
+        end
         return phases == 0 and 6000 or 0
     end
     local function battle(n)
-        local x, y, z = env.GamePhaseStarted_Handler({PhaseName='GAME_PHASE_TACTICAL_BATTLE'}, h)
+        local x, y, z = env.GamePhaseStarted_Handler({ PhaseName = 'GAME_PHASE_TACTICAL_BATTLE' }, h)
         confirm(x == n and y == nil and z == ai)
     end
-    if fault == 'late' then battle(1) end
+    if fault == 'late' then
+        battle(1)
+    end
     local first, blank, last = env.SetObjectiveText()
-    if not dir then confirm(first == 'stock' and blank == nil and last == 5) end
+    if not dir then
+        confirm(first == 'stock' and blank == nil and last == 5)
+    end
     if fault == 'late' or fault == 'mode' or fault == 'team' or fault == 'two' then
         battle(phases + 1)
         confirm(reads == 0 and #writes == 0)
@@ -60,9 +76,14 @@ local function replay(fault)
     confirm((actual and actual() or writes[1]) == 'V2_TEST Setup H/AI 6684/' .. (missing and '?' or '6000'))
     battle(1)
     battle(2)
-    confirm(reads == 4 and (actual and actual() or writes[2]) == 'V2_TEST Live H/AI 6679/' .. (missing and '?' or '0'))
+    confirm(
+        reads == 4
+            and (actual and actual() or writes[2]) == 'V2_TEST Live H/AI 6679/' .. (missing and '?' or '0')
+    )
 end
 replay()
-for _, fault in ipairs({'throw','fraction','team','two','late','mode'}) do
-    if not dir or fault ~= 'mode' then replay(fault) end
+for _, fault in ipairs({ 'throw', 'fraction', 'team', 'two', 'late', 'mode' }) do
+    if not dir or fault ~= 'mode' then
+        replay(fault)
+    end
 end

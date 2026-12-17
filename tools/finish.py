@@ -50,6 +50,8 @@ if __name__ == "__main__":
     mode.add_argument("--scale", type=int, choices=(1, 2), help="1 ordinary, 2 great (requested only)")
     mode.add_argument("--multiplier", type=int, choices=(11, 40), help="clock only: 11 stock, 40 probe")
     args = parser.parse_args()
-    if (args.winner == "clock") != (args.multiplier is not None) or (args.winner in {"attacker", "defender"}) != (args.scale is not None):
+    if (args.winner == "clock") != (args.multiplier is not None) or (args.winner in {"attacker", "defender"}) != (
+        args.scale is not None
+    ):
         parser.error("clock requires --multiplier; a winner requires --scale; wallet takes neither")
     build(winner=args.winner, scale=args.multiplier or args.scale)
