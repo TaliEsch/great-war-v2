@@ -215,6 +215,16 @@ Owner clarification via Claude, **all agents**: dedicated AI machine, not a pers
 
 Owner via Claude: decide locally without waiting for approval except publishing, spending and logins. None is authorized here. Global read and package installation via pip, pipx and npm are enabled. If a permission or tool still blocks work, report the exact denied command once via `~/bin/wa` and work on another ready item. Guarded installs only, no manual profile or Workshop access, unchanged offline and credential boundaries. This does not waive the PR or independent evidence gates.
 
+## 17 Dec · same-size slices and captured trenches
+
+Supersedes narrower readings of [Deep Front](#evening-16-dec-2026--deep-front-sliding-battlefield). Every slice has the **same playable dimensions**. After an attacker victory `[A | B | C] → [C | D | E]`: **only C**, the enemy's former buildable/trench area (about 30–40% of the map), overlaps. It becomes the winner's buildable start. The other side deploys beyond it on wholly new ground. A defending victory slides the front back by the same rule. Recognisable surviving trenches dug in the shared strip must carry over **in the pilot**, not later. A small first fight does not mean a smaller map. [W61](workers/W61-report.md)'s fixed-map build-line shift is only a fallback after evidence demonstrates the precise native limitation under the existing conditional DLL approval. No DLL work now.
+
+## 17 Dec · grade, depth and persistent ground
+
+- Reuse the base game's result grades, movement and capture rules. If the result does not push the front in stock, **stay at the same depth**. The slide above requires an actual push. One slice per native capture level of that region. Taking the last level captures the region normally, not another map or a second capture system.
+- The winner starts among the enemy's captured works **as they were**, facing the wrong way. The player must adapt them to use them. No automatic turning, repair or replacement.
+- Durable campaign state per region and depth is core to the pilot: both sides’ trenches and works, wire, shell craters and destroyed buildings. Advance from depth 1 to 2 and get pushed back: the original depth-1 trenches and craters must be there again. A fresh map on return, a snapshot in one tactical VM or decorative lookalikes do not qualify.
+
 ## 17 Dec · private battle grade tool
 
 Owner via Claude: run **one** parallel investigation of a small TEST-only DLL injection to end a battle immediately with a chosen native victory grade. Clocks give holds, not the attacker pushes needed to test the slide. Research Proton loading (including the proposed proxy approach) and engine result entry points first. If practical and safe, one guarded in-game probe. Let the game settle debrief, campaign and front movement; no campaign edits. Report briefly and cut an impractical route. This is a narrow exception for test tooling only, **not** permission to implement the Deep Front or AI fallback now.
