@@ -192,6 +192,9 @@ local function trial(winner, scale, variant, swap)
         return p == 'A' or variant == 'two humans'
     end
     env.Get_Instance_Name = function()
+        if variant == 'old leaf' then
+            return 'FAR_20x25_MAP_02_000_ALLIED_1916'
+        end
         return variant == 'leaf' and 'FAR_MAP_I_NORMAL_SIDE_A' or id or 'FAR_20x25_MAP_02_000_ALLIED_1916'
     end
     env.PGServer = {
@@ -304,6 +307,13 @@ local function trial(winner, scale, variant, swap)
     conclude()
 end
 if dir then
+    if arg[5] then
+        for _, entry in ipairs({ 'A', 'B' }) do
+            local verify = field(dir, environment(entry), entry, function() end, ground_id(entry))
+            verify(true)
+        end
+        trial(selected, tier, 'old leaf')
+    end
     trial(selected, tier)
     trial(selected, tier, 'B')
 else

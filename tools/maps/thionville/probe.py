@@ -55,4 +55,9 @@ def controls(rev, src):
     info.find("ModInfo/Name").text = "V2_TEST Ground"
     info.find("ModInfo/Description").text = "TEST ONLY. Scheduled VALE to RIDGE. German surrender offer in May."
     files[package.META] = package.xml_bytes(info)
+    image, _, caption = package.manager_frame()
+    caption(80, 330, 92, "TEST ONLY", "#e9bc75")
+    caption(80, 470, 56, "GROUND   /   VALE TO RIDGE")
+    caption(80, 665, 36, "THIONVILLE   /   MAY OFFER")
+    files["TheGreatWar_Mod.jpg"] = package.manager_jpeg(image)
     return files

@@ -9,7 +9,7 @@ from xml.etree import ElementTree as ET
 
 from tools.maps import edge, variant
 from tools.maps.tests.test_variant import CAMPAIGN_REGION, JUNE, MAY, fields, fixture
-from tools.maps.thionville import probe
+from tools.maps.thionville import layout, probe
 from tools.twwf import package
 from tools.twwf.tests import registered
 
@@ -132,6 +132,17 @@ class Edge(unittest.TestCase):
         files = probe.controls("HEAD", self.src)
         with self.assertRaisesRegex(ValueError, "TEST content"):
             package.manifest(files, "HEAD", "docs/DAILY.md")
+        exact = {**edge.layers(self.src), **{package.LUA + k: v for k, v in layout.layout(advance=True).items()}}
+        self.assertEqual(len(exact), 6)
+        for name, body in exact.items():
+            self.assertEqual(files[name], body)
+        helpers = {
+            probe.SCRIPTS + "V2_TEST" + suffix + ".lua" for suffix in ("Offer", "Finish", "Ground", "Survey", "Work")
+        }
+        base = set(package.FRONT_INPUTS) - {package.FRONT_LEAVES}
+        self.assertEqual(
+            set(files), base | helpers | set(exact) | {package.CONFIG, package.META, "TheGreatWar_Mod.jpg"}
+        )
         self.assertNotIn(package.FRONT_LEAVES, files)
         settings = ET.fromstring(files[package.CONFIG]).find("ModConfig")
         self.assertEqual(
