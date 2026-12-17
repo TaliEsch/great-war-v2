@@ -398,19 +398,19 @@
     },
     "thionville/ridgecontrol": {
       "mode": "field",
-      "sha256": "a06f05dda92c71dbda7a84381cd933eb3e16f36543b5f8fdbff8221b4939c0c3"
+      "sha256": "24ca315502aef7031cf2ec7bca55e621c1769bf761c59fec15da485700c3ec27"
     },
     "thionville/ridgeground": {
       "mode": "field",
-      "sha256": "aa9c6f917400e4b6ebf9e61940bbc5f1e7e4c41309c3faff064cdab6d3887de7"
+      "sha256": "73996522122cf02f866756957ecace79761ce8c77c0828c3879862b4988285e1"
     },
     "thionville/valecontrol": {
       "mode": "field",
-      "sha256": "01dec9a4f5dc8d173e8adfed2aa43a55e5bf44757e43f5e7e5f53322a13e4840"
+      "sha256": "8c44d1d585b13eec29802f35c82c9293b10ec2fb626bc19f30dae471f6c53db6"
     },
     "thionville/valeground": {
       "mode": "field",
-      "sha256": "280c04c2dc237aee7b24909960e672fc1ad287f0b6c16d48b250d741f7d964ee"
+      "sha256": "f9954e8adc2b406e34ff6bf8a04713b383ac5649d601c5f0663744b28443ec36"
     },
     "thionville/create": {
       "mode": "portal",
