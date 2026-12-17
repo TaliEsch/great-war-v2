@@ -6,7 +6,7 @@ from pathlib import Path
 
 import numpy as np
 
-from tools.twwf import mapio
+from tools.maps import mapio
 from tools.twwf.validation import require
 
 from . import identity

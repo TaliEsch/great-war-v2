@@ -1,7 +1,7 @@
 # Offline map layers
 
 ## Interface
-- `tools/check` discovers [offline tests](../tests/test_mapformat.py) from `tools/maps`; the private sample is optional.
+- `tools/check` discovers [SOB](../tests/test_mapformat.py) and [CPD](../tests/test_cpd.py) tests from `tools/maps`; the private sample is optional.
 From the repository root, under a heavy claim, use `python3 -B -m tools.maps.mapformat` with:
 - `inventory [--layout] [PATH ...]` for byte identities and optional layout probes (JSON lines).
   Defaults to `work/game/{SampleMods,TerrainEditorData/ModSampleFiles}`; explicit paths are private files or trees.
@@ -10,7 +10,7 @@ From the repository root, under a heavy claim, use `python3 -B -m tools.maps.map
   These are not integrity validators. Trace lists at most eight complete candidate sections.
 - `trace [PATH ...]` tests candidate CRC32 coverage and lists tentative chunk boundaries on binary layers.
 - `ranges PATH ...` probes body then directory CRC; `residuals PATH ...` compares alternatives (needs libxxhash.so.0).
-- `calibrate PATCH.cpd` predicts the pinned Bourlon paint from W20, then compares W26 patchb byte-for-byte.
+- `calibrate PATCH.cpd` uses [mapio](../mapio.py) to stage W20 and predict the pinned Bourlon paint, then compares W26 patchb byte-for-byte.
 - `cpd [PATH ...]` checks exact reconstruction and counts movement values; `paint FILE X0 Y0 X1 Y1 [--output DEST]`
   sets zero to 4 on a half-open index rectangle. See [W20 → W26 calibration](../../../workers/W72-cpd-report.md).
 - `sob [PATH ...]` decodes, serializes and checks all ten sample SOBs by default.
