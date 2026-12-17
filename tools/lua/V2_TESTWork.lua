@@ -22,7 +22,8 @@ local function kind(ref)
     if not name:match('^FIRING_TRENCH') then
         return
     end
-    assert(PGGame.Get_Object_Classification(ref) == 'Building', 'class')
+    local class = PGGame.Get_Object_Classification(ref)
+    assert(type(class) == 'string' and class:upper() == 'BUILDING', 'class')
     local suffix = name:match('_(0[1-5])$') or ''
     local base = name:gsub('_0[1-5]$', '')
     if base == 'FIRING_TRENCH_BASIC' then

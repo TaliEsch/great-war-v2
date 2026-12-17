@@ -90,6 +90,9 @@ confirm(counts == 2)
 check('multi', neighbour, strip)
 confirm(counts == 0)
 check('multi', strip, neighbour)
+strip.class = 'BUILDING'
+check(basic, strip)
+strip.class = 'Building'
 check('?dup/?dup', strip, strip)
 check('?dup/?dup', strip, trench(1, 'FIRING_TRENCH_BASIC', 960, 0))
 check('?id/?id', neighbour, strip, { id = 4, expired = true })

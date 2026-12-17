@@ -7,7 +7,7 @@
 - On a scan error only, append `/` and one independent radius-80 read. Its result **never** resolves the larger disc. No recursion or handle reuse.
 
 ## Invariants
-- Per radius: fresh set, unrounded distance check, 128 references plus one overflow probe. Unsupported types including unrelated malformed names invalidate the entire sample.
+- Per radius: fresh set, unrounded distance check, 128 references plus one overflow probe. Unsupported firing types or malformed names invalidate the sample. Require Building case-insensitively (`Design/Misc.lua:649`, `TWG_TestMap_02_NoTrenches.lua:150`).
 - Occupation needs two distinct player refs with opposite factions and capacity 1 or 2. Zero capacity gives `?/?`. Neither zero companies nor an absent owner implies destruction. Flags are not hit points.
 - No native delivery receipt. Even a matching centre cannot prove cover, payment, continuity or absence of a rebuild. A reported rectangle does not prove movement or construction rights.
 
