@@ -1,8 +1,13 @@
 -- Replay one private completion request; never run the game or infer a result.
 local host_fixture, confirm = dofile('tools/lua/harness.lua')
 local dir, source, selected, tier = arg[1], arg[2], arg[3], tonumber(arg[4])
-local ground = arg[5] == 'ground'
-confirm(not arg[5] or (ground and selected == 'offer' and tier == 11))
+local function ground_id(variant)
+    if not arg[5] then
+        return nil
+    end
+    confirm(arg[5] == 'ground' and selected == 'offer' and tier == 11)
+    return 'V2_THIONVILLE_ALLIED_' .. (variant == 'B' and '1918' or '1916')
+end
 local load, _, restricted, host, field = host_fixture(source)
 local function environment(variant, swap)
     host.PG = { IsLoad = variant == 'load' }
@@ -160,7 +165,7 @@ local function trial(winner, scale, variant, swap)
         phases = phases + 1
         return phases, nil, 15
     end
-    local id = ground and ('V2_THIONVILLE_ALLIED_' .. (variant == 'B' and '1918' or '1916'))
+    local id = ground_id(variant)
     if dir then
         local verify = field(dir, env, variant == 'B' and 'B' or 'A', phase_handler, id)
         verify()
