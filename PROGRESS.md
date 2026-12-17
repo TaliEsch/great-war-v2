@@ -17,6 +17,8 @@
 
 ## Latest results · 17 Dec UTC
 
+- 20:15 · P36 ran out of time before the return. P36b closed before Loaded verification, overlapping a network outage. Both removed and restored. Guard refused later playback. No June observation. [P37](workers/P37.md) uses a fresh tester on the unchanged offer.
+
 - 19:23 · P35b reached an untouched June deployment. [E25](docs/tests/E25.md) confirmed the same position, facing and owner, empty before new infantry. No capture or shifted bounds. Closed, removed and restored.
 - 18:56 · [Gameplay first](OWNER-DECISIONS.md#17-dec--gameplay-before-tools). W72 smoothing and W83 conversions stopped. Map edits only for the next playable slice; no identified player-visible defect warrants reopening successful asset tools.
 - 18:46 · [P35](workers/P35.md) stalled before activation. Guarded abort, closure, removal and restoration. P35b used new preflights and passive startup on sealed `52d1fd3`.
