@@ -1,4 +1,4 @@
-# V2 plan · 16 December 2026, evening
+# V2 plan · 17 December 2026
 
 **Make a campaign feel like a fight for ground, not the same reset battle for each star.** A returning player should recognize the ground they took, face different decisions and play against an opponent subject to the same rules.
 
@@ -18,7 +18,7 @@ This plan and [ARCHITECTURE.md](ARCHITECTURE.md) are the project overview for ea
 
 ### 2. Better AI · research only
 
-[W39's study](docs/research/ai-study.md) compared decision methods, shipped Lua, player reports and measurement. Keep this one research line alive alongside implementation. Next establish [matched stock baselines](docs/research/ai-study.md#0--establish-controls-before-any-change), not a policy patch. [P14](workers/P14-contract.md) used an ordinary Soldier campaign on the skirmish-only 0.6 build, separate from the TEST comparison. Evaluation is held for access to the original evidence. Does a real opening occur while the existing defender is still waiting, and can that wait be observed independently of scout behaviour? Retain stock if the window or the evidence is absent. One independent design review before implementation. Test one improvement at a time, from battlefield decisions to campaign choices. Counter-attacks, over-commitment responses and temperaments are examples to challenge, not rules to encode. Keep what plays best: challenging, fair and varied.
+[W39's study](docs/research/ai-study.md) compared decision methods, shipped Lua, player reports and measurement. Keep this one research line alive alongside implementation. Next establish [matched stock baselines](docs/research/ai-study.md#0--establish-controls-before-any-change), not a policy patch. [P14](workers/P14-contract.md) used an ordinary Soldier campaign on the skirmish-only 0.6 build, separate from the TEST comparison. Evaluation is held for access to the original evidence. Does a real opening occur while the existing defender is still waiting, and can that wait be observed independently of scout behaviour? Retain stock if the window or the evidence is absent. The [Day 3 skirmish](workers/P16-contract.md) is a separate stock observation against a defended pair of objectives, queued behind the Deep Front comparison and access clearance. Do not pool the roles. One independent design review before implementation. Test one improvement at a time, from battlefield decisions to campaign choices. Counter-attacks, over-commitment responses and temperaments are examples to challenge, not rules to encode. Keep what plays best: challenging, fair and varied.
 
 ## Supply and research · reopen parity questions during Better AI
 
@@ -57,7 +57,7 @@ Revisit all three previous cuts below when AI thresholds can be matched, one at 
 [Owner, 16 Dec evening](OWNER-DECISIONS.md#evening-16-dec-2026--faster-tests-alongside-features): prioritize faster evidence while both features continue. Aim for the predictor and TEST builds in about two days (18 Dec evening), without extending feature clocks. First feature use: [Deep Front return](docs/tests/fast-return.md), **not** a rerun of the unchanged P11 method. Ten busy workers maximum, no total cap, 6 GB admission, one game via the runner. Offline whenever possible.
 
 1. [W40](workers/W40.md): offline prediction from native XML, route, date and count; compare independent forecasts against real loads. Never invent pooled map assignments.
-2. Lead: [private TEST build](docs/tests/fast-return.md#private-finish-request) requests a winner with scale 1 or 2 on the first live phase only. The exact tier is unproven. Use normal End Turn; no supported human skip found. Keep real settlement and show the actual result. Enforce exclusion in packaging and checks. No test helper in daily, trial or release.
+2. Lead: [private TEST build](docs/tests/fast-return.md#private-finish-request) requests a winner with scale 1 or 2 on the first live phase only. The exact tier is unproven; this method is retired. The [matched clocks](docs/tests/fast-return.md#matched-clocks) shorten May only, retaining normal scoring. Use normal End Turn; no supported human skip found. Keep real settlement and show the actual result. Enforce exclusion in packaging and checks. No test helper in daily, trial or release.
 3. [Runner fixture request and recorded route](docs/tests/fast-return.md): Only the lead-owned runner handles save transfer. Verify import visibility in-game before relying on it. Every stable route step still needs a fresh foreground checkpoint; no battle bot.
 
 ## Test evidence boundary
