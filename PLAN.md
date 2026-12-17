@@ -11,7 +11,7 @@ This plan and [ARCHITECTURE.md](ARCHITECTURE.md) are the project overview for ea
 
 ### 1. [Regional depot 1A](#supply-and-research--reopen-parity-questions-during-better-ai) · one commitment at Amiens
 
-[W84](workers/W84.md): ask for two turns on level I itself; the 0.7 one-turn request delivered immediately but the tooltip was missed. Photograph the named quote **before** the only purchase. Compare pipeline capacity in May, June and July with an untouched region and a prebuilt depot. No second order, upgrade, shortcut or change to national Supply orders. A different date from P7 alone cannot prove an off-by-one error. Target P38 before 18 Dec 11:25 UTC, original clock.
+[W84](workers/W84.md): ask for two turns on level I itself; the 0.7 one-turn request delivered immediately but the tooltip was missed. Photograph the named quote **before** the only purchase. Compare pipeline capacity in May, June and July with an untouched region and a prebuilt depot. No second order, upgrade, shortcut or change to national Supply orders. A different date from P7 alone cannot prove an off-by-one error. Target [P38 and E28](workers/P38-contract.md) before 18 Dec 11:25 UTC, original clock.
 
 ### Deep Front · flagship persistence, date method cut
 
