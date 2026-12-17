@@ -104,3 +104,18 @@ TWWF_SKIRMISH_SAMPLE=work/game TWWF_SLICE_MAPS="$d" python3 -B -m unittest tools
 ```
 - Manual pp. 72–75: friendly ownership necessary at trench midpoint; gaps can also break trench travel. Report **input** on 683×838 SHARED: all columns in aligned world Y [south,north); [Basic](../tools/maps/fort_grid.py) centres within bounds fall exactly on X seams. Count east claims; compare west neighbours. Witnesses agree across seam with CPD lanes 1–2 zero, not necessarily diggable.
 - Skirmish: cuts 10,698 claim cells incl. 19/153 midpoints (try Allied 02 at 3860,−1980 vs unchanged stock). SHARED SOB alone e8fec514db4e… → 3441520df5c9…, 9,305,926 B; refuses starts, captures or magnets in strip. VALE [−8000,−3200) and RIDGE [3200,8000) before and after native save: 153/153 already unclaimed, 141 clear pairs each. Control radii, slopes and engine placement untested.
+
+## Dry elevations
+Under heavy, `TWWF_SLICE_MAPS` as above, with original VALE source SOB/GPD and [kit pins](../tools/maps/thionville/kit.py):
+```sh
+export TWWF_W20_CHECKPOINT=work/W26-4fafd33/checkpoint
+d=$TWWF_SLICE_MAPS; w=$TWWF_W20_CHECKPOINT; m=tools.maps.mapformat
+python3 -B -m "$m" terrain-diff "$d/V2_THIONVILLE.ted" "$w/Data/Art/Maps/V2_BOURLON_01.ted"
+python3 -B -m "$m" elevation "$d" "$w"
+python3 -B -m "$m" elevation "$d" "$w" --candidate
+python3 -B -m unittest tools.maps.tests.test_elevation
+```
+- W20 ↔ Thionville: 569,571/572,354 different heights; all six CPDs reconstruct exactly from TED `36:820 × 0.048828125` for secondary elevation, preserving every other byte before compression. Swapping heights reproduces dry CTRL both ways. All 7,098 dry tiles match by key except links. Across all six GPDs, vertical metadata, tile bounds and vertex heights are zero, no extra vertices or connections.
+- **Hypothesis only:** keep the exact native SHARED GPD for the **same** dry slice, frame, movement and reserve mask. RIDGE→VALE changes lane 2 at 88,400 cells and non-link data on meshes 0/3/13/14/16/18/19/21. Never swap the visits. No evidence for water, obstacles, newly impassable slopes, another mask or engine safety.
+- Lead-only control: [elevation.candidate](../tools/maps/mapformat/elevation.py)`(Path(d), Path(w))` returns four names→bytes; `verify(parts)` checks all pins. Stage in empty private scratch, **new names only**, verify again. `V2_ELEVATION_VALE.ted` (524,582 B) changes only four 820 grids to W20; 821, colour and unknowns stay Thionville. `_SRC_SHARED.cpd` (53,770 B) equals W20 CTRL plus VALE band. Source SOB (including heights and old internal names) and dry source GPD unchanged. Not a playable set.
+- In an isolated lead recipe explicitly select new TED and source SOB, stop on binding ambiguity. Save SOB As `V2_ELEVATION_VALE_SHARED` once, no paint or TED save. Require unchanged inputs, saved CPD identical to trial CPD and `mesh-diff` against **native VALE SHARED** with metadata false, no added/removed/nonlink tiles on any mesh. Not yet run.

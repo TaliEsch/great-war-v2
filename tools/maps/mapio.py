@@ -191,7 +191,7 @@ def configuration(doc):
             field in files
             and field != "portal"
             and mode in allowed[policies.get(field)]
-            and (mode == "sample") == (field == "sample") == (name == "sample/marker")
+            and (mode == "sample") == (field == "sample") == (name in ("sample/marker", "sample/shared"))
             and (mode == "init") == (step == "init") == (name == default + "/init"),
             "unknown bind policy",
         )
@@ -332,10 +332,11 @@ def recipe(name, version=None):
     owner, step = name.split("/")
     row = MODEL["recipes"][name]
     mode = row["mode"]
+    require((version == "shared") == (name == "sample/shared"), "incorrect overlay")
     require(
         (version is None and mode != "inspection")
         or (version == "sealed" and mode == "sealed")
-        or (version == "combined" and mode == "sample")
+        or (version in ("combined", "shared") and mode == "sample")
         or (version == "visual" and (row.get("visual") or mode == "inspection")),
         "incorrect overlay",
     )
