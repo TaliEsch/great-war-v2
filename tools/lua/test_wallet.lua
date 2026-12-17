@@ -339,8 +339,11 @@ local function partial()
     sides(env, h, ai)
     local game = env.PGGame or {}
     env.PGGame = game
+    local atLimit = false
     game.Get_Object_Attribute_Value = function(player, key)
-        if player == h then
+        if atLimit then
+            return 999
+        elseif player == h then
             error('offline')
         elseif key == 'InfantryCompanyGermanCount' then
             return nil
@@ -348,26 +351,23 @@ local function partial()
         return 0
     end
     game.Get_Player_Population = function(player)
+        if atLimit then
+            return 99
+        end
         return player == h and 100 or 1
     end
     env.SetObjectiveText()
     local setup = 'S H?/?/? G?/?/0/1'
     check(setup, 'F ?', 2)
     confirm(line(1) == setup)
-    env.Get_Player_Currency = function()
+    local function maximumFunds()
         return 999999
     end
-    game.Get_Object_Attribute_Value = function()
-        return 999
-    end
-    game.Get_Player_Population = function()
-        return 99
-    end
+    atLimit = true
     -- Leave stock Live installed in this private replay. Its timer and both
     -- score updates must run before the wallet sees the post-callback funds.
     local events = ''
     if dir then
-        env.Get_Player_Currency = nil
         env.Misc.InitializePhaseTimer_Localized = function(map, objective, key)
             confirm(map == env.MapData and objective == env.Phase01_ObjectiveObjects.MainObjective)
             confirm(key == 'MainTimer' and objective.Obj == 'designerTextListBoxrow3')
@@ -382,11 +382,11 @@ local function partial()
             else
                 confirm(side == env.MapData.SideBInfo)
                 events = events .. 'B'
-                env.Get_Player_Currency = function()
-                    return 999999
-                end
+                env.Get_Player_Currency = maximumFunds
             end
         end
+    else
+        env.Get_Player_Currency = maximumFunds
     end
     env.GamePhaseStarted_Handler({ PhaseName = 'GAME_PHASE_TACTICAL_BATTLE' })
     confirm(not dir or events == 'TRAB')

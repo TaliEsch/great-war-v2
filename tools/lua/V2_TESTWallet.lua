@@ -83,10 +83,10 @@ local function show(tag)
         return true
     end
 end
-local function showEarly()
+local function showEarly(text)
     local row = Phase01_ObjectiveObjects.Bonus_02.Obj
     if row == 'designerTextListBoxrow2' then
-        Misc.ListBoxText_Set_Text('designerTextListBox', row, early, false)
+        Misc.ListBoxText_Set_Text('designerTextListBox', row, text, false)
     end
 end
 local function afterSetup(...)
@@ -96,7 +96,7 @@ local function afterSetup(...)
         local ok, wrote = pcall(show, 'S')
         sampled = ok and wrote == true
         if sampled then
-            pcall(showEarly)
+            pcall(showEarly, early)
         end
     end
     return ...
