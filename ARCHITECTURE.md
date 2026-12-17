@@ -65,6 +65,10 @@ Use the same quote, eligibility, affordability and settlement rules for human an
 - **Campaign decisions:** `TGWStrategicAI.lua` owns native planning and budgeting. Feed it only proven front and economy facts through supported adapters. AI uses player-equivalent eligibility, costs and consequences. Inspect the same resource limits before and after changing decisions. Do not infer strategic outcomes from tactical requests.
 - **Difficulty data:** resolve actual menu → `ProgressiveCampaignDifficultyInfo` and `AI/Difficulty/*Difficulty.xml` bindings separately. Isolate approved budget, progression or cap changes from policy experiments. Do not conceal damage or health advantages in behaviour. Use [matched controls](docs/research/ai-opponent.md) and bounded non-personal traces; label inaccessible facts unknown. A simulation is not an in-game comparison.
 
+### Separate TEST grade investigation
+
+[One offline worker](workers/W67.md) assesses a supported route to a chosen tactical grade. No loader or install guard exists for this. Require supported interfaces, a reviewed, version-bound backup/install/verify/remove guard with failure recovery and one independent P/E test before claiming any result. Keep private, no Steam interaction or campaign edits. Cut if impractical. This exception does not activate the gameplay fallback.
+
 ### Conditional engine fallback
 
 **Outside the XML/Lua/editor mod boundary. No current implementation.** Only a recorded two-slice test demonstrating a native limitation permits parking that part of Deep Front for end-of-project engine work. Document expected versus observed selection, exact build and evidence, remaining ambiguity and nearest native alternative. A stalled launch or absent observation does not qualify.

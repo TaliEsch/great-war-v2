@@ -214,3 +214,9 @@ Owner clarification via Claude, **all agents**: dedicated AI machine, not a pers
 ## 17 Dec · lead autonomy
 
 Owner via Claude: decide locally without waiting for approval except publishing, spending and logins. None is authorized here. Global read and package installation via pip, pipx and npm are enabled. If a permission or tool still blocks work, report the exact denied command once via `~/bin/wa` and work on another ready item. Guarded installs only, no manual profile or Workshop access, unchanged offline and credential boundaries. This does not waive the PR or independent evidence gates.
+
+## 17 Dec · private battle grade tool
+
+Owner via Claude: run **one** parallel investigation of a small TEST-only DLL injection to end a battle immediately with a chosen native victory grade. Clocks give holds, not the attacker pushes needed to test the slide. Research Proton loading (including the proposed proxy approach) and engine result entry points first. If practical and safe, one guarded in-game probe. Let the game settle debrief, campaign and front movement; no campaign edits. Report briefly and cut an impractical route. This is a narrow exception for test tooling only, **not** permission to implement the Deep Front or AI fallback now.
+
+Private TEST only. No daily, trial, release or public binary. Only the lead-owned runner may install, with backup, identity checks, verification, logging and unconditional removal on every exit, including failure. Never manually. Steam remains offline and untouched, no client or credential files, no multiplayer. All existing runner, review and independent play-test rules remain.
