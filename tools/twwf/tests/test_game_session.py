@@ -86,8 +86,10 @@ exit 1""",
 
     def play(self, *, entry=ENTRY, mode="--capture-fixture", minutes="2", **settings):
         fixture = [mode, "DF-1916-05-19-32"] if mode else []
+        if minutes is not None:
+            fixture.append(minutes)
         result = subprocess.run(
-            [entry if entry.startswith("../") else self.root / entry, "--mod", self.zip, *fixture, minutes],
+            [entry if entry.startswith("../") else self.root / entry, "--mod", self.zip, *fixture],
             cwd=self.root,
             env={"HOME": str(self.home), **settings},
             timeout=12,
@@ -105,6 +107,11 @@ exit 1""",
         self.assertIn("restoration confirmed", result.stdout)
         self.assertIn("peak Tctl (mC): 92625", result.stdout)
 
+    def test_omitted_minutes(self):
+        result, _ = self.play(mode="", minutes=None)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("session limit: 15 min", result.stdout)
+
     def test_bounded_return(self):
         for mode in ["--capture-fixture", "--save-fixture", ""]:
             self.assertEqual(self.play(mode=mode, minutes="45")[0].returncode, 2)
@@ -118,6 +125,7 @@ exit 1""",
             self.assertIn("session limit: 45 min", result.stdout)
             self.assertEqual(events, ["snapshot", "install", "launch", "remove", "restore", "check"])
             self.events.write_text("")
+            (self.root / "seen").unlink()
 
     def test_failed_admission(self):
         result, events = self.play(STOP_AT="1")
