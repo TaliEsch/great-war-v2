@@ -186,14 +186,14 @@ def verified(stem, root, receipt, views):
     layout, objects, samples = result
     heights = relief.check(stem, raw["height"], objects, samples)
     if "before" in spec:
-        require(compare(spec, files, raw, result) == heights, "W19 relief mismatch")
+        require(compare(spec, root.parent, files, raw, result) == heights, "W19 relief mismatch")
     return files, layout, heights
 
 
-def compare(spec, files, raw, result):
+def compare(spec, work, files, raw, result):
     before = spec["before"]
     stem = before.stem
-    old, prior = read(stem, ROOT / "work" / before.directory, before.receipt, before.views)
+    old, prior = read(stem, work / before.directory, before.receipt, before.views)
     require(
         old.keys() == files.keys()
         and {k for k in old if old[k] != files[k]} == {mapio.asset(name) for name in mapio.COMPANIONS},

@@ -27,7 +27,7 @@
 - Only `author` can edit a sparse duplicate. `layer` names an earlier save with two digest pins; reopen on a fresh copy read-only via both mount paths. Retry gates are not proof.
   Author and pinned reopen require the private run copy. Sparse `steps` reuse requires same field and digest, no alias chains.
 - Use only `tools/maps/studio/launch TAG FIELD/STEP` under heavy, one editor or game at a time. Never call the driver directly.
-- Do not write through worker work links. An offline edit or editor reopen is not a game test.
+- `fields.stage` requires clean tools, maps, mod and guide. Both receipts must resolve under the supplied physical work root. Do not write through worker work links. An offline edit or editor reopen is not a game test.
 
 ## Side effects
 - Before editor launch, `isolate.inkling` can stop an active `llama.service` in user and system managers. It does not restart it.

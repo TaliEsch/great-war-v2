@@ -3,7 +3,7 @@
 import json
 import subprocess
 import sys
-from contextlib import redirect_stdout
+from contextlib import nullcontext, redirect_stdout
 from importlib import import_module
 from io import BytesIO
 from pathlib import Path
@@ -87,7 +87,7 @@ def reopen(out, legacy, work, checkout, revision):
     with (
         patch.object(package, "ROOT", checkout),
         patch.object(stage, "WORK", work),
-        patch.object(source, "ROOT", work.parent),
+        patch.object(source, "ROOT", work.parent) if legacy else nullcontext(),
         patch.object(deploy, "reference", return_value=960),
     ):
         package.stage(out / "card", stage.assemble("belleau-setup", revision))

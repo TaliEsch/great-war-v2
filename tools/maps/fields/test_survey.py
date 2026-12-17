@@ -2,7 +2,7 @@ import hashlib
 import json
 import unittest
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 import numpy as np
 
@@ -139,6 +139,43 @@ class SavedPlacement(unittest.TestCase):
         ):
             s.recipe("sparse")
 
+    def test_paired_recipe(self):
+        data = json.loads((s.ROOT / "maps/belleau/editor/reopens.json").read_text())
+        for change in (
+            dict(frame=True),
+            dict(window=[0, 1, 0, 2]),
+            dict(counts={}),
+            dict(neck=[0, False]),
+            dict(counts=dict(data["counts"], selected={"ground": -1, "vehicle": 2})),
+            dict(targets={}),
+            dict(card=dict(data["card"], reserves="four")),
+            dict(before=data["card"]),
+        ):
+            with patch.object(Path, "read_text", return_value=json.dumps(data | change)), self.assertRaises(ValueError):
+                s.recipe("sealed")
+        for key in ("a/b", "../grid", "grid.png"):
+            with self.assertRaisesRegex(ValueError, "view name"):
+                s.read(s.WAIST, None, None, {key: None})
+
+    def test_paired_refusals(self):
+        work = Path("independent")
+        before = s.SEALED["before"]
+        old = {s.mapio.asset(k): b"old" for k in s.mapio.COMPANIONS}
+        changed = dict.fromkeys(old, b"new")
+        raw = dict(grid=None, regions=None, movement=None, height=b"dry")
+        with (
+            patch.object(s, "read", return_value=(old, raw)) as read,
+            patch.object(s, "panes", return_value=self.views),
+        ):
+            for files, height, reason in (
+                (old, b"dry", "companions"),
+                (changed, b"bad", "terrain"),
+                (changed, b"dry", "lip"),
+            ):
+                with self.assertRaisesRegex(ValueError, reason):
+                    s.compare(s.SEALED, work, files, dict(raw, height=height), None)
+            read.assert_called_with(s.WAIST, work / before.directory, before.receipt, before.views)
+
     def test_class_identity(self):
         image = np.zeros_like(self.grid)
         label = hashlib.sha256(image[794:817, 100:206].tobytes()).hexdigest()
@@ -148,6 +185,15 @@ class SavedPlacement(unittest.TestCase):
         s.classes(spec, raw, moves)
         with self.assertRaisesRegex(ValueError, "class mismatch"):
             s.classes(spec, raw, moves + 1)
+        counts = {"before": {"vehicle": 1}, "selected": {"vehicle": 0}}
+        spec.update(before=True, counts=counts, frame=0, window=s.SEALED["window"])
+        residual = Mock()
+        s.classes(spec, raw, moves, residual=residual)
+        residual.assert_called_once()
+        with self.assertRaisesRegex(ValueError, "detail"):
+            s.classes(spec, raw, moves, "before")
+        with self.assertRaisesRegex(ValueError, "frame"):
+            s.classes(dict(spec, frame=1), raw, moves)
         image[794, 100] = 1
         with self.assertRaisesRegex(ValueError, "label"):
             s.classes(spec, {"vehicle": png(image)}, moves)

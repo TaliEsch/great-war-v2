@@ -9,6 +9,20 @@ from . import stage as s
 
 
 class Gate(unittest.TestCase):
+    def test_dirty_maps_block_staging(self):
+        with (
+            tempfile.TemporaryDirectory() as tmp,
+            patch.object(s, "WORK", Path(tmp).resolve()),
+            patch.object(s, "ROOT", Path.cwd()),
+            patch.object(s.os, "umask"),
+            patch.object(s, "git", return_value=b" M maps/belleau/editor/reopens.json") as git,
+            patch.object(s, "assemble") as build,
+            self.assertRaisesRegex(ValueError, "commit .*maps"),
+        ):
+            s.stage("belleau-setup", archive=True)
+        self.assertIn("maps", git.call_args.args[4:])
+        build.assert_not_called()
+
     def test_no_fallbacks(self):
         with patch.object(s, "register") as writer:
             for name in ("W9", "W16", "../../work", ""):

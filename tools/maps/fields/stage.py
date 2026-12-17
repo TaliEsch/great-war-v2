@@ -68,8 +68,8 @@ def stage(name, *, archive=False):
         "private root required",
     )
     require(
-        not git("status", "--porcelain", "--untracked-files=all", "--", "tools", "mod", kit.GUIDE),
-        "commit tools, guide and mod first",
+        not git("status", "--porcelain", "--untracked-files=all", "--", "tools", "maps", "mod", kit.GUIDE),
+        "commit tools, maps, guide and mod first",
     )
     rev = git("rev-parse", "HEAD").decode().strip()
     files = assemble(name, rev)

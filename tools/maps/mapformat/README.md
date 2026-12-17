@@ -2,7 +2,7 @@
 
 ## Interface
 - `python3 -B -m tools.maps.mapformat.render FIELD ABS_DIR [STYLE ...]` writes `design.design(FIELD)` height PNG and graph, or `paint.layers` TGAs for named styles. See [recipes](../../../workers/W83-report.md).
-- `evidence.recipe(policy)` loads `editor/reopens.json` via the handoff registry; `read` verifies all requested views and receipt members without following links. `classes` compares authenticated label crops before full-pane or paired measurements. Read-only; never approves staging.
+- `evidence.recipe(policy)` loads `editor/reopens.json` via the handoff registry; It checks card text, target geometry and paired frame/detail counts; `read` verifies single-token views and receipt members without following links. `classes` compares authenticated label crops before full-pane or paired measurements. Read-only; never approves staging.
 - Lead only: `python3 -EsB -m tools.maps.mapformat.prepare SOURCE` provisions fresh scratch. `python3 -B -m tools.maps.mapformat.reopen SAMPLE [--variant combined|shared] [--verify TAG]` stages or verifies the [isolated overlay](../../../maps/sample/README.md) offline.
 - [Trials and tests](../../../workers/W72-report.md): under a heavy claim use `python3 -B -m tools.maps.mapformat` with:
 - `inventory [--layout] [PATH ...]` emits identities and layout probes (JSON lines). Defaults: `work/game/{SampleMods,TerrainEditorData/ModSampleFiles}`. `trace [PATH ...]` probes CRC32 and up to eight chunk boundaries. Probes bound the first stored part (32 MiB inflation limit); these are not integrity validators.

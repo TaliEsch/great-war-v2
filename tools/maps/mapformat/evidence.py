@@ -14,7 +14,7 @@ from PIL import Image
 
 from tools.maps import mapio, screen
 from tools.maps.mapio import ROOT, directory, require, targets
-from tools.twwf.validation import unique
+from tools.twwf.validation import integer, unique
 
 
 @dataclass(frozen=True)
@@ -26,6 +26,48 @@ class Handoff:
     sparse: bool
     receipt: tuple[int, str]
     views: dict[str, tuple[int, str]]
+
+
+def _card(card):
+    require(isinstance(card, dict) and card.keys() == {"caption", "reserves", "checks", "scope"}, "card fields")
+    for key, length in (("caption", 3), ("reserves", 4)):
+        require(isinstance(card[key], list) and len(card[key]) == length, "card rows")
+    lines = [*card["caption"], *card["reserves"], card["checks"]]
+    require(all(isinstance(v, str) and v.strip() for v in lines) and isinstance(card["scope"], str), "card text")
+
+
+def _paired(spec):
+    integer(spec["frame"], 0, screen.MOVE_WIDTH * screen.MOVE_HEIGHT)
+    box = spec["window"]
+    require(isinstance(box, list) and mapio.numbers(box, 4, mapio.TALL_SIZE + 1), "detail bounds")
+    left, top, right, bottom = box
+    require(left < right and top < bottom, "empty detail")
+    counts = spec["counts"]
+    require(isinstance(counts, dict) and counts.keys() == {"before", "selected"}, "detail phases")
+    for row in counts.values():
+        require(isinstance(row, dict) and row.keys() == spec["labels"].keys(), "detail classes")
+        for count in row.values():
+            integer(count, 0, (right - left) * (bottom - top))
+    targets_by_name = spec["targets"]
+    require(isinstance(targets_by_name, dict) and list(targets_by_name) == ["north", "south"], "target order")
+    _point(spec["neck"])
+    for target in targets_by_name.values():
+        require(isinstance(target, dict) and target.keys() == {"box", "claim", "chip", "context"}, "target fields")
+        chip = target["chip"]
+        require(isinstance(chip, list) and mapio.numbers(chip, 3, 256), "target chip")
+        require(target["claim"] in ("A", "B", "X", "Y"), "target claim")
+        integer(target["context"], 1, screen.STAND_BOXES)
+        rect = target["box"]
+        require(isinstance(rect, list) and len(rect) == len(box), "target rectangle")
+        _point(rect[:2])
+        _point(rect[2:])
+        require(rect[0] < rect[2] and rect[1] < rect[3], "empty target")
+
+
+def _point(point):
+    require(isinstance(point, list), "world point")
+    for value, size in zip(point, mapio.MODEL["world"], strict=True):
+        integer(value, -size // 2, size // 2)
 
 
 def recipe(policy):
@@ -40,6 +82,9 @@ def recipe(policy):
     require(spec.keys() == {"labels", "selected", "card"} | keys, "reopen fields")
     names = set(mapio.SPARSE["views"]) | ({"height", "ground"} if paired else set())
     require(spec["labels"].keys() == {"ground" if paired else "movement", "vehicle"}, "class labels")
+    _card(spec["card"])
+    if paired:
+        _paired(spec)
     for digest in spec["labels"].values():
         mapio.record(1, digest)
     for key in ("before", "selected") if paired else ("selected",):
@@ -91,6 +136,7 @@ def collect(stem, root, manifest, size, digest):
 
 def read(stem, root, receipt, views):
     """Read all named images alongside the receipt-bound native files."""
+    require(all(isinstance(k, str) and re.fullmatch("[a-z]+", k) for k in views), "invalid view name")
     files = collect(stem, root, root / "receipt.json", *receipt)
     return files, {k: fetch(root, root / (k + ".png"), *v) for k, v in views.items()}
 
