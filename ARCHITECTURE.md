@@ -67,7 +67,7 @@ Use the same quote, eligibility, affordability and settlement rules for human an
 
 ### Separate TEST grade investigation
 
-[One offline worker](workers/W67.md) assesses a supported route to a chosen tactical grade. No loader or install guard exists for this. Require supported interfaces, a reviewed, version-bound backup/install/verify/remove guard with failure recovery and one independent P/E test before claiming any result. Keep private, no Steam interaction or campaign edits. Cut if impractical. This exception does not activate the gameplay fallback.
+[Owner reopened the DLL track](OWNER-DECISIONS.md#17-dec--parallel-instant-victory-tests) alongside the native offer. [W68](workers/W68.md) alone checks Proton loading boundaries and engine settlement. No guard exists yet. Before one contracted probe, require a reviewed lead runner with build and artifact checks, backup, verified staging, failure recovery and logged unconditional removal. Keep Steam untouched. Whichever route first demonstrates an attacker victory and settled push wins. Not a gameplay fallback.
 
 ### Conditional engine fallback
 
