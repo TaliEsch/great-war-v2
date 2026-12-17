@@ -37,10 +37,13 @@ class Offers(unittest.TestCase):
             ((7701, 2820), "off lattice"),
             ((7700, 1220), "blocked approach"),
             ((7700, 4420), "outside claim"),
+            ((10580, 2820), "reserve build"),
             ((5300, 2020), "return HQ conflict"),
         ):
             with patch.dict(layout.PADS, B=pad), self.assertRaisesRegex(ValueError, reason):
                 layout.layout()
+        with patch.dict(layout.PADS, A=(-4300, 420)), self.assertRaisesRegex(ValueError, "near command"):
+            layout.layout()
         with patch.dict(deploy.FACING, N=deploy.FACING["S"]), self.assertRaisesRegex(ValueError, "wrong firing"):
             layout.layout()
 
@@ -49,7 +52,7 @@ class Offers(unittest.TestCase):
         # no such work in its survey, so the anchors alone remain valid.
         pair = plan.windows()
         pair[1]["anchors"][skirmish.MAGNET + "_003"] = (-7660, 2680)
-        plan._survey(pair[1])
+        pair[1]["exits"] = plan.survey(pair[1])
         with patch.object(plan, "windows", return_value=pair), self.assertRaisesRegex(ValueError, "blocked approach"):
             layout.layout()
         with patch.dict(layout.PADS, Y=plan.WITNESS), self.assertRaisesRegex(ValueError, "overlapping work"):

@@ -13,7 +13,7 @@ PADS = {"A": (-7660, 2820), "B": (7700, 2820), "X": (-7180, -2780), "Y": (7220, 
 
 def _routes(window):
     anchors = window["anchors"]
-    exits = plan._survey(window)
+    exits = window["exits"]
     for i, end in enumerate(exits):
         yield anchors[f"{skirmish.MAGNET}_{i:03}"], end
     for i, name in enumerate(skirmish.CLAIMS):
@@ -22,17 +22,17 @@ def _routes(window):
 
 
 def _clear(span, window, routes, *, restored):
-    require(all(plan._gap(span, lane) >= plan.ARRIVAL for lane in routes), "blocked approach")
+    require(all(plan.gap(span, lane) >= plan.ARRIVAL for lane in routes), "blocked approach")
     for name, role in plan.NAMES.items():
         site = window["anchors"][name]
         if role not in "SN":
-            require(plan._gap(span, (site,)) >= plan.FLAG, "near claim")
+            require(plan.gap(span, (site,)) >= plan.FLAG, "near claim")
         elif restored:
             # A surviving work can now be on the rear lip. Check the whole
             # horizontal HQ footprint, not the new-build centre exclusion.
-            require(plan._gap(span, plan._span(site)) >= plan.ARRIVAL, "return HQ conflict")
+            require(plan.gap(span, plan.span(site)) >= plan.ARRIVAL, "return HQ conflict")
         else:
-            require(plan._gap(span, (site,)) >= plan.COMMAND, "near command")
+            require(plan.gap(span, (site,)) >= plan.COMMAND, "near command")
 
 
 def layout():
@@ -40,7 +40,7 @@ def layout():
     windows = plan.windows()
     routes = [tuple(_routes(window)) for window in windows]
     require(windows[0]["witness"] == windows[1]["witness"], "witness moved")
-    occupied = [plan._span(windows[0]["witness"])]
+    occupied = [plan.span(windows[0]["witness"])]
     files = {}
     for visit, (stem, window) in enumerate(zip(("RIDGE", "VALE"), windows, strict=True)):
         low, high = window["bounds"]
@@ -52,10 +52,10 @@ def layout():
                 box = window["zones"][plan.REGION[role]]
                 x, y = PADS[role]
                 centre = x, y + (box[1] if side == "SOUTH" else box[3])
-                span = plan._span(centre)
-                require(all(plan._gap(span, old) > deploy.PIECE_GAP for old in occupied), "overlapping work")
-                require(all(plan._margin(box, tip) >= plan.EDGE for tip in span), "outside claim")
-                require(all(plan._margin((*low, *high), tip) >= plan.RING + plan.EDGE for tip in span), "reserve build")
+                span = plan.span(centre)
+                require(all(plan.gap(span, old) > deploy.PIECE_GAP for old in occupied), "overlapping work")
+                require(all(plan.margin(box, tip) >= plan.EDGE for tip in span), "outside claim")
+                require(all(plan.margin((*low, *high), tip) >= plan.RING + plan.EDGE for tip in span), "reserve build")
                 for index, other in enumerate(windows):
                     _clear(span, other, routes[index], restored=index != visit)
                 occupied.append(span)

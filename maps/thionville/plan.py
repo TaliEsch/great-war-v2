@@ -39,7 +39,7 @@ RESERVES = (
 )
 
 
-def _margin(box, point):
+def margin(box, point):
     left, bottom, right, top = box
     x, y = point
     return min(x - left, y - bottom, right - x, top - y)
@@ -49,14 +49,14 @@ def _parent(point):
     return tuple(v + PARENT for v in point)
 
 
-def _span(point):
+def span(point):
     # Horizontal HQ / Basic connector hypothesis (start_alignment, fort_grid).
     x, y = point
     require((x % PERIOD[0], y % PERIOD[1]) in PHASES, f"off lattice: {point}")
     return endpoints(point, 90, PERIOD[0], "grid")
 
 
-def _gap(first, second):
+def gap(first, second):
     # Separation of bounding boxes; exact for axis-aligned works and lanes.
     gaps = []
     for a, b in zip(zip(*first, strict=True), zip(*second, strict=True), strict=True):
@@ -64,7 +64,8 @@ def _gap(first, second):
     return hypot(*gaps)
 
 
-def _survey(window):
+def survey(window):
+    """Validate one visit and return exit targets in magnet order, without mutating it."""
     (left, low), (right, high) = window["bounds"]
     bounds = left, low, right, high
     require(low in (-HALF_END, -STEP - HALF_END), "unknown visit offset")
@@ -76,41 +77,40 @@ def _survey(window):
     require(all(dist(a, b) >= SPACING for a, b in combinations(sites.values(), 2)), "control spacing")
 
     def interior(role, point):
-        require(_margin(zones[REGION[role]], point) >= EDGE, f"sector edge: {role} {point}")
-        require(_margin(bounds, point) >= RING + EDGE, f"reserve conflict: {point}")
+        require(margin(zones[REGION[role]], point) >= EDGE, f"sector edge: {role} {point}")
+        require(margin(bounds, point) >= RING + EDGE, f"reserve conflict: {point}")
 
     lanes = []
     for index, (role, _, _, dx, dy) in enumerate(RESERVES):
         point = anchors[f"{skirmish.MAGNET}_{index:03}"]
         for mark in (point, _parent(point)):
-            margin = _margin(bounds, mark)
-            require(EDGE <= margin <= RING - EDGE, f"reserve band: {mark}")
-            require(_margin(zones[REGION[role]], mark) >= EDGE, f"wrong reserve sector: {role}")
+            inset = margin(bounds, mark)
+            require(EDGE <= inset <= RING - EDGE, f"reserve band: {mark}")
+            require(margin(zones[REGION[role]], mark) >= EDGE, f"wrong reserve sector: {role}")
         x, y = point
         run = EXIT - RING // 2
         target = x + dx * run, y + dy * run
         interior(role, target)
-        require(_margin(bounds, target) == EXIT, "exit depth")
+        require(margin(bounds, target) == EXIT, "exit depth")
         lanes.append((point, target))
-    require(all(_gap(a, b) >= 2 * ARRIVAL for a, b in combinations(lanes, 2)), "crowded exits")
+    require(all(gap(a, b) >= 2 * ARRIVAL for a, b in combinations(lanes, 2)), "crowded exits")
 
-    work = _span(window["witness"])
+    work = span(window["witness"])
     roles = "SAB" if low == -HALF_END else "NXY"
-    sectors = [role for role in roles if _margin(zones[REGION[role]], window["witness"]) > 0]
+    sectors = [role for role in roles if margin(zones[REGION[role]], window["witness"]) > 0]
     require(len(sectors) == 1, "wrong witness owner")
     for tip in work:
         interior(sectors[0], tip)
     for role, point in sites.items():
         structure = role in "SN"
-        tips = _span(point)
+        tips = span(point)
         for mark in tips if structure else (point, _parent(point)):
             interior(role, mark)
         centre = (point,)
-        require(_gap(centre, work) >= (COMMAND if structure else FLAG), f"work near {role}")
+        require(gap(centre, work) >= (COMMAND if structure else FLAG), f"work near {role}")
         for lane in lanes:
-            gap = _gap(lane, tips if structure else centre)
-            require(gap >= ARRIVAL, f"blocked exit near {role}")
-    require(all(_gap(p, work) >= ARRIVAL for p in lanes), "work blocks exit")
+            require(gap(lane, tips if structure else centre) >= ARRIVAL, f"blocked exit near {role}")
+    require(all(gap(p, work) >= ARRIVAL for p in lanes), "work blocks exit")
     return [target for _, target in lanes]
 
 
@@ -143,5 +143,9 @@ def windows():
     require(width > 2 * X and height > 2 * (STEP + HALF_END) and STEP % PERIOD[1] == 0, "world or phase")
     pair = _window(0), _window(-STEP)
     for window in pair:
-        _survey(window)
+        window["exits"] = survey(window)
     return pair
+
+
+# Keep the original geometry names available to the separate window fixtures.
+_margin, _span, _gap, _survey = margin, span, gap, survey
