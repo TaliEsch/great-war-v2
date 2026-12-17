@@ -52,8 +52,34 @@ class Waist(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "declared bit removals"):
                 obj.regions(bad)
 
+    def setUp(self):
+        self.root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+
+    def test_ctrl_guards(self):
+        sob, cpd, ctrl = (self.root / ("a_" + s) for s in ("SHARED.sob", "SHARED.cpd", "CTRL.sob"))
+        cells = np.zeros((838, 683), dtype="<u8")
+        cells[429, 354] = 1 << 21
+        sob.write_bytes(_layer([skirmish.MAGNET] * 10, cells))
+        cpd.write_bytes(_band())
+        (empty,) = cli("waist", sob, cpd, 0, 40)
+        self.assertEqual(empty["midpoints"], {})
+        self.assertEqual(empty["counts"], dict(claim_seam=0, cpd_seam=0, claimed=0, clear_pair=0))
+        controls = [skirmish.MARKER] * 2 + list(skirmish.CLAIMS)
+        for unexpected in ("CAPTURE_POINT_ALLIED_03", "CAPTURE_POINT_GERMAN_03", "CAPTURE_POINT_UNKNOWN"):
+            ctrl.write_bytes(_layer([*controls, unexpected]))
+            with self.assertRaisesRegex(ValueError, "unexpected anchors"):
+                waist(sob, cpd, 400, 440, ctrl)
+        ctrl.write_bytes(_layer(controls, cells))
+        with self.assertRaisesRegex(ValueError, "claims on CTRL"):
+            waist(sob, cpd, 400, 440, ctrl)
+        ctrl.write_bytes(_layer(controls).replace(b"-12440 ", b"-12400 "))
+        with self.assertRaisesRegex(ValueError, "different CTRL frame"):
+            waist(sob, cpd, 400, 440, ctrl)
+        with self.assertRaisesRegex(ValueError, "different CTRL stem"):
+            waist(sob, cpd, 400, 440, sob)
+
     def test_cut(self):
-        root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        root = self.root
         sob, cpd, ctrl = (root / ("a_" + s) for s in ("SHARED.sob", "SHARED.cpd", "CTRL.sob"))
         magnets = [skirmish.MAGNET] * 10
         cells = np.zeros((838, 683), dtype="<u8")

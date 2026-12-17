@@ -44,7 +44,9 @@ def _protect(objects, control, rows):
     )
     require(not control.slots and not control.cells.any(), "claims on CTRL")
     shared = [o for o in objects.doc["objects"] if o["type"] == skirmish.MAGNET]
-    controls = [o for o in control.doc["objects"] if o["type"] in {*skirmish.CLAIMS, skirmish.MARKER}]
+    controls = [
+        o for o in control.doc["objects"] if o["type"].startswith("CAPTURE_POINT_") or o["type"] == skirmish.MARKER
+    ]
     require(
         len(shared) + len(controls) == skirmish.ANCHOR_COUNT
         and Counter(o["type"] for o in controls) == Counter({**dict.fromkeys(skirmish.CLAIMS, 1), skirmish.MARKER: 2}),
@@ -68,7 +70,7 @@ def _midpoints(shape, bounds, south, north):
 
 
 def _survey(plane, bits, ownership, rows, points):
-    counts = Counter()
+    counts = dict.fromkeys(("claim_seam", "cpd_seam", "claimed", "clear_pair"), 0)
     rows_y = Counter()
     witnesses = {}
     for x, y, i, k, j in points:
