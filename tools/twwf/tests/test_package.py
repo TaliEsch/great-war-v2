@@ -198,7 +198,9 @@ class FinishTest(unittest.TestCase):
             out = package.WORK / "build"
             out.mkdir()
             with patch.object(package, "original", return_value=files.copy()) as load:
-                sealed = package.wallet_archive("HEAD", out, lambda folder: self.assertEqual(folder, out / package.TEST_ROOT))
+                sealed = package.wallet_archive(
+                    "HEAD", out, lambda folder: self.assertEqual(folder, out / package.TEST_ROOT)
+                )
                 load.assert_called_once_with(tuple(pin), stem=stem)
             self.assertTrue(sealed[0].name.startswith("V2-TEST-wallet-"))
             with ZipFile(package.WORK / sealed[0]) as archive:

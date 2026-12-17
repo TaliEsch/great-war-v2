@@ -41,15 +41,32 @@ local function sides(env, h, ai, fault)
         return p == h or fault == 'two'
     end
 end
-local blocked = { late = true, mode = true, team = true, two = true, duplicate = true, missing = true, instance = true, handle = true }
+local blocked = {
+    late = true,
+    mode = true,
+    team = true,
+    two = true,
+    duplicate = true,
+    missing = true,
+    instance = true,
+    handle = true,
+}
 local bad_amount = { fraction = 0.5, negative = -1, excess = 1000000, text = '5' }
 local function vary(env, fault)
-    local a,b = env.MapData.SideAInfo,env.MapData.SideBInfo
-    if fault == 'duplicate' then b.PlayerRef = a.PlayerRef
-    elseif fault == 'missing' then a.PlayerRef = nil
-    elseif fault == 'swapped' then a.TeamRef,b.TeamRef = 0,1
-    elseif fault == 'instance' then env.Get_Instance_Name = function() return 'other' end
-    elseif fault == 'handle' then env.Phase01_ObjectiveObjects.Bonus_01.Obj = 'designerTextListBoxrow1bad' end
+    local a, b = env.MapData.SideAInfo, env.MapData.SideBInfo
+    if fault == 'duplicate' then
+        b.PlayerRef = a.PlayerRef
+    elseif fault == 'missing' then
+        a.PlayerRef = nil
+    elseif fault == 'swapped' then
+        a.TeamRef, b.TeamRef = 0, 1
+    elseif fault == 'instance' then
+        env.Get_Instance_Name = function()
+            return 'other'
+        end
+    elseif fault == 'handle' then
+        env.Phase01_ObjectiveObjects.Bonus_01.Obj = 'designerTextListBoxrow1bad'
+    end
 end
 local function readings(line, fault, battle)
     local missing = bad_amount[fault] or fault == 'throw'
@@ -105,26 +122,45 @@ local function replay(fault)
         return
     end
     readings(line, fault, battle)
-    if not dir then env.SetObjectiveText() end
+    if not dir then
+        env.SetObjectiveText()
+    end
     confirm(reads == 4)
 end
 replay()
-for _, fault in ipairs({ 'throw', 'fraction', 'team', 'two', 'late', 'mode', 'swapped', 'text', 'negative', 'excess' }) do
+for _, fault in ipairs({
+    'throw',
+    'fraction',
+    'team',
+    'two',
+    'late',
+    'mode',
+    'swapped',
+    'text',
+    'negative',
+    'excess',
+}) do
     if not dir or fault ~= 'mode' then
         replay(fault)
     end
 end
 if not dir then
-    for _, fault in ipairs({ 'duplicate', 'missing', 'instance', 'handle' }) do replay(fault) end
+    for _, fault in ipairs({ 'duplicate', 'missing', 'instance', 'handle' }) do
+        replay(fault)
+    end
     local env = sandbox()
-    local line = install(env, function(data) return data end)
+    local line = install(env, function(data)
+        return data
+    end)
     sides(env, {}, {})
-    env.Get_Player_Currency = function() return 999999 end
+    env.Get_Player_Currency = function()
+        return 999999
+    end
     env.SetObjectiveText()
-    local pre = {PhaseName = 'GAME_PHASE_TACTICAL_PRE_BATTLE'}
+    local pre = { PhaseName = 'GAME_PHASE_TACTICAL_PRE_BATTLE' }
     confirm(env.GamePhaseStarted_Handler(pre) == pre)
     confirm(env.GamePhaseStarted_Handler('malformed') == 'malformed')
     confirm(line(2) == nil)
-    env.GamePhaseStarted_Handler({PhaseName = 'GAME_PHASE_TACTICAL_BATTLE'})
+    env.GamePhaseStarted_Handler({ PhaseName = 'GAME_PHASE_TACTICAL_BATTLE' })
     confirm(line(2) == 'V2_TEST Live H/AI 999999/999999')
 end
