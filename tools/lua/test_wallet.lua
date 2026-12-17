@@ -1,0 +1,68 @@
+-- Synthetic role and fault controls; private sealing also exercises the real field entry and objective builder.
+local host_fixture, confirm = dofile('tools/lua/harness.lua')
+local dir, source = arg[1], arg[2]
+local load, sandbox, restricted, _, field = host_fixture(source)
+local instance = 'V2_WAIST_00'
+local function replay(fault)
+    local env = restricted and restricted:new():get_sandbox_env() or sandbox()
+    local reads, phases, writes = 0, 0, {}
+    local h, ai = {}, {}
+    local function phase(_, extra)
+        confirm(extra == h)
+        phases = phases + 1
+        return phases, nil, ai
+    end
+    local actual
+    if dir then
+        actual = field(dir, env, instance, phase)
+    else
+        env.GamePhaseStarted_Handler = phase
+        env.Get_Instance_Name = function() return instance end
+        env.SetObjectiveText = function() return 'stock', nil, 5 end
+        env.Phase01_ObjectiveObjects = {Bonus_01 = {Obj = 'designerTextListBoxrow1'}}
+        env.Misc = {
+            ListBoxText_Set_Text = function(group, row, text, flag)
+                confirm(group == 'designerTextListBox' and row == group .. 'row1' and flag == false)
+                writes[#writes+1] = text
+            end,
+            ListBoxText_Set_Hidden = function(group, flag)
+                confirm(group == 'designerTextGroup' and flag == false)
+            end,
+        }
+        load('tools/lua/V2_TESTWallet.lua', env)
+    end
+    env.MapData = {
+        CurrentModeStringCheck = fault == 'mode' and 'CAMPAIGN' or 'SKIRMISH',
+        SideAInfo = {TeamRef = 1, PlayerRef = h, CPoints = {CPointsMax=2,CPointsOwned=2}},
+        SideBInfo = {TeamRef = fault == 'team' and 1 or 0, PlayerRef = ai},
+    }
+    env.Is_Player_Human = function(p) return p == h or fault == 'two' end
+    env.Get_Player_Currency = function(p)
+        reads = reads + 1
+        if p == h then return phases == 0 and 6684 or 6679 end
+        if fault == 'throw' then error('offline') end
+        if fault == 'fraction' then return 0.5 end
+        return phases == 0 and 6000 or 0
+    end
+    local function battle(n)
+        local x, y, z = env.GamePhaseStarted_Handler({PhaseName='GAME_PHASE_TACTICAL_BATTLE'}, h)
+        confirm(x == n and y == nil and z == ai)
+    end
+    if fault == 'late' then battle(1) end
+    local first, blank, last = env.SetObjectiveText()
+    if not dir then confirm(first == 'stock' and blank == nil and last == 5) end
+    if fault == 'late' or fault == 'mode' or fault == 'team' or fault == 'two' then
+        battle(phases + 1)
+        confirm(reads == 0 and #writes == 0)
+        return
+    end
+    local missing = fault == 'fraction' or fault == 'throw'
+    confirm((actual and actual() or writes[1]) == 'V2_TEST Setup H/AI 6684/' .. (missing and '?' or '6000'))
+    battle(1)
+    battle(2)
+    confirm(reads == 4 and (actual and actual() or writes[2]) == 'V2_TEST Live H/AI 6679/' .. (missing and '?' or '0'))
+end
+replay()
+for _, fault in ipairs({'throw','fraction','team','two','late','mode'}) do
+    if not dir or fault ~= 'mode' then replay(fault) end
+end
