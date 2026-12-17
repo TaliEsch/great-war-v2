@@ -31,6 +31,25 @@ class Offers(unittest.TestCase):
                     self.assertEqual(row.groups(), (kind, str(x), str(y + shift), facing))
         self.assertEqual(files, {})  # No player templates or hooks.
 
+    def test_incoming_work(self):
+        base, test = layout.layout(), layout.layout(advance=True)
+        target = "TrenchTemplates/V2_THIONVILLE_VALE_TMP_NORTH_000.lua"
+        first = b'    {ObjectType="FIRING_TRENCH_BASIC", Position={X=2420, Y=-1180}, Facing=269.97802734375},\n'
+        before = base.pop(target)
+        self.assertNotIn(b"X=2420", before)
+        self.assertEqual(test.pop(target), before.replace(b"return {\n", b"return {\n" + first))
+        self.assertEqual(base, test)
+        for other in test.values():
+            self.assertNotIn(b"X=2420", other)
+
+    def test_witness_blocks_claim_route(self):
+        # Shift Y inwards. Survey still clears the exits and flag, but the new
+        # witness would block the approach between Y and its flank magnet.
+        with patch.dict(plan.SITES, Y=(1460, -1180)), patch.object(plan, "WITNESS", (7220, -1180)):
+            layout.layout()
+            with self.assertRaisesRegex(ValueError, "blocked approach"):
+                layout.layout(advance=True)
+
     def test_refuse_broken_offers(self):
         for pad, reason in (
             (layout.PADS["A"], "overlapping work"),
