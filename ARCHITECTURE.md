@@ -6,6 +6,7 @@
 
 | Boundary | Implemented | Does not imply |
 |---|---|---|
+| Private daily 0.6 pair | Only the two skirmishes. Check both solo controls, the combined registration and extracted scripts. | Not the Day 2 ZIP. No campaign, experiment or bonus. |
 | Retired private daily 0.11 | Two pinned skirmishes and a zero-capacity depot site. | No edits to stock prices or tiers, no battle-age change, leaf witnesses or TEST. |
 | Private TEST clocks, sealed at `5c52f37` | Two historical 0.9 witnesses, isolated May timer and state text, either ×40 or ×11. No skirmishes. | Not the daily. [×40 expiry and June B](docs/tests/E10.md); [×11 expiry and June A](docs/tests/E11.md). Neither demonstrates an advance. |
 | Private [enemy HQ](docs/tests/fast-return.md#opposing-command-trench) | `tools.finish --TEST hq` requests destruction of the opposing command trench only at May battle start. | [E13](docs/tests/E13.md): destruction unconfirmed, no automatic finish. Retired. |
@@ -31,7 +32,7 @@ Existing private observer: `MapScripts/V2_Campaign.lua` → `V2/Core.lua` → `V
 
 ## Feature boundaries
 
-The [plan](PLAN.md) sets admission. The following describes **where work belongs**, not what the daily already does. Depot 1B is cut. Restore the verified skirmish pair without campaign registrations for the next daily. Deep Front’s date method is cut. The Better AI slot is reserved but paused. No new runtime or per-feature toolchain.
+The [plan](PLAN.md) sets admission. The following describes **where work belongs**, not what the daily already does. Depot 1B is cut. The skirmish pair has no campaign registrations in the next daily. Deep Front’s date method is cut. The Better AI slot is reserved but paused. No new runtime or per-feature toolchain.
 
 ### Campaign battle variety · [Relief in place](workers/W86.md)
 

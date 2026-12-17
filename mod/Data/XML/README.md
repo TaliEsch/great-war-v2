@@ -9,13 +9,14 @@
 - [Design and source audit](../../../docs/designs/front_memory.md). Never install the source tree.
 
 ## Invariants
-- Daily 0.11 registers only `V2_DepotSite.xml` beside the fields. Inherit stock Depot I,
+- Archive 0.11 registered only `V2_DepotSite.xml` beside the fields. Inherit stock Depot I,
   including icons, category, unlock and base price. Request zero level, cap, theft protection
   and build time; link to stock I. Both descriptions warn against upgrading.
 - Append the site to both strategic build lists. Replace only Storage and Preservation I’s
   two faction unlock records, each with site then stock I. No discount or starting region edit.
 - Keep the 0.10 `V2_Depot.xml` name and two-turn request separate and unregistered.
-- Keep the historical 0.9 battle-age and dated leaf inputs out of this daily.
+- The skirmish daily uses only the two field registrations from the pinned kits. Exclude
+  both depots, the historical 0.9 battle-age scalar and its dated leaves.
 - Never register the rebuild fragment in an observer. No `Modify` in observer inputs.
 - Keep one private state, one additive basic price adjustment, and append only to the
   two leaf avatars' generator sets. Do not borrow the rain or holiday states.
