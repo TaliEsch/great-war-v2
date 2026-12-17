@@ -77,11 +77,13 @@ Use the same quote, eligibility, affordability and settlement rules for human an
 
 The [standing approval](OWNER-DECISIONS.md#evening-16-dec-2026--deep-front-sliding-battlefield) is specific to Deep Front; no second owner decision is needed once its conditions hold. The lead then builds the guard in the runner. Only that guard may back up, install, verify and always remove a DLL. Never by hand, never left installed, never in the mod ZIP or git. Offline single-player only; no multiplayer or publishing. Re-check after every game update. Same review, testing, cadence and profile protections. An AI engine limitation goes to Claude first; it does not inherit this authorization.
 
-## Developer tools: `tools/twwf/`
+## Developer tools by subject
+
+[Standing rule](OWNER-DECISIONS.md#17-dec--group-tools-by-subject): keep related tools in `tools/<subject>/`, with local tests and README contracts. `tools/maps/` owns all map code: readers and writers, map gate, map I/O, editor isolation, driving and screen analysis, field preparation and validation. New format work starts there. Move existing map code, imports, CLI paths and tests together in one no-behaviour-change PR. `maps/` remains the field data and recipe tree. Shared cross-domain facilities such as thermal admission, package seals and validation remain in `tools/twwf/`.
 
 `maps/<field>/*.json or XML + scenario/recipe data → validated map model → editor / simulator → private export → package → isolated trial`
 
-Run from the repository root. Public commands are thin entry points; Python imports use `tools.twwf`, not `sys.path` edits or imports from a sibling map. One implementation per responsibility:
+Run from the repository root. Public commands are thin entry points; Python imports use repository packages, not `sys.path` edits or imports from a sibling map. One implementation per responsibility:
 
 | Module | Responsibility and boundary |
 |---|---|
@@ -93,7 +95,7 @@ Run from the repository root. Public commands are thin entry points; Python impo
 | `art` (optional, after trial) | Shared `tools/twwf/art.py` only if stock scenery is unsuitable. Original decorative meshes via headless Blender → FBX → private 2alo under `isolate`; `package` consumes private exports. No shipped or third-party assets, textures or binaries in git. |
 | `game` | Offline file-install rehearsal only, in a fresh uninitialized private prefix. No play. Game play-tests use ../real-game-run from a play-test worker (see AGENTS), not the editor namespace (same 92°C cutoff before and during play). |
 
-Keep tests beside the shared package under `tools/twwf/tests/`. `tools/lua/` contains harness fixtures plus isolated TEST-only adapters, not another player runtime. `tools/check` is the pre-merge gate. `work/` holds ignored private inputs, environments and output; never a Python dependency or a source of personal data. Shipped mod never imports development tools.
+Keep tests with their subject; shared controls live in `tools/twwf/tests/`. `tools/lua/` contains harness fixtures plus isolated TEST-only adapters, not another player runtime. `tools/check` is the pre-merge gate. `work/` holds ignored private inputs, environments and output; never a Python dependency or a source of personal data. Shipped mod never imports development tools.
 
 ## Runner ownership and migration
 
@@ -115,7 +117,7 @@ Only a dispatched play-test worker runs `../real-game-run --mod <approved.zip> [
 
 The public source boundary is the named internal branch submitted by `pr-open`, never a scheduled bulk upload. The host bot ignores forks. The `master gate` ruleset requires both statuses even for documentation. `pr-merge` checks repository identity, target, exact local and remote tip, matching approval and both successful statuses before a GitHub squash. It only fast-forwards local master. No override. Worker dispatch uses a brief already merged on master; daily rotation requires the merged handoff.
 
-W33 consolidated the editor tools. Keep superseded workflows retired. Preserve tested CLI behaviour through thin delegates only where needed. Migrate remaining active tooling by responsibility; never rename a fork and count that as consolidation. A new map means a data file and an existing command. New feature briefs name reused and extended modules, data paths and regression checks. Ruff D1xx checks public `tools/twwf` classes, methods and functions. LuaLS checks shared V2 export signatures and documentation. Scope these additional requirements away from private helpers, tests and harnesses without exempting them from lint or type checking. No new top-level tool directory without adding its role here first.
+W33 consolidated the editor tools. Keep superseded workflows retired. Preserve tested CLI behaviour through thin delegates only where needed. Migrate remaining active tooling by responsibility; never rename a fork and count that as consolidation. A new map means a data file and an existing command. New feature briefs name reused and extended modules, data paths and regression checks. Ruff D1xx checks public `tools/twwf` and `tools/maps/mapformat` classes, methods and functions. LuaLS checks shared V2 export signatures and documentation. Scope these additional requirements away from private helpers, tests and harnesses without exempting them from lint or type checking. No new top-level tool directory without adding its role here first.
 
 Lead runs `tools/check` on master and the proposed merge tree, records counts in `PROGRESS.md`, and inspects the diff for reuse, dependency direction, dead code and equivalent behaviour. Reject new duplicates and bypasses. No direct merge on worker results alone. Counts are maintenance signals, never game proof.
 
@@ -151,4 +153,4 @@ Three parallel tools serve [one return question](docs/tests/fast-return.md), not
 
 ## Terminal map authoring · parallel tooling
 
-[W72](workers/W72.md) adds lossless readers/writers beside `tools.twwf.mapio`. Reuse `tools.maps.editor`, existing coordinate and region checks and authenticated private inputs. Preserve unknown chunks; copying an opaque file is not decoding. Keep stock, diffs and edited game files private. Track per-format byte identity, changed fields, editor reopen and independent P/E game evidence separately. The isolated editor and one-game discipline still apply. No player build change.
+[W72](workers/W72.md) adds lossless readers/writers in [`tools/maps/mapformat`](tools/maps/mapformat/README.md). Reuse `tools.maps.editor`, existing coordinate and region checks and authenticated private inputs. Preserve unknown chunks; copying an opaque file is not decoding. Keep stock, diffs and edited game files private. Track per-format byte identity, changed fields, editor reopen and independent P/E game evidence separately. The isolated editor and one-game discipline still apply. No player build change.

@@ -88,21 +88,22 @@ class Formatting(unittest.TestCase):
 
     def test_ruff_is_independent(self):
         (self.bin / "stylua").unlink()
-        shared = self.repo / "tools/twwf"
-        files = ["api.py", "child/public.py", "tests/example.py", "harnesses/local.py"]
+        shared = self.repo / "tools"
+        public = ["maps/mapformat/reader.py", "twwf/api.py", "twwf/child/public.py"]
+        files = [*public, "maps/tests/test_reader.py", "twwf/tests/example.py", "twwf/harnesses/local.py"]
         for name in files:
             path = shared / name
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text("raw\n")
-        self.invoke("git", "add", "../twwf")
+        self.invoke("git", "add", "../twwf", "../maps")
         output = self.invoke("./quality", "ruff")
         checks = [line for line in output.splitlines() if line.startswith("check ")]
         self.assertEqual(len(checks), 2)
         self.assertIn("--select D101,D102,D103,D106,D107", checks[1])
         self.assertIn("--ignore-noqa", checks[1])
-        self.assertEqual(checks[1].split(" -- ")[1].split(), [f"./tools/twwf/{name}" for name in files[:2]])
+        self.assertEqual(checks[1].split(" -- ")[1].split(), [f"./tools/{name}" for name in public])
         for name in files:
-            self.assertIn(f"./tools/twwf/{name}", checks[0])
+            self.assertIn(f"./tools/{name}", checks[0])
             self.assertEqual((shared / name).read_text(), "raw\n")
         self.assertEqual((self.repo / "script.py").read_text(), "raw\n")
         self.assertTrue(self.command.read_text().endswith("raw\n"))

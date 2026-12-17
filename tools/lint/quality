@@ -25,7 +25,7 @@ while IFS= read -r -d '' path; do
     }
     case ${path,,} in
         tools/twwf/tests/*|tools/twwf/harnesses/*) ;;
-        tools/twwf/*.py) shared+=("./$path") ;;
+        tools/twwf/*.py|tools/maps/mapformat/*.py) shared+=("./$path") ;;
     esac
     case ${path,,} in
         *.lua) lua+=("./$path") ;;

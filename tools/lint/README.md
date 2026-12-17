@@ -11,7 +11,7 @@
   This extra pass excludes private locals, tests and harnesses. Ordinary type checks still apply.
 - Install Ruff with `uv pip install --python "$TWWF_CHECK_ENV/bin/python" --require-hashes -r tools/lint/ruff.txt`.
 - `tools/lint/quality format|check|ruff` applies formatting, verifies it, or checks all tracked Python.
-  Ruff also checks public class, method and function docstrings in `tools/twwf`; only this pass
+  Ruff also checks public class, method and function docstrings in `tools/twwf` and `tools/maps/mapformat`; only this pass
   excludes private helpers and the tests and harnesses directories.
 - `pr-open` runs `preflight BRANCH` from master. The gate rejects unformatted branches.
   It needs the named branch checked out and tracked files clean. No commit for an unchanged tree.
