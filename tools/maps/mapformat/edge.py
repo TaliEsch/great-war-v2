@@ -34,7 +34,7 @@ def recipe(doc):
     for key in headers:
         label(dig[key])
     strip = dig["strip"]
-    require(isinstance(strip, list) and len(strip) == 2, "dig strip")
+    require(isinstance(strip, list) and len(strip) == ENDPOINTS, "dig strip")
     require(integer(strip[0], -20000, 20000) < integer(strip[1], -20000, 20000), "reversed strip")
     visits = doc["windows"]
     require(
@@ -60,6 +60,7 @@ TARGET = GROUND["target"]
 PINS = GROUND["pins"]
 SCRIPTS = package.LUA + "MapScripts/"
 SIDE = "FAR_MAP_I_NORMAL_SIDE_"
+ENDPOINTS = 2
 
 
 def _instances(xml):
@@ -143,7 +144,7 @@ def _register(files, dig):
     ET.SubElement(ET.SubElement(row, "AdditionalGameObjectXMLFiles"), "Entry").text = Path(REGIONS).name
     files[package.CONFIG] = package.xml_bytes(config)
     if dig:
-        return  # Keep stock ×11; no scheduled change of ground.
+        return  # Keep stock multiplier 11; no scheduled change of ground.
     clock = ET.fromstring(files[package.FRONT_AGE])
     clock.find("GameConstantsClass/BattleAgeBattleCountMultiplier").text = "40"
     files[package.FRONT_AGE] = package.xml_bytes(clock)

@@ -198,7 +198,11 @@ local function player_control()
         confirm(name == 'GERMAN_COMMAND_TRNCH')
         return away
     end
+    local invalid
     api.Collect_Objects_By_Classification = function(set, kind)
+        if invalid then
+            return invalid()
+        end
         confirm(kind == 'Building' and not next(set))
         set.objects = list
     end
@@ -234,11 +238,11 @@ local function player_control()
     away.id = home.id
     expect('?hq')
     away.id = 22
-    api.Collect_Objects_By_Classification = function()
+    invalid = function()
         return false
     end
     expect('?set')
-    api.Collect_Objects_By_Classification = function()
+    invalid = function()
         error('collection failed')
     end
     expect('?api')

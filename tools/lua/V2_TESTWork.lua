@@ -113,6 +113,18 @@ local function position(ref, x, y, radius)
     end
 end
 
+local function result(commands, matches, witness, centre)
+    if commands and next(commands) then
+        return '?hq'
+    end
+    if matches == 0 then
+        return 'none'
+    elseif matches > 1 then
+        return 'multi'
+    end
+    return describe(witness, centre)
+end
+
 local function inspect(set, x, y, radius, commands)
     local seen, refs, size, matches = {}, {}, 0, 0
     local witness, centre
@@ -138,15 +150,7 @@ local function inspect(set, x, y, radius, commands)
             witness, centre = ref, found
         end
     end
-    if commands and next(commands) then
-        return '?hq'
-    end
-    if matches == 0 then
-        return 'none'
-    elseif matches > 1 then
-        return 'multi'
-    end
-    return describe(witness, centre)
+    return result(commands, matches, witness, centre)
 end
 
 local function sample(x, y, radius)
