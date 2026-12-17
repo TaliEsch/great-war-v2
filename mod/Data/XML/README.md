@@ -9,8 +9,12 @@
 - [Design and source audit](../../../docs/designs/front_memory.md). Never install the source tree.
 
 ## Invariants
-- Daily 0.10 registers `V2_Depot.xml` beside the two fields. Modify only the derived
-  Supply Depot I name and `TurnsToBuild` (2). No price, upgrade, Supply order or clock edit.
+- Daily 0.11 registers only `V2_DepotSite.xml` beside the fields. Inherit stock Depot I,
+  including icons, category, unlock and base price. Request zero level, cap, theft protection
+  and build time; link to stock I. Both descriptions warn against upgrading.
+- Append the site to both strategic build lists. Replace only Storage and Preservation I’s
+  two faction unlock records, each with site then stock I. No discount or starting region edit.
+- Keep the 0.10 `V2_Depot.xml` name and two-turn request separate and unregistered.
 - Keep the historical 0.9 battle-age and dated leaf inputs out of this daily.
 - Never register the rebuild fragment in an observer. No `Modify` in observer inputs.
 - Keep one private state, one additive basic price adjustment, and append only to the
@@ -18,8 +22,8 @@
 - The effect name must agree with Core's mechanic data. Never use a name from a save.
 
 ## Side effects
-- The tier definition is shared, not restricted to Amiens. Use a disposable new campaign.
-  The tooltip is a request, not evidence of a delayed regional supply cap.
+- The site is shared, not restricted to Amiens. Use a disposable new campaign.
+  Unlock order does not prove what appears first in an empty region or what it costs.
 - XML is inert outside the selected registrations. The observer adds a campaign card;
   its script and UI boundaries are described in the MapScripts and V2 contracts.
 - A future effect package would modify both avatars globally while loaded. Test actual

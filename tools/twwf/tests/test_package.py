@@ -292,8 +292,11 @@ class DepotStockTest(unittest.TestCase):
         self.depot = self.stock(
             "Objects/Strategic_Objects/Strategic_Structure_Objects",
             """
-<ObjectTypeClass Name="STRATEGIC_STRUCTURE_Supply_Depot_01" Variant="Base_Strategic_Structure" Classification="StrategicStructure">
-<EncyclopediaComponent><ObjectNameTextID>TEXT_NAME_STRATEGIC_STRUCTURE_SUPPLY_DEPOT_01</ObjectNameTextID></EncyclopediaComponent>
+<ObjectTypeClass Name="STRATEGIC_STRUCTURE_Supply_Depot_01" Variant="Base_Strategic_Structure"
+ Classification="StrategicStructure">
+<EncyclopediaComponent>
+<ObjectNameTextID>TEXT_NAME_STRATEGIC_STRUCTURE_SUPPLY_DEPOT_01</ObjectNameTextID>
+</EncyclopediaComponent>
 <StrategicStructureComponent><Category>SupplyDepot</Category><Level>1</Level>
 <RegionSupplyCapModifier>400</RegionSupplyCapModifier><RequiresTechTreeUnlock>true</RequiresTechTreeUnlock>
 <TurnsToBuild>0</TurnsToBuild><UpgradesTo>STRATEGIC_STRUCTURE_Supply_Depot_02</UpgradesTo>
