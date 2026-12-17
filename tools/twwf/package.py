@@ -91,7 +91,7 @@ def _seal(files, out, basename, validate, root):
     with zipfile.ZipFile(tmp, "x") as z:
         for name, data in sorted(files.items()):
             item = zipfile.ZipInfo(name, (1980, 1, 1, 0, 0, 0))
-            item.compress_type = zipfile.ZIP_DEFLATED if name.startswith("V2/Data/Art/") else zipfile.ZIP_STORED
+            item.compress_type = zipfile.ZIP_DEFLATED if name.startswith(root + "/Data/Art/") else zipfile.ZIP_STORED
             item.external_attr = 0o100600 << 16
             z.writestr(item, data)
     with zipfile.ZipFile(tmp) as z:

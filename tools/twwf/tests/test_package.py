@@ -191,14 +191,21 @@ class FinishTest(unittest.TestCase):
     def test_wallet_isolated_from_campaign(self):
         stem, *pin = package.KITS["belleau"]
         entry = package.LUA + f"MapScripts/{stem}.lua"
-        files = sample([entry])
+        art = "Data/Art/example.ted"
+        files = sample([entry, art])
         files[META] = b"<GreatWarMods><ModInfo><Name/><Description/></ModInfo></GreatWarMods>"
         with tempfile.TemporaryDirectory(dir=package.ROOT) as tmp, patch.object(package, "WORK", Path(tmp).resolve()):
             out = package.WORK / "build"
             out.mkdir()
             with patch.object(package, "original", return_value=files.copy()) as load:
-                package.wallet_archive("HEAD", out, lambda folder: self.assertEqual(folder, out / package.TEST_ROOT))
+                sealed = package.wallet_archive("HEAD", out, lambda folder: self.assertEqual(folder, out / package.TEST_ROOT))
                 load.assert_called_once_with(tuple(pin), stem=stem)
+            self.assertTrue(sealed[0].name.startswith("V2-TEST-wallet-"))
+            with ZipFile(package.WORK / sealed[0]) as archive:
+                self.assertEqual(archive.read("INSTALL.md"), Path(package.WALLET_GUIDE).read_bytes())
+                self.assertEqual(archive.getinfo(package.TEST_ROOT + "/" + art).compress_type, ZIP_DEFLATED)
+            with self.assertRaises(ValueError):
+                package.original(sealed)
             result = package.readback(out / package.TEST_ROOT)
             helper = package.LUA + "MapScripts/V2_TESTWallet.lua"
             self.assertEqual(set(result), {*files, helper})

@@ -36,16 +36,18 @@ local function observe(tag)
         local text = 'V2_TEST ' .. tag .. ' H/AI ' .. currency(h.PlayerRef) .. '/' .. currency(ai.PlayerRef)
         Misc.ListBoxText_Set_Text('designerTextListBox', row, text, false)
         Misc.ListBoxText_Set_Hidden('designerTextGroup', false)
+        return true
     end
 end
 
 local setup, phase = SetObjectiveText, GamePhaseStarted_Handler
 if type(setup) == 'function' and type(phase) == 'function' then
-    local sampled, live = false, false
+    local attempted, sampled, live = false, false, false
     local function afterSetup(...)
-        if not sampled and not live then
-            sampled = true
-            pcall(observe, 'Setup')
+        if not attempted and not live then
+            attempted = true
+            local ok, wrote = pcall(observe, 'Setup')
+            sampled = ok and wrote == true
         end
         return ...
     end
