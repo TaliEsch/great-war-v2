@@ -140,7 +140,7 @@ This clarification supersedes prescriptive readings of the earlier AI examples. 
 [RUNNER-SAFETY.md](../RUNNER-SAFETY.md) under `/home/tali/Tali/AI/GreatWar/` binds every change:
 
 1. Refuse unless Steam is offline. Never change Steam settings, launch options or Cloud; never read credential files.
-2. One game or editor at a time using the locks, 92°C cutoff, no idle game left running.
+2. One game or editor at a time using the locks, [17 Dec thermal rule](#17-dec--short-loading-spikes), no idle game left running.
 3. Snapshot the profile before every run and restore saves afterwards via `twwf-userdata-guard`; settings and remotecache carry over. Fixtures only through a guarded run.
 4. No writes to the game install or Proton prefix outside guarded, verified, logged install and unconditional removal.
 5. [Dedicated desktop](#17-dec--dedicated-desktop); account and credential protections remain absolute.
@@ -251,6 +251,10 @@ Standing rule from the owner via Claude: when several tools address one subject,
 
 Owner decision delegated to Claude. The main count is **finished, player-visible mechanics independently verified in the real game**. Only that count satisfies the two-day growth rule. Under it, [PROGRESS](PROGRESS.md) lists separately verified milestones: evaluator-passed building blocks and test tools, starting with [E10](docs/tests/E10.md)/[E11](docs/tests/E11.md) and [E17](docs/tests/E17.md). Name the next expected mechanic, run and date alongside the deadline. A milestone never changes it. No retrospective promotion.
 
+## 17 Dec · short loading spikes
+
+Owner via Claude: the Ryzen 7 8700G boosts up to its 95°C junction limit. P31 lost the load on a brief 92.625°C sample. Superseding the instantaneous 92°C cutoff: abort on Tctl ≥95°C immediately or ≥92°C continuously for 10 seconds. A cooler reading breaks the interval. Retain peak evidence. Missing, ambiguous or invalid readings still stop the run. No lower admission threshold, cooldown or unchanged retry. This does not change the nightly mutation pause at 85°C. Claude manages the separate service that disables boost during the client and restores it afterwards; agents never change CPU or boost settings and safety must not rely on that service.
+
 ## 17 Dec · maps as data
 
 Afternoon SANITY audit: new map work uses shared `tools/maps/mapformat/` readers, writers and operations plus per-map data and recipes under `maps/`, **not** new field-specific Python. As existing per-field scripts are touched, fold those operations into shared tools. Moving field code under another directory name is not consolidation.
@@ -258,3 +262,9 @@ Afternoon SANITY audit: new map work uses shared `tools/maps/mapformat/` readers
 **Owner enforcement, 17 Dec via Claude.** PR precheck already rejects new per-map code directories in `tools/maps/`. Original shared defaults: `mapformat`, `editor`, `survey`, `checks`, `shared`, `tests`, `fixtures`. Existing folders may be edited until folded. One worker [W83](workers/W83.md) inventories and consolidates `bourlon2`, `cambrai`, `quentin`, `thionville`, `waist_finish`, `woodland`, `historical`, `fields`, `studio` in parallel with play. Script byte comparisons for every map; remove replaced code only after identical results. The daily audit tracks falling total lines in `tools/maps/`, not renames.
 
 **Owner-approved gate update.** Lead owns [SHARED-FOLDERS](tools/maps/SHARED-FOLDERS) (one folder per line, `#` comments); it supersedes those defaults. Start with the three existing shared folders. Add a genuine new shared subject in the same PR as its first use, reviewed as code. Except tests and fixtures, new shared files may not be named after a `maps/<name>/` field. [Gemini](REVIEW.md) also checks generic names for hidden field logic.
+
+## 17 Dec · AI research handoff
+
+Owner via Claude: if a model declines or waters down a game-AI task, stop rather than repeatedly rewording it. For permitted game development work, the designated alternate is Gemini, run headless in an isolated scratch directory with a written brief, read-only copies of the minimum inputs and scratch-only output. Review the result through the normal worker and pull-request process; no exceptions to safety, privacy or review rules. Do not delegate a prohibited request to bypass a safeguard.
+
+Claude's separate 24-hour offline Gemini study is independent. Do not access it, modify it or depend on its results. The owner will decide whether to share it.

@@ -12,7 +12,7 @@
 - `occupancy CPD GPD [--before CPD GPD] [--reference CPD GPD]` counts centres on/in triangles per lane pair.
   `border VALE|RIDGE CPD GPD` checks ring and lanes. `transfer SLICES` checks [exact VALE→RIDGE translation](../../../workers/W72-report.md#dry-transfer) and synthetic heights, not pathfinding.
 - `bump FILE PLANE X Y` adds one height unit. `Terrain.with_heights(donor)` replaces all four 820 grids only. `tint FILE X Y R G B` changes RGB only. Edits accept `--output DEST`.
-- `texture FILE X Y INDEX` sets a zero-based material. `terrain` reports disagreements with both candidate surface grids.
+- `texture FILE X Y INDEX` sets a zero-based material. `terrain` checks surface grids. `contours TED SHA [--holdout TED SHA]` scores [dry 38 and 821](../../../workers/W72-report.md#dry-contours) without writing.
 - `diff BEFORE AFTER` compares bytes without realignment; `cpd-diff` compares lanes, `terrain-diff` compares same-layout leaves.
 - `zones SOB CPD` checks magnets; `registration SOB CPD TED` compares heights, cyclic ±1 offsets (dy,dx), bands and regions.
 - `waist SOB CPD SOUTH NORTH [--cut CTRL.sob]` surveys Basic midpoints; `--cut` removes full-width claims, not CPD.
@@ -34,7 +34,7 @@
   `regions(cells)` only clears declared bits. No build permission inferred. [Thionville](../thionville/territory.py).
 
 ## Side effects
-- `calibrate` temporarily stages an authenticated independent W20 checkpoint. Offline edits emit a new 0600 layer in
-  fresh scratch under `/tmp/opencode`, or `--output` an absent absolute file in a private physical 0700 subdirectory there.
+- `edge.files(rev, src)` authenticates [Ground](../../../maps/thionville/ground.json), validates regions, windows and digests; uses the pilot layout and readback adapters pending W83 and joins their private controls. `edge.replay(lua, root, src)` checks the extracted scripts, never installs.
+- `calibrate` temporarily stages an authenticated independent W20 checkpoint. Offline edits emit a new 0600 layer in fresh scratch under `/tmp/opencode`, or `--output` an absent absolute file in a private physical 0700 subdirectory there.
 - Keep outputs private. No CLI editor launch, packaging or game access. Lead owns [isolated reopen](../../../maps/sample/README.md).
 - `carriage.files(game)` returns the private [Layers](../../../docs/tests/layers.md) kit. `check(root)` verifies the extracted set, including SHARED navigation. Neither installs.

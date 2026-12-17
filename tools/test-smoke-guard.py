@@ -21,12 +21,12 @@ def probe(*samples):
 class Guard(unittest.TestCase):
     def test_refuse_without_starting(self):
         with patch("subprocess.Popen") as start:
-            for v in (0, -1, 92000, 92001, "", "bad", OSError()):
+            for v in (0, -1, 95000, 95001, "", "bad", OSError()):
                 self.assertEqual(guard(probe(v), ["must-not-start"]), 75)
             start.assert_not_called()
 
     def test_start_and_then_hot(self):
-        self.assertEqual(guard(probe(85000, 91999, 92000), ["sleep", "3"]), 75)
+        self.assertEqual(guard(probe(85000, 91999, 95000), ["sleep", "3"]), 75)
 
     def test_missing_read(self):
         self.assertEqual(guard(probe(61000, ""), ["sleep", "3"]), 75)
@@ -34,6 +34,7 @@ class Guard(unittest.TestCase):
     def test_keep_status(self):
         self.assertEqual(guard(probe(91999), ["false"]), 1)
         self.assertEqual(guard(probe(91999), ["true"]), 0)
+        self.assertEqual(guard(probe(92000), ["true"]), 0)
 
 
 load_tests = registered(Guard)

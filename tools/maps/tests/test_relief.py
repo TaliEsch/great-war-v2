@@ -47,7 +47,7 @@ class Relief(unittest.TestCase):
 
     def test_save(self):
         native = local(self.work / relief.NATIVE, stored())
-        self.enterContext(patch.dict(relief.kit.PINS, {relief.NATIVE: mapio.digest(native)}))
+        self.enterContext(patch.dict(relief.edge.PINS, {relief.NATIVE: mapio.digest(native)}))
         local(self.work / "console", b"Tctl 1 87000\n")
         local(self.maps / (relief.OUTPUT + ".sob"))
         cpd = local(self.maps / (relief.OUTPUT + ".cpd"), self.parts[elevation.TRIAL + elevation.SOURCE + ".cpd"])
@@ -55,7 +55,7 @@ class Relief(unittest.TestCase):
         with patch("builtins.print") as report:
             relief.compare(self.work, self.work)
             self.assertIn("87000", report.call_args.args[0])
-            console = local(self.work / "console", b"Tctl 2 92000\n")
+            console = local(self.work / "console", b"Tctl 2 95000\n")
             with self.assertRaisesRegex(ValueError, "unsafe Tctl"):
                 relief.compare(self.work, self.work)
             local(console, b"Tctl 3 88000\n")

@@ -10,7 +10,7 @@ from dataclasses import dataclass
 from importlib import import_module
 from pathlib import Path
 
-from tools.twwf.thermal import allowed
+from tools.twwf.thermal import SECOND, Window
 
 SECTOR_COUNT = 8
 VIEW_COUNT = 4
@@ -171,6 +171,8 @@ def configuration(doc):
     recipes = doc["recipes"]
     require(
         "portal" in files
+        and doc["ground"] in files
+        and doc["ground"] != "portal"
         and default in files
         and default != "portal"
         and default + "/init" in recipes
@@ -705,12 +707,15 @@ def temperatures(lines):
     """Reject an absent, malformed or unsafe sample in the editor console trace."""
 
     samples = []
+    window = Window()
     for line in lines:
         if line.split(maxsplit=1)[:1] == ["Tctl"]:
-            sample = re.fullmatch(r"Tctl [0-9]+(?:\.[0-9]+)? ([0-9]+)", line)
+            sample = re.fullmatch(r"Tctl ([0-9]+)(?:\.([0-9]{1,9}))? ([0-9]+)", line)
             require(sample, "invalid Tctl sample")
-            samples.append(int(sample[1]))
-    require(samples and all(map(allowed, samples)), "unsafe Tctl")
+            stamp = int(sample[1]) * SECOND + int((sample[2] or "").ljust(9, "0"))
+            samples.append(int(sample[3]))
+            require(window.accept(stamp, samples[-1]), "unsafe Tctl")
+    require(samples, "unsafe Tctl")
     return samples
 
 

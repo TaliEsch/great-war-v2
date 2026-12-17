@@ -3,16 +3,16 @@
 import numpy as np
 
 from tools.maps import mapio
-from tools.maps.thionville import kit, plan, reserve
+from tools.maps.thionville import plan, reserve
 from tools.twwf.validation import require
 
-from . import identity
+from . import edge, identity
 from .cpd import Passability
 from .gpd import AUX, Navigation
 from .mesh_diff import compare_mesh
 from .ted import BASE, STEP, Terrain
 
-STEM = mapio.MODEL["files"]["thionville"]
+STEM = edge.STEM
 TRIAL = "V2_ELEVATION_VALE"
 SOURCE = "_SRC_SHARED"
 ORIGINAL = {
@@ -39,7 +39,7 @@ def _inputs(slices, checkpoint):
     bourlon = {p.name: pinned(p, pin) for p, pin in w20.items() if p.suffix in {".ted", ".cpd", ".gpd"}}
     root = slices.resolve(strict=True)
     thionville = {
-        name: pinned(root / name, pin) for name, pin in kit.PINS.items() if name.endswith((".ted", ".cpd", ".gpd"))
+        name: pinned(root / name, pin) for name, pin in edge.PINS.items() if name.endswith((".ted", ".cpd", ".gpd"))
     }
     return {**bourlon, **thionville}
 

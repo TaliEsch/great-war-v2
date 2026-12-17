@@ -77,7 +77,7 @@ class Elevations(unittest.TestCase):
 
         with (
             patch.object(mapio, "checkpoint", return_value=checkpoint),
-            patch.object(elevation.kit, "PINS", pins),
+            patch.object(elevation.edge, "PINS", pins),
             patch.object(elevation.reserve, "band", side_effect=paint),
         ):
             (report,) = cli("elevation", root, root)

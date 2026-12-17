@@ -2,7 +2,7 @@
 
 ## Interface
 - Run `tools/check` at the repository root under a [heavy claim](../../../ARCHITECTURE.md#check-environment); likewise for focused runs such as `python3 -B -m unittest tools.twwf.tests.test_thermal`. `registered(*cases)` checks discovery counts without changing order or filters.
-- `test_thermal.py` exercises admission, monitoring, sparse evidence and lost sensor readings.
+- `test_thermal.py` exercises admission, monitoring, spikes, continuous heat across restarts, sparse evidence and lost sensor readings. `test_game_session.py` checks token handoff and peak output with inert commands.
 - `test_mutation.py` checks the nightly queue, pauses, cleanup and replay outcomes with fakes only; no real mutation campaign in CI.
 - See [map controls](../../maps/tests/README.md) for editor, field and selector coverage.
 - `test_sim.py` supplies alternate geometry. `test_economy.py` uses Hypothesis 6.151.9 for deterministic reserve costs, order limits, capture conservation and bounded RP; compare [P5](../../../docs/tests/preparation.md) separately.

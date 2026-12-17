@@ -6,10 +6,9 @@ import os
 from pathlib import Path
 
 from tools.maps import mapio
-from tools.maps.thionville import kit
 from tools.twwf.validation import require
 
-from . import elevation, mesh_diff
+from . import edge, elevation, mesh_diff
 
 OUTPUT = elevation.TRIAL + "_SHARED"
 NATIVE = elevation.STEM + "_VALE_SHARED.gpd"
@@ -52,7 +51,7 @@ def compare(work, slices):
     verify_inputs(folder, saved=True)
     original = slices / NATIVE
     mapio.private(original, False)
-    require(mapio.digest(original) == kit.PINS[NATIVE], "wrong native reference")
+    require(mapio.digest(original) == edge.PINS[NATIVE], "wrong native reference")
     output = folder / (OUTPUT + ".cpd")
     require(
         mapio.digest(output) == elevation.PINS[elevation.TRIAL + elevation.SOURCE + ".cpd"],
