@@ -34,7 +34,7 @@ This confirms the first leaf and visible V2 callback on the campaign route. Both
 
 ## Thionville TEST · read before building
 
-Keep **DF** and the **raw ID** in frame on both visits. Before giving orders, record both middle rows at the [shared pad](../../maps/thionville/README.md) (2420,−1180):
+Keep **DF** and the **raw ID** in frame on both visits. Before giving orders, record both middle rows at the [shared pad](../../tools/maps/thionville/README.md) (2420,−1180):
 
 - **E** is frozen at first `FillTrenchDataByInstance` entry, before ground selection. An unavailable first read stays `?`. The stock clock replaces E at battle start.
 - **D0** is deployment after objective setup. **L0** is live after stock battle start. Each refreshes after two completed stock `CTrenchPauseTimer` callbacks, not necessarily two wall seconds. Numbers wrap after 99. Wait for the number to change after each action; a frozen row, stock point update or clipped text is missing evidence.

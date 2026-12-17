@@ -21,7 +21,7 @@ local function trial(make, run, seat, reply, mode, swapped)
         exits[name] = confirm(anchors[name])
     end
     if mode == 'control' or mode == 'controlEarly' then
-        t.map = 'tools/editor/V2_BELLICOURT_00.lua'
+        t.map = 'tools/maps/studio/V2_BELLICOURT_00.lua'
     end
     local lookup, credit = t.lookup, t.credit
     function t.lookup(ref, name)

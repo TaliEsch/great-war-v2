@@ -61,7 +61,7 @@ class Probes(unittest.TestCase):
     def test_edit_cli(self):
         dest = self.root / "edits"
         dest.mkdir(mode=0o700)
-        with patch("tools.twwf.mapio.DROPS", self.root):
+        with patch("tools.maps.mapio.DROPS", self.root):
             for command in [("move", 4, "x", 3), ("clear", "Example", 1, 1)]:
                 target = dest / (command[0] + ".sob")
                 (record,) = cli(command[0], self.sob, *command[1:], "--output", target)

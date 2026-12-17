@@ -29,13 +29,14 @@ while IFS= read -r -d '' file; do
         tools/lua/V2_TESTWallet.lua) vm=wallet ;;
         tools/lua/V2_TESTSurvey.lua) vm=survey ;;
         tools/lua/V2_TESTWork.lua) vm=work ;;
+        tools/lua/V2_TESTGround.lua) vm=ground ;;
         tools/lua/V2_TESTState.lua) vm=state ;;
-        tools/editor/check_start.lua) vm=observer ;;
-        tools/editor/V2_*.lua|tools/lua/local_field.lua) vm=editor ;;
-        tools/bellicourt/V2_*.lua) vm=probe ;;
+        tools/maps/studio/check_start.lua) vm=observer ;;
+        tools/maps/studio/V2_*.lua|tools/lua/local_field.lua) vm=editor ;;
+        tools/maps/historical/bellicourt/V2_*.lua) vm=probe ;;
         tools/lint/types-map.lua|tools/lint/types-probe.lua) vm=types ;;
         tools/lua/retired/*.lua) vm=retired ;;
-        tools/bellicourt_start/bind.lua) vm=pure ;;
+        tools/maps/historical/bellicourt_start/bind.lua) vm=pure ;;
         mod/*|tools/lua/V2_TEST*|tools/lint/types*) echo "Assign a Lua VM: $file" >&2; exit 2 ;;
         *) vm=offline ;;
     esac
@@ -156,6 +157,7 @@ check state map state rows
 check wallet map wallet rows
 check survey survey
 check work work
+check ground ground
 check editor map editor points
 check observer map load editor points observer
 check probe load probe
