@@ -11,7 +11,8 @@ from pathlib import Path
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 
-from tools.maps.cambrai.bourlon import COLS, HIGH, LOW, ROWS, relief
+from tools.maps.mapformat.design import COLS, HIGH, LOW, ROWS, design, encode
+from tools.maps.mapformat.design import pixel as sample_pixel
 from tools.maps.topology import require
 
 HALF_WIDTH = 13660
@@ -36,8 +37,7 @@ OLD = "V2_BOURLON_00"
 
 def pixel(p):
     """Convert world coordinates to the north-up design raster."""
-    x, y = p
-    return 341 + round(x / 40), 419 - round(y / 40)
+    return sample_pixel(*p)
 
 
 def height(z, p):
@@ -176,7 +176,7 @@ def road_mask():
 OPTIONS = ROOT / "maps/bourlon2/options.json"
 VARIANTS = json.loads(OPTIONS.read_text())
 TITLE = "V2_BOURLON_01"
-Z = relief()
+Z = encode(design("cambrai").relief())
 GOALS = {k: tuple(v[1:]) for k, v in D["claims"].items()}
 SCENARIOS = ROOT / "maps/bourlon2/scenarios.json"
 CONFIG = json.loads(SCENARIOS.read_text())

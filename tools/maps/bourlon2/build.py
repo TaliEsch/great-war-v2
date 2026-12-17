@@ -143,7 +143,10 @@ def build(out):
     inputs = [
         SPEC,
         OPTIONS,
-        ROOT / "tools/maps/cambrai/bourlon.py",
+        ROOT / "maps/cambrai/relief.json",
+        ROOT / "tools/maps/mapformat/design.py",
+        ROOT / "tools/maps/mapformat/cpd.py",
+        ROOT / "tools/maps/mapio.py",
         ROOT / "tools/maps/topology.py",
         SCENARIOS,
         ROOT / "tools/twwf/sim.py",

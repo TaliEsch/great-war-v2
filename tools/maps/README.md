@@ -15,7 +15,7 @@
   Probe two sits below the overlap; author drags split button release into a bounded command.
 - `mapgate.py` checks offline fields. `editor.py` reads SOB, not the launcher. `studio/` holds editor CLI adapters.
 - `fields/`, `woodland/`, `bourlon2/` and `historical/` consume field inputs for rehearsal, validation or export.
-- `quentin/` and `cambrai/` generate terrain. [Thionville](thionville/README.md) owns the two proposed windows.
+- `python3 -B -m tools.maps.mapformat.render FIELD ABS_DIR [STYLE ...]` draws [Cambrai](../../maps/cambrai/README.md) or [Quentin](../../maps/quentin/README.md) inputs. [Thionville](thionville/README.md) owns the two proposed windows.
 - [Format reader](mapformat/README.md) handles stock-preserving edits, not installation. [Sample reopen](../../maps/sample/README.md) stages pinned marker, quartet or SHARED changes for a read-only editor run.
 - Keep map data and registered recipes in [maps](../../maps/README.md); see [tests](tests/README.md).
 
@@ -32,4 +32,5 @@
 - Before editor launch, `isolate.inkling` can stop an active `llama.service` in user and system managers. It does not restart it.
 - The editor wrapper starts isolated processes and writes private working files, traces and images. Its namespace links NumPy's BLAS and LAPACK alternatives to read-only `/usr` libraries.
 - Only isolated jobs operate the editor. Offline inspection, prediction and validation do not change live files.
+- `render` creates original images and graphs only, never replaces a file. Use fresh physical 0700 directories; discard partial output on failure.
 - Keep exported native files and images private. No mod install or promotion.

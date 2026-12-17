@@ -13,7 +13,7 @@ from PIL import Image
 
 from tools.maps import mapio
 from tools.maps import screen as readback
-from tools.maps.quentin import tint
+from tools.maps.mapformat.paint import layers
 from tools.maps.screen import patch
 from tools.maps.studio.bellicourt import CTRL, ROLES, TITLE
 from tools.maps.studio.verify import MAPS, WORK, compare, field, pixels, require, routes
@@ -156,9 +156,10 @@ def main():
     regions(run / "regions.png")
     movement(run / "movement.png", original)
     result = manifest()
+    (_, _), (_, preview) = layers(field, "tint")
     tga = Image.open(result["files"][-1]["source"])
     require(
-        tga.size == (1024, 1024) and tga.mode == "RGBA" and np.array_equal(np.asarray(tga), np.asarray(tint.preview())),
+        tga.size == (1024, 1024) and tga.mode == "RGBA" and np.array_equal(np.asarray(tga), np.asarray(preview)),
         "preview drift",
     )
     print(json.dumps(result, indent=2))

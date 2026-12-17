@@ -16,10 +16,11 @@ import numpy as np
 from PIL import Image
 
 from tools.maps.grid import MAPS, NAME, WORK, check_sob, pixels
+from tools.maps.mapformat.design import design
 from tools.maps.mapio import ROOT, readback, require
-from tools.maps.quentin import field
 from tools.maps.screen import travel as overview
 
+field = design("quentin")
 MIN_OVERLAP = 0.8
 GOAL_COUNT = 3
 MIN_COVERAGE = 0.98

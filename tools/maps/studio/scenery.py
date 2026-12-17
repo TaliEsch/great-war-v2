@@ -5,6 +5,7 @@ if __name__ == "__main__" and not __package__:
 
     as_module(__file__)
 
+import io
 import json
 import os
 from pathlib import Path
@@ -12,7 +13,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 
-from tools.maps.quentin import harvest
+from tools.maps.mapformat.paint import layers
 from tools.maps.studio.cross_bundle import (
     CTRL,
     PRIVATE,
@@ -56,7 +57,10 @@ def paint_files(write=False):
         folder.mkdir()
     require(folder.is_dir() and not folder.stat().st_mode & 0o077, "unsafe harvest directory")
     results = {}
-    for name, blob in harvest.outputs():
+    for name, layer in layers(field, "harvest"):
+        buf = io.BytesIO()
+        layer.save(buf, format="TGA")
+        blob = buf.getvalue()
         path = folder / name
         if write:
             create(path, blob)
