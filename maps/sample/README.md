@@ -1,0 +1,28 @@
+# Read-only marker experiment · lead only
+
+## Interface
+Start from a clean checkout with a fresh, physical 0700 `work` directory.
+`SOURCE` is an existing isolated editor's absolute, private work directory (not running);
+`SAMPLE` is the absolute private `work/game` copy with build 17044257 samples.
+Use `umask 077`, the heavy scheduler, and only one game/editor, including during preparation.
+
+```bash
+tools/maps/mapformat/prepare "$SOURCE"
+python3 -B -m tools.maps.mapformat.reopen "$SAMPLE"
+tools/maps/studio/launch marker-init quentin/init
+tools/maps/studio/launch marker-view sample/marker
+python3 -B -m tools.maps.mapformat.reopen "$SAMPLE" --verify marker-view
+```
+
+## Invariants
+- `prepare` checks private runtime, Data and binary pins; creates a new prefix root, never copies a prefix.
+- [Reopen](../../tools/maps/mapformat/reopen.py) checks all four exact Skirmish sample files and the
+  [marker edit](../../tools/maps/mapformat/README.md). File names change for isolation; only two bytes
+  of one SOB may change. No conversion of TED, CPD or GPD. No Save As or edits in this recipe.
+- Inspect the `terrain`, `shared` and `grid` title captures for a visible field and any warning.
+  A title proves neither marker placement nor game loading. Do not claim either from the overlay hash.
+
+## Side effects
+- Creates private copies, read-only Data aliases, an isolated editor profile and `work/runs/TAG` evidence.
+- The editor sees only the pinned sample quartet in Custom_Maps, mounted read-only. Verification checks
+  the same input set after closure. No host game, live profile, Steam or Workshop access.

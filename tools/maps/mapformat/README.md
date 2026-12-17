@@ -34,4 +34,4 @@ From the repository root, under a heavy claim, use `python3 -B -m tools.maps.map
 ## Side effects
 - `calibrate` temporarily stages an authenticated independent W20 checkpoint. Only edits persist files: a new 0600 layer in a fresh directory under `/tmp/opencode`, or `--output` an absent
   absolute file in a private physical 0700 subdirectory there. Keep outputs and diagnostics private.
-- No editor, packaging or game access. A decoded edit is not an engine result. Lead owns scripted isolated reopen.
+- No editor, packaging or game access. A decoded edit is not an engine result. Lead owns [scripted isolated reopen](../../../maps/sample/README.md).
