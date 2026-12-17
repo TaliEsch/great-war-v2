@@ -101,7 +101,8 @@ local function trial(winner, scale, variant, swap)
         verify()
     else
         env.GamePhaseStarted_Handler = phase_handler
-        local command = winner == 'hq' and variant ~= 'no command' and load('tools/lua/V2_TESTCommand.lua', env) or nil
+        local command = winner == 'hq' and variant ~= 'no command' and load('tools/lua/V2_TESTCommand.lua', env)
+            or nil
         load('tools/lua/V2_TESTFinish.lua', env)(winner, scale, command)
     end
     if variant == 'no PG' then
