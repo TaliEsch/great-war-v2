@@ -1,0 +1,13 @@
+# P20 · [×40 return](P20.md) · 17 Dec 2026 UTC
+- P20/E10 agreed `0ca7e6b9cdbf` + `ff86141dd82f` and read both preflight pairs. Build 17044257 attested, pause clear, sealed ×40 ZIP, revision `5c52f37e5aa7` and 12 member hashes matched. Private originals keyed in each `state.txt`, `phase.log` and `runner.log`.
+- P20 R01a–h: intro Esc → disconnected menu → lost focus; manager click refused, client exited 09:55:47 before Loaded check. Cause unknown. Runner closed, removed TEST and confirmed restoration.
+- Separately released P20b R01a–j: no intro input, client #1 General `V2_TEST clock 40` already alone Loaded, 45 SEC / AGE ×40 tile. Neither run captured a photosensitivity notice; no acknowledgement, activation or restart.
+- R02–03 fresh Allied Nations Trainee, May 1916 Will 580:580, Gold 6,000, Supply 2,000.
+- R04a–g and R09b–h: German Thionville name → French Verdun name, no Units to Move. First right-click on Thionville name showed green preview only; rechecked unchanged panel, then right-click on same name → Verdun » Thionville. Both manual Allied attacks had 1,500 available, cost 100; German corps six then three.
+- R05a–e May named load → untouched 00:45, `FAR_20X25_MAP_02_000_ALLIED_1916`. R06d shows `DF A R32 N0 Age17` clear of deployment overlay.
+- R05f–R06i one French infantry near command, 1×, no live orders. Daylight 00:41 → 00:02 → 00:00 COMPLETED (HUD 00:01) → automatic Cease Fire.
+- R07a–j Minor Loss 520:1,000, four stars unchanged, same owners. Will 579:581, Gold 6,000, Supply 1,900. One End Turn, no May reorder.
+- R08–R09a Lille spy event → June → Spies Everywhere (−5 Will), 574:581, Gold 7,500, Supply 1,900.
+- R09i–n June named load → untouched 30:00, `DF B R32 N1 Age18`, `FAR_20X25_MAP_02_000_ALLIED_1918`. Both TEST rows showed `T0 Y? M0`; local A/B 1253/1195 then 1125/788.
+- R10a–d Quit without saving, Exit to Desktop confirmed 10:17:43. Client exited 10:17:47; runner closed, removed `V2_TEST`, confirmed restoration (settings retained), returned 0 at 10:18:50.
+- Next: independent E10 review; no matched ×11 comparison here.
