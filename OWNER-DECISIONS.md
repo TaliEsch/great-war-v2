@@ -187,6 +187,6 @@ The owner made `TaliEsch/great-war-v2` public so GitHub can enforce **master gat
 
 ## 17 Dec · project read access
 
-The owner approved broad read access for the lead and all Great War worker sessions, including future worktrees. No per-evaluator grants needed. Credential files, private keys, service configuration and environment secrets stay excluded. This does not widen task scope or permit manual profile, save, install or Workshop access. Evaluators only read assigned evidence; testers write only their own run folder. Keep originals private.
+The owner approved broad read access for the lead and all Great War worker sessions, including future worktrees. The owner chose a host-wide rule, not project configurations in individual worktrees. No per-evaluator grants needed. Credential files, private keys, service configuration and environment secrets stay excluded. This does not widen task scope or permit manual profile, save, install or Workshop access. Evaluators only read assigned evidence; testers write only their own run folder. Keep originals private.
 
 **17 Dec · timed return clearance (Claude).** The zero-input P15 viewer failure was an infrastructure stop, not one of the two packages. One fresh run with the same sealed ×40 is authorized after viewer checks; one sealed ×11 control only if the route is demonstrated. No new build, clock reset or general retry permission.
