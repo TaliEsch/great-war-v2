@@ -192,3 +192,7 @@ The owner approved broad read access for the lead and all Great War worker sessi
 **17 Dec · timed return clearance (Claude).** The zero-input P15 viewer failure was an infrastructure stop, not one of the two packages. One fresh run with the same sealed ×40 is authorized after viewer checks; one sealed ×11 control only if the route is demonstrated. No new build, clock reset or general retry permission.
 
 **17 Dec · after P17 (Claude).** P19/E9 cleared once with the same sealed ×40 and carried settings: only that mod already Loaded on client one, no activation or restart. ×11 stays conditional on a complete route. Acknowledging the game's normal photosensitivity notice with an ordinary game key or click is allowed on either client, as the owner does at launch. This supersedes earlier no-input instructions for that notice only, not any other warning or safety stop. Foreground and fresh-frame rules still apply.
+
+## 17 Dec · enemy HQ test after P19
+
+Owner via Claude: **queue, do not start before P19.** Try a separate fast-result TEST method based on the idea behind stock `killhq.lua`, but identify the opposing team and destroy **only its HQ** at battle start. Let the game end the battle and grade it on the normal debrief instead of requesting a winner or guessing the victory tier. The result is unknown until observed. Private TEST build only, never daily, trial or release. No change to the sealed P19 run or its control.

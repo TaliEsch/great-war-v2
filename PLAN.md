@@ -59,6 +59,7 @@ Revisit all three previous cuts below when AI thresholds can be matched, one at 
 1. [W40](workers/W40.md): offline prediction from native XML, route, date and count; compare independent forecasts against real loads. Never invent pooled map assignments.
 2. Retired [private TEST build](docs/tests/fast-return.md#private-finish-request) requests a winner with scale 1 or 2 on the first live phase only. The requested win produced a Minor Loss in P12. The [matched clocks](docs/tests/fast-return.md#matched-clocks) shorten May only, retaining normal scoring. Use normal End Turn; no supported human skip found. Keep real settlement and show the actual result. Enforce exclusion in packaging and checks. No test helper in daily, trial or release.
 3. [Runner fixture request and recorded route](docs/tests/fast-return.md): Only the lead-owned runner handles save transfer. P13 did not establish a unique import. Use fresh starts only for this comparison. Every stable route step still needs a fresh foreground checkpoint; no battle bot.
+4. **Queued after P19, not part of the clock comparison:** [enemy HQ test](OWNER-DECISIONS.md#17-dec--enemy-hq-test-after-p19). At battle start destroy only the verified opposing HQ, then observe whether the game ends normally and what grade the debrief awards. No result call or assumed tier. Separate private TEST build only; never daily, trial or release.
 
 ## Test evidence boundary
 
