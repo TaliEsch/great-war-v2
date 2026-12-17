@@ -152,6 +152,7 @@ def _copies(field, base, error):
     rim = base.max()
     outside = np.ones_like(base, dtype=bool)
     scores = {}
+    patches = {}
     for node in graph["nodes"]:
         require(node["id"] not in scores, "duplicate copy")
         x, row = field.pixel(node["x"], node["y"])
@@ -171,8 +172,15 @@ def _copies(field, base, error):
         require(np.array_equal(patch, reference), "unequal copies")
         require((patch[[0, -1]] == rim).all() and (patch[:, [0, -1]] == rim).all(), "unbounded copy")
         scores[node["id"]] = dict(
-            centre=[x, y], misses=int(np.count_nonzero(residual)), different=int(np.count_nonzero(residual != first))
+            xflip=int(np.count_nonzero(residual != residual[:, ::-1])),
+            yflip=int(np.count_nonzero(residual != residual[::-1])),
+            mass=int(residual.sum()),
+            mirror=[k for k, v in patches.items() if np.array_equal(v, residual[:, ::-1])],
+            centre=[x, y],
+            misses=int(np.count_nonzero(residual)),
+            different=int(np.count_nonzero(residual != first)),
         )
+        patches[node["id"]] = residual
     require((base[outside] == rim).all() and rim > base.min(), "expected a flat surround")
     return dict(scores=scores, outside=int(np.count_nonzero(error[outside])))
 

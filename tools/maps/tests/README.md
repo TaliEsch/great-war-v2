@@ -16,7 +16,7 @@
 - [Relief](test_relief.py) enforces a fresh authenticated overlay and distinguishes link-only saves from flag and raster changes.
 - [Transfer](test_transfer.py) checks shifted masks and triangles without coverage sampling. `TWWF_SLICE_MAPS` enables the native pair. [TED](test_ted.py) checks independent height writes.
 - `test_render.py` checks both graphs, rounding, guide and tint, invalid rasters, unsafe names, links, overwrites and source attestation drift. [Replay](../../../workers/W83-report.md) compares separate public source archives in private scratch. Its separate `exact` mode compares all field survey and card bytes without exceptions. Field tests cover both class policies, drift, linked scratch and dirty maps.
-- [Contours](test_contours.py) checks synchronous rounding, selective versus uniform smoothing, column limits, aligned troughs and held-out byte classes; the same private inputs as Elevation enable the native pair.
+- [Contours](test_contours.py) checks synchronous rounding, selective versus uniform smoothing, column limits, aligned troughs and held-out byte classes; the same private inputs as Elevation enable the native pair. `TWWF_TROUGH_TED` enables the [copy control](../../../workers/W72-report.md#dry-copies).
 - Field-specific suites stay with the corresponding studio, historical and field tools.
 
 ## Invariants

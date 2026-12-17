@@ -13,7 +13,7 @@
 - `unflag FILE MESH X Y LAYER TRIANGLE` sets a navigation flag 1→0. `mesh-diff BEFORE AFTER` separates links; checks zero signs.
 - `occupancy CPD GPD [--before CPD GPD] [--reference CPD GPD]` counts centres on/in triangles per lane pair. `border VALE|RIDGE CPD GPD` checks ring and lanes. `transfer SLICES` checks [exact VALE→RIDGE translation](../../../workers/W72-report.md#dry-transfer) and synthetic heights, not pathfinding.
 - `bump FILE PLANE X Y` adds one height unit. `Terrain.with_heights(donor)` replaces all four 820 grids only. `tint FILE X Y R G B` changes RGB only. Edits accept `--output DEST`.
-- `texture FILE X Y INDEX` sets a zero-based material. `terrain` checks surface grids. `contours TED SHA [--holdout TED SHA | --copies FIELD]` scores [dry 38 and 821](../../../workers/W72-report.md#dry-contours), testing column pass limits through 600 and optionally comparing aligned [copies](../../../workers/W72-report.md#dry-copies) with identical imported relief. No writes.
+- `texture FILE X Y INDEX` sets a zero-based material. `terrain` checks surface grids. `contours TED SHA [--holdout TED SHA | --copies FIELD]` scores [dry 38 and 821](../../../workers/W72-report.md#dry-contours), testing column pass limits through 600 and optionally comparing aligned and mirrored [copies](../../../workers/W72-report.md#dry-copies) with identical imported relief. No writes.
 - `diff BEFORE AFTER` compares bytes without realignment; `cpd-diff` compares lanes, `terrain-diff` compares same-layout leaves.
 - `zones SOB CPD` checks magnets; `registration SOB CPD TED` compares heights, cyclic ±1 offsets (dy,dx), bands and regions.
 - `waist SOB CPD SOUTH NORTH [--cut CTRL.sob]` surveys Basic midpoints; `--cut` removes full-width claims, not CPD.

@@ -8,7 +8,7 @@ from pathlib import Path
 import numpy as np
 
 from tools.maps.mapformat import identity
-from tools.maps.mapformat.contours import _copies, _extend, envelope
+from tools.maps.mapformat.contours import _copies, _extend, _peaks, envelope
 from tools.maps.mapformat.design import Design, design
 from tools.maps.mapformat.ted import STEP
 from tools.twwf.tests import registered
@@ -73,6 +73,38 @@ class Contours(unittest.TestCase):
         result = _extend(base.copy(), target, base != target)["extension"]
         self.assertEqual(result["columns"], dict(incompatible=2, tightest=[0, 601, 600]))
 
+    def test_peak_insets(self):
+        # On an odd width the middle column belongs only to the west half.
+        error = np.array([[0, 0, -7, 0, 2], [0, 0, 0, -5, 0]], dtype=np.int32)
+        west = dict(edge="west", row=0, inset=2, error=-7)
+        self.assertEqual(_peaks(error), [west, dict(edge="east", row=1, inset=1, error=-5)])
+        error[1, 3] = 0
+        self.assertEqual(_peaks(error), [west, dict(edge="east", row=0, inset=0, error=2)])
+        error[0, 4] = 0
+        self.assertEqual(_peaks(error), [west])
+
+    @unittest.skipUnless("TWWF_TROUGH_TED" in os.environ, "private trough not provisioned")
+    def test_native_copies(self):
+        (report,) = cli(
+            "contours",
+            Path(os.environ["TWWF_TROUGH_TED"]),
+            "6d73f0002fd4b13fbbba27eab373621b0ee5e524984b86c9e24c1e723ebcdd04",
+            "--copies",
+            "elevation",
+        )
+        self.assertEqual(report["train"]["bytes"], 40033)
+        heights = report["train"]["heights"]
+        self.assertEqual(heights["outside"], 0)
+        self.assertEqual(heights["scores"]["east"]["mirror"], ["west"])
+        for name in ("west", "east"):
+            score = heights["scores"][name]
+            self.assertEqual((score["xflip"], score["yflip"], score["mass"]), (442, 0, -1214))
+        self.assertEqual(heights["error"], [-2, 0])
+        self.assertEqual(heights["extension"]["columns"], dict(incompatible=34, tightest=[22, 305, 303]))
+        for name, count in {"centre": 0, "turned": 0, "west": 1125, "east": 1125}.items():
+            score = heights["scores"][name]
+            self.assertEqual((score["misses"], score["different"]), (count, count))
+
     def test_copies(self):
         field = design("elevation")
         pixels = field.encode(field.relief())
@@ -90,12 +122,16 @@ class Contours(unittest.TestCase):
         self.assertEqual(
             result["scores"],
             {
-                "centre": dict(centre=[341, 518], misses=1, different=0),
-                "west": dict(centre=[31, 518], misses=1, different=1),
-                "east": dict(centre=[651, 518], misses=0, different=1),
-                "turned": dict(centre=[341, 218], misses=1, different=0),
+                "centre": dict(centre=[341, 518], misses=1, different=0, xflip=2, yflip=2, mass=-3, mirror=[]),
+                "west": dict(centre=[31, 518], misses=1, different=1, xflip=2, yflip=2, mass=-1, mirror=[]),
+                "east": dict(centre=[651, 518], misses=0, different=1, xflip=0, yflip=0, mass=0, mirror=[]),
+                "turned": dict(centre=[341, 218], misses=1, different=0, xflip=2, yflip=2, mass=-3, mirror=[]),
             },
         )
+        error[519, 649] = -1
+        self.assertEqual(_copies(field, base, error)["scores"]["east"]["mirror"], ["west"])
+        error[519, 649] = 1
+        self.assertEqual(_copies(field, base, error)["scores"]["east"]["mirror"], [])
         with self.assertRaisesRegex(ValueError, "wrong imported heights"):
             _copies(field, base[::-1], error)
         for radius, why in [([32, 60], "outside raster"), ([12, 18], "unbounded copy")]:
