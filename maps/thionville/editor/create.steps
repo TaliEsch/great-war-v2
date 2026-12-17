@@ -1,49 +1,49 @@
+tall
 wait 23
 expect ready Build: 0.204.822194
 click 22 60
-wait 10
+wait 6
 expect new Map Context Information
-click 912 398
-wait 4
+click 912 673
+wait 3
 snap biomes
 key Home Down Return
-wait 4
+wait 3
 expect biome Map Context Information
-click 805 535
+click 805 810
 key Home shift+End
 type 22
-click 805 565
+click 805 840
 key Home shift+End
 type 27
-click 805 657
+click 805 932
 key Home shift+End
 type 1220
 snap set
-click 819 695
+click 819 970
 wait 4
 expect warning Warning
 key Return
 wait 30
 click 697 62
 wait 10
-click 517 989
+click 517 1539
 wait 16
-wait 3
 snap controls
-click 103 960
+click 103 1510
 key Home shift+End
 type -570
-click 232 960
+click 232 1510
 key Home shift+End
 type 540
-click 307 960
+click 307 1510
 wait 4
 snap range
-click 230 989
-wait 4
+click 230 1539
+wait 3
 expect scale Information
 key Return
-wait 4
+wait 3
 expect open Open
 type Z:\inputs\V2_QC_PORTAL.png
 key Return
@@ -51,8 +51,8 @@ wait 21
 snap loaded
 click 22 37
 wait 1
-click 83 127
-wait 4
+dialog 83 127 Save As
+wait 3
 expect saving Save As
 type V2_QC_PORTAL
 key Return
@@ -61,15 +61,15 @@ expect saved V2_QC_PORTAL.ted - <no server object file>
 click 22 37
 wait 1
 click 111 245
-wait 4
+wait 3
 snap clear
 key Return
 wait 3
 snap empty
 click 22 37
 wait 1
-click 111 222
-wait 4
+dialog 111 222 Save As
+wait 3
 expect sob Save As
 type V2_QC_PORTAL_BASE
 key Return
