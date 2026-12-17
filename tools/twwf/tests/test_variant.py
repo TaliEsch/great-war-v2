@@ -14,6 +14,8 @@ from tools.twwf.tests import registered
 from tools.twwf.variant import Visit, forecast
 
 VERDUN = 19
+MAX_INT32 = 2_147_483_647
+CAMPAIGN_REGION = "Base_SimpleRTS_Campaign_Region_Instance"
 
 
 MAY = Visit(19, 32, "allied", date(1916, 5, 1), 0)
@@ -41,12 +43,11 @@ def fixture():
         fields(ET.SubElement(table, "Entry"), BattleAge=cap, Year=year, Month=0, Day=0)
     pool = ET.SubElement(rules, "RegionFrontInstanceList")
     instances = ET.Element("Instances")
-    parent = "Base_SimpleRTS_Campaign_Region_Instance"
     for suffix, route in [("ALLIED", "East"), ("GERMAN", "West")]:
         family = "Hill_" + suffix
         ET.SubElement(instances, "Instance", Name=route, Variant="via_" + route.lower())
         ET.SubElement(instances, "Instance", Name="Via_" + route, Variant=family)
-        base = ET.Element("Instance", Name=family, Variant=parent.upper())
+        base = ET.Element("Instance", Name=family, Variant=CAMPAIGN_REGION.upper())
         fields(base, MapFileName="hill.ted")
         dates = ET.SubElement(base, "AlternatesByDate")
         for year, stage in [(1917, "late"), (1915, "mid")]:
@@ -60,8 +61,10 @@ def fixture():
                 IsDateVariation="TRUE",
             )
         instances.append(base)
-        fields(ET.SubElement(instances, "Instance", Name="Vale_" + suffix, Variant=parent), MapFileName="vale.ted")
-    ET.SubElement(instances, "Instance", Name=parent)
+        fields(
+            ET.SubElement(instances, "Instance", Name="Vale_" + suffix, Variant=CAMPAIGN_REGION), MapFileName="vale.ted"
+        )
+    ET.SubElement(instances, "Instance", Name=CAMPAIGN_REGION)
     for name in ("Vale_ALLIED", "Vale_GERMAN", "Hill_ALLIED", "Hill_GERMAN"):
         fields(pool, Entry=name)
 
@@ -173,7 +176,7 @@ class Selector(unittest.TestCase):
             origin=[0, 32, 1.0],
             owner=["", "blue"],
             target=[99, False],
-            family=["West", "mid_ALLIED", ""],
+            family=["West", "mid_ALLIED", "", 1],
             month=[date(1914, 11, 1), date(1916, 5, 2), None],
         ).items():
             for value in bad:
@@ -181,6 +184,137 @@ class Selector(unittest.TestCase):
                     forecast(self.xml, replace(JUNE, **{key: value}), 40)
         for bad in (-1, False, 1.5, 999999):
             self.assertRaises(ValueError, forecast, self.xml, JUNE, bad)
+
+    def reject_xml(self, reason):
+        self.write()
+        with self.assertRaisesRegex(ValueError, reason):
+            forecast(self.xml, MAY, 40)
+
+    def test_zero_prior_multiplier_limits(self):
+        # With no earlier battle, even a huge factor cannot exhaust the age buckets.
+        native = self.constants.find(".//BattleAgeBattleCountMultiplier")
+        native.text = str(MAX_INT32)
+        self.write()
+        rows = forecast(self.xml, MAY, MAX_INT32).rows
+        self.assertEqual([(r.multiplier, r.battle_age) for r in rows], [(0, 17), (MAX_INT32, 17), (MAX_INT32, 17)])
+        with self.assertRaisesRegex(ValueError, "expected number"):
+            forecast(self.xml, MAY, MAX_INT32 + 1)
+        with self.assertRaisesRegex(ValueError, "no bucket for battle age"):
+            forecast(self.xml, JUNE)
+        native.text = str(MAX_INT32 + 1)
+        self.reject_xml("expected number")
+
+    def test_prior_limit_at_last_bucket(self):
+        self.constants.find(".//BattleAgeBattleCountMultiplier").text = "1"
+        self.constants.find(".//BattleAge[.='999999']").text = str(MAX_INT32)
+        self.write()
+        visit = replace(JUNE, prior=MAX_INT32, age=0)
+        native = forecast(self.xml, visit).rows[-1]
+        self.assertEqual((native.battle_age, native.instances), (MAX_INT32, ("late_ALLIED",)))
+        with self.assertRaisesRegex(ValueError, "expected number"):
+            forecast(self.xml, replace(visit, prior=MAX_INT32 + 1))
+
+    def test_unsigned_ascii_xml(self):
+        # int() accepts all three spellings, but the XML contract does not.
+        for value in ("+11", "1_1", "\u0661\u0661"):
+            with self.subTest(value=value):
+                self.constants.find(".//BattleAgeBattleCountMultiplier").text = value
+                self.reject_xml("bad BattleAgeBattleCountMultiplier")
+
+    def test_alias_label_limit(self):
+        name = "x" * 200
+        alias = ET.SubElement(self.instances, "Instance", Name=name, Variant="Hill_ALLIED")
+        self.write()
+        self.assertEqual(forecast(self.xml, replace(MAY, family=name)), forecast(self.xml, MAY))
+        for bad in (name + "x", "   "):
+            with self.subTest(name=bad):
+                alias.set("Name", bad)
+                self.reject_xml("missing/invalid label")
+
+    def test_age_table_structure(self):
+        table = self.constants.find(".//BattleAgeToDateVariationStructList")
+        for node, attr, reason in [
+            (table, "text", "malformed or empty"),
+            (table[-1], "tail", "malformed or empty"),
+            (table[-1], "tag", "malformed or empty"),
+            (table[-1], "text", "bad BattleAgeToDateVariationStructList entry"),
+            (table[-1][-1], "tail", "bad BattleAgeToDateVariationStructList entry"),
+        ]:
+            with self.subTest(node=node.tag, attr=attr):
+                old = getattr(node, attr)
+                setattr(node, attr, "Unexpected")
+                self.reject_xml(reason)
+                setattr(node, attr, old)
+        fields(table[-1], Extra=1)
+        self.reject_xml("bad BattleAgeToDateVariationStructList entry")
+        table.clear()
+        self.reject_xml("malformed or empty")
+
+    def test_instance_declarations(self):
+        self.instances.tag = "Other"
+        self.reject_xml("bad Instances")
+        self.instances.tag = "Instances"
+        unused = ET.SubElement(self.instances, "Other", Name="Unused")
+        self.reject_xml("bad Instances")
+        unused.tag = "Instance"
+        unused.set("Variant", "Missing")
+        self.reject_xml("unknown Variant")
+
+    def test_direct_bases_without_aliases(self):
+        expected = [replace(forecast(self.xml, visit, 40), route="Hill_ALLIED") for visit in (MAY, JUNE)]
+        routes = {"east": "Hill_ALLIED", "west": "Hill_GERMAN"}
+        for node in list(self.instances):
+            if node.get("Name") in ("East", "West", "Via_East", "Via_West"):
+                self.instances.remove(node)
+        for faction in (1, 2):
+            for ref in self.regions.iter(f"InstanceForOwnerAsFaction{faction}"):
+                ref.text = routes[ref.text.lower()]
+        self.write()
+        self.assertEqual([forecast(self.xml, visit, 40) for visit in (MAY, JUNE)], expected)
+
+    def test_inherited_dates(self):
+        region = self.instances.find(f"Instance[@Name='{CAMPAIGN_REGION}']")
+        region.set("Variant", "Root")
+        parent = ET.SubElement(self.instances, "Instance", Name="Root")
+        self.write()
+        result = forecast(self.xml, JUNE, 40)
+        self.assertEqual([r.instances[0] for r in result.rows], ["mid_ALLIED", "mid_ALLIED", "late_ALLIED"])
+        for tag in ("AlternatesByDate", "IsDateVariation"):
+            with self.subTest(tag=tag):
+                inherited = ET.SubElement(parent, tag)
+                self.reject_xml("unsupported inherited date settings")
+                parent.remove(inherited)
+
+    def test_alias_must_be_plain(self):
+        alias = self.instances.find("Instance[@Name='East']")
+        alias.text = "override"
+        self.reject_xml("expected campaign base or plain alias")
+        alias.text = None
+        target = alias.attrib.pop("Variant")
+        self.reject_xml("expected campaign base or plain alias")
+        alias.set("Variant", target)
+        fields(alias, MapFileName="hill.ted")
+        self.reject_xml("expected campaign base or plain alias")
+
+    def test_pool_pair_names_even_with_matching_terrain(self):
+        pool = self.constants.find(".//RegionFrontInstanceList")
+        for index, name in [(0, "Vale"), (1, "Other_GERMAN")]:
+            with self.subTest(name=name):
+                original = pool[index].text
+                base = self.instances.find(f"Instance[@Name='{original}']")
+                base.set("Name", name)
+                pool[index].text = name
+                self.reject_xml("not a swapped campaign pair")
+                base.set("Name", original)
+                pool[index].text = original
+
+    def test_strategic_object_type_and_classification(self):
+        obj = self.regions[-1]
+        obj.tag = "Other"
+        self.reject_xml("bad strategic region")
+        obj.tag = "ObjectTypeClass"
+        obj.set("Classification", "TacticalRegion")
+        self.reject_xml("bad strategic region")
 
     def test_bad_data(self):
         for tree, path, attr, value in [

@@ -26,7 +26,7 @@
 - A recorded refusal is not a launch. Count samples at both admission checks and exercise the independent running watchdog.
 - Exercise 91,999 and 92,000 millidegrees explicitly, not values derived from the implementation.
 - Check lost and malformed inputs before child creation as well as during a run. No unconditional test skips.
-- Compare age-only, native and probe at both visits. Reject broken aliases, dates and edges; never assign an unknown pool member.
+- Compare age-only, native and probe at both visits with direct bases and aliases. Reject mixed XML, malformed rows, inherited dates, broken aliases, pairs, edges and non-strategic objects; never assign an unknown pool member. Check unsigned ASCII, signed 32-bit bounds and 200-character labels independently of bucket exhaustion.
 - `FrontTest` checks the battle-age scalar, registrations, all missing/colliding inputs, Lua bindings, text width and both pinned fields.
   `tools/lua/front.lua` supplies independent count, raw ID and entry cases, including contradictory reports.
 - Receipt tests reject mismatched dialog mode, captions and manager label. Reject extra members, nested overrides, missing scripts and duplicate campaign settings.
