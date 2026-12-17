@@ -81,10 +81,10 @@ local function fixture(fault)
     local bind = confirm(load(survey, e))
     if fault ~= 'unbound' then
         bind(function()
-        if fault == 'bounds' then
-            error('unavailable')
-        end
-        return state.bounds
+            if fault == 'bounds' then
+                error('unavailable')
+            end
+            return state.bounds
         end)
     end
     if fault == 'no phase' or fault == 'no setup' then
