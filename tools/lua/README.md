@@ -27,3 +27,12 @@
 - `tools/check` runs the [synthetic controls](work.lua) via [harness.lua](harness.lua). Under a heavy
   claim run `lua5.1 tools/lua/work.lua` alone. Optional argument `work/game/ModTools/src/lua/` uses the stock
   restricted environment with the same fake getters. Neither replay launches the game.
+
+## Thionville AI ground (private campaign TEST only)
+- After `V2_Front` and before the survey, call `require('MapScripts.V2_TESTGround')('VALE')`
+  (A, 1916) or `('RIDGE')` (B, 1918). [Ground](V2_TESTGround.lua) replaces `FillTrenchDataByInstance()` only (no returns).
+- At entry both players are known. Keep the raw leaf and bind [AI offers](../../maps/thionville/layout.py)
+  `_000` only. Stock selects by absolute HQ Y: German >0 north, Allied <0 south. No fort call, player template
+  or age seed. This neither requests nor certifies native restoration. No automatic packaging.
+- Under heavy run `lua5.1 tools/lua/ground.lua [work/game/ModTools/src/lua/ [LAYOUT_ROOT/]]`.
+  Optional private replay uses fake engine calls; the second argument loads generated `TrenchTemplates/`.

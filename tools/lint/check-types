@@ -28,6 +28,7 @@ while IFS= read -r -d '' file; do
         tools/lua/V2_TESTFinish.lua) vm=finish ;;
         tools/lua/V2_TESTWallet.lua) vm=wallet ;;
         tools/lua/V2_TESTWork.lua) vm=work ;;
+        tools/lua/V2_TESTGround.lua) vm=ground ;;
         tools/lua/V2_TESTState.lua) vm=state ;;
         tools/editor/check_start.lua) vm=observer ;;
         tools/editor/V2_*.lua|tools/lua/local_field.lua) vm=editor ;;
@@ -154,6 +155,7 @@ check finish map load front finish
 check state map state rows
 check wallet map wallet rows
 check work work
+check ground ground
 check editor map editor points
 check observer map load editor points observer
 check probe load probe

@@ -106,6 +106,15 @@ files['tools/lua/V2_TESTWork.lua'] = {
             'Get_Object_Owner_Player', 'Get_Player_Faction', 'Get_Trench_Occupation', 'Get_Trench_Max_Occupation'}}}
 }
 
+files['tools/lua/V2_TESTGround.lua'] = {
+    globals = {'FillTrenchDataByInstance'},
+    read_globals = {'Get_Instance_Name', MapData = {fields = {
+        InstanceName = {read_only = false}, UsePLayerTenchData = {read_only = false},
+        TrenchDataNorth = {read_only = false}, TrenchDataSouth = {read_only = false},
+        TrenchDataNorthPlayer = {read_only = false}, TrenchDataSouthPlayer = {read_only = false}
+    }}}
+}
+
 -- Game-loaded probes are NOT host harnesses, even when stored under tools/.
 files['tools/bellicourt/V2_Bellicourt_Probe.lua'] = {
     globals = {'Main'}, read_globals = {'PG_Import', 'print', PG = {fields = {'IsLoad'}}}
@@ -137,7 +146,7 @@ files['tools/lua/retired/V2_Relief.lua'] = {read_globals = {'Get_Timer_Remaining
 -- the observer's output, and the two LuaJIT fields the replay actually reads.
 for _, path in ipairs({
     'bellicourt/test_probe', 'bellicourt_start/delivery', 'bellicourt_start/fixture', 'lint/selene-std',
-    'lua/crises', 'lua/field_refs', 'lua/finish', 'lua/fort', 'lua/front', 'lua/front_memory',
+    'lua/crises', 'lua/field_refs', 'lua/finish', 'lua/fort', 'lua/front', 'lua/front_memory', 'lua/ground',
     'lua/harness', 'lua/layouts', 'lua/lobby', 'lua/orders', 'lua/preparation', 'lua/starts', 'lua/test_state',
     'lua/test_wallet', 'lua/work'
 }) do
