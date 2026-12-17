@@ -12,8 +12,8 @@ Lead build command (clean master with pinned private kits, under a heavy claim):
 
 ## Campaign · one order at Amiens
 
-- Start Allied Nations, Soldier, May 1916. Record empty Montdidier and prebuilt Villers-Bretonneux as untouched controls. At empty Amiens, hover **before buying**. Capture **V2 Depot I (2 turns)** and the actual price together. If the quote is missing or differs from the agreed test, stop before spending.
-- Place one order at Amiens. Reselect it in May, then inspect again in June and July. No second purchase or upgrade. Compare tier, pending status, pipeline capacity and local stock with both controls. Record Gold and national Supply separately, including other gains and losses.
+- Start Allied Nations, Soldier, May 1916. Record empty Montdidier and prebuilt Villers-Bretonneux as untouched controls. At empty Amiens, hover **before buying**. Capture the name and price together. Expect **V2 Depot I (2 turns)**. A legible stock Supply Depot I still permits timing the order, but record the missing custom name separately. Buy only a clearly identified level I at 400 or 600 Gold.
+- Place one order at Amiens. Record the debit and reselect Amiens via Montdidier in May. Even if delivery is immediate, inspect all three regions again in June and July. No second purchase or upgrade. Compare tier, pending status, pipeline capacity and local stock with both controls. Record Gold and national Supply separately, including other gains and losses.
 - Look for payment in May and the first capacity increase in July. The tooltip, a debit or a change of month alone proves no delay. Record an immediate increase too. This does not test tactical access to supply.
 
 ## Separate skirmish checks
