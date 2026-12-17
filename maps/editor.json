@@ -407,6 +407,10 @@
     "sample/marker": {
       "mode": "sample",
       "sha256": "629f5650fbc44ba6e0a801b9aae7daa0374af26cda0bd916e9bf30b2eb4a63c1"
+    },
+    "bourlon/palette": {
+      "mode": "author",
+      "sha256": "15998ac5cea3293c8b689b9638224aed0208b044c55db4ec1e5af9cca67ff1de"
     }
   }
 }
