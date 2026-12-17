@@ -38,3 +38,4 @@ For the actual pathing prefix, repeat using `--variant shared` and `--verify sha
   the same input set after closure. No host game, live profile, Steam or Workshop access.
 
 17 Dec · `quartet-view` four digests matched after closure, peak 86,625 m°C. Terrain and grid visible after opening CTRL, no warning in those captures.
+17 Dec · `shared-view` at `53c617b`: CTRL and SHARED navigation both edited, original SHARED objects. All seven pins survived closure, peak 91,875 m°C. Terrain, SHARED and grid visible without a warning in those captures. No measurement of game use.

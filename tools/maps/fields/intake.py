@@ -7,62 +7,13 @@ worker path or digest: the caller supplies reviewed, pinned handoff metadata.
 import hashlib
 import json
 import os
-import stat
 import tempfile
 from pathlib import Path
 
-from tools.maps.mapio import ROWS, directory, inspect, require, targets, territory_rows
+from tools.maps.mapformat.evidence import collect, fetch
+from tools.maps.mapio import ROOT, directory, inspect, require
 
 from .deploy import BOURLON, WAIST
-
-__all__ = [
-    "BOURLON",
-    "ROOT",
-    "ROWS",
-    "WAIST",
-    "collect",
-    "fetch",
-    "inspect",
-    "receive",
-    "require",
-    "targets",
-    "territory_rows",
-]
-
-ROOT = Path(__file__).resolve().parents[3]
-
-
-def fetch(root, path, size, digest):
-    path = Path(path)
-    require(path.is_relative_to(root) and ".." not in path.parts, "outside authorized drop")
-    require(type(size) is int and 0 < size <= 100 << 20, "size")
-    with directory(path.parent) as folder:
-        flags = os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK
-        with os.fdopen(os.open(path.name, flags, dir_fd=folder), "rb") as f:
-            s = os.fstat(f.fileno())
-            require(
-                stat.S_ISREG(s.st_mode) and s.st_uid == os.getuid() and s.st_nlink == 1 and s.st_size == size,
-                "not a private single file of expected size",
-            )
-            data = f.read(size + 1)
-    require(len(data) == size and hashlib.sha256(data).hexdigest() == digest, "content drift")
-    return data
-
-
-def collect(stem, root, manifest, size, digest):
-    with directory(root) as folder:
-        s = os.fstat(folder)
-        require(s.st_uid == os.getuid() and not s.st_mode & 0o077, "need private parent")
-    doc = json.loads(fetch(root, manifest, size, digest))
-    pending = targets(stem)
-    files = {}
-    for row in doc["files"]:
-        name = row["target"]
-        require(name in pending and Path(row["source"]).name == Path(name).name, "unexpected field file")
-        pending.remove(name)
-        files[name] = fetch(root, row["source"], row["bytes"], row["sha256"])
-    require(not pending, "missing field files")
-    return files
 
 
 def receive(stem, root, manifest, size, digest):

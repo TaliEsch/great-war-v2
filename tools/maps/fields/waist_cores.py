@@ -11,22 +11,17 @@ from tools.maps.screen import rim as border
 from tools.maps.woodland.terrain import D, H, W, pixel
 
 from .deploy import WAIST, positions
-from .survey import CLEAR, require, review
+from .relief import OBJECT_COUNT, SAMPLE_COUNT
+from .survey import CLEAR, SEALED, require, review
 
-SAMPLE_COUNT = 272
-ANCHOR_COUNT = 30
 OBJECT_GAP = 1250
 LAYOUT_GAP = 1000
 MAX_DISPARITY = 160
 
 
-# W7 axes. The first rectangle is deliberately wider. Preserve the continuous
-# light gap through the central pinch and approach both flags on clear ground.
-OUTER = {"north": (-3200, 3680, 1760, 5920), "south": (1440, -6280, 4520, -3640)}
-CONTEXT = {"north": 1, "south": 2}
-# Overview colours from the independent wood08 control; still require correct
-# Current Context readout on each side and NA in between after reopening.
-CHIPS = ((37, 235, 140), (168, 15, 237))
+TARGETS = SEALED["targets"]
+OUTER = {name: item["box"] for name, item in TARGETS.items()}
+CHIPS = [item["chip"] for item in TARGETS.values()]
 
 
 def inset(rect, d):
@@ -56,7 +51,7 @@ def screen():
             x_min, b, r, t = rect
             print(
                 key,
-                "Brush " + str(CONTEXT[key]) if brush else "Movement",
+                "Brush " + str(TARGETS[key]["context"]) if brush else "Movement",
                 "drag",
                 corners(rect, project),
                 "overview",
@@ -66,12 +61,12 @@ def screen():
                 "hover",
                 tuple(round(v) for v in project((x_min + r) / 2, (b + t) / 2)),
             )
-    print("clear at neck", tuple(map(round, project(840, 0))))
+    print("clear at neck", tuple(map(round, project(*SEALED["neck"]))))
 
 
 def design_check(moves, anchors, samples):
     require(moves.shape == (385, 312, 3) and len(samples) == SAMPLE_COUNT, "missing placement survey")
-    require(len(anchors) == ANCHOR_COUNT, "incomplete marker check")
+    require(len(anchors) == OBJECT_COUNT, "incomplete marker check")
     distances = []
     for name, rect in OUTER.items():
         mask = Image.new("1", (W, H))
@@ -87,7 +82,7 @@ def design_check(moves, anchors, samples):
 
         require(min(gap(*p["xyz"][:2]) for p in anchors) > OBJECT_GAP, "near object")
         require(min(gap(*p) for p in samples) > LAYOUT_GAP, "near layout")
-        distances.append(round(gap(*positions(WAIST)["X" if name == "north" else "B"])))
+        distances.append(round(gap(*positions(WAIST)[TARGETS[name]["claim"]])))
     require(abs(distances[0] - distances[1]) < MAX_DISPARITY, "inner claim disparity")
     return distances
 

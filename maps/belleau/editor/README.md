@@ -12,6 +12,8 @@
   `second`, `zone`, `claims`, `north`, `east`, `homes`, `far`.
   `belleau/init` uses the shared init steps with Belleau's handoff policy.
 
+- `python3 -B -m tools.maps.fields.survey sealed` checks both [reopens](reopens.json), including relief. `targets` gives ordered W9 boxes, Brush contexts, independently measured colour chips and nearest inner claims.
+
 ## Invariants
 - [Intake](../../../tools/maps/waist_finish/intake.py) checks the pinned W19 manifest, preview and
   seven map files. Keep the original field immutable and the prefix's map folder empty.
@@ -26,4 +28,5 @@
   under `work/runs/TAG`; height export writes `out.png` there, not into the map set.
 - The edit writes `runs/extend/copy` under `work`; sealing creates `work/sealed` separately.
   [Reopen comparisons](../../../tools/maps/waist_finish/reopen.py) measure changes, not unit passage.
+  The survey checks both class labels, the frame count and the south window. No staging or play claim.
   See [Waist evidence](../../../docs/tests/waist-finish.md) for the original experiment.

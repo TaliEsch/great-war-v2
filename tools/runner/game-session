@@ -22,8 +22,15 @@ case ${1:-} in
     [[ ${2:-} == DF-1916-05-19-32 && ${zip##*/} == V2-TEST-attacker-1-*.zip ]] || exit 2
     mode=$1; name=$2; shift 2;;
 esac
-minutes=${1:-15}
-[[ $# -le 1 && $minutes =~ ^([1-9]|[12][0-9]|30)$ ]] || exit 2
+minutes=${1-15}
+[[ $# -le 1 ]] || exit 2
+# One fixed longer window for an explicitly approved two-battle measurement.
+# No extension of a running deadline and no change to normal or fixture tests.
+if [[ $minutes == 45 ]]; then
+    [[ -z $mode && ${zip##*/} =~ ^V2-TEST-(dig|ground)-[0-9a-f]{12}\.zip$ ]] || exit 2
+else
+    [[ $minutes =~ ^([1-9]|[12][0-9]|30)$ ]] || exit 2
+fi
 read -r expected < "$D/.game-zip-sha256"
 [[ $expected =~ ^[0-9a-f]{64}$ ]] || exit 3
 client='[C]lient(Launcher)?G64\.exe|[I]nstanceServerG64\.exe'
@@ -114,6 +121,7 @@ if [[ $mode == --save-fixture ]]; then "$D/game-fixture" import "$name" "$zip" >
 admit
 echo "offline admission; verified archive $expected"
 start=$SECONDS; end=$((start + minutes*60)); last=0; started=0
+echo "session limit: $minutes min"
 launched=1
 /usr/games/steam -applaunch 2109370 >/dev/null 2>&1 &
 "$D/game-markers" "$$" &

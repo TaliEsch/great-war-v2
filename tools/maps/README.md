@@ -14,7 +14,7 @@
   `screen.strips(stands, inset=0)` names paired viewport actions; positive inset targets one interior Brush point per stand.
   Probe two sits below the overlap; author drags split button release into a bounded command.
 - `mapgate.py` checks offline fields. `editor.py` reads SOB, not the launcher. `studio/` holds editor CLI adapters.
-- `fields/`, `woodland/`, `bourlon2/` and `historical/` consume field inputs for rehearsal, validation or export.
+- `fields/`, `woodland/`, `bourlon2/` and `historical/` consume field inputs for rehearsal, validation or export. `python3 -B -m tools.maps.fields.survey {sealed,sparse}` checks [paired](../../maps/belleau/editor/README.md) or [single](../../maps/bourlon/editor/README.md) authenticated reopens in physical scratch.
 - `python3 -B -m tools.maps.mapformat.render FIELD ABS_DIR [STYLE ...]` draws [Cambrai](../../maps/cambrai/README.md) or [Quentin](../../maps/quentin/README.md) inputs. [Thionville](thionville/README.md) owns the two proposed windows.
 - [Format reader](mapformat/README.md) handles stock-preserving edits, not installation. [Sample reopen](../../maps/sample/README.md) stages pinned marker, quartet or SHARED changes for a read-only editor run.
 - Keep map data and registered recipes in [maps](../../maps/README.md); see [tests](tests/README.md).
@@ -27,7 +27,7 @@
 - Only `author` can edit a sparse duplicate. `layer` names an earlier save with two digest pins; reopen on a fresh copy read-only via both mount paths. Retry gates are not proof.
   Author and pinned reopen require the private run copy. Sparse `steps` reuse requires same field and digest, no alias chains.
 - Use only `tools/maps/studio/launch TAG FIELD/STEP` under heavy, one editor or game at a time. Never call the driver directly.
-- Do not write through worker work links. An offline edit or editor reopen is not a game test.
+- `fields.stage` requires clean tools, maps, mod and guide. Both receipts must resolve under the supplied physical work root. Do not write through worker work links. An offline edit or editor reopen is not a game test.
 
 ## Side effects
 - Before editor launch, `isolate.inkling` can stop an active `llama.service` in user and system managers. It does not restart it.

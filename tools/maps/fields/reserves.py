@@ -7,30 +7,14 @@ from io import BytesIO
 
 from PIL import Image, ImageDraw, ImageFont
 
+from tools.maps.mapformat.evidence import read
+from tools.maps.mapio import ROOT, inspect, require
 from tools.maps.selector import minimap
 
-from .deploy import BOURLON, WAIST
-from .intake import ROOT, collect, fetch, inspect, require
-from .survey import approaches, surveyed
+from .survey import SPARSE, approaches, surveyed
 from .tile import CARDS
 
 FIRST_HIGHLIGHT = 6
-
-
-NOTES = {
-    WAIST: (
-        "Watch M0\N{EN DASH}M2",
-        "Can all three leave the south edge?",
-        "Check both corners for a way around.",
-        "Can arrivals reach the narrow middle?",
-    ),
-    BOURLON: (
-        "Compare M4 with M1",
-        "Does either HQ obstruct arrivals?",
-        "Compare the two outer entries too.",
-        "Note any detour at the village turn.",
-    ),
-}
 
 
 def project(p):
@@ -66,7 +50,7 @@ def draw(stem, texture, anchors, receipt):
         require(d.textlength(text, font) < style.w, "text overflow: " + text)
         d.text((x, y), text, font=font, fill=style.c, anchor=style.anchor)
 
-    label(43, 68, CARDS[stem][0], 58, serif=True)
+    label(43, 68, CARDS[stem]["caption"][0], 58, serif=True)
     label(425, 75, "RESERVE CHECK   /   SPARSE", 26)
     label(945, 75, "PRIVATE   /   NOT GAME-VERIFIED", 26)
     d.rectangle((945, 130, 1597, 314), ink)
@@ -112,7 +96,7 @@ def draw(stem, texture, anchors, receipt):
                 "Check side access after a point flips.",
             ),
         ),
-        (906, NOTES[stem]),
+        (906, CARDS[stem]["reserves"]),
     ]:
         label(945, y, lines[0], 39, serif=True)
         for j, line in enumerate(lines[1:]):
@@ -125,8 +109,7 @@ def draw(stem, texture, anchors, receipt):
 
 
 def render(stem, base, receipt, views):
-    files = collect(stem, base, base / "receipt.json", *receipt)
-    raw = {k: fetch(base, base / (k + ".png"), *v) for k, v in views.items()}
+    files, raw = read(stem, base, receipt, views)
     surveyed(stem, files, raw)
     terrain = files[f"Data/Art/Maps/{stem}.ted"]
     picture = files[f"Data/Art/Textures/SRGB/{stem}.tga"]
@@ -141,7 +124,7 @@ def render(stem, base, receipt, views):
 
 
 if __name__ == "__main__":
-    from .bourlon_sparse import DIRECTORY, RECEIPT, VIEWS
+    record = SPARSE["selected"]
 
     os.umask(0o077)
-    render(BOURLON, ROOT / "work" / DIRECTORY, RECEIPT, VIEWS)
+    render(record.stem, ROOT / "work" / record.directory, record.receipt, record.views)

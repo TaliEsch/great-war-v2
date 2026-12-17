@@ -7,7 +7,7 @@ from unittest.mock import patch
 import numpy as np
 
 from tools.maps import mapio, screen
-from tools.maps.fields.bourlon_sparse import clearances as check
+from tools.maps.fields.survey import clearances as check
 from tools.maps.screen import BLUE, GREEN, rectangles, rim, stepped
 from tools.twwf.tests import registered
 
