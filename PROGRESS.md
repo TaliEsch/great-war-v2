@@ -50,7 +50,7 @@
 | Deep Front: sliding battlefield, trenches and ground | MUST | Two offset windows built; VALE returned after a hold, no shifted return | No | No |
 | Campaign battle variety: raids, holds, breakthroughs, sieges | MUST | [Offline hold](docs/tests/orders.md) on master; [Stage 8: parked](docs/egm/goldfish/orders/draft8_zoom_out.report.md), no campaign binding | No | No |
 | Home-front choices and delayed consequences | MUST | Partial: [1916 ballot → relief](docs/designs/crises.md), offline rule only; no delivery | No | No |
-| Multi-turn offensive preparation | MUST | Partial: [Verdun commitment](docs/designs/preparation.md) offline; one- and two-turn requests cut after P7 and P38 | No | Depot only, 0.10 |
+| Multi-turn offensive preparation | MUST | Partial: [Verdun commitment](docs/designs/preparation.md) offline; one- and two-turn requests cut after P7 and P38 | No | Site only, 0.11 |
 | Seasons and mud | SHOULD | No V2 change | No | No |
 | [Better AI and fair difficulty](docs/research/ai-opponent.md) | SHOULD · paused | Stock observations only; no matched arms or V2 change | No | No |
 | Rail logistics | SHOULD | No rail rules | No | No |
@@ -58,8 +58,8 @@
 | [Research labs and unlock economy](docs/designs/research.md) | XML-only labs and unlock payment cut | No implementation | No | No |
 | Frontline upkeep | [Cut: quote and settlement missing](docs/designs/upkeep.md); see [shared economy](docs/designs/campaign-v2.md#one-campaign-economy) | No | No | No |
 | Lessons and doctrine | COULD | No | No | No |
-| Belleau Waist | First play check | Skirmish; paint only, no forest effects | **Yes**, setup, movement and AI capture [A02–17](docs/tests/day2-results.md) | Yes, 0.10 |
-| Bellicourt | Second play check | Ordinary skirmish; M7 untested | **Yes**, [C05c–C10](docs/tests/day2-results.md#p1--1024-utc--field-pass-y-interrupted) movement and AI capture; Y transit unknown | Yes, 0.10 |
+| Belleau Waist | First play check | Skirmish; paint only, no forest effects | **Yes**, setup, movement and AI capture [A02–17](docs/tests/day2-results.md) | Yes, 0.11 |
+| Bellicourt | Second play check | Ordinary skirmish; M7 untested | **Yes**, [C05c–C10](docs/tests/day2-results.md#p1--1024-utc--field-pass-y-interrupted) movement and AI capture; Y transit unknown | Yes, 0.11 |
 | Bourlon | Third play check | Partial: sparse editor field, no working woods | No | No |
 | New maps in campaign | MUST | Private VALE loaded; no verified shift | No | No |
 | Foothold, line inspection and HUD | Skirmish controls | Two stock-map prototypes, Lua only | No | No |
@@ -70,8 +70,6 @@
 **Daily integrated build · verified-only owner checkpoint 22 Dec evening unless cancelled · no freeze or fixed final deadline.** Keep all eight and maps in scope as backlog, not simultaneous designs. A skirmish does not verify a campaign feature. Play-tests run in play-test workers via `../real-game-run` (AGENTS, owner 16 Dec). At risk: precise physical damage replay, permanent point control and the cross-battle state bridge. No full railway simulator or per-unit XP system forecast.
 
 ## Known debt
-
-- #239 lows: synthetic stock-node mutation and mismatched base-pair tests deferred under [gameplay first](OWNER-DECISIONS.md#17-dec--gameplay-before-tools). The private build checks real stock and both immutable kit digests, and readback checks the composed pair. Add those isolated negatives when this path next needs a gameplay change.
 
 - #202 low: shared edge selection still imports the two legacy layout/readback adapters. [W83](workers/W83.md) prepared a conversion. Held with #224 under the asset freeze; no qualifying defect.
 
