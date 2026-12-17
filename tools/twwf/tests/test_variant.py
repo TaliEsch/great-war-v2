@@ -242,9 +242,11 @@ class Selector(unittest.TestCase):
         ]:
             with self.subTest(node=node.tag, attr=attr):
                 old = getattr(node, attr)
-                setattr(node, attr, "Unexpected")
-                self.reject_xml(reason)
-                setattr(node, attr, old)
+                try:
+                    setattr(node, attr, "Unexpected")
+                    self.reject_xml(reason)
+                finally:
+                    setattr(node, attr, old)
         fields(table[-1], Extra=1)
         self.reject_xml("bad BattleAgeToDateVariationStructList entry")
         table.clear()
@@ -279,11 +281,14 @@ class Selector(unittest.TestCase):
         self.write()
         result = forecast(self.xml, JUNE, 40)
         self.assertEqual([r.instances[0] for r in result.rows], ["mid_ALLIED", "mid_ALLIED", "late_ALLIED"])
-        for tag in ("AlternatesByDate", "IsDateVariation"):
-            with self.subTest(tag=tag):
-                inherited = ET.SubElement(parent, tag)
-                self.reject_xml("unsupported inherited date settings")
-                parent.remove(inherited)
+        for ancestor in (region, parent):
+            for tag in ("AlternatesByDate", "IsDateVariation"):
+                with self.subTest(ancestor=ancestor.get("Name"), tag=tag):
+                    inherited = ET.SubElement(ancestor, tag)
+                    try:
+                        self.reject_xml("unsupported inherited date settings")
+                    finally:
+                        ancestor.remove(inherited)
 
     def test_alias_must_be_plain(self):
         alias = self.instances.find("Instance[@Name='East']")
@@ -302,11 +307,13 @@ class Selector(unittest.TestCase):
             with self.subTest(name=name):
                 original = pool[index].text
                 base = self.instances.find(f"Instance[@Name='{original}']")
-                base.set("Name", name)
-                pool[index].text = name
-                self.reject_xml("not a swapped campaign pair")
-                base.set("Name", original)
-                pool[index].text = original
+                try:
+                    base.set("Name", name)
+                    pool[index].text = name
+                    self.reject_xml("not a swapped campaign pair")
+                finally:
+                    base.set("Name", original)
+                    pool[index].text = original
 
     def test_strategic_object_type_and_classification(self):
         obj = self.regions[-1]
