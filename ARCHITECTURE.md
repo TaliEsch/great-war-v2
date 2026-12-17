@@ -164,3 +164,7 @@ Three parallel tools serve [one return question](docs/tests/fast-return.md), not
 ### Evidence boundary · 17 Dec
 
 `features.json` and `tools.twwf.ledger` cover only finished independently verified player-visible mechanics. [PROGRESS](PROGRESS.md) owns the next run/date and a separate linked milestone line, not counted by the ledger. For [P34/E24](PLAN.md), measure loaded bounds and the original work before any AI placement. Map selection, a native push or an instrument reading alone cannot demonstrate a playable captured trench.
+
+### Map consolidation · 17 Dec
+
+[Owner gate](OWNER-DECISIONS.md#17-dec--maps-as-data) is live. Only `mapformat`, `editor`, `survey`, `checks`, `shared`, `tests`, `fixtures` can be new shared code folders in `tools/maps/`. Existing folders may be edited until folded. [W83](workers/W83.md) is the sole consolidation worker. Inventory the nine legacy directories, factor common terrain, survey, staging and editor verification operations, extract `maps/<name>/` data. Reproduce outputs from the same inputs before deleting the replaced scripts. Count the whole tree, including shared tools and tests (at `f5d81dc`: 167 Python files, 23,371 lines). No opaque relocation of field logic into recipes.

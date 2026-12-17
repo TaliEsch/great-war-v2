@@ -254,3 +254,5 @@ Owner decision delegated to Claude. The main count is **finished, player-visible
 ## 17 Dec · maps as data
 
 Afternoon SANITY audit: new map work uses shared `tools/maps/mapformat/` readers, writers and operations plus per-map data and recipes under `maps/`, **not** new field-specific Python. As existing per-field scripts are touched, fold those operations into shared tools. Moving field code under another directory name is not consolidation.
+
+**Owner enforcement, 17 Dec via Claude.** PR precheck already rejects new per-map code directories in `tools/maps/`. Allowed shared folders: `mapformat`, `editor`, `survey`, `checks`, `shared`, `tests`, `fixtures`. Existing folders may be edited until folded. One worker [W83](workers/W83.md) inventories and consolidates `bourlon2`, `cambrai`, `quentin`, `thionville`, `waist_finish`, `woodland`, `historical`, `fields`, `studio` in parallel with play. Script byte comparisons for every map; remove replaced code only after identical results. The daily audit tracks falling total lines in `tools/maps/`, not renames.

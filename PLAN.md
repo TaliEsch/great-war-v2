@@ -39,7 +39,7 @@ Revisit all three previous cuts below when AI thresholds can be matched, one at 
 
 ## Evidence and maps · 17 Dec audit
 
-[Only finished player-visible mechanics](OWNER-DECISIONS.md#17-dec--verified-mechanics-and-milestones) independently verified in the game advance the two-day clock. [PROGRESS](PROGRESS.md) separates milestones, including variant selection and surrender, from growth. No credit for a timed map swap. [New fields are data](OWNER-DECISIONS.md#17-dec--maps-as-data): extend shared map-format operations and recipes, folding field scripts into shared tools as touched. Start with Ground packaging.
+[Only finished player-visible mechanics](OWNER-DECISIONS.md#17-dec--verified-mechanics-and-milestones) independently verified in the game advance the two-day clock. [PROGRESS](PROGRESS.md) separates milestones, including variant selection and surrender, from growth. No credit for a timed map swap. [New fields are data](OWNER-DECISIONS.md#17-dec--maps-as-data): extend shared map-format operations and recipes, folding field scripts into shared tools as touched. [W83](workers/W83.md) owns the nine-folder consolidation in parallel; the lead integrates Ground using shared operations.
 
 ## Delivery and quality
 
