@@ -9,7 +9,9 @@ from PIL import Image, ImageDraw
 
 from tools.maps.bourlon2.terrain import TITLE as BOURLON
 from tools.maps.bourlon2.terrain import layers, plan
-from tools.maps.fort_grid import BASE, PHASES, SRC, dimensions, endpoints
+from tools.maps.fort_grid import BASE, SRC, dimensions, endpoints
+from tools.maps.grid import lattice
+from tools.maps.mapformat.evidence import recipe
 from tools.maps.woodland.terrain import D, H, W, pixel
 
 EDGE_MARGIN = 360
@@ -22,7 +24,10 @@ PIECE_GAP = 1000
 LAYOUT_SIZE = 8
 
 
-WAIST = "V2_WAIST_00"
+SEALED = recipe("sealed")
+SPARSE = recipe("sparse")
+WAIST = SEALED["selected"].stem
+RUNS = {WAIST: SEALED["runs"], BOURLON: SPARSE["runs"]}
 FACING = {
     "S": {0: ("_03", 90.022003173828), -1: ("_04", 149.0110168457), 1: ("_02", 30.945068359375)},
     "N": {0: ("", 269.97802734375), -1: ("_05", 210.98901367188), 1: ("_01", 329.05499267578)},
@@ -52,7 +57,7 @@ def ground(stem):
     assert stem == WAIST
     boxes = {k: v["box"] for k, v in D["zones"].items()}
     # W9 ALLIED_CTRL, not W7's diagram. Require these again on each handoff.
-    commands = {"S": [-3820, -11580], "N": [4340, 11620]}
+    commands = {k: v.copy() for k, v in SEALED["commands"].items()}
     flags = D["layouts"]["waist"]
     exits = [v[-1] for v in D["exits"]]
     mask = Image.new("L", (W, H))
@@ -72,7 +77,7 @@ def pair(size, side, run):
     bend = x + 1440 * k, y + (-800 if side == "S" else 800)
     for turn, centre in ((0, (x, y)), (k, bend)):
         suffix, angle = FACING[side][turn]
-        assert (centre[0] % 960, centre[1] % 1600) in PHASES
+        assert lattice(*centre)
         a, b = endpoints(centre, angle, size, "grid")
         assert tip in (a, b)
         other = b if a == tip else a
@@ -98,7 +103,7 @@ def clear(ground_data, wing, p):
 
 def map_script(stem):
     """Use the same local stock handoff with two Allied and two German claims."""
-    assert stem in (WAIST, BOURLON)
+    assert stem in RUNS
     source = Path("tools/maps/studio/V2_BELLICOURT_00.lua").read_text()
     # Change only the claim count; preserve the surrounding bytes for the sealed kit.
     text, count = re.subn(r"('ALLIED'\s*,\s*)1(?=\s*\))", r"\g<1>2", source)
@@ -110,24 +115,6 @@ def map_script(stem):
 def positions(stem):
     _, commands, flags, _, _ = ground(stem)
     return {**commands, **flags}
-
-
-# (centre of the long front, bend to west -1 / east 1). The breaks
-# between two works are intentional: these are not sealed perimeter rings.
-RUNS = {
-    WAIST: {
-        "A": [(-8140, -2780, -1), (-4780, -6780, -1)],
-        "B": [(6740, -1980, 1), (7700, -6780, -1)],
-        "X": [(-7180, 2020, -1), (-5260, 6820, -1)],
-        "Y": [(7220, 2020, 1), (5300, 6820, 1)],
-    },
-    BOURLON: {
-        "A": [(-8140, -2780, -1), (-4300, -5980, -1)],
-        "B": [(7700, -1980, 1), (4340, -5980, 1)],
-        "X": [(-8140, 2020, -1), (-4300, 5220, 1)],
-        "Y": [(8180, 2020, 1), (4340, 5220, 1)],
-    },
-}
 
 
 def template(records):

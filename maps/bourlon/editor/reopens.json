@@ -42,5 +42,55 @@
     ],
     "checks": "Compare the middle northern reserve near the command with its southern counterpart. Check for blocked arrivals, diversions or overlapping starts, then test both side entries. Compare the western village turn with the eastern gap. Can either side move between them? Check side access again after a point changes hands. Flag any unavoidable western shortcut.",
     "scope": ""
+  },
+  "runs": {
+    "A": [
+      [
+        -8140,
+        -2780,
+        -1
+      ],
+      [
+        -4300,
+        -5980,
+        -1
+      ]
+    ],
+    "B": [
+      [
+        7700,
+        -1980,
+        1
+      ],
+      [
+        4340,
+        -5980,
+        1
+      ]
+    ],
+    "X": [
+      [
+        -8140,
+        2020,
+        -1
+      ],
+      [
+        -4300,
+        5220,
+        1
+      ]
+    ],
+    "Y": [
+      [
+        8180,
+        2020,
+        1
+      ],
+      [
+        4340,
+        5220,
+        1
+      ]
+    ]
   }
 }

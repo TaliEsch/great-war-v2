@@ -4,8 +4,7 @@ from math import dist
 
 from tools.twwf.package import manager_frame, manager_jpeg
 
-from .deploy import BOURLON, WAIST, D, plan, positions
-from .survey import SEALED, SPARSE
+from .deploy import BOURLON, SEALED, SPARSE, WAIST, D, plan, positions
 from .waist_cores import OUTER, inset
 
 RING_CLEARANCE = 44

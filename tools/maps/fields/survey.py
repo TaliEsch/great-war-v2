@@ -13,19 +13,16 @@ from PIL import Image
 
 from tools.maps import mapio, screen
 from tools.maps.bourlon2 import terrain
-from tools.maps.mapformat.evidence import classes, read, recipe, tall
+from tools.maps.grid import lattice
+from tools.maps.mapformat.evidence import classes, read, tall
 from tools.maps.mapio import ROOT, ROWS, inspect, require
 from tools.maps.screen import MOVE, PALETTE, SCALE, TERRITORY, check_grid, crop, legend, patch, scale
-from tools.maps.skirmish import parse_sob
+from tools.maps.skirmish import ANCHOR_COUNT, parse_sob
 
 from . import relief
-from .deploy import BOURLON, PHASES, WAIST, D, plan, positions, scripts
-
-SPARSE = recipe("sparse")
-SEALED = recipe("sealed")
+from .deploy import BOURLON, SEALED, SPARSE, WAIST, D, plan, positions, scripts
 
 MAGNET_COUNT = 10
-ANCHOR_COUNT = 16
 
 
 REGION = dict(zip(ROWS[BOURLON], PALETTE, strict=True))
@@ -95,7 +92,7 @@ def placements(stem, anchors, parents, views, *, samples=None):
         ground(role, xy)
         if role in ("S", "N"):
             x, y = xy
-            require((x % 960, y % 1600) in PHASES, "review command lattice " + role)
+            require(lattice(x, y), "review command lattice " + role)
             for dx in (-960, 960):
                 ground(role, (x + dx, y))
         else:
