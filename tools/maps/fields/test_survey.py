@@ -145,6 +145,7 @@ class SavedPlacement(unittest.TestCase):
             dict(runs={}),
             dict(runs=dict(data["runs"], A=[])),
             dict(runs=dict(data["runs"], A=[[0, 0, True], [0, 0, 1]])),
+            dict(runs=dict(data["runs"], A=[[0, 0, 0], [0, 0, 1]])),
             dict(window=[0, 1, 0, 2]),
             dict(counts={}),
             dict(neck=[0, False]),

@@ -68,4 +68,4 @@ Tracked `tools/maps/`: Python 23,948 → 24,052 (+104); all text 25,601 → 25,7
 
 Both fields now define their own wing order and bends. The W9 saved starts, UI peak and RGB sample pin stay independent of the candidate export. Repeat the survey commands above with `base=c999bab`, `git archive HEAD` for `new`, and `current` in **both** archives. All 52 files identical, including projected mesh sites in each survey (`exact` stdout SHA-256 `88e995065191c501e4e5ca78f0026a6c8ebb0beb49a5e7065d74bee56b015ea4`). No exceptions or live tests.
 
-Tracked `tools/maps/` Python 24,122 → 24,119; all text 25,775 → 25,772 (both −3). Three increments net +96 Python, +98 text including test coverage; still +748 Python overall vs f5d81dc. Next: moving-window relief, offers and native readback, not yet proved.
+Tracked `tools/maps/` Python 24,122 → 24,120; all text 25,775 → 25,773 (both −2). Three increments net +97 Python, +99 text including test coverage; still +749 Python overall vs f5d81dc. Next: moving-window relief, offers and native readback, not yet proved.

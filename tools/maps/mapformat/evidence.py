@@ -99,7 +99,7 @@ def recipe(policy):
         for run in pair:
             require(isinstance(run, list) and run, "empty run")
             _point(run[:-1])
-            require(integer(run[-1], -1, 1), "deployment bend")
+            require(integer(run[-1], -1, 1) in (-1, 1), "deployment bend")
     if paired:
         _paired(spec)
     for digest in spec["labels"].values():
