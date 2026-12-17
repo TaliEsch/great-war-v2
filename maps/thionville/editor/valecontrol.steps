@@ -1,0 +1,32 @@
+tall
+wait 25
+expect ready Build: 0.204.822194
+click 22 37
+wait 2
+dialog 83 83 Open
+wait 3
+expect open Open
+type V2_THIONVILLE.ted
+key Return
+wait 23
+expect terrain V2_THIONVILLE.ted - <no server object file>
+click 22 37
+wait 2
+dialog 111 156 Open
+wait 3
+expect object Open
+type V2_THIONVILLE_VALE_SRC_CTRL.sob
+key Return
+wait 17
+expect shared V2_THIONVILLE.ted - V2_THIONVILLE_VALE_SRC_CTRL.sob
+click 22 37
+wait 2
+dialog 111 222 Save As
+wait 3
+expect saving Save As
+key Home shift+End
+type V2_THIONVILLE_VALE_CTRL
+key Return
+wait 18
+expect complete V2_THIONVILLE.ted - V2_THIONVILLE_VALE_CTRL.sob
+end
