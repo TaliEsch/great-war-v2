@@ -1,0 +1,104 @@
+-- Private TEST only. Install after the field and ground adapters, before the finish hook.
+local phase, setup, tick = GamePhaseStarted_Handler, SetObjectiveText, CTrenchPauseTimer
+if type(phase) ~= 'function' or type(setup) ~= 'function' then
+    return true
+end
+
+local imported, read = pcall(require, 'MapScripts.V2_TESTWork')
+local function sample()
+    if imported and type(read) == 'function' then
+        local ok, text = pcall(read, 2420, -1180)
+        if ok and type(text) == 'string' and #text > 0 and #text <= 36 and text:match('^[ -~]+$') then
+            return text
+        end
+    end
+    return '?'
+end
+
+-- Before ground selection, MapData does not yet advertise campaign mode.
+-- Consume the first opportunity even on error: a retry could be looking at a rebuild.
+local earliest
+local fill = FillTrenchDataByInstance
+if type(fill) == 'function' then
+    function FillTrenchDataByInstance(...)
+        if not earliest then
+            earliest = '?'
+            local ok, campaign = pcall(Get_Is_Campaign)
+            if ok and campaign == true then
+                earliest = sample()
+            end
+        end
+        return fill(...)
+    end
+end
+
+local stage, ready, half, serial = nil, false, false, 0
+local function showEarly()
+    local row = Phase01_ObjectiveObjects.MainObjective.Obj
+    if row == 'designerTextListBoxrow3' then
+        Misc.ListBoxText_Set_Text('designerTextListBox', row, 'E ' .. earliest, false)
+    end
+end
+
+local function refresh()
+    if not ready or not stage or MapData.CurrentModeStringCheck ~= 'CAMPAIGN' then
+        return
+    end
+    local row = Phase01_ObjectiveObjects.Bonus_02.Obj
+    if row == 'designerTextListBoxrow2' then
+        local text = stage .. serial .. ' ' .. sample()
+        serial = (serial + 1) % 100
+        Misc.ListBoxText_Set_Text('designerTextListBox', row, text, false)
+    end
+end
+
+local function onPhase(data)
+    local name = type(data) == 'table' and data.PhaseName
+    if name == 'GAME_PHASE_TACTICAL_PRE_BATTLE' and not stage then
+        earliest = earliest or '?'
+        stage = 'D'
+    elseif name == 'GAME_PHASE_TACTICAL_BATTLE' and stage == 'D' then
+        -- Stock has reclaimed MainObjective for the live clock. Never borrow it again.
+        stage, half, serial = 'L', false, 0
+        refresh()
+    end
+end
+
+local function onSetup()
+    if stage and not ready and MapData.CurrentModeStringCheck == 'CAMPAIGN' then
+        ready = true
+        if stage == 'D' then
+            pcall(showEarly)
+        end
+        refresh()
+    end
+end
+
+local function onTick()
+    -- No new timer. Count completed stock calls, not wall time.
+    if ready then
+        half = not half
+        if not half then
+            refresh()
+        end
+    end
+end
+
+local function after(observe, data, ...)
+    pcall(observe, data)
+    return ...
+end
+
+function GamePhaseStarted_Handler(...)
+    local data = ...
+    return after(onPhase, data, phase(...))
+end
+function SetObjectiveText(...)
+    return after(onSetup, nil, setup(...))
+end
+if type(tick) == 'function' then
+    function CTrenchPauseTimer(...)
+        return after(onTick, nil, tick(...))
+    end
+end
+return true
