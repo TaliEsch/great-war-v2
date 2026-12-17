@@ -6,19 +6,24 @@ import xml.etree.ElementTree as ET
 import numpy as np
 
 from tools.maps import mapio
-from tools.maps.mapio import group, objects
-from tools.maps.studio.verify import MAPS, WORK, check_sob, overview, pixels, require
+from tools.maps.grid import (
+    CORE_COVERAGE,
+    CTRL,
+    HEIGHT_ERROR,
+    MAPS,
+    MEAN_ERROR,
+    SHARED,
+    WORK,
+    check_sob,
+    lattice,
+    pixels,
+)
+from tools.maps.mapio import group, objects, require
+from tools.maps.screen import travel as overview
 from tools.maps.woodland.terrain import D, decode, encode, pixel, surface, zone
 
 from .paint import TITLE
 
-MEAN_ERROR = 0.5
-HEIGHT_ERROR = 1.7
-CORE_COVERAGE = 0.99
-
-
-CTRL = "ALLIED_CTRL"
-SHARED = "SHARED"
 STARTS = [(-3820, -11580), (4340, 11620)]
 ROLES = {
     CTRL: {
@@ -53,10 +58,6 @@ def relief(export):
     return decode(src)
 
 
-def lattice(x, y):
-    return (x % 960, y % 1600) in [(20, 1220), (500, 420)]
-
-
 def write(layer, z):
     sample = WORK / "reference/SkirmishTestMap/Data/Art/Maps/ServerObjects"
     example = ET.parse(sample / f"PUB_20x25_MAP_01_00_{layer}.sob")
@@ -67,15 +68,7 @@ def write(layer, z):
     for name, item in objects(example):
         if name not in ROLES[layer]:
             continue
-        x, y = ROLES[layer][name]
-        positions = item.findall('.//MicroChunk[@Name="POSITION_DATAPACK_CHUNK"]/*')
-        require(len(positions) == (1 if name.startswith("MARKER_") else 2), name)
-        for i, pos in enumerate(positions):
-            a, b = x + 75 * i, y + 75 * i
-            c, r = pixel(a, b)
-            pos.text = f"{a:.6f} {b:.6f} {z[r, c] + 0.01:.6f}"
-        for offset in item.findall('.//MicroChunk[@Name="Z_OFFSET_DATAPACK_CHUNK"]/*'):
-            offset.text = "0.010000"
+        mapio.position(item, name, ROLES[layer][name], lambda x, y: z[pixel(x, y)[::-1]])
         group(tree, "140").append(item)
     require(list(dict(objects(tree))) == list(ROLES[layer]), "example mismatch")
     ET.indent(tree, space="\t")

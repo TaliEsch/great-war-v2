@@ -166,10 +166,16 @@ class Meshes(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "different GPD mesh sets"):
             cli("occupancy", cpd, gpd, "--before", cpd, other)
         shifted = bytearray(fixture())
-        struct.pack_into("<f", shifted, 16, 1.0)  # first origin component
-        other.write_bytes(ch.encode(bytes(shifted), ch.STORED))
-        with self.assertRaisesRegex(ValueError, "different GPD metadata"):
-            cli("occupancy", cpd, gpd, "--reference", cpd, other)
+        for value in (1.0, -0.0):
+            struct.pack_into("<f", shifted, 16, value)  # first origin component
+            other.write_bytes(ch.encode(bytes(shifted), ch.STORED))
+            self.assertTrue(cli("mesh-diff", gpd, other)[0]["meshes"]["9"]["metadata"])
+            with self.assertRaisesRegex(ValueError, "different GPD metadata"):
+                cli("occupancy", cpd, gpd, "--reference", cpd, other)
+        header = bytearray(fixture())
+        struct.pack_into("<f", header, 77 + 19 * 4, -0.0)  # second component of tile minimum
+        other.write_bytes(ch.encode(bytes(header), ch.STORED))
+        self.assertEqual(cli("mesh-diff", gpd, other)[0]["meshes"]["9"]["counts"], {"header": 1})
         swapped = bytearray(raster())
         struct.pack_into("<I", swapped, 20, 3)
         struct.pack_into("<I", swapped, 28, 2)

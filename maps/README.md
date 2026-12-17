@@ -10,6 +10,7 @@
   Version selects an allowed overlay, not a map revision. `author` writes only a new
   sparse duplicate. Optional `layer` pins an earlier run tag and its SHARED CPD/GPD
   byte counts and digests; use `sparse` for the matching read-only reopen.
+- [Thionville](thionville/README.md) records exact tags, portal transport, both layer saves and readback.
 - [Belleau](belleau/README.md) and [St Quentin](quentin/README.md) own separate designs.
   [Cambrai relief](cambrai/README.md) combines with the [Bourlon baseline](bourlon/README.md)
   to model [variants](bourlon2/README.md). A design is not a native field or a registration.
