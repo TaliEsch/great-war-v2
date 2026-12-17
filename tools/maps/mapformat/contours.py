@@ -7,8 +7,9 @@ import numpy as np
 from tools.twwf.validation import require
 
 from . import identity
+from .design import design
 from .elevation import pinned
-from .ted import BASE, PLANES, Terrain
+from .ted import BASE, PLANES, STEP, Terrain
 from .zones import footprint
 
 BYTE = 821
@@ -130,7 +131,40 @@ def _extend(prediction, target, missed):
     )
 
 
-def _heights(terrain):
+def _copies(field, base, error):
+    pixels = field.encode(field.relief())
+    z = field.LOW + pixels.astype(float) * (field.HIGH - field.LOW) / 255
+    require(np.array_equal(base, (z[::-1] / STEP).astype("<i2")), "wrong imported heights")
+    graph = field.graph(pixels)
+    require("radius" in graph and len(graph["nodes"]) > 1, "expected copy recipe")
+    rx, ry = graph["radius"]
+    rim = base.max()
+    outside = np.ones_like(base, dtype=bool)
+    scores = {}
+    for node in graph["nodes"]:
+        require(node["id"] not in scores, "duplicate copy")
+        x, row = field.pixel(node["x"], node["y"])
+        y = len(base) - 1 - row
+        turn = int(node.get("quarter", False))
+        a, b = (ry, rx) if turn else (rx, ry)
+        require(a <= x < base.shape[1] - a and b <= y < base.shape[0] - b, "copy outside raster")
+        region = np.s_[y - b : y + b + 1, x - a : x + a + 1]
+        patch = np.rot90(base[region], turn)
+        residual = np.rot90(error[region], turn)
+        require(patch.shape == (2 * ry + 1, 2 * rx + 1) and outside[region].all(), "invalid copy window")
+        outside[region] = False
+        if not scores:
+            reference, first = patch, residual
+        require(np.array_equal(patch, reference), "unequal copies")
+        require((patch[[0, -1]] == rim).all() and (patch[:, [0, -1]] == rim).all(), "unbounded copy")
+        scores[node["id"]] = dict(
+            centre=[x, y], misses=int(np.count_nonzero(residual)), different=int(np.count_nonzero(residual != first))
+        )
+    require((base[outside] == rim).all() and rim > base.min(), "expected a flat surround")
+    return dict(scores=scores, outside=int(np.count_nonzero(error[outside])))
+
+
+def _heights(terrain, copies):
     base = terrain.heights[BASE]
     target = terrain.heights[38].astype(np.int32)
     delta = target - base
@@ -146,10 +180,11 @@ def _heights(terrain):
         **_extend(prediction, target, missed),
         error=[int(error.min()), int(error.max())],
         missing=footprint(missed.T),
+        **(_copies(design(copies), base, error) if copies else {}),
     )
 
 
-def _study(pair, table=None):
+def _study(pair, table=None, copies=None):
     name, pin = pair
     data = pinned(Path(name).resolve(strict=True), pin)
     terrain = Terrain(data)
@@ -158,12 +193,12 @@ def _study(pair, table=None):
         all(np.array_equal(terrain.heights[BASE], terrain.heights[p]) for p in (37, 39)), "different direct heights"
     )
     masks, table = _bytes(terrain, table)
-    return dict(**identity(data), shape=terrain.shape, heights=_heights(terrain), masks=masks), table
+    return dict(**identity(data), shape=terrain.shape, heights=_heights(terrain, copies), masks=masks), table
 
 
-def contours(source, holdout=None):
+def contours(source, holdout=None, copies=None):
     """Fit relative-height classes once; score any held-out TED without refitting."""
-    train, table = _study(source)
+    train, table = _study(source, copies=copies)
     result = dict(train=train)
     if holdout:
         require(source[1] != holdout[1], "same holdout")

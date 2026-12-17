@@ -142,3 +142,15 @@ python3 -B -m unittest tools.maps.tests.test_contours
 
 - Same `contours` command: `heights.extension` continues from pass 300 until exact stability or pass 600. `best` = fewest wrong and earliest pass; `peak` = most original misses fixed together, first such pass, and original matches lost then. `never` counts original misses not hit even once; `still_low` separates lag from overshoot. All misses eventually hit, but neither improves globally. Thionville peaks at 857 recovered on 319, losing 36,209; W20 at 1,114 on 346, losing 26,459.
 - `selective` freezes cells exactly matching native after 300 and each further pass. Stops on equality, overshoot, stability or 600. Exact at 324 and 355 respectively with **no clipping**. This is a feasibility control using the answer, **not** a predictor. A single extra pass count cannot explain either field.
+
+## Dry copies
+One isolated import, lead only. Follow [VALE](../maps/elevation/README.md) through `prepare` in a fresh room. Separate heavy claim per command. Keep `loaded`, `saved`, `complete` readbacks; stop on any warning beyond the scripted size confirmation. No movement generation or game.
+```sh
+python3 -B -m tools.maps.mapformat.render elevation "$PWD/work/inputs"
+tools/maps/studio/launch trough-init quentin/init
+tools/maps/studio/launch trough-create thionville/create
+# TED = private V2_QC_PORTAL.ted from this create; SHA = lead-recorded SHA-256
+python3 -B -m tools.maps.mapformat contours "$TED" "$SHA" --copies elevation
+```
+- Require [generated](../maps/elevation/relief.json) heights on 36/37/39. Flat 155 surrounds four identical troughs down to 151. `train.heights.scores` counts nonzero pass-300 errors per window and signed differences from the centre error raster after aligning the quarter turn. `outside` counts misses elsewhere.
+- Before import: misses only near X=31/651 suggest a boundary effect. Matching nonzero patterns including the rotated copy favour a local, direction-independent rule. Zero everywhere is inconclusive. Neither outcome authorizes replacing native terrain.
