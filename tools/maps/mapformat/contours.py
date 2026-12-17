@@ -100,6 +100,11 @@ def _selective(prediction, target):
 def _extend(prediction, target, missed):
     # A rising cell may skip the target or reach it and then overshoot.
     selective = _selective(prediction, target)
+    # Any common pass for a column must lie between the last undershoot and first overshoot.
+    lo = np.full(target.shape[1], PASSES)
+    hi = np.full_like(lo, PASSES * 2)
+    lo[(prediction < target).any(axis=0)] = PASSES + 1
+    hi[(prediction > target).any(axis=0)] = PASSES - 1
     reached = np.zeros_like(missed)
     best, peak = (int(missed.sum()), PASSES), (0, PASSES, 0)
     for step in range(PASSES + 1, 2 * PASSES + 1):
@@ -108,6 +113,8 @@ def _extend(prediction, target, missed):
         fixed = np.array_equal(previous, prediction)
         hit = prediction == target
         reached |= hit
+        lo[(prediction < target).any(axis=0)] = step + 1
+        hi[(prediction > target).any(axis=0) & (hi >= step)] = step - 1
         wrong = int(hit.size - hit.sum())
         if step == PASSES + 1:
             following = wrong
@@ -117,10 +124,14 @@ def _extend(prediction, target, missed):
             peak = recovered, step, int(np.count_nonzero(~hit & ~missed))
         if fixed:
             break
+    # A fixed point before the horizon cannot later recover any misses.
+    lo[(prediction < target).any(axis=0)] = 2 * PASSES + 1
+    x = int(np.argmax(lo - hi))
     return dict(
         next_pass=following,
         extension=dict(
             through=step,
+            columns=dict(incompatible=int((lo > hi).sum()), tightest=[x, int(lo[x]), int(hi[x])]),
             fixed=fixed,
             best=best,
             peak=peak,
@@ -145,7 +156,9 @@ def _copies(field, base, error):
         require(node["id"] not in scores, "duplicate copy")
         x, row = field.pixel(node["x"], node["y"])
         y = len(base) - 1 - row
-        turn = int(node.get("quarter", False))
+        quarter = node.get("quarter", False)
+        require(type(quarter) is bool, "invalid quarter flag")
+        turn = int(quarter)
         a, b = (ry, rx) if turn else (rx, ry)
         require(a <= x < base.shape[1] - a and b <= y < base.shape[0] - b, "copy outside raster")
         region = np.s_[y - b : y + b + 1, x - a : x + a + 1]
@@ -164,6 +177,17 @@ def _copies(field, base, error):
     return dict(scores=scores, outside=int(np.count_nonzero(error[outside])))
 
 
+def _peaks(error):
+    # Report both lateral halves separately to distinguish two edges from a broad central error.
+    results = []
+    split = (error.shape[1] + 1) // 2
+    for edge, side in (("west", error[:, :split]), ("east", error[:, split:][:, ::-1])):
+        if side.any():
+            y, d = np.unravel_index(abs(side).argmax(), side.shape)
+            results.append(dict(edge=edge, row=int(y), inset=int(d), error=int(side[y, d])))
+    return results
+
+
 def _heights(terrain, copies):
     base = terrain.heights[BASE]
     target = terrain.heights[38].astype(np.int32)
@@ -180,6 +204,7 @@ def _heights(terrain, copies):
         **_extend(prediction, target, missed),
         error=[int(error.min()), int(error.max())],
         missing=footprint(missed.T),
+        peaks=_peaks(error),
         **(_copies(design(copies), base, error) if copies else {}),
     )
 
