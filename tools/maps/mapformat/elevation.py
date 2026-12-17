@@ -26,7 +26,8 @@ PINS = {
 }
 
 
-def _read(path, pin):
+def pinned(path, pin):
+    """Read a private file only for its specified identity."""
     mapio.private(path, False)
     data = path.read_bytes()
     require(identity(data)["sha256"] == pin, f"wrong elevation input: {path.name}")
@@ -35,10 +36,10 @@ def _read(path, pin):
 
 def _inputs(slices, checkpoint):
     w20 = mapio.checkpoint(checkpoint.resolve(strict=True))
-    bourlon = {p.name: _read(p, pin) for p, pin in w20.items() if p.suffix in {".ted", ".cpd", ".gpd"}}
+    bourlon = {p.name: pinned(p, pin) for p, pin in w20.items() if p.suffix in {".ted", ".cpd", ".gpd"}}
     root = slices.resolve(strict=True)
     thionville = {
-        name: _read(root / name, pin) for name, pin in kit.PINS.items() if name.endswith((".ted", ".cpd", ".gpd"))
+        name: pinned(root / name, pin) for name, pin in kit.PINS.items() if name.endswith((".ted", ".cpd", ".gpd"))
     }
     return {**bourlon, **thionville}
 
@@ -158,7 +159,7 @@ def candidate(slices, checkpoint):
     data = _inputs(slices, checkpoint)
     root = slices.resolve(strict=True)
     outputs = {
-        TRIAL + SOURCE + ext: _read(root / (STEM + "_VALE" + SOURCE + ext), pin) for ext, pin in ORIGINAL.items()
+        TRIAL + SOURCE + ext: pinned(root / (STEM + "_VALE" + SOURCE + ext), pin) for ext, pin in ORIGINAL.items()
     }
     thionville = Terrain(data[STEM + ".ted"])
     donor = Terrain(data[mapio.STEM + ".ted"])
