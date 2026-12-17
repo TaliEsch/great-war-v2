@@ -138,7 +138,7 @@ def _window(south):
 
 
 def windows():
-    """Return fresh opening and push-back geometry with one fixed world-space witness."""
+    """Return RIDGE then VALE geometry (not play order) with one fixed world-space witness."""
     width, height = MODEL["world"]
     require(width > 2 * X and height > 2 * (STEP + HALF_END) and STEP % PERIOD[1] == 0, "world or phase")
     pair = _window(0), _window(-STEP)

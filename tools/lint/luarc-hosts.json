@@ -73,6 +73,11 @@
         "MapData": "{SideAInfo: {PlayerRef: userdata}, SideBInfo: {PlayerRef: userdata}}",
         "PGGame": "{Create_ObjectSet: (fun(): userdata), ObjectSet_Values: (fun(set: userdata): (fun(): userdata?)), Collect_Objects_In_Range_Of_Point: (fun(set: userdata, x: number, y: number, radius: number): nil), Is_Object_In_State: (fun(ref: userdata, state: string): boolean?), Get_Trench_Occupation: (fun(ref: userdata, player: userdata): integer?), Is_Object_Valid: (fun(ref: userdata): boolean), Get_Object_ID: (fun(ref: userdata): integer?), Get_Object_Type_Name: (fun(ref: userdata): string?), Get_Object_Classification: (fun(ref: userdata): string?), Get_Object_Owner_Player: (fun(ref: userdata): userdata?), Get_Object_X: (fun(ref: userdata): number?), Get_Object_Y: (fun(ref: userdata): number?), Get_Object_Facing: (fun(ref: userdata): number?), Get_Player_Faction: (fun(ref: userdata): string?), Get_Trench_Max_Occupation: (fun(ref: userdata): integer?)}"
     },
+    "ground": {
+        "FillTrenchDataByInstance": "(fun())?",
+        "Get_Instance_Name": "fun(): string",
+        "MapData": "{InstanceName: string, TrenchDataNorth: string, TrenchDataSouth: string, TrenchDataNorthPlayer?: string, TrenchDataSouthPlayer?: string, UsePLayerTenchData: boolean}"
+    },
     "editor": {
         "Get_Is_Campaign": "fun(): boolean",
         "Get_Object_By_Name": "fun(name: string): userdata?",
