@@ -4,7 +4,7 @@
 
 **Verified milestones (separate, no growth credit):** [E10](docs/tests/E10.md) ×40 A→B with [E11](docs/tests/E11.md) ×11 A→A matched control; [E17](docs/tests/E17.md) German surrender → attacking Great Victory → Thionville 4→3; [E24](docs/tests/E24.md) loaded VALE bounds and saw two German companies in the May Advanced trench (narrow scan only); [E23](docs/tests/E23.md) Four Layers loaded and one company moved (no per-file effect inferred); [E25](docs/tests/E25.md) a paid trench returned empty on VALE after a hold and accepted a fresh garrison; [E27](docs/tests/E27.md) matched June after a push to the hold, ruling out this selector.
 
-**Next expected mechanic: campaign battle variety, 18 Dec morning UTC, at risk.** First isolate the trial fields. [P40–41](workers/P40-contract.md) cannot advance the clock. No reset.
+**Next expected mechanic: [Relief in place](workers/W86.md) · P42/E32 handover and P43/E33 expiry, 18 Dec morning UTC, at risk.** First isolate the trial fields. [P40–41](workers/P40-contract.md) cannot advance the clock. No reset.
 
 - [E10](docs/tests/E10.md): selected B after **losing**; a global test multiplier isn't movement earned in battle.
 - [E11](docs/tests/E11.md): held A after the matched loss; the control isolates selection, not possession or persistence.
@@ -12,13 +12,13 @@
 
 ## Active slots
 
-1. **Depot cut.** Both methods tested within the original window (`40a6500`, 16 Dec 11:25:01). Keep ordinary depots.
+1. **Campaign relief** after depot cut. Both depot methods tested within the original window (`40a6500`, 16 Dec 11:25:01). Keep ordinary depots.
 2. **Better AI · paused (owner, until Gemini study)**. [Wait for owner direction](OWNER-DECISIONS.md#17-dec--ai-pause). No replacement slot, AI runs, research, designs or access to the independent study.
 
 ## Latest results · 17 Dec UTC
 
 - 23:11 · **Cut depot 1B.** [P39/E29](docs/tests/E29.md): both empty towns quoted working I for 400, not the site for 600. No eligible payment. No evidence on paid capacity or upgrade. Normal exit, peak 76.375°C, removed and restored 23:11:57.
-- 22:26 · **Cut depot 1A.** [P38/E28](docs/tests/E28.md): despite “2 turns” before the order, Amiens already showed 400 pipeline in May after one 400 Gold debit. E03 was Light Rain. Thermal stop during End Turn, peak 95.125°C, removed and restored 22:26:17. June and July unobserved. No retry. [W85](workers/W85.md) tests a different site in May only.
+- 22:26 · **Cut depot 1A.** [P38/E28](docs/tests/E28.md): despite “2 turns” before the order, Amiens already showed 400 pipeline in May after one 400 Gold debit. E03 was Light Rain. Thermal stop during End Turn, peak 95.125°C, removed and restored 22:26:17. June and July unobserved. No retry. Changed method for [P39](workers/P39.md).
 - 21:42 · **Cut Deep Front’s date method** (started `1923be2`, 16 Dec 08:12; original limit 18 Dec 08:12). [P37b/E27](docs/tests/E27.md) saw `_1916` again after a settled 4→3, the same as [E11](docs/tests/E11.md) at four. [Equal date inputs](docs/tests/selector.md#what-a-repeat-after-a-push-would-rule-out) cannot implement a push. No shifted return or reversed depth measured. Keep the pilot goal; no DLL now. Client exited 21:36:53, peak 91.25°C, closed, removed and restored 21:37:57.
 - 21:05 · P37 reached June but stopped before order confirmation: passive frames landed outside the agreed 15 seconds. No June field measurement. Client exited normally at 21:06:33. Tctl hit 95°C **after** exit. Guard stopped (75), removed and restored 21:07:50. Claude extended the external boost guard through drain. P37b released 21:16: capture the passive sequence before opening the viewer, not more clicks. Compare only with the [published hold](docs/tests/E11.md).
 - 20:15 · [P36/E26](docs/tests/E26.md) confirmed the settled 4→3 but ran out of time before the return. P36b closed before Loaded verification, overlapping a network outage. Both removed and restored. Guard refused later playback. No June observation. [P37](workers/P37.md) uses a fresh tester on the unchanged offer.
@@ -51,7 +51,7 @@
 | Feature | Idea / priority | Built | In-game verified | In today's build |
 |---|---|---|---|---|
 | Deep Front: sliding battlefield, trenches and ground | MUST | Two offset windows built; VALE returned after a hold, no shifted return | No | No |
-| Campaign battle variety: raids, holds, breakthroughs, sieges | MUST | [Offline hold](docs/tests/orders.md) on master; [Stage 8: parked](docs/egm/goldfish/orders/draft8_zoom_out.report.md), no campaign binding | No | No |
+| Campaign battle variety: raids, holds, breakthroughs, sieges | MUST | [Offline hold](docs/tests/orders.md) on master; [Stage 8: parked](docs/egm/goldfish/orders/draft8_zoom_out.report.md); [HQ relief](workers/W86.md) next | No | No |
 | Home-front choices and delayed consequences | MUST | Partial: [1916 ballot → relief](docs/designs/crises.md), offline rule only; no delivery | No | No |
 | Multi-turn offensive preparation | MUST | Partial: [Verdun commitment](docs/designs/preparation.md) offline; one- and two-turn requests cut after P7 and P38 | No | Site only, 0.11 |
 | Seasons and mud | SHOULD | No V2 change | No | No |

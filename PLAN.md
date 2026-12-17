@@ -4,16 +4,18 @@
 
 This plan and [ARCHITECTURE.md](ARCHITECTURE.md) are the project overview for each new lead. Update **both when the plan or structure changes**, not at handoff. Reflect every owner decision and priority change here. [Owner decisions](OWNER-DECISIONS.md) and [SANITY](docs/SANITY.md) bind; [PROGRESS](PROGRESS.md) owns dated proof, counts and clocks. [HANDOFF](HANDOFF.md) records live work, exact builds and operational notes. The obsolete numbered checklist is in git history (`git show 8ad2e5c:PLAN.md`), not a dispatch queue.
 
-## What to do next · both depot methods cut, AI paused
+## What to do next · campaign relief, AI paused
 
 [Gameplay before tools](OWNER-DECISIONS.md#17-dec--gameplay-before-tools). Keep the lead on the next playable change and real play-tests. Idle slots are fine. Tooling must directly unblock a named mod change or failed play-test; name it in `--why`. One general tooling worker maximum. The daily meter is not a quota. [Keep the ledger short](OWNER-DECISIONS.md#17-dec--lead-housekeeping) and retire merged lead worktrees after checking private work.
 [CPU boost is capped](OWNER-DECISIONS.md#17-dec--cpu-boost-cap). Allow for slower builds; keep checks out of game runs and leave temperature limits and CPU settings alone.
 
-### 1. Close the depot test and isolate the trial fields
+### 1. Campaign battle variety · relieve the HQ garrison
 
 **Cut both methods.** [E28](docs/tests/E28.md): working capacity in May, despite the two-turn name. [E29](docs/tests/E29.md): both empty towns offered ordinary Depot I for 400, not the 600 site. Correct stop before payment. Neither the 0/0 readings nor a loaded mod establish a paid site. No third package, no engine-limit inference. Ordinary depots only.
 
 First rebuild the two skirmishes **without** campaign changes. [P40/E30 and P41/E31](workers/P40-contract.md) check a human Central player can deploy and move on each field in the tagged 18 Dec daily. No opponent experiment, bonus, campaign or Y-crossing claim. Keep unproven material out of the 22 Dec checkpoint. These map checks are not a second mechanic or growth credit.
+
+[Relief in place](workers/W86.md) takes the **depot** slot, not the reserved AI slot. The player can keep a reserve free for the attack or send it into HQ to release the opening garrison. Start with one company in the command trench. Bring the replacement in before ordering the original out, then keep both alive and the replacement in place for five checks. Finish inside 90 game seconds. One optional objective, no score or strategic reward. This is not the parked “Keep one open” or a claim of strategic persistence. Require a real handover and a matched no-order expiry in separate campaign runs (P42/E32, P43/E33), not a test caption. Stock controls must remain usable. No new orders pool, opponent experiment or new ground.
 
 ### Deep Front · flagship persistence, date method cut
 
