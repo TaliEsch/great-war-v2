@@ -35,6 +35,18 @@ def _triangle(mask, x, y, points):
     )
 
 
+def triangles_at(tile, point):
+    """Return polygon index and vertex indices for each triangle covering one horizontal point."""
+    x, y = (np.array([a]) for a in point)
+    hits = {}
+    for index, polygon in enumerate(tile.polygons):
+        mask = np.zeros((1, 1), dtype=bool)
+        _triangle(mask, x, y, (tile.vertices[i] for i in polygon[1:4]))
+        if mask.item():
+            hits[index] = polygon[1:4]
+    return hits
+
+
 def coverage(mesh, shape):
     """Return an X-major CPD mask of centres on or inside at least one triangle."""
     occupied = np.zeros(shape, dtype=bool)
