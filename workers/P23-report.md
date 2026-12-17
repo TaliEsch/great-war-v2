@@ -1,0 +1,13 @@
+# P23 · [Opposing HQ ×40](P23-contract.md) · 17 Dec 2026 UTC
+- P23/E13 agreed `5300dd13fb64` and read both preflight files. Build 17044257 attested, pause clear, sealed ZIP, revision `76adb613520d` and 13 member hashes matched. Private P23 originals keyed in `state.txt`, `state.jsonl`, `phase.log`, `playback.log` and `runner.log`.
+- R01c–v: both photosensitivity notices advanced without input. Client 1 General `V2_TEST hq 40` unchecked → enabled only that kit, confirmed one restart → client 2 alone Loaded, ENEMY HQ / AGE ×40.
+- Playback handed back at notice-1 (logo), campaign-3 (transition), return-2 (German panel); no retries. R02a–auto-briefing-end fresh Allied Trainee May 1916, Will 580:580, Gold 6,000, national Supply 2,000.
+- auto-front-1–R04d and auto-return-1–R09h: German Thionville → French Verdun, three unlocked cards, no Units to Move. First right-click on Thionville name showed green preview only. Rechecked unchanged panel, confirmed on same name.
+- Pending Verdun » Thionville at ~11m07s and ~19m44s from launch. Both Allied attacks 1,500 available, cost 100 vs six then four German corps. Manual Engage → named May and June loads R05a, R09i.
+- R05e untouched 30:00, `FAR_20X25_MAP_02_000_ALLIED_1916`, both HQ markers. R06e resolves overlay: `DF A R32 N0 Age17`. R05h–j one ordinary French Infantry beside HQ (736,257), 1,253 → 1,250, Begin Battle.
+- R06e–h `V2_TEST HQ requested`; German NW marker disappeared, Allied SE remained. No separate destruction message seen. At 1× without orders 30:00 → 29:52 → 29:44, blue bar longer, numeric score unread. Still live → manual Cease Fire R06i.
+- R07a–m Thionville Minor Loss 560:1,000, objectives 0:0, four stars unchanged. Will 579:581, Gold 6,000, Supply 1,900. One End Turn, no May reorder or intervening engagement.
+- R08a–R09c Metz spy report, June income, Spies Everywhere (−5 Will) → 574:581, Gold 7,500, Supply 1,900. Same French Verdun and German Thionville.
+- R09l,m untouched June `DF B R32 N1 Age18`, `FAR_20X25_MAP_02_000_ALLIED_1918`. Both deployments `T0 Y? M0`, local A/B 1253/1195 then 1125/788. No June Begin.
+- R10a–d Quit without saving, Exit to Desktop confirmed 11:19:03. Client exited 11:19:05. Runner closed, removed `V2_TEST`, confirmed restoration (settings retained), returned 0 at 11:20:09. No timeout.
+- Next: independent E13 review of the HQ markers, manual settlement and both visits. No matched ×11 result here.
