@@ -2,9 +2,9 @@
 
 **Mechanics verified in-game: 1** ([ledger](features.json)). Latest: [P5 Supply order](docs/tests/preparation.md#p5--one-order-settled) at 2026-12-16T12:46:48Z. Growth due **2026-12-18T12:46:48Z**. Deep Front test due **2026-12-18T08:12:00Z**. Claude flags stalls to the owner.
 
-**Verified milestones (separate, no growth credit):** [E10](docs/tests/E10.md) ×40 A→B with [E11](docs/tests/E11.md) ×11 A→A matched control; [E17](docs/tests/E17.md) German surrender → attacking Great Victory → Thionville 4→3; [E24](docs/tests/E24.md) loaded VALE bounds and saw two German companies in the May Advanced trench (narrow scan only); [E23](docs/tests/E23.md) Four Layers loaded and one company moved (no per-file effect inferred).
+**Verified milestones (separate, no growth credit):** [E10](docs/tests/E10.md) ×40 A→B with [E11](docs/tests/E11.md) ×11 A→A matched control; [E17](docs/tests/E17.md) German surrender → attacking Great Victory → Thionville 4→3; [E24](docs/tests/E24.md) loaded VALE bounds and saw two German companies in the May Advanced trench (narrow scan only); [E23](docs/tests/E23.md) Four Layers loaded and one company moved (no per-file effect inferred); [E25](docs/tests/E25.md) a player-paid trench returned empty on VALE after a hold and accepted a fresh garrison without rebuilding.
 
-**Next expected mechanic: Deep Front, push versus hold on 19→32, target 18 Dec morning UTC. At risk.** P34 did not reach June. [P35/E25](workers/P35-contract.md) (17 Dec evening) tests a paid player trench on a hold only. [P36/E26](workers/P36-contract.md) then tests the same selector after a win, not movement. A growth run needs a real win at Thionville, a settled star loss and a return on the shifted window with the captured trench usable, not a TEST visit schedule. No supported grade selector confirmed yet; no honest growth forecast from the control. No clock reset.
+**Next expected mechanic: Deep Front, push versus hold on 19→32, target 18 Dec morning UTC. At risk.** P34 did not reach June. [P35b/E25](docs/tests/E25.md) established retention on a hold only. [P36/E26](workers/P36-contract.md) then tests the same selector after a win, not movement. A growth run needs a real win at Thionville, a settled star loss and a return on the shifted window with the captured trench usable, not a TEST visit schedule. No supported grade selector confirmed yet; no honest growth forecast from the control. No clock reset.
 
 - [E10](docs/tests/E10.md): selected B after **losing**; a global test multiplier isn't movement earned in battle.
 - [E11](docs/tests/E11.md): held A after the matched loss; the control isolates selection, not possession or persistence.
@@ -17,7 +17,7 @@
 
 ## Latest results · 17 Dec UTC
 
-- 19:23 · P35b reached an untouched June deployment. The player recorded the trench and a second garrison. Closed, removed and restored. Await E25; no slide or promotion.
+- 19:23 · P35b reached an untouched June deployment. [E25](docs/tests/E25.md) confirmed the same position, facing and owner, empty before new infantry. No capture or shifted bounds. Closed, removed and restored.
 - 18:56 · [Gameplay first](OWNER-DECISIONS.md#17-dec--gameplay-before-tools). W72 smoothing and W83 conversions stopped. Map edits only for the next playable slice; no identified player-visible defect warrants reopening successful asset tools.
 - 18:46 · [P35](workers/P35.md) stalled before activation. Guarded abort, closure, removal and restoration. P35b released with new preflights and passive startup on sealed `52d1fd3`; no verdict yet.
 - 18:27 · [E23](docs/tests/E23.md): Four Layers loaded and played; an individual edit’s effect is unknown.
@@ -41,7 +41,7 @@
 
 | Feature | Idea / priority | Built | In-game verified | In today's build |
 |---|---|---|---|---|
-| Deep Front: sliding battlefield, trenches and ground | MUST | Two offset windows built; VALE observed, no shifted return | No | Probe only, 0.9 |
+| Deep Front: sliding battlefield, trenches and ground | MUST | Two offset windows built; VALE returned after a hold, no shifted return | No | Probe only, 0.9 |
 | Campaign battle variety: raids, holds, breakthroughs, sieges | MUST | [Offline hold](docs/tests/orders.md) on master; [Stage 8: parked](docs/egm/goldfish/orders/draft8_zoom_out.report.md), no campaign binding | No | No |
 | Home-front choices and delayed consequences | MUST | Partial: [1916 ballot → relief](docs/designs/crises.md), offline rule only; no delivery | No | No |
 | Multi-turn offensive preparation | MUST | Partial: [Verdun commitment](docs/designs/preparation.md) offline; 0.7 delay cut after P7 | No | No |
