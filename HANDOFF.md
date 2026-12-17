@@ -3,7 +3,7 @@
 ## Current state
 
 - Read [AGENTS](AGENTS.md) in order. [PLAN](PLAN.md) and [ARCHITECTURE](ARCHITECTURE.md) are the living overview. This checkpoint covers master through #231 `719ad9d`. Reconcile later [results](PROGRESS.md), worktrees and the current guard before dispatch. A recorded launch is **not** clearance to restart.
-- [Ledger](features.json): one verified mechanic ([P5 Supply purchase](docs/tests/preparation.md#p5--one-order-settled)), no full system or matched calibration. Growth due 18 Dec 12:46:48 UTC. Original Deep Front test due 18 Dec 08:12. The selector was tested, not a playable slide. No resets or promotions for building blocks. Both dates at risk.
+- [Ledger](features.json): one verified mechanic ([P5 Supply purchase](docs/tests/preparation.md#p5--one-order-settled), [E1 retrospective audit](docs/tests/E1.md)), no full system or matched calibration. Growth due 18 Dec 12:46:48 UTC. Original Deep Front test due 18 Dec 08:12. The selector was tested, not a playable slide. No resets or promotions for building blocks. Both dates at risk.
 - Slot 1: Deep Front only. Slot 2: [AI paused by owner](OWNER-DECISIONS.md#17-dec--ai-pause), including research and designs. Do not read the AI study. Resume only by owner decision, **not** automatically 18 Dec 16:00. No replacement feature. No scenery before 22 Dec.
 - Daily 0.9 `v2-day3` at `21097e9d14b0`, `work/daily-1imf5ez8/V2-daily-21097e9d14b0.zip`, played on Belleau only. Global multiplier and diagnostics exclude this from the verified-only 22 Dec evening owner trial. Maintain one tagged integrated master build daily. No freeze or fixed end date.
 
