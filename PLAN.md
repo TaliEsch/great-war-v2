@@ -26,7 +26,7 @@ This plan and [ARCHITECTURE.md](ARCHITECTURE.md) are the project overview for ea
 
 ### 2. Better AI · paused (owner, until Gemini study)
 
-[Owner order](OWNER-DECISIONS.md#17-dec--ai-pause): no new AI runs, research, workers or designs. The study is expected around 18 Dec 16:00 UTC. Do not access it; wait for the owner’s decision, not a timer. The second slot is reserved. Put available capacity into Deep Front and map work.
+[Owner order](OWNER-DECISIONS.md#17-dec--ai-pause): no new AI runs, research, workers or designs. The study is expected around 18 Dec 16:00 UTC. Do not access it; wait for the owner’s decision, not a timer. The second slot is reserved. Do not fill it with another mechanic or speculative map work.
 
 [Hold](docs/tests/E21.md) and [March](docs/tests/E22.md) close the existing stock comparison. Allied HQ remained blue at three real minutes in both. In Hold both companies remained at 135 of 225. In March both had left the roster and German capture was in progress. No proof of contact at Y, destination markers or matched game time. No balance or decision-quality inference. Stock remains unchanged. [Previous evidence](docs/research/ai-study.md) and [design constraints](ARCHITECTURE.md#better-ai-and-fair-difficulty) remain on file.
 
