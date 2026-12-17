@@ -208,6 +208,11 @@ class RunnerTest(unittest.TestCase):
             ("5", "4", "middle"),
             ("1", "1", "left", "right"),
             ("1", "1", ""),
+            ("--hover",),
+            ("--hover", "1"),
+            ("--hover", "1", "1", "left"),
+            ("--hover", "1", "720"),
+            ("1", "1", "--hover"),
         ]:
             self.invoke("click", *args, status=2)
             self.assertFalse(self.calls)
@@ -220,6 +225,18 @@ class RunnerTest(unittest.TestCase):
             self.assertEqual(
                 self.actions, [["ydotool", "mousemove", "-a", "-x", x, "-y", y], ["ydotool", "click", code]]
             )
+
+    def test_hover_does_not_order(self):
+        move = [["ydotool", "mousemove", "-a", "-x", "21", "-y", "47"]]
+        for state, status, actions in [
+            ({}, 0, move),
+            ({"active": ["0x0"]}, 1, []),
+            ({"active": ["0x10", "0x10", "0x11"]}, 1, move),
+            ({"failure": "ydotool"}, 3, move),
+        ]:
+            output = self.invoke("click", "--hover", "21", "47", status=status, **state)
+            self.assertEqual(self.actions, actions)
+            self.assertEqual("hovered 21 47" in output, status == 0)
 
     def test_ambiguous_or_changed_desktop(self):
         self.invoke("front-check")

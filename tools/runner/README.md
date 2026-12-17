@@ -5,7 +5,7 @@
 - `../real-game-run --mod <pinned ZIP> [fixture option] [minutes]` owns game.lock and both editor slots. `game-session` is internal. Minutes: 1–30 (default 15); exactly 45 only with lead approval for two battles on sealed Ground or Dig, no fixture. No extension, no idle time.
 - `game-ready` requires a resident Steam client (not its transient launch wrappers), current offline session markers, owner pause clear and a safe sample from pinned `thermal.py`. Only a dispatched P worker runs a cleared test. The lead coordinates; only the independent evaluator grades and promotes.
 - `game-shot <out.png>` observes the whole desktop. Use a fresh simple name in `play-evidence/<run>/` beside the invoked entry, e.g. `../game-shot ../play-evidence/P1/A.png`.
-- `game-key esc|enter|space` and `game-click X Y [left|right]` take one action. Use canonical decimal X=1..1279 and Y=1..719. Invalid input exits 2 before motion.
+- `game-key esc|enter|space` and `game-click X Y [left|right]` take one action. `game-click --hover X Y` moves without clicking and still confirms the same foreground window. Never combine it with a button. Use canonical decimal X=1..1279 and Y=1..719. Invalid input exits 2 before motion.
 - `game-front-check` and both inputs exit 1 on focus refusal (`BLOCKED`). An input command error exits 3: outcome unknown, stop and report, **no recovery**.
 - `game-focus` (no arguments) recovers the game. Exit 0: inspect a fresh shot; 1: screenshot/report, no input; 2: no matching game window, stop; 3: bad usage.
 - Runner-only `game-markers <parent-pid>` logs UTC transitions; PID changes log exit before restart.
