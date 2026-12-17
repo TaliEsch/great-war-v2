@@ -258,3 +258,9 @@ Afternoon SANITY audit: new map work uses shared `tools/maps/mapformat/` readers
 **Owner enforcement, 17 Dec via Claude.** PR precheck already rejects new per-map code directories in `tools/maps/`. Original shared defaults: `mapformat`, `editor`, `survey`, `checks`, `shared`, `tests`, `fixtures`. Existing folders may be edited until folded. One worker [W83](workers/W83.md) inventories and consolidates `bourlon2`, `cambrai`, `quentin`, `thionville`, `waist_finish`, `woodland`, `historical`, `fields`, `studio` in parallel with play. Script byte comparisons for every map; remove replaced code only after identical results. The daily audit tracks falling total lines in `tools/maps/`, not renames.
 
 **Owner-approved gate update.** Lead owns [SHARED-FOLDERS](tools/maps/SHARED-FOLDERS) (one folder per line, `#` comments); it supersedes those defaults. Start with the three existing shared folders. Add a genuine new shared subject in the same PR as its first use, reviewed as code. Except tests and fixtures, new shared files may not be named after a `maps/<name>/` field. [Gemini](REVIEW.md) also checks generic names for hidden field logic.
+
+## 17 Dec · AI research handoff
+
+Owner via Claude: if a model declines or waters down a game-AI task, stop rather than repeatedly rewording it. For permitted game development work, the designated alternate is Gemini, run headless in an isolated scratch directory with a written brief, read-only copies of the minimum inputs and scratch-only output. Review the result through the normal worker and pull-request process; no exceptions to safety, privacy or review rules. Do not delegate a prohibited request to bypass a safeguard.
+
+Claude's separate 24-hour offline Gemini study is independent. Do not access it, modify it or depend on its results. The owner will decide whether to share it.
