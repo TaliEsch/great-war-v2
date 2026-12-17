@@ -207,20 +207,20 @@ class Launch(unittest.TestCase):
             return isolate.sandbox(self.work, self.run_dir, mapio.recipe(name, version), self.work)
 
     def test_versioned_sample(self):
-        for key, variant in [("sample/marker","shared"),("sample/shared",None),("sample/shared","combined")]:
+        for key, variant in [("sample/marker", "shared"), ("sample/shared", None), ("sample/shared", "combined")]:
             with self.assertRaisesRegex(ValueError, "incorrect overlay"):
                 mapio.recipe(key, variant)
-        for key, variant in [("sample/marker","combined"),("sample/shared","shared")]:
+        for key, variant in [("sample/marker", "combined"), ("sample/shared", "shared")]:
             sample = self.work / ("sample-" + variant)
             sample.mkdir(mode=0o700)
-            job = mapio.recipe(key,variant)
+            job = mapio.recipe(key, variant)
             self.assertTrue(job.readonly)
-            drive.validate(job.steps,job.mode)
+            drive.validate(job.steps, job.mode)
             with patch("tools.maps.mapformat.reopen.inspect", return_value="receipt") as inspect:
                 args = self.args(key, variant)
                 inspect.assert_called_once_with(sample, variant)
-                i = args.index("/"+mapio.DOCS)
-                self.assertEqual(args[i-2:i], ["--ro-bind",str(sample)])
+                i = args.index("/" + mapio.DOCS)
+                self.assertEqual(args[i - 2 : i], ["--ro-bind", str(sample)])
                 (self.run_dir / "overlay").unlink()
 
     def test_stock_sample_overlay(self):

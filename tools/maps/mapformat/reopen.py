@@ -28,10 +28,10 @@ def pins(version, *, edited):
     """The unchanged SHARED objects must accompany the two new navigation inputs."""
     require(version is None or version in VARIANTS, "bad sample overlay")
     if version is None:
-        return {k: MOVE if edited and k.endswith(".sob") else v for k,v in PINS.items()}
+        return {k: MOVE if edited and k.endswith(".sob") else v for k, v in PINS.items()}
     quartet = import_module("tools.maps.mapformat.quartet")
     if version == "shared":
-        return quartet.pins("shared" if edited else "shared-stock") | {SHARED:SHARED_PIN}
+        return quartet.pins("shared" if edited else "shared-stock") | {SHARED: SHARED_PIN}
     return quartet.pins(version) if edited else PINS
 
 
@@ -41,7 +41,7 @@ def marker(sample, version=None):
     mapio.private(sample, exact=True)
     folder = sample / "SampleMods/SkirmishTestMap/Data/Art/Maps"
     result = {}
-    for suffix, pin in pins(version,edited=False).items():
+    for suffix, pin in pins(version, edited=False).items():
         sub = {".ted": "", ".sob": "ServerObjects"}.get(Path(STEM + suffix).suffix, "Passability")
         path = folder / sub / (STEM + suffix)
         require(path.parent.resolve(strict=True) == path.parent, "linked sample directory")
@@ -60,7 +60,7 @@ def marker(sample, version=None):
             require(identity(data)["sha256"] == MOVE, "unexpected edit")
         result[suffix] = data
     if version is not None:
-        result = edits(version,result)
+        result = edits(version, result)
     return {mapio.MODEL["files"]["sample"] + suffix: data for suffix, data in result.items()}
 
 
@@ -81,7 +81,7 @@ def inspect(folder, version=None):
     """Authenticate *every* overlay input independently of the staging process."""
     mapio.private(folder, exact=True)
     stem = mapio.MODEL["files"]["sample"]
-    files = {stem + suffix: pin for suffix, pin in pins(version,edited=True).items()}
+    files = {stem + suffix: pin for suffix, pin in pins(version, edited=True).items()}
     require({p.name for p in folder.iterdir()} == files.keys(), "different input set")
     for name, pin in files.items():
         path = folder / name

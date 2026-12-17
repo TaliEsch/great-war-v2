@@ -114,30 +114,36 @@ class Room(unittest.TestCase):
             with self.assertRaises(FileExistsError):
                 reopen.main()
             self.assertEqual(reopen.inspect(sample), original)
-            local(run/"console",b"read-only Data and Custom_Maps, cpu0 nice19 lp1\nTctl 1 81000")
-            with patch.object(mapio,"readback",return_value=run):
-                reopen.verify(self.work,"view","combined")
-                with self.assertRaisesRegex(ValueError,"incorrect input"):
-                    reopen.verify(self.work,"view")
-                local(run/"overlay",original.encode())
-                with self.assertRaisesRegex(ValueError,"incorrect input"):
-                    reopen.verify(self.work,"view","combined")
+            local(run / "console", b"read-only Data and Custom_Maps, cpu0 nice19 lp1\nTctl 1 81000")
+            with patch.object(mapio, "readback", return_value=run):
+                reopen.verify(self.work, "view", "combined")
+                with self.assertRaisesRegex(ValueError, "incorrect input"):
+                    reopen.verify(self.work, "view")
+                local(run / "overlay", original.encode())
+                with self.assertRaisesRegex(ValueError, "incorrect input"):
+                    reopen.verify(self.work, "view", "combined")
 
     def test_shared(self):
         terrain = self.stage()
-        parts = dict.fromkeys([*reopen.PINS,"_SHARED.cpd","_SHARED.gpd"],b"fixture")
-        for suffix in ["_SHARED.cpd","_SHARED.gpd",reopen.SHARED]:
-            local(terrain.parent/("ServerObjects" if suffix==reopen.SHARED else "Passability")/(reopen.STEM+suffix))
+        parts = dict.fromkeys([*reopen.PINS, "_SHARED.cpd", "_SHARED.gpd"], b"fixture")
+        for suffix in ["_SHARED.cpd", "_SHARED.gpd", reopen.SHARED]:
+            local(
+                terrain.parent
+                / ("ServerObjects" if suffix == reopen.SHARED else "Passability")
+                / (reopen.STEM + suffix)
+            )
         sha = identity(b"fixture")["sha256"]
-        with (patch.object(reopen,"SHARED_PIN",sha),
-              patch("tools.maps.mapformat.quartet.pins",return_value=dict.fromkeys(parts,sha)),
-              patch("tools.maps.mapformat.quartet.build",return_value=parts) as build,
-              patch("sys.argv",["reopen", str(self.sample), "--variant", "shared"])):
+        with (
+            patch.object(reopen, "SHARED_PIN", sha),
+            patch("tools.maps.mapformat.quartet.pins", return_value=dict.fromkeys(parts, sha)),
+            patch("tools.maps.mapformat.quartet.build", return_value=parts) as build,
+            patch("sys.argv", ["reopen", str(self.sample), "--variant", "shared"]),
+        ):
             reopen.main()
-            build.assert_called_once_with("shared",parts)
-            folder = self.work/"sample-shared"
-            self.assertEqual(len(reopen.inspect(folder,"shared").splitlines()),7)
-            with self.assertRaisesRegex(ValueError,"different input set"):
+            build.assert_called_once_with("shared", parts)
+            folder = self.work / "sample-shared"
+            self.assertEqual(len(reopen.inspect(folder, "shared").splitlines()), 7)
+            with self.assertRaisesRegex(ValueError, "different input set"):
                 reopen.inspect(folder)
 
     def test_receipt(self):
