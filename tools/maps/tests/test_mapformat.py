@@ -6,9 +6,9 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from tools.twwf.mapformat import identity
-from tools.twwf.mapformat.__main__ import difference, emit
-from tools.twwf.mapformat.sob import Objects
+from tools.maps.mapformat import identity
+from tools.maps.mapformat.__main__ import difference, emit
+from tools.maps.mapformat.sob import Objects
 from tools.twwf.tests import registered
 
 SOB = Path("test.sob")

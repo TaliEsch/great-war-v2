@@ -1,7 +1,8 @@
 # Offline map layers
 
 ## Interface
-From the repository root, under a heavy claim, use `python3 -B -m tools.twwf.mapformat` with:
+- `tools/check` discovers [offline tests](../tests/test_mapformat.py) from `tools/maps`; the private sample is optional.
+From the repository root, under a heavy claim, use `python3 -B -m tools.maps.mapformat` with:
 - `inventory [--layout] [PATH ...]` for byte identities and optional layout probes (JSON lines).
   Defaults to `work/game/{SampleMods,TerrainEditorData/ModSampleFiles}`; explicit paths are private files or trees.
   The CH probe inspects only the first stored part, not an integrity validator. TED's zlib stream can end at a flush.
@@ -18,8 +19,8 @@ From the repository root, under a heavy claim, use `python3 -B -m tools.twwf.map
   capturable bits 20–27 and Water 28, not a proven construction switch. For designed territories use the stricter
   [Thionville](../../../maps/thionville/territory.py) frame and declaration checks; stock has different rows.
 - Reproduce the +40 X trial (Skirmish ALLIED_CTRL, 9,213,361 bytes, only offsets 1725–1726 differ):
-  `python3 -B -m tools.twwf.mapformat move work/game/SampleMods/SkirmishTestMap/Data/Art/Maps/ServerObjects/PUB_20x25_MAP_01_00_ALLIED_CTRL.sob 3 x -8591.274414`
-  Compare `inventory --layout` before/after. `TWWF_SKIRMISH_SAMPLE=work/game python3 -B -m unittest tools.twwf.tests.test_mapformat` pins both hashes.
+  `python3 -B -m tools.maps.mapformat move work/game/SampleMods/SkirmishTestMap/Data/Art/Maps/ServerObjects/PUB_20x25_MAP_01_00_ALLIED_CTRL.sob 3 x -8591.274414`
+  Compare `inventory --layout` before/after. `TWWF_SKIRMISH_SAMPLE=work/game python3 -B -m unittest tools.maps.tests.test_mapformat` pins both hashes.
 
 ## Side effects
 - Only edits create files: a new 0600 layer in a fresh directory under `/tmp/opencode`, or `--output` an absent
