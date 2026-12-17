@@ -3,12 +3,13 @@
 import json
 import subprocess
 import sys
+from contextlib import redirect_stdout
 from pathlib import Path
 from unittest.mock import patch
 
 from tools.maps.bourlon2 import build
 from tools.maps.mapio import DROPS, private
-from tools.maps.studio import scenery, survey
+from tools.maps.studio import bundle, scenery, survey
 from tools.maps.topology import require
 from tools.twwf.package import checksums, digest
 from tools.twwf.sim import write
@@ -45,6 +46,9 @@ def generate(out, legacy):
         )
         require(result.returncode == INCOMPLETE, "expected partial design")
         graph.with_suffix(".w2.json").write_bytes(result.stdout)
+    with (out / "routes.txt").open("x") as report, redirect_stdout(report):
+        print(bundle.NAMES)
+        bundle.routes(json.loads((inputs / "portal.json").read_text()), bundle.pixels(inputs / "V2_QC_PORTAL.png"))
     docs = []
     for layer, names in survey.ROLES.items():
         objects = [dict(name=k, type=k[:-4], xyz=[x, y, 100], id=k) for k, (x, y) in names.items()]

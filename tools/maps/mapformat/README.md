@@ -1,6 +1,7 @@
 # Offline map layers
 
 ## Interface
+- `python3 -B -m tools.maps.mapformat.render FIELD ABS_DIR [STYLE ...]` writes `design.design(FIELD)` height PNG and graph, or `paint.layers` TGAs for named styles. See [recipes](../../../workers/W83-report.md).
 - Lead only: `python3 -EsB -m tools.maps.mapformat.prepare SOURCE` provisions fresh scratch. `python3 -B -m tools.maps.mapformat.reopen SAMPLE [--variant combined|shared] [--verify TAG]` stages or verifies the isolated overlay.
 - [Trials and tests](../../../workers/W72-report.md): under a heavy claim use `python3 -B -m tools.maps.mapformat` with:
 - `inventory [--layout] [PATH ...]` emits identities and layout probes (JSON lines). Defaults: `work/game/{SampleMods,TerrainEditorData/ModSampleFiles}`. `trace [PATH ...]` probes CRC32 and up to eight chunk boundaries. Probes bound the first stored part (32 MiB inflation limit); these are not integrity validators.
@@ -9,8 +10,7 @@
 - `move FILE ID AXIS VALUE` edits one top-level coordinate. `clear FILE NAME COLUMN ROW` removes one declared region bit. `Objects.bounds(pair)` replaces two horizontal bounds and verifies the reparse.
 - `paint FILE X0 Y0 X1 Y1` sets [movement](../../../workers/W72-cpd-report.md) 0→4; `reserve` paints MapSpawnZone 0→2. `calibrate PATCH.cpd` stages W20 and compares predicted paint to W26 patchb byte-for-byte.
 - `unflag FILE MESH X Y LAYER TRIANGLE` sets a navigation flag 1→0. `mesh-diff BEFORE AFTER` separates links; checks zero signs.
-- `occupancy CPD GPD [--before CPD GPD] [--reference CPD GPD]` counts centres on/in triangles per lane pair.
-  `border VALE|RIDGE CPD GPD` checks ring and lanes. `transfer SLICES` checks [exact VALE→RIDGE translation](../../../workers/W72-report.md#dry-transfer) and synthetic heights, not pathfinding.
+- `occupancy CPD GPD [--before CPD GPD] [--reference CPD GPD]` counts centres on/in triangles per lane pair. `border VALE|RIDGE CPD GPD` checks ring and lanes. `transfer SLICES` checks [exact VALE→RIDGE translation](../../../workers/W72-report.md#dry-transfer) and synthetic heights, not pathfinding.
 - `bump FILE PLANE X Y` adds one height unit. `Terrain.with_heights(donor)` replaces all four 820 grids only. `tint FILE X Y R G B` changes RGB only. Edits accept `--output DEST`.
 - `texture FILE X Y INDEX` sets a zero-based material. `terrain` reports disagreements with both candidate surface grids.
 - `diff BEFORE AFTER` compares bytes without realignment; `cpd-diff` compares lanes, `terrain-diff` compares same-layout leaves.
@@ -20,8 +20,8 @@
 - `quartet SAMPLE MODE` audits [Skirmish](../../../workers/W72-report.md#skirmish-ctrl--carriage-only) in memory. `quartet.build(mode, parts)` takes `stock(sample)` suffix→bytes (`shared=True` for `shared-stock`/`shared`, adding both SHARED navigation files). `verify(mode, parts)` checks `pins(mode)` and signed zeros.
 
 ## Invariants
-- `ted.Terrain(data)` validates five pairs of CH segments, two interleaved zlib streams, CRCs, trees and 13 raster leaves.
-  Read-only `[y,x]` grids: `heights[36..39]` signed × 0.048828125, `bgra`, `material` (palette index).
+- `Design.graph` samples north-up uint8 `[838,683]` rasters. Preserve recipe rounding, seeded draw order and distinct output basenames. Paint is not passability.
+- `ted.Terrain(data)` validates five pairs of CH segments, two interleaved zlib streams, CRCs, trees and 13 raster leaves. Read-only `[y,x]` grids: `heights[36..39]` signed × 0.048828125, `bgra`, `material` (palette index).
   `with_elevation_grids({plane: z})` edits only selected heights: finite real arrays in world units, south first, truncate toward zero; no clipping.
   `textures(raster)` takes uint8 indices, rejecting surface changes and edits where either 824 raster disagrees.
   `colour(rgb)` takes uint8 in stored order, south first. Preserve alpha, scene records and unknowns. No derived updates.
@@ -34,7 +34,7 @@
   `regions(cells)` only clears declared bits. No build permission inferred. [Thionville](../thionville/territory.py).
 
 ## Side effects
-- `calibrate` temporarily stages an authenticated independent W20 checkpoint. Offline edits emit a new 0600 layer in
-  fresh scratch under `/tmp/opencode`, or `--output` an absent absolute file in a private physical 0700 subdirectory there.
+- `render` accepts any existing private physical 0700 directory. Creates new 0600 files only; discard partial output on failure.
+- `calibrate` temporarily stages an authenticated independent W20 checkpoint. Offline edits emit a new 0600 layer in fresh scratch under `/tmp/opencode`, or `--output` an absent absolute file in a private physical 0700 subdirectory there.
 - Keep outputs private. No CLI editor launch, packaging or game access. Lead owns [isolated reopen](../../../maps/sample/README.md).
 - `carriage.files(game)` returns the private [Layers](../../../docs/tests/layers.md) kit. `check(root)` verifies the extracted set, including SHARED navigation. Neither installs.

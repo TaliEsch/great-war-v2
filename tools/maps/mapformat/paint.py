@@ -110,6 +110,7 @@ def marks(draw, pixel, rng, layer):
             count, scale, size, inks = layer["scatter"]
             for _ in range(count):
                 dx, dy = rng.uniform(-scale, scale, 2)
+                # Keep seeded draw order: polygons choose ink before two radii, other shapes after sizing.
                 if layer.get("polygon"):
                     ink = rng.choice(inks)
                     spot((x + w * dx, y + h * dy), rng.uniform(*size[0]), rng.uniform(*size[1]), ink, slope)

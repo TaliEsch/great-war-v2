@@ -9,10 +9,10 @@ from unittest.mock import patch
 
 import numpy as np
 
-from tools.maps.bourlon2 import terrain as bourlon
 from tools.maps.bourlon2.build import earth
 from tools.maps.mapformat import identity, ted_container, ted_content
 from tools.maps.mapformat.cpd import Passability
+from tools.maps.mapformat.design import HIGH, LOW, design, encode
 from tools.maps.mapformat.ted import STEP, Terrain, surface_mismatch
 from tools.twwf.tests import registered
 
@@ -329,7 +329,7 @@ class TerrainTests(unittest.TestCase):
             dict(bytes=1093182, sha256="bcfeb6dc99c33165b1c193ad4b4f6f8c8499404c0c3cea05a3dbde8aa48f50ed"),
         )
         layer = Terrain(data)
-        z = bourlon.Z.astype(float) * (bourlon.HIGH - bourlon.LOW) / 255 + bourlon.LOW
+        z = encode(design("cambrai").relief()).astype(float) * (HIGH - LOW) / 255 + LOW
         for plane in (36, 37, 39):
             np.testing.assert_array_equal(layer.heights[plane], (z[::-1] / STEP).astype("<i2"))
         self.assertFalse(np.array_equal(layer.heights[36], layer.heights[38]))

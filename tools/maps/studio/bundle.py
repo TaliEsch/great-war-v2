@@ -22,19 +22,7 @@ CORE_COVERAGE = 0.99
 PATCH_COVERAGE = 0.95
 
 
-NAMES = [
-    f"Capturable_Region_{name}"
-    for name in [
-        "Allied_01",
-        "Allied_02",
-        "Allied_03",
-        "German_01",
-        "German_02",
-        "German_03",
-        "Allied_Home",
-        "German_Home",
-    ]
-]
+NAMES = ["Capturable_Region_" + mapio.SECTORS[key] for key in "ABCXYZSN"]
 SECTORS = {CTRL: [7, 6, 0, 3, 4], "SHARED": [6, 0, 6, 6, 6, 7, 7, 3, 4, 7]}
 
 

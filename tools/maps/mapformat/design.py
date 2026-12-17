@@ -1,6 +1,7 @@
 """Analytic north-up relief and sample-height corridors, not native navigation."""
 
 import json
+from copy import deepcopy
 from functools import cache
 
 import numpy as np
@@ -40,6 +41,7 @@ def hills(x, y, features):
     """Signed Gaussian swells and hollows, optionally skewed in y."""
     for amplitude, cx, cy, width, depth, slope in features:
         a, b = bell((x - cx) / width), bell((y - cy - slope * x) / depth)
+        # Preserve floating-point association: skewed swells historically applied the y factor first.
         yield amplitude * b * a if slope else amplitude * a * b
 
 
@@ -90,13 +92,15 @@ class Design:
 
     def graph(self, raster):
         """Sample the encoded heights into a fresh v1 corridor graph."""
+        mapio.require(raster.shape == (ROWS, COLS) and raster.dtype == np.uint8, "expected uint8 height raster")
         nodes = []
         for name, x, y, roles in self.recipe["anchors"]:
             col, row = self.pixel(x, y)
             mapio.require(0 <= col < COLS and 0 <= row < ROWS, "anchor outside raster")
             height = LOW + int(raster[row, col]) * (HIGH - LOW) / 255
             nodes.append(dict(id=name, x=x, y=y, height=round(height, 2), **roles))
-        return dict(self.recipe["graph"], nodes=nodes, edges=[dict(a=a, b=b) for a, b in self.recipe["links"]])
+        edges = [dict(a=a, b=b) for a, b in self.recipe["links"]]
+        return dict(deepcopy(self.recipe["graph"]), nodes=nodes, edges=edges)
 
 
 @cache
