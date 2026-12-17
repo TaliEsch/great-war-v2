@@ -57,7 +57,5 @@ if __name__ == "__main__":
     if (args.winner in {"clock", "hq"}) != (args.multiplier is not None) or (
         args.winner in {"attacker", "defender"}
     ) != (args.scale is not None):
-        parser.error(
-            "clock or hq: --multiplier; winner: --scale; offer, wallet and ground take neither"
-        )
+        parser.error("clock or hq: --multiplier; winner: --scale; offer, wallet and ground take neither")
     build(winner=args.winner, scale=11 if args.winner == "offer" else args.multiplier or args.scale)
