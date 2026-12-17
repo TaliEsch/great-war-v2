@@ -57,10 +57,22 @@ local function commands(env, variant, record)
     end
     env.Phase01_ObjectiveObjects.Bonus_02 = { Obj = 'designerTextListBoxrow2' }
     env.Misc = {
-        ListBoxText_Set_Text = function(_, _, text)
-            env.note = text
+        ListBoxText_Set_Text = function(group, row, text, flag)
+            env.note = 'invalid'
+            if group == 'designerTextListBox' and row == 'designerTextListBoxrow2' and flag == false then
+                env.note = text
+            end
         end,
     }
+end
+local blocked = { 'absent', 'alias', 'wrong', 'invalid', 'duplicate', 'bad id', 'neutral', 'captured' }
+local function refused(variant)
+    for _, reason in ipairs(blocked) do
+        if reason == variant then
+            return true
+        end
+    end
+    return variant == 'missing'
 end
 local function trial(winner, scale, variant, swap)
     local env = environment(variant, swap)
@@ -89,7 +101,7 @@ local function trial(winner, scale, variant, swap)
         verify()
     else
         env.GamePhaseStarted_Handler = phase_handler
-        local command = winner == 'hq' and load('tools/lua/V2_TESTCommand.lua', env) or nil
+        local command = winner == 'hq' and variant ~= 'no command' and load('tools/lua/V2_TESTCommand.lua', env) or nil
         load('tools/lua/V2_TESTFinish.lua', env)(winner, scale, command)
     end
     if variant == 'no PG' then
@@ -171,8 +183,10 @@ local function trial(winner, scale, variant, swap)
             confirm(table.concat(log) == (sent and '2:kill:GERMAN_COMMAND_TRNCH' or ''), variant)
             if sent then
                 confirm(env.note == (variant and 'V2_TEST HQ unknown' or 'V2_TEST HQ requested'))
-            elseif variant == 'captured' then
-                confirm(env.note == 'V2_TEST HQ blocked')
+            elseif refused(variant) then
+                confirm(env.note == 'V2_TEST HQ blocked', variant)
+            else
+                confirm(env.note == nil, variant)
             end
             return
         end
@@ -218,6 +232,7 @@ else
     trial('hq', 11)
     trial('hq', 40, nil, true)
     trial('hq', 2, 'tier')
+    trial('hq', 40, 'no command')
     trial('clock', 11)
     trial('clock', 40, nil, true)
     trial('clock', 1, 'tier')
@@ -255,7 +270,7 @@ for _, fault in ipairs({
     refusals(fault)
 end
 if not selected or selected == 'hq' then
-    for _, bad in ipairs({ 'absent', 'alias', 'wrong', 'invalid', 'duplicate', 'bad id', 'neutral', 'captured' }) do
+    for _, bad in ipairs(blocked) do
         trial('hq', tier or 40, bad)
     end
 end

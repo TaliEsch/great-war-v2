@@ -243,6 +243,7 @@ class FinishTest(unittest.TestCase):
             ("MapScripts/v2_testFINISH.Lua", b""),
             ("ordinary.lua", Path(package.TEST_STATE).read_bytes()),
             ("ordinary.lua", Path(package.TEST_WALLET).read_bytes()),
+            ("ordinary.lua", Path(package.TEST_COMMAND).read_bytes()),
             ("normal.xml", "V2_TestFinish".encode("utf-16")),
             ("ordinary.lua", b"PGServer.Kill_Object"),
             ("valid.lua", b"Force_Team_Win"),
