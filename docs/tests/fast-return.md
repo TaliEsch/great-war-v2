@@ -20,7 +20,9 @@ Use the [P9](../../workers/P9-report.md) name sequence and [P10](../../workers/P
 
 - `notice` only for the ordinary photosensitivity screen (one Space); let moving logos and intro run. `manager` opens Mod Manager on a settled menu. P confirms exact identity and Loaded status, handles any authorized restart separately.
 - `campaign` from that verified General manager starts a **new** Allied Trainee game. `continue` only at the resulting strategic loading confirmation (not a main-menu saved game). `briefing` from the May 1916 bulletin dismisses it and the grant. Inspect the resulting map before proceeding.
-- `front` only on that fresh map: record German and French panels, then one right click. Inspect the order before any engagement, [preview rule](../../workers/P20.md). No June playback. No automatic battle entry or control.
+- `front` only on that fresh map: record German and French panels, then one right click. No automatic battle entry or control.
+- `return` only after P verifies the [June return](E10.md) with unchanged owners and no intervening engagement. Inspect the date, stars, resources, alerts and recentred map first. It checks the June label and route panels, not balances or owners. It does not advance the turn or confirm an order.
+- For either month inspect the immediate and settled order views before any confirmation or engagement, [preview rule](../../workers/P20.md). Keep the panel shots and the pending header. An arrow alone is not an order.
 - The helper compares the 1280×720 game view with pinned P17 notice, P19 menus and map, and P10 French selection. Mean absolute RGB difference limits cover the frame, target and distinguishing regions (difficulty or selected panel). Menus move; a similar screen is **not** proof of settings or campaign state. Only add routes from reviewed steps, keep PNGs outside git.
 
 1. Confirm the exact TEST item alone Loaded. If runner-staged, use Load only on a uniquely recognizable test slot with no unrelated save data exposed. Otherwise start the authorized fresh campaign. Never use Continue as a shortcut to an unknown game.

@@ -74,6 +74,25 @@ class Replay(unittest.TestCase):
             self.image.paste("gray", box)
         self.assertFalse(self.inputs())
 
+    def test_return_stops_before_confirmation(self):
+        self.assertEqual(self.replay("P99b", "return"), 0)
+        self.assertEqual(
+            self.inputs(),
+            [
+                call("game-click", "641", "364"),
+                call("game-click", "485", "422"),
+                call("game-click", "641", "364", "right"),
+            ],
+        )
+
+    def test_return_checks_date_and_prior_preview(self):
+        for box in [(1180, 697, 1240, 713), (522, 337, 581, 421)]:
+            self.image.paste("white", box)
+            self.assertEqual(self.replay("P99b", "return"), 1)
+            (self.run_dir / "auto-return-1.png").unlink()
+            self.image.paste("gray", box)
+        self.assertFalse(self.inputs())
+
     def test_mid_route(self):
         def change(tool, *args):
             self.fake(tool, *args)
