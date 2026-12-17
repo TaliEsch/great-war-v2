@@ -41,6 +41,14 @@ local function sides(env, h, ai, fault)
         return p == h or fault == 'two'
     end
 end
+local blocked = {late=true, mode=true, team=true, two=true}
+local function readings(line, fault, battle)
+    local missing = fault == 'fraction' or fault == 'throw'
+    confirm(line(1) == 'V2_TEST Setup H/AI 6684/' .. (missing and '?' or '6000'))
+    battle(1)
+    battle(2)
+    confirm(line(2) == 'V2_TEST Live H/AI 6679/' .. (missing and '?' or '0'))
+end
 local function replay(fault)
     local env = restricted and restricted:new():get_sandbox_env() or sandbox()
     local reads, phases = 0, 0
@@ -76,7 +84,7 @@ local function replay(fault)
     if not dir then
         confirm(first == 'stock' and blank == nil and last == 5)
     end
-    if fault == 'late' or fault == 'mode' or fault == 'team' or fault == 'two' then
+    if blocked[fault] then
         battle(phases + 1)
         confirm(reads == 0)
         if not dir then
@@ -84,11 +92,8 @@ local function replay(fault)
         end
         return
     end
-    local missing = fault == 'fraction' or fault == 'throw'
-    confirm(line(1) == 'V2_TEST Setup H/AI 6684/' .. (missing and '?' or '6000'))
-    battle(1)
-    battle(2)
-    confirm(reads == 4 and line(2) == 'V2_TEST Live H/AI 6679/' .. (missing and '?' or '0'))
+    readings(line, fault, battle)
+    confirm(reads == 4)
 end
 replay()
 for _, fault in ipairs({ 'throw', 'fraction', 'team', 'two', 'late', 'mode' }) do
