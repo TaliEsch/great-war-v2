@@ -22,21 +22,23 @@ tools/maps/studio/launch quartet-view sample/marker combined
 python3 -B -m tools.maps.mapformat.reopen "$SAMPLE" --variant combined --verify quartet-view
 ```
 
+For the game’s actual pathing prefix, repeat with `--variant shared` on both Python commands,
+`tools/maps/studio/launch shared-view sample/shared shared` between them. The separate read-only
+`work/sample-shared` has the quartet, unchanged SHARED SOB and both edited SHARED companions.
+
 ## Invariants
 - `prepare` checks private runtime, Data and binary pins; creates a new prefix root, never copies a prefix.
 - [Reopen](../../tools/maps/mapformat/reopen.py) checks all four exact Skirmish sample files and the
   [marker edit](../../tools/maps/mapformat/README.md). File names change for isolation. By default only two bytes
   of one SOB may change. No conversion of TED, CPD or GPD. No Save As or edits in this recipe.
 - `combined` selects only `work/sample-combined`, with all four [pinned edits](../../workers/W72-report.md).
-  Do not infer that the editor consumed an individual layer from successful opening. No SHARED inputs.
+  No SHARED inputs there. Opening does not prove layer consumption, pathfinding or game loading.
 - Inspect the `terrain`, `shared` and `grid` title captures for a visible field and any warning.
   A title proves neither marker placement nor game loading. Do not claim either from the overlay hash.
 
 ## Side effects
 - Creates private copies, read-only Data aliases, an isolated editor profile and `work/runs/TAG` evidence.
-- The editor sees only the pinned sample quartet in Custom_Maps, mounted read-only. Verification checks
+- The editor sees only the pinned input set in Custom_Maps, mounted read-only. Verification checks
   the same input set after closure. No host game, live profile, Steam or Workshop access.
 
-17 Dec · Private `quartet-view`: after closure all four combined digests matched,
-peak 86,625 m°C. Terrain and grid visible after opening CTRL, no warning in
-those captures. No claim of pathfinding, per-layer consumption or a game load.
+17 Dec · `quartet-view` four digests matched after closure, peak 86,625 m°C. Terrain and grid visible after opening CTRL, no warning in those captures.

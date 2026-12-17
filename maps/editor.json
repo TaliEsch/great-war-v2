@@ -436,6 +436,10 @@
       "source": "SHARED",
       "sha256": "9f9a1bce971a8eeac5b37b080c37cd33ac35654d5c59e6ff643f6e825a55522c"
     },
+    "sample/shared": {
+      "mode": "sample",
+      "sha256": "fa1a334c6633b2710ff416ec2d314da1c25b282eb4a3c54aef9564217330b383"
+    },
     "sample/marker": {
       "mode": "sample",
       "sha256": "629f5650fbc44ba6e0a801b9aae7daa0374af26cda0bd916e9bf30b2eb4a63c1"
