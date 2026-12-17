@@ -1,15 +1,15 @@
-# Lead handoff · 17 Dec 2026, 05:44 UTC · day 3
+# Lead handoff · 17 Dec 2026, 06:08 UTC · day 3
 
 ## Current state
 1. Start with [AGENTS](AGENTS.md) in order. [PLAN](PLAN.md) + [ARCHITECTURE](ARCHITECTURE.md) are the living overview; update both on changes. [Ledger](PROGRESS.md) and `features.json` own dates and evidence.
 2. The one verified mechanic is the P5 Supply transaction on 0.8. Growth due 18 Dec 12:46:48 UTC; Deep Front test due 18 Dec 08:12 UTC. No full system or calibration claim.
-3. Daily **0.9** `v2-day3` at `21097e9d14b0`: `work/daily-1imf5ez8/V2-daily-21097e9d14b0.zip`. Private staging checked. Two skirmishes plus selector probe. [Day 3 card](workers/P16.md) released once, skirmish only. Not a trial kit. Daily and verified-only 22 Dec checkpoint remain; no fixed end date.
+3. Daily **0.9** `v2-day3` at `21097e9d14b0`: `work/daily-1imf5ez8/V2-daily-21097e9d14b0.zip`. Private staging checked. Two skirmishes plus selector probe. [Day 3 card](workers/P16.md) closed, skirmish only. Not a trial kit. Daily and verified-only 22 Dec checkpoint remain; no fixed end date.
 4. Two slots: Deep Front and Better AI research. No campaign scenery before 22 Dec. No new mechanic until a slot verifies or is explicitly cut. [AI study](docs/research/ai-study.md) merged; compare stock first, revisit the three economy cuts when AI thresholds can match.
 5. One formatting pass #62, LuaLS #56, automatic PR formatting #63, W53 cleanup #65 and strict gate #67. Nightly mutation timer installed, report only. No further cleanup worker.
 
 ## Workers and next actions
 - [W54](workers/W54-report.md) merged `fa58a81` and retired. No production change. Owner approved project read access for all workers. Evidence remains private: require [two viewer checks](workers/README.md#evidence-access-before-launch) and prior agreement for every new run.
-- P16 (`w/P16`, `ses_d7d8532bdffeRIcwvZQ2YvQhAf`) and E6 (`w/E6`, `ses_d7d84d926ffe4fWvrYWAC8xSXp`) agreed [de4b809c](workers/P16-contract.md); both opened the access marker and same synthetic PNG. Lead released one 25-minute Belleau observation at 05:38 UTC after all checks. No other game, editor, checks or pin change until closure.
+- P16 #88 and E6 #89 merged and retired. [E6](docs/tests/E6.md): A contested with two defenders present; first seen red after the window. No group tracking or posture proof. Normal closure and restoration confirmed. No repeat, policy or difficulty changes.
 - P12/E2 and P13/E3 retired. [E2](docs/tests/E2.md): May A, automatic close to a Minor Loss despite SWEEP, no June. [E3](docs/tests/E3.md): no independent access to original P13 evidence, no credit. Tester reported an ambiguous Load list. Do not repeat either method.
 - P14/E4 retired: [E4](docs/tests/E4.md) #84 confirmed HQ loss, no measurable decision window. P15/E5 retired: [E5](docs/tests/E5.md) #86 confirmed startup warning, tester preview denial and guarded abort, zero inputs. Removal and restoration confirmed at 05:31:54 UTC. No timeout or selector verdict. Never restart P15.
 - #77 merged `5c52f37`. Sealed on this master: ×40 `work/TEST-hb9kozcj/V2-TEST-clock-40-5c52f37e5aa7.zip` SHA-256 `c6f2b7ea760b946cd6fb440d1d8d36568aec69b3ee4687e62455a9e8a785c01c`. Control only: ×11 `work/TEST-vfibqkt1/V2-TEST-clock-11-5c52f37e5aa7.zip`, SHA-256 `8f4b3a4e4436b78a0702c32ffb17e44f16c4cd10d534660287490d980a5cc340`. Offline: A at age 17 for both, June N1 age 18 gives 58 (B) vs 29 (A). Not a game result.
@@ -18,7 +18,7 @@
 - P9 confirmed the name-to-name manual Verdun → Thionville attack and June return. P10 confirmed only A/R32/N0/Age17 and `_1916`. P11 stopped at Activities overview, zero inputs, removal confirmed 19:14:55. No splicing or unchanged retry. Require both tactical IDs in one campaign. [Forecast](docs/tests/selector.md) first; requested winner is not an actual result. No DLL work or large pilot before the selector evidence.
 
 ## Next actions in order
-1. Confirm P16 closure, removal and restoration and request E6 review of originals. Use `session.send` with absolute worker directory and `returnResult:true`. No supervisor copies or grading. Separate observed contest, arrival and outcome. No policy or difficulty change.
+1. P17 and E7 worktrees exist at `678911b`, but OpenChamber refused session creation for lack of user trust. No session IDs, preflights or launch. Asked for owner trust via Claude at 06:01 UTC; **hold** both until cleared, no permission bypass. Then use the worker launcher for each, verify session IDs, use `session.send` with absolute directory and `returnResult:true`. Clear E7 to inspect only the two preflight files once P17 has prepared them.
 2. Claude cleared one fresh ×40 and a conditional ×11 (05:42 UTC). P16/E6 already belong to the daily; use [P17](workers/P17.md)/[E7](workers/E7.md), not P15 or P16. Agree [both blobs](workers/P17-contract.md) and check text and PNG access independently before release. Verify build 17044257, owner pause, approved digest and readiness. Switch pin atomically with rollback under game.lock and both idle editor slots. Never tell a tester to self-release.
 3. Require E7 confirmation of timed May settlement, both deployments and closure before dispatching [P18](workers/P18.md)/[E8](workers/E8.md) for ×11. Repeat preflights and agreement, not a failed route. No pilot without evidence. Identify missing observations, never assume an engine limit.
 
