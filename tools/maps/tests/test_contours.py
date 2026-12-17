@@ -48,6 +48,13 @@ class Contours(unittest.TestCase):
         self.assertEqual(result["extension"]["best"], (1, 300))
         self.assertEqual(result["extension"]["never"], 0)
         self.assertEqual(result["extension"]["selective"], dict(at=301, wrong=0, over=0))
+        # Starting below the target, the first step jumps from 1 to 5, not a clipped 3.
+        start = base.astype(np.int32)
+        goal = start.copy()
+        goal[1, 1] = 3
+        result = _extend(start, goal, goal != start)
+        self.assertEqual(result["extension"]["selective"], dict(at=301, wrong=1, over=1))
+        self.assertEqual(result["extension"]["never"], 1)
 
     def test_predictions(self):
         root = Path(self.enterContext(tempfile.TemporaryDirectory())).resolve()
