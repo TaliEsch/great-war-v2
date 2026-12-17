@@ -17,7 +17,9 @@
 
 **Tooling in parallel, no extra mechanic:** [W40 prediction](workers/W40.md), private TEST winner/turn shortcuts and [guarded fixture request plus checkpointed route](docs/tests/fast-return.md). Aim for prediction and TEST by 18 Dec evening, first applied to the Deep Front return. No feature clock extension or verification credit. P11 remains unchanged.
 
-**Current daily 0.9 `v2-day2.3`** · `eef80779b0f5`: two skirmishes plus [Deep Front selector probe](docs/tests/deep-front.md). [P10](docs/tests/deep-front.md#p10--daily-09) reached the first tactical leaf; no second deployment before focus loss. No Supply or receipt changes included.
+**Current daily 0.9 `v2-day3`** · `21097e9d14b0`: [staged offline](#17-dec-0455-utc--day-3-offline-rehearsal-only), not launched. [P16](workers/P16-contract.md) is a held Belleau observation, not a campaign retry. The sealed ZIP's instructions predate this clarification; they do not authorize play.
+
+**Earlier daily 0.9 `v2-day2.3`** · `eef80779b0f5`: two skirmishes plus [Deep Front selector probe](docs/tests/deep-front.md). [P10](docs/tests/deep-front.md#p10--daily-09) reached the first tactical leaf; no second deployment before focus loss. No Supply or receipt changes included.
 
 **Earlier daily 0.8 `v2-day2.2`**: both skirmishes plus a larger Supply order. Built from master `3672629`; lead verified [P5](workers/P5.md) Loaded, Allied May 1916 Soldier and settlement. Owner reopened the separate tagged 0.7 depot test after P2. P3 and P4 never reached campaign; [P7](workers/P7.md) ordered once in Amiens, no visible delay (H05b–H07b, H09c). Closed and removed.
 
@@ -46,6 +48,11 @@
 | Champagne AI | Deferred | No active change | No | No |
 
 **Daily integrated build · verified-only owner checkpoint 22 Dec evening unless cancelled · no freeze or fixed final deadline.** Keep all eight and maps in scope as backlog, not simultaneous designs. A skirmish does not verify a campaign feature. Play-tests run in play-test workers via `../real-game-run` (AGENTS, owner 16 Dec). At risk: precise physical damage replay, permanent point control and the cross-battle state bridge. No full railway simulator or per-unit XP system forecast.
+
+## 17 Dec 05:14 UTC · offline comparisons
+
+- [Stock expiry](docs/tests/fast-return.md#matched-clocks) and [AI replays](docs/research/ai-study.md#living-experiment-record): the clock depends on callback order; scouts can target both flanks before the main attack. No launches, no promotion. Claude requested owner approval for evaluator access. E4, E5 and P15 remain held.
+- `tools/check` #81 `1eef49c`: `21097e9` vs `54fa153` (`work/return-gate.EfV6F1Ke`), no count change. #82 `640ca3d` → `a9dc985`: both review findings fixed. `916b6a6` vs `7c56173` / `51b8e45` (`work/return-gate.zdc3oz0R` / `nv9XS16d`): 13 folders, 257 files, 166 Python, 25,789 → 25,923 / 25,930 lines, 213 → 224 shared, unchanged 58 Lua, 155 legacy, 25 maps, 4 smoke. All six full duplicate reports zero.
 
 ## 17 Dec 04:55 UTC · Day 3 offline rehearsal only
 
