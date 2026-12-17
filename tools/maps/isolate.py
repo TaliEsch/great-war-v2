@@ -275,7 +275,7 @@ def bind(work, job, run):
     source, extras = mapio.overlay(work, job, run)
     if source != maps:
         independent(source)
-        if job.mode in ("sparse", "sealed", "duplicate", "author"):
+        if job.mode in ("sparse", "sealed", "duplicate", "author", "sample"):
             check(not any(maps.glob("*")), "unexpected Documents maps")
         args.extend(extras)
         args.extend(["--ro-bind" if job.readonly else "--bind", str(source), "/" + DOCS])

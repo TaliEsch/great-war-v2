@@ -1,0 +1,109 @@
+"""Exercise room and receipt checks without private data or a running editor."""
+
+import os
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import call, patch
+
+from tools.maps import isolate, mapio
+from tools.maps.mapformat import identity, prepare, reopen
+from tools.twwf.tests import registered
+
+
+def local(path, data=b"fixture"):
+    path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+    path.write_bytes(data)
+    path.chmod(0o600)
+    return path
+
+
+class Room(unittest.TestCase):
+    def setUp(self):
+        tmp = self.enterContext(tempfile.TemporaryDirectory())
+        self.base = Path(tmp).resolve()
+        self.work = self.base / "work"
+        self.work.mkdir(mode=0o700)
+        self.sample = self.base / "game"
+        self.sample.mkdir(mode=0o700)
+        self.enterContext(patch.object(isolate, "DATA", self.sample / "Data"))
+        self.enterContext(patch.object(mapio, "ROOT", self.base))
+
+    def test_provision(self):
+        source = self.base / "source"
+        source.mkdir(mode=0o700)
+        for name in ("x", "proton", "game"):
+            (source / name).mkdir(mode=0o700)
+        for name in prepare.PARTS:
+            local(source / "game" / name)
+        local(source / "prefix/old")
+        local(source / "game/Data/part")
+        data = local(isolate.DATA / "part")
+        self.enterContext(patch.object(isolate, "NAMES", {"part"}))
+        binaries = self.enterContext(patch.object(isolate, "binaries"))
+        prepare.provision(source, self.work)
+        self.assertEqual(binaries.call_args_list, [call(source), call(self.work)])
+        self.assertTrue(data.samefile(self.work / "game/Data/part"))
+        self.assertFalse((self.work / "prefix/old").exists())
+        self.assertFalse((source / "game" / isolate.EDITOR).samefile(self.work / "game" / isolate.EDITOR))
+        with self.assertRaisesRegex(ValueError, "fresh scratch"):
+            prepare.provision(source, self.work)
+
+    def stage(self):
+        pin = identity(b"fixture")["sha256"]
+        self.enterContext(patch.object(reopen, "PINS", dict.fromkeys(reopen.PINS, pin)))
+        self.enterContext(patch.object(reopen, "MOVE", identity(b"moved")["sha256"]))
+        folder = self.sample / "SampleMods/SkirmishTestMap/Data/Art/Maps"
+        for suffix in reopen.PINS:
+            sub = "ServerObjects" if suffix.endswith(".sob") else "" if suffix == ".ted" else "Passability"
+            local(folder / sub / (reopen.STEM + suffix))
+        mock = self.enterContext(patch("tools.maps.mapformat.sob.Objects"))
+        mock.return_value.move.return_value = b"moved"
+        old = os.umask(0o077)
+        self.addCleanup(os.umask, old)
+        with patch("sys.argv", ["reopen", str(self.sample)]):
+            reopen.main()
+        mock.return_value.move.assert_called_once_with(3, "x", -8591.274414)
+        return folder / (reopen.STEM + ".ted")
+
+    def test_guard(self):
+        path = self.stage()
+        with self.assertRaisesRegex(ValueError, "private sample root"):
+            reopen.marker(self.base)
+        other = self.base / "alias"
+        other.hardlink_to(path)
+        with self.assertRaisesRegex(ValueError, "unsafe sample"):
+            reopen.marker(self.sample)
+        path.unlink()
+        path.symlink_to(other)
+        with self.assertRaisesRegex(ValueError, "unsafe sample"):
+            reopen.marker(self.sample)
+        overlay = self.work / "sample"
+        local(next(overlay.iterdir()), b"tampered")
+        with self.assertRaisesRegex(ValueError, "different sample bytes"):
+            reopen.inspect(overlay)
+        local(overlay / "extra")
+        with self.assertRaisesRegex(ValueError, "different input set"):
+            reopen.inspect(overlay)
+
+    def test_receipt(self):
+        self.stage()
+        run = self.work / "run"
+        mount = b"read-only Data and Custom_Maps, cpu0 nice19 lp1\n"
+        console = local(run / "console", mount + b"Tctl 1 81000")
+        receipt = local(run / "overlay", reopen.inspect(self.work / "sample").encode())
+        with patch.object(mapio, "readback", return_value=run) as read:
+            reopen.verify(self.work, "view")
+            read.assert_called_once_with(self.work, "sample", "view", "marker", verify_images=True)
+            console.write_bytes(b"Tctl 1 81000")
+            with self.assertRaisesRegex(ValueError, "missing mount"):
+                reopen.verify(self.work, "view")
+            console.write_bytes(mount + b"Tctl 1 92000")
+            with self.assertRaisesRegex(ValueError, "unsafe Tctl"):
+                reopen.verify(self.work, "view")
+            receipt.write_bytes(b"wrong")
+            with self.assertRaisesRegex(ValueError, "incorrect input"):
+                reopen.verify(self.work, "view")
+
+
+load_tests = registered(Room)

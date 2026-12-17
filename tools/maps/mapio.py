@@ -179,7 +179,7 @@ def configuration(doc):
     )
     policies = handoffs(doc)
     allowed = {
-        None: {"portal", "field", "crossing", "inspection", "visual", "pocket", "forest", "init"},
+        None: {"portal", "field", "crossing", "inspection", "visual", "pocket", "forest", "init", "sample"},
         "sealed": {"sealed", "duplicate"},
         "sparse": {"sparse", "author"},
     }
@@ -191,6 +191,7 @@ def configuration(doc):
             field in files
             and field != "portal"
             and mode in allowed[policies.get(field)]
+            and (mode == "sample") == (field == "sample") == (name == "sample/marker")
             and (mode == "init") == (step == "init") == (name == default + "/init"),
             "unknown bind policy",
         )
@@ -292,7 +293,7 @@ class Job:
     @property
     def readonly(self):
         """Require a read-only map mount, in addition to read-only Data."""
-        return self.mode in ("sealed", "sparse", "forest", "pocket") or self.version == "visual"
+        return self.mode in ("sealed", "sparse", "forest", "pocket", "sample") or self.version == "visual"
 
 
 def read_only(recipe, text=None):
@@ -814,6 +815,11 @@ def overlay(work, job, run):
             before = layer_listing(work, job, run)
         with (run / "overlay").open("x") as marker:
             marker.write("sparse\n" + before)
+    elif mode == "sample":
+        source = work / "sample"
+        listing = import_module("tools.maps.mapformat.reopen").inspect(source)
+        with (run / "overlay").open("x") as marker:
+            marker.write(listing)
     elif mode in ("duplicate", "sealed"):
         waist_field(work, work / "field")
         source = sealed(work) if job.version else work / "field"

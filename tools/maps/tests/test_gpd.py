@@ -18,8 +18,8 @@ from .test_mapformat import sample
 from .test_probes import cli
 
 
-def fixture(flag=1, link=0, vertex=2, empty=False):
-    meta = struct.pack("<HIH3fH3fHfHfHB", 1045, 9, 3095, 0, 0, 0, 3096, 8, 0, 4, 1049, 4, 1050, 4, 283, 1)
+def fixture(flag=1, link=0, vertex=2, empty=False, mesh=9):
+    meta = struct.pack("<HIH3fH3fHfHfHB", 1045, mesh, 3095, 0, 0, 0, 3096, 8, 0, 4, 1049, 4, 1050, 4, 283, 1)
     header = struct.pack(
         "<15I10f", 0x444E4156, 7, 1, 0, 0, 0, 1, 3, 1, 1, 0, 1, 2, 0, 1, 2, 3, 2, 4, 0, 0, 8, 0, 4, 0.025
     )
@@ -72,6 +72,9 @@ class Meshes(unittest.TestCase):
         for args in [(0, (1, 0, 0), 0), (9, (0, 0, 0), 0), (9, (1, 0, 0), -1), (9, (1, 0, 0), True)]:
             with self.assertRaises(ValueError):
                 layer.clear(*args)
+        for key in (1, [1, 0, 0], (1, 0), (True, 0, 0)):
+            with self.assertRaisesRegex(ValueError, "invalid tile key"):
+                layer.clear(9, key, 0)
         with self.assertRaisesRegex(ValueError, "expected flag"):
             Navigation(stored(flag=0)).clear(9, (1, 0, 0), 0)
 
@@ -91,7 +94,12 @@ class Meshes(unittest.TestCase):
     def test_commands(self):
         root = Path(self.enterContext(tempfile.TemporaryDirectory()))
         before, after = root / "input.gpd", root / "diff.gpd"
+        with self.assertRaisesRegex(ValueError, "expected .gpd"):
+            cli("unflag", before.with_suffix(".sob"), 9, 1, 0, 0, 0)
         before.write_bytes(stored())
+        after.write_bytes(stored(mesh=10))
+        with self.assertRaisesRegex(ValueError, "different GPD mesh sets"):
+            cli("mesh-diff", before, after)
         self.assertEqual(cli("gpd", before)[0]["meshes"]["9"]["occupied"], 1)
         folder = root / "scratch"
         folder.mkdir(mode=0o700)
@@ -121,6 +129,9 @@ class Meshes(unittest.TestCase):
         self.assertEqual(record["points"][0]["cell"], [1, 1])
         self.assertEqual(record["points"][0]["regions"], ["Example"])
         self.assertEqual(record["points"][0]["primary"][0], 3)
+        sob.write_bytes(sob.read_bytes().replace(b"1  2  3", b"100  2  3", 1))
+        with self.assertRaisesRegex(ValueError, "magnet outside grid"):
+            cli("zones", sob, cpd)
 
 
 load_tests = registered(Meshes)

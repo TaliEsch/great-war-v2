@@ -151,6 +151,16 @@ class Recipes(unittest.TestCase):
             with self.subTest(recipe=recipe, layer=layer), self.assertRaises(ValueError):
                 mapio.configuration(bad)
 
+    def test_sample_is_readonly(self):
+        job = mapio.recipe("sample/marker")
+        self.assertTrue(job.readonly)
+        drive.validate(job.steps, job.mode)
+        for key, mode in [("sample/marker", "field"), ("sample/write", "sample"), ("quentin/grid", "sample")]:
+            bad = deepcopy(mapio.MODEL)
+            bad["recipes"][key] = {"mode": mode, "sha256": "0" * 64}
+            with self.assertRaises(ValueError):
+                mapio.configuration(bad)
+
     def test_companions_and_overwrites(self):
         job = mapio.recipe("bourlon/height")
         names = [mapio.STEM + ".ted"] + [mapio.STEM + "_SHARED." + e for e in ("sob", "gpd", "cpd")]
@@ -192,6 +202,25 @@ class Launch(unittest.TestCase):
             patch.object(mapio, "selections"),
         ):
             return isolate.sandbox(self.work, self.run_dir, mapio.recipe(name), self.work)
+
+    def test_stock_sample_overlay(self):
+        sample = self.work / "sample"
+        sample.mkdir(mode=0o700)
+        with self.assertRaises(ValueError):
+            self.args("sample/marker")
+        with patch("tools.maps.mapformat.reopen.inspect", return_value="sample-receipt") as inspect:
+            args = self.args("sample/marker")
+            inspect.assert_called_once_with(sample)
+            self.assertEqual(
+                args[args.index("/" + mapio.DOCS) - 2 : args.index("/" + mapio.DOCS)], ["--ro-bind", str(sample)]
+            )
+            self.assertEqual((self.run_dir / "overlay").read_text(), "sample-receipt")
+            (self.run_dir / "overlay").unlink()
+            maps = self.work / mapio.DOCS
+            maps.mkdir(parents=True, mode=0o700)
+            (maps / "other").touch()
+            with self.assertRaises(SystemExit):
+                self.args("sample/marker")
 
     def test_bind(self):
         args = self.args("belleau/scout")
