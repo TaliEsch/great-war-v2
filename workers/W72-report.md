@@ -129,3 +129,13 @@ TWWF_SLICE_MAPS="$TWWF_SLICE_MAPS" python3 -B -m unittest tools.maps.tests.test_
 - VALE→RIDGE: all 52,520 reserve cells translate +280 rows (8,320 shared in place). Clearing either ring exactly restores dry CTRL records. GPD metadata stays fixed at (−12420,−15500); every occupied key bounds absolute vertices on a 21×26 grid, 1,200 units/30 cells per tile except final width 880 and height 1,080. +11,200 is **nine tiles plus 400**, not a tile shift.
 - `vertices` (unique coordinates) and `triangles` (unordered corner triples with multiplicity) exclude VALE CTRL geometry on both sides. Mesh 0: 84/112 added vertices match at that offset, **0/212 triangles**; zero translated added triangles on all eight affected meshes. Use the native SHARED bake at each exact mask, not dry CTRL or a shifted template. Whole-tile moves untested. Relief-only reuse still a hypothesis, not engine evidence.
 - Re-encoding generated `thionville.relief.height()` from north-up bytes via `−570 + 1110 × pixel/255`, reverse rows, truncate world height / STEP on 36/37/39: identical TED. Plane 38 differs in 450,471 cells; preserve it unless independently supplied. No derivation of 38 or 821. For CPD use decoded base × STEP, not pre-quantized height.
+
+## Dry contours
+Under heavy, with the private inputs from [dry elevations](#dry-elevations):
+```sh
+python3 -B -m tools.maps.mapformat contours "$TWWF_SLICE_MAPS/V2_THIONVILLE.ted" e9a4bb9812486e603f622c109d5df1fdd2bf9a26059846e8a041fb4c7038af4c \
+  --holdout "$TWWF_W20_CHECKPOINT/Data/Art/Maps/V2_BOURLON_01.ted" bcfeb6dc99c33165b1c193ad4b4f6f8c8499404c0c3cea05a3dbde8aa48f50ed
+python3 -B -m unittest tools.maps.tests.test_contours
+```
+- `38:820` behaves like a raised, smoothed surface, not a copy. Starting at `36:820`, each of 300 synchronous steps keeps the larger of the current sample and the nearest integer (ties up) of its 3×3 `[1,2,1]` separable average, holding the outer edge fixed. Thionville: 1,468/572,354 misses (−6…0 encoded); held-out W20: 3,153 (−10…0). Both beat 299/301 steps. **Preserve native 38.**
+- `36:821` looks contour-related. Learn the modal byte for six signs relative to base height (four diagonals, east, north, edge clamped), excluding last two rows/columns. Thionville: 57 classes, no contradictions. W20: all 568,418 seen cells correct, 898 unknown. Both: `37:821 = 38:821`, `39:821 = 255`. Thionville alone differs between 36 and 37 on 1,518 penultimate row/column cells; W20 has no such band. No rendering or gameplay interpretation proved.

@@ -46,18 +46,19 @@ BASE, SECOND = 36, 37
 
 def _groups(heights=(1, -2, 3, 4, 5, 6), colour=COLOUR, material=bytes(6), unknown=b"unchanged", **options):
     w, h = options.get("shape", (3, 2))
+    size = w * h
     surface, overlay = options.get("surface", 2), options.get("overlay", 2)
-    meta = b"".join(_micro(k, v) for k, v in [(0, w), (1, h), (49, 40.0), (4, 6), (5, 2)])
+    meta = b"".join(_micro(k, v) for k, v in [(0, w), (1, h), (49, 40.0), (4, size), (5, 2)])
     header = b"".join(_micro(k, v) for k, v in enumerate((1, w, h, 40.0, 0.048828125)))
     blocks = [(0, meta)]
     planes = {BASE: heights, **options.get("planes", {})}
     for plane in range(36, 40):
-        z = struct.pack("<6h", *planes[plane]) if plane in planes else bytes(12)
-        grids = [(819, header), (820, z), (821, bytes(6))]
+        z = struct.pack(f"<{size}h", *planes[plane]) if plane in planes else bytes(2 * size)
+        grids = [(819, header), (820, z), (821, options.get("masks", {}).get(plane, bytes(size)))]
         if plane == BASE:
-            grids.extend([(822, colour), (823, material), (824, bytes([2]) * 6), (825, bytes(6))])
+            grids.extend([(822, colour), (823, material), (824, bytes([2]) * size), (825, bytes(size))])
         if plane == SECOND:
-            grids.append((824, bytes([overlay]) * 6))
+            grids.append((824, bytes([overlay]) * size))
         blocks.append((plane, grids))
     textures = [
         (3, _micro(12, name) + _micro(19, "b") + _micro(73, "s") + _micro(20, value))

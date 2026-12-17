@@ -1,0 +1,101 @@
+"""Integer envelope, asymmetric penultimate band and independent class scoring."""
+
+import os
+import tempfile
+import unittest
+from pathlib import Path
+
+import numpy as np
+
+from tools.maps.mapformat import identity
+from tools.maps.mapformat.contours import envelope
+from tools.twwf.tests import registered
+
+from .test_probes import cli
+from .test_ted import _sample
+
+
+class Contours(unittest.TestCase):
+    def test_synchronous(self):
+        base = np.ones((3, 5), dtype="<i2")
+        base[1, 0] = 13
+        expected = base.copy()
+        expected[1, 1] = 3
+        np.testing.assert_array_equal(envelope(base, 1), expected)
+        self.assertEqual(base[1, 1], 1)
+        flat = np.full((4, 3), 32767, dtype="<i2")
+        np.testing.assert_array_equal(envelope(flat), flat)
+        for bad in (None, base.T.astype(float), base.ravel(), base - 1):
+            with self.assertRaisesRegex(ValueError, "dry TED"):
+                envelope(bad)
+        with self.assertRaisesRegex(ValueError, "invalid pass count"):
+            envelope(base, -1)
+
+    def test_predictions(self):
+        root = Path(self.enterContext(tempfile.TemporaryDirectory())).resolve()
+
+        def save(name, base, byte):
+            direct = base.ravel().tolist()
+            mask = np.full_like(base, byte, dtype="u1")
+            edge = mask.copy()
+            edge[-2, :-1] = edge[:-1, -2] = 1
+            data = _sample(
+                shape=base.shape[::-1],
+                heights=direct,
+                planes=dict.fromkeys((37, 38, 39), direct),
+                masks={36: mask.tobytes(), 37: edge.tobytes(), 38: edge.tobytes()},
+                material=bytes(mask.size),
+                colour=bytes(4 * mask.size),
+            )
+            path = root / name
+            path.write_bytes(data)
+            path.chmod(0o600)
+            return path, identity(data)["sha256"]
+
+        base = np.ones((4, 5), dtype="<i2")
+        train = save("train.ted", base, 255)
+        base[0, 0] = 17
+        second = save("test.ted", base, 215)
+        (report,) = cli("contours", *train, "--holdout", *second)
+        self.assertEqual(report["train"]["heights"]["missing"], {"count": 0})
+        self.assertEqual(report["train"]["masks"]["special"], 6)
+        self.assertEqual(report["train"]["masks"]["off_band"], 0)
+        self.assertEqual(report["holdout"]["masks"]["trained"], 1)
+        self.assertEqual(report["holdout"]["masks"]["unseen"], 4)
+        self.assertEqual(report["holdout"]["masks"]["wrong_known"], 2)
+        with self.assertRaisesRegex(ValueError, "same holdout"):
+            cli("contours", *train, "--holdout", *train)
+        with self.assertRaisesRegex(ValueError, "wrong elevation input"):
+            cli("contours", train[0], second[1])
+
+    @unittest.skipUnless(
+        {"TWWF_SLICE_MAPS", "TWWF_W20_CHECKPOINT"} <= os.environ.keys(), "private controls not provisioned"
+    )
+    def test_native(self):
+        (report,) = cli(
+            "contours",
+            Path(os.environ["TWWF_SLICE_MAPS"]) / "V2_THIONVILLE.ted",
+            "e9a4bb9812486e603f622c109d5df1fdd2bf9a26059846e8a041fb4c7038af4c",
+            "--holdout",
+            Path(os.environ["TWWF_W20_CHECKPOINT"]) / "Data/Art/Maps/V2_BOURLON_01.ted",
+            "bcfeb6dc99c33165b1c193ad4b4f6f8c8499404c0c3cea05a3dbde8aa48f50ed",
+        )
+        first = report["train"]
+        self.assertEqual(first["heights"]["missing"]["count"], 1468)
+        self.assertEqual(first["heights"]["error"], [-6, 0])
+        self.assertEqual(first["masks"]["wrong_known"], 0)
+        self.assertEqual(first["masks"]["off_band"], 0)
+        second = report["holdout"]
+        self.assertEqual(second["heights"]["missing"]["count"], 3153)
+        self.assertEqual(second["heights"]["error"], [-10, 0])
+        self.assertEqual(second["masks"]["wrong_known"], 0)
+        self.assertEqual(second["masks"]["unseen"], 898)
+        self.assertEqual(second["masks"]["unequal_36_37"], 0)
+        for record in report.values():
+            self.assertEqual(record["masks"]["unequal_37_38"], 0)
+            self.assertEqual(record["masks"]["values"]["39"], [255])
+            for key in ("prior", "next_pass"):
+                self.assertGreater(record["heights"][key], record["heights"]["missing"]["count"])
+
+
+load_tests = registered(Contours)
