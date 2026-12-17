@@ -58,8 +58,10 @@ def _regions(xml):
     result = ET.Element("ObjectTypeList")
     for source, target, owner, other in ((package.VERDUN, THIONVILLE, 1, 2), (THIONVILLE, package.VERDUN, 2, 1)):
         name = f"Strategic_Region_{source}"
-        require(name.casefold() in regions, f"missing {name}")
-        component = one(regions[name.casefold()], "StrategicRegionComponent")
+        obj = regions.get(name.casefold())
+        require(obj is not None and obj.get("Name") == name, f"missing exact {name}")
+        component = one(obj, "StrategicRegionComponent")
+        require(not component.attrib, "unexpected StrategicRegionComponent attributes")
         require(text(component, "RegionId") == str(source), f"wrong region for {name}")
         fronts = one(component, "Fronts")
         require(not fronts.attrib, "unexpected Fronts attributes")

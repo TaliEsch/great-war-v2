@@ -136,6 +136,60 @@ class Edge(unittest.TestCase):
     def test_private(self):
         self.readback(Path(os.environ["TWWF_SKIRMISH_SAMPLE"]) / "ModTools/src")
 
+    def reject(self, root, message, path=REGIONS):
+        ET.ElementTree(root).write(self.src / path)
+        with self.assertRaisesRegex(ValueError, message):
+            edge.layers(self.src)
+
+    def test_leaf_overrides(self):
+        path = "xml/Instances.xml"
+        for tag in ("ServerObjectFileName", "PassabilityFilePrefix"):
+            with self.subTest(tag=tag):
+                root = deepcopy(self.roots[path])
+                leaf = root.find(f"Instance[@Name='{package.FRONT_FAMILY}_1916']")
+                ET.SubElement(leaf, tag).text = "other"
+                self.reject(root, f"unexpected leaf override: {tag}", path)
+
+    def test_region_identity(self):
+        for name in ("other", "strategic_region_32", "Strategic_Region_20"):
+            with self.subTest(name=name):
+                root = deepcopy(self.roots[REGIONS])
+                region = root.find("ObjectTypeClass[@Name='Strategic_Region_32']")
+                if name == "Strategic_Region_20":
+                    # Swap only the names, preserving a valid graph of region IDs.
+                    root.find(f"ObjectTypeClass[@Name='{name}']").set("Name", region.get("Name"))
+                    message = "wrong region for Strategic_Region_32"
+                else:
+                    message = "missing exact Strategic_Region_32"
+                region.set("Name", name)
+                self.reject(root, message)
+
+    def test_region_attributes(self):
+        for tag in (COMPONENT, "Fronts"):
+            with self.subTest(tag=tag):
+                root = deepcopy(self.roots[REGIONS])
+                root.find(f"ObjectTypeClass[@Name='Strategic_Region_19']//{tag}").set("append", "")
+                self.reject(root, f"unexpected {tag} attributes")
+
+    def test_reciprocal_bindings(self):
+        # Keep the graph valid for forecast, but bypass the stock alias or flip both endpoints.
+        for flip, message in ((False, "unexpected layout for 19 -> 32"), (True, "wrong Thionville orientation")):
+            with self.subTest(flip=flip):
+                root = deepcopy(self.roots[REGIONS])
+                for source, target, owner in ((19, 32, 1), (32, 19, 2)):
+                    region = root.find(f"ObjectTypeClass[@Name='Strategic_Region_{source}']")
+                    entry = region.find(f"{COMPONENT}/Fronts/Entry[RegionId='{target}']")
+                    allied = entry.find(f"{OWNER}{owner}")
+                    if flip:
+                        other = entry.find(f"{OWNER}{3 - owner}")
+                        allied.text, other.text = other.text, allied.text
+                        for faction in (1, 2):
+                            marker = entry.find(f"StartMarkerIndexAsFaction{faction}")
+                            marker.text = str(1 - int(marker.text))
+                    else:
+                        allied.text = package.FRONT_FAMILY
+                self.reject(root, message)
+
     def test_refusals(self):
         instances = self.roots["xml/Instances.xml"]
         for name in (FAMILY, FAMILY + "_1916", FAMILY + "_1918"):
