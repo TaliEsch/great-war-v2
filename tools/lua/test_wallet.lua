@@ -296,7 +296,7 @@ local function experiment(fault)
     fieldObjects(env, trace)
     counters(env, h, ai, trace)
     env.Get_Is_Campaign = function()
-        return false
+        return fault == 'campaign' and trace.calls == 0
     end
     local map = env.MapData
     map.CurrentModeStringCheck = nil
@@ -328,6 +328,21 @@ experiment()
 experiment('late')
 experiment('invalid')
 experiment('mode')
+if not dir then
+    -- The real Belleau binder rejects campaign outright. Let the synthetic
+    -- binder continue so Setup can expose the missed first sample.
+    experiment('campaign')
+    for _, missing in ipairs({ 'SetObjectiveText', 'GamePhaseStarted_Handler' }) do
+        local env = sandbox()
+        local function fill() end
+        local function stock() end
+        env.FillTrenchDataByInstance = fill
+        env.SetObjectiveText, env.GamePhaseStarted_Handler = stock, stock
+        env[missing] = nil
+        load('tools/lua/V2_TESTWallet.lua', env)
+        confirm(env.FillTrenchDataByInstance == fill and env[missing] == nil)
+    end
+end
 
 -- A failed getter loses one field, not its neighbours. A broken second row
 -- must not replace the clock, spend a second sample or suppress Live.
