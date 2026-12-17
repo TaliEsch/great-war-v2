@@ -622,6 +622,7 @@ TEST_CALLBACKS = {"hq": TEST_COMMAND, "offer": TEST_OFFER}
 TEST_SCRIPT = "tools/lua/V2_TESTFinish.lua"
 TEST_STATE = "tools/lua/V2_TESTState.lua"
 TEST_WALLET = "tools/lua/V2_TESTWallet.lua"
+GROUND_GUIDE = "docs/tests/ground.md"
 WALLET_GUIDE = "docs/tests/wallet.md"
 TEST_GUIDE = "docs/tests/fast-return.md"
 TEST_ROOT = "V2_TEST"
@@ -706,8 +707,20 @@ def wallet_archive(rev, out, validate):
     return _test_archive(rev, out, files, "wallet", validate)
 
 
+def ground_archive(rev, out, lua):
+    """Seal only the private scheduled pair, with its own guide and extracted-script replay."""
+    kit = import_module("tools.maps.thionville.kit")
+    src = WORK / "game/ModTools/src"
+    files = kit.files(rev, src)
+
+    def validate(root):
+        kit.probe.replay(lua, root, src)
+
+    return _test_archive(rev, out, files, "ground", validate)
+
+
 def _test_archive(rev, out, files, name, validate):
-    guide = WALLET_GUIDE if name == "wallet" else TEST_GUIDE
+    guide = {"wallet": WALLET_GUIDE, "ground": GROUND_GUIDE}.get(name, TEST_GUIDE)
 
     def check(root):
         """Validate the extracted TEST kit before its harness runs."""
