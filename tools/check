@@ -94,20 +94,20 @@ if [[ ${GITHUB_ACTIONS:-} != true ]]; then
     "$v/bin/python3" -B - "$main/work/game/ModTools/src" <<'PYTHON'
 import sys
 from pathlib import Path
-from tools.fields import deploy
+from tools.maps.fields import deploy
 if deploy.reference(Path(sys.argv[1])) != 960:
     raise SystemExit("Private placement radius differs from the portable fixtures")
 PYTHON
 fi
-suites=(tools/{bourlon2,editor,fields,sim/tests,woodland,woodland/editor}/test_*.py)
-suites+=(tools.bellicourt.test_stage tools.bellicourt_start.test_check)
+suites=(tools/maps/{bourlon2,studio,fields,woodland,woodland/editor,tests}/test_*.py tools/sim/tests/test_*.py)
+suites+=(tools.maps.historical.bellicourt.test_stage tools.maps.historical.bellicourt_start.test_check)
 "$v/bin/python3" -B -m unittest "${suites[@]}"
 # Legacy map modules use sibling imports, so discovery must start in this directory.
 "$v/bin/python3" -B -m unittest discover -s tools/maps
 "$v/bin/python3" -EB tools/test-smoke-guard.py
 # Use the checked Lua 5.1 executable; Python's LuaJIT adapter needs a separate host library.
 "$v/usr/bin/lua5.1" - <<'LUA'
-local root = 'tools/bellicourt/'
+local root = 'tools/maps/historical/bellicourt/'
 local file = assert(io.open(root .. 'V2_Bellicourt_Probe.lua'))
 local text = assert(file:read('*a'))
 file:close()

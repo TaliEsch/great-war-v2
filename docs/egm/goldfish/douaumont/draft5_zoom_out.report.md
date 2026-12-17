@@ -49,7 +49,7 @@ The proposed function, input validation, dedicated unit tests, versioned JSON co
 
 A small offline clearance check is sensible before spending editor time. A maintained command-line application for this frozen, single-use calculation is not. The distinction matters particularly under the project schedule in `BRIEF.md:95–109`.
 
-The permitted code search found the coordinate convention in `maps/quentin/field.py:10–24`, but no equivalent disc-to-square checker in the supplied code. That absence does not establish a need to create one. Importing the Quentin generator would introduce unrelated dependencies and field-specific behaviour.
+The permitted code search found the coordinate convention in `tools/tools/maps/quentin/field.py:10–24`, but no equivalent disc-to-square checker in the supplied code. That absence does not establish a need to create one. Importing the Quentin generator would introduce unrelated dependencies and field-specific behaviour.
 
 **Simpler alternative**
 

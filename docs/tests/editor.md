@@ -14,13 +14,13 @@ Use a **fresh private worktree**, no `work` symlink or pre-existing data. No Ste
 From worktree root, queue **one job at a time**. This shorthand shows the actions, not a single shell pipeline. For **each** row below run `/usr/bin/node /home/tali/.local/lib/node_modules/@openchamber/web/build/bin/heavy.cjs wait 'W3 short label'` with a short foreground timeout. When admitted use the same helper with `claim TICKET --` followed by **just that row**. Wait for completion; on any error stop and inspect the private evidence. Never reuse tickets or launch the driver directly.
 
 ```text
-tools/editor/prepare
-python3 -B maps/quentin/field.py
-tools/editor/launch clean tools/editor/create.steps
-tools/editor/launch freshpass tools/editor/generate.steps
-tools/editor/launch opened tools/editor/reopen.steps
-python3 -B tools/editor/verify.py clean freshpass opened
-python3 -B tools/editor/test_editor.py
+tools/maps/studio/prepare
+python3 -B tools/tools/tools/maps/quentin/field.py
+tools/maps/studio/launch clean tools/maps/studio/create.steps
+tools/maps/studio/launch freshpass tools/maps/studio/generate.steps
+tools/maps/studio/launch opened tools/maps/studio/reopen.steps
+python3 -B tools/maps/studio/verify.py clean freshpass opened
+python3 -B tools/maps/studio/test_editor.py
 ```
 
 - On this W3 branch the outputs already exist. Just the last two rows suffice to check them; `reopen` accepts a fresh tag if another export is necessary. Names are fixed and overwrites refused. Don't delete anyone's work or reuse a prefix to get around a warning. GUI waits and positions are build-, language-, display- and software-renderer-specific. A miss is a failed attempt, not evidence of an unsupported format. Inspect `work/runs/<tag>/{console,steps,*.txt,*.png}` (monotonic seconds, steps, X titles and screenshots). Use a new tag and a clean private sandbox after a partial save. Never click through an unexpected prompt on the host.
@@ -43,10 +43,10 @@ Root for all private evidence: `/home/tali/Tali/AI/GreatWar/twwf-wt-W3/work/`. C
 
 ## 16 Dec · shared editor slots
 
-Claude's 01:57 change supersedes the single-lock launch instruction, not the restrictions on when a launch is permitted. New `tools/editor/launch` calls enter the supplied `editor-lock` exactly once; do **not** double-wrap or run `isolate.py` independently. `flock` is a transient subprocess in this helper. Match the inherited whole-file exclusive lock in `/proc/*/fdinfo` in both wrapper and child, not a stale PID in `/proc/locks`. Only exempt the other slot's independently identified editor process family from the idle check. Keep rejecting client/server signs, orphan Wine processes, a second local author on the same private directory, missing sensor, hot CPU or an unverifiable slot. The Data bind is read-only even for old full copies. The deadline is inside the sandbox; leave the entire foreground job alone until teardown. As before, the coordination mechanism cannot exclude uncoordinated owner actions.
+Claude's 01:57 change supersedes the single-lock launch instruction, not the restrictions on when a launch is permitted. New `tools/maps/studio/launch` calls enter the supplied `editor-lock` exactly once; do **not** double-wrap or run `isolate.py` independently. `flock` is a transient subprocess in this helper. Match the inherited whole-file exclusive lock in `/proc/*/fdinfo` in both wrapper and child, not a stale PID in `/proc/locks`. Only exempt the other slot's independently identified editor process family from the idle check. Keep rejecting client/server signs, orphan Wine processes, a second local author on the same private directory, missing sensor, hot CPU or an unverifiable slot. The Data bind is read-only even for old full copies. The deadline is inside the sandbox; leave the entire foreground job alone until teardown. As before, the coordination mechanism cannot exclude uncoordinated owner actions.
 
 Only if separately cleared, `tools/private-smoke` invokes `editor-lock --game` for **all** its supported modes, including display, before service actions or software startup; developer modes still refuse. No change to controller, Steam Cloud, owner or run-duration restrictions. No permission for workers to launch any game. See `workers/README.md` for future packages.
 
 Inert checks (16 Dec, 02:07 UTC): the supplied helper held a verifiable editor slot in the parent and child; a distinct `editor-lock --game` invocation around a **lock inspector only** held all three files simultaneously. The four heat-guard cases used synthetic readings, including rejection at 74 °C before launch and stop at 85 °C. Neither check started a game or accessed a profile.
 
-16 Dec, 03:44 UTC: `tools/editor/launch` now requires a colder start (**below 62°C**) on both sides of service checks and again inside bwrap, after acquiring its slot. No relaxation of the live cutoff (85°C). The lock wait can invalidate an earlier temperature snapshot. `test_watch` exercises the new boundary, including 74.375°C as refused by the previous limit in `tri1`.
+16 Dec, 03:44 UTC: `tools/maps/studio/launch` now requires a colder start (**below 62°C**) on both sides of service checks and again inside bwrap, after acquiring its slot. No relaxation of the live cutoff (85°C). The lock wait can invalidate an earlier temperature snapshot. `test_watch` exercises the new boundary, including 74.375°C as refused by the previous limit in `tri1`.

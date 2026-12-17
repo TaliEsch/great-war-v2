@@ -3,7 +3,7 @@
 import unittest
 from unittest.mock import Mock
 
-from tools.twwf.mapio import temperatures
+from tools.maps.mapio import temperatures
 from tools.twwf.tests import registered
 from tools.twwf.thermal import monitor, read
 

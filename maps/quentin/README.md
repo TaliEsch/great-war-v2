@@ -1,7 +1,7 @@
 # St Quentin Canal · Bellicourt to Riqueval
 
 ## Interface
-- Example: `from maps.quentin import field, tint, harvest`;
+- Example: `from tools.maps.quentin import field, tint, harvest`;
   `raster = field.encode(field.relief())`; `field.graph(raster)` returns the v1 corridor
   proposal stored in [portal.json](portal.json). `field.guide(field.relief())` draws an RGB trace.
 - [field.py](field.py) supplies world and pixel transforms, heights and three claim centres.
@@ -16,10 +16,10 @@
   the crossing is raised land, not stacked terrain or a simulated tunnel.
 - West/Allied and east/Central graph starts are staging proxies, not saved spawn markers.
   The fourth claim tuple value separates approaches; it is not a capture radius.
-- [verify.py](../../tools/editor/verify.py) requires the regenerated graph and height input
+- [verify.py](../../tools/maps/studio/verify.py) requires the regenerated graph and height input
   to match, dry ±400-unit corridors and access to remaining goals after any one node loss.
   The generators alone do not enforce those checks. Paint is not cover or movement data.
-- Controls: [corridors](../../tools/editor/test_editor.py) and [colour](../../tools/editor/test_scenery.py).
+- Controls: [corridors](../../tools/maps/studio/test_editor.py) and [colour](../../tools/maps/studio/test_scenery.py).
 
 ## Side effects
 - Imports and image functions do not save files. Running `field.py` rewrites tracked

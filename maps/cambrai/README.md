@@ -2,9 +2,9 @@
 
 ## Interface
 - [bourlon.py](bourlon.py) supplies original relief and a separate early corridor sketch.
-  Example: `from maps.cambrai.bourlon import relief, approaches`;
+  Example: `from tools.maps.cambrai.bourlon import relief, approaches`;
   `image = relief()` returns a NumPy uint8 array; `approaches(image)` returns a v1 graph.
-- [Bourlon terrain](../../tools/bourlon2/terrain.py) imports `relief`, `LOW`, `HIGH`, `COLS`, `ROWS`.
+- [Bourlon terrain](../../tools/maps/bourlon2/terrain.py) imports `relief`, `LOW`, `HIGH`, `COLS`, `ROWS`.
   Its four claims come from [field.json](../bourlon/field.json), not this three-goal graph.
 - See the [dated study and scale limits](../../docs/research/cambrai-terrain.md).
 
@@ -17,7 +17,7 @@
   Out-of-contract shapes or values can raise or silently change heights.
 - Straight corridors are partial proposals, without movement or tree masks. Use
   [topology.py](../../tools/maps/topology.py) for graph checks and the downstream
-  [field controls](../../tools/bourlon2/test_field.py) for relief and placement constraints.
+  [field controls](../../tools/maps/bourlon2/test_field.py) for relief and placement constraints.
 
 ## Side effects
 - Imports and function calls produce in-memory values, not native layers or gameplay changes.

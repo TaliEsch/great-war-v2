@@ -12,8 +12,9 @@ import zlib
 import numpy as np
 from PIL import Image
 
-from .mapio import ROOT, private
-from .screen import crop
+from tools.maps.mapio import ROOT, private
+from tools.maps.screen import crop
+
 from .validation import SEATS, require, unique
 
 EVIDENCE = ROOT.parent / "play-evidence"

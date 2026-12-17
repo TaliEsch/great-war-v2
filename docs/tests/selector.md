@@ -3,8 +3,8 @@
 From the checkout root in a heavy claim, against the private `work/game/ModTools/src/xml` copy. Forecast each visit **before** reading the deployment ID. No game, archive, profile, save or cache involved.
 
 ```sh
-python3 -B -m tools.selector 19 32 allied 1916-05 0 --multiplier 40
-python3 -B -m tools.selector 19 32 allied 1916-06 1 --multiplier 40
+python3 -B -m tools.maps.selector 19 32 allied 1916-05 0 --multiplier 40
+python3 -B -m tools.maps.selector 19 32 allied 1916-06 1 --multiplier 40
 ```
 
 **Private run, 16 Dec 2026, build 17044257.** Python 3.14.4, `time` wall clock 0.084 s and 0.083 s respectively (one process per visit, including parsing). Both resolved `FAR_MAP_I_NORMAL_SIDE_A`, markers 0→1, family `FAR_20x25_MAP_02_000_ALLIED`. CLI summary; each suffix below appends to that family:
@@ -22,6 +22,6 @@ python3 -B -m tools.selector 19 32 allied 1916-06 1 --multiplier 40
 
 ## Coverage and limits
 
-- Private XML: 30 of 550 directed entries named; 520 unnamed. For the latter, list both orientations of all 11 adjacent pairs (`GameConstants.xml:633–702`), **not** draws or probabilities. `python3 -B -m tools.selector 1 22 allied 1916-06 1 --age 17` demonstrates ambiguity. Only with independent family information append e.g. `--family FAR_20x22_MAP_04_000_ALLIED` (or an alias); a dated leaf is not a valid input. See [scope](../research/front-memory.md#scope-check--why-an-allied-leaf-is-not-a-region-id).
-- Synthetic only: `python3 -B -m unittest tools.twwf.tests.test_variant` under a heavy claim. Covers both visits, 11/12/36/37, date equality, observed age, swapped owners, shared families, unordered XML, pooled/undated cases and malformed data. No balance or gameplay claim.
+- Private XML: 30 of 550 directed entries named; 520 unnamed. For the latter, list both orientations of all 11 adjacent pairs (`GameConstants.xml:633–702`), **not** draws or probabilities. `python3 -B -m tools.maps.selector 1 22 allied 1916-06 1 --age 17` demonstrates ambiguity. Only with independent family information append e.g. `--family FAR_20x22_MAP_04_000_ALLIED` (or an alias); a dated leaf is not a valid input. See [scope](../research/front-memory.md#scope-check--why-an-allied-leaf-is-not-a-region-id).
+- Synthetic only: `python3 -B -m unittest tools.maps.tests.test_variant` under a heavy claim. Covers both visits, 11/12/36/37, date equality, observed age, swapped owners, shared families, unordered XML, pooled/undated cases and malformed data. No balance or gameplay claim.
 - Compare [both deployments](deep-front.md#score-only-the-selector) in **one campaign**: same pending header, owners, R32, independent N/age, raw ID and entry tag, no intervening battle. Only the probe predicts a switch. Missing/conflicting evidence is inconclusive; selection would not prove terrain movement, retained works or regional scope of a global scalar. `tools.twwf.package.front_stock` separately pins the specific stock probe inputs; this predictor is not an archive validator.
