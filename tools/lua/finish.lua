@@ -306,7 +306,7 @@ local function trial(winner, scale, variant, swap)
     end
     conclude()
 end
-if dir then
+local function replay_kit()
     if arg[5] then
         for _, entry in ipairs({ 'A', 'B' }) do
             local verify = field(dir, environment(entry), entry, function() end, ground_id(entry))
@@ -316,6 +316,9 @@ if dir then
     end
     trial(selected, tier)
     trial(selected, tier, 'B')
+end
+if dir then
+    replay_kit()
 else
     for _, winner in ipairs({ 'attacker', 'defender' }) do
         for scale = 1, 2 do
