@@ -57,7 +57,7 @@ class Scenery(unittest.TestCase):
                     scenery.visual_files()
 
     def test_colour_registration(self):
-        image = scenery.harvest.paint()
+        (_, image), (_, preview) = scenery.layers(field, "harvest")
         self.assertEqual(image.size, (683, 838))
         rgb = np.asarray(image, dtype=int)
         # Only the actual bed should read as blue. Use a one-pixel margin
@@ -70,7 +70,6 @@ class Scenery(unittest.TestCase):
             self.assertTrue(water[field.pixel(0, y)[::-1]])
         for y in [-9220, 400, 8600]:
             self.assertFalse(water[field.pixel(0, y)[::-1]])
-        preview = scenery.harvest.preview(image)
         self.assertEqual(preview.size, (1024, 1024))
         self.assertEqual(preview.getextrema()[3], (255, 255))
 

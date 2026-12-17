@@ -1,7 +1,7 @@
 -- Private TEST only. Install after the field and ground adapters, before the finish hook.
 local phase, setup, tick = GamePhaseStarted_Handler, SetObjectiveText, CTrenchPauseTimer
 if type(phase) ~= 'function' or type(setup) ~= 'function' then
-    return true
+    return function() end
 end
 
 local imported, read = pcall(require, 'MapScripts.V2_TESTWork')
@@ -33,16 +33,33 @@ if type(fill) == 'function' then
 end
 
 local stage, ready, half, serial = nil, false, false, 0
-local function showEarly()
+local bounds
+local function banner()
     local row = Phase01_ObjectiveObjects.MainObjective.Obj
     if row == 'designerTextListBoxrow3' then
-        Misc.ListBoxText_Set_Text('designerTextListBox', row, 'E ' .. earliest, false)
+        local text = 'E ' .. earliest
+        if serial % 4 == 2 then
+            local ok, value = pcall(bounds)
+            text = 'Map ?'
+            if
+                ok
+                and type(value) == 'string'
+                and value:match('^X%-?%d+:%-?%d+ Y%-?%d+:%-?%d+$')
+                and #value <= 30
+            then
+                text = value
+            end
+        end
+        Misc.ListBoxText_Set_Text('designerTextListBox', row, text, false)
     end
 end
 
 local function refresh()
     if not ready or not stage or MapData.CurrentModeStringCheck ~= 'CAMPAIGN' then
         return
+    end
+    if stage == 'D' and serial % 2 == 0 then
+        pcall(banner)
     end
     local row = Phase01_ObjectiveObjects.Bonus_02.Obj
     if row == 'designerTextListBoxrow2' then
@@ -67,9 +84,6 @@ end
 local function onSetup()
     if stage and not ready and MapData.CurrentModeStringCheck == 'CAMPAIGN' then
         ready = true
-        if stage == 'D' then
-            pcall(showEarly)
-        end
         refresh()
     end
 end
@@ -101,4 +115,6 @@ if type(tick) == 'function' then
         return after(onTick, nil, tick(...))
     end
 end
-return true
+return function(reader)
+    bounds = reader
+end

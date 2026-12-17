@@ -64,9 +64,9 @@ before = sys.path.copy()
 from tools.maps.studio import cross_stage, deployment, cross_bundle, crossing, verify
 from tools.twwf import package
 from tools.maps import editor, skirmish
-from tools.maps.quentin import field
+from tools.maps.mapformat.design import design
 assert before == sys.path
-assert verify.field is crossing.field is field
+assert verify.field is crossing.field is design('quentin')
 assert cross_stage.inventory is cross_bundle.inventory
 assert cross_stage.archive_check is package.archive_check
 assert editor.parse_sob is skirmish.parse_sob is deployment.parse_sob

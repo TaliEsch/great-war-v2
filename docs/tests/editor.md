@@ -15,7 +15,9 @@ From worktree root, queue **one job at a time**. This shorthand shows the action
 
 ```text
 tools/maps/studio/prepare
-python3 -B tools/maps/quentin/field.py
+mkdir -m 700 -p work/inputs
+python3 -B -m tools.maps.mapformat.render quentin "$PWD/work/inputs"
+python3 -B -m tools.maps.mapformat.render quentin "$PWD/work/inputs" guide
 tools/maps/studio/launch clean tools/editor/create.steps
 tools/maps/studio/launch freshpass tools/editor/generate.steps
 tools/maps/studio/launch opened tools/editor/reopen.steps
