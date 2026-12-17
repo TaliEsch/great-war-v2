@@ -4,7 +4,7 @@
 
 **Verified milestones (separate, no growth credit):** [E10](docs/tests/E10.md) ×40 A→B with [E11](docs/tests/E11.md) ×11 A→A matched control; [E17](docs/tests/E17.md) German surrender → attacking Great Victory → Thionville 4→3; [E24](docs/tests/E24.md) loaded VALE bounds and saw two German companies in the May Advanced trench (narrow scan only); [E23](docs/tests/E23.md) Four Layers loaded and one company moved (no per-file effect inferred); [E25](docs/tests/E25.md) a player-paid trench returned empty on VALE after a hold and accepted a fresh garrison without rebuilding.
 
-**Next expected mechanic: Deep Front, push versus hold on 19→32, target 18 Dec morning UTC. At risk.** P34 did not reach June. [P35b/E25](docs/tests/E25.md) established retention on a hold only. [P36/E26](workers/P36-contract.md) then tests the same selector after a win, not movement. A growth run needs a real win at Thionville, a settled star loss and a return on the shifted window with the captured trench usable, not a TEST visit schedule. No supported grade selector confirmed yet; no honest growth forecast from the control. No clock reset.
+**Next expected mechanic: Deep Front, push versus hold on 19→32, target 18 Dec morning UTC. At risk.** P34 did not reach June. [P35b/E25](docs/tests/E25.md) established retention on a hold only. [P37/E27](workers/P37.md) tests the same selector after a win, not movement. A growth run needs a real win at Thionville, a settled star loss and a return on the shifted window with the captured trench usable, not a TEST visit schedule. No supported grade selector confirmed yet; no honest growth forecast from the control. No clock reset.
 
 - [E10](docs/tests/E10.md): selected B after **losing**; a global test multiplier isn't movement earned in battle.
 - [E11](docs/tests/E11.md): held A after the matched loss; the control isolates selection, not possession or persistence.
@@ -17,6 +17,7 @@
 
 ## Latest results · 17 Dec UTC
 
+- 21:05 · P37 reached June but stopped before order confirmation: passive frames landed outside the agreed 15 seconds. No June field measurement. Client exited normally at 21:06:33. Tctl hit 95°C **after** exit. Guard stopped (75), removed and restored 21:07:50. P37b held pending a safe change, then capture the passive sequence before opening the viewer, not more clicks. Compare only with the [published hold](docs/tests/E11.md).
 - 20:15 · P36 ran out of time before the return. P36b closed before Loaded verification, overlapping a network outage. Both removed and restored. Guard refused later playback. No June observation. [P37](workers/P37.md) uses a fresh tester on the unchanged offer.
 
 - 19:23 · P35b reached an untouched June deployment. [E25](docs/tests/E25.md) confirmed the same position, facing and owner, empty before new infantry. No capture or shifted bounds. Closed, removed and restored.
@@ -50,7 +51,7 @@
 | Seasons and mud | SHOULD | No V2 change | No | No |
 | [Better AI and fair difficulty](docs/research/ai-opponent.md) | SHOULD · paused | Stock observations only; no matched arms or V2 change | No | No |
 | Rail logistics | SHOULD | No rail rules | No | No |
-| Supply order size | Logistics pilot | [1,000 Gold per order](docs/designs/preparation.md#supply-orders--08-pilot), not rail or a delivery delay | **Yes**, [P5 F04b–F07b](docs/tests/preparation.md#p5--one-order-settled): −1,000 Gold, +400 Supply, (5) → (4) | No, 0.8 only |
+| Supply order size | Logistics pilot | [1,000 Gold per order](docs/designs/preparation.md#supply-orders--08-pilot), not rail or a delivery delay | **Yes**, [P5 F04b–F07b](docs/tests/preparation.md#p5--one-order-settled), [E1 audit](docs/tests/E1.md): −1,000 Gold, +400 Supply, (5) → (4) | No, 0.8 only |
 | [Research labs and unlock economy](docs/designs/research.md) | XML-only labs and unlock payment cut | No implementation | No | No |
 | Frontline upkeep | [Cut: quote and settlement missing](docs/designs/upkeep.md); see [shared economy](docs/designs/campaign-v2.md#one-campaign-economy) | No | No | No |
 | Lessons and doctrine | COULD | No | No | No |
