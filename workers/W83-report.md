@@ -49,7 +49,7 @@ Approved physical `work` only: two Belleau and one Bourlon offline handoffs name
 set -euo pipefail
 umask 077
 export OPENBLAS_NUM_THREADS=1
-base=2396c15
+base=838501f
 t=$(mktemp -d /tmp/opencode/reopens.XXXXXX)
 mkdir "$t"/{old,new}
 git archive "$base" tools maps mod docs/WOOD-TRIAL.md | tar -xC "$t/old"
@@ -60,6 +60,6 @@ args=("$(realpath -e work)" "$PWD" "$(git rev-parse "$base")")
 (cd "$t/new" && python3 -EB -m tools.maps.tests.replay current "${args[@]}" && python3 -EB -m tools.maps.tests.replay exact "$t/old" "$t/new" | sha256sum)
 ```
 
-Replay against 2396c15: 52 byte-identical files (SHA-256 of `exact` stdout `644a09238458e810e3023e49b5151fd90d1b8505565e8b362401f991f92364bb`), including all 18 staged members, three deployment and survey sets, target distances, brush drags, both guides and card diagrams, and reserve sheets. No provenance exceptions. No new editor or gameplay claim.
+Replay against 838501f: 52 byte-identical files (SHA-256 of `exact` stdout `644a09238458e810e3023e49b5151fd90d1b8505565e8b362401f991f92364bb`), including all 18 staged members, three deployment and survey sets, target distances, brush drags, both guides and card diagrams, and reserve sheets. No provenance exceptions. No new editor or gameplay claim.
 
-Tracked `tools/maps/`: Python 23,826 → 23,824 (−2); all text 25,479 → 25,477 (−2). This includes the second replay and synthetic refusal tests. Still +453 Python vs f5d81dc. Next: deployment runs and W9 pins; other inventory groups and the Thionville native comparison remain open.
+Tracked `tools/maps/`: Python 23,948 → 24,052 (+104); all text 25,601 → 25,705 (+104). Production Python −73, tests and replay +177, including paired refusal and dirty-tree controls. Across these two folds: +99 Python, +101 text. Overall +681 Python vs f5d81dc, including other development. Recover the temporary growth through deployment and shared moving-window work, not reduced coverage. Next: deployment runs and W9 pins; other inventory groups and the Thionville native comparison remain open.
