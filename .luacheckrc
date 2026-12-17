@@ -69,6 +69,11 @@ files['tools/lua/V2_TESTFinish.lua'] = {
                               'Get_Current_Front_Battle_Count'}}}
 }
 
+files['tools/lua/V2_TESTOffer.lua'] = {
+    read_globals = {'Create_Timer','Start_Timer','AIEventTest',
+        Phase01_ObjectiveObjects = {fields = {MainObjective = {fields = {'main_timer_count'}}}}}
+}
+
 files['tools/lua/V2_TESTCommand.lua'] = {
     read_globals = {'Get_Object_By_Name','Is_Object_Valid','Get_Object_Name','Get_Object_ID',
         'Get_Capture_Point_Owning_Team', PGServer = {fields = {'Kill_Object'}},

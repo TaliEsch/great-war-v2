@@ -42,9 +42,9 @@ if __name__ == "__main__":
     parser.add_argument(
         "--TEST",
         required=True,
-        choices=("attacker", "defender", "clock", "hq", "wallet"),
+        choices=("attacker", "defender", "clock", "hq", "offer", "wallet"),
         dest="winner",
-        help="choose a winner, shorten the clock, test the opposing HQ or observe skirmish budgets",
+        help="choose a winner, shorten the clock, test HQ, offer German surrender or observe budgets",
     )
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--scale", type=int, choices=(1, 2), help="1 ordinary, 2 great (requested only)")
@@ -53,5 +53,5 @@ if __name__ == "__main__":
     if (args.winner in {"clock", "hq"}) != (args.multiplier is not None) or (
         args.winner in {"attacker", "defender"}
     ) != (args.scale is not None):
-        parser.error("clock or hq requires --multiplier; a winner requires --scale; wallet takes neither")
-    build(winner=args.winner, scale=args.multiplier or args.scale)
+        parser.error("clock or hq requires --multiplier; a winner requires --scale; offer and wallet take neither")
+    build(winner=args.winner, scale=11 if args.winner == "offer" else args.multiplier or args.scale)
