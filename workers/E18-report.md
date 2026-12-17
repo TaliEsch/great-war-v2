@@ -1,0 +1,1 @@
+[E18 evaluation](../docs/tests/E18.md): P28 stopped before the price edit. Enemy Siege/Air did not match the required Infantry baseline. No tactical comparison or promotion. Confirm the opponent preset before varying one purchase.
