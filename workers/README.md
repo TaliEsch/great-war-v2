@@ -1,8 +1,12 @@
-# Worker essentials · 16 Dec 2026
+# Worker essentials · 17 Dec 2026
 
 Follow [AGENTS](../AGENTS.md), [SANITY](../docs/SANITY.md) and your assigned brief only. No worker dispatch by workers. No writing through shared `work`; use private 0700 scratch with umask 077. Commit every 60–90 minutes or sooner. Report ≤15 lines including evidence, gaps and next action. No self-certification.
 
 Public source: keep private materials out of commits and PRs. All work including reports goes on `w/<ID>` via `../pr-open` with `--why`. Never push directly, merge a fork or change master.
+
+## Evidence access before launch
+
+[Project read access](../OWNER-DECISIONS.md#17-dec--project-read-access) is not permission to browse other runs. P alone writes the new private run folder (physical, mode 0700, umask 077). Before release, P and E independently open a harmless text marker and synthetic PNG there using the exact viewers and paths intended for evidence. Both report what they saw. A readable marker alone did not prevent [P15’s stop](../docs/tests/E5.md). No desktop capture for this check. On denial stop and notify the lead, never copy or bypass. E reads only, after explicit clearance.
 
 ## P workers only
 
