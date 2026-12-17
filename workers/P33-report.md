@@ -1,0 +1,14 @@
+# P33 · [Four Layers](P33-contract.md) · 17 Dec 2026 UTC
+- P33/E23 agreed `c2fcf9c683ad` and read both synthetic files. Build 17044257 attested, pause clear, [editor reopen](../maps/sample/README.md) confirmed. Private P33 and P33b originals, `pins.log`, `phase.log`, `state.txt`, `replay.log`, `heavy.log`, `runner.log`.
+- [Layers](P33.md) `f8759c6fadce`: ZIP and 20 member checksums matched. Unpacked TED, CTRL objects, both CTRL and SHARED navigation pairs matched the six edited hashes, including both negative zeros. SHARED objects matched stock.
+- Offline, no save warning seen. First intro without input; notice not observed. `auto-manager-end` Skirmish Map V2_TEST Layers, FOUR LAYERS / SAMPLE, all off → `pending` Layers alone enabled → `restart` one confirmation at 17:56:57.
+- `menu2`, `afterNotice`, `postNotice`, `notice60`: identical photosensitivity screens 17:59:55–18:00:49 despite Space at 18:00:02. No OS dialog seen. Stopped on uncertainty; no further input.
+- Lead requested guarded abort 18:01:30. Closure by guard drain, no second exit marker. V2_TEST removed, restoration confirmed (settings retained), peak 83.875°C, exit 75 at 18:02:37. Loaded unknown; no match.
+- P33b separate release, fresh preflights, same pins and contract, passive intro only. No notice or save warning seen. Offline `auto-manager-end` Layers alone Loaded first client, no activation or restart.
+- `launch` → `load` → `untouched` confirmation → `deployment`: V2 TEST FOUR LAYERS, Clean, Early War, Summer, visibly clear. British Empire vs Central Powers, Soldier, Infantry 4,700 + 2,000 reserves, 20:00.
+- `provided` → `southwest`: 6,700 → 6,730, four artillery cards, teal ring by SW HQ but no distinct cyan cell. `A` flat east approach, `B` and `Y` by river, `X` near forest, `northHQ` NW. Both stars, blue A/B and red X/Y visible, no obvious gaps or errors.
+- `price` → `placed`: one British Infantry at SW HQ for 5, 6,730 → 6,725, 4 → 5/30. `begin` 19:58 at 1×. `select` 225/225. `aim` → `order` 19:22 one move to grass roughly halfway east to A. No other orders, abilities or speed changes.
+- `departure` 19:20 route from HQ. `move10/20/30` 19:12 on grass east of HQ → 19:02 at diagonal trench → 18:52 beyond it. `destination` 18:41 on grass near target, still 225/225.
+- No offer seen. `surrender` → `result` → `finalResult` Great Loss 0:2,960. `exitPrompt` confirmed without saving at 18:26:38.
+- Client exited 18:26:40. Closed, V2_TEST removed, restoration confirmed (settings retained), peak 87.375°C, exit 0 at 18:27:44.
+- E23 to assess both runs separately. The sample binds SHARED pathing; movement cannot identify which files the engine read, isolate each edit’s effect or prove the company crossed the edited cell.
