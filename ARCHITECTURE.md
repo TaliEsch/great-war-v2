@@ -67,7 +67,7 @@ Use the same quote, eligibility, affordability and settlement rules for human an
 
 ### Separate TEST grade investigation
 
-[One offline worker](workers/W67.md) assesses a supported route to a chosen tactical grade. No loader or install guard exists for this. Require supported interfaces, a reviewed, version-bound backup/install/verify/remove guard with failure recovery and one independent P/E test before claiming any result. Keep private, no Steam interaction or campaign edits. Cut if impractical. This exception does not activate the gameplay fallback.
+[W67](workers/W67-report.md) found no supported DLL or grade commit interface. No loader or guard for DLLs. [Private offer probe](docs/tests/fast-return.md#one-german-surrender-offer): `tools.finish --TEST offer` → `package.finish_archive` at ×11 → A-only `V2_TESTFinish` first live gate → `V2_TESTOffer` one-shot timer → stock `AIEventTest`. A human accepts in the UI. This bypasses AI eligibility, not scoring or ownership signals. Distinguish visible offer, automatic end, objective credit, native debrief, campaign result and [settled stars](workers/W64-report.md). No campaign mutation.
 
 ### Conditional engine fallback
 
