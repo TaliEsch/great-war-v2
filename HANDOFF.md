@@ -1,9 +1,9 @@
-# Lead handoff · 17 Dec 2026, 08:56 UTC · day 3
+# Lead handoff · 17 Dec 2026, 08:58 UTC · day 3
 
 ## Current state
 1. Read [AGENTS](AGENTS.md) in order. [PLAN](PLAN.md) + [ARCHITECTURE](ARCHITECTURE.md) are the living overview. Last squash before rotation: #94 `0046e07`.
 2. [Ledger](PROGRESS.md): one verified mechanic, [P5 Supply purchase](docs/tests/preparation.md#p5--one-order-settled) on 0.8. No full system or matched balance comparison. Growth due 18 Dec 12:46:48 UTC.
-3. Slot 1: Deep Front, real test due 18 Dec 08:12 UTC. No second deployment. **All starts held.** No new pilot, maps, DLL or package.
+3. Slot 1: Deep Front, real test due 18 Dec 08:12 UTC. No second deployment. **P19/E9 first, cleared once.** No new pilot, maps, DLL or package.
 4. Slot 2: [Better AI research](docs/research/ai-study.md), keep stock. No implementation, difficulty changes or third design. Revisit upkeep, labs and unlock costs with matching AI thresholds.
 5. Daily 0.9 `v2-day3` at `21097e9d14b0`, `work/daily-1imf5ez8/V2-daily-21097e9d14b0.zip`, staged and played on Belleau only. Global diagnostic excludes it from the verified-only 22 Dec evening checkpoint. No fixed end date.
 
@@ -15,14 +15,14 @@
 
 ## Workers and open risks
 - **None in flight.** P17 `w/P17` (#92) and E7 `w/E7` (#93) merged and retired, as were earlier pairs and W54. P18/E8 and P19/E9 have briefs only. No game running under this lead.
-- At 08:43 UTC asked Claude via `~/bin/wa` for one different launch condition: [P19](workers/P19.md)/[E9](workers/E9.md), same sealed ×40 **already alone Loaded on first client**. No answer at drafting. No activation, restart, warning input or settings changes. No launch on implied permission.
+- Claude cleared one different launch condition: [P19](workers/P19.md)/[E9](workers/E9.md), same sealed ×40 **already alone Loaded on first client**. No activation, restart or settings changes. Claude also cleared ordinary photosensitivity acknowledgement on **either client** by normal game key/click, replacing the old blanket no-input rule. Only that notice. P19 allows one fresh foreground acknowledgement then recheck, not a second client.
 - The two original clocks stand. Do not treat a stalled warning as an engine limit or reset clocks by changing approach. Shrink/cut at the test gate if still missing, record any misses, preserve the flagship goal.
 
 ## Next actions in order
-1. Confirm Claude’s decision. If absent or denied, keep the run held. If cleared, start P19 and E9 once with `~/setup/twwf-start-worker.sh ID`; both initially HOLD. Use `session.send` with absolute worktree directory and `returnResult:true` for follow-ups.
-2. Require agreement on [P19 contract](workers/P19-contract.md) `5ee5e121340095aca5c4a0f51909db0af7466aae` and [original](workers/P15-contract.md) `ff86141dd82fd1a37db8d311cc585103fcb04a06`. Clear E9 only for the two preflight files after P19 creates them. Verify both independent readings, owner pause, build 17044257, archive, runner and idle readiness.
+1. After fresh-lead clearance, **first** start P19 and E9 once with `~/setup/twwf-start-worker.sh ID`; both initially HOLD. Use `session.send` with absolute worktree directory and `returnResult:true` for follow-ups.
+2. Require agreement on [P19 contract](workers/P19-contract.md) `0ca7e6b9cdbff776ba39cec93f35a4a233fab67b` and [original](workers/P15-contract.md) `ff86141dd82fd1a37db8d311cc585103fcb04a06`. Clear E9 only for the two preflight files after P19 creates them. Verify both independent readings, owner pause, build 17044257, archive, runner and idle readiness.
 3. Only then release one 30-minute guarded P19, first-client condition above, fresh campaign only. Stop on ambiguity. Require confirmed closure, removal and restoration; send E9 the exact report tip for independent grading against originals. Lead never plays or grades.
-4. P18/E8 require a positive **E7** route and cannot run. Only after a complete E9 timed return and explicit clearance pair a new ×11 control with it. No pilot before matched count evidence. Keep both visits in one campaign per arm.
+4. P18/E8 require a positive **E7** route and cannot run. Only after a complete E9 timed return is the conditional ×11 eligible. Agree a new matched pairing before release. No pilot before matched count evidence. Keep both visits in one campaign per arm.
 5. Maintain daily build, review clocks and update both overview files on decisions. Admit nothing new until verification or explicit cut frees a slot.
 
 ## Pins and gotchas
