@@ -6,7 +6,7 @@ import zlib
 
 import numpy as np
 
-from .ch import ALL, HEADER, first_part
+from .ch import ALL, HEADER, PAIR, first_part
 
 
 def _crc(data, polynomial):
@@ -55,3 +55,52 @@ def residuals(path):
             if key in ('crc','adler','crc32c','bzip','XXH32') or diff in (0,ALL):
                 results[name+'_'+key]=f'{diff:08x}'
     return dict(file=path.name,head=HEADER.unpack_from(data),plain=len(plain),residuals=results)
+
+
+def _slices(head):
+    for start in range(0, len(head), 4):
+        for end in range(start+4,len(head)+1,4):
+            yield (start,end),head[start:end]
+
+
+def _prefixes(head):
+    for filler in (b'',bytes(4),b'\xff'*4):
+        yield from _slices(head[:8]+filler+head[12:])
+        yield from _slices(head[:8]+filler+head[12:16]+bytes(20))
+    yield (0,0),b''
+
+
+def _coverage(data):
+    fields,part,plain = first_part(data)
+    yield 'plain',plain
+    yield 'stored',part
+    if fields[1] & 1:
+        yield 'deflate',part[2:-4]
+        yield 'stream',part[:-4]
+    if not plain.startswith(PAIR.pack(0,0x80000003)):
+        return
+    end = 56+PAIR.unpack_from(plain,48)[1]
+    p = plain[56:end]
+    q = plain[end+8:]
+    for h in [plain[48:56],PAIR.pack(4,0),b'']:
+        for t in [plain[end:end+8],PAIR.pack(3,0),b'']:
+            for meta in [plain[:48],plain[8:48],plain[16:48],b'']:
+                yield f'{len(meta)}-{h.hex()}-{t.hex()}',meta+h+p+t+q
+    yield 'first', p
+    yield 'second', q
+
+
+def ranges(path):
+    """Test CRC of body with prepended or appended section directory slices."""
+    data = path.read_bytes()
+    value = HEADER.unpack_from(data)[2]
+    head = data[:HEADER.size]
+    matches = []
+    for name,body in _coverage(data):
+        for init in (0,ALL):
+            crc = zlib.crc32(body,init)
+            for bounds,suffix in _prefixes(head):
+                answer = zlib.crc32(suffix,crc)
+                if answer in (value,value^ALL):
+                    matches.append([name,init,bounds,suffix.hex(),answer^value])
+    return dict(file=path.name,matches=matches[:8])
