@@ -82,7 +82,7 @@ The [standing approval](OWNER-DECISIONS.md#evening-16-dec-2026--deep-front-slidi
 
 ## Developer tools by subject
 
-[Standing rule](OWNER-DECISIONS.md#17-dec--group-tools-by-subject): keep related tools in `tools/<subject>/`, with local tests and README contracts. `tools/maps/` owns all map code: readers and writers, map gate, map I/O, editor isolation, driving and screen analysis, field preparation and validation. See the [map tools](tools/maps/README.md) and [controls](tools/maps/tests/README.md). `maps/` remains the field data and recipe tree. Shared cross-domain facilities such as thermal admission, package seals and validation remain in `tools/twwf/`.
+[Standing rule](OWNER-DECISIONS.md#17-dec--group-tools-by-subject): keep related tools in `tools/<subject>/`, with local tests and README contracts. `tools/maps/` owns all map code: readers and writers, map gate, map I/O, editor isolation, driving and screen analysis, field preparation and validation. See the [map tools](tools/maps/README.md) and [controls](tools/maps/tests/README.md). `maps/` remains the field data and recipe tree. [Afternoon audit](OWNER-DECISIONS.md#17-dec--maps-as-data): new map operations belong in `tools/maps/mapformat/`, not per-field Python. When changing a field script, extract its operation and separate its inputs. Start with Ground's wiring and export pins. Shared cross-domain facilities such as thermal admission, package seals and validation remain in `tools/twwf/`.
 
 `maps/<field>/*.json or XML + scenario/recipe data → validated map model → editor / simulator → private export → package → isolated trial`
 
@@ -160,3 +160,7 @@ Three parallel tools serve [one return question](docs/tests/fast-return.md), not
 [W72](workers/W72.md) adds lossless readers/writers in [`tools/maps/mapformat`](tools/maps/mapformat/README.md). Reuse `tools.maps.editor`, existing coordinate and region checks and authenticated private inputs. Preserve unknown chunks; copying an opaque file is not decoding. Keep stock, diffs and edited game files private. Track per-format byte identity, changed fields, editor reopen and independent P/E game evidence separately. The isolated editor and one-game discipline still apply. No player build change.
 
 [Layers](docs/tests/layers.md) reuses the `shared` read-only editor inputs. `mapformat.carriage` maps them back to the pinned sample names and rechecks the extracted set under `package.layers_archive`. The instance names SHARED for navigation; checking CTRL alone would miss that pair. A load proves compatibility, not which files were consulted.
+
+### Evidence boundary · 17 Dec
+
+`features.json` and `tools.twwf.ledger` cover only finished independently verified player-visible mechanics. [PROGRESS](PROGRESS.md) owns the next run/date and a separate linked milestone line, not counted by the ledger. For [P34/E24](PLAN.md), measure loaded bounds and the original work before any AI placement. Map selection, a native push or an instrument reading alone cannot demonstrate a playable captured trench.
