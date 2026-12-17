@@ -77,6 +77,8 @@ Immediate **400 Gold debit**, no national Supply purchase, no visible pending or
 
 Use the [pre-agreed quote rule](../../workers/P38-contract.md) unchanged. A 400 quote is compatible with either stock or modified construction time. A 600 quote would match the base alone and need explanation. Neither price identifies the active duration. Never infer the discount from a capacity of 400 or the amount charged from the June balance.
 
+**Which number to watch.** `ModTools/src/lua/lua/UI/AdvisorManager_UI_Data_Volume_1.lua:4845–4884` ends the right-hand local highlight and starts the left-hand pipeline highlight while enabling depot slot `05`. This supports reading the left number for capacity. It does not prove when that capacity can be used in battle.
+
 ## W27 · Verdun supply reservation
 
 
