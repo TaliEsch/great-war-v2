@@ -141,7 +141,9 @@ def _register(files):
 def _scripts(rev, files):
     """Keep stock phase and eligibility checks except the sole permitted May ID."""
     files.pop(SCRIPTS + "V2_TESTState.lua")
-    added = package.snapshot(rev, [f"tools/lua/V2_TEST{script}.lua" for script in ("Ground", "Work", "Survey", "Bounds")])
+    added = package.snapshot(
+        rev, [f"tools/lua/V2_TEST{script}.lua" for script in ("Ground", "Work", "Survey", "Bounds")]
+    )
     for path, data in added.items():
         files[SCRIPTS + Path(path).name] = data
     for entry, window in zip("AB", WINDOWS, strict=True):

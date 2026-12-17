@@ -158,7 +158,8 @@ class Edge(unittest.TestCase):
         for name, body in exact.items():
             self.assertEqual(files[name], body)
         helpers = {
-            edge.SCRIPTS + "V2_TEST" + suffix + ".lua" for suffix in ("Offer", "Finish", "Ground", "Survey", "Work", "Bounds")
+            edge.SCRIPTS + "V2_TEST" + suffix + ".lua"
+            for suffix in ("Offer", "Finish", "Ground", "Survey", "Work", "Bounds")
         }
         base = set(package.FRONT_INPUTS) - {package.FRONT_LEAVES}
         self.assertEqual(
@@ -186,7 +187,8 @@ class Edge(unittest.TestCase):
             self.assertNotIn("V2_TESTState", script)
             self.assertIn(
                 f"require('MapScripts.V2_TESTGround')('{window}')\nrequire('MapScripts.V2_TESTSurvey')"
-                "(require('MapScripts.V2_TESTBounds'))", script
+                "(require('MapScripts.V2_TESTBounds'))",
+                script,
             )
             self.assertEqual("V2_TESTFinish" in script, leaf == "A")
             self.assertEqual("('offer',11,require('MapScripts.V2_TESTOffer'))" in script, leaf == "A")
