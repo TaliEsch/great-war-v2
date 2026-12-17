@@ -86,12 +86,7 @@ local function host_fixture(source)
                 return loaded
             end
             local allowed = not ground and key == 'MapScripts.V2_TESTState'
-                or ground
-                    and (
-                        key == 'MapScripts.V2_TESTGround'
-                        or key == 'MapScripts.V2_TESTWork'
-                        or key == 'MapScripts.V2_TESTSurvey'
-                    )
+                or ground and (key == 'MapScripts.V2_TESTGround' or key == 'MapScripts.V2_TESTWork' or key == 'MapScripts.V2_TESTSurvey')
                 or (
                     entry == 'A'
                     and (
