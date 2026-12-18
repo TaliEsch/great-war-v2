@@ -1,0 +1,1 @@
+[E52 · P62 entry inconclusive](../docs/tests/E52.md). No visible M1-S in two clear map samples. Deployment matched P31b, but the time reserve required a stop before Begin: M1-T and live play untested. Guard cleanup confirmed, not a normal exit. No promotion.
