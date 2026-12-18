@@ -642,8 +642,9 @@ class FinishTest(unittest.TestCase):
             ai = package.LUA + "AI/V2_TEST"
             self.assertEqual(files.pop(ai + "Approach.lua"), Path("tools/lua/V2_TESTApproach.lua").read_bytes())
             stages = (
-                "ready eligible excluded paid unmatched mismatch overlap interrupted delegate_failed load install_failed "
-                "guard quiet divided covered breach race shadow opening_fault purchase_fault decision_fault receipt_fault"
+                "ready eligible excluded paid unmatched mismatch overlap interrupted "
+                "delegate_failed load install_failed guard quiet divided covered breach race shadow "
+                "opening_fault purchase_fault decision_fault receipt_fault"
             )
             for stage in stages.split():
                 self.assertEqual(files.pop(f"{ai}_{stage}.lua"), b"-- V2_TEST: passive decision receipt.\n")
