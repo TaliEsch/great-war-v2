@@ -12,6 +12,7 @@ from contextlib import contextmanager
 from pathlib import Path
 
 SOURCE = ".game-log-source"
+MAX_PIN = 1024
 LIMIT = 2 * 1024**3
 PRIVATE = 0o700
 MAX_NAMES = 8
@@ -173,9 +174,9 @@ def log_path(host):
     # Host-specific pin deployed and attested with the runner, never a worker argument.
     with os.fdopen(os.open(SOURCE, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=host), "rb") as source:
         info = os.fstat(source.fileno())
-        if not safe_file(info) or stat.S_IMODE(info.st_mode) != 0o400 or not 0 < info.st_size <= 1024:
+        if not safe_file(info) or stat.S_IMODE(info.st_mode) != stat.S_IRUSR or not 0 < info.st_size <= MAX_PIN:
             raise ValueError
-        raw = source.read(1025)
+        raw = source.read(MAX_PIN + 1)
     if not re.fullmatch(rb"(?:[.a-zA-Z0-9_-]+/)+TheGreatWar/log\n", raw):
         raise ValueError
     path = Path(raw[:-1].decode("ascii"))
