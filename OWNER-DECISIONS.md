@@ -314,3 +314,7 @@ Owner via Claude after spot-check: supersedes the 17 Dec AI pause and today's te
 ## 18 Dec · close immediately on STOP
 
 Claude safety direction after P56 and P64: the runner must end the client itself when the operator stops. Do not wait for the launch time limit or a lead message. Keep all three locks, temperature monitoring, verified closure, mod removal and restoration. No new run before the fix. [Worker protocol](workers/README.md#p-workers-only).
+
+## 18 Dec · terrain smoothing closed
+
+Owner closed W72’s terrain-smoothing tests (#224) unmerged and kept the branch. Not on hold for review. W83 remains stopped under the separate [gameplay-first rule](#17-dec--gameplay-before-tools).
