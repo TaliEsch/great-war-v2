@@ -12,7 +12,7 @@ Fresh Allied campaign, 1916, Soldier. In May, attack Thionville from Verdun and 
 
 ## Reading the order
 
-Read the seconds on the **Relief** line. The battle clock can stop during a fight for a command trench. That does not give you more time for this order.
+Read the seconds on the **Relief** line. Even a fight over a **different control point** can stop the battle clock while the order counts down. Don’t wait for 23:30 on the battle clock.
 
 - **bring 2nd to HQ** — leave the original company in place. An order marker is not an arrival.
 - **send 1st out** — both companies have been counted together. Select the original company, not the new arrival. The trench the reserve just left is one possible destination.
