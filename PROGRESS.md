@@ -12,11 +12,12 @@
 
 ## Active slots
 
-1. **Deep Front:** [Thionville extension](workers/W88.md), one editor rebake then infantry crossing. Date selector still cut. Held Ground parked.
+1. **Deep Front:** [Thionville extension](workers/W88.md), editor rebake done, [infantry crossing](workers/P63-contract.md) next. Date selector still cut. Held Ground parked.
 2. **Better AI:** [owner release](OWNER-DECISIONS.md#18-dec--ai-and-ground-studies-released). [Review](workers/W87-report.md) supports [one test](workers/P62-contract.md) of both passive entry points before any policy. Report failure before redesign.
 
 ## Latest results · 18 Dec UTC
 
+- 09:40 · [Thionville Slice 2](docs/tests/route.md#save-as-review): one SHARED Save As. Bounds, territory and CPD unchanged; new GPD geometry. Accepted for a private crossing check, not proof of pathing.
 - 09:15 · [P60/E50](docs/tests/E50.md): first-client 0.13 handover complete at 24:12. Original moved north; replacement stayed at HQ. Normal Minor Loss, client exit and restoration, peak 76.125°C. Accepted baseline for P61.
 - 08:36 · [P59/E49](docs/tests/E49.md): 0.13 alone Loaded without restart. Central infantry left the Belleau trench near Y. No Relief order. Normal exit, peak 79.375°C, restored. Both skirmish checks passed.
 - 08:09 · [P58/E48](docs/tests/E48.md): 0.13 activated alone, one restart. Central infantry deployed and moved on Bellicourt despite a stalled clock. Normal exit, peak 78.500°C, restored. One of four integration checks.

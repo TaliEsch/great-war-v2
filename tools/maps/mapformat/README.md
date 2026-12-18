@@ -1,6 +1,6 @@
 # Offline map layers
-
 ## Interface
+- `route.assemble(rev, folder, src)` checks a [closed eight-file field](../../../docs/tests/route.md), offers and spawner positions for a private skirmish. `replay` uses stock Lua with synthetic company reads.
 - `python3 -B -m tools.maps.mapformat.render FIELD ABS_DIR [STYLE ...]` writes `design.design(FIELD)` height PNG and graph, or `paint.layers` TGAs for named styles. See [recipes](../../../workers/W83-report.md).
 - `evidence.recipe(policy)` loads `editor/reopens.json` via the handoff registry. It checks two ordered runs per wing, card text, target geometry and paired height/command pins and frame/detail counts; `read` verifies single-token views and receipt members without following links. `classes` compares authenticated label crops before full-pane or paired measurements. Read-only; never approves staging.
 - Lead only: `python3 -EsB -m tools.maps.mapformat.prepare SOURCE` provisions fresh scratch. `python3 -B -m tools.maps.mapformat.reopen SAMPLE [--variant combined|shared] [--verify TAG]` stages or verifies the [isolated overlay](../../../maps/sample/README.md) offline.

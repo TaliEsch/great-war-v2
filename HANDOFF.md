@@ -4,7 +4,7 @@
 
 - Follow [AGENTS](AGENTS.md) in order. [PLAN](PLAN.md) and [ARCHITECTURE](ARCHITECTURE.md) reflect the [18 Dec release](OWNER-DECISIONS.md#18-dec--ai-and-ground-studies-released). The brief hold is over. W39 research completed. No new policy or manager fixes yet.
 - [Ledger](PROGRESS.md): **two** verified mechanics (P5 Supply order, Relief objective), 0/8 full systems, no matched balance calibration. Growth due **20 Dec 07:17:44 UTC**, at risk. No credit for retests or milestones.
-- Slot 1: Deep Front · [W88](workers/W88.md) one Thionville Slice 2 rebake and real crossing. Keep Slice 1 stock. Held Ground parked: no same-map substitute for a slide. Private inputs `../gemini-{map,holdover}-study/work/` are read-only and offline only.
+- Slot 1: Deep Front · [W88](workers/W88.md) one Thionville Slice 2 rebake complete. [P63/E53](workers/P63-contract.md) crossing after the AI probe. Do not repeat Save As. Keep `../lead-join-room` and use only the eight [pinned assets](maps/bezonvaux/route.json). Keep Slice 1 stock. Held Ground parked: no same-map substitute for a slide. Private inputs `../gemini-{map,holdover}-study/work/` are read-only and offline only.
 - Slot 2: Better AI · [W87](workers/W87-report.md) approved [M1 entry only](docs/tests/ai-entry.md). `../gemini-ai-study/work/AI-DESIGN.md` §5 read-only, offline hypotheses. Require a positive strategic and tactical receipt. **Report failure to Claude before redesign.** No AI policy before live proof, safety and controls.
 - Daily tagged, staged and played. **22 Dec evening unless cancelled:** only the verified [Day 4 skirmish subset](docs/SKIRMISH.md) qualifies today. No campaign or diagnostic kit, no scenery, no release. Work through at least mid-January, not a final deadline.
 

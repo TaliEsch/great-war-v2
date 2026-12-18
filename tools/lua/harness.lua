@@ -67,12 +67,12 @@ local function host_fixture(source)
     host.PG_Require('Utils.SaveLoad.Functions').Blacklist_Function = function() end
     local restricted = source and load(source .. 'pglua/Utils/Sandbox.lua', host).Sandbox
     -- Shared private field fixture: load the real map, check its objective rows.
-    local function field(dir, env, entry, phase, ground)
+    local function field(dir, env, entry, phase, ground, route)
         local stock = 'MapScripts.FAR_20x22_MAP_03'
         local libs = sandbox()
         local function noop() end
-        local wallet = entry == 'V2_WAIST_00'
-        local id = ground or wallet and entry or 'FAR_20x25_MAP_02_000_ALLIED_1916'
+        local single = route or entry == 'V2_WAIST_00'
+        local id = ground or single and entry or 'FAR_20x25_MAP_02_000_ALLIED_1916'
         local rows, hidden = {}, nil
         local misc = libs.PG_Import('Design.Misc')
         misc.ListBoxText_Add_Text = function(group, text)
@@ -119,21 +119,8 @@ local function host_fixture(source)
             ['MapScripts.V2_TESTBounds'] = true,
             ['MapScripts.V2_TESTSurvey'] = true,
         }
-        env.require = function(key)
-            if key == stock then
-                local loaded = load(source .. 'lua/MapScripts/FAR_20x22_MAP_03.lua', env)
-                confirm(type(env.GamePhaseStarted_Handler) == 'function')
-                -- The private completion replay replaces only the phase dispatch,
-                -- after stock imports, before installing either entry's wrappers.
-                if phase then
-                    env.GamePhaseStarted_Handler = phase
-                    if ground then
-                        env.CTrenchPauseTimer = noop
-                    end
-                end
-                return loaded
-            end
-            local allowed = not ground and key == 'MapScripts.V2_TESTState'
+        local function allowed(key)
+            return not ground and key == 'MapScripts.V2_TESTState'
                 or ground and instruments[key]
                 or (
                     entry == 'A'
@@ -143,17 +130,32 @@ local function host_fixture(source)
                         or key == 'MapScripts.V2_TESTOffer'
                     )
                 )
-            if wallet then
-                confirm(key == 'MapScripts.V2_TESTWallet')
+        end
+        env.require = function(key)
+            if key == stock then
+                local loaded = load(source .. 'lua/MapScripts/FAR_20x22_MAP_03.lua', env)
+                confirm(type(env.GamePhaseStarted_Handler) == 'function')
+                -- The private completion replay replaces only the phase dispatch,
+                -- after stock imports, before installing either entry's wrappers.
+                if phase then
+                    env.GamePhaseStarted_Handler = phase
+                    if ground or route then
+                        env.CTrenchPauseTimer = noop
+                    end
+                end
+                return loaded
+            end
+            if single then
+                confirm(key == (route and 'MapScripts.V2_TESTRoute' or 'MapScripts.V2_TESTWallet'))
             else
-                confirm(key == 'MapScripts.V2_Front' or (phase and allowed), 'unexpected tactical helper')
+                confirm(key == 'MapScripts.V2_Front' or (phase and allowed(key)), 'unexpected tactical helper')
             end
             return load(dir .. key:gsub('%.', '/') .. '.lua', env)
         end
-        local script = wallet and entry or 'V2_Front' .. entry
+        local script = single and entry or 'V2_Front' .. entry
         load(dir .. 'MapScripts/' .. script .. '.lua', env)
         confirm(env.Misc == misc and env.PGServer == server)
-        if wallet then
+        if single then
             return function()
                 confirm(hidden == false and #rows == 3 and rows[3] == id .. ' - timer')
                 return rows[1]

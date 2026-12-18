@@ -1,0 +1,39 @@
+{
+  "pins": {
+    "V2_THIONVILLE_EXT_SLICE2_CTRL.cpd": "3abdb1ecd5e9da1d2eaf728e14f3fe8c416c5460760f7596e2bd3187990e4049",
+    "V2_THIONVILLE_EXT_SLICE2_CTRL.gpd": "c0421e36dc06311a74b93c9b97fa23705e57ac33129e7882fc0b83f0406d59ec",
+    "V2_THIONVILLE_EXT_SLICE2_SHARED.cpd": "438f3a9b7fb11bb064f661d433ff19a9277a0bb4339faada043330a28b2258fa",
+    "V2_THIONVILLE_EXT_SLICE2_SHARED.gpd": "7378c7ca535a9108b3618577a635c2cee78932ea15e56a479258427e3af0e0bb",
+    "V2_THIONVILLE_EXT_SLICE2_CTRL.sob": "26eba94b8c0afb1b1e128d4eff0f1566a947b1112bd08e7c0e6f3b239d008c01",
+    "V2_THIONVILLE_EXT_SLICE2_SHARED.sob": "072381042a8d4331e98c8da7c9c991d047ec7393082b5c0247e6c77aa78b0ab0",
+    "V2_THIONVILLE_EXT_SLICE2.ted": "d097256d7587f86a12d0b15a163dc0fa91e0c7b13c3099bc495eb63d21ce78f6",
+    "V2_THIONVILLE_EXT_SLICE2.tga": "1df37e88b800945f0247414e81aaae16eb9153cbd3ee85ce3176409fca846dc3"
+  },
+  "flag": [
+    7220,
+    -5980
+  ],
+  "radius": 800,
+  "starts": {
+    "A": [
+      -6220,
+      -4380,
+      -1
+    ],
+    "B": [
+      7220,
+      -7580,
+      1
+    ],
+    "X": [
+      -6700,
+      4420,
+      -1
+    ],
+    "Y": [
+      6740,
+      4420,
+      1
+    ]
+  }
+}

@@ -1,0 +1,21 @@
+<?xml version="1.0"?>
+<Instances>
+  <!-- Not enabled in ModConfig. Seal with the matching four-claim script and paid layouts. -->
+  <Instance Name="V2_THIONVILLE_EXT_SLICE2" Variant="Base_SimpleRTS_Skirmish_Instance">
+    <IsDeveloper>false</IsDeveloper>
+    <IsMultiplayerMap>false</IsMultiplayerMap>
+    <LocationNameTextID>TEXT_V2_THIONVILLE_EXT_SLICE2</LocationNameTextID>
+    <LocationDescriptionTextID network="client">TEXT_V2_THIONVILLE_EXT_SLICE2_DESC</LocationDescriptionTextID>
+    <MapFileName>V2_THIONVILLE_EXT_SLICE2.ted</MapFileName>
+    <ServerObjectFileName>V2_THIONVILLE_EXT_SLICE2_CTRL.sob</ServerObjectFileName>
+    <ArtServerObjectFileName>V2_THIONVILLE_EXT_SLICE2_SHARED.sob</ArtServerObjectFileName>
+    <PassabilityFilePrefix>V2_THIONVILLE_EXT_SLICE2_SHARED</PassabilityFilePrefix>
+    <MPSkirmishAttackerFaction>Faction1</MPSkirmishAttackerFaction>
+    <MPSkirmishDefenderFaction>Faction2</MPSkirmishDefenderFaction>
+    <MPSkirmishTechLevel>2</MPSkirmishTechLevel>
+    <PreviewLoadingTextureName>V2_THIONVILLE_EXT_SLICE2.tga</PreviewLoadingTextureName>
+    <LoadingTextureNames><Entry>Empty.tga</Entry></LoadingTextureNames>
+    <RandomLoadingTextIDs><Entry>TEXT_V2_THIONVILLE_EXT_SLICE2_DESC</Entry></RandomLoadingTextIDs>
+    <MapFlagPosition network="client"><X>331</X><Y>369</Y></MapFlagPosition>
+  </Instance>
+</Instances>
