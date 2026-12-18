@@ -1,0 +1,11 @@
+# P71 · December order unclear; January trench reuse untested · 18 Dec 2026 UTC
+- [Contract](P71-contract.md) agreed with E61, markers and separate release, build 17044257, one isolated offline claim. `v2-day4` 8c306755d04e Skirmish 0.6 d91143435302, 33 hashes checked.
+- `runner:16` only client 18:03:27; `start01–02` menu +150 s, earlier notices unknown, no warning input, alone Loaded without activation or restart.
+- `start04–05`, `dec04–09` fresh Allied Trainee December 1914, Belgian Liberation, ten-infantry objective, Will 700:700 Gold 8,000 Supply 2,000 RP 3.
+- `edge01–02` German Thionville 4/4 two corps, French Verdun 4/4 unlocked 1+3, 740, no Units to Move. One right-click inside Thionville lettering (1095,369).
+- `edge03–06` Verdun still selected, white boundary, no clear lime arrow or pending header. No second click or Engage; fee, fatigue and both deployments unknown.
+- Timing deviation: `edge05/06` requested +9.99/+18.33 s from settled `edge04` request (15 s allowed). Used monotonic phase times; UTC stepped backward within the click. No further input.
+- `runner:412–417,478–482` operator STOP, guarded shutdown 75, client exited 18:10:42, drain confirmed, peak 73.625°C, V2 removed, restoration confirmed retaining settings. Not normal exit or timeout. Snapshot summary and all 65 hashes checked with exact coverage.
+- `GameMetricsLog_16000:745` strategic TestMap_03 only. `InstanceLog_16000:45432–40` one ClickScript miss group before 18:07:04.225 start, `InstanceErrorLog_16000:1683` symbol echo only. Stock TGWStrategicAI rb :46253 at 18:07:06.928; no tactical start, competing commander, other script failure or assertion seen.
+- APFINFO pairs `InstanceServerErrorLog_Client0:754–755` 18:03:31.576/.586 and `LogFile_0:669–674` 18:03:35.251/.267. Server archive errors 30, effect warnings 15, split packets 2.
+- `LogFile_0:16–14404` archive errors 31, cursor 16, lobby 1, PostFx misses 10, strategic texture load errors 8. Link to absent preview unknown. E61 to inspect originals before any route change.
