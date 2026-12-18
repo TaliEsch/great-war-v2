@@ -618,9 +618,10 @@ class FinishTest(unittest.TestCase):
         entry = package.LUA + f"MapScripts/{stem}.lua"
         files = sample([entry, "Data/Art/example.ted"])
         files[META] = Path("mod", META).read_bytes()
-        with self._commanders(raw) as (out, expected), patch.object(
-            package, "original", side_effect=lambda *a, **kw: files.copy()
-        ) as load:
+        with (
+            self._commanders(raw) as (out, expected),
+            patch.object(package, "original", side_effect=lambda *a, **kw: files.copy()) as load,
+        ):
             with self.assertRaises(ValueError):
                 package.silent_archive("HEAD", out, self.fail)
             load.reset_mock()

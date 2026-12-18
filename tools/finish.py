@@ -59,7 +59,20 @@ if __name__ == "__main__":
     parser.add_argument(
         "--TEST",
         required=True,
-        choices=("attacker", "defender", "clock", "hq", "offer", "wallet", "ground", "dig", "layers", "entry", "route", "silent"),
+        choices=(
+            "attacker",
+            "defender",
+            "clock",
+            "hq",
+            "offer",
+            "wallet",
+            "ground",
+            "dig",
+            "layers",
+            "entry",
+            "route",
+            "silent",
+        ),
         dest="winner",
         help="private AI entry, result, budget, route, ground, dig or terminal map test",
     )
