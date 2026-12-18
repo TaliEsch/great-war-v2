@@ -17,6 +17,7 @@
 
 ## Latest results · 18 Dec UTC
 
+- 09:15 · [P60/E50](docs/tests/E50.md): first-client 0.13 handover complete at 24:12. Original moved north; replacement stayed at HQ. Normal Minor Loss, client exit and restoration, peak 76.125°C. Accepted baseline for P61.
 - 08:36 · [P59/E49](docs/tests/E49.md): 0.13 alone Loaded without restart. Central infantry left the Belleau trench near Y. No Relief order. Normal exit, peak 79.375°C, restored. Both skirmish checks passed.
 - 08:09 · [P58/E48](docs/tests/E48.md): 0.13 activated alone, one restart. Central infantry deployed and moved on Bellicourt despite a stalled clock. Normal exit, peak 78.500°C, restored. One of four integration checks.
 - 07:23 · [E47](docs/tests/E47.md) accepted P50’s 23:46 handover and P57’s matched 23:32/2 → 23:30 failure with no orders. Both returned and exited normally. P57 peak 81.250°C, removed and restored 07:23:45. Optional objective only.
@@ -84,8 +85,8 @@
 | [Research labs and unlock economy](docs/designs/research.md) | XML-only labs and unlock payment cut | No implementation | No | No |
 | Frontline upkeep | [Cut: quote and settlement missing](docs/designs/upkeep.md); see [shared economy](docs/designs/campaign-v2.md#one-campaign-economy) | No | No | No |
 | Lessons and doctrine | COULD | No | No | No |
-| Belleau Waist | First play check | Skirmish; paint only, no forest effects | **Yes**, setup, movement and AI capture [A02–17](docs/tests/day2-results.md); [Central deployment and movement](docs/tests/E31.md) on Day 4 | 0.6; recheck 0.13 |
-| Bellicourt | Second play check | Ordinary skirmish; M7 untested | **Yes**, [C05c–C10](docs/tests/day2-results.md#p1--1024-utc--field-pass-y-interrupted) movement and AI capture; [Central deployment and movement](docs/tests/E30.md) on Day 4. Y transit unknown | 0.6; recheck 0.13 |
+| Belleau Waist | First play check | Skirmish; paint only, no forest effects | **Yes**, setup, movement and AI capture [A02–17](docs/tests/day2-results.md); [Central deployment and movement](docs/tests/E31.md) on Day 4 | 0.6; 0.13 field passed |
+| Bellicourt | Second play check | Ordinary skirmish; M7 untested | **Yes**, [C05c–C10](docs/tests/day2-results.md#p1--1024-utc--field-pass-y-interrupted) movement and AI capture; [Central deployment and movement](docs/tests/E30.md) on Day 4. Y transit unknown | 0.6; 0.13 field passed |
 | Bourlon | Third play check | Partial: sparse editor field, no working woods | No | No |
 | New maps in campaign | MUST | Private VALE loaded; no verified shift | No | No |
 | Foothold, line inspection and HUD | Skirmish controls | Two stock-map prototypes, Lua only | No | No |

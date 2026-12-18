@@ -8,7 +8,7 @@
 |---|---|---|
 | Private daily 0.6 pair | Only the two skirmishes. Check both solo controls, the combined registration and extracted scripts. Day 4 Central minimaps are turned 180° from the previews on [Bellicourt](docs/tests/E30.md) and [Belleau](docs/tests/E31.md). | Not the Day 2 ZIP. No campaign, experiment or bonus. |
 | [Campaign relief 0.12](docs/RELIEF.md) | One tactical binding, stock time and results. [Handover and expiry](docs/tests/E47.md) verified, no skirmishes. | No strategic progression. Not in the default daily. |
-| [Combined candidate 0.13](docs/TRIAL.md) | One General entry. Central deployment and live movement on [Bellicourt](docs/tests/E48.md) and [Belleau](docs/tests/E49.md) with no Relief row. Campaign pair pending. | Not verified by playing the two separate kits. |
+| [Combined candidate 0.13](docs/TRIAL.md) | One General entry. Central deployment and live movement on [Bellicourt](docs/tests/E48.md) and [Belleau](docs/tests/E49.md) with no Relief row. [Campaign handover](docs/tests/E50.md) passed; expiry pending. | Not verified by playing the two separate kits. |
 | Retired private daily 0.11 | Two pinned skirmishes and a zero-capacity depot site. | No edits to stock prices or tiers, no battle-age change, leaf witnesses or TEST. |
 | Private TEST clocks, sealed at `5c52f37` | Two historical 0.9 witnesses, isolated May timer and state text, either ×40 or ×11. No skirmishes. | Not the daily. [×40 expiry and June B](docs/tests/E10.md); [×11 expiry and June A](docs/tests/E11.md). Neither demonstrates an advance. |
 | Private [enemy HQ](docs/tests/fast-return.md#opposing-command-trench) | `tools.finish --TEST hq` requests destruction of the opposing command trench only at May battle start. | [E13](docs/tests/E13.md): destruction unconfirmed, no automatic finish. Retired. |
@@ -56,7 +56,7 @@ In [paired play](workers/P50-contract.md) both approaches have guards to limit e
 
 ### Deep Front
 
-**[Next asset](workers/W88.md)** · one fixed Slice 2 for Thionville, not another date package. Study output is private input only. Keep the recipe and hashes in `maps/`, operations in shared `tools/maps/mapformat/`. One isolated editor Save As for navigation; check companions, bounds and objects after rebake. Lead packages a separate skirmish card with no selector or campaign edits. Freeze at first successful crossing unless play reveals a defect. Stock Slice 1 remains intact.
+**[Next asset](maps/bezonvaux/README.md)** · one fixed Slice 2 for Thionville, not another date package. Study output is private input only. Keep the recipe and hashes in `maps/`, operations in shared `tools/maps/mapformat/`. One isolated editor Save As for navigation; check companions, bounds and objects after rebake. Lead packages a separate skirmish card with no selector or campaign edits. Freeze at first successful crossing unless play reveals a defect. Stock Slice 1 remains intact.
 
 **Held Ground stays off.** Restoring a capture point on a repeated field is distinct from transporting trenches, damage or deployment across different coordinate systems. A tactical setter is neither a campaign store nor an authority for final ownership. Never transfer point IDs between windows or infer persistence from initial colours. No binding, simulation defaults or new dependency.
 
