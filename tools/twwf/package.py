@@ -13,6 +13,8 @@ from importlib import import_module
 from io import BytesIO, StringIO
 from pathlib import Path
 
+from .validation import label, unique
+
 PRIVATE_MODE = 0o700
 FIELD_FILES = 18
 ALTERNATE_COUNT = 2
@@ -290,6 +292,14 @@ LANGUAGES = (
     "ROMANIAN",
     "CHINESE_TAIWAN",
 )
+
+
+def fallback_labels(source):
+    """Parse reviewable UTF-8 text IDs and English labels (no header or embedded tabs)."""
+    pairs = (row.split("\t") for row in source.decode("utf-8").splitlines())
+    result = unique((label(key), label(value)) for key, value in pairs)
+    require(result and all(key.strip() == key for key in result))
+    return result
 
 
 def english_table(strings):
@@ -918,6 +928,7 @@ TEST_GUIDE = "docs/tests/fast-return.md"
 TEST_ROOT = "V2_TEST"
 
 
+ROUTE_GUIDE = "docs/tests/route.md"
 ENTRY_GUIDE = "docs/tests/ai-entry.md"
 ENTRY_XML = "Data/XML/AI/AIDefaultPersonalities.xml"
 ENTRY_SOURCES = {
@@ -927,7 +938,7 @@ ENTRY_SOURCES = {
 }
 
 
-def _test_identity(files, name, description, label):
+def _test_identity(files, name, description, label, subtitle="THIONVILLE    /    FIRST BATTLE ONLY"):
     """Apply a TEST-only manager name and warning to a General archive."""
     meta = ET.fromstring(files[META])
     for tag, value in {
@@ -941,7 +952,7 @@ def _test_identity(files, name, description, label):
     image, _, caption = manager_frame()
     caption(80, 330, 92, "TEST ONLY", "#e9bc75")
     caption(80, 470, 56, label)
-    caption(80, 665, 36, "THIONVILLE    /    FIRST BATTLE ONLY")
+    caption(80, 665, 36, subtitle)
     files[ART] = manager_jpeg(image)
 
 
@@ -1044,6 +1055,25 @@ def wallet_archive(rev, out, validate):
     return _test_archive(rev, out, files, "wallet", validate)
 
 
+def route_archive(rev, out, lua):
+    """Seal a private skirmish route with one tracked infantry company."""
+    kit = import_module("tools.maps.mapformat.route")
+    src = WORK / "game/ModTools/src"
+    files, args = kit.assemble(rev, WORK / "route", src)
+    _test_identity(
+        files,
+        "route",
+        "Track one British company in a skirmish.",
+        "INFANTRY   /   CROSSING",
+        "THIONVILLE    /    SKIRMISH ONLY",
+    )
+
+    def validate(root):
+        kit.replay(lua, root, src, args)
+
+    return _test_archive(rev, out, files, "route", validate)
+
+
 def layers_archive(rev, out):
     """Seal the checked Skirmish sample edits with their original script and pathing bindings."""
     kit = import_module("tools.maps.mapformat.carriage")
@@ -1064,6 +1094,7 @@ def ground_archive(rev, out, lua, *, dig=False):
 
 def _test_archive(rev, out, files, name, validate):
     guide = {
+        "route": ROUTE_GUIDE,
         "entry": ENTRY_GUIDE,
         "wallet": WALLET_GUIDE,
         "ground": GROUND_GUIDE,

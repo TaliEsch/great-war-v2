@@ -258,6 +258,11 @@ def text_ids(mod):
         package.SITE_TEXT,
     ):
         ids.update(symbol("text", n) for n in group)
+    for path in files(mod, ".tsv", required=False):
+        for name in package.fallback_labels(path.read_bytes()):
+            key = symbol("text", name)
+            require(key not in ids, f"{path}: duplicate text {name}")
+            ids.add(key)
     for path in files(mod, ".csv", required=False):
         with path.open(encoding="utf-16", newline="") as stream:
             rows = csv.reader(stream)

@@ -1,6 +1,7 @@
 # Private campaign and tactical TEST · Thionville and Belleau
 
 ## Interface
+- [Route](../../docs/tests/route.md) wraps stock skirmish setup, phase and the existing tick. Only HUD row 1 changes. `test_route.lua [LUA_ROOT/ STOCK_SRC/lua/ ID X Y R]` checks one live ID, serial positions and loss without replacement.
 - [M1](../../docs/tests/ai-entry.md): `test_entry.lua [LUA_ROOT/ STOCK_SRC/lua/]` exercises two wrappers and a shared receipt. Stock first, once per init. At most one objective request per role on fresh play; no load or policy. Offline doubles cannot prove UI delivery.
 - HQ relief, under heavy: `lua5.1 tools/lua/handover.lua [LUA_ROOT/ [work/game/ModTools/src/lua/]]`. Use the extracted directory containing `MapScripts/` and `V2/`.
 - Relief CI doubles the host; private mode loads the stock sandbox and objective setup. Both simulate timers, objects and callback delivery. No game writes or proof of timing or visibility.

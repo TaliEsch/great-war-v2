@@ -78,6 +78,7 @@ local signatures = {
     Get_Terrain_Region_Bits_At_Location = 'number number',
     Register_Global_Signal = 'string function table?',
     Unregister_Global_Signal = 'any',
+    ['Misc.SearchAllPlayerList'] = 'any string',
     ['Misc.DialogBox_Display_Popup'] = 'string string function',
     ['Misc.ListBoxText_Set_Text'] = 'string any string bool',
     ['Misc.ListBoxText_Add_Text'] = 'string string bool',

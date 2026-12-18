@@ -150,5 +150,11 @@
         "PG_Import": "(fun(name: 'Libs.FrameUpdate'): {Get_Registered_Funcs: (fun(): table), Register_Function: (fun(fn: fun())), Unregister_Function: fun(fn: fun())}) | (fun(name: 'Libs.Client.ClientObjectivesDisplay'): {Add_Objective: fun(player: userdata, id: string, label: string)})",
         "PGAI": "{Get_Local_Player: fun(): userdata?}",
         "PGGame": "{Is_Object_Valid: (fun(player: userdata): boolean), Is_Player_Human: (fun(player: userdata): boolean?), Get_Player_Faction: (fun(player: userdata): string?)}"
+    },
+    "route": {
+        "Get_Is_Campaign": "fun(): boolean",
+        "Is_Player_Human": "fun(player: userdata): boolean",
+        "Misc": "{ListBoxText_Set_Text: fun(group: string, row: string, text: string, translate: boolean), ListBoxText_Set_Hidden: fun(group: string, hide: boolean), SearchAllPlayerList: fun(player: userdata, name: string): userdata[]?}",
+        "PGGame": "{Get_Object_By_ID: (fun(id: integer): userdata?), Is_Object_Valid: (fun(ref: userdata): boolean), Get_Object_ID: (fun(ref: userdata): integer?), Get_Object_Type_Name: (fun(ref: userdata): string?), Get_Object_Owner_Player: (fun(ref: userdata): userdata?), Get_Company_Health: (fun(ref: userdata): number?), Get_Object_X: (fun(ref: userdata): number?), Get_Object_Y: (fun(ref: userdata): number?)}"
     }
 }

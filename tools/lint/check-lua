@@ -42,6 +42,7 @@ probes=(
     tools/lua/V2_TESTStrategic.lua
     tools/lua/V2_TESTTactical.lua
     tools/lua/V2_TESTEntry.lua
+    tools/lua/V2_TESTRoute.lua
 )
 "$lua" tools/lint/selene-std.lua "$out" "${probes[@]}" "${files[@]}"
 # Resolve custom standards only in private scratch, not from the project tree.
@@ -175,6 +176,14 @@ for i in 14 15; do forbid "$i" 'return PG_Import'; done
 forbid 14 'return AIData'
 forbid 15 'return TGWStrategicAI'
 forbid 16 'return require'
+accept 17 'return PGGame.Get_Object_Y, Misc.SearchAllPlayerList'
+accept 17 'return MapData.SideAInfo.PlayerRef'
+forbid 17 'MapData.SideAInfo.PlayerRef = nil' W122 incorrect_standard_library_use
+forbid 17 'return PGServer'
+forbid 17 'return PGGame.Get_Object_Facing'
+forbid 17 'return FillTrenchDataByInstance'
+forbid 17 'return Force_Team_Win'
+forbid 8 'return Misc.SearchAllPlayerList'
 forbid 14 'TGWStrategicAI.GameRound = 19' W122 incorrect_standard_library_use
 forbid 15 'AIData.GameplayStarted = true' W122 incorrect_standard_library_use
 reject incorrect_standard_library_use 'return PGGame.Get_First_Player_Of_Faction("11")' check_selene 14 -

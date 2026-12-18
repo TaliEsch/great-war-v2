@@ -3,7 +3,7 @@
 - `tools/check` owns the gate; CI uses it for every PR. Run from the repository root.
 - `install-lua DIR` and `install-clones DIR` provision pinned Linux executables under the same
   owned mode-0700 venv (absolute path). Install once, before running offline checks.
-- `check-lua` runs luacheck and selene. Only the TEST phase adapter can shorten the initial timer. Only the isolated TEST command VM can request HQ destruction. Only the TEST offer VM sees `AIEventTest`, restricted by LuaLS to the German surrender request. HUD handles are strings. The separate wallet VM can wrap layout and read currency, reserve and population but cannot change them or call results. `check-types` runs LuaLS on project sources only.
+- `check-lua` runs luacheck and selene. Only the TEST phase adapter can shorten the initial timer. Only the isolated TEST command VM can request HQ destruction. Only the TEST offer VM sees `AIEventTest`, restricted by LuaLS to the German surrender request. HUD handles are strings. Only the private route VM may pair the skirmish tick with a regular-company scan, position and ID readback; no order or reward API. The separate wallet VM can wrap layout and read currency, reserve and population but cannot change them or call results. `check-types` runs LuaLS on project sources only.
   Put the pinned `bin` on PATH. LuaLS checks tracked Lua 5.1 through Hint in isolated scratch VMs.
   `luarc-exports.json` adds docs only for shared `mod/.../lua/V2/` globals and returned APIs,
   including Mechanics. Document parameters and return slots; use a doc line for no-arg void exports.

@@ -20,6 +20,10 @@ def build(*, winner, scale):
     readers = {"wallet": (pkg.WALLET_GUIDE, pkg.wallet_archive), "entry": (pkg.ENTRY_GUIDE, pkg.entry_archive)}
     reader = readers.get(winner)
     lua = Path(os.environ.get("TWWF_CHECK_ENV", pkg.WORK / "checks")) / "usr/bin/lua5.1"
+    if winner == "route":
+        pkg.require(scale is None)
+        rev = pkg.revision(pkg.ROUTE_GUIDE)
+        return pkg.route_archive(rev, Path(tempfile.mkdtemp(prefix="TEST-", dir=pkg.WORK)), lua)
     if winner in ("ground", "dig"):
         pkg.require(scale is None)
         rev = pkg.revision(pkg.GROUND_GUIDE)
@@ -51,9 +55,9 @@ if __name__ == "__main__":
     parser.add_argument(
         "--TEST",
         required=True,
-        choices=("attacker", "defender", "clock", "hq", "offer", "wallet", "ground", "dig", "layers", "entry"),
+        choices=("attacker", "defender", "clock", "hq", "offer", "wallet", "ground", "dig", "layers", "entry", "route"),
         dest="winner",
-        help="private AI entry, result, budget, ground, dig or terminal map test",
+        help="private AI entry, result, budget, route, ground, dig or terminal map test",
     )
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--scale", type=int, choices=(1, 2), help="1 ordinary, 2 great (requested only)")

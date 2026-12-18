@@ -129,6 +129,16 @@ files['tools/lua/V2_TESTEntry.lua'] = {
         PGGame = {fields = {'Is_Object_Valid','Is_Player_Human','Get_Player_Faction'}}}
 }
 
+files['tools/lua/V2_TESTRoute.lua'] = {
+    globals = {'SetObjectiveText','GamePhaseStarted_Handler','CTrenchPauseTimer'},
+    read_globals = {'Get_Instance_Name','Is_Player_Human','Get_Is_Campaign',
+        MapData = {fields = {'CurrentModeStringCheck', SideAInfo = {fields = {'PlayerRef','FactionRef'}}}},
+        PG = {fields = {'IsLoad'}}, Phase01_ObjectiveObjects = {fields = {Bonus_01 = objective}},
+        Misc = {fields = {'ListBoxText_Set_Text','ListBoxText_Set_Hidden','SearchAllPlayerList'}},
+        PGGame = {fields = {'Get_Object_X','Get_Object_Y','Get_Object_By_ID','Get_Object_ID',
+            'Is_Object_Valid','Get_Object_Type_Name','Get_Object_Owner_Player','Get_Company_Health'}}}
+}
+
 files['tools/lua/V2_TESTWallet.lua'] = {
     globals = {'FillTrenchDataByInstance', 'SetObjectiveText', 'GamePhaseStarted_Handler'},
     read_globals = {'Get_Instance_Name', 'Is_Player_Human', 'Get_Player_Currency', 'Get_Is_Campaign', MapData = test_map,
@@ -200,7 +210,7 @@ for _, path in ipairs({
     'maps/historical/bellicourt/test_probe', 'maps/historical/bellicourt_start/delivery', 'maps/historical/bellicourt_start/fixture', 'lint/selene-std',
     'lua/crises', 'lua/field_refs', 'lua/finish', 'lua/fort', 'lua/front', 'lua/front_memory', 'lua/ground',
     'lua/handover', 'lua/harness', 'lua/layouts', 'lua/lobby', 'lua/orders', 'lua/preparation', 'lua/starts', 'lua/test_state',
-    'lua/bounds', 'lua/survey', 'lua/test_entry', 'lua/test_wallet', 'lua/work'
+    'lua/bounds', 'lua/survey', 'lua/test_entry', 'lua/test_route', 'lua/test_wallet', 'lua/work'
 }) do
     files['tools/' .. path .. '.lua'] = {std = 'lua51'}
 end

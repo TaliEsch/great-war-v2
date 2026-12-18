@@ -127,6 +127,7 @@
   },
   "default": "quentin",
   "ground": "thionville",
+  "route": "bezonvaux",
   "tint": "quentin/dress",
   "sectors": {
     "A": "Allied_01",
