@@ -10,6 +10,8 @@ Fresh Allied campaign, 1916, Soldier. In May, attack Thionville from Verdun and 
 2. On the relief countdown, send the second into the same trench. Wait until both are in and the assignment tells you to send the first out. Do not empty the post.
 3. Move the original company clear. Keep the replacement alone inside and both companies fit for duty for five one-second observations. Breaking, surrendering or withdrawing troops cannot complete the handover. Finish by the 90th game second. The assignment reports its own result, not the outcome of the battle. Missing or unreadable reports are not success.
 
+Read the seconds on the **Relief** line. The battle clock can stop during a fight for a command trench. That does not give you more time for this order.
+
 ## Guarded test only
 
 Lead command on clean master under a heavy claim: `python3 -B -m tools.daily --relief`. `--install` additionally checks a new uninitialized scratch prefix only. Do not launch there. Check the tagged revision, archive digest and SHA256SUMS in private scratch space. Expect 13 members under V2: nine Lua files, two XML registrations, manager metadata and the tile. No replacement maps, economy, date, active observer, TEST tools or skirmish cards.
