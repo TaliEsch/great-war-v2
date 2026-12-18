@@ -17,6 +17,7 @@
 
 ## Latest results · 18 Dec UTC
 
+- 03:22 · P48 stopped at the same photosensitivity notice +111 to +241 s from the client marker. No input, manager, restart or field measurement. Guarded shutdown (75), peak 67.875°C, V2 removed and restored at 03:22:31. P48b: fresh preflights, leave startup untouched until +150 s and stop on an unchanged notice at +180 s.
 - 02:55 · [P46/E36](docs/tests/E36.md): first tactical pause verified. The roster highlight changed sides between approach and arrival without input. No reliable second selection, no move out or hold. Normal close, peak 77°C, removed and restored. No P47. Mark the original before they meet.
 - 02:12 · [P44/E34](docs/tests/E34.md): both companies in HQ, `send 1st out`. Banner click did not establish selection of the original. No move out, no hold, `Relief failed`. Not a no-order arm. Closed normally at 87.750°C peak, removed and restored. No P45. Change to roster selection and pause for identification.
 - 01:33 · [P42/E32](docs/tests/E32.md): instruction readable, one HQ garrison. Sustained heat stopped deployment before Begin (peak 94.625°C), V2 removed, restored, exit 75. No confirmed reserve, live reading or control baseline. No P43. Change placement workload, not evidence requirements.
