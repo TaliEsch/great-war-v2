@@ -1,6 +1,6 @@
 # V2 feature ledger · 18 December 2026 · day 4
 
-**Mechanics verified in-game: 2** ([ledger](features.json)). Latest: [battle variety](docs/tests/E47.md) at 2026-12-18T07:17:44Z. Growth due **2026-12-20T07:17:44Z**. Claude flags stalls to the owner.
+**Mechanics verified in-game: 2** ([ledger](features.json)). Latest: [battle variety](docs/tests/E47.md) at 2026-12-18T07:17:44Z. Growth due **2026-12-20T07:17:44Z**. Better Ai test due **2026-12-20T08:57:53Z**. Deep Front test due **2026-12-20T08:50:00Z**. Claude flags stalls to the owner.
 
 **Verified milestones (separate, no growth credit):** [E10](docs/tests/E10.md) ×40 A→B with [E11](docs/tests/E11.md) ×11 A→A matched control; [E17](docs/tests/E17.md) German surrender → attacking Great Victory → Thionville 4→3; [E24](docs/tests/E24.md) loaded VALE bounds and saw two German companies in the May Advanced trench (narrow scan only); [E23](docs/tests/E23.md) Four Layers loaded and one company moved (no per-file effect inferred); [E25](docs/tests/E25.md) a paid trench returned empty on VALE after a hold and accepted a fresh garrison; [E27](docs/tests/E27.md) matched June after a push to the hold, ruling out this selector; [E40](docs/tests/E40.md) and [E41](docs/tests/E41.md) accepted the HQ handover; [E46](docs/tests/E46.md) also accepted expiry timing, not the full run.
 
@@ -13,7 +13,7 @@
 ## Active slots
 
 1. **Deep Front:** [Thionville extension](workers/W88.md), one editor rebake then infantry crossing. Date selector still cut. Held Ground parked.
-2. **Better AI:** [owner release](OWNER-DECISIONS.md#18-dec--ai-and-ground-studies-released). [Review](workers/W87.md) then test both passive entry points before any policy. Report failure before redesign.
+2. **Better AI:** [owner release](OWNER-DECISIONS.md#18-dec--ai-and-ground-studies-released). [Review](workers/W87-report.md) supports [one test](workers/P62-contract.md) of both passive entry points before any policy. Report failure before redesign.
 
 ## Latest results · 18 Dec UTC
 

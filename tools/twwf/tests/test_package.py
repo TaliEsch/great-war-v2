@@ -560,6 +560,48 @@ class FinishTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 package.finish_files("HEAD", winner=winner, scale=scale)
 
+    def test_entry_seals_only_two_personalities_and_passive_scripts(self):
+        xml = ET.Element("AI_Personalities")
+        for role, suffix in [("Balanced", ""), ("BalancedStrategic", "Strategic")]:
+            node = ET.SubElement(xml, "AIPersonalityTypeClass", name=role)
+            ET.SubElement(node, "LuaFilename").text = rf"lua\AI\TGW{suffix}AI.lua"
+        raw = ET.tostring(xml)
+        with tempfile.TemporaryDirectory(dir=package.ROOT) as tmp, patch.object(package, "WORK", Path(tmp).resolve()):
+            src = package.WORK / "game/ModTools/src"
+            inputs = {key: raw if key.endswith(".xml") else key.encode() for key in package.ENTRY_SOURCES}
+            for key, contents in inputs.items():
+                (src / key).parent.mkdir(exist_ok=True, parents=True)
+                (src / key).write_bytes(contents)
+            out = package.WORK / "build"
+            out.mkdir()
+            with self.assertRaises(ValueError):
+                package.entry_archive("HEAD", out, self.fail)
+            expected = {name: package.digest(data) for name, data in inputs.items()}
+            seen = []
+            with patch.object(package, "ENTRY_SOURCES", expected):
+                pin = package.entry_archive("HEAD", out, seen.append)
+            self.assertEqual(seen, [out / "V2_TEST"])
+            files = package.readback(seen[0])
+            self.assertEqual(
+                files.pop(package.ENTRY_XML),
+                raw.replace(b"TGWAI", b"V2_TESTTactical").replace(b"TGWStrategicAI", b"V2_TESTStrategic"),
+            )
+            self.assertEqual(ET.fromstring(files[META]).findtext("ModInfo/Name"), "V2_TEST entry")
+            self.assertEqual(len(ET.fromstring(files[package.CONFIG]).find("ModConfig")), 0)
+            for role in ("Strategic", "Tactical", "Entry"):
+                script = f"V2_TEST{role}.lua"
+                self.assertEqual(files.pop(package.LUA + "AI/" + script), (Path("tools/lua") / script).read_bytes())
+            self.assertEqual(set(files), {META, package.ART, package.CONFIG})
+            with self.assertRaises(ValueError):
+                package.original(pin)
+        for broken in (
+            raw.replace(b"BalancedStrategic", b"Balanced"),
+            raw.replace(b"TGWAI", b"TGWStrategicAI"),
+            raw.replace(b"</AI_", b"<unknown/></AI_"),
+        ):
+            with self.assertRaises(ValueError):
+                package._entry_bindings(broken)
+
     def test_clock_is_a_matched_pair_without_winner_selection(self):
         kits = [package.finish_files("HEAD", winner="clock", scale=n) for n in (11, 40)]
         for files, n in zip(kits, (11, 40), strict=True):

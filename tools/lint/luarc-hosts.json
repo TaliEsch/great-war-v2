@@ -131,5 +131,24 @@
         "Start_Timer": "fun(timer: userdata, repeating: boolean, seconds: number, callback: fun(data?: table, handle?: userdata))",
         "Stop_Timer": "fun(timer: userdata)",
         "PGGame": "{Create_ObjectSet: (fun(): userdata), ObjectSet_Values: (fun(set: userdata): (fun(): userdata?)), Get_Object_By_Name: (fun(name: string): userdata?), Get_Object_By_ID: (fun(id: integer): userdata?), Is_Object_Valid: (fun(ref: userdata): boolean), Get_Object_ID: (fun(ref: userdata): integer?), Get_Object_Name: (fun(ref: userdata): string?), Get_Capture_Point_Owning_Team: (fun(ref: userdata): integer?), Get_Object_Owner_Player: (fun(ref: userdata): userdata?), Get_Company_Health: (fun(ref: userdata): number?), Is_Object_In_State: (fun(ref: userdata, state: string): boolean?), Get_Trench_Occupation: (fun(ref: userdata, player: userdata): integer?), Get_Trench_Occupied_By_Company: (fun(ref: userdata): userdata?), Get_Companies_Occupying_Trench: (fun(ref: userdata, set: userdata): nil)}"
+    },
+    "strategic": {
+        "require": "fun(name: 'AI.TGWStrategicAI'|'AI.V2_TESTEntry'): boolean|string|nil",
+        "InitializeAI": "fun(player: integer, faction: integer)",
+        "PGGame": "{Get_First_Player_Of_Faction: fun(index: integer): userdata?}",
+        "TGWStrategicAI": "{AIPlayer?: userdata, CampaignNumber: integer, StartingTurn: integer, GameRound: integer, TutorialActive?: boolean, Precipitation: number}"
+    },
+    "tactical": {
+        "require": "fun(name: 'AI.TGWAI'|'AI.V2_TESTEntry'): boolean|string|nil",
+        "InitializeAI": "fun(player: integer)",
+        "PGGame": "{Get_Is_Campaign: (fun(): boolean), Get_Is_Human_Attacker: fun(): boolean}",
+        "EventManager": "{GameplayData?: table}",
+        "AIData": "{AIPlayer?: userdata, HumanPlayer?: userdata, GameplayStarted?: boolean, GamePhase?: string, AllMyArtillery?: table, TutorialActive?: boolean}?"
+    },
+    "entry": {
+        "V2_EntryRead": "fun(): userdata?, userdata?, string?, string?",
+        "PG_Import": "(fun(name: 'Libs.FrameUpdate'): {Get_Registered_Funcs: (fun(): table), Register_Function: (fun(fn: fun())), Unregister_Function: fun(fn: fun())}) | (fun(name: 'Libs.Client.ClientObjectivesDisplay'): {Add_Objective: fun(player: userdata, id: string, label: string)})",
+        "PGAI": "{Get_Local_Player: fun(): userdata?}",
+        "PGGame": "{Is_Object_Valid: (fun(player: userdata): boolean), Is_Player_Human: (fun(player: userdata): boolean?), Get_Player_Faction: (fun(player: userdata): string?)}"
     }
 }

@@ -1,5 +1,8 @@
 {
-  "pending_tests": {},
+  "pending_tests": {
+    "deep_front": "2026-12-18T08:50:00Z",
+    "better_ai": "2026-12-18T08:57:53Z"
+  },
   "mechanics": {
     "deep_front":            {"verified_in_game": false, "evidence": null, "utc": null, "evaluator": null},
     "battle_variety": {
