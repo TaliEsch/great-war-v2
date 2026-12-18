@@ -13,7 +13,7 @@
 ## Active slots
 
 1. **Deep Front:** [Thionville extension](workers/W88.md), editor rebake done. [P63](workers/P63-report.md) interrupted by combat. One isolated crossing test left after the AI check. Date selector still cut. Held Ground parked.
-2. **Better AI:** [owner release](OWNER-DECISIONS.md#18-dec--ai-and-ground-studies-released). P62 opened stock AI. [Engine log decision](OWNER-DECISIONS.md#18-dec--m1-engine-evidence): fix registration first. Personality-based silent control retired unplayed. [P66](workers/P66-contract.md) tests a direct tactical script with ordinary forces; no empty control until the logs and battle agree. Original clock. No policy. Fortifications queued after M1 and HQ defence.
+2. **Better AI:** [owner release](OWNER-DECISIONS.md#18-dec--ai-and-ground-studies-released). P62 opened stock AI. [Engine log decision](OWNER-DECISIONS.md#18-dec--m1-engine-evidence): fix registration first. Personality-based silent control retired unplayed. [P66](workers/P66-contract.md) compares all candidate file routes together with ordinary forces; no empty control until the logs and battle agree. Original clock. No policy. Fortifications queued after M1 and HQ defence.
 
 ## Latest results · 18 Dec UTC
 
