@@ -22,3 +22,12 @@
 
 - [Input identities](../../maps/bezonvaux/inputs.sha256) and [copied rows](../../maps/bezonvaux/join.md) rechecked. Playable bounds still ±13660, ±15520. Same region slots and cells, object IDs, parent links, names, commands and flag anchors. CPD identical. GPD metadata and 13 mesh keys retained, eight meshes changed geometry. Each of ten reinforcement magnets had one owner and a reserve mark. A changed mesh or a magnet is **not** a tested route. Some meshes did not cover the reserve band; traversal roles unknown.
 - **Census stop reviewed before accepting the output.** The SOB is not byte identical. 43 position vectors changed by <0.001 horizontally and <0.01 vertically. 36 offsets changed by ≤2.29, nine headings by <0.000014°. Default custom colour 0 and VTOL sea level 0→−9. All 23 destroyable scenery objects changed allegiance from environment to enemy, not spawners or magnets. There is native precedent for that allegiance on sandbags, not proof of harmlessness for other props. Check selection, fire and obstructions. Keep the native output intact for this test only. No claim about water, construction, destruction or air units.
+
+## Background diagnostics
+
+P67 asks about movement and script integrity, not an error-free graphics log. In the final client of **both** P66 and P68b the lead found:
+
+- Two instance startup APFINFO failures (`InstanceServerErrorLog_Client0.txt:738–739` and `744–745`) **plus** a later client pair (`LogFile_0.txt:783,787` and `669,673`). These are separate attempts. [E58](E58.md) failed its original two-per-launch criterion. Do not regrade.
+- Ten `AddHDRIRT0.xml` PostFx misses (`LogFile_0.txt:8512–8529` and `8414–8429`); lookups for Belleau's `Resource_Overlay` and `Faction1` textures (`Missing_Textures_0.txt:80–81` in both). Neither exercise established a visible effect. Check for missing surfaces and overlays on this field, not just these names.
+
+Report renderer, archive, cursor, lobby and packet diagnostics separately, including any new ones. Do not discard unknowns. No inference that these searches are harmless. Require actual script integrity, usable terrain, functioning display and intact controls throughout. Fail on missing required assets, a visible loading or rendering fault, script or runtime failure, unexpected warning or uncertain operation. No change to STOP or cleanup rules.
