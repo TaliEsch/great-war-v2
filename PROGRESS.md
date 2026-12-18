@@ -4,7 +4,7 @@
 
 **Verified milestones (separate, no growth credit):** [E10](docs/tests/E10.md) ×40 A→B with [E11](docs/tests/E11.md) ×11 A→A matched control; [E17](docs/tests/E17.md) German surrender → attacking Great Victory → Thionville 4→3; [E24](docs/tests/E24.md) loaded VALE bounds and saw two German companies in the May Advanced trench (narrow scan only); [E23](docs/tests/E23.md) Four Layers loaded and one company moved (no per-file effect inferred); [E25](docs/tests/E25.md) a paid trench returned empty on VALE after a hold and accepted a fresh garrison; [E27](docs/tests/E27.md) matched June after a push to the hold, ruling out this selector.
 
-**Next expected mechanic: [Relief in place](workers/W86.md) · [P48/E38 handover and P49/E39 expiry](workers/P48-contract.md), 18 Dec morning UTC, at risk.** The two field checks cannot advance the clock. No reset.
+**Next expected mechanic: [Relief in place](workers/W86.md) · [P50/E40 handover and P51/E41 expiry](workers/P50-contract.md), 18 Dec morning UTC, at risk.** The two field checks cannot advance the clock. No reset.
 
 - [E10](docs/tests/E10.md): selected B after **losing**; a global test multiplier isn't movement earned in battle.
 - [E11](docs/tests/E11.md): held A after the matched loss; the control isolates selection, not possession or persistence.
@@ -17,6 +17,7 @@
 
 ## Latest results · 18 Dec UTC
 
+- 03:43 · [E38](docs/tests/E38.md): no company placed in any run. P48c first sample 93.375°C, stop at 95°C before any client marker. Guard drained (75), removed V2 and restored 03:43:24. No P49. Isolate the claim from other jobs and external suspension. Guard A and B in both new runs to reduce stock clock stalls.
 - 03:39 · P48b reached deployment. Trenches still highlighted after the troop tab click; Not Responding on the next frame. No input on dialog, placement or Begin. Guard drained (75), peak 94.750°C, V2 removed and restoration confirmed 03:39:17. New P48c route checks responsive Support Structures and Troop Deployment tooltips before switching. No support placement.
 - 03:22 · P48 stopped at the same photosensitivity notice +111 to +241 s from the client marker. No input, manager, restart or field measurement. Guarded shutdown (75), peak 67.875°C, V2 removed and restored at 03:22:31. P48b: fresh preflights, leave startup untouched until +150 s and stop on an unchanged notice at +180 s.
 - 02:55 · [P46/E36](docs/tests/E36.md): first tactical pause verified. The roster highlight changed sides between approach and arrival without input. No reliable second selection, no move out or hold. Normal close, peak 77°C, removed and restored. No P47. Mark the original before they meet.
