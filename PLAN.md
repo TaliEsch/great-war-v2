@@ -19,11 +19,13 @@ Staged the [two skirmishes](docs/DAILY.md) **without** campaign changes. The dai
 
 [P42/E32](docs/tests/E32.md) established the opening instruction, not a handover. [P44/E34](docs/tests/E34.md) got both companies inside but not the original out. [P46/E36](docs/tests/E36.md) established a tactical pause, not the company’s identity after arrival. [P48/E38](docs/tests/E38.md) never reached placement. Retire P43, P45, P47 and P49.
 
-[P50/E40](docs/tests/E40.md) demonstrated a real handover. The player gave neither approach guard an order. After the reserve entered HQ the player recalled just the original company by group and moved it out. Relief completed at 23:46. The campaign still recorded a Minor Loss. This is **one arm, not a verified mechanic yet**.
+[P50/E40](docs/tests/E40.md) demonstrated a real handover. The player gave neither approach guard an order. After the reserve entered HQ the player recalled just the original company by group and moved it out. Relief completed at 23:46. The campaign still recorded a Minor Loss. This supplied the handover arm.
 
 [P51/E41](docs/tests/E41.md) missed 14 game seconds at the deadline. [P56/E46](docs/tests/E46.md) closed that gap: the order expired before visible contact at HQ, and the campaign continued. **The full run failed.** Startup observation was late and the game timed out instead of closing normally. Neither the field result nor guard cleanup waives those requirements.
 
-Next: [P57/E47](workers/P57-contract.md), same opening and package. Time the first observation from the first client marker and reserve distinct exit captures before launch. Keep the uninterrupted [clock comparison](ARCHITECTURE.md#campaign-battle-variety--relief-in-place) with no live input. Only E47 can credit the objective after independently checking both complete originals (P50 and P57). No splicing an exit onto P56. No new mechanic or combined build yet.
+[E47](docs/tests/E47.md) independently verified the complete P50 and P57 runs on 0.12. With no order the original stayed at HQ. Two seconds remained at 23:32, then **Relief failed** at 23:30. Both battles continued and both clients exited normally. This verifies one optional opening objective, not the full battle-variety system.
+
+Next: [test all four starts](workers/P58-contract.md) on **one** private candidate. Check Central deployment and live movement on each field, then repeat the handover and matched expiry. No growth credit for repeats.
 
 ### Deep Front · flagship persistence, date method cut
 
@@ -80,7 +82,7 @@ Revisit all three previous cuts below when AI thresholds can be matched, one at 
 
 **[Current trial scope](docs/SKIRMISH.md), not a release.** [Day 2](docs/tests/day2-results.md) supports two standalone skirmishes: setup-only Belleau and the Bellicourt field. On [Day 4](HANDOFF.md#operational-pins), Central infantry deployed and moved at both [Bellicourt](docs/tests/E30.md) and [Belleau](docs/tests/E31.md). The minimap faces the opposite way to the preview in this seat. Match the command flags and the markings on the ground, not screen left and right. Describe the setting as **Destruction Level: Early War**, not zero damage. No proof of balance, campaign use or a working southern crossing. Do not reuse the old installation directions. Any new selection needs a staged master archive and independent play on the actual kit. Keep P5’s larger order out without parity, even though its [one purchase](docs/tests/E1.md) is recorded.
 
-**After verification only:** consider Relief alongside the two fields. The separate 0.12 is the first Relief package. A combined kit would be the second, not a free retest. Require fresh checks of both fields and both campaign arms on that exact tagged build. Otherwise stay with the verified skirmish subset. No combined build exists at handoff.
+**[Combined candidate](docs/TRIAL.md)**: General 0.13 is the second and last Relief package. Keep all field and campaign content identical to the played 0.6 and 0.12. Only after four independent checks on the tagged combined ZIP may it replace the 0.6 subset for the trial. No standalone campaign kit in the trial.
 
 ## Runner ownership
 

@@ -1,4 +1,4 @@
-"""Build the two-field daily or a separate private campaign test from the repository root: python3 -B -m tools.daily."""
+"""Build the private skirmishes, campaign order or combined candidate: python3 -B -m tools.daily."""
 
 import argparse
 import os
@@ -37,7 +37,7 @@ def validate(folder, sources):
     pkg.compare(files, *sources)
     selector(folder, pkg.WORK / "game", pair=True)
     # The harness requires a single registration and the matching solo manager art.
-    shared = {pkg.CSV, pkg.FIELDS, pkg.META, "TheGreatWar_Mod.jpg"}
+    shared = {pkg.CSV, pkg.FIELDS, pkg.META, pkg.ART}
     for name, control, flags in zip(
         FIELDS, sources, (("--wood", pkg.KITS["belleau"][0], "--sparse"), ("--solo",)), strict=True
     ):
@@ -52,6 +52,11 @@ def validate(folder, sources):
 def validate_relief(folder, rev):
     """Exercise the extracted handover scripts against the shipped tactical entry."""
     pkg.verify_relief(pkg.readback(folder), rev)
+    replay_relief(folder)
+
+
+def replay_relief(folder):
+    """Use the actual extracted campaign scripts in either layout."""
     src = pkg.WORK / "game/ModTools/src"
     pkg.front_stock(src)
     lua = Path(os.environ.get("TWWF_CHECK_ENV", pkg.WORK / "checks")) / "usr/bin/lua5.1"
@@ -72,21 +77,62 @@ def campaign(rev):
     return pkg.relief_files(rev, pkg.manager_jpeg(image)), lambda root: validate_relief(root, rev)
 
 
+def controls():
+    """Authenticate both solo skirmish kits."""
+    return [pkg.original((rel, pin), stem=stem) for stem, rel, pin in (pkg.KITS[k] for k in FIELDS)]
+
+
 def pair():
     """Return the authenticated field union and its two controls."""
-    sources = [pkg.original((rel, pin), stem=stem) for stem, rel, pin in (pkg.KITS[k] for k in FIELDS)]
+    sources = controls()
     return pkg.compose(*sources, tile(), DESCRIPTION, "6"), lambda root: validate(root, sources)
 
 
-def build(*, install=False, relief=False):
+def trial_tile():
+    """Distinguish the combined manager entry from both standalone kits."""
+    image, draw, caption = pkg.manager_frame()
+    gold = "#e9bc75"
+    caption(76, 257, 88, "Relief in place", face="Serif")
+    caption(80, 350, 42, "Allies 1916   /   Thionville", gold)
+    draw.line((80, 426, 1120, 426), "#456365", 2)
+    caption(76, 513, 69, "Belleau + Bellicourt", face="Serif")
+    caption(80, 598, 37, "Skirmish   /   No forest cover at Belleau", gold)
+    caption(80, 716, 32, "NEW GAME ONLY     /     SINGLE PLAYER     /     0.13", gold)
+    return pkg.manager_jpeg(image)
+
+
+def validate_trial(folder, fields, order, art, rev):
+    """Replay the three entries only after checking the combined extraction."""
+    files = pkg.readback(folder)
+    pkg.verify_trial(files, fields, order, art, rev)
+    # The selector only accepts a skirmish kit. Restore its XML, keeping the new tile and gameplay.
+    with tempfile.TemporaryDirectory(dir=pkg.WORK, prefix="trial-pair-") as tmp:
+        root = Path(tmp) / "V2"
+        pkg.stage(root, {k: v if k in {pkg.CONFIG, pkg.META} else files[k] for k, v in fields.items()})
+        validate(root, controls())
+    replay_relief(folder)
+
+
+def trial(rev):
+    """Require the authenticated Day 4 originals, not a different kit with the same version."""
+    fields, order = pkg.original(pkg.PAIR_PIN), pkg.original(pkg.ORDER_PIN)
+    art = trial_tile()
+    return pkg.combine(fields, order, art), lambda root: validate_trial(root, fields, order, art, rev)
+
+
+def build(*, install=False, relief=False, integrated=False):
     """Emit exactly one private mod after checking the selected extracted payload."""
     os.umask(0o077)
-    pkg.require(__debug__ and Path.cwd() == pkg.ROOT)
-    guide = "docs/RELIEF.md" if relief else GUIDE
+    pkg.require(__debug__ and Path.cwd() == pkg.ROOT and not (relief and integrated))
+    if integrated:
+        name, guide, prepare = "integrated", "docs/TRIAL.md", trial
+    elif relief:
+        name, guide, prepare = "relief", "docs/RELIEF.md", campaign
+    else:
+        name, guide, prepare = "daily", GUIDE, None
     rev = pkg.revision(guide)
-    files, check = campaign(rev) if relief else pair()
+    files, check = prepare(rev) if prepare else pair()
     payload = pkg.manifest(files, rev, guide)
-    name = "relief" if relief else "daily"
     out = Path(tempfile.mkdtemp(prefix=name + "-", dir=pkg.WORK))
     pin = pkg.archive_check(payload, out, f"V2-{name}-{rev[:12]}.zip", check)
     if install:
@@ -97,7 +143,9 @@ def build(*, install=False, relief=False):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     parser.add_argument("--install", action="store_true", help="Install this ZIP in a fresh private prefix; no launch")
-    parser.add_argument(
+    selection = parser.add_mutually_exclusive_group()
+    selection.add_argument("--integrated", action="store_true", help="Combine the Day 4 skirmishes and campaign order")
+    selection.add_argument(
         "--relief", action="store_true", help="Build only the campaign HQ assignment instead of the two skirmishes"
     )
     build(**vars(parser.parse_args()))

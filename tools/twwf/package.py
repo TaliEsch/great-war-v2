@@ -23,6 +23,7 @@ VERDUN = 19
 
 ROOT = Path(__file__).resolve().parents[2]
 WORK = ROOT / "work"
+ART = "TheGreatWar_Mod.jpg"
 META = "TheGreatWar_Mod.xml"
 CSV = "Data/Text/V2.csv"
 FIELDS = "Data/XML/V2_Fields.xml"
@@ -200,7 +201,7 @@ def compare(files, first, second):
     if files.keys() != first.keys() | second.keys():
         raise ValueError("unexpected payload")
     for source in (first, second):
-        for k in source.keys() - {META, "TheGreatWar_Mod.jpg", CSV, FIELDS}:
+        for k in source.keys() - {META, ART, CSV, FIELDS}:
             if files[k] != source[k]:
                 raise ValueError("solo payload mismatch: " + k)
 
@@ -323,7 +324,7 @@ def compose(first, second, tile, description, minor):
     meta.find("ModInfo/Description").text = description
     for name, root in ((META, meta), (FIELDS, fields)):
         files[name] = xml_bytes(root)
-    files["TheGreatWar_Mod.jpg"] = tile
+    files[ART] = tile
     compare(files, first, second)
     return files
 
@@ -494,7 +495,7 @@ def verify_depot(files, pair, sources, rev, *, historical=False):
     player_only(files)
     first, second = sources
     description = ET.fromstring(pair[META]).findtext("ModInfo/Description")
-    require(pair == compose(first, second, pair["TheGreatWar_Mod.jpg"], description, "6"))
+    require(pair == compose(first, second, pair[ART], description, "6"))
     require(files == depot_daily(rev, pair, historical=historical))
     name = "V2_Depot.xml" if historical else "V2_DepotSite.xml"
     expected = (
@@ -760,14 +761,14 @@ def relief_files(rev, tile):
         META: xml_bytes(meta),
         CONFIG: xml_bytes(config),
         RELIEF_XML: xml_bytes(instances),
-        "TheGreatWar_Mod.jpg": tile,
+        ART: tile,
     }
 
 
 def verify_relief(files, rev):
     """Reject any additional campaign registration, script changes or TEST payload."""
     player_only(files)
-    require(files.keys() == RELIEF_SCRIPTS | {META, CONFIG, RELIEF_XML, "TheGreatWar_Mod.jpg"})
+    require(files.keys() == RELIEF_SCRIPTS | {META, CONFIG, RELIEF_XML, ART})
     expected = {
         CONFIG: "<ModConfigs><ModConfig><AdditionalInstancesXMLFiles><Entry>V2_Handover.xml</Entry>"
         "</AdditionalInstancesXMLFiles></ModConfig></ModConfigs>",
@@ -783,6 +784,55 @@ def verify_relief(files, rev):
     _observer_flags(files[LUA + "V2/Config.lua"], enabled=False, receipt=False)
     blobs = snapshot(rev, {"mod/" + name for name in RELIEF_SCRIPTS})
     require(all(files[name] == blobs["mod/" + name] for name in RELIEF_SCRIPTS))
+
+
+PAIR_PIN = (
+    "daily-0cju9xhq/V2-daily-8c306755d04e.zip",
+    "d9114343530231469746a3ecac1dc68692e8dd94f2b020eed6bebcd96a6f5e43",
+)
+ORDER_PIN = (
+    "relief-9igd54yx/V2-relief-d5b5b3fb42e2.zip",
+    "e77899ef9af25533622577ad29b78d52d5c59c0e17b9a2633648c433a5aa08a7",
+)
+TRIAL_SHARED = {CONFIG, META, ART}
+TRIAL = "PRIVATE TEST. Allies 1916: Relief at Thionville (new campaign). Skirmish: Belleau (setup only) and Bellicourt."
+
+
+def combine(fields, order, art):
+    """Join only the two played registrations, never overlay gameplay files."""
+    require(fields.keys() & order.keys() == TRIAL_SHARED)
+    files = fields | order
+    require(len(set(map(str.casefold, files))) == len(files))
+    links = ET.fromstring(fields[CONFIG])
+    group = "ModConfig/AdditionalInstancesXMLFiles"
+    links.find(group).extend(ET.fromstring(order[CONFIG]).find(group))
+    meta = ET.fromstring(order[META])
+    meta.find("ModInfo/VersionLow").text = "13"
+    meta.find("ModInfo/Description").text = TRIAL
+    return files | {CONFIG: xml_bytes(links), META: xml_bytes(meta), ART: art}
+
+
+def verify_trial(files, fields, order, art, rev):
+    """Require the exact registration, manager identity and two sealed gameplay payloads."""
+    player_only(files)
+    require(fields.keys() & order.keys() == TRIAL_SHARED)
+    require(files.keys() == fields.keys() | order.keys())
+    require(len(set(map(str.casefold, files))) == len(files))
+    config = (
+        "<ModConfigs><ModConfig><AdditionalInstancesXMLFiles><Entry>V2_Fields.xml</Entry>"
+        "<Entry>V2_Handover.xml</Entry></AdditionalInstancesXMLFiles></ModConfig></ModConfigs>"
+    )
+    require(ET.canonicalize(files[CONFIG], strip_text=True) == config)
+    metadata = (
+        "<GreatWarMods><ModInfo><Name>The Great War V2</Name>"
+        f"<Description>{TRIAL}</Description><Author>V2 project</Author>"
+        "<VersionHigh>0</VersionHigh><VersionLow>13</VersionLow>"
+        f"<ModTypeText>{GENERAL}</ModTypeText></ModInfo></GreatWarMods>"
+    )
+    require(ET.canonicalize(files[META], strip_text=True) == metadata and files[ART] == art)
+    for source in fields, order:
+        require(all(files[k] == source[k] for k in source.keys() - TRIAL_SHARED))
+    verify_relief(order, rev)
 
 
 def memory_observer(rev, tile, *, receipt=False):
@@ -812,13 +862,13 @@ def memory_observer(rev, tile, *, receipt=False):
     header = rows(files)[0]
     require(len(header) == TEXT_COLUMNS and header[3] == "ENGLISH")
     files[CSV] = encode_rows([header] + [[key, "", ""] + [value] * 20 for key, value in memory_text(receipt).items()])
-    files["TheGreatWar_Mod.jpg"] = tile
+    files[ART] = tile
     return files
 
 
 def verify_memory(files, *, receipt=False):
     """Require exactly the campaign registrations, without regional effects or avatar patches."""
-    require(files.keys() == MEMORY_INPUTS | {CONFIG, "TheGreatWar_Mod.jpg"})
+    require(files.keys() == MEMORY_INPUTS | {CONFIG, ART})
     cfg = files[LUA + "V2/Config.lua"]
     _observer_flags(cfg, enabled=True, receipt=receipt)
     require(
@@ -919,7 +969,7 @@ def finish_files(rev, *, winner, scale):
     caption(80, 330, 92, "TEST ONLY", "#e9bc75")
     caption(80, 470, 56, label)
     caption(80, 665, 36, "THIONVILLE    /    FIRST BATTLE ONLY")
-    files["TheGreatWar_Mod.jpg"] = manager_jpeg(image)
+    files[ART] = manager_jpeg(image)
     return files
 
 
@@ -943,7 +993,7 @@ def wallet_archive(rev, out, validate):
     image, _, caption = manager_frame()
     caption(80, 330, 92, "TEST ONLY", "#e9bc75")
     caption(80, 470, 56, "BELLEAU   /   WALLET")
-    files["TheGreatWar_Mod.jpg"] = manager_jpeg(image)
+    files[ART] = manager_jpeg(image)
     return _test_archive(rev, out, files, "wallet", validate)
 
 

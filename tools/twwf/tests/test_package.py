@@ -2,6 +2,7 @@ import codecs
 import re
 import tempfile
 import unittest
+from contextlib import contextmanager
 from io import BytesIO
 from pathlib import Path
 from unittest.mock import patch
@@ -82,6 +83,17 @@ class MergeTest(unittest.TestCase):
                 stage(root, sample("B"))
 
 
+@contextmanager
+def daily_workspace():
+    rev = package.git("rev-parse", "HEAD").decode().strip()
+    with (
+        tempfile.TemporaryDirectory(dir=package.ROOT) as tmp,
+        patch.object(package, "WORK", Path(tmp).resolve()),
+        patch.object(package, "revision", return_value=rev) as version,
+    ):
+        yield rev, version
+
+
 class DailyPair(unittest.TestCase):
     def setUp(self):
         self.sources = [sample(key) for key in ("A", "B")]
@@ -124,6 +136,62 @@ class SkirmishDailyTest(DailyPair):
                 stage(root, extra)
                 with self.assertRaises(ValueError):
                     daily.validate(root, self.sources)
+
+
+class CombinedTrialTest(DailyPair):
+    def setUp(self):
+        super().setUp()
+        self.pair = compose(*self.sources, b"skirmish", daily.DESCRIPTION, "6")
+        self.order = package.relief_files("HEAD", b"relief")
+
+    def test_seal_both_modes_and_replay_extracted_entries(self):
+        pins = {package.PAIR_PIN: self.pair, package.ORDER_PIN: self.order}
+        with (
+            daily_workspace() as (rev, version),
+            patch.object(daily, "controls", return_value=self.sources),
+            patch.object(daily, "validate") as validate,
+            patch.object(daily, "replay_relief") as replay,
+        ):
+            with self.assertRaises(ValueError):
+                daily.build(relief=True, integrated=True)
+            projections = []
+            validate.side_effect = lambda path, sources: projections.append((package.readback(path), sources))
+            with patch.object(package, "original", side_effect=pins.__getitem__):
+                daily.build(integrated=True)
+            version.assert_called_once_with("docs/TRIAL.md")
+            (archive,) = package.WORK.glob(f"integrated-*/V2-integrated-{rev[:12]}.zip")
+            with ZipFile(archive) as bundle:
+                self.assertEqual(bundle.read("INSTALL.md"), Path("docs/TRIAL.md").read_bytes())
+            files = package.original((archive.relative_to(package.WORK), package.digest(archive.read_bytes())))
+            self.assertEqual(ET.fromstring(files[META]).findtext("ModInfo/VersionLow"), "13")
+            tile = files[package.ART]
+            with Image.open(BytesIO(tile)) as frame:
+                self.assertEqual((frame.format, frame.size, frame.mode), ("JPEG", (600, 429), "RGB"))
+            self.assertEqual(projections, [(self.pair | {package.ART: tile}, self.sources)])
+            replay.assert_called_once_with(archive.parent / "V2")
+
+    def test_direct_verification_rejects_unsafe_sources(self):
+        files = package.combine(self.pair, self.order, b"tile")
+        for name in (package.RELIEF_XML, package.RELIEF_XML.lower(), "V2_TEST.lua"):
+            extra = {name: self.order[package.RELIEF_XML]}
+            with self.subTest(name=name), self.assertRaises(ValueError):
+                package.verify_trial(files | extra, self.pair | extra, self.order, b"tile", "HEAD")
+
+    def test_no_overlay_or_altered_payload(self):
+        for conflict in ("A", "a"):
+            with self.assertRaises(ValueError):
+                package.combine(self.pair, self.order | {conflict: b"alias"}, b"tile")
+        files = package.combine(self.pair, self.order, b"tile")
+        with self.assertRaises(ValueError):
+            package.verify_trial(files | {"extra": b""}, self.pair, self.order, b"tile", "HEAD")
+        for name in files:
+            changed = files[name] + b" " if name not in (META, package.CONFIG) else self.order[name]
+            with self.subTest(changed=name), self.assertRaises(ValueError):
+                package.verify_trial(files | {name: changed}, self.pair, self.order, b"tile", "HEAD")
+            with self.subTest(missing=name), self.assertRaises(ValueError):
+                package.verify_trial(
+                    {k: v for k, v in files.items() if k != name}, self.pair, self.order, b"tile", "HEAD"
+                )
 
 
 class DepotTest(DailyPair):
@@ -721,11 +789,8 @@ class ReliefTest(unittest.TestCase):
             self.reject(key, self.files[key].replace(old, new))
 
     def test_campaign_seals_only_the_assignment(self):
-        rev = package.git("rev-parse", "HEAD").decode().strip()
         with (
-            tempfile.TemporaryDirectory(dir=package.ROOT) as tmp,
-            patch.object(package, "WORK", Path(tmp).resolve()),
-            patch.object(package, "revision", return_value=rev) as version,
+            daily_workspace() as (rev, version),
             patch.object(daily, "pair") as fields,
             patch.object(daily, "validate_relief") as validate,
             patch.object(daily.game, "install") as install,
