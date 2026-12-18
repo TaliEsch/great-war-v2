@@ -118,6 +118,7 @@ local function assignment(state, util)
             return false
         end
     end
+    -- Positive signed 32-bit object ID; SetupPGGlobals reserves 32767 as invalid.
     local function id(n)
         return util.integer(n, 1, 2147483647) and n ~= 32767
     end

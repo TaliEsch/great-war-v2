@@ -38,10 +38,17 @@ local function failures()
     e.guarded = false
     local _, root = trial(e, 'guard')
     e = sample()
+    e.lanes[53] = pos(-6000, 0)
+    trial(e, 'guard')
+    e.lanes[53] = nil
     e.lanes[52] = nil
     trial(e, 'guard')
     e.lanes[52] = pos(0, 0)
     trial(e, 'guard')
+    e = sample()
+    e.lanes[52] = pos(2500, 0)
+    e.contacts[32].prior = pos(1550, -3900)
+    trial(e, 'quiet')
     e = sample()
     e.contacts[32].prior = nil
     trial(e, 'quiet', root)
@@ -81,6 +88,10 @@ end
 local before = failures()
 local result, battle = trial(sample(), 'block', before)
 check(result.company == 73 and result.point == 51 and result.trench == 86 and result.margin == 25)
+check(not rule.valid(result, cfg, 1, rt.util))
+local extra = rt.util.copy(result)
+extra.other = true
+check(not rule.valid(extra, cfg, 0, rt.util))
 local second = sample()
 second.company = 85
 second.vacancies[86] = nil

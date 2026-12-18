@@ -15,6 +15,7 @@ return {
     progress = 100,
     depth = 6000,
     width = 2200,
+    -- Formation_Agent_Objects base 165; Company_Effect_Generators adds 40 in column.
     run = 165,
     column = 205,
     detour = 1.25,
