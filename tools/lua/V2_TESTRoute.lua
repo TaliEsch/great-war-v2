@@ -66,7 +66,7 @@ return function(instance, kind, east, north, radius)
     local function mark()
         if ready() and not player then
             player = MapData.SideAInfo.PlayerRef
-            publish('Route: one regular at east flag')
+            publish('Route: one regular in B trench')
         end
     end
     local function prepared(...)

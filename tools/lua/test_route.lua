@@ -105,7 +105,7 @@ local function deploy(env, row, fault, human, count)
     env.CTrenchPauseTimer()
     confirm(count() == 0)
     if fault ~= 'load' then
-        confirm(row() == 'Route: one regular at east flag')
+        confirm(row() == 'Route: one regular in B trench')
     end
     local one, two, three = env.GamePhaseStarted_Handler({ PhaseName = 'GAME_PHASE_TACTICAL_BATTLE' }, human)
     confirm(one == human and two == nil and three == 8)
