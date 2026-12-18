@@ -15,7 +15,11 @@
 1. **Campaign relief** after depot cut, clock from W86 dispatch 23:30:09 UTC. Both depot methods tested within the original window (`40a6500`, 16 Dec 11:25:01). Keep ordinary depots.
 2. **Better AI · paused (owner, until Gemini study)**. [Wait for owner direction](OWNER-DECISIONS.md#17-dec--ai-pause). No replacement slot, AI runs, research, designs or access to the independent study.
 
-## Latest results · 17 Dec UTC
+## Latest results · 18 Dec UTC
+
+- 00:07 · P40 stopped before Mod Manager: OS Not Responding dialog, no interaction. Guarded termination, peak 66.75°C, V2 removed and restoration confirmed 00:07:02. No field measurement. P40b uses [P35b’s passive startup](docs/tests/fast-return.md#checked-route-to-battle) instead of notice input. Same seal and contract, fresh evidence.
+
+## 17 Dec UTC
 
 - 23:11 · **Cut depot 1B.** [P39/E29](docs/tests/E29.md): both empty towns quoted working I for 400, not the site for 600. No eligible payment. No evidence on paid capacity or upgrade. Normal exit, peak 76.375°C, removed and restored 23:11:57.
 - 22:26 · **Cut depot 1A.** [P38/E28](docs/tests/E28.md): despite “2 turns” before the order, Amiens already showed 400 pipeline in May after one 400 Gold debit. E03 was Light Rain. Thermal stop during End Turn, peak 95.125°C, removed and restored 22:26:17. June and July unobserved. No retry. Changed method for [P39](workers/P39.md).
