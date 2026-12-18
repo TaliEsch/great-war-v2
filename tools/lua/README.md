@@ -1,14 +1,13 @@
-# Tactical TEST · Thionville and Belleau
-
+# Private campaign and tactical TEST · Thionville and Belleau
 
 ## Interface
+- [M1](../../docs/tests/ai-entry.md): `test_entry.lua [LUA_ROOT/ STOCK_SRC/lua/]` exercises two wrappers and a shared receipt. Stock first, once per init. At most one objective request per role on fresh play; no load or policy. Offline doubles cannot prove UI delivery.
 - HQ relief, under heavy: `lua5.1 tools/lua/handover.lua [LUA_ROOT/ [work/game/ModTools/src/lua/]]`. Use the extracted directory containing `MapScripts/` and `V2/`.
 - Relief CI doubles the host; private mode loads the stock sandbox and objective setup. Both simulate timers, objects and callback delivery. No game writes or proof of timing or visibility.
 - [Work](V2_TESTWork.lua) returns `read(x,y)` for stock tactical Lua. [Survey](V2_TESTSurvey.lua) calls it at the [pad](../maps/thionville/README.md) (2420,−1180).
 - `B02 2420,-1180 @90 F1 001 0/1`: Basic (A Advanced), optional variant 01–05, rounded centre and facing, owner's faction, Dead/Damaged/CanGarrison, companies F1/F2.
 - `none`/`multi`: zero/several centres returned within 1000. `?`: failed field or scan. Errors `?set` collection, `?id` invalid, `?dup` duplicate, `?cap` overflow, `?pos` type or centre, `?api` exception.
 - On a scan error only, append `/` and one independent radius-80 read. Its result **never** resolves the larger disc. No recursion or handle reuse.
-
 - [Dig](../../docs/tests/ground.md#player-dig-control) calls `read(low,high,true)` instead. One `Building` set, at most 512 objects and one overflow probe; no radius fallback. `?hq` if either named HQ lacks a distinct valid ID or is missing from the returned set. Filter by **unrounded** Y `[low,high)`, never by faction or payment.
 
 ## Invariants
@@ -37,5 +36,4 @@
   on opposing teams. Snapshot once per stage, never retry. A missed Setup disables Live.
 - At most 35 ASCII characters. Only whole nonnegative readings: currency ≤999999, reserves ≤999, population ≤99. No estimation. An unavailable field does not invalidate other getters.
 - Side effects: expose the designer group, write S then L to bonus row 1 and F once to bonus row 2 at setup. No new rows, clock edits, player writes, AI requests or score changes.
-- Under heavy: `lua5.1 tools/lua/test_wallet.lua [LUA_ROOT/ STOCK_SRC/lua/]`. Private replay uses the instrumented Belleau entry, stock objectives and one stock Live dispatch. Timer, scoring,
-  point objects and player getters are doubles. Neither replay establishes native timing or fit.
+- Under heavy: `lua5.1 tools/lua/test_wallet.lua [LUA_ROOT/ STOCK_SRC/lua/]`. Private replay uses the instrumented Belleau entry, stock objectives and one stock Live dispatch. Timer, scoring, point objects and player getters are doubles. Neither replay establishes native timing or fit.

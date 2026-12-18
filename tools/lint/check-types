@@ -27,6 +27,9 @@ while IFS= read -r -d '' file; do
         tools/lua/V2_TESTOffer.lua) vm=offer ;;
         tools/lua/V2_TESTCommand.lua) vm=command ;;
         tools/lua/V2_TESTFinish.lua) vm=finish ;;
+        tools/lua/V2_TESTStrategic.lua) vm=strategic ;;
+        tools/lua/V2_TESTTactical.lua) vm=tactical ;;
+        tools/lua/V2_TESTEntry.lua) vm=entry ;;
         tools/lua/V2_TESTWallet.lua) vm=wallet ;;
         tools/lua/V2_TESTSurvey.lua) vm=survey ;;
         tools/lua/V2_TESTBounds.lua) vm=bounds ;;
@@ -167,6 +170,9 @@ check command map command
 check offer map offer
 check finish map load front finish
 check state map state rows
+check strategic strategic
+check tactical tactical
+check entry load entry
 check wallet map wallet rows
 check survey survey
 mkdir "$tmp/coordinate"

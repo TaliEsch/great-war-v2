@@ -918,6 +918,66 @@ TEST_GUIDE = "docs/tests/fast-return.md"
 TEST_ROOT = "V2_TEST"
 
 
+ENTRY_GUIDE = "docs/tests/ai-entry.md"
+ENTRY_XML = "Data/XML/AI/AIDefaultPersonalities.xml"
+ENTRY_SOURCES = {
+    "xml/AI/AIDefaultPersonalities.xml": "51abe317e57debd8d803ad1cc86eae2ff328da5254e27341342da8deae26e3c8",
+    "lua/lua/AI/TGWAI.lua": "63fb9d1d68df3373af90175789824d97e249d836b2de37398680d05c5a4d0a62",
+    "lua/lua/AI/TGWStrategicAI.lua": "64bf6a839182f61c579d98163833d54f28d4d47f9e7968fd162505f651eb07cb",
+}
+
+
+def _test_identity(files, name, description, label):
+    """Apply a TEST-only manager name and warning to a General archive."""
+    meta = ET.fromstring(files[META])
+    for tag, value in {
+        "Name": "V2_TEST " + name,
+        "VersionLow": "1",
+        "ModTypeText": GENERAL,
+        "Description": "TEST ONLY. " + description,
+    }.items():
+        meta.find("ModInfo/" + tag).text = value
+    files[META] = xml_bytes(meta)
+    image, _, caption = manager_frame()
+    caption(80, 330, 92, "TEST ONLY", "#e9bc75")
+    caption(80, 470, 56, label)
+    caption(80, 665, 36, "THIONVILLE    /    FIRST BATTLE ONLY")
+    files[ART] = manager_jpeg(image)
+
+
+def _entry_bindings(source):
+    """Preserve stock formatting and comments; change only the two active paths."""
+    roles = {"Balanced": ("TGWAI", "Tactical"), "BalancedStrategic": ("TGWStrategicAI", "Strategic")}
+    root = ET.fromstring(source)
+    require(root.tag == "AI_Personalities" and len(root) == len(roles))
+    for name, (stock, role) in roles.items():
+        (node,) = root.findall(f"AIPersonalityTypeClass[@name='{name}']/LuaFilename")
+        before = rf"lua\AI\{stock}.lua"
+        after = rf"lua\AI\V2_TEST{role}.lua"
+        require(node.text == before and source.count(before.encode()) == 1)
+        node.text = after
+        source = source.replace(before.encode(), after.encode())
+    require(ET.tostring(root) == ET.tostring(ET.fromstring(source)))
+    return source
+
+
+def entry_archive(rev, out, validate):
+    """Seal the exact two-entry private M1 probe, not stock AI scripts or policy edits."""
+    src = WORK / "game/ModTools/src"
+    inputs = {key: (src / key).read_bytes() for key in ENTRY_SOURCES}
+    require({name: digest(data) for name, data in inputs.items()} == ENTRY_SOURCES)
+    roles = ("Tactical", "Strategic", "Entry")
+    blobs = snapshot(rev, ["mod/" + META, *(f"tools/lua/V2_TEST{role}.lua" for role in roles)])
+    files = {
+        META: blobs.pop("mod/" + META),
+        CONFIG: xml_bytes(ET.fromstring("<ModConfigs><ModConfig/></ModConfigs>")),
+        ENTRY_XML: _entry_bindings(inputs["xml/AI/AIDefaultPersonalities.xml"]),
+    }
+    files.update({LUA + "AI/" + Path(key).name: data for key, data in blobs.items()})
+    _test_identity(files, "entry", "Observe the two stock commanders. New Allied 1916 campaign only.", "AI   /   ENTRY")
+    return _test_archive(rev, out, files, "entry", validate)
+
+
 def finish_files(rev, *, winner, scale):
     """Compose the entire private TEST payload from pinned blobs, never from a daily ZIP."""
     matched = winner in ("clock", "hq")
@@ -956,20 +1016,7 @@ def finish_files(rev, *, winner, scale):
     }.get(
         winner, ("Requests first Thionville result. Not for normal play.", f"{winner.upper()} WIN   /   SCALE {scale}")
     )
-    meta = ET.fromstring(files[META])
-    for tag, value in {
-        "Name": f"V2_TEST {winner} {scale}",
-        "VersionLow": "1",
-        "ModTypeText": GENERAL,
-        "Description": "TEST ONLY. " + description,
-    }.items():
-        meta.find("ModInfo/" + tag).text = value
-    files[META] = xml_bytes(meta)
-    image, _, caption = manager_frame()
-    caption(80, 330, 92, "TEST ONLY", "#e9bc75")
-    caption(80, 470, 56, label)
-    caption(80, 665, 36, "THIONVILLE    /    FIRST BATTLE ONLY")
-    files[ART] = manager_jpeg(image)
+    _test_identity(files, f"{winner} {scale}", description, label)
     return files
 
 
@@ -1016,9 +1063,13 @@ def ground_archive(rev, out, lua, *, dig=False):
 
 
 def _test_archive(rev, out, files, name, validate):
-    guide = {"wallet": WALLET_GUIDE, "ground": GROUND_GUIDE, "dig": GROUND_GUIDE, "layers": LAYERS_GUIDE}.get(
-        name, TEST_GUIDE
-    )
+    guide = {
+        "entry": ENTRY_GUIDE,
+        "wallet": WALLET_GUIDE,
+        "ground": GROUND_GUIDE,
+        "dig": GROUND_GUIDE,
+        "layers": LAYERS_GUIDE,
+    }.get(name, TEST_GUIDE)
 
     def check(root):
         """Validate the extracted TEST kit before its harness runs."""

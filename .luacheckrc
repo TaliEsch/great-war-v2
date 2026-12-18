@@ -109,6 +109,26 @@ files['tools/lua/V2_TESTState.lua'] = {
         Misc = {fields = {'ListBoxText_Set_Text'}}}
 }
 
+-- Read-only, disjoint AI scopes. Only their shared TEST adapter can wrap initialization.
+files['tools/lua/V2_TESTStrategic.lua'] = {
+    globals = {'V2_EntryRead'},
+    read_globals = {'require','InitializeAI', PGGame = {fields = {'Get_First_Player_Of_Faction'}},
+        TGWStrategicAI = {fields = {'AIPlayer','CampaignNumber','StartingTurn','GameRound',
+                                    'TutorialActive','Precipitation'}}}
+}
+files['tools/lua/V2_TESTTactical.lua'] = {
+    globals = {'V2_EntryRead'},
+    read_globals = {'require','InitializeAI', PGGame = {fields = {'Get_Is_Campaign','Get_Is_Human_Attacker'}},
+        EventManager = {fields = {'GameplayData'}},
+        AIData = {fields = {'AIPlayer','HumanPlayer','GameplayStarted','GamePhase','AllMyArtillery','TutorialActive'}}}
+}
+files['tools/lua/V2_TESTEntry.lua'] = {
+    globals = {'InitializeAI','V2_EntryStock','V2_EntryCheck','V2_EntryFrame','V2_EntryFrames','V2_EntryAfter',
+               'V2_EntryStop','V2_EntryArm','V2_EntryShow','V2_EntrySpent'},
+    read_globals = {'V2_EntryRead','PG_Import', PG = {fields = {'IsLoad'}}, PGAI = {fields = {'Get_Local_Player'}},
+        PGGame = {fields = {'Is_Object_Valid','Is_Player_Human','Get_Player_Faction'}}}
+}
+
 files['tools/lua/V2_TESTWallet.lua'] = {
     globals = {'FillTrenchDataByInstance', 'SetObjectiveText', 'GamePhaseStarted_Handler'},
     read_globals = {'Get_Instance_Name', 'Is_Player_Human', 'Get_Player_Currency', 'Get_Is_Campaign', MapData = test_map,
@@ -180,7 +200,7 @@ for _, path in ipairs({
     'maps/historical/bellicourt/test_probe', 'maps/historical/bellicourt_start/delivery', 'maps/historical/bellicourt_start/fixture', 'lint/selene-std',
     'lua/crises', 'lua/field_refs', 'lua/finish', 'lua/fort', 'lua/front', 'lua/front_memory', 'lua/ground',
     'lua/handover', 'lua/harness', 'lua/layouts', 'lua/lobby', 'lua/orders', 'lua/preparation', 'lua/starts', 'lua/test_state',
-    'lua/bounds', 'lua/survey', 'lua/test_wallet', 'lua/work'
+    'lua/bounds', 'lua/survey', 'lua/test_entry', 'lua/test_wallet', 'lua/work'
 }) do
     files['tools/' .. path .. '.lua'] = {std = 'lua51'}
 end

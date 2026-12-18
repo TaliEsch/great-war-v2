@@ -1,6 +1,6 @@
 # V2 feature ledger · 18 December 2026 · day 4
 
-**Mechanics verified in-game: 2** ([ledger](features.json)). Latest: [battle variety](docs/tests/E47.md) at 2026-12-18T07:17:44Z. Growth due **2026-12-20T07:17:44Z**. Claude flags stalls to the owner.
+**Mechanics verified in-game: 2** ([ledger](features.json)). Latest: [battle variety](docs/tests/E47.md) at 2026-12-18T07:17:44Z. Growth due **2026-12-20T07:17:44Z**. Better Ai test due **2026-12-20T08:57:53Z**. Deep Front test due **2026-12-20T08:50:00Z**. Claude flags stalls to the owner.
 
 **Verified milestones (separate, no growth credit):** [E10](docs/tests/E10.md) ×40 A→B with [E11](docs/tests/E11.md) ×11 A→A matched control; [E17](docs/tests/E17.md) German surrender → attacking Great Victory → Thionville 4→3; [E24](docs/tests/E24.md) loaded VALE bounds and saw two German companies in the May Advanced trench (narrow scan only); [E23](docs/tests/E23.md) Four Layers loaded and one company moved (no per-file effect inferred); [E25](docs/tests/E25.md) a paid trench returned empty on VALE after a hold and accepted a fresh garrison; [E27](docs/tests/E27.md) matched June after a push to the hold, ruling out this selector; [E40](docs/tests/E40.md) and [E41](docs/tests/E41.md) accepted the HQ handover; [E46](docs/tests/E46.md) also accepted expiry timing, not the full run.
 
@@ -13,10 +13,11 @@
 ## Active slots
 
 1. **Deep Front:** [Thionville extension](workers/W88.md), one editor rebake then infantry crossing. Date selector still cut. Held Ground parked.
-2. **Better AI:** [owner release](OWNER-DECISIONS.md#18-dec--ai-and-ground-studies-released). [Review](workers/W87.md) then test both passive entry points before any policy. Report failure before redesign.
+2. **Better AI:** [owner release](OWNER-DECISIONS.md#18-dec--ai-and-ground-studies-released). [Review](workers/W87-report.md) supports [one test](workers/P62-contract.md) of both passive entry points before any policy. Report failure before redesign.
 
 ## Latest results · 18 Dec UTC
 
+- 09:15 · [P60/E50](docs/tests/E50.md): first-client 0.13 handover complete at 24:12. Original moved north; replacement stayed at HQ. Normal Minor Loss, client exit and restoration, peak 76.125°C. Accepted baseline for P61.
 - 08:36 · [P59/E49](docs/tests/E49.md): 0.13 alone Loaded without restart. Central infantry left the Belleau trench near Y. No Relief order. Normal exit, peak 79.375°C, restored. Both skirmish checks passed.
 - 08:09 · [P58/E48](docs/tests/E48.md): 0.13 activated alone, one restart. Central infantry deployed and moved on Bellicourt despite a stalled clock. Normal exit, peak 78.500°C, restored. One of four integration checks.
 - 07:23 · [E47](docs/tests/E47.md) accepted P50’s 23:46 handover and P57’s matched 23:32/2 → 23:30 failure with no orders. Both returned and exited normally. P57 peak 81.250°C, removed and restored 07:23:45. Optional objective only.
@@ -84,8 +85,8 @@
 | [Research labs and unlock economy](docs/designs/research.md) | XML-only labs and unlock payment cut | No implementation | No | No |
 | Frontline upkeep | [Cut: quote and settlement missing](docs/designs/upkeep.md); see [shared economy](docs/designs/campaign-v2.md#one-campaign-economy) | No | No | No |
 | Lessons and doctrine | COULD | No | No | No |
-| Belleau Waist | First play check | Skirmish; paint only, no forest effects | **Yes**, setup, movement and AI capture [A02–17](docs/tests/day2-results.md); [Central deployment and movement](docs/tests/E31.md) on Day 4 | 0.6; recheck 0.13 |
-| Bellicourt | Second play check | Ordinary skirmish; M7 untested | **Yes**, [C05c–C10](docs/tests/day2-results.md#p1--1024-utc--field-pass-y-interrupted) movement and AI capture; [Central deployment and movement](docs/tests/E30.md) on Day 4. Y transit unknown | 0.6; recheck 0.13 |
+| Belleau Waist | First play check | Skirmish; paint only, no forest effects | **Yes**, setup, movement and AI capture [A02–17](docs/tests/day2-results.md); [Central deployment and movement](docs/tests/E31.md) on Day 4 | 0.6; 0.13 field passed |
+| Bellicourt | Second play check | Ordinary skirmish; M7 untested | **Yes**, [C05c–C10](docs/tests/day2-results.md#p1--1024-utc--field-pass-y-interrupted) movement and AI capture; [Central deployment and movement](docs/tests/E30.md) on Day 4. Y transit unknown | 0.6; 0.13 field passed |
 | Bourlon | Third play check | Partial: sparse editor field, no working woods | No | No |
 | New maps in campaign | MUST | Private VALE loaded; no verified shift | No | No |
 | Foothold, line inspection and HUD | Skirmish controls | Two stock-map prototypes, Lua only | No | No |

@@ -10,6 +10,7 @@
 - `package.english_table(strings)` writes ordered IDs with English in all 20 locale columns. `package.archive_check(files, out, basename, validate)` seals a normal ZIP; `player_only` excludes TEST code and clock overrides on write and read.
 - `python3 -B -m tools.finish --TEST clock --multiplier 11` (or 40) uses `package.finish_archive`: TEST-only May clock, not `--TEST attacker --scale 1` (forced). No install.
 - `--TEST hq --multiplier 40` (or 11) requests only opposing HQ destruction. `--TEST offer` requests German surrender at ×11. Like `--TEST wallet` it takes neither parameter. `package.wallet_archive` seals the [Belleau budget observer](../../docs/tests/wallet.md) only.
+- `--TEST entry` takes neither parameter. `package.entry_archive` checks all three stock digests, changes just the two active personality paths and seals the [passive witnesses](../../docs/tests/ai-entry.md). No policy, map overrides, activation or daily inclusion.
 - `--TEST layers` takes neither parameter. `package.layers_archive` checks the [private sample edits](../../docs/tests/layers.md), not a player field.
 - `--TEST ground` (or `dig` for the stock-age control) takes neither scale nor multiplier. `package.ground_archive` seals [one scheduled field pair](../../docs/tests/ground.md) from the checked editor workspace; unknown layers fail closed.
 - `python3 -B -m tools.daily` seals the two authenticated skirmish kits only. Compare the extracted pair to both originals, check the selector on that tree and replay both entry scripts separately.
