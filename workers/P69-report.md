@@ -1,0 +1,13 @@
+# P69 · Hold at Thionville · 18 Dec 2026 UTC
+[Contract](P69-contract.md) with E59; lead build 17044257, one isolated offline claim, `v2-day4` 8c306755d04e Skirmish 0.6 d91143435302, 33 hashes checked. Private `state.txt` for timing and diagnostics.
+- `runner:16,194–196` starts 17:17:52/17:21:05. Both +150 menus, earlier notices unknown, no notice input. `manager-01–04` off → one activation and restart → alone Loaded.
+- `campaign-04,07–09` Allied Soldier May 1916, Belgian Liberation, Light Rain, Will 580:580, Gold 6000 Supply 2000 RP 1→2. `auto-front` one accepted Verdun → Thionville; `edge-01` 100/5/5/1/8 vs six corps, 900+600 fee 100 fatigue 0:0. `engage-01` blank conditions.
+- `field-02–05` 25:00, A→Y B→X, defeat three light artillery. `deploy-02–15` regular French north A, NE B, roofed HQ left then right, north trench empty. First Esc after mode check, then immediate. Four 225s, stock 100→96, 0→4/30, 1253→1241 by threes (+375).
+- `begin-01–03` Continue 17:35:40.887; `live-01–14` + `extra-01` 181.11 real seconds from 17:35:43.698, 1× 24:58→21:57, 1616, 4/30. Camera only, approaches mostly minimap, gaps up to 17.67 s. A/B blue X/Y red. Unit surrenders, no offer seen.
+- `live-07–10` German banner NW of HQ +80, west +92, over pair +105. Middle cards 225→177→129 each. Contest unclear under banner; HQ blue again +120 through endpoint, outer 225s. No observed loss or retake.
+- `exit-01–08` Cease Fire, Stalemate 600:1000, objectives 0:0, casualties 192 French vs 225+45 German. Four stars unchanged, Will 578:578, Supply 1900 RP2 Gold 5988 (−12 vs popup −13).
+- `InstanceLog_16000.txt:13509–17,18210–18` one ClickScript miss group each before strategic TestMap_03 and Allied CTRL starts 17:24:40.663/17:26:55.999; `InstanceErrorLog_16000.txt:1681–82` symbol echoes only. Region 19 front 3 Allied 1916 at :18171.
+- Stock server `rb` :14348 TGWStrategicAI 17:24:43.772, :19573 TGWAI 17:26:59.736, :41445 strategic again 17:40:29.595. No competing commander, AI alternate, assertion or other script error seen.
+- `InstanceServerErrorLog_Client0.txt:750–753` APFINFO pairs 17:17:54.534/.544 and 17:21:05.924/.934 only. `LogFile_0.txt:669–674` two at 17:21:12.500/.514; first client log overwritten, unknown.
+- Final client :8229–68028 PostFx misses 32, texture loads failed 31, archive 31, cursor 28, lobby 1, CRC/IPC pairs 2. Server connector misses 1204, effect warnings 285, packet warnings 86. No visible terrain or control failure seen; impact otherwise unknown.
+- `exit-09–12` quit without saving; `runner:1411,1470–81` client exit 17:43:25, normal closure status 0, peak 77.625°C, V2 removed and restoration confirmed retaining settings. Checked summary and all 65 hashes with exact coverage. E59 to review.
