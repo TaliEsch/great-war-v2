@@ -17,7 +17,11 @@ def build(*, winner, scale):
         pkg.require(scale is None)
         rev = pkg.revision(pkg.LAYERS_GUIDE)
         return pkg.layers_archive(rev, Path(tempfile.mkdtemp(prefix="TEST-", dir=pkg.WORK)))
-    readers = {"wallet": (pkg.WALLET_GUIDE, pkg.wallet_archive), "entry": (pkg.ENTRY_GUIDE, pkg.entry_archive)}
+    readers = {
+        "wallet": (pkg.WALLET_GUIDE, pkg.wallet_archive, "test_wallet"),
+        "silent": (pkg.SILENT_GUIDE, pkg.silent_archive, "test_wallet"),
+        "entry": (pkg.ENTRY_GUIDE, pkg.entry_archive, "test_entry"),
+    }
     reader = readers.get(winner)
     lua = Path(os.environ.get("TWWF_CHECK_ENV", pkg.WORK / "checks")) / "usr/bin/lua5.1"
     if winner == "route":
@@ -35,7 +39,7 @@ def build(*, winner, scale):
 
     def validate(root):
         """Run only the sealed script pair against offline engine doubles."""
-        script = f"test_{winner}" if reader else "finish"
+        script = reader[2] if reader else "finish"
         params = [] if reader else [winner, str(scale)]
         subprocess.run(
             [lua, f"tools/lua/{script}.lua", str(root / pkg.LUA) + "/", str(src / "lua") + "/", *params],
@@ -55,7 +59,7 @@ if __name__ == "__main__":
     parser.add_argument(
         "--TEST",
         required=True,
-        choices=("attacker", "defender", "clock", "hq", "offer", "wallet", "ground", "dig", "layers", "entry", "route"),
+        choices=("attacker", "defender", "clock", "hq", "offer", "wallet", "ground", "dig", "layers", "entry", "route", "silent"),
         dest="winner",
         help="private AI entry, result, budget, route, ground, dig or terminal map test",
     )

@@ -929,6 +929,7 @@ TEST_ROOT = "V2_TEST"
 
 
 ROUTE_GUIDE = "docs/tests/route.md"
+SILENT_GUIDE = "docs/tests/silent.md"
 ENTRY_GUIDE = "docs/tests/ai-entry.md"
 ENTRY_XML = "Data/XML/AI/AIDefaultPersonalities.xml"
 ENTRY_SOURCES = {
@@ -956,33 +957,41 @@ def _test_identity(files, name, description, label, subtitle="THIONVILLE    /   
     files[ART] = manager_jpeg(image)
 
 
-def _entry_bindings(source):
-    """Preserve stock formatting and comments; change only the two active paths."""
+def _entry_bindings(source, *, silent=False):
+    """Preserve stock formatting and comments; the silent control changes only Balanced."""
     roles = {"Balanced": ("TGWAI", "Tactical"), "BalancedStrategic": ("TGWStrategicAI", "Strategic")}
     root = ET.fromstring(source)
     require(root.tag == "AI_Personalities" and len(root) == len(roles))
     for name, (stock, role) in roles.items():
         (node,) = root.findall(f"AIPersonalityTypeClass[@name='{name}']/LuaFilename")
         before = rf"lua\AI\{stock}.lua"
-        after = rf"lua\AI\V2_TEST{role}.lua"
         require(node.text == before and source.count(before.encode()) == 1)
+        if silent and name == "BalancedStrategic":
+            continue
+        script = "Silent" if silent else role
+        after = rf"lua\AI\V2_TEST{script}.lua"
         node.text = after
         source = source.replace(before.encode(), after.encode())
     require(ET.tostring(root) == ET.tostring(ET.fromstring(source)))
     return source
 
 
-def entry_archive(rev, out, validate):
-    """Seal the exact two-entry private M1 probe, not stock AI scripts or policy edits."""
+def _personalities(*, silent):
+    """Pin both commanders and the original bindings before producing either M1 variation."""
     src = WORK / "game/ModTools/src"
     inputs = {key: (src / key).read_bytes() for key in ENTRY_SOURCES}
     require({name: digest(data) for name, data in inputs.items()} == ENTRY_SOURCES)
+    return _entry_bindings(inputs["xml/AI/AIDefaultPersonalities.xml"], silent=silent)
+
+
+def entry_archive(rev, out, validate):
+    """Seal the exact two-entry private M1 probe, not stock AI scripts or policy edits."""
     roles = ("Tactical", "Strategic", "Entry")
     blobs = snapshot(rev, ["mod/" + META, *(f"tools/lua/V2_TEST{role}.lua" for role in roles)])
     files = {
         META: blobs.pop("mod/" + META),
         CONFIG: xml_bytes(ET.fromstring("<ModConfigs><ModConfig/></ModConfigs>")),
-        ENTRY_XML: _entry_bindings(inputs["xml/AI/AIDefaultPersonalities.xml"]),
+        ENTRY_XML: _personalities(silent=False),
     }
     files.update({LUA + "AI/" + Path(key).name: data for key, data in blobs.items()})
     _test_identity(files, "entry", "Observe the two stock commanders. New Allied 1916 campaign only.", "AI   /   ENTRY")
@@ -1037,13 +1046,34 @@ def finish_archive(rev, out, *, winner, scale, validate):
     return _test_archive(rev, out, files, f"{winner}-{scale}", validate)
 
 
-def wallet_archive(rev, out, validate):
-    """Add only a TEST HUD reader to the sealed single-field Belleau skirmish."""
+def _wallet_files(rev):
+    """Keep the authenticated field and map-side observations identical in both arms."""
     stem, *pin = KITS["belleau"]
     files = original(tuple(pin), stem=stem)
     folder = LUA + "MapScripts/"
     files[folder + stem + ".lua"] += b"\nrequire('MapScripts.V2_TESTWallet')\n"
     files[folder + "V2_TESTWallet.lua"] = snapshot(rev, [TEST_WALLET])[TEST_WALLET]
+    return files
+
+
+def silent_archive(rev, out, validate):
+    """Test the tactical binding with a nonempty file containing NO executable Lua."""
+    files = _wallet_files(rev)
+    files[ENTRY_XML] = _personalities(silent=True)
+    files[LUA + "AI/V2_TESTSilent.lua"] = b"-- V2_TEST: intentionally no tactical commander.\n"
+    _test_identity(
+        files,
+        "silent",
+        "Testing an empty opponent script. Belleau skirmish only. Never play a campaign.",
+        "AI   /   SILENT",
+        "BELLEAU    /    SKIRMISH ONLY",
+    )
+    return _test_archive(rev, out, files, "silent", validate)
+
+
+def wallet_archive(rev, out, validate):
+    """Add only a TEST HUD reader to the sealed single-field Belleau skirmish."""
+    files = _wallet_files(rev)
     meta = ET.fromstring(files[META])
     meta.find("ModInfo/Name").text = "V2_TEST wallet"
     meta.find("ModInfo/Description").text = "TEST ONLY. Belleau starting budgets. Stock opponent."
@@ -1097,6 +1127,7 @@ def _test_archive(rev, out, files, name, validate):
         "route": ROUTE_GUIDE,
         "entry": ENTRY_GUIDE,
         "wallet": WALLET_GUIDE,
+        "silent": SILENT_GUIDE,
         "ground": GROUND_GUIDE,
         "dig": GROUND_GUIDE,
         "layers": LAYERS_GUIDE,

@@ -560,12 +560,16 @@ class FinishTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 package.finish_files("HEAD", winner=winner, scale=scale)
 
-    def test_entry_seals_only_two_personalities_and_passive_scripts(self):
+    @staticmethod
+    def _personalities():
         xml = ET.Element("AI_Personalities")
         for role, suffix in [("Balanced", ""), ("BalancedStrategic", "Strategic")]:
             node = ET.SubElement(xml, "AIPersonalityTypeClass", name=role)
             ET.SubElement(node, "LuaFilename").text = rf"lua\AI\TGW{suffix}AI.lua"
-        raw = ET.tostring(xml)
+        return ET.tostring(xml)
+
+    @contextmanager
+    def _commanders(self, raw):
         with tempfile.TemporaryDirectory(dir=package.ROOT) as tmp, patch.object(package, "WORK", Path(tmp).resolve()):
             src = package.WORK / "game/ModTools/src"
             inputs = {key: raw if key.endswith(".xml") else key.encode() for key in package.ENTRY_SOURCES}
@@ -574,9 +578,13 @@ class FinishTest(unittest.TestCase):
                 (src / key).write_bytes(contents)
             out = package.WORK / "build"
             out.mkdir()
+            yield out, {name: package.digest(data) for name, data in inputs.items()}
+
+    def test_entry_seals_only_two_personalities_and_passive_scripts(self):
+        raw = self._personalities()
+        with self._commanders(raw) as (out, expected):
             with self.assertRaises(ValueError):
                 package.entry_archive("HEAD", out, self.fail)
-            expected = {name: package.digest(data) for name, data in inputs.items()}
             seen = []
             with patch.object(package, "ENTRY_SOURCES", expected):
                 pin = package.entry_archive("HEAD", out, seen.append)
@@ -601,6 +609,43 @@ class FinishTest(unittest.TestCase):
         ):
             with self.assertRaises(ValueError):
                 package._entry_bindings(broken)
+            with self.assertRaises(ValueError):
+                package._entry_bindings(broken, silent=True)
+
+    def test_silent_only_changes_tactical_commander_on_wallet_field(self):
+        raw = self._personalities()
+        stem, *pin = package.KITS["belleau"]
+        entry = package.LUA + f"MapScripts/{stem}.lua"
+        files = sample([entry, "Data/Art/example.ted"])
+        files[META] = Path("mod", META).read_bytes()
+        with self._commanders(raw) as (out, expected), patch.object(
+            package, "original", side_effect=lambda *a, **kw: files.copy()
+        ) as load:
+            with self.assertRaises(ValueError):
+                package.silent_archive("HEAD", out, self.fail)
+            load.reset_mock()
+            seen = []
+            with patch.object(package, "ENTRY_SOURCES", expected):
+                sealed = package.silent_archive("HEAD", out, seen.append)
+            load.assert_called_once_with(tuple(pin), stem=stem)
+            self.assertEqual(seen, [out / package.TEST_ROOT])
+            with ZipFile(package.WORK / sealed[0]) as archive:
+                self.assertEqual(archive.read("INSTALL.md"), Path(package.SILENT_GUIDE).read_bytes())
+            result = package.readback(seen[0])
+            with self.assertRaisesRegex(ValueError, "TEST content"):
+                package.player_only(result)
+            self.assertEqual(result.pop(package.ENTRY_XML), raw.replace(b"TGWAI", b"V2_TESTSilent"))
+            blank = result.pop(package.LUA + "AI/V2_TESTSilent.lua")
+            self.assertEqual(blank, b"-- V2_TEST: intentionally no tactical commander.\n")
+            identity = ET.fromstring(result.pop(META)).find("ModInfo")
+            self.assertEqual(identity.findtext("Name"), "V2_TEST silent")
+            self.assertEqual(identity.findtext("ModTypeText"), package.GENERAL)
+            result.pop(package.ART)
+            files.pop(META)
+            files.pop(package.ART)
+            files[entry] += b"\nrequire('MapScripts.V2_TESTWallet')\n"
+            files[package.LUA + "MapScripts/V2_TESTWallet.lua"] = Path(package.TEST_WALLET).read_bytes()
+            self.assertEqual(result, files)
 
     def test_clock_is_a_matched_pair_without_winner_selection(self):
         kits = [package.finish_files("HEAD", winner="clock", scale=n) for n in (11, 40)]
