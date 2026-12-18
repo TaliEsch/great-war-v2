@@ -34,7 +34,7 @@
 
 ## Side effects
 - No automatic install, game launch, input or changes to host entry points on checkout.
-- After confirmed drain and cleanup attempts, `game-logs RUN START_NS` copies the installed `log/` read-only into private `RUN/log/` with `engine.sha256` (flat regular `.txt` files including numeric rotations, ≤2 GiB, 45 s timeout). No links or overwrite. Copy errors return runner status 75. Keep any partial data private; do not infer absence from it.
+- After confirmed drain and cleanup attempts, `game-logs RUN START_NS` uses the host `.game-log-source` pin (0400, physical directory relative to home, attest before release) to copy the installed `log/` read-only into private `RUN/log/` with `engine.sha256` (flat regular `.txt` files including numeric rotations, ≤2 GiB, 45 s timeout). No links or overwrite. Copy errors return runner status 75. Keep any partial data private; do not infer absence from it.
 - `runner.log` lists UTC-window counts, not raw messages. Separate probes, binary opens and alternate resolutions. Copied histories can span runs. All evidence stays outside git.
 - Shot requires an owned, non-shared-write root and 0700 run; no links or overwrites. Host `~/bin/claude-screenshot` and ffmpeg produce private 0600 `-full.png` and 1280×720 preview files. Only synthetic commands in `test_runner_input.py`.
 - Python 3 input helpers load the resolved sibling guard. Desktop calls time out at 3 s each (15 s per capture/resize); marker output excludes titles and other app names.

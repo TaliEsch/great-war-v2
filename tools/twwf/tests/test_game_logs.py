@@ -25,11 +25,14 @@ class GameLogs(unittest.TestCase):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.home = Path(tmp.name)
-        self.source = self.home / ENGINE["LOG"]
+        self.source = self.home / "fixture/TheGreatWar/log"
         self.source.mkdir(parents=True)
         self.run_dir = self.home / "Tali/AI/GreatWar/play-evidence/P64b"
         self.run_dir.parent.mkdir(parents=True, mode=0o700)
         self.run_dir.mkdir(mode=0o700)
+        self.pin = self.run_dir.parent.parent / ENGINE["SOURCE"]
+        self.pin.write_text("fixture/TheGreatWar/log\n")
+        self.pin.chmod(0o400)
         self.log = self.source / "InstanceLog_16000.txt.1"
         self.log.write_bytes(
             b"\r\n".join(
@@ -99,6 +102,16 @@ class GameLogs(unittest.TestCase):
         os.link(other, self.log)
         self.assertNotEqual(self.capture().returncode, 0)
         self.assertEqual(other.read_bytes(), b"unchanged")
+
+    def test_untrusted_pin(self):
+        self.pin.chmod(0o600)
+        self.assertNotEqual(self.capture().returncode, 0)
+        for path in ("/fixture/TheGreatWar/log", "fixture/../fixture/TheGreatWar/log", "fixture/./TheGreatWar/log"):
+            self.pin.chmod(0o600)
+            self.pin.write_text(path + "\n")
+            self.pin.chmod(0o400)
+            self.assertNotEqual(self.capture().returncode, 0)
+        self.assertFalse((self.run_dir / "log").exists())
 
     def test_redirected_parent(self):
         root = self.run_dir.parent

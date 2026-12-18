@@ -11,7 +11,7 @@ from collections import Counter, defaultdict
 from contextlib import contextmanager
 from pathlib import Path
 
-LOG = ".steam/debian-installation/steamapps/common/TheGreatWar/log"
+SOURCE = ".game-log-source"
 LIMIT = 2 * 1024**3
 PRIVATE = 0o700
 MAX_NAMES = 8
@@ -169,13 +169,28 @@ def archive(source, folder, window):
     report(summary)
 
 
+def log_path(host):
+    # Host-specific pin deployed and attested with the runner, never a worker argument.
+    with os.fdopen(os.open(SOURCE, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=host), "rb") as source:
+        info = os.fstat(source.fileno())
+        if not safe_file(info) or stat.S_IMODE(info.st_mode) != 0o400 or not 0 < info.st_size <= 1024:
+            raise ValueError
+        raw = source.read(1025)
+    if not re.fullmatch(rb"(?:[.a-zA-Z0-9_-]+/)+TheGreatWar/log\n", raw):
+        raise ValueError
+    path = Path(raw[:-1].decode("ascii"))
+    if ".." in path.parts or str(path).encode() != raw[:-1]:
+        raise ValueError
+    return path
+
+
 def snapshot(home, run, start):
     root = home / "Tali/AI/GreatWar/play-evidence"
     if run.parent != root or not re.fullmatch(r"P[1-9][0-9]*[a-z]?", run.name):
         raise ValueError
     with (
-        directory(home, LOG) as source,
         directory(home, "Tali/AI/GreatWar") as host,
+        directory(home, log_path(host)) as source,
         directory(host, Path("play-evidence") / run.name, private=True) as folder,
     ):
         archive(source, folder, (stamp(start), stamp(time.time_ns())))
