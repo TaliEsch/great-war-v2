@@ -1,0 +1,1 @@
+[E32 evaluation](../docs/tests/E32.md): the opening instruction was legible and one French company occupied HQ. Thermal stop before Begin; reserve placement and live relief unverified. No P43 baseline or promotion.
