@@ -814,7 +814,10 @@ def combine(fields, order, art):
 
 def verify_trial(files, fields, order, art, rev):
     """Require the exact registration, manager identity and two sealed gameplay payloads."""
+    player_only(files)
+    require(fields.keys() & order.keys() == TRIAL_SHARED)
     require(files.keys() == fields.keys() | order.keys())
+    require(len(set(map(str.casefold, files))) == len(files))
     config = (
         "<ModConfigs><ModConfig><AdditionalInstancesXMLFiles><Entry>V2_Fields.xml</Entry>"
         "<Entry>V2_Handover.xml</Entry></AdditionalInstancesXMLFiles></ModConfig></ModConfigs>"

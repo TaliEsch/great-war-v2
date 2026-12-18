@@ -2,6 +2,7 @@ import codecs
 import re
 import tempfile
 import unittest
+from contextlib import contextmanager
 from io import BytesIO
 from pathlib import Path
 from unittest.mock import patch
@@ -82,6 +83,17 @@ class MergeTest(unittest.TestCase):
                 stage(root, sample("B"))
 
 
+@contextmanager
+def daily_workspace():
+    rev = package.git("rev-parse", "HEAD").decode().strip()
+    with (
+        tempfile.TemporaryDirectory(dir=package.ROOT) as tmp,
+        patch.object(package, "WORK", Path(tmp).resolve()),
+        patch.object(package, "revision", return_value=rev) as version,
+    ):
+        yield rev, version
+
+
 class DailyPair(unittest.TestCase):
     def setUp(self):
         self.sources = [sample(key) for key in ("A", "B")]
@@ -134,11 +146,8 @@ class CombinedTrialTest(DailyPair):
 
     def test_seal_both_modes_and_replay_extracted_entries(self):
         pins = {package.PAIR_PIN: self.pair, package.ORDER_PIN: self.order}
-        rev = package.git("rev-parse", "HEAD").decode().strip()
         with (
-            tempfile.TemporaryDirectory(dir=package.ROOT) as tmp,
-            patch.object(package, "WORK", Path(tmp).resolve()),
-            patch.object(package, "revision", return_value=rev) as version,
+            daily_workspace() as (rev, version),
             patch.object(daily, "controls", return_value=self.sources),
             patch.object(daily, "validate") as validate,
             patch.object(daily, "replay_relief") as replay,
@@ -160,6 +169,13 @@ class CombinedTrialTest(DailyPair):
                 self.assertEqual((frame.format, frame.size, frame.mode), ("JPEG", (600, 429), "RGB"))
             self.assertEqual(projections, [(self.pair | {package.ART: tile}, self.sources)])
             replay.assert_called_once_with(archive.parent / "V2")
+
+    def test_direct_verification_rejects_unsafe_sources(self):
+        files = package.combine(self.pair, self.order, b"tile")
+        for name in (package.RELIEF_XML, package.RELIEF_XML.lower(), "V2_TEST.lua"):
+            extra = {name: self.order[package.RELIEF_XML]}
+            with self.subTest(name=name), self.assertRaises(ValueError):
+                package.verify_trial(files | extra, self.pair | extra, self.order, b"tile", "HEAD")
 
     def test_no_overlay_or_altered_payload(self):
         for conflict in ("A", "a"):
@@ -773,11 +789,8 @@ class ReliefTest(unittest.TestCase):
             self.reject(key, self.files[key].replace(old, new))
 
     def test_campaign_seals_only_the_assignment(self):
-        rev = package.git("rev-parse", "HEAD").decode().strip()
         with (
-            tempfile.TemporaryDirectory(dir=package.ROOT) as tmp,
-            patch.object(package, "WORK", Path(tmp).resolve()),
-            patch.object(package, "revision", return_value=rev) as version,
+            daily_workspace() as (rev, version),
             patch.object(daily, "pair") as fields,
             patch.object(daily, "validate_relief") as validate,
             patch.object(daily.game, "install") as install,
