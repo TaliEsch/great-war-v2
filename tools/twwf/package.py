@@ -1116,7 +1116,7 @@ def _silent_opponent(files):
         "Data/XML/AIDefaultPersonalities.xml": _personalities(silent=True),
         LUA + "AI/V2_TESTSilent.lua": b"-- V2_TEST: intentionally no tactical commander.\n",
     }
-    require(files.keys().isdisjoint(extra))
+    require(set(map(str.casefold, extra)).isdisjoint(map(str.casefold, files)))
     files.update(extra)
 
 

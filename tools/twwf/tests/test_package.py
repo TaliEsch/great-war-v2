@@ -659,8 +659,9 @@ class FinishTest(unittest.TestCase):
             patch("tools.maps.mapformat.route.assemble", return_value=(field.copy(), (1, 2))),
             patch("tools.maps.mapformat.route.replay") as replay,
         ):
-            with self.assertRaises(ValueError):
-                package._silent_opponent({xml: b"conflict"})
+            for collision in (xml, xml.upper(), package.LUA + "ai/v2_testsilent.lua"):
+                with self.subTest(collision=collision), self.assertRaises(ValueError):
+                    package._silent_opponent({collision: b"conflict"})
             package.route_archive("HEAD", out, "lua", march=True)
             root = out / package.TEST_ROOT
             replay.assert_called_once_with("lua", root, package.WORK / "game/ModTools/src", (1, 2))
