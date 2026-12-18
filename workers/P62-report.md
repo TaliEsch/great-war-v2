@@ -1,0 +1,10 @@
+# P62 · Commander entry · 18 Dec 2026 UTC
+
+[Hold contract](P62-contract.md) `9c7c434578336090b6d4c9d90ad03144fcdd4270`. One isolated offline run, build 17044257 per lead, `v2-test-ai-m1` (`13677015c43a`), seal and nine hashes matched. Private `receipt`, `seal`, logs, `state.txt` and 54 frame pairs retained.
+- Runner 10:47:37, clients 10:47:45 / 10:50:57. No notice seen at first samples 10:50:16 / 10:53:28; passive before both. `start02–04` V2_TEST entry General off → enabled alone → accepted one restart; `restart02` alone Loaded.
+- `campaign03–10`, `auto-briefing-2/end`: fresh Allied Soldier May 1916, grant 1→2 RP, Will 580:580, Gold 6,000, Supply 2,000. `map01/02` requested 10:58:32.592 / 10:58:39.433: stock Active Events visible, no `M1-S` seen. Smoke and figures changed; weather unlabelled there.
+- `auto-front-1` mismatch before input 10:58:59.432; manual `attack01–07`, no Units to Move. Green preview confirmed once after fresh `attack05`. Verdun » Thionville 100/5/5/1/8 vs six corps, 900+600, fee 100, fatigue 0:0.
+- Engage 11:00:34.229; `load01/02` 11:00:36.869 / 11:02:16.872, Rainy Season unlike [E21](../docs/tests/E21.md)'s blank conditions. `deploy01–07` 25:00, responsive tabs, A→Y and B→X, works visible, opposing companies unclear.
+- `guardA05`, `guardB04`, `hq04/07`: regular French Infantry north of A, northeast of B, roofed HQ left then right, separate north trench empty. Four 225s, 100→96, 0→4/30, 1,253→1,250→1,247→1,244→1,241 (+375), no support. No `M1-T` seen in deployment.
+- `hq07` returned 11:07:24.478; stop logged 11:07:44.572 before Begin. Insufficient time for fade plus ten minutes at Continue. No live sample, orders, settlement or normal exit. Tactical receipt untested; missing strategic text does not establish script failure.
+- `runner.log:1682–85` time limit, peak 74.875°C, guard closure (no separate client #2 exit marker), V2_TEST removed, restoration confirmed with settings retained. Claim ended 11:18:43.248717, code 4. No retry; E52 to review.
