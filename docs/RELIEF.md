@@ -12,10 +12,10 @@ Fresh Allied campaign, 1916, Soldier. In May, attack Thionville from Verdun and 
 
 ## Reading the order
 
-Read the seconds on the **Relief** line. The battle clock can stop during a fight for a command trench. That does not give you more time for this order.
+Read the seconds on the **Relief** line. Even a fight over a **different control point** can stop the battle clock while the order counts down. Don’t wait for 23:30 on the battle clock.
 
 - **bring 2nd to HQ** — leave the original company in place. An order marker is not an arrival.
-- **send 1st out** — both companies have been counted together. Select the original company, not the new arrival. The trench the reserve just left is one possible destination.
+- **send 1st out** — both companies have been counted together. Select the original company, not the new arrival. Do not rely on the order of the two cards: [the highlight changed sides](tests/E36.md) without another click. The trench the reserve just left is one possible destination.
 - **hold 1/5** through **hold 4/5** — keep the replacement inside and the original clear. Don't swap them back. The fifth successful check shows **Relief complete**, not a separate 5/5 message.
 
 `Relief failed` means a check failed or the deadline expired. Leaving both companies inside for the whole countdown is not a handover. `Relief unavailable` means the assignment could not start or be tracked. There is no retry in the same battle. Neither message means you lost the battle.
