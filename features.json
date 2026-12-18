@@ -1,8 +1,13 @@
 {
-  "pending_tests": {"battle_variety": "2026-12-17T23:30:09Z"},
+  "pending_tests": {},
   "mechanics": {
     "deep_front":            {"verified_in_game": false, "evidence": null, "utc": null, "evaluator": null},
-    "battle_variety":        {"verified_in_game": false, "evidence": null, "utc": null, "evaluator": null},
+    "battle_variety": {
+      "verified_in_game": true,
+      "evidence": "docs/tests/E47.md",
+      "utc": "2026-12-18T07:17:44Z",
+      "evaluator": "E47"
+    },
     "home_front_choices":    {"verified_in_game": false, "evidence": null, "utc": null, "evaluator": null},
     "offensive_preparation": {"verified_in_game": false, "evidence": null, "utc": null, "evaluator": null},
     "seasons_and_mud":       {"verified_in_game": false, "evidence": null, "utc": null, "evaluator": null},
