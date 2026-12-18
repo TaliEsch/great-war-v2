@@ -929,6 +929,7 @@ TEST_ROOT = "V2_TEST"
 
 
 ROUTE_GUIDE = "docs/tests/route.md"
+DUTY_GUIDE = "docs/tests/duty.md"
 SILENT_GUIDE = "docs/tests/silent.md"
 ENTRY_GUIDE = "docs/tests/ai-entry.md"
 ENTRY_XML = "Data/XML/AI/AIDefaultPersonalities.xml"
@@ -1056,6 +1057,25 @@ def _wallet_files(rev):
     return files
 
 
+def duty_archive(rev, out, validate):
+    """Private only. Use the game's tactical pathname, not the ignored personality file."""
+    files = _wallet_files(rev)
+    path = "lua/lua/AI/TGWAI.lua"
+    stock = (WORK / "game/ModTools/src" / path).read_bytes()
+    require(digest(stock) == ENTRY_SOURCES[path])
+    # Do not call require('AI.TGWAI') from its own path. Keep every stock byte in place.
+    files[LUA + "AI/TGWAI.lua"] = stock + b"\nrequire('AI.V2_TESTDuty')\n"
+    files[LUA + "AI/V2_TESTDuty.lua"] = b"-- V2_TEST: passive tactical import; no callbacks or changes.\n"
+    _test_identity(
+        files,
+        "duty",
+        "Observe tactical script loading. Belleau skirmish only. Never play a campaign.",
+        "AI   /   DUTY",
+        "BELLEAU    /    SKIRMISH ONLY",
+    )
+    return _test_archive(rev, out, files, "duty", validate)
+
+
 def silent_archive(rev, out, validate):
     """Test the tactical binding with a nonempty file containing NO executable Lua."""
     files = _wallet_files(rev)
@@ -1128,6 +1148,7 @@ def _test_archive(rev, out, files, name, validate):
         "entry": ENTRY_GUIDE,
         "wallet": WALLET_GUIDE,
         "silent": SILENT_GUIDE,
+        "duty": DUTY_GUIDE,
         "ground": GROUND_GUIDE,
         "dig": GROUND_GUIDE,
         "layers": LAYERS_GUIDE,

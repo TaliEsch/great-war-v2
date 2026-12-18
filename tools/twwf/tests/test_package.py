@@ -648,6 +648,33 @@ class FinishTest(unittest.TestCase):
             files[package.LUA + "MapScripts/V2_TESTWallet.lua"] = Path(package.TEST_WALLET).read_bytes()
             self.assertEqual(result, files)
 
+    def test_duty_seals_only_pinned_tactical_entry_and_empty_import(self):
+        files = sample([package.LUA + "MapScripts/V2_WAIST_00.lua"])
+        files[META] = Path("mod", META).read_bytes()
+        with (
+            self._commanders(self._personalities()) as (out, expected),
+            patch.object(package, "_wallet_files", return_value=files.copy()),
+        ):
+            with self.assertRaises(ValueError):
+                package.duty_archive("HEAD", out, self.fail)
+            with patch.object(package, "ENTRY_SOURCES", expected):
+                seen = []
+                sealed = package.duty_archive("HEAD", out, seen.append)
+            self.assertEqual(seen, [out / package.TEST_ROOT])
+            with ZipFile(package.WORK / sealed[0]) as archive:
+                self.assertEqual(archive.read("INSTALL.md"), Path(package.DUTY_GUIDE).read_bytes())
+            result = package.readback(seen[0])
+            main = package.LUA + "AI/TGWAI.lua"
+            self.assertEqual(result[main], b"lua/lua/AI/TGWAI.lua\nrequire('AI.V2_TESTDuty')\n")
+            with self.assertRaisesRegex(ValueError, "TEST content"):
+                package.player_only({main: result.pop(main)})
+            self.assertRegex(result.pop(package.LUA + "AI/V2_TESTDuty.lua"), rb"\A--[^\r\n]*\n\Z")
+            self.assertEqual(ET.fromstring(result[META]).findtext("ModInfo/Name"), "V2_TEST duty")
+            for name in (META, package.ART):
+                files.pop(name)
+                result.pop(name)
+            self.assertEqual(result, files)
+
     def test_clock_is_a_matched_pair_without_winner_selection(self):
         kits = [package.finish_files("HEAD", winner="clock", scale=n) for n in (11, 40)]
         for files, n in zip(kits, (11, 40), strict=True):

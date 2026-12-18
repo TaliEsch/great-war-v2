@@ -3,6 +3,30 @@ local host_fixture, confirm = dofile('tools/lua/harness.lua')
 local dir, source = arg[1], arg[2]
 local load, sandbox, restricted, _, field = host_fixture(source)
 local instance = 'V2_WAIST_00'
+
+-- Private seal: top-level imports only. No initialization, RPC or game orders.
+if arg[3] == 'duty' then
+    local env = restricted:new():get_sandbox_env()
+    env.PG_Import = sandbox().PG_Import
+    local calls = 0
+    env.require = function(name)
+        if name == 'AI.AICommon' then
+            load(source .. 'lua/AI/AICommon.lua', env)
+        elseif name == 'AI.V2_TESTDuty' then
+            calls = calls + 1
+            local init, update = env.InitializeAI, env.UpdateAI
+            confirm(type(init) == 'function' and type(update) == 'function')
+            load(dir .. 'AI/V2_TESTDuty.lua', env)
+            confirm(init == env.InitializeAI and update == env.UpdateAI)
+        else
+            return {}
+        end
+        return true
+    end
+    load(dir .. 'AI/TGWAI.lua', env)
+    confirm(calls == 1)
+end
+
 local function install(env, phase, fill)
     if dir then
         return field(dir, env, instance, phase)
