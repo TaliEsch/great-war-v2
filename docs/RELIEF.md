@@ -12,7 +12,9 @@ Fresh Allied campaign, 1916, Soldier. In May, attack Thionville from Verdun and 
 
 ## Reading the order
 
-Read the seconds on the **Relief** line. Even a fight over a **different control point** can stop the battle clock while the order counts down. Don’t wait for 23:30 on the battle clock.
+Read the seconds on the **Relief** line. Identify the garrison before sending in the reserve. All the regular infantry cards can show the same strength. A [unit banner can cover part of the line](tests/E36.md), and a red mark beside the opening instruction is not a failed assignment.
+
+Even a fight over a **different control point** can stop the battle clock while the order counts down. Don’t wait for 23:30 on the battle clock.
 
 - **bring 2nd to HQ** — leave the original company in place. An order marker is not an arrival.
 - **send 1st out** — both companies have been counted together. Select the original company, not the new arrival. Do not rely on the order of the two cards: [the highlight changed sides](tests/E36.md) without another click. The trench the reserve just left is one possible destination.
@@ -28,4 +30,4 @@ The two places under the HQ flag are real constraints in this campaign battle. [
 
 Lead command on clean master under a heavy claim: `python3 -B -m tools.daily --relief`. `--install` additionally checks a new uninitialized scratch prefix only. Do not launch there. Check the tagged revision, archive digest and SHA256SUMS in private scratch space. Expect 13 members under V2: nine Lua files, two XML registrations, manager metadata and the tile. No replacement maps, economy, date, active observer, TEST tools or skirmish cards.
 
-Require an agreed contract, evidence preflight and explicit lead release before the P worker uses `../real-game-run --mod <sealed.zip> [minutes]`. Require General **The Great War V2 0.12** alone Loaded, with the Relief in place tile. Follow all runner and stop rules. Record any activation and restart. Stop for unfamiliar prompts, Steam authentication, mismatched content or script errors. Never adjust other mods. Exit normally without saving and confirm cleanup.
+Require an agreed contract, evidence preflight and explicit lead release before the P worker uses `../real-game-run --mod <sealed.zip> [minutes]`. Require General **The Great War V2 0.12** alone Loaded, with the Relief in place tile. Follow all runner and stop rules. For the [guarded opening](../workers/P50-contract.md), require retained activation: first client already alone Loaded. Do not change activation or restart. Stop for unfamiliar prompts, Steam authentication, mismatched content or script errors. Never adjust other mods. Exit normally without saving and confirm cleanup.
