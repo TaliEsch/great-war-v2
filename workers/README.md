@@ -10,6 +10,8 @@ Public source: keep private materials out of commits and PRs. All work including
 
 ## P workers only
 
+**STOP means close now.** Before launch create an empty 0600 `phase.log` for this run. Redirect the runner directly to its fresh `runner.log` (0600, no pipe). Append real checkpoints to `phase.log`, no replacement, no automatic heartbeat. If stopping for any reason, immediately append and flush a line `STOP` there **before notifying lead**. No more game input or captures. Never use that standalone word for anything else. Confirm `operator STOP` and shutdown in the runner log; report immediately if missing or write fails. Never wait for the time limit or signal a PID yourself. The runner starts guarded closure on STOP, evidence loss or 225 seconds of silence. Confirm client drain, removal and restoration before leaving. Normal in-game exit remains mandatory for a pass.
+
 Name any private screenshot shorthand `shot` or `capture`, never `snap` (a system package command). The supported helper remains `../game-shot`.
 
 - No launch until you and the independent evaluator agree on a short pass contract. Verify exact ZIP, revision/digests, owner pause, approved duration and game build. One `../real-game-run --mod <ZIP> [minutes]` foreground inside the heavy claim; no retry. Steam offline. Leave runner cleanup intact. No other game, editor, settings, save folder, Steam or profile access.

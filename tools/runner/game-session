@@ -48,7 +48,7 @@ safe() {
     local out sample value rc=0
     out=$(timeout -k 1 4 "$D/game-ready" --track "$watch") || rc=$?
     sample=${out%%$'\n'*}
-    printf '%s\n' "$sample"
+    printf '%s\n' "$sample" || return 1
     [[ $sample =~ ^Tctl\ [0-9]+\.[0-9]+\ ([1-9][0-9]{0,8})$ ]] || return 1
     value=${BASH_REMATCH[1]}
     if (( value > peak )); then peak=$value; fi
@@ -56,7 +56,40 @@ safe() {
     watch=${out#*$'\n'}
     [[ $watch =~ ^(clear|[0-9]+)$ ]]
 }
+# Bind STOP to this claim's private evidence, not a global flag or a PID.
+log=$(readlink "/proc/$$/fd/1")
+evidence=$D/play-evidence
+run=${log%/*}
+[[ $log == "$run/runner.log" && ${run%/*} == "$evidence" && ${run##*/} =~ ^P[1-9][0-9]*[a-z]?$ ]] || exit 2
+phase=$run/phase.log
+phase_id= size=0 progress=$SECONDS
+operator_active() {
+    local id bytes dir file rc=0
+    for dir in "$evidence" "$run"; do
+        [[ -d $dir && ! -L $dir && -O $dir && $(stat -c %a "$dir") == 700 ]] || return 1
+    done
+    for file in "$log" "$phase"; do
+        [[ -f $file && ! -L $file && -O $file && $(stat -c %a:%h "$file") == 600:1 ]] || return 1
+    done
+    [[ $log -ef /proc/$$/fd/1 ]] || return 1
+    id=$(stat -c %d:%i "$phase") || return 1
+    [[ $id == "${phase_id:-$id}" ]] || return 1
+    phase_id=$id
+    bytes=$(stat -c %s "$phase") || return 1
+    (( bytes >= size && bytes <= 1048576 )) || return 1
+    if (( bytes > size )); then size=$bytes; progress=$SECONDS; fi
+    # Cover the quiet 180 s startup window plus 45 s for marker and frame delays.
+    if (( SECONDS - progress >= 225 )); then echo 'operator progress expired'; return 1; fi
+    # Re-read the bounded log: a later line must never hide the stop request.
+    LC_ALL=C timeout -k 1 1 grep -awq STOP -- "$phase" || rc=$?
+    if (( rc == 0 )); then echo 'operator STOP'; fi
+    (( rc == 1 ))
+}
+check_operator() {
+    operator_active || { echo 'game stopped: operator stop or evidence lost'; exit 75; }
+}
 admit() {
+    check_operator
     [[ $(sha256sum -- "$zip") == "$expected  $zip" ]] && absent && safe || { echo 'REFUSED: game, pin or readiness'; exit 3; }
 }
 # A stale journal is not permission to restore a live profile or overwrite a snapshot.
@@ -70,20 +103,25 @@ proof=$TWWF_GUARD_S.ok
 for state in "$flag" "$D/.real-game-mod.json" "$proof"; do [[ ! -e $state && ! -L $state ]] || exit 75; done
 admit
 trap '' PIPE
-launched=0; staged=0; snapshot=0; markers=
+launched=0; staged=0; snapshot=0; safety_failed=0; markers=
 # Keep the guard until a late Steam launch or mod restart can no longer race teardown.
 drain() {
-    local quiet=$SECONDS stop=$SECONDS
+    local quiet=$SECONDS stop=$SECONDS force=$safety_failed
     while (( SECONDS - stop < 120 )); do
         if active "$client|$session"; then
             quiet=$SECONDS
-            if (( SECONDS - stop < 15 )); then
+            if (( ! force && SECONDS - stop < 15 )); then
                 pkill -TERM -u "$UID" -f "$client" || :
             else
                 pkill -KILL -u "$UID" -f "$client|$session" || :
             fi
         elif (( $? != 1 )); then return 1
         elif (( SECONDS - quiet >= 65 )); then return 0
+        fi
+        # Do not wait out a grace period on a failed safety reading.
+        if ! safe; then
+            force=1
+            pkill -KILL -u "$UID" -f "$client|$session" || :
         fi
         sleep 1 || :
     done
@@ -92,26 +130,35 @@ drain() {
 cleanup() {
     local rc=$? failed=0
     trap '' INT TERM HUP
-    echo "peak Tctl (mC): $peak"
-    if [[ -n $markers ]]; then
-        kill "$markers" 2>/dev/null || :
-        wait "$markers" 2>/dev/null || :
+    # Even a full log volume must not short-circuit teardown. Check actions explicitly.
+    set +e
+    echo "shutdown requested (status $rc)"
+    if (( ! snapshot )); then
+        echo 'BLOCKED: snapshot incomplete'
+        echo "peak Tctl (mC): $peak"
+        exit 75
     fi
-    if (( ! snapshot )); then echo 'BLOCKED: snapshot incomplete'; exit 75; fi
+    # Keep markers alive during shutdown. Never wait on a helper before the drain.
     if (( launched )) && ! drain; then
+        echo "peak Tctl (mC): $peak"
         echo 'BLOCKED: game closure unconfirmed, retaining guard for recovery'; exit 75
     fi
+    if (( launched )); then echo 'guard: client drain confirmed'; fi
+    if [[ -n $markers ]] && jobs -pr | grep -Fxq -- "$markers"; then
+        kill "$markers" 2>/dev/null || :
+    fi
+    echo "peak Tctl (mC): $peak"
     if (( staged )); then "$D/real-game-mod" remove || failed=1; fi
     if "$guard" restore >/dev/null && "$guard" check >/dev/null; then
         echo 'guard: restoration confirmed (settings retained)'
     else failed=1; fi
     if (( failed )); then echo 'BLOCKED: incomplete guarded cleanup'; exit 75; fi
-    rm -- "$proof" "$flag"
+    rm -- "$proof" "$flag" || exit 75
     exit "$rc"
 }
 ( set -C; : >"$flag" )
 trap cleanup EXIT
-trap 'exit 75' INT TERM HUP
+trap 'echo "game stopped: interrupt"; exit 75' INT TERM HUP
 "$guard" snapshot
 [[ -f $proof && ! -L $proof ]] || exit 75
 snapshot=1
@@ -119,6 +166,7 @@ staged=1
 "$D/real-game-mod" install "$zip"
 if [[ $mode == --save-fixture ]]; then "$D/game-fixture" import "$name" "$zip" >/dev/null; echo "fixture import: $name verified"; fi
 admit
+check_operator
 echo "offline admission; verified archive $expected"
 start=$SECONDS; end=$((start + minutes*60)); last=0; started=0
 echo "session limit: $minutes min"
@@ -127,7 +175,8 @@ launched=1
 "$D/game-markers" "$$" &
 markers=$!
 while :; do
-    safe || { echo 'game stopped: readiness lost'; exit 75; }
+    check_operator
+    safe || { safety_failed=1; echo 'game stopped: readiness lost'; exit 75; }
     if active "$client"; then
         if (( ! started )); then echo 'game client detected'; started=1; fi
         last=$SECONDS
