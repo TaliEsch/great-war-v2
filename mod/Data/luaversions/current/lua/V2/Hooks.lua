@@ -205,7 +205,7 @@ function hooks.battle(runtime, adapter)
             return
         end
         runtime.core.dispatch(runtime, root, event)
-        assert(not slot.disabled)
+        assert(not slot.disabled, 'invalid battle sample')
         if phase == 'live' and adapter.show(slot.data) then
             phase = 'closed'
             pcall(adapter.stop)

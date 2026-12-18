@@ -11,6 +11,7 @@
 ---@field breach boolean
 ---@field outside? integer # positively checked surviving company, not a set difference
 
+---@class V2ReliefRule: V2Rule
 local rule = { id = 'relief', version = 1, events = { relief_start = true, relief_tick = true } }
 local fields = { original = true, replacement = true, elapsed = true, checks = true }
 local outcomes = { complete = true, failed = true, unavailable = true }

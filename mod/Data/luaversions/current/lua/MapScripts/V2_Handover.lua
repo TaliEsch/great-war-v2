@@ -6,7 +6,7 @@ local timer, battle
 
 -- Registered at script load so a restored recurring timer can retire itself.
 function V2_HandoverTick(_, handle)
-    if PG and PG.IsLoad then
+    if PG.IsLoad then
         if handle and not timer then
             pcall(Stop_Timer, handle)
         elseif handle == timer and battle then
@@ -34,16 +34,15 @@ local function stop()
 end
 
 local function start()
-    assert(type(Stop_Timer) == 'function')
-    local handle = assert(Create_Timer())
+    assert(type(Stop_Timer) == 'function', 'missing timer stop')
+    local handle = assert(Create_Timer(), 'missing timer')
     timer = handle
     Start_Timer(handle, true, 1, V2_HandoverTick)
-    assert(Is_Timer_Active(handle) == true)
+    assert(Is_Timer_Active(handle) == true, 'timer did not start')
 end
 
 local function eligible(cfg)
-    return PG
-        and not PG.IsLoad
+    return not PG.IsLoad
         and Get_Is_Campaign() == true
         and MapData.CurrentModeStringCheck == 'CAMPAIGN'
         and Get_Is_Human_Attacker() == true
@@ -65,50 +64,54 @@ end
 -- ObjectDefs interns wrappers, including the cache hit on Get_Object_By_ID.
 -- A cache hit alone is not proof the object survived this frame.
 local function identity(ref)
-    assert(ref and PGGame.Is_Object_Valid(ref) == true)
-    local id = assert(PGGame.Get_Object_ID(ref))
+    assert(ref and PGGame.Is_Object_Valid(ref) == true, 'invalid object')
+    local id = assert(PGGame.Get_Object_ID(ref), 'missing ID')
     -- SetupPGGlobals marks 32767 invalid; Get_Object_By_ID takes a signed int.
-    assert(type(id) == 'number' and id > 0 and id ~= 32767 and id < 2 ^ 31 and id == math.floor(id))
-    assert(PGGame.Get_Object_By_ID(id) == ref)
+    assert(
+        type(id) == 'number' and id > 0 and id ~= 32767 and id < 2 ^ 31 and id == math.floor(id),
+        'invalid ID'
+    )
+    assert(PGGame.Get_Object_By_ID(id) == ref, 'stale object')
     return id
 end
 
 local function home(cfg, pinned)
-    assert(eligible(cfg))
+    assert(eligible(cfg), 'ineligible field')
     local a, b = MapData.SideAInfo, MapData.SideBInfo
     local hq = a.CTrenchObjRef
     local player, other, trench = identity(a.PlayerRef), identity(b.PlayerRef), identity(hq)
-    assert(player ~= other and player ~= trench and other ~= trench and sides(a, b))
-    assert(PGGame.Get_Object_By_Name(cfg.trench) == hq and PGGame.Get_Object_Name(hq) == cfg.trench)
+    assert(player ~= other and player ~= trench and other ~= trench and sides(a, b), 'invalid sides')
+    assert(PGGame.Get_Object_By_Name(cfg.trench) == hq and PGGame.Get_Object_Name(hq) == cfg.trench, 'wrong HQ')
     if pinned then
         assert(
             pinned.player == player
                 and pinned.other == other
                 and pinned.trench == trench
-                and pinned.team == a.TeamRef
+                and pinned.team == a.TeamRef,
+            'home changed'
         )
     end
     local team = PGGame.Get_Capture_Point_Owning_Team(hq)
     local owner = PGGame.Get_Object_Owner_Player(hq)
-    assert((team == 0 or team == 1) and (owner == a.PlayerRef or owner == b.PlayerRef))
+    assert((team == 0 or team == 1) and (owner == a.PlayerRef or owner == b.PlayerRef), 'unknown control')
     return { player = player, other = other, trench = trench, team = a.TeamRef },
         team == a.TeamRef and owner == a.PlayerRef
 end
 
 local function fit(ref, player, cfg)
-    local owner = assert(PGGame.Get_Object_Owner_Player(ref))
+    local owner = assert(PGGame.Get_Object_Owner_Player(ref), 'missing owner')
     identity(owner)
     if owner ~= player then
         return false
     end
     local hp = PGGame.Get_Company_Health(ref)
-    assert(type(hp) == 'number' and hp >= 0 and hp < math.huge)
+    assert(type(hp) == 'number' and hp >= 0 and hp < math.huge, 'invalid health')
     if hp == 0 then
         return false
     end
     for _, state in ipairs(cfg.unfit) do
         local flag = PGGame.Is_Object_In_State(ref, state)
-        assert(type(flag) == 'boolean')
+        assert(type(flag) == 'boolean', 'unknown company state')
         if flag then
             return false
         end
@@ -123,7 +126,10 @@ local function occupants(event, cfg, pinned)
     local hq = a.CTrenchObjRef
     local count = PGGame.Get_Trench_Occupation(hq, a.PlayerRef)
     local other = PGGame.Get_Trench_Occupation(hq, b.PlayerRef)
-    assert(type(other) == 'number' and other >= 0 and other <= 2 and other == math.floor(other))
+    assert(
+        type(other) == 'number' and other >= 0 and other <= 2 and other == math.floor(other),
+        'invalid occupation'
+    )
     if other > 0 then
         event.breach = true
         return
@@ -131,19 +137,22 @@ local function occupants(event, cfg, pinned)
     local set, seen = PGGame.Create_ObjectSet(), {}
     PGGame.Get_Companies_Occupying_Trench(hq, set)
     for ref in PGGame.ObjectSet_Values(set) do
-        local id = identity(assert(ref))
-        assert(not seen[id] and id ~= pinned.trench and id ~= pinned.player and id ~= pinned.other)
+        local id = identity(assert(ref, 'missing occupant'))
+        assert(
+            not seen[id] and id ~= pinned.trench and id ~= pinned.player and id ~= pinned.other,
+            'invalid roster'
+        )
         seen[id] = true
-        assert(PGGame.Get_Trench_Occupied_By_Company(ref) == hq)
+        assert(PGGame.Get_Trench_Occupied_By_Company(ref) == hq, 'conflicting trench')
         if not fit(ref, a.PlayerRef, cfg) then
             event.breach = true
             return
         end
         local roster = event.roster
-        assert(#roster < 2)
+        assert(#roster < 2, 'excess occupants')
         roster[#roster + 1] = id
     end
-    assert(#event.roster == count)
+    assert(#event.roster == count, 'count mismatch')
     return seen
 end
 
@@ -158,16 +167,19 @@ local function observe(state, cfg, pinned)
     if owned then
         local seen = occupants(event, cfg, pinned)
         if seen and state.original and not seen[state.original] and #event.roster > 0 then
-            local original = assert(PGGame.Get_Object_By_ID(state.original))
-            assert(identity(original) == state.original)
+            local original = assert(PGGame.Get_Object_By_ID(state.original), 'missing original')
+            assert(identity(original) == state.original, 'original changed')
             if not fit(original, MapData.SideAInfo.PlayerRef, cfg) then
                 event.breach = true
             else
                 local elsewhere = PGGame.Get_Trench_Occupied_By_Company(original)
                 if elsewhere ~= nil then
                     local id = identity(elsewhere)
-                    assert(id ~= pinned.trench and id ~= pinned.player and id ~= pinned.other)
-                    assert(id ~= state.original and not seen[id])
+                    assert(
+                        id ~= pinned.trench and id ~= pinned.player and id ~= pinned.other,
+                        'invalid destination'
+                    )
+                    assert(id ~= state.original and not seen[id], 'invalid trench')
                 end
                 event.outside = state.original
             end
@@ -179,7 +191,7 @@ end
 local function adapter(cfg, rule)
     local row, pinned
     local function write(text)
-        if row and PG and not PG.IsLoad then
+        if row and not PG.IsLoad then
             Misc.ListBoxText_Set_Text(list, row, text, false)
         end
     end
@@ -189,13 +201,14 @@ local function adapter(cfg, rule)
             assert(
                 objects.Bonus_01.Obj == list .. 'row1'
                     and objects.Bonus_02.Obj == list .. 'row2'
-                    and objects.MainObjective.Obj == list .. 'row3'
+                    and objects.MainObjective.Obj == list .. 'row3',
+                'unexpected stock rows'
             )
             local snapshot, owned = home(cfg)
-            assert(owned)
+            assert(owned, 'not home')
             pinned = snapshot
             local id = Misc.ListBoxText_Add_Text(list, 'Relief: start with 1 at HQ', false)
-            assert(id == list .. 'row4')
+            assert(id == list .. 'row4', 'unexpected relief row')
             row = id
             Misc.ListBoxText_Set_Hidden('designerTextGroup', false)
         end,
@@ -229,7 +242,7 @@ local function install()
     runtime.modules[1] = { rule = rule, data = cfg }
     runtime.config = runtime.util.copy(runtime.config)
     runtime.config.enabled = true
-    assert(runtime.config.effects == false and runtime.config.receipt == false)
+    assert(runtime.config.effects == false and runtime.config.receipt == false, 'unsafe config')
     battle = runtime.hooks.battle(runtime, adapter(cfg, rule))
 end
 
