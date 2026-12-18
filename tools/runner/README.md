@@ -16,7 +16,7 @@
 
 ## Invariants
 - Private offline single-player only. No login, secret, Steam settings or Cloud changes.
-- One game or editor at a time. Stop or refuse on missing/invalid readings, Tctl ≥95°C immediately or ≥92°C continuously for 10 seconds. `game-ready --track TOKEN` returns a sample and the next monotonic token on success. `game-session` retains it across all admissions and restarts, logs samples and peak. No CPU changes.
+- One game or editor at a time. Stop or refuse on missing/invalid readings, Tctl ≥95°C immediately or ≥92°C continuously for 10 seconds. `game-ready --track TOKEN` returns a sample and the next monotonic token on success. `game-session` retains it across all admissions, restarts and drain, logs samples and peak. A readiness failure skips the normal termination grace period. No CPU changes.
 - Guard restores saves and verifies cleanup; player settings and remotecache persist. A stale marker blocks new runs. Use a separate `.game-session-snapshot` and retire its proof only after cleanup. Uncertain closure after a bounded drain blocks live restoration. No manual access.
 - Migration targets below are not drop-in replacements for existing external mod/fixture helpers.
 - `game-fixture import|capture NAME ZIP`: gated runner only, one exact-build TEST fixture.

@@ -78,6 +78,7 @@ operator_active() {
     bytes=$(stat -c %s "$phase") || return 1
     (( bytes >= size && bytes <= 1048576 )) || return 1
     if (( bytes > size )); then size=$bytes; progress=$SECONDS; fi
+    # Cover the quiet 180 s startup window plus 45 s for marker and frame delays.
     if (( SECONDS - progress >= 225 )); then echo 'operator progress expired'; return 1; fi
     # Re-read the bounded log: a later line must never hide the stop request.
     LC_ALL=C timeout -k 1 1 grep -awq STOP -- "$phase" || rc=$?
@@ -102,10 +103,10 @@ proof=$TWWF_GUARD_S.ok
 for state in "$flag" "$D/.real-game-mod.json" "$proof"; do [[ ! -e $state && ! -L $state ]] || exit 75; done
 admit
 trap '' PIPE
-launched=0; staged=0; snapshot=0; markers=
+launched=0; staged=0; snapshot=0; safety_failed=0; markers=
 # Keep the guard until a late Steam launch or mod restart can no longer race teardown.
 drain() {
-    local quiet=$SECONDS stop=$SECONDS force=0
+    local quiet=$SECONDS stop=$SECONDS force=$safety_failed
     while (( SECONDS - stop < 120 )); do
         if active "$client|$session"; then
             quiet=$SECONDS
@@ -175,7 +176,7 @@ launched=1
 markers=$!
 while :; do
     check_operator
-    safe || { echo 'game stopped: readiness lost'; exit 75; }
+    safe || { safety_failed=1; echo 'game stopped: readiness lost'; exit 75; }
     if active "$client"; then
         if (( ! started )); then echo 'game client detected'; started=1; fi
         last=$SECONDS

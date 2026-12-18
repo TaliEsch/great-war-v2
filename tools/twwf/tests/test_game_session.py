@@ -75,6 +75,7 @@ if [[ $(grep -c ready events) == 3 && ! -f seen ]]; then
   case ${REQUEST:-} in
     stop) echo '11:39:42.105 248971.31 STOP unchanged notice' >>play-evidence/P64b/phase.log
           echo 'no more actions' >>play-evidence/P64b/phase.log; touch cancelled;;
+    truncate) : >play-evidence/P64b/phase.log;;
     swap) mv play-evidence/P64b/phase.log old; touch play-evidence/P64b/phase.log;;
     disconnect) rm play-evidence/P64b/phase.log;;
   esac
@@ -140,7 +141,16 @@ exit 1""",
         self.assertNotIn("game stopped: time limit", result.stdout)
 
     def test_spike_during_stop_drain(self):
+        # Longer than the whole simulated drain. Escalation cannot be the grace timeout.
+        path = self.root / "game-session"
+        path.write_text(path.read_text().replace("SECONDS - stop < 1 ", "SECONDS - stop < 15 "))
+        self.fake(
+            "game-markers",
+            """trap 'test -f gone && echo marker-closed; exit 0' TERM
+for i in {1..60}; do sleep 0.1; done""",
+        )
         result, events = self.play(REQUEST="stop", STOP_AT="4", DRAIN="lingering")
+        self.assertIn("marker-closed", result.stdout)
         self.assertEqual(result.returncode, 75, result.stderr)
         self.assertIn("operator STOP", result.stdout)
         self.assertIn("peak Tctl (mC): 95000", result.stdout)
@@ -156,7 +166,9 @@ exit 1""",
         self.assertNotIn("remove", events)
 
     def test_lost_phase_aborts(self):
-        for fault in ["swap", "disconnect"]:
+        for fault in ["truncate", "swap", "disconnect"]:
+            self.phase.write_text("client started")
+            self.phase.chmod(0o600)
             result, events = self.play(REQUEST=fault)
             self.assertEqual(result.returncode, 75, result.stderr)
             self.assertIn("evidence lost", result.stdout)
@@ -185,7 +197,13 @@ exit 1""",
         self.assertIn("operator progress expired", result.stdout)
         self.assertEqual(events[-3:], ["remove", "restore", "check"])
 
+    def test_evidence_binding(self):
+        self.log = self.run_dir / "stdout.log"
+        self.assertEqual(self.play()[0].returncode, 2)
+        self.assertFalse(self.events.read_text())
+
     def test_omitted_minutes(self):
+        self.phase.write_text("STOPPED is not a command")
         result, _ = self.play(mode="", minutes=None)
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("session limit: 15 min", result.stdout)
@@ -252,6 +270,7 @@ exit 1""",
 
     def test_abort_while_lingering(self):
         result, events = self.play(STOP_AT="4", DRAIN="lingering")
+        self.assertNotIn("-TERM", events)
         self.assertEqual(result.returncode, 75)
         self.assertIn("-KILL", events)
         self.assertEqual(events[-3:], ["remove", "restore", "check"])
