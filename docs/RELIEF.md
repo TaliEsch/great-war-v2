@@ -4,11 +4,11 @@
 
 ## The order
 
-Fresh Allied campaign, 1916, Soldier. In May, attack Thionville from Verdun and choose to play the battle. The assignment is optional: you can keep a reserve for the attack instead. The normal objectives and battle clock still count.
+Fresh Allied campaign, 1916, Soldier. In May, attack Thionville from Verdun and choose to play the battle. The assignment is optional: you can keep a reserve for the attack instead. The normal objectives and battle clock still count. This order is for the opening attack only. A later return, a different front or a reloaded battle is outside this test.
 
 1. Find the Allied command trench under the HQ star. Deploy **one** regular French infantry company in it and keep another just outside. Remember which is which. Start the battle with only the first company inside.
 2. On the relief countdown, send the second into the same trench. Wait until both are in and the assignment tells you to send the first out. Do not empty the post.
-3. Move the original company clear. Keep the replacement alone inside and both companies fit for duty for five one-second observations. Finish by the 90th game second. The assignment reports its own result, not the outcome of the battle. Missing or unreadable reports are not success.
+3. Move the original company clear. Keep the replacement alone inside and both companies fit for duty for five one-second observations. Breaking, surrendering or withdrawing troops cannot complete the handover. Finish by the 90th game second. The assignment reports its own result, not the outcome of the battle. Missing or unreadable reports are not success.
 
 ## Guarded test only
 
