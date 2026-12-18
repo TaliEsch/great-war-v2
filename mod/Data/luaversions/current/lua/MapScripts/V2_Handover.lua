@@ -256,16 +256,16 @@ if pcall(install) and battle then
     function SetObjectiveText(...)
         return after_setup(setup(...))
     end
-    local function after_phase(name, ...)
-        battle.phase(name)
+    local function after_phase(resume, ...)
+        if resume then
+            resume()
+        end
         return ...
     end
     function GamePhaseStarted_Handler(data, ...)
         local name = type(data) == 'table' and data.PhaseName
-        if name ~= 'GAME_PHASE_TACTICAL_PRE_BATTLE' and name ~= 'GAME_PHASE_TACTICAL_BATTLE' then
-            battle.close()
-        end
-        return after_phase(name, phase(data, ...))
+        local resume = battle.phase(name)
+        return after_phase(resume, phase(data, ...))
     end
     function MainObjectiveTimerComplete(...)
         battle.close()

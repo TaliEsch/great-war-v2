@@ -3,6 +3,7 @@ local host, check = dofile('tools/lua/harness.lua')
 local dir, source = arg[1] or 'mod/Data/luaversions/current/lua/', arg[2]
 local read, sandbox, restricted, engine = host(source)
 local list, pre, live = 'designerTextListBox', 'GAME_PHASE_TACTICAL_PRE_BATTLE', 'GAME_PHASE_TACTICAL_BATTLE'
+local init, events = pre .. '_INIT', pre .. '_EVENTS'
 local failed, unavailable, complete = 'Relief failed', 'Relief unavailable', 'Relief complete'
 local function noop() end
 
@@ -168,7 +169,17 @@ local function callbacks(f, env, setup)
         end
         return forward(...)
     end
-    env.GamePhaseStarted_Handler, env.MainObjectiveTimerComplete = forward, forward
+    local stock_phase = env.GamePhaseStarted_Handler
+    env.GamePhaseStarted_Handler = function(data, last)
+        if stock_phase and (data.PhaseName == init or data.PhaseName == events) then
+            stock_phase(data)
+        end
+        if f.during_phase then
+            f.during_phase()
+        end
+        return forward(data, last)
+    end
+    env.MainObjectiveTimerComplete = forward
     env.ServerTacticalStrategicScriptEvent_Handler = forward
     local function invoke(fn, data)
         local before = seen
@@ -178,8 +189,11 @@ local function callbacks(f, env, setup)
     function f.phase(name)
         invoke(env.GamePhaseStarted_Handler, { PhaseName = name })
     end
-    function f.deploy()
+    function f.deploy(before_setup)
         f.phase(pre)
+        if before_setup then
+            f.phase(events)
+        end
         invoke(env.SetObjectiveText, 7)
     end
     function f.end_battle(script)
@@ -280,8 +294,10 @@ end
 
 local function begin()
     local f = fixture()
+    f.phase(init)
     f.deploy()
     f.expect('Relief: start with 1 at HQ')
+    f.phase(events)
     f.phase(live)
     f.expect('Relief 90s: bring 2nd to HQ')
     check(f.starts == 1)
@@ -332,6 +348,13 @@ local function outcomes()
 end
 
 local function faults()
+    -- Immediately after overlap, before any exit checks: swapped or departed partner.
+    for _, roster in ipairs({ { 11, 13 }, { 11 } }) do
+        local f = join()
+        f.roster = roster
+        f.tick()
+        f.expect(failed, 1)
+    end
     for _, mutate in ipairs({
         function(f)
             f.first.hp = 0
@@ -522,12 +545,44 @@ local function boundaries()
     f.tick()
     f.expect(failed, 1)
 end
+local function phases()
+    local f = fixture()
+    f.phase(init)
+    f.deploy(true) -- stock objective setup timer fired after EVENTS
+    f.phase(live)
+    f.expect('Relief 90s: bring 2nd to HQ')
+    f = fixture()
+    f.phase(events)
+    f.deploy()
+    f.phase(live)
+    f.expect(nil)
+    f = fixture()
+    f.deploy()
+    f.phase(init)
+    f.phase(live)
+    f.expect(unavailable)
+    check(f.starts == 0)
+    for _, name in ipairs({ init, pre, events, 'GAME_PHASE_STRATEGIC' }) do
+        f = join()
+        f.tick(4)
+        f.during_phase = function()
+            check(f.stops == 1)
+            f.replay()
+        end
+        f.phase(name)
+        f.replay()
+        f.expect(unavailable, 1)
+    end
+end
+
 local function lifecycle()
     local f = fixture(true)
     f.deploy()
     f.phase(live)
     f.expect(nil)
     check(f.starts == 0)
+    f.env.V2_HandoverTick(nil, f.env.Create_Timer())
+    f.expect(nil, 1)
     f = fixture()
     f.phase(live)
     f.deploy()
@@ -558,5 +613,6 @@ end
 outcomes()
 faults()
 boundaries()
+phases()
 lifecycle()
 print('Handover: stock forwarding, campaign guards, two-company relief, interruptions and timeout')

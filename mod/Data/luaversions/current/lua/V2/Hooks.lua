@@ -166,7 +166,7 @@ end
 ---@field stop fun()
 
 ---@class V2Battle
----@field phase fun(name: string)
+---@field phase fun(name: string): (fun())? # optional continuation after stock
 ---@field setup fun()
 ---@field tick fun()
 ---@field close fun()
@@ -176,6 +176,7 @@ end
 ---@param adapter V2BattleAdapter
 ---@return V2Battle
 function hooks.battle(runtime, adapter)
+    assert(#runtime.modules == 1, 'expected one battle module')
     local phase, busy = 'new', false
     local root = runtime.store.start(runtime, 0)
     local slot = root.slots[runtime.modules[1].rule.id]
@@ -224,6 +225,16 @@ function hooks.battle(runtime, adapter)
             phase = 'ready'
         end
     end
+    local function deploy()
+        if phase == 'new' then
+            phase = 'deploy'
+        end
+    end
+    local function begin()
+        if phase == 'ready' then
+            guard(start)
+        end
+    end
     return {
         close = close,
         choice = function(script)
@@ -235,22 +246,23 @@ function hooks.battle(runtime, adapter)
                 close()
             end
         end,
+        -- Game_Phase_Objects.xml: INIT → PRE_BATTLE → EVENTS → BATTLE.
+        -- Reject unexpected phases before stock can trigger another timer tick.
+        -- Only deployment and live have work to do after stock returns.
         phase = function(name)
-            if name == 'GAME_PHASE_TACTICAL_PRE_BATTLE' then
-                if phase == 'new' then
-                    phase = 'deploy'
-                elseif phase == 'live' then
-                    close()
-                end
-            elseif name == 'GAME_PHASE_TACTICAL_BATTLE' then
-                if phase == 'ready' then
-                    guard(start)
-                elseif phase ~= 'live' then
-                    close()
-                end
-            else
-                close()
+            if name == 'GAME_PHASE_TACTICAL_PRE_BATTLE_INIT' and phase == 'new' then
+                return nil
+            elseif name == 'GAME_PHASE_TACTICAL_PRE_BATTLE' and phase ~= 'live' then
+                return deploy
+            elseif
+                name == 'GAME_PHASE_TACTICAL_PRE_BATTLE_EVENTS' and (phase == 'deploy' or phase == 'ready')
+            then
+                return nil
+            elseif name == 'GAME_PHASE_TACTICAL_BATTLE' and (phase == 'ready' or phase == 'live') then
+                return begin
             end
+            close()
+            return nil
         end,
         setup = function()
             if phase == 'deploy' then

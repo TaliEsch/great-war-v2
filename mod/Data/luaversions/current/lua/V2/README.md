@@ -11,7 +11,7 @@
 
 ## Invariants
 - Only the strategic VM uses `V2_State`. Never infer shared globals or use a profile as storage.
-- Tactical: private config copy, single module, new round-0 Store. Deploy → setup → live; ignore nested samples, close on ambiguity, exception or end.
+- Tactical: private config copy, single module, new round-0 Store. INIT → deployment (setup) → EVENTS → live. `phase` rejects unexpected transitions before stock; invoke its optional continuation after stock. Ignore nested samples; close on error or end.
 - `Util.copy` admits bounded plain trees; no aliases, native references, closures or cycles.
 - Store checks schema, round, slots (disabled absent or true), active records and module validators on load. On reload, re-read V2 libraries including config and allowlists, not the saved runtime.
 - Disabled config clears restored state and blocks callbacks. Nested signals are ignored.
