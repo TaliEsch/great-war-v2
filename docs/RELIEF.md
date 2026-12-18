@@ -12,11 +12,15 @@ Fresh Allied campaign, 1916, Soldier. In May, attack Thionville from Verdun and 
 
 ## Reading the order
 
-Read the seconds on the **Relief** line. Even a fight over a **different control point** can stop the battle clock while the order counts down. Don’t wait for 23:30 on the battle clock.
+Read the seconds on the **Relief** line. Identify the garrison before sending in the reserve. All the regular infantry cards can show the same strength. A [unit banner can cover part of the line](tests/E36.md), and a red mark beside the opening instruction is not a failed assignment.
+
+The default tactical binding for **assign group 1** is Ctrl+1. Plain 1 recalls it. Shift+1 adds to the current selection instead, so you could pull **both** companies out. These are defaults (`InputTranslatorConfigurations.xml`, build 17044257), not proof of selection. Look for a visible group number on just the original and a single selected company before sending it out.
+
+Even a fight over a **different control point** can stop the battle clock while the order counts down. Don’t wait for 23:30 on the battle clock.
 
 - **bring 2nd to HQ** — leave the original company in place. An order marker is not an arrival.
 - **send 1st out** — both companies have been counted together. Select the original company, not the new arrival. Do not rely on the order of the two cards: [the highlight changed sides](tests/E36.md) without another click. The trench the reserve just left is one possible destination.
-- **hold 1/5** through **hold 4/5** — keep the replacement inside and the original clear. Don't swap them back. The fifth successful check shows **Relief complete**, not a separate 5/5 message. A first check with only three seconds left is too late.
+- **hold 1/5** through **hold 4/5** — keep the replacement inside and the original clear. Don't swap them back. The fifth successful check shows **Relief complete**, not a separate 5/5 message. The original company only needs to clear HQ and stay fit. It can still be moving when the order completes. A first check with only three seconds left is too late.
 
 `Relief failed` means a check failed or the deadline expired. Leaving both companies inside for the whole countdown is not a handover. `Relief unavailable` means the assignment could not start or be tracked. There is no retry in the same battle. Neither message means you lost the battle.
 
@@ -28,4 +32,4 @@ The two places under the HQ flag are real constraints in this campaign battle. [
 
 Lead command on clean master under a heavy claim: `python3 -B -m tools.daily --relief`. `--install` additionally checks a new uninitialized scratch prefix only. Do not launch there. Check the tagged revision, archive digest and SHA256SUMS in private scratch space. Expect 13 members under V2: nine Lua files, two XML registrations, manager metadata and the tile. No replacement maps, economy, date, active observer, TEST tools or skirmish cards.
 
-Require an agreed contract, evidence preflight and explicit lead release before the P worker uses `../real-game-run --mod <sealed.zip> [minutes]`. Require General **The Great War V2 0.12** alone Loaded, with the Relief in place tile. Follow all runner and stop rules. Record any activation and restart. Stop for unfamiliar prompts, Steam authentication, mismatched content or script errors. Never adjust other mods. Exit normally without saving and confirm cleanup.
+Require an agreed contract, evidence preflight and explicit lead release before the P worker uses `../real-game-run --mod <sealed.zip> [minutes]`. Require General **The Great War V2 0.12** alone Loaded, with the Relief in place tile. Follow all runner and stop rules. For the [guarded opening](../workers/P50-contract.md), require retained activation: first client already alone Loaded. Do not change activation or restart. Stop for unfamiliar prompts, Steam authentication, mismatched content or script errors. Never adjust other mods. Exit normally without saving and confirm cleanup.

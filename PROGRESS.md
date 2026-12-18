@@ -2,9 +2,9 @@
 
 **Mechanics verified in-game: 1** ([ledger](features.json)). Latest: [P5 Supply order](docs/tests/preparation.md#p5--one-order-settled) at 2026-12-16T12:46:48Z. Growth due **2026-12-18T12:46:48Z**. Battle Variety test due **2026-12-19T23:30:09Z**. Claude flags stalls to the owner.
 
-**Verified milestones (separate, no growth credit):** [E10](docs/tests/E10.md) ×40 A→B with [E11](docs/tests/E11.md) ×11 A→A matched control; [E17](docs/tests/E17.md) German surrender → attacking Great Victory → Thionville 4→3; [E24](docs/tests/E24.md) loaded VALE bounds and saw two German companies in the May Advanced trench (narrow scan only); [E23](docs/tests/E23.md) Four Layers loaded and one company moved (no per-file effect inferred); [E25](docs/tests/E25.md) a paid trench returned empty on VALE after a hold and accepted a fresh garrison; [E27](docs/tests/E27.md) matched June after a push to the hold, ruling out this selector.
+**Verified milestones (separate, no growth credit):** [E10](docs/tests/E10.md) ×40 A→B with [E11](docs/tests/E11.md) ×11 A→A matched control; [E17](docs/tests/E17.md) German surrender → attacking Great Victory → Thionville 4→3; [E24](docs/tests/E24.md) loaded VALE bounds and saw two German companies in the May Advanced trench (narrow scan only); [E23](docs/tests/E23.md) Four Layers loaded and one company moved (no per-file effect inferred); [E25](docs/tests/E25.md) a paid trench returned empty on VALE after a hold and accepted a fresh garrison; [E27](docs/tests/E27.md) matched June after a push to the hold, ruling out this selector; [E40](docs/tests/E40.md) accepted the HQ handover, not expiry.
 
-**Next expected mechanic: [Relief in place](workers/W86.md) · [P50/E40 handover and P51/E41 expiry](workers/P50-contract.md), 18 Dec morning UTC, at risk.** The two field checks cannot advance the clock. No reset.
+**Next expected mechanic: [Relief in place](workers/W86.md) · [P51/E41 expiry vs P50](workers/P50-contract.md), 18 Dec morning UTC, at risk.** The two field checks cannot advance the clock. No reset.
 
 - [E10](docs/tests/E10.md): selected B after **losing**; a global test multiplier isn't movement earned in battle.
 - [E11](docs/tests/E11.md): held A after the matched loss; the control isolates selection, not possession or persistence.
@@ -17,6 +17,7 @@
 
 ## Latest results · 18 Dec UTC
 
+- 04:30 · [P50/E40](docs/tests/E40.md): group 1 marked and recalled the original alone. `hold 2/5` → `3/5` → complete 23:46. Ceasefire, Minor Loss. Normal exit, peak 83.250°C, removed and restored. Usable handover for P51, no promotion.
 - 03:43 · [E38](docs/tests/E38.md): no company placed in any run. P48c first sample 93.375°C, stop at 95°C before any client marker. Guard drained (75), removed V2 and restored 03:43:24. No P49. Isolate the claim from other jobs and external suspension. Guard A and B in both new runs to reduce stock clock stalls.
 - 03:39 · P48b reached deployment. Trenches still highlighted after the troop tab click; Not Responding on the next frame. No input on dialog, placement or Begin. Guard drained (75), peak 94.750°C, V2 removed and restoration confirmed 03:39:17. New P48c route checks responsive Support Structures and Troop Deployment tooltips before switching. No support placement.
 - 03:22 · P48 stopped at the same photosensitivity notice +111 to +241 s from the client marker. No input, manager, restart or field measurement. Guarded shutdown (75), peak 67.875°C, V2 removed and restored at 03:22:31. P48b: fresh preflights, leave startup untouched until +150 s and stop on an unchanged notice at +180 s.
@@ -67,7 +68,7 @@
 | Feature | Idea / priority | Built | In-game verified | In next candidate |
 |---|---|---|---|---|
 | Deep Front: sliding battlefield, trenches and ground | MUST | Two offset windows built; VALE returned after a hold, no shifted return | No | No |
-| Campaign battle variety: raids, holds, breakthroughs, sieges | MUST | [Offline hold](docs/tests/orders.md) on master; [Stage 8: parked](docs/egm/goldfish/orders/draft8_zoom_out.report.md); [HQ relief](docs/RELIEF.md) private candidate | No | No |
+| Campaign battle variety: raids, holds, breakthroughs, sieges | MUST | [Offline hold](docs/tests/orders.md) on master; [Stage 8: parked](docs/egm/goldfish/orders/draft8_zoom_out.report.md); [HQ relief](docs/RELIEF.md) private candidate | [Handover only](docs/tests/E40.md); expiry pending | No |
 | Home-front choices and delayed consequences | MUST | Partial: [1916 ballot → relief](docs/designs/crises.md), offline rule only; no delivery | No | No |
 | Multi-turn offensive preparation | MUST | Partial: [Verdun commitment](docs/designs/preparation.md) offline; duration cut after P7/P38, staging site cut after [P39](docs/tests/E29.md) | No | No |
 | Seasons and mud | SHOULD | No V2 change | No | No |
@@ -89,6 +90,8 @@
 **Daily integrated build · verified-only owner checkpoint 22 Dec evening unless cancelled · no freeze or fixed final deadline.** Keep all eight and maps in scope as backlog, not simultaneous designs. A skirmish does not verify a campaign feature. Play-tests run in play-test workers via `../real-game-run` (AGENTS, owner 16 Dec). At risk: precise physical damage replay, permanent point control and the cross-battle state bridge. No full railway simulator or per-unit XP system forecast.
 
 ## Known debt
+
+- 18 Dec nightly, `1cd89dd`: two selector survivors. On the next gameplay-driven change to [the forecast](tools/maps/variant.py), distinguish adjacent age buckets with **equal** effective dates from strictly increasing ones (`:261`). Do not invent a valid inheritance graph for `:114`: if every node were a parent, every node would have a parent and a finite nonempty graph would cycle. No new tooling work for a retired method.
 
 - #202 low: shared edge selection still imports the two legacy layout/readback adapters. [W83](workers/W83.md) prepared a conversion. Held with #224 under the asset freeze; no qualifying defect.
 
