@@ -1110,11 +1110,20 @@ def duty_archive(rev, out, validate):
     return _test_archive(rev, out, files, "duty", validate)
 
 
+def _silent_opponent(files):
+    """Isolate the skirmish from enemy orders without changing the map or strategic binding."""
+    extra = {
+        "Data/XML/AIDefaultPersonalities.xml": _personalities(silent=True),
+        LUA + "AI/V2_TESTSilent.lua": b"-- V2_TEST: intentionally no tactical commander.\n",
+    }
+    require(set(map(str.casefold, extra)).isdisjoint(map(str.casefold, files)))
+    files.update(extra)
+
+
 def silent_archive(rev, out, validate):
     """Test the tactical binding with a nonempty file containing NO executable Lua."""
     files = _wallet_files(rev)
-    files["Data/XML/AIDefaultPersonalities.xml"] = _personalities(silent=True)
-    files[LUA + "AI/V2_TESTSilent.lua"] = b"-- V2_TEST: intentionally no tactical commander.\n"
+    _silent_opponent(files)
     _test_identity(
         files,
         "silent",
@@ -1139,23 +1148,28 @@ def wallet_archive(rev, out, validate):
     return _test_archive(rev, out, files, "wallet", validate)
 
 
-def route_archive(rev, out, lua):
+def route_archive(rev, out, lua, *, march=False):
     """Seal a private skirmish route with one tracked infantry company."""
     kit = import_module("tools.maps.mapformat.route")
     src = WORK / "game/ModTools/src"
     files, args = kit.assemble(rev, WORK / "route", src)
+    name = "march" if march else "route"
+    if march:
+        _silent_opponent(files)
     _test_identity(
         files,
-        "route",
-        "Track one British company in a skirmish.",
-        "INFANTRY   /   CROSSING",
+        name,
+        "Empty opponent. Bezonvaux skirmish only. Never play a campaign."
+        if march
+        else "Track one British company in a skirmish.",
+        "INFANTRY   /   MARCH" if march else "INFANTRY   /   CROSSING",
         "THIONVILLE    /    SKIRMISH ONLY",
     )
 
     def validate(root):
         kit.replay(lua, root, src, args)
 
-    return _test_archive(rev, out, files, "route", validate)
+    return _test_archive(rev, out, files, name, validate)
 
 
 def layers_archive(rev, out):
@@ -1179,6 +1193,7 @@ def ground_archive(rev, out, lua, *, dig=False):
 def _test_archive(rev, out, files, name, validate):
     guide = {
         "route": ROUTE_GUIDE,
+        "march": ROUTE_GUIDE,
         "entry": ENTRY_GUIDE,
         "wallet": WALLET_GUIDE,
         "silent": SILENT_GUIDE,

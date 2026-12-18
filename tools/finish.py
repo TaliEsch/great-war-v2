@@ -25,10 +25,12 @@ def build(*, winner, scale):
     }
     reader = readers.get(winner)
     lua = Path(os.environ.get("TWWF_CHECK_ENV", pkg.WORK / "checks")) / "usr/bin/lua5.1"
-    if winner == "route":
+    if winner in ("route", "march"):
         pkg.require(scale is None)
         rev = pkg.revision(pkg.ROUTE_GUIDE)
-        return pkg.route_archive(rev, Path(tempfile.mkdtemp(prefix="TEST-", dir=pkg.WORK)), lua)
+        return pkg.route_archive(
+            rev, Path(tempfile.mkdtemp(prefix="TEST-", dir=pkg.WORK)), lua, march=winner == "march"
+        )
     if winner in ("ground", "dig"):
         pkg.require(scale is None)
         rev = pkg.revision(pkg.GROUND_GUIDE)
@@ -74,6 +76,7 @@ if __name__ == "__main__":
             "layers",
             "entry",
             "route",
+            "march",
             "silent",
             "duty",
         ),
