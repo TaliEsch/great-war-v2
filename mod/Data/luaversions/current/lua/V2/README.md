@@ -1,6 +1,7 @@
-# V2 · campaign observer and tactical relief
+# V2 · campaign observer, relief and forward defence
 
 ## Interface
+- Offline only: `Reserve.install(rt,manager,Picket.reader(host,report),active)` on one fresh tactical commander before purchases. Single enabled `block` rule. No live entry in this module.
 - [Handover](../MapScripts/V2_Handover.lua) calls `Hooks.battle(runtime,adapter)` for `phase`, `setup`, `tick`, `choice` and `close` callbacks.
 - `MapScripts/V2_Campaign.lua` loads stock once and loads V2 libraries before startup.
 - `Hooks.start(runtime,round,saved,loading,register,unregister,handler)` returns a Store root. `Hooks.receive(runtime,root,round,data,params)` normalizes a report for Core or logs a stock trace.
@@ -10,31 +11,30 @@
 - `tools/check` exercises `tools/lua/front_memory.lua`; `tools.observer` adds private stock sources.
 
 ## Invariants
+- Match a single paid German regular to its still untouched deployment handle and both roster records. No focus, assignment or combat. Only fresh May 1916 campaign defence on the selected leaf; enforce German ownership of both points and guarded HQ. Samples use spotted refs and sight, not a global enemy list.
 - Only the strategic VM uses `V2_State`. Never infer shared globals or use a profile as storage.
 - Tactical: private config copy, single module, new round-0 Store. INIT → deployment (setup) → EVENTS → live. `phase` rejects unexpected transitions before stock; invoke its optional continuation after stock. Ignore nested samples; close on error or end.
 - `Util.copy` admits bounded plain trees; no aliases, native references, closures or cycles.
 - Store checks schema, round, slots (disabled absent or true), active records and module validators on load. On reload, re-read V2 libraries including config and allowlists, not the saved runtime.
 - Disabled config clears restored state and blocks callbacks. Nested signals are ignored.
 - `stock added/success/expired/failed` are diagnostic only, never receipts or reducer inputs.
-  No generic completion hook, choice index, guessed side, event start or reward. All nine
-  subscriptions are required on a new game; registration failure disables the observer.
+  All nine subscriptions are required on a new game; registration failure disables the observer.
 - Only new games register signals. Schema 3 rejects older roots.
 - Invalid, unreadable or out-of-round ownership signals disable ownership subscribers for
-  this campaign. Core also rejects off-round ownership on direct dispatch. Cleanup survives.
+  this campaign. Core rejects off-round ownership on dispatch. Cleanup survives.
 - Dispatch is ordered; a reducer exception disables its slot. An invalid load disables V2.
 - Core routes by intent kind. Only `region` is supported, on contiguous round advances.
 - Cleanup precedes new requests. A write-enabled store requires a function adapter.
 - At most two destinations; no immediate renewal. Never use an effect ID supplied by a save.
 
 ## Side effects
+- Install once per fresh VM. Only the two manager methods are wrapped. In active mode offer one new list with one safe firing trench, once. Shadow mode never changes a target. Forward both stock calls and results once; faults in the reader fall back, stock errors propagate. Report assignment and reservation separately; neither proves occupation.
 - Battle forwards validated slot data to the adapter for display. Stop the owned timer on close; no subscriptions, receipt, persistence or effects.
-- The strategic variant extends the freshly loaded stock entry's local campaign-ID table with one
-  V2 key for event eligibility. Calls its original Main once; no stock file or API changes.
+- The strategic variant extends the freshly loaded stock entry's local campaign-ID table with one V2 key for event eligibility. Calls its original Main once; no stock file or API changes.
 - `ignored` logs use a known signal kind or `unknown`, never raw malformed input.
 - Changes only VM state and subscriptions, with bounded log fields; no filesystem access.
 - Candidate traces include the ordered source and advance round, not a claim of a live effect.
 - Receipt mode requests one dialog for the first valid candidate with `data.receipt==true`,
-  in stable region order. Reserve `receipt_attempted` before calling `show_receipt(fromID,toID)`;
-  do not retry on error or accept a receipt-mode save in silent mode (or vice versa).
+  in stable region order. Reserve `receipt_attempted` before calling `show_receipt(fromID,toID)`; do not retry on error or accept a receipt-mode save in silent mode (or vice versa).
 - No gameplay write adapter in the observer. Only the offline fixture supplies simulated add/remove. False add rolls back. Uncertain add or failed removal retains a cleanup obligation.
 - The engine's actual save, signal and cleanup behaviour is unverified. See `docs/OBSERVER.md`.

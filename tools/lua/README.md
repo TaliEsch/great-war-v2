@@ -1,7 +1,7 @@
 # Private campaign and tactical TEST · Thionville and Belleau
 
 ## Interface
-- [Forward block](../../ARCHITECTURE.md#forward-block): `lua5.1 tools/lua/block.lua [STOCK_SRC/lua/]` replays a paid singleton allocation through Core. Geometry, sightings and vacancy are fixtures, not evidence of movement.
+- [Forward block](../../ARCHITECTURE.md#forward-block): `lua5.1 tools/lua/block.lua [STOCK_SRC/lua/]` replays shadow and active allocations through Core. With private sources also exercise stock DefenseUpdate, allocation, behaviour and reservation. Engine, timing, geometry, payment and sight are fixtures, not evidence of movement.
 - [Route](../../docs/tests/route.md) wraps stock skirmish setup, phase and the existing tick. Only HUD row 1 changes. `test_route.lua [LUA_ROOT/ STOCK_SRC/lua/ ID X Y R]` checks one live ID, serial positions and loss without replacement.
 - [M1](../../docs/tests/ai-entry.md): `test_entry.lua [LUA_ROOT/ STOCK_SRC/lua/]` exercises two wrappers and a shared receipt. Stock first, once per init. At most one objective request per role on fresh play; no load or policy. Offline doubles cannot prove UI delivery.
 - HQ relief, under heavy: `lua5.1 tools/lua/handover.lua [LUA_ROOT/ [work/game/ModTools/src/lua/]]`. Use the extracted directory containing `MapScripts/` and `V2/`.
