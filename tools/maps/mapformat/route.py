@@ -1,4 +1,4 @@
-"""A single offline four-claim field, two paid templates per side and a private route reader."""
+"""A single offline four-claim field, paid trench templates and a private route reader."""
 
 import json
 import re
@@ -38,8 +38,9 @@ def recipe(stem, data):
     for run in starts.values():
         require(isinstance(run, list) and len(run) == RUN_SIZE, "run triple")
         x, y, bend = run
+        integer(bend, -1, 1)
         require(
-            integer(bend, -1, 1) and deploy.lattice(integer(x, -20000, 20000), integer(y, -20000, 20000)),
+            deploy.lattice(integer(x, -20000, 20000), integer(y, -20000, 20000)),
             "trench lattice",
         )
     require(isinstance(doc["flag"], list) and len(doc["flag"]) == POINT_SIZE, "flag position")
@@ -141,6 +142,15 @@ def _clear(shared, plane, point, sector):
     )
 
 
+def pieces(size, side, run):
+    """A zero bend offers just the firing trench, with no adjacent segment."""
+    x, y, bend = run
+    pair = deploy.pair(size, side, (x, y, bend or 1))
+    yield next(pair)
+    if bend:
+        yield from pair
+
+
 def layouts(spec, stem, layers, size):
     """Sample each offered basic and bend on owned ground clear of CPD path and reserve marks."""
     flags, shared, plane, obstacles = _anchor(layers, stem)
@@ -151,7 +161,7 @@ def layouts(spec, stem, layers, size):
         records = []
         for i, wing in enumerate(wings, 1):
             current = []
-            for kind, angle, centre, points in deploy.pair(size, direction[0], spec["starts"][wing]):
+            for kind, angle, centre, points in pieces(size, direction[0], spec["starts"][wing]):
                 require(all(dist(centre, c) > deploy.CENTRE_GAP for c in centres), "overlapping centres")
                 centres.append(centre)
                 for point in points:
