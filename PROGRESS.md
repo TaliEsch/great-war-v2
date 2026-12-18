@@ -4,7 +4,7 @@
 
 **Verified milestones (separate, no growth credit):** [E10](docs/tests/E10.md) ×40 A→B with [E11](docs/tests/E11.md) ×11 A→A matched control; [E17](docs/tests/E17.md) German surrender → attacking Great Victory → Thionville 4→3; [E24](docs/tests/E24.md) loaded VALE bounds and saw two German companies in the May Advanced trench (narrow scan only); [E23](docs/tests/E23.md) Four Layers loaded and one company moved (no per-file effect inferred); [E25](docs/tests/E25.md) a paid trench returned empty on VALE after a hold and accepted a fresh garrison; [E27](docs/tests/E27.md) matched June after a push to the hold, ruling out this selector; [E40](docs/tests/E40.md) and [E41](docs/tests/E41.md) accepted the HQ handover; [E46](docs/tests/E46.md) also accepted expiry timing, not the full run. [E57](docs/tests/E57.md) verified one infantry crossing on Slice 2, not the whole launch.
 
-**Next expected mechanic: Bread for Amiens** · target first Allied choice 19 Dec; require both branches. [P69/P70](workers/P69-contract.md) on 18 Dec are ordinary campaign controls, not growth. No HQ policy before safety and controls. Growth at risk.
+**Next expected mechanic: Better AI** · target HQ defence comparison 19 Dec if controls clear. [P69/P70](workers/P69-contract.md) on 18 Dec are ordinary campaign controls, not growth. No HQ policy before safety and controls. Growth at risk.
 
 - [E10](docs/tests/E10.md): selected B after **losing**; a global test multiplier isn't movement earned in battle.
 - [E11](docs/tests/E11.md): held A after the matched loss; the control isolates selection, not possession or persistence.
@@ -12,7 +12,7 @@
 
 ## Active slots
 
-1. **Home Front:** one new opening dilemma: 400 Gold or 200 national Supply for the bakeries at Amiens. No package or implementation yet.
+1. **[Deep Front restored first](docs/tests/deep-front.md#one-battlefield-per-capture-level), 18 Dec:** one separate battle map per capture level, persistent works and damage. Selector fallback qualifies at project end only. Home Front waits.
 2. **Better AI:** [E58](docs/tests/E58.md) accepted tactical entry and behaviour, not the clean run. Close M1 packages. Need safe matched controls. No policy. Original clocks. Fortifications queued after M1 and HQ defence.
 
 ## Latest results · 18 Dec UTC
