@@ -6,9 +6,9 @@
 
 Fresh Allied campaign, 1916, Soldier. In May, attack Thionville from Verdun and choose to play the battle. The assignment is optional: you can keep a reserve for the attack instead. The normal objectives and battle clock still count. This order is for the opening attack only. A later return, a different front or a reloaded battle is outside this test.
 
-1. Find the Allied command trench under the HQ star. Deploy **one** regular French infantry company in it and keep another just outside. Remember which is which. Start the battle with only the first company inside.
-2. On the relief countdown, send the second into the same trench. Wait until both are in and the assignment tells you to send the first out. Do not empty the post.
-3. Move the original company clear. Keep the replacement alone inside and both companies fit for duty for five one-second observations. Breaking, surrendering or withdrawing troops cannot complete the handover. Finish by the 90th game second. The assignment reports its own result, not the outcome of the battle. Missing or unreadable reports are not success.
+1. Find the Allied command trench under the HQ star. Deploy **one** regular French infantry company in it and keep another just outside. Start the battle with only the first company inside. The order refers to that company as **1st** even if you bought another unit earlier. It may not be the first card in the roster.
+2. On the relief countdown, send the second into the same trench. Wait until both are in and the assignment tells you to send the first out. Do not empty the post. The deadline does **not** restart on arrival.
+3. Move the original company clear. Keep the replacement alone inside and both companies fit for duty for five one-second observations. If a check finds the original back inside during the hold, the order fails. Breaking, surrendering or withdrawing troops cannot complete it either. Finish by the 90th game second. The assignment reports its own result, not the outcome of the battle. Missing or unreadable reports are not success.
 
 ## Reading the order
 
@@ -16,7 +16,7 @@ Read the seconds on the **Relief** line. Even a fight over a **different control
 
 - **bring 2nd to HQ** — leave the original company in place. An order marker is not an arrival.
 - **send 1st out** — both companies have been counted together. Select the original company, not the new arrival. Do not rely on the order of the two cards: [the highlight changed sides](tests/E36.md) without another click. The trench the reserve just left is one possible destination.
-- **hold 1/5** through **hold 4/5** — keep the replacement inside and the original clear. Don't swap them back. The fifth successful check shows **Relief complete**, not a separate 5/5 message.
+- **hold 1/5** through **hold 4/5** — keep the replacement inside and the original clear. Don't swap them back. The fifth successful check shows **Relief complete**, not a separate 5/5 message. A first check with only three seconds left is too late.
 
 `Relief failed` means a check failed or the deadline expired. Leaving both companies inside for the whole countdown is not a handover. `Relief unavailable` means the assignment could not start or be tracked. There is no retry in the same battle. Neither message means you lost the battle.
 
