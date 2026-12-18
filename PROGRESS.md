@@ -4,7 +4,7 @@
 
 **Verified milestones (separate, no growth credit):** [E10](docs/tests/E10.md) ×40 A→B with [E11](docs/tests/E11.md) ×11 A→A matched control; [E17](docs/tests/E17.md) German surrender → attacking Great Victory → Thionville 4→3; [E24](docs/tests/E24.md) loaded VALE bounds and saw two German companies in the May Advanced trench (narrow scan only); [E23](docs/tests/E23.md) Four Layers loaded and one company moved (no per-file effect inferred); [E25](docs/tests/E25.md) a paid trench returned empty on VALE after a hold and accepted a fresh garrison; [E27](docs/tests/E27.md) matched June after a push to the hold, ruling out this selector; [E40](docs/tests/E40.md) and [E41](docs/tests/E41.md) accepted the HQ handover; [E46](docs/tests/E46.md) also accepted expiry timing, not the full run. [E57](docs/tests/E57.md) verified one infantry crossing on Slice 2, not the whole launch.
 
-**Next expected mechanic: Better AI** · target HQ defence comparison 19 Dec if controls clear. [P69/P70](workers/P69-contract.md) on 18 Dec are ordinary campaign controls, not growth. No HQ policy before safety and controls. Growth at risk.
+**Next expected mechanic: Better AI** · target HQ defence comparison 19 Dec if controls clear. [P73](workers/P73-contract.md) on 18 Dec targets the remaining ordinary attacker control, not growth. No HQ policy before safety and controls. Growth at risk.
 
 - [E10](docs/tests/E10.md): selected B after **losing**; a global test multiplier isn't movement earned in battle.
 - [E11](docs/tests/E11.md): held A after the matched loss; the control isolates selection, not possession or persistence.
@@ -17,6 +17,7 @@
 
 ## Latest results · 18 Dec UTC
 
+- 19:22 · [P70/E60](docs/tests/E60.md): German first attack matched Rethel → Châtillon. French deployment Supply 624+190, not 640+190. No purchase or Begin. Server logger lost 19,583 events during the AI turn. Normal exit, 79°C, restored.
 - 18:41 · [P71/E61](docs/tests/E61.md): STOP without a confirmed order. P71b returned on a different terrain file. The paid Basic 03 reappeared at the same position and accepted fresh infantry. Not a slide. **Full run failed:** 47 server assertions; prompt cancellation not established. Normal exit, 78.5°C, both restored.
 - 17:44 · [P69/E59](docs/tests/E59.md): ordinary German defender reached French HQ. Both garrison companies survived at 129 each; HQ blue after three minutes. Normal closure, 77.625°C, restored. One control, not a policy change.
 - 16:49 · **Cut the fixed extension as a campaign method** (start 08:50, [P63](docs/tests/E53.md) and [P67](docs/tests/E57.md) played). British #89 crossed to Y +5172 at full strength. Gaps in the woods and missing first-client log prevent full certification. Normal exit, 74.375°C, restored. Build-time selection cannot respond to a push. Stop after two packages. Preserve the slide goal; no gameplay DLL or Held Ground substitute.
