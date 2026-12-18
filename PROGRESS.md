@@ -1,4 +1,4 @@
-# V2 feature ledger · 17 December 2026 · day 3
+# V2 feature ledger · 18 December 2026 · day 4
 
 **Mechanics verified in-game: 1** ([ledger](features.json)). Latest: [P5 Supply order](docs/tests/preparation.md#p5--one-order-settled) at 2026-12-16T12:46:48Z. Growth due **2026-12-18T12:46:48Z**. Battle Variety test due **2026-12-19T23:30:09Z**. Claude flags stalls to the owner.
 
@@ -40,7 +40,7 @@
 
 ## Daily and scope
 
-**Next · clean 0.6 pair.** [Day 4 candidate](docs/DAILY.md) selects only Belleau and Bellicourt from the pinned solo builds. Same manager version as Day 2, new archive. Compare the actual members before the Central-side runs. No launch or play claim yet.
+**0.6 `v2-day4`** · `8c306755d04e`, [two private skirmishes](docs/DAILY.md). Staged from clean master with `python3 -B -m tools.daily --install`. Of 31 mod files, only the two entry scripts differ from Day 2; both match exactly after StyLua. No campaign changes. [Archive pin](HANDOFF.md#operational-pins).
 
 **0.11 `v2-day3.2`** · `0f25430a01ff`, staged from master with `python3 -B -m tools.daily --install`. [Sealed site build](HANDOFF.md#operational-pins) loaded alone after one restart. Only site XML, registration, labels and art changed from 0.10. Retired.
 

@@ -1,4 +1,4 @@
-# V2 plan · 17 December 2026
+# V2 plan · 18 December 2026
 
 **Make a campaign feel like a fight for ground, not the same reset battle for each star.** A returning player should recognize the ground they took, face different decisions and play against an opponent subject to the same rules.
 
