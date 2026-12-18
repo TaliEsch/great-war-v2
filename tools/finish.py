@@ -18,6 +18,7 @@ def build(*, winner, scale):
         rev = pkg.revision(pkg.LAYERS_GUIDE)
         return pkg.layers_archive(rev, Path(tempfile.mkdtemp(prefix="TEST-", dir=pkg.WORK)))
     readers = {
+        "approach": (pkg.APPROACH_GUIDE, pkg.approach_archive, "block"),
         "wallet": (pkg.WALLET_GUIDE, pkg.wallet_archive, "test_wallet"),
         "duty": (pkg.DUTY_GUIDE, pkg.duty_archive, "test_wallet"),
         "silent": (pkg.SILENT_GUIDE, pkg.silent_archive, "test_wallet"),
@@ -46,8 +47,11 @@ def build(*, winner, scale):
         params = [] if reader else [winner, str(scale)]
         if winner == "duty":
             params.append(winner)
+        paths = [str(root / pkg.LUA) + "/", str(src / "lua") + "/"]
+        if winner == "approach":
+            paths.reverse()
         subprocess.run(
-            [lua, f"tools/lua/{script}.lua", str(root / pkg.LUA) + "/", str(src / "lua") + "/", *params],
+            [lua, f"tools/lua/{script}.lua", *paths, *params],
             cwd=pkg.ROOT,
             check=True,
         )
@@ -65,6 +69,7 @@ if __name__ == "__main__":
         "--TEST",
         required=True,
         choices=(
+            "approach",
             "attacker",
             "defender",
             "clock",
