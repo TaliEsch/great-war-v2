@@ -1,22 +1,20 @@
-# V2 rules · front_memory, crises, preparation, offline orders and relief
+# V2 rules · campaign and tactical reducers
 
 ## Interface
+- [Block](block.lua): `block_allocate` at round 0, one paid German reserve, two owned `lanes`, guarded HQ, current `contacts` with optional earlier sightings by ID, lane `covered` flags and safe `vacancies`.
 - [Relief](relief.lua): `relief_start` then `relief_tick` at round 0 with exact HQ `roster`, `breach` and optional verified survivor ID `outside`.
 - Return `{id,version,events,valid,step}` and `<id>Data.lua`; `valid(state,cfg,round,util)` checks each load and step.
 - `step(state,event,cfg)` receives private copies; returns next state and ordered intents.
 - Example: `destroyed` with `source,dest,object_type,count`, then `round`; `ownership` uses `region`.
 - `front_memoryData` provides exact pilot edges, thresholds, region order, effect name and `region_cause` accepted by Core.
-- `crisesData` sets the single Allied calendar window, two object types and stock limits. Proposed `crises` inputs: `round` with human `side`, payload `{year,month,supply,resources,national_will}`;
-  `event_result` and `completion` with `round,side,id,object_type,result` (completion adds `payload.start`).
+- `crisesData` sets the single Allied calendar window, two object types and stock limits. Proposed `crises` inputs: `round` with human `side`, payload `{year,month,supply,resources,national_will}`; `event_result` and `completion` with `round,side,id,object_type,result` (completion adds `payload.start`).
 - Output: zero or one `event` intent with exclusive expiry. No live adapter or registration.
-- `preparationData` fixes Verdun ↔ Thionville terms. Synthetic `prep_offer`, `prep_payment`,
-  `round`, `prep_attack`, `prep_settlement` need `round,id,side,source,dest` and fresh role/owners;
-  `prep_cancel` or endpoint `ownership` interrupts. [Payloads](../../../../../../../docs/designs/preparation.md).
+- `preparationData` fixes Verdun ↔ Thionville terms. Synthetic `prep_offer`, `prep_payment`, `round`, `prep_attack`, `prep_settlement` need `round,id,side,source,dest` and fresh role/owners; `prep_cancel` or endpoint `ownership` interrupts. [Payloads](../../../../../../../docs/designs/preparation.md).
 - `prep_choice` and `prep_discount` intents are fixture-only. No delivery in Core.
-- Disabled `ordersData`: synthetic `orders_start`, `orders_watch`, `orders_end` at one fixed round.
-  See [facts](../../../../../../../docs/designs/orders.md). Only the fixture records `orders_row` intents.
+- Disabled `ordersData`: synthetic `orders_start`, `orders_watch`, `orders_end` at one fixed round. See [facts](../../../../../../../docs/designs/orders.md). Only the fixture records `orders_row` intents.
 
 ## Invariants
+- Block: fresh battle. Two closing contacts on one approach, no nearer breach. Rank the point-to-HQ corridor by projected seconds in hand, lower trench ID breaks ties. Lock one selection.
 - Relief: start with one company, lock its partner on overlap, then require the partner alone and first alive outside on five successive samples by second 90. No retry or claim between samples.
 - `built`, `destroyed` and `captured` are distinct. Only destruction qualifies; `front_memoryData.receipt` permits diagnostic UI.
 - Maximum count per direction, kind and type within a round, not the sum of callbacks.
@@ -34,6 +32,7 @@
   Fresh root per battle. Forced live timeout voids; discontinuity is silent. Send `orders_gap` on load or uncertainty.
 
 ## Side effects
+- Block emits no operation. Its one decision is a target for the original allocation, not an order or an arrival. `tools/lua/block.lua` tests the rule; no live binding here.
 - Relief emits no intents. `text(state,cfg)` formats progress or a terminal row for [Handover](../../MapScripts/V2_Handover.lua).
 - Private state only. No engine calls, sibling imports, RNG, timers or logging. Core alone arbitrates; observer never writes.
 - `tools/lua/front_memory.lua` covers two fronts, duplicate reports, reload and rejection. `tools/check` replays synthetic `tools/lua/{crises,preparation}.lua`; see `docs/designs/crises.md`, `docs/tests/preparation.md`.
