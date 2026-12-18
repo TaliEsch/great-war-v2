@@ -2,10 +2,10 @@
 
 ## Current state
 
-- Follow [AGENTS](AGENTS.md) in order. [PLAN](PLAN.md) and [ARCHITECTURE](ARCHITECTURE.md) current through [E47](docs/tests/E47.md), #278. P57 exited normally, peak 81.250°C. V2 removed and restoration confirmed 07:23:45 UTC. No game running.
+- Follow [AGENTS](AGENTS.md) in order. [PLAN](PLAN.md) and [ARCHITECTURE](ARCHITECTURE.md) reflect the [18 Dec release](OWNER-DECISIONS.md#18-dec--ai-and-ground-studies-released). The brief hold is over. W39 research completed. No new policy or manager fixes yet.
 - [Ledger](PROGRESS.md): **two** verified mechanics (P5 Supply order, Relief objective), 0/8 full systems, no matched balance calibration. Growth due **20 Dec 07:17:44 UTC**, at risk. No credit for retests or milestones.
-- Slot 1: [Relief in place](docs/RELIEF.md) started 17 Dec 23:30:09 UTC. E47 accepted P50 and P57: handover at 23:46 against 23:32/2 → 23:30 failed without orders. Both exited normally. Combine with the fields for the second and final package.
-- Slot 2 reserved: [owner paused AI](OWNER-DECISIONS.md#17-dec--ai-pause). No runs, research, designs, replacement mechanic or reading the AI study. Resume only by owner decision, **not** automatically at 16:00.
+- Slot 1: Deep Front · [W88](workers/W88.md) one Thionville Slice 2 rebake and real crossing. Keep Slice 1 stock. Held Ground parked: no same-map substitute for a slide. Private inputs `../gemini-{map,holdover}-study/work/` are read-only and offline only.
+- Slot 2: Better AI · [W87](workers/W87.md) passive review then lead builds M1 entry only. `../gemini-ai-study/work/AI-DESIGN.md` §5 read-only, offline hypotheses. Require a positive strategic and tactical receipt. **Report failure to Claude before redesign.** No AI policy before live proof, safety and controls.
 - Daily tagged, staged and played. **22 Dec evening unless cancelled:** only the verified [Day 4 skirmish subset](docs/SKIRMISH.md) qualifies today. No campaign or diagnostic kit, no scenery, no release. Work through at least mid-January, not a final deadline.
 
 ## Decisions since last rotation
@@ -19,25 +19,26 @@
 
 ## Workers and worktrees
 
-- **No busy workers.** P57 and E47 retired after #277 and #278. P58–P61 and E48–E51 are [briefs](workers/P58-contract.md), not launch clearance.
+- P57/E47 retired after #277–278. [P58/E48](docs/tests/E48.md) retired after #280–281. [P59/E49](docs/tests/E49.md) retired after #282–283. P60–61/E50–51 are [combined checks](workers/P58-contract.md), one pair at a time, not AI runs. W87 and W88 require explicit dispatch. Check live worktrees and guard status before starting anything.
 - **Stopped, not waiting for review:** W72 `w/W72` smoothing (#224 held), W83 `w/W83` map consolidation. Preserve both and private oracles. No restart absent a gameplay need. Ten busy workers maximum, ≥6 GB free, one game.
 - Preserve private data in detached checkouts, notably `lead-format-room` and `lead-slice-export`. Never write through shared `work` links.
 
 ## Next actions in order
 
-1. From clean merged master, under heavy, `python3 -B -m tools.daily --integrated --install` once. Tag `v2-day4.2` locally. Check 43 member hashes, guide, both registrations, manager and the 38 unchanged files against the two pinned originals. Record digest and path. Only then repin the guarded runner under all three idle locks with rollback. No third Relief package.
+1. 0.13 sealed from master and pinned. [P58/E48](docs/tests/E48.md) passed after one restart. [P59/E49](docs/tests/E49.md) passed with first-client Loaded. No further activation on this kit. No third Relief package. Finish this integration check without changing the pin or adding TEST hooks. Start W87/W88 outside live play; keep all heavy work and PRs out of the game window.
 2. [P58/E48 Bellicourt → P59/E49 Belleau → P60/E50 handover → P61/E51 expiry](workers/P58-contract.md), one pair at a time. Stop on missing criteria. Keep the 0.6 trial subset unless all four pass on the exact combined ZIP. No promotion. For expiry preserve the complete P60 originals for E51 too.
 3. Dispatch P then E with `~/setup/twwf-start-worker.sh ID`. HOLD. Require separate agreement on exact contract blobs and seal. P creates private text and PNG markers; explicitly clear E for those only. Require independent actual viewer observations from both. Read `../RUNNER-SAFETY.md`, check pins, locks, pause, build, isolation, startup timing and distinct captures. Release P alone for one foreground heavy claim of `../real-game-run --mod <absolute ZIP> 30`. No other heavy jobs, PRs, editor or host changes through guard closure, removal and restoration.
 4. After cleanup and report tip separately clear E for grading originals. Inspect diffs and compare `tools/check` and full duplicates on master and each proposed tree under heavy. Same-repo `../pr-open` with plain `--why`, exact-tip `gemini-review` and `check`, then `../pr-merge` only. Retire with `~/setup/twwf-remove-worker.sh ID`. Batch notes and update both overviews.
 
 ## Operational pins
 
-- **Current guard pin:** `v2-day4.1` General 0.12, `d5b5b3fb42e2`, private `work/relief-9igd54yx/V2-relief-d5b5b3fb42e2.zip`, SHA-256 `e77899ef9af25533622577ad29b78d52d5c59c0e17b9a2633648c433a5aa08a7`. Supersede for P58 after all checks. Build 17044257. A pinned digest never authorizes launch.
+- **Current guard pin:** `v2-day4.2` General 0.13, `5df3420caf6b`, private `work/integrated-j6zj0hw3/V2-integrated-5df3420caf6b.zip`, SHA-256 `e2c85c4414615d3baaeeb52843d20bf394c3f98181a853faec039f5c2f04eb50`. Build 17044257. All 43 hashes checked. A pinned digest never authorizes launch.
+- **Relief only, not pinned:** `v2-day4.1` General 0.12, `d5b5b3fb42e2`, private `work/relief-9igd54yx/V2-relief-d5b5b3fb42e2.zip`, SHA-256 `e77899ef9af25533622577ad29b78d52d5c59c0e17b9a2633648c433a5aa08a7`. [E47](docs/tests/E47.md): handover at 23:46 against 23:32/2 → 23:30 failure without orders.
 - **Skirmishes, not pinned:** `v2-day4` 0.6, `8c306755d04e`, `work/daily-0cju9xhq/V2-daily-8c306755d04e.zip`, SHA-256 `d9114343530231469746a3ecac1dc68692e8dd94f2b020eed6bebcd96a6f5e43`. Not the older 0.6. Retired 0.10 and 0.11 archive pins: `git show 1d49180:HANDOFF.md`.
 - [Field contract](workers/P40-contract.md) `2aa48bf5b9c07396f7fc96ab3d6ce5e35f69c824`. Use the merged P58 contract as the top-level blob for all four runs. Campaign inheritance:
 - [P57](workers/P57-contract.md) `adaa1d018918cf418319139a2cff604b7ac47ea0` + [P56](workers/P56-contract.md) `5162325d73c42992cafb1da7d2f29fd89d69353d` + [P50](workers/P50-contract.md) `f68b8fa185f22c8d7cfc78a2d7a27d69e3576a40` + [P48](workers/P48-contract.md) `b4046b583d30080954591e994c06b49a10386183` + [P44](workers/P44-contract.md) `72dc359ff04fda5c7a5cf852ac2cffdce1e1de9d` + [P42](workers/P42-contract.md) `8aef79a2f2272306fadb9fd9ea8fe726cd20b0ee`.
 - External `real-game-run`, `game-ready`, `game-session`, `thermal.py` at `7f20c05`; six desktop helpers at `fcf6b60`; compare `game-replay` to master. External fixture and mod guards still active. Pin changes only under all three idle locks with rollback. Read `../RUNNER-SAFETY.md`. No manual install, save, profile, Workshop, credential or Steam changes.
-- Private lead aids under `/tmp/opencode/` if retained: inspect before use. Adapt `trial-seal`, `trial-pin` and `exit57-{launch-prep,attest,gate}` to the new pins and IDs. `single-claim` (SHA-256 `6abf70c0b408871a86e04cdb9d555c9809e8c321762dbfc2ce17ebfc97b376a4`) checks [isolation](workers/P50.md#launch) inside the claim before exec. `dec18-check <branch>` from clean detached `../lead-review` under heavy. Use private physical scratch for TMPDIR. No script authorizes launch.
+- Private lead aids under `/tmp/opencode/` if retained: inspect before use. Current `combined-{launch-prep,attest,gate}` check `P58-contract.md` blob `120d1a45849082b87670a939adaa34c470b2c77a` and the seal. Adapt `trial-pin` only for a new release. `single-claim` (SHA-256 `6abf70c0b408871a86e04cdb9d555c9809e8c321762dbfc2ce17ebfc97b376a4`) checks [isolation](workers/P50.md#launch) inside the claim before exec. `dec18-check <branch>` from clean detached `../lead-review` under heavy. Use private physical scratch for TMPDIR. No script authorizes launch.
 
 ## Risks and gotchas
 

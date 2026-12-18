@@ -4,7 +4,7 @@
 
 **Verified milestones (separate, no growth credit):** [E10](docs/tests/E10.md) ×40 A→B with [E11](docs/tests/E11.md) ×11 A→A matched control; [E17](docs/tests/E17.md) German surrender → attacking Great Victory → Thionville 4→3; [E24](docs/tests/E24.md) loaded VALE bounds and saw two German companies in the May Advanced trench (narrow scan only); [E23](docs/tests/E23.md) Four Layers loaded and one company moved (no per-file effect inferred); [E25](docs/tests/E25.md) a paid trench returned empty on VALE after a hold and accepted a fresh garrison; [E27](docs/tests/E27.md) matched June after a push to the hold, ruling out this selector; [E40](docs/tests/E40.md) and [E41](docs/tests/E41.md) accepted the HQ handover; [E46](docs/tests/E46.md) also accepted expiry timing, not the full run.
 
-**Next expected mechanic: unassigned pending owner direction on Better AI.** No qualifying run scheduled; growth at risk on 20 Dec. [P58–P61](workers/P58-contract.md) on 18 Dec test combined play only. No reset.
+**Next expected mechanic: threat-based HQ defence**, conditional on the [passive AI entry gate](PLAN.md#2-better-ai--prove-the-opponent-script-runs). Target P62/E52 for entry on 18 Dec, not growth. Earliest decision comparison 19 Dec if entry, safety and controls pass; no qualifying run authorized yet. Growth at risk. [P58–P61](workers/P58-contract.md) check integration only.
 
 - [E10](docs/tests/E10.md): selected B after **losing**; a global test multiplier isn't movement earned in battle.
 - [E11](docs/tests/E11.md): held A after the matched loss; the control isolates selection, not possession or persistence.
@@ -12,11 +12,13 @@
 
 ## Active slots
 
-1. **Campaign relief** [verified on 0.12](docs/tests/E47.md) within the original window (17 Dec 23:30:09 UTC start). Check integration with both fields on 0.13, the last package. Ordinary depots only.
-2. **Better AI · paused (owner, until Gemini study)**. [Wait for owner direction](OWNER-DECISIONS.md#17-dec--ai-pause). No replacement slot, AI runs, research, designs or access to the independent study.
+1. **Deep Front:** [Thionville extension](workers/W88.md), one editor rebake then infantry crossing. Date selector still cut. Held Ground parked.
+2. **Better AI:** [owner release](OWNER-DECISIONS.md#18-dec--ai-and-ground-studies-released). [Review](workers/W87.md) then test both passive entry points before any policy. Report failure before redesign.
 
 ## Latest results · 18 Dec UTC
 
+- 08:36 · [P59/E49](docs/tests/E49.md): 0.13 alone Loaded without restart. Central infantry left the Belleau trench near Y. No Relief order. Normal exit, peak 79.375°C, restored. Both skirmish checks passed.
+- 08:09 · [P58/E48](docs/tests/E48.md): 0.13 activated alone, one restart. Central infantry deployed and moved on Bellicourt despite a stalled clock. Normal exit, peak 78.500°C, restored. One of four integration checks.
 - 07:23 · [E47](docs/tests/E47.md) accepted P50’s 23:46 handover and P57’s matched 23:32/2 → 23:30 failure with no orders. Both returned and exited normally. P57 peak 81.250°C, removed and restored 07:23:45. Optional objective only.
 - 06:29 · [P56/E46](docs/tests/E46.md): 23:31/1 → 23:29 failed, still failed at 23:24 before visible HQ contact. Campaign return confirmed. First observation +190 instead of +150; duplicate `menu` capture stopped normal exit. Time limit (4), peak 81.750°C, removed and restored. No promotion.
 - 05:17 · [P51/E41](docs/tests/E41.md): matched opening, no live orders. 23:31/1 → 23:17 already failed under attack. A 14-second gap leaves both timing and cause unknown. No promotion. Normal closure, peak 77.750°C, removed and restored. Keep the next sequence running across expiry.
@@ -56,6 +58,7 @@
 
 ## Daily and scope
 
+**0.13 `v2-day4.2`** · `5df3420caf6b` [combined candidate](docs/TRIAL.md), staged with `python3 -B -m tools.daily --integrated --install`. Last Relief package. Keep the 0.6 subset unless all four pass on this seal.
 **0.12 `v2-day4.1`** · `d5b5b3fb42e2` [Relief in place](docs/RELIEF.md). Staged from clean master using `python3 -B -m tools.daily --install --relief`. Separate campaign archive: nine Lua files, sole 1916 script binding, no age override, new map, economy edits or TEST commands. Not the 22 Dec trial.
 
 **0.6 `v2-day4`** · `8c306755d04e`, [two private skirmishes](docs/DAILY.md). Staged from clean master with `python3 -B -m tools.daily --install`. Of 31 mod files, only the two entry scripts differ from Day 2; both match exactly after StyLua. No campaign changes. [Archive pin](HANDOFF.md#operational-pins).
@@ -75,7 +78,7 @@
 | Home-front choices and delayed consequences | MUST | Partial: [1916 ballot → relief](docs/designs/crises.md), offline rule only; no delivery | No | No |
 | Multi-turn offensive preparation | MUST | Partial: [Verdun commitment](docs/designs/preparation.md) offline; duration cut after P7/P38, staging site cut after [P39](docs/tests/E29.md) | No | No |
 | Seasons and mud | SHOULD | No V2 change | No | No |
-| [Better AI and fair difficulty](docs/research/ai-opponent.md) | SHOULD · paused | Stock observations only; no matched arms or V2 change | No | No |
+| [Better AI and fair difficulty](docs/research/ai-opponent.md) | SHOULD · entry first | Stock observations only; no matched arms or V2 change | No | No |
 | Rail logistics | SHOULD | No rail rules | No | No |
 | Supply order size | Logistics pilot | [1,000 Gold per order](docs/designs/preparation.md#supply-orders--08-pilot), not rail or a delivery delay | **Yes**, [P5 F04b–F07b](docs/tests/preparation.md#p5--one-order-settled), [E1 audit](docs/tests/E1.md): −1,000 Gold, +400 Supply, (5) → (4) | No, 0.8 only |
 | [Research labs and unlock economy](docs/designs/research.md) | XML-only labs and unlock payment cut | No implementation | No | No |
