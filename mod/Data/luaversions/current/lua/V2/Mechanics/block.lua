@@ -16,13 +16,6 @@
 ---@field contacts table<integer,V2BlockContact>
 ---@field vacancies table<integer,V2BlockPosition>
 
----@class V2BlockState: V2RuleState
----@field reason? string
----@field company? integer
----@field trench? integer
----@field point? integer
----@field margin? integer
-
 ---@class V2BlockRule: V2Rule
 local rule = { id = 'block', version = 1, events = { block_allocate = true } }
 local refused = { guard = true, quiet = true, divided = true, covered = true, breach = true, race = true }
