@@ -386,12 +386,14 @@ local function scene()
         TrenchMaximumGarrisonAmount = 2,
         ManualAttackCompanies = {},
         CompanyPreviousActions = {},
+        ObjectsToTrack = { [unit.kind] = 'INFANTRY', [a.kind] = 'INFANTRY', COMPANY_ARTY = 'ARTILLERY' },
         AvailableReinforcements = { [unit.kind] = 4 },
         Assets = { DefensiveCompanies = { List = {} }, AttackForce = { List = {} }, RallyForce = { List = {} } },
         Managers = { OffenseManager = {} },
     }
     f.data = data
     f.host = {
+        cfg = cfg,
         game = api,
         server = server,
         misc = misc,
@@ -471,11 +473,45 @@ local function inspect(mutator, reason)
     local decision = trial(check(event), reason)
     if reason == 'block' then
         check(f.reader.target(f.ticket, f.row, decision) == f.post)
+        local post = f.tm.Trenches[f.post]
+        f.tm.Trenches[f.post] = nil
+        check(not f.reader.target(f.ticket, f.row, decision))
+        f.tm.Trenches[f.post] = post
         f.tm.Companies[f.refs[32]] = f.post
         check(not f.reader.target(f.ticket, f.row, decision))
     end
 end
 inspect(function() end, 'block')
+inspect(function(f)
+    f.post.coords = pos(0, cfg.cover)
+    f.tm.Companies[f.refs[32]] = f.post
+end, 'covered')
+inspect(function(f)
+    f.data.ManualAttackCompanies[{ gameReference = f.unit }] = { HoldGround = true }
+end)
+inspect(function(f)
+    f.refs[f.anchor.n] = nil
+end)
+inspect(function(f)
+    f.refs[f.unit.n] = nil
+end)
+local function changedBattlefield()
+    local f = observed()
+    local gun = { n = 99, owner = f.human, kind = 'COMPANY_ARTY', states = {}, coords = pos(0, 11000) }
+    f.refs[99], f.data.SpottedEnemyCompanies[gun] = gun, true
+    local event = check(f.reader.sample(f.ticket, f.row))
+    check(not event.contacts[99])
+    local decision = trial(event, 'block')
+    f.tm.Companies[f.unit] = f.post
+    f.refs[f.anchor.n], f.refs[f.post.n] = nil, nil
+    f.reader.report('shadow', f.ticket, decision, f.row)
+    check(f.reports[1] == 'shadow' and not f.ticket.actual and not f.ticket.reserved)
+    local ticket = check(f.reader.opening())
+    change(f)
+    f.host.manager.SpawnTarget = nil
+    check(not f.reader.paid(ticket, f.unit))
+end
+changedBattlefield()
 inspect(function(f)
     f.guards = 1
 end, 'guard')
@@ -604,7 +640,6 @@ local function replay(active)
     data.Assets.DefensiveCompanies = companies:NewList('defence')
     data.Managers.EventManager = { SendSignal = constant(true) }
     data.Allocations = { PreBattle = { DefensiveUnits = {} } }
-    data.ObjectsToTrack = { [f.unit.kind] = 'INFANTRY' }
     data.DefensePulse, data.DefenseAmbushDelay, data.MaxPopulation = 5, 10, 30
     data.EnemyIsAdvancing, data.Distance_Rally, data.MaximumCapturedControlPointDefenders = 0, 5000, 1
     data.PreviousMovement = {}

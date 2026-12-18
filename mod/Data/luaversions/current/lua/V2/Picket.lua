@@ -1,5 +1,6 @@
 -- Read-only view of one stock tactical commander. Its native handles never enter Store.
 ---@class V2PicketHost
+---@field cfg table # same pilot data supplied to the core
 ---@field game table
 ---@field server table
 ---@field misc table
@@ -18,8 +19,12 @@ for _, name in ipairs({ 'FIRING_TRENCH_BASIC', 'FIRING_TRENCH_ADVANCED', 'TRENCH
     end
 end
 
-local function id(game, ref)
-    assert(ref and game.Is_Object_Valid(ref) == true, 'invalid object')
+-- A battlefield disappearance is an ordinary refusal. Only malformed or
+-- conflicting identities are fatal: signed native ID, 32767 reserved by SetupPGGlobals.
+local function current(game, ref)
+    if not ref or game.Is_Object_Valid(ref) ~= true then
+        return nil
+    end
     local n = game.Get_Object_ID(ref)
     assert(
         n > 0 and n ~= 32767 and n < 2147483648 and n == math.floor(n) and game.Get_Object_By_ID(n) == ref,
@@ -28,7 +33,12 @@ local function id(game, ref)
     return n
 end
 
+local function id(game, ref)
+    return (assert(current(game, ref), 'missing required identity'))
+end
+
 local function position(game, ref)
+    -- Reject nonfinite values and sentinels well outside this 20x25 field.
     local x, y = game.Get_Object_X(ref), game.Get_Object_Y(ref)
     assert(math.abs(x) < 100000 and math.abs(y) < 100000, 'unknown position')
     return { x = x, y = y }
@@ -39,10 +49,10 @@ local function campaign(host)
     return host.fresh() == true
         and game.Get_Is_Campaign() == true
         and game.Get_Is_Human_Attacker() == true
-        and string.upper(game.Get_Instance_Name()) == 'FAR_20X25_MAP_02_000_ALLIED_1916'
-        and server.Get_Current_Defender_Strategic_Region() == 32
-        and server.Get_Current_Front_Age() == 17
-        and server.Get_Current_Front_Battle_Count() == 0
+        and string.upper(game.Get_Instance_Name()) == host.cfg.instance
+        and server.Get_Current_Defender_Strategic_Region() == host.cfg.defender
+        and server.Get_Current_Front_Age() == host.cfg.age
+        and server.Get_Current_Front_Battle_Count() == host.cfg.battles
 end
 
 local function opponents(game, ai, human)
@@ -85,11 +95,12 @@ local function defending(host, data)
         and game.Is_Player_Human(human) == true
         and game.Get_Player_Faction(ai) == 'Faction2'
         and game.Get_Player_Faction(human) == 'Faction1'
-        and game.Get_Object_By_Name('GERMAN_COMMAND_TRNCH') == data.MyHQTrench
+        and game.Get_Object_By_Name(host.cfg.headquarters) == data.MyHQTrench
 end
 
 -- A sighting is not a prediction. Only the same two regulars can establish a push.
 -- Other visible infantry or armour can veto a diversion but never start one.
+local ground = { INFANTRY = true, INFANTRY_STORMTROOPER = true, TANK = true, TANK_LIGHT = true }
 local function sightings(host, data, earlier)
     local game, seen, refs = host.game, {}, {}
     for ref, spotted in pairs(data.SpottedEnemyCompanies) do
@@ -100,7 +111,7 @@ local function sightings(host, data, earlier)
             and game.Is_Object_In_State(ref, 'IsInBrush') == false
         then
             local kind = game.Get_Object_Type_Name(ref)
-            if string.sub(kind, 1, 8) == 'COMPANY_' and host.misc.IsViable(ref) == true then
+            if ground[data.ObjectsToTrack[kind]] and host.misc.IsViable(ref) == true then
                 local pos = position(game, ref)
                 if host.server.Can_See_Position(data.AIPlayer, pos.x, pos.y) == true then
                     local key = id(game, ref)
@@ -140,8 +151,8 @@ local function ready(host, ref)
         and game.Is_Object_In_State(ref, 'InGasAttack') == false
         and health > 0
         and morale > 0
-        and game.Get_Company_Health(ref) >= health * 0.75
-        and game.Get_Company_Morale(ref) >= morale * 0.75
+        and game.Get_Company_Health(ref) >= health * host.cfg.fit
+        and game.Get_Company_Morale(ref) >= morale * host.cfg.fit
 end
 
 local function initialOrder(host, ticket, order)
@@ -153,7 +164,7 @@ local function initialOrder(host, ticket, order)
         and order.Player == ticket.data.AIPlayer
         and order.Trench == ticket.anchor
         and order.Target == ticket.anchor
-        and id(host.game, ticket.anchor) == ticket.anchorId
+        and current(host.game, ticket.anchor) == ticket.anchorId
 end
 
 local function initialState(host, ticket, b)
@@ -174,6 +185,16 @@ local function initialState(host, ticket, b)
         and combat.TrenchManager == order.TrenchManager
 end
 
+local function attacking(data, ref)
+    -- OffenseManager keys manual attacks by list entry, not native handle.
+    for row in pairs(data.ManualAttackCompanies) do
+        if row.gameReference == ref then
+            return true
+        end
+    end
+    return false
+end
+
 local function free(host, data, ref)
     local prior, assets = data.CompanyPreviousActions[ref], data.Assets
     return prior
@@ -182,7 +203,7 @@ local function free(host, data, ref)
         and not prior.approachTrench
         and not member(assets.AttackForce, ref)
         and not member(assets.RallyForce, ref)
-        and not data.ManualAttackCompanies[ref]
+        and not attacking(data, ref)
         and not host.manager.TrenchManager.Companies[ref]
 end
 
@@ -193,7 +214,7 @@ local function available(host, ticket, row)
         or row.id ~= ticket.id
         or row.GameplayData ~= data
         or not defending(host, data)
-        or id(game, ref) ~= ticket.id
+        or current(game, ref) ~= ticket.id
         or game.Get_Object_Owner_Player(ref) ~= data.AIPlayer
         or game.Get_Object_Type_Name(ref) ~= regular
         or not ready(host, ref)
@@ -264,7 +285,7 @@ local function posts(host, event, ticket)
                 local post = position(game, ref)
                 for key, point in pairs(event.lanes) do
                     local x, y = post.x - point.x, post.y - point.y
-                    if x * x + y * y <= 2200 * 2200 then
+                    if x * x + y * y <= host.cfg.cover * host.cfg.cover then
                         event.covered[key] = true
                     end
                 end
@@ -286,8 +307,8 @@ function picket.reader(host, report)
             local b = row.behaviors
             local dest = b.Behaviors[1] and b.Behaviors[1].Target
             local booked = host.manager.TrenchManager.Companies[ticket.ref]
-            ticket.actual = dest and id(game, dest)
-            ticket.reserved = booked and id(game, booked)
+            ticket.actual = current(game, dest)
+            ticket.reserved = current(game, booked)
         end
         report(stage, ticket, decision, row)
     end
@@ -321,7 +342,10 @@ function picket.reader(host, report)
         end
         ticket.debit = ticket.balance - after
         ticket.anchor = host.manager.SpawnTarget
-        ticket.anchorId = id(game, ticket.anchor)
+        ticket.anchorId = current(game, ticket.anchor)
+        if not ticket.anchorId then
+            return nil
+        end
         ticket.ref, ticket.id = ref, id(game, ref)
         return ticket
     end
@@ -364,7 +388,7 @@ function picket.reader(host, report)
             not ref
             or result.company ~= ticket.id
             or not available(host, ticket, row)
-            or id(game, ref) ~= result.trench
+            or current(game, ref) ~= result.trench
         then
             return nil
         end
@@ -374,7 +398,8 @@ function picket.reader(host, report)
                 return nil
             end
         end
-        if vacancy(host, ticket.data, ref, manager.Trenches[ref]) then
+        local post = manager.Trenches[ref]
+        if post and vacancy(host, ticket.data, ref, post) then
             return ref
         end
         return nil
