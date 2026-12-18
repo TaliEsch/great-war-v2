@@ -11,12 +11,14 @@
   sparse duplicate. Optional `layer` pins an earlier run tag and its SHARED CPD/GPD
   byte counts and digests; use `sparse` for the matching read-only reopen.
 - [Thionville](thionville/README.md) records exact tags, portal transport, both layer saves and readback.
+- [Bezonvaux](bezonvaux/README.md) is the separate stock → Slice 2 test. Only `bezonvaux/save`
+  opens its staged terrain for one SHARED Save As in the lead crossing prefix.
 - [Belleau](belleau/README.md) and [St Quentin](quentin/README.md) own separate designs.
   [Cambrai relief](cambrai/README.md) combines with the [Bourlon baseline](bourlon/README.md)
   to model [variants](bourlon2/README.md). A design is not a native field or a registration.
 
 ## Invariants
-- World size is 27320 × 33520. [screen.py](../tools/maps/screen.py) uses calibrated panel crops,
+- Default calibration is 27320 × 33520 (not the 29800 × 33520 Bezonvaux world). [screen.py](../tools/maps/screen.py) uses calibrated panel crops,
   camera, palette and stroke controls; the display is 1600 × 1050 or 1600 × 1600 (`tall` first).
 - Keep `files`, sector labels, handoff rows, modes and pins in sync with reviewed inputs.
   Only registry entries authorize actions; `recipe_path` can also read historical evidence.
