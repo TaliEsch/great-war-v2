@@ -32,6 +32,12 @@ In contrast, the [P71b dig](../tests/E61.md) at (8659.992,−8380.023) has no ex
 
 **Do not count all persistent items as works.** In P71b, `InstanceLog_16000.txt:70570–70758` lists 6 points + 85 trenches, whereas the next combat preview counts 114 items twice (`:95954–96152`) with 23 invalid-faction assertions each time. The client logs 23 German infantry body objects immediately after its restore event (`LogFile_0.txt:70801–70824`, 18:35:34 UTC; compare `GameConstants.xml:3111–3122`). That fits the difference, but there is no object-by-object join or proven cause. Neither subtracting 23 from the total nor discarding the assertions proves an intact return. Track reconstruction separately by class, place and condition.
 
+### Why moving the trench centre is not enough
+
+On [P71b’s return](../tests/E61.md), the server opened `TGWAI` at 18:35:32.115 UTC. It began pre-battle initialization and recreated the trench network at :34.005. The paid Basic 03 had its two end connectors and all three brush components initialized by :34.190, **before** the tactical map script opened at :34.751 (`InstanceLog_16000.txt:97654,97885–86,99556–86,99919`). The initial map callback can inspect a reconstruction here; it cannot prevent this one from being placed at the old coordinates. An earlier AI file open is not a server-side placement hook.
+
+Even a lone trench had separate connector objects. In stock `xml/Objects/Prototype_Test/Trench_Firing_Basic.xml:1783–1843,1918–1933,2649–2711`, its building type `_03` uses brush `_01`, two connector points, tank restrictions and different enemy passability. The Y setter returns no receipt. A convincing move needs the same orientation and condition, both ends and footprint at the destination, empty and buildable ground at the origin, a company actually manning the new trench and no extra charge. Check both players’ routes. Neither a position read nor a list of adjoining trenches proves those facts. Never kill and replace a work to make the picture match.
+
 ## Retired geometry experiment · not the separate-map design
 
 For the private geometry and persistence TEST, go north. [P27b](../../workers/P27-report.md) gives a way to test a real attacking push. Open VALE (−14400 to +3200), then schedule RIDGE (−3200 to +14400). Both are 24880 × 17600. The 6400-unit overlap is 36.36%: VALE German Y becomes RIDGE Allied Home at (2420,−1180). The geometry generator lists RIDGE first; this is the **reverse** visit order.
