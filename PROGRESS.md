@@ -53,12 +53,12 @@
 
 **Earlier 0.9 `v2-day3`** · `21097e9d14b0`: [staged offline](docs/archive/PROGRESS-archive.md#17-dec-0455-utc--day-3-offline-rehearsal-only), played once in [P16](docs/tests/E6.md), Belleau only. Initially disabled; enabled alone, restarted and Loaded. Normal exit, removal and restoration confirmed. The sealed ZIP's instructions predate this clarification; they do not authorize play.
 
-**2 standalone skirmish fields with limited proof** ([Day 2](docs/tests/day2-results.md)): Belleau Waist setup and Bellicourt field, not Y transit. One campaign purchase pilot. **0/8 full systems; 0 matched calibration comparisons.** No balance claim. The depot experiment excludes 0.10 and 0.11 from the trial.
+**2 standalone skirmish fields with limited proof** ([Day 2](docs/tests/day2-results.md)): Belleau Waist setup and Bellicourt field, not Y transit. The [Day 4](docs/tests/E30.md) Bellicourt check adds the Central start, not a second proof of the Allied seat. One campaign purchase pilot. **0/8 full systems; 0 matched calibration comparisons.** No balance claim. The depot experiment excludes 0.10 and 0.11 from the trial.
 
 | Feature | Idea / priority | Built | In-game verified | In next candidate |
 |---|---|---|---|---|
 | Deep Front: sliding battlefield, trenches and ground | MUST | Two offset windows built; VALE returned after a hold, no shifted return | No | No |
-| Campaign battle variety: raids, holds, breakthroughs, sieges | MUST | [Offline hold](docs/tests/orders.md) on master; [Stage 8: parked](docs/egm/goldfish/orders/draft8_zoom_out.report.md); [HQ relief](workers/W86.md) next | No | No |
+| Campaign battle variety: raids, holds, breakthroughs, sieges | MUST | [Offline hold](docs/tests/orders.md) on master; [Stage 8: parked](docs/egm/goldfish/orders/draft8_zoom_out.report.md); [HQ relief](docs/RELIEF.md) private candidate | No | No |
 | Home-front choices and delayed consequences | MUST | Partial: [1916 ballot → relief](docs/designs/crises.md), offline rule only; no delivery | No | No |
 | Multi-turn offensive preparation | MUST | Partial: [Verdun commitment](docs/designs/preparation.md) offline; duration cut after P7/P38, staging site cut after [P39](docs/tests/E29.md) | No | No |
 | Seasons and mud | SHOULD | No V2 change | No | No |

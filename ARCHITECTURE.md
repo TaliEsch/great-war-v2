@@ -33,7 +33,7 @@ Existing private observer: `MapScripts/V2_Campaign.lua` → `V2/Core.lua` → `V
 
 ## Feature boundaries
 
-The [plan](PLAN.md) sets admission. The following describes **where work belongs**, not what the daily already does. Depot 1B is cut. The skirmish pair has no campaign registrations in the next daily. Deep Front’s date method is cut. The Better AI slot is reserved but paused. No new runtime or per-feature toolchain.
+The [plan](PLAN.md) sets admission. The following describes **where work belongs**, not what the daily already does. Depot 1B is cut. The Day 4 pair has no campaign registrations. Deep Front’s date method is cut. The Better AI slot is reserved but paused. No new runtime or per-feature toolchain.
 
 ### Campaign battle variety · [Relief in place](workers/W86.md)
 
