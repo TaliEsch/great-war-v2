@@ -1,0 +1,13 @@
+# P70 · First German attack · 18 Dec 2026 UTC
+- Same attack as [E15](../docs/tests/E15.md), but France had **16 less Supply before deployment**. No substitute setup, Begin, live observation or settlement.
+- P70/E60 agreed [contract](P69-contract.md) `0abd6cce85a5` and inherited pins; markers matched. Lead cleared 17044257; verified Day 4 `8c306755d04e`, all 33 hashes and agreed ZIP. One isolated offline run.
+- `runner:16`, `start-01`, `manager-01`: client 19:08:25, menu +150 s, no notice seen or input, only V2 Skirmish 0.6 Loaded. No activation or restart.
+- `campaign-05–17`: fresh Allied Soldier, May 1916, Will 580:580, Gold 6,000, Supply 2,000, grant 1→2 RP. Belgian Liberation: Pressure Relief and Inflated Vision. No research, spending or orders.
+- `turn-01–03`, `edge-01`, `load-01`: End Turn once → Enemy Spy (Noyon, five turns) → German Rethel to French Châtillon-sur-Marne. Two stars each, fatigue 0:0, eight corps vs 40/2/2, 360+400, fee icon only. Engaged once.
+- `field-02–08`: bright, no condition listed, 25:00, empty southeast HQ, trenches at B left toward Y by crops and A right toward X by tents. Rail and windmill unconfirmed. French Infantry 40 at 3, 0/30, **624+190 not 640+190**. Bought nothing.
+- `InstanceLog_16000:110311–321,125778–788`: one matching ClickScript search each before Allied campaign 19:12:50.890 and FAR_25x22_MAP_01 German 1916 19:17:56.845. `InstanceErrorLog_16000:1924–25` symbol echoes only.
+- `LogFile_0:8257,17173–74` matching client loads. `InstanceLog_16000:111149,127725` stock TGWStrategicAI then TGWAI binary opens 19:12:53.608/19:18:00.379. No competing commander, Lua error or assertion seen including turn change (113675–85); 18:35 assertions predate launch.
+- `InstanceServerErrorLog_Client0:758–59`, `LogFile_0:670–75`: two APFINFO misses each 19:08:28/29. `EventsLog_16000:1`, `EventsLog_0:2`: strategic movement definitions missing, generation requested.
+- `InstanceLog_16000:136629–137035`: 37 impassable reinforcement placements 19:18:14–19:20:44, side unknown. Also 592 connector misses, 219 effect warnings, 50 packet splits. Not evidence of live combat.
+- `LogFile_0:17–43129`: 31 archive errors, 20 cursor, 22 PostFx and 18 renderer texture misses, lobby error 3. No visible fault identified. Counts and other diagnostics in private `state.txt`.
+- `exit-01–04`, `runner:741,799–810`: quit without saving, client exited 19:21:41, drained, closed status 0, peak 79°C, V2 removed, restoration confirmed (settings retained). Verified all 65 hashes and exact coverage. E60 to review 36 frame pairs and logs.
