@@ -1,0 +1,14 @@
+# P73 · Guard both approaches · 18 Dec 2026 UTC
+- German infantry reached the French line at A. Both claims held in the sample. **Server logging lost 19,625 events during the AI turn**; the missing interval cannot be checked.
+- [P73/E63](P73-contract.md) agreed five blobs and markers; lead cleared 17044257. Checked `v2-day4` 8c306755d04e, d91143435302 and all 33 hashes. One isolated offline claim.
+- `runner:16`, `start-01`, `manager-01`: sole client 19:45:08, menu +150, no notice seen or input, only V2 Skirmish 0.6 Loaded. No activation or restart.
+- `campaign-05–17` fresh Allied Soldier May 1916, Will 580:580, Gold 6000 Supply 2000 RP 1→2, Road to Sedan and Give Them Pain. No orders or spending. One End Turn → Noyon spy, five turns.
+- `turn-02`, `edge-01`, `load-01`: first German Rethel → French Châtillon-sur-Marne, two stars each, eight corps vs 40/2/2, fatigue 0:0, 360+400. Fee icon only; engaged once.
+- `field-01–06`, `deploy-01–09`, `begin-01–04`: bright, no condition listed, 25:00. French Infantry left then right south of B by ruin, then north of A below house; SE HQ empty. Four 225s, 40→36, 0→4/30, 634→631→628→625→622 (+190).
+- `live-01–13`, `extra-01–06`: 180.98 s from 20:00:07, 1× camera only, 24:58→21:57. German figures north of B 24:13; banner NW of A 24:07, west on A’s trench line 23:58 with unit surrender notice. Identity across frames and first hit unknown.
+- A/B/HQ blue, X/Y red, four 225s, 812. No observed contest, loss, retake or offer. Surrender only; no settlement. `exit-01–04` quit without saving.
+- `I` = InstanceLog_16000. I:137338–48,154250–60 one matching ClickScript search each before Allied campaign 19:48:59.598 and FAR_20×25 Map 04 Allied 1916 19:52:48.700. InstanceErrorLog_16000:1926–27 symbol echoes only.
+- I:154201–27 regions 62/15 front 5 template 3, defending; attack cost 100 (2000→1900). I:155056 initial 570+190, not deployment HUD. LogFile_0:8229,16994–99 strategic then 1916 terrain and Allied controller.
+- I:138176,154923 stock TGWStrategicAI then TGWAI `rb` 19:49:02.282/19:52:52.449. I:144375,152563 lost 5+19,620 events 19:52:14.997–15.007. No competing commander, Lua error, assertion or failed reinforcement placement seen in retained records.
+- InstanceServerErrorLog_Client0:760–61 and LogFile_0:670–75 two APFINFO misses each 19:45:10/11. Client 31 archive, 20 cursor, 18 PostFx, 19 renderer texture errors, lobby error 3. No visible fault identified. More diagnostics in private `state.txt`.
+- `runner:1114,1172–83` exited 20:05:17, drained, closed status 0, 76.375°C peak, V2 removed, restoration confirmed retaining settings. Verified summary and exact 65-file coverage with all hashes. E63 to review.
