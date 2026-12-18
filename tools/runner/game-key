@@ -1,21 +1,27 @@
 #!/usr/bin/python3 -I
-"""One allowlisted key press/release, no typing."""
+"""One foreground-checked action. No free-form keyboard input."""
 
 import runpy
 import sys
 from pathlib import Path
 
 KEY_ARGC = 2
+# Linux input events. Release the digit before Ctrl in the same ydotool request.
+KEYS = {
+    "esc": ("1:1", "1:0"),
+    "enter": ("28:1", "28:0"),
+    "space": ("57:1", "57:0"),
+    "assign-one": ("29:1", "2:1", "2:0", "29:0"),
+    "select-one": ("2:1", "2:0"),
+}
 
 guard = runpy.run_path(str(Path(__file__).resolve().with_name("game-front-check")))
-keys = {"esc": 1, "enter": 28, "space": 57}
-if len(sys.argv) != KEY_ARGC or sys.argv[1] not in keys:
-    print("usage: game-key esc|enter|space", file=sys.stderr)
+if len(sys.argv) != KEY_ARGC or sys.argv[1] not in KEYS:
+    print(f"usage: game-key {'|'.join(KEYS)}", file=sys.stderr)
     sys.exit(2)
-code = keys[sys.argv[1]]
 try:
     guard["foreground"]()
-    guard["send"]("key", f"{code}:1", f"{code}:0")
+    guard["send"]("key", *KEYS[sys.argv[1]])
 except guard["Blocked"] as error:
     sys.exit(f"BLOCKED: {error}")
 print("pressed", sys.argv[1])
