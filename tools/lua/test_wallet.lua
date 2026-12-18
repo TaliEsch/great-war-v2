@@ -38,7 +38,7 @@ local function commander(script)
     confirm(entered and calls == 1)
 end
 
-if arg[3] == 'duty' then
+local function duty()
     commander()
     commander('V2_TESTFlat')
     commander('V2_TESTArt')
@@ -60,6 +60,10 @@ if arg[3] == 'duty' then
     for _, file in ipairs({ 'V2_TESTAddA', 'AI/V2_TESTAddB', 'AI/V2_TESTAddC' }) do
         load(dir .. file .. '.lua', {})
     end
+end
+
+if arg[3] == 'duty' then
+    duty()
 end
 
 local function install(env, phase, fill)
