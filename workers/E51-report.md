@@ -1,0 +1,1 @@
+[E51 · PASS both Relief arms on 0.13](../docs/tests/E51.md). P60 completed at 24:12; P61 went from one second left at 23:31 to failed at 23:30. Both battles continued and closed normally. No promotion.
