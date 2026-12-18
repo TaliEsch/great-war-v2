@@ -1159,7 +1159,9 @@ def route_archive(rev, out, lua, *, march=False):
     _test_identity(
         files,
         name,
-        "Empty opponent. Bezonvaux skirmish only. Never play a campaign." if march else "Track one British company in a skirmish.",
+        "Empty opponent. Bezonvaux skirmish only. Never play a campaign."
+        if march
+        else "Track one British company in a skirmish.",
         "INFANTRY   /   MARCH" if march else "INFANTRY   /   CROSSING",
         "THIONVILLE    /    SKIRMISH ONLY",
     )

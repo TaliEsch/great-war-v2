@@ -28,7 +28,9 @@ def build(*, winner, scale):
     if winner in ("route", "march"):
         pkg.require(scale is None)
         rev = pkg.revision(pkg.ROUTE_GUIDE)
-        return pkg.route_archive(rev, Path(tempfile.mkdtemp(prefix="TEST-", dir=pkg.WORK)), lua, march=winner == "march")
+        return pkg.route_archive(
+            rev, Path(tempfile.mkdtemp(prefix="TEST-", dir=pkg.WORK)), lua, march=winner == "march"
+        )
     if winner in ("ground", "dig"):
         pkg.require(scale is None)
         rev = pkg.revision(pkg.GROUND_GUIDE)

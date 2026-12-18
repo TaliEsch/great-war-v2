@@ -670,7 +670,9 @@ class FinishTest(unittest.TestCase):
                 package.player_only(sealed)
             self.assertEqual(ET.fromstring(sealed[META]).findtext("ModInfo/Name"), "V2_TEST march")
             self.assertEqual(sealed.pop(xml), raw.replace(b"TGWAI", b"V2_TESTSilent"))
-            self.assertEqual(sealed.pop(package.LUA + "AI/V2_TESTSilent.lua"), b"-- V2_TEST: intentionally no tactical commander.\n")
+            self.assertEqual(
+                sealed.pop(package.LUA + "AI/V2_TESTSilent.lua"), b"-- V2_TEST: intentionally no tactical commander.\n"
+            )
             for key in (META, package.ART):
                 del sealed[key], field[key]
             self.assertEqual(sealed, field)
