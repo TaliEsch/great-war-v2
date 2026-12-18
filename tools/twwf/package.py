@@ -1113,7 +1113,7 @@ def duty_archive(rev, out, validate):
 def silent_archive(rev, out, validate):
     """Test the tactical binding with a nonempty file containing NO executable Lua."""
     files = _wallet_files(rev)
-    files[ENTRY_XML] = _personalities(silent=True)
+    files["Data/XML/AIDefaultPersonalities.xml"] = _personalities(silent=True)
     files[LUA + "AI/V2_TESTSilent.lua"] = b"-- V2_TEST: intentionally no tactical commander.\n"
     _test_identity(
         files,

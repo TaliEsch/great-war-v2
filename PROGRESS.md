@@ -4,7 +4,7 @@
 
 **Verified milestones (separate, no growth credit):** [E10](docs/tests/E10.md) ×40 A→B with [E11](docs/tests/E11.md) ×11 A→A matched control; [E17](docs/tests/E17.md) German surrender → attacking Great Victory → Thionville 4→3; [E24](docs/tests/E24.md) loaded VALE bounds and saw two German companies in the May Advanced trench (narrow scan only); [E23](docs/tests/E23.md) Four Layers loaded and one company moved (no per-file effect inferred); [E25](docs/tests/E25.md) a paid trench returned empty on VALE after a hold and accepted a fresh garrison; [E27](docs/tests/E27.md) matched June after a push to the hold, ruling out this selector; [E40](docs/tests/E40.md) and [E41](docs/tests/E41.md) accepted the HQ handover; [E46](docs/tests/E46.md) also accepted expiry timing, not the full run.
 
-**Next expected mechanic: threat-based HQ defence**, conditional on the [AI entry gate](PLAN.md#2-better-ai--prove-the-opponent-script-runs). Next: 18 Dec AI entry test with engine evidence, not growth. Earliest HQ comparison 19 Dec if entry, safety and controls pass; no qualifying run authorized yet. Growth at risk. [P58–P61](workers/P58-contract.md) check integration only.
+**Next expected mechanic: threat-based HQ defence**, conditional on the [AI entry gate](PLAN.md#2-better-ai--prove-the-opponent-script-runs). Next: 18 Dec [P68](workers/P68-contract.md) empty-opponent control, not growth. Earliest HQ comparison 19 Dec if entry, safety and controls pass; no qualifying run authorized yet. Growth at risk. [P58–P61](workers/P58-contract.md) check integration only.
 
 - [E10](docs/tests/E10.md): selected B after **losing**; a global test multiplier isn't movement earned in battle.
 - [E11](docs/tests/E11.md): held A after the matched loss; the control isolates selection, not possession or persistence.
@@ -13,10 +13,11 @@
 ## Active slots
 
 1. **Deep Front:** [Thionville extension](workers/W88.md), editor rebake done. [P63](workers/P63-report.md) interrupted by combat. One isolated crossing test left after the AI check. Date selector still cut. Held Ground parked.
-2. **Better AI:** [owner release](OWNER-DECISIONS.md#18-dec--ai-and-ground-studies-released). P62 opened stock AI. [Engine log decision](OWNER-DECISIONS.md#18-dec--m1-engine-evidence): fix registration first. Personality-based silent control retired unplayed. [P66](workers/P66-contract.md) compares all candidate file routes together with ordinary forces; no empty control until the logs and battle agree. Original clock. No policy. Fortifications queued after M1 and HQ defence.
+2. **Better AI:** [P68](workers/P68-contract.md) isolates P66’s flat personality binding. Final package on this path. No policy. Original clocks. Fortifications queued after M1 and HQ defence.
 
 ## Latest results · 18 Dec UTC
 
+- 15:04 · [P66/E56](docs/tests/E56.md): flat XML selected our commander, both tactical data imports resolved, German population 0 → 26 with advance. Failed clean-run gate: three pre-start ClickScript misses. Separate scalar XML assertions; remove server list. Normal exit, 74.5°C peak, restored, 65 log files preserved.
 - 13:37 · [E53](docs/tests/E53.md) fails P63 crossing: British regular #2232 advanced from Y −7574 to −587 on Bezonvaux, then retreated under fire. No ridge arrival or blockage established. Normal exit, 72.250°C peak, removed and restored.
 - 12:58 · [P65/E55](docs/tests/E55.md): first-client Loaded. No tactical marker in 15 live samples through +181 s. German contacts, Minor Loss and campaign return. Normal shutdown, 77°C peak, removed and restored. STOP fix deployed, not exercised here. No evidence of which commander script ran.
 - 12:06 · [P64/E54](docs/tests/E54.md): warning unchanged at +180. Correct input stop, shutdown failure: client idle nearly 26 minutes before lead intervention. Removed and restored, 66.875°C peak. No live test. Bind STOP to guarded shutdown before another launch.
