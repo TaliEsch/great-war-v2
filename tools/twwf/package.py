@@ -929,6 +929,7 @@ TEST_ROOT = "V2_TEST"
 
 
 ROUTE_GUIDE = "docs/tests/route.md"
+DUTY_GUIDE = "docs/tests/duty.md"
 SILENT_GUIDE = "docs/tests/silent.md"
 ENTRY_GUIDE = "docs/tests/ai-entry.md"
 ENTRY_XML = "Data/XML/AI/AIDefaultPersonalities.xml"
@@ -1056,6 +1057,59 @@ def _wallet_files(rev):
     return files
 
 
+DUTY_DATA = {
+    "DefaultData": "c7dcdec4fb7529f1d4f028219f54acbe18456e76b82d3bbb80ff9c53b7d90b1c",
+    "ATTACK": "301d33224611f2fe644c919c909dd9169675cac551dbdb96f052fbc9abfce16c",
+}
+
+
+def _duty_scripts(files):
+    """Keep the field registration; one unique empty user script per spelling."""
+    root = ET.fromstring(files[CONFIG])
+    (config,) = root.findall("ModConfig")
+    require(config.find("AdditionalAIScripts") is None)
+    scripts = ET.SubElement(config, "AdditionalAIScripts")
+    for entry, path in (
+        ("V2_TESTAddA.lua", "V2_TESTAddA.lua"),
+        (r"lua\AI\V2_TESTAddB.lua", "AI/V2_TESTAddB.lua"),
+        ("AI.V2_TESTAddC", "AI/V2_TESTAddC.lua"),
+    ):
+        ET.SubElement(scripts, "Entry").text = entry
+        files[LUA + path] = b"-- V2_TEST: additional server script, no actions.\n"
+    files[CONFIG] = xml_bytes(root)
+
+
+def _duty_import(files, script, sha, marker):
+    """Preserve the entire private stock program and add one uniquely attributable final lookup."""
+    stock = (WORK / "game/ModTools/src/lua/lua/AI" / script).read_bytes()
+    require(digest(stock) == sha)
+    files[LUA + "AI/" + script] = stock + f"\nrequire('AI.{marker}')\n".encode("ascii")
+    files[LUA + f"AI/{marker}.lua"] = b"-- V2_TEST: passive tactical import; no callbacks or changes.\n"
+
+
+def duty_archive(rev, out, validate):
+    """One passive Belleau run for the server, data, alternate XML and direct commander routes."""
+    files = _wallet_files(rev)
+    _duty_scripts(files)
+    for profile, sha in DUTY_DATA.items():
+        _duty_import(files, f"data/{profile}.lua", sha, "V2_TEST" + profile)
+    template = _personalities(silent=True)
+    for folder, name in (("Art/XML", "Art"), ("XML", "Flat")):
+        script = f"V2_TEST{name}.lua"
+        files[f"Data/{folder}/AIDefaultPersonalities.xml"] = template.replace(b"V2_TESTSilent.lua", script.encode())
+        files[LUA + "AI/" + script] = b"require('AI.TGWAI')\n"
+    # Only the uniquely named XML alternatives can delegate to the tactical entry.
+    _duty_import(files, "TGWAI.lua", ENTRY_SOURCES["lua/lua/AI/TGWAI.lua"], "V2_TESTDuty")
+    _test_identity(
+        files,
+        "duty",
+        "Observe tactical script loading. Belleau skirmish only. Never play a campaign.",
+        "AI   /   DUTY",
+        "BELLEAU    /    SKIRMISH ONLY",
+    )
+    return _test_archive(rev, out, files, "duty", validate)
+
+
 def silent_archive(rev, out, validate):
     """Test the tactical binding with a nonempty file containing NO executable Lua."""
     files = _wallet_files(rev)
@@ -1128,6 +1182,7 @@ def _test_archive(rev, out, files, name, validate):
         "entry": ENTRY_GUIDE,
         "wallet": WALLET_GUIDE,
         "silent": SILENT_GUIDE,
+        "duty": DUTY_GUIDE,
         "ground": GROUND_GUIDE,
         "dig": GROUND_GUIDE,
         "layers": LAYERS_GUIDE,

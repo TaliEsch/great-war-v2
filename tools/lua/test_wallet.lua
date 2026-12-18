@@ -3,6 +3,69 @@ local host_fixture, confirm = dofile('tools/lua/harness.lua')
 local dir, source = arg[1], arg[2]
 local load, sandbox, restricted, _, field = host_fixture(source)
 local instance = 'V2_WAIST_00'
+
+-- Private seal: top-level imports only. No initialization, RPC or game orders.
+local function commander(script)
+    local env = restricted:new():get_sandbox_env()
+    env.PG_Import = sandbox().PG_Import
+    local calls, entered = 0, false
+    local function main()
+        confirm(not entered)
+        entered = true
+        load(dir .. 'AI/TGWAI.lua', env)
+    end
+    env.require = function(name)
+        if name == 'AI.TGWAI' then
+            main()
+        elseif name == 'AI.AICommon' then
+            load(source .. 'lua/AI/AICommon.lua', env)
+        elseif name == 'AI.V2_TESTDuty' then
+            calls = calls + 1
+            local init, update = env.InitializeAI, env.UpdateAI
+            confirm(type(init) == 'function' and type(update) == 'function')
+            load(dir .. 'AI/V2_TESTDuty.lua', env)
+            confirm(init == env.InitializeAI and update == env.UpdateAI)
+        else
+            return {}
+        end
+        return true
+    end
+    if script then
+        load(dir .. 'AI/' .. script .. '.lua', env)
+    else
+        main()
+    end
+    confirm(entered and calls == 1)
+end
+
+local function duty()
+    commander()
+    commander('V2_TESTFlat')
+    commander('V2_TESTArt')
+    for _, profile in ipairs({ 'ATTACK', 'DefaultData' }) do
+        local env = restricted:new():get_sandbox_env()
+        local data
+        env.require = function(name)
+            if name == 'AI.data.EVENT_LIBRARY' then
+                env.EventLibrary = {}
+            else
+                confirm(name == 'AI.V2_TEST' .. profile and not data)
+                data = env.AIData
+                load(dir .. 'AI/V2_TEST' .. profile .. '.lua', env)
+            end
+        end
+        load(dir .. 'AI/data/' .. profile .. '.lua', env)
+        confirm(type(data) == 'table' and data == env.AIData)
+    end
+    for _, file in ipairs({ 'V2_TESTAddA', 'AI/V2_TESTAddB', 'AI/V2_TESTAddC' }) do
+        load(dir .. file .. '.lua', {})
+    end
+end
+
+if arg[3] == 'duty' then
+    duty()
+end
+
 local function install(env, phase, fill)
     if dir then
         return field(dir, env, instance, phase)

@@ -3,7 +3,7 @@
 ## Active rules
 
 - [Deep Front first](#17-dec--same-size-slices-and-captured-trenches): equal windows, only the former enemy build zone overlaps. [Native pushes only](#17-dec--grade-depth-and-persistent-ground); preserve actual works and damage by depth. [No gameplay DLL now](#evening-16-dec-2026--deep-front-sliding-battlefield).
-- [AI resumes; entry witness first](#18-dec--ai-and-ground-studies-released). [Engine logs before the tactical control](#18-dec--m1-engine-evidence); [fortifications queued](#18-dec--fortification-study-queued). One Thionville join test; Held Ground not a substitute for a slide. [Prioritize mod play](#17-dec--gameplay-before-tools), freeze successful asset tools and leave unneeded worker slots empty.
+- [AI resumes; entry witness first](#18-dec--ai-and-ground-studies-released). [One entry comparison before the tactical control](#18-dec--m1-entry-comparison); [fortifications queued](#18-dec--fortification-study-queued). One Thionville join test; Held Ground not a substitute for a slide. [Prioritize mod play](#17-dec--gameplay-before-tools), freeze successful asset tools and leave unneeded worker slots empty.
 - [Daily integrated build](#evening-16-dec-2026--quality-and-time-budget); verified-only trial 22 Dec evening unless cancelled. At least through mid-January, no freeze or final deadline. Two mechanics maximum. Test within 48 h of implementation or shrink/cut; [finished verified count](#17-dec--verified-mechanics-and-milestones) grows every 48 h. No resets.
 - [Build small](#evening-16-dec-2026--build-and-test-more-write-less). One design round at most; ≤10 busy workers, 6 GB free admission. [Independent contract before play](#evening-16-dec-2026--evidence-and-recovery); only evaluators grade and promote. Stop and write what failed / one change after 20 consecutive stalled actions or 8 failed attempts on one coding issue. Another 8 → fresh worker with notes.
 - [P workers play](#16-dec-2026-later--play-testing-in-the-game-recorded-by-claude) via the [lead-owned guard](#evening-16-dec-2026--lead-owns-runner-and-testing). One game or editor, offline single-player, restore saves and remove the mod. No manual profile/install access, Steam changes, secrets, spending or publishing. TEST stays private.
@@ -334,3 +334,9 @@ The owner wants reproducible but varied layouts: a seeded doctrine per battle, r
 Owner via Claude: use the engine's own file records, **not display markers or a DLL**, to establish AI entry. The installed game's `log/` alone is approved for read-only inspection. Never change or delete anything there. The runner must copy the folder into private evidence after each run before another launch and print a short account of loaded mods, V2 opens and alternate resolutions, type files and Lua errors in both instance error logs. No raw logs in git.
 
 P62 opened stock `TGWAI.lua`, not the proposed wrapper. Fix registration first. Check the sample `AdditionalAIScripts` and actual file resolution. Require a new AI script open in the log, then confirm the [empty opponent behaviour](#18-dec--tactical-entry-control). No unchanged personality override or marker test. Keep both mechanic slots and deadlines.
+
+## 18 Dec · M1 entry comparison
+
+Test [all candidate paths together](docs/tests/duty.md) after P62's stock open; [logs first, explicit positive and negative evidence](docs/SANITY.md), no further AI work without proof.
+
+Keep new decisions to one line each with links to detail; [preserve the existing history](#17-dec--lead-housekeeping).

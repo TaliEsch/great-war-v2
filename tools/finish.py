@@ -19,6 +19,7 @@ def build(*, winner, scale):
         return pkg.layers_archive(rev, Path(tempfile.mkdtemp(prefix="TEST-", dir=pkg.WORK)))
     readers = {
         "wallet": (pkg.WALLET_GUIDE, pkg.wallet_archive, "test_wallet"),
+        "duty": (pkg.DUTY_GUIDE, pkg.duty_archive, "test_wallet"),
         "silent": (pkg.SILENT_GUIDE, pkg.silent_archive, "test_wallet"),
         "entry": (pkg.ENTRY_GUIDE, pkg.entry_archive, "test_entry"),
     }
@@ -41,6 +42,8 @@ def build(*, winner, scale):
         """Run only the sealed script pair against offline engine doubles."""
         script = reader[2] if reader else "finish"
         params = [] if reader else [winner, str(scale)]
+        if winner == "duty":
+            params.append(winner)
         subprocess.run(
             [lua, f"tools/lua/{script}.lua", str(root / pkg.LUA) + "/", str(src / "lua") + "/", *params],
             cwd=pkg.ROOT,
@@ -72,6 +75,7 @@ if __name__ == "__main__":
             "entry",
             "route",
             "silent",
+            "duty",
         ),
         dest="winner",
         help="private AI entry, result, budget, route, ground, dig or terminal map test",
