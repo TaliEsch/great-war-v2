@@ -17,7 +17,7 @@
 
 ## Latest results · 18 Dec UTC
 
-- 20:06 · [P73/E63](docs/tests/E63.md): German infantry reached the French line; both French pairs fired and both claims stayed blue in samples. Server lost 19,625 events during the strategic turn. No clean attacking control. Normal exit, 76.375°C, restored.
+- 20:06 · [P73/E63](docs/tests/E63.md): German infantry reached the French line; French troops fired at both approaches and both claims stayed blue in samples. Server lost 19,625 events during the strategic turn. No clean attacking control. Normal exit, 76.375°C, restored.
 - 19:22 · [P70/E60](docs/tests/E60.md): German first attack matched Rethel → Châtillon. French deployment Supply 624+190, not 640+190. No purchase or Begin. Server logger lost 19,583 events during the AI turn. Normal exit, 79°C, restored.
 - 18:41 · [P71/E61](docs/tests/E61.md): STOP without a confirmed order. P71b returned on a different terrain file. The paid Basic 03 reappeared at the same position and accepted fresh infantry. Not a slide. **Full run failed:** 47 server assertions; prompt cancellation not established. Normal exit, 78.5°C, both restored.
 - 17:44 · [P69/E59](docs/tests/E59.md): ordinary German defender reached French HQ. Both garrison companies survived at 129 each; HQ blue after three minutes. Normal closure, 77.625°C, restored. One control, not a policy change.
