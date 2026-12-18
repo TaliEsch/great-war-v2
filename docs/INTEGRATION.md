@@ -1,6 +1,6 @@
 # The Great War V2 · private integration check 0.5
 
-**Offline build, not game-verified.** One mod, three single-player Skirmish cards. This combines the original Bellicourt field trial with the two stock-map assignments. It is not a replacement for either initial test. No installation or launch without separate clearance. No personal profiles, Steam client, desktop, saves, Workshop, uploads or sharing. A separate Proton prefix alone does not isolate Cloud.
+**Offline build, not game-verified.** One mod, three single-player Skirmish cards. This combines the original Bellicourt field trial with the two stock-map assignments. It is not a replacement for either initial test. No personal profiles, Steam client, desktop, saves, Workshop, uploads or sharing. A separate Proton prefix alone does not isolate Cloud.
 
 ## What to look for
 
@@ -10,13 +10,13 @@
 
 On the two stock maps, read the upper-left assignment and clock instead of the centre timer. HQs and initially neutral points are excluded. The assignment clock can advance during a pause in the contested battle countdown. No rewards or changes to victory, AI or supply rules. These are interpretations, not restored Historical Battles. No custom Belleau or Bourlon terrain, campaign or multiplayer here.
 
-## Disposable trial only, after both earlier checks
+## Archived build · no launch authorized
 
-1. Confirm a separately authorised, isolated test environment with no personal data or sync access. Verify stock behaviour and the two earlier private trials separately, then disable and remove the test copies with the game closed. Stop on any uncertainty.
-2. Check the archive SHA-256 against the private build record. Extract outside Mods into an empty private folder. Run `sha256sum -c SHA256SUMS` there. Expect this guide, `REVISION.txt` and **21 files** under `V2/`. Reject changes, extras or omissions.
-3. Copy only `V2/` to the disposable test user's `Documents/Petroglyph/TheGreatWar/Mods/`. Look for `Mods/V2/TheGreatWar_Mod.xml` beside the JPG and `Data/`. Never merge, nest or use a second V2 folder. Enable only **The Great War V2 0.5** in Mod Manager. The tile shows Bellicourt, 6 pieces and both other studies. Follow reload prompts; find all three added entries by name, not flag position.
-4. In short fresh skirmishes against the AI, check each seat at matching settings. After an assignment, return to the menu and select Bellicourt, then try the other assignment. Confirm the preview, start, timer, HUD and layout belong to the selected card on each change. Check again in reverse order. Stop for a missing entry, incorrect count, reused assignment, unexpected prompt, broken controls or script errors. Do not extend a trial just to see an outcome.
-5. To remove, disable V2, close the game and move only the disposable `V2/` folder out of Mods. If the manager won't open, close first and remove that same test copy. Recheck stock behaviour and absence of all three entries. Never force a save to load.
+This 0.5 tile shows Bellicourt, six pieces and two stock-map studies. Its manifest has 21 files under `V2/`. The paired 0.6 daily has no bonus assignments and a different Belleau card. Never install, activate or remove this archive manually. Only an explicitly dispatched play-test worker with an agreed contract may use the guarded runner with a released digest. Never force a save to load.
+
+### Original test questions
+
+In short fresh skirmishes against the AI, check each seat at matching settings. After an assignment, return to the menu and select Bellicourt, then try the other assignment. Confirm the preview, start, timer, HUD and layout belong to the selected card on each change. Check again in reverse order. Stop for a missing entry, incorrect count, reused assignment, unexpected prompt, broken controls or script errors. Do not extend a trial just to see an outcome.
 
 ## Limits
 
