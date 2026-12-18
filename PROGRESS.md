@@ -4,7 +4,7 @@
 
 **Verified milestones (separate, no growth credit):** [E10](docs/tests/E10.md) ×40 A→B with [E11](docs/tests/E11.md) ×11 A→A matched control; [E17](docs/tests/E17.md) German surrender → attacking Great Victory → Thionville 4→3; [E24](docs/tests/E24.md) loaded VALE bounds and saw two German companies in the May Advanced trench (narrow scan only); [E23](docs/tests/E23.md) Four Layers loaded and one company moved (no per-file effect inferred); [E25](docs/tests/E25.md) a paid trench returned empty on VALE after a hold and accepted a fresh garrison; [E27](docs/tests/E27.md) matched June after a push to the hold, ruling out this selector; [E40](docs/tests/E40.md) and [E41](docs/tests/E41.md) accepted the HQ handover; [E46](docs/tests/E46.md) also accepted expiry timing, not the full run. [E57](docs/tests/E57.md) verified one infantry crossing on Slice 2, not the whole launch.
 
-**Next expected mechanic: Better AI** · target HQ defence comparison 19 Dec if controls clear. [P74](workers/P74-contract.md) on 18 Dec targets a defended Belleau skirmish, not growth. No HQ policy before safety and controls. Growth at risk.
+**Next expected mechanic: Better AI** · target HQ defence comparison 19 Dec if controls clear. [P75](workers/P75-contract.md) targets the occupied Belleau HQ on 18 Dec, not growth. No HQ policy before safety and controls. Growth at risk.
 
 - [E10](docs/tests/E10.md): selected B after **losing**; a global test multiplier isn't movement earned in battle.
 - [E11](docs/tests/E11.md): held A after the matched loss; the control isolates selection, not possession or persistence.
@@ -17,6 +17,7 @@
 
 ## Latest results · 18 Dec UTC
 
+- 20:52 · [P74/E64](docs/tests/E64.md): German mine killed both guards before the contest at A. No attack on a manned position established. Complete logs, but 1,547 scorch shadow errors after the blast. Normal exit, 74.375°C, restored.
 - 20:06 · [P73/E63](docs/tests/E63.md): German infantry reached the French line; French troops fired at both approaches and both claims stayed blue in samples. Server lost 19,625 events during the strategic turn. No clean attacking control. Normal exit, 76.375°C, restored.
 - 19:22 · [P70/E60](docs/tests/E60.md): German first attack matched Rethel → Châtillon. French deployment Supply 624+190, not 640+190. No purchase or Begin. Server logger lost 19,583 events during the AI turn. Normal exit, 79°C, restored.
 - 18:41 · [P71/E61](docs/tests/E61.md): STOP without a confirmed order. P71b returned on a different terrain file. The paid Basic 03 reappeared at the same position and accepted fresh infantry. Not a slide. **Full run failed:** 47 server assertions; prompt cancellation not established. Normal exit, 78.5°C, both restored.
