@@ -3,7 +3,7 @@
 ## Active rules
 
 - [Deep Front first](#17-dec--same-size-slices-and-captured-trenches): equal windows, only the former enemy build zone overlaps. [Native pushes only](#17-dec--grade-depth-and-persistent-ground); preserve actual works and damage by depth. [No gameplay DLL now](#evening-16-dec-2026--deep-front-sliding-battlefield).
-- [AI resumes; entry witness first](#18-dec--ai-and-ground-studies-released). One Thionville join test; Held Ground not a substitute for a slide. [Prioritize mod play](#17-dec--gameplay-before-tools), freeze successful asset tools and leave unneeded worker slots empty.
+- [AI resumes; entry witness first](#18-dec--ai-and-ground-studies-released). [Tactical control next](#18-dec--tactical-entry-control); [fortifications queued](#18-dec--fortification-study-queued). One Thionville join test; Held Ground not a substitute for a slide. [Prioritize mod play](#17-dec--gameplay-before-tools), freeze successful asset tools and leave unneeded worker slots empty.
 - [Daily integrated build](#evening-16-dec-2026--quality-and-time-budget); verified-only trial 22 Dec evening unless cancelled. At least through mid-January, no freeze or final deadline. Two mechanics maximum. Test within 48 h of implementation or shrink/cut; [finished verified count](#17-dec--verified-mechanics-and-milestones) grows every 48 h. No resets.
 - [Build small](#evening-16-dec-2026--build-and-test-more-write-less). One design round at most; ≤10 busy workers, 6 GB free admission. [Independent contract before play](#evening-16-dec-2026--evidence-and-recovery); only evaluators grade and promote. Stop and write what failed / one change after 20 consecutive stalled actions or 8 failed attempts on one coding issue. Another 8 → fresh worker with notes.
 - [P workers play](#16-dec-2026-later--play-testing-in-the-game-recorded-by-claude) via the [lead-owned guard](#evening-16-dec-2026--lead-owns-runner-and-testing). One game or editor, offline single-player, restore saves and remove the mod. No manual profile/install access, Steam changes, secrets, spending or publishing. TEST stays private.
@@ -305,7 +305,7 @@ Owner via Claude, corrected: CPU turbo boost is on but capped at 4.8 GHz, enforc
 
 ## 18 Dec · AI and ground studies released
 
-Owner via Claude after spot-check: supersedes the 17 Dec AI pause and today's temporary hold. The private AI, map and Held Ground studies are available read-only, offline only. Bring what we use into the project through normal PR review. Keep game assets, generated maps and private inputs out of git. A source check, simulation or study's own test suite is not in-game proof. Still only two active mechanics and both 48-hour rules. The fortification planning study has not arrived.
+Owner via Claude after spot-check: supersedes the 17 Dec AI pause and today's temporary hold. The private AI, map and Held Ground studies are available read-only, offline only. Bring what we use into the project through normal PR review. Keep game assets, generated maps and private inputs out of git. A source check, simulation or study's own test suite is not in-game proof. Still only two active mechanics and both 48-hour rules. The [fortification study](#18-dec--fortification-study-queued) arrived separately.
 
 - **Better AI resumes.** Adopt threat-based HQ defence as the first intended improvement. **Test entry first**: can `AIDefaultPersonalities.xml` actually load our passive Lua wrappers around both stock AIs? Do not build more AI before that real-game witness. Report failure before redesigning. Claude confirmed the empty-list `avgTarget` in `EventManager.lua:1371` prevents `ADJUST_DEFENSE`, free currency in `PreBattleManager:Supplement` (643–655), and `data.SpottedTargetsOnly or true` in `AbilityManager.lua:168` cannot select false. Source findings, not live effects.
 - **Deep Front:** stock remains Slice 1. First proof is **one** Thionville extension, one Map Editor rebake of navigation, a real battle and units pathing across the join. About 105 regions have offline output; the study's batch report was replaced with a four-front rerun. No batch approval or quality claim.
@@ -318,3 +318,13 @@ Claude safety direction after P56 and P64: the runner must end the client itself
 ## 18 Dec · terrain smoothing closed
 
 Owner closed W72’s terrain-smoothing tests (#224) unmerged and kept the branch. Not on hold for review. W83 remains stopped under the separate [gameplay-first rule](#17-dec--gameplay-before-tools).
+
+## 18 Dec · tactical entry control
+
+Claude, after the [missing AI marker](docs/tests/E55.md) report: no redesign or unchanged retry. A silent marker cannot tell whether the engine ignored the script or one of the marker's own checks failed. Use one short behavioural test instead. Point only the tactical personality at a file that does nothing. No stock AI import, initializer or checks. Compare German deployment and movement with ordinary play. Keep Thionville separate. Not a player package, policy change or permission for engine work.
+
+## 18 Dec · fortification study queued
+
+Owner via Claude: the private fortification study is now available, read-only and offline. Read the design, strategy research, audit, integration checklist and probes as proposals. The audit found even suggested objects absent from game XML. Its corrections, measurements and rankings still need independent checks and real play. **Nothing starts before M1 passes and the threat-based HQ defence item.** No third slot or clock reset.
+
+The owner wants reproducible but varied layouts: a seeded doctrine per battle, randomness bounded to near-best options, every approach covered and no repeat of the last layout. Merely making a repeat less likely is not enough. Verify the ability to remember that layout before claiming it.
