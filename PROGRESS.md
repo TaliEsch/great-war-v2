@@ -17,6 +17,7 @@
 
 ## Latest results · 18 Dec UTC
 
+- 10:13 · [P61/E51](docs/tests/E51.md): General 0.13 matched no-order expiry 23:31/1 → 23:30 failed. Battle continued, normal exit and restoration, peak 76.875°C. **All four checks passed**. Keep this exact ZIP for the 22 Dec checkpoint.
 - 09:40 · [Thionville Slice 2](docs/tests/route.md#save-as-review): one SHARED Save As. Bounds, territory and CPD unchanged; new GPD geometry. Accepted for a private crossing check, not proof of pathing.
 - 09:15 · [P60/E50](docs/tests/E50.md): first-client 0.13 handover complete at 24:12. Original moved north; replacement stayed at HQ. Normal Minor Loss, client exit and restoration, peak 76.125°C. Accepted baseline for P61.
 - 08:36 · [P59/E49](docs/tests/E49.md): 0.13 alone Loaded without restart. Central infantry left the Belleau trench near Y. No Relief order. Normal exit, peak 79.375°C, restored. Both skirmish checks passed.
@@ -60,7 +61,7 @@
 
 ## Daily and scope
 
-**0.13 `v2-day4.2`** · `5df3420caf6b` [combined candidate](docs/TRIAL.md), staged with `python3 -B -m tools.daily --integrated --install`. Last Relief package. Keep the 0.6 subset unless all four pass on this seal.
+**0.13 `v2-day4.2`** · `5df3420caf6b` [combined candidate](docs/TRIAL.md), staged with `python3 -B -m tools.daily --integrated --install`. Last Relief package. Selected for the verified-only trial, no TEST.
 **0.12 `v2-day4.1`** · `d5b5b3fb42e2` [Relief in place](docs/RELIEF.md). Staged from clean master using `python3 -B -m tools.daily --install --relief`. Separate campaign archive: nine Lua files, sole 1916 script binding, no age override, new map, economy edits or TEST commands. Not the 22 Dec trial.
 
 **0.6 `v2-day4`** · `8c306755d04e`, [two private skirmishes](docs/DAILY.md). Staged from clean master with `python3 -B -m tools.daily --install`. Of 31 mod files, only the two entry scripts differ from Day 2; both match exactly after StyLua. No campaign changes. [Archive pin](HANDOFF.md#operational-pins).
@@ -76,18 +77,18 @@
 | Feature | Idea / priority | Built | In-game verified | In next candidate |
 |---|---|---|---|---|
 | Deep Front: sliding battlefield, trenches and ground | MUST | Two offset windows built; VALE returned after a hold, no shifted return | No | No |
-| Campaign battle variety: raids, holds, breakthroughs, sieges | MUST | [Offline hold](docs/tests/orders.md) on master; [Stage 8: parked](docs/egm/goldfish/orders/draft8_zoom_out.report.md); [HQ relief](docs/RELIEF.md) | **Yes**, [one optional opening objective](docs/tests/E47.md), not the system | 0.13 under test |
+| Campaign battle variety: raids, holds, breakthroughs, sieges | MUST | [Offline hold](docs/tests/orders.md) on master; [Stage 8: parked](docs/egm/goldfish/orders/draft8_zoom_out.report.md); [HQ relief](docs/RELIEF.md) | **Yes**, [one optional opening objective](docs/tests/E47.md), not the system | 0.13 |
 | Home-front choices and delayed consequences | MUST | Partial: [1916 ballot → relief](docs/designs/crises.md), offline rule only; no delivery | No | No |
 | Multi-turn offensive preparation | MUST | Partial: [Verdun commitment](docs/designs/preparation.md) offline; duration cut after P7/P38, staging site cut after [P39](docs/tests/E29.md) | No | No |
 | Seasons and mud | SHOULD | No V2 change | No | No |
-| [Better AI and fair difficulty](docs/research/ai-opponent.md) | SHOULD · entry first | Stock observations only; no matched arms or V2 change | No | No |
+| [Better AI and fair difficulty](docs/research/ai-opponent.md) | SHOULD · entry first | Passive [entry probe](docs/tests/ai-entry.md) sealed; no policy change | No | No |
 | Rail logistics | SHOULD | No rail rules | No | No |
 | Supply order size | Logistics pilot | [1,000 Gold per order](docs/designs/preparation.md#supply-orders--08-pilot), not rail or a delivery delay | **Yes**, [P5 F04b–F07b](docs/tests/preparation.md#p5--one-order-settled), [E1 audit](docs/tests/E1.md): −1,000 Gold, +400 Supply, (5) → (4) | No, 0.8 only |
 | [Research labs and unlock economy](docs/designs/research.md) | XML-only labs and unlock payment cut | No implementation | No | No |
 | Frontline upkeep | [Cut: quote and settlement missing](docs/designs/upkeep.md); see [shared economy](docs/designs/campaign-v2.md#one-campaign-economy) | No | No | No |
 | Lessons and doctrine | COULD | No | No | No |
-| Belleau Waist | First play check | Skirmish; paint only, no forest effects | **Yes**, setup, movement and AI capture [A02–17](docs/tests/day2-results.md); [Central deployment and movement](docs/tests/E31.md) on Day 4 | 0.6; 0.13 field passed |
-| Bellicourt | Second play check | Ordinary skirmish; M7 untested | **Yes**, [C05c–C10](docs/tests/day2-results.md#p1--1024-utc--field-pass-y-interrupted) movement and AI capture; [Central deployment and movement](docs/tests/E30.md) on Day 4. Y transit unknown | 0.6; 0.13 field passed |
+| Belleau Waist | First play check | Skirmish; paint only, no forest effects | **Yes**, setup, movement and AI capture [A02–17](docs/tests/day2-results.md); [Central deployment and movement](docs/tests/E31.md) on Day 4 | 0.13 |
+| Bellicourt | Second play check | Ordinary skirmish; M7 untested | **Yes**, [C05c–C10](docs/tests/day2-results.md#p1--1024-utc--field-pass-y-interrupted) movement and AI capture; [Central deployment and movement](docs/tests/E30.md) on Day 4. Y transit unknown | 0.13 |
 | Bourlon | Third play check | Partial: sparse editor field, no working woods | No | No |
 | New maps in campaign | MUST | Private VALE loaded; no verified shift | No | No |
 | Foothold, line inspection and HUD | Skirmish controls | Two stock-map prototypes, Lua only | No | No |
