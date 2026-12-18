@@ -4,7 +4,7 @@
 
 **Verified milestones (separate, no growth credit):** [E10](docs/tests/E10.md) ×40 A→B with [E11](docs/tests/E11.md) ×11 A→A matched control; [E17](docs/tests/E17.md) German surrender → attacking Great Victory → Thionville 4→3; [E24](docs/tests/E24.md) loaded VALE bounds and saw two German companies in the May Advanced trench (narrow scan only); [E23](docs/tests/E23.md) Four Layers loaded and one company moved (no per-file effect inferred); [E25](docs/tests/E25.md) a paid trench returned empty on VALE after a hold and accepted a fresh garrison; [E27](docs/tests/E27.md) matched June after a push to the hold, ruling out this selector; [E40](docs/tests/E40.md) and [E41](docs/tests/E41.md) accepted the HQ handover; [E46](docs/tests/E46.md) also accepted expiry timing, not the full run. [E57](docs/tests/E57.md) verified one infantry crossing on Slice 2, not the whole launch.
 
-**One growth target by 20 Dec 07:17 UTC: Better AI · [forward HQ defence](ARCHITECTURE.md#forward-block).** [W89](workers/W89-report.md) reviewed; [the decision rule](mod/Data/luaversions/current/lua/V2/Mechanics/block.lua) started 18 Dec 21:54 UTC. Offline only. Target P76/P77 on 19 Dec: attack toward Y with the stock and changed responses, then check a quiet flank. Require a paid reinforcement to block the approach and visibly change the fight. [P75](workers/P75-contract.md) is an attacking control, not growth.
+**One growth target by 20 Dec 07:17 UTC: Better AI · [forward HQ defence](ARCHITECTURE.md#forward-block).** [W89](workers/W89-report.md) reviewed; [the decision rule](mod/Data/luaversions/current/lua/V2/Mechanics/block.lua) started 18 Dec 21:54 UTC. Offline only. Target P76/P77 on 19 Dec: attack toward Y with the stock and changed responses, then check a quiet flank. Require a paid reinforcement to block the approach and visibly change the fight. [First kit](docs/tests/approach.md): compare the recommendation with the unaltered stock choice, no promotion.
 
 - [E10](docs/tests/E10.md): selected B after **losing**; a global test multiplier isn't movement earned in battle.
 - [E11](docs/tests/E11.md): held A after the matched loss; the control isolates selection, not possession or persistence.
@@ -13,10 +13,11 @@
 ## Active slots
 
 1. **[Deep Front restored first](docs/tests/deep-front.md#one-battlefield-per-capture-level), 18 Dec:** one [fixed map per region and depth](docs/designs/deep-front.md#production-plan), then stock seasons. Retain works and damage. Selector fallback qualifies at project end only. Home Front waits.
-2. **Better AI:** [E58](docs/tests/E58.md) accepted tactical entry and behaviour, not the clean run. Close M1 packages. Forward block in implementation; no policy run before safe controls. Original clocks. Fortifications queued after M1 and HQ defence.
+2. **Better AI:** [E58](docs/tests/E58.md) accepted tactical entry and behaviour, not the clean run. Close M1 packages. Ordinary roles passed separately ([E59](docs/tests/E59.md), [E65](docs/tests/E65.md)). Forward block in implementation. Original clocks. Fortifications queued after M1 and HQ defence.
 
 ## Latest results · 18 Dec UTC
 
+- 22:46 · [P75/E65](docs/tests/E65.md): German conscripts fought the British HQ guard in melee, then surrendered. 117 of 225 defenders survived. Stock skirmish attack control only. Normal exit, 74.375°C, restored.
 - 21:42 · [P72/E62](docs/tests/E62.md): P72 stopped on preview failure. P72b confirmed three enemy capture marks after surrender and a 4→3 push. 74 removal messages but 144 entries both before and after. Retention unknown. Normal exit, 77.625°C, both restored.
 - 20:52 · [P74/E64](docs/tests/E64.md): German mine killed both guards before the contest at A. No attack on a manned position established. Complete logs, but 1,547 scorch shadow errors after the blast. Normal exit, 74.375°C, restored.
 - 20:06 · [P73/E63](docs/tests/E63.md): German infantry reached the French line; French troops fired at both approaches and both claims stayed blue in samples. Server lost 19,625 events during the strategic turn. No clean attacking control. Normal exit, 76.375°C, restored.
@@ -94,7 +95,7 @@
 | Home-front choices and delayed consequences | MUST | Partial: [1916 ballot → relief](docs/designs/crises.md), offline rule only; no delivery | No | No |
 | Multi-turn offensive preparation | MUST | Partial: [Verdun commitment](docs/designs/preparation.md) offline; duration cut after P7/P38, staging site cut after [P39](docs/tests/E29.md) | No | No |
 | Seasons and mud | SHOULD | No V2 change | No | No |
-| [Better AI and fair difficulty](docs/research/ai-opponent.md) | SHOULD · entry first | [Tactical binding and empty control](docs/tests/E58.md) observed; no policy change | No | No |
+| [Better AI and fair difficulty](docs/research/ai-opponent.md) | SHOULD · entry first | [Forward block](ARCHITECTURE.md#forward-block) offline, shadow first | No | No |
 | Rail logistics | SHOULD | No rail rules | No | No |
 | Supply order size | Logistics pilot | [1,000 Gold per order](docs/designs/preparation.md#supply-orders--08-pilot), not rail or a delivery delay | **Yes**, [P5 F04b–F07b](docs/tests/preparation.md#p5--one-order-settled), [E1 audit](docs/tests/E1.md): −1,000 Gold, +400 Supply, (5) → (4) | No, 0.8 only |
 | [Research labs and unlock economy](docs/designs/research.md) | XML-only labs and unlock payment cut | No implementation | No | No |

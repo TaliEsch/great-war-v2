@@ -122,6 +122,7 @@ local signatures = {
     ['PGGame.Get_Trench_Max_Occupation'] = 'any',
     ['PGServer.Get_Current_Defender_Strategic_Region'] = '',
     ['PGServer.Get_Current_Front_Battle_Count'] = '',
+    ['PGServer.Console_Log'] = 'string',
     ['PGServer.Kill_Object'] = 'any',
     ['PGServer.Get_Current_Front_Age'] = '',
 }

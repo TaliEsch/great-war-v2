@@ -1,5 +1,5 @@
 -- One reinforcement, two human companies. Exercise real Store/Core, not pathfinding.
-local _, check, fixture = dofile('tools/lua/harness.lua')
+local hostFixture, check, fixture = dofile('tools/lua/harness.lua')
 local rule, cfg, rt, lib, readLib, sandbox = fixture.mechanic('block', arg[1])
 check(not rt.config.enabled and not rt.config.effects)
 rt.config.enabled, rt.modules = true, { { rule = rule, data = cfg } }
@@ -575,18 +575,190 @@ inspect(function(f)
 end)
 print('picket: sighting, purchase, reservation, stance and identity checks')
 
+local function fill(dst, src)
+    for k, v in pairs(src) do
+        dst[k] = v
+    end
+    return dst
+end
+
+-- Check entry dispatch with the restricted global table when stock is available.
+-- The engine still owns the initial call to InitializeAI and the resulting timers.
+local function entry(f, env, fault)
+    local _, _, restricted = hostFixture(arg[1])
+    local user = restricted and restricted:new():get_sandbox_env() or sandbox()
+    local root = arg[2]
+    local stages, logs, rows = {}, {}, {}
+    local delegate = 0
+    user.PG, user.PG_Import = { IsLoad = fault == 'load' }, env.PG_Import
+    env.PG_Import('Libs.AI.PGAI').Get_Local_Player = f.host.localPlayer
+    env.PG_Import('Libs.PGServer').Console_Log = function(text)
+        logs[#logs + 1] = text
+    end
+    local misc = env.PG_Import('Design.Misc')
+    misc.ListBoxText_Set_Text = function(group, handle, text, translate)
+        local row = assert(tonumber(handle:match('^designerTextListBoxrow([12])$')))
+        check(row and group == 'designerTextListBox' and translate == false)
+        rows[row] = text
+    end
+    misc.ListBoxText_Set_Hidden = function(group, hidden)
+        check(group == 'designerTextGroup' and not hidden)
+    end
+    user.require = function(name)
+        local path = name:gsub('%.', '/') .. '.lua'
+        local stage = name:match('^AI%.V2_TEST_(%w[%w_]*)$')
+        if stage then
+            stages[#stages + 1] = stage
+            if root then
+                readLib(root .. path, user)
+            end
+        elseif name:match('^V2%.') then
+            return readLib((root or 'mod/Data/luaversions/current/lua/') .. path, user)
+        elseif name == 'AI.TGWAI' then
+            delegate = delegate + 1
+            if fault == 'delegate' then
+                return 'failed'
+            elseif arg[1] then
+                readLib(arg[1] .. 'lua/' .. path, user)
+            else
+                user.InitializeAI = constant(true)
+                user.PGAI = env.PG_Import('Libs.AI.PGAI')
+                user.DefenseManager = env.PG_Import('AI.DefenseManager')
+                user.PGGame, user.PGServer = f.host.game, env.PG_Import('Libs.PGServer')
+                user.Misc = misc
+            end
+        elseif name == 'AI.AICommon' then
+            readLib(arg[1] .. 'lua/' .. path, user)
+        else
+            check(
+                name == 'AI.data.ModCompanyData'
+                    or name == 'AI.AITarget'
+                    or name == 'AI.AIThreat'
+                    or name == 'AI.AIGoal',
+                name
+            )
+        end
+        return true
+    end
+    readLib(root and root .. 'AI/V2_TESTApproach.lua' or 'tools/lua/V2_TESTApproach.lua', user)
+    check(delegate == 1)
+    user.AIData = f.data
+    return stages, logs, rows
+end
+local function entryGates()
+    for fault, expected in pairs({
+        delegate = 'delegate_failed',
+        load = 'load',
+        bad = 'install_failed',
+        fresh = 'ready',
+    }) do
+        local f, env = scene(), sandbox()
+        local d = env.PG_Import('AI.DefenseManager')
+        local function original(self, amount)
+            check(self == d and amount == 1)
+        end
+        d.SpawnDefenders = original
+        if fault ~= 'bad' then
+            d.AllocateTrenches = original
+        end
+        f.bind(d, {})
+        local stages = entry(f, env, fault)
+        check(#stages == 1 and stages[1] == expected, fault)
+        check((d.SpawnDefenders ~= original) == (fault == 'fresh'))
+        if fault == 'fresh' then
+            f.data.TutorialActive = true
+            d:SpawnDefenders(1)
+            d:SpawnDefenders(1)
+            check(#stages == 2 and stages[2] == 'excluded')
+        end
+    end
+end
+entryGates()
+print('approach: single delegate, load, setup failure and tutorial refusal')
+
+-- Exercise the receipt channels without private files or a stock timer.
+local function receiptCase(mode)
+    local f, env = observed(), sandbox()
+    local d = env.PG_Import('AI.DefenseManager')
+    f.bind(d, f.tm)
+    fill(env.PG_Import('Libs.PGGame'), f.host.game)
+    fill(env.PG_Import('Libs.PGServer'), f.host.server)
+    fill(env.PG_Import('Design.Misc'), f.host.misc)
+    f.refs[32].coords, f.refs[33].coords = pos(0, -3900), pos(0, -4000)
+    d.SpawnDefenders = function(self, amount)
+        check(self == d and amount == 1)
+        change(f)
+        return { f.unit }
+    end
+    d.AllocateTrenches = function(self, list, explicit, focus)
+        check(self == d and list[1] == f.row and not explicit and focus == (mode == 'mismatch'))
+        f.tm.Companies[f.unit] = f.anchor
+    end
+    local stages, logs, rows = entry(f, env)
+    d:SpawnDefenders(1)
+    check(logs[1] == 'HQ paid #73 -3 S2' and rows[2] == 'S2', table.concat(stages, ','))
+    f.advance()
+    if mode == 'guard' then
+        f.guards = 1
+    end
+    d:AllocateTrenches({ f.row }, nil, mode == 'mismatch')
+    local first, detail = 'HQ shadow #73 -3 A90 R90', 'S2/2 L51 T86 +25'
+    if mode == 'guard' then
+        first, detail = 'HQ stock #73 -3 A90 R90', 'S2/2 guard'
+    elseif mode == 'mismatch' then
+        first, detail = 'HQ mismatch #73 -3', 'S2'
+    end
+    check(table.concat(stages, ',') == 'ready,eligible,paid,' .. mode, table.concat(stages, ','))
+    check(rows[1] == first and rows[2] == detail and logs[2] == first .. ' ' .. detail, logs[2])
+    if mode == 'mismatch' then
+        f.refs[12] = nil
+        d:SpawnDefenders(1)
+        check(stages[5] == 'opening_fault' and logs[3] == 'HQ opening-fault -')
+        check(rows[1] == first and rows[2] == detail)
+    end
+end
+receiptCase('shadow')
+receiptCase('guard')
+receiptCase('mismatch')
+
+local function firstPulse(f, env, d, probe, active, wrapped)
+    local stages, logs, rows
+    if wrapped then
+        stages, logs, rows = entry(f, env)
+        check(stages[1] == 'ready', stages[1])
+    else
+        adapter.install(rt, d, probe, active)
+    end
+    d.DefenseUpdate({ self = d })
+    check(f.balance == 77, 'stock purchase')
+    if wrapped then
+        check(stages[2] == 'eligible' and stages[3] == 'paid', table.concat(stages, ','))
+        check(logs[1] == 'HQ paid #73 -3 S2' and rows[2] == 'S2')
+    else
+        check(f.reports[1] == 'paid' and f.token.debit == 3)
+    end
+    return stages, logs, rows
+end
+
+local function confirmAssignment(f, stages, logs, rows, active, requests, selections)
+    local expected = active and f.post or f.anchor
+    if stages then
+        check(stages[4] == 'shadow' and #stages == 4, table.concat(stages, ','))
+        check(rows[1] == 'HQ shadow #73 -3 A90 R90' and rows[2] == 'S2/2 L51 T86 +25', logs[2])
+        check(logs[2] == rows[1] .. ' ' .. rows[2])
+    else
+        check(f.reports[2] == (active and 'block' or 'shadow'), f.reports[2])
+        check(f.decision.trench == f.post.n and f.token.actual == expected.n and f.token.reserved == expected.n)
+    end
+    check(#requests == 1 and requests[1] == expected and selections == (active and 1 or 2))
+end
+
 -- Private stock manager path from timer entry to the garrison order. Keep the
 -- native spawn and payment, geometry, troop choices and engine callbacks fake.
-local function replay(active)
+local function replay(active, wrapped)
     local f = scene()
     local env = sandbox()
     local g, s, data = f.host.game, f.host.server, f.data
-    local function fill(dst, src)
-        for k, v in pairs(src) do
-            dst[k] = v
-        end
-        return dst
-    end
     local function stock(name)
         local path = arg[1] .. 'pglua/' .. name:gsub('%.', '/') .. '.lua'
         return fill(env.PG_Require(name), readLib(path, env))
@@ -655,19 +827,15 @@ local function replay(active)
     data.PreviousMovement = {}
     d.DefensePulseCount, d.DefenseTick = 0, 5
     d.AIAllocation = { GetAllocatedItem = constant(f.unit.kind) }
-    adapter.install(rt, d, probe, active)
-    d.DefenseUpdate({ self = d })
-    check(f.reports[1] == 'paid' and f.balance == 77 and f.token.debit == 3, 'stock purchase')
+    local stages, logs, rows = firstPulse(f, env, d, probe, active, wrapped)
     check(data.AvailableReinforcements[f.unit.kind] == 3 and #requests == 0 and selections == 1)
     f.advance()
     fire()
-    local expected = active and f.post or f.anchor
-    check(f.reports[2] == (active and 'block' or 'shadow'), f.reports[2])
-    check(f.decision.trench == f.post.n and f.token.actual == expected.n and f.token.reserved == expected.n)
-    check(#requests == 1 and requests[1] == expected and selections == (active and 1 or 2))
+    confirmAssignment(f, stages, logs, rows, active, requests, selections)
 end
 if arg[1] then
     replay(false)
     replay(true)
+    replay(false, true)
     print('stock DefenseUpdate: same purchase, distinct garrison requests')
 end

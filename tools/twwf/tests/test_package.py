@@ -612,6 +612,44 @@ class FinishTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 package._entry_bindings(broken, silent=True)
 
+    def test_approach_redirects_only_balanced_to_the_shadow_reader(self):
+        raw = self._personalities()
+        with self._commanders(raw) as (out, expected):
+            with self.assertRaises(ValueError):
+                package.approach_archive("HEAD", out, self.fail)
+            seen = []
+            with patch.object(package, "ENTRY_SOURCES", expected):
+                pin = package.approach_archive("HEAD", out, seen.append)
+            self.assertEqual(seen, [out / package.TEST_ROOT])
+            with ZipFile(package.WORK / pin[0]) as archive:
+                self.assertEqual(archive.read("INSTALL.md"), Path("docs/tests/approach.md").read_bytes())
+            files = package.readback(seen[0])
+            with self.assertRaisesRegex(ValueError, "TEST content"):
+                package.player_only(files)
+            with self.assertRaises(ValueError):
+                package.original(pin)
+            bindings = files.pop("Data/XML/AIDefaultPersonalities.xml")
+            self.assertEqual(bindings, raw.replace(b"TGWAI", b"V2_TESTApproach"))
+            self.assertEqual(
+                ET.canonicalize(files[package.CONFIG], strip_text=True),
+                "<ModConfigs><ModConfig></ModConfig></ModConfigs>",
+            )
+            self.assertEqual(ET.fromstring(files[META]).findtext("ModInfo/Name"), "V2_TEST approach")
+            modules = "Log Util Store Config Core Hooks Mechanics/block Mechanics/blockData Reserve Picket"
+            for module in modules.split():
+                path = f"{package.LUA}V2/{module}.lua"
+                self.assertEqual(files.pop(path), Path("mod", path).read_bytes())
+            ai = package.LUA + "AI/V2_TEST"
+            self.assertEqual(files.pop(ai + "Approach.lua"), Path("tools/lua/V2_TESTApproach.lua").read_bytes())
+            stages = (
+                "ready eligible excluded paid unmatched mismatch overlap interrupted "
+                "delegate_failed load install_failed guard quiet divided covered breach race shadow "
+                "opening_fault purchase_fault decision_fault receipt_fault"
+            )
+            for stage in stages.split():
+                self.assertEqual(files.pop(f"{ai}_{stage}.lua"), b"-- V2_TEST: passive decision receipt.\n")
+            self.assertEqual(set(files), {META, package.ART, package.CONFIG})
+
     def test_silent_only_changes_tactical_commander_on_wallet_field(self):
         raw = self._personalities()
         stem, *pin = package.KITS["belleau"]
@@ -819,6 +857,7 @@ class FinishTest(unittest.TestCase):
             ("ordinary.lua", Path(package.TEST_STATE).read_bytes()),
             ("ordinary.lua", Path(package.TEST_WALLET).read_bytes()),
             ("ordinary.lua", Path("tools/lua/V2_TESTRoute.lua").read_bytes()),
+            ("ordinary.lua", Path("tools/lua/V2_TESTApproach.lua").read_bytes()),
             ("ordinary.lua", Path(package.TEST_COMMAND).read_bytes()),
             ("ordinary.lua", Path(package.TEST_OFFER).read_bytes()),
             ("ordinary.lua", b"HARDCHOICE_AI_SURRENDER_AS_GERMANS_00"),

@@ -138,6 +138,16 @@
         "PGGame": "{Get_First_Player_Of_Faction: fun(index: integer): userdata?}",
         "TGWStrategicAI": "{AIPlayer?: userdata, CampaignNumber: integer, StartingTurn: integer, GameRound: integer, TutorialActive?: boolean, Precipitation: number}"
     },
+    "approach": {
+        "require": "fun(name: string): any",
+        "InitializeAI": "fun(player: integer)",
+        "PGGame": "{Get_Is_Campaign: fun(): boolean}",
+        "PGAI": "{Get_Local_Player: fun(): userdata?}",
+        "PGServer": "{Console_Log: fun(message: string)}",
+        "Misc": "{ListBoxText_Set_Text: fun(group: string, row: string, text: string, translate: boolean), ListBoxText_Set_Hidden: fun(group: string, hide: boolean)}",
+        "AIData": "{GamePhase?: string}",
+        "DefenseManager": "V2Defence"
+    },
     "tactical": {
         "require": "fun(name: 'AI.TGWAI'|'AI.V2_TESTEntry'): boolean|string|nil",
         "InitializeAI": "fun(player: integer)",
