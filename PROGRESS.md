@@ -12,11 +12,13 @@
 
 ## Active slots
 
-1. **[Deep Front restored first](docs/tests/deep-front.md#one-battlefield-per-capture-level), 18 Dec:** one separate battle map per capture level, persistent works and damage. Selector fallback qualifies at project end only. Home Front waits.
+1. **[Deep Front restored first](docs/tests/deep-front.md#one-battlefield-per-capture-level), 18 Dec:** one [fixed map per region and depth](docs/designs/deep-front.md#production-plan), then stock seasons. Retain works and damage. Selector fallback qualifies at project end only. Home Front waits.
 2. **Better AI:** [E58](docs/tests/E58.md) accepted tactical entry and behaviour, not the clean run. Close M1 packages. Need safe matched controls. No policy. Original clocks. Fortifications queued after M1 and HQ defence.
 
 ## Latest results · 18 Dec UTC
 
+- 18:41 · [P71/E61](docs/tests/E61.md): STOP without a confirmed order. P71b returned on a different terrain file. The paid Basic 03 reappeared at the same position and accepted fresh infantry. Not a slide. **Full run failed:** 47 server assertions; prompt cancellation not established. Normal exit, 78.5°C, both restored.
+- 17:44 · [P69/E59](docs/tests/E59.md): ordinary German defender reached French HQ. Both garrison companies survived at 129 each; HQ blue after three minutes. Normal closure, 77.625°C, restored. One control, not a policy change.
 - 16:49 · **Cut the fixed extension as a campaign method** (start 08:50, [P63](docs/tests/E53.md) and [P67](docs/tests/E57.md) played). British #89 crossed to Y +5172 at full strength. Gaps in the woods and missing first-client log prevent full certification. Normal exit, 74.375°C, restored. Build-time selection cannot respond to a push. Stop after two packages. Preserve the slide goal; no gameplay DLL or Held Ground substitute.
 - 15:53 · [P68/E58](docs/tests/E58.md): stopped at the notice, removed and restored. Fresh P68b opened Silent. Same roster as P66, no deployment or visible advance. Safety failed on extra client and graphics file misses, no script error observed. Normal exit, 72.125°C, removed and restored.
 - 15:04 · [P66/E56](docs/tests/E56.md): flat XML selected our commander, both tactical data imports resolved, German population 0 → 26 with advance. Failed clean-run gate: three pre-start ClickScript misses. Separate scalar XML assertions; remove server list. Normal exit, 74.5°C peak, restored, 65 log files preserved.
