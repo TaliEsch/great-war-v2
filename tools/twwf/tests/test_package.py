@@ -648,6 +648,33 @@ class FinishTest(unittest.TestCase):
             files[package.LUA + "MapScripts/V2_TESTWallet.lua"] = Path(package.TEST_WALLET).read_bytes()
             self.assertEqual(result, files)
 
+    def test_march_preserves_the_route_and_adds_only_the_empty_opponent(self):
+        raw = self._personalities()
+        field = sample([package.LUA + "MapScripts/V2_TESTRoute.lua", "Data/Art/hill.ted"])
+        field[META] = Path("mod", META).read_bytes()
+        xml = "Data/XML/AIDefaultPersonalities.xml"
+        with (
+            self._commanders(raw) as (out, expected),
+            patch.object(package, "ENTRY_SOURCES", expected),
+            patch("tools.maps.mapformat.route.assemble", return_value=(field.copy(), (1, 2))),
+            patch("tools.maps.mapformat.route.replay") as replay,
+        ):
+            with self.assertRaises(ValueError):
+                package._silent_opponent({xml: b"conflict"})
+            package.route_archive("HEAD", out, "lua", march=True)
+            root = out / package.TEST_ROOT
+            replay.assert_called_once_with("lua", root, package.WORK / "game/ModTools/src", (1, 2))
+            sealed = package.readback(root)
+            self.assertEqual((out / "INSTALL.md").read_bytes(), Path(package.ROUTE_GUIDE).read_bytes())
+            with self.assertRaisesRegex(ValueError, "TEST content"):
+                package.player_only(sealed)
+            self.assertEqual(ET.fromstring(sealed[META]).findtext("ModInfo/Name"), "V2_TEST march")
+            self.assertEqual(sealed.pop(xml), raw.replace(b"TGWAI", b"V2_TESTSilent"))
+            self.assertEqual(sealed.pop(package.LUA + "AI/V2_TESTSilent.lua"), b"-- V2_TEST: intentionally no tactical commander.\n")
+            for key in (META, package.ART):
+                del sealed[key], field[key]
+            self.assertEqual(sealed, field)
+
     def test_duty_seals_only_pinned_tactical_entry_and_empty_import(self):
         files = sample([package.LUA + "MapScripts/V2_WAIST_00.lua"])
         files[META] = Path("mod", META).read_bytes()

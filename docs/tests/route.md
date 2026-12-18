@@ -2,6 +2,8 @@
 
 **Private TEST only. No permission to launch.** One Allied skirmish, build 17044257. Pick `V2 | Bezonvaux: Beyond the ridge`. The first strip repeats terrain from the undated stock Thionville map. March from the trench by the eastern Allied flag onto the new ridge. A route arrow isn't enough: watch the same infantry get there.
 
+**P67 only:** `python3 -B -m tools.finish --TEST march` packages the same field, entry and reader with the [empty tactical opponent](silent.md). General 0.1 `V2_TEST march` only. This global TEST override disables normal opposition: never play another field, a campaign or a save with it. Check the engine open and report any opposition separately. Require the [crossing contract](../../workers/P67-contract.md); the earlier `route` package below is retired after [combat interrupted P63](E53.md).
+
 ## Read the march
 
 - British, Early War, Summer, Soldier, Infantry, 20 minutes. Accept the provided layout. Match both commands and both pairs of flags to the preview. Use the **map's** north, not screen up. Watch for broken slopes, scenery, wire, river approaches, incomplete works or entry through the wrong rear. Record what is visible; do not assume the painted river blocks movement.
