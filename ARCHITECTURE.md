@@ -96,6 +96,8 @@ Use the same quote, eligibility, affordability and settlement rules for human an
 
 ### Better AI and fair difficulty
 
+**[Campaign controls](workers/P69-contract.md):** `v2-day4` changes neither campaign nor commander. Require stock strategic and tactical `rb` opens in the retained server windows and visible action after Begin. Run each role separately. Attribute ClickScript searches to the exact instance before startup, distinguish diagnostics per process on restart, and reject unexpected script, display or control faults. No observer, alternate data, extra units or command interception.
+
 **[M1 passive witness](OWNER-DECISIONS.md#18-dec--ai-and-ground-studies-released), [reviewed](workers/W87-report.md) for [one private package](workers/P62-contract.md).** `tools.finish --TEST entry` generates a private TEST copy of `Data/XML/AI/AIDefaultPersonalities.xml` from the exact stock input at packaging. Change only the Balanced and BalancedStrategic script pointers. Each thin Lua entry requires its stock file once and leaves decisions, startup, weather and budgets alone. No manager forks, hooks on decisions, new RNG or saved policy. Keep these files out of daily builds. No policy module before live entry proof.
 
 [E52](docs/tests/E52.md) did not see a strategic receipt. Loading the kit, entering a wrapper, returning from stock initialization, satisfying the guards, sending an objective and displaying it are separate events. [P64](docs/tests/E54.md) never reached Loaded. [E55](docs/tests/E55.md) saw the same opening, ordinary live play and a clean return but no tactical marker. One package spent. Retire this display path: silence cannot identify the failed stage.
