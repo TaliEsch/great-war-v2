@@ -1,0 +1,21 @@
+# The Great War V2 0.12 · Relief in place
+
+**Private campaign prototype.** English, single player. Not the skirmish trial. No strategic reward, score bonus or change to victory conditions. The only assignment is a change of guard at the Allied command trench. Only the designated P worker may launch it. No multiplayer, existing saves, manual installation or distribution.
+
+## The order
+
+Fresh Allied campaign, 1916, Soldier. In May, attack Thionville from Verdun and choose to play the battle. The assignment is optional: you can keep a reserve for the attack instead. The normal objectives and battle clock still count. This order is for the opening attack only. A later return, a different front or a reloaded battle is outside this test.
+
+1. Find the Allied command trench under the HQ star. Deploy **one** regular French infantry company in it and keep another just outside. Remember which is which. Start the battle with only the first company inside.
+2. On the relief countdown, send the second into the same trench. Wait until both are in and the assignment tells you to send the first out. Do not empty the post.
+3. Move the original company clear. Keep the replacement alone inside and both companies fit for duty for five one-second observations. Breaking, surrendering or withdrawing troops cannot complete the handover. Finish by the 90th game second. The assignment reports its own result, not the outcome of the battle. Missing or unreadable reports are not success.
+
+Read the seconds on the **Relief** line. The battle clock can stop during a fight for a command trench. That does not give you more time for this order.
+
+`Relief failed` means a check failed or the deadline expired. `Relief unavailable` means the assignment could not start or be tracked. There is no retry in the same battle. Neither message means you lost the battle.
+
+## Guarded test only
+
+Lead command on clean master under a heavy claim: `python3 -B -m tools.daily --relief`. `--install` additionally checks a new uninitialized scratch prefix only. Do not launch there. Check the tagged revision, archive digest and SHA256SUMS in private scratch space. Expect 13 members under V2: nine Lua files, two XML registrations, manager metadata and the tile. No replacement maps, economy, date, active observer, TEST tools or skirmish cards.
+
+Require an agreed contract, evidence preflight and explicit lead release before the P worker uses `../real-game-run --mod <sealed.zip> [minutes]`. Require General **The Great War V2 0.12** alone Loaded, with the Relief in place tile. Follow all runner and stop rules. Record any activation and restart. Stop for unfamiliar prompts, Steam authentication, mismatched content or script errors. Never adjust other mods. Exit normally without saving and confirm cleanup.

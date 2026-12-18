@@ -2,10 +2,13 @@ import codecs
 import re
 import tempfile
 import unittest
+from io import BytesIO
 from pathlib import Path
 from unittest.mock import patch
 from xml.etree import ElementTree as ET
 from zipfile import ZIP_DEFLATED, ZIP_STORED, ZipFile
+
+from PIL import Image
 
 from tools import daily
 from tools.twwf import package
@@ -680,6 +683,90 @@ class ArchiveTest(ScratchArchive):
         with patch.object(package, "WORK", self.work / "elsewhere"), self.assertRaises(ValueError):
             package.archive_check(self.members, out, "safe.zip", self.fail)
         self.assertFalse(list(out.iterdir()))
+
+
+class ReliefTest(unittest.TestCase):
+    def setUp(self):
+        self.files = package.relief_files("HEAD", b"tile")
+
+    def test_single_tactical_leaf(self):
+        package.verify_relief(self.files, "HEAD")
+        paths = [name for name in self.files if name.endswith(".lua")]
+        self.assertEqual(len(paths), 9)
+        self.assertEqual(len(self.files), 13)
+        self.assertNotIn(CSV, self.files)
+        for key in self.files:
+            with self.subTest(missing=key), self.assertRaises(ValueError):
+                package.verify_relief({k: v for k, v in self.files.items() if k != key}, "HEAD")
+        for key in paths:
+            self.reject(key, self.files[key] + b"\n-- different source\n")
+
+    def reject(self, key, data):
+        with self.subTest(key=key), self.assertRaises(ValueError):
+            package.verify_relief(self.files | {key: data}, "HEAD")
+
+    def test_no_other_bindings(self):
+        for key in (package.FRONT_AGE, package.FRONT_LEAVES, FIELDS, "Data/XML/V2_Depot.xml"):
+            self.reject(key, b"<extra/>")
+        for key, old, new in (
+            (package.CONFIG, b"</Entry>", b"</Entry><Entry>V2_FrontLeaves.xml</Entry>"),
+            (package.RELIEF_XML, b"_1916", b"_1918"),
+            (package.RELIEF_XML, b"V2_Handover.lua", b"V2_FrontA.lua"),
+            (package.RELIEF_XML, b"</Instance>", b"<MapFileName>other.ted</MapFileName></Instance>"),
+            (META, b"GENERAL", b"SKIRMISH"),
+            (META, b"0</VersionHigh>", b"1</VersionHigh>"),
+            (META, b"12</VersionLow>", b"11</VersionLow>"),
+        ):
+            self.assertIn(old, self.files[key])
+            self.reject(key, self.files[key].replace(old, new))
+
+    def test_campaign_seals_only_the_assignment(self):
+        rev = package.git("rev-parse", "HEAD").decode().strip()
+        with (
+            tempfile.TemporaryDirectory(dir=package.ROOT) as tmp,
+            patch.object(package, "WORK", Path(tmp).resolve()),
+            patch.object(package, "revision", return_value=rev) as version,
+            patch.object(daily, "pair") as fields,
+            patch.object(daily, "validate_relief") as validate,
+            patch.object(daily.game, "install") as install,
+        ):
+            daily.build(relief=True)
+            version.assert_called_once_with("docs/RELIEF.md")
+            fields.assert_not_called()
+            install.assert_not_called()
+            (archive,) = package.WORK.glob("relief-*/V2-relief-*.zip")
+            validate.assert_called_once_with(archive.parent / "V2", rev)
+            pin = archive.relative_to(package.WORK), package.digest(archive.read_bytes())
+            files = package.original(pin)
+            tile = files["TheGreatWar_Mod.jpg"]
+            with Image.open(BytesIO(tile)) as frame:
+                self.assertEqual((frame.format, frame.size, frame.mode), ("JPEG", (600, 429), "RGB"))
+                frame.load()
+            self.assertEqual(files, self.files | {"TheGreatWar_Mod.jpg": tile})
+            with ZipFile(archive) as bundle:
+                self.assertEqual(bundle.read("INSTALL.md"), Path("docs/RELIEF.md").read_bytes())
+                self.assertEqual(bundle.read("REVISION.txt"), (rev + "\n").encode())
+
+    def test_replay_uses_extracted_tree(self):
+        with (
+            tempfile.TemporaryDirectory() as tmp,
+            patch.object(package, "front_stock") as stock,
+            patch.object(daily, "subprocess") as run,
+        ):
+            folder = Path(tmp) / "V2"
+            stage(folder, self.files)
+            daily.validate_relief(folder, "HEAD")
+            stock.assert_called_once_with(package.WORK / "game/ModTools/src")
+            run.run.assert_called_once()
+            self.assertEqual(
+                run.run.call_args.args[0][1:],
+                [
+                    "tools/lua/handover.lua",
+                    str(folder / package.LUA) + "/",
+                    str(package.WORK / "game/ModTools/src/lua") + "/",
+                ],
+            )
+            self.assertEqual(run.run.call_args.kwargs, {"cwd": package.ROOT, "check": True})
 
 
 class ObserverTest(unittest.TestCase):

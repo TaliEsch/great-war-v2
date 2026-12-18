@@ -1,4 +1,4 @@
-# V2 architecture · 17 December 2026
+# V2 architecture · 18 December 2026
 
 **One Lua runtime per VM, one shared development toolchain, many data sets.** Read with [PLAN.md](PLAN.md). These are the project overview: update both at each change of plan or structure, not only at handoff. The [owner decisions](OWNER-DECISIONS.md) and [SANITY](docs/SANITY.md) bind. [PROGRESS](PROGRESS.md) records which parts have real-game proof.
 
@@ -6,7 +6,8 @@
 
 | Boundary | Implemented | Does not imply |
 |---|---|---|
-| Private daily 0.6 pair | Only the two skirmishes. Check both solo controls, the combined registration and extracted scripts. | Not the Day 2 ZIP. No campaign, experiment or bonus. |
+| Private daily 0.6 pair | Only the two skirmishes. Check both solo controls, the combined registration and extracted scripts. Day 4 Central minimaps are turned 180° from the previews on [Bellicourt](docs/tests/E30.md) and [Belleau](docs/tests/E31.md). | Not the Day 2 ZIP. No campaign, experiment or bonus. |
+| [Campaign relief 0.12](docs/RELIEF.md) | One tactical binding, stock time and results. No skirmishes. | Not in the default daily. A local objective is not strategic progression. |
 | Retired private daily 0.11 | Two pinned skirmishes and a zero-capacity depot site. | No edits to stock prices or tiers, no battle-age change, leaf witnesses or TEST. |
 | Private TEST clocks, sealed at `5c52f37` | Two historical 0.9 witnesses, isolated May timer and state text, either ×40 or ×11. No skirmishes. | Not the daily. [×40 expiry and June B](docs/tests/E10.md); [×11 expiry and June A](docs/tests/E11.md). Neither demonstrates an advance. |
 | Private [enemy HQ](docs/tests/fast-return.md#opposing-command-trench) | `tools.finish --TEST hq` requests destruction of the opposing command trench only at May battle start. | [E13](docs/tests/E13.md): destruction unconfirmed, no automatic finish. Retired. |
@@ -22,21 +23,25 @@
 
 `stock callback → V2/Hooks → core dispatch → enabled mechanics → validated intents → engine adapter → result event`
 
-* `V2/Hooks.lua` owns subscriptions, callback order, stock forwarding and cleanup. Convert engine references to facts; preserve unknowns. Only documented engine reports cross VM boundaries. No mechanic installs callbacks, patches globals or calls the engine directly.
+* `V2/Hooks.lua` owns subscriptions, lifecycle order and cleanup. The map entry forwards the original stock callbacks exactly once. Convert engine references to facts; preserve unknowns. Only documented engine reports cross VM boundaries. No mechanic installs callbacks, patches globals or calls the engine directly.
 * `V2/Store.lua` owns namespaced, versioned state, new-game reset, expiry, save/load and migrations. Persist only bounded plain values via supported game callbacks, never profile strings, external files, closures, handles or manual save edits. No claim of persistence until an authorized reload proves it. Unavailable or incompatible data disables affected effects, not stock play.
 * `V2/Config.lua` owns defaults, enablement and shared limits. `V2/Log.lua` emits concise, non-personal feature/result markers. `V2/Util.lua` holds small pure operations used by multiple modules. Keep helpers narrow; domain rules belong to mechanics.
 * `V2/Mechanics/<id>.lua` returns `{id, version, events, valid, step}`; `valid(state, config, round, util)` checks private state after each step and on restore; its sibling `<id>Data.lua` owns defaults, IDs and tables. `step(previous, event, config) → next_state, intents`. The core supplies only that mechanic's state, normalized read-only facts and its config. No sibling imports, shared mutable tables, wall clock or hidden random draws. Cross-mechanic dependencies use explicit facts, never another store key. Missing required evidence → unchanged state, no intents.
-* Events carry `kind` and only known facts (`round`, `region`, `side`, `source`, `dest`, `object_type`, `count`, `id`, `result`, `payload`). An intent names `kind`, stable `id`, recipient, bounds, expiry and cause as applicable. The core dispatches in fixed order, validates and deduplicates, enforces shared budgets, then applies accepted operations once. Only a confirmed result authorizes a charge, bonus or success. An unacknowledged request is not a result. No implicit region-to-front or team-to-owner conversion.
+* Events carry `kind` and only known facts (`round`, `region`, `side`, `source`, `dest`, `object_type`, `count`, `id`, `result`, `payload`; tactical `roster`, `breach`, `outside`). An intent names `kind`, stable `id`, recipient, bounds, expiry and cause as applicable. The core dispatches in fixed order, validates and deduplicates, enforces shared budgets, then applies accepted operations once. Only a confirmed result authorizes a charge, bonus or success. An unacknowledged request is not a result. No implicit region-to-front or team-to-owner conversion.
 
 Existing private observer: `MapScripts/V2_Campaign.lua` → `V2/Core.lua` → `V2/Mechanics/front_memory.lua` plus `front_memoryData.lua`. See the [core](mod/Data/luaversions/current/lua/V2/README.md) and [mechanics](mod/Data/luaversions/current/lua/V2/Mechanics/README.md) contracts. `tools/observer.py` is the CLI for the separate private observer, not a daily feature. `tools/twwf/package.py` owns selection and sealing. The current Core accepts only `region` intents on contiguous round advances. No native effect adapter in that artifact; simulated responses only in the harness. New intent types require explicit validation, a supported adapter and tests before registration.
 
 ## Feature boundaries
 
-The [plan](PLAN.md) sets admission. The following describes **where work belongs**, not what the daily already does. Depot 1B is cut. The skirmish pair has no campaign registrations in the next daily. Deep Front’s date method is cut. The Better AI slot is reserved but paused. No new runtime or per-feature toolchain.
+The [plan](PLAN.md) sets admission. The following describes **where work belongs**, not what the daily already does. Depot 1B is cut. The Day 4 pair has no campaign registrations. Deep Front’s date method is cut. The Better AI slot is reserved but paused. No new runtime or per-feature toolchain.
 
 ### Campaign battle variety · [Relief in place](workers/W86.md)
 
-One tactical VM for the first Allied attack on Thionville. Bind just the A leaf, gate the shared entry by region, role and fresh front, and keep the stock battlefield and campaign result. A thin entry forwards the stock lifecycle. Hooks convert the command trench and company observations to bounded facts. A fresh Store and the existing Core dispatch the pure relief rule. Only a dedicated optional objective row may change. No retained engine references in state, strategic adapter, opponent orders, TEST shortcuts or edits to the Day 4 pair. Verify both live branches before considering this player mechanic for inclusion.
+`tools.daily --relief` selects **instead of** the skirmish pair. `package.front_stock` checks the unmodified date table, route and map family. Generate only a script override on `FAR_20x25_MAP_02_000_ALLIED_1916`. Check the exact nine reviewed Lua blobs, registration, manager identity and absence of other files; replay the extracted entry against build 17044257’s sandbox and objective setup. No campaign settings, strategic adapter, TEST shortcuts or player saves.
+
+[Handover](mod/Data/luaversions/current/lua/MapScripts/V2_Handover.lua) forwards the stock lifecycle. Require the human Allied attack on R32 at N0 Age17, the 1916 leaf and a non-load start. These are not a calendar or a source-region ID. The [same leaf can serve other fronts](docs/research/front-memory.md#scope-check--why-an-allied-leaf-is-not-a-region-id). The contract checks the May date and Verdun origin in the campaign, not from the assignment. `Hooks.battle` opens a local round-zero Store. The stock tactical chain (`xml/Objects/Misc/Game_Phase_Objects.xml:13–110`) includes INIT before deployment and EVENTS before battle. Neither starts nor cancels the order in sequence. Deployment arms the setup callback; start sampling only after stock enters live battle. Reject a phase change away from battle before stock can trigger another tick.
+
+Core dispatches `relief_start` and `relief_tick` to [one rule](mod/Data/luaversions/current/lua/V2/Mechanics/relief.lua). IDs, not handles. Check command ownership and both directions of the garrison roster, including the surviving original after departure. Add row 4 after stock setup and own one game timer. A missing ID cannot prove relief. The deadline is 90 samples, not wall time. Stock `FAR_20x22_MAP_03.lua:2562–2675` can pause `MainTimer` separately when an enemy enters a command trench. Require a moving stock clock for a timed comparison; a stall like [March](docs/tests/E22.md) cannot confirm expiry. No orders, score changes or shared state. Only [paired play](workers/P42-contract.md) can establish visibility, native observations, timing and both outcomes.
 
 ### Deep Front
 
