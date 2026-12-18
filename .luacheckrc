@@ -122,6 +122,12 @@ files['tools/lua/V2_TESTTactical.lua'] = {
         EventManager = {fields = {'GameplayData'}},
         AIData = {fields = {'AIPlayer','HumanPlayer','GameplayStarted','GamePhase','AllMyArtillery','TutorialActive'}}}
 }
+files['tools/lua/V2_TESTApproach.lua'] = {
+    read_globals = {'require','InitializeAI', PG = {fields = {'IsLoad'}}, PGAI = {fields = {'Get_Local_Player'}},
+        PGGame = {fields = {'Get_Is_Campaign'}}, PGServer = {fields = {'Console_Log'}},
+        Misc = {fields = {'ListBoxText_Set_Text','ListBoxText_Set_Hidden'}},
+        DefenseManager = {fields = {'SpawnDefenders','AllocateTrenches'}}, AIData = {fields = {'GamePhase'}}}
+}
 files['tools/lua/V2_TESTEntry.lua'] = {
     globals = {'InitializeAI','V2_EntryStock','V2_EntryCheck','V2_EntryFrame','V2_EntryFrames','V2_EntryAfter',
                'V2_EntryStop','V2_EntryArm','V2_EntryShow','V2_EntrySpent'},

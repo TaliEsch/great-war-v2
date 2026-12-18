@@ -29,6 +29,7 @@ while IFS= read -r -d '' file; do
         tools/lua/V2_TESTFinish.lua) vm=finish ;;
         tools/lua/V2_TESTStrategic.lua) vm=strategic ;;
         tools/lua/V2_TESTTactical.lua) vm=tactical ;;
+        tools/lua/V2_TESTApproach.lua) vm=approach ;;
         tools/lua/V2_TESTRoute.lua) vm=route ;;
         tools/lua/V2_TESTEntry.lua) vm=entry ;;
         tools/lua/V2_TESTWallet.lua) vm=wallet ;;
@@ -79,9 +80,9 @@ config = json.loads(Path('tools/lint/luarc.json').read_text())
 hosts = json.loads(Path('tools/lint/luarc-hosts.json').read_text())
 # Each library is checked as source in its own restricted VM. Never import
 # the campaign entry, host bindings or offline harness globals into pure rules.
-if root.name in ('campaign', 'handover', 'pure', 'offline'):
+if root.name in ('approach', 'campaign', 'handover', 'pure', 'offline'):
     config['workspace.library'] = [str(root.parent / 'core/mod')]
-if root.name in ('campaign', 'handover'):
+if root.name in ('approach', 'campaign', 'handover'):
     config['workspace.library'].append(str(root.parent / 'pure/mod'))
 for library in config.get('workspace.library', []):
     if not Path(library).is_dir():
@@ -173,6 +174,7 @@ check finish map load front finish
 check state map state rows
 check strategic strategic
 check tactical tactical
+check approach load approach
 check entry load entry
 check route map objectives load route
 check wallet map wallet rows

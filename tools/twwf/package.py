@@ -931,6 +931,7 @@ TEST_ROOT = "V2_TEST"
 ROUTE_GUIDE = "docs/tests/route.md"
 DUTY_GUIDE = "docs/tests/duty.md"
 SILENT_GUIDE = "docs/tests/silent.md"
+APPROACH_GUIDE = "docs/tests/approach.md"
 ENTRY_GUIDE = "docs/tests/ai-entry.md"
 ENTRY_XML = "Data/XML/AI/AIDefaultPersonalities.xml"
 ENTRY_SOURCES = {
@@ -1110,6 +1111,29 @@ def duty_archive(rev, out, validate):
     return _test_archive(rev, out, files, "duty", validate)
 
 
+def approach_archive(rev, out, validate):
+    """Seal one passive German defence reader, no map or strategic script overrides."""
+    modules = (*CORE_MODULES, "Mechanics/block", "Mechanics/blockData", "Reserve", "Picket")
+    entry = "tools/lua/V2_TESTApproach.lua"
+    blobs = snapshot(rev, [entry, "mod/" + META, *(f"mod/{LUA}V2/{m}.lua" for m in modules)])
+    delegate = blobs.pop(entry)
+    files = {path.removeprefix("mod/"): data for path, data in blobs.items()}
+    files[CONFIG] = xml_bytes(ET.fromstring("<ModConfigs><ModConfig/></ModConfigs>"))
+    files["Data/XML/AIDefaultPersonalities.xml"] = _personalities(silent=True).replace(
+        b"V2_TESTSilent.lua", b"V2_TESTApproach.lua"
+    )
+    files[LUA + "AI/V2_TESTApproach.lua"] = delegate
+    # Only first-use lookups are evidence. Never synthesize filenames from game state.
+    stages = (
+        "delegate_failed load install_failed ready eligible excluded paid unmatched mismatch overlap interrupted "
+        "opening_fault purchase_fault decision_fault receipt_fault guard quiet divided covered breach race shadow"
+    )
+    for stage in stages.split():
+        files[LUA + f"AI/V2_TEST_{stage}.lua"] = b"-- V2_TEST: passive decision receipt.\n"
+    _test_identity(files, "approach", "Observe German reserves. Fresh Allies 1916 only.", "HQ   /   SHADOW")
+    return _test_archive(rev, out, files, "approach", validate)
+
+
 def _silent_opponent(files):
     """Isolate the skirmish from enemy orders without changing the map or strategic binding."""
     extra = {
@@ -1194,6 +1218,7 @@ def _test_archive(rev, out, files, name, validate):
     guide = {
         "route": ROUTE_GUIDE,
         "march": ROUTE_GUIDE,
+        "approach": APPROACH_GUIDE,
         "entry": ENTRY_GUIDE,
         "wallet": WALLET_GUIDE,
         "silent": SILENT_GUIDE,
