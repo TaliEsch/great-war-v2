@@ -20,7 +20,7 @@ Even a fight over a **different control point** can stop the battle clock while 
 
 - **bring 2nd to HQ** — leave the original company in place. An order marker is not an arrival.
 - **send 1st out** — both companies have been counted together. Select the original company, not the new arrival. Do not rely on the order of the two cards: [the highlight changed sides](tests/E36.md) without another click. The trench the reserve just left is one possible destination.
-- **hold 1/5** through **hold 4/5** — keep the replacement inside and the original clear. Don't swap them back. The fifth successful check shows **Relief complete**, not a separate 5/5 message. A first check with only three seconds left is too late.
+- **hold 1/5** through **hold 4/5** — keep the replacement inside and the original clear. Don't swap them back. The fifth successful check shows **Relief complete**, not a separate 5/5 message. The original company only needs to clear HQ and stay fit. It can still be moving when the order completes. A first check with only three seconds left is too late.
 
 `Relief failed` means a check failed or the deadline expired. Leaving both companies inside for the whole countdown is not a handover. `Relief unavailable` means the assignment could not start or be tracked. There is no retry in the same battle. Neither message means you lost the battle.
 
