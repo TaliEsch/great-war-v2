@@ -1,0 +1,7 @@
+# P56/E46 · observe the deadline in one pass
+
+Use [P50](P50-contract.md) `f68b8fa185f22c8d7cfc78a2d7a27d69e3576a40` and all three inherited blobs in full. **P56/E46 replace P51/E41 for expiry only.** Same `v2-day4.1` General 0.12, not a new archive. Compare only against the independently accepted [P50 handover](../docs/tests/E40.md). E46 must read both runs from originals. No frames from P51 can fill a gap or act as a control.
+
+[P51](P51-report.md) handed off between capture processes at the deadline. Its final positive reading was 23:31; the next image was at 23:17 during combat. Change only the capture method. From Continue, one uninterrupted **serial** sequence with checks between bursts, through the decline, endpoint and continued play. No timed handoff. Preserve exact action order and monotonic request/return times in addition to UTC. Judge by **game clocks**, not host time. No live orders, camera, selection, pause or speed change.
+
+Require all opening, control, identity, clock and closure criteria. In particular show the last positive countdown and first failure closely bracketing 23:30 (±2 game seconds), the fit original alone at the friendly HQ, separate reserve and no intervening breach, contest-induced clock gap or other cause. Check continued play through at least 23:25. No later message or inference from the handover substitutes for missing frames. Fail uncertainty separately from a contrary outcome. Only E46 may credit the player-visible objective after independently accepting both complete arms. Not the whole system.

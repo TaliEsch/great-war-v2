@@ -10,11 +10,19 @@ Fresh Allied campaign, 1916, Soldier. In May, attack Thionville from Verdun and 
 2. On the relief countdown, send the second into the same trench. Wait until both are in and the assignment tells you to send the first out. Do not empty the post. The deadline does **not** restart on arrival.
 3. Move the original company clear. Keep the replacement alone inside and both companies fit for duty for five one-second observations. If a check finds the original back inside during the hold, the order fails. Breaking, surrendering or withdrawing troops cannot complete it either. Finish by the 90th game second. The assignment reports its own result, not the outcome of the battle. Missing or unreadable reports are not success.
 
+## One way to do it
+
+In the [handover run](tests/E40.md) two companies guarded the approaches north of A and northeast of B. The third occupied the roofed HQ and the fourth waited in the trench immediately north of it. The two guards stayed put. These were the test positions, not a requirement to buy four companies.
+
+- **On the first tactical pause**, select the lone HQ banner and assign it to group 1. Check for a red 1 on **one** card. Select the separate reserve by its own banner, order it into HQ and resume.
+- **When the instruction changes**, pause again. Recall group 1. The light should move off the new arrival and only the marked company should be selected. Send it into the trench the reserve just left and resume. Don't issue the order if both are selected.
+- Watch the empty slot and the hold count. In that run the assignment completed while the original company was still on the move. The stock battle continued and ended in a Minor Loss after a ceasefire.
+
 ## Reading the order
 
 Read the seconds on the **Relief** line. Identify the garrison before sending in the reserve. All the regular infantry cards can show the same strength. A [unit banner can cover part of the line](tests/E36.md), and a red mark beside the opening instruction is not a failed assignment.
 
-The default tactical binding for **assign group 1** is Ctrl+1. Plain 1 recalls it. Shift+1 adds to the current selection instead, so you could pull **both** companies out. These are defaults (`InputTranslatorConfigurations.xml`, build 17044257), not proof of selection. Look for a visible group number on just the original and a single selected company before sending it out.
+**Ctrl+1** assigns group 1. **1** recalls it. **Shift+1** adds to the current selection instead, so you could pull **both** companies out. These are defaults (`InputTranslatorConfigurations.xml`, build 17044257). Watch the selection, not just the keys.
 
 Even a fight over a **different control point** can stop the battle clock while the order counts down. Don’t wait for 23:30 on the battle clock.
 
