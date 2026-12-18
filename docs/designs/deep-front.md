@@ -1,5 +1,7 @@
 # Deep Front · Thionville pilot · 17 December
 
+**18 Dec · [one distinct map file](../tests/deep-front.md#one-battlefield-per-capture-level) per native capture level.** A separate battle on each map, not variants or clipped portions of one terrain. The diagrams below describe visual correspondence and shared state.
+
 [Owner correction](../../OWNER-DECISIONS.md#17-dec--same-size-slices-and-captured-trenches) supersedes the shallow opening and [fixed-map suggestion](../../workers/W61-report.md). Use equal playable width and depth on every visit, no terrain rescaling. A smaller opening means fewer commitments, not less ground. Think of an attack from the left:
 
 - Before: **[ A | B | C ]**. A and C are the opposing buildable ends; B separates them.
@@ -8,11 +10,11 @@
 
 ## Native progress and durable ground
 
-[Use stock settlement](../../OWNER-DECISIONS.md#17-dec--grade-depth-and-persistent-ground), not our own grade thresholds. A result without a native push holds the current slice, including the unchanged four stars after [E11](../tests/E11.md). The number of slices is the region's native number of capture levels; the last level falls by the normal capture rules. Neither counting battles nor inventing a star loss from a score is acceptable.
+[Use stock settlement](../../OWNER-DECISIONS.md#17-dec--grade-depth-and-persistent-ground), not our own grade thresholds. A result without a native push holds the current slice, including the unchanged four stars after [E11](../tests/E11.md). Thionville’s four native levels match four distinct maps; the last level falls by the normal capture rules. Neither counting battles nor inventing a star loss from a score is acceptable.
 
 Preserve both sides' trenches and other works, shell craters, wire and destroyed buildings in durable campaign state for **each region and depth**. Keep shared ground consistent: when 1 → 2 → 1, recover depth 1's original trenches and craters outside the shared strip and the latest actual changes inside it. Verify that loop and a campaign save/reload, with an unrelated front and fresh campaign as controls. No external save edits, VM globals as storage, aggregate loss reconstruction or duplicate repairs. This is core scope, not polish.
 
-## First playable pair
+## Retired geometry experiment · not the separate-map design
 
 For the private geometry and persistence TEST, go north. [P27b](../../workers/P27-report.md) gives a way to test a real attacking push. Open VALE (−14400 to +3200), then schedule RIDGE (−3200 to +14400). Both are 24880 × 17600. The 6400-unit overlap is 36.36%: VALE German Y becomes RIDGE Allied Home at (2420,−1180). The geometry generator lists RIDGE first; this is the **reverse** visit order.
 

@@ -1,5 +1,24 @@
 # Deep Front · Verdun → Thionville witness card
 
+## One battlefield per capture level
+
+**18 Dec · build 17044257 · [owner decision](../../OWNER-DECISIONS.md#active-rules).** Each region gets as many separate map files as it has native capture levels: four at Thionville, ten in a ten-level region. On the Verdun → Thionville pilot, an uninterrupted German defence at 4/4 should load map 1 again. A settled Allied push to 3/4 should instead load map 2 **on the next campaign order**, with captured works intact. Further pushes reach maps 3 and 4. A reversal must recover the earlier ground; final capture stays native. Only the appearance of adjoining terrain and the persistence of actions link the battles. Moving a camera, a build line or an objective on one long map cannot do this.
+
+### Where selection fails
+
+- **Two actual returns.** [P21/E11](E11.md) R05g → R09m, Minor Loss, German 4/4: `FAR_20X25_MAP_02_000_ALLIED_1916` → the same ID. [P37b/E27](E27.md) D2–3 → JD1–3, accepted TEST surrender, Great Victory and settled 4→3: **the same two IDs as the hold**, not a different second field. Both campaigns confirmed French 19 attacking German 32 in May and June 1916, no intervening battle, `R32 N0 Age17` → `R32 N1 Age18`. These are deployment reads and campaign panels, not terrain filenames inferred from a forecast. Different May finishes, June defenders and funds; not a balance comparison.
+- **Positive switch control.** [P20b/E10](E10.md) loaded `_1918` on return after a **loss** at ×40. The [date rule](selector.md) sees 58 instead of 29. At ×11 both returns above give `18 + 1 × 11 = 29`. The same owner, edge, age and count cannot pick different fields from a fixed date table, even with more entries. This rules out that rule, not an engine limit on the number of maps.
+- **Fixed files.** The private study’s `stock_extension/campaign_wiring.py:140–148,196–209,496–565` writes the requested depth when generating XML. Its registry describes choices; it does not intercept a campaign order. Editor Save As bakes navigation for one map. [P67/E57](E57.md) followed British infantry #89 across the join on the separately loaded Bezonvaux field. That proves a traversal, not a clean whole run, a second campaign load or a push-dependent choice. A prebuilt assignment has no input from a later result.
+- **Missing native operation.** [W77](../../workers/W77-report.md) and [W64](../../workers/W64-report.md): stock `Strategic_Regions.xml:1555–1572,2802–2905` binds fronts by neighbour and owner, not current stars. `Instances.xml:13148–13168,14294–14300` uses dates. AI attack takes endpoints, not a map. The tactical reader runs **after** selection. The [explicit instance switch](../research/front-memory.md) in `TGW_Strategic_TestMap_01_Server.lua:91–104` and `engineering.lua:43–51,109–114` is a separate save/switch/return demonstration, not substitution of a pending engagement with its armies, costs and settlement intact. No supported pre-load override found. Do not force a transition or overwrite shared JSON. Never infer a push on this approach from a star lost elsewhere or a quiet turn’s recovery.
+
+### Native alternative and standing approval
+
+**Closest native alternative:** keep a persistent map per approach until actual capture opens a different edge, e.g. [32 → 60 toward Merzig](selector.md#what-a-repeat-after-a-push-would-rule-out) if ownership and orders permit. Bind a new field in both directions. This is untested and loses movement between stars. It is **not** the requested feature. [E25](E25.md) showed one paid trench reusable after a hold on VALE. [E20](E20.md) and [E24](E24.md) did not reach the second map. They say nothing decisive about carrying works across files.
+
+**Yes, for the missing campaign selector only, at the end of the project.** The matched push and hold plus the positive switch demonstrate the need for a different selector under the [standing approval](../../OWNER-DECISIONS.md#evening-16-dec-2026--deep-front-sliding-battlefield). Not permission for a DLL now or a verdict on storage, damage or reversal. Keep Deep Front active. A native solution must bind the actual order to the right file **before** load, distinguish the two results in both roles and preserve settlement. Check server instance starts, map resolutions where logged, independent terrain landmarks and untouched works. No third Ground or fixed-extension package. Any eventual engine route remains [lead-guarded](../../ARCHITECTURE.md#conditional-engine-fallback), offline, independently reviewed and rechecked after updates.
+
+## Original date experiment
+
 **16 Dec 2026 · static method, build 17044257. [P10 evidence below](#p10--daily-09).** A multiplier-only run has **no reliable stock visual key** here. Capture the engine's tactical instance ID on both deployments, independently of age and count. Do not identify a variant from a changed picture or a predicted label.
 
 ## Why the stock display cannot decide it
