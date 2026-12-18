@@ -4,8 +4,8 @@
 
 - Follow [AGENTS](AGENTS.md) in order. [PLAN](PLAN.md) and [ARCHITECTURE](ARCHITECTURE.md) reflect the [18 Dec release](OWNER-DECISIONS.md#18-dec--ai-and-ground-studies-released). The brief hold is over. W39 research completed. No new policy or manager fixes yet.
 - [Ledger](PROGRESS.md): **two** verified mechanics (P5 Supply order, Relief objective), 0/8 full systems, no matched balance calibration. Growth due **20 Dec 07:17:44 UTC**, at risk. No credit for retests or milestones.
-- Slot 1: Deep Front · [W88](workers/W88.md) one Thionville Slice 2 rebake complete. [P63/E53](workers/P63-contract.md) crossing after the AI probe. Do not repeat Save As. Keep `../lead-join-room` and use only the eight [pinned assets](maps/bezonvaux/route.json). Keep Slice 1 stock. Held Ground parked: no same-map substitute for a slide. Private inputs `../gemini-{map,holdover}-study/work/` are read-only and offline only.
-- Slot 2: Better AI · [W87](workers/W87-report.md) approved [M1 entry only](docs/tests/ai-entry.md). `../gemini-ai-study/work/AI-DESIGN.md` §5 read-only, offline hypotheses. Require a positive strategic and tactical receipt. **Report failure to Claude before redesign.** No AI policy before live proof, safety and controls.
+- Slot 1: Deep Front · [W88](workers/W88.md) one Thionville Slice 2 rebake complete. [P63/E53](workers/P63-contract.md) crossing after the first live AI check. Do not repeat Save As. Keep `../lead-join-room` and use only the eight [pinned assets](maps/bezonvaux/route.json). Keep Slice 1 stock. Held Ground parked: no same-map substitute for a slide. Private inputs `../gemini-{map,holdover}-study/work/` are read-only and offline only.
+- Slot 2: Better AI · [W87](workers/W87-report.md) approved [M1 entry only](docs/tests/ai-entry.md). `../gemini-ai-study/work/AI-DESIGN.md` §5 read-only, offline hypotheses. Require a positive strategic and tactical receipt. P62 inconclusive, reported to Claude. No AI policy before live proof, safety and controls.
 - Daily tagged, staged and played. **22 Dec evening unless cancelled:** use the [verified combined kit](docs/TRIAL.md), two skirmishes and one optional campaign opening objective. No diagnostic kit, no scenery, no release. Work through at least mid-January, not a final deadline.
 
 ## Decisions since last rotation
@@ -19,20 +19,21 @@
 
 ## Workers and worktrees
 
-- P57/E47 retired after #277–278. [P58/E48](docs/tests/E48.md) retired after #280–281. [P59/E49](docs/tests/E49.md) retired after #282–283. [P60/E50](docs/tests/E50.md) retired after #285 and #288. [P61/E51](docs/tests/E51.md) retired after #290–291. W87 and W88 retired after #286–287. Check live worktrees and guard status before starting anything.
+- P57/E47 retired after #277–278. [P58/E48](docs/tests/E48.md) retired after #280–281. [P59/E49](docs/tests/E49.md) retired after #282–283. [P60/E50](docs/tests/E50.md) retired after #285 and #288. [P61/E51](docs/tests/E51.md) retired after #290–291. W87 and W88 retired after #286–287. P62/E52 retired after #293–294. Check live worktrees and guard status before starting anything.
 - **Stopped, not waiting for review:** W72 `w/W72` smoothing (#224 held), W83 `w/W83` map consolidation. Preserve both and private oracles. No restart absent a gameplay need. Ten busy workers maximum, ≥6 GB free, one game.
 - Preserve private data in detached checkouts, notably `lead-format-room` and `lead-slice-export`. Never write through shared `work` links.
 
 ## Next actions in order
 
 1. Preserve 0.13 intact: [Bellicourt](docs/tests/E48.md), [Belleau](docs/tests/E49.md), [handover](docs/tests/E50.md) and [expiry](docs/tests/E51.md) passed on this exact kit. No third Relief package or promotion.
-2. [P62/E52](workers/P62-contract.md) alone on the pinned TEST entry. Both marker checks and both receipts required. Preserve P31b originals. Report any failed or inconclusive entry before redesign. No policy work before proof.
+2. [P64/E54](workers/P64-contract.md) alone on the still-pinned TEST entry. Require first-client Loaded. [E52](docs/tests/E52.md): strategic observation stands, live battle never started. Recover only that unmeasured step. Preserve P31b originals. Report result before redesign. No policy.
 3. Dispatch P then E with `~/setup/twwf-start-worker.sh ID`. HOLD. Require separate agreement on exact contract blobs and seal. P creates private text and PNG markers; explicitly clear E for those only. Require independent actual viewer observations from both. Read `../RUNNER-SAFETY.md`, check pins, locks, pause, build, isolation, startup timing and distinct captures. Release P alone for one foreground heavy claim of `../real-game-run --mod <absolute ZIP> 30`. No other heavy jobs, PRs, editor or host changes through guard closure, removal and restoration.
 4. After cleanup and report tip separately clear E for grading originals. Inspect diffs and compare `tools/check` and full duplicates on master and each proposed tree under heavy. Same-repo `../pr-open` with plain `--why`, exact-tip `gemini-review` and `check`, then `../pr-merge` only. Retire with `~/setup/twwf-remove-worker.sh ID`. Batch notes and update both overviews.
-5. [P63/E53](workers/P63-contract.md) after P62 cleanup. Separate `tools.finish --TEST route` seal from clean master, verify against `maps/bezonvaux/route.json`, inspect tile, script replay and pin under idle locks. Never mix with AI. No second Save As.
+5. [P63/E53](workers/P63-contract.md) after P64 cleanup. Use only the sealed route below. Pin under all idle locks after the P64 decision. Start with the straight British trench at (+7220,−7580), not the flag. Never mix with AI. No second Save As.
 
 ## Operational pins
 
+- **Sealed crossing:** `v2-test-ridge`, `7bbc4d2c5763`, `work/TEST-xdeei1i3/V2-TEST-route-7bbc4d2c5763.zip`, SHA-256 `6f4a6844de72d15f898e78813ae8c39fc823a12b286bed6bb1c6c7ba6652a831`. [P63](workers/P63-contract.md) `dfa9fb1ab88518333c07f5e7bf931803590ceeef`, [recipe](maps/bezonvaux/route.json) `051d23a7d597ae82bdbd535be055322c1a76a037`. Checked all 21 hashes, four layouts, eight input pins, extracted reader replay and TEST tile. No second Save As.
 - **Current guard pin:** `v2-test-ai-m1`, `13677015c43a`, private `work/TEST-yph2tzij/V2-TEST-entry-13677015c43a.zip`, SHA-256 `b9e4405429d15d119bea8cf303ff90336242a902bbbf7936d3ffc567536c5f9a`. All nine hashes and extracted replay checked. [P62](workers/P62-contract.md) `9c7c434578336090b6d4c9d90ad03144fcdd4270`. Pin rollback `../.trial-pin.bfqN81Lx`.
 - **Trial selection, not pinned:** `v2-day4.2` General 0.13, `5df3420caf6b`, private `work/integrated-j6zj0hw3/V2-integrated-5df3420caf6b.zip`, SHA-256 `e2c85c4414615d3baaeeb52843d20bf394c3f98181a853faec039f5c2f04eb50`. Build 17044257. All 43 hashes checked. A pinned digest never authorizes launch.
 - **Relief only, not pinned:** `v2-day4.1` General 0.12, `d5b5b3fb42e2`, private `work/relief-9igd54yx/V2-relief-d5b5b3fb42e2.zip`, SHA-256 `e77899ef9af25533622577ad29b78d52d5c59c0e17b9a2633648c433a5aa08a7`. [E47](docs/tests/E47.md): handover at 23:46 against 23:32/2 → 23:30 failure without orders.
