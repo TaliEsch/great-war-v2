@@ -23,7 +23,7 @@
 - A recorded refusal is not a launch. Count samples at both admission checks and exercise the independent running watchdog.
 - Exercise 91,999 and 92,000 millidegrees explicitly, not values derived from the implementation.
 - Check lost and malformed inputs before child creation as well as during a run. No unconditional test skips.
-- `CombinedTrialTest` checks both pins, manager, collisions and changed members; use extracted gameplay in both projections. The separate day kits remain controls.
+- `CombinedTrialTest` checks both pins, sealing, guide, collisions and member changes. Require the new tile in the selector projection. The separate day kits remain controls.
 - `DepotTest` retains the historical delay controls and rejects mismatched base pairs. `SiteTest` checks the site, both faction appends, ordered unlocks, locale rows and exact readback without the delay.
 - `DepotStockTest` mutates synthetic tier, price, build, discount and research inputs. `ReferenceTest` resolves variants, modifications, upgrades, build lists, faction unlocks and generated text.
 - `FrontTest` checks the battle-age scalar, registrations, all missing/colliding inputs, Lua bindings, text width and both pinned fields.

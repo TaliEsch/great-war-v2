@@ -132,46 +132,50 @@ class CombinedTrialTest(DailyPair):
         self.pair = compose(*self.sources, b"skirmish", daily.DESCRIPTION, "6")
         self.order = package.relief_files("HEAD", b"relief")
 
-    def test_use_pinned_inputs_and_extracted_scripts(self):
-        pins = {daily.PAIR_PIN: self.pair, daily.ORDER_PIN: self.order}
+    def test_seal_both_modes_and_replay_extracted_entries(self):
+        pins = {package.PAIR_PIN: self.pair, package.ORDER_PIN: self.order}
+        rev = package.git("rev-parse", "HEAD").decode().strip()
         with (
-            tempfile.TemporaryDirectory() as tmp,
-            patch.object(package, "WORK", Path(tmp)),
-            patch.object(package, "original", side_effect=pins.__getitem__),
+            tempfile.TemporaryDirectory(dir=package.ROOT) as tmp,
+            patch.object(package, "WORK", Path(tmp).resolve()),
+            patch.object(package, "revision", return_value=rev) as version,
             patch.object(daily, "controls", return_value=self.sources),
             patch.object(daily, "validate") as validate,
             patch.object(daily, "replay_relief") as replay,
         ):
-            files, check = daily.trial("HEAD")
+            with self.assertRaises(ValueError):
+                daily.build(relief=True, integrated=True)
+            projections = []
+            validate.side_effect = lambda path, sources: projections.append((package.readback(path), sources))
+            with patch.object(package, "original", side_effect=pins.__getitem__):
+                daily.build(integrated=True)
+            version.assert_called_once_with("docs/TRIAL.md")
+            (archive,) = package.WORK.glob(f"integrated-*/V2-integrated-{rev[:12]}.zip")
+            with ZipFile(archive) as bundle:
+                self.assertEqual(bundle.read("INSTALL.md"), Path("docs/TRIAL.md").read_bytes())
+            files = package.original((archive.relative_to(package.WORK), package.digest(archive.read_bytes())))
             self.assertEqual(ET.fromstring(files[META]).findtext("ModInfo/VersionLow"), "13")
-            with Image.open(BytesIO(files[daily.ART])) as frame:
-                self.assertEqual((frame.format, frame.size), ("JPEG", (600, 429)))
-            root = Path(tmp) / "V2"
-            stage(root, files)
-            validate.side_effect = lambda path, sources: self.assertEqual(
-                (package.readback(path), sources), (self.pair, self.sources)
-            )
-            check(root)
-            validate.assert_called_once()
-            replay.assert_called_once_with(root)
+            tile = files[package.ART]
+            with Image.open(BytesIO(tile)) as frame:
+                self.assertEqual((frame.format, frame.size, frame.mode), ("JPEG", (600, 429), "RGB"))
+            self.assertEqual(projections, [(self.pair | {package.ART: tile}, self.sources)])
+            replay.assert_called_once_with(archive.parent / "V2")
 
     def test_no_overlay_or_altered_payload(self):
         for conflict in ("A", "a"):
             with self.assertRaises(ValueError):
-                daily.combine(self.pair, self.order | {conflict: b"alias"}, b"tile")
-        files = daily.combine(self.pair, self.order, b"tile")
+                package.combine(self.pair, self.order | {conflict: b"alias"}, b"tile")
+        files = package.combine(self.pair, self.order, b"tile")
+        with self.assertRaises(ValueError):
+            package.verify_trial(files | {"extra": b""}, self.pair, self.order, b"tile", "HEAD")
         for name in files:
-            with (
-                self.subTest(name=name),
-                self.assertRaises(ValueError),
-                patch.object(
-                    package,
-                    "readback",
-                    return_value=files
-                    | {name: files[name] + b" " if name not in (META, package.CONFIG) else self.order[name]},
-                ),
-            ):
-                daily.validate_trial(None, self.pair, self.order, b"tile", "HEAD")
+            changed = files[name] + b" " if name not in (META, package.CONFIG) else self.order[name]
+            with self.subTest(changed=name), self.assertRaises(ValueError):
+                package.verify_trial(files | {name: changed}, self.pair, self.order, b"tile", "HEAD")
+            with self.subTest(missing=name), self.assertRaises(ValueError):
+                package.verify_trial(
+                    {k: v for k, v in files.items() if k != name}, self.pair, self.order, b"tile", "HEAD"
+                )
 
 
 class DepotTest(DailyPair):
