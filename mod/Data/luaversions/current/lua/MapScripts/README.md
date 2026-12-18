@@ -1,11 +1,10 @@
-# Engine entries · skirmish previews and campaign observer
+# Engine entries · skirmish previews, campaign observer and HQ relief
 
 ## Interface
+- [Handover](V2_Handover.lua) wraps stock setup, phase, expiry and resolution callbacks. [Hooks.battle](../V2/README.md) runs [relief](../V2/Mechanics/README.md).
 - Daily 0.9 `V2_FrontA` / `V2_FrontB` pass literal entry tags to `V2_Front`. The shared adapter
-  loads the stock campaign field once, then reads the raw ID and wraps `SetObjectiveText`.
-  Keep stock returns. Show tag, defender, count, age and ID in the hidden list, reusing the ID row.
-  Presentation only: no selection, state, events or effects. Missing getters show `?`.
-  [Offline replay](../../../../../../tools/lua/front.lua) cannot prove variant selection.
+  loads the stock campaign field once, then reads the raw ID and wraps `SetObjectiveText`. Keep stock returns. Show tag, defender, count, age and ID in the hidden list, reusing the ID row.
+  Presentation only: no selection, state, events or effects. Missing getters show `?`. [Offline replay](../../../../../../tools/lua/front.lua) cannot prove variant selection.
 - [V2_Fields.xml](../../../../XML/V2_Fields.xml) selects one tactical entry per preview instance.
   Example: `V2_BELLEAU.lua` calls the installer returned by `require('MapScripts.V2_Field')`
   with named keys `base`, `tag`, `intro`, `begin`. `V2_CAMBRAI.lua` adds `early` for premature endings.
@@ -19,7 +18,8 @@
   A failed native round read passes nil to Hooks, never a guessed round or exception text.
 
 ## Invariants
-- Keep the two VMs separate. The tactical adapter has not migrated to strategic Core.
+- Handover: fresh Allied player attack on Thionville `_000_ALLIED_1916`, R32 N0 Age17. Pin player, teams and named home HQ; reread by ID each sample.
+- Keep VMs separate. The skirmish adapter does not use Core.
   It snapshots distinct owned control points at battle start, excluding HQ. Unknown teams or
   insufficient points end the bonus as unavailable. Updates run initially, on captures and each second.
 - [Belleau](V2_BELLEAU.lua): hold any one initially opposing point for 60 seconds. Loss cancels
@@ -29,12 +29,11 @@
   on load. Initialization failure clears `V2_State`; do not infer engine save or signal delivery.
 
 ## Side effects
-- Skirmish installation wraps map-local callbacks and UI bindings, changes HUD visibility and
-  logs setup and outcome. `finish` stops owned timers once. No new score, victory or reward.
+- Handover reveals the designer group after stock setup, adds only row 4 and owns one recurring 1 s `V2_HandoverTick` timer. No stock clock, result or save writes.
+- Skirmish installation wraps map-local callbacks and UI bindings, changes HUD visibility and logs setup and outcome. `finish` stops owned timers once. No new score, victory or reward.
 - The private observer extends the VM's campaign registry, subscribes on a new enabled game
   and logs reports. Only the opt-in receipt variant supplies `V2_ShowReceipt(source,dest)`
   via `Misc.DialogBox_Display_Popup`; its OK handler does nothing. No effect adapter or external storage. The repository default is disabled.
 - [Preview](../../../../../../tools/package.py) and [observer](../../../../../../tools/twwf/package.py)
   select separate files. Neither describes the [daily](../../../../../../tools/daily.py) kit contents.
-- Offline checks: [skirmish bridge](../../../../../../tools/lua/bridge.lua) and
-  [campaign replay](../../../../../../tools/lua/front_memory.lua). See [observer limits](../../../../../../docs/OBSERVER.md).
+- Offline checks: [skirmish bridge](../../../../../../tools/lua/bridge.lua) and [campaign replay](../../../../../../tools/lua/front_memory.lua). See [observer limits](../../../../../../docs/OBSERVER.md).

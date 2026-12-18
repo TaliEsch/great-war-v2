@@ -156,4 +156,125 @@ function hooks.receive(runtime, root, round, data, params)
     return dispatch(round)
 end
 
+-- Keep the tactical Store local to a fresh battle. No strategic subscriptions or saves.
+---@class V2BattleAdapter
+---@field setup fun()
+---@field sample fun(state: V2RuleState): V2Event
+---@field show fun(state: V2RuleState): boolean
+---@field cancel fun()
+---@field start fun()
+---@field stop fun()
+
+---@class V2Battle
+---@field phase fun(name: string): (fun())? # optional continuation after stock
+---@field setup fun()
+---@field tick fun()
+---@field close fun()
+---@field choice fun(script: string)
+
+---@param runtime V2Runtime
+---@param adapter V2BattleAdapter
+---@return V2Battle
+function hooks.battle(runtime, adapter)
+    assert(#runtime.modules == 1, 'expected one battle module')
+    local phase, busy = 'new', false
+    local root = runtime.store.start(runtime, 0)
+    local slot = root.slots[runtime.modules[1].rule.id]
+    local function close()
+        if phase ~= 'closed' then
+            local visible = phase == 'ready' or phase == 'live'
+            phase = 'closed'
+            pcall(adapter.stop)
+            if visible then
+                pcall(adapter.cancel)
+            end
+        end
+    end
+    local function guard(fn)
+        if phase == 'closed' or busy then
+            return
+        end
+        busy = true
+        if not pcall(fn) then
+            close()
+        end
+        busy = false
+    end
+    local function sample()
+        local event = adapter.sample(slot.data)
+        if phase ~= 'live' then
+            return
+        end
+        runtime.core.dispatch(runtime, root, event)
+        assert(not slot.disabled, 'invalid battle sample')
+        if phase == 'live' and adapter.show(slot.data) then
+            phase = 'closed'
+            pcall(adapter.stop)
+        end
+    end
+    local function start()
+        phase = 'live'
+        sample()
+        if phase == 'live' then
+            adapter.start()
+        end
+    end
+    local function setup()
+        adapter.setup()
+        if phase == 'deploy' then
+            phase = 'ready'
+        end
+    end
+    local function deploy()
+        if phase == 'new' then
+            phase = 'deploy'
+        end
+    end
+    local function begin()
+        if phase == 'ready' then
+            guard(start)
+        end
+    end
+    return {
+        close = close,
+        choice = function(script)
+            if
+                script == 'HARDCHOICE_AI_CEASE_FIRE_00_Choice_02_Continue'
+                or script == 'HARDCHOICE_AI_SURRENDER_00_Choice_02_Continue'
+                or script == 'SKIRMISH_MISSION_RESOLVE_Continue'
+            then
+                close()
+            end
+        end,
+        -- Game_Phase_Objects.xml: INIT → PRE_BATTLE → EVENTS → BATTLE.
+        -- Reject unexpected phases before stock can trigger another timer tick.
+        -- Only deployment and live have work to do after stock returns.
+        phase = function(name)
+            if name == 'GAME_PHASE_TACTICAL_PRE_BATTLE_INIT' and phase == 'new' then
+                return nil
+            elseif name == 'GAME_PHASE_TACTICAL_PRE_BATTLE' and phase ~= 'live' then
+                return deploy
+            elseif
+                name == 'GAME_PHASE_TACTICAL_PRE_BATTLE_EVENTS' and (phase == 'deploy' or phase == 'ready')
+            then
+                return nil
+            elseif name == 'GAME_PHASE_TACTICAL_BATTLE' and (phase == 'ready' or phase == 'live') then
+                return begin
+            end
+            close()
+            return nil
+        end,
+        setup = function()
+            if phase == 'deploy' then
+                guard(setup)
+            end
+        end,
+        tick = function()
+            if phase == 'live' then
+                guard(sample)
+            end
+        end,
+    }
+end
+
 return hooks
