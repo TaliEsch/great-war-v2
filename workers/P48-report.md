@@ -1,0 +1,12 @@
+# P48 · Relief in place · 18 Dec 2026 UTC
+**No handover measured.** Only P48b reached deployment. No company placed, battle begun, group assigned, move ordered or result observed. No further run after the P48c thermal stop; E38 to assess separately.
+- E38 agreed [P48](P48-contract.md) `b4046b583d30080954591e994c06b49a10386183`, [P44](P44-contract.md) `72dc359ff04fda5c7a5cf852ac2cffdce1e1de9d`, [P42](P42-contract.md) `8aef79a2f2272306fadb9fd9ea8fe726cd20b0ee`. Lead attested build 17044257 and pause clear each release.
+- Three separate offline 30-minute claims, `v2-day4.1` `d5b5b3fb42e2`, SHA-256 `e77899ef9af25533622577ad29b78d52d5c59c0e17b9a2633648c433a5aa08a7`, 15 hashes matched. Private `seal`, `phase`, `runner`, `heavy` logs; frame times are requests.
+- **P48** run 03:16:47, client #1 03:16:55. `intro` +111 s, `passive`, `noticeCheck` +181, `introWait`, `passive2`, `check240` +241: unchanged photosensitivity notice. Reported at +181 and stopped at +241. No input or manager check. Lead stopped via guard; peak 67.875°C.
+- **P48b** run 03:24:42, client #1 03:24:52. Passive `intro` +150 s menu, no notice seen. `manager` General The Great War V2 0.12 alone Loaded, no activation or restart.
+- Manual fresh Allied `soldier` → `briefing`, `auto-briefing-2/end`: May 1916, Will 580:580, Gold 6,000, Supply 2,000, RP 1→2. `auto-front-2/3/end` French Verdun → German Thionville, no Units to Move, one attack (`replay`), no other strategic action.
+- `settled` Allies attack 100/5/5/1/8 vs six corps, fatigue 0:0, 900+600, fee 100. Engage 03:33:56.321 → named `load` +2.3 s, quiet until `untouched` 03:35:42.648. Continue 03:36:06.482.
+- `deployment` 03:36:10.830, `opening` 03:36:30.682: both 25:00, capture 3/6, balloons 0/3, `Relief: start with 1 at HQ` legible beside red X. Southeast blue HQ roof below star, separate trench north, Trenches selected, 0/30, Supply 1,253 (+375).
+- Sole deployment click: leftmost tab (25,669) 03:37:08.286. `units` 03:37:09.278 still Trenches; `options` 03:37:25.458 “Not Responding”. No further input or capture. Lead stopped via guard, not a thermal stop; peak 94.750°C.
+- **P48c** run 03:42:11. First sample 93.375°C; guard stopped at 95.000°C before any client marker, frame or input. Neither passive intro nor planned Support Structures and Troop Deployment tooltip checks reached.
+- Each guard confirmed closure before V2 removal and restoration (settings retained). No normal exit. Claims exited 75 at 03:22:31, 03:39:17 and 03:43:24 respectively.
