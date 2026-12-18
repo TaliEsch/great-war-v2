@@ -146,8 +146,10 @@ exit 1""",
         path.write_text(path.read_text().replace("SECONDS - stop < 1 ", "SECONDS - stop < 15 "))
         self.fake(
             "game-markers",
-            """trap 'test -f gone && echo marker-closed; exit 0' TERM
-for i in {1..60}; do sleep 0.1; done""",
+            """sleep 6 & child=$!
+trap 'kill "$child"; wait "$child"; test -f gone && echo marker-closed; exit 0' TERM
+wait "$child"
+""",
         )
         result, events = self.play(REQUEST="stop", STOP_AT="4", DRAIN="lingering")
         self.assertIn("marker-closed", result.stdout)
