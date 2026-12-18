@@ -24,6 +24,14 @@ class Session(unittest.TestCase):
         self.zip = self.root / "V2-TEST-attacker-1-deadbeef1234.zip"
         self.zip.write_bytes(b"fake")
         (self.root / ".game-zip-sha256").write_text(hashlib.sha256(b"fake").hexdigest() + "\n")
+        evidence = self.root / "play-evidence"
+        evidence.mkdir(mode=0o700)
+        self.run_dir = evidence / "P64b"
+        self.run_dir.mkdir(mode=0o700)
+        self.phase = self.run_dir / "phase.log"
+        self.phase.touch(mode=0o600)
+        self.log = self.run_dir / "runner.log"
+        self.log.touch(mode=0o600)
         self.events = self.root / "events"
         self.events.touch()
         self.fake(
@@ -55,14 +63,23 @@ if [[ $1 == snapshot ]]; then touch "$TWWF_GUARD_S.ok"; fi
         )
         self.fake(
             "pgrep",
-            """if [[ $(grep -c ready events) -ge 4 ]]; then
+            """if [[ $(grep -c ready events) -ge 4 || -f cancelled ]]; then
   case ${DRAIN:-} in
     error) exit 2;;
     stuck) exit 0;;
     lingering) [[ -f gone ]] && exit 1; exit 0;;
   esac
 fi
-if [[ $(grep -c ready events) == 3 && ! -f seen ]]; then touch seen; exit 0; fi
+if [[ $(grep -c ready events) == 3 && ! -f seen ]]; then
+  touch seen
+  case ${REQUEST:-} in
+    stop) echo '11:39:42.105 248971.31 STOP unchanged notice' >>play-evidence/P64b/phase.log
+          echo 'no more actions' >>play-evidence/P64b/phase.log; touch cancelled;;
+    swap) mv play-evidence/P64b/phase.log old; touch play-evidence/P64b/phase.log;;
+    disconnect) rm play-evidence/P64b/phase.log;;
+  esac
+  exit 0
+fi
 exit 1""",
         )
         self.fake("pkill", 'echo "$1" >>events; if [[ $1 == -KILL && $* == *SteamLaunch* ]]; then touch gone; fi')
@@ -88,15 +105,18 @@ exit 1""",
         fixture = [mode, "DF-1916-05-19-32"] if mode else []
         if minutes is not None:
             fixture.append(minutes)
-        result = subprocess.run(
-            [entry if entry.startswith("../") else self.root / entry, "--mod", self.zip, *fixture],
-            cwd=self.root,
-            env={"HOME": str(self.home), **settings},
-            timeout=12,
-            capture_output=True,
-            text=True,
-            check=False,
-        )
+        with self.log.open("w") as stream:
+            result = subprocess.run(
+                [entry if entry.startswith("../") else self.root / entry, "--mod", self.zip, *fixture],
+                cwd=self.root,
+                env={"HOME": str(self.home), **settings},
+                timeout=12,
+                stdout=stream,
+                stderr=subprocess.PIPE,
+                text=True,
+                check=False,
+            )
+        result.stdout = self.log.read_text()
         events = self.events.read_text().splitlines()
         return result, [event for event in events if event != "ready"]
 
@@ -106,6 +126,64 @@ exit 1""",
         self.assertEqual(events, ["snapshot", "install", "launch", "capture", "remove", "restore", "check"])
         self.assertIn("restoration confirmed", result.stdout)
         self.assertIn("peak Tctl (mC): 92625", result.stdout)
+
+    def test_operator_stop_drains_before_cleanup(self):
+        result, events = self.play(REQUEST="stop", DRAIN="lingering")
+        self.assertEqual(result.returncode, 75, result.stderr)
+        self.assertIn("operator STOP", result.stdout)
+        self.assertIn("guard: client drain confirmed", result.stdout)
+        self.assertNotIn("game ended: closed", result.stdout)
+        self.assertNotIn("capture", events)
+        self.assertIn("-TERM", events)
+        self.assertIn("-KILL", events)
+        self.assertEqual(events[-3:], ["remove", "restore", "check"])
+        self.assertNotIn("game stopped: time limit", result.stdout)
+
+    def test_spike_during_stop_drain(self):
+        result, events = self.play(REQUEST="stop", STOP_AT="4", DRAIN="lingering")
+        self.assertEqual(result.returncode, 75, result.stderr)
+        self.assertIn("operator STOP", result.stdout)
+        self.assertIn("peak Tctl (mC): 95000", result.stdout)
+        self.assertIn("-KILL", events)
+        self.assertEqual(events[-3:], ["remove", "restore", "check"])
+
+    def test_stop_cannot_bypass_closure(self):
+        result, events = self.play(REQUEST="stop", DRAIN="stuck")
+        self.assertEqual(result.returncode, 75, result.stderr)
+        self.assertIn("operator STOP", result.stdout)
+        self.assertIn("BLOCKED: game closure unconfirmed", result.stdout)
+        self.assertNotIn("restore", events)
+        self.assertNotIn("remove", events)
+
+    def test_lost_phase_aborts(self):
+        for fault in ["swap", "disconnect"]:
+            result, events = self.play(REQUEST=fault)
+            self.assertEqual(result.returncode, 75, result.stderr)
+            self.assertIn("evidence lost", result.stdout)
+            self.assertEqual(events[-3:], ["remove", "restore", "check"])
+            (self.root / "seen").unlink()
+            self.events.write_text("")
+
+    def test_stop_before_snapshot(self):
+        self.phase.write_text("STOP")
+        self.assertEqual(self.play()[0].returncode, 75)
+        self.phase.unlink()
+        self.phase.symlink_to(self.events)
+        self.assertEqual(self.play()[0].returncode, 75)
+        self.phase.unlink()
+        self.phase.touch(mode=0o600)
+        self.run_dir.chmod(0o755)
+        self.assertEqual(self.play()[0].returncode, 75)
+        self.assertFalse(self.events.read_text())
+
+    def test_no_operator_progress(self):
+        # Simulate operator silence only after the first client sample.
+        path = self.root / "game-session"
+        path.write_text(path.read_text().replace("last=$SECONDS", "last=$SECONDS; progress=$((SECONDS - 225))"))
+        result, events = self.play()
+        self.assertEqual(result.returncode, 75, result.stderr)
+        self.assertIn("operator progress expired", result.stdout)
+        self.assertEqual(events[-3:], ["remove", "restore", "check"])
 
     def test_omitted_minutes(self):
         result, _ = self.play(mode="", minutes=None)

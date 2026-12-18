@@ -11,6 +11,7 @@
 - `game-focus` (no arguments) recovers the game. Exit 0: inspect a fresh shot; 1: screenshot/report, no input; 2: no matching game window, stop; 3: bad usage.
 - Runner-only `game-markers <parent-pid>` logs UTC transitions; PID changes log exit before restart.
 - `game-replay P<number>[suffix] notice|manager|belleau|infantry|campaign|soldier|continue|briefing|front|return`: one [segment](../../docs/tests/fast-return.md#checked-route-to-battle) inside a live run. 0 inspect (notice already past on IWM/menu: no input), 1 mismatch, 2 bad arguments, 3 guard/error: never repeat. Fixed private references, one-use `auto-*.png` pairs and UTC stdout.
+- Bind stdout directly to `../play-evidence/P<number>[suffix]/runner.log` beside append-only `phase.log` (owned 0700 directories, private regular 0600 files). A standalone `STOP` anywhere in the phase record, evidence loss or 225 seconds without new phase bytes requests guarded shutdown (75), not a normal exit.
 - See [staged migration](../../ARCHITECTURE.md#runner-ownership-and-migration); activate only a pinned reviewed snapshot while idle, with rollback available.
 
 ## Invariants
@@ -34,7 +35,6 @@
 ## Side effects
 - No automatic install, game launch, input or changes to host entry points on checkout.
 - Approved run logs, screenshots and fixtures stay in private evidence outside git.
-- Shot requires an owned, non-shared-write root and 0700 run; no links or overwrites.
-  Host `~/bin/claude-screenshot` and ffmpeg produce private 0600 `-full.png` and 1280×720 preview files. Only synthetic commands in `test_runner_input.py`.
+- Shot requires an owned, non-shared-write root and 0700 run; no links or overwrites. Host `~/bin/claude-screenshot` and ffmpeg produce private 0600 `-full.png` and 1280×720 preview files. Only synthetic commands in `test_runner_input.py`.
 - Python 3 input helpers load the resolved sibling guard. Desktop calls time out at 3 s
   each (15 s per capture/resize); marker output excludes titles and other app names.
