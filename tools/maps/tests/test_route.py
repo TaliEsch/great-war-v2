@@ -81,6 +81,16 @@ class Crossing(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "inventory"):
                 route.art(root, pins)
 
+    def test_paid_starts(self):
+        for wing, run in self.spec["starts"].items():
+            expected = 1 if wing == "B" else 2
+            side = "S" if wing in "AB" else "N"
+            pieces = list(route.pieces(960, side, run))
+            self.assertEqual(len(pieces), expected)
+            self.assertEqual(pieces[0][2], tuple(run[:2]))
+            if wing != "B":
+                self.assertEqual(pieces[0][3][0], pieces[1][3][0])
+
     def test_column_major(self):
         # At (+20,-40) the CPD index is (3,1), not (1,3).
         shared = SimpleNamespace(
