@@ -21,7 +21,7 @@ Staged the [two skirmishes](docs/DAILY.md) **without** campaign changes. The dai
 
 [P50/E40](docs/tests/E40.md) demonstrated a real handover. The player gave neither approach guard an order. After the reserve entered HQ the player recalled just the original company by group and moved it out. Relief completed at 23:46. The campaign still recorded a Minor Loss. This is **one arm, not a verified mechanic yet**.
 
-Next: [P51/E41 expiry](workers/P51.md), separate fresh agreement and release. Use the same four placements, including the guards north of A and northeast of B. Do nothing after Continue until the assignment ends and play continues. Cover the last seconds before expiry and compare to moving stock time: the daylight line can refresh even when the stock clock has stopped. [Measure both clocks](ARCHITECTURE.md#campaign-battle-variety--relief-in-place) rather than relying on a message. Only E41 can credit the optional objective after checking both originals. No orders pool, opponent experiment or new ground.
+[P51](workers/P51-report.md) captured the final positive second. Switching between capture loops then missed the deadline and the onset of combat. Next: [P56/E46](workers/P56-contract.md), same opening and package, **one serial pass**, no live input. Check the last seconds against moving stock time: the daylight line can refresh even when the clock stops. [Measure both clocks](ARCHITECTURE.md#campaign-battle-variety--relief-in-place) rather than relying on a message. Only E46 can credit the optional objective after checking both original runs (P50 and P56). No orders pool, opponent experiment or new ground.
 
 ### Deep Front · flagship persistence, date method cut
 

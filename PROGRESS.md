@@ -4,7 +4,7 @@
 
 **Verified milestones (separate, no growth credit):** [E10](docs/tests/E10.md) ×40 A→B with [E11](docs/tests/E11.md) ×11 A→A matched control; [E17](docs/tests/E17.md) German surrender → attacking Great Victory → Thionville 4→3; [E24](docs/tests/E24.md) loaded VALE bounds and saw two German companies in the May Advanced trench (narrow scan only); [E23](docs/tests/E23.md) Four Layers loaded and one company moved (no per-file effect inferred); [E25](docs/tests/E25.md) a paid trench returned empty on VALE after a hold and accepted a fresh garrison; [E27](docs/tests/E27.md) matched June after a push to the hold, ruling out this selector; [E40](docs/tests/E40.md) accepted the HQ handover, not expiry.
 
-**Next expected mechanic: [Relief in place](workers/W86.md) · [P51/E41 expiry vs P50](workers/P50-contract.md), 18 Dec morning UTC, at risk.** The two field checks cannot advance the clock. No reset.
+**Next expected mechanic: [Relief in place](workers/W86.md) · [P56/E46 expiry vs P50](workers/P56-contract.md), 18 Dec morning UTC, at risk.** The two field checks cannot advance the clock. No reset.
 
 - [E10](docs/tests/E10.md): selected B after **losing**; a global test multiplier isn't movement earned in battle.
 - [E11](docs/tests/E11.md): held A after the matched loss; the control isolates selection, not possession or persistence.
@@ -17,6 +17,7 @@
 
 ## Latest results · 18 Dec UTC
 
+- 05:17 · [P51](workers/P51-report.md): 23:31/1 → 23:17 failed during combat. A timed handoff missed 14 game seconds. Normal closure, peak 77.750°C, removed and restored. Keep the next sequence running across expiry.
 - 04:30 · [P50/E40](docs/tests/E40.md): group 1 marked and recalled the original alone. `hold 2/5` → `3/5` → complete 23:46. Ceasefire, Minor Loss. Normal exit, peak 83.250°C, removed and restored. Usable handover for P51, no promotion.
 - 03:43 · [E38](docs/tests/E38.md): no company placed in any run. P48c first sample 93.375°C, stop at 95°C before any client marker. Guard drained (75), removed V2 and restored 03:43:24. No P49. Isolate the claim from other jobs and external suspension. Guard A and B in both new runs to reduce stock clock stalls.
 - 03:39 · P48b reached deployment. Trenches still highlighted after the troop tab click; Not Responding on the next frame. No input on dialog, placement or Begin. Guard drained (75), peak 94.750°C, V2 removed and restoration confirmed 03:39:17. New P48c route checks responsive Support Structures and Troop Deployment tooltips before switching. No support placement.
