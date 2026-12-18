@@ -40,9 +40,9 @@ class GameLogs(unittest.TestCase):
             )
         )
 
-    def capture(self):
+    def capture(self, *args):
         return subprocess.run(
-            [HELPER, self.run_dir, START],
+            [HELPER, self.run_dir, START, *args],
             env={"HOME": str(self.home)},
             capture_output=True,
             text=True,
@@ -96,12 +96,21 @@ class GameLogs(unittest.TestCase):
         self.log.unlink()
         self.log.symlink_to(other)
         self.assertNotEqual(self.capture().returncode, 0)
-        (self.run_dir / "engine.sha256").unlink()
+        self.assertFalse((self.run_dir / "engine.sha256").exists())
+        (self.run_dir / "engine.partial").unlink()
         (self.run_dir / "log").rmdir()
         self.log.unlink()
         os.link(other, self.log)
         self.assertNotEqual(self.capture().returncode, 0)
         self.assertEqual(other.read_bytes(), b"unchanged")
+
+    def test_partial_capture_never_publishes_manifest(self):
+        self.assertNotEqual(self.capture("extra").returncode, 0)
+        self.assertFalse((self.run_dir / "log").exists())
+        (self.source / "ZZZ.txt").symlink_to(self.log)
+        self.assertNotEqual(self.capture().returncode, 0)
+        self.assertIn(self.log.name, (self.run_dir / "engine.partial").read_text())
+        self.assertFalse((self.run_dir / "engine.sha256").exists())
 
     def test_untrusted_pin(self):
         self.pin.chmod(0o600)

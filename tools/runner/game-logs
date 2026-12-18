@@ -13,6 +13,7 @@ from pathlib import Path
 
 SOURCE = ".game-log-source"
 MAX_PIN = 1024
+ARGC = 3
 LIMIT = 2 * 1024**3
 PRIVATE = 0o700
 MAX_NAMES = 8
@@ -151,7 +152,7 @@ def archive(source, folder, window):
     summary = defaultdict(Counter)
     remaining = LIMIT
     os.mkdir("log", PRIVATE, dir_fd=folder)
-    with directory(folder, "log", private=True) as target, create(folder, "engine.sha256") as manifest:
+    with directory(folder, "log", private=True) as target, create(folder, "engine.partial") as manifest:
         for name in names:
             if not re.fullmatch(r"[A-Za-z0-9_-]+\.txt(?:\.\d+)?", name):
                 raise ValueError
@@ -166,6 +167,9 @@ def archive(source, folder, window):
                 inspect(name, dest, window, summary)
     if names != sorted(os.listdir(source)):
         raise ValueError
+    # Publish only a complete, closed manifest. Never replace an earlier capture.
+    os.link("engine.partial", "engine.sha256", src_dir_fd=folder, dst_dir_fd=folder, follow_symlinks=False)
+    os.unlink("engine.partial", dir_fd=folder)
     print(f"engine snapshot: {len(names)} files, UTC {window[0].decode()} to {window[1].decode()}")
     report(summary)
 
@@ -200,6 +204,8 @@ def snapshot(home, run, start):
 if __name__ == "__main__":
     os.umask(0o077)
     try:
+        if len(sys.argv) != ARGC:
+            raise ValueError
         snapshot(Path.home(), Path(sys.argv[1]), int(sys.argv[2]))
     except (OSError, ValueError, IndexError, OverflowError):
         sys.exit("engine snapshot unavailable")
