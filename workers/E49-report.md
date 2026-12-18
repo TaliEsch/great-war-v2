@@ -1,0 +1,1 @@
+[E49 · PASS](../docs/tests/E49.md) · P59 only, General 0.13. Central infantry deployed at Belleau and moved clear of the trench near Y. No Relief assignment appeared. Normal exit, removal and restoration confirmed. No promotion.
