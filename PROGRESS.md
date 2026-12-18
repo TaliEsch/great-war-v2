@@ -4,7 +4,7 @@
 
 **Verified milestones (separate, no growth credit):** [E10](docs/tests/E10.md) ×40 A→B with [E11](docs/tests/E11.md) ×11 A→A matched control; [E17](docs/tests/E17.md) German surrender → attacking Great Victory → Thionville 4→3; [E24](docs/tests/E24.md) loaded VALE bounds and saw two German companies in the May Advanced trench (narrow scan only); [E23](docs/tests/E23.md) Four Layers loaded and one company moved (no per-file effect inferred); [E25](docs/tests/E25.md) a paid trench returned empty on VALE after a hold and accepted a fresh garrison; [E27](docs/tests/E27.md) matched June after a push to the hold, ruling out this selector; [E40](docs/tests/E40.md) and [E41](docs/tests/E41.md) accepted the HQ handover; [E46](docs/tests/E46.md) also accepted expiry timing, not the full run.
 
-**Next expected mechanic: threat-based HQ defence**, conditional on the [passive AI entry gate](PLAN.md#2-better-ai--prove-the-opponent-script-runs). P65/E55 targets the missing live observation on 18 Dec, not growth. Earliest decision comparison 19 Dec if entry, safety and controls pass; no qualifying run authorized yet. Growth at risk. [P58–P61](workers/P58-contract.md) check integration only.
+**Next expected mechanic: threat-based HQ defence**, conditional on the [passive AI entry gate](PLAN.md#2-better-ai--prove-the-opponent-script-runs). P63/E53 on 18 Dec tests the join, not growth. Earliest HQ comparison 19 Dec if entry, safety and controls pass; no qualifying run authorized yet. Growth at risk. [P58–P61](workers/P58-contract.md) check integration only.
 
 - [E10](docs/tests/E10.md): selected B after **losing**; a global test multiplier isn't movement earned in battle.
 - [E11](docs/tests/E11.md): held A after the matched loss; the control isolates selection, not possession or persistence.
@@ -13,10 +13,11 @@
 ## Active slots
 
 1. **Deep Front:** [Thionville extension](workers/W88.md), editor rebake done, [infantry crossing](workers/P63-contract.md) next. Date selector still cut. Held Ground parked.
-2. **Better AI:** [owner release](OWNER-DECISIONS.md#18-dec--ai-and-ground-studies-released). [Entry](workers/P62-contract.md) inconclusive, reported to Claude. [P65/E55](workers/P65-contract.md) only for unmeasured live play, same kit already Loaded. No policy.
+2. **Better AI:** [owner release](OWNER-DECISIONS.md#18-dec--ai-and-ground-studies-released). First [entry probe](workers/P62-contract.md) inconclusive, reported to Claude. One passive package left; retain the original clock. No policy.
 
 ## Latest results · 18 Dec UTC
 
+- 12:58 · [P65/E55](docs/tests/E55.md): first-client Loaded. No tactical marker in 15 live samples through +181 s. German contacts, Minor Loss and campaign return. Normal shutdown, 77°C peak, removed and restored. STOP fix deployed, not exercised here. No evidence of which commander script ran.
 - 12:06 · [P64/E54](docs/tests/E54.md): warning unchanged at +180. Correct input stop, shutdown failure: client idle nearly 26 minutes before lead intervention. Removed and restored, 66.875°C peak. No live test. Bind STOP to guarded shutdown before another launch.
 - 11:18 · [P62/E52](docs/tests/E52.md): no strategic receipt on either settled view. Matched Hold deployment but not enough time to Begin safely after restart. Time limit, guard closed and restored, peak 74.875°C. No tactical observation or normal exit.
 - 10:13 · [P61/E51](docs/tests/E51.md): General 0.13 matched no-order expiry 23:31/1 → 23:30 failed. Battle continued, normal exit and restoration, peak 76.875°C. **All four checks passed**. Keep this exact ZIP for the 22 Dec checkpoint.
@@ -104,7 +105,7 @@
 
 - 18 Dec nightly, `1cd89dd`: two selector survivors. On the next gameplay-driven change to [the forecast](tools/maps/variant.py), distinguish adjacent age buckets with **equal** effective dates from strictly increasing ones (`:261`). Do not invent a valid inheritance graph for `:114`: if every node were a parent, every node would have a parent and a finite nonempty graph would cycle. No new tooling work for a retired method.
 
-- #202 low: shared edge selection still imports the two legacy layout/readback adapters. [W83](workers/W83.md) prepared a conversion. Held with #224 under the asset freeze; no qualifying defect.
+- #202 low: shared edge selection still imports the two legacy layout/readback adapters. [W83](workers/W83.md) prepared a conversion. W83 remains frozen; no qualifying defect. W72 smoothing #224 closed by owner without merging.
 
 - #168 low: the editor dirty-title check currently has exactly one positive brush control, `tint`. Before adding a second texture edit, move its snapshot expectations into the validated recipe data. Keep the present check strict, not a general allowance for an unsaved title.
 
