@@ -1,0 +1,1 @@
+[E48 · Bellicourt Central](../docs/tests/E48.md): P58 passed on General 0.13. The clock declined before the move, then held at 19:27 as the company left the trench. No promotion. Belleau needs its own check.
