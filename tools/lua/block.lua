@@ -483,6 +483,16 @@ local function inspect(mutator, reason)
 end
 inspect(function() end, 'block')
 inspect(function(f)
+    f.data.MyHQTrench = nil
+    f.host.game.Get_Object_By_Name = function()
+        return nil
+    end
+end)
+inspect(function(f)
+    f.row.behaviors = nil
+    f.data.Assets.DefensiveCompanies.List[1].behaviors = nil
+end)
+inspect(function(f)
     f.post.coords = pos(0, cfg.cover)
     f.tm.Companies[f.refs[32]] = f.post
 end, 'covered')

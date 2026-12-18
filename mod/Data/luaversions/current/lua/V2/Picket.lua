@@ -95,6 +95,7 @@ local function defending(host, data)
         and game.Is_Player_Human(human) == true
         and game.Get_Player_Faction(ai) == 'Faction2'
         and game.Get_Player_Faction(human) == 'Faction1'
+        and data.MyHQTrench ~= nil
         and game.Get_Object_By_Name(host.cfg.headquarters) == data.MyHQTrench
 end
 
@@ -207,6 +208,16 @@ local function free(host, data, ref)
         and not host.manager.TrenchManager.Companies[ref]
 end
 
+local function sameDuty(data, ticket, row)
+    local duty = member(data.Assets.DefensiveCompanies, ticket.ref)
+    return duty
+        and duty ~= row
+        and duty.id == ticket.id
+        and duty.GameplayData == data
+        and row.behaviors ~= nil
+        and duty.behaviors == row.behaviors
+end
+
 local function available(host, ticket, row)
     local data, ref, game = ticket.data, ticket.ref, host.game
     if
@@ -221,15 +232,7 @@ local function available(host, ticket, row)
     then
         return false
     end
-    local assets, b = data.Assets, row.behaviors
-    local duty = member(assets.DefensiveCompanies, ref)
-    return duty
-        and duty ~= row
-        and duty.id == ticket.id
-        and duty.GameplayData == data
-        and duty.behaviors == b
-        and free(host, data, ref)
-        and initialState(host, ticket, b)
+    return sameDuty(data, ticket, row) and free(host, data, ref) and initialState(host, ticket, row.behaviors)
 end
 
 local function owned(game, data, ref)
