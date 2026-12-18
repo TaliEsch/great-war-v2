@@ -4,18 +4,20 @@
 
 This plan and [ARCHITECTURE.md](ARCHITECTURE.md) are the project overview for each new lead. Update **both when the plan or structure changes**, not at handoff. Reflect every owner decision and priority change here. [Owner decisions](OWNER-DECISIONS.md) and [SANITY](docs/SANITY.md) bind; [PROGRESS](PROGRESS.md) owns dated proof, counts and clocks. [HANDOFF](HANDOFF.md) records live work, exact builds and operational notes. The obsolete numbered checklist is in git history (`git show 8ad2e5c:PLAN.md`), not a dispatch queue.
 
-## What to do next · campaign relief, AI paused
+## What to do next · one join and two AI entry points
+
+[18 Dec owner release](OWNER-DECISIONS.md#18-dec--ai-and-ground-studies-released) supersedes the AI pause and temporary study hold. **Two slots:** Deep Front and Better AI. Continue integration checks for the already verified Relief objective on the sealed candidate; no new Relief design. Hold the home-front backlog. Private studies are read-only hypotheses; bring only selected work through reviewed PRs. No fortification study yet.
 
 [Gameplay before tools](OWNER-DECISIONS.md#17-dec--gameplay-before-tools). Keep the lead on the next playable change and real play-tests. Idle slots are fine. Tooling must directly unblock a named mod change or failed play-test; name it in `--why`. One general tooling worker maximum. The daily meter is not a quota. [Keep the ledger short](OWNER-DECISIONS.md#17-dec--lead-housekeeping) and retire merged lead worktrees after checking private work.
 [CPU boost is capped](OWNER-DECISIONS.md#17-dec--cpu-boost-cap). Allow for slower builds; keep checks out of game runs and leave temperature limits and CPU settings alone.
 
-### 1. Campaign battle variety · relieve the HQ garrison
+### Integration check · relieve the HQ garrison
 
 **Cut both depot methods.** [E28](docs/tests/E28.md): working capacity in May, despite the two-turn name. [E29](docs/tests/E29.md): both empty towns offered ordinary Depot I for 400, not the 600 site. Correct stop before payment. Neither the 0/0 readings nor a loaded mod establish a paid site. No third package, no engine-limit inference. Ordinary depots only.
 
 Staged the [two skirmishes](docs/DAILY.md) **without** campaign changes. The daily selects the 0.6 pair only; check by digest, not version. [E30](docs/tests/E30.md) and [E31](docs/tests/E31.md) verified deployment and movement from the Central seat on both fields in the tagged 18 Dec daily. Early War was visible; neither proved zero damage. No opponent experiment, bonus, campaign or Y-crossing claim. Keep unproven material out of the 22 Dec checkpoint. These map checks are not a second mechanic or growth credit.
 
-[Relief in place](workers/W86.md) takes the **depot** slot, not the reserved AI slot. The player can keep a reserve free for the attack or send it into HQ to release the opening garrison. Start with one company in the command trench. Bring the replacement in before ordering the original out, then keep both alive and the replacement in place for five checks. Finish by the 90th game second. One optional objective, no score or strategic reward. This is not the parked “Keep one open” or a claim of strategic persistence. Use [0.12](docs/RELIEF.md) separately. Require a real handover and a matched no-order expiry in [separate campaign runs](workers/P50-contract.md), not a test caption.
+[Relief in place](workers/W86.md) was verified in the former depot slot. The player can keep a reserve free for the attack or send it into HQ to release the opening garrison. Start with one company in the command trench. Bring the replacement in before ordering the original out, then keep both alive and the replacement in place for five checks. Finish by the 90th game second. One optional objective, no score or strategic reward. This is not the parked “Keep one open” or a claim of strategic persistence. Use [0.12](docs/RELIEF.md) separately. Require a real handover and a matched no-order expiry in [separate campaign runs](workers/P50-contract.md), not a test caption.
 
 [P42/E32](docs/tests/E32.md) established the opening instruction, not a handover. [P44/E34](docs/tests/E34.md) got both companies inside but not the original out. [P46/E36](docs/tests/E36.md) established a tactical pause, not the company’s identity after arrival. [P48/E38](docs/tests/E38.md) never reached placement. Retire P43, P45, P47 and P49.
 
@@ -25,9 +27,13 @@ Staged the [two skirmishes](docs/DAILY.md) **without** campaign changes. The dai
 
 [E47](docs/tests/E47.md) independently verified the complete P50 and P57 runs on 0.12. With no order the original stayed at HQ. Two seconds remained at 23:32, then **Relief failed** at 23:30. Both battles continued and both clients exited normally. This verifies one optional opening objective, not the full battle-variety system.
 
-Next: [test all four starts](workers/P58-contract.md) on **one** private candidate. Check Central deployment and live movement on each field, then repeat the handover and matched expiry. No growth credit for repeats.
+[Test all four starts](workers/P58-contract.md) on **one** private candidate. Central deployment and live movement passed on [Bellicourt](docs/tests/E48.md) and [Belleau](docs/tests/E49.md) without the campaign order. Next repeat handover and matched expiry. No growth credit for repeats.
 
 ### Deep Front · flagship persistence, date method cut
+
+**Slot 1 · one playable extension.** Keep the stock map as Slice 1. [W88](workers/W88.md) prepares only Thionville Slice 2. Use the staged heights, one recorded Map Editor Save As to rebake navigation and one private skirmish. Identify the shared ground and new strip before launch. Track real infantry from one side of the join to the other, not just a movement order. Check deployment, access and continuity. Stop on a mismatch. No batch work: the private four-front summary cannot validate the wider output. This milestone would not establish a campaign slide.
+
+**Held Ground decision: park it.** Same-map retention of captured points after a non-sweep could complement a future unchanged-depth return, not a shifted return. The suggested two forward infantry, no tanks and 180 s spawn restriction are simulation settings only. Require persistent edge, depth, ownership, native settlement and reload proof before touching points. No implementation now, no stock-only substitute. A reported lack of cross-slice transport in Lua is not a tested engine limit.
 
 **First gate met.** On the same Verdun → Thionville attack, the [×40 campaign](docs/tests/E10.md) switched A → B and the [×11 control](docs/tests/E11.md) stayed on A. Both had a May Minor Loss followed by the same June age and prior count. This supports native count selection, not a change in who holds ground. Retire the paired clocks. Never ship the global multiplier. Use campaign panels for dates, not `T0 Y? M0`.
 
@@ -38,15 +44,17 @@ Next: [test all four starts](workers/P58-contract.md) on **one** private candida
 - **No third Ground package.** [E20](docs/tests/E20.md) and [E24](docs/tests/E24.md) never reached the second window. The [readback and pilot wiring](ARCHITECTURE.md#deep-front) remain for a different selection method. Require a real shifted return, facing and condition, both directions and roles, AI play and extra construction Supply for a defender displaced onto undug ground. [A rebuild can look identical](docs/research/front-memory.md#a-rebuilt-trench-can-look-like-a-survivor).
 - **Park the missing depth choice, not the pilot goal.** [W77](workers/W77-report.md) found no supported pre-launch choice from settled stars. Neither scripted visits nor changing a build line is a movement rule. [Standing approval](ARCHITECTURE.md#conditional-engine-fallback) is for a guarded end-of-project fallback only. No gameplay DLL now.
 
-### 2. Better AI · paused (owner, until Gemini study)
+### 2. Better AI · prove the opponent script runs
 
-[Owner order](OWNER-DECISIONS.md#17-dec--ai-pause): no new AI runs, research, workers or designs. The study is expected around 18 Dec 16:00 UTC. Do not access it; wait for the owner’s decision, not a timer. The second slot is reserved. Do not fill it with another mechanic or speculative map work.
+**Slot 2 · M1 only.** [Independent review](workers/W87.md), then try the study's passive entry on Soldier, fresh Allied May 1916, Verdun → Thionville. Require distinct positive receipts from the strategic and tactical opponents, normal deployment and play. No change to orders, abilities, budget or difficulty. No credit for Mod Manager, source checks or offline replays. **Report a failed or inconclusive witness before redesign.** Do not build more AI without real entry proof. Keep save/reload safety, skirmish entry, a campaign turn and matched stock controls in both roles as separate gates; use only authorized guarded runs.
+
+After those gates, first intended decision is the owner's threat-based HQ defence: can the opponent block a real breakthrough without wasting a garrison behind an intact screen? Compare the same push, a feint and a quiet flank at equal resources. Require cover elsewhere, arrival and a visible consequence, not just a request. Continue with counterplay, coordinated waves, campaign decisions and finally fair difficulty. The 19 study steps are proposals, not simultaneous tasks. No adjustment, Supply or spotting fixes on source evidence alone.
 
 [Hold](docs/tests/E21.md) and [March](docs/tests/E22.md) close the existing stock comparison. Allied HQ remained blue at three real minutes in both. In Hold both companies remained at 135 of 225. In March both had left the roster and German capture was in progress. No proof of contact at Y, destination markers or matched game time. No balance or decision-quality inference. Stock remains unchanged. [Previous evidence](docs/research/ai-study.md) and [design constraints](ARCHITECTURE.md#better-ai-and-fair-difficulty) remain on file.
 
 ## Supply and research · reopen parity questions during Better AI
 
-[Owner research choices](OWNER-DECISIONS.md#17-dec--mechanics-and-lua-studies), not extra slots. The 1A comparison with P7 and its 1B fallback are closed. Do not start the AI-dependent changes during the pause. The Lua stock bug catalogue is a source index, not evidence or a parallel queue; a verified correction such as restoring the Central Powers Verdun mission is at most a milestone.
+[Owner research choices](OWNER-DECISIONS.md#17-dec--mechanics-and-lua-studies), not extra slots. The 1A comparison with P7 and its 1B fallback are closed. Do not start AI-dependent changes at the entry gate. The Lua stock bug catalogue is a source index, not evidence or a parallel queue; a verified correction such as restoring the Central Powers Verdun mission is at most a milestone.
 
 Revisit all three previous cuts below when AI thresholds can be matched, one at a time within the two slots. Prototype and test with both buyers; prior concerns are failure cases, not permanent vetoes.
 
@@ -60,7 +68,7 @@ Revisit all three previous cuts below when AI thresholds can be matched, one at 
 ## Queue · not authorized to start
 
 1. **Fair difficulty.** After measuring decision quality, map menu labels to actual settings before editing. Remove damage/health cheats; test allowed challenge levers separately so Hard and Very Hard stay challenging. [AI boundaries](ARCHITECTURE.md#better-ai-and-fair-difficulty) apply. Full independent review before AI implementation.
-2. **Parked backlog.** Preserve the [eight campaign themes](docs/designs/campaign-v2.md) and maps. No new work on orders, crises, commitment fixtures, seasons, doctrine or map dressing during the AI pause. No scenery before the December checkpoint. Historical maps require sources and testing on both sides; no owner hand-painting.
+2. **Parked backlog.** Preserve the [eight campaign themes](docs/designs/campaign-v2.md) and maps. No new work on orders, crises, commitment fixtures, seasons, doctrine or map dressing while both slots are occupied. No scenery before the December checkpoint. Historical maps require sources and testing on both sides; no owner hand-painting.
 
 ## Evidence and maps · 18 Dec checkpoint
 
