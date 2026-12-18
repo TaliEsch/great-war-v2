@@ -575,6 +575,13 @@ inspect(function(f)
 end)
 print('picket: sighting, purchase, reservation, stance and identity checks')
 
+local function fill(dst, src)
+    for k, v in pairs(src) do
+        dst[k] = v
+    end
+    return dst
+end
+
 -- Check entry dispatch with the restricted global table when stock is available.
 -- The engine still owns the initial call to InitializeAI and the resulting timers.
 local function entry(f, env, fault)
@@ -669,6 +676,51 @@ end
 entryGates()
 print('approach: single delegate, load, setup failure and tutorial refusal')
 
+-- Exercise the receipt channels without private files or a stock timer.
+local function receiptCase(mode)
+    local f, env = observed(), sandbox()
+    local d = env.PG_Import('AI.DefenseManager')
+    f.bind(d, f.tm)
+    fill(env.PG_Import('Libs.PGGame'), f.host.game)
+    fill(env.PG_Import('Libs.PGServer'), f.host.server)
+    fill(env.PG_Import('Design.Misc'), f.host.misc)
+    f.refs[32].coords, f.refs[33].coords = pos(0, -3900), pos(0, -4000)
+    d.SpawnDefenders = function(self, amount)
+        check(self == d and amount == 1)
+        change(f)
+        return { f.unit }
+    end
+    d.AllocateTrenches = function(self, list, explicit, focus)
+        check(self == d and list[1] == f.row and not explicit and focus == (mode == 'mismatch'))
+        f.tm.Companies[f.unit] = f.anchor
+    end
+    local stages, logs, rows = entry(f, env)
+    d:SpawnDefenders(1)
+    check(logs[1] == 'HQ paid #73 -3 S2' and rows[2] == 'S2', table.concat(stages, ','))
+    f.advance()
+    if mode == 'guard' then
+        f.guards = 1
+    end
+    d:AllocateTrenches({ f.row }, nil, mode == 'mismatch')
+    local first, detail = 'HQ shadow #73 -3 A90 R90', 'S2/2 L51 T86 +25'
+    if mode == 'guard' then
+        first, detail = 'HQ stock #73 -3 A90 R90', 'S2/2 guard'
+    elseif mode == 'mismatch' then
+        first, detail = 'HQ mismatch #73 -3', 'S2'
+    end
+    check(table.concat(stages, ',') == 'ready,eligible,paid,' .. mode, table.concat(stages, ','))
+    check(rows[1] == first and rows[2] == detail and logs[2] == first .. ' ' .. detail, logs[2])
+    if mode == 'mismatch' then
+        f.refs[12] = nil
+        d:SpawnDefenders(1)
+        check(stages[5] == 'opening_fault' and logs[3] == 'HQ opening-fault -')
+        check(rows[1] == first and rows[2] == detail)
+    end
+end
+receiptCase('shadow')
+receiptCase('guard')
+receiptCase('mismatch')
+
 local function firstPulse(f, env, d, probe, active, wrapped)
     local stages, logs, rows
     if wrapped then
@@ -707,12 +759,6 @@ local function replay(active, wrapped)
     local f = scene()
     local env = sandbox()
     local g, s, data = f.host.game, f.host.server, f.data
-    local function fill(dst, src)
-        for k, v in pairs(src) do
-            dst[k] = v
-        end
-        return dst
-    end
     local function stock(name)
         local path = arg[1] .. 'pglua/' .. name:gsub('%.', '/') .. '.lua'
         return fill(env.PG_Require(name), readLib(path, env))
