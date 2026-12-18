@@ -20,6 +20,10 @@ Read the seconds on the **Relief** line. The battle clock can stop during a figh
 
 `Relief failed` means a check failed or the deadline expired. Leaving both companies inside for the whole countdown is not a handover. `Relief unavailable` means the assignment could not start or be tracked. There is no retry in the same battle. Neither message means you lost the battle.
 
+## Basis and limits
+
+The two places under the HQ flag are real constraints in this campaign battle. [E21](tests/E21.md) saw both slots filled. [E22](tests/E22.md) saw both companies leave and the HQ contested. The order asks a different question: can one company leave **without giving up the post**? The [rule](../mod/Data/luaversions/current/lua/V2/Mechanics/relief.lua) checks once a second. It cannot see a gap between checks. Ninety seconds and five checks are game rules, not historical timings. This is not a reconstruction of a particular relief or of the [siege at Vaux](research/forts.md).
+
 ## Guarded test only
 
 Lead command on clean master under a heavy claim: `python3 -B -m tools.daily --relief`. `--install` additionally checks a new uninitialized scratch prefix only. Do not launch there. Check the tagged revision, archive digest and SHA256SUMS in private scratch space. Expect 13 members under V2: nine Lua files, two XML registrations, manager metadata and the tile. No replacement maps, economy, date, active observer, TEST tools or skirmish cards.
