@@ -14,6 +14,8 @@ Fresh Allied campaign, 1916, Soldier. In May, attack Thionville from Verdun and 
 
 Read the seconds on the **Relief** line. Identify the garrison before sending in the reserve. All the regular infantry cards can show the same strength. A [unit banner can cover part of the line](tests/E36.md), and a red mark beside the opening instruction is not a failed assignment.
 
+The default tactical binding for **assign group 1** is Ctrl+1. Plain 1 recalls it. Shift+1 adds to the current selection instead, so you could pull **both** companies out. These are defaults (`InputTranslatorConfigurations.xml`, build 17044257), not proof of selection. Look for a visible group number on just the original and a single selected company before sending it out.
+
 Even a fight over a **different control point** can stop the battle clock while the order counts down. Don’t wait for 23:30 on the battle clock.
 
 - **bring 2nd to HQ** — leave the original company in place. An order marker is not an arrival.
