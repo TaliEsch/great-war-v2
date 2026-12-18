@@ -4,7 +4,7 @@
 
 **Verified milestones (separate, no growth credit):** [E10](docs/tests/E10.md) ×40 A→B with [E11](docs/tests/E11.md) ×11 A→A matched control; [E17](docs/tests/E17.md) German surrender → attacking Great Victory → Thionville 4→3; [E24](docs/tests/E24.md) loaded VALE bounds and saw two German companies in the May Advanced trench (narrow scan only); [E23](docs/tests/E23.md) Four Layers loaded and one company moved (no per-file effect inferred); [E25](docs/tests/E25.md) a paid trench returned empty on VALE after a hold and accepted a fresh garrison; [E27](docs/tests/E27.md) matched June after a push to the hold, ruling out this selector.
 
-**Next expected mechanic: [Relief in place](workers/W86.md) · P42/E32 handover and P43/E33 expiry, 18 Dec morning UTC, at risk.** First isolate the trial fields. [P40–41](workers/P40-contract.md) cannot advance the clock. No reset.
+**Next expected mechanic: [Relief in place](workers/W86.md) · P42/E32 handover and P43/E33 expiry, 18 Dec morning UTC, at risk.** The two field checks cannot advance the clock. No reset.
 
 - [E10](docs/tests/E10.md): selected B after **losing**; a global test multiplier isn't movement earned in battle.
 - [E11](docs/tests/E11.md): held A after the matched loss; the control isolates selection, not possession or persistence.
@@ -17,6 +17,7 @@
 
 ## Latest results · 18 Dec UTC
 
+- 00:44 · [P41/E31](docs/tests/E31.md): Central deployment and movement under fire on Belleau. Early War visible, zero damage unverified. V2 alone Loaded, no restart; normal exit, peak 73.625°C, removed and restored. No forest effect claimed.
 - 00:26 · [P40b/E30](docs/tests/E30.md): Central deployment and movement on Bellicourt. Early War visible, zero damage **not** verified. First frames +107 s both clients, one activation and restart, normal exit, peak 75.5°C, removed and restored 00:26:37. No crossing or balance claim.
 - 00:07 · P40 stopped before Mod Manager: OS Not Responding dialog, no interaction. Guarded termination, peak 66.75°C, V2 removed and restoration confirmed 00:07:02. No field measurement. P40b uses [P35b’s passive startup](docs/tests/fast-return.md#checked-route-to-battle) instead of notice input. Same seal and contract, fresh evidence.
 
@@ -53,7 +54,7 @@
 
 **Earlier 0.9 `v2-day3`** · `21097e9d14b0`: [staged offline](docs/archive/PROGRESS-archive.md#17-dec-0455-utc--day-3-offline-rehearsal-only), played once in [P16](docs/tests/E6.md), Belleau only. Initially disabled; enabled alone, restarted and Loaded. Normal exit, removal and restoration confirmed. The sealed ZIP's instructions predate this clarification; they do not authorize play.
 
-**2 standalone skirmish fields with limited proof** ([Day 2](docs/tests/day2-results.md)): Belleau Waist setup and Bellicourt field, not Y transit. The [Day 4](docs/tests/E30.md) Bellicourt check adds the Central start, not a second proof of the Allied seat. One campaign purchase pilot. **0/8 full systems; 0 matched calibration comparisons.** No balance claim. The depot experiment excludes 0.10 and 0.11 from the trial.
+**2 standalone skirmish fields with limited proof** ([Day 2](docs/tests/day2-results.md)): Belleau Waist setup and Bellicourt field, not Y transit. Day 4 adds Central deployment and live movement on [Bellicourt](docs/tests/E30.md) and [Belleau](docs/tests/E31.md), not a second proof of the Allied seat. One campaign purchase pilot. **0/8 full systems; 0 matched calibration comparisons.** No balance claim. The depot experiment excludes 0.10 and 0.11 from the trial.
 
 | Feature | Idea / priority | Built | In-game verified | In next candidate |
 |---|---|---|---|---|

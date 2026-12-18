@@ -6,7 +6,7 @@
 
 | Boundary | Implemented | Does not imply |
 |---|---|---|
-| Private daily 0.6 pair | Only the two skirmishes. Check both solo controls, the combined registration and extracted scripts. [Day 4 Central deployment](docs/tests/E30.md) uses the opposite minimap orientation from the Bellicourt preview. | Not the Day 2 ZIP. No campaign, experiment or bonus. |
+| Private daily 0.6 pair | Only the two skirmishes. Check both solo controls, the combined registration and extracted scripts. Day 4 Central minimaps are turned 180° from the previews on [Bellicourt](docs/tests/E30.md) and [Belleau](docs/tests/E31.md). | Not the Day 2 ZIP. No campaign, experiment or bonus. |
 | [Campaign relief 0.12](docs/RELIEF.md) | One tactical binding, stock time and results. No skirmishes. | Not in the default daily. A local objective is not strategic progression. |
 | Retired private daily 0.11 | Two pinned skirmishes and a zero-capacity depot site. | No edits to stock prices or tiers, no battle-age change, leaf witnesses or TEST. |
 | Private TEST clocks, sealed at `5c52f37` | Two historical 0.9 witnesses, isolated May timer and state text, either ×40 or ×11. No skirmishes. | Not the daily. [×40 expiry and June B](docs/tests/E10.md); [×11 expiry and June A](docs/tests/E11.md). Neither demonstrates an advance. |
