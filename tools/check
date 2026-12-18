@@ -117,6 +117,7 @@ LUA
 "$v/usr/bin/lua5.1" tools/lua/crises.lua
 "$v/usr/bin/lua5.1" tools/lua/preparation.lua
 "$v/usr/bin/lua5.1" tools/lua/orders.lua
+"$v/usr/bin/lua5.1" tools/lua/block.lua
 "$v/usr/bin/lua5.1" tools/lua/handover.lua
 "$v/usr/bin/lua5.1" tools/lua/front.lua
 "$v/usr/bin/lua5.1" tools/lua/finish.lua

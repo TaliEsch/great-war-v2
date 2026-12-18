@@ -1,6 +1,7 @@
 # Private campaign and tactical TEST · Thionville and Belleau
 
 ## Interface
+- [Forward block](../../ARCHITECTURE.md#forward-block): `lua5.1 tools/lua/block.lua [STOCK_SRC/lua/]` replays a paid singleton allocation through Core. Geometry, sightings and vacancy are fixtures, not evidence of movement.
 - [Route](../../docs/tests/route.md) wraps stock skirmish setup, phase and the existing tick. Only HUD row 1 changes. `test_route.lua [LUA_ROOT/ STOCK_SRC/lua/ ID X Y R]` checks one live ID, serial positions and loss without replacement.
 - [M1](../../docs/tests/ai-entry.md): `test_entry.lua [LUA_ROOT/ STOCK_SRC/lua/]` exercises two wrappers and a shared receipt. Stock first, once per init. At most one objective request per role on fresh play; no load or policy. Offline doubles cannot prove UI delivery.
 - HQ relief, under heavy: `lua5.1 tools/lua/handover.lua [LUA_ROOT/ [work/game/ModTools/src/lua/]]`. Use the extracted directory containing `MapScripts/` and `V2/`.
@@ -23,9 +24,7 @@
 
 ## Thionville AI ground (private campaign TEST only)
 - Follow the [northward pilot](../../docs/designs/deep-front.md#first-playable-pair), **reverse** of the geometry generator: VALE A (May, `V2_THIONVILLE_ALLIED_1916`) → RIDGE B (June, `V2_THIONVILLE_ALLIED_1918`).
-- After `V2_Front` and before the survey, call `require('MapScripts.V2_TESTGround')('VALE')` or `('RIDGE')`.
-  [Ground](V2_TESTGround.lua) requires stock `FillTrenchDataByInstance()` and replaces only that callback.
-  On fill (no returns), check the raw leaf before writes. Bind AI `_000` by HQ Y (>0 north, <0 south).
+- After `V2_Front` and before the survey, call `require('MapScripts.V2_TESTGround')('VALE')` or `('RIDGE')`. [Ground](V2_TESTGround.lua) requires stock `FillTrenchDataByInstance()` and replaces only that callback. On fill (no returns), check the raw leaf before writes. Bind AI `_000` by HQ Y (>0 north, <0 south).
   No player, age or fort seed. Test extracted hooks: `lua5.1 tools/lua/finish.lua LUA/ SRC/lua/ offer 11 ground`.
 - Under heavy: `lua5.1 tools/lua/ground.lua [work/game/ModTools/src/lua/ [LAYOUT_ROOT/ [advance]]]`.
   Fake engine; default [layouts](../maps/thionville/layout.py) require two offers per side, no pad.
