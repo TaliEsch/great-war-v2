@@ -1,0 +1,5 @@
+# P57/E47 · expiry through normal exit
+
+Apply [P56](P56-contract.md) `5162325d73c42992cafb1da7d2f29fd89d69353d` and its four inherited contracts in full. Substitute P57/E47 for P56/E46 **only**. Same sealed `v2-day4.1` General 0.12. Agree all six blobs and seal in advance. E47 must check both originals: [accepted P50](../docs/tests/E40.md) and fresh P57. No earlier expiry evidence, spliced exit or other control. Only E47 may credit this one objective if both complete arms pass.
+
+[P56](P56-report.md) reused a menu filename on campaign return. Change evidence handling, not gameplay or the deadline. Assign separate capture names for startup, battle and exit **before launch**. Check startup timing from client #1 without a log-follow pipeline. Keep the uninterrupted 12×7 serial pass, no live input. Require the last positive and first failure within 23:30 ±2 stock seconds without breach or clock stall, then play through 23:25. Also require [P42 §6](P42-contract.md): result, return, normal exit without saving and confirmed cleanup. Guarded drain alone is not a normal exit.

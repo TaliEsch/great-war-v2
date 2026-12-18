@@ -21,9 +21,9 @@ Staged the [two skirmishes](docs/DAILY.md) **without** campaign changes. The dai
 
 [P50/E40](docs/tests/E40.md) demonstrated a real handover. The player gave neither approach guard an order. After the reserve entered HQ the player recalled just the original company by group and moved it out. Relief completed at 23:46. The campaign still recorded a Minor Loss. This is **one arm, not a verified mechanic yet**.
 
-[E41](docs/tests/E41.md) matched the openings and confirmed the P50 handover independently. [P51](workers/P51-report.md) captured 23:31 with one second left. At 23:17 the order had failed and HQ was under attack. The gap between capture loops hides **both when and why** it failed. No promotion, no evidence of a late timer.
+[P51/E41](docs/tests/E41.md) missed 14 game seconds at the deadline. [P56/E46](docs/tests/E46.md) closed that gap: the order expired before visible contact at HQ, and the campaign continued. **The full run failed.** Startup observation was late and the game timed out instead of closing normally. Neither the field result nor guard cleanup waives those requirements.
 
-Next: [P56/E46](workers/P56-contract.md), same opening and package, **one serial pass**, no live input. Check the last seconds against moving stock time: the daylight line can refresh even when the clock stops. [Measure both clocks](ARCHITECTURE.md#campaign-battle-variety--relief-in-place) rather than relying on a message. Only E46 can credit the optional objective after checking both original runs (P50 and P56). Require expiry within ±2 stock seconds of 23:30 without a breach, and play through 23:25. Do not fill gaps with P51. No orders pool, opponent experiment or new ground.
+Next: [P57/E47](workers/P57-contract.md), same opening and package. Time the first observation from the first client marker and reserve distinct exit captures before launch. Keep the uninterrupted [clock comparison](ARCHITECTURE.md#campaign-battle-variety--relief-in-place) with no live input. Only E47 can credit the objective after independently checking both complete originals (P50 and P57). No splicing an exit onto P56. No new mechanic or combined build yet.
 
 ### Deep Front · flagship persistence, date method cut
 
