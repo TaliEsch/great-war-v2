@@ -10,9 +10,15 @@ Fresh Allied campaign, 1916, Soldier. In May, attack Thionville from Verdun and 
 2. On the relief countdown, send the second into the same trench. Wait until both are in and the assignment tells you to send the first out. Do not empty the post.
 3. Move the original company clear. Keep the replacement alone inside and both companies fit for duty for five one-second observations. Breaking, surrendering or withdrawing troops cannot complete the handover. Finish by the 90th game second. The assignment reports its own result, not the outcome of the battle. Missing or unreadable reports are not success.
 
+## Reading the order
+
 Read the seconds on the **Relief** line. The battle clock can stop during a fight for a command trench. That does not give you more time for this order.
 
-`Relief failed` means a check failed or the deadline expired. `Relief unavailable` means the assignment could not start or be tracked. There is no retry in the same battle. Neither message means you lost the battle.
+- **bring 2nd to HQ** — leave the original company in place. An order marker is not an arrival.
+- **send 1st out** — both companies have been counted together. Select the original company, not the new arrival. The trench the reserve just left is one possible destination.
+- **hold 1/5** through **hold 4/5** — keep the replacement inside and the original clear. Don't swap them back. The fifth successful check shows **Relief complete**, not a separate 5/5 message.
+
+`Relief failed` means a check failed or the deadline expired. Leaving both companies inside for the whole countdown is not a handover. `Relief unavailable` means the assignment could not start or be tracked. There is no retry in the same battle. Neither message means you lost the battle.
 
 ## Guarded test only
 
