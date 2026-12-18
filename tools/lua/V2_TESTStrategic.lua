@@ -5,6 +5,7 @@ end
 
 function V2_EntryRead()
     local state = TGWStrategicAI
+    -- 3: CAMPAIGN_STRATEGIC_ALLIES_01; 18: May 1916 opening round; 11: FACTION1_STRATEGIC.
     if
         state.CampaignNumber ~= 3
         or state.StartingTurn ~= 18
