@@ -1,0 +1,189 @@
+#!/usr/bin/python3 -I
+"""Private read-only engine log capture after exit. Never echo paths, IDs or raw messages."""
+
+import hashlib
+import os
+import re
+import stat
+import sys
+import time
+from collections import Counter, defaultdict
+from contextlib import contextmanager
+from pathlib import Path
+
+LOG = ".steam/debian-installation/steamapps/common/TheGreatWar/log"
+LIMIT = 2 * 1024**3
+PRIVATE = 0o700
+MAX_NAMES = 8
+MAX_LINE = 64 * 1024
+STAMP = re.compile(rb"^\[0x[\da-fA-F]+\][: ](\d\d)-(\d\d)-(\d{4}) (\d\d:\d\d:\d\d,\d{3})\| *")
+OPEN = re.compile(rb"LuaScriptClass::Internal_Open_File -- name=(.*?), mode=(rb?)\b", re.I)
+FOUND = re.compile(rb"Found file (.*?) in alternate location (.*)", re.I)
+ERROR = re.compile(rb"\blua|\.lua\b|stack traceback|sandbox", re.I)
+
+
+def stamp(ns):
+    return time.strftime("%Y%m%d%H:%M:%S", time.gmtime(ns // 10**9)).encode() + b",%03d" % ((ns // 10**6) % 1000)
+
+
+def label(path):
+    name = path.replace(b"\\", b"/").rsplit(b"/", 1)[-1].strip().rstrip(b".").upper()
+    return name.decode("ascii") if re.fullmatch(rb"[A-Z0-9_.-]{1,96}", name) else "other"
+
+
+def modded(path):
+    return re.search(rb"[/\\]mods[/\\]v2(?:_test)?[/\\]", path, re.I) is not None
+
+
+def record(summary, text):
+    # Attempts (r) include unsuccessful probes. Do not conflate them with rb or alternate resolution.
+    if text.startswith(b"Loading mod:"):
+        name = text.split(b":", 1)[1].strip().partition(b" at ")[0].strip()
+        title = name.decode("ascii") if re.fullmatch(rb"(?:The Great War )?V2[ _a-zA-Z0-9.-]{0,60}", name) else "other"
+        summary["mods"][title] += 1
+    elif text.startswith(b"Adding type file "):
+        path = text.removeprefix(b"Adding type file ").strip()
+        name = label(path)
+        show = modded(path) or name.startswith(("V2", "AIDEFAULT", "BALANCEDPERSONALITY", "PERSONALITYTYPE"))
+        origin = "mod/" if modded(path) else "base/"
+        summary["types"][origin + name if show else "other"] += 1
+    elif match := FOUND.match(text):
+        name = label(match[1])
+        if modded(match[2]) or name.startswith("V2"):
+            summary["found"][name] += 1
+    elif match := OPEN.match(text):
+        name = label(match[1])
+        mod = modded(match[1])
+        if mod or name.startswith(("V2", "TGWAI.", "TGWSTRATEGICAI.")):
+            group = "open rb" if match[2].lower() == b"rb" else "probe r"
+            summary[group][("mod/" if mod else "base/") + name] += 1
+
+
+def lines(stream):
+    while line := stream.readline(MAX_LINE):
+        yield line
+        while line and not line.endswith(b"\n"):
+            line = stream.readline(MAX_LINE)
+
+
+def inspect(name, stream, window, summary):
+    errors = name.startswith(("InstanceErrorLog_", "InstanceServerErrorLog_"))
+    if not errors and not name.startswith(("Mod_Log_", "InstanceLog_", "InstanceServerLog_", "LogFile_")):
+        return
+    current = False
+    for number, line in enumerate(lines(stream), 1):
+        match = STAMP.match(line)
+        if match:
+            current = window[0] <= match[3] + match[1] + match[2] + match[4] <= window[1]
+        if not current:
+            continue
+        text = line[match.end() if match else 0 : MAX_LINE]
+        if not errors and match:
+            record(summary, text)
+        elif errors and ERROR.search(text):
+            summary["Lua error lines"][name] += 1
+            if len(summary["error refs"]) < MAX_NAMES:
+                summary["error refs"][f"{name}:{number}"] = 1
+
+
+def report(summary):
+    for key in ("mods", "open rb", "found", "types", "Lua error lines", "error refs", "probe r"):
+        items = summary[key]
+        if not items and key == "error refs":
+            continue
+        # Keep tactical entries visible even among hundreds of shared-library lookups.
+        ordered = sorted(items, key=lambda n: (not n.startswith(("mod/V2", "base/V2", "V2", "mod/TGW", "base/TGW")), n))
+        names = ", ".join(f"{n} x{items[n]}" for n in ordered[:MAX_NAMES])
+        more = f" (+{len(items) - MAX_NAMES} names)" if len(items) > MAX_NAMES else ""
+        print(f"engine {key} ({items.total()}): {names or 'none'}{more}")
+
+
+def safe_file(info):
+    return stat.S_ISREG(info.st_mode) and info.st_uid == os.getuid() and info.st_nlink == 1
+
+
+@contextmanager
+def directory(root, relative, *, private=False):
+    flags = os.O_DIRECTORY | os.O_NOFOLLOW | os.O_RDONLY
+    fd = os.dup(root) if isinstance(root, int) else os.open(root, flags)
+    try:
+        for part in Path(relative).parts:
+            child = os.open(part, flags, dir_fd=fd)
+            os.close(fd)
+            fd = child
+            info = os.fstat(fd)
+            if info.st_uid != os.getuid() or (private and stat.S_IMODE(info.st_mode) != PRIVATE):
+                raise ValueError
+        yield fd
+    finally:
+        os.close(fd)
+
+
+def copy(source, output, name, info):
+    digest = hashlib.sha256()
+    with os.fdopen(os.open(name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=source), "rb") as stream:
+        if os.fstat(stream.fileno()) != info:
+            raise ValueError
+        while block := stream.read(1024 * 1024):
+            if output.tell() + len(block) > info.st_size:
+                raise ValueError
+            output.write(block)
+            digest.update(block)
+        after = os.fstat(stream.fileno())
+        if (
+            output.tell() != info.st_size
+            or after.st_mtime_ns != info.st_mtime_ns
+            or after.st_ctime_ns != info.st_ctime_ns
+        ):
+            raise ValueError
+    return digest.hexdigest()
+
+
+def create(folder, name):
+    return os.fdopen(os.open(name, os.O_RDWR | os.O_CREAT | os.O_EXCL, 0o600, dir_fd=folder), "w+b")
+
+
+def archive(source, folder, window):
+    names = sorted(os.listdir(source))
+    if not names or window[1] < window[0]:
+        raise ValueError
+    summary = defaultdict(Counter)
+    remaining = LIMIT
+    os.mkdir("log", PRIVATE, dir_fd=folder)
+    with directory(folder, "log", private=True) as target, create(folder, "engine.sha256") as manifest:
+        for name in names:
+            if not re.fullmatch(r"[A-Za-z0-9_-]+\.txt(?:\.\d+)?", name):
+                raise ValueError
+            info = os.stat(name, dir_fd=source, follow_symlinks=False)
+            remaining -= info.st_size
+            if not safe_file(info) or remaining < 0:
+                raise ValueError
+            with create(target, name) as dest:
+                digest = copy(source, dest, name, info)
+                manifest.write(f"{digest}  log/{name}\n".encode("ascii"))
+                dest.seek(0)
+                inspect(name, dest, window, summary)
+    if names != sorted(os.listdir(source)):
+        raise ValueError
+    print(f"engine snapshot: {len(names)} files, UTC {window[0].decode()} to {window[1].decode()}")
+    report(summary)
+
+
+def snapshot(home, run, start):
+    root = home / "Tali/AI/GreatWar/play-evidence"
+    if run.parent != root or not re.fullmatch(r"P[1-9][0-9]*[a-z]?", run.name):
+        raise ValueError
+    with (
+        directory(home, LOG) as source,
+        directory(home, "Tali/AI/GreatWar") as host,
+        directory(host, Path("play-evidence") / run.name, private=True) as folder,
+    ):
+        archive(source, folder, (stamp(start), stamp(time.time_ns())))
+
+
+if __name__ == "__main__":
+    os.umask(0o077)
+    try:
+        snapshot(Path.home(), Path(sys.argv[1]), int(sys.argv[2]))
+    except (OSError, ValueError, IndexError, OverflowError):
+        sys.exit("engine snapshot unavailable")

@@ -1,5 +1,7 @@
 # P66/E56 · does a silent German commander still field an army?
 
+**HOLD: personality override retired unplayed. Require a new seal and [engine evidence](../OWNER-DECISIONS.md#18-dec--m1-engine-evidence) before release.**
+
 One short [private test](../docs/tests/silent.md). No campaign, second match, AI policy or growth credit. [P29/E19 control](../docs/tests/E19.md) is historical, not new evidence. Use the first German army offered. Do not choose a favourable roster.
 
 ## Before launch

@@ -51,6 +51,11 @@ else
 fi
 [[ $n != "${STOP_AT:-0}" ]]""",
         )
+        self.fake(
+            "game-logs",
+            """[[ $1 == "$PWD/play-evidence/P64b" && $2 =~ ^[0-9]{19}$ ]] || exit 2
+echo log-capture; [[ ${FAIL:-} != logs ]]""",
+        )
         self.fake("steam", "echo launch >>events")
         self.fake("game-markers", ":")
         self.fake("real-game-mod", 'echo "$1" >>events; [[ $1 != "${FAIL:-}" ]]')
@@ -128,10 +133,20 @@ exit 1""",
         self.assertIn("restoration confirmed", result.stdout)
         self.assertIn("peak Tctl (mC): 92625", result.stdout)
 
+        self.assertLess(result.stdout.index("restoration confirmed"), result.stdout.index("log-capture"))
+
+    def test_evidence_failure_cannot_skip_cleanup(self):
+        result, events = self.play(FAIL="logs")
+        self.assertEqual(result.returncode, 75)
+        self.assertEqual(events[-3:], ["remove", "restore", "check"])
+        self.assertIn("FAILED: incomplete engine log evidence", result.stdout)
+        self.assertFalse((self.root / ".game-run-active").exists())
+
     def test_operator_stop_drains_before_cleanup(self):
         result, events = self.play(REQUEST="stop", DRAIN="lingering")
         self.assertEqual(result.returncode, 75, result.stderr)
         self.assertIn("operator STOP", result.stdout)
+        self.assertIn("log-capture", result.stdout)
         self.assertIn("guard: client drain confirmed", result.stdout)
         self.assertNotIn("game ended: closed", result.stdout)
         self.assertNotIn("capture", events)
@@ -155,6 +170,7 @@ wait "$child"
         self.assertIn("marker-closed", result.stdout)
         self.assertEqual(result.returncode, 75, result.stderr)
         self.assertIn("operator STOP", result.stdout)
+        self.assertIn("log-capture", result.stdout)
         self.assertIn("peak Tctl (mC): 95000", result.stdout)
         self.assertIn("-KILL", events)
         self.assertEqual(events[-3:], ["remove", "restore", "check"])
@@ -164,6 +180,7 @@ wait "$child"
         self.assertEqual(result.returncode, 75, result.stderr)
         self.assertIn("operator STOP", result.stdout)
         self.assertIn("BLOCKED: game closure unconfirmed", result.stdout)
+        self.assertNotIn("log-capture", result.stdout)
         self.assertNotIn("restore", events)
         self.assertNotIn("remove", events)
 
@@ -282,6 +299,7 @@ wait "$child"
             result, events = self.play(STOP_AT="4", DRAIN=reason)
             self.assertEqual(result.returncode, 75)
             self.assertIn("BLOCKED: game closure unconfirmed", result.stdout)
+            self.assertNotIn("log-capture", result.stdout)
             self.assertTrue((self.root / ".game-run-active").is_file())
             self.assertNotIn("remove", events)
             self.assertNotIn("restore", events)

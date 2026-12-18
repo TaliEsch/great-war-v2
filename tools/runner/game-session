@@ -103,7 +103,7 @@ proof=$TWWF_GUARD_S.ok
 for state in "$flag" "$D/.real-game-mod.json" "$proof"; do [[ ! -e $state && ! -L $state ]] || exit 75; done
 admit
 trap '' PIPE
-launched=0; staged=0; snapshot=0; safety_failed=0; markers=
+engine_start=; launched=0; staged=0; snapshot=0; safety_failed=0; markers=
 # Keep the guard until a late Steam launch or mod restart can no longer race teardown.
 drain() {
     local quiet=$SECONDS stop=$SECONDS force=$safety_failed
@@ -152,6 +152,10 @@ cleanup() {
     if "$guard" restore >/dev/null && "$guard" check >/dev/null; then
         echo 'guard: restoration confirmed (settings retained)'
     else failed=1; fi
+    # Retain the game lock. Reporting can never delay shutdown or bypass restoration.
+    if [[ -n ${engine_start:-} ]] && ! timeout -k 2 45 "$D/game-logs" "$run" "$engine_start"; then
+        echo 'FAILED: incomplete engine log evidence'; rc=75
+    fi
     if (( failed )); then echo 'BLOCKED: incomplete guarded cleanup'; exit 75; fi
     rm -- "$proof" "$flag" || exit 75
     exit "$rc"
@@ -170,6 +174,7 @@ check_operator
 echo "offline admission; verified archive $expected"
 start=$SECONDS; end=$((start + minutes*60)); last=0; started=0
 echo "session limit: $minutes min"
+engine_start=$(date -u +%s%N)
 launched=1
 /usr/games/steam -applaunch 2109370 >/dev/null 2>&1 &
 "$D/game-markers" "$$" &
