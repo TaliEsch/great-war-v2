@@ -1,19 +1,19 @@
-# Strategic VM · V2
+# V2 · campaign observer and tactical relief
 
 ## Interface
+- [Handover](../MapScripts/V2_Handover.lua) calls `Hooks.battle(runtime,adapter)` for `phase`, `setup`, `tick`, `choice` and `close` callbacks.
 - `MapScripts/V2_Campaign.lua` loads stock once and loads V2 libraries before startup.
-- `Hooks.start(runtime,round,saved,loading,register,unregister,handler)` returns a Store root.
-- `Hooks.receive(runtime,root,round,data,params)` normalizes a report for Core or logs a stock trace.
+- `Hooks.start(runtime,round,saved,loading,register,unregister,handler)` returns a Store root. `Hooks.receive(runtime,root,round,data,params)` normalizes a report for Core or logs a stock trace.
 - Example normalized input: `Core.dispatch(rt,root,{kind='round',round=5})`.
 - Modules are ordered `{rule=...,data=...}` pairs; see `Mechanics/README.md`.
 - `Config.lua` sets default-off enablement, schema and budgets. Log uses `log_prefix` (default `V2 memory `).
 - `tools/check` exercises `tools/lua/front_memory.lua`; `tools.observer` adds private stock sources.
 
 ## Invariants
-- One VM, one `V2_State`. Never infer shared tactical globals or use a profile as storage.
+- Only the strategic VM uses `V2_State`. Never infer shared globals or use a profile as storage.
+- Tactical: private config copy, single module, new round-0 Store. INIT → deployment (setup) → EVENTS → live. `phase` rejects unexpected transitions before stock; invoke its optional continuation after stock. Ignore nested samples; close on error or end.
 - `Util.copy` admits bounded plain trees; no aliases, native references, closures or cycles.
-- Store checks schema, round, slots (disabled absent or true), active records and module validators on load.
-- On reload, re-read V2 libraries including config and allowlists, not the saved runtime.
+- Store checks schema, round, slots (disabled absent or true), active records and module validators on load. On reload, re-read V2 libraries including config and allowlists, not the saved runtime.
 - Disabled config clears restored state and blocks callbacks. Nested signals are ignored.
 - `stock added/success/expired/failed` are diagnostic only, never receipts or reducer inputs.
   No generic completion hook, choice index, guessed side, event start or reward. All nine
@@ -27,7 +27,8 @@
 - At most two destinations; no immediate renewal. Never use an effect ID supplied by a save.
 
 ## Side effects
-- This variant extends the freshly loaded stock entry's local campaign-ID table with one
+- Battle forwards validated slot data to the adapter for display. Stop the owned timer on close; no subscriptions, receipt, persistence or effects.
+- The strategic variant extends the freshly loaded stock entry's local campaign-ID table with one
   V2 key for event eligibility. Calls its original Main once; no stock file or API changes.
 - `ignored` logs use a known signal kind or `unknown`, never raw malformed input.
 - Changes only VM state and subscriptions, with bounded log fields; no filesystem access.
@@ -35,6 +36,5 @@
 - Receipt mode requests one dialog for the first valid candidate with `data.receipt==true`,
   in stable region order. Reserve `receipt_attempted` before calling `show_receipt(fromID,toID)`;
   do not retry on error or accept a receipt-mode save in silent mode (or vice versa).
-- No gameplay write adapter in the observer. Only the offline fixture supplies simulated add/remove.
-- False add rolls back. Uncertain add or failed removal retains a cleanup obligation.
+- No gameplay write adapter in the observer. Only the offline fixture supplies simulated add/remove. False add rolls back. Uncertain add or failed removal retains a cleanup obligation.
 - The engine's actual save, signal and cleanup behaviour is unverified. See `docs/OBSERVER.md`.

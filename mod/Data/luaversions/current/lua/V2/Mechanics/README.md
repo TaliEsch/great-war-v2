@@ -1,12 +1,12 @@
-# V2 rules · front_memory, crises, preparation and offline orders
+# V2 rules · front_memory, crises, preparation, offline orders and relief
 
 ## Interface
+- [Relief](relief.lua): `relief_start` then `relief_tick` at round 0 with exact HQ `roster`, `breach` and optional verified survivor ID `outside`.
 - Return `{id,version,events,valid,step}` and `<id>Data.lua`; `valid(state,cfg,round,util)` checks each load and step.
 - `step(state,event,cfg)` receives private copies; returns next state and ordered intents.
 - Example: `destroyed` with `source,dest,object_type,count`, then `round`; `ownership` uses `region`.
 - `front_memoryData` provides exact pilot edges, thresholds, region order, effect name and `region_cause` accepted by Core.
-- `crisesData` sets the single Allied calendar window, two object types and stock limits.
-- Proposed `crises` inputs: `round` with human `side`, payload `{year,month,supply,resources,national_will}`;
+- `crisesData` sets the single Allied calendar window, two object types and stock limits. Proposed `crises` inputs: `round` with human `side`, payload `{year,month,supply,resources,national_will}`;
   `event_result` and `completion` with `round,side,id,object_type,result` (completion adds `payload.start`).
 - Output: zero or one `event` intent with exclusive expiry. No live adapter or registration.
 - `preparationData` fixes Verdun ↔ Thionville terms. Synthetic `prep_offer`, `prep_payment`,
@@ -17,13 +17,13 @@
   See [facts](../../../../../../../docs/designs/orders.md). Only the fixture records `orders_row` intents.
 
 ## Invariants
+- Relief: start with one company, lock its partner on overlap, then require the partner alone and first alive outside on five successive samples by second 90. No retry or claim between samples.
 - `built`, `destroyed` and `captured` are distinct. Only destruction qualifies; `front_memoryData.receipt` permits diagnostic UI.
 - Maximum count per direction, kind and type within a round, not the sum of callbacks.
 - Ownership churn excludes all incident reports for the round. Never infer a new owner.
-- No skipped-round effect or second regional intent per destination. No inferred impacts/positions or persistence changes.
-- IDs are candidates until matched to real signals. See `docs/designs/front_memory.md`.
+- No skipped-round effect or second regional intent per destination. No inferred impacts/positions or persistence changes. IDs are candidates until matched to real signals. See `docs/designs/front_memory.md`.
 - Crises: reject invalid dates from the first observation (positive integer year, integer month 1–12).
-- `national_will` is optional except for relief: require a fresh integer 1–994 for the +5 branch.
+- Crises: `national_will` is optional except for the relief payment: require a fresh integer 1–994 for the +5 branch.
 - Crises: require September observation, October eligibility and exact start receipt then success
   before November consideration. Recheck all required balances; never infer the answer from them.
 - Missing receipt, rejection, timeout or lost eligibility gives no retry. Never pay a native price in Lua.
@@ -34,7 +34,7 @@
   Fresh root per battle. Forced live timeout voids; discontinuity is silent. Send `orders_gap` on load or uncertainty.
 
 ## Side effects
+- Relief emits no intents. `text(state,cfg)` formats progress or a terminal row for [Handover](../../MapScripts/V2_Handover.lua).
 - Private state only. No engine calls, sibling imports, RNG, timers or logging. Core alone arbitrates; observer never writes.
-- `tools/lua/front_memory.lua` covers two fronts, duplicate reports, reload and rejection.
-- `tools/check` replays synthetic `tools/lua/{crises,preparation}.lua`; see `docs/designs/crises.md`, `docs/tests/preparation.md`.
+- `tools/lua/front_memory.lua` covers two fronts, duplicate reports, reload and rejection. `tools/check` replays synthetic `tools/lua/{crises,preparation}.lua`; see `docs/designs/crises.md`, `docs/tests/preparation.md`.
 - `tools/check` also runs `tools/lua/orders.lua` in a separate Lua 5.1 process; no observer, registration or daily change. See `docs/tests/orders.md`.
