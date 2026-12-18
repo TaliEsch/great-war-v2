@@ -635,7 +635,7 @@ class FinishTest(unittest.TestCase):
             result = package.readback(seen[0])
             with self.assertRaisesRegex(ValueError, "TEST content"):
                 package.player_only(result)
-            self.assertEqual(result.pop(package.ENTRY_XML), raw.replace(b"TGWAI", b"V2_TESTSilent"))
+            self.assertEqual(result.pop("Data/XML/AIDefaultPersonalities.xml"), raw.replace(b"TGWAI", b"V2_TESTSilent"))
             blank = result.pop(package.LUA + "AI/V2_TESTSilent.lua")
             self.assertEqual(blank, b"-- V2_TEST: intentionally no tactical commander.\n")
             identity = ET.fromstring(result.pop(META)).find("ModInfo")
