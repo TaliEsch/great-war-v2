@@ -1,6 +1,6 @@
 # M1 · silent opponent · private diagnostic only
 
-**Not a playable opponent.** Offline TEST, no campaign, daily, save or publication. [P66](../../workers/P66-contract.md) only, after independent agreement and lead release. No manual installation. Build from clean reviewed master with `python3 -B -m tools.finish --TEST silent`. Require `V2_TEST silent` alone Loaded. Closing normally and guarded removal are part of the test.
+**Not a playable opponent.** Offline TEST, no campaign, daily, save or publication. **Retired unplayed. Do not seal or launch.** The [engine log decision](../../OWNER-DECISIONS.md#18-dec--m1-engine-evidence) requires positive entry evidence first. [P66](../../workers/P66-contract.md) uses [duty](duty.md), not this XML route.
 
 [The missing marker](E55.md) could have failed at several steps. Remove all those steps: keep the strategic filename intact and point only `Balanced` at a tactical file with one comment. No marker, `require`, initializer, callback or order. This is deliberately a negative control, not the first version of the new commander.
 
