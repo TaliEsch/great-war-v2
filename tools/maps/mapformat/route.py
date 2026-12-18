@@ -19,7 +19,7 @@ from .sob import Objects
 POINT_SIZE = 2
 RUN_SIZE = 3
 CARD = "Data/XML/V2_Crossing.xml"
-WORDS = "Data/Text/V2_Crossing.csv"
+WORDS = "Data/Text/V2_Crossing.tsv"
 READER = "tools/lua/V2_TESTRoute.lua"
 SCRIPTS = package.LUA + "MapScripts/"
 
@@ -191,9 +191,11 @@ def assemble(rev, folder, src):
     entry = deploy.map_script(deploy.WAIST).replace(deploy.WAIST.encode(), stem.encode())
     args = [stem, *map(str, spec["starts"]["B"][:2]), str(spec["radius"])]
     hook = f"\nrequire('MapScripts.V2_TESTRoute')('{stem}', 'COMPANY_INFANTRY_BRITISH', {', '.join(args[1:])})\n"
+    labels = package.fallback_labels(data["mod/" + WORDS])
+    require(labels.keys() == {"TEXT_" + stem, "TEXT_" + stem + "_DESC"}, "field text IDs")
     blobs = {
         package.META: data["mod/" + package.META],
-        package.CSV: data["mod/" + WORDS],
+        package.CSV: package.english_table(labels),
         SCRIPTS + stem + ".lua": entry + hook.encode("ascii"),
         SCRIPTS + Path(READER).name: data[READER],
     }

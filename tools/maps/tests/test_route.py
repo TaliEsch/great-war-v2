@@ -32,7 +32,12 @@ class Crossing(unittest.TestCase):
             ET.fromstring(binding[package.CONFIG]).findtext("ModConfig/AdditionalInstancesXMLFiles/Entry"),
             Path(route.CARD).name,
         )
-        rows = package.rows({package.CSV: (mapio.ROOT / "mod" / route.WORDS).read_bytes()})
+        source_text = (mapio.ROOT / "mod" / route.WORDS).read_bytes()
+        labels = package.fallback_labels(source_text)
+        rows = package.rows({package.CSV: package.english_table(labels)})
+        for invalid in (source_text * 2, b"ID\t\n", b"ID\tTwo\tThree", b" ID\tText"):
+            with self.assertRaises(ValueError):
+                package.fallback_labels(invalid)
         self.assertEqual(
             [row[0] for row in rows],
             ["TEXT ID", one.findtext("LocationNameTextID"), one.findtext("LocationDescriptionTextID")],

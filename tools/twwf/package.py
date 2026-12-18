@@ -13,6 +13,8 @@ from importlib import import_module
 from io import BytesIO, StringIO
 from pathlib import Path
 
+from .validation import label, unique
+
 PRIVATE_MODE = 0o700
 FIELD_FILES = 18
 ALTERNATE_COUNT = 2
@@ -290,6 +292,14 @@ LANGUAGES = (
     "ROMANIAN",
     "CHINESE_TAIWAN",
 )
+
+
+def fallback_labels(source):
+    """Parse reviewable UTF-8 text IDs and English labels (no header or embedded tabs)."""
+    pairs = (row.split("\t") for row in source.decode("utf-8").splitlines())
+    result = unique((label(key), label(value)) for key, value in pairs)
+    require(result and all(key.strip() == key for key in result))
+    return result
 
 
 def english_table(strings):

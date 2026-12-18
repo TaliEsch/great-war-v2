@@ -1,7 +1,7 @@
 # V2 XML · campaign and skirmish inputs
 
 ## Interface
-- `V2_Crossing.xml` and `../Text/V2_Crossing.csv` name one default-off skirmish, not another campaign leaf. Only the private [route seal](../../../docs/tests/route.md) binds the four-claim entry, layouts and TEST reader.
+- `V2_Crossing.xml` and `../Text/V2_Crossing.tsv` name one default-off skirmish, not another campaign leaf. Only the private [route seal](../../../docs/tests/route.md) binds the four-claim entry, layouts and TEST reader.
 - `ModConfig.xml` here selects `V2_Fields.xml` for the original field prototype only.
 - `tools.twwf.package.memory_observer` generates its own registration for `V2_Memory.xml`
   and `V2_Campaigns.xml`. Both private modes inherit the Allied 1916 campaign.

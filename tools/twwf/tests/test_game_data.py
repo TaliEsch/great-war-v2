@@ -125,7 +125,13 @@ return lib
         self.xml.write_text("""<Instances><Instance Name="Local"><LuaMapScriptName>lua/Probe.lua</LuaMapScriptName>
 <LocationNameTextID>HERE</LocationNameTextID></Instance></Instances>""")
         self.assertEqual(data.check_xml(self.mod, None), 2)
+        labels = self.mod / "extra.tsv"
+        labels.write_bytes(b"here\tHello\n")
+        with self.assertRaisesRegex(ValueError, "duplicate text"):
+            data.check_xml(self.mod, None)
         csv.unlink()
+        self.assertEqual(data.check_xml(self.mod, None), 2)
+        labels.unlink()
         with self.assertRaisesRegex(ValueError, "HERE"):
             data.check_xml(self.mod, None)
         script.unlink()
