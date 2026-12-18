@@ -4,7 +4,7 @@
 
 **Verified milestones (separate, no growth credit):** [E10](docs/tests/E10.md) ×40 A→B with [E11](docs/tests/E11.md) ×11 A→A matched control; [E17](docs/tests/E17.md) German surrender → attacking Great Victory → Thionville 4→3; [E24](docs/tests/E24.md) loaded VALE bounds and saw two German companies in the May Advanced trench (narrow scan only); [E23](docs/tests/E23.md) Four Layers loaded and one company moved (no per-file effect inferred); [E25](docs/tests/E25.md) a paid trench returned empty on VALE after a hold and accepted a fresh garrison; [E27](docs/tests/E27.md) matched June after a push to the hold, ruling out this selector; [E40](docs/tests/E40.md) and [E41](docs/tests/E41.md) accepted the HQ handover; [E46](docs/tests/E46.md) also accepted expiry timing, not the full run.
 
-**Next expected mechanic: [Relief in place](workers/W86.md) · [P57/E47 expiry vs P50](workers/P57-contract.md), 18 Dec morning UTC, at risk.** The two field checks cannot advance the clock. No reset.
+**Next expected mechanic: unassigned pending owner direction on Better AI.** No qualifying run scheduled; growth at risk on 20 Dec. [P58–P61](workers/P58-contract.md) on 18 Dec test combined play only. No reset.
 
 - [E10](docs/tests/E10.md): selected B after **losing**; a global test multiplier isn't movement earned in battle.
 - [E11](docs/tests/E11.md): held A after the matched loss; the control isolates selection, not possession or persistence.
@@ -12,11 +12,12 @@
 
 ## Active slots
 
-1. **Campaign relief** tested in game, not yet verified. One archive (0.12). Original clock from W86 dispatch 17 Dec 23:30:09 UTC. Both depot methods tested within the original window (`40a6500`, 16 Dec 11:25:01). Keep ordinary depots.
+1. **Campaign relief** [verified on 0.12](docs/tests/E47.md) within the original window (17 Dec 23:30:09 UTC start). Check integration with both fields on 0.13, the last package. Ordinary depots only.
 2. **Better AI · paused (owner, until Gemini study)**. [Wait for owner direction](OWNER-DECISIONS.md#17-dec--ai-pause). No replacement slot, AI runs, research, designs or access to the independent study.
 
 ## Latest results · 18 Dec UTC
 
+- 07:23 · [E47](docs/tests/E47.md) accepted P50’s 23:46 handover and P57’s matched 23:32/2 → 23:30 failure with no orders. Both returned and exited normally. P57 peak 81.250°C, removed and restored 07:23:45. Optional objective only.
 - 06:29 · [P56/E46](docs/tests/E46.md): 23:31/1 → 23:29 failed, still failed at 23:24 before visible HQ contact. Campaign return confirmed. First observation +190 instead of +150; duplicate `menu` capture stopped normal exit. Time limit (4), peak 81.750°C, removed and restored. No promotion.
 - 05:17 · [P51/E41](docs/tests/E41.md): matched opening, no live orders. 23:31/1 → 23:17 already failed under attack. A 14-second gap leaves both timing and cause unknown. No promotion. Normal closure, peak 77.750°C, removed and restored. Keep the next sequence running across expiry.
 - 04:30 · [P50/E40](docs/tests/E40.md): group 1 marked and recalled the original alone. `hold 2/5` → `3/5` → complete 23:46. Ceasefire, Minor Loss. Normal exit, peak 83.250°C, removed and restored. Retain for independent comparison.
@@ -70,7 +71,7 @@
 | Feature | Idea / priority | Built | In-game verified | In next candidate |
 |---|---|---|---|---|
 | Deep Front: sliding battlefield, trenches and ground | MUST | Two offset windows built; VALE returned after a hold, no shifted return | No | No |
-| Campaign battle variety: raids, holds, breakthroughs, sieges | MUST | [Offline hold](docs/tests/orders.md) on master; [Stage 8: parked](docs/egm/goldfish/orders/draft8_zoom_out.report.md); [HQ relief](docs/RELIEF.md) private candidate | [Handover and expiry timing](docs/tests/E46.md); incomplete run | No |
+| Campaign battle variety: raids, holds, breakthroughs, sieges | MUST | [Offline hold](docs/tests/orders.md) on master; [Stage 8: parked](docs/egm/goldfish/orders/draft8_zoom_out.report.md); [HQ relief](docs/RELIEF.md) | **Yes**, [one optional opening objective](docs/tests/E47.md), not the system | 0.13 under test |
 | Home-front choices and delayed consequences | MUST | Partial: [1916 ballot → relief](docs/designs/crises.md), offline rule only; no delivery | No | No |
 | Multi-turn offensive preparation | MUST | Partial: [Verdun commitment](docs/designs/preparation.md) offline; duration cut after P7/P38, staging site cut after [P39](docs/tests/E29.md) | No | No |
 | Seasons and mud | SHOULD | No V2 change | No | No |
@@ -80,8 +81,8 @@
 | [Research labs and unlock economy](docs/designs/research.md) | XML-only labs and unlock payment cut | No implementation | No | No |
 | Frontline upkeep | [Cut: quote and settlement missing](docs/designs/upkeep.md); see [shared economy](docs/designs/campaign-v2.md#one-campaign-economy) | No | No | No |
 | Lessons and doctrine | COULD | No | No | No |
-| Belleau Waist | First play check | Skirmish; paint only, no forest effects | **Yes**, setup, movement and AI capture [A02–17](docs/tests/day2-results.md); [Central deployment and movement](docs/tests/E31.md) on Day 4 | Candidate, 0.6 |
-| Bellicourt | Second play check | Ordinary skirmish; M7 untested | **Yes**, [C05c–C10](docs/tests/day2-results.md#p1--1024-utc--field-pass-y-interrupted) movement and AI capture; [Central deployment and movement](docs/tests/E30.md) on Day 4. Y transit unknown | Candidate, 0.6 |
+| Belleau Waist | First play check | Skirmish; paint only, no forest effects | **Yes**, setup, movement and AI capture [A02–17](docs/tests/day2-results.md); [Central deployment and movement](docs/tests/E31.md) on Day 4 | 0.6; recheck 0.13 |
+| Bellicourt | Second play check | Ordinary skirmish; M7 untested | **Yes**, [C05c–C10](docs/tests/day2-results.md#p1--1024-utc--field-pass-y-interrupted) movement and AI capture; [Central deployment and movement](docs/tests/E30.md) on Day 4. Y transit unknown | 0.6; recheck 0.13 |
 | Bourlon | Third play check | Partial: sparse editor field, no working woods | No | No |
 | New maps in campaign | MUST | Private VALE loaded; no verified shift | No | No |
 | Foothold, line inspection and HUD | Skirmish controls | Two stock-map prototypes, Lua only | No | No |
