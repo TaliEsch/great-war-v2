@@ -1,4 +1,4 @@
--- Observe one formation, never a screen coordinate, a target or the nearest survivor.
+-- V2_TEST: observe one formation, never a screen coordinate, a target or the nearest survivor.
 -- Arguments supplied by the single-field seal. This file is never in a player build.
 return function(instance, kind, east, north, radius)
     local setup, phase, timer = SetObjectiveText, GamePhaseStarted_Handler, CTrenchPauseTimer
@@ -40,6 +40,7 @@ return function(instance, kind, east, north, radius)
             end
         end
         assert(company, 'empty start')
+        -- SetupPGGlobals reserves 32767; Get_Object_By_ID expects a signed 32-bit integer.
         id = PGGame.Get_Object_ID(company)
         assert(id and id > 0 and id < 2 ^ 31 and id ~= 32767 and id == math.floor(id), 'invalid ID')
     end

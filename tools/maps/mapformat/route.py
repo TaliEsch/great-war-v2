@@ -21,6 +21,7 @@ RUN_SIZE = 3
 CARD = "Data/XML/V2_Crossing.xml"
 WORDS = "Data/Text/V2_Crossing.tsv"
 READER = "tools/lua/V2_TESTRoute.lua"
+TEMPLATE = "tools/maps/studio/V2_BELLICOURT_00.lua"
 SCRIPTS = package.LUA + "MapScripts/"
 
 
@@ -184,11 +185,17 @@ def assemble(rev, folder, src):
     field = mapio.MODEL["route"]
     stem = mapio.MODEL["files"][field]
     path = f"maps/{field}/route.json"
-    data = package.snapshot(rev, [path, READER, "mod/" + CARD, "mod/" + WORDS, "mod/" + package.META])
+    data = package.snapshot(rev, [path, READER, TEMPLATE, "mod/" + CARD, "mod/" + WORDS, "mod/" + package.META])
     spec = recipe(stem, data[path])
     layers = art(folder, spec["pins"])
     offers = layouts(spec, stem, layers, deploy.reference(src))
-    entry = deploy.map_script(deploy.WAIST).replace(deploy.WAIST.encode(), stem.encode())
+    # Reuse the played four-claim generator but reject a stale working copy or drifted bindings.
+    template = data[TEMPLATE]
+    require(Path(TEMPLATE).read_bytes() == template, "uncommitted entry template")
+    source = deploy.map_script(deploy.WAIST)
+    references = template.count(b"Bellicourt:") + deploy.STEM_REFERENCES
+    require(source.count(deploy.WAIST.encode()) == references, "unexpected field references")
+    entry = source.replace(deploy.WAIST.encode(), stem.encode())
     args = [stem, *map(str, spec["starts"]["B"][:2]), str(spec["radius"])]
     hook = f"\nrequire('MapScripts.V2_TESTRoute')('{stem}', 'COMPANY_INFANTRY_BRITISH', {', '.join(args[1:])})\n"
     labels = package.fallback_labels(data["mod/" + WORDS])

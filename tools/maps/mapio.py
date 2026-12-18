@@ -173,6 +173,8 @@ def configuration(doc):
         "portal" in files
         and doc["ground"] in files
         and doc["ground"] != "portal"
+        and doc["route"] in files
+        and doc["route"] != "portal"
         and default in files
         and default != "portal"
         and default + "/init" in recipes

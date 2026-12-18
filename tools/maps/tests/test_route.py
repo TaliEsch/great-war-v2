@@ -6,7 +6,9 @@ import tempfile
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
+from unittest.mock import patch
 from xml.etree import ElementTree as ET
+from zipfile import ZipFile
 
 import numpy as np
 
@@ -95,6 +97,82 @@ class Crossing(unittest.TestCase):
             self.assertEqual(pieces[0][2], tuple(run[:2]))
             if wing != "B":
                 self.assertEqual(pieces[0][3][0], pieces[1][3][0])
+
+    def test_anchors(self):
+        flags = [{"type": key, "xyz": [i, i, 0]} for i, key in enumerate(route.skirmish.CLAIMS)]
+        starts = [{"type": route.skirmish.MARKER, "name": key, "xyz": [5, 5, 0]} for key in route.skirmish.STARTS]
+        exits = [{"type": route.skirmish.MAGNET, "xyz": [6, 6, 0]} for _ in range(10)]
+        control = SimpleNamespace(doc={"objects": flags + starts, "bounds": ()})
+        shared = SimpleNamespace(doc={"objects": exits, "bounds": ()}, cells=np.zeros((5, 3)))
+        plane = SimpleNamespace(movement=np.zeros((3, 5)))
+        layers = {mapio.asset(self.stem + s): b"mock" for s in ("_CTRL.sob", "_SHARED.sob", "_SHARED.cpd")}
+        with (
+            patch.object(route, "Objects", side_effect=[control, shared] * 2),
+            patch.object(route, "Passability", return_value=plane),
+        ):
+            points, _, _, obstacles = route._anchor(layers, self.stem)
+            self.assertEqual(points["B"], [1, 1])
+            self.assertEqual(len(obstacles), 16)
+            exits.pop()
+            with self.assertRaisesRegex(ValueError, "missing rear"):
+                route._anchor(layers, self.stem)
+
+    def test_layouts(self):
+        obstacles = []
+        anchor = ({"B": self.spec["flag"]}, None, None, obstacles)
+        with patch.object(route, "_anchor", return_value=anchor), patch.object(route, "_clear"):
+
+            def offers(**fields):
+                return route.layouts(self.spec | fields, self.stem, {}, 960)
+
+            for direction, count in (("NORTH", 4), ("SOUTH", 3)):
+                files = offers()
+                prefix = package.LUA + f"TrenchTemplates/{self.stem}_TMP_{direction}_000"
+                self.assertEqual(files[prefix + ".lua"], files[prefix + "_PLAYER.lua"])
+                self.assertEqual(files[prefix + ".lua"].count(b"ObjectType"), count)
+            with self.assertRaisesRegex(ValueError, "flag mismatch"):
+                offers(flag=[0, 0])
+            a = self.spec["starts"]["A"]
+            for offset, reason in [(0, "centres"), (1920, "offers")]:
+                with self.assertRaisesRegex(ValueError, "overlapping " + reason):
+                    offers(starts=self.spec["starts"] | {"B": [a[0] + offset, a[1], 0]})
+            obstacles.append((a[:2], route.deploy.COMMAND_MARGIN))
+            with self.assertRaisesRegex(ValueError, "protected start"):
+                offers()
+
+    def test_route_seal(self):
+        with (
+            tempfile.TemporaryDirectory(dir=package.ROOT) as tmp,
+            patch.object(package, "WORK", Path(tmp).resolve()),
+            patch.object(route.deploy, "reference", return_value=960),
+            patch.object(route, "art", return_value={}),
+            patch.object(route, "_anchor", return_value=({"B": self.spec["flag"]}, None, None, [])),
+            patch.object(route, "_clear"),
+            patch.object(route, "replay") as replay,
+        ):
+            out = package.WORK / "out"
+            out.mkdir()
+            with (
+                patch.object(route.deploy, "map_script", return_value=b"unrelated"),
+                self.assertRaisesRegex(ValueError, "references"),
+            ):
+                route.assemble("HEAD", package.WORK, package.WORK)
+            sealed = package.route_archive("HEAD", out, "lua")
+            root = out / package.TEST_ROOT
+            replay.assert_called_once_with(
+                "lua",
+                root,
+                package.WORK / "game/ModTools/src",
+                [self.stem, *map(str, self.spec["starts"]["B"][:2]), str(self.spec["radius"])],
+            )
+            with ZipFile(package.WORK / sealed[0]) as archive:
+                self.assertEqual(archive.read("INSTALL.md"), Path(package.ROUTE_GUIDE).read_bytes())
+                name = package.TEST_ROOT + "/" + route.SCRIPTS + self.stem + ".lua"
+                self.assertIn(b"require('MapScripts.V2_TESTRoute')", archive.read(name))
+            with self.assertRaisesRegex(ValueError, "TEST content"):
+                package.player_only(package.readback(root))
+            with self.assertRaises(ValueError):
+                package.original(sealed)
 
     def test_column_major(self):
         # At (+20,-40) the CPD index is (3,1), not (1,3).

@@ -689,6 +689,7 @@ class FinishTest(unittest.TestCase):
             ("MapScripts/v2_testFINISH.Lua", b""),
             ("ordinary.lua", Path(package.TEST_STATE).read_bytes()),
             ("ordinary.lua", Path(package.TEST_WALLET).read_bytes()),
+            ("ordinary.lua", Path("tools/lua/V2_TESTRoute.lua").read_bytes()),
             ("ordinary.lua", Path(package.TEST_COMMAND).read_bytes()),
             ("ordinary.lua", Path(package.TEST_OFFER).read_bytes()),
             ("ordinary.lua", b"HARDCHOICE_AI_SURRENDER_AS_GERMANS_00"),

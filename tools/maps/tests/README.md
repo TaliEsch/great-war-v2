@@ -1,7 +1,7 @@
 # Map controls
 
 ## Interface
-- `test_route.py` checks one four-claim TEST recipe, typed starts, XML and text, exact copies and transposed room/ownership lookups.
+- `test_route.py` checks one four-claim TEST recipe, typed starts, XML and text, exact copies, transposed room/ownership lookups, offer gaps and a synthetic TEST-only seal.
 - `tools/check` discovers the map suites, including [format tests](../mapformat/README.md), under a heavy claim.
 - Run one suite as `python3 -B -m unittest tools.maps.tests.test_windows` from the repository root.
 - `test_isolate.py` checks pinned recipes and SHARED digest pins, mounts, links, admission order and coordinator teardown.
