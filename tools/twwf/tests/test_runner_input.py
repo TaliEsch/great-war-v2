@@ -194,6 +194,21 @@ class RunnerTest(unittest.TestCase):
             self.invoke("key", *args, status=2)
             self.assertFalse(self.calls)
 
+    def test_one_tactical_group_only(self):
+        for action, events in [
+            ("assign-one", ["29:1", "2:1", "2:0", "29:0"]),
+            ("select-one", ["2:1", "2:0"]),
+        ]:
+            self.invoke("key", action)
+            self.assertEqual(self.actions, [["ydotool", "key", *events]])
+            self.invoke("key", action, status=1, active=["0x10", "0x11"])
+            self.assertFalse(self.actions)
+            self.invoke("key", action, status=3, failure="ydotool")
+            self.assertEqual(self.actions, [["ydotool", "key", *events]])
+        for args in [("1",), ("29:1",), ("ctrl+1",), ("select-two",), ("assign-one", "select-one")]:
+            self.invoke("key", *args, status=2)
+            self.assertFalse(self.calls)
+
     def test_click_bounds_and_buttons_before_motion(self):
         for args in [
             (),
