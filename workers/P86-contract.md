@@ -26,3 +26,9 @@ P86 stopped before the free control moved. Bottom-edge hover did not reveal Noge
 ## P86c · leave room for the order panel
 
 P86b brought Nogent on screen but selecting a corps covered its name. Keep P86b unchanged except the framing limit. Before selection at 1280×720, allow up to **12** individually checked taps total, stopping as soon as all four town names and markers fit fully above y=540 and below the top UI. Do not pan merely to use up the allowance. If the northern town would leave view, or the target cannot be framed, leave normally. Confirm again with the panel open before ordering. Keep the 20-action stall rule, margins and every P86b stop. New folder, viewers and agreements; the same archive.
+
+## P86d · settle inside one label
+
+P86c kept the towns visible. The first hover showed no clear destination. After moving from Sézanne to Montmirail, the client still logged paths to Sézanne (87), not Montmirail (134). No order. Do not assume a cause or trust one outline after a long cursor jump.
+
+Keep P86c including its pan limits. Change only the hover in P86b for **every** route check and order. Approach the named destination six pixels left of the centre of its lettering. Wait a second, then move to the centre of that same name and wait another full second. Two `--hover` moves, no button, both inside that one label. Check the resulting frame. Compare both first legs B then A this way before ordering. Require the correct distinct highlight, one corps and no attack or prompt. Right-click only from the checked centre, once. No usable route: leave normally. Any input doubt: STOP. New folder, agreements and viewers, same archive.
