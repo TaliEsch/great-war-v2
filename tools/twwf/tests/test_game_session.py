@@ -289,8 +289,12 @@ wait "$child"
     def test_bounded_return(self):
         for mode in ["--capture-fixture", "--save-fixture", ""]:
             self.assertEqual(self.play(mode=mode, minutes="45")[0].returncode, 2)
-        for name in ["ground", "dig"]:
-            self.zip = self.zip.rename(self.root / f"V2-TEST-{name}-1234567890ab.zip")
+        self.zip = self.zip.rename(self.root / "V2-TEST-salvage-1234567890ab.zip")
+        self.assertEqual(self.play(mode="", minutes="45")[0].returncode, 2)
+        for name in ["ground-1234567890ab", "dig-1234567890ab", "salvage-d1bebe5d19f1"]:
+            self.zip = self.zip.rename(self.root / f"V2-TEST-{name}.zip")
+            for mode in ["--capture-fixture", "--save-fixture"]:
+                self.assertEqual(self.play(mode=mode, minutes="45")[0].returncode, 2)
             for bad in ["", "0", "31", "044", "45 ", "46", "60"]:
                 self.assertEqual(self.play(mode="", minutes=bad)[0].returncode, 2)
             self.assertFalse(self.events.read_text())
