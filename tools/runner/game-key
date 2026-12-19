@@ -13,6 +13,8 @@ KEYS = {
     "space": ("57:1", "57:0"),
     "assign-one": ("29:1", "2:1", "2:0", "29:0"),
     "select-one": ("2:1", "2:0"),
+    # P86b: one brief Down arrow. Keep the release in the same guarded request.
+    "pan-south": ("-d", "160", "108:1", "108:0"),
 }
 
 guard = runpy.run_path(str(Path(__file__).resolve().with_name("game-front-check")))
