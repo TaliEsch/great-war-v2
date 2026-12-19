@@ -1,0 +1,14 @@
+# P91 · Verdun got the report; Châtillon lost both prices
+
+- 19 Dec UTC, 17044257, isolated RESUMED offline intel `7acfd0c84882` (`fd86755358b8…`, 7/7). Clients 18:22:15/18:25:58 immediate focus yes, checked after +150; no notice seen or answered.
+- `live01`, `auto-manager-end`, `live02–07`: initially unchecked, one activation and restart; General V2_TEST intel ONE SECTION alone Loaded. `auto-campaign-5/end` Allied 1916 Soldier, 22 s setup, step 2 second observation, no handoff.
+- `live08–10`, `auto-briefing-end`, `live11–14`: May 6,000 Gold, 2,000 Supply, RP 1→2, no Army Intel objective visible. Owned I warns one mission shared per turn and unlocks Region Intel; owned II says Army Intel costs 450.
+- `live15–23`: German Rethel 8 and Thionville 6, both Unknown. French Châtillon-sur-Marne and Verdun each offered Region 200 and Army 300, instant, three turns, 100%, adjacent enemies. `live24–26`: Verdun Army once, 6,000→5,700, success.
+- `live27–36`: Thionville newly shows six German Infantry Corps; Rethel still Unknown on recheck. Châtillon twice showed dashes and descriptions only for both, no explicit limit reason or exhausted counter. Still May, 5,700/2,000/2. No second order.
+- 18:36:51 `LogFile_0:16252–54`, `InstanceLog_16000:209316` single purchase; `MBL_Log_16000:158–172` chance 1→0.8, mission 1 from 19 to 33/85/32/20, debit 300. `MBL_Log_0:111–118,189–206` human starts 0→1, not a cap; Army Intel success at 19.
+- `MBL_Log_0:167–188,208–231` records corps even before reveal; knowledge here means visible panels. Popup closed 18:37:25 (`InstanceLog_16000:209395–396`). Missing player explanation and conflicting tech price need attention.
+- `Mod_Log_Client0:20`, `Mod_Log_0:20,22–23` V2_Intel.xml 18:25:59/18:26:01 and text. `InstanceLog_16000:205932–942` one strategic ClickScript lookup group before Allied start 18:30:02 (`InstanceErrorLog_16000:2063` symbols only); `206688` stock TGWStrategicAI binary 18:30:06, no competing commander.
+- `InstanceServerErrorLog_Client0:870–873` APFINFO pairs 18:22:17/18:26:00 only; `LogFile_0:669,673` pair 18:26:05, first client overwritten, unknown. No Lua error, failed assertion or event loss seen.
+- Historic morale warnings ×15 (`InstanceLog_16000:205982–206225` 18:30:02), packet splits ×2 (`206828,207497` 18:30:06/08). Archive errors 30 per server, 31 final client; lobby error 3 (`LogFile_0:7406` 18:26:07).
+- `LogFile_0:8086–8101,10772–17594` PostFx misses ×10, map texture errors ×12; cursor errors ×16, slow renders ×186. Missing texture/model/animation rows 144/143/1 including mission frame lookups; display and controls usable.
+- `live37–41`: quit without saving, Exit Game hover and desktop confirmation; exited 18:42:28, closed status 0, peak 79.25°C, removed and restored (settings retained). 53 frame pairs; `engine.sha256` exact 66/66.
