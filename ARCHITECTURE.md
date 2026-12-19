@@ -7,7 +7,7 @@
 1. [Player code](#player-runtime-moddataluaversionscurrentlua) lives under `mod/Data`; one Lua Core per VM. No shared tactical/strategic memory.
 2. MapScripts adapt engine events. Core routes plain facts to rules; adapters own handles and confirm effects.
 3. [Deep Front](#deep-front) needs native progress, a map per level and durable works. No working slide or current DLL route.
-4. [Rain](#seasons-and-mud--waterlogged-airfields) changes a native regional restriction, not the campaign controller.
+4. [Reserve Trains](#rail-logistics--reserve-trains) requests an extra corps move via a native purchase. [Rain](#seasons-and-mud--waterlogged-airfields) changes a native regional restriction, not the campaign controller.
 5. [AI](#better-ai-and-fair-difficulty) is parked. Tactical file opens do not establish a strategic hook.
 6. [Tools](#developer-tools-by-subject) are grouped by subject. Maps are recipes and data, not new field Python.
 7. [Packaging](#build-and-play-boundary) separates daily/player and TEST. Keep the exact verified [trial](docs/TRIAL.md) archive.
@@ -103,9 +103,11 @@ The retired [receipt experiment](docs/OBSERVER.md) only observed strategic repor
 
 ### Seasons and mud · waterlogged airfields
 
-[Slot 2 private TEST](docs/tests/rain.md), not deployed. Build 17044257: `TGWStrategicAI.lua:656–817` renews regional weather; May uses Rainy Season. Apply the stock Rolling Hills `Limiters/BlocksStructureTypes` pattern only to Airfield I in that effect, not to aircraft, upgrades or other structures. `Strategic_Tech_Tree_Objects.xml:901–938` gates both buyers. The AI reads the native buildable list (`TGWStrategicAI.lua:1904`); that is not evidence the list filters rain. No AI, weather roll, treasury or Lua replacement. [E74](docs/tests/E74.md) isolated the rain block from terrain. The native panel refused I at wet Mazerny and retained the 300 Gold purchase at dry Fumay. [P85](workers/P85-contract.md) checks the same slot after the native weather refresh. No forced weather or repeated turns. Require full server coverage across the AI turn, not only an intact copy of the logs.
+[Verified private TEST](docs/tests/rain.md), not deployed. Build 17044257: `TGWStrategicAI.lua:656–817` renews regional weather; May uses Rainy Season. Apply the stock Rolling Hills `Limiters/BlocksStructureTypes` pattern only to Airfield I in that effect, not to aircraft, upgrades or other structures. `Strategic_Tech_Tree_Objects.xml:901–938` gates both buyers. The AI reads the native buildable list (`TGWStrategicAI.lua:1904`); that is not evidence the list filters rain. No AI, weather roll, treasury or Lua replacement. [E74](docs/tests/E74.md) isolated the rain block from terrain. The native panel refused I at wet Mazerny and retained the 300 Gold purchase at dry Fumay. Deferred [P85](workers/P85-contract.md) checks the same slot after the native weather refresh. No forced weather or repeated turns. Require full server coverage across the AI turn, not only an intact copy of the logs.
 
-**Queued after weather, no active module:** reserve transport. Test whether a native corps purchase can grant one more move before cooldown without changing every formation’s range. Require a matching route, actual price and second move. A path alone is not a railway. No depot changes or new currency.
+### Rail logistics · Reserve Trains
+
+[Slot 2 private TEST](docs/tests/reserve.md), separate from rain. `tools.finish --TEST reserve` packages only the research text and `V2_Reserve.xml` nodes plus `V2_Transport.xml` game constants. Native Care Package purchase: request the tier III extra move from tier I. Set the price ladder at 900/750/600 Gold instead of a flat 600. No direct army or treasury writes. Preserve morale, canteen discounts, prerequisites and the one-turn comparison. [P86](workers/P86-contract.md) requires two matched units and reselection after each move. No depot, graph, Lua, AI or trial change.
 
 ### Supply and research
 

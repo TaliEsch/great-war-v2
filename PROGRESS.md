@@ -1,10 +1,10 @@
 # V2 feature ledger · 19 December 2026 · day 5
 
-**Mechanics verified in-game: 3** ([ledger](features.json)). Latest: [seasons and mud](docs/tests/E74.md) at 2026-12-19T09:20:47Z. Growth due **2026-12-21T09:20:47Z**. Better Ai test due **2026-12-20T08:57:53Z**. Claude flags stalls to the owner.
+**Mechanics verified in-game: 3** ([ledger](features.json)). Latest: [seasons and mud](docs/tests/E74.md) at 2026-12-19T09:20:47Z. Growth due **2026-12-21T09:20:47Z**. Better Ai test due **2026-12-20T08:57:53Z**. Rail Logistics test due **2026-12-21T10:36:58Z**. Claude flags stalls to the owner.
 
 **Verified milestones (separate, no growth credit):** [E10](docs/tests/E10.md) ×40 A→B with [E11](docs/tests/E11.md) ×11 A→A matched control; [E17](docs/tests/E17.md) German surrender → attacking Great Victory → Thionville 4→3; [E24](docs/tests/E24.md) loaded VALE bounds and saw two German companies in the May Advanced trench (narrow scan only); [E23](docs/tests/E23.md) Four Layers loaded and one company moved (no per-file effect inferred); [E25](docs/tests/E25.md) a paid trench returned empty on VALE after a hold and accepted a fresh garrison; [E27](docs/tests/E27.md) matched June after a push to the hold, ruling out this selector; [E40](docs/tests/E40.md) and [E41](docs/tests/E41.md) accepted the HQ handover; [E46](docs/tests/E46.md) also accepted expiry timing, not the full run. [E57](docs/tests/E57.md) verified one infantry crossing on Slice 2, not the whole launch.
 
-**[Growth met](docs/tests/E74.md)** · German airfield siting, 19 Dec. [Owner priorities](OWNER-DECISIONS.md#19-dec--campaign-first). Next growth target **P86, 19 Dec**, after P85: pay to redeploy one reserve a second time rather than leave it short of the front. Not another Supply order. Require demonstrated movement and cost; no claim of a rail network. Better AI moves to the end, not cut or promoted. The pending AI timestamp above remains the original ledger entry, not a dispatch. No reset.
+**[Growth met](docs/tests/E74.md)** · German airfield siting, 19 Dec. [Owner priorities](OWNER-DECISIONS.md#19-dec--campaign-first). Next growth target **P86, 19 Dec**: pay to redeploy one reserve a second time rather than leave it short of the front. Not another Supply order. Require demonstrated movement and cost; no claim of a rail network. Better AI moves to the end, not cut or promoted. The pending AI timestamp above remains the original ledger entry, not a dispatch. No reset.
 
 - [E10](docs/tests/E10.md): selected B after **losing**; a global test multiplier isn't movement earned in battle.
 - [E11](docs/tests/E11.md): held A after the matched loss; the control isolates selection, not possession or persistence.
@@ -13,7 +13,7 @@
 ## Active slots
 
 1. **[Deep Front restored first](docs/tests/deep-front.md#one-battlefield-per-capture-level), 18 Dec:** one [fixed map per region and depth](docs/designs/deep-front.md#production-plan), then stock seasons. Retain works and damage. [P87](workers/P87-contract.md): find X on the next visit. First test clock 19 Dec 07:00:40 UTC; [P82](docs/tests/E72.md) exercised capture at 09:55. Selector fallback qualifies at project end only. Home Front waits.
-2. **[Seasons and mud](PLAN.md#2-seasons-and-mud--waterlogged-airfields).** [P84/E74](docs/tests/E74.md) verified a German purchase choice. [P85](workers/P85-contract.md) checks one weather change separately. No repeat credit. No depot retry.
+2. **[Rail logistics](PLAN.md#2-rail-logistics--reserve-trains)** since 10:36:58 UTC: [P86](workers/P86-contract.md) checks a priced extra corps move. [P84/E74](docs/tests/E74.md) freed the slot. Extra weather check [P85](workers/P85-contract.md) deferred. No depot retry.
 
 ## Latest results · 19 Dec UTC
 

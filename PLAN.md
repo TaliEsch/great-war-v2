@@ -6,7 +6,7 @@ This plan and [ARCHITECTURE.md](ARCHITECTURE.md) are the project overview for ea
 
 ## What to do next · persistent ground and a measurable campaign choice
 
-**[19 Dec owner direction at rotation](OWNER-DECISIONS.md#19-dec--campaign-first) supersedes the [18 Dec AI priority](OWNER-DECISIONS.md#18-dec--ai-and-ground-studies-released).** Slot 1 stays [Deep Front](docs/tests/deep-front.md#one-battlefield-per-capture-level). Park Better AI at the end of the plan, not cut. Slot 2: [waterlogged airfields verified for one German purchase](docs/tests/E74.md). Check reopening once before moving on. No more depot attempts. Home Front still waits. Keep the four-run General 0.13 build for the owner trial. No new Relief design. Private studies are read-only hypotheses; bring only selected work through reviewed PRs. The [fortification study](OWNER-DECISIONS.md#18-dec--fortification-study-queued) is queued behind AI entry and HQ defence.
+**[19 Dec owner direction at rotation](OWNER-DECISIONS.md#19-dec--campaign-first) supersedes the [18 Dec AI priority](OWNER-DECISIONS.md#18-dec--ai-and-ground-studies-released).** Slot 1 stays [Deep Front](docs/tests/deep-front.md#one-battlefield-per-capture-level). Park Better AI at the end of the plan, not cut. Slot 2: [Reserve Trains](docs/tests/reserve.md). [One German wet/dry purchase](docs/tests/E74.md) is verified. Pause the extra weather check to test the next mechanic. No more depot attempts. Home Front still waits. Keep the four-run General 0.13 build for the owner trial. No new Relief design. Private studies are read-only hypotheses; bring only selected work through reviewed PRs. The [fortification study](OWNER-DECISIONS.md#18-dec--fortification-study-queued) is queued behind AI entry and HQ defence.
 
 [Gameplay before tools](OWNER-DECISIONS.md#17-dec--gameplay-before-tools). Keep the lead on the next playable change and real play-tests. Idle slots are fine. Tooling must directly unblock a named mod change or failed play-test; name it in `--why`. One general tooling worker maximum. The daily meter is not a quota. [Keep the ledger short](OWNER-DECISIONS.md#17-dec--lead-housekeeping) and retire merged lead worktrees after checking private work.
 [CPU boost is capped](OWNER-DECISIONS.md#17-dec--cpu-boost-cap). Allow for slower builds; keep checks out of game runs and leave temperature limits and CPU settings alone.
@@ -19,9 +19,13 @@ This plan and [ARCHITECTURE.md](ARCHITECTURE.md) are the project overview for ea
 
 **Does the captured trench return?** [P82/E72](docs/tests/E72.md) saw one German Basic by X change hands in place and found it listed for France **before** removals. Cancellation was late. [P87](workers/P87-contract.md) follows the same work into the next tactical load on the same kit. Check the native recreation step, not the sight of a trench where a fresh template might put it. If this cannot establish the handoff, stop this route. No new terrain, third Ground kit or claim that the front moved.
 
-### 2. Seasons and mud · waterlogged airfields
+### 2. Rail logistics · Reserve Trains
 
-Build an airfield before the rains, wait for the ground to dry, or move your aircraft base elsewhere. Make the existing rain icon matter when siting **new** Airfield I works on both sides. Leave operating fields, upgrades, stock prices and combat penalties alone. Unlike upkeep, this needs no new resource debit. [E74](docs/tests/E74.md): rain blocked Mazerny. The same player built and retained Air Field I for 300 Gold at dry Fumay. This verifies one German siting decision, not a whole seasonal system. [P85](workers/P85-contract.md) asks whether a town reopens when the rain stops. One May → June transition on the same kit. Record a weather miss as unknown, not a failed unlock. Require matched evidence, not just a caption. Check both sides and the native buyer before claiming parity. Stop after two packages or earlier on a decisive contradiction. Keep out of the trial.
+Move a reserve one leg for free, or spend 900 Gold before moving to try to reach the front this month. Use the native extra move usually held for the last Care Package tier. Keep the existing research choice. [P86](workers/P86-contract.md) compares two corps from the same town in May. Require a real second move, a control that cannot go again, and only the quoted payment. No credit for shorter cooldown text, morale or a stock-only benefit. [First kit](docs/tests/reserve.md) for the Allied player, not a railway graph or a second Supply order. No parity claim. Stop after two kits or earlier on a decisive contradiction.
+
+### Seasons and mud · verified siting, reopening deferred
+
+Build an airfield before the rains, wait for the ground to dry, or move your aircraft base elsewhere. Make the existing rain icon matter when siting **new** Airfield I works on both sides. Leave operating fields, upgrades, stock prices and combat penalties alone. Unlike upkeep, this needs no new resource debit. [E74](docs/tests/E74.md): rain blocked Mazerny. The same player built and retained Air Field I for 300 Gold at dry Fumay. This verifies one German siting decision, not a whole seasonal system. When a slot is free, [P85](workers/P85-contract.md) asks whether a town reopens when the rain stops. One May → June transition on the same kit. Record a weather miss as unknown, not a failed unlock. Require matched evidence, not just a caption. Check both sides and the native buyer before claiming parity. Stop after two packages or earlier on a decisive contradiction. Keep out of the trial.
 
 ### Integration check · relieve the HQ garrison
 
@@ -96,8 +100,6 @@ If a prior cut is chosen under the 19 Dec direction, require a genuinely differe
 - Evaluate the [five candidates as one economy](docs/designs/campaign-v2.md#one-campaign-economy), **not** as concurrent designs. Admit the next item only after verification or an explicit cut frees a slot.
 
 ## Queue · not authorized to start
-
-**Next after P85: reserve transport.** Can a player spend Gold on extra transport for a specific formation instead of buying Supply? Aim for [the rail logistics slot](PROGRESS.md#active-slots), not a second Supply-order credit. Require a new movement choice, an ordinary comparison, the actual debit and a second move on an identified route. Not a train simulation. Reject a cosmetic rename or stock-only benefit. No depot changes.
 
 **Home Front deferred before implementation.** Bread for Amiens: after the Allied opening reports, hire carts for 400 Gold or send 200 national Supply. No purchase surcharge. Require both actual debits separately and unchanged stock missions.
 
