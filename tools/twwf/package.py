@@ -925,6 +925,8 @@ TEST_STATE = "tools/lua/V2_TESTState.lua"
 TEST_WALLET = "tools/lua/V2_TESTWallet.lua"
 RAIN_GUIDE = "docs/tests/rain.md"
 RESERVE_GUIDE = "docs/tests/reserve.md"
+INTEL_GUIDE = "docs/tests/intel.md"
+CAMPAIGN_GUIDES = {"rain": RAIN_GUIDE, "reserve": RESERVE_GUIDE, "intel": INTEL_GUIDE}
 LAYERS_GUIDE = "docs/tests/layers.md"
 GROUND_GUIDE = "docs/tests/ground.md"
 WALLET_GUIDE = "docs/tests/wallet.md"
@@ -1272,12 +1274,32 @@ def reserve_stock(src):
         _stock_xml(constants, tag, f"<{tag}>{values}</{tag}>")
 
 
-def campaign_archive(rev, out, validate, *, reserve):
+def intel_stock(src):
+    """Reject an existing limit for either seat or a competing setter on the unlock."""
+    xml = src / "xml/Objects"
+    players = ET.parse(xml / "Misc/Players.xml")
+    key = "MaxStartNewEspionageMissionsPerTurn"
+    path = f"AttributeDirectoryComponent/DynamicBaseValues/Entry[Key='{key}']/Value"
+    for role in ("HumanPlayer", "AIPlayer"):
+        (player,) = players.findall(f"ObjectTypeClass[@Name='{role}']")
+        _stock_xml(player, path, "<Value><OverrideValue>-1</OverrideValue></Value>")
+    tree = ET.parse(xml / "Strategic/Strategic_Tech_Tree_Objects.xml")
+    (node,) = tree.findall("ObjectTypeClass[@Name='TECH_NODE_Intelligence_Warfare_1']/TechTreeNodeComponent")
+    require(node.find("SetPlayerAttributes") is None)
+    _stock_xml(node, "AppliedPlayerStates", "<AppliedPlayerStates><entry>TECH_WSTG_IntWarfare_1</entry></AppliedPlayerStates>")
+
+
+def campaign_archive(rev, out, validate, *, kit):
     """Isolate one native campaign rule, with no commander or campaign override."""
-    stem = "Reserve" if reserve else "Rain"
+    description, title, subject = {
+        "rain": ("Rain blocks new airfields. Start a fresh 1916 campaign.", "WATERLOGGED", "AIRFIELDS"),
+        "reserve": ("Buy an extra corps move with a Care Package.", "RESERVE TRAINS", "GOLD"),
+        "intel": ("Choose one front to scout each turn.", "ONE SECTION", "ESPIONAGE"),
+    }[kit]
+    stem = kit.capitalize()
     labels = f"Data/Text/V2_{stem}.tsv"
     groups = {"AdditionalGameObjectXMLFiles": f"V2_{stem}.xml"}
-    if reserve:
+    if kit == "reserve":
         groups["AdditionalGameConstantsXMLFiles"] = "V2_Transport.xml"
     paths = ["Data/XML/" + name for name in groups.values()]
     source = snapshot(rev, ["mod/" + path for path in (META, labels, *paths)])
@@ -1291,16 +1313,7 @@ def campaign_archive(rev, out, validate, *, reserve):
         CSV: english_table(fallback_labels(source["mod/" + labels])),
         **{path: source["mod/" + path] for path in paths},
     }
-    kit = stem.lower()
-    _test_identity(
-        files,
-        kit,
-        "Buy an extra corps move with a Care Package."
-        if reserve
-        else "Rain blocks new airfields. Start a fresh 1916 campaign.",
-        "RESERVE TRAINS" if reserve else "WATERLOGGED",
-        "GOLD    /    1916 CAMPAIGN" if reserve else "AIRFIELDS    /    1916 CAMPAIGN",
-    )
+    _test_identity(files, kit, description, title, f"{subject}    /    1916 CAMPAIGN")
     return _test_archive(rev, out, files, kit, validate)
 
 
@@ -1335,8 +1348,7 @@ def _test_archive(rev, out, files, name, validate):
         "duty": DUTY_GUIDE,
         "ground": GROUND_GUIDE,
         "dig": GROUND_GUIDE,
-        "rain": RAIN_GUIDE,
-        "reserve": RESERVE_GUIDE,
+        **CAMPAIGN_GUIDES,
         "layers": LAYERS_GUIDE,
     }.get(name, TEST_GUIDE)
 
