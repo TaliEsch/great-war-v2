@@ -45,10 +45,10 @@ active() {
 }
 absent() { local rc=0; active "$client|$session" || rc=$?; (( rc == 1 )); }
 # One monotonic hot interval across both admissions, restarts and exit observation.
-watch=clear; peak=0
+watch=clear; peak=0; cloud=()
 safe() {
     local out sample value rc=0
-    out=$(timeout -k 1 4 "$D/game-ready" --track "$watch") || rc=$?
+    out=$(timeout -k 1 4 "$D/game-ready" --track "$watch" "${cloud[@]}") || rc=$?
     sample=${out%%$'\n'*}
     printf '%s\n' "$sample" || return 1
     [[ $sample =~ ^Tctl\ [0-9]+\.[0-9]+\ ([1-9][0-9]{0,8})$ ]] || return 1
@@ -187,9 +187,17 @@ launched=1
 markers=$!
 while :; do
     check_operator
+    if (( SECONDS-start >= 10 )); then cloud=(--launched "${engine_start:0:10}"); fi
     safe || { safety_failed=1; echo 'game stopped: readiness lost'; exit 75; }
     if active "$client"; then
-        if (( ! started )); then echo 'game client detected'; started=1; fi
+        if (( ! started )); then
+            # The sync record is emitted by Steam at launch, not at offline client startup.
+            cloud=(--launched "${engine_start:0:10}")
+            check_operator
+            safe || { safety_failed=1; echo 'game stopped: launch readiness lost'; exit 75; }
+            echo 'guard: fresh offline launch confirmed'
+            echo 'game client detected'; started=1
+        fi
         last=$SECONDS
     elif (( $? != 1 )); then exit 75
     elif active "$session"; then last=$SECONDS

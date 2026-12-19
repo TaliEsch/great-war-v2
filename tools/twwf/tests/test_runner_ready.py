@@ -6,7 +6,7 @@ import tempfile
 import time
 import unittest
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 from tools.twwf import thermal
 from tools.twwf.tests import registered
@@ -19,6 +19,17 @@ LOGGED_OFF = "[Logged Off, 0, 0] LogOff()"
 REPORT = "[AppID 2109370] Failed sync [login=false][offlineMode=true]"
 
 
+LOGIN = [
+    "[ None ] Start offline - 1",
+    "[ None ] SetLoginState: WaitingForLibraryReady - OK",
+    "[ WaitingForLibraryReady ] SetLoginState: Success - OK",
+    "[ Success ] Received post-logon callback: L=0,P=0,A=0,R=0,C=0,I=0,CM=0,SKIP=0",
+    "[ Success ] Ignoring post-logon callback due to current state",
+]
+INIT = "[AppID 1] Starting sync (init,)"
+LAUNCH = REPORT.replace("sync ", "sync for 'AC Launch,example,' ")
+
+
 class ReadyTest(unittest.TestCase):
     def setUp(self):
         scratch = tempfile.TemporaryDirectory()
@@ -26,10 +37,56 @@ class ReadyTest(unittest.TestCase):
         self.root = Path(scratch.name)
         self.start = time.mktime(time.strptime(STAMP, "%Y-%m-%d %H:%M:%S"))
 
-    def check(self, report=REPORT, event=LOGGED_OFF, offset=0):
+    def check(self, report=REPORT, event=LOGGED_OFF, offset=0, login=LOGIN, since=None):
+        (self.root / "steamui_login.txt").write_text(HEADER + "".join(f"[{STAMP}] {msg}\n" for msg in login))
         for name, line in [("cloud", report), ("connection", event)]:
             (self.root / f"{name}_log.txt").write_text(HEADER + f"[{STAMP}] {line}\n")
-        OFFLINE(self.root, self.start + offset, self.start + 100)
+        OFFLINE(self.root, self.start + offset, self.start + 100, since)
+
+    def test_first_launch(self):
+        self.check(INIT)
+        self.check(INIT + f"\n[{STAMP}] [AppID 1] Init local cache")
+        for later in ["[AppID 2109370] Unknown", "[login=true]", "[offlineMode=false]"]:
+            with self.assertRaises(ValueError):
+                self.check(INIT + f"\n[{STAMP}] {later}")
+        self.check(LAUNCH, since=self.start)
+        for report in [
+            INIT,
+            REPORT,
+            LAUNCH.replace("Launch", "Exit"),
+            LAUNCH.replace("2109370", "111"),
+            LAUNCH.replace("true", "false"),
+            LAUNCH + f"\n[{STAMP}] [login=true]",
+        ]:
+            with self.assertRaises(ValueError):
+                self.check(report, since=self.start)
+        with self.assertRaises(ValueError):
+            self.check(LAUNCH, since=self.start + 1)
+        with self.assertRaises(ValueError):
+            self.check("[AppID 2109370] Unexpected")
+
+    def test_launch_window(self):
+        two = LAUNCH + f"\n[2026-12-16 06:32:38] {LAUNCH}"
+        self.check(two, since=self.start + 5)
+        self.check(LAUNCH, since=self.start - 1)
+        for since in [self.start - 2, self.start + 6, self.start + 101]:
+            with self.assertRaises(ValueError):
+                self.check(two, since=since)
+
+    def test_offline_start_sequence_is_mandatory(self):
+        for login in [
+            [],
+            LOGIN[:2],
+            LOGIN[::-1],
+            [LOGIN[0].replace("1", "0"), *LOGIN[1:]],
+            [*LOGIN, "[ Success ] Reconnecting"],
+            [*LOGIN, HEADER.strip()],
+        ]:
+            for report in [INIT, LAUNCH]:
+                with self.assertRaises(ValueError):
+                    self.check(report, login=login)
+        with self.assertRaises(ValueError):
+            self.check(INIT, event=LOGGED_OFF + f"\n[{STAMP}] LogOn()")
 
     def test_cutoff_and_pause(self):
         pause = self.root / "pause"
@@ -54,10 +111,11 @@ class ReadyTest(unittest.TestCase):
 
     def test_cli(self):
         ready = GUARD["ready"]
+        offline = Mock()
         (self.root / ".steam/debian-installation").mkdir(parents=True)
         with (
             patch.object(Path, "home", return_value=self.root),
-            patch.dict(ready.__globals__, clients=lambda _: [(1, 1)], offline=lambda *_: None),
+            patch.dict(ready.__globals__, clients=lambda _: [(1, 1)], offline=offline),
             patch.object(runpy, "run_path", return_value={}),
             patch.dict(ready.__globals__, permit=lambda _path, _api, token: token),
             patch("builtins.print") as output,
@@ -68,7 +126,18 @@ class ReadyTest(unittest.TestCase):
             with patch.object(sys, "argv", ["game-ready"]):
                 ready()
                 output.assert_called_once()
-            for args in [["--track"], ["--other", "12"], ["--track", "clear", "extra"]]:
+            self.assertIsNone(offline.call_args.args[-1])
+            with patch.object(sys, "argv", ["game-ready", "--track", "clear", "--launched", "123"]):
+                ready()
+                self.assertEqual(offline.call_args.args[-1], 123)
+                output.assert_called_with("clear")
+            for args in [
+                ["--track"],
+                ["--other", "12"],
+                ["--track", "clear", "extra"],
+                ["--track", "clear", "--launched", "-1"],
+                ["--track", "clear", "--bogus", "100"],
+            ]:
                 with patch.object(sys, "argv", ["game-ready", *args]), self.assertRaises(ValueError):
                     ready()
 
