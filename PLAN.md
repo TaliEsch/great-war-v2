@@ -11,7 +11,7 @@ This plan and [ARCHITECTURE.md](ARCHITECTURE.md) are the project overview for ea
 [Gameplay before tools](OWNER-DECISIONS.md#17-dec--gameplay-before-tools). Keep the lead on the next playable change and real play-tests. Idle slots are fine. Tooling must directly unblock a named mod change or failed play-test; name it in `--why`. One general tooling worker maximum. The daily meter is not a quota. [Keep the ledger short](OWNER-DECISIONS.md#17-dec--lead-housekeeping) and retire merged lead worktrees after checking private work.
 [CPU boost is capped](OWNER-DECISIONS.md#17-dec--cpu-boost-cap). Allow for slower builds; keep checks out of game runs and leave temperature limits and CPU settings alone.
 
-**Play suspended after P77c.** A second client appeared during guarded shutdown. Complete [guarded recovery](ARCHITECTURE.md#runner-ownership-and-migration) before any launch, then retry the quiet arm on the same kit with manual campaign briefing. No change to either clock.
+**P77c closed without play evidence.** The [guard](ARCHITECTURE.md#runner-ownership-and-migration) confirmed removal and restoration. Retire the one-use recovery before the quiet arm on the same kit, with manual campaign briefing. No change to either clock.
 
 ### 1. Deep Front · load the battlefield the players earned
 

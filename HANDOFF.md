@@ -2,7 +2,7 @@
 
 ## Current state
 
-- **Safety hold P77c:** STOP at 02:55:27 UTC, second client marker at 02:56:27–29. Guard retained. No play, editor or pin changes until the [one-time recovery](tools/runner/README.md) proves closure, removal and restoration. Keep original runner and phase logs intact. No manual cleanup.
+- **P77c closed:** STOP 02:55:27 UTC, late client 02:56:27–29. Guarded recovery at 03:20:59 verified fresh absence, mod removal, restoration and all 66 log hashes. No relaunch. Original status 75 stands. Retire the one-use option on host before P77d. Manual briefing, not replay. Fresh agreement, markers and release.
 - Follow [AGENTS](AGENTS.md) in order. [PLAN](PLAN.md) and [ARCHITECTURE](ARCHITECTURE.md) reflect the [18 Dec release](OWNER-DECISIONS.md#18-dec--ai-and-ground-studies-released). The brief hold is over. W39 research completed. [Forward HQ defence](ARCHITECTURE.md#forward-block) started, default off. One review complete.
 - [Ledger](PROGRESS.md): **two** verified mechanics (P5 Supply order, Relief objective), 0/8 full systems, no matched balance calibration. Growth due **20 Dec 07:17:44 UTC**, at risk. No credit for retests or milestones.
 - Slot 1: [Deep Front](docs/tests/deep-front.md#one-battlefield-per-capture-level) first. One [fixed map per region and native capture level](docs/designs/deep-front.md#production-plan), then stock seasonal variation. No mass build. Check persistence across files, not a long map. Turning captured works costs the player and is optional, never automatic. Standing approval applies only to the blocked selector at project end. Bread for Amiens waits, not started.

@@ -17,7 +17,7 @@
 
 ## Latest results · 19 Dec UTC
 
-- 02:57 · P77c stopped before battle. An unexpected second client left less than 65 seconds for closure verification. Guard retained. All live tests blocked pending guarded removal and restoration.
+- 03:20 · P77c stopped before battle. A late second client left too little time to confirm closure. Guarded cleanup after fresh absence: removed, restored and 66 logs verified. Original peak 71.750°C, recovery 61.250°C. Not a normal exit.
 - 01:49 · [P76i](workers/P76-report.md): the French pair marched toward Y and both were lost. German infantry appeared, with no identifiable reserve order. Delayed deployment cancellation, gaps and two failed trench placements during loading. Normal exit, 79.5°C, restored. Earlier stops include P76g’s mistaken newsletter click; no form seen, external effect unknown.
 
 ### 18 Dec UTC
