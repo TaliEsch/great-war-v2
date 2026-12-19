@@ -17,6 +17,7 @@
 
 ## Latest results · 19 Dec UTC
 
+- 07:45 · [P80 and P80b/E70](docs/tests/E70.md): static warning stop then normal rain launch. Checked Allied Soldier setup in 22 s; 18 town panels but no confirmed rain, no purchase. Peaks 66.25/74.75°C, both restored. [P83](workers/P83-contract.md) checks German territory on the same kit; use streaks and splashes only as search cues.
 - 07:00 · [P81 and P81b/E71](docs/tests/E71.md): May push 4→3, 74 removals. 106,641 events lost at turn change and a BAD DATA assertion. Stopped at June preview; neither trench checked on return. Peaks 67.375/79.5°C, both restored. Lead: test one in-place handoff to the cache in May, stop after one battle if the owner check fails.
 - 06:06 · [P79 and P79b/E69](docs/tests/E69.md): normal exit after activation, then guarded stop at Historic Battles before operator input. Peak 68.5/63.875°C, both restored. Owner identified a remote desktop test and cleared the desktop. No campaign; [P81](workers/P81.md) needs a fresh agreement.
 - 04:53 · [P78/E68](docs/tests/E68.md): Day 5 German company moved at Bellicourt without Relief. Glare obscured the lower trench and cancellation took 26.53 s. Full run not certified. Normal exit, 75.250°C, restored.
