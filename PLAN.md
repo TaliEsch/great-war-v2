@@ -19,7 +19,7 @@ This plan and [ARCHITECTURE.md](ARCHITECTURE.md) are the project overview for ea
 
 **Does the captured trench return?** [P82/E72](docs/tests/E72.md) saw one German Basic by X change hands in place and found it listed for France **before** removals. Cancellation was late. [P87c/E77](docs/tests/E77.md) found a German company inside. The rule refused transfer and play ended in May. Stop this route.
 
-**[Two rows back](docs/tests/E78.md).** On a 3–3 hold the cache kept the paid French trench where the player dug it. No expiry readback: a brief move and no move are still possible. Retire the hold. [P90](workers/P90-contract.md), last offset attempt: can the trench move on an actual sweep? Request the same two rows only after German surrender, while the result stays visible. Compare the object’s coordinates, a fresh search at the new site and the server’s record before removals. A change on screen alone is not a stored move. No return, reuse, third Ground package or new terrain.
+**[Two rows back](docs/tests/E78.md) did not work.** The paid French trench stayed at the original position in the server record when the clock ran out. After [German surrender](docs/tests/E80.md), the immediate search also reported the trench ID at the old site. Cut the position change at settlement. No third offset package, new terrain or shifted return claim. Next check a separate part of the same goal: can the player pay to turn an existing trench in place? Try an empty friendly Basic before tying the choice to a capture. No automatic rotation, restoration fee or ordinary protection upgrade.
 
 ### 2. Offensive preparation · One Intelligence Section
 
