@@ -12,11 +12,12 @@
 
 ## Active slots
 
-1. **[Deep Front restored first](docs/tests/deep-front.md#one-battlefield-per-capture-level), 18 Dec:** one [fixed map per region and depth](docs/designs/deep-front.md#production-plan), then stock seasons. Retain works and damage. [P87](workers/P87-contract.md): find X on the next visit. First test clock 19 Dec 07:00:40 UTC; [P82](docs/tests/E72.md) exercised capture at 09:55. Selector fallback qualifies at project end only. Home Front waits.
+1. **[Deep Front restored first](docs/tests/deep-front.md#one-battlefield-per-capture-level), 18 Dec:** one [fixed map per region and depth](docs/designs/deep-front.md#production-plan), then stock seasons. Retain works and damage. Close X after [P87c/E77](docs/tests/E77.md). Next: test one offset at settlement. First test clock 19 Dec 07:00:40 UTC; [P82](docs/tests/E72.md) exercised capture at 09:55. Selector fallback qualifies at project end only. Home Front waits.
 2. **[Rail logistics](PLAN.md#2-rail-logistics--reserve-trains)** since 10:36:58 UTC: [P86](workers/P86-contract.md) checks a priced extra corps move. [P84/E74](docs/tests/E74.md) freed the slot. Extra weather check [P85](workers/P85-contract.md) deferred. No depot retry.
 
 ## Latest results · 19 Dec UTC
 
+- 11:37 · [P87–c/E77](docs/tests/E77.md): two startup stops, then sweep. A German company held X’s Basic. Transfer refused, no June. Green absent on last preview despite P report. Peaks 66.75/65.75/80.625°C, restored. Close this route.
 - 09:59 · [P82/E72](docs/tests/E72.md): X Basic changed hands facing 270°, listed for France before 73 unlocated removals. Cancellation took 10.8 s. Normal exit, 77.5°C, restored. No survival claim.
 - 09:23 · [P84/E74](docs/tests/E74.md): Mazerny refused I in rain. Fumay retained I for 300 Gold. Peak 72.875°C, restored. German siting only, no clearance, AI or trial claim.
 - 08:46 · [P83–c/E73](docs/tests/E73.md): two early stops, then Metz wet and blocked, Thionville I retained for 300. Extra loading still invalidated the run. Peaks 57.625/67/66.875°C, all restored. [P84](workers/P84-contract.md): count the click result and wait a minute before checking Continue.
