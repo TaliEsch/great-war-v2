@@ -5,6 +5,7 @@ import hashlib
 import subprocess
 import tempfile
 import unittest
+import zipfile
 from pathlib import Path
 
 from tools.twwf.tests import registered
@@ -95,7 +96,7 @@ exit 1""",
                 script.replace("/usr/games/steam ", '"$D/steam" ')
                 .replace(" < 65 ", " < 1 ")
                 .replace(" >= 65 ", " >= 1 ")
-                .replace(" < 120 ", " < 5 ")
+                .replace(" - stop < 180 ", " - stop < 5 ")
                 .replace(" < 15 ", " < 1 ")
             )
             if "/usr/games/" in script or "/home/" in script or "/usr/bin/pkill" in script:
@@ -183,6 +184,98 @@ wait "$child"
         self.assertNotIn("log-capture", result.stdout)
         self.assertNotIn("restore", events)
         self.assertNotIn("remove", events)
+
+    def recovery_case(self):
+        self.run_dir = self.run_dir.rename(self.run_dir.with_name("P77c"))
+        self.log = self.run_dir / "recovery.log"
+        self.log.touch(mode=0o600)
+        self.phase = self.run_dir / "phase.log"
+        self.phase.write_text("STOP")
+        self.zip = self.root / "twwf-extended/work/TEST-y_9iqa59/V2-TEST-approach-7a5117da591f.zip"
+        self.zip.parent.mkdir(parents=True)
+        prefix = self.home / ".steam/debian-installation/steamapps/compatdata/2109370/pfx/drive_c/users/steamuser"
+        installed = prefix / "Documents/Petroglyph/TheGreatWar/Mods/V2_TEST"
+        installed.mkdir(parents=True)
+        file = installed / "test"
+        file.write_bytes(b"fixture")
+        with zipfile.ZipFile(self.zip, "w") as archive:
+            archive.writestr("SHA256SUMS", f"{hashlib.sha256(file.read_bytes()).hexdigest()}  V2_TEST/test\n")
+        script = self.root / "game-session"
+        body = script.read_text()
+        (self.root / ".game-session-snapshot").mkdir()
+        for name, identity in [
+            (".game-run-active", "40270988"),
+            (".game-session-snapshot.ok", "40271003"),
+            (".real-game-mod.json", "40271068"),
+        ]:
+            marker = self.root / name
+            marker.touch(mode=0o600)
+            details = marker.stat()
+            body = body.replace(f"{identity}:1797648605", f"{details.st_ino}:{int(details.st_mtime)}")
+        pin = self.root / ".game-zip-sha256"
+        pin.write_text(hashlib.sha256(self.zip.read_bytes()).hexdigest() + "\n")
+        for original, path in [
+            ("c043fccf3efc1eae7e27f4b6a3188a4ba6ba3c7f1d8d022bd49636a1e5801053", self.zip),
+            ("51f3683999f318b8881316c577126e2945ca0ea817c393d3aa56b0a47ffba5ad", self.root / ".real-game-mod.json"),
+            ("a8a5f9d288ddc09d24ff625a1a478f556401871d7456e1951407a11f876566d4", self.run_dir / "runner.log"),
+            ("70f739b948d1a50adfb915b06a4246e2c47a9dc2ce21e1f5b4476af2ee9b7bb2", self.phase),
+        ]:
+            body = body.replace(original, hashlib.sha256(path.read_bytes()).hexdigest())
+        script.write_text(body)
+        self.fake(
+            "real-game-mod",
+            f'''echo "$1" >>events
+[[ $1 == remove ]] || exit 2
+if [[ ${{FAIL:-}} != residual ]]; then rm "{file}" && rmdir "{installed}"; fi
+rm .real-game-mod.json''',
+        )
+        self.fake("game-logs", '[[ $1 == "$PWD/play-evidence/P77c" && $2 == 1797648605000000000 ]] && echo log-capture')
+        self.fake("pgrep", "[[ ! -f busy ]] && exit 1; exit 0")
+        return installed
+
+    def recover(self, **settings):
+        self.events.write_text("")
+        return self.play(mode="", minutes="--recover-P77c", **settings)
+
+    def test_interrupted_drain(self):
+        self.recovery_case()
+        result, events = self.recover()
+        self.assertEqual(result.returncode, 0, result.stderr + result.stdout)
+        self.assertEqual(events, ["remove", "restore", "check"])
+        self.assertIn("log-capture", result.stdout)
+        self.assertFalse((self.root / ".game-run-active").exists())
+        self.assertEqual(self.recover()[0].returncode, 75)
+
+    def test_recovery_refusals(self):
+        installed = self.recovery_case()
+
+        def refused(**settings):
+            result, events = self.recover(**settings)
+            self.assertEqual(result.returncode, 75, result.stderr + result.stdout)
+            self.assertEqual(events, [])
+
+        busy = self.root / "busy"
+        busy.touch()
+        refused()
+        busy.unlink()
+        refused(STOP_AT="1")
+        extra = installed / "other"
+        extra.touch()
+        refused()
+        extra.unlink()
+        (installed / "test").write_bytes(b"different")
+        refused()
+        (installed / "test").write_bytes(b"fixture")
+        self.phase.write_text("swapped")
+        refused()
+        self.assertTrue((self.root / ".game-run-active").is_file())
+
+    def test_residual_after_remove(self):
+        self.recovery_case()
+        result, events = self.recover(FAIL="residual")
+        self.assertEqual(result.returncode, 75)
+        self.assertEqual(events, ["remove", "restore", "check"])
+        self.assertTrue((self.root / ".game-run-active").is_file())
 
     def test_lost_phase_aborts(self):
         for fault in ["truncate", "swap", "disconnect"]:
