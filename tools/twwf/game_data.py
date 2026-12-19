@@ -29,6 +29,7 @@ ROOTS = {
     "GameConstants": {"GameConstantsClass"},
 }
 SCALARS = {
+    "Key": "StandardAttribute",
     "attribute": "SettableAttribute",
     "Faction": "Faction",
     "MPSkirmishAttackerFaction": "Faction",
@@ -96,6 +97,12 @@ STRUCTURE = {
     "LargeIconName",
     "StrategicStructureComponent",
     "StructureComponent",
+    "StructureConstructionComponent",
+    "InitialPrice",
+    "AttributeDirectoryComponent",
+    "DynamicBaseValues",
+    "Value",
+    "OverrideValue",
     "TurnsToBuild",
     "Level",
     "RegionSupplyCapModifier",
@@ -137,6 +144,7 @@ EXTERNAL = {
     "TECH_NODE_Care_Packages_1 TECH_NODE_Care_Packages_2 TECH_NODE_Intelligence_Warfare_1 "
     "TECH_NODE_Intelligence_Warfare_2 TECH_NODE_Regional_Espionage_1 "
     "STRATEGIC_STRUCTURE_Supply_Depot_01 TECH_NODE_Storage_And_Preservation_1",
+    "StandardAttribute": "TacticalPrice",
     "SettableAttribute": "MaxStartNewEspionageMissionsPerTurn",
     "Faction": "Faction1 Faction2 Faction1_Strategic Faction2_Strategic",
     "Instance": "FAR_20x25_MAP_02_000_ALLIED_1916 FAR_20x25_MAP_02_000_ALLIED_1918 "
@@ -186,11 +194,11 @@ def stock_symbols(stock):
             continue
         root = parse(path)
         if root.tag == "Attributes":
-            names.update(
-                symbol("SettableAttribute", node.get("Name"))
-                for node in root.findall("AttributeDefinitionClass[@Name]")
-                if node.findtext("Settable", "").strip().casefold() == "true"
-            )
+            for node in root.findall("AttributeDefinitionClass[@Name]"):
+                if node.get("Type") == "Standard":
+                    names.add(symbol("StandardAttribute", node.get("Name")))
+                if node.findtext("Settable", "").strip().casefold() == "true":
+                    names.add(symbol("SettableAttribute", node.get("Name")))
         if root.tag == "ObjectClassifications":
             names.update(symbol("Classification", n.text.strip()) for n in root.iter("Key") if n.text)
         for node in root:

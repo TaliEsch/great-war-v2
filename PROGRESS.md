@@ -4,7 +4,7 @@
 
 **Verified milestones (separate, no growth credit):** [E10](docs/tests/E10.md) ×40 A→B with [E11](docs/tests/E11.md) ×11 A→A matched control; [E17](docs/tests/E17.md) German surrender → attacking Great Victory → Thionville 4→3; [E24](docs/tests/E24.md) loaded VALE bounds and saw two German companies in the May Advanced trench (narrow scan only); [E23](docs/tests/E23.md) Four Layers loaded and one company moved (no per-file effect inferred); [E25](docs/tests/E25.md) a paid trench returned empty on VALE after a hold and accepted a fresh garrison; [E27](docs/tests/E27.md) matched June after a push to the hold, ruling out this selector; [E40](docs/tests/E40.md) and [E41](docs/tests/E41.md) accepted the HQ handover; [E46](docs/tests/E46.md) also accepted expiry timing, not the full run. [E57](docs/tests/E57.md) verified one infantry crossing on Slice 2, not the whole launch.
 
-**[Growth met](docs/tests/E74.md)** · German airfield siting, 19 Dec. [Owner priorities](OWNER-DECISIONS.md#19-dec--campaign-first). Growth target **[P93](workers/P93-contract.md), 19 Dec**: is a second report worth one research point? Require a working limit and a paid reveal, not just new text. Better AI moves to the end, not cut or promoted. The pending AI timestamp above remains the original ledger entry, not a dispatch. No reset.
+**[Growth met](docs/tests/E83.md)** · Allied scouting choice. Next: **[Field Trials](PLAN.md#2-lessons-and-doctrine--field-trials), P95, 20 Dec**. Require an earned point and a real research choice after fighting. [Better AI parked](OWNER-DECISIONS.md#19-dec--campaign-first); its clock remains historical, not a dispatch.
 
 - [E10](docs/tests/E10.md): selected B after **losing**; a global test multiplier isn't movement earned in battle.
 - [E11](docs/tests/E11.md): held A after the matched loss; the control isolates selection, not possession or persistence.
@@ -12,11 +12,14 @@
 
 ## Active slots
 
-1. **[Deep Front restored first](docs/tests/deep-front.md#one-battlefield-per-capture-level), 18 Dec:** one [fixed map per region and depth](docs/designs/deep-front.md#production-plan), then stock seasons. Retain works and damage. Close X after [P87c/E77](docs/tests/E77.md). Cut both offset methods after [P90b](docs/tests/E80.md). [P92/E82](docs/tests/E82.md) found an unnamed destination and zero quote. Last turn kit: try a one-Supply price difference. First test clock 19 Dec 07:00:40 UTC; [P82](docs/tests/E72.md) exercised capture at 09:55. [Earlier engine route](OWNER-DECISIONS.md#19-dec--deep-front-engine-condition) awaits Claude’s verification. Home Front waits.
-2. **[Offensive preparation](PLAN.md#2-offensive-preparation--one-intelligence-section).** [One Intelligence Section](docs/tests/intel.md) chosen 16:44 UTC. [P91](workers/P91-contract.md) tested at 18:36:51. [P93/E83](workers/P93-contract.md) tests Second Section. Can spending a research point restore both options and buy a second attempt this turn? Last kit. [P85](workers/P85-contract.md) deferred; no depot retry.
+1. **[Deep Front restored first](docs/tests/deep-front.md#one-battlefield-per-capture-level), 18 Dec:** one [fixed map per region and depth](docs/designs/deep-front.md#production-plan), then stock seasons. Retain works and damage. Close X after [P87c/E77](docs/tests/E77.md). Cut both offset methods after [P90b](docs/tests/E80.md). [P92/E82](docs/tests/E82.md) found an unnamed destination and zero quote. [P94/E84](workers/P94-contract.md) tests a one-Supply price difference. Last kit. First test clock 19 Dec 07:00:40 UTC; [P82](docs/tests/E72.md) exercised capture at 09:55. [Earlier engine route](OWNER-DECISIONS.md#19-dec--deep-front-engine-condition) awaits Claude’s verification. Home Front waits.
+2. **[Lessons and doctrine](PLAN.md#2-lessons-and-doctrine--field-trials).** Chosen 20:56 UTC after E83. Try a one-point research award for deploying a pair of regular infantry companies even in a loss. Test the link to actual settlement first. [P85](workers/P85-contract.md) deferred; no depot retry.
 
 ## Latest results · 19 Dec UTC
 
+- 20:45 · [P93–b/E83](docs/tests/E83.md): Safe House objective stop, then both prices disappeared after scouting at Verdun, returned after research, second paid reveal at Châtillon. Peaks 77.75/80.125°C, restored. Started 16:44, first test 18:36.
+
+- 19:36 · [P92/E82](docs/tests/E82.md): upgrade button twice quoted zero, no destination. Left both trenches alone. No placement or price evidence from an actual order. Peak 81.375°C, restored.
 - 18:43 · [P91/E81](docs/tests/E81.md): Verdun paid 300 despite a 450 tooltip. Thionville revealed six infantry corps. Both Châtillon prices vanished, no reason or maximum shown, limit unverified. Peak 79.25°C, restored.
 - 17:53 · [P90–b/E80](docs/tests/E80.md): first run short before Engage, then German surrender. Immediate search and cache still at source. Two errors on reconnection. Peaks 83.25/82.125°C, both restored. Cut settlement offsets.
 - 16:36 · [P89–b/E79](docs/tests/E79.md): objective stop, then 900 Gold at empty Sézanne. One leg and cooldown as in the free control. Peaks 78.625/86.625°C, restored. Cut Reserve Trains (started 10:36:58, tested 14:07).
@@ -69,19 +72,7 @@
 - 00:26 · [P40b/E30](docs/tests/E30.md): Central deployment and movement on Bellicourt. Early War visible, zero damage **not** verified. First frames +107 s both clients, one activation and restart, normal exit, peak 75.5°C, removed and restored 00:26:37. No crossing or balance claim.
 - 00:07 · P40 stopped before Mod Manager: OS Not Responding dialog, no interaction. Guarded termination, peak 66.75°C, V2 removed and restoration confirmed 00:07:02. No field measurement. P40b uses [P35b’s passive startup](docs/tests/fast-return.md#checked-route-to-battle) instead of notice input. Same seal and contract, fresh evidence.
 
-## 17 Dec UTC
-
-- 23:11 · **Cut depot 1B.** [P39/E29](docs/tests/E29.md): both empty towns quoted working I for 400, not the site for 600. No eligible payment. No evidence on paid capacity or upgrade. Normal exit, peak 76.375°C, removed and restored 23:11:57.
-- 22:26 · **Cut depot 1A.** [P38/E28](docs/tests/E28.md): despite “2 turns” before the order, Amiens already showed 400 pipeline in May after one 400 Gold debit. E03 was Light Rain. Thermal stop during End Turn, peak 95.125°C, removed and restored 22:26:17. June and July unobserved. No retry. Changed method for [P39](workers/P39.md).
-- 21:42 · **Cut Deep Front’s date method** (started `1923be2`, 16 Dec 08:12; original limit 18 Dec 08:12). [P37b/E27](docs/tests/E27.md) saw `_1916` again after a settled 4→3, the same as [E11](docs/tests/E11.md) at four. [Equal date inputs](docs/tests/selector.md#what-a-repeat-after-a-push-would-rule-out) cannot implement a push. No shifted return or reversed depth measured. Keep the pilot goal; no DLL now. Client exited 21:36:53, peak 91.25°C, closed, removed and restored 21:37:57.
-- 21:05 · P37 reached June but stopped before order confirmation: passive frames landed outside the agreed 15 seconds. No June field measurement. Client exited normally at 21:06:33. Tctl hit 95°C **after** exit. Guard stopped (75), removed and restored 21:07:50. Claude extended the external boost guard through drain. P37b released 21:16: capture the passive sequence before opening the viewer, not more clicks. Compare only with the [published hold](docs/tests/E11.md).
-- 20:15 · [P36/E26](docs/tests/E26.md) confirmed the settled 4→3 but ran out of time before the return. P36b closed before Loaded verification, overlapping a network outage. Both removed and restored. Guard refused later playback. No June observation. [P37](workers/P37.md) uses a fresh tester on the unchanged offer.
-- 19:23 · P35b reached an untouched June deployment. [E25](docs/tests/E25.md) confirmed the same position, facing and owner, empty before new infantry. No capture or shifted bounds. Closed, removed and restored.
-- 18:56 · [Gameplay first](OWNER-DECISIONS.md#17-dec--gameplay-before-tools). W72 smoothing and W83 conversions stopped. Map edits only for the next playable slice; no identified player-visible defect warrants reopening successful asset tools.
-- 18:46 · [P35](workers/P35.md) stalled before activation. Guarded abort, closure, removal and restoration. P35b used new preflights and passive startup on sealed `52d1fd3`.
-- 18:27 · [E23](docs/tests/E23.md): Four Layers loaded and played; an individual edit’s effect is unknown.
-- 17:35 · [E24](docs/tests/E24.md): May push, occupied work, no June. White outline rather than green on the confirmation frame. Earlier [E20](docs/tests/E20.md) reached June but no clear order. Change method, no third Ground package.
-- 16:55 · [E22](docs/tests/E22.md) matched the [E21](docs/tests/E21.md) setup. No Y contact established, no calibration or promotion. Hold versus March closed.
+[17 Dec and earlier](docs/archive/PROGRESS-archive.md#17-dec-utc) · Both depot delays cut. A paid trench survived a hold. A push did not select a different dated map in June.
 
 ## Roadmap · order, not deadlines
 
@@ -114,14 +105,14 @@
 | Deep Front: sliding battlefield, trenches and ground | MUST | VALE returned after a hold. Separate [Bezonvaux](docs/tests/route.md) skirmish played. No shifted return | No | No |
 | Campaign battle variety: raids, holds, breakthroughs, sieges | MUST | [Offline hold](docs/tests/orders.md) on master; [Stage 8: parked](docs/egm/goldfish/orders/draft8_zoom_out.report.md); [HQ relief](docs/RELIEF.md) | **Yes**, [one optional opening objective](docs/tests/E47.md), not the system | 0.13 |
 | Home-front choices and delayed consequences | MUST | Partial: [1916 ballot → relief](docs/designs/crises.md), offline rule only; no delivery | No | No |
-| Multi-turn offensive preparation | MUST | Partial: [scouting](docs/tests/intel.md) in TEST; [commitment](docs/designs/preparation.md) offline; depot methods cut | No | No |
+| Multi-turn offensive preparation | MUST | Partial: [scouting](docs/tests/intel.md) in TEST; [commitment](docs/designs/preparation.md) offline; depot methods cut | **Yes**, [one Allied scouting choice](docs/tests/E83.md) | No |
 | Seasons and mud | SHOULD | [Rain blocks starting Airfield I](docs/tests/rain.md) | **Yes**, [Mazerny vs Fumay](docs/tests/E74.md), German siting only | No |
 | [Better AI and fair difficulty](docs/research/ai-opponent.md) | Parked until last | [Forward block](ARCHITECTURE.md#forward-block) offline, passive kit tested | No | No |
 | Rail logistics | SHOULD | Paid at departure, no extra move | No | No |
 | Supply order size | Logistics pilot | [1,000 Gold per order](docs/designs/preparation.md#supply-orders--08-pilot), not rail or a delivery delay | **Yes**, [P5 F04b–F07b](docs/tests/preparation.md#p5--one-order-settled), [E1 audit](docs/tests/E1.md): −1,000 Gold, +400 Supply, (5) → (4) | No, 0.8 only |
 | [Research labs and unlock economy](docs/designs/research.md) | XML-only labs and unlock payment cut | No implementation | No | No |
 | Frontline upkeep | [Cut: quote and settlement missing](docs/designs/upkeep.md); see [shared economy](docs/designs/campaign-v2.md#one-campaign-economy) | No | No | No |
-| Lessons and doctrine | COULD | No | No | No |
+| Lessons and doctrine | COULD | Field Trials selected | No | No |
 | Belleau Waist | First play check | Skirmish; paint only, no forest effects | **Yes**, setup, movement and AI capture [A02–17](docs/tests/day2-results.md); [Central deployment and movement](docs/tests/E31.md) on Day 4 | 0.13 |
 | Bellicourt | Second play check | Ordinary skirmish; M7 untested | **Yes**, [C05c–C10](docs/tests/day2-results.md#p1--1024-utc--field-pass-y-interrupted) movement and AI capture; [Central deployment and movement](docs/tests/E30.md) on Day 4. Y transit unknown | 0.13 |
 | Bourlon | Third play check | Partial: sparse editor field, no working woods | No | No |
@@ -134,6 +125,8 @@
 **Daily integrated build · verified-only owner checkpoint 22 Dec evening unless cancelled · no freeze or fixed final deadline.** Keep all eight and maps in scope as backlog, not simultaneous designs. A skirmish does not verify a campaign feature. Play-tests run in play-test workers via `../real-game-run` (AGENTS, owner 16 Dec). At risk: precise physical damage replay, permanent point control and the cross-battle state bridge. No full railway simulator or per-unit XP system forecast.
 
 ## Known debt
+
+- Master review `8d86c82`, 19 Dec: no AI or retired prototype work now. Before resuming, narrow the Picket adapter to typed read-only calls and check them against the engine API. Keep offset and salvage excluded from players. New ground rules must validate site and strip data from `*Data.lua`, not embed pilot coordinates. At the next runner change remove the spent P87 time exception and align `pan-south` documentation with [worker limits](workers/README.md). Both routes are closed.
 
 - Master review `83a4e82`, 18 Dec: keep the depot packaging/XML for historical reproduction, including its tests. On gameplay-driven reuse, factor the crossing card, faction and post into recipe data and move shared deployment helpers out of the legacy field module; use `_test_identity` for the retired wallet. Keep the strict snapshot identity check: no observed failure from a reader changing access time. No reopening frozen tools for cleanup.
 

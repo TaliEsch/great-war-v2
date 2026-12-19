@@ -9,6 +9,19 @@
     <EncyclopediaComponent>
       <ObjectNameTextID>TEXT_V2_TURN_SOURCE</ObjectNameTextID>
     </EncyclopediaComponent>
+    <AttributeDirectoryComponent>
+      <DynamicBaseValues>
+        <Entry>
+          <Key>TacticalPrice</Key>
+          <Value>
+            <OverrideValue>1</OverrideValue>
+          </Value>
+        </Entry>
+      </DynamicBaseValues>
+    </AttributeDirectoryComponent>
+    <StructureConstructionComponent>
+      <InitialPrice>1</InitialPrice>
+    </StructureConstructionComponent>
     <StructureComponent>
       <UpgradesIntoList overwrite="">
         <Entry>Firing_Trench_Basic</Entry>
