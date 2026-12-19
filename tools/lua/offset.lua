@@ -1,10 +1,8 @@
 -- Run the actual gate, building census, V2 rule and move against synthetic objects.
 local fixture, confirm, support = dofile('tools/lua/harness.lua')
-local dir, source = arg[1], arg[2]
-local sweep = dir == 'sweep' or arg[3] == 'sweep'
-if dir == 'sweep' then
-    dir = nil
-end
+local dir = arg[1] ~= 'sweep' and arg[1] or nil
+local source = arg[2]
+local sweep = arg[1] == 'sweep' or arg[3] == 'sweep'
 local load, sandbox, restricted, host, field = fixture(source)
 local function decisions()
     local root = dir or 'mod/Data/luaversions/current/lua/'
