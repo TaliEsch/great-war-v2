@@ -1,5 +1,6 @@
 # Shared V2 tools
 ## Interface
+- `tools.finish --TEST rain` seals [waterlogged airfields](../../docs/tests/rain.md) via `package.rain_archive`. No scale, Lua or campaign binding. Check the extracted registration, labels and blocked object references against stock.
 - `tools.finish --TEST route` calls `package.route_archive` on the private [crossing](../../docs/tests/route.md). Encode reviewable UTF-8 `ID<TAB>English` TSV rows with `fallback_labels` and `english_table` only at seal. The flat room contains eight independent assets. Replay the extracted HUD before sealing. `--TEST march` sets `march=True`: the same field and reader plus the empty tactical opponent from `silent`. No campaign or player kit.
 - For map authoring and forecasts see [map tools](../maps/README.md).
 - `thermal.sensor()` locates CPU Tctl. `read(path, window)` raises on refusal. Share one `Window` through the run. `allowed(mC)` checks only immediate limits.

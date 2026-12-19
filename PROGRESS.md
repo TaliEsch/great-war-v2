@@ -1,10 +1,10 @@
 # V2 feature ledger · 19 December 2026 · day 5
 
-**Mechanics verified in-game: 2** ([ledger](features.json)). Latest: [battle variety](docs/tests/E47.md) at 2026-12-18T07:17:44Z. Growth due **2026-12-20T07:17:44Z**. Better Ai test due **2026-12-20T08:57:53Z**. Claude flags stalls to the owner.
+**Mechanics verified in-game: 2** ([ledger](features.json)). Latest: [battle variety](docs/tests/E47.md) at 2026-12-18T07:17:44Z. Growth due **2026-12-20T07:17:44Z**. Better Ai test due **2026-12-20T08:57:53Z**. Seasons And Mud test due **2026-12-21T06:02:09Z**. Claude flags stalls to the owner.
 
 **Verified milestones (separate, no growth credit):** [E10](docs/tests/E10.md) ×40 A→B with [E11](docs/tests/E11.md) ×11 A→A matched control; [E17](docs/tests/E17.md) German surrender → attacking Great Victory → Thionville 4→3; [E24](docs/tests/E24.md) loaded VALE bounds and saw two German companies in the May Advanced trench (narrow scan only); [E23](docs/tests/E23.md) Four Layers loaded and one company moved (no per-file effect inferred); [E25](docs/tests/E25.md) a paid trench returned empty on VALE after a hold and accepted a fresh garrison; [E27](docs/tests/E27.md) matched June after a push to the hold, ruling out this selector; [E40](docs/tests/E40.md) and [E41](docs/tests/E41.md) accepted the HQ handover; [E46](docs/tests/E46.md) also accepted expiry timing, not the full run. [E57](docs/tests/E57.md) verified one infantry crossing on Slice 2, not the whole launch.
 
-**Growth at risk · [19 Dec owner change](HANDOFF.md#for-the-next-lead).** By 20 Dec 07:17 UTC verify the cheapest measurable campaign mechanic. Incoming lead chooses one target and run; no selection or implementation at rotation. Better AI moves to the end, not cut or promoted. The pending AI timestamp above remains the original ledger entry, not a dispatch. No reset.
+**Growth at risk · [19 Dec owner change](OWNER-DECISIONS.md#19-dec--campaign-first).** Target P80 on 19 Dec: verify waterlogged airfields by 20 Dec 07:17 UTC. Better AI moves to the end, not cut or promoted. The pending AI timestamp above remains the original ledger entry, not a dispatch. No reset.
 
 - [E10](docs/tests/E10.md): selected B after **losing**; a global test multiplier isn't movement earned in battle.
 - [E11](docs/tests/E11.md): held A after the matched loss; the control isolates selection, not possession or persistence.
@@ -13,7 +13,7 @@
 ## Active slots
 
 1. **[Deep Front restored first](docs/tests/deep-front.md#one-battlefield-per-capture-level), 18 Dec:** one [fixed map per region and depth](docs/designs/deep-front.md#production-plan), then stock seasons. Retain works and damage. Selector fallback qualifies at project end only. Home Front waits.
-2. **Campaign mechanic pending selection.** Depot delay and frontline upkeep are owner examples. Keep failed methods closed and require a measurable result for both buyers where applicable.
+2. **[Seasons and mud](PLAN.md#2-seasons-and-mud--waterlogged-airfields).** Compare wet refusal and paid dry construction, then check a weather change. No depot retry.
 
 ## Latest results · 19 Dec UTC
 
@@ -104,7 +104,7 @@
 | Campaign battle variety: raids, holds, breakthroughs, sieges | MUST | [Offline hold](docs/tests/orders.md) on master; [Stage 8: parked](docs/egm/goldfish/orders/draft8_zoom_out.report.md); [HQ relief](docs/RELIEF.md) | **Yes**, [one optional opening objective](docs/tests/E47.md), not the system | 0.13 |
 | Home-front choices and delayed consequences | MUST | Partial: [1916 ballot → relief](docs/designs/crises.md), offline rule only; no delivery | No | No |
 | Multi-turn offensive preparation | MUST | Partial: [Verdun commitment](docs/designs/preparation.md) offline; duration cut after P7/P38, staging site cut after [P39](docs/tests/E29.md) | No | No |
-| Seasons and mud | SHOULD | No V2 change | No | No |
+| Seasons and mud | SHOULD | [Rain blocks starting Airfield I](docs/tests/rain.md), requested | No | No |
 | [Better AI and fair difficulty](docs/research/ai-opponent.md) | Parked until last | [Forward block](ARCHITECTURE.md#forward-block) offline, passive kit tested | No | No |
 | Rail logistics | SHOULD | No rail rules | No | No |
 | Supply order size | Logistics pilot | [1,000 Gold per order](docs/designs/preparation.md#supply-orders--08-pilot), not rail or a delivery delay | **Yes**, [P5 F04b–F07b](docs/tests/preparation.md#p5--one-order-settled), [E1 audit](docs/tests/E1.md): −1,000 Gold, +400 Supply, (5) → (4) | No, 0.8 only |

@@ -5,7 +5,7 @@
 - **18 Dec · [Deep Front first](docs/tests/deep-front.md#one-battlefield-per-capture-level)** supersedes any single-map reading: one separate map file and battle per native capture level (10 levels = 10 maps), chosen by campaign progress, not variants or pieces of one long map; match the [overlap](#17-dec--same-size-slices-and-captured-trenches) visually and carry trenches, works, craters and damage across maps. Home Front waits. [Native pushes only](#17-dec--grade-depth-and-persistent-ground); preserve actual works and damage by depth. [No gameplay DLL now](#evening-16-dec-2026--deep-front-sliding-battlefield).
 - **18 Dec · [Captured works](docs/designs/deep-front.md#native-progress-and-durable-ground):** only strip C carries forward. Keep the original facing and damage, with separate trench histories per region and depth. The player can pay to turn a captured work around or leave it and build new works. Never turn it automatically.
 - **18 Dec · [Fixed regional maps](docs/designs/deep-front.md#production-plan):** hard-code one battlefield per region and native push depth, then apply stock seasonal variation to that same map. Plan mass production from the map study; no batch build yet.
-- [AI resumes; entry witness first](#18-dec--ai-and-ground-studies-released). [One entry comparison before the tactical control](#18-dec--m1-entry-comparison); [fortifications queued](#18-dec--fortification-study-queued). One Thionville join test; Held Ground not a substitute for a slide. [Prioritize mod play](#17-dec--gameplay-before-tools), freeze successful asset tools and leave unneeded worker slots empty.
+- [Better AI parked until last](#19-dec--campaign-first). Held Ground not a substitute for a slide. [Prioritize mod play](#17-dec--gameplay-before-tools), freeze successful asset tools and leave unneeded worker slots empty.
 - [Daily integrated build](#evening-16-dec-2026--quality-and-time-budget); verified-only trial 22 Dec evening unless cancelled. At least through mid-January, no freeze or final deadline. Two mechanics maximum. Test within 48 h of implementation or shrink/cut; [finished verified count](#17-dec--verified-mechanics-and-milestones) grows every 48 h. No resets.
 - [Build small](#evening-16-dec-2026--build-and-test-more-write-less). One design round at most; ≤10 busy workers, 6 GB free admission. [Independent contract before play](#evening-16-dec-2026--evidence-and-recovery); only evaluators grade and promote. Stop and write what failed / one change after 20 consecutive stalled actions or 8 failed attempts on one coding issue. Another 8 → fresh worker with notes.
 - [P workers play](#16-dec-2026-later--play-testing-in-the-game-recorded-by-claude) via the [lead-owned guard](#evening-16-dec-2026--lead-owns-runner-and-testing). One game or editor, offline single-player, restore saves and remove the mod. No manual profile/install access, Steam changes, secrets, spending or publishing. TEST stays private.
@@ -37,6 +37,12 @@
   **balanced and interesting** (both sides get real choices; no dominant route; tested from both sides and
   vs. the AI). Cite sources per map and feature in docs/.
 - 2026-12-15: If OpenAI/Astra usage runs low before the deadline, Claude moves work packages to Gemini (agy) so the week isn't lost. Keep work packages self-contained (workers/<id>.md) so any agent can pick them up.
+
+## 19 Dec · campaign first
+
+- Owner via Claude: supersedes “Better AI resumes”. Park it until the end, not cut; preserve [entry evidence](docs/tests/duty.md), finish only an open PR. Keep Deep Front first and choose the cheapest measurable campaign mechanic for [growth](PROGRESS.md) by 20 Dec 07:17 UTC.
+- [Faster tests](docs/tests/fast-return.md): list yes/no questions first, log the checked values, script the route with timed checks and a hand fallback, and assess saves and speed. Allow panels to settle without weakening screen checks.
+- [Shorter startup](docs/SANITY.md): read the summaries and relevant detail, archive superseded rules and apply the four decision questions.
 
 ## 16 Dec 2026 · supersedes original week deadline
 

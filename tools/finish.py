@@ -6,6 +6,7 @@ import subprocess
 import tempfile
 from pathlib import Path
 
+from tools.twwf import game_data
 from tools.twwf import package as pkg
 
 
@@ -13,6 +14,11 @@ def build(*, winner, scale):
     """Check the private stock family and exercise extracted scripts in the Lua harness."""
     os.umask(0o077)
     pkg.require(__debug__ and Path.cwd() == pkg.ROOT)
+    if winner == "rain":
+        pkg.require(scale is None)
+        rev = pkg.revision(pkg.RAIN_GUIDE)
+        out = Path(tempfile.mkdtemp(prefix="TEST-", dir=pkg.WORK))
+        return pkg.rain_archive(rev, out, lambda root: game_data.check_xml(root, pkg.WORK / "game/ModTools/src"))
     if winner == "layers":
         pkg.require(scale is None)
         rev = pkg.revision(pkg.LAYERS_GUIDE)
@@ -78,6 +84,7 @@ if __name__ == "__main__":
             "wallet",
             "ground",
             "dig",
+            "rain",
             "layers",
             "entry",
             "route",
@@ -86,7 +93,7 @@ if __name__ == "__main__":
             "duty",
         ),
         dest="winner",
-        help="private AI entry, result, budget, route, ground, dig or terminal map test",
+        help="private rain, AI entry, result, budget, route, ground, dig or terminal map test",
     )
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--scale", type=int, choices=(1, 2), help="1 ordinary, 2 great (requested only)")
