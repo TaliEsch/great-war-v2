@@ -1,0 +1,10 @@
+# P90 · The Engage cutoff came before the trench test · 19 Dec 2026 UTC
+- [E80 agreement](P90-contract.md), access and release. One isolated offline 17044257 sweep `79285ca599af` SHA `1174d5fa6c73` 22/22. `start01/04` menus after +150 and front checks; first focus dip +8→10 s. No notice seen or answered; earlier unknown.
+- `auto-manager-end` Not Loaded; `start02–06` one activation and restart, General V2_TEST sweep AFTER SURRENDER alone Loaded. `start09–10` Allied Trainee 1914, campaign 17:16:39. `load01` quiet 63 s.
+- `dec01–09` December strategic intro and Allied report, 700:700, 8000/2000 RP3, Belgian Liberation (clipped) and Demoralize Them! Full objective not established. `edge01–02` French Verdun vs German Thionville both 4/4, four vs two, no Units to Move seen.
+- `edge07` green; one right-click 17:21:17.242. `edge08` map, `edge09` pending by +4.17 s, Allies attacking Verdun » Thionville, 60/20/4/4 fatigue 0:0 Supply 740+0 cost 100. No repeat.
+- Inspection ran past the 17-minute Engage gate. Cancel at +783.56 s from launch. **No battle**: placements, clock, surrender, row, cache and settlement all unobserved. A future run needs faster panel inspection, not a shorter margin.
+- `state.txt` APFINFO twice per server startup 17:08:55/17:12:20 (InstanceServerErrorLog_Client0 864–867), twice final client 17:12:24 (LogFile_0 C669/673); first client overwritten. Sweep C90–91, Allied host/connect C7986/8212.
+- InstanceLog_16000 I172726–36 17:16:43 one strategic ClickScript search then start, InstanceErrorLog_16000:2060 symbol echo only. I173548 17:16:46 stock TGWStrategicAI rb; no tactical start, Lua error, assertion or visible fault seen.
+- Archive, cursor, texture, ten PostFx and one lobby failure; 15 effect warnings, two packet splits. I176837–39 zero connections with undelivered packets, strategic reset only.
+- `exit01–06` strategic Esc with 16:46 left, no save or turn. Some phase UTC fractions reversed; monotonic used. `runner` 801/860–70 final client exited 17:23:11, drained/closed status 0, 83.25°C, removed/restored settings retained, 66/66 exact and 37 frame pairs.
