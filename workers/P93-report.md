@@ -1,0 +1,13 @@
+# P93 · A Safe House objective was already in play
+
+- `live11–13`: May 1916 **Shadows in the Night** asked for Research Agent Housing and Build a Safe House Level 1 (0/1, five turns, +5 National Will). This overlaps Second Section’s unlock. Closed the bulletin and quit; no objective reward claimed.
+- No clean comparison: no tech or town checks, purchases, orders or turn advance. Whether spending one RP restores both offers and permits a second paid report remains unobserved. Hold for E83.
+- 19 Dec UTC, 17044257, isolated RESUMED offline 30 min, intel `8d86c828e055` (`2277cb535ec1…`, 7/7). Clients 20:04:31/20:07:55 focus yes immediately/+2 s; front checks, first views +150/+153 s. No notice seen or answered.
+- `live01–07`, `auto-manager-end`: initially off, activated once, one restart, Mod Manager hover, General V2_TEST intel SECOND SECTION alone Loaded. `auto-campaign-5/end`: Allied Soldier 1916, checked setup 22 s, second observation at step 2, no handoff.
+- `live08–10`, `auto-briefing-2/end`: Continue +63 s from Begin, film skipped, May 6,000 Gold/2,000 Supply, RP 1→2. `MBL_Log_16000:49–53,142–157` opening funds and briefing grant 20:13:29; `MBL_Log_0:107–118` round 18, human starts and active missions zero.
+- `MBL_Log_16000:101–107`, `MBL_Log_0:143,163`: EVENT_OBJ_114 active 20:11:42, read 20:14:17. No mission receipt. `Mod_Log_Client0:20`, `Mod_Log_0:20–27`: V2_Intel.xml 20:07:58/59 and five text additions 20:08:04, not proof of displayed offers.
+- `InstanceLog_16000:230533–543,231288`: one pre-start ClickScript lookup group, Allied start 20:11:37, stock TGWStrategicAI binary 20:11:39 only commander. `InstanceErrorLog_16000:2066` symbols only. No Lua error or failed assertion seen.
+- `InstanceServerErrorLog_Client0:878–881` APFINFO pairs 20:04:34/20:07:58, `LogFile_0:669,673` pair 20:08:03; first client overwritten, unknown. Archive errors 30 per server, 31 final client; lobby error 3 (`LogFile_0:7406` 20:08:05).
+- `InstanceLog_16000:230583–826,231428,232092,234616` morale warnings ×15, packet splits ×3. `InstanceServerConnectionMetricsLog_16000:42799–42959` 20:11:46–20:15:27 incoming loss fixed at 2 over 23 samples, outgoing loss and resend queue zero.
+- `LogFile_0:3759–16560` cursor errors 16, PostFx misses 10, map texture errors 12, slow renders 93; missing texture/model/animation rows 144/143/1. Display and controls usable.
+- `live13–18`: unchanged funds, Esc 20:14:56, quit without saving, Exit Game hover and desktop confirmation. `runner.log:676,734–745` exited 20:16:30, normal closure status 0, peak 77.75°C, removed and restored (settings retained). 30 frame pairs, exact `engine.sha256` 66/66.
