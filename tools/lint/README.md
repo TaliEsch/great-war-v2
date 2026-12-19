@@ -2,8 +2,7 @@
 ## Interface
 - Only `V2_TESTSwitch` can request a tactical redirect. Check arity and strings for the explicit mapping; no load, ownership or position writes.
 - `tools/check` owns the gate; CI uses it for every PR. Run from the repository root.
-- `install-lua DIR` and `install-clones DIR` provision pinned Linux executables under the same
-  owned mode-0700 venv (absolute path). Install once, before running offline checks.
+- `install-lua DIR` and `install-clones DIR` provision pinned Linux executables under the same owned mode-0700 venv (absolute path). Install once, before running offline checks.
 - `check-lua` runs luacheck and selene. Only the TEST phase adapter can shorten the initial timer. Only the isolated TEST command VM can request HQ destruction. Only the TEST offer VM sees `AIEventTest`, restricted by LuaLS to the German surrender request. HUD handles are strings. The separate Approach VM can read the defence manager and stock role data, report to console and write TEST rows; no direct order, kill or purchase API. Only the private route VM may pair the skirmish tick with a regular-company scan, position and ID readback; no order or reward API. The separate wallet VM can wrap layout and read currency, reserve and population but cannot change them or call results. `check-types` runs LuaLS on project sources only.
   Put the pinned `bin` on PATH. LuaLS checks tracked Lua 5.1 through Hint in isolated scratch VMs.
   `luarc-exports.json` adds docs only for shared `mod/.../lua/V2/` globals and returned APIs,
@@ -15,10 +14,8 @@
 - `tools/lint/quality format|check|ruff` applies formatting, verifies it, or checks all tracked Python.
   Ruff also checks public class, method and function docstrings in `tools/twwf`, `tools/maps/mapformat` and `tools/maps/{drive,isolate,mapio,screen,variant}.py`; only this pass
   excludes private helpers and the tests and harnesses directories.
-- `pr-open` runs `preflight BRANCH` from master. The gate rejects unformatted branches.
-  It needs the named branch checked out and tracked files clean. No commit for an unchanged tree.
-- `TWWF_CHECK_ENV` resolves from the caller before changing directories; default: main checkout `work/checks`.
-  Ruff-only mode needs no Lua tools. Refuse unresolved merges or tracked symlinks.
+- `pr-open` runs `preflight BRANCH` from master. The gate rejects unformatted branches. It needs the named branch checked out and tracked files clean. No commit for an unchanged tree.
+- `TWWF_CHECK_ENV` resolves from the caller before changing directories; default: main checkout `work/checks`. Ruff-only mode needs no Lua tools. Refuse unresolved merges or tracked symlinks.
 ## Invariants
 - All tracked Python, Lua and C/C++ are in scope, including helpers, tests and harnesses. C/C++ only in `engine/` or
   `tools/`; vendored code in `engine/third_party/<name>/` with LICENSE and provenance, never linted.

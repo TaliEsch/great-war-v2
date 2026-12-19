@@ -46,6 +46,8 @@
 
 **Owner via Claude, ~19:00 UTC.** Every feature we cut now gets a Gemini study. Native routes always come first. Claude will send any useful native route as a note. Only if Claude verifies a study showing engine work is the **only** way may Claude direct the lead to build that feature as a small module in **one shared guarded DLL host**. A cut, a study or even verification alone is not that direction for other features. Deep Front stays first.
 
+**Owner via Claude, 19 Dec.** Future engine code must pass the [C/C++ gate](tools/lint/README.md) in #400. No Steam launch option or Proton prefix changes by the lead. This is not permission to start the host.
+
 All [conditional engine fallback guards](ARCHITECTURE.md#conditional-engine-fallback) still apply. No manual installation or profile access, publishing, multiplayer or permission for an AI DLL.
 
 ## 19 Dec · campaign first
