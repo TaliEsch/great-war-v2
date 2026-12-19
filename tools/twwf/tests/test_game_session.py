@@ -204,17 +204,12 @@ wait "$child"
         for name in [".game-run-active", ".game-session-snapshot.ok", ".real-game-mod.json"]:
             (self.root / name).touch(mode=0o600)
         (self.root / ".game-zip-sha256").write_text(hashlib.sha256(self.zip.read_bytes()).hexdigest() + "\n")
-        self.fake("pgrep", "[[ ! -f busy ]] && exit 1; exit 0")
         return installed
-
-    def recover(self, **settings):
-        self.events.write_text("")
-        return self.play(mode="", minutes="--recover-P77c", **settings)
 
     def test_interrupted_drain(self):
         # Even an intact retained transaction can't re-enter the retired cleanup.
         installed = self.recovery_case()
-        result, events = self.recover()
+        result, events = self.play(mode="", minutes="--recover-P77c")
         self.assertEqual(result.returncode, 2, result.stderr + result.stdout)
         self.assertEqual(events, [])
         self.assertNotIn("log-capture", result.stdout)
@@ -227,28 +222,16 @@ wait "$child"
         self.assertEqual(events, [])
 
     def test_recovery_refusals(self):
-        installed = self.recovery_case()
-
-        def refused(**settings):
-            result, events = self.recover(**settings)
-            self.assertEqual(result.returncode, 2, result.stderr + result.stdout)
-            self.assertEqual(events, [])
-
-        busy = self.root / "busy"
-        busy.touch()
-        refused()
-        busy.unlink()
-        refused(STOP_AT="1")
-        extra = installed / "other"
-        extra.touch()
-        refused()
-        extra.unlink()
-        (installed / "test").write_bytes(b"different")
-        refused()
-        (installed / "test").write_bytes(b"fixture")
-        self.phase.write_text("swapped")
-        refused()
-        self.assertTrue((self.root / ".game-run-active").is_file())
+        # Neither the old option with normal output nor the old output with
+        # normal arguments is a second way into the runner.
+        for name, minutes in [("runner.log", "--recover-P77c"), ("recovery.log", "2")]:
+            with self.subTest(log=name, minutes=minutes):
+                self.log = self.run_dir / name
+                self.log.touch(mode=0o600)
+                result, events = self.play(mode="", minutes=minutes)
+                self.assertEqual(result.returncode, 2, result.stderr + result.stdout)
+                self.assertEqual(events, [])
+                self.assertFalse((self.root / ".game-run-active").exists())
 
     def test_residual_after_remove(self):
         # Guard the normal cleanup too: a successful exit from remove alone isn't proof.
