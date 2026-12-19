@@ -1,0 +1,4 @@
+# P83 · German airfield choice · 19 Dec 2026 UTC
+- P83: isolated offline 17044257, RESUMED, rain `504d052aee54` (`7de99e86fb25…`, 7/7). `runner:16–26` client 08:14:35, focus yes → no +6 → yes +8. My +150 check wrongly rejected this permitted startup transient. Inspect UTC transitions per client instead.
+- `phase:3`, `runner:156–160,221–225`: STOP acknowledged, status 75, client exit 08:17:06, drain confirmed, peak 57.625°C, removed, restored with settings retained. Exact snapshot 66/66. No normal exit, frame, input, activation, restart or campaign. Warning and UI Loaded unknown.
+- Both `Mod_Log` streams :20 resolve V2_Rain.xml 08:14:37; server APFINFO pair `InstanceServerErrorLog_Client0:824–825` 08:14:38, client `LogFile_0:669–674` 08:14:41, lobby error :7406. Empty input log. No strategic instance or siting evidence.
