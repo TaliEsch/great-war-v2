@@ -584,10 +584,19 @@ class FinishTest(unittest.TestCase):
         self.assertEqual(south.attrib, {"Name": base, "Modify": ""})
         self.assertEqual(north.attrib, {"Name": base + "_03", "Modify": ""})
         (tooltip,) = south
-        labels, settings = north
+        labels, directory, construction, settings = north
+        self.assertEqual(directory.tag, "AttributeDirectoryComponent")
+        (entry,) = directory.find("DynamicBaseValues")
+        self.assertEqual(entry.findtext("Key"), "TacticalPrice")
+        self.assertEqual(entry.findtext("Value/OverrideValue"), "1")
+        self.assertEqual(construction.tag, "StructureConstructionComponent")
+        self.assertEqual(construction.findtext("InitialPrice"), "1")
+        description = ET.fromstring(files[META]).findtext("ModInfo/Description")
+        self.assertIn("arrows up: try Upgrade: 1 to point them down", description)
         _, source, note = rows(files)
         self.assertEqual(tooltip.findtext("ObjectDescriptionTextID"), note[0])
         self.assertEqual(labels.findtext("ObjectNameTextID"), source[0])
+        self.assertIn("Upgrade: 1", note[3])
         self.assertIn("face south", note[3])
         self.assertEqual(
             ET.canonicalize(ET.tostring(settings), strip_text=True),

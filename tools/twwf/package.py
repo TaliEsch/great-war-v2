@@ -1339,8 +1339,8 @@ def campaign_archive(rev, out, validate, *, kit):
         "reserve": ("Buy an extra corps move with a Care Package.", "RESERVE TRAINS", "GOLD"),
         "intel": ("Spend a research point to scout a second front.", "SECOND SECTION", "ESPIONAGE"),
         "turn": (
-            "Turn a north-facing Basic Trench towards the south. Test on a fresh 1914 front.",
-            "ABOUT FACE",
+            "Basic trench, arrows up: try Upgrade: 1 to point them down.",
+            "PAID TURN",
             "TRENCHES",
         ),
     }[kit]

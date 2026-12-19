@@ -88,6 +88,18 @@ return lib
 <EffectTypeClass Name="Unknown"/>
 """)
 
+    def test_tactical_price_needs_a_standard_attribute(self):
+        body = """<ObjectTypeClass Name="Base" Modify=""><AttributeDirectoryComponent>
+<DynamicBaseValues><Entry><Key>Base</Key><Value><OverrideValue>1</OverrideValue></Value></Entry></DynamicBaseValues>
+</AttributeDirectoryComponent></ObjectTypeClass>"""
+        path = self.stock / "xml/attributes.xml"
+        template = '<Attributes><AttributeDefinitionClass Name="Base" Type="{}"/></Attributes>'
+        path.write_text(template.format("ModifierSet"))
+        with self.assertRaisesRegex(ValueError, "unresolved StandardAttribute 'Base'"):
+            self.objects(body)
+        path.write_text(template.format("Standard"))
+        self.assertEqual(self.objects(body), 1)
+
     def test_tech_requires_a_settable_attribute(self):
         tech = """<ObjectTypeClass Name="Base" Modify=""><TechTreeNodeComponent>
 <SetPlayerAttributes><entry><attribute>Base</attribute><modifier_value>1</modifier_value></entry></SetPlayerAttributes>
