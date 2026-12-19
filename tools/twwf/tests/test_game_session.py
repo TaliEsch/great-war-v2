@@ -43,7 +43,7 @@ n=$(grep -c ready events)
 if (( n <= 3 )); then [[ $# == 2 ]] || exit 1
 else
     [[ $3 == --launched && $4 =~ ^[0-9]{10}$ ]] || exit 1
-    if [[ ${FAIL:-} == cloud ]]; then exit 1; fi
+    if [[ ${FAIL:-} == cloud ]]; then touch proof-required; exit 1; fi
 fi
 if (( n <= 3 )); then
     if (( n == 1 )); then [[ $2 == clear ]] || exit 1; else [[ $2 == 100 ]] || exit 1; fi
@@ -147,6 +147,21 @@ exit 1""",
         self.assertIn("launch readiness lost", result.stdout)
         self.assertNotIn("game client detected", result.stdout)
         self.assertIn("-KILL", events)
+        self.assertNotIn("capture", events)
+        self.assertEqual(events[-3:], ["remove", "restore", "check"])
+
+    def test_missing_launch_before_client(self):
+        # Simulate reaching the deadline on the second iteration, with no client detected.
+        path = self.root / "game-session"
+        path.write_text(
+            path.read_text().replace("    sleep 1\ndone\nlaunched=0", "    start=$((SECONDS - 10))\ndone\nlaunched=0")
+        )
+        self.fake("pgrep", "exit 1")
+        result, events = self.play(FAIL="cloud")
+        self.assertEqual(result.returncode, 75, result.stderr)
+        self.assertIn("game stopped: readiness lost", result.stdout)
+        self.assertTrue((self.root / "proof-required").is_file())
+        self.assertIn("guard: client drain confirmed", result.stdout)
         self.assertNotIn("capture", events)
         self.assertEqual(events[-3:], ["remove", "restore", "check"])
 

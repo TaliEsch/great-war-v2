@@ -67,6 +67,8 @@ def offline(logs, started, now, since=None):
     if flags or any(line.startswith(b"[AppID 2109370]") for _, line in cloud):
         require(any(line.startswith(b"[AppID 2109370] Failed sync ") for line in flags))
     else:
+        # Steam appends local user-cache setup and metadata writes after this init line.
+        # Only the first entry attests initialization; all Great War and login markers are checked above/below.
         require(cloud and re.fullmatch(rb"\[AppID \d+\] Starting sync \(init,\)", cloud[-1][1]))
     require(
         all(
