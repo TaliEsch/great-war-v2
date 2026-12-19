@@ -17,6 +17,7 @@
 
 ## Latest results · 19 Dec UTC
 
+- 15:14 · [P88/E78](docs/tests/E78.md): 91 pairs checked, one paid Basic still at source, none two rows back. Immediate readback unknown. Exit sequence started at 7:08 left, strategic Esc at 6:53. Peak 81.75°C, restored.
 - 14:12 · [P86–e/E76](docs/tests/E76.md): one STOP during map orders, three incomplete comparisons, then 900 Gold at Châtillon, both corps spent after one move. No extra leg. Peak 78.125°C, all restored. Cut the departure offer.
 - 11:37 · [P87–c/E77](docs/tests/E77.md): two startup stops, then sweep. A German company held X’s Basic. Transfer refused, no June. Green absent on last preview despite P report. Peaks 66.75/65.75/80.625°C, restored. Close this route.
 - 09:59 · [P82/E72](docs/tests/E72.md): X Basic changed hands facing 270°, listed for France before 73 unlocated removals. Cancellation took 10.8 s. Normal exit, 77.5°C, restored. No survival claim.

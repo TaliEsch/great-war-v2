@@ -26,7 +26,7 @@
 4. Two active mechanics, no extra weather run while full. Keep both overviews and ledger current. New daily integrated archive from clean master each day; tag and launch under contract.
 
 ## Operational pins
-- **December offset, P88:** `1618c5117ca3`, `work/TEST-p228l2l2/V2-TEST-offset-1618c5117ca3.zip`, SHA-256 `5911aa1a77d006aef9631095304c9cdb4474a8ca5343ee9fcb101501e94becc1`. All 21 hashes checked.
+- **December offset, P88 (spent, no replay):** `1618c5117ca3`, `work/TEST-p228l2l2/V2-TEST-offset-1618c5117ca3.zip`, SHA-256 `5911aa1a77d006aef9631095304c9cdb4474a8ca5343ee9fcb101501e94becc1`. All 21 hashes checked.
 - **Reserve Trains, P86 (spent, no replay):** `36a3cb12c0ce`, `work/TEST-jxg5yyq3/V2-TEST-reserve-36a3cb12c0ce.zip`, SHA-256 `60f0f6fbf57594a37f8d812149cf772963a56f97c45e5aaffec2628e94641c01`. Eight hashes checked. Verify the live guard before any run. Do not reuse a prior agreement.
 - **Parked HQ shadow, not pinned** (rollback `../.trial-pin.1g86Xp8o`): `7a5117da591f`, `work/TEST-y_9iqa59/V2-TEST-approach-7a5117da591f.zip`, SHA-256 `c043fccf3efc1eae7e27f4b6a3188a4ba6ba3c7f1d8d022bd49636a1e5801053`. 39 hashes, tactical entry with diversion disabled, 22 inert stage files. No campaign or map edits.
 - **Day 5, not pinned:** `v2-day5` General 0.13, `1202e87e472f`, `work/integrated-mvjo65o3/V2-integrated-1202e87e472f.zip`, SHA-256 `dbc745f57fb5cab24726783d80ab8e43c62855c0f7415d584dd178903bbf183e`. 43 hashes checked. Only revision and checksum records differ from the trial kit.
