@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ObjectTypeList>
+  <ObjectTypeClass Name="Strategic_Region_Effect_Rainy_Season" Modify="">
+    <EncyclopediaComponent>
+      <ObjectNameTextID>TEXT_V2_RAIN</ObjectNameTextID>
+      <ObjectDescriptionTextID>TEXT_V2_RAIN_DESC</ObjectDescriptionTextID>
+    </EncyclopediaComponent>
+    <StrategicRegionEffectComponent>
+      <Limiters>
+        <BlocksStructureTypes>
+          <entry>STRATEGIC_STRUCTURE_Air_Field_01</entry>
+        </BlocksStructureTypes>
+      </Limiters>
+    </StrategicRegionEffectComponent>
+  </ObjectTypeClass>
+</ObjectTypeList>

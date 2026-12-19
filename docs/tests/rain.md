@@ -1,0 +1,9 @@
+# Waterlogged airfields · private TEST only
+
+**Decision:** Lead, inside Seasons and mud. Will the same native restriction that works on hills follow temporary rain? Compare [P80](../../workers/P80-contract.md) wet vs dry today; check weather reversal separately, stop on a contrary purchase or after two packages. No trial inclusion.
+
+`python3 -B -m tools.finish --TEST rain` on a clean master under a heavy claim. Do not install manually. Only the five General TEST files: manager and tile, one object registration, the Rainy Season change and English table. No battle, time, tech, starting cash, campaign or commander replacement. Existing airfields and upgrades are outside the new restriction.
+
+- Build 17044257, private `xml/Objects/Strategic/Strategic_Region_Effects.xml:81–122,257–301`: rain affects both sides; Rolling Hills bars all three tiers. Avoid hills and pre-existing airfields. `Strategic_Tech_Tree_Objects.xml:901–938` unlocks the same I on both sides. The base is 500 Gold; use the actual difficulty-adjusted quote. Expect instant completion.
+- `TGWStrategicAI.lua:656–817` removes and samples weather, including May rain. Distribution and eligible sites are **not guaranteed**. An observed dry site succeeding plus a wet site failing for another reason proves nothing. Record rain clearing at the same site separately from finding two different sites.
+- Check the runner’s original file-open/type records first, then panel evidence. No safe strategic Lua entry has been demonstrated. Do not replace the commander to print values: log named balances, offers and timings alongside the frames. A fresh game is required; the old battle fixture is for a different kit and importing it was never proven. Battle speed cannot shorten a campaign-only comparison.

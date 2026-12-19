@@ -86,6 +86,10 @@ In [paired play](workers/P50-contract.md) both approaches have guards to limit e
 
 The retired [receipt experiment](docs/OBSERVER.md) only observed strategic reports. Its missing popup establishes neither support nor failure for this selector. Do not import it into the probe.
 
+### Seasons and mud · waterlogged airfields
+
+[Slot 2 private TEST](docs/tests/rain.md), not deployed. Build 17044257: `TGWStrategicAI.lua:656–817` renews regional weather; May uses Rainy Season. Apply the stock Rolling Hills `Limiters/BlocksStructureTypes` pattern only to Airfield I in that effect, not to aircraft, upgrades or other structures. `Strategic_Tech_Tree_Objects.xml:901–938` gates both buyers. The AI reads the native buildable list (`TGWStrategicAI.lua:1904`); that is not evidence the list filters rain. No AI, weather roll, treasury or Lua replacement. Separate the stock terrain veto from the proposed dynamic one in play.
+
 ### Supply and research
 
 **[Depot 1B](workers/W85.md) · 0.11 retired.** [E29](docs/tests/E29.md): neither empty slot offered the site. `tools.twwf.package` checked the zero-capacity site, both faction lists and storage unlock, and `UpgradesTo` stock I. [Source checks](workers/W85-report.md) are not proof of level zero acceptance or the [discount](docs/tests/preparation.md#why-the-1916-price-can-be-400). No change to prebuilt I, timing or effects.
