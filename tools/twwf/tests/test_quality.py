@@ -23,6 +23,8 @@ for arg do
     esac
 done
 """
+# clang-format verifies with --dry-run instead of --check.
+C_STUB = STUB.replace("' --check '", "' --dry-run '")
 
 
 class Formatting(unittest.TestCase):
@@ -36,15 +38,18 @@ class Formatting(unittest.TestCase):
         self.lint.mkdir(parents=True)
         for name in ("preflight", "quality"):
             shutil.copy(LINT / name, self.lint)
-        for name in ("ruff.toml", "stylua.toml", "field.lua", "script.py"):
+        for name in ("ruff.toml", "stylua.toml", ".clang-format", "field.lua", "script.py", "hook.cpp"):
             (self.repo / name).write_text("raw\n")
+        self.control = self.lint / "c-controls/format.cpp"
+        self.control.parent.mkdir()
+        self.control.write_text("raw\n")
         self.command = self.repo / "helper with spaces"
         self.command.write_text("#!/usr/bin/env python3 -I\nraw\n")
         self.bin = self.root / "checks/bin"
         self.bin.mkdir(parents=True)
-        for version in ("ruff 0.14.10", "stylua 2.7.0"):
+        for version in ("ruff 0.14.10", "stylua 2.7.0", "clang-format version 23.1.8"):
             exe = self.bin / version.split()[0]
-            exe.write_text(STUB.replace("@VERSION@", version))
+            exe.write_text((C_STUB if exe.name == "clang-format" else STUB).replace("@VERSION@", version))
             exe.chmod(0o700)
         self.invoke("git", "init", "-b", "master", self.repo)
         self.invoke("git", "config", "user.name", "Offline")
@@ -69,9 +74,10 @@ class Formatting(unittest.TestCase):
         for _ in range(2):
             self.invoke("./preflight", "w/test")
         self.assertEqual(self.invoke("git", "log", "--format=%s", "master.."), "style: format")
-        for path in (self.command, self.repo / "field.lua", self.repo / "script.py"):
+        for path in (self.command, self.repo / "field.lua", self.repo / "script.py", self.repo / "hook.cpp"):
             self.assertTrue(path.read_text().endswith("formatted\n"))
         self.assertEqual(other.read_text(), "raw\n")
+        self.assertEqual(self.control.read_text(), "raw\n")
         self.assertEqual((self.repo / "ruff.toml").read_text(), "raw\n")
 
     def test_refuse_dirty_and_linked(self):
