@@ -38,6 +38,10 @@
 - **18 Dec · [Captured works](docs/designs/deep-front.md#native-progress-and-durable-ground):** only strip C carries forward. Keep the original facing and damage, with separate trench histories per region and depth. The player can pay to turn a captured work around or leave it and build new works. Never turn it automatically.
 - **18 Dec · [Fixed regional maps](docs/designs/deep-front.md#production-plan):** hard-code one battlefield per region and native push depth, then apply stock seasonal variation to that same map. Plan mass production from the map study; no batch build yet.
 
+## 19 Dec · MPL-2.0 licence
+
+**Owner via Claude, ~23:00 UTC.** The project's own code and data are licensed under **MPL-2.0** ([LICENSE](LICENSE), [scope](NOTICE.md)). The game itself and anything derived from its files are not covered. Third-party code keeps its own licence beside it. This adds a licence only; it does not authorise publishing, releases or Workshop uploads.
+
 ## 19 Dec · Deep Front engine condition
 
 **Owner via Claude, 18:45 UTC.** Tonight’s Gemini study looks for untried ways to select a battlefield by depth. **Only if Claude verifies that the study concludes depth selection needs engine work**, the lead may build the **full Deep Front feature** with a DLL module now, without waiting for project end. This supersedes the narrower timing and scope below if the condition is met. Until then continue native work. Neither a study alone nor the existing date and fixed-map failures trigger early permission. Everything else remains Lua/XML unless separately directed below.
