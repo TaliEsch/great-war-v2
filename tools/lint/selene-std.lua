@@ -123,6 +123,7 @@ local signatures = {
     ['PGServer.Get_Current_Defender_Strategic_Region'] = '',
     ['PGServer.Get_Current_Front_Battle_Count'] = '',
     ['PGServer.Console_Log'] = 'string',
+    ['PGServer.Set_Object_Y'] = 'any number',
     ['PGServer.Set_Owner_Player'] = 'any any',
     ['PGServer.Kill_Object'] = 'any',
     ['PGServer.Get_Current_Front_Age'] = '',

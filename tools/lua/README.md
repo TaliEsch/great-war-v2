@@ -1,5 +1,4 @@
 # Private campaign and tactical TEST · Thionville and Belleau
-
 ## Interface
 - [Forward block](../../ARCHITECTURE.md#forward-block): `lua5.1 tools/lua/block.lua [STOCK_SRC/lua/ [EXTRACTED_LUA/]]` replays shadow and active allocations through Core. With private sources also exercise stock DefenseUpdate, allocation, behaviour and reservation. Engine, timing, geometry, payment and sight are fixtures, not evidence of movement.
 - [Approach](../../docs/tests/approach.md) wraps the two public stock calls in shadow mode only. Inert stage imports, console and first two designer rows; no new timer or order. Replay the extracted entry against stock scripts and engine doubles.
@@ -7,13 +6,13 @@
 - [M1](../../docs/tests/ai-entry.md): `test_entry.lua [LUA_ROOT/ STOCK_SRC/lua/]` exercises two wrappers and a shared receipt. Stock first, once per init. At most one objective request per role on fresh play; no load or policy. Offline doubles cannot prove UI delivery.
 - HQ relief, under heavy: `lua5.1 tools/lua/handover.lua [LUA_ROOT/ [work/game/ModTools/src/lua/]]`. Use the extracted directory containing `MapScripts/` and `V2/`.
 - Relief CI doubles the host; private mode loads the stock sandbox and objective setup. Both simulate timers, objects and callback delivery. No game writes or proof of timing or visibility.
+- [Offset](../../docs/tests/offset.md) shares the private Settlement bootstrap, single-use completion wrapper and fresh readback. At HUD setup, Begin and expiry `read(low,high,true,visit)` enumerates every reported Building (ID, name, X, Y); discard partial results on `?`. Only after a clear site, same detached southwest end, isolated paid layout and held points may Offset request one Y change on an empty centre before forwarding scoring. `offset.lua [LUA_ROOT/ STOCK_SRC/lua/]` tests the rule, synthetic holds and refusals. With stock sources also check campaign startup defaults and a real HUD timer tick against a simulated clock.
 - **Salvage (private only)**: wrap Offer before the stock timer binds. After the accepted sweep, test one enemy Basic at X with `read(x,y,false,visit)`. One fresh reference in a radius-80 query, then require the centre within one unit per axis. No fallback or wider claim. Only a positive Core decision permits one owner request. A new read must agree on reference, ID, variant, centre, facing, flags and empty counts. Try a bounded console line and HUD row 1 independently. Neither proves persistence. Always forward stock scoring.
 - [Work](V2_TESTWork.lua) returns `read(x,y)` for stock tactical Lua. [Survey](V2_TESTSurvey.lua) calls it at the [pad](../maps/thionville/README.md) (2420,−1180).
 - `B02 2420,-1180 @90 F1 001 0/1`: Basic (A Advanced), optional variant 01–05, rounded centre and facing, owner's faction, Dead/Damaged/CanGarrison, companies F1/F2.
 - `none`/`multi`: zero/several centres returned within 1000. `?`: failed field or scan. Errors `?set` collection, `?id` invalid, `?dup` duplicate, `?cap` overflow, `?pos` type or centre, `?api` exception.
 - On a scan error only, append `/` and one independent radius-80 read. Its result **never** resolves the larger disc. No recursion or handle reuse.
 - [Dig](../../docs/tests/ground.md#player-dig-control) calls `read(low,high,true)` instead. One `Building` set, at most 512 objects and one overflow probe; no radius fallback. `?hq` if either named HQ lacks a distinct valid ID or is missing from the returned set. Filter by **unrounded** Y `[low,high)`, never by faction or payment.
-
 ## Invariants
 - Per radius: fresh set, unrounded distance check, 128 references plus one overflow probe. Unsupported firing types or malformed names invalidate the sample. Require Building case-insensitively (`Design/Misc.lua:649`, `TWG_TestMap_02_NoTrenches.lua:150`).
 - Occupation needs two distinct player refs with opposite factions and capacity 1 or 2. Zero capacity gives `?/?`. Neither zero companies nor an absent owner implies destruction. Flags are not hit points.

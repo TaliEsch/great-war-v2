@@ -1,53 +1,15 @@
 -- TEST only. Stock still awards the points, scores and closes the battle.
-local list = 'designerTextListBox'
+local settlement = require('MapScripts.V2_TESTSettlement')
 local function show(text)
-    -- Fixed statuses and bounded numbers only. No engine error strings or format tokens.
-    pcall(PGServer.Console_Log, 'V2 X 3380 13220 ' .. text)
-    local row = Phase01_ObjectiveObjects.Bonus_01.Obj
-    if row == list .. 'row1' then
-        Misc.ListBoxText_Set_Text(list, row, text, false)
-    end
-end
-
-local function setup()
-    local cfg = require('V2.Mechanics.salvageData')
-    ---@type V2Runtime
-    local runtime = {
-        config = require('V2.Config'),
-        core = require('V2.Core'),
-        hooks = require('V2.Hooks'),
-        store = require('V2.Store'),
-        log = require('V2.Log'),
-        util = require('V2.Util'),
-        modules = { { rule = require('V2.Mechanics.salvage'), data = cfg } },
-    }
-    runtime.config = runtime.util.copy(runtime.config)
-    assert(runtime.config.effects == false and runtime.config.receipt == false, 'unsafe config')
-    runtime.config.enabled = true
-    return runtime, runtime.store.start(runtime, 0), cfg
-end
-
-local function observe(read, cfg)
-    local target, key, sample
-    local result = read(cfg.x, cfg.y, false, function(ref, id, data)
-        target, key, sample = ref, id, data
-    end)
-    return target, key, sample, result
+    settlement.show(PGServer, Phase01_ObjectiveObjects, Misc, 'V2 X 3380 13220 ', text)
 end
 
 local function unchanged(before, after)
-    return after
-        and after.owner == 'F1'
-        and before.tag == after.tag
-        and before.x == after.x
-        and before.y == after.y
-        and before.angle == after.angle
-        and before.flags == after.flags
-        and before.companies == after.companies
+    return settlement.same_work(before, after) and after.owner == 'F1' and before.y == after.y
 end
 
 local function take(read, a, b, runtime, root, cfg)
-    local ref, key, event, result = observe(read, cfg)
+    local ref, key, event, result = settlement.observe(read, cfg)
     if not ref then
         return 'Site unclear: ' .. result
     end
@@ -64,7 +26,7 @@ local function take(read, a, b, runtime, root, cfg)
     end
     -- No return receipt. Re-read from a fresh set, never retry a write.
     PGServer.Set_Owner_Player(ref, a.PlayerRef)
-    local again, id, fresh = observe(read, cfg)
+    local again, id, fresh = settlement.observe(read, cfg)
     if again == ref and id == key and unchanged(event, fresh) then
         return 'X Basic F2>F1 ' .. event.flags .. ' @' .. event.degree
     end
@@ -76,19 +38,11 @@ return function(offer, read)
     if type(stock) ~= 'function' then
         return
     end
-    local ready, runtime, root, cfg = pcall(setup)
-    local pending
-    function MainObjectiveTimerComplete(...)
-        local attempt = pending
-        pending = nil
-        if attempt then
-            local ok, status = pcall(attempt)
-            pcall(show, ok and status or 'Transfer unknown')
-        end
-        return stock(...)
-    end
+    local ready, runtime, root, cfg = pcall(settlement.start, require, 'salvage')
+    local arm
+    MainObjectiveTimerComplete, arm = settlement.once(stock, show, 'Transfer unknown')
     return function(a, b, sides)
-        pending = function()
+        arm(function()
             if not ready then
                 return 'Rule unavailable'
             end
@@ -97,7 +51,7 @@ return function(offer, read)
                 return take(read, a, b, runtime, root, cfg)
             end
             return 'Wrong front'
-        end
+        end)
         offer(a, b, sides)
     end
 end
