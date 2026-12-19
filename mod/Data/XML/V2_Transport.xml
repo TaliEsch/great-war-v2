@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<GameConstants>
+  <GameConstantsClass>
+    <StrategicPurchaseCarePackageCostResources>
+      <entry>900</entry>
+      <entry>750</entry>
+      <entry>600</entry>
+    </StrategicPurchaseCarePackageCostResources>
+    <StrategicPurchaseCarePackageBonusCorpsMovements>
+      <entry>true</entry>
+      <entry>true</entry>
+      <entry>true</entry>
+    </StrategicPurchaseCarePackageBonusCorpsMovements>
+  </GameConstantsClass>
+</GameConstants>
