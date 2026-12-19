@@ -13,7 +13,7 @@
 ## Active slots
 
 1. **[Deep Front restored first](docs/tests/deep-front.md#one-battlefield-per-capture-level), 18 Dec:** one [fixed map per region and depth](docs/designs/deep-front.md#production-plan), then stock seasons. Retain works and damage. Close X after [P87c/E77](docs/tests/E77.md). [P88/E78](docs/tests/E78.md) stored the paid trench at source only. Retire expiry; [P90](workers/P90-contract.md) tests surrender instead. Last offset kit. First test clock 19 Dec 07:00:40 UTC; [P82](docs/tests/E72.md) exercised capture at 09:55. Selector fallback qualifies at project end only. Home Front waits.
-2. **[Rail logistics](PLAN.md#2-rail-logistics--reserve-trains)** since 10:36:58 UTC: [P86e](workers/P86-report.md) tested the departure purchase at 14:07. [P89](workers/P89-contract.md): prepare empty Sézanne first. Last kit, no clock reset. [P84/E74](docs/tests/E74.md) freed the slot. Extra weather check [P85](workers/P85-contract.md) deferred. No depot retry.
+2. **[Rail logistics](PLAN.md#2-rail-logistics--reserve-trains)** since 10:36:58 UTC: [P86e](workers/P86-report.md) tested the departure purchase at 14:07. P89 stopped at a Volunteers reward before payment. [P89b](workers/P89-contract.md#p89b--separate-the-objective-from-the-fare): prepare empty Sézanne first. Last kit, no clock reset. [P84/E74](docs/tests/E74.md) freed the slot. Extra weather check [P85](workers/P85-contract.md) deferred. No depot retry.
 
 ## Latest results · 19 Dec UTC
 
