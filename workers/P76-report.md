@@ -8,5 +8,8 @@
 - **P76c** 00:29:00 release, manual front planned. `runner:16` client 00:29:39; `s01–02` unchanged photosensitivity notice +150.020/+180.018 (identical RGB at both sizes). No input, Loaded unknown, no activation or restart.
 - `phase:3–9`, `runner:184–189` immediate STOP acknowledged, status 75, client exit 00:32:41.
 - `runner:250–260` drain, peak 66.125°C. Approach files resolved but no manager binary open. Notice persistence unexplained.
+- **P76d** 00:35:57 release, [checked notice exception](P65-contract.md) unused. `runner:16` client 00:36:38; `s01` menu +150, earlier unknown. `m02` alone Loaded first client. No activation, restart or replay.
+- `c02–04` Allied May 1916 Soldier settings. `phase:32–35` Begin Campaign click completed 00:40:48.038, then shell request timed out. No later frame. Immediate STOP, `runner:245–249` acknowledged, status 75, exit 00:40:52.
+- `LogFile_0:7978,8149` Allied 1916 load requested; `InstanceLog_16000:239061–77` network setup only, no manager binary. `runner:311–321` drain, peak 69.000°C.
 
-Removal, restoration with settings retained and exact 66-file engine hashes checked separately for each. Private `state.txt` per run covers windows, startup misses and diagnostics. No Engage, tactical entry, movement or decision evidence. Keep manual front if separately released; notice handling needs lead direction first.
+Removal, restoration with settings retained and exact 66-file engine hashes checked separately for each. Private `state.txt` per run covers windows, startup misses and diagnostics. No Engage, tactical entry, movement or decision evidence. Check shell reliability before any new release.
