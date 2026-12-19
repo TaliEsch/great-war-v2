@@ -5,14 +5,7 @@ local function show(text)
 end
 
 local function unchanged(before, after)
-    return after
-        and after.owner == 'F1'
-        and before.tag == after.tag
-        and before.x == after.x
-        and before.y == after.y
-        and before.angle == after.angle
-        and before.flags == after.flags
-        and before.companies == after.companies
+    return settlement.same_work(before, after) and after.owner == 'F1' and before.y == after.y
 end
 
 local function take(read, a, b, runtime, root, cfg)

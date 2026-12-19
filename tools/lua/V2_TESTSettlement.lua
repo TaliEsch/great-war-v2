@@ -39,6 +39,16 @@ function settlement.observe(read, cfg)
     return target, key, sample, result
 end
 
+-- Properties that neither an ownership request nor a Y offset should change.
+function settlement.same_work(before, after)
+    return after
+        and before.x == after.x
+        and before.tag == after.tag
+        and before.angle == after.angle
+        and before.flags == after.flags
+        and before.companies == after.companies
+end
+
 -- Wrap before stock captures its timer callback. Consume the one opportunity
 -- before any host call; never replace stock scoring, even on observer failure.
 function settlement.once(stock, show, failure)

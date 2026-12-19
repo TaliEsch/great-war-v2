@@ -39,14 +39,7 @@ local function expired()
 end
 
 local function moved(before, after, y)
-    return after
-        and before.x == after.x
-        and math.abs(after.y - y) <= 1
-        and before.tag == after.tag
-        and before.angle == after.angle
-        and before.owner == after.owner
-        and before.flags == after.flags
-        and before.companies == after.companies
+    return settlement.same_work(before, after) and before.owner == after.owner and math.abs(after.y - y) <= 1
 end
 
 local function shift(read, id, a, b, runtime, root, cfg)

@@ -61,7 +61,7 @@ local function sector(fault, env)
         building[4] = centre
     end
     if fault == 'missing HQ' then
-        building[2] = building[3]
+        table.remove(building, 2)
     end
     return centre,
         function()
@@ -114,6 +114,9 @@ local function exercise(fault, writes, expected)
     end)
     verify()
     local centre, deploy = sector(fault, env)
+    if fault == 'reload' then
+        env.PG.IsLoad = true
+    end
     local objective = { main_timer_count = fault == 'clock' and 900 or 1800 }
     env.Phase01_ObjectiveObjects = { MainObjective = objective, Bonus_01 = { Obj = 'designerTextListBoxrow1' } }
     env.Misc = {
@@ -164,10 +167,16 @@ local function exercise(fault, writes, expected)
     if fault ~= 'no HUD' then
         env.SetObjectiveText()
     end
-    local shortened = fault ~= 'January' and fault ~= 'other' and fault ~= 'clock'
+    local shortened = fault ~= 'January' and fault ~= 'other' and fault ~= 'clock' and fault ~= 'reload'
     confirm((objective.main_timer_count == 45) == shortened, fault)
+    if fault == 'hold' then
+        confirm(status == 'Clear: leave Basic empty')
+    end
     local live = deploy()
     phase('BATTLE')
+    if fault == 'hold' then
+        confirm(status == 'Basic: hold to expiry')
+    end
     live()
     objective.main_timer_count = fault == 'early' and 25 or 0.07
     for n = 1, 2 do
@@ -183,7 +192,7 @@ exercise('hold', 1, 'Shifted: B03 8660,-9980 @90 F1 001 0/0')
 exercise('noop', 1, 'Shift unconfirmed')
 exercise('change', 1, 'Shift unconfirmed')
 exercise('error', 1, 'Shift unknown')
-for _, fault in ipairs({ 'clock', 'January', 'other' }) do
+for _, fault in ipairs({ 'clock', 'January', 'other', 'reload' }) do
     exercise(fault, 0, dir and 'DF A ' or 'none')
 end
 exercise('no HUD', 0, 'none')
