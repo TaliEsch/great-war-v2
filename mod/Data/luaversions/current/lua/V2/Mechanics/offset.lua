@@ -1,12 +1,13 @@
 -- Deep Front: decide a translation at settlement, not during play or after reconstruction.
 ---@class V2Offset: V2Rule
-local rule = { id = 'offset', version = 1, events = { offset_hold = true } }
+local rule = { id = 'offset', version = 1, events = { offset_hold = true, offset_sweep = true } }
 
 ---@class V2OffsetState: V2RuleState
 ---@field delta? integer
 
 ---@class V2OffsetEvent: V2Event
----@field expired boolean
+---@field expired? boolean
+---@field accepted? boolean
 ---@field home integer
 ---@field away integer
 ---@field isolated boolean
@@ -48,6 +49,14 @@ local function eligible(e, cfg)
         and math.abs(e.angle - 90) < 0.5
 end
 
+---@param e V2OffsetEvent
+local function settled(e)
+    if e.kind == 'offset_sweep' then
+        return e.accepted == true and e.home == 6 and e.away == 0
+    end
+    return e.kind == 'offset_hold' and e.expired == true and e.home == 3 and e.away == 3
+end
+
 ---@param state V2OffsetState
 ---@param event V2OffsetEvent
 ---@param cfg V2OffsetData
@@ -55,8 +64,7 @@ end
 ---@return V2RegionIntent[]
 function rule.step(state, event, cfg)
     if state.delta == nil then
-        local hold = event.expired == true and event.home == 3 and event.away == 3
-        state.delta = hold and eligible(event, cfg) and cfg.delta or 0
+        state.delta = settled(event) and eligible(event, cfg) and cfg.delta or 0
     end
     return state, {}
 end

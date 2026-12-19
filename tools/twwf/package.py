@@ -1063,7 +1063,7 @@ def _settlement(files, rev, name):
     files.update({path.removeprefix("mod/"): data for path, data in blobs.items()})
 
 
-def offset_files(rev):
+def offset_files(rev, *, sweep=False):
     """The December alias only. Keep stock date resolution, age and terrain."""
     folder = LUA + "MapScripts/"
     entry = folder + "V2_FrontA.lua"
@@ -1078,18 +1078,33 @@ def offset_files(rev):
     files[CONFIG], files[FRONT_LEAVES] = xml_bytes(links), xml_bytes(leaves)
     files.update({folder + Path(name).name: blob for name, blob in src.items()})
     _settlement(files, rev, "offset")
+    mode, offer = "offset", b""
+    if sweep:
+        mode = "sweep"
+        files[folder + "V2_TESTOffer.lua"] = snapshot(rev, [TEST_OFFER])[TEST_OFFER]
+        offer = b",require('MapScripts.V2_TESTOffer')"
     files[entry] += (
         b"\nrequire('MapScripts.V2_TESTState')\n"
-        b"require('MapScripts.V2_TESTFinish')('offset',11,"
-        b"require('MapScripts.V2_TESTOffset')(require('MapScripts.V2_TESTWork')))\n"
+        + f"require('MapScripts.V2_TESTFinish')('{mode}',11,".encode("ascii")
+        + b"require('MapScripts.V2_TESTOffset')(require('MapScripts.V2_TESTWork')"
+        + offer
+        + b"))\n"
     )
-    _test_identity(files, "offset", "December 1914. Move one empty Basic on a hold.", "TWO ROWS BACK")
+    if sweep:
+        _test_identity(files, mode, "December 1914. Move one empty Basic on surrender.", "AFTER SURRENDER")
+    else:
+        _test_identity(files, mode, "December 1914. Move one empty Basic on a hold.", "TWO ROWS BACK")
     return files
 
 
 def offset_archive(rev, out, validate):
     """Exact one-alias, one-rule TEST, never an input to a daily build."""
     return _test_archive(rev, out, offset_files(rev), "offset", validate)
+
+
+def sweep_archive(rev, out, validate):
+    """Same December sector and paid work, but a stock surrender instead of expiry."""
+    return _test_archive(rev, out, offset_files(rev, sweep=True), "sweep", validate)
 
 
 def salvage_files(rev):
@@ -1327,6 +1342,7 @@ def _test_archive(rev, out, files, name, validate):
         "route": ROUTE_GUIDE,
         "salvage": SALVAGE_GUIDE,
         "offset": OFFSET_GUIDE,
+        "sweep": OFFSET_GUIDE,
         "march": ROUTE_GUIDE,
         "approach": APPROACH_GUIDE,
         "entry": ENTRY_GUIDE,

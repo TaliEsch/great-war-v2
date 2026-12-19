@@ -1,6 +1,8 @@
 -- Run the actual gate, building census, V2 rule and move against synthetic objects.
 local fixture, confirm, support = dofile('tools/lua/harness.lua')
 local dir, source = arg[1], arg[2]
+local sweep = dir == 'sweep' or arg[3] == 'sweep'
+if dir == 'sweep' then dir = nil end
 local load, sandbox, restricted, host, field = fixture(source)
 local function decisions()
     local root = dir or 'mod/Data/luaversions/current/lua/'
@@ -12,6 +14,7 @@ local function decisions()
         confirm(not rule.valid(bad, cfg, 0))
     end
     local hold = {
+        kind = 'offset_hold',
         expired = true,
         home = 3,
         away = 3,
@@ -24,6 +27,12 @@ local function decisions()
         y = -8380,
         angle = 90,
     }
+    local push = setmetatable({kind = 'offset_sweep', accepted = true, home = 6, away = 0}, {__index = hold})
+    confirm(rule.step({}, push, cfg).delta == -1600)
+    for key, value in pairs({kind='offset_hold', home=5, away=1, accepted=false, isolated=false}) do
+        local bad = setmetatable({ [key] = value }, {__index = push})
+        confirm(rule.step({}, bad, cfg).delta == 0)
+    end
     local moved = rule.step({}, hold, cfg)
     confirm(rule.valid(moved, cfg, 0) and moved.delta == -1600)
     for key, value in pairs({ away = 2, tag = 'B04', x = 8658, y = -8382 }) do
@@ -108,7 +117,8 @@ local function install(phase, expiry)
             return load('mod/Data/luaversions/current/lua/' .. name:gsub('%.', '/') .. '.lua', env)
         end
         local wrap = env.require('MapScripts.V2_TESTOffset')
-        env.require('MapScripts.V2_TESTFinish')('offset', 11, wrap(env.require('MapScripts.V2_TESTWork')))
+        local offer = sweep and env.require('MapScripts.V2_TESTOffer') or nil
+        env.require('MapScripts.V2_TESTFinish')(sweep and 'sweep' or 'offset', 11, wrap(env.require('MapScripts.V2_TESTWork'), offer))
         env.PG = host.PG
     end
     return env, function() end
@@ -162,6 +172,9 @@ local function sector(fault, env)
     end
     api.Collect_Objects_In_Range_Of_Point = function(set, x, y, radius)
         confirm(radius == 80 and x == 8660)
+        if fault == 'index' and y < -9900 then
+            return
+        end
         set.objects = math.abs(centre.y - y) <= radius and { centre } or {}
     end
     if fault == 'existing' then
@@ -232,6 +245,46 @@ local function objectives(env, fault)
         return status
     end
 end
+-- Sealed replay invokes the stock event path. Simulate acceptance and awarded
+-- points separately, never infer either from a requested offer.
+local function order(env, objective, fault)
+    local trigger, calls
+    env.Create_Timer = function() return 'once' end
+    env.Start_Timer = function(id, repeating, seconds, callback)
+        if id == 'once' and repeating == false and seconds == 10 and not trigger then
+            trigger = callback
+        end
+    end
+    env.Misc.MSPrint = function() end
+    env.Misc.StartTacticalStrategicGameEvent = function(key)
+        calls = calls and 'again' or key
+    end
+    if not dir then
+        env.AIEventTest = function(data)
+            env.Misc.StartTacticalStrategicGameEvent('HARDCHOICE_AI_' .. data.event .. '_AS_' .. data.faction .. '_00')
+        end
+    end
+    return function()
+        if not sweep then
+            confirm(not trigger)
+            objective.main_timer_count = fault == 'early' and 25 or last_tick
+            return
+        end
+        objective.main_timer_count = 1790
+        if trigger then
+            trigger()
+            trigger()
+            confirm(calls == 'HARDCHOICE_AI_SURRENDER_AS_GERMANS_00', calls)
+        end
+        if fault == 'hold' then confirm(trigger ~= nil) end
+        local map = env.MapData
+        map.Override_Victory_Value = fault == 'early' and 3 or 7
+        if fault ~= 'offer' then
+            map.SideAInfo.CPoints.CPointsOwned = fault == 'win' and 5 or 6
+            map.SideBInfo.CPoints.CPointsOwned = 0
+        end
+    end
+end
 local function exercise(fault, writes, expected)
     local phases, returns, count = 0, 0, 0
     local env, verify = install(function()
@@ -244,6 +297,7 @@ local function exercise(fault, writes, expected)
     verify()
     local centre, deploy = sector(fault, env)
     local objective, reading = objectives(env, fault)
+    local settle = order(env, objective, fault)
     env.PGServer = {
         Get_Current_Front_Age = function()
             return fault == 'January' and 1 or 0
@@ -277,17 +331,17 @@ local function exercise(fault, writes, expected)
         env.SetObjectiveText()
     end
     local shortened = fault ~= 'January' and fault ~= 'other' and fault ~= 'clock' and fault ~= 'reload'
-    confirm((objective.main_timer_count == 45) == shortened, fault)
+    confirm((objective.main_timer_count == 45) == (shortened and not sweep), fault)
     if fault == 'hold' then
         confirm(reading() == 'Clear: leave Basic empty')
     end
     local live = deploy()
     phase('BATTLE')
     if fault == 'hold' then
-        confirm(reading() == 'Basic: hold to expiry')
+        confirm(reading() == (sweep and 'Basic: await surrender' or 'Basic: hold to expiry'))
     end
+    settle()
     live()
-    objective.main_timer_count = fault == 'early' and 25 or last_tick
     for n = 1, 2 do
         local a, b, c = env.MainObjectiveTimerComplete('stock', nil, n)
         confirm(returns == n and a == 'stock' and b == nil and c == n)
@@ -299,8 +353,9 @@ local function exercise(fault, writes, expected)
     end
 end
 exercise('hold', 1, 'Now B03 8660,-9980 @90 F1 001 0/0')
-exercise('noop', 1, 'Shift unconfirmed')
-exercise('change', 1, 'Shift unconfirmed')
+exercise('noop', 1, 'ID at source: unconfirmed')
+exercise('change', 1, 'ID at target: unconfirmed')
+exercise('index', 1, 'ID at target: unconfirmed')
 exercise('error', 1, 'Shift unknown')
 for _, fault in ipairs({ 'clock', 'January', 'other', 'reload' }) do
     exercise(fault, 0, dir and 'DF A ' or 'none')
@@ -328,4 +383,4 @@ local refusals = {
 for _, fault in ipairs(refusals) do
     exercise(fault, 0, 'Stayed:')
 end
-print('offset: synthetic held front, centre move, isolation and stock completion')
+print(sweep and 'sweep' or 'offset', 'synthetic settlement, centre move, isolation and stock completion')
