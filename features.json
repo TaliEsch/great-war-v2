@@ -1,7 +1,6 @@
 {
   "pending_tests": {
-    "better_ai": "2026-12-18T08:57:53Z",
-    "offensive_preparation": "2026-12-19T16:44:00Z"
+    "better_ai": "2026-12-18T08:57:53Z"
   },
   "mechanics": {
     "deep_front":            {"verified_in_game": false, "evidence": null, "utc": null, "evaluator": null},
@@ -12,7 +11,12 @@
       "evaluator": "E47"
     },
     "home_front_choices":    {"verified_in_game": false, "evidence": null, "utc": null, "evaluator": null},
-    "offensive_preparation": {"verified_in_game": false, "evidence": null, "utc": null, "evaluator": null},
+    "offensive_preparation": {
+      "verified_in_game": true,
+      "evidence": "docs/tests/E83.md",
+      "utc": "2026-12-19T20:42:37Z",
+      "evaluator": "E83"
+    },
     "seasons_and_mud": {
       "verified_in_game": true,
       "evidence": "docs/tests/E74.md",
