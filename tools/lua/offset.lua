@@ -12,8 +12,17 @@ local function decisions()
         confirm(not rule.valid(bad, cfg, 0))
     end
     local hold = {
-        expired = true, home = 3, away = 3, isolated = true, tag = 'B03', owner = 'F1',
-        flags = '001', companies = '0/0', x = 8660, y = -8380, angle = 90,
+        expired = true,
+        home = 3,
+        away = 3,
+        isolated = true,
+        tag = 'B03',
+        owner = 'F1',
+        flags = '001',
+        companies = '0/0',
+        x = 8660,
+        y = -8380,
+        angle = 90,
     }
     local moved = rule.step({}, hold, cfg)
     confirm(rule.valid(moved, cfg, 0) and moved.delta == -1600)
@@ -64,7 +73,11 @@ local function stock_clock()
         return 0.75
     end
     until_call(function()
-        misc.CreateVisualTimerTracker_Localized({ mapdata_ref = map, timer_string_name = 'MainTimer', objective_objects_ref = objective })
+        misc.CreateVisualTimerTracker_Localized({
+            mapdata_ref = map,
+            timer_string_name = 'MainTimer',
+            objective_objects_ref = objective,
+        })
     end)
     confirm(objective.main_timer_count == 0.75)
     return map, objective.main_timer_count
@@ -120,7 +133,8 @@ local function sector(fault, env)
         }
     end
     map.SideAInfo, map.SideBInfo = side(one, 0), side(two, 1)
-    map.Override_Victory, map.Override_Victory_Value = defaults.Override_Victory, defaults.Override_Victory_Value
+    map.Override_Victory, map.Override_Victory_Value =
+        defaults.Override_Victory, defaults.Override_Victory_Value
     map.CurrentModeStringCheck = 'CAMPAIGN'
     env.MapData, env.PGGame = map, api
     env.Is_Player_Human = function(player)
