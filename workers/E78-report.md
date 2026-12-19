@@ -1,0 +1,3 @@
+[E78 · P88](../docs/tests/E78.md) **failed the stored shift**. The only paid French Basic was still at the original site in the front cache (I155834–35); none two rows back across all 91 pairs.
+Order, isolated purchase, empty trench, HQ company and automatic hold observed. `live17→18` missed expiry; no console payload. Immediate move unknown, not proven refused. No return or promotion.
+Exit reserve 7:08 at result Continue, 6:53 at strategic Esc. Normal shutdown, removal/restoration and exact 66-file manifest. Next: retain the expiry response independently of the disappearing HUD before attributing cause. Hold for lead.
