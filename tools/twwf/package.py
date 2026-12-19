@@ -72,6 +72,7 @@ def player_only(files):
         b"killhq",
         b"set_owner_player",
         b"set_object_y",
+        b"switch_instance",
         b"aieventtest",
         b"hardchoice_ai_surrender_as_",
         b"main_timer_count",
@@ -937,6 +938,7 @@ LAYERS_GUIDE = "docs/tests/layers.md"
 GROUND_GUIDE = "docs/tests/ground.md"
 WALLET_GUIDE = "docs/tests/wallet.md"
 TEST_GUIDE = "docs/tests/fast-return.md"
+SWITCH_GUIDE = "docs/tests/switch.md"
 OFFSET_GUIDE = "docs/tests/offset.md"
 SALVAGE_GUIDE = "docs/tests/salvage.md"
 TEST_ROOT = "V2_TEST"
@@ -1014,13 +1016,9 @@ def entry_archive(rev, out, validate):
     return _test_archive(rev, out, files, "entry", validate)
 
 
-def finish_files(rev, *, winner, scale):
-    """Compose the entire private TEST payload from pinned blobs, never from a daily ZIP."""
-    matched = winner in ("clock", "hq")
-    scales = {"attacker": (1, 2), "defender": (1, 2), "offer": (11,)}
-    require(type(scale) is int and scale in ((11, 40) if matched else scales.get(winner, ())))
-    src = snapshot(rev, ["mod/" + key for key in (*FRONT_INPUTS, META)] + [TEST_SCRIPT, TEST_STATE])
-    helper = src.pop(TEST_SCRIPT)
+def _test_front(rev):
+    """Both stock leaves with the shared, read-only deployment witnesses."""
+    src = snapshot(rev, ["mod/" + key for key in (*FRONT_INPUTS, META)] + [TEST_STATE])
     state = src.pop(TEST_STATE)
     files = {name[4:]: data for name, data in src.items()}
     player_only(files)
@@ -1028,15 +1026,46 @@ def finish_files(rev, *, winner, scale):
     _register_front(links)
     files[CONFIG] = xml_bytes(links)
     _front_controls(files, fields=False)
+    files[LUA + "MapScripts/V2_TESTState.lua"] = state
+    for leaf in "AB":
+        files[LUA + f"MapScripts/V2_Front{leaf}.lua"] += b"\nrequire('MapScripts.V2_TESTState')\n"
+    return files
+
+
+def switch_files(rev):
+    """Tactical Main on A only; no age override or result shortcut on either leaf."""
+    files = _test_front(rev)
+    del files[FRONT_AGE]
+    links = ET.fromstring(files[CONFIG])
+    config = links.find("ModConfig")
+    config.remove(config.find("AdditionalGameConstantsXMLFiles"))
+    files[CONFIG] = xml_bytes(links)
+    script = "tools/lua/V2_TESTSwitch.lua"
+    folder = LUA + "MapScripts/"
+    files[folder + Path(script).name] = snapshot(rev, [script])[script]
+    files[folder + "V2_FrontA.lua"] += b"require('MapScripts.V2_TESTSwitch')\n"
+    _test_identity(files, "switch", "May 1916. Redirect the first Thionville battle to 1918.", "SWITCH   /   EXPLICIT")
+    return files
+
+
+def switch_archive(rev, out, validate):
+    """Seal the first tactical switch probe against the original contract."""
+    return _test_archive(rev, out, switch_files(rev), "switch", validate)
+
+
+def finish_files(rev, *, winner, scale):
+    """Compose the entire private TEST payload from pinned blobs, never from a daily ZIP."""
+    matched = winner in ("clock", "hq")
+    scales = {"attacker": (1, 2), "defender": (1, 2), "offer": (11,)}
+    require(type(scale) is int and scale in ((11, 40) if matched else scales.get(winner, ())))
+    files = _test_front(rev)
+    helper = snapshot(rev, [TEST_SCRIPT])[TEST_SCRIPT]
     if matched or winner == "offer":
         # Only the scalar, A-entry tag and manager labelling vary within each pair.
         age = ET.fromstring(files[FRONT_AGE])
         age.find("GameConstantsClass/BattleAgeBattleCountMultiplier").text = str(scale)
         files[FRONT_AGE] = xml_bytes(age)
         _front_controls(files, fields=False, multiplier=scale)
-    files[LUA + "MapScripts/V2_TESTState.lua"] = state
-    for leaf in "AB":
-        files[LUA + f"MapScripts/V2_Front{leaf}.lua"] += b"\nrequire('MapScripts.V2_TESTState')\n"
     command = ""
     if script := TEST_CALLBACKS.get(winner):
         callback = Path(script).stem
@@ -1398,6 +1427,7 @@ def ground_archive(rev, out, lua, *, dig=False):
 def _test_archive(rev, out, files, name, validate):
     guide = {
         "route": ROUTE_GUIDE,
+        "switch": SWITCH_GUIDE,
         "salvage": SALVAGE_GUIDE,
         "offset": OFFSET_GUIDE,
         "sweep": OFFSET_GUIDE,

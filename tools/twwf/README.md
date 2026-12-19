@@ -1,5 +1,6 @@
 # Shared V2 tools
 ## Interface
+- `tools.finish --TEST switch` seals [Probe 1](../../docs/tests/switch.md) via `switch_archive`: just the existing leaf bindings, state rows and explicit remap on A. No age, score or tactical orders.
 - `tools.finish --TEST rain` seals [waterlogged airfields](../../docs/tests/rain.md); `reserve` checks the stock [train fares](../../docs/tests/reserve.md); `intel` requires an unlimited baseline and no competing setter on either [one-point unlock](../../docs/tests/intel.md). `turn` checks the price, brushes and stock [north-facing upgrades](../../docs/tests/turn.md). `trials` ties [Field Trials](../../docs/tests/trials.md) to the opening secondary missions. `package.campaign_archive(..., kit=name)` registers one rule. Check extracted text and object references. Resolve base-price keys separately from settable player attributes. No scale, Lua or campaign binding.
 - `tools.finish --TEST route` calls `package.route_archive` on the private [crossing](../../docs/tests/route.md). Encode reviewable UTF-8 `ID<TAB>English` TSV rows with `fallback_labels` and `english_table` only at seal. The flat room contains eight independent assets. Replay the extracted HUD before sealing. `--TEST march` sets `march=True`: the same field and reader plus the empty tactical opponent from `silent`. No campaign or player kit.
 - For map authoring and forecasts see [map tools](../maps/README.md).
@@ -27,8 +28,7 @@
 - `package.memory_observer(rev,tile,receipt=False)` checks literal flags independent of spacing; `verify_memory` checks the full campaign registrations. `python3 -B -m tools.observer --receipt` opts into one diagnostic dialog, never region writes.
 - `package.rebuild_fragment(rev)` returns offline XML roots by registration kind. Never installed.
 - `game.install(pin)` checks a daily ZIP and returns a new, uninitialized scratch prefix. See `tools/daily.py`.
-- `python3 -B -m tools.twwf.ledger [--at YYYY-MM-DDTHH:MM:SSZ]` reports count and clocks. `--check` checks PROGRESS; only `--write` refreshes its summary line.
-- `ledger.check_changes(previous,current,branch)` takes parsed ledgers and a verified PR ref (`--base SHA --branch REF` in CI); only same-repo `w/E<number>` can promote.
+- `python3 -B -m tools.twwf.ledger [--at YYYY-MM-DDTHH:MM:SSZ]` reports count and clocks. `--check` checks PROGRESS; only `--write` refreshes its summary line. `ledger.check_changes(previous,current,branch)` takes parsed ledgers and a verified PR ref (`--base SHA --branch REF` in CI); only same-repo `w/E<number>` can promote.
 ## Invariants
 - Stop at Tctl ≥95°C immediately or ≥92°C continuously for 10 seconds. Reset the interval below 92°C. Require a valid positive reading. No separate cooldown threshold. Host admission, namespace watchdog, sparse evidence and legacy smoke guard share `thermal.py`.
 - `Scenario` requires two ordered objective pairs. Route scores and masks are not game results. `sweep(path, goal, full=False, *, size, pixel, band, radius, clear)` binds the five grid options by name only.
