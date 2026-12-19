@@ -12,7 +12,7 @@
 - Runner-only `game-markers <parent-pid>` logs UTC transitions; PID changes log exit before restart.
 - `game-replay P<number>[suffix] notice|manager|belleau|infantry|campaign|soldier|continue|briefing|front|return`: one [segment](../../docs/tests/fast-return.md#checked-route-to-battle) inside a live run. 0 inspect (notice already past on IWM/menu: no input), 1 mismatch, 2 bad arguments, 3 guard/error: never repeat. Fixed private references, one-use `auto-*.png` pairs and UTC stdout.
 - Bind stdout directly to `../play-evidence/P<number>[suffix]/runner.log` beside append-only `phase.log` (owned 0700 directories, private regular 0600 files). A standalone `STOP` anywhere in the phase record, evidence loss or 225 seconds without new phase bytes requests guarded shutdown (75), not a normal exit.
-- Lead only, interrupted cleanup: `../real-game-run --mod <original ZIP> --recover-P77c` into fresh private `P77c/recovery.log`. Checks the exact STOP record, retained markers, journal, seal and staged bytes. No fixture, launch, snapshot or signal. Requires 65 seconds of fresh monitored absence, removal and verified restore. Zero means cleanup only; original status 75 stands.
+- No recovery option. Never reuse a retained snapshot. A surviving mod journal blocks cleanup confirmation even if removal reported success.
 - See [staged migration](../../ARCHITECTURE.md#runner-ownership-and-migration); activate only a pinned reviewed snapshot while idle, with rollback available.
 
 ## Invariants

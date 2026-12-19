@@ -200,81 +200,47 @@ wait "$child"
         file.write_bytes(b"fixture")
         with zipfile.ZipFile(self.zip, "w") as archive:
             archive.writestr("SHA256SUMS", f"{hashlib.sha256(file.read_bytes()).hexdigest()}  V2_TEST/test\n")
-        script = self.root / "game-session"
-        body = script.read_text()
         (self.root / ".game-session-snapshot").mkdir()
-        for name, identity in [
-            (".game-run-active", "40270988"),
-            (".game-session-snapshot.ok", "40271003"),
-            (".real-game-mod.json", "40271068"),
-        ]:
-            marker = self.root / name
-            marker.touch(mode=0o600)
-            details = marker.stat()
-            body = body.replace(f"{identity}:1797648605", f"{details.st_ino}:{int(details.st_mtime)}")
-        pin = self.root / ".game-zip-sha256"
-        pin.write_text(hashlib.sha256(self.zip.read_bytes()).hexdigest() + "\n")
-        for original, path in [
-            ("c043fccf3efc1eae7e27f4b6a3188a4ba6ba3c7f1d8d022bd49636a1e5801053", self.zip),
-            ("51f3683999f318b8881316c577126e2945ca0ea817c393d3aa56b0a47ffba5ad", self.root / ".real-game-mod.json"),
-            ("a8a5f9d288ddc09d24ff625a1a478f556401871d7456e1951407a11f876566d4", self.run_dir / "runner.log"),
-            ("70f739b948d1a50adfb915b06a4246e2c47a9dc2ce21e1f5b4476af2ee9b7bb2", self.phase),
-        ]:
-            body = body.replace(original, hashlib.sha256(path.read_bytes()).hexdigest())
-        script.write_text(body)
-        self.fake(
-            "real-game-mod",
-            f'''echo "$1" >>events
-[[ $1 == remove ]] || exit 2
-if [[ ${{FAIL:-}} != residual ]]; then rm "{file}" && rmdir "{installed}"; fi
-rm .real-game-mod.json''',
-        )
-        self.fake("game-logs", '[[ $1 == "$PWD/play-evidence/P77c" && $2 == 1797648605000000000 ]] && echo log-capture')
-        self.fake("pgrep", "[[ ! -f busy ]] && exit 1; exit 0")
+        for name in [".game-run-active", ".game-session-snapshot.ok", ".real-game-mod.json"]:
+            (self.root / name).touch(mode=0o600)
+        (self.root / ".game-zip-sha256").write_text(hashlib.sha256(self.zip.read_bytes()).hexdigest() + "\n")
         return installed
 
-    def recover(self, **settings):
-        self.events.write_text("")
-        return self.play(mode="", minutes="--recover-P77c", **settings)
-
     def test_interrupted_drain(self):
-        self.recovery_case()
-        result, events = self.recover()
-        self.assertEqual(result.returncode, 0, result.stderr + result.stdout)
-        self.assertEqual(events, ["remove", "restore", "check"])
-        self.assertIn("log-capture", result.stdout)
-        self.assertFalse((self.root / ".game-run-active").exists())
-        self.assertEqual(self.recover()[0].returncode, 75)
+        # Even an intact retained transaction can't re-enter the retired cleanup.
+        installed = self.recovery_case()
+        result, events = self.play(mode="", minutes="--recover-P77c")
+        self.assertEqual(result.returncode, 2, result.stderr + result.stdout)
+        self.assertEqual(events, [])
+        self.assertNotIn("log-capture", result.stdout)
+        self.assertEqual((installed / "test").read_bytes(), b"fixture")
+        self.assertTrue((self.root / ".game-run-active").exists())
+        self.log = self.run_dir / "runner.log"
+        self.phase.write_text("")
+        result, events = self.play(mode="")
+        self.assertEqual(result.returncode, 75)
+        self.assertEqual(events, [])
 
     def test_recovery_refusals(self):
-        installed = self.recovery_case()
-
-        def refused(**settings):
-            result, events = self.recover(**settings)
-            self.assertEqual(result.returncode, 75, result.stderr + result.stdout)
-            self.assertEqual(events, [])
-
-        busy = self.root / "busy"
-        busy.touch()
-        refused()
-        busy.unlink()
-        refused(STOP_AT="1")
-        extra = installed / "other"
-        extra.touch()
-        refused()
-        extra.unlink()
-        (installed / "test").write_bytes(b"different")
-        refused()
-        (installed / "test").write_bytes(b"fixture")
-        self.phase.write_text("swapped")
-        refused()
-        self.assertTrue((self.root / ".game-run-active").is_file())
+        # Neither the old option with normal output nor the old output with
+        # normal arguments is a second way into the runner.
+        for name, minutes in [("runner.log", "--recover-P77c"), ("recovery.log", "2")]:
+            with self.subTest(log=name, minutes=minutes):
+                self.log = self.run_dir / name
+                self.log.touch(mode=0o600)
+                result, events = self.play(mode="", minutes=minutes)
+                self.assertEqual(result.returncode, 2, result.stderr + result.stdout)
+                self.assertEqual(events, [])
+                self.assertFalse((self.root / ".game-run-active").exists())
 
     def test_residual_after_remove(self):
-        self.recovery_case()
-        result, events = self.recover(FAIL="residual")
+        # Guard the normal cleanup too: a successful exit from remove alone isn't proof.
+        self.fake("real-game-mod", 'echo "$1" >>events; touch .real-game-mod.json')
+        result, events = self.play(STOP_AT="2")
         self.assertEqual(result.returncode, 75)
-        self.assertEqual(events, ["remove", "restore", "check"])
+        self.assertEqual(events, ["snapshot", "install", "remove", "restore", "check"])
+        self.assertIn("BLOCKED: incomplete guarded cleanup", result.stdout)
+        self.assertTrue((self.root / ".real-game-mod.json").is_file())
         self.assertTrue((self.root / ".game-run-active").is_file())
 
     def test_lost_phase_aborts(self):

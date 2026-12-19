@@ -16,10 +16,6 @@ done
 unset TWWF_GUARD_U TWWF_GUARD_S TWWF_GAME_ACTIVE TWWF_ACF TWWF_FIXTURES RGM_MODS RGM_STATE
 [[ $# -ge 2 && $1 == --mod && $2 == /* && -f $2 && ! -L $2 ]] || exit 2
 zip=$2; shift 2
-recover=0; output=runner.log
-if [[ $# == 1 && $1 == --recover-P77c ]]; then
-    recover=1; output=recovery.log; shift
-fi
 mode=; name=
 case ${1:-} in
   --capture-fixture|--save-fixture)
@@ -64,11 +60,11 @@ safe() {
 log=$(readlink "/proc/$$/fd/1")
 evidence=$D/play-evidence
 run=${log%/*}
-[[ $log == "$run/$output" && ${run%/*} == "$evidence" && ${run##*/} =~ ^P[1-9][0-9]*[a-z]?$ ]] || exit 2
+[[ $log == "$run/runner.log" && ${run%/*} == "$evidence" && ${run##*/} =~ ^P[1-9][0-9]*[a-z]?$ ]] || exit 2
 phase=$run/phase.log
 phase_id= size=0 progress=$SECONDS
-private_claim() {
-    local dir file
+operator_active() {
+    local id bytes dir file rc=0
     for dir in "$evidence" "$run"; do
         [[ -d $dir && ! -L $dir && -O $dir && $(stat -c %a "$dir") == 700 ]] || return 1
     done
@@ -76,10 +72,6 @@ private_claim() {
         [[ -f $file && ! -L $file && -O $file && $(stat -c %a:%h "$file") == 600:1 ]] || return 1
     done
     [[ $log -ef /proc/$$/fd/1 ]] || return 1
-}
-operator_active() {
-    local id bytes rc=0
-    private_claim || return 1
     id=$(stat -c %d:%i "$phase") || return 1
     [[ $id == "${phase_id:-$id}" ]] || return 1
     phase_id=$id
@@ -108,6 +100,8 @@ guard=$HOME/setup/twwf-userdata-guard.sh
 export TWWF_GUARD_S=$D/.game-session-snapshot
 proof=$TWWF_GUARD_S.ok
 [[ ! -L $TWWF_GUARD_S ]] || exit 75
+for state in "$flag" "$D/.real-game-mod.json" "$proof"; do [[ ! -e $state && ! -L $state ]] || exit 75; done
+admit
 trap '' PIPE
 engine_start=; launched=0; staged=0; snapshot=0; safety_failed=0; markers=
 # Keep the guard until a late Steam launch or mod restart can no longer race teardown.
@@ -139,7 +133,7 @@ cleanup() {
     trap '' INT TERM HUP
     # Even a full log volume must not short-circuit teardown. Check actions explicitly.
     set +e
-    if (( recover )); then echo "guard: resuming cleanup only"; else echo "shutdown requested (status $rc)"; fi
+    echo "shutdown requested (status $rc)"
     if (( ! snapshot )); then
         echo 'BLOCKED: snapshot incomplete'
         echo "peak Tctl (mC): $peak"
@@ -155,10 +149,9 @@ cleanup() {
         kill "$markers" 2>/dev/null || :
     fi
     echo "peak Tctl (mC): $peak"
-    if (( staged )); then "$D/real-game-mod" remove || failed=1; fi
-    if (( recover )); then
-        [[ ! -e $installed && ! -L $installed && ! -e $journal && ! -L $journal ]] || failed=1
-        absent || { echo 'BLOCKED: client returned before restoration'; exit 75; }
+    if (( staged )); then
+        "$D/real-game-mod" remove || failed=1
+        [[ ! -e $D/.real-game-mod.json && ! -L $D/.real-game-mod.json ]] || failed=1
     fi
     if "$guard" restore >/dev/null && "$guard" check >/dev/null; then
         echo 'guard: restoration confirmed (settings retained)'
@@ -171,63 +164,6 @@ cleanup() {
     rm -- "$proof" "$flag" || exit 75
     exit "$rc"
 }
-# Never adopt an arbitrary stale snapshot. Bind this interrupted teardown to
-# the original STOP evidence, guard proofs and no-aside staging transaction.
-retained() {
-    local file
-    private_claim || return 1
-    [[ $run == "$evidence/P77c" && -d $TWWF_GUARD_S && -O $TWWF_GUARD_S && ! -L $TWWF_GUARD_S ]] || return 1
-    for file in "$flag" "$proof" "$journal" "$run/runner.log"; do
-        [[ -f $file && ! -L $file && -O $file && $(stat -c %a:%h "$file") == 600:1 ]] || return 1
-    done
-    [[ $(stat -c %i:%Y:%s "$flag") == 40270988:1797648605:0 &&
-       $(stat -c %i:%Y:%s "$proof") == 40271003:1797648605:0 &&
-       $(stat -c %i:%Y "$journal") == 40271068:1797648605 &&
-       $expected == c043fccf3efc1eae7e27f4b6a3188a4ba6ba3c7f1d8d022bd49636a1e5801053 ]] || return 1
-    [[ $zip == "$D/twwf-extended/work/TEST-y_9iqa59/V2-TEST-approach-7a5117da591f.zip" ]] || return 1
-    sha256sum --check --strict --status <<EOF
-$expected  $zip
-51f3683999f318b8881316c577126e2945ca0ea817c393d3aa56b0a47ffba5ad  $journal
-a8a5f9d288ddc09d24ff625a1a478f556401871d7456e1951407a11f876566d4  $run/runner.log
-70f739b948d1a50adfb915b06a4246e2c47a9dc2ce21e1f5b4476af2ee9b7bb2  $phase
-EOF
-}
-verify_staging() (
-    # Legacy remove operates by directory name. Only permit the exact sealed
-    # files and their ancestors: no links, extra files or even empty subtrees.
-    [[ -d $installed && $(realpath -e "$installed") == "$installed" ]] || exit 1
-    cd -- "${installed%/*}" || exit 1
-    bad=$(find V2_TEST -name $'*\n*' -o ! -uid "$UID" -o ! \( -type d -o \( -type f -links 1 \) \)) || exit 1
-    [[ -z $bad ]] || exit 1
-    list=$(unzip -p "$zip" SHA256SUMS | grep -E '^[a-f0-9]{64}  V2_TEST/') || exit 1
-    names=$(awk '{p=$2; do {print p} while (sub("/[^/]+$", "", p))}' <<<"$list" | sort -u) || exit 1
-    disk=$(find V2_TEST -print | sort) || exit 1
-    [[ $names == "$disk" ]] && sha256sum --check --strict --status <<<"$list"
-)
-journal=$D/.real-game-mod.json
-if (( recover )); then
-    # Exact legacy mod guard destination. No environment-selected recovery path.
-    prefix=$HOME/.steam/debian-installation/steamapps/compatdata/2109370/pfx
-    installed=$prefix/drive_c/users/steamuser/Documents/Petroglyph/TheGreatWar/Mods/V2_TEST
-    [[ ! -s $log ]] && retained && absent || exit 75
-    echo 'P77c: rechecking closure only; original run stopped (75)'
-    trap 'echo "BLOCKED: recovery interrupted"; exit 75' INT TERM HUP
-    # No signalling in recovery: an unexpected process is a different incident.
-    quiet=$SECONDS
-    while (( SECONDS - quiet < 65 )); do
-        safe && absent || { echo "peak Tctl (mC): $peak"; exit 75; }
-        sleep 1
-    done
-    retained && verify_staging && safe && absent || { echo "peak Tctl (mC): $peak"; exit 75; }
-    echo 'guard: fresh quiet interval and sealed staging confirmed'
-    # UTC floor of the original launch second, not the recovery timestamp.
-    engine_start=1797648605000000000
-    staged=1; snapshot=1
-    trap cleanup EXIT
-    exit 0
-fi
-for state in "$flag" "$journal" "$proof"; do [[ ! -e $state && ! -L $state ]] || exit 75; done
-admit
 ( set -C; : >"$flag" )
 trap cleanup EXIT
 trap 'echo "game stopped: interrupt"; exit 75' INT TERM HUP
