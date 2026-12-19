@@ -20,7 +20,7 @@ Campaign experience includes the battles it generates. Keep all eight mechanics 
 
 ## Parallel tooling
 
-- Build **all three tooling tracks in parallel** with Deep Front and AI research. Tooling consumes no mechanic slot, but still obeys ten busy workers maximum, 6 GB admission, one game via the runner lock, and the same safety/review rules. Aim for tracks 1 and 2 within about two days; their first feature use is the Deep Front return. No change to either anti-stall clock. Prediction, automation and forced outcomes are not proof of normal gameplay.
+- Build **all three tooling tracks in parallel** with Deep Front and AI research. Aim for tracks 1 and 2 within about two days; their first feature use is the Deep Front return.
 
 ## Desktop restrictions
 
@@ -60,7 +60,7 @@ Owner via Claude: **pause all AI work** pending the independent Gemini study, ex
 
 ## 17 Dec · mechanics and Lua studies
 
-Owner via Claude: read the two completed studies as **offline proposals**. Depot route 1A first, 1B fallback. Same-turn debit, turn-start upkeep with tooltip and the `AIDefaultPersonalities.xml` wrapper pointer are acceptable. Start none before the current Deep Front step unless a better next mechanic warrants it. The cap and AI pause stand. A small player-visible stock fix verified in play may count as a milestone, not as a mechanic. Leave AI bugs until the separate AI study and owner decision.
+Depot route 1A first, 1B fallback. Start none before the current Deep Front step unless a better next mechanic warrants it. The cap and AI pause stand. Leave AI bugs until the separate AI study and owner decision.
 
 ## AI dispatch
 

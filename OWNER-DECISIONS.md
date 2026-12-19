@@ -2,7 +2,7 @@
 
 ## Active rules
 
-- [19 Dec](#19-dec--campaign-first): [Deep Front first](docs/designs/deep-front.md#production-plan), one map per region and native capture level, then season. Only [strip C](#17-dec--same-size-slices-and-captured-trenches) overlaps. Preserve facing, damage and [history](#17-dec--grade-depth-and-persistent-ground); pay to turn captured works or leave them. No DLL now. Home Front waits. Park Better AI until last.
+- [19 Dec](#19-dec--campaign-first): [Deep Front first](docs/designs/deep-front.md#production-plan), one map per region and native capture level, then season. Only [strip C](#17-dec--same-size-slices-and-captured-trenches) overlaps. Preserve facing, damage and [history](#17-dec--grade-depth-and-persistent-ground); pay to turn captured works or leave them. Held Ground not a substitute for a slide. No DLL now. Home Front waits. Park Better AI until last.
 - [Two mechanics maximum](docs/SANITY.md). Build small, one design round, two packages then ship, cut or change method. Real test within 48 hours or shrink/cut. Grow the [verified mechanic count](#17-dec--verified-mechanics-and-milestones) every 48 hours, no resets. Update [both overviews](#evening-16-dec-2026--living-project-overview) and [ledger](PROGRESS.md).
 - [Daily integrated build](#evening-16-dec-2026--quality-and-time-budget); verified-only trial 22 Dec evening unless cancelled. At least through mid-January, no freeze or deadline. [Gameplay before tools](#17-dec--gameplay-before-tools). Freeze successful asset tools. [Maps are data](#17-dec--maps-as-data). ≤10 busy workers, 6 GB free admission.
 - [P plays, independent evaluator alone grades and promotes](#evening-16-dec-2026--evidence-and-recovery). Agree before launch. [Guarded](#evening-16-dec-2026--lead-owns-runner-and-testing) offline single-player, one game or editor. Restore saves; remove mod. No manual profile/install access, Steam changes, secrets, spending, publishing or TEST in player builds.
@@ -136,6 +136,7 @@ This clarification supersedes prescriptive readings of the earlier AI examples. 
 
 ## Evening 16 Dec 2026 · faster tests alongside features
 
+- Tooling consumes no mechanic slot, but still obeys ten busy workers maximum, 6 GB admission, one game via the runner lock, and the same safety/review rules. No change to either anti-stall clock. Prediction, automation and forced outcomes are not proof of normal gameplay.
 - **Offline prediction:** extend shared simulation and selector tools to read the actual region, battle-age settings and dated variants, predict in seconds and compare to an in-game confirmation. Keep uncertain inputs explicit.
 - **Private TEST package only:** explicit flag, never in daily, trial or real builds. Enforce the separation in `tools/check` and `tools/twwf/package.py`. Shorten a battle by choosing the winning side (stock `killhq.lua` precedent); investigate tier control and shorter turns/routes only where supported. No battle-playing bot.
 - **Prepared saves and recorded routes:** use guarded `real-game-run --save-fixture` support. Only lead-owned runner tooling may export/import the one named fixture in private evidence, protecting and restoring original userdata. No direct save access by workers. Use [recorded routes](#17-dec--checked-macro). See the [fixture spec](docs/tests/fast-return.md).
@@ -290,7 +291,7 @@ The 07:30 and rotation `[METER]` reports mod gameplay feat/fix, mod style, tools
 
 ## 17 Dec · mechanics and Lua studies
 
-[Archived decision](docs/archive/owner-history.md#17-dec--mechanics-and-lua-studies). No current dispatch.
+Owner via Claude: read the two completed studies as **offline proposals**. Same-turn debit, turn-start upkeep with tooltip and the `AIDefaultPersonalities.xml` wrapper pointer are acceptable. A small player-visible stock fix verified in play may count as a milestone, not as a mechanic. [Past dispatch](docs/archive/owner-history.md#17-dec--mechanics-and-lua-studies) superseded by [current priorities](#19-dec--campaign-first).
 
 ## 17 Dec · CPU boost cap
 
