@@ -927,9 +927,43 @@ class FinishTest(unittest.TestCase):
         self.assertIn(b"'offer',11,require('MapScripts.V2_TESTSalvage')", files[a])
         self.assertIn(b"(require('MapScripts.V2_TESTOffer'),require('MapScripts.V2_TESTWork'))", files[a])
         self.assertEqual(ET.fromstring(files[META]).findtext("ModInfo/Name"), "V2_TEST salvage")
-        self.assertEqual(len(files) - len(offer), len(package.CORE_MODULES) + 4)
+        self.assertEqual(len(files) - len(offer), len(package.CORE_MODULES) + 5)
+        self.assertIn(folder + "V2_TESTSettlement.lua", files)
         with self.assertRaisesRegex(ValueError, "TEST content"):
             package.player_only({"probe.lua": files[folder + "V2_TESTSalvage.lua"]})
+
+    def test_offset_only_on_first_winter_alias(self):
+        files = package.offset_files("HEAD")
+        folder = package.LUA + "MapScripts/"
+        (leaf,) = ET.fromstring(files[package.FRONT_LEAVES])
+        self.assertEqual(leaf.attrib, {"Name": "FAR_MAP_I_NORMAL_SIDE_A", "Modify": ""})
+        (script,) = leaf
+        self.assertEqual((script.tag, script.text), ("LuaMapScriptName", r"lua\MapScripts\V2_FrontA.lua"))
+        self.assertEqual(ET.fromstring(files[META]).findtext("ModInfo/Name"), "V2_TEST offset")
+        self.assertEqual(
+            [node.text for node in ET.fromstring(files[package.CONFIG]).findall("ModConfig/*/Entry")],
+            ["V2_FrontLeaves.xml"],
+        )
+        helpers = ["V2_TEST" + name for name in ("State", "Finish", "Offset", "Work", "Settlement")]
+        self.assertEqual(
+            set(files),
+            {
+                META,
+                package.ART,
+                package.CONFIG,
+                package.FRONT_LEAVES,
+                *(folder + name + ".lua" for name in [*helpers, "V2_FrontA", "V2_Front"]),
+                *(
+                    package.LUA + "V2/" + module + ".lua"
+                    for module in (*package.CORE_MODULES, "Mechanics/offset", "Mechanics/offsetData")
+                ),
+            },
+        )
+        for name in helpers:
+            self.assertEqual(files[folder + name + ".lua"], Path(f"tools/lua/{name}.lua").read_bytes())
+        self.assertIn(b"'offset',11,require('MapScripts.V2_TESTOffset')", files[folder + "V2_FrontA.lua"])
+        with self.assertRaisesRegex(ValueError, "TEST content"):
+            package.player_only({"writer.lua": b"return PGServer.Set_Object_Y"})
 
     def test_wallet_isolated_from_campaign(self):
         stem, *pin = package.KITS["belleau"]

@@ -67,12 +67,15 @@ local function host_fixture(source)
     host.PG_Require('Utils.SaveLoad.Functions').Blacklist_Function = function() end
     local restricted = source and load(source .. 'pglua/Utils/Sandbox.lua', host).Sandbox
     -- Shared private field fixture: load the real map, check its objective rows.
-    local function field(dir, env, entry, phase, ground, route)
+    local function field(dir, env, entry, phase, ground, route, expiry)
         local stock = 'MapScripts.FAR_20x22_MAP_03'
         local libs = sandbox()
         local function noop() end
         local single = route or entry == 'V2_WAIST_00'
-        local id = ground or single and entry or 'FAR_20x25_MAP_02_000_ALLIED_1916'
+        local id = expiry and 'FAR_MAP_I_NORMAL_SIDE_A'
+            or ground
+            or single and entry
+            or 'FAR_20x25_MAP_02_000_ALLIED_1916'
         local rows, hidden = {}, nil
         local misc = libs.PG_Import('Design.Misc')
         misc.ListBoxText_Add_Text = function(group, text)
@@ -102,7 +105,7 @@ local function host_fixture(source)
             return 0
         end
         server.Get_Current_Front_Age = function()
-            return 17
+            return expiry and 0 or 17
         end
         env.PG_Import, env.print = libs.PG_Import, noop
         env.Get_Object_By_Name = noop
@@ -119,13 +122,21 @@ local function host_fixture(source)
             ['MapScripts.V2_TESTBounds'] = true,
             ['MapScripts.V2_TESTSurvey'] = true,
         }
-        local salvage = false
+        local settlement = false
+        local helper = expiry and 'MapScripts.V2_TESTOffset' or 'MapScripts.V2_TESTSalvage'
         local function allowed(key)
-            if entry == 'A' and key == 'MapScripts.V2_TESTSalvage' and not ground then
-                salvage = true
+            if entry == 'A' and key == helper and not ground then
+                settlement = true
                 return true
             end
-            if salvage and (key == 'MapScripts.V2_TESTWork' or key:match('^V2%.[%a%.]+$')) then
+            if
+                settlement
+                and (
+                    key == 'MapScripts.V2_TESTWork'
+                    or key == 'MapScripts.V2_TESTSettlement'
+                    or key:match('^V2%.[%a%.]+$')
+                )
+            then
                 return true
             end
             return not ground and key == 'MapScripts.V2_TESTState'
@@ -147,6 +158,19 @@ local function host_fixture(source)
                 -- after stock imports, before installing either entry's wrappers.
                 if phase then
                     env.GamePhaseStarted_Handler = phase
+                    if expiry then
+                        confirm(type(env.MainObjectiveTimerComplete) == 'function')
+                        env.MainObjectiveTimerComplete = expiry
+                        -- First call exercises real stock objective setup; later
+                        -- phase replays replace the entire simulated world.
+                        local setup, initial = env.SetObjectiveText, true
+                        env.SetObjectiveText = function(...)
+                            if initial then
+                                initial = false
+                                return setup(...)
+                            end
+                        end
+                    end
                     if ground or route then
                         env.CTrenchPauseTimer = noop
                     end
@@ -211,7 +235,7 @@ local function host_fixture(source)
                 env.GamePhaseStarted_Handler({ PhaseName = 'GAME_PHASE_TACTICAL_PRE_BATTLE' })
             end
             env.SetObjectiveText()
-            confirm(rows[1] == 'DF ' .. entry .. '  R32  N0  Age17')
+            confirm(rows[1] == 'DF ' .. entry .. '  R32  N0  Age' .. (expiry and '0' or '17'))
             confirm(hidden == false and #rows == 4 and rows[4] == id)
             if survey then
                 survey_rows(env, rows)
@@ -268,4 +292,65 @@ local function expect_stop(t, fault, matches)
     end
 end
 
-return host_fixture, confirm, { mechanic = mechanic, expect_stop = expect_stop }
+local function work_fixture(x, y)
+    local one, two = { id = 11, side = 'Faction1' }, { id = 12, side = 'Faction2' }
+    local map = { SideAInfo = { PlayerRef = two }, SideBInfo = { PlayerRef = one } }
+    local function trench(id, name, dx, dy)
+        return {
+            id = id,
+            name = name,
+            class = 'Building',
+            x = x + dx,
+            y = y + dy,
+            facing = 89.976,
+            owner = one,
+            Dead = false,
+            Damaged = false,
+            CanGarrison = true,
+            limit = 2,
+            [one] = 0,
+            [two] = 1,
+        }
+    end
+    local function getter(field)
+        return function(ref)
+            return ref[field]
+        end
+    end
+    local api = {
+        Create_ObjectSet = function()
+            return {}
+        end,
+        ObjectSet_Values = function(set, step)
+            local index = 0
+            return function()
+                index = index + 1
+                if step then
+                    step()
+                end
+                return set.objects[index]
+            end
+        end,
+        Is_Object_Valid = function(ref)
+            return not ref.expired
+        end,
+        Get_Object_ID = getter('id'),
+        Get_Object_Type_Name = getter('name'),
+        Get_Object_Classification = getter('class'),
+        Get_Object_X = getter('x'),
+        Get_Object_Y = getter('y'),
+        Get_Object_Facing = getter('facing'),
+        Get_Object_Owner_Player = getter('owner'),
+        Get_Player_Faction = getter('side'),
+        Is_Object_In_State = function(ref, name)
+            return ref[name]
+        end,
+        Get_Trench_Max_Occupation = getter('limit'),
+        Get_Trench_Occupation = function(ref, player)
+            return ref[player]
+        end,
+    }
+    return trench, api, map, one, two
+end
+
+return host_fixture, confirm, { work_fixture = work_fixture, mechanic = mechanic, expect_stop = expect_stop }

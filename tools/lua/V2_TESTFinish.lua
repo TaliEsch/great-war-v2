@@ -1,5 +1,5 @@
 -- Private TEST package only. This module never selects a map or plays a battle.
-local function eligible()
+local function eligible(winter)
     -- Sandbox cloning drops false fields. A reload preserves true.
     if
         not PG
@@ -7,18 +7,23 @@ local function eligible()
         or Get_Is_Campaign() ~= true
         or MapData.CurrentModeStringCheck ~= 'CAMPAIGN'
         or Get_Is_Human_Attacker() ~= true
-        or Get_Instance_Name():upper() ~= 'FAR_20X25_MAP_02_000_ALLIED_1916'
         or PGServer.Get_Current_Defender_Strategic_Region() ~= 32
-        or PGServer.Get_Current_Front_Age() ~= 17
         or PGServer.Get_Current_Front_Battle_Count() ~= 0
     then
         return false
     end
-    return true
+    local leaf = Get_Instance_Name():upper()
+    if winter then
+        return leaf == 'FAR_MAP_I_NORMAL_SIDE_A' and PGServer.Get_Current_Front_Age() == 0
+    end
+    if leaf ~= 'FAR_20X25_MAP_02_000_ALLIED_1916' then
+        return false
+    end
+    return PGServer.Get_Current_Front_Age() == 17
 end
 
-local function sides()
-    if not eligible() then
+local function sides(winter)
+    if not eligible(winter) then
         return
     end
     local a, b = MapData.SideAInfo, MapData.SideBInfo
@@ -73,26 +78,40 @@ local function request(winner, scale, command)
 end
 
 -- V2_TEST clock mode keeps the stock timer callback, scoring and campaign settlement.
-local function shorten()
-    if not sides() then
+local function shorten(check)
+    if not check() then
         return
     end
     local objective = Phase01_ObjectiveObjects.MainObjective
     -- Refuse a different difficulty clock or a timer already in flight.
     if objective.main_timer_count == 1800 then
         objective.main_timer_count = 45
+        return true
     end
 end
 
-local function clock_after()
-    local spent = false
+local function clock_after(offset)
+    local function check()
+        return sides(offset ~= nil)
+    end
+    local ready, spent = false, false
     return function(data, ...)
         if not spent and type(data) == 'table' then
             if data.PhaseName == 'GAME_PHASE_TACTICAL_PRE_BATTLE' then
                 spent = true
-                pcall(shorten)
+                if ready then
+                    return ...
+                end
+                local ok, shortened = pcall(shorten, check)
+                if offset and ok and shortened then
+                    ready, spent = true, false
+                    pcall(offset, 'open', check)
+                end
             elseif data.PhaseName == 'GAME_PHASE_TACTICAL_BATTLE' then
                 spent = true
+                if ready then
+                    pcall(offset, 'begin', check)
+                end
             end
         end
         return ...
@@ -111,8 +130,10 @@ end
 
 return function(winner, scale, command)
     local stock = GamePhaseStarted_Handler
-    if type(stock) == 'function' and winner == 'clock' and (scale == 11 or scale == 40) then
-        local apply = clock_after()
+    local clock = winner == 'clock' and (scale == 11 or scale == 40)
+    local offset = winner == 'offset' and scale == 11 and type(command) == 'function'
+    if type(stock) == 'function' and (clock or offset) then
+        local apply = clock_after(offset and command or nil)
         function GamePhaseStarted_Handler(data, ...)
             return apply(data, stock(data, ...))
         end
