@@ -129,5 +129,6 @@ LUA
 "$v/usr/bin/lua5.1" tools/lua/work.lua
 "$v/usr/bin/lua5.1" tools/lua/salvage.lua
 "$v/usr/bin/lua5.1" tools/lua/offset.lua
+"$v/usr/bin/lua5.1" tools/lua/offset.lua sweep
 "$v/usr/bin/lua5.1" tools/lua/ground.lua
 "$v/usr/bin/lua5.1" tools/lua/survey.lua

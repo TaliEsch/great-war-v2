@@ -29,6 +29,7 @@ def build(*, winner, scale):
         return pkg.layers_archive(rev, Path(tempfile.mkdtemp(prefix="TEST-", dir=pkg.WORK)))
     readers = {
         "offset": (pkg.OFFSET_GUIDE, pkg.offset_archive, "offset"),
+        "sweep": (pkg.OFFSET_GUIDE, pkg.sweep_archive, "offset"),
         "salvage": (pkg.SALVAGE_GUIDE, pkg.salvage_archive, "salvage"),
         "approach": (pkg.APPROACH_GUIDE, pkg.approach_archive, "block"),
         "wallet": (pkg.WALLET_GUIDE, pkg.wallet_archive, "test_wallet"),
@@ -50,14 +51,14 @@ def build(*, winner, scale):
         return pkg.ground_archive(rev, Path(tempfile.mkdtemp(prefix="TEST-", dir=pkg.WORK)), lua, dig=winner == "dig")
     rev = pkg.revision(reader[0] if reader else pkg.TEST_GUIDE)
     src = pkg.WORK / "game/ModTools/src"
-    if not reader or winner in {"salvage", "offset"}:
+    if not reader or winner in {"salvage", "offset", "sweep"}:
         pkg.front_stock(src)
 
     def validate(root):
         """Run only the sealed script pair against offline engine doubles."""
         script = reader[2] if reader else "finish"
         params = [] if reader else [winner, str(scale)]
-        if winner == "duty":
+        if winner in {"duty", "sweep"}:
             params.append(winner)
         paths = [str(root / pkg.LUA) + "/", str(src / "lua") + "/"]
         if winner == "salvage":
@@ -91,6 +92,7 @@ if __name__ == "__main__":
             "offer",
             "salvage",
             "offset",
+            "sweep",
             "wallet",
             "ground",
             "dig",

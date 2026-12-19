@@ -1,0 +1,13 @@
+# P90/E80 · does the trench move when the front gives way?
+
+[P88/E78](../docs/tests/E78.md) found only the original position after expiry. Last [offset](../docs/tests/offset.md) kit. German surrender awards all points and leaves the result up during the sweep. Does the paid work change position then, and **separately** which site reaches the front cache? Not a return, promotion or playable slide.
+
+## Agreement and launch
+
+Agree **eleven** blobs: this, [P88](P88-contract.md) and all nine scopes it lists, including the current Offset guide. Keep its agreement, play through the HQ placement and independent measurement in full with substitutions below. [Rules](README.md), fresh phase and access markers, actual viewers, exact seal, separate release. P90/E80 instead of P88/E78. General **V2_TEST sweep**, AFTER SURRENDER alone Loaded. One isolated offline 30-minute claim. Keep **20/17/12** minutes before campaign/Engage/Begin, aim for eight and require seven before starting the normal exit from campaign. If short, leave normally while responsive. Record all times including the foreground check. On uncertainty, interference, unexpected prompt or input error immediately flush standalone STOP, no more input or captures, alert and verify shutdown.
+
+## Play and evaluation
+
+- Allied Trainee December 1914, Verdun » Thionville. Same order, identity, legal previews, one paid Basic and HQ infantry as P88. Inspect all three long trenches near HQ in this run. Keep both grid targets clear of Begin. **30:00**, not 45 seconds. No orders after Begin. 1×, 3/6, `Basic: await surrender`. At about 29:50 accept **only** explicit German surrender once, inspect before ordinary Continue. Missing by 29:30, no manual settlement: exit normally. Capture immediate and settled sweep frames including unobscured first row. No click through a changing screen.
+- Substitute the accepted 3→6 sweep for expiry. Record timer, score, HUD, automatic settlement and campaign balances. Require Great Victory, German Thionville 4→3 with no flip, French Verdun unchanged 4/4. No turn, save or second battle. Normal exit.
+- Keep both P88 site counts before and after, full diagnostic, cancellation, timing and safety gates. Check faction mapping **before capture**; prove points changed separately. Require `Now B03 8660,-9980 @90 F1 001 0/0` (rounding as P88) **and** matching paired server cache entry before removals. `ID at source`, `ID at target`, `ID elsewhere` report a census only, not a confirmed move. Record any refusal literally. Missing readback is unknown. Do not infer ownership, orientation or retention from a ground mark, total, colour or removal message. Count failures even when individual readings are useful.

@@ -78,19 +78,21 @@ local function request(winner, scale, command)
 end
 
 -- V2_TEST clock mode keeps the stock timer callback, scoring and campaign settlement.
-local function shorten(check)
+local function clock_ready(check, sweep)
     if not check() then
         return
     end
     local objective = Phase01_ObjectiveObjects.MainObjective
     -- Refuse a different difficulty clock or a timer already in flight.
     if objective.main_timer_count == 1800 then
-        objective.main_timer_count = 45
+        if not sweep then
+            objective.main_timer_count = 45
+        end
         return true
     end
 end
 
-local function clock_after(offset)
+local function clock_after(offset, sweep)
     local function check()
         return sides(offset ~= nil)
     end
@@ -102,8 +104,8 @@ local function clock_after(offset)
                 if ready then
                     return ...
                 end
-                local ok, shortened = pcall(shorten, check)
-                if offset and ok and shortened then
+                local ok, accepted = pcall(clock_ready, check, sweep)
+                if offset and ok and accepted then
                     ready, spent = true, false
                     pcall(offset, 'open', check)
                 end
@@ -131,9 +133,10 @@ end
 return function(winner, scale, command)
     local stock = GamePhaseStarted_Handler
     local clock = winner == 'clock' and (scale == 11 or scale == 40)
-    local offset = winner == 'offset' and scale == 11 and type(command) == 'function'
+    local sweep = winner == 'sweep'
+    local offset = (winner == 'offset' or sweep) and scale == 11 and type(command) == 'function'
     if type(stock) == 'function' and (clock or offset) then
-        local apply = clock_after(offset and command or nil)
+        local apply = clock_after(offset and command or nil, sweep)
         function GamePhaseStarted_Handler(data, ...)
             return apply(data, stock(data, ...))
         end
