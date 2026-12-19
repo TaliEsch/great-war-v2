@@ -107,7 +107,7 @@ The retired [receipt experiment](docs/OBSERVER.md) only observed strategic repor
 
 ### Field Trials
 
-[Plan](PLAN.md#2-lessons-and-doctrine--field-trials). Compare the post-battle `MBL_Log_16000` count for regular French infantry (P69:65, P71b:61) to a native construction objective. Count the player’s side, not total scenery or captures. Try the existing opening secondary mission, one `TechPoints` reward on settlement and an actual technology purchase. Do not hook AI, maintain a second balance or infer experience from time, a victory or the briefing alone. No parity, recurrence or unit history claim.
+[Plan](PLAN.md#2-lessons-and-doctrine--field-trials). Compare the post-battle `MBL_Log_16000` count for regular French infantry (P69:65, P71b:61) to a native construction objective. Count the player’s side, not total scenery or captures. `tools.finish --TEST trials` seals [V2_Trials.xml](mod/Data/XML/V2_Trials.xml) and seven text keys via `package.campaign_archive`. The existing secondary missions `EVENT_OBJ_F1_200` and `EVENT_OBJ_F2_201` now require two regular French or German companies respectively, instead of ten enemy kills. Keep native scheduling, expiry and completion. Pay one `TechPoints` to the matching faction. Check both client and server records at settlement and after an [Infantry purchase](docs/tests/trials.md), before the normal turn grant. Do not hook AI, maintain a second balance or infer experience from time, a victory or the briefing alone. No parity, recurrence or unit history claim.
 
 ### Offensive preparation · One Intelligence Section
 

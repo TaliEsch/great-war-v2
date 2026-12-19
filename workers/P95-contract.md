@@ -9,10 +9,10 @@
 
 ## Earn and spend
 
-1. P88 Play §1. Show opening balances including **3 RP**, main objective and the new secondary **Field Trials**, no other research objective or modifier. Require readable terms: two regular French companies, one RP even on defeat. Capture 0/2 before deployment, not the former kill objective. If the stock mission is still there or the terms aren't shown, don't commit troops.
+1. P88 Play §1. Show opening balances including **3 RP**, main objective and the new secondary **Field Trials**, no other research objective or modifier. Require readable terms: two regular French companies, one RP even on defeat. Capture 0/2 in the opening bulletin, not the former kill objective. If the stock mission is still there or the terms aren't shown in the bulletin, don't commit troops.
 2. Require 30:00, A/B blue X/Y red, 649 (+185) and 0/30. One regular French Infantry inside the empty HQ trench on the left, another on the right. Price three each. Check 649→646→643, 60→59→58 and 0→1→2 of 30, real occupants and strengths. Keep the same view. Cancel each continuing tool **immediately** after placement. Check mode with a prompt still only if needed. Record cancellation latency and both debits. No trench purchase or other order.
 3. Begin at 1×, capture live clock, companies and flags. No live orders. Request Cease Fire once as soon as clearly available. Never Surrender. Check result, campaign return, flags, stars, Will, Gold, national Supply, points and objective report. Allow only ordinary, unmistakable no-choice reports. Require a loss without a change of stars or owners. December still, no other reward source. Require the named completion, a one-point reward and balance **3→4**. Don't buy without proof.
-4. Check both one-point, unowned tech offers per guide. Capture effects and costs. Select **only** the Infantry Command root once, record the preview then apply once. Reopen. Confirm owned, alternative still unowned, **4→3** after application, Gold and Supply unchanged. Record final balances. No second research or End Turn. Exit normally without saving.
+4. Check both one-point, unowned tech offers per guide. Capture effects and costs. Select **only** the Infantry root (InfantryCommand) once, record the preview then apply once. Reopen. Confirm owned, alternative still unowned, **4→3** after application, Gold and Supply unchanged. Record final balances. No second research or End Turn. Exit normally without saving.
 
 ## Independent decision
 

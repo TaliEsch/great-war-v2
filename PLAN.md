@@ -25,7 +25,7 @@ This plan and [ARCHITECTURE.md](ARCHITECTURE.md) are the project overview for ea
 
 ### 2. Lessons and doctrine · Field Trials
 
-**Commit a pair of companies or keep them in reserve?** In the opening campaign objective, field two regular infantry companies and finish the battle for one research point, even after defeat. Spend the point on equipment, entrenchments or something else. [P69](workers/P69-report.md) and [P71b](workers/P71-report.md) placed four and one respectively; the server’s post-battle reports counted exactly four and one French companies. Does the objective see that count on return, and can we actually spend the reward? First try a minor loss, no turn change. No bonus for victory, no new resource, no reward per kill. Two kits maximum. [Backlog scope](docs/designs/campaign-v2.md).
+**Commit a pair of companies or keep them in reserve?** In the opening campaign objective, field two regular infantry companies and finish the battle for one research point, even after defeat. Spend the point on equipment, entrenchments or something else. [P69](workers/P69-report.md) and [P71b](workers/P71-report.md) placed four and one respectively; the server’s post-battle reports counted exactly four and one French companies. Does the objective see that count on return, and can we actually spend the reward? [P95](workers/P95-contract.md) tries a minor loss at Thionville. Require 3→4 research points without a turn change. Choose between the first Infantry and Trench offers and spend one point on Infantry. Reopen the tree to check the purchase. No bonus for victory, no new resource, no reward per kill. Two kits maximum. [Backlog scope](docs/designs/campaign-v2.md).
 
 ### Offensive preparation · One Intelligence Section
 
