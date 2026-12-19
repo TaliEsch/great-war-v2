@@ -71,6 +71,15 @@ return lib
             with self.assertRaisesRegex(ValueError, "unresolved text.*TEXT_V2_DEPOT_2"):
                 data.check_xml(self.mod, stock)
 
+    def test_blocked_structure_needs_an_object(self):
+        with self.assertRaisesRegex(ValueError, "unresolved ObjectTypeClass 'Unknown'"):
+            self.objects("""
+<ObjectTypeClass Name="Base" Modify=""><StrategicRegionEffectComponent><Limiters>
+<BlocksStructureTypes><entry>Unknown</entry></BlocksStructureTypes>
+</Limiters></StrategicRegionEffectComponent></ObjectTypeClass>
+<EffectTypeClass Name="Unknown"/>
+""")
+
     def test_site_reference_namespaces(self):
         source = (Path("mod") / package.SITE).read_text()
         self.xml.write_text(source)

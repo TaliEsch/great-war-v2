@@ -53,6 +53,7 @@ SCALARS = {
 LISTS = {
     "ObjectTypes": OBJECT,
     "BuildableStrategicStructureObjects": OBJECT,
+    "BlocksStructureTypes": OBJECT,
     "Types": OBJECT,
     "AffectsFactions": "Faction",
     "AffectsFactionTypes": "Faction",
@@ -100,6 +101,7 @@ STRUCTURE = {
     "TechTreeNodeComponent",
     "FactionBuildableTypesUnlocked",
     "StrategicRegionEffectComponent",
+    "Limiters",
     "IsPermanentEffect",
     "IsEventEffect",
     "EffectSystemComponent",
@@ -124,6 +126,7 @@ STRUCTURE = {
 }
 EXTERNAL = {
     OBJECT: "Faction1 Faction2 Faction1_Strategic Faction2_Strategic Discipline_Default AI_Avatar Firing_Trench_Basic "
+    "Strategic_Region_Effect_Rainy_Season STRATEGIC_STRUCTURE_Air_Field_01 "
     "STRATEGIC_STRUCTURE_Supply_Depot_01 TECH_NODE_Storage_And_Preservation_1",
     "Faction": "Faction1 Faction2 Faction1_Strategic Faction2_Strategic",
     "Instance": "FAR_20x25_MAP_02_000_ALLIED_1916 FAR_20x25_MAP_02_000_ALLIED_1918 "

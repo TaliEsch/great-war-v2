@@ -921,6 +921,7 @@ TEST_CALLBACKS = {"hq": TEST_COMMAND, "offer": TEST_OFFER}
 TEST_SCRIPT = "tools/lua/V2_TESTFinish.lua"
 TEST_STATE = "tools/lua/V2_TESTState.lua"
 TEST_WALLET = "tools/lua/V2_TESTWallet.lua"
+RAIN_GUIDE = "docs/tests/rain.md"
 LAYERS_GUIDE = "docs/tests/layers.md"
 GROUND_GUIDE = "docs/tests/ground.md"
 WALLET_GUIDE = "docs/tests/wallet.md"
@@ -1196,6 +1197,30 @@ def route_archive(rev, out, lua, *, march=False):
     return _test_archive(rev, out, files, name, validate)
 
 
+def rain_archive(rev, out, validate):
+    """Test the native rain restriction alone, with no commander or campaign override."""
+    effect = "Data/XML/V2_Rain.xml"
+    labels = "Data/Text/V2_Rain.tsv"
+    source = snapshot(rev, ["mod/" + path for path in (META, effect, labels)])
+    links = ET.Element("ModConfigs")
+    group = ET.SubElement(ET.SubElement(links, "ModConfig"), "AdditionalGameObjectXMLFiles")
+    ET.SubElement(group, "Entry").text = Path(effect).name
+    files = {
+        META: source["mod/" + META],
+        CONFIG: xml_bytes(links),
+        effect: source["mod/" + effect],
+        CSV: english_table(fallback_labels(source["mod/" + labels])),
+    }
+    _test_identity(
+        files,
+        "rain",
+        "Rain blocks new airfields. Start a fresh 1916 campaign.",
+        "WATERLOGGED",
+        "AIRFIELDS    /    1916 CAMPAIGN",
+    )
+    return _test_archive(rev, out, files, "rain", validate)
+
+
 def layers_archive(rev, out):
     """Seal the checked Skirmish sample edits with their original script and pathing bindings."""
     kit = import_module("tools.maps.mapformat.carriage")
@@ -1225,6 +1250,7 @@ def _test_archive(rev, out, files, name, validate):
         "duty": DUTY_GUIDE,
         "ground": GROUND_GUIDE,
         "dig": GROUND_GUIDE,
+        "rain": RAIN_GUIDE,
         "layers": LAYERS_GUIDE,
     }.get(name, TEST_GUIDE)
 

@@ -1,6 +1,7 @@
 # V2 XML · campaign and skirmish inputs
 
 ## Interface
+- `V2_Rain.xml` + `../Text/V2_Rain.tsv`: [General TEST only](../../../docs/tests/rain.md). Add Airfield I to Rainy Season’s blocked structures for both sides. Keep stock timing, other effects, upgrades and prices. No campaign replacement.
 - `V2_Crossing.xml` and `../Text/V2_Crossing.tsv` name one default-off skirmish, not another campaign leaf. Only the private [route seal](../../../docs/tests/route.md) binds the four-claim entry, layouts and TEST reader.
 - `ModConfig.xml` here selects `V2_Fields.xml` for the original field prototype only.
 - `tools.twwf.package.memory_observer` generates its own registration for `V2_Memory.xml`

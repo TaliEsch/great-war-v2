@@ -533,6 +533,27 @@ class FrontTest(DailyPair):
 
 
 class FinishTest(unittest.TestCase):
+    def test_rain_blocks_only_new_airfields(self):
+        with tempfile.TemporaryDirectory(dir=package.ROOT) as tmp, patch.object(package, "WORK", Path(tmp).resolve()):
+            out = package.WORK / "seal"
+            out.mkdir()
+            selected = []
+            package.rain_archive("HEAD", out, selected.append)
+            self.assertEqual(selected, [out / package.TEST_ROOT])
+            files = package.readback(selected[0])
+            effect = "Data/XML/V2_Rain.xml"
+            self.assertEqual(set(files), {META, package.CONFIG, package.ART, effect, CSV})
+            with self.assertRaisesRegex(ValueError, "TEST content"):
+                package.player_only(files)
+            self.assertEqual(ET.fromstring(files[META]).findtext("ModInfo/Name"), "V2_TEST rain")
+            links = ET.fromstring(files[package.CONFIG]).findall("ModConfig/AdditionalGameObjectXMLFiles/Entry")
+            self.assertEqual([entry.text for entry in links], ["V2_Rain.xml"])
+            (rain,) = ET.fromstring(files[effect])
+            self.assertEqual(rain.attrib, {"Name": "Strategic_Region_Effect_Rainy_Season", "Modify": ""})
+            blocked = rain.findall("StrategicRegionEffectComponent/Limiters/BlocksStructureTypes/entry")
+            self.assertEqual([entry.text for entry in blocked], ["STRATEGIC_STRUCTURE_Air_Field_01"])
+            self.assertEqual([row[0] for row in rows(files)[1:]], [node.text for node in rain.find("EncyclopediaComponent")])
+
     def test_test_only_exact_members_and_modes(self):
         for winner in ("attacker", "defender"):
             for scale in (1, 2):
