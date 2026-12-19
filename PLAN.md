@@ -23,7 +23,7 @@ This plan and [ARCHITECTURE.md](ARCHITECTURE.md) are the project overview for ea
 
 ### 2. Rail logistics · Reserve Trains
 
-Do you spend 900 Gold to move twice this month, or save it and wait? [P86e/E76](docs/tests/E76.md) bought a Care Package at departure. Both French corps stopped after one leg. Cut the departure offer. Test one different order: **prepare the empty intermediate town** before the reserve arrives. Compare against an identical corps sent to an unprepared town. Require two actual moves versus one, the correct offer and only the quoted payment. [One kit left](docs/tests/reserve.md). No credit for a label, morale or stock-only benefit. Cut if the intermediate purchase is unavailable or the extra move fails. No railway graph, second Supply credit or AI claim.
+Do you spend 900 Gold to move twice this month, or save it and wait? [P86e/E76](docs/tests/E76.md) bought a Care Package at departure. Both French corps stopped after one leg. Cut the departure offer. [P89](workers/P89-contract.md) reverses the order: **prepare empty Sézanne** before the reserve arrives. Only the original second Châtillon corps can prove the benefit by reaching Nogent that month. Compare against an identical corps sent to an unprepared town. Require two actual moves versus one, the correct offer and only the quoted payment. [Last kit](docs/tests/reserve.md). No credit for a label, morale or stock-only benefit. Cut if the intermediate purchase is unavailable or the extra move fails. No railway graph, second Supply credit or AI claim.
 
 ### Seasons and mud · verified siting, reopening deferred
 
