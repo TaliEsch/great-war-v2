@@ -5,6 +5,7 @@ import hashlib
 import subprocess
 import tempfile
 import unittest
+import zipfile
 from pathlib import Path
 
 from tools.twwf.tests import registered
@@ -95,7 +96,7 @@ exit 1""",
                 script.replace("/usr/games/steam ", '"$D/steam" ')
                 .replace(" < 65 ", " < 1 ")
                 .replace(" >= 65 ", " >= 1 ")
-                .replace(" < 120 ", " < 5 ")
+                .replace(" - stop < 180 ", " - stop < 5 ")
                 .replace(" < 15 ", " < 1 ")
             )
             if "/usr/games/" in script or "/home/" in script or "/usr/bin/pkill" in script:
@@ -183,6 +184,64 @@ wait "$child"
         self.assertNotIn("log-capture", result.stdout)
         self.assertNotIn("restore", events)
         self.assertNotIn("remove", events)
+
+    def recovery_case(self):
+        self.run_dir = self.run_dir.rename(self.run_dir.with_name("P77c"))
+        self.log = self.run_dir / "recovery.log"
+        self.log.touch(mode=0o600)
+        self.phase = self.run_dir / "phase.log"
+        self.phase.write_text("STOP")
+        self.zip = self.root / "twwf-extended/work/TEST-y_9iqa59/V2-TEST-approach-7a5117da591f.zip"
+        self.zip.parent.mkdir(parents=True)
+        prefix = self.home / ".steam/debian-installation/steamapps/compatdata/2109370/pfx/drive_c/users/steamuser"
+        installed = prefix / "Documents/Petroglyph/TheGreatWar/Mods/V2_TEST"
+        installed.mkdir(parents=True)
+        file = installed / "test"
+        file.write_bytes(b"fixture")
+        with zipfile.ZipFile(self.zip, "w") as archive:
+            archive.writestr("SHA256SUMS", f"{hashlib.sha256(file.read_bytes()).hexdigest()}  V2_TEST/test\n")
+        (self.root / ".game-session-snapshot").mkdir()
+        for name in [".game-run-active", ".game-session-snapshot.ok", ".real-game-mod.json"]:
+            (self.root / name).touch(mode=0o600)
+        (self.root / ".game-zip-sha256").write_text(hashlib.sha256(self.zip.read_bytes()).hexdigest() + "\n")
+        return installed
+
+    def test_interrupted_drain(self):
+        # Even an intact retained transaction can't re-enter the retired cleanup.
+        installed = self.recovery_case()
+        result, events = self.play(mode="", minutes="--recover-P77c")
+        self.assertEqual(result.returncode, 2, result.stderr + result.stdout)
+        self.assertEqual(events, [])
+        self.assertNotIn("log-capture", result.stdout)
+        self.assertEqual((installed / "test").read_bytes(), b"fixture")
+        self.assertTrue((self.root / ".game-run-active").exists())
+        self.log = self.run_dir / "runner.log"
+        self.phase.write_text("")
+        result, events = self.play(mode="")
+        self.assertEqual(result.returncode, 75)
+        self.assertEqual(events, [])
+
+    def test_recovery_refusals(self):
+        # Neither the old option with normal output nor the old output with
+        # normal arguments is a second way into the runner.
+        for name, minutes in [("runner.log", "--recover-P77c"), ("recovery.log", "2")]:
+            with self.subTest(log=name, minutes=minutes):
+                self.log = self.run_dir / name
+                self.log.touch(mode=0o600)
+                result, events = self.play(mode="", minutes=minutes)
+                self.assertEqual(result.returncode, 2, result.stderr + result.stdout)
+                self.assertEqual(events, [])
+                self.assertFalse((self.root / ".game-run-active").exists())
+
+    def test_residual_after_remove(self):
+        # Guard the normal cleanup too: a successful exit from remove alone isn't proof.
+        self.fake("real-game-mod", 'echo "$1" >>events; touch .real-game-mod.json')
+        result, events = self.play(STOP_AT="2")
+        self.assertEqual(result.returncode, 75)
+        self.assertEqual(events, ["snapshot", "install", "remove", "restore", "check"])
+        self.assertIn("BLOCKED: incomplete guarded cleanup", result.stdout)
+        self.assertTrue((self.root / ".real-game-mod.json").is_file())
+        self.assertTrue((self.root / ".game-run-active").is_file())
 
     def test_lost_phase_aborts(self):
         for fault in ["truncate", "swap", "disconnect"]:
