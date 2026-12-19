@@ -12,11 +12,12 @@
 
 ## Active slots
 
-1. **[Deep Front restored first](docs/tests/deep-front.md#one-battlefield-per-capture-level), 18 Dec:** one [fixed map per region and depth](docs/designs/deep-front.md#production-plan), then stock seasons. Retain works and damage. Close X after [P87c/E77](docs/tests/E77.md). Cut both offset methods after [P90b](docs/tests/E80.md). [P92/E82](docs/tests/E82.md) found an unnamed destination and zero quote. [P94b/E84](docs/tests/E84.md) paid one without reversing the arrows. Cut About Face. Next: recognize paid wire on return. First test clock 19 Dec 07:00:40 UTC; [P82](docs/tests/E72.md) exercised capture at 09:55. [Earlier engine route](OWNER-DECISIONS.md#19-dec--deep-front-engine-condition) awaits Claude’s verification. Home Front waits.
+1. **[Deep Front restored first](docs/tests/deep-front.md#one-battlefield-per-capture-level), 18 Dec:** one [fixed map per region and depth](docs/designs/deep-front.md#production-plan), then stock seasons. Retain works and damage. Close X after [P87c/E77](docs/tests/E77.md). Cut both offset methods after [P90b](docs/tests/E80.md). [P92/E82](docs/tests/E82.md) found an unnamed destination and zero quote. [P94b/E84](docs/tests/E84.md) paid one without reversing the arrows. Cut About Face. **Queued next after P95, by owner request: [Probe 1 (P96/E86)](workers/P96-contract.md)**. Can `Switch_Instance` in tactical `Main()` change fields after a normal Engage and settle the same campaign battle? Try explicit remaps first, omitted remaps only if needed. Defer wire. First test clock 19 Dec 07:00:40 UTC; [P82](docs/tests/E72.md) exercised capture at 09:55. [Earlier engine route](OWNER-DECISIONS.md#19-dec--deep-front-engine-condition) requires both remap variants to fail in play. Home Front waits.
 2. **[Lessons and doctrine](PLAN.md#2-lessons-and-doctrine--field-trials).** Chosen 20:56 UTC after E83. Started 21:04:31. [P95/E85](workers/P95-contract.md): deploy a pair of regular French infantry companies, earn one point even on defeat and spend it on Infantry before the turn changes. [P85](workers/P85-contract.md) deferred; no depot retry.
 
 ## Latest results · 19 Dec UTC
 
+- 23:13 · P95 saw the correct opening reward, but time ran short before a first placement. b–e: two stalls at startup, lost focus and a menu tooltip mismatch. All five restored. f refused before staging. Nothing measured. Preserve the seal and all gates. Keep study command lines mentioning game executables away from play.
 - 21:39 · [P94–b/E84](docs/tests/E84.md): late startup focus recovery, then Basic 03 → Basic and 632→631. Placement failure record. Arrows unchanged. No infantry or Begin. Peaks 73.5/83.75°C, both restored.
 - 20:45 · [P93–b/E83](docs/tests/E83.md): Safe House objective stop, then both prices disappeared after scouting at Verdun, returned after research, second paid reveal at Châtillon. Peaks 77.75/80.125°C, restored. Started 16:44, first test 18:36.
 
@@ -126,6 +127,8 @@
 **Daily integrated build · verified-only owner checkpoint 22 Dec evening unless cancelled · no freeze or fixed final deadline.** Keep all eight and maps in scope as backlog, not simultaneous designs. A skirmish does not verify a campaign feature. Play-tests run in play-test workers via `../real-game-run` (AGENTS, owner 16 Dec). At risk: precise physical damage replay, permanent point control and the cross-battle state bridge. No full railway simulator or per-unit XP system forecast.
 
 ## Known debt
+
+- #400 medium/low: before using the C gate for an engine source, check the specific compiler/tidy diagnostics, standalone headers, plain C, letter case and vendor provenance. Keep Python checks in reserved directories and fix the outdated tidy fixture comment then. Resolve the vendor clone policy before adding a dependency. Merge master before submitting older branches: the formatter now needs `.clang-format` even though preflight doesn't name it. No engine or vendor sources yet; prioritize the owner's native Probe 1. No lint waivers.
 
 - Master review `8d86c82`, 19 Dec: no AI or retired prototype work now. Before resuming, narrow the Picket adapter to typed read-only calls and check them against the engine API. Keep offset and salvage excluded from players. New ground rules must validate site and strip data from `*Data.lua`, not embed pilot coordinates. At the next runner change remove the spent P87 time exception and align `pan-south` documentation with [worker limits](workers/README.md). Both routes are closed.
 
