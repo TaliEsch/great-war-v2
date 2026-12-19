@@ -19,7 +19,7 @@ This plan and [ARCHITECTURE.md](ARCHITECTURE.md) are the project overview for ea
 
 ### 2. Seasons and mud · waterlogged airfields
 
-Build an airfield before the rains, wait for the ground to dry, or move your aircraft base elsewhere. Make the existing rain icon matter when siting **new** Airfield I works on both sides. Leave operating fields, upgrades, stock prices and combat penalties alone. Unlike upkeep, this needs no new resource debit. The risk is that the native terrain restriction ignores changing weather. In P80 compare two otherwise eligible towns after one research unlock: is the wet site visibly blocked for rain, can you pay and build on dry ground, and does the restriction follow the weather? Require matched evidence, not just a caption. Check both sides and the native buyer before claiming parity. Stop after two packages or earlier on a decisive contradiction. Keep out of the trial.
+Build an airfield before the rains, wait for the ground to dry, or move your aircraft base elsewhere. Make the existing rain icon matter when siting **new** Airfield I works on both sides. Leave operating fields, upgrades, stock prices and combat penalties alone. Unlike upkeep, this needs no new resource debit. The risk is that the native terrain restriction ignores changing weather. In P80 compare two otherwise eligible towns after the research unlock: is the wet site visibly blocked for rain and can you pay and build on dry ground? Then check a change of weather separately. Require matched evidence, not just a caption. Check both sides and the native buyer before claiming parity. Stop after two packages or earlier on a decisive contradiction. Keep out of the trial.
 
 ### Integration check · relieve the HQ garrison
 

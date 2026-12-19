@@ -88,7 +88,7 @@ The retired [receipt experiment](docs/OBSERVER.md) only observed strategic repor
 
 ### Seasons and mud · waterlogged airfields
 
-Slot 2 design, not deployed. Build 17044257: `TGWStrategicAI.lua:656–817` renews regional weather; May uses Rainy Season. Apply the stock Rolling Hills `Limiters/BlocksStructureTypes` pattern only to Airfield I in that effect, not to aircraft, upgrades or other structures. `Strategic_Tech_Tree_Objects.xml:901–938` gates both buyers. The AI reads the native buildable list (`TGWStrategicAI.lua:1904`); that is not evidence the list filters rain. No AI, weather roll, treasury or Lua replacement. Separate the stock terrain veto from the proposed dynamic one in play.
+[Slot 2 private TEST](docs/tests/rain.md), not deployed. Build 17044257: `TGWStrategicAI.lua:656–817` renews regional weather; May uses Rainy Season. Apply the stock Rolling Hills `Limiters/BlocksStructureTypes` pattern only to Airfield I in that effect, not to aircraft, upgrades or other structures. `Strategic_Tech_Tree_Objects.xml:901–938` gates both buyers. The AI reads the native buildable list (`TGWStrategicAI.lua:1904`); that is not evidence the list filters rain. No AI, weather roll, treasury or Lua replacement. Separate the stock terrain veto from the proposed dynamic one in play.
 
 ### Supply and research
 

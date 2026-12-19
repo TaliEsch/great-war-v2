@@ -1,6 +1,6 @@
 # Waterlogged airfields · private TEST only
 
-**Decision:** Lead, inside Seasons and mud. Will the same native restriction that works on hills follow temporary rain? Compare [P80](../../workers/P80-contract.md) wet vs dry and after a weather change today, stop on a contrary purchase or after two packages. No trial inclusion.
+**Decision:** Lead, inside Seasons and mud. Will the same native restriction that works on hills follow temporary rain? Compare [P80](../../workers/P80-contract.md) wet vs dry today; check weather reversal separately, stop on a contrary purchase or after two packages. No trial inclusion.
 
 `python3 -B -m tools.finish --TEST rain` on a clean master under a heavy claim. Do not install manually. Only the five General TEST files: manager and tile, one object registration, the Rainy Season change and English table. No battle, time, tech, starting cash, campaign or commander replacement. Existing airfields and upgrades are outside the new restriction.
 
