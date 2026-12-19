@@ -221,8 +221,20 @@ for _, fault in ipairs({ 'existing', 'missing HQ', 'missing cap' }) do
 end
 exercise('open end', 0, 'No isolated Basic')
 exercise('replacement', 0, 'No match:')
-local refusals =
-    { 'joined', 'neighbour', 'link', 'wire', 'early', 'win', 'offer', 'enemy', 'damaged', 'turned', 'troops', 'unknown' }
+local refusals = {
+    'joined',
+    'neighbour',
+    'link',
+    'wire',
+    'early',
+    'win',
+    'offer',
+    'enemy',
+    'damaged',
+    'turned',
+    'troops',
+    'unknown',
+}
 for _, fault in ipairs(refusals) do
     exercise(fault, 0, 'Stayed:')
 end
