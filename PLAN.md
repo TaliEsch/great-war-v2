@@ -19,7 +19,7 @@ This plan and [ARCHITECTURE.md](ARCHITECTURE.md) are the project overview for ea
 
 **Does the captured trench return?** [P82/E72](docs/tests/E72.md) saw one German Basic by X change hands in place and found it listed for France **before** removals. Cancellation was late. [P87c/E77](docs/tests/E77.md) found a German company inside. The rule refused transfer and play ended in May. Stop this route.
 
-**[Two rows back](workers/P88-contract.md).** If you dig an isolated trench and the front shifts, can you keep the trench without redigging it? Test one part first: after a 3–3 hold, shift one paid, empty Basic two rows before the game records the field. Does the server store it at the new site only? Compare the player’s placement with the actual cache. One December battle; no capture, turn or promise of a usable return. A cache entry alone would not prove reuse. No new terrain, third Ground kit or claim that the front moved.
+**[Two rows back](docs/tests/E78.md).** On a 3–3 hold the cache kept the paid French trench where the player dug it. No expiry readback: a brief move and no move are still possible. Retire the hold. Last attempt: can the trench move on an actual sweep? Request the same two rows only after German surrender, while the result stays visible. Compare that reading with the server’s record before removals. No return, reuse, third Ground package or new terrain.
 
 ### 2. Rail logistics · Reserve Trains
 
