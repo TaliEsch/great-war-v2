@@ -1,0 +1,14 @@
+# P86–e · 900 Gold bought no second move in May · 19 Dec 2026 UTC
+- Isolated offline 17044257, [reserve](../docs/tests/reserve.md) `36a3cb12c0ce` (`60f0f6fbf575…`, 8/8). New Allied 1916 Soldier. C = `LogFile_0`, I = `InstanceLog_16000`.
+- P86 `start-01…07`: activated once, restarted, General V2_TEST reserve alone Loaded; b–e already alone Loaded (`auto-manager-end`), no restart. No notice observed.
+- P86 `control-06/07`: Nogent offscreen; one Meaux right-click 12:25:12, C18673 path but arrival unclear. `phase:133` STOP 12:25:28, `runner:838–842,903–913` acknowledged, status 75. No retry.
+- P86b `pan-01…05`, `control-01`: four taps left Nogent partly covered. P86c `pan-10`, `control-02/03`: towns clear, unmatched highlights; C16318–19 still Sézanne on Montmirail hover. Neither ordered.
+- P86d `control-02…09` I127913–20: free move settled. `tech-02/03` required Volunteers, not the authorized name Recruitment Drive. Left without research or payment.
+- P86e `auto-campaign-5/end`, `setup-01…03`, `auto-briefing-end`: Continue +63s, May 6000/2000/2 RP. `pan-09`, `map-01…05`: two French corps at Châtillon-sur-Marne, three empty destinations.
+- `control-01…09` C15971/16693 both direct routes; I131741–47 14:01:09 one free arrival. Montmirail 180 COOLDOWN, Châtillon 180 ready, no charge.
+- `tech-02…09` Volunteers then Reserve Trains I, 2→1→0 RP, II locked. I132349–53/132481: British spawn in 58, French in 1; arrivals not seen. `check-01…04` four towns unchanged.
+- `tech-02/07` promised one extra move this turn if bought before moving. `check-05` Care Package I quoted 900 at Châtillon but described fatigue relief only.
+- `Input_Log_0:287–292`, C19680 → I132677 one purchase 14:07:48.468. `paid-01/02` immediate 6000 Gold, settled 5100; Supply 2000, RP 0.
+- `paid-03…09` one corps to Sézanne, C19996/20819/20828–29, I132863–69 14:09:07 settled, Châtillon empty. `paid-10/11` padlocked French Infantry Corps 180 COOLDOWN. No second order.
+- `paid-12…14` Nogent-sur-Seine empty, Montmirail still on cooldown. Both XMLs in both `Mod_Log` :20–21; I129167 stock strategic. Check why the advertised move was unavailable.
+- b–e `exit-01…05` normal no-save exits. All drained, TEST removed, restoration confirmed, exact 66/66 each; 36/32/40/49/73 frame pairs. P86e `runner:1196,1255–66` exit 14:12:46, peak 78.125°C. Per-run diagnostics in `state.txt`.
