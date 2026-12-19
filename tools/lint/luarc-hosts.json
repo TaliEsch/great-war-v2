@@ -87,6 +87,13 @@
         "Phase01_ObjectiveObjects": "{Bonus_01: {Obj: string}}",
         "Misc": "{ListBoxText_Set_Text: fun(group: string, row: string, text: string, translate: boolean)}"
     },
+    "switch": {
+        "Get_Is_Campaign": "fun(): boolean",
+        "Get_Instance_Name": "fun(): string",
+        "PGServer": "{Get_Current_Defender_Strategic_Region: (fun(): integer), Console_Log: (fun(message: string)), Switch_Instance: fun(name: 'FAR_20X25_MAP_02_000_ALLIED_1918', from1: 'Faction1', to1: 'Faction1', from2: 'Faction2', to2: 'Faction2'): boolean}",
+        "Phase01_ObjectiveObjects": "{Bonus_02: {Obj: string}}",
+        "Misc": "{ListBoxText_Set_Text: fun(group: string, row: string, text: string, translate: boolean)}"
+    },
     "offset": {
         "MapData": "{Override_Victory?: boolean, Override_Victory_Value?: integer}",
         "PGServer": "{Set_Object_Y: fun(ref: userdata, y: number), Console_Log: fun(message: string)}",

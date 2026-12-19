@@ -1103,6 +1103,33 @@ class FinishTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 package.finish_files("HEAD", winner="offer", scale=bad)
 
+    def test_redirect_only_on_1916_after_native_engage(self):
+        files = package.switch_files("HEAD")
+        folder = package.LUA + "MapScripts/"
+        self.assertEqual(
+            set(files),
+            {
+                META,
+                package.ART,
+                package.CONFIG,
+                package.FRONT_LEAVES,
+                *(folder + "V2_" + part + ".lua" for part in ("Front", "FrontA", "FrontB", "TESTState", "TESTSwitch")),
+            },
+        )
+        expected = (
+            "<ModConfigs><ModConfig><AdditionalInstancesXMLFiles><Entry>V2_FrontLeaves.xml</Entry>"
+            "</AdditionalInstancesXMLFiles></ModConfig></ModConfigs>"
+        )
+        self.assertEqual(ET.canonicalize(files[package.CONFIG], strip_text=True), expected)
+        self.assertEqual(files[package.FRONT_LEAVES], Path("mod", package.FRONT_LEAVES).read_bytes())
+        for side in "AB":
+            entry = folder + f"V2_Front{side}.lua"
+            body = Path("mod", entry).read_bytes() + b"\nrequire('MapScripts.V2_TESTState')\n"
+            self.assertEqual(files[entry], body + (b"require('MapScripts.V2_TESTSwitch')\n" if side == "A" else b""))
+        self.assertEqual(ET.fromstring(files[META]).findtext("ModInfo/Name"), "V2_TEST switch")
+        with self.assertRaisesRegex(ValueError, "TEST content"):
+            package.player_only({"hidden.lua": b"return PGServer.Switch_Instance"})
+
     def test_salvage_only_in_private_leaf(self):
         offer = package.finish_files("HEAD", winner="offer", scale=11)
         files = package.salvage_files("HEAD")

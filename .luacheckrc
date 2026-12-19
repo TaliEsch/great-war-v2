@@ -164,6 +164,13 @@ files['tools/lua/V2_TESTBounds.lua'] = {
     read_globals = {PGGame = {fields = {'Get_Map_Playable_Boundary_Coordinates'}}}
 }
 
+files['tools/lua/V2_TESTSwitch.lua'] = {
+    globals = {'Main', 'SetObjectiveText'},
+    read_globals = {'Get_Is_Campaign', 'Get_Instance_Name', PG = {fields = {'IsLoad'}},
+        PGServer = {fields = {'Switch_Instance', 'Get_Current_Defender_Strategic_Region', 'Console_Log'}},
+        Phase01_ObjectiveObjects = {fields = {Bonus_02 = objective}},
+        Misc = {fields = {'ListBoxText_Set_Text'}}}
+}
 files['tools/lua/V2_TESTSalvage.lua'] = {
     globals = {'MainObjectiveTimerComplete'},
     read_globals = {'require', MapData = {fields = {'Override_Victory', 'Override_Victory_Value'}},
@@ -233,7 +240,7 @@ for _, path in ipairs({
     'maps/historical/bellicourt/test_probe', 'maps/historical/bellicourt_start/delivery', 'maps/historical/bellicourt_start/fixture', 'lint/selene-std',
     'lua/crises', 'lua/field_refs', 'lua/finish', 'lua/fort', 'lua/front', 'lua/front_memory', 'lua/ground',
     'lua/handover', 'lua/harness', 'lua/layouts', 'lua/lobby', 'lua/offset', 'lua/orders', 'lua/preparation', 'lua/salvage', 'lua/starts', 'lua/test_state',
-    'lua/block', 'lua/bounds', 'lua/survey', 'lua/test_entry', 'lua/test_route', 'lua/test_wallet', 'lua/work'
+    'lua/block', 'lua/bounds', 'lua/survey', 'lua/test_switch', 'lua/test_entry', 'lua/test_route', 'lua/test_wallet', 'lua/work'
 }) do
     files['tools/' .. path .. '.lua'] = {std = 'lua51'}
 end

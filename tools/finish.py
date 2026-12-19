@@ -28,6 +28,7 @@ def build(*, winner, scale):
         rev = pkg.revision(pkg.LAYERS_GUIDE)
         return pkg.layers_archive(rev, Path(tempfile.mkdtemp(prefix="TEST-", dir=pkg.WORK)))
     readers = {
+        "switch": (pkg.SWITCH_GUIDE, pkg.switch_archive, "test_switch"),
         "offset": (pkg.OFFSET_GUIDE, pkg.offset_archive, "offset"),
         "sweep": (pkg.OFFSET_GUIDE, pkg.sweep_archive, "offset"),
         "salvage": (pkg.SALVAGE_GUIDE, pkg.salvage_archive, "salvage"),
@@ -51,7 +52,7 @@ def build(*, winner, scale):
         return pkg.ground_archive(rev, Path(tempfile.mkdtemp(prefix="TEST-", dir=pkg.WORK)), lua, dig=winner == "dig")
     rev = pkg.revision(reader[0] if reader else pkg.TEST_GUIDE)
     src = pkg.WORK / "game/ModTools/src"
-    if not reader or winner in {"salvage", "offset", "sweep"}:
+    if not reader or winner in {"salvage", "offset", "sweep", "switch"}:
         pkg.front_stock(src)
 
     def validate(root):
@@ -93,6 +94,7 @@ if __name__ == "__main__":
             "salvage",
             "offset",
             "sweep",
+            "switch",
             "wallet",
             "ground",
             "dig",
