@@ -40,7 +40,9 @@
 
 ## 19 Dec · Deep Front engine condition
 
-**Owner via Claude, 18:45 UTC.** Tonight’s Gemini study looks for untried ways to select a battlefield by depth. **Only if Claude verifies that the study concludes depth selection needs engine work**, the lead may build the **full Deep Front feature** with a DLL module now, without waiting for project end. This supersedes the narrower timing and scope below if the condition is met. Until then continue native work. Neither a study alone nor the existing date and fixed-map failures trigger early permission. Everything else remains Lua/XML.
+**Owner via Claude, 18:45 UTC.** Tonight’s Gemini study looks for untried ways to select a battlefield by depth. **Only if Claude verifies that the study concludes depth selection needs engine work**, the lead may build the **full Deep Front feature** with a DLL module now, without waiting for project end. This supersedes the narrower timing and scope below if the condition is met. Until then continue native work. Neither a study alone nor the existing date and fixed-map failures trigger early permission. Everything else remains Lua/XML unless separately directed below.
+
+**Owner via Claude, ~19:00 UTC.** Every feature we cut now gets a Gemini study. Native routes always come first. Claude will send any useful native route as a note. Only if Claude verifies a study showing engine work is the **only** way may Claude direct the lead to build that feature as a small module in **one shared guarded DLL host**. A cut, a study or even verification alone is not that direction for other features. Deep Front stays first.
 
 All [conditional engine fallback guards](ARCHITECTURE.md#conditional-engine-fallback) still apply. No manual installation or profile access, publishing, multiplayer or permission for an AI DLL.
 
