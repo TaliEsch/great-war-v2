@@ -1,4 +1,4 @@
-# Lead handoff · 19 Dec 2026 · evening checkpoints
+# Lead handoff · 19 Dec 2026 · late checkpoints
 
 ## Current state
 - Start at [active rules](OWNER-DECISIONS.md#active-rules), [SANITY](docs/SANITY.md), [ledger and clocks](PROGRESS.md), [next actions](PLAN.md) and [architecture](ARCHITECTURE.md). Read `../RUNNER-SAFETY.md` before runner work. A handoff is **not** clearance to launch.
@@ -23,10 +23,10 @@
 1. Consult current P/E briefs and the ledger, not archived launch instructions. New agreements, named blobs, exact seal, independent fresh synthetic text/PNG viewers, guard clearance and explicit release **every time**, including a recovery. No hot retries.
 2. Check pause 0, RESUMED, 17044257, locks, guards and scheduler. P alone uses one foreground guarded heavy claim. No other jobs, PRs, dispatch or long waits during play. No changes to Steam or the owner's profiles or saves.
 3. Verify shutdown, removal, restoration and manifest before explicit evaluator access to named originals and report tip. Only E grades. Inspect diffs, check both trees and full duplicate reports, exact-tip gate, squash sequentially and retire via `~/setup/twwf-remove-worker.sh ID`.
-4. Next: [Field Trials](workers/P95-contract.md). One December 1914 campaign, two regular French companies in HQ. Cease Fire, not Surrender. Check 3→4→3 RP with a real Infantry purchase before End Turn. P71b `dec08` shows the old bulletin and counter. P93b `live36–41` shows the research interface, including the pre-Apply debit. No copying coordinates. Two active mechanics, no extra weather run while full. Keep both overviews and ledger current. New daily integrated archive from clean master each day; tag and launch under contract.
+4. [Probe 1](workers/P96-contract.md), owner priority. Normal Engage at Verdun in May; ask to switch to 1918 from tactical Main. Record an actual attempt on A or prove B has both armies, the fee, real deployment and Cease Fire return. If explicit fails, test omitted remaps before deciding. Missing evidence is not failure. No guard changes, DLL or wire yet. Keep both overviews and ledger current. New integrated archive from clean master each day; tag and launch under contract.
 
 ## Operational pins
-- **Field Trials, P95:** `33b50f265826`, `work/TEST-3mmh2i0e/V2-TEST-trials-33b50f265826.zip`, SHA-256 `f875d5950a459ea3bffbbd0d9b5babaa9c88a89f55f15f32b1d268a5a828331b`. Supersedes P94.
+- **Last seal, Field Trials P95:** `33b50f265826`, `work/TEST-3mmh2i0e/V2-TEST-trials-33b50f265826.zip`, SHA-256 `f875d5950a459ea3bffbbd0d9b5babaa9c88a89f55f15f32b1d268a5a828331b`. Supersedes P94.
 - **Paid Turn, P94 (spent):** `743c1638ee7a`, `work/TEST-bhc804du/V2-TEST-turn-743c1638ee7a.zip`, SHA-256 `e9149cdcb20f26b61fb0d39c04ccf920354d7bcc25d6959e122827246edb0b71`. Supersedes P93.
 - **Second Section, P93 (spent):** `8d86c828e055`, `work/TEST-e6umt8oj/V2-TEST-intel-8d86c828e055.zip`, SHA-256 `2277cb535ec18e2723b6a6f00f567f3c983cd2d1ba88e10af6ea28fd3cef9abc`. Supersedes P92. Verify the live guard before any run.
 - **Parked HQ shadow, not pinned** (rollback `../.trial-pin.1g86Xp8o`): `7a5117da591f`, `work/TEST-y_9iqa59/V2-TEST-approach-7a5117da591f.zip`, SHA-256 `c043fccf3efc1eae7e27f4b6a3188a4ba6ba3c7f1d8d022bd49636a1e5801053`. 39 hashes, tactical entry with diversion disabled, 22 inert stage files. No campaign or map edits.
