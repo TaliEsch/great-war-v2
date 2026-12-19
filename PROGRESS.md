@@ -4,7 +4,7 @@
 
 **Verified milestones (separate, no growth credit):** [E10](docs/tests/E10.md) ×40 A→B with [E11](docs/tests/E11.md) ×11 A→A matched control; [E17](docs/tests/E17.md) German surrender → attacking Great Victory → Thionville 4→3; [E24](docs/tests/E24.md) loaded VALE bounds and saw two German companies in the May Advanced trench (narrow scan only); [E23](docs/tests/E23.md) Four Layers loaded and one company moved (no per-file effect inferred); [E25](docs/tests/E25.md) a paid trench returned empty on VALE after a hold and accepted a fresh garrison; [E27](docs/tests/E27.md) matched June after a push to the hold, ruling out this selector; [E40](docs/tests/E40.md) and [E41](docs/tests/E41.md) accepted the HQ handover; [E46](docs/tests/E46.md) also accepted expiry timing, not the full run. [E57](docs/tests/E57.md) verified one infantry crossing on Slice 2, not the whole launch.
 
-**[Growth met](docs/tests/E74.md)** · German airfield siting, 19 Dec. [Owner priorities](OWNER-DECISIONS.md#19-dec--campaign-first). Growth target **[P93](workers/P93-contract.md), 19 Dec**: is a second report worth one research point? Require a working limit and a paid reveal, not just new text. Better AI moves to the end, not cut or promoted. The pending AI timestamp above remains the original ledger entry, not a dispatch. No reset.
+**[Growth met](docs/tests/E83.md)** · Allied scouting choice. Next: **[Field Trials](PLAN.md#2-lessons-and-doctrine--field-trials), P95, 20 Dec**. Require an earned point and a real research choice after fighting. [Better AI parked](OWNER-DECISIONS.md#19-dec--campaign-first); its clock remains historical, not a dispatch.
 
 - [E10](docs/tests/E10.md): selected B after **losing**; a global test multiplier isn't movement earned in battle.
 - [E11](docs/tests/E11.md): held A after the matched loss; the control isolates selection, not possession or persistence.
@@ -13,9 +13,11 @@
 ## Active slots
 
 1. **[Deep Front restored first](docs/tests/deep-front.md#one-battlefield-per-capture-level), 18 Dec:** one [fixed map per region and depth](docs/designs/deep-front.md#production-plan), then stock seasons. Retain works and damage. Close X after [P87c/E77](docs/tests/E77.md). Cut both offset methods after [P90b](docs/tests/E80.md). [P92/E82](docs/tests/E82.md) found an unnamed destination and zero quote. [P94/E84](workers/P94-contract.md) tests a one-Supply price difference. Last kit. First test clock 19 Dec 07:00:40 UTC; [P82](docs/tests/E72.md) exercised capture at 09:55. [Earlier engine route](OWNER-DECISIONS.md#19-dec--deep-front-engine-condition) awaits Claude’s verification. Home Front waits.
-2. **[Offensive preparation](PLAN.md#2-offensive-preparation--one-intelligence-section).** [One Intelligence Section](docs/tests/intel.md) chosen 16:44 UTC. [P91](workers/P91-contract.md) tested at 18:36:51. [P93/E83](workers/P93-contract.md) tests Second Section. Can spending a research point restore both options and buy a second attempt this turn? Last kit. [P85](workers/P85-contract.md) deferred; no depot retry.
+2. **[Lessons and doctrine](PLAN.md#2-lessons-and-doctrine--field-trials).** Chosen 20:56 UTC after E83. Try a one-point research award for deploying a pair of regular infantry companies even in a loss. Test the link to actual settlement first. [P85](workers/P85-contract.md) deferred; no depot retry.
 
 ## Latest results · 19 Dec UTC
+
+- 20:45 · [P93–b/E83](docs/tests/E83.md): Safe House objective stop, then both prices disappeared after scouting at Verdun, returned after research, second paid reveal at Châtillon. Peaks 77.75/80.125°C, restored. Started 16:44, first test 18:36.
 
 - 19:36 · [P92/E82](docs/tests/E82.md): upgrade button twice quoted zero, no destination. Left both trenches alone. No placement or price evidence from an actual order. Peak 81.375°C, restored.
 - 18:43 · [P91/E81](docs/tests/E81.md): Verdun paid 300 despite a 450 tooltip. Thionville revealed six infantry corps. Both Châtillon prices vanished, no reason or maximum shown, limit unverified. Peak 79.25°C, restored.
@@ -103,14 +105,14 @@
 | Deep Front: sliding battlefield, trenches and ground | MUST | VALE returned after a hold. Separate [Bezonvaux](docs/tests/route.md) skirmish played. No shifted return | No | No |
 | Campaign battle variety: raids, holds, breakthroughs, sieges | MUST | [Offline hold](docs/tests/orders.md) on master; [Stage 8: parked](docs/egm/goldfish/orders/draft8_zoom_out.report.md); [HQ relief](docs/RELIEF.md) | **Yes**, [one optional opening objective](docs/tests/E47.md), not the system | 0.13 |
 | Home-front choices and delayed consequences | MUST | Partial: [1916 ballot → relief](docs/designs/crises.md), offline rule only; no delivery | No | No |
-| Multi-turn offensive preparation | MUST | Partial: [scouting](docs/tests/intel.md) in TEST; [commitment](docs/designs/preparation.md) offline; depot methods cut | No | No |
+| Multi-turn offensive preparation | MUST | Partial: [scouting](docs/tests/intel.md) in TEST; [commitment](docs/designs/preparation.md) offline; depot methods cut | **Yes**, [one Allied scouting choice](docs/tests/E83.md) | No |
 | Seasons and mud | SHOULD | [Rain blocks starting Airfield I](docs/tests/rain.md) | **Yes**, [Mazerny vs Fumay](docs/tests/E74.md), German siting only | No |
 | [Better AI and fair difficulty](docs/research/ai-opponent.md) | Parked until last | [Forward block](ARCHITECTURE.md#forward-block) offline, passive kit tested | No | No |
 | Rail logistics | SHOULD | Paid at departure, no extra move | No | No |
 | Supply order size | Logistics pilot | [1,000 Gold per order](docs/designs/preparation.md#supply-orders--08-pilot), not rail or a delivery delay | **Yes**, [P5 F04b–F07b](docs/tests/preparation.md#p5--one-order-settled), [E1 audit](docs/tests/E1.md): −1,000 Gold, +400 Supply, (5) → (4) | No, 0.8 only |
 | [Research labs and unlock economy](docs/designs/research.md) | XML-only labs and unlock payment cut | No implementation | No | No |
 | Frontline upkeep | [Cut: quote and settlement missing](docs/designs/upkeep.md); see [shared economy](docs/designs/campaign-v2.md#one-campaign-economy) | No | No | No |
-| Lessons and doctrine | COULD | No | No | No |
+| Lessons and doctrine | COULD | Field Trials selected | No | No |
 | Belleau Waist | First play check | Skirmish; paint only, no forest effects | **Yes**, setup, movement and AI capture [A02–17](docs/tests/day2-results.md); [Central deployment and movement](docs/tests/E31.md) on Day 4 | 0.13 |
 | Bellicourt | Second play check | Ordinary skirmish; M7 untested | **Yes**, [C05c–C10](docs/tests/day2-results.md#p1--1024-utc--field-pass-y-interrupted) movement and AI capture; [Central deployment and movement](docs/tests/E30.md) on Day 4. Y transit unknown | 0.13 |
 | Bourlon | Third play check | Partial: sparse editor field, no working woods | No | No |

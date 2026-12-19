@@ -7,7 +7,7 @@
 1. [Player code](#player-runtime-moddataluaversionscurrentlua) lives under `mod/Data`; one Lua Core per VM. No shared tactical/strategic memory.
 2. MapScripts adapt engine events. Core routes plain facts to rules; adapters own handles and confirm effects.
 3. [Deep Front](#deep-front) needs native progress, a map per level and durable works. No working slide. [Early DLL condition](#conditional-engine-fallback) pending.
-4. [Scouting](#offensive-preparation--one-intelligence-section) targets a native order limit. [Reserve Trains](#rail-logistics--reserve-trains) retired.
+4. [Field Trials](#field-trials) targets a native settlement reward. [Scouting](#offensive-preparation--one-intelligence-section) verified one choice. Reserve Trains retired.
 5. [AI](#better-ai-and-fair-difficulty) is parked. Tactical file opens do not establish a strategic hook.
 6. [Tools](#developer-tools-by-subject) are grouped by subject. Maps are recipes and data, not new field Python.
 7. [Packaging](#build-and-play-boundary) separates daily/player and TEST. Keep the exact verified [trial](docs/TRIAL.md) archive.
@@ -105,9 +105,13 @@ In [paired play](workers/P50-contract.md) both approaches have guards to limit e
 
 The retired [receipt experiment](docs/OBSERVER.md) only observed strategic reports. Its missing popup establishes neither support nor failure for this selector. Do not import it into the probe.
 
+### Field Trials
+
+[Plan](PLAN.md#2-lessons-and-doctrine--field-trials). Compare the post-battle `MBL_Log_16000` count for regular French infantry (P69:65, P71b:61) to a native construction objective. Count the player’s side, not total scenery or captures. Try the existing opening secondary mission, one `TechPoints` reward on settlement and an actual technology purchase. Do not hook AI, maintain a second balance or infer experience from time, a victory or the briefing alone. No parity, recurrence or unit history claim.
+
 ### Offensive preparation · One Intelligence Section
 
-`tools.finish --TEST intel` uses the [campaign overlay](docs/tests/intel.md) shared with rain and reserve. Only [V2_Intel.xml](mod/Data/XML/V2_Intel.xml) and its five text keys change gameplay or labels. Check that both stock seats start unlimited and neither one-point unlock has a competing setter. Set `MaxStartNewEspionageMissionsPerTurn` to one on the existing Intelligence Warfare I unlock, not on individual regions. Regional Espionage I, now Second Section, sets it to two without replacing the Safe House unlock. The Army Intel description quotes the observed 300 Gold. Keep all existing unlocks, mission effects, chances, costs, calendars and buyers. Before that research, a different town or category should not grant another mission. [P91](docs/tests/E81.md) reported one start in the client and no more prices at the other front, but not why. [P93](workers/P93-contract.md) researches a second slot after the report without building the Safe House. Compare offers, orders and debits with starts this round, not concurrent reports. No commander change, mission scripting or activation of the offline Supply reservation.
+`tools.finish --TEST intel` uses the [campaign overlay](docs/tests/intel.md) shared with rain and reserve. Only [V2_Intel.xml](mod/Data/XML/V2_Intel.xml) and its five text keys change gameplay or labels. Check that both stock seats start unlimited and neither one-point unlock has a competing setter. Set `MaxStartNewEspionageMissionsPerTurn` to one on the existing Intelligence Warfare I unlock, not on individual regions. Regional Espionage I, now Second Section, sets it to two without replacing the Safe House unlock. The Army Intel description quotes the observed 300 Gold. Keep all existing unlocks, mission effects, chances, costs, calendars and buyers. Before that research, a different town or category should not grant another mission. [P91](docs/tests/E81.md) reported one start in the client and no more prices at the other front, but not why. [P93b](docs/tests/E83.md) recorded two starts on round 18 around research on the client, and two server charges at different towns. The new name masks the Agent Housing objective’s research target. Keep this in TEST. No commander change, mission scripting or activation of the offline Supply reservation.
 
 ### Seasons and mud · waterlogged airfields
 
