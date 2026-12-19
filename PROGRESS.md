@@ -17,6 +17,7 @@
 
 ## Latest results · 19 Dec UTC
 
+- 23:51 · P95g cleared the tooltip, then lost focus after manager. STOP, 77.375°C, restored. h refused before staging like f. Pin intact afterwards but no cause recorded. Separate admission errors. Keep the same archive.
 - 23:31 · Sealed [Probe 1, explicit](workers/P96-contract.md) at `06edf57`. Private replay and all eleven hashes checked. No play yet. Claude withdrew the earlier hook atlas. [Use the correction](ARCHITECTURE.md#conditional-engine-fallback) only if the engine gate opens.
 - 23:13 · P95 saw the correct opening reward, but time ran short before a first placement. b–e: two stalls at startup, lost focus and a menu tooltip mismatch. All five restored. f refused before staging. Nothing measured. Preserve the seal and all gates. Keep study command lines mentioning game executables away from play.
 - 21:39 · [P94–b/E84](docs/tests/E84.md): late startup focus recovery, then Basic 03 → Basic and 632→631. Placement failure record. Arrows unchanged. No infantry or Begin. Peaks 73.5/83.75°C, both restored.

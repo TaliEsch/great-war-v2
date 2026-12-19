@@ -37,13 +37,25 @@ read -r expected < "$D/.game-zip-sha256"
 [[ $expected =~ ^[0-9a-f]{64}$ ]] || exit 3
 client='[C]lient(Launcher)?G64\.exe|[I]nstanceServerG64\.exe'
 session='[r]eaper SteamLaunch AppId=2109370([^0-9]|$)'
+matching_pids() { pgrep -u "$UID" -f "$1"; }
 active() {
     local rc=0
-    pgrep -u "$UID" -f "$1" >/dev/null || rc=$?
+    matching_pids "$1" >/dev/null || rc=$?
     if ((rc>1)); then echo 'process status unavailable' >&2; return 2; fi
     return "$rc"
 }
-absent() { local rc=0; active "$client|$session" || rc=$?; (( rc == 1 )); }
+absent() {
+    # The process can vanish before postflight. Record numeric IDs only, never arguments.
+    local matches rc=0
+    matches=$(matching_pids "$client|$session") || rc=$?
+    if (( rc == 1 )) && [[ -z $matches ]]; then return 0; fi
+    if (( rc == 0 )) && [[ $matches =~ ^[0-9]+($'\n'[0-9]+)*$ ]]; then
+        echo "REFUSED: process match ${matches//$'\n'/ }"
+    else
+        echo 'REFUSED: process status unavailable'
+    fi
+    return 1
+}
 # One monotonic hot interval across both admissions, restarts and exit observation.
 watch=clear; peak=0; cloud=()
 safe() {
@@ -92,7 +104,10 @@ check_operator() {
 }
 admit() {
     check_operator
-    [[ $(sha256sum -- "$zip") == "$expected  $zip" ]] && absent && safe || { echo 'REFUSED: game, pin or readiness'; exit 3; }
+    local digest
+    digest=$(sha256sum -- "$zip") && [[ $digest == "$expected  $zip" ]] || { echo 'REFUSED: archive pin'; exit 3; }
+    absent || exit 3
+    safe || { echo 'REFUSED: readiness'; exit 3; }
 }
 # A stale journal is not permission to restore a live profile or overwrite a snapshot.
 flag=$D/.game-run-active
