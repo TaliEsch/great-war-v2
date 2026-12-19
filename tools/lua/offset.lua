@@ -39,6 +39,10 @@ decisions()
 -- sample the real visual tracker just before it would paint the final tick.
 local function stock_clock()
     local env = sandbox()
+    env.Get_Instance_Name = function()
+        return 'FAR_MAP_I_NORMAL_SIDE_A'
+    end
+    env.Get_Object_By_Name = function() end
     load(source .. 'lua/MapScripts/FAR_20x22_MAP_03.lua', env)
     local function noop() end
     local function yes()
