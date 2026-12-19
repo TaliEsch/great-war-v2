@@ -1,0 +1,11 @@
+# P94 · Paid Turn stopped during restart · 19 Dec 2026 UTC
+- [Agreement](P94-contract.md) with E84, both markers and lead release. One isolated offline 30 min claim, 17044257, turn `743c1638ee7a` SHA `e9149cdcb20f…` 7/7. `ClientLauncher_0:19/22/50–51` both pairs 822194.
+- `runner:18–19` first client 21:12:48 focus yes. Front check, `start-01` requested +155 s, settled menu. No notice seen or answered; earlier unknown.
+- Checked manager once. `auto-manager-end` General V2_TEST turn PAID TURN **Not Loaded**: “TEST ONLY. Basic trench, arrows up: try Upgrade: 1 to point them down.” Not a battlefield quote.
+- `start-02–03` only turn activated, pending restart; chose Yes once. `phase:19–21` activation wall times inverted by 470 ms; monotonic 369940.29→369940.60. Last input restart 21:16:20.
+- `runner:214–228` client 2 21:16:22 focus yes → no 21:16:31 → yes 21:16:33. Two seconds away but +11 from start, outside the ten-second startup window. Stopped before any second view or input.
+- `phase:36` STOP 21:16:47 (mtime); `runner:242–246` operator STOP, shutdown status 75, client exited 21:16:49. Guard closure, not normal Quit. No retry.
+- `Mod_Log_Client0:7–20`, `Mod_Log_0:7–24` turn enabled, V2_Turn.xml found on both, client registered two texts. No Loaded manager check after restart. No campaign, control, quote, order, charge, facing or garrison observation.
+- `InstanceServerErrorLog_Client0:884–887` APFINFO twice each 21:12:50/21:16:24. `InstanceServerLog_Client0:154788–856/155403–471` 30 archive misses each. No current strategic or tactical instance or Lua error seen.
+- `LogFile_0` restart only: 31 archive misses, APFINFO twice 21:16:29 (669/673), eight cursor texture misses (3759–74), lobby failure (7406). First client overwritten; second display unknown.
+- `runner:307–317` drain confirmed, peak 73.5°C, removed, restored with settings retained, snapshot through 21:17:54, 66/66 hashes and exact file set, five frame pairs. Hold for E84 and lead.
