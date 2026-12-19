@@ -974,10 +974,12 @@ class FinishTest(unittest.TestCase):
         self.assertEqual(set(hold), set(sweep))
         self.assertEqual({key for key in hold if hold[key] != sweep[key]}, {META, package.ART, entry})
         self.assertEqual(ET.fromstring(sweep[META]).findtext("ModInfo/Name"), "V2_TEST sweep")
-        self.assertTrue(sweep[entry].endswith(
-            b"require('MapScripts.V2_TESTFinish')('sweep',11,require('MapScripts.V2_TESTOffset')("
-            b"require('MapScripts.V2_TESTWork'),require('MapScripts.V2_TESTOffer')))\n"
-        ))
+        self.assertTrue(
+            sweep[entry].endswith(
+                b"require('MapScripts.V2_TESTFinish')('sweep',11,require('MapScripts.V2_TESTOffset')("
+                b"require('MapScripts.V2_TESTWork'),require('MapScripts.V2_TESTOffer')))\n"
+            )
+        )
 
     def test_wallet_isolated_from_campaign(self):
         stem, *pin = package.KITS["belleau"]

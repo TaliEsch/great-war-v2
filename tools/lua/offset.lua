@@ -2,7 +2,9 @@
 local fixture, confirm, support = dofile('tools/lua/harness.lua')
 local dir, source = arg[1], arg[2]
 local sweep = dir == 'sweep' or arg[3] == 'sweep'
-if dir == 'sweep' then dir = nil end
+if dir == 'sweep' then
+    dir = nil
+end
 local load, sandbox, restricted, host, field = fixture(source)
 local function decisions()
     local root = dir or 'mod/Data/luaversions/current/lua/'
@@ -27,10 +29,13 @@ local function decisions()
         y = -8380,
         angle = 90,
     }
-    local push = setmetatable({kind = 'offset_sweep', accepted = true, home = 6, away = 0}, {__index = hold})
+    local push = setmetatable(
+        { kind = 'offset_sweep', accepted = true, home = 6, away = 0 },
+        { __index = hold }
+    )
     confirm(rule.step({}, push, cfg).delta == -1600)
-    for key, value in pairs({kind='offset_hold', home=5, away=1, accepted=false, isolated=false}) do
-        local bad = setmetatable({ [key] = value }, {__index = push})
+    for key, value in pairs({ kind = 'offset_hold', home = 5, away = 1, accepted = false, isolated = false }) do
+        local bad = setmetatable({ [key] = value }, { __index = push })
         confirm(rule.step({}, bad, cfg).delta == 0)
     end
     local moved = rule.step({}, hold, cfg)
@@ -118,7 +123,11 @@ local function install(phase, expiry)
         end
         local wrap = env.require('MapScripts.V2_TESTOffset')
         local offer = sweep and env.require('MapScripts.V2_TESTOffer') or nil
-        env.require('MapScripts.V2_TESTFinish')(sweep and 'sweep' or 'offset', 11, wrap(env.require('MapScripts.V2_TESTWork'), offer))
+        env.require('MapScripts.V2_TESTFinish')(
+            sweep and 'sweep' or 'offset',
+            11,
+            wrap(env.require('MapScripts.V2_TESTWork'), offer)
+        )
         env.PG = host.PG
     end
     return env, function() end
@@ -249,7 +258,9 @@ end
 -- points separately, never infer either from a requested offer.
 local function order(env, objective, fault)
     local trigger, calls
-    env.Create_Timer = function() return 'once' end
+    env.Create_Timer = function()
+        return 'once'
+    end
     env.Start_Timer = function(id, repeating, seconds, callback)
         if id == 'once' and repeating == false and seconds == 10 and not trigger then
             trigger = callback
@@ -261,7 +272,9 @@ local function order(env, objective, fault)
     end
     if not dir then
         env.AIEventTest = function(data)
-            env.Misc.StartTacticalStrategicGameEvent('HARDCHOICE_AI_' .. data.event .. '_AS_' .. data.faction .. '_00')
+            env.Misc.StartTacticalStrategicGameEvent(
+                'HARDCHOICE_AI_' .. data.event .. '_AS_' .. data.faction .. '_00'
+            )
         end
     end
     return function()
@@ -276,7 +289,9 @@ local function order(env, objective, fault)
             trigger()
             confirm(calls == 'HARDCHOICE_AI_SURRENDER_AS_GERMANS_00', calls)
         end
-        if fault == 'hold' then confirm(trigger ~= nil) end
+        if fault == 'hold' then
+            confirm(trigger ~= nil)
+        end
         local map = env.MapData
         map.Override_Victory_Value = fault == 'early' and 3 or 7
         if fault ~= 'offer' then
