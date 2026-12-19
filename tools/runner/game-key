@@ -13,7 +13,7 @@ KEYS = {
     "space": ("57:1", "57:0"),
     "assign-one": ("29:1", "2:1", "2:0", "29:0"),
     "select-one": ("2:1", "2:0"),
-    # P86b: one brief Down arrow. Keep the release in the same guarded request.
+    # Allow several frames for scrolling instead of a 12 ms tap. Send release in the same request.
     "pan-south": ("-d", "160", "108:1", "108:0"),
 }
 
