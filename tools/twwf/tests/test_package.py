@@ -577,6 +577,49 @@ class FinishTest(unittest.TestCase):
             self.assertEqual((group.tag, link.text), ("AdditionalGameObjectXMLFiles", Path(key).name))
             return files
 
+    def test_field_trials(self):
+        files = self.campaign_rule("trials")
+        allied, central = ET.fromstring(files["Data/XML/V2_Trials.xml"])
+        _, title, french, german, fr_goal, de_goal, complete, lost = rows(files)
+        self.assertEqual(title[3], "Field Trials")
+        for event, suffix, unit, brief, goal, winner in (
+            (allied, "F1_200", "French", french, fr_goal, 1),
+            (central, "F2_201", "German", german, de_goal, 2),
+        ):
+            self.assertEqual(event.attrib, {"Name": "EVENT_OBJ_" + suffix, "Modify": ""})
+            rule, labels = event
+            self.assertEqual((rule.tag, labels.tag), ("StrategicEventComponent", "EncyclopediaComponent"))
+            objectives, rewards = rule
+            self.assertEqual(
+                ET.canonicalize(ET.tostring(objectives), strip_text=True),
+                '<Objectives overwrite=""><Entry><ObjectiveType>BuildObjectTactical</ObjectiveType>'
+                f"<ObjectTypes><entry>COMPANY_Infantry_{unit}</entry></ObjectTypes>"
+                "<ObjectAmount>2</ObjectAmount></Entry></Objectives>",
+            )
+            self.assertEqual((rewards.tag, rewards.attrib, len(rewards)), ("FactionRewards", {"overwrite": ""}, 2))
+            for seat, row in enumerate(rewards, start=1):
+                side, payout = row
+                self.assertEqual((side.tag, side.text, payout.tag), ("Faction", f"Faction{seat}_Strategic", "Rewards"))
+                award = (
+                    (
+                        "<Entry><RewardType>Currency</RewardType><CurrencyType>TechPoints</CurrencyType>"
+                        "<Amount>1</Amount></Entry>"
+                    )
+                    if seat == winner
+                    else ""
+                )
+                self.assertEqual(ET.canonicalize(ET.tostring(payout), strip_text=True), f"<Rewards>{award}</Rewards>")
+            self.assertIn(f"two regular {unit} infantry companies", brief[3])
+            self.assertIn("one Research Point", brief[3])
+            self.assertIn(unit, goal[3])
+            self.assertEqual(labels.findtext("ObjectNameTextID"), title[0])
+            self.assertEqual(labels.findtext("ObjectDescriptionTextID"), brief[0])
+            info = labels.find("Faction01StrategicEventInfo")
+            self.assertEqual(info.findtext("Objective01TextID"), goal[0])
+            self.assertEqual(info.findtext("ResultCompleteTextID"), complete[0])
+            for outcome in ("Expired", "Failed"):
+                self.assertEqual(info.findtext(f"Result{outcome}TextID"), lost[0])
+
     def test_about_face(self):
         files = self.campaign_rule("turn")
         south, north = ET.fromstring(files["Data/XML/V2_Turn.xml"])

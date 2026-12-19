@@ -71,6 +71,20 @@ return lib
             with self.assertRaisesRegex(ValueError, "unresolved text.*TEXT_V2_DEPOT_2"):
                 data.check_xml(self.mod, stock)
 
+    def test_trials_references_are_typed(self):
+        source = Path("mod/Data/XML/V2_Trials.xml").read_text()
+        labels = Path("mod/Data/Text/V2_Trials.tsv").read_bytes()
+        (self.mod / "labels.tsv").write_bytes(labels)
+        for name, kind in (
+            ("COMPANY_Infantry_French", "ObjectTypeClass"),
+            ("Faction2_Strategic", "Faction"),
+            ("TEXT_V2_TRIAL_DONE", "text"),
+            ("TEXT_V2_TRIAL_DE_GOAL", "text"),
+        ):
+            self.xml.write_text(source.replace(name, "Unknown"))
+            with self.subTest(name=name), self.assertRaisesRegex(ValueError, f"unresolved {kind} 'Unknown'"):
+                data.check_xml(self.mod, None)
+
     def test_upgrade_targets_are_objects(self):
         upgrade = """<ObjectTypeClass Name="Base" Modify=""><StructureComponent>
 <UpgradesIntoList overwrite=""><Entry>Other</Entry></UpgradesIntoList>

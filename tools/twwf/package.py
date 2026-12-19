@@ -926,7 +926,13 @@ TEST_WALLET = "tools/lua/V2_TESTWallet.lua"
 RAIN_GUIDE = "docs/tests/rain.md"
 RESERVE_GUIDE = "docs/tests/reserve.md"
 INTEL_GUIDE = "docs/tests/intel.md"
-CAMPAIGN_GUIDES = {"rain": RAIN_GUIDE, "reserve": RESERVE_GUIDE, "intel": INTEL_GUIDE, "turn": "docs/tests/turn.md"}
+CAMPAIGN_GUIDES = {
+    "rain": RAIN_GUIDE,
+    "reserve": RESERVE_GUIDE,
+    "intel": INTEL_GUIDE,
+    "turn": "docs/tests/turn.md",
+    "trials": "docs/tests/trials.md",
+}
 LAYERS_GUIDE = "docs/tests/layers.md"
 GROUND_GUIDE = "docs/tests/ground.md"
 WALLET_GUIDE = "docs/tests/wallet.md"
@@ -1338,6 +1344,11 @@ def campaign_archive(rev, out, validate, *, kit):
         "rain": ("Rain blocks new airfields. Start a fresh 1916 campaign.", "WATERLOGGED", "AIRFIELDS"),
         "reserve": ("Buy an extra corps move with a Care Package.", "RESERVE TRAINS", "GOLD"),
         "intel": ("Spend a research point to scout a second front.", "SECOND SECTION", "ESPIONAGE"),
+        "trials": (
+            "Deploy two regular French or German infantry companies for one Research Point.",
+            "FIELD TRIALS",
+            "RESEARCH",
+        ),
         "turn": (
             "Basic trench, arrows up: try Upgrade: 1 to point them down.",
             "PAID TURN",
@@ -1361,7 +1372,7 @@ def campaign_archive(rev, out, validate, *, kit):
         CSV: english_table(fallback_labels(source["mod/" + labels])),
         **{path: source["mod/" + path] for path in paths},
     }
-    year = 1914 if kit == "turn" else 1916
+    year = 1914 if kit in {"turn", "trials"} else 1916
     _test_identity(files, kit, description, title, f"{subject}    /    {year} CAMPAIGN")
     return _test_archive(rev, out, files, kit, validate)
 

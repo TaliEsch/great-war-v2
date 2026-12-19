@@ -43,6 +43,10 @@ SCALARS = {
     "EffectGeneratorName": GENERATOR,
     "Class": "EffectClassClass",
     "text_id": "text",
+    "Objective01TextID": "text",
+    "ResultCompleteTextID": "text",
+    "ResultExpiredTextID": "text",
+    "ResultFailedTextID": "text",
     "ObjectNameTextID": "text",
     "ObjectDescriptionTextID": "text",
     "EncyclopediaDescriptionTextID": "text",
@@ -95,6 +99,16 @@ STRUCTURE = {
     "DefaultIcons",
     "SmallIconName",
     "LargeIconName",
+    "StrategicEventComponent",
+    "Objectives",
+    "ObjectiveType",
+    "ObjectAmount",
+    "FactionRewards",
+    "Rewards",
+    "RewardType",
+    "CurrencyType",
+    "Amount",
+    "Faction01StrategicEventInfo",
     "StrategicStructureComponent",
     "StructureComponent",
     "StructureConstructionComponent",
@@ -140,6 +154,7 @@ STRUCTURE = {
 }
 EXTERNAL = {
     OBJECT: "Faction1 Faction2 Faction1_Strategic Faction2_Strategic Discipline_Default AI_Avatar Firing_Trench_Basic "
+    "EVENT_OBJ_F1_200 EVENT_OBJ_F2_201 COMPANY_Infantry_French COMPANY_Infantry_German "
     "Firing_Trench_Basic_03 Strategic_Region_Effect_Rainy_Season STRATEGIC_STRUCTURE_Air_Field_01 "
     "TECH_NODE_Care_Packages_1 TECH_NODE_Care_Packages_2 TECH_NODE_Intelligence_Warfare_1 "
     "TECH_NODE_Intelligence_Warfare_2 TECH_NODE_Regional_Espionage_1 "
@@ -219,6 +234,8 @@ def attributes(node, path, parent):
         "FactionBuildableTypesUnlocked",
         "StrategicPurchaseCarePackageCostResources",
         "StrategicPurchaseCarePackageBonusCorpsMovements",
+        "Objectives",
+        "FactionRewards",
         "UpgradesIntoList",
     }:
         allowed.add("overwrite")
