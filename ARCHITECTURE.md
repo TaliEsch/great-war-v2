@@ -6,7 +6,7 @@
 
 1. [Player code](#player-runtime-moddataluaversionscurrentlua) lives under `mod/Data`; one Lua Core per VM. No shared tactical/strategic memory.
 2. MapScripts adapt engine events. Core routes plain facts to rules; adapters own handles and confirm effects.
-3. [Deep Front](#deep-front) needs native progress, a map per level and durable works. No working slide or current DLL route.
+3. [Deep Front](#deep-front) needs native progress, a map per level and durable works. No working slide. [Early DLL condition](#conditional-engine-fallback) pending.
 4. [Scouting](#offensive-preparation--one-intelligence-section) targets a native order limit. [Reserve Trains](#rail-logistics--reserve-trains) retired.
 5. [AI](#better-ai-and-fair-difficulty) is parked. Tactical file opens do not establish a strategic hook.
 6. [Tools](#developer-tools-by-subject) are grouped by subject. Maps are recipes and data, not new field Python.
@@ -184,6 +184,8 @@ Use the same quote, eligibility, affordability and settlement rules for human an
 ### Conditional engine fallback
 
 **Outside the XML/Lua/editor mod boundary. No current implementation.** The [matched selector tests](docs/tests/deep-front.md#native-alternative-and-standing-approval) meet the standing evidence condition for the missing depth selector only, for end-of-project reconsideration. They do not prove a cross-file persistence limit. Document expected versus observed selection, exact build and evidence, remaining ambiguity and nearest native alternative. A stalled launch or absent observation does not qualify.
+
+**[19 Dec, 18:45 UTC](OWNER-DECISIONS.md#19-dec--deep-front-engine-condition):** if Claude verifies tonight’s Gemini conclusion that selection by depth needs engine work, the lead may implement **all of Deep Front** in a DLL module without waiting until project end. No such confirmation yet. The study itself cannot clear this gate. All other mechanics stay Lua/XML. Neither route relaxes the following safeguards.
 
 The [standing approval](OWNER-DECISIONS.md#evening-16-dec-2026--deep-front-sliding-battlefield) is specific to Deep Front; no second owner decision is needed once its conditions hold. The lead then builds the guard in the runner. Only that guard may back up, install, verify and always remove a DLL. Never by hand, never left installed, never in the mod ZIP or git. Offline single-player only; no multiplayer or publishing. Re-check after every game update. Same review, testing, cadence and profile protections. An AI engine limitation goes to Claude first; it does not inherit this authorization.
 
