@@ -1290,7 +1290,7 @@ def reserve_stock(src):
 
 
 def intel_stock(src):
-    """Reject an existing limit for either seat or a competing setter on the unlock."""
+    """Reject an existing limit for either seat or a competing setter on either unlock."""
     xml = src / "xml/Objects"
     players = ET.parse(xml / "Misc/Players.xml")
     key = "MaxStartNewEspionageMissionsPerTurn"
@@ -1299,11 +1299,13 @@ def intel_stock(src):
         (player,) = players.findall(f"ObjectTypeClass[@Name='{role}']")
         _stock_xml(player, path, "<Value><OverrideValue>-1</OverrideValue></Value>")
     tree = ET.parse(xml / "Strategic/Strategic_Tech_Tree_Objects.xml")
-    (node,) = tree.findall("ObjectTypeClass[@Name='TECH_NODE_Intelligence_Warfare_1']/TechTreeNodeComponent")
-    require(node.find("SetPlayerAttributes") is None)
-    _stock_xml(
-        node, "AppliedPlayerStates", "<AppliedPlayerStates><entry>TECH_WSTG_IntWarfare_1</entry></AppliedPlayerStates>"
-    )
+    for tech, state in (("Intelligence_Warfare_1", "IntWarfare_1"), ("Regional_Espionage_1", "RegionEsp_1")):
+        (node,) = tree.findall(f"ObjectTypeClass[@Name='TECH_NODE_{tech}']/TechTreeNodeComponent")
+        require(node.find("SetPlayerAttributes") is None)
+        _stock_xml(
+            node, "AppliedPlayerStates", f"<AppliedPlayerStates><entry>TECH_WSTG_{state}</entry></AppliedPlayerStates>"
+        )
+        _stock_xml(node, "UnlockPointCost", "<UnlockPointCost>1</UnlockPointCost>")
 
 
 def turn_stock(src):
@@ -1335,7 +1337,7 @@ def campaign_archive(rev, out, validate, *, kit):
     description, title, subject = {
         "rain": ("Rain blocks new airfields. Start a fresh 1916 campaign.", "WATERLOGGED", "AIRFIELDS"),
         "reserve": ("Buy an extra corps move with a Care Package.", "RESERVE TRAINS", "GOLD"),
-        "intel": ("Choose one front to scout each turn.", "ONE SECTION", "ESPIONAGE"),
+        "intel": ("Spend a research point to scout a second front.", "SECOND SECTION", "ESPIONAGE"),
         "turn": (
             "Turn a north-facing Basic Trench towards the south. Test on a fresh 1914 front.",
             "ABOUT FACE",

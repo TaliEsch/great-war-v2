@@ -14,4 +14,23 @@
       </SetPlayerAttributes>
     </TechTreeNodeComponent>
   </ObjectTypeClass>
+  <ObjectTypeClass Name="TECH_NODE_Intelligence_Warfare_2" Modify="">
+    <EncyclopediaComponent>
+      <ObjectDescriptionTextID>TEXT_V2_INTEL_II_DESC</ObjectDescriptionTextID>
+    </EncyclopediaComponent>
+  </ObjectTypeClass>
+  <ObjectTypeClass Name="TECH_NODE_Regional_Espionage_1" Modify="">
+    <EncyclopediaComponent>
+      <ObjectNameTextID>TEXT_V2_INTEL_HOUSE</ObjectNameTextID>
+      <ObjectDescriptionTextID>TEXT_V2_INTEL_HOUSE_DESC</ObjectDescriptionTextID>
+    </EncyclopediaComponent>
+    <TechTreeNodeComponent>
+      <SetPlayerAttributes>
+        <entry>
+          <attribute>MaxStartNewEspionageMissionsPerTurn</attribute>
+          <modifier_value>2</modifier_value>
+        </entry>
+      </SetPlayerAttributes>
+    </TechTreeNodeComponent>
+  </ObjectTypeClass>
 </ObjectTypeList>

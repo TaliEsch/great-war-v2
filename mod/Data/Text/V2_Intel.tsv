@@ -1,2 +1,5 @@
 TEXT_V2_INTEL_I	One Intelligence Section
-TEXT_V2_INTEL_I_DESC	Unlocks Region Intel. Choose one front: you can start only one espionage mission per turn, shared across all regions and mission types.
+TEXT_V2_INTEL_I_DESC	Unlocks Region Intel for 200 Gold. Start one espionage mission per turn across all regions and types. No prices left? Research Second Section for another mission.
+TEXT_V2_INTEL_II_DESC	Unlocks Army Intel for 300 Gold. Reveals the numbers and types of corps in adjacent enemy regions for 3 turns. Uses one mission.
+TEXT_V2_INTEL_HOUSE	Second Section
+TEXT_V2_INTEL_HOUSE_DESC	Unlocks Safe House I and raises your limit to two new espionage missions per turn across all regions and types. A second attempt carries more risk.

@@ -633,19 +633,29 @@ class FinishTest(unittest.TestCase):
     def test_one_intelligence_section(self):
         files = self.campaign_rule("intel")
         key = "Data/XML/V2_Intel.xml"
-        (node,) = ET.fromstring(files[key])
-        self.assertEqual(node.attrib, {"Name": "TECH_NODE_Intelligence_Warfare_1", "Modify": ""})
-        labels, component = node
-        self.assertEqual((labels.tag, component.tag), ("EncyclopediaComponent", "TechTreeNodeComponent"))
-        _, name, description = rows(files)
-        self.assertEqual([item.text for item in labels], [name[0], description[0]])
+        first, army, house = ET.fromstring(files[key])
+        _, name, description, price, extra, second = rows(files)
         self.assertIn("one espionage mission per turn", description[3])
-        self.assertEqual(
-            ET.canonicalize(ET.tostring(component), strip_text=True),
-            "<TechTreeNodeComponent><SetPlayerAttributes><entry>"
-            "<attribute>MaxStartNewEspionageMissionsPerTurn</attribute><modifier_value>1</modifier_value>"
-            "</entry></SetPlayerAttributes></TechTreeNodeComponent>",
-        )
+        self.assertIn("Army Intel for 300 Gold", price[3])
+        self.assertIn("Safe House I", second[3])
+        self.assertIn("two new espionage missions per turn", second[3])
+        self.assertEqual(army.attrib, {"Name": "TECH_NODE_Intelligence_Warfare_2", "Modify": ""})
+        (tooltip,) = army
+        self.assertEqual(tooltip.findtext("ObjectDescriptionTextID"), price[0])
+        for node, tech, limit, text in [
+            (first, "Intelligence_Warfare_1", 1, [name[0], description[0]]),
+            (house, "Regional_Espionage_1", 2, [extra[0], second[0]]),
+        ]:
+            self.assertEqual(node.attrib, {"Name": "TECH_NODE_" + tech, "Modify": ""})
+            labels, component = node
+            self.assertEqual((labels.tag, component.tag), ("EncyclopediaComponent", "TechTreeNodeComponent"))
+            self.assertEqual([item.text for item in labels], text)
+            self.assertEqual(
+                ET.canonicalize(ET.tostring(component), strip_text=True),
+                "<TechTreeNodeComponent><SetPlayerAttributes><entry>"
+                f"<attribute>MaxStartNewEspionageMissionsPerTurn</attribute><modifier_value>{limit}</modifier_value>"
+                "</entry></SetPlayerAttributes></TechTreeNodeComponent>",
+            )
 
     def test_refuse_existing_intelligence_limit(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -661,15 +671,22 @@ class FinishTest(unittest.TestCase):
                 "</Value></Entry></DynamicBaseValues></AttributeDirectoryComponent></ObjectTypeClass>"
                 for role in ("AI", "Human")
             )
-            tech = (
-                '<ObjectTypeClass Name="TECH_NODE_Intelligence_Warfare_1"><TechTreeNodeComponent>'
-                "<AppliedPlayerStates><entry>TECH_WSTG_IntWarfare_1</entry></AppliedPlayerStates>"
+            tech = "".join(
+                f'<ObjectTypeClass Name="TECH_NODE_{name}_1"><TechTreeNodeComponent>'
+                "<UnlockPointCost>1</UnlockPointCost>"
+                f"<AppliedPlayerStates><entry>TECH_WSTG_{state}_1</entry></AppliedPlayerStates>"
                 "</TechTreeNodeComponent></ObjectTypeClass>"
+                for name, state in (("Intelligence_Warfare", "IntWarfare"), ("Regional_Espionage", "RegionEsp"))
             )
             for path, content in ((players, pair), (tree, tech)):
                 path.write_text(f"<ObjectTypeList>{content}</ObjectTypeList>")
             package.intel_stock(src)
-            for path, before, after in ((players, "-1", "1"), (tree, "<Applied", "<SetPlayerAttributes/><Applied")):
+            for path, before, after in (
+                (players, "-1", "1"),
+                (tree, "<Applied", "<SetPlayerAttributes/><Applied"),
+                (tree, "RegionEsp_1", "RegionEsp_2"),
+                (tree, "PointCost>1", "PointCost>2"),
+            ):
                 original = path.read_text()
                 path.write_text(original.replace(before, after, 1))
                 with self.assertRaises(ValueError):

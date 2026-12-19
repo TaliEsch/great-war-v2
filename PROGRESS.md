@@ -4,7 +4,7 @@
 
 **Verified milestones (separate, no growth credit):** [E10](docs/tests/E10.md) ×40 A→B with [E11](docs/tests/E11.md) ×11 A→A matched control; [E17](docs/tests/E17.md) German surrender → attacking Great Victory → Thionville 4→3; [E24](docs/tests/E24.md) loaded VALE bounds and saw two German companies in the May Advanced trench (narrow scan only); [E23](docs/tests/E23.md) Four Layers loaded and one company moved (no per-file effect inferred); [E25](docs/tests/E25.md) a paid trench returned empty on VALE after a hold and accepted a fresh garrison; [E27](docs/tests/E27.md) matched June after a push to the hold, ruling out this selector; [E40](docs/tests/E40.md) and [E41](docs/tests/E41.md) accepted the HQ handover; [E46](docs/tests/E46.md) also accepted expiry timing, not the full run. [E57](docs/tests/E57.md) verified one infantry crossing on Slice 2, not the whole launch.
 
-**[Growth met](docs/tests/E74.md)** · German airfield siting, 19 Dec. [Owner priorities](OWNER-DECISIONS.md#19-dec--campaign-first). Growth target **P93, 19 Dec**: is a second report worth one research point? Require a working limit and a paid reveal, not just new text. Better AI moves to the end, not cut or promoted. The pending AI timestamp above remains the original ledger entry, not a dispatch. No reset.
+**[Growth met](docs/tests/E74.md)** · German airfield siting, 19 Dec. [Owner priorities](OWNER-DECISIONS.md#19-dec--campaign-first). Growth target **[P93](workers/P93-contract.md), 19 Dec**: is a second report worth one research point? Require a working limit and a paid reveal, not just new text. Better AI moves to the end, not cut or promoted. The pending AI timestamp above remains the original ledger entry, not a dispatch. No reset.
 
 - [E10](docs/tests/E10.md): selected B after **losing**; a global test multiplier isn't movement earned in battle.
 - [E11](docs/tests/E11.md): held A after the matched loss; the control isolates selection, not possession or persistence.
@@ -13,7 +13,7 @@
 ## Active slots
 
 1. **[Deep Front restored first](docs/tests/deep-front.md#one-battlefield-per-capture-level), 18 Dec:** one [fixed map per region and depth](docs/designs/deep-front.md#production-plan), then stock seasons. Retain works and damage. Close X after [P87c/E77](docs/tests/E77.md). Cut both offset methods after [P90b](docs/tests/E80.md). [P92/E82](workers/P92-contract.md) checks the offer, payment and garrison after reversing one Basic. First test clock 19 Dec 07:00:40 UTC; [P82](docs/tests/E72.md) exercised capture at 09:55. [Earlier engine route](OWNER-DECISIONS.md#19-dec--deep-front-engine-condition) awaits Claude’s verification. Home Front waits.
-2. **[Offensive preparation](PLAN.md#2-offensive-preparation--one-intelligence-section).** [One Intelligence Section](docs/tests/intel.md) chosen 16:44 UTC. [P91](workers/P91-contract.md) tested at 18:36:51. Next: can spending a research point bring both options back this turn? Last kit. [P85](workers/P85-contract.md) deferred; no depot retry.
+2. **[Offensive preparation](PLAN.md#2-offensive-preparation--one-intelligence-section).** [One Intelligence Section](docs/tests/intel.md) chosen 16:44 UTC. [P91](workers/P91-contract.md) tested at 18:36:51. [P93/E83](workers/P93-contract.md) tests Second Section. Can spending a research point restore both options and buy a second attempt this turn? Last kit. [P85](workers/P85-contract.md) deferred; no depot retry.
 
 ## Latest results · 19 Dec UTC
 
