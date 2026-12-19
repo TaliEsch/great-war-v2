@@ -16,10 +16,14 @@ end
 
 -- Only these exact building types support the trench getters. A novel firing
 -- variant must not look like a clean patch of ground.
-local function kind(ref)
+local function type_name(ref)
     local name = PGGame.Get_Object_Type_Name(ref)
     assert(type(name) == 'string' and #name <= 128 and name:match('^[%w_][%w_ %-]*$'), 'type')
-    name = name:upper()
+    return name:upper()
+end
+
+local function kind(ref)
+    local name = type_name(ref)
     if not name:match('^FIRING_TRENCH') then
         return
     end
@@ -150,6 +154,14 @@ local function result(commands, matches, witness, centre, visit)
     return describe(witness, centre, visit)
 end
 
+-- Never expose a handle to the layout visitor. Callers must check the final
+-- result too (both positive controls, no duplicates, no partial reads).
+local function building(ref, id, visit)
+    local x, y = PGGame.Get_Object_X(ref), PGGame.Get_Object_Y(ref)
+    assert(coordinate(x) and coordinate(y), 'unknown building position')
+    visit(id, type_name(ref), x, y)
+end
+
 local function inspect(set, x, y, radius, commands, visit)
     local seen, refs, size, matches = {}, {}, 0, 0
     local witness, centre
@@ -165,6 +177,9 @@ local function inspect(set, x, y, radius, commands, visit)
         seen[id], refs[ref] = true, true
         if commands then
             commands[id] = nil
+            if visit then
+                building(ref, id, visit)
+            end
         end
         local ok, found = pcall(position, ref, x, y, radius)
         if not ok then
@@ -175,7 +190,7 @@ local function inspect(set, x, y, radius, commands, visit)
             witness, centre = ref, found
         end
     end
-    return result(commands, matches, witness, centre, visit)
+    return result(commands, matches, witness, centre, not commands and visit or nil)
 end
 
 local function sample(x, y, radius, visit)
@@ -188,7 +203,7 @@ end
 
 -- Player dig control: search every returned building, not a chosen position or owner.
 -- Require both named command trenches in the same snapshot as positive controls.
-local function census(low, high)
+local function census(low, high, visit)
     local left = identity(PGGame.Get_Object_By_Name('PLAYER_COMMAND_TRENCH'))
     local right = identity(PGGame.Get_Object_By_Name('GERMAN_COMMAND_TRNCH'))
     if not left or not right or left == right then
@@ -198,7 +213,7 @@ local function census(low, high)
     if not set or PGGame.Collect_Objects_By_Classification(set, 'Building') ~= nil then
         return '?set'
     end
-    return inspect(set, low, high, nil, { [left] = true, [right] = true })
+    return inspect(set, low, high, nil, { [left] = true, [right] = true }, visit)
 end
 
 local function scan(x, y, radius, visit)
@@ -214,7 +229,7 @@ return function(x, y, dig, visit)
         if x >= y then
             return '?'
         end
-        local ok, row = pcall(census, x, y)
+        local ok, row = pcall(census, x, y, visit)
         return ok and row or '?api'
     end
     if visit then

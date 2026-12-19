@@ -1,7 +1,6 @@
 # V2 rules · campaign and tactical reducers
-
 ## Interface
-- [Offset](offset.lua): one `offset_hold` at round zero decides the signed Y change (or zero) at 3–3 expiry. Only an isolated empty, intact French Basic 03 at the pilot site, facing north. No region effect, construction or turn. The private TEST alone can act.
+- [Offset](offset.lua): `offset_hold` decides once at round zero on a 3:3 expiry. Only a clear, isolated, empty F1 Basic 03 at the paid site, intact and facing north, qualifies. Store 0 or −1,600 only. No handles, engine calls or intents. Private settlement adapter only.
 - [Salvage](salvage.lua): `salvage_sweep` at round 0 decides once. Six points after accepted surrender, none left to the defender. Only one empty, live, garrisonable south-facing German Basic near (3380,13220); no movement, turning or repair. No intent or handle in state; only the private adapter can request the transfer.
 - [Block](block.lua): `block_allocate` at round 0, one paid German reserve, two owned `lanes`, guarded HQ, current `contacts` with optional earlier sightings by ID, lane `covered` flags and safe `vacancies`.
 - [Relief](relief.lua): `relief_start` then `relief_tick` at round 0 with exact HQ `roster`, `breach` and optional verified survivor ID `outside`.

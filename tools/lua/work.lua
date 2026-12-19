@@ -1,74 +1,29 @@
 -- Stock sandbox optional. All gameplay inputs, references and results here are synthetic.
-local host_fixture, confirm = dofile('tools/lua/harness.lua')
+local host_fixture, confirm, support = dofile('tools/lua/harness.lua')
 local load, sandbox, restricted = host_fixture(arg and arg[1])
 local env = restricted and restricted:new():get_sandbox_env() or sandbox()
 local x, y = 2420, -1180
-local one, two = { id = 11, side = 'Faction1' }, { id = 12, side = 'Faction2' }
-local map = { SideAInfo = { PlayerRef = two }, SideBInfo = { PlayerRef = one } }
-local function trench(id, name, dx, dy)
-    return {
-        id = id,
-        name = name,
-        class = 'Building',
-        x = x + dx,
-        y = y + dy,
-        facing = 89.976,
-        owner = one,
-        Dead = false,
-        Damaged = false,
-        CanGarrison = true,
-        limit = 2,
-        [one] = 0,
-        [two] = 1,
-    }
-end
+local trench, api, map, one, two = support.work_fixture(x, y)
 local strip = trench(1, 'Firing_Trench_Basic_02', 0, 0)
 local neighbour = trench(2, 'FIRING_TRENCH_ADVANCED', -480, 800)
 local unrelated = { id = 3, name = 'Test debris-01' }
 local objects, queries, steps, counts = {}, 0, 0, 0
 local nearby, radius
-local function getter(field)
-    return function(ref)
-        return ref[field]
-    end
+function api.Collect_Objects_In_Range_Of_Point(set, u, v, r)
+    confirm(not next(set) and u == x and v == y and (r == 1000 or r == 80))
+    queries = queries + 1
+    radius = r
+    set.objects = r == 80 and nearby or objects
 end
-local api = {
-    Create_ObjectSet = function()
-        return {}
-    end,
-    Collect_Objects_In_Range_Of_Point = function(set, u, v, r)
-        confirm(not next(set) and u == x and v == y and (r == 1000 or r == 80))
-        queries = queries + 1
-        radius = r
-        set.objects = r == 80 and nearby or objects
-    end,
-    ObjectSet_Values = function(set)
-        local index = 0
-        return function()
-            index, steps = index + 1, steps + 1
-            return set.objects[index]
-        end
-    end,
-    Is_Object_Valid = function(ref)
-        return not ref.expired
-    end,
-    Get_Object_ID = getter('id'),
-    Get_Object_Type_Name = getter('name'),
-    Get_Object_Classification = getter('class'),
-    Get_Object_X = getter('x'),
-    Get_Object_Y = getter('y'),
-    Get_Object_Facing = getter('facing'),
-    Get_Object_Owner_Player = getter('owner'),
-    Get_Player_Faction = getter('side'),
-    Is_Object_In_State = function(ref, name)
-        return ref[name]
-    end,
-    Get_Trench_Max_Occupation = getter('limit'),
-    Get_Trench_Occupation = function(ref, player)
-        counts = counts + 1
-        return ref[player]
-    end,
-}
+local values = api.ObjectSet_Values
+function api.ObjectSet_Values(set)
+    return values(set, function() steps = steps + 1 end)
+end
+local occupation = api.Get_Trench_Occupation
+function api.Get_Trench_Occupation(...)
+    counts = counts + 1
+    return occupation(...)
+end
 env.PGGame, env.MapData = api, map
 local read = load('tools/lua/V2_TESTWork.lua', env)
 confirm(read(x, 0 / 0) == '?' and read('2420', y) == '?' and read(math.huge, y) == '?')
@@ -216,8 +171,8 @@ env.MapData = nil
 check(unknown, neighbour)
 env.MapData = map
 local function player_control()
-    local home = { id = 21, name = 'HQ_WEST' }
-    local away = { id = 22, name = 'HQ_EAST' }
+    local home = trench(21, 'HQ_WEST', 0, 2000)
+    local away = trench(22, 'HQ_EAST', 0, -2000)
     local dig = trench(23, 'Firing_Trench_Basic_03', -3600, -9600)
     local list = { home, away, neighbour }
     api.Get_Object_By_Name = function(name)
@@ -243,6 +198,16 @@ local function player_control()
     expect('none')
     list[4] = dig
     expect('B03 -1180,-10780 @90 F1 001 0/1')
+    local seen = {}
+    local function record(id, name, u, v)
+        seen[id] = { name, u, v }
+    end
+    confirm(read(-14400, -8000, true, record) == 'B03 -1180,-10780 @90 F1 001 0/1')
+    confirm(seen[21][1] == 'HQ_WEST' and seen[22][1] == 'HQ_EAST' and seen[2][1] == neighbour.name)
+    confirm(seen[23][1] == dig.name:upper() and seen[23][2] == dig.x and seen[23][3] == dig.y)
+    home.x = nil
+    confirm(read(-14400,-8000,true,record) == '?api')
+    home.x = x
     dig.y = -8000
     expect('none')
     dig.y = -8000.1

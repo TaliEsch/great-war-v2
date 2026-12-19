@@ -135,14 +135,17 @@ local function exercise(fault, expected, writes)
             result = text
         end,
     }
+    local file = dir and dir .. 'MapScripts/' or 'tools/lua/'
     env.require = function(key)
+        if key == 'MapScripts.V2_TESTSettlement' then
+            return load(file .. 'V2_TESTSettlement.lua', env)
+        end
         if fault == 'invalid' then
             error('missing module')
         end
         confirm(key:match('^V2%.[%a%.]+$'))
         return load(home .. key:gsub('%.', '/') .. '.lua', env)
     end
-    local file = dir and dir .. 'MapScripts/' or 'tools/lua/'
     local wrap = load(file .. 'V2_TESTSalvage.lua', env)
     wrap(offer, read)(a, b, sides)
     confirm(calls == 1 and reads == 0 and receipts == 0)

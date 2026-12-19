@@ -71,6 +71,7 @@ def player_only(files):
         b"kill_object",
         b"killhq",
         b"set_owner_player",
+        b"set_object_y",
         b"aieventtest",
         b"hardchoice_ai_surrender_as_",
         b"main_timer_count",
@@ -927,6 +928,7 @@ LAYERS_GUIDE = "docs/tests/layers.md"
 GROUND_GUIDE = "docs/tests/ground.md"
 WALLET_GUIDE = "docs/tests/wallet.md"
 TEST_GUIDE = "docs/tests/fast-return.md"
+OFFSET_GUIDE = "docs/tests/offset.md"
 SALVAGE_GUIDE = "docs/tests/salvage.md"
 TEST_ROOT = "V2_TEST"
 
@@ -1051,16 +1053,49 @@ def finish_archive(rev, out, *, winner, scale, validate):
     return _test_archive(rev, out, files, f"{winner}-{scale}", validate)
 
 
+def _settlement(files, rev, name):
+    scripts = [f"tools/lua/V2_TEST{part}.lua" for part in (name.title(), "Work", "Settlement")]
+    modules = (*CORE_MODULES, f"Mechanics/{name}", f"Mechanics/{name}Data")
+    blobs = snapshot(rev, [*scripts, *(f"mod/{LUA}V2/{m}.lua" for m in modules)])
+    for script in scripts:
+        files[LUA + "MapScripts/" + Path(script).name] = blobs.pop(script)
+    files.update({path.removeprefix("mod/"): data for path, data in blobs.items()})
+
+
+def offset_files(rev):
+    """The December alias only. Keep stock date resolution, age and terrain."""
+    folder = LUA + "MapScripts/"
+    entry = folder + "V2_FrontA.lua"
+    src = snapshot(rev, ["mod/" + key for key in (META, entry, folder + "V2_Front.lua")] + [TEST_SCRIPT, TEST_STATE])
+    files = {key[4:]: src.pop(key) for key in list(src) if key.startswith("mod/")}
+    player_only(files)
+    links = ET.fromstring("<ModConfigs><ModConfig><AdditionalInstancesXMLFiles/></ModConfig></ModConfigs>")
+    ET.SubElement(links.find("ModConfig/AdditionalInstancesXMLFiles"), "Entry").text = Path(FRONT_LEAVES).name
+    leaves = ET.Element("Instances")
+    route = ET.SubElement(leaves, "Instance", Name="FAR_MAP_I_NORMAL_SIDE_A", Modify="")
+    ET.SubElement(route, "LuaMapScriptName").text = r"lua\MapScripts\V2_FrontA.lua"
+    files[CONFIG], files[FRONT_LEAVES] = xml_bytes(links), xml_bytes(leaves)
+    files.update({folder + Path(name).name: blob for name, blob in src.items()})
+    _settlement(files, rev, "offset")
+    files[entry] += (
+        b"\nrequire('MapScripts.V2_TESTState')\n"
+        b"require('MapScripts.V2_TESTFinish')('offset',11,"
+        b"require('MapScripts.V2_TESTOffset')(require('MapScripts.V2_TESTWork')))\n"
+    )
+    _test_identity(files, "offset", "December 1914. Move one empty Basic on a hold.", "TWO ROWS BACK")
+    return files
+
+
+def offset_archive(rev, out, validate):
+    """Exact one-alias, one-rule TEST, never an input to a daily build."""
+    return _test_archive(rev, out, offset_files(rev), "offset", validate)
+
+
 def salvage_files(rev):
     """Add one Core decision and in-place ownership request to the stock surrender event."""
     files = finish_files(rev, winner="offer", scale=11)
     folder = LUA + "MapScripts/"
-    scripts = ("tools/lua/V2_TESTSalvage.lua", "tools/lua/V2_TESTWork.lua")
-    modules = (*CORE_MODULES, "Mechanics/salvage", "Mechanics/salvageData")
-    blobs = snapshot(rev, [*scripts, *(f"mod/{LUA}V2/{m}.lua" for m in modules)])
-    for script in scripts:
-        files[folder + Path(script).name] = blobs.pop(script)
-    files.update({name.removeprefix("mod/"): data for name, data in blobs.items()})
+    _settlement(files, rev, "salvage")
     entry = folder + "V2_FrontA.lua"
     callback = b"require('MapScripts.V2_TESTOffer')"
     require(files[entry].count(callback) == 1)
@@ -1269,6 +1304,7 @@ def _test_archive(rev, out, files, name, validate):
     guide = {
         "route": ROUTE_GUIDE,
         "salvage": SALVAGE_GUIDE,
+        "offset": OFFSET_GUIDE,
         "march": ROUTE_GUIDE,
         "approach": APPROACH_GUIDE,
         "entry": ENTRY_GUIDE,
