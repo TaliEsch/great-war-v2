@@ -17,6 +17,7 @@
 
 ## Latest results · 19 Dec UTC
 
+- 19:36 · [P92/E82](docs/tests/E82.md): upgrade button twice quoted zero, no destination. Left both trenches alone. No placement or price evidence from an actual order. Peak 81.375°C, restored.
 - 18:43 · [P91/E81](docs/tests/E81.md): Verdun paid 300 despite a 450 tooltip. Thionville revealed six infantry corps. Both Châtillon prices vanished, no reason or maximum shown, limit unverified. Peak 79.25°C, restored.
 - 17:53 · [P90–b/E80](docs/tests/E80.md): first run short before Engage, then German surrender. Immediate search and cache still at source. Two errors on reconnection. Peaks 83.25/82.125°C, both restored. Cut settlement offsets.
 - 16:36 · [P89–b/E79](docs/tests/E79.md): objective stop, then 900 Gold at empty Sézanne. One leg and cooldown as in the free control. Peaks 78.625/86.625°C, restored. Cut Reserve Trains (started 10:36:58, tested 14:07).
