@@ -26,7 +26,7 @@
 4. Two active mechanics, no extra weather run while full. Keep both overviews and ledger current. New daily integrated archive from clean master each day; tag and launch under contract.
 
 ## Operational pins
-- **December sweep, P90b (spent, no replay):** `79285ca599af`, `work/TEST-ibipaukd/V2-TEST-sweep-79285ca599af.zip`, SHA-256 `1174d5fa6c73fb287c6ed885998d6c189d7fc3d627aa463d562a6022f00f3bb1`. Supersedes P88 and Reserve Trains. Verify the live guard before any run.
+- **One Intelligence Section, P91:** `7acfd0c84882`, `work/TEST-g8sju3re/V2-TEST-intel-7acfd0c84882.zip`, SHA-256 `fd86755358b882d3985e052db493871bd189ee103528f0a1f398e3b811525976`. Supersedes December sweep. Verify the live guard before any run.
 - **Parked HQ shadow, not pinned** (rollback `../.trial-pin.1g86Xp8o`): `7a5117da591f`, `work/TEST-y_9iqa59/V2-TEST-approach-7a5117da591f.zip`, SHA-256 `c043fccf3efc1eae7e27f4b6a3188a4ba6ba3c7f1d8d022bd49636a1e5801053`. 39 hashes, tactical entry with diversion disabled, 22 inert stage files. No campaign or map edits.
 - **Day 5, not pinned:** `v2-day5` General 0.13, `1202e87e472f`, `work/integrated-mvjo65o3/V2-integrated-1202e87e472f.zip`, SHA-256 `dbc745f57fb5cab24726783d80ab8e43c62855c0f7415d584dd178903bbf183e`. 43 hashes checked. Only revision and checksum records differ from the trial kit.
 - **Thionville return, retired, rollback `../.trial-pin.zaLXtWfJ`:** `1350991b736d`, `work/TEST-gzewf0u1/V2-TEST-offer-11-1350991b736d.zip`, SHA-256 `40732e8944c3e7f47f752b8c52fbcce4941d586f0e1581c073a0c73202d14fcd`. Same 13 hashes as P72.
