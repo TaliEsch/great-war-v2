@@ -67,12 +67,13 @@ local function host_fixture(source)
     host.PG_Require('Utils.SaveLoad.Functions').Blacklist_Function = function() end
     local restricted = source and load(source .. 'pglua/Utils/Sandbox.lua', host).Sandbox
     -- Shared private field fixture: load the real map, check its objective rows.
-    local function field(dir, env, entry, phase, ground, route, expiry)
+    local function field(dir, env, entry, phase, ground, route, expiry, switch)
         local stock = 'MapScripts.FAR_20x22_MAP_03'
         local libs = sandbox()
         local function noop() end
         local single = route or entry == 'V2_WAIST_00'
-        local id = expiry and 'FAR_MAP_I_NORMAL_SIDE_A'
+        local id = switch and entry == 'B' and 'FAR_20x25_MAP_02_000_ALLIED_1918'
+            or expiry and 'FAR_MAP_I_NORMAL_SIDE_A'
             or ground
             or single and entry
             or 'FAR_20x25_MAP_02_000_ALLIED_1916'
@@ -125,6 +126,9 @@ local function host_fixture(source)
         local settlement = false
         local helper = expiry and 'MapScripts.V2_TESTOffset' or 'MapScripts.V2_TESTSalvage'
         local function allowed(key)
+            if switch then
+                return key == 'MapScripts.V2_TESTState' or entry == 'A' and key == 'MapScripts.V2_TESTSwitch'
+            end
             if entry == 'A' and key == helper and not ground then
                 settlement = true
                 return true
@@ -237,6 +241,9 @@ local function host_fixture(source)
             env.SetObjectiveText()
             confirm(rows[1] == 'DF ' .. entry .. '  R32  N0  Age' .. (expiry and '0' or '17'))
             confirm(hidden == false and #rows == 4 and rows[4] == id)
+            if switch then
+                return rows[2]
+            end
             if survey then
                 survey_rows(env, rows)
             end

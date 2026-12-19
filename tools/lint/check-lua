@@ -47,6 +47,7 @@ probes=(
     tools/lua/V2_TESTSalvage.lua
     tools/lua/V2_TESTOffset.lua
     tools/lua/V2_TESTSettlement.lua
+    tools/lua/V2_TESTSwitch.lua
 )
 "$lua" tools/lint/selene-std.lua "$out" "${probes[@]}" "${files[@]}"
 # Resolve custom standards only in private scratch, not from the project tree.
@@ -223,6 +224,15 @@ done
 forbid 21 'return require'
 forbid 20 'Phase01_ObjectiveObjects.MainObjective.main_timer_count = 1' W122 incorrect_standard_library_use
 forbid 20 'PGServer.Set_Object_Y = nil' W122 incorrect_standard_library_use
+
+accept 22 'return PGServer.Switch_Instance("B", "F1", "F1", "F2", "F2")'
+reject incorrect_standard_library_use 'PGServer.Switch_Instance("B")' check_selene 22 -
+reject incorrect_standard_library_use 'PGServer.Switch_Instance("B", "F1", "F1", 1, 2)' check_selene 22 -
+for i in {0..21}; do forbid "$i" 'return PGServer.Switch_Instance'; done
+for bad in PGServer.Kill_Object PGServer.Set_Object_Y PGServer.Set_Owner_Player PGServer.Load_Instance os PGGame require; do
+    forbid 22 "return $bad"
+done
+forbid 22 'PGServer.Switch_Instance = nil' W122 incorrect_standard_library_use
 
 # Collect both sets of diagnostics even during the initial cleanup.
 status=0

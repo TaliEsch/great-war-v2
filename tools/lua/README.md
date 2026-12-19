@@ -1,5 +1,6 @@
 # Private campaign and tactical TEST · Thionville and Belleau
 ## Interface
+- [Switch](../../docs/tests/switch.md): private A entry only. Request B before stock startup. On refusal run stock, echo bounded status in row 2. `test_switch.lua [LUA_ROOT/ STOCK_SRC/lua/]` exercises dispatch and fallback, not engine delivery.
 - [Forward block](../../ARCHITECTURE.md#forward-block): `lua5.1 tools/lua/block.lua [STOCK_SRC/lua/ [EXTRACTED_LUA/]]` replays shadow and active allocations through Core. With private sources also exercise stock DefenseUpdate, allocation, behaviour and reservation. Engine, timing, geometry, payment and sight are fixtures, not evidence of movement.
 - [Approach](../../docs/tests/approach.md) wraps the two public stock calls in shadow mode only. Inert stage imports, console and first two designer rows; no new timer or order. Replay the extracted entry against stock scripts and engine doubles.
 - [Route](../../docs/tests/route.md) wraps stock skirmish setup, phase and the existing tick. Only HUD row 1 changes. `test_route.lua [LUA_ROOT/ STOCK_SRC/lua/ ID X Y R]` checks one live ID, serial positions and loss without replacement.
@@ -17,7 +18,6 @@
 - Per radius: fresh set, unrounded distance check, 128 references plus one overflow probe. Unsupported firing types or malformed names invalidate the sample. Require Building case-insensitively (`Design/Misc.lua:649`, `TWG_TestMap_02_NoTrenches.lua:150`).
 - Occupation needs two distinct player refs with opposite factions and capacity 1 or 2. Zero capacity gives `?/?`. Neither zero companies nor an absent owner implies destruction. Flags are not hit points.
 - No native delivery receipt. Even a matching centre cannot prove cover, payment, continuity or absence of a rebuild. A reported rectangle does not prove movement or construction rights.
-
 ## Side effects
 - For Work and Dig only Survey wraps display callbacks. Bind `require('MapScripts.V2_TESTSurvey')(require('MapScripts.V2_TESTBounds'))` after Ground; Dig passes `(bounds, low, high)` instead. No new timer, game writes or logs.
 - Row 2: D setup, L live. Row 3 **only** in deployment: alternate frozen first fill E with the [loaded bounds](V2_TESTBounds.lua) every two samples. See [timing](../../docs/tests/deep-front.md#thionville-test--read-before-building).

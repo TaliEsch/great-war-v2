@@ -1,5 +1,6 @@
 # Repository quality tools
 ## Interface
+- Only `V2_TESTSwitch` can request a tactical redirect. Check arity and strings for the explicit mapping; no load, ownership or position writes.
 - `tools/check` owns the gate; CI uses it for every PR. Run from the repository root.
 - `install-lua DIR` and `install-clones DIR` provision pinned Linux executables under the same
   owned mode-0700 venv (absolute path). Install once, before running offline checks.
@@ -36,5 +37,4 @@
 - PR preparation may create a single `style: format` commit on the named author branch only.
 - Local checks stay offline. CI provisions pinned tools only in its temporary venv.
 - No game, editor, profile or Steam access. Only local data/API and sample checks read private reference data.
-- Vulture, jscpd and their negative controls run with the gate; mutation testing is a separate report-only user timer.
-- Nightly reports queue; pause mutation for game/editor activity or ≥85°C. Only active time counts.
+- Vulture, jscpd and their negative controls run with the gate; mutation testing is a separate report-only user timer. Nightly reports queue; pause mutation for game/editor activity or ≥85°C. Only active time counts.

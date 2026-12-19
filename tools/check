@@ -120,6 +120,7 @@ LUA
 "$v/usr/bin/lua5.1" tools/lua/block.lua
 "$v/usr/bin/lua5.1" tools/lua/handover.lua
 "$v/usr/bin/lua5.1" tools/lua/front.lua
+"$v/usr/bin/lua5.1" tools/lua/test_switch.lua
 "$v/usr/bin/lua5.1" tools/lua/finish.lua
 "$v/usr/bin/lua5.1" tools/lua/test_state.lua
 "$v/usr/bin/lua5.1" tools/lua/test_entry.lua
