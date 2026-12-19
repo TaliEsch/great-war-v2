@@ -10,6 +10,24 @@ local function arrange(fault, a, b, env, point)
     if fault == 'timeout' then
         env.MapData.Override_Victory = false
     end
+    if fault == 'expiry' then
+        env.MapData.Override_Victory_Value = 3
+    end
+    if fault == 'contested' then
+        b.CPoints.CPointsOwned = 1
+    end
+    if fault == 'intact' then
+        point.angle, point.flags = -90, '001'
+    end
+    if fault == 'missing angle' then
+        point.angle = nil
+    end
+    if fault == 'missing x' then
+        point.x = nil
+    end
+    if fault == 'missing y' then
+        point.y = nil
+    end
     if fault == 'occupied' then
         point.companies = '0/1'
     end
@@ -57,7 +75,7 @@ local function exercise(fault, expected, writes)
         visit(ref, id, {
             x = point.x,
             y = point.y,
-            degree = math.floor(point.angle + 0.5),
+            degree = point.angle and math.floor(point.angle + 0.5),
             angle = point.angle,
             tag = point.tag,
             owner = point.owner,
@@ -138,11 +156,17 @@ local function exercise(fault, expected, writes)
     confirm(log == 'V2 X 3380 13220 ' .. result)
     confirm(reads <= 1 + writes)
 end
+exercise('intact', 'X Basic F2>F1 001 @-90', 1)
 exercise('hit', 'X Basic F2>F1 011 @270', 1)
 exercise('console', 'X Basic F2>F1 011 @270', 1)
 for _, fault in ipairs({
     'split',
     'timeout',
+    'expiry',
+    'contested',
+    'missing angle',
+    'missing x',
+    'missing y',
     'occupied',
     'unreadable',
     'wrong',

@@ -52,6 +52,7 @@ local function take(read, a, b, runtime, root, cfg)
         return 'Site unclear: ' .. result
     end
     event.kind, event.round = 'salvage_sweep', 0
+    -- Stock uses 7 for an accepted AI surrender; other overrides are not a handover.
     event.accepted = MapData.Override_Victory == true and MapData.Override_Victory_Value == 7
     event.control, event.lost = a.CPoints.CPointsOwned, b.CPoints.CPointsOwned
     runtime.core.dispatch(runtime, root, event)

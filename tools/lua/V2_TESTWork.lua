@@ -6,6 +6,7 @@ end
 
 local function identity(ref)
     if ref and PGGame.Is_Object_Valid(ref) == true then
+        -- SetupPGGlobals reserves 32767 as the invalid object ID.
         local id = PGGame.Get_Object_ID(ref)
         if type(id) == 'number' and id > 0 and id ~= 32767 and id < 2 ^ 31 and id == math.floor(id) then
             return id

@@ -9,10 +9,10 @@ local rule = { id = 'salvage', version = 1, events = { salvage_sweep = true } }
 ---@field control integer
 ---@field lost integer
 ---@field accepted boolean
----@field x number
----@field y number
+---@field x? number
+---@field y? number
 ---@field tag string
----@field angle number
+---@field angle? number
 ---@field flags string
 ---@field owner string
 ---@field companies string
@@ -33,7 +33,11 @@ end
 ---@param cfg V2SalvageData
 ---@return boolean
 local function site(e, cfg)
+    -- The copied rows in the Bezonvaux pilot span Y [3680,15160); see docs/designs/deep-front.md.
     return e.tag == 'B'
+        and type(e.x) == 'number'
+        and type(e.y) == 'number'
+        and type(e.angle) == 'number'
         and math.abs(e.x - cfg.x) <= 1
         and math.abs(e.y - cfg.y) <= 1
         and e.y >= 3680
