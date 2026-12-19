@@ -71,7 +71,7 @@ local function shift(read, id, a, b, runtime, root, cfg, cap)
     PGServer.Set_Object_Y(ref, y)
     local again, new_id, sample, row = settlement.observe(read, { x = cfg.x, y = y })
     if again == ref and new_id == id and moved(event, sample, y) then
-        return 'Shifted: ' .. row
+        return 'Now ' .. row
     end
     return 'Shift unconfirmed'
 end

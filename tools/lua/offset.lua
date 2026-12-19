@@ -208,7 +208,7 @@ local function exercise(fault, writes, expected)
         )
     end
 end
-exercise('hold', 1, 'Shifted: B03 8660,-9980 @90 F1 001 0/0')
+exercise('hold', 1, 'Now B03 8660,-9980 @90 F1 001 0/0')
 exercise('noop', 1, 'Shift unconfirmed')
 exercise('change', 1, 'Shift unconfirmed')
 exercise('error', 1, 'Shift unknown')
