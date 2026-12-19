@@ -70,6 +70,7 @@ def player_only(files):
         b"client_set_victory_scale",
         b"kill_object",
         b"killhq",
+        b"set_owner_player",
         b"aieventtest",
         b"hardchoice_ai_surrender_as_",
         b"main_timer_count",
@@ -926,6 +927,7 @@ LAYERS_GUIDE = "docs/tests/layers.md"
 GROUND_GUIDE = "docs/tests/ground.md"
 WALLET_GUIDE = "docs/tests/wallet.md"
 TEST_GUIDE = "docs/tests/fast-return.md"
+SALVAGE_GUIDE = "docs/tests/salvage.md"
 TEST_ROOT = "V2_TEST"
 
 
@@ -1047,6 +1049,30 @@ def finish_archive(rev, out, *, winner, scale, validate):
     """Only TEST gate: no caller-supplied payload, basename, root or installation option."""
     files = finish_files(rev, winner=winner, scale=scale)
     return _test_archive(rev, out, files, f"{winner}-{scale}", validate)
+
+
+def salvage_files(rev):
+    """Add one Core decision and in-place ownership request to the stock surrender event."""
+    files = finish_files(rev, winner="offer", scale=11)
+    folder = LUA + "MapScripts/"
+    scripts = ("tools/lua/V2_TESTSalvage.lua", "tools/lua/V2_TESTWork.lua")
+    modules = (*CORE_MODULES, "Mechanics/salvage", "Mechanics/salvageData")
+    blobs = snapshot(rev, [*scripts, *(f"mod/{LUA}V2/{m}.lua" for m in modules)])
+    for script in scripts:
+        files[folder + Path(script).name] = blobs.pop(script)
+    files.update({name.removeprefix("mod/"): data for name, data in blobs.items()})
+    entry = folder + "V2_FrontA.lua"
+    callback = b"require('MapScripts.V2_TESTOffer')"
+    require(files[entry].count(callback) == 1)
+    wrapped = b"require('MapScripts.V2_TESTSalvage')(" + callback + b",require('MapScripts.V2_TESTWork'))"
+    files[entry] = files[entry].replace(callback, wrapped)
+    _test_identity(files, "salvage", "Accept surrender in May. Keep one empty trench near X.", "CAPTURE   /   X")
+    return files
+
+
+def salvage_archive(rev, out, validate):
+    """Never include these callbacks in a daily, trial or normal campaign."""
+    return _test_archive(rev, out, salvage_files(rev), "salvage", validate)
 
 
 def _wallet_files(rev):
@@ -1242,6 +1268,7 @@ def ground_archive(rev, out, lua, *, dig=False):
 def _test_archive(rev, out, files, name, validate):
     guide = {
         "route": ROUTE_GUIDE,
+        "salvage": SALVAGE_GUIDE,
         "march": ROUTE_GUIDE,
         "approach": APPROACH_GUIDE,
         "entry": ENTRY_GUIDE,

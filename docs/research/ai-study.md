@@ -1,5 +1,7 @@
 # Better AI · when does the opponent make you reconsider?
 
+**Parked · 19 Dec, AI Study 2 §1.2:** [P77e](../tests/E67.md) mismatch: OffenseManager switches recruits to `STATE_COMBAT` at 2 s, before DefenseManager’s 5 s `AllocateToTrenches`; `Picket.lua`’s `guarded()` also holds two static HQ guards contrary to the owner’s threat-based defence.
+
 16 December 2026 · [W39](../../workers/W39.md) · research only, against V2 `2925e29` and the private build 17044257 references. **No AI change.** See the [17 Dec replays and stock observation](#living-experiment-record). [Owner sequence and clarification](../../OWNER-DECISIONS.md#evening-follow-up--better-opponent-in-order) · [original questions](ai-opponent.md) · [decision standard](../designs/strategy.md#what-counts-as-an-improvement).
 
 **Keep the stock commander. First establish what it already does in both roles. [Stock fixtures](#0--establish-controls-before-any-change) · [experiments](#shortlist-and-rejection-tests) · [scorecard](#scoring-and-interpretation) · [living record](#living-experiment-record).** My first comparison after that is whether a defender that can *consider* its ordinary counter-move earlier, on first real pressure, makes it worth keeping a reserve. The alternative is to press on while the opponent is committed elsewhere. Measure both flanks, including when a brief probe is recalled. If it is easy to bait the defender out, or there is no live wait left to shorten, drop the change. Do not substitute an automatic attack.

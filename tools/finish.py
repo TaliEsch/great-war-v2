@@ -24,6 +24,7 @@ def build(*, winner, scale):
         rev = pkg.revision(pkg.LAYERS_GUIDE)
         return pkg.layers_archive(rev, Path(tempfile.mkdtemp(prefix="TEST-", dir=pkg.WORK)))
     readers = {
+        "salvage": (pkg.SALVAGE_GUIDE, pkg.salvage_archive, "salvage"),
         "approach": (pkg.APPROACH_GUIDE, pkg.approach_archive, "block"),
         "wallet": (pkg.WALLET_GUIDE, pkg.wallet_archive, "test_wallet"),
         "duty": (pkg.DUTY_GUIDE, pkg.duty_archive, "test_wallet"),
@@ -44,7 +45,7 @@ def build(*, winner, scale):
         return pkg.ground_archive(rev, Path(tempfile.mkdtemp(prefix="TEST-", dir=pkg.WORK)), lua, dig=winner == "dig")
     rev = pkg.revision(reader[0] if reader else pkg.TEST_GUIDE)
     src = pkg.WORK / "game/ModTools/src"
-    if not reader:
+    if not reader or winner == "salvage":
         pkg.front_stock(src)
 
     def validate(root):
@@ -54,6 +55,8 @@ def build(*, winner, scale):
         if winner == "duty":
             params.append(winner)
         paths = [str(root / pkg.LUA) + "/", str(src / "lua") + "/"]
+        if winner == "salvage":
+            subprocess.run([lua, "tools/lua/finish.lua", *paths, "offer", "11"], cwd=pkg.ROOT, check=True)
         if winner == "approach":
             paths.reverse()
         subprocess.run(
@@ -81,6 +84,7 @@ if __name__ == "__main__":
             "clock",
             "hq",
             "offer",
+            "salvage",
             "wallet",
             "ground",
             "dig",

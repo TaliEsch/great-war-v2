@@ -44,6 +44,7 @@ probes=(
     tools/lua/V2_TESTEntry.lua
     tools/lua/V2_TESTRoute.lua
     tools/lua/V2_TESTApproach.lua
+    tools/lua/V2_TESTSalvage.lua
 )
 "$lua" tools/lint/selene-std.lua "$out" "${probes[@]}" "${files[@]}"
 # Resolve custom standards only in private scratch, not from the project tree.
@@ -196,6 +197,17 @@ done
 forbid 18 'DefenseManager.SpawnDefenders = nil' W122 incorrect_standard_library_use
 forbid 15 'return DefenseManager'
 reject incorrect_standard_library_use 'PGServer.Console_Log(1)' check_selene 18 -
+
+accept 19 'PGServer.Set_Owner_Player(1, 2)'
+accept 19 'PGServer.Console_Log("X")'
+reject incorrect_standard_library_use 'PGServer.Console_Log(1)' check_selene 19 -
+reject incorrect_standard_library_use 'PGServer.Set_Owner_Player(1)' check_selene 19 -
+for i in {0..18}; do forbid "$i" 'return PGServer.Set_Owner_Player'; done
+for bad in PGGame Force_Team_Win AIEventTest PGServer.Kill_Object Create_Timer MapData.SideAInfo os; do
+    forbid 19 "return $bad"
+done
+forbid 19 'MapData.Override_Victory = true' W122 incorrect_standard_library_use
+forbid 19 'PGServer.Set_Owner_Player = nil' W122 incorrect_standard_library_use
 
 # Collect both sets of diagnostics even during the initial cleanup.
 status=0

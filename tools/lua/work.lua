@@ -102,6 +102,8 @@ check('A05 1420,-1180 @90 F1 001 0/1', trench(6, 'FIRING_TRENCH_ADVANCED_05', -1
 check('none', trench(7, 'FIRING_TRENCH_BASIC', 800, 601))
 check('?pos/?pos', trench(8, 'FIRING_TRENCH_BASIC_06', 0, 0))
 check('?id/?id', { id = 0, name = 'OTHER' })
+check('?id/?id', { id = 32767, name = 'OTHER' })
+check('?id/?id', { id = 2 ^ 31, name = 'OTHER' })
 check('?id/?id', { id = 1.5, name = 'OTHER' })
 check('?id/?id', { id = math.huge, name = 'OTHER' })
 check('?pos/?pos', { id = 100, name = 'OTHER\n' })
@@ -118,6 +120,33 @@ check('?cap/?cap', unpack(many))
 confirm(steps == 258 and counts == 0)
 nearby = { strip }
 check('?cap/' .. basic, unpack(many))
+local function visitor()
+    local samples, before = {}, queries
+    local function visit(ref, id, sample)
+        confirm(strip == ref and strip.id == id)
+        samples[#samples + 1] = sample
+    end
+    nearby = many
+    confirm(read(x, y, false, visit) == '?cap' and radius == 80 and queries == before + 1)
+    nearby = { strip, trench(7, 'FIRING_TRENCH_BASIC', 0, 2) }
+    confirm(read(x, y, false, visit) == 'multi' and #samples == 0)
+    nearby = { strip }
+    read(x, y, false, visit)
+    confirm(#samples == 1 and samples[1].owner == '?')
+    map.SideAInfo.PlayerRef, map.SideBInfo.PlayerRef = one, two
+    confirm(read(x, y, false, visit) == basic and #samples == 2)
+    local data = samples[2]
+    confirm(data.tag == 'B02' and data.owner == 'F1' and data.flags == '001')
+    confirm(
+        data.degree == 90 and data.angle == 89.976 and data.x == x and data.y == y and data.companies == '0/1'
+    )
+    strip.owner = { id = one.id, side = one.side }
+    read(x, y, false, visit)
+    confirm(#samples == 3 and samples[3].owner == '?')
+    strip.owner = one
+    map.SideAInfo.PlayerRef, map.SideBInfo.PlayerRef = two, one
+end
+visitor()
 strip.facing = -360
 local widest = '?cap/B02 2420,-1180 @-360 F1 001 0/1'
 check(widest, unpack(many))

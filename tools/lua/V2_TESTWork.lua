@@ -6,8 +6,9 @@ end
 
 local function identity(ref)
     if ref and PGGame.Is_Object_Valid(ref) == true then
+        -- SetupPGGlobals reserves 32767 as the invalid object ID.
         local id = PGGame.Get_Object_ID(ref)
-        if type(id) == 'number' and id > 0 and id < 2 ^ 53 and id == math.floor(id) then
+        if type(id) == 'number' and id > 0 and id ~= 32767 and id < 2 ^ 31 and id == math.floor(id) then
             return id
         end
     end
@@ -43,9 +44,20 @@ local function faction(player)
     return '?'
 end
 
-local function owner(ref)
+local function owner(ref, strict)
     local player = PGGame.Get_Object_Owner_Player(ref)
-    return player and identity(player) and faction(player) or '?'
+    local id = identity(player)
+    if not id then
+        return '?'
+    end
+    local side = faction(player)
+    if strict then
+        local team = side == 'F1' and MapData.SideAInfo or MapData.SideBInfo
+        if team.PlayerRef ~= player or identity(team.PlayerRef) ~= id then
+            return '?'
+        end
+    end
+    return side
 end
 
 local function count(ref, player, limit)
@@ -86,19 +98,32 @@ end
 local function facing(ref)
     local ok, angle = pcall(PGGame.Get_Object_Facing, ref)
     if ok and type(angle) == 'number' and angle >= -360 and angle <= 360 then
-        return tostring(math.floor(angle + 0.5))
+        return tostring(math.floor(angle + 0.5)), angle
     end
     return '?'
 end
 
-local function describe(ref, centre)
-    local known, side = pcall(owner, ref)
+local function describe(ref, centre, visit)
+    local known, side = pcall(owner, ref, visit ~= nil)
     local measured, amounts = pcall(occupation, ref)
     local bits = flag(ref, 'Dead') .. flag(ref, 'Damaged') .. flag(ref, 'CanGarrison')
-    return table.concat(
-        { centre, '@' .. facing(ref), known and side or '?', bits, measured and amounts or '?/?' },
-        ' '
-    )
+    local degree, angle = facing(ref)
+    local tier, companies = known and side or '?', measured and amounts or '?/?'
+    local text = table.concat({ centre, '@' .. degree, tier, bits, companies }, ' ')
+    if visit then
+        local id = assert(identity(ref), 'stale')
+        visit(ref, id, {
+            tag = kind(ref),
+            x = PGGame.Get_Object_X(ref),
+            y = PGGame.Get_Object_Y(ref),
+            degree = tonumber(degree),
+            angle = angle,
+            flags = bits,
+            owner = tier,
+            companies = companies,
+        })
+    end
+    return text
 end
 
 local function position(ref, x, y, radius)
@@ -113,7 +138,7 @@ local function position(ref, x, y, radius)
     end
 end
 
-local function result(commands, matches, witness, centre)
+local function result(commands, matches, witness, centre, visit)
     if commands and next(commands) then
         return '?hq'
     end
@@ -122,10 +147,10 @@ local function result(commands, matches, witness, centre)
     elseif matches > 1 then
         return 'multi'
     end
-    return describe(witness, centre)
+    return describe(witness, centre, visit)
 end
 
-local function inspect(set, x, y, radius, commands)
+local function inspect(set, x, y, radius, commands, visit)
     local seen, refs, size, matches = {}, {}, 0, 0
     local witness, centre
     for ref in PGGame.ObjectSet_Values(set) do
@@ -150,15 +175,15 @@ local function inspect(set, x, y, radius, commands)
             witness, centre = ref, found
         end
     end
-    return result(commands, matches, witness, centre)
+    return result(commands, matches, witness, centre, visit)
 end
 
-local function sample(x, y, radius)
+local function sample(x, y, radius, visit)
     local set = PGGame.Create_ObjectSet()
     if not set or PGGame.Collect_Objects_In_Range_Of_Point(set, x, y, radius) ~= nil then
         return '?set'
     end
-    return inspect(set, x, y, radius)
+    return inspect(set, x, y, radius, nil, visit)
 end
 
 -- Player dig control: search every returned building, not a chosen position or owner.
@@ -176,12 +201,12 @@ local function census(low, high)
     return inspect(set, low, high, nil, { [left] = true, [right] = true })
 end
 
-local function scan(x, y, radius)
-    local ok, row = pcall(sample, x, y, radius)
+local function scan(x, y, radius, visit)
+    local ok, row = pcall(sample, x, y, radius, visit)
     return ok and row or '?api'
 end
 
-return function(x, y, dig)
+return function(x, y, dig, visit)
     if not coordinate(x) or not coordinate(y) then
         return '?'
     end
@@ -191,6 +216,11 @@ return function(x, y, dig)
         end
         local ok, row = pcall(census, x, y)
         return ok and row or '?api'
+    end
+    if visit then
+        -- The capture rule needs only the exact site. A wide query can overflow
+        -- on nearby infantry; never infer anything about the surrounding sector.
+        return scan(x, y, 80, visit)
     end
     local row = scan(x, y, 1000)
     if row:sub(1, 1) ~= '?' then
