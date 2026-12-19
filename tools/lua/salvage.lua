@@ -3,7 +3,7 @@ local fixture, confirm = dofile('tools/lua/harness.lua')
 local dir, source = arg[1], arg[2]
 local load, sandbox, restricted = fixture(source)
 local home = dir or 'mod/Data/luaversions/current/lua/'
-local function arrange(fault, a, b, env, point)
+local function arrange(fault, a, b, env)
     if fault ~= 'split' then
         a.CPoints.CPointsOwned, b.CPoints.CPointsOwned = 6, 0
     end
@@ -16,6 +16,8 @@ local function arrange(fault, a, b, env, point)
     if fault == 'contested' then
         b.CPoints.CPointsOwned = 1
     end
+end
+local function site(fault, point)
     if fault == 'intact' then
         point.angle, point.flags = -90, '001'
     end
@@ -144,7 +146,8 @@ local function exercise(fault, expected, writes)
     local wrap = load(file .. 'V2_TESTSalvage.lua', env)
     wrap(offer, read)(a, b, sides)
     confirm(calls == 1 and reads == 0 and receipts == 0)
-    arrange(fault, a, b, env, point)
+    arrange(fault, a, b, env)
+    site(fault, point)
     for i = 1, 2 do
         local a1, gap, a2 = env.MainObjectiveTimerComplete('a', 'b')
         confirm(a1 == 'b' and gap == nil and a2 == 'a' and updates == i)
