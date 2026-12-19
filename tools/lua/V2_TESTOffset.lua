@@ -5,27 +5,36 @@ local function show(text)
     settlement.show(PGServer, Phase01_ObjectiveObjects, Misc, 'V2 offset ', text)
 end
 
--- Both ends must still be single-ended. Reject even non-firing buildings
--- within one adjacent trench centre of either site or the gap between them.
+-- Both ends must still be single-ended. A stock end lies one unbuilt diagonal
+-- beyond the new west tip (P71b C:52562–63). Require that separate cap
+-- at its own socket throughout, never a join or a free-form exclusion.
 local anchors = {
     FIRING_TRENCH_BASIC_03 = 0,
     TRENCH_CONNECTOR_01_02 = -960,
     TRENCH_CONNECTOR_01_05 = 960,
 }
-local function footprint(read, cfg, vacant)
-    local seen, count = {}, 0
+local function footprint(read, cfg, neighbour)
+    local seen, count, cap = {}, 0, nil
     local function inspect(id, name, x, y)
         local dx, dy = x - cfg.x, y - cfg.y
-        if math.abs(dx) <= 1922 and dy >= cfg.delta - 1100 and dy <= 1100 then
+        if math.abs(dx + 1440) <= 1 and math.abs(dy - cfg.delta + 800) <= 1 then
+            assert(not cap and name == 'TRENCH_CONNECTOR_01_05', 'joined')
+            cap = id
+        elseif math.abs(dx) <= 1922 and dy >= cfg.delta - 1100 and dy <= 1100 then
             local offset = anchors[name]
-            assert(not vacant and offset and not seen[offset], 'occupied')
+            assert(neighbour and offset and not seen[offset], 'occupied')
             assert(math.abs(dx - offset) <= 1 and math.abs(dy) <= 1, 'adjacent')
             seen[offset], count = id, count + 1
         end
     end
     local result = read(cfg.y - 1, cfg.y + 1, true, inspect)
-    if result:sub(1, 1) ~= '?' and count == (vacant and 0 or 3) then
-        return vacant or seen[0]
+    if result:sub(1, 1) == '?' or not cap then
+        return
+    end
+    if not neighbour and count == 0 then
+        return cap
+    elseif neighbour == cap and count == 3 then
+        return seen[0]
     end
 end
 
@@ -42,7 +51,7 @@ local function moved(before, after, y)
     return settlement.same_work(before, after) and before.owner == after.owner and math.abs(after.y - y) <= 1
 end
 
-local function shift(read, id, a, b, runtime, root, cfg)
+local function shift(read, id, a, b, runtime, root, cfg, cap)
     local ref, key, event, result = settlement.observe(read, cfg)
     if not ref or key ~= id then
         return 'No match: ' .. result
@@ -50,7 +59,7 @@ local function shift(read, id, a, b, runtime, root, cfg)
     event.kind, event.round = 'offset_hold', 0
     event.expired = expired()
     event.home, event.away = a.CPoints.CPointsOwned, b.CPoints.CPointsOwned
-    event.isolated = footprint(read, cfg, false) == key
+    event.isolated = footprint(read, cfg, cap) == key
     runtime.core.dispatch(runtime, root, event)
     local slot = root.slots.offset
     ---@type V2OffsetState
@@ -73,15 +82,15 @@ return function(read)
         return
     end
     local ready, runtime, root, cfg = pcall(settlement.start, require, 'offset')
-    local arm, pending, clear
+    local arm, pending, cap
     -- Stock creates the actual list rows on a delayed setup tick. Only then
     -- sample the untouched world; never re-arm on a subsequent HUD redraw.
     local function initial(...)
         if pending then
             pending = nil
-            local ok, empty = pcall(footprint, read, cfg, true)
-            clear = ok and empty
-            pcall(show, clear and 'Clear: leave Basic empty' or 'Site unavailable')
+            local ok, neighbour = pcall(footprint, read, cfg)
+            cap = ok and neighbour
+            pcall(show, cap and 'Clear: leave Basic empty' or 'Site unavailable')
         end
         return ...
     end
@@ -98,10 +107,10 @@ return function(read)
             pending = true
         elseif phase == 'begin' then
             pending = nil
-            if not clear then
+            if not cap then
                 return
             end
-            local id = footprint(read, cfg, false)
+            local id = footprint(read, cfg, cap)
             arm(function()
                 local home, away = sides()
                 if
@@ -111,7 +120,7 @@ return function(read)
                     and a.CPoints.CPointsMax == 6
                     and b.CPoints.CPointsMax == 6
                 then
-                    return shift(read, id, a, b, runtime, root, cfg)
+                    return shift(read, id, a, b, runtime, root, cfg, cap)
                 end
                 return 'No isolated Basic'
             end)

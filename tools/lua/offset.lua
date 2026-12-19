@@ -25,6 +25,19 @@ local function install(phase, expiry)
     end
     return env, function() end
 end
+local function surroundings(fault, neighbour, building, trench)
+    if fault == 'joined' then
+        building[8] = trench(20, 'Firing_Trench_Basic', 1920, 0)
+    end
+    if fault == 'wire' then
+        building[8] = trench(20, 'Defensive_Wire', 0, -1600)
+    end
+    if fault == 'neighbour' then
+        neighbour.id = 22
+    elseif fault == 'link' then
+        neighbour.name = 'Trench_Connector_02C_02'
+    end
+end
 local function sector(fault, env)
     local trench, api, map, one, two = support.work_fixture(8659.99, -8380.02)
     local function side(player, team)
@@ -44,6 +57,10 @@ local function sector(fault, env)
     local west = trench(14, 'HQ_WEST', 5000, 0)
     local east = trench(15, 'HQ_EAST', -5000, 0)
     local building = { west, east, trench(16, 'Firing_Trench_Basic_03', 0, -3200) }
+    local neighbour = trench(21, 'Trench_Connector_01_05', -1440, -2400)
+    if fault ~= 'missing cap' then
+        building[#building + 1] = neighbour
+    end
     local centre = trench(17, 'Firing_Trench_Basic_03', 0, 0)
     centre[two] = 0
     api.Get_Object_By_Name = function(name)
@@ -58,24 +75,19 @@ local function sector(fault, env)
         set.objects = math.abs(centre.y - y) <= radius and { centre } or {}
     end
     if fault == 'existing' then
-        building[4] = centre
+        building[#building + 1] = centre
     end
     if fault == 'missing HQ' then
         table.remove(building, 2)
     end
     return centre,
         function()
-            building[4], building[5] = centre, trench(18, 'Trench_connector_01_02', -960, 0)
+            building[5], building[6] = centre, trench(18, 'Trench_connector_01_02', -960, 0)
             if fault ~= 'open end' then
-                building[6] = trench(19, 'Trench_Connector_01_05', 960, 0)
+                building[7] = trench(19, 'Trench_Connector_01_05', 960, 0)
             end
             return function()
-                if fault == 'joined' then
-                    building[7] = trench(20, 'Firing_Trench_Basic', 1920, 0)
-                end
-                if fault == 'wire' then
-                    building[7] = trench(20, 'Defensive_Wire', 0, -1600)
-                end
+                surroundings(fault, neighbour, building, trench)
                 if fault == 'replacement' then
                     centre.id = 42
                 end
@@ -204,13 +216,13 @@ for _, fault in ipairs({ 'clock', 'January', 'other', 'reload' }) do
     exercise(fault, 0, dir and 'DF A ' or 'none')
 end
 exercise('no HUD', 0, 'none')
-for _, fault in ipairs({ 'existing', 'missing HQ' }) do
+for _, fault in ipairs({ 'existing', 'missing HQ', 'missing cap' }) do
     exercise(fault, 0, 'Site unavailable')
 end
 exercise('open end', 0, 'No isolated Basic')
 exercise('replacement', 0, 'No match:')
 local refusals =
-    { 'joined', 'wire', 'early', 'win', 'offer', 'enemy', 'damaged', 'turned', 'troops', 'unknown' }
+    { 'joined', 'neighbour', 'link', 'wire', 'early', 'win', 'offer', 'enemy', 'damaged', 'turned', 'troops', 'unknown' }
 for _, fault in ipairs(refusals) do
     exercise(fault, 0, 'Stayed:')
 end
