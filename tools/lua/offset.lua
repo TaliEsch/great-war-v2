@@ -103,17 +103,8 @@ local function sector(fault, env)
             end
         end
 end
-local function exercise(fault, writes, expected)
-    local phases, returns, count, status = 0, 0, 0, 'none'
-    local env, verify = install(function()
-        phases = phases + 1
-        return phases, nil, 'done'
-    end, function(...)
-        returns = returns + 1
-        return ...
-    end)
-    verify()
-    local centre, deploy = sector(fault, env)
+local function objectives(env, fault)
+    local status = 'none'
     if fault == 'reload' then
         env.PG.IsLoad = true
     end
@@ -135,6 +126,22 @@ local function exercise(fault, writes, expected)
     env.Get_Instance_Name = function()
         return fault == 'other' and 'FAR_MAP_I_NORMAL_SIDE_B' or 'FAR_MAP_I_NORMAL_SIDE_A'
     end
+    return objective, function()
+        return status
+    end
+end
+local function exercise(fault, writes, expected)
+    local phases, returns, count = 0, 0, 0
+    local env, verify = install(function()
+        phases = phases + 1
+        return phases, nil, 'done'
+    end, function(...)
+        returns = returns + 1
+        return ...
+    end)
+    verify()
+    local centre, deploy = sector(fault, env)
+    local objective, reading = objectives(env, fault)
     env.PGServer = {
         Get_Current_Front_Age = function()
             return fault == 'January' and 1 or 0
@@ -170,18 +177,19 @@ local function exercise(fault, writes, expected)
     local shortened = fault ~= 'January' and fault ~= 'other' and fault ~= 'clock' and fault ~= 'reload'
     confirm((objective.main_timer_count == 45) == shortened, fault)
     if fault == 'hold' then
-        confirm(status == 'Clear: leave Basic empty')
+        confirm(reading() == 'Clear: leave Basic empty')
     end
     local live = deploy()
     phase('BATTLE')
     if fault == 'hold' then
-        confirm(status == 'Basic: hold to expiry')
+        confirm(reading() == 'Basic: hold to expiry')
     end
     live()
     objective.main_timer_count = fault == 'early' and 25 or 0.07
     for n = 1, 2 do
         local a, b, c = env.MainObjectiveTimerComplete('stock', nil, n)
         confirm(returns == n and a == 'stock' and b == nil and c == n)
+        local status = reading()
         confirm(
             count == writes and status:sub(1, #expected) == expected,
             fault .. ' ' .. count .. ' ' .. status
