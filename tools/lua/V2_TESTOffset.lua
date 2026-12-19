@@ -6,7 +6,7 @@ local function show(text)
 end
 
 -- Both ends must still be single-ended. A stock end lies one unbuilt diagonal
--- beyond the new west tip (P71b C:52562–63). Require that separate cap
+-- beyond the target west tip (P71b C:52562–63). Require that separate cap
 -- at its own socket throughout, never a join or a free-form exclusion.
 local anchors = {
     FIRING_TRENCH_BASIC_03 = 0,
