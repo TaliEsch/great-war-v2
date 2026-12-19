@@ -136,8 +136,10 @@ local function visitor()
     map.SideAInfo.PlayerRef, map.SideBInfo.PlayerRef = one, two
     confirm(read(x, y, false, visit) == basic and received == 2)
     confirm(data.tag == 'B02' and data.owner == 'F1' and data.flags == '001')
-    confirm(data.degree == 90 and data.angle == 89.976 and data.x == x and data.y == y and data.companies == '0/1')
-    strip.owner = {id=one.id, side=one.side}
+    confirm(
+        data.degree == 90 and data.angle == 89.976 and data.x == x and data.y == y and data.companies == '0/1'
+    )
+    strip.owner = { id = one.id, side = one.side }
     read(x, y, false, visit)
     confirm(received == 3 and data.owner == '?')
     strip.owner = one

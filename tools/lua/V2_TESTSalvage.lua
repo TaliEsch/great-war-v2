@@ -13,8 +13,12 @@ local function setup()
     local cfg = require('V2.Mechanics.salvageData')
     ---@type V2Runtime
     local runtime = {
-        config = require('V2.Config'), core = require('V2.Core'), hooks = require('V2.Hooks'),
-        store = require('V2.Store'), log = require('V2.Log'), util = require('V2.Util'),
+        config = require('V2.Config'),
+        core = require('V2.Core'),
+        hooks = require('V2.Hooks'),
+        store = require('V2.Store'),
+        log = require('V2.Log'),
+        util = require('V2.Util'),
         modules = { { rule = require('V2.Mechanics.salvage'), data = cfg } },
     }
     runtime.config = runtime.util.copy(runtime.config)
@@ -32,9 +36,14 @@ local function observe(read, cfg)
 end
 
 local function unchanged(before, after)
-    return after and after.owner == 'F1' and before.tag == after.tag
-        and before.x == after.x and before.y == after.y and before.angle == after.angle
-        and before.flags == after.flags and before.companies == after.companies
+    return after
+        and after.owner == 'F1'
+        and before.tag == after.tag
+        and before.x == after.x
+        and before.y == after.y
+        and before.angle == after.angle
+        and before.flags == after.flags
+        and before.companies == after.companies
 end
 
 local function take(read, a, b, runtime, root, cfg)

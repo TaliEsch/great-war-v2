@@ -33,8 +33,12 @@ end
 ---@param cfg V2SalvageData
 ---@return boolean
 local function site(e, cfg)
-    return e.tag == 'B' and math.abs(e.x - cfg.x) <= 1 and math.abs(e.y - cfg.y) <= 1
-        and e.y >= 3680 and e.y < 15160 and (math.abs(e.angle - 270) < 0.5 or math.abs(e.angle + 90) < 0.5)
+    return e.tag == 'B'
+        and math.abs(e.x - cfg.x) <= 1
+        and math.abs(e.y - cfg.y) <= 1
+        and e.y >= 3680
+        and e.y < 15160
+        and (math.abs(e.angle - 270) < 0.5 or math.abs(e.angle + 90) < 0.5)
 end
 
 ---@param state V2SalvageState
@@ -44,8 +48,12 @@ end
 ---@return V2RegionIntent[]
 function rule.step(state, event, cfg)
     if state.take == nil then
-        state.take = event.accepted == true and event.control == 6 and event.lost == 0
-            and site(event, cfg) and event.owner == 'F2' and event.companies == '0/0'
+        state.take = event.accepted == true
+            and event.control == 6
+            and event.lost == 0
+            and site(event, cfg)
+            and event.owner == 'F2'
+            and event.companies == '0/0'
             and (event.flags == '001' or event.flags == '011')
     end
     return state, {}

@@ -112,8 +112,14 @@ local function describe(ref, centre, visit)
     if visit then
         local id = assert(identity(ref), 'stale')
         visit(ref, id, {
-            tag = kind(ref), x = PGGame.Get_Object_X(ref), y = PGGame.Get_Object_Y(ref),
-            degree = tonumber(degree), angle = angle, flags = bits, owner = tier, companies = companies,
+            tag = kind(ref),
+            x = PGGame.Get_Object_X(ref),
+            y = PGGame.Get_Object_Y(ref),
+            degree = tonumber(degree),
+            angle = angle,
+            flags = bits,
+            owner = tier,
+            companies = companies,
         })
     end
     return text
