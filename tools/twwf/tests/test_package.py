@@ -12,7 +12,7 @@ from zipfile import ZIP_DEFLATED, ZIP_STORED, ZipFile
 from PIL import Image
 
 from tools import daily
-from tools.twwf import package
+from tools.twwf import game_data, package
 from tools.twwf.package import CSV, FIELDS, META, compare, compose, rows, stage
 
 
@@ -545,7 +545,11 @@ class FinishTest(unittest.TestCase):
             self.assertEqual(set(files), {META, package.CONFIG, package.ART, effect, CSV})
             with self.assertRaisesRegex(ValueError, "TEST content"):
                 package.player_only(files)
-            self.assertEqual(ET.fromstring(files[META]).findtext("ModInfo/Name"), "V2_TEST rain")
+            identity = ET.fromstring(files[META]).find("ModInfo")
+            self.assertEqual(identity.findtext("Name"), "V2_TEST rain")
+            self.assertEqual(identity.findtext("ModTypeText"), package.GENERAL)
+            self.assertEqual((out / "INSTALL.md").read_bytes(), Path(package.RAIN_GUIDE).read_bytes())
+            game_data.check_xml(selected[0], None)
             links = ET.fromstring(files[package.CONFIG]).findall("ModConfig/AdditionalGameObjectXMLFiles/Entry")
             self.assertEqual([entry.text for entry in links], ["V2_Rain.xml"])
             (rain,) = ET.fromstring(files[effect])
