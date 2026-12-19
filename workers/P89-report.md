@@ -1,0 +1,12 @@
+# P89 · Volunteers triggered a reward prompt before the rail purchase · 19 Dec 2026 UTC
+- Isolated offline 17044257, [reserve](../docs/tests/reserve.md) `8b189cdabf40` (`068216adfbfd…`, 8/8). C = `LogFile_0`, I = `InstanceLog_16000`.
+- `auto-manager-end`, `start-01…07`: no notice observed, activated once and restarted, General V2_TEST reserve RESERVE TRAINS alone Loaded. First views +153/+150 s.
+- `auto-campaign-5/end`, `setup-01…04`, `auto-briefing-end`: Allied Soldier May 1916, Begin 15:53:46, Continue 15:56:45, 6,000 Gold, 2,000 Supply, 1→2 RP.
+- `pan-09`, `map-01…05`: two ready French Infantry Corps at Châtillon-sur-Marne; Montmirail, Sézanne and Nogent-sur-Seine empty. No canteen at origin or Sézanne.
+- `control-02…09`: paired previews C16574/17239. One free move settled 16:01:45 I165978–84. Montmirail one on COOLDOWN, Châtillon one ready, no debit.
+- `tech-03/04`: Reserve Trains I required Volunteers and promised one extra move for a package at the next stop before arrival, 900 Gold base.
+- `tech-05/06`: applied Volunteers only, 2→1 RP. I166292–96 at 16:03:57.958: British spawn in 58, French in 1; neither arrival inspected.
+- I166298–300, `tech-06-full`: unexpected objective completion with +300 Supply and Continue. Still 6,000/2,000. No interaction; eventual credit unknown.
+- `phase:156` STOP 16:04:08.452; `runner:968–72` acknowledged, status 75, not a normal exit. No Reserve Trains unlock, local quote, payment or test of onward movement.
+- Both `Mod_Log` :20–21 resolved both XMLs. C7808→`InstanceServerLog_Client0` 144219→C8054, stock strategic I163145. First client overwritten; diagnostics in `state.txt`.
+- `runner:1033–43`: drained, peak 78.625°C, TEST removed, restoration confirmed. Exact manifest 66/66, 52 frame pairs.
