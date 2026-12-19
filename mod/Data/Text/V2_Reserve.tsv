@@ -1,4 +1,4 @@
 TEXT_V2_RESERVE_I	Reserve Trains I
-TEXT_V2_RESERVE_I_DESC	Buy a Care Package before moving reserves for one extra corps move this turn. Base fare: 900 Gold. Wait a turn to save the fare.
+TEXT_V2_RESERVE_I_DESC	Buy a Care Package at the next stop before the corps arrives. Move on once more this turn. Base fare: 900 Gold. No extra move if bought at departure.
 TEXT_V2_RESERVE_II	Reserve Trains II
-TEXT_V2_RESERVE_II_DESC	The base fare falls to 750 Gold. Care Packages still grant one extra corps move this turn and now add 10 maximum morale.
+TEXT_V2_RESERVE_II_DESC	Buy at the next stop before arrival. One extra move this turn for 750 Gold before discounts. Care Packages now add 10 maximum morale.
