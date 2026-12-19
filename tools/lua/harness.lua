@@ -163,12 +163,11 @@ local function host_fixture(source)
                         env.MainObjectiveTimerComplete = expiry
                         -- First call exercises real stock objective setup; later
                         -- phase replays replace the entire simulated world.
-                        local setup = env.SetObjectiveText
+                        local setup, initial = env.SetObjectiveText, true
                         env.SetObjectiveText = function(...)
-                            if setup then
-                                local run = setup
-                                setup = nil
-                                return run(...)
+                            if initial then
+                                initial = false
+                                return setup(...)
                             end
                         end
                     end

@@ -9,12 +9,13 @@ local neighbour = trench(2, 'FIRING_TRENCH_ADVANCED', -480, 800)
 local unrelated = { id = 3, name = 'Test debris-01' }
 local objects, queries, steps, counts = {}, 0, 0, 0
 local nearby, radius
-function api.Collect_Objects_In_Range_Of_Point(set, u, v, r)
+local function collect(set, u, v, r)
     confirm(not next(set) and u == x and v == y and (r == 1000 or r == 80))
     queries = queries + 1
     radius = r
     set.objects = r == 80 and nearby or objects
 end
+api.Collect_Objects_In_Range_Of_Point = collect
 local values = api.ObjectSet_Values
 function api.ObjectSet_Values(set)
     return values(set, function()
@@ -261,9 +262,10 @@ api.ObjectSet_Values = fail
 check('?api/?api')
 api.Collect_Objects_In_Range_Of_Point = fail
 confirm(read(x, y) == '?api/?api')
-api.Collect_Objects_In_Range_Of_Point = function()
+local function reject()
     return false
 end
+api.Collect_Objects_In_Range_Of_Point = reject
 confirm(read(x, y) == '?set/?set')
 api.Create_ObjectSet = function()
     return nil

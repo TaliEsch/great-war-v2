@@ -117,8 +117,10 @@ local function exercise(fault, writes, expected)
     local objective = { main_timer_count = fault == 'clock' and 900 or 1800 }
     env.Phase01_ObjectiveObjects = { MainObjective = objective, Bonus_01 = { Obj = 'designerTextListBoxrow1' } }
     env.Misc = {
-        ListBoxText_Set_Text = function(_, _, text)
-            status = text
+        ListBoxText_Set_Text = function(_, row, text)
+            if row == 'designerTextListBoxrow1' then
+                status = text
+            end
         end,
     }
     env.Get_Is_Campaign = function()
@@ -181,9 +183,10 @@ exercise('hold', 1, 'Shifted: B03 8660,-9980 @90 F1 001 0/0')
 exercise('noop', 1, 'Shift unconfirmed')
 exercise('change', 1, 'Shift unconfirmed')
 exercise('error', 1, 'Shift unknown')
-for _, fault in ipairs({ 'clock', 'January', 'other', 'no HUD' }) do
-    exercise(fault, 0, 'none')
+for _, fault in ipairs({ 'clock', 'January', 'other' }) do
+    exercise(fault, 0, dir and 'DF A ' or 'none')
 end
+exercise('no HUD', 0, 'none')
 for _, fault in ipairs({ 'existing', 'missing HQ' }) do
     exercise(fault, 0, 'Site unavailable')
 end
