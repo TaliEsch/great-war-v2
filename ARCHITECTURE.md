@@ -105,7 +105,7 @@ The retired [receipt experiment](docs/OBSERVER.md) only observed strategic repor
 
 ### Offensive preparation · One Intelligence Section
 
-Proposed private TEST. Set `MaxStartNewEspionageMissionsPerTurn` to one on the existing Intelligence Warfare I unlock, not on individual regions. Keep all existing unlocks, mission effects, chances, costs, calendars and buyers. The player must choose one front, not get a second mission from a different town or category. The engine may ignore the old limit. Check stock records and actual panels together. No commander change, mission scripting or activation of the offline Supply reservation.
+`tools.finish --TEST intel` uses the [campaign overlay](docs/tests/intel.md) shared with rain and reserve. Only [V2_Intel.xml](mod/Data/XML/V2_Intel.xml) and its two text keys change gameplay or labels. Check that both stock seats start unlimited and I has no competing setter. Set `MaxStartNewEspionageMissionsPerTurn` to one on the existing Intelligence Warfare I unlock, not on individual regions. Keep all existing unlocks, mission effects, chances, costs, calendars and buyers. The player must choose one front, not get a second mission from a different town or category. The engine may ignore the old limit. Check stock records and actual panels together. No commander change, mission scripting or activation of the offline Supply reservation.
 
 ### Seasons and mud · waterlogged airfields
 

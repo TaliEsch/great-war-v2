@@ -1,11 +1,11 @@
-# Lead handoff · 19 Dec 2026 · afternoon checkpoints
+# Lead handoff · 19 Dec 2026 · evening checkpoints
 
 ## Current state
 - Start at [active rules](OWNER-DECISIONS.md#active-rules), [SANITY](docs/SANITY.md), [ledger and clocks](PROGRESS.md), [next actions](PLAN.md) and [architecture](ARCHITECTURE.md). Read `../RUNNER-SAFETY.md` before runner work. A handoff is **not** clearance to launch.
 - [19 Dec requests](OWNER-DECISIONS.md#19-dec--campaign-first) recorded. Better AI parked **until last**. Keep its original timestamp and entry findings. Do not repeat the depot methods. No Home Front yet. [Growth met](docs/tests/E74.md): German Air Field I blocked in rain, built for 300 on dry ground. No weather reversal, AI or parity claim.
 - [Faster tests](docs/tests/fast-return.md): checked Soldier and Trainee paths for authorized 1916 starts. [P80b](docs/tests/E70.md) reached the Allied setup in 22 seconds. No 1914 campaign macro. Check contract-specific timing before any input. No load or speed shortcut.
 - [P82](docs/tests/E72.md) transferred an empty German Basic before removals, [P87c](docs/tests/E77.md) found it occupied. Close X. [P88/E78](docs/tests/E78.md) found the paid Basic at source only after expiry, missed the immediate result. Retire the hold. Last offset kit [P90/E80](workers/P90-contract.md), December surrender, not a hold. Keep both sites clear of Begin. Cancel each active placement tool immediately, never Esc in another mode. Aim for eight minutes left at campaign exit; seven required. Native restoration precedes tactical Lua; a campaign JSON store remains unproven.
-- [P86e/E76](docs/tests/E76.md) paid at departure, [P89b](docs/tests/E79.md) at empty Sézanne. The corps showed cooldown after one leg. Cut Reserve Trains. No replay. Next: [one scouting choice](PLAN.md#2-offensive-preparation--one-intelligence-section), P91/E81. No automatic credit for a stock purchase.
+- [P86e/E76](docs/tests/E76.md) paid at departure, [P89b](docs/tests/E79.md) at empty Sézanne. The corps showed cooldown after one leg. Cut Reserve Trains. No replay. Next: [one scouting choice](workers/P91-contract.md), P91/E81. Allied May 1916 Soldier. Inspect both offers on both fronts before paying once at Verdun. No automatic credit for a stock purchase.
 - [Day 5](docs/tests/E68.md) launched. Keep [Day 4.2](docs/TRIAL.md) for 22 Dec evening unless cancelled. No rebuild of that candidate, TEST, publishing or third Relief package.
 
 ## Decisions and evidence since the last handoff
