@@ -121,12 +121,15 @@ STRUCTURE = {
     "IsRefCounted",
     "StrategicRegionEffectStatesToTextIDs",
     "StrategicPurchaseSupplyCostResources",
+    "StrategicPurchaseCarePackageCostResources",
+    "StrategicPurchaseCarePackageBonusCorpsMovements",
     "Entry",
     "entry",
 }
 EXTERNAL = {
     OBJECT: "Faction1 Faction2 Faction1_Strategic Faction2_Strategic Discipline_Default AI_Avatar Firing_Trench_Basic "
     "Strategic_Region_Effect_Rainy_Season STRATEGIC_STRUCTURE_Air_Field_01 "
+    "TECH_NODE_Care_Packages_1 TECH_NODE_Care_Packages_2 "
     "STRATEGIC_STRUCTURE_Supply_Depot_01 TECH_NODE_Storage_And_Preservation_1",
     "Faction": "Faction1 Faction2 Faction1_Strategic Faction2_Strategic",
     "Instance": "FAR_20x25_MAP_02_000_ALLIED_1916 FAR_20x25_MAP_02_000_ALLIED_1918 "
@@ -191,7 +194,11 @@ def stock_symbols(stock):
 def attributes(node, path, parent):
     """Yield typed attribute references and reject unknown attributes."""
     allowed = {"append", "network"}
-    if node.tag == "FactionBuildableTypesUnlocked":
+    if node.tag in {
+        "FactionBuildableTypesUnlocked",
+        "StrategicPurchaseCarePackageCostResources",
+        "StrategicPurchaseCarePackageBonusCorpsMovements",
+    }:
         allowed.add("overwrite")
     if parent is None:
         allowed.update(("Name", "Variant", "Modify"))

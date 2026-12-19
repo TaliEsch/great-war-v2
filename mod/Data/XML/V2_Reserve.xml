@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ObjectTypeList>
+  <ObjectTypeClass Name="TECH_NODE_Care_Packages_1" Modify="">
+    <EncyclopediaComponent>
+      <ObjectNameTextID>TEXT_V2_RESERVE_I</ObjectNameTextID>
+      <ObjectDescriptionTextID>TEXT_V2_RESERVE_I_DESC</ObjectDescriptionTextID>
+    </EncyclopediaComponent>
+  </ObjectTypeClass>
+  <ObjectTypeClass Name="TECH_NODE_Care_Packages_2" Modify="">
+    <EncyclopediaComponent>
+      <ObjectNameTextID>TEXT_V2_RESERVE_II</ObjectNameTextID>
+      <ObjectDescriptionTextID>TEXT_V2_RESERVE_II_DESC</ObjectDescriptionTextID>
+    </EncyclopediaComponent>
+  </ObjectTypeClass>
+</ObjectTypeList>
