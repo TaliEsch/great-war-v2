@@ -1,7 +1,7 @@
 # Shared tools · offline controls
 
 ## Interface
-- `test_package.py` checks the isolated rain seal, single blocked tier, registration, text and daily rejection. It also checks the isolated Reserve Trains seal, both list overrides and refusal on a changed stock tier table. Check Intel’s one-start setter against the unlimited baseline. `test_game_data.py` rejects non-settable attributes and unknown blocked structures.
+- `test_package.py` checks the isolated rain seal, single blocked tier, registration, text and daily rejection. It also checks the isolated Reserve Trains seal, both list overrides and refusal on a changed stock tier table. Check Intel’s one-start setter against the unlimited baseline and About Face’s single upgrade against stock options, prices and brushes. `test_game_data.py` rejects non-settable attributes and unknown blocked structures.
 - Run `tools/check` at the repository root under a [heavy claim](../../../ARCHITECTURE.md#check-environment); likewise for focused runs such as `python3 -B -m unittest tools.twwf.tests.test_thermal`. `registered(*cases)` checks discovery counts without changing order or filters.
 - `test_thermal.py` exercises admission, monitoring, spikes, continuous heat across restarts, sparse evidence and lost sensor readings. `test_game_session.py` checks token handoff, peak and post-cleanup reporting with inert commands. `test_game_logs.py` checks private copies, launch boundaries, redaction and link refusals in fake homes.
 - `test_mutation.py` checks the nightly queue, pauses, cleanup and replay outcomes with fakes only; no real mutation campaign in CI.

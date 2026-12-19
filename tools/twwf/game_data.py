@@ -53,6 +53,7 @@ SCALARS = {
 }
 LISTS = {
     "ObjectTypes": OBJECT,
+    "UpgradesIntoList": OBJECT,
     "BuildableStrategicStructureObjects": OBJECT,
     "BlocksStructureTypes": OBJECT,
     "Types": OBJECT,
@@ -94,6 +95,7 @@ STRUCTURE = {
     "SmallIconName",
     "LargeIconName",
     "StrategicStructureComponent",
+    "StructureComponent",
     "TurnsToBuild",
     "Level",
     "RegionSupplyCapModifier",
@@ -131,7 +133,7 @@ STRUCTURE = {
 }
 EXTERNAL = {
     OBJECT: "Faction1 Faction2 Faction1_Strategic Faction2_Strategic Discipline_Default AI_Avatar Firing_Trench_Basic "
-    "Strategic_Region_Effect_Rainy_Season STRATEGIC_STRUCTURE_Air_Field_01 "
+    "Firing_Trench_Basic_03 Strategic_Region_Effect_Rainy_Season STRATEGIC_STRUCTURE_Air_Field_01 "
     "TECH_NODE_Care_Packages_1 TECH_NODE_Care_Packages_2 TECH_NODE_Intelligence_Warfare_1 "
     "STRATEGIC_STRUCTURE_Supply_Depot_01 TECH_NODE_Storage_And_Preservation_1",
     "SettableAttribute": "MaxStartNewEspionageMissionsPerTurn",
@@ -208,6 +210,7 @@ def attributes(node, path, parent):
         "FactionBuildableTypesUnlocked",
         "StrategicPurchaseCarePackageCostResources",
         "StrategicPurchaseCarePackageBonusCorpsMovements",
+        "UpgradesIntoList",
     }:
         allowed.add("overwrite")
     if parent is None:

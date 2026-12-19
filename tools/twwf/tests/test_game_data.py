@@ -71,6 +71,14 @@ return lib
             with self.assertRaisesRegex(ValueError, "unresolved text.*TEXT_V2_DEPOT_2"):
                 data.check_xml(self.mod, stock)
 
+    def test_upgrade_targets_are_objects(self):
+        upgrade = """<ObjectTypeClass Name="Base" Modify=""><StructureComponent>
+<UpgradesIntoList overwrite=""><Entry>Other</Entry></UpgradesIntoList>
+</StructureComponent></ObjectTypeClass>"""
+        self.assertEqual(self.objects(upgrade + '<ObjectTypeClass Name="Other"/>'), 1)
+        with self.assertRaisesRegex(ValueError, "unresolved ObjectTypeClass 'Other'"):
+            self.objects(upgrade + '<EffectTypeClass Name="Other"/>')
+
     def test_blocked_structure_needs_an_object(self):
         with self.assertRaisesRegex(ValueError, "unresolved ObjectTypeClass 'Unknown'"):
             self.objects("""

@@ -926,7 +926,7 @@ TEST_WALLET = "tools/lua/V2_TESTWallet.lua"
 RAIN_GUIDE = "docs/tests/rain.md"
 RESERVE_GUIDE = "docs/tests/reserve.md"
 INTEL_GUIDE = "docs/tests/intel.md"
-CAMPAIGN_GUIDES = {"rain": RAIN_GUIDE, "reserve": RESERVE_GUIDE, "intel": INTEL_GUIDE}
+CAMPAIGN_GUIDES = {"rain": RAIN_GUIDE, "reserve": RESERVE_GUIDE, "intel": INTEL_GUIDE, "turn": "docs/tests/turn.md"}
 LAYERS_GUIDE = "docs/tests/layers.md"
 GROUND_GUIDE = "docs/tests/ground.md"
 WALLET_GUIDE = "docs/tests/wallet.md"
@@ -1306,12 +1306,41 @@ def intel_stock(src):
     )
 
 
+def turn_stock(src):
+    """Pin the inherited price, opposite brushes and exact options being replaced."""
+    tree = ET.parse(src / "xml/Objects/Prototype_Test/Trench_Firing_Basic.xml")
+    base = "Firing_Trench_Basic"
+    (south,) = tree.findall(f"ObjectTypeClass[@Name='{base}']")
+    (north,) = tree.findall(f"ObjectTypeClass[@Name='{base}_03']")
+    require(north.get("Variant") == base)
+    require(north.find("StructureConstructionComponent") is None and north.find("AttributeDirectoryComponent") is None)
+    _stock_xml(south, "StructureConstructionComponent/InitialPrice", "<InitialPrice>2</InitialPrice>")
+    _stock_xml(
+        south,
+        "AttributeDirectoryComponent/DynamicBaseValues/Entry[Key='TacticalPrice']/Value",
+        "<Value><OverrideValue>2</OverrideValue></Value>",
+    )
+    for node, suffix in ((south, "04"), (north, "01")):
+        _stock_xml(node, "BrushComponent/BrushName", f"<BrushName>Trench_Firing_Basic_{suffix}</BrushName>")
+    _stock_xml(
+        north,
+        "StructureComponent/UpgradesIntoList",
+        '<UpgradesIntoList overwrite=""><Entry>Trench_Triangle_Test_03</Entry>'
+        "<Entry>Firing_Trench_Advanced_03</Entry></UpgradesIntoList>",
+    )
+
+
 def campaign_archive(rev, out, validate, *, kit):
     """Isolate one native campaign rule, with no commander or campaign override."""
     description, title, subject = {
         "rain": ("Rain blocks new airfields. Start a fresh 1916 campaign.", "WATERLOGGED", "AIRFIELDS"),
         "reserve": ("Buy an extra corps move with a Care Package.", "RESERVE TRAINS", "GOLD"),
         "intel": ("Choose one front to scout each turn.", "ONE SECTION", "ESPIONAGE"),
+        "turn": (
+            "Turn a north-facing Basic Trench towards the south. Test on a fresh 1914 front.",
+            "ABOUT FACE",
+            "TRENCHES",
+        ),
     }[kit]
     stem = kit.capitalize()
     labels = f"Data/Text/V2_{stem}.tsv"
@@ -1330,7 +1359,8 @@ def campaign_archive(rev, out, validate, *, kit):
         CSV: english_table(fallback_labels(source["mod/" + labels])),
         **{path: source["mod/" + path] for path in paths},
     }
-    _test_identity(files, kit, description, title, f"{subject}    /    1916 CAMPAIGN")
+    year = 1914 if kit == "turn" else 1916
+    _test_identity(files, kit, description, title, f"{subject}    /    {year} CAMPAIGN")
     return _test_archive(rev, out, files, kit, validate)
 
 
