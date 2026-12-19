@@ -1,6 +1,6 @@
 # V2 feature ledger · 19 December 2026 · day 5
 
-**Mechanics verified in-game: 2** ([ledger](features.json)). Latest: [battle variety](docs/tests/E47.md) at 2026-12-18T07:17:44Z. Growth due **2026-12-20T07:17:44Z**. Better Ai test due **2026-12-20T08:57:53Z**. Seasons And Mud test due **2026-12-21T06:02:09Z**. Claude flags stalls to the owner.
+**Mechanics verified in-game: 3** ([ledger](features.json)). Latest: [seasons and mud](docs/tests/E74.md) at 2026-12-19T09:20:47Z. Growth due **2026-12-21T09:20:47Z**. Better Ai test due **2026-12-20T08:57:53Z**. Claude flags stalls to the owner.
 
 **Verified milestones (separate, no growth credit):** [E10](docs/tests/E10.md) ×40 A→B with [E11](docs/tests/E11.md) ×11 A→A matched control; [E17](docs/tests/E17.md) German surrender → attacking Great Victory → Thionville 4→3; [E24](docs/tests/E24.md) loaded VALE bounds and saw two German companies in the May Advanced trench (narrow scan only); [E23](docs/tests/E23.md) Four Layers loaded and one company moved (no per-file effect inferred); [E25](docs/tests/E25.md) a paid trench returned empty on VALE after a hold and accepted a fresh garrison; [E27](docs/tests/E27.md) matched June after a push to the hold, ruling out this selector; [E40](docs/tests/E40.md) and [E41](docs/tests/E41.md) accepted the HQ handover; [E46](docs/tests/E46.md) also accepted expiry timing, not the full run. [E57](docs/tests/E57.md) verified one infantry crossing on Slice 2, not the whole launch.
 

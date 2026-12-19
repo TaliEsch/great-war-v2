@@ -1,7 +1,6 @@
 {
   "pending_tests": {
-    "better_ai": "2026-12-18T08:57:53Z",
-    "seasons_and_mud": "2026-12-19T06:02:09Z"
+    "better_ai": "2026-12-18T08:57:53Z"
   },
   "mechanics": {
     "deep_front":            {"verified_in_game": false, "evidence": null, "utc": null, "evaluator": null},
@@ -13,7 +12,12 @@
     },
     "home_front_choices":    {"verified_in_game": false, "evidence": null, "utc": null, "evaluator": null},
     "offensive_preparation": {"verified_in_game": false, "evidence": null, "utc": null, "evaluator": null},
-    "seasons_and_mud":       {"verified_in_game": false, "evidence": null, "utc": null, "evaluator": null},
+    "seasons_and_mud": {
+      "verified_in_game": true,
+      "evidence": "docs/tests/E74.md",
+      "utc": "2026-12-19T09:20:47Z",
+      "evaluator": "E74"
+    },
     "better_ai":             {"verified_in_game": false, "evidence": null, "utc": null, "evaluator": null},
     "rail_logistics":        {"verified_in_game": false, "evidence": null, "utc": null, "evaluator": null},
     "lessons_and_doctrine":  {"verified_in_game": false, "evidence": null, "utc": null, "evaluator": null},
