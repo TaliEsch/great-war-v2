@@ -143,8 +143,11 @@ local function position(ref, x, y, radius)
 end
 
 local function result(commands, matches, witness, centre, visit)
-    if commands and next(commands) then
-        return '?hq'
+    if commands then
+        if next(commands) then
+            return '?hq'
+        end
+        visit = nil -- the layout visitor already saw the full census
     end
     if matches == 0 then
         return 'none'
@@ -190,7 +193,7 @@ local function inspect(set, x, y, radius, commands, visit)
             witness, centre = ref, found
         end
     end
-    return result(commands, matches, witness, centre, not commands and visit or nil)
+    return result(commands, matches, witness, centre, visit)
 end
 
 local function sample(x, y, radius, visit)

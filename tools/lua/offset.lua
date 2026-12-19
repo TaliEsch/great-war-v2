@@ -189,7 +189,8 @@ for _, fault in ipairs({ 'existing', 'missing HQ' }) do
 end
 exercise('open end', 0, 'No isolated Basic')
 exercise('replacement', 0, 'No match:')
-for _, fault in ipairs({ 'joined', 'wire', 'early', 'win', 'offer', 'enemy', 'damaged', 'turned', 'troops', 'unknown' }) do
+local refusals = { 'joined', 'wire', 'early', 'win', 'offer', 'enemy', 'damaged', 'turned', 'troops', 'unknown' }
+for _, fault in ipairs(refusals) do
     exercise(fault, 0, 'Stayed:')
 end
 print('offset: synthetic held front, centre move, isolation and stock completion')
