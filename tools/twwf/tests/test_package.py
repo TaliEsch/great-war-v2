@@ -965,6 +965,22 @@ class FinishTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "TEST content"):
             package.player_only({"writer.lua": b"return PGServer.Set_Object_Y"})
 
+    def test_sweep_only_adds_offer_to_december(self):
+        hold = package.offset_files("HEAD")
+        sweep = package.offset_files("HEAD", sweep=True)
+        folder = package.LUA + "MapScripts/"
+        offer, entry = (folder + name + ".lua" for name in ("V2_TESTOffer", "V2_FrontA"))
+        self.assertEqual(sweep.pop(offer), Path(package.TEST_OFFER).read_bytes())
+        self.assertEqual(set(hold), set(sweep))
+        self.assertEqual({key for key in hold if hold[key] != sweep[key]}, {META, package.ART, entry})
+        self.assertEqual(ET.fromstring(sweep[META]).findtext("ModInfo/Name"), "V2_TEST sweep")
+        self.assertTrue(
+            sweep[entry].endswith(
+                b"require('MapScripts.V2_TESTFinish')('sweep',11,require('MapScripts.V2_TESTOffset')("
+                b"require('MapScripts.V2_TESTWork'),require('MapScripts.V2_TESTOffer')))\n"
+            )
+        )
+
     def test_wallet_isolated_from_campaign(self):
         stem, *pin = package.KITS["belleau"]
         entry = package.LUA + f"MapScripts/{stem}.lua"
