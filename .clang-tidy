@@ -1,0 +1,51 @@
+# C/C++ lint for engine/ (owner 19 Dec). Every enabled check is an error. Limits mirror ruff.toml
+# (McCabe 12, PL branches 12, statements 50, arguments 5). No NOLINT: tools/lint/check-c rejects suppressions.
+# Excluded checks conflict with hook code by design (casts, pointer arithmetic on code bytes, printf-style logging,
+# Windows export names, operator[] because .at() throws and hooks must not) or duplicate clang-format. Config changes need a lint-config PR.
+Checks: >
+  -*,
+  bugprone-*,
+  cert-*,
+  clang-analyzer-*,
+  concurrency-*,
+  cppcoreguidelines-*,
+  -cppcoreguidelines-avoid-magic-numbers,
+  -cppcoreguidelines-pro-type-reinterpret-cast,
+  -cppcoreguidelines-pro-bounds-pointer-arithmetic,
+  -cppcoreguidelines-pro-type-vararg,
+  -cppcoreguidelines-pro-bounds-array-to-pointer-decay,
+  -cppcoreguidelines-pro-bounds-constant-array-index,
+  -cppcoreguidelines-owning-memory,
+  -cppcoreguidelines-pro-bounds-avoid-unchecked-container-access,
+  misc-*,
+  -misc-include-cleaner,
+  modernize-*,
+  -modernize-use-trailing-return-type,
+  performance-*,
+  portability-*,
+  readability-*,
+  -readability-magic-numbers,
+  -readability-identifier-length
+WarningsAsErrors: '*'
+HeaderFilterRegex: '(^|/)engine/'
+ExcludeHeaderFilterRegex: '(^|/)engine/third_party/'
+CheckOptions:
+  readability-function-cognitive-complexity.Threshold: 12
+  readability-function-size.BranchThreshold: 12
+  readability-function-size.StatementThreshold: 50
+  readability-function-size.ParameterThreshold: 5
+  readability-function-size.NestingThreshold: 4
+  readability-identifier-naming.NamespaceCase: lower_case
+  readability-identifier-naming.ClassCase: CamelCase
+  readability-identifier-naming.StructCase: CamelCase
+  readability-identifier-naming.EnumCase: CamelCase
+  readability-identifier-naming.FunctionCase: lower_case
+  readability-identifier-naming.FunctionIgnoredRegexp: '^(DllMain|GetFileVersionInfo[A-Za-z]*|GetFileVersionInfoSize[A-Za-z]*|VerFindFile[AW]|VerInstallFile[AW]|VerLanguageName[AW]|VerQueryValue[AW])$'
+  readability-identifier-naming.VariableCase: lower_case
+  readability-identifier-naming.ParameterCase: lower_case
+  readability-identifier-naming.MemberCase: lower_case
+  readability-identifier-naming.PrivateMemberSuffix: _
+  readability-identifier-naming.ConstexprVariableCase: CamelCase
+  readability-identifier-naming.ConstexprVariablePrefix: k
+  readability-identifier-naming.MacroDefinitionCase: UPPER_CASE
+  readability-identifier-naming.MacroDefinitionPrefix: TGWV2_

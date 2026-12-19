@@ -1,0 +1,124 @@
+#!/bin/bash
+# C/C++ gate (owner 19 Dec): placement, binaries, suppressions, clang-format, strict compile, clang-tidy.
+# engine/ builds for the game (x86_64 Windows, MinGW ABI); tools/ helpers build for this Linux host.
+# Negative controls in tools/lint/c-controls/ run every time, so a broken toolchain or config cannot pass silently.
+set -euo pipefail
+umask 077
+unset CDPATH
+: "${TWWF_CHECK_ENV:?set the absolute check environment}"
+if [[ $# != 0 || $TWWF_CHECK_ENV != /* || $PWD != "$(git rev-parse --show-toplevel)" ]]; then
+    echo 'Run tools/lint/check-c without arguments from the repo root with an absolute TWWF_CHECK_ENV.' >&2
+    exit 2
+fi
+v=$TWWF_CHECK_ENV
+fmt=$v/bin/clang-format
+tidy=$v/bin/clang-tidy
+py=$v/bin/python3
+[[ $("$fmt" --version) == *'clang-format version 23.1.8'* ]] || { echo 'Expected clang-format 23.1.8' >&2; exit 2; }
+[[ $("$tidy" --version) == *'LLVM version 23.1.7'* ]] || { echo 'Expected clang-tidy 23.1.7' >&2; exit 2; }
+[[ $("$py" -IB -m ziglang version) == 0.17.1 ]] || { echo 'Expected ziglang 0.17.1' >&2; exit 2; }
+zig_lib=$("$py" -IB -c 'import os, ziglang; print(os.path.join(os.path.dirname(ziglang.__file__), "lib"))')
+scratch=$(mktemp -d)
+trap 'rm -rf -- "$scratch"' EXIT
+mkdir -p "$scratch/zig"
+export ZIG_GLOBAL_CACHE_DIR=$scratch/zig ZIG_LOCAL_CACHE_DIR=$scratch/zig LC_ALL=C
+
+warn=(-Wall -Wextra -Wpedantic -Wconversion -Wsign-conversion -Wshadow -Wcast-qual -Wformat=2 -Wundef -Werror)
+
+zig_target() { case $1 in engine/* | tools/lint/c-controls/*) echo x86_64-windows-gnu ;; *) echo x86_64-linux-gnu ;; esac; }
+is_c() { case $1 in *.c) return 0 ;; *) return 1 ;; esac; }
+is_header() { case $1 in *.h | *.hpp) return 0 ;; *) return 1 ;; esac; }
+zig_cc() { if is_c "$1"; then echo cc; else echo c++; fi; }
+
+# clang-tidy must see the same system headers and library macros that zig compiles with. They are read from zig's
+# own driver plan (-###) once per target and language, minus zig's builtin-header dir (clang-tidy ships its own).
+plan_for() {
+    local out=$scratch/plan.$1.$2
+    if [[ ! -s $out ]]; then
+        printf 'int x;\n' >"$scratch/probe.$3"
+        "$py" -IB -m ziglang "$2" -target "$1" -### -c "$scratch/probe.$3" 2>&1 \
+            | grep -- '-cc1' | tr ' ' '\n' | tr -d '"' \
+            | awk -v builtin="$zig_lib/include" \
+                'p == "-isystem" && $0 != builtin {print "-isystem"; print} p == "-D" {print "-D" $0} {p = $0}' >"$out"
+        [[ -s $out ]] || { echo "Could not read zig's compile plan for $1" >&2; exit 2; }
+    fi
+    echo "$out"
+}
+
+format_ok() { "$fmt" --style=file:.clang-format --dry-run -Werror -- "$1" >/dev/null 2>&1; }
+compile_ok() {
+    local std=c++20
+    is_header "$1" && return 0
+    is_c "$1" && std=c17
+    "$py" -IB -m ziglang "$(zig_cc "$1")" -target "$(zig_target "$1")" -std=$std -I engine "${warn[@]}" \
+        -c -o "$scratch/syntax.o" "$1"
+}
+tidy_ok() {
+    local target lang=(-x c++ -std=c++20) ext=cpp plan flags
+    target=$(zig_target "$1")
+    if is_c "$1"; then lang=(-x c -std=c17) ext=c; fi
+    plan=$(plan_for "$target" "$(zig_cc "$1")" "$ext")
+    mapfile -t flags <"$plan"
+    "$tidy" --quiet --config-file=.clang-tidy "$1" -- "${lang[@]}" --target="${target/windows-gnu/w64-windows-gnu}" \
+        -nostdinc++ -nostdlibinc "${flags[@]}" -I engine
+}
+suppression_free() {
+    ! grep -n -E 'NOLINT|clang-format (off|on)|#[[:space:]]*pragma[[:space:]]+(GCC|clang)[[:space:]]+diagnostic|#[[:space:]]*pragma[[:space:]]+warning' -- "$1"
+}
+
+# 1. Negative controls: the clean control passes every stage and each bad control fails its own stage.
+c=tools/lint/c-controls
+expect_fail() { if "$@" >/dev/null 2>&1; then echo "Control unexpectedly passed: $*" >&2; exit 1; fi; }
+plan_for x86_64-windows-gnu c++ cpp >/dev/null
+plan_for x86_64-linux-gnu c++ cpp >/dev/null
+format_ok $c/clean.cpp && compile_ok $c/clean.cpp && tidy_ok $c/clean.cpp >/dev/null && suppression_free $c/clean.cpp \
+    || { echo 'Clean C++ control failed: toolchain or config broken' >&2; exit 1; }
+expect_fail format_ok $c/format.cpp
+expect_fail compile_ok $c/warning.cpp
+expect_fail tidy_ok $c/tidy.cpp
+expect_fail tidy_ok $c/complexity.cpp
+expect_fail suppression_free $c/suppress.cpp
+
+# 2. Tracked sources: placement, vendored provenance and binaries.
+status=0 first=() vendored=()
+while IFS= read -r -d '' path; do
+    lower=${path,,}
+    case $lower in
+        *.dll | *.exe | *.asi | *.obj | *.o | *.lib | *.a | *.pdb | *.dmp | *.mdmp | *.so | *.dylib | *.sys)
+            echo "Binary build artifact in git: $path" >&2
+            status=1
+            continue
+            ;;
+        *.c | *.cpp | *.h | *.hpp) ;;
+        *.cc | *.cxx | *.hh | *.hxx | *.inl | *.ipp)
+            echo "Use .c/.h or .cpp/.hpp for C/C++ sources: $path" >&2
+            status=1
+            continue
+            ;;
+        *) continue ;;
+    esac
+    case $path in
+        tools/lint/c-controls/*) ;;
+        engine/third_party/*) vendored+=("$path") ;;
+        engine/* | tools/*) first+=("$path") ;;
+        *) echo "C/C++ source outside engine/ or tools/: $path" >&2; status=1 ;;
+    esac
+done < <(git ls-files -co --exclude-standard -z)
+for dir in engine/third_party/*/; do
+    [[ -d $dir ]] || continue
+    compgen -G "$dir/LICENSE*" >/dev/null || { echo "Vendored code without a LICENSE file: $dir" >&2; status=1; }
+    for field in Source Version SHA256; do
+        grep -q "^$field: " "$dir/README.md" 2>/dev/null \
+            || { echo "Vendored README.md needs a '$field:' line: $dir" >&2; status=1; }
+    done
+done
+
+# 3. First-party code: every stage, every file, one report.
+for path in "${first[@]}"; do
+    suppression_free "$path" >/dev/null || { echo "Suppression comment or pragma: $path" >&2; status=1; }
+    format_ok "$path" || { echo "Not clang-formatted (run tools/lint/quality format): $path" >&2; status=1; }
+    compile_ok "$path" || status=1
+    if ! is_header "$path"; then tidy_ok "$path" || status=1; fi
+done
+printf 'C/C++: %d first-party, %d vendored files; controls OK\n' "${#first[@]}" "${#vendored[@]}"
+exit "$status"

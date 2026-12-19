@@ -14,7 +14,8 @@ from pathlib import Path
 TOOLS = Path(os.environ["TWWF_CHECK_ENV"]) / "clones"
 MIN_LINES = 5
 MIN_TOKENS = 50
-FORMATS = {".py": "python", ".lua": "lua", ".xml": "markup"}
+FORMATS = {".py": "python", ".lua": "lua", ".xml": "markup", ".cpp": "cpp"}
+C_FAMILY = {".c", ".h", ".hpp"}
 SUPPRESSION = re.compile(r"jscpd\s*:\s*ignore|vulture\s*:\s*ignore|#\s*(?:(?:ruff|flake8)\s*:\s*)?noqa", re.I)
 
 
@@ -23,6 +24,8 @@ def language(path):
     suffix = path.suffix.lower()
     if suffix in FORMATS:
         return suffix
+    if suffix in C_FAMILY:
+        return ".cpp"
     if suffix in {".pyw", ".pyi"} or path.name in {"game-fixture", "real-game-mod"}:
         return ".py"
     with path.open("rb") as stream:
@@ -75,7 +78,7 @@ def prepare(folder):
         max_lines = max(max_lines, text.count("\n") + 1)
     print("Git sources:", dict(counts), flush=True)
     if counts.keys() != FORMATS.keys():
-        sys.exit("Expected Python, Lua and XML sources")
+        sys.exit("Expected Python, Lua, XML and C/C++ sources")
     return names, python, ["--max-size", str(max_size + 1), "--max-lines", str(max_lines + 1)]
 
 
