@@ -1,10 +1,10 @@
-# V2 feature ledger · 18 December 2026 · day 4
+# V2 feature ledger · 19 December 2026 · day 5
 
 **Mechanics verified in-game: 2** ([ledger](features.json)). Latest: [battle variety](docs/tests/E47.md) at 2026-12-18T07:17:44Z. Growth due **2026-12-20T07:17:44Z**. Better Ai test due **2026-12-20T08:57:53Z**. Claude flags stalls to the owner.
 
 **Verified milestones (separate, no growth credit):** [E10](docs/tests/E10.md) ×40 A→B with [E11](docs/tests/E11.md) ×11 A→A matched control; [E17](docs/tests/E17.md) German surrender → attacking Great Victory → Thionville 4→3; [E24](docs/tests/E24.md) loaded VALE bounds and saw two German companies in the May Advanced trench (narrow scan only); [E23](docs/tests/E23.md) Four Layers loaded and one company moved (no per-file effect inferred); [E25](docs/tests/E25.md) a paid trench returned empty on VALE after a hold and accepted a fresh garrison; [E27](docs/tests/E27.md) matched June after a push to the hold, ruling out this selector; [E40](docs/tests/E40.md) and [E41](docs/tests/E41.md) accepted the HQ handover; [E46](docs/tests/E46.md) also accepted expiry timing, not the full run. [E57](docs/tests/E57.md) verified one infantry crossing on Slice 2, not the whole launch.
 
-**One growth target by 20 Dec 07:17 UTC: Better AI · [forward HQ defence](ARCHITECTURE.md#forward-block).** [W89](workers/W89-report.md) reviewed; [the decision rule](mod/Data/luaversions/current/lua/V2/Mechanics/block.lua) started 18 Dec 21:54 UTC. Offline only. Target P76/P77 on 19 Dec: attack toward Y with the stock and changed responses, then check a quiet flank. Require a paid reinforcement to block the approach and visibly change the fight. [First kit](docs/tests/approach.md): compare the recommendation with the unaltered stock choice, no promotion.
+**One growth target by 20 Dec 07:17 UTC: Better AI · [forward HQ defence](ARCHITECTURE.md#forward-block).** [W89](workers/W89-report.md) reviewed; [the decision rule](mod/Data/luaversions/current/lua/V2/Mechanics/block.lua) started 18 Dec 21:54 UTC. The first attack did not identify the reserve order. [P77](workers/P77-contract.md) checks the quiet arm on 19 Dec. Hold the changed response until a usable stock comparison. Growth at risk. Require a paid reinforcement to block the approach and visibly change the fight. [First kit](docs/tests/approach.md): compare the recommendation with the unaltered stock choice, no promotion.
 
 - [E10](docs/tests/E10.md): selected B after **losing**; a global test multiplier isn't movement earned in battle.
 - [E11](docs/tests/E11.md): held A after the matched loss; the control isolates selection, not possession or persistence.
@@ -15,7 +15,11 @@
 1. **[Deep Front restored first](docs/tests/deep-front.md#one-battlefield-per-capture-level), 18 Dec:** one [fixed map per region and depth](docs/designs/deep-front.md#production-plan), then stock seasons. Retain works and damage. Selector fallback qualifies at project end only. Home Front waits.
 2. **Better AI:** [E58](docs/tests/E58.md) accepted tactical entry and behaviour, not the clean run. Close M1 packages. Ordinary roles passed separately ([E59](docs/tests/E59.md), [E65](docs/tests/E65.md)). Forward block in implementation. Original clocks. Fortifications queued after M1 and HQ defence.
 
-## Latest results · 18 Dec UTC
+## Latest results · 19 Dec UTC
+
+- 01:49 · [P76i](workers/P76-report.md): the French pair marched toward Y and both were lost. German infantry appeared, with no identifiable reserve order. Delayed deployment cancellation, gaps and two failed trench placements during loading. Normal exit, 79.5°C, restored. Earlier stops include P76g’s mistaken newsletter click; no form seen, external effect unknown.
+
+### 18 Dec UTC
 
 - 22:46 · [P75/E65](docs/tests/E65.md): German conscripts fought the British HQ guard in melee, then surrendered. 117 of 225 defenders survived. Stock skirmish attack control only. Normal exit, 74.375°C, restored.
 - 21:42 · [P72/E62](docs/tests/E62.md): P72 stopped on preview failure. P72b confirmed three enemy capture marks after surrender and a 4→3 push. 74 removal messages but 144 entries both before and after. Retention unknown. Normal exit, 77.625°C, both restored.
@@ -74,6 +78,8 @@
 - **Cut · 0.7 depot delay** (`40a6500`, 16 Dec 11:25; tested 14:53). [P7 H05b–H07b, H09c–d](docs/tests/preparation.md#p7--amiens-one-order): the first level and 400 pipeline appeared immediately for 400 Gold and were unchanged in June. No verified delay. Does not increase the count.
 
 ## Daily and scope
+
+**0.13 `v2-day5`** · `1202e87e472f` staged 00:02 UTC. Same 41 mod files and guide as Day 4’s combined archive. [Bellicourt daily check](workers/P78-contract.md), not the trial ZIP.
 
 **0.13 `v2-day4.2`** · `5df3420caf6b` [combined candidate](docs/TRIAL.md), staged with `python3 -B -m tools.daily --integrated --install`. Last Relief package. Selected for the verified-only trial, no TEST.
 **0.12 `v2-day4.1`** · `d5b5b3fb42e2` [Relief in place](docs/RELIEF.md). Staged from clean master using `python3 -B -m tools.daily --install --relief`. Separate campaign archive: nine Lua files, sole 1916 script binding, no age override, new map, economy edits or TEST commands. Not the 22 Dec trial.
