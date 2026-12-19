@@ -1,0 +1,12 @@
+# P77 · quiet French line · 19 Dec 2026 UTC
+[Contract](P77-contract.md) with E67, 11 blobs, separate markers and releases. Each `phase:1–3`, `runner:4–6` isolated offline 30 min, 17044257, General V2_TEST approach 0.1 `7a5117da591f` / `c043fccf3efc`, 39 hashes. No notice input, activation or requested restart.
+- **P77** 02:28:21. `s01` menu +150, earlier unknown. `auto-manager-end` alone Loaded. `c02–08,auto-briefing-2/end` Allied Soldier May 1916, 580:580, 6000/2000, RP 1→2. `e01–02` Thionville 4/4, Verdun 3/4.
+- `phase:43–53` one right click 02:34:26.367; no clear lime `e03–04`. Review delayed `e05–06` to +16.899/+18.681 s: too late to confirm. No pending header. `runner:378–383,443–447` exit 02:35:08, peak 72.250°C. Plan four immediate stills before review.
+- **P77b** 02:44:27. My timing note `phase:4` contained the reserved abort word. `runner:27–32,92–96` exit 02:44:47, peak 64.375°C. No input or capture; warning and Loaded unknown. Exclude the word from ordinary notes.
+- **P77c** 02:50:05. `s01` menu +150, earlier unknown. `auto-manager-end` alone Loaded. `c05–09` Allied Soldier May 1916, 580:580, 6000/2000, RP 1. `replay:12–16` first click sent, `auto-briefing-2` still Allied Campaign: 1916 Continue; second step refused. No repeat.
+- `phase:38`, `runner:302–307,362–366` exit 02:55:28; unexpected second client marker 02:56:27–29 during drain. Cause unknown. No further input or capture.
+- **Closure unconfirmed.** `runner:420–421` peak 71.750°C, guard retained for recovery. No confirmed drain, removal, restoration or engine snapshot for P77c. Notified lead; leave recovery to the guard owner.
+- All three acknowledged operator STOP, status 75, not normal exits. Only P77 and P77b confirmed drain, removal, restoration with settings retained and 66/66 engine hashes each. Neither summary reported Lua errors.
+- P77 `InstanceLog_16000:282018–23,282856` strategic ClickScript search then stock strategic AI binary 02:32:42; `InstanceErrorLog_16000:1937` symbol miss. No such AI open in P77b. No tactical instance observed.
+- P77/b `InstanceServerErrorLog_Client0:794–797` and `LogFile_0:670–675` two APFINFO misses per process each. Archive, cursor and lobby diagnostics on both; P77 also eight texture failures, 15 effect warnings and two packet splits. Impact unknown.
+- No Engage, deployment, quiet sample or reserve decision observed. No inference about German behaviour. Do not launch while closure is unresolved.
