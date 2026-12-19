@@ -245,9 +245,6 @@ local function host_fixture(source)
             env.SetObjectiveText()
             confirm(rows[1] == 'DF ' .. entry .. '  R32  N0  Age' .. (expiry and '0' or '17'))
             confirm(hidden == false and #rows == 4 and rows[4] == id)
-            if switch then
-                return rows[2]
-            end
             if survey then
                 survey_rows(env, rows)
             end
@@ -260,6 +257,9 @@ local function host_fixture(source)
                 )
             elseif phase then
                 confirm(rows[3] == 'V2_TEST T18 Y1916 M5 local A/B 101/?')
+            end
+            if switch then
+                return rows[2]
             end
         end
     end
