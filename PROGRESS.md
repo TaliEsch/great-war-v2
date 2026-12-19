@@ -13,7 +13,7 @@
 ## Active slots
 
 1. **[Deep Front restored first](docs/tests/deep-front.md#one-battlefield-per-capture-level), 18 Dec:** one [fixed map per region and depth](docs/designs/deep-front.md#production-plan), then stock seasons. Retain works and damage. Close X after [P87c/E77](docs/tests/E77.md). Next: test one offset at settlement. First test clock 19 Dec 07:00:40 UTC; [P82](docs/tests/E72.md) exercised capture at 09:55. Selector fallback qualifies at project end only. Home Front waits.
-2. **[Rail logistics](PLAN.md#2-rail-logistics--reserve-trains)** since 10:36:58 UTC: [P86](workers/P86-contract.md) stopped before completing even the free control move. P86b revealed Nogent but selection obscured it. Same kit, reserve panel space for P86c. [P84/E74](docs/tests/E74.md) freed the slot. Extra weather check [P85](workers/P85-contract.md) deferred. No depot retry.
+2. **[Rail logistics](PLAN.md#2-rail-logistics--reserve-trains)** since 10:36:58 UTC: [P86](workers/P86-contract.md) stopped before completing even the free control move. P86b revealed Nogent but selection obscured it. P86c framed all four but logged the previous destination. P86d checks each route with two hovers inside its label. Same kit. [P84/E74](docs/tests/E74.md) freed the slot. Extra weather check [P85](workers/P85-contract.md) deferred. No depot retry.
 
 ## Latest results · 19 Dec UTC
 
