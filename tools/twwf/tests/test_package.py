@@ -1116,7 +1116,10 @@ class FinishTest(unittest.TestCase):
                 *(folder + "V2_" + part + ".lua" for part in ("Front", "FrontA", "FrontB", "TESTState", "TESTSwitch")),
             },
         )
-        expected = "<ModConfigs><ModConfig><AdditionalInstancesXMLFiles><Entry>V2_FrontLeaves.xml</Entry></AdditionalInstancesXMLFiles></ModConfig></ModConfigs>"
+        expected = (
+            "<ModConfigs><ModConfig><AdditionalInstancesXMLFiles><Entry>V2_FrontLeaves.xml</Entry>"
+            "</AdditionalInstancesXMLFiles></ModConfig></ModConfigs>"
+        )
         self.assertEqual(ET.canonicalize(files[package.CONFIG], strip_text=True), expected)
         self.assertEqual(files[package.FRONT_LEAVES], Path("mod", package.FRONT_LEAVES).read_bytes())
         for side in "AB":

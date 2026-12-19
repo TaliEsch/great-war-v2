@@ -58,7 +58,7 @@ local function opening(env, side, fault)
     end
 end
 local function install(env, result, fault)
-    local calls, arguments = 0
+    local calls, arguments = 0, nil
     if fault ~= 'missing' then
         env.PGServer.Switch_Instance = function(...)
             calls = calls + 1
@@ -73,16 +73,8 @@ local function install(env, result, fault)
         return calls, arguments
     end
 end
-local function trial(result, fault, side)
-    local env = restricted and restricted:new():get_sandbox_env() or sandbox()
-    local verify, starts = opening(env, side, fault)
-    local receipt = install(env, result, fault)
-    local calls, arguments
-    local a, b, c = env.Main()
-    if side == 'A' then
-        env.Main()
-    end
-    calls, arguments = receipt()
+local function validate_call(receipt, side, fault)
+    local calls, arguments = receipt()
     if side == 'B' or (fault and fault ~= 'native') then
         confirm(calls == 0)
     else
@@ -92,6 +84,16 @@ local function trial(result, fault, side)
                     == string.upper(name) .. '1918 Faction1 Faction1 Faction2 Faction2'
         )
     end
+end
+local function trial(result, fault, side)
+    local env = restricted and restricted:new():get_sandbox_env() or sandbox()
+    local verify, starts = opening(env, side, fault)
+    local receipt = install(env, result, fault)
+    local a, b, c = env.Main()
+    if side == 'A' then
+        env.Main()
+    end
+    validate_call(receipt, side, fault)
     local accepted = side == 'A' and result == true and not fault
     confirm(starts() == (accepted and 0 or 1))
     if not source and not accepted then

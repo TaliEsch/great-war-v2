@@ -66,17 +66,23 @@ local function host_fixture(source)
     local host = sandbox()
     host.PG_Require('Utils.SaveLoad.Functions').Blacklist_Function = function() end
     local restricted = source and load(source .. 'pglua/Utils/Sandbox.lua', host).Sandbox
+    local function instance(entry, switch, expiry, ground, single)
+        return switch and entry == 'B' and 'FAR_20x25_MAP_02_000_ALLIED_1918'
+            or expiry and 'FAR_MAP_I_NORMAL_SIDE_A'
+            or ground
+            or single and entry
+            or 'FAR_20x25_MAP_02_000_ALLIED_1916'
+    end
+    local function switch_import(entry, key)
+        return key == 'MapScripts.V2_TESTState' or entry == 'A' and key == 'MapScripts.V2_TESTSwitch'
+    end
     -- Shared private field fixture: load the real map, check its objective rows.
     local function field(dir, env, entry, phase, ground, route, expiry, switch)
         local stock = 'MapScripts.FAR_20x22_MAP_03'
         local libs = sandbox()
         local function noop() end
         local single = route or entry == 'V2_WAIST_00'
-        local id = switch and entry == 'B' and 'FAR_20x25_MAP_02_000_ALLIED_1918'
-            or expiry and 'FAR_MAP_I_NORMAL_SIDE_A'
-            or ground
-            or single and entry
-            or 'FAR_20x25_MAP_02_000_ALLIED_1916'
+        local id = instance(entry, switch, expiry, ground, single)
         local rows, hidden = {}, nil
         local misc = libs.PG_Import('Design.Misc')
         misc.ListBoxText_Add_Text = function(group, text)
@@ -123,11 +129,16 @@ local function host_fixture(source)
             ['MapScripts.V2_TESTBounds'] = true,
             ['MapScripts.V2_TESTSurvey'] = true,
         }
+        local actions = {
+            ['MapScripts.V2_TESTFinish'] = true,
+            ['MapScripts.V2_TESTCommand'] = true,
+            ['MapScripts.V2_TESTOffer'] = true,
+        }
         local settlement = false
         local helper = expiry and 'MapScripts.V2_TESTOffset' or 'MapScripts.V2_TESTSalvage'
         local function allowed(key)
             if switch then
-                return key == 'MapScripts.V2_TESTState' or entry == 'A' and key == 'MapScripts.V2_TESTSwitch'
+                return switch_import(entry, key)
             end
             if entry == 'A' and key == helper and not ground then
                 settlement = true
@@ -145,14 +156,7 @@ local function host_fixture(source)
             end
             return not ground and key == 'MapScripts.V2_TESTState'
                 or ground and instruments[key]
-                or (
-                    entry == 'A'
-                    and (
-                        key == 'MapScripts.V2_TESTFinish'
-                        or key == 'MapScripts.V2_TESTCommand'
-                        or key == 'MapScripts.V2_TESTOffer'
-                    )
-                )
+                or entry == 'A' and actions[key]
         end
         env.require = function(key)
             if key == stock then
