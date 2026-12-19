@@ -4,8 +4,8 @@
 - Start at [active rules](OWNER-DECISIONS.md#active-rules), [SANITY](docs/SANITY.md), [ledger and clocks](PROGRESS.md), [next actions](PLAN.md) and [architecture](ARCHITECTURE.md). Read `../RUNNER-SAFETY.md` before runner work. A handoff is **not** clearance to launch.
 - [19 Dec requests](OWNER-DECISIONS.md#19-dec--campaign-first) recorded. Better AI parked **until last**. Keep its original timestamp and entry findings. Do not repeat the depot methods. No Home Front yet. [Growth met](docs/tests/E74.md): German Air Field I blocked in rain, built for 300 on dry ground. No weather reversal, AI or parity claim.
 - [Faster tests](docs/tests/fast-return.md): checked Soldier and Trainee paths for authorized 1916 starts. [P80b](docs/tests/E70.md) reached the Allied setup in 22 seconds. No 1914 campaign macro. Check contract-specific timing before any input. No load or speed shortcut.
-- [P82](docs/tests/E72.md) transferred an empty German Basic before removals, [P87c](docs/tests/E77.md) found it occupied. Close X. [P88](workers/P88-contract.md) tests one paid trench at settlement, not another observation run, push or repeat battle. Native restoration precedes tactical Lua; a campaign JSON store remains unproven.
-- [P86e/E76](docs/tests/E76.md): 900 at departure, no onward move. Retire that offer. Last rail attempt: prepare the empty intermediate town, not the departing corps. No new clock.
+- [P82](docs/tests/E72.md) transferred an empty German Basic before removals, [P87c](docs/tests/E77.md) found it occupied. Close X. [P88/E78](docs/tests/E78.md) found the paid Basic at source only after expiry, missed the immediate result. Retire the hold. One final offset attempt on surrender, leave more exit time. Native restoration precedes tactical Lua; a campaign JSON store remains unproven.
+- [P86e/E76](docs/tests/E76.md): 900 at departure, no onward move. Retire that offer. Last rail attempt [P89/E79](workers/P89-contract.md): pay at empty Sézanne, not at departure. Use only the two original French corps. No new clock.
 - [Day 5](docs/tests/E68.md) launched. Keep [Day 4.2](docs/TRIAL.md) for 22 Dec evening unless cancelled. No rebuild of that candidate, TEST, publishing or third Relief package.
 
 ## Decisions and evidence since the last handoff
@@ -26,6 +26,7 @@
 4. Two active mechanics, no extra weather run while full. Keep both overviews and ledger current. New daily integrated archive from clean master each day; tag and launch under contract.
 
 ## Operational pins
+- **December offset, P88 (spent, no replay):** `1618c5117ca3`, `work/TEST-p228l2l2/V2-TEST-offset-1618c5117ca3.zip`, SHA-256 `5911aa1a77d006aef9631095304c9cdb4474a8ca5343ee9fcb101501e94becc1`. All 21 hashes checked.
 - **Reserve Trains, P86 (spent, no replay):** `36a3cb12c0ce`, `work/TEST-jxg5yyq3/V2-TEST-reserve-36a3cb12c0ce.zip`, SHA-256 `60f0f6fbf57594a37f8d812149cf772963a56f97c45e5aaffec2628e94641c01`. Eight hashes checked. Verify the live guard before any run. Do not reuse a prior agreement.
 - **Parked HQ shadow, not pinned** (rollback `../.trial-pin.1g86Xp8o`): `7a5117da591f`, `work/TEST-y_9iqa59/V2-TEST-approach-7a5117da591f.zip`, SHA-256 `c043fccf3efc1eae7e27f4b6a3188a4ba6ba3c7f1d8d022bd49636a1e5801053`. 39 hashes, tactical entry with diversion disabled, 22 inert stage files. No campaign or map edits.
 - **Day 5, not pinned:** `v2-day5` General 0.13, `1202e87e472f`, `work/integrated-mvjo65o3/V2-integrated-1202e87e472f.zip`, SHA-256 `dbc745f57fb5cab24726783d80ab8e43c62855c0f7415d584dd178903bbf183e`. 43 hashes checked. Only revision and checksum records differ from the trial kit.
