@@ -103,7 +103,7 @@ The retired [receipt experiment](docs/OBSERVER.md) only observed strategic repor
 
 ### Seasons and mud · waterlogged airfields
 
-[Slot 2 private TEST](docs/tests/rain.md), not deployed. Build 17044257: `TGWStrategicAI.lua:656–817` renews regional weather; May uses Rainy Season. Apply the stock Rolling Hills `Limiters/BlocksStructureTypes` pattern only to Airfield I in that effect, not to aircraft, upgrades or other structures. `Strategic_Tech_Tree_Objects.xml:901–938` gates both buyers. The AI reads the native buildable list (`TGWStrategicAI.lua:1904`); that is not evidence the list filters rain. No AI, weather roll, treasury or Lua replacement. Separate the stock terrain veto from the proposed dynamic one in play. [P83](workers/P83-contract.md) reuses the exact P80 kit. The German campaign must not use Allied replay.
+[Slot 2 private TEST](docs/tests/rain.md), not deployed. Build 17044257: `TGWStrategicAI.lua:656–817` renews regional weather; May uses Rainy Season. Apply the stock Rolling Hills `Limiters/BlocksStructureTypes` pattern only to Airfield I in that effect, not to aircraft, upgrades or other structures. `Strategic_Tech_Tree_Objects.xml:901–938` gates both buyers. The AI reads the native buildable list (`TGWStrategicAI.lua:1904`); that is not evidence the list filters rain. No AI, weather roll, treasury or Lua replacement. Separate the stock terrain veto from the proposed dynamic one in play. [E73](docs/tests/E73.md) found the localized warning, the native regional block and a paid alternative, not a qualifying run. [P84](workers/P84-contract.md) reuses the P80 archive and manual German setup. A bundled Begin result counts as the one loading frame.
 
 ### Supply and research
 
