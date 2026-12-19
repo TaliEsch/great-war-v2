@@ -625,6 +625,11 @@ class FinishTest(unittest.TestCase):
                 with self.subTest(item=item), self.assertRaises(ValueError):
                     package.turn_stock(Path(tmp))
 
+            for component in ("StructureConstructionComponent", "AttributeDirectoryComponent"):
+                path.write_text(good.replace("<StructureComponent>", f"<{component}/><StructureComponent>"))
+                with self.subTest(component=component), self.assertRaises(ValueError):
+                    package.turn_stock(Path(tmp))
+
     def test_one_intelligence_section(self):
         files = self.campaign_rule("intel")
         key = "Data/XML/V2_Intel.xml"
