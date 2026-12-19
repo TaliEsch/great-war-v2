@@ -1,12 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <GameConstants>
   <GameConstantsClass>
-    <StrategicPurchaseCarePackageCostResources>
+    <StrategicPurchaseCarePackageCostResources overwrite="">
       <entry>900</entry>
       <entry>750</entry>
       <entry>600</entry>
     </StrategicPurchaseCarePackageCostResources>
-    <StrategicPurchaseCarePackageBonusCorpsMovements>
+    <StrategicPurchaseCarePackageBonusCorpsMovements overwrite="">
       <entry>true</entry>
       <entry>true</entry>
       <entry>true</entry>

@@ -585,6 +585,7 @@ class FinishTest(unittest.TestCase):
                 ],
             )
             (tiers,) = ET.fromstring(files[constants])
+            self.assertEqual([group.attrib for group in tiers], [{"overwrite": ""}] * 2)
             self.assertEqual(
                 [(group.tag, [item.text for item in group.findall("entry")]) for group in tiers],
                 [

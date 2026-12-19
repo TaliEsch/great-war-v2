@@ -194,7 +194,11 @@ def stock_symbols(stock):
 def attributes(node, path, parent):
     """Yield typed attribute references and reject unknown attributes."""
     allowed = {"append", "network"}
-    if node.tag == "FactionBuildableTypesUnlocked":
+    if node.tag in {
+        "FactionBuildableTypesUnlocked",
+        "StrategicPurchaseCarePackageCostResources",
+        "StrategicPurchaseCarePackageBonusCorpsMovements",
+    }:
         allowed.add("overwrite")
     if parent is None:
         allowed.update(("Name", "Variant", "Modify"))
