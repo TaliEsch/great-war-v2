@@ -14,11 +14,15 @@ def build(*, winner, scale):
     """Check the private stock family and exercise extracted scripts in the Lua harness."""
     os.umask(0o077)
     pkg.require(__debug__ and Path.cwd() == pkg.ROOT)
-    if winner == "rain":
+    if winner in ("rain", "reserve"):
         pkg.require(scale is None)
-        rev = pkg.revision(pkg.RAIN_GUIDE)
+        reserve = winner == "reserve"
+        rev = pkg.revision(pkg.RESERVE_GUIDE if reserve else pkg.RAIN_GUIDE)
+        src = pkg.WORK / "game/ModTools/src"
+        if reserve:
+            pkg.reserve_stock(src)
         out = Path(tempfile.mkdtemp(prefix="TEST-", dir=pkg.WORK))
-        return pkg.rain_archive(rev, out, lambda root: game_data.check_xml(root, pkg.WORK / "game/ModTools/src"))
+        return pkg.campaign_archive(rev, out, lambda root: game_data.check_xml(root, src), reserve=reserve)
     if winner == "layers":
         pkg.require(scale is None)
         rev = pkg.revision(pkg.LAYERS_GUIDE)
@@ -91,6 +95,7 @@ if __name__ == "__main__":
             "ground",
             "dig",
             "rain",
+            "reserve",
             "layers",
             "entry",
             "route",
@@ -99,7 +104,7 @@ if __name__ == "__main__":
             "duty",
         ),
         dest="winner",
-        help="private rain, AI entry, result, budget, route, ground, dig or terminal map test",
+        help="private rain, reserve, AI entry, result, budget, route, ground, dig or terminal map test",
     )
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--scale", type=int, choices=(1, 2), help="1 ordinary, 2 great (requested only)")

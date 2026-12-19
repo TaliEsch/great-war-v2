@@ -924,6 +924,7 @@ TEST_SCRIPT = "tools/lua/V2_TESTFinish.lua"
 TEST_STATE = "tools/lua/V2_TESTState.lua"
 TEST_WALLET = "tools/lua/V2_TESTWallet.lua"
 RAIN_GUIDE = "docs/tests/rain.md"
+RESERVE_GUIDE = "docs/tests/reserve.md"
 LAYERS_GUIDE = "docs/tests/layers.md"
 GROUND_GUIDE = "docs/tests/ground.md"
 WALLET_GUIDE = "docs/tests/wallet.md"
@@ -1258,28 +1259,49 @@ def route_archive(rev, out, lua, *, march=False):
     return _test_archive(rev, out, files, name, validate)
 
 
-def rain_archive(rev, out, validate):
-    """Test the native rain restriction alone, with no commander or campaign override."""
-    effect = "Data/XML/V2_Rain.xml"
-    labels = "Data/Text/V2_Rain.tsv"
-    source = snapshot(rev, ["mod/" + path for path in (META, effect, labels)])
+def reserve_stock(src):
+    """Refuse a shifted tier table or an existing early movement bonus."""
+    (constants,) = ET.parse(src / "xml/GameConstants.xml").findall("GameConstantsClass")
+    for suffix, values in {
+        "Tiers": "3",
+        "CostResources": "<entry>600</entry>" * 3,
+        "BonusCorpsMovements": "<entry>false</entry>" * 2 + "<entry>true</entry>",
+        "MaxMoraleGains": "<entry>0</entry><entry>10</entry><entry>20</entry>",
+    }.items():
+        tag = "StrategicPurchaseCarePackage" + suffix
+        _stock_xml(constants, tag, f"<{tag}>{values}</{tag}>")
+
+
+def campaign_archive(rev, out, validate, *, reserve):
+    """Isolate one native campaign rule, with no commander or campaign override."""
+    stem = "Reserve" if reserve else "Rain"
+    labels = f"Data/Text/V2_{stem}.tsv"
+    groups = {"AdditionalGameObjectXMLFiles": f"V2_{stem}.xml"}
+    if reserve:
+        groups["AdditionalGameConstantsXMLFiles"] = "V2_Transport.xml"
+    paths = ["Data/XML/" + name for name in groups.values()]
+    source = snapshot(rev, ["mod/" + path for path in (META, labels, *paths)])
     links = ET.Element("ModConfigs")
-    group = ET.SubElement(ET.SubElement(links, "ModConfig"), "AdditionalGameObjectXMLFiles")
-    ET.SubElement(group, "Entry").text = Path(effect).name
+    config = ET.SubElement(links, "ModConfig")
+    for group, name in groups.items():
+        ET.SubElement(ET.SubElement(config, group), "Entry").text = name
     files = {
         META: source["mod/" + META],
         CONFIG: xml_bytes(links),
-        effect: source["mod/" + effect],
         CSV: english_table(fallback_labels(source["mod/" + labels])),
+        **{path: source["mod/" + path] for path in paths},
     }
+    kit = stem.lower()
     _test_identity(
         files,
-        "rain",
-        "Rain blocks new airfields. Start a fresh 1916 campaign.",
-        "WATERLOGGED",
-        "AIRFIELDS    /    1916 CAMPAIGN",
+        kit,
+        "Buy an extra corps move with a Care Package."
+        if reserve
+        else "Rain blocks new airfields. Start a fresh 1916 campaign.",
+        "RESERVE TRAINS" if reserve else "WATERLOGGED",
+        "GOLD    /    1916 CAMPAIGN" if reserve else "AIRFIELDS    /    1916 CAMPAIGN",
     )
-    return _test_archive(rev, out, files, "rain", validate)
+    return _test_archive(rev, out, files, kit, validate)
 
 
 def layers_archive(rev, out):
@@ -1314,6 +1336,7 @@ def _test_archive(rev, out, files, name, validate):
         "ground": GROUND_GUIDE,
         "dig": GROUND_GUIDE,
         "rain": RAIN_GUIDE,
+        "reserve": RESERVE_GUIDE,
         "layers": LAYERS_GUIDE,
     }.get(name, TEST_GUIDE)
 

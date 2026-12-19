@@ -538,7 +538,7 @@ class FinishTest(unittest.TestCase):
             out = package.WORK / "seal"
             out.mkdir()
             selected = []
-            package.rain_archive("HEAD", out, selected.append)
+            package.campaign_archive("HEAD", out, selected.append, reserve=False)
             self.assertEqual(selected, [out / package.TEST_ROOT])
             files = package.readback(selected[0])
             effect = "Data/XML/V2_Rain.xml"
@@ -559,6 +559,77 @@ class FinishTest(unittest.TestCase):
             self.assertEqual(
                 [row[0] for row in rows(files)[1:]], [node.text for node in rain.find("EncyclopediaComponent")]
             )
+
+    def test_reserve_preserves_morale_and_last_tier(self):
+        with tempfile.TemporaryDirectory(dir=package.ROOT) as tmp, patch.object(package, "WORK", Path(tmp).resolve()):
+            out = package.WORK / "reserve"
+            out.mkdir()
+            package.campaign_archive("HEAD", out, lambda root: game_data.check_xml(root, None), reserve=True)
+            files = package.readback(out / package.TEST_ROOT)
+            constants = "Data/XML/V2_Transport.xml"
+            nodes = "Data/XML/V2_Reserve.xml"
+            self.assertEqual(set(files), {META, package.CONFIG, package.ART, constants, nodes, CSV})
+            with self.assertRaisesRegex(ValueError, "TEST content"):
+                package.player_only(files)
+            info = ET.fromstring(files[META]).find("ModInfo")
+            self.assertEqual(
+                (info.findtext("Name"), info.findtext("ModTypeText")), ("V2_TEST reserve", package.GENERAL)
+            )
+            self.assertEqual((out / "INSTALL.md").read_bytes(), Path(package.RESERVE_GUIDE).read_bytes())
+            (config,) = ET.fromstring(files[package.CONFIG])
+            self.assertEqual(
+                [(group.tag, group.findtext("Entry")) for group in config],
+                [
+                    ("AdditionalGameObjectXMLFiles", Path(nodes).name),
+                    ("AdditionalGameConstantsXMLFiles", Path(constants).name),
+                ],
+            )
+            (tiers,) = ET.fromstring(files[constants])
+            self.assertEqual([group.attrib for group in tiers], [{"overwrite": ""}] * 2)
+            self.assertEqual(
+                [(group.tag, [item.text for item in group.findall("entry")]) for group in tiers],
+                [
+                    ("StrategicPurchaseCarePackageCostResources", ["900", "750", "600"]),
+                    ("StrategicPurchaseCarePackageBonusCorpsMovements", ["true"] * 3),
+                ],
+            )
+            labels = []
+            for tier, node in enumerate(ET.fromstring(files[nodes]), 1):
+                self.assertEqual(node.attrib, {"Name": f"TECH_NODE_Care_Packages_{tier}", "Modify": ""})
+                (component,) = node
+                self.assertEqual(component.tag, "EncyclopediaComponent")
+                labels.extend(item.text for item in component)
+            self.assertEqual(labels, [row[0] for row in rows(files)[1:]])
+            self.assertEqual(len(labels), 4)
+
+    def test_reject_shifted_care_packages(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            src = Path(tmp)
+            path = src / "xml/GameConstants.xml"
+            path.parent.mkdir()
+            stock = (
+                "<GameConstants><GameConstantsClass>"
+                "<StrategicPurchaseCarePackageTiers>3</StrategicPurchaseCarePackageTiers>"
+                "<StrategicPurchaseCarePackageCostResources><entry>600</entry><entry>600</entry><entry>600</entry>"
+                "</StrategicPurchaseCarePackageCostResources>"
+                "<StrategicPurchaseCarePackageMaxMoraleGains><entry>0</entry><entry>10</entry><entry>20</entry>"
+                "</StrategicPurchaseCarePackageMaxMoraleGains>"
+                "<StrategicPurchaseCarePackageBonusCorpsMovements><entry>false</entry><entry>false</entry>"
+                "<entry>true</entry></StrategicPurchaseCarePackageBonusCorpsMovements>"
+                "</GameConstantsClass></GameConstants>"
+            )
+            path.write_text(stock)
+            package.reserve_stock(src)
+            for old, new in (
+                (">3<", ">2<"),
+                ("600", "900"),
+                (">0<", ">10<"),
+                ("false", "true"),
+                ("<entry>true</entry>", ""),
+            ):
+                path.write_text(stock.replace(old, new, 1))
+                with self.assertRaises(ValueError):
+                    package.reserve_stock(src)
 
     def test_test_only_exact_members_and_modes(self):
         for winner in ("attacker", "defender"):
