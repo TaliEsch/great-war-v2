@@ -22,6 +22,7 @@
 - LuaLS 3.19.4 misses direct table methods. Its parser projects static exports onto the supported
   local-function form, preserving original locations. Controls require both clean and missing docs.
 - Check each literal campaign registration separately; iterating merges unlike types in LuaLS.
+- Only private `V2_TESTSalvage` can request `Set_Owner_Player` (two references). Check denial in all other probe VMs; no scoring, point, kill, clock or direct getter privileges here.
 - Preserve the restricted Lua 5.1 game environment; no host library access for mechanics. Only `V2_TESTBounds` can read the playable rectangle. `V2_TESTWork` can read named command objects and collect by classification for the Dig positive controls.
 - The dedicated `V2_Handover` VM can query trench occupants and manage a game timer, never override scoring or issue unit orders. Host Lua is restricted to offline replays. M1 splits strategic, tactical and common receipt scripts. No stock manager writes, player orders or cross-role globals; check both negative probes and per-file host declarations.
 - Formatting is automated before PR submission; CI independently checks, never reformats.

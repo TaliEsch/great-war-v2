@@ -847,6 +847,19 @@ class FinishTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 package.finish_files("HEAD", winner="offer", scale=bad)
 
+    def test_salvage_only_in_private_leaf(self):
+        offer = package.finish_files("HEAD", winner="offer", scale=11)
+        files = package.salvage_files("HEAD")
+        folder = package.LUA + "MapScripts/"
+        a = folder + "V2_FrontA.lua"
+        self.assertEqual({name for name in offer if offer[name] != files[name]}, {META, package.ART, a})
+        self.assertIn(b"'offer',11,require('MapScripts.V2_TESTSalvage')", files[a])
+        self.assertIn(b"(require('MapScripts.V2_TESTOffer'),require('MapScripts.V2_TESTWork'))", files[a])
+        self.assertEqual(ET.fromstring(files[META]).findtext("ModInfo/Name"), "V2_TEST salvage")
+        self.assertEqual(len(files) - len(offer), len(package.CORE_MODULES) + 4)
+        with self.assertRaisesRegex(ValueError, "TEST content"):
+            package.player_only({"probe.lua": files[folder + "V2_TESTSalvage.lua"]})
+
     def test_wallet_isolated_from_campaign(self):
         stem, *pin = package.KITS["belleau"]
         entry = package.LUA + f"MapScripts/{stem}.lua"

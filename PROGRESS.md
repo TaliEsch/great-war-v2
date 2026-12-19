@@ -12,11 +12,12 @@
 
 ## Active slots
 
-1. **[Deep Front restored first](docs/tests/deep-front.md#one-battlefield-per-capture-level), 18 Dec:** one [fixed map per region and depth](docs/designs/deep-front.md#production-plan), then stock seasons. Retain works and damage. Selector fallback qualifies at project end only. Home Front waits.
+1. **[Deep Front restored first](docs/tests/deep-front.md#one-battlefield-per-capture-level), 18 Dec:** one [fixed map per region and depth](docs/designs/deep-front.md#production-plan), then stock seasons. Retain works and damage. [P82](workers/P82-contract.md): one in-place transfer at settlement. First test clock 19 Dec 07:00:40 UTC; due 21 Dec 07:00:40. Selector fallback qualifies at project end only. Home Front waits.
 2. **[Seasons and mud](PLAN.md#2-seasons-and-mud--waterlogged-airfields).** Compare wet refusal and paid dry construction, then check a weather change. No depot retry.
 
 ## Latest results · 19 Dec UTC
 
+- 07:00 · [P81 and P81b/E71](docs/tests/E71.md): May push 4→3, 74 removals. 106,641 events lost at turn change and a BAD DATA assertion. Stopped at June preview; neither trench checked on return. Peaks 67.375/79.5°C, both restored. Lead: test one in-place handoff to the cache in May, stop after one battle if the owner check fails.
 - 06:06 · [P79 and P79b/E69](docs/tests/E69.md): normal exit after activation, then guarded stop at Historic Battles before operator input. Peak 68.5/63.875°C, both restored. Owner identified a remote desktop test and cleared the desktop. No campaign; [P81](workers/P81.md) needs a fresh agreement.
 - 04:53 · [P78/E68](docs/tests/E68.md): Day 5 German company moved at Bellicourt without Relief. Glare obscured the lower trench and cancellation took 26.53 s. Full run not certified. Normal exit, 75.250°C, restored.
 - 04:05 · [P77e/E67](docs/tests/E67.md): direct tactical exit retained a German purchase then allocation mismatch. No identified order, refusal or effect. Normal closure, 77.125°C, restored. [W89](workers/W89-report.md) offline rule started 18 Dec 21:54; first kit passive only.

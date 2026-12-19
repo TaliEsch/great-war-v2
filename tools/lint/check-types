@@ -24,6 +24,7 @@ while IFS= read -r -d '' file; do
         mod/*/V2/*.lua) vm=core ;;
         mod/Data/luaversions/current/lua/MapScripts/V2_Handover.lua) vm=handover ;;
         mod/*/MapScripts/V2_Campaign.lua) vm=campaign ;;
+        tools/lua/V2_TESTSalvage.lua) vm=salvage ;;
         tools/lua/V2_TESTOffer.lua) vm=offer ;;
         tools/lua/V2_TESTCommand.lua) vm=command ;;
         tools/lua/V2_TESTFinish.lua) vm=finish ;;
@@ -80,16 +81,16 @@ config = json.loads(Path('tools/lint/luarc.json').read_text())
 hosts = json.loads(Path('tools/lint/luarc-hosts.json').read_text())
 # Each library is checked as source in its own restricted VM. Never import
 # the campaign entry, host bindings or offline harness globals into pure rules.
-if root.name in ('approach', 'campaign', 'handover', 'pure', 'offline'):
+if root.name in ('approach', 'campaign', 'handover', 'salvage', 'pure', 'offline'):
     config['workspace.library'] = [str(root.parent / 'core/mod')]
-if root.name in ('approach', 'campaign', 'handover'):
+if root.name in ('approach', 'campaign', 'handover', 'salvage'):
     config['workspace.library'].append(str(root.parent / 'pure/mod'))
 for library in config.get('workspace.library', []):
     if not Path(library).is_dir():
         sys.exit(f'LuaLS: missing required library {library}')
 if root.name != 'offline':
     config['runtime.builtin'] = dict.fromkeys(('os', 'io', 'debug', 'coroutine'), 'disable')
-    if root.name not in ('campaign', 'handover', 'front', 'field', 'editor'):
+    if root.name not in ('campaign', 'handover', 'salvage', 'front', 'field', 'editor'):
         config['runtime.builtin']['package'] = 'disable'
 (root / 'config.json').write_text(json.dumps(config))
 with (root / 'bindings.lua').open('x') as declarations:
@@ -190,6 +191,7 @@ LUA
 check coordinate bounds
 check bounds bounds
 check work work
+check salvage salvage
 check ground ground
 check editor map editor points
 check observer map load editor points observer

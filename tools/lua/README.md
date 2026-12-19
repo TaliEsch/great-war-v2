@@ -7,6 +7,7 @@
 - [M1](../../docs/tests/ai-entry.md): `test_entry.lua [LUA_ROOT/ STOCK_SRC/lua/]` exercises two wrappers and a shared receipt. Stock first, once per init. At most one objective request per role on fresh play; no load or policy. Offline doubles cannot prove UI delivery.
 - HQ relief, under heavy: `lua5.1 tools/lua/handover.lua [LUA_ROOT/ [work/game/ModTools/src/lua/]]`. Use the extracted directory containing `MapScripts/` and `V2/`.
 - Relief CI doubles the host; private mode loads the stock sandbox and objective setup. Both simulate timers, objects and callback delivery. No game writes or proof of timing or visibility.
+- **Salvage (private only)**: wrap Offer before the stock timer binds. After the accepted sweep, test one enemy Basic at X with `read(x,y,false,visit)`. One fresh reference in a radius-80 query, then require the centre within one unit per axis. No fallback or wider claim. Only a positive Core decision permits one owner request. A new read must agree on reference, ID, variant, centre, facing, flags and empty counts. Try a bounded console line and HUD row 1 independently. Neither proves persistence. Always forward stock scoring.
 - [Work](V2_TESTWork.lua) returns `read(x,y)` for stock tactical Lua. [Survey](V2_TESTSurvey.lua) calls it at the [pad](../maps/thionville/README.md) (2420,−1180).
 - `B02 2420,-1180 @90 F1 001 0/1`: Basic (A Advanced), optional variant 01–05, rounded centre and facing, owner's faction, Dead/Damaged/CanGarrison, companies F1/F2.
 - `none`/`multi`: zero/several centres returned within 1000. `?`: failed field or scan. Errors `?set` collection, `?id` invalid, `?dup` duplicate, `?cap` overflow, `?pos` type or centre, `?api` exception.
@@ -19,7 +20,7 @@
 - No native delivery receipt. Even a matching centre cannot prove cover, payment, continuity or absence of a rebuild. A reported rectangle does not prove movement or construction rights.
 
 ## Side effects
-- Only Survey wraps display callbacks. Bind `require('MapScripts.V2_TESTSurvey')(require('MapScripts.V2_TESTBounds'))` after Ground; Dig passes `(bounds, low, high)` instead. No new timer, game writes or logs.
+- For Work and Dig only Survey wraps display callbacks. Bind `require('MapScripts.V2_TESTSurvey')(require('MapScripts.V2_TESTBounds'))` after Ground; Dig passes `(bounds, low, high)` instead. No new timer, game writes or logs.
 - Row 2: D setup, L live. Row 3 **only** in deployment: alternate frozen first fill E with the [loaded bounds](V2_TESTBounds.lua) every two samples. See [timing](../../docs/tests/deep-front.md#thionville-test--read-before-building).
 - `tools/check` runs synthetic controls via [harness](harness.lua). Under heavy run `lua5.1 tools/lua/{work,bounds,survey}.lua` separately, optionally with `work/game/ModTools/src/lua/`.
 

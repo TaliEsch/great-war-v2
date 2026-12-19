@@ -1,6 +1,7 @@
 # V2 rules · campaign and tactical reducers
 
 ## Interface
+- [Salvage](salvage.lua): `salvage_sweep` at round 0 decides once. Six points after accepted surrender, none left to the defender. Only one empty, live, garrisonable south-facing German Basic near (3380,13220); no movement, turning or repair. No intent or handle in state; only the private adapter can request the transfer.
 - [Block](block.lua): `block_allocate` at round 0, one paid German reserve, two owned `lanes`, guarded HQ, current `contacts` with optional earlier sightings by ID, lane `covered` flags and safe `vacancies`.
 - [Relief](relief.lua): `relief_start` then `relief_tick` at round 0 with exact HQ `roster`, `breach` and optional verified survivor ID `outside`.
 - Return `{id,version,events,valid,step}` and `<id>Data.lua`; `valid(state,cfg,round,util)` checks each load and step.

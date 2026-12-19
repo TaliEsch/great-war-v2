@@ -164,6 +164,14 @@ files['tools/lua/V2_TESTBounds.lua'] = {
     read_globals = {PGGame = {fields = {'Get_Map_Playable_Boundary_Coordinates'}}}
 }
 
+files['tools/lua/V2_TESTSalvage.lua'] = {
+    globals = {'MainObjectiveTimerComplete'},
+    read_globals = {'require', MapData = {fields = {'Override_Victory', 'Override_Victory_Value'}},
+        PGServer = {fields = {'Set_Owner_Player', 'Console_Log'}},
+        Phase01_ObjectiveObjects = {fields = {Bonus_01 = objective}},
+        Misc = {fields = {'ListBoxText_Set_Text'}}}
+}
+
 local test_player = {fields = {'PlayerRef'}}
 files['tools/lua/V2_TESTWork.lua'] = {
     read_globals = {MapData = {fields = {SideAInfo = test_player, SideBInfo = test_player}},

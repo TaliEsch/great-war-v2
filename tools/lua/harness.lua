@@ -119,7 +119,15 @@ local function host_fixture(source)
             ['MapScripts.V2_TESTBounds'] = true,
             ['MapScripts.V2_TESTSurvey'] = true,
         }
+        local salvage = false
         local function allowed(key)
+            if entry == 'A' and key == 'MapScripts.V2_TESTSalvage' and not ground then
+                salvage = true
+                return true
+            end
+            if salvage and (key == 'MapScripts.V2_TESTWork' or key:match('^V2%.[%a%.]+$')) then
+                return true
+            end
             return not ground and key == 'MapScripts.V2_TESTState'
                 or ground and instruments[key]
                 or (
