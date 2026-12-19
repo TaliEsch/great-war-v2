@@ -2,19 +2,16 @@
 
 ## Active rules
 
-- **18 Dec · [Deep Front first](docs/tests/deep-front.md#one-battlefield-per-capture-level)** supersedes any single-map reading: one separate map file and battle per native capture level (10 levels = 10 maps), chosen by campaign progress, not variants or pieces of one long map; match the [overlap](#17-dec--same-size-slices-and-captured-trenches) visually and carry trenches, works, craters and damage across maps. Home Front waits. [Native pushes only](#17-dec--grade-depth-and-persistent-ground); preserve actual works and damage by depth. [No gameplay DLL now](#evening-16-dec-2026--deep-front-sliding-battlefield).
-- **18 Dec · [Captured works](docs/designs/deep-front.md#native-progress-and-durable-ground):** only strip C carries forward. Keep the original facing and damage, with separate trench histories per region and depth. The player can pay to turn a captured work around or leave it and build new works. Never turn it automatically.
-- **18 Dec · [Fixed regional maps](docs/designs/deep-front.md#production-plan):** hard-code one battlefield per region and native push depth, then apply stock seasonal variation to that same map. Plan mass production from the map study; no batch build yet.
-- [Better AI parked until last](#19-dec--campaign-first). Held Ground not a substitute for a slide. [Prioritize mod play](#17-dec--gameplay-before-tools), freeze successful asset tools and leave unneeded worker slots empty.
-- [Daily integrated build](#evening-16-dec-2026--quality-and-time-budget); verified-only trial 22 Dec evening unless cancelled. At least through mid-January, no freeze or final deadline. Two mechanics maximum. Test within 48 h of implementation or shrink/cut; [finished verified count](#17-dec--verified-mechanics-and-milestones) grows every 48 h. No resets.
-- [Build small](#evening-16-dec-2026--build-and-test-more-write-less). One design round at most; ≤10 busy workers, 6 GB free admission. [Independent contract before play](#evening-16-dec-2026--evidence-and-recovery); only evaluators grade and promote. Stop and write what failed / one change after 20 consecutive stalled actions or 8 failed attempts on one coding issue. Another 8 → fresh worker with notes.
-- [P workers play](#16-dec-2026-later--play-testing-in-the-game-recorded-by-claude) via the [lead-owned guard](#evening-16-dec-2026--lead-owns-runner-and-testing). One game or editor, offline single-player, restore saves and remove the mod. No manual profile/install access, Steam changes, secrets, spending or publishing. TEST stays private.
-- [Tctl](#17-dec--short-loading-spikes): abort at ≥95°C immediately, ≥92°C for 10 continuous seconds or a missing, ambiguous or invalid reading. [Boost capped by owner](#17-dec--cpu-boost-cap); no CPU changes. [STOP closes the client](#18-dec--close-immediately-on-stop). [Dedicated desktop](#17-dec--dedicated-desktop), [ordinary notice allowed](#17-dec--project-read-access); [fix premeasurement failures and relaunch the same day](#17-dec--fix-and-relaunch) after cleanup, never waive safety.
-- [Protected master](#16-dec-2040--public-source-protected-master): same-repo PR even for notes, [plain-English reason](#evening-16-dec-2026--explain-why), [strict checks](#evening-16-dec-2026--strict-automated-quality-gate), both review and CI green at the tip, squash only. [Maps are data](#17-dec--maps-as-data). [Keep both overviews current](#evening-16-dec-2026--living-project-overview) and [the ledger short](#17-dec--lead-housekeeping).
+- [19 Dec](#19-dec--campaign-first): [Deep Front first](docs/designs/deep-front.md#production-plan), one map per region and native capture level, then season. Only [strip C](#17-dec--same-size-slices-and-captured-trenches) overlaps. Preserve facing, damage and [history](#17-dec--grade-depth-and-persistent-ground); pay to turn captured works or leave them. No DLL now. Home Front waits. Park Better AI until last.
+- [Two mechanics maximum](docs/SANITY.md). Build small, one design round, two packages then ship, cut or change method. Real test within 48 hours or shrink/cut. Grow the [verified mechanic count](#17-dec--verified-mechanics-and-milestones) every 48 hours, no resets. Update [both overviews](#evening-16-dec-2026--living-project-overview) and [ledger](PROGRESS.md).
+- [Daily integrated build](#evening-16-dec-2026--quality-and-time-budget); verified-only trial 22 Dec evening unless cancelled. At least through mid-January, no freeze or deadline. [Gameplay before tools](#17-dec--gameplay-before-tools). Freeze successful asset tools. [Maps are data](#17-dec--maps-as-data). ≤10 busy workers, 6 GB free admission.
+- [P plays, independent evaluator alone grades and promotes](#evening-16-dec-2026--evidence-and-recovery). Agree before launch. [Guarded](#evening-16-dec-2026--lead-owns-runner-and-testing) offline single-player, one game or editor. Restore saves; remove mod. No manual profile/install access, Steam changes, secrets, spending, publishing or TEST in player builds.
+- [Abort](#17-dec--short-loading-spikes) on Tctl ≥95°C, ≥92°C continuously for 10 seconds or missing, ambiguous or invalid readings. No CPU changes. [STOP closes now](#18-dec--close-immediately-on-stop). [Fix premeasurement stops](#17-dec--fix-and-relaunch) and relaunch safely the same day. [Reflect](AGENTS.md) after 20 stalled actions or 8 coding failures.
+- [Protected master](#16-dec-2040--public-source-protected-master). Same-repo PR even for notes. [Plain reason](#evening-16-dec-2026--explain-why), both trees checked, exact-tip review and CI green, squash only.
 
-**Current Git policy:** [public source, protected master](#16-dec-2040--public-source-protected-master) supersedes older private-remote and direct-note instructions.
+## Reference
 
-**Project overview:** [plan](PLAN.md) and [architecture](ARCHITECTURE.md). **Current schedule:** [evening time budget](#evening-16-dec-2026--quality-and-time-budget) and [16 Dec afternoon rules](#afternoon-decisions--16-dec-2026--current-schedule-and-scope) supersede all earlier deadlines.
+[Superseded instructions](docs/archive/owner-history.md) are history only. The [current schedule](#evening-16-dec-2026--quality-and-time-budget) and [public PR policy](#16-dec-2040--public-source-protected-master) override dates and Git instructions in Claude's original record.
 
 - 2026-12-15: The owner states they have authorisation for modding use of The Great War: Western Front. Agents may
   read the game's own XML/Lua/data files for modding work (private, single-player). Still: nothing
@@ -28,25 +25,24 @@
   that it's the exact same battle repeated a bunch of times. Little strategy." So the main problem is
   sameness of the battles themselves (same fight over and over, few real tactical choices), not mainly
   campaign-layer reasons to fight. Weight battle variety and in-battle decisions accordingly.
-- 2026-12-15: **Fully autonomous.** The owner will not drive any tool. If the Map Editor is GUI-only, we drive it
-  ourselves (scripted input + screenshots), preferably in an isolated display (gamescope headless / Xvfb /
-  nested session) so the owner's desktop isn't disturbed; the real desktop only as a last resort and never
-  while the owner is using it. Or generate the map files directly if the format allows.
+
 - 2026-12-15: **Everything well researched.** Maps must be historically grounded (real terrain, rivers,
   woods, villages, rail, elevation, trench lines and forts from period maps/sources), fit their region, and be
   **balanced and interesting** (both sides get real choices; no dominant route; tested from both sides and
   vs. the AI). Cite sources per map and feature in docs/.
 - 2026-12-15: If OpenAI/Astra usage runs low before the deadline, Claude moves work packages to Gemini (agy) so the week isn't lost. Keep work packages self-contained (workers/<id>.md) so any agent can pick them up.
 
+## 18 Dec · individual battlefields and captured works
+
+- **18 Dec · [Deep Front first](docs/tests/deep-front.md#one-battlefield-per-capture-level)** supersedes any single-map reading: one separate map file and battle per native capture level (10 levels = 10 maps), chosen by campaign progress, not variants or pieces of one long map; match the [overlap](#17-dec--same-size-slices-and-captured-trenches) visually and carry trenches, works, craters and damage across maps. Home Front waits. [Native pushes only](#17-dec--grade-depth-and-persistent-ground); preserve actual works and damage by depth. [No gameplay DLL now](#evening-16-dec-2026--deep-front-sliding-battlefield).
+- **18 Dec · [Captured works](docs/designs/deep-front.md#native-progress-and-durable-ground):** only strip C carries forward. Keep the original facing and damage, with separate trench histories per region and depth. The player can pay to turn a captured work around or leave it and build new works. Never turn it automatically.
+- **18 Dec · [Fixed regional maps](docs/designs/deep-front.md#production-plan):** hard-code one battlefield per region and native push depth, then apply stock seasonal variation to that same map. Plan mass production from the map study; no batch build yet.
+
 ## 19 Dec · campaign first
 
 - Owner via Claude: supersedes “Better AI resumes”. Park it until the end, not cut; preserve [entry evidence](docs/tests/duty.md), finish only an open PR. Keep Deep Front first and choose the cheapest measurable campaign mechanic for [growth](PROGRESS.md) by 20 Dec 07:17 UTC.
 - [Faster tests](docs/tests/fast-return.md): list yes/no questions first, log the checked values, script the route with timed checks and a hand fallback, and assess saves and speed. Allow panels to settle without weakening screen checks.
 - [Shorter startup](docs/SANITY.md): read the summaries and relevant detail, archive superseded rules and apply the four decision questions.
-
-## 16 Dec 2026 · supersedes original week deadline
-
-Campaign experience includes the battles it generates. Keep all eight mechanics and maps in scope. [SANITY](docs/SANITY.md) applies: trial evening 22 Dec from real-game verified features only; freeze evening 29 Dec; integration, live checks, fixing and guide 30–31 Dec; final 1 Jan 2027. No extension of runtime permissions: short authorized private skirmishes, Steam offline, stop on Steam/auth error. No campaign play or use of real profiles, saves, backup, desktop or subscriptions.
 
 ## 16 Dec 2026 · owner decisions as recorded by Claude (owner's safety net; only Claude edits this section)
 
@@ -68,8 +64,7 @@ Campaign experience includes the battles it generates. Keep all eight mechanics 
 
 ## 16 Dec 2026 · owner reopens the 0.7 regional depot test (recorded by lead at owner's request)
 
-- Persistence remains the headline. After P2's persistence run, the **next play-test** is one fair campaign test of the original tagged 0.7 Supply Depot I experiment. P3 lost focus and P4 stalled on restart; neither reached campaign play or tested depot construction. This specific owner authorization supersedes the earlier cut after those two attempts. Do not restart P4. No general change to package limits.
-- The decision worth testing is **where to commit resources while the front can shift**. As in P5, observe one purchase: one region, visible debit, delay and result. No repeat purchases. The lead may retain the depot alongside Supply orders or replace them based on the evidence. This is not approval to ship an unverified feature.
+[Archived decision](docs/archive/owner-history.md#16-dec-2026--owner-reopens-the-07-regional-depot-test-recorded-by-lead-at-owners-request). No current dispatch.
 
 ## 16 Dec 2026 · research investment proposal and balance correction (recorded by lead at owner's request)
 
@@ -127,7 +122,7 @@ Read the [later clarification](#evening-16-dec-2026--ai-examples-and-research-se
 
 - The owner gives V2 **at least a full month**, through at least mid-January 2027. That is a minimum planning horizon, **not** a delivery deadline, freeze or stop date. Work continues until the owner is completely satisfied. Use the time to finish, test and refine a really good mod, not to grow scope faster than verification.
 - Keep one integrated build daily and the **22 December 2026 owner trial** as checkpoints. The owner may still cancel the trial. Only independently verified content goes into it.
-- [SANITY 7a–d](docs/SANITY.md) still binds: **two mechanics maximum** in design including implementation and test; verify or cut before admitting another. **Real in-game test within 48 hours** of starting implementation or shrink/cut. **Verified-in-game mechanic count grows at least every 48 hours.** More time does not reset either clock. See the [evidence-led roadmap](PROGRESS.md#roadmap--order-not-deadlines).
+- [SANITY](docs/SANITY.md) still binds: **two mechanics maximum** in design including implementation and test; verify or cut before admitting another. **Real in-game test within 48 hours** of starting implementation or shrink/cut. **Verified-in-game mechanic count grows at least every 48 hours.** More time does not reset either clock. See the [evidence-led roadmap](PROGRESS.md#roadmap--order-not-deadlines).
 
 ## Evening 16 Dec 2026 · living project overview
 
@@ -137,11 +132,10 @@ Read the [later clarification](#evening-16-dec-2026--ai-examples-and-research-se
 
 This clarification supersedes prescriptive readings of the earlier AI examples. The goal is a **challenging, fair, varied opponent**. Counter-attacks, reading both flanks, defend/counter-stroke/retake and commander temperament are **illustrations**, not required features, fixed thresholds or a mandatory behaviour tree. Experiment, measure in real games and retain what plays best. Difficulty fairness and equal gameplay rules still apply.
 
-**Queued, not now.** Keep Deep Front and frontline upkeep first. Only when the roadmap reaches Better AI, the lead must first start **one dedicated AI research worker**. Require a sourced deep dive on strategy/RTS/wargame AI (utility scoring, HTN/GOAP planning, influence maps, commander/doctrine layers, variety and personalities, difficulty without stat cheats), this game's actual Lua and community evidence, and how to measure AI quality. Deliver a research document with concrete options for this engine. Continue that research alongside implementation, revisiting conclusions with each experiment. The [existing note](docs/research/ai-opponent.md) is input, not a substitute. No worker or new design slot now.
+**Queued, not now.** See [current priority](#19-dec--campaign-first). Only when the roadmap reaches Better AI, the lead must first start **one dedicated AI research worker**. Require a sourced deep dive on strategy/RTS/wargame AI (utility scoring, HTN/GOAP planning, influence maps, commander/doctrine layers, variety and personalities, difficulty without stat cheats), this game's actual Lua and community evidence, and how to measure AI quality. Deliver a research document with concrete options for this engine. Continue that research alongside implementation, revisiting conclusions with each experiment. The [existing note](docs/research/ai-opponent.md) is input, not a substitute. No worker or new design slot now.
 
 ## Evening 16 Dec 2026 · faster tests alongside features
 
-- Build **all three tooling tracks in parallel** with Deep Front and AI research. Tooling consumes no mechanic slot, but still obeys ten busy workers maximum, 6 GB admission, one game via the runner lock, and the same safety/review rules. Aim for tracks 1 and 2 within about two days; their first feature use is the Deep Front return. No change to either anti-stall clock. Prediction, automation and forced outcomes are not proof of normal gameplay.
 - **Offline prediction:** extend shared simulation and selector tools to read the actual region, battle-age settings and dated variants, predict in seconds and compare to an in-game confirmation. Keep uncertain inputs explicit.
 - **Private TEST package only:** explicit flag, never in daily, trial or real builds. Enforce the separation in `tools/check` and `tools/twwf/package.py`. Shorten a battle by choosing the winning side (stock `killhq.lua` precedent); investigate tier control and shorter turns/routes only where supported. No battle-playing bot.
 - **Prepared saves and recorded routes:** use guarded `real-game-run --save-fixture` support. Only lead-owned runner tooling may export/import the one named fixture in private evidence, protecting and restoring original userdata. No direct save access by workers. Use [recorded routes](#17-dec--checked-macro). See the [fixture spec](docs/tests/fast-return.md).
@@ -149,7 +143,6 @@ This clarification supersedes prescriptive readings of the earlier AI examples. 
 ## Evening 16 Dec 2026 · desktop diagnosis and recovery
 
 - The owner permits dispatched play-test workers to inspect full-desktop screenshots, including non-game frames. Study the frame to diagnose a stall (Activities overview, a dialog, another window covering the game). Keep it in private run evidence when it explains the problem; do not discard it blindly. This supersedes older game-only capture/discard instructions. No public sharing or unrelated data collection.
-- **Superseded by [dedicated desktop](#17-dec--dedicated-desktop).** No click or key unless a fresh shot shows the actual game in front. A thumbnail is not the foreground game. Outside-game recovery is exclusively through the lead-owned `game-focus` helper. After any recovery check a fresh shot again. No desktop clicks, shortcuts or manual window manipulation. Steam/auth and owner activity remain stop conditions.
 
 ## Evening 16 Dec 2026 · lead owns runner and testing
 
@@ -207,13 +200,11 @@ The owner made `TaliEsch/great-war-v2` public so GitHub can enforce **master gat
 
 The owner approved broad read access for the lead and all Great War worker sessions, including future worktrees. The owner chose a host-wide rule, not project configurations in individual worktrees. No per-evaluator grants needed. Credential files, private keys, service configuration and environment secrets stay excluded. This does not widen task scope or permit manual profile, save, install or Workshop access. Evaluators only read assigned evidence; testers write only their own run folder. Keep originals private.
 
-**17 Dec · timed return clearance (Claude).** The zero-input P15 viewer failure was an infrastructure stop, not one of the two packages. One fresh run with the same sealed ×40 is authorized after viewer checks; one sealed ×11 control only if the route is demonstrated. No new build, clock reset or general retry permission.
-
 **17 Dec · after P17 (Claude).** P19/E9 cleared once with the same sealed ×40 and carried settings: only that mod already Loaded on client one, no activation or restart. ×11 stays conditional on a complete route. Acknowledging the game's normal photosensitivity notice with an ordinary game key or click is allowed on either client, as the owner does at launch. This supersedes earlier no-input instructions for that notice only, not any other warning or safety stop.
 
 ## 17 Dec · enemy HQ test after P19
 
-Owner via Claude: **queue, do not start before P19.** Try a separate fast-result TEST method based on the idea behind stock `killhq.lua`, but identify the opposing team and destroy **only its HQ** at battle start. Let the game end the battle and grade it on the normal debrief instead of requesting a winner or guessing the victory tier. The result is unknown until observed. Private TEST build only, never daily, trial or release. No change to the sealed P19 run or its control.
+[Archived decision](docs/archive/owner-history.md#17-dec--enemy-hq-test-after-p19). No current dispatch.
 
 ## 17 Dec · fix and relaunch
 
@@ -245,15 +236,11 @@ Supersedes narrower readings of [Deep Front](#evening-16-dec-2026--deep-front-sl
 
 ## 17 Dec · private battle grade tool
 
-Owner via Claude: run **one** parallel investigation of a small TEST-only DLL injection to end a battle immediately with a chosen native victory grade. Clocks give holds, not the attacker pushes needed to test the slide. Research Proton loading (including the proposed proxy approach) and engine result entry points first. If practical and safe, one guarded in-game probe. Let the game settle debrief, campaign and front movement; no campaign edits. Report briefly and cut an impractical route. This is a narrow exception for test tooling only, **not** permission to implement the Deep Front or AI fallback now.
-
-Private TEST only. No daily, trial, release or public binary. Only the lead-owned runner may install, with backup, identity checks, verification, logging and unconditional removal on every exit, including failure. Never manually. Steam remains offline and untouched, no client or credential files, no multiplayer. All existing runner, review and independent play-test rules remain.
+[Archived decision](docs/archive/owner-history.md#17-dec--private-battle-grade-tool). No current dispatch.
 
 ## 17 Dec · parallel instant victory tests
 
-Owner via Claude supersedes [W67's cut](workers/W67-report.md). Treat **17044257 as final**. The owner has permission for private TEST mod tooling. Neither a hypothetical future build breaking startup nor licensing is an objection to this work. Keep exact current-build and file identity checks.
-
-Reopen the [private battle grade tool](#17-dec--private-battle-grade-tool) with **one** worker. Research Proton DLL loading (proxy DLL / `WINEDLLOVERRIDES`, local `../reference-docs/`) and the engine battle-end and result path. Pursue one guarded in-game probe in parallel with the native surrender experiment, not instead of it. The first method independently shown to give a real attacker victory **and** push the front wins. No simultaneous game runs. Same private TEST limits, lead-owned guarded installation and unconditional cleanup, Steam untouched. No gameplay DLL authorization here.
+[Archived decision](docs/archive/owner-history.md#17-dec--parallel-instant-victory-tests). No current dispatch.
 
 ## 17 Dec · terminal map authoring
 
@@ -277,19 +264,17 @@ Owner via Claude: the Ryzen 7 8700G boosts up to its 95°C junction limit. P31 l
 
 Afternoon SANITY audit: new map work uses shared `tools/maps/mapformat/` readers, writers and operations plus per-map data and recipes under `maps/`, **not** new field-specific Python. As existing per-field scripts are touched, fold those operations into shared tools. Moving field code under another directory name is not consolidation.
 
-**Owner enforcement, 17 Dec via Claude.** PR precheck already rejects new per-map code directories in `tools/maps/`. Original shared defaults: `mapformat`, `editor`, `survey`, `checks`, `shared`, `tests`, `fixtures`. Existing folders may be edited until folded. One worker [W83](workers/W83.md) inventories and consolidates `bourlon2`, `cambrai`, `quentin`, `thionville`, `waist_finish`, `woodland`, `historical`, `fields`, `studio` in parallel with play. Script byte comparisons for every map; remove replaced code only after identical results. The daily audit tracks falling total lines in `tools/maps/`, not renames.
+[W83 stopped](#18-dec--terrain-smoothing-closed); no parallel consolidation.
 
-**Owner-approved gate update.** Lead owns [SHARED-FOLDERS](tools/maps/SHARED-FOLDERS) (one folder per line, `#` comments); it supersedes those defaults. Start with the three existing shared folders. Add a genuine new shared subject in the same PR as its first use, reviewed as code. Except tests and fixtures, new shared files may not be named after a `maps/<name>/` field. [Gemini](REVIEW.md) also checks generic names for hidden field logic.
+**Owner-approved gate update.** Lead owns [SHARED-FOLDERS](tools/maps/SHARED-FOLDERS) (one folder per line, `#` comments); it supersedes the [original defaults](docs/archive/owner-history.md#map-consolidation-assignment). Start with the three existing shared folders. Add a genuine new shared subject in the same PR as its first use, reviewed as code. Except tests and fixtures, new shared files may not be named after a `maps/<name>/` field. [Gemini](REVIEW.md) also checks generic names for hidden field logic.
 
 ## 17 Dec · AI research handoff
 
 Owner via Claude: if a model declines or waters down a game-AI task, stop rather than repeatedly rewording it. For permitted game development work, the designated alternate is Gemini, run headless in an isolated scratch directory with a written brief, read-only copies of the minimum inputs and scratch-only output. Review the result through the normal worker and pull-request process; no exceptions to safety, privacy or review rules. Do not delegate a prohibited request to bypass a safeguard.
 
-Claude's separate 24-hour offline Gemini study is independent. Do not access it, modify it or depend on its results. The owner will decide whether to share it.
-
 ## 17 Dec · AI pause
 
-Owner via Claude: **pause all AI work** pending the independent Gemini study, expected around 18 Dec 16:00 UTC. Finish only the runs and evaluations already under way (Hold versus March). No new AI runs, workers, research or designs. Do not read or depend on the separate study. The expected time is not permission to resume: wait for the owner to decide what to share and what comes next. Focus on the first Deep Front slide (P34) and map work. No new mechanic in place of AI.
+[Archived decision](docs/archive/owner-history.md#17-dec--ai-pause). No current dispatch.
 
 ## 17 Dec · lead housekeeping
 
@@ -305,7 +290,7 @@ The 07:30 and rotation `[METER]` reports mod gameplay feat/fix, mod style, tools
 
 ## 17 Dec · mechanics and Lua studies
 
-Owner via Claude: read the two completed studies as **offline proposals**. Depot route 1A first, 1B fallback. Same-turn debit, turn-start upkeep with tooltip and the `AIDefaultPersonalities.xml` wrapper pointer are acceptable. Start none before the current Deep Front step unless a better next mechanic warrants it. The cap and AI pause stand. A small player-visible stock fix verified in play may count as a milestone, not as a mechanic. Leave AI bugs until the separate AI study and owner decision.
+[Archived decision](docs/archive/owner-history.md#17-dec--mechanics-and-lua-studies). No current dispatch.
 
 ## 17 Dec · CPU boost cap
 
@@ -315,8 +300,8 @@ Owner via Claude, corrected: CPU turbo boost is on but capped at 4.8 GHz, enforc
 
 Owner via Claude after spot-check: supersedes the 17 Dec AI pause and today's temporary hold. The private AI, map and Held Ground studies are available read-only, offline only. Bring what we use into the project through normal PR review. Keep game assets, generated maps and private inputs out of git. A source check, simulation or study's own test suite is not in-game proof. Still only two active mechanics and both 48-hour rules. The [fortification study](#18-dec--fortification-study-queued) arrived separately.
 
-- **Better AI resumes.** Adopt threat-based HQ defence as the first intended improvement. **Test entry first**: can `AIDefaultPersonalities.xml` actually load our passive Lua wrappers around both stock AIs? Do not build more AI before that real-game witness. Report failure before redesigning. Claude confirmed the empty-list `avgTarget` in `EventManager.lua:1371` prevents `ADJUST_DEFENSE`, free currency in `PreBattleManager:Supplement` (643–655), and `data.SpottedTargetsOnly or true` in `AbilityManager.lua:168` cannot select false. Source findings, not live effects.
-- **Deep Front:** stock remains Slice 1. First proof is **one** Thionville extension, one Map Editor rebake of navigation, a real battle and units pathing across the join. About 105 regions have offline output; the study's batch report was replaced with a four-front rerun. No batch approval or quality claim.
+- **Better AI:** [parked until last](#19-dec--campaign-first). Preserve the [entry findings](docs/tests/duty.md) and [offline findings](docs/archive/owner-history.md#ai-dispatch).
+- **Deep Front:** stock remains Slice 1. [Crossing measured](docs/tests/E57.md). The first proof was **one** Thionville extension, one Map Editor rebake of navigation, a real battle and units pathing across the join. About 105 regions have offline output; the study's batch report was replaced with a four-front rerun. No batch approval or quality claim.
 - **Held Ground:** decide fit before building. Proposal: retain captured points after a non-sweep on the **same** map. Stock calls `Set_Capture_Point_Owning_Team` (`FAR_20x22_MAP_03.lua:2806`); that does not demonstrate memory across battles. The study proposes two infantry only, no tanks, 180 s spawn lockout from simulations. It reports no Lua-only carry across multiple Deep Front slices. Keep default off; no new slot or DLL permission.
 
 ## 18 Dec · close immediately on STOP

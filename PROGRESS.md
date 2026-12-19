@@ -17,7 +17,7 @@
 
 ## Latest results · 19 Dec UTC
 
-- 05:23 · [P79](workers/P79-contract.md): activation restart left eight seconds to the May Engage cutoff. Normal menu exit, 68.5°C, removed, restored, 66 hashes checked. No campaign or measurement. E69 on hold.
+- 06:06 · [P79 and P79b/E69](docs/tests/E69.md): normal exit after activation, then guarded stop at Historic Battles before operator input. Peak 68.5/63.875°C, both restored. Owner identified a remote desktop test and cleared the desktop. No campaign; [P81](workers/P81.md) needs a fresh agreement.
 - 04:53 · [P78/E68](docs/tests/E68.md): Day 5 German company moved at Bellicourt without Relief. Glare obscured the lower trench and cancellation took 26.53 s. Full run not certified. Normal exit, 75.250°C, restored.
 - 04:05 · [P77e/E67](docs/tests/E67.md): direct tactical exit retained a German purchase then allocation mismatch. No identified order, refusal or effect. Normal closure, 77.125°C, restored. [W89](workers/W89-report.md) offline rule started 18 Dec 21:54; first kit passive only.
 - 03:20 · P77c stopped before battle. A late second client left too little time to confirm closure. Guarded cleanup after fresh absence: removed, restored and 66 logs verified. Original peak 71.750°C, recovery 61.250°C. Not a normal exit.
