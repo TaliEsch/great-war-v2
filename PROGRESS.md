@@ -70,19 +70,7 @@
 - 00:26 · [P40b/E30](docs/tests/E30.md): Central deployment and movement on Bellicourt. Early War visible, zero damage **not** verified. First frames +107 s both clients, one activation and restart, normal exit, peak 75.5°C, removed and restored 00:26:37. No crossing or balance claim.
 - 00:07 · P40 stopped before Mod Manager: OS Not Responding dialog, no interaction. Guarded termination, peak 66.75°C, V2 removed and restoration confirmed 00:07:02. No field measurement. P40b uses [P35b’s passive startup](docs/tests/fast-return.md#checked-route-to-battle) instead of notice input. Same seal and contract, fresh evidence.
 
-## 17 Dec UTC
-
-- 23:11 · **Cut depot 1B.** [P39/E29](docs/tests/E29.md): both empty towns quoted working I for 400, not the site for 600. No eligible payment. No evidence on paid capacity or upgrade. Normal exit, peak 76.375°C, removed and restored 23:11:57.
-- 22:26 · **Cut depot 1A.** [P38/E28](docs/tests/E28.md): despite “2 turns” before the order, Amiens already showed 400 pipeline in May after one 400 Gold debit. E03 was Light Rain. Thermal stop during End Turn, peak 95.125°C, removed and restored 22:26:17. June and July unobserved. No retry. Changed method for [P39](workers/P39.md).
-- 21:42 · **Cut Deep Front’s date method** (started `1923be2`, 16 Dec 08:12; original limit 18 Dec 08:12). [P37b/E27](docs/tests/E27.md) saw `_1916` again after a settled 4→3, the same as [E11](docs/tests/E11.md) at four. [Equal date inputs](docs/tests/selector.md#what-a-repeat-after-a-push-would-rule-out) cannot implement a push. No shifted return or reversed depth measured. Keep the pilot goal; no DLL now. Client exited 21:36:53, peak 91.25°C, closed, removed and restored 21:37:57.
-- 21:05 · P37 reached June but stopped before order confirmation: passive frames landed outside the agreed 15 seconds. No June field measurement. Client exited normally at 21:06:33. Tctl hit 95°C **after** exit. Guard stopped (75), removed and restored 21:07:50. Claude extended the external boost guard through drain. P37b released 21:16: capture the passive sequence before opening the viewer, not more clicks. Compare only with the [published hold](docs/tests/E11.md).
-- 20:15 · [P36/E26](docs/tests/E26.md) confirmed the settled 4→3 but ran out of time before the return. P36b closed before Loaded verification, overlapping a network outage. Both removed and restored. Guard refused later playback. No June observation. [P37](workers/P37.md) uses a fresh tester on the unchanged offer.
-- 19:23 · P35b reached an untouched June deployment. [E25](docs/tests/E25.md) confirmed the same position, facing and owner, empty before new infantry. No capture or shifted bounds. Closed, removed and restored.
-- 18:56 · [Gameplay first](OWNER-DECISIONS.md#17-dec--gameplay-before-tools). W72 smoothing and W83 conversions stopped. Map edits only for the next playable slice; no identified player-visible defect warrants reopening successful asset tools.
-- 18:46 · [P35](workers/P35.md) stalled before activation. Guarded abort, closure, removal and restoration. P35b used new preflights and passive startup on sealed `52d1fd3`.
-- 18:27 · [E23](docs/tests/E23.md): Four Layers loaded and played; an individual edit’s effect is unknown.
-- 17:35 · [E24](docs/tests/E24.md): May push, occupied work, no June. White outline rather than green on the confirmation frame. Earlier [E20](docs/tests/E20.md) reached June but no clear order. Change method, no third Ground package.
-- 16:55 · [E22](docs/tests/E22.md) matched the [E21](docs/tests/E21.md) setup. No Y contact established, no calibration or promotion. Hold versus March closed.
+[17 Dec and earlier](docs/archive/PROGRESS-archive.md#17-dec-utc) · Both depot delays cut. A paid trench survived a hold. A push did not select a different dated map in June.
 
 ## Roadmap · order, not deadlines
 
