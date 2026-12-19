@@ -6,7 +6,7 @@ This plan and [ARCHITECTURE.md](ARCHITECTURE.md) are the project overview for ea
 
 ## What to do next · persistent ground and a measurable campaign choice
 
-**[19 Dec owner direction at rotation](OWNER-DECISIONS.md#19-dec--campaign-first) supersedes the [18 Dec AI priority](OWNER-DECISIONS.md#18-dec--ai-and-ground-studies-released).** Slot 1 stays [Deep Front](docs/tests/deep-front.md#one-battlefield-per-capture-level). Park Better AI at the end of the plan, not cut. Slot 2: Reserve Trains cut. [One German wet/dry purchase](docs/tests/E74.md) is verified. Pause the extra weather check to test the next mechanic. No more depot attempts. Home Front still waits. Keep the four-run General 0.13 build for the owner trial. No new Relief design. Private studies are read-only hypotheses; bring only selected work through reviewed PRs. The [fortification study](OWNER-DECISIONS.md#18-dec--fortification-study-queued) is queued behind AI entry and HQ defence.
+**[19 Dec owner direction at rotation](OWNER-DECISIONS.md#19-dec--campaign-first) supersedes the [18 Dec AI priority](OWNER-DECISIONS.md#18-dec--ai-and-ground-studies-released).** Slot 1 stays [Deep Front](docs/tests/deep-front.md#one-battlefield-per-capture-level). Park Better AI at the end of the plan, not cut. Slot 2: **One Intelligence Section**, choose which offensive to scout this month. [One German wet/dry purchase](docs/tests/E74.md) is verified. Pause the extra weather check to test the next mechanic. No more depot attempts. Home Front still waits. Keep the four-run General 0.13 build for the owner trial. No new Relief design. Private studies are read-only hypotheses; bring only selected work through reviewed PRs. The [fortification study](OWNER-DECISIONS.md#18-dec--fortification-study-queued) is queued behind AI entry and HQ defence.
 
 [Gameplay before tools](OWNER-DECISIONS.md#17-dec--gameplay-before-tools). Keep the lead on the next playable change and real play-tests. Idle slots are fine. Tooling must directly unblock a named mod change or failed play-test; name it in `--why`. One general tooling worker maximum. The daily meter is not a quota. [Keep the ledger short](OWNER-DECISIONS.md#17-dec--lead-housekeeping) and retire merged lead worktrees after checking private work.
 [CPU boost is capped](OWNER-DECISIONS.md#17-dec--cpu-boost-cap). Allow for slower builds; keep checks out of game runs and leave temperature limits and CPU settings alone.
@@ -21,9 +21,13 @@ This plan and [ARCHITECTURE.md](ARCHITECTURE.md) are the project overview for ea
 
 **[Two rows back](docs/tests/E78.md).** On a 3–3 hold the cache kept the paid French trench where the player dug it. No expiry readback: a brief move and no move are still possible. Retire the hold. [P90](workers/P90-contract.md), last offset attempt: can the trench move on an actual sweep? Request the same two rows only after German surrender, while the result stays visible. Compare the object’s coordinates, a fresh search at the new site and the server’s record before removals. A change on screen alone is not a stored move. No return, reuse, third Ground package or new terrain.
 
-### 2. Rail logistics · Reserve Trains
+### 2. Offensive preparation · One Intelligence Section
 
-**Cut Reserve Trains.** [P86e/E76](docs/tests/E76.md) paid at departure and [P89b](workers/P89-contract.md) paid at empty Sézanne before arrival. Both times, 900 Gold left the treasury and the corps stopped after one leg. No purchased second move. No more Care Package tests.
+**Which front gets the report?** Before committing troops, choose where to identify the enemy corps. Spend May’s only new espionage mission at Verdun and you must plan the attack near Rethel without it or wait. First check the limit itself: both fronts available, one paid Army Intel report, useful new information opposite Verdun and no further mission even with plenty of Gold. Require a real refusal and an explanation. A spy popup by itself proves nothing. This targets one planning decision, not the entire multi-turn system. No turn change in the first test, no claim of June renewal, historical staff numbers, delayed battle bonuses or AI parity.
+
+### Rail logistics · Reserve Trains
+
+**Cut Reserve Trains.** [P86e/E76](docs/tests/E76.md) paid at departure and [P89b](docs/tests/E79.md) paid at empty Sézanne before arrival. Both times, 900 Gold left the treasury and the corps stopped after one leg. No purchased second move. No more Care Package tests.
 
 ### Seasons and mud · verified siting, reopening deferred
 

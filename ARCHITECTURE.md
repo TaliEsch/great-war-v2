@@ -7,7 +7,7 @@
 1. [Player code](#player-runtime-moddataluaversionscurrentlua) lives under `mod/Data`; one Lua Core per VM. No shared tactical/strategic memory.
 2. MapScripts adapt engine events. Core routes plain facts to rules; adapters own handles and confirm effects.
 3. [Deep Front](#deep-front) needs native progress, a map per level and durable works. No working slide or current DLL route.
-4. [Reserve Trains](#rail-logistics--reserve-trains) retired. [Rain](#seasons-and-mud--waterlogged-airfields) changes a native regional restriction, not the campaign controller.
+4. [Scouting](#offensive-preparation--one-intelligence-section) targets a native order limit. [Reserve Trains](#rail-logistics--reserve-trains) retired.
 5. [AI](#better-ai-and-fair-difficulty) is parked. Tactical file opens do not establish a strategic hook.
 6. [Tools](#developer-tools-by-subject) are grouped by subject. Maps are recipes and data, not new field Python.
 7. [Packaging](#build-and-play-boundary) separates daily/player and TEST. Keep the exact verified [trial](docs/TRIAL.md) archive.
@@ -103,13 +103,17 @@ In [paired play](workers/P50-contract.md) both approaches have guards to limit e
 
 The retired [receipt experiment](docs/OBSERVER.md) only observed strategic reports. Its missing popup establishes neither support nor failure for this selector. Do not import it into the probe.
 
+### Offensive preparation · One Intelligence Section
+
+Proposed private TEST. Set `MaxStartNewEspionageMissionsPerTurn` to one on the existing Intelligence Warfare I unlock, not on individual regions. Keep all existing unlocks, mission effects, chances, costs, calendars and buyers. The player must choose one front, not get a second mission from a different town or category. The engine may ignore the old limit. Check stock records and actual panels together. No commander change, mission scripting or activation of the offline Supply reservation.
+
 ### Seasons and mud · waterlogged airfields
 
 [Verified private TEST](docs/tests/rain.md), not deployed. Build 17044257: `TGWStrategicAI.lua:656–817` renews regional weather; May uses Rainy Season. Apply the stock Rolling Hills `Limiters/BlocksStructureTypes` pattern only to Airfield I in that effect, not to aircraft, upgrades or other structures. `Strategic_Tech_Tree_Objects.xml:901–938` gates both buyers. The AI reads the native buildable list (`TGWStrategicAI.lua:1904`); that is not evidence the list filters rain. No AI, weather roll, treasury or Lua replacement. [E74](docs/tests/E74.md) isolated the rain block from terrain. The native panel refused I at wet Mazerny and retained the 300 Gold purchase at dry Fumay. Deferred [P85](workers/P85-contract.md) checks the same slot after the native weather refresh. No forced weather or repeated turns. Require full server coverage across the AI turn, not only an intact copy of the logs.
 
 ### Rail logistics · Reserve Trains
 
-[Retired private TEST](docs/tests/reserve.md). The Care Package flag for movement before cooldown did not deliver a second leg at tier I. The 900/750/600 ladder and extra-move text stay out of daily and player kits. [Departure](docs/tests/E76.md) and [midpoint](workers/P89-contract.md) both spent the corps. No depot or AI change.
+[Retired private TEST](docs/tests/reserve.md). The Care Package flag for movement before cooldown did not deliver a second leg at tier I. The 900/750/600 ladder and extra-move text stay out of daily and player kits. [Departure](docs/tests/E76.md) and [midpoint](docs/tests/E79.md) both spent the corps. No depot or AI change.
 
 ### Supply and research
 
