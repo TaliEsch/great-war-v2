@@ -1,0 +1,13 @@
+# P89 and P89b · 900 Gold at the next stop, no onward move · 19 Dec 2026 UTC
+- Both isolated offline 17044257, [reserve](../docs/tests/reserve.md) `8b189cdabf40` (`068216adfbfd…`, 8/8). C = `LogFile_0`, I = `InstanceLog_16000`.
+- `auto-manager-end`: no notice observed. P89 `start-01…07` activated and restarted once; b `start-01/02` already alone Loaded, General V2_TEST reserve RESERVE TRAINS.
+- Both `auto-campaign-5/end`, `setup-01…03`, `auto-briefing-end`: Allied Soldier May 1916, 6,000 Gold, 2,000 Supply, 1→2 RP. `map-01…05`: two ready French corps at Châtillon-sur-Marne, three empty destinations.
+- P89 `control-02…09` free Montmirail arrival I165978–84. `tech-05/06` Volunteers I166292–300, unexpected +300 Supply objective prompt. No interaction or purchase; credit unknown.
+- P89 `phase:156` STOP 16:04:08, `runner:968–72,1033–43` acknowledged, status 75, peak 78.625°C. First client log overwritten. Details at `937d162`.
+- P89b `pan-08`, `control-02…09` C16008/16541 paired previews. I171320–25 free move settled 16:25:53, Montmirail one on COOLDOWN, Châtillon one ready.
+- `tech-02…06` Volunteers I171614–18 British spawn in 58, French in 1; arrivals not inspected. No prompt, 6,000/2,000/1. `tech-07…11` Reserve Trains I I171811, zero RP, II locked.
+- `tech-08` promised one extra move this turn for a package at the next stop before arrival. `check-01…04` towns unchanged. `check-05` empty Sézanne quoted 900 for Care Package I, fatigue relief only in tooltip.
+- `Input_Log_0:295–300` C19368 → I172016 purchase 16:30:47.895. `paid-01…06` immediate 6,000 then 5,100 Gold, 2,000 Supply, zero RP. Sézanne still empty, price replaced by dashes.
+- `paid-07…14` C19869/20459 → I172282–87 direct move settled 16:32:42. Châtillon empty; Sézanne one padlocked French Infantry Corps 180 COOLDOWN.
+- `paid-15…17` Nogent-sur-Seine empty, Montmirail still spent, funds unchanged. No onward order. `exit-01…05` normal no-save exit 16:36:16, `runner:1093,1150–61` peak 86.625°C.
+- Both `Mod_Log` :20–21 resolved both XMLs, stock strategic I163145 / b I167131. Both drained, TEST removed, restoration confirmed, exact 66/66 each, 52/77 frame pairs. Diagnostics in each `state.txt`.
