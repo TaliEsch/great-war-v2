@@ -16,7 +16,7 @@ from typing import NamedTuple
 from PIL import Image, ImageChops, ImageStat
 
 SIZE = (1280, 720)
-ARGC = 3
+OBSERVATIONS = 5
 HOST = Path(__file__).parent.resolve()
 EVIDENCE = HOST / "play-evidence"
 DIGESTS = {
@@ -62,6 +62,7 @@ DIFFICULTY = (
     ((935, 480, 1125, 560), 6),
     ((1005, 563, 1066, 584), 7),
     ((1102, 535, 1120, 551), 10),
+    ((1106, 539, 1116, 548), 10),
 )
 
 
@@ -73,11 +74,21 @@ class Step(NamedTuple):
     regions: tuple = ()
 
 
-ALLIED = (
-    Step("P19/R01l", ("game-click", "125", "192"), 18, 8),
-    Step("P19/R02b", ("game-click", "380", "245"), 7, 8),
-    Step("P19/R02c", ("game-click", "1033", "515"), 7, 8, DIFFICULTY),
-)
+MAIN = Step("P19/R01l", ("game-click", "125", "192"), 18, 8)
+SIDES = {"allied": Step("P19/R02b", ("game-click", "380", "245"), 7, 8)}
+YEARS = {"1916": Step("P19/R02c", ("game-click", "1033", "515"), 7, 8, DIFFICULTY)}
+START = {
+    "trainee": (Step("P19/R02d", ("game-click", "1005", "668"), 7, 8, DIFFICULTY),),
+    "soldier": (
+        Step("P14/Q02e", ("game-click", "1121", "572"), 7, 8, DIFFICULTY),
+        Step("P14/Q02f", ("game-click", "982", "669"), 7, 8, DIFFICULTY),
+    ),
+}
+
+
+def campaign(side, year, difficulty):
+    return (MAIN, SIDES[side], YEARS[year], *START[difficulty])
+
 
 ROUTES = {
     "notice": (Step("P17/R01h", ("game-key", "space"), 1, 0, (((266, 108, 1014, 530), 1),)),),
@@ -95,14 +106,11 @@ ROUTES = {
     ),
     "campaign": (
         Step("P19/R01k", ("game-click", "280", "589"), 7, 8),
-        *ALLIED,
-        Step("P19/R02d", ("game-click", "1005", "668"), 7, 8, DIFFICULTY),
+        *campaign("allied", "1916", "trainee"),
     ),
     "soldier": (
         Step("P14/Q01q", ("game-click", "276", "593"), 7, 8),
-        *ALLIED,
-        Step("P14/Q02e", ("game-click", "1121", "572"), 7, 8, DIFFICULTY),
-        Step("P14/Q02f", ("game-click", "982", "669"), 7, 8, DIFFICULTY),
+        *campaign("allied", "1916", "soldier"),
     ),
     "continue": (Step("P19/R03b", ("game-click", "1110", "683"), 6, 8),),
     "briefing": (
@@ -193,20 +201,37 @@ def already_past(past, frame, current):
     return False
 
 
-def replay(run, route):
-    steps = [(step, recorded(step.reference)) for step in ROUTES[route]]
-    past = [(step, recorded(step.reference)) for step in PAST_NOTICE] if route == "notice" else []
-    directory = EVIDENCE / run
-    for i, (step, reference) in enumerate(steps, 1):
-        frame = directory / f"auto-{route}-{i}.png"
+def observe(stem, step, reference, past):
+    # Retry only a visual mismatch. Each observation needs fresh guards and evidence.
+    started = time.monotonic()
+    for index in range(OBSERVATIONS):
+        if index:
+            time.sleep(max(0, started + index * 2 - time.monotonic()))
+        suffix = f"-try{index + 1}" if index else ""
+        frame = stem.with_name(stem.name + suffix + ".png")
         ready()
         call("game-shot", frame)
         current = preview(frame.read_bytes())
-        if not matches(step, reference, current):
-            if already_past(past, frame, current):
-                continue
-            log("wrong screen", frame.name, step.reference)
+        if matches(step, reference, current):
+            return frame, True
+        if already_past(past, frame, current):
+            return frame, False
+        log(frame.name, step.reference, "not matched")
+    return None, False
+
+
+def replay(run, route, selection=None):
+    plan = ROUTES[route] if selection is None else selection
+    steps = [(step, recorded(step.reference)) for step in plan]
+    past = [(step, recorded(step.reference)) for step in PAST_NOTICE] if route == "notice" else []
+    directory = EVIDENCE / run
+    for i, (step, reference) in enumerate(steps, 1):
+        frame, send = observe(directory / f"auto-{route}-{i}", step, reference, past)
+        if frame is None:
+            log("wrong screen", route, i, step.reference)
             return 1
+        if not send:
+            continue
         ready()
         log(frame.name, step.reference, "sending", *step.action)
         call(*step.action)
@@ -219,11 +244,23 @@ def replay(run, route):
 
 
 def main(argv):
-    if len(argv) != ARGC or not re.fullmatch(r"P[1-9][0-9]*[a-z]?", argv[1]) or argv[2] not in ROUTES:
-        print("usage: game-replay P<number> " + "|".join(ROUTES), file=sys.stderr)
+    selection = None
+    match argv[1:]:
+        case [run, "campaign", "--side", side, "--year", year, "--difficulty", difficulty] if (
+            side in SIDES and year in YEARS and difficulty in START
+        ):
+            route = "campaign"
+            selection = campaign(side, year, difficulty)
+        case [run, route] if route in ROUTES:
+            pass
+        case _:
+            print("usage: game-replay P<number> " + "|".join(ROUTES), file=sys.stderr)
+            print("  or campaign --side allied --year 1916 --difficulty trainee|soldier", file=sys.stderr)
+            return 2
+    if not re.fullmatch(r"P[1-9][0-9]*[a-z]?", run):
         return 2
     try:
-        return replay(argv[1], argv[2])
+        return replay(run, route, selection)
     except (OSError, ValueError, RuntimeError, subprocess.SubprocessError):
         log("STOP: guard, input or evidence error; last action may have landed; never repeat")
         return 3

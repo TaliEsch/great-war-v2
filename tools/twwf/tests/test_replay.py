@@ -30,6 +30,7 @@ class Replay(unittest.TestCase):
         self.call = self.env["call"]
         self.commands = Mock(side_effect=self.fake)
         self.env.update(HOST=self.host, EVIDENCE=self.evidence, call=self.commands, time=Mock(), log=Mock())
+        self.env["time"].monotonic.return_value = 0
         self.lock = self.enterContext((self.host / "game.lock").open("wb"))
         fcntl.flock(self.lock, fcntl.LOCK_EX)
         for name in (".game-run-active", ".game-session-snapshot.ok"):
@@ -47,6 +48,41 @@ class Replay(unittest.TestCase):
 
     def inputs(self):
         return [entry for entry in self.commands.call_args_list if entry.args[0] in ("game-key", "game-click")]
+
+    def clear_attempts(self, route):
+        frames = list(self.run_dir.glob(f"auto-{route}-1*.png"))
+        self.assertEqual(len(frames), 5)
+        for frame in frames:
+            frame.unlink()
+
+    def test_shift_then_match_sends_once(self):
+        def shifted(tool, *args):
+            if tool == "game-shot":
+                colour = "white" if args[0].stem in {"auto-manager-1", "auto-manager-1-try2"} else "gray"
+                self.image.paste(colour, (65, 30, 130, 50))
+            self.fake(tool, *args)
+
+        self.commands.side_effect = shifted
+        self.assertEqual(self.replay("P99b", "manager"), 0)
+        self.assertEqual(self.inputs(), [call("game-click", "97", "40")])
+        self.assertTrue((self.run_dir / "auto-manager-1-try3.png").is_file())
+        self.env["time"].sleep.assert_has_calls([call(2), call(4), call(1.5)])
+
+    def test_main_menu_campaign(self):
+        start = "game-replay P99b campaign --side allied --year 1916 --difficulty "
+        main = self.env["main"]
+        with patch("sys.stderr"):
+            for command in (start, start + "elite", start.replace("1916", "1914") + "trainee"):
+                self.assertEqual(main(command.split()), 2)
+        self.commands.assert_not_called()
+        self.assertEqual(main((start + "soldier").split()), 0)
+        self.assertEqual([item.args for item in self.inputs()], [s.action for s in self.env["ROUTES"]["soldier"][1:]])
+        self.assertEqual(self.env["campaign"]("allied", "1916", "trainee"), self.env["ROUTES"]["campaign"][1:])
+
+    def test_distinguish_core_inside_third_star(self):
+        self.image.paste((148, 148, 148), (1106, 539, 1116, 548))
+        self.assertEqual(self.replay("P99b", "soldier"), 1)
+        self.assertEqual(len(self.inputs()), 3)
 
     def test_checkpoint(self):
         self.assertEqual(self.replay("P99b", "front"), 0)
@@ -73,7 +109,7 @@ class Replay(unittest.TestCase):
         ]:
             self.image.paste("white", box)
             self.assertEqual(self.replay("P99b", route), 1)
-            (self.run_dir / f"auto-{route}-1.png").unlink()
+            self.clear_attempts(route)
             self.image.paste("gray", box)
         self.assertFalse(self.inputs())
 
@@ -92,7 +128,7 @@ class Replay(unittest.TestCase):
         for box in [(1180, 697, 1240, 713), (522, 337, 581, 421)]:
             self.image.paste("white", box)
             self.assertEqual(self.replay("P99b", "return"), 1)
-            (self.run_dir / "auto-return-1.png").unlink()
+            self.clear_attempts("return")
             self.image.paste("gray", box)
         self.assertFalse(self.inputs())
 

@@ -1,4 +1,6 @@
-# Binding V2 checks · 16 Dec 2026
+# Binding V2 checks · 19 Dec 2026
+
+**Non-trivial decision? Answer in one line.** Who decides (lead within plan, Claude for process and priorities, owner for big direction, publishing, spending, Steam or logins)? Riskiest assumption (cheapest yes/no check first, logs before probes)? What stops us (time box, shrink or cut)? What evidence (one link to a run or log, not a study)? Authority is not permission.
 
 1. **Done = independently verified in the real game.** Mod loaded, feature exercised and visibly demonstrated. P worker and separate evaluator agree criteria before the run. Evaluator checks report against text, frames and logs, fails missing/failed criteria and alone may promote. Lead coordinates, not grades. No simulated, editor or launch-only credit. [Play rules](../workers/README.md).
 2. **Daily:** one installable master ZIP from one command; tag the exact revision, stage and launch via the guarded runner. Record missed gates. Only verified content in the 22 Dec evening owner trial unless cancelled. No freeze or fixed deadline.

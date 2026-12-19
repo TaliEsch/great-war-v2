@@ -1,6 +1,6 @@
 # W41 · offline staging only · 16 Dec 2026
 - `w/W41`, baseline `846b6ea`, code `a2df567175b6`: `tools/runner/game-*`, contract and `tools/twwf/tests/test_runner_input.py`. No deployment or game proof.
-- Sources: [brief](W41.md#L3-L7), [owner](../OWNER-DECISIONS.md#L131-L146), host `RUNNER-SAFETY.md` and six named entry scripts only. No live queries, capture, input or profile access.
+- Sources: [brief](W41.md#L3-L7), [owner](../OWNER-DECISIONS.md#evening-16-dec-2026--lead-owns-runner-and-testing), host `RUNNER-SAFETY.md` and six named entry scripts only. No live queries, capture, input or profile access.
 - Compared with `../game-front-check:5–9`: missing/ambiguous Shell state blocks; require exact game field and stable active ID, same ID after movement. Canonical X 1–1279, Y 1–719, valid button before motion.
 - `game-focus` no longer sends Esc or retries activation. Requires one matching window, verified close and foreground. Strict parsing/timeouts may refuse previously accepted desktops. Markers redact app names and resample on restart.
 - `game-shot OUT.png` keeps 1280×720 and `-full.png`, invokes existing host capture by interface only. Fresh plain names; private 0700 run under owned, non-shared-write `play-evidence` beside invoked entry. No overwrites or redirected outputs.
