@@ -38,6 +38,7 @@ local function footprint(read, cfg, neighbour)
     end
 end
 
+-- Stock starts human attacks at override 3 (timeout draw); allow two one-second HUD ticks of lag.
 local function expired()
     local left = Phase01_ObjectiveObjects.MainObjective.main_timer_count
     return MapData.Override_Victory == true

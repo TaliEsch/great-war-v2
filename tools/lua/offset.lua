@@ -2,6 +2,77 @@
 local fixture, confirm, support = dofile('tools/lua/harness.lua')
 local dir, source = arg[1], arg[2]
 local load, sandbox, restricted, host, field = fixture(source)
+local function decisions()
+    local root = dir or 'mod/Data/luaversions/current/lua/'
+    local rule = dofile(root .. 'V2/Mechanics/offset.lua')
+    local cfg = dofile(root .. 'V2/Mechanics/offsetData.lua')
+    confirm(rule.valid({}, cfg, 0) and not rule.valid({}, cfg, 1))
+    confirm(not rule.valid(false, cfg, 0) and not rule.valid({}, { x = 0 }, 0))
+    for _, bad in ipairs({ { delta = 1600 }, { other = 0 }, { delta = 0, extra = true } }) do
+        confirm(not rule.valid(bad, cfg, 0))
+    end
+    local hold = {
+        expired = true, home = 3, away = 3, isolated = true, tag = 'B03', owner = 'F1',
+        flags = '001', companies = '0/0', x = 8660, y = -8380, angle = 90,
+    }
+    local moved = rule.step({}, hold, cfg)
+    confirm(rule.valid(moved, cfg, 0) and moved.delta == -1600)
+    for key, value in pairs({ away = 2, tag = 'B04', x = 8658, y = -8382 }) do
+        local bad = setmetatable({ [key] = value }, { __index = hold })
+        local stay = rule.step({}, bad, cfg)
+        confirm(rule.valid(stay, cfg, 0) and stay.delta == 0)
+        confirm(rule.step(stay, hold, cfg).delta == 0 and rule.step(moved, bad, cfg).delta == -1600)
+    end
+end
+decisions()
+
+-- Enter real Start through the Trainee timer choice. Stop before any AI/setup calls;
+-- sample the real visual tracker just before it would paint the final tick.
+local function stock_clock()
+    local env = sandbox()
+    load(source .. 'lua/MapScripts/FAR_20x22_MAP_03.lua', env)
+    local function noop() end
+    local function yes()
+        return true
+    end
+    local function until_call(run)
+        local ok, mark = coroutine.resume(coroutine.create(run))
+        confirm(ok and mark == 'pause', mark)
+    end
+    local function pause()
+        coroutine.yield('pause')
+    end
+    env.Set_Game_Victory_Mode_None, env.FillTrenchDataByInstance, env.GetTerrainRegionBitCode = noop, noop, noop
+    env.Get_Is_Campaign, env.Get_Is_Human_Attacker = yes, yes
+    env.Misc.GetPlayers = function()
+        return {}
+    end
+    env.Misc.GetDifficulty = function()
+        return 1
+    end
+    env.Get_Campaign_Custom_Difficulty_BattleTimeLimit = pause
+    until_call(env.Start)
+    local map = env.MapData
+    confirm(map.Override_Victory == true and map.Override_Victory_Value == 3)
+    confirm(map.CurrentModeStringCheck == 'CAMPAIGN' and map.MainTimerValue == 1800)
+    local misc = load(source .. 'pglua/Design/Misc.lua', env)
+    local objective = { main_timer_count = 45 }
+    map.MainTimer = 99
+    env.Is_Timer_Active, env.RPC_Widget_Call_Function = yes, pause
+    env.Get_Timer_Remaining_Time = function(id)
+        confirm(id == map.MainTimer)
+        return 0.75
+    end
+    until_call(function()
+        misc.CreateVisualTimerTracker_Localized({ mapdata_ref = map, timer_string_name = 'MainTimer', objective_objects_ref = objective })
+    end)
+    confirm(objective.main_timer_count == 0.75)
+    return map, objective.main_timer_count
+end
+local defaults, last_tick = { Override_Victory = true, Override_Victory_Value = 3 }, 0.07
+if source then
+    defaults, last_tick = stock_clock()
+end
 local function install(phase, expiry)
     host.PG = { IsLoad = false }
     local env = restricted and restricted:new():get_sandbox_env() or sandbox()
@@ -49,7 +120,8 @@ local function sector(fault, env)
         }
     end
     map.SideAInfo, map.SideBInfo = side(one, 0), side(two, 1)
-    map.Override_Victory, map.Override_Victory_Value, map.CurrentModeStringCheck = true, 3, 'CAMPAIGN'
+    map.Override_Victory, map.Override_Victory_Value = defaults.Override_Victory, defaults.Override_Victory_Value
+    map.CurrentModeStringCheck = 'CAMPAIGN'
     env.MapData, env.PGGame = map, api
     env.Is_Player_Human = function(player)
         return player == one
@@ -197,7 +269,7 @@ local function exercise(fault, writes, expected)
         confirm(reading() == 'Basic: hold to expiry')
     end
     live()
-    objective.main_timer_count = fault == 'early' and 25 or 0.07
+    objective.main_timer_count = fault == 'early' and 25 or last_tick
     for n = 1, 2 do
         local a, b, c = env.MainObjectiveTimerComplete('stock', nil, n)
         confirm(returns == n and a == 'stock' and b == nil and c == n)
