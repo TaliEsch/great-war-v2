@@ -947,10 +947,17 @@ class FinishTest(unittest.TestCase):
         helpers = ["V2_TEST" + name for name in ("State", "Finish", "Offset", "Work", "Settlement")]
         self.assertEqual(
             set(files),
-            {META, package.ART, package.CONFIG, package.FRONT_LEAVES,
-             *(folder + name + ".lua" for name in [*helpers, "V2_FrontA", "V2_Front"]),
-             *(package.LUA + "V2/" + module + ".lua" for module in
-               (*package.CORE_MODULES, "Mechanics/offset", "Mechanics/offsetData"))},
+            {
+                META,
+                package.ART,
+                package.CONFIG,
+                package.FRONT_LEAVES,
+                *(folder + name + ".lua" for name in [*helpers, "V2_FrontA", "V2_Front"]),
+                *(
+                    package.LUA + "V2/" + module + ".lua"
+                    for module in (*package.CORE_MODULES, "Mechanics/offset", "Mechanics/offsetData")
+                ),
+            },
         )
         for name in helpers:
             self.assertEqual(files[folder + name + ".lua"], Path(f"tools/lua/{name}.lua").read_bytes())

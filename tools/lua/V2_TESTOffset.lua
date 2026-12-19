@@ -31,14 +31,22 @@ end
 
 local function expired()
     local left = Phase01_ObjectiveObjects.MainObjective.main_timer_count
-    return MapData.Override_Victory == true and MapData.Override_Victory_Value == 3
-        and type(left) == 'number' and left >= 0 and left <= 2
+    return MapData.Override_Victory == true
+        and MapData.Override_Victory_Value == 3
+        and type(left) == 'number'
+        and left >= 0
+        and left <= 2
 end
 
 local function moved(before, after, y)
-    return after and before.x == after.x and math.abs(after.y - y) <= 1
-        and before.tag == after.tag and before.angle == after.angle and before.owner == after.owner
-        and before.flags == after.flags and before.companies == after.companies
+    return after
+        and before.x == after.x
+        and math.abs(after.y - y) <= 1
+        and before.tag == after.tag
+        and before.angle == after.angle
+        and before.owner == after.owner
+        and before.flags == after.flags
+        and before.companies == after.companies
 end
 
 local function shift(read, id, a, b, runtime, root, cfg)
@@ -59,7 +67,7 @@ local function shift(read, id, a, b, runtime, root, cfg)
     end
     local y = event.y + state.delta
     PGServer.Set_Object_Y(ref, y)
-    local again, new_id, sample, row = settlement.observe(read, {x=cfg.x, y=y})
+    local again, new_id, sample, row = settlement.observe(read, { x = cfg.x, y = y })
     if again == ref and new_id == id and moved(event, sample, y) then
         return 'Shifted: ' .. row
     end
@@ -80,7 +88,7 @@ return function(read)
             pending = nil
             local ok, empty = pcall(footprint, read, cfg, true)
             clear = ok and empty
-            pcall(show,clear and 'Clear: leave Basic empty' or 'Site unavailable')
+            pcall(show, clear and 'Clear: leave Basic empty' or 'Site unavailable')
         end
         return ...
     end
@@ -97,11 +105,19 @@ return function(read)
             pending = true
         elseif phase == 'begin' then
             pending = nil
-            if not clear then return end
+            if not clear then
+                return
+            end
             local id = footprint(read, cfg, false)
             arm(function()
                 local home, away = sides()
-                if id and home == a and away == b and a.CPoints.CPointsMax == 6 and b.CPoints.CPointsMax == 6 then
+                if
+                    id
+                    and home == a
+                    and away == b
+                    and a.CPoints.CPointsMax == 6
+                    and b.CPoints.CPointsMax == 6
+                then
                     return shift(read, id, a, b, runtime, root, cfg)
                 end
                 return 'No isolated Basic'

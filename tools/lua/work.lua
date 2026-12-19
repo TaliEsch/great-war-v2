@@ -17,7 +17,9 @@ function api.Collect_Objects_In_Range_Of_Point(set, u, v, r)
 end
 local values = api.ObjectSet_Values
 function api.ObjectSet_Values(set)
-    return values(set, function() steps = steps + 1 end)
+    return values(set, function()
+        steps = steps + 1
+    end)
 end
 local occupation = api.Get_Trench_Occupation
 function api.Get_Trench_Occupation(...)
@@ -206,7 +208,7 @@ local function player_control()
     confirm(seen[21][1] == 'HQ_WEST' and seen[22][1] == 'HQ_EAST' and seen[2][1] == neighbour.name)
     confirm(seen[23][1] == dig.name:upper() and seen[23][2] == dig.x and seen[23][3] == dig.y)
     home.x = nil
-    confirm(read(-14400,-8000,true,record) == '?api')
+    confirm(read(-14400, -8000, true, record) == '?api')
     home.x = x
     dig.y = -8000
     expect('none')

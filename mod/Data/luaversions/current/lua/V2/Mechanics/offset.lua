@@ -27,18 +27,25 @@ function rule.valid(state, cfg, round)
         return false
     end
     local key = next(state)
-    return key == nil or key == 'delta' and (state.delta == 0 or state.delta == cfg.delta) and next(state, key) == nil
+    return key == nil
+        or key == 'delta' and (state.delta == 0 or state.delta == cfg.delta) and next(state, key) == nil
 end
 
 ---@param e V2OffsetEvent
 ---@param cfg V2OffsetData
 ---@return boolean
 local function eligible(e, cfg)
-    return e.isolated == true and e.tag == 'B03' and e.owner == 'F1'
-        and e.flags == '001' and e.companies == '0/0'
-        and type(e.x) == 'number' and math.abs(e.x - cfg.x) <= 1
-        and type(e.y) == 'number' and math.abs(e.y - cfg.y) <= 1
-        and type(e.angle) == 'number' and math.abs(e.angle - 90) < 0.5
+    return e.isolated == true
+        and e.tag == 'B03'
+        and e.owner == 'F1'
+        and e.flags == '001'
+        and e.companies == '0/0'
+        and type(e.x) == 'number'
+        and math.abs(e.x - cfg.x) <= 1
+        and type(e.y) == 'number'
+        and math.abs(e.y - cfg.y) <= 1
+        and type(e.angle) == 'number'
+        and math.abs(e.angle - 90) < 0.5
 end
 
 ---@param state V2OffsetState

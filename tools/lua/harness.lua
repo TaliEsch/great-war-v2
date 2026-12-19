@@ -72,7 +72,10 @@ local function host_fixture(source)
         local libs = sandbox()
         local function noop() end
         local single = route or entry == 'V2_WAIST_00'
-        local id = expiry and 'FAR_MAP_I_NORMAL_SIDE_A' or ground or single and entry or 'FAR_20x25_MAP_02_000_ALLIED_1916'
+        local id = expiry and 'FAR_MAP_I_NORMAL_SIDE_A'
+            or ground
+            or single and entry
+            or 'FAR_20x25_MAP_02_000_ALLIED_1916'
         local rows, hidden = {}, nil
         local misc = libs.PG_Import('Design.Misc')
         misc.ListBoxText_Add_Text = function(group, text)
@@ -126,7 +129,14 @@ local function host_fixture(source)
                 settlement = true
                 return true
             end
-            if settlement and (key == 'MapScripts.V2_TESTWork' or key == 'MapScripts.V2_TESTSettlement' or key:match('^V2%.[%a%.]+$')) then
+            if
+                settlement
+                and (
+                    key == 'MapScripts.V2_TESTWork'
+                    or key == 'MapScripts.V2_TESTSettlement'
+                    or key:match('^V2%.[%a%.]+$')
+                )
+            then
                 return true
             end
             return not ground and key == 'MapScripts.V2_TESTState'
@@ -283,63 +293,65 @@ local function expect_stop(t, fault, matches)
     end
 end
 
-local function work_fixture(x,y)
-local one, two = { id = 11, side = 'Faction1' }, { id = 12, side = 'Faction2' }
-local map = { SideAInfo = { PlayerRef = two }, SideBInfo = { PlayerRef = one } }
-local function trench(id, name, dx, dy)
-    return {
-        id = id,
-        name = name,
-        class = 'Building',
-        x = x + dx,
-        y = y + dy,
-        facing = 89.976,
-        owner = one,
-        Dead = false,
-        Damaged = false,
-        CanGarrison = true,
-        limit = 2,
-        [one] = 0,
-        [two] = 1,
-    }
-end
-local function getter(field)
-    return function(ref)
-        return ref[field]
+local function work_fixture(x, y)
+    local one, two = { id = 11, side = 'Faction1' }, { id = 12, side = 'Faction2' }
+    local map = { SideAInfo = { PlayerRef = two }, SideBInfo = { PlayerRef = one } }
+    local function trench(id, name, dx, dy)
+        return {
+            id = id,
+            name = name,
+            class = 'Building',
+            x = x + dx,
+            y = y + dy,
+            facing = 89.976,
+            owner = one,
+            Dead = false,
+            Damaged = false,
+            CanGarrison = true,
+            limit = 2,
+            [one] = 0,
+            [two] = 1,
+        }
     end
-end
-local api = {
-    Create_ObjectSet = function()
-        return {}
-    end,
-    ObjectSet_Values = function(set, step)
-        local index = 0
-        return function()
-            index = index + 1
-            if step then step() end
-            return set.objects[index]
+    local function getter(field)
+        return function(ref)
+            return ref[field]
         end
-    end,
-    Is_Object_Valid = function(ref)
-        return not ref.expired
-    end,
-    Get_Object_ID = getter('id'),
-    Get_Object_Type_Name = getter('name'),
-    Get_Object_Classification = getter('class'),
-    Get_Object_X = getter('x'),
-    Get_Object_Y = getter('y'),
-    Get_Object_Facing = getter('facing'),
-    Get_Object_Owner_Player = getter('owner'),
-    Get_Player_Faction = getter('side'),
-    Is_Object_In_State = function(ref, name)
-        return ref[name]
-    end,
-    Get_Trench_Max_Occupation = getter('limit'),
-    Get_Trench_Occupation = function(ref, player)
-        return ref[player]
-    end,
-}
-    return trench,api,map,one,two
+    end
+    local api = {
+        Create_ObjectSet = function()
+            return {}
+        end,
+        ObjectSet_Values = function(set, step)
+            local index = 0
+            return function()
+                index = index + 1
+                if step then
+                    step()
+                end
+                return set.objects[index]
+            end
+        end,
+        Is_Object_Valid = function(ref)
+            return not ref.expired
+        end,
+        Get_Object_ID = getter('id'),
+        Get_Object_Type_Name = getter('name'),
+        Get_Object_Classification = getter('class'),
+        Get_Object_X = getter('x'),
+        Get_Object_Y = getter('y'),
+        Get_Object_Facing = getter('facing'),
+        Get_Object_Owner_Player = getter('owner'),
+        Get_Player_Faction = getter('side'),
+        Is_Object_In_State = function(ref, name)
+            return ref[name]
+        end,
+        Get_Trench_Max_Occupation = getter('limit'),
+        Get_Trench_Occupation = function(ref, player)
+            return ref[player]
+        end,
+    }
+    return trench, api, map, one, two
 end
 
 return host_fixture, confirm, { work_fixture = work_fixture, mechanic = mechanic, expect_stop = expect_stop }
