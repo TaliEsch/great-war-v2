@@ -40,6 +40,11 @@ class Session(unittest.TestCase):
             """echo ready >>events
 n=$(grep -c ready events)
 [[ $1 == --track ]] || exit 1
+if (( n <= 3 )); then [[ $# == 2 ]] || exit 1
+else
+    [[ $3 == --launched && $4 =~ ^[0-9]{10}$ ]] || exit 1
+    if [[ ${FAIL:-} == cloud ]]; then exit 1; fi
+fi
 if (( n <= 3 )); then
     if (( n == 1 )); then [[ $2 == clear ]] || exit 1; else [[ $2 == 100 ]] || exit 1; fi
     echo "Tctl 0.000000100 92625"
@@ -135,6 +140,15 @@ exit 1""",
         self.assertIn("peak Tctl (mC): 92625", result.stdout)
 
         self.assertLess(result.stdout.index("restoration confirmed"), result.stdout.index("log-capture"))
+
+    def test_missing_launch_marker(self):
+        result, events = self.play(FAIL="cloud", DRAIN="lingering")
+        self.assertEqual(result.returncode, 75, result.stderr)
+        self.assertIn("launch readiness lost", result.stdout)
+        self.assertNotIn("game client detected", result.stdout)
+        self.assertIn("-KILL", events)
+        self.assertNotIn("capture", events)
+        self.assertEqual(events[-3:], ["remove", "restore", "check"])
 
     def test_evidence_failure_cannot_skip_cleanup(self):
         result, events = self.play(FAIL="logs")

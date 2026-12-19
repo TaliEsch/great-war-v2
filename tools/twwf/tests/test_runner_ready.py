@@ -19,6 +19,17 @@ LOGGED_OFF = "[Logged Off, 0, 0] LogOff()"
 REPORT = "[AppID 2109370] Failed sync [login=false][offlineMode=true]"
 
 
+LOGIN = [
+    "[ None ] Start offline - 1",
+    "[ None ] SetLoginState: WaitingForLibraryReady - OK",
+    "[ WaitingForLibraryReady ] SetLoginState: Success - OK",
+    "[ Success ] Received post-logon callback: L=0,P=0,A=0,R=0,C=0,I=0,CM=0,SKIP=0",
+    "[ Success ] Ignoring post-logon callback due to current state",
+]
+INIT = "[AppID 1] Starting sync (init,)"
+LAUNCH = REPORT.replace("sync ", "sync for 'AC Launch,example,' ")
+
+
 class ReadyTest(unittest.TestCase):
     def setUp(self):
         scratch = tempfile.TemporaryDirectory()
@@ -26,10 +37,44 @@ class ReadyTest(unittest.TestCase):
         self.root = Path(scratch.name)
         self.start = time.mktime(time.strptime(STAMP, "%Y-%m-%d %H:%M:%S"))
 
-    def check(self, report=REPORT, event=LOGGED_OFF, offset=0):
+    def check(self, report=REPORT, event=LOGGED_OFF, offset=0, login=LOGIN, since=None):
+        (self.root / "steamui_login.txt").write_text(HEADER + "".join(f"[{STAMP}] {msg}\n" for msg in login))
         for name, line in [("cloud", report), ("connection", event)]:
             (self.root / f"{name}_log.txt").write_text(HEADER + f"[{STAMP}] {line}\n")
-        OFFLINE(self.root, self.start + offset, self.start + 100)
+        OFFLINE(self.root, self.start + offset, self.start + 100, since)
+
+    def test_first_launch(self):
+        self.check(INIT)
+        self.check(LAUNCH, since=self.start)
+        for report in [
+            INIT,
+            REPORT,
+            LAUNCH.replace("Launch", "Exit"),
+            LAUNCH.replace("2109370", "111"),
+            LAUNCH.replace("true", "false"),
+            LAUNCH + f"\n[{STAMP}] [login=true]",
+        ]:
+            with self.assertRaises(ValueError):
+                self.check(report, since=self.start)
+        with self.assertRaises(ValueError):
+            self.check(LAUNCH, since=self.start + 1)
+        with self.assertRaises(ValueError):
+            self.check("[AppID 2109370] Unexpected")
+
+    def test_offline_start_sequence_is_mandatory(self):
+        for login in [
+            [],
+            LOGIN[:2],
+            LOGIN[::-1],
+            [LOGIN[0].replace("1", "0"), *LOGIN[1:]],
+            [*LOGIN, "[ Success ] Reconnecting"],
+            [*LOGIN, HEADER.strip()],
+        ]:
+            for report in [INIT, LAUNCH]:
+                with self.assertRaises(ValueError):
+                    self.check(report, login=login)
+        with self.assertRaises(ValueError):
+            self.check(INIT, event=LOGGED_OFF + f"\n[{STAMP}] LogOn()")
 
     def test_cutoff_and_pause(self):
         pause = self.root / "pause"
@@ -68,7 +113,13 @@ class ReadyTest(unittest.TestCase):
             with patch.object(sys, "argv", ["game-ready"]):
                 ready()
                 output.assert_called_once()
-            for args in [["--track"], ["--other", "12"], ["--track", "clear", "extra"]]:
+            for args in [
+                ["--track"],
+                ["--other", "12"],
+                ["--track", "clear", "extra"],
+                ["--track", "clear", "--launched", "-1"],
+                ["--track", "clear", "--bogus", "100"],
+            ]:
                 with patch.object(sys, "argv", ["game-ready", *args]), self.assertRaises(ValueError):
                     ready()
 

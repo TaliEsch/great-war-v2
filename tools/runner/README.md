@@ -3,7 +3,7 @@
 ## Interface
 - Read `../../../RUNNER-SAFETY.md` on the host and the [owner rules](../../OWNER-DECISIONS.md#evening-16-dec-2026--lead-owns-runner-and-testing).
 - `../real-game-run --mod <pinned ZIP> [fixture option] [minutes]` owns game.lock and both editor slots. `game-session` is internal. Minutes: 1–30 (default 15); exactly 45 only with lead approval for two battles on sealed Ground, Dig or [the P87 salvage return](../../workers/P87-contract.md) (`d1bebe5d19f1` only), no fixture. No extension, no idle time.
-- `game-ready` requires a resident Steam client (not its transient launch wrappers), current offline session markers, owner pause clear and a safe sample from pinned `thermal.py`. Only a dispatched P worker runs a cleared test. The lead coordinates; only the independent evaluator grades and promotes.
+- `game-ready` requires a resident Steam client (not its transient launch wrappers), current-session offline UI startup including Success, Logged Off connection history without reconnect, no contradictory sync flags, owner pause clear and a safe sample from pinned `thermal.py`. Only a dispatched P worker runs a cleared test. The lead coordinates; only the independent evaluator grades and promotes.
 - `game-shot <out.png>` observes the whole desktop. Use a fresh simple name in `play-evidence/<run>/` beside the invoked entry, e.g. `../game-shot ../play-evidence/P1/A.png`.
 - `game-key esc|enter|space|assign-one|select-one` and `game-click X Y [left|right]` take one action. `game-click --hover X Y` moves without clicking and still confirms the same foreground window. Never combine it with a button. Use canonical decimal X=1..1279 and Y=1..719. Invalid input exits 2 before motion.
 - In a confirmed tactical view only, `assign-one` (Ctrl+1) and `select-one` (1) each send one fixed group action in one request. A successful command does not prove group membership. No retries or separate modifier actions.
@@ -17,6 +17,7 @@
 - See [staged migration](../../ARCHITECTURE.md#runner-ownership-and-migration); activate only a pinned reviewed snapshot while idle, with rollback available.
 
 ## Invariants
+- Steam may have only cloud initialization before the first launch. `game-session` adds `--launched UNIX_SECONDS` to `game-ready --track TOKEN` at first client detection or after ten seconds, whichever comes first. Require the current launch’s Great War offline failed sync, not a prior game or exit. Retain the check through restarts and drain.
 - Private offline single-player only. No login, secret, Steam settings or Cloud changes.
 - One game or editor at a time. Stop or refuse on missing/invalid readings, Tctl ≥95°C immediately or ≥92°C continuously for 10 seconds. `game-ready --track TOKEN` returns a sample and the next monotonic token on success. `game-session` retains it across all admissions, restarts and drain, logs samples and peak. A readiness failure skips the normal termination grace period. No CPU changes.
 - Guard restores saves and verifies cleanup; player settings and remotecache persist. A stale marker blocks new runs. Use a separate `.game-session-snapshot` and retire its proof only after cleanup. Allow 180 seconds for shutdown only, not extra play. Uncertain closure after a bounded drain blocks live restoration. No manual access.
