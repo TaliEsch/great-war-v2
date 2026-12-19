@@ -603,9 +603,11 @@ class FinishTest(unittest.TestCase):
                 "</Value></Entry></DynamicBaseValues></AttributeDirectoryComponent></ObjectTypeClass>"
                 for role in ("AI", "Human")
             )
-            tech = '<ObjectTypeClass Name="TECH_NODE_Intelligence_Warfare_1"><TechTreeNodeComponent>' \
-                '<AppliedPlayerStates><entry>TECH_WSTG_IntWarfare_1</entry></AppliedPlayerStates>' \
-                '</TechTreeNodeComponent></ObjectTypeClass>'
+            tech = (
+                '<ObjectTypeClass Name="TECH_NODE_Intelligence_Warfare_1"><TechTreeNodeComponent>'
+                "<AppliedPlayerStates><entry>TECH_WSTG_IntWarfare_1</entry></AppliedPlayerStates>"
+                "</TechTreeNodeComponent></ObjectTypeClass>"
+            )
             for path, content in ((players, pair), (tree, tech)):
                 path.write_text(f"<ObjectTypeList>{content}</ObjectTypeList>")
             package.intel_stock(src)

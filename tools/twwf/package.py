@@ -1286,7 +1286,9 @@ def intel_stock(src):
     tree = ET.parse(xml / "Strategic/Strategic_Tech_Tree_Objects.xml")
     (node,) = tree.findall("ObjectTypeClass[@Name='TECH_NODE_Intelligence_Warfare_1']/TechTreeNodeComponent")
     require(node.find("SetPlayerAttributes") is None)
-    _stock_xml(node, "AppliedPlayerStates", "<AppliedPlayerStates><entry>TECH_WSTG_IntWarfare_1</entry></AppliedPlayerStates>")
+    _stock_xml(
+        node, "AppliedPlayerStates", "<AppliedPlayerStates><entry>TECH_WSTG_IntWarfare_1</entry></AppliedPlayerStates>"
+    )
 
 
 def campaign_archive(rev, out, validate, *, kit):
