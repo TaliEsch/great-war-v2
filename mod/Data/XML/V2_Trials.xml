@@ -1,0 +1,81 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ObjectTypeList>
+  <ObjectTypeClass Name="EVENT_OBJ_F1_200" Modify="">
+    <StrategicEventComponent>
+      <Objectives overwrite="">
+        <Entry>
+          <ObjectiveType>BuildObjectTactical</ObjectiveType>
+          <ObjectTypes>
+            <entry>COMPANY_Infantry_French</entry>
+          </ObjectTypes>
+          <ObjectAmount>2</ObjectAmount>
+        </Entry>
+      </Objectives>
+      <FactionRewards overwrite="">
+        <Entry>
+          <Faction>Faction1_Strategic</Faction>
+          <Rewards>
+            <Entry>
+              <RewardType>Currency</RewardType>
+              <CurrencyType>TechPoints</CurrencyType>
+              <Amount>1</Amount>
+            </Entry>
+          </Rewards>
+        </Entry>
+        <Entry>
+          <Faction>Faction2_Strategic</Faction>
+          <Rewards/>
+        </Entry>
+      </FactionRewards>
+    </StrategicEventComponent>
+    <EncyclopediaComponent>
+      <ObjectNameTextID>TEXT_V2_TRIAL_TITLE</ObjectNameTextID>
+      <ObjectDescriptionTextID>TEXT_V2_TRIAL_FR</ObjectDescriptionTextID>
+      <Faction01StrategicEventInfo>
+        <Objective01TextID>TEXT_V2_TRIAL_FR_GOAL</Objective01TextID>
+        <ResultCompleteTextID>TEXT_V2_TRIAL_DONE</ResultCompleteTextID>
+        <ResultExpiredTextID>TEXT_V2_TRIAL_LOST</ResultExpiredTextID>
+        <ResultFailedTextID>TEXT_V2_TRIAL_LOST</ResultFailedTextID>
+      </Faction01StrategicEventInfo>
+    </EncyclopediaComponent>
+  </ObjectTypeClass>
+  <ObjectTypeClass Name="EVENT_OBJ_F2_201" Modify="">
+    <StrategicEventComponent>
+      <Objectives overwrite="">
+        <Entry>
+          <ObjectiveType>BuildObjectTactical</ObjectiveType>
+          <ObjectTypes>
+            <entry>COMPANY_Infantry_German</entry>
+          </ObjectTypes>
+          <ObjectAmount>2</ObjectAmount>
+        </Entry>
+      </Objectives>
+      <FactionRewards overwrite="">
+        <Entry>
+          <Faction>Faction1_Strategic</Faction>
+          <Rewards/>
+        </Entry>
+        <Entry>
+          <Faction>Faction2_Strategic</Faction>
+          <Rewards>
+            <Entry>
+              <RewardType>Currency</RewardType>
+              <CurrencyType>TechPoints</CurrencyType>
+              <Amount>1</Amount>
+            </Entry>
+          </Rewards>
+        </Entry>
+      </FactionRewards>
+    </StrategicEventComponent>
+    <EncyclopediaComponent>
+      <ObjectNameTextID>TEXT_V2_TRIAL_TITLE</ObjectNameTextID>
+      <ObjectDescriptionTextID>TEXT_V2_TRIAL_DE</ObjectDescriptionTextID>
+      <Faction01StrategicEventInfo>
+        <Objective01TextID>TEXT_V2_TRIAL_DE_GOAL</Objective01TextID>
+        <ResultCompleteTextID>TEXT_V2_TRIAL_DONE</ResultCompleteTextID>
+        <ResultExpiredTextID>TEXT_V2_TRIAL_LOST</ResultExpiredTextID>
+        <ResultFailedTextID>TEXT_V2_TRIAL_LOST</ResultFailedTextID>
+      </Faction01StrategicEventInfo>
+    </EncyclopediaComponent>
+  </ObjectTypeClass>
+</ObjectTypeList>

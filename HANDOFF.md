@@ -26,7 +26,7 @@
 4. Next after Paid Turn: [Field Trials](PLAN.md#2-lessons-and-doctrine--field-trials). Use the native opening mission. Measure a point earned after a loss, then spent. Two active mechanics, no extra weather run while full. Keep both overviews and ledger current. New daily integrated archive from clean master each day; tag and launch under contract.
 
 ## Operational pins
-- **Second Section, P93:** `8d86c828e055`, `work/TEST-e6umt8oj/V2-TEST-intel-8d86c828e055.zip`, SHA-256 `2277cb535ec18e2723b6a6f00f567f3c983cd2d1ba88e10af6ea28fd3cef9abc`. Supersedes P92. Verify the live guard before any run.
+- **Second Section, P93 (spent):** `8d86c828e055`, `work/TEST-e6umt8oj/V2-TEST-intel-8d86c828e055.zip`, SHA-256 `2277cb535ec18e2723b6a6f00f567f3c983cd2d1ba88e10af6ea28fd3cef9abc`. Supersedes P92. Verify the live guard before any run.
 - **Parked HQ shadow, not pinned** (rollback `../.trial-pin.1g86Xp8o`): `7a5117da591f`, `work/TEST-y_9iqa59/V2-TEST-approach-7a5117da591f.zip`, SHA-256 `c043fccf3efc1eae7e27f4b6a3188a4ba6ba3c7f1d8d022bd49636a1e5801053`. 39 hashes, tactical entry with diversion disabled, 22 inert stage files. No campaign or map edits.
 - **Day 5, not pinned:** `v2-day5` General 0.13, `1202e87e472f`, `work/integrated-mvjo65o3/V2-integrated-1202e87e472f.zip`, SHA-256 `dbc745f57fb5cab24726783d80ab8e43c62855c0f7415d584dd178903bbf183e`. 43 hashes checked. Only revision and checksum records differ from the trial kit.
 - **Thionville return, retired, rollback `../.trial-pin.zaLXtWfJ`:** `1350991b736d`, `work/TEST-gzewf0u1/V2-TEST-offer-11-1350991b736d.zip`, SHA-256 `40732e8944c3e7f47f752b8c52fbcce4941d586f0e1581c073a0c73202d14fcd`. Same 13 hashes as P72.
