@@ -80,6 +80,22 @@ return lib
 <EffectTypeClass Name="Unknown"/>
 """)
 
+    def test_tech_requires_a_settable_attribute(self):
+        tech = """<ObjectTypeClass Name="Base" Modify=""><TechTreeNodeComponent>
+<SetPlayerAttributes><entry><attribute>Base</attribute><modifier_value>1</modifier_value></entry></SetPlayerAttributes>
+</TechTreeNodeComponent></ObjectTypeClass>"""
+        path = self.stock / "xml/attributes.xml"
+        for value in ("", "False", "True"):
+            path.write_text(
+                f'<Attributes><AttributeDefinitionClass Name="Base"><Settable>{value}</Settable>'
+                "</AttributeDefinitionClass></Attributes>"
+            )
+            if value == "True":
+                self.assertEqual(self.objects(tech), 1)
+            else:
+                with self.assertRaisesRegex(ValueError, "unresolved SettableAttribute 'Base'"):
+                    self.objects(tech)
+
     def test_site_reference_namespaces(self):
         source = (Path("mod") / package.SITE).read_text()
         self.xml.write_text(source)

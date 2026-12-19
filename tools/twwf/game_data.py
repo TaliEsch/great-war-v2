@@ -29,6 +29,7 @@ ROOTS = {
     "GameConstants": {"GameConstantsClass"},
 }
 SCALARS = {
+    "attribute": "SettableAttribute",
     "Faction": "Faction",
     "MPSkirmishAttackerFaction": "Faction",
     "MPSkirmishDefenderFaction": "Faction",
@@ -99,6 +100,8 @@ STRUCTURE = {
     "EnemyEspionageTheftSupplyReduction",
     "FactionComponent",
     "TechTreeNodeComponent",
+    "SetPlayerAttributes",
+    "modifier_value",
     "FactionBuildableTypesUnlocked",
     "StrategicRegionEffectComponent",
     "Limiters",
@@ -129,8 +132,9 @@ STRUCTURE = {
 EXTERNAL = {
     OBJECT: "Faction1 Faction2 Faction1_Strategic Faction2_Strategic Discipline_Default AI_Avatar Firing_Trench_Basic "
     "Strategic_Region_Effect_Rainy_Season STRATEGIC_STRUCTURE_Air_Field_01 "
-    "TECH_NODE_Care_Packages_1 TECH_NODE_Care_Packages_2 "
+    "TECH_NODE_Care_Packages_1 TECH_NODE_Care_Packages_2 TECH_NODE_Intelligence_Warfare_1 "
     "STRATEGIC_STRUCTURE_Supply_Depot_01 TECH_NODE_Storage_And_Preservation_1",
+    "SettableAttribute": "MaxStartNewEspionageMissionsPerTurn",
     "Faction": "Faction1 Faction2 Faction1_Strategic Faction2_Strategic",
     "Instance": "FAR_20x25_MAP_02_000_ALLIED_1916 FAR_20x25_MAP_02_000_ALLIED_1918 "
     "Base_SimpleRTS_Skirmish_Instance CAMPAIGN_STRATEGIC_ALLIES_01",
@@ -178,6 +182,12 @@ def stock_symbols(stock):
         if "Enum" in path.relative_to(stock / "xml").parts:
             continue
         root = parse(path)
+        if root.tag == "Attributes":
+            names.update(
+                symbol("SettableAttribute", node.get("Name"))
+                for node in root.findall("AttributeDefinitionClass[@Name]")
+                if node.findtext("Settable", "").strip().casefold() == "true"
+            )
         if root.tag == "ObjectClassifications":
             names.update(symbol("Classification", n.text.strip()) for n in root.iter("Key") if n.text)
         for node in root:

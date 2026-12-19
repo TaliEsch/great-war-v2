@@ -1,6 +1,6 @@
 # Shared V2 tools
 ## Interface
-- `tools.finish --TEST rain` seals [waterlogged airfields](../../docs/tests/rain.md); `--TEST reserve` checks the stock fares and movement tiers before sealing [Reserve Trains](../../docs/tests/reserve.md). `package.campaign_archive` registers one rule at a time. Check the extracted labels and object references against stock. Neither accepts scale, Lua or campaign binding.
+- `tools.finish --TEST rain` seals [waterlogged airfields](../../docs/tests/rain.md); `reserve` checks the stock [train fares](../../docs/tests/reserve.md); `intel` requires an unlimited baseline and no current setter on [Intelligence Warfare I](../../docs/tests/intel.md). `package.campaign_archive(..., kit=name)` registers one rule. Check extracted text, object and settable attribute references. No scale, Lua or campaign binding.
 - `tools.finish --TEST route` calls `package.route_archive` on the private [crossing](../../docs/tests/route.md). Encode reviewable UTF-8 `ID<TAB>English` TSV rows with `fallback_labels` and `english_table` only at seal. The flat room contains eight independent assets. Replay the extracted HUD before sealing. `--TEST march` sets `march=True`: the same field and reader plus the empty tactical opponent from `silent`. No campaign or player kit.
 - For map authoring and forecasts see [map tools](../maps/README.md).
 - `thermal.sensor()` locates CPU Tctl. `read(path, window)` raises on refusal. Share one `Window` through the run. `allowed(mC)` checks only immediate limits.

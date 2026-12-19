@@ -538,7 +538,7 @@ class FinishTest(unittest.TestCase):
             out = package.WORK / "seal"
             out.mkdir()
             selected = []
-            package.campaign_archive("HEAD", out, selected.append, reserve=False)
+            package.campaign_archive("HEAD", out, selected.append, kit="rain")
             self.assertEqual(selected, [out / package.TEST_ROOT])
             files = package.readback(selected[0])
             effect = "Data/XML/V2_Rain.xml"
@@ -560,11 +560,69 @@ class FinishTest(unittest.TestCase):
                 [row[0] for row in rows(files)[1:]], [node.text for node in rain.find("EncyclopediaComponent")]
             )
 
+    def test_one_intelligence_section(self):
+        with tempfile.TemporaryDirectory(dir=package.ROOT) as tmp, patch.object(package, "WORK", Path(tmp).resolve()):
+            out = package.WORK / "intel"
+            out.mkdir()
+            package.campaign_archive("HEAD", out, lambda root: game_data.check_xml(root, None), kit="intel")
+            files = package.readback(out / package.TEST_ROOT)
+            key = "Data/XML/V2_Intel.xml"
+            self.assertEqual(set(files), {META, package.CONFIG, package.ART, key, CSV})
+            with self.assertRaisesRegex(ValueError, "TEST content"):
+                package.player_only(files)
+            self.assertEqual((out / "INSTALL.md").read_bytes(), Path(package.INTEL_GUIDE).read_bytes())
+            self.assertEqual(ET.fromstring(files[META]).findtext("ModInfo/Name"), "V2_TEST intel")
+            (group,) = ET.fromstring(files[package.CONFIG]).find("ModConfig")
+            (link,) = group
+            self.assertEqual((group.tag, link.text), ("AdditionalGameObjectXMLFiles", Path(key).name))
+            (node,) = ET.fromstring(files[key])
+            self.assertEqual(node.attrib, {"Name": "TECH_NODE_Intelligence_Warfare_1", "Modify": ""})
+            labels, component = node
+            self.assertEqual((labels.tag, component.tag), ("EncyclopediaComponent", "TechTreeNodeComponent"))
+            _, name, description = rows(files)
+            self.assertEqual([item.text for item in labels], [name[0], description[0]])
+            self.assertIn("one espionage mission per turn", description[3])
+            self.assertEqual(
+                ET.canonicalize(ET.tostring(component), strip_text=True),
+                "<TechTreeNodeComponent><SetPlayerAttributes><entry>"
+                "<attribute>MaxStartNewEspionageMissionsPerTurn</attribute><modifier_value>1</modifier_value>"
+                "</entry></SetPlayerAttributes></TechTreeNodeComponent>",
+            )
+
+    def test_refuse_existing_intelligence_limit(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            src = Path(tmp)
+            xml = src / "xml/Objects"
+            players = xml / "Misc/Players.xml"
+            tree = xml / "Strategic/Strategic_Tech_Tree_Objects.xml"
+            for path in (players, tree):
+                path.parent.mkdir(parents=True)
+            pair = "".join(
+                f'<ObjectTypeClass Name="{role}Player"><AttributeDirectoryComponent><DynamicBaseValues>'
+                "<Entry><Key>MaxStartNewEspionageMissionsPerTurn</Key><Value><OverrideValue>-1</OverrideValue>"
+                "</Value></Entry></DynamicBaseValues></AttributeDirectoryComponent></ObjectTypeClass>"
+                for role in ("AI", "Human")
+            )
+            tech = (
+                '<ObjectTypeClass Name="TECH_NODE_Intelligence_Warfare_1"><TechTreeNodeComponent>'
+                "<AppliedPlayerStates><entry>TECH_WSTG_IntWarfare_1</entry></AppliedPlayerStates>"
+                "</TechTreeNodeComponent></ObjectTypeClass>"
+            )
+            for path, content in ((players, pair), (tree, tech)):
+                path.write_text(f"<ObjectTypeList>{content}</ObjectTypeList>")
+            package.intel_stock(src)
+            for path, before, after in ((players, "-1", "1"), (tree, "<Applied", "<SetPlayerAttributes/><Applied")):
+                original = path.read_text()
+                path.write_text(original.replace(before, after, 1))
+                with self.assertRaises(ValueError):
+                    package.intel_stock(src)
+                path.write_text(original)
+
     def test_reserve_preserves_morale_and_last_tier(self):
         with tempfile.TemporaryDirectory(dir=package.ROOT) as tmp, patch.object(package, "WORK", Path(tmp).resolve()):
             out = package.WORK / "reserve"
             out.mkdir()
-            package.campaign_archive("HEAD", out, lambda root: game_data.check_xml(root, None), reserve=True)
+            package.campaign_archive("HEAD", out, lambda root: game_data.check_xml(root, None), kit="reserve")
             files = package.readback(out / package.TEST_ROOT)
             constants = "Data/XML/V2_Transport.xml"
             nodes = "Data/XML/V2_Reserve.xml"

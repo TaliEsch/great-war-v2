@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ObjectTypeList>
+  <ObjectTypeClass Name="TECH_NODE_Intelligence_Warfare_1" Modify="">
+    <EncyclopediaComponent>
+      <ObjectNameTextID>TEXT_V2_INTEL_I</ObjectNameTextID>
+      <ObjectDescriptionTextID>TEXT_V2_INTEL_I_DESC</ObjectDescriptionTextID>
+    </EncyclopediaComponent>
+    <TechTreeNodeComponent>
+      <SetPlayerAttributes>
+        <entry>
+          <attribute>MaxStartNewEspionageMissionsPerTurn</attribute>
+          <modifier_value>1</modifier_value>
+        </entry>
+      </SetPlayerAttributes>
+    </TechTreeNodeComponent>
+  </ObjectTypeClass>
+</ObjectTypeList>
