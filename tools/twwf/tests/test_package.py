@@ -552,7 +552,9 @@ class FinishTest(unittest.TestCase):
             self.assertEqual(rain.attrib, {"Name": "Strategic_Region_Effect_Rainy_Season", "Modify": ""})
             blocked = rain.findall("StrategicRegionEffectComponent/Limiters/BlocksStructureTypes/entry")
             self.assertEqual([entry.text for entry in blocked], ["STRATEGIC_STRUCTURE_Air_Field_01"])
-            self.assertEqual([row[0] for row in rows(files)[1:]], [node.text for node in rain.find("EncyclopediaComponent")])
+            self.assertEqual(
+                [row[0] for row in rows(files)[1:]], [node.text for node in rain.find("EncyclopediaComponent")]
+            )
 
     def test_test_only_exact_members_and_modes(self):
         for winner in ("attacker", "defender"):
