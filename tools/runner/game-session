@@ -27,7 +27,9 @@ minutes=${1-15}
 # One fixed longer window for an explicitly approved two-battle measurement.
 # No extension of a running deadline and no change to normal or fixture tests.
 if [[ $minutes == 45 ]]; then
-    [[ -z $mode && ${zip##*/} =~ ^V2-TEST-(dig|ground)-[0-9a-f]{12}\.zip$ ]] || exit 2
+    [[ -z $mode ]] || exit 2
+    leaf=${zip##*/}
+    [[ $leaf =~ ^V2-TEST-(dig|ground)-[0-9a-f]{12}\.zip$ || $leaf == V2-TEST-salvage-d1bebe5d19f1.zip ]] || exit 2
 else
     [[ $minutes =~ ^([1-9]|[12][0-9]|30)$ ]] || exit 2
 fi

@@ -4,7 +4,7 @@
 
 **Verified milestones (separate, no growth credit):** [E10](docs/tests/E10.md) ×40 A→B with [E11](docs/tests/E11.md) ×11 A→A matched control; [E17](docs/tests/E17.md) German surrender → attacking Great Victory → Thionville 4→3; [E24](docs/tests/E24.md) loaded VALE bounds and saw two German companies in the May Advanced trench (narrow scan only); [E23](docs/tests/E23.md) Four Layers loaded and one company moved (no per-file effect inferred); [E25](docs/tests/E25.md) a paid trench returned empty on VALE after a hold and accepted a fresh garrison; [E27](docs/tests/E27.md) matched June after a push to the hold, ruling out this selector; [E40](docs/tests/E40.md) and [E41](docs/tests/E41.md) accepted the HQ handover; [E46](docs/tests/E46.md) also accepted expiry timing, not the full run. [E57](docs/tests/E57.md) verified one infantry crossing on Slice 2, not the whole launch.
 
-**Growth at risk · [19 Dec owner change](OWNER-DECISIONS.md#19-dec--campaign-first).** Target [P84](workers/P84-contract.md) on 19 Dec: verify waterlogged airfields by 20 Dec 07:17 UTC. Better AI moves to the end, not cut or promoted. The pending AI timestamp above remains the original ledger entry, not a dispatch. No reset.
+**[Growth met](docs/tests/E74.md)** · German airfield siting, 19 Dec. [Owner priorities](OWNER-DECISIONS.md#19-dec--campaign-first). Next growth target **P86, 19 Dec**, after P85: pay to redeploy one reserve a second time rather than leave it short of the front. Not another Supply order. Require demonstrated movement and cost; no claim of a rail network. Better AI moves to the end, not cut or promoted. The pending AI timestamp above remains the original ledger entry, not a dispatch. No reset.
 
 - [E10](docs/tests/E10.md): selected B after **losing**; a global test multiplier isn't movement earned in battle.
 - [E11](docs/tests/E11.md): held A after the matched loss; the control isolates selection, not possession or persistence.
@@ -12,11 +12,13 @@
 
 ## Active slots
 
-1. **[Deep Front restored first](docs/tests/deep-front.md#one-battlefield-per-capture-level), 18 Dec:** one [fixed map per region and depth](docs/designs/deep-front.md#production-plan), then stock seasons. Retain works and damage. [P82](workers/P82-contract.md): one in-place transfer at settlement. First test clock 19 Dec 07:00:40 UTC; due 21 Dec 07:00:40. Selector fallback qualifies at project end only. Home Front waits.
-2. **[Seasons and mud](PLAN.md#2-seasons-and-mud--waterlogged-airfields).** Compare wet refusal and paid dry construction, then check a weather change. No depot retry.
+1. **[Deep Front restored first](docs/tests/deep-front.md#one-battlefield-per-capture-level), 18 Dec:** one [fixed map per region and depth](docs/designs/deep-front.md#production-plan), then stock seasons. Retain works and damage. [P87](workers/P87-contract.md): find X on the next visit. First test clock 19 Dec 07:00:40 UTC; [P82](docs/tests/E72.md) exercised capture at 09:55. Selector fallback qualifies at project end only. Home Front waits.
+2. **[Seasons and mud](PLAN.md#2-seasons-and-mud--waterlogged-airfields).** [P84/E74](docs/tests/E74.md) verified a German purchase choice. [P85](workers/P85-contract.md) checks one weather change separately. No repeat credit. No depot retry.
 
 ## Latest results · 19 Dec UTC
 
+- 09:59 · [P82/E72](docs/tests/E72.md): X Basic changed hands facing 270°, listed for France before 73 unlocated removals. Cancellation took 10.8 s. Normal exit, 77.5°C, restored. No survival claim.
+- 09:23 · [P84/E74](docs/tests/E74.md): Mazerny refused I in rain. Fumay retained I for 300 Gold. Peak 72.875°C, restored. German siting only, no clearance, AI or trial claim.
 - 08:46 · [P83–c/E73](docs/tests/E73.md): two early stops, then Metz wet and blocked, Thionville I retained for 300. Extra loading still invalidated the run. Peaks 57.625/67/66.875°C, all restored. [P84](workers/P84-contract.md): count the click result and wait a minute before checking Continue.
 - 07:45 · [P80 and P80b/E70](docs/tests/E70.md): static warning stop then normal rain launch. Checked Allied Soldier setup in 22 s; 18 town panels but no confirmed rain, no purchase. Peaks 66.25/74.75°C, both restored.
 - 07:00 · [P81 and P81b/E71](docs/tests/E71.md): May push 4→3, 74 removals. 106,641 events lost at turn change and a BAD DATA assertion. Stopped at June preview; neither trench checked on return. Peaks 67.375/79.5°C, both restored. Lead: test one in-place handoff to the cache in May, stop after one battle if the owner check fails.
@@ -107,7 +109,7 @@
 | Campaign battle variety: raids, holds, breakthroughs, sieges | MUST | [Offline hold](docs/tests/orders.md) on master; [Stage 8: parked](docs/egm/goldfish/orders/draft8_zoom_out.report.md); [HQ relief](docs/RELIEF.md) | **Yes**, [one optional opening objective](docs/tests/E47.md), not the system | 0.13 |
 | Home-front choices and delayed consequences | MUST | Partial: [1916 ballot → relief](docs/designs/crises.md), offline rule only; no delivery | No | No |
 | Multi-turn offensive preparation | MUST | Partial: [Verdun commitment](docs/designs/preparation.md) offline; duration cut after P7/P38, staging site cut after [P39](docs/tests/E29.md) | No | No |
-| Seasons and mud | SHOULD | [Rain blocks starting Airfield I](docs/tests/rain.md), requested | No | No |
+| Seasons and mud | SHOULD | [Rain blocks starting Airfield I](docs/tests/rain.md) | **Yes**, [Mazerny vs Fumay](docs/tests/E74.md), German siting only | No |
 | [Better AI and fair difficulty](docs/research/ai-opponent.md) | Parked until last | [Forward block](ARCHITECTURE.md#forward-block) offline, passive kit tested | No | No |
 | Rail logistics | SHOULD | No rail rules | No | No |
 | Supply order size | Logistics pilot | [1,000 Gold per order](docs/designs/preparation.md#supply-orders--08-pilot), not rail or a delivery delay | **Yes**, [P5 F04b–F07b](docs/tests/preparation.md#p5--one-order-settled), [E1 audit](docs/tests/E1.md): −1,000 Gold, +400 Supply, (5) → (4) | No, 0.8 only |

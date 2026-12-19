@@ -46,6 +46,9 @@ DIGESTS = {
     "P22/S02d": "7e4a4208133c9b73873a8c5f4d3ffe42cccf61fae457ab949f6d506b7c191e14",
     "P16/S03b": "8da4b95175076595706cc3c3aec6df682c7fef5610a47c3ea058af617ea4c5cd",
     "P16/S03c": "416369246b0afdcdabbc08d542165812cd317c416ff90c297eeda4f44b65afb7",
+    "P83c/setup-02": "ea98793ab61f71d9d9b07b4f5d25110c23847b234ad574fee664acb3d38fb06b",
+    "P83c/setup-03": "17bfe014f22eea16e58c32a092a462776a4177eb23b9c00175f832e12c3f9204",
+    "P83c/setup-04": "d88956800e433c944e36dcdc9c20d6b4db13077195b8061b9df58bf129cf3b99",
 }
 
 # RGB mean absolute differences on the preview and disambiguating panels.
@@ -55,9 +58,10 @@ JUNE = (*MAP, ((1180, 697, 1240, 713), 6), ((522, 337, 581, 421), 18))
 # The Next button does not change when the map selection changes.
 MAP_LIST = (((323, 351, 535, 438), 8),)
 ARMY = (((32, 177, 370, 355), 6),)
-# Check scenario, difficulty label and third star separately. The panel alone
+# Check side, scenario, difficulty label and third star separately. The panel alone
 # matched Soldier and Trainee despite the different difficulty settings.
 DIFFICULTY = (
+    ((946, 131, 1119, 149), 6),
     ((954, 159, 1140, 366), 30),
     ((935, 480, 1125, 560), 6),
     ((1005, 563, 1066, 584), 7),
@@ -75,11 +79,18 @@ class Step(NamedTuple):
 
 
 MAIN = Step("P19/R01l", ("game-click", "125", "192"), 18, 8)
-SIDES = {"allied": Step("P19/R02b", ("game-click", "380", "245"), 7, 8)}
-YEARS = {"1916": Step("P19/R02c", ("game-click", "1033", "515"), 7, 8, DIFFICULTY)}
+SIDES = {
+    "allied": Step("P19/R02b", ("game-click", "380", "245"), 7, 8),
+    "central": Step("P83c/setup-02", ("game-click", "641", "235"), 7, 8),
+}
+YEARS = {
+    ("allied", "1916"): Step("P19/R02c", ("game-click", "1033", "515"), 7, 8, DIFFICULTY),
+    ("central", "1916"): Step("P83c/setup-03", ("game-click", "1036", "516"), 7, 8, DIFFICULTY),
+}
 START = {
-    "trainee": (Step("P19/R02d", ("game-click", "1005", "668"), 7, 8, DIFFICULTY),),
-    "soldier": (
+    ("allied", "trainee"): (Step("P19/R02d", ("game-click", "1005", "668"), 7, 8, DIFFICULTY),),
+    ("central", "trainee"): (Step("P83c/setup-04", ("game-click", "982", "669"), 7, 8, DIFFICULTY),),
+    ("allied", "soldier"): (
         Step("P14/Q02e", ("game-click", "1121", "572"), 7, 8, DIFFICULTY),
         Step("P14/Q02f", ("game-click", "982", "669"), 7, 8, DIFFICULTY),
     ),
@@ -87,7 +98,7 @@ START = {
 
 
 def campaign(side, year, difficulty):
-    return (MAIN, SIDES[side], YEARS[year], *START[difficulty])
+    return (MAIN, SIDES[side], YEARS[side, year], *START[side, difficulty])
 
 
 ROUTES = {
@@ -247,8 +258,9 @@ def main(argv):
     selection = None
     match argv[1:]:
         case [run, "campaign", "--side", side, "--year", year, "--difficulty", difficulty] if (
-            side in SIDES and year in YEARS and difficulty in START
-        ):
+            side,
+            year,
+        ) in YEARS and (side, difficulty) in START:
             route = "campaign"
             selection = campaign(side, year, difficulty)
         case [run, route] if route in ROUTES:
@@ -256,6 +268,7 @@ def main(argv):
         case _:
             print("usage: game-replay P<number> " + "|".join(ROUTES), file=sys.stderr)
             print("  or campaign --side allied --year 1916 --difficulty trainee|soldier", file=sys.stderr)
+            print("  or campaign --side central --year 1916 --difficulty trainee", file=sys.stderr)
             return 2
     if not re.fullmatch(r"P[1-9][0-9]*[a-z]?", run):
         return 2

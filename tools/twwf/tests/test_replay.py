@@ -79,6 +79,28 @@ class Replay(unittest.TestCase):
         self.assertEqual([item.args for item in self.inputs()], [s.action for s in self.env["ROUTES"]["soldier"][1:]])
         self.assertEqual(self.env["campaign"]("allied", "1916", "trainee"), self.env["ROUTES"]["campaign"][1:])
 
+    def test_central_trainee_only(self):
+        start = "game-replay P99b campaign --side central --year 1916 --difficulty "
+        main = self.env["main"]
+        with patch("sys.stderr"):
+            self.assertEqual(main((start + "soldier").split()), 2)
+        self.commands.assert_not_called()
+        self.assertEqual(main((start + "trainee").split()), 0)
+        self.assertEqual(
+            self.inputs()[1:],
+            [call("game-click", "641", "235"), call("game-click", "1036", "516"), call("game-click", "982", "669")],
+        )
+
+    def test_stop_before_begin_on_side_change(self):
+        def switch(tool, *args):
+            if tool == "game-shot" and args[0].stem.startswith("auto-campaign-4"):
+                self.image.paste("white", (946, 131, 1119, 149))
+            self.fake(tool, *args)
+
+        self.commands.side_effect = switch
+        self.assertEqual(self.replay("P99b", "campaign", self.env["campaign"]("central", "1916", "trainee")), 1)
+        self.assertEqual(len(self.inputs()), 3)
+
     def test_distinguish_core_inside_third_star(self):
         self.image.paste((148, 148, 148), (1106, 539, 1116, 548))
         self.assertEqual(self.replay("P99b", "soldier"), 1)
