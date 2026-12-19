@@ -1,0 +1,15 @@
+# E82 · [P92 verdict](../docs/tests/E82.md) · 19 Dec 2026 UTC
+- **FAIL offer and positive quote.** Correct normal exit; no turn ordered. Bill, direction and use untested. No promotion. Require the player to see the destination before committing.
+- Eleven scopes, markers and releases; originals against P92 `0c4e38055ff5`. Seal `8e86b345cff2` SHA `d5630f9174d7`, 7/7, five files. Attested 17044257; ClientLauncher_0:19/22/50–51 both pairs 822194.
+- Isolation sole running match, RESUMED; offline 30 min. Runner:18–19/209–11 focus yes at both starts, no losses. Phase:3/24 front checks; first views +155/+156 s, no notices seen or answered (earlier unknown).
+- `auto-manager-end` Not Loaded → `start-02–03` one activation/restart → `restart-02–04` explicit Mod Manager, General V2_TEST turn ABOUT FACE alone Loaded. Mod_Log_Client0/0:7–20 V2_Turn.xml both; client:22–23 texts.
+- `open-04–10` fresh Allied Trainee Dec 1914, bulletin, Road to Sedan, Will 700:700, 8000/2000/3. `region-01–06` French Verdun four vs German Thionville two, both 4/4, no Units to Move, last green.
+- Input_Log_0:71–84 one right 19:29:36.513; `order-01–02` green then pending by phase +4.73s, Allied 60/20/4/4 fatigue 0:0 740+0 fee 100. Engage once. Single load stills then 68/113 s quiet (rounded); campaign/Engage/exit >22/17/13 min left.
+- Phase marks are not exact inputs (19:29:36.251 vs .513 in engine; 8 ms UTC inversion before start-02). Monotonic order and frame times support the gates; longest checkpoint gap <145 s.
+- I/C as in verdict: I215370–87 C15961–65/16527–40 attacker 19→32 front 3, FAR_MAP_I_NORMAL_SIDE_A, Allied CTRL, SHARED, FAR_20X25_MAP_02.TED. I217124 FAR_20X22_MAP_03 is a map script, not the terrain.
+- I210024–34/215419–29 19:25:18/19:30:00 one stock ClickScript search before each start; InstanceErrorLog_16000:2064–65 symbol echoes only. I210762/216645 stock TGWStrategicAI then TGWAI rb; no competing commander, Lua error, assertion or runtime failure seen.
+- InstanceServerErrorLog_Client0:874–77 APFINFO twice each 19:17:29/19:20:58; C669/673 twice 19:21:02, first client overwritten. Archive misses 30/30 server, 31 client. C7406 one lobby failure.
+- C3759–49912 cursor 20, AddHDRIRT0 22, renderer 19 incl seven field overlay/Faction1 misses. Missing_Textures 251, Missing_Models 250 texture entries, one missing ping animation. Wire brush advisory both at load. No visible terrain, display or control fault.
+- I210074 onward: 253 effect warnings, 72 packet splits; I215393–94/230277–78 zero undelivered at flush. InstanceServerConnectionMetricsLog_16000:42402–42796: 57 samples lost in/out 2/0, contents unknown.
+- `exit-01–05` Esc → Quit → “ARE YOU SURE YOU WANT TO QUIT?” QUIT/CANCEL, no save → main sixth door Exit Game → “ARE YOU SURE YOU WANT TO EXIT TO DESKTOP?” EXIT/CANCEL. Input_Log_0:93–132 confirms sequence.
+- Runner:1053/1112–23 client out 19:36:24, drained, closed status 0, peak 81.375°C, removed and restored (settings retained). 39 distinct pairs. Snapshot 19:17:19–19:37:28 only; recomputed 66/66, exact file set. Hold for lead.
