@@ -1,5 +1,5 @@
 #!/bin/bash
-# Format tracked sources or check them, including extensionless Python runner scripts.
+# Format tracked sources or check them, including extensionless Python runner scripts and C/C++.
 set -euo pipefail
 umask 077
 main=$(git rev-parse --path-format=absolute --git-common-dir)
@@ -12,13 +12,17 @@ case ${1:-} in
 esac
 ruff=$v/bin/ruff
 stylua=$v/bin/stylua
+clang_format=$v/bin/clang-format
 [[ $("$ruff" --version) == 'ruff 0.14.10' ]] || { echo 'Expected Ruff 0.14.10' >&2; exit 2; }
 [[ $1 == ruff || $("$stylua" --version) == 'stylua 2.7.0' ]] || { echo 'Expected StyLua 2.7.0' >&2; exit 2; }
+[[ $1 == ruff || $("$clang_format" --version) == *'clang-format version 23.1.8'* ]] || {
+    echo 'Expected clang-format 23.1.8 (tools/lint/c.txt)' >&2; exit 2;
+}
 export RAYON_NUM_THREADS=2 LC_ALL=C
 scratch=$(mktemp -d)
 trap 'rm -rf -- "$scratch"' EXIT
 git ls-files -z >"$scratch/files"
-py=() lua=() shared=()
+py=() lua=() cfiles=() shared=()
 while IFS= read -r -d '' path; do
     [[ -f $path && ! -L $path ]] || {
         echo "Unsafe or missing tracked file: $path" >&2; exit 2;
@@ -29,6 +33,8 @@ while IFS= read -r -d '' path; do
     esac
     case ${path,,} in
         *.lua) lua+=("./$path") ;;
+        tools/lint/c-controls/*|engine/third_party/*) ;;
+        *.c|*.cpp|*.h|*.hpp) cfiles+=("./$path") ;;
         *.py|*.pyi|*.pyw) py+=("./$path") ;;
         *) first=''
            IFS= read -r -n 256 first <"$path" || [[ -n $first || ! -s $path ]]
@@ -39,7 +45,7 @@ while IFS= read -r -d '' path; do
 done <"$scratch/files"
 ((${#py[@]})) || exit 2
 [[ $1 == ruff || ${#lua[@]} -gt 0 ]] || exit 2
-printf 'Quality: %s Python, %s Lua\n' "${#py[@]}" "${#lua[@]}"
+printf 'Quality: %s Python, %s Lua, %s C/C++\n' "${#py[@]}" "${#lua[@]}" "${#cfiles[@]}"
 # A file list, not a directory walk: worktrees may have private mounts under work/.
 if [[ $1 == ruff ]]; then
     status=0
@@ -56,4 +62,11 @@ status=0
 "$ruff" format --config ruff.toml --no-cache "${opts[@]}" -- "${py[@]}" || status=1
 "$stylua" --config-path stylua.toml --no-editorconfig --no-ignore-vcs --num-threads 2 \
     --verify "${opts[@]}" -- "${lua[@]}" || status=1
+if ((${#cfiles[@]})); then
+    if [[ $1 == check ]]; then
+        "$clang_format" --style=file:.clang-format --dry-run -Werror -- "${cfiles[@]}" || status=1
+    else
+        "$clang_format" --style=file:.clang-format -i -- "${cfiles[@]}" || status=1
+    fi
+fi
 exit "$status"

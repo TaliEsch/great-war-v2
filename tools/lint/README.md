@@ -9,6 +9,8 @@
   including Mechanics. Document parameters and return slots; use a doc line for no-arg void exports.
   This extra pass excludes private locals, tests and harnesses. Ordinary type checks still apply.
 - Install Ruff with `uv pip install --python "$TWWF_CHECK_ENV/bin/python" --require-hashes -r tools/lint/ruff.txt`.
+- `check-c` gates C/C++ (placement, binaries, suppressions, clang-format, zig `-Werror`, strict clang-tidy);
+  `engine/` targets Windows, `tools/` Linux. Install `c.txt` like Ruff, with `--only-binary :all:`.
 - `tools/lint/quality format|check|ruff` applies formatting, verifies it, or checks all tracked Python.
   Ruff also checks public class, method and function docstrings in `tools/twwf`, `tools/maps/mapformat` and `tools/maps/{drive,isolate,mapio,screen,variant}.py`; only this pass
   excludes private helpers and the tests and harnesses directories.
@@ -17,7 +19,8 @@
 - `TWWF_CHECK_ENV` resolves from the caller before changing directories; default: main checkout `work/checks`.
   Ruff-only mode needs no Lua tools. Refuse unresolved merges or tracked symlinks.
 ## Invariants
-- All tracked Python and Lua are in scope, including helpers, tests and developer harnesses.
+- All tracked Python, Lua and C/C++ are in scope, including helpers, tests and harnesses. C/C++ only in `engine/` or
+  `tools/`; vendored code in `engine/third_party/<name>/` with LICENSE and provenance, never linted.
 - LuaLS 3.19.4 misses direct table methods. Its parser projects static exports onto the supported
   local-function form, preserving original locations. Controls require both clean and missing docs.
 - Check each literal campaign registration separately; iterating merges unlike types in LuaLS.

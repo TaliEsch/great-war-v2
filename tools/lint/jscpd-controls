@@ -20,6 +20,7 @@ printf 'print(0)\n' > game-fixture
 printf 'print(1)\n' > real-game-mod
 printf 'print(2)\n' > example.lua
 printf '<root/>\n' > example.xml
+printf 'int example();\n' > example.hpp
 git add -f -- tools/lint work/private.py game-fixture real-game-mod example.*
 
 expect() {
@@ -37,11 +38,13 @@ for path in game-fixture real-game-mod; do
     expect 1 "$path:1: unused function"
     printf 'print(3)\n' > "$path"
 done
-for suffix in py lua xml; do
+for suffix in py lua xml cpp; do
     file=".hidden/injected pair.$suffix"
     for i in {1..12}; do
         if [[ $suffix == xml ]]; then
             echo "<entry value=\"$i\">text</entry>"
+        elif [[ $suffix == cpp ]]; then
+            echo "total[$i] = $i * ($i + $i) - $i;"
         else
             echo "print($i * ($i + $i) - $i)"
         fi
