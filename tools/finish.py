@@ -18,7 +18,7 @@ def build(*, winner, scale):
         pkg.require(scale is None)
         rev = pkg.revision(pkg.CAMPAIGN_GUIDES[winner])
         src = pkg.WORK / "game/ModTools/src"
-        stock_check = {"reserve": pkg.reserve_stock, "intel": pkg.intel_stock}.get(winner)
+        stock_check = {"reserve": pkg.reserve_stock, "intel": pkg.intel_stock, "turn": pkg.turn_stock}.get(winner)
         if stock_check:
             stock_check(src)
         out = Path(tempfile.mkdtemp(prefix="TEST-", dir=pkg.WORK))

@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ObjectTypeList>
+  <ObjectTypeClass Name="Firing_Trench_Basic" Modify="">
+    <EncyclopediaComponent>
+      <ObjectDescriptionTextID>TEXT_V2_TURN_DESC</ObjectDescriptionTextID>
+    </EncyclopediaComponent>
+  </ObjectTypeClass>
+  <ObjectTypeClass Name="Firing_Trench_Basic_03" Modify="">
+    <EncyclopediaComponent>
+      <ObjectNameTextID>TEXT_V2_TURN_SOURCE</ObjectNameTextID>
+    </EncyclopediaComponent>
+    <StructureComponent>
+      <UpgradesIntoList overwrite="">
+        <Entry>Firing_Trench_Basic</Entry>
+      </UpgradesIntoList>
+    </StructureComponent>
+  </ObjectTypeClass>
+</ObjectTypeList>

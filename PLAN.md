@@ -19,7 +19,9 @@ This plan and [ARCHITECTURE.md](ARCHITECTURE.md) are the project overview for ea
 
 **Does the captured trench return?** [P82/E72](docs/tests/E72.md) saw one German Basic by X change hands in place and found it listed for France **before** removals. Cancellation was late. [P87c/E77](docs/tests/E77.md) found a German company inside. The rule refused transfer and play ended in May. Stop this route.
 
-**[Two rows back](docs/tests/E78.md) did not work.** The paid French trench stayed at the original position in the server record when the clock ran out. After [German surrender](docs/tests/E80.md), the immediate search also reported the trench ID at the old site. Cut the position change at settlement. No third offset package, new terrain or shifted return claim. Next check a separate part of the same goal: can the player pay to turn an existing trench in place? Try an empty friendly Basic before tying the choice to a capture. No automatic rotation, restoration fee or ordinary protection upgrade.
+**[Two rows back](docs/tests/E78.md) did not work.** The paid French trench stayed at the original position in the server record when the clock ran out. After [German surrender](docs/tests/E80.md), the immediate search also reported the trench ID at the old site. Cut the position change at settlement. No third offset package, new terrain or shifted return claim.
+
+**[About Face](docs/tests/turn.md).** When a captured trench faces the wrong way the player should be able to leave it, pay to turn it or dig elsewhere. Start with the turn itself. On an empty friendly Basic above French HQ in December, [P92](workers/P92-contract.md) looks for a clear offer and a price. Can one order reverse the arrows without changing tier, position or usable capacity? Check a neighbour and garrison this work only. A free reversal tests direction but not payment. No claim about captured ground, preservation of damage or later battles.
 
 ### 2. Offensive preparation · One Intelligence Section
 

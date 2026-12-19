@@ -1,6 +1,7 @@
 # V2 XML · campaign and skirmish inputs
 
 ## Interface
+- `V2_Turn.xml` + `../Text/V2_Turn.tsv`: [About Face](../../../docs/tests/turn.md), TEST only. Offer a Basic facing south instead of higher tiers on Basic 03. The shared Basic tooltip explains the choice. No changes to prices or voters.
 - `V2_Intel.xml` + `../Text/V2_Intel.tsv`: [One Intelligence Section](../../../docs/tests/intel.md), TEST only. Set a shared one-start espionage limit on Intelligence Warfare I. Leave flags, risks and mission prices intact. No separate player, region or AI overrides.
 - `V2_Transport.xml` sets three Care Package fares and movement flags; `V2_Reserve.xml` + `../Text/V2_Reserve.tsv` describe buying at the next stop before arrival, not at departure. [Reserve TEST](../../../docs/tests/reserve.md) only. Leave the III offer, canteen discounts, morale, costs to research and movement rules outside that purchase alone.
 - `V2_Rain.xml` + `../Text/V2_Rain.tsv`: [General TEST only](../../../docs/tests/rain.md). Add Airfield I to Rainy Season’s blocked structures for both sides. Keep stock timing, other effects, upgrades and prices. No campaign replacement.

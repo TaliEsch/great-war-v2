@@ -560,34 +560,87 @@ class FinishTest(unittest.TestCase):
                 [row[0] for row in rows(files)[1:]], [node.text for node in rain.find("EncyclopediaComponent")]
             )
 
-    def test_one_intelligence_section(self):
+    def campaign_rule(self, kit):
         with tempfile.TemporaryDirectory(dir=package.ROOT) as tmp, patch.object(package, "WORK", Path(tmp).resolve()):
-            out = package.WORK / "intel"
+            out = package.WORK / kit
             out.mkdir()
-            package.campaign_archive("HEAD", out, lambda root: game_data.check_xml(root, None), kit="intel")
+            package.campaign_archive("HEAD", out, lambda root: game_data.check_xml(root, None), kit=kit)
             files = package.readback(out / package.TEST_ROOT)
-            key = "Data/XML/V2_Intel.xml"
+            key = f"Data/XML/V2_{kit.capitalize()}.xml"
             self.assertEqual(set(files), {META, package.CONFIG, package.ART, key, CSV})
             with self.assertRaisesRegex(ValueError, "TEST content"):
                 package.player_only(files)
-            self.assertEqual((out / "INSTALL.md").read_bytes(), Path(package.INTEL_GUIDE).read_bytes())
-            self.assertEqual(ET.fromstring(files[META]).findtext("ModInfo/Name"), "V2_TEST intel")
+            self.assertEqual((out / "INSTALL.md").read_bytes(), Path(package.CAMPAIGN_GUIDES[kit]).read_bytes())
+            self.assertEqual(ET.fromstring(files[META]).findtext("ModInfo/Name"), "V2_TEST " + kit)
             (group,) = ET.fromstring(files[package.CONFIG]).find("ModConfig")
             (link,) = group
             self.assertEqual((group.tag, link.text), ("AdditionalGameObjectXMLFiles", Path(key).name))
-            (node,) = ET.fromstring(files[key])
-            self.assertEqual(node.attrib, {"Name": "TECH_NODE_Intelligence_Warfare_1", "Modify": ""})
-            labels, component = node
-            self.assertEqual((labels.tag, component.tag), ("EncyclopediaComponent", "TechTreeNodeComponent"))
-            _, name, description = rows(files)
-            self.assertEqual([item.text for item in labels], [name[0], description[0]])
-            self.assertIn("one espionage mission per turn", description[3])
-            self.assertEqual(
-                ET.canonicalize(ET.tostring(component), strip_text=True),
-                "<TechTreeNodeComponent><SetPlayerAttributes><entry>"
-                "<attribute>MaxStartNewEspionageMissionsPerTurn</attribute><modifier_value>1</modifier_value>"
-                "</entry></SetPlayerAttributes></TechTreeNodeComponent>",
+            return files
+
+    def test_about_face(self):
+        files = self.campaign_rule("turn")
+        south, north = ET.fromstring(files["Data/XML/V2_Turn.xml"])
+        base = "Firing_Trench_Basic"
+        self.assertEqual(south.attrib, {"Name": base, "Modify": ""})
+        self.assertEqual(north.attrib, {"Name": base + "_03", "Modify": ""})
+        (tooltip,) = south
+        labels, settings = north
+        _, source, note = rows(files)
+        self.assertEqual(tooltip.findtext("ObjectDescriptionTextID"), note[0])
+        self.assertEqual(labels.findtext("ObjectNameTextID"), source[0])
+        self.assertIn("face south", note[3])
+        self.assertEqual(
+            ET.canonicalize(ET.tostring(settings), strip_text=True),
+            '<StructureComponent><UpgradesIntoList overwrite=""><Entry>Firing_Trench_Basic</Entry>'
+            "</UpgradesIntoList></StructureComponent>",
+        )
+
+    def test_refuse_wrong_trench(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "xml/Objects/Prototype_Test/Trench_Firing_Basic.xml"
+            path.parent.mkdir(parents=True)
+            good = (
+                '<ObjectTypeList><ObjectTypeClass Name="Firing_Trench_Basic">'
+                "<StructureConstructionComponent><InitialPrice>2</InitialPrice></StructureConstructionComponent>"
+                "<AttributeDirectoryComponent><DynamicBaseValues><Entry><Key>TacticalPrice</Key>"
+                "<Value><OverrideValue>2</OverrideValue></Value></Entry></DynamicBaseValues></AttributeDirectoryComponent>"
+                "<BrushComponent><BrushName>Trench_Firing_Basic_04</BrushName></BrushComponent></ObjectTypeClass>"
+                '<ObjectTypeClass Name="Firing_Trench_Basic_03" Variant="Firing_Trench_Basic">'
+                "<BrushComponent><BrushName>Trench_Firing_Basic_01</BrushName></BrushComponent>"
+                '<StructureComponent><UpgradesIntoList overwrite=""><Entry>Trench_Triangle_Test_03</Entry>'
+                "<Entry>Firing_Trench_Advanced_03</Entry></UpgradesIntoList></StructureComponent>"
+                "</ObjectTypeClass></ObjectTypeList>"
             )
+            path.write_text(good)
+            package.turn_stock(Path(tmp))
+            for item in [
+                "Basic_04",
+                "Basic_01",
+                "Advanced_03",
+                'Variant="Firing_Trench_Basic',
+                "InitialPrice>2",
+                "OverrideValue>2",
+            ]:
+                path.write_text(good.replace(item, item + "9"))
+                with self.subTest(item=item), self.assertRaises(ValueError):
+                    package.turn_stock(Path(tmp))
+
+    def test_one_intelligence_section(self):
+        files = self.campaign_rule("intel")
+        key = "Data/XML/V2_Intel.xml"
+        (node,) = ET.fromstring(files[key])
+        self.assertEqual(node.attrib, {"Name": "TECH_NODE_Intelligence_Warfare_1", "Modify": ""})
+        labels, component = node
+        self.assertEqual((labels.tag, component.tag), ("EncyclopediaComponent", "TechTreeNodeComponent"))
+        _, name, description = rows(files)
+        self.assertEqual([item.text for item in labels], [name[0], description[0]])
+        self.assertIn("one espionage mission per turn", description[3])
+        self.assertEqual(
+            ET.canonicalize(ET.tostring(component), strip_text=True),
+            "<TechTreeNodeComponent><SetPlayerAttributes><entry>"
+            "<attribute>MaxStartNewEspionageMissionsPerTurn</attribute><modifier_value>1</modifier_value>"
+            "</entry></SetPlayerAttributes></TechTreeNodeComponent>",
+        )
 
     def test_refuse_existing_intelligence_limit(self):
         with tempfile.TemporaryDirectory() as tmp:
