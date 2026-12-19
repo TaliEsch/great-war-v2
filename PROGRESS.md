@@ -12,11 +12,12 @@
 
 ## Active slots
 
-1. **[Deep Front restored first](docs/tests/deep-front.md#one-battlefield-per-capture-level), 18 Dec:** one [fixed map per region and depth](docs/designs/deep-front.md#production-plan), then stock seasons. Retain works and damage. Close X after [P87c/E77](docs/tests/E77.md). Next: [P88](workers/P88-contract.md), one empty paid Basic, two rows back at settlement. First test clock 19 Dec 07:00:40 UTC; [P82](docs/tests/E72.md) exercised capture at 09:55. Selector fallback qualifies at project end only. Home Front waits.
-2. **[Rail logistics](PLAN.md#2-rail-logistics--reserve-trains)** since 10:36:58 UTC: [P86e](workers/P86-report.md) tested the departure purchase at 14:07. Next: prepare an empty intermediate stop. Last kit, no clock reset. [P84/E74](docs/tests/E74.md) freed the slot. Extra weather check [P85](workers/P85-contract.md) deferred. No depot retry.
+1. **[Deep Front restored first](docs/tests/deep-front.md#one-battlefield-per-capture-level), 18 Dec:** one [fixed map per region and depth](docs/designs/deep-front.md#production-plan), then stock seasons. Retain works and damage. Close X after [P87c/E77](docs/tests/E77.md). [P88/E78](docs/tests/E78.md) stored the paid trench at source only. Retire expiry; last offset attempt on surrender. First test clock 19 Dec 07:00:40 UTC; [P82](docs/tests/E72.md) exercised capture at 09:55. Selector fallback qualifies at project end only. Home Front waits.
+2. **[Rail logistics](PLAN.md#2-rail-logistics--reserve-trains)** since 10:36:58 UTC: [P86e](workers/P86-report.md) tested the departure purchase at 14:07. [P89](workers/P89-contract.md): prepare empty Sézanne first. Last kit, no clock reset. [P84/E74](docs/tests/E74.md) freed the slot. Extra weather check [P85](workers/P85-contract.md) deferred. No depot retry.
 
 ## Latest results · 19 Dec UTC
 
+- 15:14 · [P88/E78](docs/tests/E78.md): 91 pairs checked, one paid Basic still at source, none two rows back. Immediate readback unknown. Exit sequence started at 7:08 left, strategic Esc at 6:53. Peak 81.75°C, restored.
 - 14:12 · [P86–e/E76](docs/tests/E76.md): one STOP during map orders, three incomplete comparisons, then 900 Gold at Châtillon, both corps spent after one move. No extra leg. Peak 78.125°C, all restored. Cut the departure offer.
 - 11:37 · [P87–c/E77](docs/tests/E77.md): two startup stops, then sweep. A German company held X’s Basic. Transfer refused, no June. Green absent on last preview despite P report. Peaks 66.75/65.75/80.625°C, restored. Close this route.
 - 09:59 · [P82/E72](docs/tests/E72.md): X Basic changed hands facing 270°, listed for France before 73 unlocated removals. Cancellation took 10.8 s. Normal exit, 77.5°C, restored. No survival claim.
