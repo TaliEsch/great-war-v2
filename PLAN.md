@@ -21,7 +21,7 @@ This plan and [ARCHITECTURE.md](ARCHITECTURE.md) are the project overview for ea
 
 **[Two rows back](docs/tests/E78.md) did not work.** The paid French trench stayed at the original position in the server record when the clock ran out. After [German surrender](docs/tests/E80.md), the immediate search also reported the trench ID at the old site. Cut the position change at settlement. No third offset package, new terrain or shifted return claim.
 
-**[About Face](docs/tests/turn.md).** When a captured trench faces the wrong way the player should be able to leave it, pay to turn it or dig elsewhere. [P92/E82](docs/tests/E82.md) showed “Upgrade: 0” without a destination on the empty French trench. No order. Last test: state the direction before play and try a price difference of one Supply. Can an actual paid order reverse the arrows without changing tier, position or usable capacity? No claim about captured ground, preservation of damage or later battles.
+**[About Face](docs/tests/turn.md).** When a captured trench faces the wrong way the player should be able to leave it, pay to turn it or dig elsewhere. [P92/E82](docs/tests/E82.md) showed “Upgrade: 0” without a destination on the empty French trench. No order. [Last test](workers/P94-contract.md): state the direction before play and try a price difference of one Supply. Lower the starting north-facing price just for this test, not for a player build. Can an actual paid order reverse the arrows without changing tier, position or usable capacity? No claim about captured ground, preservation of damage or later battles.
 
 ### 2. Offensive preparation · One Intelligence Section
 
