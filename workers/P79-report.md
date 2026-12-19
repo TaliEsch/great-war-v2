@@ -1,0 +1,7 @@
+# P79 · Thionville return · 19 Dec 2026 UTC
+- **No campaign.** Activation and restart left eight seconds to the [May Engage cutoff](P79-contract.md) once Loaded was checked. Exited normally instead of starting. No save or retry.
+- E69 agreement, viewer checks and release; isolated offline 17044257, offer 11 `1350991b736d`, SHA `40732e8944c3`, 13/13. `start01`, `restart01` menus +150 s from 05:15:04 and 05:18:41; earlier notices unknown, no notice input.
+- Checked `auto-manager-end` unchecked → `start02–03` enabled only this kit, one restart. `restart02–03` Mod Manager tooltip, General V2_TEST offer 11 alone Loaded, SURRENDER OFFER. `phase:15–17` decision 05:21:48, deadline 05:21:56.
+- `exit01–03` hover Exit Game, explicit desktop confirmation. `runner:431,489–500` client exit 05:22:31, closed status 0, peak 68.5°C, no timeout, TEST removed, restoration confirmed with settings retained. Snapshot 66/66 exact hashes and coverage.
+- `state.txt`: server starts `InstanceServerLog_Client0:120872,121487`; offer and FrontLeaves after restart :121593,122020 and `LogFile_0:91,724`. First main client log overwritten, unknown. APFINFO pairs per retained startup, archive, cursor and lobby errors. No visible fault, assertion or other script error observed.
+- No tactical instance, cache or recreation pass. Faction 1 near Y and faction 0 near A both unmeasured. A separately released run with the kit already active would avoid the restart.
