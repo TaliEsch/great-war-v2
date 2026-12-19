@@ -109,7 +109,7 @@ The retired [receipt experiment](docs/OBSERVER.md) only observed strategic repor
 
 ### Rail logistics · Reserve Trains
 
-[Slot 2 private TEST](docs/tests/reserve.md), separate from rain. `tools.finish --TEST reserve` packages only the research text and `V2_Reserve.xml` nodes plus `V2_Transport.xml` game constants. Native Care Package purchase: request the tier III extra move from tier I. Set the price ladder at 900/750/600 Gold instead of a flat 600. No direct army or treasury writes. Preserve morale, canteen discounts, prerequisites and the one-turn comparison. The Volunteers prerequisite is `TECH_NODE_Recruitment_Drive_1`; exclude its two recruits. [P86](workers/P86-contract.md) requires two matched units and reselection after each move. No depot, graph, Lua, AI or trial change.
+[Slot 2 private TEST](docs/tests/reserve.md), separate from rain. `tools.finish --TEST reserve` packages only the research text and `V2_Reserve.xml` nodes plus `V2_Transport.xml` game constants. Native Care Package purchase: request the tier III extra move from tier I. Set the price ladder at 900/750/600 Gold instead of a flat 600. No direct army or treasury writes. Preserve morale, canteen discounts, prerequisites and the one-turn comparison. The Volunteers prerequisite is `TECH_NODE_Recruitment_Drive_1`; exclude its two recruits. [P86e/E76](docs/tests/E76.md) charged at departure but the arriving corps was spent. `ObjectStates.xml:3329` names `RegionCarePackageActive`, not a portable ticket. Test a purchase at the empty midpoint instead. Keep the two matched units and reselect after each move. No depot, graph, Lua, AI or trial change.
 
 ### Supply and research
 

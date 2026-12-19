@@ -23,7 +23,7 @@ This plan and [ARCHITECTURE.md](ARCHITECTURE.md) are the project overview for ea
 
 ### 2. Rail logistics · Reserve Trains
 
-Move a reserve one leg for free, or spend 900 Gold before moving to try to reach the front this month. Use the native extra move usually held for the last Care Package tier. Keep the existing research choice. [P86](workers/P86-contract.md) compares two corps from the same town in May. P86d moved the free control, then stopped at the prerequisite. P86e uses its on-screen name, Volunteers. Exclude both new recruits from the comparison. Require a real second move, a control that cannot go again, and only the quoted payment. No credit for shorter cooldown text, morale or a stock-only benefit. [First kit](docs/tests/reserve.md) for the Allied player, not a railway graph or a second Supply order. No parity claim. Stop after two kits or earlier on a decisive contradiction.
+Do you spend 900 Gold to move twice this month, or save it and wait? [P86e/E76](docs/tests/E76.md) bought a Care Package at departure. Both French corps stopped after one leg. Cut the departure offer. Test one different order: **prepare the empty intermediate town** before the reserve arrives. Compare against an identical corps sent to an unprepared town. Require two actual moves versus one, the correct offer and only the quoted payment. [One kit left](docs/tests/reserve.md). No credit for a label, morale or stock-only benefit. Cut if the intermediate purchase is unavailable or the extra move fails. No railway graph, second Supply credit or AI claim.
 
 ### Seasons and mud · verified siting, reopening deferred
 
