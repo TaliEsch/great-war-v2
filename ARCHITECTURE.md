@@ -7,7 +7,7 @@
 1. [Player code](#player-runtime-moddataluaversionscurrentlua) lives under `mod/Data`; one Lua Core per VM. No shared tactical/strategic memory.
 2. MapScripts adapt engine events. Core routes plain facts to rules; adapters own handles and confirm effects.
 3. [Deep Front](#deep-front) needs native progress, a map per level and durable works. No working slide or current DLL route.
-4. [Reserve Trains](#rail-logistics--reserve-trains) requests an extra corps move via a native purchase. [Rain](#seasons-and-mud--waterlogged-airfields) changes a native regional restriction, not the campaign controller.
+4. [Reserve Trains](#rail-logistics--reserve-trains) retired. [Rain](#seasons-and-mud--waterlogged-airfields) changes a native regional restriction, not the campaign controller.
 5. [AI](#better-ai-and-fair-difficulty) is parked. Tactical file opens do not establish a strategic hook.
 6. [Tools](#developer-tools-by-subject) are grouped by subject. Maps are recipes and data, not new field Python.
 7. [Packaging](#build-and-play-boundary) separates daily/player and TEST. Keep the exact verified [trial](docs/TRIAL.md) archive.
@@ -109,7 +109,7 @@ The retired [receipt experiment](docs/OBSERVER.md) only observed strategic repor
 
 ### Rail logistics · Reserve Trains
 
-[Slot 2 private TEST](docs/tests/reserve.md), separate from rain. `tools.finish --TEST reserve` packages only the research text and `V2_Reserve.xml` nodes plus `V2_Transport.xml` game constants. Native Care Package purchase: request the tier III extra move from tier I. Set the price ladder at 900/750/600 Gold instead of a flat 600. No direct army or treasury writes. Preserve morale, canteen discounts, prerequisites and the one-turn comparison. The Volunteers prerequisite is `TECH_NODE_Recruitment_Drive_1`; exclude its two recruits. [P86e/E76](docs/tests/E76.md) charged at departure but the arriving corps was spent. `ObjectStates.xml:3329` names `RegionCarePackageActive` without defining who gets the benefit. [P89](workers/P89-contract.md) changes the research guidance and buys at the empty midpoint instead. Same flags and fares. Separate the possible 300 Supply objective after Volunteers from the Gold receipt. Reselect both matched units after each move. No depot, graph, Lua, AI or trial change.
+[Retired private TEST](docs/tests/reserve.md). The Care Package flag for movement before cooldown did not deliver a second leg at tier I. The 900/750/600 ladder and extra-move text stay out of daily and player kits. [Departure](docs/tests/E76.md) and [midpoint](workers/P89-contract.md) both spent the corps. No depot or AI change.
 
 ### Supply and research
 
