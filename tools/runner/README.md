@@ -12,12 +12,13 @@
 - Runner-only `game-markers <parent-pid>` logs UTC transitions; PID changes log exit before restart.
 - `game-replay P<number>[suffix] notice|manager|belleau|infantry|campaign|soldier|continue|briefing|front|return`: one [segment](../../docs/tests/fast-return.md#checked-route-to-battle) inside a live run. 0 inspect (notice already past on IWM/menu: no input), 1 mismatch, 2 bad arguments, 3 guard/error: never repeat. Fixed private references, one-use `auto-*.png` pairs and UTC stdout.
 - Bind stdout directly to `../play-evidence/P<number>[suffix]/runner.log` beside append-only `phase.log` (owned 0700 directories, private regular 0600 files). A standalone `STOP` anywhere in the phase record, evidence loss or 225 seconds without new phase bytes requests guarded shutdown (75), not a normal exit.
+- Lead only, interrupted cleanup: `../real-game-run --mod <original ZIP> --recover-P77c` into fresh private `P77c/recovery.log`. Checks the exact STOP record, retained markers, journal, seal and staged bytes. No fixture, launch, snapshot or signal. Requires 65 seconds of fresh monitored absence, removal and verified restore. Zero means cleanup only; original status 75 stands.
 - See [staged migration](../../ARCHITECTURE.md#runner-ownership-and-migration); activate only a pinned reviewed snapshot while idle, with rollback available.
 
 ## Invariants
 - Private offline single-player only. No login, secret, Steam settings or Cloud changes.
 - One game or editor at a time. Stop or refuse on missing/invalid readings, Tctl ≥95°C immediately or ≥92°C continuously for 10 seconds. `game-ready --track TOKEN` returns a sample and the next monotonic token on success. `game-session` retains it across all admissions, restarts and drain, logs samples and peak. A readiness failure skips the normal termination grace period. No CPU changes.
-- Guard restores saves and verifies cleanup; player settings and remotecache persist. A stale marker blocks new runs. Use a separate `.game-session-snapshot` and retire its proof only after cleanup. Uncertain closure after a bounded drain blocks live restoration. No manual access.
+- Guard restores saves and verifies cleanup; player settings and remotecache persist. A stale marker blocks new runs. Use a separate `.game-session-snapshot` and retire its proof only after cleanup. Allow 180 seconds for shutdown only, not extra play. Uncertain closure after a bounded drain blocks live restoration. No manual access.
 - Migration targets below are not drop-in replacements for existing external mod/fixture helpers.
 - `game-fixture import|capture NAME ZIP`: gated runner only, one exact-build TEST fixture.
   Requires `TWWF_GUARDED_RUN=1`, absolute `TWWF_GUARD_U`, `TWWF_GUARD_S` (plus `.ok`), `TWWF_FIXTURES`, `TWWF_ACF`; exits 0 verified copy, 2 usage, 3 refusal.
