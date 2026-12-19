@@ -17,12 +17,27 @@ PAD_RADIUS = 800
 LINK_RADIUS = 2100
 
 
+class GridArgs(c.Structure):
+    """Mirror of GridArgs in grid.cpp; one struct keeps the C call free of swappable int arguments."""
+
+    _fields_ = (
+        ("width", c.c_int32),
+        ("size", c.c_int32),
+        ("step", c.c_int32),
+        ("count", c.c_int32),
+        ("weight", c.POINTER(c.c_uint8)),
+        ("distance", c.POINTER(c.c_double)),
+        ("next", c.POINTER(c.c_int32)),
+        ("starts", c.POINTER(c.c_int32)),
+    )
+
+
 def compile_grid(out):
     so = out / "grid.so"
     subprocess.run(
         [
             "g++",
-            "-std=c++17",
+            "-std=c++20",
             "-Wall",
             "-Wextra",
             "-O3",
@@ -37,15 +52,16 @@ def compile_grid(out):
     )
     search = c.CDLL(str(so)).search_grid
     search.restype = None
-
-    def arr(t):
-        return np.ctypeslib.ndpointer(dtype=t, flags="C_CONTIGUOUS")
-
-    signature = [c.c_int] * 3 + [arr("uint8"), arr("float64"), arr("int32"), c.c_int, arr("int32")]
+    signature = [c.POINTER(GridArgs)]
     search.argtypes = signature
     so.unlink()
     require(search.restype is None and search.argtypes == signature, "grid search ABI")
     return search
+
+
+def _pointer(array, dtype, ctype):
+    require(array.dtype == np.dtype(dtype) and array.flags["C_CONTIGUOUS"], "grid search array")
+    return array.ctypes.data_as(c.POINTER(ctype))
 
 
 def grid_search(search, step, weights, d, starts):
@@ -58,7 +74,18 @@ def grid_search(search, step, weights, d, starts):
         "guard",
     )
     paths = np.full(d.shape, -1, "int32")
-    search(d.shape[1], d.size, step, weights, d, paths, len(starts), np.array(starts, "int32"))
+    start_array = np.array(starts, "int32")
+    args = GridArgs(
+        width=d.shape[1],
+        size=d.size,
+        step=step,
+        count=len(starts),
+        weight=_pointer(weights, "uint8", c.c_uint8),
+        distance=_pointer(d, "float64", c.c_double),
+        next=_pointer(paths, "int32", c.c_int32),
+        starts=_pointer(start_array, "int32", c.c_int32),
+    )
+    search(c.byref(args))
     return paths.ravel()
 
 

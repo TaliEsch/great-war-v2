@@ -41,6 +41,7 @@ if [[ ${GITHUB_ACTIONS:-} == true ]]; then
     chmod 700 "$v"
     "$v/bin/python3" -m pip install hypothesis==6.151.9
     "$v/bin/python3" -m pip install --only-binary=:all: --require-hashes -r tools/lint/ruff.txt
+    "$v/bin/python3" -m pip install --only-binary=:all: --require-hashes -r tools/lint/c.txt
     tools/lint/install-lua "$v"
     tools/lint/install-clones "$v"
     unset TWWF_SKIRMISH_SAMPLE
@@ -56,7 +57,7 @@ fi
 tools/lint/quality check
 # Run independent analyzers even if another one finds violations, so authors get one report.
 failed=0
-for check in quality check-lua check-types check-clones jscpd-controls; do
+for check in quality check-c check-lua check-types check-clones jscpd-controls; do
     args=()
     if [[ $check == quality ]]; then args=(ruff); fi
     echo "Checking $check ${args[*]}"

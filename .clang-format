@@ -1,0 +1,27 @@
+# C/C++ formatting for engine/ (owner 19 Dec). Mirrors ruff/StyLua: 4-space indent, 120 columns, LF.
+# tools/lint/quality format applies it; CI only checks. Config changes need a lint-config PR and may only get stricter.
+BasedOnStyle: LLVM
+Language: Cpp
+Standard: c++20
+IndentWidth: 4
+ColumnLimit: 120
+LineEnding: LF
+InsertNewlineAtEOF: true
+InsertBraces: true
+PointerAlignment: Left
+SortIncludes: CaseSensitive
+IncludeBlocks: Regroup
+AllowShortFunctionsOnASingleLine: None
+AllowShortIfStatementsOnASingleLine: Never
+AllowShortLoopsOnASingleLine: false
+FixNamespaceComments: true
+# windows.h must precede other Win32 headers; then other system headers, the C++ library, project headers.
+IncludeCategories:
+  - Regex: '^<windows\.h>$'
+    Priority: 1
+  - Regex: '^<[A-Za-z0-9_]+\.h>$'
+    Priority: 2
+  - Regex: '^<'
+    Priority: 3
+  - Regex: '.*'
+    Priority: 4
