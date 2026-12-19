@@ -180,6 +180,9 @@ local function sector(fault, env)
     api.Collect_Objects_In_Range_Of_Point = function(set, x, y, radius)
         confirm(radius == 80 and x == 8660)
         if fault == 'index' and y < -9900 then
+            set.objects = {}
+            return
+        elseif fault == 'broken index' and y < -9900 then
             return
         end
         set.objects = math.abs(centre.y - y) <= radius and { centre } or {}
@@ -275,20 +278,18 @@ local function order(env, objective, fault)
             )
         end
     end
-    return function()
+    return function(rejected)
         if not sweep then
             confirm(not trigger)
             objective.main_timer_count = fault == 'early' and 25 or last_tick
             return
         end
         objective.main_timer_count = 1790
+        confirm((trigger == nil) == (rejected == true), fault)
         if trigger then
             trigger()
             trigger()
             confirm(calls == 'HARDCHOICE_AI_SURRENDER_AS_GERMANS_00', calls)
-        end
-        if fault == 'hold' then
-            confirm(trigger ~= nil)
         end
         local map = env.MapData
         map.Override_Victory_Value = fault == 'early' and 3 or 7
@@ -298,7 +299,7 @@ local function order(env, objective, fault)
         end
     end
 end
-local function exercise(fault, writes, expected)
+local function exercise(fault, writes, expected, rejected)
     local phases, returns, count = 0, 0, 0
     local env, verify = install(function()
         phases = phases + 1
@@ -353,7 +354,7 @@ local function exercise(fault, writes, expected)
     if fault == 'hold' then
         confirm(reading() == (sweep and 'Basic: await surrender' or 'Basic: hold to expiry'))
     end
-    settle()
+    settle(rejected)
     live()
     for n = 1, 2 do
         local a, b, c = env.MainObjectiveTimerComplete('stock', nil, n)
@@ -369,15 +370,16 @@ exercise('hold', 1, 'Now B03 8660,-9980 @90 F1 001 0/0')
 exercise('noop', 1, 'ID at source: unconfirmed')
 exercise('change', 1, 'ID at target: unconfirmed')
 exercise('index', 1, 'ID at target: unconfirmed')
+exercise('broken index', 1, 'ID at target: unconfirmed')
 exercise('error', 1, 'Shift unknown')
 for _, fault in ipairs({ 'clock', 'January', 'other', 'reload' }) do
-    exercise(fault, 0, dir and 'DF A ' or 'none')
+    exercise(fault, 0, dir and 'DF A ' or 'none', true)
 end
-exercise('no HUD', 0, 'none')
+exercise('no HUD', 0, 'none', true)
 for _, fault in ipairs({ 'existing', 'missing HQ', 'missing cap' }) do
-    exercise(fault, 0, 'Site unavailable')
+    exercise(fault, 0, 'Site unavailable', true)
 end
-exercise('open end', 0, 'No isolated Basic')
+exercise('open end', 0, 'No isolated Basic', true)
 exercise('replacement', 0, 'No match:')
 local refusals = {
     'joined',

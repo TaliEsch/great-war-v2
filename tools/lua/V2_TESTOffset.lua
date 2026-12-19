@@ -78,6 +78,7 @@ local function shift(read, id, a, b, runtime, root, cfg, cap, sweep)
     end
     event.kind, event.round = sweep and 'offset_sweep' or 'offset_hold', 0
     if sweep then
+        -- Stock marks an accepted AI surrender with override 7. Count awarded points separately.
         event.accepted = MapData.Override_Victory == true and MapData.Override_Victory_Value == 7
     else
         event.expired = expired()
