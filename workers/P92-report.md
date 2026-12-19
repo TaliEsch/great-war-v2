@@ -1,0 +1,14 @@
+# P92 · The button said “Upgrade: 0”, not what it would do · 19 Dec 2026 UTC
+- [E82 agreement](P92-contract.md), markers, release. One isolated offline 17044257 run (internal 822194), turn `8e86b345cff2` SHA `d5630f9174d7`, 7/7. `start-01`, `restart-01` menus after +150, no notice seen or answered; earlier unknown.
+- `auto-manager-end` Not Loaded; `start-02–03` one activation/restart, `restart-02–04` General V2_TEST turn ABOUT FACE alone Loaded. `Mod_Log_Client0:20`, `Mod_Log_0:20–23` V2_Turn.xml found both, north name and south description registered on client.
+- `open-04–10` Allied Trainee Dec 1914, Road to Sedan, Will 700:700, 8000/2000 RP3. `region-01–06` French Verdun vs German Thionville both 4/4, four vs two, no Units to Move, green arc on 06.
+- `order-01–03` one right-click 19:29:36.251, green then pending Verdun » Thionville by +4.73s, Allied 60/20/4/4 fatigue 0:0 740+0 fee 100. Manual Engage. `phase` quiet after load stills 68/113s.
+- `field-02`, `offer-01–02`: snowy field, A/B blue X/Y red, 30:00, 649 (+185), 0/30. Three straight empty works above SE HQ by road and carts. Separate right and upper left control both north arrows, ends visible. No Basic text or slot count on right hover.
+- `offer-03–04` **Upgrade: 0** only, still so 16s later. No reversal, destination or list identified. Did not click. Control, funds and count unchanged. Actual bill, facing change and infantry use untested; no Begin.
+- `InstanceLog_16000` I215370–87, `LogFile_0` C15961–65/16527–40: 19→32 front 3 attacker, FAR_MAP_I_NORMAL_SIDE_A, Allied CTRL, SHARED, FAR_20X25_MAP_02.TED. I216311–31 C18465/20570 human 28933, French factory.
+- I219951–220247 C25906–26185/52206–31: nine deferred human Basic 03 IDs match across network, brushes still unapplied at shutdown. No upgrade order found. `state.txt`: none of 154 logical positions resolves centre (8660,−11580) or ends (7700/9620) ±1; site ID unknown.
+- I210024–34/215419–29 19:25:18/19:30:00 one stock ClickScript search each before start; `InstanceErrorLog_16000:2064–65` symbol echoes only. I210762/216645 stock strategic/tactical AI rb only. No Lua error or assertion seen.
+- `InstanceServerErrorLog_Client0:874–77` two APFINFO misses each 19:17:29/19:20:58; C669/673 two at 19:21:02, first client overwritten. Archive misses 30/30 server, 31 client; C7406 lobby failure.
+- C cursor 20, AddHDRIRT0 22, field overlay/Faction1 texture misses 7; no visible rendering fault. I: 253 effect warnings, 72 splits, zero undelivered at flush; connection metrics 42402–42796 incoming lost 2/outgoing 0 throughout, contents unknown.
+- `exit-01–05` Esc 19:34:15 → Quit → “ARE YOU SURE YOU WANT TO QUIT?” QUIT/CANCEL, chose QUIT, no save. Menu Exit Game → “ARE YOU SURE YOU WANT TO EXIT TO DESKTOP?” EXIT/CANCEL, chose EXIT.
+- `runner:1053,1112–23` client exited 19:36:24, drained normally status 0, peak 81.375°C, removed/restored settings retained, 66/66 hashes and file set exact, 39 pairs. Hold for E82.
