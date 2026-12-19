@@ -248,20 +248,26 @@ rm .real-game-mod.json''',
 
     def test_recovery_refusals(self):
         installed = self.recovery_case()
+
+        def refused(**settings):
+            result, events = self.recover(**settings)
+            self.assertEqual(result.returncode, 75, result.stderr + result.stdout)
+            self.assertEqual(events, [])
+
         busy = self.root / "busy"
         busy.touch()
-        self.assertEqual(self.recover()[1], [])
+        refused()
         busy.unlink()
-        self.assertEqual(self.recover(STOP_AT="1")[1], [])
+        refused(STOP_AT="1")
         extra = installed / "other"
         extra.touch()
-        self.assertEqual(self.recover()[1], [])
+        refused()
         extra.unlink()
         (installed / "test").write_bytes(b"different")
-        self.assertEqual(self.recover()[1], [])
+        refused()
         (installed / "test").write_bytes(b"fixture")
         self.phase.write_text("swapped")
-        self.assertEqual(self.recover()[1], [])
+        refused()
         self.assertTrue((self.root / ".game-run-active").is_file())
 
     def test_residual_after_remove(self):
