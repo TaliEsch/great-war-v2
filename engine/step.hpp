@@ -5,7 +5,10 @@
 
 #include <algorithm>
 #include <array>
+#include <cstdint>
 #include <string_view>
+
+#include "spec.hpp"
 
 namespace tgwv2 {
 using Path = std::array<wchar_t, MAX_PATH>;
@@ -26,14 +29,107 @@ struct ModuleResult {
     DWORD abi = 0;
     DWORD released = 0;
 };
+struct HookRequest {
+    DWORD rva = 0;
+    DWORD patch_len = 0;
+    DWORD prologue_len = 0;
+    const unsigned char* prologue = nullptr;
+    void* detour = nullptr;
+    void** trampoline_out = nullptr;
+};
+enum class SpecErr : std::uint8_t {
+    kNone = 0,
+    kSkipped = 1,
+    kOpen = 2,
+    kRead = 3,
+    kParse = 4,
+    kImageSize = 5,
+};
+enum class HookErr : std::uint8_t {
+    kNone = 0,
+    kSkipped = 1,
+    kBounds = 2,
+    kPrologueMismatch = 3,
+    kAllocFailed = 4,
+    kProtectFailed = 5,
+    kCasRace = 6,
+};
+constexpr const char* spec_err_name(SpecErr err) {
+    switch (err) {
+    case SpecErr::kNone:
+        return "none";
+    case SpecErr::kOpen:
+        return "open";
+    case SpecErr::kRead:
+        return "read";
+    case SpecErr::kParse:
+        return "parse";
+    case SpecErr::kImageSize:
+        return "image_size";
+    case SpecErr::kSkipped:
+    default:
+        return "skipped";
+    }
+}
+constexpr const char* hook_err_name(HookErr err) {
+    switch (err) {
+    case HookErr::kNone:
+        return "none";
+    case HookErr::kBounds:
+        return "bounds";
+    case HookErr::kPrologueMismatch:
+        return "prologue_mismatch";
+    case HookErr::kAllocFailed:
+        return "alloc_failed";
+    case HookErr::kProtectFailed:
+        return "protect_failed";
+    case HookErr::kCasRace:
+        return "cas_race";
+    case HookErr::kSkipped:
+    default:
+        return "skipped";
+    }
+}
+struct HookInstallResult {
+    DWORD ok = 0;
+    void* trampoline = nullptr;
+    HookErr error = HookErr::kSkipped;
+};
+struct ObserveHost {
+    DWORD abi = 0;
+    DWORD size = 0;
+    const char* revision = nullptr;
+    const unsigned char* image_base = nullptr;
+    DWORD image_size = 0;
+    HookInstallResult (*install_hook)(const HookRequest* request) = nullptr;
+    bool (*write_log)(const char* text, DWORD length) = nullptr;
+};
+struct ObserveArgs {
+    HANDLE log = INVALID_HANDLE_VALUE;
+    const char* line1 = nullptr;
+    DWORD line1_len = 0;
+    const spec::Step1Spec* layout = nullptr;
+};
+struct ObserveResult {
+    DWORD module = 0;
+    DWORD module_abi = 0;
+    DWORD spec_ok = 0;
+    SpecErr spec_err = SpecErr::kSkipped;
+    DWORD hooks = 0;
+    HookErr hook_err = HookErr::kSkipped;
+    DWORD armed = 0;
+    DWORD released = 0;
+};
 struct HostApi {
     DWORD abi;
     DWORD size;
     const char* revision;
     ModuleResult (*probe)();
+    ObserveResult (*observe)(const ObserveArgs* args);
 };
 using HostQuery = const HostApi* (*)();
 using ModuleQuery = DWORD (*)(DWORD, const char*);
+using ModuleObserve = DWORD (*)(const ObserveHost*, const spec::Step1Spec*, HookErr*);
 
 inline bool module_path(HMODULE module, Path& path) {
     const DWORD size = GetModuleFileNameW(module, path.data(), MAX_PATH);
@@ -86,8 +182,46 @@ inline HMODULE load_exact(const Path& path) {
     }
     return nullptr;
 }
+inline bool readable_range(const void* ptr, std::size_t len) {
+    if (ptr == nullptr || len == 0U) {
+        return false;
+    }
+    MEMORY_BASIC_INFORMATION mbi{};
+    if (VirtualQuery(ptr, &mbi, sizeof(mbi)) == 0 || mbi.State != MEM_COMMIT || (mbi.Protect & PAGE_GUARD) != 0U) {
+        return false;
+    }
+    const DWORD prot = mbi.Protect & 0xFFU;
+    const bool ok = prot == PAGE_READONLY || prot == PAGE_READWRITE || prot == PAGE_EXECUTE_READ ||
+                    prot == PAGE_EXECUTE_READWRITE || prot == PAGE_WRITECOPY || prot == PAGE_EXECUTE_WRITECOPY;
+    const auto base = reinterpret_cast<std::uintptr_t>(mbi.BaseAddress);
+    const auto addr = reinterpret_cast<std::uintptr_t>(ptr);
+    return ok && addr >= base && len <= mbi.RegionSize - (addr - base);
+}
+inline bool write_flushed(HANDLE log, const char* data, DWORD length) {
+    DWORD written = 0;
+    return log != INVALID_HANDLE_VALUE && data != nullptr && length != 0UL &&
+           WriteFile(log, data, length, &written, nullptr) != 0 && written == length && FlushFileBuffers(log) != 0;
+}
+constexpr std::uint32_t ieee_crc32_upper(std::string_view text) {
+    std::uint32_t crc = 0xFFFFFFFFU;
+    for (const char raw_ch : text) {
+        auto ch = static_cast<unsigned char>(raw_ch);
+        if (ch >= 'a' && ch <= 'z') {
+            ch = static_cast<unsigned char>(ch - 'a' + 'A');
+        }
+        crc ^= static_cast<std::uint32_t>(ch);
+        for (int bit = 0; bit < 8; ++bit) {
+            const std::uint32_t mask = 0U - (crc & 1U);
+            crc = (crc >> 1U) ^ (0xEDB88320U & mask);
+        }
+    }
+    return ~crc;
+}
 PinStatus verify_pin(const Path& executable);
 void start_probe(HMODULE self, bool from_attach);
+DWORD pe_image_size(const unsigned char* base);
+HookInstallResult install_x64_hook(const unsigned char* base, DWORD image_size, const HookRequest& request);
+DWORD arm_observer(const ObserveHost* host, const spec::Step1Spec* layout, HookErr* hook_err);
 namespace proxy {
 // Declare the eight-argument exports here so their MinGW symbols retain external linkage for version.def.
 template <int Slot, typename... Args> DWORD WINAPI forward_wide_version_export(Args... args);

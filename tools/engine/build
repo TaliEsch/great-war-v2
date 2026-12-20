@@ -6,10 +6,10 @@ out=$1
 prepare "${out%/*}"
 (
     cd "$scratch"
-    for unit in entry host module version probe; do compile "$unit"; done
+    for unit in entry host hook module observe version probe; do compile "$unit"; done
     proxy
-    dll TGWV2Host entry.o host.o
-    dll TGWV2_DeepFront entry.o module.o
+    dll TGWV2Host entry.o host.o hook.o
+    dll TGWV2_DeepFront entry.o module.o observe.o
     bash "$root/tools/engine/audit" "$revision"
 )
 stage=$scratch/stage
