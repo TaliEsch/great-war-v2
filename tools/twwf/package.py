@@ -1020,7 +1020,7 @@ def entry_archive(rev, out, validate):
     return _test_archive(rev, out, files, "entry", validate)
 
 
-def _test_front(rev):
+def _test_front(rev, *, save_state=False):
     """Both stock leaves with the shared, read-only deployment witnesses."""
     src = snapshot(rev, ["mod/" + key for key in (*FRONT_INPUTS, META)] + [TEST_STATE])
     state = src.pop(TEST_STATE)
@@ -1032,13 +1032,15 @@ def _test_front(rev):
     _front_controls(files, fields=False)
     files[LUA + "MapScripts/V2_TESTState.lua"] = state
     for leaf in "AB":
-        files[LUA + f"MapScripts/V2_Front{leaf}.lua"] += b"\nrequire('MapScripts.V2_TESTState')\n"
+        files[LUA + f"MapScripts/V2_Front{leaf}.lua"] += (
+            b"\nlocal state = " if save_state and leaf == "A" else b"\n"
+        ) + b"require('MapScripts.V2_TESTState')\n"
     return files
 
 
-def _native_age(rev):
+def _native_age(rev, *, save_state=False):
     """Expose stock leaves and the normal battle age, with no result shortcut."""
-    files = _test_front(rev)
+    files = _test_front(rev, save_state=save_state)
     del files[FRONT_AGE]
     links = ET.fromstring(files[CONFIG])
     config = links.find("ModConfig")
@@ -1049,14 +1051,14 @@ def _native_age(rev):
 
 def sites_files(rev):
     """Page the first field's fixed sites at deployment. No asset or rule changes."""
-    files = _native_age(rev)
+    files = _native_age(rev, save_state=True)
     names = [f"tools/lua/V2_TEST{part}.lua" for part in ("Work", "Bounds", "Survey", "Sites")]
     folder = LUA + "MapScripts/"
     for script, body in snapshot(rev, names).items():
         files[folder + Path(script).name] = body
     files[folder + "V2_FrontA.lua"] += (
         b"require('MapScripts.V2_TESTSurvey')(require('MapScripts.V2_TESTBounds'),"
-        b"nil,nil,require('MapScripts.V2_TESTSites'))\n"
+        b"nil,nil,require('MapScripts.V2_TESTSites'),state)\n"
     )
     _test_identity(files, "sites", "Read Thionville deployment sites. No orders on the field.", "FIELD   /   SITES")
     return files

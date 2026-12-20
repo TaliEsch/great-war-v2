@@ -18,7 +18,7 @@ end
 
 -- Before ground selection, MapData does not yet advertise campaign mode.
 -- Consume the first opportunity even on error: a retry could be looking at a rebuild.
-local earliest, sites, pages
+local earliest, sites, pages, state
 local fill = FillTrenchDataByInstance
 if type(fill) == 'function' then
     function FillTrenchDataByInstance(...)
@@ -64,6 +64,8 @@ local function displaySites()
     if not pages then
         pages = { 'Sites ?', 'Map ?' }
         pages = sites(read, bounds)
+        pages[#pages + 1] = 'Sites / setup'
+        pages[#pages + 1] = state()
         return
     end
     serial = serial + 1
@@ -145,8 +147,8 @@ if type(tick) == 'function' then
         return after(onTick, nil, tick(...))
     end
 end
-return function(reader, low, high, site_reader)
-    bounds, sites = reader, site_reader
+return function(reader, low, high, site_reader, saved)
+    bounds, sites, state = reader, site_reader, saved
     if low ~= nil or high ~= nil then
         x, y, dig = low, high, true
     end

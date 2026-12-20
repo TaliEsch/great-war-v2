@@ -34,6 +34,7 @@ local function snapshot()
         .. supply(MapData.SideBInfo)
 end
 
+local first = 'V2_TEST ?'
 local stock = SetObjectiveText
 if type(stock) == 'function' then
     local attempted = false
@@ -45,7 +46,8 @@ if type(stock) == 'function' then
         local row = Phase01_ObjectiveObjects.MainObjective.Obj
         if not attempted and type(row) == 'string' and row:match('^designerTextListBoxrow%d+$') then
             attempted = true
-            Misc.ListBoxText_Set_Text('designerTextListBox', row, snapshot(), false)
+            first = snapshot()
+            Misc.ListBoxText_Set_Text('designerTextListBox', row, first, false)
         end
     end
     local function after(...)
@@ -56,4 +58,7 @@ if type(stock) == 'function' then
         return after(stock(...))
     end
 end
-return true
+-- Sites may replay the original text, never another balance query.
+return function()
+    return first
+end

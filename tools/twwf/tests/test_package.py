@@ -1285,9 +1285,12 @@ class FinishTest(unittest.TestCase):
         for entry in entries:
             body = Path("mod", entry).read_bytes() + b"\nrequire('MapScripts.V2_TESTState')\n"
             if entry == entries[0]:
+                body = body.replace(
+                    b"\nrequire('MapScripts.V2_TESTState')", b"\nlocal state = require('MapScripts.V2_TESTState')"
+                )
                 body += (
                     b"require('MapScripts.V2_TESTSurvey')(require('MapScripts.V2_TESTBounds'),"
-                    b"nil,nil,require('MapScripts.V2_TESTSites'))\n"
+                    b"nil,nil,require('MapScripts.V2_TESTSites'),state)\n"
                 )
             self.assertEqual(files[entry], body)
         with self.assertRaisesRegex(ValueError, "TEST content"):

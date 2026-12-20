@@ -408,7 +408,7 @@ end
 local function siteRows(sites, read, bounds, objects, object)
     local rows = sites(read, bounds)
     confirm(#rows == 18 and rows[1] == 'Sites M10' and rows[2] == 'X-13680:13680 Y-15540:15540')
-    confirm(rows[3] == 'P 100,-9000' and rows[4] == 'G -200,13000' and rows[7] == 'X 300,600')
+    confirm(rows[3] == 'P 100,-9000' and rows[4] == 'G -200,13000' and rows[7] == 'DE1 300,600')
     confirm(rows[9] == 'M1 -5,-16000' and rows[18] == 'M10 4,15999')
     local final = table.remove(objects)
     local few = sites(read, bounds)
@@ -421,7 +421,7 @@ local function siteRows(sites, read, bounds, objects, object)
     objects[16] = final
     local name = objects[3].name
     objects[3].name = 'other'
-    confirm(sites(read, bounds)[5] == 'A ?')
+    confirm(sites(read, bounds)[5] == 'AL1 ?')
     objects[3].name = name
     objects[1].y = 16761
     confirm(#sites(read, bounds) == 2)
@@ -438,6 +438,7 @@ local function fieldSites(dir)
     end
     local read, bounds, sites = module('Work'), module('Bounds'), module('Sites')
     local rows = siteRows(sites, read, bounds, objects, object)
+    rows[19], rows[20] = 'Sites / setup', 'V2_TEST T18 Y1916 M5 local A/B 101/?'
     local before = count()
     local hud = {}
     if dir then
@@ -463,12 +464,17 @@ local function fieldSites(dir)
             confirm(event == pre or event == live)
         end
         env.CTrenchPauseTimer = env.SetObjectiveText
-        module('Survey')(bounds, nil, nil, sites)
+        module('Survey')(bounds, nil, nil, sites, function()
+            return rows[20]
+        end)
         env.GamePhaseStarted_Handler(pre)
         env.SetObjectiveText()
     end
     objects[2].y = 0
-    for n = 1, 10 do
+    env.PGGame.Get_Player_Supply = function()
+        return 0
+    end
+    for n = 1, 11 do
         for _ = 1, 4 do
             env.CTrenchPauseTimer()
         end

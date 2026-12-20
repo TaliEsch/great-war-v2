@@ -1,10 +1,10 @@
 -- Keep the two named command anchors separate from flag types and spawn magnets.
 -- All are Building objects in this field. Never sort sides from the camera view.
 local flags = {
-    CAPTURE_POINT_ALLIED_01 = 'A',
-    CAPTURE_POINT_ALLIED_02 = 'B',
-    CAPTURE_POINT_GERMAN_01 = 'X',
-    CAPTURE_POINT_GERMAN_02 = 'Y',
+    CAPTURE_POINT_ALLIED_01 = 'AL1',
+    CAPTURE_POINT_ALLIED_02 = 'AL2',
+    CAPTURE_POINT_GERMAN_01 = 'DE1',
+    CAPTURE_POINT_GERMAN_02 = 'DE2',
 }
 local function point(x, y)
     assert(math.abs(x) <= 14900 and math.abs(y) <= 16760, 'outside field')
@@ -39,7 +39,7 @@ return function(read, bounds)
         return rows
     end
     rows[1] = 'Sites M' .. #magnets
-    for _, key in ipairs({ 'P', 'G', 'A', 'B', 'X', 'Y' }) do
+    for _, key in ipairs({ 'P', 'G', 'AL1', 'AL2', 'DE1', 'DE2' }) do
         rows[#rows + 1] = key .. ' ' .. (sites[key] or '?')
     end
     -- P103b's opening had ten. A different count invalidates that comparison.
