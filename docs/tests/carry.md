@@ -1,6 +1,6 @@
 # C2 · first Thionville firing-trench report
 
-**Offline only.** Can the campaign receive one complete list of firing trenches from before the engine prunes its cache? [P107e/f](token.md#result--20-dec) proved short-row storage, not the timing or contents of this report. P108a classified the return as a manual load. P108b distinguished the two paths, not trench data. Check stale stock copies separately in [C1](revisit.md).
+**Private control only.** Can the campaign receive one complete list of firing trenches from before the engine prunes its cache? [P107e/f](token.md#result--20-dec) proved short-row storage, not the timing or contents of this report. P108a classified the return as a manual load. P108b distinguished the two paths, not trench data. Check stale stock copies separately in [C1](revisit.md).
 
 ## One battle, one record
 
@@ -24,3 +24,9 @@ Require a fresh Allied 1916 campaign and independent evidence of the [19 → 32 
 Compare the pre-pruning report with the server's actual list by type, side and unrounded location, not the total after removals. [E62](E62.md) counted 95 firing trenches among 138 works. [E72](E72.md) found that a Basic could already have changed sides. Neither is an expected count or owner for a new run. Require the same records at campaign return and independently after save/reload before claiming durability.
 
 The reader requests no placement, ownership change, repair, reversal or supply charge. No claim about communications, wire, connections, craters or destroyed works absent from the live set. Current side alone cannot distinguish captured German trenches from attacker digs. Only separately confirmed defender works in [Strip C](../designs/deep-front.md) may cross.
+
+## First battle report · 20 Dec
+
+Gemini ran the sealed control at `14b33b3`. Claude independently confirmed **P108d → P108f**. A May Great Victory (4→3) returned 96 firing trenches from the pre-pruning list, 24 occupied. All 96 records matched at return and after a full game restart. All showed 800/800 health. P108c did not exit cleanly and P108e stopped before the load. Neither contributes evidence.
+
+This checks storage, not which works belonged to the old defender before capture. It does not test a damaged or destroyed trench, a different save, a joint, placement or a change of depth.
