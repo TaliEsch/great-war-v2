@@ -93,7 +93,7 @@ In [paired play](workers/P50-contract.md) both approaches have guards to limit e
 
 #### Switch timing
 
-**Hold the current seal.** [P96](docs/tests/E86.md) client `LogFile_0:21547–22639` sent READY during terrain baking. The switch arrived with the first load still open. The crash study points to a stale loading screen, not a missing map. Omitting identity remaps alone is unlikely to change that. Do not treat the prediction as a second failure.
+**Do not launch the current seal, even if the field-switch hold lifts.** [P96](docs/tests/E86.md) client `LogFile_0:21547–22639` sent READY during terrain baking. The switch arrived with the first load still open. The crash study points to a stale loading screen, not a missing map. Omitting identity remaps alone is unlikely to change that. Do not treat the prediction as a second failure.
 
 - In the [same May opening](docs/tests/E72.md), deployment started on the server at 09:48:39, but the client closed its loading screen at 09:50:21. Only **after** the player confirmed Begin did the server receive a request for `GAME_PHASE_TACTICAL_PRE_BATTLE_EVENTS`, at 09:53:48 (P82 `InstanceLog_16000:62372,71517–19`, `LogFile_0:45295`). P95i shows the same order (`I286325,297404–06`, `C50667`). Neither READY, `PRE_BATTLE` nor an elapsed delay proves the player has dismissed the screen.
 - **New lead for the last omitted request, if cleared:** queue one stock subtitle on A and wait for the client to tell the server that it **started**. On build 17044257 the campaign script imports both APIs and uses them (`FAR_20x22_MAP_03.lua:10–11,3332,3344`). `SetupEmptyClient.lua:19` registers the client listener. `ClientGUIUtils.lua:450–454` sends the cue. `ClientCinematic.lua:41–43,65` forwards its start to `ServerCinematic.lua:191–218,425–447`. `UICinematics.xml:2032–2046` has a Second Ypres line with advisor controls off and no sound, but **with** portrait and subtitle. Not an invisible production mechanism.
@@ -124,6 +124,8 @@ The retired [receipt experiment](docs/OBSERVER.md) only observed strategic repor
 ### Siege Trains
 
 [Plan](PLAN.md#2-rail-logistics--siege-trains), [P100](workers/P100-contract.md). `tools.finish --TEST siege` seals only the [two corps edits and labels](docs/tests/siege.md) with the usual General registration after checking stock zero. Test `CorpsComponent/RegionSupplyCapModifier` on the existing Allied and Central siege corps, stock zero (`Objects/Misc/Corps_Objects.xml:1846–1857,1935–1946`, 17044257). `Strategic/Regions_1916.xml:296–341` starts one at Compiègne (24), none at Soissons (23). Keep the corps, its price, the depot levels and movement native. No Lua dispatch, new turn, stockpile transfer or national credit. Read capacity separately from available supply. Compare each region with itself, not two towns with different garrisons.
+
+The [P100 seal](HANDOFF.md#operational-pins) is TEST only. `Strategic_Regions.xml` links 24 and 23 directly. On paper the mixed garrison contributes 2×180 + 2×200, the aircraft zero. The four regulars at Soissons contribute 4×180. Look for a 120 transfer between the local readouts, **not** the depot pipeline. Match the visible single-corps order and reselections to `MOVE_STRATEGIC_CORPS_RESULT` and completed animations. The event alone does not show the cargo, destination or balance. No strategic script or test logger in the kit.
 
 ### Field Trials
 
