@@ -15,6 +15,7 @@ KEYS = {
     "select-one": ("2:1", "2:0"),
     # Allow several frames for scrolling instead of a 12 ms tap. Send release in the same request.
     "pan-south": ("-d", "160", "108:1", "108:0"),
+    "tree-up": ("-d", "160", "103:1", "103:0"),
 }
 
 guard = runpy.run_path(str(Path(__file__).resolve().with_name("game-front-check")))
