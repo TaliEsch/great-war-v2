@@ -1,15 +1,12 @@
-# E92 · [P102 evaluation](../docs/tests/E92.md) · 20 Dec 2026 UTC
+# E92 · [Abbeville evaluation](../docs/tests/E92.md) · 20 Dec 2026 UTC
 
-- **FAIL, unmeasured**. Checked originals against [P102 report](P102-report.md) `c1ebb91b391a`. No ledger change. Hold for fresh agreement.
-- `isolation`, `phase`, `runner:4–24`: sole running claim, own PID/session, RESUMED, offline 30 min, 17044257. Railheads `03ec50dac5eb` / `60c9f4e65419…`, seven hashes, five mod files.
-- One client 07:39:54, focus yes/no +2/yes +4. `phase:3–7` front yes both times. `c1-01/02` 07:42:24/54 identical notice, full RGB also identical. Empty `Input_Log_0`, no later capture.
-- Standalone STOP at 07:42:54. `runner:187–192,252–262` acknowledged, guard 75, exit 07:42:57, drained, peak 57.375°C, removed and restored. Exact 66/66 manifest 07:39:45.941–07:44:01.803.
-- `ClientLauncher_0:16–22` client/server 07:39:52–53. Both `Mod_Log_0/Client0:1,8` discovery only. No current strategy instance, commander open, ClickScript search, instance error, script fault or failed assertion found.
-- APFINFO pairs `InstanceServerErrorLog_Client0:938–939` 07:39:56 and `LogFile_0:668–673` 07:39:57. Server/client archive errors 30/31; server two unknown options. Client eight cursor errors, lobby code 3 once, missing textures/models/animations 63/62/1.
-- Controls, offer, debit, objective branch, British and French spawns, both previews, arrival, reselections and cooldown all untested.
+Separate FAILs, no pooling or promotion. [P102 report](P102-report.md) `5e7a2ac595ec`. Each isolated offline 30 min, own claim RESUMED, 17044257, `03ec50dac5eb` / `60c9f4e65419…` 7/7, five files. Each operator STOP acknowledged, guard 75 not normal, drained, removed, restored, exact manifest 66/66.
 
-- **P102b FAIL** (`eeb8313f38f4`), separate isolated claim, same seal/build. `phase:1–19`, `runner:4–19,207–218`: starts 07:49:04/07:52:31, second focus no +6 → yes +8. Both +150 menus clear, front checks recorded.
-- `c1-01`, `auto-manager-1/end`, `c1-02/03`: unloaded → only railheads pending → restart prompt. `ClientLauncher_0:16–20,33–48` launches 07:49:02/07:52:30. `Mod_Log_Client0/0:20` XML 07:52:33/34. `c2-01/02` menu → tooltip only. No Loaded view or campaign.
-- `phase:21` STOP 07:55:15, no later capture. `runner:360–365,425–435` acknowledged, guard 75, exit 07:55:16, drained, 61.875°C peak, removed/restored. Exact manifest 66/66 07:48:56.656–07:56:21.302.
-- APFINFO pairs `InstanceServerErrorLog_Client0:940–943` 07:49:07/07:52:34 and `LogFile_0:669–674` 07:52:38. First client overwritten, unknown. No current strategy, commander open, ClickScript search, instance error, script fault or failed assertion found.
-- Archive errors servers 30 each, final client 31; two option warnings per server. Final client cursor errors eight, lobby code 3 once, missing textures/models/animations 63/62/1. Use direct viewers only next time.
+- P102 unmeasured: identical warning +150/+180, exit 07:42:57. P102b separately unmeasured: activated once, XML resolved, tooltip only, exit 07:55:16. Earlier checks in `f5f141d`, `d5b2e74`.
+- P102c `phase:1–67` one client 08:01:33, front yes. `c1-01/02` +150 no notice, inherited tooltip cleared once. Checked manager railheads alone Loaded, no activation/restart. Both Mod logs :20 XML.
+- Checked new Allied Soldier 1916, `auto-campaign-end` → `load-01` >72s quiet, film Esc, briefing 1→2 RP. Five advancing west taps. `pre-01…03` empty friendly Labuissière, Amiens, Abbeville. Margins met.
+- `tech-01…05`, `grant-01…06` readable quote, owned, 2→1 RP, no reward, targets empty, British ready. I32015–19 08:11:47.120 one unlock, only British 35 and French 1.
+- `order-01…05` one selected, distinct highlights; C16950/18887 paths 35→105/34 at 08:14:42/08:15:18. C20168 one right-click dispatch. I32565–72 accepted 08:15:42.717, settled :43.517. Flag at Amiens.
+- `post-01…03` origin reopened empty. Input_Log_0:127/181/235 same point; C20626 British pawn at 08:17:14, wrong panel. No further input or capture. `phase:95` STOP 08:17:35, `runner:892–897,958–968` exit :37, peak 67.750°C. 45 pairs, snapshot 08:01:25.608–08:18:43.212.
+- C/S/I = LogFile_0/InstanceServerLog_Client0/InstanceLog_16000. C7824→S179609→C8049. I28695–28705 one Strategic_TestMap_03 ClickScript search 08:05:34.727 then start; InstanceErrorLog_16000:2085 symbol echo. I29451 stock TGWStrategicAI binary 08:05:37.656, no rival, further script fault or assertion.
+- APFINFO pairs InstanceServerErrorLog_Client0:944–945 and C669–674 08:01:36/39. Server/client archive errors 30/31, two option warnings, lobby code 3 once, cursor/PostFx/texture errors 16/10/8, missing textures/models/animations 132/131/1, 15 morale warnings, two split packets.
