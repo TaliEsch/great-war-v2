@@ -3,6 +3,7 @@
 #include <array>
 #include <string_view>
 
+#include "maps.hpp"
 #include "marker.hpp"
 #include "spec.hpp"
 #include "step.hpp"
@@ -19,10 +20,12 @@ static_assert(!tgwv2::version_path(LR"(Z:\app\VERSI~1.DLL)", kVersion));
 static_assert(!tgwv2::version_path(LR"(Z:\app\VERSION.DLL.)", kVersion));
 constexpr std::string_view kGood = "enable=1\nstep=0\nrun_id=P104a\nlog_dir=Z:\\a.b_1-\\play-evidence\\P104a\\loader\n";
 constexpr std::string_view kStep1 = "enable=1\nstep=1\nrun_id=P105\nlog_dir=Z:\\a.b_1-\\play-evidence\\P105\\loader\n";
+constexpr std::string_view kStep2 = "enable=1\nstep=2\nrun_id=P106\nlog_dir=Z:\\a.b_1-\\play-evidence\\P106\\loader\n";
 static_assert(!parse(kGood).empty());
 static_assert(parse_config(kStep1).step == 1UL && !parse_config(kStep1).log_dir.empty());
+static_assert(parse_config(kStep2).step == 2UL && !parse_config(kStep2).log_dir.empty());
 static_assert(
-    parse_config("enable=1\nstep=2\nrun_id=P105\nlog_dir=Z:\\x\\play-evidence\\P105\\loader\n").log_dir.empty());
+    parse_config("enable=1\nstep=3\nrun_id=P106\nlog_dir=Z:\\x\\play-evidence\\P106\\loader\n").log_dir.empty());
 static_assert(parse(kGood.substr(1)).empty());
 static_assert(parse(kGood.substr(0, kGood.size() - 1)).empty());
 static_assert(parse("enable=1\nstep=0\nrun_id=P104\nlog_dir=Z:\\loader\n").empty());
@@ -65,14 +68,59 @@ constexpr bool spec_check() {
         "off_rtype_id=0x8\noff_rtype_fronts=0x10\noff_front_stride=0x10\n"
         "off_map_is_nil=0x19\noff_map_key=0x1c\noff_map_val=0x20\n"
         "off_inst_size=0x60\noff_inst_name=0x8\noff_inst_crc=0x28\noff_inst_strategic=0x30\n";
+    constexpr std::string_view kGoodSpec2 =
+        "schema=2\nbuild=17044257\npatch_len=5\nprologue=00112233445566778899aabbccddeeff\n"
+        "find_inst_prologue=ffeeddccbbaa99887766554433221100\n"
+        "image_size=0x10000\nhook_rva=0x1000\ncall_preview_rva=0x1100\ncall_bind_rva=0x1200\n"
+        "call_reverse_rva=0x1300\ncall_launch_rva=0x1400\ncall_autoresolve_rva=0x0\n"
+        "obj_mgr_ptr_rva=0x2000\nobj_mgr_find_slot=0x10\ncomp_id_ptr_rva=0x2010\nregion_map_rva=0x2020\n"
+        "region_vt_rva=0x2030\nregion_vt2_rva=0x2040\ninst_vt_rva=0x2050\ninst_base_vt_rva=0x2060\n"
+        "off_go_type=0x8\noff_go_comps=0x10\noff_type_slots=0x8\n"
+        "off_reg_size=0x60\noff_reg_type=0x8\noff_reg_owner=0x10\noff_reg_stars=0x14\noff_reg_max_stars=0x18\n"
+        "off_reg_front_ages=0x20\noff_reg_battle_counts=0x38\noff_reg_vt2=0x50\n"
+        "off_rtype_id=0x8\noff_rtype_fronts=0x10\noff_front_stride=0x10\n"
+        "off_map_is_nil=0x19\noff_map_key=0x1c\noff_map_val=0x20\n"
+        "off_inst_size=0x60\noff_inst_name=0x8\noff_inst_crc=0x28\noff_inst_strategic=0x30\n"
+        "find_inst_rva=0x1700\ninst_mgr_rva=0x2100\ninst_mgr_vt_rva=0x2200\n"
+        "off_mgr_size=0x40\noff_mgr_head=0x10\noff_mgr_count=0x18\n";
     tgwv2::spec::Step1Spec parsed{};
     if (!tgwv2::spec::parse(kGoodSpec, parsed) || parsed.prologue_len != 16UL || parsed.patch_len != 5UL) {
         return false;
     }
-    return !tgwv2::spec::parse(kGoodSpec.substr(1), parsed) &&
+    if (!tgwv2::spec::parse_step2(kGoodSpec2, parsed) || parsed.schema != 2UL ||
+        parsed.find_inst_prologue_len != 16UL) {
+        return false;
+    }
+    return !tgwv2::spec::parse(kGoodSpec2, parsed) && !tgwv2::spec::parse_step2(kGoodSpec, parsed) &&
+           !tgwv2::spec::parse(kGoodSpec.substr(1), parsed) &&
            !tgwv2::spec::parse(kGoodSpec.substr(0, kGoodSpec.size() - 1U), parsed);
 }
 static_assert(spec_check());
+constexpr bool maps_check() {
+    constexpr std::string_view kGoodMaps = "schema=1\n# Lua table\nregion,depth,faction,instance_name,marker\n"
+                                           "20,2,ALLIED,synth_map_deep_1918,-1\n20,2,ANY,SYNTH_FALLBACK,0\n";
+    tgwv2::maps::MapTable tbl{};
+    if (tgwv2::maps::parse(kGoodMaps, tbl) != tgwv2::maps::TableErr::kNone || tbl.count != 2U) {
+        return false;
+    }
+    const auto* exact =
+        tgwv2::maps::lookup(tbl, {.region = 20, .depth = 2, .faction = tgwv2::maps::FactionKey::kAllied});
+    const auto* any = tgwv2::maps::lookup(tbl, {.region = 20, .depth = 2, .faction = tgwv2::maps::FactionKey::kGerman});
+    const auto* d1 = tgwv2::maps::lookup(tbl, {.region = 20, .depth = 1, .faction = tgwv2::maps::FactionKey::kAllied});
+    if (exact == nullptr || std::string_view(exact->name.data(), exact->name_len) != "SYNTH_MAP_DEEP_1918" ||
+        exact->marker != -1 || any == nullptr ||
+        std::string_view(any->name.data(), any->name_len) != "SYNTH_FALLBACK" || any->marker != 0 || d1 != nullptr) {
+        return false;
+    }
+    constexpr std::string_view kDepth1 = "schema=1\nregion,depth,faction,instance_name,marker\n20,1,ALLIED,MAP_A,-1\n";
+    constexpr std::string_view kDup =
+        "schema=1\nregion,depth,faction,instance_name,marker\n20,2,ALLIED,MAP_A,-1\n20,2,ALLIED,MAP_B,-1\n";
+    constexpr std::string_view kEmpty = "schema=1\nregion,depth,faction,instance_name,marker\n";
+    return tgwv2::maps::parse(kDepth1, tbl) == tgwv2::maps::TableErr::kDepth &&
+           tgwv2::maps::parse(kDup, tbl) == tgwv2::maps::TableErr::kDuplicate &&
+           tgwv2::maps::parse(kEmpty, tbl) == tgwv2::maps::TableErr::kEmpty;
+}
+static_assert(maps_check());
 static_assert(tgwv2::ieee_crc32_upper("123456789") == 0xCBF43926U);
 
 template <typename Fn> Fn get(HMODULE dll, const char* name) {
@@ -190,13 +238,29 @@ int check_exports(HMODULE dll) {
     return 0;
 }
 int handle_write_spec(std::string_view mode) {
+    const bool is_step2 = mode.starts_with("step2-write-spec");
     tgwv2::Path path{};
-    if (!tgwv2::module_path(nullptr, path) || !tgwv2::sibling(path, L"tgwv2_modules\\step1.spec")) {
+    const std::wstring_view leaf = is_step2 ? L"tgwv2_modules\\step2.spec" : L"tgwv2_modules\\step1.spec";
+    if (!tgwv2::module_path(nullptr, path) || !tgwv2::sibling(path, leaf)) {
         return 30;
     }
-    const DWORD bad_size = mode == "step1-write-spec-bad-size" ? 0x1234000UL : 0UL;
-    const bool bad_pro = mode == "step1-write-spec-bad-prologue";
-    return tgwv2::fake_step1::write_fake_spec(path, bad_size, bad_pro) ? 0 : 31;
+    const DWORD bad_size =
+        (mode == "step1-write-spec-bad-size" || mode == "step2-write-spec-bad-size") ? 0x1234000UL : 0UL;
+    const bool bad_pro = mode == "step1-write-spec-bad-prologue" || mode == "step2-write-spec-bad-prologue";
+    const bool bad_find = mode == "step2-write-spec-bad-find";
+    return tgwv2::fake_step1::write_fake_spec(path,
+                                              {
+                                                  .schema = is_step2 ? 2UL : 1UL,
+                                                  .image_size_override = bad_size,
+                                                  .corrupt_prologue = bad_pro,
+                                                  .corrupt_find_prologue = bad_find,
+                                              })
+               ? 0
+               : 31;
+}
+bool is_step2_armed_mode(std::string_view mode) {
+    return mode == "step2-positive" || mode == "step2-marker-override" || mode == "step2-unknown-region" ||
+           mode == "step2-missing-map" || mode == "step2-strategic-map" || mode == "step2-bad-mgr";
 }
 int finish_proxy(HMODULE dll, const tgwv2::Path& requested, std::string_view mode,
                  const tgwv2::fake_step1::BaselineBatch& baseline) {
@@ -208,16 +272,19 @@ int finish_proxy(HMODULE dll, const tgwv2::Path& requested, std::string_view mod
     if (mode == "step1-positive" || mode == "step1-bad-vtable") {
         return tgwv2::fake_step1::verify_armed_readonly(baseline, mode == "step1-bad-vtable");
     }
+    if (is_step2_armed_mode(mode)) {
+        return tgwv2::fake_step1::verify_step2_swap(baseline, mode);
+    }
     if (FreeLibrary(dll) == 0) {
         return 8;
     }
     return released(requested) ? 0 : 9;
 }
 int exercise(std::string_view mode) {
-    if (mode.starts_with("step1-write-spec")) {
+    if (mode.starts_with("step1-write-spec") || mode.starts_with("step2-write-spec")) {
         return handle_write_spec(mode);
     }
-    const bool armed_mode = mode == "step1-positive" || mode == "step1-bad-vtable";
+    const bool armed_mode = mode == "step1-positive" || mode == "step1-bad-vtable" || is_step2_armed_mode(mode);
     const auto baseline = armed_mode ? tgwv2::fake_step1::capture_baseline() : tgwv2::fake_step1::BaselineBatch{};
     const auto* const leaf = mode == "elsewhere" ? L"other\\version.dll" : L"version.dll";
     tgwv2::Path path{};

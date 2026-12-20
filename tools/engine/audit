@@ -20,12 +20,13 @@ for dll in version TGWV2Host TGWV2_DeepFront; do
             grep -aFq 'build=17044257 trigger=' version.dll
             grep -aFq 'path=%lu match=%lu pin_err=%lu' version.dll
             grep -aFq 'hooks=0 shutdown=' version.dll
-            grep -aFq 'mode=observe hooks=' version.dll ;;
+            grep -aFq 'mode=observe hooks=' version.dll
+            grep -aFq 'mode=swap hooks=' version.dll ;;
         TGWV2Host)
             echo 1 tgwv2_host_get_api > expected ;;
         TGWV2_DeepFront)
             if grep -aiEq 'VirtualProtect|VirtualAlloc' "$dll.dll"; then exit 1; fi
-            printf '1 tgwv2_module_get_info\n2 tgwv2_module_observe\n' > expected ;;
+            printf '1 tgwv2_module_get_info\n2 tgwv2_module_observe\n3 tgwv2_module_swap\n' > expected ;;
     esac
     cmp expected exports
 done

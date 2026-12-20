@@ -71,15 +71,44 @@ ObserveResult fail_observe(HMODULE feature, ObserveResult result) {
     return result;
 }
 
+DWORD invoke_module_arm(HMODULE feature, const ObserveHost& iface, const ObserveArgs& args, HookErr& hook_err) {
+    if (args.mode == RunMode::kSwap) {
+        if (args.map_table == nullptr || args.map_table->count == 0U) {
+            return 0UL;
+        }
+        auto* swap_fn = reinterpret_cast<ModuleSwap>(GetProcAddress(feature, "tgwv2_module_swap"));
+        return swap_fn != nullptr ? swap_fn(&iface, args.layout, args.map_table, &hook_err) : 0UL;
+    }
+    auto* obs_fn = reinterpret_cast<ModuleObserve>(GetProcAddress(feature, "tgwv2_module_observe"));
+    return obs_fn != nullptr ? obs_fn(&iface, args.layout, &hook_err) : 0UL;
+}
+
+void write_armed_header(const ObserveArgs& args) {
+    static_cast<void>(write_flushed(args.log, args.line1, args.line1_len));
+    if (args.mode == RunMode::kSwap) {
+        std::array<char, 256> line2{};
+        const unsigned long entries = args.map_table != nullptr ? static_cast<unsigned long>(args.map_table->count) : 0;
+        const int size =
+            _snprintf(line2.data(), line2.size(),
+                      "host=1 host_abi=1 module=1 module_abi=1 spec=1 spec_err=none table=1 table_err=none "
+                      "entries=%lu mode=swap hooks=1 hook_err=none armed=1 shutdown=0\n",
+                      entries);
+        if (size > 0 && static_cast<std::size_t>(size) < line2.size()) {
+            static_cast<void>(write_flushed(args.log, line2.data(), static_cast<DWORD>(size)));
+        }
+        return;
+    }
+    constexpr std::string_view kLine2 =
+        "host=1 host_abi=1 module=1 module_abi=1 spec=1 spec_err=none mode=observe hooks=1 hook_err=none "
+        "armed=1 shutdown=0\n";
+    static_cast<void>(write_flushed(args.log, kLine2.data(), static_cast<DWORD>(kLine2.size())));
+}
+
 ObserveResult arm_loaded_module(HMODULE feature, const ObserveArgs& args, const unsigned char* base, DWORD image_size) {
     auto* query = reinterpret_cast<ModuleQuery>(GetProcAddress(feature, "tgwv2_module_get_info"));
     const DWORD abi = query == nullptr ? 0UL : query(kAbi, kGit);
     if (abi != kAbi) {
         return fail_observe(feature, {.module = 1, .module_abi = 0, .spec_ok = 1, .spec_err = SpecErr::kNone});
-    }
-    auto* obs = reinterpret_cast<ModuleObserve>(GetProcAddress(feature, "tgwv2_module_observe"));
-    if (obs == nullptr) {
-        return fail_observe(feature, {.module = 1, .module_abi = kAbi, .spec_ok = 1, .spec_err = SpecErr::kNone});
     }
     HostState& state = host_state();
     AcquireSRWLockExclusive(&state.lock);
@@ -96,7 +125,7 @@ ObserveResult arm_loaded_module(HMODULE feature, const ObserveArgs& args, const 
         .write_log = &host_write_log,
     };
     HookErr hook_err = HookErr::kSkipped;
-    const DWORD hooked = obs(&iface, args.layout, &hook_err);
+    const DWORD hooked = invoke_module_arm(feature, iface, args, hook_err);
     if (hooked == 0UL) {
         state.log = INVALID_HANDLE_VALUE;
         ReleaseSRWLockExclusive(&state.lock);
@@ -109,11 +138,7 @@ ObserveResult arm_loaded_module(HMODULE feature, const ObserveArgs& args, const 
                                          .hook_err = hook_err,
                                      });
     }
-    constexpr std::string_view kLine2 =
-        "host=1 host_abi=1 module=1 module_abi=1 spec=1 spec_err=none mode=observe hooks=1 hook_err=none "
-        "armed=1 shutdown=0\n";
-    static_cast<void>(write_flushed(args.log, args.line1, args.line1_len));
-    static_cast<void>(write_flushed(args.log, kLine2.data(), static_cast<DWORD>(kLine2.size())));
+    write_armed_header(args);
     ReleaseSRWLockExclusive(&state.lock);
     return {
         .module = 1,

@@ -17,12 +17,15 @@ inline constexpr std::size_t kMaxSpecBytes = 2048U;
 // Binary layout specification loaded at runtime from a private, runner-staged file.
 // Public source carries no build-specific RVAs, byte patterns or reverse-engineered offsets.
 struct Step1Spec {
+    unsigned long schema = 0;
     unsigned long build = 0;
     unsigned long image_size = 0;
     unsigned long hook_rva = 0;
     unsigned long patch_len = 0;
     unsigned long prologue_len = 0;
     std::array<unsigned char, kMaxPrologueBytes> prologue{};
+    unsigned long find_inst_prologue_len = 0;
+    std::array<unsigned char, kMaxPrologueBytes> find_inst_prologue{};
     unsigned long call_preview_rva = 0;
     unsigned long call_bind_rva = 0;
     unsigned long call_reverse_rva = 0;
@@ -57,6 +60,12 @@ struct Step1Spec {
     unsigned long off_inst_name = 0;
     unsigned long off_inst_crc = 0;
     unsigned long off_inst_strategic = 0;
+    unsigned long find_inst_rva = 0;
+    unsigned long inst_mgr_rva = 0;
+    unsigned long inst_mgr_vt_rva = 0;
+    unsigned long off_mgr_size = 0;
+    unsigned long off_mgr_head = 0;
+    unsigned long off_mgr_count = 0;
 };
 
 namespace detail {
@@ -120,7 +129,8 @@ constexpr bool parse_hex32(std::string_view text, unsigned long& out) {
     return true;
 }
 
-constexpr bool parse_prologue(std::string_view text, Step1Spec& out) {
+constexpr bool parse_hex_bytes(std::string_view text, std::array<unsigned char, kMaxPrologueBytes>& dst,
+                               unsigned long& len_out) {
     if ((text.size() % 2U) != 0U) {
         return false;
     }
@@ -134,10 +144,9 @@ constexpr bool parse_prologue(std::string_view text, Step1Spec& out) {
         if (hi < 0 || lo < 0) {
             return false;
         }
-        out.prologue[i] =
-            static_cast<unsigned char>((static_cast<unsigned int>(hi) << 4U) | static_cast<unsigned int>(lo));
+        dst[i] = static_cast<unsigned char>((static_cast<unsigned int>(hi) << 4U) | static_cast<unsigned int>(lo));
     }
-    out.prologue_len = static_cast<unsigned long>(count);
+    len_out = static_cast<unsigned long>(count);
     return true;
 }
 
@@ -187,6 +196,17 @@ inline constexpr std::array<HexField, 36> kHexFields = {
     },
 };
 
+inline constexpr std::array<HexField, 6> kStep2HexFields = {
+    {
+        {.key = "find_inst_rva", .member = &Step1Spec::find_inst_rva},
+        {.key = "inst_mgr_rva", .member = &Step1Spec::inst_mgr_rva},
+        {.key = "inst_mgr_vt_rva", .member = &Step1Spec::inst_mgr_vt_rva},
+        {.key = "off_mgr_size", .member = &Step1Spec::off_mgr_size},
+        {.key = "off_mgr_head", .member = &Step1Spec::off_mgr_head},
+        {.key = "off_mgr_count", .member = &Step1Spec::off_mgr_count},
+    },
+};
+
 constexpr bool within_struct(unsigned long offset, unsigned long field_size, unsigned long struct_size) {
     return offset < struct_size && field_size <= struct_size - offset;
 }
@@ -205,6 +225,17 @@ constexpr bool valid_rvas(const Step1Spec& s) {
     };
     const auto opt_ok = [limit = s.image_size](unsigned long rva) { return rva < limit; };
     return std::ranges::all_of(required, req_ok) && std::ranges::all_of(optional_callers, opt_ok);
+}
+
+constexpr bool valid_step2_fields(const Step1Spec& s) {
+    const bool rva_ok = s.find_inst_rva != 0UL && s.find_inst_rva < s.image_size &&
+                        s.find_inst_prologue_len <= s.image_size - s.find_inst_rva && s.inst_mgr_rva != 0UL &&
+                        s.inst_mgr_rva < s.image_size && s.off_mgr_size <= s.image_size - s.inst_mgr_rva &&
+                        s.inst_mgr_vt_rva != 0UL && s.inst_mgr_vt_rva < s.image_size;
+    const bool mgr_ok = s.off_mgr_size >= 0x20UL && s.off_mgr_size <= 0x1000UL &&
+                        within_struct(s.off_mgr_head, 8UL, s.off_mgr_size) &&
+                        within_struct(s.off_mgr_count, 8UL, s.off_mgr_size);
+    return rva_ok && mgr_ok;
 }
 
 constexpr bool valid_offsets(const Step1Spec& s) {
@@ -226,29 +257,61 @@ constexpr bool valid_offsets(const Step1Spec& s) {
     return patch_ok && s.patch_len <= s.prologue_len && reg_ok && inst_ok && map_ok;
 }
 
-constexpr bool parse_header(std::string_view& text, Step1Spec& out) {
+constexpr bool parse_header(std::string_view& text, unsigned long expected_schema, Step1Spec& out) {
     std::string_view val;
-    const bool schema_ok = take_line(text, "schema", val) && val == "1";
+    unsigned long schema_val = 0;
+    const bool schema_ok =
+        take_line(text, "schema", val) && parse_dec(val, schema_val) && schema_val == expected_schema;
     const bool build_ok =
         schema_ok && take_line(text, "build", val) && parse_dec(val, out.build) && out.build == kBuildId;
     const bool patch_ok = build_ok && take_line(text, "patch_len", val) && parse_dec(val, out.patch_len);
-    return patch_ok && take_line(text, "prologue", val) && parse_prologue(val, out);
+    const bool pro_ok =
+        patch_ok && take_line(text, "prologue", val) && parse_hex_bytes(val, out.prologue, out.prologue_len);
+    if (!pro_ok) {
+        return false;
+    }
+    out.schema = schema_val;
+    if (expected_schema == 2UL) {
+        return take_line(text, "find_inst_prologue", val) &&
+               parse_hex_bytes(val, out.find_inst_prologue, out.find_inst_prologue_len);
+    }
+    return true;
+}
+
+template <std::size_t N>
+constexpr bool parse_fields(std::string_view& text, const std::array<HexField, N>& fields, Step1Spec& out) {
+    std::string_view val;
+    for (const auto& field : fields) {
+        if (!take_line(text, field.key, val) || !parse_hex32(val, out.*field.member)) {
+            return false;
+        }
+    }
+    return true;
+}
+
+constexpr bool parse_version(std::string_view text, unsigned long expected_schema, Step1Spec& out) {
+    out = {};
+    if (text.empty() || text.size() >= kMaxSpecBytes || !parse_header(text, expected_schema, out) ||
+        !parse_fields(text, kHexFields, out)) {
+        return false;
+    }
+    if (expected_schema == 2UL && !parse_fields(text, kStep2HexFields, out)) {
+        return false;
+    }
+    if (!text.empty() || !valid_rvas(out) || !valid_offsets(out)) {
+        return false;
+    }
+    return expected_schema != 2UL || valid_step2_fields(out);
 }
 
 } // namespace detail
 
 constexpr bool parse(std::string_view text, Step1Spec& out) {
-    out = {};
-    if (text.empty() || text.size() >= kMaxSpecBytes || !detail::parse_header(text, out)) {
-        return false;
-    }
-    std::string_view val;
-    for (const auto& field : detail::kHexFields) {
-        if (!detail::take_line(text, field.key, val) || !detail::parse_hex32(val, out.*field.member)) {
-            return false;
-        }
-    }
-    return text.empty() && detail::valid_rvas(out) && detail::valid_offsets(out);
+    return detail::parse_version(text, 1UL, out);
+}
+
+constexpr bool parse_step2(std::string_view text, Step1Spec& out) {
+    return detail::parse_version(text, 2UL, out);
 }
 
 } // namespace tgwv2::spec

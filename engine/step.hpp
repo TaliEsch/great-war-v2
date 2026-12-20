@@ -8,6 +8,7 @@
 #include <cstdint>
 #include <string_view>
 
+#include "maps.hpp"
 #include "spec.hpp"
 
 namespace tgwv2 {
@@ -53,6 +54,11 @@ enum class HookErr : std::uint8_t {
     kAllocFailed = 4,
     kProtectFailed = 5,
     kCasRace = 6,
+    kFindFnPrologue = 7,
+};
+enum class RunMode : std::uint8_t {
+    kObserve = 1,
+    kSwap = 2,
 };
 constexpr const char* spec_err_name(SpecErr err) {
     switch (err) {
@@ -85,6 +91,8 @@ constexpr const char* hook_err_name(HookErr err) {
         return "protect_failed";
     case HookErr::kCasRace:
         return "cas_race";
+    case HookErr::kFindFnPrologue:
+        return "find_fn_prologue";
     case HookErr::kSkipped:
     default:
         return "skipped";
@@ -109,6 +117,8 @@ struct ObserveArgs {
     const char* line1 = nullptr;
     DWORD line1_len = 0;
     const spec::Step1Spec* layout = nullptr;
+    RunMode mode = RunMode::kObserve;
+    const maps::MapTable* map_table = nullptr;
 };
 struct ObserveResult {
     DWORD module = 0;
@@ -130,6 +140,7 @@ struct HostApi {
 using HostQuery = const HostApi* (*)();
 using ModuleQuery = DWORD (*)(DWORD, const char*);
 using ModuleObserve = DWORD (*)(const ObserveHost*, const spec::Step1Spec*, HookErr*);
+using ModuleSwap = DWORD (*)(const ObserveHost*, const spec::Step1Spec*, const maps::MapTable*, HookErr*);
 
 inline bool module_path(HMODULE module, Path& path) {
     const DWORD size = GetModuleFileNameW(module, path.data(), MAX_PATH);
@@ -190,17 +201,24 @@ inline bool committed_region(const void* ptr, MEMORY_BASIC_INFORMATION& mbi, DWO
     prot = mbi.Protect & 0xFFU;
     return true;
 }
-inline bool readable_range(const void* ptr, std::size_t len) {
+inline bool check_page_range(const void* ptr, std::size_t len, bool need_write) {
     MEMORY_BASIC_INFORMATION mbi{};
     DWORD prot = 0;
     if (len == 0U || !committed_region(ptr, mbi, prot)) {
         return false;
     }
-    const bool ok = prot == PAGE_READONLY || prot == PAGE_READWRITE || prot == PAGE_EXECUTE_READ ||
-                    prot == PAGE_EXECUTE_READWRITE || prot == PAGE_WRITECOPY || prot == PAGE_EXECUTE_WRITECOPY;
+    const bool writable = prot == PAGE_READWRITE || prot == PAGE_EXECUTE_READWRITE || prot == PAGE_WRITECOPY ||
+                          prot == PAGE_EXECUTE_WRITECOPY;
+    const bool ok = need_write ? writable : (writable || prot == PAGE_READONLY || prot == PAGE_EXECUTE_READ);
     const auto base = reinterpret_cast<std::uintptr_t>(mbi.BaseAddress);
     const auto addr = reinterpret_cast<std::uintptr_t>(ptr);
     return ok && addr >= base && len <= mbi.RegionSize - (addr - base);
+}
+inline bool readable_range(const void* ptr, std::size_t len) {
+    return check_page_range(ptr, len, false);
+}
+inline bool writable_range(const void* ptr, std::size_t len) {
+    return check_page_range(ptr, len, true);
 }
 inline bool executable_addr(const void* ptr) {
     MEMORY_BASIC_INFORMATION mbi{};
@@ -213,26 +231,13 @@ inline bool write_flushed(HANDLE log, const char* data, DWORD length) {
     return log != INVALID_HANDLE_VALUE && data != nullptr && length != 0UL &&
            WriteFile(log, data, length, &written, nullptr) != 0 && written == length && FlushFileBuffers(log) != 0;
 }
-constexpr std::uint32_t ieee_crc32_upper(std::string_view text) {
-    std::uint32_t crc = 0xFFFFFFFFU;
-    for (const char raw_ch : text) {
-        auto ch = static_cast<unsigned char>(raw_ch);
-        if (ch >= 'a' && ch <= 'z') {
-            ch = static_cast<unsigned char>(ch - 'a' + 'A');
-        }
-        crc ^= static_cast<std::uint32_t>(ch);
-        for (int bit = 0; bit < 8; ++bit) {
-            const std::uint32_t mask = 0U - (crc & 1U);
-            crc = (crc >> 1U) ^ (0xEDB88320U & mask);
-        }
-    }
-    return ~crc;
-}
 PinStatus verify_pin(const Path& executable);
 void start_probe(HMODULE self, bool from_attach);
 DWORD pe_image_size(const unsigned char* base);
 HookInstallResult install_x64_hook(const unsigned char* base, DWORD image_size, const HookRequest& request);
 DWORD arm_observer(const ObserveHost* host, const spec::Step1Spec* layout, HookErr* hook_err);
+DWORD arm_swapper(const ObserveHost* host, const spec::Step1Spec* layout, const maps::MapTable* table,
+                  HookErr* hook_err);
 namespace proxy {
 // Declare the eight-argument exports here so their MinGW symbols retain external linkage for version.def.
 template <int Slot, typename... Args> DWORD WINAPI forward_wide_version_export(Args... args);
