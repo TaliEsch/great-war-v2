@@ -1,4 +1,4 @@
-# Lead handoff · 20 Dec 2026 · 12:38 UTC
+# Lead handoff · 20 Dec 2026 · 12:52 UTC
 
 ## Current state
 - **[6/14 verified](PROGRESS.md), 0/8 complete systems.** Latest [Volunteer railheads](docs/tests/E92.md) 20 Dec 08:47:12 UTC. Growth due **22 Dec 08:47:12 UTC**.
@@ -36,5 +36,5 @@
 ## Risks and gotchas
 - [Checked replay](docs/tests/fast-return.md): P103 passive notices only. Focus chronology and front-check +150, any +180, before manager, on return and after inspection. Checked manager first client, tooltip on restart and exit. P76g hit newsletter. Checked Allied Trainee setup and briefing. No repeated step.
 - Quiet means no capture or input, keep monitoring safety. Flush standalone `STOP` immediately on abort, then no input or captures. Confirm shutdown acknowledgement. Never put that word in phase commentary. Allow 180 s to confirm 65 s quiet. No manual cleanup or guard bypass.
-- For Deep Front use private `../gq-engine-crosscheck/work/CROSSCHECK.md`, **not** withdrawn hook atlas. Adopt from `../gq-deep-front-dll-prototype/work/` on the cleaned loader. No dumps or binaries in source. Use only guarded deployment. `6bf097b` deployed `game-session`, `game-extension` and `guard_files.py` with rollback. The external mod guard is unchanged.
+- For Deep Front use private `../gq-engine-crosscheck/work/CROSSCHECK.md`, **not** withdrawn hook atlas. Adopt from `../gq-deep-front-dll-prototype/work/` on the cleaned loader. No dumps or binaries in source. Use only guarded deployment. `6bf097b` deployed `guard_files.py`; `0a07cf5` updated `game-session` and `game-extension` with rollback. The external mod guard is unchanged.
 - Heavy scheduler for builds and checks. Physical TMPDIR `../lead-pr-scratch.mDYDZQaQ`. Review `/tmp/opencode/rain19/check` and `/tmp/opencode/dec18-squash`. Only `../pr-open` with plain `--why` and `../pr-merge`. Never change master directly, even docs.
