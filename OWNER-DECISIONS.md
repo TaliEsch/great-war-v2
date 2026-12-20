@@ -2,7 +2,7 @@
 
 ## Active rules
 
-- [20 Dec decision](#20-dec--field-switch-and-lua-bridge): field-switch hold lifted. No launch-option change. Cut features may use the Lua bridge only after it passes in game.
+- [20 Dec decision](#20-dec--field-switch-and-lua-bridge): **S1 is the next run. Report immediately. No further native switch attempt until the owner decides.** No launch-option change. Cut features may use the Lua bridge only after it passes in game.
 - [19 Dec](#19-dec--campaign-first): [Deep Front first](docs/designs/deep-front.md#production-plan), one map per region and native capture level, then season. Only [strip C](#17-dec--same-size-slices-and-captured-trenches) overlaps. Preserve facing, damage and [history](#17-dec--grade-depth-and-persistent-ground); pay to turn captured works or leave them. Held Ground not a substitute for a slide. [Conditional engine decision](#19-dec--deep-front-engine-condition) pending. Home Front waits. Park Better AI until last.
 - [Two mechanics maximum](docs/SANITY.md). Build small, one design round, two packages then ship, cut or change method. Real test within 48 hours or shrink/cut. Grow the [verified mechanic count](#17-dec--verified-mechanics-and-milestones) every 48 hours, no resets. Update [both overviews](#evening-16-dec-2026--living-project-overview) and [ledger](PROGRESS.md).
 - [Daily integrated build](#evening-16-dec-2026--quality-and-time-budget); verified-only trial 22 Dec evening unless cancelled. At least through mid-January, no freeze or deadline. [Gameplay before tools](#17-dec--gameplay-before-tools). Freeze successful asset tools. [Maps are data](#17-dec--maps-as-data). ≤10 busy workers, 6 GB free admission.
@@ -40,6 +40,8 @@
 - **18 Dec · [Fixed regional maps](docs/designs/deep-front.md#production-plan):** hard-code one battlefield per region and native push depth, then apply stock seasonal variation to that same map. Plan mass production from the map study; no batch build yet.
 
 ## 20 Dec · field switch and Lua bridge
+
+**Owner via Claude, 08:3x UTC.** Finish the run already under way (P102d). [S1](workers/P103-contract.md), the post-load switch from the switch-after-load study, is the **next game run, as soon as possible**. Report the result immediately so the owner can decide whether Deep Front goes to a DLL. No more native switch retries after S1 until the owner decides. This supersedes route discretion below, automatic retry and any automatic move to engine work under the [earlier condition](#19-dec--deep-front-engine-condition). Even a setup stop must be reported separately from an actual failed switch.
 
 **Owner via Claude, ~08:30 UTC.** This supersedes the [earlier hold](#20-dec--ordinary-runs-cleared). The owner accepts automatic crash-report uploads to Petroglyph. **No launch-option change.** The lead chooses which field-switch route to test. Keep Steam offline and retain every [runner safeguard](#evening-16-dec-2026--lead-owns-runner-and-testing), including immediate closure on a crash. No following links or inspecting dumps.
 

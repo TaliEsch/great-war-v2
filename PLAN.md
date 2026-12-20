@@ -1,6 +1,6 @@
 # V2 plan · 20 December 2026
 
-> **[20 Dec decision](OWNER-DECISIONS.md#20-dec--field-switch-and-lua-bridge).** Field-switch tests cleared. No launch-option changes. Never launch the early P98 seal.
+> **[20 Dec decision](OWNER-DECISIONS.md#20-dec--field-switch-and-lua-bridge).** **[S1](workers/P103-contract.md) next. Report immediately. No native retries or DLL work pending owner decision.** Never launch early P98 or change launch options.
 
 **Make a campaign feel like a fight for ground, not the same reset battle for each star.** A returning player should recognize the ground they took, face different decisions and play against an opponent subject to the same rules.
 
@@ -31,7 +31,7 @@ This plan and [ARCHITECTURE.md](ARCHITECTURE.md) are the project overview for ea
 - **Start two rows back on the next map.** The paid French trench remained at its original position in the [expiry record](docs/tests/E78.md) and the immediate search after [surrender](docs/tests/E80.md). Cut translation at settlement. No third offset kit.
 - **Pay to turn a captured trench.** [P92/E82](docs/tests/E82.md): an unnamed destination priced at zero, no order. [P94b/E84](docs/tests/E84.md): paid one Supply, different type in the log alongside a placement failure, same arrows. Cut [About Face](docs/tests/turn.md). No proof of a new firing arc or an intact replacement.
 
-**[Map selection](docs/tests/switch.md):** [P96/E86](docs/tests/E86.md) started 1918 on the server but the client crashed before deployment. It was still baking the first terrain. **Never launch the current [P98](workers/P98-contract.md) seal.** Test the last variant (omit faction remaps) on a [client cue after loading](ARCHITECTURE.md#switch-timing). A missing cue is not a second failure. Only two demonstrated failures open the guarded DLL route now. Success still leaves selection by real progress, both armies, settlement and persistent ground to prove. [Wire](workers/W65-report.md) waits. Use the [corrected engine reference](ARCHITECTURE.md#conditional-engine-fallback) only if authorized. Private `gq-cut-*/work/LEAD-NOTE.md` probes for depot delay, frontline upkeep and research economy are leads for future choices, not orders to restart.
+**[Map selection](docs/tests/switch.md):** [P96/E86](docs/tests/E86.md) started 1918 on the server but the client crashed before deployment. It was still baking the first terrain. **Never launch the current [P98](workers/P98-contract.md) seal.** Test the last variant (omit faction remaps) on a [client cue after loading](ARCHITECTURE.md#switch-timing). A missing cue is not a second failure. Report even a setup miss. The owner decides the DLL route after S1. Success still leaves selection by real progress, both armies, settlement and persistent ground to prove. [Wire](workers/W65-report.md) waits. Use the [corrected engine reference](ARCHITECTURE.md#conditional-engine-fallback) only if authorized. Private `gq-cut-*/work/LEAD-NOTE.md` probes for depot delay, frontline upkeep and research economy are leads for future choices, not orders to restart.
 
 ### 2. Rail logistics · Volunteer railheads
 

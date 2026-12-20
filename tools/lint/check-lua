@@ -234,6 +234,17 @@ for bad in PGServer.Kill_Object PGServer.Set_Object_Y PGServer.Set_Owner_Player 
     forbid 22 "return $bad"
 done
 forbid 22 'PGServer.Switch_Instance = nil' W122 incorrect_standard_library_use
+accept 22 'ClientGUIUtils.Client_Start_Bark(true, "cue")'
+accept 22 'return PGServer.Server_Register_Bark_Started_Event("cue", function() end)'
+accept 22 'PGServer.Server_Unregister_Cinematic_Event({})'
+for api in PGServer.Server_Register_Bark_Started_Event PGServer.Server_Unregister_Cinematic_Event ClientGUIUtils.Client_Start_Bark; do
+    forbid 22 "$api = nil" W122 incorrect_standard_library_use
+    reject incorrect_standard_library_use "$api()" check_selene 22 -
+    for i in {0..21} 23; do forbid "$i" "return $api"; done
+done
+forbid 22 'return ClientGUIUtils.Client_End_Bark'
+reject incorrect_standard_library_use 'ClientGUIUtils.Client_Start_Bark(0, "cue")' check_selene 22 -
+reject incorrect_standard_library_use 'PGServer.Server_Register_Bark_Started_Event("cue", true)' check_selene 22 -
 accept 23 'return PGServer.Switch_Instance("B")'
 for args in '' '42' '"B", "F1", "F1", "F2", "F2"'; do
     reject incorrect_standard_library_use "PGServer.Switch_Instance($args)" check_selene 23 -
