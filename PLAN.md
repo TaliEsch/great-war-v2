@@ -11,9 +11,9 @@ This plan and [ARCHITECTURE.md](ARCHITECTURE.md) are the project overview for ea
 **[19 Dec priorities](OWNER-DECISIONS.md#19-dec--campaign-first) supersede the [earlier AI order](OWNER-DECISIONS.md#18-dec--ai-and-ground-studies-released).**
 
 1. [Deep Front](#1-deep-front--load-the-battlefield-the-players-earned) first. Protect the installation and prove exact restoration offline while awaiting the owner’s S1 decision.
-2. [Volunteer railheads](#2-rail-logistics--volunteer-railheads). Cut [Ration Sidings](docs/tests/E91.md). Better AI stays last.
+2. [Volunteer railheads](#2-rail-logistics--volunteer-railheads) verified. Leave the slot open for now. Better AI stays last.
 
-**[Five mechanics verified](PROGRESS.md), not five complete systems.** [Field Trials](docs/tests/E89.md) paid a research point after defeat. [Second Section](docs/tests/E83.md) verified a scouting choice, not the full offensive system. [One German wet/dry purchase](docs/tests/E74.md) is verified. Pause the extra weather check to test the next mechanic. No more depot attempts. Home Front still waits. Keep the four-run General 0.13 build for the owner trial. No new Relief design. Private studies are read-only hypotheses; bring only selected work through reviewed PRs. The [fortification study](OWNER-DECISIONS.md#18-dec--fortification-study-queued) is queued behind AI entry and HQ defence.
+**[Six mechanics verified](PROGRESS.md), not six complete systems.** [Field Trials](docs/tests/E89.md) paid a research point after defeat. [Second Section](docs/tests/E83.md) verified a scouting choice, not the full offensive system. [One German wet/dry purchase](docs/tests/E74.md) is verified. Pause the extra weather check to test the next mechanic. No more depot attempts. Home Front still waits. Keep the four-run General 0.13 build for the owner trial. No new Relief design. Private studies are read-only hypotheses; bring only selected work through reviewed PRs. The [fortification study](OWNER-DECISIONS.md#18-dec--fortification-study-queued) is queued behind AI entry and HQ defence.
 
 [Gameplay before tools](OWNER-DECISIONS.md#17-dec--gameplay-before-tools). Keep the lead on the next playable change and real play-tests. Idle slots are fine. Tooling must directly unblock a named mod change or failed play-test; name it in `--why`. One general tooling worker maximum. The daily meter is not a quota. [Keep the ledger short](OWNER-DECISIONS.md#17-dec--lead-housekeeping) and retire merged lead worktrees after checking private work.
 [C/C++ checks](tools/lint/README.md) now apply to the existing map helper and to any future engine work. Prepare the Deep Front host and runner guard alongside S1. No Steam launch or prefix changes.
@@ -35,7 +35,7 @@ This plan and [ARCHITECTURE.md](ARCHITECTURE.md) are the project overview for ea
 
 ### 2. Rail logistics · Volunteer railheads
 
-**Which sector gets the new corps?** [P102/E92](workers/P102-contract.md), 20 Dec: spend a research point on Volunteers to bring a British corps inland to Abbeville instead of Calais. Preview both routes and use the only move to cover Amiens instead of Labuissière this month. Require a visible offer, the changed grant and the spent arrival. Cut on original placement. No new track network.
+**Which sector gets the new corps?** [P102d/E92](docs/tests/E92.md), 20 Dec: Volunteers named both destinations before purchase. One research point brought a British corps inland to Abbeville instead of Calais. The player previewed both routes and used the only move to cover Amiens instead of Labuissière that month. Verified for Allied Soldier May 1916 only. No new track network or supply delivery claim.
 
 **Cut Ration Sidings.** [P101b/E91](docs/tests/E91.md) reached the clipped unlock and paid for a canteen beside the depot. Noyon still read 400, not 500.
 

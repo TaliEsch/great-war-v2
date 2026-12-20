@@ -9,7 +9,7 @@
 1. [Player code](#player-runtime-moddataluaversionscurrentlua) lives under `mod/Data`; one Lua Core per VM. No shared tactical/strategic memory.
 2. MapScripts adapt engine events. Core routes plain facts to rules; adapters own handles and confirm effects.
 3. [Deep Front](#deep-front) needs native progress, a map per level and durable works. No working slide. [DLL setup](#conditional-engine-fallback) in parallel, same mechanic.
-4. [Volunteer railheads](#volunteer-railheads) tests reinforcement routing. [Field Trials](#field-trials) and [scouting](#offensive-preparation--one-intelligence-section) verified one choice each.
+4. [Volunteer railheads](#volunteer-railheads) verified one reinforcement choice. [Field Trials](#field-trials) and [scouting](#offensive-preparation--one-intelligence-section) verified one choice each.
 5. [AI](#better-ai-and-fair-difficulty) is parked. Tactical file opens do not establish a strategic hook.
 6. [Tools](#developer-tools-by-subject) are grouped by subject. Maps are recipes and data, not new field Python.
 7. [Packaging](#build-and-play-boundary) separates daily/player and TEST. Keep the exact verified [trial](docs/TRIAL.md) archive.
@@ -123,7 +123,7 @@ The retired [receipt experiment](docs/OBSERVER.md) only observed strategic repor
 
 ### Volunteer railheads
 
-[Plan](PLAN.md#2-rail-logistics--volunteer-railheads), [P102](workers/P102-contract.md). `tools.finish --TEST railheads` reuses `campaign_archive`. [V2_Railheads.xml](mod/Data/XML/V2_Railheads.xml) changes only Volunteers’ description and `FactionCorpsTypesSpawned`. The first grant uses a variant with `StartingStrategicRegion` 35 or 61. No change to the original corps, other grants or movement rules. Check the [previous grant](docs/tests/E79.md) against the new one and both route previews against actual deployment. [Limits and sources](docs/tests/railheads.md).
+[Plan](PLAN.md#2-rail-logistics--volunteer-railheads), [P102](workers/P102-contract.md). `tools.finish --TEST railheads` reuses `campaign_archive`. [V2_Railheads.xml](mod/Data/XML/V2_Railheads.xml) changes only Volunteers’ description and `FactionCorpsTypesSpawned`. The first grant uses a variant with `StartingStrategicRegion` 35 or 61. No change to the original corps, other grants or movement rules. Compare the [previous grant](docs/tests/E79.md) with the [paid dispatch](docs/tests/E92.md): 35 instead of 58, two routes and one spent arrival. [Limits and sources](docs/tests/railheads.md).
 
 ### Ration Sidings
 
