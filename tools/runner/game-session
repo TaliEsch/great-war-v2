@@ -150,6 +150,31 @@ drain() {
     done
     return 1
 }
+# The coprocess sees only the four staged inodes. Its pipe descriptors are not inherited
+# by the game. Missing observation is a failed measurement, never a reason to skip cleanup.
+observing=0
+start_observation() {
+    local reply
+    coproc SLOTS { exec "$D/game-extension" watch "$run" "$expected"; }
+    observing=1
+    read -r -t 2 -u "${SLOTS[0]:-}" reply && [[ $reply == armed ]] || exit 75
+    echo 'extension: open checks armed'
+}
+finish_observation() {
+    local result input=${SLOTS[0]:-} output=${SLOTS[1]:-}
+    [[ $input && $output ]] || return 1
+    printf 'end\n' >&"$output" || return 1
+    read -r -t 2 -u "$input" result || return 1
+    [[ $result =~ ^host=[01]\ module=[01]\ entry=[01]\ marker=[01]$ ]] || return 1
+    echo "extension: open observations $result"
+}
+stop_observation() {
+    # Never leave a stalled watcher attached to the files during withdrawal.
+    local child=${SLOTS_PID:-}
+    if [[ $child ]] && jobs -pr | grep -Fxq -- "$child"; then
+        kill -KILL "$child" 2>/dev/null || :
+    fi
+}
 withdraw() {
     # Renaming the entry point out cannot disturb mapped pages. Even an unconfirmed drain
     # must disarm it; the profile and mod stay guarded in that case.
@@ -172,6 +197,7 @@ cleanup() {
     # Keep markers alive during shutdown. Never wait on a helper before the drain.
     if (( launched )) && ! drain; then
         echo "peak Tctl (mC): $peak"
+        stop_observation
         withdraw || echo 'BLOCKED: extension cleanup incomplete'
         echo 'BLOCKED: game closure unconfirmed, retaining guard for recovery'; exit 75
     fi
@@ -180,6 +206,10 @@ cleanup() {
         kill "$markers" 2>/dev/null || :
     fi
     echo "peak Tctl (mC): $peak"
+    if (( observing )) && ! finish_observation; then
+        stop_observation
+        echo 'FAILED: incomplete extension open evidence'; rc=75
+    fi
     withdraw || failed=1
     if (( staged )); then
         "$D/real-game-mod" remove || failed=1
@@ -208,6 +238,7 @@ if [[ $mode == --save-fixture ]]; then "$D/game-fixture" import "$name" "$zip" >
 admit
 if [[ $mode == --load-check ]]; then
     "$D/game-extension" install "$run" "$expected"
+    start_observation
     admit
 fi
 check_operator
