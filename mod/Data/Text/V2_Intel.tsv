@@ -1,5 +1,5 @@
 TEXT_V2_INTEL_I	One Intelligence Section
-TEXT_V2_INTEL_I_DESC	Unlocks Region Intel (base 200 Gold). Start one espionage mission per turn across all regions and types. No prices? Research Second Section for another mission.
+TEXT_V2_INTEL_I_DESC	Unlocks Region Intel (base 200 Gold). Start one espionage mission per turn across all regions and types. Research Agent Housing to send a second mission.
 TEXT_V2_INTEL_II_DESC	Unlocks Army Intel for 300 Gold before discounts. One mission reveals corps numbers and types in adjacent enemy regions for up to 3 turns on success.
-TEXT_V2_INTEL_HOUSE	Second Section
-TEXT_V2_INTEL_HOUSE_DESC	Unlocks Safe House I and raises your limit to two new espionage missions per turn across all regions and types. A second attempt carries more risk.
+TEXT_V2_INTEL_HOUSE	Agent Housing
+TEXT_V2_INTEL_HOUSE_DESC	Unlocks Safe House I. You can start two new espionage missions per turn across all regions and types. The second is riskier.

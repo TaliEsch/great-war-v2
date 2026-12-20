@@ -1440,7 +1440,7 @@ def campaign_archive(rev, out, validate, *, kit):
     description, title, subject = {
         "rain": ("Rain blocks new airfields. Start a fresh 1916 campaign.", "WATERLOGGED", "AIRFIELDS"),
         "reserve": ("Buy an extra corps move with a Care Package.", "RESERVE TRAINS", "GOLD"),
-        "intel": ("Spend a research point to scout a second front.", "SECOND SECTION", "ESPIONAGE"),
+        "intel": ("Spend a research point to scout a second front.", "AGENT HOUSING", "ESPIONAGE"),
         "railheads": ("Send Volunteers to Abbeville or Ghent with one Research Point.", "RAILHEADS", "VOLUNTEERS"),
         "sidings": ("Build a canteen for 100 more Supply Pipeline in its region.", "RATION SIDINGS", "SUPPLY"),
         "siege": ("Move 120 Combat Supply with your siege artillery.", "SIEGE TRAINS", "ARTILLERY"),

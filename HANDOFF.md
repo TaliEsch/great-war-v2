@@ -1,4 +1,4 @@
-# Lead handoff · 20 Dec 2026 · 14:20 UTC
+# Lead handoff · 20 Dec 2026 · 14:29 UTC
 
 ## Current state
 - **[6/14 verified](PROGRESS.md), 0/8 complete systems.** Latest [Volunteer railheads](docs/tests/E92.md) 20 Dec 08:47:12 UTC. Growth due **22 Dec 08:47:12 UTC**.
@@ -9,7 +9,7 @@
 
 ## Decisions and results since 19 Dec
 - [Owner rules](OWNER-DECISIONS.md#active-rules), [SANITY](docs/SANITY.md), [plan](PLAN.md), [architecture](ARCHITECTURE.md) and [ledger](PROGRESS.md) bind. Better AI parked until last, including fortifications. Its 08:57:53 clock is historical. Preserve [entry](docs/tests/duty.md) and W89. No Home Front yet.
-- Verified [wet vs dry airfield](docs/tests/E74.md), [second scout](docs/tests/E83.md) and [two infantry reports](docs/tests/E89.md). P99e Minor Loss: acknowledge 3→4, buy Improved Helmets 4→3. Both alternatives already affordable. No parity claim. Fix Agent Housing wording before integrating scouting.
+- Verified [wet vs dry airfield](docs/tests/E74.md), [second scout](docs/tests/E83.md) and [two infantry reports](docs/tests/E89.md). P99e Minor Loss: acknowledge 3→4, buy Improved Helmets 4→3. Both alternatives already affordable. No parity claim. Agent Housing wording corrected in source. Check it against Shadows in the Night before integrating scouting.
 - [19 Dec archive](docs/archive/PROGRESS-archive.md#19-dec-utc): no more paid second marches, depot retries, salvage, stored offsets or About Face kits. Defer wire. No new theme until a slot closes.
 - One map per native depth, then season. The receiving strip C copies the old C exactly. Only the defender’s works cross. Reject even one collision; no pre-placed works in the new C. Preserve damage and facing; optional paid turn per trench. Carry-over work waits for Step 2. [E61](docs/tests/E61.md) same-position restoration after a hold, not translation. [E62](docs/tests/E62.md) sweep inconclusive. No map batches or smoothing work.
 - [P96/E86](docs/tests/E86.md): explicit remaps started 1918 on server, client crashed during first load. Game reported an automatic upload despite offline Steam. Owner accepts automatic reports to Petroglyph. No agent Steam or launch-option changes. No manual prefix access. Guarded fallback B only if the owner’s setting does not load the library. Missing evidence does not qualify.
