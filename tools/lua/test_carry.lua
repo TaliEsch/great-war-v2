@@ -141,6 +141,7 @@ return function(confirm, fixture, source)
             'siteX',
             'siteY',
             'shift',
+            'controlHP',
         }) do
             local broken = copy(cfg)
             broken[key] = nil
@@ -180,6 +181,36 @@ return function(confirm, fixture, source)
         rt.core.dispatch(rt, session, event)
         local data = restore(session).slots.carry.data
         confirm(valid(data) and data.opening.rows[128] == site.line and data.report.rows[128] == site.line)
+        local function damaged()
+            local expected = copy(cfg)
+            expected.controlHP = 401.5
+            rt.modules[1].data = expected
+            local function capture(hp, flags, id)
+                local rows2 = copy(closing)
+                rows2.rows[128] =
+                    rule.row(id or 208, 'B', 'F2', flags, false, 3380, 13219.9921875, -90, hp, 800)
+                return rows2
+            end
+            local hurt = capture(401.5, '011')
+            confirm(not valid({ opening = opening, report = hurt }))
+            local function accepts(recent)
+                return rule.valid({ opening = opening, report = recent }, expected, 0, rt.util)
+            end
+            confirm(accepts(hurt) and accepts(capture(401.5, '001')))
+            confirm(not accepts(capture(401.5, '101')) and not accepts(capture(401.5, '010')))
+            confirm(not accepts(capture(401.5, '011', 501)) and not accepts(closing))
+            confirm(not accepts(capture(402, '011')) and not accepts(capture(401, '011')))
+            confirm(not pcall(restore, session), 'intact save passed as wounded')
+            local wounded = rt.store.start(rt, 0)
+            event.payload = hurt
+            rt.core.dispatch(rt, wounded, event)
+            local slot2 = restore(wounded).slots.carry.data
+            local work = rule.witness(slot2.opening, slot2.report, expected, rt.util)
+            confirm(work.hp == 401.5 and work.flags == '011' and work.id == 208 and work.y == site.y)
+            rt.modules[1].data = cfg
+            confirm(not pcall(restore, wounded), 'wounded save passed as intact')
+        end
+        damaged()
     end
     witness()
     confirm(not pcall(rule.row, 1, 'A', 'F1', '001', nil, 0, 0, 0, 1, 1))

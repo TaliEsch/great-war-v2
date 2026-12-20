@@ -4,6 +4,7 @@ import argparse
 import os
 import subprocess
 import tempfile
+from functools import partial
 from pathlib import Path
 
 from tools.twwf import game_data
@@ -35,6 +36,7 @@ def build(*, winner, scale):
         rev = pkg.revision(pkg.LAYERS_GUIDE)
         return pkg.layers_archive(rev, Path(tempfile.mkdtemp(prefix="TEST-", dir=pkg.WORK)))
     readers = {
+        "c4": (pkg.DAMAGE_GUIDE, partial(pkg.advance_archive, damage=True), "front_memory"),
         "c3": (pkg.ADVANCE_GUIDE, pkg.advance_archive, "front_memory"),
         "c1": (pkg.REVISIT_GUIDE, pkg.revisit_archive, "front_memory"),
         "carry": (pkg.CARRY_GUIDE, pkg.carry_archive, "front_memory"),
@@ -65,7 +67,7 @@ def build(*, winner, scale):
         return pkg.ground_archive(rev, Path(tempfile.mkdtemp(prefix="TEST-", dir=pkg.WORK)), lua, dig=winner == "dig")
     rev = pkg.revision(reader[0] if reader else pkg.TEST_GUIDE)
     src = pkg.WORK / "game/ModTools/src"
-    if not reader or winner in {"c3", "c1", "carry", "salvage", "offset", "sweep", "switch", "omit", "sites"}:
+    if not reader or winner in {"c4", "c3", "c1", "carry", "salvage", "offset", "sweep", "switch", "omit", "sites"}:
         pkg.front_stock(src)
 
     def validate(root):
@@ -83,13 +85,19 @@ def _replay(root, reader, winner, scale, lua):
     src = pkg.WORK / "game/ModTools/src"
     script = reader[2] if reader else "finish"
     params = [] if reader else [winner, str(scale)]
-    if winner in {"duty", "sweep", "omit", "token", "carry", "c1", "c3"}:
+    if winner in {"duty", "sweep", "omit", "token", "carry", "c1", "c3", "c4"}:
         params.append(winner)
     paths = [str(root / pkg.LUA) + "/", str(src / "lua") + "/"]
-    controls = {"c3": ("offer", "11"), "salvage": ("offer", "11"), "carry": ("offer", "11"), "c1": ("clock", "40")}
+    controls = {
+        "c4": ("offer", "11"),
+        "c3": ("offer", "11"),
+        "salvage": ("offer", "11"),
+        "carry": ("offer", "11"),
+        "c1": ("clock", "40"),
+    }
     if winner in controls:
         subprocess.run([lua, "tools/lua/finish.lua", *paths, *controls[winner]], cwd=pkg.ROOT, check=True)
-    if winner == "c3":
+    if winner in {"c3", "c4"}:
         game_data.check_xml(root, src)
         subprocess.run([lua, "tools/lua/ground.lua", paths[1], paths[0], "second"], cwd=pkg.ROOT, check=True)
     if winner in {"approach", "sites"}:
@@ -122,6 +130,7 @@ if __name__ == "__main__":
             "token",
             "c1",
             "c3",
+            "c4",
             "carry",
             "wallet",
             "ground",

@@ -91,6 +91,7 @@ local signatures = {
     ['V2Engine.KV_Del'] = 'string',
     ['V2Engine.On_Before_Cache_Tactical'] = 'function',
     ['V2Engine.Get_Object_Health'] = 'number',
+    ['V2Engine.Set_Object_Health'] = 'number number',
     ['V2Engine.Get_Trench_Occupied'] = 'number',
     ['V2Engine.Is_Tactical_Return'] = '',
     ['V2Engine.Consume_Tactical_Return'] = '',

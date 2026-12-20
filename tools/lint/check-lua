@@ -58,6 +58,7 @@ probes=(
     tools/lua/V2_TESTAdvance.lua
     tools/lua/V2_TESTSweep.lua
     tools/lua/V2_TESTPlace.lua
+    tools/lua/V2_TESTWound.lua
 )
 "$lua" tools/lint/selene-std.lua "$out" "${probes[@]}" "${files[@]}"
 # Resolve custom standards only in private scratch, not from the project tree.
@@ -313,6 +314,14 @@ forbid 31 'MapData.Override_Victory = true' W122 incorrect_standard_library_use
 forbid 32 'return V2Engine.Set_Native_Recreate'
 forbid 32 'PGServer.Request_Create_Structure = nil' W122 incorrect_standard_library_use
 reject incorrect_standard_library_use 'return PGServer.Request_Create_Structure(1,"B",1,2,3,true)' check_selene 32 -
+
+accept 33 'return V2Engine.Set_Object_Health(11, 401.5)'
+reject incorrect_standard_library_use 'return V2Engine.Set_Object_Health(11)' check_selene 33 -
+for i in {0..32}; do forbid "$i" 'return V2Engine.Set_Object_Health'; done
+for bad in require io os debug MapData PGGame PGServer V2Engine.Safe_Invoke V2Engine.KV_Set V2Engine.Remove_Structure; do
+    forbid 33 "return $bad"
+done
+forbid 33 'V2Engine.Set_Object_Health = nil' W122 incorrect_standard_library_use
 
 # Collect both sets of diagnostics even during the initial cleanup.
 status=0
