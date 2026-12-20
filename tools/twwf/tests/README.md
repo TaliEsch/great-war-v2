@@ -25,7 +25,7 @@
 - Check lost and malformed inputs before child creation as well as during a run. No unconditional test skips.
 - `CombinedTrialTest` checks both pins, sealing, guide, collisions and member changes. Require the new tile in the selector projection. The separate day kits remain controls.
 - `DepotTest` retains the historical delay controls and rejects mismatched base pairs. `SiteTest` checks the site, both faction appends, ordered unlocks, locale rows and exact readback without the delay.
-- `DepotStockTest` mutates synthetic tier, price, build, discount and research inputs. `ReferenceTest` resolves variants, modifications, upgrades, build lists, faction unlocks and generated text.
+- `DepotStockTest` mutates synthetic tier, price, build, discount and research inputs, including the three canteen baselines. `test_ration_sidings` matches each tier to its tooltip without price or unlock overrides. `ReferenceTest` resolves variants, modifications, upgrades, build lists, faction unlocks and generated text.
 - `FrontTest` checks the battle-age scalar, registrations, all missing/colliding inputs, Lua bindings, text width and both pinned fields.
   `tools/lua/front.lua` supplies independent count, raw ID and entry cases, including contradictory reports.
 - `ReliefTest` rejects missing or altered scripts, additional registrations and routing to a different tactical map. Check archive replay paths, sealed guide and separation from the default daily without launching.

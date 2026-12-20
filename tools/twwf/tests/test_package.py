@@ -448,6 +448,35 @@ class DepotStockTest(unittest.TestCase):
         path.write_text(f"<ObjectTypeList>{node}</ObjectTypeList>")
         return path
 
+    def test_require_empty_sidings(self):
+        tree = ET.parse(self.depot)
+        for index, bonus in enumerate((10, 25, 40), 1):
+            node = ET.SubElement(tree.getroot(), "ObjectTypeClass", Name=f"STRATEGIC_STRUCTURE_Canteen_0{index}")
+            node.append(
+                ET.fromstring(
+                    f"<StrategicStructureComponent><Level>{index}</Level><Category>Canteen</Category>"
+                    "<RegionSupplyCapModifier>0</RegionSupplyCapModifier><TurnsToBuild>0</TurnsToBuild>"
+                    "<RequiresTechTreeUnlock>true</RequiresTechTreeUnlock>"
+                    f"<CarePackageCostReduction>0.{index}</CarePackageCostReduction>"
+                    f"<ConstructionBonusRegionMaxMoraleModifier>{bonus}</ConstructionBonusRegionMaxMoraleModifier>"
+                    "</StrategicStructureComponent>"
+                )
+            )
+        tree.write(self.depot)
+        package.sidings_stock(self.src)
+        for field in (
+            "RegionSupplyCapModifier",
+            "CarePackageCostReduction",
+            "ConstructionBonusRegionMaxMoraleModifier",
+        ):
+            for value in tree.findall(f"ObjectTypeClass/StrategicStructureComponent/{field}"):
+                original = value.text
+                value.text = "100"
+                tree.write(self.depot)
+                with self.subTest(field=field, original=original), self.assertRaises(ValueError):
+                    package.sidings_stock(self.src)
+                value.text = original
+
     def test_stock_drift(self):
         package.depot_stock(self.src)
         for path, old, new in (
@@ -576,6 +605,31 @@ class FinishTest(unittest.TestCase):
             (link,) = group
             self.assertEqual((group.tag, link.text), ("AdditionalGameObjectXMLFiles", Path(key).name))
             return files
+
+    def test_ration_sidings(self):
+        files = self.campaign_rule("sidings")
+        _, tech, *quotes = rows(files)
+        unlock, *sites = ET.fromstring(files["Data/XML/V2_Sidings.xml"])
+        self.assertEqual(unlock.attrib, {"Name": "TECH_NODE_Controlled_Sobriety_1", "Modify": ""})
+        (description,) = unlock
+        (text,) = description
+        self.assertEqual(
+            (description.tag, text.tag, text.text), ("EncyclopediaComponent", "ObjectDescriptionTextID", tech[0])
+        )
+        self.assertIn("100", tech[3])
+        for i, (site, quote, morale) in enumerate(zip(sites, quotes, (10, 25, 40), strict=True), 1):
+            self.assertEqual(site.attrib, {"Name": f"STRATEGIC_STRUCTURE_Canteen_0{i}", "Modify": ""})
+            component, labels = site
+            self.assertEqual(component.tag, "StrategicStructureComponent")
+            (cap,) = component
+            self.assertEqual((cap.tag, cap.text), ("RegionSupplyCapModifier", "100"))
+            self.assertEqual(labels.tag, "EncyclopediaComponent")
+            self.assertEqual(
+                [(x.tag, x.text) for x in labels],
+                [("ObjectDescriptionTextID", quote[0]), ("EncyclopediaDescriptionTextID", quote[0])],
+            )
+            for fact in ("+100 Supply Pipeline", f"+{morale} maximum morale", f"{i * 10}% less"):
+                self.assertIn(fact, quote[3])
 
     def test_siege_trains(self):
         files = self.campaign_rule("siege")

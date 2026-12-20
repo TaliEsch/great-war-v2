@@ -15,11 +15,11 @@
 ## Active slots
 
 1. **[Deep Front](docs/designs/deep-front.md#production-plan):** fixed maps by region and depth, then stock seasons. Preserve works and damage. Restored first on 18 Dec. Started 19 Dec 07:00:40 UTC, [P82](docs/tests/E72.md) exercised capture at 09:55. [P96/E86](docs/tests/E86.md): client crash. [Last variant](workers/P98-contract.md) held. Never launch the early seal. Require [clearance and a new trigger](ARCHITECTURE.md#switch-timing). [Engine condition](OWNER-DECISIONS.md#19-dec--deep-front-engine-condition) unmet. Defer wire and Home Front.
-2. **Next expected: [Siege Trains](PLAN.md#2-rail-logistics--siege-trains), P100/E90 on 20 Dec.** [New method](docs/tests/siege.md) started 20 Dec 04:58:51 UTC. Move 120 local capacity with a siege corps. Require both towns, cooldown and unchanged treasury. Not an extra march. Rail started 19 Dec 10:36:58, tested 14:07. Keep [P85](workers/P85-contract.md) deferred.
+2. **Next expected: [Ration Sidings](PLAN.md#2-rail-logistics--ration-sidings), P101/E91 on 20 Dec.** [New method](docs/tests/sidings.md) started 20 Dec 06:06:35 UTC. Pay for a local pipeline increase alongside a depot. Rail started 19 Dec 10:36:58, tested 14:07. Keep [P85](workers/P85-contract.md) deferred.
 
 ## Latest results · 20 Dec UTC
 
-- 05:11 · [P100/E90](workers/P100-contract.md) Siege Trains sealed at `fcf6017`, seven hashes verified and pin replaced. Both workers on hold for rotation. **Not launched**, no credit.
+- 05:44 · [P100/E90](docs/tests/E90.md): **cut Siege Trains** (started 04:58:51). Gun moved and locked, Compiègne 880→760, Soissons still 720, not 840. Raw cooldown name key. Normal exit, peak 67.75°C, restored 05:49:51.
 - [P99/E89](docs/tests/E89.md): Acknowledging the report raised Research Points from 3 to 4 after a Minor Loss. The player spent one on Improved Helmets. Reopening showed 3 remaining, Infantry 1, Trench Warfare 0. Both choices were already affordable. P99 activated, b stopped on the warning, c and d did not attack without a clear green boundary. All five restored. P99e exited normally at 04:33:38, peak 79°C, restored 04:34:42. No German or balance claim.
 - 02:38 · Day 6 · [P97/E87](docs/tests/E87.md): P97 stopped on focus loss, 80.125°C. Both runs restored. P97b moved out despite glare in cover and on the climb. Late first view. Esc next but 14.82 s, not ≤10. Normal exit, 86.375°C. No full pass.
 - 02:04 · [Field Trials P99](workers/P99-contract.md) sealed offline at `1447f7f`. Seven hashes checked. Replay for the default December start deployed.
@@ -67,7 +67,7 @@
 | Multi-turn offensive preparation | MUST | Partial: [scouting](docs/tests/intel.md) in TEST; [commitment](docs/designs/preparation.md) offline; depot methods cut | **Yes**, [one Allied scouting choice](docs/tests/E83.md) | No |
 | Seasons and mud | SHOULD | [Rain blocks starting Airfield I](docs/tests/rain.md) | **Yes**, [Mazerny vs Fumay](docs/tests/E74.md), German siting only | No |
 | [Better AI and fair difficulty](docs/research/ai-opponent.md) | Parked until last | [Forward block](ARCHITECTURE.md#forward-block) offline, passive kit tested | No | No |
-| Rail logistics | SHOULD | [Siege Trains](docs/tests/siege.md) in TEST. [Departure](docs/tests/E76.md) and [way station](docs/tests/E79.md) cut, no extra move | No | No |
+| Rail logistics | SHOULD | [Ration Sidings](docs/tests/sidings.md) in TEST. [Siege Trains](docs/tests/E90.md) cut. [Departure](docs/tests/E76.md) and [way station](docs/tests/E79.md) cut, no extra move | No | No |
 | Supply order size | Logistics pilot | [1,000 Gold per order](docs/designs/preparation.md#supply-orders--08-pilot), not rail or a delivery delay | **Yes**, [P5 F04b–F07b](docs/tests/preparation.md#p5--one-order-settled), [E1 audit](docs/tests/E1.md): −1,000 Gold, +400 Supply, (5) → (4) | No, 0.8 only |
 | [Research labs and unlock economy](docs/designs/research.md) | XML-only labs and unlock payment cut | No implementation | No | No |
 | Frontline upkeep | [Cut: quote and settlement missing](docs/designs/upkeep.md); see [shared economy](docs/designs/campaign-v2.md#one-campaign-economy) | No | No | No |

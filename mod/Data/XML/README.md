@@ -1,6 +1,7 @@
 # V2 XML · campaign and skirmish inputs
 
 ## Interface
+- `V2_Sidings.xml` + `../Text/V2_Sidings.tsv`: [Ration Sidings](../../../docs/tests/sidings.md) TEST only. Each Canteen tier contributes the same 100 local pipeline. Describe it on the first unlock and all three offers. No price, unlock, depot or national stock changes.
 - `V2_Siege.xml` + `../Text/V2_Siege.tsv`: [Siege Trains](../../../docs/tests/siege.md), TEST only. Allied and Central siege artillery carry 120 Combat Supply per corps. No terrain, national stock, price or movement change.
 - `V2_Trials.xml` + `../Text/V2_Trials.tsv`: [Field Trials](../../../docs/tests/trials.md) TEST only. Replace the 1914 opening secondary kill missions wherever offered. Two regular companies of the designated nationality earn one research point for their own side. Collect by acknowledging the report after settlement. Keep expiry and scheduling native.
 - `V2_Turn.xml` + `../Text/V2_Turn.tsv`: [About Face](../../../docs/tests/turn.md), TEST only. Offer a Basic facing south instead of higher tiers on Basic 03. The shared Basic tooltip explains the choice. Only Basic 03 costs one instead of two in this TEST. The stock voter still quotes and bills the order.
@@ -14,8 +15,7 @@
 - The alternative `--relief` package generates `V2_Handover.xml` and its own ModConfig.
   Bind `MapScripts/V2_Handover.lua` on the Allied 1916 branch of `FAR_20x25_MAP_02_000_ALLIED` only.
   Never register the full `V2_FrontLeaves.xml`, any GameConstants or a strategic entry with it.
-- `package.rebuild_fragment(rev)` reads the three separate cost inputs for offline review:
-  `V2_RebuildState.xml`, `V2_Approaches.xml` and `V2_RebuildTooltip.xml`.
+- `package.rebuild_fragment(rev)` reads the three separate cost inputs for offline review: `V2_RebuildState.xml`, `V2_Approaches.xml` and `V2_RebuildTooltip.xml`.
 - [Design and source audit](../../../docs/designs/front_memory.md). Never install the source tree.
 
 ## Invariants

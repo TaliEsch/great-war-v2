@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ObjectTypeList>
+  <ObjectTypeClass Name="TECH_NODE_Controlled_Sobriety_1" Modify="">
+    <EncyclopediaComponent>
+      <ObjectDescriptionTextID>TEXT_V2_SIDINGS_UNLOCK</ObjectDescriptionTextID>
+    </EncyclopediaComponent>
+  </ObjectTypeClass>
+  <ObjectTypeClass Name="STRATEGIC_STRUCTURE_Canteen_01" Modify="">
+    <StrategicStructureComponent>
+      <RegionSupplyCapModifier>100</RegionSupplyCapModifier>
+    </StrategicStructureComponent>
+    <EncyclopediaComponent>
+      <ObjectDescriptionTextID>TEXT_V2_SIDINGS_I</ObjectDescriptionTextID>
+      <EncyclopediaDescriptionTextID>TEXT_V2_SIDINGS_I</EncyclopediaDescriptionTextID>
+    </EncyclopediaComponent>
+  </ObjectTypeClass>
+  <ObjectTypeClass Name="STRATEGIC_STRUCTURE_Canteen_02" Modify="">
+    <StrategicStructureComponent>
+      <RegionSupplyCapModifier>100</RegionSupplyCapModifier>
+    </StrategicStructureComponent>
+    <EncyclopediaComponent>
+      <ObjectDescriptionTextID>TEXT_V2_SIDINGS_II</ObjectDescriptionTextID>
+      <EncyclopediaDescriptionTextID>TEXT_V2_SIDINGS_II</EncyclopediaDescriptionTextID>
+    </EncyclopediaComponent>
+  </ObjectTypeClass>
+  <ObjectTypeClass Name="STRATEGIC_STRUCTURE_Canteen_03" Modify="">
+    <StrategicStructureComponent>
+      <RegionSupplyCapModifier>100</RegionSupplyCapModifier>
+    </StrategicStructureComponent>
+    <EncyclopediaComponent>
+      <ObjectDescriptionTextID>TEXT_V2_SIDINGS_III</ObjectDescriptionTextID>
+      <EncyclopediaDescriptionTextID>TEXT_V2_SIDINGS_III</EncyclopediaDescriptionTextID>
+    </EncyclopediaComponent>
+  </ObjectTypeClass>
+</ObjectTypeList>
