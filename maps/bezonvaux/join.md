@@ -12,3 +12,20 @@
 1. Track one identifiable Allied infantry company within 800 units of the east Allied flag on copied ground. The eastern gravel exit near (+5715,−4097) is still **south** of the seam. Follow the connector toward (+6235,+1960); these are build-manifest cues, not proof of a rendered path.
 2. Record actual positions in sequence, X +4800…+8200: below −5000, between −3000 and 0, then beyond +3000 toward the east German flag (e.g. +6740,+4000, sampled height ≈185). Prefer TEST state text; otherwise require continuous calibrated frames with uncertainty clear of each threshold. No credit for orders, camera pans, a replacement unit, a flag change, the road mouth alone or stopping in the blend.
 3. Separately check build previews on each side of the cut, reserve entry, rear river/bridge access, wire, floating trees, visible steps and texture seams. Both CPDs have 93619 movement-byte 8 cells, not all zero as the study suggests; SHARED water bits are empty. Don't infer river behaviour or pathfinding from the dry donor. Record the last position and obstruction if blocked.
+
+## Campaign candidate · 1916 art, no placement approval
+
+The [May attack](../../docs/tests/E59.md) used 1916 art, **not the skirmish TED above**. Feed the following private bytes to `elevation.shared_ground(campaign_json, parts)` under a heavy claim. `campaign_json` is the content of [campaign.json](campaign.json). Check all four input digests there before decoding. Keep [source attribution](#where-infantry-must-cross) and the original staging area unchanged.
+
+- `opening.ted`: build 17044257 `FAR_20X25_MAP_02_1916.TED` in the private `Data/MAPS.MEG` at byte 140739493, length 4534886. Same geometry, 96 matching palette entries.
+- `next.ted`: `$s/${n}_1916.ted` using the [private handoff](README.md) names. `CTRL.cpd` and `SHARED.cpd`: `$s/Passability/${n}_CTRL.cpd` and `${n}_SHARED.cpd` there. Use the study only as data. No SOB, GPD, templates or XML from that export.
+
+The staged relief began blending eight rows too early. **296 of 776** rows overlap under the proposed bounds. On all 13 rasters, copy `[511,807)` to `[31,327)` over all 745 columns. No rotation. Subtract 19,200 from world Y on advance, add it on return. Last shared sample: +15480 → −3720. On new ground only, taper each height grid's correction from row 326 to zero at 469, where the existing unblended terrain resumes. No change to the other layers beyond C.
+
+**20 Dec offline readback.** All 13 shared ranges now match byte for byte, including 5,816 previously different base heights. On columns `[31,714)` the maximum plane 36 step at rows 326→327 is 5.127 world units. Both CPDs needed 116,279 elevations changed; both now match plane 36 everywhere, with all other lanes preserved. Private output SHA-256:
+
+- `next.ted` 4140186 bytes `403e624a60ff707c283eebfdb42af6ad57a8e69a6404ae9333e5bc8f7db7a125`
+- `CTRL.cpd` 1325332 bytes `a821fbb464ce173c58faf43c6e0e6f1de5ab1356768f6631b16a60d46bd0854b`
+- `SHARED.cpd` 1328325 bytes `52d22045e77bc97d5a5397947a4082bd155b25fbe07208aba4b3bab5cd8ea3a5`
+
+**Do not bake or package this yet.** This covers the nominal overlap, not proven build limits. Surface tags still disagree with some palette entries on both inputs. Check actual water, objects, paths, control and reinforcement sites separately. The [P69 comparison](../../docs/designs/deep-front.md#production-plan) puts an old trench on top of the skirmish B start. Do not inherit that start or any pre-placed work inside C. Require the original defender area, reserved sites and zero footprint conflicts before accepting a layout. No new navigation, Save As or play evidence.

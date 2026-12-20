@@ -1,5 +1,6 @@
 """Cross-field controls: asymmetric grids, byte preservation and native mesh comparisons."""
 
+import json
 import os
 import struct
 import tempfile
@@ -14,6 +15,7 @@ from tools.maps.mapformat import elevation, identity
 from tools.maps.mapformat.cpd import Passability
 from tools.maps.mapformat.ted import HEIGHT, Terrain
 from tools.twwf.tests import registered
+from tools.twwf.validation import unique
 
 from .test_cpd import packed, raster
 from .test_gpd import stored
@@ -46,6 +48,59 @@ def _inputs():
 
 
 class Elevations(unittest.TestCase):
+    def test_campaign_recipe(self):
+        folder = mapio.ROOT / "maps" / mapio.MODEL["route"]
+        doc = json.loads((folder / "campaign.json").read_bytes(), object_pairs_hook=unique)
+        pins = doc.pop("pins")
+        self.assertEqual(doc, dict(rim=31, shift=480, resume=469))
+        self.assertTrue(all(type(v) is int for v in doc.values()))
+        self.assertEqual(pins.keys(), {"opening.ted", "next.ted", "CTRL.cpd", "SHARED.cpd"})
+        self.assertEqual(len(set(pins.values())), len(pins))
+        for pin in pins.values():
+            self.assertRegex(pin, r"^[0-9a-f]{64}\Z")
+        reference = json.loads((folder / "route.json").read_bytes(), object_pairs_hook=unique)["pins"]
+        stem = mapio.MODEL["files"][mapio.MODEL["route"]]
+        for key in ("CTRL.cpd", "SHARED.cpd"):
+            self.assertEqual(reference[stem + "_" + key], pins[key])
+
+    def test_shared_ground(self):
+        # One shared row, one corrected row and two untouched rows on an asymmetric grid.
+        shape = (2, 4)
+        source = _sample(shape=shape, heights=range(8, 16), colour=bytes(32), material=bytes(8))
+        target = _sample(shape=shape, heights=range(8), colour=bytes(32), material=bytes(8))
+        raw = bytearray(raster()[:48])
+        struct.pack_into("<I", raw, 20, 4)
+        struct.pack_into("<I", raw, 28, 2)
+        primary = struct.pack("<II", 4, 72) + bytes(72)
+        secondary = struct.pack("<II", 3, 40) + bytes(40)
+        plain = packed(bytes(raw) + primary + secondary)
+        reserved = Passability(plain).reserve(1, 0, 2, 3)
+        parts = {"opening.ted": source, "next.ted": target, "CTRL.cpd": plain, "SHARED.cpd": reserved}
+        recipe = dict(pins={key: identity(data)["sha256"] for key, data in parts.items()}, rim=0, shift=3, resume=2)
+        result = elevation.shared_ground(json.dumps(recipe), parts)
+        self.assertEqual(result.keys(), {"next.ted", "CTRL.cpd", "SHARED.cpd"})
+        expected = [[14, 15], [9, 10], [4, 5], [6, 7]]
+        np.testing.assert_array_equal(Terrain(result["next.ted"]).heights[36], expected)
+        for key in ("CTRL.cpd", "SHARED.cpd"):
+            grid = Passability(result[key])
+            np.testing.assert_array_equal(grid.primary, Passability(parts[key]).primary)
+            np.testing.assert_array_equal(grid.elevations, np.array(expected) * 0.048828125)
+        for bad in [
+            parts | {"next.ted": None},
+            parts | {"CTRL.cpd": bytearray(plain)},
+            parts | {"next.ted": source},
+            parts | {"CTRL.cpd": reserved},
+            parts | {"mesh": b""},
+            {},
+        ]:
+            with self.assertRaisesRegex(ValueError, "ground"):
+                elevation.shared_ground(json.dumps(recipe), bad)
+        for bad in [{}, recipe | {"shift": True}, recipe | {"allow_build": True}]:
+            with self.assertRaises(ValueError):
+                elevation.shared_ground(json.dumps(bad), parts)
+        with self.assertRaisesRegex(ValueError, "duplicate key"):
+            elevation.shared_ground('{"rim":0,"rim":1}', parts)
+
     def test_secondary(self):
         data = packed(raster())
         plane = Passability(data)

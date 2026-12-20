@@ -15,7 +15,7 @@
 - [Occupancy](test_occupancy.py) checks native navigation coverage against a synthetic frame and [optional exports](../../../workers/W72-report.md).
 - [Elevation](test_elevation.py) checks CPD axis order and VALE control pins. `TWWF_SLICE_MAPS` + `TWWF_W20_CHECKPOINT` enable the [private comparison](../../../workers/W72-report.md#dry-elevations).
 - [Relief](test_relief.py) enforces a fresh authenticated overlay and distinguishes link-only saves from flag and raster changes.
-- [Transfer](test_transfer.py) checks shifted masks and triangles without coverage sampling. `TWWF_SLICE_MAPS` enables the native pair. [TED](test_ted.py) checks independent height writes.
+- [Transfer](test_transfer.py) checks shifted masks and triangles without coverage sampling. `TWWF_SLICE_MAPS` enables the native pair. [TED](test_ted.py) checks independent height writes, exact shared rows, runout, overflow and palette refusal. [Elevation](test_elevation.py) also rejects changed ground inputs and checks each updated CPD independently.
 - `test_render.py` checks both graphs, rounding, guide and tint, invalid rasters, unsafe names, links, overwrites and source attestation drift. [Replay](../../../workers/W83-report.md) compares separate public source archives in private scratch. Its separate `exact` mode compares all field survey, projected deployment site and card bytes without exceptions. Field tests cover both class policies, drift, linked scratch and dirty maps.
 - [Contours](test_contours.py) checks synchronous rounding, selective versus uniform smoothing, column limits, aligned troughs and held-out byte classes; the same private inputs as Elevation enable the native pair.
 - Field-specific suites stay with the corresponding studio, historical and field tools.

@@ -13,7 +13,7 @@ from tools.maps.bourlon2.build import earth
 from tools.maps.mapformat import identity, ted_container, ted_content
 from tools.maps.mapformat.cpd import Passability
 from tools.maps.mapformat.design import HIGH, LOW, design, encode
-from tools.maps.mapformat.ted import STEP, Terrain, surface_mismatch
+from tools.maps.mapformat.ted import HEIGHT, STEP, Terrain, surface_mismatch
 from tools.twwf.tests import registered
 
 from .test_cpd import packed, raster
@@ -111,6 +111,52 @@ class TerrainTests(unittest.TestCase):
         for invalid in (np.inf, np.nan, -32769 * STEP, 32768 * STEP):
             with self.assertRaisesRegex(ValueError, "invalid TED elevation grid"):
                 layer.with_elevation_grids({36: height, 38: np.full_like(height, invalid)})
+
+    def test_shared_end(self):
+        # Play rows [1,7), shifted four: north [5,7) becomes south [1,3).
+        def field(level, mask, **options):
+            grid = list(range(level, level + 16))
+            return Terrain(
+                _sample(
+                    shape=(2, 8),
+                    heights=grid,
+                    colour=bytes([mask]) * 64,
+                    material=bytes([mask]) * 16,
+                    masks={37: bytes([mask]) * 16},
+                    planes={38: [-z for z in grid]},
+                    **options,
+                )
+            )
+
+        old = field(8, 1, overlay=7, unknown=b"old")
+        new = field(0, 0, unknown=b"new")
+        original = new.serialize()
+        spec = dict(rim=1, shift=4, resume=6)
+        joined = Terrain(new.with_shared_end(old, **spec))
+        self.assertEqual(new.serialize(), original)
+        for key, layer in joined.layers.items():
+            np.testing.assert_array_equal(layer[1:3], old.layers[key][5:7])
+            np.testing.assert_array_equal(layer[:1], new.layers[key][:1])
+            np.testing.assert_array_equal(layer[6:], new.layers[key][6:])
+            if key[1] != HEIGHT:
+                np.testing.assert_array_equal(layer[3:], new.layers[key][3:])
+        # The two independent adjustments are +16 and -16 at row 2, then 3/4, 2/4 and 1/4.
+        self.assertEqual(joined.heights[36][3:6].tolist(), [[18, 19], [16, 17], [14, 15]])
+        np.testing.assert_array_equal(joined.heights[36], -joined.heights[38])
+        self.assertIn(b"new", joined.groups[1][0])
+        self.assertNotIn(b"old", joined.groups[1][0])
+        for invalid in [dict(rim=True), dict(rim=-1), dict(shift=6), dict(shift=0), dict(resume=7), dict(resume=3)]:
+            with self.assertRaises(ValueError):
+                new.with_shared_end(old, **(spec | invalid))
+        with self.assertRaisesRegex(ValueError, "palettes"):
+            new.with_shared_end(field(0, 0, surface=4), **spec)
+        with self.assertRaisesRegex(ValueError, "shapes"):
+            new.with_shared_end(Terrain(_sample()), **spec)
+        steep = Terrain(
+            _sample(shape=(2, 8), heights=[-32000] * 6 + [32000] * 10, colour=bytes(64), material=bytes(16))
+        )
+        with self.assertRaisesRegex(ValueError, "overflow"):
+            steep.with_shared_end(old, **spec)
 
     def test_texture(self):
         layer = Terrain(_sample())
