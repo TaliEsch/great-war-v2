@@ -24,7 +24,7 @@
 - `tools/check` runs synthetic controls via [harness](harness.lua). Under heavy run `lua5.1 tools/lua/{work,bounds,survey}.lua` separately, optionally with `work/game/ModTools/src/lua/`.
 
 ## Thionville AI ground (private campaign TEST only)
-- Follow the [northward pilot](../../docs/designs/deep-front.md#first-playable-pair), **reverse** of the geometry generator: VALE A (May, `V2_THIONVILLE_ALLIED_1916`) → RIDGE B (June, `V2_THIONVILLE_ALLIED_1918`).
+- Follow the [northward pilot](../../docs/designs/deep-front.md#retired-geometry-experiment--not-the-separate-map-design), **reverse** of the geometry generator: VALE A (May, `V2_THIONVILLE_ALLIED_1916`) → RIDGE B (June, `V2_THIONVILLE_ALLIED_1918`).
 - After `V2_Front` and before the survey, call `require('MapScripts.V2_TESTGround')('VALE')` or `('RIDGE')`. [Ground](V2_TESTGround.lua) requires stock `FillTrenchDataByInstance()` and replaces only that callback. On fill (no returns), check the raw leaf before writes. Bind AI `_000` by HQ Y (>0 north, <0 south).
   No player, age or fort seed. Test extracted hooks: `lua5.1 tools/lua/finish.lua LUA/ SRC/lua/ offer 11 ground`.
 - Under heavy: `lua5.1 tools/lua/ground.lua [work/game/ModTools/src/lua/ [LAYOUT_ROOT/ [advance]]]`.
