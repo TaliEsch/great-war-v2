@@ -1,6 +1,6 @@
 # V2 feature ledger · 20 December 2026 · day 6
 
-> **[20 Dec afternoon](OWNER-DECISIONS.md#20-dec--owner-rulings-afternoon).** No 22 Dec trial. [Step 0](docs/tests/E94.md) remains open: an observed file open does not show which program loaded it. No native switch retries, changes to Steam or manual installation.
+> **[20 Dec afternoon](OWNER-DECISIONS.md#20-dec--owner-rulings-afternoon).** No 22 Dec trial. P104c verified loading only. Gemini owns the guarded DLL runs. Lead owns the Lua/XML rules, map data and ordinary play-tests. No native switch retries, changes to Steam or manual installation.
 
 **Mechanics verified in-game: 6** ([ledger](features.json)). Latest: [rail logistics](docs/tests/E92.md) at 2026-12-20T08:47:12Z. Growth due **2026-12-22T08:47:12Z**. Better Ai test due **2026-12-20T08:57:53Z**. Claude flags stalls to the owner.
 
@@ -15,10 +15,11 @@
 ## Active slots
 
 1. **[Deep Front](docs/designs/deep-front.md#production-plan):** fixed maps by region and depth, then stock seasons. Preserve works and damage. Restored first on 18 Dec. Started 19 Dec 07:00:40 UTC, [P82](docs/tests/E72.md) exercised capture at 09:55. [P96/E86](docs/tests/E86.md): client crash. [S1](docs/tests/E93.md) lost the opponent after the [new trigger](ARCHITECTURE.md#switch-timing). Never launch the early seal. [Guarded DLL setup](OWNER-DECISIONS.md#20-dec--field-switch-and-lua-bridge), same mechanic. Defer wire and Home Front.
-2. **Open.** [Same-town weather check](docs/tests/E75.md) closed without a June result. **Next expected mechanic: Deep Front**, 20 Dec target at risk after the two [menu checks](docs/tests/E94.md). No new run booked without a supported server entry. Neither a DLL load nor a field change alone earns credit.
+2. **Open.** [Same-town weather check](docs/tests/E75.md) closed without a June result. **Next expected mechanic: Deep Front**, 20 Dec target at risk. After the two [menu checks](docs/tests/E94.md), P104c confirmed loading only. The next map-swap check is Step 2; no gameplay pass scheduled yet. Neither a DLL load nor a field change alone earns credit.
 
 ## Latest results · 20 Dec UTC
 
+- ~14:16 · [Owner record: P104c](OWNER-DECISIONS.md#20-dec--owner-rulings-afternoon), revision `a78e1ce`: two receipts for two server starts, clean withdrawal and restore. Step 0 only. No new mechanic.
 - 14:11 · [First return](ARCHITECTURE.md#deep-front), offline only. Synthetic [E11](docs/tests/E11.md) hold and [E27](docs/tests/E27.md) push select different terrain keys. No new gameplay evidence.
 - 13:49 · [P85/P85b](docs/tests/E75.md): after Landing Strip both wet sites blocked, dry sites quoted 300. P85 stopped at an objective. In P85b the tooltip obscured the unread count. No End Turn, no June, no purchase. Both guarded exits restored (13:26:47 / 13:49:38), peaks 80.125 / 84.25°C. No change to [E74](docs/tests/E74.md).
 - 12:23 · [P104b/E94](docs/tests/E94.md#p104b--entry-file-opened-server-probe-unproved): only the entry file opened during observation. No attributable process, no receipt for the single server. Already Loaded. Normal exit, peak 82.5°C, restored 12:23:28, 66/66 logs.

@@ -1,6 +1,7 @@
 -- Actual entry points with synthetic engine bindings, never a simulated selector verdict.
 local host_fixture, confirm, fixture = dofile('tools/lua/harness.lua')
-local dir, source = arg[1] or 'mod/Data/luaversions/current/lua/', arg[2]
+local repository = 'mod/Data/luaversions/current/lua/'
+local dir, source = arg[1] or repository, arg[2]
 local load, _, restricted, _, field = host_fixture(source)
 local stock = 'MapScripts.FAR_20x22_MAP_03'
 local function trial(entry, raw, count, age, defender, fault)
@@ -105,6 +106,6 @@ end
 print('Deep Front: two entry tags, contradictory engine reports, unknowns and HUD fallback (offline)')
 
 -- The standalone campaign rule is not a dependency of either extracted witness.
-if not arg[1] then
+if dir == repository then
     dofile('tools/lua/test_depth.lua')(confirm, fixture, source)
 end

@@ -1,6 +1,6 @@
 # V2 plan · 20 December 2026
 
-> **[20 Dec afternoon](OWNER-DECISIONS.md#20-dec--owner-rulings-afternoon).** No 22 Dec trial. [Step 0](docs/tests/E94.md) remains open: an observed file open does not show which program loaded it. No native switch retries, changes to Steam or manual installation.
+> **[20 Dec afternoon](OWNER-DECISIONS.md#20-dec--owner-rulings-afternoon).** No 22 Dec trial. P104c verified loading only. Gemini owns the guarded DLL runs. Lead owns the Lua/XML rules, map data and ordinary play-tests. No native switch retries, changes to Steam or manual installation.
 
 **Make a campaign feel like a fight for ground, not the same reset battle for each star.** A returning player should recognize the ground they took, face different decisions and play against an opponent subject to the same rules.
 
@@ -10,7 +10,7 @@ This plan and [ARCHITECTURE.md](ARCHITECTURE.md) are the project overview for ea
 
 **[19 Dec priorities](OWNER-DECISIONS.md#19-dec--campaign-first) supersede the [earlier AI order](OWNER-DECISIONS.md#18-dec--ai-and-ground-studies-released).**
 
-1. [Deep Front](#1-deep-front--load-the-battlefield-the-players-earned) first. P104 and P104b reached the menu without a server receipt. Close the file-open method. Check the [first-return rule](ARCHITECTURE.md#deep-front) against the two different Thionville results while waiting for a supported way to confirm server entry. The missing receipt does not justify another menu launch or changing launch options. No battle or third glare test.
+1. [Deep Front](#1-deep-front--load-the-battlefield-the-players-earned) first. The [first-return rule](ARCHITECTURE.md#deep-front) distinguishes the two Thionville results offline. [P104c](OWNER-DECISIONS.md#20-dec--owner-rulings-afternoon) confirmed server loading after #447. Keep entry frozen. The next question for the mod is which terrain fits the earned depth without blocking surviving works. No new menu test or third glare test.
 2. [Volunteer railheads](#2-rail-logistics--volunteer-railheads) verified. Leave the second slot open. [E75](docs/tests/E75.md) closed both same-town checks before the change of month. Better AI implementation stays last. Independent offline research and simulator checks continue. Aim for several fair strategies, with situation and seed choosing the persona. No language model ships or runs in the game.
 
 **[Six mechanics verified](PROGRESS.md), not six complete systems.** [Field Trials](docs/tests/E89.md) paid a research point after defeat. [Second Section](docs/tests/E83.md) verified a scouting choice, not the full offensive system. [One German wet/dry purchase](docs/tests/E74.md) is verified. Checking the same town after the weather changes is not a new mechanic. No more depot attempts. Home Front still waits. Preserve General 0.13 as a tested reference only. No new Relief design. Private studies are read-only hypotheses; bring only selected work through reviewed PRs. The [fortification study](OWNER-DECISIONS.md#18-dec--fortification-study-queued) is queued behind AI entry and HQ defence.
