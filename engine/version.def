@@ -1,0 +1,19 @@
+LIBRARY version
+EXPORTS
+    GetFileVersionInfoA = proxy_get_file_version_info_a @1
+    GetFileVersionInfoByHandle = proxy_get_file_version_info_by_handle @2
+    GetFileVersionInfoExA = proxy_get_file_version_info_ex_a @3
+    GetFileVersionInfoExW = proxy_get_file_version_info_ex_w @4
+    GetFileVersionInfoSizeA = proxy_get_file_version_info_size_a @5
+    GetFileVersionInfoSizeExA = proxy_get_file_version_info_size_ex_a @6
+    GetFileVersionInfoSizeExW = proxy_get_file_version_info_size_ex_w @7
+    GetFileVersionInfoSizeW = proxy_get_file_version_info_size_w @8
+    GetFileVersionInfoW = proxy_get_file_version_info_w @9
+    VerFindFileA = _ZN5tgwv25proxy27forward_wide_version_exportILi0EJmPcS2_S2_S2_PjS2_S3_EEEmDpT0_ @10
+    VerFindFileW = _ZN5tgwv25proxy27forward_wide_version_exportILi1EJmPwS2_S2_S2_PjS2_S3_EEEmDpT0_ @11
+    VerInstallFileA = _ZN5tgwv25proxy27forward_wide_version_exportILi2EJmPcS2_S2_S2_S2_S2_PjEEEmDpT0_ @12
+    VerInstallFileW = _ZN5tgwv25proxy27forward_wide_version_exportILi3EJmPwS2_S2_S2_S2_S2_PjEEEmDpT0_ @13
+    VerLanguageNameA = proxy_ver_language_name_a @14
+    VerLanguageNameW = proxy_ver_language_name_w @15
+    VerQueryValueA = proxy_ver_query_value_a @16
+    VerQueryValueW = proxy_ver_query_value_w @17

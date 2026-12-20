@@ -47,7 +47,7 @@ See [docs/STALE.md](docs/STALE.md) for cleanup status, remaining historical item
 | Rail logistics · how do Volunteer railheads work? | [docs/tests/railheads.md](docs/tests/railheads.md) | Verified (E92): Volunteers spawns British corps inland at Abbeville (2 routes). | 2026-12-20 |
 | Rail logistics · why were Reserve/Siege/Sidings cut? | [docs/tests/reserve.md](docs/tests/reserve.md) | Cut: [Reserve Trains](docs/tests/reserve.md) (E76/E79), [Siege Trains](docs/tests/siege.md) (E90), [Ration Sidings](docs/tests/sidings.md) (E91). | 2026-12-19 |
 | Home Front · what is the deferred pilot design? | [docs/designs/crises.md](docs/designs/crises.md) | Deferred Allied hard-choice design (`crises.lua`); Amiens pilot queued. | 2026-12-16 |
-| Supply orders & depots · what passed / was cut? | [docs/designs/preparation.md](docs/designs/preparation.md) | Design & cuts; P5 verified 1000G order & P7 depot cut ledger in [tests/preparation.md](docs/tests/preparation.md). | 2026-12-17 |
+| Supply orders & depots · what passed / was cut? | [docs/designs/preparation.md](docs/designs/preparation.md) | P5 verified 1000G order; 0.7/0.10/0.11 depots cut; Verdun prep offline. | 2026-12-17 |
 | Frontline upkeep · why was it cut? | [docs/designs/upkeep.md](docs/designs/upkeep.md) | Cut: no shared pre-attack quote or confirmed once-only Supply debit. | 2026-12-16 |
 | Research labs · why did XML-only ×4 scaling fail? | [docs/research/scale-parity.md](docs/research/scale-parity.md) | Cut: `TGWStrategicAI` literal `< 5` RP threshold breaks parity at ×4. | 2026-12-16 |
 | Tech Supply fee · why was prepayment cut? | [docs/research/unlock-payment.md](docs/research/unlock-payment.md) | Cut: no atomic pre-unlock gate for RP + Supply across both buyers. | 2026-12-16 |
@@ -57,8 +57,9 @@ See [docs/STALE.md](docs/STALE.md) for cleanup status, remaining historical item
 | Question an agent would ask | Canonical file | Summary | Updated |
 |---|---|---|---|
 | What is the Deep Front design & 261-map plan? | [docs/designs/deep-front.md](docs/designs/deep-front.md) | Equal-size slices, strip-C overlap, 261 region×depth plan, cache findings. | 2026-12-19 |
-| Why did native map selection fail (DLL gate)? | [docs/tests/deep-front.md](docs/tests/deep-front.md) | E10/E11/E27/E57 proof that date & fixed selection fail; DLL gate status. | 2026-12-19 |
-| Why did the S1 post-load switch fail (Go DLL)? | [docs/tests/switch.md](docs/tests/switch.md) | S1 (`P103b/E93`) reached new terrain without German AI; Go DLL Step 0. | 2026-12-20 |
+| How do we check the loader without changing a battle? | [Step 0 contract](workers/P104-contract.md) | [Offline build](ARCHITECTURE.md#developer-tools-by-subject), [server receipt](workers/W90.md), guard and withdrawal. Not a gameplay test. | 2026-12-20 |
+| Can the battlefield switch after Engage (S1)? | [docs/tests/switch.md](docs/tests/switch.md) | P96/E86 crash; P103b/E93 switched fields but lost the enemy AI, so Deep Front went DLL (20 Dec). | 2026-12-20 |
+| Why did native map selection fail (DLL gate)? | [docs/tests/deep-front.md](docs/tests/deep-front.md) | E10/E11/E27/E57 evidence proving date/fixed selection fails; DLL status. | 2026-12-19 |
 | How does offline variant forecasting work? | [docs/tests/selector.md](docs/tests/selector.md) | `tools.maps.selector` CLI, age/count formula, nearest native alternative. | 2026-12-17 |
 | What did stock promise & why do rebuilds fool us? | [docs/research/front-memory.md](docs/research/front-memory.md) | Stock persistence audit, template rebuild trap, Allied leaf scope check. | 2026-12-17 |
 | What happened to X capture, offsets & About Face? | [docs/tests/turn.md](docs/tests/turn.md) | Paid Turn cut (E84); see also [salvage.md](docs/tests/salvage.md) & [offset.md](docs/tests/offset.md) (both cut). | 2026-12-19 |

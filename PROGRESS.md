@@ -1,6 +1,6 @@
 # V2 feature ledger · 20 December 2026 · day 6
 
-> **[20 Dec decision](OWNER-DECISIONS.md#20-dec--field-switch-and-lua-bridge).** [S1](docs/tests/E93.md) changed the field but lost the opponent. No native retries. **Go DLL.** Owner confirmed the launch option. Prove installation and cleanup, run Step 0, notify Claude at launch. Only the owner may set the launch option. No prefix edits.
+> **[20 Dec decision](OWNER-DECISIONS.md#20-dec--field-switch-and-lua-bridge).** [S1](docs/tests/E93.md) changed the field but lost the opponent. No native retries. **Go DLL.** Owner confirmed the launch option. P104 restored cleanly but produced no server receipt. [P104b](workers/P104-contract.md#p104b--distinguish-unopened-files-from-missing-receipts) checks which files opened. Notify Claude at launch. Only the owner may set the launch option. No prefix edits.
 
 **Mechanics verified in-game: 6** ([ledger](features.json)). Latest: [rail logistics](docs/tests/E92.md) at 2026-12-20T08:47:12Z. Growth due **2026-12-22T08:47:12Z**. Better Ai test due **2026-12-20T08:57:53Z**. Claude flags stalls to the owner.
 
@@ -15,7 +15,7 @@
 ## Active slots
 
 1. **[Deep Front](docs/designs/deep-front.md#production-plan):** fixed maps by region and depth, then stock seasons. Preserve works and damage. Restored first on 18 Dec. Started 19 Dec 07:00:40 UTC, [P82](docs/tests/E72.md) exercised capture at 09:55. [P96/E86](docs/tests/E86.md): client crash. [S1](docs/tests/E93.md) lost the opponent after the [new trigger](ARCHITECTURE.md#switch-timing). Never launch the early seal. [Guarded DLL setup](OWNER-DECISIONS.md#20-dec--field-switch-and-lua-bridge), same mechanic. Defer wire and Home Front.
-2. Open after [Abbeville](docs/tests/E92.md). **Next expected: Deep Front**, 20 Dec. Plan [P104](workers/P104-contract.md) guarded loader check after restoration proof. Owner setup confirmed. Neither a DLL load nor a field change alone earns credit. Keep [P85](workers/P85-contract.md) deferred.
+2. Open after [Abbeville](docs/tests/E92.md). **Next expected: Deep Front**, 20 Dec. E94: P104 failed Step 0. Two server starts, zero receipts. Normal exit and restoration at 11:38:16 UTC, peak 76.125°C, 66/66 logs. [P104b](workers/P104-contract.md) separates file access from server execution. Neither a DLL load nor a field change alone earns credit. Keep [P85](workers/P85-contract.md) deferred.
 
 ## Latest results · 20 Dec UTC
 

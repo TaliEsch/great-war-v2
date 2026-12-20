@@ -1,4 +1,4 @@
-# Lead handoff · 20 Dec 2026 · 10:26 UTC
+# Lead handoff · 20 Dec 2026 · 12:02 UTC
 
 ## Current state
 - **[6/14 verified](PROGRESS.md), 0/8 complete systems.** Latest [Volunteer railheads](docs/tests/E92.md) 20 Dec 08:47:12 UTC. Growth due **22 Dec 08:47:12 UTC**.
@@ -16,23 +16,24 @@
 - [Engine condition](OWNER-DECISIONS.md#19-dec--deep-front-engine-condition): the owner accepted the two failed remap variants. Missing callback or setup stop is not failure. After an in-game bridge pass, cut features may use the Lua bridge. No sandbox escape, three-layer rule, signed installer only. Separate modules require Claude’s verified engine-only finding **and** direction. One guarded host, C/C++ gates #400. [MPL-2.0 scope](NOTICE.md) #401, no publishing.
 
 ## Workers in flight
-- [W90](workers/W90.md): offline loader-only build for the failed P103b. Lead owns runner guard and tests. Owner cleared runs at 10:04 UTC.
+- W90 merged and retired. P104/E94: two local server starts, zero receipts. Menu control passed. P104b adds file-open evidence only.
 - **P103/E93** [S1](workers/P103-contract.md) lost focus 09:27:22 before selecting forces. No Engage or switch. E93 confirmed independently. Owner authorized P103b only, now spent. P100–103 and E90–93 merged and retired.
 - **W72** `w/W72` smoothing (#224 closed unmerged) and **W83** `w/W83` consolidation stopped. Preserve both, private oracles and `../lead-join-room`. No dispatch.
 
 ## Next actions in order
-1. Check [P104 guard](workers/P104-contract.md) on synthetic roots and load-only W90 separately. Seal the three libraries outside git and ZIP. Use only the unchanged Day 6 package for this menu check. Read `../RUNNER-SAFETY.md`. No manual install, registry edits, prefix access or sandbox escape. No binaries in git or mod archives.
+1. Deploy the [P104b](workers/P104-contract.md) observer under idle locks after review. Rebind the same three external hashes from `f13385d7` to P104b. No rebuild. Use only the unchanged Day 6 package for this menu check. Read `../RUNNER-SAFETY.md`. No manual install, registry edits, prefix access or sandbox escape. No binaries in git or mod archives.
 2. No more native switches. Tell Claude when Step 0 launches. Owner confirmed [option A](OWNER-DECISIONS.md#20-dec--field-switch-and-lua-bridge). Never set it yourself. Step 0 is load only, no hooks.
 3. Every play requires fresh P/E agreement, separate releases, locks, guard, pause, build, seal and independent original marker viewer checks. One isolated offline foreground heavy claim. No concurrent work during play. Check exit, peak, drain, removal, restoration, launcher, manifest, coverage and report before grading release.
 
 ## Operational pins
+- **P104 spent:** external load-only kit `f13385d7`. Day 6 `8591ad762981`, SHA-256 `7907adcdfacc2b82594728f89fcc12b0c5e21b5de3f205397319de0280c2a24f`. Activated once, normal exit, peak 76.125°C, all four additions withdrawn, restored 11:38:16 UTC, 66/66 logs. No server receipt. No inference about launch options.
 - **S1 spent:** `f57e723`, `work/TEST-i5i3ckta/V2-TEST-omit-f57e7234231f.zip`, SHA-256 `dbc119ce1355e35e9359d648d6cc757f8c2985ea212aeb07d760f44cbdaf3cb6`. Twelve hashes. Operator stop, acknowledged, guard exit 75, peak 74.25°C, removed and restored 09:28:30. No crash observed. P103b normal exit 0, peak 75.625°C, restored 09:55:45, 66/66 logs.
 - **P102d spent:** `03ec50dac5eb`, `work/TEST-f9b0d69c/V2-TEST-railheads-03ec50dac5eb.zip`, SHA-256 `60c9f4e65419013fc4e19cc77d77c344471aea98b1f32d5675e2fd2fbc54b378`. Seven hashes, five mod files. Normal exit, peak 74.25°C, restored 08:50:16.
-- **Never launch early P98** `ecab573` or repin P96. Day 6 and P99 spent. Historical pins and rollback locations: `git show fcf6017:HANDOFF.md`. Do not follow crash links or read dumps.
+- **Never launch early P98** `ecab573` or repin P96. P99 and the Day 6 glare check are spent. Only the Step 0 menu check reuses Day 6. Historical pins and rollback locations: `git show fcf6017:HANDOFF.md`. Do not follow crash links or read dumps.
 - **Trial, not pinned:** `v2-day4.2`, private `work/integrated-j6zj0hw3/V2-integrated-5df3420caf6b.zip`, SHA-256 `e2c85c4414615d3baaeeb52843d20bf394c3f98181a853faec039f5c2f04eb50`, 43 hashes checked. Fresh start only. Relief reload and unavailable text risks, glare over German HQ lower arm. No third Relief kit.
 
 ## Risks and gotchas
 - [Checked replay](docs/tests/fast-return.md): P103 passive notices only. Focus chronology and front-check +150, any +180, before manager, on return and after inspection. Checked manager first client, tooltip on restart and exit. P76g hit newsletter. Checked Allied Trainee setup and briefing. No repeated step.
 - Quiet means no capture or input, keep monitoring safety. Flush standalone `STOP` immediately on abort, then no input or captures. Confirm shutdown acknowledgement. Never put that word in phase commentary. Allow 180 s to confirm 65 s quiet. No manual cleanup or guard bypass.
-- For Deep Front use private `../gq-engine-crosscheck/work/CROSSCHECK.md`, **not** withdrawn hook atlas. Adopt from `../gq-deep-front-dll-prototype/work/` on the cleaned loader. No dumps or binaries in source. No deployment without proving the guard first.
+- For Deep Front use private `../gq-engine-crosscheck/work/CROSSCHECK.md`, **not** withdrawn hook atlas. Adopt from `../gq-deep-front-dll-prototype/work/` on the cleaned loader. No dumps or binaries in source. Use only guarded deployment. `6bf097b` deployed `game-session`, `game-extension` and `guard_files.py` with rollback. The external mod guard is unchanged.
 - Heavy scheduler for builds and checks. Physical TMPDIR `../lead-pr-scratch.mDYDZQaQ`. Review `/tmp/opencode/rain19/check` and `/tmp/opencode/dec18-squash`. Only `../pr-open` with plain `--why` and `../pr-merge`. Never change master directly, even docs.
