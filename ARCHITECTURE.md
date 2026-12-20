@@ -8,7 +8,7 @@
 
 1. [Player code](#player-runtime-moddataluaversionscurrentlua) lives under `mod/Data`; one Lua Core per VM. No shared tactical/strategic memory.
 2. MapScripts adapt engine events. Core routes plain facts to rules; adapters own handles and confirm effects.
-3. [Deep Front](#deep-front) needs native progress, a map per level and durable works. No working slide. [DLL setup](#conditional-engine-fallback) in parallel, same mechanic.
+3. [Deep Front](#deep-front) needs native progress, a map per level and durable works. No working slide. [DLL setup](#conditional-engine-fallback) now, same mechanic.
 4. [Volunteer railheads](#volunteer-railheads) verified one reinforcement choice. [Field Trials](#field-trials) and [scouting](#offensive-preparation--one-intelligence-section) verified one choice each.
 5. [AI](#better-ai-and-fair-difficulty) is parked. Tactical file opens do not establish a strategic hook.
 6. [Tools](#developer-tools-by-subject) are grouped by subject. Maps are recipes and data, not new field Python.

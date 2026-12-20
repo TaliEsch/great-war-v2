@@ -1,8 +1,8 @@
-# Lead handoff · 20 Dec 2026 · 10:00 UTC
+# Lead handoff · 20 Dec 2026 · 10:08 UTC
 
 ## Current state
 - **[6/14 verified](PROGRESS.md), 0/8 complete systems.** Latest [Volunteer railheads](docs/tests/E92.md) 20 Dec 08:47:12 UTC. Growth due **22 Dec 08:47:12 UTC**.
-- [Deep Front](PLAN.md#1-deep-front--load-the-battlefield-the-players-earned) first. [P103b/E93](docs/tests/E93.md): two fields, opponent missing on the second. Owner notified. Owner directed guarded DLL Step 0 as soon as ready, after the owner sets the launch option. No more native switches.
+- [Deep Front](PLAN.md#1-deep-front--load-the-battlefield-the-players-earned) first. [P103b/E93](docs/tests/E93.md): two fields, opponent missing on the second. Owner notified. Owner directed guarded DLL Step 0 as soon as ready. The owner set the launch option. No more native switches.
 - [Volunteer railheads](PLAN.md#2-rail-logistics--volunteer-railheads) verified. Second slot open. Cut [Ration Sidings](docs/tests/E91.md) and [Siege Trains](docs/tests/E90.md). P101b restored 07:05:32, peak 68.75°C. No further railhead runs.
 - Day 6 built, tagged `v2-day6`, staged and played. [E87](docs/tests/E87.md): movement despite glare, missed timing. No third visibility check.
 - [22 Dec evening trial](docs/TRIAL.md) unless cancelled: **exact Day 4.2 General 0.13**, [play card](docs/OWNER-TRIAL.md) separately. No rebuild, no TEST additions, no Day 6 substitution.
@@ -13,16 +13,16 @@
 - [19 Dec archive](docs/archive/PROGRESS-archive.md#19-dec-utc): no more paid second marches, depot retries, salvage, stored offsets or About Face kits. Defer wire and weather reversal. No new theme until a slot closes.
 - One map per native depth, then season. Overlap strip C only. Preserve works, damage and facing; optional paid turn. [E61](docs/tests/E61.md) same-position restoration after a hold, not translation. [E62](docs/tests/E62.md) sweep inconclusive. No map batches or smoothing work.
 - [P96/E86](docs/tests/E86.md): explicit remaps started 1918 on server, client crashed during first load. Game reported an automatic upload despite offline Steam. Owner accepts automatic reports to Petroglyph. No agent Steam, launch-option or prefix changes.
-- [Engine condition](OWNER-DECISIONS.md#19-dec--deep-front-engine-condition): both remap variants must actually fail. Missing callback or setup stop is not failure. After an in-game bridge pass, cut features may use the Lua bridge. No sandbox escape, three-layer rule, signed installer only. Separate modules require Claude’s verified engine-only finding **and** direction. One guarded host, C/C++ gates #400. [MPL-2.0 scope](NOTICE.md) #401, no publishing.
+- [Engine condition](OWNER-DECISIONS.md#19-dec--deep-front-engine-condition): the owner accepted the two failed remap variants. Missing callback or setup stop is not failure. After an in-game bridge pass, cut features may use the Lua bridge. No sandbox escape, three-layer rule, signed installer only. Separate modules require Claude’s verified engine-only finding **and** direction. One guarded host, C/C++ gates #400. [MPL-2.0 scope](NOTICE.md) #401, no publishing.
 
 ## Workers in flight
 - [W90](workers/W90.md): offline loader-only build for the failed P103b. Lead owns runner guard and tests. Owner cleared runs at 10:04 UTC.
-- **P103/E93** [S1](workers/P103-contract.md) lost focus 09:27:22 before selecting forces. No Engage or switch. E93 confirmed independently. Owner authorized P103b only, now spent. P100–102 and E90–92 merged and retired.
+- **P103/E93** [S1](workers/P103-contract.md) lost focus 09:27:22 before selecting forces. No Engage or switch. E93 confirmed independently. Owner authorized P103b only, now spent. P100–103 and E90–93 merged and retired.
 - **W72** `w/W72` smoothing (#224 closed unmerged) and **W83** `w/W83` consolidation stopped. Preserve both, private oracles and `../lead-join-room`. No dispatch.
 
 ## Next actions in order
 1. Adopt guarded Deep Front setup offline. Start with byte-identical restore on synthetic roots. Read `../RUNNER-SAFETY.md`. No manual install, registry edits, prefix access or sandbox escape. No binaries in git or mod archives.
-2. No more native switches without another decision. Tell Claude when Step 0 launches. Owner confirmed [option A](OWNER-DECISIONS.md#20-dec--field-switch-and-lua-bridge). Never set it yourself. Step 0 is load only, no hooks.
+2. No more native switches. Tell Claude when Step 0 launches. Owner confirmed [option A](OWNER-DECISIONS.md#20-dec--field-switch-and-lua-bridge). Never set it yourself. Step 0 is load only, no hooks.
 3. Every play requires fresh P/E agreement, separate releases, locks, guard, pause, build, seal and independent original marker viewer checks. One isolated offline foreground heavy claim. No concurrent work during play. Check exit, peak, drain, removal, restoration, launcher, manifest, coverage and report before grading release.
 
 ## Operational pins
