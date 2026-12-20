@@ -31,6 +31,7 @@
 - Recovery only requests Shell overview close and one game activation; no keys, clicks or fallback. Missing, ambiguous or timed-out probes cannot clear input.
 - No helpers, test shortcuts, logs or fixtures in any player build. No publication. CI and worker tests use synthetic data and fake commands, never the real desktop.
 ## Side effects
+- P104b only: after readback and before launch, `game-extension watch` observes opens on the four pinned additions, not the directory. Finish after drain before withdrawal. Log one bit per file, no counts or process attribution. Missing observation fails measurement, never delays drain or prevents withdrawal.
 - Extension: back up the absent slots and stock executable identities and digests, retain private journal until readback. Put modules, marker, then entry beside executables. On exit withdraw in reverse even on admission failure or uncertain drain. A stale extension journal blocks every run. Never restore profiles before drain. No overrides or prefix access.
 - No automatic install, game launch, input or changes to host entry points on checkout.
 - After confirmed drain and cleanup attempts, `game-logs RUN START_NS` uses the host `.game-log-source` pin (0400, physical directory relative to home, attest before release) to copy the installed `log/` read-only into private `RUN/log/` with `engine.sha256` (flat regular `.txt` files including numeric rotations, ≤2 GiB, 45 s timeout). No links or overwrite. Copy errors return runner status 75. Keep any partial data private; do not infer absence from it.
