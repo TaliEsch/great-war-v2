@@ -120,7 +120,7 @@ ROUTES = {
         Step("P19/R01k", ("game-click", "280", "589"), 7, 8),
         *campaign("allied", "1916", "trainee"),
     ),
-    # P95i: Allied 1914 is the default here. Verify the year; don't click through to May.
+    # Allied 1914 is the default here. Verify the year; don't click through to May.
     "december": (
         MAIN,
         SIDES["allied"],
