@@ -163,21 +163,18 @@ local function header(report, ticket, body)
     for i = 1, #body do
         sum = (sum * 257 + body:byte(i)) % 2147483647
     end
-    return table.concat(
-        {
-            'C2',
-            ticket,
-            report.instance,
-            report.region,
-            report.depth,
-            report.age,
-            report.previous,
-            report.count,
-            #body,
-            sum,
-        },
-        ':'
-    )
+    return table.concat({
+        'C2',
+        ticket,
+        report.instance,
+        report.region,
+        report.depth,
+        report.age,
+        report.previous,
+        report.count,
+        #body,
+        sum,
+    }, ':')
 end
 
 ---@param report V2CarryReport
