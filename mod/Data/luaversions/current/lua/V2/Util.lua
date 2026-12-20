@@ -28,8 +28,7 @@ function util.copy(value)
             end
             return out
         end
-        -- P111b: the save writer has only 253 payload bytes per string. Keep the stricter
-        -- V2 budget for both keys and values; never truncate or split inside a reducer.
+        -- A large string can crash autosave. Reject oversized keys and values rather than truncate.
         if type(x) == 'string' then
             assert(#x <= 128 and not string.find(x, '%z'), 'unsafe save string')
             return x

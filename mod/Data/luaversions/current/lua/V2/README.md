@@ -14,7 +14,7 @@
 - Match a single paid German regular to its still untouched deployment handle and both roster records. No focus, assignment or combat. Only fresh May 1916 campaign defence on the selected leaf; enforce German ownership of both points and guarded HQ. Sample visible spotted infantry and armour only. Exclude manual attack rows by handle; missing anchors or stale purchases decline just this allocation.
 - Only the strategic VM uses `V2_State`. Never infer shared globals or use a profile as storage.
 - Tactical: private config copy, single module, new round-0 Store. INIT → deployment (setup) → EVENTS → live. `phase` rejects unexpected transitions before stock; invoke its optional continuation after stock. Ignore nested samples; close on error or end.
-- `Util.copy` admits bounded plain trees only. Keys and values: ≤128 bytes per string (below the 253-byte save ceiling), no NUL, aliases, native references, closures or cycles. Check fresh and restored roots and each reducer result. Validators see copies.
+- `Util.copy` admits bounded plain trees only. Keys and values: ≤128 bytes per string, no NUL, aliases, native references, closures or cycles. Check fresh and restored roots and each reducer result. Validators see copies.
 - Store checks schema, round, slots (disabled absent or true), active records and module validators on load. On reload, re-read V2 libraries including config and allowlists, not the saved runtime.
 - Disabled config clears restored state and blocks callbacks. Nested signals are ignored.
 - `stock added/success/expired/failed` are diagnostic only, never receipts or reducer inputs.

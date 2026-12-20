@@ -22,7 +22,7 @@ function V2_TESTRecord(step, value, failure)
     end
 end
 
--- P111b: one 16 KiB string crashed autosave. Keep the same bytes in 128 separate rows.
+-- Autosave failed with a single 16 KiB string. Keep the same bytes in 128 separate rows.
 function V2_TESTField()
     local rows = {}
     for i = 1, 128 do

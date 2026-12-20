@@ -95,7 +95,7 @@ return function(trial, confirm, root)
         confirm(not rows:find('set=') and memory ~= token and not rows:find('other campaign'))
     end
     confirm(start(nil, nil, 'denied'):match('clear=ERR_LOG_ONLY$'))
-    confirm(start(true, { token = 'wrong' }):match('before=nil$'))
+    confirm(start(true, { token = 'wrong', field = copy().field }):match('before=nil$'))
     confirm(start(true, copy(), 'full'):match('set=ERR_FULL|P107 after=nil$'))
     local rows, local_save = start(nil, nil, 'offline')
     confirm(rows == '' and local_save.token == token and local_save.field[128] == saved.field[128])
