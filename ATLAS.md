@@ -17,7 +17,7 @@ See [docs/STALE.md](docs/STALE.md) for cleanup status, remaining historical item
 
 | Question an agent would ask | Canonical file | Summary | Updated |
 |---|---|---|---|
-| What are the priorities, active slots & cuts? | [PLAN.md](PLAN.md) | Living roadmap: Deep Front Step 0 loading confirmed, Step 2 map selection pending, second slot open, AI parked. | 2026-12-20 |
+| What are the priorities, active slots & cuts? | [PLAN.md](PLAN.md) | Living roadmap: Deep Front Step 2 stock substitution confirmed, first deeper map pending, second slot open, AI parked. | 2026-12-20 |
 | What is verified, what failed, when are clocks due? | [PROGRESS.md](PROGRESS.md) | Feature ledger (6 verified mechanics), latest P/E results, known debt. | 2026-12-20 |
 | Which mechanics are officially verified? | [features.json](features.json) | Machine-readable ledger (6 verified: E47, E74, E83, E89, E92, P5). | 2026-12-20 |
 | What is in flight and which ZIPs are pinned? | [HANDOFF.md](HANDOFF.md) | Live session queue, operational SHA-256 pins, launch risks/gotchas. | 2026-12-20 |
