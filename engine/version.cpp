@@ -39,7 +39,7 @@ template <typename Fn, typename... Args> auto forward(const char* name, Args... 
         SetLastError(before);
         result = reinterpret_cast<Fn>(proc)(args...);
         error = GetLastError();
-        tgwv2::start_probe(self);
+        tgwv2::start_probe(self, false);
     }
     if (real != nullptr) {
         static_cast<void>(FreeLibrary(real));
@@ -48,6 +48,13 @@ template <typename Fn, typename... Args> auto forward(const char* name, Args... 
     return result;
 }
 } // namespace
+extern "C" BOOL WINAPI DllMain(HINSTANCE instance, DWORD reason, LPVOID /*reserved*/) {
+    if (reason == DLL_PROCESS_ATTACH) {
+        static_cast<void>(DisableThreadLibraryCalls(instance));
+        tgwv2::start_probe(instance, true);
+    }
+    return TRUE;
+}
 namespace tgwv2::proxy {
 // A pack preserves the eight Win32 arguments within the five-parameter lint limit; version.def names each instance.
 template <int Slot, typename... Args> DWORD WINAPI forward_wide_version_export(Args... args) {

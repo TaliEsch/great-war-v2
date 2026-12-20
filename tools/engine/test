@@ -13,14 +13,14 @@ compile tests/fake
 # Swap the pin only in this throwaway source copy, never in the production build.
 fingerprint=$(sha256sum fake.exe | cut -d' ' -f1)
 sed -i -E "s/\.bytes = [0-9]+UL/.bytes = $(stat -c %s fake.exe)UL/; s/[0-9a-f]{64}/$fingerprint/" engine/pin.hpp
-for unit in entry version probe; do compile "$unit"; done
+for unit in version probe; do compile "$unit"; done
 proxy
 grep -aFq "$fingerprint" version.dll
 if grep -aFq "$fingerprint" "$prod/version.dll"; then fail 'test pin in production'; fi
 wine=/usr/lib/x86_64-linux-gnu/wine
 mkdir home runtime prefix
 isolated=(env -i PATH=/usr/bin:/bin HOME="$scratch/home" TMPDIR="$scratch" XDG_RUNTIME_DIR="$scratch/runtime"
-    WINEPREFIX="$scratch/prefix" WINESERVER="$wine/wineserver" WINELOADER="$wine/wine" WINEDEBUG=-all
+    WINEPREFIX="$scratch/prefix" WINESERVER="$wine/wineserver" WINELOADER="$wine/wine" WINEDEBUG=-all,+debugstr
     WINEDLLOVERRIDES='version=n,b;mscoree,mshtml,winedbg=')
 finish() {
     "${isolated[@]}" "$wine/wineserver" -k >/dev/null 2>&1 || true
@@ -33,7 +33,7 @@ cd cases
 # Keep Wine startup away from either proxy tree.
 timeout 90 "${isolated[@]}" "$wine/wine" wineboot.exe -i >boot 2>&1 || fail 'isolated Wine startup'
 check_case() (
-    local name=$1 exe=InstanceServerG64.exe result='' marker=tgwv2_run.marker
+    local name=$1 exe=InstanceServerG64.exe line1='' result='' debug='' marker=tgwv2_run.marker
     mkdir "$name"; cd "$name"
     local dir=$PWD/play-evidence/P104a/loader
     mkdir -p "$dir"
@@ -41,23 +41,43 @@ check_case() (
     cp "$scratch/version.dll" .
     printf 'enable=1\nstep=0\nrun_id=P104a\nlog_dir=Z:%s\n' "${dir//\//\\}" > "$marker"
     case $name in
-        production) cp "$prod/version.dll" . ;;
+        production) cp "$prod/version.dll" .
+            line1='trigger=attach marker=1 path=1 match=0 pin_err=24'
+            result='host=0 host_abi=0 module=0 module_abi=0 hooks=0 shutdown=0' ;;
         other) exe=Other.exe ;;
-        elsewhere) mkdir other; mv version.dll other/ ;;
-        no-marker) rm "$marker" ;;
-        extra) printf 'hooks=1\n' >> "$marker" ;;
-        truncated) truncate -s -1 "$marker" ;;
+        elsewhere) mkdir other; mv version.dll other/
+            line1='trigger=attach marker=1 path=0 match=0 pin_err=0'
+            result='host=0 host_abi=0 module=0 module_abi=0 hooks=0 shutdown=0' ;;
+        digest) line1='trigger=attach marker=1 path=1 match=0 pin_err=13'
+            result='host=0 host_abi=0 module=0 module_abi=0 hooks=0 shutdown=0' ;;
+        no-marker) rm "$marker"
+            debug='tgwv2:step0 pid=[0-9]+ fail=marker_open err=2' ;;
+        extra) printf 'hooks=1\n' >> "$marker"
+            debug='tgwv2:step0 pid=[0-9]+ fail=marker_parse err=0' ;;
+        truncated) truncate -s -1 "$marker"
+            debug='tgwv2:step0 pid=[0-9]+ fail=marker_parse err=0' ;;
         missing) rm tgwv2_modules/TGWV2_DeepFront.dll
+            line1='trigger=attach marker=1 path=1 match=1 pin_err=0'
             result='host=1 host_abi=1 module=0 module_abi=0 hooks=0 shutdown=0' ;;
         hostless) rm tgwv2_modules/TGWV2Host.dll
-            result='host=0 host_abi=0 module=0 module_abi=0 hooks=0 shutdown=0' ;;
+            line1='trigger=attach marker=1 path=1 match=1 pin_err=0'
+            result='host=0 host_abi=0 module=0 module_abi=0 hooks=0 shutdown=0'
+            debug='tgwv2:step0 pid=[0-9]+ fail=host_load err=126' ;;
         wrong-abi) cp tgwv2_modules/TGWV2Host.dll tgwv2_modules/TGWV2_DeepFront.dll
+            line1='trigger=attach marker=1 path=1 match=1 pin_err=0'
             result='host=1 host_abi=1 module=1 module_abi=0 hooks=0 shutdown=0' ;;
-        positive|uppercase) result='host=1 host_abi=1 module=1 module_abi=1 hooks=0 shutdown=1' ;;
+        positive|uppercase|nocall)
+            line1='trigger=attach marker=1 path=1 match=1 pin_err=0'
+            result='host=1 host_abi=1 module=1 module_abi=1 hooks=0 shutdown=1' ;;
     esac
     cp "$scratch/fake.exe" "$exe"
     if [[ $name == digest ]]; then printf X | dd of="$exe" bs=1 seek=48 conv=notrunc status=none; fi
     timeout 30 "${isolated[@]}" "$wine/wine" "$PWD/$exe" "$name" >wine-output 2>&1 || fail "$name: export or unload test ($?)"
+    if [[ -n $debug ]]; then
+        grep -Eq "$debug" wine-output || fail "$name: expected debug breadcrumb"
+    elif grep -Fq 'tgwv2:step0' wine-output; then
+        fail "$name: unexpected debug breadcrumb"
+    fi
     shopt -s nullglob dotglob
     local files=("$dir"/*)
     if [[ -z $result ]]; then
@@ -67,11 +87,11 @@ check_case() (
         local pid=${BASH_REMATCH[1]} utc
         utc=$(cut -d' ' -f1 < "${files[0]}" | head -1)
         [[ $utc =~ ^utc=[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$ ]] || fail "$name: UTC"
-        printf '%s process=InstanceServerG64.exe pid=%s revision=%s build=17044257 match=1\n%s\n' \
-            "$utc" "$pid" "$revision" "$result" | cmp -s - "${files[0]}" || fail "$name: log bytes"
+        printf '%s process=InstanceServerG64.exe pid=%s revision=%s build=17044257 %s\n%s\n' \
+            "$utc" "$pid" "$revision" "$line1" "$result" | cmp -s - "${files[0]}" || fail "$name: log bytes"
     fi
     echo "Step 0 synthetic: $name"
 )
-for scenario in production positive uppercase elsewhere other digest no-marker extra truncated missing hostless wrong-abi; do
+for scenario in production positive uppercase nocall elsewhere other digest no-marker extra truncated missing hostless wrong-abi; do
     check_case "$scenario"
 done
