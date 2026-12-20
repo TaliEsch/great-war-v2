@@ -1,6 +1,6 @@
 # V2 plan · 20 December 2026
 
-> **[20 Dec decision](OWNER-DECISIONS.md#20-dec--field-switch-and-lua-bridge).** [S1](docs/tests/E93.md) changed the field but lost the opponent. No native retries. **Go DLL.** Prove installation and cleanup, notify Claude when ready, then run Step 0 after owner confirmation. Only the owner may set the launch option. No prefix edits.
+> **[20 Dec decision](OWNER-DECISIONS.md#20-dec--field-switch-and-lua-bridge).** [S1](docs/tests/E93.md) changed the field but lost the opponent. No native retries. **Go DLL.** Owner confirmed the launch option. Prove installation and cleanup, run Step 0, notify Claude at launch. Only the owner may set the launch option. No prefix edits.
 
 **Make a campaign feel like a fight for ground, not the same reset battle for each star.** A returning player should recognize the ground they took, face different decisions and play against an opponent subject to the same rules.
 

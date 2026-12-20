@@ -1,6 +1,6 @@
 # V2 feature ledger · 20 December 2026 · day 6
 
-> **[20 Dec decision](OWNER-DECISIONS.md#20-dec--field-switch-and-lua-bridge).** [S1](docs/tests/E93.md) changed the field but lost the opponent. No native retries. **Go DLL.** Prove installation and cleanup, notify Claude when ready, then run Step 0 after owner confirmation. Only the owner may set the launch option. No prefix edits.
+> **[20 Dec decision](OWNER-DECISIONS.md#20-dec--field-switch-and-lua-bridge).** [S1](docs/tests/E93.md) changed the field but lost the opponent. No native retries. **Go DLL.** Owner confirmed the launch option. Prove installation and cleanup, run Step 0, notify Claude at launch. Only the owner may set the launch option. No prefix edits.
 
 **Mechanics verified in-game: 6** ([ledger](features.json)). Latest: [rail logistics](docs/tests/E92.md) at 2026-12-20T08:47:12Z. Growth due **2026-12-22T08:47:12Z**. Better Ai test due **2026-12-20T08:57:53Z**. Claude flags stalls to the owner.
 

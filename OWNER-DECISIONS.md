@@ -2,7 +2,7 @@
 
 ## Active rules
 
-- [20 Dec decision](#20-dec--field-switch-and-lua-bridge): **S1 consumed: [P103b/E93](docs/tests/E93.md) reached the new terrain but lost the opponent. No native retries. Finish the guarded DLL setup and run Step 0 when ready.** At Step 0 ask the owner to set the launch option. No agent Steam changes or registry edits. Cut features may use the Lua bridge only after it passes in game.
+- [20 Dec decision](#20-dec--field-switch-and-lua-bridge): **S1 consumed: [P103b/E93](docs/tests/E93.md) reached the new terrain but lost the opponent. No native retries. Finish the guarded DLL setup and run Step 0 when ready.** Owner confirmed the setting. Notify Claude when Step 0 starts. No agent Steam changes or registry edits. Cut features may use the Lua bridge only after it passes in game.
 - [19 Dec](#19-dec--campaign-first): [Deep Front first](docs/designs/deep-front.md#production-plan), one map per region and native capture level, then season. Only [strip C](#17-dec--same-size-slices-and-captured-trenches) overlaps. Preserve facing, damage and [history](#17-dec--grade-depth-and-persistent-ground); pay to turn captured works or leave them. Held Ground not a substitute for a slide. [Engine safeguards](ARCHITECTURE.md#conditional-engine-fallback) apply. Home Front waits. Park Better AI until last.
 - [Two mechanics maximum](docs/SANITY.md). Build small, one design round, two packages then ship, cut or change method. Real test within 48 hours or shrink/cut. Grow the [verified mechanic count](#17-dec--verified-mechanics-and-milestones) every 48 hours, no resets. Update [both overviews](#evening-16-dec-2026--living-project-overview) and [ledger](PROGRESS.md).
 - [Daily integrated build](#evening-16-dec-2026--quality-and-time-budget); verified-only trial 22 Dec evening unless cancelled. At least through mid-January, no freeze or deadline. [Gameplay before tools](#17-dec--gameplay-before-tools). Freeze successful asset tools. [Maps are data](#17-dec--maps-as-data). ≤10 busy workers, 6 GB free admission.
@@ -40,6 +40,8 @@
 - **18 Dec · [Fixed regional maps](docs/designs/deep-front.md#production-plan):** hard-code one battlefield per region and native push depth, then apply stock seasonal variation to that same map. Plan mass production from the map study; no batch build yet.
 
 ## 20 Dec · field switch and Lua bridge
+
+**Owner via Claude, 10:04 UTC.** `[RUNS OK]`. The owner set and verified option A, Steam still offline. Step 0 may run after guarded setup. Tell Claude when it starts.
 
 **Owner via Claude, ~10:02 UTC.** Hold all runs during owner setup until Claude sends `[RUNS OK]`. Offline work continues.
 
