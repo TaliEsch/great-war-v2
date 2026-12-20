@@ -41,15 +41,15 @@ template <typename Fn, typename... Args> auto forward(const char* name, Args... 
         error = GetLastError();
         tgwv2::start_probe(self);
     }
-    if (real != nullptr && FreeLibrary(real) == 0) {
-        SetLastError(ERROR_INVALID_HANDLE);
+    if (real != nullptr) {
+        static_cast<void>(FreeLibrary(real));
     }
     SetLastError(error);
     return result;
 }
 } // namespace
 namespace tgwv2::proxy {
-// MinGW x64 explicit instantiations have the ABI names listed in version.def.
+// A pack preserves the eight Win32 arguments within the five-parameter lint limit; version.def names each instance.
 template <int Slot, typename... Args> DWORD WINAPI forward_wide_version_export(Args... args) {
     constexpr std::array kNames = {"VerFindFileA", "VerFindFileW", "VerInstallFileA", "VerInstallFileW"};
     return forward<DWORD(WINAPI*)(Args...)>(kNames[Slot], args...);

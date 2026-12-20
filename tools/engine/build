@@ -12,9 +12,12 @@ prepare "${out%/*}"
     dll TGWV2_DeepFront module.o
     bash "$root/tools/engine/audit" "$revision"
 )
+stage=$scratch/stage
+mkdir -m 700 -- "$stage" "$stage/tgwv2_modules"
+install -m 600 "$scratch/"TGWV2{Host,_DeepFront}.dll "$stage/tgwv2_modules/"
+install -m 600 "$scratch/version.dll" "$stage/"
 clean
-mkdir -m 700 -- "$out"
-mkdir -m 700 -- "$out/tgwv2_modules"
-install -m 600 "$scratch/"TGWV2{Host,_DeepFront}.dll "$out/tgwv2_modules/"
-install -m 600 "$scratch/version.dll" "$out/"
+# Same filesystem; -n can report success after skipping a late destination.
+mv -nT --no-copy -- "$stage" "$out"
+[[ ! -e $stage ]] || fail 'destination appeared during build'
 echo "Step 0 revision=$revision build=17044257 hooks=0"

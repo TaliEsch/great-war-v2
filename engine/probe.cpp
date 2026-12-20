@@ -114,11 +114,9 @@ void start_probe(HMODULE self) {
     }
     HANDLE thread = CreateThread(nullptr, 0, worker, owned, 0, nullptr);
     if (thread == nullptr) {
-        if (FreeLibrary(owned) == 0) {
-            SetLastError(ERROR_INVALID_HANDLE);
-        }
-    } else if (CloseHandle(thread) == 0) {
-        SetLastError(ERROR_INVALID_HANDLE);
+        static_cast<void>(FreeLibrary(owned));
+    } else {
+        static_cast<void>(CloseHandle(thread));
     }
 }
 } // namespace tgwv2

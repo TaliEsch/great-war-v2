@@ -12,7 +12,7 @@ compile tests/fake
 "${cc[@]}" fake.o fake.res -o fake.exe
 # Swap the pin only in this throwaway source copy, never in the production build.
 fingerprint=$(sha256sum fake.exe | cut -d' ' -f1)
-sed -i -E "s/28139912UL/$(stat -c %s fake.exe)UL/; s/[0-9a-f]{64}/$fingerprint/" engine/pin.hpp
+sed -i -E "s/\.bytes = [0-9]+UL/.bytes = $(stat -c %s fake.exe)UL/; s/[0-9a-f]{64}/$fingerprint/" engine/pin.hpp
 for unit in entry version probe; do compile "$unit"; done
 proxy
 grep -aFq "$fingerprint" version.dll

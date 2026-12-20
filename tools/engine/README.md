@@ -15,6 +15,6 @@ From a clean repository root under heavy admission, set `TWWF_CHECK_ENV` to the 
 - Tests first build production, then change **only a disposable archived copy** of the pin for the synthetic executable. The test fingerprint must be absent from production.
 
 ## Side effects
-- Successful build leaves only `version.dll`, `tgwv2_modules/TGWV2Host.dll` and `tgwv2_modules/TGWV2_DeepFront.dll` (0600). Discard incomplete output. Never package or commit binaries.
+- Successful build leaves only `version.dll`, `tgwv2_modules/TGWV2Host.dll` and `tgwv2_modules/TGWV2_DeepFront.dll` (0600). GNU `mv` publishes the staged directory by rename only, without replacing even a late empty destination. Never package or commit binaries.
 - Test uses a new temporary home, prefix and Wine server without desktop variables. No game or existing prefix. Teardown targets only that server; inspect scratch if interrupted.
 - The fake exercises the proxy exports and unload, then the script compares per-process evidence byte for byte or requires silence. This cannot establish Proton routing, real server activity or clean game shutdown.

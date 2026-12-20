@@ -85,7 +85,8 @@ inline HMODULE load_exact(const Path& path) {
 bool verified(const Path& executable);
 void start_probe(HMODULE self);
 namespace proxy {
+// Declare the eight-argument exports here so their MinGW symbols retain external linkage for version.def.
 template <int Slot, typename... Args> DWORD WINAPI forward_wide_version_export(Args... args);
-}
+} // namespace proxy
 } // namespace tgwv2
 #endif
