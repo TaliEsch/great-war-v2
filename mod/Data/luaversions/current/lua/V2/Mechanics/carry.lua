@@ -144,6 +144,13 @@ local function complete(report, cfg, util)
     return count == report.count
 end
 
+local function shared(cfg, util)
+    return util.integer(cfg.shift, cfg.height + 1, 2 * cfg.height - 2)
+        and cfg.shift % 1600 == 0
+        and util.integer(cfg.siteX, 1 - cfg.width, cfg.width - 1)
+        and util.integer(cfg.siteY, cfg.shift - cfg.height + 1, cfg.height - 1)
+end
+
 local function configured(cfg, util)
     return type(cfg.instance) == 'string'
         and #cfg.instance <= 64
@@ -155,6 +162,7 @@ local function configured(cfg, util)
         and cfg.limit == 128
         and util.integer(cfg.width, 1, 20000)
         and util.integer(cfg.height, 1, 20000)
+        and shared(cfg, util)
 end
 
 -- Only the temporary transfer may use a long string. Prefix never enters a saved slot.
@@ -223,15 +231,15 @@ end
 
 -- C3 isolates the unnumbered Basic behind X measured in E72. Never substitute
 -- a nearby trench, a newly dug trench or a repaired version of a damaged work.
-local function find(rows)
+local function find(rows, cfg)
     local result
     for _, line in ipairs(rows) do
         local u, v, angle = line:match('^%d+|B|F2|001|0|([^|]+)|([^|]+)|([^|]+)|800|800$')
-        if u and math.abs(tonumber(u) - 3380) <= 1 and math.abs(tonumber(v) - 13220) <= 1 then
+        if u and math.abs(tonumber(u) - cfg.siteX) <= 1 and math.abs(tonumber(v) - cfg.siteY) <= 1 then
             assert(not result, 'ambiguous X site')
             local face = tonumber(angle)
             assert(math.abs(face - 270) < 0.5 or math.abs(face + 90) < 0.5, 'wrong X facing')
-            result = { line = line, x = tonumber(u), y = tonumber(v) - 20800, angle = face }
+            result = { line = line, x = tonumber(u), y = tonumber(v) - cfg.shift, angle = face }
         end
     end
     return assert(result, 'no intact X work')
@@ -247,8 +255,8 @@ function rule.witness(opening, report, cfg, util)
         configured(cfg, util) and complete(opening, cfg, util) and complete(report, cfg, util),
         'incomplete battle'
     )
-    local target = find(report.rows)
-    assert(find(opening.rows).line == target.line, 'changed X work')
+    local target = find(report.rows, cfg)
+    assert(find(opening.rows, cfg).line == target.line, 'changed X work')
     return target
 end
 

@@ -1,5 +1,5 @@
 -- First-visit and second-visit IDs deliberately inhabit disjoint worlds.
-local function arrival(confirm, env, fixture, root, path, load, link, fault)
+local function arrival(confirm, env, fixture, root, path, load, link, fault, imports)
     local make, game, map, a, b = fixture.work_fixture(0, 0)
     map.SideAInfo.PlayerRef, map.SideBInfo.PlayerRef = a, b
     local left = make(22, 'COMMAND', -7660, -8380)
@@ -84,13 +84,7 @@ local function arrival(confirm, env, fixture, root, path, load, link, fault)
         end
         return item, ''
     end
-    env.require = function(key)
-        if key == 'MapScripts.V2_TESTSettlement' then
-            return load(root .. 'V2_TESTSettlement.lua', env)
-        end
-        confirm(key:match('^V2%.[%a%.]+$'))
-        return load(path .. key:gsub('%.', '/') .. '.lua', env)
-    end
+    imports(confirm, env, root, path, load)
     env.FillTrenchDataByInstance = function()
         error('stock fort')
     end
@@ -112,7 +106,7 @@ local function arrival(confirm, env, fixture, root, path, load, link, fault)
     return calls
 end
 
-return function(trial, confirm, root, source, host, factory, mailbox, begin, path)
+return function(trial, confirm, root, source, host, factory, mailbox, begin, path, imports)
     local function run(fault, expected)
         local link, log, settle = mailbox(confirm, fault)
         local requests = 0
@@ -134,6 +128,19 @@ return function(trial, confirm, root, source, host, factory, mailbox, begin, pat
                 reload = saved ~= nil,
                 saved = saved,
             }).V2_TESTSave
+        end
+        local function reloaded(result)
+            local reload = boot(result)
+            local data = reload.root.slots.carry.data
+            confirm(requests == 1 and not link.KV_Get('c3.ticket') and not link.KV_Get('c3.first'))
+            for _, key in ipairs({ 'opening', 'report' }) do
+                local original = result.root.slots.carry.data[key].rows
+                confirm(data[key].rows ~= original and #data[key].rows == #original)
+                for i, line in ipairs(original) do
+                    confirm(data[key].rows[i] == line)
+                end
+            end
+            confirm(not link.KV_Get('c3.last'))
         end
         local saved = boot()
         local function first_battle()
@@ -165,12 +172,16 @@ return function(trial, confirm, root, source, host, factory, mailbox, begin, pat
             return
         end
         confirm(requests == 1 and result.root.slots.carry.data.opening.rows[2], table.concat(log, '; '))
+        if fault == 'after return' then
+            reloaded(result)
+            return
+        end
         if fault == 'truncated' then
             link.KV_Set('c3.last', 'short')
         end
         local load, sandbox, restricted = host(source)
         local env = restricted and restricted:new():get_sandbox_env() or sandbox()
-        local calls = arrival(confirm, env, factory, root, path, load, link, fault)
+        local calls = arrival(confirm, env, factory, root, path, load, link, fault, imports)
         confirm(calls == (expected == 'no request' and 0 or 1), fault .. ': ' .. table.concat(log, '; '))
         if not expected then
             confirm(
@@ -184,6 +195,7 @@ return function(trial, confirm, root, source, host, factory, mailbox, begin, pat
         end
     end
     run('ok')
+    run('after return')
     for _, fault in ipairs({ 'loss', 'attacker', 'different', 'injured', 'manual', 'lost start', 'denied' }) do
         run(fault, 'no staging')
     end

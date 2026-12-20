@@ -62,6 +62,16 @@ local function mailbox(confirm, fault)
     end
 end
 
+local function imports(confirm, env, root, path, load)
+    env.require = function(key)
+        if key == 'MapScripts.V2_TESTSettlement' then
+            return load(root .. 'V2_TESTSettlement.lua', env)
+        end
+        confirm(key:match('^V2%.[%a%.]+$'))
+        return load(path .. key:gsub('%.', '/') .. '.lua', env)
+    end
+end
+
 local function battle(confirm, path, source, link, failure, host_fixture, factory, advance)
     local load, sandbox, restricted = host_fixture(source)
     local env = restricted and restricted:new():get_sandbox_env() or sandbox()
@@ -93,13 +103,7 @@ local function battle(confirm, path, source, link, failure, host_fixture, factor
     env.Get_Instance_Name = function()
         return failure == 'metz' and 'OTHER' or 'FAR_20x25_MAP_02_000_ALLIED_1916'
     end
-    env.require = function(key)
-        if key == 'MapScripts.V2_TESTSettlement' then
-            return load(root .. 'V2_TESTSettlement.lua', env)
-        end
-        confirm(key:match('^V2%.[%a%.]+$'))
-        return load(path .. key:gsub('%.', '/') .. '.lua', env)
-    end
+    imports(confirm, env, root, path, load)
     local offered = 0
     local function offer()
         offered = offered + 1
@@ -125,7 +129,7 @@ return function(trial, confirm, path, source, host_fixture, factory, revisit, ad
     if advance then
         advance(trial, confirm, root, source, host_fixture, factory, mailbox, function(link, fault)
             return battle(confirm, path, source, link, fault, host_fixture, factory, true)
-        end, path)
+        end, path, imports)
         if source then
             return
         end
