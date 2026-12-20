@@ -10,7 +10,7 @@ This plan and [ARCHITECTURE.md](ARCHITECTURE.md) are the project overview for ea
 
 **[19 Dec priorities](OWNER-DECISIONS.md#19-dec--campaign-first) supersede the [earlier AI order](OWNER-DECISIONS.md#18-dec--ai-and-ground-studies-released).**
 
-1. [Deep Front](#1-deep-front--load-the-battlefield-the-players-earned) first. Prove the guard restores the original install byte for byte on synthetic roots. Then check loading only, with no hooks.
+1. [Deep Front](#1-deep-front--load-the-battlefield-the-players-earned) first. Prove the guard restores the original install byte for byte on synthetic roots. Then [P104](workers/P104-contract.md) checks loading only, with no hooks, using the unchanged Day 6 menu as a control. No battle or third glare test.
 2. [Volunteer railheads](#2-rail-logistics--volunteer-railheads) verified. Leave the slot open for now. Better AI stays last.
 
 **[Six mechanics verified](PROGRESS.md), not six complete systems.** [Field Trials](docs/tests/E89.md) paid a research point after defeat. [Second Section](docs/tests/E83.md) verified a scouting choice, not the full offensive system. [One German wet/dry purchase](docs/tests/E74.md) is verified. Pause the extra weather check to test the next mechanic. No more depot attempts. Home Front still waits. Keep the four-run General 0.13 build for the owner trial. No new Relief design. Private studies are read-only hypotheses; bring only selected work through reviewed PRs. The [fortification study](OWNER-DECISIONS.md#18-dec--fortification-study-queued) is queued behind AI entry and HQ defence.
