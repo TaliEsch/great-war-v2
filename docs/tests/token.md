@@ -18,3 +18,7 @@ Use the identical seal for both sessions. Require stock campaign startup, a dist
 Require both full sequences without errors. Separate the saved string, exact field comparison and RAM refill. Missing or conflicting evidence is not success. On load the reader neither repairs the strings nor copies them from RAM. It regenerates all 128 expected records independently and checks the complete index set and every byte. Missing, extra, reordered, truncated or corrupt rows prevent refill. Only the short token goes through transient storage. No claim about a whole campaign’s capacity, placement, ownership, damage, other saves or real works.
 
 `front_memory.lua` with `token` replays the sealed script in the shipped sandbox with the stock strategic entry and host doubles. `test_token.lua` copies the token and row array between fresh environments and checks truncation, corruption, stale RAM and missing or failed reads. No actual serialization or game runtime in that replay.
+
+## Result · 20 Dec
+
+[Ordinary saves](E102.md) completed; the operator stopped on exit trouble. In a **separate** guarded pair Gemini saved the short-row field in P107e, then loaded that save in P107f after a complete restart. Claude independently confirmed both. The token and all 16,384 bytes matched. RAM was empty before the reload refill. This is not evidence for real works, multiple fronts or recovery from a different save. Never reuse [the long-string build](E101.md).

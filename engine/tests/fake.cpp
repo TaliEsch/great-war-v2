@@ -343,7 +343,8 @@ constexpr bool carryover_spec_check() {
         "rva_comp_id_structure=0x2030\nrva_vt_dmg_primary=0x2040\nrva_vt_dmg_secondary=0x2050\n"
         "rva_vt_trench_primary=0x2060\nrva_vt_trench_secondary=0x2070\nrva_ret_tactical_return=0x1400\n"
         "off_inst_obj_mgr=0x8\noff_obj_mgr_find_vslot=0x8\noff_dmg_cur_hp=0x10\noff_dmg_max_hp=0x14\n"
-        "off_dmg_sec_vt=0x18\noff_dmg_ctx_flags=0x8\noff_trench_occ_vec=0x10\noff_trench_sec_vt=0x28\n";
+        "off_dmg_sec_vt=0x18\noff_dmg_ctx_flags=0x8\noff_trench_occ_vec=0x10\noff_trench_sec_vt=0x28\n"
+        "off_inst_settings=0x10\noff_settings_strategic=0x8\n";
     tgwv2::carryover_spec::CarryoverSpec parsed{};
     return tgwv2::carryover_spec::parse(kGood4, parsed) && parsed.schema == 4UL && parsed.log_only == 1UL &&
            !tgwv2::carryover_spec::parse(kGood4.substr(1), parsed) &&

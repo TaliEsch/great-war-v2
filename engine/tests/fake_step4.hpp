@@ -61,9 +61,15 @@ struct FakeObjMgr {
     const FakeObjMgrVtable* vtable = nullptr;
 };
 
+struct FakeSettings {
+    std::uint64_t pad0 = 0;
+    std::uintptr_t strategic_ptr = 0;
+};
+
 struct FakeInstance {
     std::uint64_t pad0 = 0;
     FakeObjMgr* obj_mgr = nullptr;
+    FakeSettings* settings = nullptr;
 };
 
 struct FakeDamageCtx {
@@ -110,6 +116,7 @@ struct Step4World {
     FakeGameObject obj40{};
     FakeObjMgrVtable mgr_vt{};
     FakeObjMgr obj_mgr{};
+    FakeSettings settings{};
     FakeInstance instance{};
     int recreate_calls = 0;
     int cache_data_calls = 0;
@@ -279,7 +286,8 @@ inline void init_world4() {
     w.obj40 = {.id = 40UL, .dmg = &w.dmg40, .trench = nullptr, .structure = &w.struct40};
     w.mgr_vt = {.slot0 = 0U, .find_by_id = &fake_find_obj_by_id};
     w.obj_mgr = {.vtable = &w.mgr_vt};
-    w.instance = {.pad0 = 0U, .obj_mgr = &w.obj_mgr};
+    w.settings = {.pad0 = 0U, .strategic_ptr = 0U};
+    w.instance = {.pad0 = 0U, .obj_mgr = &w.obj_mgr, .settings = &w.settings};
     static_cast<void>(call_load_tactical_return(nullptr));
 }
 
@@ -354,6 +362,8 @@ inline bool append_addrs_and_offsets(SpecBuf& buf) {
         static_cast<unsigned long>(offsetof(FakeDamageCtx, flags)),
         static_cast<unsigned long>(offsetof(FakeTrench, occ_slots)),
         static_cast<unsigned long>(offsetof(FakeTrench, vt1)),
+        static_cast<unsigned long>(offsetof(FakeInstance, settings)),
+        static_cast<unsigned long>(offsetof(FakeSettings, strategic_ptr)),
     };
     for (std::size_t i = 0; i < offs.size(); ++i) {
         if (!append_hex_kv(buf, carryover_spec::kOffsetKeys[i], offs[i])) {
@@ -508,12 +518,16 @@ inline std::array<fake_step3::FakeVal, 2> make_hp_args(double obj_id, double hp)
     };
 }
 
-inline bool register_and_trigger_before_cache(fake_step3::FakeVm& vm) {
+inline bool register_before_cache(fake_step3::FakeVm& vm) {
     const fake_step3::FakeVal cb_val{
         .type = bridge::kLuaTFunction,
         .closure_id = fake_step3::new_closure(&vm, &fake_before_cache_lua_cb, 0),
     };
-    if (!expect_bool_res(vm, "On_Before_Cache_Tactical", &cb_val, 1, true)) {
+    return expect_bool_res(vm, "On_Before_Cache_Tactical", &cb_val, 1, true);
+}
+
+inline bool register_and_trigger_before_cache(fake_step3::FakeVm& vm) {
+    if (!register_before_cache(vm)) {
         return false;
     }
     world4().tactical_region_id = 32U;
@@ -555,11 +569,45 @@ inline int verify_step4_hp_ranges(fake_step3::FakeVm& vm) {
     return world4().dmg40.cur_hp == 500.0F ? 0 : 88;
 }
 
+inline int verify_step4_manual_load_resets(fake_step3::FakeVm& vm) {
+    Step4World& w = world4();
+    // Same-caller manual load after engine persistence reset (region_id == 0x7FFF) must clear KV and not arm return.
+    fake_cache_data(&w.instance);
+    w.tactical_region_id = 0x7FFFU;
+    if (!call_load_tactical_return(&w.obj_mgr) || !expect_bool_res(vm, "Is_Tactical_Return", nullptr, 0, false) ||
+        !expect_kv_value(vm, {.key = "df_battle_out", .expected = "", .want_nil = true})) {
+        return 83;
+    }
+    w.tactical_region_id = 32U;
+    const fake_step3::FakeVal nil_val{.type = bridge::kLuaTNil};
+    if (!expect_bool_res(vm, "On_Before_Cache_Tactical", &nil_val, 1, true)) {
+        return 84;
+    }
+    fake_cache_data(&w.instance);
+    if (w.before_cache_cb_calls != 2) {
+        return 84;
+    }
+    if (!call_load_manual(&w.obj_mgr) || !expect_bool_res(vm, "Is_Tactical_Return", nullptr, 0, false) ||
+        !expect_kv_value(vm, {.key = "df_battle_out", .expected = "", .want_nil = true})) {
+        return 85;
+    }
+    return 0;
+}
+
 inline int verify_step4_tactical_return(fake_step3::FakeVm& vm) {
     Step4World& w = world4();
-    if (!register_and_trigger_before_cache(vm)) {
+    if (!register_before_cache(vm)) {
         return 78;
     }
+    // Strategic-exit Cache_Data (non-null strategic_ptr) must not fire before-cache or mark battle_cached.
+    w.settings.strategic_ptr = 1U;
+    w.tactical_region_id = 32U;
+    fake_cache_data(&w.instance);
+    if (w.before_cache_cb_calls != 0) {
+        return 78;
+    }
+    w.settings.strategic_ptr = 0U;
+    fake_cache_data(&w.instance);
     if (w.before_cache_cb_calls != 1 || !call_load_tactical_return(&w.obj_mgr)) {
         return 79;
     }
@@ -571,19 +619,7 @@ inline int verify_step4_tactical_return(fake_step3::FakeVm& vm) {
         !expect_bool_res(vm, "Consume_Tactical_Return", nullptr, 0, false)) {
         return 82;
     }
-    const fake_step3::FakeVal nil_val{.type = bridge::kLuaTNil};
-    if (!expect_bool_res(vm, "On_Before_Cache_Tactical", &nil_val, 1, true)) {
-        return 83;
-    }
-    fake_cache_data(&w.instance);
-    if (w.before_cache_cb_calls != 1) {
-        return 84;
-    }
-    if (!call_load_manual(&w.obj_mgr) || !expect_bool_res(vm, "Is_Tactical_Return", nullptr, 0, false) ||
-        !expect_kv_value(vm, {.key = "df_battle_out", .expected = "", .want_nil = true})) {
-        return 85;
-    }
-    return 0;
+    return verify_step4_manual_load_resets(vm);
 }
 
 inline int verify_step4_mutations_and_return(fake_step3::FakeVm& vm) {

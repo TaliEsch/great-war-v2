@@ -15,7 +15,7 @@ namespace tgwv2::carryover_spec {
 inline constexpr std::size_t kMaxSpecBytes = 4096U;
 inline constexpr std::size_t kHelperCount = 6U;
 inline constexpr std::size_t kAddrCount = 9U;
-inline constexpr std::size_t kOffsetCount = 8U;
+inline constexpr std::size_t kOffsetCount = 10U;
 
 enum class HelperId : std::uint8_t {
     kGetCurrentInstance = 0,
@@ -47,6 +47,8 @@ enum class OffId : std::uint8_t {
     kDmgCtxFlags = 5,
     kTrenchOccVec = 6,
     kTrenchSecondaryVt = 7,
+    kInstSettings = 8,
+    kSettingsStrategic = 9,
 };
 
 // Runtime-loaded Deep Front carry-over specification (schema=4).
@@ -76,8 +78,8 @@ inline constexpr std::array<std::string_view, kAddrCount> kAddrKeys = {
 };
 
 inline constexpr std::array<std::string_view, kOffsetCount> kOffsetKeys = {
-    "off_inst_obj_mgr", "off_obj_mgr_find_vslot", "off_dmg_cur_hp",     "off_dmg_max_hp",
-    "off_dmg_sec_vt",   "off_dmg_ctx_flags",      "off_trench_occ_vec", "off_trench_sec_vt",
+    "off_inst_obj_mgr",  "off_obj_mgr_find_vslot", "off_dmg_cur_hp",    "off_dmg_max_hp",    "off_dmg_sec_vt",
+    "off_dmg_ctx_flags", "off_trench_occ_vec",     "off_trench_sec_vt", "off_inst_settings", "off_settings_strategic",
 };
 
 namespace detail {
@@ -119,7 +121,8 @@ constexpr bool valid_offsets(const CarryoverSpec& out) {
     const auto off = [&out](OffId id) { return out.offsets[static_cast<std::size_t>(id)]; };
     const bool aligned8 = (off(OffId::kInstObjMgr) % 8UL) == 0UL && (off(OffId::kObjMgrFindVslot) % 8UL) == 0UL &&
                           (off(OffId::kDmgSecondaryVt) % 8UL) == 0UL && (off(OffId::kTrenchOccVec) % 8UL) == 0UL &&
-                          (off(OffId::kTrenchSecondaryVt) % 8UL) == 0UL;
+                          (off(OffId::kTrenchSecondaryVt) % 8UL) == 0UL && (off(OffId::kInstSettings) % 8UL) == 0UL &&
+                          (off(OffId::kSettingsStrategic) % 8UL) == 0UL;
     const bool aligned4 = (off(OffId::kDmgCurHp) % 4UL) == 0UL && (off(OffId::kDmgMaxHp) % 4UL) == 0UL &&
                           (off(OffId::kDmgCtxFlags) % 4UL) == 0UL;
     const bool bounded = off(OffId::kInstObjMgr) < 0x1000UL && off(OffId::kObjMgrFindVslot) < 0x400UL &&
@@ -127,7 +130,8 @@ constexpr bool valid_offsets(const CarryoverSpec& out) {
                          off(OffId::kDmgSecondaryVt) > 0UL && off(OffId::kDmgSecondaryVt) < 0x400UL &&
                          off(OffId::kDmgCtxFlags) >= 4UL && off(OffId::kDmgCtxFlags) < 0x60UL &&
                          off(OffId::kTrenchOccVec) < 0x400UL && off(OffId::kTrenchSecondaryVt) > 0UL &&
-                         off(OffId::kTrenchSecondaryVt) < 0x2000UL;
+                         off(OffId::kTrenchSecondaryVt) < 0x2000UL && off(OffId::kInstSettings) < 0x1000UL &&
+                         off(OffId::kSettingsStrategic) < 0x2000UL;
     return aligned8 && aligned4 && bounded;
 }
 
