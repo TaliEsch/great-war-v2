@@ -2,7 +2,7 @@
 
 ## Active rules
 
-- [20 Dec decision](#20-dec--field-switch-and-lua-bridge): **S1 stopped in setup. Prepare the DLL route offline, same mechanic. No Step 0 or native retry without owner direction.** At Step 0 ask the owner to set the launch option. No agent Steam changes or registry edits. Cut features may use the Lua bridge only after it passes in game.
+- [20 Dec decision](#20-dec--field-switch-and-lua-bridge): **S1 setup stop: rerun as P103b only. Keep DLL preparation offline, same mechanic. No Step 0 until S1 fails or the owner directs it.** At Step 0 ask the owner to set the launch option. No agent Steam changes or registry edits. Cut features may use the Lua bridge only after it passes in game.
 - [19 Dec](#19-dec--campaign-first): [Deep Front first](docs/designs/deep-front.md#production-plan), one map per region and native capture level, then season. Only [strip C](#17-dec--same-size-slices-and-captured-trenches) overlaps. Preserve facing, damage and [history](#17-dec--grade-depth-and-persistent-ground); pay to turn captured works or leave them. Held Ground not a substitute for a slide. [Conditional engine decision](#19-dec--deep-front-engine-condition) pending. Home Front waits. Park Better AI until last.
 - [Two mechanics maximum](docs/SANITY.md). Build small, one design round, two packages then ship, cut or change method. Real test within 48 hours or shrink/cut. Grow the [verified mechanic count](#17-dec--verified-mechanics-and-milestones) every 48 hours, no resets. Update [both overviews](#evening-16-dec-2026--living-project-overview) and [ledger](PROGRESS.md).
 - [Daily integrated build](#evening-16-dec-2026--quality-and-time-budget); verified-only trial 22 Dec evening unless cancelled. At least through mid-January, no freeze or deadline. [Gameplay before tools](#17-dec--gameplay-before-tools). Freeze successful asset tools. [Maps are data](#17-dec--maps-as-data). ≤10 busy workers, 6 GB free admission.
@@ -40,6 +40,8 @@
 - **18 Dec · [Fixed regional maps](docs/designs/deep-front.md#production-plan):** hard-code one battlefield per region and native push depth, then apply stock seasonal variation to that same map. Plan mass production from the map study; no batch build yet.
 
 ## 20 Dec · field switch and Lua bridge
+
+**Owner via Claude, 09:4x UTC.** P103 stopped in setup. Rerun S1 now as **P103b**, same sealed kit, no new design or review round. Schedule away from suspected desktop interruptions (cause unknown). Keep the independent agreement and safety gates. Report immediately. No further switch authorized.
 
 **Owner via Claude, ~09:35 UTC.** Use option A of the Proton loading study. When DLL Step 0 is due, ask Claude for the **owner** to set the Steam launch option `WINEDLLOVERRIDES="version=n,b" %command%`. The owner alone does this. No tooling edits to the prefix or `user.reg`. This supersedes the earlier loading choice only. No change to crash reporting, offline play, installation guards or the Step 0 gate.
 

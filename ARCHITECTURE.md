@@ -1,6 +1,6 @@
 # V2 architecture · 20 December 2026
 
-> **[20 Dec decision](OWNER-DECISIONS.md#20-dec--field-switch-and-lua-bridge).** [S1](workers/P103-contract.md) stopped before Engage. Reported immediately. Prepare the DLL route offline. **No Step 0 or native retry without owner direction.** Only the owner may set the launch option. No prefix edits.
+> **[20 Dec decision](OWNER-DECISIONS.md#20-dec--field-switch-and-lua-bridge).** [S1](workers/P103-contract.md) stopped before Engage. **Rerun once as P103b**, same seal, report immediately. Prepare the DLL route offline. Only the owner may set the launch option. No prefix edits.
 
 **One Lua runtime per VM, one shared development toolchain, many data sets.** Read with [PLAN.md](PLAN.md). These are the project overview: update both at each change of plan or structure, not only at handoff. The [owner decisions](OWNER-DECISIONS.md) and [SANITY](docs/SANITY.md) bind. [PROGRESS](PROGRESS.md) records which parts have real-game proof.
 

@@ -1,6 +1,6 @@
 # V2 feature ledger · 20 December 2026 · day 6
 
-> **[20 Dec decision](OWNER-DECISIONS.md#20-dec--field-switch-and-lua-bridge).** [S1](workers/P103-contract.md) stopped before Engage. Reported immediately. Prepare the DLL route offline. **No Step 0 or native retry without owner direction.** Only the owner may set the launch option. No prefix edits.
+> **[20 Dec decision](OWNER-DECISIONS.md#20-dec--field-switch-and-lua-bridge).** [S1](workers/P103-contract.md) stopped before Engage. **Rerun once as P103b**, same seal, report immediately. Prepare the DLL route offline. Only the owner may set the launch option. No prefix edits.
 
 **Mechanics verified in-game: 5** ([ledger](features.json)). Latest: [lessons and doctrine](docs/tests/E89.md) at 2026-12-20T04:31:25Z. Growth due **2026-12-22T04:31:25Z**. Better Ai test due **2026-12-20T08:57:53Z**. Claude flags stalls to the owner.
 
@@ -15,7 +15,7 @@
 ## Active slots
 
 1. **[Deep Front](docs/designs/deep-front.md#production-plan):** fixed maps by region and depth, then stock seasons. Preserve works and damage. Restored first on 18 Dec. Started 19 Dec 07:00:40 UTC, [P82](docs/tests/E72.md) exercised capture at 09:55. [P96/E86](docs/tests/E86.md): client crash. [S1](workers/P103-contract.md) stopped before the [new trigger](ARCHITECTURE.md#switch-timing). Never launch the early seal. [DLL setup in parallel](OWNER-DECISIONS.md#20-dec--field-switch-and-lua-bridge), same mechanic. Defer wire and Home Front.
-2. Open after [Abbeville](docs/tests/E92.md). **Next expected: Deep Front**, 20 Dec. Next run pending the owner’s decision on S1. Neither a DLL load nor a field change alone earns credit. Keep [P85](workers/P85-contract.md) deferred.
+2. Open after [Abbeville](docs/tests/E92.md). **Next expected: Deep Front**, 20 Dec. P103b only, same seal. Neither a DLL load nor a field change alone earns credit. Keep [P85](workers/P85-contract.md) deferred.
 
 ## Latest results · 20 Dec UTC
 
