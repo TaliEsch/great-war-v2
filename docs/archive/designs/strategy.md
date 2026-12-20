@@ -1,8 +1,8 @@
 # Same ground, different battles
 
 * **Author:** OpenChamber · 15 December 2026
-* **Status:** Review findings resolved in this proposal. Awaiting owner approval of direction only.
-* **Scope:** Private single-player design. No mod, runtime, distribution or deployment authorised.
+* **Status:** Historical 15 Dec strategy draft (archived); superseded by [PLAN.md](../../../PLAN.md) and [docs/designs/campaign-v2.md](../../designs/campaign-v2.md).
+* **Scope:** Original 15 Dec pre-approval design snapshot; active mod permissions are governed by [OWNER-DECISIONS.md](../../../OWNER-DECISIONS.md#active-rules).
 
 ## Overview
 
@@ -14,17 +14,17 @@ Start with **one change of objective in the role that feels repetitive**. Find o
 
 ## The Problem
 
-> “It's more that it's the exact same battle repeated a bunch of times. Little strategy.” — [Owner](../../OWNER-DECISIONS.md)
+> “It's more that it's the exact same battle repeated a bunch of times. Little strategy.” — [Owner](../../../OWNER-DECISIONS.md)
 
 The priority is settled: **variety between battles and choices inside them**. Which role, decision and game mechanism contribute most is still open. More campaign incentives could make the player repeat an unwanted battle more often.
 
 Three different constraints matter:
 
-* **Orders are not battles.** All 16 scheduled primary **campaign** orders use `CaptureRegionStrategic`. They direct the war toward taking regions. They are not 16 tactical scripts. Of 55 secondary requirements, 36 concern destruction or research. The old `CaptureObjectTactical` example counts captures; it does not demonstrate continuous ownership. Replacing a headline or paying for a capture would not change how the field plays. [03 §§1–2](../03-code-study.md)
-* **Many fronts can draw from few situations.** Twenty of 29 initially contested connections lack fixed assignments. The general pool has eleven layout pairs. All 22 entries reference the same base battle script. Templates, available forces and retained works can differ; neither repetition rates nor the cause of a particular dull fight are established. [03 §3](../03-code-study.md)
-* **The opponent has alternatives on paper.** The field commander can reconsider after a setback and can choose the same point again. A repeat arrival does not reveal what it chose, what was affordable or whether movement succeeded. Static definitions are not play traces. [03 §6](../03-code-study.md)
+* **Orders are not battles.** All 16 scheduled primary **campaign** orders use `CaptureRegionStrategic`. They direct the war toward taking regions. They are not 16 tactical scripts. Of 55 secondary requirements, 36 concern destruction or research. The old `CaptureObjectTactical` example counts captures; it does not demonstrate continuous ownership. Replacing a headline or paying for a capture would not change how the field plays. [03 §§1–2](../../03-code-study.md)
+* **Many fronts can draw from few situations.** Twenty of 29 initially contested connections lack fixed assignments. The general pool has eleven layout pairs. All 22 entries reference the same base battle script. Templates, available forces and retained works can differ; neither repetition rates nor the cause of a particular dull fight are established. [03 §3](../../03-code-study.md)
+* **The opponent has alternatives on paper.** The field commander can reconsider after a setback and can choose the same point again. A repeat arrival does not reveal what it chose, what was affordable or whether movement succeeded. Static definitions are not play traces. [03 §6](../../03-code-study.md)
 
-The [68 selected accounts](../02-design-strategy.md#second-pass--what-survived-the-patches) include 17 tagged “Same solution / shallow repertoire”, 14 “Orders / feedback / convenience”, 13 “AI behaviour / privilege” and 13 “Little effect / resets”. Tags overlap; these are not population rates. One player tired of repeated attacks even with easier conquest but remembered a defence fondly. An interesting defence cannot demonstrate that attacks are fixed.
+The [68 selected accounts](../initial/02-design-strategy.md#second-pass--what-survived-the-patches) include 17 tagged “Same solution / shallow repertoire”, 14 “Orders / feedback / convenience”, 13 “AI behaviour / privilege” and 13 “Little effect / resets”. Tags overlap; these are not population rates. One player tired of repeated attacks even with easier conquest but remembered a defence fondly. An interesting defence cannot demonstrate that attacks are fixed.
 
 ## Goals
 
@@ -82,7 +82,7 @@ campaign chooses field and forces → instance sets layout and starting state
 
 **Objective** means what the player is trying to accomplish locally. **Layout** means the whole playable field package. The Belgian *linked* and *split* versions use different arrangements of control points on the same terrain; object, movement and template data also differ. Their labels do not prove shared ownership or a particular route. **Situation** means the state in which the job is attempted. **Enemy behaviour** means the response to that state. Change one at a time before combining them.
 
-There is a shipped precedent for changing jobs. Historical Verdun asks the player to **take C → hold C → hold C while gaining B → defend both**. Timers, resources and opposition also change. It is a reference for staging, not a controlled test or proof of campaign compatibility. [03 §10](../03-code-study.md#10--follow-up-leads-from-the-brainstorm)
+There is a shipped precedent for changing jobs. Historical Verdun asks the player to **take C → hold C → hold C while gaining B → defend both**. Timers, resources and opposition also change. It is a reference for staging, not a controlled test or proof of campaign compatibility. [03 §10](../../03-code-study.md#10--follow-up-leads-from-the-brainstorm)
 
 ### Ranked roadmap
 
@@ -118,9 +118,9 @@ These are alternatives for **one** field, not extra chores layered together. Use
 
 **A worked reversal.** Under Consolidate, the player commits the last available reserve to a newly gained point and gives up a second opportunity. On the next attempt the same point is already secure, so that commitment goes elsewhere. That is a possible depth signal only if both options were live and the state difference mattered. Switching to Restore a pair and accepting a temporary loss instead shows breadth. Repeating the same clicks under a new caption shows neither.
 
-**Data before Lua.** Use the documented `Data/XML/ModConfig.xml` and targeted instance additions, not a wholesale base-file replacement. Require proof of the exact definition loaded by both presentation and single-player simulation, a clean unchanged comparison and a disabled comparison. A menu title alone is insufficient. If registration cannot be isolated or proven, stop. This proof is required for the chosen field before a script change, not an excuse to build unrelated tooling. [01 · Loader and field hooks](../01-modding-map.md)
+**Data before Lua.** Use the documented `Data/XML/ModConfig.xml` and targeted instance additions, not a wholesale base-file replacement. Require proof of the exact definition loaded by both presentation and single-player simulation, a clean unchanged comparison and a disabled comparison. A menu title alone is insufficient. If registration cannot be isolated or proven, stop. This proof is required for the chosen field before a script change, not an excuse to build unrelated tooling. [01 · Loader and field hooks](../../01-modding-map.md)
 
-**Local rules only.** In a separately approved scenario, associate an existing field script with just that instance before proposing any new behaviour. Trace `VictoryCPCheck`, `ServerTacticalStrategicScriptEvent_Handler` and `MainObjectiveTimerComplete` in the wired `FAR_20x22_MAP_03.lua`, and the Verdun phase example. Confirm that authoritative live ownership and the start of settlement are distinguishable. The proposed local rule moves from inactive to eligible to one final result. A witnessed loss ends continuous retention; ignored or duplicated notifications must not restart it. Freeze at the last live state, before surrender can award the remaining points. If ordering is ambiguous, disable the rule rather than infer success. Check simultaneous captures, missed triggers, repeated notifications, timer expiry, offers accepted and declined, surrender, no transition and restart. Verify the player sees the active condition and its result; an objective pane is not the victory calculation. Never replace stock scoring or write strategic rewards. [03 §2](../03-code-study.md#2--why-a-won-battle-can-feel-like-a-draw)
+**Local rules only.** In a separately approved scenario, associate an existing field script with just that instance before proposing any new behaviour. Trace `VictoryCPCheck`, `ServerTacticalStrategicScriptEvent_Handler` and `MainObjectiveTimerComplete` in the wired `FAR_20x22_MAP_03.lua`, and the Verdun phase example. Confirm that authoritative live ownership and the start of settlement are distinguishable. The proposed local rule moves from inactive to eligible to one final result. A witnessed loss ends continuous retention; ignored or duplicated notifications must not restart it. Freeze at the last live state, before surrender can award the remaining points. If ordering is ambiguous, disable the rule rather than infer success. Check simultaneous captures, missed triggers, repeated notifications, timer expiry, offers accepted and declined, surrender, no transition and restart. Verify the player sees the active condition and its result; an objective pane is not the victory calculation. Never replace stock scoring or write strategic rewards. [03 §2](../../03-code-study.md#2--why-a-won-battle-can-feel-like-a-draw)
 
 ### Layouts and situations
 
@@ -132,13 +132,13 @@ On a fixed package try **fresh versus previously worked ground**, **the same rol
 
 For a **human defender** seeing the same response after a setback, first separate target selection, commitment and visible arrival. If later authorised, trace the existing `OffenseManager.Director` repulse path and `GetPriorityTargets` result at its normal decision. Reuse one evaluation; a second can consume randomness. Only consider changing the tie choice between distinct, already eligible, equal-scored candidates with the previous target still among them. Keep a possible repeat and all ordinary checks. If such ties never matter, reject this proposal rather than silently widening it.
 
-For a **human attacker** facing the same defence, investigate `DefenseUpdate`, `RequestAssets` and the defensive branch's wait, eligibility and return decisions. Determine whether two competing points ever qualify and whether resources are actually available. If they do, compare the existing priority with one alternative ordering of those already eligible requests. Don't import the attacking policy, add money, change the defence floor or trigger a compulsory response. Preserve fallback, rush, ceasefire and surrender paths. If the role, decision or mission scope cannot be isolated, stop. [03 §6](../03-code-study.md)
+For a **human attacker** facing the same defence, investigate `DefenseUpdate`, `RequestAssets` and the defensive branch's wait, eligibility and return decisions. Determine whether two competing points ever qualify and whether resources are actually available. If they do, compare the existing priority with one alternative ordering of those already eligible requests. Don't import the attacking policy, add money, change the defence floor or trigger a compulsory response. Preserve fallback, rush, ceasefire and surrender paths. If the role, decision or mission scope cannot be isolated, stop. [03 §6](../../03-code-study.md)
 
 For either role compare choices, arrivals, response time, spending, losses and the player's next decision. A change that merely wins more often, repeats a different script or exploits hidden information fails. A campaign-specific profile must be investigated in that mode; a skirmish is not a proxy for its code path.
 
 ### Campaign work comes last
 
-**Carry a proven situation into a new war, not a different map into an old battle.** Hazebrouck–Lille (57↔43) is an occupied, initially unassigned candidate in both starts. Compare ordinary random assignment against separate fresh linked and split bindings. Verify reciprocal markers and replacement rather than append. The split version is excluded from the normal pool for unknown reasons. Stop immediately on a duplicate connection, wrong instance or orientation, blocked access, unexpected changes elsewhere or failure to retain the same field on return. A binding can spread breadth across fronts, not generate depth by itself. [03 §10](../03-code-study.md#10--follow-up-leads-from-the-brainstorm)
+**Carry a proven situation into a new war, not a different map into an old battle.** Hazebrouck–Lille (57↔43) is an occupied, initially unassigned candidate in both starts. Compare ordinary random assignment against separate fresh linked and split bindings. Verify reciprocal markers and replacement rather than append. The split version is excluded from the normal pool for unknown reasons. Stop immediately on a duplicate connection, wrong instance or orientation, blocked access, unexpected changes elsewhere or failure to retain the same field on return. A binding can spread breadth across fronts, not generate depth by itself. [03 §10](../../03-code-study.md#10--follow-up-leads-from-the-brainstorm)
 
 **Broaden orders only if the fight changes.** A regional defence assignment rather than capture could direct attention to holding an existing front. Verify `DefendRegionStrategic` recognition, target ownership, expiry, both factions and manual/automatic credit before proposing a new scheduled ID. XML describes a condition; campaign Lua schedules it. Do not repurpose a live ID, silently substitute an easier paid task or infer retention from capture. Competing treasury expenditures are a strategic choice, not a reason to stop a battle unless continuing measurably removes the later option. Trace theatre vetoes before changing campaign aggression.
 
@@ -168,7 +168,7 @@ Author's decisions for this proposal:
 
 ## Future Improvements
 
-The [18 comparisons and historical sources](../02-design-strategy.md#borrow-the-decision-not-the-setting) suggest ways to vary local aims on a slow front. These are separate possibilities, not a commitment to build a generator.
+The [18 comparisons and historical sources](../initial/02-design-strategy.md#borrow-the-decision-not-the-setting) suggest ways to vary local aims on a slow front. These are separate possibilities, not a commitment to build a generator.
 
 * **Choose which local success to keep.** Treat one commitment as having two mutually exclusive uses, as a card does in *Paths of Glory*. Combine *Tannenberg*'s distinct places with *Verdun*'s reversal of initiative. Drop any pairing with an always-safe choice.
 * **Change the situation, not the rules midway without warning.** Borrow *XCOM*'s combinations and *FTL*'s changing opportunity costs. Offer a small curated set of objective–field pairs, announce the condition before commitment and exclude incompatible states. A new name on the same solution does not count.
@@ -178,7 +178,7 @@ The [18 comparisons and historical sources](../02-design-strategy.md#borrow-the-
 
 ## Additional Resources
 
-[Brief](../../BRIEF.md) · [Owner decisions](../../OWNER-DECISIONS.md) · [01 · Official routes and limits](../01-modding-map.md) · [02 · Evidence and comparisons](../02-design-strategy.md) · [03 · Source study](../03-code-study.md). The battle-first ranking here supersedes the earlier research proposals.
+[Brief](../initial/BRIEF.md) · [Owner decisions](../../../OWNER-DECISIONS.md) · [01 · Official routes and limits](../../01-modding-map.md) · [02 · Evidence and comparisons](../initial/02-design-strategy.md) · [03 · Source study](../../03-code-study.md). The battle-first ranking here supersedes the earlier research proposals.
 
 ## Detailed Implementation Plan
 

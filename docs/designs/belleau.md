@@ -1,6 +1,6 @@
 # Belleau Wood · A foothold · EGM-lite D1 + D5
 
-15 Dec 2026 · private skirmish prototype. [Plan audit](../04-dev-plans.md) · [strategy](strategy.md). Not a recovered mission or a claim to have recreated the geography.
+15 Dec 2026 · private skirmish prototype. [Plan audit](../04-dev-plans.md) · [strategy](../archive/designs/strategy.md). Not a recovered mission or a claim to have recreated the geography.
 
 **Question.** Once I take a point, do I keep people there long enough to make the gain stick, or press elsewhere before the normal clock runs out? The [American Battle Monuments Commission](https://www.abmc.gov/cemeteries-memorials/europe/belleau-wood) describes the capture of Bouresches on 6 June and the protracted struggle in the wood that month. Separate gaining from keeping, without equating sixty seconds with a historical duration. Recommend Allied player, late-war settings; the mirrored challenge for Central is a game variant, not a claim of historical symmetry. French Woods is the developer's proxy (Instances.xml:4024); select the late art/terrain from :4095, not a new map. Real geography remains separate work.
 

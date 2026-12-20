@@ -1,6 +1,8 @@
 # Bourlon · sparse evidence · 16 Dec 2026 (W20)
 
-[Decision and limits](../designs/bourlon-objects.md) · [package](../../workers/W20.md) · [scripts](../../tools/bourlon_objects/)
+> **Historical W20 (16 Dec) sparse evidence.** Pre-W33 tool paths mentioned below (`tools/bourlon*`, `tools/relief_alt`, `tools/landscape`) were consolidated under [tools/maps/](../../tools/maps/README.md); treat as historical evidence, not a runnable CLI guide.
+
+[Decision and limits](../designs/bourlon-objects.md) · [package](../../workers/W20.md) · pre-W33 `tools/bourlon_objects/` (superseded by [tools/maps/mapformat/sob.py](../../tools/maps/mapformat/sob.py))
 
 ## Private stand
 

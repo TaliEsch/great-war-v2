@@ -1,5 +1,7 @@
 # W11 · St Quentin, 15 December 2026 · drop the optional duty
 
+> **Historical W11 (15 Dec) dropped objective study.** Pre-W33 tool paths mentioned below (`tools/bourlon*`, `tools/relief_alt`, `tools/landscape`) were consolidated under [tools/maps/](../../tools/maps/README.md); treat as historical evidence, not a runnable CLI guide.
+
 **Keep the field, not this objective.** [Foothold](../designs/relief-alt.md) changes the apparent answer from “send to the missing point” to **“send to Station”** for Central. Under one opposing order that looks like a switch from defence to expansion. It is the *same destination*. Under the other order only the expansion replicates as a winner. Allied has no clean exact-pair winner. No qualifying reversal versus both controls. Recommend **neither D3 nor Foothold** for integration. No finding here about standard victory, real access, players, AI, game balance or historical outcomes. Zero live observations.
 
 ## What was compared

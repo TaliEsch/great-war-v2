@@ -1,9 +1,9 @@
 # When does the battle become predictable?
-> Historical brainstorm, before the [owner’s answer](../../OWNER-DECISIONS.md). The [resolved strategy proposal](../designs/strategy.md) supersedes the staging below: battle variety first, not an aftermath branch.
+> Historical brainstorm, before the [owner’s answer](../../../OWNER-DECISIONS.md). The [resolved strategy proposal](../designs/strategy.md) supersedes the staging below: battle variety first, not an aftermath branch.
 
 * **Author:** OpenChamber
 * **Date:** 2026-12-15
-* **Stage:** Brainstorm synthesis for drafting, not an approval. [Owner direction](../../OWNER-DECISIONS.md) · [owner checkpoint](questions.md)
+* **Stage:** Brainstorm synthesis for drafting, not an approval. [Owner direction](../../../OWNER-DECISIONS.md) · [owner checkpoint](questions.md)
 
 ## Overview
 
@@ -13,7 +13,7 @@ The first proposal could have made the player fight **more of the battles they a
 
 ## Analysis
 
-[68 accounts](../02-design-strategy.md#second-pass--what-survived-the-patches) are leads, not votes on what the owner wants. S15 still tired of one-star assaults but remembers a defence; S11 likes the crisis created by earlier economy; S23 likes recurring ground; R5 wants actual possession. [03 §§1–6](../03-code-study.md) finds 16 primary IDs with one verb, 36 of 55 secondary requirements about destruction or research, four possible hard choices per side and eleven general layout pairs. The field commander already reconsiders targets. We don't know the frequency of any particular experience. These findings came **after** the reviews; they change the proposals, not the reports.
+[68 accounts](../initial/02-design-strategy.md#second-pass--what-survived-the-patches) are leads, not votes on what the owner wants. S15 still tired of one-star assaults but remembers a defence; S11 likes the crisis created by earlier economy; S23 likes recurring ground; R5 wants actual possession. [03 §§1–6](../../03-code-study.md) finds 16 primary IDs with one verb, 36 of 55 secondary requirements about destruction or research, four possible hard choices per side and eleven general layout pairs. The field commander already reconsiders targets. We don't know the frequency of any particular experience. These findings came **after** the reviews; they change the proposals, not the reports.
 
 ### Three ways to vary a familiar situation
 
@@ -23,7 +23,7 @@ The first proposal could have made the player fight **more of the battles they a
 | **Keep the opponent readable, change its second decision.** Let a setback matter at the next ordinary planning opportunity. Verdun's reversals + XCOM's changing situations. | On one front compare holding everything back for the expected repeat with having to reconsider where the next demand falls. Also compare a change in purpose: taking, then holding, then having two responsibilities. | Existing selection can already move on. A rule that always switches is as exploitable as a rule that never does. Keep the normal manager and budget. A relief scenario that succeeds on a timer alone hasn't established ordinary campaign play. |
 | **Don't pay for stopping. Give what's left another job.** Invert the offer using Paths of Glory's mutually exclusive uses and FTL's changing scarcity. | A live competing request, e.g. intelligence, competes for a balance the commander can actually spend elsewhere. A battered sector might instead need reorganisation. Benefit: a reason to leave an attractive operation undone. | Require visible, overlapping windows and the same scarce resource. Strategic bank, local capacity and field allowance aren't interchangeable. Don't advertise future offers, invent promised relief or conflate a fresh request with holding land. |
 
-Historical fit: different responsibilities on static ground, rotation, fatigue and competing coalition demands, not faster conquest or random changes of borders. For the other games, historical sources and what **not** to import, see the [18 comparisons](../02-design-strategy.md#borrow-the-decision-not-the-setting).
+Historical fit: different responsibilities on static ground, rotation, fatigue and competing coalition demands, not faster conquest or random changes of borders. For the other games, historical sources and what **not** to import, see the [18 comparisons](../initial/02-design-strategy.md#borrow-the-decision-not-the-setting).
 
 ### What the seven reports changed
 
@@ -42,7 +42,7 @@ All seven returned, none missing. Numbers refer to the original findings, groupe
 ## Alternatives Weighed
 
 * **Stock only:** still a possible winner. If 1916 or an existing scenario sustains interest, recommend it. More starting options aren't a remedy if each becomes predictable just as soon.
-* **Original three:** reject a paid capture substitution (different burden, ambiguous recapture, surrender and simulation); keep staff wording only as a clarity check if the actual offers are misunderstood; reject the rear swap on the [roster join](../03-code-study.md#9--which-data-experiments-survive). Do not weaken a capital to rescue it.
+* **Original three:** reject a paid capture substitution (different burden, ambiguous recapture, surrender and simulation); keep staff wording only as a clarity check if the actual offers are misunderstood; reject the rear swap on the [roster join](../../03-code-study.md#9--which-data-experiments-survive). Do not weaken a capital to rescue it.
 * **More maps, units, tech or stories first:** high validation cost for novelty. Prefer one split/linked contrast, a change of responsibility and a genuine fork under scarcity. More content earns priority if distinct stock situations work but are too rare.
 * **Permanent tactical line or scripted chain:** needs final possession, identity, safe next deployment, restoration and reconciliation with automatic battles. Test a present-state role change or a single verified follow-up first. No surrogate possession claim.
 * **One-star conquest, general AI rewrite, random personalities:** compresses the research window, risks economic collapse or substitutes noise for an understandable response. Investigate theatre vetoes separately. Native work is outside this strategy, not an automatic next step.
@@ -50,7 +50,7 @@ All seven returned, none missing. Numbers refer to the original findings, groupe
 ## Key Decisions & Staging for Next Steps
 
 1. **Locate the repetition.** Stock 1914/1916, attack/defence, return. Compare the existing historical Verdun phases with normal play as a clue to purpose. Resolve control friction before attributing it to a solved battle. The owner's recollection can redirect this without blocking the draft.
-2. **Test space without inventing a battlefield.** Compare the two Belgian variants in single-player skirmish if available. If the layout changes commitments, propose paired data-only bindings on fresh Hazebrouck–Lille fronts, never a global shuffle. [Evidence and limits](../03-code-study.md#10--follow-up-leads-from-the-brainstorm).
+2. **Test space without inventing a battlefield.** Compare the two Belgian variants in single-player skirmish if available. If the layout changes commitments, propose paired data-only bindings on fresh Hazebrouck–Lille fronts, never a global shuffle. [Evidence and limits](../../03-code-study.md#10--follow-up-leads-from-the-brainstorm).
 3. **Test responsibility without changing victory.** On one fixed layout compare the ordinary task against an unpaid relief rehearsal: keep a designated owned point until normal settlement, without neglecting the rest. It is an external player intention, not a new engine result. If it works, investigate a standalone mission before campaign integration. If the issue is aftermath, use an existing staff trade instead; stop at the stock pane if it's clear.
 4. **Data before Lua.** The first proposed data intervention is the conditional paired binding, or a narrowly scoped description if clarity is the barrier. Test only the justified one. After a reversible data proof, consider one local, existing-cycle decision following repulse, or a separate change to the mix of already eligible secondaries. Never bundle. Other paths include research-driven operations, a change of local role with wear, a verified linked consequence and theatre planning. Each needs its own go/no-go test.
 5. **Bound the commitment.** Draft a fully specified first comparison and decision rules; larger systems remain research options, not a licence to build. No game launches in this phase. Claude supplies fresh draft reviews before resolution.

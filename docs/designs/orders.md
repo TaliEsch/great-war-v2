@@ -1,5 +1,7 @@
 # Keep one open · a defence order on a returning campaign front
 
+> **Parked (Stage 8).** The 29 Dec freeze and 1 Jan 2027 deadline at the bottom of this draft are superseded by [PLAN.md](../../PLAN.md) and [OWNER-DECISIONS.md](../../OWNER-DECISIONS.md#evening-16-dec-2026--quality-and-time-budget) (no freeze or final deadline).
+
 **Author:** OpenChamber · **Date:** 16 December 2026 · **Status:** EGM draft for independent review. Offline experiment only. No registration, observer or daily change.
 
 ## Overview
@@ -8,7 +10,7 @@ Two home points, one last affordable commitment. The first point comes under vis
 
 ## The Problem
 
-A campaign can send the player back to the same layout. Another capture total need not change a single decision. Stock counts ownership toward an early finish, tracks score and can transfer points during settlement. Neither a final count nor a strategic capture report distinguishes an uninterrupted defence from a successful recovery. The [strategy](strategy.md) asks for a named home point, a competing claim and a real opportunity to decline. The [campaign design](campaign-v2.md) asks why **this** visit should play differently.
+A campaign can send the player back to the same layout. Another capture total need not change a single decision. Stock counts ownership toward an early finish, tracks score and can transfer points during settlement. Neither a final count nor a strategic capture report distinguishes an uninterrupted defence from a successful recovery. The [strategy](../archive/designs/strategy.md) asks for a named home point, a competing claim and a real opportunity to decline. The [campaign design](campaign-v2.md) asks why **this** visit should play differently.
 
 **Hypothesis:** on an established, previously contested front the player sometimes gives up a better final spread of control to prevent a temporary loss. Other times the first point looks secure enough to risk committing elsewhere. If ordinary play always earns the order, or the only sensible response is always the same, drop it. This tests a player preference, not a new economic incentive.
 
@@ -93,6 +95,6 @@ Record commands, counts, timing, traces and blockers in `docs/tests/orders.md`. 
 
 ### 3 · Hand back, not activation
 
-Write `workers/W30-report.md`. The draft and the two initial prompts in `docs/egm/goldfish/orders/` are review inputs. Hold the draft fixed through independent EGM review. No game or editor runs in this package. Lead only after review and proof of bindings: compare unmodified and disabled first, then isolated single-feature pairs in both directions on Soldier and a harder setting, record actual date, age, role, visibility, available paths, costs, response, ownership, pauses, offers, score, losses, stars and Will separately. Repeat in reverse order, include absent contacts and early finishes, compare automatic separately. Require a visible costly change and a replay reversal with both options legal, independent inspection and stock settlement intact. Cut on trivial success, dominant response, incentive to stall, hidden information, missing evidence or any changed settlement machinery. No proof by 22 December means no trial feature; freeze 29 December, final 1 January 2027.
+Write `workers/W30-report.md`. The draft and the two initial prompts in `docs/egm/goldfish/orders/` are review inputs. Hold the draft fixed through independent EGM review. No game or editor runs in this package. Lead only after review and proof of bindings: compare unmodified and disabled first, then isolated single-feature pairs in both directions on Soldier and a harder setting, record actual date, age, role, visibility, available paths, costs, response, ownership, pauses, offers, score, losses, stars and Will separately. Repeat in reverse order, include absent contacts and early finishes, compare automatic separately. Require a visible costly change and a replay reversal with both options legal, independent inspection and stock settlement intact. Cut on trivial success, dominant response, incentive to stall, hidden information, missing evidence or any changed settlement machinery. No proof by 22 December means no trial feature; freeze 29 December, final 1 January 2027 *(dates superseded 16 Dec: see [PLAN.md](../../PLAN.md))*.
 
 *Drafted with EGM*

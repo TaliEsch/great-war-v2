@@ -1,5 +1,7 @@
 # Thionville · reproduce the private editor saves
 
+> **Retired after 18 Dec separate-map decision** (VALE/RIDGE single-terrain TEST workflow). Active Slice 2 map recipe: [maps/bezonvaux/README.md](../bezonvaux/README.md); paired code contract: [tools/maps/thionville/README.md](../../tools/maps/thionville/README.md).
+
 ## Interface
 Use a fresh physical editor checkout as in [isolation](../../tools/maps/README.md). Supply private editor inputs (`work/{proton,game,x,home,inputs,prefix}`, empty prefix), the independently copied Belleau archive at `package.KITS['belleau']` under `work/`, and no old portal files. No profiles. From its root, `umask 077`; each line below under a separate heavy claim (lead only, one game or editor globally). Abort at the first problem.
 
