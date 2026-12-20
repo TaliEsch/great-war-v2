@@ -1,6 +1,6 @@
 # C2 · first Thionville firing-trench report
 
-**Offline only.** Can the campaign receive one complete list of firing trenches from before the engine prunes its cache? [P107e/f](token.md#result--20-dec) proved short-row storage, not the timing or contents of this report. P108a classified the return as a manual load. Wait for the corrected baseline. Test stale stock copies on a deeper field separately (C1).
+**Offline only.** Can the campaign receive one complete list of firing trenches from before the engine prunes its cache? [P107e/f](token.md#result--20-dec) proved short-row storage, not the timing or contents of this report. P108a classified the return as a manual load. P108b distinguished the two paths, not trench data. Check stale stock copies separately in [C1](revisit.md).
 
 ## One battle, one record
 

@@ -6,6 +6,16 @@
         "Register_Global_Signal": "V2Register",
         "Unregister_Global_Signal": "fun(handle: V2Handle)"
     },
+    "revisit": {
+        "require": "fun(name: 'MapScripts.FAR_STRATEGIC_EVENTS_FACTION_01')",
+        "V2Engine": "{Log: (fun(level: 'INFO', message: string): boolean?, string?), KV_Clear: (fun(): boolean?, string?), KV_Get: (fun(key: 'c1'): string?, string?), KV_Set: (fun(key: 'c1', value: 'may'|'june'): boolean?, string?), Is_Tactical_Return: (fun(): boolean?, string?), Consume_Tactical_Return: (fun(): boolean?, string?), Set_Native_Recreate: (fun(allow: false): boolean?, string?)}?"
+    },
+    "empty": {
+        "Get_Instance_Name": "fun(): string",
+        "Get_Is_Campaign": "fun(): boolean",
+        "Get_Is_Human_Attacker": "fun(): boolean",
+        "V2Engine": "{Log: (fun(level: 'INFO', message: string): boolean?, string?), KV_Get: (fun(key: 'c1'): string?, string?), KV_Set: (fun(key: 'c1', value: 'stock'): boolean?, string?)}?"
+    },
     "carry": {
         "Get_Instance_Name": "fun(): string",
         "require": "fun(name: string): any",

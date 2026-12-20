@@ -149,10 +149,14 @@ local function host_fixture(source)
         }
         local settlement = false
         local helper = expiry and 'MapScripts.V2_TESTOffset' or 'MapScripts.V2_TESTSalvage'
-        local function allowed(key)
-            if switch then
-                return switch_import(entry, key, switch)
+        local function observer(key)
+            if key == 'MapScripts.V2_TESTEmpty' then
+                instruments[key] = true
+                return true
             end
+            return instruments['MapScripts.V2_TESTEmpty'] and key == 'MapScripts.V2_TESTWork'
+        end
+        local function allowed_field(key)
             if entry == 'A' and (key == helper or key == 'MapScripts.V2_TESTCarry') and not ground then
                 settlement = true
                 return true
@@ -167,9 +171,15 @@ local function host_fixture(source)
             then
                 return true
             end
-            return not ground and key == 'MapScripts.V2_TESTState'
+            return not ground and (key == 'MapScripts.V2_TESTState' or observer(key))
                 or ground and instruments[key]
                 or entry == 'A' and actions[key]
+        end
+        local function allowed(key)
+            if switch then
+                return switch_import(entry, key, switch)
+            end
+            return allowed_field(key)
         end
         env.require = function(key)
             if key == stock then
