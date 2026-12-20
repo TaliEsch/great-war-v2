@@ -19,11 +19,11 @@
 
 ## Latest results · 20 Dec UTC
 
+- 02:38 · Day 6 · [P97/E87](docs/tests/E87.md): P97 stopped on focus loss, 80.125°C. Both runs restored. P97b moved out despite glare in cover and on the climb. Late first view. Esc next but 14.82 s, not ≤10. Normal exit, 86.375°C. No full pass.
 - 02:04 · [Field Trials P99](workers/P99-contract.md) sealed offline at `1447f7f`. Seven hashes checked. Replay for the default December start deployed.
 - 01:51 · [P98](workers/P98-contract.md) sealed offline at `ecab573`. Early seal withheld: changing remaps alone leaves the [load conflict](ARCHITECTURE.md#switch-timing). No second attempt or DLL clearance.
 - [P96/E86](docs/tests/E86.md): The explicit request started 1918 on the server but the client crashed before deployment. No proof of both armies on B or of settlement.
 - [P95/E85](docs/tests/E85.md) · Two French companies counted before any kills. After a Minor Loss, acknowledging the completed mission paid one point (3→4). No turn passed. Time ran out before research, not a refused purchase.
-- [Day 6](workers/P97-contract.md) · clean master `8591ad762981`, `v2-day6`, 43 checksums. P97/E87: can we see the company at rest in the lower arm and give a clear order to leave? Unlaunched.
 
 ## Latest results · 19 Dec UTC
 
@@ -66,7 +66,7 @@
 
 ## Daily and scope
 
-**0.13 `v2-day6`** · `8591ad762981` staged from clean master with `python3 -B -m tools.daily --integrated --install`. Same 41 mod files as the trial. As with [Day 5](docs/tests/E68.md) (`1202e87e472f`), the [Bellicourt daily check](workers/P97-contract.md) does not replace the candidate.
+**0.13 `v2-day6`** · `8591ad762981` staged from clean master with `python3 -B -m tools.daily --integrated --install`. Same 41 mod files as the trial. Launched. All 43 checksums verified. As with [Day 5](docs/tests/E68.md) (`1202e87e472f`), the [Bellicourt daily check](workers/P97-contract.md) does not replace the candidate.
 
 **0.13 `v2-day4.2`** · `5df3420caf6b` [combined candidate](docs/TRIAL.md), staged with `python3 -B -m tools.daily --integrated --install`. Last Relief package. Selected for the verified-only trial, no TEST.
 **0.12 `v2-day4.1`** · `d5b5b3fb42e2` [Relief in place](docs/RELIEF.md). Staged from clean master using `python3 -B -m tools.daily --install --relief`. Separate campaign archive: nine Lua files, sole 1916 script binding, no age override, new map, economy edits or TEST commands. Not the 22 Dec trial.
