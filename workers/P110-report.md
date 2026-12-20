@@ -1,0 +1,13 @@
+# P110 · Thionville before orders · 20 Dec 2026 UTC
+- [Sites](P110-contract.md) `c9599e729217` offline 17044257. `start-01`/`restart-01` +150s: no warning seen, focus yes throughout both clients. `auto-manager-end` off; `start-02/03` activated once, normal restart, `restart-03` General V2_TEST sites alone Loaded.
+- `auto-campaign-4` → `auto-briefing-end`: Allied Trainee May 1916, Will 580:580, Gold 6000, Supply 2000, RP 1→2 unspent. `auto-front-2/3` French Verdun 3/4 → German Thionville 4/4, no Units to Move.
+- `auto-front-end`/`order-01` already pending, fatigue 0:0, 100/5/5/1/8 vs six, 900+600. One right-click 16:01:22, one Engage 16:01:42. `auto-campaign-end`→`load-01` 62s; `load-02`→`03` 124s.
+- `deploy-01` FAR_20X25_MAP_02_000_ALLIED_1916, `DF A R32 N0 [obscured]ge17` (triangle), both commands, A/B/X/Y, 30:00, 0/30, 1253 (+375). No movement, placement or Begin.
+- `site-01`…`27` 16:04:28–16:05:20, 2s apart; `readings.txt` all rows. Pages 9,10,1–8,9,10,1 twice each, then 2 once. White line grazes row two. `03` Sites / setup: V2_TEST T0 Y? M0 local A/B 1253/1195.
+- `05/07/09/11` Sites M10, X-13660:13660 Y-15520:15520; P 8180,-12380 G -7660,12420; AL1 -9569,-11572 AL2 9614,-390; DE1 2890,12417 DE2 -4780,-361. Rectangle and six anchors match exactly.
+- `13/15/17/19/21` M1–10: 2652,-15036; -4685,-15036; 13100,-8862; -13180,-7195; -13180,-1308; 13100,2543; -13180,9006; 13100,11569; -4355,14960; 5736,14960. Centres only, not exits or build limits.
+- InstanceLog_16000 (I) 155435–440: 19→32 front 3. Auto-resolve calculation and tactical cache each show the same fee 100, 2000→1900 (155309/454), not 1900→1800. No return balance measured.
+- I149034/155487 Allied starts 15:59:02/16:01:44; stock TGWStrategicAI/TGWAI rb 149864/156840, both in-region 156969/972. LogFile_0 (C) 16360–66 loads MAP_02_1916.TED; I157438 FrontA rb, Mod_Log_16000:7 Sites found 16:01:51.
+- InstanceServerErrorLog_Client0:976–979 APFINFO 2+2 (15:52:02/15:55:25); C669/673 two (15:55:31), first client overwritten, unknown. I149024–29/155477–82 one stock ClickScript search per start; InstanceErrorLog_16000:2099–2100 two symbol echoes only.
+- Server/client archive misses 60/31, 217 effect warnings in I, 53 packet warnings. C7555 lobby error, 22 PostFx, 20 cursor, 19 texture misses (7 tactical); no Lua error, assertion or visible control failure seen.
+- `exit-01`…`05` quit without saving, Exit Game tooltip and desktop confirmation. Client exited 16:07:38; runner 930–935 closed after drain, status 0, peak 84.75°C, removed, restoration confirmed, snapshot 16:08:42, 66/66 names and hashes. E100 to review.
