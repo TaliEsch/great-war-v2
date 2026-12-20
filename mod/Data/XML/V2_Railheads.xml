@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ObjectTypeList>
+  <ObjectTypeClass Name="V2_Rail_British" Classification="Corps" Variant="CORPS_British_Base">
+    <CorpsComponent>
+      <StartingStrategicRegion>Strategic_Region_35</StartingStrategicRegion>
+    </CorpsComponent>
+  </ObjectTypeClass>
+  <ObjectTypeClass Name="V2_Rail_German" Classification="Corps" Variant="CORPS_German_Base">
+    <CorpsComponent>
+      <StartingStrategicRegion>Strategic_Region_61</StartingStrategicRegion>
+    </CorpsComponent>
+  </ObjectTypeClass>
+  <ObjectTypeClass Name="TECH_NODE_Recruitment_Drive_1" Modify="">
+    <EncyclopediaComponent>
+      <ObjectDescriptionTextID>TEXT_V2_RAILHEADS_DESC</ObjectDescriptionTextID>
+    </EncyclopediaComponent>
+    <TechTreeNodeComponent>
+      <FactionCorpsTypesSpawned overwrite="">
+        <entry>
+          <Faction>Faction1_Strategic</Faction>
+          <Types>
+            <entry>V2_Rail_British</entry>
+            <entry>CORPS_French_Base</entry>
+          </Types>
+        </entry>
+        <entry>
+          <Faction>Faction2_Strategic</Faction>
+          <Types>
+            <entry>V2_Rail_German</entry>
+            <entry>CORPS_German_Base</entry>
+          </Types>
+        </entry>
+      </FactionCorpsTypesSpawned>
+    </TechTreeNodeComponent>
+  </ObjectTypeClass>
+</ObjectTypeList>

@@ -15,10 +15,11 @@
 ## Active slots
 
 1. **[Deep Front](docs/designs/deep-front.md#production-plan):** fixed maps by region and depth, then stock seasons. Preserve works and damage. Restored first on 18 Dec. Started 19 Dec 07:00:40 UTC, [P82](docs/tests/E72.md) exercised capture at 09:55. [P96/E86](docs/tests/E86.md): client crash. [Last variant](workers/P98-contract.md) held. Never launch the early seal. Require [clearance and a new trigger](ARCHITECTURE.md#switch-timing). [Engine condition](OWNER-DECISIONS.md#19-dec--deep-front-engine-condition) unmet. Defer wire and Home Front.
-2. **Next expected: [Ration Sidings](PLAN.md#2-rail-logistics--ration-sidings), P101b/E91 on 20 Dec.** [New method](docs/tests/sidings.md) started 20 Dec 06:06:35 UTC. Pay for a local pipeline increase alongside a depot. Rail started 19 Dec 10:36:58, tested 14:07. Keep [P85](workers/P85-contract.md) deferred.
+2. **Next expected: [Volunteer railheads](PLAN.md#2-rail-logistics--volunteer-railheads), P102/E92 on 20 Dec.** [New method](docs/tests/railheads.md) started 20 Dec 07:26:23 UTC. Redirect a reinforcement and choose its sector. Rail started 19 Dec 10:36:58, tested 14:07. Keep [P85](workers/P85-contract.md) deferred.
 
 ## Latest results · 20 Dec UTC
 
+- 07:02 · [P101b/E91](docs/tests/E91.md): **cut Ration Sidings** (started 06:06:35). Reached Camaraderie, spent 1 RP and 400 Gold. Noyon still showed 400 alongside Canteen I and Depot I. Normal exit, peak 68.75°C, restored 07:05:32.
 - 06:33 · [P101](workers/P101-contract.md#p101b--frame-the-infantry-unlock): both canteens locked behind Camaraderie. Upper research tree clipped. No research or purchase, no pipeline result. Normal exit, peak 70.25°C, restored 06:36:08.
 - 05:44 · [P100/E90](docs/tests/E90.md): **cut Siege Trains** (started 04:58:51). Gun moved and locked, Compiègne 880→760, Soissons still 720, not 840. Raw cooldown name key. Normal exit, peak 67.75°C, restored 05:49:51.
 - [P99/E89](docs/tests/E89.md): Acknowledging the report raised Research Points from 3 to 4 after a Minor Loss. The player spent one on Improved Helmets. Reopening showed 3 remaining, Infantry 1, Trench Warfare 0. Both choices were already affordable. P99 activated, b stopped on the warning, c and d did not attack without a clear green boundary. All five restored. P99e exited normally at 04:33:38, peak 79°C, restored 04:34:42. No German or balance claim.
@@ -68,7 +69,7 @@
 | Multi-turn offensive preparation | MUST | Partial: [scouting](docs/tests/intel.md) in TEST; [commitment](docs/designs/preparation.md) offline; depot methods cut | **Yes**, [one Allied scouting choice](docs/tests/E83.md) | No |
 | Seasons and mud | SHOULD | [Rain blocks starting Airfield I](docs/tests/rain.md) | **Yes**, [Mazerny vs Fumay](docs/tests/E74.md), German siting only | No |
 | [Better AI and fair difficulty](docs/research/ai-opponent.md) | Parked until last | [Forward block](ARCHITECTURE.md#forward-block) offline, passive kit tested | No | No |
-| Rail logistics | SHOULD | [Ration Sidings](docs/tests/sidings.md) in TEST. [Siege Trains](docs/tests/E90.md) cut. [Departure](docs/tests/E76.md) and [way station](docs/tests/E79.md) cut, no extra move | No | No |
+| Rail logistics | SHOULD | [Volunteer railheads](docs/tests/railheads.md) in TEST. [Ration Sidings](docs/tests/E91.md) and [Siege Trains](docs/tests/E90.md) cut. [Departure](docs/tests/E76.md) and [way station](docs/tests/E79.md) cut, no extra move | No | No |
 | Supply order size | Logistics pilot | [1,000 Gold per order](docs/designs/preparation.md#supply-orders--08-pilot), not rail or a delivery delay | **Yes**, [P5 F04b–F07b](docs/tests/preparation.md#p5--one-order-settled), [E1 audit](docs/tests/E1.md): −1,000 Gold, +400 Supply, (5) → (4) | No, 0.8 only |
 | [Research labs and unlock economy](docs/designs/research.md) | XML-only labs and unlock payment cut | No implementation | No | No |
 | Frontline upkeep | [Cut: quote and settlement missing](docs/designs/upkeep.md); see [shared economy](docs/designs/campaign-v2.md#one-campaign-economy) | No | No | No |

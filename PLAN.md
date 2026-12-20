@@ -11,7 +11,7 @@ This plan and [ARCHITECTURE.md](ARCHITECTURE.md) are the project overview for ea
 **[19 Dec priorities](OWNER-DECISIONS.md#19-dec--campaign-first) supersede the [earlier AI order](OWNER-DECISIONS.md#18-dec--ai-and-ground-studies-released).**
 
 1. [Deep Front](#1-deep-front--load-the-battlefield-the-players-earned) first. No field switch without a new owner decision. The expected 08:00 UTC discussion is not clearance.
-2. [Ration Sidings](#2-rail-logistics--ration-sidings). Cut [Siege Trains](docs/tests/E90.md). Better AI stays last.
+2. [Volunteer railheads](#2-rail-logistics--volunteer-railheads). Cut [Ration Sidings](docs/tests/E91.md). Better AI stays last.
 
 **[Five mechanics verified](PROGRESS.md), not five complete systems.** [Field Trials](docs/tests/E89.md) paid a research point after defeat. [Second Section](docs/tests/E83.md) verified a scouting choice, not the full offensive system. [One German wet/dry purchase](docs/tests/E74.md) is verified. Pause the extra weather check to test the next mechanic. No more depot attempts. Home Front still waits. Keep the four-run General 0.13 build for the owner trial. No new Relief design. Private studies are read-only hypotheses; bring only selected work through reviewed PRs. The [fortification study](OWNER-DECISIONS.md#18-dec--fortification-study-queued) is queued behind AI entry and HQ defence.
 
@@ -33,9 +33,11 @@ This plan and [ARCHITECTURE.md](ARCHITECTURE.md) are the project overview for ea
 
 **[Map selection](docs/tests/switch.md):** [P96/E86](docs/tests/E86.md) started 1918 on the server but the client crashed before deployment. It was still baking the first terrain. **Never launch the current [P98](workers/P98-contract.md) seal.** If cleared, test the last variant (omit faction remaps) on a [client cue after loading](ARCHITECTURE.md#switch-timing). A missing cue is not a second failure. Only two demonstrated failures open the guarded DLL route now. Success still leaves selection by real progress, both armies, settlement and persistent ground to prove. [Wire](workers/W65-report.md) waits. Use the [corrected engine reference](ARCHITECTURE.md#conditional-engine-fallback) only if authorized. Private `gq-cut-*/work/LEAD-NOTE.md` probes for depot delay, frontline upkeep and research economy are leads for future choices, not orders to restart.
 
-### 2. Rail logistics · Ration Sidings
+### 2. Rail logistics · Volunteer railheads
 
-**Expand the depot or feed the garrison?** [P101/E91](workers/P101-contract.md), 20 Dec: spend 400 Gold for a canteen with a ration siding (+100 pipeline) instead of 700 for a larger depot (+200). These are alternatives for the next purchase, not mutually exclusive buildings. Require both offers, a paid unlock and construction, a reselected 400→500 at Noyon and an unchanged 400 at Laon. P101 could not see the unlock. [P101b](workers/P101-contract.md#p101b--frame-the-infantry-unlock) keeps the same kit and frames the upper Infantry branch before choosing. Cut if the siding adds nothing. No depot change or claim of a track network.
+**Which sector gets the new corps?** [P102/E92](workers/P102-contract.md), 20 Dec: spend a research point on Volunteers to bring a British corps inland to Abbeville instead of Calais. Preview both routes and use the only move to cover Amiens instead of Labuissière this month. Require a visible offer, the changed grant and the spent arrival. Cut on original placement. No new track network.
+
+**Cut Ration Sidings.** [P101b/E91](docs/tests/E91.md) reached the clipped unlock and paid for a canteen beside the depot. Noyon still read 400, not 500.
 
 **Cut Siege Trains.** [P100/E90](docs/tests/E90.md): Compiègne lost 120. Soissons kept 720 despite the spent gun arriving with a tooltip promising 120. No evidence about later battles.
 

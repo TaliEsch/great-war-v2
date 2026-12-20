@@ -24,6 +24,7 @@ def build(*, winner, scale):
             "turn": pkg.turn_stock,
             "siege": pkg.siege_stock,
             "sidings": pkg.sidings_stock,
+            "railheads": pkg.railheads_stock,
         }.get(winner)
         if stock_check:
             stock_check(src)

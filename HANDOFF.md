@@ -1,9 +1,9 @@
-# Lead handoff · 20 Dec 2026 · 06:08 UTC
+# Lead handoff · 20 Dec 2026 · 07:29 UTC
 
 ## Current state
 - **[5/14 verified](PROGRESS.md), 0/8 complete systems.** Latest [Field Trials](docs/tests/E89.md) 20 Dec 04:31:25 UTC. Growth due **22 Dec 04:31:25 UTC**.
 - [Deep Front](PLAN.md#1-deep-front--load-the-battlefield-the-players-earned) first. [Ordinary guarded runs cleared](OWNER-DECISIONS.md#20-dec--ordinary-runs-cleared), field switch held. No engine work authorized.
-- [Ration Sidings](PLAN.md#2-rail-logistics--ration-sidings) second. Cut [Siege Trains](docs/tests/E90.md). P100 restored 05:49:51, peak 67.75°C. No live runner or launch authorization.
+- [Volunteer railheads](PLAN.md#2-rail-logistics--volunteer-railheads) second. Cut [Ration Sidings](docs/tests/E91.md) and [Siege Trains](docs/tests/E90.md). P101b restored 07:05:32, peak 68.75°C. No live runner or launch authorization.
 - Day 6 built, tagged `v2-day6`, staged and played. [E87](docs/tests/E87.md): movement despite glare, missed timing. No third visibility check.
 - [22 Dec evening trial](docs/TRIAL.md) unless cancelled: **exact Day 4.2 General 0.13**, [play card](docs/OWNER-TRIAL.md) separately. No rebuild, no TEST additions, no Day 6 substitution.
 
@@ -16,23 +16,23 @@
 - [Engine condition](OWNER-DECISIONS.md#19-dec--deep-front-engine-condition): both remap variants must actually fail. Missing callback or setup stop is not failure. Other cut features require Claude’s verified engine-only finding **and** direction. One guarded host, C/C++ gates #400. [MPL-2.0 scope](NOTICE.md) #401, no publishing.
 
 ## Workers in flight
-- **P101/E91** [planned](workers/P101-contract.md). No release. P100/E90 merged and retired.
+- **P102/E92** [planned](workers/P102-contract.md). No release. P100/E90 and P101/E91 merged and retired.
 - **W72** `w/W72` smoothing (#224 closed unmerged) and **W83** `w/W83` consolidation stopped. Preserve both, private oracles and `../lead-join-room`. No dispatch.
 
 ## Next actions in order
-1. Seal Ration Sidings from master. Recheck locks and pin, then dispatch P101 and E91. Independent eight-blob agreement, seal, original text and PNG viewers and separate releases. Fresh folder and agreement for any recovery.
+1. Under idle locks deploy the reviewed `game-key` for the westward view. Seal Volunteer railheads from master. Recheck locks and pin, then dispatch P102 and E92. Independent eight-blob agreement, seal, original text and PNG viewers and separate releases. Fresh folder and agreement for any recovery.
 2. Review `../RUNNER-SAFETY.md` and [worker rules](workers/README.md). Check guards, locks, pause 0, RESUMED, 17044257 and scheduler. Arm safety alert before P-only release. One foreground offline 30-minute heavy claim. No other jobs, PRs, dispatch or long waits during play.
-3. New Central Powers 1916 Soldier, manual after manager. Check both alternatives, unlock and choose a canteen at Noyon. Reselect both towns, check Laon 400 and Noyon 500. No depot purchase.
-4. Verify exit, heat, drain, removal, restoration, launcher, physical manifest and coverage. Check operator diff. Then authorize E91 on exact tip and original evidence only. Only E grades/promotes. Review both trees and full duplicate reports, exact approval and CI, squash sequentially. Retire clean workers via `~/setup/twwf-remove-worker.sh ID`.
+3. New Allied 1916 Soldier. Verify three empty towns, buy Volunteers. Check the British corps at Abbeville, preview both routes, move it to Amiens. Confirm lock, empty origin and empty Labuissière.
+4. Verify exit, heat, drain, removal, restoration, launcher, physical manifest and coverage. Check operator diff. Then authorize E92 on exact tip and original evidence only. Only E grades/promotes. Review both trees and full duplicate reports, exact approval and CI, squash sequentially. Retire clean workers via `~/setup/twwf-remove-worker.sh ID`.
 5. **Only after explicit switch clearance**, revisit [timing](ARCHITECTURE.md#switch-timing) and private `../gq-switch-after-load/work/REPORT.md` §4. Fresh omitted-remap seal and contract after client cue, never `Main()` timing. Check both armies, funds and settlement. Keep daily integrated builds, tags and contracted runs going.
 
 ## Operational pins
-- **P100 spent:** `fcf6017221ae`, `work/TEST-0vncinvt/V2-TEST-siege-fcf6017221ae.zip`, SHA-256 `f25daf4912e18791e75e93101910fd9c17e80e5d3c20ba132f5c4ca0454cd8a0`. Verified 7/7, five mod files. Replaced spent P99 under locks 05:11 UTC, backup `../.trial-pin.XHlV3yx1`. Do not restore it.
+- **P101b spent:** `a219f2215531`, `work/TEST-az_0u5kf/V2-TEST-sidings-a219f2215531.zip`, SHA-256 `fcad7a13dda21fc43fee6beca36122cfaa588ba13a0143c0af054374dcdb20c8`. Seven hashes, five mod files. P100 history at `a7415d0`.
 - **Never launch early P98** `ecab573` or repin P96. Day 6 and P99 spent. Historical pins and rollback locations: `git show fcf6017:HANDOFF.md`. Do not follow crash links or read dumps.
 - **Trial, not pinned:** `v2-day4.2`, private `work/integrated-j6zj0hw3/V2-integrated-5df3420caf6b.zip`, SHA-256 `e2c85c4414615d3baaeeb52843d20bf394c3f98181a853faec039f5c2f04eb50`, 43 hashes checked. Fresh start only. Relief reload and unavailable text risks, glare over German HQ lower arm. No third Relief kit.
 
 ## Risks and gotchas
-- [Checked replay](docs/tests/fast-return.md): P101 passive notices only. Focus chronology and front-check +150, any +180, before manager, on return and after inspection. Checked manager first client, tooltip on restart and exit. P76g hit newsletter. No other replay. Manual German setup as in [P84](workers/P84-report.md).
+- [Checked replay](docs/tests/fast-return.md): P102 passive notices only. Focus chronology and front-check +150, any +180, before manager, on return and after inspection. Checked manager first client, tooltip on restart and exit. P76g hit newsletter. Checked Allied Soldier setup and briefing. No repeated step.
 - Quiet means no capture or input, keep monitoring safety. Flush standalone `STOP` immediately on abort, then no input or captures. Confirm shutdown acknowledgement. Never put that word in phase commentary. Allow 180 s to confirm 65 s quiet. No manual cleanup or guard bypass.
 - If engine route later qualifies use private `../gq-engine-crosscheck/work/CROSSCHECK.md`, **not** withdrawn hook atlas. Also `LEAD-NOTE.md` and `VERIFIED.md` in `../gq-dll-loader-logging/work/`. No implementation now.
 - Heavy scheduler for builds and checks. Physical TMPDIR `../lead-pr-scratch.mDYDZQaQ`. Review `/tmp/opencode/rain19/check` and `/tmp/opencode/dec18-squash`. Only `../pr-open` with plain `--why` and `../pr-merge`. Never change master directly, even docs.
