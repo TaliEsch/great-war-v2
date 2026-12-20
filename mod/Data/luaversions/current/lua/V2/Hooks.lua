@@ -277,4 +277,37 @@ function hooks.battle(runtime, adapter)
     }
 end
 
+---@class BreadState: V2RuleState
+---@field phase? integer
+---@field request? string
+
+-- Only the two observed report names and the final balance check can reach this pilot.
+---@param runtime V2Runtime
+---@param root V2Root
+---@param event V2Event
+---@return integer, string?
+function hooks.briefing(runtime, root, event)
+    local kind = event.kind
+    if kind ~= 'shown' and kind ~= 'closed' and kind ~= 'ready' then
+        return 5
+    end
+    local slot = root.slots.bread
+    local before = slot.data
+    ---@cast before BreadState
+    if slot.disabled or event.round ~= root.round or before.request then
+        return 5
+    end
+    runtime.core.dispatch(runtime, root, event)
+    if slot.disabled then
+        return 5
+    end
+    local after = slot.data
+    ---@cast after BreadState
+    local phase = after.phase
+    if phase == 5 and kind == 'ready' then
+        return phase, after.request
+    end
+    return phase or 5
+end
+
 return hooks

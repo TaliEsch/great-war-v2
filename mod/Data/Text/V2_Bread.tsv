@@ -1,0 +1,10 @@
+TEXT_V2_BREAD_TITLE	Bread for Amiens
+TEXT_V2_BREAD_DESC	The flour wagons are stuck behind troop trains. By dawn the bakeries in Amiens will be empty. How shall we feed the city?
+TEXT_V2_BREAD_CARTS	Hire local carts
+TEXT_V2_BREAD_HIRE	Spend 400 Gold to bring flour by road. Keep army stocks intact.
+TEXT_V2_BREAD_PAY	Pay 400 Gold
+TEXT_V2_BREAD_DELIVERY	The carters deliver the flour in time for the morning bake. Cost: 400 Gold.
+TEXT_V2_BREAD_STORES	Open army stores
+TEXT_V2_BREAD_RATIONS	Send 200 national Supply from army stores. Keep the Gold for new orders.
+TEXT_V2_BREAD_SEND	Send 200 Supply
+TEXT_V2_BREAD_ISSUE	Army bakers hand out loaves at the station. Cost: 200 national Supply.

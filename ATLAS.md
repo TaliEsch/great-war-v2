@@ -45,7 +45,7 @@ See [docs/STALE.md](docs/STALE.md) for cleanup status, remaining historical item
 | Lessons & doctrine · how does Field Trials work? | [docs/tests/trials.md](docs/tests/trials.md) | Verified (E89): deploy 2 regular French companies → +1 RP on report acknowledgement. | 2026-12-20 |
 | Rail logistics · how do Volunteer railheads work? | [docs/tests/railheads.md](docs/tests/railheads.md) | Verified (E92): Volunteers spawns British corps inland at Abbeville (2 routes). | 2026-12-20 |
 | Rail logistics · why were Reserve/Siege/Sidings cut? | [docs/tests/reserve.md](docs/tests/reserve.md) | Cut: [Reserve Trains](docs/tests/reserve.md) (E76/E79), [Siege Trains](docs/tests/siege.md) (E90), [Ration Sidings](docs/tests/sidings.md) (E91). | 2026-12-19 |
-| Home Front · what is the deferred pilot design? | [docs/designs/crises.md](docs/designs/crises.md) | Deferred Allied hard-choice design (`crises.lua`); Amiens pilot queued. | 2026-12-16 |
+| Home Front · who pays for bread? | [docs/tests/bread.md](docs/tests/bread.md) | Allied May 1916 pilot. Separate [Australian ballot](docs/designs/crises.md) still deferred. | 2026-12-16 |
 | Supply orders & depots · what passed / was cut? | [docs/designs/preparation.md](docs/designs/preparation.md) | P5 verified 1000G order; 0.7/0.10/0.11 depots cut; Verdun prep offline. | 2026-12-17 |
 | Frontline upkeep · why was it cut? | [docs/designs/upkeep.md](docs/designs/upkeep.md) | Cut: no shared pre-attack quote or confirmed once-only Supply debit. | 2026-12-16 |
 | Research labs · why did XML-only ×4 scaling fail? | [docs/research/scale-parity.md](docs/research/scale-parity.md) | Cut: `TGWStrategicAI` literal `< 5` RP threshold breaks parity at ×4. | 2026-12-16 |

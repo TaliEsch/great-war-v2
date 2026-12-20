@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ObjectTypeList>
+  <ObjectTypeClass Name="EVENT_V2_AMIENS_BREAD" Classification="StrategicEvent">
+    <StrategicEventComponent>
+      <GUIEventStartPaneType>HardChoiceEventPane</GUIEventStartPaneType>
+      <GUIEventCompletePaneType>HardChoiceEventCompletionPane</GUIEventCompletePaneType>
+      <GUIImageName>ui_event_hist_26.tga</GUIImageName>
+      <CompletionType>PlayerChoice</CompletionType>
+      <CanBeFailed>False</CanBeFailed>
+      <!-- The unread queue cannot preserve a pending client choice across a save. -->
+      <DisplayFromUnreadQueue>False</DisplayFromUnreadQueue>
+      <TrackWithCompletedEvents>True</TrackWithCompletedEvents>
+      <DurationTurns>-1</DurationTurns>
+      <Objectives/>
+      <FactionChoiceRewards01>
+        <Entry>
+          <Faction>Faction1_Strategic</Faction>
+          <Rewards>
+            <Entry>
+              <RewardType>Currency</RewardType>
+              <CurrencyType>Resources</CurrencyType>
+              <Amount>-400</Amount>
+            </Entry>
+          </Rewards>
+        </Entry>
+      </FactionChoiceRewards01>
+      <FactionChoiceRewards02>
+        <Entry>
+          <Faction>Faction1_Strategic</Faction>
+          <Rewards>
+            <Entry>
+              <RewardType>Currency</RewardType>
+              <CurrencyType>Supply</CurrencyType>
+              <Amount>-200</Amount>
+            </Entry>
+          </Rewards>
+        </Entry>
+      </FactionChoiceRewards02>
+    </StrategicEventComponent>
+    <EncyclopediaComponent>
+      <ObjectNameTextID>TEXT_V2_BREAD_TITLE</ObjectNameTextID>
+      <ObjectDescriptionTextID>TEXT_V2_BREAD_DESC</ObjectDescriptionTextID>
+      <Faction01StrategicEventInfo>
+        <Choice01TitleTextID>TEXT_V2_BREAD_CARTS</Choice01TitleTextID>
+        <Choice01DescriptionTextID>TEXT_V2_BREAD_HIRE</Choice01DescriptionTextID>
+        <Choice01ButtonTextID>TEXT_V2_BREAD_PAY</Choice01ButtonTextID>
+        <Choice01ResultTextID>TEXT_V2_BREAD_DELIVERY</Choice01ResultTextID>
+        <Choice02TitleTextID>TEXT_V2_BREAD_STORES</Choice02TitleTextID>
+        <Choice02DescriptionTextID>TEXT_V2_BREAD_RATIONS</Choice02DescriptionTextID>
+        <Choice02ButtonTextID>TEXT_V2_BREAD_SEND</Choice02ButtonTextID>
+        <Choice02ResultTextID>TEXT_V2_BREAD_ISSUE</Choice02ResultTextID>
+      </Faction01StrategicEventInfo>
+    </EncyclopediaComponent>
+  </ObjectTypeClass>
+</ObjectTypeList>

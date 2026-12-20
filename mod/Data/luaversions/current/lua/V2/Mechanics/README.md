@@ -1,5 +1,6 @@
 # V2 rules · campaign and tactical reducers
 ## Interface
+- [Bread](bread.lua): round 18 only. Check intro then grant, each shown and closed. Only `ready` with unchanged opening can request the Amiens card. Phase 5 is terminal. No resource intents.
 - [Carry](carry.lua): offline `carry_return` at round 0. One confirmed first Thionville report, 1–128 firing trenches. C3 and C4 store Begin rows. `original` requires one intact, empty German Basic near X. `witness` matches its identity, checks closing HP (800, or exactly 401.5 for C4) and translates the centre by −20,800 Y. `row` formats one work; `encode` and `decode` check the whole packet. Validate identical fields on load. No links, handles, placement or intents. See [C2](../../../../../../../docs/tests/carry.md).
 - [Depth](depth.lua): fresh round-zero root per `depth_order`. One `opening` reading or a `return` with `before`, `settled`, `order` and continuous native history; same 19→32 owners and direction. Only two manual controls: Minor Loss or Great Victory still at 4/4 keeps the first ground; Great Victory with settled 4→3 still at 3 chooses the second. `false` closes an inconclusive order. No live binding or intents.
 - [Offset](offset.lua): `offset_hold` (3:3 expiry) or `offset_sweep` (6:0 accepted surrender) decides once at round zero. Only a clear, isolated, empty F1 Basic 03 at the paid site, intact and facing north, qualifies. Store 0 or −1,600 only. No handles, engine calls or intents. Private settlement adapter only.
@@ -14,7 +15,6 @@
 - `preparationData` fixes Verdun ↔ Thionville terms. Synthetic `prep_offer`, `prep_payment`, `round`, `prep_attack`, `prep_settlement` need `round,id,side,source,dest` and fresh role/owners; `prep_cancel` or endpoint `ownership` interrupts. [Payloads](../../../../../../../docs/designs/preparation.md).
 - `prep_choice` and `prep_discount` intents are fixture-only. No delivery in Core.
 - Disabled `ordersData`: synthetic `orders_start`, `orders_watch`, `orders_end` at one fixed round. See [facts](../../../../../../../docs/designs/orders.md). Only the fixture records `orders_row` intents.
-
 ## Invariants
 - Block: fresh battle. Two closing contacts on one approach, no nearer breach. Rank the point-to-HQ corridor by projected seconds in hand, lower trench ID breaks ties. Lock one selection.
 - Relief: start with one company, lock its partner on overlap, then require the partner alone and first alive outside on five successive samples by second 90. No retry or claim between samples.

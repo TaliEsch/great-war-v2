@@ -1,5 +1,6 @@
 # Private campaign and tactical TEST · Thionville and Belleau
 ## Interface
+- `front_memory.lua LUA_ROOT/ STOCK_SRC/lua/ bread` runs the isolated [opening replay](test_bread.lua). Check named reports, timer, human, prices, refusal, re-entry and no retry on load. No native payment in the doubles.
 - [Token](../../docs/tests/token.md) saves a short token and 128 distinct 128-byte rows in the Allied campaign. Check byte equality after reload, then observe the short token’s refill separately. `front_memory.lua` also replays [C2](../../docs/tests/carry.md) between separate VMs. `Work(low,high,true,visit,report)` adds a firing-trench visitor with primitive fields only. A failed scan voids the entire report. [C1](../../docs/tests/revisit.md) checks one campaign request after a confirmed return and two Building censuses on the next field. The tactical reader cannot change recreation. [C3](../../docs/tests/advance.md) captures two May reports. Only the deeper entry can consume the new ticket and try one Basic before deployment. [C4](../../docs/tests/damage.md) loads Wound once per field for one fractional HP change on the verified empty target. Require exact readback and matching closing flags.
 - `lua5.1 tools/lua/front.lua` without arguments or with `mod/Data/luaversions/current/lua/ <stock-lua-dir>/` also runs [test_depth](test_depth.lua) and [test_carry](test_carry.lua). Synthetic orders, returns and short-row validation through Core and Store. Nothing reads live stars or selects a battlefield. `--depth-table` alone writes a one-row [private fixture](../../maps/meuse/README.md) to stdout. It cannot determine the route or whether a star changed.
 - [Switch](../../docs/tests/switch.md): private A entry only. Select the explicit or omitted call once from the sealed entry. No selection means no call. Hold A startup until the queued client subtitle starts. Only its matching callback may request B once. No timer or fallback redirect. On refusal run stock, echo bounded status in row 2. `test_switch.lua [LUA_ROOT/ STOCK_SRC/lua/ [omit]]` exercises dispatch and fallback, not engine delivery.
@@ -30,7 +31,6 @@
 - Under heavy: `lua5.1 tools/lua/ground.lua [work/game/ModTools/src/lua/ [LAYOUT_ROOT/ [advance]]]`.
   Fake engine; default [layouts](../maps/thionville/layout.py) require two offers per side, no pad.
   `advance` requires one extra first VALE north offer at (2420,−1180). Never offer it on RIDGE.
-
 ## Belleau wallet (private skirmish TEST only)
 - Private `test_wallet.lua LUA_ROOT/ STOCK_SRC/lua/ duty` also loads the [passive tactical entry](../../docs/tests/duty.md) with import doubles. Replay both delegates, direct and data imports plus empty server files; refuse recursive entry. Never call AI callbacks.
 - [Interface and row key](../../docs/tests/wallet.md): require [V2_TESTWallet](V2_TESTWallet.lua) last in `V2_WAIST_00`. Existing fill, objective and phase callbacks forward stock arguments and results.
