@@ -1,7 +1,11 @@
 -- Public controls, then optional real campaign map + AI imports. No native objects or purchases.
 local fixture, confirm = dofile('tools/lua/harness.lua')
 local source, layouts = arg[1], arg[2]
-confirm(not arg[3] or (arg[3] == 'advance' and layouts), 'expected optional advance mode with layouts')
+local deeper = arg[3] == 'second'
+confirm(
+    not arg[3] or ((arg[3] == 'advance' or deeper) and layouts),
+    'expected optional advance or second with layouts'
+)
 local load, sandbox, restricted = fixture(source)
 local path = 'tools/lua/V2_TESTGround.lua'
 local windows = { VALE = 'A', RIDGE = 'B', ADVANCE = 'B' }
@@ -72,18 +76,22 @@ if not source then
 end
 
 local commands = { 'PLAYER_COMMAND_TRENCH', 'GERMAN_COMMAND_TRNCH' }
+local sites = {
+    VALE = { { -4300, -12380 }, { 4820, 1220 } },
+    RIDGE = { { -4300, -1180 }, { 4820, 12420 } },
+    ADVANCE = { { -7660, -8380 }, { 4820, 10820 } },
+}
 local function objects(window, cpu, fault)
     local refs = {}
-    local dy = window == 'VALE' and -11200 or 0
     for seat, faction in ipairs({ 'ALLIED', 'GERMAN' }) do
-        local y = (seat == 1 and -1180 or 12420) + dy
+        local x, y = unpack(sites[window][seat])
         if fault == 'negative' then
             y = -math.abs(y)
         end
         local name = commands[seat]
         refs[name] = {
             name = name,
-            world_x = seat == 1 and -4300 or 4820,
+            world_x = x,
             world_y = fault == 'flat' and seat == cpu and 0 or y,
         }
         for n = 1, 2 do
@@ -197,10 +205,32 @@ local function timers(g, host)
     return pending
 end
 
+local function second(layout, north)
+    local offers = north
+            and {
+                { -6700, 4420, '', 270 },
+                { -8140, 5220, '_05', 211 },
+                { 6740, 4420, '', 270 },
+                { 8180, 5220, '_01', 329 },
+            }
+        or {}
+    confirm(#layout == #offers)
+    for n, expectedOffer in ipairs(offers) do
+        local x, y, suffix, facing = unpack(expectedOffer)
+        local row = layout[n]
+        confirm(row.Position.X == x and row.Position.Y == y)
+        confirm(row.ObjectType == 'FIRING_TRENCH_BASIC' .. suffix and math.abs(row.Facing - facing) < 0.1)
+    end
+end
+
 -- The W69 baseline excludes the shared pad entirely. In the northward experiment only
 -- VALE's German buyer gets an extra first offer. Pin all centres, not just exact pad matches.
 local function check_layout(layout, window, cpu)
     local north = cpu == 2
+    if window == 'ADVANCE' then
+        second(layout, north)
+        return
+    end
     local extra = arg[3] == 'advance' and window == 'VALE' and north and 1 or 0
     local function order(index, x, y)
         local item = layout[index]
@@ -398,7 +428,8 @@ local function fallback(window, cpu)
     confirm(received == 'TrenchTemplates.FAR_20x22_MAP_03_TMP_' .. side .. '_000')
 end
 
-for _, window in ipairs({ 'VALE', 'RIDGE' }) do
+local tested = deeper and { 'ADVANCE' } or { 'VALE', 'RIDGE' }
+for _, window in ipairs(tested) do
     for cpu = 1, 2 do
         for count = 0, 1 do
             replay(window, cpu, true, count)

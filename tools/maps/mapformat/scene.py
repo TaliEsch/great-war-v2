@@ -73,6 +73,16 @@ class Join:
     resume: int
     offset: int
 
+    @classmethod
+    def for_grid(cls, rows, spec):
+        def world(row):
+            return (row - rows // 2) * CELL_SIZE
+
+        stop = rows - spec["rim"]
+        return cls(
+            world(0), world(stop - spec["shift"]), world(stop), world(spec["resume"]), spec["extra_rows"] * CELL_SIZE
+        )
+
     @property
     def shift(self):
         return self.stop - self.start
@@ -201,10 +211,7 @@ def advance(old, base, spec):
         )
     field = Terrain(base.reframe(offset=offset, seam=stop, resume=resume))
 
-    def world(row):
-        return (row - rows // 2) * CELL_SIZE
-
-    join = Join(world(0), world(stop), world(rows - rim), world(resume), offset * CELL_SIZE)
+    join = Join.for_grid(rows, spec)
 
     def altitude(x, y):
         i, j = cell(field.shape[::-1], (x, y))

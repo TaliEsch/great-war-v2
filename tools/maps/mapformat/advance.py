@@ -9,10 +9,12 @@ import numpy as np
 
 from tools.maps import mapio, skirmish
 from tools.maps.fort_grid import PERIOD
+from tools.maps.grid import lattice
+from tools.maps.thionville.plan import span
 from tools.twwf.validation import integer, label, one, require, unique
 
-from . import identity, scene, zones
-from .cpd import CELL_SIZE, RESERVE_LANE, Passability
+from . import identity, route, scene, zones
+from .cpd import CELL_SIZE, RESERVE, RESERVE_LANE, Passability
 from .sob import Objects
 from .ted import BASE, STEP, Terrain
 
@@ -24,12 +26,18 @@ SECTORS = {k: "Capturable_Region_" + v for k, v in mapio.SECTORS.items()}
 def recipe(raw, parts):
     """Check the complete donor inventory before opening any binary or XML."""
     doc = json.loads(raw, object_pairs_hook=unique)
-    fields = {"pins", "leaf", "scene", "bounds", "home", "forward", "exits", "reserve", "north"}
+    fields = {"pins", "leaf", "scene", "bounds", "home", "forward", "exits", "reserve", "north", "lanes"}
     require(isinstance(doc, dict) and doc.keys() == fields, "advance recipe")
     require(re.fullmatch("V2_[A-Z0-9_]+", label(doc["leaf"])), "invalid field name")
     require(parts.keys() == SOURCES and all(type(v) is bytes for v in parts.values()), "field inputs")
     require({k: identity(v)["sha256"] for k, v in parts.items()} == doc["pins"], "field pins")
     require(doc["forward"].keys() == {"A", "B"} and doc["north"].keys() == {"X", "Y"}, "flag pairs")
+    seam, _ = translated(doc)
+    for x, y in doc["forward"].values():
+        integer(x, *[bound[0] for bound in doc["bounds"]])
+        integer(y, seam, -1)
+    for x, y, bend in doc["north"].values():
+        require(lattice(integer(x, -20000, 20000), integer(y, 1, 20000)) and integer(bend, -1, 1), "northern bend")
     return doc
 
 
@@ -68,13 +76,8 @@ def _claims(layer, seam):
 def _transform(layer, shared, spec, z):
     seam, inherited = translated(spec)
     rows = spec["scene"]
-    join = scene.Join(
-        -z.shape[0] // 2 * CELL_SIZE,
-        seam,
-        spec["bounds"][1][1],
-        (rows["resume"] - z.shape[0] // 2) * CELL_SIZE,
-        rows["extra_rows"] * CELL_SIZE,
-    )
+    join = scene.Join.for_grid(z.shape[0], rows)
+    require(join.start == seam and join.stop == spec["bounds"][1][1], "bounds mismatch")
     values = inherited | spec["forward"]
     root = layer.root
     group = mapio.group(root, "140")
@@ -143,3 +146,64 @@ def draft(raw, parts):
         require(layer.cells.shape == field.shape and layer.doc["bounds"] == spec["bounds"], "field frame")
         result[key] = _transform(layer, role == "SHARED", spec, z).serialize()
     return result
+
+
+def _lane(shared, plane, start, lane):
+    role, dx, dy = lane
+    require(abs(integer(dx, -1, 1)) + abs(integer(dy, -1, 1)) == 1, "arrival direction")
+    x, y = start
+    (left, low), (right, high) = shared.doc["bounds"]
+    key = SECTORS[role]
+    # Inspect every cell from the magnet to the first free exit cell, never beyond the playable edge.
+    while left <= x < right and low <= y < high:
+        i, j = zones.cell(plane.movement.shape, (x, y))
+        require(int(shared.cells[j, i]) & (1 << shared.slots[key]), "wrong exit territory")
+        require(not plane.movement[i, j], "blocked arrival")
+        value = plane.primary[i, j, RESERVE_LANE]
+        if value == 0:
+            require((x, y) != start, "magnet outside reserve")
+            return x, y
+        require(value == RESERVE, "unexpected reserve")
+        x += dx * CELL_SIZE
+        y += dy * CELL_SIZE
+    raise ValueError("no inside exit")
+
+
+def _sites(spec, control, shared, plane):
+    seam, prior = translated(spec)
+    controls = unique((ROLES[o["name"]], tuple(o["xyz"][:2])) for o in control.doc["objects"] if o["type"] != "SPAWNER")
+    require(set(controls) == set(ROLES.values()) and controls["S"] == prior["S"], "command shifted")
+    for key, centre in controls.items():
+        require(key == "S" or centre[1] >= seam, "flag or enemy in shared strip")
+        for point in [centre, *span(centre)] if key in "NS" else [centre]:
+            route._clear(shared, plane, point, SECTORS[key])
+    magnets = unique(
+        (o["name"].removeprefix(skirmish.MAGNET + "_"), tuple(o["xyz"][:2]))
+        for o in shared.doc["objects"]
+        if o["type"] == skirmish.MAGNET
+    )
+    require(magnets.keys() == spec["lanes"].keys(), "missing reinforcement lane")
+    for tag, centre in magnets.items():
+        lane = spec["lanes"][tag]
+        if tag in prior:
+            require(centre == prior[tag] and lane[0] == "S", "changed arrival")
+        else:
+            require(centre[1] >= seam and lane[0] in ("X", "Y", "N"), "extra arrival")
+        _lane(shared, plane, centre, lane)
+
+
+def layouts(spec, layers, size):
+    """Refuse a blocked or misplaced roster. No new entrenchment inside the inherited ground."""
+
+    def objects(role):
+        name = role + ".sob"
+        return Objects(Path(spec["leaf"] + "_" + name), layers[name])
+
+    control, shared = objects("CTRL"), objects("SHARED")
+    plane = Passability(layers["SHARED.cpd"])
+    flags, _, _, obstacles = route.anchors(control, shared, plane, len(ROLES) + len(spec["lanes"]))
+    require(
+        shared.doc["bounds"] == spec["bounds"] and all(flags[k] == v for k, v in spec["forward"].items()), "wrong field"
+    )
+    _sites(spec, control, shared, plane)
+    return route.templates(spec["north"], spec["leaf"], size, (shared, plane, obstacles))
