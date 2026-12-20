@@ -2,6 +2,7 @@
 
 ## Active rules
 
+- [20 Dec clearance](#20-dec--ordinary-runs-cleared) excludes all field-switch probes.
 - [19 Dec](#19-dec--campaign-first): [Deep Front first](docs/designs/deep-front.md#production-plan), one map per region and native capture level, then season. Only [strip C](#17-dec--same-size-slices-and-captured-trenches) overlaps. Preserve facing, damage and [history](#17-dec--grade-depth-and-persistent-ground); pay to turn captured works or leave them. Held Ground not a substitute for a slide. [Conditional engine decision](#19-dec--deep-front-engine-condition) pending. Home Front waits. Park Better AI until last.
 - [Two mechanics maximum](docs/SANITY.md). Build small, one design round, two packages then ship, cut or change method. Real test within 48 hours or shrink/cut. Grow the [verified mechanic count](#17-dec--verified-mechanics-and-milestones) every 48 hours, no resets. Update [both overviews](#evening-16-dec-2026--living-project-overview) and [ledger](PROGRESS.md).
 - [Daily integrated build](#evening-16-dec-2026--quality-and-time-budget); verified-only trial 22 Dec evening unless cancelled. At least through mid-January, no freeze or deadline. [Gameplay before tools](#17-dec--gameplay-before-tools). Freeze successful asset tools. [Maps are data](#17-dec--maps-as-data). ≤10 busy workers, 6 GB free admission.
@@ -37,6 +38,12 @@
 - **18 Dec · [Deep Front first](docs/tests/deep-front.md#one-battlefield-per-capture-level)** supersedes any single-map reading: one separate map file and battle per native capture level (10 levels = 10 maps), chosen by campaign progress, not variants or pieces of one long map; match the [overlap](#17-dec--same-size-slices-and-captured-trenches) visually and carry trenches, works, craters and damage across maps. Home Front waits. [Native pushes only](#17-dec--grade-depth-and-persistent-ground); preserve actual works and damage by depth. [No gameplay DLL now](#evening-16-dec-2026--deep-front-sliding-battlefield).
 - **18 Dec · [Captured works](docs/designs/deep-front.md#native-progress-and-durable-ground):** only strip C carries forward. Keep the original facing and damage, with separate trench histories per region and depth. The player can pay to turn a captured work around or leave it and build new works. Never turn it automatically.
 - **18 Dec · [Fixed regional maps](docs/designs/deep-front.md#production-plan):** hard-code one battlefield per region and native push depth, then apply stock seasonal variation to that same map. Plan mass production from the map study; no batch build yet.
+
+## 20 Dec · ordinary runs cleared
+
+**Claude for the owner, 01:57 UTC.** After [P96](workers/P96-report.md), the game’s own crash reporter sent about 11 MB to Petroglyph. Steam stayed offline. No account or credential risk identified. Ordinary guarded runs and daily checks may resume. Keep the same offline, privacy, cleanup and evidence safeguards.
+
+**Keep the crash-prone field switch on hold**, including [P98](workers/P98-contract.md). The owner will consider automatic uploads and the `CRASHSERVER=` option around 08:00 UTC. Time alone does not clear this hold. Only the owner may change launch options. Do not repin P96 or infer authorization for engine work.
 
 ## 19 Dec · MPL-2.0 licence
 

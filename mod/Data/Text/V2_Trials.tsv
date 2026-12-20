@@ -1,7 +1,7 @@
 TEXT_V2_TRIAL_TITLE	Field Trials
-TEXT_V2_TRIAL_FR	Commit two regular French infantry companies. Their reports earn one Research Point when the battle ends, even in defeat. Elites do not count.
-TEXT_V2_TRIAL_DE	Commit two regular German infantry companies. Their reports earn one Research Point when the battle ends, even in defeat. Elites and conscripts do not count.
+TEXT_V2_TRIAL_FR	Deploy two regular French infantry companies. After battle, acknowledge their report to collect one Research Point, even in defeat. Elites do not count.
+TEXT_V2_TRIAL_DE	Deploy two regular German infantry companies. After battle, acknowledge their report to collect one Research Point, even in defeat. Elites and conscripts do not count.
 TEXT_V2_TRIAL_FR_GOAL	Deploy regular French Infantry
 TEXT_V2_TRIAL_DE_GOAL	Deploy regular German Infantry
-TEXT_V2_TRIAL_DONE	The company reports are in. Spend one Research Point on the equipment or tactics you need most.
+TEXT_V2_TRIAL_DONE	Acknowledge this report to collect one Research Point. Spend it now or save it for your next upgrade.
 TEXT_V2_TRIAL_LOST	The exercise ended without enough reports. No Research Point earned.

@@ -91,6 +91,18 @@ class Replay(unittest.TestCase):
             [call("game-click", "641", "235"), call("game-click", "1036", "516"), call("game-click", "982", "669")],
         )
 
+    def test_december_starts_allied_without_changing_year(self):
+        self.assertEqual(self.env["main"](["game-replay", "P99b", "december"]), 0)
+        self.assertEqual(
+            self.inputs(),
+            [call("game-click", "125", "192"), call("game-click", "380", "245"), call("game-click", "1015", "667")],
+        )
+
+    def test_december_requires_default_year(self):
+        self.image.paste((148, 148, 148), (933, 505, 995, 526))
+        self.assertEqual(self.replay("P99b", "december"), 1)
+        self.assertEqual(len(self.inputs()), 2)
+
     def test_stop_before_begin_on_side_change(self):
         def switch(tool, *args):
             if tool == "game-shot" and args[0].stem.startswith("auto-campaign-4"):

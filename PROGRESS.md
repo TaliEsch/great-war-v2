@@ -1,6 +1,6 @@
 # V2 feature ledger · 20 December 2026 · day 6
 
-> **20 Dec · game and editor launches on hold.** P96 closed during a field switch. The launcher reported an automatic crash submission despite the offline session. No independent network confirmation. Guard cleanup confirmed, ZIP pin disabled. No repin or launch (including daily checks) until explicit safety clearance.
+> **[20 Dec safety decision](OWNER-DECISIONS.md#20-dec--ordinary-runs-cleared).** Ordinary guarded runs and daily checks may resume. The Deep Front field switch stays on hold. No Steam changes.
 
 **Mechanics verified in-game: 4** ([ledger](features.json)). Latest: [offensive preparation](docs/tests/E83.md) at 2026-12-19T20:42:37Z. Growth due **2026-12-21T20:42:37Z**. Better Ai test due **2026-12-20T08:57:53Z**. Lessons And Doctrine test due **2026-12-21T21:04:31Z**. Claude flags stalls to the owner.
 
@@ -15,10 +15,11 @@
 ## Active slots
 
 1. **[Deep Front restored first](docs/tests/deep-front.md#one-battlefield-per-capture-level), 18 Dec:** one [fixed map per region and depth](docs/designs/deep-front.md#production-plan), then stock seasons. Retain works and damage. Close X after [P87c/E77](docs/tests/E77.md). Cut both offset methods after [P90b](docs/tests/E80.md). [P92/E82](docs/tests/E82.md) found an unnamed destination and zero quote. [P94b/E84](docs/tests/E84.md) paid one without reversing the arrows. Cut About Face. [P96/E86](docs/tests/E86.md): The explicit request started 1918 on the server but the client crashed before deployment. No proof of both armies on B or of settlement. Last test [P98](workers/P98-contract.md): omit faction remaps. **Held for explicit safety clearance**, not a DLL authorization. Defer wire. First test clock 19 Dec 07:00:40 UTC; [P82](docs/tests/E72.md) exercised capture at 09:55. [Earlier engine route](OWNER-DECISIONS.md#19-dec--deep-front-engine-condition) requires both remap variants to fail in play. Home Front waits.
-2. [Lessons and doctrine](PLAN.md#2-lessons-and-doctrine--field-trials), started 19 Dec 21:04:31 UTC. Last kit: tell the player when to collect, shorten setup and test the choice anew. Keep the exit margin. [P85](workers/P85-contract.md) deferred; no depot retry.
+2. [Lessons and doctrine](PLAN.md#2-lessons-and-doctrine--field-trials), started 19 Dec 21:04:31 UTC. [Last kit](workers/P99-contract.md): acknowledge the report to collect. Does the player get a real choice between equipment and trenches? Start a fresh Allied December campaign with the checked menu steps. Verify the point and spend it on infantry before the turn grant. [P85](workers/P85-contract.md) deferred; no depot retry.
 
 ## Latest results · 20 Dec UTC
 
+- 01:51 · [P98](workers/P98-contract.md) sealed offline at `ecab573`. The second switch sends just the field name. Not launched.
 - [P96/E86](docs/tests/E86.md): The explicit request started 1918 on the server but the client crashed before deployment. No proof of both armies on B or of settlement.
 - [P95/E85](docs/tests/E85.md) · Two French companies counted before any kills. After a Minor Loss, acknowledging the completed mission paid one point (3→4). No turn passed. Time ran out before research, not a refused purchase.
 - [Day 6](workers/P97-contract.md) · clean master `8591ad762981`, `v2-day6`, 43 checksums. P97/E87: can we see the company at rest in the lower arm and give a clear order to leave? Unlaunched.
