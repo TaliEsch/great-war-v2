@@ -24,7 +24,12 @@
       "evaluator": "E74"
     },
     "better_ai":             {"verified_in_game": false, "evidence": null, "utc": null, "evaluator": null},
-    "rail_logistics":        {"verified_in_game": false, "evidence": null, "utc": null, "evaluator": null},
+    "rail_logistics": {
+      "verified_in_game": true,
+      "evidence": "docs/tests/E92.md",
+      "utc": "2026-12-20T08:47:12Z",
+      "evaluator": "E92"
+    },
     "lessons_and_doctrine": {
       "verified_in_game": true,
       "evidence": "docs/tests/E89.md",
