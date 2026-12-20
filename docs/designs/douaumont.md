@@ -98,7 +98,7 @@ Private single-player, Steam build 17044257. No personal data, proprietary files
 
 ### Additional Resources
 
-[Owner decisions](../../OWNER-DECISIONS.md) · [Strategy](strategy.md) · [Fort engine matrix, stock paths and counterexamples](../tests/fort-feasibility.md) · [Editor round trip](../tests/editor.md) · [Simulator limits](../tests/simulator.md). The engine evidence comes from the authorised private export and manual, not observed Verdun gameplay.
+[Owner decisions](../../OWNER-DECISIONS.md) · [Strategy](../archive/designs/strategy.md) · [Fort engine matrix, stock paths and counterexamples](../tests/fort-feasibility.md) · [Editor round trip](../tests/editor.md) · [Simulator limits](../tests/simulator.md). The engine evidence comes from the authorised private export and manual, not observed Verdun gameplay.
 
 ### Future Improvements
 

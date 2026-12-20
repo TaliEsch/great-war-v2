@@ -105,7 +105,7 @@ Historical notes, not instructions or the current queue. See the [live ledger](.
 
 **17 Dec 13:00 UTC · no common opponent baseline.** [E18](../../docs/tests/E18.md) measured 2,500 + 2,000 on the first enemy view, not [E16](../../docs/tests/E16.md)'s 4,750 + 2,000. Siege/Air, not Infantry. Correct stop, no edit or battle. Keep stock and drop the preset-dependent method; [W76](../../workers/W76.md) looks for a test of the army actually delivered. On Deep Front, [W77](../../workers/W77.md) checks preselection against real regional levels. No new slot or count. Lead checks and full duplicate reports: #149, #150 and #151 unchanged 27,832/0. #147 vs `cdbc200` 27,832 → 27,878, 460 → 461 tests; #154 and #155 vs `0be7e4e` unchanged. Zero duplicate lines throughout.
 
-**17 Dec 12:42 UTC · native attacker push confirmed.** E17 checked [P27b](../../workers/P27-report.md) against the originals. First run stalled after activation; both runs restored. Fresh ×11 May, German surrender accepted at 29:50, 6/6, Great Victory 3300:1000 (2800 objectives). Settled panels, not tactical minimap: German Thionville 4→3, French Verdun still 3/4. No End Turn. Private method selected; stop DLL track. **Not** slide, AI, persistence or mechanic credit. [Northward pair](../../docs/designs/deep-front.md#first-playable-pair) next. P28 released separately at 12:41 UTC. #146 vs `6005d06`: both checks 27,832 Python lines, no duplicate lines.
+**17 Dec 12:42 UTC · native attacker push confirmed.** E17 checked [P27b](../../workers/P27-report.md) against the originals. First run stalled after activation; both runs restored. Fresh ×11 May, German surrender accepted at 29:50, 6/6, Great Victory 3300:1000 (2800 objectives). Settled panels, not tactical minimap: German Thionville 4→3, French Verdun still 3/4. No End Turn. Private method selected; stop DLL track. **Not** slide, AI, persistence or mechanic credit. [Northward pair](../../docs/designs/deep-front.md#retired-geometry-experiment--not-the-separate-map-design) next. P28 released separately at 12:41 UTC. #146 vs `6005d06`: both checks 27,832 Python lines, no duplicate lines.
 
 **17 Dec 12:29 UTC · pilot inputs, offline only.** [Paid AI layouts](../../workers/W69-report.md) and [trench reader](../../workers/W70-report.md) ready for integration. [SOB](../../workers/W72-report.md): ten stock object files round-trip, +40 X edited offline only. Next CPD. Lead checked full diffs, `tools/check` and duplicate reports: #141 `2fb6986` 27,041 → 27,200 Python lines, #142 `43cf3ce` unchanged 27,041; #143 and #145 vs `78a7f12` unchanged. #144 `4d38445` 27,200 → 27,832, map tests 25 → 35. Zero duplicate lines throughout. No gameplay credit.
 
@@ -738,7 +738,7 @@ Claude confirmed the owner merged #3 fba608b via GitHub after approval and CI. *
 
 ## 2026-12-15
 
-* **Done:** approved battle-first [strategy](../../docs/designs/strategy.md); [developer plan audit](../../docs/04-dev-plans.md) maps three disabled historical cards, a specific AI experiment and a progress-display idea against what actually shipped. No mod features tested yet.
+* **Done:** approved battle-first [strategy](designs/strategy.md); [developer plan audit](../../docs/04-dev-plans.md) maps three disabled historical cards, a specific AI experiment and a progress-display idea against what actually shipped. No mod features tested yet.
 * **In progress:** lead — D1 Belleau Wood consolidation and D5 feedback, private test isolation and shared integration. [W1–W3](../../PLAN.md) ready for Claude: simulation, map analysis and editor automation. Lead retains Lua harness, private runtime, calibration observations and integration.
 * **Next:** standalone Lua and speed checks, first short private load, paired simulation and calibration. Integrate D2 Cambrai and D3 St Quentin geography/editor output only after review. D4 AI and fortress maps require full EGM first.
 * **Blocked / unknown:** no confirmed private runtime or editor yet. No evidence a menu toggle alone restores any of the three. No launches against real profiles, no publication.
@@ -764,7 +764,7 @@ Claude confirmed the owner merged #3 fba608b via GitHub after approval and CI. *
 
 ### 20:32 GMT · D4 design checkpoint
 
-* **Ready for review:** [Champagne: A second demand](../../docs/designs/champagne.md), [stage 5–9 dispatch](../../docs/egm/goldfish/champagne/draft-round.md). One proposed change to timing, not an extra action. The chief risk is that four seconds either way changes no human decision. Historical sources, exceptional AI funding and public interface limits recorded in [lead evidence](../../docs/tests/lead.md#d4--scope-and-interpretation-before-design-review).
+* **Ready for review:** [Champagne: A second demand](designs/champagne.md), [stage 5–9 dispatch](egm/goldfish/champagne/draft-round.md). One proposed change to timing, not an extra action. The chief risk is that four seconds either way changes no human decision. Historical sources, exceptional AI funding and public interface limits recorded in [lead evidence](../../docs/tests/lead.md#d4--scope-and-interpretation-before-design-review).
 * **Next:** Claude's independent reviews; resolve before implementation. Integrate W1–W3 on return. **Blocked:** private Steam authorisation unchanged; zero game-verified features. No AI modification or runtime retry at this checkpoint.
 
 ### 20:46 GMT onwards · first integration and runtime probes
@@ -775,12 +775,12 @@ Claude confirmed the owner merged #3 fba608b via GitHub after approval and CI. *
 
 ### 20:58 GMT · D4 review decision required
 
-* **Reviewed:** all ten Champagne reports, including the valid no-finding catalyst response. [49 findings mapped to 20 edits](../../docs/egm/goldfish/champagne/consolidated_review_report.md) and [proposed exact replacements](../../docs/egm/goldfish/champagne/goldfish_review_report.md). Stage 9 identified three Blockers: unchanged registration, decision attribution and one integration verdict. Conditional approval does not cover those findings. Draft and AI unchanged.
+* **Reviewed:** all ten Champagne reports, including the valid no-finding catalyst response. [49 findings mapped to 20 edits](egm/goldfish/champagne/consolidated_review_report.md) and [proposed exact replacements](egm/goldfish/champagne/goldfish_review_report.md). Stage 9 identified three Blockers: unchanged registration, decision attribution and one integration verdict. Conditional approval does not cover those findings. Draft and AI unchanged.
 * **Next:** Claude's resolution decision. Proposed first action after acceptance: stock-only, exhaustive paired scheduler analysis in the Lua harness and timing simulator; keep eligibility, script installation and gameplay evidence separate. Private access and the decision window remain unverified. No candidate promotion on offline evidence. W4–6 packages handed off separately.
 
 ### 21:09 GMT · D4 resolved and stock model implemented
 
-* **Done offline:** Claude accepted all 20 changes, including the three blocker fixes. [Design](../../docs/designs/champagne.md) and [resolution](../../docs/egm/goldfish/champagne/goldfish_review_report.md). [120 stock simulations and registration guards](../../docs/tests/lead.md#d4-auto--exhaustive-stock-scheduler-screen-2106-gmt) alongside Belleau and Cambrai. A 4s conditional shift can alter later validation, not just timing. No observed player choice or live D4 candidate. W4–6 running.
+* **Done offline:** Claude accepted all 20 changes, including the three blocker fixes. [Design](designs/champagne.md) and [resolution](egm/goldfish/champagne/goldfish_review_report.md). [120 stock simulations and registration guards](../../docs/tests/lead.md#d4-auto--exhaustive-stock-scheduler-screen-2106-gmt) alongside Belleau and Cambrai. A 4s conditional shift can alter later validation, not just timing. No observed player choice or live D4 candidate. W4–6 running.
 * **Blocked:** stock opportunity, then registration and integration per approved gate. Steam PID-marker check deferred by occupancy guard; that command launched no game. D3 remains independent.
 
 ### 21:13 GMT · developer check
@@ -842,7 +842,7 @@ Claude confirmed the owner merged #3 fba608b via GitHub after approval and CI. *
 
 ### 23:16 GMT · one private preview layout
 
-* [Install guide, features, issues and rollback](../../INSTALL.md). Added the stock landscape names and separate clock notice to each English entry. Bound both assignments to their correct late XML branches in the checker; the 1917 switch selects the `_1918` Farms variant. Added a committed-blob-only archive builder with extracted Lua replay. No installation, activation or Cloud changes. Next: reproduce the archive, exercise startup and keep engine checks separate.
+* [Install guide, features, issues and rollback](previews/INSTALL-0.3.md). Added the stock landscape names and separate clock notice to each English entry. Bound both assignments to their correct late XML branches in the checker; the 1917 switch selects the `_1918` Farms variant. Added a committed-blob-only archive builder with extracted Lua replay. No installation, activation or Cloud changes. Next: reproduce the archive, exercise startup and keep engine checks separate.
 
 ### 23:17 GMT · reproducible private archive
 
@@ -945,7 +945,7 @@ Claude confirmed the owner merged #3 fba608b via GitHub after approval and CI. *
 
 ### 01:39 GMT · private field archive
 
-* **Bellicourt 0.4**: first [real editor-field archive](../../docs/tests/bellicourt-layers.md#lead--16-dec-0139-gmt--first-private-field-archive), **not game-verified**, one card, no proxies. Includes a dedicated [guide](../../docs/BELLICOURT.md); not an update to install over the offline studies. Both rebuilds reproduced SHA-256 `1262e7699b57ab34d8ced3dba9bfb85d34350a12d901de4003df68f305b26be0`. Keep sparse terrain until the separate scenery pass can run safely. Prioritize production editor jobs. No change to the Steam Cloud stop.
+* **Bellicourt 0.4**: first [real editor-field archive](../../docs/tests/bellicourt-layers.md#lead--16-dec-0139-gmt--first-private-field-archive), **not game-verified**, one card, no proxies. Includes a dedicated [guide](previews/BELLICOURT-0.4.md); not an update to install over the offline studies. Both rebuilds reproduced SHA-256 `1262e7699b57ab34d8ced3dba9bfb85d34350a12d901de4003df68f305b26be0`. Keep sparse terrain until the separate scenery pass can run safely. Prioritize production editor jobs. No change to the Steam Cloud stop.
 
 ### 01:46 GMT · editor handoff
 
@@ -970,7 +970,7 @@ Claude confirmed the owner merged #3 fba608b via GitHub after approval and CI. *
 
 ### 02:44 GMT · W15 received; W17 ready
 
-* [W15 historical starts](../../docs/tests/bellicourt-exports.md) merged `5b7f8f6`. Lead checked the two private exports and omission-only join against the original W5 assets. This removes the missing-file blocker only. The historical Allied AI still picks the wrong command, the straight Village links almost intersect the commands, and no historical card is active. The [ordinary skirmish](../../docs/BELLICOURT.md) remains the first Bellicourt game candidate; no launch.
+* [W15 historical starts](../../docs/tests/bellicourt-exports.md) merged `5b7f8f6`. Lead checked the two private exports and omission-only join against the original W5 assets. This removes the missing-file blocker only. The historical Allied AI still picks the wrong command, the straight Village links almost intersect the commands, and no historical card is active. The [ordinary skirmish](previews/BELLICOURT-0.4.md) remains the first Bellicourt game candidate; no launch.
 * [W17](../../workers/W17.md) prepares visible scenery on a **copy** of the ordinary autumn trial, with no movement changes. Original autumn and basic controls retained. W9 and W16 pending. No change to the Steam stop.
 
 ### 03:01 GMT · private deployment comparison

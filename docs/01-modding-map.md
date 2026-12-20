@@ -1,10 +1,12 @@
 # 01 · What can we actually change?
 
+> **Archived 15 Dec reconnaissance.** Permissions on reading game XML/Lua/logs and the conditional Deep Front DLL route are superseded by [OWNER-DECISIONS.md](../OWNER-DECISIONS.md#active-rules) and [ARCHITECTURE.md](../ARCHITECTURE.md#conditional-engine-fallback).
+
 The Great War: Western Front · Steam 2109370 · 15 Dec 2026 · private, single-player research
 
 **Use the game's own mod system.** Not Unity. The useful boundary is between data the engine loads (XML, text, editor output), decisions made by its embedded Lua, and behaviour for which no public contract was found. A new decision can cross the first two without touching a binary. For example, XML can describe a two-way choice; Lua can offer it after particular research and observe the answer. Neither proves that we can move a persistent tactical front line.
 
-Evidence convention: **documented** below means public Petroglyph/Frontier documentation or patch notes, not a successful run. **Reported** means a player/tool author says so. **Candidate** is our inference, to test separately. Install observations are confined to the inventory below. No game, editor, uploader or mod was run; no game content, saves or profiles used as research inputs. [Design implications →](02-design-strategy.md)
+Evidence convention: **documented** below means public Petroglyph/Frontier documentation or patch notes, not a successful run. **Reported** means a player/tool author says so. **Candidate** is our inference, to test separately. Install observations are confined to the inventory below. No game, editor, uploader or mod was run; no game content, saves or profiles used as research inputs. [Design implications →](archive/initial/02-design-strategy.md)
 
 ## Permission is narrower than capability
 

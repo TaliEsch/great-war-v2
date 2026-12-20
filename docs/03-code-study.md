@@ -1,6 +1,6 @@
 # 03 · Where variety gets lost
 
-Private static study · Steam 2109370, build 17044257 · 15 December 2026 · [player evidence](02-design-strategy.md) · [tooling and terms](01-modding-map.md) · [scope](../OWNER-DECISIONS.md)
+Private static study · Steam 2109370, build 17044257 · 15 December 2026 · [player evidence](archive/initial/02-design-strategy.md) · [tooling and terms](01-modding-map.md) · [scope](../OWNER-DECISIONS.md)
 
 **Look at what gets selected, not what exists on disk.** There are 393 strategic event objects, but only four scheduled hard choices per side. All 16 distinct scheduled primary missions ask for one kind of success. Local capture is already in the data, but absent from the regular secondary mission draw. Meanwhile the opponent has more than one plan; the useful question is how many plans survive its filters. Winning a war by Will before the interesting late decisions is a different problem from winning the same field twice.
 
@@ -115,7 +115,7 @@ All manager names here are `P/<name>Manager.lua`; profiles and **L** (`EVENT_LIB
 
 ## 8 · From complaint to mechanism
 
-IDs are linked in [02's registers](02-design-strategy.md). A mechanism can explain an incentive or make an experience plausible without proving it caused a particular report. Especially don't project this export backwards onto the demo.
+IDs are linked in [02's registers](archive/initial/02-design-strategy.md). A mechanism can explain an incentive or make an experience plausible without proving it caused a particular report. Especially don't project this export backwards onto the demo.
 
 | Reports | Strongest support in this build | What is not found / what would distinguish causes |
 |---|---|---|
@@ -128,7 +128,7 @@ IDs are linked in [02's registers](02-design-strategy.md). A mechanism can expla
 | Clock, sudden ceasefire, obscure outcome (F7 S08 S30) | §2: time depends on difficulty or custom override, timeout can look like ceasefire, offer has a refusal path. | Accidental input/forced acceptance not found. Distinguish offer, explicit response, timer and final override before promising a fix. |
 | Orders, collision, aircraft, facing, movement, saving setup (F6 F10 F11 S12 C2 R18) | §§3–4,6–7: placement and AI eligibility checks exist; historical scenario notes aren't campaign evidence. | Human pathfinding, command consumption, failed mission execution, visual glitches and mid-fight save remedy **not found**. Text only helps a misunderstood rule, not a dropped order. |
 | Abstract combat or thin roster (R1 R14 S31 S32) | §§5–6: many inherited variants, availability gates and allocation constraints. | Relative realism, actual useful variety and cause of a reported interaction not established. Compare genuinely different feasible decisions at equal resources, not model counts. |
-| Other fronts, earlier start, abandoned development (S02 S21 F1–3 R2) | §§1,3,7: four normal starts on one strategic graph. | No production plans or reason for support stopping in these files; see [public timeline](02-design-strategy.md#intent-delivery-and-the-limit-of-the-roadmap). |
+| Other fronts, earlier start, abandoned development (S02 S21 F1–3 R2) | §§1,3,7: four normal starts on one strategic graph. | No production plans or reason for support stopping in these files; see [public timeline](archive/initial/02-design-strategy.md#intent-delivery-and-the-limit-of-the-roadmap). |
 
 ## 9 · Which data experiments survive?
 

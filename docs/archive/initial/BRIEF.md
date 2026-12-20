@@ -1,6 +1,8 @@
 # Brief: extending The Great War: Western Front (Petroglyph/Frontier, Steam app 2109370)
 
-Historical brief. [Current owner decisions](OWNER-DECISIONS.md) and [SANITY](docs/SANITY.md) supersede its dates and restrictions on starting work.
+> **Archived initial brief (15 Dec 2026).** Moved out of repo root in Batch 1; its restrictions, deadlines and package caps are superseded by [OWNER-DECISIONS.md](../../../OWNER-DECISIONS.md#active-rules), [PLAN.md](../../../PLAN.md), and [docs/SANITY.md](../../SANITY.md).
+
+Historical brief. [Current owner decisions](../../../OWNER-DECISIONS.md) and [SANITY](../../SANITY.md) supersede its dates and restrictions on starting work.
 
 Owner (2026-12-15): the game had great potential but development stopped. After a few battles you've seen it
 all; it feels bland. Long-term goal: extend it with mods/code so it gets depth and variety, **following the

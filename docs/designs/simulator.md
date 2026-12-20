@@ -1,6 +1,6 @@
 # W1 · does the hold change a decision?
 
-15 Dec 2026 · EGM-lite, private single-player research tool, not a gameplay change. [Evidence, CLI and observation protocol](../tests/simulator.md) · [contract](../../workers/W1.md) · [strategy](strategy.md#layouts-and-situations) · [D1/D5](../04-dev-plans.md).
+15 Dec 2026 · EGM-lite, private single-player research tool, not a gameplay change. [Evidence, CLI and observation protocol](../tests/simulator.md) · [contract](../../workers/W1.md) · [strategy](../archive/designs/strategy.md#layouts-and-situations) · [D1/D5](../04-dev-plans.md).
 
 **Risk:** a new counter might reward exactly the old choice. Compare two timings of the same paid commitment, in both roles, on exactly the same random histories. Score each history twice. A different success rate is not a reversal. If only an unverified assumption makes the best timing switch, don't certify depth. This is the outcome so far. No map or AI verdict.
 

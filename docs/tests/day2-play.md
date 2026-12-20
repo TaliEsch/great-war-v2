@@ -1,5 +1,7 @@
 # Play-test card · v2-day2 · Belleau first, then Bellicourt
 
+> **Archived Day 2 (16 Dec) play card.** Superseded by [workers/README.md](../../workers/README.md) and [OWNER-DECISIONS.md](../../OWNER-DECISIONS.md#active-rules) (no per-click screenshot mandate, full-desktop diagnosis frames permitted, independent evaluator alone grades).
+
 **Send the first Belleau evidence as soon as you have it.** The test is the custom field in live skirmish. **No bonus HUD** in 0.6. The 60-second foothold task belongs to a different, stock-map preview. Do not wait for it or change builds. No campaign claim.
 
 ## Before input

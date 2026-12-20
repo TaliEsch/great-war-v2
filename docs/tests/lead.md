@@ -1,5 +1,7 @@
 # Private lead checks · Steam 17044257 · 15 December 2026
 
+> **Archived 15–16 Dec log.** Thermal rules below are superseded by [docs/SANITY.md](../SANITY.md) §7 and [OWNER-DECISIONS.md](../../OWNER-DECISIONS.md#17-dec--short-loading-spikes) (≥95°C immediate or ≥92°C continuous 10 s); play/grading rules are superseded by [workers/README.md](../../workers/README.md).
+
 ## Fast loop
 
 Run `python3 tools/lua/check.py` inside a claimed heavy slot from this checkout with a licensed private copy of `ModTools/src` under ignored `work/game`. Needs Python 3 and distro `libluajit-5.1.so.2`. Executes trusted Lua, not a security sandbox. No game process. XML registration, tags, English content and reference filenames checked against the local export. `tools/lua/replay.lua` executes the real skirmish top level, point discovery and `SetObjectiveText`, with synthetic teams, time, point ownership and UI. Native operations and four stock game handlers are replaced with call counters; this checks forwarding, not stock scoring, actual HUD visibility or VM imports. No real terrain implied by fixture names.
@@ -59,7 +61,7 @@ Both launches used a heavy claim, one exclusive shared lock each, guarded servic
 
 ## D4-AUTO · exhaustive stock scheduler screen, 21:06 GMT
 
-[Resolved specification](../designs/champagne.md) `a382b12`, build 17044257. **Stock only**, no new listener, historical card, script or profile. Under the heavy helper run `python3 tools/lua/check.py --d4 stock` (default). The checker also refuses contradictory modes; `data` and `candidate` fail on this tree at the missing D4 links, as required. The exact-parent inheritance exception is limited to the future data-only check. A future candidate needs separate binding tests: the current Lua runner explicitly refuses it. No positive data or candidate result claimed.
+[Resolved specification](../archive/designs/champagne.md) `a382b12`, build 17044257. **Stock only**, no new listener, historical card, script or profile. Under the heavy helper run `python3 tools/lua/check.py --d4 stock` (default). The checker also refuses contradictory modes; `data` and `candidate` fail on this tree at the missing D4 links, as required. The exact-parent inheritance exception is limited to the future data-only check. A future candidate needs separate binding tests: the current Lua runner explicitly refuses it. No positive data or candidate result claimed.
 
 The LuaJIT discrete-event simulation in `tools/lua/champagne.lua` exercised 120 stock cases, including all 16 scheduler ranks for each recognised type. It drives the real exported event, activation, chance, scheduling and delayed check against controlled signals, targets, supply and time. It then maps recorded stock ranks **outside** the AI to the proposed distribution. No land battle win model or sampled seeds: W1 has no observed air policy, and rank enumeration covers this delay distribution exactly.
 
@@ -146,7 +148,7 @@ Reviewed and merged `979c526`. Followed [W10 dry and staged commands](bellicourt
 
 ## 23:17 GMT · private package 0.2
 
-[Installation, features, issues and rollback](../../INSTALL.md). Two separately claimed `taskset -c 0 nice -n 15 /usr/bin/time -f '%es %M KiB' python3 -B tools/package.py` invocations from clean `10ef9f088ff9` (1.67/1.69 s, peak 115,912 KiB). Eight exact tracked mod files plus the guide, revision and checksums. **Offline only.** `work/preview-p53okh28/V2-offline-10ef9f088ff9.zip`, independently assembled again under `work/preview-26_apgfc/`, 117,125 bytes each, both SHA256 `7e368230b8a1a61ca2408e1db6e00154f0c436bd0f69ae6fac0279e0e367f592`. Do not install. No editor material, historical card, D3, D4 or game assets included. Use the revision, not just mod version 0.2, to identify this build.
+[Installation, features, issues and rollback](../archive/previews/INSTALL-0.3.md). Two separately claimed `taskset -c 0 nice -n 15 /usr/bin/time -f '%es %M KiB' python3 -B tools/package.py` invocations from clean `10ef9f088ff9` (1.67/1.69 s, peak 115,912 KiB). Eight exact tracked mod files plus the guide, revision and checksums. **Offline only.** `work/preview-p53okh28/V2-offline-10ef9f088ff9.zip`, independently assembled again under `work/preview-26_apgfc/`, 117,125 bytes each, both SHA256 `7e368230b8a1a61ca2408e1db6e00154f0c436bd0f69ae6fac0279e0e367f592`. Do not install. No editor material, historical card, D3, D4 or game assets included. Use the revision, not just mod version 0.2, to identify this build.
 
 The builder checks the ZIP member list and each member against its original bytes before extracting. The harness reads the extracted XML, CSV and Lua via `--mod-root`; it still reads the private reference data from `work/game` and separate repository-only fixtures. `Instances.xml`:468–475,4024–4102,4106–4179: both skirmish bases switch at 1917. Belleau's `_1917` points at `_1918` art; Cambrai's `_1918` is already used in 1917. No game check of those resolutions or of the flag positions. `check.py` runs trusted code, never point it at downloaded mods. No Cloud or personal paths.
 
@@ -178,7 +180,7 @@ See `FAR_20x22_MAP_03.lua`:52–53,94–132,201–269,439,2098–2151,2425–247
 
 ## 23:37 GMT · Updated private preview 0.3
 
-`work/preview-2egsvhj3/V2-offline-f1f8712b374b.zip`, 118,329 bytes, SHA256 `11546191eb9bdff503323aa1567ce77e9289dc95b5c2ac528b1af2b034f85a91`. Claimed `taskset -c 0 nice -n 15 /usr/bin/time -f '%es %M KiB' python3 -B tools/package.py`, 2.62 s, peak 155,464 KiB. Includes [D5 correction](#2335-gmt--d5-formatted-text-and-end-signals), versioned mod metadata, [guide](../../INSTALL.md) and integrity files. Checked the extracted `V2/` with selector and Lua harness. Supersedes 0.2. **Not installed or runtime-cleared.**
+`work/preview-2egsvhj3/V2-offline-f1f8712b374b.zip`, 118,329 bytes, SHA256 `11546191eb9bdff503323aa1567ce77e9289dc95b5c2ac528b1af2b034f85a91`. Claimed `taskset -c 0 nice -n 15 /usr/bin/time -f '%es %M KiB' python3 -B tools/package.py`, 2.62 s, peak 155,464 KiB. Includes [D5 correction](#2335-gmt--d5-formatted-text-and-end-signals), versioned mod metadata, [guide](../archive/previews/INSTALL-0.3.md) and integrity files. Checked the extracted `V2/` with selector and Lua harness. Supersedes 0.2. **Not installed or runtime-cleared.**
 
 ## 23:44 GMT · Score gap at expiry
 
@@ -203,7 +205,7 @@ See `FAR_20x22_MAP_03.lua`:52–53,94–132,201–269,439,2098–2151,2425–247
 
 ## 23:56 GMT · Both Belgian skirmish packages
 
-**Prefer neither yet.** [Strategy rank 6](../designs/strategy.md), [reference locations](../03-code-study.md#10--follow-up-leads-from-the-brainstorm). `python3 -B tools/lua/check.py --mod-root work/preview-fj83kx5_/V2`, claim, CPU 0 nice 15, 5.35 s / 163,024 KiB. This is an unchanged stock comparison, not another field in the mod.
+**Prefer neither yet.** [Strategy rank 6](../archive/designs/strategy.md), [reference locations](../03-code-study.md#10--follow-up-leads-from-the-brainstorm). `python3 -B tools/lua/check.py --mod-root work/preview-fj83kx5_/V2`, claim, CPU 0 nice 15, 5.35 s / 163,024 KiB. This is an unchanged stock comparison, not another field in the mod.
 
 1. [Registration check](../../tools/lua/check.py) against `xml/Instances.xml:4663–4819`, 17044257. Same three terrain and preview references (also in plaintext name indexes), art, flag and script; separate name IDs, start objects and movement prefixes. Period selectors start 1915 and 1917, suffixes 1916 and 1918. Never identify by screenshot of the terrain alone. No packed object or movement file inspected.
 2. [72 start traces](../../tools/lua/layouts.lua) through shipped `Main`, `Start`, skirmish draw and accepting the player template: split vs linked × clean/damaged/scarred × human faction × both **synthetic** orientations × three seed-selected indices. Match *every* requested player row by object, X/Y, facing, order: split 57/73 north/south, linked 61/77, invariant to draw and wear within each. Confirm the AI's complementary index and profile through the same pre-purchase boundary as at 23:53 (+1,152 synthetic ownership queries, 2,056 total). No effect inferred from these counts. Both use a standard four-claim fixture, **not** measured positions or team sizes. No proof that reversed starts are available; no offer of mixed files or campaign registration.
@@ -254,7 +256,7 @@ Supersedes lower temporary preflights in prior notes and retired scratch wrapper
 
 [Claude operator card: click sequence, frame numbers and field-specific acceptance](day2-play.md).
 
-**HEAT 92 ONLY supersedes all earlier thresholds above.** Game and editor: refuse to start or stop at CPU Tctl ≥92°C; no separate cold start threshold. See [SANITY §11](../SANITY.md).
+**HEAT 92 ONLY supersedes all earlier thresholds above** *(historical 16 Dec rule; later superseded by [OWNER-DECISIONS.md](../../OWNER-DECISIONS.md#17-dec--short-loading-spikes) and [SANITY §7](../SANITY.md): ≥95°C immediate or ≥92°C continuous 10 s; §11 is now Gameplay first)*.
 
 **Updated after the 16 Dec real-game decision.** Older private-client routes, input probes and launch limits above are history, not instructions. Use the [current guarded daily procedure](../DAILY.md) with `v2-day2`, SHA-256 and path in [the build record](../archive/PROGRESS-archive.md#16-dec-0757-utc--master-daily-06). No direct profile, save or prefix access. Only with a permitted test identity and thermal guard; no worker starts. The only expected initial notice is the previous-version saves acknowledgement, not a request to load, overwrite or delete anything. Stop on unfamiliar UI. A fresh screenshot showing the game in front is mandatory before **each** click or key. No blind input.
 

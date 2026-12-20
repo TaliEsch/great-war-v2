@@ -1,5 +1,7 @@
 # A better opponent · evidence and queued research
 
+> **Historical 16 Dec intake brief for W39.** Retained in place for standing links from `OWNER-DECISIONS.md` and `ARCHITECTURE.md`; start with the living canonical AI study in [docs/research/ai-study.md](ai-study.md).
+
 **16 December 2026 · research admitted, not implementation or a gameplay result.** [Owner direction](../../OWNER-DECISIONS.md#evening-16-dec-2026--fair-difficulty-and-better-ai) · [ledger](../../PROGRESS.md) · [stock code study](../03-code-study.md#6--field-commander-why-waves-waits-and-surprising-reserves-coexist). Deep Front stays first. This records the input to [W39](../../workers/W39.md); it is not permission to launch a test, start parallel designs or replace the stock AI.
 
 **One illustrative player question:** after taking a position, can I safely send everybody on, or do I need to consolidate? The owner rarely sees the AI contest a fresh gain. In the other role the owner expects a coordinated push, not a succession of isolated companies. The test of improvement is a different decision for the player at the **same** budget, not more enemy bodies or a higher casualty multiplier.
