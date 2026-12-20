@@ -1,5 +1,7 @@
 # P99/E89 · collect the reports, choose the equipment
 
+**Safety hold after [P96](./P96-report.md).** Sealing the kit does not authorize deployment, pinning or launch. Require explicit safety clearance and a fresh lead release.
+
 Agree **twelve** blobs: [P95](P95-contract.md) and its ten inherited scopes, with this contract. Use the current [guide](../docs/tests/trials.md) and last **FIELD TRIALS** kit. Replace IDs throughout. New archive, agreement, markers, run and evidence. Keep all P95 safeguards, same attribution and all spending requirements. No pooling. These are the only changes:
 
 1. On each client check the focus chronology and fresh front check before +150 and again before any +180. On a settled main menu only, if the inherited pointer lights Mod Manager **with tooltip**, allow one move-only hover over empty central background, require clear menu without tooltip. No other correction. Recheck focus history and front immediately before the checked manager, as soon as it returns and again after inspecting handoff. No notice input. Uncertainty, input or guard failure: flush standalone STOP immediately, no more frames or input, alert and confirm shutdown. Never try to recover.

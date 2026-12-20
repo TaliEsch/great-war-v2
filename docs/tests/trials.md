@@ -1,5 +1,7 @@
 # Field Trials · private campaign test
 
+**Safety hold after [P96](../../workers/P96-report.md).** Sealing the kit does not authorize deployment, pinning or launch. Require explicit safety clearance and a fresh lead release.
+
 **Can the army learn even when it loses?** Commit two regular infantry companies, settle the battle, then spend the point from their reports. On the Allied side they must be French. On the Central side they must be German. Elites and conscripts don't qualify. Look for the optional **Field Trials** mission and its counter before committing. This replaces the opening kill mission, not the main campaign. It pays once when you acknowledge the completed report, not per unit, order or victory.
 
 - General **V2_TEST trials**, [P99](../../workers/P99-contract.md), last kit. [P95](E85.md) earned one point only **on acknowledgement** after defeat. That left no time to research. The new bulletin explains how to collect. Check the timing again and complete the choice from scratch; no combining runs. From clean master under heavy: `python3 -B -m tools.finish --TEST trials`. Stock campaign, commander, income, tree and prices. The TEST changes two objective records wherever offered. No extra grant script or TEST HUD. No combined kit, player install or use on a continuing save.
