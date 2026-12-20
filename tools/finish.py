@@ -74,10 +74,9 @@ def build(*, winner, scale):
         if winner in {"duty", "sweep", "omit", "token", "carry", "c1"}:
             params.append(winner)
         paths = [str(root / pkg.LUA) + "/", str(src / "lua") + "/"]
-        if winner == "c1":
-            subprocess.run([lua, "tools/lua/finish.lua", *paths, "clock", "40"], cwd=pkg.ROOT, check=True)
-        if winner in {"salvage", "carry"}:
-            subprocess.run([lua, "tools/lua/finish.lua", *paths, "offer", "11"], cwd=pkg.ROOT, check=True)
+        controls = {"salvage": ("offer", "11"), "carry": ("offer", "11"), "c1": ("clock", "40")}
+        if winner in controls:
+            subprocess.run([lua, "tools/lua/finish.lua", *paths, *controls[winner]], cwd=pkg.ROOT, check=True)
         if winner in {"approach", "sites"}:
             paths.reverse()
         subprocess.run(
