@@ -6,6 +6,7 @@
 #include <string_view>
 #include <utility>
 
+#include "maps.hpp"
 #include "marker.hpp"
 #include "spec.hpp"
 #include "step.hpp"
@@ -15,6 +16,15 @@ std::atomic<bool>& attach_trigger() {
     static constinit std::atomic<bool> flag{false};
     return flag;
 }
+// Static storage keeps large Step 2 map buffers off the -nostdlib worker stack.
+struct WorkerScratch {
+    std::array<char, maps::kMaxMapsBytes> raw_maps{};
+    maps::MapTable map_table{};
+};
+WorkerScratch& worker_scratch() {
+    static WorkerScratch scratch{};
+    return scratch;
+}
 struct Status {
     DWORD path_ok = 0;
     PinStatus pin{};
@@ -23,12 +33,15 @@ struct Status {
     ModuleResult feature{};
     DWORD closed = 0;
 };
-struct Step1Status {
+struct ArmedStatus {
     DWORD path_ok = 0;
     PinStatus pin{};
     DWORD host = 0;
     DWORD host_abi = 0;
     ObserveResult obs{};
+    DWORD table_ok = 0;
+    maps::TableErr table_err = maps::TableErr::kSkipped;
+    DWORD entries = 0;
     DWORD shutdown = 0;
 };
 void debug_fail(DWORD step, const char* stage, DWORD error) {
@@ -71,25 +84,37 @@ bool record_step0(HANDLE log, const Status& status) {
     return size > 0 && static_cast<size_t>(size) < line.size() &&
            write_flushed(log, line.data(), static_cast<DWORD>(size));
 }
-int format_step1_line1(std::array<char, 256>& line, DWORD path_ok, PinStatus pin) {
+int format_step_line1(std::array<char, 256>& line, DWORD step, DWORD path_ok, PinStatus pin) {
     SYSTEMTIME time{};
     GetSystemTime(&time);
     const char* const trigger = attach_trigger().load(std::memory_order_acquire) ? "attach" : "forward";
     return _snprintf(line.data(), line.size(),
                      "utc=%04d-%02d-%02dT%02d:%02d:%02dZ process=InstanceServerG64.exe pid=%lu revision=%s "
-                     "build=17044257 step=1 trigger=%s marker=1 path=%lu match=%lu pin_err=%lu\n",
+                     "build=17044257 step=%lu trigger=%s marker=1 path=%lu match=%lu pin_err=%lu\n",
                      time.wYear, time.wMonth, time.wDay, time.wHour, time.wMinute, time.wSecond, GetCurrentProcessId(),
-                     kGit, trigger, path_ok, pin.matched, pin.error);
+                     kGit, step, trigger, path_ok, pin.matched, pin.error);
 }
-bool record_step1_disarmed(HANDLE log, const char* line1, DWORD line1_len, const Step1Status& status) {
-    std::array<char, 256> line2{};
-    const int size = _snprintf(
-        line2.data(), line2.size(),
-        "host=%lu host_abi=%lu module=%lu module_abi=%lu spec=%lu spec_err=%s mode=observe hooks=%lu hook_err=%s "
-        "armed=0 shutdown=%lu\n",
-        status.host, status.host_abi, status.obs.module, status.obs.module_abi, status.obs.spec_ok,
-        spec_err_name(status.obs.spec_err), status.obs.hooks, hook_err_name(status.obs.hook_err), status.shutdown);
-    return size > 0 && static_cast<size_t>(size) < line2.size() && write_flushed(log, line1, line1_len) &&
+bool record_disarmed(HANDLE log, std::string_view line1, DWORD step, const ArmedStatus& status) {
+    std::array<char, 320> line2{};
+    int size = 0;
+    if (step == 2UL) {
+        size = _snprintf(
+            line2.data(), line2.size(),
+            "host=%lu host_abi=%lu module=%lu module_abi=%lu spec=%lu spec_err=%s table=%lu table_err=%s entries=%lu "
+            "mode=swap hooks=%lu hook_err=%s armed=0 shutdown=%lu\n",
+            status.host, status.host_abi, status.obs.module, status.obs.module_abi, status.obs.spec_ok,
+            spec_err_name(status.obs.spec_err), status.table_ok, maps::table_err_name(status.table_err), status.entries,
+            status.obs.hooks, hook_err_name(status.obs.hook_err), status.shutdown);
+    } else {
+        size = _snprintf(
+            line2.data(), line2.size(),
+            "host=%lu host_abi=%lu module=%lu module_abi=%lu spec=%lu spec_err=%s mode=observe hooks=%lu hook_err=%s "
+            "armed=0 shutdown=%lu\n",
+            status.host, status.host_abi, status.obs.module, status.obs.module_abi, status.obs.spec_ok,
+            spec_err_name(status.obs.spec_err), status.obs.hooks, hook_err_name(status.obs.hook_err), status.shutdown);
+    }
+    return size > 0 && static_cast<size_t>(size) < line2.size() &&
+           write_flushed(log, line1.data(), static_cast<DWORD>(line1.size())) &&
            write_flushed(log, line2.data(), static_cast<DWORD>(size));
 }
 struct SmallFileRead {
@@ -132,7 +157,7 @@ marker::Config read_marker(const Path& path, Marker& bytes) {
     }
     return cfg;
 }
-SpecErr read_step1_spec(const Path& path, spec::Step1Spec& out) {
+SpecErr read_layout_spec(const Path& path, DWORD step, spec::Step1Spec& out) {
     std::array<char, spec::kMaxSpecBytes> bytes{};
     const SmallFileRead res = read_small_file(path, bytes.data(), bytes.size());
     if (!res.opened) {
@@ -141,7 +166,19 @@ SpecErr read_step1_spec(const Path& path, spec::Step1Spec& out) {
     if (!res.ok) {
         return SpecErr::kRead;
     }
-    return spec::parse({bytes.data(), res.count}, out) ? SpecErr::kNone : SpecErr::kParse;
+    const std::string_view text(bytes.data(), res.count);
+    const bool parsed = step == 2UL ? spec::parse_step2(text, out) : spec::parse(text, out);
+    return parsed ? SpecErr::kNone : SpecErr::kParse;
+}
+maps::TableErr read_map_table(const Path& path, WorkerScratch& scratch) {
+    const SmallFileRead res = read_small_file(path, scratch.raw_maps.data(), scratch.raw_maps.size());
+    if (!res.opened) {
+        return maps::TableErr::kOpen;
+    }
+    if (!res.ok) {
+        return maps::TableErr::kRead;
+    }
+    return maps::parse({scratch.raw_maps.data(), res.count}, scratch.map_table);
 }
 HANDLE open_log(const marker::Config& cfg) {
     std::array<char, MAX_PATH> name{};
@@ -175,7 +212,26 @@ Status probe_step0(const Path& exe, HMODULE self) {
     }
     return inspect_step0(host, status);
 }
-bool arm_step1_host(HMODULE host, Path& path, HANDLE log, std::string_view line1, Step1Status& status) {
+struct ArmContext {
+    DWORD step = 1UL;
+    HANDLE log = INVALID_HANDLE_VALUE;
+    std::string_view line1;
+};
+bool load_step2_inputs(Path& path, ArmedStatus& status, const maps::MapTable*& table_out) {
+    WorkerScratch& scratch = worker_scratch();
+    const maps::TableErr err = sibling(path, L"step2.maps") ? read_map_table(path, scratch) : maps::TableErr::kOpen;
+    status.table_err = err;
+    if (err != maps::TableErr::kNone) {
+        status.table_ok = 0;
+        status.entries = 0;
+        return false;
+    }
+    status.table_ok = 1;
+    status.entries = static_cast<DWORD>(scratch.map_table.count);
+    table_out = &scratch.map_table;
+    return true;
+}
+bool arm_host_step(HMODULE host, Path& path, const ArmContext& ctx, ArmedStatus& status) {
     status.host = 1;
     auto* query = reinterpret_cast<HostQuery>(GetProcAddress(host, "tgwv2_host_get_api"));
     const HostApi* api = query == nullptr ? nullptr : query();
@@ -185,29 +241,38 @@ bool arm_step1_host(HMODULE host, Path& path, HANDLE log, std::string_view line1
     }
     status.host_abi = kAbi;
     spec::Step1Spec layout{};
+    const std::wstring_view spec_leaf = ctx.step == 2UL ? L"step2.spec" : L"step1.spec";
     // path already points to ...\tgwv2_modules\TGWV2Host.dll.
-    const SpecErr spec_err = sibling(path, L"step1.spec") ? read_step1_spec(path, layout) : SpecErr::kOpen;
+    const SpecErr spec_err = sibling(path, spec_leaf) ? read_layout_spec(path, ctx.step, layout) : SpecErr::kOpen;
     if (spec_err != SpecErr::kNone) {
         status.obs.spec_ok = 0;
         status.obs.spec_err = spec_err;
         return false;
     }
+    const maps::MapTable* map_table = nullptr;
+    if (ctx.step == 2UL && !load_step2_inputs(path, status, map_table)) {
+        status.obs.spec_ok = 1;
+        status.obs.spec_err = SpecErr::kNone;
+        return false;
+    }
     const ObserveArgs args{
-        .log = log,
-        .line1 = line1.data(),
-        .line1_len = static_cast<DWORD>(line1.size()),
+        .log = ctx.log,
+        .line1 = ctx.line1.data(),
+        .line1_len = static_cast<DWORD>(ctx.line1.size()),
         .layout = &layout,
+        .mode = ctx.step == 2UL ? RunMode::kSwap : RunMode::kObserve,
+        .map_table = map_table,
     };
     status.obs = api->observe(&args);
     return status.obs.armed != 0UL;
 }
-bool try_arm_step1(Path& path, HANDLE log, std::string_view line1, Step1Status& status) {
+bool try_arm_step(Path& path, const ArmContext& ctx, ArmedStatus& status) {
     HMODULE host = sibling(path, L"tgwv2_modules\\TGWV2Host.dll") ? load_exact(path) : nullptr;
     if (host == nullptr) {
-        debug_fail(1UL, "host_load", GetLastError());
+        debug_fail(ctx.step, "host_load", GetLastError());
         return false;
     }
-    if (arm_step1_host(host, path, log, line1, status)) {
+    if (arm_host_step(host, path, ctx, status)) {
         return true;
     }
     const bool host_freed = FreeLibrary(host) != 0;
@@ -215,24 +280,25 @@ bool try_arm_step1(Path& path, HANDLE log, std::string_view line1, Step1Status& 
     status.shutdown = (host_freed && mod_clean) ? 1UL : 0UL;
     return false;
 }
-bool run_step1(const Path& exe, HMODULE self, HANDLE log) {
+bool run_armed_step(const Path& exe, HMODULE self, HANDLE log, DWORD step) {
     Path path = exe;
-    Step1Status status{};
+    ArmedStatus status{};
     if (sibling(path, L"version.dll") && exact_path(self, path)) {
         status.path_ok = 1;
         status.pin = verify_pin(exe);
     }
     std::array<char, 256> line1{};
-    const int line1_len = format_step1_line1(line1, status.path_ok, status.pin);
+    const int line1_len = format_step_line1(line1, step, status.path_ok, status.pin);
     if (line1_len <= 0 || static_cast<size_t>(line1_len) >= line1.size()) {
         static_cast<void>(CloseHandle(log));
         return false;
     }
     const std::string_view line1_view(line1.data(), static_cast<size_t>(line1_len));
-    if (status.path_ok != 0 && status.pin.matched != 0 && try_arm_step1(path, log, line1_view, status)) {
+    const ArmContext ctx{.step = step, .log = log, .line1 = line1_view};
+    if (status.path_ok != 0 && status.pin.matched != 0 && try_arm_step(path, ctx, status)) {
         return true;
     }
-    const bool wrote = record_step1_disarmed(log, line1_view.data(), static_cast<DWORD>(line1_view.size()), status);
+    const bool wrote = record_disarmed(log, line1_view, step, status);
     return CloseHandle(log) != 0 && wrote;
 }
 bool run(HMODULE self) {
@@ -255,8 +321,8 @@ bool run(HMODULE self) {
     if (log == INVALID_HANDLE_VALUE) {
         return false;
     }
-    if (cfg.step == 1UL) {
-        return run_step1(exe, self, log);
+    if (cfg.step == 1UL || cfg.step == 2UL) {
+        return run_armed_step(exe, self, log, cfg.step);
     }
     const bool wrote = record_step0(log, probe_step0(exe, self));
     return CloseHandle(log) != 0 && wrote;
