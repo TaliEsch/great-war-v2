@@ -187,6 +187,7 @@ class CombinedTrialTest(DailyPair):
         pins = {package.PAIR_PIN: self.pair, package.ORDER_PIN: self.order}
         with (
             daily_workspace() as (rev, version),
+            patch.object(package, "ORDER_REVISION", "HEAD"),
             patch.object(daily, "controls", return_value=self.sources),
             patch.object(daily, "validate") as validate,
             patch.object(daily, "replay_relief") as replay,
@@ -209,28 +210,41 @@ class CombinedTrialTest(DailyPair):
             self.assertEqual(projections, [(self.pair | {package.ART: tile}, self.sources)])
             replay.assert_called_once_with(archive.parent / "V2")
 
+    def test_integrated_uses_played_relief_revision_not_daily_scripts(self):
+        files = package.combine(self.pair, self.order, b"tile")
+        sources = {"mod/" + name: self.order[name] for name in package.RELIEF_SCRIPTS}
+        with patch.object(package, "snapshot", return_value=sources) as snapshot:
+            package.verify_trial(files, self.pair, self.order, b"tile")
+            snapshot.assert_called_once_with("d5b5b3fb42e2555140c1b07af8a9d4de0001d31c", set(sources))
+            # Even identical archive and extraction bytes must match the original reviewed source.
+            changed = {package.LUA + "V2/Store.lua": b"return {}"}
+            with self.assertRaises(ValueError):
+                package.verify_trial(files | changed, self.pair, self.order | changed, b"tile")
+
+    @patch.object(package, "ORDER_REVISION", "HEAD")
     def test_direct_verification_rejects_unsafe_sources(self):
         files = package.combine(self.pair, self.order, b"tile")
+        package.verify_trial(files, self.pair, self.order, b"tile")
         for name in (package.RELIEF_XML, package.RELIEF_XML.lower(), "V2_TEST.lua"):
             extra = {name: self.order[package.RELIEF_XML]}
             with self.subTest(name=name), self.assertRaises(ValueError):
-                package.verify_trial(files | extra, self.pair | extra, self.order, b"tile", "HEAD")
+                package.verify_trial(files | extra, self.pair | extra, self.order, b"tile")
 
+    @patch.object(package, "ORDER_REVISION", "HEAD")
     def test_no_overlay_or_altered_payload(self):
         for conflict in ("A", "a"):
             with self.assertRaises(ValueError):
                 package.combine(self.pair, self.order | {conflict: b"alias"}, b"tile")
         files = package.combine(self.pair, self.order, b"tile")
+        package.verify_trial(files, self.pair, self.order, b"tile")
         with self.assertRaises(ValueError):
-            package.verify_trial(files | {"extra": b""}, self.pair, self.order, b"tile", "HEAD")
+            package.verify_trial(files | {"extra": b""}, self.pair, self.order, b"tile")
         for name in files:
             changed = files[name] + b" " if name not in (META, package.CONFIG) else self.order[name]
             with self.subTest(changed=name), self.assertRaises(ValueError):
-                package.verify_trial(files | {name: changed}, self.pair, self.order, b"tile", "HEAD")
+                package.verify_trial(files | {name: changed}, self.pair, self.order, b"tile")
             with self.subTest(missing=name), self.assertRaises(ValueError):
-                package.verify_trial(
-                    {k: v for k, v in files.items() if k != name}, self.pair, self.order, b"tile", "HEAD"
-                )
+                package.verify_trial({k: v for k, v in files.items() if k != name}, self.pair, self.order, b"tile")
 
 
 class DepotTest(DailyPair):

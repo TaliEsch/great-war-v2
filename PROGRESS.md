@@ -19,6 +19,7 @@
 
 ## Latest results · 20 Dec UTC
 
+- 23:34 · [Bread](docs/tests/bread.md) sealed for carts then stores. Day 7 preparation caught newer campaign code being compared to played Relief scripts. Keep the original Day 4.1 check for the integrated ZIP.
 - 22:46 · [C4](docs/tests/damage.md) offline control: 401.5/800 across two separate test fields, with refusal on rounding. No client or combat proof. Growth risk reported to Claude at 22:18.
 - 21:59 · [C3](docs/tests/advance.md) now sealed: one native SHARED export, two original-owner readings and an isolated placement replay. P108i later placed it with a −1/128 Y difference.
 - 20:50 · [First Thionville advance](maps/meuse/README.md) offline: 256 matching rows, old HQ and two side arrivals translated, no southern offers. Navigation, collision checks on live works and play outstanding. No credit.
