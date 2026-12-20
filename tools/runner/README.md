@@ -12,9 +12,7 @@
 - Runner-only `game-markers <parent-pid>` logs UTC transitions; PID changes log exit before restart.
 - `game-replay P<number>[suffix] notice|manager|belleau|infantry|campaign|soldier|continue|briefing|front|return`: one [segment](../../docs/tests/fast-return.md#checked-route-to-battle) inside a live run. 0 inspect (notice already past on IWM/menu: no input), 1 mismatch, 2 bad arguments, 3 guard/error: never repeat. Fixed private references, one-use `auto-*.png` pairs and UTC stdout. Only frame mismatches get up to five observations over about eight seconds; never repeat an action.
 - `game-replay P<number>[suffix] campaign --side allied --year 1916 --difficulty trainee|soldier` starts at the **main menu after** P verifies the kit and closes the manager. For Central Powers use `--side central --year 1916 --difficulty trainee` only. Check faction before choosing the year and starting. All three options in order; bare legacy routes still start in specific managers. Inspect handoff.
-- Bind stdout directly to `../play-evidence/P<number>[suffix]/runner.log` beside append-only `phase.log` (owned 0700 directories, private regular 0600 files). A standalone `STOP` anywhere in the phase record, evidence loss or 225 seconds without new phase bytes requests guarded shutdown (75), not a normal exit.
-- No recovery option. Never reuse a retained snapshot. A surviving mod journal blocks cleanup confirmation even if removal reported success.
-- See [staged migration](../../ARCHITECTURE.md#runner-ownership-and-migration); activate only a pinned reviewed snapshot while idle, with rollback available.
+- Bind stdout directly to `../play-evidence/P<number>[suffix]/runner.log` beside append-only `phase.log` (owned 0700 directories, private regular 0600 files). A standalone `STOP` anywhere in the phase record, evidence loss or 225 seconds without new phase bytes requests guarded shutdown (75), not a normal exit. No recovery option. Never reuse a retained snapshot. A surviving mod journal blocks cleanup confirmation even if removal reported success. See [staged migration](../../ARCHITECTURE.md#runner-ownership-and-migration); activate only a pinned reviewed snapshot while idle, with rollback available.
 
 ## Invariants
 - Before first launch require the offline login sequence and logged-off connection history. If no Great War or login markers exist in the cloud log, require it to begin with sync initialization; local cache activity afterward is not offline evidence. `game-session` adds `--launched UNIX_SECONDS` to `game-ready --track TOKEN` at first client detection or after ten seconds, whichever comes first. Require the current launch’s Great War offline failed sync, not a prior game or exit. Retain the check through restarts and drain.
@@ -28,12 +26,11 @@
   Use physical absolute paths for ZIP, `RGM_MODS` and `RGM_STATE` (persistent journal outside Mods). Reserve `.stage` and `.prior` journal siblings.
   Mods and journal must share a filesystem with existing parents owned and writable only by the runner user.
 - Only exact two-field daily (`V2`) or TEST (`V2_TEST`, state on both leaves, finish or clock only on A; clock tag must match XML, no fixtures) layouts. Reject clock overrides in V2. Verify revision, manifest and readback.
-- Runner must match logged SHA-256 to the approved pin before launch. Run `remove` on recovery and teardown to restore prior mods; stop on error.
+- Admission refusal (3) names the archive pin, process check or readiness gate. A process match reports only numeric PIDs, never arguments. Do not act on a PID, retry in place or bypass a refusal. Runner must match logged SHA-256 to the approved pin before launch. Run `remove` on recovery and teardown to restore prior mods; stop on error.
 - [Desktop policy](../../OWNER-DECISIONS.md#17-dec--dedicated-desktop) allows replay, typing and recovery. Take evidence at checkpoints, not per click. Never touch Steam controls or credentials.
 - Shared guard requires closed Activities and a stable active XID with an exact game WM_CLASS field. Recheck the same XID after motion. These samples are not atomic.
 - Recovery only requests Shell overview close and one game activation; no keys, clicks or fallback. Missing, ambiguous or timed-out probes cannot clear input.
-- No helpers, test shortcuts, logs or fixtures in any player build. No publication.
-- CI and worker tests use synthetic data and fake commands, never the real desktop.
+- No helpers, test shortcuts, logs or fixtures in any player build. No publication. CI and worker tests use synthetic data and fake commands, never the real desktop.
 
 ## Side effects
 - No automatic install, game launch, input or changes to host entry points on checkout.
