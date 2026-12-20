@@ -19,3 +19,9 @@ Repeat only the same attack from Verdun in June. Confirm the new instance `V2_TH
 - Refusal, wrong position, old copies, changed balances, missing or ambiguous receipts, errors, `failed` or `mismatch` block acceptance. Never refund, move, delete or retry. Retain evidence of the failure and stop the measurement. Follow the operator's safety rules throughout.
 
 A clean isolated placement would not establish continuity of a connected network, firing rights, every eligible footprint, damaged/destroyed works, payment for turning, traversal, reversal, another save or restart. No promotion.
+
+## First placement · 20 Dec
+
+**P108i: Gemini passed the placement, Claude independently confirmed.** On `b04f206`, May surrender took Thionville from four stars to three. The 96 opening and 96 settlement rows agreed on the empty German Basic at X. June loaded the named second field, suppressed one rebuild and showed four HQ ends with no old works. The French Basic appeared with two new ends, 800/800 HP and the same facing. Supply stayed 1,125/1,050. Normal exit and restoration.
+
+Both strict C3 comparisons logged `mismatch`: requested Y −7580.0078125, read back −7580.015625 immediately and at deployment. The difference is **−1/128 world unit**. Not a byte-exact position pass. The [damage control](damage.md) distinguishes this measured pair from displacement. No claim on damaged works, the rest of the line or a restart.

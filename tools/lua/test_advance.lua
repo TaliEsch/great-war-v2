@@ -60,6 +60,19 @@ local function arrival(confirm, env, fixture, root, path, load, link, fault, imp
             return 18
         end,
     }
+    local function perturb(item)
+        if fault == 'P108i' or fault == 'later drift' then
+            item.y = item.y - 1 / 128
+        elseif fault == 'extra step' then
+            item.y = item.y - 2 / 128
+        end
+        if fault == 'nudged' then
+            item.x = item.x + 0.001
+        end
+        if fault == 'turned' then
+            item.facing = 90
+        end
+    end
     function env.PGServer.Request_Create_Structure(side, kind, x, y, angle, pop, persistence)
         calls = calls + 1
         confirm(side == a and kind == 'FIRING_TRENCH_BASIC' and not pop and persistence == true)
@@ -73,12 +86,7 @@ local function arrival(confirm, env, fixture, root, path, load, link, fault, imp
         if damaged then
             link.attach(item)
         end
-        if fault == 'nudged' then
-            item.x = item.x + 0.001
-        end
-        if fault == 'turned' then
-            item.facing = 90
-        end
+        perturb(item)
         if fault ~= 'no ends' then
             ends(item, 32)
             if fault == 'broken' then
@@ -124,11 +132,17 @@ local function wounds(link, fault)
             return nil, 'ERR_NO'
         end
         local item = targets[id]
+        if id == 31 and fault == 'later drift' then
+            item.y = item.y + 1 / 128
+        end
         item.hp = fault == 'rounded' and math.floor(hp) or hp
         item.Damaged = not (id == 31 and fault == 'flag')
         return true
     end
     function link.Get_Object_Health(id)
+        if #writes == 2 and fault == 'lost reading' then
+            return nil, 'ERR_LOST'
+        end
         if id == 31 and link.repaired then
             return 800, 800
         end
@@ -237,10 +251,16 @@ return function(trial, confirm, root, source, host, factory, mailbox, begin, pat
         local calls = arrival(confirm, env, factory, root, path, load, link, fault, imports, damaged, source)
         confirm(calls == (expected == 'no request' and 0 or 1), fault .. ': ' .. table.concat(log, '; '))
         count(writes, attempts, true, fault)
+        if fault == 'lost reading' then
+            confirm(log[#log - 1] == 'C4 restore id=31 accepted=true hp=unknown')
+        end
         verify(log, expected, fault)
     end
     if not source or mode == 'c4' then
         run('damaged', nil, true, 2)
+        run('P108i', nil, true, 2)
+        run('extra step', 'blocked damage', true, 1)
+        run('later drift', 'mismatch', true, 2)
         run('after return', nil, true, 1)
         run('attacker', 'no staging', true, 0)
         run('occupied', 'no staging', true, 0)
@@ -252,6 +272,7 @@ return function(trial, confirm, root, source, host, factory, mailbox, begin, pat
             run(fault, 'blocked damage', true, 1)
         end
         run('denied HP', 'blocked damage', true, 2)
+        run('lost reading', 'blocked damage', true, 2)
         run('flag', 'mismatch', true, 2)
         run('late repair', 'mismatch', true, 2)
         if source then

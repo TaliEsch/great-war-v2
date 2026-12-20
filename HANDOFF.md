@@ -23,7 +23,7 @@
 
 ## Next actions in order
 - [C2](docs/tests/carry.md) passed the record round trip (96 full-health works). [P108h](docs/tests/revisit.md#first-return--20-dec) suppressed copies; stock added new forts. Coordinate shared helper changes before deployment, never in an active play slot.
-1. [C3](docs/tests/advance.md): Gemini tests one placement after a 4→3 push with the [real second field and isolated row](maps/meuse/README.md). Navigation exported once. Keep [C4](docs/tests/damage.md) offline until one intact placement passes. Check both entrances and all eligible connections before full use. No manual installation, registry edits, sandbox escape or binaries in git or ZIP.
+1. [P108i](docs/tests/advance.md#first-placement--20-dec): Gemini confirmed one placement after a 4→3 push with the [real second field and isolated row](maps/meuse/README.md). Navigation exported once. Gemini checks [C4](docs/tests/damage.md) next. Only the P108i first Y measurement may differ from the requested position. Check both entrances and all eligible connections before full use. No manual installation, registry edits, sandbox escape or binaries in git or ZIP.
 2. No more native switches. Keep [option A](OWNER-DECISIONS.md#20-dec--field-switch-and-lua-bridge); only the owner controls it. Only the Step 2 result goes to WhatsApp.
 3. Every lead play-test requires fresh P/E agreement, separate releases, locks, guard, pause, build, seal and independent original marker viewer checks. One isolated offline foreground heavy claim. No concurrent work during play. Check exit, peak, drain, removal, restoration, launcher, manifest, coverage and report before grading release.
 

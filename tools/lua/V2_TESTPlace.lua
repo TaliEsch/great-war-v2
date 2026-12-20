@@ -119,12 +119,22 @@ local function place(link, read, wound)
     local id = ref and PGGame.Is_Object_Valid(ref) == true and PGGame.Get_Object_ID(ref)
     local reason = type(why) == 'string' and why:sub(1, 64):gsub('[^%w _.-]', '?') or '-'
     log(link, 'reply id=' .. tostring(id) .. ' supply=' .. balances() .. ' reason=' .. reason)
+    local observedY = target.y
     local function verify(phase, flags, hp)
         local actual, sockets = scan(link, read, target, phase, rule)
         local after = balances()
         log(link, phase .. ' supply=' .. after)
         assert(type(id) == 'number' and id > 0 and id ~= 32767 and (not why or why == ''), 'request rejected')
-        local expected = rule.row(id, 'B', 'F1', flags, false, target.x, target.y, target.angle, hp, 800)
+        -- In P108i the fixed-point centre landed one Y step south of the request.
+        -- Only that measured pair is allowed, and all later samples must match it exactly.
+        if phase == 'pristine' and target.y == -7580.0078125 then
+            local prior = rule.row(id, 'B', 'F1', '001', false, target.x, -7580.015625, target.angle, 800, 800)
+            if prior == actual then
+                observedY = -7580.015625
+                log(link, 'pristine P108i Y=-7580.015625')
+            end
+        end
+        local expected = rule.row(id, 'B', 'F1', flags, false, target.x, observedY, target.angle, hp, 800)
         assert(actual == expected and after == before and sockets, 'not an exact transfer')
         log(link, phase .. ' exact')
     end

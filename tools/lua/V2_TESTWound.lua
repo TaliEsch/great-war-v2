@@ -13,7 +13,10 @@ return function(phase, id, hp)
     assert(V2Engine.Log('INFO', label .. ' 800->401.5') == true, 'missing baseline')
     local ok, reason = V2Engine.Set_Object_Health(id, hp)
     local now, maximum = V2Engine.Get_Object_Health(id)
-    local text = string.format(' hp=%.17g/%.17g', now, maximum)
+    local text = ' hp=unknown'
+    if type(now) == 'number' and type(maximum) == 'number' then
+        text = string.format(' hp=%.17g/%.17g', now, maximum)
+    end
     assert(V2Engine.Log('INFO', label .. ' accepted=' .. tostring(ok == true) .. text) == true, 'no readback')
     assert(ok == true and reason == nil and now == hp and maximum == full, 'damage mismatch')
 end
