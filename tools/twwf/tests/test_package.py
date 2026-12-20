@@ -630,8 +630,10 @@ class FinishTest(unittest.TestCase):
         self.assertEqual((grants.tag, grants.attrib), ("FactionCorpsTypesSpawned", {"overwrite": ""}))
         self.assertEqual(
             [(row.findtext("Faction"), [e.text for e in row.findall("Types/entry")]) for row in grants],
-            [("Faction1_Strategic", [brit.get("Name"), "CORPS_French_Base"]),
-             ("Faction2_Strategic", [german.get("Name"), "CORPS_German_Base"])],
+            [
+                ("Faction1_Strategic", [brit.get("Name"), "CORPS_French_Base"]),
+                ("Faction2_Strategic", [german.get("Name"), "CORPS_German_Base"]),
+            ],
         )
 
     def test_railheads_requires_original_grants(self):
