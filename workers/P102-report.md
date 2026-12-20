@@ -6,3 +6,10 @@
 - `ClientLauncher_0:16–22` one client and server 07:39:52–53. `Mod_Log_0` and `Mod_Log_Client0:1,8` found V2_TEST railheads; no `V2_Railheads.xml` resolution seen. No manager, activation, restart or Loaded check. No input (`Input_Log_0` empty).
 - APFINFO pairs `InstanceServerErrorLog_Client0:938–939` 07:39:56 and `LogFile_0:668–673` 07:39:57. Server/client archive errors 30/31, two server option warnings, eight cursor errors, lobby code 3 once, missing textures/models/animations 63/62/1.
 - No current strategy instance or instance errors, stock commander open, script error or failed assertion found. Controls, campaign, offer, arrivals and dispatch untested. Hold for fresh agreement.
+
+## P102b · Restart reached the menu, not the Loaded check
+
+- Fresh E92 agreement, release and isolated offline claim, same seal (`isolation`, `runner:4–19,207–218`). Clients 07:49:04 and 07:52:31; #2 front no :37 → yes :39. Both +150 menus clear, no notice seen (`c1-01`, `c2-01`).
+- `phase:4–21`: checked `auto-manager-end` General V2_TEST railheads RAILHEADS unloaded; `c1-02/03` enabled only it and accepted one restart. After `c2-02` hover, missing optional preview command triggered immediate STOP 07:55:15. Use direct viewer only; keep fail-closed trap.
+- `runner:360–365,425–435`: acknowledged, guard exit 75 not normal, client exited 07:55:16. Drain, 61.875°C peak, TEST removal and restoration confirmed. Exact `engine.sha256` 66/66 07:48:56.656–07:56:21.302. `ClientLauncher_0:16–20,41–48` both starts; #2 `Mod_Log_Client0` and `Mod_Log_0:20` found `V2_Railheads.xml` 07:52:33–34. #1 client log overwritten, diagnostics unknown.
+- APFINFO pairs `InstanceServerErrorLog_Client0:940–943` 07:49:07/07:52:34 and `LogFile_0:669–674` 07:52:38. Archive errors 30/30/31, two option warnings per server, final client eight cursor errors, one lobby code 3, missing textures/models/animations 63/62/1. No current strategy instance, commander open, instance error, script error or failed assertion found. Loaded status, campaign and dispatch unverified. Hold.
