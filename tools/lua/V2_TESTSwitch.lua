@@ -2,10 +2,22 @@
 local start, setup = Main, SetObjectiveText
 local status = 'not attempted'
 local entered = false
+local mode = 'unconfigured'
+local redirect
+
+local function explicit()
+    return PGServer.Switch_Instance(
+        'FAR_20X25_MAP_02_000_ALLIED_1918',
+        'Faction1',
+        'Faction1',
+        'Faction2',
+        'Faction2'
+    )
+end
 
 local function log(message)
     if PGServer then
-        pcall(PGServer.Console_Log, 'V2 switch explicit: ' .. message)
+        pcall(PGServer.Console_Log, 'V2 switch ' .. mode .. ': ' .. message)
     end
 end
 
@@ -22,15 +34,11 @@ local function request()
     if type(PGServer.Switch_Instance) ~= 'function' then
         return 'API absent'
     end
+    if not redirect then
+        return 'mode absent'
+    end
     log('request 1918')
-    local ok, result = pcall(
-        PGServer.Switch_Instance,
-        'FAR_20X25_MAP_02_000_ALLIED_1918',
-        'Faction1',
-        'Faction1',
-        'Faction2',
-        'Faction2'
-    )
+    local ok, result = pcall(redirect)
     if not ok then
         return 'call error'
     end
@@ -65,4 +73,15 @@ local function after(...)
 end
 function SetObjectiveText(...)
     return after(setup(...))
+end
+
+-- The sealed A entry chooses one call shape. A missing helper never falls back to explicit.
+return function(method)
+    if not entered and not redirect then
+        if method == 'explicit' then
+            mode, redirect = 'explicit', explicit
+        elseif type(method) == 'function' then
+            mode, redirect = 'omitted', method
+        end
+    end
 end

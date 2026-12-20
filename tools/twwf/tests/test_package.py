@@ -1125,10 +1125,27 @@ class FinishTest(unittest.TestCase):
         for side in "AB":
             entry = folder + f"V2_Front{side}.lua"
             body = Path("mod", entry).read_bytes() + b"\nrequire('MapScripts.V2_TESTState')\n"
-            self.assertEqual(files[entry], body + (b"require('MapScripts.V2_TESTSwitch')\n" if side == "A" else b""))
+            self.assertEqual(
+                files[entry], body + (b"require('MapScripts.V2_TESTSwitch')('explicit')\n" if side == "A" else b"")
+            )
         self.assertEqual(ET.fromstring(files[META]).findtext("ModInfo/Name"), "V2_TEST switch")
         with self.assertRaisesRegex(ValueError, "TEST content"):
             package.player_only({"hidden.lua": b"return PGServer.Switch_Instance"})
+
+    def test_omitted_remaps_are_a_separate_seal(self):
+        explicit = package.switch_files("HEAD")
+        omitted = package.switch_files("HEAD", omit=True)
+        folder = package.LUA + "MapScripts/"
+        helper = folder + "V2_TESTDefault.lua"
+        entry = folder + "V2_FrontA.lua"
+        self.assertEqual(omitted.keys() - explicit.keys(), {helper})
+        self.assertEqual(omitted[helper], Path("tools/lua/V2_TESTDefault.lua").read_bytes())
+        self.assertEqual({k for k in explicit if explicit[k] != omitted[k]}, {META, package.ART, entry})
+        expected = explicit[entry].replace(b"('explicit')", b"(require('MapScripts.V2_TESTDefault'))")
+        self.assertEqual(omitted[entry], expected)
+        self.assertEqual(ET.fromstring(omitted[META]).findtext("ModInfo/Name"), "V2_TEST omit")
+        with self.assertRaisesRegex(ValueError, "TEST content"):
+            package.manifest(omitted, "HEAD", "docs/TRIAL.md")
 
     def test_salvage_only_in_private_leaf(self):
         offer = package.finish_files("HEAD", winner="offer", scale=11)

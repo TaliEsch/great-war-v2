@@ -25,6 +25,7 @@ while IFS= read -r -d '' file; do
         mod/Data/luaversions/current/lua/MapScripts/V2_Handover.lua) vm=handover ;;
         mod/*/MapScripts/V2_Campaign.lua) vm=campaign ;;
         tools/lua/V2_TESTSettlement.lua) vm=settlement ;;
+        tools/lua/V2_TESTDefault.lua) vm=omit ;;
         tools/lua/V2_TESTSwitch.lua) vm=switch ;;
         tools/lua/V2_TESTOffset.lua) vm=offset ;;
         tools/lua/V2_TESTSalvage.lua) vm=salvage ;;
@@ -196,6 +197,7 @@ check bounds bounds
 check work work
 check salvage salvage
 check switch load switch
+check omit omit
 check offset offset
 check settlement
 check ground ground

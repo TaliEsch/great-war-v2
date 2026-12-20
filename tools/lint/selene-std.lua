@@ -144,13 +144,17 @@ local must_use = {
     ['bit.band'] = true,
 }
 
-local function definition(name, writable)
+local function definition(name, writable, path)
     if writable then
         return 'property: full-write'
     end
     if signatures[name] then
         local args = {}
-        for kind, optional in signatures[name]:gmatch('([^%s?]+)(%??)') do
+        local signature = signatures[name]
+        if path == 'tools/lua/V2_TESTDefault.lua' and name == 'PGServer.Switch_Instance' then
+            signature = 'string'
+        end
+        for kind, optional in signature:gmatch('([^%s?]+)(%??)') do
             local suffix = optional == '?' and ', required: false' or ''
             args[#args + 1] = '{type: "' .. kind .. '"' .. suffix .. '}'
         end
@@ -162,7 +166,7 @@ end
 
 -- Replay strings get their one method, not write access to arbitrary fields.
 local strings = { FIELD_BANDS = true, FIELD_COORDS = true, PAIRED_TRACES = true, OBSERVER_ANCHORS = true }
-local function collect(lines, prefix, fields, writable)
+local function collect(lines, prefix, fields, writable, path)
     for key, field in pairs(fields) do
         local name = prefix .. key
         local write = writable
@@ -170,13 +174,13 @@ local function collect(lines, prefix, fields, writable)
             write = not field.read_only
         end
         if field.fields then
-            collect(lines, name .. '.', field.fields, write)
+            collect(lines, name .. '.', field.fields, write, path)
         elseif strings[name] then
             lines[#lines + 1] = '  '
                 .. name
                 .. '.gmatch: {method: true, args: [{type: string}], must_use: true}'
         else
-            lines[#lines + 1] = '  ' .. name .. ': {' .. definition(name, write) .. '}'
+            lines[#lines + 1] = '  ' .. name .. ': {' .. definition(name, write, path) .. '}'
         end
     end
 end
@@ -200,7 +204,7 @@ for i = 2, #arg do
     assert(standards[base], 'unexpected Lua standard for ' .. arg[i])
     local policy = options.normalize(layers, standards)
     local lines = {}
-    collect(lines, '', policy.std.fields or {}, false)
+    collect(lines, '', policy.std.fields or {}, false, arg[i])
     local std = base == 'lua51' and 'lua51' or ''
     if #lines > 0 then
         local name = 'scope' .. (i - 2)
