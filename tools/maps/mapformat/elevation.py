@@ -101,7 +101,12 @@ def shared_ground(recipe, parts):
     require(isinstance(plan, dict) and plan.keys() == {"pins", "rim", "shift", "resume"}, "ground recipe")
     pins = plan.pop("pins")
     grids = ("CTRL.cpd", "SHARED.cpd")
-    require(isinstance(parts, dict) and parts.keys() == {"opening.ted", "next.ted", *grids}, "ground inputs")
+    require(
+        isinstance(parts, dict)
+        and parts.keys() == {"opening.ted", "next.ted", *grids}
+        and all(type(v) is bytes for v in parts.values()),
+        "ground inputs",
+    )
     require({k: identity(v)["sha256"] for k, v in parts.items()} == pins, "ground pins")
     old, new = Terrain(parts["opening.ted"]), Terrain(parts["next.ted"])
     joined = new.with_shared_end(old, **plan)
