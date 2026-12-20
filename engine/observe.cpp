@@ -17,6 +17,7 @@ namespace {
 using GetInstanceDataFn = const void*(__fastcall*)(std::uint32_t, std::uint32_t, std::int32_t*);
 using FindObjectFn = const void* (*)(const void*, std::uint32_t);
 
+// Engine 15-bit GameObject handle sentinel when no region object is assigned.
 constexpr std::uint32_t kInvalidObjectId = 0x7FFFU;
 constexpr std::uint16_t kInvalidSlot = 0xFFFFU;
 constexpr std::size_t kMaxRbSteps = 64U;
@@ -103,6 +104,11 @@ bool safe_name_char(char c) {
            c == '.';
 }
 
+bool in_image(const ObserveHost& host, std::uint64_t raw, std::size_t len) {
+    const auto base = reinterpret_cast<std::uint64_t>(host.image_base);
+    return base != 0U && raw >= base && raw - base < host.image_size && len <= host.image_size - (raw - base);
+}
+
 const void* find_game_object(const ObserveState& s, std::uint32_t obj_id) {
     if (obj_id == kInvalidObjectId) {
         return nullptr;
@@ -114,8 +120,9 @@ const void* find_game_object(const ObserveState& s, std::uint32_t obj_id) {
     const void* mgr = u64_to_ptr(mgr_raw);
     std::uint64_t vt_raw = 0;
     std::uint64_t fn_raw = 0;
-    if (!read_pod(mgr, vt_raw) || vt_raw == 0U ||
-        !read_at({.base = u64_to_ptr(vt_raw), .offset = s.layout.obj_mgr_find_slot}, fn_raw) || fn_raw == 0U) {
+    if (!read_pod(mgr, vt_raw) || !in_image(s.host, vt_raw, s.layout.obj_mgr_find_slot + sizeof(std::uint64_t)) ||
+        !read_at({.base = u64_to_ptr(vt_raw), .offset = s.layout.obj_mgr_find_slot}, fn_raw) ||
+        !in_image(s.host, fn_raw, 1U) || !executable_addr(u64_to_ptr(fn_raw))) {
         return nullptr;
     }
     FindObjectFn fn = nullptr;
@@ -191,6 +198,7 @@ std::int32_t read_vec_i32(OffsetRead vec_loc, std::uint32_t index) {
 }
 
 const char* owner_to_faction(std::uint32_t owner_id) {
+    // Engine uses slot indices 0/1 or campaign faction IDs 11/12 for Allies and Germany.
     if (owner_id == 0U || owner_id == 11U) {
         return "ALLIED";
     }
@@ -387,7 +395,7 @@ void copy_token(std::array<char, kMaxInstanceName + 1U>& dst, std::string_view t
 }
 
 bool decode_instance_name(const MsvcStrRaw& raw, std::array<char, kMaxInstanceName + 1U>& out, std::size_t& out_len) {
-    if (raw.size == 0U || raw.size > kMaxInstanceName || raw.res < 15U) {
+    if (raw.size == 0U || raw.size > kMaxInstanceName || raw.res < 15U || raw.size > raw.res) {
         return false;
     }
     const auto len = static_cast<std::size_t>(raw.size);
@@ -432,15 +440,19 @@ InstanceRead read_instance_info(const ObserveState& s, const void* inst_ptr) {
         copy_token(out.name, "unreadable");
         return out;
     }
+    const auto base_u64 = reinterpret_cast<std::uint64_t>(s.host.image_base);
+    const bool vt_ok = vt == base_u64 + s.layout.inst_vt_rva || vt == base_u64 + s.layout.inst_base_vt_rva;
+    if (!vt_ok) {
+        copy_token(out.name, "invalid");
+        return out;
+    }
     std::size_t name_len = 0;
     if (!decode_instance_name(raw_name, out.name, name_len)) {
         copy_token(out.name, "invalid");
         return out;
     }
-    const auto base_u64 = reinterpret_cast<std::uint64_t>(s.host.image_base);
-    const bool vt_ok = vt == base_u64 + s.layout.inst_vt_rva || vt == base_u64 + s.layout.inst_base_vt_rva;
     const bool crc_ok = ieee_crc32_upper({out.name.data(), name_len}) == out.crc;
-    out.valid = (vt_ok && crc_ok && is_strat == 0U) ? 1UL : 0UL;
+    out.valid = (crc_ok && is_strat == 0U) ? 1UL : 0UL;
     return out;
 }
 
@@ -492,7 +504,7 @@ struct ObserveRecord {
 void emit_observe_line(const ObserveHost& host, const ObserveRecord& rec) {
     SYSTEMTIME time{};
     GetSystemTime(&time);
-    std::array<char, 512> line{};
+    std::array<char, 768> line{};
     const int size = _snprintf(
         line.data(), line.size(),
         "utc=%04d-%02d-%02dT%02d:%02d:%02dZ event=observe seq=%lu stage=%s caller_rva=0x%lx reverse=%lu "
@@ -553,10 +565,12 @@ DWORD arm_observer(const ObserveHost* host, const spec::Step1Spec* layout, HookE
         return 0UL;
     }
     ObserveState& state = observe_state();
+    if (state.original_raw != nullptr) {
+        return 0UL;
+    }
     state.host = *host;
     state.layout = *layout;
     state.seq.store(0UL, std::memory_order_relaxed);
-    state.original_raw = nullptr;
     const HookRequest req{
         .rva = layout->hook_rva,
         .patch_len = layout->patch_len,

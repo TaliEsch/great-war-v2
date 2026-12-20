@@ -208,7 +208,7 @@ constexpr bool valid_rvas(const Step1Spec& s) {
 }
 
 constexpr bool valid_offsets(const Step1Spec& s) {
-    const bool patch_ok = (s.patch_len >= 5UL && s.patch_len <= 8UL) || (s.patch_len >= 14UL);
+    const bool patch_ok = s.patch_len >= 5UL && s.patch_len <= 8UL;
     const bool reg_ok =
         s.off_reg_size >= 0x40UL && s.off_reg_size <= 0x1000UL && within_struct(s.off_reg_type, 8UL, s.off_reg_size) &&
         within_struct(s.off_reg_owner, 4UL, s.off_reg_size) && within_struct(s.off_reg_stars, 4UL, s.off_reg_size) &&

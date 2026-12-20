@@ -182,20 +182,31 @@ inline HMODULE load_exact(const Path& path) {
     }
     return nullptr;
 }
+inline bool committed_region(const void* ptr, MEMORY_BASIC_INFORMATION& mbi, DWORD& prot) {
+    if (ptr == nullptr || VirtualQuery(ptr, &mbi, sizeof(mbi)) == 0 || mbi.State != MEM_COMMIT ||
+        (mbi.Protect & PAGE_GUARD) != 0U) {
+        return false;
+    }
+    prot = mbi.Protect & 0xFFU;
+    return true;
+}
 inline bool readable_range(const void* ptr, std::size_t len) {
-    if (ptr == nullptr || len == 0U) {
-        return false;
-    }
     MEMORY_BASIC_INFORMATION mbi{};
-    if (VirtualQuery(ptr, &mbi, sizeof(mbi)) == 0 || mbi.State != MEM_COMMIT || (mbi.Protect & PAGE_GUARD) != 0U) {
+    DWORD prot = 0;
+    if (len == 0U || !committed_region(ptr, mbi, prot)) {
         return false;
     }
-    const DWORD prot = mbi.Protect & 0xFFU;
     const bool ok = prot == PAGE_READONLY || prot == PAGE_READWRITE || prot == PAGE_EXECUTE_READ ||
                     prot == PAGE_EXECUTE_READWRITE || prot == PAGE_WRITECOPY || prot == PAGE_EXECUTE_WRITECOPY;
     const auto base = reinterpret_cast<std::uintptr_t>(mbi.BaseAddress);
     const auto addr = reinterpret_cast<std::uintptr_t>(ptr);
     return ok && addr >= base && len <= mbi.RegionSize - (addr - base);
+}
+inline bool executable_addr(const void* ptr) {
+    MEMORY_BASIC_INFORMATION mbi{};
+    DWORD prot = 0;
+    return committed_region(ptr, mbi, prot) && (prot == PAGE_EXECUTE || prot == PAGE_EXECUTE_READ ||
+                                                prot == PAGE_EXECUTE_READWRITE || prot == PAGE_EXECUTE_WRITECOPY);
 }
 inline bool write_flushed(HANDLE log, const char* data, DWORD length) {
     DWORD written = 0;

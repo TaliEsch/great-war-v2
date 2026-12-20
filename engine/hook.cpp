@@ -10,8 +10,8 @@
 namespace tgwv2 {
 namespace {
 
-constexpr std::size_t kAbsJumpBytes = 14U;
 constexpr std::size_t kNearJumpBytes = 5U;
+constexpr std::size_t kMaxAtomicPatchBytes = 8U;
 constexpr std::size_t kRelayOffset = 16U;
 constexpr std::size_t kStubPageSize = 4096U;
 constexpr std::uintptr_t kNearSearchSpan = 0x70000000ULL;
@@ -37,7 +37,7 @@ bool valid_request(DWORD image_size, const HookRequest& req) {
     if (req.prologue_len < spec::kMinPrologueBytes || req.prologue_len > spec::kMaxPrologueBytes) {
         return false;
     }
-    const bool patch_ok = (req.patch_len >= 5UL && req.patch_len <= 8UL) || req.patch_len >= kAbsJumpBytes;
+    const bool patch_ok = req.patch_len >= kNearJumpBytes && req.patch_len <= kMaxAtomicPatchBytes;
     return patch_ok && req.patch_len <= req.prologue_len && req.rva < image_size &&
            req.prologue_len <= image_size - req.rva;
 }
@@ -177,30 +177,6 @@ HookInstallResult patch_near_atomic(unsigned char* target, const HookRequest& re
     return {.ok = 1, .trampoline = page + kRelayOffset, .error = HookErr::kNone};
 }
 
-HookInstallResult patch_direct_abs(unsigned char* target, const HookRequest& req) {
-    auto* page =
-        static_cast<unsigned char*>(VirtualAlloc(nullptr, kStubPageSize, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE));
-    if (page == nullptr) {
-        return {.ok = 0, .trampoline = nullptr, .error = HookErr::kAllocFailed};
-    }
-    std::memcpy(page, req.prologue, req.patch_len);
-    write_abs_jump(page + req.patch_len, target + req.patch_len);
-    if (!seal_stub_page(page)) {
-        return {.ok = 0, .trampoline = nullptr, .error = HookErr::kProtectFailed};
-    }
-    DWORD old_prot = 0;
-    if (!unlock_code_page(target, req.patch_len, page, old_prot)) {
-        return {.ok = 0, .trampoline = nullptr, .error = HookErr::kProtectFailed};
-    }
-    *req.trampoline_out = page;
-    write_abs_jump(target, req.detour);
-    for (DWORD i = kAbsJumpBytes; i < req.patch_len; ++i) {
-        target[i] = 0x90U;
-    }
-    restore_code_page(target, req.patch_len, old_prot);
-    return {.ok = 1, .trampoline = page, .error = HookErr::kNone};
-}
-
 } // namespace
 
 DWORD pe_image_size(const unsigned char* base) {
@@ -234,10 +210,7 @@ HookInstallResult install_x64_hook(const unsigned char* base, DWORD image_size, 
         return {.ok = 0, .trampoline = nullptr, .error = HookErr::kPrologueMismatch};
     }
     auto* target = uptr_to_ptr(reinterpret_cast<std::uintptr_t>(target_ro));
-    if (request.patch_len <= 8UL) {
-        return patch_near_atomic(target, request);
-    }
-    return patch_direct_abs(target, request);
+    return patch_near_atomic(target, request);
 }
 
 } // namespace tgwv2
