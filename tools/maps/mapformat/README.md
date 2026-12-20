@@ -19,11 +19,12 @@
 - `waist SOB CPD SOUTH NORTH [--cut CTRL.sob]` surveys Basic midpoints; `--cut` removes full-width claims, not CPD.
 - `elevation SLICES CHECKPOINT [--candidate]` compares native dry CPD/GPD or fingerprints the [VALE control](../../../workers/W72-report.md#dry-elevations). [relief](../../../maps/elevation/README.md) stages only those four pinned files to empty scratch; `--compare` checks native CPD and mesh differences, accepting only one exact timestamped SOB duplicate in an optional post-save Backup.
 - `quartet SAMPLE MODE` audits [Skirmish](../../../workers/W72-report.md#skirmish-ctrl--carriage-only) in memory. `quartet.build(mode, parts)` takes `stock(sample)` suffix→bytes (`shared=True` for `shared-stock`/`shared`, adding both SHARED navigation files). `verify(mode, parts)` checks `pins(mode)` and signed zeros.
-
+- `elevation.shared_ground(recipe, parts)` takes [JSON and four pinned byte strings](../../../maps/bezonvaux/join.md#campaign-candidate--1916-art-no-placement-approval). Returns a new TED and two CPDs in memory only. No site or navigation checks.
 ## Invariants
 - `Design.graph` samples north-up uint8 `[838,683]` rasters. Preserve recipe rounding, seeded draw order and distinct output basenames. Paint is not passability.
 - `ted.Terrain(data)` validates five pairs of CH segments, two interleaved zlib streams, CRCs, trees and 13 raster leaves. Read-only `[y,x]` grids: `heights[36..39]` signed × 0.048828125, `bgra`, `material` (palette index).
   `with_elevation_grids({plane: z})` edits only selected heights: finite real arrays in world units, south first, truncate toward zero; no clipping.
+  `with_shared_end(donor, rim=…, shift=…, resume=…)` copies every raster over the north→south intersection of equal grids with matching palettes. Only height corrections taper beyond the overlap. CPD alignment is separate.
   `textures(raster)` takes uint8 indices, rejecting surface changes and edits where either 824 raster disagrees.
   `colour(rgb)` takes uint8 in stored order, south first. Preserve alpha, scene records and unknowns. No derived updates.
 - `gpd.Navigation(data)` checks stored CH, metadata, slots, v7 triangles and polygons. `clear` edits flags; `signed_zero` marks one +0 vertex.
@@ -32,7 +33,6 @@
   Bounds are zero-based, half-open. `lower_ulp` marks one secondary float32. `elevations` and `with_elevations(z)` use finite `<f4` `[y,x]` for replacement. No GPD regeneration.
 - `sob.Objects(path, bytes)` uses `tools.maps.editor.parse_sob`; `serialize()` rebuilds vectors and Raw text
   preserving unknown spans and formatting. Read-only uint64 `cells[row,column]` uses `slots` for bit indices. `regions(cells)` only clears declared bits. No build permission inferred. [Thionville](../thionville/territory.py).
-
 ## Side effects
 - `render` accepts any existing private physical 0700 directory. Creates new 0600 files only; discard partial output on failure.
 - `edge.files(rev, src, dig=False)` authenticates [Ground](../../../maps/thionville/ground.json), validates regions, windows and digests; uses the pilot layout and readback adapters pending W83 and joins their private controls. Use `dig=True` for the stock-age player control. `edge.replay(lua, root, src, dig=False)` checks the extracted scripts, never installs.

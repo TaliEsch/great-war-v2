@@ -1,4 +1,4 @@
-# Lead handoff · 20 Dec 2026 · 14:29 UTC
+# Lead handoff · 20 Dec 2026 · 14:54 UTC
 
 ## Current state
 - **[6/14 verified](PROGRESS.md), 0/8 complete systems.** Latest [Volunteer railheads](docs/tests/E92.md) 20 Dec 08:47:12 UTC. Growth due **22 Dec 08:47:12 UTC**.
@@ -8,7 +8,7 @@
 - [22 Dec trial cancelled](OWNER-DECISIONS.md#20-dec--owner-rulings-afternoon). Preserve the candidate as an archive only; keep making daily integrated builds.
 
 ## Decisions and results since 19 Dec
-- [Owner rules](OWNER-DECISIONS.md#active-rules), [SANITY](docs/SANITY.md), [plan](PLAN.md), [architecture](ARCHITECTURE.md) and [ledger](PROGRESS.md) bind. Better AI parked until last, including fortifications. Its 08:57:53 clock is historical. Preserve [entry](docs/tests/duty.md) and W89. No Home Front yet.
+- [Owner rules](OWNER-DECISIONS.md#active-rules), [SANITY](docs/SANITY.md), [plan](PLAN.md), [architecture](ARCHITECTURE.md) and [ledger](PROGRESS.md) bind. Better AI parked until last, including fortifications. Its 08:57:53 clock is historical. Preserve [entry](docs/tests/duty.md) and W89. Home Front on hold until the [21 Dec noon UTC decision point](PLAN.md#what-to-do-next--persistent-ground-and-a-measurable-campaign-choice).
 - Verified [wet vs dry airfield](docs/tests/E74.md), [second scout](docs/tests/E83.md) and [two infantry reports](docs/tests/E89.md). P99e Minor Loss: acknowledge 3→4, buy Improved Helmets 4→3. Both alternatives already affordable. No parity claim. Agent Housing wording corrected in source. Check it against Shadows in the Night before integrating scouting.
 - [19 Dec archive](docs/archive/PROGRESS-archive.md#19-dec-utc): no more paid second marches, depot retries, salvage, stored offsets or About Face kits. Defer wire. No new theme until a slot closes.
 - One map per native depth, then season. The receiving strip C copies the old C exactly. Only the defender’s works cross. Reject even one collision; no pre-placed works in the new C. Preserve damage and facing; optional paid turn per trench. Carry-over work waits for Step 2. [E61](docs/tests/E61.md) same-position restoration after a hold, not translation. [E62](docs/tests/E62.md) sweep inconclusive. No map batches or smoothing work.
@@ -21,7 +21,7 @@
 - **W72** `w/W72` smoothing (#224 closed unmerged) and **W83** `w/W83` consolidation stopped. Preserve both, private oracles and `../lead-join-room`. No dispatch.
 
 ## Next actions in order
-1. [Deep Front](OWNER-DECISIONS.md#20-dec--owner-rulings-afternoon): the [Lua rule](ARCHITECTURE.md#deep-front) distinguishes a first return after a hold from a settled advance offline. No live binding. Require the native history and real selection before making any gameplay claim. The existing Slice 2 is not a carry-over bake. No manual install, registry edits, sandbox escape or binaries in git or mod archives.
+1. [Deep Front](OWNER-DECISIONS.md#20-dec--owner-rulings-afternoon): the [Lua rule](ARCHITECTURE.md#deep-front) distinguishes a first return after a hold from a settled advance offline. No live binding. Require the native history and real selection before making any gameplay claim. The [1916 candidate](maps/bezonvaux/join.md#campaign-candidate--1916-art-no-placement-approval) corrects the eight blended rows. Neither it nor the existing Slice 2 is a carry-over bake. Check real build limits and prior HQ, spawn and exits before making a layout. No manual install, registry edits, sandbox escape or binaries in git or mod archives.
 2. No more native switches. Keep [option A](OWNER-DECISIONS.md#20-dec--field-switch-and-lua-bridge); only the owner controls it. Only the Step 2 result goes to WhatsApp.
 3. Every lead play-test requires fresh P/E agreement, separate releases, locks, guard, pause, build, seal and independent original marker viewer checks. One isolated offline foreground heavy claim. No concurrent work during play. Check exit, peak, drain, removal, restoration, launcher, manifest, coverage and report before grading release.
 

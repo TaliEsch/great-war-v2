@@ -1,10 +1,12 @@
-"""Offline cross-field test: native dry navigation, terrain and two fixed reserve frames."""
+"""Shared field elevations, dry navigation and control comparisons."""
+
+import json
 
 import numpy as np
 
 from tools.maps import mapio
 from tools.maps.thionville import plan, reserve
-from tools.twwf.validation import require
+from tools.twwf.validation import require, unique
 
 from . import edge, identity
 from .cpd import Passability
@@ -91,6 +93,28 @@ def _layer(data, z, stem):
 
 def _z(terrain):
     return terrain.heights[BASE].astype("<f4") * np.float32(STEP)
+
+
+def shared_ground(recipe, parts):
+    """Return the adjacent TED and aligned CPD elevations, not a navigation or object bake."""
+    plan = json.loads(recipe, object_pairs_hook=unique)
+    require(isinstance(plan, dict) and plan.keys() == {"pins", "rim", "shift", "resume"}, "ground recipe")
+    pins = plan.pop("pins")
+    grids = ("CTRL.cpd", "SHARED.cpd")
+    require(isinstance(parts, dict) and parts.keys() == {"opening.ted", "next.ted", *grids}, "ground inputs")
+    require({k: identity(v)["sha256"] for k, v in parts.items()} == pins, "ground pins")
+    old, new = Terrain(parts["opening.ted"]), Terrain(parts["next.ted"])
+    joined = new.with_shared_end(old, **plan)
+    terrain = Terrain(joined)
+    first, last = plan["rim"], old.shape[0] - plan["rim"]
+    for key, layer in terrain.layers.items():
+        require(
+            np.array_equal(layer[first : last - plan["shift"]], old.layers[key][first + plan["shift"] : last]),
+            "ground readback",
+        )
+    z = _z(terrain)
+    # Preserve CTRL and SHARED independently: the reserved lanes differ even on the same relief.
+    return {"next.ted": joined, **{k: Passability(parts[k]).with_elevations(z) for k in grids}}
 
 
 def study(data):

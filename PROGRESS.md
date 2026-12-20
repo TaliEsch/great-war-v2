@@ -19,6 +19,7 @@
 
 ## Latest results · 20 Dec UTC
 
+- 14:52 · [Thionville 1916](maps/bezonvaux/join.md#campaign-candidate--1916-art-no-placement-approval): 296 nominal shared rows match across all 13 layers. Offline only. No deployment, collision or bake approval.
 - 14:29 · [Agent Housing](docs/tests/intel.md#before-any-integration) now matches the objective in source. [E83](docs/tests/E83.md) verified the choice under its old name, not these labels.
 - ~14:16 · [Owner record: P104c](OWNER-DECISIONS.md#20-dec--owner-rulings-afternoon), revision `a78e1ce`: two receipts for two server starts, clean withdrawal and restore. Step 0 only. No new mechanic.
 - 14:11 · [First return](ARCHITECTURE.md#deep-front), offline only. Synthetic [E11](docs/tests/E11.md) hold and [E27](docs/tests/E27.md) push select different terrain keys. No new gameplay evidence.
@@ -95,6 +96,8 @@
 **Daily integrated build · 22 Dec trial cancelled · no freeze or fixed final deadline.** Keep all eight and maps in scope as backlog, not simultaneous designs. A skirmish does not verify a campaign feature. Play-tests run in play-test workers via `../real-game-run` (AGENTS, owner 16 Dec). At risk: precise physical damage replay, permanent point control and the cross-battle state bridge. No full railway simulator or per-unit XP system forecast.
 
 ## Known debt
+
+- #456 medium/low: every parallel check installs the same pinned tools. The list comparison runs in CI only, and a quoted pair of neighbouring names can select two parts. CI passes one fixed name per job and the local gate runs all parts. Keep this first rollout intact until CI timings justify splitting provisioning; check matrix membership, the ledger job and exact arguments together then.
 
 - #429 low: the private switch rehearsal supplies a fake `ClientGUIUtils` table even when loading the stock field. Checked `FAR_20x22_MAP_03.lua:10` directly for this build. S1 ran on the reviewed kit and is closed. Use the imported table in any future authorized replay.
 
