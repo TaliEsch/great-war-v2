@@ -1,12 +1,12 @@
 # V2 rules · campaign and tactical reducers
 ## Interface
+- [Depth](depth.lua): fresh round-zero root per `depth_order`. One `opening` reading or a `return` with `before`, `settled`, `order` and continuous native history; same 19→32 owners and direction. A held 4/4 keeps the first ground; settled 4→3 still at 3 chooses the second. `false` closes an inconclusive order. No live binding or intents.
 - [Offset](offset.lua): `offset_hold` (3:3 expiry) or `offset_sweep` (6:0 accepted surrender) decides once at round zero. Only a clear, isolated, empty F1 Basic 03 at the paid site, intact and facing north, qualifies. Store 0 or −1,600 only. No handles, engine calls or intents. Private settlement adapter only.
 - [Salvage](salvage.lua): `salvage_sweep` at round 0 decides once. Six points after accepted surrender, none left to the defender. Only one empty, live, garrisonable south-facing German Basic near (3380,13220); no movement, turning or repair. No intent or handle in state; only the private adapter can request the transfer.
 - [Block](block.lua): `block_allocate` at round 0, one paid German reserve, two owned `lanes`, guarded HQ, current `contacts` with optional earlier sightings by ID, lane `covered` flags and safe `vacancies`.
 - [Relief](relief.lua): `relief_start` then `relief_tick` at round 0 with exact HQ `roster`, `breach` and optional verified survivor ID `outside`.
 - Return `{id,version,events,valid,step}` and `<id>Data.lua`; `valid(state,cfg,round,util)` checks each load and step.
-- `step(state,event,cfg)` receives private copies; returns next state and ordered intents.
-- Example: `destroyed` with `source,dest,object_type,count`, then `round`; `ownership` uses `region`.
+- `step(state,event,cfg)` receives private copies; returns next state and ordered intents. Example: `destroyed` with `source,dest,object_type,count`, then `round`; `ownership` uses `region`.
 - `front_memoryData` provides exact pilot edges, thresholds, region order, effect name and `region_cause` accepted by Core.
 - `crisesData` sets the single Allied calendar window, two object types and stock limits. Proposed `crises` inputs: `round` with human `side`, payload `{year,month,supply,resources,national_will}`; `event_result` and `completion` with `round,side,id,object_type,result` (completion adds `payload.start`).
 - Output: zero or one `event` intent with exclusive expiry. No live adapter or registration.
