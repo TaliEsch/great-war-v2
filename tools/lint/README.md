@@ -1,6 +1,6 @@
 # Repository quality tools
 ## Interface
-- Only [Token](../../docs/tests/token.md) may use the six named restart calls. Keep the host read-only. No generic invocation, file access or new permissions for player Lua.
+- [Token](../../docs/tests/token.md) has six named restart calls. Only the [C2](../../docs/tests/carry.md) tactical VM may observe pre-cache health and occupancy; only its campaign VM may consume a return. The two closures share no runtime. Keep the host read-only. No generic invocation, file access or new permissions for player Lua.
 - Only `V2_TESTSwitch` can register, queue and release the named start cue or pass the explicit five strings; `V2_TESTDefault` is restricted to the one-string form of the same redirect. Neither can load, set ownership or move objects.
 - `tools/check` owns the gate; CI uses it for every PR. Run from the repository root. It accepts parts (`c`, `lint`, `tools`, `maps`); CI runs one parallel job per part, and no arguments run everything.
 - `install-lua DIR` and `install-clones DIR` provision pinned Linux executables under the same owned mode-0700 venv (absolute path). Install once, before running offline checks.

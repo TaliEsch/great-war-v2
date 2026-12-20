@@ -19,6 +19,7 @@
 
 ## Latest results · 20 Dec UTC
 
+- 19:34 · [C2 TEST](docs/tests/carry.md) returned a two-trench packet in offline replay. No live return or permission to restore works.
 - 19:10 · [C2 records](docs/tests/carry.md) round-trip through Core and Store offline. P108a did not distinguish manual reload from tactical return. Await the corrected baseline, no live binding or credit.
 - 18:49 · [P107e/f](docs/tests/token.md#result--20-dec) verified short-row storage after a full restart, not real trench data.
 - 18:27 · [E102](docs/tests/E102.md): two ordinary short-row saves completed. The menu click failed; safe stop instead of normal exit. Restored.

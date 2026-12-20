@@ -1379,6 +1379,31 @@ class FinishTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "TEST content"):
             package.manifest(omitted, "HEAD", "docs/TRIAL.md")
 
+    def test_carry_keeps_stock_offer_and_adds_one_campaign_receiver(self):
+        offer = package.finish_files("HEAD", winner="offer", scale=11)
+        with daily_workspace(), patch.object(package, "_allied_instance", return_value="CAMPAIGN_STRATEGIC_ALLIES_01"):
+            out = package.WORK / "TEST"
+            out.mkdir()
+            seen = []
+            package.carry_archive("HEAD", out, seen.append)
+            self.assertEqual(seen, [out / "V2_TEST"])
+            files = package.readback(seen[0])
+        folder = package.LUA + "MapScripts/"
+        entry = folder + "V2_FrontA.lua"
+        self.assertEqual({k for k in offer if offer[k] != files[k]}, {META, package.ART, package.CONFIG, entry})
+        self.assertIn(b"'offer',11,require('MapScripts.V2_TESTCarry')", files[entry])
+        group = ET.fromstring(files[package.CONFIG]).find("ModConfig/AdditionalInstancesXMLFiles")
+        self.assertEqual([e.text for e in group], ["V2_FrontLeaves.xml", "V2_TESTReturn.xml"])
+        (leaf,) = ET.fromstring(files["Data/XML/V2_TESTReturn.xml"])
+        self.assertEqual(leaf.attrib, {"Name": "CAMPAIGN_STRATEGIC_ALLIES_01", "Modify": ""})
+        self.assertEqual(leaf.findtext("LuaMapScriptName"), r"lua\MapScripts\V2_TESTReturn.lua")
+        self.assertIn(folder + "V2_TESTReturn.lua", files)
+        self.assertIn(package.LUA + "V2/Mechanics/carry.lua", files)
+        self.assertNotIn(folder + "V2_TESTSalvage.lua", files)
+        self.assertEqual(ET.fromstring(files[META]).findtext("ModInfo/Name"), "V2_TEST carry")
+        with self.assertRaisesRegex(ValueError, "TEST content"):
+            package.player_only(files)
+
     def test_salvage_only_in_private_leaf(self):
         offer = package.finish_files("HEAD", winner="offer", scale=11)
         files = package.salvage_files("HEAD")
