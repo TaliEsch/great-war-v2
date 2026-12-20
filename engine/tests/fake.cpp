@@ -125,6 +125,35 @@ constexpr bool maps_check() {
            tgwv2::maps::parse(kEmpty, tbl) == tgwv2::maps::TableErr::kEmpty;
 }
 static_assert(maps_check());
+constexpr bool bridge_spec_check() {
+    constexpr std::string_view kGoodBridge =
+        "schema=3\nbuild=17044257\nimage_size=0x10000\nlog_only=1\n"
+        "off_managed_script=0x88\noff_script_state=0xc8\n"
+        "call_global_rva=0x1000\ncall_global_patch_len=5\ncall_global_prologue=00112233445566778899aabbccddeeff\n"
+        "lua_close_rva=0x1100\nlua_close_patch_len=5\nlua_close_prologue=ffeeddccbbaa99887766554433221100\n"
+        "api_gettop=0x2000:0102030405060708090a0b0c\napi_settop=0x2020:0102030405060708090a0b0c\n"
+        "api_pushvalue=0x2040:0102030405060708090a0b0c\napi_remove=0x2060:0102030405060708090a0b0c\n"
+        "api_checkstack=0x2080:0102030405060708090a0b0c\napi_type=0x20a0:0102030405060708090a0b0c\n"
+        "api_toboolean=0x20c0:0102030405060708090a0b0c\napi_tointeger=0x20e0:0102030405060708090a0b0c\n"
+        "api_tonumber=0x2100:0102030405060708090a0b0c\napi_tolstring=0x2120:0102030405060708090a0b0c\n"
+        "api_pushnil=0x2140:0102030405060708090a0b0c\napi_pushboolean=0x2160:0102030405060708090a0b0c\n"
+        "api_pushinteger=0x2180:0102030405060708090a0b0c\napi_pushnumber=0x21a0:0102030405060708090a0b0c\n"
+        "api_pushlstring=0x21c0:0102030405060708090a0b0c\napi_pushstring=0x21e0:0102030405060708090a0b0c\n"
+        "api_pushcclosure=0x2200:0102030405060708090a0b0c\napi_pushlightuserdata=0x2220:0102030405060708090a0b0c\n"
+        "api_createtable=0x2240:0102030405060708090a0b0c\napi_getfield=0x2260:0102030405060708090a0b0c\n"
+        "api_setfield=0x2280:0102030405060708090a0b0c\napi_rawgeti=0x22a0:0102030405060708090a0b0c\n"
+        "api_rawseti=0x22c0:0102030405060708090a0b0c\napi_getmetatable=0x22e0:0102030405060708090a0b0c\n"
+        "api_setmetatable=0x2300:0102030405060708090a0b0c\napi_pcall=0x2320:0102030405060708090a0b0c\n"
+        "api_next=0x2340:0102030405060708090a0b0c\napi_objlen=0x2360:0102030405060708090a0b0c\n";
+    tgwv2::bridge_spec::BridgeSpec parsed{};
+    if (!tgwv2::bridge_spec::parse(kGoodBridge, parsed) || parsed.schema != 3UL || parsed.log_only != 1UL ||
+        parsed.call_global.patch_len != 5UL || parsed.apis[0].prologue_len != 12UL) {
+        return false;
+    }
+    return !tgwv2::bridge_spec::parse(kGoodBridge.substr(1), parsed) &&
+           !tgwv2::bridge_spec::parse(kGoodBridge.substr(0, kGoodBridge.size() - 1U), parsed);
+}
+static_assert(bridge_spec_check());
 static_assert(tgwv2::ieee_crc32_upper("123456789") == 0xCBF43926U);
 
 template <typename Fn> Fn get(HMODULE dll, const char* name) {

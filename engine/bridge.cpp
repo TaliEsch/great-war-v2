@@ -49,6 +49,7 @@ enum class PrimId : std::uint8_t {
     kKvSet = 5,
     kKvGet = 6,
     kKvDel = 7,
+    kKvClear = 8,
 };
 
 struct PrimEntry {
@@ -56,7 +57,7 @@ struct PrimEntry {
     PrimId id;
 };
 
-constexpr std::array<PrimEntry, 7> kPrimitives = {
+constexpr std::array<PrimEntry, 8> kPrimitives = {
     {
         {.name = "Get_Info", .id = PrimId::kGetInfo},
         {.name = "Ping", .id = PrimId::kPing},
@@ -65,6 +66,7 @@ constexpr std::array<PrimEntry, 7> kPrimitives = {
         {.name = "KV_Set", .id = PrimId::kKvSet},
         {.name = "KV_Get", .id = PrimId::kKvGet},
         {.name = "KV_Del", .id = PrimId::kKvDel},
+        {.name = "KV_Clear", .id = PrimId::kKvClear},
     },
 };
 
@@ -77,7 +79,6 @@ struct VmSlot {
 
 struct BridgeState {
     SRWLOCK vm_lock = SRWLOCK_INIT;
-    SRWLOCK kv_buf_lock = SRWLOCK_INIT;
     ObserveHost host{};
     BridgeSpec spec{};
     LuaApi api{};
@@ -86,7 +87,6 @@ struct BridgeState {
     std::atomic<bool> armed{false};
     std::atomic<DWORD> next_vm_id{0};
     std::array<VmSlot, kMaxVms> vms{};
-    std::array<char, kKvMaxValBytes> kv_scratch{};
 };
 
 BridgeState& bridge_state() {
@@ -162,32 +162,59 @@ DWORD lookup_vm_id(LuaState* state, bool bump_calls) {
     return found;
 }
 
-bool is_vm_wrapped(LuaState* state) {
+enum class VmReserve : std::uint8_t {
+    kReserved = 0,
+    kAlreadyWrapped = 1,
+    kTableFull = 2,
+};
+
+VmReserve reserve_vm_slot(LuaState* state) {
     BridgeState& st = bridge_state();
-    bool wrapped = false;
-    AcquireSRWLockShared(&st.vm_lock);
-    for (const auto& slot : st.vms) {
+    VmReserve res = VmReserve::kTableFull;
+    AcquireSRWLockExclusive(&st.vm_lock);
+    VmSlot* free_slot = nullptr;
+    for (auto& slot : st.vms) {
         if (slot.state == state) {
-            wrapped = slot.wrapped;
+            res = VmReserve::kAlreadyWrapped;
+            free_slot = nullptr;
             break;
         }
+        if (slot.state == nullptr && free_slot == nullptr) {
+            free_slot = &slot;
+        }
     }
-    ReleaseSRWLockShared(&st.vm_lock);
-    return wrapped;
+    if (free_slot != nullptr) {
+        *free_slot = {.state = state, .id = 0UL, .calls = 0UL, .wrapped = false};
+        res = VmReserve::kReserved;
+    }
+    ReleaseSRWLockExclusive(&st.vm_lock);
+    return res;
 }
 
-DWORD register_vm(LuaState* state) {
+DWORD finalize_vm_slot(LuaState* state) {
     BridgeState& st = bridge_state();
     const DWORD id = st.next_vm_id.fetch_add(1UL, std::memory_order_relaxed) + 1UL;
     AcquireSRWLockExclusive(&st.vm_lock);
     for (auto& slot : st.vms) {
-        if (slot.state == state || slot.state == nullptr) {
+        if (slot.state == state) {
             slot = {.state = state, .id = id, .calls = 0UL, .wrapped = true};
             break;
         }
     }
     ReleaseSRWLockExclusive(&st.vm_lock);
     return id;
+}
+
+void release_vm_slot(LuaState* state) {
+    BridgeState& st = bridge_state();
+    AcquireSRWLockExclusive(&st.vm_lock);
+    for (auto& slot : st.vms) {
+        if (slot.state == state && !slot.wrapped) {
+            slot = {};
+            break;
+        }
+    }
+    ReleaseSRWLockExclusive(&st.vm_lock);
 }
 
 struct DetachInfo {
@@ -347,12 +374,27 @@ int handle_safe_invoke(const LuaApi& api, LuaState* state) {
 }
 
 void log_kv_event(LuaState* state, const char* op, std::string_view key, bool dry_run) {
+    std::array<char, kKvMaxKeyBytes + 1U> clean{};
+    const std::size_t clean_len = sanitize_ascii(key.data(), key.size(), clean.data(), clean.size());
     std::array<char, 192> body{};
     const int n = _snprintf(body.data(), body.size(), "event=bridge_kv vm=%lu op=%s dry_run=%d key=%.*s",
-                            lookup_vm_id(state, false), op, dry_run ? 1 : 0, static_cast<int>(key.size()), key.data());
+                            lookup_vm_id(state, false), op, dry_run ? 1 : 0, static_cast<int>(clean_len), clean.data());
     if (n > 0 && static_cast<std::size_t>(n) < body.size()) {
         emit_utc_event({body.data(), static_cast<std::size_t>(n)});
     }
+}
+
+bool parse_kv_key_arg(const LuaApi& api, LuaState* state, const char* count_err, std::string_view& key) {
+    if (api.gettop(state) < 1) {
+        push_err(api, state, count_err);
+        return false;
+    }
+    if (!read_string_arg(api, state, {.idx = 1, .max_len = kKvMaxKeyBytes}, key) ||
+        !valid_kv_key({.data = key.data(), .length = static_cast<DWORD>(key.size())})) {
+        push_err(api, state, "ERR_ARG_VALUE: arg #1 (key) must match [A-Za-z0-9_.:-]{1,64}");
+        return false;
+    }
+    return true;
 }
 
 int handle_kv_set(const BridgeState& st, LuaState* state) {
@@ -361,10 +403,10 @@ int handle_kv_set(const BridgeState& st, LuaState* state) {
         return push_err(api, state, "ERR_ARG_COUNT: KV_Set expects (key, value)");
     }
     std::string_view key;
-    std::string_view val;
-    if (!read_string_arg(api, state, {.idx = 1, .max_len = kKvMaxKeyBytes}, key) || key.empty()) {
-        return push_err(api, state, "ERR_ARG_VALUE: arg #1 (key) must be non-empty string <= 64 bytes");
+    if (!parse_kv_key_arg(api, state, "ERR_ARG_COUNT: KV_Set expects (key, value)", key)) {
+        return 2;
     }
+    std::string_view val;
     if (!read_string_arg(api, state, {.idx = 2, .max_len = kKvMaxValBytes}, val)) {
         return push_err(api, state, "ERR_ARG_VALUE: arg #2 (value) must be string <= 16384 bytes");
     }
@@ -381,19 +423,33 @@ int handle_kv_set(const BridgeState& st, LuaState* state) {
     return 1;
 }
 
-bool parse_kv_key_arg(const LuaApi& api, LuaState* state, const char* count_err, std::string_view& key) {
-    if (api.gettop(state) < 1) {
-        push_err(api, state, count_err);
-        return false;
+int push_large_kv_value(const BridgeState& st, LuaState* state, KvView key_view, DWORD needed) {
+    const LuaApi& api = st.api;
+    if (needed == 0UL || needed > kKvMaxValBytes) {
+        return push_err(api, state, "ERR_KV_REJECTED: value size out of bounds");
     }
-    if (!read_string_arg(api, state, {.idx = 1, .max_len = kKvMaxKeyBytes}, key) || key.empty()) {
-        push_err(api, state, "ERR_ARG_VALUE: arg #1 (key) must be non-empty string <= 64 bytes");
-        return false;
+    HANDLE heap = GetProcessHeap();
+    auto* buf = heap != nullptr ? static_cast<char*>(HeapAlloc(heap, 0, needed)) : nullptr;
+    if (buf == nullptr) {
+        return push_err(api, state, "ERR_OOM: cannot allocate kv read buffer");
     }
-    return true;
+    KvOut out{.data = buf, .cap = needed};
+    const bool ok = st.host.kv_get(key_view, &out);
+    if (!ok) {
+        static_cast<void>(HeapFree(heap, 0, buf));
+        return push_err(api, state, "ERR_KV_REJECTED: kv read changed concurrently");
+    }
+    if (!out.found) {
+        static_cast<void>(HeapFree(heap, 0, buf));
+        api.pushnil(state);
+        return 1;
+    }
+    api.pushlstring(state, buf, out.length);
+    static_cast<void>(HeapFree(heap, 0, buf));
+    return 1;
 }
 
-int handle_kv_get(BridgeState& st, LuaState* state) {
+int handle_kv_get(const BridgeState& st, LuaState* state) {
     const LuaApi& api = st.api;
     std::string_view key;
     if (!parse_kv_key_arg(api, state, "ERR_ARG_COUNT: KV_Get expects (key)", key)) {
@@ -402,20 +458,21 @@ int handle_kv_get(BridgeState& st, LuaState* state) {
     if (st.host.kv_get == nullptr) {
         return push_err(api, state, "ERR_UNAVAILABLE: host kv_get unavailable");
     }
-    AcquireSRWLockExclusive(&st.kv_buf_lock);
-    KvOut out{.data = st.kv_scratch.data(), .cap = static_cast<DWORD>(st.kv_scratch.size())};
-    const bool ok = st.host.kv_get({.data = key.data(), .length = static_cast<DWORD>(key.size())}, &out);
+    std::array<char, 512> small_buf{};
+    const KvView key_view{.data = key.data(), .length = static_cast<DWORD>(key.size())};
+    KvOut out{.data = small_buf.data(), .cap = static_cast<DWORD>(small_buf.size())};
+    const bool ok = st.host.kv_get(key_view, &out);
     if (!ok) {
-        ReleaseSRWLockExclusive(&st.kv_buf_lock);
+        if (out.found && out.length > small_buf.size()) {
+            return push_large_kv_value(st, state, key_view, out.length);
+        }
         return push_err(api, state, "ERR_KV_REJECTED: invalid key or read failed");
     }
     if (!out.found) {
-        ReleaseSRWLockExclusive(&st.kv_buf_lock);
         api.pushnil(state);
         return 1;
     }
-    api.pushlstring(state, st.kv_scratch.data(), out.length);
-    ReleaseSRWLockExclusive(&st.kv_buf_lock);
+    api.pushlstring(state, small_buf.data(), out.length);
     return 1;
 }
 
@@ -438,17 +495,37 @@ int handle_kv_del(const BridgeState& st, LuaState* state) {
     return 1;
 }
 
+int handle_kv_clear(const BridgeState& st, LuaState* state) {
+    const LuaApi& api = st.api;
+    if (st.spec.log_only != 0UL) {
+        log_kv_event(state, "clear", "*", true);
+        return push_err(api, state, "ERR_LOG_ONLY: bridge is in log_only mode");
+    }
+    if (st.host.kv_clear == nullptr) {
+        return push_err(api, state, "ERR_UNAVAILABLE: host kv_clear unavailable");
+    }
+    st.host.kv_clear();
+    log_kv_event(state, "clear", "*", false);
+    api.pushboolean(state, 1);
+    return 1;
+}
+
+const BridgeState* active_bridge(LuaState* state) noexcept {
+    const BridgeState& st = bridge_state();
+    return (state != nullptr && st.armed.load(std::memory_order_acquire)) ? &st : nullptr;
+}
+
 int v2_primitive_entry(LuaState* state) noexcept {
-    BridgeState& st = bridge_state();
-    if (!st.armed.load(std::memory_order_acquire) || state == nullptr) {
+    const BridgeState* st = active_bridge(state);
+    if (st == nullptr) {
         return 0;
     }
-    const LuaApi& api = st.api;
-    const auto id = static_cast<PrimId>(api.tointeger(state, lua_upvalue_index(2)));
+    const LuaApi& api = st->api;
+    const auto id = static_cast<PrimId>(api.tointeger(state, lua_upvalue_index(1)));
     static_cast<void>(lookup_vm_id(state, true));
     switch (id) {
     case PrimId::kGetInfo:
-        return handle_get_info(st, state);
+        return handle_get_info(*st, state);
     case PrimId::kPing:
         return handle_ping(api, state);
     case PrimId::kLog:
@@ -456,24 +533,15 @@ int v2_primitive_entry(LuaState* state) noexcept {
     case PrimId::kSafeInvoke:
         return handle_safe_invoke(api, state);
     case PrimId::kKvSet:
-        return handle_kv_set(st, state);
+        return handle_kv_set(*st, state);
     case PrimId::kKvGet:
-        return handle_kv_get(st, state);
+        return handle_kv_get(*st, state);
     case PrimId::kKvDel:
-        return handle_kv_del(st, state);
+        return handle_kv_del(*st, state);
+    case PrimId::kKvClear:
+        return handle_kv_clear(*st, state);
     }
     return push_err(api, state, "ERR_UNKNOWN_PRIMITIVE: unrecognized primitive");
-}
-
-int v2_readonly_newindex(LuaState* state) noexcept {
-    if (state != nullptr) {
-        std::array<char, 96> body{};
-        const int n = _snprintf(body.data(), body.size(), "event=bridge_readonly vm=%lu", lookup_vm_id(state, false));
-        if (n > 0 && static_cast<std::size_t>(n) < body.size()) {
-            emit_utc_event({body.data(), static_cast<std::size_t>(n)});
-        }
-    }
-    return 0;
 }
 
 void emit_vm_event(const char* event_name, LuaState* state) {
@@ -482,6 +550,13 @@ void emit_vm_event(const char* event_name, LuaState* state) {
     if (n > 0 && static_cast<std::size_t>(n) < body.size()) {
         emit_utc_event({body.data(), static_cast<std::size_t>(n)});
     }
+}
+
+int v2_readonly_newindex(LuaState* state) noexcept {
+    if (state != nullptr) {
+        emit_vm_event("bridge_readonly", state);
+    }
+    return 0;
 }
 
 void attach_env_metatable(const LuaApi& api, LuaState* state, int nargs) {
@@ -498,11 +573,11 @@ void attach_env_metatable(const LuaApi& api, LuaState* state, int nargs) {
 }
 
 int v2_sandbox_setup_wrapper(LuaState* state) noexcept {
-    const BridgeState& st = bridge_state();
-    if (!st.armed.load(std::memory_order_acquire) || state == nullptr) {
+    const BridgeState* st = active_bridge(state);
+    if (st == nullptr) {
         return 0;
     }
-    const LuaApi& api = st.api;
+    const LuaApi& api = st->api;
     const int nargs = api.gettop(state);
     if (api.checkstack(state, nargs + 4) == 0) {
         return 0;
@@ -520,15 +595,17 @@ int v2_sandbox_setup_wrapper(LuaState* state) noexcept {
     return 0;
 }
 
-void blacklist_top_fn(const LuaApi& api, LuaState* state, int blacklist_idx, int fn_idx) {
+bool blacklist_top_fn(const LuaApi& api, LuaState* state, int blacklist_idx, int fn_idx) {
     if (blacklist_idx == 0 || api.type(state, fn_idx) != kLuaTFunction) {
-        return;
+        return false;
     }
     api.pushvalue(state, blacklist_idx);
     api.pushvalue(state, fn_idx);
     if (api.pcall(state, 1, 0, 0) != kLuaOk) {
         lua_pop(api, state, 1);
+        return false;
     }
+    return true;
 }
 
 int push_blacklist_fn(const LuaApi& api, LuaState* state) {
@@ -551,7 +628,7 @@ int push_blacklist_fn(const LuaApi& api, LuaState* state) {
     return api.gettop(state);
 }
 
-bool push_v2engine_proxy(BridgeState& st, LuaState* state, int blacklist_idx) {
+bool push_v2engine_proxy(const BridgeState& st, LuaState* state, int blacklist_idx) {
     const LuaApi& api = st.api;
     if (api.checkstack(state, 12) == 0) {
         return false;
@@ -559,19 +636,21 @@ bool push_v2engine_proxy(BridgeState& st, LuaState* state, int blacklist_idx) {
     api.createtable(state, 0, static_cast<int>(kPrimitives.size()));
     const int backing_idx = api.gettop(state);
     for (const auto& entry : kPrimitives) {
-        api.pushlightuserdata(state, &st);
         api.pushinteger(state, static_cast<LuaInteger>(entry.id));
-        api.pushcclosure(state, &v2_primitive_entry, 2);
-        blacklist_top_fn(api, state, blacklist_idx, api.gettop(state));
+        api.pushcclosure(state, &v2_primitive_entry, 1);
+        if (!blacklist_top_fn(api, state, blacklist_idx, api.gettop(state))) {
+            return false;
+        }
         api.setfield(state, backing_idx, entry.name);
     }
     api.createtable(state, 0, 0);
     api.createtable(state, 0, 3);
     api.pushvalue(state, backing_idx);
     api.setfield(state, -2, "__index");
-    api.pushlightuserdata(state, &st);
-    api.pushcclosure(state, &v2_readonly_newindex, 1);
-    blacklist_top_fn(api, state, blacklist_idx, api.gettop(state));
+    api.pushcclosure(state, &v2_readonly_newindex, 0);
+    if (!blacklist_top_fn(api, state, blacklist_idx, api.gettop(state))) {
+        return false;
+    }
     api.setfield(state, -2, "__newindex");
     api.pushstring(state, "V2Engine");
     api.setfield(state, -2, "__metatable");
@@ -607,25 +686,12 @@ SandboxSlots require_sandbox_table(const LuaApi& api, LuaState* state) {
     return {.ok = true, .sandbox_idx = sandbox_idx, .orig_setup_idx = api.gettop(state)};
 }
 
-void install_sandbox_hook(BridgeState& st, LuaState* state) {
-    if (state == nullptr || is_vm_wrapped(state)) {
-        return;
-    }
+bool build_and_bind_sandbox(const BridgeState& st, LuaState* state, SandboxSlots slots, int blacklist_idx) {
     const LuaApi& api = st.api;
-    const StackGuard guard(api, state);
-    if (api.checkstack(state, 20) == 0) {
-        return;
-    }
-    const SandboxSlots slots = require_sandbox_table(api, state);
-    if (!slots.ok) {
-        emit_utc_event("event=bridge_attach_skip reason=sandbox_missing");
-        return;
-    }
-    const int blacklist_idx = push_blacklist_fn(api, state);
     api.createtable(state, 0, 1);
     api.createtable(state, 0, 1);
     if (!push_v2engine_proxy(st, state, blacklist_idx)) {
-        return;
+        return false;
     }
     api.setfield(state, -2, "V2Engine");
     api.setfield(state, -2, "__index");
@@ -633,12 +699,52 @@ void install_sandbox_hook(BridgeState& st, LuaState* state) {
     api.pushvalue(state, slots.orig_setup_idx);
     api.pushvalue(state, env_mt_idx);
     api.pushcclosure(state, &v2_sandbox_setup_wrapper, 2);
-    blacklist_top_fn(api, state, blacklist_idx, api.gettop(state));
+    if (!blacklist_top_fn(api, state, blacklist_idx, api.gettop(state))) {
+        return false;
+    }
     api.setfield(state, slots.sandbox_idx, "setup_custom_globals");
-    const DWORD vm_id = register_vm(state);
+    return true;
+}
+
+void install_sandbox_hook(const BridgeState& st, LuaState* state) {
+    if (state == nullptr) {
+        return;
+    }
+    const VmReserve res = reserve_vm_slot(state);
+    if (res == VmReserve::kAlreadyWrapped) {
+        return;
+    }
+    if (res == VmReserve::kTableFull) {
+        emit_utc_event("event=bridge_attach_skip reason=vm_table_full");
+        return;
+    }
+    const LuaApi& api = st.api;
+    const StackGuard guard(api, state);
+    if (api.checkstack(state, 20) == 0) {
+        release_vm_slot(state);
+        return;
+    }
+    const SandboxSlots slots = require_sandbox_table(api, state);
+    if (!slots.ok) {
+        release_vm_slot(state);
+        emit_utc_event("event=bridge_attach_skip reason=sandbox_missing");
+        return;
+    }
+    const int blacklist_idx = push_blacklist_fn(api, state);
+    if (blacklist_idx == 0) {
+        release_vm_slot(state);
+        emit_utc_event("event=bridge_attach_skip reason=blacklist_missing");
+        return;
+    }
+    if (!build_and_bind_sandbox(st, state, slots, blacklist_idx)) {
+        release_vm_slot(state);
+        emit_utc_event("event=bridge_attach_skip reason=blacklist_failed");
+        return;
+    }
+    const DWORD vm_id = finalize_vm_slot(state);
     std::array<char, 128> body{};
-    const int n = _snprintf(body.data(), body.size(), "event=bridge_attach vm=%lu mode=sandbox_metatable blacklist=%d",
-                            vm_id, blacklist_idx != 0 ? 1 : 0);
+    const int n =
+        _snprintf(body.data(), body.size(), "event=bridge_attach vm=%lu mode=sandbox_metatable blacklist=1", vm_id);
     if (n > 0 && static_cast<std::size_t>(n) < body.size()) {
         emit_utc_event({body.data(), static_cast<std::size_t>(n)});
     }
@@ -668,19 +774,15 @@ LuaState* extract_lua_state(const BridgeSpec& spec, const void* managed_state) {
 }
 
 bool is_init_sandbox_name(const char* func_name) {
-    constexpr std::string_view kTarget = "PG_Initialize_Sandbox";
-    if (func_name == nullptr || !readable_range(func_name, 4U)) {
+    if (func_name == nullptr || func_name[0] != 'P' || func_name[1] != 'G' || func_name[2] != '_' ||
+        func_name[3] != 'I') {
         return false;
     }
-    if (func_name[0] != 'P' || func_name[1] != 'G' || func_name[2] != '_' || func_name[3] != 'I') {
-        return false;
-    }
-    return readable_range(func_name, kTarget.size() + 1U) &&
-           std::memcmp(func_name, kTarget.data(), kTarget.size() + 1U) == 0;
+    return std::strcmp(func_name, "PG_Initialize_Sandbox") == 0;
 }
 
 void __fastcall detour_call_global(void* managed_state, const char* func_name, void* args_refptr) {
-    BridgeState& st = bridge_state();
+    const BridgeState& st = bridge_state();
     if (st.armed.load(std::memory_order_acquire) && is_init_sandbox_name(func_name)) {
         LuaState* lua_state = extract_lua_state(st.spec, managed_state);
         if (lua_state != nullptr) {

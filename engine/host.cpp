@@ -44,21 +44,6 @@ KvStore& kv_store() {
     return store;
 }
 
-bool valid_kv_key(KvView key) {
-    if (key.data == nullptr || key.length == 0UL || key.length > kKvMaxKeyBytes) {
-        return false;
-    }
-    for (DWORD i = 0; i < key.length; ++i) {
-        const char c = key.data[i];
-        const bool alnum = (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9');
-        const bool punct = c == '_' || c == '.' || c == ':' || c == '-';
-        if (!alnum && !punct) {
-            return false;
-        }
-    }
-    return true;
-}
-
 int find_kv_slot(const KvStore& store, KvView key) {
     for (std::size_t i = 0; i < store.slots.size(); ++i) {
         const KvSlot& slot = store.slots[i];
@@ -145,6 +130,17 @@ bool host_kv_del(KvView key) {
     }
     ReleaseSRWLockExclusive(&store.lock);
     return removed;
+}
+
+void host_kv_clear() {
+    KvStore& store = kv_store();
+    AcquireSRWLockExclusive(&store.lock);
+    for (auto& slot : store.slots) {
+        slot.used = false;
+        slot.key_len = 0;
+        slot.val_len = 0;
+    }
+    ReleaseSRWLockExclusive(&store.lock);
 }
 
 bool host_write_log(const char* text, DWORD length) {
@@ -263,25 +259,24 @@ ObserveResult arm_loaded_module(HMODULE feature, const ObserveArgs& args, const 
         .kv_set = &host_kv_set,
         .kv_get = &host_kv_get,
         .kv_del = &host_kv_del,
+        .kv_clear = &host_kv_clear,
     };
     const DWORD hooks_before = state.hook_count;
     HookErr hook_err = HookErr::kSkipped;
     const DWORD hooked = invoke_module_arm(feature, iface, args, hook_err);
     if (hooked == 0UL) {
-        const bool any_installed = state.hook_count > hooks_before;
-        if (!any_installed) {
-            state.log = INVALID_HANDLE_VALUE;
-        }
+        const DWORD installed = state.hook_count - hooks_before;
+        state.log = INVALID_HANDLE_VALUE;
         ReleaseSRWLockExclusive(&state.lock);
         const ObserveResult err_res{
             .module = 1,
             .module_abi = kAbi,
             .spec_ok = 1,
             .spec_err = SpecErr::kNone,
-            .hooks = state.hook_count - hooks_before,
+            .hooks = installed,
             .hook_err = hook_err,
         };
-        return any_installed ? err_res : fail_observe(feature, err_res);
+        return installed != 0UL ? err_res : fail_observe(feature, err_res);
     }
     write_armed_header(args, hooked);
     ReleaseSRWLockExclusive(&state.lock);

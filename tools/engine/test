@@ -283,14 +283,17 @@ check_step3_case() (
             "$utc" "$pid" "$revision" "$line1" "$line2" | cmp -s - <(head -n 2 "${files[0]}") || fail "$name: header bytes"
         if [[ $name == step3-positive ]]; then
             grep -q 'event=bridge_attach vm=1 mode=sandbox_metatable blacklist=1$' "${files[0]}" || fail "$name: attach"
+            grep -q 'event=bridge_attach_skip reason=blacklist_missing$' "${files[0]}" || fail "$name: blacklist skip"
             grep -q 'event=bridge_readonly vm=1$' "${files[0]}" || fail "$name: readonly"
-            grep -q 'event=bridge_log vm=1 level=INFO msg=hello_bridge$' "${files[0]}" || fail "$name: bridge_log"
+            grep -q 'event=bridge_log vm=1 level=INFO msg=hello bridge$' "${files[0]}" || fail "$name: bridge_log"
             grep -q 'event=bridge_pcall_err vm=1 status=2 err=synth_err$' "${files[0]}" || fail "$name: pcall_err"
             grep -q 'event=bridge_kv vm=1 op=set dry_run=1 key=df.key$' "${files[0]}" || fail "$name: kv dry_run"
+            grep -q 'event=bridge_kv vm=1 op=clear dry_run=1 key=\*$' "${files[0]}" || fail "$name: kv clear dry_run"
             grep -q 'event=bridge_detach vm=1 calls=' "${files[0]}" || fail "$name: detach"
         elif [[ $name == step3-writes ]]; then
             grep -q 'event=bridge_attach vm=1 mode=sandbox_metatable blacklist=1$' "${files[0]}" || fail "$name: attach1"
             grep -q 'event=bridge_attach vm=2 mode=sandbox_metatable blacklist=1$' "${files[0]}" || fail "$name: attach2"
+            grep -q 'event=bridge_kv vm=1 op=clear dry_run=0 key=\*$' "${files[0]}" || fail "$name: kv clear"
             grep -q 'event=bridge_kv vm=1 op=set dry_run=0 key=df.key$' "${files[0]}" || fail "$name: kv set"
             grep -q 'event=bridge_kv vm=2 op=del dry_run=0 key=df.key$' "${files[0]}" || fail "$name: kv del"
             grep -q 'event=bridge_detach vm=2 calls=' "${files[0]}" || fail "$name: detach2"

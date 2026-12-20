@@ -121,6 +121,20 @@ struct KvOut {
     DWORD length = 0;
     bool found = false;
 };
+inline bool valid_kv_key(KvView key) {
+    if (key.data == nullptr || key.length == 0UL || key.length > kKvMaxKeyBytes) {
+        return false;
+    }
+    for (DWORD i = 0; i < key.length; ++i) {
+        const char c = key.data[i];
+        const bool alnum = (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9');
+        const bool punct = c == '_' || c == '.' || c == ':' || c == '-';
+        if (!alnum && !punct) {
+            return false;
+        }
+    }
+    return true;
+}
 struct ObserveHost {
     DWORD abi = 0;
     DWORD size = 0;
@@ -132,6 +146,7 @@ struct ObserveHost {
     bool (*kv_set)(KvView key, KvView value) = nullptr;
     bool (*kv_get)(KvView key, KvOut* out) = nullptr;
     bool (*kv_del)(KvView key) = nullptr;
+    void (*kv_clear)() = nullptr;
 };
 struct ObserveArgs {
     HANDLE log = INVALID_HANDLE_VALUE;

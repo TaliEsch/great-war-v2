@@ -772,7 +772,13 @@ inline int check_info_log_invoke(FakeVm& vm, bool expect_log_only) {
         table_get_str(&vm, info.table_id, "log_only").bool_val != (expect_log_only ? 1 : 0)) {
         return 72;
     }
-    const std::array<FakeVal, 2> log_args = {make_str("INFO"), make_str("hello_bridge")};
+    // Validate Log rejects bad level and sanitizes newline in message.
+    const std::array<FakeVal, 2> bad_lvl = {make_str("TRACE"), make_str("x")};
+    if (invoke_prim(vm, "Log", bad_lvl.data(), 2, LuaNResults::kTwo) != kLuaOk || read_slot(&vm, -2).type != kLuaTNil) {
+        return 76;
+    }
+    vm.top -= 2;
+    const std::array<FakeVal, 2> log_args = {make_str("INFO"), make_str("hello\nbridge")};
     if (invoke_prim(vm, "Log", log_args.data(), 2, LuaNResults::kOne) != kLuaOk || read_slot(&vm, -1).bool_val != 1) {
         return 73;
     }
@@ -795,14 +801,27 @@ inline int check_info_log_invoke(FakeVm& vm, bool expect_log_only) {
     return 0;
 }
 
-inline bool check_kv_log_only(FakeVm& vm) {
-    const std::array<FakeVal, 2> set_args = {make_str("df.key"), make_str("val1")};
-    const FakeVal key_arg = make_str("df.key");
-    if (invoke_prim(vm, "KV_Set", set_args.data(), 2, LuaNResults::kTwo) != kLuaOk ||
+inline bool check_invalid_kv_keys(FakeVm& vm) {
+    const std::array<FakeVal, 2> bad_set = {make_str("bad\nkey"), make_str("v")};
+    const FakeVal bad_key = make_str("bad key");
+    if (invoke_prim(vm, "KV_Set", bad_set.data(), 2, LuaNResults::kTwo) != kLuaOk ||
         read_slot(&vm, -2).type != kLuaTNil) {
         return false;
     }
     vm.top -= 2;
+    if (invoke_prim(vm, "KV_Get", &bad_key, 1, LuaNResults::kTwo) != kLuaOk || read_slot(&vm, -2).type != kLuaTNil) {
+        return false;
+    }
+    vm.top -= 2;
+    if (invoke_prim(vm, "KV_Del", &bad_key, 1, LuaNResults::kTwo) != kLuaOk || read_slot(&vm, -2).type != kLuaTNil) {
+        return false;
+    }
+    vm.top -= 2;
+    return true;
+}
+
+inline bool expect_kv_nil(FakeVm& vm, std::string_view key) {
+    const FakeVal key_arg = make_str(key);
     if (invoke_prim(vm, "KV_Get", &key_arg, 1, LuaNResults::kOne) != kLuaOk || read_slot(&vm, -1).type != kLuaTNil) {
         return false;
     }
@@ -810,7 +829,57 @@ inline bool check_kv_log_only(FakeVm& vm) {
     return true;
 }
 
+inline bool expect_kv_set_err(FakeVm& vm, std::string_view key, std::string_view val) {
+    const std::array<FakeVal, 2> pair = {make_str(key), make_str(val)};
+    if (invoke_prim(vm, "KV_Set", pair.data(), 2, LuaNResults::kTwo) != kLuaOk || read_slot(&vm, -2).type != kLuaTNil) {
+        return false;
+    }
+    vm.top -= 2;
+    return true;
+}
+
+inline bool check_kv_log_only(FakeVm& vm) {
+    if (!check_invalid_kv_keys(vm) || !expect_kv_set_err(vm, "df.key", "val1")) {
+        return false;
+    }
+    if (invoke_prim(vm, "KV_Clear", nullptr, 0, LuaNResults::kTwo) != kLuaOk || read_slot(&vm, -2).type != kLuaTNil) {
+        return false;
+    }
+    vm.top -= 2;
+    return expect_kv_nil(vm, "df.key");
+}
+
+inline bool check_kv_saturation_and_clear(FakeVm& vm) {
+    for (int i = 0; i < 16; ++i) {
+        std::array<char, 16> name{};
+        const int n = _snprintf(name.data(), name.size(), "slot.%d", i);
+        const std::array<FakeVal, 2> pair = {make_str({name.data(), static_cast<std::size_t>(n)}), make_str("v")};
+        if (invoke_prim(vm, "KV_Set", pair.data(), 2, LuaNResults::kOne) != kLuaOk ||
+            read_slot(&vm, -1).bool_val != 1) {
+            return false;
+        }
+        vm.top -= 1;
+    }
+    // Overwriting an existing key succeeds; adding a 17th key fails closed.
+    const std::array<FakeVal, 2> upd = {make_str("slot.0"), make_str("v2")};
+    if (invoke_prim(vm, "KV_Set", upd.data(), 2, LuaNResults::kOne) != kLuaOk || read_slot(&vm, -1).bool_val != 1) {
+        return false;
+    }
+    vm.top -= 1;
+    if (!expect_kv_set_err(vm, "slot.overflow", "x")) {
+        return false;
+    }
+    if (invoke_prim(vm, "KV_Clear", nullptr, 0, LuaNResults::kOne) != kLuaOk || read_slot(&vm, -1).bool_val != 1) {
+        return false;
+    }
+    vm.top -= 1;
+    return expect_kv_nil(vm, "slot.0");
+}
+
 inline bool check_kv_cross_vm(Step3World& w) {
+    if (!check_invalid_kv_keys(w.vm1) || !check_kv_saturation_and_clear(w.vm1)) {
+        return false;
+    }
     const std::array<FakeVal, 2> set_args = {make_str("df.key"), make_str("val1")};
     const FakeVal key_arg = make_str("df.key");
     if (invoke_prim(w.vm1, "KV_Set", set_args.data(), 2, LuaNResults::kOne) != kLuaOk ||
@@ -840,6 +909,16 @@ inline bool check_kv_cross_vm(Step3World& w) {
     return true;
 }
 
+inline bool check_missing_blacklist_fail_closed(Step3World& w) {
+    // Strip Blacklist_Function on vm2 before attaching; bridge must refuse to wrap Sandbox.
+    table_set_str(&w.vm2, w.vm2.globals_tid, "Utils.SaveLoad.Functions", {});
+    const int before_setup = table_get_str(&w.vm2, w.vm2.sandbox_tid, "setup_custom_globals").closure_id;
+    fake_call_global_function(&w.managed2, "PG_Initialize_Sandbox", nullptr);
+    const int after_setup = table_get_str(&w.vm2, w.vm2.sandbox_tid, "setup_custom_globals").closure_id;
+    const int mt_id = w.vm2.tables[static_cast<std::size_t>(w.vm2.localg_tid)].mt_id;
+    return before_setup == after_setup && mt_id == -1;
+}
+
 inline int verify_step3_bridge(unsigned char orig_cg, unsigned char orig_lc, bool expect_log_only) {
     if (!wait_for_bridge_patch(orig_cg, orig_lc)) {
         return 51;
@@ -851,8 +930,12 @@ inline int verify_step3_bridge(unsigned char orig_cg, unsigned char orig_lc, boo
         return 52;
     }
     fake_call_global_function(&w.managed1, "PG_Initialize_Sandbox", nullptr);
-    if (w.vm1.orig_setup_calls != 1 || fake_raw_entry_count(&w.vm1, w.vm1.localg_tid) != 0 ||
-        w.vm1.blacklisted_count < 9) {
+    const int wrapped_cid = table_get_str(&w.vm1, w.vm1.sandbox_tid, "setup_custom_globals").closure_id;
+    // Second PG_Initialize_Sandbox on the same VM must be idempotent (no double-wrap).
+    fake_call_global_function(&w.managed1, "PG_Initialize_Sandbox", nullptr);
+    if (w.vm1.orig_setup_calls != 2 ||
+        table_get_str(&w.vm1, w.vm1.sandbox_tid, "setup_custom_globals").closure_id != wrapped_cid ||
+        fake_raw_entry_count(&w.vm1, w.vm1.localg_tid) != 0 || w.vm1.blacklisted_count < 10) {
         return 53;
     }
     if (const int err = check_readonly_and_ping(w.vm1); err != 0) {
@@ -860,6 +943,9 @@ inline int verify_step3_bridge(unsigned char orig_cg, unsigned char orig_lc, boo
     }
     if (const int err = check_info_log_invoke(w.vm1, expect_log_only); err != 0) {
         return err;
+    }
+    if (expect_log_only && !check_missing_blacklist_fail_closed(w)) {
+        return 56;
     }
     const bool kv_ok = expect_log_only ? check_kv_log_only(w.vm1) : check_kv_cross_vm(w);
     if (!kv_ok) {
