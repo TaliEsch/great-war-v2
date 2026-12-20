@@ -204,7 +204,7 @@ class ExtensionTest(unittest.TestCase):
             self.trial.install(DAILY)
         self.assertFalse((self.run / "loader").exists())
 
-    def session(self, end="", *, minutes="15", folder="P104"):
+    def session(self, end="", *, minutes="15", folder="P104", observer=True):
         # Exercise the real lock chain, parent argv, setup and EXIT trap, replacing all external
         # probes with synthetic ones. Cut the script *before* dispatch; no launcher can be invoked.
         for name in ("guard_files.py", "game-logs", "real-game-run"):
@@ -215,6 +215,8 @@ class ExtensionTest(unittest.TestCase):
             p.chmod(0o500)
 
         ext = (RUNNER / "game-extension").read_text()
+        if not observer:
+            ext = ext.replace("trial.watch()", "sys.exit(75)")
         archive = self.home / "V2-integrated-8591ad762981.zip"
         archive.write_bytes(b"fake")
         pin = hashlib.sha256(b"fake").hexdigest()
@@ -274,6 +276,7 @@ class ExtensionTest(unittest.TestCase):
     def test_uncertain_drain_still_disarms(self):
         report = self.assert_blocked("launched=1; drain() { return 1; }", "BLOCKED: game closure unconfirmed")
         self.assertNotIn("fake remove", report)
+        self.assertNotIn("extension: refused or incomplete", report)
         self.assertNotIn("restoration confirmed", report)
         self.restored()
 
@@ -283,11 +286,53 @@ class ExtensionTest(unittest.TestCase):
         self.assertIn("guard: restoration confirmed", report)
         self.assertTrue(self.trial.journal.is_file())
 
+    def test_missing_observer_refuses_launch(self):
+        status, report = self.session("echo unexpected-launch", observer=False)
+        self.assertEqual(status, 75, report)
+        self.assertNotIn("unexpected-launch", report)
+        self.assertIn("stock bytes and empty destinations verified", report)
+        self.restored()
+
+    def test_observation_only_our_files(self):
+        status, report = self.session(
+            'cd "$HOME/fake/TheGreatWar"; cat version.dll unrelated tgwv2_run.marker version.dll >/dev/null'
+        )
+        self.assertEqual(status, 75, report)
+        self.assertIn("open observations host=0 module=0 entry=1 marker=1", report)
+        self.restored()
+
+    def test_observation_loss_does_not_block_cleanup(self):
+        status, report = self.session('kill -KILL "$SLOTS_PID"; wait "$SLOTS_PID" || :')
+        self.assertEqual(status, 75, report)
+        self.assertIn("FAILED: incomplete extension open evidence", report)
+        self.assertIn("guard: restoration confirmed", report)
+        self.restored()
+
+    def test_observation_overflow_or_moved(self):
+        read, write = os.pipe2(os.O_NONBLOCK)
+        with (
+            os.fdopen(read, "rb") as events,
+            os.fdopen(write, "wb", buffering=0) as sender,
+            tempfile.TemporaryFile() as control,
+        ):
+            control.write(b"end\n")
+
+            def observe(wd, mask):
+                control.seek(0)
+                sender.write(EXT["EVENT"].pack(wd, mask, 0, 0))
+                return EXT["observe"](events.fileno(), {1: "host"}, control)
+
+            self.assertEqual(observe(1, EXT["IN_OPEN"]), {"host"})
+            for wd, mask in ((-1, 0x4000), (1, EXT["IN_MOVE_SELF"]), (2, EXT["IN_OPEN"])):
+                with self.assertRaises(ValueError):
+                    observe(wd, mask)
+
     def test_parent_guard_and_session_cleanup(self):
         status, report = self.session()
         self.assertEqual(status, 75, report)
         self.assertIn("four files installed and read back", report)
         self.assertIn("stock bytes and empty destinations verified", report)
+        self.assertIn("open observations host=0 module=0 entry=0 marker=0", report)
         self.assertIn("guard: restoration confirmed", report)
         self.restored()
 
