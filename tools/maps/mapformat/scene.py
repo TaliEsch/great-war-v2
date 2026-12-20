@@ -75,6 +75,7 @@ class Join:
 
     @classmethod
     def for_grid(cls, rows, spec):
+        """Convert the shared interval and transition from raster edges to world coordinates."""
         def world(row):
             return (row - rows // 2) * CELL_SIZE
 
@@ -85,9 +86,11 @@ class Join:
 
     @property
     def shift(self):
+        """Return the distance subtracted from surviving northings."""
         return self.stop - self.start
 
     def move(self, y):
+        """Stretch the new approach only, leaving the far end in place."""
         if y >= self.resume:
             return y
         return self.start + (y - self.start - self.offset) * (self.resume - self.start) / (
