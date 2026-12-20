@@ -8,6 +8,7 @@ from xml.etree import ElementTree as ET
 import numpy as np
 
 from tools.maps import mapio, skirmish
+from tools.maps.fields import deploy
 from tools.maps.fort_grid import PERIOD, span
 from tools.maps.grid import lattice
 from tools.twwf.validation import integer, label, one, require, unique
@@ -207,3 +208,17 @@ def layouts(spec, layers, size):
     )
     _sites(spec, control, shared, plane)
     return route.templates(spec["north"], spec["leaf"], size, (shared, plane, obstacles))
+
+
+def baked(folder, raw, layout, src):
+    """Verify one six-file campaign export and recheck all sites on the actual editor layers."""
+    spec = json.loads(layout, object_pairs_hook=unique)
+    stem = label(spec["leaf"])
+    require(re.fullmatch(r"V2_[A-Z0-9_]+", stem), "bad campaign field")
+    pins = json.loads(raw, object_pairs_hook=unique)
+    suffixes = (".ted", ".tga", "_CTRL.sob", "_SHARED.sob", "_SHARED.cpd", "_SHARED.gpd")
+    require(isinstance(pins, dict) and pins.keys() == {stem + ext for ext in suffixes}, "campaign layers")
+    require(all(re.fullmatch("[a-f0-9]{64}", label(pin)) for pin in pins.values()), "layer digest")
+    assets = route.art(folder, pins)
+    layers = {name: assets[mapio.asset(stem + "_" + name)] for name in ("CTRL.sob", "SHARED.sob", "SHARED.cpd")}
+    return assets | layouts(spec, layers, deploy.reference(src))

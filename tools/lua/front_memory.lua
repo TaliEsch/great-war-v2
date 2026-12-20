@@ -19,7 +19,12 @@ if source then
     engine.PG_User_String, engine.PG_Print = setup.PG_User_String, noop
     engine.ReadTextFile = function(name)
         local file = assert(name:match('^lua/(.+)$'))
-        confirm(file == stock or file:match('^V2/[%w_/]+%.lua$') or file == 'MapScripts/V2_TESTSettlement.lua')
+        confirm(
+            file == stock
+                or arg[3] == 'c3' and file == 'MapScripts/V2_TESTReturn.lua'
+                or file:match('^V2/[%w_/]+%.lua$')
+                or file == 'MapScripts/V2_TESTSettlement.lua'
+        )
         local f = assert(io.open((file == stock and source .. 'lua/' or path) .. file, 'rb'))
         local text = f:read('*a')
         f:close()
@@ -253,8 +258,8 @@ local function trial(options)
             end
             return true
         end
-        if key == 'MapScripts.V2_TESTSettlement' then
-            return load('tools/lua/V2_TESTSettlement.lua', e)
+        if key == 'MapScripts.V2_TESTSettlement' or key == 'MapScripts.V2_TESTReturn' then
+            return load('tools/lua/' .. file:sub(12), e)
         end
         assert(key:match('^V2%.'))
         return load(path .. file, e)
@@ -384,11 +389,12 @@ local function trial(options)
     return e, send, advance, reload, calls, markers, snapshot
 end
 local function report_test()
-    if source and arg[3] ~= 'carry' and arg[3] ~= 'c1' then
+    if source and arg[3] ~= 'carry' and arg[3] ~= 'c1' and arg[3] ~= 'c3' then
         return false
     end
     local revisit = (arg[3] == 'c1' or not source) and dofile('tools/lua/test_revisit.lua')
-    dofile('tools/lua/test_report.lua')(trial, confirm, path, source, host_fixture, support, revisit)
+    local advance = (arg[3] == 'c3' or not source) and dofile('tools/lua/test_advance.lua')
+    dofile('tools/lua/test_report.lua')(trial, confirm, path, source, host_fixture, support, revisit, advance)
     return source ~= nil
 end
 if report_test() then

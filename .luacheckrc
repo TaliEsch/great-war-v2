@@ -89,6 +89,23 @@ files['tools/lua/V2_TESTReturn.lua'] = {
         V2Engine = {fields = {'Log','Get_Info','KV_Get','KV_Set','KV_Clear','Is_Tactical_Return',
                               'Consume_Tactical_Return'}}}
 }
+files['tools/lua/V2_TESTAdvance.lua'] = {
+    globals = {'Main', 'V2_TESTRequest'},
+    read_globals = {'require','V2_TESTOriginalMain','V2_TESTReceive',
+        V2Engine = {fields = {'Log','KV_Get','KV_Set','KV_Clear','Set_Native_Recreate'}}}
+}
+files['tools/lua/V2_TESTSweep.lua'] = {
+    read_globals = {MapData = {fields = {'Override_Victory','Override_Victory_Value', SideAInfo = {fields={'CPoints'}}, SideBInfo = {fields={'CPoints'}}}}}
+}
+files['tools/lua/V2_TESTPlace.lua'] = {
+    globals = {'FillTrenchDataByInstance','SetObjectiveText'},
+    read_globals = {'require','Get_Is_Campaign','Get_Is_Human_Attacker','Is_Player_Human','Get_Instance_Name',
+        PG = {fields = {'IsLoad'}}, MapData = {fields = {SideAInfo={fields={'PlayerRef'}},SideBInfo={fields={'PlayerRef'}}}},
+        PGServer = {fields = {'Get_Current_Defender_Strategic_Region','Get_Current_Front_Age',
+            'Get_Current_Front_Battle_Count','Request_Create_Structure'}},
+        PGGame = {fields = {'Get_Player_Supply','Get_Player_Faction','Is_Object_Valid','Get_Object_ID'}},
+        V2Engine = {fields = {'Log','KV_Get','KV_Del','Get_Object_Health','Get_Trench_Occupied'}}}
+}
 files['tools/lua/V2_TESTRevisit.lua'] = {
     globals = {'Main', 'V2_TESTOriginalMain', 'V2_TESTRevisit'},
     read_globals = {'require', PG = {fields = {'IsLoad'}},

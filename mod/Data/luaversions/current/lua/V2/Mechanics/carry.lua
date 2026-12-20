@@ -4,6 +4,7 @@ local rule = { id = 'carry', version = 1, events = { carry_return = true } }
 
 ---@class V2CarryState: V2RuleState
 ---@field report? V2CarryReport
+---@field opening? V2CarryReport
 
 ---@class V2CarryReport
 ---@field instance string
@@ -17,6 +18,7 @@ local rule = { id = 'carry', version = 1, events = { carry_return = true } }
 ---@class V2CarryEvent: V2Event
 ---@field payload V2CarryReport
 ---@field confirmed boolean
+---@field opening? V2CarryReport
 
 -- Each row: battle-local ID, Basic/Advanced variant, faction, three states,
 -- occupation bit, then logical X, Y, angle, current HP and maximum HP.
@@ -142,6 +144,13 @@ local function complete(report, cfg, util)
     return count == report.count
 end
 
+local function shared(cfg, util)
+    return util.integer(cfg.shift, cfg.height + 1, 2 * cfg.height - 2)
+        and cfg.shift % 1600 == 0
+        and util.integer(cfg.siteX, 1 - cfg.width, cfg.width - 1)
+        and util.integer(cfg.siteY, cfg.shift - cfg.height + 1, cfg.height - 1)
+end
+
 local function configured(cfg, util)
     return type(cfg.instance) == 'string'
         and #cfg.instance <= 64
@@ -153,6 +162,7 @@ local function configured(cfg, util)
         and cfg.limit == 128
         and util.integer(cfg.width, 1, 20000)
         and util.integer(cfg.height, 1, 20000)
+        and shared(cfg, util)
 end
 
 -- Only the temporary transfer may use a long string. Prefix never enters a saved slot.
@@ -219,6 +229,37 @@ function rule.decode(text, ticket, cfg, util)
     return report
 end
 
+-- C3 isolates the unnumbered Basic behind X measured in E72. Never substitute
+-- a nearby trench, a newly dug trench or a repaired version of a damaged work.
+local function find(rows, cfg)
+    local result
+    for _, line in ipairs(rows) do
+        local u, v, angle = line:match('^%d+|B|F2|001|0|([^|]+)|([^|]+)|([^|]+)|800|800$')
+        if u and math.abs(tonumber(u) - cfg.siteX) <= 1 and math.abs(tonumber(v) - cfg.siteY) <= 1 then
+            assert(not result, 'ambiguous X site')
+            local face = tonumber(angle)
+            assert(math.abs(face - 270) < 0.5 or math.abs(face + 90) < 0.5, 'wrong X facing')
+            result = { line = line, x = tonumber(u), y = tonumber(v) - cfg.shift, angle = face }
+        end
+    end
+    return assert(result, 'no intact X work')
+end
+
+---@param opening V2CarryReport
+---@param report V2CarryReport
+---@param cfg V2CarryData
+---@param util V2Util
+---@return {line: string, x: number, y: number, angle: number}
+function rule.witness(opening, report, cfg, util)
+    assert(
+        configured(cfg, util) and complete(opening, cfg, util) and complete(report, cfg, util),
+        'incomplete battle'
+    )
+    local target = find(report.rows, cfg)
+    assert(find(opening.rows, cfg).line == target.line, 'changed X work')
+    return target
+end
+
 ---@param state V2CarryState
 ---@param cfg V2CarryData
 ---@param round integer
@@ -227,6 +268,14 @@ end
 function rule.valid(state, cfg, round, util)
     if type(state) ~= 'table' or round ~= 0 or not configured(cfg, util) then
         return false
+    end
+    if state.opening ~= nil then
+        for name in pairs(state) do
+            if name ~= 'opening' and name ~= 'report' then
+                return false
+            end
+        end
+        return (pcall(rule.witness, state.opening, state.report, cfg, util))
     end
     local key = next(state)
     return key == nil or key == 'report' and next(state, key) == nil and complete(state.report, cfg, util)
@@ -240,6 +289,7 @@ function rule.step(state, event)
     -- The entry consumes the native one-shot return signal before dispatching the report.
     if not state.report and event.kind == 'carry_return' and event.confirmed == true then
         state.report = assert(event.payload, 'missing first report')
+        state.opening = event.opening
     end
     return state, {}
 end

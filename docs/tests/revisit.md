@@ -15,3 +15,7 @@
 `V2_TESTEmpty` counts every non-command Building type before stock fill (`C1 early`) and after the first objective setup (`C1 deploy`). Each snapshot requires both named [command centres](E100.md). Match all type lines to `hq=2 types=N works=W firing=F`. `N` counts distinct non-command type names. `W` counts objects with `TRENCH` or `WIRE` in their name, `F` the `FIRING_TRENCH` subset. Inspect the remaining names too. Missing or novel types, a missing summary or any `failed` marker are not evidence of zero.
 
 Require **zero** works at both June readings and no old works on the client or server. A request alone cannot pass. If only the later snapshot has works, distinguish fresh purchases from recreation by timing and identity; do not certify an empty deployment. If the two sides disagree, stop before restoration trials. This control does not establish that a real earned map is clear, that the next request resets, or that a save can be reloaded.
+
+## First return · 20 Dec
+
+**P108h: automatic copies suppressed, deployment not empty.** Gemini recorded 66 firing trenches before the first fight. After a Minor Loss and no change of stars, June opened with just four HQ connectors and zero firing trenches. Stock fort construction then added 39 firing trenches. Claude accepted the suppression evidence after checking the warning against ordinary runs. P108g stopped before measurement. [C3](advance.md) avoids the opening fort builder on the new field.

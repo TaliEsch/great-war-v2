@@ -150,14 +150,20 @@ local function host_fixture(source)
         local settlement = false
         local helper = expiry and 'MapScripts.V2_TESTOffset' or 'MapScripts.V2_TESTSalvage'
         local function observer(key)
+            if entry == 'B' and (key == 'MapScripts.V2_TESTGround' or key == 'MapScripts.V2_TESTPlace') then
+                settlement = true
+                return true
+            end
             if key == 'MapScripts.V2_TESTEmpty' then
                 instruments[key] = true
                 return true
             end
             return instruments['MapScripts.V2_TESTEmpty'] and key == 'MapScripts.V2_TESTWork'
         end
+        local readers =
+            { [helper] = true, ['MapScripts.V2_TESTCarry'] = true, ['MapScripts.V2_TESTSweep'] = true }
         local function allowed_field(key)
-            if entry == 'A' and (key == helper or key == 'MapScripts.V2_TESTCarry') and not ground then
+            if entry == 'A' and readers[key] and not ground then
                 settlement = true
                 return true
             end
