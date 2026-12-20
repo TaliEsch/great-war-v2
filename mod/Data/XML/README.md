@@ -1,6 +1,7 @@
 # V2 XML · campaign and skirmish inputs
 
 ## Interface
+- `V2_Railheads.xml` + `../Text/V2_Railheads.tsv`: [Volunteers TEST](../../../docs/tests/railheads.md). Redirect the first reinforcement of each side via a corps variant. Keep the second at home, the price and count unchanged.
 - `V2_Sidings.xml` + `../Text/V2_Sidings.tsv`: [Ration Sidings](../../../docs/tests/sidings.md) TEST only. Each Canteen tier contributes the same 100 local pipeline. Describe it on the first unlock and all three offers. No price, unlock, depot or national stock changes.
 - `V2_Siege.xml` + `../Text/V2_Siege.tsv`: [Siege Trains](../../../docs/tests/siege.md), TEST only. Allied and Central siege artillery carry 120 Combat Supply per corps. No terrain, national stock, price or movement change.
 - `V2_Trials.xml` + `../Text/V2_Trials.tsv`: [Field Trials](../../../docs/tests/trials.md) TEST only. Replace the 1914 opening secondary kill missions wherever offered. Two regular companies of the designated nationality earn one research point for their own side. Collect by acknowledging the report after settlement. Keep expiry and scheduling native.
@@ -28,8 +29,7 @@
 - The skirmish daily uses only the two field registrations from the pinned kits. Exclude
   both depots, the historical 0.9 battle-age scalar and its dated leaves.
 - Never register the rebuild fragment in an observer. No `Modify` in observer inputs.
-- Keep one private state, one additive basic price adjustment, and append only to the
-  two leaf avatars' generator sets. Do not borrow the rain or holiday states.
+- Keep one private state, one additive basic price adjustment, and append only to the two leaf avatars' generator sets. Do not borrow the rain or holiday states.
 - The effect name must agree with Core's mechanic data. Never use a name from a save.
 
 ## Side effects

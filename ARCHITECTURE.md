@@ -9,7 +9,7 @@
 1. [Player code](#player-runtime-moddataluaversionscurrentlua) lives under `mod/Data`; one Lua Core per VM. No shared tactical/strategic memory.
 2. MapScripts adapt engine events. Core routes plain facts to rules; adapters own handles and confirm effects.
 3. [Deep Front](#deep-front) needs native progress, a map per level and durable works. No working slide. [Early DLL condition](#conditional-engine-fallback) pending.
-4. [Ration Sidings](#ration-sidings) tests local pipeline capacity. [Field Trials](#field-trials) and [scouting](#offensive-preparation--one-intelligence-section) verified one choice each.
+4. [Volunteer railheads](#volunteer-railheads) tests reinforcement routing. [Field Trials](#field-trials) and [scouting](#offensive-preparation--one-intelligence-section) verified one choice each.
 5. [AI](#better-ai-and-fair-difficulty) is parked. Tactical file opens do not establish a strategic hook.
 6. [Tools](#developer-tools-by-subject) are grouped by subject. Maps are recipes and data, not new field Python.
 7. [Packaging](#build-and-play-boundary) separates daily/player and TEST. Keep the exact verified [trial](docs/TRIAL.md) archive.
@@ -121,9 +121,13 @@ In [paired play](workers/P50-contract.md) both approaches have guards to limit e
 
 The retired [receipt experiment](docs/OBSERVER.md) only observed strategic reports. Its missing popup establishes neither support nor failure for this selector. Do not import it into the probe.
 
+### Volunteer railheads
+
+[Plan](PLAN.md#2-rail-logistics--volunteer-railheads), [P102](workers/P102-contract.md). `tools.finish --TEST railheads` reuses `campaign_archive`. [V2_Railheads.xml](mod/Data/XML/V2_Railheads.xml) changes only Volunteers’ description and `FactionCorpsTypesSpawned`. The first grant uses a variant with `StartingStrategicRegion` 35 or 61. No change to the original corps, other grants or movement rules. Check the [previous grant](docs/tests/E79.md) against the new one and both route previews against actual deployment. [Limits and sources](docs/tests/railheads.md).
+
 ### Ration Sidings
 
-[Plan](PLAN.md#2-rail-logistics--ration-sidings), [P101](workers/P101-contract.md). `tools.finish --TEST sidings` uses the shared campaign seal. [V2_Sidings.xml](mod/Data/XML/V2_Sidings.xml) sets `StrategicStructureComponent/RegionSupplyCapModifier` on each existing canteen tier from zero to 100. Both factions use the same structures. Change descriptions, not names, costs, unlocks, AI or depot tiers. The canteen and depot have separate slots. Whether their capacity adds is a live question. Check the pipeline after reselection, not the tooltip alone. [Source and controls](docs/tests/sidings.md).
+[Cut after P101b](docs/tests/E91.md). `tools.finish --TEST sidings` sets `StrategicStructureComponent/RegionSupplyCapModifier` on canteens, not depots. No immediate change to the reselected pipeline. No integration.
 
 ### Siege Trains
 
@@ -269,6 +273,8 @@ P46 lost track of the garrison as the highlighted card changed sides. Build 1704
 P48b’s tab click followed an external suspension event by six seconds. P48c started inside a second suspension interval (03:41:34–03:43:50 UTC), already at 93.375°C before the game request. Neither observation establishes a cause or proves a second job was running. [New launch protocol](workers/P50.md#launch): P checks for a single matching heavy claim and absence of external suspension immediately before exec. This is a point-in-time interference check, not an exclusive scheduler lock or a replacement for the game guard. No changes to thresholds, host services, launch options or CPU settings.
 
 **Time to exit:** reserve at least four minutes under the relief contract. Budget seven if possible. [P44](docs/tests/E34.md) took 4:30 from the `cease` still to the client exit marker and [P46](docs/tests/E36.md) took 5:30. Both then needed about another minute for the guard to finish. Use the runner start for the limit, not the first client marker. Never rush an uncertain input to finish an arm.
+
+[P102](workers/P102-contract.md): the initial Allied view cuts off Amiens and misses Abbeville (`P100/preD-01`). `game-key pan-west` sends a single guarded Left (Linux 105, 160 ms, `InputTranslatorConfigurations.xml:1783–1787`). Check each still before selection; no order steering.
 
 [P101b](workers/P101-contract.md#p101b--frame-the-infantry-unlock): `GameConstants.xml:11387–11408` defines keyboard panning on the research tree. To reveal the clipped Infantry unlock, `game-key tree-up` sends one foreground-checked Up (Linux 103) with the same 160 ms timing as Down. No new replay or game-side camera change. Require visible movement in the open tree before another tap.
 

@@ -198,6 +198,7 @@ class RunnerTest(unittest.TestCase):
         for action, events in [
             ("assign-one", ["29:1", "2:1", "2:0", "29:0"]),
             ("select-one", ["2:1", "2:0"]),
+            ("pan-west", ["-d", "160", "105:1", "105:0"]),
             ("pan-south", ["-d", "160", "108:1", "108:0"]),
             ("tree-up", ["-d", "160", "103:1", "103:0"]),
         ]:
@@ -213,6 +214,8 @@ class RunnerTest(unittest.TestCase):
             ("ctrl+1",),
             ("select-two",),
             ("assign-one", "select-one"),
+            ("105:1",),
+            ("pan-west", "300"),
             ("108:1",),
             ("pan-south", "300"),
             ("pan-north",),

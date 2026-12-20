@@ -606,6 +606,74 @@ class FinishTest(unittest.TestCase):
             self.assertEqual((group.tag, link.text), ("AdditionalGameObjectXMLFiles", Path(key).name))
             return files
 
+    def test_volunteer_railheads(self):
+        files = self.campaign_rule("railheads")
+        _, quote = rows(files)
+        brit, german, tech = ET.fromstring(files["Data/XML/V2_Railheads.xml"])
+        for node, nation, site in ((brit, "British", 35), (german, "German", 61)):
+            self.assertEqual(
+                node.attrib,
+                {"Name": f"V2_Rail_{nation}", "Classification": "Corps", "Variant": f"CORPS_{nation}_Base"},
+            )
+            (corps,) = node
+            (station,) = corps
+            self.assertEqual((corps.tag, station.tag), ("CorpsComponent", "StartingStrategicRegion"))
+            self.assertEqual(station.text, f"Strategic_Region_{site}")
+        self.assertEqual(tech.attrib, {"Name": "TECH_NODE_Recruitment_Drive_1", "Modify": ""})
+        labels, unlock = tech
+        self.assertEqual((labels.tag, unlock.tag), ("EncyclopediaComponent", "TechTreeNodeComponent"))
+        (text,) = labels
+        self.assertEqual((text.tag, text.text), ("ObjectDescriptionTextID", quote[0]))
+        for location in ("Abbeville", "Paris", "Ghent", "Kreuznach"):
+            self.assertIn(location, quote[3])
+        (grants,) = unlock
+        self.assertEqual((grants.tag, grants.attrib), ("FactionCorpsTypesSpawned", {"overwrite": ""}))
+        self.assertEqual(
+            [(row.findtext("Faction"), [e.text for e in row.findall("Types/entry")]) for row in grants],
+            [
+                ("Faction1_Strategic", [brit.get("Name"), "CORPS_French_Base"]),
+                ("Faction2_Strategic", [german.get("Name"), "CORPS_German_Base"]),
+            ],
+        )
+
+    def test_railheads_requires_original_grants(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            src = Path(tmp)
+            tech = src / "xml/Objects/Strategic/Strategic_Tech_Tree_Objects.xml"
+            corps = src / "xml/Objects/Misc/Corps_Objects.xml"
+            for path in (tech, corps):
+                path.parent.mkdir(parents=True)
+            stock = ET.Element("ObjectTypeList")
+            homes = []
+            for nation, site in (("German", 31), ("British", 58), ("French", 1)):
+                unit = ET.SubElement(stock, "ObjectTypeClass", Name=f"CORPS_{nation}_Base", Classification="Corps")
+                home = ET.SubElement(ET.SubElement(unit, "CorpsComponent"), "StartingStrategicRegion")
+                home.text = f"Strategic_Region_{site}"
+                homes.append(home)
+            unlock = ET.Element("ObjectTypeList")
+            node = ET.SubElement(unlock, "ObjectTypeClass", Name="TECH_NODE_Recruitment_Drive_1")
+            data = ET.SubElement(node, "TechTreeNodeComponent")
+            cost = ET.SubElement(data, "UnlockPointCost")
+            cost.text = "1"
+            grants = ET.SubElement(data, "FactionCorpsTypesSpawned")
+            for side, pair in enumerate((("British", "French"), ("German", "German")), 1):
+                row = ET.SubElement(grants, "entry")
+                ET.SubElement(row, "Faction").text = f"Faction{side}_Strategic"
+                units = ET.SubElement(row, "Types")
+                for name in pair:
+                    ET.SubElement(units, "entry").text = f"CORPS_{name}_Base"
+            ET.ElementTree(stock).write(corps)
+            ET.ElementTree(unlock).write(tech)
+            package.railheads_stock(src)
+            for field in (cost, *homes, *grants.findall("entry/Types/entry")):
+                original = field.text
+                field.text = "2"
+                ET.ElementTree(stock).write(corps)
+                ET.ElementTree(unlock).write(tech)
+                with self.assertRaises(ValueError):
+                    package.railheads_stock(src)
+                field.text = original
+
     def test_ration_sidings(self):
         files = self.campaign_rule("sidings")
         _, tech, *quotes = rows(files)

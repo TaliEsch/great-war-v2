@@ -36,6 +36,7 @@ SCALARS = {
     "MPSkirmishDefenderFaction": "Faction",
     "ObjectType": OBJECT,
     "ObjectTypeName": OBJECT,
+    "StartingStrategicRegion": OBJECT,
     "UpgradesTo": OBJECT,
     "ObjectState": STATE,
     "state": STATE,
@@ -127,6 +128,7 @@ STRUCTURE = {
     "SetPlayerAttributes",
     "modifier_value",
     "FactionBuildableTypesUnlocked",
+    "FactionCorpsTypesSpawned",
     "StrategicRegionEffectComponent",
     "Limiters",
     "IsPermanentEffect",
@@ -155,6 +157,8 @@ STRUCTURE = {
 }
 EXTERNAL = {
     OBJECT: "Faction1 Faction2 Faction1_Strategic Faction2_Strategic Discipline_Default AI_Avatar Firing_Trench_Basic "
+    "TECH_NODE_Recruitment_Drive_1 CORPS_British_Base CORPS_French_Base CORPS_German_Base "
+    "Strategic_Region_35 Strategic_Region_61 "
     "CORPS_Allied_Siege_Artillery_Base CORPS_CP_Siege_Artillery_Base "
     "EVENT_OBJ_F1_200 EVENT_OBJ_F2_201 COMPANY_Infantry_French COMPANY_Infantry_German "
     "Firing_Trench_Basic_03 Strategic_Region_Effect_Rainy_Season STRATEGIC_STRUCTURE_Air_Field_01 "
@@ -167,7 +171,7 @@ EXTERNAL = {
     "Faction": "Faction1 Faction2 Faction1_Strategic Faction2_Strategic",
     "Instance": "FAR_20x25_MAP_02_000_ALLIED_1916 FAR_20x25_MAP_02_000_ALLIED_1918 "
     "Base_SimpleRTS_Skirmish_Instance CAMPAIGN_STRATEGIC_ALLIES_01",
-    "Classification": "StrategicRegionEffect Faction StrategicStructure",
+    "Classification": "StrategicRegionEffect Faction StrategicStructure Corps",
     "EffectClassClass": "AlwaysEffectClass",
     "GeneratorEntryTypes": "EffectGeneratorEntryTypeClass",
     "ComponentTypes": "ModifyPlayerObjectPriceEffectComponentTypeClass",
@@ -235,6 +239,7 @@ def attributes(node, path, parent):
     allowed = {"append", "network"}
     if node.tag in {
         "FactionBuildableTypesUnlocked",
+        "FactionCorpsTypesSpawned",
         "StrategicPurchaseCarePackageCostResources",
         "StrategicPurchaseCarePackageBonusCorpsMovements",
         "Objectives",

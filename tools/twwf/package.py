@@ -935,6 +935,7 @@ CAMPAIGN_GUIDES = {
     "trials": "docs/tests/trials.md",
     "siege": "docs/tests/siege.md",
     "sidings": "docs/tests/sidings.md",
+    "railheads": "docs/tests/railheads.md",
 }
 LAYERS_GUIDE = "docs/tests/layers.md"
 GROUND_GUIDE = "docs/tests/ground.md"
@@ -1327,6 +1328,27 @@ def route_archive(rev, out, lua, *, march=False):
     return _test_archive(rev, out, files, name, validate)
 
 
+def railheads_stock(src):
+    """Volunteers must give two home corps before we redirect the first one."""
+    root = src / "xml/Objects"
+    tech = ET.parse(root / "Strategic/Strategic_Tech_Tree_Objects.xml")
+    (unlock,) = tech.findall("ObjectTypeClass[@Name='TECH_NODE_Recruitment_Drive_1']/TechTreeNodeComponent")
+    _stock_xml(unlock, "UnlockPointCost", "<UnlockPointCost>1</UnlockPointCost>")
+    _stock_xml(
+        unlock,
+        "FactionCorpsTypesSpawned",
+        "<FactionCorpsTypesSpawned><entry><Faction>Faction1_Strategic</Faction><Types>"
+        "<entry>CORPS_British_Base</entry><entry>CORPS_French_Base</entry></Types></entry>"
+        "<entry><Faction>Faction2_Strategic</Faction><Types>"
+        "<entry>CORPS_German_Base</entry><entry>CORPS_German_Base</entry></Types></entry></FactionCorpsTypesSpawned>",
+    )
+    corps = ET.parse(root / "Misc/Corps_Objects.xml")
+    for nation, home in (("British", 58), ("French", 1), ("German", 31)):
+        (unit,) = corps.findall(f"ObjectTypeClass[@Name='CORPS_{nation}_Base'][@Classification='Corps']/CorpsComponent")
+        tag = "StartingStrategicRegion"
+        _stock_xml(unit, tag, f"<{tag}>Strategic_Region_{home}</{tag}>")
+
+
 def sidings_stock(src):
     """Verify Depot I, both build lists, Sourced Materials and all three canteen bonuses."""
     depot_stock(src)
@@ -1419,6 +1441,7 @@ def campaign_archive(rev, out, validate, *, kit):
         "rain": ("Rain blocks new airfields. Start a fresh 1916 campaign.", "WATERLOGGED", "AIRFIELDS"),
         "reserve": ("Buy an extra corps move with a Care Package.", "RESERVE TRAINS", "GOLD"),
         "intel": ("Spend a research point to scout a second front.", "SECOND SECTION", "ESPIONAGE"),
+        "railheads": ("Send Volunteers to Abbeville or Ghent with one Research Point.", "RAILHEADS", "VOLUNTEERS"),
         "sidings": ("Build a canteen for 100 more Supply Pipeline in its region.", "RATION SIDINGS", "SUPPLY"),
         "siege": ("Move 120 Combat Supply with your siege artillery.", "SIEGE TRAINS", "ARTILLERY"),
         "trials": (
