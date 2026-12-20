@@ -22,7 +22,7 @@ local function census(link, read, rule, cfg)
     return rows
 end
 
-local function collect(link, read, runtime, cfg, ticket)
+local function capture(link, read, runtime, cfg, ticket)
     local rule = runtime.modules[1].rule
     local rows = census(link, read, rule, cfg)
     local report = {
@@ -34,28 +34,50 @@ local function collect(link, read, runtime, cfg, ticket)
         count = #rows,
         rows = rows,
     }
-    local text = rule.encode(report, ticket, cfg, runtime.util)
+    return report, rule.encode(report, ticket, cfg, runtime.util)
+end
+
+local function collect(link, read, runtime, cfg, ticket, first)
+    local report, text = capture(link, read, runtime, cfg, ticket)
+    if first then
+        assert(first.swept(), 'no surrender')
+        local target = runtime.modules[1].rule.witness(first.report, report, cfg, runtime.util)
+        assert(link.Log('INFO', 'C3 captured ' .. target.line) == true, 'missing X')
+        assert(
+            link.KV_Set('c3.start', first.text) == true and link.KV_Get('c3.start') == first.text,
+            'lost opening'
+        )
+    end
     assert(link.KV_Set('c2.out', text) == true and link.KV_Get('c2.out') == text, 'handoff failed')
     assert(link.Log('INFO', 'C2 field ' .. text:match('^[^\n]+')) == true, 'missing header')
-    for i, row in ipairs(rows) do
+    for i, row in ipairs(report.rows) do
         assert(link.Log('INFO', 'C2 work ' .. i .. ' ' .. row) == true, 'missing work')
     end
 end
 
-local function arm(link, read, sides)
+local function arm(link, read, sides, swept)
     local runtime, _, cfg = require('MapScripts.V2_TESTSettlement').start(require, 'carry')
     -- Finish already checked fresh campaign, human attack, exact field, region, age and count.
     assert(sides() ~= nil and Get_Instance_Name():upper() == cfg.instance, 'wrong front')
     local ticket = link.KV_Get('c2.in')
     assert(type(ticket) == 'string' and ticket:match('^R32_[1-9]%d*$') and #ticket <= 32, 'no pending battle')
     assert(link.KV_Del('c2.in') == true, 'pending battle already consumed')
+    local first
+    if swept then
+        local report, text = capture(link, read, runtime, cfg, ticket)
+        first = { report = report, text = text, swept = swept }
+        assert(link.Log('INFO', 'C3 begin ' .. text:match('^[^\n]+')) == true, 'missing opener')
+        for i, row in ipairs(report.rows) do
+            assert(link.Log('INFO', 'C3 original ' .. i .. ' ' .. row) == true, 'missing original')
+        end
+    end
     local spent = false
     local function observe()
         if spent then
             return
         end
         spent = true
-        if not pcall(collect, link, read, runtime, cfg, ticket) then
+        if not pcall(collect, link, read, runtime, cfg, ticket, first) then
             pcall(link.KV_Del, 'c2.out')
             pcall(link.Log, 'INFO', 'C2 field failed')
         end
@@ -65,9 +87,9 @@ local function arm(link, read, sides)
 end
 
 -- Preserve the same surrender offer as E62, even if the census cannot run.
-return function(offer, read)
+return function(offer, read, swept)
     return function(a, b, sides)
-        if type(V2Engine) == 'table' and not pcall(arm, V2Engine, read, sides) then
+        if type(V2Engine) == 'table' and not pcall(arm, V2Engine, read, sides, swept) then
             pcall(V2Engine.Log, 'INFO', 'C2 arm failed')
         end
         return offer(a, b, sides)

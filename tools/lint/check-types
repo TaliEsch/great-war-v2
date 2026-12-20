@@ -40,6 +40,9 @@ while IFS= read -r -d '' file; do
         tools/lua/V2_TESTWallet.lua) vm=wallet ;;
         tools/lua/V2_TESTSurvey.lua) vm=survey ;;
         tools/lua/V2_TESTSites.lua) vm=sites ;;
+        tools/lua/V2_TESTAdvance.lua) vm=advance ;;
+        tools/lua/V2_TESTSweep.lua) vm=sweep ;;
+        tools/lua/V2_TESTPlace.lua) vm=place ;;
         tools/lua/V2_TESTRevisit.lua) vm=revisit ;;
         tools/lua/V2_TESTEmpty.lua) vm=empty ;;
         tools/lua/V2_TESTCarry.lua) vm=carry ;;
@@ -76,7 +79,7 @@ check() {
         echo "LuaLS: missing required $vm workspace" >&2
         exit 2
     fi
-    if [[ " $* " == *' map '* ]]; then
+    if [[ " $* " == *' map '* || $vm == sweep ]]; then
         (cd "$tmp/types" && cp --parents tools/lint/types-map.lua "$root/")
     elif [[ $vm == probe ]]; then
         (cd "$tmp/types" && cp --parents tools/lint/types-probe.lua "$root/")
@@ -192,6 +195,9 @@ check wallet map wallet rows
 check survey survey
 check sites
 check token load token
+check advance advance
+check sweep sweep
+check place map load place
 check revisit load revisit
 check empty front empty
 check carry carry

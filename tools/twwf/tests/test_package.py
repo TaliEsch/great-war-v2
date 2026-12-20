@@ -1433,6 +1433,30 @@ class FinishTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "TEST content"):
             package.player_only(files)
 
+    def test_advance_has_no_second_date_binding_or_player_path(self):
+        with patch.object(package, "_allied_instance", return_value="CAMPAIGN_STRATEGIC_ALLIES_01"):
+            files = package.advance_files("HEAD")
+        (opening,) = ET.fromstring(files[package.FRONT_LEAVES])
+        self.assertEqual(opening.get("Name"), package.FRONT_FAMILY + "_1916")
+        self.assertEqual(opening.findtext("LuaMapScriptName"), r"lua\MapScripts\V2_FrontA.lua")
+        group = ET.fromstring(files[package.CONFIG]).find("ModConfig/AdditionalInstancesXMLFiles")
+        self.assertEqual([item.text for item in group], ["V2_FrontLeaves.xml", "V2_TESTAdvance.xml", "V2_Advance.xml"])
+        (second,) = ET.fromstring(files["Data/XML/V2_Advance.xml"])
+        self.assertEqual(second.findtext("LuaMapScriptName"), r"lua\MapScripts\V2_FrontB.lua")
+        scripts = package.LUA + "MapScripts/"
+        self.assertIn(b"V2_TESTSweep", files[scripts + "V2_FrontA.lua"])
+        self.assertTrue(
+            files[scripts + "V2_FrontB.lua"].endswith(
+                b"require('MapScripts.V2_TESTPlace')(require('MapScripts.V2_TESTWork'))\n"
+            )
+        )
+        self.assertEqual(
+            [name for name, text in files.items() if b"Request_Create_Structure" in text],
+            [scripts + "V2_TESTPlace.lua"],
+        )
+        with self.assertRaisesRegex(ValueError, "TEST content"):
+            package.player_only({"test.lua": b"return PGServer.Request_Create_Structure"})
+
     def test_salvage_only_in_private_leaf(self):
         offer = package.finish_files("HEAD", winner="offer", scale=11)
         files = package.salvage_files("HEAD")

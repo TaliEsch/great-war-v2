@@ -62,7 +62,7 @@ local function mailbox(confirm, fault)
     end
 end
 
-local function battle(confirm, path, source, link, failure, host_fixture, factory)
+local function battle(confirm, path, source, link, failure, host_fixture, factory, advance)
     local load, sandbox, restricted = host_fixture(source)
     local env = restricted and restricted:new():get_sandbox_env() or sandbox()
     local trench, api, map, a, b = factory.work_fixture(0, 0)
@@ -104,15 +104,32 @@ local function battle(confirm, path, source, link, failure, host_fixture, factor
     local function offer()
         offered = offered + 1
     end
+    local sweep
+    if advance then
+        first.name, first.facing, first.Damaged = 'FIRING_TRENCH_BASIC', 269.97802734375, false
+        if failure == 'attacker' then
+            first.owner = a
+        end
+        sweep = load(root .. 'V2_TESTSweep.lua', env)
+    end
     local wrap = load(root .. 'V2_TESTCarry.lua', env)
-    wrap(offer, load(root .. 'V2_TESTWork.lua', env))(a, b, function()
+    wrap(offer, load(root .. 'V2_TESTWork.lua', env), sweep)(a, b, function()
         return a, b
     end)
     confirm(offered == 1)
+    return map, first
 end
 
-return function(trial, confirm, path, source, host_fixture, factory, revisit)
+return function(trial, confirm, path, source, host_fixture, factory, revisit, advance)
     local root = source and path .. 'MapScripts/' or 'tools/lua/'
+    if advance then
+        advance(trial, confirm, root, source, host_fixture, factory, mailbox, function(link, fault)
+            return battle(confirm, path, source, link, fault, host_fixture, factory, true)
+        end, path)
+        if source then
+            return
+        end
+    end
     if revisit then
         revisit(trial, confirm, root, source, host_fixture, factory, mailbox)
         if source then
