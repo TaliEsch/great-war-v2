@@ -1,0 +1,633 @@
+#ifndef TGWV2_FAKE_STEP4_HPP
+#define TGWV2_FAKE_STEP4_HPP
+
+#include <windows.h>
+
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <cstdio>
+#include <cstring>
+#include <string_view>
+#include <utility>
+
+#include "carryover_spec.hpp"
+#include "step.hpp"
+#include "tests/fake_step1.hpp"
+#include "tests/fake_step3.hpp"
+
+namespace tgwv2::fake_step4 {
+
+struct FakeMsvcVec {
+    std::uintptr_t first = 0;
+    std::uintptr_t last = 0;
+    std::uintptr_t end = 0;
+};
+
+struct FakeDamageable {
+    std::uintptr_t vt0 = 0;
+    std::uint64_t pad0 = 0;
+    float cur_hp = 800.0F;
+    float max_hp = 800.0F;
+    std::uintptr_t vt1 = 0;
+};
+
+struct FakeTrench {
+    std::uintptr_t vt0 = 0;
+    std::uint64_t pad0 = 0;
+    FakeMsvcVec occ_slots{};
+    std::uintptr_t vt1 = 0;
+};
+
+struct FakeStructure {
+    std::uint64_t tag = 0;
+    int sell_count = 0;
+};
+
+struct FakeGameObject {
+    DWORD id = 0;
+    FakeDamageable* dmg = nullptr;
+    FakeTrench* trench = nullptr;
+    FakeStructure* structure = nullptr;
+};
+
+struct FakeObjMgrVtable {
+    std::uint64_t slot0 = 0;
+    void*(__fastcall* find_by_id)(void* mgr, std::uint32_t obj_id) = nullptr;
+};
+
+struct FakeObjMgr {
+    const FakeObjMgrVtable* vtable = nullptr;
+};
+
+struct FakeInstance {
+    std::uint64_t pad0 = 0;
+    FakeObjMgr* obj_mgr = nullptr;
+};
+
+struct FakeDamageCtx {
+    float amount = 0.0F;
+    std::uint32_t pad = 0;
+    std::uint32_t flags = 0;
+    std::uint32_t alive = 0;
+};
+
+struct FakeLoadSettings {
+    std::uint32_t dummy = 0;
+};
+
+struct Step4World {
+    std::uint32_t tactical_region_id = 0x7FFFU;
+    std::uint16_t comp_id_dmg_val = 11U;
+    std::uint16_t comp_id_trench_val = 12U;
+    std::uint16_t comp_id_struct_val = 13U;
+    const std::uint16_t* comp_id_dmg_ptr = nullptr;
+    const std::uint16_t* comp_id_trench_ptr = nullptr;
+    const std::uint16_t* comp_id_struct_ptr = nullptr;
+    std::array<std::uintptr_t, 2> vt_dmg_primary{};
+    std::array<std::uintptr_t, 2> vt_dmg_secondary{};
+    std::array<std::uintptr_t, 2> vt_trench_primary{};
+    std::array<std::uintptr_t, 2> vt_trench_secondary{};
+    std::array<std::uintptr_t, 2> vt_bad{};
+    FakeDamageable dmg10{};
+    FakeDamageable dmg20{};
+    FakeDamageable dmg30{};
+    FakeTrench trench10{};
+    FakeTrench trench20{};
+    FakeStructure struct10{};
+    FakeStructure struct20{};
+    std::array<std::uintptr_t, 1> occ_ref_nonempty{};
+    std::array<FakeMsvcVec, 1> occ_slot_empty{};
+    std::array<FakeMsvcVec, 1> occ_slot_nonempty{};
+    FakeGameObject obj10{};
+    FakeGameObject obj20{};
+    FakeGameObject obj30{};
+    FakeObjMgrVtable mgr_vt{};
+    FakeObjMgr obj_mgr{};
+    FakeInstance instance{};
+    int recreate_calls = 0;
+    int cache_data_calls = 0;
+    int load_save_calls = 0;
+    int before_cache_cb_calls = 0;
+    int damage_ctor_calls = 0;
+    int damage_dtor_calls = 0;
+    std::uintptr_t ret_tactical_addr = 0;
+};
+
+inline Step4World& world4() {
+    static Step4World w{};
+    return w;
+}
+
+[[gnu::noinline]] inline void* __fastcall fake_find_obj_by_id(void* /*mgr*/, std::uint32_t obj_id) {
+    Step4World& w = world4();
+    if (obj_id == 10U) {
+        return &w.obj10;
+    }
+    if (obj_id == 20U) {
+        return &w.obj20;
+    }
+    if (obj_id == 30U) {
+        return &w.obj30;
+    }
+    return nullptr;
+}
+
+[[gnu::noinline]] inline void* __fastcall fake_get_current_instance() {
+    const volatile int tag = 4001;
+    static_cast<void>(tag);
+    return &world4().instance;
+}
+
+[[gnu::noinline]] inline void* __fastcall fake_get_comp_by_type_id(void* game_obj, std::uint16_t comp_id) {
+    const volatile int tag = 4002;
+    static_cast<void>(tag);
+    const auto* obj = static_cast<const FakeGameObject*>(game_obj);
+    if (obj == nullptr) {
+        return nullptr;
+    }
+    const Step4World& w = world4();
+    if (comp_id == w.comp_id_dmg_val) {
+        return obj->dmg;
+    }
+    if (comp_id == w.comp_id_trench_val) {
+        return obj->trench;
+    }
+    if (comp_id == w.comp_id_struct_val) {
+        return obj->structure;
+    }
+    return nullptr;
+}
+
+[[gnu::noinline]] inline void* __fastcall fake_damage_ctx_ctor(void* raw) {
+    const volatile int tag = 4003;
+    static_cast<void>(tag);
+    auto* ctx = static_cast<FakeDamageCtx*>(raw);
+    *ctx = {.amount = 0.0F, .pad = 0U, .flags = 0xFFFFFFFFU, .alive = 1U};
+    world4().damage_ctor_calls += 1;
+    return ctx;
+}
+
+[[gnu::noinline]] inline void* __fastcall fake_damage_ctx_dtor(void* raw) {
+    const volatile int tag = 4004;
+    static_cast<void>(tag);
+    auto* ctx = static_cast<FakeDamageCtx*>(raw);
+    ctx->alive = 0U;
+    world4().damage_dtor_calls += 1;
+    return ctx;
+}
+
+[[gnu::noinline]] inline float __fastcall fake_apply_damage(FakeDamageable* comp, const FakeDamageCtx* ctx) {
+    const volatile int tag = 4005;
+    static_cast<void>(tag);
+    if (comp == nullptr || ctx == nullptr || ctx->alive != 1U || ctx->flags != 8U) {
+        return 0.0F;
+    }
+    comp->cur_hp -= ctx->amount;
+    return ctx->amount;
+}
+
+[[gnu::noinline]] inline bool __fastcall fake_sell_structure(FakeStructure* comp, bool force_sell) {
+    const volatile int tag = 4006;
+    static_cast<void>(tag);
+    if (comp == nullptr || !force_sell) {
+        return false;
+    }
+    comp->sell_count += 1;
+    return true;
+}
+
+[[gnu::noinline]] inline void __fastcall fake_recreate_front_state() {
+    std::array<volatile std::uint64_t, 4> guard{};
+    guard[0] = 4101ULL;
+    world4().recreate_calls += 1;
+}
+
+[[gnu::noinline]] inline void __fastcall fake_cache_data(void* self) {
+    std::array<volatile std::uint64_t, 4> guard{};
+    guard[0] = reinterpret_cast<std::uintptr_t>(self);
+    world4().cache_data_calls += 1;
+}
+
+[[gnu::noinline]] inline bool __fastcall fake_load_save(FakeObjMgr* mgr, const FakeLoadSettings* settings,
+                                                        FakeInstance* inst) {
+    std::array<volatile std::uint64_t, 4> guard{};
+    guard[0] = reinterpret_cast<std::uintptr_t>(mgr);
+    guard[1] = reinterpret_cast<std::uintptr_t>(settings);
+    guard[2] = reinterpret_cast<std::uintptr_t>(inst);
+    Step4World& w = world4();
+    if (mgr == nullptr) {
+        w.ret_tactical_addr = reinterpret_cast<std::uintptr_t>(__builtin_return_address(0));
+        return false;
+    }
+    w.load_save_calls += 1;
+    return true;
+}
+
+[[gnu::noinline]] inline bool call_load_tactical_return(FakeObjMgr* mgr) {
+    const volatile int anchor = 1;
+    const bool ok = fake_load_save(mgr, nullptr, &world4().instance);
+    return ok && anchor == 1;
+}
+
+[[gnu::noinline]] inline bool call_load_manual(FakeObjMgr* mgr) {
+    const volatile int anchor = 2;
+    const bool ok = fake_load_save(mgr, nullptr, &world4().instance);
+    return ok && anchor == 2;
+}
+
+inline void init_world4() {
+    Step4World& w = world4();
+    w = {};
+    w.comp_id_dmg_ptr = &w.comp_id_dmg_val;
+    w.comp_id_trench_ptr = &w.comp_id_trench_val;
+    w.comp_id_struct_ptr = &w.comp_id_struct_val;
+    const auto vt_dp = reinterpret_cast<std::uintptr_t>(w.vt_dmg_primary.data());
+    const auto vt_ds = reinterpret_cast<std::uintptr_t>(w.vt_dmg_secondary.data());
+    const auto vt_tp = reinterpret_cast<std::uintptr_t>(w.vt_trench_primary.data());
+    const auto vt_ts = reinterpret_cast<std::uintptr_t>(w.vt_trench_secondary.data());
+    const auto vt_bad = reinterpret_cast<std::uintptr_t>(w.vt_bad.data());
+    w.dmg10 = {.vt0 = vt_dp, .cur_hp = 800.0F, .max_hp = 800.0F, .vt1 = vt_ds};
+    w.dmg20 = {.vt0 = vt_dp, .cur_hp = 800.0F, .max_hp = 800.0F, .vt1 = vt_ds};
+    w.dmg30 = {.vt0 = vt_dp, .cur_hp = 800.0F, .max_hp = 800.0F, .vt1 = vt_bad};
+    w.occ_ref_nonempty[0] = 0x1234U;
+    w.occ_slot_empty[0] = {};
+    w.occ_slot_nonempty[0] = {
+        .first = reinterpret_cast<std::uintptr_t>(w.occ_ref_nonempty.data()),
+        .last = reinterpret_cast<std::uintptr_t>(w.occ_ref_nonempty.data() + 1U),
+        .end = reinterpret_cast<std::uintptr_t>(w.occ_ref_nonempty.data() + 1U),
+    };
+    w.trench10 = {
+        .vt0 = vt_tp,
+        .occ_slots =
+            {
+                .first = reinterpret_cast<std::uintptr_t>(w.occ_slot_empty.data()),
+                .last = reinterpret_cast<std::uintptr_t>(w.occ_slot_empty.data() + 1U),
+                .end = reinterpret_cast<std::uintptr_t>(w.occ_slot_empty.data() + 1U),
+            },
+        .vt1 = vt_ts,
+    };
+    w.trench20 = {
+        .vt0 = vt_tp,
+        .occ_slots =
+            {
+                .first = reinterpret_cast<std::uintptr_t>(w.occ_slot_nonempty.data()),
+                .last = reinterpret_cast<std::uintptr_t>(w.occ_slot_nonempty.data() + 1U),
+                .end = reinterpret_cast<std::uintptr_t>(w.occ_slot_nonempty.data() + 1U),
+            },
+        .vt1 = vt_ts,
+    };
+    w.obj10 = {.id = 10UL, .dmg = &w.dmg10, .trench = &w.trench10, .structure = &w.struct10};
+    w.obj20 = {.id = 20UL, .dmg = &w.dmg20, .trench = &w.trench20, .structure = &w.struct20};
+    w.obj30 = {.id = 30UL, .dmg = &w.dmg30, .trench = nullptr, .structure = nullptr};
+    w.mgr_vt = {.slot0 = 0U, .find_by_id = &fake_find_obj_by_id};
+    w.obj_mgr = {.vtable = &w.mgr_vt};
+    w.instance = {.pad0 = 0U, .obj_mgr = &w.obj_mgr};
+    static_cast<void>(call_load_tactical_return(nullptr));
+}
+
+struct SpecBuf {
+    char* data = nullptr;
+    std::size_t cap = 0;
+    std::size_t pos = 0;
+};
+
+inline bool append_hex_kv(SpecBuf& buf, std::string_view key, unsigned long val) {
+    if (buf.pos >= buf.cap) {
+        return false;
+    }
+    const int add =
+        _snprintf(buf.data + buf.pos, buf.cap - buf.pos, "%.*s=0x%lx\n", static_cast<int>(key.size()), key.data(), val);
+    if (add <= 0 || !std::cmp_less(add, buf.cap - buf.pos)) {
+        return false;
+    }
+    buf.pos += static_cast<std::size_t>(add);
+    return true;
+}
+
+inline bool append_helpers(SpecBuf& buf, bool bad_helper) {
+    const std::array<const void*, carryover_spec::kHelperCount> helpers = {
+        reinterpret_cast<const void*>(&fake_get_current_instance),
+        reinterpret_cast<const void*>(&fake_get_comp_by_type_id),
+        reinterpret_cast<const void*>(&fake_apply_damage),
+        reinterpret_cast<const void*>(&fake_damage_ctx_ctor),
+        reinterpret_cast<const void*>(&fake_damage_ctx_dtor),
+        reinterpret_cast<const void*>(&fake_sell_structure),
+    };
+    for (std::size_t i = 0; i < helpers.size(); ++i) {
+        std::array<char, 25> hex{};
+        fake_step1::encode_hex(static_cast<const unsigned char*>(helpers[i]), 12U, bad_helper && i == 0U, hex.data());
+        const std::string_view key = carryover_spec::kHelperKeys[i];
+        const int add =
+            _snprintf(buf.data + buf.pos, buf.cap - buf.pos, "%.*s=0x%lx:%s\n", static_cast<int>(key.size()),
+                      key.data(), static_cast<unsigned long>(fake_step1::rva_of(helpers[i])), hex.data());
+        if (add <= 0 || !std::cmp_less(add, buf.cap - buf.pos)) {
+            return false;
+        }
+        buf.pos += static_cast<std::size_t>(add);
+    }
+    return true;
+}
+
+inline bool append_addrs_and_offsets(SpecBuf& buf) {
+    const auto* base = reinterpret_cast<const unsigned char*>(GetModuleHandleW(nullptr));
+    const Step4World& w = world4();
+    const std::array<unsigned long, carryover_spec::kAddrCount> addrs = {
+        fake_step1::rva_of(&w.tactical_region_id),
+        fake_step1::rva_of(static_cast<const void*>(&w.comp_id_dmg_ptr)),
+        fake_step1::rva_of(static_cast<const void*>(&w.comp_id_trench_ptr)),
+        fake_step1::rva_of(static_cast<const void*>(&w.comp_id_struct_ptr)),
+        fake_step1::rva_of(w.vt_dmg_primary.data()),
+        fake_step1::rva_of(w.vt_dmg_secondary.data()),
+        fake_step1::rva_of(w.vt_trench_primary.data()),
+        fake_step1::rva_of(w.vt_trench_secondary.data()),
+        static_cast<unsigned long>(w.ret_tactical_addr - reinterpret_cast<std::uintptr_t>(base)),
+    };
+    for (std::size_t i = 0; i < addrs.size(); ++i) {
+        if (!append_hex_kv(buf, carryover_spec::kAddrKeys[i], addrs[i])) {
+            return false;
+        }
+    }
+    const std::array<unsigned long, carryover_spec::kOffsetCount> offs = {
+        static_cast<unsigned long>(offsetof(FakeInstance, obj_mgr)),
+        static_cast<unsigned long>(offsetof(FakeObjMgrVtable, find_by_id)),
+        static_cast<unsigned long>(offsetof(FakeDamageable, cur_hp)),
+        static_cast<unsigned long>(offsetof(FakeDamageable, max_hp)),
+        static_cast<unsigned long>(offsetof(FakeDamageable, vt1)),
+        static_cast<unsigned long>(offsetof(FakeDamageCtx, flags)),
+        static_cast<unsigned long>(offsetof(FakeTrench, occ_slots)),
+        static_cast<unsigned long>(offsetof(FakeTrench, vt1)),
+    };
+    for (std::size_t i = 0; i < offs.size(); ++i) {
+        if (!append_hex_kv(buf, carryover_spec::kOffsetKeys[i], offs[i])) {
+            return false;
+        }
+    }
+    return true;
+}
+
+struct CarryoverSpecOpts {
+    DWORD log_only = 1UL;
+    bool bad_helper = false;
+    bool bad_hook = false;
+};
+
+inline int write_carryover_spec_file(const Path& path, CarryoverSpecOpts opts) {
+    init_world4();
+    const DWORD image_size = fake_step1::current_image_size(0);
+    if (image_size == 0UL) {
+        return 21;
+    }
+    std::array<char, carryover_spec::kMaxSpecBytes> raw{};
+    std::array<char, 33> rec_hex{};
+    std::array<char, 33> cache_hex{};
+    std::array<char, 33> load_hex{};
+    const auto* rec_fn = reinterpret_cast<const unsigned char*>(&fake_recreate_front_state);
+    const auto* cache_fn = reinterpret_cast<const unsigned char*>(&fake_cache_data);
+    const auto* load_fn = reinterpret_cast<const unsigned char*>(&fake_load_save);
+    const unsigned long rec_patch = fake_step1::detect_patch_len(rec_fn);
+    const unsigned long cache_patch = fake_step1::detect_patch_len(cache_fn);
+    const unsigned long load_patch = fake_step1::detect_patch_len(load_fn);
+    if (rec_patch < 5UL || cache_patch < 5UL || load_patch < 5UL) {
+        return 25;
+    }
+    fake_step1::encode_hex(rec_fn, 16U, opts.bad_hook, rec_hex.data());
+    fake_step1::encode_hex(cache_fn, 16U, false, cache_hex.data());
+    fake_step1::encode_hex(load_fn, 16U, false, load_hex.data());
+    const int head = _snprintf(raw.data(), raw.size(),
+                               "schema=4\nbuild=17044257\nimage_size=0x%lx\nlog_only=%lu\n"
+                               "recreate_rva=0x%lx\nrecreate_patch_len=%lu\nrecreate_prologue=%s\n"
+                               "cache_data_rva=0x%lx\ncache_data_patch_len=%lu\ncache_data_prologue=%s\n"
+                               "load_save_rva=0x%lx\nload_save_patch_len=%lu\nload_save_prologue=%s\n",
+                               static_cast<unsigned long>(image_size), opts.log_only,
+                               static_cast<unsigned long>(fake_step1::rva_of(rec_fn)), rec_patch, rec_hex.data(),
+                               static_cast<unsigned long>(fake_step1::rva_of(cache_fn)), cache_patch, cache_hex.data(),
+                               static_cast<unsigned long>(fake_step1::rva_of(load_fn)), load_patch, load_hex.data());
+    if (head <= 0 || !std::cmp_less(head, raw.size())) {
+        return 21;
+    }
+    SpecBuf buf{.data = raw.data(), .cap = raw.size(), .pos = static_cast<std::size_t>(head)};
+    if (!append_helpers(buf, opts.bad_helper) || !append_addrs_and_offsets(buf)) {
+        return 21;
+    }
+    HANDLE f = CreateFileW(path.data(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+    if (f == INVALID_HANDLE_VALUE) {
+        return 22;
+    }
+    DWORD written = 0;
+    const auto len = static_cast<DWORD>(buf.pos);
+    const bool ok = WriteFile(f, raw.data(), len, &written, nullptr) != 0 && written == len;
+    return (CloseHandle(f) != 0 && ok) ? 0 : 23;
+}
+
+inline int fake_before_cache_lua_cb(bridge::LuaState* state) {
+    world4().before_cache_cb_calls += 1;
+    auto* vm = fake_step3::as_vm(state);
+    std::array<fake_step3::FakeVal, 2> args = {
+        fake_step3::make_str("df_battle_out"),
+        fake_step3::make_str("handoff=X1;hp=400"),
+    };
+    static_cast<void>(fake_step3::invoke_prim(*vm, "KV_Set", args.data(), 2, fake_step3::LuaNResults::kTwo));
+    vm->top -= 2;
+    return 0;
+}
+
+inline bool expect_err_prefix(fake_step3::FakeVm& vm, std::string_view name, const fake_step3::FakeVal* args, int nargs,
+                              std::string_view prefix) {
+    if (fake_step3::invoke_prim(vm, name, args, nargs, fake_step3::LuaNResults::kTwo) != bridge::kLuaOk) {
+        return false;
+    }
+    const fake_step3::FakeVal v = fake_step3::read_slot(&vm, -2);
+    const fake_step3::FakeVal e = fake_step3::read_slot(&vm, -1);
+    vm.top -= 2;
+    return v.type == bridge::kLuaTNil && std::string_view(e.str.data(), e.str_len).starts_with(prefix);
+}
+
+inline bool expect_bool_res(fake_step3::FakeVm& vm, std::string_view name, const fake_step3::FakeVal* args, int nargs,
+                            bool expected) {
+    if (fake_step3::invoke_prim(vm, name, args, nargs, fake_step3::LuaNResults::kOne) != bridge::kLuaOk) {
+        return false;
+    }
+    const fake_step3::FakeVal v = fake_step3::read_slot(&vm, -1);
+    vm.top -= 1;
+    return v.type == bridge::kLuaTBoolean && v.bool_val == (expected ? 1 : 0);
+}
+
+struct KvExpect {
+    std::string_view key;
+    std::string_view expected;
+    bool want_nil = false;
+};
+
+inline bool expect_kv_value(fake_step3::FakeVm& vm, KvExpect spec) {
+    const fake_step3::FakeVal k_arg = fake_step3::make_str(spec.key);
+    if (fake_step3::invoke_prim(vm, "KV_Get", &k_arg, 1, fake_step3::LuaNResults::kOne) != bridge::kLuaOk) {
+        return false;
+    }
+    const fake_step3::FakeVal got = fake_step3::read_slot(&vm, -1);
+    vm.top -= 1;
+    if (spec.want_nil) {
+        return got.type == bridge::kLuaTNil;
+    }
+    return got.type == bridge::kLuaTString && std::string_view(got.str.data(), got.str_len) == spec.expected;
+}
+
+inline int verify_step4_reads(fake_step3::FakeVm& vm) {
+    using fake_step3::FakeVal;
+    if (fake_step3::invoke_prim(vm, "Get_Info", nullptr, 0, fake_step3::LuaNResults::kOne) != bridge::kLuaOk) {
+        return 60;
+    }
+    const int info_tid = fake_step3::read_slot(&vm, -1).table_id;
+    vm.top -= 1;
+    if (fake_step3::table_get_str(&vm, info_tid, "carryover").bool_val != 1) {
+        return 61;
+    }
+    const FakeVal id10{.type = bridge::kLuaTNumber, .num_val = 10.0};
+    if (fake_step3::invoke_prim(vm, "Get_Object_Health", &id10, 1, fake_step3::LuaNResults::kTwo) != bridge::kLuaOk) {
+        return 62;
+    }
+    const FakeVal hp_cur = fake_step3::read_slot(&vm, -2);
+    const FakeVal hp_max = fake_step3::read_slot(&vm, -1);
+    vm.top -= 2;
+    if (hp_cur.num_val != 800.0 || hp_max.num_val != 800.0) {
+        return 62;
+    }
+    const FakeVal id30{.type = bridge::kLuaTNumber, .num_val = 30.0};
+    if (!expect_err_prefix(vm, "Get_Object_Health", &id30, 1, "ERR_BAD_COMPONENT")) {
+        return 63;
+    }
+    const FakeVal id20{.type = bridge::kLuaTNumber, .num_val = 20.0};
+    if (!expect_bool_res(vm, "Get_Trench_Occupied", &id10, 1, false) ||
+        !expect_bool_res(vm, "Get_Trench_Occupied", &id20, 1, true)) {
+        return 64;
+    }
+    return 0;
+}
+
+inline std::array<fake_step3::FakeVal, 2> make_hp_args(double obj_id, double hp) {
+    return {
+        fake_step3::FakeVal{.type = bridge::kLuaTNumber, .num_val = obj_id},
+        fake_step3::FakeVal{.type = bridge::kLuaTNumber, .num_val = hp},
+    };
+}
+
+inline bool register_and_trigger_before_cache(fake_step3::FakeVm& vm) {
+    const fake_step3::FakeVal cb_val{
+        .type = bridge::kLuaTFunction,
+        .closure_id = fake_step3::new_closure(&vm, &fake_before_cache_lua_cb, 0),
+    };
+    if (!expect_bool_res(vm, "On_Before_Cache_Tactical", &cb_val, 1, true)) {
+        return false;
+    }
+    world4().tactical_region_id = 32U;
+    fake_cache_data(&world4().instance);
+    return true;
+}
+
+inline int verify_step4_log_only(fake_step3::FakeVm& vm) {
+    using fake_step3::FakeVal;
+    const FakeVal f_val{.type = bridge::kLuaTBoolean, .bool_val = 0};
+    if (!expect_err_prefix(vm, "Set_Native_Recreate", &f_val, 1, "ERR_LOG_ONLY")) {
+        return 66;
+    }
+    const auto hp_args = make_hp_args(10.0, 400.0);
+    if (!expect_err_prefix(vm, "Set_Object_Health", hp_args.data(), 2, "ERR_LOG_ONLY") ||
+        world4().dmg10.cur_hp != 800.0F) {
+        return 67;
+    }
+    const FakeVal id10{.type = bridge::kLuaTNumber, .num_val = 10.0};
+    const FakeVal id20{.type = bridge::kLuaTNumber, .num_val = 20.0};
+    if (!expect_err_prefix(vm, "Remove_Structure", &id10, 1, "ERR_LOG_ONLY") || world4().struct10.sell_count != 0 ||
+        !expect_err_prefix(vm, "Remove_Structure", &id20, 1, "ERR_OCCUPIED")) {
+        return 68;
+    }
+    if (!register_and_trigger_before_cache(vm)) {
+        return 70;
+    }
+    return (world4().before_cache_cb_calls == 1 && world4().cache_data_calls == 1) ? 0 : 71;
+}
+
+inline int verify_step4_tactical_return(fake_step3::FakeVm& vm) {
+    Step4World& w = world4();
+    if (!register_and_trigger_before_cache(vm)) {
+        return 78;
+    }
+    if (w.before_cache_cb_calls != 1 || !call_load_tactical_return(&w.obj_mgr)) {
+        return 79;
+    }
+    if (!expect_bool_res(vm, "Is_Tactical_Return", nullptr, 0, true) ||
+        !expect_kv_value(vm, {.key = "df_battle_out", .expected = "handoff=X1;hp=400", .want_nil = false})) {
+        return 80;
+    }
+    if (!expect_bool_res(vm, "Consume_Tactical_Return", nullptr, 0, true) ||
+        !expect_bool_res(vm, "Consume_Tactical_Return", nullptr, 0, false)) {
+        return 82;
+    }
+    fake_cache_data(&w.instance);
+    if (!call_load_manual(&w.obj_mgr) || !expect_bool_res(vm, "Is_Tactical_Return", nullptr, 0, false) ||
+        !expect_kv_value(vm, {.key = "df_battle_out", .expected = "", .want_nil = true})) {
+        return 85;
+    }
+    return 0;
+}
+
+inline int verify_step4_mutations_and_return(fake_step3::FakeVm& vm) {
+    using fake_step3::FakeVal;
+    const Step4World& w = world4();
+    const FakeVal f_val{.type = bridge::kLuaTBoolean, .bool_val = 0};
+    if (!expect_bool_res(vm, "Set_Native_Recreate", &f_val, 1, true)) {
+        return 72;
+    }
+    fake_recreate_front_state();
+    if (w.recreate_calls != 0) {
+        return 73;
+    }
+    fake_recreate_front_state();
+    if (w.recreate_calls != 1) {
+        return 74;
+    }
+    const auto hp_args = make_hp_args(10.0, 400.0);
+    if (!expect_bool_res(vm, "Set_Object_Health", hp_args.data(), 2, true) || w.dmg10.cur_hp != 400.0F ||
+        w.damage_ctor_calls != 1 || w.damage_dtor_calls != 1) {
+        return 75;
+    }
+    const FakeVal id20{.type = bridge::kLuaTNumber, .num_val = 20.0};
+    const FakeVal id10{.type = bridge::kLuaTNumber, .num_val = 10.0};
+    if (!expect_err_prefix(vm, "Remove_Structure", &id20, 1, "ERR_OCCUPIED") || w.struct20.sell_count != 0 ||
+        !expect_bool_res(vm, "Remove_Structure", &id10, 1, true) || w.struct10.sell_count != 1) {
+        return 76;
+    }
+    return verify_step4_tactical_return(vm);
+}
+
+inline int exercise_step4(std::string_view mode, const fake_step1::BaselineBatch& s1_base, unsigned char orig_cg,
+                          unsigned char orig_lc) {
+    if (!fake_step3::wait_for_bridge_patch(orig_cg, orig_lc)) {
+        return 51;
+    }
+    Sleep(20);
+    if (const int swap_rc = fake_step1::verify_step2_swap(s1_base, "step2-positive"); swap_rc != 0) {
+        return swap_rc;
+    }
+    fake_step3::Step3World& w3 = fake_step3::world();
+    fake_step3::fake_call_global_function(&w3.managed1, "PG_Initialize_Sandbox", nullptr);
+    if (const int rd_rc = verify_step4_reads(w3.vm1); rd_rc != 0) {
+        return rd_rc;
+    }
+    const int mode_rc =
+        mode == "step4-writes" ? verify_step4_mutations_and_return(w3.vm1) : verify_step4_log_only(w3.vm1);
+    if (mode_rc != 0) {
+        return mode_rc;
+    }
+    if (mode == "step4-writes") {
+        world4().tactical_region_id = 32U;
+        fake_cache_data(&world4().instance);
+        static_cast<void>(call_load_tactical_return(&world4().obj_mgr));
+    }
+    fake_step3::fake_lua_close(fake_step3::as_lua(&w3.vm1));
+    return 0;
+}
+
+} // namespace tgwv2::fake_step4
+
+#endif

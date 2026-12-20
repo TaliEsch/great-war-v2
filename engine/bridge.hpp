@@ -8,6 +8,7 @@ namespace tgwv2::bridge {
 
 struct LuaState;
 
+inline constexpr int kLuaRegistryIndex = -10000;
 inline constexpr int kLuaGlobalsIndex = -10002;
 inline constexpr int kLuaTNil = 0;
 inline constexpr int kLuaTBoolean = 1;

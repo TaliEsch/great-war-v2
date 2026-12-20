@@ -9,6 +9,7 @@
 #include <string_view>
 
 #include "bridge_spec.hpp"
+#include "carryover_spec.hpp"
 #include "maps.hpp"
 #include "spec.hpp"
 
@@ -62,6 +63,7 @@ enum class RunMode : std::uint8_t {
     kObserve = 1,
     kSwap = 2,
     kBridge = 3,
+    kCarryover = 4,
 };
 constexpr const char* spec_err_name(SpecErr err) {
     switch (err) {
@@ -135,6 +137,38 @@ inline bool valid_kv_key(KvView key) {
     }
     return true;
 }
+struct HealthSample {
+    float current = 0.0F;
+    float max = 0.0F;
+};
+struct SetHealthReq {
+    DWORD obj_id = 0;
+    float target_hp = 0.0F;
+};
+enum class CarryErr : std::uint8_t {
+    kOk = 0,
+    kLogOnly = 1,
+    kUnavailable = 2,
+    kBadObject = 3,
+    kBadComponent = 4,
+    kBadRange = 5,
+    kOccupied = 6,
+    kCallFailed = 7,
+};
+using BeforeCacheNotifyFn = void (*)();
+struct CarryoverOps {
+    DWORD abi = 0;
+    DWORD size = 0;
+    CarryErr (*set_native_recreate)(bool allow) = nullptr;
+    CarryErr (*get_object_health)(DWORD obj_id, HealthSample* out) = nullptr;
+    CarryErr (*get_trench_occupied)(DWORD obj_id, bool* out_occupied) = nullptr;
+    CarryErr (*set_object_health)(SetHealthReq req) = nullptr;
+    CarryErr (*remove_structure)(DWORD obj_id) = nullptr;
+    bool (*is_tactical_return)() = nullptr;
+    bool (*consume_tactical_return)() = nullptr;
+    void (*on_all_vms_closed)() = nullptr;
+    void (*set_before_cache_notify)(BeforeCacheNotifyFn fn) = nullptr;
+};
 struct ObserveHost {
     DWORD abi = 0;
     DWORD size = 0;
@@ -147,6 +181,7 @@ struct ObserveHost {
     bool (*kv_get)(KvView key, KvOut* out) = nullptr;
     bool (*kv_del)(KvView key) = nullptr;
     void (*kv_clear)() = nullptr;
+    const CarryoverOps* ext = nullptr;
 };
 struct ObserveArgs {
     HANDLE log = INVALID_HANDLE_VALUE;
@@ -156,6 +191,7 @@ struct ObserveArgs {
     RunMode mode = RunMode::kObserve;
     const maps::MapTable* map_table = nullptr;
     const bridge_spec::BridgeSpec* bridge_layout = nullptr;
+    const carryover_spec::CarryoverSpec* carryover_layout = nullptr;
 };
 struct ObserveResult {
     DWORD module = 0;
@@ -178,6 +214,7 @@ using HostQuery = const HostApi* (*)();
 using ModuleQuery = DWORD (*)(DWORD, const char*);
 using ModuleObserve = DWORD (*)(const ObserveHost*, const spec::Step1Spec*, HookErr*);
 using ModuleSwap = DWORD (*)(const ObserveHost*, const spec::Step1Spec*, const maps::MapTable*, HookErr*);
+using ModuleCarryover = DWORD (*)(const ObserveHost*, const carryover_spec::CarryoverSpec*, CarryoverOps*, HookErr*);
 using ModuleBridge = DWORD (*)(const ObserveHost*, const bridge_spec::BridgeSpec*, HookErr*);
 
 inline bool module_path(HMODULE module, Path& path) {
@@ -267,6 +304,49 @@ inline bool executable_addr(const void* ptr) {
 inline DWORD check_module_abi(DWORD host_abi, const char* revision) {
     return (host_abi == kAbi && revision != nullptr && kRevision == revision) ? kAbi : 0UL;
 }
+inline bool valid_observe_host(const ObserveHost* host, DWORD expected_image_size) {
+    return host != nullptr && host->abi == kAbi && host->size == sizeof(ObserveHost) && host->revision != nullptr &&
+           kRevision == host->revision && host->image_base != nullptr && host->image_size == expected_image_size &&
+           host->install_hook != nullptr && host->write_log != nullptr;
+}
+inline void emit_utc_log_line(const ObserveHost& host, std::string_view body) {
+    if (host.write_log == nullptr || body.empty()) {
+        return;
+    }
+    SYSTEMTIME t{};
+    GetSystemTime(&t);
+    constexpr std::size_t kPrefix = 25U; // "utc=YYYY-MM-DDTHH:MM:SSZ "
+    std::array<char, 768> line{};
+    if (body.size() + kPrefix + 1U >= line.size()) {
+        return;
+    }
+    const auto put2 = [&](std::size_t pos, WORD val) {
+        line[pos] = static_cast<char>('0' + ((val / 10U) % 10U));
+        line[pos + 1U] = static_cast<char>('0' + (val % 10U));
+    };
+    line[0] = 'u';
+    line[1] = 't';
+    line[2] = 'c';
+    line[3] = '=';
+    put2(4U, static_cast<WORD>(t.wYear / 100U));
+    put2(6U, static_cast<WORD>(t.wYear % 100U));
+    line[8] = '-';
+    put2(9U, t.wMonth);
+    line[11] = '-';
+    put2(12U, t.wDay);
+    line[14] = 'T';
+    put2(15U, t.wHour);
+    line[17] = ':';
+    put2(18U, t.wMinute);
+    line[20] = ':';
+    put2(21U, t.wSecond);
+    line[23] = 'Z';
+    line[24] = ' ';
+    std::ranges::copy(body, line.begin() + static_cast<std::ptrdiff_t>(kPrefix));
+    const std::size_t total = kPrefix + body.size();
+    line[total] = '\n';
+    static_cast<void>(host.write_log(line.data(), static_cast<DWORD>(total + 1U)));
+}
 inline bool write_flushed(HANDLE log, const char* data, DWORD length) {
     DWORD written = 0;
     return log != INVALID_HANDLE_VALUE && data != nullptr && length != 0UL &&
@@ -279,6 +359,8 @@ HookInstallResult install_x64_hook(const unsigned char* base, DWORD image_size, 
 DWORD arm_observer(const ObserveHost* host, const spec::Step1Spec* layout, HookErr* hook_err);
 DWORD arm_swapper(const ObserveHost* host, const spec::Step1Spec* layout, const maps::MapTable* table,
                   HookErr* hook_err);
+DWORD arm_carryover(const ObserveHost* host, const carryover_spec::CarryoverSpec* layout, CarryoverOps* ops_out,
+                    HookErr* hook_err);
 DWORD arm_bridge(const ObserveHost* host, const bridge_spec::BridgeSpec* layout, HookErr* hook_err);
 namespace proxy {
 // Declare the eight-argument exports here so their MinGW symbols retain external linkage for version.def.

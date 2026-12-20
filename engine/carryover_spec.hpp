@@ -1,0 +1,184 @@
+#ifndef TGWV2_CARRYOVER_SPEC_HPP
+#define TGWV2_CARRYOVER_SPEC_HPP
+
+#include <algorithm>
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <string_view>
+
+#include "bridge_spec.hpp"
+#include "spec.hpp"
+
+namespace tgwv2::carryover_spec {
+
+inline constexpr std::size_t kMaxSpecBytes = 4096U;
+inline constexpr std::size_t kHelperCount = 6U;
+inline constexpr std::size_t kAddrCount = 9U;
+inline constexpr std::size_t kOffsetCount = 8U;
+
+enum class HelperId : std::uint8_t {
+    kGetCurrentInstance = 0,
+    kGetCompByTypeId = 1,
+    kApplyDamage = 2,
+    kDamageCtxCtor = 3,
+    kDamageCtxDtor = 4,
+    kSellStructure = 5,
+};
+
+enum class AddrId : std::uint8_t {
+    kGlobalTacticalRegionId = 0,
+    kCompIdDamageable = 1,
+    kCompIdTrench = 2,
+    kCompIdStructure = 3,
+    kVtDamageablePrimary = 4,
+    kVtDamageableSecondary = 5,
+    kVtTrenchPrimary = 6,
+    kVtTrenchSecondary = 7,
+    kRetTacticalReturn = 8,
+};
+
+enum class OffId : std::uint8_t {
+    kInstObjMgr = 0,
+    kObjMgrFindVslot = 1,
+    kDmgCurHp = 2,
+    kDmgMaxHp = 3,
+    kDmgSecondaryVt = 4,
+    kDmgCtxFlags = 5,
+    kTrenchOccVec = 6,
+    kTrenchSecondaryVt = 7,
+};
+
+// Runtime-loaded Deep Front carry-over specification (schema=4).
+// Public source carries no build-specific RVAs, vtable RVAs, struct offsets, or prologues.
+struct CarryoverSpec {
+    unsigned long schema = 0;
+    unsigned long build = 0;
+    unsigned long image_size = 0;
+    unsigned long log_only = 1;
+    bridge_spec::HookSpec recreate_state{};
+    bridge_spec::HookSpec cache_data{};
+    bridge_spec::HookSpec load_save{};
+    std::array<bridge_spec::ApiSpec, kHelperCount> helpers{};
+    std::array<unsigned long, kAddrCount> addrs{};
+    std::array<unsigned long, kOffsetCount> offsets{};
+};
+
+inline constexpr std::array<std::string_view, kHelperCount> kHelperKeys = {
+    "fn_get_current_instance", "fn_get_comp_by_type_id", "fn_apply_damage",
+    "fn_damage_ctx_ctor",      "fn_damage_ctx_dtor",     "fn_sell_structure",
+};
+
+inline constexpr std::array<std::string_view, kAddrCount> kAddrKeys = {
+    "rva_tactical_region_id", "rva_comp_id_damageable",  "rva_comp_id_trench",
+    "rva_comp_id_structure",  "rva_vt_dmg_primary",      "rva_vt_dmg_secondary",
+    "rva_vt_trench_primary",  "rva_vt_trench_secondary", "rva_ret_tactical_return",
+};
+
+inline constexpr std::array<std::string_view, kOffsetCount> kOffsetKeys = {
+    "off_inst_obj_mgr", "off_obj_mgr_find_vslot", "off_dmg_cur_hp",     "off_dmg_max_hp",
+    "off_dmg_sec_vt",   "off_dmg_ctx_flags",      "off_trench_occ_vec", "off_trench_sec_vt",
+};
+
+namespace detail {
+
+constexpr bool parse_header(std::string_view& text, CarryoverSpec& out) {
+    bridge_spec::detail::CommonHeader hdr{};
+    if (!bridge_spec::detail::parse_common_header(text, 4UL, hdr)) {
+        return false;
+    }
+    out.schema = hdr.schema;
+    out.build = hdr.build;
+    out.image_size = hdr.image_size;
+    out.log_only = hdr.log_only;
+    return true;
+}
+
+constexpr bool parse_hooks(std::string_view& text, CarryoverSpec& out) {
+    constexpr bridge_spec::detail::HookKeys kRecreateKeys = {
+        .rva = "recreate_rva",
+        .patch = "recreate_patch_len",
+        .prologue = "recreate_prologue",
+    };
+    constexpr bridge_spec::detail::HookKeys kCacheKeys = {
+        .rva = "cache_data_rva",
+        .patch = "cache_data_patch_len",
+        .prologue = "cache_data_prologue",
+    };
+    constexpr bridge_spec::detail::HookKeys kLoadKeys = {
+        .rva = "load_save_rva",
+        .patch = "load_save_patch_len",
+        .prologue = "load_save_prologue",
+    };
+    return bridge_spec::detail::parse_hook(text, kRecreateKeys, out.recreate_state) &&
+           bridge_spec::detail::parse_hook(text, kCacheKeys, out.cache_data) &&
+           bridge_spec::detail::parse_hook(text, kLoadKeys, out.load_save);
+}
+
+constexpr bool valid_offsets(const CarryoverSpec& out) {
+    const auto off = [&out](OffId id) { return out.offsets[static_cast<std::size_t>(id)]; };
+    const bool aligned8 = (off(OffId::kInstObjMgr) % 8UL) == 0UL && (off(OffId::kObjMgrFindVslot) % 8UL) == 0UL &&
+                          (off(OffId::kDmgSecondaryVt) % 8UL) == 0UL && (off(OffId::kTrenchOccVec) % 8UL) == 0UL &&
+                          (off(OffId::kTrenchSecondaryVt) % 8UL) == 0UL;
+    const bool aligned4 = (off(OffId::kDmgCurHp) % 4UL) == 0UL && (off(OffId::kDmgMaxHp) % 4UL) == 0UL &&
+                          (off(OffId::kDmgCtxFlags) % 4UL) == 0UL;
+    const bool bounded = off(OffId::kInstObjMgr) < 0x1000UL && off(OffId::kObjMgrFindVslot) < 0x400UL &&
+                         off(OffId::kDmgCurHp) < 0x400UL && off(OffId::kDmgMaxHp) < 0x400UL &&
+                         off(OffId::kDmgSecondaryVt) < 0x400UL && off(OffId::kDmgCtxFlags) < 0x60UL &&
+                         off(OffId::kTrenchOccVec) < 0x400UL && off(OffId::kTrenchSecondaryVt) < 0x2000UL;
+    return aligned8 && aligned4 && bounded;
+}
+
+template <std::size_t N>
+constexpr bool parse_hex_table(std::string_view& text, const std::array<std::string_view, N>& keys,
+                               std::array<unsigned long, N>& out) {
+    std::string_view val;
+    for (std::size_t i = 0; i < N; ++i) {
+        if (!spec::detail::take_line(text, keys[i], val) || !spec::detail::parse_hex32(val, out[i])) {
+            return false;
+        }
+    }
+    return true;
+}
+
+constexpr bool parse_helpers(std::string_view& text, CarryoverSpec& out) {
+    for (std::size_t i = 0; i < kHelperCount; ++i) {
+        if (!bridge_spec::detail::parse_api_entry(text, kHelperKeys[i], out.helpers[i])) {
+            return false;
+        }
+    }
+    return true;
+}
+
+constexpr bool valid_spec_bounds(const CarryoverSpec& out) {
+    if (!bridge_spec::detail::valid_hook(out.image_size, out.recreate_state) ||
+        !bridge_spec::detail::valid_hook(out.image_size, out.cache_data) ||
+        !bridge_spec::detail::valid_hook(out.image_size, out.load_save) || !valid_offsets(out)) {
+        return false;
+    }
+    const auto limit = out.image_size;
+    const bool helpers_ok = std::ranges::all_of(
+        out.helpers, [limit](const bridge_spec::ApiSpec& h) { return bridge_spec::detail::valid_api(limit, h); });
+    const bool addrs_ok =
+        std::ranges::all_of(out.addrs, [limit](unsigned long rva) { return rva != 0UL && rva < limit; });
+    return helpers_ok && addrs_ok;
+}
+
+} // namespace detail
+
+constexpr bool parse(std::string_view text, CarryoverSpec& out) {
+    out = {};
+    if (text.empty() || text.size() >= kMaxSpecBytes || !detail::parse_header(text, out) ||
+        !detail::parse_hooks(text, out)) {
+        return false;
+    }
+    if (!detail::parse_helpers(text, out) || !detail::parse_hex_table(text, kAddrKeys, out.addrs) ||
+        !detail::parse_hex_table(text, kOffsetKeys, out.offsets)) {
+        return false;
+    }
+    return text.empty() && detail::valid_spec_bounds(out);
+}
+
+} // namespace tgwv2::carryover_spec
+
+#endif
