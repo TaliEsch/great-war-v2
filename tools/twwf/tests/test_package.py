@@ -845,6 +845,9 @@ class FinishTest(unittest.TestCase):
         key = "Data/XML/V2_Intel.xml"
         first, army, house = ET.fromstring(files[key])
         _, name, description, price, extra, second = rows(files)
+        # P93: Shadows in the Night names this research independently of the tech tree.
+        self.assertEqual(extra[3], "Agent Housing")
+        self.assertIn(f"Research {extra[3]}", description[3])
         self.assertIn("one espionage mission per turn", description[3])
         self.assertIn("Army Intel for 300 Gold", price[3])
         self.assertIn("Safe House I", second[3])
