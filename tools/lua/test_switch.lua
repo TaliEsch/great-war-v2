@@ -172,6 +172,9 @@ end
 local function client(env, fault)
     local cue = 'HISTORICAL_SCND_YPRESS_PREBATTLE_BARK_00_B'
     local handle, callback, sent, removed = {}, nil, 0, 0
+    local function fire(id, token)
+        return assert(callback, 'no registered listener')(id, token)
+    end
     if fault ~= 'no_listener' then
         env.PGServer.Server_Register_Bark_Started_Event = function(id, listener)
             confirm(id == cue and callback == nil)
@@ -184,13 +187,13 @@ local function client(env, fault)
     env.PGServer.Server_Unregister_Cinematic_Event = function(token)
         confirm(token == handle)
         removed = removed + 1
-        assert(callback)(cue, token)
+        fire(cue, token)
     end
     env.ClientGUIUtils = {}
     if fault ~= 'no_rpc' then
         env.ClientGUIUtils.Client_Start_Bark = function(all, id)
             confirm(all == true and id == cue)
-            assert(callback)(id, handle)
+            fire(id, handle)
             if fault == 'no_send' then
                 error('queue')
             end
@@ -201,14 +204,14 @@ local function client(env, fault)
         local expected = side == 'A' and (not fault or fault == 'native' or fault == 'changed')
         confirm(sent == (expected and 1 or 0))
         if expected then
-            assert(callback)('OTHER', handle)
-            assert(callback)(cue, {})
+            fire('OTHER', handle)
+            fire(cue, {})
             confirm(receipt() == 0 and starts() == 0 and removed == 0)
             env.PG.IsLoad = fault == 'changed'
         end
         if callback then
-            assert(callback)(cue, handle)
-            assert(callback)(cue, handle)
+            fire(cue, handle)
+            fire(cue, handle)
         end
         confirm(removed == ((expected or fault == 'no_send') and 1 or 0))
         return expected
