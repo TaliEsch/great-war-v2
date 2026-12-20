@@ -6,6 +6,8 @@ import hashlib
 import io
 import os
 import re
+import runpy
+import stat
 import subprocess
 import sys
 import time
@@ -192,7 +194,40 @@ def call(tool, *args):
     subprocess.run([HOST / tool, *args], check=True, timeout=35, stdin=subprocess.DEVNULL)
 
 
-def ready():
+# Match game-session's 1 MiB bound and LC_ALL=C whole-word stop request.
+PHASE_LIMIT = 1 << 20
+PRIVATE_DIR = 0o700
+PRIVATE_LOG = 0o600
+files = runpy.run_path(str(Path(__file__).resolve().with_name("guard_files.py")))
+
+
+class Playback:
+    """An asynchronous operator stop can arrive during a capture or panel fade."""
+
+    def __init__(self, directory):
+        self.phase = directory / "phase.log"
+        self.identity = self.phase.lstat()
+        self.previous = b""
+
+    def check(self):
+        require = files["require"]
+        for directory in (EVIDENCE, self.phase.parent):
+            require(files["directory"](directory) and stat.S_IMODE(directory.lstat().st_mode) == PRIVATE_DIR)
+        old = self.phase.lstat()
+        require(os.path.samestat(old, self.identity) and stat.S_IMODE(old.st_mode) == PRIVATE_LOG)
+        data = files["regular"](self.phase, PHASE_LIMIT)
+        now = self.phase.lstat()
+        require(os.path.samestat(old, now) and len(data) == now.st_size and data.startswith(self.previous))
+        require(not re.search(rb"\bSTOP\b", data))
+        self.previous = data
+
+    def __call__(self, tool, *args):
+        self.check()
+        call(tool, *args)
+        self.check()
+
+
+def ready(play):
     for name in (".game-run-active", ".game-session-snapshot.ok", "game.lock"):
         path = HOST / name
         if not path.is_file() or path.is_symlink():
@@ -201,8 +236,8 @@ def ready():
         try:
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError:
-            call("game-ready")
-            call("game-front-check")
+            play("game-ready")
+            play("game-front-check")
             return
     raise ValueError
 
@@ -219,7 +254,7 @@ def already_past(past, frame, current):
     return False
 
 
-def observe(stem, step, reference, past):
+def observe(play, stem, step, reference, past):
     # Retry only a visual mismatch. Each observation needs fresh guards and evidence.
     started = time.monotonic()
     for index in range(OBSERVATIONS):
@@ -227,8 +262,8 @@ def observe(stem, step, reference, past):
             time.sleep(max(0, started + index * 2 - time.monotonic()))
         suffix = f"-try{index + 1}" if index else ""
         frame = stem.with_name(stem.name + suffix + ".png")
-        ready()
-        call("game-shot", frame)
+        ready(play)
+        play("game-shot", frame)
         current = preview(frame.read_bytes())
         if matches(step, reference, current):
             return frame, True
@@ -243,20 +278,21 @@ def replay(run, route, selection=None):
     steps = [(step, recorded(step.reference)) for step in plan]
     past = [(step, recorded(step.reference)) for step in PAST_NOTICE] if route == "notice" else []
     directory = EVIDENCE / run
+    play = Playback(directory)
     for i, (step, reference) in enumerate(steps, 1):
-        frame, send = observe(directory / f"auto-{route}-{i}", step, reference, past)
+        frame, send = observe(play, directory / f"auto-{route}-{i}", step, reference, past)
         if frame is None:
             log("wrong screen", route, i, step.reference)
             return 1
         if not send:
             continue
-        ready()
+        ready(play)
         log(frame.name, step.reference, "sending", *step.action)
-        call(*step.action)
+        play(*step.action)
         # Let panel fades finish; the next check, not the delay, confirms arrival.
         time.sleep(1.5)
-    ready()
-    call("game-shot", directory / f"auto-{route}-end.png")
+    ready(play)
+    play("game-shot", directory / f"auto-{route}-end.png")
     log("inspect result before continuing", route)
     return 0
 
