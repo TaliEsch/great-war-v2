@@ -52,6 +52,7 @@
 - **Language models never ship in the game.** They are used offline only, to test our own AI (exploit-hunting sparring partner) and to help design personas.
 - **Gemini is not a blocker.** Use it freely; fix weak tools (such as the simulator) rather than accept them. The simulator now has its own fidelity loop.
 - **WhatsApp:** only the Deep Front map-swap (Step 2) result.
+- **Division of labour on Deep Front (20 Dec, ~14:00).** Gemini writes the DLL/engine patches; Claude reviews each and opens a `claude/` PR; the lead reviews those PRs, runs the guarded Step runs, and implements the Lua/XML side itself (depth tables and region data, the rules deciding when a deeper map applies, carry-over rules, and the deeper-map authoring rule that keeps strip C clear). The three-layer rule still governs: C++ provides primitives, Lua holds the rules.
 
 ## 20 Dec · field switch and Lua bridge
 
