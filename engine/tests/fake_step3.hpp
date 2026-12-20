@@ -21,6 +21,7 @@ namespace tgwv2::fake_step3 {
 
 using bridge::kLuaGlobalsIndex;
 using bridge::kLuaOk;
+using bridge::kLuaRegistryIndex;
 using bridge::kLuaTBoolean;
 using bridge::kLuaTFunction;
 using bridge::kLuaTNil;
@@ -62,7 +63,7 @@ struct FakeEntry {
 
 struct FakeTable {
     int mt_id = -1;
-    std::array<FakeEntry, 16> entries{};
+    std::array<FakeEntry, 24> entries{};
 };
 
 struct FakeClosure {
@@ -76,13 +77,14 @@ struct FakeVm {
     int top = 0;
     int active_closure = -1;
     int globals_tid = 0;
+    int registry_tid = 1;
     int localg_tid = -1;
     int sandbox_tid = -1;
     int blacklisted_count = 0;
     int orig_setup_calls = 0;
     std::array<FakeTable, 32> tables{};
     int table_count = 0;
-    std::array<FakeClosure, 32> closures{};
+    std::array<FakeClosure, 40> closures{};
     int closure_count = 0;
 };
 
@@ -157,6 +159,9 @@ inline int resolve_abs(const FakeVm* vm, int idx) {
 }
 
 inline FakeVal read_slot(const FakeVm* vm, int idx) {
+    if (idx == kLuaRegistryIndex) {
+        return {.type = kLuaTTable, .table_id = vm->registry_tid};
+    }
     if (idx == kLuaGlobalsIndex) {
         return {.type = kLuaTTable, .table_id = vm->globals_tid};
     }
@@ -568,6 +573,7 @@ inline int fake_err_cb(LuaState* state) {
 inline void init_vm(FakeVm& vm) {
     vm = {};
     vm.globals_tid = new_table(&vm);
+    vm.registry_tid = new_table(&vm);
     const int mod_sandbox = new_table(&vm);
     vm.sandbox_tid = new_table(&vm);
     const int mod_saveload = new_table(&vm);

@@ -71,7 +71,7 @@ function store.start(runtime, round, saved, loading)
             assert(type(slot) == 'table', 'invalid module slot')
             assert(slot.disabled == nil or slot.disabled == true, 'invalid disabled flag')
             assert(
-                slot.version == m.version and m.valid(slot.data, util.copy(item.data), round, util),
+                slot.version == m.version and m.valid(util.copy(slot.data), util.copy(item.data), round, util),
                 'incompatible module state'
             )
         end
@@ -99,7 +99,8 @@ function store.start(runtime, round, saved, loading)
         end
     end
     check_active()
-    return root
+    -- Check the whole tree including fresh module IDs and versions, not just restored slots.
+    return util.copy(root)
 end
 
 return store
