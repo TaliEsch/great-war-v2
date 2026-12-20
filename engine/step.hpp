@@ -8,6 +8,7 @@
 #include <cstdint>
 #include <string_view>
 
+#include "bridge_spec.hpp"
 #include "maps.hpp"
 #include "spec.hpp"
 
@@ -55,10 +56,12 @@ enum class HookErr : std::uint8_t {
     kProtectFailed = 5,
     kCasRace = 6,
     kFindFnPrologue = 7,
+    kApiPrologue = 8,
 };
 enum class RunMode : std::uint8_t {
     kObserve = 1,
     kSwap = 2,
+    kBridge = 3,
 };
 constexpr const char* spec_err_name(SpecErr err) {
     switch (err) {
@@ -93,6 +96,8 @@ constexpr const char* hook_err_name(HookErr err) {
         return "cas_race";
     case HookErr::kFindFnPrologue:
         return "find_fn_prologue";
+    case HookErr::kApiPrologue:
+        return "api_prologue";
     case HookErr::kSkipped:
     default:
         return "skipped";
@@ -103,6 +108,33 @@ struct HookInstallResult {
     void* trampoline = nullptr;
     HookErr error = HookErr::kSkipped;
 };
+inline constexpr std::size_t kKvMaxEntries = 16U;
+inline constexpr std::size_t kKvMaxKeyBytes = 64U;
+inline constexpr std::size_t kKvMaxValBytes = 16384U;
+struct KvView {
+    const char* data = nullptr;
+    DWORD length = 0;
+};
+struct KvOut {
+    char* data = nullptr;
+    DWORD cap = 0;
+    DWORD length = 0;
+    bool found = false;
+};
+inline bool valid_kv_key(KvView key) {
+    if (key.data == nullptr || key.length == 0UL || key.length > kKvMaxKeyBytes) {
+        return false;
+    }
+    for (DWORD i = 0; i < key.length; ++i) {
+        const char c = key.data[i];
+        const bool alnum = (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9');
+        const bool punct = c == '_' || c == '.' || c == ':' || c == '-';
+        if (!alnum && !punct) {
+            return false;
+        }
+    }
+    return true;
+}
 struct ObserveHost {
     DWORD abi = 0;
     DWORD size = 0;
@@ -111,6 +143,10 @@ struct ObserveHost {
     DWORD image_size = 0;
     HookInstallResult (*install_hook)(const HookRequest* request) = nullptr;
     bool (*write_log)(const char* text, DWORD length) = nullptr;
+    bool (*kv_set)(KvView key, KvView value) = nullptr;
+    bool (*kv_get)(KvView key, KvOut* out) = nullptr;
+    bool (*kv_del)(KvView key) = nullptr;
+    void (*kv_clear)() = nullptr;
 };
 struct ObserveArgs {
     HANDLE log = INVALID_HANDLE_VALUE;
@@ -119,6 +155,7 @@ struct ObserveArgs {
     const spec::Step1Spec* layout = nullptr;
     RunMode mode = RunMode::kObserve;
     const maps::MapTable* map_table = nullptr;
+    const bridge_spec::BridgeSpec* bridge_layout = nullptr;
 };
 struct ObserveResult {
     DWORD module = 0;
@@ -141,6 +178,7 @@ using HostQuery = const HostApi* (*)();
 using ModuleQuery = DWORD (*)(DWORD, const char*);
 using ModuleObserve = DWORD (*)(const ObserveHost*, const spec::Step1Spec*, HookErr*);
 using ModuleSwap = DWORD (*)(const ObserveHost*, const spec::Step1Spec*, const maps::MapTable*, HookErr*);
+using ModuleBridge = DWORD (*)(const ObserveHost*, const bridge_spec::BridgeSpec*, HookErr*);
 
 inline bool module_path(HMODULE module, Path& path) {
     const DWORD size = GetModuleFileNameW(module, path.data(), MAX_PATH);
@@ -226,6 +264,9 @@ inline bool executable_addr(const void* ptr) {
     return committed_region(ptr, mbi, prot) && (prot == PAGE_EXECUTE || prot == PAGE_EXECUTE_READ ||
                                                 prot == PAGE_EXECUTE_READWRITE || prot == PAGE_EXECUTE_WRITECOPY);
 }
+inline DWORD check_module_abi(DWORD host_abi, const char* revision) {
+    return (host_abi == kAbi && revision != nullptr && kRevision == revision) ? kAbi : 0UL;
+}
 inline bool write_flushed(HANDLE log, const char* data, DWORD length) {
     DWORD written = 0;
     return log != INVALID_HANDLE_VALUE && data != nullptr && length != 0UL &&
@@ -238,6 +279,7 @@ HookInstallResult install_x64_hook(const unsigned char* base, DWORD image_size, 
 DWORD arm_observer(const ObserveHost* host, const spec::Step1Spec* layout, HookErr* hook_err);
 DWORD arm_swapper(const ObserveHost* host, const spec::Step1Spec* layout, const maps::MapTable* table,
                   HookErr* hook_err);
+DWORD arm_bridge(const ObserveHost* host, const bridge_spec::BridgeSpec* layout, HookErr* hook_err);
 namespace proxy {
 // Declare the eight-argument exports here so their MinGW symbols retain external linkage for version.def.
 template <int Slot, typename... Args> DWORD WINAPI forward_wide_version_export(Args... args);

@@ -10,6 +10,7 @@
 namespace tgwv2::spec {
 
 inline constexpr unsigned long kBuildId = 17044257UL;
+inline constexpr std::size_t kMinApiPrologueBytes = 8U;
 inline constexpr std::size_t kMinPrologueBytes = 16U;
 inline constexpr std::size_t kMaxPrologueBytes = 32U;
 inline constexpr std::size_t kMaxSpecBytes = 2048U;
@@ -129,13 +130,13 @@ constexpr bool parse_hex32(std::string_view text, unsigned long& out) {
     return true;
 }
 
-constexpr bool parse_hex_bytes(std::string_view text, std::array<unsigned char, kMaxPrologueBytes>& dst,
-                               unsigned long& len_out) {
+constexpr bool parse_hex_bytes_min(std::string_view text, std::array<unsigned char, kMaxPrologueBytes>& dst,
+                                   unsigned long& len_out, std::size_t min_bytes) {
     if ((text.size() % 2U) != 0U) {
         return false;
     }
     const std::size_t count = text.size() / 2U;
-    if (count < kMinPrologueBytes || count > kMaxPrologueBytes) {
+    if (count < min_bytes || count > kMaxPrologueBytes) {
         return false;
     }
     for (std::size_t i = 0; i < count; ++i) {
@@ -148,6 +149,11 @@ constexpr bool parse_hex_bytes(std::string_view text, std::array<unsigned char, 
     }
     len_out = static_cast<unsigned long>(count);
     return true;
+}
+
+constexpr bool parse_hex_bytes(std::string_view text, std::array<unsigned char, kMaxPrologueBytes>& dst,
+                               unsigned long& len_out) {
+    return parse_hex_bytes_min(text, dst, len_out, kMinPrologueBytes);
 }
 
 struct HexField {

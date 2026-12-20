@@ -531,14 +531,34 @@ struct WriteSpecOpts {
     bool corrupt_find_prologue = false;
 };
 
-inline bool write_fake_spec(const Path& out_path, WriteSpecOpts opts) {
-    init_world();
+inline DWORD current_image_size(DWORD override_size) {
+    if (override_size != 0UL) {
+        return override_size;
+    }
     const auto* base = reinterpret_cast<const unsigned char*>(GetModuleHandleW(nullptr));
     IMAGE_DOS_HEADER dos{};
     IMAGE_NT_HEADERS64 nt{};
     std::memcpy(&dos, base, sizeof(dos));
     std::memcpy(&nt, base + dos.e_lfanew, sizeof(nt));
-    const DWORD img_size = opts.image_size_override != 0UL ? opts.image_size_override : nt.OptionalHeader.SizeOfImage;
+    return nt.OptionalHeader.SizeOfImage;
+}
+
+inline bool write_bytes_file(const Path& out_path, const char* data, int len) {
+    if (len <= 0) {
+        return false;
+    }
+    HANDLE f = CreateFileW(out_path.data(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+    if (f == INVALID_HANDLE_VALUE) {
+        return false;
+    }
+    DWORD written = 0;
+    const bool ok = WriteFile(f, data, static_cast<DWORD>(len), &written, nullptr) != 0 && std::cmp_equal(written, len);
+    return CloseHandle(f) != 0 && ok;
+}
+
+inline bool write_fake_spec(const Path& out_path, WriteSpecOpts opts) {
+    init_world();
+    const DWORD img_size = current_image_size(opts.image_size_override);
     const auto* fn_bytes = reinterpret_cast<const unsigned char*>(&fake_get_instance_data);
     const unsigned long patch_len = detect_patch_len(fn_bytes);
     if (patch_len < 5UL || patch_len > 8UL) {
@@ -560,14 +580,7 @@ inline bool write_fake_spec(const Path& out_path, WriteSpecOpts opts) {
     if (n <= 0 || static_cast<std::size_t>(n) >= buf.size()) {
         return false;
     }
-    HANDLE f = CreateFileW(out_path.data(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
-    if (f == INVALID_HANDLE_VALUE) {
-        return false;
-    }
-    DWORD written = 0;
-    const bool ok =
-        WriteFile(f, buf.data(), static_cast<DWORD>(n), &written, nullptr) != 0 && std::cmp_equal(written, n);
-    return CloseHandle(f) != 0 && ok;
+    return write_bytes_file(out_path, buf.data(), n);
 }
 
 inline std::array<CallResult, 4> run_four_stages() {
