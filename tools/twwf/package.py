@@ -1075,7 +1075,11 @@ def token_archive(rev, out, validate):
     script = "tools/lua/V2_TESTToken.lua"
     files[LUA + "MapScripts/V2_TESTToken.lua"] = snapshot(rev, [script])[script]
     _test_identity(
-        files, "token", "Allied 1916. Save and restart control only.", "SAVE   /   TOKEN", "ALLIED    /    1916"
+        files,
+        "rows",
+        "Allied 1916. Save 128 short rows. Restart control only.",
+        "SAVE   /   ROWS",
+        "ALLIED    /    1916",
     )
     return _test_archive(rev, out, files, "token", validate)
 

@@ -28,10 +28,13 @@ function util.copy(value)
             end
             return out
         end
+        -- A large string can crash autosave. Reject oversized keys and values rather than truncate.
+        if type(x) == 'string' then
+            assert(#x <= 128 and not string.find(x, '%z'), 'unsafe save string')
+            return x
+        end
         assert(
-            type(x) == 'boolean'
-                or (type(x) == 'string' and #x <= 128 and not string.find(x, '%z'))
-                or (type(x) == 'number' and math.abs(x) < math.huge),
+            type(x) == 'boolean' or (type(x) == 'number' and math.abs(x) < math.huge),
             'unsupported state value'
         )
         return x
