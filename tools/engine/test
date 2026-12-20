@@ -305,3 +305,83 @@ check_step3_case() (
 for scenario in step3-other step3-bad-pin step3-no-spec step3-bad-spec step3-bad-imagesize step3-bad-api-prologue step3-bad-hook-prologue step3-positive step3-writes; do
     check_step3_case "$scenario"
 done
+check_step4_case() (
+    local name=$1 exe=InstanceServerG64.exe line1='' line2='' marker=tgwv2_run.marker
+    mkdir "$name"; cd "$name"
+    local dir=$PWD/play-evidence/P108a/loader
+    mkdir -p "$dir"
+    cp -r "$prod/tgwv2_modules" .
+    cp "$scratch/version.dll" .
+    printf 'enable=1\nstep=4\nrun_id=P108a\nlog_dir=Z:%s\n' "${dir//\//\\}" > "$marker"
+    cp "$scratch/fake.exe" "$exe"
+    write_s4_base() {
+        local bmode=$1 cmode=$2
+        timeout 30 "${isolated[@]}" "$wine/wine" "$PWD/$exe" step2-write-spec >spec-output 2>&1 || fail "$name: s2 spec"
+        timeout 30 "${isolated[@]}" "$wine/wine" "$PWD/$exe" "$bmode" >>spec-output 2>&1 || fail "$name: s3 spec"
+        timeout 30 "${isolated[@]}" "$wine/wine" "$PWD/$exe" "$cmode" >>spec-output 2>&1 || fail "$name: s4 spec"
+        printf 'schema=1\nregion,depth,faction,instance_name,marker\n20,2,ALLIED,SYNTH_MAP_DEEP_1918,-1\n' > tgwv2_modules/step2.maps
+    }
+    case $name in
+        step4-no-spec)
+            timeout 30 "${isolated[@]}" "$wine/wine" "$PWD/$exe" step2-write-spec >spec-output 2>&1 || fail "$name: s2 spec"
+            timeout 30 "${isolated[@]}" "$wine/wine" "$PWD/$exe" step3-write-spec >>spec-output 2>&1 || fail "$name: s3 spec"
+            line1='step=4 trigger=attach marker=1 path=1 match=1 pin_err=0'
+            line2='host=1 host_abi=1 module=0 module_abi=0 spec=0 spec_err=open table=0 table_err=skipped entries=0 mode=carryover log_only=1 hooks=0 hook_err=skipped armed=0 shutdown=1' ;;
+        step4-logonly-mismatch)
+            write_s4_base step3-write-spec step4-write-spec-writes
+            line1='step=4 trigger=attach marker=1 path=1 match=1 pin_err=0'
+            line2='host=1 host_abi=1 module=0 module_abi=0 spec=0 spec_err=parse table=1 table_err=none entries=1 mode=carryover log_only=0 hooks=0 hook_err=skipped armed=0 shutdown=1' ;;
+        step4-bad-helper)
+            write_s4_base step3-write-spec step4-write-spec-bad-helper
+            line1='step=4 trigger=attach marker=1 path=1 match=1 pin_err=0'
+            line2='host=1 host_abi=1 module=1 module_abi=1 spec=1 spec_err=none table=1 table_err=none entries=1 mode=carryover log_only=1 hooks=0 hook_err=api_prologue armed=0 shutdown=1' ;;
+        step4-bad-hook)
+            write_s4_base step3-write-spec step4-write-spec-bad-hook
+            line1='step=4 trigger=attach marker=1 path=1 match=1 pin_err=0'
+            line2='host=1 host_abi=1 module=1 module_abi=1 spec=1 spec_err=none table=1 table_err=none entries=1 mode=carryover log_only=1 hooks=0 hook_err=prologue_mismatch armed=0 shutdown=1' ;;
+        step4-bad-bridge-api)
+            write_s4_base step3-write-spec-bad-api step4-write-spec
+            line1='step=4 trigger=attach marker=1 path=1 match=1 pin_err=0'
+            line2='host=1 host_abi=1 module=1 module_abi=1 spec=1 spec_err=none table=1 table_err=none entries=1 mode=carryover log_only=1 hooks=0 hook_err=api_prologue armed=0 shutdown=1' ;;
+        step4-positive)
+            write_s4_base step3-write-spec step4-write-spec
+            line1='step=4 trigger=attach marker=1 path=1 match=1 pin_err=0'
+            line2='host=1 host_abi=1 module=1 module_abi=1 spec=1 spec_err=none table=1 table_err=none entries=1 mode=carryover log_only=1 hooks=6 hook_err=none armed=1 shutdown=0' ;;
+        step4-writes)
+            write_s4_base step3-write-spec-writes step4-write-spec-writes
+            line1='step=4 trigger=attach marker=1 path=1 match=1 pin_err=0'
+            line2='host=1 host_abi=1 module=1 module_abi=1 spec=1 spec_err=none table=1 table_err=none entries=1 mode=carryover log_only=0 hooks=6 hook_err=none armed=1 shutdown=0' ;;
+    esac
+    timeout 30 "${isolated[@]}" "$wine/wine" "$PWD/$exe" "$name" >wine-output 2>&1 || fail "$name: step4 test ($?)"
+    shopt -s nullglob dotglob
+    local files=("$dir"/*)
+    [[ ${#files[@]} == 1 && ${files[0]##*/} =~ ^step4-([1-9][0-9]*)\.log$ ]] || fail "$name: expected one step4 log"
+    local pid=${BASH_REMATCH[1]} utc
+    utc=$(cut -d' ' -f1 < "${files[0]}" | head -1)
+    [[ $utc =~ ^utc=[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$ ]] || fail "$name: UTC"
+    printf '%s process=InstanceServerG64.exe pid=%s revision=%s build=17044257 %s\n%s\n' \
+        "$utc" "$pid" "$revision" "$line1" "$line2" | cmp -s - <(head -n 2 "${files[0]}") || fail "$name: header bytes"
+    if [[ $name == step4-positive ]]; then
+        grep -q 'event=swap .* override=1 reason=override_applied$' "${files[0]}" || fail "$name: swap"
+        grep -q 'event=df_native_recreate dry_run=1 allow=0$' "${files[0]}" || fail "$name: recreate dry_run"
+        grep -q 'event=df_set_health dry_run=1 obj_id=10 ' "${files[0]}" || fail "$name: hp dry_run"
+        grep -q 'event=df_remove dry_run=1 obj_id=10$' "${files[0]}" || fail "$name: remove dry_run"
+        grep -q 'event=df_remove_refused reason=occupied obj_id=20$' "${files[0]}" || fail "$name: occ refused"
+        grep -q 'event=df_before_cache region=32$' "${files[0]}" || fail "$name: before_cache"
+    elif [[ $name == step4-writes ]]; then
+        grep -q 'event=swap .* override=1 reason=override_applied$' "${files[0]}" || fail "$name: swap"
+        grep -q 'event=df_recreate suppressed=1$' "${files[0]}" || fail "$name: recreate suppressed"
+        grep -q 'event=df_set_health dry_run=0 obj_id=10 cur=800\.0 target=400\.0 dmg=400\.0$' "${files[0]}" || fail "$name: hp set"
+        grep -q 'event=df_remove_refused reason=occupied obj_id=20$' "${files[0]}" || fail "$name: occ refused"
+        grep -q 'event=df_remove_refused reason=unverified obj_id=30$' "${files[0]}" || fail "$name: bad vt refused"
+        grep -q 'event=df_remove dry_run=0 obj_id=40 ok=1$' "${files[0]}" || fail "$name: non-trench ok"
+        grep -q 'event=df_remove dry_run=0 obj_id=10 ok=1$' "${files[0]}" || fail "$name: remove ok"
+        grep -q 'event=df_load_save kind=tactical_return kv_cleared=0$' "${files[0]}" || fail "$name: tactical return"
+        grep -q 'event=df_load_save kind=manual_load kv_cleared=1$' "${files[0]}" || fail "$name: manual load clear"
+        grep -q 'event=df_vm_empty cleared_tactical_return=1$' "${files[0]}" || fail "$name: vm empty clear"
+    fi
+    echo "Step 4 synthetic: $name"
+)
+for scenario in step4-no-spec step4-logonly-mismatch step4-bad-helper step4-bad-hook step4-bad-bridge-api step4-positive step4-writes; do
+    check_step4_case "$scenario"
+done

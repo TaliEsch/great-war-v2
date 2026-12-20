@@ -19,6 +19,7 @@ struct HostState {
     const unsigned char* image_base = nullptr;
     DWORD image_size = 0;
     DWORD hook_count = 0;
+    CarryoverOps carryover_ops{};
 };
 
 struct KvSlot {
@@ -210,45 +211,45 @@ DWORD invoke_module_arm(HMODULE feature, const ObserveHost& iface, const Observe
     return obs_fn != nullptr ? obs_fn(&iface, args.layout, &hook_err) : 0UL;
 }
 
-void write_armed_header(const ObserveArgs& args, DWORD hooks) {
-    static_cast<void>(write_flushed(args.log, args.line1, args.line1_len));
-    std::array<char, 256> line2{};
-    int size = 0;
+int format_armed_line2(std::array<char, 288>& line2, const ObserveArgs& args, DWORD hooks) {
+    const unsigned long entries = args.map_table != nullptr ? static_cast<unsigned long>(args.map_table->count) : 0;
+    if (args.mode == RunMode::kCarryover) {
+        const unsigned long log_only = args.carryover_layout != nullptr ? args.carryover_layout->log_only : 1UL;
+        return _snprintf(line2.data(), line2.size(),
+                         "host=1 host_abi=1 module=1 module_abi=1 spec=1 spec_err=none table=1 table_err=none "
+                         "entries=%lu mode=carryover log_only=%lu hooks=%lu hook_err=none armed=1 shutdown=0\n",
+                         entries, log_only, hooks);
+    }
     if (args.mode == RunMode::kBridge) {
         const unsigned long log_only = args.bridge_layout != nullptr ? args.bridge_layout->log_only : 1UL;
-        size = _snprintf(line2.data(), line2.size(),
+        return _snprintf(line2.data(), line2.size(),
                          "host=1 host_abi=1 module=1 module_abi=1 spec=1 spec_err=none mode=bridge log_only=%lu "
                          "hooks=%lu hook_err=none armed=1 shutdown=0\n",
                          log_only, hooks);
-    } else if (args.mode == RunMode::kSwap) {
-        const unsigned long entries = args.map_table != nullptr ? static_cast<unsigned long>(args.map_table->count) : 0;
-        size = _snprintf(line2.data(), line2.size(),
+    }
+    if (args.mode == RunMode::kSwap) {
+        return _snprintf(line2.data(), line2.size(),
                          "host=1 host_abi=1 module=1 module_abi=1 spec=1 spec_err=none table=1 table_err=none "
                          "entries=%lu mode=swap hooks=%lu hook_err=none armed=1 shutdown=0\n",
                          entries, hooks);
-    } else {
-        size = _snprintf(line2.data(), line2.size(),
-                         "host=1 host_abi=1 module=1 module_abi=1 spec=1 spec_err=none mode=observe hooks=%lu "
-                         "hook_err=none armed=1 shutdown=0\n",
-                         hooks);
     }
+    return _snprintf(line2.data(), line2.size(),
+                     "host=1 host_abi=1 module=1 module_abi=1 spec=1 spec_err=none mode=observe hooks=%lu "
+                     "hook_err=none armed=1 shutdown=0\n",
+                     hooks);
+}
+
+void write_armed_header(const ObserveArgs& args, DWORD hooks) {
+    static_cast<void>(write_flushed(args.log, args.line1, args.line1_len));
+    std::array<char, 288> line2{};
+    const int size = format_armed_line2(line2, args, hooks);
     if (size > 0 && static_cast<std::size_t>(size) < line2.size()) {
         static_cast<void>(write_flushed(args.log, line2.data(), static_cast<DWORD>(size)));
     }
 }
 
-ObserveResult arm_loaded_module(HMODULE feature, const ObserveArgs& args, const unsigned char* base, DWORD image_size) {
-    auto* query = reinterpret_cast<ModuleQuery>(GetProcAddress(feature, "tgwv2_module_get_info"));
-    const DWORD abi = query == nullptr ? 0UL : query(kAbi, kGit);
-    if (abi != kAbi) {
-        return fail_observe(feature, {.module = 1, .module_abi = 0, .spec_ok = 1, .spec_err = SpecErr::kNone});
-    }
-    HostState& state = host_state();
-    AcquireSRWLockExclusive(&state.lock);
-    state.log = args.log;
-    state.image_base = base;
-    state.image_size = image_size;
-    const ObserveHost iface{
+ObserveHost build_observe_host(const unsigned char* base, DWORD image_size, const CarryoverOps* ext) {
+    return {
         .abi = kAbi,
         .size = sizeof(ObserveHost),
         .revision = kGit,
@@ -260,10 +261,113 @@ ObserveResult arm_loaded_module(HMODULE feature, const ObserveArgs& args, const 
         .kv_get = &host_kv_get,
         .kv_del = &host_kv_del,
         .kv_clear = &host_kv_clear,
+        .ext = ext,
     };
+}
+
+bool module_abi_ok(HMODULE mod) {
+    auto* query = reinterpret_cast<ModuleQuery>(GetProcAddress(mod, "tgwv2_module_get_info"));
+    return query != nullptr && query(kAbi, kGit) == kAbi;
+}
+
+ObserveResult fail_pair(HMODULE df, HMODULE br, ObserveResult result) {
+    const bool br_ok = br == nullptr || FreeLibrary(br) != 0;
+    const bool df_ok = df == nullptr || FreeLibrary(df) != 0;
+    result.released = (br_ok && df_ok) ? 1UL : 0UL;
+    return result;
+}
+
+bool preflight_api_list(const unsigned char* base, DWORD image_size, const bridge_spec::ApiSpec* list,
+                        std::size_t count) {
+    for (std::size_t i = 0; i < count; ++i) {
+        if (!verify_code_prologue(base, image_size, list[i].rva, list[i].prologue.data(), list[i].prologue_len)) {
+            return false;
+        }
+    }
+    return true;
+}
+
+bool preflight_hook_spec(const unsigned char* base, DWORD image_size, const bridge_spec::HookSpec& h) {
+    return verify_code_prologue(base, image_size, h.rva, h.prologue.data(), h.prologue_len);
+}
+
+bool preflight_carryover_specs(const unsigned char* base, DWORD image_size, const ObserveArgs& args,
+                               HookErr& hook_err) {
+    if (args.layout == nullptr || args.bridge_layout == nullptr || args.carryover_layout == nullptr ||
+        args.map_table == nullptr || args.map_table->count == 0U) {
+        hook_err = HookErr::kBounds;
+        return false;
+    }
+    const auto& cs = *args.carryover_layout;
+    const auto& s2 = *args.layout;
+    const auto& bs = *args.bridge_layout;
+    if (!preflight_api_list(base, image_size, cs.helpers.data(), cs.helpers.size()) ||
+        !preflight_api_list(base, image_size, bs.apis.data(), bs.apis.size())) {
+        hook_err = HookErr::kApiPrologue;
+        return false;
+    }
+    if (!verify_code_prologue(base, image_size, s2.find_inst_rva, s2.find_inst_prologue.data(),
+                              s2.find_inst_prologue_len)) {
+        hook_err = HookErr::kFindFnPrologue;
+        return false;
+    }
+    const bool hooks_ok =
+        preflight_hook_spec(base, image_size, cs.recreate_state) &&
+        preflight_hook_spec(base, image_size, cs.cache_data) && preflight_hook_spec(base, image_size, cs.load_save) &&
+        verify_code_prologue(base, image_size, s2.hook_rva, s2.prologue.data(), s2.prologue_len) &&
+        preflight_hook_spec(base, image_size, bs.call_global) && preflight_hook_spec(base, image_size, bs.lua_close);
+    if (!hooks_ok) {
+        hook_err = HookErr::kPrologueMismatch;
+        return false;
+    }
+    return true;
+}
+
+DWORD arm_carryover_chain(HMODULE df, HMODULE br, HostState& state, const ObserveArgs& args, HookErr& hook_err) {
+    if (!preflight_carryover_specs(state.image_base, state.image_size, args, hook_err)) {
+        return 0UL;
+    }
+    const ObserveHost base_iface = build_observe_host(state.image_base, state.image_size, nullptr);
+    auto* swap_fn = reinterpret_cast<ModuleSwap>(GetProcAddress(df, "tgwv2_module_swap"));
+    auto* carry_fn = reinterpret_cast<ModuleCarryover>(GetProcAddress(df, "tgwv2_module_carryover"));
+    auto* bridge_fn = reinterpret_cast<ModuleBridge>(GetProcAddress(br, "tgwv2_module_bridge"));
+    if (swap_fn == nullptr || carry_fn == nullptr || bridge_fn == nullptr) {
+        hook_err = HookErr::kBounds;
+        return 0UL;
+    }
+    state.carryover_ops = {};
+    const DWORD h_carry = carry_fn(&base_iface, args.carryover_layout, &state.carryover_ops, &hook_err);
+    if (h_carry == 0UL) {
+        return 0UL;
+    }
+    const DWORD h_swap = swap_fn(&base_iface, args.layout, args.map_table, &hook_err);
+    if (h_swap == 0UL) {
+        return 0UL;
+    }
+    const ObserveHost ext_iface = build_observe_host(state.image_base, state.image_size, &state.carryover_ops);
+    const DWORD h_bridge = bridge_fn(&ext_iface, args.bridge_layout, &hook_err);
+    if (h_bridge == 0UL) {
+        return 0UL;
+    }
+    return h_carry + h_swap + h_bridge;
+}
+
+ObserveResult run_arm_locked(HMODULE primary, HMODULE secondary, const ObserveArgs& args, const unsigned char* base,
+                             DWORD image_size) {
+    HostState& state = host_state();
+    AcquireSRWLockExclusive(&state.lock);
+    state.log = args.log;
+    state.image_base = base;
+    state.image_size = image_size;
     const DWORD hooks_before = state.hook_count;
     HookErr hook_err = HookErr::kSkipped;
-    const DWORD hooked = invoke_module_arm(feature, iface, args, hook_err);
+    DWORD hooked = 0UL;
+    if (args.mode == RunMode::kCarryover) {
+        hooked = arm_carryover_chain(primary, secondary, state, args, hook_err);
+    } else {
+        const ObserveHost iface = build_observe_host(base, image_size, nullptr);
+        hooked = invoke_module_arm(primary, iface, args, hook_err);
+    }
     if (hooked == 0UL) {
         const DWORD installed = state.hook_count - hooks_before;
         state.log = INVALID_HANDLE_VALUE;
@@ -276,7 +380,7 @@ ObserveResult arm_loaded_module(HMODULE feature, const ObserveArgs& args, const 
             .hooks = installed,
             .hook_err = hook_err,
         };
-        return installed != 0UL ? err_res : fail_observe(feature, err_res);
+        return installed != 0UL ? err_res : fail_pair(primary, secondary, err_res);
     }
     write_armed_header(args, hooked);
     ReleaseSRWLockExclusive(&state.lock);
@@ -292,7 +396,39 @@ ObserveResult arm_loaded_module(HMODULE feature, const ObserveArgs& args, const 
     };
 }
 
+ObserveResult arm_carryover_modules(const ObserveArgs& args, const unsigned char* base, DWORD image_size) {
+    HMODULE df = load_feature_module(L"TGWV2_DeepFront.dll");
+    if (df == nullptr) {
+        return {.module = 0, .module_abi = 0, .spec_ok = 1, .spec_err = SpecErr::kNone};
+    }
+    HMODULE br = load_feature_module(L"TGWV2_LuaBridge.dll");
+    if (br == nullptr) {
+        return fail_pair(df, nullptr, {.module = 0, .module_abi = 0, .spec_ok = 1, .spec_err = SpecErr::kNone});
+    }
+    if (!module_abi_ok(df) || !module_abi_ok(br)) {
+        return fail_pair(df, br, {.module = 1, .module_abi = 0, .spec_ok = 1, .spec_err = SpecErr::kNone});
+    }
+    return run_arm_locked(df, br, args, base, image_size);
+}
+
+ObserveResult arm_loaded_module(HMODULE feature, const ObserveArgs& args, const unsigned char* base, DWORD image_size) {
+    if (!module_abi_ok(feature)) {
+        return fail_observe(feature, {.module = 1, .module_abi = 0, .spec_ok = 1, .spec_err = SpecErr::kNone});
+    }
+    return run_arm_locked(feature, nullptr, args, base, image_size);
+}
+
 DWORD expected_image_size(const ObserveArgs& args) {
+    if (args.mode == RunMode::kCarryover) {
+        if (args.layout == nullptr || args.bridge_layout == nullptr || args.carryover_layout == nullptr ||
+            args.map_table == nullptr || args.map_table->count == 0U ||
+            args.layout->image_size != args.bridge_layout->image_size ||
+            args.layout->image_size != args.carryover_layout->image_size ||
+            args.bridge_layout->log_only != args.carryover_layout->log_only) {
+            return 0UL;
+        }
+        return args.layout->image_size;
+    }
     if (args.mode == RunMode::kBridge) {
         return args.bridge_layout != nullptr ? args.bridge_layout->image_size : 0UL;
     }
@@ -303,17 +439,19 @@ ObserveResult observe(const ObserveArgs* args) {
     if (args == nullptr || args->log == INVALID_HANDLE_VALUE || args->line1 == nullptr || args->line1_len == 0UL) {
         return {};
     }
-    const bool is_bridge = args->mode == RunMode::kBridge;
     const DWORD expected_size = expected_image_size(*args);
     if (expected_size == 0UL) {
-        return {};
+        return {.spec_ok = 0, .spec_err = SpecErr::kParse};
     }
     const auto* base = reinterpret_cast<const unsigned char*>(GetModuleHandleW(nullptr));
     const DWORD image_size = pe_image_size(base);
     if (image_size == 0UL || image_size != expected_size) {
         return {.spec_ok = 0, .spec_err = SpecErr::kImageSize};
     }
-    const std::wstring_view leaf = is_bridge ? L"TGWV2_LuaBridge.dll" : L"TGWV2_DeepFront.dll";
+    if (args->mode == RunMode::kCarryover) {
+        return arm_carryover_modules(*args, base, image_size);
+    }
+    const std::wstring_view leaf = args->mode == RunMode::kBridge ? L"TGWV2_LuaBridge.dll" : L"TGWV2_DeepFront.dll";
     HMODULE feature = load_feature_module(leaf);
     if (feature == nullptr) {
         return {.module = 0, .module_abi = 0, .spec_ok = 1, .spec_err = SpecErr::kNone};

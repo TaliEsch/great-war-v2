@@ -127,17 +127,36 @@ constexpr bool valid_api(unsigned long image_size, const ApiSpec& a) {
     return a.rva != 0UL && a.rva < image_size && a.prologue_len <= image_size - a.rva;
 }
 
-constexpr bool parse_header(std::string_view& text, BridgeSpec& out) {
+struct CommonHeader {
+    unsigned long schema = 0;
+    unsigned long build = 0;
+    unsigned long image_size = 0;
+    unsigned long log_only = 1;
+};
+
+constexpr bool parse_common_header(std::string_view& text, unsigned long expected_schema, CommonHeader& out) {
     std::string_view val;
-    const bool ok_s =
-        spec::detail::take_line(text, "schema", val) && spec::detail::parse_dec(val, out.schema) && out.schema == 3UL;
+    const bool ok_s = spec::detail::take_line(text, "schema", val) && spec::detail::parse_dec(val, out.schema) &&
+                      out.schema == expected_schema;
     const bool ok_b = ok_s && spec::detail::take_line(text, "build", val) && spec::detail::parse_dec(val, out.build) &&
                       out.build == spec::kBuildId;
     const bool ok_i = ok_b && spec::detail::take_line(text, "image_size", val) &&
                       spec::detail::parse_hex32(val, out.image_size) && out.image_size >= 0x1000UL;
-    const bool ok_l = ok_i && spec::detail::take_line(text, "log_only", val) &&
-                      spec::detail::parse_dec(val, out.log_only) && out.log_only <= 1UL;
-    const bool ok_m = ok_l && spec::detail::take_line(text, "off_managed_script", val) &&
+    return ok_i && spec::detail::take_line(text, "log_only", val) && spec::detail::parse_dec(val, out.log_only) &&
+           out.log_only <= 1UL;
+}
+
+constexpr bool parse_header(std::string_view& text, BridgeSpec& out) {
+    CommonHeader hdr{};
+    if (!parse_common_header(text, 3UL, hdr)) {
+        return false;
+    }
+    out.schema = hdr.schema;
+    out.build = hdr.build;
+    out.image_size = hdr.image_size;
+    out.log_only = hdr.log_only;
+    std::string_view val;
+    const bool ok_m = spec::detail::take_line(text, "off_managed_script", val) &&
                       spec::detail::parse_hex32(val, out.off_managed_script);
     const bool ok_st = ok_m && spec::detail::take_line(text, "off_script_state", val) &&
                        spec::detail::parse_hex32(val, out.off_script_state);

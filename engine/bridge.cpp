@@ -18,6 +18,7 @@ namespace {
 
 using bridge::kLuaGlobalsIndex;
 using bridge::kLuaOk;
+using bridge::kLuaRegistryIndex;
 using bridge::kLuaTBoolean;
 using bridge::kLuaTFunction;
 using bridge::kLuaTNumber;
@@ -28,6 +29,7 @@ using bridge::lua_upvalue_index;
 using bridge::LuaApi;
 using bridge::LuaCFunction;
 using bridge::LuaInteger;
+using bridge::LuaNumber;
 using bridge::LuaState;
 using bridge_spec::ApiId;
 using bridge_spec::BridgeSpec;
@@ -50,6 +52,14 @@ enum class PrimId : std::uint8_t {
     kKvGet = 6,
     kKvDel = 7,
     kKvClear = 8,
+    kSetNativeRecreate = 9,
+    kGetObjectHealth = 10,
+    kGetTrenchOccupied = 11,
+    kOnBeforeCacheTactical = 12,
+    kSetObjectHealth = 13,
+    kRemoveStructure = 14,
+    kIsTacticalReturn = 15,
+    kConsumeTacticalReturn = 16,
 };
 
 struct PrimEntry {
@@ -70,6 +80,21 @@ constexpr std::array<PrimEntry, 8> kPrimitives = {
     },
 };
 
+constexpr std::array<PrimEntry, 8> kCarryoverPrimitives = {
+    {
+        {.name = "Set_Native_Recreate", .id = PrimId::kSetNativeRecreate},
+        {.name = "Get_Object_Health", .id = PrimId::kGetObjectHealth},
+        {.name = "Get_Trench_Occupied", .id = PrimId::kGetTrenchOccupied},
+        {.name = "On_Before_Cache_Tactical", .id = PrimId::kOnBeforeCacheTactical},
+        {.name = "Set_Object_Health", .id = PrimId::kSetObjectHealth},
+        {.name = "Remove_Structure", .id = PrimId::kRemoveStructure},
+        {.name = "Is_Tactical_Return", .id = PrimId::kIsTacticalReturn},
+        {.name = "Consume_Tactical_Return", .id = PrimId::kConsumeTacticalReturn},
+    },
+};
+
+constexpr const char* kBeforeCacheRegKey = "__tgwv2_before_cache_tactical";
+
 struct VmSlot {
     LuaState* state = nullptr;
     DWORD id = 0;
@@ -86,8 +111,13 @@ struct BridgeState {
     void* orig_lua_close = nullptr;
     std::atomic<bool> armed{false};
     std::atomic<DWORD> next_vm_id{0};
+    std::atomic<LuaState*> before_cache_vm{nullptr};
     std::array<VmSlot, kMaxVms> vms{};
 };
+
+bool has_carryover(const BridgeState& st) {
+    return st.host.ext != nullptr && st.host.ext->abi == kAbi && st.host.ext->size == sizeof(CarryoverOps);
+}
 
 BridgeState& bridge_state() {
     static BridgeState state{};
@@ -115,18 +145,7 @@ class StackGuard {
 };
 
 void emit_utc_event(std::string_view body) {
-    const BridgeState& st = bridge_state();
-    if (st.host.write_log == nullptr || body.empty()) {
-        return;
-    }
-    SYSTEMTIME t{};
-    GetSystemTime(&t);
-    std::array<char, 768> line{};
-    const int n = _snprintf(line.data(), line.size(), "utc=%04d-%02d-%02dT%02d:%02d:%02dZ %.*s\n", t.wYear, t.wMonth,
-                            t.wDay, t.wHour, t.wMinute, t.wSecond, static_cast<int>(body.size()), body.data());
-    if (n > 0 && static_cast<std::size_t>(n) < line.size()) {
-        static_cast<void>(st.host.write_log(line.data(), static_cast<DWORD>(n)));
-    }
+    emit_utc_log_line(bridge_state().host, body);
 }
 
 std::size_t sanitize_ascii(const char* src, std::size_t len, char* dst, std::size_t cap) {
@@ -221,6 +240,7 @@ struct DetachInfo {
     bool found = false;
     DWORD id = 0;
     DWORD calls = 0;
+    DWORD remaining = 0;
 };
 
 DetachInfo unregister_vm(LuaState* state) {
@@ -229,9 +249,12 @@ DetachInfo unregister_vm(LuaState* state) {
     AcquireSRWLockExclusive(&st.vm_lock);
     for (auto& slot : st.vms) {
         if (slot.state == state) {
-            info = {.found = true, .id = slot.id, .calls = slot.calls};
+            info.found = true;
+            info.id = slot.id;
+            info.calls = slot.calls;
             slot = {};
-            break;
+        } else if (slot.state != nullptr) {
+            info.remaining += 1UL;
         }
     }
     ReleaseSRWLockExclusive(&st.vm_lock);
@@ -267,7 +290,7 @@ int handle_get_info(const BridgeState& st, LuaState* state) {
     if (api.checkstack(state, 4) == 0) {
         return push_err(api, state, "ERR_STACK: cannot grow Lua stack");
     }
-    api.createtable(state, 0, 7);
+    api.createtable(state, 0, 8);
     api.pushlstring(state, kBridgeVersion.data(), kBridgeVersion.size());
     api.setfield(state, -2, "bridge_version");
     api.pushinteger(state, static_cast<LuaInteger>(kAbi));
@@ -282,6 +305,8 @@ int handle_get_info(const BridgeState& st, LuaState* state) {
     api.setfield(state, -2, "log_only");
     api.pushboolean(state, st.armed.load(std::memory_order_acquire) ? 1 : 0);
     api.setfield(state, -2, "enabled");
+    api.pushboolean(state, has_carryover(st) ? 1 : 0);
+    api.setfield(state, -2, "carryover");
     return 1;
 }
 
@@ -510,13 +535,199 @@ int handle_kv_clear(const BridgeState& st, LuaState* state) {
     return 1;
 }
 
-const BridgeState* active_bridge(LuaState* state) noexcept {
+int push_carry_err(const LuaApi& api, LuaState* state, CarryErr err) {
+    switch (err) {
+    case CarryErr::kLogOnly:
+        return push_err(api, state, "ERR_LOG_ONLY: carryover is in log_only mode");
+    case CarryErr::kBadObject:
+        return push_err(api, state, "ERR_BAD_OBJECT: object not found");
+    case CarryErr::kBadComponent:
+        return push_err(api, state, "ERR_BAD_COMPONENT: component missing or vtable mismatch");
+    case CarryErr::kBadRange:
+        return push_err(api, state, "ERR_ARG_RANGE: value out of valid range");
+    case CarryErr::kOccupied:
+        return push_err(api, state, "ERR_OCCUPIED: trench is occupied");
+    case CarryErr::kCallFailed:
+        return push_err(api, state, "ERR_CALL_FAILED: engine call returned false");
+    case CarryErr::kUnavailable:
+    case CarryErr::kOk:
+    default:
+        return push_err(api, state, "ERR_UNAVAILABLE: carryover extension unavailable");
+    }
+}
+
+bool read_obj_id_arg(const LuaApi& api, LuaState* state, DWORD& out_id) {
+    if (api.gettop(state) < 1 || api.type(state, 1) != kLuaTNumber) {
+        return false;
+    }
+    const LuaNumber raw = api.tonumber(state, 1);
+    if (raw < 1.0 || raw > 2147483647.0 || !(raw == raw)) {
+        return false;
+    }
+    const auto id = static_cast<DWORD>(raw);
+    if (static_cast<LuaNumber>(id) != raw) {
+        return false;
+    }
+    out_id = id;
+    return true;
+}
+
+int handle_set_native_recreate(const BridgeState& st, LuaState* state) {
+    const LuaApi& api = st.api;
+    if (!has_carryover(st) || st.host.ext->set_native_recreate == nullptr) {
+        return push_carry_err(api, state, CarryErr::kUnavailable);
+    }
+    if (api.gettop(state) < 1 || api.type(state, 1) != kLuaTBoolean) {
+        return push_err(api, state, "ERR_ARG_TYPE: Set_Native_Recreate expects boolean");
+    }
+    const CarryErr err = st.host.ext->set_native_recreate(api.toboolean(state, 1) != 0);
+    if (err != CarryErr::kOk) {
+        return push_carry_err(api, state, err);
+    }
+    api.pushboolean(state, 1);
+    return 1;
+}
+
+int handle_get_object_health(const BridgeState& st, LuaState* state) {
+    const LuaApi& api = st.api;
+    if (!has_carryover(st) || st.host.ext->get_object_health == nullptr) {
+        return push_carry_err(api, state, CarryErr::kUnavailable);
+    }
+    DWORD obj_id = 0;
+    if (!read_obj_id_arg(api, state, obj_id)) {
+        return push_err(api, state, "ERR_ARG_VALUE: Get_Object_Health expects positive integer obj_id");
+    }
+    HealthSample sample{};
+    const CarryErr err = st.host.ext->get_object_health(obj_id, &sample);
+    if (err != CarryErr::kOk) {
+        return push_carry_err(api, state, err);
+    }
+    api.pushnumber(state, static_cast<LuaNumber>(sample.current));
+    api.pushnumber(state, static_cast<LuaNumber>(sample.max));
+    return 2;
+}
+
+int handle_get_trench_occupied(const BridgeState& st, LuaState* state) {
+    const LuaApi& api = st.api;
+    if (!has_carryover(st) || st.host.ext->get_trench_occupied == nullptr) {
+        return push_carry_err(api, state, CarryErr::kUnavailable);
+    }
+    DWORD obj_id = 0;
+    if (!read_obj_id_arg(api, state, obj_id)) {
+        return push_err(api, state, "ERR_ARG_VALUE: Get_Trench_Occupied expects positive integer obj_id");
+    }
+    bool occupied = false;
+    const CarryErr err = st.host.ext->get_trench_occupied(obj_id, &occupied);
+    if (err != CarryErr::kOk) {
+        return push_carry_err(api, state, err);
+    }
+    api.pushboolean(state, occupied ? 1 : 0);
+    return 1;
+}
+
+int handle_on_before_cache_tactical(BridgeState& st, LuaState* state) {
+    const LuaApi& api = st.api;
+    if (!has_carryover(st) || st.host.ext->set_before_cache_notify == nullptr) {
+        return push_carry_err(api, state, CarryErr::kUnavailable);
+    }
+    if (api.gettop(state) < 1) {
+        return push_err(api, state, "ERR_ARG_COUNT: On_Before_Cache_Tactical expects function or nil");
+    }
+    const int tp = api.type(state, 1);
+    if (tp == bridge::kLuaTNil) {
+        api.pushnil(state);
+        api.setfield(state, kLuaRegistryIndex, kBeforeCacheRegKey);
+        LuaState* expected = state;
+        static_cast<void>(st.before_cache_vm.compare_exchange_strong(expected, nullptr, std::memory_order_acq_rel));
+        api.pushboolean(state, 1);
+        return 1;
+    }
+    if (tp != kLuaTFunction) {
+        return push_err(api, state, "ERR_ARG_TYPE: On_Before_Cache_Tactical expects function or nil");
+    }
+    api.pushvalue(state, 1);
+    api.setfield(state, kLuaRegistryIndex, kBeforeCacheRegKey);
+    st.before_cache_vm.store(state, std::memory_order_release);
+    api.pushboolean(state, 1);
+    return 1;
+}
+
+int handle_set_object_health(const BridgeState& st, LuaState* state) {
+    const LuaApi& api = st.api;
+    if (!has_carryover(st) || st.host.ext->set_object_health == nullptr) {
+        return push_carry_err(api, state, CarryErr::kUnavailable);
+    }
+    DWORD obj_id = 0;
+    if (!read_obj_id_arg(api, state, obj_id) || api.gettop(state) < 2 || api.type(state, 2) != kLuaTNumber) {
+        return push_err(api, state, "ERR_ARG_VALUE: Set_Object_Health expects (obj_id, target_hp)");
+    }
+    const LuaNumber target = api.tonumber(state, 2);
+    const CarryErr err = st.host.ext->set_object_health({.obj_id = obj_id, .target_hp = static_cast<float>(target)});
+    if (err != CarryErr::kOk) {
+        return push_carry_err(api, state, err);
+    }
+    api.pushboolean(state, 1);
+    return 1;
+}
+
+int handle_remove_structure(const BridgeState& st, LuaState* state) {
+    const LuaApi& api = st.api;
+    if (!has_carryover(st) || st.host.ext->remove_structure == nullptr) {
+        return push_carry_err(api, state, CarryErr::kUnavailable);
+    }
+    DWORD obj_id = 0;
+    if (!read_obj_id_arg(api, state, obj_id)) {
+        return push_err(api, state, "ERR_ARG_VALUE: Remove_Structure expects positive integer obj_id");
+    }
+    const CarryErr err = st.host.ext->remove_structure(obj_id);
+    if (err != CarryErr::kOk) {
+        return push_carry_err(api, state, err);
+    }
+    api.pushboolean(state, 1);
+    return 1;
+}
+
+int handle_tactical_return(const BridgeState& st, LuaState* state, bool consume) {
+    const LuaApi& api = st.api;
+    if (!has_carryover(st)) {
+        return push_carry_err(api, state, CarryErr::kUnavailable);
+    }
+    auto* fn = consume ? st.host.ext->consume_tactical_return : st.host.ext->is_tactical_return;
+    if (fn == nullptr) {
+        return push_carry_err(api, state, CarryErr::kUnavailable);
+    }
+    api.pushboolean(state, fn() ? 1 : 0);
+    return 1;
+}
+
+void on_before_cache_notify() {
     const BridgeState& st = bridge_state();
+    LuaState* cb_vm = st.before_cache_vm.load(std::memory_order_acquire);
+    if (!st.armed.load(std::memory_order_acquire) || cb_vm == nullptr) {
+        return;
+    }
+    const LuaApi& api = st.api;
+    const StackGuard guard(api, cb_vm);
+    if (api.checkstack(cb_vm, 4) == 0) {
+        return;
+    }
+    api.getfield(cb_vm, kLuaRegistryIndex, kBeforeCacheRegKey);
+    if (api.type(cb_vm, -1) != kLuaTFunction) {
+        return;
+    }
+    const int status = api.pcall(cb_vm, 0, 0, 0);
+    if (status != kLuaOk) {
+        static_cast<void>(report_pcall_failure(api, cb_vm, status));
+    }
+}
+
+BridgeState* active_bridge(LuaState* state) noexcept {
+    BridgeState& st = bridge_state();
     return (state != nullptr && st.armed.load(std::memory_order_acquire)) ? &st : nullptr;
 }
 
 int v2_primitive_entry(LuaState* state) noexcept {
-    const BridgeState* st = active_bridge(state);
+    BridgeState* st = active_bridge(state);
     if (st == nullptr) {
         return 0;
     }
@@ -540,6 +751,22 @@ int v2_primitive_entry(LuaState* state) noexcept {
         return handle_kv_del(*st, state);
     case PrimId::kKvClear:
         return handle_kv_clear(*st, state);
+    case PrimId::kSetNativeRecreate:
+        return handle_set_native_recreate(*st, state);
+    case PrimId::kGetObjectHealth:
+        return handle_get_object_health(*st, state);
+    case PrimId::kGetTrenchOccupied:
+        return handle_get_trench_occupied(*st, state);
+    case PrimId::kOnBeforeCacheTactical:
+        return handle_on_before_cache_tactical(*st, state);
+    case PrimId::kSetObjectHealth:
+        return handle_set_object_health(*st, state);
+    case PrimId::kRemoveStructure:
+        return handle_remove_structure(*st, state);
+    case PrimId::kIsTacticalReturn:
+        return handle_tactical_return(*st, state, false);
+    case PrimId::kConsumeTacticalReturn:
+        return handle_tactical_return(*st, state, true);
     }
     return push_err(api, state, "ERR_UNKNOWN_PRIMITIVE: unrecognized primitive");
 }
@@ -628,24 +855,41 @@ int push_blacklist_fn(const LuaApi& api, LuaState* state) {
     return api.gettop(state);
 }
 
+struct BindSlots {
+    int backing = 0;
+    int blacklist = 0;
+};
+
+template <std::size_t N>
+bool bind_primitive_list(const LuaApi& api, LuaState* state, BindSlots slots, const std::array<PrimEntry, N>& list) {
+    return std::ranges::all_of(list, [&](const PrimEntry& entry) {
+        api.pushinteger(state, static_cast<LuaInteger>(entry.id));
+        api.pushcclosure(state, &v2_primitive_entry, 1);
+        if (!blacklist_top_fn(api, state, slots.blacklist, api.gettop(state))) {
+            return false;
+        }
+        api.setfield(state, slots.backing, entry.name);
+        return true;
+    });
+}
+
 bool push_v2engine_proxy(const BridgeState& st, LuaState* state, int blacklist_idx) {
     const LuaApi& api = st.api;
     if (api.checkstack(state, 12) == 0) {
         return false;
     }
-    api.createtable(state, 0, static_cast<int>(kPrimitives.size()));
-    const int backing_idx = api.gettop(state);
-    for (const auto& entry : kPrimitives) {
-        api.pushinteger(state, static_cast<LuaInteger>(entry.id));
-        api.pushcclosure(state, &v2_primitive_entry, 1);
-        if (!blacklist_top_fn(api, state, blacklist_idx, api.gettop(state))) {
-            return false;
-        }
-        api.setfield(state, backing_idx, entry.name);
+    const int nrec = static_cast<int>(kPrimitives.size() + (has_carryover(st) ? kCarryoverPrimitives.size() : 0U));
+    api.createtable(state, 0, nrec);
+    const BindSlots slots{.backing = api.gettop(state), .blacklist = blacklist_idx};
+    if (!bind_primitive_list(api, state, slots, kPrimitives)) {
+        return false;
+    }
+    if (has_carryover(st) && !bind_primitive_list(api, state, slots, kCarryoverPrimitives)) {
+        return false;
     }
     api.createtable(state, 0, 0);
     api.createtable(state, 0, 3);
-    api.pushvalue(state, backing_idx);
+    api.pushvalue(state, slots.backing);
     api.setfield(state, -2, "__index");
     api.pushcclosure(state, &v2_readonly_newindex, 0);
     if (!blacklist_top_fn(api, state, blacklist_idx, api.gettop(state))) {
@@ -655,7 +899,7 @@ bool push_v2engine_proxy(const BridgeState& st, LuaState* state, int blacklist_i
     api.pushstring(state, "V2Engine");
     api.setfield(state, -2, "__metatable");
     api.setmetatable(state, -2);
-    api.remove(state, backing_idx);
+    api.remove(state, slots.backing);
     return true;
 }
 
@@ -796,8 +1040,10 @@ void __fastcall detour_call_global(void* managed_state, const char* func_name, v
 }
 
 void __cdecl detour_lua_close(LuaState* state) {
-    const BridgeState& st = bridge_state();
+    BridgeState& st = bridge_state();
     if (state != nullptr) {
+        LuaState* expected = state;
+        static_cast<void>(st.before_cache_vm.compare_exchange_strong(expected, nullptr, std::memory_order_acq_rel));
         const DetachInfo info = unregister_vm(state);
         if (info.found) {
             std::array<char, 128> body{};
@@ -805,6 +1051,9 @@ void __cdecl detour_lua_close(LuaState* state) {
                 _snprintf(body.data(), body.size(), "event=bridge_detach vm=%lu calls=%lu", info.id, info.calls);
             if (n > 0 && static_cast<std::size_t>(n) < body.size()) {
                 emit_utc_event({body.data(), static_cast<std::size_t>(n)});
+            }
+            if (info.remaining == 0UL && has_carryover(st) && st.host.ext->on_all_vms_closed != nullptr) {
+                st.host.ext->on_all_vms_closed();
             }
         }
     }
@@ -869,9 +1118,7 @@ bool verify_and_bind_lua_api(const unsigned char* base, DWORD image_size, const 
 }
 
 bool valid_bridge_host(const ObserveHost* host, const BridgeSpec* layout) {
-    return host != nullptr && layout != nullptr && host->abi == kAbi && host->size == sizeof(ObserveHost) &&
-           host->revision != nullptr && kRevision == host->revision && host->image_base != nullptr &&
-           host->image_size == layout->image_size && host->install_hook != nullptr && host->write_log != nullptr;
+    return layout != nullptr && valid_observe_host(host, layout->image_size);
 }
 
 bool verify_hook_prologues(const ObserveHost& host, const BridgeSpec& spec) {
@@ -933,8 +1180,15 @@ DWORD arm_bridge(const ObserveHost* host, const BridgeSpec* layout, HookErr* hoo
     st.host = *host;
     st.spec = *layout;
     st.api = bound_api;
+    st.before_cache_vm.store(nullptr, std::memory_order_release);
+    if (has_carryover(st) && st.host.ext->set_before_cache_notify != nullptr) {
+        st.host.ext->set_before_cache_notify(&on_before_cache_notify);
+    }
     const HookErr err = install_bridge_hooks(*host, *layout, st);
     if (err != HookErr::kNone) {
+        if (has_carryover(st) && st.host.ext->set_before_cache_notify != nullptr) {
+            st.host.ext->set_before_cache_notify(nullptr);
+        }
         set_hook_err(hook_err, err);
         return 0UL;
     }

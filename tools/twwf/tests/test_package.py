@@ -172,7 +172,7 @@ class CombinedTrialTest(DailyPair):
                 package.player_only(files)
             with self.assertRaisesRegex(ValueError, "TEST content"):
                 package.player_only({"hidden.lua": b"return V2Engine.KV_Get('field')"})
-            self.assertEqual(ET.fromstring(files[META]).findtext("ModInfo/Name"), "V2_TEST token")
+            self.assertEqual(ET.fromstring(files[META]).findtext("ModInfo/Name"), "V2_TEST rows")
             group = ET.fromstring(files[package.CONFIG]).find("ModConfig/AdditionalInstancesXMLFiles")
             self.assertEqual([e.text for e in group], ["V2_Fields.xml", "V2_Handover.xml", "V2_TESTToken.xml"])
             (leaf,) = ET.fromstring(files.pop("Data/XML/V2_TESTToken.xml"))
