@@ -51,7 +51,7 @@ This plan and [ARCHITECTURE.md](ARCHITECTURE.md) are the project overview for ea
 
 ### Offensive preparation · One Intelligence Section
 
-**Which front gets the report?** At Verdun, 300 Gold revealed six enemy corps. The choice put Rethel out of reach even with 5,700 Gold left. [P91](docs/tests/E81.md) could not establish why. [P93b](docs/tests/E83.md) spent one research point on Second Section instead of another technology. Both prices returned at Châtillon, this time with a one-in-five risk. A second 300 Gold revealed an air wing, two siege batteries and five infantry corps at Rethel. This is one Allied planning decision, not the multi-turn system. No June, opposite seat or AI claim. Before integration [reconcile the Safe House objective](docs/tests/intel.md#before-any-integration).
+**Which front gets the report?** At Verdun, 300 Gold revealed six enemy corps. The choice put Rethel out of reach even with 5,700 Gold left. [P91](docs/tests/E81.md) could not establish why. [P93b](docs/tests/E83.md) spent one research point on Second Section instead of another technology. Both prices returned at Châtillon, this time with a one-in-five risk. A second 300 Gold revealed an air wing, two siege batteries and five infantry corps at Rethel. This is one Allied planning decision, not the multi-turn system. No June, opposite seat or AI claim. The [current TEST](docs/tests/intel.md#before-any-integration) calls that research **Agent Housing**, matching the objective. Check the revised text in play before integration.
 
 ### Rail logistics · Reserve Trains
 

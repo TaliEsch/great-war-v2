@@ -19,6 +19,7 @@
 
 ## Latest results · 20 Dec UTC
 
+- 14:29 · [Agent Housing](docs/tests/intel.md#before-any-integration) now matches the objective in source. [E83](docs/tests/E83.md) verified the choice under its old name, not these labels.
 - ~14:16 · [Owner record: P104c](OWNER-DECISIONS.md#20-dec--owner-rulings-afternoon), revision `a78e1ce`: two receipts for two server starts, clean withdrawal and restore. Step 0 only. No new mechanic.
 - 14:11 · [First return](ARCHITECTURE.md#deep-front), offline only. Synthetic [E11](docs/tests/E11.md) hold and [E27](docs/tests/E27.md) push select different terrain keys. No new gameplay evidence.
 - 13:49 · [P85/P85b](docs/tests/E75.md): after Landing Strip both wet sites blocked, dry sites quoted 300. P85 stopped at an objective. In P85b the tooltip obscured the unread count. No End Turn, no June, no purchase. Both guarded exits restored (13:26:47 / 13:49:38), peaks 80.125 / 84.25°C. No change to [E74](docs/tests/E74.md).

@@ -17,7 +17,7 @@ See [docs/STALE.md](docs/STALE.md) for cleanup status, remaining historical item
 
 | Question an agent would ask | Canonical file | Summary | Updated |
 |---|---|---|---|
-| What are the priorities, active slots & cuts? | [PLAN.md](PLAN.md) | Living roadmap: Deep Front pending server proof, second slot open, AI parked. | 2026-12-20 |
+| What are the priorities, active slots & cuts? | [PLAN.md](PLAN.md) | Living roadmap: Deep Front Step 0 loading confirmed, Step 2 map selection pending, second slot open, AI parked. | 2026-12-20 |
 | What is verified, what failed, when are clocks due? | [PROGRESS.md](PROGRESS.md) | Feature ledger (6 verified mechanics), latest P/E results, known debt. | 2026-12-20 |
 | Which mechanics are officially verified? | [features.json](features.json) | Machine-readable ledger (6 verified: E47, E74, E83, E89, E92, P5). | 2026-12-20 |
 | What is in flight and which ZIPs are pinned? | [HANDOFF.md](HANDOFF.md) | Live session queue, operational SHA-256 pins, launch risks/gotchas. | 2026-12-20 |
@@ -40,7 +40,7 @@ See [docs/STALE.md](docs/STALE.md) for cleanup status, remaining historical item
 | Overview of all 8 campaign mechanics & economy? | [docs/designs/campaign-v2.md](docs/designs/campaign-v2.md) | Ranked backlog, merge contract, shared economy test, strategic adapters. | 2026-12-19 |
 | Battle variety · how does Relief in Place work? | [docs/RELIEF.md](docs/RELIEF.md) | Verified (E47) 0.12 HQ handover rule, UI states, limits & build command. | 2026-12-18 |
 | Battle variety · why was "Keep one open" parked? | [docs/designs/orders.md](docs/designs/orders.md) | Parked (Stage 8) returning-front defence order & offline reducer (`orders.lua`). | 2026-12-16 |
-| Offensive prep · how does Second Section work? | [docs/tests/intel.md](docs/tests/intel.md) | Verified (E83) espionage cap (1→2 via tech) & Agent Housing integration note. | 2026-12-19 |
+| Offensive prep · how do I scout a second front? | [docs/tests/intel.md](docs/tests/intel.md) | Agent Housing (Second Section in E83) unlocks a second start. Revised labels untested. | 2026-12-20 |
 | Seasons & mud · how do waterlogged airfields work? | [docs/tests/rain.md](docs/tests/rain.md) | Verified (E74) rain-blocks-Airfield-I rule; [E75](docs/tests/E75.md) stopped before the June reading. | 2026-12-20 |
 | Lessons & doctrine · how does Field Trials work? | [docs/tests/trials.md](docs/tests/trials.md) | Verified (E89): deploy 2 regular French companies → +1 RP on report acknowledgement. | 2026-12-20 |
 | Rail logistics · how do Volunteer railheads work? | [docs/tests/railheads.md](docs/tests/railheads.md) | Verified (E92): Volunteers spawns British corps inland at Abbeville (2 routes). | 2026-12-20 |
