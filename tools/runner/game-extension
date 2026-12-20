@@ -10,6 +10,7 @@ import select
 import stat
 import struct
 import sys
+import time
 from pathlib import Path
 
 FILES = runpy.run_path(str(Path(__file__).resolve().with_name("guard_files.py")))
@@ -116,8 +117,11 @@ def drain_events(fd, slots, opened):
 def observe(fd, slots, control):
     opened = set()
     # Allow the 15-minute run, a full shutdown and setup margin.
+    deadline = time.monotonic() + 1200
     while True:
-        ready, _, _ = select.select([fd, control], [], [], 1200)
+        remaining = deadline - time.monotonic()
+        require(remaining > 0)
+        ready, _, _ = select.select([fd, control], [], [], remaining)
         require(ready)
         if control in ready:
             require(control.readline(8) == b"end\n")
@@ -195,6 +199,10 @@ class Trial:
         # read would give a false positive. The journal binds watches to the four added inodes.
         record, _ = self.baseline()
         libc = ctypes.CDLL(None, use_errno=True)
+        libc.inotify_init1.argtypes = (ctypes.c_int,)
+        libc.inotify_init1.restype = ctypes.c_int
+        libc.inotify_add_watch.argtypes = (ctypes.c_int, ctypes.c_char_p, ctypes.c_uint32)
+        libc.inotify_add_watch.restype = ctypes.c_int
         fd = libc.inotify_init1(os.O_NONBLOCK | os.O_CLOEXEC)
         require(fd >= 0)
         try:

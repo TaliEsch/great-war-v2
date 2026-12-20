@@ -276,6 +276,7 @@ class ExtensionTest(unittest.TestCase):
     def test_uncertain_drain_still_disarms(self):
         report = self.assert_blocked("launched=1; drain() { return 1; }", "BLOCKED: game closure unconfirmed")
         self.assertNotIn("fake remove", report)
+        self.assertNotIn("extension: refused or incomplete", report)
         self.assertNotIn("restoration confirmed", report)
         self.restored()
 
@@ -308,16 +309,23 @@ class ExtensionTest(unittest.TestCase):
         self.restored()
 
     def test_observation_overflow_or_moved(self):
-        with tempfile.TemporaryFile() as events, tempfile.TemporaryFile() as control:
+        read, write = os.pipe2(os.O_NONBLOCK)
+        with (
+            os.fdopen(read, "rb") as events,
+            os.fdopen(write, "wb", buffering=0) as sender,
+            tempfile.TemporaryFile() as control,
+        ):
+            control.write(b"end\n")
+
+            def observe(wd, mask):
+                control.seek(0)
+                sender.write(EXT["EVENT"].pack(wd, mask, 0, 0))
+                return EXT["observe"](events.fileno(), {1: "host"}, control)
+
+            self.assertEqual(observe(1, EXT["IN_OPEN"]), {"host"})
             for wd, mask in ((-1, 0x4000), (1, EXT["IN_MOVE_SELF"]), (2, EXT["IN_OPEN"])):
-                events.seek(0)
-                events.write(EXT["EVENT"].pack(wd, mask, 0, 0))
-                events.seek(0)
-                control.seek(0)
-                control.write(b"end\n")
-                control.seek(0)
                 with self.assertRaises(ValueError):
-                    EXT["observe"](events.fileno(), {1: "host"}, control)
+                    observe(wd, mask)
 
     def test_parent_guard_and_session_cleanup(self):
         status, report = self.session()
