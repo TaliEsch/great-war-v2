@@ -1,6 +1,6 @@
 # V2 plan · 20 December 2026
 
-> **[20 Dec decision](OWNER-DECISIONS.md#20-dec--field-switch-and-lua-bridge).** **[S1](workers/P103-contract.md) next. Report immediately. No native retries. Prepare the DLL route in parallel. No Step 0 unless S1 fails or the owner directs it.** Never launch early P98 or change launch options.
+> **[20 Dec decision](OWNER-DECISIONS.md#20-dec--field-switch-and-lua-bridge).** [S1](workers/P103-contract.md) stopped before Engage. Reported immediately. Prepare the DLL route offline. **No Step 0 or native retry without owner direction.** Only the owner may set the launch option. No prefix edits.
 
 **Make a campaign feel like a fight for ground, not the same reset battle for each star.** A returning player should recognize the ground they took, face different decisions and play against an opponent subject to the same rules.
 
@@ -10,7 +10,7 @@ This plan and [ARCHITECTURE.md](ARCHITECTURE.md) are the project overview for ea
 
 **[19 Dec priorities](OWNER-DECISIONS.md#19-dec--campaign-first) supersede the [earlier AI order](OWNER-DECISIONS.md#18-dec--ai-and-ground-studies-released).**
 
-1. [Deep Front](#1-deep-front--load-the-battlefield-the-players-earned) first. Test the omitted request only after the client finishes loading the first field.
+1. [Deep Front](#1-deep-front--load-the-battlefield-the-players-earned) first. Protect the installation and prove exact restoration offline while awaiting the owner’s S1 decision.
 2. [Volunteer railheads](#2-rail-logistics--volunteer-railheads). Cut [Ration Sidings](docs/tests/E91.md). Better AI stays last.
 
 **[Five mechanics verified](PROGRESS.md), not five complete systems.** [Field Trials](docs/tests/E89.md) paid a research point after defeat. [Second Section](docs/tests/E83.md) verified a scouting choice, not the full offensive system. [One German wet/dry purchase](docs/tests/E74.md) is verified. Pause the extra weather check to test the next mechanic. No more depot attempts. Home Front still waits. Keep the four-run General 0.13 build for the owner trial. No new Relief design. Private studies are read-only hypotheses; bring only selected work through reviewed PRs. The [fortification study](OWNER-DECISIONS.md#18-dec--fortification-study-queued) is queued behind AI entry and HQ defence.
@@ -31,7 +31,7 @@ This plan and [ARCHITECTURE.md](ARCHITECTURE.md) are the project overview for ea
 - **Start two rows back on the next map.** The paid French trench remained at its original position in the [expiry record](docs/tests/E78.md) and the immediate search after [surrender](docs/tests/E80.md). Cut translation at settlement. No third offset kit.
 - **Pay to turn a captured trench.** [P92/E82](docs/tests/E82.md): an unnamed destination priced at zero, no order. [P94b/E84](docs/tests/E84.md): paid one Supply, different type in the log alongside a placement failure, same arrows. Cut [About Face](docs/tests/turn.md). No proof of a new firing arc or an intact replacement.
 
-**[Map selection](docs/tests/switch.md):** [P96/E86](docs/tests/E86.md) started 1918 on the server but the client crashed before deployment. It was still baking the first terrain. **Never launch the current [P98](workers/P98-contract.md) seal.** Test the last variant (omit faction remaps) on a [client cue after loading](ARCHITECTURE.md#switch-timing). A missing cue is not a second failure. Report even a setup miss. No native retry. Prepare the DLL route offline. A setup stop or missing cue cannot release Step 0. Success still leaves selection by real progress, both armies, settlement and persistent ground to prove. [Wire](workers/W65-report.md) waits. Use the [corrected engine reference](ARCHITECTURE.md#conditional-engine-fallback) only if authorized. Private `gq-cut-*/work/LEAD-NOTE.md` probes for depot delay, frontline upkeep and research economy are leads for future choices, not orders to restart.
+**[Map selection](docs/tests/switch.md):** [P96/E86](docs/tests/E86.md) started 1918 on the server but the client crashed before deployment. It was still baking the first terrain. **Never launch the current [P98](workers/P98-contract.md) seal.** The last variant uses a [client cue after loading](ARCHITECTURE.md#switch-timing). [P103](workers/P103-contract.md) lost focus before Engage. Neither a setup stop nor a missing cue is a second failure. No native retry. Prepare the DLL route offline. A setup stop or missing cue cannot release Step 0. Success still leaves selection by real progress, both armies, settlement and persistent ground to prove. [Wire](workers/W65-report.md) waits. Use the [corrected engine reference](ARCHITECTURE.md#conditional-engine-fallback) only if authorized. Private `gq-cut-*/work/LEAD-NOTE.md` probes for depot delay, frontline upkeep and research economy are leads for future choices, not orders to restart.
 
 ### 2. Rail logistics · Volunteer railheads
 
