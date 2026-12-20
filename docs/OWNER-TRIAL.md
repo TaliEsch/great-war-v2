@@ -4,7 +4,7 @@
 
 ## Before you play
 
-Use the private **Day 4.2** kit (`V2-integrated-5df3420caf6b.zip`) and the arranged offline setup **only after safety clearance**. The ZIP's installation notes are for the operator. You don't need to run those commands or copy anything from Git. The source tree's `INSTALL.md` describes a different prototype. Don't change Steam, Workshop or profile files.
+Use the private **Day 4.2** kit (`V2-integrated-5df3420caf6b.zip`) with the arranged offline setup. [Ordinary runs are cleared](../OWNER-DECISIONS.md#20-dec--ordinary-runs-cleared). This kit does not switch battlefields. The ZIP's installation notes are for the operator. You don't need to run those commands or copy anything from Git. The source tree's `INSTALL.md` describes a different prototype. Don't change Steam, Workshop or profile files.
 
 - Wait for the menu. Open **Mod Manager** (check its tooltip). Look for **The Great War V2**, **General 0.13**, with *Relief in place* and *Belleau + Bellicourt* on the card. **PRIVATE TEST** is the expected label. If activation is needed, allow the arranged setup to restart the game once. Check again: only this mod should say **Loaded**, not Pending. If it doesn't, stop and ask rather than changing other mods.
 - Start a **new** single-player game in English. Don't use Continue or reload. Exit without saving. Stop on an unexpected prompt or error.
@@ -24,7 +24,7 @@ Or use the reserve elsewhere. Expiry ends the order, not the battle. There's no 
 
 Try **Central Powers · Early War · Summer · Soldier · Infantry · 20:00**, with the optional layout. Find your HQ before deploying: the minimap can be rotated from the preview.
 
-- **V2 | Bellicourt: Three approaches** — defend Village and Crossing. Bright glare can hide the lower trench arm by German HQ. Check the selected unit before giving orders. We haven't confirmed the southern crossing is passable.
+- **V2 | Bellicourt: Three approaches** — defend Village and Crossing. Bright glare can hide soldiers in the lower trench by German HQ, even as they start to climb out. Use the unit marker and check the selected company’s strength and cover before giving orders. We haven't confirmed the southern crossing is passable.
 - **V2 | Setup only: Belleau** — look for that exact name and the deployment-check wording. Try placing reserves, then moving them out. The green patches are paint, not forest cover.
 
 **What would you do differently next time?** Tell us where the order changed your plan, or which instruction, trench or flag was hard to read.
