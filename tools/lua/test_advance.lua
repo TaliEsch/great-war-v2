@@ -78,6 +78,9 @@ local function arrival(confirm, env, fixture, root, path, load, link, fault)
         end
         if fault ~= 'no ends' then
             ends(item, 32)
+            if fault == 'broken' then
+                objects[#objects].x = item.x - 960
+            end
         end
         return item, ''
     end
@@ -187,7 +190,7 @@ return function(trial, confirm, root, source, host, factory, mailbox, begin, pat
     for _, fault in ipairs({ 'no suppression', 'old', 'lost HQ', 'truncated', 'conflict', 'third', 'reload' }) do
         run(fault, 'no request')
     end
-    for _, fault in ipairs({ 'charged', 'turned', 'nudged', 'late', 'no ends', 'refused' }) do
+    for _, fault in ipairs({ 'charged', 'turned', 'nudged', 'late', 'broken', 'no ends', 'refused' }) do
         run(fault, 'mismatch')
     end
 end

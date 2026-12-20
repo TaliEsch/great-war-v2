@@ -50,6 +50,7 @@ end
 
 local function scan(link, read, target, phase, rule)
     local seen, names, connectors = {}, {}, 0
+    local west, east = 0, 0
     local found
     local function visit(_, name, x, y, hq)
         if hq then
@@ -58,6 +59,15 @@ local function scan(link, read, target, phase, rule)
             names[name] = (names[name] or 0) + 1
             if name:match('^TRENCH_CONNECTOR_') then
                 connectors = connectors + 1
+                -- The isolated straight Basic must have one end on each side, not two at one end.
+                if math.abs(y - target.y) <= 1 then
+                    if math.abs(x - target.x + 960) <= 1 then
+                        west = west + 1
+                    end
+                    if math.abs(x - target.x - 960) <= 1 then
+                        east = east + 1
+                    end
+                end
                 log(link, phase .. ' ' .. name .. string.format(' %.17g %.17g', x, y))
             end
             -- Refuse even an unfamiliar building close enough to obstruct either end.
@@ -88,7 +98,7 @@ local function scan(link, read, target, phase, rule)
         end
         assert(names.TRENCH_CONNECTOR_01_02 == 2 and names.TRENCH_CONNECTOR_01_05 == 2, 'not four HQ ends')
     end
-    return found, connectors
+    return found, connectors == 6 and west == 1 and east == 1
 end
 
 local function place(link, read)
@@ -114,7 +124,7 @@ local function place(link, read)
         log(link, phase .. ' supply=' .. after)
         assert(type(id) == 'number' and id > 0 and id ~= 32767 and (not why or why == ''), 'request rejected')
         local expected = rule.row(id, 'B', 'F1', '001', false, target.x, target.y, target.angle, 800, 800)
-        assert(actual == expected and after == before and sockets == 6, 'not an exact transfer')
+        assert(actual == expected and after == before and sockets, 'not an exact transfer')
         log(link, phase .. ' exact')
     end
 end
