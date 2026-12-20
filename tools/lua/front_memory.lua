@@ -1,5 +1,5 @@
 -- CI: synthetic stock boundary. Private build: extracted V2 + shipped sandbox + stock Main.
-local host_fixture, confirm = dofile('tools/lua/harness.lua')
+local host_fixture, confirm, support = dofile('tools/lua/harness.lua')
 local path, source = arg[1] or 'mod/Data/luaversions/current/lua/', arg[2]
 local load, sandbox, restricted, engine = host_fixture(source)
 local function noop() end
@@ -19,7 +19,7 @@ if source then
     engine.PG_User_String, engine.PG_Print = setup.PG_User_String, noop
     engine.ReadTextFile = function(name)
         local file = assert(name:match('^lua/(.+)$'))
-        confirm(file == stock or file:match('^V2/[%w_/]+%.lua$'))
+        confirm(file == stock or file:match('^V2/[%w_/]+%.lua$') or file == 'MapScripts/V2_TESTSettlement.lua')
         local f = assert(io.open((file == stock and source .. 'lua/' or path) .. file, 'rb'))
         local text = f:read('*a')
         f:close()
@@ -155,6 +155,7 @@ local function trial(options)
             type = type,
             select = select,
             tostring = tostring,
+            tonumber = tonumber,
             string = string,
             math = math,
             assert = assert,
@@ -251,6 +252,9 @@ local function trial(options)
                 stock_calls = stock_calls + 1
             end
             return true
+        end
+        if key == 'MapScripts.V2_TESTSettlement' then
+            return load('tools/lua/V2_TESTSettlement.lua', e)
         end
         assert(key:match('^V2%.'))
         return load(path .. file, e)
@@ -378,6 +382,12 @@ local function trial(options)
         return { state = rt.util.copy(e.V2_State), names = names }
     end
     return e, send, advance, reload, calls, markers, snapshot
+end
+if arg[3] == 'carry' or not source then
+    dofile('tools/lua/test_report.lua')(trial, confirm, path, source, host_fixture, support)
+    if source then
+        return
+    end
 end
 local function check_save_token()
     dofile('tools/lua/test_token.lua')(trial, confirm, source and path .. 'MapScripts/' or 'tools/lua/')

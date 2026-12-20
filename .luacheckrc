@@ -83,6 +83,17 @@ files['tools/lua/V2_TESTToken.lua'] = {
     read_globals = {'require', 'print', PG = {fields = {'IsLoad'}},
         V2Engine = {fields = {'Log','Ping','Get_Info','KV_Get','KV_Set','KV_Clear'}}}
 }
+files['tools/lua/V2_TESTReturn.lua'] = {
+    globals = {'Main', 'V2_TESTOriginalMain', 'V2_TESTReceive', 'V2_TESTReadReturn', 'V2_TESTSave'},
+    read_globals = {'require', PG = {fields = {'IsLoad'}},
+        V2Engine = {fields = {'Log','Get_Info','KV_Get','KV_Set','KV_Clear','Is_Tactical_Return',
+                              'Consume_Tactical_Return'}}}
+}
+files['tools/lua/V2_TESTCarry.lua'] = {
+    read_globals = {'require','Get_Instance_Name',
+        V2Engine = {fields = {'Log','KV_Get','KV_Set','KV_Del','On_Before_Cache_Tactical',
+                              'Get_Object_Health','Get_Trench_Occupied'}}}
+}
 files['tools/lua/V2_TESTFinish.lua'] = {
     globals = {'GamePhaseStarted_Handler'},
     read_globals = {PG = {fields = {'IsLoad'}}, MapData = test_map,

@@ -107,10 +107,14 @@ local function facing(ref)
     return '?'
 end
 
+local function states(ref)
+    return flag(ref, 'Dead') .. flag(ref, 'Damaged') .. flag(ref, 'CanGarrison')
+end
+
 local function describe(ref, centre, visit)
     local known, side = pcall(owner, ref, visit ~= nil)
     local measured, amounts = pcall(occupation, ref)
-    local bits = flag(ref, 'Dead') .. flag(ref, 'Damaged') .. flag(ref, 'CanGarrison')
+    local bits = states(ref)
     local degree, angle = facing(ref)
     local tier, companies = known and side or '?', measured and amounts or '?/?'
     local text = table.concat({ centre, '@' .. degree, tier, bits, companies }, ' ')
@@ -159,13 +163,20 @@ end
 
 -- Never expose a handle to the layout visitor. Callers must check the final
 -- result too (both positive controls, no duplicates, no partial reads).
-local function building(ref, id, visit, command)
+local function building(ref, id, visit, command, report)
     local x, y = PGGame.Get_Object_X(ref), PGGame.Get_Object_Y(ref)
     assert(coordinate(x) and coordinate(y), 'unknown building position')
+    if report then
+        local tag = kind(ref)
+        if tag then
+            local _, angle = facing(ref)
+            report(id, tag, x, y, angle, owner(ref, true), states(ref))
+        end
+    end
     visit(id, type_name(ref), x, y, command)
 end
 
-local function inspect(set, x, y, radius, commands, visit)
+local function inspect(set, x, y, radius, commands, visit, report)
     local seen, refs, size, matches = {}, {}, 0, 0
     local witness, centre
     for ref in PGGame.ObjectSet_Values(set) do
@@ -180,7 +191,7 @@ local function inspect(set, x, y, radius, commands, visit)
         seen[id], refs[ref] = true, true
         if commands then
             if visit then
-                building(ref, id, visit, commands[id])
+                building(ref, id, visit, commands[id], report)
             end
             commands[id] = nil
         end
@@ -206,7 +217,7 @@ end
 
 -- Player dig control: search every returned building, not a chosen position or owner.
 -- Require both named command trenches in the same snapshot as positive controls.
-local function census(low, high, visit)
+local function census(low, high, visit, report)
     local left = identity(PGGame.Get_Object_By_Name('PLAYER_COMMAND_TRENCH'))
     local right = identity(PGGame.Get_Object_By_Name('GERMAN_COMMAND_TRNCH'))
     if not left or not right or left == right then
@@ -216,7 +227,7 @@ local function census(low, high, visit)
     if not set or PGGame.Collect_Objects_By_Classification(set, 'Building') ~= nil then
         return '?set'
     end
-    return inspect(set, low, high, nil, { [left] = 'P', [right] = 'G' }, visit)
+    return inspect(set, low, high, nil, { [left] = 'P', [right] = 'G' }, visit, report)
 end
 
 local function scan(x, y, radius, visit)
@@ -224,7 +235,7 @@ local function scan(x, y, radius, visit)
     return ok and row or '?api'
 end
 
-return function(x, y, dig, visit)
+return function(x, y, dig, visit, report)
     if not coordinate(x) or not coordinate(y) then
         return '?'
     end
@@ -232,7 +243,7 @@ return function(x, y, dig, visit)
         if x >= y then
             return '?'
         end
-        local ok, row = pcall(census, x, y, visit)
+        local ok, row = pcall(census, x, y, visit, report)
         return ok and row or '?api'
     end
     if visit then

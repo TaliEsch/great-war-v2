@@ -1,4 +1,4 @@
-# Lead handoff · 20 Dec 2026 · 19:12 UTC
+# Lead handoff · 20 Dec 2026 · 19:34 UTC
 
 ## Current state
 - **[6/14 verified](PROGRESS.md), 0/8 complete systems.** Latest [Volunteer railheads](docs/tests/E92.md) 20 Dec 08:47:12 UTC. Growth due **22 Dec 08:47:12 UTC**.
@@ -22,7 +22,7 @@
 - **W72** `w/W72` smoothing (#224 closed unmerged) and **W83** `w/W83` consolidation stopped. Preserve both, private oracles and `../lead-join-room`. No dispatch.
 
 ## Next actions in order
-- Wait for Gemini’s corrected return vs manual reload baseline before using Step 4. Prepare separate C1 (no stale stock copies) and [C2](docs/tests/carry.md) (first battle report) checks. No field restoration claim. Coordinate shared helper changes before deployment, never in an active play slot.
+- Wait for Gemini’s corrected return vs manual reload baseline before using Step 4. Separate C1 (no stale stock copies) from [C2](docs/tests/carry.md) (first battle report). The C2 Lua kit is tested offline only. Hold it until the baseline and C1 are clear. No field restoration claim. Coordinate shared helper changes before deployment, never in an active play slot.
 1. [Deep Front](OWNER-DECISIONS.md#20-dec--owner-rulings-afternoon): the [Lua rule](ARCHITECTURE.md#deep-front) distinguishes a first return after a hold from a settled advance offline. No live binding. Require the native history and real selection before making any gameplay claim. The [1916 candidate](maps/bezonvaux/join.md#campaign-candidate--1916-art-no-placement-approval) corrects the eight blended rows. Neither it nor the existing Slice 2 is a carry-over bake. Check real build limits and prior HQ, spawn and exits before making a layout. No manual install, registry edits, sandbox escape or binaries in git or mod archives.
 2. No more native switches. Keep [option A](OWNER-DECISIONS.md#20-dec--field-switch-and-lua-bridge); only the owner controls it. Only the Step 2 result goes to WhatsApp.
 3. Every lead play-test requires fresh P/E agreement, separate releases, locks, guard, pause, build, seal and independent original marker viewer checks. One isolated offline foreground heavy claim. No concurrent work during play. Check exit, peak, drain, removal, restoration, launcher, manifest, coverage and report before grading release.

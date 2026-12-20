@@ -11,7 +11,7 @@ function settlement.show(server, phase, misc, prefix, text)
 end
 
 ---@param fetch fun(name: string): any
----@param name 'salvage'|'offset'
+---@param name 'salvage'|'offset'|'carry'
 function settlement.start(fetch, name)
     local key = 'V2.Mechanics.' .. name
     local cfg = fetch(key .. 'Data')
