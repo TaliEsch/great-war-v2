@@ -15,10 +15,12 @@
 ## Active slots
 
 1. **[Deep Front](docs/designs/deep-front.md#production-plan):** fixed maps by region and depth, then stock seasons. Preserve works and damage. Restored first on 18 Dec. Started 19 Dec 07:00:40 UTC, [P82](docs/tests/E72.md) exercised capture at 09:55. [P96/E86](docs/tests/E86.md): client crash. [S1](docs/tests/E93.md) lost the opponent after the [new trigger](ARCHITECTURE.md#switch-timing). Never launch the early seal. [Guarded DLL setup](OWNER-DECISIONS.md#20-dec--field-switch-and-lua-bridge), same mechanic. Defer wire and Home Front.
-2. Open after [Abbeville](docs/tests/E92.md). **Next expected: Deep Front**, 20 Dec. Change method after the two [menu checks](docs/tests/E94.md). The next run must distinguish server loading from a missing query. Neither a DLL load nor a field change alone earns credit. Keep [P85](workers/P85-contract.md) deferred.
+2. **Open.** [Same-town weather check](docs/tests/E75.md) closed without a June result. **Next expected mechanic: Deep Front**, 20 Dec target at risk after the two [menu checks](docs/tests/E94.md). No new run booked without a supported server entry. Neither a DLL load nor a field change alone earns credit.
 
 ## Latest results · 20 Dec UTC
 
+- 14:11 · [First return](ARCHITECTURE.md#deep-front), offline only. Synthetic [E11](docs/tests/E11.md) hold and [E27](docs/tests/E27.md) push select different terrain keys. No new gameplay evidence.
+- 13:49 · [P85/P85b](docs/tests/E75.md): after Landing Strip both wet sites blocked, dry sites quoted 300. P85 stopped at an objective. In P85b the tooltip obscured the unread count. No End Turn, no June, no purchase. Both guarded exits restored (13:26:47 / 13:49:38), peaks 80.125 / 84.25°C. No change to [E74](docs/tests/E74.md).
 - 12:23 · [P104b/E94](docs/tests/E94.md#p104b--entry-file-opened-server-probe-unproved): only the entry file opened during observation. No attributable process, no receipt for the single server. Already Loaded. Normal exit, peak 82.5°C, restored 12:23:28, 66/66 logs.
 - 11:38 · [P104/E94](docs/tests/E94.md): two local server starts, no receipts. One activation and restart. Normal exit, peak 76.125°C, restored 11:38:16, 66/66 logs. Both runs confirmed withdrawal and unchanged stock bytes.
 - 09:55 · [P103b/E93](docs/tests/E93.md): **close the tactical switch**. Both loads finished, but the new battle had one player, not two. No deployment order or settlement. Normal exit, peak 75.625°C, restored 09:55:45. Reported immediately.
@@ -91,8 +93,6 @@
 **Daily integrated build · 22 Dec trial cancelled · no freeze or fixed final deadline.** Keep all eight and maps in scope as backlog, not simultaneous designs. A skirmish does not verify a campaign feature. Play-tests run in play-test workers via `../real-game-run` (AGENTS, owner 16 Dec). At risk: precise physical damage replay, permanent point control and the cross-battle state bridge. No full railway simulator or per-unit XP system forecast.
 
 ## Known debt
-
-- #440: three retired preview guides moved to `docs/archive/previews/`. `tools/package.py:31,46` and `tools/maps/studio/cross_stage.py:251–252` still read their former paths from the requested revision. Use historical revisions only for these retired kits. Revisit only if a playable package needs them. The integrated daily uses its own guide.
 
 - #429 low: the private switch rehearsal supplies a fake `ClientGUIUtils` table even when loading the stock field. Checked `FAR_20x22_MAP_03.lua:10` directly for this build. S1 ran on the reviewed kit and is closed. Use the imported table in any future authorized replay.
 

@@ -1,16 +1,16 @@
-# Lead handoff · 20 Dec 2026 · 12:52 UTC
+# Lead handoff · 20 Dec 2026 · 14:11 UTC
 
 ## Current state
 - **[6/14 verified](PROGRESS.md), 0/8 complete systems.** Latest [Volunteer railheads](docs/tests/E92.md) 20 Dec 08:47:12 UTC. Growth due **22 Dec 08:47:12 UTC**.
 - [Deep Front](PLAN.md#1-deep-front--load-the-battlefield-the-players-earned) first. [P103b/E93](docs/tests/E93.md): two fields, opponent missing on the second. Owner notified. Owner directed guarded DLL Step 0 as soon as ready. The owner set the launch option. No more native switches.
-- [Volunteer railheads](PLAN.md#2-rail-logistics--volunteer-railheads) verified. Second slot open. Cut [Ration Sidings](docs/tests/E91.md) and [Siege Trains](docs/tests/E90.md). P101b restored 07:05:32, peak 68.75°C. No further railhead runs.
+- [Volunteer railheads](PLAN.md#2-rail-logistics--volunteer-railheads) verified. Second slot open. [P85 and P85b](docs/tests/E75.md) both reached the May comparison, neither reached End Turn. No third weather attempt. Cut [Ration Sidings](docs/tests/E91.md) and [Siege Trains](docs/tests/E90.md). P101b restored 07:05:32, peak 68.75°C. No further railhead runs.
 - Day 6 built, tagged `v2-day6`, staged and played. [E87](docs/tests/E87.md): movement despite glare, missed timing. No third visibility check.
 - [22 Dec trial cancelled](OWNER-DECISIONS.md#20-dec--owner-rulings-afternoon). Preserve the candidate as an archive only; keep making daily integrated builds.
 
 ## Decisions and results since 19 Dec
 - [Owner rules](OWNER-DECISIONS.md#active-rules), [SANITY](docs/SANITY.md), [plan](PLAN.md), [architecture](ARCHITECTURE.md) and [ledger](PROGRESS.md) bind. Better AI parked until last, including fortifications. Its 08:57:53 clock is historical. Preserve [entry](docs/tests/duty.md) and W89. No Home Front yet.
 - Verified [wet vs dry airfield](docs/tests/E74.md), [second scout](docs/tests/E83.md) and [two infantry reports](docs/tests/E89.md). P99e Minor Loss: acknowledge 3→4, buy Improved Helmets 4→3. Both alternatives already affordable. No parity claim. Fix Agent Housing wording before integrating scouting.
-- [19 Dec archive](docs/archive/PROGRESS-archive.md#19-dec-utc): no more paid second marches, depot retries, salvage, stored offsets or About Face kits. Defer wire and weather reversal. No new theme until a slot closes.
+- [19 Dec archive](docs/archive/PROGRESS-archive.md#19-dec-utc): no more paid second marches, depot retries, salvage, stored offsets or About Face kits. Defer wire. No new theme until a slot closes.
 - One map per native depth, then season. The receiving strip C copies the old C exactly. Only the defender’s works cross. Reject even one collision; no pre-placed works in the new C. Preserve damage and facing; optional paid turn per trench. Carry-over work waits for Step 2. [E61](docs/tests/E61.md) same-position restoration after a hold, not translation. [E62](docs/tests/E62.md) sweep inconclusive. No map batches or smoothing work.
 - [P96/E86](docs/tests/E86.md): explicit remaps started 1918 on server, client crashed during first load. Game reported an automatic upload despite offline Steam. Owner accepts automatic reports to Petroglyph. No agent Steam or launch-option changes. No manual prefix access. Guarded fallback B only if the owner’s setting does not load the library. Missing evidence does not qualify.
 - [Engine condition](OWNER-DECISIONS.md#19-dec--deep-front-engine-condition): the owner accepted the two failed remap variants. Missing callback or setup stop is not failure. After an in-game bridge pass, cut features may use the Lua bridge. No sandbox escape, three-layer rule, signed installer for players. Owner-only builds may use the guarded local install. Separate modules require Claude’s verified engine-only finding **and** direction. One guarded host, C/C++ gates #400. [MPL-2.0 scope](NOTICE.md) #401, no publishing.
@@ -21,11 +21,12 @@
 - **W72** `w/W72` smoothing (#224 closed unmerged) and **W83** `w/W83` consolidation stopped. Preserve both, private oracles and `../lead-join-room`. No dispatch.
 
 ## Next actions in order
-1. Change how the load check starts. A file open does not identify a server or prove it asked for version information. Test the new method offline on a synthetic server that never makes a version query, then require a real server receipt. Stay on Day 6. Read `../RUNNER-SAFETY.md`. No manual install, registry edits, sandbox escape or binaries in git or mod archives.
+1. [Deep Front](OWNER-DECISIONS.md#20-dec--owner-rulings-afternoon): the [Lua rule](ARCHITECTURE.md#deep-front) distinguishes a first return after a hold from a settled advance offline. No live binding. Require the native history and real selection before making any gameplay claim. The existing Slice 2 is not a carry-over bake. No manual install, registry edits, sandbox escape or binaries in git or mod archives.
 2. No more native switches. Keep [option A](OWNER-DECISIONS.md#20-dec--field-switch-and-lua-bridge); only the owner controls it. Notify Claude at Step 0 launch. No hooks at Step 0. Only the Step 2 result goes to WhatsApp.
 3. Every play requires fresh P/E agreement, separate releases, locks, guard, pause, build, seal and independent original marker viewer checks. One isolated offline foreground heavy claim. No concurrent work during play. Check exit, peak, drain, removal, restoration, launcher, manifest, coverage and report before grading release.
 
 ## Operational pins
+- **P85/P85b spent:** `504d052aee54`, `work/TEST-j_i5qe61/V2-TEST-rain-504d052aee54.zip`, SHA-256 `7de99e86fb25b74315e465e9643e064e3e469dd5077f419fadd8888c2571fae7`. Both stopped safely on unread events. P85b already Loaded, restored 13:49:38 UTC, peak 84.25°C, 66/66.
 - **P104b spent:** same libraries and ZIP. Already Loaded. One observed open flag (entry), none for marker, host or module. Zero receipts. Normal exit, peak 82.5°C, all four additions withdrawn, restored 12:23:28 UTC, 66/66 logs.
 - **P104 spent:** external load-only kit `f13385d7`. Day 6 `8591ad762981`, SHA-256 `7907adcdfacc2b82594728f89fcc12b0c5e21b5de3f205397319de0280c2a24f`. Activated once, normal exit, peak 76.125°C, all four additions withdrawn, restored 11:38:16 UTC, 66/66 logs. No server receipt. No inference about launch options.
 - **S1 spent:** `f57e723`, `work/TEST-i5i3ckta/V2-TEST-omit-f57e7234231f.zip`, SHA-256 `dbc119ce1355e35e9359d648d6cc757f8c2985ea212aeb07d760f44cbdaf3cb6`. Twelve hashes. Operator stop, acknowledged, guard exit 75, peak 74.25°C, removed and restored 09:28:30. No crash observed. P103b normal exit 0, peak 75.625°C, restored 09:55:45, 66/66 logs.

@@ -101,6 +101,14 @@ return function(confirm, fixture, source)
     pending.slots.depth.data.extra = 'unexpected'
     confirm(not pcall(rt.store.start, rt, 0, pending, true))
     confirm(not pcall(rt.store.start, rt, 1))
+    for key, value in pairs(cfg) do
+        local invalid = rt.util.copy(cfg)
+        invalid[key] = nil
+        rt.modules[1].data = invalid
+        confirm(not pcall(rt.store.start, rt, 0), key)
+        confirm(cfg[key] == value)
+    end
+    rt.modules[1].data = cfg
     for _, invalid in ipairs({ false, { opening }, { '', deeper }, { opening, opening } }) do
         cfg.ground = invalid
         confirm(not pcall(rt.store.start, rt, 0))

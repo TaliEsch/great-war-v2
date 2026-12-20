@@ -26,24 +26,36 @@ local rule = { id = 'depth', version = 1, events = { depth_order = true } }
 ---@field result string
 ---@field payload V2DepthFacts
 
----@param cfg V2DepthData
+---@param a string
+---@param b string
 ---@return boolean
-local function distinct(cfg)
-    local fields = cfg.ground
-    return type(fields) == 'table'
-        and type(fields[1]) == 'string'
-        and fields[1] ~= ''
-        and type(fields[2]) == 'string'
-        and fields[2] ~= ''
-        and fields[1] ~= fields[2]
+local function distinct(a, b)
+    return type(a) == 'string' and a ~= '' and type(b) == 'string' and b ~= '' and a ~= b
+end
+
+-- Missing configuration and missing readings must never compare equal.
+---@param cfg V2DepthData
+---@param util V2Util
+---@return boolean
+local function configured(cfg, util)
+    -- Build 17044257: 1–5 levels on owned regions. A target needs at least two for a return.
+    return type(cfg.ground) == 'table'
+        and distinct(cfg.ground[1], cfg.ground[2])
+        and distinct(cfg.source, cfg.dest)
+        and distinct(cfg.attacker, cfg.defender)
+        and distinct(cfg.loss, cfg.victory)
+        and util.integer(cfg.originMaximum, 1, 5)
+        and util.integer(cfg.origin, 1, cfg.originMaximum)
+        and util.integer(cfg.levels, 2, 5)
 end
 
 ---@param state V2DepthState
 ---@param cfg V2DepthData
 ---@param round integer
+---@param util V2Util
 ---@return boolean
-function rule.valid(state, cfg, round)
-    if round ~= 0 or type(state) ~= 'table' or not distinct(cfg) then
+function rule.valid(state, cfg, round, util)
+    if round ~= 0 or type(state) ~= 'table' or not configured(cfg, util) then
         return false
     end
     local key = next(state)

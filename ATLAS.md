@@ -17,7 +17,7 @@ See [docs/STALE.md](docs/STALE.md) for cleanup status, remaining historical item
 
 | Question an agent would ask | Canonical file | Summary | Updated |
 |---|---|---|---|
-| What are the priorities, active slots & cuts? | [PLAN.md](PLAN.md) | Living roadmap: Deep Front DLL Step 0 (slot 1), slot 2 open, AI parked. | 2026-12-20 |
+| What are the priorities, active slots & cuts? | [PLAN.md](PLAN.md) | Living roadmap: Deep Front pending server proof, second slot open, AI parked. | 2026-12-20 |
 | What is verified, what failed, when are clocks due? | [PROGRESS.md](PROGRESS.md) | Feature ledger (6 verified mechanics), latest P/E results, known debt. | 2026-12-20 |
 | Which mechanics are officially verified? | [features.json](features.json) | Machine-readable ledger (6 verified: E47, E74, E83, E89, E92, P5). | 2026-12-20 |
 | What is in flight and which ZIPs are pinned? | [HANDOFF.md](HANDOFF.md) | Live session queue, operational SHA-256 pins, launch risks/gotchas. | 2026-12-20 |
@@ -29,7 +29,7 @@ See [docs/STALE.md](docs/STALE.md) for cleanup status, remaining historical item
 |---|---|---|---|
 | How are VMs, Lua Core, tools & guards structured? | [ARCHITECTURE.md](ARCHITECTURE.md) | System overview, feature boundaries, tool ownership, check env, DLL guards. | 2026-12-20 |
 | What is the `V2/` Lua Core & Hooks contract? | [mod/Data/luaversions/current/lua/V2/README.md](mod/Data/luaversions/current/lua/V2/README.md) | Interface, invariants and side effects for Core, Store, Hooks, Reserve. | 2026-12-18 |
-| How do pure mechanic reducers plug into Core? | [mod/Data/luaversions/current/lua/V2/Mechanics/README.md](mod/Data/luaversions/current/lua/V2/Mechanics/README.md) | `{id,version,events,valid,step}` contract for all mechanic modules. | 2026-12-19 |
+| How do pure mechanic reducers plug into Core? | [mod/Data/luaversions/current/lua/V2/Mechanics/README.md](mod/Data/luaversions/current/lua/V2/Mechanics/README.md) | `{id,version,events,valid,step}` contract for all mechanic modules. | 2026-12-20 |
 | How do `MapScripts/` entries wrap stock scripts? | [mod/Data/luaversions/current/lua/MapScripts/README.md](mod/Data/luaversions/current/lua/MapScripts/README.md) | Engine entry adapters: Handover, FrontA/B, Campaign observer, Skirmishes. | 2026-12-18 |
 | Which XML overlays & TSV text files exist? | [mod/Data/XML/README.md](mod/Data/XML/README.md) | Registration rules and invariants for all V2 XML and TEST overlays. | 2026-12-20 |
 
@@ -41,7 +41,7 @@ See [docs/STALE.md](docs/STALE.md) for cleanup status, remaining historical item
 | Battle variety · how does Relief in Place work? | [docs/RELIEF.md](docs/RELIEF.md) | Verified (E47) 0.12 HQ handover rule, UI states, limits & build command. | 2026-12-18 |
 | Battle variety · why was "Keep one open" parked? | [docs/designs/orders.md](docs/designs/orders.md) | Parked (Stage 8) returning-front defence order & offline reducer (`orders.lua`). | 2026-12-16 |
 | Offensive prep · how does Second Section work? | [docs/tests/intel.md](docs/tests/intel.md) | Verified (E83) espionage cap (1→2 via tech) & Agent Housing integration note. | 2026-12-19 |
-| Seasons & mud · how do waterlogged airfields work? | [docs/tests/rain.md](docs/tests/rain.md) | Verified (E74) rain-blocks-Airfield-I rule; weather-clear check deferred. | 2026-12-19 |
+| Seasons & mud · how do waterlogged airfields work? | [docs/tests/rain.md](docs/tests/rain.md) | Verified (E74) rain-blocks-Airfield-I rule; [E75](docs/tests/E75.md) stopped before the June reading. | 2026-12-20 |
 | Lessons & doctrine · how does Field Trials work? | [docs/tests/trials.md](docs/tests/trials.md) | Verified (E89): deploy 2 regular French companies → +1 RP on report acknowledgement. | 2026-12-20 |
 | Rail logistics · how do Volunteer railheads work? | [docs/tests/railheads.md](docs/tests/railheads.md) | Verified (E92): Volunteers spawns British corps inland at Abbeville (2 routes). | 2026-12-20 |
 | Rail logistics · why were Reserve/Siege/Sidings cut? | [docs/tests/reserve.md](docs/tests/reserve.md) | Cut: [Reserve Trains](docs/tests/reserve.md) (E76/E79), [Siege Trains](docs/tests/siege.md) (E90), [Ration Sidings](docs/tests/sidings.md) (E91). | 2026-12-19 |
@@ -56,6 +56,7 @@ See [docs/STALE.md](docs/STALE.md) for cleanup status, remaining historical item
 | Question an agent would ask | Canonical file | Summary | Updated |
 |---|---|---|---|
 | What is the Deep Front design & 261-map plan? | [docs/designs/deep-front.md](docs/designs/deep-front.md) | Equal-size slices, defender works in C only, zero collisions, 261 region×depth plan. | 2026-12-20 |
+| When does Thionville advance to the next map? | [First return](ARCHITECTURE.md#deep-front) | Offline rule: require the right front, manual result and settled 4→3 still visible at the next order. | 2026-12-20 |
 | How do we check the loader without changing a battle? | [Step 0 contract](workers/P104-contract.md) | [Offline build](ARCHITECTURE.md#developer-tools-by-subject), [server receipt](workers/W90.md), guard and withdrawal. [E94](docs/tests/E94.md): no receipts. | 2026-12-20 |
 | Can the battlefield switch after Engage (S1)? | [docs/tests/switch.md](docs/tests/switch.md) | P96/E86 crash; P103b/E93 switched fields but lost the enemy AI, so Deep Front went DLL (20 Dec). | 2026-12-20 |
 | Why did native map selection fail (DLL gate)? | [docs/tests/deep-front.md](docs/tests/deep-front.md) | E10/E11/E27/E57 evidence proving date/fixed selection fails; DLL status. | 2026-12-19 |
