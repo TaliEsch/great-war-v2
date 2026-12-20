@@ -6,7 +6,10 @@ V2_TESTOriginalMain = Main
 function V2_TESTReadReturn(link)
     local returned = link.Is_Tactical_Return()
     if returned == true then
-        assert(link.Consume_Tactical_Return() == true and link.Is_Tactical_Return() == false, 'ambiguous return')
+        assert(
+            link.Consume_Tactical_Return() == true and link.Is_Tactical_Return() == false,
+            'ambiguous return'
+        )
         return true, link.KV_Get('c2.out')
     end
     return returned
