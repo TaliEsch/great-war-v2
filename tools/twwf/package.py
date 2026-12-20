@@ -65,6 +65,7 @@ def player_only(files):
     """Reject TEST entry names, bindings and completion primitives on every normal path."""
     forbidden = (
         b"v2_test",
+        b"v2engine",
         b"force_team_win",
         b"force_team_loss",
         b"client_set_victory_scale",
@@ -941,6 +942,11 @@ LAYERS_GUIDE = "docs/tests/layers.md"
 GROUND_GUIDE = "docs/tests/ground.md"
 WALLET_GUIDE = "docs/tests/wallet.md"
 TEST_GUIDE = "docs/tests/fast-return.md"
+TOKEN_GUIDE = "docs/tests/token.md"
+TOKEN_PIN = (
+    "integrated-j2wuxfog/V2-integrated-8591ad762981.zip",
+    "7907adcdfacc2b82594728f89fcc12b0c5e21b5de3f205397319de0280c2a24f",
+)
 SITES_GUIDE = "docs/tests/sites.md"
 SWITCH_GUIDE = "docs/tests/switch.md"
 OFFSET_GUIDE = "docs/tests/offset.md"
@@ -1047,6 +1053,31 @@ def _native_age(rev, *, save_state=False):
     config.remove(config.find("AdditionalGameConstantsXMLFiles"))
     files[CONFIG] = xml_bytes(links)
     return files
+
+
+def token_archive(rev, out, validate):
+    """Observe one strategic restart on the exact Day 6 control, never a player build."""
+    name = "CAMPAIGN_STRATEGIC_ALLIES_01"
+    stock = ET.parse(WORK / "game/ModTools/src/xml/Instances.xml")
+    (instance,) = stock.findall(f"Instance[@Name='{name}']")
+    require(instance.findtext("LuaMapScriptName").strip() == r"lua\MapScripts\FAR_STRATEGIC_EVENTS_FACTION_01.lua")
+    require(instance.findtext("StrategicRegionsFileName").strip() == r"Strategic\Regions_1916.xml")
+    files = original(TOKEN_PIN)
+    config = ET.fromstring(files[CONFIG])
+    entries = config.find("ModConfig/AdditionalInstancesXMLFiles")
+    require([e.text for e in entries] == ["V2_Fields.xml", "V2_Handover.xml"])
+    ET.SubElement(entries, "Entry").text = "V2_TESTToken.xml"
+    files[CONFIG] = xml_bytes(config)
+    tree = ET.Element("Instances")
+    link = ET.SubElement(tree, "Instance", Name=name, Modify="")
+    ET.SubElement(link, "LuaMapScriptName").text = r"lua\MapScripts\V2_TESTToken.lua"
+    files["Data/XML/V2_TESTToken.xml"] = xml_bytes(tree)
+    script = "tools/lua/V2_TESTToken.lua"
+    files[LUA + "MapScripts/V2_TESTToken.lua"] = snapshot(rev, [script])[script]
+    _test_identity(
+        files, "token", "Allied 1916. Save and restart control only.", "SAVE   /   TOKEN", "ALLIED    /    1916"
+    )
+    return _test_archive(rev, out, files, "token", validate)
 
 
 def sites_files(rev):
@@ -1528,6 +1559,7 @@ def _test_archive(rev, out, files, name, validate):
     guide = {
         "route": ROUTE_GUIDE,
         "sites": SITES_GUIDE,
+        "token": TOKEN_GUIDE,
         "switch": SWITCH_GUIDE,
         "omit": SWITCH_GUIDE,
         "salvage": SALVAGE_GUIDE,

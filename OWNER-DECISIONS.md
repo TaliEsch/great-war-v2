@@ -42,6 +42,8 @@
 
 ## 20 Dec · owner rulings (afternoon)
 
+**Step 2 result via Claude, 20 Dec.** P106b passed the substitution check. On Verdun → Metz, depth 2 loaded the stock 1918 terrain instead of 1916. Both sides were present and the battle settled back to campaign. Gemini ran it; Claude confirmed against the game logs and screenshots. A stand-in tests selection, not an earned advance or carried works. Home Front stays on hold. Next: a real second map and its table row. Tell Claude by 21 Dec 12:00 UTC if the 22 Dec 08:47 UTC growth gate is at risk.
+
 **Owner via Claude, 11:45–13:00 UTC.** Written down so the owner does not have to repeat them.
 
 - **Carry-over is Strip C only, and nothing is lost to ground fit.** Map N `[A|B|C]` becomes map N+1 `[C|D|E]`; C is shared ground. Only the defender's C works carry over, never the attacker's pushed-forward works. The attacker may pay per trench to turn it. Any "collision" of carried works is a map-building fault: each deeper map keeps C as an exact copy of the previous map's C, puts the new side's HQ, spawn and exits on positions already in C (for example the captured HQ site), has no stock pre-placed works inside C, and the bake check requires 0 colliding carried works.

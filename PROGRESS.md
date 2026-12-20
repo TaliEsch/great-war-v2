@@ -1,10 +1,10 @@
 # V2 feature ledger · 20 December 2026 · day 6
 
-> **[20 Dec afternoon](OWNER-DECISIONS.md#20-dec--owner-rulings-afternoon).** No 22 Dec trial. P104c verified loading only. Gemini owns the guarded DLL runs. Lead owns the Lua/XML rules, map data and ordinary play-tests. No native switch retries, changes to Steam or manual installation.
+> **[20 Dec afternoon](OWNER-DECISIONS.md#20-dec--owner-rulings-afternoon).** No 22 Dec trial. P106b verified a stock terrain substitution, not a persistent front. Gemini owns the guarded DLL runs. Lead owns the Lua/XML rules, map data and ordinary play-tests. No native switch retries, changes to Steam or manual installation.
 
 **Mechanics verified in-game: 6** ([ledger](features.json)). Latest: [rail logistics](docs/tests/E92.md) at 2026-12-20T08:47:12Z. Growth due **2026-12-22T08:47:12Z**. Better Ai test due **2026-12-20T08:57:53Z**. Claude flags stalls to the owner.
 
-**Verified milestones (separate, no growth credit):** [E10](docs/tests/E10.md) ×40 A→B with [E11](docs/tests/E11.md) ×11 A→A matched control; [E17](docs/tests/E17.md) German surrender → attacking Great Victory → Thionville 4→3; [E24](docs/tests/E24.md) loaded VALE bounds and saw two German companies in the May Advanced trench (narrow scan only); [E23](docs/tests/E23.md) Four Layers loaded and one company moved (no per-file effect inferred); [E25](docs/tests/E25.md) a paid trench returned empty on VALE after a hold and accepted a fresh garrison; [E27](docs/tests/E27.md) matched June after a push to the hold, ruling out this selector; [E40](docs/tests/E40.md) and [E41](docs/tests/E41.md) accepted the HQ handover; [E46](docs/tests/E46.md) also accepted expiry timing, not the full run. [E57](docs/tests/E57.md) verified one infantry crossing on Slice 2, not the whole launch.
+**Verified milestones (separate, no growth credit):** [P106b](OWNER-DECISIONS.md#20-dec--owner-rulings-afternoon) loaded stock 1918 instead of 1916 on Verdun → Metz with both sides, settled and returned to campaign (Gemini, confirmed by Claude). [E10](docs/tests/E10.md) ×40 A→B with [E11](docs/tests/E11.md) ×11 A→A matched control; [E17](docs/tests/E17.md) German surrender → attacking Great Victory → Thionville 4→3; [E24](docs/tests/E24.md) loaded VALE bounds and saw two German companies in the May Advanced trench (narrow scan only); [E23](docs/tests/E23.md) Four Layers loaded and one company moved (no per-file effect inferred); [E25](docs/tests/E25.md) a paid trench returned empty on VALE after a hold and accepted a fresh garrison; [E27](docs/tests/E27.md) matched June after a push to the hold, ruling out this selector; [E40](docs/tests/E40.md) and [E41](docs/tests/E41.md) accepted the HQ handover; [E46](docs/tests/E46.md) also accepted expiry timing, not the full run. [E57](docs/tests/E57.md) verified one infantry crossing on Slice 2, not the whole launch.
 
 [Better AI parked](OWNER-DECISIONS.md#19-dec--campaign-first); its clock remains historical, not a dispatch.
 
@@ -15,10 +15,11 @@
 ## Active slots
 
 1. **[Deep Front](docs/designs/deep-front.md#production-plan):** fixed maps by region and depth, then stock seasons. Preserve works and damage. Restored first on 18 Dec. Started 19 Dec 07:00:40 UTC, [P82](docs/tests/E72.md) exercised capture at 09:55. [P96/E86](docs/tests/E86.md): client crash. [S1](docs/tests/E93.md) lost the opponent after the [new trigger](ARCHITECTURE.md#switch-timing). Never launch the early seal. [Guarded DLL setup](OWNER-DECISIONS.md#20-dec--field-switch-and-lua-bridge), same mechanic. Defer wire and Home Front.
-2. **Open.** [Same-town weather check](docs/tests/E75.md) closed without a June result. **Next expected mechanic: Deep Front**, 20 Dec target at risk. After the two [menu checks](docs/tests/E94.md), P104c confirmed loading only. The next map-swap check is Step 2; no gameplay pass scheduled yet. Neither a DLL load nor a field change alone earns credit.
+2. **Open.** [Same-town weather check](docs/tests/E75.md) closed without a June result. **Next expected mechanic: Deep Front**, 20 Dec target at risk. After the two [menu checks](docs/tests/E94.md), P104c confirmed loading, P106b a stock substitute. Next: one real deeper map and a matching table row. Home Front stays on hold; report growth risk by 21 Dec 12:00 UTC. Neither a DLL load nor a field change alone earns credit.
 
 ## Latest results · 20 Dec UTC
 
+- 16:20 · [Campaign restart](docs/tests/token.md): two plain saved strings, one 16 KiB. Offline replay only. P110 closed normally after untouched deployment; report and grading separate.
 - 15:20 · [Sites](docs/tests/sites.md): P110/E100 prepared for first deployment. No new map or placement.
 - 14:52 · [Thionville 1916](maps/bezonvaux/join.md#campaign-candidate--1916-art-no-placement-approval): 296 nominal shared rows match across all 13 layers. Offline only. No deployment, collision or bake approval.
 - 14:29 · [Agent Housing](docs/tests/intel.md#before-any-integration) now matches the objective in source. [E83](docs/tests/E83.md) verified the choice under its old name, not these labels.
