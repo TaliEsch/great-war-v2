@@ -114,4 +114,5 @@ print('Deep Front: two entry tags, contradictory engine reports, unknowns and HU
 -- The standalone campaign rule is not a dependency of either extracted witness.
 if dir == repository then
     dofile('tools/lua/test_depth.lua')(confirm, fixture, source, dofile('tools/lua/depth_table.lua'))
+    dofile('tools/lua/test_carry.lua')(confirm, fixture, source)
 end

@@ -1,0 +1,138 @@
+-- No native calls or receipts here. The reducer gets only complete first-field packets.
+return function(confirm, fixture, source)
+    local rule, cfg, rt = fixture.mechanic('carry', source)
+    rt.config.enabled = true
+    rt.modules = { { rule = rule, data = cfg } }
+    local function restore(root)
+        return rt.store.start(rt, 0, root, true)
+    end
+    local function record(report, confirmed)
+        return { kind = 'carry_return', round = 0, confirmed = confirmed, payload = report }
+    end
+    local function dispatch(payload, confirmed)
+        local root = rt.store.start(rt, 0)
+        rt.core.dispatch(rt, root, record(payload, confirmed))
+        confirm(not next(root.active))
+        return root, root.slots.carry
+    end
+    local function copy(t)
+        return rt.util.copy(t)
+    end
+    local rows = {}
+    for i = 1, 128 do
+        rows[i] = rule.row(i, 'A01', 'F1', '001', false, 8659.9921875 - i * 120, -8380.0234375, -90, 100, 100)
+    end
+    local last = rule.row(208, 'B', 'F2', '011', true, 3380, 13219.9921875, 270, 57.125, 100)
+    confirm(last == '208|B|F2|011|1|3380|13219.9921875|270|57.125|100')
+    rows[128] = last
+    local report =
+        { instance = cfg.instance, region = 32, depth = 1, age = 17, previous = 0, count = 128, rows = rows }
+    local ticket = 'R32_17_2'
+    local wire = rule.encode(report, ticket, cfg, rt.util)
+    local function receive(text, pending)
+        return rule.decode(text, pending, cfg, rt.util)
+    end
+    confirm(#wire > 4096 and #wire < 16384 and not pcall(copy, wire))
+    confirm(rule.encode(receive(wire, ticket), ticket, cfg, rt.util) == wire)
+    confirm(not pcall(receive, wire, 'R32_17_3'))
+    for _, bad in ipairs({
+        wire .. '\n',
+        wire:sub(1, -2),
+        wire:sub(1, -#last - 2),
+        wire:gsub('^C2', 'C3'),
+        wire:gsub(':32:1:17:0:', ':32:1:17:1:'),
+        wire:gsub(':128:', ':127:'),
+        wire:gsub('57.125', '57.126'),
+        wire:gsub('|F2|', '|F1|'),
+        wire:gsub('\n', '\r\n'),
+        string.rep('a', 16384) .. '\n',
+    }) do
+        confirm(not pcall(receive, bad, ticket))
+    end
+    for _, bad in ipairs({ 'a:b', '', string.rep('a', 33) }) do
+        confirm(not pcall(rule.encode, report, bad, cfg, rt.util))
+    end
+    local empty, missing = dispatch(nil, true)
+    confirm(missing.disabled and not next(missing.data))
+    rt.core.dispatch(rt, empty, record(report, true))
+    confirm(not next(missing.data), 'second battle filled a missing first report')
+    local _, noSignal = dispatch(report, false)
+    confirm(not noSignal.disabled and not next(noSignal.data))
+    local root, slot = dispatch(receive(wire, ticket), true)
+    confirm(not slot.disabled and slot.data.report.rows ~= rows)
+    local resumed = restore(root)
+    local old = resumed.slots.carry.data.report
+    confirm(old.rows ~= slot.data.report.rows and old.rows[128] == last)
+    for i = 1, 128 do
+        confirm(old.rows[i] == rows[i])
+    end
+    local change = copy(report)
+    change.rows[1] = change.rows[1]:gsub('A01', 'B03')
+    rt.core.dispatch(rt, resumed, record(change, true))
+    confirm(resumed.slots.carry.data.report.rows[1] == rows[1], 'second report replaced the field')
+    local function refuse(mutate)
+        local bad = copy(report)
+        mutate(bad)
+        local _, rejected = dispatch(bad, true)
+        confirm(rejected.disabled and not next(rejected.data), 'incomplete report')
+        local restored = copy(root)
+        restored.slots.carry.data.report = bad
+        confirm(not pcall(restore, restored), 'accepted invalid save')
+    end
+    for key, value in pairs({
+        instance = 'wrong',
+        region = 20,
+        depth = 2,
+        age = 18,
+        previous = 1,
+        count = 129,
+        extra = true,
+    }) do
+        refuse(function(t)
+            t[key] = value
+        end)
+    end
+    for _, i in ipairs({ 1, 64, 128 }) do
+        refuse(function(t)
+            t.rows[i] = nil
+        end)
+    end
+    for _, row in ipairs({
+        false,
+        rows[1],
+        rows[1]:gsub('^1|', '208|'),
+        last:gsub('^208|', '1|'),
+        '',
+        last .. '|0',
+        last .. '\n',
+        last .. string.char(0),
+        string.rep('a', 129),
+        last:gsub('^208', '32767'),
+        last:gsub('^208', '0208'),
+        last:gsub('B', 'B06'),
+        last:gsub('F2', 'F0'),
+        last:gsub('011', '0?1'),
+        last:gsub('3380', '15000'),
+        last:gsub('270', '361'),
+        last:gsub('57.125', '101'),
+        last:gsub('57.125', '1e999'),
+        (last:gsub('57.125', '57.1250')),
+    }) do
+        refuse(function(t)
+            t.rows[128] = row
+        end)
+    end
+    refuse(function(t)
+        t.rows.zero = t.rows[1]
+    end)
+    refuse(function(t)
+        t.rows[0], t.rows[128] = t.rows[128], nil
+    end)
+    for _, key in ipairs({ 'age', 'previous', 'depth', 'limit', 'instance', 'region', 'width', 'height' }) do
+        local broken = copy(cfg)
+        broken[key] = nil
+        confirm(not rule.valid({}, broken, 0, rt.util))
+    end
+    confirm(not pcall(rule.row, 1, 'A', 'F1', '001', nil, 0, 0, 0, 1, 1))
+    confirm(not pcall(rule.row, 1, 'B', 'F2', '001', true, 0, 0, math.huge, 1, 1))
+end
