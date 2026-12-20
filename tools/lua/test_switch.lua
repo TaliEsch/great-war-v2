@@ -138,7 +138,9 @@ local function verify_arguments(calls, arguments, side, fault)
     if mode == 'omit' then
         confirm(arguments.n == 1)
     else
-        confirm(arguments.n == 5 and table.concat(arguments.values, ' ', 2) == 'Faction1 Faction1 Faction2 Faction2')
+        confirm(
+            arguments.n == 5 and table.concat(arguments.values, ' ', 2) == 'Faction1 Faction1 Faction2 Faction2'
+        )
     end
 end
 local function validate_call(receipt, side, fault, result)
