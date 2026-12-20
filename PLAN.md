@@ -35,7 +35,7 @@ This plan and [ARCHITECTURE.md](ARCHITECTURE.md) are the project overview for ea
 
 **Campaign memory:** The [16 KiB test field](docs/tests/token.md) was synthetic. Require a real trench after a full restart at its own depth, on the neighbouring strip with owner and damage intact, and absent from another save.
 
-**First advance from Verdun:** [1916 terrain](maps/bezonvaux/join.md#campaign-candidate--1916-art-no-placement-approval) now repeats all 296 nominal rows. The skirmish would plant a trench on a former defender’s position. [P110](workers/P110-contract.md) checks the actual playable rectangle and the original command, flag and reinforcement sites at first deployment. Still require build limits, legal exits and a receiving C free of starting trenches before baking.
+**First advance from Verdun:** [E100](docs/tests/E100.md) located the old German command and side arrivals. On the [second field](maps/meuse/README.md) they become French positions. The old rear would cut a surviving trench, so reinforcements enter from the sides. Confirm both paths after one isolated navigation export. Before any transfer, test the actual defender works, including joints with the old HQ and any crossing the rear cut. A missing work or one collision rejects the layout.
 
 **Three routes we could not verify:**
 

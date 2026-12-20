@@ -1,4 +1,4 @@
-# Lead handoff · 20 Dec 2026 · 19:34 UTC
+# Lead handoff · 20 Dec 2026 · 20:50 UTC
 
 ## Current state
 - **[6/14 verified](PROGRESS.md), 0/8 complete systems.** Latest [Volunteer railheads](docs/tests/E92.md) 20 Dec 08:47:12 UTC. Growth due **22 Dec 08:47:12 UTC**.
@@ -22,8 +22,8 @@
 - **W72** `w/W72` smoothing (#224 closed unmerged) and **W83** `w/W83` consolidation stopped. Preserve both, private oracles and `../lead-join-room`. No dispatch.
 
 ## Next actions in order
-- P108b passed the corrected return vs manual reload baseline only. [C2](docs/tests/carry.md) sealed on `14b33b3` for Gemini first. [C1](docs/tests/revisit.md) checks a separate two-battle return on dated terrain. No field restoration claim. Coordinate shared helper changes before deployment, never in an active play slot.
-1. [Deep Front](OWNER-DECISIONS.md#20-dec--owner-rulings-afternoon): the [Lua rule](ARCHITECTURE.md#deep-front) distinguishes a first return after a hold from a settled advance offline. No live binding. Require the native history and real selection before making any gameplay claim. The [1916 candidate](maps/bezonvaux/join.md#campaign-candidate--1916-art-no-placement-approval) corrects the eight blended rows. Neither it nor the existing Slice 2 is a carry-over bake. Check real build limits and prior HQ, spawn and exits before making a layout. No manual install, registry edits, sandbox escape or binaries in git or mod archives.
+- P108b passed the corrected return vs manual reload baseline only. [C2](docs/tests/carry.md) sealed on `14b33b3` for Gemini first. [C1](docs/tests/revisit.md) sealed on `433b8cb` checks a separate two-battle return on dated terrain. No field restoration claim. Coordinate shared helper changes before deployment, never in an active play slot.
+1. [Thionville advance](maps/meuse/README.md): export SHARED navigation once in fresh isolated scratch, compare the saved triplet and verify both side entrances. The [Lua rule](ARCHITECTURE.md#deep-front) and one isolated data row are offline. Before carrying works, prove exact placement and every joint against a real defender inventory. Do not use the intermediate 296-row join or the skirmish kit. No manual installation, registry edits, sandbox escape or binaries in git or ZIP.
 2. No more native switches. Keep [option A](OWNER-DECISIONS.md#20-dec--field-switch-and-lua-bridge); only the owner controls it. Only the Step 2 result goes to WhatsApp.
 3. Every lead play-test requires fresh P/E agreement, separate releases, locks, guard, pause, build, seal and independent original marker viewer checks. One isolated offline foreground heavy claim. No concurrent work during play. Check exit, peak, drain, removal, restoration, launcher, manifest, coverage and report before grading release.
 

@@ -2,7 +2,7 @@
 
 ## Interface
 - [Relief](../../maps/elevation/README.md) permits only `elevation/save` on four authenticated scratch inputs.
-- Import `tools.maps` modules from the checkout root. Example: `mapio.recipe('bourlon/height')` returns a validated Job, not a launch. `mapio.py` reads `maps/editor.json`, validates the single crossing field, pins steps and handoffs, prepares overlays and checks reopened evidence. `mapio.directory(path)` yields a directory fd without following links.
+- Import `tools.maps` modules from the checkout root. Example: `mapio.recipe('bourlon/height')` returns a validated Job, not a launch. `mapio.py` reads `maps/editor.json`, validates the single crossing field, pins steps and handoffs, prepares overlays and checks reopened evidence. `mapio.directory(path)` yields a directory fd without following links. [meuse/save](../../maps/meuse/README.md) gives the adjacent campaign leaf its own editor stem; never save over the archived crossing.
 - `mapio.asset(filename)` maps one bare TED, CPD, GPD or SOB name to a game-relative art path.
 - `grid` shares the 683×838 editor workspace, dry-layer checks, pixel projection and start lattice. `pixel` rounds to a north-up height sample, not a territory cell.
 - `mapio.position` sets a marker or child and its +75 parent at supplied elevations. `inventory` validates explicit play bounds or full field. `territory_payload` validates region declarations and dimensions before allowing access to the raster.

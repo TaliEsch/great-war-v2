@@ -19,6 +19,8 @@
 
 ## Latest results · 20 Dec UTC
 
+- 20:50 · [First Thionville advance](maps/meuse/README.md) offline: 256 matching rows, old HQ and two side arrivals translated, no southern offers. Navigation, collision checks on live works and play outstanding. No credit.
+
 - 20:02 · [C1](docs/tests/revisit.md) distinguishes early from later works offline. P108b passed the return baseline only; [C2](docs/tests/carry.md) sealed for Gemini. No placement or depth credit.
 - 19:34 · [C2 TEST](docs/tests/carry.md) returned a two-trench packet in offline replay. No live return or permission to restore works.
 - 19:10 · [C2 records](docs/tests/carry.md) round-trip through Core and Store offline. P108a did not distinguish manual reload from tactical return. Await the corrected baseline, no live binding or credit.
