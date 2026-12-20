@@ -1,6 +1,6 @@
 # V2 feature ledger · 20 December 2026 · day 6
 
-> **[20 Dec decision](OWNER-DECISIONS.md#20-dec--field-switch-and-lua-bridge).** [S1](workers/P103-contract.md) stopped before Engage. **Rerun once as P103b**, same seal, report immediately. Prepare the DLL route offline. Only the owner may set the launch option. No prefix edits.
+> **[20 Dec decision](OWNER-DECISIONS.md#20-dec--field-switch-and-lua-bridge).** [S1](docs/tests/E93.md) changed the field but lost the opponent. No native retries. Prepare the guarded Deep Front loader offline. Only the owner may set the launch option. No prefix edits.
 
 **Mechanics verified in-game: 6** ([ledger](features.json)). Latest: [rail logistics](docs/tests/E92.md) at 2026-12-20T08:47:12Z. Growth due **2026-12-22T08:47:12Z**. Better Ai test due **2026-12-20T08:57:53Z**. Claude flags stalls to the owner.
 
@@ -14,11 +14,12 @@
 
 ## Active slots
 
-1. **[Deep Front](docs/designs/deep-front.md#production-plan):** fixed maps by region and depth, then stock seasons. Preserve works and damage. Restored first on 18 Dec. Started 19 Dec 07:00:40 UTC, [P82](docs/tests/E72.md) exercised capture at 09:55. [P96/E86](docs/tests/E86.md): client crash. [S1](workers/P103-contract.md) stopped before the [new trigger](ARCHITECTURE.md#switch-timing). Never launch the early seal. [DLL setup in parallel](OWNER-DECISIONS.md#20-dec--field-switch-and-lua-bridge), same mechanic. Defer wire and Home Front.
-2. Open after [Abbeville](docs/tests/E92.md). **Next expected: Deep Front**, 20 Dec. P103b only, same seal. Neither a DLL load nor a field change alone earns credit. Keep [P85](workers/P85-contract.md) deferred.
+1. **[Deep Front](docs/designs/deep-front.md#production-plan):** fixed maps by region and depth, then stock seasons. Preserve works and damage. Restored first on 18 Dec. Started 19 Dec 07:00:40 UTC, [P82](docs/tests/E72.md) exercised capture at 09:55. [P96/E86](docs/tests/E86.md): client crash. [S1](docs/tests/E93.md) lost the opponent after the [new trigger](ARCHITECTURE.md#switch-timing). Never launch the early seal. [DLL setup in parallel](OWNER-DECISIONS.md#20-dec--field-switch-and-lua-bridge), same mechanic. Defer wire and Home Front.
+2. Open after [Abbeville](docs/tests/E92.md). **Next expected: Deep Front**, 20 Dec. Plan P104 guarded loader check after restoration proof and owner setup. Neither a DLL load nor a field change alone earns credit. Keep [P85](workers/P85-contract.md) deferred.
 
 ## Latest results · 20 Dec UTC
 
+- 09:55 · [P103b/E93](docs/tests/E93.md): **close the tactical switch**. Both loads finished, but the new battle had one player, not two. No deployment order or settlement. Normal exit, peak 75.625°C, restored 09:55:45. Reported immediately.
 - 09:27 · [P103](workers/P103-contract.md) S1 lost focus before a front order. No Engage or request. Guard closed immediately, peak 74.25°C, restored 09:28:30. Reported to owner. No switch result.
 - 08:50 · [P102d/E92](docs/tests/E92.md) verified Volunteer railheads. After both previews the new British corps moved from Abbeville to Amiens, leaving Labuissière empty. New method started 07:26:23. Normal exit, peak 74.25°C, restored 08:50:16.
 - 07:02 · [P101b/E91](docs/tests/E91.md): **cut Ration Sidings** (started 06:06:35). Reached Camaraderie, spent 1 RP and 400 Gold. Noyon still showed 400 alongside Canteen I and Depot I. Normal exit, peak 68.75°C, restored 07:05:32.
