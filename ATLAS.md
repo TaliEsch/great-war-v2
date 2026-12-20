@@ -71,7 +71,7 @@ See [docs/STALE.md](docs/STALE.md) for cleanup status, remaining historical item
 | Where are map recipes & editor registry specs? | [maps/README.md](maps/README.md) | `maps/editor.json` contract, calibration, per-field data layout. | 2026-12-18 |
 | How do map format readers/writers & editor tools work? | [tools/maps/README.md](tools/maps/README.md) | Isolated editor launch, `mapio`, `screen`, `SHARED-FOLDERS`, freeze rule. | 2026-12-18 |
 | How do binary TED/CPD/GPD/SOB tools work? | [tools/maps/mapformat/README.md](tools/maps/mapformat/README.md) | Lossless parsers, editors, round-trip checks, `route`/`quartet`/`render`. | 2026-12-18 |
-| How is the Thionville Slice 2 (Bezonvaux) map built? | [maps/bezonvaux/README.md](maps/bezonvaux/README.md) | One SHARED Save As recipe; crossing check in [docs/tests/route.md](docs/tests/route.md). | 2026-12-18 |
+| How is the Thionville Slice 2 (Bezonvaux) map built? | [maps/bezonvaux/README.md](maps/bezonvaux/README.md) | [1916 campaign rasters](maps/bezonvaux/join.md#campaign-candidate--1916-art-no-placement-approval) separate from [skirmish crossing](docs/tests/route.md). | 2026-12-20 |
 | What are the two standalone skirmish maps (0.6)? | [docs/SKIRMISH.md](docs/SKIRMISH.md) | Belleau & Bellicourt play card; build rules in [docs/DAILY.md](docs/DAILY.md). | 2026-12-18 |
 
 ## 7 · Runner & play-testing

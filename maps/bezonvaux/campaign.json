@@ -1,0 +1,11 @@
+{
+  "pins": {
+    "opening.ted": "7f4e989a3ddf9d74be31347bc902d4f6f2ea6315a30866354d2e15c4edeb8413",
+    "next.ted": "025e7e62cd565309e991449c05c86274695ed99c3147456508681a17c6ccabc9",
+    "CTRL.cpd": "3abdb1ecd5e9da1d2eaf728e14f3fe8c416c5460760f7596e2bd3187990e4049",
+    "SHARED.cpd": "438f3a9b7fb11bb064f661d433ff19a9277a0bb4339faada043330a28b2258fa"
+  },
+  "rim": 31,
+  "shift": 480,
+  "resume": 469
+}

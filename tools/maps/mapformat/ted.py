@@ -7,7 +7,7 @@ from types import MappingProxyType
 
 import numpy as np
 
-from tools.twwf.validation import require
+from tools.twwf.validation import integer, require
 
 from . import identity, ted_container, ted_content
 from .cpd import CELL_SIZE
@@ -132,6 +132,32 @@ class Terrain:
         """Copy only the four 820 grids from another same-sized TED. No derived updates."""
         require(isinstance(donor, Terrain) and donor.shape == self.shape, "different TED shapes")
         return self._build({(p, HEIGHT): z for p, z in donor.heights.items()})
+
+    def with_shared_end(self, donor, *, rim, shift, resume):
+        """Copy the full northern overlap south; taper the height correction only on new ground."""
+        require(isinstance(donor, Terrain) and donor.shape == self.shape, "different TED shapes")
+        require(donor.palette == self.palette, "different TED palettes")
+        rows = self.shape[0]
+        integer(rim, 0, rows // 2)
+        integer(shift, 1, rows - 2 * rim - 1)
+        stop = rows - rim - shift
+        integer(resume, stop + 1, rows - rim - 1)
+        # Keep the authored relief at resume. Copying the last row without a runout
+        # leaves a cliff where the old blend began inside the playable defender strip.
+        weight = np.arange(resume - stop, 0, -1)[:, None]
+        changes = {}
+        for key, old in donor.layers.items():
+            base = self.layers[key]
+            new = base.copy()
+            new[rim:stop] = old[rim + shift : rows - rim]
+            if key[1] == HEIGHT:
+                delta = new[stop - 1].astype(np.int64) - base[stop - 1]
+                adjusted = base[stop:resume] + np.rint(delta * weight / (resume - stop + 1))
+                limits = np.iinfo(new.dtype)
+                require(adjusted.min() >= limits.min and adjusted.max() <= limits.max, "join height overflow")
+                new[stop:resume] = adjusted
+            changes[key] = new
+        return self._build(changes)
 
     def texture(self, x, y, index):
         """Set a single palette index without changing the observed surface type."""

@@ -1,7 +1,9 @@
 # Bezonvaux · Thionville Slice 2 only
 
 ## Interface
-Lead only, heavy scheduler, no concurrent game/editor. Bash from a fresh physical checkout with ignored `work` **absent**. `SOURCE` = idle [private editor room](../sample/README.md), `D` = absolute read-only map study work root. Use physical paths. Stop at any error, warning, linked map input, unexpected entry or mismatch. Never run study code.
+**Campaign:** [1916 ground recipe](join.md#campaign-candidate--1916-art-no-placement-approval) tunes only terrain and CPD heights. Four pinned byte inputs, three private outputs. No path, object or play claim. Do not use the editor steps below for it.
+
+**Archived crossing:** Lead only, heavy scheduler, no concurrent game/editor. Bash from a fresh physical checkout with ignored `work` **absent**. `SOURCE` = idle [private editor room](../sample/README.md), `D` = absolute read-only map study work root. Use physical paths. Stop at any error, warning, linked map input, unexpected entry or mismatch. Never run study code.
 
 ```bash
 set -euo pipefail; umask 077; export OPENBLAS_NUM_THREADS=1
@@ -24,6 +26,7 @@ sha256sum "$d/$n.ted" "$a".{sob,cpd,gpd} > "$p/before.sha256"
 ```
 
 ## Invariants
+- Keep the entire nominal campaign overlap identical on all 13 layers. No skirmish template in C. Confirm the actual build area before accepting the overlap.
 - Check stock and overlap against the [witness](join.md) before launch. Require `mapio.readback(work, 'quentin', 'join-init', 'init', verify_images=True)` with absolute Path and clean ready frame before moving the six roots into the crossing room; namespace paths stay fixed. Confirm only four independent files and match `before.sha256` to pins by suffix. `_SRC_SHARED` is filename only; leave embedded names intact. No CTRL, TGA or portal in the editor.
 - Once: `tools/maps/studio/launch join-save bezonvaux/save`. Only [SOB Save As](editor/save.steps), no TED save or paint. Require `mapio.readback(p, 'bezonvaux', 'join-save', 'save', verify_images=True)` (Path), safe `mapio.temperatures` on console lines and unambiguous terrain/shared/complete frames. `sha256sum -c "$p/before.sha256"`; recheck study pins. Only `$b.{sob,cpd,gpd}` new, plus optionally one identical timestamped output SOB under Backup as in [relief](../elevation/README.md).
 - Use [mapformat](../../tools/maps/mapformat/README.md) `sob`, `cpd`, `gpd` on originals and outputs. Require `cmp "$a.cpd" "$b.cpd"`; `registration "$b.sob" "$b.cpd" "$d/$n.ted"` plane 36 zero unequal, no ambiguous claims; `zones "$b.sob" "$b.cpd"` ten magnets in reserve, one owner each, 73,164 reserve cells.
@@ -31,5 +34,6 @@ sha256sum "$d/$n.ted" "$a".{sob,cpd,gpd} > "$p/before.sha256"
 - Compare saved and staged SHARED `sob.Objects(path, path.read_bytes())`: same `.slots`, `.cells`, `.doc` except hash and possible Y bounds reset. Inspect XML for internal SOB/TED names, object IDs, parents, factions, XYZ, orientation and prop records; reject unexplained XML changes. Only if Y reset to ±15540 with X still ±13660, take `saved.bounds(((-13660,-15520),(13660,15520)))` in memory. Otherwise require exact original bounds. Reparse and compare again. Keep raw save untouched.
 
 ## Side effects
+Campaign calculations return bytes in memory only. Keep any copies in fresh private scratch, separate from all crossing assets.
 [Save review](../../docs/tests/route.md#save-as-review) · [route.json](route.json) pins eight files, one straight trench per flag (±1 adds a bend, 0 leaves the east Allied start clear), eastern flag check and tracking radius for the [private crossing](../../workers/P63-contract.md). Do not repeat Save As.
 Private room, run evidence and one new triplet only. Lead records final sizes and SHA-256, verifies extracted bytes. One private base skirmish: use pinned TED, TGA and CTRL triplet at staged paths; replace only SHARED with corrected SOB and native CPD/GPD. Bind CTRL server, SHARED art and SHARED passability prefix. No staged XML, alternates, carryover templates, campaign edits or stock overrides. No play claim.
