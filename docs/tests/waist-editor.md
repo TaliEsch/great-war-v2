@@ -1,5 +1,7 @@
 # Waist · private authoring log, 15 December 2026
 
+> **Historical W9 (15 Dec) authoring log.** Thermal cutoffs below are superseded by [docs/SANITY.md](../SANITY.md) §7 (95°C / 92°C 10 s), and `tools/woodland/` scripts moved under [tools/maps/](../../tools/maps/README.md).
+
 [Decision, scope and supported side](../designs/waist-editor.md) · [W7 inputs and falsifiers](belleau-terrain.md) · [W5 method](bellicourt-layers.md). No runtime observations, calibrated simulation, deployable mod or gameplay verdict.
 
 `P=/home/tali/Tali/AI/GreatWar/twwf-wt-W9/tools/editor/private/work` is the evidence root; retain it through integration. **Do not use the outer work link.** A fresh independent local clone under ignored `tools/editor/private/` (0700, exclude `/work/` in clone, real 0700 work). Only source changes copied into clone. For a rerun take final branch in a new such clone. No other checkout, desktop, Steam client, user settings, game prefix or Workshop access.

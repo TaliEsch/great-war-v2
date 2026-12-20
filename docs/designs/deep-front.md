@@ -1,5 +1,7 @@
 # Deep Front · Thionville pilot · 20 December
 
+> **Canonical role:** Deep Front architecture & 261-map production plan. See [docs/tests/deep-front.md](../tests/deep-front.md) for selector failure proof (DLL gate) and [docs/research/front-memory.md](../research/front-memory.md) for stock persistence & rebuild audit.
+
 **18 Dec · [one distinct map file](../tests/deep-front.md#one-battlefield-per-capture-level) per native capture level.** A separate battle on each map, not variants or clipped portions of one terrain. The diagrams below describe visual correspondence and shared state.
 
 [Owner correction](../../OWNER-DECISIONS.md#17-dec--same-size-slices-and-captured-trenches) supersedes the shallow opening and [fixed-map suggestion](../../workers/W61-report.md). Use equal playable width and depth on every visit, no terrain rescaling. A smaller opening means fewer commitments, not less ground. Think of an attack from the left:

@@ -1,5 +1,7 @@
 # M1 · Who is giving the orders?
 
+> **Retired after P62/E55.** Superseded by [docs/tests/duty.md](duty.md), [docs/SANITY.md](../SANITY.md) §12 (engine logs before display markers), and [E56](E56.md) (flat `Data/XML/AIDefaultPersonalities.xml` worked; nested `Data/XML/AI/` path was ignored).
+
 **Private TEST. Not a player release or permission to launch.** One fresh Allied Soldier campaign, May 1916, build 17044257. Goal: can V2 enter **both** stock command scripts? Leave the opponent’s decisions alone. This is not a Better AI verification. No difficulty, economy, flagship, victory or Relief changes. No save or reload.
 
 ## What to look for

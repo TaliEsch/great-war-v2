@@ -4,7 +4,7 @@ Status: resolved
 
 **Target:** `docs/designs/strategy.md` (full file, draft `20b7bf0`, lines 1–193). **Revised proposal:** [feature 1–182](../../designs/strategy.md#L1-L182), [plan 183–255](../../designs/strategy.md#L183-L255). Owner approval pending. The instruction to apply the 21 changes covers document edits only, not execution.
 
-[Consolidation and traceability matrix](consolidated_review_report.md) · [Owner decision](../../../OWNER-DECISIONS.md)
+[Consolidation and traceability matrix](consolidated_review_report.md) · [Owner decision](../../../../OWNER-DECISIONS.md)
 
 **Disposition:** 56 PROPOSE FIX findings addressed by 21 applied changes, 0 contested, 0 escalated, 0 declined, 0 outstanding in this document pass. Two Blockers, 35 Majors and 19 Nits retain their original severities. No independent re-audit or playtest claimed. Access, feasibility and balance remain unverified. Where the review suggested gathering more evidence for an unrelated campaign decision, the fix removes the dependency instead. The owner’s priority is battle variety.
 

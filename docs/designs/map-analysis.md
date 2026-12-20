@@ -6,7 +6,7 @@ W2 · 2026-12-15 · [contract](../../workers/README.md) · [measurements](../tes
 
 * Baseline: an editor marker list can tell us **what** to survey, not where a company can go. No previous gate in this checkout. Straight-line links, treating a terrain-region raster as movement, or treating trees as cover would give reassuring answers on impassable maps. A full terrain decoder isn't documented. The official editor plus explicit observations allow a smaller, auditable graph now.
 * Risk: omitted lanes create artificial bottlenecks; drawing two edges through the same narrow space hides real ones. Split at all actual junctions, shared narrow stretches, turns, significant height changes and layer transitions. Never join mere projected crossings. Preserve the narrowest legal connection and both sides of each obstacle. Re-survey contested areas at finer spacing; if the conclusion changes, retain `partial`. Graph edges represent reversible access; asymmetric access or a change of ownership needs another snapshot or a different model.
-* Checklist: identify build/instance/variant and seats → verify frame, active points and legal exits → survey both ways, annotate layers → compare baseline, change and swapped orientation → inspect all warnings → give W1 only comparable costs → short private smoke and calibrated results by lead. [Strategy: layouts and situations](strategy.md#layouts-and-situations). No new AI, mission or registration here.
+* Checklist: identify build/instance/variant and seats → verify frame, active points and legal exits → survey both ways, annotate layers → compare baseline, change and swapped orientation → inspect all warnings → give W1 only comparable costs → short private smoke and calibrated results by lead. [Strategy: layouts and situations](../archive/designs/strategy.md#layouts-and-situations). No new AI, mission or registration here.
 
 ## Run from the repo root
 
@@ -23,7 +23,7 @@ python3 tools/maps/mapgate.py woods "$G"
 
 JSON stdout. `gate.status` and exit: `0 screened` (only the supplied static checks), `1 review` (inspect warnings), `2 invalid` (input/format, frame, limit, I/O or projection error; bad CLI syntax also exits 2 via argparse), `3 incomplete` (missing evidence), `4 blocked` (a required route absent on the declared complete graph). Blockers outrank missing data, which outrank warnings. Always inspect **all** three arrays; `balance` is always `unverified`. A synthetic screen is not a field screen. Inventory alone intentionally exits 3, not 0. Keep its stdout. `woods` inventories matching loose filenames, a bounded plain MAPS name table and simple Lua XY lists only; never runs Lua or analyses a packed map.
 
-`--w1 NEWFILE` writes the [v1 projection](../../workers/README.md#shared-map-interchange-v1-file-not-shared-code) exclusively (no overwrites); for the fixture:
+`--w1 NEWFILE` writes the v1 projection (schema trimmed from [workers/README.md](../../workers/README.md); see [offset.json](../../tools/sim/tests/offset.json)) exclusively (no overwrites); for the fixture:
 
 ```json
 {"version":1,"units":"synthetic","objectives":[{"id":"B","allied_cost":10,"central_cost":10}]}

@@ -1,6 +1,6 @@
 # Consolidated draft review · stages 5–9
 
-Reviewed snapshot: `20b7bf0:docs/designs/strategy.md` (1–193; feature 1–144, plan 145–193). Use `git show 20b7bf0:docs/designs/strategy.md` for the original line references. The [owner’s clarification](../../../OWNER-DECISIONS.md) controls the revision. [Strategy](../../designs/strategy.md) · [annotated resolutions](goldfish_review_report.md).
+Reviewed snapshot: `20b7bf0:docs/designs/strategy.md` (1–193; feature 1–144, plan 145–193). Use `git show 20b7bf0:docs/designs/strategy.md` for the original line references. The [owner’s clarification](../../../../OWNER-DECISIONS.md) controls the revision. [Strategy](../../designs/strategy.md) · [annotated resolutions](goldfish_review_report.md).
 
 [5 · zoom out](zoom_out_report.md) · [6 · comprehension](comprehension_report.md) · [7 · critic](critic_report.md) · [8 · intermediate zoom out](intermediate_zoom_out_report.md) · [9 · implementation readiness](implementation_readiness_report.md)
 
