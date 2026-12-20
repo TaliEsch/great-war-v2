@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ObjectTypeList>
+  <!-- A tactical order, not a strategic reward. Only the named June field may ask. -->
+  <ObjectTypeClass Name="V2_TURN_AT_X" Classification="StrategicEvent">
+    <StrategicEventComponent>
+      <GUIEventStartPaneType>HardChoiceEventPane</GUIEventStartPaneType>
+      <GUIEventCompletePaneType>HardChoiceEventCompletionPane</GUIEventCompletePaneType>
+      <GUIImageName>ui_event_hist_26.tga</GUIImageName>
+      <CompletionType>PlayerChoice</CompletionType>
+      <CanBeFailed>False</CanBeFailed>
+      <DisplayFromUnreadQueue>True</DisplayFromUnreadQueue>
+      <TrackWithCompletedEvents>False</TrackWithCompletedEvents>
+      <DurationTurns>0</DurationTurns>
+      <Objectives/>
+      <TacticalModeScriptSettings>
+        <OnHardChoicePaneChoice01>V2_X_TURN</OnHardChoicePaneChoice01>
+        <OnHardChoicePaneChoice02>V2_X_KEEP</OnHardChoicePaneChoice02>
+        <OnHardChoiceCompletionPaneChoice01Continue>V2_X_TURN_CONFIRM</OnHardChoiceCompletionPaneChoice01Continue>
+        <OnHardChoiceCompletionPaneChoice02Continue>V2_X_KEEP_CONFIRM</OnHardChoiceCompletionPaneChoice02Continue>
+      </TacticalModeScriptSettings>
+    </StrategicEventComponent>
+    <EncyclopediaComponent>
+      <ObjectNameTextID>TEXT_V2_X_TITLE</ObjectNameTextID>
+      <ObjectDescriptionTextID>TEXT_V2_X_DESC</ObjectDescriptionTextID>
+      <Faction01StrategicEventInfo>
+        <Choice01TitleTextID>TEXT_V2_X_TURN</Choice01TitleTextID>
+        <Choice01DescriptionTextID>TEXT_V2_X_NORTH</Choice01DescriptionTextID>
+        <Choice01ButtonTextID>TEXT_V2_X_PAY</Choice01ButtonTextID>
+        <Choice01ResultTextID>TEXT_V2_X_CONFIRM</Choice01ResultTextID>
+        <Choice02TitleTextID>TEXT_V2_X_KEEP</Choice02TitleTextID>
+        <Choice02DescriptionTextID>TEXT_V2_X_SOUTH</Choice02DescriptionTextID>
+        <Choice02ButtonTextID>TEXT_V2_X_FREE</Choice02ButtonTextID>
+        <Choice02ResultTextID>TEXT_V2_X_LEAVE</Choice02ResultTextID>
+      </Faction01StrategicEventInfo>
+    </EncyclopediaComponent>
+  </ObjectTypeClass>
+</ObjectTypeList>
