@@ -1,0 +1,13 @@
+# P112 · short rows reached binary save; Menu did not open · 20 Dec 2026 UTC
+- [Rows](P112-contract.md) `55f49b035d9e` (`afbcf2a1…`, 45/45, 43 mod), 17044257, isolated offline ordinary 30 min, no link. Both clients focus yes throughout; `start-01`/`again-01` +150 s no warning seen.
+- `auto-manager-end` off; `start-02/03` one activation and restart; `again-02/03` Mod Manager tooltip then General V2_TEST rows alone Loaded. Sole final server watch 18:23:07 through STOP. Setup/Continue/exit margins 1396/1306/1215 s.
+- Checked Allied Trainee 1916 `auto-campaign-4`; `auto-campaign-end` → `setup-02` 61.97 s quiet. Checked Continue, `setup-03` film Esc once, `04` bulletin, checked briefing → `map-01` 31.36 s untouched. May, Will 580:580, Gold 6000, Supply 2000, RP 1→2. No orders.
+- InstanceLog_16000 (I) 186001 Allied instance 1 at 18:23:38.319; I190397 not loaded. Stock TGWStrategicAI rb I186832, no competing commander or tactical start. InstanceServerLog_Client0 (S) 202297 and LogFile_0 (C) 728 token XML; Mod_Log_16000:1 and I187371 mod Lua rb.
+- First May autosave C14676 request 18:24:50.718; S202420–425 received .921, objects .975; C14852 save event 18:24:51.038. Unlike P111b, S202590–596 disk 51.156, binary save (236 ms) and saved message 51.157; C14867–72 receipt 51.160, success callback 51.207.
+- Token callbacks I190620–676 18:25:13.719–33.318. Rewards triggered another automatic request for the same slot (MBL_Log_0:160, C15100) 18:25:33.181; S202600/769 server .320, binary .461, C15259–64 receipt .482, success .497.
+- No `P107 new`, `bytes_16384_exact` or probe error seen. Neither save proves field contents, a length threshold or reload. No manual save or load.
+- One Menu click (16,15), helper returned success. Input_Log_0:69–71 at 18:26:19.648 records GUI primary down, no up logged unlike nine prior pairs. `exit-01/02` +1/+16 s show only Menu tooltip, not pause. No resend or normal exit.
+- STOP 18:26:48.509; no further input/capture. I190854 and C15644 still ticking 18:26:49.317/.518, no prior disconnect, assertion or Lua error seen. Runner 571–575 acknowledged, shutdown 75, client exited 18:26:50.
+- InstanceServerErrorLog_Client0:1176–79 APFINFO 2+2 at 18:16:46/18:20:03; C669/673 two 18:20:08, first client overwritten/unknown. I185991–996 one stock ClickScript search, InstanceErrorLog_16000:2104 symbol echo only.
+- Archive misses S 30+30, C 31; I 15 effect and 2 packet warnings. C7567 lobby error, 10 PostFx, 16 cursor and 8 texture misses; cause of missed Menu action unknown.
+- Runner 636–646 drain confirmed, peak 80.625°C, removed and restored, snapshot 18:16:35.200–18:27:55.588, 66/66 names and hashes. E102 to review save and exit separately.
