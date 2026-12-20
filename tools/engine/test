@@ -376,6 +376,7 @@ check_step4_case() (
         grep -q 'event=df_remove_refused reason=unverified obj_id=30$' "${files[0]}" || fail "$name: bad vt refused"
         grep -q 'event=df_remove dry_run=0 obj_id=40 ok=1$' "${files[0]}" || fail "$name: non-trench ok"
         grep -q 'event=df_remove dry_run=0 obj_id=10 ok=1$' "${files[0]}" || fail "$name: remove ok"
+        grep -q 'event=df_load_save kind=manual_load kv_cleared=1 caller_rva=0x[0-9a-f]\+ cached=0 in_region=1$' "${files[0]}" || fail "$name: strategic exit cached=0"
         grep -q 'event=df_load_save kind=tactical_return kv_cleared=0 caller_rva=0x[0-9a-f]\+ cached=1 in_region=1$' "${files[0]}" || fail "$name: tactical return"
         grep -q 'event=df_load_save kind=manual_load kv_cleared=1 caller_rva=0x[0-9a-f]\+ cached=1 in_region=0$' "${files[0]}" || fail "$name: reset manual load clear"
         grep -q 'event=df_load_save kind=manual_load kv_cleared=1 caller_rva=0x[0-9a-f]\+ cached=1 in_region=1$' "${files[0]}" || fail "$name: wrong caller manual load clear"

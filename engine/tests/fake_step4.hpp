@@ -213,10 +213,12 @@ inline Step4World& world4() {
     return true;
 }
 
-[[gnu::noinline]] inline void __fastcall fake_recreate_front_state() {
+[[gnu::noinline]] inline void __fastcall fake_recreate_front_state(void* self) {
     std::array<volatile std::uint64_t, 4> guard{};
-    guard[0] = 4101ULL;
-    world4().recreate_calls += 1;
+    guard[0] = reinterpret_cast<std::uintptr_t>(self);
+    if (self != nullptr) {
+        world4().recreate_calls += 1;
+    }
 }
 
 [[gnu::noinline]] inline void __fastcall fake_cache_data(void* self) {
@@ -587,11 +589,16 @@ inline int verify_step4_manual_load_resets(fake_step3::FakeVm& vm) {
     if (w.before_cache_cb_calls != 2) {
         return 84;
     }
-    if (!call_load_manual(&w.obj_mgr) || !expect_bool_res(vm, "Is_Tactical_Return", nullptr, 0, false) ||
+    // Manual load also resets any pending Set_Native_Recreate(false) so it cannot leak across saves.
+    const fake_step3::FakeVal f_val{.type = bridge::kLuaTBoolean, .bool_val = 0};
+    const int before_recreate = w.recreate_calls;
+    if (!expect_bool_res(vm, "Set_Native_Recreate", &f_val, 1, true) || !call_load_manual(&w.obj_mgr) ||
+        !expect_bool_res(vm, "Is_Tactical_Return", nullptr, 0, false) ||
         !expect_kv_value(vm, {.key = "df_battle_out", .expected = "", .want_nil = true})) {
         return 85;
     }
-    return 0;
+    fake_recreate_front_state(&w.instance);
+    return w.recreate_calls == before_recreate + 1 ? 0 : 86;
 }
 
 inline int verify_step4_tactical_return(fake_step3::FakeVm& vm) {
@@ -603,7 +610,8 @@ inline int verify_step4_tactical_return(fake_step3::FakeVm& vm) {
     w.settings.strategic_ptr = 1U;
     w.tactical_region_id = 32U;
     fake_cache_data(&w.instance);
-    if (w.before_cache_cb_calls != 0) {
+    if (w.before_cache_cb_calls != 0 || !call_load_tactical_return(&w.obj_mgr) ||
+        !expect_bool_res(vm, "Is_Tactical_Return", nullptr, 0, false)) {
         return 78;
     }
     w.settings.strategic_ptr = 0U;
@@ -624,16 +632,16 @@ inline int verify_step4_tactical_return(fake_step3::FakeVm& vm) {
 
 inline int verify_step4_mutations_and_return(fake_step3::FakeVm& vm) {
     using fake_step3::FakeVal;
-    const Step4World& w = world4();
+    Step4World& w = world4();
     const FakeVal f_val{.type = bridge::kLuaTBoolean, .bool_val = 0};
     if (!expect_bool_res(vm, "Set_Native_Recreate", &f_val, 1, true)) {
         return 72;
     }
-    fake_recreate_front_state();
+    fake_recreate_front_state(&w.instance);
     if (w.recreate_calls != 0) {
         return 73;
     }
-    fake_recreate_front_state();
+    fake_recreate_front_state(&w.instance);
     if (w.recreate_calls != 1) {
         return 74;
     }
