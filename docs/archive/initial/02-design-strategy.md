@@ -1,6 +1,6 @@
 # 02 · Make the second battle a different decision
 
-[Second pass: 68 items and patch history](#second-pass--what-survived-the-patches) · Design research and ranked options · 15 Dec 2026 · not a build or an approved specification · [technical evidence and permissions](01-modding-map.md)
+[Second pass: 68 items and patch history](#second-pass--what-survived-the-patches) · Design research and ranked options · 15 Dec 2026 · not a build or an approved specification · [technical evidence and permissions](../../01-modding-map.md)
 
 **Keep the stalemate. Change what is at stake when you return.** The strongest complaint isn't simply that taking ground takes too long. One reviewer (S15) had already tried a one-star mod and still tired of clearing the same objectives. Another (S11) loves the months of preparation and the crisis that breaks out where they economised. The opportunity is to make that second experience available earlier, without removing the first player's hard-won inch.
 
@@ -89,7 +89,7 @@ The [June update](https://www.playthegreatwar.com/news/june-update-mod-support) 
 
 ## Second pass · what survived the patches?
 
-**Read with [03 · script study](03-code-study.md), especially §§1, 6 and 8.** The opening pitch and original ranking below are retained as hypotheses, not recommendations to build. The roster check rules out the proposed rear swap; local capture is a high-risk *measurement question*, not a quick win. Test whether a fight becomes predictable **before the first order, after contact, or only at settlement**. A player who can call the whole fight after seeing the same opening won't be rescued by a different objective caption.
+**Read with [03 · script study](../../03-code-study.md), especially §§1, 6 and 8.** The opening pitch and original ranking below are retained as hypotheses, not recommendations to build. The roster check rules out the proposed rear swap; local capture is a high-risk *measurement question*, not a quick win. Test whether a fight becomes predictable **before the first order, after contact, or only at settlement**. A player who can call the whole fight after seeing the same opening won't be rescued by a different objective caption.
 
 ### Additional register · 31 distinct items, 68 across both passes
 
@@ -159,7 +159,7 @@ Video evidence is limited to **creator descriptions**, not purported quotes from
 | [August announcement](https://store.steampowered.com/news/app/2109370/view/3689062938652958921) → [10 Aug 2.1](https://store.steampowered.com/news/app/2109370/view/7038615889388930200) | Delivered map/UI tools, Vimy, three maps, more forts, some body and wreck persistence, local wear, statistics, supply tooltip. Idle strategic turns relax thresholds; smaller, faster rallies, counterbattery restored and fewer ceasefire requests targeted. Not every launch-era criticism survived unchanged. |
 | [25 Aug 2.1.2](https://store.steampowered.com/news/app/2109370/view/3651910145587745492), [18 Sep 2.1.3](https://store.steampowered.com/news/app/2109370/view/7034115464064010477), [22 Sep competition](https://store.steampowered.com/news/app/2109370/view/3739732875059425633) | Encirclement fixes then load/display fixes and sample mod localisation, followed by promotion. Last patch and last post respectively in the [41-event Steam feed retrieved](https://store.steampowered.com/events/ajaxgetpartnereventspageable/?appid=2109370&offset=0&count=80&l=english). No verified shutdown date, unshipped theatre, continuous frontline plan or further expansion commitment found. Debug leftovers are not a roadmap. |
 
-**Implication:** test a stock late start, stock constraints made intelligible and a different tactical situation before adding more things to unlock. Preserve preparations that matter (S11, R17), and give the opponent a credible alternative *within* the existing budget if the fight, not the settlement, is predictable. See the [revised selection](03-code-study.md#9--which-data-experiments-survive) and [EGM synthesis](egm/concepts_brief.md).
+**Implication:** test a stock late start, stock constraints made intelligible and a different tactical situation before adding more things to unlock. Preserve preparations that matter (S11, R17), and give the opponent a credible alternative *within* the existing budget if the fight, not the settlement, is predictable. See the [revised selection](../../03-code-study.md#9--which-data-experiments-survive) and [EGM synthesis](../egm/concepts_brief.md).
 
 ## Borrow the decision, not the setting
 
@@ -188,9 +188,9 @@ The links document the reference mechanics; adaptations and fit judgements are o
 
 ## Ranked roadmap for investigation
 
-**Original Phase 2 ranking, before source inspection.** ★ identifies the original three, not authorisation or current priority. [Source checks](03-code-study.md#9--which-data-experiments-survive) reject #3, demote #1, constrain #2 and locate #9. See [EGM](egm/concepts_brief.md) for the revised direction.
+**Original Phase 2 ranking, before source inspection.** ★ identifies the original three, not authorisation or current priority. [Source checks](../../03-code-study.md#9--which-data-experiments-survive) reject #3, demote #1, constrain #2 and locate #9. See [EGM](../egm/concepts_brief.md) for the revised direction.
 
-Rank by how quickly we can falsify a **different decision** without disturbing the economy or needing persistent state. ★ = first three, in order. Effort is relative: S one bounded content edit, M several dependencies or scripted conditions, L cross-layer work and campaign regression. Risk is **to balance**, not engineering complexity. Data = XML/CSV only; code = documented game Lua, not an injected plugin. Every proposal is conditional on [permission and isolated testing](01-modding-map.md#permission-is-narrower-than-capability); no implementation in this phase.
+Rank by how quickly we can falsify a **different decision** without disturbing the economy or needing persistent state. ★ = first three, in order. Effort is relative: S one bounded content edit, M several dependencies or scripted conditions, L cross-layer work and campaign regression. Risk is **to balance**, not engineering complexity. Data = XML/CSV only; code = documented game Lua, not an injected plugin. Every proposal is conditional on [permission and isolated testing](../../01-modding-map.md#permission-is-narrower-than-capability); no implementation in this phase.
 
 | Rank · proposal | Problem → change and surface | Route · effort · risk | Decisive test / reason to drop it |
 |---|---|---|---|

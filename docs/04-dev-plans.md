@@ -6,7 +6,7 @@
 
 ## What the team actually announced
 
-Read across the [Steam news archive](https://store.steampowered.com/events/ajaxgetpartnereventspageable/?appid=2109370&offset=0&count=80&l=english), [official news](https://www.playthegreatwar.com/news), developer [modding interview](https://www.wargamer.com/the-great-war-western-front/modding-update-interview) and the [player/patch chronology](02-design-strategy.md#intent-delivery-and-the-limit-of-the-roadmap). The interview encourages experimentation with alternative designs; it is not a DLC list. Last patch found: 2.1.3. A competition followed. Absence of later news does not explain the end of development.
+Read across the [Steam news archive](https://store.steampowered.com/events/ajaxgetpartnereventspageable/?appid=2109370&offset=0&count=80&l=english), [official news](https://www.playthegreatwar.com/news), developer [modding interview](https://www.wargamer.com/the-great-war-western-front/modding-update-interview) and the [player/patch chronology](archive/initial/02-design-strategy.md#intent-delivery-and-the-limit-of-the-roadmap). The interview encourages experimentation with alternative designs; it is not a DLC list. Last patch found: 2.1.3. A competition followed. Absence of later news does not explain the end of development.
 
 File references are in the copied `ModTools/src/`: **I** = `xml/Instances.xml`, **G** = `xml/GameConstants.xml`, **M** = `lua/lua/MapScripts/`. Further shorthand and counts: [03](03-code-study.md). “Shipped” means evidenced by patch or installed content, not verified working by us. Preserve shipped features; duplicating their registration would itself be a bug.
 

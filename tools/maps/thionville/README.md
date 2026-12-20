@@ -1,5 +1,7 @@
 # Thionville · two TEST visits
 
+> **Retired after 18 Dec separate-map decision** (VALE/RIDGE single-terrain TEST code contract). Active Slice 2 recipe: [maps/bezonvaux/README.md](../../../maps/bezonvaux/README.md); paired editor contract: [maps/thionville/README.md](../../../maps/thionville/README.md).
+
 ## Interface
 - `tools.maps.thionville.plan.windows()` returns two fresh dictionaries: RIDGE, then VALE.
   Coordinates are world units, north +Y; `bounds` is `((xmin,ymin),(xmax,ymax))`.

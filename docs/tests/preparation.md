@@ -1,5 +1,7 @@
 # Campaign preparation checks · 16 Dec 2026
 
+> **Canonical role:** historical P5/P6/P7 run evidence ledger (linked from `features.json`). For design rationale and cut status, see [docs/designs/preparation.md](../designs/preparation.md).
+
 ## Reading a Supply purchase · 0.8
 
 P5 checks **one transaction**, not balance or rail capacity. See [lot size](../designs/preparation.md#supply-orders--08-pilot). In a new 1916 Allied campaign compare the last unchanged quote, the immediate receipt and reopening Purchase **without another order or passing time**. Use the same two global counters, not the regional stockpile or pipeline. Let `G`, `S` be the balances just before ordering and `Q` the visible credit. Require:

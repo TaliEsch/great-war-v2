@@ -1,5 +1,7 @@
 # Reserve now or keep the Supply? · Verdun pilot · 16 Dec 2026
 
+> **Canonical role:** design specification & cut decisions for Supply orders (0.8) and depots (0.7/0.10/0.11). For P5/P7 run evidence (linked from `features.json`), see [docs/tests/preparation.md](../tests/preparation.md).
+
 **Verdun reservation: offline proposal, not in the observer or daily.** The narrow implementation is a strategic rule with synthetic receipts, not a tactical bonus. No live adapter, charge, effect, choice, activation or evidence of campaign save survival. [Checks and counterexamples](../tests/preparation.md).
 
 ## Supply orders · 0.8 pilot
@@ -37,7 +39,7 @@ In one window (round 19) either keep the common reserve or pay 50 Supply now. Wa
 
 The 50 and 75 are design values, not historical quantities or measured exchange rates. Successful saving **25**, failure loss **50**, break-even use probability 2/3 before considering other bills. At 600 Supply an intervening 100 commitment leaves 500 if waiting but 450 if prepaid. At 2,000 and a certain matching attack, paying early saves 25. A fee reduction rather than reimbursement avoids a second source of Supply. Reject if the attack is already free, discounted, not normally affordable or if this routinely rewards a foregone conclusion. A delayed underground project (Messines as a narrative reference only) or reserve concentration could instead compete for this same slot and expiry; neither is implemented or priced.
 
-Historical basis **via prior project research**, not a fresh page read: [W6, map F and chronology](../research/forts.md), [French IGN, Verdun nord, 21–26 February 1916](https://data.geopf.fr/wmts?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&LAYER=GEOGRAPHICALGRIDSYSTEMS.EDUGEO.VERDUN_NORD_fronts_francais_20K&STYLE=normal&TILEMATRIXSET=PM_6_16&TILEMATRIX=16&TILECOL=33758&TILEROW=22446&FORMAT=image%2Fpng), [Mémorial de Verdun, *Le déroulement de la bataille*](https://memorial-verdun.fr/fr/ressources/la-bataille-de-verdun). The changing positions near Verdun and the June crisis at Vaux motivate the risk that another demand intervenes. [National Army Museum, Somme, via the comparative study](../02-design-strategy.md) ([museum](https://www.nam.ac.uk/explore/battle-somme)) ties Verdun to pressure on another timetable. **Not** evidence for a historical Verdun–Thionville operation, a two-month interval or either budget.
+Historical basis **via prior project research**, not a fresh page read: [W6, map F and chronology](../research/forts.md), [French IGN, Verdun nord, 21–26 February 1916](https://data.geopf.fr/wmts?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&LAYER=GEOGRAPHICALGRIDSYSTEMS.EDUGEO.VERDUN_NORD_fronts_francais_20K&STYLE=normal&TILEMATRIXSET=PM_6_16&TILEMATRIX=16&TILECOL=33758&TILEROW=22446&FORMAT=image%2Fpng), [Mémorial de Verdun, *Le déroulement de la bataille*](https://memorial-verdun.fr/fr/ressources/la-bataille-de-verdun). The changing positions near Verdun and the June crisis at Vaux motivate the risk that another demand intervenes. [National Army Museum, Somme, via the comparative study](../archive/initial/02-design-strategy.md) ([museum](https://www.nam.ac.uk/explore/battle-somme)) ties Verdun to pressure on another timetable. **Not** evidence for a historical Verdun–Thionville operation, a two-month interval or either budget.
 
 ## Where the native path ends
 

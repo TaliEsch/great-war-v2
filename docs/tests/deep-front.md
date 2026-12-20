@@ -1,5 +1,7 @@
 # Deep Front · Verdun → Thionville witness card
 
+> **Canonical role:** Verdun → Thionville selector failure proof & witness card. See [docs/designs/deep-front.md](../designs/deep-front.md) for architecture/production plan, [docs/tests/switch.md](switch.md) for the closed S1 switch test, and [docs/research/front-memory.md](../research/front-memory.md) for stock persistence audit.
+
 ## One battlefield per capture level
 
 **18 Dec · build 17044257 · [owner decision](../../OWNER-DECISIONS.md#active-rules).** Each region gets as many separate map files as it has native capture levels: four at Thionville, ten in a ten-level region. On the Verdun → Thionville pilot, an uninterrupted German defence at 4/4 should load map 1 again. A settled Allied push to 3/4 should instead load map 2 **on the next campaign order**, with captured works intact. Further pushes reach maps 3 and 4. A reversal must recover the earlier ground; final capture stays native. Only the appearance of adjoining terrain and the persistence of actions link the battles. Moving a camera, a build line or an objective on one long map cannot do this.

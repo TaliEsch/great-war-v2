@@ -1,5 +1,7 @@
 # Bourlon · W12 offline evidence · 15 December 2026
 
+> **Historical W12 (15 Dec) offline evidence.** Pre-W33 tool paths mentioned below (`tools/bourlon*`, `tools/relief_alt`, `tools/landscape`) were consolidated under [tools/maps/](../../tools/maps/README.md); treat as historical evidence, not a runnable CLI guide.
+
 **Decision: keep only for an editor enquiry.** There are independent approaches and conditional responses in the sketch, but which responses fit the same allowance changes with interaction assumptions. No official movement survey, AI, calibration, editor or game runs. No change to D2, balance numbers or mod registration. [Precommit, freezes, import and assignment](../designs/bourlon.md) · [research](../research/bourlon.md).
 
 ## Repeat
