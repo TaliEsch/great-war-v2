@@ -20,6 +20,7 @@ local rule = { id = 'depth', version = 1, events = { depth_order = true } }
 ---@field before? V2DepthReading
 ---@field settled? V2DepthReading
 ---@field continuous boolean
+---@field grade? string
 
 ---@class V2DepthEvent: V2Event
 ---@field result string
@@ -68,6 +69,25 @@ end
 
 -- Start at full strength. The first return needs the same uninterrupted order history
 -- as E11/E27. A quiet recovery, isolated star reading or another approach cannot supply it.
+---@param facts V2DepthFacts
+---@param cfg V2DepthData
+---@return string?
+local function returning(facts, cfg)
+    if not matched(facts.before, cfg) or not matched(facts.settled, cfg) then
+        return nil
+    end
+    local stars = facts.order.stars
+    if facts.before.stars ~= cfg.levels or facts.settled.stars ~= stars then
+        return nil
+    end
+    if stars == cfg.levels and (facts.grade == cfg.loss or facts.grade == cfg.victory) then
+        return cfg.ground[1]
+    elseif stars == cfg.levels - 1 and facts.grade == cfg.victory then
+        return cfg.ground[2]
+    end
+    return nil
+end
+
 ---@param event V2DepthEvent
 ---@param cfg V2DepthData
 ---@return string?
@@ -76,19 +96,17 @@ local function decide(event, cfg)
     if type(facts) ~= 'table' or facts.continuous ~= true or not matched(facts.order, cfg) then
         return nil
     end
-    local stars = facts.order.stars
     if event.result == 'opening' then
-        if facts.before == nil and facts.settled == nil and stars == cfg.levels then
+        if
+            facts.before == nil
+            and facts.settled == nil
+            and facts.grade == nil
+            and facts.order.stars == cfg.levels
+        then
             return cfg.ground[1]
         end
-    elseif event.result == 'return' and matched(facts.before, cfg) and matched(facts.settled, cfg) then
-        if facts.before.stars == cfg.levels and facts.settled.stars == stars then
-            if stars == cfg.levels then
-                return cfg.ground[1]
-            elseif stars == cfg.levels - 1 then
-                return cfg.ground[2]
-            end
-        end
+    elseif event.result == 'return' then
+        return returning(facts, cfg)
     end
     return nil
 end

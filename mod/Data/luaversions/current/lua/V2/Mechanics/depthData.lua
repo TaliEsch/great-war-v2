@@ -8,6 +8,8 @@
 ---@field origin integer
 ---@field originMaximum integer
 ---@field levels integer
+---@field loss string
+---@field victory string
 ---@field ground string[]
 
 ---@type V2DepthData
@@ -19,5 +21,8 @@ return {
     origin = 3,
     originMaximum = 4,
     levels = 4,
+    -- Two manual controls only (E11, E27). Names from GameConstants.xml:502–510, not score cutoffs.
+    loss = 'TacticalMinorLoss',
+    victory = 'TacticalGreatVictory',
     ground = { 'FAR_20X25_MAP_02', 'V2_THIONVILLE_EXT_SLICE2' },
 }

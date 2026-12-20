@@ -20,6 +20,7 @@ return function(confirm, fixture, source)
     local function order(mode, stars)
         local history = { order = reading(stars), continuous = true }
         if mode == 'return' then
+            history.grade = stars == 4 and 'TacticalMinorLoss' or 'TacticalGreatVictory'
             history.before, history.settled = reading(4), reading(stars)
         end
         return { kind = 'depth_order', round = 0, result = mode, payload = history }
@@ -81,7 +82,20 @@ return function(confirm, fixture, source)
     mixed.result = 'opening'
     check(mixed)
     check(order('GreatVictory', 3))
-    confirm(cases == 73)
+    local evidence = order('return', 4)
+    evidence.payload.grade = 'TacticalGreatVictory'
+    check(evidence, opening) -- A result without lost ground is not a push.
+    evidence = order('return', 3)
+    for _, wrong in ipairs({ 'TacticalMinorLoss', 'TacticalMajorVictory', 'GreatVictory', true }) do
+        evidence.payload.grade = wrong
+        check(evidence)
+    end
+    evidence.payload.grade = nil
+    check(evidence)
+    local early = order('opening', 4)
+    early.payload.grade = 'TacticalGreatVictory'
+    check(early)
+    confirm(cases == 80)
     local pending = rt.store.start(rt, 0)
     confirm(not next(pending.slots.depth.data))
     pending.slots.depth.data.extra = 'unexpected'
