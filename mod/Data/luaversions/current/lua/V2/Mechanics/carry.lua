@@ -160,6 +160,7 @@ local function configured(cfg, util)
         and cfg.previous == 0
         and util.integer(cfg.age, 1, 999)
         and cfg.limit == 128
+        and (cfg.controlHP == 800 or cfg.controlHP == 401.5)
         and util.integer(cfg.width, 1, 20000)
         and util.integer(cfg.height, 1, 20000)
         and shared(cfg, util)
@@ -229,34 +230,66 @@ function rule.decode(text, ticket, cfg, util)
     return report
 end
 
--- C3 isolates the unnumbered Basic behind X measured in E72. Never substitute
--- a nearby trench, a newly dug trench or a repaired version of a damaged work.
-local function find(rows, cfg)
-    local result
+-- Compare both endpoints of the same battle-local record. Neither a change of
+-- occupation nor replacement by a new Basic at identical coordinates counts.
+---@class V2CarrySite
+---@field id integer
+---@field line string
+---@field flags string
+---@field hp number
+---@field x number
+---@field rawY number
+---@field y number
+---@field angle number
+
+---@return V2CarrySite
+local function find(rows, cfg, expected)
+    local found
     for _, line in ipairs(rows) do
-        local u, v, angle = line:match('^%d+|B|F2|001|0|([^|]+)|([^|]+)|([^|]+)|800|800$')
-        if u and math.abs(tonumber(u) - cfg.siteX) <= 1 and math.abs(tonumber(v) - cfg.siteY) <= 1 then
-            assert(not result, 'ambiguous X site')
+        local key, flags, u, v, angle, health =
+            line:match('^(%d+)|B|F2|(0[01]1)|0|([^|]+)|([^|]+)|([^|]+)|([^|]+)|800$')
+        if key and math.abs(tonumber(u) - cfg.siteX) <= 1 and math.abs(tonumber(v) - cfg.siteY) <= 1 then
+            assert(not found, 'ambiguous X site')
             local face = tonumber(angle)
             assert(math.abs(face - 270) < 0.5 or math.abs(face + 90) < 0.5, 'wrong X facing')
-            result = { line = line, x = tonumber(u), y = tonumber(v) - cfg.shift, angle = face }
+            assert(tonumber(health) == expected and (expected < 800 or flags == '001'), 'wrong X condition')
+            found = {
+                id = math.floor(assert(tonumber(key))),
+                line = line,
+                flags = flags,
+                hp = tonumber(health),
+                x = tonumber(u),
+                rawY = tonumber(v),
+                y = tonumber(v) - cfg.shift,
+                angle = face,
+            }
         end
     end
-    return assert(result, 'no intact X work')
+    return assert(found, 'no matching X work')
+end
+
+---@param report V2CarryReport
+---@param cfg V2CarryData
+---@param util V2Util
+---@return V2CarrySite
+function rule.original(report, cfg, util)
+    assert(configured(cfg, util) and complete(report, cfg, util), 'invalid opening')
+    return find(report.rows, cfg, 800)
 end
 
 ---@param opening V2CarryReport
 ---@param report V2CarryReport
 ---@param cfg V2CarryData
 ---@param util V2Util
----@return {line: string, x: number, y: number, angle: number}
+---@return V2CarrySite
 function rule.witness(opening, report, cfg, util)
-    assert(
-        configured(cfg, util) and complete(opening, cfg, util) and complete(report, cfg, util),
-        'incomplete battle'
-    )
-    local target = find(report.rows, cfg)
-    assert(find(opening.rows, cfg).line == target.line, 'changed X work')
+    local start = rule.original(opening, cfg, util)
+    assert(complete(report, cfg, util), 'incomplete battle')
+    local target = find(report.rows, cfg, cfg.controlHP)
+    -- Reconstruct the closing row using only the permitted change in damage.
+    local expected =
+        rule.row(start.id, 'B', 'F2', target.flags, false, start.x, start.rawY, start.angle, target.hp, 800)
+    assert(target.line == expected, 'changed X work')
     return target
 end
 

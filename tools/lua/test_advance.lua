@@ -1,5 +1,5 @@
 -- First-visit and second-visit IDs deliberately inhabit disjoint worlds.
-local function arrival(confirm, env, fixture, root, path, load, link, fault, imports)
+local function arrival(confirm, env, fixture, root, path, load, link, fault, imports, damaged, source)
     local make, game, map, a, b = fixture.work_fixture(0, 0)
     map.SideAInfo.PlayerRef, map.SideBInfo.PlayerRef = a, b
     local left = make(22, 'COMMAND', -7660, -8380)
@@ -70,6 +70,9 @@ local function arrival(confirm, env, fixture, root, path, load, link, fault, imp
         end
         local item = add(31, kind, x, y)
         item.facing = angle
+        if damaged then
+            link.attach(item)
+        end
         if fault == 'nudged' then
             item.x = item.x + 0.001
         end
@@ -84,7 +87,7 @@ local function arrival(confirm, env, fixture, root, path, load, link, fault, imp
         end
         return item, ''
     end
-    imports(confirm, env, root, path, load)
+    local wound = imports(confirm, env, root, path, load, damaged, source)
     env.FillTrenchDataByInstance = function()
         error('stock fort')
     end
@@ -92,9 +95,12 @@ local function arrival(confirm, env, fixture, root, path, load, link, fault, imp
         return ...
     end
     load(root .. 'V2_TESTGround.lua', env)('ADVANCE')
-    load(root .. 'V2_TESTPlace.lua', env)(load(root .. 'V2_TESTWork.lua', env))
+    load(root .. 'V2_TESTPlace.lua', env)(load(root .. 'V2_TESTWork.lua', env), wound)
     for _ = 1, 2 do
         env.FillTrenchDataByInstance()
+    end
+    if fault == 'late repair' then
+        link.repaired = true
     end
     if fault == 'late' then
         objects[7].owner = b
@@ -106,8 +112,52 @@ local function arrival(confirm, env, fixture, root, path, load, link, fault, imp
     return calls
 end
 
-return function(trial, confirm, root, source, host, factory, mailbox, begin, path, imports)
-    local function run(fault, expected)
+-- Wound only after confirming the right empty work in each of two distinct VMs.
+local function wounds(link, fault)
+    local targets, writes = {}, {}
+    function link.attach(item)
+        targets[item.id] = item
+    end
+    function link.Set_Object_Health(id, hp)
+        writes[#writes + 1] = id
+        if (id == 13 and fault == 'unhurt') or (id == 31 and fault == 'denied HP') then
+            return nil, 'ERR_NO'
+        end
+        local item = targets[id]
+        item.hp = fault == 'rounded' and math.floor(hp) or hp
+        item.Damaged = not (id == 31 and fault == 'flag')
+        return true
+    end
+    function link.Get_Object_Health(id)
+        if id == 31 and link.repaired then
+            return 800, 800
+        end
+        return targets[id] and targets[id].hp or 800, 800
+    end
+    return writes
+end
+
+return function(trial, confirm, root, source, host, factory, mailbox, begin, path, imports, mode)
+    local function count(writes, attempts, arrived, fault)
+        if not writes then
+            return
+        end
+        confirm(#writes == (arrived and attempts or math.min(attempts, 1)), fault)
+        confirm((not writes[1] or writes[1] == 13) and (not writes[2] or writes[2] == 31), fault)
+    end
+    local function verify(log, expected, fault)
+        if not expected then
+            confirm(
+                log[#log] == 'C3 deploy exact' and log[#log - 9] == 'C3 immediate exact',
+                table.concat(log, '; ')
+            )
+        elseif expected == 'mismatch' then
+            confirm(log[#log] == 'C3 deploy mismatch', fault)
+        else
+            confirm(log[#log] == 'C3 placement failed', fault)
+        end
+    end
+    local function run(fault, expected, damaged, attempts)
         local link, log, settle = mailbox(confirm, fault)
         local requests = 0
         function link.Set_Native_Recreate(allow)
@@ -116,13 +166,15 @@ return function(trial, confirm, root, source, host, factory, mailbox, begin, pat
             return fault ~= 'no suppression'
         end
         function link.Get_Trench_Occupied(id)
-            return id == 14
+            return id == 14 or id == 13 and fault == 'occupied'
         end
         function link.Get_Object_Health()
             return 800, 800
         end
+        local writes = damaged and wounds(link, fault)
         local function boot(saved)
             return trial({
+                wound = damaged,
                 link = link,
                 probe = root .. 'V2_TESTAdvance.lua',
                 reload = saved ~= nil,
@@ -144,7 +196,7 @@ return function(trial, confirm, root, source, host, factory, mailbox, begin, pat
         end
         local saved = boot()
         local function first_battle()
-            local map, item = begin(link, fault)
+            local map, item = begin(link, fault, damaged)
             map.Override_Victory, map.Override_Victory_Value = true, fault == 'loss' and 3 or 7
             map.SideAInfo.CPoints = { CPointsMax = 6, CPointsOwned = 6 }
             map.SideBInfo.CPoints = { CPointsMax = 6, CPointsOwned = 0 }
@@ -166,6 +218,7 @@ return function(trial, confirm, root, source, host, factory, mailbox, begin, pat
             end
         end
         first_battle()
+        count(writes, attempts, false, fault)
         local result = boot(saved)
         if expected == 'no staging' then
             confirm(requests == 0 and not link.KV_Get('c3.ticket'), fault)
@@ -181,17 +234,28 @@ return function(trial, confirm, root, source, host, factory, mailbox, begin, pat
         end
         local load, sandbox, restricted = host(source)
         local env = restricted and restricted:new():get_sandbox_env() or sandbox()
-        local calls = arrival(confirm, env, factory, root, path, load, link, fault, imports)
+        local calls = arrival(confirm, env, factory, root, path, load, link, fault, imports, damaged, source)
         confirm(calls == (expected == 'no request' and 0 or 1), fault .. ': ' .. table.concat(log, '; '))
-        if not expected then
-            confirm(
-                log[#log] == 'C3 deploy exact' and log[#log - 9] == 'C3 immediate exact',
-                table.concat(log, '; ')
-            )
-        elseif expected == 'mismatch' then
-            confirm(log[#log] == 'C3 deploy mismatch', fault)
-        else
-            confirm(log[#log] == 'C3 placement failed', fault)
+        count(writes, attempts, true, fault)
+        verify(log, expected, fault)
+    end
+    if not source or mode == 'c4' then
+        run('damaged', nil, true, 2)
+        run('after return', nil, true, 1)
+        run('attacker', 'no staging', true, 0)
+        run('occupied', 'no staging', true, 0)
+        run('loss', 'no staging', true, 1)
+        run('rounded', 'no staging', true, 1)
+        run('unhurt', 'no staging', true, 1)
+        run('conflict', 'no request', true, 1)
+        for _, fault in ipairs({ 'charged', 'broken', 'refused', 'nudged', 'turned' }) do
+            run(fault, 'blocked damage', true, 1)
+        end
+        run('denied HP', 'blocked damage', true, 2)
+        run('flag', 'mismatch', true, 2)
+        run('late repair', 'mismatch', true, 2)
+        if source then
+            return
         end
     end
     run('ok')

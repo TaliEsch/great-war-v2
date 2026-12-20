@@ -19,7 +19,8 @@
 
 ## Latest results · 20 Dec UTC
 
-- 21:59 · [C3](docs/tests/advance.md) ready for review: one native SHARED export, two original-owner readings and an isolated placement replay. No in-game placement yet.
+- 22:46 · [C4](docs/tests/damage.md) offline control: 401.5/800 across two separate test fields, with refusal on rounding. No client or combat proof. Growth risk reported to Claude at 22:18.
+- 21:59 · [C3](docs/tests/advance.md) now sealed: one native SHARED export, two original-owner readings and an isolated placement replay. No in-game placement yet.
 - 20:50 · [First Thionville advance](maps/meuse/README.md) offline: 256 matching rows, old HQ and two side arrivals translated, no southern offers. Navigation, collision checks on live works and play outstanding. No credit.
 
 - 20:02 · [C1](docs/tests/revisit.md) distinguishes early from later works offline. P108b passed the return baseline only; [C2](docs/tests/carry.md) sealed for Gemini. No placement or depth credit.

@@ -101,8 +101,9 @@ local function scan(link, read, target, phase, rule)
     return found, connectors == 6 and west == 1 and east == 1
 end
 
-local function place(link, read)
+local function place(link, read, wound)
     local target, rule = preview(link)
+    assert((target.hp < 800) == (wound ~= nil), 'wrong damage control')
     local before, a = balances()
     scan(link, read, target, 'early', rule)
     log(link, string.format('attempt %.17g %.17g %.17g supply=%s', target.x, target.y, target.angle, before))
@@ -118,18 +119,26 @@ local function place(link, read)
     local id = ref and PGGame.Is_Object_Valid(ref) == true and PGGame.Get_Object_ID(ref)
     local reason = type(why) == 'string' and why:sub(1, 64):gsub('[^%w _.-]', '?') or '-'
     log(link, 'reply id=' .. tostring(id) .. ' supply=' .. balances() .. ' reason=' .. reason)
-    return function(phase)
+    local function verify(phase, flags, hp)
         local actual, sockets = scan(link, read, target, phase, rule)
         local after = balances()
         log(link, phase .. ' supply=' .. after)
         assert(type(id) == 'number' and id > 0 and id ~= 32767 and (not why or why == ''), 'request rejected')
-        local expected = rule.row(id, 'B', 'F1', '001', false, target.x, target.y, target.angle, 800, 800)
+        local expected = rule.row(id, 'B', 'F1', flags, false, target.x, target.y, target.angle, hp, 800)
         assert(actual == expected and after == before and sockets, 'not an exact transfer')
         log(link, phase .. ' exact')
     end
+    if wound then
+        -- Never touch a nudge, a charged placement or a different object.
+        verify('pristine', '001', 800)
+        wound('restore', id, target.hp)
+    end
+    return function(phase)
+        verify(phase, target.flags, target.hp)
+    end
 end
 
-return function(read)
+return function(read, wound)
     local fill, objective = FillTrenchDataByInstance, SetObjectiveText
     local attempted, inspect = false, nil
     local function measure(phase)
@@ -143,7 +152,7 @@ return function(read)
             return
         end
         attempted = true
-        local ok, check = pcall(place, V2Engine, read)
+        local ok, check = pcall(place, V2Engine, read, wound)
         if not ok then
             pcall(V2Engine.Log, 'INFO', 'C3 placement failed')
             return

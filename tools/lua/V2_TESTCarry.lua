@@ -55,7 +55,7 @@ local function collect(link, read, runtime, cfg, ticket, first)
     end
 end
 
-local function arm(link, read, sides, swept)
+local function arm(link, read, sides, swept, wound)
     local runtime, _, cfg = require('MapScripts.V2_TESTSettlement').start(require, 'carry')
     -- Finish already checked fresh campaign, human attack, exact field, region, age and count.
     assert(sides() ~= nil and Get_Instance_Name():upper() == cfg.instance, 'wrong front')
@@ -71,9 +71,9 @@ local function arm(link, read, sides, swept)
             assert(link.Log('INFO', 'C3 original ' .. i .. ' ' .. row) == true, 'missing original')
         end
     end
-    local spent = false
+    local spent, ready = false, false
     local function observe()
-        if spent then
+        if spent or not ready then
             return
         end
         spent = true
@@ -83,13 +83,18 @@ local function arm(link, read, sides, swept)
         end
     end
     assert(link.On_Before_Cache_Tactical(observe) == true, 'no settlement')
-    link.Log('INFO', 'C2 armed ' .. ticket)
+    assert(link.Log('INFO', 'C2 armed ' .. ticket) == true, 'missing ticket receipt')
+    if wound then
+        local site = runtime.modules[1].rule.original(first.report, cfg, runtime.util)
+        wound('begin', site.id, cfg.controlHP)
+    end
+    ready = true
 end
 
 -- Preserve the same surrender offer as E62, even if the census cannot run.
-return function(offer, read, swept)
+return function(offer, read, swept, wound)
     return function(a, b, sides)
-        if type(V2Engine) == 'table' and not pcall(arm, V2Engine, read, sides, swept) then
+        if type(V2Engine) == 'table' and not pcall(arm, V2Engine, read, sides, swept, wound) then
             pcall(V2Engine.Log, 'INFO', 'C2 arm failed')
         end
         return offer(a, b, sides)
