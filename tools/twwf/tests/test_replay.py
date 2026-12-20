@@ -23,7 +23,10 @@ class Replay(unittest.TestCase):
         self.host = Path(scratch.name).resolve()
         self.evidence = self.host / "play-evidence"
         self.run_dir = self.evidence / "P99b"
-        self.run_dir.mkdir(parents=True)
+        self.evidence.mkdir(mode=0o700)
+        self.run_dir.mkdir(mode=0o700)
+        self.phase = self.run_dir / "phase.log"
+        self.phase.touch(mode=0o600)
         self.replay = runpy.run_path(str(SCRIPT))["replay"]
         self.env = self.replay.__globals__
         self.image = Image.new("RGB", self.env["SIZE"], "gray")
@@ -117,6 +120,54 @@ class Replay(unittest.TestCase):
         self.image.paste((148, 148, 148), (1106, 539, 1116, 548))
         self.assertEqual(self.replay("P99b", "soldier"), 1)
         self.assertEqual(len(self.inputs()), 3)
+
+    def test_stop_blocks_every_next_helper(self):
+        # Guard calls, first capture, input and handoff capture are all interruptible boundaries.
+        for nth in range(1, 10):
+            self.phase.write_bytes(b"NONSTOP STOPPED _STOP\n")
+            self.commands.reset_mock()
+
+            def abort(tool, *args, target=nth):
+                self.fake(tool, *args)
+                if self.commands.call_count == target:
+                    with self.phase.open("ab") as stream:
+                        stream.write(b"12:00 [STOP]\nlate text\n")
+
+            self.commands.side_effect = abort
+            self.assertEqual(self.env["main"](["game-replay", "P99b", "manager"]), 3)
+            self.assertEqual(self.commands.call_count, nth)
+            for frame in self.run_dir.glob("*.png"):
+                frame.unlink()
+
+    def test_stop_during_fade(self):
+        self.env["time"].sleep.side_effect = lambda _: self.phase.write_bytes(b"STOP\n")
+        with self.assertRaises(ValueError):
+            self.replay("P99b", "briefing")
+        self.assertEqual(self.commands.call_args.args[0], "game-click")
+        self.assertEqual(len(self.inputs()), 1)
+
+    def test_stop_before_first_action_and_phase_integrity(self):
+        for content in (b"STOP", b"x" * (self.env["PHASE_LIMIT"] + 1)):
+            self.phase.write_bytes(content)
+            self.assertEqual(self.env["main"](["game-replay", "P99b", "manager"]), 3)
+        self.phase.write_bytes(b"one")
+        play = self.env["Playback"](self.run_dir)
+        play.check()
+        self.phase.write_bytes(b"one two")
+        play.check()
+        self.phase.write_bytes(b"one")
+        with self.assertRaises(ValueError):
+            play.check()
+        self.phase.write_bytes(b"one two")
+        old = self.phase.rename(self.run_dir / "moved")
+        self.phase.touch(mode=0o600)
+        self.phase.write_bytes(old.read_bytes())
+        with self.assertRaises(ValueError):
+            play.check()
+        self.phase.unlink()
+        self.phase.symlink_to(old)
+        self.assertEqual(self.env["main"](["game-replay", "P99b", "manager"]), 3)
+        self.commands.assert_not_called()
 
     def test_checkpoint(self):
         self.assertEqual(self.replay("P99b", "front"), 0)
