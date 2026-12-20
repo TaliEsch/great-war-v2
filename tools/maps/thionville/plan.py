@@ -4,7 +4,7 @@ from itertools import combinations
 from math import dist, hypot
 
 from tools.maps import skirmish
-from tools.maps.fort_grid import PERIOD, PHASES, endpoints
+from tools.maps.fort_grid import PERIOD, span
 from tools.maps.mapio import MODEL, SECTORS, require
 
 X = skirmish.PLAYABLE_X
@@ -47,13 +47,6 @@ def margin(box, point):
 
 def _parent(point):
     return tuple(v + PARENT for v in point)
-
-
-def span(point):
-    # Horizontal HQ / Basic connector hypothesis (start_alignment, fort_grid).
-    x, y = point
-    require((x % PERIOD[0], y % PERIOD[1]) in PHASES, f"off lattice: {point}")
-    return endpoints(point, 90, PERIOD[0], "grid")
 
 
 def gap(first, second):

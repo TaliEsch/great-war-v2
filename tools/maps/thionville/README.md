@@ -1,12 +1,11 @@
 # Thionville · two TEST visits
-
 > **Retired after 18 Dec separate-map decision** (VALE/RIDGE single-terrain TEST code contract). Active Slice 2 recipe: [maps/bezonvaux/README.md](../../../maps/bezonvaux/README.md); paired editor contract: [maps/thionville/README.md](../../../maps/thionville/README.md).
 
 ## Interface
 - `tools.maps.thionville.plan.windows()` returns two fresh dictionaries: RIDGE, then VALE.
   Coordinates are world units, north +Y; `bounds` is `((xmin,ymin),(xmax,ymax))`.
 - `exits` holds the targets returned by `plan.survey(window)` in magnet order. Recompute
-  after editing anchors. `span`, `margin` and `gap` measure tips, clearance and bounding-box gaps.
+  after editing anchors. shared `fort_grid.span`, `margin` and `gap` measure tips, clearance and bounding-box gaps.
 - `anchors` maps original direct start or spawned child names to `(x,y)`, never parent names.
   Keep marker facing (45.011°); the 90° horizontal command is a separate footprint hypothesis.
   Retain child transforms except placement; put spawner parents at child + (75,75).

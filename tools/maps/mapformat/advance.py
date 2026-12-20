@@ -8,9 +8,8 @@ from xml.etree import ElementTree as ET
 import numpy as np
 
 from tools.maps import mapio, skirmish
-from tools.maps.fort_grid import PERIOD
+from tools.maps.fort_grid import PERIOD, span
 from tools.maps.grid import lattice
-from tools.maps.thionville.plan import span
 from tools.twwf.validation import integer, label, one, require, unique
 
 from . import identity, route, scene, zones
@@ -60,12 +59,13 @@ def _claims(layer, seam):
     cells = layer.cells.copy()
     claims = {name: 1 << slot for name, slot in layer.slots.items() if name.startswith("Capturable_Region_")}
     require(claims.keys() == set(SECTORS.values()), "unexpected territorial labels")
-    owners = cells & sum(claims.values())
+    owners = cells & np.uint64(sum(claims.values()))
     require(not np.any(owners & (owners - 1)), "ambiguous claim")
     (west, south), (east, _) = layer.doc["bounds"]
     left, bottom = zones.cell(cells.T.shape, (west, south))
     right, top = zones.cell(cells.T.shape, (east, seam))
     area = np.s_[bottom:top, left:right]
+    require(np.all(owners[area]), "unowned cell on strip")
     require(not np.any(owners[area] & ~(np.uint64(sum(claims[SECTORS[k]] for k in "SAB")))), "enemy claim on strip")
     cells[area] ^= owners[area]
     cells[area] |= claims[SECTORS["S"]]
@@ -105,10 +105,10 @@ def _transform(layer, shared, spec, z):
                 if y < join.resume:
                     require(y >= seam + join.offset, "prop crosses seam")
                     target = join.move(y)
-                    mapio.prop(
-                        obj, "POSITION_DATAPACK_CHUNK"
-                    ).text = f"{x:.6f} {target:.6f} {height(x, target) + 0.01:.6f}"
-                    mapio.prop(obj, "Z_OFFSET_DATAPACK_CHUNK").text = "0.010000"
+                    position = one(obj, './/MicroChunk[@Name="POSITION_DATAPACK_CHUNK"]/*')
+                    offset = one(obj, './/MicroChunk[@Name="Z_OFFSET_DATAPACK_CHUNK"]/*')
+                    position.text = f"{x:.6f} {target:.6f} {height(x, target) + 0.01:.6f}"
+                    offset.text = "0.010000"
                 continue
             point = (x, y)
         mapio.position(obj, name, point, height)
@@ -176,7 +176,7 @@ def _sites(spec, control, shared, plane):
     for key, centre in controls.items():
         require(key == "S" or centre[1] >= seam, "flag or enemy in shared strip")
         for point in [centre, *span(centre)] if key in "NS" else [centre]:
-            route._clear(shared, plane, point, SECTORS[key])
+            route.clear(shared, plane, point, SECTORS[key])
     magnets = unique(
         (o["name"].removeprefix(skirmish.MAGNET + "_"), tuple(o["xyz"][:2]))
         for o in shared.doc["objects"]

@@ -4,7 +4,7 @@ import struct
 import unittest
 
 from tools.maps.mapformat import scene, ted_container
-from tools.maps.mapformat.ted import Terrain
+from tools.maps.mapformat.ted import BASE, STEP, Terrain
 from tools.twwf.tests import registered
 
 from .test_ted import _groups, _micro, _tree
@@ -67,6 +67,20 @@ class AdvanceTest(unittest.TestCase):
         self.assertEqual(lane, [(7, 12, 0, -240, 20), (7, 12, 0, -80, 100)])
         self.assertEqual(connection[0], lane[-1])
         self.assertEqual(far[0], (7, 12, 0, 120, 60))
+
+    def test_shuffled_roads_and_warped_prop(self):
+        old, _ = _fixtures()
+        roads = [_road("far", 120, 180), _road("approach", -40, 120), _road("drop", -180, -100)]
+        base = _field(roads, [_prop("hut", 22, 40)], 24)
+        dest = Terrain(scene.advance(old, base, RECIPE))
+        self.assertEqual(dest.names["paths"], ["lane", "far", "approach"])
+        hut = list(scene._props(dest))[-1]
+        self.assertEqual(hut[:2], (22, (0, 20, float(dest.heights[BASE][6, 2]) * STEP)))
+        with self.assertRaisesRegex(ValueError, "missing inherited"):
+            scene.advance(old, base, RECIPE | {"roads": [[1, 2]]})
+        roads[1] = _road("long", -40, 180)
+        with self.assertRaisesRegex(ValueError, "must end"):
+            scene.advance(old, _field(roads, [_prop("far", 22, 150)], 24), RECIPE)
 
     def test_refusal(self):
         with self.assertRaisesRegex(ValueError, "road mouth"):

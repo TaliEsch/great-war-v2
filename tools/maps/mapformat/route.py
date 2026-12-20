@@ -136,7 +136,8 @@ def anchors(control, shared, plane, expected):
     return flags, shared, plane, obstacles
 
 
-def _clear(shared, plane, point, sector):
+def clear(shared, plane, point, sector):
+    """Require a passable, unreserved site with exactly the expected owner."""
     i, j = zones.cell(plane.movement.shape, point)
     bits = int(shared.cells[j, i])
     owners = {
@@ -183,7 +184,7 @@ def templates(starts, stem, size, field):
                     require(
                         all(dist(point, q) >= limit for q, limit in obstacles), f"protected start or flag near {point}"
                     )
-                    _clear(shared, plane, point, f"Capturable_Region_{owner}_{i:02}")
+                    clear(shared, plane, point, f"Capturable_Region_{owner}_{i:02}")
                 records.append((kind, centre, angle))
                 current.extend(points)
             occupied.extend(current)

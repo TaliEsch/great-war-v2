@@ -166,24 +166,30 @@ def _roads(old, new, join, links, elevation):
             shifted = [(x, y - join.shift, z, w) for x, y, z, w in run]
             copied.append(_spline(node, shifted))
             tips[i] = shifted[-1][:3]
-    require(copied and len(copied) < len(new), "wrong road split")
+    require(copied, "missing inherited roads")
     extras = []
-    for i, node in enumerate(new[len(copied) :], start=len(copied)):
+    require(links.keys() <= set(range(len(new))), "unknown approach")
+    edge = join.start + join.offset
+    for i, node in enumerate(new):
         points = knots(node)
+        low, high = min(p[1] for p in points), max(p[1] for p in points)
         if i in links:
+            require(links[i] in tips, "missing inherited road mouth")
             tip = tips[links[i]]
             require(dist(tip[:2], (points[0][0], points[0][1] - join.offset)) < CELL_SIZE, "road mouth mismatch")
-            points = clip(points, join.start + join.offset, join.resume)
-            require(points and points[-1][1] == join.resume, "short approach")
+            require(high == points[-1][1] == join.resume, "approach must end at the join")
+            points = clip(points, edge, join.resume)
+            require(points and points[0][1] == edge, "short approach")
             moved = [(*tip, points[0][-1])]
             for x, y, _z, w in points[1:]:
                 north = join.move(y)
                 moved.append((x, north, elevation(x, north), w))
             extras.append(_spline(node, moved))
-        else:
-            require(min(p[1] for p in points) >= join.resume, "unpaired crossing")
+        elif high > edge:
+            # Only roads wholly on the old side of the seam can be replaced by the donor.
+            require(low >= join.resume, "unpaired crossing")
             extras.append(node)
-    require(links.keys() <= set(range(len(copied), len(new))), "unknown approach")
+    require(extras, "missing new roads")
     return copied + extras
 
 
