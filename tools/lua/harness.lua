@@ -73,8 +73,11 @@ local function host_fixture(source)
             or single and entry
             or 'FAR_20x25_MAP_02_000_ALLIED_1916'
     end
-    local function switch_import(entry, key)
-        return key == 'MapScripts.V2_TESTState' or entry == 'A' and key == 'MapScripts.V2_TESTSwitch'
+    local function switch_import(entry, key, mode)
+        if key == 'MapScripts.V2_TESTState' then
+            return true
+        end
+        return entry == 'A' and (key == 'MapScripts.V2_TESTSwitch' or mode == 'omit' and key == 'MapScripts.V2_TESTDefault')
     end
     -- Shared private field fixture: load the real map, check its objective rows.
     local function field(dir, env, entry, phase, ground, route, expiry, switch)
@@ -138,7 +141,7 @@ local function host_fixture(source)
         local helper = expiry and 'MapScripts.V2_TESTOffset' or 'MapScripts.V2_TESTSalvage'
         local function allowed(key)
             if switch then
-                return switch_import(entry, key)
+                return switch_import(entry, key, switch)
             end
             if entry == 'A' and key == helper and not ground then
                 settlement = true

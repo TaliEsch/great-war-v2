@@ -87,6 +87,9 @@
         "Phase01_ObjectiveObjects": "{Bonus_01: {Obj: string}}",
         "Misc": "{ListBoxText_Set_Text: fun(group: string, row: string, text: string, translate: boolean)}"
     },
+    "omit": {
+        "PGServer": "{Switch_Instance: fun(name: 'FAR_20X25_MAP_02_000_ALLIED_1918'): boolean}"
+    },
     "switch": {
         "Get_Is_Campaign": "fun(): boolean",
         "Get_Instance_Name": "fun(): string",

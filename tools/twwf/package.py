@@ -1032,7 +1032,7 @@ def _test_front(rev):
     return files
 
 
-def switch_files(rev):
+def switch_files(rev, *, omit=False):
     """Tactical Main on A only; no age override or result shortcut on either leaf."""
     files = _test_front(rev)
     del files[FRONT_AGE]
@@ -1040,17 +1040,27 @@ def switch_files(rev):
     config = links.find("ModConfig")
     config.remove(config.find("AdditionalGameConstantsXMLFiles"))
     files[CONFIG] = xml_bytes(links)
-    script = "tools/lua/V2_TESTSwitch.lua"
     folder = LUA + "MapScripts/"
-    files[folder + Path(script).name] = snapshot(rev, [script])[script]
-    files[folder + "V2_FrontA.lua"] += b"require('MapScripts.V2_TESTSwitch')\n"
-    _test_identity(files, "switch", "May 1916. Redirect the first Thionville battle to 1918.", "SWITCH   /   EXPLICIT")
+    paths = ["tools/lua/V2_TESTSwitch.lua"]
+    if omit:
+        paths.append("tools/lua/V2_TESTDefault.lua")
+    for script, body in snapshot(rev, paths).items():
+        files[folder + Path(script).name] = body
+    method = b"require('MapScripts.V2_TESTDefault')" if omit else b"'explicit'"
+    files[folder + "V2_FrontA.lua"] += b"require('MapScripts.V2_TESTSwitch')(" + method + b")\n"
+    _test_identity(files, "omit" if omit else "switch", "May 1916. Redirect the first Thionville battle to 1918.",
+                   "SWITCH   /   OMITTED" if omit else "SWITCH   /   EXPLICIT")
     return files
 
 
 def switch_archive(rev, out, validate):
     """Seal the first tactical switch probe against the original contract."""
     return _test_archive(rev, out, switch_files(rev), "switch", validate)
+
+
+def omit_archive(rev, out, validate):
+    """No remaps in the tactical request. Never include the helper on B."""
+    return _test_archive(rev, out, switch_files(rev, omit=True), "omit", validate)
 
 
 def finish_files(rev, *, winner, scale):
@@ -1428,6 +1438,7 @@ def _test_archive(rev, out, files, name, validate):
     guide = {
         "route": ROUTE_GUIDE,
         "switch": SWITCH_GUIDE,
+        "omit": SWITCH_GUIDE,
         "salvage": SALVAGE_GUIDE,
         "offset": OFFSET_GUIDE,
         "sweep": OFFSET_GUIDE,

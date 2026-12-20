@@ -1,6 +1,8 @@
 -- Never emulate a real transition. Prove only which call would be made and what remains on refusal.
 local fixture, confirm = dofile('tools/lua/harness.lua')
 local dir, source = arg[1], arg[2]
+local mode = arg[3] or 'switch'
+confirm(mode == 'switch' or mode == 'omit')
 local load, sandbox, restricted, _, field = fixture(source)
 local name = 'FAR_20x25_MAP_02_000_ALLIED_'
 local guards = {
@@ -10,9 +12,10 @@ local guards = {
     missing = 'API absent',
     native = 'call error',
     edge = 'not Thionville',
+    setup = 'mode absent',
     error = 'read error',
 }
-local function public_hud(env)
+local function public_hud(env, fault)
     local writes, bonus = {}, {}
     env.Phase01_ObjectiveObjects = { Bonus_02 = bonus }
     env.Misc = {
@@ -23,7 +26,17 @@ local function public_hud(env)
     env.SetObjectiveText = function(...)
         return ...
     end
-    load('tools/lua/V2_TESTSwitch.lua', env)
+    local choose = load('tools/lua/V2_TESTSwitch.lua', env)
+    local omit = load('tools/lua/V2_TESTDefault.lua', env)
+    if fault == 'setup' then
+        choose(nil)
+    elseif mode == 'omit' then
+        choose(omit)
+        choose('explicit')
+    else
+        choose('explicit')
+        choose(omit)
+    end
     return function()
         bonus.Obj = 'designerTextListBoxrow3'
         env.SetObjectiveText()
@@ -65,7 +78,7 @@ local function opening(env, side, fault)
         return 7, nil, 3
     end
     if source then
-        verify = field(dir, env, side, function() end, nil, nil, nil, true)
+        verify = field(dir, env, side, function() end, nil, nil, nil, mode)
         env.Timer = {
             Create = function()
                 return { Start = function() end }
@@ -76,7 +89,7 @@ local function opening(env, side, fault)
     else
         env.PGServer = {}
         env.Main = start
-        verify = public_hud(env)
+        verify = public_hud(env, fault)
     end
     env.PG = { IsLoad = fault == 'load' }
     env.Get_Is_Campaign = function()
@@ -105,7 +118,7 @@ local function install(env, result, fault)
     if fault ~= 'missing' then
         env.PGServer.Switch_Instance = function(...)
             calls = calls + 1
-            arguments = { ... }
+            arguments = { n = select('#', ...), ... }
             if fault == 'native' then
                 error('native')
             end
@@ -116,9 +129,21 @@ local function install(env, result, fault)
         return calls, arguments, logs
     end
 end
+local function verify_arguments(calls, arguments, side, fault)
+    if side == 'B' or (fault and fault ~= 'native') then
+        confirm(calls == 0)
+        return
+    end
+    confirm(calls == 1 and arguments[1] == string.upper(name) .. '1918')
+    if mode == 'omit' then
+        confirm(arguments.n == 1)
+    else
+        confirm(arguments.n == 5 and table.concat(arguments, ' ', 2) == 'Faction1 Faction1 Faction2 Faction2')
+    end
+end
 local function validate_call(receipt, side, fault, result)
     local calls, arguments, logs = receipt()
-    local prefix = 'V2 switch explicit: '
+    local prefix = 'V2 switch ' .. (fault == 'setup' and 'unconfigured' or mode == 'omit' and 'omitted' or 'explicit') .. ': '
     local status = guards[fault]
         or (result == true and 'accepted' or result == false and 'refused' or 'no boolean')
     if side == 'B' then
@@ -129,15 +154,7 @@ local function validate_call(receipt, side, fault, result)
             confirm(logs[1] == prefix .. 'request 1918')
         end
     end
-    if side == 'B' or (fault and fault ~= 'native') then
-        confirm(calls == 0)
-    else
-        confirm(
-            calls == 1
-                and table.concat(arguments, ' ')
-                    == string.upper(name) .. '1918 Faction1 Faction1 Faction2 Faction2'
-        )
-    end
+    verify_arguments(calls, arguments, side, fault)
     return status
 end
 local function trial(result, fault, side)
@@ -156,13 +173,21 @@ local function trial(result, fault, side)
     end
     observe(env, verify, side, status, accepted)
 end
-trial(true, nil, 'A')
-trial(false, nil, 'A')
-trial(nil, nil, 'A')
-for _, fault in ipairs({ 'load', 'id', 'edge', 'error', 'custom', 'native', 'missing' }) do
-    trial(true, fault, 'A')
+local function exercise()
+    trial(true, nil, 'A')
+    trial(false, nil, 'A')
+    trial(nil, nil, 'A')
+    for _, fault in ipairs({ 'load', 'id', 'edge', 'error', 'custom', 'native', 'missing' }) do
+        trial(true, fault, 'A')
+    end
+    if source then
+        trial(true, nil, 'B')
+    end
+    print('Deep Front ' .. mode .. ': argument count, guards, refusal, destination (offline)')
 end
-if source then
-    trial(true, nil, 'B')
+exercise()
+if not source then
+    trial(true, 'setup', 'A')
+    mode = 'omit'
+    exercise()
 end
-print('Deep Front switch: explicit arguments, guards, refusal, destination (offline)')

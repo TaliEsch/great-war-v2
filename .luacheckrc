@@ -164,6 +164,9 @@ files['tools/lua/V2_TESTBounds.lua'] = {
     read_globals = {PGGame = {fields = {'Get_Map_Playable_Boundary_Coordinates'}}}
 }
 
+files['tools/lua/V2_TESTDefault.lua'] = {
+    read_globals = {PGServer = {fields = {'Switch_Instance'}}}
+}
 files['tools/lua/V2_TESTSwitch.lua'] = {
     globals = {'Main', 'SetObjectiveText'},
     read_globals = {'Get_Is_Campaign', 'Get_Instance_Name', PG = {fields = {'IsLoad'}},
