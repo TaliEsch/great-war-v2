@@ -84,7 +84,7 @@ files['tools/lua/V2_TESTToken.lua'] = {
         V2Engine = {fields = {'Log','Ping','Get_Info','KV_Get','KV_Set','KV_Clear'}}}
 }
 files['tools/lua/V2_TESTReturn.lua'] = {
-    globals = {'Main', 'V2_TESTOriginalMain', 'V2_TESTReceive', 'V2_TESTSave'},
+    globals = {'Main', 'V2_TESTOriginalMain', 'V2_TESTReceive', 'V2_TESTReadReturn', 'V2_TESTSave'},
     read_globals = {'require', PG = {fields = {'IsLoad'}},
         V2Engine = {fields = {'Log','Get_Info','KV_Get','KV_Set','KV_Clear','Is_Tactical_Return',
                               'Consume_Tactical_Return'}}}

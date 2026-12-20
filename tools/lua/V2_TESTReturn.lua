@@ -3,6 +3,15 @@ require('MapScripts.FAR_STRATEGIC_EVENTS_FACTION_01')
 V2_TESTOriginalMain = Main
 
 -- Globals must have no upvalues. Build the runtime anew on each invocation.
+function V2_TESTReadReturn(link)
+    local returned = link.Is_Tactical_Return()
+    if returned == true then
+        assert(link.Consume_Tactical_Return() == true and link.Is_Tactical_Return() == false, 'ambiguous return')
+        return true, link.KV_Get('c2.out')
+    end
+    return returned
+end
+
 function V2_TESTReceive(link)
     local runtime, fresh, cfg = require('MapScripts.V2_TESTSettlement').start(require, 'carry')
     if not PG.IsLoad then
@@ -29,15 +38,7 @@ function V2_TESTReceive(link)
     if slot.data.report then
         V2_TESTSave = { root = root, ticket = ticket }
     end
-    local returned = link.Is_Tactical_Return()
-    local packet
-    if returned == true then
-        assert(
-            link.Consume_Tactical_Return() == true and link.Is_Tactical_Return() == false,
-            'ambiguous return'
-        )
-        packet = link.KV_Get('c2.out')
-    end
+    local returned, packet = V2_TESTReadReturn(link)
     assert(link.KV_Clear() == true, 'uncleared report')
     if returned == false then
         -- Retain only an already verified report. A pre-battle manual load never arms another battle.
@@ -67,6 +68,7 @@ end
 function Main()
     V2_TESTOriginalMain()
     if type(V2Engine) == 'table' and not pcall(V2_TESTReceive, V2Engine) then
+        pcall(V2Engine.KV_Clear)
         pcall(V2Engine.Log, 'INFO', 'C2 campaign failed')
     end
 end
