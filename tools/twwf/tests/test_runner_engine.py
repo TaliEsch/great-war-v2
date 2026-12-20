@@ -195,7 +195,16 @@ class ExtensionTest(unittest.TestCase):
         self.assertEqual(item.read_bytes(), b"not ours")
         self.assertTrue(self.trial.journal.exists())
 
-    def test_parent_guard_and_session_cleanup(self):
+    def test_path_limits_before_evidence(self):
+        with patch.dict(self.scope, MAX_PATH=10), self.assertRaises(ValueError):
+            self.trial.install(DAILY)
+        self.assertFalse(self.trial.stage.exists())
+        self.trial.stage.mkdir()
+        with self.assertRaises(FileExistsError):
+            self.trial.install(DAILY)
+        self.assertFalse((self.run / "loader").exists())
+
+    def session(self, end="", *, minutes="15", folder="P104"):
         # Exercise the real lock chain, parent argv, setup and EXIT trap, replacing all external
         # probes with synthetic ones. Cut the script *before* dispatch; no launcher can be invoked.
         for name in ("guard_files.py", "game-logs", "real-game-run"):
@@ -224,26 +233,59 @@ class ExtensionTest(unittest.TestCase):
         self.assertTrue(dispatch and unused and "/usr/games/steam" not in text)
         text = text.replace('pgrep -u "$UID" -f "$1"', "return 1").replace("pkill ", "false ")
         self.assertNotIn("pgrep", text)
-        program(self.host / "game-session", text + "exit 75\n")
+        program(self.host / "game-session", text + end + "\nexit 75\n")
         env = {"HOME": str(self.home), "PATH": "/usr/bin:/bin"}
         refused = subprocess.run(
             [self.host / "game-extension", "install", self.run, pin], env=env, capture_output=True, check=False
         )
         self.assertNotEqual(refused.returncode, 0)
-        (self.run / "phase.log").touch(mode=0o600)
-        log = self.run / "runner.log"
+        dest = self.run.with_name(folder)
+        dest.mkdir(mode=0o700, exist_ok=True)
+        (dest / "phase.log").touch(mode=0o600)
+        log = dest / "runner.log"
         with log.open("xb") as output:
             os.fchmod(output.fileno(), 0o600)
             proc = subprocess.run(
-                [self.host / "real-game-run", "--mod", archive, "--load-check", "15"],
+                [self.host / "real-game-run", "--mod", archive, "--load-check", minutes],
                 env=env,
                 stdout=output,
                 stderr=subprocess.STDOUT,
                 timeout=12,
                 check=False,
             )
-        report = log.read_text()
-        self.assertEqual(proc.returncode, 75, report)
+        return proc.returncode, log.read_text()
+
+    def test_wrong_run(self):
+        self.assertEqual(self.session(folder="P105"), (2, ""))
+        self.assertFalse(self.trial.stage.exists())
+
+    def test_wrong_time_budget(self):
+        self.assertEqual(self.session(minutes="30"), (2, ""))
+        self.assertFalse(self.trial.stage.exists())
+
+    def assert_blocked(self, end, message):
+        status, report = self.session(end)
+        self.assertEqual(status, 75, report)
+        self.assertIn(message, report)
+        for state in (".game-run-active", ".game-session-snapshot.ok"):
+            self.assertTrue((self.host / state).is_file())
+        return report
+
+    def test_uncertain_drain_still_disarms(self):
+        report = self.assert_blocked("launched=1; drain() { return 1; }", "BLOCKED: game closure unconfirmed")
+        self.assertNotIn("fake remove", report)
+        self.assertNotIn("restoration confirmed", report)
+        self.restored()
+
+    def test_failed_withdrawal_keeps_guards(self):
+        report = self.assert_blocked('echo invalid >"$extension"', "BLOCKED: incomplete guarded cleanup")
+        self.assertIn("fake remove", report)
+        self.assertIn("guard: restoration confirmed", report)
+        self.assertTrue(self.trial.journal.is_file())
+
+    def test_parent_guard_and_session_cleanup(self):
+        status, report = self.session()
+        self.assertEqual(status, 75, report)
         self.assertIn("four files installed and read back", report)
         self.assertIn("stock bytes and empty destinations verified", report)
         self.assertIn("guard: restoration confirmed", report)

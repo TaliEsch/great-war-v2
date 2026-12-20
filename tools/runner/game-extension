@@ -81,7 +81,6 @@ def load_bundle(bundle, run, archive):
     require(all(v.startswith(b"MZ") for v in payload.values()))
     output = run / "loader"
     require(all(re.fullmatch("[a-zA-Z0-9_-]+", s) for s in output.parts[1:]))
-    output.mkdir(mode=PRIVATE)
     target = "Z:" + str(output).replace("/", "\\")
     require(len(target + r"\step0-4294967295.log") < MAX_PATH)
     payload[MARKER] = f"enable=1\nstep=0\nrun_id={run.name}\nlog_dir={target}\n".encode("ascii")
@@ -116,6 +115,7 @@ class Trial:
         before = inventory(self.game)
         payload = load_bundle(self.bundle, self.run, archive)
         self.stage.mkdir(mode=PRIVATE)
+        (self.run / "loader").mkdir(mode=PRIVATE)
         sync(self.stage.parent)
         (self.stage / MODULES).mkdir(mode=PRIVATE)
         for k, v in payload.items():

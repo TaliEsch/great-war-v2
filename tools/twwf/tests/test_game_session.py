@@ -384,7 +384,7 @@ wait "$child"
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
             self.assertNotEqual(self.play()[0].returncode, 0)
         self.assertNotEqual(self.play(entry="game-session")[0].returncode, 0)
-        for name in [".game-run-active", ".real-game-mod.json", ".game-session-snapshot.ok"]:
+        for name in [".step0-active", ".game-run-active", ".real-game-mod.json", ".game-session-snapshot.ok"]:
             marker = self.root / name
             marker.touch()
             self.assertEqual(self.play()[0].returncode, 75)
