@@ -194,6 +194,15 @@ exit 1""",
         self.assertFalse((self.root / ".game-run-active").exists())
 
     def test_operator_stop_drains_before_cleanup(self):
+        # Bash SECONDS ticks at a wall-clock boundary. Even one pgrep can use
+        # up the compressed one-second grace period. Step only this fake drain.
+        path = self.root / "game-session"
+        before, start, tail = path.read_text().partition("drain() {\n")
+        body, end, after = tail.partition("\n}")
+        self.assertIn("SECONDS - stop < 1 ", body)
+        self.assertEqual(body.count("sleep 1 || :"), 1)
+        clocked = body.replace("SECONDS", "tick").replace("sleep 1 || :", "tick=$((tick + 1))")
+        path.write_text(before + start + "    local tick=0\n" + clocked + end + after)
         result, events = self.play(REQUEST="stop", DRAIN="lingering")
         self.assertEqual(result.returncode, 75, result.stderr)
         self.assertIn("operator STOP", result.stdout)
@@ -203,6 +212,7 @@ exit 1""",
         self.assertNotIn("capture", events)
         self.assertIn("-TERM", events)
         self.assertIn("-KILL", events)
+        self.assertEqual(events[3:-3], ["-TERM", "-KILL"])
         self.assertEqual(events[-3:], ["remove", "restore", "check"])
         self.assertNotIn("game stopped: time limit", result.stdout)
 
