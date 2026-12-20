@@ -159,10 +159,10 @@ end
 
 -- Never expose a handle to the layout visitor. Callers must check the final
 -- result too (both positive controls, no duplicates, no partial reads).
-local function building(ref, id, visit)
+local function building(ref, id, visit, command)
     local x, y = PGGame.Get_Object_X(ref), PGGame.Get_Object_Y(ref)
     assert(coordinate(x) and coordinate(y), 'unknown building position')
-    visit(id, type_name(ref), x, y)
+    visit(id, type_name(ref), x, y, command)
 end
 
 local function inspect(set, x, y, radius, commands, visit)
@@ -179,10 +179,10 @@ local function inspect(set, x, y, radius, commands, visit)
         end
         seen[id], refs[ref] = true, true
         if commands then
-            commands[id] = nil
             if visit then
-                building(ref, id, visit)
+                building(ref, id, visit, commands[id])
             end
+            commands[id] = nil
         end
         local ok, found = pcall(position, ref, x, y, radius)
         if not ok then
@@ -216,7 +216,7 @@ local function census(low, high, visit)
     if not set or PGGame.Collect_Objects_By_Classification(set, 'Building') ~= nil then
         return '?set'
     end
-    return inspect(set, low, high, nil, { [left] = true, [right] = true }, visit)
+    return inspect(set, low, high, nil, { [left] = 'P', [right] = 'G' }, visit)
 end
 
 local function scan(x, y, radius, visit)

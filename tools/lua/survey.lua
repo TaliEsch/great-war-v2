@@ -1,5 +1,5 @@
 -- Replay the TEST wrappers without an engine. Optional source root adds the private stock run.
-local host_fixture, confirm = dofile('tools/lua/harness.lua')
+local host_fixture, confirm, support = dofile('tools/lua/harness.lua')
 local source = arg[1]
 local load, sandbox, restricted, _, field = host_fixture(source)
 local survey = 'tools/lua/V2_TESTSurvey.lua'
@@ -376,3 +376,110 @@ if source then
     private('A')
 end
 print('TEST survey: pre-build, deployment and live samples; callback, clock and failure controls')
+
+-- Two independent command names, four typed flags and ten markers in shuffled order.
+local function siteFixture()
+    local object, api = support.work_fixture(0, 0)
+    local objects = { object(31, 'HQ', 100, -9000), object(32, 'HQ', -200, 13000) }
+    for i, key in ipairs({ 'Allied_01', 'Allied_02', 'German_01', 'German_02' }) do
+        objects[i + 2] = object(40 + i, 'Capture_Point_' .. key, i * 100, i * 200)
+    end
+    for i = 1, 10 do
+        objects[i + 6] =
+            object(50 + i, 'Reinforcement_Spawn_Point_Magnet_Object', 5 - i, i <= 5 and 15999.1 or -16000.2)
+    end
+    local calls = 0
+    api.Get_Object_By_Name = function(name)
+        return objects[name == 'PLAYER_COMMAND_TRENCH' and 1 or 2]
+    end
+    api.Collect_Objects_By_Classification = function(set, class)
+        confirm(class == 'Building')
+        calls = calls + 1
+        set.objects = objects
+    end
+    api.Get_Map_Playable_Boundary_Coordinates = function()
+        return { MinX = -13680, MaxX = 13680, MinY = -15540, MaxY = 15540 }
+    end
+    return object, api, objects, function()
+        return calls
+    end
+end
+
+local function siteRows(sites, read, bounds, objects, object)
+    local rows = sites(read, bounds)
+    confirm(#rows == 18 and rows[1] == 'Sites M10' and rows[2] == 'X-13680:13680 Y-15540:15540')
+    confirm(rows[3] == 'P 100,-9000' and rows[4] == 'G -200,13000' and rows[7] == 'X 300,600')
+    confirm(rows[9] == 'M1 -5,-16000' and rows[18] == 'M10 4,15999')
+    local final = table.remove(objects)
+    local few = sites(read, bounds)
+    confirm(#few == 8 and few[1] == 'Sites M9')
+    objects[16] = objects[1]
+    local failed = sites(read, bounds)
+    confirm(#failed == 2 and failed[1] == 'Sites ?' and failed[2] == rows[2])
+    objects[16] = object(90, objects[3].name, 0, 0)
+    confirm(#sites(read, bounds) == 2)
+    objects[16] = final
+    local name = objects[3].name
+    objects[3].name = 'other'
+    confirm(sites(read, bounds)[5] == 'A ?')
+    objects[3].name = name
+    objects[1].y = 16761
+    confirm(#sites(read, bounds) == 2)
+    objects[1].y = -9000
+    return rows
+end
+
+local function fieldSites(dir)
+    local object, api, objects, count = siteFixture()
+    local env = environment()
+    env.PGGame = api
+    local function module(part)
+        return load('tools/lua/V2_TEST' .. part .. '.lua', env)
+    end
+    local read, bounds, sites = module('Work'), module('Bounds'), module('Sites')
+    local rows = siteRows(sites, read, bounds, objects, object)
+    local before = count()
+    local hud = {}
+    if dir then
+        local verify = field(dir, env, 'A', function() end, nil, nil, nil, 'sites')
+        for name, fn in pairs(api) do
+            env.PGGame[name] = fn
+        end
+        env.GamePhaseStarted_Handler(pre)
+        hud = verify()
+    else
+        env.require = function()
+            return read
+        end
+        env.MapData = { CurrentModeStringCheck = 'CAMPAIGN' }
+        env.Phase01_ObjectiveObjects = { Bonus_02 = { Obj = current }, MainObjective = { Obj = early } }
+        env.Misc = {
+            ListBoxText_Set_Text = function(_, row, text)
+                hud[row == current and 2 or 3] = text
+            end,
+        }
+        env.SetObjectiveText = function() end
+        env.GamePhaseStarted_Handler = function(event)
+            confirm(event == pre or event == live)
+        end
+        env.CTrenchPauseTimer = env.SetObjectiveText
+        module('Survey')(bounds, nil, nil, sites)
+        env.GamePhaseStarted_Handler(pre)
+        env.SetObjectiveText()
+    end
+    objects[2].y = 0
+    for n = 1, 10 do
+        for _ = 1, 4 do
+            env.CTrenchPauseTimer()
+        end
+        local i = (n - 1) * 2 % #rows + 1
+        confirm(hud[2] == rows[i] and hud[3] == rows[i + 1], tostring(hud[2]) .. ' / ' .. tostring(hud[3]))
+    end
+    env.GamePhaseStarted_Handler(live)
+    hud[3] = 'timer'
+    for _ = 1, 8 do
+        env.CTrenchPauseTimer()
+    end
+    confirm(hud[3] == 'timer' and count() == before + 1)
+end
+fieldSites(arg[2])

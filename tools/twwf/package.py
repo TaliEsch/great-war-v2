@@ -941,6 +941,7 @@ LAYERS_GUIDE = "docs/tests/layers.md"
 GROUND_GUIDE = "docs/tests/ground.md"
 WALLET_GUIDE = "docs/tests/wallet.md"
 TEST_GUIDE = "docs/tests/fast-return.md"
+SITES_GUIDE = "docs/tests/sites.md"
 SWITCH_GUIDE = "docs/tests/switch.md"
 OFFSET_GUIDE = "docs/tests/offset.md"
 SALVAGE_GUIDE = "docs/tests/salvage.md"
@@ -1035,14 +1036,40 @@ def _test_front(rev):
     return files
 
 
-def switch_files(rev, *, omit=False):
-    """Tactical Main on A only; no age override or result shortcut on either leaf."""
+def _native_age(rev):
+    """Expose stock leaves and the normal battle age, with no result shortcut."""
     files = _test_front(rev)
     del files[FRONT_AGE]
     links = ET.fromstring(files[CONFIG])
     config = links.find("ModConfig")
     config.remove(config.find("AdditionalGameConstantsXMLFiles"))
     files[CONFIG] = xml_bytes(links)
+    return files
+
+
+def sites_files(rev):
+    """Page the first field's fixed sites at deployment. No asset or rule changes."""
+    files = _native_age(rev)
+    names = [f"tools/lua/V2_TEST{part}.lua" for part in ("Work", "Bounds", "Survey", "Sites")]
+    folder = LUA + "MapScripts/"
+    for script, body in snapshot(rev, names).items():
+        files[folder + Path(script).name] = body
+    files[folder + "V2_FrontA.lua"] += (
+        b"require('MapScripts.V2_TESTSurvey')(require('MapScripts.V2_TESTBounds'),"
+        b"nil,nil,require('MapScripts.V2_TESTSites'))\n"
+    )
+    _test_identity(files, "sites", "Read Thionville deployment sites. No orders on the field.", "FIELD   /   SITES")
+    return files
+
+
+def sites_archive(rev, out, validate):
+    """Only the untouched first deployment can inform the shared strip."""
+    return _test_archive(rev, out, sites_files(rev), "sites", validate)
+
+
+def switch_files(rev, *, omit=False):
+    """Tactical Main on A only; no age override or result shortcut on either leaf."""
+    files = _native_age(rev)
     folder = LUA + "MapScripts/"
     paths = ["tools/lua/V2_TESTSwitch.lua"]
     if omit:
@@ -1498,6 +1525,7 @@ def ground_archive(rev, out, lua, *, dig=False):
 def _test_archive(rev, out, files, name, validate):
     guide = {
         "route": ROUTE_GUIDE,
+        "sites": SITES_GUIDE,
         "switch": SWITCH_GUIDE,
         "omit": SWITCH_GUIDE,
         "salvage": SALVAGE_GUIDE,

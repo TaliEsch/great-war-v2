@@ -54,6 +54,11 @@ for key, n in pairs(vale) do
     end
 end
 check(box(-13661, 1, 2, 3))
+confirm(read('Map02') == 'X-13661:1 Y2:3' and read(true) == '?')
+check(box(-14900, 14900, -16760, 16760))
+confirm(read('Map02') == 'X-14900:14900 Y-16760:16760')
+check(box(-14901, 14900, -16760, 16760))
+confirm(read('Map02') == '?')
 check(box(0, 13661, 2, 3))
 check(box(0, 1, -16761, 3))
 check(box(0, 1, 2, 16761))

@@ -35,6 +35,7 @@ def build(*, winner, scale):
         rev = pkg.revision(pkg.LAYERS_GUIDE)
         return pkg.layers_archive(rev, Path(tempfile.mkdtemp(prefix="TEST-", dir=pkg.WORK)))
     readers = {
+        "sites": (pkg.SITES_GUIDE, pkg.sites_archive, "survey"),
         "omit": (pkg.SWITCH_GUIDE, pkg.omit_archive, "test_switch"),
         "switch": (pkg.SWITCH_GUIDE, pkg.switch_archive, "test_switch"),
         "offset": (pkg.OFFSET_GUIDE, pkg.offset_archive, "offset"),
@@ -60,7 +61,7 @@ def build(*, winner, scale):
         return pkg.ground_archive(rev, Path(tempfile.mkdtemp(prefix="TEST-", dir=pkg.WORK)), lua, dig=winner == "dig")
     rev = pkg.revision(reader[0] if reader else pkg.TEST_GUIDE)
     src = pkg.WORK / "game/ModTools/src"
-    if not reader or winner in {"salvage", "offset", "sweep", "switch", "omit"}:
+    if not reader or winner in {"salvage", "offset", "sweep", "switch", "omit", "sites"}:
         pkg.front_stock(src)
 
     def validate(root):
@@ -72,7 +73,7 @@ def build(*, winner, scale):
         paths = [str(root / pkg.LUA) + "/", str(src / "lua") + "/"]
         if winner == "salvage":
             subprocess.run([lua, "tools/lua/finish.lua", *paths, "offer", "11"], cwd=pkg.ROOT, check=True)
-        if winner == "approach":
+        if winner in {"approach", "sites"}:
             paths.reverse()
         subprocess.run(
             [lua, f"tools/lua/{script}.lua", *paths, *params],
@@ -104,6 +105,7 @@ if __name__ == "__main__":
             "sweep",
             "switch",
             "omit",
+            "sites",
             "wallet",
             "ground",
             "dig",
