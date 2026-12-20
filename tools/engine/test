@@ -1,0 +1,76 @@
+#!/bin/bash
+# Synthetic host only; never use the default Wine launcher, home or server.
+source tools/engine/common.sh
+[[ $# == 1 ]] || fail 'need private scratch parent'
+prepare "$1"
+prod=$scratch/production
+tools/engine/build "$prod"
+git archive "$revision" -- engine/tests | tar -xf - -C "$scratch"
+cd "$scratch"
+compile tests/fake
+"${zig[@]}" rc -- engine/tests/fake.rc fake.res
+"${cc[@]}" fake.o fake.res -o fake.exe
+# Swap the pin only in this throwaway source copy, never in the production build.
+fingerprint=$(sha256sum fake.exe | cut -d' ' -f1)
+sed -i -E "s/28139912UL/$(stat -c %s fake.exe)UL/; s/[0-9a-f]{64}/$fingerprint/" engine/pin.hpp
+for unit in entry version probe; do compile "$unit"; done
+proxy
+grep -aFq "$fingerprint" version.dll
+if grep -aFq "$fingerprint" "$prod/version.dll"; then fail 'test pin in production'; fi
+wine=/usr/lib/x86_64-linux-gnu/wine
+mkdir home runtime prefix
+isolated=(env -i PATH=/usr/bin:/bin HOME="$scratch/home" TMPDIR="$scratch" XDG_RUNTIME_DIR="$scratch/runtime"
+    WINEPREFIX="$scratch/prefix" WINESERVER="$wine/wineserver" WINELOADER="$wine/wine" WINEDEBUG=-all
+    WINEDLLOVERRIDES='version=n,b;mscoree,mshtml,winedbg=')
+finish() {
+    "${isolated[@]}" "$wine/wineserver" -k >/dev/null 2>&1 || true
+    timeout 20 "${isolated[@]}" "$wine/wineserver" -w >/dev/null 2>&1 || return 1
+    rm -rf -- "$scratch"
+}
+trap finish EXIT
+mkdir cases
+cd cases
+# Keep Wine startup away from either proxy tree.
+timeout 90 "${isolated[@]}" "$wine/wine" wineboot.exe -i >boot 2>&1 || fail 'isolated Wine startup'
+check_case() (
+    local name=$1 exe=InstanceServerG64.exe result='' marker=tgwv2_run.marker
+    mkdir "$name"; cd "$name"
+    local dir=$PWD/play-evidence/P104a/loader
+    mkdir -p "$dir"
+    cp -r "$prod/tgwv2_modules" .
+    cp "$scratch/version.dll" .
+    printf 'enable=1\nstep=0\nrun_id=P104a\nlog_dir=Z:%s\n' "${dir//\//\\}" > "$marker"
+    case $name in
+        production) cp "$prod/version.dll" . ;;
+        other) exe=Other.exe ;;
+        no-marker) rm "$marker" ;;
+        extra) printf 'hooks=1\n' >> "$marker" ;;
+        truncated) truncate -s -1 "$marker" ;;
+        missing) rm tgwv2_modules/TGWV2_DeepFront.dll
+            result='host=1 host_abi=1 module=0 module_abi=0 hooks=0 shutdown=0' ;;
+        hostless) rm tgwv2_modules/TGWV2Host.dll
+            result='host=0 host_abi=0 module=0 module_abi=0 hooks=0 shutdown=0' ;;
+        wrong-abi) cp tgwv2_modules/TGWV2Host.dll tgwv2_modules/TGWV2_DeepFront.dll
+            result='host=1 host_abi=1 module=1 module_abi=0 hooks=0 shutdown=0' ;;
+        positive) result='host=1 host_abi=1 module=1 module_abi=1 hooks=0 shutdown=1' ;;
+    esac
+    cp "$scratch/fake.exe" "$exe"
+    if [[ $name == digest ]]; then printf X | dd of="$exe" bs=1 seek=48 conv=notrunc status=none; fi
+    timeout 30 "${isolated[@]}" "$wine/wine" "$PWD/$exe" >wine-output 2>&1 || fail "$name: export or unload test ($?)"
+    shopt -s nullglob dotglob
+    local files=("$dir"/*)
+    if [[ -z $result ]]; then
+        [[ ${#files[@]} == 0 ]] || fail "$name: unexpected log"
+    else
+        [[ ${#files[@]} == 1 && ${files[0]##*/} =~ ^step0-([1-9][0-9]*)\.log$ ]] || fail "$name: expected one log"
+        local pid=${BASH_REMATCH[1]} utc
+        utc=$(cut -d' ' -f1 < "${files[0]}" | head -1)
+        [[ $utc =~ ^utc=[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$ ]] || fail "$name: UTC"
+        printf '%s process=InstanceServerG64.exe pid=%s revision=%s build=17044257 match=1\n%s\n' \
+            "$utc" "$pid" "$revision" "$result" | cmp -s - "${files[0]}" || fail "$name: log bytes"
+    fi
+    echo "Step 0 synthetic: $name"
+)
+for scenario in production positive other digest no-marker extra truncated missing hostless wrong-abi; do
+    check_case "$scenario"
+done
