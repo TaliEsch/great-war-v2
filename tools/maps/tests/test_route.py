@@ -120,7 +120,7 @@ class Crossing(unittest.TestCase):
     def test_layouts(self):
         obstacles = []
         anchor = ({"B": self.spec["flag"]}, None, None, obstacles)
-        with patch.object(route, "_anchor", return_value=anchor), patch.object(route, "_clear"):
+        with patch.object(route, "_anchor", return_value=anchor), patch.object(route, "clear"):
 
             def offers(**fields):
                 return route.layouts(self.spec | fields, self.stem, {}, 960)
@@ -147,7 +147,7 @@ class Crossing(unittest.TestCase):
             patch.object(route.deploy, "reference", return_value=960),
             patch.object(route, "art", return_value={}),
             patch.object(route, "_anchor", return_value=({"B": self.spec["flag"]}, None, None, [])),
-            patch.object(route, "_clear"),
+            patch.object(route, "clear"),
             patch.object(route, "replay") as replay,
         ):
             out = package.WORK / "out"
@@ -183,15 +183,15 @@ class Crossing(unittest.TestCase):
         plane.movement = plane.primary[:, :, 1]
         shared.cells[1, 3] = 4
         point, sector = (20, -40), "Capturable_Region_A"
-        route._clear(shared, plane, point, sector)
+        route.clear(shared, plane, point, sector)
         for lane in (1, 2):
             plane.primary[3, 1, lane] = 8
             with self.assertRaisesRegex(ValueError, "blocked"):
-                route._clear(shared, plane, point, sector)
+                route.clear(shared, plane, point, sector)
             plane.primary[3, 1, lane] = 0
         shared.cells[1, 3] = 20
         with self.assertRaisesRegex(ValueError, "unowned"):
-            route._clear(shared, plane, point, sector)
+            route.clear(shared, plane, point, sector)
 
 
 load_tests = registered(Crossing)

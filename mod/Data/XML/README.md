@@ -10,7 +10,7 @@
 - `V2_Transport.xml` sets three Care Package fares and movement flags; `V2_Reserve.xml` + `../Text/V2_Reserve.tsv` describe buying at the next stop before arrival, not at departure. [Reserve TEST](../../../docs/tests/reserve.md) only. Leave the III offer, canteen discounts, morale, costs to research and movement rules outside that purchase alone.
 - `V2_Rain.xml` + `../Text/V2_Rain.tsv`: [General TEST only](../../../docs/tests/rain.md). Add Airfield I to Rainy Season’s blocked structures for both sides. Keep stock timing, other effects, upgrades and prices. No campaign replacement.
 - `V2_Crossing.xml` and `../Text/V2_Crossing.tsv` name one default-off skirmish, not another campaign leaf. Only the private [route seal](../../../docs/tests/route.md) binds the four-claim entry, layouts and TEST reader.
-- `ModConfig.xml` here selects `V2_Fields.xml` for the original field prototype only.
+- `ModConfig.xml` selects only the original `V2_Fields.xml`. [V2_Advance.xml](V2_Advance.xml) declares a separate [campaign leaf](../../../maps/meuse/README.md). No stock override. Require all dated assets and the matching tactical entry before registering it.
 - `tools.twwf.package.memory_observer` generates its own registration for `V2_Memory.xml`
   and `V2_Campaigns.xml`. Both private modes inherit the Allied 1916 campaign.
 - The alternative `--relief` package generates `V2_Handover.xml` and its own ModConfig.

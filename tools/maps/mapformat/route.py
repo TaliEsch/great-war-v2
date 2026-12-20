@@ -105,6 +105,11 @@ def _anchor(assets, stem):
 
     control, shared = objects("_CTRL"), objects("_SHARED")
     plane = Passability(assets[mapio.asset(stem + "_SHARED.cpd")])
+    return anchors(control, shared, plane, skirmish.ANCHOR_COUNT)
+
+
+def anchors(control, shared, plane, expected):
+    """Read the six control sites and a declared population of reinforcement magnets."""
     require(
         control.doc["bounds"] == shared.doc["bounds"] and shared.cells.T.shape == plane.movement.shape,
         "different frames",
@@ -116,7 +121,7 @@ def _anchor(assets, stem):
     starts = unique((o["name"], o["xyz"][:2]) for o in control.doc["objects"] if o["type"] == skirmish.MARKER)
     exits = [o["xyz"][:2] for o in shared.doc["objects"] if o["type"] == skirmish.MAGNET]
     require(
-        starts.keys() == skirmish.STARTS.keys() and len(flags) + len(exits) + len(starts) == skirmish.ANCHOR_COUNT,
+        starts.keys() == skirmish.STARTS.keys() and len(flags) + len(exits) + len(starts) == expected,
         "missing rear",
     )
     obstacles = [
@@ -131,7 +136,8 @@ def _anchor(assets, stem):
     return flags, shared, plane, obstacles
 
 
-def _clear(shared, plane, point, sector):
+def clear(shared, plane, point, sector):
+    """Require a passable, unreserved site with exactly the expected owner."""
     i, j = zones.cell(plane.movement.shape, point)
     bits = int(shared.cells[j, i])
     owners = {
@@ -156,13 +162,21 @@ def layouts(spec, stem, layers, size):
     """Sample each offered basic and bend on owned ground clear of CPD path and reserve marks."""
     flags, shared, plane, obstacles = _anchor(layers, stem)
     require(tuple(spec["flag"]) == tuple(flags["B"]), "east flag mismatch")
+    return templates(spec["starts"], stem, size, (shared, plane, obstacles))
+
+
+def templates(starts, stem, size, field):
+    """An advancing field has no southern offers, even in the optional player table."""
+    require(set(starts) in ({"X", "Y"}, set(skirmish.CLAIMS.values())), "incomplete wings")
+    shared, plane, obstacles = field
     result = {}
     occupied, centres = [], []
-    for direction, wings, owner in [("SOUTH", "AB", "Allied"), ("NORTH", "XY", "German")]:
+    southern = "AB" if "A" in starts else ""
+    for direction, wings, owner in [("SOUTH", southern, "Allied"), ("NORTH", "XY", "German")]:
         records = []
         for i, wing in enumerate(wings, 1):
             current = []
-            for kind, angle, centre, points in pieces(size, direction[0], spec["starts"][wing]):
+            for kind, angle, centre, points in pieces(size, direction[0], starts[wing]):
                 require(all(dist(centre, c) > deploy.CENTRE_GAP for c in centres), "overlapping centres")
                 centres.append(centre)
                 for point in points:
@@ -170,7 +184,7 @@ def layouts(spec, stem, layers, size):
                     require(
                         all(dist(point, q) >= limit for q, limit in obstacles), f"protected start or flag near {point}"
                     )
-                    _clear(shared, plane, point, f"Capturable_Region_{owner}_{i:02}")
+                    clear(shared, plane, point, f"Capturable_Region_{owner}_{i:02}")
                 records.append((kind, centre, angle))
                 current.extend(points)
             occupied.extend(current)

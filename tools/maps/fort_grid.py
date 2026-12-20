@@ -83,6 +83,14 @@ def endpoints(point, angle, size, mode):
     return [(x + s * dx, y + s * dy) for s in (-1, 1)]
 
 
+def span(point):
+    """Return both endpoints of a horizontal HQ or Basic on the connector grid."""
+    x, y = point
+    if (x % PERIOD[0], y % PERIOD[1]) not in PHASES:
+        raise ValueError(f"off lattice: {point}")
+    return endpoints(point, 90, PERIOD[0], "grid")
+
+
 def survey():
     sizes = dimensions()
     counts, paired, fort, offsets = Counter(), Counter(), Counter(), Counter()

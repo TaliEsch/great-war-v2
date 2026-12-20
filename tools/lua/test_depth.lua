@@ -1,10 +1,23 @@
 -- The fixture supplies the uninterrupted history. Neither campaign nor observer emits it yet.
-return function(confirm, fixture, source)
+return function(confirm, fixture, source, export)
     local rule, cfg, rt = fixture.mechanic('depth', source)
     confirm(not rt.config.enabled and not rt.config.effects)
     rt.modules = { { rule = rule, data = cfg } }
     rt.config.enabled = true
     local opening, deeper = 'FAR_20X25_MAP_02', 'V2_THIONVILLE_EXT_SLICE2'
+    local header = 'schema=1\nregion,depth,faction,instance_name,marker\n'
+    confirm(export(cfg) == header .. '32,2,ALLIED,' .. deeper .. '_ALLIED_1916,-1\n')
+    for key, bad in pairs({
+        source = cfg.dest,
+        dest = 'STRATEGIC_REGION_032',
+        attacker = cfg.defender,
+        defender = cfg.attacker,
+        ground = { opening, 'V2_ALT\n32,2,ALLIED,X' },
+    }) do
+        local invalid = rt.util.copy(cfg)
+        invalid[key] = bad
+        confirm(not pcall(export, invalid))
+    end
     local function reading(stars)
         return {
             source = 'STRATEGIC_REGION_19',
