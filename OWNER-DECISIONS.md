@@ -2,8 +2,8 @@
 
 ## Active rules
 
-- [20 Dec decision](#20-dec--field-switch-and-lua-bridge): **S1 is the next run. Report immediately. No further native switch attempt until the owner decides.** No launch-option change. Cut features may use the Lua bridge only after it passes in game.
-- [19 Dec](#19-dec--campaign-first): [Deep Front first](docs/designs/deep-front.md#production-plan), one map per region and native capture level, then season. Only [strip C](#17-dec--same-size-slices-and-captured-trenches) overlaps. Preserve facing, damage and [history](#17-dec--grade-depth-and-persistent-ground); pay to turn captured works or leave them. Held Ground not a substitute for a slide. [Conditional engine decision](#19-dec--deep-front-engine-condition) pending. Home Front waits. Park Better AI until last.
+- [20 Dec decision](#20-dec--field-switch-and-lua-bridge): **S1 consumed: [P103b/E93](docs/tests/E93.md) reached the new terrain but lost the opponent. No native retries. Finish the guarded DLL setup and run Step 0 when ready.** Owner confirmed the setting. Notify Claude when Step 0 starts. No agent Steam changes or registry edits. Cut features may use the Lua bridge only after it passes in game.
+- [19 Dec](#19-dec--campaign-first): [Deep Front first](docs/designs/deep-front.md#production-plan), one map per region and native capture level, then season. Only [strip C](#17-dec--same-size-slices-and-captured-trenches) overlaps. Preserve facing, damage and [history](#17-dec--grade-depth-and-persistent-ground); pay to turn captured works or leave them. Held Ground not a substitute for a slide. [Engine safeguards](ARCHITECTURE.md#conditional-engine-fallback) apply. Home Front waits. Park Better AI until last.
 - [Two mechanics maximum](docs/SANITY.md). Build small, one design round, two packages then ship, cut or change method. Real test within 48 hours or shrink/cut. Grow the [verified mechanic count](#17-dec--verified-mechanics-and-milestones) every 48 hours, no resets. Update [both overviews](#evening-16-dec-2026--living-project-overview) and [ledger](PROGRESS.md).
 - [Daily integrated build](#evening-16-dec-2026--quality-and-time-budget); verified-only trial 22 Dec evening unless cancelled. At least through mid-January, no freeze or deadline. [Gameplay before tools](#17-dec--gameplay-before-tools). Freeze successful asset tools. [Maps are data](#17-dec--maps-as-data). ≤10 busy workers, 6 GB free admission.
 - [P plays, independent evaluator alone grades and promotes](#evening-16-dec-2026--evidence-and-recovery). Agree before launch. [Guarded](#evening-16-dec-2026--lead-owns-runner-and-testing) offline single-player, one game or editor. Restore saves; remove mod. No manual profile/install access, Steam changes, secrets, spending, publishing or TEST in player builds.
@@ -40,6 +40,18 @@
 - **18 Dec · [Fixed regional maps](docs/designs/deep-front.md#production-plan):** hard-code one battlefield per region and native push depth, then apply stock seasonal variation to that same map. Plan mass production from the map study; no batch build yet.
 
 ## 20 Dec · field switch and Lua bridge
+
+**Owner via Claude, 10:04 UTC.** `[RUNS OK]`. The owner set and verified option A, Steam still offline. Step 0 may run after guarded setup. Tell Claude when it starts.
+
+**Owner via Claude, ~10:02 UTC.** Hold all runs during owner setup until Claude sends `[RUNS OK]`. Offline work continues.
+
+**Owner via Claude, ~10:00 UTC.** [S1 failed for Deep Front](docs/tests/E93.md): the field changed, but the second battle had no German AI and the wrong Supply. **Go DLL.** Finish the guarded setup and run Step 0 as soon as ready. Notify Claude when ready so the owner can set the launch option **first**. No more native switch runs. A side study of the missing AI is information only.
+
+**Owner via Claude, 09:4x UTC.** P103 stopped in setup. Rerun S1 now as **P103b**, same sealed kit, no new design or review round. Schedule away from suspected desktop interruptions (cause unknown). Keep the independent agreement and safety gates. Report immediately. No further switch authorized.
+
+**Owner via Claude, ~09:35 UTC.** Use option A of the Proton loading study. When DLL Step 0 is due, ask Claude for the **owner** to set the Steam launch option `WINEDLLOVERRIDES="version=n,b" %command%`. The owner alone does this. No tooling edits to the prefix or `user.reg`. This supersedes the earlier loading choice only. No change to crash reporting, offline play, installation guards or the Step 0 gate.
+
+**Owner via Claude, ~09:15 UTC.** Deep Front now runs **both routes in parallel as one mechanic**. Finish and run S1 as below. Start DLL setup now: adopt the private Deep Front prototype engine and tools based on the cleaned loader. The lead builds runner-only install and removal with **byte-identical restoration**. This supersedes the wait on setup, not the play gate: **do not run DLL Step 0 unless S1 fails or the owner directs it**. A missing cue or a setup stop is not a failed switch. Await Claude’s Proton loading study. No Steam or launch-option changes. No sandbox escape. Never put DLLs in git or a mod ZIP. Nothing published. All [guard rules](ARCHITECTURE.md#conditional-engine-fallback) remain.
 
 **Owner via Claude, 08:3x UTC.** Finish the run already under way (P102d). [S1](workers/P103-contract.md), the post-load switch from the switch-after-load study, is the **next game run, as soon as possible**. Report the result immediately so the owner can decide whether Deep Front goes to a DLL. No more native switch retries after S1 until the owner decides. This supersedes route discretion below, automatic retry and any automatic move to engine work under the [earlier condition](#19-dec--deep-front-engine-condition). Even a setup stop must be reported separately from an actual failed switch.
 
