@@ -1,6 +1,6 @@
 # Private campaign and tactical TEST · Thionville and Belleau
 ## Interface
-- [Switch](../../docs/tests/switch.md): private A entry only. Request B before stock startup. On refusal run stock, echo bounded status in row 2. `test_switch.lua [LUA_ROOT/ STOCK_SRC/lua/]` exercises dispatch and fallback, not engine delivery.
+- [Switch](../../docs/tests/switch.md): private A entry only. Select the explicit or omitted call once from the sealed entry. No selection means no call. Request B before stock startup. On refusal run stock, echo bounded status in row 2. `test_switch.lua [LUA_ROOT/ STOCK_SRC/lua/ [omit]]` exercises dispatch and fallback, not engine delivery.
 - [Forward block](../../ARCHITECTURE.md#forward-block): `lua5.1 tools/lua/block.lua [STOCK_SRC/lua/ [EXTRACTED_LUA/]]` replays shadow and active allocations through Core. With private sources also exercise stock DefenseUpdate, allocation, behaviour and reservation. Engine, timing, geometry, payment and sight are fixtures, not evidence of movement.
 - [Approach](../../docs/tests/approach.md) wraps the two public stock calls in shadow mode only. Inert stage imports, console and first two designer rows; no new timer or order. Replay the extracted entry against stock scripts and engine doubles.
 - [Route](../../docs/tests/route.md) wraps stock skirmish setup, phase and the existing tick. Only HUD row 1 changes. `test_route.lua [LUA_ROOT/ STOCK_SRC/lua/ ID X Y R]` checks one live ID, serial positions and loss without replacement.

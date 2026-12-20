@@ -28,6 +28,7 @@ def build(*, winner, scale):
         rev = pkg.revision(pkg.LAYERS_GUIDE)
         return pkg.layers_archive(rev, Path(tempfile.mkdtemp(prefix="TEST-", dir=pkg.WORK)))
     readers = {
+        "omit": (pkg.SWITCH_GUIDE, pkg.omit_archive, "test_switch"),
         "switch": (pkg.SWITCH_GUIDE, pkg.switch_archive, "test_switch"),
         "offset": (pkg.OFFSET_GUIDE, pkg.offset_archive, "offset"),
         "sweep": (pkg.OFFSET_GUIDE, pkg.sweep_archive, "offset"),
@@ -52,14 +53,14 @@ def build(*, winner, scale):
         return pkg.ground_archive(rev, Path(tempfile.mkdtemp(prefix="TEST-", dir=pkg.WORK)), lua, dig=winner == "dig")
     rev = pkg.revision(reader[0] if reader else pkg.TEST_GUIDE)
     src = pkg.WORK / "game/ModTools/src"
-    if not reader or winner in {"salvage", "offset", "sweep", "switch"}:
+    if not reader or winner in {"salvage", "offset", "sweep", "switch", "omit"}:
         pkg.front_stock(src)
 
     def validate(root):
         """Run only the sealed script pair against offline engine doubles."""
         script = reader[2] if reader else "finish"
         params = [] if reader else [winner, str(scale)]
-        if winner in {"duty", "sweep"}:
+        if winner in {"duty", "sweep", "omit"}:
             params.append(winner)
         paths = [str(root / pkg.LUA) + "/", str(src / "lua") + "/"]
         if winner == "salvage":
@@ -95,6 +96,7 @@ if __name__ == "__main__":
             "offset",
             "sweep",
             "switch",
+            "omit",
             "wallet",
             "ground",
             "dig",
