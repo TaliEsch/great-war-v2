@@ -36,7 +36,7 @@ def recipe(raw, parts):
         integer(x, *[bound[0] for bound in doc["bounds"]])
         integer(y, seam, -1)
     for x, y, bend in doc["north"].values():
-        require(lattice(integer(x, -20000, 20000), integer(y, 1, 20000)) and integer(bend, -1, 1), "northern bend")
+        require(lattice(integer(x, -20000, 20000), integer(y, 1, 20000)) and integer(bend, -1, 1) != 0, "northern bend")
     return doc
 
 

@@ -134,6 +134,7 @@ class ReceivingField(unittest.TestCase):
             {"forward": {"A": [0, -5300], "B": [500, -80]}},
             {"leaf": "../another"},
             {"north": {"X": [100, 200, 1], "Y": [100, 400, -1]}},
+            {"north": spec["north"] | {"X": [*spec["north"]["X"][:2], 0]}},
         ):
             with self.subTest(bad=bad), self.assertRaises(ValueError):
                 advance.recipe(json.dumps(spec | bad), self.parts)
