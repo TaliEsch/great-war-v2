@@ -1,0 +1,10 @@
+# E91 · [P101 evaluation](../docs/tests/E91.md) · 20 Dec 2026 UTC
+
+- **FAIL before measurement.** Originals agree with [P101 report](P101-report.md) `d2bbba5148c3`. Both locks name Camaraderie; research view clipped. No spend, no conclusion on capacity. Hold for framing correction; no ledger change.
+- `isolation`, `phase`, `runner:4–28,201–203`: sole running claim, own PID/session, RESUMED, offline 30 min, attested 17044257, `a219f2215531` / `fcad7a13dda2…`, 7/7 hashes, five mod files. Startup focus yes/no +6/yes +8, restart yes. Both menus +150, no notice seen; foreground checks logged.
+- `c1-01–03`, `auto-manager-1/end`, `c2-01–04`: checked manager, none Loaded, one activation restart, explicit tooltip, General V2_TEST sidings RATION SIDINGS alone Loaded.
+- `setup-01–10`, `load-01`: new Central Powers Soldier May 1916, 71 s quiet, Continue, film Esc, briefing, 1→2 RP (`MBL_Log_16000:53,153`). No pan. 15/12/7 min margins held; no building phase. Final `Input_Log_0:1–146` matches 20 primary pairs and one dismissal.
+- Both `Mod_Log_0/Client0:20` resolve V2_TEST V2_Sidings.xml. `LogFile_0:7829,8055`, `InstanceServerLog_Client0:175734`, `InstanceLog_16000:19081–91,19837`: Central 01, one matching pre-start ClickScript search 06:25:47, stock TGWStrategicAI.lua binary 06:25:50. No competing commander, other script fault, assertion or lost events found.
+- `InstanceErrorLog_16000:2083` symbol echo only. Startup APFINFO pairs `InstanceServerErrorLog_Client0:932–935` 06:18:16/06:21:34, `LogFile_0:669,673` 06:21:39. First client overwritten, unknown.
+- Each server 30 archive errors, two unknown options. Instance 15 morale and two split packet warnings. Final client 31 archive, one lobby code 3, 16 cursor, ten PostFx, 12 texture errors; missing textures/models/animations 143/142/1. Controls responsive.
+- `exit-01–06`, `runner:938,997–1008`: quit without saving, Exit Game tooltip, desktop confirmation, normal exit 06:35:03, drained status 0, peak 70.25°C, removed and restored. 47 frame pairs, exact 66/66 engine manifest, window 06:18:06.068–06:36:08.991.
