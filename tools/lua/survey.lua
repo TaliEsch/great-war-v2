@@ -429,7 +429,7 @@ local function siteRows(sites, read, bounds, objects, object)
     return rows
 end
 
-local function fieldSites(dir)
+local function fieldSites(dir, noState)
     local object, api, objects, count = siteFixture()
     local env = environment()
     env.PGGame = api
@@ -464,9 +464,15 @@ local function fieldSites(dir)
             confirm(event == pre or event == live)
         end
         env.CTrenchPauseTimer = env.SetObjectiveText
-        module('Survey')(bounds, nil, nil, sites, function()
+        local function saved()
             return rows[20]
-        end)
+        end
+        if noState then
+            rows[20] = 'V2_TEST ?'
+            module('Survey')(bounds, nil, nil, sites)
+        else
+            module('Survey')(bounds, nil, nil, sites, saved)
+        end
         env.GamePhaseStarted_Handler(pre)
         env.SetObjectiveText()
     end
@@ -489,3 +495,4 @@ local function fieldSites(dir)
     confirm(hud[3] == 'timer' and count() == before + 1)
 end
 fieldSites(arg[2])
+fieldSites(nil, true)

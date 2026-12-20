@@ -6,6 +6,7 @@ local flags = {
     CAPTURE_POINT_GERMAN_01 = 'DE1',
     CAPTURE_POINT_GERMAN_02 = 'DE2',
 }
+-- Map 02 is 745 × 838 cells at 40 units each, centred on the origin.
 local function point(x, y)
     assert(math.abs(x) <= 14900 and math.abs(y) <= 16760, 'outside field')
     return string.format('%d,%d', math.floor(x + 0.5), math.floor(y + 0.5))

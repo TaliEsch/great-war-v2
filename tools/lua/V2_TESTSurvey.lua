@@ -63,9 +63,11 @@ local function displaySites()
     end
     if not pages then
         pages = { 'Sites ?', 'Map ?' }
-        pages = sites(read, bounds)
-        pages[#pages + 1] = 'Sites / setup'
-        pages[#pages + 1] = state()
+        local readings = sites(read, bounds)
+        local ok, first = pcall(state)
+        readings[#readings + 1] = 'Sites / setup'
+        readings[#readings + 1] = ok and type(first) == 'string' and first or 'V2_TEST ?'
+        pages = readings
         return
     end
     serial = serial + 1
