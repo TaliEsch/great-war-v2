@@ -15,7 +15,7 @@
 ## Active slots
 
 1. **[Deep Front](docs/designs/deep-front.md#production-plan):** fixed maps by region and depth, then stock seasons. Preserve works and damage. Restored first on 18 Dec. Started 19 Dec 07:00:40 UTC, [P82](docs/tests/E72.md) exercised capture at 09:55. [P96/E86](docs/tests/E86.md): client crash. [S1](docs/tests/E93.md) lost the opponent after the [new trigger](ARCHITECTURE.md#switch-timing). Never launch the early seal. [Guarded DLL setup](OWNER-DECISIONS.md#20-dec--field-switch-and-lua-bridge), same mechanic. Defer wire and Home Front.
-2. Open after [Abbeville](docs/tests/E92.md). **Next expected: Deep Front**, 20 Dec. Plan P104 guarded loader check after restoration proof and owner setup. Neither a DLL load nor a field change alone earns credit. Keep [P85](workers/P85-contract.md) deferred.
+2. Open after [Abbeville](docs/tests/E92.md). **Next expected: Deep Front**, 20 Dec. Plan [P104](workers/P104-contract.md) guarded loader check after restoration proof. Owner setup confirmed. Neither a DLL load nor a field change alone earns credit. Keep [P85](workers/P85-contract.md) deferred.
 
 ## Latest results · 20 Dec UTC
 
