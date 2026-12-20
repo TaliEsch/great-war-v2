@@ -8,8 +8,8 @@ prepare "${out%/*}"
     cd "$scratch"
     for unit in entry host module version probe; do compile "$unit"; done
     proxy
-    dll TGWV2Host host.o
-    dll TGWV2_DeepFront module.o
+    dll TGWV2Host entry.o host.o
+    dll TGWV2_DeepFront entry.o module.o
     bash "$root/tools/engine/audit" "$revision"
 )
 stage=$scratch/stage
