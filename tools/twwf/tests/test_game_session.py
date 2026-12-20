@@ -141,6 +141,27 @@ exit 1""",
 
         self.assertLess(result.stdout.index("restoration confirmed"), result.stdout.index("log-capture"))
 
+    def test_preflight_refusals_are_distinct(self):
+        for probe, reason in [
+            ("printf '215\\n227\\n'", "process match 215 227"),
+            ("echo unexpected; exit 1", "process status unavailable"),
+            ("echo unexpected; exit 2", "process status unavailable"),
+            ("echo unexpected", "process status unavailable"),
+            ("exit 1", "readiness"),
+        ]:
+            with self.subTest(reason=reason):
+                self.fake("pgrep", probe)
+                result, events = self.play(STOP_AT="1")
+                self.assertEqual(result.returncode, 3)
+                self.assertEqual(result.stdout.splitlines()[-1], "REFUSED: " + reason)
+                self.assertNotIn("unexpected", result.stdout)
+                self.assertEqual(events, [])
+        self.zip.write_bytes(b"changed")
+        result, events = self.play()
+        self.assertEqual(result.returncode, 3)
+        self.assertEqual(result.stdout, "REFUSED: archive pin\n")
+        self.assertEqual(events, [])
+
     def test_missing_launch_marker(self):
         result, events = self.play(FAIL="cloud", DRAIN="lingering")
         self.assertEqual(result.returncode, 75, result.stderr)
