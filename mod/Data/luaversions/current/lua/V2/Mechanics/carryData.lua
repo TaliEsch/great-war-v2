@@ -4,6 +4,7 @@
 ---@field region integer
 ---@field depth integer
 ---@field age integer
+---@field previous integer
 ---@field width integer
 ---@field height integer
 ---@field limit integer
@@ -14,6 +15,7 @@ return {
     region = 32,
     depth = 1,
     age = 17,
+    previous = 0,
     width = 13660,
     height = 15520,
     limit = 128,

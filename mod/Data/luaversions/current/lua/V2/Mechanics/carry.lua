@@ -9,6 +9,8 @@ local rule = { id = 'carry', version = 1, events = { carry_return = true } }
 ---@field instance string
 ---@field region integer
 ---@field depth integer
+---@field age integer
+---@field previous integer
 ---@field count integer
 ---@field rows string[]
 
@@ -71,6 +73,7 @@ end
 ---@param cfg V2CarryData
 ---@param util V2Util
 ---@return integer?
+---@return string?
 local function check(row, cfg, util)
     if type(row) ~= 'string' or #row >= 128 then
         return nil
@@ -88,7 +91,7 @@ local function check(row, cfg, util)
         return nil
     end
     if row == rule.row(math.floor(id), tag, side, flags, occupied == '1', x, y, angle, hp, maximum) then
-        return math.floor(id)
+        return math.floor(id), decimal(x + 0) .. ',' .. decimal(y + 0)
     end
     return nil
 end
@@ -98,10 +101,12 @@ local function identity(report, cfg)
     for _ in pairs(report) do
         keys = keys + 1
     end
-    return keys == 5
+    return keys == 7
         and report.instance == cfg.instance
         and report.region == cfg.region
         and report.depth == cfg.depth
+        and report.age == cfg.age
+        and report.previous == cfg.previous
 end
 
 ---@param report V2CarryReport
@@ -119,15 +124,102 @@ local function complete(report, cfg, util)
     if not identity(report, cfg) then
         return false
     end
-    local seen, count = {}, 0
+    local seen, places, count = {}, {}, 0
     for index, line in pairs(report.rows) do
-        local ok, id = pcall(check, line, cfg, util)
-        if not ok or not id or seen[id] or not util.integer(index, 1, report.count) then
+        local ok, id, point = pcall(check, line, cfg, util)
+        if
+            not ok
+            or not id
+            or seen[id]
+            or not point
+            or places[point]
+            or not util.integer(index, 1, report.count)
+        then
             return false
         end
-        count, seen[id] = count + 1, true
+        count, seen[id], places[point] = count + 1, true, true
     end
     return count == report.count
+end
+
+local function configured(cfg, util)
+    return type(cfg.instance) == 'string'
+        and #cfg.instance <= 64
+        and cfg.instance:match('^[A-Z0-9_]+$') ~= nil
+        and util.integer(cfg.region, 1, 999)
+        and cfg.depth == 1
+        and cfg.previous == 0
+        and util.integer(cfg.age, 1, 999)
+        and cfg.limit == 128
+        and util.integer(cfg.width, 1, 20000)
+        and util.integer(cfg.height, 1, 20000)
+end
+
+-- Only the temporary transfer may use a long string. Prefix never enters a saved slot.
+-- A rolling check detects accidental substitutions even when count and length still match.
+local function header(report, ticket, body)
+    assert(type(ticket) == 'string' and #ticket <= 32 and ticket:match('^[%w_]+$'), 'invalid ticket')
+    local sum = 0
+    for i = 1, #body do
+        sum = (sum * 257 + body:byte(i)) % 2147483647
+    end
+    return table.concat(
+        {
+            'C2',
+            ticket,
+            report.instance,
+            report.region,
+            report.depth,
+            report.age,
+            report.previous,
+            report.count,
+            #body,
+            sum,
+        },
+        ':'
+    )
+end
+
+---@param report V2CarryReport
+---@param ticket string
+---@param cfg V2CarryData
+---@param util V2Util
+---@return string
+function rule.encode(report, ticket, cfg, util)
+    assert(configured(cfg, util) and complete(report, cfg, util), 'invalid census')
+    local body = table.concat(report.rows, '\n') .. '\n'
+    local text = header(report, ticket, body) .. '\n' .. body
+    assert(#text <= 16384, 'packet too large')
+    return text
+end
+
+---@param text string
+---@param ticket string
+---@param cfg V2CarryData
+---@param util V2Util
+---@return V2CarryReport
+function rule.decode(text, ticket, cfg, util)
+    assert(type(text) == 'string' and #text <= 16384 and text:sub(-1) == '\n', 'missing or partial packet')
+    local rows, prefix = {}, nil
+    for line in text:gmatch('([^\n]*)\n') do
+        if not prefix then
+            prefix = line
+        else
+            assert(#rows < cfg.limit and #line > 0 and #line < 128, 'invalid row length or count')
+            rows[#rows + 1] = line
+        end
+    end
+    local report = {
+        instance = cfg.instance,
+        region = cfg.region,
+        depth = cfg.depth,
+        age = cfg.age,
+        previous = cfg.previous,
+        count = #rows,
+        rows = rows,
+    }
+    assert(rule.encode(report, ticket, cfg, util) == text, 'mismatched packet')
+    return report
 end
 
 ---@param state V2CarryState
@@ -136,7 +228,7 @@ end
 ---@param util V2Util
 ---@return boolean
 function rule.valid(state, cfg, round, util)
-    if type(state) ~= 'table' or round ~= 0 or cfg.limit ~= 128 then
+    if type(state) ~= 'table' or round ~= 0 or not configured(cfg, util) then
         return false
     end
     local key = next(state)

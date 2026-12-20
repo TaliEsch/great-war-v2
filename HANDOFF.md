@@ -1,4 +1,4 @@
-# Lead handoff · 20 Dec 2026 · 17:55 UTC
+# Lead handoff · 20 Dec 2026 · 19:12 UTC
 
 ## Current state
 - **[6/14 verified](PROGRESS.md), 0/8 complete systems.** Latest [Volunteer railheads](docs/tests/E92.md) 20 Dec 08:47:12 UTC. Growth due **22 Dec 08:47:12 UTC**.
@@ -16,12 +16,13 @@
 - [Engine condition](OWNER-DECISIONS.md#19-dec--deep-front-engine-condition): the owner accepted the two failed remap variants. Missing callback or setup stop is not failure. After an in-game bridge pass, cut features may use the Lua bridge. No sandbox escape, three-layer rule, signed installer for players. Owner-only builds may use the guarded local install. Separate modules require Claude’s verified engine-only finding **and** direction. One guarded host, C/C++ gates #400. [MPL-2.0 scope](NOTICE.md) #401, no publishing.
 
 ## Workers in flight
-- [P110/E100](docs/tests/E100.md) passed deployment readout only. Both retired. [P111b](workers/P111-contract.md) reproduced the save crash without the link, restored 17:50:28 UTC. Never replay that archive. [P112/E102](workers/P112-contract.md) next: short rows, ordinary autosave only. Stop on server loss. Give the new seal to Gemini only after a completed save.
+- [P110/E100](docs/tests/E100.md) read the deployment sites. [P111b](docs/tests/E101.md) reproduced the crash without the link. Never replay that archive. [P112](docs/tests/E102.md) completed two ordinary writes but failed normal exit. All three pairs retired. P107e/f then passed the [restart control](docs/tests/token.md#result--20-dec) with short rows.
 - W90, P104 and E94 finished. [No receipts under the old method](docs/tests/E94.md). Do not replay it.
 - **P103/E93** [S1](workers/P103-contract.md) lost focus 09:27:22 before selecting forces. No Engage or switch. E93 confirmed independently. Owner authorized P103b only, now spent. P100–103 and E90–93 merged and retired.
 - **W72** `w/W72` smoothing (#224 closed unmerged) and **W83** `w/W83` consolidation stopped. Preserve both, private oracles and `../lead-join-room`. No dispatch.
 
 ## Next actions in order
+- Wait for Gemini’s corrected return vs manual reload baseline before using Step 4. Prepare separate C1 (no stale stock copies) and [C2](docs/tests/carry.md) (first battle report) checks. No field restoration claim. Coordinate shared helper changes before deployment, never in an active play slot.
 1. [Deep Front](OWNER-DECISIONS.md#20-dec--owner-rulings-afternoon): the [Lua rule](ARCHITECTURE.md#deep-front) distinguishes a first return after a hold from a settled advance offline. No live binding. Require the native history and real selection before making any gameplay claim. The [1916 candidate](maps/bezonvaux/join.md#campaign-candidate--1916-art-no-placement-approval) corrects the eight blended rows. Neither it nor the existing Slice 2 is a carry-over bake. Check real build limits and prior HQ, spawn and exits before making a layout. No manual install, registry edits, sandbox escape or binaries in git or mod archives.
 2. No more native switches. Keep [option A](OWNER-DECISIONS.md#20-dec--field-switch-and-lua-bridge); only the owner controls it. Only the Step 2 result goes to WhatsApp.
 3. Every lead play-test requires fresh P/E agreement, separate releases, locks, guard, pause, build, seal and independent original marker viewer checks. One isolated offline foreground heavy claim. No concurrent work during play. Check exit, peak, drain, removal, restoration, launcher, manifest, coverage and report before grading release.

@@ -20,15 +20,41 @@ return function(confirm, fixture, source)
     end
     local rows = {}
     for i = 1, 128 do
-        rows[i] = rule.row(i, 'A01', 'F1', '001', false, 8659.9921875, -8380.0234375, -90, 100, 100)
+        rows[i] = rule.row(i, 'A01', 'F1', '001', false, 8659.9921875 - i * 120, -8380.0234375, -90, 100, 100)
     end
     local last = rule.row(208, 'B', 'F2', '011', true, 3380, 13219.9921875, 270, 57.125, 100)
     confirm(last == '208|B|F2|011|1|3380|13219.9921875|270|57.125|100')
     rows[128] = last
-    local report = { instance = cfg.instance, region = 32, depth = 1, count = 128, rows = rows }
+    local report =
+        { instance = cfg.instance, region = 32, depth = 1, age = 17, previous = 0, count = 128, rows = rows }
+    local ticket = 'R32_17_2'
+    local wire = rule.encode(report, ticket, cfg, rt.util)
+    local function receive(text, pending)
+        return rule.decode(text, pending, cfg, rt.util)
+    end
+    confirm(#wire > 4096 and #wire < 16384 and not pcall(copy, wire))
+    confirm(rule.encode(receive(wire, ticket), ticket, cfg, rt.util) == wire)
+    confirm(not pcall(receive, wire, 'R32_17_3'))
+    for _, bad in ipairs({
+        wire .. '\n',
+        wire:sub(1, -2),
+        wire:sub(1, -#last - 2),
+        wire:gsub('^C2', 'C3'),
+        wire:gsub(':32:1:17:0:', ':32:1:17:1:'),
+        wire:gsub(':128:', ':127:'),
+        wire:gsub('57.125', '57.126'),
+        wire:gsub('|F2|', '|F1|'),
+        wire:gsub('\n', '\r\n'),
+        string.rep('a', 16384) .. '\n',
+    }) do
+        confirm(not pcall(receive, bad, ticket))
+    end
+    for _, bad in ipairs({ 'a:b', '', string.rep('a', 33) }) do
+        confirm(not pcall(rule.encode, report, bad, cfg, rt.util))
+    end
     local _, noSignal = dispatch(report, false)
     confirm(not noSignal.disabled and not next(noSignal.data))
-    local root, slot = dispatch(report, true)
+    local root, slot = dispatch(receive(wire, ticket), true)
     confirm(not slot.disabled and slot.data.report.rows ~= rows)
     local resumed = restore(root)
     local old = resumed.slots.carry.data.report
@@ -49,7 +75,15 @@ return function(confirm, fixture, source)
         restored.slots.carry.data.report = bad
         confirm(not pcall(restore, restored), 'accepted invalid save')
     end
-    for key, value in pairs({ instance = 'wrong', region = 20, depth = 2, count = 129, extra = true }) do
+    for key, value in pairs({
+        instance = 'wrong',
+        region = 20,
+        depth = 2,
+        age = 18,
+        previous = 1,
+        count = 129,
+        extra = true,
+    }) do
         refuse(function(t)
             t[key] = value
         end)
@@ -62,6 +96,8 @@ return function(confirm, fixture, source)
     for _, row in ipairs({
         false,
         rows[1],
+        rows[1]:gsub('^1|', '208|'),
+        last:gsub('^208|', '1|'),
         '',
         last .. '|0',
         last .. '\n',
@@ -88,6 +124,11 @@ return function(confirm, fixture, source)
     refuse(function(t)
         t.rows[0], t.rows[128] = t.rows[128], nil
     end)
+    for _, key in ipairs({ 'age', 'previous', 'depth', 'limit', 'instance', 'region', 'width', 'height' }) do
+        local broken = copy(cfg)
+        broken[key] = nil
+        confirm(not rule.valid({}, broken, 0, rt.util))
+    end
     confirm(not pcall(rule.row, 1, 'A', 'F1', '001', nil, 0, 0, 0, 1, 1))
     confirm(not pcall(rule.row, 1, 'B', 'F2', '001', true, 0, 0, math.huge, 1, 1))
 end

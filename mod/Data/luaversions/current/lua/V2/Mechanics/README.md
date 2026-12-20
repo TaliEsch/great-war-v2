@@ -1,5 +1,6 @@
 # V2 rules · campaign and tactical reducers
 ## Interface
+- [Carry](carry.lua): offline `carry_return` at round 0. One confirmed first Thionville census only, 1–128 firing trenches in canonical rows. Validate identical fields on load. No links, handles, placement or intents. See [C2](../../../../../../../docs/tests/carry.md).
 - [Depth](depth.lua): fresh round-zero root per `depth_order`. One `opening` reading or a `return` with `before`, `settled`, `order` and continuous native history; same 19→32 owners and direction. Only two manual controls: Minor Loss or Great Victory still at 4/4 keeps the first ground; Great Victory with settled 4→3 still at 3 chooses the second. `false` closes an inconclusive order. No live binding or intents.
 - [Offset](offset.lua): `offset_hold` (3:3 expiry) or `offset_sweep` (6:0 accepted surrender) decides once at round zero. Only a clear, isolated, empty F1 Basic 03 at the paid site, intact and facing north, qualifies. Store 0 or −1,600 only. No handles, engine calls or intents. Private settlement adapter only.
 - [Salvage](salvage.lua): `salvage_sweep` at round 0 decides once. Six points after accepted surrender, none left to the defender. Only one empty, live, garrisonable south-facing German Basic near (3380,13220); no movement, turning or repair. No intent or handle in state; only the private adapter can request the transfer.
@@ -9,7 +10,7 @@
 - `step(state,event,cfg)` receives private copies; returns next state and ordered intents. Example: `destroyed` with `source,dest,object_type,count`, then `round`; `ownership` uses `region`.
 - `front_memoryData` provides exact pilot edges, thresholds, region order, effect name and `region_cause` accepted by Core.
 - `crisesData` sets the single Allied calendar window, two object types and stock limits. Proposed `crises` inputs: `round` with human `side`, payload `{year,month,supply,resources,national_will}`; `event_result` and `completion` with `round,side,id,object_type,result` (completion adds `payload.start`).
-- Output: zero or one `event` intent with exclusive expiry. No live adapter or registration.
+  Output: zero or one `event` intent with exclusive expiry. No live adapter or registration.
 - `preparationData` fixes Verdun ↔ Thionville terms. Synthetic `prep_offer`, `prep_payment`, `round`, `prep_attack`, `prep_settlement` need `round,id,side,source,dest` and fresh role/owners; `prep_cancel` or endpoint `ownership` interrupts. [Payloads](../../../../../../../docs/designs/preparation.md).
 - `prep_choice` and `prep_discount` intents are fixture-only. No delivery in Core.
 - Disabled `ordersData`: synthetic `orders_start`, `orders_watch`, `orders_end` at one fixed round. See [facts](../../../../../../../docs/designs/orders.md). Only the fixture records `orders_row` intents.
@@ -23,8 +24,7 @@
 - No skipped-round effect or second regional intent per destination. No inferred impacts/positions or persistence changes. IDs are candidates until matched to real signals. See `docs/designs/front_memory.md`.
 - Crises: reject invalid dates from the first observation (positive integer year, integer month 1–12).
 - Crises: `national_will` is optional except for the relief payment: require a fresh integer 1–994 for the +5 branch.
-- Crises: require September observation, October eligibility and exact start receipt then success
-  before November consideration. Recheck all required balances; never infer the answer from them.
+- Crises: require September observation, October eligibility and exact start receipt then success before November consideration. Recheck all required balances; never infer the answer from them.
 - Missing receipt, rejection, timeout or lost eligibility gives no retry. Never pay a native price in Lua.
 - Preparation: one plan, confirmed debit, two contiguous advances, one matching fee request.
   Uncorrelated payment or ambiguous attack closes it. Ignore only the exact mirror and 19→20 control.
