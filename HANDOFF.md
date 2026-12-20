@@ -2,7 +2,7 @@
 
 ## Current state
 - **[6/14 verified](PROGRESS.md), 0/8 complete systems.** Latest [Volunteer railheads](docs/tests/E92.md) 20 Dec 08:47:12 UTC. Growth due **22 Dec 08:47:12 UTC**.
-- [Deep Front](PLAN.md#1-deep-front--load-the-battlefield-the-players-earned) first. [P103b/E93](docs/tests/E93.md): two fields, opponent missing on the second. Owner notified. Prepare the private prototype and runner guard; no native retry.
+- [Deep Front](PLAN.md#1-deep-front--load-the-battlefield-the-players-earned) first. [P103b/E93](docs/tests/E93.md): two fields, opponent missing on the second. Owner notified. Owner directed guarded DLL Step 0 as soon as ready, after the owner sets the launch option. No more native switches.
 - [Volunteer railheads](PLAN.md#2-rail-logistics--volunteer-railheads) verified. Second slot open. Cut [Ration Sidings](docs/tests/E91.md) and [Siege Trains](docs/tests/E90.md). P101b restored 07:05:32, peak 68.75°C. No further railhead runs.
 - Day 6 built, tagged `v2-day6`, staged and played. [E87](docs/tests/E87.md): movement despite glare, missed timing. No third visibility check.
 - [22 Dec evening trial](docs/TRIAL.md) unless cancelled: **exact Day 4.2 General 0.13**, [play card](docs/OWNER-TRIAL.md) separately. No rebuild, no TEST additions, no Day 6 substitution.
