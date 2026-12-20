@@ -7,7 +7,7 @@
 1. [Player code](#player-runtime-moddataluaversionscurrentlua) lives under `mod/Data`; one Lua Core per VM. No shared tactical/strategic memory.
 2. MapScripts adapt engine events. Core routes plain facts to rules; adapters own handles and confirm effects.
 3. [Deep Front](#deep-front) needs native progress, a map per level and durable works. No working slide. [Early DLL condition](#conditional-engine-fallback) pending.
-4. [Field Trials](#field-trials) targets a native settlement reward. [Scouting](#offensive-preparation--one-intelligence-section) verified one choice. Reserve Trains retired.
+4. [Field Trials](#field-trials) uses a native settlement reward. [Scouting](#offensive-preparation--one-intelligence-section) verified one choice. Reserve Trains retired.
 5. [AI](#better-ai-and-fair-difficulty) is parked. Tactical file opens do not establish a strategic hook.
 6. [Tools](#developer-tools-by-subject) are grouped by subject. Maps are recipes and data, not new field Python.
 7. [Packaging](#build-and-play-boundary) separates daily/player and TEST. Keep the exact verified [trial](docs/TRIAL.md) archive.
@@ -48,6 +48,8 @@ Existing private observer: `MapScripts/V2_Campaign.lua` → `V2/Core.lua` → `V
 ## Feature boundaries
 
 The [plan](PLAN.md) sets admission. The following describes **where work belongs**, not what the daily already does. Depot 1B is cut. The Day 4 pair has no campaign registrations. Deep Front’s date method is cut. The separate HQ shadow is parked and default-off. Rain has a private TEST build. Checked campaign setup is independent of the mod. No new runtime or per-feature toolchain.
+
+**Campaign returns are reloads.** P95i `InstanceLog_16000:302185,302226,302255` (00:35:36–38 UTC) shows strategic resume from tactical and a loaded save before the objective paid. No manual save. Test across that boundary even on a fresh run. Before using [V2_Campaign](mod/Data/luaversions/current/lua/MapScripts/V2_Campaign.lua) for persistence, keep the runtime local and serialize plain state only. Prove a second return. A fresh runtime built at load can carry closures not in the original function index. No Core deployment in Field Trials.
 
 ### Home Front · Bread for Amiens
 
@@ -109,7 +111,7 @@ The retired [receipt experiment](docs/OBSERVER.md) only observed strategic repor
 
 ### Field Trials
 
-[Plan](PLAN.md#2-lessons-and-doctrine--field-trials). Compare the post-battle `MBL_Log_16000` count for regular French infantry (P69:65, P71b:61) to a native construction objective. Count the player’s side, not total scenery or captures. `tools.finish --TEST trials` seals [V2_Trials.xml](mod/Data/XML/V2_Trials.xml) and seven text keys via `package.campaign_archive`. The existing secondary missions `EVENT_OBJ_F1_200` and `EVENT_OBJ_F2_201` now require two regular French or German companies respectively, instead of ten enemy kills. Keep native scheduling, expiry and completion. Pay one `TechPoints` to the matching faction. Check both client and server records at settlement and after an [Infantry purchase](docs/tests/trials.md), before the normal turn grant. Do not hook AI, maintain a second balance or infer experience from time, a victory or the briefing alone. No parity, recurrence or unit history claim.
+[Plan](PLAN.md#2-lessons-and-doctrine--field-trials). [E85](docs/tests/E85.md): Two French companies counted before any kills. After a Minor Loss, acknowledging the completed mission paid one point (3→4). No turn passed. Time ran out before research, not a refused purchase. `tools.finish --TEST trials` seals [V2_Trials.xml](mod/Data/XML/V2_Trials.xml) and seven text keys via `package.campaign_archive`. The existing secondary missions `EVENT_OBJ_F1_200` and `EVENT_OBJ_F2_201` now require two regular French or German companies respectively, instead of ten enemy kills. Keep native scheduling, expiry and completion. Pay one `TechPoints` to the matching faction. Check both client and server records at settlement and after an [Infantry purchase](docs/tests/trials.md), before the normal turn grant. Do not hook AI, maintain a second balance or infer experience from time, a victory or the briefing alone. No parity, recurrence or unit history claim.
 
 ### Offensive preparation · One Intelligence Section
 
