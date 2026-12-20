@@ -577,6 +577,41 @@ class FinishTest(unittest.TestCase):
             self.assertEqual((group.tag, link.text), ("AdditionalGameObjectXMLFiles", Path(key).name))
             return files
 
+    def test_siege_trains(self):
+        files = self.campaign_rule("siege")
+        _, title, description = rows(files)
+        self.assertEqual(title[3], "Siege Train")
+        self.assertIn("120 Combat Supply", description[3])
+        guns = ET.fromstring(files["Data/XML/V2_Siege.xml"])
+        for unit, side in zip(guns, ("Allied", "CP"), strict=True):
+            self.assertEqual(unit.attrib, {"Name": f"CORPS_{side}_Siege_Artillery_Base", "Modify": ""})
+            corps, labels = unit
+            self.assertEqual(corps.tag, "CorpsComponent")
+            (capacity,) = corps
+            self.assertEqual((capacity.tag, capacity.text), ("RegionSupplyCapModifier", "120"))
+            self.assertEqual(labels.tag, "EncyclopediaComponent")
+            self.assertEqual(labels.findtext("ObjectNameTextID"), title[0])
+            self.assertEqual(labels.findtext("ObjectDescriptionTextID"), description[0])
+
+    def test_siege_refuses_stock_supply(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            src = Path(tmp)
+            path = src / "xml/Objects/Misc/Corps_Objects.xml"
+            path.parent.mkdir(parents=True)
+            root = ET.Element("ObjectTypeList")
+            for side in ("Allied", "CP"):
+                gun = ET.SubElement(root, "ObjectTypeClass", Name=f"CORPS_{side}_Siege_Artillery_Base")
+                ET.SubElement(ET.SubElement(gun, "CorpsComponent"), "RegionSupplyCapModifier").text = "0"
+            tree = ET.ElementTree(root)
+            tree.write(path)
+            package.siege_stock(src)
+            for modifier in root.iter("RegionSupplyCapModifier"):
+                modifier.text = "120"
+                tree.write(path)
+                with self.assertRaises(ValueError):
+                    package.siege_stock(src)
+                modifier.text = "0"
+
     def test_field_trials(self):
         files = self.campaign_rule("trials")
         allied, central = ET.fromstring(files["Data/XML/V2_Trials.xml"])

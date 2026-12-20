@@ -95,6 +95,7 @@ STRUCTURE = {
     "MapFlagPosition",
     "X",
     "Y",
+    "CorpsComponent",
     "EncyclopediaComponent",
     "DefaultIcons",
     "SmallIconName",
@@ -154,6 +155,7 @@ STRUCTURE = {
 }
 EXTERNAL = {
     OBJECT: "Faction1 Faction2 Faction1_Strategic Faction2_Strategic Discipline_Default AI_Avatar Firing_Trench_Basic "
+    "CORPS_Allied_Siege_Artillery_Base CORPS_CP_Siege_Artillery_Base "
     "EVENT_OBJ_F1_200 EVENT_OBJ_F2_201 COMPANY_Infantry_French COMPANY_Infantry_German "
     "Firing_Trench_Basic_03 Strategic_Region_Effect_Rainy_Season STRATEGIC_STRUCTURE_Air_Field_01 "
     "TECH_NODE_Care_Packages_1 TECH_NODE_Care_Packages_2 TECH_NODE_Intelligence_Warfare_1 "

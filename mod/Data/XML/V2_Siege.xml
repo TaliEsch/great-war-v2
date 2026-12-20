@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ObjectTypeList>
+  <ObjectTypeClass Name="CORPS_Allied_Siege_Artillery_Base" Modify="">
+    <CorpsComponent>
+      <RegionSupplyCapModifier>120</RegionSupplyCapModifier>
+    </CorpsComponent>
+    <EncyclopediaComponent>
+      <ObjectNameTextID>TEXT_V2_SIEGE_NAME</ObjectNameTextID>
+      <ObjectDescriptionTextID>TEXT_V2_SIEGE_DESC</ObjectDescriptionTextID>
+    </EncyclopediaComponent>
+  </ObjectTypeClass>
+  <ObjectTypeClass Name="CORPS_CP_Siege_Artillery_Base" Modify="">
+    <CorpsComponent>
+      <RegionSupplyCapModifier>120</RegionSupplyCapModifier>
+    </CorpsComponent>
+    <EncyclopediaComponent>
+      <ObjectNameTextID>TEXT_V2_SIEGE_NAME</ObjectNameTextID>
+      <ObjectDescriptionTextID>TEXT_V2_SIEGE_DESC</ObjectDescriptionTextID>
+    </EncyclopediaComponent>
+  </ObjectTypeClass>
+</ObjectTypeList>

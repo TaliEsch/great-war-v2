@@ -1,6 +1,7 @@
 # V2 XML · campaign and skirmish inputs
 
 ## Interface
+- `V2_Siege.xml` + `../Text/V2_Siege.tsv`: [Siege Trains](../../../docs/tests/siege.md), TEST only. Allied and Central siege artillery carry 120 Combat Supply per corps. No terrain, national stock, price or movement change.
 - `V2_Trials.xml` + `../Text/V2_Trials.tsv`: [Field Trials](../../../docs/tests/trials.md) TEST only. Replace the 1914 opening secondary kill missions wherever offered. Two regular companies of the designated nationality earn one research point for their own side. Collect by acknowledging the report after settlement. Keep expiry and scheduling native.
 - `V2_Turn.xml` + `../Text/V2_Turn.tsv`: [About Face](../../../docs/tests/turn.md), TEST only. Offer a Basic facing south instead of higher tiers on Basic 03. The shared Basic tooltip explains the choice. Only Basic 03 costs one instead of two in this TEST. The stock voter still quotes and bills the order.
 - `V2_Intel.xml` + `../Text/V2_Intel.tsv`: [One Intelligence Section](../../../docs/tests/intel.md), TEST only. Set one new mission per turn on Intelligence Warfare I and two on Regional Espionage I. Correct the Army Intel tooltip to match the 300 Gold debit. Leave flags, risks and mission prices intact. No separate player, region or AI overrides.
@@ -33,8 +34,7 @@
 
 ## Side effects
 - The site is shared, not restricted to Amiens. Use a disposable new campaign. Unlock order does not prove what appears first in an empty region or what it costs.
-- XML is inert outside the selected registrations. The observer adds a campaign card;
-  its script and UI boundaries are described in the MapScripts and V2 contracts.
+- XML is inert outside the selected registrations. The observer adds a campaign card; its script and UI boundaries are described in the MapScripts and V2 contracts.
 - A future effect package would modify both avatars globally while loaded. Test actual
   state gating, repeat pricing and removal independently before any promotion.
 - The offline fragment is not a mod. No archive, native activation or gameplay proof.
