@@ -1,0 +1,11 @@
+# P99 · Field Trials activation only · 20 Dec 2026 UTC · 17044257 · `1447f7f18905` / `703cee22b391…` 7/7
+- `isolation:1–2`, `runner:4–28`, `phase:1–7` one isolated offline claim. Client 1 03:10:02 focus yes/no +6/yes +8. Front checked; `start-01` clear at +150, no notice input.
+- `phase:7–26` front before checked manager, on return and after inspection. `auto-manager-end` all unchecked; `menu-01/02` only General V2_TEST trials FIELD TRIALS On Pending Restart, confirmed once.
+- `runner:213–215`, `phase:27–41` client 2 03:13:32 focus yes, front checked; `start-02` clear at +150. `menu-03` Mod Manager tooltip, `menu-04` trials alone Loaded. Cancel unchanged.
+- `InstanceServerLog_Client0:168136–137`, `Mod_Log_Client0:20`, `Mod_Log_0:20–29` trials loaded 03:13:34, XML and seven texts including the acknowledgement instruction. Not a bulletin observation.
+- `phase:42–54`, `exit-01–03` menu, Exit Game tooltip, desktop confirmation. `ClientLauncher_0:36–41,58–68` both client/server pairs exited 0 at 03:13:31 and 03:17:26.
+- `runner:428,486–497` final exit 03:17:27, quiet drain, closed 0, peak 72.625°C, removed/restored (settings retained). 11 frame pairs, exact 66/66 snapshot through 03:18:31, four trials mentions, zero Lua error lines.
+- `InstanceServerLog_Client0:167416–168030,168031–168647` 30 archive errors each; `InstanceServerErrorLog_Client0:916–919` APFINFO pairs 03:10:05 and 03:13:34 only. First `LogFile_0` overwritten; client 1 misses unknown.
+- Final `LogFile_0:669–674,3759–3774,7406` APFINFO pair 03:13:39, eight cursor errors, lobby error 3. 31 archive errors, 44 slow renders, no PostFx XML misses or packet errors seen.
+- `Missing_Textures_0:1–65`, `Missing_Models_0:1–64` texture notices, `Missing_Animations_0:1` minimap effect. No visible menu or control fault, assertion or runtime failure observed.
+- Activation required, so no campaign, battle, credit or research attempted. No current 16000 instance/error or commander window. Hold for E89 and lead; gameplay requires a separate release.
