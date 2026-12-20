@@ -221,18 +221,22 @@ class CombinedTrialTest(DailyPair):
             with self.assertRaises(ValueError):
                 package.verify_trial(files | changed, self.pair, self.order | changed, b"tile")
 
+    @patch.object(package, "ORDER_REVISION", "HEAD")
     def test_direct_verification_rejects_unsafe_sources(self):
         files = package.combine(self.pair, self.order, b"tile")
+        package.verify_trial(files, self.pair, self.order, b"tile")
         for name in (package.RELIEF_XML, package.RELIEF_XML.lower(), "V2_TEST.lua"):
             extra = {name: self.order[package.RELIEF_XML]}
             with self.subTest(name=name), self.assertRaises(ValueError):
                 package.verify_trial(files | extra, self.pair | extra, self.order, b"tile")
 
+    @patch.object(package, "ORDER_REVISION", "HEAD")
     def test_no_overlay_or_altered_payload(self):
         for conflict in ("A", "a"):
             with self.assertRaises(ValueError):
                 package.combine(self.pair, self.order | {conflict: b"alias"}, b"tile")
         files = package.combine(self.pair, self.order, b"tile")
+        package.verify_trial(files, self.pair, self.order, b"tile")
         with self.assertRaises(ValueError):
             package.verify_trial(files | {"extra": b""}, self.pair, self.order, b"tile")
         for name in files:
