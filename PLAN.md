@@ -1,6 +1,6 @@
 # V2 plan · 20 December 2026
 
-> **[20 Dec decision](OWNER-DECISIONS.md#20-dec--field-switch-and-lua-bridge).** [S1](docs/tests/E93.md) changed the field but lost the opponent. No native retries. **Go DLL.** Owner confirmed the launch option. Prove installation and cleanup, run Step 0, notify Claude at launch. Only the owner may set the launch option. No prefix edits.
+> **[20 Dec decision](OWNER-DECISIONS.md#20-dec--field-switch-and-lua-bridge).** [S1](docs/tests/E93.md) changed the field but lost the opponent. No native retries. **Go DLL.** Owner confirmed the launch option. P104 restored cleanly but produced no server receipt. [P104b](workers/P104-contract.md#p104b--distinguish-unopened-files-from-missing-receipts) checks which files opened. Notify Claude at launch. Only the owner may set the launch option. No prefix edits.
 
 **Make a campaign feel like a fight for ground, not the same reset battle for each star.** A returning player should recognize the ground they took, face different decisions and play against an opponent subject to the same rules.
 
@@ -10,7 +10,7 @@ This plan and [ARCHITECTURE.md](ARCHITECTURE.md) are the project overview for ea
 
 **[19 Dec priorities](OWNER-DECISIONS.md#19-dec--campaign-first) supersede the [earlier AI order](OWNER-DECISIONS.md#18-dec--ai-and-ground-studies-released).**
 
-1. [Deep Front](#1-deep-front--load-the-battlefield-the-players-earned) first. The guard restored synthetic installs after interrupted moves. [P104](workers/P104-contract.md) checks loading only, with no hooks, using the unchanged Day 6 menu as a control. No battle or third glare test.
+1. [Deep Front](#1-deep-front--load-the-battlefield-the-players-earned) first. E94 found two server starts but no receipt. Keep the same loader and Day 6 menu control. Add only an independent check for file opens during the guarded run. A file open cannot prove execution. No battle or third glare test.
 2. [Volunteer railheads](#2-rail-logistics--volunteer-railheads) verified. Leave the slot open for now. Better AI stays last.
 
 **[Six mechanics verified](PROGRESS.md), not six complete systems.** [Field Trials](docs/tests/E89.md) paid a research point after defeat. [Second Section](docs/tests/E83.md) verified a scouting choice, not the full offensive system. [One German wet/dry purchase](docs/tests/E74.md) is verified. Pause the extra weather check to test the next mechanic. No more depot attempts. Home Front still waits. Keep the four-run General 0.13 build for the owner trial. No new Relief design. Private studies are read-only hypotheses; bring only selected work through reviewed PRs. The [fortification study](OWNER-DECISIONS.md#18-dec--fortification-study-queued) is queued behind AI entry and HQ defence.

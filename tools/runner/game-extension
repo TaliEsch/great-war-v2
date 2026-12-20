@@ -1,11 +1,14 @@
 #!/usr/bin/python3 -I
 """Internal load-only Deep Front check. No user-selected install path, overwrite or live recovery."""
 
+import ctypes
 import json
 import os
 import re
 import runpy
+import select
 import stat
+import struct
 import sys
 from pathlib import Path
 
@@ -87,6 +90,43 @@ def load_bundle(bundle, run, archive):
     return payload
 
 
+# Linux inotify, individual files only. A lost watch, overflow or relocation invalidates
+# the whole interval. Coalesced events can establish presence, never exact counts.
+IN_OPEN = 0x20
+IN_MOVE_SELF = 0x800
+IN_DONT_FOLLOW = 0x02000000
+EVENT = struct.Struct("=iIII")
+
+
+def drain_events(fd, slots, opened):
+    # A runaway event stream must not outlive the runner. Even a full default Linux
+    # queue holds only 16384 of these 16-byte events; reject a sustained flood.
+    for _ in range(64):
+        try:
+            events = os.read(fd, 65536)
+        except BlockingIOError:
+            return
+        require(events)
+        for wd, mask, _, size in EVENT.iter_unpack(events):
+            require(mask == IN_OPEN and size == 0 and wd in slots)
+            opened.add(slots[wd])
+    raise ValueError("event flood")
+
+
+def observe(fd, slots, control):
+    opened = set()
+    # Allow the 15-minute run, a full shutdown and setup margin.
+    while True:
+        ready, _, _ = select.select([fd, control], [], [], 1200)
+        require(ready)
+        if control in ready:
+            require(control.readline(8) == b"end\n")
+        # Drain queued notifications even if the end message arrived in the same batch.
+        drain_events(fd, slots, opened)
+        if control in ready:
+            return opened
+
+
 class Trial:
     def __init__(self, home, run):
         host = home / "Tali/AI/GreatWar"
@@ -142,12 +182,38 @@ class Trial:
         require(inventory(self.game, loaded=True) == before and manifest(self.game) == staged)
         print("extension: four files installed and read back, load only", flush=True)
 
-    def remove(self):
+    def baseline(self):
         self.checkpoint()
         encoded = regular(self.stage / "before", PROOF_LIMIT)
         require(regular(self.journal, 64) == digest(encoded).encode())
         record = json.loads(encoded)
         require(record["root"] == self.root and record["run"] == self.run.name and record["hashes"] == STOCK)
+        return record, digest(encoded).encode()
+
+    def watch(self):
+        # Subscribe after install readback. Never open the payload here: even a verification
+        # read would give a false positive. The journal binds watches to the four added inodes.
+        record, _ = self.baseline()
+        libc = ctypes.CDLL(None, use_errno=True)
+        fd = libc.inotify_init1(os.O_NONBLOCK | os.O_CLOEXEC)
+        require(fd >= 0)
+        try:
+            slots = {}
+            for name, label in zip(PAYLOAD, ("host", "module", "entry", "marker"), strict=True):
+                path = self.game / name
+                expected = record["files"][name][:2]
+                require(identity(path) == expected)
+                wd = libc.inotify_add_watch(fd, os.fsencode(path), IN_OPEN | IN_DONT_FOLLOW | IN_MOVE_SELF)
+                require(wd >= 0 and wd not in slots and identity(path) == expected)
+                slots[wd] = label
+            print("armed", flush=True)
+            opened = observe(fd, slots, sys.stdin.buffer)
+        finally:
+            os.close(fd)
+        print(" ".join(f"{key}={int(key in opened)}" for key in slots.values()), flush=True)
+
+    def remove(self):
+        record, checksum = self.baseline()
         # Withdraw our own inodes first, even if a byte check will fail. Never delete an unknown file.
         for n in reversed(SLOTS):
             original = record["ids"][n]
@@ -158,8 +224,8 @@ class Trial:
         require(inventory(self.game) == record["stock"] and manifest(self.stage) == record["files"])
         receipt = self.stage / "restored"
         if not os.path.lexists(receipt):
-            exclusive(receipt, digest(encoded).encode())
-        require(regular(receipt, 64) == digest(encoded).encode())
+            exclusive(receipt, checksum)
+        require(regular(receipt, 64) == checksum)
         self.journal.unlink()
         sync(self.journal.parent)
         print("extension: all additions withdrawn, stock bytes and empty destinations verified", flush=True)
@@ -175,7 +241,7 @@ def caller(home, run, operation):
     require(argv[2] == b"--mod" and argv[4:] == [b"--load-check", b"15", b""])
     # Lost evidence is itself a shutdown trigger. Cleanup still needs the session and journal,
     # not the original output inode, snapshot or approval pin.
-    if operation == "install":
+    if operation != "remove":
         require(Path(os.readlink(parent / "fd/1")) == run / "runner.log")
         require(regular(host / ".game-run-active", 0) == b"")
         require(regular(host / ".game-zip-sha256", 65) == (DAILY + "\n").encode())
@@ -185,13 +251,15 @@ def main():
     os.umask(0o077)
     require(len(sys.argv) == ARGC)
     _, operation, folder, archive = sys.argv
-    require(operation in ("install", "remove") and archive == DAILY)
+    require(operation in ("install", "remove", "watch") and archive == DAILY)
     home = Path.home()
     run = Path(folder)
     caller(home, run, operation)
     trial = Trial(home, run)
     if operation == "remove":
         trial.remove()
+    elif operation == "watch":
+        trial.watch()
     else:
         trial.install(archive)
 
