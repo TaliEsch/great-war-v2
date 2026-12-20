@@ -44,7 +44,7 @@ See [`docs/STALE.md`](docs/STALE.md) for contradicting docs, duplicates and brok
 | Seasons & mud · how do waterlogged airfields work? | [docs/tests/rain.md](docs/tests/rain.md) | Verified (E74) rain-blocks-Airfield-I rule; weather-clear test deferred. | 2026-12-19 |
 | Lessons & doctrine · what is Field Trials? | [docs/tests/trials.md](docs/tests/trials.md) | Verified (E89): deploy 2 regular companies → +1 RP on settlement. | 2026-12-20 |
 | Home Front · what is the deferred pilot design? | [docs/designs/crises.md](docs/designs/crises.md) | Deferred Allied hard-choice design (`crises.lua`); Amiens pilot queued. | 2026-12-16 |
-| Rail logistics · what are Volunteer railheads? | [docs/tests/railheads.md](docs/tests/railheads.md) | Verified (E92): a corps chooses where reinforcements arrive. | 2026-12-20 |
+| Rail logistics · what are Volunteer railheads? | [docs/tests/railheads.md](docs/tests/railheads.md) | Verified (E92): the new corps arrives at Abbeville. The player picks which sector to reinforce. | 2026-12-20 |
 | Rail logistics · why was Reserve Trains cut? | [docs/tests/reserve.md](docs/tests/reserve.md) | Cut (E76/E79): Care Package extra-move flag gave no second leg at tier I. | 2026-12-19 |
 | Supply orders & depots · what passed / was cut? | [docs/designs/preparation.md](docs/designs/preparation.md) | P5 verified 1000G order; 0.7/0.10/0.11 depots cut; Verdun prep offline. | 2026-12-17 |
 | Frontline upkeep · why was it cut? | [docs/designs/upkeep.md](docs/designs/upkeep.md) | Cut: no shared pre-attack quote or confirmed once-only Supply debit. | 2026-12-16 |
@@ -56,6 +56,7 @@ See [`docs/STALE.md`](docs/STALE.md) for contradicting docs, duplicates and brok
 | Question an agent would ask | Canonical file | Summary | Updated |
 |---|---|---|---|
 | What is the Deep Front design & 261-map plan? | [docs/designs/deep-front.md](docs/designs/deep-front.md) | Equal-size slices, strip-C overlap, 261 region×depth plan, cache findings. | 2026-12-19 |
+| How do we check the loader without changing a battle? | [Step 0 contract](workers/P104-contract.md) | [External build](tools/engine/README.md), [server receipt](engine/README.md), guard and withdrawal. Not a gameplay test. | 2026-12-20 |
 | Can the battlefield switch after Engage (S1)? | [docs/tests/switch.md](docs/tests/switch.md) | P96/E86 crash; P103b/E93 switched fields but lost the enemy AI, so Deep Front went DLL (20 Dec). | 2026-12-20 |
 | Why did native map selection fail (DLL gate)? | [docs/tests/deep-front.md](docs/tests/deep-front.md) | E10/E11/E27/E57 evidence proving date/fixed selection fails; DLL status. | 2026-12-19 |
 | How does offline variant forecasting work? | [docs/tests/selector.md](docs/tests/selector.md) | `tools.maps.selector` CLI, age/count formula, nearest native alternative. | 2026-12-17 |
