@@ -113,6 +113,26 @@ bool read_tactical_region_id(const CarryoverState& st, std::uint32_t& out) {
     return true;
 }
 
+bool is_tactical_instance(const CarryoverState& st) {
+    if (st.fns.get_current_instance == nullptr) {
+        return false;
+    }
+    const void* inst = st.fns.get_current_instance();
+    if (inst == nullptr) {
+        return false;
+    }
+    std::uintptr_t settings_addr = 0;
+    if (!read_uptr(inst, spec_off(st.spec, OffId::kInstSettings), settings_addr) || settings_addr == 0U) {
+        return false;
+    }
+    std::uintptr_t strat_ptr = 0;
+    if (!read_uptr(uptr_to_void(settings_addr), spec_off(st.spec, OffId::kSettingsStrategic), strat_ptr)) {
+        return false;
+    }
+    // Strategic instances carry a non-null strategic-context pointer; tactical instances have null.
+    return strat_ptr == 0U;
+}
+
 bool read_double_deref_comp_id(const CarryoverState& st, AddrId global_rva, std::uint16_t& out) {
     const auto* slot = st.host.image_base + spec_addr(st.spec, global_rva);
     std::uintptr_t ptr_val = 0;
@@ -476,15 +496,13 @@ void __fastcall detour_recreate_state() {
 
 void __fastcall detour_cache_data(void* self) {
     CarryoverState& st = carryover_state();
-    if (st.armed.load(std::memory_order_acquire)) {
+    if (st.armed.load(std::memory_order_acquire) && is_tactical_instance(st)) {
         std::uint32_t region_id = kNoTacticalRegion;
         if (read_tactical_region_id(st, region_id) && region_id != kNoTacticalRegion) {
             st.battle_cached.store(true, std::memory_order_release);
             std::array<char, 96> msg{};
             const int n = _snprintf(msg.data(), msg.size(), "event=df_before_cache region=%u", region_id);
-            if (n > 0 && static_cast<std::size_t>(n) < msg.size()) {
-                emit_event({msg.data(), static_cast<std::size_t>(n)});
-            }
+            emit_fmt_event(msg.data(), n, msg.size());
             const BeforeCacheNotifyFn notify = st.before_cache_notify.load(std::memory_order_acquire);
             if (notify != nullptr) {
                 notify();
@@ -497,23 +515,30 @@ void __fastcall detour_cache_data(void* self) {
     }
 }
 
+void handle_load_save_transition(CarryoverState& st, std::uintptr_t ret_addr) {
+    const auto base = reinterpret_cast<std::uintptr_t>(st.host.image_base);
+    const auto expected_ret = base + spec_addr(st.spec, AddrId::kRetTacticalReturn);
+    const unsigned long caller_rva = ret_addr >= base ? static_cast<unsigned long>(ret_addr - base) : 0UL;
+    const bool cached = st.battle_cached.exchange(false, std::memory_order_acq_rel);
+    std::uint32_t region_id = kNoTacticalRegion;
+    const bool in_region = read_tactical_region_id(st, region_id) && region_id != kNoTacticalRegion;
+    const bool is_return = ret_addr == expected_ret && cached && in_region;
+    st.tactical_return.store(is_return, std::memory_order_release);
+    if (!is_return && st.host.kv_clear != nullptr) {
+        st.host.kv_clear();
+    }
+    const char* kind = is_return ? "tactical_return" : "manual_load";
+    std::array<char, 128> msg{};
+    const int n = _snprintf(msg.data(), msg.size(),
+                            "event=df_load_save kind=%s kv_cleared=%d caller_rva=0x%lx cached=%d in_region=%d", kind,
+                            is_return ? 0 : 1, caller_rva, cached ? 1 : 0, in_region ? 1 : 0);
+    emit_fmt_event(msg.data(), n, msg.size());
+}
+
 bool __fastcall detour_load_save(void* mgr, const void* settings, void* instance) {
     CarryoverState& st = carryover_state();
     if (st.armed.load(std::memory_order_acquire)) {
-        const auto ret_addr = reinterpret_cast<std::uintptr_t>(__builtin_return_address(0));
-        const auto expected_ret =
-            reinterpret_cast<std::uintptr_t>(st.host.image_base) + spec_addr(st.spec, AddrId::kRetTacticalReturn);
-        if (ret_addr == expected_ret && st.battle_cached.exchange(false, std::memory_order_acq_rel)) {
-            st.tactical_return.store(true, std::memory_order_release);
-            emit_event("event=df_load_save kind=tactical_return kv_cleared=0");
-        } else {
-            st.tactical_return.store(false, std::memory_order_release);
-            st.battle_cached.store(false, std::memory_order_release);
-            if (st.host.kv_clear != nullptr) {
-                st.host.kv_clear();
-            }
-            emit_event("event=df_load_save kind=manual_load kv_cleared=1");
-        }
+        handle_load_save_transition(st, reinterpret_cast<std::uintptr_t>(__builtin_return_address(0)));
     }
     if (st.orig_load_save != nullptr) {
         auto* orig = reinterpret_cast<LoadSaveFn>(st.orig_load_save);
