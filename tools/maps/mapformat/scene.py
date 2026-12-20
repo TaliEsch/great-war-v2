@@ -76,6 +76,7 @@ class Join:
     @classmethod
     def for_grid(cls, rows, spec):
         """Convert the shared interval and transition from raster edges to world coordinates."""
+
         def world(row):
             return (row - rows // 2) * CELL_SIZE
 
