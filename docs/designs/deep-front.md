@@ -1,4 +1,4 @@
-# Deep Front · Thionville pilot · 17 December
+# Deep Front · Thionville pilot · 20 December
 
 **18 Dec · [one distinct map file](../tests/deep-front.md#one-battlefield-per-capture-level) per native capture level.** A separate battle on each map, not variants or clipped portions of one terrain. The diagrams below describe visual correspondence and shared state.
 
@@ -9,6 +9,10 @@
 - Defence pushes back instead: **[ Y | Z | A ]**. The defender takes A; Y and Z lie behind the old attacker. A subsequent reversal must recover the corresponding earlier window, not just increment a visit counter.
 
 ## Native progress and durable ground
+
+**[20 Dec carry-over rule](../../OWNER-DECISIONS.md#20-dec--owner-rulings-afternoon).** For a push, identify the defender and shared end from the battle being left, before changing ownership. Copy C exactly. Carry the defender’s works inside C, not the attacker’s forward digs. A defender trench and an attacker trench side by side in C are a useful control: only the first crosses. Record the first trench’s connections, owner, facing and damage before and after transfer. Check both its unchanged state and a paid turn on a subsequent visit. Do not erase the old depth’s history when filtering what crosses.
+
+Leave the receiving C free of stock pre-placed works. Use sites already reserved in C for HQ, spawn and exits, for example the captured HQ site. Check every eligible footprint and its connectors against the translated ground and those sites. **Zero collisions** or reject the bake. No skipping, nudging or repairing a carried trench to fit the map. Implement carry-over only once Step 2 proves the map swap.
 
 [Use stock settlement](../../OWNER-DECISIONS.md#17-dec--grade-depth-and-persistent-ground), not our own grade thresholds. A result without a native push holds the current slice, including the unchanged four stars after [E11](../tests/E11.md). Thionville’s four native levels match four distinct maps; the last level falls by the normal capture rules. Neither counting battles nor inventing a star loss from a score is acceptable.
 

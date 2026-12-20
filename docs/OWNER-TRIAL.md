@@ -1,5 +1,7 @@
 # The Great War V2 · 22 December play card
 
+> **[Cancelled](../OWNER-DECISIONS.md#20-dec--owner-rulings-afternoon).** Historical play card only, not instructions to install or launch.
+
 **General 0.13 · one campaign order and two skirmishes.** The question is whether you'd spend a reserve to free your HQ garrison, or keep it for the attack. The moving front, research, weather, scouting, economy and AI experiments aren't in this build.
 
 ## Before you play
