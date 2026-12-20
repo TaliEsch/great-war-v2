@@ -15,7 +15,7 @@
 ## Active slots
 
 1. **[Deep Front](docs/designs/deep-front.md#production-plan):** fixed maps by region and depth, then stock seasons. Preserve works and damage. Restored first on 18 Dec. Started 19 Dec 07:00:40 UTC, [P82](docs/tests/E72.md) exercised capture at 09:55. [P96/E86](docs/tests/E86.md): client crash. [Last variant](workers/P98-contract.md) held. Never launch the early seal. Require [clearance and a new trigger](ARCHITECTURE.md#switch-timing). [Engine condition](OWNER-DECISIONS.md#19-dec--deep-front-engine-condition) unmet. Defer wire and Home Front.
-2. **Next expected: [Siege Trains](PLAN.md#2-rail-logistics--siege-trains), P100/E90 on 20 Dec.** Move 120 local capacity with a siege corps. Require both towns, cooldown and unchanged treasury. Not an extra march. Rail started 19 Dec 10:36:58, tested 14:07. Keep [P85](workers/P85-contract.md) deferred.
+2. **Next expected: [Siege Trains](PLAN.md#2-rail-logistics--siege-trains), P100/E90 on 20 Dec.** [New method](docs/tests/siege.md) started 20 Dec 04:58:51 UTC. Move 120 local capacity with a siege corps. Require both towns, cooldown and unchanged treasury. Not an extra march. Rail started 19 Dec 10:36:58, tested 14:07. Keep [P85](workers/P85-contract.md) deferred.
 
 ## Latest results · 20 Dec UTC
 

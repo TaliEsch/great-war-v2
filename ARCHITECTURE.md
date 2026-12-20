@@ -123,7 +123,7 @@ The retired [receipt experiment](docs/OBSERVER.md) only observed strategic repor
 
 ### Siege Trains
 
-[Plan](PLAN.md#2-rail-logistics--siege-trains), P100. Test `CorpsComponent/RegionSupplyCapModifier` on the existing Allied and Central siege corps, stock zero (`Objects/Misc/Corps_Objects.xml:1846–1857,1935–1946`, 17044257). `Strategic/Regions_1916.xml:296–341` starts one at Compiègne (24), none at Soissons (23). Keep the corps, its price, the depot levels and movement native. No Lua dispatch, new turn, stockpile transfer or national credit. Read capacity separately from available supply. Compare each region with itself, not two towns with different garrisons.
+[Plan](PLAN.md#2-rail-logistics--siege-trains), [P100](workers/P100-contract.md). `tools.finish --TEST siege` seals only the [two corps edits and labels](docs/tests/siege.md) with the usual General registration after checking stock zero. Test `CorpsComponent/RegionSupplyCapModifier` on the existing Allied and Central siege corps, stock zero (`Objects/Misc/Corps_Objects.xml:1846–1857,1935–1946`, 17044257). `Strategic/Regions_1916.xml:296–341` starts one at Compiègne (24), none at Soissons (23). Keep the corps, its price, the depot levels and movement native. No Lua dispatch, new turn, stockpile transfer or national credit. Read capacity separately from available supply. Compare each region with itself, not two towns with different garrisons.
 
 ### Field Trials
 

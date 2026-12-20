@@ -35,7 +35,7 @@ This plan and [ARCHITECTURE.md](ARCHITECTURE.md) are the project overview for ea
 
 ### 2. Rail logistics · Siege Trains
 
-**Keep the ammunition train at Compiègne or send it forward to Soissons?** Test one ordinary siege artillery movement. The gun brings 120 local combat supply capacity with it. The origin must give up as much as the destination gains. The gun should then be spent for the month. No new national Supply, second march or change to a depot. P100/E90, 20 Dec. Test the change at both towns before considering any wider rail system. Cut if the game ignores the cargo. No claim about an actual track network.
+**Keep the ammunition train at Compiègne or send it forward to Soissons?** Test one ordinary siege artillery movement. The gun brings 120 local combat supply capacity with it. The origin must give up as much as the destination gains. The gun should then be spent for the month. No new national Supply, second march or change to a depot. [P100/E90](workers/P100-contract.md), 20 Dec. Test the change at both towns before considering any wider rail system. Cut if the game ignores the cargo. No claim about an actual track network.
 
 ### Lessons and doctrine · Field Trials
 
