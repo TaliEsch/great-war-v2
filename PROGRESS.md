@@ -19,6 +19,10 @@
 
 ## Latest results · 20 Dec UTC
 
+- 17:50 · [P111b](workers/P111-contract.md) reached the first write without the link. Server assertion after the save event; immediate stop and clean restoration. P111 stopped in startup. Next: [P112](workers/P112-contract.md), same bytes as short rows. No storage credit.
+- 17:07 · P107d (reported by Claude): new-campaign receipts, then server failure during autosave. [P111](workers/P111-contract.md) will isolate ordinary Lua. No proven cause.
+- 16:08 · [E100](docs/tests/E100.md) read all six anchors, ten magnets and playable bounds at deployment. No route, placement or persistence claim.
+
 - 16:20 · [Campaign restart](docs/tests/token.md): two plain saved strings, one 16 KiB. Offline replay only. P110 closed normally after untouched deployment; report and grading separate.
 - 15:20 · [Sites](docs/tests/sites.md): P110/E100 prepared for first deployment. No new map or placement.
 - 14:52 · [Thionville 1916](maps/bezonvaux/join.md#campaign-candidate--1916-art-no-placement-approval): 296 nominal shared rows match across all 13 layers. Offline only. No deployment, collision or bake approval.

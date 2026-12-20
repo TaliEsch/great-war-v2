@@ -872,6 +872,14 @@ local function store_diagnostics()
             local ok, message = pcall(rt.store.start, rt, saved.round, damaged, true)
             assert(not ok and string.find(message, reason, 1, true), reason)
         end
+        for _, oversized in ipairs({ string.rep('x', 129), string.rep('x', 254), string.rep('é', 127) }) do
+            refused('unsafe save string', function(s)
+                s.slots.front_memory.data.field = { oversized }
+            end)
+            refused('unsafe save string', function(s)
+                s.active[oversized] = {}
+            end)
+        end
         refused('invalid module slot', function(s)
             s.slots.front_memory = nil
         end)
@@ -931,4 +939,33 @@ local function store_diagnostics()
     end
 end
 store_diagnostics()
+-- Store and Core must guard every rule, even one that happily accepts malformed data.
+do
+    local e = vm({})
+    local rt = e.V2_Runtime
+    local rule = rt.modules[1].rule
+    local long = string.rep('z', 254)
+    rule.valid = function(state)
+        state.bad = long
+        return true
+    end
+    rule.id = long
+    confirm(not pcall(rt.store.start, rt, 0))
+    rule.id = 'probe'
+    rule.events = { built = true }
+    local function attempt(value)
+        local root = rt.store.start(rt, 0)
+        confirm(not root.slots.probe.data.bad)
+        rule.step = function()
+            return { field = value }, {}
+        end
+        rt.core.dispatch(rt, root, { kind = 'built', round = 0 })
+        return root.slots.probe
+    end
+    confirm(attempt({ long }).disabled)
+    confirm(attempt({ [long] = true }).disabled)
+    local row = string.rep('a', 128)
+    local valid = attempt({ row })
+    confirm(not valid.disabled and valid.data.field[1] == row and not valid.data.bad)
+end
 print('Front memory: offline reducer, callback and plain-state checks only')
