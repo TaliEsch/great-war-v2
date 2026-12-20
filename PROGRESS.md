@@ -1,6 +1,6 @@
 # V2 feature ledger · 20 December 2026 · day 6
 
-> **[20 Dec decision](OWNER-DECISIONS.md#20-dec--field-switch-and-lua-bridge).** **[S1](workers/P103-contract.md) next. Report immediately. No native retries or DLL work pending owner decision.** Never launch early P98 or change launch options.
+> **[20 Dec decision](OWNER-DECISIONS.md#20-dec--field-switch-and-lua-bridge).** **[S1](workers/P103-contract.md) next. Report immediately. No native retries. Prepare the DLL route in parallel. No Step 0 unless S1 fails or the owner directs it.** Never launch early P98 or change launch options.
 
 **Mechanics verified in-game: 5** ([ledger](features.json)). Latest: [lessons and doctrine](docs/tests/E89.md) at 2026-12-20T04:31:25Z. Growth due **2026-12-22T04:31:25Z**. Better Ai test due **2026-12-20T08:57:53Z**. Claude flags stalls to the owner.
 
@@ -14,7 +14,7 @@
 
 ## Active slots
 
-1. **[Deep Front](docs/designs/deep-front.md#production-plan):** fixed maps by region and depth, then stock seasons. Preserve works and damage. Restored first on 18 Dec. Started 19 Dec 07:00:40 UTC, [P82](docs/tests/E72.md) exercised capture at 09:55. [P96/E86](docs/tests/E86.md): client crash. [S1](workers/P103-contract.md) cleared with a [new trigger](ARCHITECTURE.md#switch-timing). Never launch the early seal. [Engine condition](OWNER-DECISIONS.md#19-dec--deep-front-engine-condition) unmet. Defer wire and Home Front.
+1. **[Deep Front](docs/designs/deep-front.md#production-plan):** fixed maps by region and depth, then stock seasons. Preserve works and damage. Restored first on 18 Dec. Started 19 Dec 07:00:40 UTC, [P82](docs/tests/E72.md) exercised capture at 09:55. [P96/E86](docs/tests/E86.md): client crash. [S1](workers/P103-contract.md) cleared with a [new trigger](ARCHITECTURE.md#switch-timing). Never launch the early seal. [DLL setup in parallel](OWNER-DECISIONS.md#20-dec--field-switch-and-lua-bridge), same mechanic. Defer wire and Home Front.
 2. **Next expected: [Volunteer railheads](PLAN.md#2-rail-logistics--volunteer-railheads), P102d/E92 on 20 Dec.** [New method](docs/tests/railheads.md) started 20 Dec 07:26:23 UTC. Redirect a reinforcement and choose its sector. Rail started 19 Dec 10:36:58, tested 14:07. Keep [P85](workers/P85-contract.md) deferred.
 
 ## Latest results · 20 Dec UTC
@@ -87,6 +87,8 @@
 **Daily integrated build · verified-only owner checkpoint 22 Dec evening unless cancelled · no freeze or fixed final deadline.** Keep all eight and maps in scope as backlog, not simultaneous designs. A skirmish does not verify a campaign feature. Play-tests run in play-test workers via `../real-game-run` (AGENTS, owner 16 Dec). At risk: precise physical damage replay, permanent point control and the cross-battle state bridge. No full railway simulator or per-unit XP system forecast.
 
 ## Known debt
+
+- #429 low: the private switch rehearsal supplies a fake `ClientGUIUtils` table even when loading the stock field. Checked `FAR_20x22_MAP_03.lua:10` directly for this build. Keep S1 on the reviewed kit for the urgent owner test. Use the imported table in any future authorized replay.
 
 - 20 Dec save study SL-002/004 (offline). Relief row 4 risks a stale reading after reload: `V2_Handover.lua:9,194` retires timers and suppresses writes. Keep trial fresh only. The private strategic adapter also replaces a global runtime on load (`V2_Campaign.lua:65–66,103`); recheck function indexing and second settlement before activating it. See [campaign boundary](ARCHITECTURE.md#feature-boundaries).
 - 20 Dec correction: AUDIT-001 / SL-001 timer risk is in the **archived 0.3** [Field](mod/Data/luaversions/current/lua/MapScripts/V2_Field.lua), not General 0.13. Rechecked the sealed archive: only WAIST, BELLICOURT and Handover in MapScripts. No skirmish reload claim. AUDIT-002: a missing original at `V2_Handover.lua:170` can say unavailable rather than failed. Give the [play card](docs/OWNER-TRIAL.md) separately. Defer the HUD fixes and Belleau wording; don't invalidate the four checks.

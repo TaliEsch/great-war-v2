@@ -2,7 +2,7 @@
 
 ## Current state
 - **[5/14 verified](PROGRESS.md), 0/8 complete systems.** Latest [Field Trials](docs/tests/E89.md) 20 Dec 04:31:25 UTC. Growth due **22 Dec 04:31:25 UTC**.
-- [Deep Front](PLAN.md#1-deep-front--load-the-battlefield-the-players-earned) first. [S1 next, then owner decision](OWNER-DECISIONS.md#20-dec--field-switch-and-lua-bridge). No engine work authorized.
+- [Deep Front](PLAN.md#1-deep-front--load-the-battlefield-the-players-earned) first. [S1 next, then owner decision](OWNER-DECISIONS.md#20-dec--field-switch-and-lua-bridge). Adopt the private prototype and runner guard in parallel; Step 0 requires S1 failure or explicit owner direction.
 - [Volunteer railheads](PLAN.md#2-rail-logistics--volunteer-railheads) second. Cut [Ration Sidings](docs/tests/E91.md) and [Siege Trains](docs/tests/E90.md). P101b restored 07:05:32, peak 68.75°C. No live runner or launch authorization.
 - Day 6 built, tagged `v2-day6`, staged and played. [E87](docs/tests/E87.md): movement despite glare, missed timing. No third visibility check.
 - [22 Dec evening trial](docs/TRIAL.md) unless cancelled: **exact Day 4.2 General 0.13**, [play card](docs/OWNER-TRIAL.md) separately. No rebuild, no TEST additions, no Day 6 substitution.
@@ -22,7 +22,7 @@
 ## Next actions in order
 1. Seal `--TEST omit` from the reviewed master for [S1](workers/P103-contract.md), pin under idle locks, dispatch P103/E93. Exact twelve scopes, seal, independent marker viewers, STOP plan, separate releases. Only this one run.
 2. Review `../RUNNER-SAFETY.md` and [worker rules](workers/README.md). Check guards, locks, pause 0, RESUMED, 17044257 and scheduler. Arm safety alert before P-only release. One foreground offline 30-minute heavy claim. No other jobs, PRs, dispatch or long waits during play.
-3. Fresh Allied Trainee May, French Verdun → Thionville. Two loads possible. One switch on the client cue only. Record both armies, funds and settlement. **Report the outcome to the owner immediately**, even if the cue never fires. No further native switch or engine work until owner decision.
+3. Fresh Allied Trainee May, French Verdun → Thionville. Two loads possible. One switch on the client cue only. Record both armies, funds and settlement. **Report the outcome to the owner immediately**, even if the cue never fires. No further native switch until owner decision. Prove byte-identical restoration on synthetic roots before any Step 0.
 4. Confirm exit, heat, drain, removal, restoration, launcher, manifest, coverage and operator diff. Release E93 separately on exact tip. Follow up with independent findings. Review both trees and full duplicates, exact approval and CI, squash sequentially. Retire clean workers via `~/setup/twwf-remove-worker.sh ID`.
 
 ## Operational pins
@@ -33,5 +33,5 @@
 ## Risks and gotchas
 - [Checked replay](docs/tests/fast-return.md): P103 passive notices only. Focus chronology and front-check +150, any +180, before manager, on return and after inspection. Checked manager first client, tooltip on restart and exit. P76g hit newsletter. Checked Allied Trainee setup and briefing. No repeated step.
 - Quiet means no capture or input, keep monitoring safety. Flush standalone `STOP` immediately on abort, then no input or captures. Confirm shutdown acknowledgement. Never put that word in phase commentary. Allow 180 s to confirm 65 s quiet. No manual cleanup or guard bypass.
-- If engine route later qualifies use private `../gq-engine-crosscheck/work/CROSSCHECK.md`, **not** withdrawn hook atlas. Also `LEAD-NOTE.md` and `VERIFIED.md` in `../gq-dll-loader-logging/work/`. No implementation now.
+- If engine route later qualifies use private `../gq-engine-crosscheck/work/CROSSCHECK.md`, **not** withdrawn hook atlas. Also `LEAD-NOTE.md` and `VERIFIED.md` in `../gq-dll-loader-logging/work/`. Setup only.
 - Heavy scheduler for builds and checks. Physical TMPDIR `../lead-pr-scratch.mDYDZQaQ`. Review `/tmp/opencode/rain19/check` and `/tmp/opencode/dec18-squash`. Only `../pr-open` with plain `--why` and `../pr-merge`. Never change master directly, even docs.
