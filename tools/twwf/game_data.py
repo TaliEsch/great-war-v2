@@ -160,7 +160,8 @@ EXTERNAL = {
     "Firing_Trench_Basic_03 Strategic_Region_Effect_Rainy_Season STRATEGIC_STRUCTURE_Air_Field_01 "
     "TECH_NODE_Care_Packages_1 TECH_NODE_Care_Packages_2 TECH_NODE_Intelligence_Warfare_1 "
     "TECH_NODE_Intelligence_Warfare_2 TECH_NODE_Regional_Espionage_1 "
-    "STRATEGIC_STRUCTURE_Supply_Depot_01 TECH_NODE_Storage_And_Preservation_1",
+    "TECH_NODE_Controlled_Sobriety_1 STRATEGIC_STRUCTURE_Canteen_01 STRATEGIC_STRUCTURE_Canteen_02 "
+    "STRATEGIC_STRUCTURE_Canteen_03 STRATEGIC_STRUCTURE_Supply_Depot_01 TECH_NODE_Storage_And_Preservation_1",
     "StandardAttribute": "TacticalPrice",
     "SettableAttribute": "MaxStartNewEspionageMissionsPerTurn",
     "Faction": "Faction1 Faction2 Faction1_Strategic Faction2_Strategic",

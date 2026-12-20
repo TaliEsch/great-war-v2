@@ -934,6 +934,7 @@ CAMPAIGN_GUIDES = {
     "turn": "docs/tests/turn.md",
     "trials": "docs/tests/trials.md",
     "siege": "docs/tests/siege.md",
+    "sidings": "docs/tests/sidings.md",
 }
 LAYERS_GUIDE = "docs/tests/layers.md"
 GROUND_GUIDE = "docs/tests/ground.md"
@@ -1326,6 +1327,26 @@ def route_archive(rev, out, lua, *, march=False):
     return _test_archive(rev, out, files, name, validate)
 
 
+def sidings_stock(src):
+    """Verify Depot I, both build lists, Sourced Materials and all three canteen descriptions."""
+    depot_stock(src)
+    objects = ET.parse(src / "xml/Objects/Strategic_Objects/Strategic_Structure_Objects.xml")
+    for level, morale in enumerate((10, 25, 40), 1):
+        (component,) = objects.findall(
+            f"ObjectTypeClass[@Name='STRATEGIC_STRUCTURE_Canteen_0{level}']/StrategicStructureComponent"
+        )
+        for tag, value in {
+            "Category": "Canteen",
+            "Level": str(level),
+            "RegionSupplyCapModifier": "0",
+            "RequiresTechTreeUnlock": "true",
+            "TurnsToBuild": "0",
+            "CarePackageCostReduction": f"0.{level}",
+            "ConstructionBonusRegionMaxMoraleModifier": str(morale),
+        }.items():
+            _stock_xml(component, tag, f"<{tag}>{value}</{tag}>")
+
+
 def siege_stock(src):
     """Only ship the test if neither kind of siege train already brings combat supply."""
     corps = ET.parse(src / "xml/Objects/Misc/Corps_Objects.xml")
@@ -1398,6 +1419,7 @@ def campaign_archive(rev, out, validate, *, kit):
         "rain": ("Rain blocks new airfields. Start a fresh 1916 campaign.", "WATERLOGGED", "AIRFIELDS"),
         "reserve": ("Buy an extra corps move with a Care Package.", "RESERVE TRAINS", "GOLD"),
         "intel": ("Spend a research point to scout a second front.", "SECOND SECTION", "ESPIONAGE"),
+        "sidings": ("Build a canteen for 100 more Supply Pipeline in its region.", "RATION SIDINGS", "SUPPLY"),
         "siege": ("Move 120 Combat Supply with your siege artillery.", "SIEGE TRAINS", "ARTILLERY"),
         "trials": (
             "Deploy two regular French or German infantry companies for one Research Point.",

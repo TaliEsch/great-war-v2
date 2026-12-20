@@ -1,0 +1,4 @@
+TEXT_V2_SIDINGS_UNLOCK	Unlocks Canteen I. Its ration siding adds 100 to the local Supply Pipeline. Build a depot instead for more capacity, or build both.
+TEXT_V2_SIDINGS_I	Ration siding: +100 Supply Pipeline in this region. +10 maximum morale. Care Packages cost 10% less here.
+TEXT_V2_SIDINGS_II	Keeps the ration siding (+100 Supply Pipeline total). +25 maximum morale. Care Packages cost 20% less here.
+TEXT_V2_SIDINGS_III	Keeps the ration siding (+100 Supply Pipeline total). +40 maximum morale. Care Packages cost 30% less here.
