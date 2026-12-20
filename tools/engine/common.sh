@@ -38,7 +38,7 @@ compile() {
 dll() {
     local name=$1
     shift
-    "${cc[@]}" -shared -nostdlib -lkernel32 -lntdllcrt -Wl,--entry,DllMain -o "$name.dll" entry.o "$@"
+    "${cc[@]}" -shared -nostdlib -lkernel32 -lntdllcrt -Wl,--entry,DllMain -o "$name.dll" "$@"
 }
 proxy() {
     compile verify
