@@ -12,3 +12,9 @@ extern "C" __declspec(dllexport) DWORD tgwv2_module_observe(const tgwv2::Observe
                                                             tgwv2::HookErr* hook_err) {
     return tgwv2::arm_observer(host, layout, hook_err);
 }
+
+extern "C" __declspec(dllexport) DWORD tgwv2_module_swap(const tgwv2::ObserveHost* host,
+                                                         const tgwv2::spec::Step1Spec* layout,
+                                                         const tgwv2::maps::MapTable* table, tgwv2::HookErr* hook_err) {
+    return tgwv2::arm_swapper(host, layout, table, hook_err);
+}

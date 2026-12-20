@@ -88,6 +88,14 @@ struct FakeInstance {
     std::array<std::uint64_t, 4> tail{};
 };
 
+struct FakeInstanceMgr {
+    std::uint64_t vtable = 0;
+    std::uint64_t pad0 = 0;
+    std::uint64_t list_head = 0;
+    std::uint64_t list_count = 0;
+    std::array<std::uint64_t, 4> tail{};
+};
+
 struct FakeObjMgr {
     std::uint64_t vtable = 0;
 };
@@ -98,25 +106,37 @@ struct FakeWorld {
     FakeObjectType obj_type{};
     FakeGameObject att_obj{};
     FakeGameObject def_obj{};
+    FakeGameObject deep_obj{};
     std::uint64_t att_comp_ptr = 0;
     std::uint64_t def_comp_ptr = 0;
+    std::uint64_t deep_comp_ptr = 0;
     std::array<FakeFrontEntry, 2> att_fronts{};
     std::array<FakeFrontEntry, 2> def_fronts{};
-    std::array<std::int32_t, 2> att_ages = {17, 5};
-    std::array<std::int32_t, 2> att_counts = {0, 2};
+    std::array<FakeFrontEntry, 2> deep_fronts{};
+    std::array<std::int32_t, 2> att_ages = {17, 17};
+    std::array<std::int32_t, 2> att_counts = {0, 0};
     std::array<std::int32_t, 2> def_ages = {17, 3};
     std::array<std::int32_t, 2> def_counts = {0, 1};
+    std::array<std::int32_t, 2> deep_ages = {17, 4};
+    std::array<std::int32_t, 2> deep_counts = {0, 1};
     FakeRegionType att_type{};
     FakeRegionType def_type{};
+    FakeRegionType deep_type{};
     FakeRegionComp att_comp{};
     FakeRegionComp def_comp{};
+    FakeRegionComp deep_comp{};
     FakeMapNode map_head{};
     FakeMapNode map_node_att{};
     FakeMapNode map_node_def{};
+    FakeMapNode map_node_deep{};
     FakeInstance inst_primary{};
     FakeInstance inst_alt{};
+    FakeInstance inst_deep{};
+    FakeInstance inst_strategic{};
     std::array<char, 64> heap_name_primary{};
     std::array<char, 64> heap_name_alt{};
+    std::array<char, 64> heap_name_deep{};
+    std::array<char, 64> heap_name_strategic{};
     FakeObjMgr obj_mgr{};
 };
 
@@ -124,11 +144,13 @@ struct StaticGlobals {
     std::uint64_t obj_mgr_ptr = 0;
     std::uint64_t comp_id_ptr = 0;
     FakeMap region_map{};
+    FakeInstanceMgr inst_mgr{};
     std::array<std::uint64_t, 4> obj_mgr_vt{};
     std::array<std::uint64_t, 2> reg_vt1{};
     std::array<std::uint64_t, 2> reg_vt2{};
     std::array<std::uint64_t, 2> inst_vt{};
     std::array<std::uint64_t, 2> inst_base_vt{};
+    std::array<std::uint64_t, 2> inst_mgr_vt{};
     FakeWorld world{};
 };
 
@@ -145,14 +167,42 @@ inline const void* fake_find_object(const void* /*mgr*/, std::uint32_t obj_id) {
     if (obj_id == 202U) {
         return &w.def_obj;
     }
+    if (obj_id == 303U) {
+        return &w.deep_obj;
+    }
     return nullptr;
 }
 
-inline void fill_instance(FakeInstance& dst, std::uint64_t vt, std::string_view text, std::array<char, 64>& heap_buf) {
+[[gnu::noinline]] inline const void* __fastcall fake_find_instance_by_crc(const void* mgr, std::uint32_t crc) {
+    std::array<volatile std::uint64_t, 4> scratch{};
+    scratch[0] = reinterpret_cast<std::uintptr_t>(mgr);
+    scratch[1] = crc;
+    const StaticGlobals& g = globals();
+    if (mgr != &g.inst_mgr || g.inst_mgr.list_count == 0U) {
+        return nullptr;
+    }
+    const FakeWorld& w = g.world;
+    if (scratch[1] == w.inst_deep.crc) {
+        return &w.inst_deep;
+    }
+    if (scratch[1] == w.inst_strategic.crc) {
+        return &w.inst_strategic;
+    }
+    if (scratch[1] == w.inst_primary.crc) {
+        return &w.inst_primary;
+    }
+    if (scratch[1] == w.inst_alt.crc) {
+        return &w.inst_alt;
+    }
+    return nullptr;
+}
+
+inline void fill_instance(FakeInstance& dst, std::uint64_t vt, std::string_view text, std::array<char, 64>& heap_buf,
+                          std::uint64_t is_strategic = 0U) {
     dst = {};
     dst.vtable = vt;
     dst.crc = ieee_crc32_upper(text);
-    dst.is_strategic = 0U;
+    dst.is_strategic = is_strategic;
     dst.name.size = text.size();
     if (text.size() < 16U) {
         std::memcpy(dst.name.bx.data(), text.data(), text.size());
@@ -178,10 +228,14 @@ inline void init_regions(StaticGlobals& g) {
     w.att_fronts[1].neighbor_rid = 20U;
     w.def_fronts[0].neighbor_rid = 19U;
     w.def_fronts[1].neighbor_rid = 20U;
+    w.deep_fronts[0].neighbor_rid = 19U;
+    w.deep_fronts[1].neighbor_rid = 32U;
     w.att_type.region_id = 19U;
     w.def_type.region_id = 32U;
+    w.deep_type.region_id = 20U;
     set_vec(w.att_type.fronts, w.att_fronts.data(), sizeof(w.att_fronts));
     set_vec(w.def_type.fronts, w.def_fronts.data(), sizeof(w.def_fronts));
+    set_vec(w.deep_type.fronts, w.deep_fronts.data(), sizeof(w.deep_fronts));
     const auto vt1 = reinterpret_cast<std::uint64_t>(g.reg_vt1.data());
     const auto vt2 = reinterpret_cast<std::uint64_t>(g.reg_vt2.data());
     w.att_comp = {
@@ -204,6 +258,16 @@ inline void init_regions(StaticGlobals& g) {
     };
     set_vec(w.def_comp.front_ages, w.def_ages.data(), sizeof(w.def_ages));
     set_vec(w.def_comp.battle_counts, w.def_counts.data(), sizeof(w.def_counts));
+    w.deep_comp = {
+        .vtable = vt1,
+        .type_data = reinterpret_cast<std::uint64_t>(&w.deep_type),
+        .owner_id = 1U,
+        .cur_stars = 3,
+        .max_stars = 4,
+        .secondary_vtable = vt2,
+    };
+    set_vec(w.deep_comp.front_ages, w.deep_ages.data(), sizeof(w.deep_ages));
+    set_vec(w.deep_comp.battle_counts, w.deep_counts.data(), sizeof(w.deep_counts));
 }
 
 inline void init_world() {
@@ -216,34 +280,73 @@ inline void init_world() {
     set_vec(w.obj_type.slots, w.slots.data(), sizeof(w.slots));
     w.att_comp_ptr = reinterpret_cast<std::uint64_t>(&w.att_comp);
     w.def_comp_ptr = reinterpret_cast<std::uint64_t>(&w.def_comp);
+    w.deep_comp_ptr = reinterpret_cast<std::uint64_t>(&w.deep_comp);
     w.att_obj.type_info = reinterpret_cast<std::uint64_t>(&w.obj_type);
     w.def_obj.type_info = reinterpret_cast<std::uint64_t>(&w.obj_type);
+    w.deep_obj.type_info = reinterpret_cast<std::uint64_t>(&w.obj_type);
     set_vec(w.att_obj.comps, &w.att_comp_ptr, sizeof(w.att_comp_ptr));
     set_vec(w.def_obj.comps, &w.def_comp_ptr, sizeof(w.def_comp_ptr));
+    set_vec(w.deep_obj.comps, &w.deep_comp_ptr, sizeof(w.deep_comp_ptr));
     init_regions(g);
     const auto head_addr = reinterpret_cast<std::uint64_t>(&w.map_head);
     const auto att_addr = reinterpret_cast<std::uint64_t>(&w.map_node_att);
     const auto def_addr = reinterpret_cast<std::uint64_t>(&w.map_node_def);
-    w.map_head = {.left = att_addr, .parent = def_addr, .right = def_addr, .color = 1U, .is_nil = 1U};
-    w.map_node_def = {.left = att_addr, .parent = head_addr, .right = head_addr, .is_nil = 0U, .key = 32U, .val = 202U};
-    w.map_node_att = {.left = head_addr, .parent = def_addr, .right = head_addr, .is_nil = 0U, .key = 19U, .val = 101U};
-    g.region_map = {.head = head_addr, .size = 2U};
-    fill_instance(w.inst_primary, reinterpret_cast<std::uint64_t>(g.inst_vt.data()), "SYNTH_MAP_LONG_NAME_1916",
-                  w.heap_name_primary);
+    const auto deep_addr = reinterpret_cast<std::uint64_t>(&w.map_node_deep);
+    w.map_head = {
+        .left = att_addr,
+        .parent = deep_addr,
+        .right = def_addr,
+        .color = 1U,
+        .is_nil = 1U,
+    };
+    w.map_node_deep = {
+        .left = att_addr,
+        .parent = head_addr,
+        .right = def_addr,
+        .is_nil = 0U,
+        .key = 20U,
+        .val = 303U,
+    };
+    w.map_node_att = {
+        .left = head_addr,
+        .parent = deep_addr,
+        .right = head_addr,
+        .is_nil = 0U,
+        .key = 19U,
+        .val = 101U,
+    };
+    w.map_node_def = {
+        .left = head_addr,
+        .parent = deep_addr,
+        .right = head_addr,
+        .is_nil = 0U,
+        .key = 32U,
+        .val = 202U,
+    };
+    g.region_map = {.head = head_addr, .size = 3U};
+    const auto inst_vt = reinterpret_cast<std::uint64_t>(g.inst_vt.data());
+    fill_instance(w.inst_primary, inst_vt, "SYNTH_MAP_LONG_NAME_1916", w.heap_name_primary);
     fill_instance(w.inst_alt, reinterpret_cast<std::uint64_t>(g.inst_base_vt.data()), "SYNTH_SHORT", w.heap_name_alt);
+    fill_instance(w.inst_deep, inst_vt, "SYNTH_MAP_DEEP_1918", w.heap_name_deep);
+    fill_instance(w.inst_strategic, inst_vt, "SYNTH_STRATEGIC_MAP", w.heap_name_strategic, 1U);
+    g.inst_mgr = {
+        .vtable = reinterpret_cast<std::uint64_t>(g.inst_mgr_vt.data()),
+        .list_head = reinterpret_cast<std::uint64_t>(&w.inst_primary),
+        .list_count = 4U,
+    };
 }
 
-[[gnu::noinline]] inline const void* __fastcall fake_get_instance_data(std::uint32_t obj_id, std::uint32_t front_index,
+[[gnu::noinline]] inline const void* __fastcall fake_get_instance_data(std::uint32_t obj_id, DWORD front_index,
                                                                        std::int32_t* out_marker) {
     std::array<volatile std::uint64_t, 8> guard{};
     guard[0] = obj_id;
     guard[1] = front_index;
     SetLastError(0x1337UL);
     if (out_marker != nullptr) {
-        *out_marker = (obj_id == 101U && front_index == 0U) ? 0 : 1;
+        *out_marker = (obj_id == 101U && front_index <= 1UL) ? 0 : 1;
     }
     const FakeWorld& w = globals().world;
-    return (guard[0] == 101U && guard[1] == 0U) ? static_cast<const void*>(&w.inst_primary)
+    return (guard[0] == 101U && guard[1] <= 1U) ? static_cast<const void*>(&w.inst_primary)
                                                 : static_cast<const void*>(&w.inst_alt);
 }
 
@@ -331,13 +434,29 @@ inline std::uint32_t find_call_ret_rva(CallSitePair pair) {
     return 0U;
 }
 
-inline int format_spec_text(std::array<char, spec::kMaxSpecBytes>& buf, DWORD img_size, unsigned long patch_len,
-                            const char* pro_hex) {
+inline void encode_hex(const unsigned char* src, std::size_t count, bool corrupt_first, char* dst) {
+    constexpr std::string_view kHex = "0123456789abcdef";
+    for (std::size_t i = 0; i < count; ++i) {
+        const unsigned char b = (corrupt_first && i == 0U) ? static_cast<unsigned char>(src[i] ^ 0xFFU) : src[i];
+        dst[2U * i] = kHex[b >> 4U];
+        dst[(2U * i) + 1U] = kHex[b & 15U];
+    }
+    dst[2U * count] = '\0';
+}
+
+struct SpecFormatArgs {
+    unsigned long schema = 1UL;
+    DWORD img_size = 0;
+    unsigned long patch_len = 0;
+    const char* pro_hex = "";
+    const char* find_hex = "";
+};
+
+inline int format_spec_body(char* dst, std::size_t cap, DWORD img_size) {
     const StaticGlobals& g = globals();
     const auto* target = reinterpret_cast<const void*>(&fake_get_instance_data);
     return _snprintf(
-        buf.data(), buf.size(),
-        "schema=1\nbuild=17044257\npatch_len=%lu\nprologue=%s\n"
+        dst, cap,
         "image_size=0x%lx\nhook_rva=0x%lx\n"
         "call_preview_rva=0x%lx\ncall_bind_rva=0x%lx\ncall_reverse_rva=0x%lx\ncall_launch_rva=0x%lx\n"
         "call_autoresolve_rva=0x0\n"
@@ -349,7 +468,7 @@ inline int format_spec_text(std::array<char, spec::kMaxSpecBytes>& buf, DWORD im
         "off_rtype_id=0x%zx\noff_rtype_fronts=0x%zx\noff_front_stride=0x%zx\n"
         "off_map_is_nil=0x%zx\noff_map_key=0x%zx\noff_map_val=0x%zx\n"
         "off_inst_size=0x%zx\noff_inst_name=0x%zx\noff_inst_crc=0x%zx\noff_inst_strategic=0x%zx\n",
-        patch_len, pro_hex, static_cast<unsigned long>(img_size), static_cast<unsigned long>(rva_of(target)),
+        static_cast<unsigned long>(img_size), static_cast<unsigned long>(rva_of(target)),
         static_cast<unsigned long>(
             find_call_ret_rva({.wrapper = reinterpret_cast<const void*>(&call_stage<1>), .callee = target})),
         static_cast<unsigned long>(
@@ -371,29 +490,73 @@ inline int format_spec_text(std::array<char, spec::kMaxSpecBytes>& buf, DWORD im
         offsetof(FakeInstance, name), offsetof(FakeInstance, crc), offsetof(FakeInstance, is_strategic));
 }
 
-inline bool write_fake_spec(const Path& out_path, DWORD image_size_override, bool corrupt_prologue) {
+inline int format_spec_text(std::array<char, spec::kMaxSpecBytes>& buf, const SpecFormatArgs& args) {
+    int pos = 0;
+    if (args.schema == 2UL) {
+        pos = _snprintf(buf.data(), buf.size(),
+                        "schema=2\nbuild=17044257\npatch_len=%lu\nprologue=%s\nfind_inst_prologue=%s\n", args.patch_len,
+                        args.pro_hex, args.find_hex);
+    } else {
+        pos = _snprintf(buf.data(), buf.size(), "schema=1\nbuild=17044257\npatch_len=%lu\nprologue=%s\n",
+                        args.patch_len, args.pro_hex);
+    }
+    if (pos <= 0 || static_cast<std::size_t>(pos) >= buf.size()) {
+        return -1;
+    }
+    const int mid = format_spec_body(buf.data() + pos, buf.size() - static_cast<std::size_t>(pos), args.img_size);
+    if (mid <= 0 || static_cast<std::size_t>(pos) + static_cast<std::size_t>(mid) >= buf.size()) {
+        return -1;
+    }
+    pos += mid;
+    if (args.schema != 2UL) {
+        return pos;
+    }
+    const StaticGlobals& g = globals();
+    const auto* find_fn = reinterpret_cast<const void*>(&fake_find_instance_by_crc);
+    const int tail =
+        _snprintf(buf.data() + pos, buf.size() - static_cast<std::size_t>(pos),
+                  "find_inst_rva=0x%lx\ninst_mgr_rva=0x%lx\ninst_mgr_vt_rva=0x%lx\n"
+                  "off_mgr_size=0x%zx\noff_mgr_head=0x%zx\noff_mgr_count=0x%zx\n",
+                  static_cast<unsigned long>(rva_of(find_fn)), static_cast<unsigned long>(rva_of(&g.inst_mgr)),
+                  static_cast<unsigned long>(rva_of(g.inst_mgr_vt.data())), sizeof(FakeInstanceMgr),
+                  offsetof(FakeInstanceMgr, list_head), offsetof(FakeInstanceMgr, list_count));
+    return (tail > 0 && static_cast<std::size_t>(pos) + static_cast<std::size_t>(tail) < buf.size()) ? (pos + tail)
+                                                                                                     : -1;
+}
+
+struct WriteSpecOpts {
+    unsigned long schema = 1UL;
+    DWORD image_size_override = 0;
+    bool corrupt_prologue = false;
+    bool corrupt_find_prologue = false;
+};
+
+inline bool write_fake_spec(const Path& out_path, WriteSpecOpts opts) {
     init_world();
     const auto* base = reinterpret_cast<const unsigned char*>(GetModuleHandleW(nullptr));
     IMAGE_DOS_HEADER dos{};
     IMAGE_NT_HEADERS64 nt{};
     std::memcpy(&dos, base, sizeof(dos));
     std::memcpy(&nt, base + dos.e_lfanew, sizeof(nt));
-    const DWORD img_size = image_size_override != 0UL ? image_size_override : nt.OptionalHeader.SizeOfImage;
+    const DWORD img_size = opts.image_size_override != 0UL ? opts.image_size_override : nt.OptionalHeader.SizeOfImage;
     const auto* fn_bytes = reinterpret_cast<const unsigned char*>(&fake_get_instance_data);
     const unsigned long patch_len = detect_patch_len(fn_bytes);
     if (patch_len < 5UL || patch_len > 8UL) {
         return false;
     }
     std::array<char, 45> pro_hex{};
-    constexpr std::string_view kHex = "0123456789abcdef";
-    for (std::size_t i = 0; i < 22U; ++i) {
-        const unsigned char b =
-            (corrupt_prologue && i == 0U) ? static_cast<unsigned char>(fn_bytes[i] ^ 0xFFU) : fn_bytes[i];
-        pro_hex[2U * i] = kHex[b >> 4U];
-        pro_hex[(2U * i) + 1U] = kHex[b & 15U];
-    }
+    encode_hex(fn_bytes, 22U, opts.corrupt_prologue, pro_hex.data());
+    std::array<char, 33> find_hex{};
+    const auto* find_bytes = reinterpret_cast<const unsigned char*>(&fake_find_instance_by_crc);
+    encode_hex(find_bytes, 16U, opts.corrupt_find_prologue, find_hex.data());
     std::array<char, spec::kMaxSpecBytes> buf{};
-    const int n = format_spec_text(buf, img_size, patch_len, pro_hex.data());
+    const int n = format_spec_text(buf, {
+                                            .schema = opts.schema,
+                                            .img_size = img_size,
+                                            .patch_len = patch_len,
+                                            .pro_hex = pro_hex.data(),
+                                            .find_hex = find_hex.data(),
+                                        });
     if (n <= 0 || static_cast<std::size_t>(n) >= buf.size()) {
         return false;
     }
@@ -458,6 +621,38 @@ inline int verify_armed_readonly(const BaselineBatch& base, bool corrupt_vtable)
             actual[i].last_err != base.calls[i].last_err) {
             return 23;
         }
+    }
+    return 0;
+}
+
+inline int verify_step2_swap(const BaselineBatch& base, std::string_view mode) {
+    if (!wait_for_patch(base.orig_byte0)) {
+        return 41;
+    }
+    Sleep(20);
+    if (mode == "step2-bad-mgr") {
+        globals().inst_mgr.vtable ^= 0x100ULL;
+    }
+    const FakeWorld& w = globals().world;
+    // Call 1 (depth=1 control: region 32, 4/4 stars) must ALWAYS stay stock.
+    const CallResult d1 = call_stage<1>(101U, 0U);
+    if (d1.ptr != &w.inst_primary || d1.marker != 0 || d1.last_err != 0x1337UL) {
+        return 42;
+    }
+    // Calls 2, 3 (reverse), 4 target region 20 (3/4 stars -> depth=2).
+    const CallResult c_bind = call_stage<2>(101U, 1U);
+    const CallResult c_rev = call_stage<3>(303U, 0U);
+    const CallResult c_launch = call_stage<4>(101U, 1U);
+    if (c_rev.ptr != &w.inst_alt || c_rev.marker != 1 || c_rev.last_err != 0x1337UL) {
+        return 43;
+    }
+    const bool expect_swap = mode == "step2-positive" || mode == "step2-marker-override";
+    const void* expected_ptr =
+        expect_swap ? static_cast<const void*>(&w.inst_deep) : static_cast<const void*>(&w.inst_primary);
+    const std::int32_t expected_marker = mode == "step2-marker-override" ? 1 : 0;
+    if (c_bind.ptr != expected_ptr || c_launch.ptr != expected_ptr || c_bind.marker != expected_marker ||
+        c_launch.marker != expected_marker || c_bind.last_err != 0x1337UL || c_launch.last_err != 0x1337UL) {
+        return 44;
     }
     return 0;
 }

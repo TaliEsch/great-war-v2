@@ -20,4 +20,4 @@ clean
 # Same filesystem; -n can report success after skipping a late destination.
 mv -nT --no-copy -- "$stage" "$out"
 [[ ! -e $stage ]] || fail 'destination appeared during build'
-echo "Step 0/1 revision=$revision build=17044257"
+echo "Step 0/1/2 revision=$revision build=17044257"
