@@ -53,6 +53,8 @@
 - **Gemini is not a blocker.** Use it freely; fix weak tools (such as the simulator) rather than accept them. The simulator now has its own fidelity loop.
 - **WhatsApp:** only the Deep Front map-swap (Step 2) result.
 - **Division of labour on Deep Front (20 Dec, ~14:00).** Gemini writes the DLL/engine patches; Claude reviews each and opens a `claude/` PR; the lead reviews those PRs, runs the guarded Step runs, and implements the Lua/XML side itself (depth tables and region data, the rules deciding when a deeper map applies, carry-over rules, and the deeper-map authoring rule that keeps strip C clear). The three-layer rule still governs: C++ provides primitives, Lua holds the rules.
+- **Step 0 verified & proxy entry frozen (20 Dec, ~14:16 UTC).** `P104c` passed Step 0 (`dllcheck.py`: `VERDICT: PASS`, revision `a78e1ce`, 2/2 server starts, `host=1 module=1 entry=1 marker=1`, clean withdrawal and restore). `engine/version.cpp` and `engine/version.def` are **frozen** — do not edit them for Steps 1–2 or future features; all new engine primitives and hooks belong in `TGWV2Host.dll` and feature modules (`TGWV2_DeepFront.dll`, etc.).
+- **Guarded DLL Step runner (20 Dec, ~14:16 UTC).** Gemini (`agy`) runs the guarded DLL Step tests (`P104c`, Step 1, Step 2) through `../real-game-run` under `game.lock` and `../RUNNER-SAFETY.md`, while the OpenCode lead keeps owning Lua/XML, map data, Strip C, and non-DLL play-tests.
 
 ## 20 Dec · field switch and Lua bridge
 
