@@ -6,7 +6,7 @@
 
 **Verified milestones (separate, no growth credit):** [E10](docs/tests/E10.md) ×40 A→B with [E11](docs/tests/E11.md) ×11 A→A matched control; [E17](docs/tests/E17.md) German surrender → attacking Great Victory → Thionville 4→3; [E24](docs/tests/E24.md) loaded VALE bounds and saw two German companies in the May Advanced trench (narrow scan only); [E23](docs/tests/E23.md) Four Layers loaded and one company moved (no per-file effect inferred); [E25](docs/tests/E25.md) a paid trench returned empty on VALE after a hold and accepted a fresh garrison; [E27](docs/tests/E27.md) matched June after a push to the hold, ruling out this selector; [E40](docs/tests/E40.md) and [E41](docs/tests/E41.md) accepted the HQ handover; [E46](docs/tests/E46.md) also accepted expiry timing, not the full run. [E57](docs/tests/E57.md) verified one infantry crossing on Slice 2, not the whole launch.
 
-**[Field Trials](docs/tests/E85.md)** · In play 20 Dec. Award confirmed, purchase untested. No growth credit. [Better AI parked](OWNER-DECISIONS.md#19-dec--campaign-first); its clock remains historical, not a dispatch.
+[Better AI parked](OWNER-DECISIONS.md#19-dec--campaign-first); its clock remains historical, not a dispatch.
 
 - [E10](docs/tests/E10.md): selected B after **losing**; a global test multiplier isn't movement earned in battle.
 - [E11](docs/tests/E11.md): held A after the matched loss; the control isolates selection, not possession or persistence.
@@ -14,42 +14,19 @@
 
 ## Active slots
 
-1. **[Deep Front restored first](docs/tests/deep-front.md#one-battlefield-per-capture-level), 18 Dec:** one [fixed map per region and depth](docs/designs/deep-front.md#production-plan), then stock seasons. Retain works and damage. Close X after [P87c/E77](docs/tests/E77.md). Cut both offset methods after [P90b](docs/tests/E80.md). [P92/E82](docs/tests/E82.md) found an unnamed destination and zero quote. [P94b/E84](docs/tests/E84.md) paid one without reversing the arrows. Cut About Face. [P96/E86](docs/tests/E86.md): The explicit request started 1918 on the server but the client crashed before deployment. No proof of both armies on B or of settlement. Last test [P98](workers/P98-contract.md): omit faction remaps. **Safety hold**, not a DLL authorization. [Review the loading conflict](ARCHITECTURE.md#switch-timing) before any new seal. Defer wire. First test clock 19 Dec 07:00:40 UTC; [P82](docs/tests/E72.md) exercised capture at 09:55. [Earlier engine route](OWNER-DECISIONS.md#19-dec--deep-front-engine-condition) requires both remap variants to fail in play. Home Front waits.
-2. [Lessons and doctrine](PLAN.md#2-lessons-and-doctrine--field-trials), started 19 Dec 21:04:31 UTC. [Last kit](workers/P99-contract.md): acknowledge the report to collect. Does the player get a real choice between equipment and trenches? Start a fresh Allied December campaign with the checked menu steps. Verify the point and spend it on infantry before the turn grant. [P85](workers/P85-contract.md) deferred; no depot retry.
+1. **[Deep Front](docs/designs/deep-front.md#production-plan):** fixed maps by region and depth, then stock seasons. Preserve works and damage. Restored first on 18 Dec. Started 19 Dec 07:00:40 UTC, [P82](docs/tests/E72.md) exercised capture at 09:55. [P96/E86](docs/tests/E86.md): client crash. [Last variant](workers/P98-contract.md) held. Never launch the early seal. Require [clearance and a new trigger](ARCHITECTURE.md#switch-timing). [Engine condition](OWNER-DECISIONS.md#19-dec--deep-front-engine-condition) unmet. Defer wire and Home Front.
+2. **Next expected: [Siege Trains](PLAN.md#2-rail-logistics--siege-trains), P100/E90 on 20 Dec.** Move 120 local capacity with a siege corps. Require both towns, cooldown and unchanged treasury. Not an extra march. Rail started 19 Dec 10:36:58, tested 14:07. Keep [P85](workers/P85-contract.md) deferred.
 
 ## Latest results · 20 Dec UTC
 
+- [P99/E89](docs/tests/E89.md): Acknowledging the report raised Research Points from 3 to 4 after a Minor Loss. The player spent one on Improved Helmets. Reopening showed 3 remaining, Infantry 1, Trench Warfare 0. Both choices were already affordable. P99 activated, b stopped on the warning, c and d did not attack without a clear green boundary. All five restored. P99e exited normally at 04:33:38, peak 79°C, restored 04:34:42. No German or balance claim.
 - 02:38 · Day 6 · [P97/E87](docs/tests/E87.md): P97 stopped on focus loss, 80.125°C. Both runs restored. P97b moved out despite glare in cover and on the climb. Late first view. Esc next but 14.82 s, not ≤10. Normal exit, 86.375°C. No full pass.
 - 02:04 · [Field Trials P99](workers/P99-contract.md) sealed offline at `1447f7f`. Seven hashes checked. Replay for the default December start deployed.
 - 01:51 · [P98](workers/P98-contract.md) sealed offline at `ecab573`. Early seal withheld: changing remaps alone leaves the [load conflict](ARCHITECTURE.md#switch-timing). No second attempt or DLL clearance.
 - [P96/E86](docs/tests/E86.md): The explicit request started 1918 on the server but the client crashed before deployment. No proof of both armies on B or of settlement.
-- [P95/E85](docs/tests/E85.md) · Two French companies counted before any kills. After a Minor Loss, acknowledging the completed mission paid one point (3→4). No turn passed. Time ran out before research, not a refused purchase.
+- [P95/E85](docs/tests/E85.md) · Lessons started 19 Dec 21:04:31 UTC, first tested 20 Dec. Two French companies counted before any kills. After a Minor Loss, acknowledging the completed mission paid one point (3→4). No turn passed. Time ran out before research, not a refused purchase.
 
-## Latest results · 19 Dec UTC
-
-- 23:51 · P95g cleared the tooltip, then lost focus after manager. STOP, 77.375°C, restored. h refused before staging like f. Pin intact afterwards but no cause recorded. Separate admission errors. Keep the same archive.
-- 23:31 · Sealed [Probe 1, explicit](workers/P96-contract.md) at `06edf57`. Private replay and all eleven hashes checked. See E86 above. Claude withdrew the earlier hook atlas. [Use the correction](ARCHITECTURE.md#conditional-engine-fallback) only if the engine gate opens.
-- 23:13 · P95 saw the correct opening reward, but time ran short before a first placement. b–e: two stalls at startup, lost focus and a menu tooltip mismatch. All five restored. f refused before staging. Nothing measured. Preserve the seal and all gates. Keep study command lines mentioning game executables away from play.
-- 21:39 · [P94–b/E84](docs/tests/E84.md): late startup focus recovery, then Basic 03 → Basic and 632→631. Placement failure record. Arrows unchanged. No infantry or Begin. Peaks 73.5/83.75°C, both restored.
-- 20:45 · [P93–b/E83](docs/tests/E83.md): Safe House objective stop, then both prices disappeared after scouting at Verdun, returned after research, second paid reveal at Châtillon. Peaks 77.75/80.125°C, restored. Started 16:44, first test 18:36.
-
-- 19:36 · [P92/E82](docs/tests/E82.md): upgrade button twice quoted zero, no destination. Left both trenches alone. No placement or price evidence from an actual order. Peak 81.375°C, restored.
-- 18:43 · [P91/E81](docs/tests/E81.md): Verdun paid 300 despite a 450 tooltip. Thionville revealed six infantry corps. Both Châtillon prices vanished, no reason or maximum shown, limit unverified. Peak 79.25°C, restored.
-- 17:53 · [P90–b/E80](docs/tests/E80.md): first run short before Engage, then German surrender. Immediate search and cache still at source. Two errors on reconnection. Peaks 83.25/82.125°C, both restored. Cut settlement offsets.
-- 16:36 · [P89–b/E79](docs/tests/E79.md): objective stop, then 900 Gold at empty Sézanne. One leg and cooldown as in the free control. Peaks 78.625/86.625°C, restored. Cut Reserve Trains (started 10:36:58, tested 14:07).
-- 15:14 · [P88/E78](docs/tests/E78.md): 91 pairs checked, one paid Basic still at source, none two rows back. Immediate readback unknown. Exit sequence started at 7:08 left, strategic Esc at 6:53. Peak 81.75°C, restored.
-- 14:12 · [P86–e/E76](docs/tests/E76.md): one STOP during map orders, three incomplete comparisons, then 900 Gold at Châtillon, both corps spent after one move. No extra leg. Peak 78.125°C, all restored. Cut the departure offer.
-- 11:37 · [P87–c/E77](docs/tests/E77.md): two startup stops, then sweep. A German company held X’s Basic. Transfer refused, no June. Green absent on last preview despite P report. Peaks 66.75/65.75/80.625°C, restored. Close this route.
-- 09:59 · [P82/E72](docs/tests/E72.md): X Basic changed hands facing 270°, listed for France before 73 unlocated removals. Cancellation took 10.8 s. Normal exit, 77.5°C, restored. No survival claim.
-- 09:23 · [P84/E74](docs/tests/E74.md): Mazerny refused I in rain. Fumay retained I for 300 Gold. Peak 72.875°C, restored. German siting only, no clearance, AI or trial claim.
-- 08:46 · [P83–c/E73](docs/tests/E73.md): two early stops, then Metz wet and blocked, Thionville I retained for 300. Extra loading still invalidated the run. Peaks 57.625/67/66.875°C, all restored. [P84](workers/P84-contract.md): count the click result and wait a minute before checking Continue.
-- 07:45 · [P80 and P80b/E70](docs/tests/E70.md): static warning stop then normal rain launch. Checked Allied Soldier setup in 22 s; 18 town panels but no confirmed rain, no purchase. Peaks 66.25/74.75°C, both restored.
-- 07:00 · [P81 and P81b/E71](docs/tests/E71.md): May push 4→3, 74 removals. 106,641 events lost at turn change and a BAD DATA assertion. Stopped at June preview; neither trench checked on return. Peaks 67.375/79.5°C, both restored. Lead: test one in-place handoff to the cache in May, stop after one battle if the owner check fails.
-- 06:06 · [P79 and P79b/E69](docs/tests/E69.md): normal exit after activation, then guarded stop at Historic Battles before operator input. Peak 68.5/63.875°C, both restored. Owner identified a remote desktop test and cleared the desktop. No campaign; [P81](workers/P81.md) needs a fresh agreement.
-- 04:53 · [P78/E68](docs/tests/E68.md): Day 5 German company moved at Bellicourt without Relief. Glare obscured the lower trench and cancellation took 26.53 s. Full run not certified. Normal exit, 75.250°C, restored.
-- 04:05 · [P77e/E67](docs/tests/E67.md): direct tactical exit retained a German purchase then allocation mismatch. No identified order, refusal or effect. Normal closure, 77.125°C, restored. [W89](workers/W89-report.md) offline rule started 18 Dec 21:54; first kit passive only.
-- 03:20 · P77c stopped before battle. A late second client left too little time to confirm closure. Guarded cleanup after fresh absence: removed, restored and 66 logs verified. Original peak 71.750°C, recovery 61.250°C. Not a normal exit.
-- 01:49 · [P76i/E66](docs/tests/E66.md): the French pair marched toward Y and both were lost. German infantry appeared, with no identifiable reserve order. Delayed deployment cancellation, gaps and two failed trench placements during loading. Normal exit, 79.5°C, restored. Earlier stops include P76g’s mistaken newsletter click; no form seen, external effect unknown.
+[19 Dec](docs/archive/PROGRESS-archive.md#19-dec-utc) · German Air Field I and Allied Second Section verified. No second rail move. Captured X did not prove retention. Cut both settlement offsets and About Face. Better AI parked until last.
 
 [18 Dec](docs/archive/PROGRESS-archive.md#18-dec-utc) · HQ Relief and both skirmishes passed on the trial build. Fixed extension cut. Returned works retained position even on a different dated map. No confirmed translation or transfer.
 
@@ -93,7 +70,7 @@
 | Supply order size | Logistics pilot | [1,000 Gold per order](docs/designs/preparation.md#supply-orders--08-pilot), not rail or a delivery delay | **Yes**, [P5 F04b–F07b](docs/tests/preparation.md#p5--one-order-settled), [E1 audit](docs/tests/E1.md): −1,000 Gold, +400 Supply, (5) → (4) | No, 0.8 only |
 | [Research labs and unlock economy](docs/designs/research.md) | XML-only labs and unlock payment cut | No implementation | No | No |
 | Frontline upkeep | [Cut: quote and settlement missing](docs/designs/upkeep.md); see [shared economy](docs/designs/campaign-v2.md#one-campaign-economy) | No | No | No |
-| Lessons and doctrine | COULD | Field Trials selected | No | No |
+| Lessons and doctrine | COULD | [Field Trials](docs/tests/E89.md) | Yes, French opening | No |
 | Belleau Waist | First play check | Skirmish; paint only, no forest effects | **Yes**, setup, movement and AI capture [A02–17](docs/tests/day2-results.md); [Central deployment and movement](docs/tests/E31.md) on Day 4 | 0.13 |
 | Bellicourt | Second play check | Ordinary skirmish; M7 untested | **Yes**, [C05c–C10](docs/tests/day2-results.md#p1--1024-utc--field-pass-y-interrupted) movement and AI capture; [Central deployment and movement](docs/tests/E30.md) on Day 4. Y transit unknown | 0.13 |
 | Bourlon | Third play check | Partial: sparse editor field, no working woods | No | No |
