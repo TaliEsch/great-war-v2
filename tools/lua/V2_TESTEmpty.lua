@@ -19,6 +19,7 @@ local function census(read)
         end
     end
     local found = read(-20000, 20000, true, visit)
+    -- P110/E100 pinned both Thionville command centres before any order.
     assert(found:sub(1, 1) ~= '?' and controls.P == '8180,-12380' and controls.G == '-7660,12420', 'scan')
     -- List every other Building type so a new class cannot pass for an empty field.
     table.sort(names)

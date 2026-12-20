@@ -283,10 +283,11 @@ forbid 26 'return V2Engine.Consume_Tactical_Return'
 forbid 27 'return V2Engine.Get_Object_Health'
 
 accept 28 'return V2Engine.Set_Native_Recreate(false)'
+reject incorrect_standard_library_use 'V2Engine.Set_Native_Recreate(1)' check_selene 28 -
 accept 29 'return V2Engine.KV_Get("c1"), PGServer.Get_Current_Front_Age()'
 for i in 25 26 27 29; do forbid "$i" 'return V2Engine.Set_Native_Recreate'; done
 for i in 28 29; do
-    for bad in io os debug PGGame V2Engine.Remove_Structure V2Engine.Set_Object_Health V2Engine.On_Before_Cache_Tactical; do
+    for bad in io os debug PGGame V2Engine.Safe_Invoke V2Engine.Remove_Structure V2Engine.Set_Object_Health V2Engine.On_Before_Cache_Tactical; do
         forbid "$i" "return $bad"
     done
     forbid "$i" 'V2Engine.Log = nil' W122 incorrect_standard_library_use
