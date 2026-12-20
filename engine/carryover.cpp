@@ -23,7 +23,7 @@ using carryover_spec::CarryoverSpec;
 using carryover_spec::HelperId;
 using carryover_spec::OffId;
 
-using RecreateStateFn = void(__fastcall*)();
+using RecreateStateFn = void(__fastcall*)(void* self);
 using CacheDataFn = void(__fastcall*)(void* self);
 using LoadSaveFn = bool(__fastcall*)(void* mgr, const void* settings, void* instance);
 
@@ -478,7 +478,7 @@ void op_set_before_cache_notify(BeforeCacheNotifyFn fn) {
     carryover_state().before_cache_notify.store(fn, std::memory_order_release);
 }
 
-void __fastcall detour_recreate_state() {
+void __fastcall detour_recreate_state(void* self) {
     CarryoverState& st = carryover_state();
     const bool allow = st.allow_native_recreate.exchange(true, std::memory_order_acq_rel);
     if (!allow) {
@@ -490,7 +490,7 @@ void __fastcall detour_recreate_state() {
     }
     if (st.orig_recreate != nullptr) {
         auto* orig = reinterpret_cast<RecreateStateFn>(st.orig_recreate);
-        orig();
+        orig(self);
     }
 }
 
@@ -515,17 +515,28 @@ void __fastcall detour_cache_data(void* self) {
     }
 }
 
+unsigned long bounded_caller_rva(const ObserveHost& host, std::uintptr_t ret_addr) {
+    const auto base = reinterpret_cast<std::uintptr_t>(host.image_base);
+    if (ret_addr < base || (ret_addr - base) >= host.image_size) {
+        return 0UL;
+    }
+    return static_cast<unsigned long>(ret_addr - base);
+}
+
 void handle_load_save_transition(CarryoverState& st, std::uintptr_t ret_addr) {
-    const auto base = reinterpret_cast<std::uintptr_t>(st.host.image_base);
-    const auto expected_ret = base + spec_addr(st.spec, AddrId::kRetTacticalReturn);
-    const unsigned long caller_rva = ret_addr >= base ? static_cast<unsigned long>(ret_addr - base) : 0UL;
+    const auto expected_ret =
+        reinterpret_cast<std::uintptr_t>(st.host.image_base) + spec_addr(st.spec, AddrId::kRetTacticalReturn);
+    const unsigned long caller_rva = bounded_caller_rva(st.host, ret_addr);
     const bool cached = st.battle_cached.exchange(false, std::memory_order_acq_rel);
     std::uint32_t region_id = kNoTacticalRegion;
     const bool in_region = read_tactical_region_id(st, region_id) && region_id != kNoTacticalRegion;
     const bool is_return = ret_addr == expected_ret && cached && in_region;
     st.tactical_return.store(is_return, std::memory_order_release);
-    if (!is_return && st.host.kv_clear != nullptr) {
-        st.host.kv_clear();
+    if (!is_return) {
+        st.allow_native_recreate.store(true, std::memory_order_release);
+        if (st.host.kv_clear != nullptr) {
+            st.host.kv_clear();
+        }
     }
     const char* kind = is_return ? "tactical_return" : "manual_load";
     std::array<char, 128> msg{};
