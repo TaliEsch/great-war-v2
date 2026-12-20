@@ -1,0 +1,145 @@
+"""Author the receiving side of an adjacent campaign field, before navigation is baked."""
+
+import json
+import re
+from pathlib import Path
+from xml.etree import ElementTree as ET
+
+import numpy as np
+
+from tools.maps import mapio, skirmish
+from tools.maps.fort_grid import PERIOD
+from tools.twwf.validation import integer, label, one, require, unique
+
+from . import identity, scene, zones
+from .cpd import CELL_SIZE, RESERVE_LANE, Passability
+from .sob import Objects
+from .ted import BASE, STEP, Terrain
+
+SOURCES = {"opening.ted", "next.ted", "CTRL.cpd", "CTRL.sob", "SHARED.sob"}
+ROLES = {**skirmish.STARTS, **{key + "_000": role for key, role in skirmish.CLAIMS.items()}}
+SECTORS = {k: "Capturable_Region_" + v for k, v in mapio.SECTORS.items()}
+
+
+def recipe(raw, parts):
+    """Check the complete donor inventory before opening any binary or XML."""
+    doc = json.loads(raw, object_pairs_hook=unique)
+    fields = {"pins", "leaf", "scene", "bounds", "home", "forward", "exits", "reserve", "north"}
+    require(isinstance(doc, dict) and doc.keys() == fields, "advance recipe")
+    require(re.fullmatch("V2_[A-Z0-9_]+", label(doc["leaf"])), "invalid field name")
+    require(parts.keys() == SOURCES and all(type(v) is bytes for v in parts.values()), "field inputs")
+    require({k: identity(v)["sha256"] for k, v in parts.items()} == doc["pins"], "field pins")
+    require(doc["forward"].keys() == {"A", "B"} and doc["north"].keys() == {"X", "Y"}, "flag pairs")
+    return doc
+
+
+def translated(spec):
+    """Only accept old command and exit sites wholly inside the shared Y interval."""
+    (west, low), (east, high) = spec["bounds"]
+    shift = CELL_SIZE * integer(spec["scene"]["shift"], 1)
+    require(shift % PERIOD[1] == 0 and low == -high and west == -east, "unaligned strip")
+    sites = {"S": spec["home"], **spec["exits"]}
+    require(spec["exits"] and all(re.fullmatch(r"[0-9]{3}", k) for k in spec["exits"]), "exit names")
+    targets = {
+        k: (integer(x, west, east - 1), integer(y, low + shift, high - 1) - shift) for k, (x, y) in sites.items()
+    }
+    require(len(set(targets.values())) == len(targets), "coincident sites")
+    return high - shift, targets
+
+
+def _claims(layer, seam):
+    # Preserve the irregular neutral line. Reassign only the receiving half's existing claims.
+    cells = layer.cells.copy()
+    claims = {name: 1 << slot for name, slot in layer.slots.items() if name.startswith("Capturable_Region_")}
+    require(claims.keys() == set(SECTORS.values()), "unexpected territorial labels")
+    owners = cells & sum(claims.values())
+    require(not np.any(owners & (owners - 1)), "ambiguous claim")
+    (west, south), (east, _) = layer.doc["bounds"]
+    left, bottom = zones.cell(cells.T.shape, (west, south))
+    right, top = zones.cell(cells.T.shape, (east, seam))
+    area = np.s_[bottom:top, left:right]
+    require(not np.any(owners[area] & ~(np.uint64(sum(claims[SECTORS[k]] for k in "SAB")))), "enemy claim on strip")
+    cells[area] ^= owners[area]
+    cells[area] |= claims[SECTORS["S"]]
+    require(not np.any(owners[top:] & claims[SECTORS["S"]]), "home extends beyond strip")
+    return cells
+
+
+def _transform(layer, shared, spec, z):
+    seam, inherited = translated(spec)
+    rows = spec["scene"]
+    join = scene.Join(
+        -z.shape[0] // 2 * CELL_SIZE,
+        seam,
+        spec["bounds"][1][1],
+        (rows["resume"] - z.shape[0] // 2) * CELL_SIZE,
+        rows["extra_rows"] * CELL_SIZE,
+    )
+    values = inherited | spec["forward"]
+    root = layer.root
+    group = mapio.group(root, "140")
+    seen = set()
+
+    def height(x, y):
+        i, j = zones.cell(z.T.shape, (x, y))
+        return float(z[j, i])
+
+    for name, obj in list(mapio.objects(root)):
+        role = name.removeprefix(skirmish.MAGNET + "_") if shared else ROLES[name]
+        if role in values:
+            require(role not in seen, "duplicate site")
+            seen.add(role)
+            point = values[role]
+        else:
+            x, y, _ = map(float, mapio.prop(obj, "POSITION_DATAPACK_CHUNK").text.split())
+            if shared and name.startswith(skirmish.MAGNET + "_") and y < 0:
+                # Old rear band would cut through a surviving trench. Keep only the measured side arrivals.
+                group.remove(obj)
+                continue
+            require(y >= seam, "prefab in receiving strip")
+            if name.startswith("P_"):
+                # The new end's destructible wire and sandbags follow the same terrain warp as TED scenery.
+                if y < join.resume:
+                    require(y >= seam + join.offset, "prop crosses seam")
+                    target = join.move(y)
+                    mapio.prop(
+                        obj, "POSITION_DATAPACK_CHUNK"
+                    ).text = f"{x:.6f} {target:.6f} {height(x, target) + 0.01:.6f}"
+                    mapio.prop(obj, "Z_OFFSET_DATAPACK_CHUNK").text = "0.010000"
+                continue
+            point = (x, y)
+        mapio.position(obj, name, point, height)
+    require(seen == (spec["exits"].keys() if shared else {"S", "A", "B"}), "missing site")
+    if shared:
+        layer.raw.text = _claims(layer, seam).tobytes().hex().upper()
+    for key, value in (
+        ("NAME", layer.path.stem),
+        ("DESC", layer.path.stem),
+        ("SOB_NAME", layer.path.name),
+        ("TED_NAME", spec["leaf"] + ".ted"),
+    ):
+        one(root, f'.//MicroChunk[@Name="SOB_INSTANCE_DATA_{key}_MICROCHUNK"]/String').text = value
+    result = ET.tostring(root, encoding="UTF-8", xml_declaration=True, short_empty_elements=False)
+    return Objects(layer.path, result)
+
+
+def draft(raw, parts):
+    """Build only source layers, never a substitute navigation mesh."""
+    spec = recipe(raw, parts)
+    old = Terrain(parts["opening.ted"])
+    data = scene.advance(old, Terrain(parts["next.ted"]), spec["scene"])
+    field = Terrain(data)
+    z = field.heights[BASE].astype("<f4") * np.float32(STEP)
+    dry = Passability(parts["CTRL.cpd"])
+    require(not dry.primary[:, :, RESERVE_LANE].any(), "expected dry control")
+    control = dry.with_elevations(z)
+    shared = control
+    for box in spec["reserve"]:
+        shared = Passability(shared).reserve(*box)
+    result = {"next.ted": data, "CTRL.cpd": control, "SHARED.cpd": shared}
+    for role in ("CTRL", "SHARED"):
+        key = role + ".sob"
+        layer = Objects(Path(spec["leaf"] + "_" + key), parts[key])
+        require(layer.cells.shape == field.shape and layer.doc["bounds"] == spec["bounds"], "field frame")
+        result[key] = _transform(layer, role == "SHARED", spec, z).serialize()
+    return result
