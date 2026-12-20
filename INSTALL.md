@@ -1,5 +1,7 @@
 # The Great War V2 · private preview 0.3
 
+**Looking for the 22 December checkpoint?** Use the [General 0.13 play card](docs/OWNER-TRIAL.md) with the separately supplied private kit.
+
 **Archived prototype, not a daily build or trial.** These are proposed assignments on stock terrain. They are not the two custom fields in the [daily](docs/DAILY.md). No launch authorized.
 
 ## What's in this build
