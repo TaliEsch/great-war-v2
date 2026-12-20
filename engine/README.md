@@ -1,26 +1,27 @@
-# Deep Front · Step 0 (load-only), Step 1 (observe) & Step 2 (deeper-map swap)
+# Deep Front · Step 0 (load-only), Step 1 (observe), Step 2 (deeper-map swap) & Step 3 (SaveLoad-safe Lua bridge)
 
 ## Interface
 - [P103b](../docs/tests/E93.md) changed fields via post-load `Switch_Instance` but lost the German opponent and corrupted HUD Supply. Step 0 proves the local server loads and releases an inert module; Step 1 observes battlefield selection without mutation; Step 2 swaps to a deeper battlefield on the first battle-selection call when and only when the data table exported from Lua maps `(region, depth >= 2, faction)` to a valid tactical instance.
 - `version.dll` forwards 17 named/ordinal Win64 exports. It resolves the absolute system DLL per call, refuses self-resolution and preserves the callee's last error. Absent `GetFileVersionInfoByHandle` returns 0 / `ERROR_CALL_NOT_IMPLEMENTED`.
 - One detached worker started from proxy `DllMain(DLL_PROCESS_ATTACH)` (with an idempotent fallback in forwarded calls), only when the host executable basename is `InstanceServerG64.exe`. Every other process returns immediately without spawning a thread, reading files or writing breadcrumbs. Host and module keep the no-op `entry.cpp`.
 - Only `InstanceServerG64.exe` beside the proxy, build 17044257 (full length and OS SHA-256 in `pin.hpp`), may load `TGWV2Host.dll`.
-- Sibling `tgwv2_run.marker`: exactly four ASCII lines, LF after each, no BOM, `step=0`, `step=1` or `step=2`:
+- Sibling `tgwv2_run.marker`: exactly four ASCII lines, LF after each, no BOM, `step=0`, `step=1`, `step=2` or `step=3`:
 
 ```text
 enable=1
-step=2
-run_id=P106
-log_dir=Z:\private\play-evidence\P106\loader
+step=3
+run_id=P107
+log_dir=Z:\private\play-evidence\P107\loader
 ```
 
-- When `step=1`, `version.dll` reads private `tgwv2_modules\step1.spec` (`schema=1`). When `step=2`, `version.dll` reads private `tgwv2_modules\step2.spec` (`schema=2`) and the Lua-exported map table `tgwv2_modules\step2.maps` (`schema=1`, LF-only ASCII, no BOM, no reparse points, `depth >= 2` only). Public source carries no build-specific RVAs, prologue byte runs, reverse-engineered struct offsets, or hardcoded region/map rules.
+- When `step=1`, `version.dll` reads private `tgwv2_modules\step1.spec` (`schema=1`). When `step=2`, `version.dll` reads private `tgwv2_modules\step2.spec` (`schema=2`) and the Lua-exported map table `tgwv2_modules\step2.maps` (`schema=1`, LF-only ASCII, no BOM, no reparse points, `depth >= 2` only). When `step=3`, `version.dll` reads private `tgwv2_modules\bridge.spec` (`schema=3`, `log_only=1|0`) and loads `TGWV2_LuaBridge.dll`. Public source carries no build-specific RVAs, prologue byte runs, reverse-engineered struct offsets, or hardcoded region/map rules.
 
 ## Invariants
 - ID `P[1-9][0-9]*[a-z]?` matches the final run folder. Absolute `Z:` route, at least one component before `play-evidence`, `[A-Za-z0-9_.-]+`, no trailing dots or reserved devices. Directory ≤238 bytes including drive, leaving room for a 10-digit PID.
-- Only the `version.dll` leaf accepts ASCII case variation. Directories match exactly. Only `tgwv2_modules` beside the proxy, `TGWV2Host.dll` → `TGWV2_DeepFront.dll`, system-only dependency search.
-- Three-layer rule: C++ provides the hook primitive and engine lookup only; which map belongs to which `(region, depth, faction)` comes solely from `step2.maps` (exported from Lua data tables). No Lua VM hook or sandbox loophole.
+- Only the `version.dll` leaf accepts ASCII case variation. Directories match exactly. Only `tgwv2_modules` beside the proxy, `TGWV2Host.dll` → `TGWV2_DeepFront.dll` or `TGWV2_LuaBridge.dll`, system-only dependency search.
+- Three-layer rule: C++ provides the hook primitive and engine lookup only; which map belongs to which `(region, depth, faction)` comes solely from `step2.maps` (exported from Lua data tables); gameplay rules stay in Lua. No sandbox loophole (`original_require` never touched).
 - Step 2 enforces `depth >= 2` twice (both during `maps.hpp` parse and at call time), always passes Call 3 (`reverse=1`) through untouched, resolves replacement instances strictly via the game's own CRC lookup function after live prologue and singleton vtable checks, validates every candidate pointer (vtable, name, IEEE CRC32, non-strategic flag), preserves `*out_marker_index` when `marker=-1`, and never writes raw bytes into game structs.
+- Step 3 (`TGWV2_LuaBridge.dll`) verifies all 28 LuaJIT C API prologues and both hook prologues (`Call_Global_Function` and `lua_close`) before installing any hook. It attaches a read-only `V2Engine` proxy via a metatable `__index` on `sandbox.localg` (wrapping `Utils.Sandbox.Sandbox.setup_custom_globals`) and blacklists every C closure via `Utils.SaveLoad.Functions.Blacklist_Function`, producing zero `Save_Table_Functions` index shift and surviving `PG_Save`/`PG_Load`. Every C closure is `noexcept`, never calls `lua_error` across Win64 SEH, returns `(nil, "ERR_*")` on invalid calls, and defaults to `log_only=1`. `TGWV2Host.dll` hosts a bounded RAM-only cross-VM KV store (`<=16` keys, `<=16` KiB/value, zero disk I/O).
 - Fail closed on every mismatch (pin, path, marker, spec, map table, `SizeOfImage`, hook or lookup prologue, module ABI, unreadable struct/vtable, `depth < 2`, unknown region, missing map, or strategic map): stock map returned verbatim with a logged reason.
 - [Runner boundary](../ARCHITECTURE.md#conditional-engine-fallback): the guard alone must verify physical paths, DLL identities, private marker, private spec, map table and new evidence directory outside the install, prevent aliases/substitution and prove restoration.
 
@@ -36,4 +37,6 @@ host=1 host_abi=1 module=1 module_abi=1 spec=1 spec_err=none table=1 table_err=n
 utc=<YYYY-MM-DDThh:mm:ssZ> event=swap seq=1 stage=preview caller_rva=0x<hex> reverse=0 obj_id=<u32> front=<u32> read=ok rida=<i32> region=<i32> faction=<ALLIED|GERMAN|UNKNOWN> cur_stars=<i32> max_stars=<i32> depth=<i32> front_age=<i32> battle_count=<i32> stock_marker=<i32> final_marker=<i32> stock_map=<NAME> stock_crc=0x<08x> inst_valid=1 chosen_map=<NAME> chosen_crc=0x<08x> override=<0|1> reason=<token>
 ```
 
-When Step 2 fails closed before arming, `armed=0`, `hooks=0`, host/module are released (`shutdown=1` if loaded and freed), and the log is flushed and closed immediately. When armed (`armed=1 shutdown=0`), the host remains resident and flushes every `event=swap` line immediately so launcher termination loses no bytes.
+- **Step 3 (`step3-<pid>.log`):** two header lines written under the host log lock (`mode=bridge log_only=<0|1> hooks=2 hook_err=none armed=1 shutdown=0`), followed by flushed ASCII `event=bridge_attach`, `event=bridge_detach`, `event=bridge_log`, `event=bridge_kv`, `event=bridge_readonly`, and `event=bridge_pcall_err` lines.
+
+When Step 2 or Step 3 fails closed before arming, `armed=0`, `hooks=0`, host/module are released (`shutdown=1` if loaded and freed), and the log is flushed and closed immediately. When armed (`armed=1 shutdown=0`), the host remains resident and flushes every event line immediately so launcher termination loses no bytes.

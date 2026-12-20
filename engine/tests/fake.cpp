@@ -3,11 +3,13 @@
 #include <array>
 #include <string_view>
 
+#include "bridge_spec.hpp"
 #include "maps.hpp"
 #include "marker.hpp"
 #include "spec.hpp"
 #include "step.hpp"
 #include "tests/fake_step1.hpp"
+#include "tests/fake_step3.hpp"
 
 namespace {
 using tgwv2::marker::parse;
@@ -21,11 +23,13 @@ static_assert(!tgwv2::version_path(LR"(Z:\app\VERSION.DLL.)", kVersion));
 constexpr std::string_view kGood = "enable=1\nstep=0\nrun_id=P104a\nlog_dir=Z:\\a.b_1-\\play-evidence\\P104a\\loader\n";
 constexpr std::string_view kStep1 = "enable=1\nstep=1\nrun_id=P105\nlog_dir=Z:\\a.b_1-\\play-evidence\\P105\\loader\n";
 constexpr std::string_view kStep2 = "enable=1\nstep=2\nrun_id=P106\nlog_dir=Z:\\a.b_1-\\play-evidence\\P106\\loader\n";
+constexpr std::string_view kStep3 = "enable=1\nstep=3\nrun_id=P107\nlog_dir=Z:\\a.b_1-\\play-evidence\\P107\\loader\n";
 static_assert(!parse(kGood).empty());
 static_assert(parse_config(kStep1).step == 1UL && !parse_config(kStep1).log_dir.empty());
 static_assert(parse_config(kStep2).step == 2UL && !parse_config(kStep2).log_dir.empty());
+static_assert(parse_config(kStep3).step == 3UL && !parse_config(kStep3).log_dir.empty());
 static_assert(
-    parse_config("enable=1\nstep=3\nrun_id=P106\nlog_dir=Z:\\x\\play-evidence\\P106\\loader\n").log_dir.empty());
+    parse_config("enable=1\nstep=4\nrun_id=P106\nlog_dir=Z:\\x\\play-evidence\\P106\\loader\n").log_dir.empty());
 static_assert(parse(kGood.substr(1)).empty());
 static_assert(parse(kGood.substr(0, kGood.size() - 1)).empty());
 static_assert(parse("enable=1\nstep=0\nrun_id=P104\nlog_dir=Z:\\loader\n").empty());
@@ -216,7 +220,9 @@ bool optional_export(HMODULE dll) {
 bool released(const tgwv2::Path& requested) {
     for (int attempt = 0; attempt < 200; ++attempt) {
         if (GetModuleHandleW(requested.data()) == nullptr) {
-            return GetModuleHandleW(L"TGWV2Host.dll") == nullptr && GetModuleHandleW(L"TGWV2_DeepFront.dll") == nullptr;
+            return GetModuleHandleW(L"TGWV2Host.dll") == nullptr &&
+                   GetModuleHandleW(L"TGWV2_DeepFront.dll") == nullptr &&
+                   GetModuleHandleW(L"TGWV2_LuaBridge.dll") == nullptr;
         }
         Sleep(10);
     }
@@ -258,12 +264,41 @@ int handle_write_spec(std::string_view mode) {
                ? 0
                : 31;
 }
+int handle_write_bridge_spec(std::string_view mode) {
+    tgwv2::Path path{};
+    if (!tgwv2::module_path(nullptr, path) || !tgwv2::sibling(path, L"tgwv2_modules\\bridge.spec")) {
+        return 32;
+    }
+    const DWORD bad_size = mode == "step3-write-spec-bad-size" ? 0x20000UL : 0UL;
+    const unsigned long log_only = mode == "step3-write-spec-writes" ? 0UL : 1UL;
+    const bool bad_hook = mode == "step3-write-spec-bad-hook";
+    const bool bad_api = mode == "step3-write-spec-bad-api";
+    return tgwv2::fake_step3::write_bridge_spec(path,
+                                                {
+                                                    .image_size_override = bad_size,
+                                                    .log_only = log_only,
+                                                    .corrupt_hook_prologue = bad_hook,
+                                                    .corrupt_api_prologue = bad_api,
+                                                })
+               ? 0
+               : 33;
+}
 bool is_step2_armed_mode(std::string_view mode) {
     return mode == "step2-positive" || mode == "step2-marker-override" || mode == "step2-unknown-region" ||
            mode == "step2-missing-map" || mode == "step2-strategic-map" || mode == "step2-bad-mgr";
 }
+struct Step3Baseline {
+    unsigned char orig_cg = 0;
+    unsigned char orig_lc = 0;
+};
+Step3Baseline capture_step3_baseline() {
+    tgwv2::fake_step3::init_world();
+    const auto* cg = reinterpret_cast<const unsigned char*>(&tgwv2::fake_step3::fake_call_global_function);
+    const auto* lc = reinterpret_cast<const unsigned char*>(&tgwv2::fake_step3::fake_lua_close);
+    return {.orig_cg = cg[0], .orig_lc = lc[0]};
+}
 int finish_proxy(HMODULE dll, const tgwv2::Path& requested, std::string_view mode,
-                 const tgwv2::fake_step1::BaselineBatch& baseline) {
+                 const tgwv2::fake_step1::BaselineBatch& baseline, const Step3Baseline& step3_base) {
     if (mode != "nocall") {
         if (const int failed = check_exports(dll); failed != 0) {
             return failed;
@@ -275,17 +310,32 @@ int finish_proxy(HMODULE dll, const tgwv2::Path& requested, std::string_view mod
     if (is_step2_armed_mode(mode)) {
         return tgwv2::fake_step1::verify_step2_swap(baseline, mode);
     }
+    if (mode == "step3-positive" || mode == "step3-writes") {
+        return tgwv2::fake_step3::verify_step3_bridge(step3_base.orig_cg, step3_base.orig_lc, mode == "step3-positive");
+    }
     if (FreeLibrary(dll) == 0) {
         return 8;
     }
     return released(requested) ? 0 : 9;
 }
+bool is_write_spec_mode(std::string_view mode) {
+    return mode.starts_with("step1-write-spec") || mode.starts_with("step2-write-spec") ||
+           mode.starts_with("step3-write-spec");
+}
+int handle_write_mode(std::string_view mode) {
+    if (mode.starts_with("step3-write-spec")) {
+        return handle_write_bridge_spec(mode);
+    }
+    return handle_write_spec(mode);
+}
 int exercise(std::string_view mode) {
-    if (mode.starts_with("step1-write-spec") || mode.starts_with("step2-write-spec")) {
-        return handle_write_spec(mode);
+    if (is_write_spec_mode(mode)) {
+        return handle_write_mode(mode);
     }
     const bool armed_mode = mode == "step1-positive" || mode == "step1-bad-vtable" || is_step2_armed_mode(mode);
+    const bool step3_mode = mode == "step3-positive" || mode == "step3-writes";
     const auto baseline = armed_mode ? tgwv2::fake_step1::capture_baseline() : tgwv2::fake_step1::BaselineBatch{};
+    const auto step3_base = step3_mode ? capture_step3_baseline() : Step3Baseline{};
     const auto* const leaf = mode == "elsewhere" ? L"other\\version.dll" : L"version.dll";
     tgwv2::Path path{};
     if (!tgwv2::module_path(nullptr, path) || !tgwv2::sibling(path, leaf)) {
@@ -299,7 +349,7 @@ int exercise(std::string_view mode) {
     if (!tgwv2::exact_path(dll, path)) {
         return 3;
     }
-    return finish_proxy(dll, requested, mode, baseline);
+    return finish_proxy(dll, requested, mode, baseline, step3_base);
 }
 } // namespace
 int main(int argc, const char* const* argv) {

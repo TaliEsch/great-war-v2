@@ -228,3 +228,77 @@ check_step2_case() (
 for scenario in step2-other step2-bad-pin step2-no-table step2-bad-table-depth1 step2-bad-find-prologue step2-positive step2-marker-override step2-unknown-region step2-missing-map step2-strategic-map step2-bad-mgr; do
     check_step2_case "$scenario"
 done
+check_step3_case() (
+    local name=$1 exe=InstanceServerG64.exe line1='' line2='' marker=tgwv2_run.marker
+    mkdir "$name"; cd "$name"
+    local dir=$PWD/play-evidence/P107a/loader
+    mkdir -p "$dir"
+    cp -r "$prod/tgwv2_modules" .
+    cp "$scratch/version.dll" .
+    printf 'enable=1\nstep=3\nrun_id=P107a\nlog_dir=Z:%s\n' "${dir//\//\\}" > "$marker"
+    cp "$scratch/fake.exe" "$exe"
+    case $name in
+        step3-other) exe=Other.exe; mv InstanceServerG64.exe "$exe" ;;
+        step3-bad-pin) cp "$prod/version.dll" .
+            line1='step=3 trigger=attach marker=1 path=1 match=0 pin_err=24'
+            line2='host=0 host_abi=0 module=0 module_abi=0 spec=0 spec_err=skipped mode=bridge log_only=1 hooks=0 hook_err=skipped armed=0 shutdown=0' ;;
+        step3-no-spec)
+            line1='step=3 trigger=attach marker=1 path=1 match=1 pin_err=0'
+            line2='host=1 host_abi=1 module=0 module_abi=0 spec=0 spec_err=open mode=bridge log_only=1 hooks=0 hook_err=skipped armed=0 shutdown=1' ;;
+        step3-bad-spec) printf 'schema=99\n' > tgwv2_modules/bridge.spec
+            line1='step=3 trigger=attach marker=1 path=1 match=1 pin_err=0'
+            line2='host=1 host_abi=1 module=0 module_abi=0 spec=0 spec_err=parse mode=bridge log_only=1 hooks=0 hook_err=skipped armed=0 shutdown=1' ;;
+        step3-bad-imagesize)
+            timeout 30 "${isolated[@]}" "$wine/wine" "$PWD/$exe" step3-write-spec-bad-size >spec-output 2>&1 || fail "$name: write spec"
+            line1='step=3 trigger=attach marker=1 path=1 match=1 pin_err=0'
+            line2='host=1 host_abi=1 module=0 module_abi=0 spec=0 spec_err=image_size mode=bridge log_only=1 hooks=0 hook_err=skipped armed=0 shutdown=1' ;;
+        step3-bad-api-prologue)
+            timeout 30 "${isolated[@]}" "$wine/wine" "$PWD/$exe" step3-write-spec-bad-api >spec-output 2>&1 || fail "$name: write spec"
+            line1='step=3 trigger=attach marker=1 path=1 match=1 pin_err=0'
+            line2='host=1 host_abi=1 module=1 module_abi=1 spec=1 spec_err=none mode=bridge log_only=1 hooks=0 hook_err=api_prologue armed=0 shutdown=1' ;;
+        step3-bad-hook-prologue)
+            timeout 30 "${isolated[@]}" "$wine/wine" "$PWD/$exe" step3-write-spec-bad-hook >spec-output 2>&1 || fail "$name: write spec"
+            line1='step=3 trigger=attach marker=1 path=1 match=1 pin_err=0'
+            line2='host=1 host_abi=1 module=1 module_abi=1 spec=1 spec_err=none mode=bridge log_only=1 hooks=0 hook_err=prologue_mismatch armed=0 shutdown=1' ;;
+        step3-positive)
+            timeout 30 "${isolated[@]}" "$wine/wine" "$PWD/$exe" step3-write-spec >spec-output 2>&1 || fail "$name: write spec"
+            line1='step=3 trigger=attach marker=1 path=1 match=1 pin_err=0'
+            line2='host=1 host_abi=1 module=1 module_abi=1 spec=1 spec_err=none mode=bridge log_only=1 hooks=2 hook_err=none armed=1 shutdown=0' ;;
+        step3-writes)
+            timeout 30 "${isolated[@]}" "$wine/wine" "$PWD/$exe" step3-write-spec-writes >spec-output 2>&1 || fail "$name: write spec"
+            line1='step=3 trigger=attach marker=1 path=1 match=1 pin_err=0'
+            line2='host=1 host_abi=1 module=1 module_abi=1 spec=1 spec_err=none mode=bridge log_only=0 hooks=2 hook_err=none armed=1 shutdown=0' ;;
+    esac
+    timeout 30 "${isolated[@]}" "$wine/wine" "$PWD/$exe" "$name" >wine-output 2>&1 || fail "$name: step3 test ($?)"
+    shopt -s nullglob dotglob
+    local files=("$dir"/*)
+    if [[ -z $line2 ]]; then
+        [[ ${#files[@]} == 0 ]] || fail "$name: unexpected log"
+    else
+        [[ ${#files[@]} == 1 && ${files[0]##*/} =~ ^step3-([1-9][0-9]*)\.log$ ]] || fail "$name: expected one step3 log"
+        local pid=${BASH_REMATCH[1]} utc
+        utc=$(cut -d' ' -f1 < "${files[0]}" | head -1)
+        [[ $utc =~ ^utc=[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$ ]] || fail "$name: UTC"
+        printf '%s process=InstanceServerG64.exe pid=%s revision=%s build=17044257 %s\n%s\n' \
+            "$utc" "$pid" "$revision" "$line1" "$line2" | cmp -s - <(head -n 2 "${files[0]}") || fail "$name: header bytes"
+        if [[ $name == step3-positive ]]; then
+            grep -q 'event=bridge_attach vm=1 mode=sandbox_metatable blacklist=1$' "${files[0]}" || fail "$name: attach"
+            grep -q 'event=bridge_readonly vm=1$' "${files[0]}" || fail "$name: readonly"
+            grep -q 'event=bridge_log vm=1 level=INFO msg=hello_bridge$' "${files[0]}" || fail "$name: bridge_log"
+            grep -q 'event=bridge_pcall_err vm=1 status=2 err=synth_err$' "${files[0]}" || fail "$name: pcall_err"
+            grep -q 'event=bridge_kv vm=1 op=set dry_run=1 key=df.key$' "${files[0]}" || fail "$name: kv dry_run"
+            grep -q 'event=bridge_detach vm=1 calls=' "${files[0]}" || fail "$name: detach"
+        elif [[ $name == step3-writes ]]; then
+            grep -q 'event=bridge_attach vm=1 mode=sandbox_metatable blacklist=1$' "${files[0]}" || fail "$name: attach1"
+            grep -q 'event=bridge_attach vm=2 mode=sandbox_metatable blacklist=1$' "${files[0]}" || fail "$name: attach2"
+            grep -q 'event=bridge_kv vm=1 op=set dry_run=0 key=df.key$' "${files[0]}" || fail "$name: kv set"
+            grep -q 'event=bridge_kv vm=2 op=del dry_run=0 key=df.key$' "${files[0]}" || fail "$name: kv del"
+            grep -q 'event=bridge_detach vm=2 calls=' "${files[0]}" || fail "$name: detach2"
+            grep -q 'event=bridge_detach vm=1 calls=' "${files[0]}" || fail "$name: detach1"
+        fi
+    fi
+    echo "Step 3 synthetic: $name"
+)
+for scenario in step3-other step3-bad-pin step3-no-spec step3-bad-spec step3-bad-imagesize step3-bad-api-prologue step3-bad-hook-prologue step3-positive step3-writes; do
+    check_step3_case "$scenario"
+done
