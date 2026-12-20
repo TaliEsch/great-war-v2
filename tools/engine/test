@@ -95,3 +95,65 @@ check_case() (
 for scenario in production positive uppercase nocall elsewhere other digest no-marker extra truncated missing hostless wrong-abi; do
     check_case "$scenario"
 done
+check_step1_case() (
+    local name=$1 exe=InstanceServerG64.exe line1='' line2='' expect_obs=0 marker=tgwv2_run.marker
+    mkdir "$name"; cd "$name"
+    local dir=$PWD/play-evidence/P105a/loader
+    mkdir -p "$dir"
+    cp -r "$prod/tgwv2_modules" .
+    cp "$scratch/version.dll" .
+    printf 'enable=1\nstep=1\nrun_id=P105a\nlog_dir=Z:%s\n' "${dir//\//\\}" > "$marker"
+    cp "$scratch/fake.exe" "$exe"
+    case $name in
+        step1-other) exe=Other.exe; mv InstanceServerG64.exe "$exe" ;;
+        step1-bad-pin) cp "$prod/version.dll" .
+            line1='step=1 trigger=attach marker=1 path=1 match=0 pin_err=24'
+            line2='host=0 host_abi=0 module=0 module_abi=0 spec=0 spec_err=skipped mode=observe hooks=0 hook_err=skipped armed=0 shutdown=0' ;;
+        step1-no-spec)
+            line1='step=1 trigger=attach marker=1 path=1 match=1 pin_err=0'
+            line2='host=1 host_abi=1 module=0 module_abi=0 spec=0 spec_err=open mode=observe hooks=0 hook_err=skipped armed=0 shutdown=1' ;;
+        step1-bad-spec) printf 'schema=99\n' > tgwv2_modules/step1.spec
+            line1='step=1 trigger=attach marker=1 path=1 match=1 pin_err=0'
+            line2='host=1 host_abi=1 module=0 module_abi=0 spec=0 spec_err=parse mode=observe hooks=0 hook_err=skipped armed=0 shutdown=1' ;;
+        step1-bad-imagesize)
+            timeout 30 "${isolated[@]}" "$wine/wine" "$PWD/$exe" step1-write-spec-bad-size >spec-output 2>&1 || fail "$name: write spec"
+            line1='step=1 trigger=attach marker=1 path=1 match=1 pin_err=0'
+            line2='host=1 host_abi=1 module=0 module_abi=0 spec=0 spec_err=image_size mode=observe hooks=0 hook_err=skipped armed=0 shutdown=1' ;;
+        step1-bad-prologue)
+            timeout 30 "${isolated[@]}" "$wine/wine" "$PWD/$exe" step1-write-spec-bad-prologue >spec-output 2>&1 || fail "$name: write spec"
+            line1='step=1 trigger=attach marker=1 path=1 match=1 pin_err=0'
+            line2='host=1 host_abi=1 module=1 module_abi=1 spec=1 spec_err=none mode=observe hooks=0 hook_err=prologue_mismatch armed=0 shutdown=1' ;;
+        step1-positive|step1-bad-vtable)
+            timeout 30 "${isolated[@]}" "$wine/wine" "$PWD/$exe" step1-write-spec >spec-output 2>&1 || fail "$name: write spec"
+            line1='step=1 trigger=attach marker=1 path=1 match=1 pin_err=0'
+            line2='host=1 host_abi=1 module=1 module_abi=1 spec=1 spec_err=none mode=observe hooks=1 hook_err=none armed=1 shutdown=0'
+            expect_obs=4 ;;
+    esac
+    timeout 30 "${isolated[@]}" "$wine/wine" "$PWD/$exe" "$name" >wine-output 2>&1 || fail "$name: step1 test ($?)"
+    shopt -s nullglob dotglob
+    local files=("$dir"/*)
+    if [[ -z $line2 ]]; then
+        [[ ${#files[@]} == 0 ]] || fail "$name: unexpected log"
+    else
+        [[ ${#files[@]} == 1 && ${files[0]##*/} =~ ^step1-([1-9][0-9]*)\.log$ ]] || fail "$name: expected one step1 log"
+        local pid=${BASH_REMATCH[1]} utc
+        utc=$(cut -d' ' -f1 < "${files[0]}" | head -1)
+        [[ $utc =~ ^utc=[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$ ]] || fail "$name: UTC"
+        printf '%s process=InstanceServerG64.exe pid=%s revision=%s build=17044257 %s\n%s\n' \
+            "$utc" "$pid" "$revision" "$line1" "$line2" | cmp -s - <(head -n 2 "${files[0]}") || fail "$name: header bytes"
+        local total_lines
+        total_lines=$(wc -l < "${files[0]}")
+        [[ $total_lines == $((2 + expect_obs)) ]] || fail "$name: expected $((2 + expect_obs)) lines, got $total_lines"
+        if [[ $name == step1-positive ]]; then
+            grep -q 'event=observe seq=1 stage=preview .* reverse=0 obj_id=101 front=0 read=ok rida=19 region=32 faction=ALLIED cur_stars=4 max_stars=4 depth=1 front_age=17 battle_count=0 marker=0 stock_map=SYNTH_MAP_LONG_NAME_1916 .* inst_valid=1 override=0$' "${files[0]}" || fail "$name: seq 1"
+            grep -q 'event=observe seq=3 stage=reverse .* reverse=1 obj_id=202 front=0 read=ok rida=32 region=19 faction=GERMAN cur_stars=3 max_stars=4 depth=2 front_age=17 battle_count=0 marker=1 stock_map=SYNTH_SHORT .* inst_valid=1 override=0$' "${files[0]}" || fail "$name: seq 3"
+            grep -q 'event=observe seq=4 stage=launch .* reverse=0 obj_id=101 front=0 read=ok rida=19 region=32 faction=ALLIED cur_stars=4 max_stars=4 depth=1 front_age=17 battle_count=0 marker=0 stock_map=SYNTH_MAP_LONG_NAME_1916 .* inst_valid=1 override=0$' "${files[0]}" || fail "$name: seq 4"
+        elif [[ $name == step1-bad-vtable ]]; then
+            grep -q 'event=observe seq=1 stage=preview .* read=defender_vt .* stock_map=SYNTH_MAP_LONG_NAME_1916 .* inst_valid=1 override=0$' "${files[0]}" || fail "$name: bad vtable seq 1"
+        fi
+    fi
+    echo "Step 1 synthetic: $name"
+)
+for scenario in step1-other step1-bad-pin step1-no-spec step1-bad-spec step1-bad-imagesize step1-bad-prologue step1-positive step1-bad-vtable; do
+    check_step1_case "$scenario"
+done

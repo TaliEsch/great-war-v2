@@ -6,10 +6,10 @@ out=$1
 prepare "${out%/*}"
 (
     cd "$scratch"
-    for unit in entry host module version probe; do compile "$unit"; done
+    for unit in entry host hook module observe version probe; do compile "$unit"; done
     proxy
-    dll TGWV2Host entry.o host.o
-    dll TGWV2_DeepFront entry.o module.o
+    dll TGWV2Host entry.o host.o hook.o
+    dll TGWV2_DeepFront entry.o module.o observe.o
     bash "$root/tools/engine/audit" "$revision"
 )
 stage=$scratch/stage
@@ -20,4 +20,4 @@ clean
 # Same filesystem; -n can report success after skipping a late destination.
 mv -nT --no-copy -- "$stage" "$out"
 [[ ! -e $stage ]] || fail 'destination appeared during build'
-echo "Step 0 revision=$revision build=17044257 hooks=0"
+echo "Step 0/1 revision=$revision build=17044257"

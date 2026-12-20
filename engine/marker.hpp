@@ -4,6 +4,10 @@
 #include <array>
 #include <string_view>
 namespace tgwv2::marker {
+struct Config {
+    unsigned long step = 0;
+    std::string_view log_dir;
+};
 constexpr bool digit(char c) {
     return c >= '0' && c <= '9';
 }
@@ -43,7 +47,7 @@ constexpr bool component(std::string_view name) {
     return !name.empty() && name.back() != '.' && std::ranges::all_of(name, simple) && !reserved(name);
 }
 constexpr bool route(std::string_view path, std::string_view run) {
-    constexpr std::string_view kTail = "\\step0-4294967295.log";
+    constexpr std::string_view kTail = "\\step1-4294967295.log";
     if (path.size() < 10 || !path.starts_with("Z:\\") || path.size() + kTail.size() >= 260 ||
         !path.ends_with("\\loader")) {
         return false;
@@ -66,13 +70,23 @@ constexpr bool route(std::string_view path, std::string_view run) {
     }
     return true;
 }
-constexpr std::string_view parse(std::string_view text) {
-    constexpr std::string_view kStart = "enable=1\nstep=0\nrun_id=";
+constexpr Config parse_config(std::string_view text) {
+    constexpr std::string_view kHead = "enable=1\nstep=";
+    constexpr std::string_view kRun = "\nrun_id=";
     constexpr std::string_view kLog = "\nlog_dir=";
-    if (!text.starts_with(kStart) || !text.ends_with('\n')) {
+    if (!text.starts_with(kHead) || !text.ends_with('\n') || text.size() <= kHead.size() + 1U) {
         return {};
     }
-    text.remove_prefix(kStart.size());
+    text.remove_prefix(kHead.size());
+    const char step_char = text.front();
+    if (step_char != '0' && step_char != '1') {
+        return {};
+    }
+    text.remove_prefix(1);
+    if (!text.starts_with(kRun)) {
+        return {};
+    }
+    text.remove_prefix(kRun.size());
     text.remove_suffix(1);
     const auto stop = text.find(kLog);
     if (stop == std::string_view::npos) {
@@ -80,11 +94,14 @@ constexpr std::string_view parse(std::string_view text) {
     }
     const auto run = text.substr(0, stop);
     text.remove_prefix(stop + kLog.size());
-    const auto path = text;
-    if (!valid_id(run) || !route(path, run)) {
+    if (!valid_id(run) || !route(text, run)) {
         return {};
     }
-    return path;
+    return {.step = static_cast<unsigned long>(step_char - '0'), .log_dir = text};
+}
+constexpr std::string_view parse(std::string_view text) {
+    const auto cfg = parse_config(text);
+    return cfg.step == 0UL ? cfg.log_dir : std::string_view{};
 }
 } // namespace tgwv2::marker
 #endif

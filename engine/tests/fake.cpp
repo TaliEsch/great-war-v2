@@ -4,10 +4,13 @@
 #include <string_view>
 
 #include "marker.hpp"
+#include "spec.hpp"
 #include "step.hpp"
+#include "tests/fake_step1.hpp"
 
 namespace {
 using tgwv2::marker::parse;
+using tgwv2::marker::parse_config;
 constexpr auto kVersion = LR"(Z:\app\version.dll)";
 static_assert(tgwv2::version_path(LR"(Z:\app\VERSION.dll)", kVersion));
 static_assert(tgwv2::version_path(LR"(Z:\app\VERSION.DLL)", kVersion));
@@ -15,7 +18,11 @@ static_assert(!tgwv2::version_path(LR"(Z:\APP\VERSION.DLL)", kVersion));
 static_assert(!tgwv2::version_path(LR"(Z:\app\VERSI~1.DLL)", kVersion));
 static_assert(!tgwv2::version_path(LR"(Z:\app\VERSION.DLL.)", kVersion));
 constexpr std::string_view kGood = "enable=1\nstep=0\nrun_id=P104a\nlog_dir=Z:\\a.b_1-\\play-evidence\\P104a\\loader\n";
+constexpr std::string_view kStep1 = "enable=1\nstep=1\nrun_id=P105\nlog_dir=Z:\\a.b_1-\\play-evidence\\P105\\loader\n";
 static_assert(!parse(kGood).empty());
+static_assert(parse_config(kStep1).step == 1UL && !parse_config(kStep1).log_dir.empty());
+static_assert(
+    parse_config("enable=1\nstep=2\nrun_id=P105\nlog_dir=Z:\\x\\play-evidence\\P105\\loader\n").log_dir.empty());
 static_assert(parse(kGood.substr(1)).empty());
 static_assert(parse(kGood.substr(0, kGood.size() - 1)).empty());
 static_assert(parse("enable=1\nstep=0\nrun_id=P104\nlog_dir=Z:\\loader\n").empty());
@@ -45,6 +52,28 @@ constexpr bool length_check() {
     return true;
 }
 static_assert(length_check());
+constexpr bool spec_check() {
+    constexpr std::string_view kGoodSpec =
+        "schema=1\nbuild=17044257\npatch_len=5\nprologue=00112233445566778899aabbccddeeff\n"
+        "image_size=0x10000\nhook_rva=0x1000\ncall_preview_rva=0x1100\ncall_bind_rva=0x1200\n"
+        "call_reverse_rva=0x1300\ncall_launch_rva=0x1400\ncall_autoresolve_rva=0x0\n"
+        "obj_mgr_ptr_rva=0x2000\nobj_mgr_find_slot=0x10\ncomp_id_ptr_rva=0x2010\nregion_map_rva=0x2020\n"
+        "region_vt_rva=0x2030\nregion_vt2_rva=0x2040\ninst_vt_rva=0x2050\ninst_base_vt_rva=0x2060\n"
+        "off_go_type=0x8\noff_go_comps=0x10\noff_type_slots=0x8\n"
+        "off_reg_size=0x60\noff_reg_type=0x8\noff_reg_owner=0x10\noff_reg_stars=0x14\noff_reg_max_stars=0x18\n"
+        "off_reg_front_ages=0x20\noff_reg_battle_counts=0x38\noff_reg_vt2=0x50\n"
+        "off_rtype_id=0x8\noff_rtype_fronts=0x10\noff_front_stride=0x10\n"
+        "off_map_is_nil=0x19\noff_map_key=0x1c\noff_map_val=0x20\n"
+        "off_inst_size=0x60\noff_inst_name=0x8\noff_inst_crc=0x28\noff_inst_strategic=0x30\n";
+    tgwv2::spec::Step1Spec parsed{};
+    if (!tgwv2::spec::parse(kGoodSpec, parsed) || parsed.prologue_len != 16UL || parsed.patch_len != 5UL) {
+        return false;
+    }
+    return !tgwv2::spec::parse(kGoodSpec.substr(1), parsed) &&
+           !tgwv2::spec::parse(kGoodSpec.substr(0, kGoodSpec.size() - 1U), parsed);
+}
+static_assert(spec_check());
+static_assert(tgwv2::ieee_crc32_upper("123456789") == 0xCBF43926U);
 
 template <typename Fn> Fn get(HMODULE dll, const char* name) {
     auto* proc = reinterpret_cast<Fn>(GetProcAddress(dll, name));
@@ -160,34 +189,50 @@ int check_exports(HMODULE dll) {
     }
     return 0;
 }
+int handle_write_spec(std::string_view mode) {
+    tgwv2::Path path{};
+    if (!tgwv2::module_path(nullptr, path) || !tgwv2::sibling(path, L"tgwv2_modules\\step1.spec")) {
+        return 30;
+    }
+    const DWORD bad_size = mode == "step1-write-spec-bad-size" ? 0x1234000UL : 0UL;
+    const bool bad_pro = mode == "step1-write-spec-bad-prologue";
+    return tgwv2::fake_step1::write_fake_spec(path, bad_size, bad_pro) ? 0 : 31;
+}
+int finish_proxy(HMODULE dll, const tgwv2::Path& requested, std::string_view mode,
+                 const tgwv2::fake_step1::BaselineBatch& baseline) {
+    if (mode != "nocall") {
+        if (const int failed = check_exports(dll); failed != 0) {
+            return failed;
+        }
+    }
+    if (mode == "step1-positive" || mode == "step1-bad-vtable") {
+        return tgwv2::fake_step1::verify_armed_readonly(baseline, mode == "step1-bad-vtable");
+    }
+    if (FreeLibrary(dll) == 0) {
+        return 8;
+    }
+    return released(requested) ? 0 : 9;
+}
 int exercise(std::string_view mode) {
-    const bool upper = mode == "uppercase";
+    if (mode.starts_with("step1-write-spec")) {
+        return handle_write_spec(mode);
+    }
+    const bool armed_mode = mode == "step1-positive" || mode == "step1-bad-vtable";
+    const auto baseline = armed_mode ? tgwv2::fake_step1::capture_baseline() : tgwv2::fake_step1::BaselineBatch{};
     const auto* const leaf = mode == "elsewhere" ? L"other\\version.dll" : L"version.dll";
     tgwv2::Path path{};
     if (!tgwv2::module_path(nullptr, path) || !tgwv2::sibling(path, leaf)) {
         return 1;
     }
     auto requested = path;
-    if (upper && !tgwv2::sibling(requested, L"VERSION.DLL")) {
+    if (mode == "uppercase" && !tgwv2::sibling(requested, L"VERSION.DLL")) {
         return 10;
     }
     HMODULE dll = LoadLibraryExW(requested.data(), nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
     if (!tgwv2::exact_path(dll, path)) {
         return 3;
     }
-    if (mode != "nocall") {
-        const int failed = check_exports(dll);
-        if (failed != 0) {
-            return failed;
-        }
-    }
-    if (FreeLibrary(dll) == 0) {
-        return 8;
-    }
-    if (!released(requested)) {
-        return 9;
-    }
-    return 0;
+    return finish_proxy(dll, requested, mode, baseline);
 }
 } // namespace
 int main(int argc, const char* const* argv) {
