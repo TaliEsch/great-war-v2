@@ -35,7 +35,7 @@ This plan and [ARCHITECTURE.md](ARCHITECTURE.md) are the project overview for ea
 
 ### 2. Rail logistics · Ration Sidings
 
-**Expand the depot or feed the garrison?** [P101/E91](workers/P101-contract.md), 20 Dec: spend 400 Gold for a canteen with a ration siding (+100 pipeline) instead of 700 for a larger depot (+200). These are alternatives for the next purchase, not mutually exclusive buildings. Require both offers, a paid unlock and construction, a reselected 400→500 at Noyon and an unchanged 400 at Laon. Cut if the siding adds nothing. No depot change or claim of a track network.
+**Expand the depot or feed the garrison?** [P101/E91](workers/P101-contract.md), 20 Dec: spend 400 Gold for a canteen with a ration siding (+100 pipeline) instead of 700 for a larger depot (+200). These are alternatives for the next purchase, not mutually exclusive buildings. Require both offers, a paid unlock and construction, a reselected 400→500 at Noyon and an unchanged 400 at Laon. P101 could not see the unlock. [P101b](workers/P101-contract.md#p101b--frame-the-infantry-unlock) keeps the same kit and frames the upper Infantry branch before choosing. Cut if the siding adds nothing. No depot change or claim of a track network.
 
 **Cut Siege Trains.** [P100/E90](docs/tests/E90.md): Compiègne lost 120. Soissons kept 720 despite the spent gun arriving with a tooltip promising 120. No evidence about later battles.
 
