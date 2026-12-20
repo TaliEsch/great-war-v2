@@ -34,7 +34,8 @@ template <typename Fn, typename... Args> auto forward(const char* name, Args... 
     Result result{};
     DWORD error =
         std::string_view(name) == "GetFileVersionInfoByHandle" ? ERROR_CALL_NOT_IMPLEMENTED : ERROR_PROC_NOT_FOUND;
-    if (self != nullptr && proc != nullptr && owner(reinterpret_cast<LPCWSTR>(proc)) != self) {
+    HMODULE target = proc == nullptr ? nullptr : owner(reinterpret_cast<LPCWSTR>(proc));
+    if (self != nullptr && target != nullptr && target != self) {
         SetLastError(before);
         result = reinterpret_cast<Fn>(proc)(args...);
         error = GetLastError();
@@ -53,14 +54,14 @@ template <int Slot, typename... Args> DWORD WINAPI forward_wide_version_export(A
     constexpr std::array kNames = {"VerFindFileA", "VerFindFileW", "VerInstallFileA", "VerInstallFileW"};
     return forward<DWORD(WINAPI*)(Args...)>(kNames[Slot], args...);
 }
-template DWORD WINAPI forward_wide_version_export<0, DWORD, LPCSTR, LPCSTR, LPCSTR, LPSTR, PUINT, LPSTR, PUINT>(
-    DWORD, LPCSTR, LPCSTR, LPCSTR, LPSTR, PUINT, LPSTR, PUINT);
-template DWORD WINAPI forward_wide_version_export<1, DWORD, LPCWSTR, LPCWSTR, LPCWSTR, LPWSTR, PUINT, LPWSTR, PUINT>(
-    DWORD, LPCWSTR, LPCWSTR, LPCWSTR, LPWSTR, PUINT, LPWSTR, PUINT);
-template DWORD WINAPI forward_wide_version_export<2, DWORD, LPCSTR, LPCSTR, LPCSTR, LPCSTR, LPCSTR, LPSTR, PUINT>(
-    DWORD, LPCSTR, LPCSTR, LPCSTR, LPCSTR, LPCSTR, LPSTR, PUINT);
-template DWORD WINAPI forward_wide_version_export<3, DWORD, LPCWSTR, LPCWSTR, LPCWSTR, LPCWSTR, LPCWSTR, LPWSTR, PUINT>(
-    DWORD, LPCWSTR, LPCWSTR, LPCWSTR, LPCWSTR, LPCWSTR, LPWSTR, PUINT);
+template DWORD WINAPI forward_wide_version_export<0, DWORD, LPSTR, LPSTR, LPSTR, LPSTR, PUINT, LPSTR, PUINT>(
+    DWORD, LPSTR, LPSTR, LPSTR, LPSTR, PUINT, LPSTR, PUINT);
+template DWORD WINAPI forward_wide_version_export<1, DWORD, LPWSTR, LPWSTR, LPWSTR, LPWSTR, PUINT, LPWSTR, PUINT>(
+    DWORD, LPWSTR, LPWSTR, LPWSTR, LPWSTR, PUINT, LPWSTR, PUINT);
+template DWORD WINAPI forward_wide_version_export<2, DWORD, LPSTR, LPSTR, LPSTR, LPSTR, LPSTR, LPSTR, PUINT>(
+    DWORD, LPSTR, LPSTR, LPSTR, LPSTR, LPSTR, LPSTR, PUINT);
+template DWORD WINAPI forward_wide_version_export<3, DWORD, LPWSTR, LPWSTR, LPWSTR, LPWSTR, LPWSTR, LPWSTR, PUINT>(
+    DWORD, LPWSTR, LPWSTR, LPWSTR, LPWSTR, LPWSTR, LPWSTR, PUINT);
 
 } // namespace tgwv2::proxy
 extern "C" BOOL WINAPI proxy_get_file_version_info_a(LPCSTR filename, DWORD handle, DWORD len, LPVOID data) {

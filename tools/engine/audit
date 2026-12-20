@@ -10,16 +10,16 @@ for dll in version TGWV2Host TGWV2_DeepFront; do
     [[ -s imports ]] && ! grep -qvxE '(KERNEL32|NTDLL|ADVAPI32)\.dll' imports || exit 1
     grep -aFq "$1" "$dll.dll"
     if grep -aiEq 'GetEnvironment|GetCommandLine|MinHook|VirtualProtect|WriteProcessMemory|MiniDump|ExceptionHandler|\.pdb|\.cpp|/home/|harness|fake\.exe|hooks\.json' "$dll.dll"; then exit 1; fi
-    awk '/\+base\[.*\]  [0-9a-f]+ /{print $NF}' pe > exports
+    awk '/\+base\[.*\]  [0-9a-f]+ /{split($0, a, /[\[\]]/); print a[4]+0, $NF}' pe > exports
     case $dll in
         version)
-            awk '/ @/{print $1}' engine/version.def > expected
+            awk '/ @/{print ++n, $1}' engine/version.def > expected
             [[ $(wc -l < expected) == 17 ]]
             grep -aFq '7e3d2db716af0686eed5e4257ec98870e282d5ca3940692d3fc6eb8cb0903c60' version.dll
             grep -aFq 'build=17044257 match=1' version.dll
             grep -aFq 'hooks=0 shutdown=' version.dll ;;
-        TGWV2Host) echo tgwv2_host_get_api > expected ;;
-        TGWV2_DeepFront) echo tgwv2_module_get_info > expected ;;
+        TGWV2Host) echo 1 tgwv2_host_get_api > expected ;;
+        TGWV2_DeepFront) echo 1 tgwv2_module_get_info > expected ;;
     esac
     cmp expected exports
 done

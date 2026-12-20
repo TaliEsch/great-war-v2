@@ -43,6 +43,7 @@ check_case() (
     case $name in
         production) cp "$prod/version.dll" . ;;
         other) exe=Other.exe ;;
+        elsewhere) mkdir other; mv version.dll other/ ;;
         no-marker) rm "$marker" ;;
         extra) printf 'hooks=1\n' >> "$marker" ;;
         truncated) truncate -s -1 "$marker" ;;
@@ -52,11 +53,11 @@ check_case() (
             result='host=0 host_abi=0 module=0 module_abi=0 hooks=0 shutdown=0' ;;
         wrong-abi) cp tgwv2_modules/TGWV2Host.dll tgwv2_modules/TGWV2_DeepFront.dll
             result='host=1 host_abi=1 module=1 module_abi=0 hooks=0 shutdown=0' ;;
-        positive) result='host=1 host_abi=1 module=1 module_abi=1 hooks=0 shutdown=1' ;;
+        positive|uppercase) result='host=1 host_abi=1 module=1 module_abi=1 hooks=0 shutdown=1' ;;
     esac
     cp "$scratch/fake.exe" "$exe"
     if [[ $name == digest ]]; then printf X | dd of="$exe" bs=1 seek=48 conv=notrunc status=none; fi
-    timeout 30 "${isolated[@]}" "$wine/wine" "$PWD/$exe" >wine-output 2>&1 || fail "$name: export or unload test ($?)"
+    timeout 30 "${isolated[@]}" "$wine/wine" "$PWD/$exe" "$name" >wine-output 2>&1 || fail "$name: export or unload test ($?)"
     shopt -s nullglob dotglob
     local files=("$dir"/*)
     if [[ -z $result ]]; then
@@ -71,6 +72,6 @@ check_case() (
     fi
     echo "Step 0 synthetic: $name"
 )
-for scenario in production positive other digest no-marker extra truncated missing hostless wrong-abi; do
+for scenario in production positive uppercase elsewhere other digest no-marker extra truncated missing hostless wrong-abi; do
     check_case "$scenario"
 done

@@ -8,6 +8,12 @@
 
 namespace {
 using tgwv2::marker::parse;
+constexpr auto kVersion = LR"(Z:\app\version.dll)";
+static_assert(tgwv2::version_path(LR"(Z:\app\VERSION.dll)", kVersion));
+static_assert(tgwv2::version_path(LR"(Z:\app\VERSION.DLL)", kVersion));
+static_assert(!tgwv2::version_path(LR"(Z:\APP\VERSION.DLL)", kVersion));
+static_assert(!tgwv2::version_path(LR"(Z:\app\VERSI~1.DLL)", kVersion));
+static_assert(!tgwv2::version_path(LR"(Z:\app\VERSION.DLL.)", kVersion));
 constexpr std::string_view kGood = "enable=1\nstep=0\nrun_id=P104a\nlog_dir=Z:\\a.b_1-\\play-evidence\\P104a\\loader\n";
 static_assert(!parse(kGood).empty());
 static_assert(parse(kGood.substr(1)).empty());
@@ -130,13 +136,20 @@ bool optional_export(HMODULE dll) {
     return by_handle(0, nullptr, &data, &length) == 0 && GetLastError() == ERROR_CALL_NOT_IMPLEMENTED;
 }
 } // namespace
-int main() {
+int main(int argc, char** argv) {
+    const std::string_view mode = argc > 1 ? argv[1] : "";
+    const bool upper = mode == "uppercase";
+    const auto leaf = mode == "elsewhere" ? L"other\\version.dll" : L"version.dll";
     tgwv2::Path path{};
-    if (!tgwv2::module_path(nullptr, path) || !tgwv2::sibling(path, L"version.dll")) {
+    if (!tgwv2::module_path(nullptr, path) || !tgwv2::sibling(path, leaf)) {
         return 1;
     }
-    HMODULE dll = tgwv2::load_exact(path);
-    if (dll == nullptr) {
+    auto requested = path;
+    if (upper && !tgwv2::sibling(requested, L"VERSION.DLL")) {
+        return 10;
+    }
+    HMODULE dll = LoadLibraryExW(requested.data(), nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
+    if (!tgwv2::exact_path(dll, path)) {
         return 3;
     }
     if (!resource_a(dll)) {

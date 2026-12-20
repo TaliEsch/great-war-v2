@@ -45,9 +45,32 @@ inline bool sibling(Path& path, std::wstring_view leaf) {
     path[offset + leaf.size()] = L'\0';
     return true;
 }
+// Proton can report the casing in the import table. Only version.dll has
+// this exception; directories and our private host/module must match exactly.
+constexpr bool version_path(std::wstring_view actual, std::wstring_view wanted) {
+    constexpr std::wstring_view kLeaf = L"\\version.dll";
+    constexpr std::wstring_view kUpper = L"\\VERSION.DLL";
+    if (!wanted.ends_with(kLeaf) || wanted.size() != actual.size()) {
+        return false;
+    }
+    wanted.remove_suffix(kLeaf.size());
+    if (!actual.starts_with(wanted)) {
+        return false;
+    }
+    actual.remove_prefix(wanted.size());
+    for (std::size_t i = 0; i < kLeaf.size(); ++i) {
+        if (actual[i] != kLeaf[i] && actual[i] != kUpper[i]) {
+            return false;
+        }
+    }
+    return true;
+}
 inline bool exact_path(HMODULE image, const Path& wanted) {
     Path actual{};
-    return image != nullptr && module_path(image, actual) && std::wstring_view(actual.data()) == wanted.data();
+    if (image == nullptr || !module_path(image, actual)) {
+        return false;
+    }
+    return std::wstring_view(actual.data()) == wanted.data() || version_path(actual.data(), wanted.data());
 }
 inline HMODULE load_exact(const Path& path) {
     HMODULE image = LoadLibraryExW(path.data(), nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
