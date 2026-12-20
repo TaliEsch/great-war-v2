@@ -21,7 +21,7 @@ See [docs/STALE.md](docs/STALE.md) for cleanup status, remaining historical item
 | What is verified, what failed, when are clocks due? | [PROGRESS.md](PROGRESS.md) | Feature ledger (6 verified mechanics), latest P/E results, known debt. | 2026-12-20 |
 | Which mechanics are officially verified? | [features.json](features.json) | Machine-readable ledger (6 verified: E47, E74, E83, E89, E92, P5). | 2026-12-20 |
 | What is in flight and which ZIPs are pinned? | [HANDOFF.md](HANDOFF.md) | Live session queue, operational SHA-256 pins, launch risks/gotchas. | 2026-12-20 |
-| Was a trial scheduled? | [20 Dec ruling](OWNER-DECISIONS.md#20-dec--owner-rulings-afternoon) | Cancelled. [General 0.13](docs/TRIAL.md) and [play card](docs/OWNER-TRIAL.md) archived. Daily checks continue. | 2026-12-20 |
+| Was a trial scheduled? | [20 Dec ruling](OWNER-DECISIONS.md#20-dec--owner-rulings-afternoon) | Cancelled. [General 0.13](docs/TRIAL.md) and [play card](docs/OWNER-TRIAL.md) archived. Daily checks continue at [Belleau](workers/P115-contract.md). | 2026-12-20 |
 
 ## 3 · Architecture & V2 runtime
 
