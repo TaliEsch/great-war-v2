@@ -6,6 +6,10 @@
         "Register_Global_Signal": "V2Register",
         "Unregister_Global_Signal": "fun(handle: V2Handle)"
     },
+    "token": {
+        "require": "fun(name: 'MapScripts.FAR_STRATEGIC_EVENTS_FACTION_01')",
+        "V2Engine": "{Log: (fun(level: 'INFO', message: string): boolean?, string?), Ping: (fun(tag: 'ok'): string?, string?), Get_Info: (fun(): table?, string?), KV_Clear: (fun(): boolean?, string?), KV_Set: (fun(key: 'v2.test_token', value: string): boolean?, string?), KV_Get: (fun(key: 'v2.test_token'): string?, string?)}?"
+    },
     "load": {
         "PG": "{IsLoad?: boolean}"
     },
