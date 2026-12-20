@@ -16,6 +16,7 @@
 - [Engine condition](OWNER-DECISIONS.md#19-dec--deep-front-engine-condition): both remap variants must actually fail. Missing callback or setup stop is not failure. After an in-game bridge pass, cut features may use the Lua bridge. No sandbox escape, three-layer rule, signed installer only. Separate modules require Claude’s verified engine-only finding **and** direction. One guarded host, C/C++ gates #400. [MPL-2.0 scope](NOTICE.md) #401, no publishing.
 
 ## Workers in flight
+- [W90](workers/W90.md): offline loader-only build for the failed P103b. Lead owns runner guard and tests. Hold game runs until explicit clearance.
 - **P103/E93** [S1](workers/P103-contract.md) lost focus 09:27:22 before selecting forces. No Engage or switch. E93 confirmed independently. Owner authorized P103b only, now spent. P100–102 and E90–92 merged and retired.
 - **W72** `w/W72` smoothing (#224 closed unmerged) and **W83** `w/W83` consolidation stopped. Preserve both, private oracles and `../lead-join-room`. No dispatch.
 

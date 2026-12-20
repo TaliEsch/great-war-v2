@@ -41,6 +41,8 @@
 
 ## 20 Dec · field switch and Lua bridge
 
+**Owner via Claude, ~10:02 UTC.** Hold all runs during owner setup until Claude sends `[RUNS OK]`. Offline work continues.
+
 **Owner via Claude, ~10:00 UTC.** [S1 failed for Deep Front](docs/tests/E93.md): the field changed, but the second battle had no German AI and the wrong Supply. **Go DLL.** Finish the guarded setup and run Step 0 as soon as ready. Notify Claude when ready so the owner can set the launch option **first**. No more native switch runs. A side study of the missing AI is information only.
 
 **Owner via Claude, 09:4x UTC.** P103 stopped in setup. Rerun S1 now as **P103b**, same sealed kit, no new design or review round. Schedule away from suspected desktop interruptions (cause unknown). Keep the independent agreement and safety gates. Report immediately. No further switch authorized.
