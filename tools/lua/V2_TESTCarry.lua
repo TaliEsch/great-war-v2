@@ -15,7 +15,10 @@ local function census(link, read, rule, cfg)
     end
     -- Compare both rounded centres with P110, not flag ownership after the battle.
     local result = read(-20000, 20000, true, anchor, record)
-    assert(result:sub(1,1) ~= '?' and controls.P == '8180,-12380' and controls.G == '-7660,12420', 'bad anchors')
+    assert(
+        result:sub(1, 1) ~= '?' and controls.P == '8180,-12380' and controls.G == '-7660,12420',
+        'bad anchors'
+    )
     return rows
 end
 
@@ -23,8 +26,13 @@ local function collect(link, read, runtime, cfg, ticket)
     local rule = runtime.modules[1].rule
     local rows = census(link, read, rule, cfg)
     local report = {
-        instance = cfg.instance, region = cfg.region, depth = cfg.depth, age = cfg.age,
-        previous = cfg.previous, count = #rows, rows = rows,
+        instance = cfg.instance,
+        region = cfg.region,
+        depth = cfg.depth,
+        age = cfg.age,
+        previous = cfg.previous,
+        count = #rows,
+        rows = rows,
     }
     local text = rule.encode(report, ticket, cfg, runtime.util)
     assert(link.KV_Set('c2.out', text) == true and link.KV_Get('c2.out') == text, 'handoff failed')

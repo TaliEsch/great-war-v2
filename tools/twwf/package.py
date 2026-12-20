@@ -1245,7 +1245,9 @@ def _offer_observer(rev, role):
     entry = folder + "V2_FrontA.lua"
     callback = b"require('MapScripts.V2_TESTOffer')"
     require(files[entry].count(callback) == 1)
-    wrapped = f"require('MapScripts.V2_TEST{role}')(".encode("ascii") + callback + b",require('MapScripts.V2_TESTWork'))"
+    wrapped = (
+        f"require('MapScripts.V2_TEST{role}')(".encode("ascii") + callback + b",require('MapScripts.V2_TESTWork'))"
+    )
     files[entry] = files[entry].replace(callback, wrapped)
     return files
 

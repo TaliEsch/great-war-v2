@@ -1,6 +1,6 @@
 -- Independent VMs and data copies. Only the temporary mailbox survives the battle in this replay.
 local function mailbox(confirm, fault)
-    local link, log, kv, returns = {}, {}, { ['c2.out']='stale' }, false
+    local link, log, kv, returns = {}, {}, { ['c2.out'] = 'stale' }, false
     local function pop(key)
         local value = kv[key]
         kv[key] = nil
@@ -8,22 +8,30 @@ local function mailbox(confirm, fault)
     end
     function link.Log(level, msg)
         confirm(level == 'INFO' and #msg < 200 and not msg:find('stale'))
-        log[#log+1] = msg
+        log[#log + 1] = msg
         return true
     end
-    function link.Get_Info() return { vm_id = 61 } end
+    function link.Get_Info()
+        return { vm_id = 61 }
+    end
     function link.KV_Set(key, value)
-        if fault == 'full' and key == 'c2.out' then return nil, 'ERR_FULL' end
+        if fault == 'full' and key == 'c2.out' then
+            return nil, 'ERR_FULL'
+        end
         kv[key] = value
         return true
     end
-    function link.KV_Get(key) return kv[key] end
+    function link.KV_Get(key)
+        return kv[key]
+    end
     link.KV_Del = pop
     function link.KV_Clear()
         kv = {}
         return true
     end
-    function link.Is_Tactical_Return() return returns end
+    function link.Is_Tactical_Return()
+        return returns
+    end
     function link.Consume_Tactical_Return()
         confirm(returns)
         returns = false
@@ -35,68 +43,109 @@ local function mailbox(confirm, fault)
         return true
     end
     function link.Get_Object_Health(id)
-        if fault == 'no health' and id == 14 then return nil, 'ERR_MISSING' end
+        if fault == 'no health' and id == 14 then
+            return nil, 'ERR_MISSING'
+        end
         return id == 13 and 12.5 or 100, 100
     end
     function link.Get_Trench_Occupied(id)
-        if fault == 'unknown' then return nil, 'ERR_INVALID' end
+        if fault == 'unknown' then
+            return nil, 'ERR_INVALID'
+        end
         return id == 14
     end
-    return link, log, function() returns = true end
+    return link, log, function()
+        returns = true
+    end
 end
 
-local function battle(confirm, path, source, link, failure)
-    local host_fixture, _, factory = dofile('tools/lua/harness.lua')
+local function battle(confirm, path, source, link, failure, host_fixture, factory)
     local load, sandbox, restricted = host_fixture(source)
     local env = restricted and restricted:new():get_sandbox_env() or sandbox()
     local trench, api, map, a, b = factory.work_fixture(0, 0)
     map.SideAInfo.PlayerRef, map.SideBInfo.PlayerRef = a, b
-    local first = trench(13,'FIRING_TRENCH_ADVANCED_01', 3380,13219.9921875)
+    local first = trench(13, 'FIRING_TRENCH_ADVANCED_01', 3380, 13219.9921875)
     first.owner, first.Damaged, first.facing = b, true, -90
     local other = trench(14, 'FIRING_TRENCH_BASIC', -240, 8120)
     local home = trench(15, 'COMMAND', 8180, -12380)
     local away = trench(16, 'COMMAND', -7660, 12420)
-    if failure == 'moved' then away.y = 10000 end
+    if failure == 'moved' then
+        away.y = 10000
+    end
     function api.Get_Object_By_Name(name)
         return name == 'PLAYER_COMMAND_TRENCH' and home or away
     end
     function api.Collect_Objects_By_Classification(set, class)
         confirm(class == 'Building')
-        set.objects = {home, first, other, away}
-        if failure == 'missing' then set.objects[4] = nil end
-        if failure == 'duplicate' then set.objects[5] = other end
+        set.objects = { home, first, other, away }
+        if failure == 'missing' then
+            set.objects[4] = nil
+        end
+        if failure == 'duplicate' then
+            set.objects[5] = other
+        end
     end
     local root = source and path .. 'MapScripts/' or 'tools/lua/'
     env.MapData, env.PGGame, env.V2Engine = map, api, link
-    env.Get_Instance_Name = function() return failure == 'metz' and 'OTHER' or 'FAR_20x25_MAP_02_000_ALLIED_1916' end
+    env.Get_Instance_Name = function()
+        return failure == 'metz' and 'OTHER' or 'FAR_20x25_MAP_02_000_ALLIED_1916'
+    end
     env.require = function(key)
-        if key == 'MapScripts.V2_TESTSettlement' then return load(root .. 'V2_TESTSettlement.lua', env) end
+        if key == 'MapScripts.V2_TESTSettlement' then
+            return load(root .. 'V2_TESTSettlement.lua', env)
+        end
         confirm(key:match('^V2%.[%a%.]+$'))
-        return load(path .. key:gsub('%.','/') .. '.lua', env)
+        return load(path .. key:gsub('%.', '/') .. '.lua', env)
     end
     local offered = 0
-    local function offer() offered = offered+1 end
-    local wrap = load(root .. 'V2_TESTCarry.lua',env)
-    wrap(offer,load(root .. 'V2_TESTWork.lua',env))(a,b,function() return a,b end)
+    local function offer()
+        offered = offered + 1
+    end
+    local wrap = load(root .. 'V2_TESTCarry.lua', env)
+    wrap(offer, load(root .. 'V2_TESTWork.lua', env))(a, b, function()
+        return a, b
+    end)
     confirm(offered == 1)
 end
 
-return function(trial, confirm, path, source)
+return function(trial, confirm, path, source, host_fixture, factory)
     local root = source and path .. 'MapScripts/' or 'tools/lua/'
+    local function verify(link, log, result, saved, boot)
+        confirm(not link.Is_Tactical_Return() and not link.KV_Get('c2.out'))
+        confirm(result and result.root ~= saved.root and not saved.root.slots.carry.data.report, log[#log])
+        local rows = result.root.slots.carry.data.report.rows
+        confirm(#rows == 2 and rows[1] == '13|A01|F2|011|0|3380|13219.9921875|-90|12.5|100')
+        confirm(rows[2]:find('14|B|F1|001|1|-240|8120|', 1, true) == 1)
+        local reload = boot(result)
+        local copy = reload.root.slots.carry.data.report.rows
+        confirm(copy ~= rows and #copy == 2 and log[#log] == 'C2 load 2 ' .. rows[2])
+        for i, row in ipairs(rows) do
+            confirm(
+                log[3 + i] == 'C2 work ' .. i .. ' ' .. row
+                    and log[6 + i] == 'C2 return ' .. i .. ' ' .. row
+                    and copy[i] == row
+            )
+        end
+    end
     local function run(fault)
         local link, log, settle = mailbox(confirm, fault)
         local function boot(saved)
-            local e = trial({probe=root .. 'V2_TESTReturn.lua',saved=saved,reload=saved ~= nil,link=link})
+            local e = trial({
+                probe = root .. 'V2_TESTReturn.lua',
+                saved = saved,
+                reload = saved ~= nil,
+                link = link,
+            })
             return e.V2_TESTSave
         end
         local saved = boot(nil)
         confirm(saved and saved.ticket == 'R32_61' and not link.KV_Get('c2.out'), log[1])
-        battle(confirm,path,source,link,fault)
+        battle(confirm, path, source, link, fault, host_fixture, factory)
         if fault == 'metz' then
             confirm(not link.cache)
             return
         end
-        confirm(link.cache and not link.KV_Get('c2.in'),log[2])
+        confirm(link.cache and not link.KV_Get('c2.in'), log[2])
         link.cache()
         local calls = #log
         link.cache()
@@ -105,30 +154,36 @@ return function(trial, confirm, path, source)
             confirm(not boot(saved) and not link.KV_Get('c2.out') and log[#log] == 'C2 load empty')
             return
         end
-        if fault == 'ticket' then saved.ticket = 'R32_7' end
-        if fault == 'truncated' then link.KV_Set('c2.out', link.KV_Get('c2.out'):sub(1,-2)) end
+        if fault == 'ticket' then
+            saved.ticket = 'R32_7'
+        end
+        if fault == 'truncated' then
+            link.KV_Set('c2.out', link.KV_Get('c2.out'):sub(1, -2))
+        end
         settle()
         local result = boot(saved)
         if fault then
-            confirm(not result and log[#log]=='C2 campaign failed',fault)
+            confirm(not result and log[#log] == 'C2 campaign failed', fault)
             return
         end
-        confirm(not link.Is_Tactical_Return() and not link.KV_Get('c2.out'))
-        confirm(result and result.root ~= saved.root and not saved.root.slots.carry.data.report,log[#log])
-        local rows = result.root.slots.carry.data.report.rows
-        confirm(#rows == 2 and rows[1] == '13|A01|F2|011|0|3380|13219.9921875|-90|12.5|100')
-        confirm(rows[2]:find('14|B|F1|001|1|-240|8120|',1,true) == 1)
-        local reload = boot(result)
-        local copy = reload.root.slots.carry.data.report.rows
-        confirm(copy ~= rows and #copy == 2 and log[#log] == 'C2 load 2 ' .. rows[2])
-        for i,row in ipairs(rows) do
-            confirm(log[3+i]=='C2 work '..i..' '..row and log[6+i]=='C2 return '..i..' '..row and copy[i]==row)
-        end
+        verify(link, log, result, saved, boot)
         settle()
         confirm(not boot(result))
     end
     run()
-    for _, fault in ipairs({'manual','ticket','truncated','metz','no health','unknown','missing','duplicate','moved','full','denied'}) do
+    for _, fault in ipairs({
+        'manual',
+        'ticket',
+        'truncated',
+        'metz',
+        'no health',
+        'unknown',
+        'missing',
+        'duplicate',
+        'moved',
+        'full',
+        'denied',
+    }) do
         run(fault)
     end
 end

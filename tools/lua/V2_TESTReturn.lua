@@ -22,7 +22,10 @@ function V2_TESTReceive(link)
     local returned = link.Is_Tactical_Return()
     local packet
     if returned == true then
-        assert(link.Consume_Tactical_Return() == true and link.Is_Tactical_Return() == false, 'ambiguous return')
+        assert(
+            link.Consume_Tactical_Return() == true and link.Is_Tactical_Return() == false,
+            'ambiguous return'
+        )
         packet = link.KV_Get('c2.out')
     end
     assert(link.KV_Clear() == true, 'uncleared report')
@@ -39,7 +42,11 @@ function V2_TESTReceive(link)
     else
         assert(returned == true and not slot.disabled and not slot.data.report, 'not the first return')
         local report = rule.decode(packet, ticket, cfg, runtime.util)
-        runtime.core.dispatch(runtime, root, { kind = 'carry_return', round = 0, confirmed = true, payload = report })
+        runtime.core.dispatch(
+            runtime,
+            root,
+            { kind = 'carry_return', round = 0, confirmed = true, payload = report }
+        )
     end
     local text = rule.encode(slot.data.report, ticket, cfg, runtime.util)
     assert(returned == false or packet == text, 'changed at settlement')

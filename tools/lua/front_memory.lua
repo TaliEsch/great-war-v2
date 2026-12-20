@@ -1,5 +1,5 @@
 -- CI: synthetic stock boundary. Private build: extracted V2 + shipped sandbox + stock Main.
-local host_fixture, confirm = dofile('tools/lua/harness.lua')
+local host_fixture, confirm, support = dofile('tools/lua/harness.lua')
 local path, source = arg[1] or 'mod/Data/luaversions/current/lua/', arg[2]
 local load, sandbox, restricted, engine = host_fixture(source)
 local function noop() end
@@ -384,7 +384,7 @@ local function trial(options)
     return e, send, advance, reload, calls, markers, snapshot
 end
 if arg[3] == 'carry' or not source then
-    dofile('tools/lua/test_report.lua')(trial, confirm, path, source)
+    dofile('tools/lua/test_report.lua')(trial, confirm, path, source, host_fixture, support)
     if source then
         return
     end
