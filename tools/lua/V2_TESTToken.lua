@@ -85,5 +85,8 @@ function Main()
     V2_TESTOriginalMain()
     if not pcall(V2_TESTCheckSave) then
         print('P107 probe=error')
+        if type(V2Engine) == 'table' then
+            pcall(V2Engine.Log, 'INFO', 'P107 probe=error')
+        end
     end
 end

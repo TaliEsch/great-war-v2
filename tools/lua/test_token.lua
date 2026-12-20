@@ -50,7 +50,7 @@ return function(trial, confirm, root)
         local env, prints =
             trial({ probe = root .. 'V2_TESTToken.lua', reload = reload, saved = saved, link = link })
         if mode == 'broken' then
-            confirm(prints[#prints] == 'P107 probe=error')
+            confirm(prints[#prints] == 'P107 probe=error' and rows[#rows] == prints[#prints])
         end
         return table.concat(rows, '|'), env.V2_TESTSave, memory
     end
