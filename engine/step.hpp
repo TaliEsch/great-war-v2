@@ -17,6 +17,10 @@ inline constexpr const char* kGit = TGWV2_GIT_SHA;
 inline constexpr const char* kGit = "";
 #endif
 inline constexpr std::string_view kRevision = kGit;
+struct PinStatus {
+    DWORD matched = 0;
+    DWORD error = 0;
+};
 struct ModuleResult {
     DWORD loaded = 0;
     DWORD abi = 0;
@@ -77,13 +81,13 @@ inline HMODULE load_exact(const Path& path) {
     if (exact_path(image, path)) {
         return image;
     }
-    if (image != nullptr && FreeLibrary(image) == 0) {
-        SetLastError(ERROR_INVALID_HANDLE);
+    if (image != nullptr) {
+        SetLastError(FreeLibrary(image) == 0 ? ERROR_INVALID_HANDLE : ERROR_INVALID_NAME);
     }
     return nullptr;
 }
-bool verified(const Path& executable);
-void start_probe(HMODULE self);
+PinStatus verify_pin(const Path& executable);
+void start_probe(HMODULE self, bool from_attach);
 namespace proxy {
 // Declare the eight-argument exports here so their MinGW symbols retain external linkage for version.def.
 template <int Slot, typename... Args> DWORD WINAPI forward_wide_version_export(Args... args);
