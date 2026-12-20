@@ -1,0 +1,12 @@
+# P103 · S1 · 20 Dec 2026 UTC
+- Focus was lost on the May campaign map before the attack. No Engage or tactical load: cue, switch, both armies, DF/TEST, cache, deployment, settlement and return all unobserved.
+- Twelve scopes agreed with E93. `isolation`, `runner:4–19`, `phase:1–7`: one isolated offline 30-minute run, build 17044257, f57e723 omit seal 12/12, RESUMED. First client 09:18:04 focus yes, `start01` clear menu +151 s.
+- `phase:8–40`, `runner:199–211`: history and foreground checked before views, before manager, on handoff and after inspection. `auto-manager-end` all off, `start02–03` one activation and restart. Second client 09:21:22 yes/no/yes +0/6/8 s.
+- `restart01–03` clear menu +150 s, Mod Manager tooltip, General V2_TEST omit SWITCH / OMITTED alone Loaded. No notice seen or acknowledged on either client.
+- `phase:42–89` checked campaign 18.45 s, extra observation on step 2. `auto-campaign-4`, `load01`, `map01–03`: Allied Trainee May 1916, ≥60 s quiet, Continue, intro film Esc, bulletin. `auto-briefing-end`: Will 580:580, Gold 6,000, Supply 2,000, RP 1→2, French Verdun 3/4, German Thionville 4/4.
+- `phase:105–115`: front started 09:27:21.847; watcher flushed STOP 09:27:22. In-flight `auto-front-1` logged afterwards, not inspected. Guard refused before any logged front input (3); no new action. `Input_Log_0:63–68` ends with briefing at 09:27:08.288.
+- `LogFile_0:15230–49` focus lost 09:27:22.434, then display change .562 and fullscreen mismatch .572. Cause unknown. `runner:530–536` acknowledged STOP, shutdown 75, client exited 09:27:24, not normal exit.
+- `InstanceLog_16000:39188–198,40027` one stock strategic ClickScript search, Allied strategy 09:24:55.546, stock TGWStrategicAI binary open 09:24:58.663. No tactical instance. `InstanceErrorLog_16000:2087` one symbol echo, no Lua error or assertion seen.
+- `InstanceServerErrorLog_Client0:948–951` two APFINFO misses per launch, `LogFile_0:669,673` two on restart; first client detail overwritten. Archive errors 30 per server launch, 31 final client; lobby error 3 at 7555, cursor/PostFx/texture misses 16/10/8, 69 slow renders.
+- Server: 15 effect warnings, two packet splits. `InstanceServerConnectionMetricsLog_16000:49332–49425` incoming loss 2, outgoing 0 across 14 samples through 09:27:15.
+- `runner:597–607`, `heavy`: drain confirmed, peak 74.25°C, mod removed, restoration confirmed with settings retained, 66/66 files and hashes matched, 25 frame pairs. Lead notified; hold for E93, no retry.
