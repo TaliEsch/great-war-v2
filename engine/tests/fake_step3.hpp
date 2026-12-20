@@ -46,7 +46,7 @@ struct FakeVal {
     int type = kLuaTNil;
     int bool_val = 0;
     double num_val = 0.0;
-    std::array<char, 96> str{};
+    std::array<char, 640> str{};
     std::size_t str_len = 0;
     int table_id = -1;
     int closure_id = -1;
@@ -129,6 +129,17 @@ inline FakeVal make_str(std::string_view text) {
     const std::size_t n = std::min(text.size(), v.str.size() - 1U);
     if (n > 0U) {
         std::memcpy(v.str.data(), text.data(), n);
+    }
+    v.str[n] = '\0';
+    v.str_len = n;
+    return v;
+}
+
+inline FakeVal make_repeated_str(std::size_t count) {
+    FakeVal v{.type = kLuaTString};
+    const std::size_t n = std::min(count, v.str.size() - 1U);
+    for (std::size_t i = 0; i < n; ++i) {
+        v.str[i] = 'Z';
     }
     v.str[n] = '\0';
     v.str_len = n;
@@ -762,6 +773,21 @@ inline int check_readonly_and_ping(FakeVm& vm) {
     return 0;
 }
 
+inline bool check_log_rejects(FakeVm& vm) {
+    const std::array<FakeVal, 2> bad_lvl = {make_str("TRACE"), make_str("x")};
+    if (invoke_prim(vm, "Log", bad_lvl.data(), 2, LuaNResults::kTwo) != kLuaOk || read_slot(&vm, -2).type != kLuaTNil) {
+        return false;
+    }
+    vm.top -= 2;
+    const std::array<FakeVal, 2> long_msg = {make_str("INFO"), make_repeated_str(520U)};
+    if (invoke_prim(vm, "Log", long_msg.data(), 2, LuaNResults::kTwo) != kLuaOk ||
+        read_slot(&vm, -2).type != kLuaTNil) {
+        return false;
+    }
+    vm.top -= 2;
+    return true;
+}
+
 inline int check_info_log_invoke(FakeVm& vm, bool expect_log_only) {
     if (invoke_prim(vm, "Get_Info", nullptr, 0, LuaNResults::kOne) != kLuaOk) {
         return 71;
@@ -772,12 +798,9 @@ inline int check_info_log_invoke(FakeVm& vm, bool expect_log_only) {
         table_get_str(&vm, info.table_id, "log_only").bool_val != (expect_log_only ? 1 : 0)) {
         return 72;
     }
-    // Validate Log rejects bad level and sanitizes newline in message.
-    const std::array<FakeVal, 2> bad_lvl = {make_str("TRACE"), make_str("x")};
-    if (invoke_prim(vm, "Log", bad_lvl.data(), 2, LuaNResults::kTwo) != kLuaOk || read_slot(&vm, -2).type != kLuaTNil) {
+    if (!check_log_rejects(vm)) {
         return 76;
     }
-    vm.top -= 2;
     const std::array<FakeVal, 2> log_args = {make_str("INFO"), make_str("hello\nbridge")};
     if (invoke_prim(vm, "Log", log_args.data(), 2, LuaNResults::kOne) != kLuaOk || read_slot(&vm, -1).bool_val != 1) {
         return 73;
@@ -849,24 +872,25 @@ inline bool check_kv_log_only(FakeVm& vm) {
     return expect_kv_nil(vm, "df.key");
 }
 
+inline bool expect_kv_set_ok(FakeVm& vm, std::string_view key, const FakeVal& val) {
+    const std::array<FakeVal, 2> pair = {make_str(key), val};
+    if (invoke_prim(vm, "KV_Set", pair.data(), 2, LuaNResults::kOne) != kLuaOk || read_slot(&vm, -1).bool_val != 1) {
+        return false;
+    }
+    vm.top -= 1;
+    return true;
+}
+
 inline bool check_kv_saturation_and_clear(FakeVm& vm) {
     for (int i = 0; i < 16; ++i) {
         std::array<char, 16> name{};
         const int n = _snprintf(name.data(), name.size(), "slot.%d", i);
-        const std::array<FakeVal, 2> pair = {make_str({name.data(), static_cast<std::size_t>(n)}), make_str("v")};
-        if (invoke_prim(vm, "KV_Set", pair.data(), 2, LuaNResults::kOne) != kLuaOk ||
-            read_slot(&vm, -1).bool_val != 1) {
+        if (!expect_kv_set_ok(vm, {name.data(), static_cast<std::size_t>(n)}, make_str("v"))) {
             return false;
         }
-        vm.top -= 1;
     }
     // Overwriting an existing key succeeds; adding a 17th key fails closed.
-    const std::array<FakeVal, 2> upd = {make_str("slot.0"), make_str("v2")};
-    if (invoke_prim(vm, "KV_Set", upd.data(), 2, LuaNResults::kOne) != kLuaOk || read_slot(&vm, -1).bool_val != 1) {
-        return false;
-    }
-    vm.top -= 1;
-    if (!expect_kv_set_err(vm, "slot.overflow", "x")) {
+    if (!expect_kv_set_ok(vm, "slot.0", make_str("v2")) || !expect_kv_set_err(vm, "slot.overflow", "x")) {
         return false;
     }
     if (invoke_prim(vm, "KV_Clear", nullptr, 0, LuaNResults::kOne) != kLuaOk || read_slot(&vm, -1).bool_val != 1) {
@@ -876,8 +900,29 @@ inline bool check_kv_saturation_and_clear(FakeVm& vm) {
     return expect_kv_nil(vm, "slot.0");
 }
 
+inline bool check_large_kv_roundtrip(FakeVm& vm) {
+    const FakeVal big_val = make_repeated_str(600U);
+    if (!expect_kv_set_ok(vm, "df.big", big_val)) {
+        return false;
+    }
+    const FakeVal key_arg = make_str("df.big");
+    if (invoke_prim(vm, "KV_Get", &key_arg, 1, LuaNResults::kOne) != kLuaOk) {
+        return false;
+    }
+    const FakeVal got = read_slot(&vm, -1);
+    vm.top -= 1;
+    if (got.type != kLuaTString || got.str_len != 600U || std::memcmp(got.str.data(), big_val.str.data(), 600U) != 0) {
+        return false;
+    }
+    if (invoke_prim(vm, "KV_Del", &key_arg, 1, LuaNResults::kOne) != kLuaOk || read_slot(&vm, -1).bool_val != 1) {
+        return false;
+    }
+    vm.top -= 1;
+    return true;
+}
+
 inline bool check_kv_cross_vm(Step3World& w) {
-    if (!check_invalid_kv_keys(w.vm1) || !check_kv_saturation_and_clear(w.vm1)) {
+    if (!check_invalid_kv_keys(w.vm1) || !check_large_kv_roundtrip(w.vm1) || !check_kv_saturation_and_clear(w.vm1)) {
         return false;
     }
     const std::array<FakeVal, 2> set_args = {make_str("df.key"), make_str("val1")};

@@ -128,7 +128,7 @@ static_assert(maps_check());
 constexpr bool bridge_spec_check() {
     constexpr std::string_view kGoodBridge =
         "schema=3\nbuild=17044257\nimage_size=0x10000\nlog_only=1\n"
-        "off_managed_script=0x88\noff_script_state=0xc8\n"
+        "off_managed_script=0x10\noff_script_state=0x20\n"
         "call_global_rva=0x1000\ncall_global_patch_len=5\ncall_global_prologue=00112233445566778899aabbccddeeff\n"
         "lua_close_rva=0x1100\nlua_close_patch_len=5\nlua_close_prologue=ffeeddccbbaa99887766554433221100\n"
         "api_gettop=0x2000:0102030405060708090a0b0c\napi_settop=0x2020:0102030405060708090a0b0c\n"
