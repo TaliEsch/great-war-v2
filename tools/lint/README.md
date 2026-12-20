@@ -1,7 +1,7 @@
 # Repository quality tools
 ## Interface
 - Only `V2_TESTSwitch` can register, queue and release the named start cue or pass the explicit five strings; `V2_TESTDefault` is restricted to the one-string form of the same redirect. Neither can load, set ownership or move objects.
-- `tools/check` owns the gate; CI uses it for every PR. Run from the repository root.
+- `tools/check` owns the gate; CI uses it for every PR. Run from the repository root. It accepts parts (`c`, `lint`, `tools`, `maps`); CI runs one parallel job per part, and no arguments run everything.
 - `install-lua DIR` and `install-clones DIR` provision pinned Linux executables under the same owned mode-0700 venv (absolute path). Install once, before running offline checks.
 - `check-lua` runs luacheck and selene. Only the TEST phase adapter can shorten the initial timer. Only the isolated TEST command VM can request HQ destruction. Only the TEST offer VM sees `AIEventTest`, restricted by LuaLS to the German surrender request. HUD handles are strings. The separate Approach VM can read the defence manager and stock role data, report to console and write TEST rows; no direct order, kill or purchase API. Only the private route VM may pair the skirmish tick with a regular-company scan, position and ID readback; no order or reward API. The separate wallet VM can wrap layout and read currency, reserve and population but cannot change them or call results. `check-types` runs LuaLS on project sources only.
   Put the pinned `bin` on PATH. LuaLS checks tracked Lua 5.1 through Hint in isolated scratch VMs.
