@@ -49,6 +49,7 @@ DIGESTS = {
     "P83c/setup-02": "ea98793ab61f71d9d9b07b4f5d25110c23847b234ad574fee664acb3d38fb06b",
     "P83c/setup-03": "17bfe014f22eea16e58c32a092a462776a4177eb23b9c00175f832e12c3f9204",
     "P83c/setup-04": "d88956800e433c944e36dcdc9c20d6b4db13077195b8061b9df58bf129cf3b99",
+    "P95i/open-04": "9b0d28acc7493e08e9d99a28b1a56e93b226c0706cfff49a255db9710e32a6b1",
 }
 
 # RGB mean absolute differences on the preview and disambiguating panels.
@@ -123,7 +124,7 @@ ROUTES = {
     "december": (
         MAIN,
         SIDES["allied"],
-        Step("P19/R02c", ("game-click", "1015", "667"), 7, 8, (*DIFFICULTY, ((933, 505, 995, 526), 6))),
+        Step("P95i/open-04", ("game-click", "1015", "667"), 7, 8, (*DIFFICULTY, ((933, 505, 995, 526), 6))),
     ),
     "soldier": (
         Step("P14/Q01q", ("game-click", "276", "593"), 7, 8),
