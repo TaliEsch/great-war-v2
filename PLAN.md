@@ -10,10 +10,10 @@ This plan and [ARCHITECTURE.md](ARCHITECTURE.md) are the project overview for ea
 
 **[19 Dec priorities](OWNER-DECISIONS.md#19-dec--campaign-first) supersede the [earlier AI order](OWNER-DECISIONS.md#18-dec--ai-and-ground-studies-released).**
 
-1. [Deep Front](#1-deep-front--load-the-battlefield-the-players-earned) first. No field switch without a new owner decision.
+1. [Deep Front](#1-deep-front--load-the-battlefield-the-players-earned) first. No field switch without a new owner decision. The expected 08:00 UTC discussion is not clearance.
 2. [Siege Trains](#2-rail-logistics--siege-trains), after closing [Field Trials](#lessons-and-doctrine--field-trials). Better AI stays last.
 
-**Already demonstrated:** [Second Section](docs/tests/E83.md) verified a scouting choice, not the full offensive system. [One German wet/dry purchase](docs/tests/E74.md) is verified. Pause the extra weather check to test the next mechanic. No more depot attempts. Home Front still waits. Keep the four-run General 0.13 build for the owner trial. No new Relief design. Private studies are read-only hypotheses; bring only selected work through reviewed PRs. The [fortification study](OWNER-DECISIONS.md#18-dec--fortification-study-queued) is queued behind AI entry and HQ defence.
+**[Five mechanics verified](PROGRESS.md), not five complete systems.** [Field Trials](docs/tests/E89.md) paid a research point after defeat. [Second Section](docs/tests/E83.md) verified a scouting choice, not the full offensive system. [One German wet/dry purchase](docs/tests/E74.md) is verified. Pause the extra weather check to test the next mechanic. No more depot attempts. Home Front still waits. Keep the four-run General 0.13 build for the owner trial. No new Relief design. Private studies are read-only hypotheses; bring only selected work through reviewed PRs. The [fortification study](OWNER-DECISIONS.md#18-dec--fortification-study-queued) is queued behind AI entry and HQ defence.
 
 [Gameplay before tools](OWNER-DECISIONS.md#17-dec--gameplay-before-tools). Keep the lead on the next playable change and real play-tests. Idle slots are fine. Tooling must directly unblock a named mod change or failed play-test; name it in `--why`. One general tooling worker maximum. The daily meter is not a quota. [Keep the ledger short](OWNER-DECISIONS.md#17-dec--lead-housekeeping) and retire merged lead worktrees after checking private work.
 [C/C++ checks](tools/lint/README.md) now apply to the existing map helper and to any future engine work. No early host development. No Steam launch or prefix changes.
@@ -35,7 +35,7 @@ This plan and [ARCHITECTURE.md](ARCHITECTURE.md) are the project overview for ea
 
 ### 2. Rail logistics · Siege Trains
 
-**Keep the ammunition train at Compiègne or send it forward to Soissons?** Test one ordinary siege artillery movement. The gun brings 120 local combat supply capacity with it. The origin must give up as much as the destination gains. The gun should then be spent for the month. No new national Supply, second march or change to a depot. [P100/E90](workers/P100-contract.md), 20 Dec. Test the change at both towns before considering any wider rail system. Cut if the game ignores the cargo. No claim about an actual track network.
+**Keep the ammunition train at Compiègne or send it forward to Soissons?** Test one ordinary siege artillery movement. The [private test](docs/tests/siege.md) gives the gun 120 local Combat Supply capacity. The origin must give up as much as the destination gains. The gun should then be spent for the month. No new national Supply, second march or change to a depot. [P100/E90](workers/P100-contract.md), 20 Dec: sealed, not played. Expect Compiègne 880→760 and Soissons 720→840. Reselect both and check cooldown before considering any wider rail system. Cut if the game ignores the cargo. No claim about an actual track network.
 
 ### Lessons and doctrine · Field Trials
 
