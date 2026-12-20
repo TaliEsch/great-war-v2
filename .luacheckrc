@@ -78,6 +78,11 @@ files['mod/Data/luaversions/current/lua/MapScripts/V2_Handover.lua'] = {
 }
 -- Private TEST entries, never gameplay privileges in mod/.
 local test_map = {fields = {'CurrentModeStringCheck', 'SideAInfo', 'SideBInfo'}}
+files['tools/lua/V2_TESTToken.lua'] = {
+    globals = {'Main', 'V2_TESTOriginalMain', 'V2_TESTField', 'V2_TESTResult', 'V2_TESTRecord', 'V2_TESTCheckSave', 'V2_TESTSave'},
+    read_globals = {'require', 'print', PG = {fields = {'IsLoad'}},
+        V2Engine = {fields = {'Log','Ping','Get_Info','KV_Get','KV_Set','KV_Clear'}}}
+}
 files['tools/lua/V2_TESTFinish.lua'] = {
     globals = {'GamePhaseStarted_Handler'},
     read_globals = {PG = {fields = {'IsLoad'}}, MapData = test_map,
@@ -245,7 +250,7 @@ for _, path in ipairs({
     'maps/historical/bellicourt/test_probe', 'maps/historical/bellicourt_start/delivery', 'maps/historical/bellicourt_start/fixture', 'lint/selene-std',
     'lua/crises', 'lua/field_refs', 'lua/finish', 'lua/fort', 'lua/front', 'lua/front_memory', 'lua/ground',
     'lua/handover', 'lua/harness', 'lua/layouts', 'lua/lobby', 'lua/offset', 'lua/orders', 'lua/preparation', 'lua/salvage', 'lua/starts', 'lua/test_state',
-    'lua/block', 'lua/bounds', 'lua/survey', 'lua/test_switch', 'lua/test_entry', 'lua/test_route', 'lua/test_wallet', 'lua/work'
+    'lua/block', 'lua/bounds', 'lua/survey', 'lua/test_token', 'lua/test_switch', 'lua/test_entry', 'lua/test_route', 'lua/test_wallet', 'lua/work'
 }) do
     files['tools/' .. path .. '.lua'] = {std = 'lua51'}
 end

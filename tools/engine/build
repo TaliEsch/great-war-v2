@@ -1,23 +1,24 @@
 #!/bin/bash
-# Production only. Stage exactly three DLLs after all binary checks, never a harness.
+# Production only. Stage exactly four DLLs after all binary checks, never a harness.
 source tools/engine/common.sh
 [[ $# == 1 && $1 == /* && ! -e $1 && ! -L $1 && ${1##*/} =~ ^[A-Za-z0-9_.-]+$ ]] || fail 'need fresh absolute destination'
 out=$1
 prepare "${out%/*}"
 (
     cd "$scratch"
-    for unit in entry host hook module observe version probe; do compile "$unit"; done
+    for unit in bridge bridge_module entry host hook module observe version probe; do compile "$unit"; done
     proxy
     dll TGWV2Host entry.o host.o hook.o
     dll TGWV2_DeepFront entry.o module.o observe.o
+    dll TGWV2_LuaBridge entry.o bridge_module.o bridge.o
     bash "$root/tools/engine/audit" "$revision"
 )
 stage=$scratch/stage
 mkdir -m 700 -- "$stage" "$stage/tgwv2_modules"
-install -m 600 "$scratch/"TGWV2{Host,_DeepFront}.dll "$stage/tgwv2_modules/"
+install -m 600 "$scratch/"TGWV2{Host,_DeepFront,_LuaBridge}.dll "$stage/tgwv2_modules/"
 install -m 600 "$scratch/version.dll" "$stage/"
 clean
 # Same filesystem; -n can report success after skipping a late destination.
 mv -nT --no-copy -- "$stage" "$out"
 [[ ! -e $stage ]] || fail 'destination appeared during build'
-echo "Step 0/1/2 revision=$revision build=17044257"
+echo "Step 0/1/2/3 revision=$revision build=17044257"

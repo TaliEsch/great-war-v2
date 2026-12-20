@@ -1,7 +1,7 @@
 #!/bin/bash
 # Inspect the linked PE files; compare actual exports, not just the source .def.
 set -euo pipefail
-for dll in version TGWV2Host TGWV2_DeepFront; do
+for dll in version TGWV2Host TGWV2_DeepFront TGWV2_LuaBridge; do
     objdump -p "$dll.dll" > pe
     grep -q 'file format pei-x86-64' pe
     grep -q '0000000000000000 00000000 Debug Directory' pe
@@ -21,12 +21,16 @@ for dll in version TGWV2Host TGWV2_DeepFront; do
             grep -aFq 'path=%lu match=%lu pin_err=%lu' version.dll
             grep -aFq 'hooks=0 shutdown=' version.dll
             grep -aFq 'mode=observe hooks=' version.dll
-            grep -aFq 'mode=swap hooks=' version.dll ;;
+            grep -aFq 'mode=swap hooks=' version.dll
+            grep -aFq 'mode=bridge log_only=' version.dll ;;
         TGWV2Host)
             echo 1 tgwv2_host_get_api > expected ;;
         TGWV2_DeepFront)
             if grep -aiEq 'VirtualProtect|VirtualAlloc' "$dll.dll"; then exit 1; fi
             printf '1 tgwv2_module_get_info\n2 tgwv2_module_observe\n3 tgwv2_module_swap\n' > expected ;;
+        TGWV2_LuaBridge)
+            if grep -aiEq 'VirtualProtect|VirtualAlloc' "$dll.dll"; then exit 1; fi
+            printf '1 tgwv2_module_bridge\n2 tgwv2_module_get_info\n' > expected ;;
     esac
     cmp expected exports
 done

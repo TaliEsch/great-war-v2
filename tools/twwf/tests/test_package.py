@@ -144,6 +144,45 @@ class CombinedTrialTest(DailyPair):
         self.pair = compose(*self.sources, b"skirmish", daily.DESCRIPTION, "6")
         self.order = package.relief_files("HEAD", b"relief")
 
+    def test_token_adds_only_one_strategic_reader_to_day_six(self):
+        base = package.combine(self.pair, self.order, b"control")
+        site = "CAMPAIGN_STRATEGIC_ALLIES_01"
+        with daily_workspace():
+            stock = package.WORK / "game/ModTools/src/xml/Instances.xml"
+            stock.parent.mkdir(parents=True)
+            stock.write_text(
+                f'<Instances><Instance Name="{site}">'
+                r"<StrategicRegionsFileName>Strategic\Regions_1916.xml</StrategicRegionsFileName>"
+                r"<LuaMapScriptName>lua\MapScripts\FAR_STRATEGIC_EVENTS_FACTION_01.lua</LuaMapScriptName>"
+                "</Instance></Instances>"
+            )
+            out = package.WORK / "TEST"
+            out.mkdir()
+            seen = []
+            with patch.object(package, "original", return_value=base.copy()) as source:
+                package.token_archive("HEAD", out, seen.append)
+                source.assert_called_once_with(package.TOKEN_PIN)
+                stock.write_text(stock.read_text().replace("1916", "1917"))
+                with self.assertRaises(ValueError):
+                    package.token_archive("HEAD", out, seen.append)
+                source.assert_called_once_with(package.TOKEN_PIN)
+            self.assertEqual(seen, [out / "V2_TEST"])
+            files = package.readback(seen[0])
+            with self.assertRaises(ValueError):
+                package.player_only(files)
+            with self.assertRaisesRegex(ValueError, "TEST content"):
+                package.player_only({"hidden.lua": b"return V2Engine.KV_Get('field')"})
+            self.assertEqual(ET.fromstring(files[META]).findtext("ModInfo/Name"), "V2_TEST token")
+            group = ET.fromstring(files[package.CONFIG]).find("ModConfig/AdditionalInstancesXMLFiles")
+            self.assertEqual([e.text for e in group], ["V2_Fields.xml", "V2_Handover.xml", "V2_TESTToken.xml"])
+            (leaf,) = ET.fromstring(files.pop("Data/XML/V2_TESTToken.xml"))
+            self.assertEqual(leaf.attrib, {"Name": site, "Modify": ""})
+            (binding,) = leaf
+            self.assertEqual((binding.tag, binding.text), ("LuaMapScriptName", r"lua\MapScripts\V2_TESTToken.lua"))
+            script = files.pop(package.LUA + "MapScripts/V2_TESTToken.lua")
+            self.assertEqual(script, Path("tools/lua/V2_TESTToken.lua").read_bytes())
+            self.assertEqual(files, base | {k: files[k] for k in package.TRIAL_SHARED})
+
     def test_seal_both_modes_and_replay_extracted_entries(self):
         pins = {package.PAIR_PIN: self.pair, package.ORDER_PIN: self.order}
         with (
