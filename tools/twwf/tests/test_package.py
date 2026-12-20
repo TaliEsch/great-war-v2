@@ -1379,6 +1379,35 @@ class FinishTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "TEST content"):
             package.manifest(omitted, "HEAD", "docs/TRIAL.md")
 
+    def test_empty_return_keeps_clock_pair_and_isolates_the_one_request(self):
+        clock = package.finish_files("HEAD", winner="clock", scale=40)
+        with daily_workspace(), patch.object(package, "_allied_instance", return_value="CAMPAIGN_STRATEGIC_ALLIES_01"):
+            out = package.WORK / "TEST"
+            out.mkdir()
+            seen = []
+            package.revisit_archive("HEAD", out, seen.append)
+            files = package.readback(out / "V2_TEST")
+            self.assertEqual(seen, [out / "V2_TEST"])
+        folder = package.LUA + "MapScripts/"
+        for tag in "AB":
+            entry = folder + f"V2_Front{tag}.lua"
+            self.assertEqual(
+                files[entry],
+                clock[entry]
+                + f"require('MapScripts.V2_TESTEmpty')(require('MapScripts.V2_TESTWork'),'{tag}')\n".encode(),
+            )
+        self.assertEqual(files[package.FRONT_AGE], clock[package.FRONT_AGE])
+        self.assertEqual(
+            files.keys() - clock.keys(),
+            {"Data/XML/V2_TESTRevisit.xml", *(folder + f"V2_TEST{name}.lua" for name in ("Revisit", "Empty", "Work"))},
+        )
+        self.assertEqual(
+            [key for key, body in files.items() if b"Set_Native_Recreate(false)" in body],
+            [folder + "V2_TESTRevisit.lua"],
+        )
+        with self.assertRaisesRegex(ValueError, "TEST content"):
+            package.player_only(files)
+
     def test_carry_keeps_stock_offer_and_adds_one_campaign_receiver(self):
         offer = package.finish_files("HEAD", winner="offer", scale=11)
         with daily_workspace(), patch.object(package, "_allied_instance", return_value="CAMPAIGN_STRATEGIC_ALLIES_01"):

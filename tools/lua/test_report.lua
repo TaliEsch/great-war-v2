@@ -111,8 +111,14 @@ local function battle(confirm, path, source, link, failure, host_fixture, factor
     confirm(offered == 1)
 end
 
-return function(trial, confirm, path, source, host_fixture, factory)
+return function(trial, confirm, path, source, host_fixture, factory, revisit)
     local root = source and path .. 'MapScripts/' or 'tools/lua/'
+    if revisit then
+        revisit(trial, confirm, root, source, host_fixture, factory, mailbox)
+        if source then
+            return
+        end
+    end
     local function verify(link, log, result, saved, boot)
         confirm(not link.Is_Tactical_Return() and not link.KV_Get('c2.out'))
         confirm(result and result.root ~= saved.root and not saved.root.slots.carry.data.report, log[#log])

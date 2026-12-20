@@ -53,6 +53,8 @@ probes=(
     tools/lua/V2_TESTToken.lua
     tools/lua/V2_TESTCarry.lua
     tools/lua/V2_TESTReturn.lua
+    tools/lua/V2_TESTRevisit.lua
+    tools/lua/V2_TESTEmpty.lua
 )
 "$lua" tools/lint/selene-std.lua "$out" "${probes[@]}" "${files[@]}"
 # Resolve custom standards only in private scratch, not from the project tree.
@@ -279,6 +281,18 @@ for i in 26 27; do
 done
 forbid 26 'return V2Engine.Consume_Tactical_Return'
 forbid 27 'return V2Engine.Get_Object_Health'
+
+accept 28 'return V2Engine.Set_Native_Recreate(false)'
+accept 29 'return V2Engine.KV_Get("c1"), PGServer.Get_Current_Front_Age()'
+for i in 25 26 27 29; do forbid "$i" 'return V2Engine.Set_Native_Recreate'; done
+for i in 28 29; do
+    for bad in io os debug PGGame V2Engine.Remove_Structure V2Engine.Set_Object_Health V2Engine.On_Before_Cache_Tactical; do
+        forbid "$i" "return $bad"
+    done
+    forbid "$i" 'V2Engine.Log = nil' W122 incorrect_standard_library_use
+done
+forbid 28 'return PGServer'
+forbid 29 'return V2Engine.Consume_Tactical_Return'
 
 # Collect both sets of diagnostics even during the initial cleanup.
 status=0

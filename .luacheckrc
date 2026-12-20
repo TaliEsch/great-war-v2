@@ -89,6 +89,19 @@ files['tools/lua/V2_TESTReturn.lua'] = {
         V2Engine = {fields = {'Log','Get_Info','KV_Get','KV_Set','KV_Clear','Is_Tactical_Return',
                               'Consume_Tactical_Return'}}}
 }
+files['tools/lua/V2_TESTRevisit.lua'] = {
+    globals = {'Main', 'V2_TESTOriginalMain', 'V2_TESTRevisit'},
+    read_globals = {'require', PG = {fields = {'IsLoad'}},
+        V2Engine = {fields = {'Log','KV_Get','KV_Set','KV_Clear','Is_Tactical_Return',
+                              'Consume_Tactical_Return','Set_Native_Recreate'}}}
+}
+files['tools/lua/V2_TESTEmpty.lua'] = {
+    globals = {'FillTrenchDataByInstance', 'SetObjectiveText'},
+    read_globals = {'Get_Is_Campaign','Get_Is_Human_Attacker','Get_Instance_Name',
+        PGServer = {fields = {'Get_Current_Defender_Strategic_Region','Get_Current_Front_Age',
+                              'Get_Current_Front_Battle_Count'}},
+        V2Engine = {fields = {'Log','KV_Get','KV_Set'}}}
+}
 files['tools/lua/V2_TESTCarry.lua'] = {
     read_globals = {'require','Get_Instance_Name',
         V2Engine = {fields = {'Log','KV_Get','KV_Set','KV_Del','On_Before_Cache_Tactical',
