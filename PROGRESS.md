@@ -1,6 +1,6 @@
 # V2 feature ledger · 20 December 2026 · day 6
 
-> **20 Dec · game and editor launches on hold.** P96 closed during a field switch. The launcher reported an automatic crash submission despite the offline session. No independent network confirmation. Guard cleanup confirmed, ZIP pin disabled. No repin or launch (including daily checks) until explicit safety clearance.
+> **[20 Dec safety decision](OWNER-DECISIONS.md#20-dec--ordinary-runs-cleared).** Ordinary guarded runs and daily checks may resume. The Deep Front field switch stays on hold. No Steam changes.
 
 **Mechanics verified in-game: 4** ([ledger](features.json)). Latest: [offensive preparation](docs/tests/E83.md) at 2026-12-19T20:42:37Z. Growth due **2026-12-21T20:42:37Z**. Better Ai test due **2026-12-20T08:57:53Z**. Lessons And Doctrine test due **2026-12-21T21:04:31Z**. Claude flags stalls to the owner.
 

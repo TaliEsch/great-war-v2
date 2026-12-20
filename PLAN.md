@@ -1,6 +1,6 @@
 # V2 plan · 20 December 2026
 
-> **20 Dec · game and editor launches on hold.** P96 closed during a field switch. The launcher reported an automatic crash submission despite the offline session. No independent network confirmation. Guard cleanup confirmed, ZIP pin disabled. No repin or launch (including daily checks) until explicit safety clearance.
+> **[20 Dec safety decision](OWNER-DECISIONS.md#20-dec--ordinary-runs-cleared).** Ordinary guarded runs and daily checks may resume. The Deep Front field switch stays on hold. No Steam changes.
 
 **Make a campaign feel like a fight for ground, not the same reset battle for each star.** A returning player should recognize the ground they took, face different decisions and play against an opponent subject to the same rules.
 

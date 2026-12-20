@@ -1,6 +1,6 @@
 # P99/E89 · collect the reports, choose the equipment
 
-**Safety hold after [P96](./P96-report.md).** Sealing the kit does not authorize deployment, pinning or launch. Require explicit safety clearance and a fresh lead release.
+**Ordinary guarded campaign, not a field switch.** Sealing the kit does not authorize deployment, pinning or launch. Require a fresh lead release. Monitor safety markers even during load quiet.
 
 Agree **twelve** blobs: [P95](P95-contract.md) and its ten inherited scopes, with this contract. Use the current [guide](../docs/tests/trials.md) and last **FIELD TRIALS** kit. Replace IDs throughout. New archive, agreement, markers, run and evidence. Keep all P95 safeguards, same attribution and all spending requirements. No pooling. These are the only changes:
 

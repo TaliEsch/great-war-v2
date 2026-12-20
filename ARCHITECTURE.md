@@ -1,6 +1,6 @@
 # V2 architecture · 20 December 2026
 
-> **20 Dec · game and editor launches on hold.** P96 closed during a field switch. The launcher reported an automatic crash submission despite the offline session. No independent network confirmation. Guard cleanup confirmed, ZIP pin disabled. No repin or launch (including daily checks) until explicit safety clearance.
+> **[20 Dec safety decision](OWNER-DECISIONS.md#20-dec--ordinary-runs-cleared).** Ordinary guarded runs and daily checks may resume. The Deep Front field switch stays on hold. No Steam changes.
 
 **One Lua runtime per VM, one shared development toolchain, many data sets.** Read with [PLAN.md](PLAN.md). These are the project overview: update both at each change of plan or structure, not only at handoff. The [owner decisions](OWNER-DECISIONS.md) and [SANITY](docs/SANITY.md) bind. [PROGRESS](PROGRESS.md) records which parts have real-game proof.
 

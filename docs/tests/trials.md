@@ -1,6 +1,6 @@
 # Field Trials · private campaign test
 
-**Safety hold after [P96](../../workers/P96-report.md).** Sealing the kit does not authorize deployment, pinning or launch. Require explicit safety clearance and a fresh lead release.
+**Ordinary guarded campaign, not a field switch.** Sealing the kit does not authorize deployment, pinning or launch. Require a fresh lead release. Monitor safety markers even during load quiet.
 
 **Can the army learn even when it loses?** Commit two regular infantry companies, settle the battle, then spend the point from their reports. On the Allied side they must be French. On the Central side they must be German. Elites and conscripts don't qualify. Look for the optional **Field Trials** mission and its counter before committing. This replaces the opening kill mission, not the main campaign. It pays once when you acknowledge the completed report, not per unit, order or victory.
 
