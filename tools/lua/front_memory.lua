@@ -383,11 +383,16 @@ local function trial(options)
     end
     return e, send, advance, reload, calls, markers, snapshot
 end
-if arg[3] == 'carry' or not source then
-    dofile('tools/lua/test_report.lua')(trial, confirm, path, source, host_fixture, support)
-    if source then
-        return
+local function report_test()
+    if source and arg[3] ~= 'carry' and arg[3] ~= 'c1' then
+        return false
     end
+    local revisit = (arg[3] == 'c1' or not source) and dofile('tools/lua/test_revisit.lua')
+    dofile('tools/lua/test_report.lua')(trial, confirm, path, source, host_fixture, support, revisit)
+    return source ~= nil
+end
+if report_test() then
+    return
 end
 local function check_save_token()
     dofile('tools/lua/test_token.lua')(trial, confirm, source and path .. 'MapScripts/' or 'tools/lua/')

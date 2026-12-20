@@ -942,6 +942,7 @@ LAYERS_GUIDE = "docs/tests/layers.md"
 GROUND_GUIDE = "docs/tests/ground.md"
 WALLET_GUIDE = "docs/tests/wallet.md"
 TEST_GUIDE = "docs/tests/fast-return.md"
+REVISIT_GUIDE = "docs/tests/revisit.md"
 CARRY_GUIDE = "docs/tests/carry.md"
 TOKEN_GUIDE = "docs/tests/token.md"
 TOKEN_PIN = (
@@ -1250,6 +1251,21 @@ def _offer_observer(rev, role):
     )
     files[entry] = files[entry].replace(callback, wrapped)
     return files
+
+
+def revisit_archive(rev, out, validate):
+    """Repeat E10, excluding automatic copies on the second visit only."""
+    files = finish_files(rev, winner="clock", scale=40)
+    _register_probe(rev, _allied_instance(), files, "Revisit", [Path(FRONT_LEAVES).name])
+    folder = LUA + "MapScripts/"
+    for key, data in snapshot(rev, ["tools/lua/V2_TESTEmpty.lua", "tools/lua/V2_TESTWork.lua"]).items():
+        files[folder + Path(key).name] = data
+    for tag in "AB":
+        files[folder + f"V2_Front{tag}.lua"] += (
+            f"require('MapScripts.V2_TESTEmpty')(require('MapScripts.V2_TESTWork'),'{tag}')\n".encode("ascii")
+        )
+    _test_identity(files, "c1", "Allied May 1916. Check the same front again in June.", "RETURN   /   EMPTY")
+    return _test_archive(rev, out, files, "c1", validate)
 
 
 def carry_archive(rev, out, validate):
@@ -1592,6 +1608,7 @@ def _test_archive(rev, out, files, name, validate):
         "route": ROUTE_GUIDE,
         "sites": SITES_GUIDE,
         "token": TOKEN_GUIDE,
+        "c1": REVISIT_GUIDE,
         "carry": CARRY_GUIDE,
         "switch": SWITCH_GUIDE,
         "omit": SWITCH_GUIDE,
