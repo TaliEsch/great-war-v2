@@ -50,6 +50,7 @@ probes=(
     tools/lua/V2_TESTSwitch.lua
     tools/lua/V2_TESTDefault.lua
     tools/lua/V2_TESTSites.lua
+    tools/lua/V2_TESTToken.lua
 )
 "$lua" tools/lint/selene-std.lua "$out" "${probes[@]}" "${files[@]}"
 # Resolve custom standards only in private scratch, not from the project tree.
@@ -258,6 +259,13 @@ accept 24 'return table.sort, string.format'
 for bad in PGGame PGServer require MapData Misc Create_Timer Get_Object_By_Name os; do
     forbid 24 "return $bad"
 done
+
+accept 25 'return V2Engine.KV_Get("v2.test_token")'
+for bad in PGGame PGServer os io debug V2Engine.Safe_Invoke V2Engine.KV_Del; do
+    forbid 25 "return $bad"
+done
+forbid 25 'V2Engine.KV_Set = nil' W122 incorrect_standard_library_use
+for i in {0..24}; do forbid "$i" 'return V2Engine'; done
 
 # Collect both sets of diagnostics even during the initial cleanup.
 status=0

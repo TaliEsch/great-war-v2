@@ -35,6 +35,7 @@ def build(*, winner, scale):
         rev = pkg.revision(pkg.LAYERS_GUIDE)
         return pkg.layers_archive(rev, Path(tempfile.mkdtemp(prefix="TEST-", dir=pkg.WORK)))
     readers = {
+        "token": (pkg.TOKEN_GUIDE, pkg.token_archive, "front_memory"),
         "sites": (pkg.SITES_GUIDE, pkg.sites_archive, "survey"),
         "omit": (pkg.SWITCH_GUIDE, pkg.omit_archive, "test_switch"),
         "switch": (pkg.SWITCH_GUIDE, pkg.switch_archive, "test_switch"),
@@ -68,7 +69,7 @@ def build(*, winner, scale):
         """Run only the sealed script pair against offline engine doubles."""
         script = reader[2] if reader else "finish"
         params = [] if reader else [winner, str(scale)]
-        if winner in {"duty", "sweep", "omit"}:
+        if winner in {"duty", "sweep", "omit", "token"}:
             params.append(winner)
         paths = [str(root / pkg.LUA) + "/", str(src / "lua") + "/"]
         if winner == "salvage":
@@ -106,6 +107,7 @@ if __name__ == "__main__":
             "switch",
             "omit",
             "sites",
+            "token",
             "wallet",
             "ground",
             "dig",

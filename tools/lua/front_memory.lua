@@ -137,11 +137,23 @@ if source then
         })
     end
 end
+local function check_probe(e)
+    for name, value in pairs(e) do
+        if
+            type(value) == 'function'
+            and (source or name ~= 'V2_TESTOriginalMain')
+            and (name == 'Main' or name:match('^V2_TEST'))
+        then
+            confirm(not debug.getupvalue(value, 1), name)
+        end
+    end
+end
 local function trial(options)
     local host = sandbox()
     local e = restricted and restricted:new():get_sandbox_env()
         or {
             type = type,
+            select = select,
             tostring = tostring,
             string = string,
             math = math,
@@ -255,6 +267,14 @@ local function trial(options)
         end
         return value
     end
+    if options.probe then
+        e.PG.IsLoad, e.V2_TESTSave, e.V2Engine = options.reload, options.saved, options.link
+        load(options.probe, e)
+        check_probe(e)
+        e.Main()
+        confirm(stock_calls == 1)
+        return e, markers
+    end
     load(path .. 'MapScripts/V2_Campaign.lua', e)
     confirm(e.Misc == misc and e.PGGame == game) -- private validation relies on the stock imports
     local rt = e.V2_Runtime
@@ -358,6 +378,15 @@ local function trial(options)
         return { state = rt.util.copy(e.V2_State), names = names }
     end
     return e, send, advance, reload, calls, markers, snapshot
+end
+local function check_save_token()
+    dofile('tools/lua/test_token.lua')(trial, confirm, source and path .. 'MapScripts/' or 'tools/lua/')
+end
+if arg[3] == 'token' or not source then
+    check_save_token()
+    if source then
+        return
+    end
 end
 -- Only positive cases require a complete callback set.
 local function vm(options)

@@ -79,7 +79,7 @@ constexpr Config parse_config(std::string_view text) {
     }
     text.remove_prefix(kHead.size());
     const char step_char = text.front();
-    if (step_char != '0' && step_char != '1' && step_char != '2') {
+    if (step_char != '0' && step_char != '1' && step_char != '2' && step_char != '3') {
         return {};
     }
     text.remove_prefix(1);
