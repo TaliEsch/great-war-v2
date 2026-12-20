@@ -170,7 +170,7 @@ EXTERNAL = {
     "SettableAttribute": "MaxStartNewEspionageMissionsPerTurn",
     "Faction": "Faction1 Faction2 Faction1_Strategic Faction2_Strategic",
     "Instance": "FAR_20x25_MAP_02_000_ALLIED_1916 FAR_20x25_MAP_02_000_ALLIED_1918 "
-    "Base_SimpleRTS_Skirmish_Instance CAMPAIGN_STRATEGIC_ALLIES_01",
+    "Base_SimpleRTS_Skirmish_Instance Base_SimpleRTS_Campaign_Region_Instance CAMPAIGN_STRATEGIC_ALLIES_01",
     "Classification": "StrategicRegionEffect Faction StrategicStructure Corps",
     "EffectClassClass": "AlwaysEffectClass",
     "GeneratorEntryTypes": "EffectGeneratorEntryTypeClass",

@@ -2,6 +2,12 @@
 local host_fixture, confirm, fixture = dofile('tools/lua/harness.lua')
 local repository = 'mod/Data/luaversions/current/lua/'
 local dir, source = arg[1] or repository, arg[2]
+if dir == '--depth-table' then
+    confirm(not source and not arg[3], 'no other arguments with --depth-table')
+    local _, cfg = fixture.mechanic('depth')
+    io.write(dofile('tools/lua/depth_table.lua')(cfg))
+    return
+end
 local load, _, restricted, _, field = host_fixture(source)
 local stock = 'MapScripts.FAR_20x22_MAP_03'
 local function trial(entry, raw, count, age, defender, fault)
@@ -107,5 +113,5 @@ print('Deep Front: two entry tags, contradictory engine reports, unknowns and HU
 
 -- The standalone campaign rule is not a dependency of either extracted witness.
 if dir == repository then
-    dofile('tools/lua/test_depth.lua')(confirm, fixture, source)
+    dofile('tools/lua/test_depth.lua')(confirm, fixture, source, dofile('tools/lua/depth_table.lua'))
 end

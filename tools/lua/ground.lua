@@ -4,7 +4,8 @@ local source, layouts = arg[1], arg[2]
 confirm(not arg[3] or (arg[3] == 'advance' and layouts), 'expected optional advance mode with layouts')
 local load, sandbox, restricted = fixture(source)
 local path = 'tools/lua/V2_TESTGround.lua'
-local windows = { VALE = 'A', RIDGE = 'B' }
+local windows = { VALE = 'A', RIDGE = 'B', ADVANCE = 'B' }
+local advanced = 'V2_THIONVILLE_EXT_SLICE2_ALLIED_1916'
 local years = { VALE = 1916, RIDGE = 1918 }
 local function constant(value)
     return function()
@@ -12,7 +13,8 @@ local function constant(value)
     end
 end
 local function expected(window, compass)
-    return ('TrenchTemplates.V2_THIONVILLE_%s_TMP_%s_000'):format(window, compass)
+    local stem = window == 'ADVANCE' and advanced or 'V2_THIONVILLE_' .. window
+    return ('TrenchTemplates.%s_TMP_%s_000'):format(stem, compass)
 end
 local function check_binding(map, window, id)
     confirm(map.InstanceName == id and map.UsePLayerTenchData == false)
@@ -30,7 +32,7 @@ local function synthetic(window)
     g.FillTrenchDataByInstance = original
     confirm(not pcall(install, 'RIDGE_001') and g.FillTrenchDataByInstance == original)
     install(window)
-    local id = 'v2_thionville_allied_' .. years[window]
+    local id = window == 'ADVANCE' and advanced:lower() or 'v2_thionville_allied_' .. years[window]
     g.MapData = {}
     local function refuse(value)
         g.Get_Instance_Name = constant(value)
@@ -40,6 +42,12 @@ local function synthetic(window)
     end
     refuse(nil)
     refuse(1916)
+    refuse('V2_THIONVILLE_EXT_SLICE2')
+    if window == 'ADVANCE' then
+        refuse('V2_THIONVILLE_ALLIED_1918')
+    else
+        refuse(advanced)
+    end
     refuse('V2_THIONVILLE_ALLIED_' .. (window == 'VALE' and 1918 or 1916))
     g.Get_Instance_Name = constant(id)
     for _, count in ipairs({ 0, 1 }) do
@@ -56,7 +64,7 @@ local function synthetic(window)
         confirm(map.CampaignMapAge == 17 + count and map.CampaignPrePlaceTrenches == (count == 0))
     end
 end
-for _, window in ipairs({ 'VALE', 'RIDGE' }) do
+for _, window in ipairs({ 'VALE', 'RIDGE', 'ADVANCE' }) do
     synthetic(window)
 end
 if not source then
@@ -264,7 +272,7 @@ end
 local function front(window, cpu, attacker, count, fault)
     local g, host = restricted:new():get_sandbox_env(), sandbox()
     local refs, registered, rows = objects(window, cpu, fault), {}, {}
-    local id = 'V2_THIONVILLE_ALLIED_' .. years[window]
+    local id = window == 'ADVANCE' and advanced or 'V2_THIONVILLE_ALLIED_' .. years[window]
     players(host, host.PG_Import('Libs.PGGame'), refs, cpu)
     engine(g, host, id, count, attacker)
     local pending = timers(g, host)
@@ -400,6 +408,12 @@ for _, window in ipairs({ 'VALE', 'RIDGE' }) do
         replay(window, cpu, true, 0, 'late')
         replay(window, cpu, true, 0, 'flat')
     end
+end
+
+-- May and a June return: stock must not seed the south, even when a fresh battle is old enough.
+if not layouts then
+    replay('ADVANCE', 2, true, 0)
+    replay('ADVANCE', 2, true, 1)
 end
 
 -- Absolute sign, not relative position: even the northernmost HQ would receive SOUTH here.

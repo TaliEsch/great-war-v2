@@ -1,0 +1,12 @@
+<?xml version="1.0"?>
+<Instances>
+  <!-- Private May/June pilot only. No stock front, alternate or skirmish override. -->
+  <Instance Name="V2_THIONVILLE_EXT_SLICE2_ALLIED_1916" Variant="Base_SimpleRTS_Campaign_Region_Instance">
+    <MapFileName>V2_THIONVILLE_EXT_SLICE2_ALLIED_1916.ted</MapFileName>
+    <ServerObjectFileName>V2_THIONVILLE_EXT_SLICE2_ALLIED_1916_CTRL.sob</ServerObjectFileName>
+    <ArtServerObjectFileName>V2_THIONVILLE_EXT_SLICE2_ALLIED_1916_SHARED.sob</ArtServerObjectFileName>
+    <PassabilityFilePrefix>V2_THIONVILLE_EXT_SLICE2_ALLIED_1916_SHARED</PassabilityFilePrefix>
+    <LuaMapScriptName>lua\MapScripts\V2_FrontB.lua</LuaMapScriptName>
+    <PreviewLoadingTextureName>V2_THIONVILLE_EXT_SLICE2_ALLIED_1916.tga</PreviewLoadingTextureName>
+  </Instance>
+</Instances>
