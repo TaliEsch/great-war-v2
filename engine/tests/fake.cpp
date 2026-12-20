@@ -4,12 +4,14 @@
 #include <string_view>
 
 #include "bridge_spec.hpp"
+#include "carryover_spec.hpp"
 #include "maps.hpp"
 #include "marker.hpp"
 #include "spec.hpp"
 #include "step.hpp"
 #include "tests/fake_step1.hpp"
 #include "tests/fake_step3.hpp"
+#include "tests/fake_step4.hpp"
 
 namespace {
 using tgwv2::marker::parse;
@@ -24,12 +26,14 @@ constexpr std::string_view kGood = "enable=1\nstep=0\nrun_id=P104a\nlog_dir=Z:\\
 constexpr std::string_view kStep1 = "enable=1\nstep=1\nrun_id=P105\nlog_dir=Z:\\a.b_1-\\play-evidence\\P105\\loader\n";
 constexpr std::string_view kStep2 = "enable=1\nstep=2\nrun_id=P106\nlog_dir=Z:\\a.b_1-\\play-evidence\\P106\\loader\n";
 constexpr std::string_view kStep3 = "enable=1\nstep=3\nrun_id=P107\nlog_dir=Z:\\a.b_1-\\play-evidence\\P107\\loader\n";
+constexpr std::string_view kStep4 = "enable=1\nstep=4\nrun_id=P108\nlog_dir=Z:\\a.b_1-\\play-evidence\\P108\\loader\n";
 static_assert(!parse(kGood).empty());
 static_assert(parse_config(kStep1).step == 1UL && !parse_config(kStep1).log_dir.empty());
 static_assert(parse_config(kStep2).step == 2UL && !parse_config(kStep2).log_dir.empty());
 static_assert(parse_config(kStep3).step == 3UL && !parse_config(kStep3).log_dir.empty());
+static_assert(parse_config(kStep4).step == 4UL && !parse_config(kStep4).log_dir.empty());
 static_assert(
-    parse_config("enable=1\nstep=4\nrun_id=P106\nlog_dir=Z:\\x\\play-evidence\\P106\\loader\n").log_dir.empty());
+    parse_config("enable=1\nstep=5\nrun_id=P108\nlog_dir=Z:\\x\\play-evidence\\P108\\loader\n").log_dir.empty());
 static_assert(parse(kGood.substr(1)).empty());
 static_assert(parse(kGood.substr(0, kGood.size() - 1)).empty());
 static_assert(parse("enable=1\nstep=0\nrun_id=P104\nlog_dir=Z:\\loader\n").empty());
@@ -326,6 +330,39 @@ Step3Baseline capture_step3_baseline() {
     const auto* lc = reinterpret_cast<const unsigned char*>(&tgwv2::fake_step3::fake_lua_close);
     return {.orig_cg = cg[0], .orig_lc = lc[0]};
 }
+constexpr bool carryover_spec_check() {
+    constexpr std::string_view kGood4 =
+        "schema=4\nbuild=17044257\nimage_size=0x10000\nlog_only=1\n"
+        "recreate_rva=0x1000\nrecreate_patch_len=5\nrecreate_prologue=00112233445566778899aabbccddeeff\n"
+        "cache_data_rva=0x1100\ncache_data_patch_len=5\ncache_data_prologue=00112233445566778899aabbccddeeff\n"
+        "load_save_rva=0x1200\nload_save_patch_len=5\nload_save_prologue=00112233445566778899aabbccddeeff\n"
+        "fn_get_current_instance=0x1300:0011223344556677\nfn_get_comp_by_type_id=0x1310:0011223344556677\n"
+        "fn_apply_damage=0x1320:0011223344556677\nfn_damage_ctx_ctor=0x1330:0011223344556677\n"
+        "fn_damage_ctx_dtor=0x1340:0011223344556677\nfn_sell_structure=0x1350:0011223344556677\n"
+        "rva_tactical_region_id=0x2000\nrva_comp_id_damageable=0x2010\nrva_comp_id_trench=0x2020\n"
+        "rva_comp_id_structure=0x2030\nrva_vt_dmg_primary=0x2040\nrva_vt_dmg_secondary=0x2050\n"
+        "rva_vt_trench_primary=0x2060\nrva_vt_trench_secondary=0x2070\nrva_ret_tactical_return=0x1400\n"
+        "off_inst_obj_mgr=0x8\noff_obj_mgr_find_vslot=0x8\noff_dmg_cur_hp=0x10\noff_dmg_max_hp=0x14\n"
+        "off_dmg_sec_vt=0x18\noff_dmg_ctx_flags=0x8\noff_trench_occ_vec=0x10\noff_trench_sec_vt=0x28\n";
+    tgwv2::carryover_spec::CarryoverSpec parsed{};
+    return tgwv2::carryover_spec::parse(kGood4, parsed) && parsed.schema == 4UL && parsed.log_only == 1UL &&
+           !tgwv2::carryover_spec::parse(kGood4.substr(1), parsed) &&
+           !tgwv2::carryover_spec::parse(kGood4.substr(0, kGood4.size() - 1U), parsed);
+}
+static_assert(carryover_spec_check());
+
+int handle_write_carryover_spec(std::string_view mode) {
+    tgwv2::Path path{};
+    if (!tgwv2::module_path(nullptr, path) || !tgwv2::sibling(path, L"tgwv2_modules\\carryover.spec")) {
+        return 34;
+    }
+    return tgwv2::fake_step4::write_carryover_spec_file(path,
+                                                        {
+                                                            .log_only = mode == "step4-write-spec-writes" ? 0UL : 1UL,
+                                                            .bad_helper = mode == "step4-write-spec-bad-helper",
+                                                            .bad_hook = mode == "step4-write-spec-bad-hook",
+                                                        });
+}
 int finish_proxy(HMODULE dll, const tgwv2::Path& requested, std::string_view mode,
                  const tgwv2::fake_step1::BaselineBatch& baseline, const Step3Baseline& step3_base) {
     if (mode != "nocall") {
@@ -342,6 +379,9 @@ int finish_proxy(HMODULE dll, const tgwv2::Path& requested, std::string_view mod
     if (mode == "step3-positive" || mode == "step3-writes") {
         return tgwv2::fake_step3::verify_step3_bridge(step3_base.orig_cg, step3_base.orig_lc, mode == "step3-positive");
     }
+    if (mode == "step4-positive" || mode == "step4-writes") {
+        return tgwv2::fake_step4::exercise_step4(mode, baseline, step3_base.orig_cg, step3_base.orig_lc);
+    }
     if (FreeLibrary(dll) == 0) {
         return 8;
     }
@@ -349,22 +389,39 @@ int finish_proxy(HMODULE dll, const tgwv2::Path& requested, std::string_view mod
 }
 bool is_write_spec_mode(std::string_view mode) {
     return mode.starts_with("step1-write-spec") || mode.starts_with("step2-write-spec") ||
-           mode.starts_with("step3-write-spec");
+           mode.starts_with("step3-write-spec") || mode.starts_with("step4-write-spec");
 }
 int handle_write_mode(std::string_view mode) {
+    if (mode.starts_with("step4-write-spec")) {
+        return handle_write_carryover_spec(mode);
+    }
     if (mode.starts_with("step3-write-spec")) {
         return handle_write_bridge_spec(mode);
     }
     return handle_write_spec(mode);
 }
+struct RunBaselines {
+    tgwv2::fake_step1::BaselineBatch step1{};
+    Step3Baseline step3{};
+};
+RunBaselines prepare_baselines(std::string_view mode) {
+    const bool step4_mode = mode == "step4-positive" || mode == "step4-writes";
+    const bool armed_mode =
+        mode == "step1-positive" || mode == "step1-bad-vtable" || is_step2_armed_mode(mode) || step4_mode;
+    const bool step3_mode = mode == "step3-positive" || mode == "step3-writes" || step4_mode;
+    if (step4_mode) {
+        tgwv2::fake_step4::init_world4();
+    }
+    return {
+        .step1 = armed_mode ? tgwv2::fake_step1::capture_baseline() : tgwv2::fake_step1::BaselineBatch{},
+        .step3 = step3_mode ? capture_step3_baseline() : Step3Baseline{},
+    };
+}
 int exercise(std::string_view mode) {
     if (is_write_spec_mode(mode)) {
         return handle_write_mode(mode);
     }
-    const bool armed_mode = mode == "step1-positive" || mode == "step1-bad-vtable" || is_step2_armed_mode(mode);
-    const bool step3_mode = mode == "step3-positive" || mode == "step3-writes";
-    const auto baseline = armed_mode ? tgwv2::fake_step1::capture_baseline() : tgwv2::fake_step1::BaselineBatch{};
-    const auto step3_base = step3_mode ? capture_step3_baseline() : Step3Baseline{};
+    const RunBaselines bases = prepare_baselines(mode);
     const auto* const leaf = mode == "elsewhere" ? L"other\\version.dll" : L"version.dll";
     tgwv2::Path path{};
     if (!tgwv2::module_path(nullptr, path) || !tgwv2::sibling(path, leaf)) {
@@ -378,7 +435,7 @@ int exercise(std::string_view mode) {
     if (!tgwv2::exact_path(dll, path)) {
         return 3;
     }
-    return finish_proxy(dll, requested, mode, baseline, step3_base);
+    return finish_proxy(dll, requested, mode, bases.step1, bases.step3);
 }
 } // namespace
 int main(int argc, const char* const* argv) {

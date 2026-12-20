@@ -27,7 +27,7 @@ prepare() {
     [[ $("${zig[@]}" version) == 0.17.1 ]] || fail 'expected ziglang 0.17.1'
     cc=("${zig[@]}" cc -target x86_64-windows-gnu -s)
     # Only reviewed, committed source. In particular no extra include roots or test defines.
-    git archive "$revision" -- engine/{bridge,bridge_module,entry,host,hook,module,observe,version,probe,verify}.cpp engine/{bridge,bridge_spec,maps,marker,pin,spec,step}.hpp engine/version.def |
+    git archive "$revision" -- engine/{bridge,bridge_module,carryover,entry,host,hook,module,observe,version,probe,verify}.cpp engine/{bridge,bridge_spec,carryover_spec,maps,marker,pin,spec,step}.hpp engine/version.def |
         tar -xf - -C "$scratch"
 }
 compile() {
