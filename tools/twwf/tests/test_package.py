@@ -147,8 +147,8 @@ class CombinedTrialTest(DailyPair):
     def test_token_adds_only_one_strategic_reader_to_day_six(self):
         base = package.combine(self.pair, self.order, b"control")
         site = "CAMPAIGN_STRATEGIC_ALLIES_01"
-        with tempfile.TemporaryDirectory() as tmp, patch.object(package, "WORK", Path(tmp)):
-            stock = Path(tmp) / "game/ModTools/src/xml/Instances.xml"
+        with daily_workspace():
+            stock = package.WORK / "game/ModTools/src/xml/Instances.xml"
             stock.parent.mkdir(parents=True)
             stock.write_text(
                 f'<Instances><Instance Name="{site}">'
@@ -156,7 +156,7 @@ class CombinedTrialTest(DailyPair):
                 r"<LuaMapScriptName>lua\MapScripts\FAR_STRATEGIC_EVENTS_FACTION_01.lua</LuaMapScriptName>"
                 "</Instance></Instances>"
             )
-            out = Path(tmp) / "TEST"
+            out = package.WORK / "TEST"
             out.mkdir()
             seen = []
             with patch.object(package, "original", return_value=base.copy()) as source:
@@ -165,6 +165,7 @@ class CombinedTrialTest(DailyPair):
                 stock.write_text(stock.read_text().replace("1916", "1917"))
                 with self.assertRaises(ValueError):
                     package.token_archive("HEAD", out, seen.append)
+                source.assert_called_once_with(package.TOKEN_PIN)
             self.assertEqual(seen, [out / "V2_TEST"])
             files = package.readback(seen[0])
             with self.assertRaises(ValueError):

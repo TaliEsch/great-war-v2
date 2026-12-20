@@ -31,6 +31,8 @@ This plan and [ARCHITECTURE.md](ARCHITECTURE.md) are the project overview for ea
 
 **[Captured ground](OWNER-DECISIONS.md#20-dec--owner-rulings-afternoon).** Across `[A|B|C] → [C|D|E]`, copy the former defender’s C exactly. Only that defender’s C works cross, not the attacker’s forward digs. Keep their damage and facing. The player can pay per trench to turn it. Reject a bake with even one collision. Never make room by dropping a work. [Pilot checks](docs/designs/deep-front.md#native-progress-and-durable-ground).
 
+**Campaign memory:** Check a small saved value and an independent [16 KiB test field](docs/tests/token.md) after a full restart. Only the short token goes through temporary storage. Do not rely on the link or infer trench retention from a successful comparison.
+
 **First advance from Verdun:** [1916 terrain](maps/bezonvaux/join.md#campaign-candidate--1916-art-no-placement-approval) now repeats all 296 nominal rows. The skirmish would plant a trench on a former defender’s position. [P110](workers/P110-contract.md) checks the actual playable rectangle and the original command, flag and reinforcement sites at first deployment. Still require build limits, legal exits and a receiving C free of starting trenches before baking.
 
 **Three routes we could not verify:**

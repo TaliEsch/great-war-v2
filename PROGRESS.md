@@ -19,6 +19,7 @@
 
 ## Latest results · 20 Dec UTC
 
+- 16:20 · [Campaign restart](docs/tests/token.md): two plain saved strings, one 16 KiB. Offline replay only. P110 closed normally after untouched deployment; report and grading separate.
 - 15:20 · [Sites](docs/tests/sites.md): P110/E100 prepared for first deployment. No new map or placement.
 - 14:52 · [Thionville 1916](maps/bezonvaux/join.md#campaign-candidate--1916-art-no-placement-approval): 296 nominal shared rows match across all 13 layers. Offline only. No deployment, collision or bake approval.
 - 14:29 · [Agent Housing](docs/tests/intel.md#before-any-integration) now matches the objective in source. [E83](docs/tests/E83.md) verified the choice under its old name, not these labels.
