@@ -1,6 +1,6 @@
 # V2 XML · campaign and skirmish inputs
-
 ## Interface
+- `V2_Bakers.xml` keeps the Allied 1916 ID. `V2_Bread.xml` declares one native choice with mutually exclusive signed currency rewards. Register both only in Bread. No unread delivery.
 - `V2_Railheads.xml` + `../Text/V2_Railheads.tsv`: [Volunteers TEST](../../../docs/tests/railheads.md). Redirect the first reinforcement of each side via a corps variant. Keep the second at home, the price and count unchanged.
 - `V2_Sidings.xml` + `../Text/V2_Sidings.tsv`: [Ration Sidings](../../../docs/tests/sidings.md) TEST only. Each Canteen tier contributes the same 100 local pipeline. Describe it on the first unlock and all three offers. No price, unlock, depot or national stock changes.
 - `V2_Siege.xml` + `../Text/V2_Siege.tsv`: [Siege Trains](../../../docs/tests/siege.md), TEST only. Allied and Central siege artillery carry 120 Combat Supply per corps. No terrain, national stock, price or movement change.
