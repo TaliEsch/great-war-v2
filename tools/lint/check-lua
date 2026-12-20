@@ -55,6 +55,9 @@ probes=(
     tools/lua/V2_TESTReturn.lua
     tools/lua/V2_TESTRevisit.lua
     tools/lua/V2_TESTEmpty.lua
+    tools/lua/V2_TESTAdvance.lua
+    tools/lua/V2_TESTSweep.lua
+    tools/lua/V2_TESTPlace.lua
 )
 "$lua" tools/lint/selene-std.lua "$out" "${probes[@]}" "${files[@]}"
 # Resolve custom standards only in private scratch, not from the project tree.
@@ -294,6 +297,22 @@ for i in 28 29; do
 done
 forbid 28 'return PGServer'
 forbid 29 'return V2Engine.Consume_Tactical_Return'
+
+accept 30 'return V2Engine.Set_Native_Recreate(false)'
+accept 31 'return MapData.Override_Victory_Value'
+accept 32 'return PGServer.Request_Create_Structure(1, "FIRING_TRENCH_BASIC", 1, 2, 270, false, true)'
+for i in {0..31}; do forbid "$i" 'return PGServer.Request_Create_Structure'; done
+for i in 30 31 32; do
+    for bad in os io debug PGServer.Kill_Object PGServer.Set_Owner_Player PGServer.Set_Object_Y V2Engine.Safe_Invoke V2Engine.Set_Object_Health; do
+        forbid "$i" "return $bad"
+    done
+done
+forbid 30 'return PGGame'
+forbid 31 'return V2Engine'
+forbid 31 'MapData.Override_Victory = true' W122 incorrect_standard_library_use
+forbid 32 'return V2Engine.Set_Native_Recreate'
+forbid 32 'PGServer.Request_Create_Structure = nil' W122 incorrect_standard_library_use
+reject incorrect_standard_library_use 'return PGServer.Request_Create_Structure(1,"B",1,2,3,true)' check_selene 32 -
 
 # Collect both sets of diagnostics even during the initial cleanup.
 status=0

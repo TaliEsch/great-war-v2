@@ -15,9 +15,9 @@ function V2_TESTReadReturn(link)
     return returned
 end
 
-function V2_TESTReceive(link)
+function V2_TESTReceive(link, onward)
     local runtime, fresh, cfg = require('MapScripts.V2_TESTSettlement').start(require, 'carry')
-    if not PG.IsLoad then
+    local function start()
         V2_TESTSave = nil
         assert(link.KV_Clear() == true, 'stale campaign')
         local id = link.Get_Info().vm_id
@@ -26,7 +26,9 @@ function V2_TESTReceive(link)
         assert(link.KV_Set('c2.in', ticket) == true and link.KV_Get('c2.in') == ticket, 'cannot tag battle')
         V2_TESTSave = { root = fresh, ticket = ticket }
         link.Log('INFO', 'C2 pending ' .. ticket)
-        return
+    end
+    if not PG.IsLoad then
+        return start()
     end
     -- No fall-through from a manual load. Invalidate the ticket before reading any packet.
     local saved = V2_TESTSave
@@ -42,6 +44,7 @@ function V2_TESTReceive(link)
         V2_TESTSave = { root = root, ticket = ticket }
     end
     local returned, packet = V2_TESTReadReturn(link)
+    local first = onward and returned == true and link.KV_Get('c3.start')
     assert(link.KV_Clear() == true, 'uncleared report')
     if returned == false then
         -- Retain only an already verified report. A pre-battle manual load never arms another battle.
@@ -52,20 +55,31 @@ function V2_TESTReceive(link)
     else
         assert(returned == true and not slot.data.report, 'not the first return')
         local report = rule.decode(packet, ticket, cfg, runtime.util)
+        local opening
+        if onward then
+            opening = rule.decode(first, ticket, cfg, runtime.util)
+        end
         runtime.core.dispatch(
             runtime,
             root,
-            { kind = 'carry_return', round = 0, confirmed = true, payload = report }
+            { kind = 'carry_return', round = 0, confirmed = true, payload = report, opening = opening }
         )
     end
     local text = rule.encode(slot.data.report, ticket, cfg, runtime.util)
     assert(returned == false or packet == text, 'changed at settlement')
     V2_TESTSave = { root = root, ticket = ticket }
-    local phase = returned and 'return' or 'load'
-    assert(link.Log('INFO', 'C2 ' .. phase .. ' ' .. text:match('^[^\n]+')) == true, 'no return reading')
-    for i, row in ipairs(slot.data.report.rows) do
-        assert(link.Log('INFO', 'C2 ' .. phase .. ' ' .. i .. ' ' .. row) == true, 'missing row')
+    local function receipt()
+        local phase = returned and 'return' or 'load'
+        assert(link.Log('INFO', 'C2 ' .. phase .. ' ' .. text:match('^[^\n]+')) == true, 'no return reading')
+        for i, row in ipairs(slot.data.report.rows) do
+            assert(link.Log('INFO', 'C2 ' .. phase .. ' ' .. i .. ' ' .. row) == true, 'missing row')
+        end
+        if onward and returned then
+            assert(rule.encode(slot.data.opening, ticket, cfg, runtime.util) == first, 'changed opening')
+            onward(link, ticket, first, text)
+        end
     end
+    receipt()
 end
 
 function Main()

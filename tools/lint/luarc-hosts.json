@@ -6,6 +6,24 @@
         "Register_Global_Signal": "V2Register",
         "Unregister_Global_Signal": "fun(handle: V2Handle)"
     },
+    "advance": {
+        "require": "fun(name: 'MapScripts.V2_TESTReturn')",
+        "V2_TESTOriginalMain": "fun()",
+        "V2_TESTReceive": "fun(link: table, onward: function)",
+        "V2Engine": "{Log: (fun(level: 'INFO', message: string): boolean?, string?), KV_Clear: (fun(): boolean?, string?), KV_Set: (fun(key: string, value: string): boolean?, string?), KV_Get: (fun(key: string): string?, string?), Set_Native_Recreate: (fun(allow: false): boolean?, string?)}?"
+    },
+    "sweep": {
+        "MapData": "{SideAInfo: V2Side, SideBInfo: V2Side, Override_Victory?: boolean, Override_Victory_Value?: integer}"
+    },
+    "place": {
+        "Get_Is_Campaign": "fun(): boolean",
+        "Get_Is_Human_Attacker": "fun(): boolean",
+        "Is_Player_Human": "fun(ref: userdata): boolean",
+        "require": "fun(name: string): any",
+        "PGGame": "{Get_Player_Supply: (fun(player: userdata): integer?), Get_Player_Faction: (fun(player: userdata): string?), Is_Object_Valid: (fun(ref: userdata): boolean), Get_Object_ID: (fun(ref: userdata): integer?)}",
+        "PGServer": "{Get_Current_Defender_Strategic_Region: (fun(): integer), Get_Current_Front_Age: (fun(): integer), Get_Current_Front_Battle_Count: (fun(): integer), Request_Create_Structure: (fun(player: userdata, kind: 'FIRING_TRENCH_BASIC', x: number, y: number, facing: number, population: false, persistence: true): userdata?, string?)}",
+        "V2Engine": "{Log: (fun(level: 'INFO', message: string): boolean?, string?), KV_Get: (fun(key: string): string?, string?), KV_Del: (fun(key: string): boolean?, string?), Get_Object_Health: (fun(id: integer): number?, number|string), Get_Trench_Occupied: (fun(id: integer): boolean?, string?)}?"
+    },
     "revisit": {
         "require": "fun(name: 'MapScripts.FAR_STRATEGIC_EVENTS_FACTION_01')",
         "V2Engine": "{Log: (fun(level: 'INFO', message: string): boolean?, string?), KV_Clear: (fun(): boolean?, string?), KV_Get: (fun(key: 'c1'): string?, string?), KV_Set: (fun(key: 'c1', value: 'may'|'june'): boolean?, string?), Is_Tactical_Return: (fun(): boolean?, string?), Consume_Tactical_Return: (fun(): boolean?, string?), Set_Native_Recreate: (fun(allow: false): boolean?, string?)}?"
@@ -19,7 +37,7 @@
     "carry": {
         "Get_Instance_Name": "fun(): string",
         "require": "fun(name: string): any",
-        "V2Engine": "{Log: (fun(level: 'INFO', message: string): boolean?, string?), KV_Get: (fun(key: string): string?, string?), KV_Del: (fun(key: string): boolean?, string?), KV_Set: (fun(key: 'c2.out', value: string): boolean?, string?), Get_Object_Health: (fun(id: integer): number?, number|string), Get_Trench_Occupied: (fun(id: integer): boolean?, string?), On_Before_Cache_Tactical: (fun(callback: function): boolean?, string?)}?"
+        "V2Engine": "{Log: (fun(level: 'INFO', message: string): boolean?, string?), KV_Get: (fun(key: string): string?, string?), KV_Del: (fun(key: string): boolean?, string?), KV_Set: (fun(key: 'c2.out'|'c3.start', value: string): boolean?, string?), Get_Object_Health: (fun(id: integer): number?, number|string), Get_Trench_Occupied: (fun(id: integer): boolean?, string?), On_Before_Cache_Tactical: (fun(callback: function): boolean?, string?)}?"
     },
     "report": {
         "require": "fun(name: string): any",

@@ -71,6 +71,7 @@ def player_only(files):
         b"client_set_victory_scale",
         b"kill_object",
         b"killhq",
+        b"request_create_structure",
         b"set_owner_player",
         b"set_object_y",
         b"switch_instance",
@@ -943,6 +944,7 @@ GROUND_GUIDE = "docs/tests/ground.md"
 WALLET_GUIDE = "docs/tests/wallet.md"
 TEST_GUIDE = "docs/tests/fast-return.md"
 REVISIT_GUIDE = "docs/tests/revisit.md"
+ADVANCE_GUIDE = "docs/tests/advance.md"
 CARRY_GUIDE = "docs/tests/carry.md"
 TOKEN_GUIDE = "docs/tests/token.md"
 TOKEN_PIN = (
@@ -1274,6 +1276,47 @@ def carry_archive(rev, out, validate):
     _register_probe(rev, _allied_instance(), files, "Return", [Path(FRONT_LEAVES).name])
     _test_identity(files, "carry", "Allied May 1916. Accept surrender and read the first report.", "FIRST   /   REPORT")
     return _test_archive(rev, out, files, "carry", validate)
+
+
+def advance_files(rev):
+    """Permit one earned-ground trial; never instrument the other stock date as the new field."""
+    files = _offer_observer(rev, "Carry")
+    folder = LUA + "MapScripts/"
+    old = ET.fromstring(files[FRONT_LEAVES])
+    (other,) = [e for e in old if e.get("Name") == FRONT_FAMILY + "_1918"]
+    old.remove(other)
+    files[FRONT_LEAVES] = xml_bytes(old)
+    _register_probe(rev, _allied_instance(), files, "Advance", [Path(FRONT_LEAVES).name])
+    config = ET.fromstring(files[CONFIG])
+    ET.SubElement(config.find("ModConfig/AdditionalInstancesXMLFiles"), "Entry").text = "V2_Advance.xml"
+    files[CONFIG] = xml_bytes(config)
+    cards = "mod/Data/XML/V2_Advance.xml"
+    pieces = snapshot(
+        rev, [cards, *(f"tools/lua/V2_TEST{role}.lua" for role in ("Ground", "Return", "Place", "Sweep"))]
+    )
+    files[cards[4:]] = pieces.pop(cards)
+    files.update({folder + Path(k).name: blob for k, blob in pieces.items()})
+    observer = b"require('MapScripts.V2_TESTWork'))"
+    a = folder + "V2_FrontA.lua"
+    require(files[a].count(observer) == 1)
+    files[a] = files[a].replace(observer, observer[:-1] + b",require('MapScripts.V2_TESTSweep'))")
+    files[folder + "V2_FrontB.lua"] += (
+        b"require('MapScripts.V2_TESTGround')('ADVANCE')\n"
+        b"require('MapScripts.V2_TESTPlace')(require('MapScripts.V2_TESTWork'))\n"
+    )
+    _test_identity(files, "c3", "Allied 1916. After taking one star, look for the captured trench.", "ADVANCE   /   X")
+    return files
+
+
+def advance_archive(rev, out, validate):
+    """Seal only the pinned editor export, never unbaked preview or skirmish navigation."""
+    field = import_module("tools.maps.mapformat.advance")
+    assets, layout = "maps/meuse/field.json", "maps/bezonvaux/advance.json"
+    docs = snapshot(rev, [assets, layout])
+    files = advance_files(rev)
+    layers = field.baked(WORK / "advance", docs[assets], docs[layout], WORK / "game/ModTools/src")
+    require(files.keys().isdisjoint(layers))
+    return _test_archive(rev, out, files | layers, "c3", validate)
 
 
 def salvage_files(rev):
@@ -1609,6 +1652,7 @@ def _test_archive(rev, out, files, name, validate):
         "sites": SITES_GUIDE,
         "token": TOKEN_GUIDE,
         "c1": REVISIT_GUIDE,
+        "c3": ADVANCE_GUIDE,
         "carry": CARRY_GUIDE,
         "switch": SWITCH_GUIDE,
         "omit": SWITCH_GUIDE,

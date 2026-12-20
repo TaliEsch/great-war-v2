@@ -1,6 +1,6 @@
 # Repository quality tools
 ## Interface
-- [Token](../../docs/tests/token.md) has six named restart calls. Only [C2](../../docs/tests/carry.md) tactical reads pre-cache health and occupancy. Only C2 and [C1](../../docs/tests/revisit.md) campaign VMs may consume a return. Only `V2_TESTRevisit` requests `Set_Native_Recreate(false)`; `V2_TESTEmpty` sees only `Log`/`KV_Get`/`KV_Set` on `V2Engine`. Separate runtimes, read-only host. No generic invocation, file access or new player permissions.
+- [Token](../../docs/tests/token.md) has six named restart calls. C2 and [C3](../../docs/tests/advance.md) share Carry and Return. Only Revisit and Advance request omission of copies. Sweep reads only the stock result. Only Place can request a Basic with both booleans pinned, read health, occupancy and balances, never refund, change ownership or move an object. Separate TEST VMs. No generic invocation, file access or new player permissions.
 - Only `V2_TESTSwitch` can register, queue and release the named start cue or pass the explicit five strings; `V2_TESTDefault` is restricted to the one-string form of the same redirect. Neither can load, set ownership or move objects.
 - `tools/check` owns the gate; CI uses it for every PR. Run from the repository root. It accepts parts (`c`, `lint`, `tools`, `maps`); CI runs one parallel job per part, and no arguments run everything.
 - `install-lua DIR` and `install-clones DIR` provision pinned Linux executables under the same owned mode-0700 venv (absolute path). Install once, before running offline checks.

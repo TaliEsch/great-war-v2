@@ -62,7 +62,17 @@ local function mailbox(confirm, fault)
     end
 end
 
-local function battle(confirm, path, source, link, failure, host_fixture, factory)
+local function imports(confirm, env, root, path, load)
+    env.require = function(key)
+        if key == 'MapScripts.V2_TESTSettlement' then
+            return load(root .. 'V2_TESTSettlement.lua', env)
+        end
+        confirm(key:match('^V2%.[%a%.]+$'))
+        return load(path .. key:gsub('%.', '/') .. '.lua', env)
+    end
+end
+
+local function battle(confirm, path, source, link, failure, host_fixture, factory, advance)
     local load, sandbox, restricted = host_fixture(source)
     local env = restricted and restricted:new():get_sandbox_env() or sandbox()
     local trench, api, map, a, b = factory.work_fixture(0, 0)
@@ -93,26 +103,37 @@ local function battle(confirm, path, source, link, failure, host_fixture, factor
     env.Get_Instance_Name = function()
         return failure == 'metz' and 'OTHER' or 'FAR_20x25_MAP_02_000_ALLIED_1916'
     end
-    env.require = function(key)
-        if key == 'MapScripts.V2_TESTSettlement' then
-            return load(root .. 'V2_TESTSettlement.lua', env)
-        end
-        confirm(key:match('^V2%.[%a%.]+$'))
-        return load(path .. key:gsub('%.', '/') .. '.lua', env)
-    end
+    imports(confirm, env, root, path, load)
     local offered = 0
     local function offer()
         offered = offered + 1
     end
+    local sweep
+    if advance then
+        first.name, first.facing, first.Damaged = 'FIRING_TRENCH_BASIC', 269.97802734375, false
+        if failure == 'attacker' then
+            first.owner = a
+        end
+        sweep = load(root .. 'V2_TESTSweep.lua', env)
+    end
     local wrap = load(root .. 'V2_TESTCarry.lua', env)
-    wrap(offer, load(root .. 'V2_TESTWork.lua', env))(a, b, function()
+    wrap(offer, load(root .. 'V2_TESTWork.lua', env), sweep)(a, b, function()
         return a, b
     end)
     confirm(offered == 1)
+    return map, first
 end
 
-return function(trial, confirm, path, source, host_fixture, factory, revisit)
+return function(trial, confirm, path, source, host_fixture, factory, revisit, advance)
     local root = source and path .. 'MapScripts/' or 'tools/lua/'
+    if advance then
+        advance(trial, confirm, root, source, host_fixture, factory, mailbox, function(link, fault)
+            return battle(confirm, path, source, link, fault, host_fixture, factory, true)
+        end, path, imports)
+        if source then
+            return
+        end
+    end
     if revisit then
         revisit(trial, confirm, root, source, host_fixture, factory, mailbox)
         if source then

@@ -128,11 +128,60 @@ return function(confirm, fixture, source)
     refuse(function(t)
         t.rows[0], t.rows[128] = t.rows[128], nil
     end)
-    for _, key in ipairs({ 'age', 'previous', 'depth', 'limit', 'instance', 'region', 'width', 'height' }) do
-        local broken = copy(cfg)
-        broken[key] = nil
-        confirm(not rule.valid({}, broken, 0, rt.util))
+    local function config()
+        for _, key in ipairs({
+            'age',
+            'previous',
+            'depth',
+            'limit',
+            'instance',
+            'region',
+            'width',
+            'height',
+            'siteX',
+            'siteY',
+            'shift',
+        }) do
+            local broken = copy(cfg)
+            broken[key] = nil
+            confirm(not rule.valid({}, broken, 0, rt.util))
+        end
+        for key, value in pairs({ siteX = -13660, siteY = 5200, shift = 20801 }) do
+            local bad = copy(cfg)
+            bad[key] = value
+            confirm(not rule.valid({}, bad, 0, rt.util))
+        end
     end
+    config()
+    local function witness()
+        local function packet(facing)
+            local t = copy(report)
+            t.rows[128] = rule.row(208, 'B', 'F2', '001', false, 3380, 13219.9921875, facing, 800, 800)
+            return t
+        end
+        local function valid(state)
+            return rule.valid(state, cfg, 0, rt.util)
+        end
+        local opening, closing = packet(-90), packet(-90)
+        local site = rule.witness(opening, closing, cfg, rt.util)
+        confirm(site.x == 3380 and site.y == -7580.0078125 and site.angle == -90)
+        confirm(valid({ opening = opening, report = closing }))
+        confirm(not valid({ opening = opening }))
+        confirm(not valid({ opening = opening, report = closing, stray = true }))
+        confirm(not valid({ opening = opening, report = packet(270) }))
+        confirm(not valid({ opening = opening, report = report }))
+        confirm(not valid({ opening = packet(90), report = packet(90) }))
+        local duplicate = packet(-90)
+        duplicate.rows[1] = rule.row(1, 'B', 'F2', '001', false, 3381, 13220, -90, 800, 800)
+        confirm(not valid({ opening = duplicate, report = copy(duplicate) }))
+        local session = rt.store.start(rt, 0)
+        local event = record(closing, true)
+        event.opening = opening
+        rt.core.dispatch(rt, session, event)
+        local data = restore(session).slots.carry.data
+        confirm(valid(data) and data.opening.rows[128] == site.line and data.report.rows[128] == site.line)
+    end
+    witness()
     confirm(not pcall(rule.row, 1, 'A', 'F1', '001', nil, 0, 0, 0, 1, 1))
     confirm(not pcall(rule.row, 1, 'B', 'F2', '001', true, 0, 0, math.huge, 1, 1))
 end

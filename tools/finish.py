@@ -35,6 +35,7 @@ def build(*, winner, scale):
         rev = pkg.revision(pkg.LAYERS_GUIDE)
         return pkg.layers_archive(rev, Path(tempfile.mkdtemp(prefix="TEST-", dir=pkg.WORK)))
     readers = {
+        "c3": (pkg.ADVANCE_GUIDE, pkg.advance_archive, "front_memory"),
         "c1": (pkg.REVISIT_GUIDE, pkg.revisit_archive, "front_memory"),
         "carry": (pkg.CARRY_GUIDE, pkg.carry_archive, "front_memory"),
         "token": (pkg.TOKEN_GUIDE, pkg.token_archive, "front_memory"),
@@ -64,32 +65,40 @@ def build(*, winner, scale):
         return pkg.ground_archive(rev, Path(tempfile.mkdtemp(prefix="TEST-", dir=pkg.WORK)), lua, dig=winner == "dig")
     rev = pkg.revision(reader[0] if reader else pkg.TEST_GUIDE)
     src = pkg.WORK / "game/ModTools/src"
-    if not reader or winner in {"c1", "carry", "salvage", "offset", "sweep", "switch", "omit", "sites"}:
+    if not reader or winner in {"c3", "c1", "carry", "salvage", "offset", "sweep", "switch", "omit", "sites"}:
         pkg.front_stock(src)
 
     def validate(root):
-        """Run only the sealed script pair against offline engine doubles."""
-        script = reader[2] if reader else "finish"
-        params = [] if reader else [winner, str(scale)]
-        if winner in {"duty", "sweep", "omit", "token", "carry", "c1"}:
-            params.append(winner)
-        paths = [str(root / pkg.LUA) + "/", str(src / "lua") + "/"]
-        controls = {"salvage": ("offer", "11"), "carry": ("offer", "11"), "c1": ("clock", "40")}
-        if winner in controls:
-            subprocess.run([lua, "tools/lua/finish.lua", *paths, *controls[winner]], cwd=pkg.ROOT, check=True)
-        if winner in {"approach", "sites"}:
-            paths.reverse()
-        subprocess.run(
-            [lua, f"tools/lua/{script}.lua", *paths, *params],
-            cwd=pkg.ROOT,
-            check=True,
-        )
+        _replay(root, reader, winner, scale, lua)
 
     out = Path(tempfile.mkdtemp(prefix="TEST-", dir=pkg.WORK))
     if reader:
         pkg.require(scale is None)
         return reader[1](rev, out, validate)
     return pkg.finish_archive(rev, out, winner=winner, scale=scale, validate=validate)
+
+
+def _replay(root, reader, winner, scale, lua):
+    """Run only the sealed script pair against offline engine doubles."""
+    src = pkg.WORK / "game/ModTools/src"
+    script = reader[2] if reader else "finish"
+    params = [] if reader else [winner, str(scale)]
+    if winner in {"duty", "sweep", "omit", "token", "carry", "c1", "c3"}:
+        params.append(winner)
+    paths = [str(root / pkg.LUA) + "/", str(src / "lua") + "/"]
+    controls = {"c3": ("offer", "11"), "salvage": ("offer", "11"), "carry": ("offer", "11"), "c1": ("clock", "40")}
+    if winner in controls:
+        subprocess.run([lua, "tools/lua/finish.lua", *paths, *controls[winner]], cwd=pkg.ROOT, check=True)
+    if winner == "c3":
+        game_data.check_xml(root, src)
+        subprocess.run([lua, "tools/lua/ground.lua", paths[1], paths[0], "second"], cwd=pkg.ROOT, check=True)
+    if winner in {"approach", "sites"}:
+        paths.reverse()
+    subprocess.run(
+        [lua, f"tools/lua/{script}.lua", *paths, *params],
+        cwd=pkg.ROOT,
+        check=True,
+    )
 
 
 if __name__ == "__main__":
@@ -112,6 +121,7 @@ if __name__ == "__main__":
             "sites",
             "token",
             "c1",
+            "c3",
             "carry",
             "wallet",
             "ground",

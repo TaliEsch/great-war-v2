@@ -156,6 +156,27 @@ class ReceivingField(unittest.TestCase):
             },
         )
 
+    def test_baked(self):
+        stem = self.spec["leaf"]
+        raw = (mapio.ROOT / "maps/meuse/field.json").read_bytes()
+        pins = json.loads(raw)
+        files = {}
+        for name in pins:
+            key = "Data/Art/Textures/SRGB/" + name if name.endswith(".tga") else mapio.asset(name)
+            files[key] = name.encode()
+        layout = json.dumps(self.spec)
+        with (
+            patch.object(advance.route, "art", return_value=files) as art,
+            patch.object(advance.deploy, "reference", return_value=960),
+            patch.object(advance, "layouts", return_value={"tables": b"four"}) as generate,
+        ):
+            self.assertEqual(advance.baked("room", raw, layout, "src"), files | {"tables": b"four"})
+            self.assertEqual(generate.call_args.args[1]["SHARED.cpd"], (stem + "_SHARED.cpd").encode())
+            for invalid in [pins | {stem + "_CTRL.cpd": "0" * 64}, pins | {stem + ".ted": "bad"}, {}]:
+                with self.assertRaises(ValueError):
+                    advance.baked("room", json.dumps(invalid), layout, "src")
+            art.assert_called_once_with("room", pins)
+
     def test_layouts(self):
         spec = self.spec
         leaf = spec["leaf"]
