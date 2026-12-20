@@ -135,11 +135,19 @@ bool optional_export(HMODULE dll) {
     SetLastError(ERROR_SUCCESS);
     return by_handle(0, nullptr, &data, &length) == 0 && GetLastError() == ERROR_CALL_NOT_IMPLEMENTED;
 }
-} // namespace
-int main(int argc, char** argv) {
-    const std::string_view mode = argc > 1 ? argv[1] : "";
+// Do not infer silence from a worker that has not finished yet.
+bool released(const tgwv2::Path& requested) {
+    for (int attempt = 0; attempt < 200; ++attempt) {
+        if (GetModuleHandleW(requested.data()) == nullptr) {
+            return GetModuleHandleW(L"TGWV2Host.dll") == nullptr && GetModuleHandleW(L"TGWV2_DeepFront.dll") == nullptr;
+        }
+        Sleep(10);
+    }
+    return false;
+}
+int exercise(std::string_view mode) {
     const bool upper = mode == "uppercase";
-    const auto leaf = mode == "elsewhere" ? L"other\\version.dll" : L"version.dll";
+    const auto* const leaf = mode == "elsewhere" ? L"other\\version.dll" : L"version.dll";
     tgwv2::Path path{};
     if (!tgwv2::module_path(nullptr, path) || !tgwv2::sibling(path, leaf)) {
         return 1;
@@ -167,10 +175,12 @@ int main(int argc, char** argv) {
     if (FreeLibrary(dll) == 0) {
         return 8;
     }
-    // Let the one-shot worker finish after our reference has gone.
-    Sleep(500);
-    if (GetModuleHandleW(L"TGWV2Host.dll") != nullptr || GetModuleHandleW(L"TGWV2_DeepFront.dll") != nullptr) {
+    if (!released(requested)) {
         return 9;
     }
     return 0;
+}
+} // namespace
+int main(int argc, const char* const* argv) {
+    return exercise(argc > 1 ? argv[1] : "");
 }
