@@ -153,7 +153,7 @@ local function host_fixture(source)
             if switch then
                 return switch_import(entry, key, switch)
             end
-            if entry == 'A' and key == helper and not ground then
+            if entry == 'A' and (key == helper or key == 'MapScripts.V2_TESTCarry') and not ground then
                 settlement = true
                 return true
             end

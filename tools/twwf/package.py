@@ -942,6 +942,7 @@ LAYERS_GUIDE = "docs/tests/layers.md"
 GROUND_GUIDE = "docs/tests/ground.md"
 WALLET_GUIDE = "docs/tests/wallet.md"
 TEST_GUIDE = "docs/tests/fast-return.md"
+CARRY_GUIDE = "docs/tests/carry.md"
 TOKEN_GUIDE = "docs/tests/token.md"
 TOKEN_PIN = (
     "integrated-j2wuxfog/V2-integrated-8591ad762981.zip",
@@ -1055,25 +1056,36 @@ def _native_age(rev, *, save_state=False):
     return files
 
 
-def token_archive(rev, out, validate):
-    """Observe one strategic restart on the exact Day 6 control, never a player build."""
+def _allied_instance():
+    """Pin the stock campaign entry and starting year before either replay."""
     name = "CAMPAIGN_STRATEGIC_ALLIES_01"
     stock = ET.parse(WORK / "game/ModTools/src/xml/Instances.xml")
     (instance,) = stock.findall(f"Instance[@Name='{name}']")
     require(instance.findtext("LuaMapScriptName").strip() == r"lua\MapScripts\FAR_STRATEGIC_EVENTS_FACTION_01.lua")
     require(instance.findtext("StrategicRegionsFileName").strip() == r"Strategic\Regions_1916.xml")
-    files = original(TOKEN_PIN)
+    return name
+
+
+def _register_probe(rev, name, files, role, existing):
+    stem = "V2_TEST" + role
     config = ET.fromstring(files[CONFIG])
     entries = config.find("ModConfig/AdditionalInstancesXMLFiles")
-    require([e.text for e in entries] == ["V2_Fields.xml", "V2_Handover.xml"])
-    ET.SubElement(entries, "Entry").text = "V2_TESTToken.xml"
+    require([e.text for e in entries] == existing)
+    ET.SubElement(entries, "Entry").text = f"{stem}.xml"
     files[CONFIG] = xml_bytes(config)
     tree = ET.Element("Instances")
     link = ET.SubElement(tree, "Instance", Name=name, Modify="")
-    ET.SubElement(link, "LuaMapScriptName").text = r"lua\MapScripts\V2_TESTToken.lua"
-    files["Data/XML/V2_TESTToken.xml"] = xml_bytes(tree)
-    script = "tools/lua/V2_TESTToken.lua"
-    files[LUA + "MapScripts/V2_TESTToken.lua"] = snapshot(rev, [script])[script]
+    ET.SubElement(link, "LuaMapScriptName").text = rf"lua\MapScripts\{stem}.lua"
+    files[f"Data/XML/{stem}.xml"] = xml_bytes(tree)
+    script = f"tools/lua/{stem}.lua"
+    files[LUA + f"MapScripts/{stem}.lua"] = snapshot(rev, [script])[script]
+
+
+def token_archive(rev, out, validate):
+    """Observe one strategic restart on the exact Day 6 control, never a player build."""
+    name = _allied_instance()
+    files = original(TOKEN_PIN)
+    _register_probe(rev, name, files, "Token", ["V2_Fields.xml", "V2_Handover.xml"])
     _test_identity(
         files,
         "rows",
@@ -1225,16 +1237,30 @@ def sweep_archive(rev, out, validate):
     return _test_archive(rev, out, offset_files(rev, sweep=True), "sweep", validate)
 
 
-def salvage_files(rev):
-    """Add one Core decision and in-place ownership request to the stock surrender event."""
+def _offer_observer(rev, role):
+    """Attach one private observer to the same May surrender event."""
     files = finish_files(rev, winner="offer", scale=11)
     folder = LUA + "MapScripts/"
-    _settlement(files, rev, "salvage")
+    _settlement(files, rev, role.lower())
     entry = folder + "V2_FrontA.lua"
     callback = b"require('MapScripts.V2_TESTOffer')"
     require(files[entry].count(callback) == 1)
-    wrapped = b"require('MapScripts.V2_TESTSalvage')(" + callback + b",require('MapScripts.V2_TESTWork'))"
+    wrapped = f"require('MapScripts.V2_TEST{role}')(".encode("ascii") + callback + b",require('MapScripts.V2_TESTWork'))"
     files[entry] = files[entry].replace(callback, wrapped)
+    return files
+
+
+def carry_archive(rev, out, validate):
+    """Read the complete firing-trench report before pruning. No transfer, placement or terrain substitution."""
+    files = _offer_observer(rev, "Carry")
+    _register_probe(rev, _allied_instance(), files, "Return", [Path(FRONT_LEAVES).name])
+    _test_identity(files, "carry", "Allied May 1916. Accept surrender and read the first report.", "FIRST   /   REPORT")
+    return _test_archive(rev, out, files, "carry", validate)
+
+
+def salvage_files(rev):
+    """Add one Core decision and in-place ownership request to the stock surrender event."""
+    files = _offer_observer(rev, "Salvage")
     _test_identity(files, "salvage", "Accept surrender in May. Keep one empty trench near X.", "CAPTURE   /   X")
     return files
 
@@ -1564,6 +1590,7 @@ def _test_archive(rev, out, files, name, validate):
         "route": ROUTE_GUIDE,
         "sites": SITES_GUIDE,
         "token": TOKEN_GUIDE,
+        "carry": CARRY_GUIDE,
         "switch": SWITCH_GUIDE,
         "omit": SWITCH_GUIDE,
         "salvage": SALVAGE_GUIDE,
