@@ -1,0 +1,126 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://great-war-v2.local/schemas/engine-facts.schema.json",
+  "title": "Great War V2 Engine Knowledge Base Fact",
+  "description": "Schema for one JSONL record in docs/engine/facts.jsonl (merged Petroglyph engine build 17044257 facts).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "subsystem",
+    "claim",
+    "build",
+    "evidence",
+    "confidence",
+    "source",
+    "source_kind",
+    "corroborated_by",
+    "legacy_ids",
+    "date",
+    "supersedes"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^eng-[a-z0-9]+(?:-[a-z0-9]+)*-[0-9]{3}$",
+      "description": "Unique stable fact identifier, e.g. eng-log-001 or eng-abi-002."
+    },
+    "subsystem": {
+      "type": "string",
+      "enum": [
+        "logging",
+        "instance-selection",
+        "persistence",
+        "lua-vm",
+        "xml-mod-loader",
+        "ai-runtime",
+        "map-formats",
+        "campaign-economy",
+        "binary-inventory",
+        "abi-layouts",
+        "tactical-combat",
+        "hook-infrastructure",
+        "cli-and-debug",
+        "deep-front-data",
+        "mod-repo-audit"
+      ],
+      "description": "Normalized engine or knowledge subsystem this fact belongs to."
+    },
+    "claim": {
+      "type": "string",
+      "minLength": 15,
+      "maxLength": 1000,
+      "description": "Concise, self-contained factual statement (no copied game code or raw disassembly dumps)."
+    },
+    "build": {
+      "type": "string",
+      "pattern": "^[0-9]{6,12}$",
+      "description": "Steam build ID this fact was observed against (e.g. 17044257)."
+    },
+    "evidence": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "string",
+        "minLength": 3
+      },
+      "description": "Repo-relative paths with optional :line or :start-end suffix, or external:<ref> for binary RVAs, ModTools files, private logs, or prior study reports."
+    },
+    "confidence": {
+      "type": "string",
+      "enum": [
+        "confirmed-in-logs",
+        "confirmed-in-binary",
+        "likely",
+        "unverified"
+      ],
+      "description": "confirmed-in-logs = observed in real in-game play-test logs (E*.md, P68b/P78); confirmed-in-binary = statically verified in build 17044257 binaries, map formats, or ground-truth ModTools/repo code; likely = strong static/offline-harness/doc inference awaiting live confirmation; unverified = unverified runtime assumption or refuted/superseded historical claim."
+    },
+    "source": {
+      "type": "string",
+      "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+      "description": "Originating study slug or repo source (e.g. gq-doc-atlas, gq-engine-data-layouts, gq-engine-crosscheck)."
+    },
+    "source_kind": {
+      "type": "string",
+      "enum": [
+        "play-test",
+        "probe",
+        "study",
+        "crosscheck"
+      ],
+      "description": "Classification of how the originating evidence was gathered."
+    },
+    "corroborated_by": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+      },
+      "description": "Additional study slugs that independently confirmed or merged into this fact."
+    },
+    "legacy_ids": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "minLength": 2
+      },
+      "description": "Original fact identifier(s) from source studies preserved for full traceability."
+    },
+    "date": {
+      "type": "string",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+      "description": "ISO-8601 date (YYYY-MM-DD) when this fact was recorded or verified."
+    },
+    "supersedes": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "pattern": "^eng-[a-z0-9]+(?:-[a-z0-9]+)*-[0-9]{3}$",
+      "description": "Null for new facts, or the ID of an earlier fact in facts.jsonl that this record replaces."
+    }
+  }
+}
