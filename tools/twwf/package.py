@@ -933,6 +933,7 @@ CAMPAIGN_GUIDES = {
     "intel": INTEL_GUIDE,
     "turn": "docs/tests/turn.md",
     "trials": "docs/tests/trials.md",
+    "siege": "docs/tests/siege.md",
 }
 LAYERS_GUIDE = "docs/tests/layers.md"
 GROUND_GUIDE = "docs/tests/ground.md"
@@ -1325,6 +1326,16 @@ def route_archive(rev, out, lua, *, march=False):
     return _test_archive(rev, out, files, name, validate)
 
 
+def siege_stock(src):
+    """Only ship the test if neither kind of siege train already brings combat supply."""
+    corps = ET.parse(src / "xml/Objects/Misc/Corps_Objects.xml")
+    for side in ("Allied", "CP"):
+        (unit,) = corps.findall(f"ObjectTypeClass[@Name='CORPS_{side}_Siege_Artillery_Base']")
+        _stock_xml(
+            unit, "CorpsComponent/RegionSupplyCapModifier", "<RegionSupplyCapModifier>0</RegionSupplyCapModifier>"
+        )
+
+
 def reserve_stock(src):
     """Refuse a shifted tier table or an existing early movement bonus."""
     (constants,) = ET.parse(src / "xml/GameConstants.xml").findall("GameConstantsClass")
@@ -1387,6 +1398,7 @@ def campaign_archive(rev, out, validate, *, kit):
         "rain": ("Rain blocks new airfields. Start a fresh 1916 campaign.", "WATERLOGGED", "AIRFIELDS"),
         "reserve": ("Buy an extra corps move with a Care Package.", "RESERVE TRAINS", "GOLD"),
         "intel": ("Spend a research point to scout a second front.", "SECOND SECTION", "ESPIONAGE"),
+        "siege": ("Move 120 Combat Supply with your siege artillery.", "SIEGE TRAINS", "ARTILLERY"),
         "trials": (
             "Deploy two regular French or German infantry companies for one Research Point.",
             "FIELD TRIALS",
