@@ -1,0 +1,203 @@
+#!/usr/bin/python3 -I
+"""Internal load-only Deep Front check. No user-selected install path, overwrite or live recovery."""
+
+import json
+import os
+import re
+import runpy
+import stat
+import sys
+from pathlib import Path
+
+FILES = runpy.run_path(str(Path(__file__).resolve().with_name("guard_files.py")))
+LOGS = runpy.run_path(str(Path(__file__).resolve().with_name("game-logs")))
+require, regular, digest, move, sync = (FILES[k] for k in ("require", "regular", "digest", "move", "sync"))
+# Build 17044257: reject a mix of builds before placing anything next to the executables.
+STOCK = {
+    "ClientG64.exe": "0bf2379ae8c2b67fb3d858a2d0eafef6f6db84aed0d68eb2928b5c96d5d6f6d8",
+    "ClientLauncherG64.exe": "7cdd1cc3eda6cba74674f6c612432ed08cad10d90dad20d58627020a8e6d1dc8",
+    "InstanceServerG64.exe": "7e3d2db716af0686eed5e4257ec98870e282d5ca3940692d3fc6eb8cb0903c60",
+}
+MODULES = "tgwv2_modules"
+MARKER = "tgwv2_run.marker"
+ENTRY = "version.dll"
+SLOTS = (MODULES, MARKER, ENTRY)
+LIBS = (f"{MODULES}/TGWV2Host.dll", f"{MODULES}/TGWV2_DeepFront.dll", ENTRY)
+PAYLOAD = (*LIBS, MARKER)
+PRIVATE = 0o700
+SEALED = 0o400
+PROOF_LIMIT = 16384
+ARGC = 4
+# Use the unmodified Day 6 player package as a control. Never pair the probe with TEST scripts.
+DAILY = "7907adcdfacc2b82594728f89fcc12b0c5e21b5de3f205397319de0280c2a24f"
+MAX_PATH = 260
+
+
+def identity(p):
+    s = p.lstat()
+    require(s.st_uid == os.getuid())
+    return [s.st_dev, s.st_ino]
+
+
+def private(p):
+    require(FILES["directory"](p) and stat.S_IMODE(p.lstat().st_mode) == PRIVATE)
+    require(p.resolve(strict=True) == p)
+
+
+def inventory(game, *, loaded=False):
+    # The guard never edits stock files. Back up their fingerprints and the absence of all three slots.
+    reserved = {s.casefold() for s in (*SLOTS, *STOCK)}
+    matches = {p.name for p in game.iterdir() if p.name.rstrip(" .").casefold() in reserved}
+    require(matches == set(STOCK).union(SLOTS if loaded else ()))
+    require(all(digest(regular(game / n, 96 << 20)) == pin for n, pin in STOCK.items()))
+    return {n: identity(game / n) for n in STOCK}
+
+
+def exclusive(p, data):
+    with p.open("xb") as f:
+        f.write(data)
+        f.flush()
+        os.fsync(f.fileno())
+    sync(p.parent)
+
+
+def manifest(root):
+    private(root / MODULES)
+    require({str(p.relative_to(root)) for p in (root / MODULES).iterdir()} == set(LIBS) - {ENTRY})
+    return {n: [*identity(root / n), digest(regular(root / n, 16 << 20))] for n in PAYLOAD}
+
+
+def load_bundle(bundle, run, archive):
+    require(archive == DAILY)
+    private(bundle)
+    require({p.name for p in bundle.iterdir()} == {ENTRY, MODULES, "pin"})
+    private(bundle / MODULES)
+    require({p.name for p in (bundle / MODULES).iterdir()} == {Path(n).name for n in LIBS if n != ENTRY})
+    pin = bundle / "pin"
+    require(stat.S_IMODE(pin.lstat().st_mode) == SEALED)
+    payload = {k: regular(bundle / k, 16 << 20) for k in LIBS}
+    hashes = "".join(f"{digest(v)}  {k}\n" for k, v in payload.items())
+    require(regular(pin, PROOF_LIMIT) == f"{run.name} {archive}\n{hashes}".encode())
+    require(all(v.startswith(b"MZ") for v in payload.values()))
+    output = run / "loader"
+    require(all(re.fullmatch("[a-zA-Z0-9_-]+", s) for s in output.parts[1:]))
+    output.mkdir(mode=PRIVATE)
+    target = "Z:" + str(output).replace("/", "\\")
+    require(len(target + r"\step0-4294967295.log") < MAX_PATH)
+    payload[MARKER] = f"enable=1\nstep=0\nrun_id={run.name}\nlog_dir={target}\n".encode("ascii")
+    return payload
+
+
+class Trial:
+    def __init__(self, home, run):
+        host = home / "Tali/AI/GreatWar"
+        require(run.parent == host / "play-evidence" and re.fullmatch("P104[a-z]?", run.name))
+        self.run = run
+        self.bundle = host / ".step0"
+        # Recovery must not depend on an intact screenshot/log directory after evidence loss.
+        self.stage = host / (".step0-" + run.name)
+        self.journal = host / ".step0-active"
+        with LOGS["directory"](home, "Tali/AI/GreatWar") as fd:
+            rel = LOGS["log_path"](fd).parent
+        with LOGS["directory"](home, rel) as fd:
+            self.game = home / rel
+            require(self.game.resolve(strict=True) == self.game and self.game.name == "TheGreatWar")
+            require(os.fstat(fd).st_dev == host.stat().st_dev)
+            self.root = identity(self.game)
+
+    def checkpoint(self):
+        require(self.root == identity(self.game) and self.game.resolve(strict=True) == self.game)
+        private(self.stage)
+
+    def install(self, archive):
+        require(not os.path.lexists(self.journal))
+        private(self.run.parent)
+        private(self.run)
+        before = inventory(self.game)
+        payload = load_bundle(self.bundle, self.run, archive)
+        self.stage.mkdir(mode=PRIVATE)
+        sync(self.stage.parent)
+        (self.stage / MODULES).mkdir(mode=PRIVATE)
+        for k, v in payload.items():
+            exclusive(self.stage / k, v)
+        staged = manifest(self.stage)
+        require(all(staged[k][-1] == digest(v) for k, v in payload.items()))
+        record = {
+            "run": self.run.name,
+            "root": self.root,
+            "stock": before,
+            "hashes": STOCK,
+            "files": staged,
+            "ids": {k: identity(self.stage / k) for k in SLOTS},
+        }
+        encoded = json.dumps(record, sort_keys=True).encode()
+        exclusive(self.stage / "before", encoded)
+        exclusive(self.journal, digest(encoded).encode())
+        print("extension: recorded empty destinations and pinned build 17044257", flush=True)
+        # A complete journal exists before the first move. The game entry point goes last.
+        for n in SLOTS:
+            self.checkpoint()
+            move(self.stage / n, self.game / n)
+        self.checkpoint()
+        require(inventory(self.game, loaded=True) == before and manifest(self.game) == staged)
+        print("extension: four files installed and read back, load only", flush=True)
+
+    def remove(self):
+        self.checkpoint()
+        encoded = regular(self.stage / "before", PROOF_LIMIT)
+        require(regular(self.journal, 64) == digest(encoded).encode())
+        record = json.loads(encoded)
+        require(record["root"] == self.root and record["run"] == self.run.name and record["hashes"] == STOCK)
+        # Withdraw our own inodes first, even if a byte check will fail. Never delete an unknown file.
+        for n in reversed(SLOTS):
+            original = record["ids"][n]
+            if not os.path.lexists(self.stage / n):
+                require(identity(self.game / n) == original)
+                move(self.game / n, self.stage / n)
+            require(identity(self.stage / n) == original)
+        require(inventory(self.game) == record["stock"] and manifest(self.stage) == record["files"])
+        receipt = self.stage / "restored"
+        if not os.path.lexists(receipt):
+            exclusive(receipt, digest(encoded).encode())
+        require(regular(receipt, 64) == digest(encoded).encode())
+        self.journal.unlink()
+        sync(self.journal.parent)
+        print("extension: all additions withdrawn, stock bytes and empty destinations verified", flush=True)
+
+
+def caller(home, run, operation):
+    # Reject direct use. game-session has already verified its three enclosing flock processes.
+    host = home / "Tali/AI/GreatWar"
+    parent = Path("/proc") / str(os.getppid())
+    require(Path(__file__) == host / "game-extension" and not Path(__file__).is_symlink())
+    argv = (parent / "cmdline").read_bytes().split(b"\0")
+    require((parent / "exe").resolve() == Path("/usr/bin/bash") and argv[1] == os.fsencode(host / "game-session"))
+    require(argv[2] == b"--mod" and argv[4:] == [b"--load-check", b"15", b""])
+    # Lost evidence is itself a shutdown trigger. Cleanup still needs the session and journal,
+    # not the original output inode, snapshot or approval pin.
+    if operation == "install":
+        require(Path(os.readlink(parent / "fd/1")) == run / "runner.log")
+        require(regular(host / ".game-run-active", 0) == b"")
+        require(regular(host / ".game-zip-sha256", 65) == (DAILY + "\n").encode())
+
+
+def main():
+    os.umask(0o077)
+    require(len(sys.argv) == ARGC)
+    _, operation, folder, archive = sys.argv
+    require(operation in ("install", "remove") and archive == DAILY)
+    home = Path.home()
+    run = Path(folder)
+    caller(home, run, operation)
+    trial = Trial(home, run)
+    if operation == "remove":
+        trial.remove()
+    else:
+        trial.install(archive)
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except Exception:
+        sys.exit("extension: refused or incomplete, check the guard")

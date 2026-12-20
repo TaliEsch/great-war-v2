@@ -1,5 +1,4 @@
 # Private host runner · migration contract
-
 ## Interface
 - Read `../../../RUNNER-SAFETY.md` on the host and the [owner rules](../../OWNER-DECISIONS.md#evening-16-dec-2026--lead-owns-runner-and-testing).
 - `../real-game-run --mod <pinned ZIP> [fixture option] [minutes]` owns game.lock and both editor slots. `game-session` is internal. Minutes: 1–30 (default 15); exactly 45 only with lead approval for two battles on sealed Ground, Dig or [the P87 salvage return](../../workers/P87-contract.md) (`d1bebe5d19f1` only), no fixture. No extension, no idle time.
@@ -13,7 +12,7 @@
 - `game-replay P<number>[suffix] notice|manager|belleau|infantry|campaign|december|soldier|continue|briefing|front|return`: one [segment](../../docs/tests/fast-return.md#checked-route-to-battle) inside a live run. 0 inspect (notice already past on IWM/menu: no input), 1 mismatch, 2 bad arguments, 3 guard/error: never repeat. Fixed private references, one-use `auto-*.png` pairs and UTC stdout. Only frame mismatches get up to five observations over about eight seconds; never repeat an action.
 - `game-replay P<number>[suffix] campaign --side allied --year 1916 --difficulty trainee|soldier` starts at the **main menu after** P verifies the kit and closes the manager. For Central Powers use `--side central --year 1916 --difficulty trainee` only. Check faction before choosing the year and starting. Use bare `december` only for the default Allied 1914 Trainee start from that menu. For 1916 use all three options in order; bare legacy routes still start in specific managers. Inspect handoff.
 - Bind stdout directly to `../play-evidence/P<number>[suffix]/runner.log` beside append-only `phase.log` (owned 0700 directories, private regular 0600 files). A standalone `STOP` anywhere in the phase record, evidence loss or 225 seconds without new phase bytes requests guarded shutdown (75), not a normal exit. No recovery option. Never reuse a retained snapshot. A surviving mod journal blocks cleanup confirmation even if removal reported success. See [staged migration](../../ARCHITECTURE.md#runner-ownership-and-migration); activate only a pinned reviewed snapshot while idle, with rollback available.
-
+- Only [P104](../../workers/P104-contract.md): `--mod <Day 6 ZIP> --load-check 15`, no fixture. `game-session` alone invokes `game-extension`. Keep `.step0` and its run/ZIP/three-file pin private. `guard_files.py` shares checked reads and exclusive moves with the staged mod guard.
 ## Invariants
 - Before first launch require the offline login sequence and logged-off connection history. If no Great War or login markers exist in the cloud log, require it to begin with sync initialization; local cache activity afterward is not offline evidence. `game-session` adds `--launched UNIX_SECONDS` to `game-ready --track TOKEN` at first client detection or after ten seconds, whichever comes first. Require the current launch’s Great War offline failed sync, not a prior game or exit. Retain the check through restarts and drain.
 - Private offline single-player only. No login, secret, Steam settings or Cloud changes.
@@ -31,8 +30,8 @@
 - Shared guard requires closed Activities and a stable active XID with an exact game WM_CLASS field. Recheck the same XID after motion. These samples are not atomic.
 - Recovery only requests Shell overview close and one game activation; no keys, clicks or fallback. Missing, ambiguous or timed-out probes cannot clear input.
 - No helpers, test shortcuts, logs or fixtures in any player build. No publication. CI and worker tests use synthetic data and fake commands, never the real desktop.
-
 ## Side effects
+- Extension: back up the absent slots and stock executable identities and digests, retain private journal until readback. Put modules, marker, then entry beside executables. On exit withdraw in reverse even on admission failure or uncertain drain. A stale extension journal blocks every run. Never restore profiles before drain. No overrides or prefix access.
 - No automatic install, game launch, input or changes to host entry points on checkout.
 - After confirmed drain and cleanup attempts, `game-logs RUN START_NS` uses the host `.game-log-source` pin (0400, physical directory relative to home, attest before release) to copy the installed `log/` read-only into private `RUN/log/` with `engine.sha256` (flat regular `.txt` files including numeric rotations, ≤2 GiB, 45 s timeout). No links or overwrite. Copy errors return runner status 75. Keep any partial data private; do not infer absence from it.
 - `runner.log` lists UTC-window counts, not raw messages. Separate probes, binary opens and alternate resolutions. Copied histories can span runs. All evidence stays outside git.

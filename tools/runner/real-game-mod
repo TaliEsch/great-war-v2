@@ -6,13 +6,12 @@ approved build pin. RGM_STATE is a journal file outside RGM_MODS on the same
 filesystem. Its .stage and .prior siblings never appear in the mod manager.
 """
 
-import ctypes
 import fcntl
-import hashlib
 import io
 import json
 import os
 import re
+import runpy
 import stat
 import sys
 import zipfile
@@ -27,16 +26,9 @@ MAX_DIRECTORY_BYTES = 16384
 JOURNAL_MODE = 0o600
 INSTALL_ARGC = 2
 ROOTS = ("V2", "V2_TEST")
-AT_FDCWD = -100
-RENAME_NOREPLACE = 1
-renameat2 = ctypes.CDLL(None, use_errno=True).renameat2
-renameat2.argtypes = (ctypes.c_int, ctypes.c_char_p, ctypes.c_int, ctypes.c_char_p, ctypes.c_uint)
-renameat2.restype = ctypes.c_int
-
-
-def require(ok):
-    if not ok:
-        raise ValueError("guard refused")
+files_api = runpy.run_path(str(Path(__file__).resolve().with_name("guard_files.py")))
+require, digest, regular = (files_api[k] for k in ("require", "digest", "regular"))
+directory, move, sync = (files_api[k] for k in ("directory", "move", "sync"))
 
 
 def layout(root):
@@ -66,20 +58,6 @@ def layout(root):
             for folder, ext in (("ServerObjects", "sob"), ("Passability", "gpd"), ("Passability", "cpd"))
         )
     return files
-
-
-def digest(data):
-    return hashlib.sha256(data).hexdigest()
-
-
-def regular(path, limit):
-    info = path.lstat()
-    require(stat.S_ISREG(info.st_mode) and info.st_nlink == 1 and info.st_uid == os.getuid() and info.st_size <= limit)
-    with open(path, "rb", opener=lambda p, flags: os.open(p, flags | os.O_NOFOLLOW | os.O_NONBLOCK)) as f:
-        require(os.path.samestat(info, os.fstat(f.fileno())))
-        data = f.read(limit + 1)
-    require(len(data) == info.st_size)
-    return data
 
 
 def archive(path):
@@ -147,32 +125,6 @@ def archive(path):
                     )
                 )
     return root, files, digest(raw)
-
-
-def directory(path):
-    """Stable directory identity, including across a rename. Never follow a link."""
-    try:
-        s = path.lstat()
-    except FileNotFoundError:
-        return None
-    require(stat.S_ISDIR(s.st_mode) and s.st_uid == os.getuid() and not s.st_mode & 0o022)
-    return f"{s.st_dev}:{s.st_ino}"
-
-
-def move(src, dst):
-    # Linux renameat2(AT_FDCWD, ..., RENAME_NOREPLACE); never copy across devices.
-    if renameat2(AT_FDCWD, os.fsencode(src), AT_FDCWD, os.fsencode(dst), RENAME_NOREPLACE):
-        raise OSError(ctypes.get_errno(), "rename refused")
-    for parent in {src.parent, dst.parent}:
-        sync(parent)
-
-
-def sync(path):
-    fd = os.open(path, os.O_DIRECTORY | os.O_NOFOLLOW)
-    try:
-        os.fsync(fd)
-    finally:
-        os.close(fd)
 
 
 def verify(folder, hashes, *, partial=False):

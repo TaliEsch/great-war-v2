@@ -1,4 +1,4 @@
-# Lead handoff · 20 Dec 2026 · 10:08 UTC
+# Lead handoff · 20 Dec 2026 · 10:26 UTC
 
 ## Current state
 - **[6/14 verified](PROGRESS.md), 0/8 complete systems.** Latest [Volunteer railheads](docs/tests/E92.md) 20 Dec 08:47:12 UTC. Growth due **22 Dec 08:47:12 UTC**.
@@ -21,7 +21,7 @@
 - **W72** `w/W72` smoothing (#224 closed unmerged) and **W83** `w/W83` consolidation stopped. Preserve both, private oracles and `../lead-join-room`. No dispatch.
 
 ## Next actions in order
-1. Adopt guarded Deep Front setup offline. Start with byte-identical restore on synthetic roots. Read `../RUNNER-SAFETY.md`. No manual install, registry edits, prefix access or sandbox escape. No binaries in git or mod archives.
+1. Check [P104 guard](workers/P104-contract.md) on synthetic roots and load-only W90 separately. Seal the three libraries outside git and ZIP. Use only the unchanged Day 6 package for this menu check. Read `../RUNNER-SAFETY.md`. No manual install, registry edits, prefix access or sandbox escape. No binaries in git or mod archives.
 2. No more native switches. Tell Claude when Step 0 launches. Owner confirmed [option A](OWNER-DECISIONS.md#20-dec--field-switch-and-lua-bridge). Never set it yourself. Step 0 is load only, no hooks.
 3. Every play requires fresh P/E agreement, separate releases, locks, guard, pause, build, seal and independent original marker viewer checks. One isolated offline foreground heavy claim. No concurrent work during play. Check exit, peak, drain, removal, restoration, launcher, manifest, coverage and report before grading release.
 
