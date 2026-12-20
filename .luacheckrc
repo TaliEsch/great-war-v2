@@ -97,6 +97,9 @@ files['tools/lua/V2_TESTAdvance.lua'] = {
 files['tools/lua/V2_TESTSweep.lua'] = {
     read_globals = {MapData = {fields = {'Override_Victory','Override_Victory_Value', SideAInfo = {fields={'CPoints'}}, SideBInfo = {fields={'CPoints'}}}}}
 }
+files['tools/lua/V2_TESTWound.lua'] = {
+    read_globals = {V2Engine = {fields = {'Log','Get_Object_Health','Get_Trench_Occupied','Set_Object_Health'}}}
+}
 files['tools/lua/V2_TESTPlace.lua'] = {
     globals = {'FillTrenchDataByInstance','SetObjectiveText'},
     read_globals = {'require','Get_Is_Campaign','Get_Is_Human_Attacker','Is_Player_Human','Get_Instance_Name',

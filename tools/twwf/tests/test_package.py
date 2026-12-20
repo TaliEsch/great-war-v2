@@ -1457,6 +1457,30 @@ class FinishTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "TEST content"):
             package.player_only({"test.lua": b"return PGServer.Request_Create_Structure"})
 
+    def test_wound_is_limited_to_one_advance_control(self):
+        with patch.object(package, "_allied_instance", return_value="CAMPAIGN_STRATEGIC_ALLIES_01"):
+            clean = package.advance_files("HEAD")
+            damaged = package.advance_files("HEAD", damage=True)
+        folder = package.LUA + "MapScripts/"
+        wound = folder + "V2_TESTWound.lua"
+        control = package.LUA + "V2/Mechanics/carryData.lua"
+        self.assertEqual(damaged.keys() - clean.keys(), {wound})
+        self.assertEqual([k for k, v in damaged.items() if b"Set_Object_Health" in v], [wound])
+        self.assertEqual(damaged[wound], Path("tools/lua/V2_TESTWound.lua").read_bytes())
+        self.assertEqual(ET.fromstring(damaged[META]).findtext("ModInfo/Name"), "V2_TEST c4")
+        self.assertIn(b"controlHP = 401.5,", damaged[control])
+        for letter in "AB":
+            key = folder + f"V2_Front{letter}.lua"
+            fragment = b",require('MapScripts.V2_TESTWound')"
+            self.assertEqual(damaged[key].count(fragment), 1)
+            self.assertEqual(damaged[key].replace(fragment, b""), clean[key])
+        self.assertEqual(
+            {k for k in clean if clean[k] != damaged[k]},
+            {META, package.ART, control, folder + "V2_FrontA.lua", folder + "V2_FrontB.lua"},
+        )
+        with self.assertRaisesRegex(ValueError, "TEST content"):
+            package.player_only({"probe.lua": b"return link.Set_Object_Health"})
+
     def test_salvage_only_in_private_leaf(self):
         offer = package.finish_files("HEAD", winner="offer", scale=11)
         files = package.salvage_files("HEAD")

@@ -1,4 +1,4 @@
-# Lead handoff · 20 Dec 2026 · 21:59 UTC
+# Lead handoff · 20 Dec 2026 · 22:46 UTC
 
 ## Current state
 - **[6/14 verified](PROGRESS.md), 0/8 complete systems.** Latest [Volunteer railheads](docs/tests/E92.md) 20 Dec 08:47:12 UTC. Growth due **22 Dec 08:47:12 UTC**.
@@ -8,7 +8,7 @@
 - [22 Dec trial cancelled](OWNER-DECISIONS.md#20-dec--owner-rulings-afternoon). Preserve the candidate as an archive only; keep making daily integrated builds.
 
 ## Decisions and results since 19 Dec
-- [Owner rules](OWNER-DECISIONS.md#active-rules), [SANITY](docs/SANITY.md), [plan](PLAN.md), [architecture](ARCHITECTURE.md) and [ledger](PROGRESS.md) bind. Better AI parked until last, including fortifications. Its 08:57:53 clock is historical. Preserve [entry](docs/tests/duty.md) and W89. Home Front stays on hold. Report any expected growth miss to Claude by 21 Dec noon UTC.
+- [Owner rules](OWNER-DECISIONS.md#active-rules), [SANITY](docs/SANITY.md), [plan](PLAN.md), [architecture](ARCHITECTURE.md) and [ledger](PROGRESS.md) bind. Better AI parked until last, including fortifications. Its 08:57:53 clock is historical. Preserve [entry](docs/tests/duty.md) and W89. Home Front stays on hold. Growth risk reported to Claude at 22:18 UTC on 20 Dec.
 - Verified [wet vs dry airfield](docs/tests/E74.md), [second scout](docs/tests/E83.md) and [two infantry reports](docs/tests/E89.md). P99e Minor Loss: acknowledge 3→4, buy Improved Helmets 4→3. Both alternatives already affordable. No parity claim. Agent Housing wording corrected in source. Check it against Shadows in the Night before integrating scouting.
 - [19 Dec archive](docs/archive/PROGRESS-archive.md#19-dec-utc): no more paid second marches, depot retries, salvage, stored offsets or About Face kits. Defer wire. No new theme until a slot closes.
 - One map per native depth, then season. The receiving strip C copies the old C exactly. Only the defender’s works cross. Reject even one collision; no pre-placed works in the new C. Preserve damage and facing; optional paid turn per trench. [P106b](PLAN.md#what-to-do-next--persistent-ground-and-a-measurable-campaign-choice) passed Step 2 with a stock stand-in on Metz, so carry-over work may start. The real Thionville advance is next. [E61](docs/tests/E61.md) same-position restoration after a hold, not translation. [E62](docs/tests/E62.md) sweep inconclusive. No map batches or smoothing work.
@@ -23,7 +23,7 @@
 
 ## Next actions in order
 - [C2](docs/tests/carry.md) passed the record round trip (96 full-health works). [P108h](docs/tests/revisit.md#first-return--20-dec) suppressed copies; stock added new forts. Coordinate shared helper changes before deployment, never in an active play slot.
-1. [C3](docs/tests/advance.md): Gemini tests one placement after a 4→3 push with the [real second field and isolated row](maps/meuse/README.md). Navigation exported once. Check both entrances and all eligible connections before full use. No manual installation, registry edits, sandbox escape or binaries in git or ZIP.
+1. [P108i](docs/tests/advance.md#first-placement--20-dec): Gemini confirmed one placement after a 4→3 push with the [real second field and isolated row](maps/meuse/README.md). Navigation exported once. Gemini checks [C4](docs/tests/damage.md) next. Only the P108i first Y measurement may differ from the requested position. Check both entrances and all eligible connections before full use. No manual installation, registry edits, sandbox escape or binaries in git or ZIP.
 2. No more native switches. Keep [option A](OWNER-DECISIONS.md#20-dec--field-switch-and-lua-bridge); only the owner controls it. Only the Step 2 result goes to WhatsApp.
 3. Every lead play-test requires fresh P/E agreement, separate releases, locks, guard, pause, build, seal and independent original marker viewer checks. One isolated offline foreground heavy claim. No concurrent work during play. Check exit, peak, drain, removal, restoration, launcher, manifest, coverage and report before grading release.
 

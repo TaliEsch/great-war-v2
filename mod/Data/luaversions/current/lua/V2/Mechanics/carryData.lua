@@ -11,6 +11,7 @@
 ---@field siteX integer
 ---@field siteY integer
 ---@field shift integer
+---@field controlHP number
 
 ---@type V2CarryData
 return {
@@ -26,4 +27,6 @@ return {
     siteX = 3380,
     siteY = 13220,
     shift = 20800,
+    -- Intact by default. Only the isolated damage kit seals a different expected reading.
+    controlHP = 800,
 }

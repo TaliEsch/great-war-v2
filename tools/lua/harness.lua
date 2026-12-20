@@ -171,6 +171,7 @@ local function host_fixture(source)
                 settlement
                 and (
                     key == 'MapScripts.V2_TESTWork'
+                    or key == 'MapScripts.V2_TESTWound'
                     or key == 'MapScripts.V2_TESTSettlement'
                     or key:match('^V2%.[%a%.]+$')
                 )

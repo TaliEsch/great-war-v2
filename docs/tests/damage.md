@@ -1,0 +1,15 @@
+# C4 · does a captured trench keep its damage?
+
+**Private control. Follow the tested [C3](advance.md) placement.** Use a fresh campaign and General **V2_TEST c4**, DAMAGE / X. Do not play on, combine evidence across campaigns or use another seal. Use all C3 controls, route, map row, single surrender and exit gates, with the following changes. No further action on a missing control. This does not test combat as the cause of the damage.
+
+## At the first battle
+
+1. In May check the intact Basic behind X on both sides of the client/server boundary. Require the complete `C3 original` census, the unique F2 Basic, unoccupied, flags `001`, 800/800, south facing. The TEST can wound only this work at Begin after registering the settlement reader. Never substitute a neighbour.
+2. Require one `C4 begin id=… 800->401.5` and the same ID with `accepted=true hp=401.5/800`. Compare the visible model before and after. This exact half-point exposes truncation. The ratio sits between the .33 and .66 model thresholds in build 17044257 `Objects/Prototype_Test/Trench_Firing_Basic.xml:117–154`.
+3. Check the same ID at surrender in `C3 captured` and `C2 work`. The only permitted differences from Begin are HP **exactly 401.5** and the middle (`Damaged`) bit. Record the actual bit, not an inference from HP. Require empty, alive, garrisonable, same owner, tier, raw position and facing. Verify the paired short records and the `C3 source` row. Any intervening damage, repair, occupation or replacement voids this comparison if the two readings disagree.
+
+## On the new ground
+
+Before any purchase or June Begin, check the actual new field. Require `C3 pristine exact` on the new French Basic, intact at 800/800, at the original X and Y minus 20,800. Require both ends, no displacement, no turn and no debit. Accept the exact requested centre or **only** the [P108i](advance.md#first-placement--20-dec) readback pair: requested Y −7580.0078125, measured −7580.015625, `C3 pristine P108i Y=-7580.015625`. This is not a distance tolerance. All later samples must match the first measured centre exactly. Only then permit one `C4 restore` request against its **new** ID. Require its exact successful readback and `C3 immediate exact` and `C3 deploy exact`, each with 401.5/800, the closing May flags, both ends and unchanged balances. Inspect a settled close view for the **same visible damage** on this trench. No repair, refund, deletion, purchase, repeat attempt or June Begin.
+
+Report numeric preservation, flags and visible replication separately. A setter receipt cannot prove the client changed. Fog, missing views or missing markers leave the corresponding claim unknown. Any mismatch blocks acceptance. No inference about destroyed works, full networks, save isolation or paid turning. No promotion.

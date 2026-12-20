@@ -2,6 +2,7 @@
 local host_fixture, confirm, support = dofile('tools/lua/harness.lua')
 local path, source = arg[1] or 'mod/Data/luaversions/current/lua/', arg[2]
 local load, sandbox, restricted, engine = host_fixture(source)
+local second = arg[3] == 'c3' or arg[3] == 'c4'
 local function noop() end
 local function no()
     return false
@@ -21,7 +22,7 @@ if source then
         local file = assert(name:match('^lua/(.+)$'))
         confirm(
             file == stock
-                or arg[3] == 'c3' and file == 'MapScripts/V2_TESTReturn.lua'
+                or second and file == 'MapScripts/V2_TESTReturn.lua'
                 or file:match('^V2/[%w_/]+%.lua$')
                 or file == 'MapScripts/V2_TESTSettlement.lua'
         )
@@ -268,6 +269,13 @@ local function trial(options)
         assert(not loaded[key] or (e.PG.IsLoad and key:match('^V2%.')), key)
         loaded[key] = true
         local value = read_module(key)
+        if options.wound and key == 'V2.Mechanics.carryData' then
+            if source then
+                confirm(value.controlHP == 401.5)
+            else
+                value.controlHP = 401.5
+            end
+        end
         if key == 'V2.Config' then
             confirm(value.effects == false and value.enabled == (arg[3] == 'observer' or arg[3] == 'receipt'))
             confirm(value.receipt == (arg[3] == 'receipt'))
@@ -389,12 +397,22 @@ local function trial(options)
     return e, send, advance, reload, calls, markers, snapshot
 end
 local function report_test()
-    if source and arg[3] ~= 'carry' and arg[3] ~= 'c1' and arg[3] ~= 'c3' then
+    if source and arg[3] ~= 'carry' and arg[3] ~= 'c1' and not second then
         return false
     end
     local revisit = (arg[3] == 'c1' or not source) and dofile('tools/lua/test_revisit.lua')
-    local advance = (arg[3] == 'c3' or not source) and dofile('tools/lua/test_advance.lua')
-    dofile('tools/lua/test_report.lua')(trial, confirm, path, source, host_fixture, support, revisit, advance)
+    local advance = (second or not source) and dofile('tools/lua/test_advance.lua')
+    dofile('tools/lua/test_report.lua')(
+        trial,
+        confirm,
+        path,
+        source,
+        host_fixture,
+        support,
+        revisit,
+        advance,
+        arg[3]
+    )
     return source ~= nil
 end
 if report_test() then
