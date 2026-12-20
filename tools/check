@@ -1,6 +1,14 @@
 #!/bin/bash
 # Pre-merge gate. Offline locally; GitHub Actions provisions the pinned check environment. Run under the heavy scheduler. No game or Steam access.
+# Usage: tools/check [PART...]   Without arguments every part runs. CI runs one job per part.
 set -euo pipefail
+all_parts=(c lint tools maps)
+parts=("$@")
+((${#parts[@]})) || parts=("${all_parts[@]}")
+for part in "${parts[@]}"; do
+    [[ " ${all_parts[*]} " == *" $part "* ]] || { echo "Unknown part: $part (expected: ${all_parts[*]})" >&2; exit 2; }
+done
+want() { [[ " ${parts[*]} " == *" $1 "* ]]; }
 cd "$(dirname "$(realpath "$0")")/.."
 umask 077
 export PYTHONDONTWRITEBYTECODE=1 OPENBLAS_NUM_THREADS=1
@@ -38,6 +46,10 @@ if [[ ${GITHUB_ACTIONS:-} == true ]]; then
        $(realpath -e -- "$v") == "$v" && -f $v/pyvenv.cfg ]] || {
         echo 'Expected the private Actions checks venv' >&2; exit 2;
     }
+    # A part missing from the workflow matrix would silently never run.
+    grep -qxF "        part: [$(IFS=,; sed 's/,/, /g' <<<"${all_parts[*]}")]" .github/workflows/check.yml || {
+        echo 'The workflow matrix does not list every part' >&2; exit 2;
+    }
     chmod 700 "$v"
     "$v/bin/python3" -m pip install hypothesis==6.151.9
     "$v/bin/python3" -m pip install --only-binary=:all: --require-hashes -r tools/lint/ruff.txt
@@ -54,16 +66,18 @@ else
     data=(--stock "$main/work/game/ModTools/src" --manual "$main/work/web/manual.txt")
 fi
 # pr-open formats before submission; CI checks the submitted tree without editing it.
-tools/lint/quality check
+if want lint; then tools/lint/quality check; fi
 # Run independent analyzers even if another one finds violations, so authors get one report.
 failed=0
 for check in quality check-c check-lua check-types check-clones jscpd-controls; do
+    if [[ $check == check-c ]]; then want c || continue; else want lint || continue; fi
     args=()
     if [[ $check == quality ]]; then args=(ruff); fi
     echo "Checking $check ${args[*]}"
     tools/lint/"$check" "${args[@]}" || failed=1
 done
 (( failed == 0 )) || exit 1
+if want lint; then
 "$v/bin/python3" -B -m tools.twwf.game_data "${data[@]}"
 "$v/bin/python3" -B -m tools.twwf.ledger --check
 # Use git paths only: no proprietary work, hidden clones, ignored artifacts or venvs.
@@ -88,7 +102,9 @@ from pathlib import Path
 from tools.twwf.package import player_only
 player_only({str(path):path.read_bytes() for path in Path('mod').rglob('*') if path.is_file()})
 PY
-"$v/bin/python3" -B -m unittest discover -s tools/twwf/tests -t .
+fi
+if want tools; then "$v/bin/python3" -B -m unittest discover -s tools/twwf/tests -t .; fi
+want maps || exit 0
 # The old packages are namespace packages. Discovery from tools/ does not descend into them.
 # Portable fixtures use the grid radius alone. Independently verify it against private stock here.
 if [[ ${GITHUB_ACTIONS:-} != true ]]; then
