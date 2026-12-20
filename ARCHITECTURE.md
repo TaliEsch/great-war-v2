@@ -9,7 +9,7 @@
 1. [Player code](#player-runtime-moddataluaversionscurrentlua) lives under `mod/Data`; one Lua Core per VM. No shared tactical/strategic memory.
 2. MapScripts adapt engine events. Core routes plain facts to rules; adapters own handles and confirm effects.
 3. [Deep Front](#deep-front) needs native progress, a map per level and durable works. No working slide. [Early DLL condition](#conditional-engine-fallback) pending.
-4. [Siege Trains](#siege-trains) tests mobile capacity. [Field Trials](#field-trials) and [scouting](#offensive-preparation--one-intelligence-section) verified one choice each.
+4. [Ration Sidings](#ration-sidings) tests local pipeline capacity. [Field Trials](#field-trials) and [scouting](#offensive-preparation--one-intelligence-section) verified one choice each.
 5. [AI](#better-ai-and-fair-difficulty) is parked. Tactical file opens do not establish a strategic hook.
 6. [Tools](#developer-tools-by-subject) are grouped by subject. Maps are recipes and data, not new field Python.
 7. [Packaging](#build-and-play-boundary) separates daily/player and TEST. Keep the exact verified [trial](docs/TRIAL.md) archive.
@@ -121,11 +121,13 @@ In [paired play](workers/P50-contract.md) both approaches have guards to limit e
 
 The retired [receipt experiment](docs/OBSERVER.md) only observed strategic reports. Its missing popup establishes neither support nor failure for this selector. Do not import it into the probe.
 
+### Ration Sidings
+
+[Plan](PLAN.md#2-rail-logistics--ration-sidings), [P101](workers/P101-contract.md). `tools.finish --TEST sidings` uses the shared campaign seal. [V2_Sidings.xml](mod/Data/XML/V2_Sidings.xml) sets `StrategicStructureComponent/RegionSupplyCapModifier` on each existing canteen tier from zero to 100. Both factions use the same structures. Change descriptions, not names, costs, unlocks, AI or depot tiers. The canteen and depot have separate slots. Whether their capacity adds is a live question. Check the pipeline after reselection, not the tooltip alone. [Source and controls](docs/tests/sidings.md).
+
 ### Siege Trains
 
-[Plan](PLAN.md#2-rail-logistics--siege-trains), [P100](workers/P100-contract.md). `tools.finish --TEST siege` seals only the [two corps edits and labels](docs/tests/siege.md) with the usual General registration after checking stock zero. Test `CorpsComponent/RegionSupplyCapModifier` on the existing Allied and Central siege corps, stock zero (`Objects/Misc/Corps_Objects.xml:1846–1857,1935–1946`, 17044257). `Strategic/Regions_1916.xml:296–341` starts one at Compiègne (24), none at Soissons (23). Keep the corps, its price, the depot levels and movement native. No Lua dispatch, new turn, stockpile transfer or national credit. Read capacity separately from available supply. Compare each region with itself, not two towns with different garrisons.
-
-The [P100 seal](HANDOFF.md#operational-pins) is TEST only. `Strategic_Regions.xml` links 24 and 23 directly. On paper the mixed garrison contributes 2×180 + 2×200, the aircraft zero. The four regulars at Soissons contribute 4×180. Look for a 120 transfer between the local readouts, **not** the depot pipeline. Match the visible single-corps order and reselections to `MOVE_STRATEGIC_CORPS_RESULT` and completed animations. The event alone does not show the cargo, destination or balance. No strategic script or test logger in the kit.
+[Cut after P100](docs/tests/E90.md). `tools.finish --TEST siege` changed the **corps** modifier, not the pipeline. A movement receipt and the gun tooltip did not predict the reselected destination total. The cooldown exposed a raw name key. No integration.
 
 ### Field Trials
 

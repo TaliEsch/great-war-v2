@@ -1328,7 +1328,7 @@ def route_archive(rev, out, lua, *, march=False):
 
 
 def sidings_stock(src):
-    """Verify Depot I, both build lists, Sourced Materials and all three canteen descriptions."""
+    """Verify Depot I, both build lists, Sourced Materials and all three canteen bonuses."""
     depot_stock(src)
     objects = ET.parse(src / "xml/Objects/Strategic_Objects/Strategic_Structure_Objects.xml")
     for level, morale in enumerate((10, 25, 40), 1):
