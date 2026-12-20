@@ -6,7 +6,13 @@ local mode = 'unconfigured'
 local redirect
 
 local function explicit()
-    return PGServer.Switch_Instance('FAR_20X25_MAP_02_000_ALLIED_1918', 'Faction1', 'Faction1', 'Faction2', 'Faction2')
+    return PGServer.Switch_Instance(
+        'FAR_20X25_MAP_02_000_ALLIED_1918',
+        'Faction1',
+        'Faction1',
+        'Faction2',
+        'Faction2'
+    )
 end
 
 local function log(message)

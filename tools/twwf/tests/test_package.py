@@ -1125,7 +1125,9 @@ class FinishTest(unittest.TestCase):
         for side in "AB":
             entry = folder + f"V2_Front{side}.lua"
             body = Path("mod", entry).read_bytes() + b"\nrequire('MapScripts.V2_TESTState')\n"
-            self.assertEqual(files[entry], body + (b"require('MapScripts.V2_TESTSwitch')('explicit')\n" if side == "A" else b""))
+            self.assertEqual(
+                files[entry], body + (b"require('MapScripts.V2_TESTSwitch')('explicit')\n" if side == "A" else b"")
+            )
         self.assertEqual(ET.fromstring(files[META]).findtext("ModInfo/Name"), "V2_TEST switch")
         with self.assertRaisesRegex(ValueError, "TEST content"):
             package.player_only({"hidden.lua": b"return PGServer.Switch_Instance"})

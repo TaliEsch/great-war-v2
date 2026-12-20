@@ -1048,8 +1048,12 @@ def switch_files(rev, *, omit=False):
         files[folder + Path(script).name] = body
     method = b"require('MapScripts.V2_TESTDefault')" if omit else b"'explicit'"
     files[folder + "V2_FrontA.lua"] += b"require('MapScripts.V2_TESTSwitch')(" + method + b")\n"
-    _test_identity(files, "omit" if omit else "switch", "May 1916. Redirect the first Thionville battle to 1918.",
-                   "SWITCH   /   OMITTED" if omit else "SWITCH   /   EXPLICIT")
+    _test_identity(
+        files,
+        "omit" if omit else "switch",
+        "May 1916. Redirect the first Thionville battle to 1918.",
+        "SWITCH   /   OMITTED" if omit else "SWITCH   /   EXPLICIT",
+    )
     return files
 
 

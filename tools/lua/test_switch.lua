@@ -118,7 +118,7 @@ local function install(env, result, fault)
     if fault ~= 'missing' then
         env.PGServer.Switch_Instance = function(...)
             calls = calls + 1
-            arguments = { n = select('#', ...), ... }
+            arguments = { n = select('#', ...), values = { ... } }
             if fault == 'native' then
                 error('native')
             end
@@ -134,16 +134,18 @@ local function verify_arguments(calls, arguments, side, fault)
         confirm(calls == 0)
         return
     end
-    confirm(calls == 1 and arguments[1] == string.upper(name) .. '1918')
+    confirm(calls == 1 and arguments.values[1] == string.upper(name) .. '1918')
     if mode == 'omit' then
         confirm(arguments.n == 1)
     else
-        confirm(arguments.n == 5 and table.concat(arguments, ' ', 2) == 'Faction1 Faction1 Faction2 Faction2')
+        confirm(arguments.n == 5 and table.concat(arguments.values, ' ', 2) == 'Faction1 Faction1 Faction2 Faction2')
     end
 end
 local function validate_call(receipt, side, fault, result)
     local calls, arguments, logs = receipt()
-    local prefix = 'V2 switch ' .. (fault == 'setup' and 'unconfigured' or mode == 'omit' and 'omitted' or 'explicit') .. ': '
+    local prefix = 'V2 switch '
+        .. (fault == 'setup' and 'unconfigured' or mode == 'omit' and 'omitted' or 'explicit')
+        .. ': '
     local status = guards[fault]
         or (result == true and 'accepted' or result == false and 'refused' or 'no boolean')
     if side == 'B' then
