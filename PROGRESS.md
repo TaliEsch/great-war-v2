@@ -4,7 +4,7 @@
 
 **Verified milestones (separate, no growth credit):** [E10](docs/tests/E10.md) ×40 A→B with [E11](docs/tests/E11.md) ×11 A→A matched control; [E17](docs/tests/E17.md) German surrender → attacking Great Victory → Thionville 4→3; [E24](docs/tests/E24.md) loaded VALE bounds and saw two German companies in the May Advanced trench (narrow scan only); [E23](docs/tests/E23.md) Four Layers loaded and one company moved (no per-file effect inferred); [E25](docs/tests/E25.md) a paid trench returned empty on VALE after a hold and accepted a fresh garrison; [E27](docs/tests/E27.md) matched June after a push to the hold, ruling out this selector; [E40](docs/tests/E40.md) and [E41](docs/tests/E41.md) accepted the HQ handover; [E46](docs/tests/E46.md) also accepted expiry timing, not the full run. [E57](docs/tests/E57.md) verified one infantry crossing on Slice 2, not the whole launch.
 
-**[Growth met](docs/tests/E83.md)** · Allied scouting choice. Next: **[Field Trials](PLAN.md#2-lessons-and-doctrine--field-trials), P95, 19–20 Dec**. Require an earned point and a real research choice after fighting. [Better AI parked](OWNER-DECISIONS.md#19-dec--campaign-first); its clock remains historical, not a dispatch.
+**[Field Trials](docs/tests/E85.md)** · In play 20 Dec. Award confirmed, purchase untested. No growth credit. [Better AI parked](OWNER-DECISIONS.md#19-dec--campaign-first); its clock remains historical, not a dispatch.
 
 - [E10](docs/tests/E10.md): selected B after **losing**; a global test multiplier isn't movement earned in battle.
 - [E11](docs/tests/E11.md): held A after the matched loss; the control isolates selection, not possession or persistence.
@@ -12,11 +12,12 @@
 
 ## Active slots
 
-1. **[Deep Front restored first](docs/tests/deep-front.md#one-battlefield-per-capture-level), 18 Dec:** one [fixed map per region and depth](docs/designs/deep-front.md#production-plan), then stock seasons. Retain works and damage. Close X after [P87c/E77](docs/tests/E77.md). Cut both offset methods after [P90b](docs/tests/E80.md). [P92/E82](docs/tests/E82.md) found an unnamed destination and zero quote. [P94b/E84](docs/tests/E84.md) paid one without reversing the arrows. Cut About Face. **Queued next after P95, by owner request: [Probe 1 (P96/E86)](workers/P96-contract.md)**. Can `Switch_Instance` in tactical `Main()` change fields after a normal Engage and settle the same campaign battle? Try explicit remaps first, omitted remaps only if needed. Defer wire. First test clock 19 Dec 07:00:40 UTC; [P82](docs/tests/E72.md) exercised capture at 09:55. [Earlier engine route](OWNER-DECISIONS.md#19-dec--deep-front-engine-condition) requires both remap variants to fail in play. Home Front waits.
-2. **[Lessons and doctrine](PLAN.md#2-lessons-and-doctrine--field-trials).** Chosen 20:56 UTC after E83. Started 21:04:31. [P95/E85](workers/P95-contract.md): deploy a pair of regular French infantry companies, earn one point even on defeat and spend it on Infantry before the turn changes. [P85](workers/P85-contract.md) deferred; no depot retry.
+1. **[Deep Front restored first](docs/tests/deep-front.md#one-battlefield-per-capture-level), 18 Dec:** one [fixed map per region and depth](docs/designs/deep-front.md#production-plan), then stock seasons. Retain works and damage. Close X after [P87c/E77](docs/tests/E77.md). Cut both offset methods after [P90b](docs/tests/E80.md). [P92/E82](docs/tests/E82.md) found an unnamed destination and zero quote. [P94b/E84](docs/tests/E84.md) paid one without reversing the arrows. Cut About Face. **Owner priority: [Probe 1 (P96/E86)](workers/P96-contract.md)**. Can `Switch_Instance` in tactical `Main()` change fields after a normal Engage and settle the same campaign battle? Try explicit remaps first, omitted remaps only if needed. Defer wire. First test clock 19 Dec 07:00:40 UTC; [P82](docs/tests/E72.md) exercised capture at 09:55. [Earlier engine route](OWNER-DECISIONS.md#19-dec--deep-front-engine-condition) requires both remap variants to fail in play. Home Front waits.
+2. [Lessons and doctrine](PLAN.md#2-lessons-and-doctrine--field-trials), started 19 Dec 21:04:31 UTC. Last kit: tell the player when to collect, shorten setup and test the choice anew. Keep the exit margin. [P85](workers/P85-contract.md) deferred; no depot retry.
 
 ## Latest results · 20 Dec UTC
 
+- [P95/E85](docs/tests/E85.md) · Two French companies counted before any kills. After a Minor Loss, acknowledging the completed mission paid one point (3→4). No turn passed. Time ran out before research, not a refused purchase.
 - [Day 6](workers/P97-contract.md) · clean master `8591ad762981`, `v2-day6`, 43 checksums. P97/E87: can we see the company at rest in the lower arm and give a clear order to leave? Unlaunched.
 
 ## Latest results · 19 Dec UTC
@@ -45,40 +46,7 @@
 - 03:20 · P77c stopped before battle. A late second client left too little time to confirm closure. Guarded cleanup after fresh absence: removed, restored and 66 logs verified. Original peak 71.750°C, recovery 61.250°C. Not a normal exit.
 - 01:49 · [P76i/E66](docs/tests/E66.md): the French pair marched toward Y and both were lost. German infantry appeared, with no identifiable reserve order. Delayed deployment cancellation, gaps and two failed trench placements during loading. Normal exit, 79.5°C, restored. Earlier stops include P76g’s mistaken newsletter click; no form seen, external effect unknown.
 
-### 18 Dec UTC
-
-- 22:46 · [P75/E65](docs/tests/E65.md): German conscripts fought the British HQ guard in melee, then surrendered. 117 of 225 defenders survived. Stock skirmish attack control only. Normal exit, 74.375°C, restored.
-- 21:42 · [P72/E62](docs/tests/E62.md): P72 stopped on preview failure. P72b confirmed three enemy capture marks after surrender and a 4→3 push. 74 removal messages but 144 entries both before and after. Retention unknown. Normal exit, 77.625°C, both restored.
-- 20:52 · [P74/E64](docs/tests/E64.md): German mine killed both guards before the contest at A. No attack on a manned position established. Complete logs, but 1,547 scorch shadow errors after the blast. Normal exit, 74.375°C, restored.
-- 20:06 · [P73/E63](docs/tests/E63.md): German infantry reached the French line; French troops fired at both approaches and both claims stayed blue in samples. Server lost 19,625 events during the strategic turn. No clean attacking control. Normal exit, 76.375°C, restored.
-- 19:22 · [P70/E60](docs/tests/E60.md): German first attack matched Rethel → Châtillon. French deployment Supply 624+190, not 640+190. No purchase or Begin. Server logger lost 19,583 events during the AI turn. Normal exit, 79°C, restored.
-- 18:41 · [P71/E61](docs/tests/E61.md): STOP without a confirmed order. P71b returned on a different terrain file. The paid Basic 03 reappeared at the same position and accepted fresh infantry. Not a slide. **Full run failed:** 47 server assertions; prompt cancellation not established. Normal exit, 78.5°C, both restored.
-- 17:44 · [P69/E59](docs/tests/E59.md): ordinary German defender reached French HQ. Both garrison companies survived at 129 each; HQ blue after three minutes. Normal closure, 77.625°C, restored. One control, not a policy change.
-- 16:49 · **Cut the fixed extension as a campaign method** (start 08:50, [P63](docs/tests/E53.md) and [P67](docs/tests/E57.md) played). British #89 crossed to Y +5172 at full strength. Gaps in the woods and missing first-client log prevent full certification. Normal exit, 74.375°C, restored. Build-time selection cannot respond to a push. Stop after two packages. Preserve the slide goal; no gameplay DLL or Held Ground substitute.
-- 15:53 · [P68/E58](docs/tests/E58.md): stopped at the notice, removed and restored. Fresh P68b opened Silent. Same roster as P66, no deployment or visible advance. Safety failed on extra client and graphics file misses, no script error observed. Normal exit, 72.125°C, removed and restored.
-- 15:04 · [P66/E56](docs/tests/E56.md): flat XML selected our commander, both tactical data imports resolved, German population 0 → 26 with advance. Failed clean-run gate: three pre-start ClickScript misses. Separate scalar XML assertions; remove server list. Normal exit, 74.5°C peak, restored, 65 log files preserved.
-- 13:37 · [E53](docs/tests/E53.md) fails P63 crossing: British regular #2232 advanced from Y −7574 to −587 on Bezonvaux, then retreated under fire. No ridge arrival or blockage established. Normal exit, 72.250°C peak, removed and restored.
-- 12:58 · [P65/E55](docs/tests/E55.md): first-client Loaded. No tactical marker in 15 live samples through +181 s. German contacts, Minor Loss and campaign return. Normal shutdown, 77°C peak, removed and restored. STOP fix deployed, not exercised here. No evidence of which commander script ran.
-- 12:06 · [P64/E54](docs/tests/E54.md): warning unchanged at +180. Correct input stop, shutdown failure: client idle nearly 26 minutes before lead intervention. Removed and restored, 66.875°C peak. No live test. Bind STOP to guarded shutdown before another launch.
-- 11:18 · [P62/E52](docs/tests/E52.md): no strategic receipt on either settled view. Matched Hold deployment but not enough time to Begin safely after restart. Time limit, guard closed and restored, peak 74.875°C. No tactical observation or normal exit.
-- 10:13 · [P61/E51](docs/tests/E51.md): General 0.13 matched no-order expiry 23:31/1 → 23:30 failed. Battle continued, normal exit and restoration, peak 76.875°C. **All four checks passed**. Keep this exact ZIP for the 22 Dec checkpoint.
-- 09:40 · [Thionville Slice 2](docs/tests/route.md#save-as-review): one SHARED Save As. Bounds, territory and CPD unchanged; new GPD geometry. Accepted for a private crossing check, not proof of pathing.
-- 09:15 · [P60/E50](docs/tests/E50.md): first-client 0.13 handover complete at 24:12. Original moved north; replacement stayed at HQ. Normal Minor Loss, client exit and restoration, peak 76.125°C. Accepted baseline for P61.
-- 08:36 · [P59/E49](docs/tests/E49.md): 0.13 alone Loaded without restart. Central infantry left the Belleau trench near Y. No Relief order. Normal exit, peak 79.375°C, restored. Both skirmish checks passed.
-- 08:09 · [P58/E48](docs/tests/E48.md): 0.13 activated alone, one restart. Central infantry deployed and moved on Bellicourt despite a stalled clock. Normal exit, peak 78.500°C, restored. One of four integration checks.
-- 07:23 · [E47](docs/tests/E47.md) accepted P50’s 23:46 handover and P57’s matched 23:32/2 → 23:30 failure with no orders. Both returned and exited normally. P57 peak 81.250°C, removed and restored 07:23:45. Optional objective only.
-- 06:29 · [P56/E46](docs/tests/E46.md): 23:31/1 → 23:29 failed, still failed at 23:24 before visible HQ contact. Campaign return confirmed. First observation +190 instead of +150; duplicate `menu` capture stopped normal exit. Time limit (4), peak 81.750°C, removed and restored. No promotion.
-- 05:17 · [P51/E41](docs/tests/E41.md): matched opening, no live orders. 23:31/1 → 23:17 already failed under attack. A 14-second gap leaves both timing and cause unknown. No promotion. Normal closure, peak 77.750°C, removed and restored. Keep the next sequence running across expiry.
-- 04:30 · [P50/E40](docs/tests/E40.md): group 1 marked and recalled the original alone. `hold 2/5` → `3/5` → complete 23:46. Ceasefire, Minor Loss. Normal exit, peak 83.250°C, removed and restored. Retain for independent comparison.
-- 03:43 · [E38](docs/tests/E38.md): no company placed in any run. P48c first sample 93.375°C, stop at 95°C before any client marker. Guard drained (75), removed V2 and restored 03:43:24. No P49. Isolate the claim from other jobs and external suspension. Guard A and B in both new runs to reduce stock clock stalls.
-- 03:39 · P48b reached deployment. Trenches still highlighted after the troop tab click; Not Responding on the next frame. No input on dialog, placement or Begin. Guard drained (75), peak 94.750°C, V2 removed and restoration confirmed 03:39:17. New P48c route checks responsive Support Structures and Troop Deployment tooltips before switching. No support placement.
-- 03:22 · P48 stopped at the same photosensitivity notice +111 to +241 s from the client marker. No input, manager, restart or field measurement. Guarded shutdown (75), peak 67.875°C, V2 removed and restored at 03:22:31. P48b: fresh preflights, leave startup untouched until +150 s and stop on an unchanged notice at +180 s.
-- 02:55 · [P46/E36](docs/tests/E36.md): first tactical pause verified. The roster highlight changed sides between approach and arrival without input. No reliable second selection, no move out or hold. Normal close, peak 77°C, removed and restored. No P47. Mark the original before they meet.
-- 02:12 · [P44/E34](docs/tests/E34.md): both companies in HQ, `send 1st out`. Banner click did not establish selection of the original. No move out, no hold, `Relief failed`. Not a no-order arm. Closed normally at 87.750°C peak, removed and restored. No P45. Change to roster selection and pause for identification.
-- 01:33 · [P42/E32](docs/tests/E32.md): instruction readable, one HQ garrison. Sustained heat stopped deployment before Begin (peak 94.625°C), V2 removed, restored, exit 75. No confirmed reserve, live reading or control baseline. No P43. Change placement workload, not evidence requirements.
-- 00:44 · [P41/E31](docs/tests/E31.md): Central deployment and movement under fire on Belleau. Early War visible, zero damage unverified. V2 alone Loaded, no restart; normal exit, peak 73.625°C, removed and restored. No forest effect claimed.
-- 00:26 · [P40b/E30](docs/tests/E30.md): Central deployment and movement on Bellicourt. Early War visible, zero damage **not** verified. First frames +107 s both clients, one activation and restart, normal exit, peak 75.5°C, removed and restored 00:26:37. No crossing or balance claim.
-- 00:07 · P40 stopped before Mod Manager: OS Not Responding dialog, no interaction. Guarded termination, peak 66.75°C, V2 removed and restoration confirmed 00:07:02. No field measurement. P40b uses [P35b’s passive startup](docs/tests/fast-return.md#checked-route-to-battle) instead of notice input. Same seal and contract, fresh evidence.
+[18 Dec](docs/archive/PROGRESS-archive.md#18-dec-utc) · HQ Relief and both skirmishes passed on the trial build. Fixed extension cut. Returned works retained position even on a different dated map. No confirmed translation or transfer.
 
 [17 Dec and earlier](docs/archive/PROGRESS-archive.md#17-dec-utc) · Both depot delays cut. A paid trench survived a hold. A push did not select a different dated map in June.
 
@@ -93,7 +61,7 @@
 
 ## Daily and scope
 
-**0.13 `v2-day5`** · `1202e87e472f` staged 00:02 UTC. Same 41 mod files and guide as Day 4’s combined archive. [Bellicourt daily check](workers/P78-contract.md), not the trial ZIP.
+**0.13 `v2-day6`** · `8591ad762981` staged from clean master with `python3 -B -m tools.daily --integrated --install`. Same 41 mod files as the trial. As with [Day 5](docs/tests/E68.md) (`1202e87e472f`), the [Bellicourt daily check](workers/P97-contract.md) does not replace the candidate.
 
 **0.13 `v2-day4.2`** · `5df3420caf6b` [combined candidate](docs/TRIAL.md), staged with `python3 -B -m tools.daily --integrated --install`. Last Relief package. Selected for the verified-only trial, no TEST.
 **0.12 `v2-day4.1`** · `d5b5b3fb42e2` [Relief in place](docs/RELIEF.md). Staged from clean master using `python3 -B -m tools.daily --install --relief`. Separate campaign archive: nine Lua files, sole 1916 script binding, no age override, new map, economy edits or TEST commands. Not the 22 Dec trial.
@@ -116,7 +84,7 @@
 | Multi-turn offensive preparation | MUST | Partial: [scouting](docs/tests/intel.md) in TEST; [commitment](docs/designs/preparation.md) offline; depot methods cut | **Yes**, [one Allied scouting choice](docs/tests/E83.md) | No |
 | Seasons and mud | SHOULD | [Rain blocks starting Airfield I](docs/tests/rain.md) | **Yes**, [Mazerny vs Fumay](docs/tests/E74.md), German siting only | No |
 | [Better AI and fair difficulty](docs/research/ai-opponent.md) | Parked until last | [Forward block](ARCHITECTURE.md#forward-block) offline, passive kit tested | No | No |
-| Rail logistics | SHOULD | Paid at departure, no extra move | No | No |
+| Rail logistics | SHOULD | [Departure](docs/tests/E76.md) and [way station](docs/tests/E79.md) cut, no extra move | No | No |
 | Supply order size | Logistics pilot | [1,000 Gold per order](docs/designs/preparation.md#supply-orders--08-pilot), not rail or a delivery delay | **Yes**, [P5 F04b–F07b](docs/tests/preparation.md#p5--one-order-settled), [E1 audit](docs/tests/E1.md): −1,000 Gold, +400 Supply, (5) → (4) | No, 0.8 only |
 | [Research labs and unlock economy](docs/designs/research.md) | XML-only labs and unlock payment cut | No implementation | No | No |
 | Frontline upkeep | [Cut: quote and settlement missing](docs/designs/upkeep.md); see [shared economy](docs/designs/campaign-v2.md#one-campaign-economy) | No | No | No |
@@ -134,6 +102,7 @@
 
 ## Known debt
 
+- 20 Dec save study SL-002/004 (offline). Relief row 4 risks a stale reading after reload: `V2_Handover.lua:9,194` retires timers and suppresses writes. Keep trial fresh only. The private strategic adapter also replaces a global runtime on load (`V2_Campaign.lua:65–66,103`); recheck function indexing and second settlement before activating it. See [campaign boundary](ARCHITECTURE.md#feature-boundaries).
 - 20 Dec audit 001: fresh starts only, including the 22 Dec trial. [Field](mod/Data/luaversions/current/lua/MapScripts/V2_Field.lua) registers captured timer callbacks at runtime (lines 78–89). Stock 17044257 `SaveLoad.lua:204–245` cannot dump closures with upvalues and writes nil absent an ID/index. `Timers.lua:69–78` can then call nil repeatedly. Lua reproduction, not play. No claim for saved objectives. Before supporting reload, restore plain state or retire inherited timers safely and prove both fields.
 - Audit 007 / [P77b](docs/tests/E67.md): retain fail-closed whole-word shutdown, including timestamped requests (`test_operator_stop_drains_before_cleanup`). A line-only matcher would ignore those. Write the abort command alone; **reserve the word everywhere** in phase logs.
 
