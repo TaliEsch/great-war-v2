@@ -10,11 +10,18 @@
 #include "step.hpp"
 namespace tgwv2 {
 namespace {
-bool matching_digest(HCRYPTHASH hash) {
+DWORD last_error_or(DWORD fallback) {
+    const DWORD error = GetLastError();
+    return error != 0 ? error : fallback;
+}
+DWORD matching_digest(HCRYPTHASH hash) {
     std::array<BYTE, 32> bytes{};
     DWORD size = bytes.size();
-    if (CryptGetHashParam(hash, HP_HASHVAL, bytes.data(), &size, 0) == 0 || size != bytes.size()) {
-        return false;
+    if (CryptGetHashParam(hash, HP_HASHVAL, bytes.data(), &size, 0) == 0) {
+        return last_error_or(ERROR_GEN_FAILURE);
+    }
+    if (size != bytes.size()) {
+        return ERROR_BAD_LENGTH;
     }
     constexpr std::string_view kDigits = "0123456789abcdef";
     std::array<char, 64> digest{};
@@ -22,48 +29,69 @@ bool matching_digest(HCRYPTHASH hash) {
         digest[2 * n] = kDigits[bytes[n] >> 4U];
         digest[(2 * n) + 1] = kDigits[bytes[n] & 15U];
     }
-    return std::string_view(digest.data(), digest.size()) == kServer.sha256;
+    return std::string_view(digest.data(), digest.size()) == kServer.sha256 ? 0UL : ERROR_INVALID_DATA;
 }
-bool hash_file(HANDLE file, HCRYPTHASH hash) {
+DWORD hash_file(HANDLE file, HCRYPTHASH hash) {
     std::array<BYTE, 2048> buffer{};
     DWORD remaining = kServer.bytes;
     DWORD count = 0;
     while (remaining != 0) {
         const DWORD chunk = (std::min<DWORD>)(remaining, buffer.size());
-        if (ReadFile(file, buffer.data(), chunk, &count, nullptr) == 0 || count != chunk ||
-            CryptHashData(hash, buffer.data(), count, 0) == 0) {
-            return false;
+        if (ReadFile(file, buffer.data(), chunk, &count, nullptr) == 0) {
+            return last_error_or(ERROR_READ_FAULT);
+        }
+        if (count != chunk) {
+            return ERROR_BAD_LENGTH;
+        }
+        if (CryptHashData(hash, buffer.data(), count, 0) == 0) {
+            return last_error_or(ERROR_GEN_FAILURE);
         }
         remaining -= count;
     }
-    return ReadFile(file, buffer.data(), 1, &count, nullptr) != 0 && count == 0 && matching_digest(hash);
+    if (ReadFile(file, buffer.data(), 1, &count, nullptr) == 0) {
+        return last_error_or(ERROR_READ_FAULT);
+    }
+    return count == 0 ? matching_digest(hash) : ERROR_BAD_LENGTH;
 }
-bool check_pin(HANDLE file) {
+DWORD check_pin(HANDLE file) {
     LARGE_INTEGER size{};
-    if (GetFileSizeEx(file, &size) == 0 || !std::cmp_equal(size.QuadPart, kServer.bytes)) {
-        return false;
+    if (GetFileSizeEx(file, &size) == 0) {
+        return last_error_or(ERROR_GEN_FAILURE);
+    }
+    if (!std::cmp_equal(size.QuadPart, kServer.bytes)) {
+        return ERROR_BAD_LENGTH;
     }
     HCRYPTPROV provider = 0;
     if (CryptAcquireContextW(&provider, nullptr, MS_ENH_RSA_AES_PROV_W, PROV_RSA_AES,
                              CRYPT_VERIFYCONTEXT | CRYPT_SILENT) == 0) {
-        return false;
+        return last_error_or(ERROR_GEN_FAILURE);
     }
     HCRYPTHASH hash = 0;
-    bool valid = false;
-    if (CryptCreateHash(provider, CALG_SHA_256, 0, 0, &hash) != 0) {
-        valid = hash_file(file, hash);
-        valid = CryptDestroyHash(hash) != 0 && valid;
+    DWORD error = 0;
+    if (CryptCreateHash(provider, CALG_SHA_256, 0, 0, &hash) == 0) {
+        error = last_error_or(ERROR_GEN_FAILURE);
+    } else {
+        error = hash_file(file, hash);
+        if (CryptDestroyHash(hash) == 0 && error == 0) {
+            error = last_error_or(ERROR_GEN_FAILURE);
+        }
     }
-    return CryptReleaseContext(provider, 0) != 0 && valid;
+    if (CryptReleaseContext(provider, 0) == 0 && error == 0) {
+        error = last_error_or(ERROR_GEN_FAILURE);
+    }
+    return error;
 }
 } // namespace
-bool verified(const Path& executable) {
+PinStatus verify_pin(const Path& executable) {
     HANDLE file = CreateFileW(executable.data(), GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING,
                               FILE_FLAG_SEQUENTIAL_SCAN, nullptr);
     if (file == INVALID_HANDLE_VALUE) {
-        return false;
+        return {.matched = 0, .error = last_error_or(ERROR_OPEN_FAILED)};
     }
-    const bool valid = check_pin(file);
-    return CloseHandle(file) != 0 && valid;
+    DWORD error = check_pin(file);
+    if (CloseHandle(file) == 0 && error == 0) {
+        error = last_error_or(ERROR_INVALID_HANDLE);
+    }
+    return {.matched = error == 0 ? 1UL : 0UL, .error = error};
 }
 } // namespace tgwv2

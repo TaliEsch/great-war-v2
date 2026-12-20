@@ -145,6 +145,21 @@ bool released(const tgwv2::Path& requested) {
     }
     return false;
 }
+int check_exports(HMODULE dll) {
+    if (!resource_a(dll)) {
+        return 4;
+    }
+    if (!resource_w(dll)) {
+        return 5;
+    }
+    if (!other_exports(dll)) {
+        return 6;
+    }
+    if (!optional_export(dll)) {
+        return 7;
+    }
+    return 0;
+}
 int exercise(std::string_view mode) {
     const bool upper = mode == "uppercase";
     const auto* const leaf = mode == "elsewhere" ? L"other\\version.dll" : L"version.dll";
@@ -160,17 +175,11 @@ int exercise(std::string_view mode) {
     if (!tgwv2::exact_path(dll, path)) {
         return 3;
     }
-    if (!resource_a(dll)) {
-        return 4;
-    }
-    if (!resource_w(dll)) {
-        return 5;
-    }
-    if (!other_exports(dll)) {
-        return 6;
-    }
-    if (!optional_export(dll)) {
-        return 7;
+    if (mode != "nocall") {
+        const int failed = check_exports(dll);
+        if (failed != 0) {
+            return failed;
+        }
     }
     if (FreeLibrary(dll) == 0) {
         return 8;
