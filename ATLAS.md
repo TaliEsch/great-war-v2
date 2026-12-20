@@ -21,8 +21,8 @@ See [docs/STALE.md](docs/STALE.md) for cleanup status, remaining historical item
 | What is verified, what failed, when are clocks due? | [PROGRESS.md](PROGRESS.md) | Feature ledger (6 verified mechanics), latest P/E results, known debt. | 2026-12-20 |
 | Which mechanics are officially verified? | [features.json](features.json) | Machine-readable ledger (6 verified: E47, E74, E83, E89, E92, P5). | 2026-12-20 |
 | What is in flight and which ZIPs are pinned? | [HANDOFF.md](HANDOFF.md) | Live session queue, operational SHA-256 pins, launch risks/gotchas. | 2026-12-20 |
-| How does the owner play the 22 Dec trial build? | [docs/OWNER-TRIAL.md](docs/OWNER-TRIAL.md) | Owner play card for General 0.13 (`v2-day4.2`) opening moves & caveats. | 2026-12-20 |
-| What is inside the 22 Dec trial build & how is it sealed? | [docs/TRIAL.md](docs/TRIAL.md) | Operator build/test spec for General 0.13: Relief + Belleau + Bellicourt. | 2026-12-18 |
+| How does the owner play the 22 Dec trial build? (**cancelled 20 Dec**, [owner](OWNER-DECISIONS.md#20-dec--owner-rulings-afternoon)) | [docs/OWNER-TRIAL.md](docs/OWNER-TRIAL.md) | Owner play card for General 0.13 (`v2-day4.2`) opening moves & caveats. | 2026-12-20 |
+| What is inside the 22 Dec trial build & how is it sealed? (**cancelled 20 Dec**) | [docs/TRIAL.md](docs/TRIAL.md) | Operator build/test spec for General 0.13: Relief + Belleau + Bellicourt. | 2026-12-18 |
 
 ## 3 · Architecture & V2 runtime
 
