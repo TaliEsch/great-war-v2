@@ -1,5 +1,7 @@
 # V2 plan · 20 December 2026
 
+> **20 Dec · game and editor launches on hold.** P96 closed during a field switch. The launcher reported an automatic crash submission despite the offline session. No independent network confirmation. Guard cleanup confirmed, ZIP pin disabled. No repin or launch (including daily checks) until explicit safety clearance.
+
 **Make a campaign feel like a fight for ground, not the same reset battle for each star.** A returning player should recognize the ground they took, face different decisions and play against an opponent subject to the same rules.
 
 This plan and [ARCHITECTURE.md](ARCHITECTURE.md) are the project overview for each new lead. Update **both when the plan or structure changes**, not at handoff. Reflect every owner decision and priority change here. [Owner decisions](OWNER-DECISIONS.md) and [SANITY](docs/SANITY.md) bind; [PROGRESS](PROGRESS.md) owns dated proof, counts and clocks. [HANDOFF](HANDOFF.md) records live work, exact builds and operational notes. The obsolete numbered checklist is in git history (`git show 8ad2e5c:PLAN.md`), not a dispatch queue.
