@@ -277,7 +277,56 @@ ObserveResult fail_pair(HMODULE df, HMODULE br, ObserveResult result) {
     return result;
 }
 
+bool preflight_api_list(const unsigned char* base, DWORD image_size, const bridge_spec::ApiSpec* list,
+                        std::size_t count) {
+    for (std::size_t i = 0; i < count; ++i) {
+        if (!verify_code_prologue(base, image_size, list[i].rva, list[i].prologue.data(), list[i].prologue_len)) {
+            return false;
+        }
+    }
+    return true;
+}
+
+bool preflight_hook_spec(const unsigned char* base, DWORD image_size, const bridge_spec::HookSpec& h) {
+    return verify_code_prologue(base, image_size, h.rva, h.prologue.data(), h.prologue_len);
+}
+
+bool preflight_carryover_specs(const unsigned char* base, DWORD image_size, const ObserveArgs& args,
+                               HookErr& hook_err) {
+    if (args.layout == nullptr || args.bridge_layout == nullptr || args.carryover_layout == nullptr ||
+        args.map_table == nullptr || args.map_table->count == 0U) {
+        hook_err = HookErr::kBounds;
+        return false;
+    }
+    const auto& cs = *args.carryover_layout;
+    const auto& s2 = *args.layout;
+    const auto& bs = *args.bridge_layout;
+    if (!preflight_api_list(base, image_size, cs.helpers.data(), cs.helpers.size()) ||
+        !preflight_api_list(base, image_size, bs.apis.data(), bs.apis.size())) {
+        hook_err = HookErr::kApiPrologue;
+        return false;
+    }
+    if (!verify_code_prologue(base, image_size, s2.find_inst_rva, s2.find_inst_prologue.data(),
+                              s2.find_inst_prologue_len)) {
+        hook_err = HookErr::kFindFnPrologue;
+        return false;
+    }
+    const bool hooks_ok =
+        preflight_hook_spec(base, image_size, cs.recreate_state) &&
+        preflight_hook_spec(base, image_size, cs.cache_data) && preflight_hook_spec(base, image_size, cs.load_save) &&
+        verify_code_prologue(base, image_size, s2.hook_rva, s2.prologue.data(), s2.prologue_len) &&
+        preflight_hook_spec(base, image_size, bs.call_global) && preflight_hook_spec(base, image_size, bs.lua_close);
+    if (!hooks_ok) {
+        hook_err = HookErr::kPrologueMismatch;
+        return false;
+    }
+    return true;
+}
+
 DWORD arm_carryover_chain(HMODULE df, HMODULE br, HostState& state, const ObserveArgs& args, HookErr& hook_err) {
+    if (!preflight_carryover_specs(state.image_base, state.image_size, args, hook_err)) {
+        return 0UL;
+    }
     const ObserveHost base_iface = build_observe_host(state.image_base, state.image_size, nullptr);
     auto* swap_fn = reinterpret_cast<ModuleSwap>(GetProcAddress(df, "tgwv2_module_swap"));
     auto* carry_fn = reinterpret_cast<ModuleCarryover>(GetProcAddress(df, "tgwv2_module_carryover"));

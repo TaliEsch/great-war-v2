@@ -301,6 +301,21 @@ inline bool executable_addr(const void* ptr) {
     return committed_region(ptr, mbi, prot) && (prot == PAGE_EXECUTE || prot == PAGE_EXECUTE_READ ||
                                                 prot == PAGE_EXECUTE_READWRITE || prot == PAGE_EXECUTE_WRITECOPY);
 }
+inline bool in_image_range(const unsigned char* base, DWORD image_size, std::uintptr_t addr, std::size_t len) {
+    const auto img_start = reinterpret_cast<std::uintptr_t>(base);
+    return base != nullptr && addr >= img_start && len <= image_size && (addr - img_start) <= image_size - len;
+}
+inline bool verify_code_prologue(const unsigned char* base, DWORD image_size, unsigned long rva,
+                                 const unsigned char* expected, unsigned long len) {
+    if (base == nullptr || expected == nullptr || len == 0UL || rva >= image_size || len > image_size - rva) {
+        return false;
+    }
+    const unsigned char* target = base + rva;
+    if (!executable_addr(target) || !readable_range(target, len)) {
+        return false;
+    }
+    return std::equal(expected, expected + len, target);
+}
 inline DWORD check_module_abi(DWORD host_abi, const char* revision) {
     return (host_abi == kAbi && revision != nullptr && kRevision == revision) ? kAbi : 0UL;
 }

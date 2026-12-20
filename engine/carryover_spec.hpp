@@ -124,8 +124,10 @@ constexpr bool valid_offsets(const CarryoverSpec& out) {
                           (off(OffId::kDmgCtxFlags) % 4UL) == 0UL;
     const bool bounded = off(OffId::kInstObjMgr) < 0x1000UL && off(OffId::kObjMgrFindVslot) < 0x400UL &&
                          off(OffId::kDmgCurHp) < 0x400UL && off(OffId::kDmgMaxHp) < 0x400UL &&
-                         off(OffId::kDmgSecondaryVt) < 0x400UL && off(OffId::kDmgCtxFlags) < 0x60UL &&
-                         off(OffId::kTrenchOccVec) < 0x400UL && off(OffId::kTrenchSecondaryVt) < 0x2000UL;
+                         off(OffId::kDmgSecondaryVt) > 0UL && off(OffId::kDmgSecondaryVt) < 0x400UL &&
+                         off(OffId::kDmgCtxFlags) >= 4UL && off(OffId::kDmgCtxFlags) < 0x60UL &&
+                         off(OffId::kTrenchOccVec) < 0x400UL && off(OffId::kTrenchSecondaryVt) > 0UL &&
+                         off(OffId::kTrenchSecondaryVt) < 0x2000UL;
     return aligned8 && aligned4 && bounded;
 }
 

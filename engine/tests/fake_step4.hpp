@@ -8,6 +8,7 @@
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
+#include <limits>
 #include <string_view>
 #include <utility>
 
@@ -92,16 +93,21 @@ struct Step4World {
     FakeDamageable dmg10{};
     FakeDamageable dmg20{};
     FakeDamageable dmg30{};
+    FakeDamageable dmg40{};
     FakeTrench trench10{};
     FakeTrench trench20{};
+    FakeTrench trench30{};
     FakeStructure struct10{};
     FakeStructure struct20{};
+    FakeStructure struct30{};
+    FakeStructure struct40{};
     std::array<std::uintptr_t, 1> occ_ref_nonempty{};
     std::array<FakeMsvcVec, 1> occ_slot_empty{};
     std::array<FakeMsvcVec, 1> occ_slot_nonempty{};
     FakeGameObject obj10{};
     FakeGameObject obj20{};
     FakeGameObject obj30{};
+    FakeGameObject obj40{};
     FakeObjMgrVtable mgr_vt{};
     FakeObjMgr obj_mgr{};
     FakeInstance instance{};
@@ -129,6 +135,9 @@ inline Step4World& world4() {
     }
     if (obj_id == 30U) {
         return &w.obj30;
+    }
+    if (obj_id == 40U) {
+        return &w.obj40;
     }
     return nullptr;
 }
@@ -250,36 +259,24 @@ inline void init_world4() {
     w.dmg10 = {.vt0 = vt_dp, .cur_hp = 800.0F, .max_hp = 800.0F, .vt1 = vt_ds};
     w.dmg20 = {.vt0 = vt_dp, .cur_hp = 800.0F, .max_hp = 800.0F, .vt1 = vt_ds};
     w.dmg30 = {.vt0 = vt_dp, .cur_hp = 800.0F, .max_hp = 800.0F, .vt1 = vt_bad};
+    w.dmg40 = {.vt0 = vt_dp, .cur_hp = 500.0F, .max_hp = 800.0F, .vt1 = vt_ds};
+    const auto make_vec1 = [](const auto* elem) {
+        return FakeMsvcVec{
+            .first = reinterpret_cast<std::uintptr_t>(elem),
+            .last = reinterpret_cast<std::uintptr_t>(elem + 1U),
+            .end = reinterpret_cast<std::uintptr_t>(elem + 1U),
+        };
+    };
     w.occ_ref_nonempty[0] = 0x1234U;
     w.occ_slot_empty[0] = {};
-    w.occ_slot_nonempty[0] = {
-        .first = reinterpret_cast<std::uintptr_t>(w.occ_ref_nonempty.data()),
-        .last = reinterpret_cast<std::uintptr_t>(w.occ_ref_nonempty.data() + 1U),
-        .end = reinterpret_cast<std::uintptr_t>(w.occ_ref_nonempty.data() + 1U),
-    };
-    w.trench10 = {
-        .vt0 = vt_tp,
-        .occ_slots =
-            {
-                .first = reinterpret_cast<std::uintptr_t>(w.occ_slot_empty.data()),
-                .last = reinterpret_cast<std::uintptr_t>(w.occ_slot_empty.data() + 1U),
-                .end = reinterpret_cast<std::uintptr_t>(w.occ_slot_empty.data() + 1U),
-            },
-        .vt1 = vt_ts,
-    };
-    w.trench20 = {
-        .vt0 = vt_tp,
-        .occ_slots =
-            {
-                .first = reinterpret_cast<std::uintptr_t>(w.occ_slot_nonempty.data()),
-                .last = reinterpret_cast<std::uintptr_t>(w.occ_slot_nonempty.data() + 1U),
-                .end = reinterpret_cast<std::uintptr_t>(w.occ_slot_nonempty.data() + 1U),
-            },
-        .vt1 = vt_ts,
-    };
+    w.occ_slot_nonempty[0] = make_vec1(w.occ_ref_nonempty.data());
+    w.trench10 = {.vt0 = vt_tp, .occ_slots = make_vec1(w.occ_slot_empty.data()), .vt1 = vt_ts};
+    w.trench20 = {.vt0 = vt_tp, .occ_slots = make_vec1(w.occ_slot_nonempty.data()), .vt1 = vt_ts};
+    w.trench30 = {.vt0 = vt_tp, .occ_slots = make_vec1(w.occ_slot_empty.data()), .vt1 = vt_bad};
     w.obj10 = {.id = 10UL, .dmg = &w.dmg10, .trench = &w.trench10, .structure = &w.struct10};
     w.obj20 = {.id = 20UL, .dmg = &w.dmg20, .trench = &w.trench20, .structure = &w.struct20};
-    w.obj30 = {.id = 30UL, .dmg = &w.dmg30, .trench = nullptr, .structure = nullptr};
+    w.obj30 = {.id = 30UL, .dmg = &w.dmg30, .trench = &w.trench30, .structure = &w.struct30};
+    w.obj40 = {.id = 40UL, .dmg = &w.dmg40, .trench = nullptr, .structure = &w.struct40};
     w.mgr_vt = {.slot0 = 0U, .find_by_id = &fake_find_obj_by_id};
     w.obj_mgr = {.vtable = &w.mgr_vt};
     w.instance = {.pad0 = 0U, .obj_mgr = &w.obj_mgr};
@@ -547,6 +544,17 @@ inline int verify_step4_log_only(fake_step3::FakeVm& vm) {
     return (world4().before_cache_cb_calls == 1 && world4().cache_data_calls == 1) ? 0 : 71;
 }
 
+inline int verify_step4_hp_ranges(fake_step3::FakeVm& vm) {
+    const std::array<double, 4> bad_hps = {0.0, 900.0, 600.0, std::numeric_limits<double>::quiet_NaN()};
+    for (const double hp : bad_hps) {
+        const auto args = make_hp_args(40.0, hp);
+        if (!expect_err_prefix(vm, "Set_Object_Health", args.data(), 2, "ERR_ARG_RANGE")) {
+            return 87;
+        }
+    }
+    return world4().dmg40.cur_hp == 500.0F ? 0 : 88;
+}
+
 inline int verify_step4_tactical_return(fake_step3::FakeVm& vm) {
     Step4World& w = world4();
     if (!register_and_trigger_before_cache(vm)) {
@@ -563,7 +571,14 @@ inline int verify_step4_tactical_return(fake_step3::FakeVm& vm) {
         !expect_bool_res(vm, "Consume_Tactical_Return", nullptr, 0, false)) {
         return 82;
     }
+    const fake_step3::FakeVal nil_val{.type = bridge::kLuaTNil};
+    if (!expect_bool_res(vm, "On_Before_Cache_Tactical", &nil_val, 1, true)) {
+        return 83;
+    }
     fake_cache_data(&w.instance);
+    if (w.before_cache_cb_calls != 1) {
+        return 84;
+    }
     if (!call_load_manual(&w.obj_mgr) || !expect_bool_res(vm, "Is_Tactical_Return", nullptr, 0, false) ||
         !expect_kv_value(vm, {.key = "df_battle_out", .expected = "", .want_nil = true})) {
         return 85;
@@ -586,14 +601,21 @@ inline int verify_step4_mutations_and_return(fake_step3::FakeVm& vm) {
     if (w.recreate_calls != 1) {
         return 74;
     }
+    if (const int rng_rc = verify_step4_hp_ranges(vm); rng_rc != 0) {
+        return rng_rc;
+    }
     const auto hp_args = make_hp_args(10.0, 400.0);
     if (!expect_bool_res(vm, "Set_Object_Health", hp_args.data(), 2, true) || w.dmg10.cur_hp != 400.0F ||
         w.damage_ctor_calls != 1 || w.damage_dtor_calls != 1) {
         return 75;
     }
     const FakeVal id20{.type = bridge::kLuaTNumber, .num_val = 20.0};
+    const FakeVal id30{.type = bridge::kLuaTNumber, .num_val = 30.0};
+    const FakeVal id40{.type = bridge::kLuaTNumber, .num_val = 40.0};
     const FakeVal id10{.type = bridge::kLuaTNumber, .num_val = 10.0};
     if (!expect_err_prefix(vm, "Remove_Structure", &id20, 1, "ERR_OCCUPIED") || w.struct20.sell_count != 0 ||
+        !expect_err_prefix(vm, "Remove_Structure", &id30, 1, "ERR_BAD_COMPONENT") || w.struct30.sell_count != 0 ||
+        !expect_bool_res(vm, "Remove_Structure", &id40, 1, true) || w.struct40.sell_count != 1 ||
         !expect_bool_res(vm, "Remove_Structure", &id10, 1, true) || w.struct10.sell_count != 1) {
         return 76;
     }

@@ -35,9 +35,12 @@ using DamageCtxDtorFn = void(__fastcall*)(void* ctx);
 using ApplyDamageFn = float(__fastcall*)(void* damageable_comp, void* ctx);
 using SellStructureFn = bool(__fastcall*)(void* structure_comp, bool force_sell);
 
+// Sentinel written to the engine's current tactical region ID when no tactical battle is active.
 constexpr std::uint32_t kNoTacticalRegion = 0x7FFFU;
 constexpr std::uint16_t kInvalidCompId = 0xFFFFU;
+// Direct non-weapon damage flag passed in the engine's persistence damage replay idiom.
 constexpr std::uint32_t kDamageDirectFlag = 8U;
+// Stack buffer size with safety headroom for the engine's damage context struct across ctor/dtor.
 constexpr std::size_t kDamageCtxBytes = 0x80U;
 constexpr std::size_t kMaxOccSlots = 64U;
 constexpr std::size_t kMsvcVecBytes = 24U;
@@ -149,11 +152,14 @@ void* find_game_object(const CarryoverState& st, DWORD obj_id) {
     }
     void* mgr = uptr_to_void(mgr_addr);
     std::uintptr_t vt_addr = 0;
-    if (!read_uptr(mgr, 0U, vt_addr) || vt_addr == 0U) {
+    if (!read_uptr(mgr, 0U, vt_addr) ||
+        !in_image_range(st.host.image_base, st.host.image_size, vt_addr,
+                        spec_off(st.spec, OffId::kObjMgrFindVslot) + sizeof(std::uintptr_t))) {
         return nullptr;
     }
     std::uintptr_t fn_addr = 0;
     if (!read_uptr(uptr_to_void(vt_addr), spec_off(st.spec, OffId::kObjMgrFindVslot), fn_addr) ||
+        !in_image_range(st.host.image_base, st.host.image_size, fn_addr, 1U) ||
         !executable_addr(uptr_to_void(fn_addr))) {
         return nullptr;
     }
@@ -264,34 +270,53 @@ CarryErr op_get_object_health(DWORD obj_id, HealthSample* out) {
     return read_damageable_sample(st, comp, *out) ? CarryErr::kOk : CarryErr::kBadRange;
 }
 
-CarryErr inspect_trench_occupied(const CarryoverState& st, void* obj, bool& out_occupied) {
-    const void* comp = lookup_component(st, obj, AddrId::kCompIdTrench);
+enum class TrenchStatus : std::uint8_t {
+    kFree = 0,
+    kNotTrench = 1,
+    kOccupied = 2,
+    kBadComponent = 3,
+    kBadRange = 4,
+};
+
+TrenchStatus inspect_trench_status(const CarryoverState& st, void* obj) {
+    std::uint16_t comp_id = kInvalidCompId;
+    if (obj == nullptr || st.fns.get_comp_by_type_id == nullptr ||
+        !read_double_deref_comp_id(st, AddrId::kCompIdTrench, comp_id)) {
+        return TrenchStatus::kBadComponent;
+    }
+    const void* comp = st.fns.get_comp_by_type_id(obj, comp_id);
     if (comp == nullptr) {
-        return CarryErr::kBadComponent;
+        return TrenchStatus::kNotTrench;
     }
     if (!match_dual_vtable(st, comp, AddrId::kVtTrenchPrimary, AddrId::kVtTrenchSecondary, OffId::kTrenchSecondaryVt)) {
-        return CarryErr::kBadComponent;
+        return TrenchStatus::kBadComponent;
     }
     const auto* vec_ptr = static_cast<const unsigned char*>(comp) + spec_off(st.spec, OffId::kTrenchOccVec);
     VecBounds slots{};
     if (!read_vec_bounds(vec_ptr, kMsvcVecBytes, kMaxOccSlots, slots)) {
-        return CarryErr::kBadRange;
+        return TrenchStatus::kBadRange;
     }
-    out_occupied = false;
     for (std::uintptr_t cur = slots.first; cur < slots.last; cur += kMsvcVecBytes) {
         if (slot_has_occupant(uptr_to_void(cur))) {
-            out_occupied = true;
-            break;
+            return TrenchStatus::kOccupied;
         }
     }
-    return CarryErr::kOk;
+    return TrenchStatus::kFree;
 }
 
 CarryErr op_get_trench_occupied(DWORD obj_id, bool* out_occupied) {
     const CarryoverState& st = carryover_state();
     void* obj = nullptr;
     const CarryErr found = find_armed_object(st, out_occupied, obj_id, obj);
-    return found == CarryErr::kOk ? inspect_trench_occupied(st, obj, *out_occupied) : found;
+    if (found != CarryErr::kOk) {
+        return found;
+    }
+    const TrenchStatus status = inspect_trench_status(st, obj);
+    if (status == TrenchStatus::kFree || status == TrenchStatus::kOccupied) {
+        *out_occupied = status == TrenchStatus::kOccupied;
+        return CarryErr::kOk;
+    }
+    return status == TrenchStatus::kBadRange ? CarryErr::kBadRange : CarryErr::kBadComponent;
 }
 
 void emit_fmt_event(const char* text, int n, std::size_t cap) {
@@ -333,6 +358,7 @@ CarryErr op_set_object_health(SetHealthReq req) {
     if (!st.armed.load(std::memory_order_acquire)) {
         return CarryErr::kUnavailable;
     }
+    // Floor at 1.0 HP so damage replay never kills a structure via zero/negative health.
     if (!std::isfinite(req.target_hp) || req.target_hp < 1.0F) {
         return CarryErr::kBadRange;
     }
@@ -342,6 +368,7 @@ CarryErr op_set_object_health(SetHealthReq req) {
     if (comp == nullptr) {
         return res_err;
     }
+    // Apply_Damage only reduces health; allow 0.01f float tolerance for no-op equality.
     if (req.target_hp > sample.max || req.target_hp > sample.current + 0.01F) {
         return CarryErr::kBadRange;
     }
@@ -365,16 +392,19 @@ CarryErr op_set_object_health(SetHealthReq req) {
     return CarryErr::kOk;
 }
 
-bool check_trench_free(const CarryoverState& st, void* obj, DWORD obj_id) {
-    bool occupied = false;
-    const CarryErr occ_err = inspect_trench_occupied(st, obj, occupied);
-    if (occ_err == CarryErr::kOk && occupied) {
-        std::array<char, 96> msg{};
-        const int n = _snprintf(msg.data(), msg.size(), "event=df_remove_refused reason=occupied obj_id=%lu", obj_id);
-        emit_fmt_event(msg.data(), n, msg.size());
-        return false;
+CarryErr check_trench_free(const CarryoverState& st, void* obj, DWORD obj_id) {
+    const TrenchStatus status = inspect_trench_status(st, obj);
+    if (status == TrenchStatus::kFree || status == TrenchStatus::kNotTrench) {
+        return CarryErr::kOk;
     }
-    return occ_err != CarryErr::kBadRange;
+    const char* reason = status == TrenchStatus::kOccupied ? "occupied" : "unverified";
+    std::array<char, 96> msg{};
+    const int n = _snprintf(msg.data(), msg.size(), "event=df_remove_refused reason=%s obj_id=%lu", reason, obj_id);
+    emit_fmt_event(msg.data(), n, msg.size());
+    if (status == TrenchStatus::kOccupied) {
+        return CarryErr::kOccupied;
+    }
+    return status == TrenchStatus::kBadRange ? CarryErr::kBadRange : CarryErr::kBadComponent;
 }
 
 CarryErr op_remove_structure(DWORD obj_id) {
@@ -386,8 +416,8 @@ CarryErr op_remove_structure(DWORD obj_id) {
     if (obj == nullptr) {
         return CarryErr::kBadObject;
     }
-    if (!check_trench_free(st, obj, obj_id)) {
-        return CarryErr::kOccupied;
+    if (const CarryErr trench_err = check_trench_free(st, obj, obj_id); trench_err != CarryErr::kOk) {
+        return trench_err;
     }
     void* struct_comp = lookup_component(st, obj, AddrId::kCompIdStructure);
     if (struct_comp == nullptr) {
@@ -494,14 +524,10 @@ bool __fastcall detour_load_save(void* mgr, const void* settings, void* instance
 
 template <typename Fn> bool bind_helper(const ObserveHost& host, const CarryoverSpec& sp, HelperId id, Fn& out) {
     const ApiSpec& entry = sp.helpers[static_cast<std::size_t>(id)];
-    if (entry.rva >= host.image_size || entry.prologue_len > host.image_size - entry.rva) {
+    if (!verify_code_prologue(host.image_base, host.image_size, entry.rva, entry.prologue.data(), entry.prologue_len)) {
         return false;
     }
     const unsigned char* target = host.image_base + entry.rva;
-    if (!readable_range(target, entry.prologue_len) ||
-        std::memcmp(target, entry.prologue.data(), entry.prologue_len) != 0) {
-        return false;
-    }
     std::memcpy(static_cast<void*>(&out), static_cast<const void*>(&target), sizeof(out));
     return true;
 }
@@ -516,11 +542,7 @@ bool bind_all_helpers(const ObserveHost& host, const CarryoverSpec& sp, HelperFn
 }
 
 bool verify_hook_prologue(const ObserveHost& host, const HookSpec& h) {
-    if (h.rva >= host.image_size || h.prologue_len > host.image_size - h.rva) {
-        return false;
-    }
-    const unsigned char* target = host.image_base + h.rva;
-    return readable_range(target, h.prologue_len) && std::memcmp(target, h.prologue.data(), h.prologue_len) == 0;
+    return verify_code_prologue(host.image_base, host.image_size, h.rva, h.prologue.data(), h.prologue_len);
 }
 
 HookRequest make_hook_req(const HookSpec& h, void* detour, void** tramp_out) {
@@ -568,7 +590,8 @@ HookErr install_carryover_hooks(const ObserveHost& host, CarryoverState& st) {
 DWORD arm_carryover(const ObserveHost* host, const carryover_spec::CarryoverSpec* layout, CarryoverOps* ops_out,
                     HookErr* hook_err) {
     set_carry_err(hook_err, HookErr::kBounds);
-    if (!valid_carryover_host(host, layout, ops_out)) {
+    CarryoverState& st = carryover_state();
+    if (st.armed.load(std::memory_order_acquire) || !valid_carryover_host(host, layout, ops_out)) {
         return 0UL;
     }
     HelperFns fns{};
@@ -581,7 +604,6 @@ DWORD arm_carryover(const ObserveHost* host, const carryover_spec::CarryoverSpec
         set_carry_err(hook_err, HookErr::kPrologueMismatch);
         return 0UL;
     }
-    CarryoverState& st = carryover_state();
     st.host = *host;
     st.spec = *layout;
     st.fns = fns;

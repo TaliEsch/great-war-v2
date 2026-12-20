@@ -335,6 +335,14 @@ check_step4_case() (
             write_s4_base step3-write-spec step4-write-spec-bad-helper
             line1='step=4 trigger=attach marker=1 path=1 match=1 pin_err=0'
             line2='host=1 host_abi=1 module=1 module_abi=1 spec=1 spec_err=none table=1 table_err=none entries=1 mode=carryover log_only=1 hooks=0 hook_err=api_prologue armed=0 shutdown=1' ;;
+        step4-bad-hook)
+            write_s4_base step3-write-spec step4-write-spec-bad-hook
+            line1='step=4 trigger=attach marker=1 path=1 match=1 pin_err=0'
+            line2='host=1 host_abi=1 module=1 module_abi=1 spec=1 spec_err=none table=1 table_err=none entries=1 mode=carryover log_only=1 hooks=0 hook_err=prologue_mismatch armed=0 shutdown=1' ;;
+        step4-bad-bridge-api)
+            write_s4_base step3-write-spec-bad-api step4-write-spec
+            line1='step=4 trigger=attach marker=1 path=1 match=1 pin_err=0'
+            line2='host=1 host_abi=1 module=1 module_abi=1 spec=1 spec_err=none table=1 table_err=none entries=1 mode=carryover log_only=1 hooks=0 hook_err=api_prologue armed=0 shutdown=1' ;;
         step4-positive)
             write_s4_base step3-write-spec step4-write-spec
             line1='step=4 trigger=attach marker=1 path=1 match=1 pin_err=0'
@@ -365,6 +373,8 @@ check_step4_case() (
         grep -q 'event=df_recreate suppressed=1$' "${files[0]}" || fail "$name: recreate suppressed"
         grep -q 'event=df_set_health dry_run=0 obj_id=10 cur=800\.0 target=400\.0 dmg=400\.0$' "${files[0]}" || fail "$name: hp set"
         grep -q 'event=df_remove_refused reason=occupied obj_id=20$' "${files[0]}" || fail "$name: occ refused"
+        grep -q 'event=df_remove_refused reason=unverified obj_id=30$' "${files[0]}" || fail "$name: bad vt refused"
+        grep -q 'event=df_remove dry_run=0 obj_id=40 ok=1$' "${files[0]}" || fail "$name: non-trench ok"
         grep -q 'event=df_remove dry_run=0 obj_id=10 ok=1$' "${files[0]}" || fail "$name: remove ok"
         grep -q 'event=df_load_save kind=tactical_return kv_cleared=0$' "${files[0]}" || fail "$name: tactical return"
         grep -q 'event=df_load_save kind=manual_load kv_cleared=1$' "${files[0]}" || fail "$name: manual load clear"
@@ -372,6 +382,6 @@ check_step4_case() (
     fi
     echo "Step 4 synthetic: $name"
 )
-for scenario in step4-no-spec step4-logonly-mismatch step4-bad-helper step4-positive step4-writes; do
+for scenario in step4-no-spec step4-logonly-mismatch step4-bad-helper step4-bad-hook step4-bad-bridge-api step4-positive step4-writes; do
     check_step4_case "$scenario"
 done
