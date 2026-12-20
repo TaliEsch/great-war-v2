@@ -1,0 +1,23 @@
+#!/bin/bash
+# Production only. Stage exactly three DLLs after all binary checks, never a harness.
+source tools/engine/common.sh
+[[ $# == 1 && $1 == /* && ! -e $1 && ! -L $1 && ${1##*/} =~ ^[A-Za-z0-9_.-]+$ ]] || fail 'need fresh absolute destination'
+out=$1
+prepare "${out%/*}"
+(
+    cd "$scratch"
+    for unit in entry host module version probe; do compile "$unit"; done
+    proxy
+    dll TGWV2Host host.o
+    dll TGWV2_DeepFront module.o
+    bash "$root/tools/engine/audit" "$revision"
+)
+stage=$scratch/stage
+mkdir -m 700 -- "$stage" "$stage/tgwv2_modules"
+install -m 600 "$scratch/"TGWV2{Host,_DeepFront}.dll "$stage/tgwv2_modules/"
+install -m 600 "$scratch/version.dll" "$stage/"
+clean
+# Same filesystem; -n can report success after skipping a late destination.
+mv -nT --no-copy -- "$stage" "$out"
+[[ ! -e $stage ]] || fail 'destination appeared during build'
+echo "Step 0 revision=$revision build=17044257 hooks=0"
