@@ -57,7 +57,7 @@ This plan and [ARCHITECTURE.md](ARCHITECTURE.md) are the project overview for ea
 
 ### Seasons and mud · verified siting, reopening deferred
 
-Build an airfield before the rains, wait for the ground to dry, or move your aircraft base elsewhere. Make the existing rain icon matter when siting **new** Airfield I works on both sides. Leave operating fields, upgrades, stock prices and combat penalties alone. Unlike upkeep, this needs no new resource debit. [E74](docs/tests/E74.md): rain blocked Mazerny. The same player built and retained Air Field I for 300 Gold at dry Fumay. This verifies one German siting decision, not a whole seasonal system. When a slot is free, [P85](workers/P85-contract.md) asks whether a town reopens when the rain stops. One May → June transition on the same kit. Record a weather miss as unknown, not a failed unlock. Require matched evidence, not just a caption. Check both sides and the native buyer before claiming parity. Stop after two packages or earlier on a decisive contradiction. Keep out of the trial.
+Build an airfield before the rains, wait for the ground to dry, or move your aircraft base elsewhere. Make the existing rain icon matter when siting **new** Airfield I works on both sides. Leave operating fields, upgrades, stock prices and combat penalties alone. Unlike upkeep, this needs no new resource debit. [E74](docs/tests/E74.md): rain blocked Mazerny. The same player built and retained Air Field I for 300 Gold at dry Fumay. This verifies one German siting decision, not a whole seasonal system. When a slot is free, [P85](workers/P85-contract.md) asks whether a town reopens when the rain stops. One May → June transition on the same kit. Record a weather miss as unknown, not a failed unlock. Require matched evidence, not just a caption. Check both sides and the native buyer before claiming parity. Stop after two packages or earlier on a decisive contradiction. Keep out of integrated builds until parity is checked.
 
 ### Integration check · relieve the HQ garrison
 
@@ -136,7 +136,7 @@ If a prior cut is chosen under the 19 Dec direction, require a genuinely differe
 **Home Front deferred before implementation.** Bread for Amiens: after the Allied opening reports, hire carts for 400 Gold or send 200 national Supply. No purchase surcharge. Require both actual debits separately and unchanged stock missions.
 
 1. **Fair difficulty.** After measuring decision quality, map menu labels to actual settings before editing. Remove damage/health cheats; test allowed challenge levers separately so Hard and Very Hard stay challenging. [AI boundaries](ARCHITECTURE.md#better-ai-and-fair-difficulty) apply. Full independent review before AI implementation.
-2. **Parked backlog.** Preserve the [eight campaign themes](docs/designs/campaign-v2.md) and maps. No new work on orders, other crises, commitment fixtures, other seasonal rules or map dressing while both slots are occupied. No scenery before the December checkpoint. Historical maps require sources and testing on both sides; no owner hand-painting.
+2. **Parked backlog.** Preserve the [eight campaign themes](docs/designs/campaign-v2.md) and maps. No new work on orders, other crises, commitment fixtures, other seasonal rules or map dressing while both slots are occupied. Keep scenery behind campaign mechanics. Historical maps require sources and testing on both sides; no owner hand-painting.
 
 ## Evidence and maps · 19 Dec checkpoint
 
