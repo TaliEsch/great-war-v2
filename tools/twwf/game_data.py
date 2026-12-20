@@ -44,6 +44,7 @@ SCALARS = {
     "EffectGeneratorName": GENERATOR,
     "Class": "EffectClassClass",
     "text_id": "text",
+    **{f"Choice0{i}{field}TextID": "text" for i in (1, 2) for field in ("Title", "Description", "Button", "Result")},
     "Objective01TextID": "text",
     "ResultCompleteTextID": "text",
     "ResultExpiredTextID": "text",
@@ -102,6 +103,16 @@ STRUCTURE = {
     "SmallIconName",
     "LargeIconName",
     "StrategicEventComponent",
+    "GUIEventStartPaneType",
+    "GUIEventCompletePaneType",
+    "GUIImageName",
+    "CompletionType",
+    "CanBeFailed",
+    "DisplayFromUnreadQueue",
+    "TrackWithCompletedEvents",
+    "DurationTurns",
+    "FactionChoiceRewards01",
+    "FactionChoiceRewards02",
     "Objectives",
     "ObjectiveType",
     "ObjectAmount",
@@ -171,7 +182,7 @@ EXTERNAL = {
     "Faction": "Faction1 Faction2 Faction1_Strategic Faction2_Strategic",
     "Instance": "FAR_20x25_MAP_02_000_ALLIED_1916 FAR_20x25_MAP_02_000_ALLIED_1918 "
     "Base_SimpleRTS_Skirmish_Instance Base_SimpleRTS_Campaign_Region_Instance CAMPAIGN_STRATEGIC_ALLIES_01",
-    "Classification": "StrategicRegionEffect Faction StrategicStructure Corps",
+    "Classification": "StrategicRegionEffect Faction StrategicStructure Corps StrategicEvent",
     "EffectClassClass": "AlwaysEffectClass",
     "GeneratorEntryTypes": "EffectGeneratorEntryTypeClass",
     "ComponentTypes": "ModifyPlayerObjectPriceEffectComponentTypeClass",
@@ -594,8 +605,19 @@ CALLS = {
     "Unregister_Global_Signal",
     "Get_Instance_Name",
 }
-# Public CI has no engine files. Declare extra observations for this single
-# player entry only; the private check still requires actual exported names.
+# Public CI has no engine files. Declare extra observations per
+# named entry only; the private check still requires actual exported names.
+BREAD_CALLS = {
+    "Is_Player_Human",
+    "PGGame.Get_Player_Faction",
+    "PGGame.Get_Player_Currency",
+    "PGGame.Get_Player_Strategic_Currency",
+    "PGGame.Get_Campaign_Date_Month",
+    "PGGame.Get_Campaign_Date_Year",
+    "PGServer.Server_Register_Strategic_Event_Popped_Up",
+    "PGServer.Server_Register_Strategic_Event_Closed",
+    "PGServer.Start_Strategic_Event",
+}
 HANDOVER_CALLS = {
     "Get_Is_Campaign",
     "Get_Is_Human_Attacker",
@@ -736,7 +758,8 @@ def check_lua(mod, stock, manual):
     rows = facts(scripts, "mod")
     callbacks = imports(mod, scripts, rows, stock)
     handover = str(mod / package.LUA / "MapScripts/V2_Handover.lua")
-    local_calls = {handover: calls | HANDOVER_CALLS} if stock is None else {}
+    bread = str(mod / package.LUA / "MapScripts/V2_Bread.lua")
+    local_calls = {handover: calls | HANDOVER_CALLS, bread: calls | BREAD_CALLS} if stock is None else {}
     own = {
         (loc.rsplit(":", 1)[0], name)
         for loc, kind, name in rows

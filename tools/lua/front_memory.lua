@@ -147,8 +147,8 @@ local function check_probe(e)
     for name, value in pairs(e) do
         if
             type(value) == 'function'
-            and (source or name ~= 'V2_TESTOriginalMain')
-            and (name == 'Main' or name:match('^V2_TEST'))
+            and (source or name ~= 'V2_TESTOriginalMain' and name ~= 'V2_BreadStock')
+            and (name == 'Main' or name:match('^V2_TEST') or name:match('^V2_Bread'))
         then
             confirm(not debug.getupvalue(value, 1), name)
         end
@@ -253,9 +253,16 @@ local function trial(options)
         end
         if file == stock then
             e.PGGame, e.Misc = game, misc
+            e.PGServer = e.PG_Import('Libs.PGServer')
             e.TGWStrategicEventManager = { CampaignInstances = { CAMPAIGN_STRATEGIC_ALLIES_01 = 3 } }
             e.Main = function()
                 stock_calls = stock_calls + 1
+                if options.bread then
+                    local m = e.TGWStrategicEventManager
+                    m.PlayerID, m.PlayerFaction = 1, 'Faction1_Strategic'
+                    m.PlayerTurnActive, m.TutorialActive = true, false
+                    m.StartingTurn, m.EventTurnTracker, m.StoredPlayerEvents = round, round, {}
+                end
             end
             return true
         end
@@ -266,7 +273,7 @@ local function trial(options)
         return load(path .. file, e)
     end
     function e.require(key)
-        assert(not loaded[key] or (e.PG.IsLoad and key:match('^V2%.')), key)
+        assert(not loaded[key] or ((e.PG.IsLoad or options.bread) and key:match('^V2%.')), key)
         loaded[key] = true
         local value = read_module(key)
         if options.wound and key == 'V2.Mechanics.carryData' then
@@ -286,6 +293,9 @@ local function trial(options)
     end
     if options.probe then
         e.PG.IsLoad, e.V2_TESTSave, e.V2Engine = options.reload, options.saved, options.link
+        if options.bread then
+            options.bread(e)
+        end
         load(options.probe, e)
         check_probe(e)
         e.Main()
@@ -397,6 +407,12 @@ local function trial(options)
     return e, send, advance, reload, calls, markers, snapshot
 end
 local function report_test()
+    if not source or arg[3] == 'bread' then
+        dofile('tools/lua/test_bread.lua')(trial, confirm, path)
+        if source then
+            return true
+        end
+    end
     if source and arg[3] ~= 'carry' and arg[3] ~= 'c1' and not second then
         return false
     end

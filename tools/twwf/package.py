@@ -950,6 +950,7 @@ REVISIT_GUIDE = "docs/tests/revisit.md"
 ADVANCE_GUIDE = "docs/tests/advance.md"
 DAMAGE_GUIDE = "docs/tests/damage.md"
 CARRY_GUIDE = "docs/tests/carry.md"
+BREAD_GUIDE = "docs/tests/bread.md"
 TOKEN_GUIDE = "docs/tests/token.md"
 TOKEN_PIN = (
     "integrated-j2wuxfog/V2-integrated-8591ad762981.zip",
@@ -1613,6 +1614,35 @@ def turn_stock(src):
     )
 
 
+def bread_archive(rev, out, validate):
+    """One stock campaign script binding and one native event, with no reward code in Lua."""
+    name = _allied_instance()
+    event = "Data/XML/V2_Bread.xml"
+    entry = "Data/XML/V2_Bakers.xml"
+    label_source = "mod/Data/Text/V2_Bread.tsv"
+    modules = (*CORE_MODULES, "Mechanics/bread", "Mechanics/breadData")
+    paths = [META, event, entry, LUA + "MapScripts/V2_Bread.lua", *(f"{LUA}V2/{m}.lua" for m in modules)]
+    blobs = snapshot(rev, [label_source, *("mod/" + path for path in paths)])
+    files = {path: blobs["mod/" + path] for path in paths}
+    (binding,) = ET.fromstring(files[entry])
+    require(binding.attrib == {"Name": name, "Modify": ""})
+    require(binding.findtext("LuaMapScriptName") == r"lua\MapScripts\V2_Bread.lua")
+    links = ET.Element("ModConfigs")
+    config = ET.SubElement(links, "ModConfig")
+    for group, key in (("AdditionalGameObjectXMLFiles", event), ("AdditionalInstancesXMLFiles", entry)):
+        ET.SubElement(ET.SubElement(config, group), "Entry").text = Path(key).name
+    files[CONFIG] = xml_bytes(links)
+    files[CSV] = english_table(fallback_labels(blobs[label_source]))
+    _test_identity(
+        files,
+        "bread",
+        "Choose how to feed Amiens after the opening reports.",
+        "BREAD FOR AMIENS",
+        "ALLIED    /    1916",
+    )
+    return _test_archive(rev, out, files, "bread", validate)
+
+
 def campaign_archive(rev, out, validate, *, kit):
     """Isolate one native campaign rule, with no commander or campaign override."""
     description, title, subject = {
@@ -1677,6 +1707,7 @@ def _test_archive(rev, out, files, name, validate):
     guide = {
         "route": ROUTE_GUIDE,
         "sites": SITES_GUIDE,
+        "bread": BREAD_GUIDE,
         "token": TOKEN_GUIDE,
         "c1": REVISIT_GUIDE,
         "c3": ADVANCE_GUIDE,

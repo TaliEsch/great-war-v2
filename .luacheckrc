@@ -38,6 +38,20 @@ files['mod/Data/luaversions/current/lua/MapScripts/V2_Field.lua'] = {
         'Stop_Timer', 'Create_Timer', 'Start_Timer'
     }
 }
+files['mod/Data/luaversions/current/lua/MapScripts/V2_Bread.lua'] = {
+    globals = {'Main','V2_BreadStock','V2_BreadRuntime','V2_BreadHuman','V2_BreadSignal','V2_BreadShown',
+               'V2_BreadClosed','V2_BreadReady','V2_BreadStart','V2_BreadPending','V2_BreadSeen'},
+    read_globals = {'Create_Timer','Start_Timer','Is_Player_Human',PG = {fields = {'IsLoad'}},
+        PGServer = {fields = {'Server_Register_Strategic_Event_Popped_Up',
+                             'Server_Register_Strategic_Event_Closed','Start_Strategic_Event'}},
+        PGGame = {fields = {'Get_Player_Faction','Get_Campaign_Game_Round','Get_Instance_Name',
+                            'Get_Campaign_Date_Year','Get_Campaign_Date_Month','Get_Player_Currency',
+                            'Get_Player_Strategic_Currency'}},
+        TGWStrategicEventManager = {fields = {'PlayerID','PlayerFaction','PlayerTurnActive','TutorialActive',
+            'StartingTurn','EventTurnTracker','IntroComplete','StoredPlayerEvents',
+            CampaignInstances = {fields = {'CAMPAIGN_STRATEGIC_ALLIES_01'}}}}
+    }
+}
 files['mod/Data/luaversions/current/lua/MapScripts/V2_Campaign.lua'] = {
     globals = {'Main','V2_StockMain','V2_Initialize','V2_Signal','V2_LoadRuntime',
                'V2_State','V2_Runtime','V2_Busy','V2_ShowReceipt','V2_DismissReceipt'},

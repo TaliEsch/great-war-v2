@@ -655,6 +655,40 @@ class FinishTest(unittest.TestCase):
             self.assertEqual((group.tag, link.text), ("AdditionalGameObjectXMLFiles", Path(key).name))
             return files
 
+    def test_bread_choice(self):
+        name = "CAMPAIGN_STRATEGIC_ALLIES_01"
+        with daily_workspace(), patch.object(package, "_allied_instance", return_value=name):
+            out = package.WORK / "offer"
+            out.mkdir()
+            package.bread_archive("HEAD", out, lambda root: game_data.check_xml(root, None))
+            files = package.readback(out / package.TEST_ROOT)
+            self.assertEqual(len(files), 15)
+            self.assertEqual(ET.fromstring(files[META]).findtext("ModInfo/Name"), "V2_TEST bread")
+            with self.assertRaisesRegex(ValueError, "TEST content"):
+                package.player_only(files)
+            (config,) = ET.fromstring(files[package.CONFIG])
+            self.assertEqual(
+                [(c.tag, c.findtext("Entry")) for c in config],
+                [("AdditionalGameObjectXMLFiles", "V2_Bread.xml"), ("AdditionalInstancesXMLFiles", "V2_Bakers.xml")],
+            )
+            (card,) = ET.fromstring(files["Data/XML/V2_Bread.xml"])
+            self.assertEqual(card.get("Name"), "EVENT_V2_AMIENS_BREAD")
+            component = card.find("StrategicEventComponent")
+            self.assertEqual(component.findtext("CompletionType"), "PlayerChoice")
+            self.assertEqual(component.findtext("DisplayFromUnreadQueue"), "False")
+            self.assertIsNone(component.find("FactionRewards"))
+            self.assertEqual(len(component.findall(".//Amount")), 2)
+            for i, (currency, amount, price) in enumerate(
+                (("Resources", "-400", "400 Gold"), ("Supply", "-200", "200 Supply")), 1
+            ):
+                (side,) = component.find(f"FactionChoiceRewards0{i}")
+                self.assertEqual(side.findtext("Faction"), "Faction1_Strategic")
+                (reward,) = side.find("Rewards")
+                self.assertEqual([r.text for r in reward], ["Currency", currency, amount])
+                key = card.findtext(f".//Choice0{i}ButtonTextID")
+                (button,) = [r[3] for r in rows(files) if r[0] == key]
+                self.assertIn(price, button)
+
     def test_volunteer_railheads(self):
         files = self.campaign_rule("railheads")
         _, quote = rows(files)

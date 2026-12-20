@@ -1,6 +1,7 @@
 # Engine entries · skirmish previews, campaign observer and HQ relief
 
 ## Interface
+- [Bread](V2_Bread.lua) runs stock Allied Main first, registers two report listeners on a fresh opening and consumes the request before starting one native event. No Lua payment or catch-up.
 - [Handover](V2_Handover.lua) wraps stock setup, phase, expiry and resolution callbacks. [Hooks.battle](../V2/README.md) runs [relief](../V2/Mechanics/README.md).
 - Daily 0.9 `V2_FrontA` / `V2_FrontB` pass literal entry tags to `V2_Front`. The shared adapter
   loads the stock campaign field once, then reads the raw ID and wraps `SetObjectiveText`. Keep stock returns. Show tag, defender, count, age and ID in the hidden list, reusing the ID row.
