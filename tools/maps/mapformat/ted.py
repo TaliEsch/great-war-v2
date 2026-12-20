@@ -159,6 +159,28 @@ class Terrain:
             changes[key] = new
         return self._build(changes)
 
+    def reframe(self, *, offset, seam, resume):
+        """Advance a complete end in whole cells; resample only the joining slope beyond it."""
+        rows = self.shape[0]
+        integer(seam, 1, rows - 2)
+        integer(resume, seam + 1, rows - 1)
+        integer(offset, 1, resume - seam - 1)
+        # Destination rows up to the seam map to exact source cells. Far landmarks
+        # keep their world coordinates. Never interpolate a palette index or a mask.
+        source = np.arange(rows) + np.interp(np.arange(rows), [seam, resume], [offset, 0])
+        near = np.rint(source).astype(int)
+        lower = np.floor(source).astype(int)
+        weight = (source - lower)[:, None]
+        edits = {}
+        for key, layer in self.layers.items():
+            if key[1] == HEIGHT:
+                upper = np.ceil(source).astype(int)
+                edges = layer[lower] * (1 - weight) + layer[upper] * weight
+                edits[key] = np.rint(edges).astype(layer.dtype)
+            else:
+                edits[key] = layer[near]
+        return self._build(edits)
+
     def texture(self, x, y, index):
         """Set a single palette index without changing the observed surface type."""
         self._bounds(x, y)

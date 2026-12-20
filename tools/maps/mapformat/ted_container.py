@@ -87,21 +87,51 @@ def leaves(groups):
 
 
 def _tree(raw, toc):
+    def walk(node, path, pos):
+        tag, value = node
+        if isinstance(value, bytes):
+            yield (*path, tag), pos, value
+            return pos + len(value)
+        for child in value:
+            pos = yield from walk(child, (*path, tag), pos)
+        return pos
+
+    yield from walk(tree(raw, toc), (), 0)
+
+
+def tree(raw, toc):
+    """Retain repeated sibling tags in file order, including empty lists and empty blocks."""
     entries = iter(ch.PAIR.iter_unpack(toc))
     pos = 0
 
-    def visit(path):
+    def visit(depth):
         nonlocal pos
         entry = next(entries, None)
-        require(entry is not None and len(path) < DEPTH, "bad TED tree")
+        require(entry is not None and depth < DEPTH, "bad TED tree")
         tag, size = entry
         if size < BRANCH:
             require(pos + size <= len(raw), "short TED payload")
-            yield (*path, tag), pos, raw[pos : pos + size]
             pos += size
-        else:
-            for _ in range(size - BRANCH):
-                yield from visit((*path, tag))
+            return tag, raw[pos - size : pos]
+        return tag, [visit(depth + 1) for _ in range(size - BRANCH)]
 
-    yield from visit(())
+    root = visit(0)
     require(next(entries, None) is None and len(raw) == pos, "unconsumed TED data")
+    return root
+
+
+def streams(node):
+    """Serialize an edited tree as the payload and its flat preorder directory."""
+    raw, toc = bytearray(), bytearray()
+
+    def append(tag, value):
+        if isinstance(value, bytes):
+            toc.extend(ch.PAIR.pack(tag, len(value)))
+            raw.extend(value)
+        else:
+            toc.extend(ch.PAIR.pack(tag, BRANCH + len(value)))
+            for child in value:
+                append(*child)
+
+    append(*node)
+    return bytes(raw), bytes(toc)
