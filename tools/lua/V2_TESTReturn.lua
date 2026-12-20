@@ -22,7 +22,7 @@ function V2_TESTReceive(link)
         assert(link.KV_Clear() == true, 'stale campaign')
         local id = link.Get_Info().vm_id
         local ticket = 'R32_' .. tostring(id)
-        assert(#ticket <= 32 and ticket:match('^R32_%d+$'), 'unknown VM')
+        assert(#ticket <= 32 and ticket:match('^R32_[1-9]%d*$'), 'unknown VM')
         assert(link.KV_Set('c2.in', ticket) == true and link.KV_Get('c2.in') == ticket, 'cannot tag battle')
         V2_TESTSave = { root = fresh, ticket = ticket }
         link.Log('INFO', 'C2 pending ' .. ticket)
@@ -35,7 +35,7 @@ function V2_TESTReceive(link)
     local slot = root.slots.carry
     local rule = runtime.modules[1].rule
     local ticket = saved.ticket
-    assert(type(ticket) == 'string' and ticket:match('^R32_%d+$') and #ticket <= 32, 'invalid ticket')
+    assert(type(ticket) == 'string' and ticket:match('^R32_[1-9]%d*$') and #ticket <= 32, 'invalid ticket')
     assert(not slot.disabled, 'invalid slot')
     -- Reject another battle without erasing an independently validated previous field.
     if slot.data.report then

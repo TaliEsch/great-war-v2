@@ -8,11 +8,14 @@ local function mailbox(confirm, fault)
     end
     function link.Log(level, msg)
         confirm(level == 'INFO' and #msg < 200 and not msg:find('stale'))
+        if fault == 'log failure' and msg:match('^C2 work 2 ') then
+            return false
+        end
         log[#log + 1] = msg
         return true
     end
     function link.Get_Info()
-        return { vm_id = 61 }
+        return { vm_id = fault == 'sentinel' and 0 or 61 }
     end
     function link.KV_Set(key, value)
         if fault == 'full' and key == 'c2.out' then
@@ -127,6 +130,15 @@ return function(trial, confirm, path, source, host_fixture, factory)
             )
         end
     end
+    local function read_once(link, log, fault)
+        link.cache()
+        local calls = #log
+        link.cache()
+        confirm(#log == calls)
+        if fault == 'log failure' then
+            confirm(not link.KV_Get('c2.out') and log[#log] == 'C2 field failed')
+        end
+    end
     local function run(fault)
         local link, log, settle = mailbox(confirm, fault)
         local function boot(saved)
@@ -139,6 +151,10 @@ return function(trial, confirm, path, source, host_fixture, factory)
             return e.V2_TESTSave
         end
         local saved = boot(nil)
+        if fault == 'sentinel' then
+            confirm(not saved and not link.KV_Get('c2.in') and log[1] == 'C2 campaign failed')
+            return
+        end
         confirm(saved and saved.ticket == 'R32_61' and not link.KV_Get('c2.out'), log[1])
         battle(confirm, path, source, link, fault, host_fixture, factory)
         if fault == 'metz' then
@@ -146,10 +162,7 @@ return function(trial, confirm, path, source, host_fixture, factory)
             return
         end
         confirm(link.cache and not link.KV_Get('c2.in'), log[2])
-        link.cache()
-        local calls = #log
-        link.cache()
-        confirm(#log == calls)
+        read_once(link, log, fault)
         if fault == 'manual' then
             confirm(not boot(saved) and not link.KV_Get('c2.out') and log[#log] == 'C2 load empty')
             return
@@ -174,6 +187,8 @@ return function(trial, confirm, path, source, host_fixture, factory)
     end
     run()
     for _, fault in ipairs({
+        'sentinel',
+        'log failure',
         'manual',
         'ticket',
         'truncated',

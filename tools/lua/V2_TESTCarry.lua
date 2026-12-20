@@ -47,7 +47,7 @@ local function arm(link, read, sides)
     -- Finish already checked fresh campaign, human attack, exact field, region, age and count.
     assert(sides() ~= nil and Get_Instance_Name():upper() == cfg.instance, 'wrong front')
     local ticket = link.KV_Get('c2.in')
-    assert(type(ticket) == 'string' and ticket:match('^R32_%d+$') and #ticket <= 32, 'no pending battle')
+    assert(type(ticket) == 'string' and ticket:match('^R32_[1-9]%d*$') and #ticket <= 32, 'no pending battle')
     assert(link.KV_Del('c2.in') == true, 'pending battle already consumed')
     local spent = false
     local function observe()
@@ -56,6 +56,7 @@ local function arm(link, read, sides)
         end
         spent = true
         if not pcall(collect, link, read, runtime, cfg, ticket) then
+            pcall(link.KV_Del, 'c2.out')
             pcall(link.Log, 'INFO', 'C2 field failed')
         end
     end
