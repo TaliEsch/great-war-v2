@@ -6,6 +6,7 @@ confirm(mode == 'switch' or mode == 'omit')
 local load, sandbox, restricted, _, field = fixture(source)
 local name = 'FAR_20x25_MAP_02_000_ALLIED_'
 local guards = {
+    no_unregister = 'cue absent',
     no_listener = 'cue absent',
     no_rpc = 'cue absent',
     no_handle = 'registration failed',
@@ -184,10 +185,12 @@ local function client(env, fault)
             end
         end
     end
-    env.PGServer.Server_Unregister_Cinematic_Event = function(token)
-        confirm(token == handle)
-        removed = removed + 1
-        fire(cue, token)
+    if fault ~= 'no_unregister' then
+        env.PGServer.Server_Unregister_Cinematic_Event = function(token)
+            confirm(token == handle)
+            removed = removed + 1
+            fire(cue, token)
+        end
     end
     env.ClientGUIUtils = {}
     if fault ~= 'no_rpc' then
@@ -248,6 +251,7 @@ local function exercise()
         'native',
         'missing',
         'no_listener',
+        'no_unregister',
         'no_rpc',
         'no_handle',
         'no_send',

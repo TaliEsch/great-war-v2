@@ -1,6 +1,7 @@
 -- Probe 1: only the 1916 entry can ask for a redirect. Never call from the destination.
 local start, setup = Main, SetObjectiveText
 local status = 'not attempted'
+-- Stock subtitle with no audio or advisor controls (UICinematics.xml:2032).
 local cue = 'HISTORICAL_SCND_YPRESS_PREBATTLE_BARK_00_B'
 local entered, pending = false, nil
 local mode = 'unconfigured'
