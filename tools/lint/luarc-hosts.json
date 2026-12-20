@@ -93,7 +93,8 @@
     "switch": {
         "Get_Is_Campaign": "fun(): boolean",
         "Get_Instance_Name": "fun(): string",
-        "PGServer": "{Get_Current_Defender_Strategic_Region: (fun(): integer), Console_Log: (fun(message: string)), Switch_Instance: fun(name: 'FAR_20X25_MAP_02_000_ALLIED_1918', from1: 'Faction1', to1: 'Faction1', from2: 'Faction2', to2: 'Faction2'): boolean}",
+        "ClientGUIUtils": "{Client_Start_Bark: fun(players: true, name: 'HISTORICAL_SCND_YPRESS_PREBATTLE_BARK_00_B')}",
+        "PGServer": "{Get_Current_Defender_Strategic_Region: (fun(): integer), Console_Log: (fun(message: string)), Server_Register_Bark_Started_Event: (fun(name: 'HISTORICAL_SCND_YPRESS_PREBATTLE_BARK_00_B', callback: fun(name: string, handle: table)): table?), Server_Unregister_Cinematic_Event: (fun(handle: table)), Switch_Instance: fun(name: 'FAR_20X25_MAP_02_000_ALLIED_1918', from1: 'Faction1', to1: 'Faction1', from2: 'Faction2', to2: 'Faction2'): boolean}",
         "Phase01_ObjectiveObjects": "{Bonus_02: {Obj: string}}",
         "Misc": "{ListBoxText_Set_Text: fun(group: string, row: string, text: string, translate: boolean)}"
     },

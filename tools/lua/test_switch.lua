@@ -6,6 +6,12 @@ confirm(mode == 'switch' or mode == 'omit')
 local load, sandbox, restricted, _, field = fixture(source)
 local name = 'FAR_20x25_MAP_02_000_ALLIED_'
 local guards = {
+    no_unregister = 'cue absent',
+    no_listener = 'cue absent',
+    no_rpc = 'cue absent',
+    no_handle = 'registration failed',
+    no_send = 'queue failed',
+    changed = 'not fresh campaign',
     load = 'not fresh campaign',
     custom = 'not fresh campaign',
     id = 'wrong source',
@@ -143,7 +149,7 @@ local function verify_arguments(calls, arguments, side, fault)
         )
     end
 end
-local function validate_call(receipt, side, fault, result)
+local function validate_call(receipt, side, fault, result, armed)
     local calls, arguments, logs = receipt()
     local prefix = 'V2 switch '
         .. (fault == 'setup' and 'unconfigured' or mode == 'omit' and 'omitted' or 'explicit')
@@ -153,6 +159,9 @@ local function validate_call(receipt, side, fault, result)
     if side == 'B' then
         confirm(#logs == 0)
     else
+        if armed then
+            confirm(table.remove(logs, 1) == prefix .. 'armed bark')
+        end
         confirm(#logs == 1 + calls and logs[#logs] == prefix .. status)
         if calls == 1 then
             confirm(logs[1] == prefix .. 'request 1918')
@@ -161,18 +170,70 @@ local function validate_call(receipt, side, fault, result)
     verify_arguments(calls, arguments, side, fault)
     return status
 end
+local function client(env, fault)
+    local cue = 'HISTORICAL_SCND_YPRESS_PREBATTLE_BARK_00_B'
+    local handle, callback, sent, removed = {}, nil, 0, 0
+    local function fire(id, token)
+        return assert(callback, 'no registered listener')(id, token)
+    end
+    if fault ~= 'no_listener' then
+        env.PGServer.Server_Register_Bark_Started_Event = function(id, listener)
+            confirm(id == cue and callback == nil)
+            callback = listener
+            if fault ~= 'no_handle' then
+                return handle
+            end
+        end
+    end
+    if fault ~= 'no_unregister' then
+        env.PGServer.Server_Unregister_Cinematic_Event = function(token)
+            confirm(token == handle)
+            removed = removed + 1
+            fire(cue, token)
+        end
+    end
+    env.ClientGUIUtils = {}
+    if fault ~= 'no_rpc' then
+        env.ClientGUIUtils.Client_Start_Bark = function(all, id)
+            confirm(all == true and id == cue)
+            fire(id, handle)
+            if fault == 'no_send' then
+                error('queue')
+            end
+            sent = sent + 1
+        end
+    end
+    return function(receipt, starts, side)
+        local expected = side == 'A' and (not fault or fault == 'native' or fault == 'changed')
+        confirm(sent == (expected and 1 or 0))
+        if expected then
+            fire('OTHER', handle)
+            fire(cue, {})
+            confirm(receipt() == 0 and starts() == 0 and removed == 0)
+            env.PG.IsLoad = fault == 'changed'
+        end
+        if callback then
+            fire(cue, handle)
+            fire(cue, handle)
+        end
+        confirm(removed == ((expected or fault == 'no_send') and 1 or 0))
+        return expected
+    end
+end
 local function trial(result, fault, side)
     local env = restricted and restricted:new():get_sandbox_env() or sandbox()
     local verify, starts = opening(env, side, fault)
     local receipt = install(env, result, fault)
+    local signal = client(env, fault)
     local a, b, c = env.Main()
     if side == 'A' then
         env.Main()
     end
-    local status = validate_call(receipt, side, fault, result)
+    local armed = signal(receipt, starts, side)
+    local status = validate_call(receipt, side, fault, result, armed)
     local accepted = side == 'A' and result == true and not fault
     confirm(starts() == (accepted and 0 or 1))
-    if not source and not accepted then
+    if not source and not armed then
         confirm(a == 7 and b == nil and c == 3)
     end
     observe(env, verify, side, status, accepted)
@@ -181,7 +242,21 @@ local function exercise()
     trial(true, nil, 'A')
     trial(false, nil, 'A')
     trial(nil, nil, 'A')
-    for _, fault in ipairs({ 'load', 'id', 'edge', 'error', 'custom', 'native', 'missing' }) do
+    for _, fault in ipairs({
+        'load',
+        'id',
+        'edge',
+        'error',
+        'custom',
+        'native',
+        'missing',
+        'no_listener',
+        'no_unregister',
+        'no_rpc',
+        'no_handle',
+        'no_send',
+        'changed',
+    }) do
         trial(true, fault, 'A')
     end
     if source then

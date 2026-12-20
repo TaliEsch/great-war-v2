@@ -170,7 +170,9 @@ files['tools/lua/V2_TESTDefault.lua'] = {
 files['tools/lua/V2_TESTSwitch.lua'] = {
     globals = {'Main', 'SetObjectiveText'},
     read_globals = {'Get_Is_Campaign', 'Get_Instance_Name', PG = {fields = {'IsLoad'}},
-        PGServer = {fields = {'Switch_Instance', 'Get_Current_Defender_Strategic_Region', 'Console_Log'}},
+        PGServer = {fields = {'Switch_Instance', 'Get_Current_Defender_Strategic_Region', 'Console_Log',
+            'Server_Register_Bark_Started_Event', 'Server_Unregister_Cinematic_Event'}},
+        ClientGUIUtils = {fields = {'Client_Start_Bark'}},
         Phase01_ObjectiveObjects = {fields = {Bonus_02 = objective}},
         Misc = {fields = {'ListBoxText_Set_Text'}}}
 }
