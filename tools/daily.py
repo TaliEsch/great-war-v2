@@ -101,10 +101,10 @@ def trial_tile():
     return pkg.manager_jpeg(image)
 
 
-def validate_trial(folder, fields, order, art, rev):
+def validate_trial(folder, fields, order, art):
     """Replay the three entries only after checking the combined extraction."""
     files = pkg.readback(folder)
-    pkg.verify_trial(files, fields, order, art, rev)
+    pkg.verify_trial(files, fields, order, art)
     # The selector only accepts a skirmish kit. Restore its XML, keeping the new tile and gameplay.
     with tempfile.TemporaryDirectory(dir=pkg.WORK, prefix="trial-pair-") as tmp:
         root = Path(tmp) / "V2"
@@ -113,11 +113,11 @@ def validate_trial(folder, fields, order, art, rev):
     replay_relief(folder)
 
 
-def trial(rev):
+def trial():
     """Require the authenticated Day 4 originals, not a different kit with the same version."""
     fields, order = pkg.original(pkg.PAIR_PIN), pkg.original(pkg.ORDER_PIN)
     art = trial_tile()
-    return pkg.combine(fields, order, art), lambda root: validate_trial(root, fields, order, art, rev)
+    return pkg.combine(fields, order, art), lambda root: validate_trial(root, fields, order, art)
 
 
 def build(*, install=False, relief=False, integrated=False):
@@ -129,9 +129,9 @@ def build(*, install=False, relief=False, integrated=False):
     elif relief:
         name, guide, prepare = "relief", "docs/RELIEF.md", campaign
     else:
-        name, guide, prepare = "daily", GUIDE, None
+        name, guide, prepare = "daily", GUIDE, pair
     rev = pkg.revision(guide)
-    files, check = prepare(rev) if prepare else pair()
+    files, check = prepare(rev) if relief else prepare()
     payload = pkg.manifest(files, rev, guide)
     out = Path(tempfile.mkdtemp(prefix=name + "-", dir=pkg.WORK))
     pin = pkg.archive_check(payload, out, f"V2-{name}-{rev[:12]}.zip", check)

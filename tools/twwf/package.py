@@ -806,6 +806,8 @@ PAIR_PIN = (
     "daily-0cju9xhq/V2-daily-8c306755d04e.zip",
     "d9114343530231469746a3ecac1dc68692e8dd94f2b020eed6bebcd96a6f5e43",
 )
+# Day 4.1 supplied the campaign files. Later daily revisions also contain unrelated campaign experiments.
+ORDER_REVISION = "d5b5b3fb42e2555140c1b07af8a9d4de0001d31c"
 ORDER_PIN = (
     "relief-9igd54yx/V2-relief-d5b5b3fb42e2.zip",
     "e77899ef9af25533622577ad29b78d52d5c59c0e17b9a2633648c433a5aa08a7",
@@ -828,7 +830,7 @@ def combine(fields, order, art):
     return files | {CONFIG: xml_bytes(links), META: xml_bytes(meta), ART: art}
 
 
-def verify_trial(files, fields, order, art, rev):
+def verify_trial(files, fields, order, art):
     """Require the exact registration, manager identity and two sealed gameplay payloads."""
     player_only(files)
     require(fields.keys() & order.keys() == TRIAL_SHARED)
@@ -848,7 +850,7 @@ def verify_trial(files, fields, order, art, rev):
     require(ET.canonicalize(files[META], strip_text=True) == metadata and files[ART] == art)
     for source in fields, order:
         require(all(files[k] == source[k] for k in source.keys() - TRIAL_SHARED))
-    verify_relief(order, rev)
+    verify_relief(order, ORDER_REVISION)
 
 
 def memory_observer(rev, tile, *, receipt=False):
