@@ -21,8 +21,7 @@ See [docs/STALE.md](docs/STALE.md) for cleanup status, remaining historical item
 | What is verified, what failed, when are clocks due? | [PROGRESS.md](PROGRESS.md) | Feature ledger (6 verified mechanics), latest P/E results, known debt. | 2026-12-20 |
 | Which mechanics are officially verified? | [features.json](features.json) | Machine-readable ledger (6 verified: E47, E74, E83, E89, E92, P5). | 2026-12-20 |
 | What is in flight and which ZIPs are pinned? | [HANDOFF.md](HANDOFF.md) | Live session queue, operational SHA-256 pins, launch risks/gotchas. | 2026-12-20 |
-| How does the owner play the 22 Dec trial build? | [docs/OWNER-TRIAL.md](docs/OWNER-TRIAL.md) | Owner play card for General 0.13 (`v2-day4.2`) opening moves & caveats. | 2026-12-20 |
-| What is inside the 22 Dec trial build & how is it sealed? | [docs/TRIAL.md](docs/TRIAL.md) | Operator build/test spec for General 0.13: Relief + Belleau + Bellicourt. | 2026-12-18 |
+| Was a trial scheduled? | [20 Dec ruling](OWNER-DECISIONS.md#20-dec--owner-rulings-afternoon) | Cancelled. [General 0.13](docs/TRIAL.md) and [play card](docs/OWNER-TRIAL.md) archived. Daily checks continue. | 2026-12-20 |
 
 ## 3 · Architecture & V2 runtime
 
@@ -56,8 +55,8 @@ See [docs/STALE.md](docs/STALE.md) for cleanup status, remaining historical item
 
 | Question an agent would ask | Canonical file | Summary | Updated |
 |---|---|---|---|
-| What is the Deep Front design & 261-map plan? | [docs/designs/deep-front.md](docs/designs/deep-front.md) | Equal-size slices, strip-C overlap, 261 region×depth plan, cache findings. | 2026-12-19 |
-| How do we check the loader without changing a battle? | [Step 0 contract](workers/P104-contract.md) | [Offline build](ARCHITECTURE.md#developer-tools-by-subject), [server receipt](workers/W90.md), guard and withdrawal. Not a gameplay test. | 2026-12-20 |
+| What is the Deep Front design & 261-map plan? | [docs/designs/deep-front.md](docs/designs/deep-front.md) | Equal-size slices, defender works in C only, zero collisions, 261 region×depth plan. | 2026-12-20 |
+| How do we check the loader without changing a battle? | [Step 0 contract](workers/P104-contract.md) | [Offline build](ARCHITECTURE.md#developer-tools-by-subject), [server receipt](workers/W90.md), guard and withdrawal. [E94](docs/tests/E94.md): no receipts. | 2026-12-20 |
 | Can the battlefield switch after Engage (S1)? | [docs/tests/switch.md](docs/tests/switch.md) | P96/E86 crash; P103b/E93 switched fields but lost the enemy AI, so Deep Front went DLL (20 Dec). | 2026-12-20 |
 | Why did native map selection fail (DLL gate)? | [docs/tests/deep-front.md](docs/tests/deep-front.md) | E10/E11/E27/E57 evidence proving date/fixed selection fails; DLL status. | 2026-12-19 |
 | How does offline variant forecasting work? | [docs/tests/selector.md](docs/tests/selector.md) | `tools.maps.selector` CLI, age/count formula, nearest native alternative. | 2026-12-17 |
