@@ -1264,6 +1264,38 @@ class FinishTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 package.finish_files("HEAD", winner="offer", scale=bad)
 
+    def test_sites_only_overlays_the_first_deployment(self):
+        files = package.sites_files("HEAD")
+        folder = package.LUA + "MapScripts/"
+        entries = [folder + f"V2_Front{leaf}.lua" for leaf in "AB"]
+        self.assertEqual(
+            set(files),
+            {
+                META,
+                package.ART,
+                package.CONFIG,
+                package.FRONT_LEAVES,
+                *entries,
+                folder + "V2_Front.lua",
+                *(folder + f"V2_TEST{part}.lua" for part in ("State", "Work", "Bounds", "Survey", "Sites")),
+            },
+        )
+        self.assertEqual(ET.fromstring(files[META]).findtext("ModInfo/Name"), "V2_TEST sites")
+        self.assertNotIn(b"GameConstants", files[package.CONFIG])
+        for entry in entries:
+            body = Path("mod", entry).read_bytes() + b"\nrequire('MapScripts.V2_TESTState')\n"
+            if entry == entries[0]:
+                body = body.replace(
+                    b"\nrequire('MapScripts.V2_TESTState')", b"\nlocal state = require('MapScripts.V2_TESTState')"
+                )
+                body += (
+                    b"require('MapScripts.V2_TESTSurvey')(require('MapScripts.V2_TESTBounds'),"
+                    b"nil,nil,require('MapScripts.V2_TESTSites'),state)\n"
+                )
+            self.assertEqual(files[entry], body)
+        with self.assertRaisesRegex(ValueError, "TEST content"):
+            package.player_only(files)
+
     def test_redirect_only_on_1916_after_native_engage(self):
         files = package.switch_files("HEAD")
         folder = package.LUA + "MapScripts/"

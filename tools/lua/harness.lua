@@ -73,9 +73,18 @@ local function host_fixture(source)
             or single and entry
             or 'FAR_20x25_MAP_02_000_ALLIED_1916'
     end
+    local site_modules = {
+        ['MapScripts.V2_TESTBounds'] = true,
+        ['MapScripts.V2_TESTSurvey'] = true,
+        ['MapScripts.V2_TESTWork'] = true,
+        ['MapScripts.V2_TESTSites'] = true,
+    }
     local function switch_import(entry, key, mode)
         if key == 'MapScripts.V2_TESTState' then
             return true
+        end
+        if mode == 'sites' then
+            return entry == 'A' and site_modules[key]
         end
         return entry == 'A'
             and (key == 'MapScripts.V2_TESTSwitch' or mode == 'omit' and key == 'MapScripts.V2_TESTDefault')
@@ -183,7 +192,7 @@ local function host_fixture(source)
                             end
                         end
                     end
-                    if ground or route then
+                    if ground or route or switch == 'sites' then
                         env.CTrenchPauseTimer = noop
                     end
                 end
@@ -261,6 +270,9 @@ local function host_fixture(source)
                 )
             elseif phase then
                 confirm(rows[3] == 'V2_TEST T18 Y1916 M5 local A/B 101/?')
+            end
+            if switch == 'sites' then
+                return rows
             end
             if switch then
                 return rows[2]

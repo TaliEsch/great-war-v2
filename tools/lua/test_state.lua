@@ -25,7 +25,9 @@ env.Misc = {
 }
 local function install()
     env.SetObjectiveText = stock
-    load('tools/lua/V2_TESTState.lua', env)
+    local first = load('tools/lua/V2_TESTState.lua', env)
+    confirm(type(first) == 'function' and first() == 'V2_TEST ?')
+    return first
 end
 install()
 local function refresh()
@@ -62,9 +64,12 @@ env.PGGame = {
         return supply
     end,
 }
-install()
+local replay = install()
 refresh()
-confirm(text == 'V2_TEST T18 Y1916 M0 local A/B 0/991')
+confirm(text == 'V2_TEST T18 Y1916 M0 local A/B 0/991' and replay() == text)
+supply = 88
+refresh()
+confirm(replay() == 'V2_TEST T18 Y1916 M0 local A/B 0/991' and writes == 2)
 install()
 turn, year, month, supply = -1, '1916', 5.5, nil
 refresh()

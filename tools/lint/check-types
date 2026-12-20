@@ -39,6 +39,7 @@ while IFS= read -r -d '' file; do
         tools/lua/V2_TESTEntry.lua) vm=entry ;;
         tools/lua/V2_TESTWallet.lua) vm=wallet ;;
         tools/lua/V2_TESTSurvey.lua) vm=survey ;;
+        tools/lua/V2_TESTSites.lua) vm=sites ;;
         tools/lua/V2_TESTBounds.lua) vm=bounds ;;
         tools/lua/V2_TESTWork.lua) vm=work ;;
         tools/lua/V2_TESTGround.lua) vm=ground ;;
@@ -184,6 +185,7 @@ check entry load entry
 check route map objectives load route
 check wallet map wallet rows
 check survey survey
+check sites
 mkdir "$tmp/coordinate"
 cat > "$tmp/coordinate/coordinate.lua" <<'LUA'
 local area = PGGame.Get_Map_Playable_Boundary_Coordinates()

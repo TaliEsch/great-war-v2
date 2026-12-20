@@ -49,6 +49,7 @@ probes=(
     tools/lua/V2_TESTSettlement.lua
     tools/lua/V2_TESTSwitch.lua
     tools/lua/V2_TESTDefault.lua
+    tools/lua/V2_TESTSites.lua
 )
 "$lua" tools/lint/selene-std.lua "$out" "${probes[@]}" "${files[@]}"
 # Resolve custom standards only in private scratch, not from the project tree.
@@ -253,6 +254,10 @@ for bad in PGServer.Console_Log PGServer.Get_Current_Defender_Strategic_Region P
     forbid 23 "return $bad"
 done
 forbid 23 'PGServer.Switch_Instance = nil' W122 incorrect_standard_library_use
+accept 24 'return table.sort, string.format'
+for bad in PGGame PGServer require MapData Misc Create_Timer Get_Object_By_Name os; do
+    forbid 24 "return $bad"
+done
 
 # Collect both sets of diagnostics even during the initial cleanup.
 status=0
