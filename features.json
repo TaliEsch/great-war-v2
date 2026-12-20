@@ -1,6 +1,5 @@
 {
   "pending_tests": {
-    "lessons_and_doctrine": "2026-12-19T21:04:31Z",
     "better_ai": "2026-12-18T08:57:53Z"
   },
   "mechanics": {
@@ -26,7 +25,12 @@
     },
     "better_ai":             {"verified_in_game": false, "evidence": null, "utc": null, "evaluator": null},
     "rail_logistics":        {"verified_in_game": false, "evidence": null, "utc": null, "evaluator": null},
-    "lessons_and_doctrine":  {"verified_in_game": false, "evidence": null, "utc": null, "evaluator": null},
+    "lessons_and_doctrine": {
+      "verified_in_game": true,
+      "evidence": "docs/tests/E89.md",
+      "utc": "2026-12-20T04:31:25Z",
+      "evaluator": "E89"
+    },
     "fair_difficulty":       {"verified_in_game": false, "evidence": null, "utc": null, "evaluator": null},
     "supply_order_size": {
       "verified_in_game": true,
