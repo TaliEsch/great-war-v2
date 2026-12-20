@@ -1,4 +1,4 @@
-# V2 plan · 19 December 2026
+# V2 plan · 20 December 2026
 
 **Make a campaign feel like a fight for ground, not the same reset battle for each star.** A returning player should recognize the ground they took, face different decisions and play against an opponent subject to the same rules.
 
@@ -46,7 +46,7 @@ Build an airfield before the rains, wait for the ground to dry, or move your air
 
 **Cut both depot methods.** [E28](docs/tests/E28.md): working capacity in May, despite the two-turn name. [E29](docs/tests/E29.md): both empty towns offered ordinary Depot I for 400, not the 600 site. Correct stop before payment. Neither the 0/0 readings nor a loaded mod establish a paid site. No third package, no engine-limit inference. Ordinary depots only.
 
-Day 5 uses the [combined kit](docs/TRIAL.md) rebuilt from tagged master. [P78/E68](docs/tests/E68.md) showed Central movement at Bellicourt without the campaign order. Glare obscured part of the trench and immediate cancellation was not proved. No full certification. The earlier [trial check](docs/tests/E48.md) also shows bright patches (P58 `live09`). For the next daily put the company in the **lower** arm instead: can the player see who is there before ordering it out? Do not infer a cause or change the kit. Keep the independently tested **Day 4.2** archive for the trial: identical gameplay files do not make the two ZIPs interchangeable.
+[Day 6](workers/P97-contract.md) repeats the [combined kit](docs/TRIAL.md) from tagged master. [P78/E68](docs/tests/E68.md) showed Central movement at Bellicourt without the campaign order. Glare obscured part of the trench and immediate cancellation was not proved. No full certification. The earlier [trial check](docs/tests/E48.md) also shows bright patches (P58 `live09`). P97 puts the company in the **lower** arm instead: can the player see who is there before ordering it out? Do not infer a cause or change the kit. Keep the independently tested **Day 4.2** archive for the trial: identical gameplay files do not make the two ZIPs interchangeable.
 
 The default selector still builds the [two skirmishes](docs/DAILY.md) **without** campaign changes. [E30](docs/tests/E30.md) and [E31](docs/tests/E31.md) verified deployment and movement from the Central seat on both fields in the tagged 18 Dec daily. Early War was visible; neither proved zero damage. No opponent experiment, bonus, campaign or Y-crossing claim. Keep unproven material out of the 22 Dec checkpoint. These map checks are not a second mechanic or growth credit.
 
