@@ -168,7 +168,9 @@ return function(trial, confirm, path, source, host_fixture, factory)
         end
         verify(link, log, result, saved, boot)
         settle()
-        confirm(not boot(result))
+        local again = boot(result)
+        confirm(again.root.slots.carry.data.report.rows[2] == result.root.slots.carry.data.report.rows[2])
+        confirm(log[#log] == 'C2 campaign failed')
     end
     run()
     for _, fault in ipairs({

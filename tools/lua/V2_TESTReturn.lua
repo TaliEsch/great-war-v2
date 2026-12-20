@@ -19,6 +19,16 @@ function V2_TESTReceive(link)
     -- No fall-through from a manual load. Invalidate the ticket before reading any packet.
     local saved = V2_TESTSave
     V2_TESTSave = nil
+    local root = runtime.store.start(runtime, 0, saved.root, true)
+    local slot = root.slots.carry
+    local rule = runtime.modules[1].rule
+    local ticket = saved.ticket
+    assert(type(ticket) == 'string' and ticket:match('^R32_%d+$') and #ticket <= 32, 'invalid ticket')
+    assert(not slot.disabled, 'invalid slot')
+    -- Reject another battle without erasing an independently validated previous field.
+    if slot.data.report then
+        V2_TESTSave = { root = root, ticket = ticket }
+    end
     local returned = link.Is_Tactical_Return()
     local packet
     if returned == true then
@@ -29,10 +39,6 @@ function V2_TESTReceive(link)
         packet = link.KV_Get('c2.out')
     end
     assert(link.KV_Clear() == true, 'uncleared report')
-    local root = runtime.store.start(runtime, 0, saved.root, true)
-    local slot = root.slots.carry
-    local rule = runtime.modules[1].rule
-    local ticket = saved.ticket
     if returned == false then
         -- Retain only an already verified report. A pre-battle manual load never arms another battle.
         if not slot.data.report then
@@ -40,7 +46,7 @@ function V2_TESTReceive(link)
             return
         end
     else
-        assert(returned == true and not slot.disabled and not slot.data.report, 'not the first return')
+        assert(returned == true and not slot.data.report, 'not the first return')
         local report = rule.decode(packet, ticket, cfg, runtime.util)
         runtime.core.dispatch(
             runtime,
