@@ -7,6 +7,7 @@
 #include <utility>
 
 #include "bridge_spec.hpp"
+#include "carryover_spec.hpp"
 #include "maps.hpp"
 #include "marker.hpp"
 #include "spec.hpp"
@@ -17,12 +18,15 @@ std::atomic<bool>& attach_trigger() {
     static constinit std::atomic<bool> flag{false};
     return flag;
 }
-// Static storage keeps large Step 2/3 buffers off the -nostdlib worker stack.
+// Static storage keeps large Step 2/3/4 buffers off the -nostdlib worker stack.
 struct WorkerScratch {
     std::array<char, maps::kMaxMapsBytes> raw_maps{};
     maps::MapTable map_table{};
     std::array<char, bridge_spec::kMaxSpecBytes> raw_bridge_spec{};
     bridge_spec::BridgeSpec bridge_layout{};
+    std::array<char, carryover_spec::kMaxSpecBytes> raw_carryover_spec{};
+    carryover_spec::CarryoverSpec carryover_layout{};
+    spec::Step1Spec swap_layout{};
 };
 WorkerScratch& worker_scratch() {
     static WorkerScratch scratch{};
@@ -99,9 +103,17 @@ int format_step_line1(std::array<char, 256>& line, DWORD step, DWORD path_ok, Pi
                      kGit, step, trigger, path_ok, pin.matched, pin.error);
 }
 bool record_disarmed(HANDLE log, std::string_view line1, DWORD step, const ArmedStatus& status) {
-    std::array<char, 320> line2{};
+    std::array<char, 352> line2{};
     int size = 0;
-    if (step == 3UL) {
+    if (step == 4UL) {
+        size = _snprintf(
+            line2.data(), line2.size(),
+            "host=%lu host_abi=%lu module=%lu module_abi=%lu spec=%lu spec_err=%s table=%lu table_err=%s entries=%lu "
+            "mode=carryover log_only=%lu hooks=%lu hook_err=%s armed=0 shutdown=%lu\n",
+            status.host, status.host_abi, status.obs.module, status.obs.module_abi, status.obs.spec_ok,
+            spec_err_name(status.obs.spec_err), status.table_ok, maps::table_err_name(status.table_err), status.entries,
+            status.log_only, status.obs.hooks, hook_err_name(status.obs.hook_err), status.shutdown);
+    } else if (step == 3UL) {
         size = _snprintf(
             line2.data(), line2.size(),
             "host=%lu host_abi=%lu module=%lu module_abi=%lu spec=%lu spec_err=%s mode=bridge log_only=%lu hooks=%lu "
@@ -203,6 +215,19 @@ SpecErr read_bridge_spec(const Path& path, WorkerScratch& scratch) {
     return bridge_spec::parse({scratch.raw_bridge_spec.data(), res.count}, scratch.bridge_layout) ? SpecErr::kNone
                                                                                                   : SpecErr::kParse;
 }
+SpecErr read_carryover_spec(const Path& path, WorkerScratch& scratch) {
+    const SmallFileRead res =
+        read_small_file(path, scratch.raw_carryover_spec.data(), scratch.raw_carryover_spec.size());
+    if (!res.opened) {
+        return SpecErr::kOpen;
+    }
+    if (!res.ok) {
+        return SpecErr::kRead;
+    }
+    return carryover_spec::parse({scratch.raw_carryover_spec.data(), res.count}, scratch.carryover_layout)
+               ? SpecErr::kNone
+               : SpecErr::kParse;
+}
 HANDLE open_log(const marker::Config& cfg) {
     std::array<char, MAX_PATH> name{};
     const int size = _snprintf(name.data(), name.size(), "%.*s\\step%lu-%lu.log", static_cast<int>(cfg.log_dir.size()),
@@ -273,6 +298,50 @@ bool arm_bridge_step(const HostApi& api, Path& path, const ArmContext& ctx, Arme
     status.obs = api.observe(&args);
     return status.obs.armed != 0UL;
 }
+bool dispatch_observe(const HostApi& api, const ArmContext& ctx, ObserveArgs args, ArmedStatus& status) {
+    args.log = ctx.log;
+    args.line1 = ctx.line1.data();
+    args.line1_len = static_cast<DWORD>(ctx.line1.size());
+    status.obs = api.observe(&args);
+    return status.obs.armed != 0UL;
+}
+bool arm_carryover_step(const HostApi& api, Path& path, const ArmContext& ctx, ArmedStatus& status) {
+    WorkerScratch& scratch = worker_scratch();
+    const SpecErr s2 = sibling(path, L"step2.spec") ? read_layout_spec(path, 2UL, scratch.swap_layout) : SpecErr::kOpen;
+    if (s2 != SpecErr::kNone) {
+        status.obs.spec_ok = 0;
+        status.obs.spec_err = s2;
+        return false;
+    }
+    const SpecErr sb = sibling(path, L"bridge.spec") ? read_bridge_spec(path, scratch) : SpecErr::kOpen;
+    if (sb != SpecErr::kNone) {
+        status.obs.spec_ok = 0;
+        status.obs.spec_err = sb;
+        return false;
+    }
+    const SpecErr sc = sibling(path, L"carryover.spec") ? read_carryover_spec(path, scratch) : SpecErr::kOpen;
+    if (sc != SpecErr::kNone) {
+        status.obs.spec_ok = 0;
+        status.obs.spec_err = sc;
+        return false;
+    }
+    status.log_only = scratch.carryover_layout.log_only;
+    const maps::MapTable* map_table = nullptr;
+    if (!load_step2_inputs(path, status, map_table)) {
+        status.obs.spec_ok = 1;
+        status.obs.spec_err = SpecErr::kNone;
+        return false;
+    }
+    return dispatch_observe(api, ctx,
+                            {
+                                .layout = &scratch.swap_layout,
+                                .mode = RunMode::kCarryover,
+                                .map_table = map_table,
+                                .bridge_layout = &scratch.bridge_layout,
+                                .carryover_layout = &scratch.carryover_layout,
+                            },
+                            status);
+}
 bool arm_host_step(HMODULE host, Path& path, const ArmContext& ctx, ArmedStatus& status) {
     status.host = 1;
     auto* query = reinterpret_cast<HostQuery>(GetProcAddress(host, "tgwv2_host_get_api"));
@@ -282,6 +351,9 @@ bool arm_host_step(HMODULE host, Path& path, const ArmContext& ctx, ArmedStatus&
         return false;
     }
     status.host_abi = kAbi;
+    if (ctx.step == 4UL) {
+        return arm_carryover_step(*api, path, ctx, status);
+    }
     if (ctx.step == 3UL) {
         return arm_bridge_step(*api, path, ctx, status);
     }
@@ -300,16 +372,13 @@ bool arm_host_step(HMODULE host, Path& path, const ArmContext& ctx, ArmedStatus&
         status.obs.spec_err = SpecErr::kNone;
         return false;
     }
-    const ObserveArgs args{
-        .log = ctx.log,
-        .line1 = ctx.line1.data(),
-        .line1_len = static_cast<DWORD>(ctx.line1.size()),
-        .layout = &layout,
-        .mode = ctx.step == 2UL ? RunMode::kSwap : RunMode::kObserve,
-        .map_table = map_table,
-    };
-    status.obs = api->observe(&args);
-    return status.obs.armed != 0UL;
+    return dispatch_observe(*api, ctx,
+                            {
+                                .layout = &layout,
+                                .mode = ctx.step == 2UL ? RunMode::kSwap : RunMode::kObserve,
+                                .map_table = map_table,
+                            },
+                            status);
 }
 bool try_arm_step(Path& path, const ArmContext& ctx, ArmedStatus& status) {
     HMODULE host = sibling(path, L"tgwv2_modules\\TGWV2Host.dll") ? load_exact(path) : nullptr;
@@ -370,7 +439,7 @@ bool run(HMODULE self) {
     if (log == INVALID_HANDLE_VALUE) {
         return false;
     }
-    if (cfg.step == 1UL || cfg.step == 2UL || cfg.step == 3UL) {
+    if (cfg.step >= 1UL && cfg.step <= 4UL) {
         return run_armed_step(exe, self, log, cfg.step);
     }
     const bool wrote = record_step0(log, probe_step0(exe, self));

@@ -1,0 +1,637 @@
+#include <windows.h>
+
+#include <array>
+#include <atomic>
+#include <cmath>
+#include <cstddef>
+#include <cstdint>
+#include <cstdio>
+#include <cstring>
+#include <string_view>
+#include <utility>
+
+#include "carryover_spec.hpp"
+#include "step.hpp"
+
+namespace tgwv2 {
+namespace {
+
+using bridge_spec::ApiSpec;
+using bridge_spec::HookSpec;
+using carryover_spec::AddrId;
+using carryover_spec::CarryoverSpec;
+using carryover_spec::HelperId;
+using carryover_spec::OffId;
+
+using RecreateStateFn = void(__fastcall*)();
+using CacheDataFn = void(__fastcall*)(void* self);
+using LoadSaveFn = bool(__fastcall*)(void* mgr, const void* settings, void* instance);
+
+using GetCurrentInstanceFn = void*(__fastcall*)();
+using FindObjectByIdFn = void*(__fastcall*)(void* obj_mgr, std::uint32_t obj_id);
+using GetCompByTypeIdFn = void*(__fastcall*)(void* game_obj, std::uint16_t comp_type_id);
+using DamageCtxCtorFn = void*(__fastcall*)(void* ctx);
+using DamageCtxDtorFn = void(__fastcall*)(void* ctx);
+using ApplyDamageFn = float(__fastcall*)(void* damageable_comp, void* ctx);
+using SellStructureFn = bool(__fastcall*)(void* structure_comp, bool force_sell);
+
+// Sentinel written to the engine's current tactical region ID when no tactical battle is active.
+constexpr std::uint32_t kNoTacticalRegion = 0x7FFFU;
+constexpr std::uint16_t kInvalidCompId = 0xFFFFU;
+// Direct non-weapon damage flag passed in the engine's persistence damage replay idiom.
+constexpr std::uint32_t kDamageDirectFlag = 8U;
+// Stack buffer size with safety headroom for the engine's damage context struct across ctor/dtor.
+constexpr std::size_t kDamageCtxBytes = 0x80U;
+constexpr std::size_t kMaxOccSlots = 64U;
+constexpr std::size_t kMsvcVecBytes = 24U;
+constexpr float kMaxReasonableHp = 1000000.0F;
+
+struct HelperFns {
+    GetCurrentInstanceFn get_current_instance = nullptr;
+    GetCompByTypeIdFn get_comp_by_type_id = nullptr;
+    ApplyDamageFn apply_damage = nullptr;
+    DamageCtxCtorFn damage_ctx_ctor = nullptr;
+    DamageCtxDtorFn damage_ctx_dtor = nullptr;
+    SellStructureFn sell_structure = nullptr;
+};
+
+struct CarryoverState {
+    ObserveHost host{};
+    CarryoverSpec spec{};
+    HelperFns fns{};
+    void* orig_recreate = nullptr;
+    void* orig_cache_data = nullptr;
+    void* orig_load_save = nullptr;
+    std::atomic<bool> armed{false};
+    std::atomic<bool> allow_native_recreate{true};
+    std::atomic<bool> battle_cached{false};
+    std::atomic<bool> tactical_return{false};
+    std::atomic<BeforeCacheNotifyFn> before_cache_notify{nullptr};
+};
+
+CarryoverState& carryover_state() {
+    static CarryoverState state{};
+    return state;
+}
+
+void emit_event(std::string_view body) {
+    emit_utc_log_line(carryover_state().host, body);
+}
+
+unsigned long spec_addr(const CarryoverSpec& sp, AddrId id) {
+    return sp.addrs[static_cast<std::size_t>(id)];
+}
+
+unsigned long spec_off(const CarryoverSpec& sp, OffId id) {
+    return sp.offsets[static_cast<std::size_t>(id)];
+}
+
+bool read_uptr(const void* base, std::size_t offset, std::uintptr_t& out) {
+    if (base == nullptr) {
+        return false;
+    }
+    const auto* ptr = static_cast<const unsigned char*>(base) + offset;
+    if (!readable_range(ptr, sizeof(out))) {
+        return false;
+    }
+    std::memcpy(&out, ptr, sizeof(out));
+    return true;
+}
+
+void* uptr_to_void(std::uintptr_t addr) {
+    void* ptr = nullptr;
+    std::memcpy(static_cast<void*>(&ptr), &addr, sizeof(ptr));
+    return ptr;
+}
+
+bool read_tactical_region_id(const CarryoverState& st, std::uint32_t& out) {
+    const auto* addr = st.host.image_base + spec_addr(st.spec, AddrId::kGlobalTacticalRegionId);
+    if (!readable_range(addr, sizeof(out))) {
+        return false;
+    }
+    std::memcpy(&out, addr, sizeof(out));
+    return true;
+}
+
+bool read_double_deref_comp_id(const CarryoverState& st, AddrId global_rva, std::uint16_t& out) {
+    const auto* slot = st.host.image_base + spec_addr(st.spec, global_rva);
+    std::uintptr_t ptr_val = 0;
+    if (!readable_range(slot, sizeof(ptr_val))) {
+        return false;
+    }
+    std::memcpy(&ptr_val, slot, sizeof(ptr_val));
+    const void* id_ptr = uptr_to_void(ptr_val);
+    if (id_ptr == nullptr || !readable_range(id_ptr, sizeof(out))) {
+        return false;
+    }
+    std::memcpy(&out, id_ptr, sizeof(out));
+    return out != kInvalidCompId;
+}
+
+bool match_dual_vtable(const CarryoverState& st, const void* comp, AddrId primary, AddrId secondary, OffId sec_off) {
+    std::uintptr_t vt0 = 0;
+    std::uintptr_t vt1 = 0;
+    if (!read_uptr(comp, 0U, vt0) || !read_uptr(comp, spec_off(st.spec, sec_off), vt1)) {
+        return false;
+    }
+    const auto base = reinterpret_cast<std::uintptr_t>(st.host.image_base);
+    return vt0 == base + spec_addr(st.spec, primary) && vt1 == base + spec_addr(st.spec, secondary);
+}
+
+void* find_game_object(const CarryoverState& st, DWORD obj_id) {
+    if (obj_id == 0UL || st.fns.get_current_instance == nullptr) {
+        return nullptr;
+    }
+    const void* inst = st.fns.get_current_instance();
+    if (inst == nullptr) {
+        return nullptr;
+    }
+    std::uintptr_t mgr_addr = 0;
+    if (!read_uptr(inst, spec_off(st.spec, OffId::kInstObjMgr), mgr_addr) || mgr_addr == 0U) {
+        return nullptr;
+    }
+    void* mgr = uptr_to_void(mgr_addr);
+    std::uintptr_t vt_addr = 0;
+    if (!read_uptr(mgr, 0U, vt_addr) ||
+        !in_image_range(st.host.image_base, st.host.image_size, vt_addr,
+                        spec_off(st.spec, OffId::kObjMgrFindVslot) + sizeof(std::uintptr_t))) {
+        return nullptr;
+    }
+    std::uintptr_t fn_addr = 0;
+    if (!read_uptr(uptr_to_void(vt_addr), spec_off(st.spec, OffId::kObjMgrFindVslot), fn_addr) ||
+        !in_image_range(st.host.image_base, st.host.image_size, fn_addr, 1U) ||
+        !executable_addr(uptr_to_void(fn_addr))) {
+        return nullptr;
+    }
+    FindObjectByIdFn find_fn = nullptr;
+    std::memcpy(static_cast<void*>(&find_fn), &fn_addr, sizeof(find_fn));
+    return find_fn(mgr, obj_id);
+}
+
+void* lookup_component(const CarryoverState& st, void* obj, AddrId comp_global) {
+    std::uint16_t comp_id = kInvalidCompId;
+    if (obj == nullptr || st.fns.get_comp_by_type_id == nullptr ||
+        !read_double_deref_comp_id(st, comp_global, comp_id)) {
+        return nullptr;
+    }
+    return st.fns.get_comp_by_type_id(obj, comp_id);
+}
+
+struct VecBounds {
+    std::uintptr_t first = 0;
+    std::uintptr_t last = 0;
+    std::uintptr_t end = 0;
+};
+
+bool read_vec_bounds(const void* vec_ptr, std::size_t elem_size, std::size_t max_elems, VecBounds& out) {
+    if (vec_ptr == nullptr || !readable_range(vec_ptr, kMsvcVecBytes)) {
+        return false;
+    }
+    std::memcpy(&out, vec_ptr, sizeof(out));
+    if (out.first == 0U && out.last == 0U) {
+        return true;
+    }
+    if (out.first == 0U || out.first > out.last || out.last > out.end) {
+        return false;
+    }
+    const std::uintptr_t span = out.last - out.first;
+    return (span % elem_size) == 0U && (span / elem_size) <= max_elems &&
+           (span == 0U || readable_range(uptr_to_void(out.first), span));
+}
+
+bool slot_has_occupant(const void* slot_vec) {
+    VecBounds refs{};
+    if (!read_vec_bounds(slot_vec, sizeof(std::uintptr_t), kMaxOccSlots, refs)) {
+        // Fail closed: treat unreadable occupation vector as occupied so remove refuses.
+        return true;
+    }
+    for (std::uintptr_t cur = refs.first; cur < refs.last; cur += sizeof(std::uintptr_t)) {
+        std::uintptr_t ref_ptr = 0;
+        std::memcpy(&ref_ptr, uptr_to_void(cur), sizeof(ref_ptr));
+        if (ref_ptr != 0U) {
+            return true;
+        }
+    }
+    return false;
+}
+
+bool read_damageable_sample(const CarryoverState& st, const void* comp, HealthSample& out) {
+    const auto* bytes = static_cast<const unsigned char*>(comp);
+    const unsigned long off_cur = spec_off(st.spec, OffId::kDmgCurHp);
+    const unsigned long off_max = spec_off(st.spec, OffId::kDmgMaxHp);
+    if (!readable_range(bytes + off_cur, sizeof(float)) || !readable_range(bytes + off_max, sizeof(float))) {
+        return false;
+    }
+    std::memcpy(&out.current, bytes + off_cur, sizeof(float));
+    std::memcpy(&out.max, bytes + off_max, sizeof(float));
+    return std::isfinite(out.current) && std::isfinite(out.max) && out.max > 0.0F && out.max <= kMaxReasonableHp &&
+           out.current >= -kMaxReasonableHp && out.current <= (out.max * 10.0F) + 1.0F;
+}
+
+CarryErr op_set_native_recreate(bool allow) {
+    CarryoverState& st = carryover_state();
+    if (!st.armed.load(std::memory_order_acquire)) {
+        return CarryErr::kUnavailable;
+    }
+    const bool dry = st.spec.log_only != 0UL;
+    std::array<char, 96> msg{};
+    const int n =
+        _snprintf(msg.data(), msg.size(), "event=df_native_recreate dry_run=%d allow=%d", dry ? 1 : 0, allow ? 1 : 0);
+    if (n > 0 && static_cast<std::size_t>(n) < msg.size()) {
+        emit_event({msg.data(), static_cast<std::size_t>(n)});
+    }
+    if (dry) {
+        return CarryErr::kLogOnly;
+    }
+    st.allow_native_recreate.store(allow, std::memory_order_release);
+    return CarryErr::kOk;
+}
+
+CarryErr find_armed_object(const CarryoverState& st, const void* out_ptr, DWORD obj_id, void*& obj_out) {
+    if (out_ptr == nullptr || !st.armed.load(std::memory_order_acquire)) {
+        return CarryErr::kUnavailable;
+    }
+    obj_out = find_game_object(st, obj_id);
+    return obj_out != nullptr ? CarryErr::kOk : CarryErr::kBadObject;
+}
+
+CarryErr op_get_object_health(DWORD obj_id, HealthSample* out) {
+    const CarryoverState& st = carryover_state();
+    void* obj = nullptr;
+    const CarryErr found = find_armed_object(st, out, obj_id, obj);
+    if (found != CarryErr::kOk) {
+        return found;
+    }
+    const void* comp = lookup_component(st, obj, AddrId::kCompIdDamageable);
+    if (comp == nullptr || !match_dual_vtable(st, comp, AddrId::kVtDamageablePrimary, AddrId::kVtDamageableSecondary,
+                                              OffId::kDmgSecondaryVt)) {
+        return CarryErr::kBadComponent;
+    }
+    return read_damageable_sample(st, comp, *out) ? CarryErr::kOk : CarryErr::kBadRange;
+}
+
+enum class TrenchStatus : std::uint8_t {
+    kFree = 0,
+    kNotTrench = 1,
+    kOccupied = 2,
+    kBadComponent = 3,
+    kBadRange = 4,
+};
+
+TrenchStatus inspect_trench_status(const CarryoverState& st, void* obj) {
+    std::uint16_t comp_id = kInvalidCompId;
+    if (obj == nullptr || st.fns.get_comp_by_type_id == nullptr ||
+        !read_double_deref_comp_id(st, AddrId::kCompIdTrench, comp_id)) {
+        return TrenchStatus::kBadComponent;
+    }
+    const void* comp = st.fns.get_comp_by_type_id(obj, comp_id);
+    if (comp == nullptr) {
+        return TrenchStatus::kNotTrench;
+    }
+    if (!match_dual_vtable(st, comp, AddrId::kVtTrenchPrimary, AddrId::kVtTrenchSecondary, OffId::kTrenchSecondaryVt)) {
+        return TrenchStatus::kBadComponent;
+    }
+    const auto* vec_ptr = static_cast<const unsigned char*>(comp) + spec_off(st.spec, OffId::kTrenchOccVec);
+    VecBounds slots{};
+    if (!read_vec_bounds(vec_ptr, kMsvcVecBytes, kMaxOccSlots, slots)) {
+        return TrenchStatus::kBadRange;
+    }
+    for (std::uintptr_t cur = slots.first; cur < slots.last; cur += kMsvcVecBytes) {
+        if (slot_has_occupant(uptr_to_void(cur))) {
+            return TrenchStatus::kOccupied;
+        }
+    }
+    return TrenchStatus::kFree;
+}
+
+CarryErr op_get_trench_occupied(DWORD obj_id, bool* out_occupied) {
+    const CarryoverState& st = carryover_state();
+    void* obj = nullptr;
+    const CarryErr found = find_armed_object(st, out_occupied, obj_id, obj);
+    if (found != CarryErr::kOk) {
+        return found;
+    }
+    const TrenchStatus status = inspect_trench_status(st, obj);
+    if (status == TrenchStatus::kFree || status == TrenchStatus::kOccupied) {
+        *out_occupied = status == TrenchStatus::kOccupied;
+        return CarryErr::kOk;
+    }
+    return status == TrenchStatus::kBadRange ? CarryErr::kBadRange : CarryErr::kBadComponent;
+}
+
+void emit_fmt_event(const char* text, int n, std::size_t cap) {
+    if (n > 0 && std::cmp_less(n, cap)) {
+        emit_event({text, static_cast<std::size_t>(n)});
+    }
+}
+
+void run_apply_damage(const CarryoverState& st, void* comp, float dmg) {
+    alignas(16) std::array<unsigned char, kDamageCtxBytes> ctx{};
+    static_cast<void>(st.fns.damage_ctx_ctor(ctx.data()));
+    std::memcpy(ctx.data(), &dmg, sizeof(dmg));
+    const std::uint32_t flags = kDamageDirectFlag;
+    std::memcpy(ctx.data() + spec_off(st.spec, OffId::kDmgCtxFlags), &flags, sizeof(flags));
+    static_cast<void>(st.fns.apply_damage(comp, ctx.data()));
+    st.fns.damage_ctx_dtor(ctx.data());
+}
+
+void* resolve_damageable(const CarryoverState& st, DWORD obj_id, HealthSample& sample, CarryErr& err) {
+    void* obj = find_game_object(st, obj_id);
+    if (obj == nullptr) {
+        err = CarryErr::kBadObject;
+        return nullptr;
+    }
+    void* comp = lookup_component(st, obj, AddrId::kCompIdDamageable);
+    if (comp == nullptr ||
+        !match_dual_vtable(st, comp, AddrId::kVtDamageablePrimary, AddrId::kVtDamageableSecondary,
+                           OffId::kDmgSecondaryVt) ||
+        !read_damageable_sample(st, comp, sample)) {
+        err = CarryErr::kBadComponent;
+        return nullptr;
+    }
+    err = CarryErr::kOk;
+    return comp;
+}
+
+CarryErr op_set_object_health(SetHealthReq req) {
+    const CarryoverState& st = carryover_state();
+    if (!st.armed.load(std::memory_order_acquire)) {
+        return CarryErr::kUnavailable;
+    }
+    // Floor at 1.0 HP so damage replay never kills a structure via zero/negative health.
+    if (!std::isfinite(req.target_hp) || req.target_hp < 1.0F) {
+        return CarryErr::kBadRange;
+    }
+    HealthSample sample{};
+    CarryErr res_err = CarryErr::kOk;
+    void* comp = resolve_damageable(st, req.obj_id, sample, res_err);
+    if (comp == nullptr) {
+        return res_err;
+    }
+    // Apply_Damage only reduces health; allow 0.01f float tolerance for no-op equality.
+    if (req.target_hp > sample.max || req.target_hp > sample.current + 0.01F) {
+        return CarryErr::kBadRange;
+    }
+    const float dmg = sample.current > req.target_hp ? (sample.current - req.target_hp) : 0.0F;
+    const bool dry = st.spec.log_only != 0UL;
+    const auto tenths = [](float v) { return static_cast<long>(v * 10.0F); };
+    const long cur_t = tenths(sample.current);
+    const long tgt_t = tenths(req.target_hp);
+    const long dmg_t = tenths(dmg);
+    std::array<char, 160> msg{};
+    const int n = _snprintf(
+        msg.data(), msg.size(), "event=df_set_health dry_run=%d obj_id=%lu cur=%ld.%ld target=%ld.%ld dmg=%ld.%ld",
+        dry ? 1 : 0, req.obj_id, cur_t / 10L, cur_t % 10L, tgt_t / 10L, tgt_t % 10L, dmg_t / 10L, dmg_t % 10L);
+    emit_fmt_event(msg.data(), n, msg.size());
+    if (dry) {
+        return CarryErr::kLogOnly;
+    }
+    if (dmg > 0.0F) {
+        run_apply_damage(st, comp, dmg);
+    }
+    return CarryErr::kOk;
+}
+
+CarryErr check_trench_free(const CarryoverState& st, void* obj, DWORD obj_id) {
+    const TrenchStatus status = inspect_trench_status(st, obj);
+    if (status == TrenchStatus::kFree || status == TrenchStatus::kNotTrench) {
+        return CarryErr::kOk;
+    }
+    const char* reason = status == TrenchStatus::kOccupied ? "occupied" : "unverified";
+    std::array<char, 96> msg{};
+    const int n = _snprintf(msg.data(), msg.size(), "event=df_remove_refused reason=%s obj_id=%lu", reason, obj_id);
+    emit_fmt_event(msg.data(), n, msg.size());
+    if (status == TrenchStatus::kOccupied) {
+        return CarryErr::kOccupied;
+    }
+    return status == TrenchStatus::kBadRange ? CarryErr::kBadRange : CarryErr::kBadComponent;
+}
+
+CarryErr op_remove_structure(DWORD obj_id) {
+    const CarryoverState& st = carryover_state();
+    if (!st.armed.load(std::memory_order_acquire)) {
+        return CarryErr::kUnavailable;
+    }
+    void* obj = find_game_object(st, obj_id);
+    if (obj == nullptr) {
+        return CarryErr::kBadObject;
+    }
+    if (const CarryErr trench_err = check_trench_free(st, obj, obj_id); trench_err != CarryErr::kOk) {
+        return trench_err;
+    }
+    void* struct_comp = lookup_component(st, obj, AddrId::kCompIdStructure);
+    if (struct_comp == nullptr) {
+        return CarryErr::kBadComponent;
+    }
+    std::array<char, 96> msg{};
+    if (st.spec.log_only != 0UL) {
+        const int n = _snprintf(msg.data(), msg.size(), "event=df_remove dry_run=1 obj_id=%lu", obj_id);
+        emit_fmt_event(msg.data(), n, msg.size());
+        return CarryErr::kLogOnly;
+    }
+    const bool ok = st.fns.sell_structure(struct_comp, true);
+    const int n = _snprintf(msg.data(), msg.size(), "event=df_remove dry_run=0 obj_id=%lu ok=%d", obj_id, ok ? 1 : 0);
+    emit_fmt_event(msg.data(), n, msg.size());
+    return ok ? CarryErr::kOk : CarryErr::kCallFailed;
+}
+
+bool op_is_tactical_return() {
+    return carryover_state().tactical_return.load(std::memory_order_acquire);
+}
+
+bool op_consume_tactical_return() {
+    return carryover_state().tactical_return.exchange(false, std::memory_order_acq_rel);
+}
+
+void op_on_all_vms_closed() {
+    CarryoverState& st = carryover_state();
+    if (st.tactical_return.exchange(false, std::memory_order_acq_rel)) {
+        st.battle_cached.store(false, std::memory_order_release);
+        if (st.host.kv_clear != nullptr) {
+            st.host.kv_clear();
+        }
+        emit_event("event=df_vm_empty cleared_tactical_return=1");
+    }
+}
+
+void op_set_before_cache_notify(BeforeCacheNotifyFn fn) {
+    carryover_state().before_cache_notify.store(fn, std::memory_order_release);
+}
+
+void __fastcall detour_recreate_state() {
+    CarryoverState& st = carryover_state();
+    const bool allow = st.allow_native_recreate.exchange(true, std::memory_order_acq_rel);
+    if (!allow) {
+        if (st.spec.log_only == 0UL) {
+            emit_event("event=df_recreate suppressed=1");
+            return;
+        }
+        emit_event("event=df_recreate suppressed=0 dry_run=1");
+    }
+    if (st.orig_recreate != nullptr) {
+        auto* orig = reinterpret_cast<RecreateStateFn>(st.orig_recreate);
+        orig();
+    }
+}
+
+void __fastcall detour_cache_data(void* self) {
+    CarryoverState& st = carryover_state();
+    if (st.armed.load(std::memory_order_acquire)) {
+        std::uint32_t region_id = kNoTacticalRegion;
+        if (read_tactical_region_id(st, region_id) && region_id != kNoTacticalRegion) {
+            st.battle_cached.store(true, std::memory_order_release);
+            std::array<char, 96> msg{};
+            const int n = _snprintf(msg.data(), msg.size(), "event=df_before_cache region=%u", region_id);
+            if (n > 0 && static_cast<std::size_t>(n) < msg.size()) {
+                emit_event({msg.data(), static_cast<std::size_t>(n)});
+            }
+            const BeforeCacheNotifyFn notify = st.before_cache_notify.load(std::memory_order_acquire);
+            if (notify != nullptr) {
+                notify();
+            }
+        }
+    }
+    if (st.orig_cache_data != nullptr) {
+        auto* orig = reinterpret_cast<CacheDataFn>(st.orig_cache_data);
+        orig(self);
+    }
+}
+
+bool __fastcall detour_load_save(void* mgr, const void* settings, void* instance) {
+    CarryoverState& st = carryover_state();
+    if (st.armed.load(std::memory_order_acquire)) {
+        const auto ret_addr = reinterpret_cast<std::uintptr_t>(__builtin_return_address(0));
+        const auto expected_ret =
+            reinterpret_cast<std::uintptr_t>(st.host.image_base) + spec_addr(st.spec, AddrId::kRetTacticalReturn);
+        if (ret_addr == expected_ret && st.battle_cached.exchange(false, std::memory_order_acq_rel)) {
+            st.tactical_return.store(true, std::memory_order_release);
+            emit_event("event=df_load_save kind=tactical_return kv_cleared=0");
+        } else {
+            st.tactical_return.store(false, std::memory_order_release);
+            st.battle_cached.store(false, std::memory_order_release);
+            if (st.host.kv_clear != nullptr) {
+                st.host.kv_clear();
+            }
+            emit_event("event=df_load_save kind=manual_load kv_cleared=1");
+        }
+    }
+    if (st.orig_load_save != nullptr) {
+        auto* orig = reinterpret_cast<LoadSaveFn>(st.orig_load_save);
+        return orig(mgr, settings, instance);
+    }
+    return false;
+}
+
+template <typename Fn> bool bind_helper(const ObserveHost& host, const CarryoverSpec& sp, HelperId id, Fn& out) {
+    const ApiSpec& entry = sp.helpers[static_cast<std::size_t>(id)];
+    if (!verify_code_prologue(host.image_base, host.image_size, entry.rva, entry.prologue.data(), entry.prologue_len)) {
+        return false;
+    }
+    const unsigned char* target = host.image_base + entry.rva;
+    std::memcpy(static_cast<void*>(&out), static_cast<const void*>(&target), sizeof(out));
+    return true;
+}
+
+bool bind_all_helpers(const ObserveHost& host, const CarryoverSpec& sp, HelperFns& fns) {
+    return bind_helper(host, sp, HelperId::kGetCurrentInstance, fns.get_current_instance) &&
+           bind_helper(host, sp, HelperId::kGetCompByTypeId, fns.get_comp_by_type_id) &&
+           bind_helper(host, sp, HelperId::kApplyDamage, fns.apply_damage) &&
+           bind_helper(host, sp, HelperId::kDamageCtxCtor, fns.damage_ctx_ctor) &&
+           bind_helper(host, sp, HelperId::kDamageCtxDtor, fns.damage_ctx_dtor) &&
+           bind_helper(host, sp, HelperId::kSellStructure, fns.sell_structure);
+}
+
+bool verify_hook_prologue(const ObserveHost& host, const HookSpec& h) {
+    return verify_code_prologue(host.image_base, host.image_size, h.rva, h.prologue.data(), h.prologue_len);
+}
+
+HookRequest make_hook_req(const HookSpec& h, void* detour, void** tramp_out) {
+    return {
+        .rva = h.rva,
+        .patch_len = h.patch_len,
+        .prologue_len = h.prologue_len,
+        .prologue = h.prologue.data(),
+        .detour = detour,
+        .trampoline_out = tramp_out,
+    };
+}
+
+void set_carry_err(HookErr* hook_err, HookErr err) {
+    if (hook_err != nullptr) {
+        *hook_err = err;
+    }
+}
+
+bool valid_carryover_host(const ObserveHost* host, const CarryoverSpec* layout, const CarryoverOps* ops_out) {
+    return layout != nullptr && ops_out != nullptr && valid_observe_host(host, layout->image_size);
+}
+
+HookErr install_carryover_hooks(const ObserveHost& host, CarryoverState& st) {
+    const HookRequest req_rec =
+        make_hook_req(st.spec.recreate_state, reinterpret_cast<void*>(&detour_recreate_state), &st.orig_recreate);
+    const HookInstallResult res_rec = host.install_hook(&req_rec);
+    if (res_rec.ok == 0UL) {
+        return res_rec.error;
+    }
+    const HookRequest req_cache =
+        make_hook_req(st.spec.cache_data, reinterpret_cast<void*>(&detour_cache_data), &st.orig_cache_data);
+    const HookInstallResult res_cache = host.install_hook(&req_cache);
+    if (res_cache.ok == 0UL) {
+        return res_cache.error;
+    }
+    const HookRequest req_load =
+        make_hook_req(st.spec.load_save, reinterpret_cast<void*>(&detour_load_save), &st.orig_load_save);
+    const HookInstallResult res_load = host.install_hook(&req_load);
+    return res_load.ok == 0UL ? res_load.error : HookErr::kNone;
+}
+
+} // namespace
+
+DWORD arm_carryover(const ObserveHost* host, const carryover_spec::CarryoverSpec* layout, CarryoverOps* ops_out,
+                    HookErr* hook_err) {
+    set_carry_err(hook_err, HookErr::kBounds);
+    CarryoverState& st = carryover_state();
+    if (st.armed.load(std::memory_order_acquire) || !valid_carryover_host(host, layout, ops_out)) {
+        return 0UL;
+    }
+    HelperFns fns{};
+    if (!bind_all_helpers(*host, *layout, fns)) {
+        set_carry_err(hook_err, HookErr::kApiPrologue);
+        return 0UL;
+    }
+    if (!verify_hook_prologue(*host, layout->recreate_state) || !verify_hook_prologue(*host, layout->cache_data) ||
+        !verify_hook_prologue(*host, layout->load_save)) {
+        set_carry_err(hook_err, HookErr::kPrologueMismatch);
+        return 0UL;
+    }
+    st.host = *host;
+    st.spec = *layout;
+    st.fns = fns;
+    st.allow_native_recreate.store(true, std::memory_order_release);
+    st.battle_cached.store(false, std::memory_order_release);
+    st.tactical_return.store(false, std::memory_order_release);
+    st.before_cache_notify.store(nullptr, std::memory_order_release);
+    const HookErr err = install_carryover_hooks(*host, st);
+    if (err != HookErr::kNone) {
+        set_carry_err(hook_err, err);
+        return 0UL;
+    }
+    *ops_out = {
+        .abi = kAbi,
+        .size = sizeof(CarryoverOps),
+        .set_native_recreate = &op_set_native_recreate,
+        .get_object_health = &op_get_object_health,
+        .get_trench_occupied = &op_get_trench_occupied,
+        .set_object_health = &op_set_object_health,
+        .remove_structure = &op_remove_structure,
+        .is_tactical_return = &op_is_tactical_return,
+        .consume_tactical_return = &op_consume_tactical_return,
+        .on_all_vms_closed = &op_on_all_vms_closed,
+        .set_before_cache_notify = &op_set_before_cache_notify,
+    };
+    st.armed.store(true, std::memory_order_release);
+    set_carry_err(hook_err, HookErr::kNone);
+    return 3UL;
+}
+
+} // namespace tgwv2
