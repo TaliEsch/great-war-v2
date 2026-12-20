@@ -1,16 +1,33 @@
 -- Isolate each candidate opening. Real host calls are never made here.
 return function(trial, confirm, path)
     local intro, grant = 'EVENT_CAMPAIGN_INTRO_F1_1916', 'EVENT_SYS_INCREASE_RESEARCH_GRANT'
+    local function invalid(e)
+        local r, data = e.V2_BreadRuntime()
+        local valid = r.modules[1].rule.valid
+        for _, bad in ipairs({
+            { phase = 0 },
+            { phase = 6 },
+            { phase = 4, extra = 0 },
+            { request = data.card },
+            { phase = 4, request = data.card },
+            { phase = 5, request = 'OTHER' },
+        }) do
+            confirm(not valid(bad, data, 18, r.util))
+        end
+    end
     local function run(fault)
         local requests, timers = 0, 0
         local shown, closed, fire
         local function setup(e)
             local game, server = e.PG_Import('Libs.PGGame'), e.PG_Import('Libs.PGServer')
             game.Get_Instance_Name = function()
+                if fault == 'opening' or fault == 'changed' and fire then
+                    return 'CAMPAIGN_STRATEGIC_ALLIES_02'
+                end
                 return 'CAMPAIGN_STRATEGIC_ALLIES_01'
             end
             game.Get_Campaign_Date_Year = function()
-                return 1916
+                return fault == 'year' and 1917 or 1916
             end
             game.Get_Campaign_Date_Month = function()
                 return fault == 'month' and 6 or 5
@@ -55,13 +72,14 @@ return function(trial, confirm, path)
             round = 18,
             reload = fault == 'load',
         })
-        if fault == 'load' then
+        if fault == 'load' or fault == 'opening' then
             confirm(not shown and not closed)
             return
         end
+        invalid(e)
         local function deliver()
             local m = e.TGWStrategicEventManager
-            m.IntroComplete = true
+            m.IntroComplete = fault ~= 'intro'
             if fault == 'queued' then
                 m.StoredPlayerEvents[1] = 'OTHER'
             end
@@ -110,6 +128,10 @@ return function(trial, confirm, path)
     for _, fault in ipairs({
         'ok',
         'refusal',
+        'opening',
+        'changed',
+        'year',
+        'intro',
         'month',
         'gold',
         'supply',

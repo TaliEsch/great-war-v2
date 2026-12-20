@@ -1,4 +1,4 @@
--- Build 17044257: fresh Allied May 1916, after the two reports shown in P112.
+-- Build 17044257: fresh Allied May 1916, after the two opening reports.
 return {
     opening = 'CAMPAIGN_STRATEGIC_ALLIES_01',
     reports = { 'EVENT_CAMPAIGN_INTRO_F1_1916', 'EVENT_SYS_INCREASE_RESEARCH_GRANT' },

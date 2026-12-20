@@ -36,6 +36,7 @@ end
 function V2_BreadHuman()
     local manager = TGWStrategicEventManager
     local human = manager.PlayerID
+    -- The stock campaign table assigns index 3 to the Allied 1916 start.
     return Is_Player_Human(human) == true
         and manager.PlayerFaction == 'Faction1_Strategic'
         and PGGame.Get_Player_Faction(human) == manager.PlayerFaction
