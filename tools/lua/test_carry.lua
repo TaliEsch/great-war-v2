@@ -52,6 +52,10 @@ return function(confirm, fixture, source)
     for _, bad in ipairs({ 'a:b', '', string.rep('a', 33) }) do
         confirm(not pcall(rule.encode, report, bad, cfg, rt.util))
     end
+    local empty, missing = dispatch(nil, true)
+    confirm(missing.disabled and not next(missing.data))
+    rt.core.dispatch(rt, empty, record(report, true))
+    confirm(not next(missing.data), 'second battle filled a missing first report')
     local _, noSignal = dispatch(report, false)
     confirm(not noSignal.disabled and not next(noSignal.data))
     local root, slot = dispatch(receive(wire, ticket), true)

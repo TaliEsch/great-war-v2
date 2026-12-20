@@ -239,7 +239,7 @@ end
 function rule.step(state, event)
     -- The entry consumes the native one-shot return signal before dispatching the report.
     if not state.report and event.kind == 'carry_return' and event.confirmed == true then
-        state.report = event.payload
+        state.report = assert(event.payload, 'missing first report')
     end
     return state, {}
 end
