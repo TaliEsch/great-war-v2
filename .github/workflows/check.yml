@@ -1,4 +1,5 @@
 # Runs the project's own pre-merge gate (tools/check) on every pull request and on master.
+# One parallel job per tools/check part; the final "check" job is the required status and needs them all.
 # Gemini's review is a separate status ("gemini-review") posted by the local PR bot.
 name: check
 on:
@@ -8,15 +9,19 @@ on:
 permissions:
   contents: read
 jobs:
-  check:
+  part:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    strategy:
+      fail-fast: false  # report every failing part
+      matrix:
+        part: [c, lint, tools, maps]
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 2  # PR merge commit and both actual parents
       - name: Check ledger changes against the PR base
-        if: github.event_name == 'pull_request'
+        if: github.event_name == 'pull_request' && matrix.part == 'lint'
         env:
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           HEAD_BRANCH: ${{ github.event.pull_request.head.repo.id == github.event.repository.id && github.head_ref || 'untrusted' }}
@@ -41,4 +46,14 @@ jobs:
       - name: tools/check
         run: |
           python3 -EB -c 'import numpy, PIL.Image'
-          tools/check
+          tools/check ${{ matrix.part }}
+  check:
+    needs: part
+    if: always()  # a skipped job would not block a merge
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Require every part
+        env:
+          RESULT: ${{ needs.part.result }}
+        run: test "$RESULT" = success
