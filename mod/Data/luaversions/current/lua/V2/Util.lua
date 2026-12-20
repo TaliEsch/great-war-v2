@@ -28,10 +28,14 @@ function util.copy(value)
             end
             return out
         end
+        -- P111b: the save writer has only 253 payload bytes per string. Keep the stricter
+        -- V2 budget for both keys and values; never truncate or split inside a reducer.
+        if type(x) == 'string' then
+            assert(#x <= 128 and not string.find(x, '%z'), 'unsafe save string')
+            return x
+        end
         assert(
-            type(x) == 'boolean'
-                or (type(x) == 'string' and #x <= 128 and not string.find(x, '%z'))
-                or (type(x) == 'number' and math.abs(x) < math.huge),
+            type(x) == 'boolean' or (type(x) == 'number' and math.abs(x) < math.huge),
             'unsupported state value'
         )
         return x

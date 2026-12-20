@@ -1,4 +1,4 @@
--- Two plain campaign strings, never a host function, object or process-local table.
+-- A short token and an array of short rows, never a host function, object or process-local table.
 require('MapScripts.FAR_STRATEGIC_EVENTS_FACTION_01')
 V2_TESTOriginalMain = Main
 
@@ -22,7 +22,7 @@ function V2_TESTRecord(step, value, failure)
     end
 end
 
--- Size control, not placements: 128 distinct fixed-width records, exactly one 16 KiB field.
+-- P111b: one 16 KiB string crashed autosave. Keep the same bytes in 128 separate rows.
 function V2_TESTField()
     local rows = {}
     for i = 1, 128 do
@@ -39,23 +39,39 @@ function V2_TESTField()
             (i + 1) % 129
         )
         rows[i] = row .. string.rep(' ', 127 - #row) .. '\n'
+        assert(#rows[i] == 128, 'wrong row width')
     end
-    local field = table.concat(rows)
-    assert(#field == 16384, 'wrong field width')
-    return field
+    return rows
 end
 
 function V2_TESTCheckSave()
     local key = 'v2.test_token'
-    local expected = V2_TESTField()
     if not PG.IsLoad then
-        V2_TESTSave = { token = 'P107_SAVED_OK', field = expected }
+        V2_TESTSave = { token = 'P107_SAVED_OK', field = V2_TESTField() }
     end
     local saved = type(V2_TESTSave) == 'table' and V2_TESTSave or {}
     local token, field = saved.token, saved.field
     V2_TESTRecord(PG.IsLoad and 'load' or 'new', token)
-    local size = type(field) == 'string' and #field or -1
-    V2_TESTRecord('bytes_' .. size .. '_exact', field == expected)
+    -- # and ipairs cannot rule out holes or trailing records. Check every key too.
+    local function compare()
+        if type(field) ~= 'table' then
+            return -1, false
+        end
+        local expected, count, size, same = V2_TESTField(), 0, 0, true
+        for index, row in pairs(field) do
+            if not expected[index] or type(row) ~= 'string' then
+                return -1, false
+            end
+            count = count + 1
+            size = size + #row
+            if row ~= expected[index] then
+                same = false
+            end
+        end
+        return size, same and count == 128
+    end
+    local size, exact = compare()
+    V2_TESTRecord('bytes_' .. size .. '_exact', exact)
     if type(V2Engine) ~= 'table' then
         return
     end
@@ -67,7 +83,7 @@ function V2_TESTCheckSave()
             V2_TESTRecord('before', ...)
             return select('#', ...) == 1 and (...) == nil
         end
-        if not empty(V2Engine.KV_Get(key)) or token ~= 'P107_SAVED_OK' then
+        if not empty(V2Engine.KV_Get(key)) or token ~= 'P107_SAVED_OK' or not exact then
             return
         end
     else
