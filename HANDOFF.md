@@ -1,10 +1,10 @@
-# Lead handoff · 21 Dec 2026 · 15:10 UTC
+# Lead handoff · 21 Dec 2026 · 16:19 UTC
 
 ## Current state
 - **[7/14 mechanics](PROGRESS.md), 0/8 complete systems.** [Volunteer railheads](docs/tests/E92.md) and [Bread for Amiens](docs/tests/E104.md) verified since yesterday’s rotation. Next growth due **23 Dec 01:13 UTC**. No milestone credit. Full Deep Front verification by then is at risk.
 - **[Deep Front](PLAN.md#what-to-do-next--persistent-ground-and-a-measurable-campaign-choice) first.** A 4→3 push reached the real second Thionville field and placed one Basic. P108l kept 401.5/800 through June deployment, not the visible model change. The first [strip rule](docs/tests/advance.md#before-staging-another-advance) matches defender centres offline. No full transfer yet.
-- [P120](docs/tests/E110.md) found the three German Basics but no reciprocal IDs. Unknown, not disconnected. Close the point reader. No new drill, deletion or paid turn before all attachments can be preserved.
-- [Slot 2](OWNER-DECISIONS.md#21-dec--better-ai-in-slot-2) closed the AI exception in P121. E111 verified creation only. No second trial. Now test [depot commissioning](PLAN.md#commissioning-a-depot), a new native method only. Deep Front keeps priority.
+- [P120](docs/tests/E110.md) found the three German Basics but no reciprocal IDs. Unknown, not disconnected. Close the point reader. [P108w](docs/tests/line.md) kept the two internal joints and wound through deployment with no charge. Not the full eastern branch. No new drill, deletion or paid turn before all attachments can be preserved.
+- [Slot 2](OWNER-DECISIONS.md#21-dec--better-ai-in-slot-2) closed the AI exception in P121. E111 verified creation only. No second trial. Only owner-requested offline repairs, no yield-ground integration or Supply clamp. Now test [depot commissioning](PLAN.md#commissioning-a-depot), a new native method only. Deep Front keeps priority.
 - **[22 Dec trial cancelled](OWNER-DECISIONS.md#20-dec--owner-rulings-afternoon).** Keep daily integrated builds. Day 7 tagged, staged and played; Day 8 next. At least through mid-January, no freeze or fixed deadline.
 
 ## Decisions and results since 20 Dec
@@ -21,11 +21,12 @@
 - W72 `w/W72` smoothing (#224 closed unmerged) and W83 `w/W83` consolidation stopped. Preserve both, private oracles, join and Meuse editor rooms. No dispatch.
 
 ## Next actions in order
-1. P108o/p recovered the wound on the advance. P108t/u recovered the held dig after restart, restored HP and garrisoned it. Codex confirmed both. Require [both joints](docs/tests/line.md) after P108q stopped at the second build, and a separate unrelated-save control. No turn until attachments and rollback are safe.
-2. Gemini runs the guarded extension tests. Use `../DLL-HANDOFF.md` to confirm availability first, even for ordinary play. Never overlap. No changes to active runner files.
+1. P108o/p recovered the wound on the advance. P108t/u recovered the held dig after restart, restored HP and garrisoned it. Codex confirmed both. P108v failed exit; Codex confirmed P108w. Check the [pre-battle save](docs/tests/held-dig.md#other-save--one-process-same-front), defender Supply and full network. Depth 3 terrain assigned separately to Gemini, offline. No turn until attachments and rollback are safe.
+2. Gemini runs the guarded extension tests. Use `../DLL-HANDOFF.md` to confirm availability first, even for ordinary play. Never overlap. Log each retry ID and scope before extending a reservation. No changes to active runner files.
 3. Slot 2 after Deep Front: pay for a site at Amiens in May, then at Montdidier in June. Keep Villers-Bretonneux as the operating control. Verify the lock until July and the free manual upgrade, not just a name or one purchase. No dispatch before the plan and normal P/E gates. No revival of E28 timing or E29 level zero.
 
 ## Operational pins
+- **P121 spent**, skirmish only. Clean exit, peak 76°C, 66/66 hashes: `a10fcd2b234f`, `work/TEST-yqo1e13s/V2-TEST-ai-a10fcd2b234f.zip`, SHA-256 `d7dd2b7d51aa386525b96e7f87f75b06ea5b4d174a938cdc8c658464ebdcb81d`. The isolated extended window is over. Recheck the restored ordinary guard and current pin after any other run. Do not re-arm this kit.
 - **D10 spent in P120, restored 09:11:59 UTC, peak 76.125°C, 66/66 logs:** `c511c8655005`, `work/TEST-7qvs6zlm/V2-TEST-joints-c511c8655005.zip`, SHA-256 `6bcd5079b444dbb69321aad1c1468fdb66d78ca67c2802a3c794cdda9a17c51e`, 15/15 internal hashes, 13 mod files. General **V2_TEST joints**, tile **JOINTS / D10**. P118 has the same name but **FIELD / JOINTS**. Never trust Loaded alone.
 - **P118 spent, replaced:** `e6dc4689a445`, `work/TEST-l5oa_dd7/V2-TEST-joints-e6dc4689a445.zip`, SHA-256 `5ead13ba66cfc6e8e82842898dba66f365002b231be123ca7569b5cc9ee7a78f`, 15/15 internal hashes, 13 mod files. Normal exit, peak 86.750°C, restored 05:55:09 UTC, 66/66 logs.
 - **Day 7 spent** `841309b5388a`, `work/integrated-gwj3wa6s/V2-integrated-841309b5388a.zip`, SHA-256 `2c599bf8c69085f15bb3bccf8c1092816ba950d69e96ac20bab9f25eaad69269`, 43/43 hashes. Normal exit, peak 79°C, restored 02:05:01 UTC, 66/66 logs. General 0.13 matches all 41 Day 6 mod files. No TEST in dailies.
