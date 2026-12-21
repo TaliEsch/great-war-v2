@@ -56,7 +56,10 @@ function V2_TESTReceive(link, onward)
         if not slot.data.report then
             if cfg.held then
                 -- A cleared pre-battle save can ask for a read, never another settlement.
-                assert(link.KV_Set('held.empty', 'scan') == true and link.KV_Get('held.empty') == 'scan', 'no control')
+                assert(
+                    link.KV_Set('held.empty', 'scan') == true and link.KV_Get('held.empty') == 'scan',
+                    'no control'
+                )
             end
             assert(link.Log('INFO', 'C2 load empty') == true, 'missing control')
             return
