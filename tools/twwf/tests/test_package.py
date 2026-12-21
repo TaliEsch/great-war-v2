@@ -1164,7 +1164,8 @@ class FinishTest(unittest.TestCase):
                     b"    game.Collect_Objects_By_Type(obj_set, 'CAPTURE_POINT')\n"
                     b"    for _, ref in pairs(game.ObjectSet_As_Table(obj_set)) do\n        add_cp(ref)\n    end"
                 ),
-                prefix + "v2_counterplay_defense_v8.lua": b"pcall(check, ref, 'CapturePoint')\nif ctx.timer and s then end",
+                prefix
+                + "v2_counterplay_defense_v8.lua": b"pcall(check, ref, 'CapturePoint')\nif ctx.timer and s then end",
                 prefix + "v2_adaptive_assault_v6.lua": b"if ctx.timer and s then end",
                 prefix + "v2_persona_attack.lua": self._trial_strategy("AssaultV6"),
                 prefix + "v2_persona_defense.lua": self._trial_strategy("DefenseV8"),
@@ -1210,7 +1211,10 @@ class FinishTest(unittest.TestCase):
         for role in ("attack", "defense"):
             wrapper = kit[prefix + f"v2_persona_{role}.lua"]
             self.assertLess(wrapper.index(b".on_init(ctx,"), wrapper.index(b"gd.V2PersonaId"))
-            self.assertLess(wrapper.index(b".rehydrate(ctx,"), wrapper.index(b"gd.V2PersonaId", wrapper.index(b"function M.rehydrate")))
+            self.assertLess(
+                wrapper.index(b".rehydrate(ctx,"),
+                wrapper.index(b"gd.V2PersonaId", wrapper.index(b"function M.rehydrate")),
+            )
         self.assertIn(b"fog_honest =", kit[prefix + "v2_persona_defense.lua"])
         self.assertIn(b"if result ~= nil then gd.V2PersonaId", kit[prefix + "v2_persona_fortify.lua"])
         markers = {name for name in kit if "/AI/V2_TEST_" in name}

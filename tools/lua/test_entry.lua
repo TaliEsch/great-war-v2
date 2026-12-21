@@ -56,9 +56,12 @@ end
 local function test_persona()
     local observe = load(root .. 'V2_TESTPersona.lua', sandbox())
     local gd = {
-        OffensiveMode = true, V2FortifyDoctrine = 'fixed',
-        Currency_CampaignMinimumSupplement = 0, Currency_SpurPurchaseMinimumSupplement = 0,
-        Currency_TrenchPurchaseMinimumSupplement = 0, Currency_CommunicationsTrenchPurchaseMinimumSupplement = 0,
+        OffensiveMode = true,
+        V2FortifyDoctrine = 'fixed',
+        Currency_CampaignMinimumSupplement = 0,
+        Currency_SpurPurchaseMinimumSupplement = 0,
+        Currency_TrenchPurchaseMinimumSupplement = 0,
+        Currency_CommunicationsTrenchPurchaseMinimumSupplement = 0,
     }
     local params = { persona_id = 'IRON_BASTION', free_vision = false, fog_honest = true }
     local merged = { free_vision = false, fog_honest = true }
@@ -67,15 +70,28 @@ local function test_persona()
         got = key
         return ack
     end
-    local function chosen() gd.V2PersonaId = 'IRON_BASTION' end
+    local function chosen()
+        gd.V2PersonaId = 'IRON_BASTION'
+    end
     local strategy = {
-        id = 'v2_persona_attack', install = function() end, on_init = chosen, rehydrate = chosen,
-        uninstall = function() removed = true end,
+        id = 'v2_persona_attack',
+        install = function() end,
+        on_init = chosen,
+        rehydrate = chosen,
+        uninstall = function()
+            removed = true
+        end,
     }
     local host = {
-        profile = function() return { chosen_id = 'IRON_BASTION', merged = merged } end,
-        restore_stock_methods = function() restored = true end,
-        zero_supplement_cheats = function() gd.Currency_CampaignMinimumSupplement = 0 end,
+        profile = function()
+            return { chosen_id = 'IRON_BASTION', merged = merged }
+        end,
+        restore_stock_methods = function()
+            restored = true
+        end,
+        zero_supplement_cheats = function()
+            gd.Currency_CampaignMinimumSupplement = 0
+        end,
     }
     local function expect(reload, key, passed)
         got, restored, removed = '', false, false
@@ -95,7 +111,11 @@ local function test_persona()
     confirm(observe.fortify(gd, params.persona_id, emit) and got == 'AI.V2_TEST_fortify_bastion')
     gd.V2FortifyDoctrine = ''
     confirm(not observe.fortify(gd, params.persona_id, emit) and got == 'AI.V2_TEST_fortify_fault')
-    local stock = { orig_purchase_trenches = function(x) return x end }
+    local stock = {
+        orig_purchase_trenches = function(x)
+            return x
+        end,
+    }
     confirm(observe.stock_fortify(stock, emit, false, 3) == 3 and got == 'AI.V2_TEST_fortify_fallback')
     confirm(not observe.stock_fortify({}, emit, false) and got == 'AI.V2_TEST_fortify_fault')
     params.free_vision = true
@@ -139,7 +159,7 @@ local function measure_env(env, receipts)
 end
 
 local function pair(receipts, n, key)
-    confirm(receipts[n] == 'AI.V2_TEST_' .. key and receipts[n+1] == receipts[n] .. '_ack', receipts[n])
+    confirm(receipts[n] == 'AI.V2_TEST_' .. key and receipts[n + 1] == receipts[n] .. '_ack', receipts[n])
 end
 
 local function measure(offense, id, expected)
@@ -175,7 +195,10 @@ local function measure(offense, id, expected)
     confirm(key == expected and timers > 0)
     local started = timers
     confirm(gd.Currency_CampaignMinimumSupplement == 0 and gd.Currency_SpurPurchaseMinimumSupplement == 0)
-    confirm(gd.Currency_TrenchPurchaseMinimumSupplement == 0 and gd.Currency_CommunicationsTrenchPurchaseMinimumSupplement == 0)
+    confirm(
+        gd.Currency_TrenchPurchaseMinimumSupplement == 0
+            and gd.Currency_CommunicationsTrenchPurchaseMinimumSupplement == 0
+    )
     confirm(env.V2_BestAI_ActivateFromAIData(false) and #receipts == 4)
     confirm(env.V2_BestAI_ActivateFromAIData(true))
     pair(receipts, 5, 'reload_' .. key)
@@ -195,12 +218,16 @@ local function missing(key, outcome)
     measure_env(env, receipts)
     local import = env.require
     env.require = function(name)
-        if key == name then error('missing module') end
+        if key == name then
+            error('missing module')
+        end
         return import(name)
     end
     env.require('AI.V2_BestAI_Tactical')
     pair(receipts, 1, 'delegate_' .. outcome)
-    confirm(not env.V2_BestAI_InitializeAI and (type(env.InitializeAI) == 'function') == (outcome == 'fallback'))
+    confirm(
+        not env.V2_BestAI_InitializeAI and (type(env.InitializeAI) == 'function') == (outcome == 'fallback')
+    )
 end
 
 local function measured_setup()
@@ -209,11 +236,13 @@ local function measured_setup()
     env.require('AI.V2_BestAI_Tactical')
     local host = env.V2_TacEntry_Host()
     local timers = 0
-    env.Timer = { Create = function(_, key)
-        confirm(key == 'V2BestAIDeferredActivate')
-        timers = timers + 1
-        return { Start = function() end }
-    end }
+    env.Timer = {
+        Create = function(_, key)
+            confirm(key == 'V2BestAIDeferredActivate')
+            timers = timers + 1
+            return { Start = function() end }
+        end,
+    }
     host.orig_om_init, host.stock_init = nil, nil
     env.AIData = {}
     env.InitializeAI(3)
@@ -223,7 +252,12 @@ local function measured_setup()
     env.AIData = gd
     host.zero_supplement_cheats(gd)
     local fort = env.V2_PF_Host().Variety
-    fort.run = function()
+    local mode = 'success'
+    fort.run = function(_, _, _, _, _, ctx)
+        if mode ~= 'success' then
+            ctx.spawn_attempted = mode == 'partial'
+            error(mode)
+        end
         gd.V2FortifyDoctrine = 'fixed'
         return 17
     end
@@ -231,14 +265,13 @@ local function measured_setup()
     local name = confirm(receipts[3]:match('^AI%.V2_TEST_fortify_(%w+)$'))
     confirm(name ~= 'fallback' and name ~= 'fault')
     pair(receipts, 3, 'fortify_' .. name)
-    fort.run = error
-    host.orig_purchase_trenches = function() return 11 end
+    mode = 'refused'
+    host.orig_purchase_trenches = function()
+        return 11
+    end
     confirm(env.V2_BestAI_PurchaseTrenches({}, 3, 80, {}) == 11)
     pair(receipts, 5, 'fortify_fallback')
-    fort.run = function(_, _, _, _, _, ctx)
-        ctx.spawn_attempted = true
-        error('partial placement')
-    end
+    mode = 'partial'
     confirm(not env.V2_BestAI_PurchaseTrenches({}, 3, 80, {}))
     pair(receipts, 7, 'fortify_fault')
 end
@@ -326,11 +359,15 @@ if arg[3] == 'ai' then
     test_perception()
     measured_points()
     measured_setup()
-    missing('AI.TGWAI','fault')
-    missing('V2.AIHookSafe','fallback')
+    missing('AI.TGWAI', 'fault')
+    missing('V2.AIHookSafe', 'fallback')
     measured_wire()
-    for id, name in pairs({ IRON_BASTION = 'bastion', ELASTIC_COUNTERPUNCHER = 'elastic',
-        OPERATIONAL_OPPORTUNIST = 'opportunist', SIEGE_BREAKER = 'siege' }) do
+    for id, name in pairs({
+        IRON_BASTION = 'bastion',
+        ELASTIC_COUNTERPUNCHER = 'elastic',
+        OPERATIONAL_OPPORTUNIST = 'opportunist',
+        SIEGE_BREAKER = 'siege',
+    }) do
         measure(true, id, name)
         measure(false, id, name)
     end

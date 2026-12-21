@@ -1116,11 +1116,14 @@ def _late_id(data, strategy):
         head = part.index(b"    local gd =")
         call = f"    h.{strategy}.{method}(ctx, h.merged)".encode()
         require(call in part[head:] and b"gd.V2PersonaId = h.chosen_id" in part)
-        replacement = part[:head] + (
-            f"    if h.{strategy}.{method}(ctx, h.merged) == false then return false end\n"
-            "    local gd = ctx.data()\n"
-            "    gd.V2PersonaId = h.chosen_id\nend\n\n"
-        ).encode()
+        replacement = (
+            part[:head]
+            + (
+                f"    if h.{strategy}.{method}(ctx, h.merged) == false then return false end\n"
+                "    local gd = ctx.data()\n"
+                "    gd.V2PersonaId = h.chosen_id\nend\n\n"
+            ).encode()
+        )
         data = _ai_edit(data, part, replacement)
     return data
 
@@ -1129,29 +1132,37 @@ def _delivery(files):
     prefix = LUA + "AI/V2_Strategies/v2_"
     for role, key in (("adaptive_assault_v6", "plan_timer"), ("counterplay_defense_v8", "tick_timer")):
         path = prefix + role + ".lua"
-        files[path] = _ai_edit(files[path], b"if ctx.timer and s then", f"if ctx.timer and s and not s.{key} then".encode())
+        files[path] = _ai_edit(
+            files[path], b"if ctx.timer and s then", f"if ctx.timer and s and not s.{key} then".encode()
+        )
     for role, strategy in (("attack", "AssaultV6"), ("defense", "DefenseV8")):
         path = prefix + "persona_" + role + ".lua"
         files[path] = _late_id(files[path], strategy)
     defense = prefix + "persona_defense.lua"
     flag = b"free_vision = (p.free_vision == true),"
-    files[defense] = _ai_edit(files[defense], flag, flag + b"\n        fog_honest = p.free_vision ~= true and p.fog_honest ~= false,")
+    files[defense] = _ai_edit(
+        files[defense], flag, flag + b"\n        fog_honest = p.free_vision ~= true and p.fog_honest ~= false,"
+    )
     variety = prefix + "fortify_variety.lua"
     call_site = b"        local base_type = asset.ObjectType"
     files[variety] = _ai_edit(files[variety], call_site, b"        ctx.spawn_attempted = true\n" + call_site)
     fort = prefix + "persona_fortify.lua"
     data = _ai_edit(files[fort], b"    gd.V2PersonaId = chosen_id\n", b"")
     call = b"h.Variety.run(pbm, ai_player, budget, trench_layout, gd, ctx, merged)"
-    files[fort] = _ai_edit(data, b"return " + call, b"local result = " + call + b"\n    if result ~= nil then gd.V2PersonaId = chosen_id end\n    return result")
+    files[fort] = _ai_edit(
+        data,
+        b"return " + call,
+        b"local result = " + call + b"\n    if result ~= nil then gd.V2PersonaId = chosen_id end\n    return result",
+    )
 
 
 def _delegate(entry):
     """No wrapper may replace a stock callback until every dependency loads."""
     stock = "require('AI.TGWAI')"
     begin = entry.index(stock)
-    end = entry.index('local HOST = {',begin)
-    imports = entry[begin+len(stock):end]
-    require(imports.count(' = require(') == 16)
+    end = entry.index("local HOST = {", begin)
+    imports = entry[begin + len(stock) : end]
+    require(imports.count(" = require(") == 16)
     init = """local loaded, result = pcall(require, 'AI.TGWAI')\nlocal stock = loaded and (result == nil or result == true)\n    and type(InitializeAI) == 'function' and type(LoadGameplayData) == 'function'
 local witness_ok, witness = pcall(require, 'AI.V2_TESTPersona')
 if not witness_ok or type(witness) ~= 'table' then return end
@@ -1164,13 +1175,19 @@ local function checked(name)
 end
 """
     gate = "if not witness.delegate(stock, ready, require) then return end\nlocal HOST = { measure = witness,"
-    return entry[:begin] + init + imports.replace(' = require(', ' = checked(') + gate + entry[end+len('local HOST = {'):]
+    return (
+        entry[:begin]
+        + init
+        + imports.replace(" = require(", " = checked(")
+        + gate
+        + entry[end + len("local HOST = {") :]
+    )
 
 
 def _handover(entry):
     # Reuse the exact pristine-manager reset on failed install as well as on reload.
-    start = entry.index("        if type(DefenseManager) == 'table' then",entry.index('    if is_reload then'))
-    end = entry.index('    elseif HOST.active_strategy',start)
+    start = entry.index("        if type(DefenseManager) == 'table' then", entry.index("    if is_reload then"))
+    end = entry.index("    elseif HOST.active_strategy", start)
     rollback = """    if not HOST.disabled then return end
     if HOST.stock_init then InitializeAI = HOST.stock_init end
     if HOST.orig_load_gameplay_data then LoadGameplayData = HOST.orig_load_gameplay_data end
@@ -1180,10 +1197,12 @@ def _handover(entry):
     if HOST.orig_purchase_trenches then PreBattleManager.PurchaseTrenches = HOST.orig_purchase_trenches end
 end
 """
-    restore = 'HOST.restore_stock_methods = function(HOST)\n' + entry[start:end] + rollback
-    entry = entry[:start] + '        HOST.restore_stock_methods(HOST)\n' + entry[end:]
-    marker = 'function V2_BestAI_ActivateFromAIData(is_reload)\n    local HOST = V2_TacEntry_Host()'
-    entry = _ai_edit(entry, marker, restore + marker + '\n    if HOST.disabled or HOST.activating then return false end')
+    restore = "HOST.restore_stock_methods = function(HOST)\n" + entry[start:end] + rollback
+    entry = entry[:start] + "        HOST.restore_stock_methods(HOST)\n" + entry[end:]
+    marker = "function V2_BestAI_ActivateFromAIData(is_reload)\n    local HOST = V2_TacEntry_Host()"
+    entry = _ai_edit(
+        entry, marker, restore + marker + "\n    if HOST.disabled or HOST.activating then return false end"
+    )
     begin = entry.index("    pcall(HOST.active_strategy.install, ctx, params)")
     end = entry.index("    HOST.active_rpc_applied = raw_rpc", begin)
     hook = """    if is_off then HOST.profile = V2_PA_Host else HOST.profile = V2_PD_Host end
@@ -1193,15 +1212,17 @@ end
     end
 """
     entry = entry[:begin] + hook + entry[end:]
-    success = '        if ok_f and res ~= nil then\n'
-    entry = _ai_edit(entry, success, success + '            HOST.measure.fortify(AIData, fort_params.persona_id, require)\n')
-    marker = '            return res\n        end\n'
-    fallback = '        return HOST.measure.stock_fortify(HOST, require, ctx.spawn_attempted, self, player, supply, trenchLayout)\n'
+    success = "        if ok_f and res ~= nil then\n"
+    entry = _ai_edit(
+        entry, success, success + "            HOST.measure.fortify(AIData, fort_params.persona_id, require)\n"
+    )
+    marker = "            return res\n        end\n"
+    fallback = "        return HOST.measure.stock_fortify(HOST, require, ctx.spawn_attempted, self, player, supply, trenchLayout)\n"
     entry = _ai_edit(entry, marker, marker + fallback)
-    guard = 'elseif HOST.orig_om_init == nil and Timer'
-    entry = _ai_edit(entry, guard, 'elseif HOST.orig_om_init == nil and not HOST.deferred_timer_armed and Timer')
+    guard = "elseif HOST.orig_om_init == nil and Timer"
+    entry = _ai_edit(entry, guard, "elseif HOST.orig_om_init == nil and not HOST.deferred_timer_armed and Timer")
     timer = "        local t = Timer:Create('V2BestAIDeferredActivate')"
-    return _ai_edit(entry, timer, '        HOST.deferred_timer_armed = true\n' + timer)
+    return _ai_edit(entry, timer, "        HOST.deferred_timer_armed = true\n" + timer)
 
 
 def _witness(data):

@@ -1,8 +1,10 @@
 -- A receipt module returns its distinct _ack module's value. Mere resolution
 -- of the first name (P121) is not evidence of code reaching this point.
 local names = {
-    IRON_BASTION = 'bastion', ELASTIC_COUNTERPUNCHER = 'elastic',
-    OPERATIONAL_OPPORTUNIST = 'opportunist', SIEGE_BREAKER = 'siege',
+    IRON_BASTION = 'bastion',
+    ELASTIC_COUNTERPUNCHER = 'elastic',
+    OPERATIONAL_OPPORTUNIST = 'opportunist',
+    SIEGE_BREAKER = 'siege',
 }
 local M = {}
 
@@ -28,8 +30,13 @@ end
 
 function M.fortify(gd, id, emit)
     local name = names[id]
-    if name and id == gd.V2PersonaId and fair(gd)
-        and type(gd.V2FortifyDoctrine) == 'string' and gd.V2FortifyDoctrine ~= '' then
+    if
+        name
+        and id == gd.V2PersonaId
+        and fair(gd)
+        and type(gd.V2FortifyDoctrine) == 'string'
+        and gd.V2FortifyDoctrine ~= ''
+    then
         return receipt(emit, 'fortify', name)
     end
     receipt(emit, 'fortify', 'fault')
@@ -44,7 +51,9 @@ function M.stock_fortify(host, emit, attempted, ...)
     end
     local ok, result = pcall(host.orig_purchase_trenches, ...)
     receipt(emit, 'fortify', ok and 'fallback' or 'fault')
-    if ok then return result end
+    if ok then
+        return result
+    end
 end
 
 local function honest(profile)
@@ -55,14 +64,24 @@ local function deliver(host, ctx, params, reload, gd)
     local attack = gd.OffensiveMode == true
     local expected = attack and 'v2_persona_attack' or 'v2_persona_defense'
     local strategy = host.active_strategy
-    if strategy.id ~= expected or not honest(params) then return nil end
+    if strategy.id ~= expected or not honest(params) then
+        return nil
+    end
     gd.V2PersonaId = nil
-    if strategy.install(ctx, params) == false then return nil end
+    if strategy.install(ctx, params) == false then
+        return nil
+    end
     local start = strategy[reload and 'rehydrate' or 'on_init']
-    if start(ctx, params) == false then return nil end
+    if start(ctx, params) == false then
+        return nil
+    end
     local actual = host.profile()
-    if gd.V2PersonaId == params.persona_id and actual.chosen_id == params.persona_id
-        and honest(actual.merged) and fair(gd) then
+    if
+        gd.V2PersonaId == params.persona_id
+        and actual.chosen_id == params.persona_id
+        and honest(actual.merged)
+        and fair(gd)
+    then
         return names[gd.V2PersonaId]
     end
     return nil
@@ -86,7 +105,9 @@ function M.activate(host, ctx, params, reload, gd, emit)
     local ok, name = pcall(deliver, host, ctx, params, reload, gd)
     local delivered = ok and name and receipt(emit, role, name)
     host.activating = nil
-    if delivered then return true end
+    if delivered then
+        return true
+    end
     local restored = rollback(host, ctx)
     host.zero_supplement_cheats(gd)
     gd.V2PersonaId = nil
