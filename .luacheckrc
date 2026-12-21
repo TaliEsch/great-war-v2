@@ -54,7 +54,7 @@ files['mod/Data/luaversions/current/lua/MapScripts/V2_Bread.lua'] = {
 }
 files['mod/Data/luaversions/current/lua/MapScripts/V2_Commission.lua'] = {
     globals = {'Main','V2_StockMain','V2_Initialize','V2_Signal','V2_LoadRuntime',
-               'V2_State','V2_Runtime','V2_Busy','V2_Construction'},
+               'V2_State','V2_Busy','V2_Construction'},
     read_globals = {'Register_Global_Signal','Unregister_Global_Signal', PG = {fields = {'IsLoad'}},
                     PGGame = {fields = {'Get_Campaign_Game_Round','Get_Instance_Name'}},
                     PGServer = {fields = {'Add_Strategic_Region_Effect','Remove_Strategic_Region_Effect'}}}

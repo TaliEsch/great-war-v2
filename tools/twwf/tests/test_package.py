@@ -659,17 +659,22 @@ class FinishTest(unittest.TestCase):
             self.assertEqual((group.tag, link.text), ("AdditionalGameObjectXMLFiles", Path(key).name))
             return files
 
-    def test_commission_sites(self):
+    @staticmethod
+    def _commission_regions():
         # Synthetic starting layout: 105 real towns, two empty controls, 44 spacers.
         root = ET.Element("Regions")
         for i in range(1, 150):
             region = ET.SubElement(root, "Region", Id=str(i))
-            prefix = "Strategic" if i <= 105 else "Spacer"
+            prefix = "Strategic" if i <= package.TOWN_COUNT else "Spacer"
             ET.SubElement(region, "ObjectTypeName").text = f"{prefix}_Region_{i}"
-            if i <= 105:
+            if i <= package.TOWN_COUNT:
                 ET.SubElement(region, "StartingOwnerFaction").text = package.DEPOT_FACTIONS[0]
-            if 40 <= i <= 60:
+            if i in range(40, 61):
                 ET.SubElement(ET.SubElement(region, "StartingStructures"), "Entry").text = package.DEPOT_ID
+        return root
+
+    def test_commission_sites(self):
+        root = self._commission_regions()
         before = ET.tostring(root)
         after = before.replace(package.DEPOT_ID.encode(), package.READY_ID.encode())
         name = "CAMPAIGN_STRATEGIC_ALLIES_01"

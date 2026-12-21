@@ -4,7 +4,7 @@
 - Offline only: `Reserve.install(rt,manager,Picket.reader(host,report),active)` on one fresh tactical commander before purchases. Single enabled `block` rule; give the host the same `blockData` as `cfg`. No live entry in this module.
 - [Handover](../MapScripts/V2_Handover.lua) calls `Hooks.battle(runtime,adapter)` for `phase`, `setup`, `tick`, `choice` and `close` callbacks.
 - `MapScripts/V2_Campaign.lua` loads stock once and loads V2 libraries before startup.
-- `Hooks.start(runtime,round,saved,loading,register,unregister,handler)` returns a Store root. `Hooks.receive(runtime,root,round,data,params)` normalizes a report for Core or logs a stock trace.
+- `Hooks.start(runtime,round,saved,loading,register,unregister,handler)` returns a Store root. `Hooks.signal(runtime,root,clock,data,params)` supplies the observed round or nil to `Hooks.receive(runtime,root,round,data,params)`, which normalizes a report for Core or logs a stock trace.
 - Example normalized input: `Core.dispatch(rt,root,{kind='round',round=5})`.
 - Modules are ordered `{rule=...,data=...}` pairs; see `Mechanics/README.md`.
 - `Config.lua` sets default-off enablement, schema and budgets. Log uses `log_prefix` (default `V2 memory `).

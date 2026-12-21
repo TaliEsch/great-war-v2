@@ -47,8 +47,8 @@ function V2_Signal(data, params)
     end
     V2_Busy = true
     local ok = pcall(function()
-        local read, round = pcall(PGGame.Get_Campaign_Game_Round)
-        V2_Runtime.hooks.receive(V2_Runtime, V2_State, read and round or nil, data, params)
+        local runtime = V2_LoadRuntime()
+        runtime.hooks.signal(runtime, V2_State, PGGame.Get_Campaign_Game_Round, data, params)
     end)
     V2_Busy = false
     if not ok then
@@ -63,11 +63,9 @@ function V2_Initialize()
     end
     local saved = V2_State
     V2_State = nil
-    if PG.IsLoad then
-        V2_Runtime = V2_LoadRuntime()
-    end
-    V2_State = V2_Runtime.hooks.start(
-        V2_Runtime,
+    local runtime = V2_LoadRuntime()
+    V2_State = runtime.hooks.start(
+        runtime,
         PGGame.Get_Campaign_Game_Round(),
         saved,
         PG.IsLoad,
@@ -86,5 +84,3 @@ function Main()
     end
     V2_Busy = false
 end
-
-V2_Runtime = V2_LoadRuntime()

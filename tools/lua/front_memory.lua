@@ -284,7 +284,10 @@ local function trial(options)
         return load(path .. file, e)
     end
     function e.require(key)
-        assert(not loaded[key] or ((e.PG.IsLoad or options.bread) and key:match('^V2%.')), key)
+        assert(
+            not loaded[key] or ((e.PG.IsLoad or options.bread or options.commission) and key:match('^V2%.')),
+            key
+        )
         loaded[key] = true
         local value = read_module(key)
         if options.wound and key == 'V2.Mechanics.carryData' then
@@ -334,7 +337,14 @@ local function trial(options)
     end
     load(path .. 'MapScripts/' .. main_script() .. '.lua', e)
     confirm(e.Misc == misc and e.PGGame == game) -- private validation relies on the stock imports
-    local rt = e.V2_Runtime
+    local function runtime()
+        if options.commission then
+            confirm(e.V2_Runtime == nil)
+            return e.V2_LoadRuntime()
+        end
+        return e.V2_Runtime
+    end
+    local rt = runtime()
     local function check_libraries()
         for _, library in ipairs({
             rt.hooks,
@@ -374,7 +384,7 @@ local function trial(options)
             end
         end
         e.Main()
-        rt = e.V2_Runtime
+        rt = runtime()
         if options.writes and e.V2_State then
             rt.config.effects, rt.apply = true, record
         end
@@ -421,6 +431,7 @@ local function trial(options)
     local function send(kind, data)
         local sub = confirm(subscriptions[kind])
         sub.handler(data, sub.params)
+        confirm(not options.commission or e.V2_Runtime == nil)
         confirm(markers[#markers] ~= 'V2 memory signal error' and markers[#markers] ~= 'V2 depot signal error')
     end
     local function advance(n)
@@ -443,7 +454,7 @@ local function trial(options)
             )
         else
             e.Main()
-            rt = e.V2_Runtime
+            rt = runtime()
         end
         confirm(e.V2_State and e.V2_State ~= saved and e.V2_State.round == round)
     end

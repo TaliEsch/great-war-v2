@@ -366,10 +366,12 @@ DEPOT_FACTIONS = ("Faction1_Strategic", "Faction2_Strategic")
 DEPOT_TECH = "TECH_NODE_Storage_And_Preservation_1"
 
 
-def _unlocks(*, site):
+def _unlocks(*, site=False, ready=False):
     """The entire collection being replaced, before or after adding the site."""
-    opening = '<FactionBuildableTypesUnlocked overwrite="">' if site else "<FactionBuildableTypesUnlocked>"
+    opening = '<FactionBuildableTypesUnlocked overwrite="">' if site or ready else "<FactionBuildableTypesUnlocked>"
     types = (f"<entry>{SITE_ID}</entry>" if site else "") + f"<entry>{DEPOT_ID}</entry>"
+    if ready:
+        types += f"<entry>{READY_ID}</entry>"
     entries = (f"<entry><Faction>{name}</Faction><Types>{types}</Types></entry>" for name in DEPOT_FACTIONS)
     return opening + "".join(entries) + "</FactionBuildableTypesUnlocked>"
 
@@ -453,11 +455,6 @@ def _depot_request(*, historical):
             "<StrategicStructureComponent><TurnsToBuild>2</TurnsToBuild></StrategicStructureComponent>"
             "</ObjectTypeClass></ObjectTypeList>"
         )
-    factions = "".join(
-        f'<ObjectTypeClass Name="{name}" Modify=""><FactionComponent><BuildableStrategicStructureObjects append="">'
-        f"<entry>{SITE_ID}</entry></BuildableStrategicStructureObjects></FactionComponent></ObjectTypeClass>"
-        for name in DEPOT_FACTIONS
-    )
     return (
         f'<ObjectTypeList><ObjectTypeClass Name="{SITE_ID}" Classification="StrategicStructure" Variant="{DEPOT_ID}">'
         "<EncyclopediaComponent><ObjectNameTextID>TEXT_V2_DEPOT_SITE</ObjectNameTextID>"
@@ -465,9 +462,23 @@ def _depot_request(*, historical):
         "<EncyclopediaDescriptionTextID>TEXT_V2_DEPOT_SITE_DESC</EncyclopediaDescriptionTextID></EncyclopediaComponent>"
         "<StrategicStructureComponent><Level>0</Level><RegionSupplyCapModifier>0</RegionSupplyCapModifier>"
         "<EnemyEspionageTheftSupplyReduction>0</EnemyEspionageTheftSupplyReduction><TurnsToBuild>0</TurnsToBuild>"
-        f"<UpgradesTo>{DEPOT_ID}</UpgradesTo></StrategicStructureComponent></ObjectTypeClass>{factions}"
-        f'<ObjectTypeClass Name="{DEPOT_TECH}" Modify=""><TechTreeNodeComponent>{_unlocks(site=True)}'
-        "</TechTreeNodeComponent></ObjectTypeClass></ObjectTypeList>"
+        f"<UpgradesTo>{DEPOT_ID}</UpgradesTo></StrategicStructureComponent></ObjectTypeClass>{_depot_access(SITE_ID)}"
+        "</ObjectTypeList>"
+    )
+
+
+def _depot_access(extra):
+    """Apply the same extra build registration to both factions and their shared unlock."""
+    require(extra in (SITE_ID, READY_ID))
+    factions = "".join(
+        f'<ObjectTypeClass Name="{name}" Modify=""><FactionComponent><BuildableStrategicStructureObjects append="">'
+        f"<entry>{extra}</entry></BuildableStrategicStructureObjects></FactionComponent></ObjectTypeClass>"
+        for name in DEPOT_FACTIONS
+    )
+    unlocks = _unlocks(site=extra == SITE_ID, ready=extra == READY_ID)
+    return (
+        f'{factions}<ObjectTypeClass Name="{DEPOT_TECH}" Modify=""><TechTreeNodeComponent>{unlocks}'
+        "</TechTreeNodeComponent></ObjectTypeClass>"
     )
 
 
@@ -2033,8 +2044,11 @@ REGIONS = "Data/XML/Strategic/V2_Regions_1916.xml"
 REGION_DIGEST = "fbdbf907d4b5fa47308ba7335ece8ccf05fe3d3a3594ebd3a6f1256f975a5b3a"
 
 
+REGION_COUNT, TOWN_COUNT, OPEN_DEPOTS = 149, 105, 21
+
+
 def _commission_towns(root):
-    require(root.tag == "Regions" and len(root) == 149)
+    require(root.tag == "Regions" and len(root) == REGION_COUNT)
     towns = []
     existing = set()
     for node in root:
@@ -2051,7 +2065,7 @@ def _commission_towns(root):
                 and node.find("StartingStructures") is None
             )
         towns.append(region)
-    require(len(towns) == 105 and {8, 34} <= set(towns))
+    require(len(towns) == TOWN_COUNT and {8, 34} <= set(towns))
     return sorted(towns)
 
 
@@ -2059,7 +2073,7 @@ def _commission_start(src):
     depot_stock(src)
     stock = (src / "xml/Strategic/Regions_1916.xml").read_bytes()
     # Pin the complete resulting file, including untouched corps, spacers, owners and higher tiers.
-    require(stock.count(DEPOT_ID.encode()) == 21)
+    require(stock.count(DEPOT_ID.encode()) == OPEN_DEPOTS)
     campaign = stock.replace(DEPOT_ID.encode(), READY_ID.encode())
     require(digest(campaign) == REGION_DIGEST)
     return campaign
@@ -2069,6 +2083,10 @@ def commission_archive(rev, out, validate):
     """Pay for the works first. Preserve all already-open depots in the private Allied start."""
     files = _allied_files(rev, "commission", "Works")
     files[REGIONS] = _commission_start(WORK / "game/ModTools/src")
+    objects = "Data/XML/V2_Commission.xml"
+    tree = ET.fromstring(files[objects])
+    tree.extend(ET.fromstring(f"<ObjectTypeList>{_depot_access(READY_ID)}</ObjectTypeList>"))
+    files[objects] = xml_bytes(tree)
     towns = _commission_towns(ET.fromstring(files[REGIONS]))
     key = LUA + "V2/Mechanics/commissionData.lua"
     controls = b"{ 8, 34 }"

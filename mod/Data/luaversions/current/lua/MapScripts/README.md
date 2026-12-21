@@ -1,7 +1,7 @@
 # Engine entries · skirmish previews, campaign observer and HQ relief
 
 ## Interface
-- `V2_Commission.Main` follows stock Allied 1916, with exactly three subscriptions. The only write adapter adds or removes the named regional construction lock. No purchase, price, grant or automatic opening.
+- `V2_Commission.Main` follows stock Allied 1916, with exactly three subscriptions. Build the runtime locally at startup and per signal. Save only plain state, never loaded modules. The only write adapter adds or removes the named regional construction lock. No purchase, price, grant or automatic opening.
 - [Joints](V2_Joints.lua) reads one current unnumbered Basic by tactical ID. Fresh sets for point 0, point 1 and all. Return ID → two-bit string, no references or writes. Reject invalid objects, duplicates, overflow or differing unions. Empty is not a clearance.
 - [Bread](V2_Bread.lua) runs stock Allied Main first, registers two report listeners on a fresh opening and consumes the request before starting one native event. No Lua payment or catch-up.
 - [Handover](V2_Handover.lua) wraps stock setup, phase, expiry and resolution callbacks. [Hooks.battle](../V2/README.md) runs [relief](../V2/Mechanics/README.md).

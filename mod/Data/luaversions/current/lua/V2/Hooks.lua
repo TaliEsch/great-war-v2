@@ -56,6 +56,18 @@ function hooks.start(runtime, round, saved, loading, register, unregister, handl
     return root
 end
 
+-- Keep the registered globals free of upvalues. A broken clock is an unknown round,
+-- not permission to use the saved month or skip ownership invalidation.
+---@param runtime V2Runtime
+---@param root V2Root
+---@param clock fun():integer
+---@param data V2SignalData
+---@param params {kind:string}
+function hooks.signal(runtime, root, clock, data, params)
+    local read, round = pcall(clock)
+    runtime.hooks.receive(runtime, root, read and round or nil, data, params)
+end
+
 ---@param runtime V2Runtime
 ---@param root V2Root
 ---@param round integer?

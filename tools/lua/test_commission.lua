@@ -53,7 +53,8 @@ return function(trial, confirm)
         tick()
         confirm(calls[3] == 'remove:' .. control and not next(e.V2_State.active))
         saved.state.active[town].expires = 7
-        confirm(not pcall(e.V2_Runtime.store.start, e.V2_Runtime, 4, saved.state, true))
+        local rt = e.V2_LoadRuntime()
+        confirm(not pcall(rt.store.start, rt, 4, saved.state, true))
     end
     local function lost_owner()
         local e, send, tick, _, calls = trial({ commission = true })
