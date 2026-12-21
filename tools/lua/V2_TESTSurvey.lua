@@ -134,6 +134,9 @@ local function onTick()
             elapsed = elapsed + 1
         end
         half = not half
+        if sites and not pages and elapsed == observeAt then
+            half = false -- Align the page cadence to the observation, even on an odd tick.
+        end
         if not half then
             refresh()
         end

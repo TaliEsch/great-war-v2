@@ -1,6 +1,5 @@
 -- One pre-battle snapshot. Do not treat proximity, an exposed socket or a path as an attachment.
--- P118 could not distinguish missing centres from a changed line. Keep the
--- reasons per site, but never use an incomplete census to query a connection.
+-- Report each missing or changed site; never query links on an incomplete line.
 local function status(previous, tag, angle, owner, flags)
     if previous then
         return 'dup'
@@ -10,7 +9,9 @@ local function status(previous, tag, angle, owner, flags)
         return owner
     elseif flags ~= '001' then
         return flags
-    elseif not angle or math.abs(angle - 270) >= 0.5 then
+    elseif not angle then
+        return '?'
+    elseif math.abs(angle - 270) >= 0.5 then
         return 'dir'
     end
     return 'ok'

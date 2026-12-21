@@ -526,6 +526,8 @@ local function jointRows(env)
     confirm(not pcall(query, 102))
     points.all[4] = refs[102]
     confirm(render(read)[1] == 'X links +1 self 01')
+    refs[101].facing = nil
+    confirm(render(read)[2] == 'W:? X:ok E:ok')
     refs[101].facing = 90
     confirm(render(read)[2] == 'W:dir X:ok E:ok')
     refs[101].facing = 270
@@ -539,11 +541,13 @@ end
 
 local function missingLine()
     local env = environment()
-    local refs, _, calls = jointsFixture(env)
+    local refs = jointsFixture(env)
+    local calls = 0
     local read = load('tools/lua/V2_TESTWork.lua', env)
     local cfg = { siteX = 3380, siteY = 13220 }
-    local render =
-        load('tools/lua/V2_TESTJoints.lua', env)(env.PGGame.Collect_Trench_Objects_Connected_To_Point, cfg)
+    local render = load('tools/lua/V2_TESTJoints.lua', env)(function()
+        calls = calls + 1
+    end, cfg)
     refs[101].x, refs[102].name, refs[103].Damaged = 1458, 'Firing_Trench_Basic_01', true
     local rows = render(read)
     confirm(#rows == 2 and rows[1] == 'D10 F3 B2 2' and rows[2] == 'W:- X:B01 E:011')
@@ -551,16 +555,16 @@ local function missingLine()
     confirm(render(read)[2] == 'W:F1 X:dup E:-')
     env.PGGame.Get_Object_By_Name = function() end
     confirm(render(read)[1] == 'D10 Work ?hq')
-    confirm(render(false)[1] == 'D10 error' and calls() == 0)
+    confirm(render(false)[1] == 'D10 error' and calls == 0)
 end
 missingLine()
 
-local function delayed(fault)
+local function delayed(delay, fault)
     local _, env = fixture('unbound')
-    local ticks, reads = 0, 0
+    local ticks, reads, observed = 0, 0, nil
     local function census()
-        confirm(ticks == 10)
         reads = reads + 1
+        observed = ticks
         error('failed census')
     end
     env.CTrenchPauseTimer = function()
@@ -568,13 +572,13 @@ local function delayed(fault)
     end
     env.GamePhaseStarted_Handler = function() end
     env.SetObjectiveText = env.GamePhaseStarted_Handler
-    load(survey, env)(nil, nil, nil, census, nil, 10)
+    load(survey, env)(nil, nil, nil, census, nil, delay)
     env.GamePhaseStarted_Handler(pre)
     env.CTrenchPauseTimer()
     ticks = 0
     env.MapData.CurrentModeStringCheck = 'CAMPAIGN'
     env.SetObjectiveText()
-    for _ = 1, 9 do
+    for _ = 1, delay - 1 do
         env.CTrenchPauseTimer()
     end
     confirm(reads == 0)
@@ -589,11 +593,12 @@ local function delayed(fault)
     for _ = 1, 20 do
         env.CTrenchPauseTimer()
     end
-    confirm(reads == (fault and 0 or 1))
+    confirm(reads == (fault and 0 or 1) and (fault or observed == delay))
 end
-delayed()
-delayed('mode')
-delayed('battle')
+delayed(9)
+delayed(10)
+delayed(10, 'mode')
+delayed(10, 'battle')
 
 local function pages(env, hud, rows, count, calls)
     env.PGGame.Get_Player_Supply = function()
