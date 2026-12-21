@@ -1,9 +1,9 @@
-# Lead handoff · 21 Dec 2026 · 06:10 UTC
+# Lead handoff · 21 Dec 2026 · 06:39 UTC
 
 ## Current state
 - **[7/14 mechanics](PROGRESS.md), 0/8 complete systems.** [Volunteer railheads](docs/tests/E92.md) and [Bread for Amiens](docs/tests/E104.md) verified since yesterday’s rotation. Next growth due **23 Dec 01:13 UTC**. No milestone credit. Full Deep Front verification by then is at risk.
 - **[Deep Front](PLAN.md#what-to-do-next--persistent-ground-and-a-measurable-campaign-choice) first.** A 4→3 push reached the real second Thionville field and placed one intact Basic. Damage did not hold in a later test. Check the original connections while damage is blocked.
-- [E108](docs/tests/E108.md) could not identify the line at X. [P119/E109](workers/P119-contract.md) last read-only deployment check next. P118 spent and pinned. No retries of the two-step drill. No paid turn yet.
+- [E108](docs/tests/E108.md) could not identify the line at X. [P119/E109](workers/P119-contract.md) agreed the final read-only deployment check. **HOLD: sealed, not pinned or played.** P118 spent and still pinned. No retries of the two-step drill. No paid turn yet.
 - Slot 2 open. Only the opening Home Front choice was authorized. Better AI implementation parked until last, including forts. Its ledger clock is historical. No tooling dispatch or map batch.
 - **[22 Dec trial cancelled](OWNER-DECISIONS.md#20-dec--owner-rulings-afternoon).** Keep daily integrated builds. Day 7 tagged, staged and played; Day 8 next. At least through mid-January, no freeze or fixed deadline.
 
@@ -17,21 +17,25 @@
 - Cut [Siege Trains](docs/tests/E90.md) and [Ration Sidings](docs/tests/E91.md). No more railhead, depot, About Face, salvage, stored offset or [same-town weather](docs/tests/E75.md) tests. [Bread](docs/tests/E104.md) charged 400 Gold or 200 Supply once on Continue. No save proof. Agent Housing labels changed after [E83](docs/tests/E83.md); check against Shadows in the Night before integration.
 
 ## Workers in flight
-- [P119](workers/P119.md) and [E109](workers/E109.md) briefs ready. No live release, ticket or reservation. P118/E108 and P117/E107 merged and retired.
+- [P119](workers/P119.md) `w/P119` at `c511c86`: operator ready, waiting for fresh slot, pin, safety checks and explicit release. Empty phase log. No launch or ticket. Released 06:40–07:20 reservation unused at rotation.
+- [E109](workers/E109.md) `w/E109` at `c511c86`: independent evaluator, marker access only. Wait for separate clearance after cleanup, coverage checks and committed P report. No live operations. P118/E108 and P117/E107 merged and retired.
 - W72 `w/W72` smoothing (#224 closed unmerged) and W83 `w/W83` consolidation stopped. Preserve both, private oracles, join and Meuse editor rooms. No dispatch.
 
 ## Next actions in order
-1. Build `--TEST joints` on merged master. Dispatch P119/E109 on HOLD. Require agreement on **ten** scoped blobs, seal, controls, timing and stop plan. Independently open both original markers with the actual viewers. General V2_TEST joints must now show JOINTS / D10, not FIELD / JOINTS.
-2. Check ordinary slot through the private handoff with Claude, helper identities, pause, locks, guard, build 17044257, memory, disk and scheduler. Only on clearance pin the Joints ZIP in place of P118. Repeat preflight, arm lead safety alert and release **only P119**. One isolated offline foreground 30-minute heavy claim. No concurrent work through cleanup.
+1. Resume the two existing sessions on HOLD. Merge master into both clean branches. All three parties agreed the ten scoped blobs, seal, controls and stop plan and read both original markers. Reconfirm after rotation using `/tmp/opencode/settled21/next`, `inherited` and the original `access-check` and `access.png` via `functions.read`. Ignore the other marker pair. No rebuild or redispatch.
+2. Reserve a new ordinary slot via `../DLL-HANDOFF.md`. Recheck `../RUNNER-SAFETY.md`, helper identities, pause, idle locks, guard, build 17044257, memory, disk and scheduler. Only on clearance pin the Joints ZIP in place of P118. Repeat preflight, arm lead safety alert and release **only P119**. One isolated offline foreground 30-minute heavy claim. No concurrent work through cleanup.
 3. [P119](docs/tests/joints.md): record the D10 counts and site states, then verify the two ends of X and each reciprocal contact at W and E, all extra connections and setup in one untouched deployment. No tactical orders, camera, Begin, save or extension. A missed reading is not an empty network. No third deployment package.
-4. Check exit, peak, drain, removal, restoration, manifest, time coverage, launcher and P report before E109 release. Independent verdict only. Neither this control nor a single placement can promote Deep Front. Check C4 status with Claude before changing the damage rule.
+4. Check exit, peak, drain, removal, restoration, manifest, time coverage, launcher and P report before E109 release. Independent verdict only. Neither this control nor a single placement can promote Deep Front.
+5. Check C4 status with Claude before changing the damage rule. If still blocked, the two [Meuse side arrivals](maps/meuse/README.md) need movement evidence, not more editor work. Check existing logs before proposing a separate test.
 
 ## Operational pins
+- **P119 ready, NOT pinned:** `c511c8655005`, `work/TEST-7qvs6zlm/V2-TEST-joints-c511c8655005.zip`, SHA-256 `6bcd5079b444dbb69321aad1c1468fdb66d78ca67c2802a3c794cdda9a17c51e`, 15/15 internal hashes, 13 mod files. General **V2_TEST joints**, tile **JOINTS / D10**. P118 has the same name but **FIELD / JOINTS**. Never trust Loaded alone.
 - **P118 spent, still pinned:** `e6dc4689a445`, `work/TEST-l5oa_dd7/V2-TEST-joints-e6dc4689a445.zip`, SHA-256 `5ead13ba66cfc6e8e82842898dba66f365002b231be123ca7569b5cc9ee7a78f`, 15/15 internal hashes, 13 mod files. Normal exit, peak 86.750°C, restored 05:55:09 UTC, 66/66 logs.
 - **Day 7 spent** `841309b5388a`, `work/integrated-gwj3wa6s/V2-integrated-841309b5388a.zip`, SHA-256 `2c599bf8c69085f15bb3bccf8c1092816ba950d69e96ac20bab9f25eaad69269`, 43/43 hashes. Normal exit, peak 79°C, restored 02:05:01 UTC, 66/66 logs. General 0.13 matches all 41 Day 6 mod files. No TEST in dailies.
 - Historical pins only: `git show e6dc468:HANDOFF.md` (P117 and 20 Dec), `git show fcf6017:HANDOFF.md` (19 Dec), `git show ec9db51:HANDOFF.md` (crossing and both daily inputs), `git show e95aa98:HANDOFF.md` (retired depot kits). Never restore spent pins. Cancelled trial `v2-day4.2` archived only. Fresh starts only; [Relief reload risks and glare](PROGRESS.md#known-debt).
 
 ## Risks and gotchas
-- [Worker rules](workers/README.md), `../RUNNER-SAFETY.md` and [checked route](docs/tests/fast-return.md). Passive notices only. Log each fresh foreground check at +150 and any +180 per client, before manager, on return and after reading. Checked manager first client, explicit tooltip on restart and exit. Never guess near newsletter. Watch 15/30 s and 20/17/10/7 min gates.
+- Review the actual private helpers, not `dry/`. `/tmp/opencode/settled21/next` lists the pin, alarm, monitor, closure and grading sequence. P’s `/tmp/opencode/P119/` claim and safety checks assume the existing session. Any mismatch: hold. No pin change without all guards.
+- [Worker rules](workers/README.md), `../RUNNER-SAFETY.md` and [checked route](docs/tests/fast-return.md). Passive notices only. Log each fresh foreground check at +150 and any +180 per client, before manager, on return and after reading. Startup focus must resolve by +10 s on each client. Checked manager first client only, explicit tooltip on restart and exit. Never guess near newsletter. Watch 15/30 s and 20/17/10/7 min gates.
 - Quiet means no input or captures; keep watching safety. [Thermal stops](OWNER-DECISIONS.md#17-dec--short-loading-spikes) bind. On abort P flushes standalone `STOP` immediately; no further input or capture. Confirm acknowledgement and closure. No other use of that word in phase notes. Allow 180 s for drain. Never follow crash links or read dumps.
 - Heavy scheduler for builds and checks. Physical TMPDIR `../lead-pr-scratch.mDYDZQaQ`. Review `/tmp/opencode/rain19/check` and `/tmp/opencode/dec18-squash`. Only `../pr-open` with plain `--why` and `../pr-merge`. Both trees and full duplicate reports, exact-tip review and green checks even for notes. No direct master changes.
