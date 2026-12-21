@@ -12,3 +12,7 @@ This checks two joints in one line. It cannot prove durable attachments, transpo
 ## P108q · 21 December
 
 Gemini saw both reciprocal pairs (`1:0/0:1`) and one eastern branch unchanged from May Begin to settlement. 95 records and 30 strip IDs, one wound. The scoped omission fired at 32/2. June accepted centre and west for free and showed a joint, but the same-tick census saw only five connectors and no western Basic. The engine marked the old end for deletion before the read and removed it afterwards. Likely interrupted iteration, not proof of a missing trench. No east attempt, wound or second joint. Clean exit and withdrawal. Next: verify returned objects and links directly before any further placement. Defer the complete census until deployment.
+
+## P108w · 21 December
+
+Gemini reports a clean exit and both joints `1:0/0:1` intact after the move. May had one extra contact east. June rebuilt only the three empty Basics, not that branch. At deployment all eight sockets were present. After ten ticks they remained, with six extra German sockets farther north. X held `011` at 401.5/800, French Supply stayed 1,125 and the close view showed both joins. No purchase or Begin. P108v reached the same view but timed out on exit. Both restored. Not proof of a complete network, reversal or safe turning.
