@@ -1585,7 +1585,7 @@ class FinishTest(unittest.TestCase):
         self.assertEqual([k for k, body in files.items() if b"Get_Trench_Links" in body], [reader])
         self.assertIn(b"Set_Native_Recreate(false, 32, 2)", files[scripts + "V2_TESTAdvance.lua"])
         self.assertEqual(files[control], plain[control].replace(b"connected = false,", b"connected = true,"))
-        self.assertEqual(ET.fromstring(files[META]).findtext("ModInfo/Name"), "V2_TEST line")
+        self.assertEqual(ET.fromstring(files[META]).findtext("ModInfo/Name"), "V2_TEST c5")
         for leaf in ("A", "B"):
             name = scripts + f"V2_Front{leaf}.lua"
             reader_arg = b",require('MapScripts.V2_TESTLinks')"

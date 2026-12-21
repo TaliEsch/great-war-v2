@@ -416,7 +416,7 @@ return function(trial, confirm, root, source, host, factory, mailbox, begin, pat
             verify(log, expected, fault, damaged)
         end
     end
-    if not source or mode == 'line' then
+    if not source or mode == 'c5' then
         run('P108i',nil,true,2,false,3)
         run('charged','blocked damage',true,1,false,1)
         run('refused west','blocked damage',true,1,false,2)

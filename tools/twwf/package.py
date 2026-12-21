@@ -1366,7 +1366,7 @@ def advance_files(rev, *, damage=False, restart=False, connected=False):
         b"require('MapScripts.V2_TESTPlace')(require('MapScripts.V2_TESTWork')" + adapter + reader + b")\n"
     )
     if connected:
-        _test_identity(files, "line", "Allied 1916. Follow the captured line behind X.", "LINE   /   X", "THIONVILLE    /    TWO BATTLES")
+        _test_identity(files, "c5", "Allied 1916. Follow the captured line behind X.", "LINE   /   X", "THIONVILLE    /    TWO BATTLES")
     elif restart:
         _test_identity(
             files,
@@ -1402,7 +1402,7 @@ def advance_archive(rev, out, validate, *, damage=False, restart=False, connecte
     files = advance_files(rev, damage=damage, restart=restart, connected=connected)
     layers = field.baked(WORK / "advance", docs[assets], docs[layout], WORK / "game/ModTools/src")
     require(files.keys().isdisjoint(layers))
-    mode = "line" if connected else "c6" if restart else "c4" if damage else "c3"
+    mode = "c5" if connected else "c6" if restart else "c4" if damage else "c3"
     return _test_archive(rev, out, files | layers, mode, validate)
 
 
@@ -1773,7 +1773,7 @@ def _test_archive(rev, out, files, name, validate):
         "c1": REVISIT_GUIDE,
         "c3": ADVANCE_GUIDE,
         "c4": DAMAGE_GUIDE,
-        "line": LINE_GUIDE,
+        "c5": LINE_GUIDE,
         "c6": RELOAD_GUIDE,
         "carry": CARRY_GUIDE,
         "switch": SWITCH_GUIDE,

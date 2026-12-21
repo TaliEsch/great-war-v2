@@ -2,7 +2,7 @@
 local host_fixture, confirm, support = dofile('tools/lua/harness.lua')
 local path, source = arg[1] or 'mod/Data/luaversions/current/lua/', arg[2]
 local load, sandbox, restricted, engine = host_fixture(source)
-local second = arg[3] == 'c3' or arg[3] == 'c4' or arg[3] == 'c6' or arg[3] == 'line'
+local second = arg[3] == 'c3' or arg[3] == 'c4' or arg[3] == 'c6' or arg[3] == 'c5'
 local function noop() end
 local function no()
     return false
