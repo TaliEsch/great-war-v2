@@ -56,6 +56,9 @@ local function extra(rows, buildings, centre, line)
     for i, id in ipairs(ids) do
         local site = buildings[id]
         local tag = site and site.name:match('^COMMUNICATION_TRENCH_TRIANGLE_TEST_(0[1-5])$')
+        if site and site.name == 'COMMUNICATION_TRENCH_TRIANGLE_TEST' then
+            tag = ''
+        end
         rows[#rows + 1] = '+' .. i .. ' #' .. id .. ' X>' .. centre[id]
         rows[#rows + 1] = tag and ('C' .. tag .. ' ' .. site.point) or 'Unknown attachment'
     end

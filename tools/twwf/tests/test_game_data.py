@@ -265,30 +265,23 @@ Known_Timer()
 
     def test_handover_getters_require_exact_entry_and_private_export(self):
         source = "return PGGame.Get_Trench_Occupied_By_Company(1)"
+        self.check_reader_scope("Handover", source, "PGServer.Kill_Object(1)")
+
+    def test_point_queries_are_scoped_to_the_joint_reader(self):
+        source = "return PGGame.Collect_Trench_Objects_Connected_To_Point(1, 2, 0)"
+        self.check_reader_scope("Joints", source, "PGGame.Get_Object_Owner_Player(1)")
+
+    def check_reader_scope(self, name, source, forbidden):
         self.script.write_text(source)
         with self.assertRaisesRegex(ValueError, "undocumented Lua"):
             data.check_lua(self.mod, None, None)
-        path = self.script.parent / "MapScripts/V2_Handover.lua"
+        path = self.script.parent / f"MapScripts/V2_{name}.lua"
         path.parent.mkdir()
         self.script.rename(path)
         self.assertEqual(data.check_lua(self.mod, None, None), 1)
         with self.assertRaisesRegex(ValueError, "undocumented Lua"):
             data.check_lua(self.mod, self.stock, self.manual)
-        path.write_text("PGServer.Kill_Object(1)")
-        with self.assertRaisesRegex(ValueError, "undocumented Lua"):
-            data.check_lua(self.mod, None, None)
-
-    def test_point_queries_are_scoped_to_the_joint_reader(self):
-        self.script.write_text("return PGGame.Collect_Trench_Objects_Connected_To_Point(1, 2, 0)")
-        with self.assertRaisesRegex(ValueError, "undocumented Lua"):
-            data.check_lua(self.mod, None, None)
-        path = self.script.parent / "MapScripts/V2_Joints.lua"
-        path.parent.mkdir()
-        self.script.rename(path)
-        self.assertEqual(data.check_lua(self.mod, None, None), 1)
-        with self.assertRaisesRegex(ValueError, "undocumented Lua"):
-            data.check_lua(self.mod, self.stock, self.manual)
-        path.write_text("PGGame.Get_Object_Owner_Player(1)")
+        path.write_text(forbidden)
         with self.assertRaisesRegex(ValueError, "undocumented Lua"):
             data.check_lua(self.mod, None, None)
 

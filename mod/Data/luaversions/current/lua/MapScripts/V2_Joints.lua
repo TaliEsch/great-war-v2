@@ -1,5 +1,6 @@
 -- Observe the two ends of one straight Basic, not a route through the network.
 -- IDs belong to this tactical snapshot only. No retained handles or player orders.
+-- SetupPGGlobals reserves 32767 as the invalid object ID.
 local function checked(id)
     assert(
         type(id) == 'number' and id > 0 and id < 2 ^ 31 and id ~= 32767 and id == math.floor(id),
@@ -23,6 +24,7 @@ local function attached(ref, index)
     for other in PGGame.ObjectSet_Values(set) do
         local id = identity(other)
         count = count + 1
+        -- Bound a suspect collector to 16 hits per query, well above the six expected here.
         assert(count <= 16 and not ids[id], 'duplicate or excess connection')
         ids[id] = true
     end

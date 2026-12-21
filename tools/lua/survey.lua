@@ -471,6 +471,37 @@ local function jointsFixture(env)
     end
 end
 
+local function unusualJoints(refs, points, query, render, read)
+    points.all[4] = refs[102]
+    confirm(not pcall(query, 102)) -- all-points query alone saw the source
+    points.all[4] = nil
+    points[1][2] = refs[103]
+    confirm(query(102)[103] == '11' and render(read)[6] == 'X>E 11 E>X 01')
+    points[1][2] = nil
+    local name = refs[104].name
+    refs[104].name = 'COMMUNICATION_TRENCH_TRIANGLE_TEST'
+    confirm(render(read)[8] == 'C 4100,12820')
+    refs[104].name = 'COMMUNICATION_TRENCH_TRIANGLE_TEST_06'
+    confirm(render(read)[8] == 'Unknown attachment')
+    refs[104].name = name
+    local contacts, union = points[0], points.all
+    local many = { refs[103], refs[104] }
+    for i = 1, 4 do
+        many[#many + 1] = { id = 104 + i }
+    end
+    points[0], points.all = many, { refs[101], unpack(many) }
+    local rows = render(read)
+    confirm(#rows == 6 and rows[1] == 'X links +5 self 00')
+    for i = 7, 16 do
+        many[i] = { id = 104 + i }
+    end
+    points[1], points.all = {}, many
+    confirm(query(102)[120] == '10')
+    many[17] = { id = 121 }
+    confirm(not pcall(query, 102))
+    points[0], points[1], points.all = contacts, { refs[101] }, union
+end
+
 local function jointRows(env)
     local refs, points = jointsFixture(env)
     local root = 'mod/Data/luaversions/current/lua/'
@@ -483,6 +514,7 @@ local function jointRows(env)
     confirm(rows[3] == 'W #101 1460,13220' and rows[4] == 'X>W 01 W>X 10')
     confirm(rows[5] == 'E #103 5300,13220' and rows[6] == 'X>E 10 E>X 01')
     confirm(rows[7] == '+1 #104 X>10' and rows[8] == 'C01 4100,12820')
+    unusualJoints(refs, points, query, render, read)
     local before = points.all
     points.all = { refs[101] }
     confirm(render(read)[4] == 'X>W ?? W>X 10')
