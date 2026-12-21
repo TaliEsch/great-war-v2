@@ -3,7 +3,7 @@
 ## Active rules
 
 - [21 Dec](#21-dec--generic-engine-hooks): put gameplay decisions in Lua and data, not in the engine hooks. Preserve tested pins.
-- [21 Dec](#21-dec--better-ai-in-slot-2): Better AI used its one guarded test in P121. Merge the offline corrections through review. No new AI run. Deep Front keeps first claim on game time. Extra AI Supply and free AI vision become player toggles, default off.
+- [21 Dec](#21-dec--better-ai-in-slot-2): P123 next: test the reviewed Better AI repairs at French Woods only. Return the slot to Deep Front and depot commissioning. No AI campaign test before verified activation. Extra AI Supply and free AI vision become player toggles, default off.
 - [20 Dec afternoon](#20-dec--owner-rulings-afternoon): Deep Front carries only the defender's Strip C works onto shared ground, so deeper maps must keep C clear (no ground-fit loss). DLL carry-over blocks approved after the map swap. Owner-only builds may include the DLL. Better AI and simulator run as open-ended Gemini loops; language models only test our own AI offline.
 - [20 Dec decision](#20-dec--field-switch-and-lua-bridge): **S1 consumed: [P103b/E93](docs/tests/E93.md) reached the new terrain but lost the opponent. No native retries.** Owner confirmed the setting. [P104c](#20-dec--owner-rulings-afternoon) passed Step 0. Entry frozen; Gemini owns extension tests. No agent Steam changes or registry edits. Cut features may use the Lua bridge only after it passes in game.
 - [19 Dec](#19-dec--campaign-first): [Deep Front first](docs/designs/deep-front.md#production-plan), one map per region and native capture level, then season. Only [strip C](#17-dec--same-size-slices-and-captured-trenches) overlaps. Preserve facing, damage and [history](#17-dec--grade-depth-and-persistent-ground); pay to turn captured works or leave them. Held Ground not a substitute for a slide. [Engine safeguards](ARCHITECTURE.md#conditional-engine-fallback) apply. Slot 2: [Bread for Amiens verified](docs/tests/E104.md); no second crisis assigned. Park Better AI until last.
@@ -42,12 +42,16 @@
 
 ## 21 Dec · Better AI in slot 2
 
+- **18:29 UTC, owner via Codex:** lead schedules and follows through. Supersede the hold below for [P123/E113](workers/P123-contract.md) next available slot. Check the repaired commander on French Woods independently. Only after verified activation plan campaign defence and reload separately. Compare the P122 regions lookup with working controls before another depot start. No study loop, yield-ground changes or Supply clamp.
+- **Objectives:** calibrate placement once at Ornes against stock maps. Reuse route, claim and clearance checks, rank by terrain, approaches and travel distance and flag only exceptions on later fields.
+
 - **After P121, owner via Codex:** put the tested-base [wire and capture fixes](docs/tests/ai-measure.md#offline-corrections), then activation, fallback and TEST diagnostics through normal review and merge. Show the Lua changes themselves. Do not commit the private inputs, evidence or stock code. Keep the later yield-ground work separate. No skirmish Supply clamp, second launch, study loop or promotion.
 
 - Owner via Claude: the Gemini Better AI and simulator loops are stopped (13 and 19 rounds, every review asked for more, nothing reached the game). One closing study each replaces them: `gq-ai-consolidate` and `gq-sim-consolidate`.
 - When `gq-ai-consolidate` delivers `work/LEAD-BRIEF.md`, the lead may use mechanic slot 2 for that one in-game AI test, without waiting for Deep Front. This supersedes [parked until last](#19-dec--campaign-first) for this test only.
 - Deep Front keeps first claim on game time. The normal P/E contract, guarded runs and independent grading apply; offline results never count.
 - **Giving ground is personality.** The defence must not hold forward positions at any cost. Each persona has its own willingness to fall back to the next line, and every persona yields sooner when its reserves are low (and holds longer, then counterattacks, when they are high). Never retreat into nothing.
+- **Giving ground is a scale.** It need not be a full retreat. First stop sending new units into a losing position while its garrison fights on; then a fighting withdrawal, where some hold and cover the others; a full move to the next prepared line comes last. Personality, reserves and losses decide how far and how fast.
 - **Reasonable AI cheats as player options.** Two optional AI advantages, each switchable by the player when starting a campaign, default off: extra AI Supply (a percentage bonus) and free vision (the AI sees all player units). Combat-stat cheats (damage, health, resistance) stay forbidden. Every persona must also play correctly with vision off. This refines the [fair-difficulty levers](#evening-16-dec-2026--ai-examples-and-research-sequence).
 
 ## 18 Dec · individual battlefields and captured works
