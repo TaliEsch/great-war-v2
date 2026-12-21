@@ -1374,7 +1374,7 @@ class FinishTest(unittest.TestCase):
         labels = {row[0]: row[3] for row in rows(files)[1:]}
         self.assertEqual(labels["TEXT_V2_X_TITLE"], "Engineers' drill at X")
         info = xml[0].find("EncyclopediaComponent/Faction01StrategicEventInfo")
-        # P116 displayed generic CHOOSE buttons, so the title must quote the price on its own.
+        # The game shows generic CHOOSE buttons, so each heading must quote its own price.
         for i, price in enumerate(("Turn north: 1 Supply", "Leave it: free"), 1):
             for field in ("Title", "Button"):
                 self.assertEqual(labels[info.findtext(f"Choice0{i}{field}TextID")], price)
