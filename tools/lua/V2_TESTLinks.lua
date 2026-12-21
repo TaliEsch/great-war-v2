@@ -5,8 +5,8 @@ return function(phase, runtime, sites)
     local function emit(text)
         assert(V2Engine.Log('INFO', 'Line ' .. phase .. ' ' .. text) == true, 'missing attachment receipt')
     end
-    for i, site in ipairs(sites) do
-        local id = site.id
+    local function inspect(i)
+        local id = sites[i].id
         ids[i] = id
         local points, why = V2Engine.Get_Trench_Links(id)
         if not points or why then
@@ -22,7 +22,20 @@ return function(phase, runtime, sites)
             emit(id .. ':' .. point.point .. '>' .. table.concat(contacts, ','))
         end
     end
-    local key, outside = runtime.modules[1].rule.joints(ids, readings, runtime.util)
+    local rule = runtime.modules[1].rule
+    if phase == 'centre' or phase == 'west' then
+        inspect(2)
+        if phase == 'west' then
+            inspect(1)
+        end
+        local key = rule.partial(ids, readings, runtime.util)
+        emit('joins ' .. (key ~= '' and key or 'none') .. ' outside=0')
+        return key, ''
+    end
+    for i = 1, 3 do
+        inspect(i)
+    end
+    local key, outside = rule.joints(ids, readings, runtime.util)
     emit('joins ' .. key .. ' outside=' .. #outside)
     return key, table.concat(outside, ',')
 end
