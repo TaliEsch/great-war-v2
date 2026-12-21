@@ -2,7 +2,9 @@
 """Runner-only UTC client and foreground transitions. No raw desktop output."""
 
 import os
+import re
 import runpy
+import stat
 import subprocess
 import sys
 import time
@@ -35,6 +37,107 @@ def client():
     return pids[0]
 
 
+logs = runpy.run_path(str(Path(__file__).resolve().with_name("game-logs")))
+TAIL = 1024
+PAIR_LENGTH = 3
+PRIVATE = 0o600
+SILENCE = 30
+WATCH_SECONDS = 100
+FRAME = re.compile(rb"GameThreadClass::Do_Frame -- Advancing, TimeNow: \d+, Frame: 2, Hits: 1, HitsSince: 1")
+
+
+def frame_pair(data, earliest, now):
+    # Only complete, adjacent final lines. Any extra bytes invalidate the signature.
+    pair = data.split(b"\n")
+    if len(pair) < PAIR_LENGTH or pair[-1]:
+        return False
+    frame, slow = pair[-3:-1]
+    first, second = logs["STAMP"].match(frame), logs["STAMP"].match(slow)
+    if not first or not second:
+        return False
+    start = first[3] + first[1] + first[2] + first[4]
+    end = second[3] + second[1] + second[2] + second[4]
+    return bool(
+        earliest <= start <= end <= now
+        and FRAME.fullmatch(frame[first.end() :].removesuffix(b"\r"))
+        and slow[second.end() :].startswith(b"MainLoop::Render_Slow,")
+    )
+
+
+def identity(info):
+    # Reading a fresh log can itself change atime. Compare content metadata at ns precision.
+    return info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns
+
+
+def sample(home, earliest):
+    with (
+        logs["directory"](home, "Tali/AI/GreatWar") as host,
+        logs["directory"](home, logs["log_path"](host)) as source,
+        os.fdopen(os.open("LogFile_0.txt", os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=source), "rb") as stream,
+    ):
+        fd = stream.fileno()
+        info = os.fstat(fd)
+        if not logs["safe_file"](info):
+            return None
+        data = os.pread(fd, TAIL, max(0, info.st_size - TAIL))
+        after = os.fstat(fd)
+        if (
+            logs["safe_file"](after)
+            and identity(info) == identity(after)
+            and frame_pair(data, earliest, logs["stamp"](time.time_ns()))
+        ):
+            return *identity(info), data
+    return None
+
+
+def bound(parent, home):
+    host = home / "Tali/AI/GreatWar"
+    log = Path(os.readlink("/proc/self/fd/1"))
+    return (
+        parent == os.getppid()
+        and Path(__file__).resolve().parent == host
+        and log.parent.parent == host / "play-evidence"
+        and log.name == "runner.log"
+        and re.fullmatch(r"P[1-9][0-9]*[a-z]?", log.parent.name)
+        and logs["safe_file"](os.fstat(1))
+        and stat.S_IMODE(os.fstat(1).st_mode) == PRIVATE
+        and os.path.samestat(os.fstat(1), log.lstat())
+        and all(logs["safe_file"]((host / name).lstat()) for name in (".game-run-active", ".game-session-snapshot.ok"))
+    )
+
+
+class Startup:
+    def __init__(self):
+        self.earliest = logs["stamp"](time.time_ns())
+        self.started = self.since = time.monotonic()
+        self.previous = None
+        self.done = False
+
+    def stalled(self, parent):
+        if self.done or time.monotonic() - self.started > WATCH_SECONDS:
+            return False
+        home = Path.home()
+        try:
+            observed = sample(home, self.earliest) if bound(parent, home) else None
+        except (OSError, ValueError):
+            # Optional early warning only. Preserve the foreground feed and P's hard deadline.
+            observed = None
+        now = time.monotonic()
+        if observed is None or observed != self.previous:
+            self.previous, self.since = observed, now
+        elif now - self.since >= SILENCE:
+            self.done = True
+        return self.done
+
+
+def foreground():
+    try:
+        guard["foreground"]()
+    except guard["Blocked"] as error:
+        return f"no ({error})"
+    return "yes"
+
+
 def markers(parent):
     started = time.monotonic()
     starts = 0
@@ -51,15 +154,14 @@ def markers(parent):
                 mark(f"game client exited (start #{starts})")
             if pid:
                 starts += 1
+                startup = Startup()
                 elapsed = int(time.monotonic() - started)
                 mark(f"game client start #{starts} ({elapsed} s after run start)")
             last_pid, last_front = pid, None
         if pid:
-            try:
-                guard["foreground"]()
-                front = "yes"
-            except guard["Blocked"] as error:
-                front = f"no ({error})"
+            if startup.stalled(parent):
+                mark("startup stalled: frame 2")
+            front = foreground()
             if front != last_front:
                 mark(f"game in front: {front}")
                 last_front = front
