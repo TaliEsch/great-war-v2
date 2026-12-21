@@ -33,11 +33,24 @@ struct FakeDamageable {
     std::uintptr_t vt1 = 0;
 };
 
+struct FakeGridPt {
+    std::int32_t x = 0;
+    std::int32_t y = 0;
+};
+
+struct FakeGridEdge {
+    std::int32_t x = 0;
+    std::int32_t y = 0;
+    std::int32_t dir = 0;
+};
+
 struct FakeTrench {
     std::uintptr_t vt0 = 0;
     std::uint64_t pad0 = 0;
     FakeMsvcVec occ_slots{};
     std::uintptr_t vt1 = 0;
+    const FakeGridPt* pts = nullptr;
+    std::size_t pt_count = 0;
 };
 
 struct FakeStructure {
@@ -45,8 +58,29 @@ struct FakeStructure {
     int sell_count = 0;
 };
 
+struct FakeGameObjectVtable {
+    std::uint64_t slot0 = 0;
+    void*(__fastcall* get_owner)(void* self) = nullptr;
+};
+
+struct FakePlayerVtable {
+    std::uint64_t slot0 = 0;
+    void*(__fastcall* get_grid)(void* self) = nullptr;
+};
+
+struct FakePlayer {
+    const FakePlayerVtable* vtable = nullptr;
+};
+
+struct FakeTriGrid {
+    std::uint32_t tag = 0x54524947U;
+};
+
 struct FakeGameObject {
+    const FakeGameObjectVtable* vtable = nullptr;
     DWORD id = 0;
+    DWORD pad_id = 0;
+    std::uint64_t flags = 0;
     FakeDamageable* dmg = nullptr;
     FakeTrench* trench = nullptr;
     FakeStructure* structure = nullptr;
@@ -103,6 +137,10 @@ struct Step4World {
     FakeTrench trench10{};
     FakeTrench trench20{};
     FakeTrench trench30{};
+    FakeTrench trench50{};
+    FakeTrench trench60{};
+    FakeTrench trench70{};
+    FakeTrench trench80{};
     FakeStructure struct10{};
     FakeStructure struct20{};
     FakeStructure struct30{};
@@ -110,10 +148,24 @@ struct Step4World {
     std::array<std::uintptr_t, 1> occ_ref_nonempty{};
     std::array<FakeMsvcVec, 1> occ_slot_empty{};
     std::array<FakeMsvcVec, 1> occ_slot_nonempty{};
+    std::array<FakeGridPt, 2> pts10{};
+    std::array<FakeGridPt, 2> pts20{};
+    std::array<FakeGridPt, 2> pts50{};
+    std::array<FakeGridPt, 2> pts60{};
+    std::array<FakeGridPt, 2> pts70{};
+    std::array<FakeGridPt, 9> pts80{};
+    FakeGameObjectVtable go_vt{};
+    FakePlayerVtable player_vt{};
+    FakePlayer player{};
+    FakeTriGrid tri_grid{};
     FakeGameObject obj10{};
     FakeGameObject obj20{};
     FakeGameObject obj30{};
     FakeGameObject obj40{};
+    FakeGameObject obj50{};
+    FakeGameObject obj60{};
+    FakeGameObject obj70{};
+    FakeGameObject obj80{};
     FakeObjMgrVtable mgr_vt{};
     FakeObjMgr obj_mgr{};
     FakeSettings settings{};
@@ -124,6 +176,7 @@ struct Step4World {
     int before_cache_cb_calls = 0;
     int damage_ctor_calls = 0;
     int damage_dtor_calls = 0;
+    int engine_alloc_balance = 0;
     std::uintptr_t ret_tactical_addr = 0;
 };
 
@@ -132,21 +185,121 @@ inline Step4World& world4() {
     return w;
 }
 
+[[gnu::noinline]] inline void* __fastcall fake_go_get_owner(void* /*self*/) {
+    return &world4().player;
+}
+
+[[gnu::noinline]] inline void* __fastcall fake_player_get_grid(void* /*self*/) {
+    return &world4().tri_grid;
+}
+
 [[gnu::noinline]] inline void* __fastcall fake_find_obj_by_id(void* /*mgr*/, std::uint32_t obj_id) {
     Step4World& w = world4();
-    if (obj_id == 10U) {
+    switch (obj_id) {
+    case 10U:
+        return &w.obj10;
+    case 20U:
+        return &w.obj20;
+    case 30U:
+        return &w.obj30;
+    case 40U:
+        return &w.obj40;
+    case 50U:
+        return &w.obj50;
+    case 60U:
+        return &w.obj60;
+    case 70U:
+        return &w.obj70;
+    case 80U:
+        return &w.obj80;
+    default:
+        return nullptr;
+    }
+}
+
+[[gnu::noinline]] inline FakeMsvcVec* __fastcall fake_get_connector_points(const FakeTrench* tr, FakeMsvcVec* vec) {
+    const volatile int tag = 4007;
+    static_cast<void>(tag);
+    *vec = {};
+    if (tr == nullptr || tr->pts == nullptr || tr->pt_count == 0U) {
+        return vec;
+    }
+    const std::size_t bytes = tr->pt_count * sizeof(FakeGridPt);
+    void* buf = HeapAlloc(GetProcessHeap(), 0, bytes);
+    if (buf != nullptr) {
+        std::memcpy(buf, tr->pts, bytes);
+        world4().engine_alloc_balance += 1;
+        const auto addr = reinterpret_cast<std::uintptr_t>(buf);
+        vec->first = addr;
+        vec->last = addr + bytes;
+        vec->end = addr + bytes;
+    }
+    return vec;
+}
+
+[[gnu::noinline]] inline void __fastcall fake_get_adjacent_edges(const FakeGridPt* pt, FakeMsvcVec* vec) {
+    const volatile int tag = 4008;
+    static_cast<void>(tag);
+    *vec = {};
+    if (pt == nullptr) {
+        return;
+    }
+    constexpr std::size_t kEdges = 6U;
+    constexpr std::size_t kBytes = kEdges * sizeof(FakeGridEdge);
+    void* buf = HeapAlloc(GetProcessHeap(), 0, kBytes);
+    if (buf == nullptr) {
+        return;
+    }
+    std::array<FakeGridEdge, kEdges> edges{};
+    for (std::size_t d = 0; d < kEdges; ++d) {
+        edges[d] = {.x = pt->x, .y = pt->y, .dir = static_cast<std::int32_t>(d)};
+    }
+    std::memcpy(buf, edges.data(), kBytes);
+    world4().engine_alloc_balance += 1;
+    const auto addr = reinterpret_cast<std::uintptr_t>(buf);
+    vec->first = addr;
+    vec->last = addr + kBytes;
+    vec->end = addr + kBytes;
+}
+
+inline void* edge_obj_at_10(Step4World& w, std::int32_t dir) {
+    switch (dir) {
+    case 0:
+        return &w.obj10;
+    case 1:
+        return &w.obj20;
+    case 2:
+        return &w.obj50;
+    case 3:
+        return &w.obj60;
+    default:
+        return nullptr;
+    }
+}
+
+[[gnu::noinline]] inline void* __fastcall fake_get_object_on_edge(const FakeTriGrid* tri_grid, const FakeGridEdge* e) {
+    const volatile int tag = 4009;
+    static_cast<void>(tag);
+    Step4World& w = world4();
+    if (tri_grid != &w.tri_grid || e == nullptr || e->y != 0) {
+        return nullptr;
+    }
+    if (e->x == 10) {
+        return edge_obj_at_10(w, e->dir);
+    }
+    if (e->x == 20 && e->dir == 0) {
         return &w.obj10;
     }
-    if (obj_id == 20U) {
-        return &w.obj20;
+    return (e->x == 50 && e->dir == 1) ? &w.obj40 : nullptr;
+}
+
+[[gnu::noinline]] inline void __fastcall fake_engine_free(void* ptr) {
+    const volatile int tag = 4010;
+    static_cast<void>(tag);
+    if (ptr != nullptr) {
+        world4().engine_alloc_balance -= 1;
+        HeapFree(GetProcessHeap(), 0, ptr);
     }
-    if (obj_id == 30U) {
-        return &w.obj30;
-    }
-    if (obj_id == 40U) {
-        return &w.obj40;
-    }
-    return nullptr;
 }
 
 [[gnu::noinline]] inline void* __fastcall fake_get_current_instance() {
@@ -254,6 +407,78 @@ inline Step4World& world4() {
     return ok && anchor == 2;
 }
 
+inline FakeMsvcVec make_vec1(const auto* elem) {
+    return FakeMsvcVec{
+        .first = reinterpret_cast<std::uintptr_t>(elem),
+        .last = reinterpret_cast<std::uintptr_t>(elem + 1U),
+        .end = reinterpret_cast<std::uintptr_t>(elem + 1U),
+    };
+}
+
+inline void init_world4_grid_and_objs(Step4World& w) {
+    const auto vt_tp = reinterpret_cast<std::uintptr_t>(w.vt_trench_primary.data());
+    const auto vt_ts = reinterpret_cast<std::uintptr_t>(w.vt_trench_secondary.data());
+    const auto vt_bad = reinterpret_cast<std::uintptr_t>(w.vt_bad.data());
+    w.pts10 = {{{.x = 10, .y = 0}, {.x = 20, .y = 0}}};
+    w.pts20 = {{{.x = 0, .y = 0}, {.x = 10, .y = 0}}};
+    w.pts50 = {{{.x = 10, .y = 0}, {.x = 10, .y = 5}}};
+    w.pts60 = {{{.x = 10, .y = 0}, {.x = 10, .y = -5}}};
+    w.pts70 = {{{.x = 50, .y = 0}, {.x = 60, .y = 0}}};
+    for (std::size_t i = 0; i < w.pts80.size(); ++i) {
+        w.pts80[i] = {.x = 100 + static_cast<std::int32_t>(i), .y = 0};
+    }
+    w.go_vt = {.slot0 = 0U, .get_owner = &fake_go_get_owner};
+    w.player_vt = {.slot0 = 0U, .get_grid = &fake_player_get_grid};
+    w.player = {.vtable = &w.player_vt};
+    const FakeMsvcVec empty_occ = make_vec1(w.occ_slot_empty.data());
+    const FakeMsvcVec full_occ = make_vec1(w.occ_slot_nonempty.data());
+    w.trench10 = {
+        .vt0 = vt_tp,
+        .occ_slots = empty_occ,
+        .vt1 = vt_ts,
+        .pts = w.pts10.data(),
+        .pt_count = w.pts10.size(),
+    };
+    w.trench20 = {.vt0 = vt_tp, .occ_slots = full_occ, .vt1 = vt_ts, .pts = w.pts20.data(), .pt_count = w.pts20.size()};
+    w.trench30 = {.vt0 = vt_tp, .occ_slots = empty_occ, .vt1 = vt_bad};
+    w.trench50 = {
+        .vt0 = vt_tp,
+        .occ_slots = empty_occ,
+        .vt1 = vt_ts,
+        .pts = w.pts50.data(),
+        .pt_count = w.pts50.size(),
+    };
+    w.trench60 = {
+        .vt0 = vt_tp,
+        .occ_slots = empty_occ,
+        .vt1 = vt_ts,
+        .pts = w.pts60.data(),
+        .pt_count = w.pts60.size(),
+    };
+    w.trench70 = {
+        .vt0 = vt_tp,
+        .occ_slots = empty_occ,
+        .vt1 = vt_ts,
+        .pts = w.pts70.data(),
+        .pt_count = w.pts70.size(),
+    };
+    w.trench80 = {
+        .vt0 = vt_tp,
+        .occ_slots = empty_occ,
+        .vt1 = vt_ts,
+        .pts = w.pts80.data(),
+        .pt_count = w.pts80.size(),
+    };
+    w.obj10 = {.vtable = &w.go_vt, .id = 10UL, .dmg = &w.dmg10, .trench = &w.trench10, .structure = &w.struct10};
+    w.obj20 = {.vtable = &w.go_vt, .id = 20UL, .dmg = &w.dmg20, .trench = &w.trench20, .structure = &w.struct20};
+    w.obj30 = {.vtable = &w.go_vt, .id = 30UL, .dmg = &w.dmg30, .trench = &w.trench30, .structure = &w.struct30};
+    w.obj40 = {.vtable = &w.go_vt, .id = 40UL, .dmg = &w.dmg40, .trench = nullptr, .structure = &w.struct40};
+    w.obj50 = {.vtable = &w.go_vt, .id = 50UL, .trench = &w.trench50};
+    w.obj60 = {.vtable = &w.go_vt, .id = 60UL, .flags = 1ULL << 59U, .trench = &w.trench60};
+    w.obj70 = {.vtable = &w.go_vt, .id = 70UL, .trench = &w.trench70};
+    w.obj80 = {.vtable = &w.go_vt, .id = 80UL, .trench = &w.trench80};
+}
+
 inline void init_world4() {
     Step4World& w = world4();
     w = {};
@@ -262,30 +487,15 @@ inline void init_world4() {
     w.comp_id_struct_ptr = &w.comp_id_struct_val;
     const auto vt_dp = reinterpret_cast<std::uintptr_t>(w.vt_dmg_primary.data());
     const auto vt_ds = reinterpret_cast<std::uintptr_t>(w.vt_dmg_secondary.data());
-    const auto vt_tp = reinterpret_cast<std::uintptr_t>(w.vt_trench_primary.data());
-    const auto vt_ts = reinterpret_cast<std::uintptr_t>(w.vt_trench_secondary.data());
     const auto vt_bad = reinterpret_cast<std::uintptr_t>(w.vt_bad.data());
     w.dmg10 = {.vt0 = vt_dp, .cur_hp = 800.0F, .max_hp = 800.0F, .vt1 = vt_ds};
     w.dmg20 = {.vt0 = vt_dp, .cur_hp = 800.0F, .max_hp = 800.0F, .vt1 = vt_ds};
     w.dmg30 = {.vt0 = vt_dp, .cur_hp = 800.0F, .max_hp = 800.0F, .vt1 = vt_bad};
     w.dmg40 = {.vt0 = vt_dp, .cur_hp = 500.0F, .max_hp = 800.0F, .vt1 = vt_ds};
-    const auto make_vec1 = [](const auto* elem) {
-        return FakeMsvcVec{
-            .first = reinterpret_cast<std::uintptr_t>(elem),
-            .last = reinterpret_cast<std::uintptr_t>(elem + 1U),
-            .end = reinterpret_cast<std::uintptr_t>(elem + 1U),
-        };
-    };
     w.occ_ref_nonempty[0] = 0x1234U;
     w.occ_slot_empty[0] = {};
     w.occ_slot_nonempty[0] = make_vec1(w.occ_ref_nonempty.data());
-    w.trench10 = {.vt0 = vt_tp, .occ_slots = make_vec1(w.occ_slot_empty.data()), .vt1 = vt_ts};
-    w.trench20 = {.vt0 = vt_tp, .occ_slots = make_vec1(w.occ_slot_nonempty.data()), .vt1 = vt_ts};
-    w.trench30 = {.vt0 = vt_tp, .occ_slots = make_vec1(w.occ_slot_empty.data()), .vt1 = vt_bad};
-    w.obj10 = {.id = 10UL, .dmg = &w.dmg10, .trench = &w.trench10, .structure = &w.struct10};
-    w.obj20 = {.id = 20UL, .dmg = &w.dmg20, .trench = &w.trench20, .structure = &w.struct20};
-    w.obj30 = {.id = 30UL, .dmg = &w.dmg30, .trench = &w.trench30, .structure = &w.struct30};
-    w.obj40 = {.id = 40UL, .dmg = &w.dmg40, .trench = nullptr, .structure = &w.struct40};
+    init_world4_grid_and_objs(w);
     w.mgr_vt = {.slot0 = 0U, .find_by_id = &fake_find_obj_by_id};
     w.obj_mgr = {.vtable = &w.mgr_vt};
     w.settings = {.pad0 = 0U, .strategic_ptr = 0U};
@@ -320,6 +530,10 @@ inline bool append_helpers(SpecBuf& buf, bool bad_helper) {
         reinterpret_cast<const void*>(&fake_damage_ctx_ctor),
         reinterpret_cast<const void*>(&fake_damage_ctx_dtor),
         reinterpret_cast<const void*>(&fake_sell_structure),
+        reinterpret_cast<const void*>(&fake_get_connector_points),
+        reinterpret_cast<const void*>(&fake_get_adjacent_edges),
+        reinterpret_cast<const void*>(&fake_get_object_on_edge),
+        reinterpret_cast<const void*>(&fake_engine_free),
     };
     for (std::size_t i = 0; i < helpers.size(); ++i) {
         std::array<char, 25> hex{};
@@ -366,6 +580,10 @@ inline bool append_addrs_and_offsets(SpecBuf& buf) {
         static_cast<unsigned long>(offsetof(FakeTrench, vt1)),
         static_cast<unsigned long>(offsetof(FakeInstance, settings)),
         static_cast<unsigned long>(offsetof(FakeSettings, strategic_ptr)),
+        static_cast<unsigned long>(offsetof(FakeGameObject, id)),
+        static_cast<unsigned long>(offsetof(FakeGameObject, flags)),
+        static_cast<unsigned long>(offsetof(FakeGameObjectVtable, get_owner)),
+        static_cast<unsigned long>(offsetof(FakePlayerVtable, get_grid)),
     };
     for (std::size_t i = 0; i < offs.size(); ++i) {
         if (!append_hex_kv(buf, carryover_spec::kOffsetKeys[i], offs[i])) {
@@ -481,6 +699,65 @@ inline bool expect_kv_value(fake_step3::FakeVm& vm, KvExpect spec) {
     return got.type == bridge::kLuaTString && std::string_view(got.str.data(), got.str_len) == spec.expected;
 }
 
+struct ExpectedTrenchLink {
+    int links_tid = -1;
+    int idx = 0;
+    double want_id = 0.0;
+    double want_pt = 0.0;
+};
+
+inline bool check_trench_link(const fake_step3::FakeVm& vm, ExpectedTrenchLink exp) {
+    const fake_step3::FakeVal row = fake_step3::table_get_int(&vm, {.tid = exp.links_tid, .index = exp.idx});
+    if (row.type != bridge::kLuaTTable) {
+        return false;
+    }
+    const fake_step3::FakeVal id_v = fake_step3::table_get_str(&vm, row.table_id, "id");
+    const fake_step3::FakeVal pt_v = fake_step3::table_get_str(&vm, row.table_id, "point");
+    return id_v.type == bridge::kLuaTNumber && id_v.num_val == exp.want_id && pt_v.type == bridge::kLuaTNumber &&
+           pt_v.num_val == exp.want_pt;
+}
+
+inline int verify_step4_trench_links(fake_step3::FakeVm& vm) {
+    using fake_step3::FakeVal;
+    const FakeVal id10{.type = bridge::kLuaTNumber, .num_val = 10.0};
+    if (fake_step3::invoke_prim(vm, "Get_Trench_Links", &id10, 1, fake_step3::LuaNResults::kOne) != bridge::kLuaOk) {
+        return 65;
+    }
+    const FakeVal outer = fake_step3::read_slot(&vm, -1);
+    vm.top -= 1;
+    if (outer.type != bridge::kLuaTTable || fake_step3::fake_raw_entry_count(&vm, outer.table_id) != 2) {
+        return 65;
+    }
+    const FakeVal p0 = fake_step3::table_get_int(&vm, {.tid = outer.table_id, .index = 1});
+    const FakeVal p1 = fake_step3::table_get_int(&vm, {.tid = outer.table_id, .index = 2});
+    if (p0.type != bridge::kLuaTTable || p1.type != bridge::kLuaTTable) {
+        return 65;
+    }
+    const FakeVal l0 = fake_step3::table_get_str(&vm, p0.table_id, "links");
+    const FakeVal l1 = fake_step3::table_get_str(&vm, p1.table_id, "links");
+    if (fake_step3::table_get_str(&vm, p0.table_id, "point").num_val != 0.0 ||
+        fake_step3::table_get_str(&vm, p1.table_id, "point").num_val != 1.0 || l0.type != bridge::kLuaTTable ||
+        l1.type != bridge::kLuaTTable || fake_step3::fake_raw_entry_count(&vm, l0.table_id) != 2 ||
+        fake_step3::fake_raw_entry_count(&vm, l1.table_id) != 0) {
+        return 65;
+    }
+    if (!check_trench_link(vm, {.links_tid = l0.table_id, .idx = 1, .want_id = 20.0, .want_pt = 1.0}) ||
+        !check_trench_link(vm, {.links_tid = l0.table_id, .idx = 2, .want_id = 50.0, .want_pt = 0.0})) {
+        return 65;
+    }
+    const FakeVal id30{.type = bridge::kLuaTNumber, .num_val = 30.0};
+    const FakeVal id40{.type = bridge::kLuaTNumber, .num_val = 40.0};
+    const FakeVal id70{.type = bridge::kLuaTNumber, .num_val = 70.0};
+    const FakeVal id80{.type = bridge::kLuaTNumber, .num_val = 80.0};
+    if (!expect_err_prefix(vm, "Get_Trench_Links", &id30, 1, "ERR_BAD_COMPONENT") ||
+        !expect_err_prefix(vm, "Get_Trench_Links", &id40, 1, "ERR_BAD_COMPONENT") ||
+        !expect_err_prefix(vm, "Get_Trench_Links", &id70, 1, "ERR_INCOMPLETE") ||
+        !expect_err_prefix(vm, "Get_Trench_Links", &id80, 1, "ERR_TRUNCATED")) {
+        return 65;
+    }
+    return world4().engine_alloc_balance == 0 ? 0 : 65;
+}
+
 inline int verify_step4_reads(fake_step3::FakeVm& vm) {
     using fake_step3::FakeVal;
     if (fake_step3::invoke_prim(vm, "Get_Info", nullptr, 0, fake_step3::LuaNResults::kOne) != bridge::kLuaOk) {
@@ -510,7 +787,7 @@ inline int verify_step4_reads(fake_step3::FakeVm& vm) {
         !expect_bool_res(vm, "Get_Trench_Occupied", &id20, 1, true)) {
         return 64;
     }
-    return 0;
+    return verify_step4_trench_links(vm);
 }
 
 inline std::array<fake_step3::FakeVal, 2> make_hp_args(double obj_id, double hp) {
