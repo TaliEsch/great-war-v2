@@ -14,6 +14,9 @@ return function(phase, runtime, sites)
             error('no links')
         end
         readings[i] = points
+        if phase == 'roster' then
+            return
+        end
         for _, point in ipairs(points) do
             local contacts = {}
             for j, other in ipairs(point.links) do
@@ -23,6 +26,10 @@ return function(phase, runtime, sites)
         end
     end
     local rule = runtime.modules[1].rule
+    if phase == 'roster' then
+        inspect(1)
+        return rule.ends(ids[1], readings[1], runtime.util)
+    end
     if phase == 'centre' or phase == 'west' then
         inspect(2)
         if phase == 'west' then
