@@ -14,6 +14,7 @@
 ---@field controlHP number
 ---@field held boolean
 ---@field restart boolean
+---@field connected boolean
 
 ---@type V2CarryData
 return {
@@ -35,4 +36,6 @@ return {
     restart = false,
     -- Stay on the same field. Never shift or place a trench on a hold.
     held = false,
+    -- Only the three-work trial needs a reciprocal attachment record.
+    connected = false,
 }

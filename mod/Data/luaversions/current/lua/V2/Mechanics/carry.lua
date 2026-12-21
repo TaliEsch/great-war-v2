@@ -185,6 +185,10 @@ local function control(cfg)
     return (cfg.controlHP == 800 or cfg.controlHP == 401.5)
         and (cfg.held == false or cfg.held == true and cfg.restart == true)
         and (cfg.restart == false or cfg.restart == true and cfg.controlHP == 401.5)
+        and (
+            cfg.connected == false
+            or cfg.connected == true and cfg.controlHP == 401.5 and cfg.restart == false
+        )
 end
 
 local function configured(cfg, util)
@@ -297,7 +301,7 @@ end
 
 ---@param works V2CarryWork[]
 ---@return V2CarrySite
-local function find(works, cfg, expected)
+local function find(works, cfg, expected, x)
     local found
     for _, work in ipairs(works) do
         if
@@ -306,7 +310,7 @@ local function find(works, cfg, expected)
             and work.flags:match('^0[01]1$')
             and not work.occupied
             and work.maximum == 800
-            and math.abs(work.x - cfg.siteX) <= 1
+            and math.abs(work.x - (x or cfg.siteX)) <= 1
             and math.abs(work.rawY - cfg.siteY) <= 1
         then
             assert(not found, 'ambiguous X site')
@@ -342,6 +346,17 @@ function rule.original(report, cfg, util)
     return find(census(report, cfg, util), cfg, 800)
 end
 
+---@param start V2CarrySite
+---@param target V2CarrySite
+---@return V2CarrySite
+local function unchanged(start, target)
+    -- Reconstruct the closing row using only the permitted change in damage.
+    local expected =
+        rule.row(start.id, 'B', 'F2', target.flags, false, start.x, start.rawY, start.angle, target.hp, 800)
+    assert(target.line == expected, 'changed X work')
+    return target
+end
+
 ---@param opening V2CarryReport
 ---@param report V2CarryReport
 ---@param cfg V2CarryData
@@ -350,11 +365,98 @@ end
 function rule.witness(opening, report, cfg, util)
     local start = rule.original(opening, cfg, util)
     local target = find(census(report, cfg, util), cfg, cfg.controlHP)
-    -- Reconstruct the closing row using only the permitted change in damage.
-    local expected =
-        rule.row(start.id, 'B', 'F2', target.flags, false, start.x, start.rawY, start.angle, target.hp, 800)
-    assert(target.line == expected, 'changed X work')
-    return target
+    return unchanged(start, target)
+end
+
+-- A straight run, in geographical order. Centre and neighbours must all be
+-- eligible defender works. Coordinate agreement identifies sites, not links.
+---@param opening V2CarryReport
+---@param report V2CarryReport?
+---@param cfg V2CarryData
+---@param util V2Util
+---@return V2CarrySite[]
+function rule.line(opening, report, cfg, util)
+    local before = census(opening, cfg, util)
+    local after = report and census(report, cfg, util)
+    local sites = {}
+    for i = 1, 3 do
+        local x = cfg.siteX + (i - 2) * 1920
+        local site = find(before, cfg, 800, x)
+        if after then
+            local hp = i == 2 and cfg.controlHP or 800
+            local final = find(after, cfg, hp, x)
+            assert(final.flags == (hp == 800 and '001' or '011'), 'changed damage state')
+            site = unchanged(site, final)
+        end
+        assert(sites[1] == nil or site.angle == sites[1].angle and site.rawY == sites[1].rawY, 'bent run')
+        sites[i] = site
+    end
+    return sites
+end
+
+-- Examine explicit attachment records only. A straight Basic has two points,
+-- numbered in native order. Its endpoints may have branches, not just a pair.
+local function dense(rows, limit, util)
+    assert(type(rows) == 'table', 'unknown links')
+    local count = 0
+    for index in pairs(rows) do
+        assert(util.integer(index, 1, limit), 'bad link index')
+        count = count + 1
+    end
+    for index = 1, count do
+        assert(type(rows[index]) == 'table', 'missing link record')
+    end
+    return count
+end
+
+local function contacts(rows, source, util)
+    assert(dense(rows, 2, util) == 2, 'missing endpoint')
+    local result = {}
+    for index, point in ipairs(rows) do
+        assert(point.point == index - 1, 'wrong order')
+        local count = dense(point.links, 8, util)
+        for _, other in ipairs(point.links) do
+            local id = other.id
+            assert(util.integer(id, 1, 2 ^ 31 - 1) and id ~= 32767 and id ~= source, 'bad attachment')
+            assert(not result[id] and util.integer(other.point, 0, 7), 'ambiguous attachment')
+            result[id] = { here = point.point, there = other.point, count = count }
+        end
+    end
+    return result
+end
+
+-- Compare the joints, not the neighbouring IDs (those change between fields).
+-- Keep the outside attachments separate. Never mistake this three-work control
+-- for permission to disconnect the rest of a defender's network.
+---@param ids integer[]
+---@param readings table[]
+---@param util V2Util
+---@return string
+---@return string[]
+function rule.joints(ids, readings, util)
+    local points = {}
+    for i = 1, 3 do
+        local id = ids[i]
+        assert(util.integer(id, 1, 2 ^ 31 - 1) and id ~= 32767 and not points[id], 'bad source')
+        points[id] = contacts(readings[i], id, util)
+    end
+    local centre = points[ids[2]]
+    local joints, outside = {}, {}
+    for _, i in ipairs({ 1, 3 }) do
+        local wing = points[ids[i]]
+        local a, b = centre[ids[i]], wing[ids[2]]
+        assert(a and b and a.count == 1 and b.count == 1, 'absent or branched joint')
+        assert(a.here == b.there and b.here == a.there, 'one-way joint')
+        joints[#joints + 1] = a.here .. ':' .. a.there
+        for id, edge in pairs(wing) do
+            if id ~= ids[2] then
+                assert(not points[id], 'loop in line')
+                outside[#outside + 1] = i .. ':' .. edge.here .. '>' .. id .. ':' .. edge.there
+            end
+        end
+    end
+    table.sort(outside)
+    return table.concat(joints, '/'), outside
 end
 
 -- First push only. Match by local ID within this battle, never between fields.

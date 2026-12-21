@@ -2,7 +2,7 @@
 local host_fixture, confirm, support = dofile('tools/lua/harness.lua')
 local path, source = arg[1] or 'mod/Data/luaversions/current/lua/', arg[2]
 local load, sandbox, restricted, engine = host_fixture(source)
-local second = arg[3] == 'c3' or arg[3] == 'c4' or arg[3] == 'c6'
+local second = arg[3] == 'c3' or arg[3] == 'c4' or arg[3] == 'c6' or arg[3] == 'c5'
 local function noop() end
 local function no()
     return false
@@ -278,9 +278,13 @@ local function trial(options)
         local value = read_module(key)
         if options.wound and key == 'V2.Mechanics.carryData' then
             if source then
-                confirm(value.controlHP == 401.5 and value.restart == options.restart)
+                confirm(
+                    value.controlHP == 401.5
+                        and value.restart == options.restart
+                        and value.connected == options.link.connected
+                )
             else
-                value.controlHP, value.restart = 401.5, options.restart
+                value.controlHP, value.restart, value.connected = 401.5, options.restart, options.link.connected
             end
         end
         if key == 'V2.Config' then
