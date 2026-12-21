@@ -60,6 +60,7 @@ enum class PrimId : std::uint8_t {
     kRemoveStructure = 14,
     kIsTacticalReturn = 15,
     kConsumeTacticalReturn = 16,
+    kGetTrenchLinks = 17,
 };
 
 struct PrimEntry {
@@ -80,11 +81,12 @@ constexpr std::array<PrimEntry, 8> kPrimitives = {
     },
 };
 
-constexpr std::array<PrimEntry, 8> kCarryoverPrimitives = {
+constexpr std::array<PrimEntry, 9> kCarryoverPrimitives = {
     {
         {.name = "Set_Native_Recreate", .id = PrimId::kSetNativeRecreate},
         {.name = "Get_Object_Health", .id = PrimId::kGetObjectHealth},
         {.name = "Get_Trench_Occupied", .id = PrimId::kGetTrenchOccupied},
+        {.name = "Get_Trench_Links", .id = PrimId::kGetTrenchLinks},
         {.name = "On_Before_Cache_Tactical", .id = PrimId::kOnBeforeCacheTactical},
         {.name = "Set_Object_Health", .id = PrimId::kSetObjectHealth},
         {.name = "Remove_Structure", .id = PrimId::kRemoveStructure},
@@ -549,6 +551,10 @@ int push_carry_err(const LuaApi& api, LuaState* state, CarryErr err) {
         return push_err(api, state, "ERR_OCCUPIED: trench is occupied");
     case CarryErr::kCallFailed:
         return push_err(api, state, "ERR_CALL_FAILED: engine call returned false");
+    case CarryErr::kTruncated:
+        return push_err(api, state, "ERR_TRUNCATED: trench points or links exceed cap");
+    case CarryErr::kIncomplete:
+        return push_err(api, state, "ERR_INCOMPLETE: trench neighbour missing reciprocal point");
     case CarryErr::kUnavailable:
     case CarryErr::kOk:
     default:
@@ -646,6 +652,46 @@ int handle_get_trench_occupied(const BridgeState& st, LuaState* state) {
         return push_carry_err(api, state, err);
     }
     api.pushboolean(state, occupied ? 1 : 0);
+    return 1;
+}
+
+void push_point_links_table(const LuaApi& api, LuaState* state, const TrenchPointLinks& pt) {
+    api.createtable(state, 0, 2);
+    api.pushinteger(state, static_cast<LuaInteger>(pt.point));
+    api.setfield(state, -2, "point");
+    api.createtable(state, static_cast<int>(pt.count), 0);
+    for (DWORD j = 0; j < pt.count; ++j) {
+        api.createtable(state, 0, 2);
+        api.pushinteger(state, static_cast<LuaInteger>(pt.links[j].id));
+        api.setfield(state, -2, "id");
+        api.pushinteger(state, static_cast<LuaInteger>(pt.links[j].point));
+        api.setfield(state, -2, "point");
+        api.rawseti(state, -2, static_cast<int>(j) + 1);
+    }
+    api.setfield(state, -2, "links");
+}
+
+int handle_get_trench_links(const BridgeState& st, LuaState* state) {
+    const LuaApi& api = st.api;
+    if (!has_carryover(st) || st.host.ext->get_trench_links == nullptr) {
+        return push_carry_err(api, state, CarryErr::kUnavailable);
+    }
+    DWORD obj_id = 0;
+    if (api.gettop(state) != 1 || !read_obj_id_arg(api, state, obj_id)) {
+        return push_err(api, state, "ERR_ARG_VALUE: Get_Trench_Links expects single positive integer obj_id");
+    }
+    TrenchLinksResult res{};
+    if (const CarryErr err = st.host.ext->get_trench_links(obj_id, &res); err != CarryErr::kOk) {
+        return push_carry_err(api, state, err);
+    }
+    if (api.checkstack(state, 8) == 0) {
+        return push_err(api, state, "ERR_STACK: Lua stack overflow");
+    }
+    api.createtable(state, static_cast<int>(res.point_count), 0);
+    for (DWORD i = 0; i < res.point_count; ++i) {
+        push_point_links_table(api, state, res.points[i]);
+        api.rawseti(state, -2, static_cast<int>(i) + 1);
+    }
     return 1;
 }
 
@@ -781,6 +827,8 @@ int v2_primitive_entry(LuaState* state) noexcept {
         return handle_get_object_health(*st, state);
     case PrimId::kGetTrenchOccupied:
         return handle_get_trench_occupied(*st, state);
+    case PrimId::kGetTrenchLinks:
+        return handle_get_trench_links(*st, state);
     case PrimId::kOnBeforeCacheTactical:
         return handle_on_before_cache_tactical(*st, state);
     case PrimId::kSetObjectHealth:

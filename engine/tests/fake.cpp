@@ -339,12 +339,15 @@ constexpr bool carryover_spec_check() {
         "fn_get_current_instance=0x1300:0011223344556677\nfn_get_comp_by_type_id=0x1310:0011223344556677\n"
         "fn_apply_damage=0x1320:0011223344556677\nfn_damage_ctx_ctor=0x1330:0011223344556677\n"
         "fn_damage_ctx_dtor=0x1340:0011223344556677\nfn_sell_structure=0x1350:0011223344556677\n"
+        "fn_get_connector_points=0x1360:0011223344556677\nfn_get_adjacent_edges=0x1370:0011223344556677\n"
+        "fn_get_object_on_edge=0x1380:0011223344556677\nfn_engine_free=0x1390:0011223344556677\n"
         "rva_tactical_region_id=0x2000\nrva_comp_id_damageable=0x2010\nrva_comp_id_trench=0x2020\n"
         "rva_comp_id_structure=0x2030\nrva_vt_dmg_primary=0x2040\nrva_vt_dmg_secondary=0x2050\n"
         "rva_vt_trench_primary=0x2060\nrva_vt_trench_secondary=0x2070\nrva_ret_tactical_return=0x1400\n"
         "off_inst_obj_mgr=0x8\noff_obj_mgr_find_vslot=0x8\noff_dmg_cur_hp=0x10\noff_dmg_max_hp=0x14\n"
         "off_dmg_sec_vt=0x18\noff_dmg_ctx_flags=0x8\noff_trench_occ_vec=0x10\noff_trench_sec_vt=0x28\n"
-        "off_inst_settings=0x10\noff_settings_strategic=0x8\n";
+        "off_inst_settings=0x10\noff_settings_strategic=0x8\noff_go_id=0x8\noff_go_flags=0x10\n"
+        "off_go_get_owner_vslot=0x8\noff_player_get_grid_vslot=0x8\n";
     tgwv2::carryover_spec::CarryoverSpec parsed{};
     return tgwv2::carryover_spec::parse(kGood4, parsed) && parsed.schema == 4UL && parsed.log_only == 1UL &&
            !tgwv2::carryover_spec::parse(kGood4.substr(1), parsed) &&
