@@ -45,6 +45,73 @@ constexpr std::size_t kDamageCtxBytes = 0x80U;
 constexpr std::size_t kMaxOccSlots = 64U;
 constexpr std::size_t kMsvcVecBytes = 24U;
 constexpr float kMaxReasonableHp = 1000000.0F;
+constexpr DWORD kMaxScopedRegion = 32766UL;
+constexpr DWORD kMaxScopedDepth = 16UL;
+constexpr std::uint64_t kRecreateAllowBit = 1ULL;
+constexpr std::uint64_t kRecreateScopedBit = 2ULL;
+constexpr std::uint64_t kLaunchValidBit = 1ULL;
+constexpr std::uint64_t kLaunchOverrideBit = 2ULL;
+constexpr unsigned kLaunchFactionShift = 2U;
+constexpr std::uint64_t kLaunchFactionMask = 3ULL;
+constexpr unsigned kPackedRegionShift = 16U;
+constexpr std::uint64_t kPackedRegionMask = 0xFFFFULL;
+constexpr unsigned kPackedDepthShift = 32U;
+constexpr std::uint64_t kPackedDepthMask = 0xFFULL;
+
+constexpr std::uint64_t pack_recreate_req(RecreateReq req) {
+    if (req.allow) {
+        return kRecreateAllowBit;
+    }
+    std::uint64_t bits = req.scoped ? kRecreateScopedBit : 0ULL;
+    if (req.scoped) {
+        bits |= (static_cast<std::uint64_t>(req.region) & kPackedRegionMask) << kPackedRegionShift;
+        bits |= (static_cast<std::uint64_t>(req.depth) & kPackedDepthMask) << kPackedDepthShift;
+    }
+    return bits;
+}
+
+constexpr RecreateReq unpack_recreate_req(std::uint64_t bits) {
+    return {
+        .allow = (bits & kRecreateAllowBit) != 0ULL,
+        .scoped = (bits & kRecreateScopedBit) != 0ULL,
+        .region = static_cast<DWORD>((bits >> kPackedRegionShift) & kPackedRegionMask),
+        .depth = static_cast<DWORD>((bits >> kPackedDepthShift) & kPackedDepthMask),
+    };
+}
+
+constexpr std::uint64_t pack_tactical_launch(TacticalLaunchInfo info) {
+    if (!info.valid || info.region < 0 || std::cmp_greater(info.region, kPackedRegionMask) || info.depth < 0 ||
+        std::cmp_greater(info.depth, kPackedDepthMask)) {
+        return 0ULL;
+    }
+    std::uint64_t bits = kLaunchValidBit | (info.overridden ? kLaunchOverrideBit : 0ULL);
+    bits |= (static_cast<std::uint64_t>(info.faction) & kLaunchFactionMask) << kLaunchFactionShift;
+    bits |= (static_cast<std::uint64_t>(info.region) & kPackedRegionMask) << kPackedRegionShift;
+    bits |= (static_cast<std::uint64_t>(info.depth) & kPackedDepthMask) << kPackedDepthShift;
+    return bits;
+}
+
+constexpr TacticalLaunchInfo unpack_tactical_launch(std::uint64_t bits) {
+    return {
+        .valid = (bits & kLaunchValidBit) != 0ULL,
+        .overridden = (bits & kLaunchOverrideBit) != 0ULL,
+        .faction = static_cast<maps::FactionKey>((bits >> kLaunchFactionShift) & kLaunchFactionMask),
+        .region = static_cast<std::int32_t>((bits >> kPackedRegionShift) & kPackedRegionMask),
+        .depth = static_cast<std::int32_t>((bits >> kPackedDepthShift) & kPackedDepthMask),
+    };
+}
+
+constexpr const char* launch_faction_name(maps::FactionKey f) {
+    switch (f) {
+    case maps::FactionKey::kAllied:
+        return "ALLIED";
+    case maps::FactionKey::kGerman:
+        return "GERMAN";
+    case maps::FactionKey::kAny:
+    default:
+        return "UNKNOWN";
+    }
+}
 
 struct HelperFns {
     GetCurrentInstanceFn get_current_instance = nullptr;
@@ -63,7 +130,8 @@ struct CarryoverState {
     void* orig_cache_data = nullptr;
     void* orig_load_save = nullptr;
     std::atomic<bool> armed{false};
-    std::atomic<bool> allow_native_recreate{true};
+    std::atomic<std::uint64_t> recreate_req{kRecreateAllowBit};
+    std::atomic<std::uint64_t> last_launch{0ULL};
     std::atomic<bool> battle_cached{false};
     std::atomic<bool> tactical_return{false};
     std::atomic<BeforeCacheNotifyFn> before_cache_notify{nullptr};
@@ -248,22 +316,45 @@ bool read_damageable_sample(const CarryoverState& st, const void* comp, HealthSa
            out.current >= -kMaxReasonableHp && out.current <= (out.max * 10.0F) + 1.0F;
 }
 
-CarryErr op_set_native_recreate(bool allow) {
+constexpr bool valid_recreate_req(RecreateReq req) {
+    if (req.allow) {
+        return !req.scoped;
+    }
+    if (!req.scoped) {
+        return true;
+    }
+    return req.region >= 1UL && req.region <= kMaxScopedRegion &&
+           req.depth >= static_cast<DWORD>(maps::kMinSwapDepth) && req.depth <= kMaxScopedDepth;
+}
+
+void log_native_recreate(RecreateReq req, bool dry) {
+    const int dry_i = dry ? 1 : 0;
+    const int allow_i = req.allow ? 1 : 0;
+    std::array<char, 160> msg{};
+    const int n =
+        req.scoped ? _snprintf(msg.data(), msg.size(),
+                               "event=df_native_recreate dry_run=%d allow=0 target_region=%lu target_depth=%lu", dry_i,
+                               req.region, req.depth)
+                   : _snprintf(msg.data(), msg.size(), "event=df_native_recreate dry_run=%d allow=%d", dry_i, allow_i);
+    if (n > 0 && std::cmp_less(n, msg.size())) {
+        emit_event({msg.data(), static_cast<std::size_t>(n)});
+    }
+}
+
+CarryErr op_set_native_recreate(RecreateReq req) {
     CarryoverState& st = carryover_state();
     if (!st.armed.load(std::memory_order_acquire)) {
         return CarryErr::kUnavailable;
     }
-    const bool dry = st.spec.log_only != 0UL;
-    std::array<char, 96> msg{};
-    const int n =
-        _snprintf(msg.data(), msg.size(), "event=df_native_recreate dry_run=%d allow=%d", dry ? 1 : 0, allow ? 1 : 0);
-    if (n > 0 && static_cast<std::size_t>(n) < msg.size()) {
-        emit_event({msg.data(), static_cast<std::size_t>(n)});
+    if (!valid_recreate_req(req)) {
+        return CarryErr::kBadRange;
     }
+    const bool dry = st.spec.log_only != 0UL;
+    log_native_recreate(req, dry);
     if (dry) {
         return CarryErr::kLogOnly;
     }
-    st.allow_native_recreate.store(allow, std::memory_order_release);
+    st.recreate_req.store(pack_recreate_req(req), std::memory_order_release);
     return CarryErr::kOk;
 }
 
@@ -465,7 +556,11 @@ bool op_consume_tactical_return() {
 
 void op_on_all_vms_closed() {
     CarryoverState& st = carryover_state();
+    // Do NOT clear recreate_req/last_launch unconditionally here: Strategic->Tactical
+    // briefly drops live VM count to 0 right between stage=launch and Recreate_Front_Persistent_State.
     if (st.tactical_return.exchange(false, std::memory_order_acq_rel)) {
+        st.recreate_req.store(kRecreateAllowBit, std::memory_order_release);
+        st.last_launch.store(0ULL, std::memory_order_release);
         st.battle_cached.store(false, std::memory_order_release);
         if (st.host.kv_clear != nullptr) {
             st.host.kv_clear();
@@ -478,15 +573,47 @@ void op_set_before_cache_notify(BeforeCacheNotifyFn fn) {
     carryover_state().before_cache_notify.store(fn, std::memory_order_release);
 }
 
+bool handle_scoped_recreate(const CarryoverState& st, RecreateReq req, TacticalLaunchInfo launch) {
+    const bool matched = launch.valid && launch.overridden && launch.faction == maps::FactionKey::kAllied &&
+                         std::cmp_equal(launch.region, req.region) && std::cmp_equal(launch.depth, req.depth);
+    const char* fac = launch_faction_name(launch.faction);
+    std::array<char, 224> msg{};
+    if (!matched) {
+        const int n =
+            _snprintf(msg.data(), msg.size(),
+                      "event=df_recreate suppressed=0 reason=scope_mismatch target_region=%lu target_depth=%lu "
+                      "actual_valid=%d actual_region=%ld actual_depth=%ld actual_faction=%s actual_override=%d",
+                      req.region, req.depth, launch.valid ? 1 : 0, static_cast<long>(launch.region),
+                      static_cast<long>(launch.depth), fac, launch.overridden ? 1 : 0);
+        emit_fmt_event(msg.data(), n, msg.size());
+        return false;
+    }
+    const bool dry = st.spec.log_only != 0UL;
+    const int n = _snprintf(msg.data(), msg.size(),
+                            "event=df_recreate suppressed=%d%s target_region=%lu target_depth=%lu "
+                            "actual_region=%ld actual_depth=%ld actual_faction=%s actual_override=1",
+                            dry ? 0 : 1, dry ? " dry_run=1" : "", req.region, req.depth,
+                            static_cast<long>(launch.region), static_cast<long>(launch.depth), fac);
+    emit_fmt_event(msg.data(), n, msg.size());
+    return !dry;
+}
+
 void __fastcall detour_recreate_state(void* self) {
     CarryoverState& st = carryover_state();
-    const bool allow = st.allow_native_recreate.exchange(true, std::memory_order_acq_rel);
-    if (!allow) {
-        if (st.spec.log_only == 0UL) {
+    // Always consume both pending request and launch record so stale requests never leak to later battles.
+    const RecreateReq req = unpack_recreate_req(st.recreate_req.exchange(kRecreateAllowBit, std::memory_order_acq_rel));
+    const TacticalLaunchInfo launch = unpack_tactical_launch(st.last_launch.exchange(0ULL, std::memory_order_acq_rel));
+    if (!req.allow) {
+        if (req.scoped) {
+            if (handle_scoped_recreate(st, req, launch)) {
+                return;
+            }
+        } else if (st.spec.log_only == 0UL) {
             emit_event("event=df_recreate suppressed=1");
             return;
+        } else {
+            emit_event("event=df_recreate suppressed=0 dry_run=1");
         }
-        emit_event("event=df_recreate suppressed=0 dry_run=1");
     }
     if (st.orig_recreate != nullptr) {
         auto* orig = reinterpret_cast<RecreateStateFn>(st.orig_recreate);
@@ -533,7 +660,8 @@ void handle_load_save_transition(CarryoverState& st, std::uintptr_t ret_addr) {
     const bool is_return = ret_addr == expected_ret && cached && in_region;
     st.tactical_return.store(is_return, std::memory_order_release);
     if (!is_return) {
-        st.allow_native_recreate.store(true, std::memory_order_release);
+        st.recreate_req.store(kRecreateAllowBit, std::memory_order_release);
+        st.last_launch.store(0ULL, std::memory_order_release);
         if (st.host.kv_clear != nullptr) {
             st.host.kv_clear();
         }
@@ -643,7 +771,8 @@ DWORD arm_carryover(const ObserveHost* host, const carryover_spec::CarryoverSpec
     st.host = *host;
     st.spec = *layout;
     st.fns = fns;
-    st.allow_native_recreate.store(true, std::memory_order_release);
+    st.recreate_req.store(kRecreateAllowBit, std::memory_order_release);
+    st.last_launch.store(0ULL, std::memory_order_release);
     st.battle_cached.store(false, std::memory_order_release);
     st.tactical_return.store(false, std::memory_order_release);
     st.before_cache_notify.store(nullptr, std::memory_order_release);
@@ -668,6 +797,10 @@ DWORD arm_carryover(const ObserveHost* host, const carryover_spec::CarryoverSpec
     st.armed.store(true, std::memory_order_release);
     set_carry_err(hook_err, HookErr::kNone);
     return 3UL;
+}
+
+void record_tactical_launch(TacticalLaunchInfo info) {
+    carryover_state().last_launch.store(pack_tactical_launch(info), std::memory_order_release);
 }
 
 } // namespace tgwv2
