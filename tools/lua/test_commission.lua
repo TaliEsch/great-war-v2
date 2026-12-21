@@ -2,7 +2,7 @@
 return function(trial, confirm)
     local town, control = 'STRATEGIC_REGION_34', 'STRATEGIC_REGION_8'
     local function site(a, b)
-        return { ObjectType = 'STRATEGIC_STRUCTURE_Supply_Depot_01', Source = a, Dest = b, Count = 1 }
+        return { ObjectType = 'STRATEGIC_STRUCTURE_V2_Depot_Site', Source = a, Dest = b, Count = 1 }
     end
     local function build(send, data)
         send('strategic_built', data or site(town, town))
@@ -12,7 +12,7 @@ return function(trial, confirm)
         build(send, site(town, control))
         confirm(
             markers[#markers - 1]
-                == 'V2 depot address ' .. town .. ' ' .. control .. ' STRATEGIC_STRUCTURE_SUPPLY_DEPOT_01'
+                == 'V2 depot address ' .. town .. ' ' .. control .. ' STRATEGIC_STRUCTURE_V2_DEPOT_SITE'
         )
         build(send, site('', ''))
         build(send, site(nil, control))
@@ -21,7 +21,7 @@ return function(trial, confirm)
         local other = site(town, town)
         other.Count = 2
         build(send, other)
-        other.Count, other.ObjectType = 1, 'STRATEGIC_STRUCTURE_V2_Supply_Depot_01_Ready'
+        other.Count, other.ObjectType = 1, 'STRATEGIC_STRUCTURE_Supply_Depot_01'
         build(send, other)
         confirm(#calls == 0 and not next(e.V2_State.active))
         build(send)
