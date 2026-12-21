@@ -15,10 +15,11 @@
 ## Active slots
 
 1. **[Deep Front](docs/designs/deep-front.md#production-plan):** fixed maps by region and depth, then stock seasons. Preserve works and damage. Restored first on 18 Dec. Started 19 Dec 07:00:40 UTC, [P82](docs/tests/E72.md) exercised capture at 09:55. [P96/E86](docs/tests/E86.md): client crash. [S1](docs/tests/E93.md) lost the opponent after the [new trigger](ARCHITECTURE.md#switch-timing). Never launch the early seal. [Guarded DLL setup](OWNER-DECISIONS.md#20-dec--field-switch-and-lua-bridge), same mechanic. Defer wire. [P108i](docs/tests/advance.md) placed one trench. Damage, connected works, paid turning and restart tests remain.
-2. **Home Front · [Bread for Amiens](docs/tests/bread.md)** started 20 Dec 22:58:18 UTC after the growth warning. **Next expected mechanic: one Allied hard choice**, [P113/E103 and P114/E104](workers/P113-contract.md), target 21 Dec. Hire carts for 400 Gold or release army stores for 200 national Supply. Both payments must be independently visible. No delay to Deep Front or credit for one branch.
+2. **Open.** The [Bread for Amiens](docs/tests/E104.md) choice started 20 Dec 22:58:18 UTC and passed 21 Dec. **Next expected mechanic: Deep Front**. The next test is [C4 damage](docs/tests/damage.md), targeted for 21 Dec. It is a prerequisite only. Full verification by 23 Dec is at risk.
 
 ## Latest results · 21 Dec UTC
 
+- 01:13 · [E104](docs/tests/E104.md) verified the stores payment and rechecked carts on the same kit. P114 stopped in startup. P114b spent 200 Supply once on Continue and kept all 6,000 Gold. No second bill or changed mission.
 - 00:34 · [P113/E103](docs/tests/E103.md): the player saw both prices. Continue charged 400 Gold for carts once; Supply stayed at 2,000. Both opening autosaves preceded the choice. No evidence of a choice save.
 - 00:00 · [Day 7](workers/P115-contract.md) tagged and staged. General 0.13 matches all 41 Day 6 mod files. Test Central infantry at Belleau.
 
