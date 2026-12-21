@@ -114,6 +114,27 @@ local function measure(offense)
     confirm(env.V2_BestAI_ActivateFromAIData(true) and receipts[2] == 'AI.V2_TEST_reload_' .. key)
 end
 
+local function measured_wire()
+    local env = restricted:new():get_sandbox_env()
+    measure_env(env, {})
+    local u = env.require('AI.V2_Strategies.attack_utils')
+    local data = { AIPlayer = 4, ObjectsToTrack = {foot = 'INFANTRY', armor = 'TANK_LIGHT'}, Assets = {TrackedEnemyWire = {200}} }
+    local function identity(x) return x end
+    local function constant() return 100 end
+    local game = {
+        Is_Object_In_State = function(_, key) confirm(key == 'UnderSuppression'); return false end,
+        Get_Object_X = identity, Get_Object_Y = constant, Get_Company_Health = constant, Get_Company_Max_Health = constant,
+        Get_Object_Type_Name = function(ref) return ref == 0 and 'foot' or 'armor' end,
+        Is_Object_Valid = function() return true end, Get_Object_Owner_Player = identity,
+    }
+    local ctx = { game = game, data = function() return data end }
+    local companies = { {gameReference = 0}, {gameReference = 1} }
+    local stats = u.compute_force_stats(ctx,companies)
+    confirm(stats.in_wire == 1 and stats.tanks == 1 and stats.alive == 2)
+    data.Assets.TrackedEnemyWire = {201}
+    confirm(u.compute_force_stats(ctx,companies).in_wire == 0)
+end
+
 local function measured_points()
     local env = restricted:new():get_sandbox_env()
     measure_env(env, {})
@@ -134,6 +155,7 @@ end
 if arg[3] == 'ai' then
     test_perception()
     measured_points()
+    measured_wire()
     measure(true)
     measure(false)
     print('Tactical drill: both roles and reactivation; no native orders or save')
