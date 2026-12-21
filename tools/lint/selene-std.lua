@@ -119,6 +119,7 @@ local signatures = {
     ['PGGame.Get_Player_Supply'] = 'any',
     ['PGGame.Create_ObjectSet'] = '',
     ['PGGame.ObjectSet_Values'] = 'any',
+    ['PGGame.Collect_Trench_Objects_Connected_To_Point'] = 'any any number?',
     ['PGGame.Get_Object_By_ID'] = 'number',
     ['PGGame.Get_Object_Name'] = 'any',
     ['PGGame.Get_Capture_Point_Owning_Team'] = 'any',

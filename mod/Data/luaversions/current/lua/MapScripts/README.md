@@ -1,6 +1,7 @@
 # Engine entries · skirmish previews, campaign observer and HQ relief
 
 ## Interface
+- [Joints](V2_Joints.lua) reads one current unnumbered Basic by tactical ID. Fresh sets for point 0, point 1 and all. Return ID → two-bit string, no references or writes. Reject invalid objects, duplicates, overflow or differing unions. Empty is not a clearance.
 - [Bread](V2_Bread.lua) runs stock Allied Main first, registers two report listeners on a fresh opening and consumes the request before starting one native event. No Lua payment or catch-up.
 - [Handover](V2_Handover.lua) wraps stock setup, phase, expiry and resolution callbacks. [Hooks.battle](../V2/README.md) runs [relief](../V2/Mechanics/README.md).
 - Daily 0.9 `V2_FrontA` / `V2_FrontB` pass literal entry tags to `V2_Front`. The shared adapter
@@ -28,7 +29,6 @@
   and match or exceed the starting home count in total. Early termination is not an inspection.
 - Campaign registration requires a free variant ID and the expected stock ID. Reload the runtime
   on load. Initialization failure clears `V2_State`; do not infer engine save or signal delivery.
-
 ## Side effects
 - Handover reveals the designer group after stock setup, adds only row 4 and owns one recurring 1 s `V2_HandoverTick` timer. No stock clock, result or save writes.
 - Skirmish installation wraps map-local callbacks and UI bindings, changes HUD visibility and logs setup and outcome. `finish` stops owned timers once. No new score, victory or reward.

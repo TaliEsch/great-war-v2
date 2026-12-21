@@ -623,6 +623,15 @@ BREAD_CALLS = {
     "PGServer.Server_Register_Strategic_Event_Closed",
     "PGServer.Start_Strategic_Event",
 }
+JOINT_CALLS = {
+    "PGGame.Get_Object_By_ID",
+    "PGGame.Get_Object_Type_Name",
+    "PGGame.Get_Object_ID",
+    "PGGame.Is_Object_Valid",
+    "PGGame.Create_ObjectSet",
+    "PGGame.ObjectSet_Values",
+    "PGGame.Collect_Trench_Objects_Connected_To_Point",
+}
 HANDOVER_CALLS = {
     "Get_Is_Campaign",
     "Get_Is_Human_Attacker",
@@ -764,7 +773,10 @@ def check_lua(mod, stock, manual):
     callbacks = imports(mod, scripts, rows, stock)
     handover = str(mod / package.LUA / "MapScripts/V2_Handover.lua")
     bread = str(mod / package.LUA / "MapScripts/V2_Bread.lua")
-    local_calls = {handover: calls | HANDOVER_CALLS, bread: calls | BREAD_CALLS} if stock is None else {}
+    joints = str(mod / package.LUA / "MapScripts/V2_Joints.lua")
+    local_calls = {}
+    if stock is None:
+        local_calls = {handover: calls | HANDOVER_CALLS, bread: calls | BREAD_CALLS, joints: calls | JOINT_CALLS}
     own = {
         (loc.rsplit(":", 1)[0], name)
         for loc, kind, name in rows

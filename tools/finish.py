@@ -43,6 +43,7 @@ def build(*, winner, scale):
         "bread": (pkg.BREAD_GUIDE, pkg.bread_archive, "front_memory"),
         "token": (pkg.TOKEN_GUIDE, pkg.token_archive, "front_memory"),
         "drill": (pkg.DRILL_GUIDE, pkg.drill_archive, "test_drill"),
+        "joints": (pkg.JOINTS_GUIDE, partial(pkg.sites_archive, joints=True), "survey"),
         "sites": (pkg.SITES_GUIDE, pkg.sites_archive, "survey"),
         "omit": (pkg.SWITCH_GUIDE, pkg.omit_archive, "test_switch"),
         "switch": (pkg.SWITCH_GUIDE, pkg.switch_archive, "test_switch"),
@@ -80,6 +81,7 @@ def build(*, winner, scale):
         "switch",
         "omit",
         "sites",
+        "joints",
         "drill",
     }:
         pkg.front_stock(src)
@@ -99,7 +101,7 @@ def _replay(root, reader, winner, scale, lua):
     src = pkg.WORK / "game/ModTools/src"
     script = reader[2] if reader else "finish"
     params = [] if reader else [winner, str(scale)]
-    if winner in {"duty", "sweep", "omit", "token", "bread", "carry", "c1", "c3", "c4"}:
+    if winner in {"duty", "sweep", "joints", "omit", "token", "bread", "carry", "c1", "c3", "c4"}:
         params.append(winner)
     paths = [str(root / pkg.LUA) + "/", str(src / "lua") + "/"]
     controls = {
@@ -116,7 +118,7 @@ def _replay(root, reader, winner, scale, lua):
     if winner in {"c3", "c4"}:
         game_data.check_xml(root, src)
         subprocess.run([lua, "tools/lua/ground.lua", paths[1], paths[0], "second"], cwd=pkg.ROOT, check=True)
-    if winner in {"approach", "sites"}:
+    if winner in {"approach", "sites", "joints"}:
         paths.reverse()
     subprocess.run(
         [lua, f"tools/lua/{script}.lua", *paths, *params],
@@ -143,6 +145,7 @@ if __name__ == "__main__":
             "switch",
             "omit",
             "sites",
+            "joints",
             "drill",
             "token",
             "bread",

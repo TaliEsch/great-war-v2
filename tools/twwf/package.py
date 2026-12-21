@@ -957,6 +957,7 @@ TOKEN_PIN = (
     "7907adcdfacc2b82594728f89fcc12b0c5e21b5de3f205397319de0280c2a24f",
 )
 DRILL_GUIDE = "docs/tests/drill.md"
+JOINTS_GUIDE = "docs/tests/joints.md"
 SITES_GUIDE = "docs/tests/sites.md"
 SWITCH_GUIDE = "docs/tests/switch.md"
 OFFSET_GUIDE = "docs/tests/offset.md"
@@ -1105,24 +1106,33 @@ def token_archive(rev, out, validate):
     return _test_archive(rev, out, files, "token", validate)
 
 
-def sites_files(rev):
+def sites_files(rev, *, joints=False):
     """Page the first field's fixed sites at deployment. No asset or rule changes."""
     files = _native_age(rev, save_state=True)
-    names = [f"tools/lua/V2_TEST{part}.lua" for part in ("Work", "Bounds", "Survey", "Sites")]
     folder = LUA + "MapScripts/"
+    parts = ("Work", "Survey", "Joints") if joints else ("Work", "Survey", "Bounds", "Sites")
+    names = [f"tools/lua/V2_TEST{part}.lua" for part in parts]
     for script, body in snapshot(rev, names).items():
         files[folder + Path(script).name] = body
-    files[folder + "V2_FrontA.lua"] += (
-        b"require('MapScripts.V2_TESTSurvey')(require('MapScripts.V2_TESTBounds'),"
-        b"nil,nil,require('MapScripts.V2_TESTSites'),state)\n"
-    )
-    _test_identity(files, "sites", "Read Thionville deployment sites. No orders on the field.", "FIELD   /   SITES")
+    if joints:
+        for path in (folder + "V2_Joints.lua", LUA + "V2/Mechanics/carryData.lua"):
+            files[path] = snapshot(rev, ["mod/" + path])["mod/" + path]
+        args = (
+            b"nil,nil,nil,require('MapScripts.V2_TESTJoints')(require('MapScripts.V2_Joints'),"
+            b"require('V2.Mechanics.carryData')),state"
+        )
+        _test_identity(files, "joints", "Read the ends of three trenches behind X. No orders.", "FIELD   /   JOINTS")
+    else:
+        args = b"require('MapScripts.V2_TESTBounds'),nil,nil,require('MapScripts.V2_TESTSites'),state"
+        _test_identity(files, "sites", "Read Thionville deployment sites. No orders on the field.", "FIELD   /   SITES")
+    files[folder + "V2_FrontA.lua"] += b"require('MapScripts.V2_TESTSurvey')(" + args + b")\n"
     return files
 
 
-def sites_archive(rev, out, validate):
+def sites_archive(rev, out, validate, *, joints=False):
     """Only the untouched first deployment can inform the shared strip."""
-    return _test_archive(rev, out, sites_files(rev), "sites", validate)
+    name = "joints" if joints else "sites"
+    return _test_archive(rev, out, sites_files(rev, joints=joints), name, validate)
 
 
 def switch_files(rev, *, omit=False):
@@ -1730,6 +1740,7 @@ def _test_archive(rev, out, files, name, validate):
     guide = {
         "route": ROUTE_GUIDE,
         "sites": SITES_GUIDE,
+        "joints": JOINTS_GUIDE,
         "drill": DRILL_GUIDE,
         "bread": BREAD_GUIDE,
         "token": TOKEN_GUIDE,

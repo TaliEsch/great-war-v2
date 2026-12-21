@@ -90,6 +90,10 @@ files['mod/Data/luaversions/current/lua/MapScripts/V2_Handover.lua'] = {
             'Get_Companies_Occupying_Trench', 'Create_ObjectSet', 'ObjectSet_Values'}}
     }
 }
+files['mod/Data/luaversions/current/lua/MapScripts/V2_Joints.lua'] = {
+    read_globals = {PGGame = {fields = {'Get_Object_By_ID', 'Get_Object_Type_Name', 'Get_Object_ID',
+        'Is_Object_Valid', 'Create_ObjectSet', 'ObjectSet_Values', 'Collect_Trench_Objects_Connected_To_Point'}}}
+}
 -- Private TEST entries, never gameplay privileges in mod/.
 local test_map = {fields = {'CurrentModeStringCheck', 'SideAInfo', 'SideBInfo'}}
 files['tools/lua/V2_TESTToken.lua'] = {
