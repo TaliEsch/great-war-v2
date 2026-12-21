@@ -7,6 +7,7 @@ import subprocess
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 from tools.twwf.tests import registered
 
@@ -18,6 +19,15 @@ NOW = b"[0x000000af] 01-01-2026 00:00:00,000|    "
 OPEN = b"LuaScriptClass::Internal_Open_File -- name="
 BASE = rb"DATA\SCRIPTS\\LUAVERSIONS\CURRENT\LUA\AI\TGWAI.LUA"
 MOD = rb"C:\private\Mods\V2_TEST\DATA\LUAVERSIONS\CURRENT\LUA\AI\V2_TESTSilent.LUA"
+
+
+MARKERS = runpy.run_path(str(HELPER.with_name("game-markers")))
+PAIR = (
+    NOW
+    + b"GameThreadClass::Do_Frame -- Advancing, TimeNow: 3, Frame: 2, Hits: 1, HitsSince: 1\r\n"
+    + NOW
+    + b"MainLoop::Render_Slow, example\r\n"
+)
 
 
 class GameLogs(unittest.TestCase):
@@ -39,6 +49,66 @@ class GameLogs(unittest.TestCase):
                 (EARLY + OPEN + MOD + b", mode=rb", NOW + OPEN + BASE + b", mode=rb", NOW + OPEN + MOD + b", mode=r")
             )
         )
+
+    def test_only_final_complete_current_frame_pair(self):
+        stamp = ENGINE["stamp"](int(START))
+        match = MARKERS["frame_pair"]
+        self.assertTrue(match(b"head\n" + PAIR, stamp, stamp))
+        for data in (
+            PAIR[:-1],
+            PAIR + b"p",
+            PAIR + NOW + b"next\n",
+            PAIR.replace(NOW, EARLY),
+            PAIR.replace(b"Frame: 2", b"Frame: 3"),
+            PAIR.replace(b"Slow", b"Fast"),
+        ):
+            self.assertFalse(match(data, stamp, stamp))
+        self.assertFalse(match(PAIR, stamp, ENGINE["stamp"](int(START) - 1)))
+
+    def test_marker_reads_only_regular_pinned_tail(self):
+        path = self.source / "LogFile_0.txt"
+        path.write_bytes(b"a" * 3000 + b"\n" + PAIR)
+        sample = MARKERS["sample"]
+        stamp = ENGINE["stamp"](int(START))
+        with patch("time.time_ns", return_value=int(START)):
+            self.assertTrue(sample(self.home, stamp)[-1].endswith(PAIR))
+            os.link(path, self.home / "alias")
+            self.assertIsNone(sample(self.home, stamp))
+            path.unlink()
+            path.symlink_to(self.home / "alias")
+            with self.assertRaises(OSError):
+                sample(self.home, stamp)
+
+    def test_marker_resets_on_progress_or_read_failure_and_fires_once(self):
+        startup = MARKERS["Startup"]
+        with (
+            patch.dict(startup.stalled.__globals__, bound=lambda *_: True),
+            patch("pathlib.Path.home", return_value=self.home),
+            patch("time.time_ns", return_value=int(START)),
+            patch("time.monotonic", return_value=0) as clock,
+        ):
+            path = self.source / "LogFile_0.txt"
+            watch = startup()
+            path.write_bytes(PAIR)
+            self.assertFalse(watch.stalled(1))
+            clock.return_value = 29
+            self.assertFalse(watch.stalled(1))
+            path.write_bytes(PAIR + b"x")
+            clock.return_value = 30
+            self.assertFalse(watch.stalled(1))
+            path.write_bytes(PAIR)
+            self.assertFalse(watch.stalled(1))
+            path.unlink()
+            clock.return_value = 55
+            self.assertFalse(watch.stalled(1))
+            path.write_bytes(PAIR)
+            self.assertFalse(watch.stalled(1))
+            clock.return_value = 84
+            self.assertFalse(watch.stalled(1))
+            clock.return_value = 85
+            self.assertTrue(watch.stalled(1))
+            self.assertFalse(watch.stalled(1))
+            self.assertFalse(startup().stalled(1))
 
     def capture(self, *args):
         return subprocess.run(
