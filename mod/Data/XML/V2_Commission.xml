@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <ObjectTypeList>
-  <!-- P122d: a 400 base quoted 200. Test the stock 600 base against a 400 Gold purchase. -->
+  <!-- Use the stock 600 base: this variant may inherit the 200 Gold discount from Depot I. -->
   <ObjectTypeClass Name="STRATEGIC_STRUCTURE_V2_Depot_Site" Classification="StrategicStructure"
                    Variant="STRATEGIC_STRUCTURE_Supply_Depot_01">
     <EncyclopediaComponent>
