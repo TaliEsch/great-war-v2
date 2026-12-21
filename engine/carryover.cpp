@@ -34,6 +34,11 @@ using DamageCtxCtorFn = void*(__fastcall*)(void* ctx);
 using DamageCtxDtorFn = void(__fastcall*)(void* ctx);
 using ApplyDamageFn = float(__fastcall*)(void* damageable_comp, void* ctx);
 using SellStructureFn = bool(__fastcall*)(void* structure_comp, bool force_sell);
+using GetConnectorPointsFn = void*(__fastcall*)(void* trench_comp, void* out_vec);
+using GetAdjacentEdgesFn = void(__fastcall*)(const void* grid_pt, void* out_vec);
+using GetObjectOnEdgeFn = void*(__fastcall*)(void* tri_grid, const void* grid_edge);
+using EngineFreeFn = void(__fastcall*)(void* ptr);
+using NoArgVCallFn = void*(__fastcall*)(void* self);
 
 // Sentinel written to the engine's current tactical region ID when no tactical battle is active.
 constexpr std::uint32_t kNoTacticalRegion = 0x7FFFU;
@@ -44,6 +49,11 @@ constexpr std::uint32_t kDamageDirectFlag = 8U;
 constexpr std::size_t kDamageCtxBytes = 0x80U;
 constexpr std::size_t kMaxOccSlots = 64U;
 constexpr std::size_t kMsvcVecBytes = 24U;
+constexpr std::size_t kGridPtBytes = 8U;
+constexpr std::size_t kGridEdgeBytes = 12U;
+constexpr std::size_t kMaxAdjEdges = 16U;
+constexpr std::size_t kMsvcBigAllocThreshold = 0x1000U;
+constexpr unsigned kDeletePendingBit = 59U;
 constexpr float kMaxReasonableHp = 1000000.0F;
 constexpr DWORD kMaxScopedRegion = 32766UL;
 constexpr DWORD kMaxScopedDepth = 16UL;
@@ -120,6 +130,10 @@ struct HelperFns {
     DamageCtxCtorFn damage_ctx_ctor = nullptr;
     DamageCtxDtorFn damage_ctx_dtor = nullptr;
     SellStructureFn sell_structure = nullptr;
+    GetConnectorPointsFn get_connector_points = nullptr;
+    GetAdjacentEdgesFn get_adjacent_edges = nullptr;
+    GetObjectOnEdgeFn get_object_on_edge = nullptr;
+    EngineFreeFn engine_free = nullptr;
 };
 
 struct CarryoverState {
@@ -430,6 +444,233 @@ CarryErr op_get_trench_occupied(DWORD obj_id, bool* out_occupied) {
     return status == TrenchStatus::kBadRange ? CarryErr::kBadRange : CarryErr::kBadComponent;
 }
 
+struct GridPt {
+    std::int32_t x = 0;
+    std::int32_t y = 0;
+};
+
+struct RawMsvcVec {
+    std::uintptr_t first = 0;
+    std::uintptr_t last = 0;
+    std::uintptr_t end = 0;
+};
+
+class EngineVecGuard {
+  public:
+    EngineVecGuard(EngineFreeFn free_fn, RawMsvcVec* vec) : free_fn_(free_fn), vec_(vec) {
+    }
+    EngineVecGuard(const EngineVecGuard&) = delete;
+    EngineVecGuard& operator=(const EngineVecGuard&) = delete;
+    EngineVecGuard(EngineVecGuard&&) = delete;
+    EngineVecGuard& operator=(EngineVecGuard&&) = delete;
+    ~EngineVecGuard() {
+        if (free_fn_ == nullptr || vec_ == nullptr || vec_->first == 0U) {
+            return;
+        }
+        void* raw = uptr_to_void(vec_->first);
+        if (vec_->end > vec_->first && (vec_->end - vec_->first) >= kMsvcBigAllocThreshold) {
+            std::uintptr_t base_ptr = 0;
+            if (read_uptr(uptr_to_void(vec_->first - sizeof(std::uintptr_t)), 0U, base_ptr) && base_ptr != 0U) {
+                raw = uptr_to_void(base_ptr);
+            }
+        }
+        free_fn_(raw);
+    }
+
+  private:
+    EngineFreeFn free_fn_;
+    RawMsvcVec* vec_;
+};
+
+void* lookup_verified_trench(const CarryoverState& st, void* obj) {
+    std::uint16_t comp_id = kInvalidCompId;
+    if (obj == nullptr || st.fns.get_comp_by_type_id == nullptr ||
+        !read_double_deref_comp_id(st, AddrId::kCompIdTrench, comp_id)) {
+        return nullptr;
+    }
+    void* comp = st.fns.get_comp_by_type_id(obj, comp_id);
+    if (comp == nullptr ||
+        !match_dual_vtable(st, comp, AddrId::kVtTrenchPrimary, AddrId::kVtTrenchSecondary, OffId::kTrenchSecondaryVt)) {
+        return nullptr;
+    }
+    return comp;
+}
+
+void* call_noarg_vslot(void* obj, std::size_t vslot_off) {
+    std::uintptr_t vt = 0;
+    std::uintptr_t fn_addr = 0;
+    if (!read_uptr(obj, 0U, vt) || !read_uptr(uptr_to_void(vt), vslot_off, fn_addr) ||
+        !executable_addr(uptr_to_void(fn_addr))) {
+        return nullptr;
+    }
+    NoArgVCallFn fn = nullptr;
+    const void* raw = uptr_to_void(fn_addr);
+    std::memcpy(static_cast<void*>(&fn), static_cast<const void*>(&raw), sizeof(fn));
+    return fn(obj);
+}
+
+void* resolve_trench_grid(const CarryoverState& st, void* obj) {
+    void* player = call_noarg_vslot(obj, spec_off(st.spec, OffId::kGoGetOwnerVslot));
+    if (player == nullptr) {
+        return nullptr;
+    }
+    return call_noarg_vslot(player, spec_off(st.spec, OffId::kPlayerGetGridVslot));
+}
+
+bool read_raw_vec_count(const RawMsvcVec& vec, std::size_t elem_size, std::size_t& out_count) {
+    if (vec.first == 0U && vec.last == 0U) {
+        out_count = 0U;
+        return true;
+    }
+    if (vec.first == 0U || vec.last < vec.first || ((vec.last - vec.first) % elem_size) != 0U) {
+        return false;
+    }
+    const std::size_t bytes = vec.last - vec.first;
+    if (bytes > 0U && !readable_range(uptr_to_void(vec.first), bytes)) {
+        return false;
+    }
+    out_count = bytes / elem_size;
+    return true;
+}
+
+struct ObjMeta {
+    bool ok = false;
+    bool delete_pending = false;
+    DWORD id = 0;
+};
+
+ObjMeta read_obj_flags_and_id(const CarryoverState& st, const void* obj) {
+    std::uint64_t flags = 0;
+    std::uint32_t raw_id = 0;
+    const auto* base = static_cast<const unsigned char*>(obj);
+    const std::size_t id_off = spec_off(st.spec, OffId::kGoId);
+    const std::size_t fl_off = spec_off(st.spec, OffId::kGoFlags);
+    if (!readable_range(base + id_off, sizeof(raw_id)) || !readable_range(base + fl_off, sizeof(flags))) {
+        return {};
+    }
+    std::memcpy(&raw_id, base + id_off, sizeof(raw_id));
+    std::memcpy(&flags, base + fl_off, sizeof(flags));
+    return {.ok = true, .delete_pending = ((flags >> kDeletePendingBit) & 1ULL) != 0ULL, .id = raw_id};
+}
+
+bool find_reciprocal_point(const CarryoverState& st, void* other_obj, GridPt target_pt, DWORD& out_point) {
+    void* other_trench = lookup_verified_trench(st, other_obj);
+    if (other_trench == nullptr) {
+        return false;
+    }
+    RawMsvcVec other_pts{};
+    const EngineVecGuard guard(st.fns.engine_free, &other_pts);
+    static_cast<void>(st.fns.get_connector_points(other_trench, &other_pts));
+    std::size_t count = 0;
+    if (!read_raw_vec_count(other_pts, kGridPtBytes, count) || count == 0U || count > kMaxTrenchPoints) {
+        return false;
+    }
+    for (std::size_t q = 0; q < count; ++q) {
+        GridPt candidate{};
+        std::memcpy(&candidate, uptr_to_void(other_pts.first + (q * kGridPtBytes)), sizeof(candidate));
+        if (candidate.x == target_pt.x && candidate.y == target_pt.y) {
+            out_point = static_cast<DWORD>(q);
+            return true;
+        }
+    }
+    return false;
+}
+
+CarryErr append_unique_link(TrenchPointLinks& dst, TrenchLink link) {
+    for (DWORD i = 0; i < dst.count; ++i) {
+        if (dst.links[i].id == link.id && dst.links[i].point == link.point) {
+            return CarryErr::kOk;
+        }
+    }
+    if (dst.count >= kMaxPointLinks) {
+        return CarryErr::kTruncated;
+    }
+    dst.links[dst.count] = link;
+    ++dst.count;
+    return CarryErr::kOk;
+}
+
+struct EdgeScanCtx {
+    const CarryoverState* st = nullptr;
+    void* self_obj = nullptr;
+    DWORD self_id = 0;
+    void* tri_grid = nullptr;
+};
+
+CarryErr process_edge_neighbor(const EdgeScanCtx& ctx, GridPt pt, void* other, TrenchPointLinks& dst) {
+    if (other == nullptr || other == ctx.self_obj) {
+        return CarryErr::kOk;
+    }
+    const ObjMeta meta = read_obj_flags_and_id(*ctx.st, other);
+    if (!meta.ok) {
+        return CarryErr::kIncomplete;
+    }
+    if (meta.delete_pending) {
+        return CarryErr::kOk;
+    }
+    DWORD recip_pt = 0;
+    if (meta.id == 0UL || meta.id == ctx.self_id || !find_reciprocal_point(*ctx.st, other, pt, recip_pt)) {
+        return CarryErr::kIncomplete;
+    }
+    return append_unique_link(dst, {.id = meta.id, .point = recip_pt});
+}
+
+CarryErr collect_links_for_point(const EdgeScanCtx& ctx, GridPt pt, TrenchPointLinks& dst) {
+    RawMsvcVec edges{};
+    const EngineVecGuard guard(ctx.st->fns.engine_free, &edges);
+    ctx.st->fns.get_adjacent_edges(&pt, &edges);
+    std::size_t edge_count = 0;
+    if (!read_raw_vec_count(edges, kGridEdgeBytes, edge_count) || edge_count == 0U) {
+        return CarryErr::kIncomplete;
+    }
+    if (edge_count > kMaxAdjEdges) {
+        return CarryErr::kTruncated;
+    }
+    for (std::size_t i = 0; i < edge_count; ++i) {
+        void* other = ctx.st->fns.get_object_on_edge(ctx.tri_grid, uptr_to_void(edges.first + (i * kGridEdgeBytes)));
+        if (const CarryErr err = process_edge_neighbor(ctx, pt, other, dst); err != CarryErr::kOk) {
+            return err;
+        }
+    }
+    return CarryErr::kOk;
+}
+
+CarryErr op_get_trench_links(DWORD obj_id, TrenchLinksResult* out) {
+    const CarryoverState& st = carryover_state();
+    void* obj = nullptr;
+    if (const CarryErr found = find_armed_object(st, out, obj_id, obj); found != CarryErr::kOk) {
+        return found;
+    }
+    *out = {};
+    void* trench_comp = lookup_verified_trench(st, obj);
+    void* tri_grid = trench_comp != nullptr ? resolve_trench_grid(st, obj) : nullptr;
+    if (trench_comp == nullptr || tri_grid == nullptr) {
+        return CarryErr::kBadComponent;
+    }
+    RawMsvcVec self_pts{};
+    const EngineVecGuard guard(st.fns.engine_free, &self_pts);
+    static_cast<void>(st.fns.get_connector_points(trench_comp, &self_pts));
+    std::size_t pt_count = 0;
+    if (!read_raw_vec_count(self_pts, kGridPtBytes, pt_count) || pt_count == 0U) {
+        return CarryErr::kBadComponent;
+    }
+    if (pt_count > kMaxTrenchPoints) {
+        return CarryErr::kTruncated;
+    }
+    const EdgeScanCtx ctx{.st = &st, .self_obj = obj, .self_id = obj_id, .tri_grid = tri_grid};
+    out->point_count = static_cast<DWORD>(pt_count);
+    for (std::size_t p = 0; p < pt_count; ++p) {
+        GridPt pt{};
+        std::memcpy(&pt, uptr_to_void(self_pts.first + (p * kGridPtBytes)), sizeof(pt));
+        out->points[p].point = static_cast<DWORD>(p);
+        out->points[p].count = 0UL;
+        if (const CarryErr err = collect_links_for_point(ctx, pt, out->points[p]); err != CarryErr::kOk) {
+            return err;
+        }
+    }
+    return CarryErr::kOk;
+}
+
 void emit_fmt_event(const char* text, int n, std::size_t cap) {
     if (n > 0 && std::cmp_less(n, cap)) {
         emit_event({text, static_cast<std::size_t>(n)});
@@ -702,7 +943,11 @@ bool bind_all_helpers(const ObserveHost& host, const CarryoverSpec& sp, HelperFn
            bind_helper(host, sp, HelperId::kApplyDamage, fns.apply_damage) &&
            bind_helper(host, sp, HelperId::kDamageCtxCtor, fns.damage_ctx_ctor) &&
            bind_helper(host, sp, HelperId::kDamageCtxDtor, fns.damage_ctx_dtor) &&
-           bind_helper(host, sp, HelperId::kSellStructure, fns.sell_structure);
+           bind_helper(host, sp, HelperId::kSellStructure, fns.sell_structure) &&
+           bind_helper(host, sp, HelperId::kGetConnectorPoints, fns.get_connector_points) &&
+           bind_helper(host, sp, HelperId::kGetAdjacentEdges, fns.get_adjacent_edges) &&
+           bind_helper(host, sp, HelperId::kGetObjectOnEdge, fns.get_object_on_edge) &&
+           bind_helper(host, sp, HelperId::kEngineFree, fns.engine_free);
 }
 
 bool verify_hook_prologue(const ObserveHost& host, const HookSpec& h) {
@@ -787,6 +1032,7 @@ DWORD arm_carryover(const ObserveHost* host, const carryover_spec::CarryoverSpec
         .set_native_recreate = &op_set_native_recreate,
         .get_object_health = &op_get_object_health,
         .get_trench_occupied = &op_get_trench_occupied,
+        .get_trench_links = &op_get_trench_links,
         .set_object_health = &op_set_object_health,
         .remove_structure = &op_remove_structure,
         .is_tactical_return = &op_is_tactical_return,

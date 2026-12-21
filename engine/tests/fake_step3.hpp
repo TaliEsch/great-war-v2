@@ -82,9 +82,9 @@ struct FakeVm {
     int sandbox_tid = -1;
     int blacklisted_count = 0;
     int orig_setup_calls = 0;
-    std::array<FakeTable, 32> tables{};
+    std::array<FakeTable, 64> tables{};
     int table_count = 0;
-    std::array<FakeClosure, 40> closures{};
+    std::array<FakeClosure, 48> closures{};
     int closure_count = 0;
 };
 
@@ -406,17 +406,50 @@ inline int fake_raw_entry_count(const FakeVm* vm, int tid) {
         table_set_str(vm, tbl.table_id, k, val);
     }
 }
-[[gnu::noinline]] inline void fake_lua_rawgeti(LuaState* state, int /*idx*/, int /*n*/) {
+enum class LuaArrayIndex : int {
+    kZero = 0,
+    kMax = 0x10000,
+};
+
+struct TableIntSlot {
+    int tid = -1;
+    int index = 0;
+};
+
+inline FakeVal table_get_int(const FakeVm* vm, TableIntSlot slot) {
+    std::array<char, 16> key{};
+    const int klen = _snprintf(key.data(), key.size(), "#%d", slot.index);
+    if (klen <= 0 || !std::cmp_less(klen, key.size())) {
+        return {};
+    }
+    return table_get_str(vm, slot.tid, {key.data(), static_cast<std::size_t>(klen)});
+}
+
+[[gnu::noinline]] inline void fake_lua_rawgeti(LuaState* state, int idx, LuaArrayIndex n) {
     const volatile int tag = 1022;
     static_cast<void>(tag);
-    push_val(as_vm(state), {});
+    FakeVm* vm = as_vm(state);
+    const FakeVal tbl = read_slot(vm, idx);
+    push_val(vm, tbl.type == kLuaTTable ? table_get_int(vm, {.tid = tbl.table_id, .index = static_cast<int>(n)})
+                                        : FakeVal{});
 }
-[[gnu::noinline]] inline void fake_lua_rawseti(LuaState* state, int /*idx*/, int /*n*/) {
+[[gnu::noinline]] inline void fake_lua_rawseti(LuaState* state, int idx, LuaArrayIndex n) {
     const volatile int tag = 1023;
     static_cast<void>(tag);
     FakeVm* vm = as_vm(state);
-    if (vm->top > 0) {
-        vm->top -= 1;
+    if (vm->top <= 0) {
+        return;
+    }
+    const FakeVal val = read_slot(vm, -1);
+    const FakeVal tbl = read_slot(vm, idx);
+    vm->top -= 1;
+    if (tbl.type != kLuaTTable) {
+        return;
+    }
+    std::array<char, 16> key{};
+    const int klen = _snprintf(key.data(), key.size(), "#%d", static_cast<int>(n));
+    if (klen > 0 && std::cmp_less(klen, key.size())) {
+        table_set_str(vm, tbl.table_id, {key.data(), static_cast<std::size_t>(klen)}, val);
     }
 }
 [[gnu::noinline]] inline int fake_lua_getmetatable(LuaState* state, int idx) {

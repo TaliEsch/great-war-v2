@@ -6,6 +6,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <string_view>
+#include <utility>
 
 #include "bridge_spec.hpp"
 #include "spec.hpp"
@@ -13,9 +14,9 @@
 namespace tgwv2::carryover_spec {
 
 inline constexpr std::size_t kMaxSpecBytes = 4096U;
-inline constexpr std::size_t kHelperCount = 6U;
+inline constexpr std::size_t kHelperCount = 10U;
 inline constexpr std::size_t kAddrCount = 9U;
-inline constexpr std::size_t kOffsetCount = 10U;
+inline constexpr std::size_t kOffsetCount = 14U;
 
 enum class HelperId : std::uint8_t {
     kGetCurrentInstance = 0,
@@ -24,6 +25,10 @@ enum class HelperId : std::uint8_t {
     kDamageCtxCtor = 3,
     kDamageCtxDtor = 4,
     kSellStructure = 5,
+    kGetConnectorPoints = 6,
+    kGetAdjacentEdges = 7,
+    kGetObjectOnEdge = 8,
+    kEngineFree = 9,
 };
 
 enum class AddrId : std::uint8_t {
@@ -49,6 +54,10 @@ enum class OffId : std::uint8_t {
     kTrenchSecondaryVt = 7,
     kInstSettings = 8,
     kSettingsStrategic = 9,
+    kGoId = 10,
+    kGoFlags = 11,
+    kGoGetOwnerVslot = 12,
+    kPlayerGetGridVslot = 13,
 };
 
 // Runtime-loaded Deep Front carry-over specification (schema=4).
@@ -67,8 +76,9 @@ struct CarryoverSpec {
 };
 
 inline constexpr std::array<std::string_view, kHelperCount> kHelperKeys = {
-    "fn_get_current_instance", "fn_get_comp_by_type_id", "fn_apply_damage",
-    "fn_damage_ctx_ctor",      "fn_damage_ctx_dtor",     "fn_sell_structure",
+    "fn_get_current_instance", "fn_get_comp_by_type_id", "fn_apply_damage",         "fn_damage_ctx_ctor",
+    "fn_damage_ctx_dtor",      "fn_sell_structure",      "fn_get_connector_points", "fn_get_adjacent_edges",
+    "fn_get_object_on_edge",   "fn_engine_free",
 };
 
 inline constexpr std::array<std::string_view, kAddrCount> kAddrKeys = {
@@ -78,8 +88,10 @@ inline constexpr std::array<std::string_view, kAddrCount> kAddrKeys = {
 };
 
 inline constexpr std::array<std::string_view, kOffsetCount> kOffsetKeys = {
-    "off_inst_obj_mgr",  "off_obj_mgr_find_vslot", "off_dmg_cur_hp",    "off_dmg_max_hp",    "off_dmg_sec_vt",
-    "off_dmg_ctx_flags", "off_trench_occ_vec",     "off_trench_sec_vt", "off_inst_settings", "off_settings_strategic",
+    "off_inst_obj_mgr",       "off_obj_mgr_find_vslot",    "off_dmg_cur_hp",     "off_dmg_max_hp",
+    "off_dmg_sec_vt",         "off_dmg_ctx_flags",         "off_trench_occ_vec", "off_trench_sec_vt",
+    "off_inst_settings",      "off_settings_strategic",    "off_go_id",          "off_go_flags",
+    "off_go_get_owner_vslot", "off_player_get_grid_vslot",
 };
 
 namespace detail {
@@ -117,22 +129,50 @@ constexpr bool parse_hooks(std::string_view& text, CarryoverSpec& out) {
            bridge_spec::detail::parse_hook(text, kLoadKeys, out.load_save);
 }
 
-constexpr bool valid_offsets(const CarryoverSpec& out) {
+constexpr bool aligned_offsets(const CarryoverSpec& out) {
+    constexpr std::array<OffId, 10> kAlign8 = {
+        OffId::kInstObjMgr,        OffId::kObjMgrFindVslot,    OffId::kDmgSecondaryVt,    OffId::kTrenchOccVec,
+        OffId::kTrenchSecondaryVt, OffId::kInstSettings,       OffId::kSettingsStrategic, OffId::kGoFlags,
+        OffId::kGoGetOwnerVslot,   OffId::kPlayerGetGridVslot,
+    };
+    constexpr std::array<OffId, 4> kAlign4 = {
+        OffId::kDmgCurHp,
+        OffId::kDmgMaxHp,
+        OffId::kDmgCtxFlags,
+        OffId::kGoId,
+    };
     const auto off = [&out](OffId id) { return out.offsets[static_cast<std::size_t>(id)]; };
-    const bool aligned8 = (off(OffId::kInstObjMgr) % 8UL) == 0UL && (off(OffId::kObjMgrFindVslot) % 8UL) == 0UL &&
-                          (off(OffId::kDmgSecondaryVt) % 8UL) == 0UL && (off(OffId::kTrenchOccVec) % 8UL) == 0UL &&
-                          (off(OffId::kTrenchSecondaryVt) % 8UL) == 0UL && (off(OffId::kInstSettings) % 8UL) == 0UL &&
-                          (off(OffId::kSettingsStrategic) % 8UL) == 0UL;
-    const bool aligned4 = (off(OffId::kDmgCurHp) % 4UL) == 0UL && (off(OffId::kDmgMaxHp) % 4UL) == 0UL &&
-                          (off(OffId::kDmgCtxFlags) % 4UL) == 0UL;
-    const bool bounded = off(OffId::kInstObjMgr) < 0x1000UL && off(OffId::kObjMgrFindVslot) < 0x400UL &&
-                         off(OffId::kDmgCurHp) < 0x400UL && off(OffId::kDmgMaxHp) < 0x400UL &&
-                         off(OffId::kDmgSecondaryVt) > 0UL && off(OffId::kDmgSecondaryVt) < 0x400UL &&
-                         off(OffId::kDmgCtxFlags) >= 4UL && off(OffId::kDmgCtxFlags) < 0x60UL &&
-                         off(OffId::kTrenchOccVec) < 0x400UL && off(OffId::kTrenchSecondaryVt) > 0UL &&
-                         off(OffId::kTrenchSecondaryVt) < 0x2000UL && off(OffId::kInstSettings) < 0x1000UL &&
-                         off(OffId::kSettingsStrategic) < 0x2000UL;
-    return aligned8 && aligned4 && bounded;
+    return std::ranges::all_of(kAlign8, [&](OffId id) { return (off(id) % 8UL) == 0UL; }) &&
+           std::ranges::all_of(kAlign4, [&](OffId id) { return (off(id) % 4UL) == 0UL; });
+}
+
+constexpr bool bounded_offsets(const CarryoverSpec& out) {
+    constexpr std::array<std::pair<OffId, unsigned long>, 14> kLimits = {
+        {
+            {OffId::kInstObjMgr, 0x1000UL},
+            {OffId::kObjMgrFindVslot, 0x400UL},
+            {OffId::kDmgCurHp, 0x400UL},
+            {OffId::kDmgMaxHp, 0x400UL},
+            {OffId::kDmgSecondaryVt, 0x400UL},
+            {OffId::kDmgCtxFlags, 0x60UL},
+            {OffId::kTrenchOccVec, 0x400UL},
+            {OffId::kTrenchSecondaryVt, 0x2000UL},
+            {OffId::kInstSettings, 0x1000UL},
+            {OffId::kSettingsStrategic, 0x2000UL},
+            {OffId::kGoId, 0x200UL},
+            {OffId::kGoFlags, 0x200UL},
+            {OffId::kGoGetOwnerVslot, 0x400UL},
+            {OffId::kPlayerGetGridVslot, 0x400UL},
+        },
+    };
+    const auto off = [&out](OffId id) { return out.offsets[static_cast<std::size_t>(id)]; };
+    const bool upper_ok = std::ranges::all_of(kLimits, [&](auto pair) { return off(pair.first) < pair.second; });
+    return upper_ok && off(OffId::kDmgSecondaryVt) > 0UL && off(OffId::kDmgCtxFlags) >= 4UL &&
+           off(OffId::kTrenchSecondaryVt) > 0UL && off(OffId::kGoId) >= 8UL && off(OffId::kGoFlags) >= 8UL;
+}
+
+constexpr bool valid_offsets(const CarryoverSpec& out) {
+    return aligned_offsets(out) && bounded_offsets(out);
 }
 
 template <std::size_t N>
