@@ -177,17 +177,26 @@ local function read_edges(work, graph, util)
     end
 end
 
+-- E62: the north-west HQ can change sides in a sweep. The site, not its
+-- current owner, identifies the command. Only the opening fixes allegiance.
+local function command_site(work)
+    local x, y = math.floor(work.x + 0.5), math.floor(work.rawY + 0.5)
+    if x == 8180 and y == -12380 then
+        return 'F1'
+    end
+    assert(x == -7660 and y == 12420, 'unknown command site')
+    return 'F2'
+end
+
 local function network(works, util)
     local graph, commands, comms, firing = {}, {}, 0, 0
     for _, work in ipairs(works) do
         read_edges(work, graph, util)
         local kind = work.tag:sub(1, 1)
         if kind == 'H' then
-            assert(work.tag == 'H' and not commands[work.side], 'extra command')
-            local allied = work.side == 'F1'
-            assert(math.floor(work.x + 0.5) == (allied and 8180 or -7660), 'wrong command X')
-            assert(math.floor(work.rawY + 0.5) == (allied and -12380 or 12420), 'wrong command Y')
-            commands[work.side] = true
+            local origin = command_site(work)
+            assert(work.tag == 'H' and not commands[origin], 'extra command')
+            commands[origin] = true
         elseif kind == 'C' then
             comms = comms + 1
         else
@@ -710,12 +719,9 @@ function rule.strip(opening, report, cfg, util)
         local final = last[work.id]
         assert(same_site(work, final), 'missing or replaced work')
         last[work.id] = nil
-        if
-            work.tag ~= 'H'
-            and work.side == 'F2'
-            and work.rawY >= cfg.shift - cfg.height
-            and work.rawY < cfg.height
-        then
+        if work.tag == 'H' then
+            assert(command_site(work) == work.side, 'wrong opening command')
+        elseif work.side == 'F2' and work.rawY >= cfg.shift - cfg.height and work.rawY < cfg.height then
             local destroyed = dead(final)
             assert(not dead(work) or destroyed, 'revived ruin')
             local y = work.rawY - cfg.shift
