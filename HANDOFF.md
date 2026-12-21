@@ -1,4 +1,4 @@
-# Lead handoff · 21 Dec 2026 · 09:31 UTC
+# Lead handoff · 21 Dec 2026 · 09:53 UTC
 
 ## Current state
 - **[7/14 mechanics](PROGRESS.md), 0/8 complete systems.** [Volunteer railheads](docs/tests/E92.md) and [Bread for Amiens](docs/tests/E104.md) verified since yesterday’s rotation. Next growth due **23 Dec 01:13 UTC**. No milestone credit. Full Deep Front verification by then is at risk.
@@ -22,7 +22,7 @@
 
 ## Next actions in order
 1. Gemini confirmed the two-run restart fixture. Requested read-only endpoint identities and a scoped recreation gate (see `../DLL-HANDOFF.md`, 09:30 UTC). The Lua queries returned `00` even at two apparent joints. A mask, loose end or nearby neighbour is not an attachment record. No destructive fallback.
-2. Before a paid turn, require actual connections and guarantee refusal without loss. Meanwhile test whether both May reports can be recovered after a full restart and used on the next field. On the first restart control only, enforce the exact C3 route and no intervening engagement. Do not treat an unscoped suppression request as safe for another battle.
+2. Before a paid turn, require actual connections and guarantee refusal without loss. Seal [C6](docs/tests/restart.md) from clean master and send the pin to Gemini. Require a fresh post-push save and full process exit, both May reports and all strip IDs identical on reload, then the recovered wound on the next field. On the first restart control only, enforce the exact C3 route and no intervening engagement. Do not treat an unscoped suppression request as safe for another battle.
 3. Read the one-page AI brief when Claude reports it ready. Normal P/E agreement, no activation from study output alone. Do not pre-empt a Deep Front slot. Keep the historical clock and report the actual count.
 
 ## Operational pins

@@ -11,6 +11,7 @@ local function mailbox(confirm, fault)
         if
             fault == 'log failure' and msg:match('^C2 work 2 ')
             or fault == 'strip log' and msg:match('^C3 strip ')
+            or fault == 'lost receipt' and msg:match('^C6 reload 2 ')
         then
             return false
         end
@@ -74,9 +75,9 @@ local function imports(confirm, env, root, path, load, damaged, source)
         local module = load(path .. key:gsub('%.', '/') .. '.lua', env)
         if damaged and key == 'V2.Mechanics.carryData' then
             if source then
-                confirm(module.controlHP == 401.5)
+                confirm(module.controlHP == 401.5 and module.restart == env.V2Engine.restart)
             else
-                module.controlHP = 401.5
+                module.controlHP, module.restart = 401.5, env.V2Engine.restart
             end
         end
         return module

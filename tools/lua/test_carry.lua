@@ -52,6 +52,27 @@ local function projection(confirm, rule, cfg, util, saved)
     confirm(last.rows[5] ~= 'changed' and #cross(first, last) == 3)
 end
 
+local function saved_headers(confirm, rule, cfg, util, data)
+    confirm(not pcall(rule.stamps, data, 'R32_2', cfg, util))
+    local changed = util.copy(cfg)
+    changed.restart = true
+    local function pair(slot, ticket)
+        return rule.stamps(slot, ticket or 'R32_2', changed, util)
+    end
+    local a, b = pair(data)
+    confirm(#a < 128 and #b < 128 and a ~= b)
+    local x, y = pair(util.copy(data))
+    confirm(x == a and y == b)
+    x, y = pair(data, 'R32_5')
+    confirm(x ~= a and y ~= b)
+    local modified = util.copy(data)
+    modified.report.rows[1], modified.report.rows[2] = data.report.rows[2], data.report.rows[1]
+    x, y = pair(modified)
+    confirm(x == a and y ~= b)
+    modified.opening = nil
+    confirm(not pcall(pair, modified))
+end
+
 return function(confirm, fixture, source)
     local rule, cfg, rt = fixture.mechanic('carry', source)
     rt.config.enabled = true
@@ -195,12 +216,13 @@ return function(confirm, fixture, source)
             'siteY',
             'shift',
             'controlHP',
+            'restart',
         }) do
             local broken = copy(cfg)
             broken[key] = nil
             confirm(not rule.valid({}, broken, 0, rt.util))
         end
-        for key, value in pairs({ siteX = -13660, siteY = 5200, shift = 20801 }) do
+        for key, value in pairs({ siteX = -13660, siteY = 5200, shift = 20801, restart = true }) do
             local bad = copy(cfg)
             bad[key] = value
             confirm(not rule.valid({}, bad, 0, rt.util))
@@ -259,6 +281,7 @@ return function(confirm, fixture, source)
             rt.core.dispatch(rt, wounded, event)
             local slot2 = restore(wounded).slots.carry.data
             projection(confirm, rule, expected, rt.util, slot2)
+            saved_headers(confirm, rule, expected, rt.util, slot2)
             local work = rule.witness(slot2.opening, slot2.report, expected, rt.util)
             confirm(work.hp == 401.5 and work.flags == '011' and work.id == 208 and work.y == site.y)
             rt.modules[1].data = cfg

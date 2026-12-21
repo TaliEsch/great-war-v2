@@ -12,6 +12,7 @@
 ---@field siteY integer
 ---@field shift integer
 ---@field controlHP number
+---@field restart boolean
 
 ---@type V2CarryData
 return {
@@ -27,6 +28,8 @@ return {
     siteX = 3380,
     siteY = 13220,
     shift = 20800,
-    -- Intact by default. Only the isolated damage kit seals a different expected reading.
+    -- Intact by default. Only the isolated damage and restart kits seal a different expected reading.
     controlHP = 800,
+    -- Only the restart fixture defers the crossing until a saved campaign is loaded.
+    restart = false,
 }
