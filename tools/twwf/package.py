@@ -1031,7 +1031,7 @@ AI_STUDY = ROOT.parent / "gq-ai-consolidate/work/mod/Data"
 AI_ENTRY = LUA + "AI/V2_BestAI_Tactical.lua"
 AI_LABELS = "Text/V2_BestAI_Difficulty.tsv"
 AI_FAIR = "XML/V2_BestAI_Difficulty.xml"
-AI_RECEIPTS = ("bastion", "elastic", "opportunist", "siege", "fault")
+AI_RECEIPTS = ("bastion", "elastic", "opportunist", "siege", "fallback", "fault")
 AI_INPUT = "b384525abc869b76b8950d72ea84db34b7a1414d3b73b0a6a206e79b8c728356"
 
 
@@ -1105,22 +1105,110 @@ def _fair_table(data):
     return xml_bytes(root)
 
 
+def _late_id(data, strategy):
+    """Assign the delivery ID after the underlying callback, including on load."""
+    for method, following in (("on_init", "rehydrate"), ("rehydrate", "uninstall")):
+        start = data.index(f"function M.{method}(".encode())
+        end = data.index(f"function M.{following}(".encode(), start)
+        part = data[start:end]
+        head = part.index(b"    local gd =")
+        call = f"    h.{strategy}.{method}(ctx, h.merged)".encode()
+        require(call in part[head:] and b"gd.V2PersonaId = h.chosen_id" in part)
+        replacement = part[:head] + (
+            f"    if h.{strategy}.{method}(ctx, h.merged) == false then return false end\n"
+            "    local gd = ctx.data()\n"
+            "    gd.V2PersonaId = h.chosen_id\nend\n\n"
+        ).encode()
+        data = _ai_edit(data, part, replacement)
+    return data
+
+
+def _delivery(files):
+    prefix = LUA + "AI/V2_Strategies/v2_"
+    for role, key in (("adaptive_assault_v6", "plan_timer"), ("counterplay_defense_v8", "tick_timer")):
+        path = prefix + role + ".lua"
+        files[path] = _ai_edit(files[path], b"if ctx.timer and s then", f"if ctx.timer and s and not s.{key} then".encode())
+    for role, strategy in (("attack", "AssaultV6"), ("defense", "DefenseV8")):
+        path = prefix + "persona_" + role + ".lua"
+        files[path] = _late_id(files[path], strategy)
+    defense = prefix + "persona_defense.lua"
+    flag = b"free_vision = (p.free_vision == true),"
+    files[defense] = _ai_edit(files[defense], flag, flag + b"\n        fog_honest = p.free_vision ~= true and p.fog_honest ~= false,")
+    fort = prefix + "persona_fortify.lua"
+    data = _ai_edit(files[fort], b"    gd.V2PersonaId = chosen_id\n", b"")
+    call = b"h.Variety.run(pbm, ai_player, budget, trench_layout, gd, ctx, merged)"
+    files[fort] = _ai_edit(data, b"return " + call, b"local result = " + call + b"\n    if result ~= nil then gd.V2PersonaId = chosen_id end\n    return result")
+
+
+def _delegate(entry):
+    """No wrapper may replace a stock callback until every dependency loads."""
+    stock = "require('AI.TGWAI')"
+    begin = entry.index(stock)
+    end = entry.index('local HOST = {',begin)
+    imports = entry[begin+len(stock):end]
+    require(imports.count(' = require(') == 16)
+    init = """local stock = pcall(require, 'AI.TGWAI')\n    and type(InitializeAI) == 'function' and type(LoadGameplayData) == 'function'
+local witness_ok, witness = pcall(require, 'AI.V2_TESTPersona')
+if not witness_ok or type(witness) ~= 'table' then return end
+local ready = stock
+local function checked(name)
+    if not ready then return nil end
+    local ok, value = pcall(require, name)
+    ready = ok and type(value) == 'table'
+    if ready then return value end
+end
+"""
+    gate = "if not witness.delegate(stock, ready, require) then return end\nlocal HOST = { measure = witness,"
+    return entry[:begin] + init + imports.replace(' = require(', ' = checked(') + gate + entry[end+len('local HOST = {'):]
+
+
+def _handover(entry):
+    # Reuse the exact pristine-manager reset on failed install as well as on reload.
+    start = entry.index("        if type(DefenseManager) == 'table' then",entry.index('    if is_reload then'))
+    end = entry.index('    elseif HOST.active_strategy',start)
+    restore = 'HOST.restore_stock_methods = function(HOST)\n' + entry[start:end] + 'end\n'
+    entry = entry[:start] + '        HOST.restore_stock_methods(HOST)\n' + entry[end:]
+    marker = 'function V2_BestAI_ActivateFromAIData(is_reload)\n    local HOST = V2_TacEntry_Host()'
+    entry = _ai_edit(entry, marker, restore + marker + '\n    if HOST.disabled then return false end')
+    begin = entry.index("    pcall(HOST.active_strategy.install, ctx, params)")
+    end = entry.index("    HOST.active_rpc_applied = raw_rpc", begin)
+    hook = """    if is_off then HOST.profile = V2_PA_Host else HOST.profile = V2_PD_Host end
+    if not HOST.measure.activate(HOST, ctx, params, is_reload, gd, require) then
+        st.installed_mode = 'fallback'
+        return false
+    end
+"""
+    entry = entry[:begin] + hook + entry[end:]
+    success = '        if ok_f and res ~= nil then\n'
+    entry = _ai_edit(entry, success, success + '            HOST.measure.fortify(AIData, fort_params.persona_id, require)\n')
+    marker = '            return res\n        end\n'
+    fallback = '        return HOST.measure.stock_fortify(HOST, require, self, player, supply, trenchLayout)\n'
+    entry = _ai_edit(entry, marker, marker + fallback)
+    guard = 'elseif HOST.orig_om_init == nil and Timer'
+    entry = _ai_edit(entry, guard, 'elseif HOST.orig_om_init == nil and not HOST.deferred_timer_armed and Timer')
+    timer = "        local t = Timer:Create('V2BestAIDeferredActivate')"
+    return _ai_edit(entry, timer, '        HOST.deferred_timer_armed = true\n' + timer)
+
+
 def _witness(data):
-    """Report actual persona and role after install/init. Never accept the vision slider."""
+    """Keep the experiment off the DLL and disable the vision slider."""
     entry = data.decode("utf-8")
     begin = entry.index("    -- Optional AI advantage toggle")
     end = entry.index("    local params = {", begin)
     entry = entry[:begin] + "    local free_vision_on = false\n" + entry[end:]
-    begin = entry.index("    pcall(HOST.active_strategy.install, ctx, params)")
-    end = entry.index("    HOST.active_rpc_applied = raw_rpc", begin)
-    hook = (
-        "    local measure = require('AI.V2_TESTPersona')\n"
-        "    if not measure(HOST.active_strategy, ctx, params, is_reload, gd, require) then return false end\n"
-    )
-    out = (entry[:begin] + hook + entry[end:]).replace("dll_engine = V2Engine,", "dll_engine = nil,")
+    out = entry.replace("dll_engine = V2Engine,", "dll_engine = nil,")
     if "V2Engine" in out:
         raise ValueError("unexpected engine reference")
-    return out.encode()
+    return _handover(_delegate(out)).encode()
+
+
+def _receipts(files):
+    for role in ("delegate", "fortify", "attack", "defend", "reload"):
+        outcomes = ("ok", "fallback", "fault") if role == "delegate" else AI_RECEIPTS
+        for name in outcomes:
+            key = f"V2_TEST_{role}_{name}"
+            files[f"{LUA}AI/{key}.lua"] = f"return require('AI.{key}_ack')\n".encode()
+            files[f"{LUA}AI/{key}_ack.lua"] = b"return true\n"
 
 
 def measure_archive(rev, out, validate):
@@ -1130,6 +1218,7 @@ def measure_archive(rev, out, validate):
     perception = "tools/lua/V2_TESTPerception.lua"
     kit = snapshot(rev, [witness, perception, "mod/" + META, *(f"mod/{LUA}V2/{m}.lua" for m in ("Core", "Util", "Store"))])
     _perception(files, kit.pop(perception))
+    _delivery(files)
     files[LUA + "AI/V2_TESTPersona.lua"] = kit.pop(witness)
     files.update({path.removeprefix("mod/"): data for path, data in kit.items()})
     files[AI_ENTRY] = _witness(files[AI_ENTRY])
@@ -1147,9 +1236,7 @@ def measure_archive(rev, out, validate):
     config = ET.fromstring("<ModConfigs><ModConfig><AdditionalGameConstantsXMLFiles/></ModConfig></ModConfigs>")
     ET.SubElement(config[0][0], "Entry").text = Path(AI_FAIR).name
     files[CONFIG] = xml_bytes(config)
-    for role in ("attack", "defend", "reload"):
-        for name in AI_RECEIPTS:
-            files[f"{LUA}AI/V2_TEST_{role}_{name}.lua"] = b"-- V2_TEST: first tactical activation only.\n"
+    _receipts(files)
     _test_identity(
         files, "ai", "Soldier only. Both advantages off.", "TACTICAL   /   AI", "ONE TEST    /    NO BONUSES"
     )
