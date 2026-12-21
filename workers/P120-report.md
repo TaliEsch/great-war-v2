@@ -11,5 +11,5 @@
 - InstanceError 2620–21 only symbol misses. Matching ClickScript searches 295321–26/300205–10 (source, symbols and echo, bytecode) just before each start. No other script errors or assertions seen.
 - InstanceServerError 1338–41: two APFINFO misses per start 08:52:08/08:55:54. First client log overwritten, unknown. Final LogFile 1–49724 (08:55:54–09:10:53): APFINFO 669/673, offline lobby failure 7555.
 - Client: 22 PostFx, 19 texture load and 20 cursor misses; archive add errors 31 client, 30 per server. No visible terrain or control fault. Instance warnings: 204 effect, 50 packet splits.
-- Connector object misses: 1,176 loading (InstanceLog 301783–312974, 09:03:10–18), 11 plus one config miss at quit (InstanceServerLog 238775–96, 09:09:27). No attribution to X.
+- Of 1,176 loading misses (InstanceLog 301783–312974, 09:03:10–18), eight were at X #747 (NID 8202, 305924–25). At 09:03:18 each end logged four `connected_object not found`, mask `0x24`, then created a `TRENCH_CONNECTOR_02C_02` (312299–320). Quit: 11 object misses and one config miss (InstanceServerLog 238775–96, 09:09:27).
 - `exit-01/02` quit without saving, `exit-04/05` Exit Game tooltip and desktop confirmation. Client out 09:10:54, normal drain to 09:11:59, status 0, peak 76.125°C, mod removed, restoration confirmed. Exact snapshot coverage, 66/66 hashes. E110 to assess.
