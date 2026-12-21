@@ -457,10 +457,9 @@ class DepotStockTest(unittest.TestCase):
 <RegionSupplyCapModifier>400</RegionSupplyCapModifier><RequiresTechTreeUnlock>true</RequiresTechTreeUnlock>
 <TurnsToBuild>0</TurnsToBuild><UpgradesTo>STRATEGIC_STRUCTURE_Supply_Depot_02</UpgradesTo>
 <EnemyEspionageTheftSupplyReduction>100</EnemyEspionageTheftSupplyReduction></StrategicStructureComponent>
-<AttributeDirectoryComponent><DynamicBaseValues><Entry><Key>StrategicPrice</Key>
-<Value><OverrideValue>600</OverrideValue></Value></Entry></DynamicBaseValues></AttributeDirectoryComponent>
 </ObjectTypeClass>""",
         )
+        self.set_price(600)
         structures = [
             f"STRATEGIC_STRUCTURE_{name}_0{tier}"
             for name in ("Air_Field", "Field_Hospital", "Mechanic_Garage", "Canteen", "SafeHouse", "Supply_Depot")
@@ -494,6 +493,15 @@ class DepotStockTest(unittest.TestCase):
             f"<ObjectTypes>{entries.replace('entry', 'Entry')}</ObjectTypes><IsAdditive>True</IsAdditive>"
             "<ModifierValue>-200</ModifierValue></Entry></ComponentTypes></EffectTypeClass>",
         )
+
+    def set_price(self, base):
+        tree = ET.parse(self.depot)
+        node = tree.getroot()[0]
+        for tag in ("AttributeDirectoryComponent", "DynamicBaseValues", "Entry"):
+            node = ET.SubElement(node, tag)
+        ET.SubElement(node, "Key").text = "StrategicPrice"
+        ET.SubElement(ET.SubElement(node, "Value"), "OverrideValue").text = str(base)
+        tree.write(self.depot)
 
     def stock(self, name, node):
         path = self.src / "xml" / (name + ".xml")
