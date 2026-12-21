@@ -29,7 +29,9 @@ minutes=${1-15}
 [[ $# -le 1 ]] || exit 2
 # One fixed longer window for an explicitly approved two-battle measurement.
 # No extension of a running deadline and no change to normal or fixture tests.
-if [[ $minutes == 45 ]]; then
+if [[ $minutes == 40 ]]; then
+    [[ -z $mode && ${zip##*/} =~ ^V2-TEST-ai-[0-9a-f]{12}\.zip$ ]] || exit 2
+elif [[ $minutes == 45 ]]; then
     [[ -z $mode ]] || exit 2
     leaf=${zip##*/}
     [[ $leaf =~ ^V2-TEST-(dig|ground)-[0-9a-f]{12}\.zip$ || $leaf == V2-TEST-salvage-d1bebe5d19f1.zip ]] || exit 2
@@ -79,6 +81,7 @@ evidence=$D/play-evidence
 run=${log%/*}
 [[ $log == "$run/runner.log" && ${run%/*} == "$evidence" && ${run##*/} =~ ^P[1-9][0-9]*[a-z]?$ ]] || exit 2
 if [[ $mode == --load-check ]]; then [[ ${run##*/} =~ ^P104[a-z]?$ ]] || exit 2; fi
+if [[ $minutes == 40 ]]; then [[ ${run##*/} == P121 ]] || exit 2; fi
 phase=$run/phase.log
 phase_id= size=0 progress=$SECONDS
 operator_active() {
