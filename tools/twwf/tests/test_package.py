@@ -1111,6 +1111,37 @@ class FinishTest(unittest.TestCase):
             out.mkdir()
             yield out, {name: package.digest(data) for name, data in inputs.items()}
 
+    def test_measure_pins_study_and_leaves_stock_strategic(self):
+        raw = self._personalities()
+        with self._commanders(raw) as (out, expected):
+            study = out.parent / 'study'
+            study.mkdir()
+            source = b'    -- Optional AI advantage toggle\n    free_vision_on = true\n    local params = {\n    pcall(HOST.active_strategy.install, ctx, params)\n    HOST.active_rpc_applied = raw_rpc\n'
+            table = ET.Element('GameConstants')
+            fields = ET.SubElement(table, 'GameConstantsClass')
+            for mode in ('ProgressiveCampaign', 'Historic', 'Skirmish'):
+                group = ET.SubElement(fields, mode + 'DifficultyInfo')
+                for tier in ('VeryEasy', 'Easy', 'Normal', 'Hard', 'VeryHard'):
+                    item = ET.SubElement(group, 'Entry')
+                    ET.SubElement(item, 'Key').text = tier
+                    ET.SubElement(ET.SubElement(item, 'Value'), 'SupplyMultiplier').text = '1.15'
+            files = {package.AI_ENTRY: source, 'Data/'+package.AI_FAIR: ET.tostring(table), 'Data/'+package.AI_LABELS:b'TEXT_TEST\tSoldier cheats\n'}
+            with patch.object(package, 'AI_STUDY', study):
+                with self.assertRaises(FileNotFoundError):
+                    package._study_files()
+            with patch.object(package, 'ENTRY_SOURCES', expected), patch.object(package, '_study_files', return_value=files):
+                package.measure_archive('HEAD', out, lambda _: None)
+            kit = package.readback(out / 'V2_TEST')
+            self.assertEqual(kit['Data/XML/AIDefaultPersonalities.xml'], raw.replace(b'TGWAI.lua', b'V2_BestAI_Tactical.lua'))
+            self.assertEqual(ET.fromstring(kit[package.CONFIG])[0][0][0].text, Path(package.AI_FAIR).name)
+            self.assertEqual(kit['Data/'+package.AI_FAIR].count(b'>1.0<'), 15)
+            self.assertNotIn('cheats', rows(kit)[1][3])
+            self.assertNotIn(b'free_vision_on = true', kit[package.AI_ENTRY])
+            self.assertIn(b"require('AI.V2_TESTPersona')", kit[package.AI_ENTRY])
+            self.assertEqual(sum('/AI/V2_TEST_' in path for path in kit), 15)
+            with self.assertRaisesRegex(ValueError, 'TEST content'):
+                package.player_only(kit)
+
     def test_entry_seals_only_two_personalities_and_passive_scripts(self):
         raw = self._personalities()
         with self._commanders(raw) as (out, expected):

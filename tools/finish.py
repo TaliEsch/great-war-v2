@@ -36,6 +36,7 @@ def build(*, winner, scale):
         rev = pkg.revision(pkg.LAYERS_GUIDE)
         return pkg.layers_archive(rev, Path(tempfile.mkdtemp(prefix="TEST-", dir=pkg.WORK)))
     readers = {
+        "ai": (pkg.MEASURE_GUIDE, pkg.measure_archive, "test_entry"),
         "c6": (pkg.RELOAD_GUIDE, partial(pkg.advance_archive, damage=True, restart=True), "front_memory"),
         "c4": (pkg.DAMAGE_GUIDE, partial(pkg.advance_archive, damage=True), "front_memory"),
         "c3": (pkg.ADVANCE_GUIDE, pkg.advance_archive, "front_memory"),
@@ -103,7 +104,7 @@ def _replay(root, reader, winner, scale, lua):
     src = pkg.WORK / "game/ModTools/src"
     script = reader[2] if reader else "finish"
     params = [] if reader else [winner, str(scale)]
-    if winner in {"duty", "sweep", "joints", "omit", "token", "bread", "carry", "c1", "c3", "c4", "c6"}:
+    if winner in {"ai", "duty", "sweep", "joints", "omit", "token", "bread", "carry", "c1", "c3", "c4", "c6"}:
         params.append(winner)
     paths = [str(root / pkg.LUA) + "/", str(src / "lua") + "/"]
     controls = {
@@ -136,6 +137,7 @@ if __name__ == "__main__":
         "--TEST",
         required=True,
         choices=(
+            "ai",
             "approach",
             "attacker",
             "defender",

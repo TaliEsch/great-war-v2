@@ -346,6 +346,22 @@ wait "$child"
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("session limit: 15 min", result.stdout)
 
+    def test_single_ai_window(self):
+        self.assertEqual(self.play(mode="", minutes="40")[0].returncode, 2)
+        self.zip = self.zip.rename(self.root / "V2-TEST-ai-1234567890ab.zip")
+        self.assertEqual(self.play(mode="", minutes="40")[0].returncode, 2)
+        self.run_dir = self.run_dir.rename(self.run_dir.with_name("P121"))
+        self.log = self.run_dir / "runner.log"
+        self.fake("game-logs", '[[ $1 == "$PWD/play-evidence/P121" ]]')
+        for bad in ["39", "040", "41", "45"]:
+            self.assertEqual(self.play(mode="", minutes=bad)[0].returncode, 2)
+        self.assertEqual(self.play(minutes="40")[0].returncode, 2)
+        self.assertFalse(self.events.read_text())
+        result, events = self.play(mode="", minutes="40")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("session limit: 40 min", result.stdout)
+        self.assertEqual(events, ["snapshot", "install", "launch", "remove", "restore", "check"])
+
     def test_bounded_return(self):
         for mode in ["--capture-fixture", "--save-fixture", ""]:
             self.assertEqual(self.play(mode=mode, minutes="45")[0].returncode, 2)
