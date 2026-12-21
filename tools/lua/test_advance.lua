@@ -246,6 +246,12 @@ return function(trial, confirm, root, source, host, factory, mailbox, begin, pat
         confirm(#writes == (arrived and attempts or math.min(attempts, 1)), fault)
         confirm((not writes[1] or writes[1] == 13) and (not writes[2] or writes[2] == 31), fault)
     end
+    local function mismatch(log, expected, fault)
+        confirm(log[#log] == 'C3 ' .. expected .. ' mismatch', fault)
+        if fault == 'new end' or fault == 'south' then
+            confirm(log[#log - 1] == 'C3 settled supply=1125/1120', fault)
+        end
+    end
     local function verify(log, expected, fault, damaged)
         if fault == 'P108l' then
             confirm(log[#log] == 'C3 settled exact' and log[#log - 1] == 'C3 settled supply=1125/818')
@@ -253,7 +259,7 @@ return function(trial, confirm, root, source, host, factory, mailbox, begin, pat
             confirm(log[#log] == 'C3 settled exact' and log[#log - 9] == 'C3 immediate exact', fault)
             confirm(log[#log - 20] == 'C3 ready exact' and log[#log - 29] == 'C3 pristine exact', fault)
         elseif expected == 'restore' or expected == 'settled' then
-            confirm(log[#log] == 'C3 ' .. expected .. ' mismatch', fault)
+            mismatch(log, expected, fault)
         elseif expected == 'pristine' or expected == 'immediate' then
             confirm(log[#log] == 'C3 ' .. expected .. ' exact', fault)
         elseif not expected then
@@ -262,7 +268,7 @@ return function(trial, confirm, root, source, host, factory, mailbox, begin, pat
                 table.concat(log, '; ')
             )
         elseif expected == 'mismatch' then
-            confirm(log[#log] == 'C3 deploy mismatch', fault)
+            mismatch(log, 'deploy', fault)
         else
             confirm(log[#log] == 'C3 placement failed', fault)
         end

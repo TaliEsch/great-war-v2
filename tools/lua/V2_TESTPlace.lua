@@ -56,10 +56,14 @@ local function sockets(baseline, ends, connectors)
     -- exactly (ID, type and centre) and allow additions only beyond Y=0.
     for id, entry in pairs(baseline) do
         local live = ends[id]
-        assert(live and live.name == entry.name and live.x == entry.x and live.y == entry.y, 'lost socket')
+        if not live or live.name ~= entry.name or live.x ~= entry.x or live.y ~= entry.y then
+            return false
+        end
     end
     for id, entry in pairs(ends) do
-        assert(baseline[id] or entry.y > 0, 'new socket in our half')
+        if not baseline[id] and entry.y <= 0 then
+            return false
+        end
     end
     return true
 end
