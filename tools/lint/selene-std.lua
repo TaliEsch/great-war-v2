@@ -85,6 +85,7 @@ local signatures = {
     ['Misc.ListBoxText_Add_Text'] = 'string string bool',
     ['Misc.ListBoxText_Set_Hidden'] = 'string bool',
     ['V2Engine.Log'] = 'string string',
+    ['V2Engine.Get_Trench_Links'] = 'number',
     ['V2Engine.Set_Native_Recreate'] = 'bool',
     ['V2Engine.Ping'] = 'string',
     ['V2Engine.Get_Info'] = '',
@@ -178,7 +179,9 @@ local function definition(name, writable, path)
     if signatures[name] then
         local args = {}
         local signature = signatures[name]
-        if path == 'tools/lua/V2_TESTDefault.lua' and name == 'PGServer.Switch_Instance' then
+        if path == 'tools/lua/V2_TESTAdvance.lua' and name == 'V2Engine.Set_Native_Recreate' then
+            signature = 'bool number number'
+        elseif path == 'tools/lua/V2_TESTDefault.lua' and name == 'PGServer.Switch_Instance' then
             signature = 'string'
         end
         for kind, optional in signature:gmatch('([^%s?]+)(%??)') do

@@ -19,10 +19,13 @@
         "require": "fun(name: 'MapScripts.V2_TESTReturn')",
         "V2_TESTOriginalMain": "fun()",
         "V2_TESTReceive": "fun(link: table, onward: function)",
-        "V2Engine": "{Log: (fun(level: 'INFO', message: string): boolean?, string?), KV_Clear: (fun(): boolean?, string?), KV_Set: (fun(key: string, value: string): boolean?, string?), KV_Get: (fun(key: string): string?, string?), Set_Native_Recreate: (fun(allow: false): boolean?, string?)}?"
+        "V2Engine": "{Log: (fun(level: 'INFO', message: string): boolean?, string?), KV_Clear: (fun(): boolean?, string?), KV_Set: (fun(key: string, value: string): boolean?, string?), KV_Get: (fun(key: string): string?, string?), Set_Native_Recreate: (fun(allow: false, region: 32, depth: 2): boolean?, string?)}?"
     },
     "sweep": {
         "MapData": "{SideAInfo: V2Side, SideBInfo: V2Side, Override_Victory?: boolean, Override_Victory_Value?: integer}"
+    },
+    "links": {
+        "V2Engine": "{Log: (fun(level: 'INFO', message: string): boolean?, string?), Get_Trench_Links: (fun(id: integer): table[]?, string?)}"
     },
     "wound": {
         "V2Engine": "{Log: (fun(level: 'INFO', message: string): boolean?, string?), Get_Object_Health: (fun(id: integer): number?, number|string), Get_Trench_Occupied: (fun(id: integer): boolean?, string?), Set_Object_Health: (fun(id: integer, hp: number): boolean?, string?)}"

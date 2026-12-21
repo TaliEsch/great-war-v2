@@ -42,6 +42,13 @@ local function collect(link, read, runtime, cfg, ticket, first)
     if first then
         assert(first.swept(), 'no surrender')
         local target = runtime.modules[1].rule.witness(first.report, report, cfg, runtime.util)
+        if first.links then
+            local line = runtime.modules[1].rule.line(first.report, report, cfg, runtime.util)
+            local key, outside = first.links('closing', runtime, line)
+            assert(key == first.joints and first.outside == outside, 'changed network')
+            first.text = key .. '\n' .. first.text
+            assert(#first.text <= 16384, 'opening overflow')
+        end
         assert(link.Log('INFO', 'C3 captured ' .. target.line) == true, 'missing X')
         assert(
             link.KV_Set('c3.start', first.text) == true and link.KV_Get('c3.start') == first.text,
@@ -55,8 +62,9 @@ local function collect(link, read, runtime, cfg, ticket, first)
     end
 end
 
-local function arm(link, read, sides, swept, wound)
+local function arm(link, read, sides, swept, wound, links)
     local runtime, _, cfg = require('MapScripts.V2_TESTSettlement').start(require, 'carry')
+    assert(cfg.connected == (links ~= nil), 'wrong link reader')
     -- Finish already checked fresh campaign, human attack, exact field, region, age and count.
     assert(sides() ~= nil and Get_Instance_Name():upper() == cfg.instance, 'wrong front')
     local ticket = link.KV_Get('c2.in')
@@ -65,7 +73,11 @@ local function arm(link, read, sides, swept, wound)
     local first
     if swept then
         local report, text = capture(link, read, runtime, cfg, ticket)
-        first = { report = report, text = text, swept = swept }
+        first = { report = report, text = text, swept = swept, links = links }
+        if links then
+            local line = runtime.modules[1].rule.line(report, nil, cfg, runtime.util)
+            first.joints, first.outside = links('begin', runtime, line)
+        end
         assert(link.Log('INFO', 'C3 begin ' .. text:match('^[^\n]+')) == true, 'missing opener')
         for i, row in ipairs(report.rows) do
             assert(link.Log('INFO', 'C3 original ' .. i .. ' ' .. row) == true, 'missing original')
@@ -92,9 +104,9 @@ local function arm(link, read, sides, swept, wound)
 end
 
 -- Preserve the same surrender offer as E62, even if the census cannot run.
-return function(offer, read, swept, wound)
+return function(offer, read, swept, wound, links)
     return function(a, b, sides)
-        if type(V2Engine) == 'table' and not pcall(arm, V2Engine, read, sides, swept, wound) then
+        if type(V2Engine) == 'table' and not pcall(arm, V2Engine, read, sides, swept, wound, links) then
             pcall(V2Engine.Log, 'INFO', 'C2 arm failed')
         end
         return offer(a, b, sides)

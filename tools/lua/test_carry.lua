@@ -73,6 +73,87 @@ local function saved_headers(confirm, rule, cfg, util, data)
     confirm(not pcall(pair, modified))
 end
 
+local function line_cases(confirm, rule, cfg, util, saved)
+    local first, last = util.copy(saved.opening), util.copy(saved.report)
+    for i, x in ipairs({ 1460.0234375, 5300.03125 }) do
+        local row = rule.row(i, 'B', 'F2', '001', false, x, 13219.9921875, -90, 800, 800)
+        first.rows[i], last.rows[3 - i] = row, row
+    end
+    local function read(before, after)
+        return rule.line(before, after, cfg, util)
+    end
+    local begin = read(first)
+    confirm(begin[2].hp == 800 and begin[2].id == 208)
+    local sites = read(first, last)
+    confirm(#sites == 3 and sites[1].id == 1 and sites[2].hp == 401.5 and sites[3].id == 2)
+    confirm(sites[3].y == -7580.0078125 and sites[1].x == 1460.0234375)
+    local function reject(index, pattern, replacement)
+        local bad = util.copy(last)
+        bad.rows[index] = bad.rows[index]:gsub(pattern, replacement)
+        confirm(not pcall(read, first, bad), pattern .. ' -> ' .. replacement)
+    end
+    reject(1, '001|0', '001|1')
+    reject(2, '^1|', '999|')
+    reject(1, '5300', '5302')
+    reject(128, '011', '001')
+    reject(2, 'F2', 'F1')
+    reject(1, '|800|', '|799|')
+    reject(1, '13219', '13220')
+    first.rows[1] = first.rows[1]:gsub('%-90', '270')
+    confirm(not pcall(read, first))
+end
+
+local function joint_cases(confirm, rule, util)
+    local function edge(id, point)
+        return { id = id, point = point }
+    end
+    local function points(w, e)
+        return { { point = 0, links = w }, { point = 1, links = e } }
+    end
+    local function fresh()
+        return {
+            points({}, { edge(2, 0) }),
+            points({ edge(1, 1) }, { edge(3, 0) }),
+            points({ edge(2, 1) }, { edge(4, 2), edge(5, 1) }),
+        }
+    end
+    local function read(rows, ids)
+        return rule.joints(ids or { 1, 2, 3 }, rows, util)
+    end
+    local rows = fresh()
+    local key, outside = read(rows)
+    confirm(key == '0:1/1:0' and #outside == 2 and outside[1] == '3:1>4:2' and outside[2] == '3:1>5:1')
+    rows[3][2].links = {}
+    local free, ends = read(rows)
+    confirm(free == key and #ends == 0)
+    confirm(not pcall(read, rows, { 1, 1, 2 }))
+    confirm(not pcall(read, rows, { 1, 2, 32767 }))
+    for i, bad in ipairs({
+        {},
+        { edge(2, 1) },
+        { edge(2, 0), edge(4, 0) },
+        { edge(3, 0) },
+        { edge(1, 0) },
+        { edge(2, 0), edge(2, 0) },
+        { [2] = edge(2, 0) },
+    }) do
+        local changed = fresh()
+        changed[1][2].links = bad
+        confirm(not pcall(read, changed), 'accepted wrong W joint ' .. i)
+    end
+    rows[2][1].point = 1
+    confirm(not pcall(read, rows))
+    rows[2] = points({ edge(1, 1), edge(3, 0) }, {})
+    confirm(not pcall(read, rows))
+    rows[2] = {}
+    confirm(not pcall(read, rows))
+    for _, bad in ipairs({ edge(1, 0), edge(4, 8), edge(0, 1), edge(32767, 1), edge(7, -1), edge(1.5, 0) }) do
+        local changed = fresh()
+        changed[3][2].links = { bad }
+        confirm(not pcall(read, changed))
+    end
+end
+
 return function(confirm, fixture, source)
     local rule, cfg, rt = fixture.mechanic('carry', source)
     rt.config.enabled = true
@@ -217,11 +298,17 @@ return function(confirm, fixture, source)
             'shift',
             'controlHP',
             'restart',
+            'connected',
         }) do
             local broken = copy(cfg)
             broken[key] = nil
             confirm(not rule.valid({}, broken, 0, rt.util))
         end
+        local controls = copy(cfg)
+        controls.connected = true
+        confirm(not rule.valid({}, controls, 0, rt.util))
+        controls.controlHP, controls.restart = 401.5, true
+        confirm(not rule.valid({}, controls, 0, rt.util))
         for key, value in pairs({ siteX = -13660, siteY = 5200, shift = 20801, restart = true }) do
             local bad = copy(cfg)
             bad[key] = value
@@ -282,6 +369,8 @@ return function(confirm, fixture, source)
             local slot2 = restore(wounded).slots.carry.data
             projection(confirm, rule, expected, rt.util, slot2)
             saved_headers(confirm, rule, expected, rt.util, slot2)
+            line_cases(confirm, rule, expected, rt.util, slot2)
+            joint_cases(confirm, rule, rt.util)
             local work = rule.witness(slot2.opening, slot2.report, expected, rt.util)
             confirm(work.hp == 401.5 and work.flags == '011' and work.id == 208 and work.y == site.y)
             rt.modules[1].data = cfg
