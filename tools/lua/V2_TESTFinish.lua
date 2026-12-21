@@ -130,7 +130,7 @@ local function supported(winner, scale, command)
     return (winner == 'attacker' or winner == 'defender') and (scale == 1 or scale == 2)
 end
 
-return function(winner, scale, command)
+local function install_hold(winner, scale, command)
     local stock = GamePhaseStarted_Handler
     if winner == 'hold' and type(stock) == 'function' and scale == 11 and type(command) == 'function' then
         command(function(previous)
@@ -139,6 +139,12 @@ return function(winner, scale, command)
         stock = GamePhaseStarted_Handler
         winner = 'clock'
     end
+    return stock, winner
+end
+
+return function(winner, scale, command)
+    local stock, selected = install_hold(winner, scale, command)
+    winner = selected
     local clock = winner == 'clock' and (scale == 11 or scale == 40)
     local sweep = winner == 'sweep'
     local offset = (winner == 'offset' or sweep) and scale == 11 and type(command) == 'function'

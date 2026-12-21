@@ -139,7 +139,10 @@ local function home(read, wound, control)
                     assert(sides(0) and link.KV_Get('c2.in'), 'not the first attack')
                     local baseline = capture(link, read, runtime, cfg, 'deployment')
                     for i, line in ipairs(baseline.rows) do
-                        assert(link.Log('INFO', 'C6 baseline ' .. i .. ' ' .. line) == true, 'missing dig control')
+                        assert(
+                            link.Log('INFO', 'C6 baseline ' .. i .. ' ' .. line) == true,
+                            'missing dig control'
+                        )
                     end
                     deployment = baseline
                     return false

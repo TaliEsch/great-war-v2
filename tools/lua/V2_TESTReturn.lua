@@ -85,19 +85,24 @@ function V2_TESTReceive(link, onward)
         end
     end
     receipt(returned and 'C2 return' or 'C2 load', text, slot.data.report.rows)
+    local function check_strip()
+        -- Reject before any onward request, retaining the complete old field.
+        local strip = rule.strip(slot.data.opening, slot.data.report, cfg, runtime.util)
+        assert(#strip > 0, 'empty strip')
+        for index, work in ipairs(strip) do
+            local state = work.destroyed and 'ruin' or 'work'
+            local line = 'C3 strip ' .. index .. '/' .. #strip .. ' ' .. state .. ' ' .. work.final.id
+            assert(link.Log('INFO', line) == true, 'missing strip receipt')
+        end
+    end
     local function crossing()
         if not transfer or not (returned or cfg.restart) then
             return
         end
         local original = rule.encode(slot.data.opening, ticket, cfg, runtime.util)
         assert(not returned or original == first, 'changed opening')
-        -- Reject before any onward request, retaining the complete old field.
-        local strip = not cfg.held and rule.strip(slot.data.opening, slot.data.report, cfg, runtime.util) or {}
-        assert(cfg.held or #strip > 0, 'empty strip')
-        for index, work in ipairs(strip) do
-            local state = work.destroyed and 'ruin' or 'work'
-            local line = 'C3 strip ' .. index .. '/' .. #strip .. ' ' .. state .. ' ' .. work.final.id
-            assert(link.Log('INFO', line) == true, 'missing strip receipt')
+        if not cfg.held then
+            check_strip()
         end
         if cfg.restart then
             local before, after = rule.stamps(slot.data, ticket, cfg, runtime.util)
@@ -114,7 +119,10 @@ function V2_TESTReceive(link, onward)
         end
         if cfg.held then
             local target = rule.held(slot.data.opening, slot.data.report, cfg, runtime.util)
-            assert(link.KV_Set('held.dig', target.line) == true and link.KV_Get('held.dig') == target.line, 'lost dig')
+            assert(
+                link.KV_Set('held.dig', target.line) == true and link.KV_Get('held.dig') == target.line,
+                'lost dig'
+            )
             assert(link.Log('INFO', 'C6 home ' .. target.line) == true, 'lost readback')
             return
         elseif cfg.connected then

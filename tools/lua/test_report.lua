@@ -161,6 +161,55 @@ end
 
 -- Re-enter the original stock field with fresh objects. The player's dig
 -- appears only after the first deployment snapshot; never use a cached ID.
+local function perturb(dug, b, fault)
+    if fault == 'native' then
+        dug.hp, dug.Damaged = 401.5, true
+    elseif fault == 'wrong facing' then
+        dug.facing = 90.1
+    elseif fault == 'drift' then
+        dug.x = dug.x + 1 / 128
+    elseif fault == 'captured' then
+        dug.owner = b
+    elseif fault == 'other damage' then
+        dug.hp, dug.Damaged = 401, true
+    end
+end
+
+local function health(link, dug, row, confirm, cohort)
+    local writes = 0
+    function link.Get_Object_Health(id)
+        if id == dug.id then
+            return dug.hp or 800, 800
+        end
+        return 800, 800
+    end
+    function link.Get_Trench_Occupied(id)
+        if id == row.id then
+            return cohort(true)
+        end
+        return id == dug.id and cohort(false)
+    end
+    function link.Set_Object_Health(id, hp)
+        writes = writes + 1
+        confirm(id == dug.id and hp == 401.5 and not dug.Damaged and writes == 1)
+        dug.hp, dug.Damaged = hp, true
+        return true
+    end
+    return function()
+        return writes
+    end
+end
+
+local function hold_ticks(env, link, dug, fault, confirm)
+    if fault == 'repaired' then
+        dug.hp, dug.Damaged = 800, false
+    end
+    for _ = 1, 12 do
+        env.CTrenchPauseTimer()
+    end
+    confirm(not link.KV_Get('held.dig'))
+end
+
 local function hold_field(context, link, later, fault)
     local confirm, root = context.confirm, context.root
     local load, sandbox, restricted = context.host(context.source)
@@ -187,37 +236,14 @@ local function hold_field(context, link, later, fault)
         end
     end
     if later then
-        if fault == 'native' then
-            dug.hp, dug.Damaged = 401.5, true
-        elseif fault == 'wrong facing' then
-            dug.facing = 90.1
-        elseif fault == 'drift' then
-            dug.x = dug.x + 1 / 128
-        elseif fault == 'captured' then
-            dug.owner = b
-        elseif fault == 'other damage' then
-            dug.hp, dug.Damaged = 401, true
-        end
+        perturb(dug, b, fault)
     end
-    local writes = 0
-    function link.Get_Object_Health(id)
-        if id == dug.id then
-            return dug.hp or 800, 800
-        end
-        return 800, 800
-    end
-    function link.Get_Trench_Occupied(id)
-        if id == row.id then
+    local writes = health(link, dug, row, confirm, function(prior)
+        if prior then
             return built and not later and fault ~= 'no infantry'
         end
-        return id == dug.id and fault == (later and 'occupied' or 'manned')
-    end
-    function link.Set_Object_Health(id, hp)
-        writes = writes + 1
-        confirm(id == dug.id and hp == 401.5 and not dug.Damaged and writes == 1)
-        dug.hp, dug.Damaged = hp, true
-        return true
-    end
+        return fault == (later and 'occupied' or 'manned')
+    end)
     local previous = later and 1 or 0
     local function yes()
         return true
@@ -227,14 +253,24 @@ local function hold_field(context, link, later, fault)
     end
     env.MapData, env.PGGame, env.V2Engine, env.PG = map, game, link, {}
     env.PGServer = {
-        Get_Current_Defender_Strategic_Region = function() return 32 end,
-        Get_Current_Front_Age = function() return 17 + previous end,
-        Get_Current_Front_Battle_Count = function() return previous end,
+        Get_Current_Defender_Strategic_Region = function()
+            return 32
+        end,
+        Get_Current_Front_Age = function()
+            return 17 + previous
+        end,
+        Get_Current_Front_Battle_Count = function()
+            return previous
+        end,
     }
     env.Phase01_ObjectiveObjects = { MainObjective = { main_timer_count = 1800 } }
     env.Get_Is_Campaign, env.Get_Is_Human_Attacker = yes, yes
-    env.Is_Player_Human = function(player) return player == a end
-    env.Get_Instance_Name = function() return 'FAR_20X25_MAP_02_000_ALLIED_1916' end
+    env.Is_Player_Human = function(player)
+        return player == a
+    end
+    env.Get_Instance_Name = function()
+        return 'FAR_20X25_MAP_02_000_ALLIED_1916'
+    end
     env.SetObjectiveText, env.GamePhaseStarted_Handler, env.CTrenchPauseTimer = stock, stock, stock
     local wound = imports(confirm, env, root, context.path, load, true, context.source)
     local function script(name)
@@ -254,20 +290,14 @@ local function hold_field(context, link, later, fault)
     for _ = 1, 9 do
         env.CTrenchPauseTimer()
     end
-    confirm(writes == 0)
+    confirm(writes() == 0)
     env.CTrenchPauseTimer()
     if later then
-        if fault == 'repaired' then
-            dug.hp, dug.Damaged = 800, false
-        end
-        for _ = 1, 12 do
-            env.CTrenchPauseTimer()
-        end
-        confirm(not link.KV_Get('held.dig'))
+        hold_ticks(env, link, dug, fault, confirm)
     else
         built = true
         env.SetObjectiveText()
-        confirm(writes == 0)
+        confirm(writes() == 0)
         if fault ~= 'no infantry' then
             enter('PRE_BATTLE_EVENTS')
         end
@@ -276,7 +306,23 @@ local function hold_field(context, link, later, fault)
             row.Damaged = true
         end
     end
-    return writes
+    return writes()
+end
+
+local function check_hold(context, fresh, saved, fault)
+    local confirm = context.confirm
+    local nextLink, receipts, _, reload = fresh()
+    reload(saved)
+    confirm(nextLink.KV_Get('held.dig') and not nextLink.KV_Get('c3.ticket'), receipts[#receipts])
+    local count = hold_field(context, nextLink, true, fault)
+    local final = receipts[#receipts]
+    if not fault or fault == 'native' or fault == 'no infantry' then
+        confirm(count == (fault == 'native' and 0 or 1) and final == 'C6 held exact', final)
+    elseif fault == 'repaired' then
+        confirm(count == 1 and final == 'C6 settled failed', final)
+    else
+        confirm(count == 0 and final == 'C6 restore failed', final)
+    end
 end
 
 local function hold(context, trial, fault)
@@ -313,26 +359,34 @@ local function hold(context, trial, fault)
     settle()
     local saved = boot(start)
     confirm(saved and saved.before and saved.after and not link.KV_Get('held.dig'), log[#log])
-    local nextLink, receipts, _, reload = fresh()
-    reload(saved)
-    confirm(nextLink.KV_Get('held.dig') and not nextLink.KV_Get('c3.ticket'), receipts[#receipts])
-    local count = hold_field(context, nextLink, true, fault)
-    local final = receipts[#receipts]
-    if not fault or fault == 'native' or fault == 'no infantry' then
-        confirm(count == (fault == 'native' and 0 or 1) and final == 'C6 held exact', final)
-    elseif fault == 'repaired' then
-        confirm(count == 1 and final == 'C6 settled failed', final)
-    else
-        confirm(count == 0 and final == 'C6 restore failed', final)
-    end
+    check_hold(context, fresh, saved, fault)
 end
 
 return function(trial, confirm, path, source, host_fixture, factory, revisit, advance, mode)
     local root = source and path .. 'MapScripts/' or 'tools/lua/'
     if mode == 'recreate' or not source then
-        local context = {confirm=confirm, root=root, path=path, source=source, host=host_fixture, factory=factory}
+        local context = {
+            confirm = confirm,
+            root = root,
+            path = path,
+            source = source,
+            host = host_fixture,
+            factory = factory,
+        }
         hold(context, trial)
-        for _, fault in ipairs({'native', 'no infantry', 'two', 'manned', 'second wound', 'drift', 'wrong facing', 'captured', 'occupied', 'other damage', 'repaired'}) do
+        for _, fault in ipairs({
+            'native',
+            'no infantry',
+            'two',
+            'manned',
+            'second wound',
+            'drift',
+            'wrong facing',
+            'captured',
+            'occupied',
+            'other damage',
+            'repaired',
+        }) do
             hold(context, trial, fault)
         end
         if source then

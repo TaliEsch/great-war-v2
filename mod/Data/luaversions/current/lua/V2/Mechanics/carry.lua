@@ -491,6 +491,10 @@ local function basic(work, hp)
     return work
 end
 
+---@param deployment V2CarryReport
+---@param opening V2CarryReport
+---@param cfg V2CarryData
+---@param util V2Util
 ---@return V2CarryWork
 function rule.dug(deployment, opening, cfg, util)
     local before = friendly(deployment, cfg, util)
@@ -516,6 +520,10 @@ end
 
 -- The only permitted change on our side in the short no-contact control
 -- is damage to the single new work. Derive its ID again on campaign load.
+---@param opening V2CarryReport
+---@param report V2CarryReport
+---@param cfg V2CarryData
+---@param util V2Util
 ---@return V2CarryWork
 function rule.held(opening, report, cfg, util)
     local before = friendly(opening, cfg, util)
@@ -538,6 +546,9 @@ end
 -- Native recreation can allocate a different handle. The saved centre,
 -- variant, direction and side must still identify exactly the same work.
 ---@param row string
+---@param report V2CarryReport
+---@param cfg V2CarryData
+---@param util V2Util
 ---@return V2CarryWork
 function rule.revisit(row, report, cfg, util)
     local target = check(row, cfg, util)

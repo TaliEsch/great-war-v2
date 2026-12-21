@@ -8,7 +8,7 @@
 
 1. [Player code](#player-runtime-moddataluaversionscurrentlua) lives under `mod/Data`; one Lua Core per VM. No shared tactical/strategic memory.
 2. MapScripts adapt engine events. Core routes plain facts to rules; adapters own handles and confirm effects.
-3. [Deep Front](#deep-front) needs native progress, a map per level and durable works. P108i placed one Basic. P108l preserved damage. [P108o/p](docs/tests/restart.md) repeated that after restart. Direct attachments remain unproved. The [point query](docs/tests/E110.md) returned neither expected neighbour.
+3. [Deep Front](#deep-front) needs native progress, a map per level and durable works. P108i placed one Basic. P108l preserved damage. [P108o/p](docs/tests/restart.md) repeated that after restart. P108q read both original joints. June’s census failed after a connector changed. The [point query](docs/tests/E110.md) returned neither expected neighbour.
 4. [Bread for Amiens](#home-front--bread-for-amiens) and [Volunteer railheads](#volunteer-railheads) each verified one choice. [Field Trials](#field-trials) and [scouting](#offensive-preparation--one-intelligence-section) verified one choice each.
 5. [AI](#better-ai-and-fair-difficulty) used its one slot 2 launch at French Woods. Tactical file opens do not establish a strategic hook.
 6. [Tools](#developer-tools-by-subject) are grouped by subject. Maps are recipes and data, not new field Python.

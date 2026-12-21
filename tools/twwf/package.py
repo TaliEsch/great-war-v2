@@ -1442,13 +1442,23 @@ def recreate_archive(rev, out, validate):
     state = b"require('MapScripts.V2_TESTState')"
     clock = b"require('MapScripts.V2_TESTFinish')('clock',11)"
     require(files[a].count(state) == files[a].count(clock) == 1)
-    files[a] = files[a].replace(state, b"local state = " + state).replace(
-        clock,
-        b"require('MapScripts.V2_TESTFinish')('hold',11,require('MapScripts.V2_TESTCarry')(nil,"
-        b"require('MapScripts.V2_TESTWork'),nil,require('MapScripts.V2_TESTWound'),nil,"
-        b"{state=state,deploy=require('MapScripts.V2_TESTDeploy')}))",
+    files[a] = (
+        files[a]
+        .replace(state, b"local state = " + state)
+        .replace(
+            clock,
+            b"require('MapScripts.V2_TESTFinish')('hold',11,require('MapScripts.V2_TESTCarry')(nil,"
+            b"require('MapScripts.V2_TESTWork'),nil,require('MapScripts.V2_TESTWound'),nil,"
+            b"{state=state,deploy=require('MapScripts.V2_TESTDeploy')}))",
+        )
     )
-    _test_identity(files, "recreate", "Dig one empty Basic. Save after the hold. Restart and revisit.", "HOLD   /   DIG", "THIONVILLE    /    TWO VISITS")
+    _test_identity(
+        files,
+        "recreate",
+        "Dig one empty Basic. Save after the hold. Restart and revisit.",
+        "HOLD   /   DIG",
+        "THIONVILLE    /    TWO VISITS",
+    )
     return _test_archive(rev, out, files, "recreate", validate)
 
 

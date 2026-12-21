@@ -108,7 +108,22 @@ def _replay(root, reader, winner, scale, lua):
     src = pkg.WORK / "game/ModTools/src"
     script = reader[2] if reader else "finish"
     params = [] if reader else [winner, str(scale)]
-    if winner in {"recreate", "ai", "duty", "sweep", "joints", "omit", "token", "bread", "carry", "c1", "c3", "c4", "c6", "c5"}:
+    if winner in {
+        "recreate",
+        "ai",
+        "duty",
+        "sweep",
+        "joints",
+        "omit",
+        "token",
+        "bread",
+        "carry",
+        "c1",
+        "c3",
+        "c4",
+        "c6",
+        "c5",
+    }:
         params.append(winner)
     paths = [str(root / pkg.LUA) + "/", str(src / "lua") + "/"]
     controls = {
