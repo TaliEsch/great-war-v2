@@ -51,6 +51,7 @@
 - When `gq-ai-consolidate` delivers `work/LEAD-BRIEF.md`, the lead may use mechanic slot 2 for that one in-game AI test, without waiting for Deep Front. This supersedes [parked until last](#19-dec--campaign-first) for this test only.
 - Deep Front keeps first claim on game time. The normal P/E contract, guarded runs and independent grading apply; offline results never count.
 - **Giving ground is personality.** The defence must not hold forward positions at any cost. Each persona has its own willingness to fall back to the next line, and every persona yields sooner when its reserves are low (and holds longer, then counterattacks, when they are high). Never retreat into nothing.
+- **Giving ground is a scale.** It need not be a full retreat. First stop sending new units into a losing position while its garrison fights on; then a fighting withdrawal, where some hold and cover the others; a full move to the next prepared line comes last. Personality, reserves and losses decide how far and how fast.
 - **Reasonable AI cheats as player options.** Two optional AI advantages, each switchable by the player when starting a campaign, default off: extra AI Supply (a percentage bonus) and free vision (the AI sees all player units). Combat-stat cheats (damage, health, resistance) stay forbidden. Every persona must also play correctly with vision off. This refines the [fair-difficulty levers](#evening-16-dec-2026--ai-examples-and-research-sequence).
 
 ## 18 Dec · individual battlefields and captured works
