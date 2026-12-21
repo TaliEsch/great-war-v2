@@ -98,6 +98,24 @@ local function visitor()
     confirm(
         data.degree == 90 and data.angle == 89.976 and data.x == x and data.y == y and data.companies == '0/1'
     )
+    local calls = 0
+    local function placed(id, tag, u, v, angle, side, flags)
+        calls = calls + 1
+        confirm(id == 1 and tag == data.tag and u == x and v == y and angle == data.angle)
+        confirm(side == 'F1' and flags == '001')
+        return 'observed'
+    end
+    local beforeDirect = queries
+    confirm(read(nil, nil, false, nil, placed, strip) == 'observed')
+    for _, ref in ipairs({
+        unrelated,
+        { id = 4, expired = true },
+        trench(9, 'FIRING_TRENCH_BASIC', 0 / 0, 0),
+        trench(10, 'FIRING_TRENCH_BASIC', 0, math.huge),
+    }) do
+        confirm(not pcall(read, nil, nil, false, nil, placed, ref))
+    end
+    confirm(calls == 1 and queries == beforeDirect)
     strip.owner = { id = one.id, side = one.side }
     read(x, y, false, visit)
     confirm(#samples == 3 and samples[3].owner == '?')
