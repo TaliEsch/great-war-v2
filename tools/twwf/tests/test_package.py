@@ -1111,6 +1111,12 @@ class FinishTest(unittest.TestCase):
             out.mkdir()
             yield out, {name: package.digest(data) for name, data in inputs.items()}
 
+    def test_measure_rejects_ambiguous_observation(self):
+        old = b"'CapturePoint'"
+        for data in (b"",old + old):
+            with self.assertRaises(ValueError):
+                package._ai_edit(data, old, b"'ScoreTrackCapturePoint'")
+
     def test_measure_pins_study_and_leaves_stock_strategic(self):
         raw = self._personalities()
         with self._commanders(raw) as (out, expected):
@@ -1131,8 +1137,16 @@ class FinishTest(unittest.TestCase):
                     item = ET.SubElement(group, "Entry")
                     ET.SubElement(item, "Key").text = tier
                     ET.SubElement(ET.SubElement(item, "Value"), "SupplyMultiplier").text = "1.15"
+            prefix = package.LUA + "AI/V2_Strategies/"
             files = {
                 package.AI_ENTRY: source,
+                prefix + "attack_utils.lua": b"local U = {}\nif game.Is_Object_In_State(ref, 'InWire') then end",
+                prefix + "tactical_utils.lua": (
+                    b"local U = {}\nlocal state = 'CapturePoint'\n    local obj_set = game.Create_ObjectSet()\n"
+                    b"    game.Collect_Objects_By_Type(obj_set, 'CAPTURE_POINT')\n"
+                    b"    for _, ref in pairs(game.ObjectSet_As_Table(obj_set)) do\n        add_cp(ref)\n    end"
+                ),
+                prefix + "v2_counterplay_defense_v8.lua": b"pcall(check, ref, 'CapturePoint')",
                 "Data/" + package.AI_FAIR: ET.tostring(table),
                 "Data/" + package.AI_LABELS: b"TEXT_TEST\tSoldier cheats\n",
             }
@@ -1150,6 +1164,10 @@ class FinishTest(unittest.TestCase):
             self.assertEqual(ET.fromstring(kit[package.CONFIG])[0][0][0].text, Path(package.AI_FAIR).name)
             self.assertEqual(kit["Data/" + package.AI_FAIR].count(b">1.0<"), 15)
             self.assertNotIn("cheats", rows(kit)[1][3])
+            self.assertIn(b"U.perception.enemy_wire(ctx, ref, kind, U)", kit[prefix + "attack_utils.lua"])
+            self.assertIn(b"U.perception.owned(data, add_cp)", kit[prefix + "tactical_utils.lua"])
+            for member in ("tactical_utils.lua", "v2_counterplay_defense_v8.lua"):
+                self.assertIn(b"'ScoreTrackCapturePoint'", kit[prefix + member])
             self.assertNotIn(b"V2Engine", kit[package.AI_ENTRY])
             self.assertNotIn(b"free_vision_on = true", kit[package.AI_ENTRY])
             self.assertIn(b"require('AI.V2_TESTPersona')", kit[package.AI_ENTRY])

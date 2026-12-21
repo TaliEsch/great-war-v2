@@ -1062,6 +1062,35 @@ def _study_files():
     return files
 
 
+def _ai_edit(data, before, after):
+    """Refuse missing or non-unique sites. Never apply edits to the private inputs on disk."""
+    require(data.count(before) == 1)
+    return data.replace(before, after)
+
+
+def _perception(files, module):
+    """P121 attack and two capture readers, in the reviewed tactical input only."""
+    prefix = LUA + "AI/V2_Strategies/"
+    files[LUA + "AI/V2_TESTPerception.lua"] = module
+    attack = prefix + "attack_utils.lua"
+    tactical = prefix + "tactical_utils.lua"
+    defense = prefix + "v2_counterplay_defense_v8.lua"
+    for path in (attack,tactical):
+        files[path] = _ai_edit(files[path], b"local U = {}", b"local U = { perception = require('AI.V2_TESTPerception') }")
+    files[attack] = _ai_edit(
+        files[attack], b"game.Is_Object_In_State(ref, 'InWire')", b"U.perception.enemy_wire(ctx, ref, kind, U)"
+    )
+    for path in (tactical, defense):
+        files[path] = _ai_edit(files[path], b"'CapturePoint'", b"'ScoreTrackCapturePoint'")
+    files[tactical] = _ai_edit(
+        files[tactical],
+        b"    local obj_set = game.Create_ObjectSet()\n"
+        b"    game.Collect_Objects_By_Type(obj_set, 'CAPTURE_POINT')\n"
+        b"    for _, ref in pairs(game.ObjectSet_As_Table(obj_set)) do\n        add_cp(ref)\n    end",
+        b"    U.perception.owned(data, add_cp)",
+    )
+
+
 def _fair_table(data):
     """Do not bring the study's Recruit discounts or Elite reinforcement advantages."""
     root = ET.fromstring(data)
@@ -1098,7 +1127,9 @@ def measure_archive(rev, out, validate):
     """Seal the single tactical trial with stock strategic AI, no DLL, and no campaign scripts."""
     files = _study_files()
     witness = "tools/lua/V2_TESTPersona.lua"
-    kit = snapshot(rev, [witness, "mod/" + META, *(f"mod/{LUA}V2/{m}.lua" for m in ("Core", "Util", "Store"))])
+    perception = "tools/lua/V2_TESTPerception.lua"
+    kit = snapshot(rev, [witness, perception, "mod/" + META, *(f"mod/{LUA}V2/{m}.lua" for m in ("Core", "Util", "Store"))])
+    _perception(files, kit.pop(perception))
     files[LUA + "AI/V2_TESTPersona.lua"] = kit.pop(witness)
     files.update({path.removeprefix("mod/"): data for path, data in kit.items()})
     files[AI_ENTRY] = _witness(files[AI_ENTRY])
