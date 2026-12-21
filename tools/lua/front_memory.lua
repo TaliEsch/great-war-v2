@@ -282,8 +282,10 @@ local function trial(options)
                     value.controlHP == 401.5
                         and value.restart == options.restart
                         and value.connected == options.link.connected
+                        and value.held == (options.link.held == true)
                 )
             else
+                value.held = options.link.held == true
                 value.controlHP, value.restart, value.connected = 401.5, options.restart, options.link.connected
             end
         end
@@ -417,7 +419,7 @@ local function report_test()
             return true
         end
     end
-    if source and arg[3] ~= 'carry' and arg[3] ~= 'c1' and not second then
+    if source and arg[3] ~= 'recreate' and arg[3] ~= 'carry' and arg[3] ~= 'c1' and not second then
         return false
     end
     local revisit = (arg[3] == 'c1' or not source) and dofile('tools/lua/test_revisit.lua')

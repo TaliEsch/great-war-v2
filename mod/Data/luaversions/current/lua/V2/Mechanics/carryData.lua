@@ -12,6 +12,7 @@
 ---@field siteY integer
 ---@field shift integer
 ---@field controlHP number
+---@field held boolean
 ---@field restart boolean
 ---@field connected boolean
 
@@ -33,6 +34,8 @@ return {
     controlHP = 800,
     -- Only the restart fixture defers the crossing until a saved campaign is loaded.
     restart = false,
+    -- Stay on the same field. Never shift or place a trench on a hold.
+    held = false,
     -- Only the three-work trial needs a reciprocal attachment record.
     connected = false,
 }
