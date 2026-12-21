@@ -151,7 +151,7 @@ If a prior cut is chosen under the 19 Dec direction, require a genuinely differe
 
 ## Queue · not authorized to start
 
-1. **Fair difficulty.** After measuring decision quality, map menu labels to actual settings before editing. Remove damage/health cheats; test allowed challenge levers separately so Hard and Very Hard stay challenging. [AI boundaries](ARCHITECTURE.md#better-ai-and-fair-difficulty) apply. Full independent review before AI implementation.
+1. **Fair difficulty.** After measuring decision quality, map menu labels to actual settings before editing. Keep damage, health and resistance equal. At campaign start offer two independent, default-off options: a percentage AI Supply bonus and full AI vision. Test each separately so Hard and Very Hard stay challenging. [AI boundaries](ARCHITECTURE.md#better-ai-and-fair-difficulty) apply. Full independent review before AI implementation.
 2. **Parked backlog.** Preserve the [eight campaign themes](docs/designs/campaign-v2.md) and maps. No new work on orders, other crises, commitment fixtures, other seasonal rules or map dressing while both slots are occupied. Keep scenery behind campaign mechanics. Historical maps require sources and testing on both sides; no owner hand-painting.
 
 ## Evidence and maps · 19 Dec checkpoint
