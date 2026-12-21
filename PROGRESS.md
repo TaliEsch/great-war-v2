@@ -15,11 +15,12 @@
 
 ## Active slots
 
-1. **[Deep Front](docs/designs/deep-front.md#production-plan):** fixed maps by region and depth, then stock seasons. Preserve works and damage. Restored first on 18 Dec. Started 19 Dec 07:00:40 UTC, [P82](docs/tests/E72.md) exercised capture at 09:55. [P96/E86](docs/tests/E86.md): client crash. [S1](docs/tests/E93.md) lost the opponent after the [new trigger](ARCHITECTURE.md#switch-timing). Never launch the early seal. [Guarded DLL setup](OWNER-DECISIONS.md#20-dec--field-switch-and-lua-bridge), same mechanic. Defer wire. [P108i](docs/tests/advance.md) placed one trench. Visible damage, full networks, paid turning, both side entrances, depth reversal and save isolation remain. Test [one defender allowance](docs/tests/entrench.md) on the bare second field.
+1. **[Deep Front](docs/designs/deep-front.md#production-plan):** fixed maps by region and depth, then stock seasons. Preserve works and damage. Restored first on 18 Dec. Started 19 Dec 07:00:40 UTC, [P82](docs/tests/E72.md) exercised capture at 09:55. [P96/E86](docs/tests/E86.md): client crash. [S1](docs/tests/E93.md) lost the opponent after the [new trigger](ARCHITECTURE.md#switch-timing). Never launch the early seal. [Guarded DLL setup](OWNER-DECISIONS.md#20-dec--field-switch-and-lua-bridge), same mechanic. Defer wire. [P108i](docs/tests/advance.md) placed one trench. Visible damage, full networks, paid turning, both side entrances, depth reversal and save isolation remain. Check the full trench network next.
 2. **[Depot commissioning](PLAN.md#commissioning-a-depot) · N1.** Better AI trial closed. Next expected mechanic: one paid site, two locked turns, then free manual commissioning, P122 target 21 Dec after Deep Front. E28/E29 stay cut. No change to the growth deadline. The old AI clock is historical.
 
 ## Latest results · 21 Dec UTC
 
+- 17:55 · [P108y](docs/tests/entrench.md): Gemini reports one visible +24 German Supply, no French payment, wound intact. No growth credit.
 - 16:30 · [P108x](docs/tests/held-dig.md#p108x--21-december) returned to bare grass and all 47 French works after loading B then A. No wound write. German roster varied. Whole-field comparison not met. Clean exit and restoration.
 - 14:32 · [P108t/u](docs/tests/held-dig.md) matched 97 rows twice after restart. A paid Basic returned healed. One restoration held at 401.5/800 through ten callbacks. French Infantry entered for 3. P108r stopped in drain and P108s at startup. Gemini reports clean restoration throughout.
 - 12:05 · P121 Soldier Woods reached settlement. Repeated `InWire` assertions reported. Below 19 minutes left before campaign. Normal exit, 76°C peak, restored. E111: creation only. 677 assertions. No persona, attack or parity pass.

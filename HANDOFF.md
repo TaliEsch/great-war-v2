@@ -1,4 +1,4 @@
-# Lead handoff · 21 Dec 2026 · 17:32 UTC
+# Lead handoff · 21 Dec 2026 · 18:08 UTC
 
 ## Current state
 - **[7/14 mechanics](PROGRESS.md), 0/8 complete systems.** [Volunteer railheads](docs/tests/E92.md) and [Bread for Amiens](docs/tests/E104.md) verified since yesterday’s rotation. Next growth due **23 Dec 01:13 UTC**. No milestone credit. Full Deep Front verification by then is at risk.
@@ -21,7 +21,7 @@
 - W72 `w/W72` smoothing (#224 closed unmerged) and W83 `w/W83` consolidation stopped. Preserve both, private oracles, join and Meuse editor rooms. No dispatch.
 
 ## Next actions in order
-1. P108o/p recovered the wound on the advance. P108t/u recovered the held dig after restart, restored HP and garrisoned it. Codex confirmed both. P108v failed exit; Codex confirmed P108w. [P108x](docs/tests/held-dig.md#p108x--21-december) kept Save B’s site out of A. All 47 French records matched, not the German opening. No repeat. Next: [defender Supply](docs/tests/entrench.md) and full network. Lead owns the depth 3 seam correction offline. No bake. No turn until attachments and rollback are safe.
+1. P108o/p recovered the wound on the advance. P108t/u recovered the held dig after restart, restored HP and garrisoned it. Codex confirmed both. P108v failed exit; Codex confirmed P108w. [P108x](docs/tests/held-dig.md#p108x--21-december) kept Save B’s site out of A. All 47 French records matched, not the German opening. No repeat. [P108y](docs/tests/entrench.md): Gemini reports +24 German Supply before spending. Full network next. Lead owns the depth 3 seam correction offline. No bake. No turn until attachments and rollback are safe.
 2. Gemini runs the guarded extension tests. Use `../DLL-HANDOFF.md` to confirm availability first, even for ordinary play. Never overlap. Log each retry ID and scope before extending a reservation. No changes to active runner files.
 3. Slot 2 after Deep Front: pay for a site at Amiens in May, then at Montdidier in June. Keep Villers-Bretonneux as the operating control. Verify the lock until July and the free manual upgrade, not just a name or one purchase. No dispatch before the plan and normal P/E gates. No revival of E28 timing or E29 level zero.
 
