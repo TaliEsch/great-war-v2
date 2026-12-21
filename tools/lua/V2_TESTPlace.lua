@@ -30,7 +30,8 @@ local function preview(link, links)
     local function joined(phase)
         if links then
             local actual, outside = links(phase, runtime, sites)
-            assert(actual == keycode and outside == '', 'different joints')
+            local expected = phase == 'centre' and '' or phase == 'west' and keycode:sub(1, 3) or keycode
+            assert(actual == expected and outside == '', 'different joints')
         end
     end
     return sites, rule, cfg.restart or cfg.connected, joined
@@ -105,6 +106,11 @@ local function empty(link, connectors, names)
     assert(names.TRENCH_CONNECTOR_01_02 == 2 and names.TRENCH_CONNECTOR_01_05 == 2, 'not four HQ ends')
 end
 
+local function record(link, rule, id, tag, x, y, angle, side, flags)
+    local hp, maximum = link.Get_Object_Health(id)
+    return rule.row(id, tag, side, flags, link.Get_Trench_Occupied(id), x, y, angle, hp, maximum)
+end
+
 local function scan(link, read, sites, phase, rule, baseline)
     local seen, names, connectors = {}, {}, 0
     local ends, found = {}, {}
@@ -133,9 +139,7 @@ local function scan(link, read, sites, phase, rule, baseline)
         for i, target in ipairs(sites) do
             if (x - target.x) ^ 2 + (y - target.y) ^ 2 < 100 ^ 2 then
                 assert(target.placed and not found[i], 'unexpected candidate')
-                local hp, maximum = link.Get_Object_Health(id)
-                found[i] =
-                    rule.row(id, tag, side, flags, link.Get_Trench_Occupied(id), x, y, angle, hp, maximum)
+                found[i] = record(link, rule, id, tag, x, y, angle, side, flags)
                 return
             end
         end
@@ -177,6 +181,7 @@ local function build(link, a, target, before)
     log(link, 'reply id=' .. tostring(id) .. ' supply=' .. balances() .. ' reason=' .. reason)
     target.id, target.placed = id, true
     target.accepted = type(id) == 'number' and id > 0 and id ~= 32767 and (not why or why == '')
+    return ref
 end
 
 local function check(rule, link, target, actual, damaged)
@@ -199,6 +204,29 @@ local function check(rule, link, target, actual, damaged)
     assert(actual == expected, 'changed work')
 end
 
+-- No callbacks or retained handles. Do not ask for another work unless
+-- every prior work and every exposed socket agrees with the original line.
+local function construct(link, read, sites, rule, joined, before, a)
+    local refs = {}
+    local function observe(...)
+        return record(link, rule, ...)
+    end
+    for n, index in ipairs({ 2, 1, 3 }) do
+        local phase = ({ 'centre', 'west', 'pristine' })[n]
+        refs[index] = assert(build(link, a, sites[index], before), 'refused')
+        for i, site in ipairs(sites) do
+            if site.placed then
+                local row = read(nil, nil, false, nil, observe, refs[i])
+                log(link, phase .. ' direct work=' .. row)
+                check(rule, link, site, row, false)
+            end
+        end
+        assert(balances() == before, 'placement charged')
+        joined(phase)
+        log(link, phase .. ' exact')
+    end
+end
+
 local function place(link, read, wound, links, allowance)
     local sites, rule, late, joined = preview(link, links)
     assert(not allowance or wound and not late, 'wrong allowance mode')
@@ -207,7 +235,7 @@ local function place(link, read, wound, links, allowance)
     local before, a = balances()
     scan(link, read, sites, 'early', rule)
     local baseline
-    local function verify(phase, damaged, partial)
+    local function verify(phase, damaged)
         local settled = (late or allowance) and phase == 'settled'
         local actual, connected, ends =
             scan(link, read, sites, phase, rule, settled and assert(baseline, 'missing baseline'))
@@ -219,22 +247,18 @@ local function place(link, read, wound, links, allowance)
             end
         end
         assert(connected and unchanged(before, after, settled), 'not an exact transfer')
-        if not partial then
-            joined(phase)
-        end
+        joined(phase)
         baseline = ends
         log(link, phase .. ' exact')
     end
-    build(link, a, target, before)
     if links then
-        verify('centre', false, true)
-        build(link, a, sites[1], before)
-        verify('west', false, true)
-        build(link, a, sites[3], before)
-    end
-    if wound then
-        -- Never touch a nudge, a charged placement or a different object.
-        verify('pristine', false)
+        construct(link, read, sites, rule, joined, before, a)
+    else
+        build(link, a, target, before)
+        if wound then
+            -- Never touch a nudge, a charged placement or a different object.
+            verify('pristine', false)
+        end
     end
     return function(phase)
         if phase == 'restore' then

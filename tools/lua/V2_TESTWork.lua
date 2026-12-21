@@ -235,7 +235,17 @@ local function scan(x, y, radius, visit)
     return ok and row or '?api'
 end
 
-return function(x, y, dig, visit, report)
+return function(x, y, dig, visit, report, fresh)
+    -- P108q: a dead end-cap can truncate the Building set inside the create
+    -- callback. Read that callback's own return value, never a retained handle.
+    if fresh then
+        local id = assert(identity(fresh), 'stale placement')
+        local tag = assert(kind(fresh), 'not a firing trench')
+        local u, v = PGGame.Get_Object_X(fresh), PGGame.Get_Object_Y(fresh)
+        assert(coordinate(u) and coordinate(v), 'unknown building position')
+        local _, angle = facing(fresh)
+        return report(id, tag, u, v, angle, owner(fresh, true), states(fresh))
+    end
     if not coordinate(x) or not coordinate(y) then
         return '?'
     end
