@@ -949,6 +949,7 @@ TEST_GUIDE = "docs/tests/fast-return.md"
 REVISIT_GUIDE = "docs/tests/revisit.md"
 ADVANCE_GUIDE = "docs/tests/advance.md"
 DAMAGE_GUIDE = "docs/tests/damage.md"
+LINE_GUIDE = "docs/tests/line.md"
 RELOAD_GUIDE = "docs/tests/restart.md"
 CARRY_GUIDE = "docs/tests/carry.md"
 BREAD_GUIDE = "docs/tests/bread.md"
@@ -1416,9 +1417,10 @@ def carry_archive(rev, out, validate):
     return _test_archive(rev, out, files, "carry", validate)
 
 
-def advance_files(rev, *, damage=False, restart=False):
+def advance_files(rev, *, damage=False, restart=False, connected=False):
     """Permit one earned-ground trial; never instrument the other stock date as the new field."""
     require(not restart or damage)
+    require(not connected or (damage and not restart))
     files = _offer_observer(rev, "Carry")
     folder = LUA + "MapScripts/"
     old = ET.fromstring(files[FRONT_LEAVES])
@@ -1449,14 +1451,30 @@ def advance_files(rev, *, damage=False, restart=False):
         if restart:
             require(files[data].count(b"restart = false,") == 1)
             files[data] = files[data].replace(b"restart = false,", b"restart = true,")
-    files[a] = files[a].replace(observer, observer[:-1] + b",require('MapScripts.V2_TESTSweep')" + adapter + b")")
+        if connected:
+            script = "tools/lua/V2_TESTLinks.lua"
+            files[folder + Path(script).name] = snapshot(rev, [script])[script]
+            require(files[data].count(b"connected = false,") == 1)
+            files[data] = files[data].replace(b"connected = false,", b"connected = true,")
+    reader = b",require('MapScripts.V2_TESTLinks')" if connected else b""
+    files[a] = files[a].replace(
+        observer, observer[:-1] + b",require('MapScripts.V2_TESTSweep')" + adapter + reader + b")"
+    )
     if damage:
         adapter += b",require('MapScripts.V2_TESTDeploy')"
     files[folder + "V2_FrontB.lua"] += (
         b"require('MapScripts.V2_TESTGround')('ADVANCE')\n"
-        b"require('MapScripts.V2_TESTPlace')(require('MapScripts.V2_TESTWork')" + adapter + b")\n"
+        b"require('MapScripts.V2_TESTPlace')(require('MapScripts.V2_TESTWork')" + adapter + reader + b")\n"
     )
-    if restart:
+    if connected:
+        _test_identity(
+            files,
+            "c5",
+            "Allied 1916. Follow the captured line behind X.",
+            "LINE   /   X",
+            "THIONVILLE    /    TWO BATTLES",
+        )
+    elif restart:
         _test_identity(
             files,
             "c6",
@@ -1483,15 +1501,15 @@ def advance_files(rev, *, damage=False, restart=False):
     return files
 
 
-def advance_archive(rev, out, validate, *, damage=False, restart=False):
+def advance_archive(rev, out, validate, *, mode="c3"):
     """Seal only the pinned editor export, never unbaked preview or skirmish navigation."""
     field = import_module("tools.maps.mapformat.advance")
     assets, layout = "maps/meuse/field.json", "maps/bezonvaux/advance.json"
     docs = snapshot(rev, [assets, layout])
-    files = advance_files(rev, damage=damage, restart=restart)
+    require(mode in {"c3", "c4", "c5", "c6"})
+    files = advance_files(rev, damage=mode != "c3", restart=mode == "c6", connected=mode == "c5")
     layers = field.baked(WORK / "advance", docs[assets], docs[layout], WORK / "game/ModTools/src")
     require(files.keys().isdisjoint(layers))
-    mode = "c6" if restart else "c4" if damage else "c3"
     return _test_archive(rev, out, files | layers, mode, validate)
 
 
@@ -1862,6 +1880,7 @@ def _test_archive(rev, out, files, name, validate):
         "c1": REVISIT_GUIDE,
         "c3": ADVANCE_GUIDE,
         "c4": DAMAGE_GUIDE,
+        "c5": LINE_GUIDE,
         "c6": RELOAD_GUIDE,
         "carry": CARRY_GUIDE,
         "switch": SWITCH_GUIDE,
