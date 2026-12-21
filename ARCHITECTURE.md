@@ -199,6 +199,8 @@ Use the same quote, eligibility, affordability and settlement rules for human an
 
 ### Better AI and fair difficulty
 
+**[P121 offline fixes](docs/tests/ai-measure.md#offline-corrections).** Keep the private input digest unchanged. Apply reviewed Lua changes to the extracted tactical strategies in memory only. Use tracked enemy wire and the union of known attack targets and owned points. Leave the independent yield-ground study and stock skirmish Supply alone.
+
 **[21 Dec](OWNER-DECISIONS.md#21-dec--better-ai-in-slot-2): one exception to the hold.** The checked [tactical test](docs/tests/ai-measure.md) uses one private, byte-pinned study with the shared Core, Store and Util. The flat Balanced redirect delegates to stock. A role-specific import can record activation, not an order. Do not assume a restricted import leaves a separate binary open. P121 reached skirmish only. E111 counted 677 `InWire` assertions. Creation worked. No named persona or attack pass. Retire this input set. Stock strategy, no link. Player builds exclude the entire experiment. Deep Front goes first. Neither the AI nor simulator study loop continues. Preserve the [flat tactical entry](docs/tests/E56.md) and [empty opponent comparison](docs/tests/E58.md), including their failed full-run gates. No other policy, observer or fortification work.
 
 **Difficulty contract, not implemented.** Keep the optional AI Supply percentage and full vision separate. The player chooses at campaign start. Both default off. Every persona must work under normal fog of war. Neither setting can change combat stats.

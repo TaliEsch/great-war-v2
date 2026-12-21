@@ -5,6 +5,38 @@ local load, sandbox, restricted = host_fixture(source)
 local root = dir and dir .. 'AI/' or 'tools/lua/'
 local live = 'GAME_PHASE_TACTICAL_BATTLE'
 
+local function test_perception()
+    local probe = load(root .. 'V2_TESTPerception.lua', sandbox())
+    local data = { AIPlayer = 3, Assets = {} }
+    local wire = { owner = 4, distance = 200 }
+    local game = {
+        Is_Object_Valid = function(w) return w == wire end,
+        Get_Object_Owner_Player = function(w) return w.owner end,
+    }
+    local ctx = { game = game, data = function() return data end }
+    local util = {
+        is_tank_kind = function(kind) return kind == 'tank' end,
+        obj_dist = function(_, ref, w) confirm(ref == 7); return w.distance end,
+    }
+    local function sees(kind)
+        return probe.enemy_wire(ctx, 7, kind or 'infantry', util)
+    end
+    confirm(not sees())
+    data.Assets.TrackedEnemyWire = { {}, wire }
+    confirm(sees() and not sees('tank'))
+    wire.owner = 3
+    confirm(not sees())
+    wire.owner, wire.distance = 4, 200.01
+    confirm(not sees())
+    local seen = {}
+    local function add(ref) seen[ref] = true end
+    probe.owned(data, add)
+    confirm(not next(seen))
+    data.MyControlPoints = { 4, 7 }
+    probe.owned(data, add)
+    confirm(seen[4] and seen[7])
+end
+
 local function test_persona()
     local observe = load(root .. 'V2_TESTPersona.lua', sandbox())
     local gd = { OffensiveMode = true, V2PersonaId = 'IRON_BASTION' }
@@ -82,13 +114,33 @@ local function measure(offense)
     confirm(env.V2_BestAI_ActivateFromAIData(true) and receipts[2] == 'AI.V2_TEST_reload_' .. key)
 end
 
+local function measured_points()
+    local env = restricted:new():get_sandbox_env()
+    measure_env(env, {})
+    local u = env.require('AI.V2_Strategies.tactical_utils')
+    local function identity(ref) return ref end
+    local game = {
+        Is_Object_In_State = function(_, key) confirm(key == 'ScoreTrackCapturePoint'); return true end,
+        Get_Object_ID = identity, Get_Object_X = identity, Get_Object_Y = identity,
+        Get_Capture_Point_Owning_Team = identity, Get_Player_Team_ID = identity,
+        Is_Object_Valid = function(ref) return ref ~= 0 end,
+    }
+    local data = { AIPlayer = 5, MyHQTrench = 11, MyControlPoints = { 0, 5, 11 }, AttackTargets = { Targets = { 9, 5 } } }
+    local points = u.collect_capture_points({ game = game }, data)
+    confirm(#points == 2)
+    for _, cp in pairs(points) do confirm(cp.owned_by_ai == (cp.id == 5) and (cp.id == 5 or cp.id == 9)) end
+end
+
 if arg[3] == 'ai' then
+    test_perception()
+    measured_points()
     measure(true)
     measure(false)
     print('Tactical drill: both roles and reactivation; no native orders or save')
     return
 elseif not dir then
     test_persona()
+    test_perception()
 end
 
 local function players(env, strategic, fault)
