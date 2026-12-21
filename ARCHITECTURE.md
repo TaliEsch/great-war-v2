@@ -10,7 +10,7 @@
 2. MapScripts adapt engine events. Core routes plain facts to rules; adapters own handles and confirm effects.
 3. [Deep Front](#deep-front) needs native progress, a map per level and durable works. P108i placed one Basic. P108l preserved damage. [P108o/p](docs/tests/restart.md) repeated that after restart. Direct attachments remain unproved. The [point query](docs/tests/E110.md) returned neither expected neighbour.
 4. [Bread for Amiens](#home-front--bread-for-amiens) and [Volunteer railheads](#volunteer-railheads) each verified one choice. [Field Trials](#field-trials) and [scouting](#offensive-preparation--one-intelligence-section) verified one choice each.
-5. [AI](#better-ai-and-fair-difficulty) has one conditional test in slot 2. Tactical file opens do not establish a strategic hook.
+5. [AI](#better-ai-and-fair-difficulty) used its one slot 2 launch at French Woods. Tactical file opens do not establish a strategic hook.
 6. [Tools](#developer-tools-by-subject) are grouped by subject. Maps are recipes and data, not new field Python.
 7. [Packaging](#build-and-play-boundary) separates daily/player and TEST. Keep the exact [former candidate](docs/TRIAL.md) for reference.
 8. The [guard](#runner-ownership-and-migration) alone stages private runs, captures logs, removes the kit and restores saves. P plays non-DLL tests; E grades. Gemini handles DLL Step runs.
@@ -197,7 +197,7 @@ Use the same quote, eligibility, affordability and settlement rules for human an
 
 ### Better AI and fair difficulty
 
-**[21 Dec](OWNER-DECISIONS.md#21-dec--better-ai-in-slot-2): one exception to the hold.** The checked [tactical test](docs/tests/ai-measure.md) uses one private, byte-pinned study with the shared Core, Store and Util. The flat Balanced redirect delegates to stock. A role-specific import records activation, not an order. Stock strategy, no link. Player builds exclude the entire experiment. Deep Front goes first. Neither the AI nor simulator study loop continues. Preserve the [flat tactical entry](docs/tests/E56.md) and [empty opponent comparison](docs/tests/E58.md), including their failed full-run gates. No other policy, observer or fortification work.
+**[21 Dec](OWNER-DECISIONS.md#21-dec--better-ai-in-slot-2): one exception to the hold.** The checked [tactical test](docs/tests/ai-measure.md) uses one private, byte-pinned study with the shared Core, Store and Util. The flat Balanced redirect delegates to stock. A role-specific import can record activation, not an order. Do not assume a restricted import leaves a separate binary open. P121 reached skirmish only. The study’s `InWire` query raised an operator alert. Retire this input set. Stock strategy, no link. Player builds exclude the entire experiment. Deep Front goes first. Neither the AI nor simulator study loop continues. Preserve the [flat tactical entry](docs/tests/E56.md) and [empty opponent comparison](docs/tests/E58.md), including their failed full-run gates. No other policy, observer or fortification work.
 
 **Difficulty contract, not implemented.** Keep the optional AI Supply percentage and full vision separate. The player chooses at campaign start. Both default off. Every persona must work under normal fog of war. Neither setting can change combat stats.
 
