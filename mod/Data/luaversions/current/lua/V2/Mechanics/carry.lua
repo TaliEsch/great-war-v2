@@ -484,8 +484,12 @@ local function friendly(report, cfg, util)
     return roster
 end
 
-local function basic(work, hp)
-    assert(work.tag == 'B03' and work.rawY < -5280 and math.abs(work.angle - 90) < 0.5, 'wrong dig')
+local function basic(work, hp, cfg)
+    -- The southern third ends where the shared strip of a reverse push would start.
+    assert(
+        work.tag == 'B03' and work.rawY < cfg.height - cfg.shift and math.abs(work.angle - 90) < 0.5,
+        'wrong dig'
+    )
     assert(not work.occupied and work.hp == hp and work.maximum == 800, 'unsafe dig')
     assert(work.flags == (hp == 800 and '001' or '011'), 'wrong dig state')
     return work
@@ -515,7 +519,7 @@ function rule.dug(deployment, opening, cfg, util)
     end
     local key, added = next(now)
     assert(key and not next(now, key), 'expected one dig')
-    return basic(added, 800)
+    return basic(added, 800, cfg)
 end
 
 -- The only permitted change on our side in the short no-contact control
@@ -534,8 +538,8 @@ function rule.held(opening, report, cfg, util)
         assert(same_site(work, current), 'lost home work')
         if current.line ~= work.line then
             assert(not target, 'multiple changes')
-            basic(work, 800)
-            target = basic(current, cfg.controlHP)
+            basic(work, 800, cfg)
+            target = basic(current, cfg.controlHP, cfg)
         end
         final[id] = nil
     end
@@ -553,12 +557,12 @@ end
 function rule.revisit(row, report, cfg, util)
     local target = check(row, cfg, util)
     assert(target and target.side == 'F1', 'missing home site')
-    basic(target, cfg.controlHP)
+    basic(target, cfg.controlHP, cfg)
     local found
     for _, work in pairs(friendly(report, cfg, util)) do
         if same_site(target, work) then
             assert(not found, 'ambiguous recreation')
-            found = basic(work, work.hp == 800 and 800 or cfg.controlHP)
+            found = basic(work, work.hp == 800 and 800 or cfg.controlHP, cfg)
         end
     end
     assert(found, 'missing dig')
@@ -626,7 +630,11 @@ function rule.valid(state, cfg, round, util)
         return (pcall(cfg.held and rule.held or rule.witness, state.opening, state.report, cfg, util))
     end
     local key = next(state)
-    return key == nil or key == 'report' and next(state, key) == nil and complete(state.report, cfg, util)
+    return key == nil
+        or not cfg.held
+            and key == 'report'
+            and next(state, key) == nil
+            and complete(state.report, cfg, util)
 end
 
 ---@param state V2CarryState
