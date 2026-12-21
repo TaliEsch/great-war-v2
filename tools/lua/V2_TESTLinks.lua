@@ -1,21 +1,33 @@
 -- Read the actual attachment grid. Never pass native objects or this VM's IDs to
 -- placement on a later field. Outboard branches are evidence, not permission to turn.
+local function reason(why)
+    if type(why) == 'string' then
+        local code = why:match('^(ERR_[A-Z][A-Z_]*):') or why:match('^(ERR_[A-Z][A-Z_]*)$')
+        if code and #code <= 32 then
+            return code
+        end
+    end
+    return 'UNKNOWN'
+end
+
 return function(phase, runtime, sites)
     local ids, readings = {}, {}
     local function emit(text)
         assert(V2Engine.Log('INFO', 'Line ' .. phase .. ' ' .. text) == true, 'missing attachment receipt')
+    end
+    local function reject(site, code)
+        emit('unreadable ' .. site.id .. ' ' .. code)
+        if phase == 'roster' then
+            emit('rejected ' .. site.row)
+        end
+        error('no links')
     end
     local function inspect(i)
         local id = sites[i].id
         ids[i] = id
         local points, why = V2Engine.Get_Trench_Links(id)
         if not points or why then
-            local code = type(why) == 'string' and why:match('^(ERR_[A-Z_]+)')
-            emit('unreadable ' .. id .. ' ' .. (code and #code <= 32 and code or 'UNKNOWN'))
-            if phase == 'roster' then
-                emit('rejected ' .. sites[i].row)
-            end
-            error('no links')
+            return reject(sites[i], reason(why))
         end
         readings[i] = points
         if phase == 'roster' then
@@ -38,7 +50,11 @@ return function(phase, runtime, sites)
             return rule.ends(site.id, {}, runtime.util, site.tag)
         end
         inspect(1)
-        return rule.ends(ids[1], readings[1], runtime.util, site.tag)
+        local valid, ends = pcall(rule.ends, site.id, readings[1], runtime.util, site.tag)
+        if not valid then
+            reject(site, 'INVALID_POINTS')
+        end
+        return ends
     end
     if phase == 'centre' or phase == 'west' then
         inspect(2)

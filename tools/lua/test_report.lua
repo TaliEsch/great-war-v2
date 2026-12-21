@@ -433,6 +433,8 @@ local function branches(link, fault)
     function link.Get_Trench_Links(id)
         if fault == 'unknown link' and id == 16 then
             return nil, 'ERR_INCOMPLETE: trench neighbour missing reciprocal point'
+        elseif fault == 'partial code' and id == 16 then
+            return nil, 'ERR_INCOMPLETE9: not a valid code'
         end
         assert(id ~= 22, 'balloon queried')
         if id == 20 and fault ~= 'extra end' then
@@ -448,6 +450,19 @@ local function branches(link, fault)
         }
     end
     return reverse
+end
+
+local function check_rejection(fault, log, confirm)
+    local codes = {
+        ['unknown link'] = '16 ERR_INCOMPLETE',
+        ['partial code'] = '16 UNKNOWN',
+        ['extra end'] = '20 INVALID_POINTS',
+    }
+    if codes[fault] then
+        confirm(log[#log - 2] == 'Line roster unreadable ' .. codes[fault], fault)
+        local row = fault == 'extra end' and '20|M03|F1|' or '16|H|F2|'
+        confirm(log[#log - 1]:find('Line roster rejected ' .. row, 1, true) == 1, fault)
+    end
 end
 
 local function network(context, trial, fault)
@@ -468,10 +483,7 @@ local function network(context, trial, fault)
     battle(confirm, context.path, context.source, link, fault, context.host, context.factory)
     if fault and fault ~= 'broken' and fault ~= 'no opening' then
         confirm(not link.cache and log[#log] == 'C2 arm failed', fault)
-        if fault == 'unknown link' then
-            confirm(log[#log - 2] == 'Line roster unreadable 16 ERR_INCOMPLETE')
-            confirm(log[#log - 1]:match('^Line roster rejected 16|H|F2|'))
-        end
+        check_rejection(fault, log, confirm)
         return
     end
     confirm(link.cache, log[#log])
@@ -503,6 +515,7 @@ local function special(context, trial, mode)
         for _, fault in ipairs({
             'one way',
             'unknown link',
+            'partial code',
             'unknown comm',
             'unknown spur',
             'extra end',
