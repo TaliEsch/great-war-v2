@@ -1117,16 +1117,39 @@ class FinishTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 package._ai_edit(data, old, b"'ScoreTrackCapturePoint'")
 
+    @staticmethod
+    def _trial_entry():
+        return (
+            b"require('AI.TGWAI')\n" + b"local stub = require('trial')\n" * 16 + b"local HOST = {}\n"
+            b"function V2_BestAI_ActivateFromAIData(is_reload)\n    local HOST = V2_TacEntry_Host()\n"
+            b"    if is_reload then\n        if type(DefenseManager) == 'table' then end\n"
+            b"    elseif HOST.active_strategy then end\n"
+            b"    -- Optional AI advantage toggle\n    free_vision_on = true\n"
+            b"    local params = {\n        dll_engine = V2Engine,\n    }\n"
+            b"    pcall(HOST.active_strategy.install, ctx, params)\n    HOST.active_rpc_applied = raw_rpc\n"
+            b"        if ok_f and res ~= nil then\n            return res\n        end\n    end\n"
+            b"    if type(HOST.orig_purchase_trenches) == 'function' then end\n"
+            b"    elseif HOST.orig_om_init == nil and Timer then\n"
+            b"        local t = Timer:Create('V2BestAIDeferredActivate')\n"
+        )
+
+    @staticmethod
+    def _trial_strategy(strategy):
+        return b"free_vision = (p.free_vision == true),\n" + b"".join(
+            (
+                f"function M.{name}()\n    local gd = {{}}\n    if gd then\n"
+                "        gd.V2PersonaId = h.chosen_id\n    end\n"
+                f"    h.{strategy}.{name}(ctx, h.merged)\nend\n"
+            ).encode()
+            for name in ("on_init", "rehydrate", "uninstall")
+        )
+
     def test_measure_pins_study_and_leaves_stock_strategic(self):
         raw = self._personalities()
         with self._commanders(raw) as (out, expected):
             study = out.parent / "study"
             study.mkdir()
-            source = (
-                b"    -- Optional AI advantage toggle\n    free_vision_on = true\n"
-                b"    local params = {\n        dll_engine = V2Engine,\n    }\n"
-                b"    pcall(HOST.active_strategy.install, ctx, params)\n    HOST.active_rpc_applied = raw_rpc\n"
-            )
+            source = self._trial_entry()
             with self.assertRaisesRegex(ValueError, "unexpected engine reference"):
                 package._witness(source + b"return V2Engine")
             table = ET.Element("GameConstants")
@@ -1146,7 +1169,16 @@ class FinishTest(unittest.TestCase):
                     b"    game.Collect_Objects_By_Type(obj_set, 'CAPTURE_POINT')\n"
                     b"    for _, ref in pairs(game.ObjectSet_As_Table(obj_set)) do\n        add_cp(ref)\n    end"
                 ),
-                prefix + "v2_counterplay_defense_v8.lua": b"pcall(check, ref, 'CapturePoint')",
+                prefix
+                + "v2_counterplay_defense_v8.lua": b"pcall(check, ref, 'CapturePoint')\nif ctx.timer and s then end",
+                prefix + "v2_adaptive_assault_v6.lua": b"if ctx.timer and s then end",
+                prefix + "v2_persona_attack.lua": self._trial_strategy("AssaultV6"),
+                prefix + "v2_persona_defense.lua": self._trial_strategy("DefenseV8"),
+                prefix + "v2_fortify_variety.lua": b"        local base_type = asset.ObjectType",
+                prefix + "v2_persona_fortify.lua": (
+                    b"    gd.V2PersonaId = chosen_id\n"
+                    b"    return h.Variety.run(pbm, ai_player, budget, trench_layout, gd, ctx, merged)"
+                ),
                 "Data/" + package.AI_FAIR: ET.tostring(table),
                 "Data/" + package.AI_LABELS: b"TEXT_TEST\tSoldier cheats\n",
             }
@@ -1170,10 +1202,36 @@ class FinishTest(unittest.TestCase):
                 self.assertIn(b"'ScoreTrackCapturePoint'", kit[prefix + member])
             self.assertNotIn(b"V2Engine", kit[package.AI_ENTRY])
             self.assertNotIn(b"free_vision_on = true", kit[package.AI_ENTRY])
-            self.assertIn(b"require('AI.V2_TESTPersona')", kit[package.AI_ENTRY])
-            self.assertEqual(sum("/AI/V2_TEST_" in path for path in kit), 15)
+            self._check_delivery(kit, prefix)
             with self.assertRaisesRegex(ValueError, "TEST content"):
                 package.player_only(kit)
+
+    def _check_delivery(self, kit, prefix):
+        script = kit[package.AI_ENTRY]
+        self.assertIn(b"pcall(require, 'AI.V2_TESTPersona')", script)
+        self.assertIn(b"not HOST.deferred_timer_armed", script)
+        self.assertIn(b"HOST.measure.stock_fortify(", script)
+        self.assertIn(b"ctx.spawn_attempted = true", kit[prefix + "v2_fortify_variety.lua"])
+        self.assertIn(b"not s.tick_timer", kit[prefix + "v2_counterplay_defense_v8.lua"])
+        self.assertIn(b"not s.plan_timer", kit[prefix + "v2_adaptive_assault_v6.lua"])
+        for role in ("attack", "defense"):
+            wrapper = kit[prefix + f"v2_persona_{role}.lua"]
+            self.assertLess(wrapper.index(b".on_init(ctx,"), wrapper.index(b"gd.V2PersonaId"))
+            self.assertLess(
+                wrapper.index(b".rehydrate(ctx,"),
+                wrapper.index(b"gd.V2PersonaId", wrapper.index(b"function M.rehydrate")),
+            )
+        self.assertIn(b"fog_honest =", kit[prefix + "v2_persona_defense.lua"])
+        self.assertIn(b"if result ~= nil then gd.V2PersonaId", kit[prefix + "v2_persona_fortify.lua"])
+        markers = {name for name in kit if "/AI/V2_TEST_" in name}
+        self.assertEqual(len(markers), 54)
+        for name in markers:
+            if name.endswith("_ack.lua"):
+                self.assertEqual(kit[name], b"return true\n")
+            else:
+                ack = Path(name).stem + "_ack"
+                self.assertIn(package.LUA + f"AI/{ack}.lua", markers)
+                self.assertEqual(kit[name], f"return require('AI.{ack}') == true\n".encode())
 
     def test_entry_seals_only_two_personalities_and_passive_scripts(self):
         raw = self._personalities()
