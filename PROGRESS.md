@@ -15,17 +15,18 @@
 ## Active slots
 
 1. **[Deep Front](docs/designs/deep-front.md#production-plan):** fixed maps by region and depth, then stock seasons. Preserve works and damage. Restored first on 18 Dec. Started 19 Dec 07:00:40 UTC, [P82](docs/tests/E72.md) exercised capture at 09:55. [P96/E86](docs/tests/E86.md): client crash. [S1](docs/tests/E93.md) lost the opponent after the [new trigger](ARCHITECTURE.md#switch-timing). Never launch the early seal. [Guarded DLL setup](OWNER-DECISIONS.md#20-dec--field-switch-and-lua-bridge), same mechanic. Defer wire. [P108i](docs/tests/advance.md) placed one trench. Damage, connected works, paid turning and restart tests remain.
-2. **Open.** The [Bread for Amiens](docs/tests/E104.md) choice started 20 Dec 22:58:18 UTC and passed 21 Dec. **Next expected mechanic: Deep Front**. Next: [P118](workers/P118-contract.md) on 21 Dec measures which neighbouring trenches must reconnect. Resolve the [C4 damage](docs/tests/damage.md) readback in P108k before any turn. Both are prerequisites only. Full verification by 23 Dec is at risk.
+2. **Open.** The [Bread for Amiens](docs/tests/E104.md) choice started 20 Dec 22:58:18 UTC and passed 21 Dec. **Next expected mechanic: Deep Front**. Next: [P119](workers/P119-contract.md) on 21 Dec checks which neighbouring trenches must reconnect, once the field has had time to form. Resolve the [C4 damage](docs/tests/damage.md) readback in P108k before any turn. Both are prerequisites only. Full verification by 23 Dec is at risk.
 
 ## Latest results · 21 Dec UTC
 
+- 05:55 · [P118/E108](docs/tests/E108.md) showed `Check line` and setup balances only. No IDs, positions or link readings. Unknown, not disconnected. Normal exit and restoration.
 - 04:26 · [P117/E107](docs/tests/E107.md) passed the drill. Prices 1 Supply and free over the buttons, Turn then Continue, 1,253 before and after. No payment, damage test or actual turn.
 - 03:34 · [P116/E106](docs/tests/E106.md) failed at the offer. Both buttons said CHOOSE and only the turn showed a price. No selection. Operator stop, restored.
 - 02:05 · [P115/E105](docs/tests/E105.md) failed the 10 s cancellation check at Belleau (≥12.178 s). 6,750→6,734 for layout, then 6,729 with one German company. No Begin. Movement untested. Normal exit and restoration.
 - 01:13 · [E104](docs/tests/E104.md) verified the stores payment and rechecked carts on the same kit. P114 stopped in startup. P114b spent 200 Supply once on Continue and kept all 6,000 Gold. No second bill or changed mission.
 - 00:52 · [C4](docs/tests/damage.md) paused. Claude reports an unexpected heal in P108k. A single HP readback is not preservation. No credit.
 - 00:34 · [P113/E103](docs/tests/E103.md): the player saw both prices. Continue charged 400 Gold for carts once; Supply stayed at 2,000. Both opening autosaves preceded the choice. No evidence of a choice save.
-- 00:00 · [Day 7](workers/P115-contract.md) tagged and staged. General 0.13 matches all 41 Day 6 mod files. Test Central infantry at Belleau.
+- 00:00 · [Day 7](workers/P115-contract.md) tagged and staged. General 0.13 matches all 41 Day 6 mod files. Central deployment result at 02:05.
 
 ## 20 Dec UTC
 
@@ -35,17 +36,14 @@
 - 20:50 · [First Thionville advance](maps/meuse/README.md) offline: 256 matching rows, old HQ and two side arrivals translated, no southern offers. Navigation, collision checks on live works and play outstanding. No credit.
 
 - 20:02 · [C1](docs/tests/revisit.md) distinguishes early from later works offline. P108b passed the return baseline only; [C2](docs/tests/carry.md) sealed for Gemini. No placement or depth credit.
-- 19:34 · [C2 TEST](docs/tests/carry.md) returned a two-trench packet in offline replay. No live return or permission to restore works.
-- 19:10 · [C2 records](docs/tests/carry.md) round-trip through Core and Store offline. P108a did not distinguish manual reload from tactical return. Await the corrected baseline, no live binding or credit.
+- 19:10–19:34 · [C2](docs/tests/carry.md) returned two trenches through Core and Store offline. P108a did not distinguish manual reload from tactical return.
 - 18:49 · [P107e/f](docs/tests/token.md#result--20-dec) verified short-row storage after a full restart, not real trench data.
 - 18:27 · [E102](docs/tests/E102.md): two ordinary short-row saves completed. The menu click failed; safe stop instead of normal exit. Restored.
 
 - 17:50 · [P111b](workers/P111-contract.md) reached the first write without the link. Server assertion after the save event; immediate stop and clean restoration. P111 stopped in startup. Next: [P112](workers/P112-contract.md), same bytes as short rows. No storage credit.
 - 17:07 · P107d (reported by Claude): new-campaign receipts, then server failure during autosave. [P111](workers/P111-contract.md) will isolate ordinary Lua. No proven cause.
-- 16:08 · [E100](docs/tests/E100.md) read all six anchors, ten magnets and playable bounds at deployment. No route, placement or persistence claim.
-
-- 16:20 · [Campaign restart](docs/tests/token.md): two plain saved strings, one 16 KiB. Offline replay only. P110 closed normally after untouched deployment; report and grading separate.
-- 15:20 · [Sites](docs/tests/sites.md): P110/E100 prepared for first deployment. No new map or placement.
+- 16:20 · [Campaign restart](docs/tests/token.md): two plain saved strings, one 16 KiB. Offline replay only.
+- 16:08 · [P110/E100](docs/tests/E100.md) read all six anchors, ten magnets and playable bounds at deployment. No route, placement or persistence claim.
 - 14:52 · [Thionville 1916](maps/bezonvaux/join.md#campaign-candidate--1916-art-no-placement-approval): 296 nominal shared rows match across all 13 layers. Offline only. No deployment, collision or bake approval.
 - 14:29 · [Agent Housing](docs/tests/intel.md#before-any-integration) now matches the objective in source. [E83](docs/tests/E83.md) verified the choice under its old name, not these labels.
 - ~14:16 · [Owner record: P104c](OWNER-DECISIONS.md#20-dec--owner-rulings-afternoon), revision `a78e1ce`: two receipts for two server starts, clean withdrawal and restore. Step 0 only. No new mechanic.
@@ -74,7 +72,7 @@
 
 ## Roadmap · order, not deadlines
 
-[Plan](PLAN.md) · [binding checks](docs/SANITY.md) · [earlier results and Days 1–2](docs/archive/PROGRESS-archive.md). [Thionville depth 2](docs/tests/advance.md#first-placement--20-dec) reached after a push; both depot routes cut. The owner parked Better AI at rotation. Preserve [entry](docs/tests/E56.md), [empty control](docs/tests/E58.md) and both ordinary roles ([E59](docs/tests/E59.md), [E65](docs/tests/E65.md)). No active AI work.
+[Plan](PLAN.md) · [binding checks](docs/SANITY.md) · [earlier results and Days 1–2](docs/archive/PROGRESS-archive.md). [Thionville depth 2](docs/tests/advance.md#first-placement--20-dec) reached after a push; both depot routes cut. The owner parked Better AI at rotation. Preserve [entry](docs/tests/E56.md), [empty control](docs/tests/E58.md) and both ordinary roles ([E59](docs/tests/E59.md), [E65](docs/tests/E65.md)). No lead AI implementation; Gemini studies continue separately.
 
 - **Cut · [Technology prepayment](docs/research/unlock-payment.md).** Earlier cut: no shared gate for both buyers. The [same-turn proposal](OWNER-DECISIONS.md#17-dec--mechanics-and-lua-studies) is unverified. A completion event cannot refuse a purchase. Keep stock unlocks.
 - **Cut · [XML-only lab scaling](docs/research/scale-parity.md)**: the AI's literal `< 5` RP stop cannot scale via XML. At ×4, 2 becomes 8, admitting a later purchase that was previously skipped. Keep stock RP. No verification credit.
@@ -85,7 +83,7 @@
 
 **0.13 `v2-day7`** · `841309b5388a` tagged, staged and launched. 43/43 hashes, all 41 mod files match Day 6. [Deployment only](docs/tests/E105.md), no movement result.
 
-**0.13 `v2-day6`** · `8591ad762981` staged from clean master with `python3 -B -m tools.daily --integrated --install`. Same 41 mod files as the trial. Launched. All 43 checksums verified. As with [Day 5](docs/tests/E68.md) (`1202e87e472f`), the [Bellicourt daily check](workers/P97-contract.md) does not replace the candidate.
+**0.13 `v2-day6`** · `8591ad762981` staged from clean master with `python3 -B -m tools.daily --integrated --install`. Same 41 mod files as the former trial candidate. Launched. All 43 checksums verified. As with [Day 5](docs/tests/E68.md) (`1202e87e472f`), the [Bellicourt daily check](workers/P97-contract.md) does not replace the candidate.
 
 **0.13 `v2-day4.2`** · `5df3420caf6b` [combined candidate](docs/TRIAL.md), staged with `python3 -B -m tools.daily --integrated --install`. Last Relief package. Former trial candidate, no TEST. Trial cancelled.
 **0.12 `v2-day4.1`** · `d5b5b3fb42e2` [Relief in place](docs/RELIEF.md). Staged from clean master using `python3 -B -m tools.daily --install --relief`. Separate campaign archive: nine Lua files, sole 1916 script binding, no age override, new map, economy edits or TEST commands. Not the 22 Dec trial.
@@ -98,9 +96,9 @@
 
 **Earlier 0.9 `v2-day3`** · `21097e9d14b0`: [staged offline](docs/archive/PROGRESS-archive.md#17-dec-0455-utc--day-3-offline-rehearsal-only), played once in [P16](docs/tests/E6.md), Belleau only. Initially disabled; enabled alone, restarted and Loaded. Normal exit, removal and restoration confirmed. The sealed ZIP's instructions predate this clarification; they do not authorize play.
 
-**2 standalone skirmish fields with limited proof** ([Day 2](docs/tests/day2-results.md)): Belleau Waist setup and Bellicourt field, not Y transit. Day 4 adds Central deployment and live movement on [Bellicourt](docs/tests/E30.md) and [Belleau](docs/tests/E31.md), not a second proof of the Allied seat. One campaign purchase pilot. **0/8 full systems; 0 matched calibration comparisons.** No balance claim. The depot experiment excludes 0.10 and 0.11 from the trial.
+**2 standalone skirmish fields with limited proof** ([Day 2](docs/tests/day2-results.md)): Belleau Waist setup and Bellicourt field, not Y transit. Day 4 adds Central deployment and live movement on [Bellicourt](docs/tests/E30.md) and [Belleau](docs/tests/E31.md), not a second proof of the Allied seat. See the table for campaign pilots. **0/8 full systems; 0 matched calibration comparisons.** No balance claim. The depot experiment is excluded from 0.13.
 
-| Feature | Idea / priority | Built | In-game verified | In next candidate |
+| Feature | Idea / priority | Built | In-game verified | In daily 0.13 |
 |---|---|---|---|---|
 | Deep Front: sliding battlefield, trenches and ground | MUST | [Thionville](docs/tests/advance.md#first-placement--20-dec) advanced one star and placed one intact Basic. Damage and continuity unresolved | No | No |
 | Campaign battle variety: raids, holds, breakthroughs, sieges | MUST | [Offline hold](docs/tests/orders.md) on master; [Stage 8: parked](docs/egm/goldfish/orders/draft8_zoom_out.report.md); [HQ relief](docs/RELIEF.md) | **Yes**, [one optional opening objective](docs/tests/E47.md), not the system | 0.13 |
