@@ -142,11 +142,13 @@ local function test_persona()
     host.zero_supplement_cheats = error
     expect(false, 'defend_fault', false)
     host.zero_supplement_cheats = clear
+    local uninstall = strategy.uninstall
     strategy.uninstall = function()
         removed = true
         error('failed uninstall')
     end
     expect(false, 'defend_fault', false)
+    strategy.uninstall = uninstall
     host.restore_stock_methods = function()
         restored = true
         error('failed restore')
