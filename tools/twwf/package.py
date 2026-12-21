@@ -1220,8 +1220,10 @@ end
         entry, success, success + "            HOST.measure.fortify(AIData, fort_params.persona_id, require)\n"
     )
     marker = "            return res\n        end\n"
-    fallback = ("        return HOST.measure.stock_fortify(HOST, require, ctx.spawn_attempted, "
-        "self, player, supply, trenchLayout)\n")
+    fallback = (
+        "        return HOST.measure.stock_fortify(HOST, require, ctx.spawn_attempted, "
+        "self, player, supply, trenchLayout)\n"
+    )
     entry = _ai_edit(entry, marker, marker + fallback)
     guard = "elseif HOST.orig_om_init == nil and Timer"
     entry = _ai_edit(entry, guard, "elseif HOST.orig_om_init == nil and not HOST.deferred_timer_armed and Timer")

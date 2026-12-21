@@ -1136,9 +1136,11 @@ class FinishTest(unittest.TestCase):
     @staticmethod
     def _trial_strategy(strategy):
         return b"free_vision = (p.free_vision == true),\n" + b"".join(
-            (f"function M.{name}()\n    local gd = {{}}\n    if gd then\n"
-            "        gd.V2PersonaId = h.chosen_id\n    end\n"
-            f"    h.{strategy}.{name}(ctx, h.merged)\nend\n").encode()
+            (
+                f"function M.{name}()\n    local gd = {{}}\n    if gd then\n"
+                "        gd.V2PersonaId = h.chosen_id\n    end\n"
+                f"    h.{strategy}.{name}(ctx, h.merged)\nend\n"
+            ).encode()
             for name in ("on_init", "rehydrate", "uninstall")
         )
 

@@ -119,7 +119,9 @@ local function test_persona()
         end,
     }
     confirm(observe.stock_fortify(stock, emit, false, 3) == 3 and got == 'AI.V2_TEST_fortify_fallback')
-    confirm(not observe.stock_fortify(stock, emit, true, 3) and calls == 1 and got == 'AI.V2_TEST_fortify_fault')
+    confirm(
+        not observe.stock_fortify(stock, emit, true, 3) and calls == 1 and got == 'AI.V2_TEST_fortify_fault'
+    )
     confirm(not observe.stock_fortify({}, emit, false) and got == 'AI.V2_TEST_fortify_fault')
     params.free_vision = true
     expect(false, 'defend_fallback', false)
@@ -290,16 +292,22 @@ local function measured_setup()
     pair(receipts, 5, 'fortify_fallback')
     fort.run = original
     local attempted = false
-    env.V2_FV_Host().PGGame = { Get_Player_Currency = function() return 800 end }
+    env.V2_FV_Host().PGGame = {
+        Get_Player_Currency = function()
+            return 800
+        end,
+    }
     gd.ObjectsToTrack = { link = 'COMM' }
     local manager = {
-        GetBaseObjectType = function(_, item) return item end,
+        GetBaseObjectType = function(_, item)
+            return item
+        end,
         SpawnAsset = function()
             attempted = true
             error('unconfirmed purchase')
         end,
     }
-    local layout = { {ObjectType='link', Position={X=0,Y=600}} }
+    local layout = { { ObjectType = 'link', Position = { X = 0, Y = 600 } } }
     confirm(not env.V2_BestAI_PurchaseTrenches(manager, 3, 800, layout) and attempted)
     pair(receipts, 7, 'fortify_fault')
 end
