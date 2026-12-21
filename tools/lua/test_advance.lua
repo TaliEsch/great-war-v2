@@ -77,6 +77,12 @@ local function arrival(confirm, env, fixture, root, path, load, link, fault, imp
         return name == 'PLAYER_COMMAND_TRENCH' and left or right
     end
     function game.Collect_Objects_By_Classification(set)
+        if link.connected and calls >= 2 and not link.filled then
+            -- P108q: the pending deletion of a cap hides the new work.
+            link.truncated = true
+            set.objects = { left, right }
+            return
+        end
         if link.deployed and link.tick == 10 then
             if fault == 'P108l' or fault == 'south' then
                 ends({ x = -1200, y = fault == 'south' and -8000 or 8000 }, 35)
@@ -123,6 +129,7 @@ local function arrival(confirm, env, fixture, root, path, load, link, fault, imp
     end
     function env.PGServer.Request_Create_Structure(side, kind, x, y, angle, pop, persistence)
         calls = calls + 1
+        link.created = calls
         confirm(side == a and kind == 'FIRING_TRENCH_BASIC' and not pop and persistence == true)
         confirm(
             x == ({ 3380, 1460.0234375, 5300.03125 })[calls] and y == -7580.0078125 and angle == 269.97802734375
@@ -170,6 +177,11 @@ local function arrival(confirm, env, fixture, root, path, load, link, fault, imp
     for _ = 1, 2 do
         env.FillTrenchDataByInstance()
     end
+    link.filled = true
+    confirm(not link.truncated, 'read a delete-pending set')
+    if fault == 'missing cap' then
+        objects[#objects] = nil
+    end
     if fault == 'late' then
         objects[7].owner = b
     end
@@ -216,17 +228,25 @@ end
 
 -- IDs change on arrival. Check endpoint numbers, including the direction back.
 local function connections(link, fault)
+    local function tip(n, neighbor)
+        local links = {}
+        if neighbor then
+            links[1] = { id = neighbor, point = 1 - n }
+        end
+        return { point = n, links = links }
+    end
+    local function centre_points(id, west, east)
+        if id == 31 and link.created < 3 then
+            local extra = fault == 'stray centre' and 19
+            local first = link.created == 2 and fault ~= 'no west' and west
+            return { tip(0, first), tip(1, extra) }
+        end
+        return { tip(0, west), tip(1, east) }
+    end
     function link.Get_Trench_Links(id)
         local west, centre, east = 17, 13, 18
         if id >= 31 then
             west, centre, east = 41, 31, 51
-        end
-        local function tip(n, neighbor)
-            local links = {}
-            if neighbor then
-                links[1] = { id = neighbor, point = 1 - n }
-            end
-            return { point = n, links = links }
         end
         if id == west then
             if link.deployed and fault == 'read lost' then
@@ -242,7 +262,7 @@ local function connections(link, fault)
             return { tip(0, not lost and centre), tip(1) }
         end
         assert(id == centre, 'wrong centre')
-        return { tip(0, west), tip(1, east) }
+        return centre_points(id, west, east)
     end
 end
 
@@ -454,7 +474,11 @@ return function(trial, confirm, root, source, host, factory, mailbox, begin, pat
         run('P108i', nil, true, 2, false, 3)
         run('charged', 'blocked damage', true, 1, false, 1)
         run('refused west', 'blocked damage', true, 1, false, 2)
-        run('branch', 'blocked damage', true, 1, false, 3)
+        run('stray centre', 'blocked damage', true, 1, false, 1)
+        run('branch', 'blocked damage', true, 1, false, 2)
+        run('no west', 'blocked damage', true, 1, false, 2)
+        run('missing cap', 'restore', true, 1, false, 3)
+        run('nudged', 'blocked damage', true, 1, false, 1)
         run('one way', 'blocked damage', true, 1, false, 3)
         run('read lost', 'settled', true, 2, false, 3)
         if source then

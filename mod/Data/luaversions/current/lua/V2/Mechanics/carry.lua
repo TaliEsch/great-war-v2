@@ -425,6 +425,33 @@ local function contacts(rows, source, util)
     return result
 end
 
+-- During a rebuild inspect only the centre, then the centre and west.
+-- The other end must stay free for the next work. A complete line always
+-- goes through joints(), including the outboard attachment check.
+---@param ids table<integer, integer>
+---@param readings table<integer, table>
+---@param util V2Util
+---@return string
+function rule.partial(ids, readings, util)
+    local function ends(i)
+        local id = ids[i]
+        assert(util.integer(id, 1, 2 ^ 31 - 1) and id ~= 32767, 'unknown new work')
+        return contacts(readings[i], id, util)
+    end
+    local centre = ends(2)
+    assert(not ids[3], 'complete line')
+    if ids[1] == nil then
+        assert(next(centre) == nil, 'blocked centre')
+        return ''
+    end
+    local west = ends(1)
+    local a, b = centre[ids[1]], west[ids[2]]
+    assert(a and b and a.here == b.there and b.here == a.there, 'wrong first joint')
+    centre[ids[1]], west[ids[2]] = nil, nil
+    assert(next(centre) == nil and next(west) == nil, 'new branch')
+    return a.here .. ':' .. a.there
+end
+
 -- Compare the joints, not the neighbouring IDs (those change between fields).
 -- Keep the outside attachments separate. Never mistake this three-work control
 -- for permission to disconnect the rest of a defender's network.
