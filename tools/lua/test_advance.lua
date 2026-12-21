@@ -390,25 +390,26 @@ return function(trial, confirm, root, source, host, factory, mailbox, begin, pat
             end
         end
         local function second_battle()
-        local load, sandbox, restricted = host(source)
-        local env = restricted and restricted:new():get_sandbox_env() or sandbox()
-        local calls = arrival(confirm, env, factory, root, path, load, link, fault, imports, damaged, source)
-        confirm(
-            calls == (requestsExpected or expected == 'no request' and 0 or 1),
-            fault .. ': ' .. table.concat(log, '; ')
-        )
-        count(writes, attempts, true, fault)
-        if fault == 'lost reading' then
-            confirm(log[#log - 1] == 'C4 restore id=31 accepted=true hp=unknown')
-        end
-        if link.connected and not expected then
+            local load, sandbox, restricted = host(source)
+            local env = restricted and restricted:new():get_sandbox_env() or sandbox()
+            local calls =
+                arrival(confirm, env, factory, root, path, load, link, fault, imports, damaged, source)
             confirm(
-                log[#log] == 'C3 settled exact' and log[#log - 1] == 'Line settled joins 0:1/1:0 outside=0',
-                table.concat(log, '; ')
+                calls == (requestsExpected or expected == 'no request' and 0 or 1),
+                fault .. ': ' .. table.concat(log, '; ')
             )
-        else
-            verify(log, expected, fault, damaged)
-        end
+            count(writes, attempts, true, fault)
+            if fault == 'lost reading' then
+                confirm(log[#log - 1] == 'C4 restore id=31 accepted=true hp=unknown')
+            end
+            if link.connected and not expected then
+                confirm(
+                    log[#log] == 'C3 settled exact' and log[#log - 1] == 'Line settled joins 0:1/1:0 outside=0',
+                    table.concat(log, '; ')
+                )
+            else
+                verify(log, expected, fault, damaged)
+            end
         end
         first_battle()
         count(writes, attempts, false, fault)
