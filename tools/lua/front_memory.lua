@@ -278,7 +278,11 @@ local function trial(options)
         local value = read_module(key)
         if options.wound and key == 'V2.Mechanics.carryData' then
             if source then
-                confirm(value.controlHP == 401.5 and value.restart == options.restart and value.connected == options.link.connected)
+                confirm(
+                    value.controlHP == 401.5
+                        and value.restart == options.restart
+                        and value.connected == options.link.connected
+                )
             else
                 value.controlHP, value.restart, value.connected = 401.5, options.restart, options.link.connected
             end

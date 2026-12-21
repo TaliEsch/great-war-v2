@@ -17,18 +17,19 @@ local function preview(link, links)
         assert(link.KV_Del(key) == true, 'lost report')
         if links and key == 'c3.first' then
             keycode, text = text:match('^([01]:[01]/[01]:[01])\n(.*)$')
-            assert(keycode and keycode:sub(1,1) ~= keycode:sub(5,5), 'missing contacts')
+            assert(keycode and keycode:sub(1, 1) ~= keycode:sub(5, 5), 'missing contacts')
         end
         return rule.decode(text, ticket, cfg, runtime.util)
     end
     local opening, closing = read('c3.first'), read('c3.last')
-    local sites = links and rule.line(opening, closing, cfg, runtime.util) or {rule.witness(opening, closing, cfg, runtime.util)}
+    local sites = links and rule.line(opening, closing, cfg, runtime.util)
+        or { rule.witness(opening, closing, cfg, runtime.util) }
     for _, site in ipairs(sites) do
         log(link, 'source ' .. ticket .. ' ' .. site.line)
     end
     local function joined(phase)
         if links then
-            local actual, outside = links(phase,runtime,sites)
+            local actual, outside = links(phase, runtime, sites)
             assert(actual == keycode and outside == '', 'different joints')
         end
     end
@@ -122,7 +123,8 @@ local function scan(link, read, sites, phase, rule, baseline)
             if (x - target.x) ^ 2 + (y - target.y) ^ 2 < 100 ^ 2 then
                 assert(target.placed and not found[i], 'unexpected candidate')
                 local hp, maximum = link.Get_Object_Health(id)
-                found[i] = rule.row(id, tag, side, flags, link.Get_Trench_Occupied(id), x, y, angle, hp, maximum)
+                found[i] =
+                    rule.row(id, tag, side, flags, link.Get_Trench_Occupied(id), x, y, angle, hp, maximum)
                 return
             end
         end
@@ -178,18 +180,23 @@ local function check(rule, link, target, actual, damaged)
     if not target.observedY then
         target.observedY = target.y
         -- Only P108i's exact pair, and only on this work's first readback.
-        if target.y == -7580.0078125 and actual == rule.row(target.id,'B','F1','001',false,target.x,-7580.015625,target.angle,800,800) then
+        if
+            target.y == -7580.0078125
+            and actual
+                == rule.row(target.id, 'B', 'F1', '001', false, target.x, -7580.015625, target.angle, 800, 800)
+        then
             target.observedY = -7580.015625
             log(link, 'pristine P108i Y=-7580.015625')
         end
     end
     local flags, hp = damaged and target.flags or '001', damaged and target.hp or 800
-    local expected = rule.row(target.id, 'B', 'F1', flags, false, target.x, target.observedY, target.angle, hp, 800)
+    local expected =
+        rule.row(target.id, 'B', 'F1', flags, false, target.x, target.observedY, target.angle, hp, 800)
     assert(actual == expected, 'changed work')
 end
 
 local function place(link, read, wound, links)
-    local sites, rule, late, joined = preview(link,links)
+    local sites, rule, late, joined = preview(link, links)
     local target = sites[links and 2 or 1]
     assert((target.hp < 800) == (wound ~= nil), 'wrong damage control')
     local before, a = balances()
@@ -197,27 +204,28 @@ local function place(link, read, wound, links)
     local baseline
     local function verify(phase, damaged, partial)
         local settled = late and phase == 'settled'
-        local actual, connected, ends = scan(link,read,sites,phase,rule,settled and assert(baseline, 'missing baseline'))
+        local actual, connected, ends =
+            scan(link, read, sites, phase, rule, settled and assert(baseline, 'missing baseline'))
         local after = balances()
         log(link, phase .. ' supply=' .. after)
         for i, site in ipairs(sites) do
             if site.placed then
-                check(rule,link,site,actual[i],damaged)
+                check(rule, link, site, actual[i], damaged)
             end
         end
-        assert(connected and unchanged(before,after,settled),'not an exact transfer')
+        assert(connected and unchanged(before, after, settled), 'not an exact transfer')
         if not partial then
             joined(phase)
         end
         baseline = ends
         log(link, phase .. ' exact')
     end
-    build(link,a,target,before)
+    build(link, a, target, before)
     if links then
-        verify('centre',false,true)
-        build(link,a,sites[1],before)
-        verify('west',false,true)
-        build(link,a,sites[3],before)
+        verify('centre', false, true)
+        build(link, a, sites[1], before)
+        verify('west', false, true)
+        build(link, a, sites[3], before)
     end
     if wound then
         -- Never touch a nudge, a charged placement or a different object.

@@ -1358,7 +1358,9 @@ def advance_files(rev, *, damage=False, restart=False, connected=False):
             require(files[data].count(b"connected = false,") == 1)
             files[data] = files[data].replace(b"connected = false,", b"connected = true,")
     reader = b",require('MapScripts.V2_TESTLinks')" if connected else b""
-    files[a] = files[a].replace(observer, observer[:-1] + b",require('MapScripts.V2_TESTSweep')" + adapter + reader + b")")
+    files[a] = files[a].replace(
+        observer, observer[:-1] + b",require('MapScripts.V2_TESTSweep')" + adapter + reader + b")"
+    )
     if damage:
         adapter += b",require('MapScripts.V2_TESTDeploy')"
     files[folder + "V2_FrontB.lua"] += (
@@ -1366,7 +1368,13 @@ def advance_files(rev, *, damage=False, restart=False, connected=False):
         b"require('MapScripts.V2_TESTPlace')(require('MapScripts.V2_TESTWork')" + adapter + reader + b")\n"
     )
     if connected:
-        _test_identity(files, "c5", "Allied 1916. Follow the captured line behind X.", "LINE   /   X", "THIONVILLE    /    TWO BATTLES")
+        _test_identity(
+            files,
+            "c5",
+            "Allied 1916. Follow the captured line behind X.",
+            "LINE   /   X",
+            "THIONVILLE    /    TWO BATTLES",
+        )
     elif restart:
         _test_identity(
             files,

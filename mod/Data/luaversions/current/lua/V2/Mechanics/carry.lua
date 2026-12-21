@@ -184,7 +184,10 @@ end
 local function control(cfg)
     return (cfg.controlHP == 800 or cfg.controlHP == 401.5)
         and (cfg.restart == false or cfg.restart == true and cfg.controlHP == 401.5)
-        and (cfg.connected == false or cfg.connected == true and cfg.controlHP == 401.5 and cfg.restart == false)
+        and (
+            cfg.connected == false
+            or cfg.connected == true and cfg.controlHP == 401.5 and cfg.restart == false
+        )
 end
 
 local function configured(cfg, util)
