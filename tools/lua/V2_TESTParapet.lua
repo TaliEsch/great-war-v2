@@ -5,7 +5,6 @@ local function question(survey, commit, log)
     local function send(kind, name, button)
         local amount, player = survey()
         local funds = PGGame.Get_Player_Currency(player)
-        log(kind, amount, funds)
         assert(funds == amount, 'different balances')
         rt.core.dispatch(rt, root, {
             kind = kind,
@@ -39,9 +38,11 @@ return function(commit, log)
         expired, answer = true, nil
     end
     function GamePhaseStarted_Handler(data, ...)
-        if deploying or type(data) ~= 'table' or data.PhaseName ~= 'GAME_PHASE_TACTICAL_PRE_BATTLE' then
+        local name = type(data) == 'table' and data.PhaseName
+        local pre = name == 'GAME_PHASE_TACTICAL_PRE_BATTLE'
+        if expired or deploying or not (pre or name == 'GAME_PHASE_TACTICAL_PRE_BATTLE_INIT') then
             close()
-        else
+        elseif pre then
             deploying = true
         end
         return phase(data, ...)

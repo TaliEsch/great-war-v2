@@ -1,8 +1,14 @@
 -- Exercise the handlers that the stock field registers, not a vote sent to the rule directly.
-return function(confirm, host, source)
+return function(confirm, host, source, fixture)
     local load, sandbox, restricted = host(source)
     local card, pre = 'V2_TURN_AT_X', 'GAME_PHASE_TACTICAL_PRE_BATTLE'
     local function respond(env, offer, survey, fault, pay, count)
+        local init = { PhaseName = pre .. '_INIT' }
+        confirm(env.GamePhaseStarted_Handler(init) == init)
+        if fault == 'wrong phase' then
+            env.GamePhaseStarted_Handler({ PhaseName = 'LIVE' })
+            env.GamePhaseStarted_Handler(init)
+        end
         local event = { PhaseName = pre }
         local a, b, c = env.GamePhaseStarted_Handler(event, nil, 3)
         confirm(a == event and b == nil and c == 3)
@@ -30,13 +36,7 @@ return function(confirm, host, source)
         local env = restricted and restricted:new():get_sandbox_env() or sandbox()
         local calls, prompts, read, phases, signals = 0, 0, 0, 0, 0
         local player = {}
-        env.require = function(key)
-            if key == 'MapScripts.V2_TESTSettlement' then
-                return load('tools/lua/V2_TESTSettlement.lua', env)
-            end
-            confirm(key:match('^V2%.[%a%.]+$'))
-            return load('mod/Data/luaversions/current/lua/' .. key:gsub('%.', '/') .. '.lua', env)
-        end
+        fixture.settlement(env, load)
         env.Misc = {
             StartTacticalStrategicGameEvent = function(name)
                 confirm(name == card)
@@ -78,13 +78,17 @@ return function(confirm, host, source)
         respond(env, offer, survey, fault, pay, function()
             return calls
         end)
-        confirm(prompts == ((fault == 'reserve' or fault == 'duplicate phase') and 0 or 1), fault)
-        confirm(signals == 3 and phases >= 1 and calls == (pay and fault == 'normal' and 1 or 0), fault)
+        confirm(
+            prompts == ((fault == 'reserve' or fault == 'duplicate phase' or fault == 'wrong phase') and 0 or 1),
+            fault
+        )
+        confirm(signals == 3 and phases >= 2 and calls == (pay and fault == 'normal' and 1 or 0), fault)
     end
     for _, fault in ipairs({
         'normal',
         'phase',
         'duplicate phase',
+        'wrong phase',
         'expire',
         'occupied',
         'other',

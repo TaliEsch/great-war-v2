@@ -32,12 +32,8 @@ local function balances()
 end
 
 return function(install)
-    local function log(tag, amount, currency)
-        if amount then
-            show('Drill ' .. tag .. ' ' .. amount .. '/' .. tostring(currency))
-        else
-            show('Drill ' .. tag)
-        end
+    local function log(tag)
+        show('Drill ' .. tag)
     end
     local prompt = install(function(check, _, price)
         local supply = check()

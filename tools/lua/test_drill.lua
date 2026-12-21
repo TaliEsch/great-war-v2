@@ -1,5 +1,5 @@
 -- Private seals also import both adapters through the real terrain entry and sandbox.
-local host, confirm = dofile('tools/lua/harness.lua')
+local host, confirm, fixture = dofile('tools/lua/harness.lua')
 local dir, source = arg[1], arg[2]
 local load, sandbox, restricted, _, field = host(source)
 local function exercise()
@@ -26,13 +26,7 @@ local function exercise()
         env.Get_Instance_Name = function()
             return 'FAR_20X25_MAP_02_000_ALLIED_1916'
         end
-        env.require = function(key)
-            if key == 'MapScripts.V2_TESTSettlement' then
-                return load('tools/lua/V2_TESTSettlement.lua', env)
-            end
-            confirm(key:match('^V2%.[%a%.]+$'))
-            return load('mod/Data/luaversions/current/lua/' .. key:gsub('%.', '/') .. '.lua', env)
-        end
+        fixture.settlement(env, load)
         env.ServerTacticalStrategicScriptEvent_Handler, env.GamePhaseStarted_Handler = echo, echo
         env.CTrenchPauseTimer = echo
         load('tools/lua/V2_TESTDrill.lua', env)(load('tools/lua/V2_TESTParapet.lua', env))
@@ -68,6 +62,7 @@ local function run(fault)
         confirm(group == 'designerTextListBox' and row == group .. 'row2' and use == false)
         last = text
     end
+    env.GamePhaseStarted_Handler({ PhaseName = 'GAME_PHASE_TACTICAL_PRE_BATTLE_INIT' })
     env.GamePhaseStarted_Handler({ PhaseName = 'GAME_PHASE_TACTICAL_PRE_BATTLE' })
     for _ = 1, 4 do
         env.CTrenchPauseTimer()

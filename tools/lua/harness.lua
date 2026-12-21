@@ -212,6 +212,8 @@ local function host_fixture(source)
                         end
                     end
                     if switch == 'drill' then
+                        confirm(type(env.ServerTacticalStrategicScriptEvent_Handler) == 'function')
+                        confirm(type(env.CTrenchPauseTimer) == 'function')
                         env.ServerTacticalStrategicScriptEvent_Handler = noop
                         env.CTrenchPauseTimer = noop
                     elseif ground or route or switch == 'sites' then
@@ -402,4 +404,16 @@ local function work_fixture(x, y)
     return trench, api, map, one, two
 end
 
-return host_fixture, confirm, { work_fixture = work_fixture, mechanic = mechanic, expect_stop = expect_stop }
+local function settlement(env, load)
+    env.require = function(key)
+        if key == 'MapScripts.V2_TESTSettlement' then
+            return load('tools/lua/V2_TESTSettlement.lua', env)
+        end
+        confirm(key:match('^V2%.[%a%.]+$'))
+        return load('mod/Data/luaversions/current/lua/' .. key:gsub('%.', '/') .. '.lua', env)
+    end
+end
+
+return host_fixture,
+    confirm,
+    { settlement = settlement, work_fixture = work_fixture, mechanic = mechanic, expect_stop = expect_stop }

@@ -5,6 +5,12 @@
     <StrategicEventComponent>
       <GUIEventStartPaneType>HardChoiceEventPane</GUIEventStartPaneType>
       <GUIEventCompletePaneType>HardChoiceEventCompletionPane</GUIEventCompletePaneType>
+      <TacticalModeScriptSettings>
+        <OnHardChoicePaneChoice01>V2_X_TURN</OnHardChoicePaneChoice01>
+        <OnHardChoicePaneChoice02>V2_X_KEEP</OnHardChoicePaneChoice02>
+        <OnHardChoiceCompletionPaneChoice01Continue>V2_X_TURN_CONFIRM</OnHardChoiceCompletionPaneChoice01Continue>
+        <OnHardChoiceCompletionPaneChoice02Continue>V2_X_KEEP_CONFIRM</OnHardChoiceCompletionPaneChoice02Continue>
+      </TacticalModeScriptSettings>
       <GUIImageName>ui_event_hist_26.tga</GUIImageName>
       <CompletionType>PlayerChoice</CompletionType>
       <CanBeFailed>False</CanBeFailed>
@@ -12,12 +18,6 @@
       <TrackWithCompletedEvents>False</TrackWithCompletedEvents>
       <DurationTurns>0</DurationTurns>
       <Objectives/>
-      <TacticalModeScriptSettings>
-        <OnHardChoicePaneChoice01>V2_X_TURN</OnHardChoicePaneChoice01>
-        <OnHardChoicePaneChoice02>V2_X_KEEP</OnHardChoicePaneChoice02>
-        <OnHardChoiceCompletionPaneChoice01Continue>V2_X_TURN_CONFIRM</OnHardChoiceCompletionPaneChoice01Continue>
-        <OnHardChoiceCompletionPaneChoice02Continue>V2_X_KEEP_CONFIRM</OnHardChoiceCompletionPaneChoice02Continue>
-      </TacticalModeScriptSettings>
     </StrategicEventComponent>
     <EncyclopediaComponent>
       <ObjectNameTextID>TEXT_V2_X_TITLE</ObjectNameTextID>
