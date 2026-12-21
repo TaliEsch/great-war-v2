@@ -10,7 +10,11 @@ return function(phase, runtime, sites)
         ids[i] = id
         local points, why = V2Engine.Get_Trench_Links(id)
         if not points or why then
-            emit('unreadable ' .. id)
+            local code = type(why) == 'string' and why:match('^(ERR_[A-Z_]+)')
+            emit('unreadable ' .. id .. ' ' .. (code and #code <= 32 and code or 'UNKNOWN'))
+            if phase == 'roster' then
+                emit('rejected ' .. sites[i].row)
+            end
             error('no links')
         end
         readings[i] = points
@@ -27,8 +31,14 @@ return function(phase, runtime, sites)
     end
     local rule = runtime.modules[1].rule
     if phase == 'roster' then
+        local site = sites[1]
+        if site.tag == 'O' then
+            -- The CP balloon has no ConnectorPoints in the stock definition.
+            -- Do not interpret failed reads on any other type as zero ends.
+            return rule.ends(site.id, {}, runtime.util, site.tag)
+        end
         inspect(1)
-        return rule.ends(ids[1], readings[1], runtime.util)
+        return rule.ends(ids[1], readings[1], runtime.util, site.tag)
     end
     if phase == 'centre' or phase == 'west' then
         inspect(2)

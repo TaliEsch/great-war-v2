@@ -9,7 +9,7 @@
 [Better AI](OWNER-DECISIONS.md#21-dec--better-ai-in-slot-2): original clock historical. Codex now covers the audit role named by the generated ledger. [P121](workers/P121-contract.md) played the skirmish. No campaign or reload. [P123b](workers/P123-contract.md) after a startup stop. [Offline corrections](docs/tests/ai-measure.md#offline-corrections) cover wire, points, profile delivery and fallback. No promotion from this test.
 
 - [Captured line](docs/tests/line.md): after [E110](docs/tests/E110.md) found neither neighbour by point query, P108q read both May joints but stopped in June after two builds. P108w kept both joints through deployment, not the eastern branch. [P108t/u](docs/tests/held-dig.md) used stock recreation, one wound restoration and a fresh company after a hold and restart (Codex confirmed). P108x checked a pre-battle save with that wound pending.
-- [Network control](docs/tests/roster.md): check communication branches through settlement before rebuilding a whole strip. No game result.
+- [Network control](docs/tests/roster.md): P108z stopped at work 768 during the Begin scan. No settlement network. Diagnose the failed read before rebuilding a whole strip.
 - [E10](docs/tests/E10.md): selected B after **losing**; a global test multiplier isn't movement earned in battle.
 - [E11](docs/tests/E11.md): held A after the matched loss; the control isolates selection, not possession or persistence.
 - [E17](docs/tests/E17.md): stock settlement after a private surrender shortcut; no second engagement or new player rule.
