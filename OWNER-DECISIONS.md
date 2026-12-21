@@ -2,7 +2,7 @@
 
 ## Active rules
 
-- [21 Dec](#21-dec--better-ai-in-slot-2): Better AI may take mechanic slot 2 for one in-game test once `gq-ai-consolidate` delivers its one-page lead brief. Deep Front keeps first claim on game time.
+- [21 Dec](#21-dec--better-ai-in-slot-2): Better AI may take mechanic slot 2 for one in-game test once `gq-ai-consolidate` delivers its one-page lead brief. Deep Front keeps first claim on game time. Extra AI Supply and free AI vision become player toggles, default off.
 - [20 Dec afternoon](#20-dec--owner-rulings-afternoon): Deep Front carries only the defender's Strip C works onto shared ground, so deeper maps must keep C clear (no ground-fit loss). DLL carry-over blocks approved after the map swap. Owner-only builds may include the DLL. Better AI and simulator run as open-ended Gemini loops; language models only test our own AI offline.
 - [20 Dec decision](#20-dec--field-switch-and-lua-bridge): **S1 consumed: [P103b/E93](docs/tests/E93.md) reached the new terrain but lost the opponent. No native retries.** Owner confirmed the setting. [P104c](#20-dec--owner-rulings-afternoon) passed Step 0. Entry frozen; Gemini owns extension tests. No agent Steam changes or registry edits. Cut features may use the Lua bridge only after it passes in game.
 - [19 Dec](#19-dec--campaign-first): [Deep Front first](docs/designs/deep-front.md#production-plan), one map per region and native capture level, then season. Only [strip C](#17-dec--same-size-slices-and-captured-trenches) overlaps. Preserve facing, damage and [history](#17-dec--grade-depth-and-persistent-ground); pay to turn captured works or leave them. Held Ground not a substitute for a slide. [Engine safeguards](ARCHITECTURE.md#conditional-engine-fallback) apply. Slot 2: [Bread for Amiens verified](docs/tests/E104.md); no second crisis assigned. Park Better AI until last.
@@ -40,6 +40,7 @@
 - Owner via Claude: the Gemini Better AI and simulator loops are stopped (13 and 19 rounds, every review asked for more, nothing reached the game). One closing study each replaces them: `gq-ai-consolidate` and `gq-sim-consolidate`.
 - When `gq-ai-consolidate` delivers `work/LEAD-BRIEF.md`, the lead may use mechanic slot 2 for that one in-game AI test, without waiting for Deep Front. This supersedes [parked until last](#19-dec--campaign-first) for this test only.
 - Deep Front keeps first claim on game time. The normal P/E contract, guarded runs and independent grading apply; offline results never count.
+- **Reasonable AI cheats as player options.** Two optional AI advantages, each switchable by the player when starting a campaign, default off: extra AI Supply (a percentage bonus) and free vision (the AI sees all player units). Combat-stat cheats (damage, health, resistance) stay forbidden. Every persona must also play correctly with vision off. This refines the [fair-difficulty levers](#evening-16-dec-2026--ai-examples-and-research-sequence).
 
 ## 18 Dec · individual battlefields and captured works
 
