@@ -694,7 +694,9 @@ class FinishTest(unittest.TestCase):
                 f"<Entry><Key>{side}</Key><Value><Entry>{tech}</Entry><Entry>{package.DEPOT_TECH}</Entry></Value></Entry>"
                 for side in package.DEPOT_FACTIONS
             )
-            definition = f'<Instances><Instance Name="{name}"><StartingTechMap>{sides}</StartingTechMap></Instance></Instances>'
+            definition = (
+                f'<Instances><Instance Name="{name}"><StartingTechMap>{sides}</StartingTechMap></Instance></Instances>'
+            )
             instance.write_text(definition)
             out = package.WORK / "depot"
             out.mkdir()
@@ -717,16 +719,22 @@ class FinishTest(unittest.TestCase):
                 (first.get("Name"), first.findtext("StrategicStructureComponent/UpgradesTo")),
                 (package.WORKS_ID, package.DEPOT_ID),
             )
-            self.assertEqual((first.get("Variant"), ready.attrib), (package.DEPOT_ID, {"Name": package.DEPOT_ID, "Modify": ""}))
+            self.assertEqual(
+                (first.get("Variant"), ready.attrib), (package.DEPOT_ID, {"Name": package.DEPOT_ID, "Modify": ""})
+            )
             self.assertEqual([n.findtext(".//OverrideValue") for n in [first, ready]], ["400", "200"])
             self.assertEqual([n.findtext(".//RegionSupplyCapModifier") for n in [first, ready]], ["0", "400"])
-            self.assertEqual([n.findtext(".//EnemyEspionageTheftSupplyReduction") for n in [first, ready]], ["0", "100"])
+            self.assertEqual(
+                [n.findtext(".//EnemyEspionageTheftSupplyReduction") for n in [first, ready]], ["0", "100"]
+            )
             self.assertEqual([n.findtext(".//Level") for n in [first, ready, *higher]], list("123456"))
             self.assertEqual([n.text for n in card.findall(".//BlocksStructureTypes/entry")], [package.DEPOT_ID])
             for group in ("BuildableStrategicStructureObjects", "Types"):
                 self.assertEqual([n.text for n in card.findall(f".//{group}/entry")].count(package.WORKS_ID), 2)
             for owner in package.DEPOT_FACTIONS:
-                instance.write_text(definition.replace(f"{owner}</Key><Value><Entry>{tech}", f"{owner}</Key><Value><Entry>other"))
+                instance.write_text(
+                    definition.replace(f"{owner}</Key><Value><Entry>{tech}", f"{owner}</Key><Value><Entry>other")
+                )
                 with self.assertRaises(ValueError):
                     package._commission_start(src)
             instance.write_text(definition)
