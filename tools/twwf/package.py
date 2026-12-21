@@ -1166,10 +1166,19 @@ def _handover(entry):
     # Reuse the exact pristine-manager reset on failed install as well as on reload.
     start = entry.index("        if type(DefenseManager) == 'table' then",entry.index('    if is_reload then'))
     end = entry.index('    elseif HOST.active_strategy',start)
-    restore = 'HOST.restore_stock_methods = function(HOST)\n' + entry[start:end] + 'end\n'
+    rollback = """    if not HOST.disabled then return end
+    if HOST.stock_init then InitializeAI = HOST.stock_init end
+    if HOST.orig_load_gameplay_data then LoadGameplayData = HOST.orig_load_gameplay_data end
+    if HOST.orig_om_init then OffenseManager.Init = HOST.orig_om_init end
+    if HOST.orig_alloc_def then DefenseManager.AllocateDefenses = HOST.orig_alloc_def end
+    if HOST.orig_prebattle_init then PreBattleManager.Init = HOST.orig_prebattle_init end
+    if HOST.orig_purchase_trenches then PreBattleManager.PurchaseTrenches = HOST.orig_purchase_trenches end
+end
+"""
+    restore = 'HOST.restore_stock_methods = function(HOST)\n' + entry[start:end] + rollback
     entry = entry[:start] + '        HOST.restore_stock_methods(HOST)\n' + entry[end:]
     marker = 'function V2_BestAI_ActivateFromAIData(is_reload)\n    local HOST = V2_TacEntry_Host()'
-    entry = _ai_edit(entry, marker, restore + marker + '\n    if HOST.disabled then return false end')
+    entry = _ai_edit(entry, marker, restore + marker + '\n    if HOST.disabled or HOST.activating then return false end')
     begin = entry.index("    pcall(HOST.active_strategy.install, ctx, params)")
     end = entry.index("    HOST.active_rpc_applied = raw_rpc", begin)
     hook = """    if is_off then HOST.profile = V2_PA_Host else HOST.profile = V2_PD_Host end

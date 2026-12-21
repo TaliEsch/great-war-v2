@@ -124,29 +124,51 @@ local function pair(receipts, n, key)
     confirm(receipts[n] == 'AI.V2_TEST_' .. key and receipts[n+1] == receipts[n] .. '_ack', receipts[n])
 end
 
-local function measure(offense)
+local function measure(offense, id, expected)
     local env, receipts = restricted:new():get_sandbox_env(), {}
     measure_env(env, receipts)
+    local timers = 0
+    env.PG_Import('Design.Timer').Create = function()
+        timers = timers + 1
+        return { Start = function() end, Stop = function() end }
+    end
+    local function original() end
+    env.PG_Import('AI.OffenseManager').Init = original
+    env.PG_Import('AI.DefenseManager').AllocateDefenses = original
+    env.PG_Import('AI.PreBattleManager').PurchaseTrenches = original
     env.require('AI.V2_BestAI_Tactical')
     pair(receipts, 1, 'delegate_ok')
     confirm(env.InitializeAI == env.V2_BestAI_InitializeAI and type(env.InitializeAI) == 'function')
     local gd = { PlayerFaction = 'Faction2', OffensiveMode = offense }
     env.AIData = gd
-    confirm(env.V2_BestAI_ActivateFromAIData(false), receipts[3])
+    local host = env.V2_TacEntry_Host()
+    local strategy = offense and host.PersonaAttack or host.PersonaDefense
+    local init = strategy.on_init
+    strategy.on_init = function(...)
+        confirm(not env.V2_BestAI_ActivateFromAIData(false))
+        return init(...)
+    end
+    env.V2_BestAI_SelectPersonaFromAIData().persona_id = id
+    env.OffenseManager:Init(5, gd)
+    confirm(gd.V2PersonaId == id, receipts[3])
     local role = offense and 'attack_' or 'defend_'
     local key = confirm(receipts[3]:match('^AI%.V2_TEST_' .. role .. '(%w+)$'))
     pair(receipts, 3, role .. key)
-    confirm(key ~= 'fault' and key ~= 'fallback')
+    confirm(key == expected and timers > 0)
+    local started = timers
     confirm(gd.Currency_CampaignMinimumSupplement == 0 and gd.Currency_SpurPurchaseMinimumSupplement == 0)
     confirm(gd.Currency_TrenchPurchaseMinimumSupplement == 0 and gd.Currency_CommunicationsTrenchPurchaseMinimumSupplement == 0)
     confirm(env.V2_BestAI_ActivateFromAIData(false) and #receipts == 4)
     confirm(env.V2_BestAI_ActivateFromAIData(true))
     pair(receipts, 5, 'reload_' .. key)
-    local host = env.V2_TacEntry_Host()
+    confirm(started == timers)
     host.active_strategy.rehydrate = error
     confirm(not env.V2_BestAI_ActivateFromAIData(true))
     pair(receipts, 7, 'reload_fallback')
     confirm(host.disabled and not host.active_strategy and not gd.V2PersonaId)
+    confirm(env.InitializeAI == host.stock_init and env.LoadGameplayData == host.orig_load_gameplay_data)
+    confirm(env.OffenseManager.Init == original and env.DefenseManager.AllocateDefenses == original)
+    confirm(env.PreBattleManager.PurchaseTrenches == original)
     confirm(not env.V2_BestAI_ActivateFromAIData(false) and #receipts == 8)
 end
 
@@ -242,8 +264,11 @@ if arg[3] == 'ai' then
     missing('AI.TGWAI','fault')
     missing('V2.AIHookSafe','fallback')
     measured_wire()
-    measure(true)
-    measure(false)
+    for id, name in pairs({ IRON_BASTION = 'bastion', ELASTIC_COUNTERPUNCHER = 'elastic',
+        OPERATIONAL_OPPORTUNIST = 'opportunist', SIEGE_BREAKER = 'siege' }) do
+        measure(true, id, name)
+        measure(false, id, name)
+    end
     print('Tactical drill: both roles and reactivation; no native orders or save')
     return
 elseif not dir then

@@ -64,6 +64,7 @@ local function deliver(host, ctx, params, reload, gd)
 end
 
 local function rollback(host, ctx)
+    host.disabled = true
     local strategy = host.active_strategy
     local clean = true
     if type(strategy) == 'table' and type(strategy.uninstall) == 'function' then
@@ -71,14 +72,16 @@ local function rollback(host, ctx)
     end
     local ok = pcall(host.restore_stock_methods, host)
     host.active_strategy = nil
-    host.disabled = true
     return clean and ok
 end
 
 function M.activate(host, ctx, params, reload, gd, emit)
     local role = reload and 'reload' or gd.OffensiveMode == true and 'attack' or 'defend'
+    host.activating = true
     local ok, name = pcall(deliver, host, ctx, params, reload, gd)
-    if ok and name and receipt(emit, role, name) then return true end
+    local delivered = ok and name and receipt(emit, role, name)
+    host.activating = nil
+    if delivered then return true end
     local restored = rollback(host, ctx)
     gd.V2PersonaId = nil
     receipt(emit, role, restored and 'fallback' or 'fault')
