@@ -1635,7 +1635,9 @@ class FinishTest(unittest.TestCase):
         for leaf in ("A", "B"):
             name = scripts + f"V2_Front{leaf}.lua"
             reader_arg = b",require('MapScripts.V2_TESTLinks')"
-            self.assertTrue(files[name].endswith(reader_arg + b")\n"))
+            # A nests the reader inside Finish(Carry(...)); B calls Place directly.
+            tail = b"))\n" if leaf == "A" else b")\n"
+            self.assertTrue(files[name].endswith(reader_arg + tail), files[name][-200:])
             self.assertEqual(files[name].replace(reader_arg, b""), plain[name])
 
     def test_restart_needs_damage_and_changes_only_handoff_timing_and_identity(self):
