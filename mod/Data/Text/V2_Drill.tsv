@@ -1,0 +1,10 @@
+TEXT_V2_X_TITLE	Engineers' drill at X
+TEXT_V2_X_DESC	Suppose we took a trench facing our lines. Which order would you give? This drill moves nothing and spends no Supply.
+TEXT_V2_X_TURN	Reverse the parapet
+TEXT_V2_X_NORTH	Face north towards the enemy. The work would cost 1 Supply. No repairs.
+TEXT_V2_X_PAY	Turn north: 1 Supply
+TEXT_V2_X_CONFIRM	Turn north for 1 Supply. Continue to confirm the drill. Nothing will be spent.
+TEXT_V2_X_KEEP	Keep the trench as it stands
+TEXT_V2_X_SOUTH	Leave it facing south. Save the Supply to dig elsewhere.
+TEXT_V2_X_FREE	Leave it: free
+TEXT_V2_X_LEAVE	Leave it facing south for free. Continue to confirm the drill.

@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <ObjectTypeList>
-  <!-- A tactical order, not a strategic reward. Only the named June field may ask. -->
+  <!-- A tactical order, not a strategic reward. No XML cost or reward. The May rehearsal has no payment path. -->
   <ObjectTypeClass Name="V2_TURN_AT_X" Classification="StrategicEvent">
     <StrategicEventComponent>
       <GUIEventStartPaneType>HardChoiceEventPane</GUIEventStartPaneType>

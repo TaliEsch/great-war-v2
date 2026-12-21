@@ -117,7 +117,17 @@ files['tools/lua/V2_TESTWound.lua'] = {
 files['tools/lua/V2_TESTParapet.lua'] = {
     globals = {'GamePhaseStarted_Handler','ServerTacticalStrategicScriptEvent_Handler'},
     read_globals = {'require', Misc = {fields = {'StartTacticalStrategicGameEvent'}},
-        PGGame = {fields = {'Get_Player_Currency'}}, V2Engine = {fields = {'Log'}}}
+        PGGame = {fields = {'Get_Player_Currency'}}}
+}
+files['tools/lua/V2_TESTDrill.lua'] = {
+    globals = {'CTrenchPauseTimer'},
+    read_globals = {'Get_Is_Campaign','Get_Is_Human_Attacker','Is_Player_Human','Get_Instance_Name',
+        PG = {fields = {'IsLoad'}}, MapData = {fields = {'CurrentModeStringCheck',
+            SideAInfo = {fields = {'PlayerRef'}}, SideBInfo = {fields = {'PlayerRef'}}}},
+        PGServer = {fields = {'Get_Current_Defender_Strategic_Region','Get_Current_Front_Age','Get_Current_Front_Battle_Count'}},
+        PGGame = {fields = {'Get_Player_Supply','Get_Player_Currency'}},
+        Phase01_ObjectiveObjects = {fields = {Bonus_02 = objective}},
+        Misc = {fields = {'ListBoxText_Set_Text'}}}
 }
 files['tools/lua/V2_TESTPlace.lua'] = {
     globals = {'FillTrenchDataByInstance','SetObjectiveText'},
@@ -313,7 +323,7 @@ for _, path in ipairs({
     'maps/historical/bellicourt/test_probe', 'maps/historical/bellicourt_start/delivery', 'maps/historical/bellicourt_start/fixture', 'lint/selene-std',
     'lua/crises', 'lua/field_refs', 'lua/finish', 'lua/fort', 'lua/front', 'lua/front_memory', 'lua/ground',
     'lua/handover', 'lua/harness', 'lua/layouts', 'lua/lobby', 'lua/offset', 'lua/orders', 'lua/preparation', 'lua/salvage', 'lua/starts', 'lua/test_state',
-    'lua/block', 'lua/bounds', 'lua/survey', 'lua/test_token', 'lua/test_switch', 'lua/test_entry', 'lua/test_route', 'lua/test_wallet', 'lua/work'
+    'lua/block', 'lua/bounds', 'lua/survey', 'lua/test_drill', 'lua/test_token', 'lua/test_switch', 'lua/test_entry', 'lua/test_route', 'lua/test_wallet', 'lua/work'
 }) do
     files['tools/' .. path .. '.lua'] = {std = 'lua51'}
 end

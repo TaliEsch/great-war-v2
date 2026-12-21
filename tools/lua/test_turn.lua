@@ -37,11 +37,6 @@ return function(confirm, host, source)
             confirm(key:match('^V2%.[%a%.]+$'))
             return load('mod/Data/luaversions/current/lua/' .. key:gsub('%.', '/') .. '.lua', env)
         end
-        env.V2Engine = {
-            Log = function()
-                return true
-            end,
-        }
         env.Misc = {
             StartTacticalStrategicGameEvent = function(name)
                 confirm(name == card)
@@ -79,7 +74,7 @@ return function(confirm, host, source)
         local offer = installed(function(check, angle, price)
             calls = calls + 1
             confirm(check == survey and price == 1 and angle == 90.022003173828125)
-        end)
+        end, function() end)
         respond(env, offer, survey, fault, pay, function()
             return calls
         end)

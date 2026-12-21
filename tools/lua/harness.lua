@@ -160,22 +160,24 @@ local function host_fixture(source)
             end
             return instruments['MapScripts.V2_TESTEmpty'] and key == 'MapScripts.V2_TESTWork'
         end
-        local readers =
-            { [helper] = true, ['MapScripts.V2_TESTCarry'] = true, ['MapScripts.V2_TESTSweep'] = true }
+        local readers = {
+            [helper] = true,
+            ['MapScripts.V2_TESTDrill'] = true,
+            ['MapScripts.V2_TESTCarry'] = true,
+            ['MapScripts.V2_TESTSweep'] = true,
+        }
+        local settlement_helpers = {
+            ['MapScripts.V2_TESTWork'] = true,
+            ['MapScripts.V2_TESTWound'] = true,
+            ['MapScripts.V2_TESTParapet'] = true,
+            ['MapScripts.V2_TESTSettlement'] = true,
+        }
         local function allowed_field(key)
             if entry == 'A' and readers[key] and not ground then
                 settlement = true
                 return true
             end
-            if
-                settlement
-                and (
-                    key == 'MapScripts.V2_TESTWork'
-                    or key == 'MapScripts.V2_TESTWound'
-                    or key == 'MapScripts.V2_TESTSettlement'
-                    or key:match('^V2%.[%a%.]+$')
-                )
-            then
+            if settlement and (settlement_helpers[key] or key:match('^V2%.[%a%.]+$')) then
                 return true
             end
             return not ground and (key == 'MapScripts.V2_TESTState' or observer(key))
@@ -183,7 +185,7 @@ local function host_fixture(source)
                 or entry == 'A' and actions[key]
         end
         local function allowed(key)
-            if switch then
+            if switch and switch ~= 'drill' then
                 return switch_import(entry, key, switch)
             end
             return allowed_field(key)
@@ -209,7 +211,10 @@ local function host_fixture(source)
                             end
                         end
                     end
-                    if ground or route or switch == 'sites' then
+                    if switch == 'drill' then
+                        env.ServerTacticalStrategicScriptEvent_Handler = noop
+                        env.CTrenchPauseTimer = noop
+                    elseif ground or route or switch == 'sites' then
                         env.CTrenchPauseTimer = noop
                     end
                 end

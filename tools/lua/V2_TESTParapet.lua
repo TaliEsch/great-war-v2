@@ -1,15 +1,11 @@
 -- A single order during deployment. Both the option and its matching Continue must come
 -- from this event. Keep the quote out of the campaign save and never rearm on a load.
-local function log(msg)
-    assert(V2Engine.Log('INFO', 'C5 ' .. msg) == true, 'missing order record')
-end
-
-local function question(survey, commit)
+local function question(survey, commit, log)
     local rt, root, cfg = require('MapScripts.V2_TESTSettlement').start(require, 'parapet')
     local function send(kind, name, button)
         local amount, player = survey()
         local funds = PGGame.Get_Player_Currency(player)
-        log(kind .. ' supply=' .. amount .. ' currency=' .. tostring(funds))
+        log(kind, amount, funds)
         assert(funds == amount, 'different balances')
         rt.core.dispatch(rt, root, {
             kind = kind,
@@ -36,7 +32,7 @@ local function question(survey, commit)
         end
 end
 
-return function(commit)
+return function(commit, log)
     local phase, signal = GamePhaseStarted_Handler, ServerTacticalStrategicScriptEvent_Handler
     local deploying, expired, answer = false, false, nil
     local function close()
@@ -72,7 +68,7 @@ return function(commit)
             assert(not expired, 'phase changed')
             close()
             commit(survey, angle, price)
-        end)
+        end, log)
         assert(not expired, 'late offer')
         answer = handle
         Misc.StartTacticalStrategicGameEvent(card)

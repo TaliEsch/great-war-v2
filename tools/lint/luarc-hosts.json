@@ -30,8 +30,14 @@
     "parapet": {
         "require": "fun(name: string): any",
         "Misc": "{StartTacticalStrategicGameEvent: fun(name: 'V2_TURN_AT_X')}",
-        "PGGame": "{Get_Player_Currency: fun(player: userdata): integer?}",
-        "V2Engine": "{Log: (fun(level: 'INFO', message: string): boolean?, string?)}"
+        "PGGame": "{Get_Player_Currency: fun(player: userdata): integer?}"
+    },
+    "drill": {
+        "Get_Is_Campaign": "fun(): boolean",
+        "Get_Is_Human_Attacker": "fun(): boolean",
+        "Is_Player_Human": "fun(ref: userdata): boolean",
+        "PGGame": "{Get_Player_Supply: (fun(player: userdata): integer?), Get_Player_Currency: (fun(player: userdata): integer?)}",
+        "Misc": "{ListBoxText_Set_Text: fun(group: string, row: string, text: string, translate: boolean)}"
     },
     "place": {
         "Get_Is_Campaign": "fun(): boolean",
