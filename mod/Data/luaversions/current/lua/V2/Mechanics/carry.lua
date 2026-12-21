@@ -183,6 +183,7 @@ end
 
 local function control(cfg)
     return (cfg.controlHP == 800 or cfg.controlHP == 401.5)
+        and (cfg.held == false or cfg.held == true and cfg.restart == true)
         and (cfg.restart == false or cfg.restart == true and cfg.controlHP == 401.5)
 end
 
@@ -367,6 +368,81 @@ local function same_site(first, last)
         and first.maximum == last.maximum
 end
 
+-- Match the player's dig by the change in the complete French roster, not
+-- by picking a convenient trench from an already fortified field. Enemy
+-- deployment is independent. No reference or ID is used across battles.
+local function friendly(report, cfg, util)
+    assert(cfg.held, 'not a hold')
+    local roster = {}
+    for _, work in ipairs(census(report, cfg, util)) do
+        if work.side == 'F1' then
+            roster[work.id] = work
+        end
+    end
+    return roster
+end
+
+local function basic(work, hp)
+    assert(work.tag == 'B03' and work.rawY < -5280 and math.abs(work.angle - 90) < 0.5, 'wrong dig')
+    assert(not work.occupied and work.hp == hp and work.maximum == 800, 'unsafe dig')
+    assert(work.flags == (hp == 800 and '001' or '011'), 'wrong dig state')
+    return work
+end
+
+---@return V2CarryWork
+function rule.dug(deployment, opening, cfg, util)
+    local before = friendly(deployment, cfg, util)
+    local now = friendly(opening, cfg, util)
+    assert(next(before), 'no friendly baseline')
+    for id, work in pairs(before) do
+        assert(now[id] and now[id].line == work.line, 'changed home works')
+        now[id] = nil
+    end
+    local key, added = next(now)
+    assert(key and not next(now, key), 'expected one dig')
+    return basic(added, 800)
+end
+
+-- The only permitted change on our side in the short no-contact control
+-- is damage to the single new work. Derive its ID again on campaign load.
+---@return V2CarryWork
+function rule.held(opening, report, cfg, util)
+    local before = friendly(opening, cfg, util)
+    local final = friendly(report, cfg, util)
+    local target
+    for id, work in pairs(before) do
+        local current = final[id]
+        assert(same_site(work, current), 'lost home work')
+        if current.line ~= work.line then
+            assert(not target, 'multiple changes')
+            basic(work, 800)
+            target = basic(current, cfg.controlHP)
+        end
+        final[id] = nil
+    end
+    assert(target and not next(final), 'unknown hold')
+    return target
+end
+
+-- Native recreation can allocate a different handle. The saved centre,
+-- variant, direction and side must still identify exactly the same work.
+---@param row string
+---@return V2CarryWork
+function rule.revisit(row, report, cfg, util)
+    local target = check(row, cfg, util)
+    assert(target and target.side == 'F1', 'missing home site')
+    basic(target, cfg.controlHP)
+    local found
+    for _, work in pairs(friendly(report, cfg, util)) do
+        if same_site(target, work) then
+            assert(not found, 'ambiguous recreation')
+            found = basic(work, work.hp == 800 and 800 or cfg.controlHP)
+        end
+    end
+    assert(found, 'missing dig')
+    return found
+end
+
 local function dead(work)
     local destroyed = work.flags:sub(1, 1) == '1'
     assert(destroyed == (work.hp == 0), 'uncertain destruction')
@@ -425,7 +501,7 @@ function rule.valid(state, cfg, round, util)
                 return false
             end
         end
-        return (pcall(rule.witness, state.opening, state.report, cfg, util))
+        return (pcall(cfg.held and rule.held or rule.witness, state.opening, state.report, cfg, util))
     end
     local key = next(state)
     return key == nil or key == 'report' and next(state, key) == nil and complete(state.report, cfg, util)

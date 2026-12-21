@@ -17,6 +17,7 @@ end
 
 function V2_TESTReceive(link, onward)
     local runtime, fresh, cfg = require('MapScripts.V2_TESTSettlement').start(require, 'carry')
+    local transfer = onward or cfg.held
     local function start()
         V2_TESTSave = nil
         assert(link.KV_Clear() == true, 'stale campaign')
@@ -56,7 +57,7 @@ function V2_TESTReceive(link, onward)
         assert(returned == true and not slot.data.report, 'not the first return')
         local report = rule.decode(packet, ticket, cfg, runtime.util)
         local opening
-        if onward then
+        if transfer then
             opening = rule.decode(first, ticket, cfg, runtime.util)
         end
         runtime.core.dispatch(
@@ -76,14 +77,14 @@ function V2_TESTReceive(link, onward)
     end
     receipt(returned and 'C2 return' or 'C2 load', text, slot.data.report.rows)
     local function crossing()
-        if not onward or not (returned or cfg.restart) then
+        if not transfer or not (returned or cfg.restart) then
             return
         end
         local original = rule.encode(slot.data.opening, ticket, cfg, runtime.util)
         assert(not returned or original == first, 'changed opening')
         -- Reject before any onward request, retaining the complete old field.
-        local strip = rule.strip(slot.data.opening, slot.data.report, cfg, runtime.util)
-        assert(#strip > 0, 'empty strip')
+        local strip = not cfg.held and rule.strip(slot.data.opening, slot.data.report, cfg, runtime.util) or {}
+        assert(cfg.held or #strip > 0, 'empty strip')
         for index, work in ipairs(strip) do
             local state = work.destroyed and 'ruin' or 'work'
             local line = 'C3 strip ' .. index .. '/' .. #strip .. ' ' .. state .. ' ' .. work.final.id
@@ -101,6 +102,12 @@ function V2_TESTReceive(link, onward)
             -- save has already dropped both stamps, even if staging fails.
             assert(saved.before == before and saved.after == after, 'changed field')
             assert(link.Log('INFO', 'C6 matched ' .. ticket) == true, 'missing match receipt')
+        end
+        if cfg.held then
+            local target = rule.held(slot.data.opening, slot.data.report, cfg, runtime.util)
+            assert(link.KV_Set('held.dig', target.line) == true and link.KV_Get('held.dig') == target.line, 'lost dig')
+            assert(link.Log('INFO', 'C6 home ' .. target.line) == true, 'lost readback')
+            return
         end
         onward(link, ticket, original, text)
     end

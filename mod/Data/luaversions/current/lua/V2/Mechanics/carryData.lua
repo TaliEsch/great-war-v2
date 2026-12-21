@@ -12,6 +12,7 @@
 ---@field siteY integer
 ---@field shift integer
 ---@field controlHP number
+---@field held boolean
 ---@field restart boolean
 
 ---@type V2CarryData
@@ -32,4 +33,6 @@ return {
     controlHP = 800,
     -- Only the restart fixture defers the crossing until a saved campaign is loaded.
     restart = false,
+    -- Stay on the same field. Never shift or place a trench on a hold.
+    held = false,
 }
