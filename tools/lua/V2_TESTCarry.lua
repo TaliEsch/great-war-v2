@@ -21,7 +21,9 @@ local function census(link, read, runtime, cfg, links)
     -- Compare both rounded centres with P110, not flag ownership after the battle.
     local result = read(-20000, 20000, true, anchor, cfg.roster and { record = record } or record)
     assert(
-        result:sub(1, 1) ~= '?' and controls.P == '8180,-12380' and controls.G == '-7660,12420',
+        result:sub(1, 1) ~= '?'
+            and controls.P == cfg.homeX .. ',' .. cfg.homeY
+            and controls.G == cfg.awayX .. ',' .. cfg.awayY,
         'bad anchors'
     )
     return rows

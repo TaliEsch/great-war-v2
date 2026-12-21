@@ -179,22 +179,22 @@ end
 
 -- E62: the north-west HQ can change sides in a sweep. The site, not its
 -- current owner, identifies the command. Only the opening fixes allegiance.
-local function command_site(work)
+local function command_site(work, cfg)
     local x, y = math.floor(work.x + 0.5), math.floor(work.rawY + 0.5)
-    if x == 8180 and y == -12380 then
+    if x == cfg.homeX and y == cfg.homeY then
         return 'F1'
     end
-    assert(x == -7660 and y == 12420, 'unknown command site')
+    assert(x == cfg.awayX and y == cfg.awayY, 'unknown command site')
     return 'F2'
 end
 
-local function network(works, util)
+local function network(works, util, cfg)
     local graph, commands, comms, firing = {}, {}, 0, 0
     for _, work in ipairs(works) do
         read_edges(work, graph, util)
         local kind = work.tag:sub(1, 1)
         if kind == 'H' then
-            local origin = command_site(work)
+            local origin = command_site(work, cfg)
             assert(work.tag == 'H' and not commands[origin], 'extra command')
             commands[origin] = true
         elseif kind == 'C' then
@@ -242,7 +242,7 @@ local function complete(report, cfg, util, works)
         count, seen[work.id], places[point] = count + 1, true, true
         works[index] = work
     end
-    return count == report.count and (not cfg.roster or pcall(network, works, util))
+    return count == report.count and (not cfg.roster or pcall(network, works, util, cfg))
 end
 
 local function shared(cfg, util)
@@ -250,6 +250,13 @@ local function shared(cfg, util)
         and cfg.shift % 1600 == 0
         and util.integer(cfg.siteX, 1 - cfg.width, cfg.width - 1)
         and util.integer(cfg.siteY, cfg.shift - cfg.height + 1, cfg.height - 1)
+end
+
+local function anchors(cfg, util)
+    return util.integer(cfg.homeX, 1 - cfg.width, cfg.width - 1)
+        and util.integer(cfg.awayX, 1 - cfg.width, cfg.width - 1)
+        and util.integer(cfg.homeY, 1 - cfg.height, -1)
+        and util.integer(cfg.awayY, 1, cfg.height - 1)
 end
 
 local function size(cfg)
@@ -279,6 +286,7 @@ local function configured(cfg, util)
         and control(cfg)
         and util.integer(cfg.width, 1, 20000)
         and util.integer(cfg.height, 1, 20000)
+        and anchors(cfg, util)
         and shared(cfg, util)
 end
 
@@ -720,7 +728,7 @@ function rule.strip(opening, report, cfg, util)
         assert(same_site(work, final), 'missing or replaced work')
         last[work.id] = nil
         if work.tag == 'H' then
-            assert(command_site(work) == work.side, 'wrong opening command')
+            assert(command_site(work, cfg) == work.side, 'wrong opening command')
         elseif work.side == 'F2' and work.rawY >= cfg.shift - cfg.height and work.rawY < cfg.height then
             local destroyed = dead(final)
             assert(not dead(work) or destroyed, 'revived ruin')

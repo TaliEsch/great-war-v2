@@ -182,6 +182,11 @@ local function roster_cases(confirm, rule, cfg, util, sample)
     local function accepts(t)
         return rule.valid({ opening = packet, report = t }, graph, 0, util)
     end
+    for key, value in pairs({ homeX = graph.width, homeY = 0, awayX = 0.5, awayY = -1 }) do
+        local invalid = util.copy(graph)
+        invalid[key] = value
+        confirm(not rule.valid({}, invalid, 0, util))
+    end
     local bytes = rule.encode(packet, 'R32_1', graph, util)
     local closing = rule.decode(bytes, 'R32_1', graph, util)
     confirm(accepts(closing) and #rule.strip(packet, closing, graph, util) == 3)
