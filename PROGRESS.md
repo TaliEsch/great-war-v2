@@ -21,6 +21,8 @@
 
 ## Latest results · 21 Dec UTC
 
+- 21:11 · P123d stopped before the menu despite a checked notice. Guard confirmed, 73.25°C peak, removed and restored. Of 71 complete final-client snapshots with the startup pair, nine ended there. All other 62 continued within 0.551 s. Use 30 seconds unchanged as a passive warning, not a diagnosis or permission to retry.
+
 - 20:30 · P123c reached French Woods deployment. An unavailable search command triggered operator STOP after both HQ placements. No Begin or live attack. Acknowledged, drained, 75.75°C peak, removed and restored. Rehearse the operator commands offline and leave searches to post-run analysis.
 - 19:58 · P123b stopped at the ordinary notice, unchanged at +180. No input, activation or measurement. STOP acknowledged, 68.75°C peak, drained, removed and restored. Use checked notice playback once on P123c.
 - 19:15 · [P123](workers/P123-contract.md) stopped before the first view. The operator monitor rejected its UTC format. STOP acknowledged, 67°C peak, removed and restored. No tactical evidence. Fix and test the clock before release.
