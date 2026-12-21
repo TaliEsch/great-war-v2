@@ -1,4 +1,4 @@
--- P121: wire is a spatial observation, not a state on the company. Use only
+-- Wire is a spatial observation, not a state on the company. Use only
 -- the commander's own tracked contacts. No visibility or resource writes.
 local function tracked_enemy(game, player, wire)
     if not wire or game.Is_Object_Valid(wire) ~= true then
@@ -20,6 +20,7 @@ local function enemy_wire(ctx, ref, kind, util)
     if not game or type(wires) ~= 'table' then
         return false
     end
+    -- Both stock barbed and razor wire have a 200-unit aura radius.
     for _, wire in pairs(wires) do
         if tracked_enemy(game, data.AIPlayer, wire) and util.obj_dist(game, ref, wire) <= 200 then
             return true
