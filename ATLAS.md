@@ -31,7 +31,7 @@ See [docs/STALE.md](docs/STALE.md) for cleanup status, remaining historical item
 | What is the `V2/` Lua Core & Hooks contract? | [mod/Data/luaversions/current/lua/V2/README.md](mod/Data/luaversions/current/lua/V2/README.md) | Interface, invariants and side effects for Core, Store, Hooks, Reserve. | 2026-12-18 |
 | How do pure mechanic reducers plug into Core? | [mod/Data/luaversions/current/lua/V2/Mechanics/README.md](mod/Data/luaversions/current/lua/V2/Mechanics/README.md) | `{id,version,events,valid,step}` contract for all mechanic modules. | 2026-12-20 |
 | How do `MapScripts/` entries wrap stock scripts? | [mod/Data/luaversions/current/lua/MapScripts/README.md](mod/Data/luaversions/current/lua/MapScripts/README.md) | Engine entry adapters: Handover, FrontA/B, Campaign observer, Skirmishes. | 2026-12-18 |
-| Which XML overlays & TSV text files exist? | [mod/Data/XML/README.md](mod/Data/XML/README.md) | Registration rules and invariants for all V2 XML and TEST overlays. | 2026-12-20 |
+| Which XML overlays & TSV text files exist? | [mod/Data/XML/README.md](mod/Data/XML/README.md) | Registration rules and invariants for all V2 XML and TEST overlays. | 2026-12-21 |
 
 ## 4 · Mechanics (verified, active, deferred & cut)
 
@@ -58,7 +58,7 @@ See [docs/STALE.md](docs/STALE.md) for cleanup status, remaining historical item
 | What is the Deep Front design & 261-map plan? | [docs/designs/deep-front.md](docs/designs/deep-front.md) | Equal-size slices, defender works in C only, zero collisions, 261 region×depth plan. | 2026-12-20 |
 | Can a campaign save hold a whole field? | [Restart control](docs/tests/token.md#result--20-dec) | The token and 128 short synthetic rows totalling 16 KiB survived a full restart. | 2026-12-20 |
 | Why check the same front twice? | [C1](docs/tests/revisit.md) | May stock works vs two June readings. Not a depth change. | 2026-12-20 |
-| Can the player confirm a deployment order? | [Engineers’ drill](docs/tests/drill.md) | P116 checks the two buttons and result, not a paid turn. | 2026-12-21 |
+| Can the player confirm a deployment order? | [Engineers’ drill](docs/tests/drill.md) | P116 stopped before choosing. P117 tests explicit prices above CHOOSE, not an actual turn. | 2026-12-21 |
 | Can a survivor cross onto new ground? | [C3](docs/tests/advance.md) | One captured Basic, [C4 damage](docs/tests/damage.md) unresolved. See [field pins](maps/meuse/field.json) and [editor results](maps/meuse/README.md#editor-result--20-dec). | 2026-12-21 |
 | What goes in a battle report? | [First firing-trench census](docs/tests/carry.md) | C2 `--TEST carry`, single field and full restart; do not confuse the census with placement or a list of eligible defenders. | 2026-12-20 |
 | When does Thionville advance to the next map? | [First return](ARCHITECTURE.md#deep-front) | Offline rule: require the right front, manual result and settled 4→3 still visible at the next order. | 2026-12-20 |
