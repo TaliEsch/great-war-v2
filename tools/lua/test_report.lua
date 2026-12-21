@@ -8,7 +8,10 @@ local function mailbox(confirm, fault)
     end
     function link.Log(level, msg)
         confirm(level == 'INFO' and #msg < 200 and not msg:find('stale'))
-        if fault == 'log failure' and msg:match('^C2 work 2 ') then
+        if
+            fault == 'log failure' and msg:match('^C2 work 2 ')
+            or fault == 'strip log' and msg:match('^C3 strip ')
+        then
             return false
         end
         log[#log + 1] = msg
@@ -135,7 +138,7 @@ local function battle(confirm, path, source, link, failure, host_fixture, factor
         return a, b
     end)
     confirm(offered == 1)
-    return map, first
+    return map, first, other
 end
 
 return function(trial, confirm, path, source, host_fixture, factory, revisit, advance, mode)

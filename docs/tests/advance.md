@@ -20,6 +20,10 @@ Repeat only the same attack from Verdun in June. Confirm the new instance `V2_TH
 
 A clean isolated placement would not establish continuity of a connected network, firing rights, every eligible footprint, damaged/destroyed works, payment for turning, traversal, reversal, another save or restart. No promotion.
 
+## Before staging another advance
+
+On kits built after P108l, require `C3 strip i/n work id` or `C3 strip i/n ruin id` for **every** original German firing centre at 5280 ≤ Y < 15520, in Begin order. Check occupant and damage separately against both indexed reports. A French position taken by the Germans during the battle stays out; a German trench occupied by the French stays in. No soldier crosses with the record. An absent ID anywhere, an extra work or a change in tier, pose or maximum HP makes this first-push comparison inconclusive. Keep both May reports but do not request the June change. Only an explicit dead, empty, ungarrisonable record with zero HP can mark a ruin. No automatic placement from the list.
+
 ## First placement · 20 Dec
 
 **P108i: Gemini passed the placement, Claude independently confirmed.** On `b04f206`, May surrender took Thionville from four stars to three. The 96 opening and 96 settlement rows agreed on the empty German Basic at X. June loaded the named second field, suppressed one rebuild and showed four HQ ends with no old works. The French Basic appeared with two new ends, 800/800 HP and the same facing. Supply stayed 1,125/1,050. Normal exit and restoration.

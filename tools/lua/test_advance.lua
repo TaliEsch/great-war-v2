@@ -258,9 +258,20 @@ return function(trial, confirm, root, source, host, factory, mailbox, begin, pat
             end
             confirm(not link.KV_Get('c3.last'))
         end
+        local function unstaged(result)
+            confirm(requests == 0 and not link.KV_Get('c3.ticket'), fault)
+            if fault == 'lost origin' or fault == 'strip log' then
+                confirm(log[#log] == 'C3 campaign failed' and not link.KV_Get('c3.last'), fault)
+                local keep = boot(result).root.slots.carry.data
+                confirm(keep.opening.count == 2 and keep.report.count == 2 and requests == 0, fault)
+            end
+        end
         local saved = boot()
         local function first_battle()
-            local map, item = begin(link, fault, damaged)
+            local map, item, second = begin(link, fault, damaged)
+            if fault == 'lost origin' then
+                second.id = 42
+            end
             map.Override_Victory, map.Override_Victory_Value = true, fault == 'loss' and 3 or 7
             map.SideAInfo.CPoints = { CPointsMax = 6, CPointsOwned = 6 }
             map.SideBInfo.CPoints = { CPointsMax = 6, CPointsOwned = 0 }
@@ -285,10 +296,10 @@ return function(trial, confirm, root, source, host, factory, mailbox, begin, pat
         count(writes, attempts, false, fault)
         local result = boot(saved)
         if expected == 'no staging' then
-            confirm(requests == 0 and not link.KV_Get('c3.ticket'), fault)
-            return
+            return unstaged(result)
         end
         confirm(requests == 1 and result.root.slots.carry.data.opening.rows[2], table.concat(log, '; '))
+        confirm(log[#log - 1] == 'C3 strip 1/1 work 13', table.concat(log, '; '))
         if fault == 'after return' then
             reloaded(result)
             return
@@ -307,6 +318,8 @@ return function(trial, confirm, root, source, host, factory, mailbox, begin, pat
         verify(log, expected, fault, damaged)
     end
     if not source or mode == 'c4' then
+        run('lost origin', 'no staging', true, 1)
+        run('strip log', 'no staging', true, 1)
         run('damaged', nil, true, 2)
         run('P108i', nil, true, 2)
         run('extra step', 'blocked damage', true, 1)

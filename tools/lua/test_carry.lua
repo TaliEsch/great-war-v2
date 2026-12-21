@@ -1,4 +1,57 @@
 -- No native calls or receipts here. The reducer gets only complete first-field packets.
+local function projection(confirm, rule, cfg, util, saved)
+    local function cross(a, b)
+        return rule.strip(a, b, cfg, util)
+    end
+    local crossing = cross(saved.opening, saved.report)
+    confirm(#crossing == 1 and crossing[1].original.id == 208 and crossing[1].final.hp == 401.5)
+    confirm(not crossing[1].destroyed and crossing[1].y == -7580.0078125)
+    local first = util.copy(saved.opening)
+    -- Same ground, opposing origins, contested ownership, both strip edges.
+    local function row(id, role, y)
+        return rule.row(id, 'A05', role, '001', false, 540 * id, y, -30, 800, 800)
+    end
+    first.rows[1] = row(1, 'F2', 5280)
+    first.rows[2] = row(2, 'F1', 5280)
+    first.rows[3] = row(3, 'F2', 5279.9921875)
+    first.rows[4] = row(4, 'F2', 15520)
+    first.rows[5] = row(5, 'F2', 15519.9921875)
+    local last = util.copy(first)
+    last.rows[2] = row(2, 'F2', 5280)
+    last.rows[5] = rule.row(1, 'A05', 'F1', '011', true, 540, 5280, -30, 12.5, 800)
+    last.rows[1] = rule.row(5, 'A05', 'F2', '110', false, 2700, 15519.9921875, -30, 0, 800)
+    local list = cross(first, last)
+    confirm(#list == 3 and list[3].original.id == 208)
+    confirm(list[1].y == -15520 and list[1].original.side == 'F2' and list[1].final.side == 'F1')
+    confirm(list[1].final.hp == 12.5 and list[1].final.occupied and list[1].final.angle == -30)
+    confirm(list[2].y == -5280.0078125 and list[2].destroyed and list[2].final.line == last.rows[1])
+    confirm(not pcall(cross, last, first), 'ruin revived')
+    local fewer = util.copy(last)
+    fewer.count, fewer.rows[127] = 127, fewer.rows[128]
+    fewer.rows[128] = nil
+    confirm(not pcall(cross, first, fewer) and not pcall(cross, fewer, first), 'unmatched outside work')
+    local function reject(index, pattern, replacement)
+        local bad = util.copy(last)
+        bad.rows[index] = bad.rows[index]:gsub(pattern, replacement)
+        confirm(not pcall(cross, first, bad), pattern .. ' -> ' .. replacement)
+    end
+    reject(1, '110', '010')
+    reject(1, '110', '111')
+    reject(1, '110|0', '110|1')
+    reject(1, '|0|800$', '|1|800')
+    reject(5, '^1|', '912|')
+    reject(5, 'A05', 'B05')
+    reject(5, '540', '541')
+    reject(5, '5280', '5279')
+    reject(5, '%-30', '30')
+    reject(5, '800$', '801')
+    local drift = util.copy(first)
+    drift.rows[1] = row(1, 'F2', 5280 + 2 ^ -40)
+    confirm(not pcall(cross, drift, drift), 'lossy shift')
+    list[1].final.line = 'changed'
+    confirm(last.rows[5] ~= 'changed' and #cross(first, last) == 3)
+end
+
 return function(confirm, fixture, source)
     local rule, cfg, rt = fixture.mechanic('carry', source)
     rt.config.enabled = true
@@ -205,6 +258,7 @@ return function(confirm, fixture, source)
             event.payload = hurt
             rt.core.dispatch(rt, wounded, event)
             local slot2 = restore(wounded).slots.carry.data
+            projection(confirm, rule, expected, rt.util, slot2)
             local work = rule.witness(slot2.opening, slot2.report, expected, rt.util)
             confirm(work.hp == 401.5 and work.flags == '011' and work.id == 208 and work.y == site.y)
             rt.modules[1].data = cfg

@@ -76,6 +76,14 @@ function V2_TESTReceive(link, onward)
         end
         if onward and returned then
             assert(rule.encode(slot.data.opening, ticket, cfg, runtime.util) == first, 'changed opening')
+            -- A missing or untraceable work must block the request, not erase the old field.
+            local strip = rule.strip(slot.data.opening, slot.data.report, cfg, runtime.util)
+            for index, crossing in ipairs(strip) do
+                local state = crossing.destroyed and 'ruin' or 'work'
+                local line = 'C3 strip ' .. index .. '/' .. #strip .. ' ' .. state .. ' ' .. crossing.final.id
+                assert(link.Log('INFO', line) == true, 'missing strip receipt')
+            end
+            assert(#strip > 0, 'empty strip')
             onward(link, ticket, first, text)
         end
     end
