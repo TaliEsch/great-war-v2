@@ -351,14 +351,14 @@ wait "$child"
         self.zip = self.zip.rename(self.root / "V2-TEST-ai-1234567890ab.zip")
         self.assertEqual(self.play(mode="", minutes="35")[0].returncode, 2)
         self.zip = self.zip.rename(self.root / "V2-TEST-ai-2bbcfb12628c.zip")
-        for expired in ("P121", "P123", "P123b", "P123d"):
+        for expired in ("P121", "P123", "P123b", "P123c", "P123e"):
             self.run_dir = self.run_dir.rename(self.run_dir.with_name(expired))
             self.log = self.run_dir / "runner.log"
             for duration in ("35", "40"):
                 self.assertEqual(self.play(mode="", minutes=duration)[0].returncode, 2)
-        self.run_dir = self.run_dir.rename(self.run_dir.with_name("P123c"))
+        self.run_dir = self.run_dir.rename(self.run_dir.with_name("P123d"))
         self.log = self.run_dir / "runner.log"
-        self.fake("game-logs", '[[ $1 == "$PWD/play-evidence/P123c" ]]')
+        self.fake("game-logs", '[[ $1 == "$PWD/play-evidence/P123d" ]]')
         correct = self.zip
         self.zip = self.zip.rename(self.root / "V2-TEST-ai-1234567890ab.zip")
         self.assertEqual(self.play(mode="", minutes="35")[0].returncode, 2)
