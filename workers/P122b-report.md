@@ -6,7 +6,7 @@
 - Runner 523–528/587–597: STOP acknowledged, shutdown 75, client out 21:58:03, drain, peak 76.750°C, removed and restored; not normal exit. Snapshot 21:48:40.609–21:59:07.529 exact 67/67 hashes, 16 frame pairs.
 - S=InstanceServerLog_Client0 2848–4118, I=InstanceLog_16000 109926–112996, C=LogFile_0 1–14748. Mod_Log_0/Client0:34–35 both XML; C3701 site type. S4085–86/I109984/C8214 Allied 01 21:56:00.
 - I110023–409 **149 region initializations**, I110025–932 **74 local corps spawns**. I110813/111348/111797 stock TGWStrategicAI, V2_Commission and strategic victory binary opens; no rival seen. Mod_Log_16000:1–9 modules resolved.
-- MBL_Log_16000:47–53 human Will 580, Gold 6000, Supply 2000, RP 1; :94–129 grant/OBJ_109. MBL_Log_0:136–150 intro/grant completed turn 18, not HUD proof. I112700 autosave attempt 21:56:07.591, no confirmed write or receipt.
+- MBL_Log_16000:47–53 human Will 580, Gold 6000, Supply 2000, RP 1; :94–129 grant/OBJ_109. MBL_Log_0:136–150 intro/grant completed turn 18, not HUD proof. I112700 at 21:56:07.591 checks whether to resume a loaded save automatically (both save flags false), not an autosave attempt.
 - C13106–14741 sent READY_TO_START_MATCH 38 times; I111856–112994 serviced 38. C14111–14747 state 6 at 90% ×100 21:56:14.023–21:58:01.113 despite ticks. No cause established or Continue view.
 - InstanceServerErrorLog 1400–03 APFINFO misses 2+2 at 21:48:51/21:52:14, C669/673 two 21:52:20; first client overwritten, unknown. I109974–79 one pre-start ClickScript search, InstanceErrorLog 5471 symbol echo only.
 - S archive misses 30+30, unknown options 2+2; C archives 31, lobby failure 7557, cursor/PostFx/renderer texture errors 12/10/8, slow renders 67. Missing model/texture/animation rows 131/132/1. Menus usable; map unverified.
