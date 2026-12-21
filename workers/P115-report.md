@@ -1,0 +1,12 @@
+# P115 · Day 7 Central Belleau · 21 Dec 2026 UTC
+- One isolated 30-minute offline claim, build 17044257, `v2-day7` 841309b5388a, seal 2c599bf8c690 (43/43). Receipt, heavy, runner:4–26,201–203; 45 frame pairs.
+- Clients 01:47:14 (focus yes/no/yes by +6), 01:50:32 (yes). start01/restart01 menus +150 each; no notice seen or acknowledged. Checked auto-manager-end, activation start03–04, one restart, restart03–04 tooltip and V2 General 0.13 alone Loaded.
+- setup02–09: Belleau preview, Central Powers, Soldier, Summer, Destruction Level Early War, Infantry, 20:00, 4,750 + 2,000. One load still.
+- deploy01–15: layout 6,750→6,734; four trench pairs. Minimap rotated from preview: north Central HQ lower left (glare), X/Y; south Allied HQ upper right, A/B.
+- deploy16–20: regular German Infantry tooltip, legal slots, one left slot between HQ and Y. Supply 6,729, stock 160→159, 1/30, card 225. Maximum and cover not measured live.
+- phase:285–298: placement returned 02:01:43.778, one active preview still, no motion, next input Esc requested 02:01:55.956, cancelled. **12.178 s minimum exceeded 10 s**; no Begin, movement, surrender or result. Movement remains untested.
+- exit01–07: normal deployment Quit, menu Exit tooltip and desktop confirmation. Launcher:39–40,58–61 exits 0; runner:930,989–994 client out 02:03:56, normal drain/closure status 0, peak 79°C, V2 removed, restoration confirmed by 02:05:01.
+- Snapshot 66/66 hashes and coverage, rotations outside window. InstanceServerErrorLog:1316–19 APFINFO ×2 each 01:47:17/01:50:34; LogFile:669,673 ×2 01:50:40, first client LogFile overwritten (unknown).
+- InstanceLog:169153–61 01:55:36 one V2_WAIST_00_ALLIED_CTRL cls/clsym/clb group then start; InstanceErrorLog:2507 clsym echo. LogFile:8359,8366 TED/control 01:55:36–37.
+- InstanceLog:169668,170242 stock TGWAI.lua and V2_WAIST_00.lua server rb 01:55:40/42. GameMetrics:1573–81 map start/end 01:55:36–02:02:41. No alternate commander, dropped event, assertion or Lua runtime error found.
+- LogFile:7565 lobby error 3; 8373–89 PostFx ×10; Missing_Textures:80–81 Resource_Overlay/Faction2. Archive and cursor diagnostics; InstanceLog:169243 onward effect, connector and split-packet warnings. Controls responsive through exit.
