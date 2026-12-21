@@ -183,6 +183,8 @@ The retired [receipt experiment](docs/OBSERVER.md) only observed strategic repor
 
 ### Supply and research
 
+**N1 · private TEST only.** A new stock level I site has 0 capacity. An additional free upgrade supplies the original 400, with stock II–V shifted one level. The strategic entry delegates to stock and passes strategic builds, round changes and captures to V2 Core. Scope the effect to the town and expiry, never write Gold or Supply. Both factions must have the same unlock. Before any integration preserve prebuilt I, check the AI buyer, saves, both factions and the higher tiers. [Test and limits](PLAN.md#commissioning-a-depot).
+
 **[Depot 1B](workers/W85.md) · 0.11 retired.** [E29](docs/tests/E29.md): neither empty slot offered the site. `tools.twwf.package` checked the zero-capacity site, both faction lists and storage unlock, and `UpgradesTo` stock I. [Source checks](workers/W85-report.md) are not proof of level zero acceptance or the [discount](docs/tests/preparation.md#why-the-1916-price-can-be-400). No change to prebuilt I, timing or effects.
 
 **[Depot 1A](docs/tests/E28.md) · 0.10 retired.** `package.depot_daily` added the derived I name and two-turn request. The observed 400 Gold payment and immediate 400 pipeline match P7. A name proves neither the duration field nor usable tactical Supply. Both scripts in the 0.10 pair match Day 2 after StyLua formatting; all other field bytes and text rows unchanged. No TEST or global age changes.
