@@ -14,7 +14,11 @@ The [old timer](E28.md) paid out at once. The [old level zero site](E29.md) was 
 
 ## P122d · 21 December · wrong quote
 
-Montdidier offered **Depot site (2 turns)** for 200 Gold, not 400. E112 confirmed the first contradiction on the crate button before the tooltip. No purchase. The site is not named in the discount list, but that did not preserve its 400 base price. Neither the cause nor the actual debit is known. Test the [stock 600 base](preparation.md#why-the-1916-price-can-be-400) in the last package. Keep the working depot at 200 base. Do not change the price target or the order sequence.
+Montdidier offered **Depot site (2 turns)** for 200 Gold, not 400. E112 confirmed the first contradiction on the crate button before the tooltip. No purchase. The site is not named in the discount list, but that did not preserve its 400 base price. No debit measured.
+
+**Trace the quote.** In the actual `3571f4bf190e` ZIP, `V2_Commission.xml` gives the site a 400 `StrategicPrice`, not 200. It is a **variant of Depot I** and upgrades to that same ID. The separate 200 base belongs to the working upgrade. Both factions get the site in the build list and Storage unlock, not a new price effect. The [stock server effect](preparation.md#why-the-1916-price-can-be-400) names the parent and subtracts 200. Both 1916 factions start with that tech. The observed 900 → 700 offer at Villers also fits. A variant inheriting its parent's discount therefore explains 400 → 200, but the logs do not show native matching. A UI reading the working base instead could give the same number.
+
+**Discriminate with one change.** Raise only the site base by 200. If its own base matters the quote should rise exactly 200. An unchanged 200 would contradict that explanation. Do not change the tech, the parent, its price, or a wallet to force the outcome. Test the [stock 600 base](preparation.md#why-the-1916-price-can-be-400) in the last package. Keep the working depot at 200 base. Do not change the price target or the order sequence.
 
 ## P122e · prove the player rule in the retained records
 
