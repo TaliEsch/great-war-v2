@@ -120,6 +120,31 @@ local function arm(link, read, sides, swept, wound, links, deployment)
     ready = true
 end
 
+local function lookup(link, key)
+    local value, err = link.KV_Get(key)
+    assert(not err, 'mailbox read failed')
+    return value
+end
+
+local function baseline(link, read, runtime, cfg, empty)
+    local ticket = lookup(link, 'c2.in')
+    if empty then
+        assert(empty == 'scan' and not ticket and link.KV_Del('held.empty') == true, 'invalid control')
+    else
+        assert(ticket, 'no first attack')
+    end
+    local report = capture(link, read, runtime, cfg, 'deployment')
+    local name = empty and 'C6 other ' or 'C6 baseline '
+    for i, line in ipairs(report.rows) do
+        assert(link.Log('INFO', name .. i .. ' ' .. line) == true, 'missing dig control')
+    end
+    if empty then
+        assert(link.Log('INFO', 'C6 read only ' .. report.count) == true, 'missing count')
+        return nil
+    end
+    return report
+end
+
 -- First deployment on the original terrain only. No offer, placement,
 -- recreation suppression or depth request. Never reuse an ID from a save.
 local function home(read, wound, control)
@@ -134,22 +159,17 @@ local function home(read, wound, control)
             assert(cfg.held and Get_Instance_Name():upper() == cfg.instance, 'wrong setup')
             local rule = runtime.modules[1].rule
             if phase == 'restore' then
-                saved = link.KV_Get('held.dig')
+                local empty = lookup(link, 'held.empty')
+                saved = lookup(link, 'held.dig')
                 if not saved then
-                    assert(sides(0) and link.KV_Get('c2.in'), 'not the first attack')
-                    local baseline = capture(link, read, runtime, cfg, 'deployment')
-                    for i, line in ipairs(baseline.rows) do
-                        assert(
-                            link.Log('INFO', 'C6 baseline ' .. i .. ' ' .. line) == true,
-                            'missing dig control'
-                        )
-                    end
-                    deployment = baseline
+                    assert(sides(0), 'not the first attack')
+                    deployment = baseline(link, read, runtime, cfg, empty)
                     return false
                 end
+                assert(not empty, 'ambiguous dig')
                 assert(link.KV_Del('held.dig') == true, 'used dig')
             end
-            assert(sides(1) and not link.KV_Get('c2.in'), 'not a revisit')
+            assert(sides(1) and not lookup(link, 'c2.in'), 'not a revisit')
             local function visit(label)
                 local report = capture(link, read, runtime, cfg, 'revisit')
                 local site = rule.revisit(saved, report, cfg, runtime.util)
