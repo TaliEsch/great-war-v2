@@ -125,7 +125,12 @@ if source then
         memory_signals.ownership,
         { { 'RegionID', 'int', 32 }, { 'FactionType', 'int', 2 } }
     )
-    for _, name in ipairs({ memory_signals.built, memory_signals.destroyed, memory_signals.captured, 'ServerStrategicObjectsBuilt' }) do
+    for _, name in ipairs({
+        memory_signals.built,
+        memory_signals.destroyed,
+        memory_signals.captured,
+        'ServerStrategicObjectsBuilt',
+    }) do
         check_extractor(signals, name, {
             { 'ObjectType', 'string', 'FIRING_TRENCH_BASIC' },
             { 'Source', 'string', 'STRATEGIC_REGION_19' },
@@ -238,7 +243,13 @@ local function trial(options)
     end
     local function record(action, region, id)
         confirm(action == 'add' or action == 'remove')
-        confirm(id == (options.commission and 'V2_Region_Effect_Depot_Constructing' or 'V2_front_memory_BrokenApproaches'))
+        confirm(
+            id
+                == (
+                    options.commission and 'V2_Region_Effect_Depot_Constructing'
+                    or 'V2_front_memory_BrokenApproaches'
+                )
+        )
         calls[#calls + 1] = action .. ':' .. region
         if options.reply then
             return options.reply(action)
@@ -308,12 +319,20 @@ local function trial(options)
         confirm(stock_calls == 1)
         return e, markers
     end
-    if options.commission then
-        local server=e.PG_Import('Libs.PGServer')
-        server.Add_Strategic_Region_Effect=function(region,id) return record('add',region,id) end
-        server.Remove_Strategic_Region_Effect=function(region,id) return record('remove',region,id) end
+    local function main_script()
+        if not options.commission then
+            return 'V2_Campaign'
+        end
+        local server = e.PG_Import('Libs.PGServer')
+        server.Add_Strategic_Region_Effect = function(region, id)
+            return record('add', region, id)
+        end
+        server.Remove_Strategic_Region_Effect = function(region, id)
+            return record('remove', region, id)
+        end
+        return 'V2_Commission'
     end
-    load(path .. (options.commission and 'MapScripts/V2_Commission.lua' or 'MapScripts/V2_Campaign.lua'), e)
+    load(path .. 'MapScripts/' .. main_script() .. '.lua', e)
     confirm(e.Misc == misc and e.PGGame == game) -- private validation relies on the stock imports
     local rt = e.V2_Runtime
     local function check_libraries()
@@ -333,9 +352,13 @@ local function trial(options)
             end
         end
         if options.commission then
-            confirm(rt.apply==e.V2_Construction and type(rt.apply)=='function' and not debug.getupvalue(rt.apply,1))
-            confirm(not pcall(rt.apply,'remove','STRATEGIC_REGION_34','unrelated'))
-            confirm(#rt.modules[1].data.order==(source and 105 or 2))
+            confirm(
+                rt.apply == e.V2_Construction
+                    and type(rt.apply) == 'function'
+                    and not debug.getupvalue(rt.apply, 1)
+            )
+            confirm(not pcall(rt.apply, 'remove', 'STRATEGIC_REGION_34', 'unrelated'))
+            confirm(#rt.modules[1].data.order == (source and 105 or 2))
         else
             confirm(not rt.apply)
         end
@@ -355,7 +378,9 @@ local function trial(options)
         if options.writes and e.V2_State then
             rt.config.effects, rt.apply = true, record
         end
-        confirm(stock_calls == 1 and e.TGWStrategicEventManager.CampaignInstances[game.Get_Instance_Name()] == 3)
+        confirm(
+            stock_calls == 1 and e.TGWStrategicEventManager.CampaignInstances[game.Get_Instance_Name()] == 3
+        )
         if source and not options.restore then
             assert(next(e.TGWStrategicEventManager.StrategicEventsList))
         end
@@ -378,7 +403,10 @@ local function trial(options)
         end
         if options.commission then
             confirm(count == 3 and subscriptions.strategic_built.name == 'ServerStrategicObjectsBuilt')
-            confirm(subscriptions.round.name == memory_signals.round and subscriptions.ownership.name == memory_signals.ownership)
+            confirm(
+                subscriptions.round.name == memory_signals.round
+                    and subscriptions.ownership.name == memory_signals.ownership
+            )
             return
         end
         for kind, name in pairs(memory_signals) do
@@ -428,16 +456,23 @@ local function trial(options)
     end
     return e, send, advance, reload, calls, markers, snapshot
 end
-local function report_test()
-    if not source or arg[3]=='commission' then
+local function campaign_test()
+    if not source or arg[3] == 'commission' then
         dofile('tools/lua/test_commission.lua')(trial, confirm)
-        if source then return true end
+        if source then
+            return true
+        end
     end
     if not source or arg[3] == 'bread' then
         dofile('tools/lua/test_bread.lua')(trial, confirm, path)
         if source then
             return true
         end
+    end
+end
+local function report_test()
+    if campaign_test() then
+        return true
     end
     if source and arg[3] ~= 'recreate' and arg[3] ~= 'carry' and arg[3] ~= 'c1' and not second then
         return false

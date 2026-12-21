@@ -71,7 +71,7 @@ end
 ---@param origin string?
 ---@param target string?
 ---@param object string?
-function log.address(cfg,origin,target,object)
+function log.address(cfg, origin, target, object)
     print(cfg.log_prefix .. 'address ' .. (origin or '-') .. ' ' .. (target or '-') .. ' ' .. (object or '-'))
 end
 

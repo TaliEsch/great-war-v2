@@ -75,7 +75,8 @@ function core.expire(runtime, root, used, captured)
     for _, item in ipairs(runtime.modules) do
         for _, region in ipairs(item.data.order or {}) do
             local entry = root.active[region]
-            local due = captured and item.data.site and region == captured or not captured and entry and entry.expires <= root.round
+            local due = captured and item.data.site and region == captured
+                or not captured and entry and entry.expires <= root.round
             if entry and entry.owner == item.rule.id and due then
                 used[region] = true
                 local ok, result = pcall(runtime.apply, 'remove', region, item.data.effect)
@@ -95,14 +96,20 @@ end
 ---@param event V2Event
 ---@param previous integer
 ---@return boolean
-function core.permitted(runtime,root,data,intent,event,previous)
+function core.permitted(runtime, root, data, intent, event, previous)
     if data.site then
-        return event.kind=='strategic_built' and event.object_type==data.site and event.count==1
-            and event.region==intent.region and intent.source==intent.region
-            and intent.expires==root.round+2 and intent.expires<=runtime.config.max_round
+        return event.kind == 'strategic_built'
+            and event.object_type == data.site
+            and event.count == 1
+            and event.region == intent.region
+            and intent.source == intent.region
+            and intent.expires == root.round + 2
+            and intent.expires <= runtime.config.max_round
     end
-    return event.kind=='round' and previous+1==root.round and intent.expires==root.round+1
-        and data.edges[intent.source..':'..intent.region]==true
+    return event.kind == 'round'
+        and previous + 1 == root.round
+        and intent.expires == root.round + 1
+        and data.edges[intent.source .. ':' .. intent.region] == true
 end
 
 ---@param runtime V2Runtime
@@ -122,7 +129,7 @@ function core.operations.region(runtime, root, item, intent, used, event, previo
             or not data.regions[intent.source]
             or intent.id ~= 'V2_' .. item.rule.id .. '_' .. region .. '_' .. root.round
             or intent.cause ~= data.region_cause
-            or not runtime.core.permitted(runtime,root,data,intent,event,previous)
+            or not runtime.core.permitted(runtime, root, data, intent, event, previous)
             or used[region]
             or root.active[region]
         )
@@ -178,7 +185,7 @@ end
 ---@param root V2Root
 function core.ownership_gap(runtime, root)
     for _, item in ipairs(runtime.modules) do
-        if item.rule.events.ownership or item.data.site then
+        if item.rule.events.ownership then
             runtime.core.disable(runtime, root, item.rule.id)
         end
     end
@@ -198,24 +205,31 @@ function core.dispatch(runtime, root, event)
             end
         end
     end
-    local advance = event.kind == 'round'
-    if advance then
-        if not runtime.util.integer(event.round, root.round + 1, runtime.config.max_round) then
+    local function prepare()
+        local advance = event.kind == 'round'
+        if advance then
+            if not runtime.util.integer(event.round, root.round + 1, runtime.config.max_round) then
+                return
+            end
+        elseif event.round ~= root.round then
+            if event.kind == 'ownership' then
+                runtime.core.ownership_gap(runtime, root)
+            end
             return
         end
-    elseif event.round ~= root.round then
-        if event.kind == 'ownership' then
-            runtime.core.ownership_gap(runtime, root)
+        ---@type V2RoundUse, integer
+        local used, previous = { candidates = 0 }, root.round
+        if event.kind == 'ownership' and event.region then
+            runtime.core.expire(runtime, root, used, event.region)
+        elseif advance then
+            root.round = event.round
+            runtime.core.expire(runtime, root, used)
         end
-        return
+        return used, previous
     end
-    ---@type V2RoundUse, integer
-    local used, previous = { candidates = 0 }, root.round
-    if event.kind=='ownership' and event.region then
-        runtime.core.expire(runtime,root,used,event.region)
-    elseif advance then
-        root.round = event.round
-        runtime.core.expire(runtime, root, used)
+    local used, previous = prepare()
+    if not used then
+        return
     end
     for _, item in ipairs(runtime.modules) do
         local rule = item.rule

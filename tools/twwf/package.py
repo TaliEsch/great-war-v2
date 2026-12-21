@@ -1833,7 +1833,7 @@ def _allied_files(rev, rule, binding_name):
     require(binding.attrib == {"Name": name, "Modify": ""})
     require(binding.findtext("LuaMapScriptName") == rf"lua\MapScripts\V2_{rule.title()}.lua")
     if rule == "commission":
-        require(binding.findtext("StrategicRegionsFileName")==r"Strategic\V2_Regions_1916.xml")
+        require(binding.findtext("StrategicRegionsFileName") == r"Strategic\V2_Regions_1916.xml")
     links = ET.Element("ModConfigs")
     config = ET.SubElement(links, "ModConfig")
     for group, key in (("AdditionalGameObjectXMLFiles", event), ("AdditionalInstancesXMLFiles", entry)):
@@ -1849,50 +1849,59 @@ REGION_DIGEST = "fbdbf907d4b5fa47308ba7335ece8ccf05fe3d3a3594ebd3a6f1256f975a5b3
 
 
 def _commission_towns(root):
-    require(root.tag == "Regions" and len(root)==149)
+    require(root.tag == "Regions" and len(root) == 149)
     towns = []
     existing = set()
     for node in root:
         region = int(node.get("Id"))
-        require(node.tag=="Region" and region not in existing)
+        require(node.tag == "Region" and region not in existing)
         existing.add(region)
-        name=node.findtext("ObjectTypeName").strip()
-        if name==f"Spacer_Region_{region}":
+        name = node.findtext("ObjectTypeName").strip()
+        if name == f"Spacer_Region_{region}":
             continue
         require(name == f"Strategic_Region_{region}")
-        if region in (8,34):
-            require(node.findtext("StartingOwnerFaction").strip() == DEPOT_FACTIONS[0] and node.find("StartingStructures") is None)
+        if region in (8, 34):
+            require(
+                node.findtext("StartingOwnerFaction").strip() == DEPOT_FACTIONS[0]
+                and node.find("StartingStructures") is None
+            )
         towns.append(region)
-    require(len(towns)==105 and {8,34}<=set(towns))
+    require(len(towns) == 105 and {8, 34} <= set(towns))
     return sorted(towns)
 
 
 def _commission_start(src):
     depot_stock(src)
-    stock=(src / "xml/Strategic/Regions_1916.xml").read_bytes()
+    stock = (src / "xml/Strategic/Regions_1916.xml").read_bytes()
     # Pin the complete resulting file, including untouched corps, spacers, owners and higher tiers.
     require(stock.count(DEPOT_ID.encode()) == 21)
-    campaign=stock.replace(DEPOT_ID.encode(),READY_ID.encode())
-    require(digest(campaign)==REGION_DIGEST)
+    campaign = stock.replace(DEPOT_ID.encode(), READY_ID.encode())
+    require(digest(campaign) == REGION_DIGEST)
     return campaign
 
 
 def commission_archive(rev, out, validate):
     """Pay for the works first. Preserve all already-open depots in the private Allied start."""
-    files=_allied_files(rev,"commission","Works")
-    files[REGIONS]=_commission_start(WORK/"game/ModTools/src")
-    towns=_commission_towns(ET.fromstring(files[REGIONS]))
-    key=LUA+"V2/Mechanics/commissionData.lua"
-    controls=b"{ 8, 34 }"
-    require(files[key].count(controls)==1)
-    files[key]=files[key].replace(controls, ("{ "+", ".join(map(str,towns))+" }").encode())
-    _test_identity(files,"commission","Pay for the site now. Open it two turns later at no extra cost.","DEPOT WORKS","ALLIED    /    1916")
-    return _test_archive(rev,out,files,"commission",validate)
+    files = _allied_files(rev, "commission", "Works")
+    files[REGIONS] = _commission_start(WORK / "game/ModTools/src")
+    towns = _commission_towns(ET.fromstring(files[REGIONS]))
+    key = LUA + "V2/Mechanics/commissionData.lua"
+    controls = b"{ 8, 34 }"
+    require(files[key].count(controls) == 1)
+    files[key] = files[key].replace(controls, ("{ " + ", ".join(map(str, towns)) + " }").encode())
+    _test_identity(
+        files,
+        "commission",
+        "Pay for the site now. Open it two turns later at no extra cost.",
+        "DEPOT WORKS",
+        "ALLIED    /    1916",
+    )
+    return _test_archive(rev, out, files, "commission", validate)
 
 
 def bread_archive(rev, out, validate):
     """One stock campaign script binding and one native event, with no reward code in Lua."""
-    files=_allied_files(rev,"bread","Bakers")
+    files = _allied_files(rev, "bread", "Bakers")
     _test_identity(
         files,
         "bread",

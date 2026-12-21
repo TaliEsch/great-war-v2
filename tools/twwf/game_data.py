@@ -372,24 +372,24 @@ def check_xml(mod, stock):
     names = stock_symbols(stock) | text_ids(mod)
     scripts = mod / package.LUA
     names.update(symbol("script", p.relative_to(scripts).as_posix()) for p in files(scripts, ".lua", required=False))
-    paths=files(mod,".xml")
-    regions=mod/package.REGIONS
+    paths = files(mod, ".xml")
+    regions = mod / package.REGIONS
     if regions in paths:
-        require(package.digest(regions.read_bytes())==package.REGION_DIGEST, f"{regions}: wrong starting map")
+        require(package.digest(regions.read_bytes()) == package.REGION_DIGEST, f"{regions}: wrong starting map")
         paths.remove(regions)
-        names.add(symbol("regions",r"Strategic\V2_Regions_1916.xml"))
+        names.add(symbol("regions", r"Strategic\V2_Regions_1916.xml"))
     # These two source sets edit the same native records. Never accept their combination in a ZIP.
-    if mod.resolve() == (package.ROOT/"mod").resolve():
-        folder=mod/"Data/XML"
-        works={folder/"V2_Commission.xml",folder/"V2_Works.xml"}
-        require(works<=set(paths),"missing depot source")
-        total=_xml_group([p for p in paths if p not in works],names.copy())
-        names.add(symbol("regions",r"Strategic\V2_Regions_1916.xml"))
-        return total+_xml_group(sorted(works),names)
-    return _xml_group(paths,names)
+    if mod.resolve() == (package.ROOT / "mod").resolve():
+        folder = mod / "Data/XML"
+        works = {folder / "V2_Commission.xml", folder / "V2_Works.xml"}
+        require(works <= set(paths), "missing depot source")
+        total = _xml_group([p for p in paths if p not in works], names.copy())
+        names.add(symbol("regions", r"Strategic\V2_Regions_1916.xml"))
+        return total + _xml_group(sorted(works), names)
+    return _xml_group(paths, names)
 
 
-def _xml_group(paths,names):
+def _xml_group(paths, names):
     seen = {}
     variants = graphlib.TopologicalSorter()
     refs = []
@@ -799,7 +799,10 @@ def check_lua(mod, stock, manual):
     local_calls = {}
     if stock is None:
         local_calls = {handover: calls | HANDOVER_CALLS, bread: calls | BREAD_CALLS, joints: calls | JOINT_CALLS}
-        local_calls[commission] = calls | {"PGServer.Add_Strategic_Region_Effect", "PGServer.Remove_Strategic_Region_Effect"}
+        local_calls[commission] = calls | {
+            "PGServer.Add_Strategic_Region_Effect",
+            "PGServer.Remove_Strategic_Region_Effect",
+        }
     own = {
         (loc.rsplit(":", 1)[0], name)
         for loc, kind, name in rows
