@@ -1129,13 +1129,16 @@ class FinishTest(unittest.TestCase):
             b"    pcall(HOST.active_strategy.install, ctx, params)\n    HOST.active_rpc_applied = raw_rpc\n"
             b"        if ok_f and res ~= nil then\n            return res\n        end\n    end\n"
             b"    if type(HOST.orig_purchase_trenches) == 'function' then end\n"
-            b"    elseif HOST.orig_om_init == nil and Timer then\n        local t = Timer:Create('V2BestAIDeferredActivate')\n"
+            b"    elseif HOST.orig_om_init == nil and Timer then\n"
+            b"        local t = Timer:Create('V2BestAIDeferredActivate')\n"
         )
 
     @staticmethod
     def _trial_strategy(strategy):
         return b"free_vision = (p.free_vision == true),\n" + b"".join(
-            f"function M.{name}()\n    local gd = {{}}\n    if gd then\n        gd.V2PersonaId = h.chosen_id\n    end\n    h.{strategy}.{name}(ctx, h.merged)\nend\n".encode()
+            (f"function M.{name}()\n    local gd = {{}}\n    if gd then\n"
+            "        gd.V2PersonaId = h.chosen_id\n    end\n"
+            f"    h.{strategy}.{name}(ctx, h.merged)\nend\n").encode()
             for name in ("on_init", "rehydrate", "uninstall")
         )
 
@@ -1206,6 +1209,7 @@ class FinishTest(unittest.TestCase):
         self.assertIn(b"pcall(require, 'AI.V2_TESTPersona')", script)
         self.assertIn(b"not HOST.deferred_timer_armed", script)
         self.assertIn(b"HOST.measure.stock_fortify(", script)
+        self.assertIn(b"ctx.spawn_attempted = true", kit[prefix + "v2_fortify_variety.lua"])
         self.assertIn(b"not s.tick_timer", kit[prefix + "v2_counterplay_defense_v8.lua"])
         self.assertIn(b"not s.plan_timer", kit[prefix + "v2_adaptive_assault_v6.lua"])
         for role in ("attack", "defense"):

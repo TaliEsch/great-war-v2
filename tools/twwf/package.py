@@ -1030,6 +1030,7 @@ MEASURE_GUIDE = "docs/tests/ai-measure.md"
 AI_STUDY = ROOT.parent / "gq-ai-consolidate/work/mod/Data"
 AI_ENTRY = LUA + "AI/V2_BestAI_Tactical.lua"
 AI_LABELS = "Text/V2_BestAI_Difficulty.tsv"
+AI_IMPORTS = 16
 AI_FAIR = "XML/V2_BestAI_Difficulty.xml"
 AI_RECEIPTS = ("bastion", "elastic", "opportunist", "siege", "fallback", "fault")
 AI_INPUT = "b384525abc869b76b8950d72ea84db34b7a1414d3b73b0a6a206e79b8c728356"
@@ -1162,8 +1163,10 @@ def _delegate(entry):
     begin = entry.index(stock)
     end = entry.index("local HOST = {", begin)
     imports = entry[begin + len(stock) : end]
-    require(imports.count(" = require(") == 16)
-    init = """local loaded, result = pcall(require, 'AI.TGWAI')\nlocal stock = loaded and (result == nil or result == true)\n    and type(InitializeAI) == 'function' and type(LoadGameplayData) == 'function'
+    require(imports.count(" = require(") == AI_IMPORTS)
+    init = """local loaded, result = pcall(require, 'AI.TGWAI')
+local stock = loaded and (result == nil or result == true)
+    and type(InitializeAI) == 'function' and type(LoadGameplayData) == 'function'
 local witness_ok, witness = pcall(require, 'AI.V2_TESTPersona')
 if not witness_ok or type(witness) ~= 'table' then return end
 local ready = stock
@@ -1217,7 +1220,8 @@ end
         entry, success, success + "            HOST.measure.fortify(AIData, fort_params.persona_id, require)\n"
     )
     marker = "            return res\n        end\n"
-    fallback = "        return HOST.measure.stock_fortify(HOST, require, ctx.spawn_attempted, self, player, supply, trenchLayout)\n"
+    fallback = ("        return HOST.measure.stock_fortify(HOST, require, ctx.spawn_attempted, "
+        "self, player, supply, trenchLayout)\n")
     entry = _ai_edit(entry, marker, marker + fallback)
     guard = "elseif HOST.orig_om_init == nil and Timer"
     entry = _ai_edit(entry, guard, "elseif HOST.orig_om_init == nil and not HOST.deferred_timer_armed and Timer")

@@ -111,12 +111,15 @@ local function test_persona()
     confirm(observe.fortify(gd, params.persona_id, emit) and got == 'AI.V2_TEST_fortify_bastion')
     gd.V2FortifyDoctrine = ''
     confirm(not observe.fortify(gd, params.persona_id, emit) and got == 'AI.V2_TEST_fortify_fault')
+    local calls = 0
     local stock = {
         orig_purchase_trenches = function(x)
+            calls = calls + 1
             return x
         end,
     }
     confirm(observe.stock_fortify(stock, emit, false, 3) == 3 and got == 'AI.V2_TEST_fortify_fallback')
+    confirm(not observe.stock_fortify(stock, emit, true, 3) and calls == 1 and got == 'AI.V2_TEST_fortify_fault')
     confirm(not observe.stock_fortify({}, emit, false) and got == 'AI.V2_TEST_fortify_fault')
     params.free_vision = true
     expect(false, 'defend_fallback', false)
@@ -133,6 +136,20 @@ local function test_persona()
     expect(true, 'reload_fallback', false)
     strategy.install = error
     expect(false, 'defend_fallback', false)
+    local clear = host.zero_supplement_cheats
+    host.zero_supplement_cheats = error
+    expect(false, 'defend_fault', false)
+    host.zero_supplement_cheats = clear
+    strategy.uninstall = function()
+        removed = true
+        error('failed uninstall')
+    end
+    expect(false, 'defend_fault', false)
+    host.restore_stock_methods = function()
+        restored = true
+        error('failed restore')
+    end
+    expect(false, 'defend_fault', false)
 end
 
 local function measure_env(env, receipts)
@@ -252,10 +269,10 @@ local function measured_setup()
     env.AIData = gd
     host.zero_supplement_cheats(gd)
     local fort = env.V2_PF_Host().Variety
+    local original = fort.run
     local mode = 'success'
-    fort.run = function(_, _, _, _, _, ctx)
+    fort.run = function()
         if mode ~= 'success' then
-            ctx.spawn_attempted = mode == 'partial'
             error(mode)
         end
         gd.V2FortifyDoctrine = 'fixed'
@@ -271,8 +288,19 @@ local function measured_setup()
     end
     confirm(env.V2_BestAI_PurchaseTrenches({}, 3, 80, {}) == 11)
     pair(receipts, 5, 'fortify_fallback')
-    mode = 'partial'
-    confirm(not env.V2_BestAI_PurchaseTrenches({}, 3, 80, {}))
+    fort.run = original
+    local attempted = false
+    env.V2_FV_Host().PGGame = { Get_Player_Currency = function() return 800 end }
+    gd.ObjectsToTrack = { link = 'COMM' }
+    local manager = {
+        GetBaseObjectType = function(_, item) return item end,
+        SpawnAsset = function()
+            attempted = true
+            error('unconfirmed purchase')
+        end,
+    }
+    local layout = { {ObjectType='link', Position={X=0,Y=600}} }
+    confirm(not env.V2_BestAI_PurchaseTrenches(manager, 3, 800, layout) and attempted)
     pair(receipts, 7, 'fortify_fault')
 end
 

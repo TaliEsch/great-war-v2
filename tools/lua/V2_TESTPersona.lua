@@ -109,7 +109,7 @@ function M.activate(host, ctx, params, reload, gd, emit)
         return true
     end
     local restored = rollback(host, ctx)
-    host.zero_supplement_cheats(gd)
+    restored = pcall(host.zero_supplement_cheats, gd) and restored
     gd.V2PersonaId = nil
     receipt(emit, role, restored and 'fallback' or 'fault')
     return false
