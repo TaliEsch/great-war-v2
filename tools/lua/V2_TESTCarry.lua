@@ -1,5 +1,6 @@
 -- C2: a single pre-pruning census. Never keep a reference beyond the visitor call.
-local function census(link, read, rule, cfg)
+local function census(link, read, runtime, cfg, links)
+    local rule = runtime.modules[1].rule
     local rows, controls = {}, {}
     local function anchor(_, _, x, y, label)
         if label then
@@ -8,23 +9,29 @@ local function census(link, read, rule, cfg)
         end
     end
     local function record(id, tag, x, y, angle, side, flags)
-        assert(#rows < cfg.limit, 'too many firing trenches')
+        assert(#rows < cfg.limit, 'too many works')
         local hp, maximum = link.Get_Object_Health(id)
         local occupied = link.Get_Trench_Occupied(id)
-        rows[#rows + 1] = rule.row(id, tag, side, flags, occupied, x, y, angle, hp, maximum)
+        local row = rule.row(id, tag, side, flags, occupied, x, y, angle, hp, maximum)
+        if cfg.roster then
+            row = row .. links('roster', runtime, { { id = id } })
+        end
+        rows[#rows + 1] = row
     end
     -- Compare both rounded centres with P110, not flag ownership after the battle.
-    local result = read(-20000, 20000, true, anchor, record)
+    local result = read(-20000, 20000, true, anchor, cfg.roster and { record = record } or record)
     assert(
-        result:sub(1, 1) ~= '?' and controls.P == '8180,-12380' and controls.G == '-7660,12420',
+        result:sub(1, 1) ~= '?'
+            and controls.P == cfg.homeX .. ',' .. cfg.homeY
+            and controls.G == cfg.awayX .. ',' .. cfg.awayY,
         'bad anchors'
     )
     return rows
 end
 
-local function capture(link, read, runtime, cfg, ticket)
+local function capture(link, read, runtime, cfg, ticket, links)
     local rule = runtime.modules[1].rule
-    local rows = census(link, read, rule, cfg)
+    local rows = census(link, read, runtime, cfg, links)
     local report = {
         instance = cfg.instance,
         region = cfg.region,
@@ -34,30 +41,43 @@ local function capture(link, read, runtime, cfg, ticket)
         count = #rows,
         rows = rows,
     }
+    if cfg.roster then
+        -- The pre-validation trace distinguishes an unattached work from a
+        -- peer omitted by the Building iterator. Never accept it as a receipt.
+        for i, row in ipairs(rows) do
+            assert(#row < 128 and link.Log('INFO', 'Links raw ' .. i .. ' ' .. row) == true, 'missing input')
+        end
+    end
     return report, rule.encode(report, ticket, cfg, runtime.util)
 end
 
 local function collect(link, read, runtime, cfg, ticket, first)
-    local report, text = capture(link, read, runtime, cfg, ticket)
+    local report, text = capture(link, read, runtime, cfg, ticket, first and first.links)
     if first then
         local rule = runtime.modules[1].rule
         local target
-        if cfg.held then
+        if cfg.roster then
+            local strip = rule.strip(first.report, report, cfg, runtime.util)
+            assert(#strip > 0, 'empty strip')
+            assert(link.Log('INFO', 'C2 network ' .. #strip) == true, 'missing roster')
+        elseif cfg.held then
             target = rule.held(first.report, report, cfg, runtime.util)
             assert(target.id == first.dig, 'changed dig')
         else
             assert(first.swept(), 'no surrender')
             target = rule.witness(first.report, report, cfg, runtime.util)
         end
-        if first.links then
+        if cfg.connected then
             local line = runtime.modules[1].rule.line(first.report, report, cfg, runtime.util)
             local key, outside = first.links('closing', runtime, line)
             assert(key == first.joints and first.outside == outside, 'changed network')
             first.text = key .. '\n' .. first.text
             assert(#first.text <= 16384, 'opening overflow')
         end
-        local name = cfg.held and 'C6 held ' or 'C3 captured '
-        assert(link.Log('INFO', name .. target.line) == true, 'missing work')
+        if target then
+            local name = cfg.held and 'C6 held ' or 'C3 captured '
+            assert(link.Log('INFO', name .. target.line) == true, 'missing work')
+        end
         assert(
             link.KV_Set('c3.start', first.text) == true and link.KV_Get('c3.start') == first.text,
             'lost opening'
@@ -72,7 +92,7 @@ end
 
 local function arm(link, read, sides, swept, wound, links, deployment)
     local runtime, _, cfg = require('MapScripts.V2_TESTSettlement').start(require, 'carry')
-    assert(cfg.connected == (links ~= nil), 'wrong link reader')
+    assert((cfg.connected or cfg.roster) == (links ~= nil), 'wrong link reader')
     -- Finish already checked fresh campaign, human attack, exact field, region, age and count.
     assert(sides() ~= nil and Get_Instance_Name():upper() == cfg.instance, 'wrong front')
     local ticket = link.KV_Get('c2.in')
@@ -80,10 +100,10 @@ local function arm(link, read, sides, swept, wound, links, deployment)
     assert(link.KV_Del('c2.in') == true, 'pending battle already consumed')
     local first
     assert(cfg.held == (deployment ~= nil), 'wrong visit')
-    if swept or deployment then
-        local report, text = capture(link, read, runtime, cfg, ticket)
+    if swept or deployment or cfg.roster then
+        local report, text = capture(link, read, runtime, cfg, ticket, links)
         first = { report = report, text = text, swept = swept, links = links }
-        if links then
+        if cfg.connected then
             local line = runtime.modules[1].rule.line(report, nil, cfg, runtime.util)
             first.joints, first.outside = links('begin', runtime, line)
         end

@@ -482,18 +482,33 @@ class EngineVecGuard {
     RawMsvcVec* vec_;
 };
 
-void* lookup_verified_trench(const CarryoverState& st, void* obj) {
+enum class TrenchProbe : std::uint8_t {
+    kFound = 0,
+    kAbsent = 1,
+    kBadVtable = 2,
+};
+
+TrenchProbe probe_verified_trench(const CarryoverState& st, void* obj, void*& out_comp) {
+    out_comp = nullptr;
     std::uint16_t comp_id = kInvalidCompId;
     if (obj == nullptr || st.fns.get_comp_by_type_id == nullptr ||
         !read_double_deref_comp_id(st, AddrId::kCompIdTrench, comp_id)) {
-        return nullptr;
+        return TrenchProbe::kBadVtable;
     }
     void* comp = st.fns.get_comp_by_type_id(obj, comp_id);
-    if (comp == nullptr ||
-        !match_dual_vtable(st, comp, AddrId::kVtTrenchPrimary, AddrId::kVtTrenchSecondary, OffId::kTrenchSecondaryVt)) {
-        return nullptr;
+    if (comp == nullptr) {
+        return TrenchProbe::kAbsent;
     }
-    return comp;
+    if (!match_dual_vtable(st, comp, AddrId::kVtTrenchPrimary, AddrId::kVtTrenchSecondary, OffId::kTrenchSecondaryVt)) {
+        return TrenchProbe::kBadVtable;
+    }
+    out_comp = comp;
+    return TrenchProbe::kFound;
+}
+
+void* lookup_verified_trench(const CarryoverState& st, void* obj) {
+    void* comp = nullptr;
+    return probe_verified_trench(st, obj, comp) == TrenchProbe::kFound ? comp : nullptr;
 }
 
 void* call_noarg_vslot(void* obj, std::size_t vslot_off) {
@@ -553,27 +568,60 @@ ObjMeta read_obj_flags_and_id(const CarryoverState& st, const void* obj) {
     return {.ok = true, .delete_pending = ((flags >> kDeletePendingBit) & 1ULL) != 0ULL, .id = raw_id};
 }
 
-bool find_reciprocal_point(const CarryoverState& st, void* other_obj, GridPt target_pt, DWORD& out_point) {
-    void* other_trench = lookup_verified_trench(st, other_obj);
-    if (other_trench == nullptr) {
-        return false;
+struct LinksErrInfo {
+    DWORD obj_id = 0;
+    const char* stage = "unknown";
+    CarryErr err = CarryErr::kIncomplete;
+    DWORD pt_idx = 0;
+    DWORD peer_id = 0;
+};
+
+void emit_links_err(LinksErrInfo info) {
+    std::array<char, 160> msg{};
+    const int n = _snprintf(msg.data(), msg.size(), "event=df_links_err obj_id=%lu stage=%s err=%u pt=%lu peer=%lu",
+                            info.obj_id, info.stage, static_cast<unsigned>(info.err), info.pt_idx, info.peer_id);
+    if (n > 0 && std::cmp_less(n, msg.size())) {
+        emit_event({msg.data(), static_cast<std::size_t>(n)});
+    }
+}
+
+struct RecipMatch {
+    CarryErr err = CarryErr::kOk;
+    bool matched = false;
+    DWORD point = 0;
+};
+
+RecipMatch find_reciprocal_point(const CarryoverState& st, void* other_obj, GridPt target_pt, const char*& stage) {
+    void* other_trench = nullptr;
+    const TrenchProbe probe = probe_verified_trench(st, other_obj, other_trench);
+    if (probe == TrenchProbe::kAbsent) {
+        return {.err = CarryErr::kOk, .matched = false, .point = 0};
+    }
+    if (probe != TrenchProbe::kFound) {
+        stage = "peer_vtable";
+        return {.err = CarryErr::kIncomplete, .matched = false, .point = 0};
     }
     RawMsvcVec other_pts{};
     const EngineVecGuard guard(st.fns.engine_free, &other_pts);
     static_cast<void>(st.fns.get_connector_points(other_trench, &other_pts));
     std::size_t count = 0;
-    if (!read_raw_vec_count(other_pts, kGridPtBytes, count) || count == 0U || count > kMaxTrenchPoints) {
-        return false;
+    if (!read_raw_vec_count(other_pts, kGridPtBytes, count)) {
+        stage = "peer_points_vec";
+        return {.err = CarryErr::kIncomplete, .matched = false, .point = 0};
+    }
+    if (count > kMaxTrenchPoints) {
+        stage = "peer_points_cap";
+        return {.err = CarryErr::kTruncated, .matched = false, .point = 0};
     }
     for (std::size_t q = 0; q < count; ++q) {
         GridPt candidate{};
         std::memcpy(&candidate, uptr_to_void(other_pts.first + (q * kGridPtBytes)), sizeof(candidate));
         if (candidate.x == target_pt.x && candidate.y == target_pt.y) {
-            out_point = static_cast<DWORD>(q);
-            return true;
+            return {.err = CarryErr::kOk, .matched = true, .point = static_cast<DWORD>(q)};
         }
     }
-    return false;
+    // Adjacent grid edge touches target_pt at a non-connector vertex; matches game connector updater.
+    return {.err = CarryErr::kOk, .matched = false, .point = 0};
 }
 
 CarryErr append_unique_link(TrenchPointLinks& dst, TrenchLink link) {
@@ -595,6 +643,7 @@ struct EdgeScanCtx {
     void* self_obj = nullptr;
     DWORD self_id = 0;
     void* tri_grid = nullptr;
+    DWORD pt_idx = 0;
 };
 
 CarryErr process_edge_neighbor(const EdgeScanCtx& ctx, GridPt pt, void* other, TrenchPointLinks& dst) {
@@ -603,16 +652,44 @@ CarryErr process_edge_neighbor(const EdgeScanCtx& ctx, GridPt pt, void* other, T
     }
     const ObjMeta meta = read_obj_flags_and_id(*ctx.st, other);
     if (!meta.ok) {
+        emit_links_err({
+            .obj_id = ctx.self_id,
+            .stage = "peer_meta",
+            .err = CarryErr::kIncomplete,
+            .pt_idx = ctx.pt_idx,
+            .peer_id = 0,
+        });
         return CarryErr::kIncomplete;
     }
     if (meta.delete_pending) {
         return CarryErr::kOk;
     }
-    DWORD recip_pt = 0;
-    if (meta.id == 0UL || meta.id == ctx.self_id || !find_reciprocal_point(*ctx.st, other, pt, recip_pt)) {
+    if (meta.id == 0UL || meta.id == ctx.self_id) {
+        emit_links_err({
+            .obj_id = ctx.self_id,
+            .stage = "peer_id",
+            .err = CarryErr::kIncomplete,
+            .pt_idx = ctx.pt_idx,
+            .peer_id = meta.id,
+        });
         return CarryErr::kIncomplete;
     }
-    return append_unique_link(dst, {.id = meta.id, .point = recip_pt});
+    const char* err_stage = "peer";
+    const RecipMatch recip = find_reciprocal_point(*ctx.st, other, pt, err_stage);
+    if (recip.err != CarryErr::kOk) {
+        emit_links_err(
+            {.obj_id = ctx.self_id, .stage = err_stage, .err = recip.err, .pt_idx = ctx.pt_idx, .peer_id = meta.id});
+        return recip.err;
+    }
+    if (!recip.matched) {
+        return CarryErr::kOk;
+    }
+    const CarryErr add_err = append_unique_link(dst, {.id = meta.id, .point = recip.point});
+    if (add_err != CarryErr::kOk) {
+        emit_links_err(
+            {.obj_id = ctx.self_id, .stage = "links_cap", .err = add_err, .pt_idx = ctx.pt_idx, .peer_id = meta.id});
+    }
+    return add_err;
 }
 
 CarryErr collect_links_for_point(const EdgeScanCtx& ctx, GridPt pt, TrenchPointLinks& dst) {
@@ -620,10 +697,25 @@ CarryErr collect_links_for_point(const EdgeScanCtx& ctx, GridPt pt, TrenchPointL
     const EngineVecGuard guard(ctx.st->fns.engine_free, &edges);
     ctx.st->fns.get_adjacent_edges(&pt, &edges);
     std::size_t edge_count = 0;
-    if (!read_raw_vec_count(edges, kGridEdgeBytes, edge_count) || edge_count == 0U) {
+    const bool vec_ok = read_raw_vec_count(edges, kGridEdgeBytes, edge_count);
+    if (!vec_ok || edge_count == 0U) {
+        emit_links_err({
+            .obj_id = ctx.self_id,
+            .stage = !vec_ok ? "edges_vec" : "edges_empty",
+            .err = CarryErr::kIncomplete,
+            .pt_idx = ctx.pt_idx,
+            .peer_id = 0,
+        });
         return CarryErr::kIncomplete;
     }
     if (edge_count > kMaxAdjEdges) {
+        emit_links_err({
+            .obj_id = ctx.self_id,
+            .stage = "edges_cap",
+            .err = CarryErr::kTruncated,
+            .pt_idx = ctx.pt_idx,
+            .peer_id = 0,
+        });
         return CarryErr::kTruncated;
     }
     for (std::size_t i = 0; i < edge_count; ++i) {
@@ -645,6 +737,13 @@ CarryErr op_get_trench_links(DWORD obj_id, TrenchLinksResult* out) {
     void* trench_comp = lookup_verified_trench(st, obj);
     void* tri_grid = trench_comp != nullptr ? resolve_trench_grid(st, obj) : nullptr;
     if (trench_comp == nullptr || tri_grid == nullptr) {
+        emit_links_err({
+            .obj_id = obj_id,
+            .stage = trench_comp == nullptr ? "self_trench" : "tri_grid",
+            .err = CarryErr::kBadComponent,
+            .pt_idx = 0,
+            .peer_id = 0,
+        });
         return CarryErr::kBadComponent;
     }
     RawMsvcVec self_pts{};
@@ -652,18 +751,38 @@ CarryErr op_get_trench_links(DWORD obj_id, TrenchLinksResult* out) {
     static_cast<void>(st.fns.get_connector_points(trench_comp, &self_pts));
     std::size_t pt_count = 0;
     if (!read_raw_vec_count(self_pts, kGridPtBytes, pt_count) || pt_count == 0U) {
+        emit_links_err({
+            .obj_id = obj_id,
+            .stage = "self_points",
+            .err = CarryErr::kBadComponent,
+            .pt_idx = 0,
+            .peer_id = 0,
+        });
         return CarryErr::kBadComponent;
     }
     if (pt_count > kMaxTrenchPoints) {
+        emit_links_err({
+            .obj_id = obj_id,
+            .stage = "self_points_cap",
+            .err = CarryErr::kTruncated,
+            .pt_idx = 0,
+            .peer_id = 0,
+        });
         return CarryErr::kTruncated;
     }
-    const EdgeScanCtx ctx{.st = &st, .self_obj = obj, .self_id = obj_id, .tri_grid = tri_grid};
     out->point_count = static_cast<DWORD>(pt_count);
     for (std::size_t p = 0; p < pt_count; ++p) {
         GridPt pt{};
         std::memcpy(&pt, uptr_to_void(self_pts.first + (p * kGridPtBytes)), sizeof(pt));
         out->points[p].point = static_cast<DWORD>(p);
         out->points[p].count = 0UL;
+        const EdgeScanCtx ctx{
+            .st = &st,
+            .self_obj = obj,
+            .self_id = obj_id,
+            .tri_grid = tri_grid,
+            .pt_idx = static_cast<DWORD>(p),
+        };
         if (const CarryErr err = collect_links_for_point(ctx, pt, out->points[p]); err != CarryErr::kOk) {
             return err;
         }

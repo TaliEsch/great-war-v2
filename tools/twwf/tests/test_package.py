@@ -673,61 +673,93 @@ class FinishTest(unittest.TestCase):
                 ET.SubElement(ET.SubElement(region, "StartingStructures"), "Entry").text = package.DEPOT_ID
         return root
 
+    def _check_commission_seal(self, files, out):
+        self.assertEqual(len(files), 15)
+        self.assertFalse(any("regions" in key.casefold() for key in files))
+        self.assertEqual(ET.fromstring(files[META]).findtext("ModInfo/Name"), "V2_TEST commission")
+        self.assertEqual((out / "INSTALL.md").read_bytes(), Path(package.COMMISSION_GUIDE).read_bytes())
+        self.assertIn(b"1, 2, 3, 4, 5, 6, 7, 8,", files[package.LUA + "V2/Mechanics/commissionData.lua"])
+        with self.assertRaisesRegex(ValueError, "TEST content"):
+            package.player_only(files)
+        (binding,) = ET.fromstring(files["Data/XML/V2_Works.xml"])
+        self.assertEqual([field.tag for field in binding], ["LuaMapScriptName"])
+        card = ET.fromstring(files["Data/XML/V2_Commission.xml"])
+        first, ready, *higher = card.findall("ObjectTypeClass[StrategicStructureComponent]")
+        self.assertEqual(
+            (first.get("Name"), first.findtext("StrategicStructureComponent/UpgradesTo")),
+            (package.WORKS_ID, package.DEPOT_ID),
+        )
+        self.assertEqual(
+            (first.get("Variant"), ready.attrib), (package.DEPOT_ID, {"Name": package.DEPOT_ID, "Modify": ""})
+        )
+        self.assertEqual([n.findtext(".//OverrideValue") for n in [first, ready]], ["400", "200"])
+        self.assertEqual([n.findtext(".//RegionSupplyCapModifier") for n in [first, ready]], ["0", "400"])
+        self.assertEqual([n.findtext(".//EnemyEspionageTheftSupplyReduction") for n in [first, ready]], ["0", "100"])
+        self.assertEqual([n.findtext(".//Level") for n in [first, ready, *higher]], list("123456"))
+        self.assertEqual([n.text for n in card.findall(".//BlocksStructureTypes/entry")], [package.DEPOT_ID])
+        for group in ("BuildableStrategicStructureObjects", "Types"):
+            self.assertEqual([n.text for n in card.findall(f".//{group}/entry")].count(package.WORKS_ID), 2)
+        return binding
+
+    def _reject_custom_regions(self, out, binding, before):
+        xml = out / package.TEST_ROOT / "Data/XML"
+        where = xml / "Strategic/V2_Regions_1916.xml"
+        where.parent.mkdir()
+        where.write_bytes(before)
+        with self.assertRaisesRegex(ValueError, "unknown/empty root Regions"):
+            game_data.check_xml(out / package.TEST_ROOT, None)
+        where.unlink()
+        ET.SubElement(binding, "StrategicRegionsFileName").text = r"Strategic\V2_Regions_1916.xml"
+        book = ET.Element("Instances")
+        book.append(binding)
+        (xml / "V2_Works.xml").write_bytes(ET.tostring(book))
+        with self.assertRaisesRegex(ValueError, "unresolved regions"):
+            game_data.check_xml(out / package.TEST_ROOT, None)
+
     def test_commission_sites(self):
         root = self._commission_regions()
         before = ET.tostring(root)
-        after = before.replace(package.DEPOT_ID.encode(), package.READY_ID.encode())
+        replaced = before.replace(package.DEPOT_ID.encode(), package.WORKS_ID.encode())
         name = "CAMPAIGN_STRATEGIC_ALLIES_01"
         with (
             daily_workspace(),
             patch.object(package, "_allied_instance", return_value=name),
             patch.object(package, "depot_stock") as stock,
-            patch.object(package, "REGION_DIGEST", package.digest(after)),
+            patch.object(package, "REGION_DIGEST", package.digest(before)),
         ):
             src = package.WORK / "game/ModTools/src"
             path = src / "xml/Strategic/Regions_1916.xml"
             path.parent.mkdir(parents=True)
             path.write_bytes(before)
+            instance = src / "xml/Instances.xml"
+            tech = "TECH_NODE_Sourced_Materials_1"
+            sides = "".join(
+                f"<Entry><Key>{side}</Key><Value><Entry>{tech}</Entry><Entry>{package.DEPOT_TECH}</Entry></Value></Entry>"
+                for side in package.DEPOT_FACTIONS
+            )
+            definition = (
+                f'<Instances><Instance Name="{name}"><StartingTechMap>{sides}</StartingTechMap></Instance></Instances>'
+            )
+            instance.write_text(definition)
             out = package.WORK / "depot"
             out.mkdir()
             package.commission_archive("HEAD", out, lambda root: game_data.check_xml(root, None))
             stock.assert_called_once_with(src)
             files = package.readback(out / package.TEST_ROOT)
-            self.assertEqual(len(files), 16)
-            self.assertEqual(files[package.REGIONS], after)
-            self.assertEqual(ET.fromstring(files[META]).findtext("ModInfo/Name"), "V2_TEST commission")
-            self.assertEqual((out / "INSTALL.md").read_bytes(), Path(package.COMMISSION_GUIDE).read_bytes())
-            self.assertIn(b"1, 2, 3, 4, 5, 6, 7, 8,", files[package.LUA + "V2/Mechanics/commissionData.lua"])
-            with self.assertRaisesRegex(ValueError, "TEST content"):
-                package.player_only(files)
-            (binding,) = ET.fromstring(files["Data/XML/V2_Works.xml"])
-            self.assertEqual(
-                "Data/XML/" + binding.findtext("StrategicRegionsFileName").replace(chr(92), "/"), package.REGIONS
-            )
-            card = ET.fromstring(files["Data/XML/V2_Commission.xml"])
-            first, ready, *higher = card.findall("ObjectTypeClass[StrategicStructureComponent]")
-            self.assertEqual(
-                (first.get("Name"), first.findtext("StrategicStructureComponent/UpgradesTo")),
-                (package.DEPOT_ID, package.READY_ID),
-            )
-            self.assertEqual((ready.get("Name"), ready.get("Variant")), (package.READY_ID, package.DEPOT_ID))
-            self.assertEqual(ready.findtext(".//OverrideValue"), "0")
-            self.assertEqual([n.findtext(".//RegionSupplyCapModifier") for n in [first, ready]], ["0", "400"])
-            self.assertEqual([n.findtext(".//Level") for n in [ready, *higher]], list("23456"))
-            self.assertEqual([n.text for n in card.findall(".//BlocksStructureTypes/entry")], [package.READY_ID])
-            for group in ("BuildableStrategicStructureObjects", "Types"):
-                self.assertEqual([n.text for n in card.findall(f".//{group}/entry")].count(package.READY_ID), 2)
-            for wrong in (before + b" ", after):
+            self.assertEqual(path.read_bytes(), before)
+            binding = self._check_commission_seal(files, out)
+            for owner in package.DEPOT_FACTIONS:
+                instance.write_text(
+                    definition.replace(f"{owner}</Key><Value><Entry>{tech}", f"{owner}</Key><Value><Entry>other")
+                )
+                with self.assertRaises(ValueError):
+                    package._commission_start(src)
+            instance.write_text(definition)
+            for wrong in (before + b" ", replaced):
                 path.write_bytes(wrong)
                 with self.assertRaises(ValueError):
                     package._commission_start(src)
-            where = out / package.TEST_ROOT / package.REGIONS
-            where.write_bytes(before)
-            with self.assertRaisesRegex(ValueError, "wrong starting map"):
-                game_data.check_xml(out / package.TEST_ROOT, None)
-            where.unlink()
-            with self.assertRaisesRegex(ValueError, "unresolved regions"):
-                game_data.check_xml(out / package.TEST_ROOT, None)
+            self._reject_custom_regions(out, binding, before)
         ET.SubElement(root[7], "StartingStructures")
         with self.assertRaises(ValueError):
             package._commission_towns(root)
@@ -1738,6 +1770,26 @@ class FinishTest(unittest.TestCase):
         self.assertIn(package.LUA + "V2/Mechanics/carry.lua", files)
         self.assertNotIn(folder + "V2_TESTSalvage.lua", files)
         self.assertEqual(ET.fromstring(files[META]).findtext("ModInfo/Name"), "V2_TEST carry")
+        with self.assertRaisesRegex(ValueError, "TEST content"):
+            package.player_only(files)
+
+    def test_roster_captures_both_point_lists_without_recreation(self):
+        with daily_workspace(), patch.object(package, "_allied_instance", return_value="CAMPAIGN_STRATEGIC_ALLIES_01"):
+            out = package.WORK / "TEST"
+            out.mkdir()
+            seen = []
+            package.roster_archive("HEAD", out, seen.append)
+            files = package.readback(seen[0])
+        folder = package.LUA + "MapScripts/"
+        entry = files[folder + "V2_FrontA.lua"]
+        self.assertIn(b"'offer',11,require('MapScripts.V2_TESTCarry')", entry)
+        self.assertIn(b"nil,nil,require('MapScripts.V2_TESTLinks')", entry)
+        self.assertNotIn(folder + "V2_TESTPlace.lua", files)
+        self.assertNotIn(folder + "V2_TESTWound.lua", files)
+        data = files[package.LUA + "V2/Mechanics/carryData.lua"]
+        self.assertIn(b"roster = true,", data)
+        self.assertIn(b"limit = 192,", data)
+        self.assertEqual(ET.fromstring(files[META]).findtext("ModInfo/Name"), "V2_TEST c2")
         with self.assertRaisesRegex(ValueError, "TEST content"):
             package.player_only(files)
 

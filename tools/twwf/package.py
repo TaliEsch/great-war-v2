@@ -364,14 +364,13 @@ SITE_TEXT = {
 }
 DEPOT_FACTIONS = ("Faction1_Strategic", "Faction2_Strategic")
 DEPOT_TECH = "TECH_NODE_Storage_And_Preservation_1"
+WORKS_ID = "STRATEGIC_STRUCTURE_V2_Depot_Site"
 
 
-def _unlocks(*, site=False, ready=False):
+def _unlocks(extra=None):
     """The entire collection being replaced, before or after adding the site."""
-    opening = '<FactionBuildableTypesUnlocked overwrite="">' if site or ready else "<FactionBuildableTypesUnlocked>"
-    types = (f"<entry>{SITE_ID}</entry>" if site else "") + f"<entry>{DEPOT_ID}</entry>"
-    if ready:
-        types += f"<entry>{READY_ID}</entry>"
+    opening = '<FactionBuildableTypesUnlocked overwrite="">' if extra else "<FactionBuildableTypesUnlocked>"
+    types = (f"<entry>{extra}</entry>" if extra else "") + f"<entry>{DEPOT_ID}</entry>"
     entries = (f"<entry><Faction>{name}</Faction><Types>{types}</Types></entry>" for name in DEPOT_FACTIONS)
     return opening + "".join(entries) + "</FactionBuildableTypesUnlocked>"
 
@@ -413,7 +412,7 @@ def _depot_lists(xml):
     tech = ET.parse(xml / "Objects/Strategic/Strategic_Tech_Tree_Objects.xml")
     (node,) = tech.findall(f"ObjectTypeClass[@Name='{DEPOT_TECH}']")
     require(node.get("Classification") == "TechTreeNode")
-    _stock_xml(node, "TechTreeNodeComponent/FactionBuildableTypesUnlocked", _unlocks(site=False))
+    _stock_xml(node, "TechTreeNodeComponent/FactionBuildableTypesUnlocked", _unlocks())
 
 
 def depot_stock(src):
@@ -469,13 +468,13 @@ def _depot_request(*, historical):
 
 def _depot_access(extra):
     """Apply the same extra build registration to both factions and their shared unlock."""
-    require(extra in (SITE_ID, READY_ID))
+    require(extra in (SITE_ID, WORKS_ID))
     factions = "".join(
         f'<ObjectTypeClass Name="{name}" Modify=""><FactionComponent><BuildableStrategicStructureObjects append="">'
         f"<entry>{extra}</entry></BuildableStrategicStructureObjects></FactionComponent></ObjectTypeClass>"
         for name in DEPOT_FACTIONS
     )
-    unlocks = _unlocks(site=extra == SITE_ID, ready=extra == READY_ID)
+    unlocks = _unlocks(extra)
     return (
         f'{factions}<ObjectTypeClass Name="{DEPOT_TECH}" Modify=""><TechTreeNodeComponent>{unlocks}'
         "</TechTreeNodeComponent></ObjectTypeClass>"
@@ -965,6 +964,7 @@ ENTRENCH_GUIDE = "docs/tests/entrench.md"
 LINE_GUIDE = "docs/tests/line.md"
 HELD_GUIDE = "docs/tests/held-dig.md"
 RELOAD_GUIDE = "docs/tests/restart.md"
+ROSTER_GUIDE = "docs/tests/roster.md"
 CARRY_GUIDE = "docs/tests/carry.md"
 COMMISSION_GUIDE = "docs/tests/commission.md"
 BREAD_GUIDE = "docs/tests/bread.md"
@@ -1593,6 +1593,27 @@ def carry_archive(rev, out, validate):
     return _test_archive(rev, out, files, "carry", validate)
 
 
+def roster_archive(rev, out, validate):
+    """Both kinds of trench plus the two command anchors. No wound or field request."""
+    files = _offer_observer(rev, "Carry")
+    _register_probe(rev, _allied_instance(), files, "Return", [Path(FRONT_LEAVES).name])
+    folder = LUA + "MapScripts/"
+    script = "tools/lua/V2_TESTLinks.lua"
+    files[folder + Path(script).name] = snapshot(rev, [script])[script]
+    entry = folder + "V2_FrontA.lua"
+    observer = b"require('MapScripts.V2_TESTWork'))"
+    require(files[entry].count(observer) == 1)
+    files[entry] = files[entry].replace(observer, observer[:-1] + b",nil,nil,require('MapScripts.V2_TESTLinks'))")
+    data = LUA + "V2/Mechanics/carryData.lua"
+    for key, value in ((b"limit = 128,", b"limit = 192,"), (b"roster = false,", b"roster = true,")):
+        require(files[data].count(key) == 1)
+        files[data] = files[data].replace(key, value)
+    _test_identity(
+        files, "c2", "Allied May 1916. Check the trench network before and after battle.", "TRENCH   /   LINKS"
+    )
+    return _test_archive(rev, out, files, "c2", validate)
+
+
 def _wound(files, rev, *, restart):
     scripts = snapshot(rev, ["tools/lua/V2_TESTWound.lua", "tools/lua/V2_TESTDeploy.lua"])
     files.update({LUA + "MapScripts/" + Path(k).name: blob for k, blob in scripts.items()})
@@ -2028,8 +2049,7 @@ def _allied_files(rev, rule, binding_name):
     (binding,) = ET.fromstring(files[entry])
     require(binding.attrib == {"Name": name, "Modify": ""})
     require(binding.findtext("LuaMapScriptName") == rf"lua\MapScripts\V2_{rule.title()}.lua")
-    if rule == "commission":
-        require(binding.findtext("StrategicRegionsFileName") == r"Strategic\V2_Regions_1916.xml")
+    require([node.tag for node in binding] == ["LuaMapScriptName"])
     links = ET.Element("ModConfigs")
     config = ET.SubElement(links, "ModConfig")
     for group, key in (("AdditionalGameObjectXMLFiles", event), ("AdditionalInstancesXMLFiles", entry)):
@@ -2039,11 +2059,7 @@ def _allied_files(rev, rule, binding_name):
     return files
 
 
-READY_ID = "STRATEGIC_STRUCTURE_V2_Supply_Depot_01_Ready"
-REGIONS = "Data/XML/Strategic/V2_Regions_1916.xml"
-REGION_DIGEST = "fbdbf907d4b5fa47308ba7335ece8ccf05fe3d3a3594ebd3a6f1256f975a5b3a"
-
-
+REGION_DIGEST = "6596fdc3608a196a2b7a29ae430171b008e95315afd39111362e373149b59ad1"
 REGION_COUNT, TOWN_COUNT, OPEN_DEPOTS = 149, 105, 21
 
 
@@ -2072,22 +2088,26 @@ def _commission_towns(root):
 def _commission_start(src):
     depot_stock(src)
     stock = (src / "xml/Strategic/Regions_1916.xml").read_bytes()
-    # Pin the complete resulting file, including untouched corps, spacers, owners and higher tiers.
-    require(stock.count(DEPOT_ID.encode()) == OPEN_DEPOTS)
-    campaign = stock.replace(DEPOT_ID.encode(), READY_ID.encode())
-    require(digest(campaign) == REGION_DIGEST)
-    return campaign
+    require(stock.count(DEPOT_ID.encode()) == OPEN_DEPOTS and digest(stock) == REGION_DIGEST)
+    instances = ET.parse(src / "xml/Instances.xml")
+    (start,) = instances.findall("Instance[@Name='CAMPAIGN_STRATEGIC_ALLIES_01']/StartingTechMap")
+    # The working I must net to zero for either player. Check both unlocks before sealing.
+    require(len(start) == len(DEPOT_FACTIONS))
+    for faction in DEPOT_FACTIONS:
+        (faction_tech,) = start.findall(f"Entry[Key='{faction}']/Value")
+        tech = [node.text.strip() for node in faction_tech.findall("Entry")]
+        require(tech.count(DEPOT_TECH) == 1 and tech.count("TECH_NODE_Sourced_Materials_1") == 1)
+    return _commission_towns(ET.fromstring(stock))
 
 
 def commission_archive(rev, out, validate):
     """Pay for the works first. Preserve all already-open depots in the private Allied start."""
     files = _allied_files(rev, "commission", "Works")
-    files[REGIONS] = _commission_start(WORK / "game/ModTools/src")
+    towns = _commission_start(WORK / "game/ModTools/src")
     objects = "Data/XML/V2_Commission.xml"
     tree = ET.fromstring(files[objects])
-    tree.extend(ET.fromstring(f"<ObjectTypeList>{_depot_access(READY_ID)}</ObjectTypeList>"))
+    tree.extend(ET.fromstring(f"<ObjectTypeList>{_depot_access(WORKS_ID)}</ObjectTypeList>"))
     files[objects] = xml_bytes(tree)
-    towns = _commission_towns(ET.fromstring(files[REGIONS]))
     key = LUA + "V2/Mechanics/commissionData.lua"
     controls = b"{ 8, 34 }"
     require(files[key].count(controls) == 1)
@@ -2192,6 +2212,7 @@ def _test_archive(rev, out, files, name, validate):
         "c6": RELOAD_GUIDE,
         "recreate": HELD_GUIDE,
         "carry": CARRY_GUIDE,
+        "c2": ROSTER_GUIDE,
         "switch": SWITCH_GUIDE,
         "omit": SWITCH_GUIDE,
         "salvage": SALVAGE_GUIDE,
