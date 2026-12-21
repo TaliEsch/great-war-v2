@@ -1,4 +1,4 @@
-# Lead handoff · 21 Dec 2026 · 02:23 UTC
+# Lead handoff · 21 Dec 2026 · 02:41 UTC
 
 ## Current state
 - **[7/14 verified](PROGRESS.md), 0/8 complete systems.** Latest [Bread for Amiens](docs/tests/E104.md) 21 Dec 01:13 UTC. Growth due **23 Dec 01:13 UTC**.
@@ -16,6 +16,7 @@
 - [Engine condition](OWNER-DECISIONS.md#19-dec--deep-front-engine-condition): the owner accepted the two failed remap variants. Missing callback or setup stop is not failure. After an in-game bridge pass, cut features may use the Lua bridge. No sandbox escape, three-layer rule, signed installer for players. Owner-only builds may use the guarded local install. Separate modules require Claude’s verified engine-only finding **and** direction. One guarded host, C/C++ gates #400. [MPL-2.0 scope](NOTICE.md) #401, no publishing.
 
 ## Workers in flight
+- [P116/E106](workers/P116-contract.md) prepared, not released. Ordinary rehearsal only. No trench or Supply change.
 - [P115/E105](docs/tests/E105.md), P113/E103 and P114/E104 finished and retired. No active play claim. Ordinary slot available; coordinate before repinning.
 - [P110/E100](docs/tests/E100.md) read the deployment sites. [P111b](docs/tests/E101.md) reproduced the crash without the link. Never replay that archive. [P112](docs/tests/E102.md) completed two ordinary writes but failed normal exit. All three pairs retired. P107e/f then passed the [restart control](docs/tests/token.md#result--20-dec) with short rows.
 - W90, P104 and E94 finished. [No receipts under the old method](docs/tests/E94.md). Do not replay it.

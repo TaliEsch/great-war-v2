@@ -1,5 +1,6 @@
 # V2 rules · campaign and tactical reducers
 ## Interface
+- [Parapet](parapet.lua): round 0 `offer` then two `answer` signals on an unchanged quote. One turn or keep, no effect. Missing, mismatched or expired confirmation cannot authorize an order.
 - [Bread](bread.lua): round 18 only. Check intro then grant, each shown and closed. Only `ready` with unchanged opening can request the Amiens card. Phase 5 is terminal. No resource intents.
 - [Carry](carry.lua): offline `carry_return` at round 0. One confirmed first Thionville report, 1–128 firing trenches. C3 and C4 store Begin rows. `original` requires one intact, empty German Basic near X. `witness` matches its identity, checks closing HP (800, or exactly 401.5 for C4) and translates the centre by −20,800 Y. `row` formats one work; `encode` and `decode` check the whole packet. Validate identical fields on load. No links, handles, placement or intents. See [C2](../../../../../../../docs/tests/carry.md).
 - [Depth](depth.lua): fresh round-zero root per `depth_order`. One `opening` reading or a `return` with `before`, `settled`, `order` and continuous native history; same 19→32 owners and direction. Only two manual controls: Minor Loss or Great Victory still at 4/4 keeps the first ground; Great Victory with settled 4→3 still at 3 chooses the second. `false` closes an inconclusive order. No live binding or intents.
@@ -31,7 +32,6 @@
   Empty late starts grant nothing. Only settlement confirms use; no retry or renewal.
 - Orders: first visible feasible challenge locks one home. No retry; only natural expiry can confirm a hold.
   Fresh root per battle. Forced live timeout voids; discontinuity is silent. Send `orders_gap` on load or uncertainty.
-
 ## Side effects
 - Block emits no operation. Its one decision is a target for the original allocation, not an order or an arrival. `tools/lua/block.lua` tests the rule; no live binding here.
 - Relief emits no intents. `text(state,cfg)` formats progress or a terminal row for [Handover](../../MapScripts/V2_Handover.lua).
