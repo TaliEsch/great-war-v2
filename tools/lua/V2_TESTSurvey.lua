@@ -19,6 +19,7 @@ end
 -- Before ground selection, MapData does not yet advertise campaign mode.
 -- Consume the first opportunity even on error: a retry could be looking at a rebuild.
 local earliest, sites, pages, state
+local elapsed, observeAt = 0, 0
 local fill = FillTrenchDataByInstance
 if type(fill) == 'function' then
     function FillTrenchDataByInstance(...)
@@ -62,6 +63,9 @@ local function displaySites()
         return
     end
     if not pages then
+        if elapsed ~= observeAt then
+            return
+        end
         pages = { 'Sites ?', 'Map ?' }
         local readings = sites(read, bounds)
         local ok, first = pcall(state)
@@ -125,6 +129,10 @@ end
 local function onTick()
     -- No new timer. Count completed stock calls, not wall time.
     if ready then
+        -- Advance even on a missing campaign marker. Never read on a later tick.
+        if sites and not pages then
+            elapsed = elapsed + 1
+        end
         half = not half
         if not half then
             refresh()
@@ -149,7 +157,9 @@ if type(tick) == 'function' then
         return after(onTick, nil, tick(...))
     end
 end
-return function(reader, low, high, site_reader, saved)
+return function(reader, low, high, site_reader, saved, delay)
+    -- The Joints observation waits for ten completed stock ticks. Sites still reads at setup.
+    observeAt = delay or 0
     bounds, sites, state = reader, site_reader, saved
     if low ~= nil or high ~= nil then
         x, y, dig = low, high, true

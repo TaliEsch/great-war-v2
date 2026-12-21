@@ -1119,9 +1119,9 @@ def sites_files(rev, *, joints=False):
             files[path] = snapshot(rev, ["mod/" + path])["mod/" + path]
         args = (
             b"nil,nil,nil,require('MapScripts.V2_TESTJoints')(require('MapScripts.V2_Joints'),"
-            b"require('V2.Mechanics.carryData')),state"
+            b"require('V2.Mechanics.carryData')),state,10"
         )
-        _test_identity(files, "joints", "Read the ends of three trenches behind X. No orders.", "FIELD   /   JOINTS")
+        _test_identity(files, "joints", "Read three trenches behind X at tick ten. No orders.", "JOINTS   /   D10")
     else:
         args = b"require('MapScripts.V2_TESTBounds'),nil,nil,require('MapScripts.V2_TESTSites'),state"
         _test_identity(files, "sites", "Read Thionville deployment sites. No orders on the field.", "FIELD   /   SITES")

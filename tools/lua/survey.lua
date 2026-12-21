@@ -491,7 +491,7 @@ local function unusualJoints(refs, points, query, render, read)
     end
     points[0], points.all = many, { refs[101], unpack(many) }
     local rows = render(read)
-    confirm(#rows == 6 and rows[1] == 'X links +5 self 00')
+    confirm(#rows == 8 and rows[1] == 'X links +5 self 00')
     for i = 7, 16 do
         many[i] = { id = 104 + i }
     end
@@ -510,10 +510,11 @@ local function jointRows(env)
     local render = load('tools/lua/V2_TESTJoints.lua', env)(query, cfg)
     local read = load('tools/lua/V2_TESTWork.lua', env)
     local rows = render(read)
-    confirm(#rows == 8 and rows[1] == 'X links +1 self 00' and rows[2] == 'X #102 3380,13220')
+    confirm(#rows == 10 and rows[1] == 'X links +1 self 00' and rows[2] == 'X #102 3380,13220')
     confirm(rows[3] == 'W #101 1460,13220' and rows[4] == 'X>W 01 W>X 10')
     confirm(rows[5] == 'E #103 5300,13220' and rows[6] == 'X>E 10 E>X 01')
     confirm(rows[7] == '+1 #104 X>10' and rows[8] == 'C01 4100,12820')
+    confirm(rows[9] == 'D10 F3 B2 3' and rows[10] == 'W:ok X:ok E:ok')
     unusualJoints(refs, points, query, render, read)
     local before = points.all
     points.all = { refs[101] }
@@ -526,15 +527,73 @@ local function jointRows(env)
     points.all[4] = refs[102]
     confirm(render(read)[1] == 'X links +1 self 01')
     refs[101].facing = 90
-    confirm(render(read)[1] == 'X links ?')
+    confirm(render(read)[2] == 'W:dir X:ok E:ok')
     refs[101].facing = 270
     refs[104].expired = true
-    confirm(not pcall(query, 102) and render(read)[1] == 'X links ?')
+    confirm(not pcall(query, 102) and render(read)[1] == 'D10 Work ?id')
     confirm(not pcall(query, 32767) and not pcall(query, 104) and not pcall(query, 1))
     env.PGGame.Collect_Trench_Objects_Connected_To_Point = nil
     confirm(not pcall(query, 102))
     return rows
 end
+
+local function missingLine()
+    local env = environment()
+    local refs, _, calls = jointsFixture(env)
+    local read = load('tools/lua/V2_TESTWork.lua', env)
+    local cfg = { siteX = 3380, siteY = 13220 }
+    local render =
+        load('tools/lua/V2_TESTJoints.lua', env)(env.PGGame.Collect_Trench_Objects_Connected_To_Point, cfg)
+    refs[101].x, refs[102].name, refs[103].Damaged = 1458, 'Firing_Trench_Basic_01', true
+    local rows = render(read)
+    confirm(#rows == 2 and rows[1] == 'D10 F3 B2 2' and rows[2] == 'W:- X:B01 E:011')
+    refs[101].owner, refs[101].x, refs[103].x = env.MapData.SideAInfo.PlayerRef, 1460, 3380
+    confirm(render(read)[2] == 'W:F1 X:dup E:-')
+    env.PGGame.Get_Object_By_Name = function() end
+    confirm(render(read)[1] == 'D10 Work ?hq')
+    confirm(render(false)[1] == 'D10 error' and calls() == 0)
+end
+missingLine()
+
+local function delayed(fault)
+    local _, env = fixture('unbound')
+    local ticks, reads = 0, 0
+    local function census()
+        confirm(ticks == 10)
+        reads = reads + 1
+        error('failed census')
+    end
+    env.CTrenchPauseTimer = function()
+        ticks = ticks + 1
+    end
+    env.GamePhaseStarted_Handler = function() end
+    env.SetObjectiveText = env.GamePhaseStarted_Handler
+    load(survey, env)(nil, nil, nil, census, nil, 10)
+    env.GamePhaseStarted_Handler(pre)
+    env.CTrenchPauseTimer()
+    ticks = 0
+    env.MapData.CurrentModeStringCheck = 'CAMPAIGN'
+    env.SetObjectiveText()
+    for _ = 1, 9 do
+        env.CTrenchPauseTimer()
+    end
+    confirm(reads == 0)
+    env.SetObjectiveText()
+    if fault == 'battle' then
+        env.GamePhaseStarted_Handler(live)
+    elseif fault == 'mode' then
+        env.MapData.CurrentModeStringCheck = nil
+    end
+    env.CTrenchPauseTimer()
+    env.MapData.CurrentModeStringCheck = 'CAMPAIGN'
+    for _ = 1, 20 do
+        env.CTrenchPauseTimer()
+    end
+    confirm(reads == (fault and 0 or 1))
+end
+delayed()
+delayed('mode')
+delayed('battle')
 
 local function pages(env, hud, rows, count, calls)
     env.PGGame.Get_Player_Supply = function()
@@ -624,8 +683,14 @@ local function verifyPages()
         env.PGGame, env.MapData = game, data
         env.GamePhaseStarted_Handler(pre)
         local hud = verify()
+        for _ = 1, 9 do
+            env.CTrenchPauseTimer()
+        end
+        confirm(count() == 0)
+        env.CTrenchPauseTimer()
+        confirm(count() == 9)
         refs[102].expired = true
-        expected[9], expected[10] = 'Sites / setup', 'V2_TEST T18 Y1916 M5 local A/B 101/?'
+        expected[11], expected[12] = 'Sites / setup', 'V2_TEST T18 Y1916 M5 local A/B 101/?'
         pages(env, hud, expected, count, 9)
     end
 end

@@ -1,14 +1,35 @@
 -- One pre-battle snapshot. Do not treat proximity, an exposed socket or a path as an attachment.
+-- P118 could not distinguish missing centres from a changed line. Keep the
+-- reasons per site, but never use an incomplete census to query a connection.
+local function status(previous, tag, angle, owner, flags)
+    if previous then
+        return 'dup'
+    elseif tag ~= 'B' then
+        return tag
+    elseif owner ~= 'F2' then
+        return owner
+    elseif flags ~= '001' then
+        return flags
+    elseif not angle or math.abs(angle - 270) >= 0.5 then
+        return 'dir'
+    end
+    return 'ok'
+end
+
 local function layout(read, cfg)
-    local buildings, line = {}, {}
+    local buildings, line, checks = {}, {}, {}
+    local total, basic = 0, 0
     local function firing(id, tag, x, y, angle, owner, flags)
+        total = total + 1
+        if tag == 'B' and owner == 'F2' then
+            basic = basic + 1
+        end
         if math.abs(y - cfg.siteY) > 1 then
             return
         end
         for i, key in ipairs({ 'W', 'X', 'E' }) do
             if math.abs(x - cfg.siteX - (i - 2) * 1920) <= 1 then
-                assert(not line[key] and tag == 'B' and owner == 'F2' and flags == '001', 'changed line')
-                assert(angle and math.abs(angle - 270) < 0.5, 'not south')
+                checks[key] = status(checks[key], tag, angle, owner, flags)
                 line[key] = id
             end
         end
@@ -18,8 +39,16 @@ local function layout(read, cfg)
             { name = name, point = string.format('%d,%d', math.floor(x + 0.5), math.floor(y + 0.5)) }
     end
     local result = read(-20000, 20000, true, visit, firing)
-    assert(result:sub(1, 1) ~= '?' and line.W and line.X and line.E, 'incomplete line')
-    return line, buildings
+    if result:sub(1, 1) == '?' then
+        return nil, nil, { 'D10 Work ' .. result, 'No census' }
+    end
+    local counts = 'D10 F' .. total .. ' B2 ' .. basic
+    local sites = 'W:' .. (checks.W or '-') .. ' X:' .. (checks.X or '-') .. ' E:' .. (checks.E or '-')
+    local rows = { counts, sites }
+    if checks.W ~= 'ok' or checks.X ~= 'ok' or checks.E ~= 'ok' then
+        return nil, nil, rows
+    end
+    return line, buildings, rows
 end
 
 -- Keep the three readings independent. A failed wing must not mask a readable centre.
@@ -65,7 +94,10 @@ local function extra(rows, buildings, centre, line)
 end
 
 local function survey(read, query, cfg)
-    local line, buildings = layout(read, cfg)
+    local line, buildings, census = layout(read, cfg)
+    if not line or not buildings then
+        return census
+    end
     local ends = gather(query, line)
     local rows = { '', 'X #' .. line.X .. ' ' .. buildings[line.X].point }
     for _, key in ipairs({ 'W', 'E' }) do
@@ -81,12 +113,13 @@ local function survey(read, query, cfg)
             .. mask(ends[key], line.X)
     end
     extra(rows, buildings, ends.X, line)
+    rows[#rows + 1], rows[#rows + 2] = census[1], census[2]
     return rows
 end
 
 return function(query, cfg)
     return function(read)
         local ok, rows = pcall(survey, read, query, cfg)
-        return ok and rows or { 'X links ?', 'Check line' }
+        return ok and rows or { 'D10 error', 'Check reader' }
     end
 end

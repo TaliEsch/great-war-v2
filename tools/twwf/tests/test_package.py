@@ -1442,7 +1442,7 @@ class FinishTest(unittest.TestCase):
             sites[a].split(b"require('MapScripts.V2_TESTSurvey')")[0]
             + (
                 b"require('MapScripts.V2_TESTSurvey')(nil,nil,nil,require('MapScripts.V2_TESTJoints')("
-                b"require('MapScripts.V2_Joints'),require('V2.Mechanics.carryData')),state)\n"
+                b"require('MapScripts.V2_Joints'),require('V2.Mechanics.carryData')),state,10)\n"
             ),
         )
         with self.assertRaisesRegex(ValueError, "TEST content"):
