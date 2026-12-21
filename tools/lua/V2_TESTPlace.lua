@@ -160,7 +160,9 @@ return function(read, wound, prompt)
     local fill, objective = FillTrenchDataByInstance, SetObjectiveText
     local attempted, inspect = false, nil
     local function measure(phase)
-        if not inspect then return end
+        if not inspect then
+            return
+        end
         local ok, survey = pcall(inspect, phase)
         if ok then
             return survey

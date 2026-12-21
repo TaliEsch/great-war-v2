@@ -2,7 +2,7 @@
 return function(confirm, host, source)
     local load, sandbox, restricted = host(source)
     local card, pre = 'V2_TURN_AT_X', 'GAME_PHASE_TACTICAL_PRE_BATTLE'
-    local function vote(env, offer, survey, fault, pay, count)
+    local function respond(env, offer, survey, fault, pay, count)
         local event = { PhaseName = pre }
         local a, b, c = env.GamePhaseStarted_Handler(event, nil, 3)
         confirm(a == event and b == nil and c == 3)
@@ -80,7 +80,9 @@ return function(confirm, host, source)
             calls = calls + 1
             confirm(check == survey and price == 1 and angle == 90.022003173828125)
         end)
-        vote(env, offer, survey, fault, pay, function() return calls end)
+        respond(env, offer, survey, fault, pay, function()
+            return calls
+        end)
         confirm(prompts == ((fault == 'reserve' or fault == 'duplicate phase') and 0 or 1), fault)
         confirm(signals == 3 and phases >= 1 and calls == (pay and fault == 'normal' and 1 or 0), fault)
     end
