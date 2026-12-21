@@ -55,32 +55,104 @@ end
 
 local function test_persona()
     local observe = load(root .. 'V2_TESTPersona.lua', sandbox())
-    local gd = { OffensiveMode = true, V2PersonaId = 'IRON_BASTION' }
-    local params = { persona_id = gd.V2PersonaId, free_vision = false, fog_honest = true }
-    local got
+    local gd = {
+        OffensiveMode = true,
+        V2FortifyDoctrine = 'fixed',
+        Currency_CampaignMinimumSupplement = 0,
+        Currency_SpurPurchaseMinimumSupplement = 0,
+        Currency_TrenchPurchaseMinimumSupplement = 0,
+        Currency_CommunicationsTrenchPurchaseMinimumSupplement = 0,
+    }
+    local params = { persona_id = 'IRON_BASTION', free_vision = false, fog_honest = true }
+    local merged = { free_vision = false, fog_honest = true }
+    local got, restored, removed, ack = '', false, false, true
     local function emit(key)
         got = key
+        return ack
     end
-    local function nop() end
-    local strategy = { install = nop, on_init = nop, rehydrate = nop }
+    local function chosen()
+        gd.V2PersonaId = 'IRON_BASTION'
+    end
+    local strategy = {
+        id = 'v2_persona_attack',
+        install = function() end,
+        on_init = chosen,
+        rehydrate = chosen,
+        uninstall = function()
+            removed = true
+        end,
+    }
+    local host = {
+        profile = function()
+            return { chosen_id = 'IRON_BASTION', merged = merged }
+        end,
+        restore_stock_methods = function()
+            restored = true
+        end,
+        zero_supplement_cheats = function()
+            gd.Currency_CampaignMinimumSupplement = 0
+        end,
+    }
     local function expect(reload, key, passed)
-        got = nil
-        confirm(observe(strategy, {}, params, reload, gd, emit) == passed)
+        got, restored, removed = '', false, false
+        host.active_strategy, host.disabled = strategy, false
+        confirm(observe.activate(host, {}, params, reload, gd, emit) == passed)
         confirm(got == 'AI.V2_TEST_' .. key)
+        confirm(restored ~= passed and removed ~= passed and host.disabled ~= passed)
+        confirm((host.active_strategy == strategy) == passed and (gd.V2PersonaId ~= nil) == passed)
     end
+    confirm(observe.delegate(true, true, emit) and got == 'AI.V2_TEST_delegate_ok')
+    confirm(not observe.delegate(true, false, emit) and got == 'AI.V2_TEST_delegate_fallback')
+    confirm(not observe.delegate(false, false, emit) and got == 'AI.V2_TEST_delegate_fault')
     expect(false, 'attack_bastion', true)
-    gd.OffensiveMode = false
+    gd.OffensiveMode, strategy.id = false, 'v2_persona_defense'
     expect(false, 'defend_bastion', true)
     expect(true, 'reload_bastion', true)
+    confirm(observe.fortify(gd, params.persona_id, emit) and got == 'AI.V2_TEST_fortify_bastion')
+    gd.V2FortifyDoctrine = ''
+    confirm(not observe.fortify(gd, params.persona_id, emit) and got == 'AI.V2_TEST_fortify_fault')
+    local calls = 0
+    local stock = {
+        orig_purchase_trenches = function(x)
+            calls = calls + 1
+            return x
+        end,
+    }
+    confirm(observe.stock_fortify(stock, emit, false, 3) == 3 and got == 'AI.V2_TEST_fortify_fallback')
+    confirm(
+        not observe.stock_fortify(stock, emit, true, 3) and calls == 1 and got == 'AI.V2_TEST_fortify_fault'
+    )
+    confirm(not observe.stock_fortify({}, emit, false) and got == 'AI.V2_TEST_fortify_fault')
     params.free_vision = true
-    expect(false, 'defend_fault', false)
-    params.free_vision = false
+    expect(false, 'defend_fallback', false)
+    params.free_vision, merged.fog_honest = false, false
+    expect(false, 'defend_fallback', false)
+    merged.fog_honest, gd.Currency_CampaignMinimumSupplement = true, 1
+    expect(false, 'defend_fallback', false)
+    confirm(gd.Currency_CampaignMinimumSupplement == 0)
     params.persona_id = 'SIEGE_BREAKER'
-    expect(false, 'defend_fault', false)
-    gd.V2PersonaId = params.persona_id
-    strategy.rehydrate = error
-    expect(true, 'reload_fault', false)
+    expect(false, 'defend_fallback', false)
+    params.persona_id, ack = 'IRON_BASTION', false
+    expect(false, 'defend_fallback', false)
+    ack, strategy.rehydrate = true, error
+    expect(true, 'reload_fallback', false)
     strategy.install = error
+    expect(false, 'defend_fallback', false)
+    local clear = host.zero_supplement_cheats
+    host.zero_supplement_cheats = error
+    expect(false, 'defend_fault', false)
+    host.zero_supplement_cheats = clear
+    local uninstall = strategy.uninstall
+    strategy.uninstall = function()
+        removed = true
+        error('failed uninstall')
+    end
+    expect(false, 'defend_fault', false)
+    strategy.uninstall = uninstall
+    host.restore_stock_methods = function()
+        restored = true
+        error('failed restore')
+    end
     expect(false, 'defend_fault', false)
 end
 
@@ -107,27 +179,139 @@ local function measure_env(env, receipts)
     end
 end
 
-local function measure(offense)
+local function pair(receipts, n, key)
+    confirm(receipts[n] == 'AI.V2_TEST_' .. key and receipts[n + 1] == receipts[n] .. '_ack', receipts[n])
+end
+
+local function measure(offense, id, expected)
     local env, receipts = restricted:new():get_sandbox_env(), {}
     measure_env(env, receipts)
+    local timers = 0
+    env.PG_Import('Design.Timer').Create = function()
+        timers = timers + 1
+        return { Start = function() end, Stop = function() end }
+    end
+    local function original() end
+    env.PG_Import('AI.OffenseManager').Init = original
+    env.PG_Import('AI.DefenseManager').AllocateDefenses = original
+    env.PG_Import('AI.PreBattleManager').PurchaseTrenches = original
     env.require('AI.V2_BestAI_Tactical')
+    pair(receipts, 1, 'delegate_ok')
     confirm(env.InitializeAI == env.V2_BestAI_InitializeAI and type(env.InitializeAI) == 'function')
     local gd = { PlayerFaction = 'Faction2', OffensiveMode = offense }
     env.AIData = gd
-    confirm(env.V2_BestAI_ActivateFromAIData(false), receipts[1])
-    local key =
-        confirm(receipts[1]:match(offense and '^AI%.V2_TEST_attack_(%w+)$' or '^AI%.V2_TEST_defend_(%w+)$'))
-    confirm(
-        key ~= 'fault'
-            and gd.Currency_CampaignMinimumSupplement == 0
-            and gd.Currency_SpurPurchaseMinimumSupplement == 0
-    )
+    local host = env.V2_TacEntry_Host()
+    local strategy = offense and host.PersonaAttack or host.PersonaDefense
+    local init = strategy.on_init
+    strategy.on_init = function(...)
+        confirm(not env.V2_BestAI_ActivateFromAIData(false))
+        return init(...)
+    end
+    env.V2_BestAI_SelectPersonaFromAIData().persona_id = id
+    env.OffenseManager:Init(5, gd)
+    confirm(gd.V2PersonaId == id, receipts[3])
+    local role = offense and 'attack_' or 'defend_'
+    local key = confirm(receipts[3]:match('^AI%.V2_TEST_' .. role .. '(%w+)$'))
+    pair(receipts, 3, role .. key)
+    confirm(key == expected and timers > 0)
+    local started = timers
+    confirm(gd.Currency_CampaignMinimumSupplement == 0 and gd.Currency_SpurPurchaseMinimumSupplement == 0)
     confirm(
         gd.Currency_TrenchPurchaseMinimumSupplement == 0
             and gd.Currency_CommunicationsTrenchPurchaseMinimumSupplement == 0
     )
-    confirm(env.V2_BestAI_ActivateFromAIData(false) and #receipts == 1)
-    confirm(env.V2_BestAI_ActivateFromAIData(true) and receipts[2] == 'AI.V2_TEST_reload_' .. key)
+    confirm(env.V2_BestAI_ActivateFromAIData(false) and #receipts == 4)
+    confirm(env.V2_BestAI_ActivateFromAIData(true))
+    pair(receipts, 5, 'reload_' .. key)
+    confirm(started == timers)
+    host.active_strategy.rehydrate = error
+    confirm(not env.V2_BestAI_ActivateFromAIData(true))
+    pair(receipts, 7, 'reload_fallback')
+    confirm(host.disabled and not host.active_strategy and not gd.V2PersonaId)
+    confirm(env.InitializeAI == host.stock_init and env.LoadGameplayData == host.orig_load_gameplay_data)
+    confirm(env.OffenseManager.Init == original and env.DefenseManager.AllocateDefenses == original)
+    confirm(env.PreBattleManager.PurchaseTrenches == original)
+    confirm(not env.V2_BestAI_ActivateFromAIData(false) and #receipts == 8)
+end
+
+local function missing(key, outcome)
+    local env, receipts = restricted:new():get_sandbox_env(), {}
+    measure_env(env, receipts)
+    local import = env.require
+    env.require = function(name)
+        if key == name then
+            error('missing module')
+        end
+        return import(name)
+    end
+    env.require('AI.V2_BestAI_Tactical')
+    pair(receipts, 1, 'delegate_' .. outcome)
+    confirm(
+        not env.V2_BestAI_InitializeAI and (type(env.InitializeAI) == 'function') == (outcome == 'fallback')
+    )
+end
+
+local function measured_setup()
+    local env, receipts = restricted:new():get_sandbox_env(), {}
+    measure_env(env, receipts)
+    env.require('AI.V2_BestAI_Tactical')
+    local host = env.V2_TacEntry_Host()
+    local timers = 0
+    env.Timer = {
+        Create = function(_, key)
+            confirm(key == 'V2BestAIDeferredActivate')
+            timers = timers + 1
+            return { Start = function() end }
+        end,
+    }
+    host.orig_om_init, host.stock_init = nil, nil
+    env.AIData = {}
+    env.InitializeAI(3)
+    env.InitializeAI(3)
+    confirm(timers == 1)
+    local gd = { PlayerFaction = 'Faction2', OffensiveMode = true, AllowTrenchSorting = true }
+    env.AIData = gd
+    host.zero_supplement_cheats(gd)
+    local fort = env.V2_PF_Host().Variety
+    local original = fort.run
+    local mode = 'success'
+    fort.run = function()
+        if mode ~= 'success' then
+            error(mode)
+        end
+        gd.V2FortifyDoctrine = 'fixed'
+        return 17
+    end
+    confirm(env.V2_BestAI_PurchaseTrenches({}, 3, 80, {}) == 17)
+    local name = confirm(receipts[3]:match('^AI%.V2_TEST_fortify_(%w+)$'))
+    confirm(name ~= 'fallback' and name ~= 'fault')
+    pair(receipts, 3, 'fortify_' .. name)
+    mode = 'refused'
+    host.orig_purchase_trenches = function()
+        return 11
+    end
+    confirm(env.V2_BestAI_PurchaseTrenches({}, 3, 80, {}) == 11)
+    pair(receipts, 5, 'fortify_fallback')
+    fort.run = original
+    local attempted = false
+    env.V2_FV_Host().PGGame = {
+        Get_Player_Currency = function()
+            return 800
+        end,
+    }
+    gd.ObjectsToTrack = { link = 'COMM' }
+    local manager = {
+        GetBaseObjectType = function(_, item)
+            return item
+        end,
+        SpawnAsset = function()
+            attempted = true
+            error('unconfirmed purchase')
+        end,
+    }
+    local layout = { { ObjectType = 'link', Position = { X = 0, Y = 600 } } }
+    confirm(not env.V2_BestAI_PurchaseTrenches(manager, 3, 800, layout) and attempted)
+    pair(receipts, 7, 'fortify_fault')
 end
 
 local function measured_wire()
@@ -212,9 +396,19 @@ end
 if arg[3] == 'ai' then
     test_perception()
     measured_points()
+    measured_setup()
+    missing('AI.TGWAI', 'fault')
+    missing('V2.AIHookSafe', 'fallback')
     measured_wire()
-    measure(true)
-    measure(false)
+    for id, name in pairs({
+        IRON_BASTION = 'bastion',
+        ELASTIC_COUNTERPUNCHER = 'elastic',
+        OPERATIONAL_OPPORTUNIST = 'opportunist',
+        SIEGE_BREAKER = 'siege',
+    }) do
+        measure(true, id, name)
+        measure(false, id, name)
+    end
     print('Tactical drill: both roles and reactivation; no native orders or save')
     return
 elseif not dir then
