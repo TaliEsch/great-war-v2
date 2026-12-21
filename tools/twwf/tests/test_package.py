@@ -1576,8 +1576,10 @@ class FinishTest(unittest.TestCase):
             damaged = package.advance_files("HEAD", damage=True)
         folder = package.LUA + "MapScripts/"
         wound = folder + "V2_TESTWound.lua"
+        deploy = folder + "V2_TESTDeploy.lua"
         control = package.LUA + "V2/Mechanics/carryData.lua"
-        self.assertEqual(damaged.keys() - clean.keys(), {wound})
+        self.assertEqual(damaged.keys() - clean.keys(), {wound, deploy})
+        self.assertEqual(damaged[deploy], Path("tools/lua/V2_TESTDeploy.lua").read_bytes())
         self.assertEqual([k for k, v in damaged.items() if b"Set_Object_Health" in v], [wound])
         self.assertEqual(damaged[wound], Path("tools/lua/V2_TESTWound.lua").read_bytes())
         self.assertEqual(ET.fromstring(damaged[META]).findtext("ModInfo/Name"), "V2_TEST c4")
@@ -1585,6 +1587,8 @@ class FinishTest(unittest.TestCase):
         for letter in "AB":
             key = folder + f"V2_Front{letter}.lua"
             fragment = b",require('MapScripts.V2_TESTWound')"
+            if letter == "B":
+                fragment += b",require('MapScripts.V2_TESTDeploy')"
             self.assertEqual(damaged[key].count(fragment), 1)
             self.assertEqual(damaged[key].replace(fragment, b""), clean[key])
         self.assertEqual(

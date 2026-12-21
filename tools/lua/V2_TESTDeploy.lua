@@ -1,0 +1,41 @@
+-- C4 only. The engine healed P108k between fill and deployment. Spend the first
+-- objective callback even if it arrives out of order. Never schedule our own timer.
+return function(check)
+    local phase, tick = GamePhaseStarted_Handler, CTrenchPauseTimer
+    if type(phase) ~= 'function' or type(tick) ~= 'function' then
+        return function() end
+    end
+    local active, closed, used, elapsed = false, false, false, nil
+    function GamePhaseStarted_Handler(...)
+        local data = ...
+        local name = type(data) == 'table' and data.PhaseName
+        local pre = name == 'GAME_PHASE_TACTICAL_PRE_BATTLE'
+        if active or not (pre or name == 'GAME_PHASE_TACTICAL_PRE_BATTLE_INIT') then
+            closed = true
+        end
+        active = not closed and pre
+        return phase(...)
+    end
+    local function completed(...)
+        if active and elapsed then
+            elapsed = elapsed + 1
+            if elapsed == 10 then
+                elapsed = nil
+                check('settled')
+            end
+        end
+        return ...
+    end
+    function CTrenchPauseTimer(...)
+        return completed(tick(...))
+    end
+    return function()
+        if used then
+            return
+        end
+        used = true
+        if active and check('restore') then
+            elapsed = 0
+        end
+    end
+end

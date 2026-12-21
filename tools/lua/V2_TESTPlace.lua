@@ -141,21 +141,32 @@ local function place(link, read, wound)
     if wound then
         -- Never touch a nudge, a charged placement or a different object.
         verify('pristine', '001', 800)
-        wound('restore', id, target.hp)
     end
     return function(phase)
+        if phase == 'restore' then
+            verify('ready', '001', 800)
+            wound('restore', id, target.hp)
+            verify('immediate', target.flags, target.hp)
+            return
+        end
         verify(phase, target.flags, target.hp)
     end
 end
 
-return function(read, wound)
+return function(read, wound, deploy)
     local fill, objective = FillTrenchDataByInstance, SetObjectiveText
     local attempted, inspect = false, nil
     local function measure(phase)
-        if inspect and not pcall(inspect, phase) then
-            pcall(V2Engine.Log, 'INFO', 'C3 ' .. phase .. ' mismatch')
+        if not inspect then
+            return false
         end
+        if not pcall(inspect, phase) then
+            pcall(V2Engine.Log, 'INFO', 'C3 ' .. phase .. ' mismatch')
+            return false
+        end
+        return true
     end
+    local ready = wound and deploy(measure)
     function FillTrenchDataByInstance()
         fill()
         if attempted or type(V2Engine) ~= 'table' then
@@ -168,10 +179,14 @@ return function(read, wound)
             return
         end
         inspect = check
-        measure('immediate')
+        if not ready then
+            measure('immediate')
+        end
     end
     local function after(...)
-        if inspect then
+        if ready then
+            ready()
+        elseif inspect then
             measure('deploy')
             inspect = nil
         end
