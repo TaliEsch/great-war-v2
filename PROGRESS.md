@@ -17,9 +17,11 @@
 ## Active slots
 
 1. **[Deep Front](docs/designs/deep-front.md#production-plan):** fixed maps by region and depth, then stock seasons. Preserve works and damage. Restored first on 18 Dec. Started 19 Dec 07:00:40 UTC, [P82](docs/tests/E72.md) exercised capture at 09:55. [P96/E86](docs/tests/E86.md): client crash. [S1](docs/tests/E93.md) lost the opponent after the [new trigger](ARCHITECTURE.md#switch-timing). Never launch the early seal. [Guarded DLL setup](OWNER-DECISIONS.md#20-dec--field-switch-and-lua-bridge), same mechanic. Defer wire. [P108i](docs/tests/advance.md) placed one trench. Visible damage, full networks, paid turning, both side entrances, depth reversal and save isolation remain. Check the full trench network next.
-2. **[Depot commissioning](PLAN.md#commissioning-a-depot) · [P122b](workers/P122-contract.md)** next after P123d, before the Deep Front network control or any further AI check. Next expected mechanic, target 21 Dec: one paid site, two locked turns and free manual commissioning. No replacement regions file. E28/E29 stay cut. No change to the growth deadline. The old AI clock is historical.
+2. **[Depot commissioning](PLAN.md#commissioning-a-depot) · [P122c](workers/P122-contract.md)** next after the operator stop, before the Deep Front network control or any further AI check. Next expected mechanic, target 21 Dec: one paid site, two locked turns and free manual commissioning. No replacement regions file. E28/E29 stay cut. No change to the growth deadline. The old AI clock is historical.
 
 ## Latest results · 21 Dec UTC
+
+- 21:59 · P122b stopped before checking Continue. The operator scheduled a check against the wrong clock. STOP acknowledged, client drained, 76.75°C peak, 67 files matched, removed and restored. No depot orders. Separate waits from views and keep the same stock-start kit.
 
 - 21:11 · P123d stopped before the menu despite a checked notice. Guard confirmed, 73.25°C peak, removed and restored. Of 71 complete final-client snapshots with the startup pair, nine ended there. All other 62 continued within 0.551 s. Use 30 seconds unchanged as a passive warning, not a diagnosis or permission to retry.
 
