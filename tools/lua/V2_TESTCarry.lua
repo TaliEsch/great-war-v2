@@ -40,8 +40,15 @@ end
 local function collect(link, read, runtime, cfg, ticket, first)
     local report, text = capture(link, read, runtime, cfg, ticket)
     if first then
-        assert(first.swept(), 'no surrender')
-        local target = runtime.modules[1].rule.witness(first.report, report, cfg, runtime.util)
+        local rule = runtime.modules[1].rule
+        local target
+        if cfg.held then
+            target = rule.held(first.report, report, cfg, runtime.util)
+            assert(target.id == first.dig, 'changed dig')
+        else
+            assert(first.swept(), 'no surrender')
+            target = rule.witness(first.report, report, cfg, runtime.util)
+        end
         if first.links then
             local line = runtime.modules[1].rule.line(first.report, report, cfg, runtime.util)
             local key, outside = first.links('closing', runtime, line)
@@ -49,7 +56,8 @@ local function collect(link, read, runtime, cfg, ticket, first)
             first.text = key .. '\n' .. first.text
             assert(#first.text <= 16384, 'opening overflow')
         end
-        assert(link.Log('INFO', 'C3 captured ' .. target.line) == true, 'missing X')
+        local name = cfg.held and 'C6 held ' or 'C3 captured '
+        assert(link.Log('INFO', name .. target.line) == true, 'missing work')
         assert(
             link.KV_Set('c3.start', first.text) == true and link.KV_Get('c3.start') == first.text,
             'lost opening'
@@ -62,7 +70,7 @@ local function collect(link, read, runtime, cfg, ticket, first)
     end
 end
 
-local function arm(link, read, sides, swept, wound, links)
+local function arm(link, read, sides, swept, wound, links, deployment)
     local runtime, _, cfg = require('MapScripts.V2_TESTSettlement').start(require, 'carry')
     assert(cfg.connected == (links ~= nil), 'wrong link reader')
     -- Finish already checked fresh campaign, human attack, exact field, region, age and count.
@@ -71,7 +79,8 @@ local function arm(link, read, sides, swept, wound, links)
     assert(type(ticket) == 'string' and ticket:match('^R32_[1-9]%d*$') and #ticket <= 32, 'no pending battle')
     assert(link.KV_Del('c2.in') == true, 'pending battle already consumed')
     local first
-    if swept then
+    assert(cfg.held == (deployment ~= nil), 'wrong visit')
+    if swept or deployment then
         local report, text = capture(link, read, runtime, cfg, ticket)
         first = { report = report, text = text, swept = swept, links = links }
         if links then
@@ -97,14 +106,90 @@ local function arm(link, read, sides, swept, wound, links)
     assert(link.On_Before_Cache_Tactical(observe) == true, 'no settlement')
     assert(link.Log('INFO', 'C2 armed ' .. ticket) == true, 'missing ticket receipt')
     if wound then
-        local site = runtime.modules[1].rule.original(first.report, cfg, runtime.util)
+        local rule = runtime.modules[1].rule
+        local site
+        if deployment then
+            site = rule.dug(deployment, first.report, cfg, runtime.util)
+            first.dig = site.id
+            assert(link.Log('INFO', 'C6 dug ' .. site.line) == true, 'missing dig')
+        else
+            site = rule.original(first.report, cfg, runtime.util)
+        end
         wound('begin', site.id, cfg.controlHP)
     end
     ready = true
 end
 
+-- First deployment on the original terrain only. No offer, placement,
+-- recreation suppression or depth request. Never reuse an ID from a save.
+local function home(read, wound, control)
+    return function(sides)
+        local link = V2Engine
+        if type(link) ~= 'table' then
+            return
+        end
+        local deployment, saved, restored
+        local function inspect(phase)
+            local runtime, _, cfg = require('MapScripts.V2_TESTSettlement').start(require, 'carry')
+            assert(cfg.held and Get_Instance_Name():upper() == cfg.instance, 'wrong setup')
+            local rule = runtime.modules[1].rule
+            if phase == 'restore' then
+                saved = link.KV_Get('held.dig')
+                if not saved then
+                    assert(sides(0) and link.KV_Get('c2.in'), 'not the first attack')
+                    local baseline = capture(link, read, runtime, cfg, 'deployment')
+                    for i, line in ipairs(baseline.rows) do
+                        assert(
+                            link.Log('INFO', 'C6 baseline ' .. i .. ' ' .. line) == true,
+                            'missing dig control'
+                        )
+                    end
+                    deployment = baseline
+                    return false
+                end
+                assert(link.KV_Del('held.dig') == true, 'used dig')
+            end
+            assert(sides(1) and not link.KV_Get('c2.in'), 'not a revisit')
+            local function visit(label)
+                local report = capture(link, read, runtime, cfg, 'revisit')
+                local site = rule.revisit(saved, report, cfg, runtime.util)
+                assert(link.Log('INFO', 'C6 ' .. label .. ' ' .. site.line) == true, 'missing revisit')
+                return site
+            end
+            if phase == 'restore' then
+                local native = visit('native')
+                if native.hp == 800 then
+                    wound(phase, native.id, cfg.controlHP)
+                end
+                local after = visit('immediate')
+                assert(after.id == native.id and after.hp == cfg.controlHP, 'lost wound')
+                restored = after.line
+                return true
+            end
+            assert(visit(phase).line == restored, 'changed wound')
+            assert(link.Log('INFO', 'C6 held exact') == true, 'missing result')
+        end
+        local function check(phase)
+            local ok, later = pcall(inspect, phase)
+            if not ok then
+                pcall(link.Log, 'INFO', 'C6 ' .. phase .. ' failed')
+            end
+            return ok and later
+        end
+        local function begin()
+            if deployment and not pcall(arm, link, read, sides, nil, wound, nil, deployment) then
+                pcall(link.Log, 'INFO', 'C6 dig failed')
+            end
+        end
+        control.state(control.deploy(check, begin))
+    end
+end
+
 -- Preserve the same surrender offer as E62, even if the census cannot run.
-return function(offer, read, swept, wound, links)
+return function(offer, read, swept, wound, links, control)
+    if control then
+        return home(read, wound, control)
+    end
     return function(a, b, sides)
         if type(V2Engine) == 'table' and not pcall(arm, V2Engine, read, sides, swept, wound, links) then
             pcall(V2Engine.Log, 'INFO', 'C2 arm failed')

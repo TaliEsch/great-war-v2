@@ -65,10 +65,17 @@ env.PGGame = {
     end,
 }
 local replay = install()
+local observed = 0
+local function inspect()
+    observed = observed + 1
+end
+replay(inspect)
+confirm(not pcall(replay, inspect) and observed == 0)
 refresh()
 confirm(text == 'V2_TEST T18 Y1916 M0 local A/B 0/991' and replay() == text)
 supply = 88
 refresh()
+confirm(observed == 1)
 confirm(replay() == 'V2_TEST T18 Y1916 M0 local A/B 0/991' and writes == 2)
 install()
 turn, year, month, supply = -1, '1916', 5.5, nil

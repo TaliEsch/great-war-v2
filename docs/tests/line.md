@@ -8,3 +8,7 @@
 4. Require `pristine exact`, `ready exact`, one `C4 restore` on X, `immediate exact` and `settled exact` ten stock callbacks later. Check all three records, all four `Line` readings, the close view and the original eight ends. Neither balance changes through immediate. At tick ten, additional northern ends and German spending need independent evidence of later German construction. French Supply must hold throughout. No Begin. Quit normally. Require clean exit, withdrawal and restoration.
 
 This checks two joints in one line. It cannot prove durable attachments, transport of a larger network, passability, a paid order, damage graphics or safe rollback. No promotion.
+
+## P108q · 21 December
+
+Gemini saw both reciprocal pairs (`1:0/0:1`) and one eastern branch unchanged from May Begin to settlement. 95 records and 30 strip IDs, one wound. The scoped omission fired at 32/2. June accepted centre and west for free and showed a joint, but the same-tick census saw only five connectors and no western Basic. The engine marked the old end for deletion before the read and removed it afterwards. Likely interrupted iteration, not proof of a missing trench. No east attempt, wound or second joint. Clean exit and withdrawal. Next: verify returned objects and links directly before any further placement. Defer the complete census until deployment.
