@@ -1075,8 +1075,10 @@ def _perception(files, module):
     attack = prefix + "attack_utils.lua"
     tactical = prefix + "tactical_utils.lua"
     defense = prefix + "v2_counterplay_defense_v8.lua"
-    for path in (attack,tactical):
-        files[path] = _ai_edit(files[path], b"local U = {}", b"local U = { perception = require('AI.V2_TESTPerception') }")
+    for path in (attack, tactical):
+        files[path] = _ai_edit(
+            files[path], b"local U = {}", b"local U = { perception = require('AI.V2_TESTPerception') }"
+        )
     files[attack] = _ai_edit(
         files[attack], b"game.Is_Object_In_State(ref, 'InWire')", b"U.perception.enemy_wire(ctx, ref, kind, U)"
     )
@@ -1128,7 +1130,9 @@ def measure_archive(rev, out, validate):
     files = _study_files()
     witness = "tools/lua/V2_TESTPersona.lua"
     perception = "tools/lua/V2_TESTPerception.lua"
-    kit = snapshot(rev, [witness, perception, "mod/" + META, *(f"mod/{LUA}V2/{m}.lua" for m in ("Core", "Util", "Store"))])
+    kit = snapshot(
+        rev, [witness, perception, "mod/" + META, *(f"mod/{LUA}V2/{m}.lua" for m in ("Core", "Util", "Store"))]
+    )
     _perception(files, kit.pop(perception))
     files[LUA + "AI/V2_TESTPersona.lua"] = kit.pop(witness)
     files.update({path.removeprefix("mod/"): data for path, data in kit.items()})
