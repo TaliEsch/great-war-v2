@@ -1,0 +1,15 @@
+# P120 · 21 Dec 2026 UTC · Three sites found, no direct contacts returned
+- `d10-01`–`26`, 09:06:16–09:07:08 (51.899 s, phase 167–225): `02/03/12/13/22/23` read `D10 F95 B2 34` / `W:ok X:ok E:ok`. `04/05/14/15/24/25`: `Sites / setup` / `V2_TEST T0 Y? M0 local A/B 1253/1195`.
+- `06/07/16/17/26`: `X links +0 self 00` / `X #747 3380,13220`. No extras or variant pages. `08/09/18/19`: `W #751 1460,13220` / `X>W 00 W>X 00`.
+- `01/10/11/20/21`: `E #761 5300,13220` / `X>E 00 E>X 00`. All four directions read `00`, not `??`. The reader did not identify the expected neighbours; that does not prove the trenches are disconnected.
+- Isolated offline 17044257, `c511c8655005`. `start1-150`/`start2-150` no notice at +150; focus settled +8/+2 s. `auto-manager-end` Not Loaded → `menu-01/03` activation and one restart → `menu-04/05` General V2_TEST joints JOINTS / D10 alone Loaded.
+- `auto-campaign-4` through `auto-briefing-end`: Allied Trainee May 1916, Will 580:580, Gold 6,000, Supply 2,000, RP 1→2. `auto-front-2/3`: French Verdun 3/4 → German Thionville 4/4, no Units to Move.
+- `auto-front-end` and `order-01` green preview by +5.6 s; confirmed once +20.6 s. `order-02` pending 100/5/5/1/8 vs six corps, fatigue 0:0, 900+600. One Engage; `battle-01/02` load then Continue once.
+- `battle-03`: DF A R32 N0 (triangle over age lettering, 17 visible), FAR_20X25_MAP_02_000_ALLIED_1916, 30:00, 0/30, 1,253 (+375), both HQ, A/B blue, X/Y red. No camera, orders or Begin.
+- InstanceLog 295331/300215 starts 08:59:37/09:03:03, only stock TGWStrategicAI/TGWAI commander binary opens 296160/301568. 300163–72: 19→32 front 3, computed 17, Allied leaf and 1916 art; client LogFile 15930/16413 switched and loaded FAR_20X25_MAP_02_1916.TED.
+- 300036/300182 preview and switch each show 2,000→1,900; 301697–701 both in region, attacker 1,900 (one fee). FrontA binary 302162; Mod_Log_16000:1–8 resolved FrontA, Survey, Work and both Joints modules 09:03:10.
+- InstanceError 2620–21 only symbol misses. Matching ClickScript searches 295321–26/300205–10 (source, symbols and echo, bytecode) just before each start. No other script errors or assertions seen.
+- InstanceServerError 1338–41: two APFINFO misses per start 08:52:08/08:55:54. First client log overwritten, unknown. Final LogFile 1–49724 (08:55:54–09:10:53): APFINFO 669/673, offline lobby failure 7555.
+- Client: 22 PostFx, 19 texture load and 20 cursor misses; archive add errors 31 client, 30 per server. No visible terrain or control fault. Instance warnings: 204 effect, 50 packet splits.
+- Of 1,176 loading misses (InstanceLog 301783–312974, 09:03:10–18), eight were at X #747 (NID 8202, 305924–25). At 09:03:18 each end logged four `connected_object not found`, mask `0x24`, then created a `TRENCH_CONNECTOR_02C_02` (312299–320). Quit: 11 object misses and one config miss (InstanceServerLog 238775–96, 09:09:27).
+- `exit-01/02` quit without saving, `exit-04/05` Exit Game tooltip and desktop confirmation. Client out 09:10:54, normal drain to 09:11:59, status 0, peak 76.125°C, mod removed, restoration confirmed. Exact snapshot coverage, 66/66 hashes. E110 to assess.
