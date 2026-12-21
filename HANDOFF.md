@@ -1,10 +1,10 @@
-# Lead handoff · 21 Dec 2026 · 18:08 UTC
+# Lead handoff · 21 Dec 2026 · 18:53 UTC
 
 ## Current state
 - **[7/14 mechanics](PROGRESS.md), 0/8 complete systems.** [Volunteer railheads](docs/tests/E92.md) and [Bread for Amiens](docs/tests/E104.md) verified since yesterday’s rotation. Next growth due **23 Dec 01:13 UTC**. No milestone credit. Full Deep Front verification by then is at risk.
 - **[Deep Front](PLAN.md#what-to-do-next--persistent-ground-and-a-measurable-campaign-choice) first.** A 4→3 push reached the real second Thionville field and placed one Basic. P108l kept 401.5/800 through June deployment, not the visible model change. The first [strip rule](docs/tests/advance.md#before-staging-another-advance) matches defender centres offline. No full transfer yet.
 - [P120](docs/tests/E110.md) found the three German Basics but no reciprocal IDs. Unknown, not disconnected. Close the point reader. [P108w](docs/tests/line.md) kept the two internal joints and wound through deployment with no charge. Not the full eastern branch. No new drill, deletion or paid turn before all attachments can be preserved.
-- [Slot 2](OWNER-DECISIONS.md#21-dec--better-ai-in-slot-2) closed the AI exception in P121. E111 verified creation only. No second trial. Offline repairs merged (#518, #519), no yield-ground integration or Supply clamp. Now test [depot commissioning](PLAN.md#commissioning-a-depot), a new native method only. Deep Front keeps priority.
+- [Slot 2](OWNER-DECISIONS.md#21-dec--better-ai-in-slot-2) pauses depot play for [P123/E113](workers/P123-contract.md). Owner delegated scheduling at 18:29. E111 verified creation only. Test #518/#519 next, no yield-ground work or Supply clamp. P122 stalled on campaign load. Compare against working starts before retrying.
 - **[22 Dec trial cancelled](OWNER-DECISIONS.md#20-dec--owner-rulings-afternoon).** Keep daily integrated builds. Day 7 tagged, staged and played; Day 8 next. At least through mid-January, no freeze or fixed deadline.
 
 ## Decisions and results since 20 Dec
@@ -17,11 +17,11 @@
 - Cut [Siege Trains](docs/tests/E90.md) and [Ration Sidings](docs/tests/E91.md). No more railhead, E28/E29 depot, About Face, salvage, stored offset or [same-town weather](docs/tests/E75.md) tests. [Bread](docs/tests/E104.md) charged 400 Gold or 200 Supply once on Continue. No save proof. Agent Housing labels changed after [E83](docs/tests/E83.md); check against Shadows in the Night before integration.
 
 ## Workers in flight
-- Ordinary [P120/E110](docs/tests/E110.md) and P121/E111 finished. Coordinate **every** future slot first with Gemini in `../DLL-HANDOFF.md`.
+- Ordinary [P120/E110](docs/tests/E110.md), P121/E111 and P122/E112 finished. Coordinate **every** future slot first with Gemini in `../DLL-HANDOFF.md`.
 - W72 `w/W72` smoothing (#224 closed unmerged) and W83 `w/W83` consolidation stopped. Preserve both, private oracles, join and Meuse editor rooms. No dispatch.
 
 ## Next actions in order
-1. P108o/p recovered the wound on the advance. P108t/u recovered the held dig after restart, restored HP and garrisoned it. Codex confirmed both. P108v failed exit; Codex confirmed P108w. [P108x](docs/tests/held-dig.md#p108x--21-december) kept Save B’s site out of A. All 47 French records matched, not the German opening. No repeat. [P108y](docs/tests/entrench.md): Gemini reports +24 German Supply before spending. Full network next. Lead owns the depth 3 seam correction offline. No bake. No turn until attachments and rollback are safe.
+1. P123 first, one guarded Soldier skirmish. No campaign or reload. Then resume the Deep Front network control. P108o/p recovered the wound on the advance. P108t/u recovered the held dig after restart, restored HP and garrisoned it. Codex confirmed both. P108v failed exit; Codex confirmed P108w. [P108x](docs/tests/held-dig.md#p108x--21-december) kept Save B’s site out of A. All 47 French records matched, not the German opening. No repeat. [P108y](docs/tests/entrench.md): Gemini reports +24 German Supply before spending. Full network next. Lead owns the depth 3 seam correction offline. No bake. No turn until attachments and rollback are safe.
 2. Gemini runs the guarded extension tests. Use `../DLL-HANDOFF.md` to confirm availability first, even for ordinary play. Never overlap. Log each retry ID and scope before extending a reservation. No changes to active runner files.
 3. Slot 2 after Deep Front: pay for a site at Amiens in May, then at Montdidier in June. Keep Villers-Bretonneux as the operating control. Verify the lock until July and the free manual upgrade, not just a name or one purchase. No dispatch before the plan and normal P/E gates. No revival of E28 timing or E29 level zero.
 
