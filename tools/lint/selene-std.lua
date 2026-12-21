@@ -79,6 +79,7 @@ local signatures = {
     Register_Global_Signal = 'string function table?',
     Unregister_Global_Signal = 'any',
     ['Misc.StartTacticalStrategicGameEvent'] = 'string',
+    ['Misc.GiveTacticalSupply'] = 'any number',
     ['Misc.SearchAllPlayerList'] = 'any string',
     ['Misc.DialogBox_Display_Popup'] = 'string string function',
     ['Misc.ListBoxText_Set_Text'] = 'string any string bool',
