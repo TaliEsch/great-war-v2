@@ -17,17 +17,17 @@ See [docs/STALE.md](docs/STALE.md) for cleanup status, remaining historical item
 
 | Question an agent would ask | Canonical file | Summary | Updated |
 |---|---|---|---|
-| What are the priorities, active slots & cuts? | [PLAN.md](PLAN.md) | Living roadmap: Deep Front Step 2 stock substitution confirmed, first deeper map pending, second slot open, AI parked. | 2026-12-20 |
-| What is verified, what failed, when are clocks due? | [PROGRESS.md](PROGRESS.md) | Feature ledger (6 verified mechanics), latest P/E results, known debt. | 2026-12-20 |
-| Which mechanics are officially verified? | [features.json](features.json) | Machine-readable ledger (6 verified: E47, E74, E83, E89, E92, P5). | 2026-12-20 |
-| What is in flight and which ZIPs are pinned? | [HANDOFF.md](HANDOFF.md) | Live session queue, operational SHA-256 pins, launch risks/gotchas. | 2026-12-20 |
-| Was a trial scheduled? | [20 Dec ruling](OWNER-DECISIONS.md#20-dec--owner-rulings-afternoon) | Cancelled. [General 0.13](docs/TRIAL.md) and [play card](docs/OWNER-TRIAL.md) archived. Daily checks continue at [Belleau](workers/P115-contract.md). | 2026-12-20 |
+| What are the priorities, active slots & cuts? | [PLAN.md](PLAN.md) | Real second field loaded. Deep Front needs damage and carry-over checks; second slot open, AI parked. | 2026-12-21 |
+| What is verified, what failed, when are clocks due? | [PROGRESS.md](PROGRESS.md) | Feature ledger (7 verified mechanics), latest P/E results, known debt. | 2026-12-21 |
+| Which mechanics are officially verified? | [features.json](features.json) | Machine-readable ledger (7 verified: E47, E74, E83, E89, E92, E104, P5). | 2026-12-21 |
+| What is in flight and which ZIPs are pinned? | [HANDOFF.md](HANDOFF.md) | Live session queue, operational SHA-256 pins, launch risks/gotchas. | 2026-12-21 |
+| Was a trial scheduled? | [20 Dec ruling](OWNER-DECISIONS.md#20-dec--owner-rulings-afternoon) | Cancelled. [General 0.13](docs/TRIAL.md) and [play card](docs/OWNER-TRIAL.md) archived. [Day 7](docs/tests/E105.md) reached deployment only. | 2026-12-21 |
 
 ## 3 · Architecture & V2 runtime
 
 | Question an agent would ask | Canonical file | Summary | Updated |
 |---|---|---|---|
-| How are VMs, Lua Core, tools & guards structured? | [ARCHITECTURE.md](ARCHITECTURE.md) | System overview, feature boundaries, tool ownership, check env, DLL guards. | 2026-12-20 |
+| How are VMs, Lua Core, tools & guards structured? | [ARCHITECTURE.md](ARCHITECTURE.md) | System overview, feature boundaries, tool ownership, check env, DLL guards. | 2026-12-21 |
 | What is the `V2/` Lua Core & Hooks contract? | [mod/Data/luaversions/current/lua/V2/README.md](mod/Data/luaversions/current/lua/V2/README.md) | Interface, invariants and side effects for Core, Store, Hooks, Reserve. | 2026-12-18 |
 | How do pure mechanic reducers plug into Core? | [mod/Data/luaversions/current/lua/V2/Mechanics/README.md](mod/Data/luaversions/current/lua/V2/Mechanics/README.md) | `{id,version,events,valid,step}` contract for all mechanic modules. | 2026-12-20 |
 | How do `MapScripts/` entries wrap stock scripts? | [mod/Data/luaversions/current/lua/MapScripts/README.md](mod/Data/luaversions/current/lua/MapScripts/README.md) | Engine entry adapters: Handover, FrontA/B, Campaign observer, Skirmishes. | 2026-12-18 |
@@ -45,7 +45,7 @@ See [docs/STALE.md](docs/STALE.md) for cleanup status, remaining historical item
 | Lessons & doctrine · how does Field Trials work? | [docs/tests/trials.md](docs/tests/trials.md) | Verified (E89): deploy 2 regular French companies → +1 RP on report acknowledgement. | 2026-12-20 |
 | Rail logistics · how do Volunteer railheads work? | [docs/tests/railheads.md](docs/tests/railheads.md) | Verified (E92): Volunteers spawns British corps inland at Abbeville (2 routes). | 2026-12-20 |
 | Rail logistics · why were Reserve/Siege/Sidings cut? | [docs/tests/reserve.md](docs/tests/reserve.md) | Cut: [Reserve Trains](docs/tests/reserve.md) (E76/E79), [Siege Trains](docs/tests/siege.md) (E90), [Ration Sidings](docs/tests/sidings.md) (E91). | 2026-12-19 |
-| Home Front · who pays for bread? | [docs/tests/bread.md](docs/tests/bread.md) | Allied May 1916 pilot. Separate [Australian ballot](docs/designs/crises.md) still deferred. | 2026-12-16 |
+| Home Front · who pays for bread? | [docs/tests/bread.md](docs/tests/bread.md) | [Both payments verified](docs/tests/E104.md), May 1916. Separate [Australian ballot](docs/designs/crises.md) still deferred. | 2026-12-21 |
 | Supply orders & depots · what passed / was cut? | [docs/designs/preparation.md](docs/designs/preparation.md) | P5 verified 1000G order; 0.7/0.10/0.11 depots cut; Verdun prep offline. | 2026-12-17 |
 | Frontline upkeep · why was it cut? | [docs/designs/upkeep.md](docs/designs/upkeep.md) | Cut: no shared pre-attack quote or confirmed once-only Supply debit. | 2026-12-16 |
 | Research labs · why did XML-only ×4 scaling fail? | [docs/research/scale-parity.md](docs/research/scale-parity.md) | Cut: `TGWStrategicAI` literal `< 5` RP threshold breaks parity at ×4. | 2026-12-16 |
@@ -58,7 +58,7 @@ See [docs/STALE.md](docs/STALE.md) for cleanup status, remaining historical item
 | What is the Deep Front design & 261-map plan? | [docs/designs/deep-front.md](docs/designs/deep-front.md) | Equal-size slices, defender works in C only, zero collisions, 261 region×depth plan. | 2026-12-20 |
 | Can a campaign save hold a whole field? | [Restart control](docs/tests/token.md#result--20-dec) | The token and 128 short synthetic rows totalling 16 KiB survived a full restart. | 2026-12-20 |
 | Why check the same front twice? | [C1](docs/tests/revisit.md) | May stock works vs two June readings. Not a depth change. | 2026-12-20 |
-| Can a survivor cross onto new ground? | [C3](docs/tests/advance.md) | One captured Basic, then [C4 damage](docs/tests/damage.md) separately. See [field pins](maps/meuse/field.json) and [editor results](maps/meuse/README.md#editor-result--20-dec). | 2026-12-20 |
+| Can a survivor cross onto new ground? | [C3](docs/tests/advance.md) | One captured Basic, [C4 damage](docs/tests/damage.md) unresolved. See [field pins](maps/meuse/field.json) and [editor results](maps/meuse/README.md#editor-result--20-dec). | 2026-12-21 |
 | What goes in a battle report? | [First firing-trench census](docs/tests/carry.md) | C2 `--TEST carry`, single field and full restart; do not confuse the census with placement or a list of eligible defenders. | 2026-12-20 |
 | When does Thionville advance to the next map? | [First return](ARCHITECTURE.md#deep-front) | Offline rule: require the right front, manual result and settled 4→3 still visible at the next order. | 2026-12-20 |
 | How do we check the loader without changing a battle? | [Step 0 contract](workers/P104-contract.md) | [Offline build](ARCHITECTURE.md#developer-tools-by-subject), [server receipt](workers/W90.md), guard and withdrawal. [E94](docs/tests/E94.md): no receipts. [P104c](OWNER-DECISIONS.md#20-dec--owner-rulings-afternoon): 2/2, loading only. | 2026-12-20 |
