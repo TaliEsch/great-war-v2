@@ -10,7 +10,7 @@
 2. MapScripts adapt engine events. Core routes plain facts to rules; adapters own handles and confirm effects.
 3. [Deep Front](#deep-front) needs native progress, a map per level and durable works. P108i placed one Basic. P108l preserved damage. [P108o/p](docs/tests/restart.md) repeated that after restart. P108q read both original joints. June’s census failed after a connector changed. The [point query](docs/tests/E110.md) returned neither expected neighbour.
 4. [Bread for Amiens](#home-front--bread-for-amiens) and [Volunteer railheads](#volunteer-railheads) each verified one choice. [Field Trials](#field-trials) and [scouting](#offensive-preparation--one-intelligence-section) verified one choice each.
-5. [AI](#better-ai-and-fair-difficulty) gets one repair check at French Woods before further campaign tests. Tactical file opens do not establish a strategic hook.
+5. [AI](#better-ai-and-fair-difficulty) gets one repair check at French Woods before further AI campaign tests. Tactical file opens do not establish a strategic hook.
 6. [Tools](#developer-tools-by-subject) are grouped by subject. Maps are recipes and data, not new field Python.
 7. [Packaging](#build-and-play-boundary) separates daily/player and TEST. Keep the exact [former candidate](docs/TRIAL.md) for reference.
 8. The [guard](#runner-ownership-and-migration) alone stages private runs, captures logs, removes the kit and restores saves. P plays non-DLL tests; E grades. Gemini handles DLL Step runs.
