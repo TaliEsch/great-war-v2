@@ -10,7 +10,7 @@
 2. MapScripts adapt engine events. Core routes plain facts to rules; adapters own handles and confirm effects.
 3. [Deep Front](#deep-front) needs native progress, a map per level and durable works. P108i placed one Basic. P108l preserved damage. Direct attachments remain unproved. The [point query](docs/tests/E110.md) returned neither expected neighbour.
 4. [Bread for Amiens](#home-front--bread-for-amiens) and [Volunteer railheads](#volunteer-railheads) each verified one choice. [Field Trials](#field-trials) and [scouting](#offensive-preparation--one-intelligence-section) verified one choice each.
-5. [AI](#better-ai-and-fair-difficulty) is parked. Tactical file opens do not establish a strategic hook.
+5. [AI](#better-ai-and-fair-difficulty) has one conditional test in slot 2. Tactical file opens do not establish a strategic hook.
 6. [Tools](#developer-tools-by-subject) are grouped by subject. Maps are recipes and data, not new field Python.
 7. [Packaging](#build-and-play-boundary) separates daily/player and TEST. Keep the exact [former candidate](docs/TRIAL.md) for reference.
 8. The [guard](#runner-ownership-and-migration) alone stages private runs, captures logs, removes the kit and restores saves. P plays non-DLL tests; E grades. Gemini handles DLL Step runs.
@@ -193,7 +193,9 @@ Use the same quote, eligibility, affordability and settlement rules for human an
 
 ### Better AI and fair difficulty
 
-**Parked at the end by the owner, 19 Dec.** The following is a reference, not a work queue. Preserve the [flat tactical entry](docs/tests/E56.md) and [empty opponent comparison](docs/tests/E58.md), including their failed full-run gates. No new AI run, policy, observer or fortification work.
+**[21 Dec](OWNER-DECISIONS.md#21-dec--better-ai-in-slot-2): one exception to the hold.** After the AI consolidation brief arrives, slot 2 may run its one proposed in-game test under the usual controls. Deep Front goes first. Neither the AI nor simulator study loop continues. Preserve the [flat tactical entry](docs/tests/E56.md) and [empty opponent comparison](docs/tests/E58.md), including their failed full-run gates. No other policy, observer or fortification work.
+
+**Difficulty contract, not implemented.** Keep the optional AI Supply percentage and full vision separate. The player chooses at campaign start. Both default off. Every persona must work under normal fog of war. Neither setting can change combat stats.
 
 **[Campaign controls](workers/P69-contract.md):** `v2-day4` changes neither campaign nor commander. Require stock strategic and tactical `rb` opens in the retained server windows and visible action after Begin. Run each role separately. [Rethel → Châtillon](workers/P73-contract.md) has no explicit front binding on either side (`Strategic_Regions.xml:1132–1135,5737–5740`); `GameConstants.xml:633–701` lists the random map pairs. In P70 the private server record at 19:17:56 UTC (`InstanceLog_16000.txt:125736–125746`) selects the German 25×22 Map 01 controller and 1916 art. Record these independently of the edge, trench arrangement and post-setup resources. Do not attribute the wallet difference to randomization without evidence. Check for lost events inside the run window as well as missing files. Attribute ClickScript searches to the exact instance before startup, distinguish diagnostics per process on restart, and reject unexpected script, display or control faults. No observer, alternate data, extra units or command interception.
 
