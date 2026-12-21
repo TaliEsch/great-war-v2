@@ -1,0 +1,14 @@
+# P118 · 21 Dec 2026 UTC · the reader did not identify the line at X
+- `joint03` and 11 repeats: `X links ?` / `Check line`. No X/W/E IDs or positions, self or directional bits, extra count, variants or coordinates. Unknown, not zero connections.
+- `joint01` and 13 repeats: `Sites / setup` / `V2_TEST T0 Y? M0 local A/B 1253/1195`. Only those two pairs in `joint01`–`26`, 05:50:01–53 (52.17 s); phase 120–145 records every pair.
+- Isolated offline Joints e6dc4689a445, build 17044257. `start-01-first`/`again-01-first` no notice at +150; first focus recovered +6 s, restart stayed yes. `auto-manager-end` Not Loaded → `start-06-activate`, `start-07-restart` once → `again-05-manager` General V2_TEST joints FIELD / JOINTS alone Loaded.
+- `auto-campaign-4` → `auto-briefing-end`: Allied Trainee May 1916, RP 1→2, Will 580:580, Gold 6,000, Supply 2,000. `auto-front-2/3`: French Verdun 3/4 → German Thionville 4/4, no Units to Move.
+- `auto-front-end`, `map-08-settled` pending by +5.46 s; decision +29.64 s, no repeat. Fatigue 0:0, 100/5/5/1/8 vs six corps, 900+600. Engage once; `field-01-loading` → `field-02-complete` → Continue once.
+- `field-03-deploy`: DF A R32 N0, triangle over age lettering, 17 visible; FAR_20X25_MAP_02_000_ALLIED_1916, 30:00, 0/30, 1,253 (+375), A/B/X/Y and both HQ. No camera, order or Begin.
+- InstanceLog 218552/223491 starts 05:43:14/05:47:03; stock TGWStrategicAI/TGWAI binary opens 219384/224844 only as commanders. 223431–447: 19→32 front 3, computed 17, Allied leaf and 1916 art; final client LogFile 16503 loaded FAR_20X25_MAP_02_1916.TED.
+- Preview calculation 223290 and switch 223458 each show 2,000→1,900, not cumulative. Both in region 224973–77, attacker global 1,900. FrontA binary 225441; Mod_Log_16000:1–8 resolved FrontA, Survey, Work, TESTJoints and Joints 05:47:09–10.
+- InstanceError 2512–13: two symbol misses only. Matching pre-start ClickScript searches 218542–47/223481–86 (source, symbols + echo, bytecode). No further script errors or assertions seen.
+- InstanceServerError 1326–29: APFINFO twice each at 05:35:42/05:39:11. Client #1 overwritten, unknown; #2 LogFile 1–49313 (05:39:11–05:54:03), APFINFO 669/673, offline lobby failure 7555.
+- Client: 22 PostFx, 19 texture loads (including FAR overlay/faction), 20 cursor misses; archive add errors 31 client, 30 per server. No visible broken terrain or controls. Instance warnings: 206 effect, 50 packet splits.
+- Connector object misses: 1,181 during load (InstanceLog 225062–236234, 05:47:09–17); 11 more and one config miss at quit (InstanceServerLog 233492–513, 05:52:42). No attribution to X.
+- `exit-01-pause`/`exit-02-quit` without saving; `exit-06-tooltip` Exit Game, `exit-07-desktop` confirmed. Client out 05:54:05, normal drain to 05:55:09, status 0, peak 86.750°C, mod removed, restoration confirmed. Snapshot 66/66 hashes, exact coverage.
