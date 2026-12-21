@@ -692,7 +692,7 @@ class FinishTest(unittest.TestCase):
         self.assertEqual(
             (first.get("Variant"), ready.attrib), (package.DEPOT_ID, {"Name": package.DEPOT_ID, "Modify": ""})
         )
-        self.assertEqual([n.findtext(".//OverrideValue") for n in [first, ready]], ["400", "200"])
+        self.assertEqual([n.findtext(".//OverrideValue") for n in [first, ready]], ["600", "200"])
         self.assertEqual([n.findtext(".//RegionSupplyCapModifier") for n in [first, ready]], ["0", "400"])
         self.assertEqual([n.findtext(".//EnemyEspionageTheftSupplyReduction") for n in [first, ready]], ["0", "100"])
         self.assertEqual([n.findtext(".//Level") for n in [first, ready, *higher]], list("123456"))

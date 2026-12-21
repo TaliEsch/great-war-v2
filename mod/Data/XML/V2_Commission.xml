@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <ObjectTypeList>
-  <!-- The first purchase pays for the site. It is not in the Sourced Materials discount list. -->
+  <!-- P122d: a 400 base quoted 200. Test the stock 600 base against a 400 Gold purchase. -->
   <ObjectTypeClass Name="STRATEGIC_STRUCTURE_V2_Depot_Site" Classification="StrategicStructure"
                    Variant="STRATEGIC_STRUCTURE_Supply_Depot_01">
     <EncyclopediaComponent>
@@ -16,7 +16,7 @@
     </StrategicStructureComponent>
     <AttributeDirectoryComponent>
       <DynamicBaseValues>
-        <Entry><Key>StrategicPrice</Key><Value><OverrideValue>400</OverrideValue></Value></Entry>
+        <Entry><Key>StrategicPrice</Key><Value><OverrideValue>600</OverrideValue></Value></Entry>
       </DynamicBaseValues>
     </AttributeDirectoryComponent>
   </ObjectTypeClass>
