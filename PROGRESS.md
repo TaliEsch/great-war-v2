@@ -8,7 +8,7 @@
 
 [Better AI](OWNER-DECISIONS.md#21-dec--better-ai-in-slot-2): original clock historical. [P121](workers/P121-contract.md) played the skirmish. No campaign or reload. No second launch.
 
-- [Captured line](docs/tests/line.md): after [E110](docs/tests/E110.md) found neither neighbour by point query, P108q read both May joints but stopped in June after two builds. Next: read the new works directly and require a full census before wounding the centre. [P108t/u](docs/tests/held-dig.md) used stock recreation, one wound restoration and a fresh company after a hold and restart.
+- [Captured line](docs/tests/line.md): after [E110](docs/tests/E110.md) found neither neighbour by point query, P108q read both May joints but stopped in June after two builds. Next: read the new works directly and require a full census before wounding the centre. [P108t/u](docs/tests/held-dig.md) used stock recreation, one wound restoration and a fresh company after a hold and restart (Codex confirmed). Next: switch back to a pre-battle save with that wound pending.
 - [E10](docs/tests/E10.md): selected B after **losing**; a global test multiplier isn't movement earned in battle.
 - [E11](docs/tests/E11.md): held A after the matched loss; the control isolates selection, not possession or persistence.
 - [E17](docs/tests/E17.md): stock settlement after a private surrender shortcut; no second engagement or new player rule.

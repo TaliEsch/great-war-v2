@@ -54,7 +54,11 @@ function V2_TESTReceive(link, onward)
     if returned == false then
         -- Retain only an already verified report. A pre-battle manual load never arms another battle.
         if not slot.data.report then
-            link.Log('INFO', 'C2 load empty')
+            if cfg.held then
+                -- A cleared pre-battle save can ask for a read, never another settlement.
+                assert(link.KV_Set('held.empty', 'scan') == true and link.KV_Get('held.empty') == 'scan', 'no control')
+            end
+            assert(link.Log('INFO', 'C2 load empty') == true, 'missing control')
             return
         end
     else

@@ -325,6 +325,30 @@ local function check_hold(context, fresh, saved, fault)
     end
 end
 
+-- Reload the save with the dig, then switch to the earlier save without it
+-- in the same process. Even an accidental Begin may not arm a settlement.
+local function other_save(context, fresh, start, saved, fault)
+    local confirm = context.confirm
+    local link, log, _, reload = fresh()
+    reload(saved)
+    confirm(link.KV_Get('held.dig') and not link.KV_Get('held.empty'))
+    confirm(not reload(start) and log[#log] == 'C2 load empty')
+    confirm(not link.KV_Get('held.dig') and not link.KV_Get('c2.in') and link.KV_Get('held.empty') == 'scan')
+    if fault == 'read' then
+        link.KV_Get = function() return nil, 'ERR_KV_REJECTED' end
+    elseif fault then
+        link.KV_Set(fault, 'stale')
+    end
+    local prior = #log
+    confirm(hold_field(context, link, false) == 0 and not link.cache)
+    if fault then
+        confirm(log[#log] == 'C6 restore failed' and #log == prior + 1, log[#log])
+    else
+        confirm(not link.KV_Get('held.empty') and log[prior + 1]:match('^C6 other 1 20|B03|F1|'))
+        confirm(log[#log] == 'C6 read only 1' and #log == prior + 2, log[#log])
+    end
+end
+
 local function hold(context, trial, fault)
     local confirm = context.confirm
     local function fresh()
@@ -360,6 +384,12 @@ local function hold(context, trial, fault)
     local saved = boot(start)
     confirm(saved and saved.before and saved.after and not link.KV_Get('held.dig'), log[#log])
     check_hold(context, fresh, saved, fault)
+    if not fault then
+        other_save(context, fresh, start, saved)
+        for _, conflict in ipairs({ 'held.dig', 'c2.in', 'held.empty', 'read' }) do
+            other_save(context, fresh, start, saved, conflict)
+        end
+    end
 end
 
 return function(trial, confirm, path, source, host_fixture, factory, revisit, advance, mode)
