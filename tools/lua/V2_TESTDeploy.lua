@@ -1,4 +1,4 @@
--- C4 only. The engine healed P108k between fill and deployment. Spend the first
+-- C4 and held-field controls. The engine healed P108k between fill and deployment. Spend the first
 -- objective callback even if it arrives out of order. Never schedule our own timer.
 return function(check, begin)
     local phase, tick = GamePhaseStarted_Handler, CTrenchPauseTimer
@@ -6,6 +6,7 @@ return function(check, begin)
         return function() end
     end
     local active, closed, used, elapsed = false, false, false, nil
+    local events = false
     local function entered(start, ...)
         if start and begin then
             pcall(begin)
@@ -15,7 +16,8 @@ return function(check, begin)
     function GamePhaseStarted_Handler(...)
         local data = ...
         local name = type(data) == 'table' and data.PhaseName
-        local start = active and name == 'GAME_PHASE_TACTICAL_BATTLE'
+        local start = (active or events) and name == 'GAME_PHASE_TACTICAL_BATTLE'
+        events = active and name == 'GAME_PHASE_TACTICAL_PRE_BATTLE_EVENTS'
         local pre = name == 'GAME_PHASE_TACTICAL_PRE_BATTLE'
         if active or not (pre or name == 'GAME_PHASE_TACTICAL_PRE_BATTLE_INIT') then
             closed = true
@@ -26,7 +28,11 @@ return function(check, begin)
     local function completed(...)
         if active and elapsed then
             elapsed = elapsed + 1
-            if elapsed == 10 then
+            if elapsed == 0 then
+                if not check('restore') then
+                    elapsed = nil
+                end
+            elseif elapsed == 10 then
                 elapsed = nil
                 check('settled')
             end
@@ -41,8 +47,14 @@ return function(check, begin)
             return
         end
         used = true
-        if active and check('restore') then
-            elapsed = 0
+        if active then
+            if begin then
+                -- P118 could not census the first field on setup. Like P120,
+                -- read it after ten stock ticks, before any player input.
+                elapsed = -10
+            elseif check('restore') then
+                elapsed = 0
+            end
         end
     end
 end

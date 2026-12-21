@@ -950,6 +950,7 @@ REVISIT_GUIDE = "docs/tests/revisit.md"
 ADVANCE_GUIDE = "docs/tests/advance.md"
 DAMAGE_GUIDE = "docs/tests/damage.md"
 LINE_GUIDE = "docs/tests/line.md"
+HELD_GUIDE = "docs/tests/held-dig.md"
 RELOAD_GUIDE = "docs/tests/restart.md"
 CARRY_GUIDE = "docs/tests/carry.md"
 BREAD_GUIDE = "docs/tests/bread.md"
@@ -1417,6 +1418,40 @@ def carry_archive(rev, out, validate):
     return _test_archive(rev, out, files, "carry", validate)
 
 
+def _wound(files, rev, *, restart):
+    scripts = snapshot(rev, ["tools/lua/V2_TESTWound.lua", "tools/lua/V2_TESTDeploy.lua"])
+    files.update({LUA + "MapScripts/" + Path(k).name: blob for k, blob in scripts.items()})
+    data = LUA + "V2/Mechanics/carryData.lua"
+    require(files[data].count(b"controlHP = 800,") == 1)
+    files[data] = files[data].replace(b"controlHP = 800,", b"controlHP = 401.5,")
+    if restart:
+        require(files[data].count(b"restart = false,") == 1)
+        files[data] = files[data].replace(b"restart = false,", b"restart = true,")
+
+
+def recreate_archive(rev, out, validate):
+    """Same field after a hold. Never suppress native recreation or build a replacement."""
+    files = finish_files(rev, winner="clock", scale=11)
+    _settlement(files, rev, "carry")
+    _register_probe(rev, _allied_instance(), files, "Return", [Path(FRONT_LEAVES).name])
+    _wound(files, rev, restart=True)
+    data = LUA + "V2/Mechanics/carryData.lua"
+    require(files[data].count(b"held = false,") == 1)
+    files[data] = files[data].replace(b"held = false,", b"held = true,")
+    a = LUA + "MapScripts/V2_FrontA.lua"
+    state = b"require('MapScripts.V2_TESTState')"
+    clock = b"require('MapScripts.V2_TESTFinish')('clock',11)"
+    require(files[a].count(state) == files[a].count(clock) == 1)
+    files[a] = files[a].replace(state, b"local state = " + state).replace(
+        clock,
+        b"require('MapScripts.V2_TESTFinish')('hold',11,require('MapScripts.V2_TESTCarry')(nil,"
+        b"require('MapScripts.V2_TESTWork'),nil,require('MapScripts.V2_TESTWound'),nil,"
+        b"{state=state,deploy=require('MapScripts.V2_TESTDeploy')}))",
+    )
+    _test_identity(files, "recreate", "Dig one empty Basic. Save after the hold. Restart and revisit.", "HOLD   /   DIG", "THIONVILLE    /    TWO VISITS")
+    return _test_archive(rev, out, files, "recreate", validate)
+
+
 def advance_files(rev, *, damage=False, restart=False, connected=False):
     """Permit one earned-ground trial; never instrument the other stock date as the new field."""
     require(not restart or damage)
@@ -1442,15 +1477,9 @@ def advance_files(rev, *, damage=False, restart=False, connected=False):
     require(files[a].count(observer) == 1)
     adapter = b""
     if damage:
-        scripts = snapshot(rev, ["tools/lua/V2_TESTWound.lua", "tools/lua/V2_TESTDeploy.lua"])
-        files.update({folder + Path(k).name: blob for k, blob in scripts.items()})
+        _wound(files, rev, restart=restart)
         adapter = b",require('MapScripts.V2_TESTWound')"
         data = LUA + "V2/Mechanics/carryData.lua"
-        require(files[data].count(b"controlHP = 800,") == 1)
-        files[data] = files[data].replace(b"controlHP = 800,", b"controlHP = 401.5,")
-        if restart:
-            require(files[data].count(b"restart = false,") == 1)
-            files[data] = files[data].replace(b"restart = false,", b"restart = true,")
         if connected:
             script = "tools/lua/V2_TESTLinks.lua"
             files[folder + Path(script).name] = snapshot(rev, [script])[script]
@@ -1882,6 +1911,7 @@ def _test_archive(rev, out, files, name, validate):
         "c4": DAMAGE_GUIDE,
         "c5": LINE_GUIDE,
         "c6": RELOAD_GUIDE,
+        "recreate": HELD_GUIDE,
         "carry": CARRY_GUIDE,
         "switch": SWITCH_GUIDE,
         "omit": SWITCH_GUIDE,

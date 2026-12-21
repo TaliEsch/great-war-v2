@@ -496,8 +496,17 @@ function rule.dug(deployment, opening, cfg, util)
     local before = friendly(deployment, cfg, util)
     local now = friendly(opening, cfg, util)
     assert(next(before), 'no friendly baseline')
+    local manned = false
     for id, work in pairs(before) do
-        assert(now[id] and now[id].line == work.line, 'changed home works')
+        local current = now[id]
+        assert(same_site(work, current), 'changed home works')
+        if current.line ~= work.line then
+            -- The one infantry purchase belongs in an existing empty work,
+            -- or in the HQ (which is not a firing trench).
+            assert(not manned and not work.occupied and current.occupied, 'multiple garrisons')
+            assert(work.flags == current.flags and work.hp == current.hp, 'changed starting condition')
+            manned = true
+        end
         now[id] = nil
     end
     local key, added = next(now)

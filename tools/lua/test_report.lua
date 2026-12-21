@@ -79,8 +79,10 @@ local function imports(confirm, env, root, path, load, damaged, source)
                     module.controlHP == 401.5
                         and module.restart == env.V2Engine.restart
                         and module.connected == env.V2Engine.connected
+                        and module.held == (env.V2Engine.held == true)
                 )
             else
+                module.held = env.V2Engine.held == true
                 module.controlHP, module.restart, module.connected =
                     401.5, env.V2Engine.restart, env.V2Engine.connected
             end
@@ -157,8 +159,186 @@ local function battle(confirm, path, source, link, failure, host_fixture, factor
     return map, first, other
 end
 
+-- Re-enter the original stock field with fresh objects. The player's dig
+-- appears only after the first deployment snapshot; never use a cached ID.
+local function hold_field(context, link, later, fault)
+    local confirm, root = context.confirm, context.root
+    local load, sandbox, restricted = context.host(context.source)
+    local env = restricted and restricted:new():get_sandbox_env() or sandbox()
+    local make, game, map, a, b = context.factory.work_fixture(0, 0)
+    map.CurrentModeStringCheck = 'CAMPAIGN'
+    map.SideAInfo = { PlayerRef = a, FactionRef = a.side, TeamRef = 0 }
+    map.SideBInfo = { PlayerRef = b, FactionRef = b.side, TeamRef = 1 }
+    local home = make(26, 'COMMAND', 8180, -12380)
+    local away = make(27, 'COMMAND', -7660, 12420)
+    local row = make(20, 'FIRING_TRENCH_BASIC_03', 2220, -7180)
+    local dug = make(later and 81 or 21, row.name, 8660, -8380)
+    local built = later
+    function game.Get_Object_By_Name(name)
+        return name == 'PLAYER_COMMAND_TRENCH' and home or away
+    end
+    function game.Collect_Objects_By_Classification(set)
+        set.objects = { home, away, row }
+        if built then
+            set.objects[4] = dug
+            if not later and fault == 'two' then
+                set.objects[5] = make(22, row.name, 8660, -9980)
+            end
+        end
+    end
+    if later then
+        if fault == 'native' then
+            dug.hp, dug.Damaged = 401.5, true
+        elseif fault == 'wrong facing' then
+            dug.facing = 90.1
+        elseif fault == 'drift' then
+            dug.x = dug.x + 1 / 128
+        elseif fault == 'captured' then
+            dug.owner = b
+        elseif fault == 'other damage' then
+            dug.hp, dug.Damaged = 401, true
+        end
+    end
+    local writes = 0
+    function link.Get_Object_Health(id)
+        if id == dug.id then
+            return dug.hp or 800, 800
+        end
+        return 800, 800
+    end
+    function link.Get_Trench_Occupied(id)
+        if id == row.id then
+            return built and not later and fault ~= 'no infantry'
+        end
+        return id == dug.id and fault == (later and 'occupied' or 'manned')
+    end
+    function link.Set_Object_Health(id, hp)
+        writes = writes + 1
+        confirm(id == dug.id and hp == 401.5 and not dug.Damaged and writes == 1)
+        dug.hp, dug.Damaged = hp, true
+        return true
+    end
+    local previous = later and 1 or 0
+    local function yes()
+        return true
+    end
+    local function stock(...)
+        return ...
+    end
+    env.MapData, env.PGGame, env.V2Engine, env.PG = map, game, link, {}
+    env.PGServer = {
+        Get_Current_Defender_Strategic_Region = function() return 32 end,
+        Get_Current_Front_Age = function() return 17 + previous end,
+        Get_Current_Front_Battle_Count = function() return previous end,
+    }
+    env.Phase01_ObjectiveObjects = { MainObjective = { main_timer_count = 1800 } }
+    env.Get_Is_Campaign, env.Get_Is_Human_Attacker = yes, yes
+    env.Is_Player_Human = function(player) return player == a end
+    env.Get_Instance_Name = function() return 'FAR_20X25_MAP_02_000_ALLIED_1916' end
+    env.SetObjectiveText, env.GamePhaseStarted_Handler, env.CTrenchPauseTimer = stock, stock, stock
+    local wound = imports(confirm, env, root, context.path, load, true, context.source)
+    local function script(name)
+        return load(root .. 'V2_TEST' .. name .. '.lua', env)
+    end
+    local control = { state = script('State'), deploy = script('Deploy') }
+    script('Finish')('hold', 11, script('Carry')(nil, script('Work'), nil, wound, nil, control))
+    local function enter(name)
+        local phase = { PhaseName = 'GAME_PHASE_TACTICAL_' .. name }
+        local first, second = env.GamePhaseStarted_Handler(phase, 17)
+        confirm(first == phase and second == 17)
+    end
+    enter('PRE_BATTLE_INIT')
+    enter('PRE_BATTLE')
+    confirm(env.Phase01_ObjectiveObjects.MainObjective.main_timer_count == (later and 1800 or 45))
+    env.SetObjectiveText()
+    for _ = 1, 9 do
+        env.CTrenchPauseTimer()
+    end
+    confirm(writes == 0)
+    env.CTrenchPauseTimer()
+    if later then
+        if fault == 'repaired' then
+            dug.hp, dug.Damaged = 800, false
+        end
+        for _ = 1, 12 do
+            env.CTrenchPauseTimer()
+        end
+        confirm(not link.KV_Get('held.dig'))
+    else
+        built = true
+        env.SetObjectiveText()
+        confirm(writes == 0)
+        if fault ~= 'no infantry' then
+            enter('PRE_BATTLE_EVENTS')
+        end
+        enter('BATTLE')
+        if fault == 'second wound' then
+            row.Damaged = true
+        end
+    end
+    return writes
+end
+
+local function hold(context, trial, fault)
+    local confirm = context.confirm
+    local function fresh()
+        local link, log, settle = mailbox(confirm)
+        link.held, link.restart, link.connected = true, true, false
+        local function boot(saved)
+            local e = trial({
+                probe = context.root .. 'V2_TESTReturn.lua',
+                saved = saved,
+                reload = saved ~= nil,
+                link = link,
+                wound = true,
+                restart = true,
+            })
+            return e.V2_TESTSave
+        end
+        return link, log, settle, boot
+    end
+    local link, log, settle, boot = fresh()
+    local start = boot()
+    local writes = hold_field(context, link, false, fault)
+    if fault == 'two' or fault == 'manned' then
+        confirm(writes == 0 and log[#log] == 'C6 dig failed', log[#log])
+        return
+    end
+    confirm(writes == 1 and link.cache, log[#log])
+    link.cache()
+    if fault == 'second wound' then
+        confirm(log[#log] == 'C2 field failed' and not link.KV_Get('c2.out'))
+        return
+    end
+    settle()
+    local saved = boot(start)
+    confirm(saved and saved.before and saved.after and not link.KV_Get('held.dig'), log[#log])
+    local nextLink, receipts, _, reload = fresh()
+    reload(saved)
+    confirm(nextLink.KV_Get('held.dig') and not nextLink.KV_Get('c3.ticket'), receipts[#receipts])
+    local count = hold_field(context, nextLink, true, fault)
+    local final = receipts[#receipts]
+    if not fault or fault == 'native' or fault == 'no infantry' then
+        confirm(count == (fault == 'native' and 0 or 1) and final == 'C6 held exact', final)
+    elseif fault == 'repaired' then
+        confirm(count == 1 and final == 'C6 settled failed', final)
+    else
+        confirm(count == 0 and final == 'C6 restore failed', final)
+    end
+end
+
 return function(trial, confirm, path, source, host_fixture, factory, revisit, advance, mode)
     local root = source and path .. 'MapScripts/' or 'tools/lua/'
+    if mode == 'recreate' or not source then
+        local context = {confirm=confirm, root=root, path=path, source=source, host=host_fixture, factory=factory}
+        hold(context, trial)
+        for _, fault in ipairs({'native', 'no infantry', 'two', 'manned', 'second wound', 'drift', 'wrong facing', 'captured', 'occupied', 'other damage', 'repaired'}) do
+            hold(context, trial, fault)
+        end
+        if source then
+            return
+        end
+    end
     if advance then
         advance(trial, confirm, root, source, host_fixture, factory, mailbox, function(link, fault, damaged)
             return battle(confirm, path, source, link, fault, host_fixture, factory, true, damaged)
