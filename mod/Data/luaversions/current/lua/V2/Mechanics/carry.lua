@@ -71,10 +71,23 @@ local function measurements(x, y, angle, hp, maximum, cfg)
         and maximum < math.huge
 end
 
+---@class V2CarryWork
+---@field id integer
+---@field line string
+---@field tag string
+---@field side string
+---@field flags string
+---@field occupied boolean
+---@field hp number
+---@field maximum number
+---@field x number
+---@field rawY number
+---@field angle number
+
 ---@param row string
 ---@param cfg V2CarryData
 ---@param util V2Util
----@return integer?
+---@return V2CarryWork?
 ---@return string?
 local function check(row, cfg, util)
     if type(row) ~= 'string' or #row >= 128 then
@@ -93,7 +106,20 @@ local function check(row, cfg, util)
         return nil
     end
     if row == rule.row(math.floor(id), tag, side, flags, occupied == '1', x, y, angle, hp, maximum) then
-        return math.floor(id), decimal(x + 0) .. ',' .. decimal(y + 0)
+        return {
+            id = math.floor(id),
+            line = row,
+            tag = tag,
+            side = side,
+            flags = flags,
+            occupied = occupied == '1',
+            hp = hp,
+            maximum = maximum,
+            x = x,
+            rawY = y,
+            angle = angle,
+        },
+            decimal(x + 0) .. ',' .. decimal(y + 0)
     end
     return nil
 end
@@ -114,8 +140,9 @@ end
 ---@param report V2CarryReport
 ---@param cfg V2CarryData
 ---@param util V2Util
+---@param works? V2CarryWork[]
 ---@return boolean
-local function complete(report, cfg, util)
+local function complete(report, cfg, util, works)
     if
         type(report) ~= 'table'
         or type(report.rows) ~= 'table'
@@ -128,18 +155,21 @@ local function complete(report, cfg, util)
     end
     local seen, places, count = {}, {}, 0
     for index, line in pairs(report.rows) do
-        local ok, id, point = pcall(check, line, cfg, util)
+        local ok, work, point = pcall(check, line, cfg, util)
         if
             not ok
-            or not id
-            or seen[id]
+            or not work
+            or seen[work.id]
             or not point
             or places[point]
             or not util.integer(index, 1, report.count)
         then
             return false
         end
-        count, seen[id], places[point] = count + 1, true, true
+        count, seen[work.id], places[point] = count + 1, true, true
+        if works then
+            works[index] = work
+        end
     end
     return count == report.count
 end
@@ -242,30 +272,43 @@ end
 ---@field y number
 ---@field angle number
 
+---@param works V2CarryWork[]
 ---@return V2CarrySite
-local function find(rows, cfg, expected)
+local function find(works, cfg, expected)
     local found
-    for _, line in ipairs(rows) do
-        local key, flags, u, v, angle, health =
-            line:match('^(%d+)|B|F2|(0[01]1)|0|([^|]+)|([^|]+)|([^|]+)|([^|]+)|800$')
-        if key and math.abs(tonumber(u) - cfg.siteX) <= 1 and math.abs(tonumber(v) - cfg.siteY) <= 1 then
+    for _, work in ipairs(works) do
+        if
+            work.tag == 'B'
+            and work.side == 'F2'
+            and work.flags:match('^0[01]1$')
+            and not work.occupied
+            and work.maximum == 800
+            and math.abs(work.x - cfg.siteX) <= 1
+            and math.abs(work.rawY - cfg.siteY) <= 1
+        then
             assert(not found, 'ambiguous X site')
-            local face = tonumber(angle)
-            assert(math.abs(face - 270) < 0.5 or math.abs(face + 90) < 0.5, 'wrong X facing')
-            assert(tonumber(health) == expected and (expected < 800 or flags == '001'), 'wrong X condition')
-            found = {
-                id = math.floor(assert(tonumber(key))),
-                line = line,
-                flags = flags,
-                hp = tonumber(health),
-                x = tonumber(u),
-                rawY = tonumber(v),
-                y = tonumber(v) - cfg.shift,
-                angle = face,
-            }
+            assert(math.abs(work.angle - 270) < 0.5 or math.abs(work.angle + 90) < 0.5, 'wrong X facing')
+            assert(work.hp == expected and (expected < 800 or work.flags == '001'), 'wrong X condition')
+            found = work
         end
     end
-    return assert(found, 'no matching X work')
+    assert(found, 'no matching X work')
+    return {
+        id = found.id,
+        line = found.line,
+        flags = found.flags,
+        hp = found.hp,
+        x = found.x,
+        rawY = found.rawY,
+        y = found.rawY - cfg.shift,
+        angle = found.angle,
+    }
+end
+
+local function census(report, cfg, util)
+    local works = {}
+    assert(configured(cfg, util) and complete(report, cfg, util, works), 'incomplete battle')
+    return works
 end
 
 ---@param report V2CarryReport
@@ -273,8 +316,7 @@ end
 ---@param util V2Util
 ---@return V2CarrySite
 function rule.original(report, cfg, util)
-    assert(configured(cfg, util) and complete(report, cfg, util), 'invalid opening')
-    return find(report.rows, cfg, 800)
+    return find(census(report, cfg, util), cfg, 800)
 end
 
 ---@param opening V2CarryReport
@@ -284,13 +326,66 @@ end
 ---@return V2CarrySite
 function rule.witness(opening, report, cfg, util)
     local start = rule.original(opening, cfg, util)
-    assert(complete(report, cfg, util), 'incomplete battle')
-    local target = find(report.rows, cfg, cfg.controlHP)
+    local target = find(census(report, cfg, util), cfg, cfg.controlHP)
     -- Reconstruct the closing row using only the permitted change in damage.
     local expected =
         rule.row(start.id, 'B', 'F2', target.flags, false, start.x, start.rawY, start.angle, target.hp, 800)
     assert(target.line == expected, 'changed X work')
     return target
+end
+
+-- First push only. Match by local ID within this battle, never between fields.
+-- The opening side is the origin even if an enemy company later takes the work.
+local function same_site(first, last)
+    return last
+        and first.tag == last.tag
+        and first.x == last.x
+        and first.rawY == last.rawY
+        and first.angle == last.angle
+        and first.maximum == last.maximum
+end
+
+local function dead(work)
+    local destroyed = work.flags:sub(1, 1) == '1'
+    assert(destroyed == (work.hp == 0), 'uncertain destruction')
+    assert(not destroyed or not work.occupied and work.flags:sub(3) == '0', 'inhabited ruin')
+    return destroyed
+end
+
+---@class V2CarryCrossing
+---@field original V2CarryWork
+---@field final V2CarryWork
+---@field y number
+---@field destroyed boolean
+
+-- Return the entire defender list in opening order or reject the crossing.
+-- This projects records, not soldiers or permissions to place buildings.
+---@param opening V2CarryReport
+---@param report V2CarryReport
+---@param cfg V2CarryData
+---@param util V2Util
+---@return V2CarryCrossing[]
+function rule.strip(opening, report, cfg, util)
+    local first = census(opening, cfg, util)
+    local last = {}
+    for _, work in ipairs(census(report, cfg, util)) do
+        last[work.id] = work
+    end
+    local list = {}
+    for _, work in ipairs(first) do
+        local final = last[work.id]
+        assert(same_site(work, final), 'missing or replaced work')
+        last[work.id] = nil
+        if work.side == 'F2' and work.rawY >= cfg.shift - cfg.height and work.rawY < cfg.height then
+            local destroyed = dead(final)
+            assert(not dead(work) or destroyed, 'revived ruin')
+            local y = work.rawY - cfg.shift
+            assert(y + cfg.shift == work.rawY, 'lossy projection')
+            list[#list + 1] = { original = work, final = final, y = y, destroyed = destroyed }
+        end
+    end
+    assert(not next(last), 'unknown origin')
+    return list
 end
 
 ---@param state V2CarryState

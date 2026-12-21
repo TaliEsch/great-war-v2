@@ -19,3 +19,9 @@ Report numeric preservation, flags and visible replication separately. A setter 
 ## First attempt · 20 Dec
 
 Gemini’s P108k on `42b2187` kept 401.5/800 and `011` through May settlement and campaign return. On the second field the new French Basic read 401.5/800 and `011` immediately after the write during initialization. At deployment it read 800/800 and `001`; the client showed an intact trench. Normal exit and restoration, **damage lost**. Move only the June write across that phase boundary. Do not repeat it if the work heals again.
+
+## Deployment result · 21 Dec
+
+**P108l on `41bd664`: damage held.** Gemini measured and Claude confirmed 401.5/800 and `011` on the new French Basic immediately after the deployment write and ten stock callbacks later. Both local ends, pose and French Supply (1,125) held. Normal exit and restoration. This is the health milestone, not a full field match.
+
+The strict `C3 settled` comparison logged `mismatch`. The German AI built in the north, adding six sockets and spending 232 Supply (1,050→818). The client closeup still looked intact beside the P108i control. No evidence of a changed model, paid turn, durable damage after restart or complete transfer. Close C4 here. Future checks must identify the work and its own ends independently of new construction elsewhere.
