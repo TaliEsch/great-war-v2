@@ -17,6 +17,7 @@ end
 
 function V2_TESTReceive(link, onward)
     local runtime, fresh, cfg = require('MapScripts.V2_TESTSettlement').start(require, 'carry')
+    local transfer = onward or cfg.held
     local function start()
         V2_TESTSave = nil
         assert(link.KV_Clear() == true, 'stale campaign')
@@ -45,7 +46,7 @@ function V2_TESTReceive(link, onward)
     end
     local returned, packet = V2_TESTReadReturn(link)
     local function first_packet()
-        return onward and returned == true and link.KV_Get('c3.start')
+        return transfer and returned == true and link.KV_Get('c3.start')
     end
     local first = first_packet()
     assert(link.KV_Clear() == true, 'uncleared report')
@@ -60,7 +61,7 @@ function V2_TESTReceive(link, onward)
         assert(returned == true and not slot.data.report, 'not the first return')
         local report = rule.decode(packet, ticket, cfg, runtime.util)
         local opening
-        if onward then
+        if transfer then
             if cfg.connected then
                 assert(type(first) == 'string', 'missing contacts')
                 joints, first = first:match('^([01]:[01]/[01]:[01])\n(.*)$')
@@ -84,12 +85,7 @@ function V2_TESTReceive(link, onward)
         end
     end
     receipt(returned and 'C2 return' or 'C2 load', text, slot.data.report.rows)
-    local function crossing()
-        if not onward or not (returned or cfg.restart) then
-            return
-        end
-        local original = rule.encode(slot.data.opening, ticket, cfg, runtime.util)
-        assert(not returned or original == first, 'changed opening')
+    local function check_strip()
         -- Reject before any onward request, retaining the complete old field.
         local strip = rule.strip(slot.data.opening, slot.data.report, cfg, runtime.util)
         assert(#strip > 0, 'empty strip')
@@ -97,6 +93,16 @@ function V2_TESTReceive(link, onward)
             local state = work.destroyed and 'ruin' or 'work'
             local line = 'C3 strip ' .. index .. '/' .. #strip .. ' ' .. state .. ' ' .. work.final.id
             assert(link.Log('INFO', line) == true, 'missing strip receipt')
+        end
+    end
+    local function crossing()
+        if not transfer or not (returned or cfg.restart) then
+            return
+        end
+        local original = rule.encode(slot.data.opening, ticket, cfg, runtime.util)
+        assert(not returned or original == first, 'changed opening')
+        if not cfg.held then
+            check_strip()
         end
         if cfg.restart then
             local before, after = rule.stamps(slot.data, ticket, cfg, runtime.util)
@@ -111,7 +117,15 @@ function V2_TESTReceive(link, onward)
             assert(saved.before == before and saved.after == after, 'changed field')
             assert(link.Log('INFO', 'C6 matched ' .. ticket) == true, 'missing match receipt')
         end
-        if cfg.connected then
+        if cfg.held then
+            local target = rule.held(slot.data.opening, slot.data.report, cfg, runtime.util)
+            assert(
+                link.KV_Set('held.dig', target.line) == true and link.KV_Get('held.dig') == target.line,
+                'lost dig'
+            )
+            assert(link.Log('INFO', 'C6 home ' .. target.line) == true, 'lost readback')
+            return
+        elseif cfg.connected then
             rule.line(slot.data.opening, slot.data.report, cfg, runtime.util)
             original = assert(joints, 'missing joints') .. '\n' .. original
         end
