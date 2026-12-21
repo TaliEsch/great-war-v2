@@ -44,8 +44,12 @@ function V2_TESTReceive(link, onward)
         V2_TESTSave = { root = root, ticket = ticket }
     end
     local returned, packet = V2_TESTReadReturn(link)
-    local first = onward and returned == true and link.KV_Get('c3.start')
+    local function first_packet()
+        return onward and returned == true and link.KV_Get('c3.start')
+    end
+    local first = first_packet()
     assert(link.KV_Clear() == true, 'uncleared report')
+    local joints
     if returned == false then
         -- Retain only an already verified report. A pre-battle manual load never arms another battle.
         if not slot.data.report then
@@ -57,6 +61,11 @@ function V2_TESTReceive(link, onward)
         local report = rule.decode(packet, ticket, cfg, runtime.util)
         local opening
         if onward then
+            if cfg.connected then
+                assert(type(first) == 'string', 'missing contacts')
+                joints, first = first:match('^([01]:[01]/[01]:[01])\n(.*)$')
+                assert(joints and joints:sub(1, 1) ~= joints:sub(5, 5), 'wrong joints')
+            end
             opening = rule.decode(first, ticket, cfg, runtime.util)
         end
         runtime.core.dispatch(
@@ -101,6 +110,10 @@ function V2_TESTReceive(link, onward)
             -- save has already dropped both stamps, even if staging fails.
             assert(saved.before == before and saved.after == after, 'changed field')
             assert(link.Log('INFO', 'C6 matched ' .. ticket) == true, 'missing match receipt')
+        end
+        if cfg.connected then
+            rule.line(slot.data.opening, slot.data.report, cfg, runtime.util)
+            original = assert(joints, 'missing joints') .. '\n' .. original
         end
         onward(link, ticket, original, text)
     end

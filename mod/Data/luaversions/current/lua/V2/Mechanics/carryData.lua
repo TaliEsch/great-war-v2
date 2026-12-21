@@ -13,6 +13,7 @@
 ---@field shift integer
 ---@field controlHP number
 ---@field restart boolean
+---@field connected boolean
 
 ---@type V2CarryData
 return {
@@ -32,4 +33,6 @@ return {
     controlHP = 800,
     -- Only the restart fixture defers the crossing until a saved campaign is loaded.
     restart = false,
+    -- Only the three-work trial needs a reciprocal attachment record.
+    connected = false,
 }

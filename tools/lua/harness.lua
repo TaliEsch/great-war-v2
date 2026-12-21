@@ -197,6 +197,7 @@ local function host_fixture(source)
         }
         local settlement_helpers = {
             ['MapScripts.V2_TESTWork'] = true,
+            ['MapScripts.V2_TESTLinks'] = true,
             ['MapScripts.V2_TESTWound'] = true,
             ['MapScripts.V2_TESTDeploy'] = entry == 'B',
             ['MapScripts.V2_TESTParapet'] = true,
