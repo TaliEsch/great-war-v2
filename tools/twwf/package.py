@@ -1134,6 +1134,9 @@ def _delivery(files):
     defense = prefix + "persona_defense.lua"
     flag = b"free_vision = (p.free_vision == true),"
     files[defense] = _ai_edit(files[defense], flag, flag + b"\n        fog_honest = p.free_vision ~= true and p.fog_honest ~= false,")
+    variety = prefix + "fortify_variety.lua"
+    call_site = b"        local base_type = asset.ObjectType"
+    files[variety] = _ai_edit(files[variety], call_site, b"        ctx.spawn_attempted = true\n" + call_site)
     fort = prefix + "persona_fortify.lua"
     data = _ai_edit(files[fort], b"    gd.V2PersonaId = chosen_id\n", b"")
     call = b"h.Variety.run(pbm, ai_player, budget, trench_layout, gd, ctx, merged)"
@@ -1147,7 +1150,7 @@ def _delegate(entry):
     end = entry.index('local HOST = {',begin)
     imports = entry[begin+len(stock):end]
     require(imports.count(' = require(') == 16)
-    init = """local stock = pcall(require, 'AI.TGWAI')\n    and type(InitializeAI) == 'function' and type(LoadGameplayData) == 'function'
+    init = """local loaded, result = pcall(require, 'AI.TGWAI')\nlocal stock = loaded and (result == nil or result == true)\n    and type(InitializeAI) == 'function' and type(LoadGameplayData) == 'function'
 local witness_ok, witness = pcall(require, 'AI.V2_TESTPersona')
 if not witness_ok or type(witness) ~= 'table' then return end
 local ready = stock
@@ -1191,7 +1194,7 @@ end
     success = '        if ok_f and res ~= nil then\n'
     entry = _ai_edit(entry, success, success + '            HOST.measure.fortify(AIData, fort_params.persona_id, require)\n')
     marker = '            return res\n        end\n'
-    fallback = '        return HOST.measure.stock_fortify(HOST, require, self, player, supply, trenchLayout)\n'
+    fallback = '        return HOST.measure.stock_fortify(HOST, require, ctx.spawn_attempted, self, player, supply, trenchLayout)\n'
     entry = _ai_edit(entry, marker, marker + fallback)
     guard = 'elseif HOST.orig_om_init == nil and Timer'
     entry = _ai_edit(entry, guard, 'elseif HOST.orig_om_init == nil and not HOST.deferred_timer_armed and Timer')
@@ -1216,7 +1219,7 @@ def _receipts(files):
         outcomes = ("ok", "fallback", "fault") if role == "delegate" else AI_RECEIPTS
         for name in outcomes:
             key = f"V2_TEST_{role}_{name}"
-            files[f"{LUA}AI/{key}.lua"] = f"return require('AI.{key}_ack')\n".encode()
+            files[f"{LUA}AI/{key}.lua"] = f"return require('AI.{key}_ack') == true\n".encode()
             files[f"{LUA}AI/{key}_ack.lua"] = b"return true\n"
 
 

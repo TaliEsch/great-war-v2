@@ -1168,6 +1168,7 @@ class FinishTest(unittest.TestCase):
                 prefix + "v2_adaptive_assault_v6.lua": b"if ctx.timer and s then end",
                 prefix + "v2_persona_attack.lua": self._trial_strategy("AssaultV6"),
                 prefix + "v2_persona_defense.lua": self._trial_strategy("DefenseV8"),
+                prefix + "v2_fortify_variety.lua": b"        local base_type = asset.ObjectType",
                 prefix + "v2_persona_fortify.lua": (
                     b"    gd.V2PersonaId = chosen_id\n"
                     b"    return h.Variety.run(pbm, ai_player, budget, trench_layout, gd, ctx, merged)"
@@ -1220,7 +1221,7 @@ class FinishTest(unittest.TestCase):
             else:
                 ack = Path(name).stem + "_ack"
                 self.assertIn(package.LUA + f"AI/{ack}.lua", markers)
-                self.assertEqual(kit[name], f"return require('AI.{ack}')\n".encode())
+                self.assertEqual(kit[name], f"return require('AI.{ack}') == true\n".encode())
 
     def test_entry_seals_only_two_personalities_and_passive_scripts(self):
         raw = self._personalities()

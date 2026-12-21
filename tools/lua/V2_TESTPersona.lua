@@ -36,7 +36,12 @@ function M.fortify(gd, id, emit)
     return false
 end
 
-function M.stock_fortify(host, emit, ...)
+function M.stock_fortify(host, emit, attempted, ...)
+    -- The stock planner would spend again. A failed spawn may have side effects.
+    if attempted then
+        receipt(emit, 'fortify', 'fault')
+        return nil
+    end
     local ok, result = pcall(host.orig_purchase_trenches, ...)
     receipt(emit, 'fortify', ok and 'fallback' or 'fault')
     if ok then return result end
@@ -83,6 +88,7 @@ function M.activate(host, ctx, params, reload, gd, emit)
     host.activating = nil
     if delivered then return true end
     local restored = rollback(host, ctx)
+    host.zero_supplement_cheats(gd)
     gd.V2PersonaId = nil
     receipt(emit, role, restored and 'fallback' or 'fault')
     return false

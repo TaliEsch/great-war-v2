@@ -59,6 +59,7 @@ local function test_persona()
     local host = {
         profile = function() return { chosen_id = 'IRON_BASTION', merged = merged } end,
         restore_stock_methods = function() restored = true end,
+        zero_supplement_cheats = function() gd.Currency_CampaignMinimumSupplement = 0 end,
     }
     local function expect(reload, key, passed)
         got, restored, removed = '', false, false
@@ -79,15 +80,16 @@ local function test_persona()
     gd.V2FortifyDoctrine = ''
     confirm(not observe.fortify(gd, params.persona_id, emit) and got == 'AI.V2_TEST_fortify_fault')
     local stock = { orig_purchase_trenches = function(x) return x end }
-    confirm(observe.stock_fortify(stock, emit, 3) == 3 and got == 'AI.V2_TEST_fortify_fallback')
-    confirm(not observe.stock_fortify({}, emit) and got == 'AI.V2_TEST_fortify_fault')
+    confirm(observe.stock_fortify(stock, emit, false, 3) == 3 and got == 'AI.V2_TEST_fortify_fallback')
+    confirm(not observe.stock_fortify({}, emit, false) and got == 'AI.V2_TEST_fortify_fault')
     params.free_vision = true
     expect(false, 'defend_fallback', false)
     params.free_vision, merged.fog_honest = false, false
     expect(false, 'defend_fallback', false)
     merged.fog_honest, gd.Currency_CampaignMinimumSupplement = true, 1
     expect(false, 'defend_fallback', false)
-    gd.Currency_CampaignMinimumSupplement, params.persona_id = 0, 'SIEGE_BREAKER'
+    confirm(gd.Currency_CampaignMinimumSupplement == 0)
+    params.persona_id = 'SIEGE_BREAKER'
     expect(false, 'defend_fallback', false)
     params.persona_id, ack = 'IRON_BASTION', false
     expect(false, 'defend_fallback', false)
@@ -217,6 +219,12 @@ local function measured_setup()
     host.orig_purchase_trenches = function() return 11 end
     confirm(env.V2_BestAI_PurchaseTrenches({}, 3, 80, {}) == 11)
     pair(receipts, 5, 'fortify_fallback')
+    fort.run = function(_, _, _, _, _, ctx)
+        ctx.spawn_attempted = true
+        error('partial placement')
+    end
+    confirm(not env.V2_BestAI_PurchaseTrenches({}, 3, 80, {}))
+    pair(receipts, 7, 'fortify_fault')
 end
 
 local function measured_wire()
