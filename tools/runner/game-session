@@ -30,7 +30,7 @@ minutes=${1-15}
 # Longer windows only for the specified guarded measurements.
 # No extension of a running deadline and no change to normal or fixture tests.
 if [[ $minutes == 35 ]]; then
-    [[ -z $mode && ${zip##*/} =~ ^V2-TEST-ai-[0-9a-f]{12}\.zip$ ]] || exit 2
+    [[ -z $mode && ${zip##*/} == V2-TEST-ai-2bbcfb12628c.zip ]] || exit 2
 elif [[ $minutes == 45 ]]; then
     [[ -z $mode ]] || exit 2
     leaf=${zip##*/}
@@ -81,7 +81,7 @@ evidence=$D/play-evidence
 run=${log%/*}
 [[ $log == "$run/runner.log" && ${run%/*} == "$evidence" && ${run##*/} =~ ^P[1-9][0-9]*[a-z]?$ ]] || exit 2
 if [[ $mode == --load-check ]]; then [[ ${run##*/} =~ ^P104[a-z]?$ ]] || exit 2; fi
-if [[ $minutes == 35 ]]; then [[ ${run##*/} == P123 ]] || exit 2; fi
+if [[ $minutes == 35 ]]; then [[ ${run##*/} == P123b ]] || exit 2; fi
 phase=$run/phase.log
 phase_id= size=0 progress=$SECONDS
 operator_active() {
