@@ -1,4 +1,4 @@
-# V2 architecture · 20 December 2026
+# V2 architecture · 21 December 2026
 
 > **[20 Dec afternoon](OWNER-DECISIONS.md#20-dec--owner-rulings-afternoon).** No 22 Dec trial. P106b verified a stock terrain substitution, not a persistent front. Gemini owns the guarded DLL runs. Lead owns the Lua/XML rules, map data and ordinary play-tests. No native switch retries, changes to Steam or manual installation.
 
@@ -55,7 +55,7 @@ The [plan](PLAN.md) sets admission. The following describes **where work belongs
 
 ### Home Front · Bread for Amiens
 
-**[Private pilot](docs/tests/bread.md).** `--TEST bread` binds `V2_Bakers.xml` to `MapScripts/V2_Bread.lua` on the stock Allied 1916 entry. `Hooks.briefing` dispatches the two popup/close pairs through the `bread` rule. Only a match schedules one two-second timer. The adapter clears its pending root before callbacks and before the native start. `V2_Bread.xml` and the English fallback own the prices and text. Keep the stock instance ID, manager, reports, random draws and mission selection. One fresh human turn, no load or catch-up. Pass a confirmed opening through Hooks and the shared Core. Validate the date, player, both balances and event name, then reserve the sole attempt before requesting a native hard choice. `PlayerChoice` with two `FactionChoiceRewards` branches owns the whole settlement. No unread delivery, Lua debit, guessed choice index or second start. A successful `Start_Strategic_Event` is not a receipt. Require the actual card and resulting balances in play. See [stock constraints](docs/designs/campaign-v2.md#strategic-events--16-dec-adapter-notes).
+**[Private pilot](docs/tests/bread.md).** `--TEST bread` binds `V2_Bakers.xml` to `MapScripts/V2_Bread.lua` on the stock Allied 1916 entry. `Hooks.briefing` dispatches the two popup/close pairs through the `bread` rule. Only a match schedules one two-second timer. The adapter clears its pending root before callbacks and before the native start. `V2_Bread.xml` and the English fallback own the prices and text. Keep the stock instance ID, manager, reports, random draws and mission selection. One fresh human turn, no load or catch-up. Pass a confirmed opening through Hooks and the shared Core. Validate the date, player, both balances and event name, then reserve the sole attempt before requesting a native hard choice. `PlayerChoice` with two `FactionChoiceRewards` branches owns the whole settlement. No unread delivery, Lua debit, guessed choice index or second start. A successful `Start_Strategic_Event` is not a receipt. [P113](docs/tests/E103.md) showed the bill on the result card but the Gold did not leave the treasury until Continue. Do not assume a choice triggers a save. See [stock constraints](docs/designs/campaign-v2.md#strategic-events--16-dec-adapter-notes).
 
 ### Campaign battle variety · [Relief in place](workers/W86.md)
 

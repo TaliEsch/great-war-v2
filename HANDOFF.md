@@ -1,10 +1,10 @@
-# Lead handoff · 20 Dec 2026 · 23:16 UTC
+# Lead handoff · 21 Dec 2026 · 01:03 UTC
 
 ## Current state
 - **[6/14 verified](PROGRESS.md), 0/8 complete systems.** Latest [Volunteer railheads](docs/tests/E92.md) 20 Dec 08:47:12 UTC. Growth due **22 Dec 08:47:12 UTC**.
 - [Deep Front](PLAN.md#1-deep-front--load-the-battlefield-the-players-earned) first. [P103b/E93](docs/tests/E93.md): two fields, opponent missing on the second. Owner notified. [P104c](OWNER-DECISIONS.md#20-dec--owner-rulings-afternoon) passed Step 0 after #447. Freeze entry. Gemini owns DLL runs. Lead owns Lua/XML, map data, Strip C and non-DLL play. No more native switches.
 - [Volunteer railheads](PLAN.md#2-rail-logistics--volunteer-railheads) verified. Slot 2: [Bread for Amiens](workers/P113-contract.md). Coordinate ordinary slots with Gemini. P113/E103 carts first. P114/E104 stores only after that passes, same seal. No launch until fresh agreement and separate release. [P85 and P85b](docs/tests/E75.md) both reached the May comparison, neither reached End Turn. No third weather attempt. Cut [Ration Sidings](docs/tests/E91.md) and [Siege Trains](docs/tests/E90.md). P101b restored 07:05:32, peak 68.75°C. No further railhead runs.
-- Day 6 built, tagged `v2-day6`, staged and played. [E87](docs/tests/E87.md): movement despite glare, missed timing. No third visibility check. Day 7: tag and stage General 0.13 on 21 Dec. Require all 41 mod files identical to Day 6. [P115/E105](workers/P115-contract.md) will check Central movement in Belleau.
+- Day 6 built, tagged `v2-day6`, staged and played. [E87](docs/tests/E87.md): movement despite glare, missed timing. No third visibility check. Day 7 tagged `v2-day7` and staged. All 41 General 0.13 mod files are identical to Day 6. [P115/E105](workers/P115-contract.md) will check Central movement in Belleau.
 - [22 Dec trial cancelled](OWNER-DECISIONS.md#20-dec--owner-rulings-afternoon). Preserve the candidate as an archive only; keep making daily integrated builds.
 
 ## Decisions and results since 19 Dec
@@ -28,7 +28,8 @@
 3. Every lead play-test requires fresh P/E agreement, separate releases, locks, guard, pause, build, seal and independent original marker viewer checks. One isolated offline foreground heavy claim. No concurrent work during play. Check exit, peak, drain, removal, restoration, launcher, manifest, coverage and report before grading release.
 
 ## Operational pins
-- **Bread, not launched:** `32d0cfb8e186`, `work/TEST-cqq7ighi/V2-TEST-bread-32d0cfb8e186.zip`, SHA-256 `6a0ca315ab98e4ce33999fbbcde976a204b37a67fe614ccee06e3ad4af9db9c5`, 17/17 hashes.
+- **Day 7** `841309b5388a`, `work/integrated-gwj3wa6s/V2-integrated-841309b5388a.zip`, SHA-256 `2c599bf8c69085f15bb3bccf8c1092816ba950d69e96ac20bab9f25eaad69269`, 43/43 hashes.
+- **Bread** (carts branch [verified](docs/tests/E103.md)): `32d0cfb8e186`, `work/TEST-cqq7ighi/V2-TEST-bread-32d0cfb8e186.zip`, SHA-256 `6a0ca315ab98e4ce33999fbbcde976a204b37a67fe614ccee06e3ad4af9db9c5`, 17/17 hashes.
 - **P85/P85b spent:** `504d052aee54`, `work/TEST-j_i5qe61/V2-TEST-rain-504d052aee54.zip`, SHA-256 `7de99e86fb25b74315e465e9643e064e3e469dd5077f419fadd8888c2571fae7`. Both stopped safely on unread events. P85b already Loaded, restored 13:49:38 UTC, peak 84.25°C, 66/66.
 - **P104c spent:** `a78e1ce`, owner reports two receipts for two starts, clean withdrawal and restore. No map or gameplay claim.
 - **P104b spent:** same libraries and ZIP. Already Loaded. One observed open flag (entry), none for marker, host or module. Zero receipts. Normal exit, peak 82.5°C, all four additions withdrawn, restored 12:23:28 UTC, 66/66 logs.

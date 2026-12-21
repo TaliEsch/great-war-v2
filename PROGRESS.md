@@ -1,4 +1,4 @@
-# V2 feature ledger · 20 December 2026 · day 6
+# V2 feature ledger · 21 December 2026 · day 7
 
 > **[20 Dec afternoon](OWNER-DECISIONS.md#20-dec--owner-rulings-afternoon).** No 22 Dec trial. P106b verified a stock terrain substitution, not a persistent front. Gemini owns the guarded DLL runs. Lead owns the Lua/XML rules, map data and ordinary play-tests. No native switch retries, changes to Steam or manual installation.
 
@@ -17,7 +17,12 @@
 1. **[Deep Front](docs/designs/deep-front.md#production-plan):** fixed maps by region and depth, then stock seasons. Preserve works and damage. Restored first on 18 Dec. Started 19 Dec 07:00:40 UTC, [P82](docs/tests/E72.md) exercised capture at 09:55. [P96/E86](docs/tests/E86.md): client crash. [S1](docs/tests/E93.md) lost the opponent after the [new trigger](ARCHITECTURE.md#switch-timing). Never launch the early seal. [Guarded DLL setup](OWNER-DECISIONS.md#20-dec--field-switch-and-lua-bridge), same mechanic. Defer wire. [P108i](docs/tests/advance.md) placed one trench. Damage, connected works, paid turning and restart tests remain.
 2. **Home Front · [Bread for Amiens](docs/tests/bread.md)** started 20 Dec 22:58:18 UTC after the growth warning. **Next expected mechanic: one Allied hard choice**, [P113/E103 and P114/E104](workers/P113-contract.md), target 21 Dec. Hire carts for 400 Gold or release army stores for 200 national Supply. Both payments must be independently visible. No delay to Deep Front or credit for one branch.
 
-## Latest results · 20 Dec UTC
+## Latest results · 21 Dec UTC
+
+- 00:34 · [P113/E103](docs/tests/E103.md): the player saw both prices. Continue charged 400 Gold for carts once; Supply stayed at 2,000. Both opening autosaves preceded the choice. No evidence of a choice save.
+- 00:00 · [Day 7](workers/P115-contract.md) tagged and staged. General 0.13 matches all 41 Day 6 mod files. Test Central infantry at Belleau.
+
+## 20 Dec UTC
 
 - 23:34 · [Bread](docs/tests/bread.md) sealed for carts then stores. Day 7 preparation caught newer campaign code being compared to played Relief scripts. Keep the original Day 4.1 check for the integrated ZIP.
 - 22:46 · [C4](docs/tests/damage.md) offline control: 401.5/800 across two separate test fields, with refusal on rounding. No client or combat proof. Growth risk reported to Claude at 22:18.
