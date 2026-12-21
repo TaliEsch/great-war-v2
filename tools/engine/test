@@ -386,6 +386,12 @@ check_step4_case() (
         grep -q 'event=df_load_save kind=manual_load kv_cleared=1 caller_rva=0x[0-9a-f]\+ cached=1 in_region=1$' "${files[0]}" || fail "$name: wrong caller manual load clear"
         grep -q 'event=df_vm_empty cleared_tactical_return=1$' "${files[0]}" || fail "$name: vm empty clear"
     fi
+    if [[ $name == step4-positive || $name == step4-writes ]]; then
+        grep -q 'event=df_links_err obj_id=30 stage=self_trench err=4 pt=0 peer=0$' "${files[0]}" || fail "$name: links err self 30"
+        grep -q 'event=df_links_err obj_id=40 stage=self_trench err=4 pt=0 peer=0$' "${files[0]}" || fail "$name: links err self 40"
+        grep -q 'event=df_links_err obj_id=70 stage=peer_vtable err=9 pt=0 peer=30$' "${files[0]}" || fail "$name: links err peer vtable"
+        grep -q 'event=df_links_err obj_id=80 stage=self_points_cap err=8 pt=0 peer=0$' "${files[0]}" || fail "$name: links err cap"
+    fi
     echo "Step 4 synthetic: $name"
 )
 for scenario in step4-no-spec step4-logonly-mismatch step4-bad-helper step4-bad-hook step4-bad-bridge-api step4-positive step4-writes; do

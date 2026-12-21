@@ -8,6 +8,10 @@
 ---@field width integer
 ---@field height integer
 ---@field limit integer
+---@field homeX integer
+---@field homeY integer
+---@field awayX integer
+---@field awayY integer
 ---@field siteX integer
 ---@field siteY integer
 ---@field shift integer
@@ -15,6 +19,7 @@
 ---@field held boolean
 ---@field restart boolean
 ---@field connected boolean
+---@field roster boolean
 
 ---@type V2CarryData
 return {
@@ -26,6 +31,11 @@ return {
     width = 13660,
     height = 15520,
     limit = 128,
+    -- P110 rounded command centres at initial deployment.
+    homeX = 8180,
+    homeY = -12380,
+    awayX = -7660,
+    awayY = 12420,
     -- E72 measured the Basic behind X. Map 2 advances 13 full 1600-unit grid periods.
     siteX = 3380,
     siteY = 13220,
@@ -38,4 +48,6 @@ return {
     held = false,
     -- Only the three-work trial needs a reciprocal attachment record.
     connected = false,
+    -- Only the full network trial includes communications and command joints.
+    roster = false,
 }

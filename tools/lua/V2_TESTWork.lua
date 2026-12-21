@@ -163,11 +163,29 @@ end
 
 -- Never expose a handle to the layout visitor. Callers must check the final
 -- result too (both positive controls, no duplicates, no partial reads).
+local function roster(ref, command)
+    if command then
+        return 'H'
+    end
+    local name = type_name(ref)
+    if name:match('^COMMUNICATION_TRENCH') then
+        local variant = name:match('^COMMUNICATION_TRENCH_TRIANGLE_TEST_(0[1-5])$')
+        assert(variant or name == 'COMMUNICATION_TRENCH_TRIANGLE_TEST', 'communication variant')
+        return 'C' .. (variant or '')
+    end
+    return kind(ref)
+end
+
 local function building(ref, id, visit, command, report)
     local x, y = PGGame.Get_Object_X(ref), PGGame.Get_Object_Y(ref)
     assert(coordinate(x) and coordinate(y), 'unknown building position')
     if report then
-        local tag = kind(ref)
+        local tag
+        if type(report) == 'table' then
+            tag, report = roster(ref, command), report.record
+        else
+            tag = kind(ref)
+        end
         if tag then
             local _, angle = facing(ref)
             report(id, tag, x, y, angle, owner(ref, true), states(ref))
