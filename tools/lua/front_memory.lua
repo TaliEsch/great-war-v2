@@ -276,6 +276,13 @@ local function trial(options)
         assert(not loaded[key] or ((e.PG.IsLoad or options.bread) and key:match('^V2%.')), key)
         loaded[key] = true
         local value = read_module(key)
+        if options.roster and key == 'V2.Mechanics.carryData' then
+            if source then
+                confirm(value.roster and value.limit == 192)
+            else
+                value.roster, value.limit = true, 192
+            end
+        end
         if options.wound and key == 'V2.Mechanics.carryData' then
             if source then
                 confirm(
@@ -419,7 +426,7 @@ local function report_test()
             return true
         end
     end
-    if source and arg[3] ~= 'recreate' and arg[3] ~= 'carry' and arg[3] ~= 'c1' and not second then
+    if source and arg[3] ~= 'c2' and arg[3] ~= 'recreate' and arg[3] ~= 'carry' and arg[3] ~= 'c1' and not second then
         return false
     end
     local revisit = (arg[3] == 'c1' or not source) and dofile('tools/lua/test_revisit.lua')

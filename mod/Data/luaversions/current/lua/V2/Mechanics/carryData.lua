@@ -15,6 +15,7 @@
 ---@field held boolean
 ---@field restart boolean
 ---@field connected boolean
+---@field roster boolean
 
 ---@type V2CarryData
 return {
@@ -38,4 +39,6 @@ return {
     held = false,
     -- Only the three-work trial needs a reciprocal attachment record.
     connected = false,
+    -- Only the full network trial includes communications and command joints.
+    roster = false,
 }

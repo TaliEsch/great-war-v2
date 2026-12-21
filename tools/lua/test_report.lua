@@ -73,6 +73,13 @@ local function imports(confirm, env, root, path, load, damaged, source)
         end
         confirm(key:match('^V2%.[%a%.]+$'))
         local module = load(path .. key:gsub('%.', '/') .. '.lua', env)
+        if env.V2Engine.roster and key == 'V2.Mechanics.carryData' then
+            if source then
+                confirm(module.roster and module.limit == 192)
+            else
+                module.roster, module.limit = true, 192
+            end
+        end
         if damaged and key == 'V2.Mechanics.carryData' then
             if source then
                 confirm(
@@ -113,13 +120,20 @@ local function battle(confirm, path, source, link, failure, host_fixture, factor
         return item
     end
     local west, east = wing(17, 1460.0234375), wing(18, 5300.03125)
+    local pathName = failure == 'unknown comm' and 'UNKNOWN' or 'TEST_03'
+    local comm = trench(19, 'COMMUNICATION_TRENCH_TRIANGLE_' .. pathName, 2000, 12000)
+    if link.roster then
+        away.owner, comm.owner = b, b
+    end
     function api.Get_Object_By_Name(name)
         return name == 'PLAYER_COMMAND_TRENCH' and home or away
     end
     function api.Collect_Objects_By_Classification(set, class)
         confirm(class == 'Building')
         set.objects = { home, first, other, away }
-        if link.connected then
+        if link.roster then
+            set.objects[5] = comm
+        elseif link.connected then
             set.objects[5], set.objects[6] = west, east
         end
         if failure == 'missing' then
@@ -151,7 +165,7 @@ local function battle(confirm, path, source, link, failure, host_fixture, factor
         sweep = load(root .. 'V2_TESTSweep.lua', env)
     end
     local wrap = load(root .. 'V2_TESTCarry.lua', env)
-    local links = link.connected and load(root .. 'V2_TESTLinks.lua', env) or nil
+    local links = (link.connected or link.roster) and load(root .. 'V2_TESTLinks.lua', env) or nil
     wrap(offer, load(root .. 'V2_TESTWork.lua', env), sweep, wound, links)(a, b, function()
         return a, b
     end)
@@ -362,10 +376,70 @@ local function hold(context, trial, fault)
     check_hold(context, fresh, saved, fault)
 end
 
+local function network(context, trial, fault)
+    local confirm = context.confirm
+    local link, log, settle = mailbox(confirm)
+    link.roster = true
+    local function boot(saved)
+        return trial({
+            probe = context.root .. 'V2_TESTReturn.lua',
+            saved = saved,
+            reload = saved ~= nil,
+            link = link,
+            roster = true,
+        }).V2_TESTSave
+    end
+    local saved = boot(nil)
+    local reverse = { id = 13, point = 0 }
+    local branch = { id = 19, point = 1 }
+    function link.Get_Trench_Links(id)
+        if fault == 'unknown link' and id == 16 then
+            return nil, 'ERR_MISSING'
+        end
+        local backward = id == 19 and fault ~= 'one way'
+        return {
+            { point = 0, links = id == 13 and { branch } or {} },
+            { point = 1, links = backward and { reverse } or {} },
+        }
+    end
+    battle(confirm, context.path, context.source, link, fault, context.host, context.factory)
+    if fault == 'one way' or fault == 'unknown link' or fault == 'unknown comm' then
+        confirm(not link.cache and log[#log] == 'C2 arm failed', fault)
+        return
+    end
+    confirm(link.cache, log[#log])
+    if fault == 'broken' then
+        reverse.id = 14
+    end
+    link.cache()
+    if fault == 'broken' then
+        confirm(not link.KV_Get('c2.out') and log[#log] == 'C2 field failed')
+        return
+    end
+    if fault == 'no opening' then
+        link.KV_Del('c3.start')
+    end
+    settle()
+    local result = boot(saved)
+    if fault then
+        confirm(not result and log[#log] == 'C2 campaign failed', fault)
+        return
+    end
+    confirm(result, log[#log])
+    local data = result.root.slots.carry.data
+    local rows = data.report.rows
+    confirm(#rows == 5 and rows[1]:find('15|H|F1|', 1, true) == 1)
+    confirm(rows[2]:match('#0:19:1$') and rows[4]:match('^16|H|F2|'))
+    confirm(rows[5]:match('^19|C03|F2|') and rows[5]:match('#1:13:0$'))
+    local again = boot(result).root.slots.carry.data
+    for i, row in ipairs(rows) do
+        confirm(row == data.opening.rows[i] and row == again.report.rows[i] and row == again.opening.rows[i])
+    end
+end
+
 return function(trial, confirm, path, source, host_fixture, factory, revisit, advance, mode)
     local root = source and path .. 'MapScripts/' or 'tools/lua/'
-    if mode == 'recreate' or not source then
-        local context = {
+    local context = {
             confirm = confirm,
             root = root,
             path = path,
@@ -373,6 +447,16 @@ return function(trial, confirm, path, source, host_fixture, factory, revisit, ad
             host = host_fixture,
             factory = factory,
         }
+    if mode == 'c2' or not source then
+        network(context, trial)
+        for _, fault in ipairs({ 'one way', 'unknown link', 'unknown comm', 'broken', 'no opening' }) do
+            network(context, trial, fault)
+        end
+        if source then
+            return
+        end
+    end
+    if mode == 'recreate' or not source then
         hold(context, trial)
         for _, fault in ipairs({
             'native',

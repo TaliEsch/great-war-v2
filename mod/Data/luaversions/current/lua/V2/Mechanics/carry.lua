@@ -1,4 +1,4 @@
--- Keep the complete firing-trench census from one battle. No spatial filter on the old depth.
+-- Keep the complete trench census from one battle. No spatial filter on the old depth.
 ---@class V2CarryRule: V2Rule
 local rule = { id = 'carry', version = 1, events = { carry_return = true } }
 
@@ -20,7 +20,7 @@ local rule = { id = 'carry', version = 1, events = { carry_return = true } }
 ---@field confirmed boolean
 ---@field opening? V2CarryReport
 
--- Each row: battle-local ID, Basic/Advanced variant, faction, three states,
+-- Each row: battle-local ID, exact variant, faction, three states,
 -- occupation bit, then logical X, Y, angle, current HP and maximum HP.
 -- Require the same canonical decimal spelling on both sides of the boundary.
 ---@param n number?
@@ -81,6 +81,7 @@ end
 ---@field hp number
 ---@field maximum number
 ---@field x number
+---@field connections? string
 ---@field rawY number
 ---@field angle number
 
@@ -93,8 +94,15 @@ local function check(row, cfg, util)
     if type(row) ~= 'string' or #row >= 128 then
         return nil
     end
+    local body, links = row, nil
+    if cfg.roster then
+        body, links = row:match('^([^#]+)#([%d:,]*)$')
+        if not body then
+            return nil
+        end
+    end
     local key, tag, side, flags, occupied, u, v, face, left, full =
-        row:match('^(%d+)|([AB]%d*)|(F[12])|([01][01][01])|([01])|([^|]+)|([^|]+)|([^|]+)|([^|]+)|([^|]+)$')
+        body:match('^(%d+)|([ABCH]%d*)|(F[12])|([01][01][01])|([01])|([^|]+)|([^|]+)|([^|]+)|([^|]+)|([^|]+)$')
     local id = tonumber(key) or 0
     -- 32767 is the invalid object handle. No object IDs survive as live references.
     if not util.integer(id, 1, 2 ^ 31 - 1) or id == 32767 or (#tag > 1 and not tag:match('^.0[1-5]$')) then
@@ -105,10 +113,14 @@ local function check(row, cfg, util)
     if not measurements(x, y, angle, hp, maximum, cfg) then
         return nil
     end
-    if row == rule.row(math.floor(id), tag, side, flags, occupied == '1', x, y, angle, hp, maximum) then
+    if not cfg.roster and tag:match('^[CH]') then
+        return nil
+    end
+    if body == rule.row(math.floor(id), tag, side, flags, occupied == '1', x, y, angle, hp, maximum) then
         return {
             id = math.floor(id),
             line = row,
+            connections = links,
             tag = tag,
             side = side,
             flags = flags,
@@ -137,6 +149,53 @@ local function identity(report, cfg)
         and report.previous == cfg.previous
 end
 
+-- Include empty ends explicitly: an absent record is not a free point.
+-- Every in-battle local ID remains a label, never a handle in the next VM.
+local function edge_key(id, here, peer, there)
+    return id .. ':' .. here .. '>' .. peer .. ':' .. there
+end
+
+local function read_edges(work, graph, util)
+    local text = assert(work.connections)
+    if text == '' then
+        return
+    end
+    local last, seen, degree = '', {}, { [0] = 0, [1] = 0 }
+    for edge in (text .. ','):gmatch('([^,]*),') do
+        local a, id, b = edge:match('^([01]):([1-9]%d*):([01])$')
+        local peer = assert(tonumber(id))
+        assert(util.integer(peer, 1, 2 ^ 31 - 1) and peer ~= work.id and not seen[peer], 'bad neighbour')
+        local here = assert(tonumber(a))
+        degree[here] = degree[here] + 1
+        assert(degree[here] <= 8 and edge > last, 'bad order')
+        seen[peer], last = true, edge
+        graph[edge_key(work.id, a, peer, b)] = edge_key(peer, b, work.id, a)
+    end
+end
+
+local function network(works, util)
+    local graph, commands, comms, firing = {}, {}, 0, 0
+    for _, work in ipairs(works) do
+        read_edges(work, graph, util)
+        local kind = work.tag:sub(1, 1)
+        if kind == 'H' then
+            assert(work.tag == 'H' and not commands[work.side], 'extra command')
+            local allied = work.side == 'F1'
+            assert(math.floor(work.x + 0.5) == (allied and 8180 or -7660), 'wrong command X')
+            assert(math.floor(work.rawY + 0.5) == (allied and -12380 or 12420), 'wrong command Y')
+            commands[work.side] = true
+        elseif kind == 'C' then
+            comms = comms + 1
+        else
+            firing = firing + 1
+        end
+    end
+    assert(commands.F1 and commands.F2 and comms > 0 and firing > 0 and next(graph), 'partial network')
+    for edge, reverse in pairs(graph) do
+        assert(graph[reverse] == edge, 'missing return link')
+    end
+end
+
 ---@param report V2CarryReport
 ---@param cfg V2CarryData
 ---@param util V2Util
@@ -153,6 +212,7 @@ local function complete(report, cfg, util, works)
     if not identity(report, cfg) then
         return false
     end
+    works = works or {}
     local seen, places, count = {}, {}, 0
     for index, line in pairs(report.rows) do
         local ok, work, point = pcall(check, line, cfg, util)
@@ -167,11 +227,9 @@ local function complete(report, cfg, util, works)
             return false
         end
         count, seen[work.id], places[point] = count + 1, true, true
-        if works then
-            works[index] = work
-        end
+        works[index] = work
     end
-    return count == report.count
+    return count == report.count and (not cfg.roster or pcall(network, works, util))
 end
 
 local function shared(cfg, util)
@@ -179,6 +237,11 @@ local function shared(cfg, util)
         and cfg.shift % 1600 == 0
         and util.integer(cfg.siteX, 1 - cfg.width, cfg.width - 1)
         and util.integer(cfg.siteY, cfg.shift - cfg.height + 1, cfg.height - 1)
+end
+
+local function size(cfg)
+    return cfg.roster == false and cfg.limit == 128
+        or cfg.roster == true and cfg.limit == 192 and cfg.controlHP == 800 and not cfg.restart
 end
 
 local function control(cfg)
@@ -199,7 +262,7 @@ local function configured(cfg, util)
         and cfg.depth == 1
         and cfg.previous == 0
         and util.integer(cfg.age, 1, 999)
-        and cfg.limit == 128
+        and size(cfg)
         and control(cfg)
         and util.integer(cfg.width, 1, 20000)
         and util.integer(cfg.height, 1, 20000)
@@ -425,6 +488,21 @@ local function contacts(rows, source, util)
     return result
 end
 
+-- Canonical per-work point list. Reverse edges are checked once the whole field is present.
+---@param id integer
+---@param rows table
+---@param util V2Util
+---@return string
+function rule.ends(id, rows, util)
+    local edges = {}
+    for other, edge in pairs(contacts(rows, id, util)) do
+        assert(edge.there <= 1, 'unsupported point')
+        edges[#edges + 1] = edge.here .. ':' .. other .. ':' .. edge.there
+    end
+    table.sort(edges)
+    return '#' .. table.concat(edges, ',')
+end
+
 -- During a rebuild inspect only the centre, then the centre and west.
 -- The other end must stay free for the next work. A complete line always
 -- goes through joints(), including the outboard attachment check.
@@ -495,6 +573,7 @@ local function same_site(first, last)
         and first.rawY == last.rawY
         and first.angle == last.angle
         and first.maximum == last.maximum
+        and first.connections == last.connections
 end
 
 -- Match the player's dig by the change in the complete French roster, not
@@ -627,7 +706,7 @@ function rule.strip(opening, report, cfg, util)
         local final = last[work.id]
         assert(same_site(work, final), 'missing or replaced work')
         last[work.id] = nil
-        if work.side == 'F2' and work.rawY >= cfg.shift - cfg.height and work.rawY < cfg.height then
+        if work.tag ~= 'H' and work.side == 'F2' and work.rawY >= cfg.shift - cfg.height and work.rawY < cfg.height then
             local destroyed = dead(final)
             assert(not dead(work) or destroyed, 'revived ruin')
             local y = work.rawY - cfg.shift
@@ -654,11 +733,12 @@ function rule.valid(state, cfg, round, util)
                 return false
             end
         end
-        return (pcall(cfg.held and rule.held or rule.witness, state.opening, state.report, cfg, util))
+        local verify = cfg.roster and rule.strip or cfg.held and rule.held or rule.witness
+        return (pcall(verify, state.opening, state.report, cfg, util))
     end
     local key = next(state)
     return key == nil
-        or not cfg.held
+        or not cfg.held and not cfg.roster
             and key == 'report'
             and next(state, key) == nil
             and complete(state.report, cfg, util)

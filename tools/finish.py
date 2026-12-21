@@ -43,6 +43,7 @@ def build(*, winner, scale):
         "c4": (pkg.DAMAGE_GUIDE, partial(pkg.advance_archive, mode="c4"), "front_memory"),
         "c3": (pkg.ADVANCE_GUIDE, pkg.advance_archive, "front_memory"),
         "c1": (pkg.REVISIT_GUIDE, pkg.revisit_archive, "front_memory"),
+        "c2": (pkg.ROSTER_GUIDE, pkg.roster_archive, "front_memory"),
         "carry": (pkg.CARRY_GUIDE, pkg.carry_archive, "front_memory"),
         "bread": (pkg.BREAD_GUIDE, pkg.bread_archive, "front_memory"),
         "token": (pkg.TOKEN_GUIDE, pkg.token_archive, "front_memory"),
@@ -81,6 +82,7 @@ def build(*, winner, scale):
         "c4",
         "c3",
         "c1",
+        "c2",
         "carry",
         "salvage",
         "offset",
@@ -117,6 +119,7 @@ def _replay(root, reader, winner, scale, lua):
         "omit",
         "token",
         "bread",
+        "c2",
         "carry",
         "c1",
         "c3",
@@ -133,12 +136,13 @@ def _replay(root, reader, winner, scale, lua):
         "c4": ("offer", "11"),
         "c3": ("offer", "11"),
         "salvage": ("offer", "11"),
+        "c2": ("offer", "11"),
         "carry": ("offer", "11"),
         "c1": ("clock", "40"),
     }
     if winner in controls:
         subprocess.run([lua, "tools/lua/finish.lua", *paths, *controls[winner]], cwd=pkg.ROOT, check=True)
-    if winner in {"bread", "drill", "recreate"}:
+    if winner in {"bread", "drill", "recreate", "c2"}:
         game_data.check_xml(root, src)
     if winner in {"c3", "c4", "c6", "c5"}:
         game_data.check_xml(root, src)
@@ -181,7 +185,8 @@ if __name__ == "__main__":
             "recreate",
             "c5",
             "c6",
-            "carry",
+            "c2",
+        "carry",
             "wallet",
             "ground",
             "dig",

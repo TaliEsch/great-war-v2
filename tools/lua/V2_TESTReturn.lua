@@ -17,7 +17,7 @@ end
 
 function V2_TESTReceive(link, onward)
     local runtime, fresh, cfg = require('MapScripts.V2_TESTSettlement').start(require, 'carry')
-    local transfer = onward or cfg.held
+    local transfer = onward or cfg.held or cfg.roster
     local function start()
         V2_TESTSave = nil
         assert(link.KV_Clear() == true, 'stale campaign')
@@ -103,6 +103,10 @@ function V2_TESTReceive(link, onward)
         assert(not returned or original == first, 'changed opening')
         if not cfg.held then
             check_strip()
+        end
+        if cfg.roster then
+            receipt('C2 network', original, slot.data.opening.rows)
+            return
         end
         if cfg.restart then
             local before, after = rule.stamps(slot.data, ticket, cfg, runtime.util)

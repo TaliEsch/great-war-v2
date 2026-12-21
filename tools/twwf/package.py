@@ -952,6 +952,7 @@ DAMAGE_GUIDE = "docs/tests/damage.md"
 LINE_GUIDE = "docs/tests/line.md"
 HELD_GUIDE = "docs/tests/held-dig.md"
 RELOAD_GUIDE = "docs/tests/restart.md"
+ROSTER_GUIDE = "docs/tests/roster.md"
 CARRY_GUIDE = "docs/tests/carry.md"
 BREAD_GUIDE = "docs/tests/bread.md"
 TOKEN_GUIDE = "docs/tests/token.md"
@@ -1416,6 +1417,25 @@ def carry_archive(rev, out, validate):
     _register_probe(rev, _allied_instance(), files, "Return", [Path(FRONT_LEAVES).name])
     _test_identity(files, "carry", "Allied May 1916. Accept surrender and read the first report.", "FIRST   /   REPORT")
     return _test_archive(rev, out, files, "carry", validate)
+
+
+def roster_archive(rev, out, validate):
+    """Both kinds of trench plus the two command anchors. No wound or field request."""
+    files = _offer_observer(rev, "Carry")
+    _register_probe(rev, _allied_instance(), files, "Return", [Path(FRONT_LEAVES).name])
+    folder = LUA + "MapScripts/"
+    script = "tools/lua/V2_TESTLinks.lua"
+    files[folder + Path(script).name] = snapshot(rev, [script])[script]
+    entry = folder + "V2_FrontA.lua"
+    observer = b"require('MapScripts.V2_TESTWork'))"
+    require(files[entry].count(observer) == 1)
+    files[entry] = files[entry].replace(observer, observer[:-1] + b",nil,nil,require('MapScripts.V2_TESTLinks'))")
+    data = LUA + "V2/Mechanics/carryData.lua"
+    for key, value in ((b"limit = 128,", b"limit = 192,"), (b"roster = false,", b"roster = true,")):
+        require(files[data].count(key) == 1)
+        files[data] = files[data].replace(key, value)
+    _test_identity(files, "c2", "Allied May 1916. Check the trench network before and after battle.", "TRENCH   /   LINKS")
+    return _test_archive(rev, out, files, "c2", validate)
 
 
 def _wound(files, rev, *, restart):
@@ -1923,6 +1943,7 @@ def _test_archive(rev, out, files, name, validate):
         "c6": RELOAD_GUIDE,
         "recreate": HELD_GUIDE,
         "carry": CARRY_GUIDE,
+        "c2": ROSTER_GUIDE,
         "switch": SWITCH_GUIDE,
         "omit": SWITCH_GUIDE,
         "salvage": SALVAGE_GUIDE,

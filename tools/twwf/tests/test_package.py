@@ -1592,6 +1592,26 @@ class FinishTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "TEST content"):
             package.player_only(files)
 
+    def test_roster_captures_both_point_lists_without_recreation(self):
+        with daily_workspace(), patch.object(package, "_allied_instance", return_value="CAMPAIGN_STRATEGIC_ALLIES_01"):
+            out = package.WORK / "TEST"
+            out.mkdir()
+            seen = []
+            package.roster_archive("HEAD", out, seen.append)
+            files = package.readback(seen[0])
+        folder = package.LUA + "MapScripts/"
+        entry = files[folder + "V2_FrontA.lua"]
+        self.assertIn(b"'offer',11,require('MapScripts.V2_TESTCarry')", entry)
+        self.assertIn(b"nil,nil,require('MapScripts.V2_TESTLinks')", entry)
+        self.assertNotIn(folder + "V2_TESTPlace.lua", files)
+        self.assertNotIn(folder + "V2_TESTWound.lua", files)
+        data = files[package.LUA + "V2/Mechanics/carryData.lua"]
+        self.assertIn(b"roster = true,", data)
+        self.assertIn(b"limit = 192,", data)
+        self.assertEqual(ET.fromstring(files[META]).findtext("ModInfo/Name"), "V2_TEST c2")
+        with self.assertRaisesRegex(ValueError, "TEST content"):
+            package.player_only(files)
+
     def test_recreate_keeps_hold_field_and_has_no_placement(self):
         with daily_workspace(), patch.object(package, "_allied_instance", return_value="CAMPAIGN_STRATEGIC_ALLIES_01"):
             out = package.WORK / "TEST"

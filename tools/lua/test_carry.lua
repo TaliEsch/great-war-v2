@@ -163,6 +163,53 @@ local function joint_cases(confirm, rule, util)
     end
 end
 
+local function roster_cases(confirm, rule, cfg, util, sample)
+    local graph = util.copy(cfg)
+    graph.roster, graph.limit = true, 192
+    local packet = util.copy(sample)
+    local function add(id, tag, side, x, y, links)
+        packet.rows[id] = rule.row(id, tag, side, '001', false, x, y, -90, 800, 800) .. '#' .. links
+    end
+    add(1, 'H', 'F1', 8180, -12380, '')
+    add(2, 'H', 'F2', -7660, 12420, '0:3:1')
+    add(3, 'C01', 'F2', -7660, 10500, '0:4:1,0:5:0,1:2:0')
+    add(4, 'B01', 'F2', -7660, 9060, '1:3:0,1:5:0')
+    add(5, 'B', 'F2', -6700, 9540, '0:3:0,0:4:1')
+    for i = 6, graph.limit do
+        add(i, 'B', 'F1', i, -10000, '')
+    end
+    packet.count = graph.limit
+    local function accepts(t)
+        return rule.valid({opening = packet, report = t}, graph, 0, util)
+    end
+    local bytes = rule.encode(packet, 'R32_1', graph, util)
+    local closing = rule.decode(bytes, 'R32_1', graph, util)
+    confirm(accepts(closing) and #rule.strip(packet, closing, graph, util) == 3)
+    confirm(not rule.valid({report = closing}, graph, 0, util))
+    confirm(not rule.valid({opening = packet, report = closing}, cfg, 0, util))
+    local function reject(index, pattern, value)
+        local broken = util.copy(packet)
+        broken.rows[index] = broken.rows[index]:gsub(pattern, value)
+        confirm(not pcall(rule.encode, broken, 'R32_1', graph, util), value)
+    end
+    reject(1, '8180', '8181')
+    reject(2, 'H', 'H01')
+    reject(2, '#.*', '#')
+    reject(2, '#.*', '#0:3:1,')
+    reject(2, '#.*', '#0:3:1,0:3:1')
+    reject(2, '#.*', '#0:03:1')
+    reject(3, '#.*', '#0:5:0,0:4:1,1:2:0')
+    reject(4, '#.*', '#1:3:0,1:5:1')
+    reject(6, '#', '')
+    -- Both packets are internally valid, but an outboard link moved.
+    closing.rows[2] = closing.rows[2]:gsub('#0:', '#1:')
+    closing.rows[3] = closing.rows[3]:gsub('1:2:0$', '1:2:1')
+    confirm(rule.encode(closing, 'R32_1', graph, util) and not accepts(closing))
+    packet.count = packet.count + 1
+    add(packet.count, 'B', 'F1', 0, 0, '')
+    confirm(not pcall(rule.encode, packet, 'R32_1', graph, util))
+end
+
 local function held_cases(confirm, rule, cfg, util, sample)
     local home = util.copy(cfg)
     home.held, home.restart, home.controlHP = true, true, 401.5
@@ -352,6 +399,7 @@ return function(confirm, fixture, source)
             'restart',
             'connected',
             'held',
+            'roster',
         }) do
             local broken = copy(cfg)
             broken[key] = nil
@@ -372,6 +420,7 @@ return function(confirm, fixture, source)
     end
     config()
     held_cases(confirm, rule, cfg, rt.util, report)
+    roster_cases(confirm, rule, cfg, rt.util, report)
     local function witness()
         local function packet(facing)
             local t = copy(report)
