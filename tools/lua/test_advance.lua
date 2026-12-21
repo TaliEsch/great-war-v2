@@ -238,7 +238,7 @@ local function connections(link, fault)
             local lost = fault == 'one way' and id == 51
             return { tip(0, not lost and centre), tip(1) }
         end
-        assert(id == centre)
+        assert(id == centre, 'wrong centre')
         return { tip(0, west), tip(1, east) }
     end
 end
@@ -389,6 +389,27 @@ return function(trial, confirm, root, source, host, factory, mailbox, begin, pat
                 settle()
             end
         end
+        local function second_battle()
+        local load, sandbox, restricted = host(source)
+        local env = restricted and restricted:new():get_sandbox_env() or sandbox()
+        local calls = arrival(confirm, env, factory, root, path, load, link, fault, imports, damaged, source)
+        confirm(
+            calls == (requestsExpected or expected == 'no request' and 0 or 1),
+            fault .. ': ' .. table.concat(log, '; ')
+        )
+        count(writes, attempts, true, fault)
+        if fault == 'lost reading' then
+            confirm(log[#log - 1] == 'C4 restore id=31 accepted=true hp=unknown')
+        end
+        if link.connected and not expected then
+            confirm(
+                log[#log] == 'C3 settled exact' and log[#log - 1] == 'Line settled joins 0:1/1:0 outside=0',
+                table.concat(log, '; ')
+            )
+        else
+            verify(log, expected, fault, damaged)
+        end
+        end
         first_battle()
         count(writes, attempts, false, fault)
         local result = boot(saved)
@@ -417,27 +438,12 @@ return function(trial, confirm, root, source, host, factory, mailbox, begin, pat
         if fault == 'truncated' then
             link.KV_Set('c3.last', 'short')
         end
-        local load, sandbox, restricted = host(source)
-        local env = restricted and restricted:new():get_sandbox_env() or sandbox()
-        local calls = arrival(confirm, env, factory, root, path, load, link, fault, imports, damaged, source)
-        confirm(
-            calls == (requestsExpected or expected == 'no request' and 0 or 1),
-            fault .. ': ' .. table.concat(log, '; ')
-        )
-        count(writes, attempts, true, fault)
-        if fault == 'lost reading' then
-            confirm(log[#log - 1] == 'C4 restore id=31 accepted=true hp=unknown')
-        end
-        if link.connected and not expected then
-            confirm(
-                log[#log] == 'C3 settled exact' and log[#log - 1] == 'Line settled joins 0:1/1:0 outside=0',
-                table.concat(log, '; ')
-            )
-        else
-            verify(log, expected, fault, damaged)
-        end
+        second_battle()
     end
-    if not source or mode == 'c5' then
+    local function include(id)
+        return not source or mode == id
+    end
+    if include('c5') then
         run('P108i', nil, true, 2, false, 3)
         run('charged', 'blocked damage', true, 1, false, 1)
         run('refused west', 'blocked damage', true, 1, false, 2)
@@ -448,7 +454,7 @@ return function(trial, confirm, root, source, host, factory, mailbox, begin, pat
             return
         end
     end
-    if not source or mode == 'c6' then
+    if include('c6') then
         for _, fault in ipairs({
             'lost origin',
             'strip log',
@@ -474,7 +480,7 @@ return function(trial, confirm, root, source, host, factory, mailbox, begin, pat
             return
         end
     end
-    if not source or mode == 'c4' then
+    if include('c4') then
         run('lost origin', 'no staging', true, 1)
         run('strip log', 'no staging', true, 1)
         run('damaged', nil, true, 2)

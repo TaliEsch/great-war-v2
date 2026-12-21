@@ -44,7 +44,10 @@ function V2_TESTReceive(link, onward)
         V2_TESTSave = { root = root, ticket = ticket }
     end
     local returned, packet = V2_TESTReadReturn(link)
-    local first = onward and returned == true and link.KV_Get('c3.start')
+    local function first_packet()
+        return onward and returned == true and link.KV_Get('c3.start')
+    end
+    local first = first_packet()
     assert(link.KV_Clear() == true, 'uncleared report')
     local joints
     if returned == false then

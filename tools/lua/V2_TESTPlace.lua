@@ -94,6 +94,17 @@ local function cap(ends, target, offset)
     return count == 1
 end
 
+local function empty(link, connectors, names)
+        log(link, 'early hq=2 sockets=' .. connectors .. ' work=none')
+        for name, total in pairs(names) do
+            log(link, 'early type ' .. name .. ' ' .. total)
+            if name:find('TRENCH', 1, true) or name:find('WIRE', 1, true) or name:find('FORT_GUN', 1, true) then
+                assert(name == 'TRENCH_CONNECTOR_01_02' or name == 'TRENCH_CONNECTOR_01_05', 'old work')
+            end
+        end
+        assert(names.TRENCH_CONNECTOR_01_02 == 2 and names.TRENCH_CONNECTOR_01_05 == 2, 'not four HQ ends')
+end
+
 local function scan(link, read, sites, phase, rule, baseline)
     local seen, names, connectors = {}, {}, 0
     local ends, found = {}, {}
@@ -141,14 +152,7 @@ local function scan(link, read, sites, phase, rule, baseline)
         end
     end
     if phase == 'early' then
-        log(link, 'early hq=2 sockets=' .. connectors .. ' work=none')
-        for name, total in pairs(names) do
-            log(link, 'early type ' .. name .. ' ' .. total)
-            if name:find('TRENCH', 1, true) or name:find('WIRE', 1, true) or name:find('FORT_GUN', 1, true) then
-                assert(name == 'TRENCH_CONNECTOR_01_02' or name == 'TRENCH_CONNECTOR_01_05', 'old work')
-            end
-        end
-        assert(names.TRENCH_CONNECTOR_01_02 == 2 and names.TRENCH_CONNECTOR_01_05 == 2, 'not four HQ ends')
+        empty(link, connectors, names)
     end
     return found, exact and sockets(baseline, ends, connectors, count), ends
 end
@@ -262,12 +266,12 @@ return function(read, wound, deploy, links)
             return
         end
         attempted = true
-        local ok, check = pcall(place, V2Engine, read, wound, links)
+        local ok, inspectPlacement = pcall(place, V2Engine, read, wound, links)
         if not ok then
             pcall(V2Engine.Log, 'INFO', 'C3 placement failed')
             return
         end
-        inspect = check
+        inspect = inspectPlacement
         if not ready then
             measure('immediate')
         end
