@@ -39,6 +39,7 @@ end
 local function measure_env(env, receipts)
     local libs = sandbox()
     env.PG_Import = libs.PG_Import
+    libs.PG_Import("Design.Timer").Create = function() return { Start = function() end } end
     env.PG = {}
     env.GetTime = function()
         return 31
@@ -160,6 +161,7 @@ local function adapter(env, track, fault)
         end
     end
     env.PG_Import = libs.PG_Import
+    libs.PG_Import("Design.Timer").Create = function() return { Start = function() end } end
     env.PG = { IsLoad = fault == 'load' or nil }
 end
 
