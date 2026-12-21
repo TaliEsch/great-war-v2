@@ -2,7 +2,7 @@
 ---@type V2RuleData
 local data = {
     region_cause = 'construction',
-    site = 'STRATEGIC_STRUCTURE_SUPPLY_DEPOT_01',
+    site = 'STRATEGIC_STRUCTURE_V2_DEPOT_SITE',
     effect = 'V2_Region_Effect_Depot_Constructing',
     order = {},
     regions = {},
