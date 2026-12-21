@@ -62,6 +62,7 @@ function V2_TESTReceive(link, onward)
         local opening
         if onward then
             if cfg.connected then
+                assert(type(first) == 'string', 'missing contacts')
                 joints, first = first:match('^([01]:[01]/[01]:[01])\n(.*)$')
                 assert(joints and joints:sub(1, 1) ~= joints:sub(5, 5), 'wrong joints')
             end
