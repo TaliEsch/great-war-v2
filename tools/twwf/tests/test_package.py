@@ -1373,7 +1373,12 @@ class FinishTest(unittest.TestCase):
             self.assertEqual(scripts.findtext(f"OnHardChoiceCompletionPaneChoice0{i}Continue"), f"V2_X_{verb}_CONFIRM")
         labels = {row[0]: row[3] for row in rows(files)[1:]}
         self.assertEqual(labels["TEXT_V2_X_TITLE"], "Engineers' drill at X")
-        self.assertIn("Nothing will be spent", labels["TEXT_V2_X_CONFIRM"])
+        info = xml[0].find("EncyclopediaComponent/Faction01StrategicEventInfo")
+        # P116 displayed generic CHOOSE buttons, so the title must quote the price on its own.
+        for i, price in enumerate(("Turn north: 1 Supply", "Leave it: free"), 1):
+            for field in ("Title", "Button"):
+                self.assertEqual(labels[info.findtext(f"Choice0{i}{field}TextID")], price)
+            self.assertIn("Nothing will be spent", labels[info.findtext(f"Choice0{i}ResultTextID")])
         folder = package.LUA + "MapScripts/"
         self.assertIn(b"V2_TESTDrill", files[folder + "V2_FrontA.lua"])
         self.assertNotIn(b"V2_TESTDrill", files[folder + "V2_FrontB.lua"])
