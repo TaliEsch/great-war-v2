@@ -1570,6 +1570,28 @@ class FinishTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "TEST content"):
             package.player_only({"test.lua": b"return PGServer.Request_Create_Structure"})
 
+    def test_linked_line_is_scoped_to_the_two_live_fields(self):
+        with patch.object(package, "_allied_instance", return_value="CAMPAIGN_STRATEGIC_ALLIES_01"):
+            for opts in ({}, {"damage": True, "restart": True}):
+                with self.assertRaises(ValueError):
+                    package.advance_files("HEAD", connected=True, **opts)
+            plain = package.advance_files("HEAD", damage=True)
+            files = package.advance_files("HEAD", damage=True, connected=True)
+        control = package.LUA + "V2/Mechanics/carryData.lua"
+        scripts = package.LUA + "MapScripts/"
+        reader = scripts + "V2_TESTLinks.lua"
+        self.assertEqual(files.keys() - plain.keys(), {reader})
+        self.assertEqual(files[reader], Path("tools/lua/V2_TESTLinks.lua").read_bytes())
+        self.assertEqual([k for k, body in files.items() if b"Get_Trench_Links" in body], [reader])
+        self.assertIn(b"Set_Native_Recreate(false, 32, 2)", files[scripts + "V2_TESTAdvance.lua"])
+        self.assertEqual(files[control], plain[control].replace(b"connected = false,", b"connected = true,"))
+        self.assertEqual(ET.fromstring(files[META]).findtext("ModInfo/Name"), "V2_TEST line")
+        for leaf in ("A", "B"):
+            name = scripts + f"V2_Front{leaf}.lua"
+            reader_arg = b",require('MapScripts.V2_TESTLinks')"
+            self.assertTrue(files[name].endswith(reader_arg + b")\n"))
+            self.assertEqual(files[name].replace(reader_arg, b""), plain[name])
+
     def test_restart_needs_damage_and_changes_only_handoff_timing_and_identity(self):
         with patch.object(package, "_allied_instance", return_value="CAMPAIGN_STRATEGIC_ALLIES_01"):
             with self.assertRaises(ValueError):

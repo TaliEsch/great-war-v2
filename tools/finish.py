@@ -36,6 +36,7 @@ def build(*, winner, scale):
         rev = pkg.revision(pkg.LAYERS_GUIDE)
         return pkg.layers_archive(rev, Path(tempfile.mkdtemp(prefix="TEST-", dir=pkg.WORK)))
     readers = {
+        "line": (pkg.LINE_GUIDE, partial(pkg.advance_archive, damage=True, connected=True), "front_memory"),
         "c6": (pkg.RELOAD_GUIDE, partial(pkg.advance_archive, damage=True, restart=True), "front_memory"),
         "c4": (pkg.DAMAGE_GUIDE, partial(pkg.advance_archive, damage=True), "front_memory"),
         "c3": (pkg.ADVANCE_GUIDE, pkg.advance_archive, "front_memory"),
@@ -72,6 +73,7 @@ def build(*, winner, scale):
     rev = pkg.revision(reader[0] if reader else pkg.TEST_GUIDE)
     src = pkg.WORK / "game/ModTools/src"
     if not reader or winner in {
+        "line",
         "c6",
         "c4",
         "c3",
@@ -103,10 +105,11 @@ def _replay(root, reader, winner, scale, lua):
     src = pkg.WORK / "game/ModTools/src"
     script = reader[2] if reader else "finish"
     params = [] if reader else [winner, str(scale)]
-    if winner in {"duty", "sweep", "joints", "omit", "token", "bread", "carry", "c1", "c3", "c4", "c6"}:
+    if winner in {"duty", "sweep", "joints", "omit", "token", "bread", "carry", "c1", "c3", "c4", "c6", "line"}:
         params.append(winner)
     paths = [str(root / pkg.LUA) + "/", str(src / "lua") + "/"]
     controls = {
+        "line": ("offer", "11"),
         "c6": ("offer", "11"),
         "c4": ("offer", "11"),
         "c3": ("offer", "11"),
@@ -118,7 +121,7 @@ def _replay(root, reader, winner, scale, lua):
         subprocess.run([lua, "tools/lua/finish.lua", *paths, *controls[winner]], cwd=pkg.ROOT, check=True)
     if winner in {"bread", "drill"}:
         game_data.check_xml(root, src)
-    if winner in {"c3", "c4", "c6"}:
+    if winner in {"c3", "c4", "c6", "line"}:
         game_data.check_xml(root, src)
         subprocess.run([lua, "tools/lua/ground.lua", paths[1], paths[0], "second"], cwd=pkg.ROOT, check=True)
     if winner in {"approach", "sites", "joints"}:
@@ -155,7 +158,8 @@ if __name__ == "__main__":
             "c1",
             "c3",
             "c4",
-            "c6",
+            "line",
+        "c6",
             "carry",
             "wallet",
             "ground",

@@ -75,9 +75,9 @@ local function imports(confirm, env, root, path, load, damaged, source)
         local module = load(path .. key:gsub('%.', '/') .. '.lua', env)
         if damaged and key == 'V2.Mechanics.carryData' then
             if source then
-                confirm(module.controlHP == 401.5 and module.restart == env.V2Engine.restart)
+                confirm(module.controlHP == 401.5 and module.restart == env.V2Engine.restart and module.connected == env.V2Engine.connected)
             else
-                module.controlHP, module.restart = 401.5, env.V2Engine.restart
+                module.controlHP, module.restart, module.connected = 401.5, env.V2Engine.restart, env.V2Engine.connected
             end
         end
         return module
@@ -100,12 +100,19 @@ local function battle(confirm, path, source, link, failure, host_fixture, factor
     if failure == 'moved' then
         away.y = 10000
     end
+    local function wing(id, x)
+        local item = trench(id, 'FIRING_TRENCH_BASIC', x, first.y)
+        item.owner, item.facing = b, 269.97802734375
+        return item
+    end
+    local west, east = wing(17, 1460.0234375), wing(18, 5300.03125)
     function api.Get_Object_By_Name(name)
         return name == 'PLAYER_COMMAND_TRENCH' and home or away
     end
     function api.Collect_Objects_By_Classification(set, class)
         confirm(class == 'Building')
         set.objects = { home, first, other, away }
+        if link.connected then set.objects[5], set.objects[6] = west,east end
         if failure == 'missing' then
             set.objects[4] = nil
         end
@@ -135,7 +142,8 @@ local function battle(confirm, path, source, link, failure, host_fixture, factor
         sweep = load(root .. 'V2_TESTSweep.lua', env)
     end
     local wrap = load(root .. 'V2_TESTCarry.lua', env)
-    wrap(offer, load(root .. 'V2_TESTWork.lua', env), sweep, wound)(a, b, function()
+    local links = link.connected and load(root .. 'V2_TESTLinks.lua',env) or nil
+    wrap(offer, load(root .. 'V2_TESTWork.lua', env), sweep, wound,links)(a, b, function()
         return a, b
     end)
     confirm(offered == 1)

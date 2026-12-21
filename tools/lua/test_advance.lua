@@ -124,18 +124,23 @@ local function arrival(confirm, env, fixture, root, path, load, link, fault, imp
     function env.PGServer.Request_Create_Structure(side, kind, x, y, angle, pop, persistence)
         calls = calls + 1
         confirm(side == a and kind == 'FIRING_TRENCH_BASIC' and not pop and persistence == true)
-        confirm(x == 3380 and y == -7580.0078125 and angle == 269.97802734375)
+        confirm(x == ({3380,1460.0234375,5300.03125})[calls] and y == -7580.0078125 and angle == 269.97802734375)
         confirm(not link.KV_Get('c3.ticket') and not link.KV_Get('c3.last'))
         if fault == 'refused' then
             return nil, 'BLOCKED'
         end
-        local item = add(31, kind, x, y)
+        if calls == 2 and fault == 'refused west' then return nil, 'BLOCKED' end
+        local item = add(({31,41,51})[calls],kind,x,y)
         item.facing = angle
         if damaged then
             link.attach(item)
         end
         perturb(item)
-        if fault ~= 'no ends' then
+        if calls == 2 then
+            add(42,'TRENCH_CONNECTOR_01_02', x-960,item.y)
+        elseif calls == 3 then
+            add(52,'TRENCH_CONNECTOR_01_05', x+960,item.y)
+        elseif fault ~= 'no ends' then
             ends(item, 32)
             if fault == 'broken' then
                 objects[#objects].x = item.x - 960
@@ -156,7 +161,8 @@ local function arrival(confirm, env, fixture, root, path, load, link, fault, imp
     end
     local watch = damaged and load(root .. 'V2_TESTDeploy.lua', env)
     load(root .. 'V2_TESTGround.lua', env)('ADVANCE')
-    load(root .. 'V2_TESTPlace.lua', env)(load(root .. 'V2_TESTWork.lua', env), wound, watch)
+    local links = link.connected and load(root .. 'V2_TESTLinks.lua',env) or nil
+    load(root .. 'V2_TESTPlace.lua', env)(load(root .. 'V2_TESTWork.lua', env), wound, watch, links)
     for _ = 1, 2 do
         env.FillTrenchDataByInstance()
     end
@@ -202,6 +208,29 @@ local function wounds(link, fault)
         return targets[id] and targets[id].hp or 800, 800
     end
     return writes
+end
+
+-- IDs change on arrival. Check endpoint numbers, including the direction back.
+local function connections(link, fault)
+    function link.Get_Trench_Links(id)
+        local west, centre, east = 17, 13, 18
+        if id >= 31 then west, centre, east = 41,31,51 end
+        local function tip(n, neighbor)
+            local links = {}
+            if neighbor then links[1] = {id=neighbor,point=1-n} end
+            return {point=n,links=links}
+        end
+        if id == west then
+            if link.deployed and fault == 'read lost' then return nil, 'ERR_READ' end
+            return {tip(0, (id == 17 or fault == 'branch') and 99),tip(1,centre)}
+        end
+        if id == east then
+            local lost = fault == 'one way' and id == 51
+            return {tip(0,not lost and centre),tip(1)}
+        end
+        assert(id == centre)
+        return {tip(0,west),tip(1,east)}
+    end
 end
 
 -- A cold load has neither the old ticket in RAM nor a pending battle.
@@ -273,12 +302,14 @@ return function(trial, confirm, root, source, host, factory, mailbox, begin, pat
             confirm(log[#log] == 'C3 placement failed', fault)
         end
     end
-    local function run(fault, expected, damaged, attempts, restart)
+    local function run(fault, expected, damaged, attempts, restart, requestsExpected)
         local link, log, settle = mailbox(confirm, fault)
         link.restart = restart == true
+        link.connected = requestsExpected ~= nil
+        if link.connected then connections(link,fault) end
         local requests = 0
-        function link.Set_Native_Recreate(allow)
-            confirm(allow == false and not link.Is_Tactical_Return())
+        function link.Set_Native_Recreate(allow,region,depth)
+            confirm(allow == false and region == 32 and depth == 2 and not link.Is_Tactical_Return())
             requests = requests + 1
             return fault ~= 'no suppression'
         end
@@ -359,6 +390,8 @@ return function(trial, confirm, root, source, host, factory, mailbox, begin, pat
         confirm(requests == 1 and result.root.slots.carry.data.opening.rows[2], table.concat(log, '; '))
         if restart then
             matched(confirm, link, log, result, fault)
+        elseif link.connected then
+            confirm(log[#log - 1]:match('^C3 strip 3/3 work ') and link.KV_Get('c3.first'):sub(1,8)=='0:1/1:0\n',table.concat(log,'; '))
         else
             confirm(log[#log - 1] == 'C3 strip 1/1 work 13', table.concat(log, '; '))
         end
@@ -372,12 +405,25 @@ return function(trial, confirm, root, source, host, factory, mailbox, begin, pat
         local load, sandbox, restricted = host(source)
         local env = restricted and restricted:new():get_sandbox_env() or sandbox()
         local calls = arrival(confirm, env, factory, root, path, load, link, fault, imports, damaged, source)
-        confirm(calls == (expected == 'no request' and 0 or 1), fault .. ': ' .. table.concat(log, '; '))
+        confirm(calls == (requestsExpected or expected == 'no request' and 0 or 1), fault .. ': ' .. table.concat(log, '; '))
         count(writes, attempts, true, fault)
         if fault == 'lost reading' then
             confirm(log[#log - 1] == 'C4 restore id=31 accepted=true hp=unknown')
         end
-        verify(log, expected, fault, damaged)
+        if link.connected and not expected then
+            confirm(log[#log] == 'C3 settled exact' and log[#log-1]=='Line settled joins 0:1/1:0 outside=0', table.concat(log,'; '))
+        else
+            verify(log, expected, fault, damaged)
+        end
+    end
+    if not source or mode == 'line' then
+        run('P108i',nil,true,2,false,3)
+        run('charged','blocked damage',true,1,false,1)
+        run('refused west','blocked damage',true,1,false,2)
+        run('branch','blocked damage',true,1,false,3)
+        run('one way','blocked damage',true,1,false,3)
+        run('read lost','settled',true,2,false,3)
+        if source then return end
     end
     if not source or mode == 'c6' then
         for _, fault in ipairs({

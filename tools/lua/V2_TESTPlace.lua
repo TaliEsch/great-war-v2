@@ -1,23 +1,38 @@
--- C3 is deliberately one unoccupied, full-health Basic. Never compensate for a debit,
+-- One empty Basic or a verified straight run of three. Never compensate for a debit,
 -- retry a placement, or treat the returned handle as evidence of its final position.
 local function log(link, text)
     assert(link.Log('INFO', 'C3 ' .. text) == true, 'missing reading')
 end
 
-local function preview(link)
+local function preview(link, links)
     local ticket = link.KV_Get('c3.ticket')
     assert(type(ticket) == 'string' and #ticket <= 32 and ticket:match('^R32_[1-9]%d*$'), 'missing ticket')
     assert(link.KV_Del('c3.ticket') == true, 'consumed')
     local runtime, _, cfg = require('MapScripts.V2_TESTSettlement').start(require, 'carry')
     local rule = runtime.modules[1].rule
+    assert(cfg.connected == (links ~= nil), 'wrong link reader')
+    local keycode
     local function read(key)
         local text = link.KV_Get(key)
         assert(link.KV_Del(key) == true, 'lost report')
+        if links and key == 'c3.first' then
+            keycode, text = text:match('^([01]:[01]/[01]:[01])\n(.*)$')
+            assert(keycode and keycode:sub(1,1) ~= keycode:sub(5,5), 'missing contacts')
+        end
         return rule.decode(text, ticket, cfg, runtime.util)
     end
-    local target = rule.witness(read('c3.first'), read('c3.last'), cfg, runtime.util)
-    log(link, 'source ' .. ticket .. ' ' .. target.line)
-    return target, rule, cfg.restart
+    local opening, closing = read('c3.first'), read('c3.last')
+    local sites = links and rule.line(opening, closing, cfg, runtime.util) or {rule.witness(opening, closing, cfg, runtime.util)}
+    for _, site in ipairs(sites) do
+        log(link, 'source ' .. ticket .. ' ' .. site.line)
+    end
+    local function joined(phase)
+        if links then
+            local actual, outside = links(phase,runtime,sites)
+            assert(actual == keycode and outside == '', 'different joints')
+        end
+    end
+    return sites, rule, cfg.restart or cfg.connected, joined
 end
 
 local function players()
@@ -48,11 +63,11 @@ local function balances()
     return amount(a) .. '/' .. amount(b), a
 end
 
-local function sockets(baseline, ends, connectors)
+local function sockets(baseline, ends, connectors, count)
     if not baseline then
-        return connectors == 6
+        return connectors == 5 + count
     end
-    -- P108l: more northern trenches by tick ten. Keep all six original ends
+    -- P108l: more northern trenches by tick ten. Keep all original ends
     -- exactly (ID, type and centre) and allow additions only beyond Y=0.
     for id, entry in pairs(baseline) do
         local live = ends[id]
@@ -68,10 +83,19 @@ local function sockets(baseline, ends, connectors)
     return true
 end
 
-local function scan(link, read, target, phase, rule, baseline)
+local function cap(ends, target, offset)
+    local count = 0
+    for _, item in pairs(ends) do
+        if math.abs(item.y - target.y) <= 1 and math.abs(item.x - target.x - offset) <= 1 then
+            count = count + 1
+        end
+    end
+    return count == 1
+end
+
+local function scan(link, read, sites, phase, rule, baseline)
     local seen, names, connectors = {}, {}, 0
-    local west, east, ends = 0, 0, {}
-    local found
+    local ends, found = {}, {}
     local function visit(id, name, x, y, hq)
         if hq then
             seen[hq] = math.floor(x + 0.5) .. ',' .. math.floor(y + 0.5)
@@ -80,20 +104,13 @@ local function scan(link, read, target, phase, rule, baseline)
             if name:match('^TRENCH_CONNECTOR_') then
                 connectors = connectors + 1
                 ends[id] = { name = name, x = x, y = y }
-                -- The isolated straight Basic must have one end on each side, not two at one end.
-                if math.abs(y - target.y) <= 1 then
-                    if math.abs(x - target.x + 960) <= 1 then
-                        west = west + 1
-                    end
-                    if math.abs(x - target.x - 960) <= 1 then
-                        east = east + 1
-                    end
-                end
                 log(link, phase .. ' ' .. name .. string.format(' %.17g %.17g id=%d', x, y, id))
             end
             -- Refuse even an unfamiliar building close enough to obstruct either end.
             if phase == 'early' then
-                assert((x - target.x) ^ 2 + (y - target.y) ^ 2 > 1800 ^ 2, 'obstruction')
+                for _, target in ipairs(sites) do
+                    assert((x - target.x) ^ 2 + (y - target.y) ^ 2 > 1800 ^ 2, 'obstruction')
+                end
             end
         end
     end
@@ -101,36 +118,44 @@ local function scan(link, read, target, phase, rule, baseline)
         if phase == 'early' then
             error('old firing trench')
         end
-        if (x - target.x) ^ 2 + (y - target.y) ^ 2 < 100 ^ 2 then
-            assert(not found, 'two candidates')
-            local hp, maximum = link.Get_Object_Health(id)
-            found = rule.row(id, tag, side, flags, link.Get_Trench_Occupied(id), x, y, angle, hp, maximum)
+        for i, target in ipairs(sites) do
+            if (x - target.x) ^ 2 + (y - target.y) ^ 2 < 100 ^ 2 then
+                assert(target.placed and not found[i], 'unexpected candidate')
+                local hp, maximum = link.Get_Object_Health(id)
+                found[i] = rule.row(id, tag, side, flags, link.Get_Trench_Occupied(id), x, y, angle, hp, maximum)
+                return
+            end
         end
+        assert(baseline and y > 0, 'unexpected work')
     end
     local result = read(-20000, 20000, true, visit, observe)
     assert(result:sub(1, 1) ~= '?' and seen.P == '-7660,-8380' and seen.G == '4820,10820', 'invalid layout')
-    log(link, phase .. ' hq=2 sockets=' .. connectors .. ' work=' .. (found or 'none'))
+    local count, exact = 0, true
+    for i, target in ipairs(sites) do
+        if target.placed then
+            count = count + 1
+            exact = exact and cap(ends, target, -960) and cap(ends, target, 960)
+            log(link, phase .. ' hq=2 sockets=' .. connectors .. ' work=' .. (found[i] or 'none'))
+        end
+    end
     if phase == 'early' then
-        for name, count in pairs(names) do
-            log(link, 'early type ' .. name .. ' ' .. count)
+        log(link, 'early hq=2 sockets=' .. connectors .. ' work=none')
+        for name, total in pairs(names) do
+            log(link, 'early type ' .. name .. ' ' .. total)
             if name:find('TRENCH', 1, true) or name:find('WIRE', 1, true) or name:find('FORT_GUN', 1, true) then
                 assert(name == 'TRENCH_CONNECTOR_01_02' or name == 'TRENCH_CONNECTOR_01_05', 'old work')
             end
         end
         assert(names.TRENCH_CONNECTOR_01_02 == 2 and names.TRENCH_CONNECTOR_01_05 == 2, 'not four HQ ends')
     end
-    return found, sockets(baseline, ends, connectors) and west == 1 and east == 1, ends
+    return found, exact and sockets(baseline, ends, connectors, count), ends
 end
 
 local function unchanged(before, after, settled)
     return after == before or settled and after:match('^%d+/') == before:match('^%d+/')
 end
 
-local function place(link, read, wound)
-    local target, rule, restart = preview(link)
-    assert((target.hp < 800) == (wound ~= nil), 'wrong damage control')
-    local before, a = balances()
-    scan(link, read, target, 'early', rule)
+local function build(link, a, target, before)
     log(link, string.format('attempt %.17g %.17g %.17g supply=%s', target.x, target.y, target.angle, before))
     local ref, why = PGServer.Request_Create_Structure(
         a,
@@ -144,44 +169,72 @@ local function place(link, read, wound)
     local id = ref and PGGame.Is_Object_Valid(ref) == true and PGGame.Get_Object_ID(ref)
     local reason = type(why) == 'string' and why:sub(1, 64):gsub('[^%w _.-]', '?') or '-'
     log(link, 'reply id=' .. tostring(id) .. ' supply=' .. balances() .. ' reason=' .. reason)
-    local observedY, baseline = target.y, nil
-    local function verify(phase, flags, hp)
-        local settled = restart and phase == 'settled'
-        local actual, connected, ends =
-            scan(link, read, target, phase, rule, settled and assert(baseline, 'missing baseline'))
+    target.id, target.placed = id, true
+    target.accepted = type(id) == 'number' and id > 0 and id ~= 32767 and (not why or why == '')
+end
+
+local function check(rule, link, target, actual, damaged)
+    assert(target.accepted, 'request rejected')
+    if not target.observedY then
+        target.observedY = target.y
+        -- Only P108i's exact pair, and only on this work's first readback.
+        if target.y == -7580.0078125 and actual == rule.row(target.id,'B','F1','001',false,target.x,-7580.015625,target.angle,800,800) then
+            target.observedY = -7580.015625
+            log(link, 'pristine P108i Y=-7580.015625')
+        end
+    end
+    local flags, hp = damaged and target.flags or '001', damaged and target.hp or 800
+    local expected = rule.row(target.id, 'B', 'F1', flags, false, target.x, target.observedY, target.angle, hp, 800)
+    assert(actual == expected, 'changed work')
+end
+
+local function place(link, read, wound, links)
+    local sites, rule, late, joined = preview(link,links)
+    local target = sites[links and 2 or 1]
+    assert((target.hp < 800) == (wound ~= nil), 'wrong damage control')
+    local before, a = balances()
+    scan(link, read, sites, 'early', rule)
+    local baseline
+    local function verify(phase, damaged, partial)
+        local settled = late and phase == 'settled'
+        local actual, connected, ends = scan(link,read,sites,phase,rule,settled and assert(baseline, 'missing baseline'))
         local after = balances()
         log(link, phase .. ' supply=' .. after)
-        assert(type(id) == 'number' and id > 0 and id ~= 32767 and (not why or why == ''), 'request rejected')
-        -- In P108i the fixed-point centre landed one Y step south of the request.
-        -- Only that measured pair is allowed, and all later samples must match it exactly.
-        if phase == 'pristine' and target.y == -7580.0078125 then
-            local prior = rule.row(id, 'B', 'F1', '001', false, target.x, -7580.015625, target.angle, 800, 800)
-            if prior == actual then
-                observedY = -7580.015625
-                log(link, 'pristine P108i Y=-7580.015625')
+        for i, site in ipairs(sites) do
+            if site.placed then
+                check(rule,link,site,actual[i],damaged)
             end
         end
-        local expected = rule.row(id, 'B', 'F1', flags, false, target.x, observedY, target.angle, hp, 800)
-        assert(actual == expected and connected and unchanged(before, after, settled), 'not an exact transfer')
+        assert(connected and unchanged(before,after,settled),'not an exact transfer')
+        if not partial then
+            joined(phase)
+        end
         baseline = ends
         log(link, phase .. ' exact')
     end
+    build(link,a,target,before)
+    if links then
+        verify('centre',false,true)
+        build(link,a,sites[1],before)
+        verify('west',false,true)
+        build(link,a,sites[3],before)
+    end
     if wound then
         -- Never touch a nudge, a charged placement or a different object.
-        verify('pristine', '001', 800)
+        verify('pristine', false)
     end
     return function(phase)
         if phase == 'restore' then
-            verify('ready', '001', 800)
-            wound('restore', id, target.hp)
-            verify('immediate', target.flags, target.hp)
+            verify('ready', false)
+            wound('restore', target.id, target.hp)
+            verify('immediate', true)
             return
         end
-        verify(phase, target.flags, target.hp)
+        verify(phase, true)
     end
 end
 
-return function(read, wound, deploy)
+return function(read, wound, deploy, links)
     local fill, objective = FillTrenchDataByInstance, SetObjectiveText
     local attempted, inspect = false, nil
     local function measure(phase)
@@ -201,7 +254,7 @@ return function(read, wound, deploy)
             return
         end
         attempted = true
-        local ok, check = pcall(place, V2Engine, read, wound)
+        local ok, check = pcall(place, V2Engine, read, wound, links)
         if not ok then
             pcall(V2Engine.Log, 'INFO', 'C3 placement failed')
             return

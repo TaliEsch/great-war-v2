@@ -8,7 +8,7 @@ function V2_TESTRequest(link, ticket, first, last)
     stage('c3.first', first)
     stage('c3.last', last)
     stage('c3.ticket', ticket)
-    assert(link.Set_Native_Recreate(false) == true, 'request refused')
+    assert(link.Set_Native_Recreate(false, 32, 2) == true, 'request refused')
     link.Log('INFO', 'C3 requested ' .. ticket)
 end
 
