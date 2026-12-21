@@ -408,6 +408,18 @@ local function hold(context, trial, fault)
     end
 end
 
+local function same_network(result, boot, confirm)
+    local data = result.root.slots.carry.data
+    local rows = data.report.rows
+    confirm(#rows == 5 and rows[1]:find('15|H|F1|', 1, true) == 1)
+    confirm(rows[2]:match('#0:19:1$') and rows[4]:match('^16|H|F2|'))
+    confirm(rows[5]:match('^19|C03|F2|') and rows[5]:match('#1:13:0$'))
+    local again = boot(result).root.slots.carry.data
+    for i, row in ipairs(rows) do
+        confirm(row == data.opening.rows[i] and row == again.report.rows[i] and row == again.opening.rows[i])
+    end
+end
+
 local function network(context, trial, fault)
     local confirm = context.confirm
     local link, log, settle = mailbox(confirm)
@@ -458,34 +470,18 @@ local function network(context, trial, fault)
         return
     end
     confirm(result, log[#log])
-    local data = result.root.slots.carry.data
-    local rows = data.report.rows
-    confirm(#rows == 5 and rows[1]:find('15|H|F1|', 1, true) == 1)
-    confirm(rows[2]:match('#0:19:1$') and rows[4]:match('^16|H|F2|'))
-    confirm(rows[5]:match('^19|C03|F2|') and rows[5]:match('#1:13:0$'))
-    local again = boot(result).root.slots.carry.data
-    for i, row in ipairs(rows) do
-        confirm(row == data.opening.rows[i] and row == again.report.rows[i] and row == again.opening.rows[i])
-    end
+    same_network(result, boot, confirm)
 end
 
-return function(trial, confirm, path, source, host_fixture, factory, revisit, advance, mode)
-    local root = source and path .. 'MapScripts/' or 'tools/lua/'
-    local context = {
-            confirm = confirm,
-            root = root,
-            path = path,
-            source = source,
-            host = host_fixture,
-            factory = factory,
-        }
+local function special(context, trial, mode)
+    local source = context.source
     if mode == 'c2' or not source then
         network(context, trial)
         for _, fault in ipairs({ 'one way', 'unknown link', 'unknown comm', 'broken', 'no opening' }) do
             network(context, trial, fault)
         end
         if source then
-            return
+            return true
         end
     end
     if mode == 'recreate' or not source then
@@ -506,8 +502,23 @@ return function(trial, confirm, path, source, host_fixture, factory, revisit, ad
             hold(context, trial, fault)
         end
         if source then
-            return
+            return true
         end
+    end
+end
+
+return function(trial, confirm, path, source, host_fixture, factory, revisit, advance, mode)
+    local root = source and path .. 'MapScripts/' or 'tools/lua/'
+    local context = {
+        confirm = confirm,
+        root = root,
+        path = path,
+        source = source,
+        host = host_fixture,
+        factory = factory,
+    }
+    if special(context, trial, mode) then
+        return
     end
     if advance then
         advance(trial, confirm, root, source, host_fixture, factory, mailbox, function(link, fault, damaged)

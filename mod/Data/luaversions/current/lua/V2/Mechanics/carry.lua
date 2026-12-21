@@ -85,6 +85,13 @@ end
 ---@field rawY number
 ---@field angle number
 
+local function known(id, tag, roster, util)
+    return util.integer(id, 1, 2 ^ 31 - 1)
+        and id ~= 32767
+        and (#tag == 1 or tag:match('^.0[1-5]$'))
+        and (roster or not tag:match('^[CH]'))
+end
+
 ---@param row string
 ---@param cfg V2CarryData
 ---@param util V2Util
@@ -105,15 +112,12 @@ local function check(row, cfg, util)
         body:match('^(%d+)|([ABCH]%d*)|(F[12])|([01][01][01])|([01])|([^|]+)|([^|]+)|([^|]+)|([^|]+)|([^|]+)$')
     local id = tonumber(key) or 0
     -- 32767 is the invalid object handle. No object IDs survive as live references.
-    if not util.integer(id, 1, 2 ^ 31 - 1) or id == 32767 or (#tag > 1 and not tag:match('^.0[1-5]$')) then
+    if not known(id, tag, cfg.roster, util) then
         return nil
     end
     local x, y, angle = tonumber(u) or math.huge, tonumber(v) or math.huge, tonumber(face) or math.huge
     local hp, maximum = tonumber(left) or -1, tonumber(full) or -1
     if not measurements(x, y, angle, hp, maximum, cfg) then
-        return nil
-    end
-    if not cfg.roster and tag:match('^[CH]') then
         return nil
     end
     if body == rule.row(math.floor(id), tag, side, flags, occupied == '1', x, y, angle, hp, maximum) then
@@ -156,16 +160,16 @@ local function edge_key(id, here, peer, there)
 end
 
 local function read_edges(work, graph, util)
-    local text = assert(work.connections)
+    local text = assert(work.connections, 'no ends')
     if text == '' then
         return
     end
     local last, seen, degree = '', {}, { [0] = 0, [1] = 0 }
     for edge in (text .. ','):gmatch('([^,]*),') do
         local a, id, b = edge:match('^([01]):([1-9]%d*):([01])$')
-        local peer = assert(tonumber(id))
+        local peer = assert(tonumber(id), 'missing destination')
         assert(util.integer(peer, 1, 2 ^ 31 - 1) and peer ~= work.id and not seen[peer], 'bad neighbour')
-        local here = assert(tonumber(a))
+        local here = assert(tonumber(a), 'missing end')
         degree[here] = degree[here] + 1
         assert(degree[here] <= 8 and edge > last, 'bad order')
         seen[peer], last = true, edge
@@ -706,7 +710,12 @@ function rule.strip(opening, report, cfg, util)
         local final = last[work.id]
         assert(same_site(work, final), 'missing or replaced work')
         last[work.id] = nil
-        if work.tag ~= 'H' and work.side == 'F2' and work.rawY >= cfg.shift - cfg.height and work.rawY < cfg.height then
+        if
+            work.tag ~= 'H'
+            and work.side == 'F2'
+            and work.rawY >= cfg.shift - cfg.height
+            and work.rawY < cfg.height
+        then
             local destroyed = dead(final)
             assert(not dead(work) or destroyed, 'revived ruin')
             local y = work.rawY - cfg.shift
@@ -716,6 +725,16 @@ function rule.strip(opening, report, cfg, util)
     end
     assert(not next(last), 'unknown origin')
     return list
+end
+
+local function valid_pair(state, cfg, util)
+    for name in pairs(state) do
+        if name ~= 'opening' and name ~= 'report' then
+            return false
+        end
+    end
+    local verify = cfg.roster and rule.strip or cfg.held and rule.held or rule.witness
+    return (pcall(verify, state.opening, state.report, cfg, util))
 end
 
 ---@param state V2CarryState
@@ -728,17 +747,12 @@ function rule.valid(state, cfg, round, util)
         return false
     end
     if state.opening ~= nil then
-        for name in pairs(state) do
-            if name ~= 'opening' and name ~= 'report' then
-                return false
-            end
-        end
-        local verify = cfg.roster and rule.strip or cfg.held and rule.held or rule.witness
-        return (pcall(verify, state.opening, state.report, cfg, util))
+        return valid_pair(state, cfg, util)
     end
     local key = next(state)
     return key == nil
-        or not cfg.held and not cfg.roster
+        or not cfg.held
+            and not cfg.roster
             and key == 'report'
             and next(state, key) == nil
             and complete(state.report, cfg, util)

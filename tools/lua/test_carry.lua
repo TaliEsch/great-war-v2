@@ -180,13 +180,13 @@ local function roster_cases(confirm, rule, cfg, util, sample)
     end
     packet.count = graph.limit
     local function accepts(t)
-        return rule.valid({opening = packet, report = t}, graph, 0, util)
+        return rule.valid({ opening = packet, report = t }, graph, 0, util)
     end
     local bytes = rule.encode(packet, 'R32_1', graph, util)
     local closing = rule.decode(bytes, 'R32_1', graph, util)
     confirm(accepts(closing) and #rule.strip(packet, closing, graph, util) == 3)
-    confirm(not rule.valid({report = closing}, graph, 0, util))
-    confirm(not rule.valid({opening = packet, report = closing}, cfg, 0, util))
+    confirm(not rule.valid({ report = closing }, graph, 0, util))
+    confirm(not rule.valid({ opening = packet, report = closing }, cfg, 0, util))
     local function reject(index, pattern, value)
         local broken = util.copy(packet)
         broken.rows[index] = broken.rows[index]:gsub(pattern, value)

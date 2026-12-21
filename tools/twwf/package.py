@@ -1434,7 +1434,9 @@ def roster_archive(rev, out, validate):
     for key, value in ((b"limit = 128,", b"limit = 192,"), (b"roster = false,", b"roster = true,")):
         require(files[data].count(key) == 1)
         files[data] = files[data].replace(key, value)
-    _test_identity(files, "c2", "Allied May 1916. Check the trench network before and after battle.", "TRENCH   /   LINKS")
+    _test_identity(
+        files, "c2", "Allied May 1916. Check the trench network before and after battle.", "TRENCH   /   LINKS"
+    )
     return _test_archive(rev, out, files, "c2", validate)
 
 

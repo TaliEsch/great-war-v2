@@ -186,7 +186,7 @@ if __name__ == "__main__":
             "c5",
             "c6",
             "c2",
-        "carry",
+            "carry",
             "wallet",
             "ground",
             "dig",

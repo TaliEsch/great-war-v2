@@ -272,10 +272,7 @@ local function trial(options)
         assert(key:match('^V2%.'))
         return load(path .. file, e)
     end
-    function e.require(key)
-        assert(not loaded[key] or ((e.PG.IsLoad or options.bread) and key:match('^V2%.')), key)
-        loaded[key] = true
-        local value = read_module(key)
+    local function carry_options(key, value)
         if options.roster and key == 'V2.Mechanics.carryData' then
             if source then
                 confirm(value.roster and value.limit == 192)
@@ -296,6 +293,12 @@ local function trial(options)
                 value.controlHP, value.restart, value.connected = 401.5, options.restart, options.link.connected
             end
         end
+    end
+    function e.require(key)
+        assert(not loaded[key] or ((e.PG.IsLoad or options.bread) and key:match('^V2%.')), key)
+        loaded[key] = true
+        local value = read_module(key)
+        carry_options(key, value)
         if key == 'V2.Config' then
             confirm(value.effects == false and value.enabled == (arg[3] == 'observer' or arg[3] == 'receipt'))
             confirm(value.receipt == (arg[3] == 'receipt'))
@@ -426,7 +429,14 @@ local function report_test()
             return true
         end
     end
-    if source and arg[3] ~= 'c2' and arg[3] ~= 'recreate' and arg[3] ~= 'carry' and arg[3] ~= 'c1' and not second then
+    if
+        source
+        and arg[3] ~= 'c2'
+        and arg[3] ~= 'recreate'
+        and arg[3] ~= 'carry'
+        and arg[3] ~= 'c1'
+        and not second
+    then
         return false
     end
     local revisit = (arg[3] == 'c1' or not source) and dofile('tools/lua/test_revisit.lua')

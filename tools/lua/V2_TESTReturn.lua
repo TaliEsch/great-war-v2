@@ -61,6 +61,14 @@ function V2_TESTReceive(link, onward)
         assert(link.Log('INFO', 'C2 load empty') == true, 'missing control')
     end
     local joints
+    local function read_opening()
+        if cfg.connected then
+            assert(type(first) == 'string', 'missing contacts')
+            joints, first = first:match('^([01]:[01]/[01]:[01])\n(.*)$')
+            assert(joints and joints:sub(1, 1) ~= joints:sub(5, 5), 'wrong joints')
+        end
+        return rule.decode(first, ticket, cfg, runtime.util)
+    end
     if returned == false then
         -- Retain only an already verified report. A pre-battle manual load never arms another battle.
         if not slot.data.report then
@@ -72,12 +80,7 @@ function V2_TESTReceive(link, onward)
         local report = rule.decode(packet, ticket, cfg, runtime.util)
         local opening
         if transfer then
-            if cfg.connected then
-                assert(type(first) == 'string', 'missing contacts')
-                joints, first = first:match('^([01]:[01]/[01]:[01])\n(.*)$')
-                assert(joints and joints:sub(1, 1) ~= joints:sub(5, 5), 'wrong joints')
-            end
-            opening = rule.decode(first, ticket, cfg, runtime.util)
+            opening = read_opening()
         end
         runtime.core.dispatch(
             runtime,
