@@ -2,6 +2,8 @@
 
 One corrected [Soldier test](../docs/tests/ai-measure.md#delivery-after-p121). Establish whether the server accepted the attack persona and stopped rejecting wire checks. Keep orders matched to P121. No campaign, save, defence, balance verdict or promotion.
 
+**P123b only.** P123 stopped before the first frame. Under [fix and relaunch](../OWNER-DECISIONS.md#17-dec--fix-and-relaunch), use the identical `2bbcfb12628c` archive, not a new build. Fresh `P123b` evidence and agreements. Require offline replay of the corrected focus clock through both startup and loss before release. Keep P123 separate. All measurement gates unchanged.
+
 ## Seven scopes
 
 - Agree **this**, [AI guide](../docs/tests/ai-measure.md), [P50](P50.md#launch) isolation through exec, [P57](P57.md) unique names and client timing, [P78](P78-contract.md#menu-safeguards) menu safeguards, [P44](P44-contract.md) placement steps 1–2 for the actual sector and company and [P69](P69-contract.md) What counts §3 diagnostics with tactical substitution below. No other inherited play rules. [Safety](README.md). Confirm exact reviewed revision, ZIP path, SHA-256 and **99/99 hashes, 97 mod files**, both real viewers on fresh private text and image markers and empty phase before independent agreement and separate lead release. Build 17044257. One isolated offline heavy claim, `--mod` only, **35 minutes**, no extension, fixture or retry.
