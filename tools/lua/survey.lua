@@ -429,6 +429,100 @@ local function siteRows(sites, read, bounds, objects, object)
     return rows
 end
 
+local function jointsFixture(env)
+    local object, api, map, one, two = support.work_fixture(0, 0)
+    map.SideAInfo.PlayerRef, map.SideBInfo.PlayerRef = one, two
+    local refs, all, calls = {}, {}, 0
+    local function add(id, name, x, y)
+        local ref = object(id, name, x, y)
+        ref.owner, ref.facing = two, 269.978
+        refs[id], all[#all + 1] = ref, ref
+        return ref
+    end
+    local p, g = add(1, 'HQ', 0, -1000), add(2, 'HQ', 0, 1000)
+    local function basic(id, x)
+        return add(id, 'Firing_Trench_Basic', x, 13219.9921875)
+    end
+    local left, mid, right = basic(101, 1460.023), basic(102, 3380), basic(103, 5300.031)
+    local spur = add(104, 'COMMUNICATION_TRENCH_TRIANGLE_TEST_01', 4100, 12820)
+    local points = {
+        [mid] = { [0] = { right, spur }, { left }, all = { left, right, spur } },
+        [left] = { [0] = { mid }, {}, all = { mid } },
+        [right] = { [0] = {}, { mid }, all = { mid } },
+    }
+    api.Get_Object_By_Name = function(key)
+        return key == 'PLAYER_COMMAND_TRENCH' and p or g
+    end
+    api.Get_Object_By_ID = function(id)
+        return refs[id]
+    end
+    api.Collect_Objects_By_Classification = function(set, key)
+        confirm(key == 'Building')
+        set.objects = all
+    end
+    api.Collect_Trench_Objects_Connected_To_Point = function(set, ref, index)
+        confirm(not set.objects)
+        calls = calls + 1
+        set.objects = points[ref][index or 'all']
+    end
+    env.PGGame, env.MapData = api, map
+    return refs, points[mid], function()
+        return calls
+    end
+end
+
+local function jointRows(env)
+    local refs, points = jointsFixture(env)
+    local root = 'mod/Data/luaversions/current/lua/'
+    local cfg = load(root .. 'V2/Mechanics/carryData.lua', env)
+    local query = load(root .. 'MapScripts/V2_Joints.lua', env)
+    local render = load('tools/lua/V2_TESTJoints.lua', env)(query, cfg)
+    local read = load('tools/lua/V2_TESTWork.lua', env)
+    local rows = render(read)
+    confirm(#rows == 8 and rows[1] == 'X links +1 self 00' and rows[2] == 'X #102 3380,13220')
+    confirm(rows[3] == 'W #101 1460,13220' and rows[4] == 'X>W 01 W>X 10')
+    confirm(rows[5] == 'E #103 5300,13220' and rows[6] == 'X>E 10 E>X 01')
+    confirm(rows[7] == '+1 #104 X>10' and rows[8] == 'C01 4100,12820')
+    local before = points.all
+    points.all = { refs[101] }
+    confirm(render(read)[4] == 'X>W ?? W>X 10')
+    points.all = before
+    points[1][2] = refs[101]
+    confirm(not pcall(query, 102))
+    points[1][2] = refs[102]
+    confirm(not pcall(query, 102))
+    points.all[4] = refs[102]
+    confirm(render(read)[1] == 'X links +1 self 01')
+    refs[101].facing = 90
+    confirm(render(read)[1] == 'X links ?')
+    refs[101].facing = 270
+    refs[104].expired = true
+    confirm(not pcall(query, 102) and render(read)[1] == 'X links ?')
+    confirm(not pcall(query, 32767) and not pcall(query, 104) and not pcall(query, 1))
+    env.PGGame.Collect_Trench_Objects_Connected_To_Point = nil
+    confirm(not pcall(query, 102))
+    return rows
+end
+
+local function pages(env, hud, rows, count, calls)
+    env.PGGame.Get_Player_Supply = function()
+        return 0
+    end
+    for n = 1, #rows / 2 + 1 do
+        for _ = 1, 4 do
+            env.CTrenchPauseTimer()
+        end
+        local i = (n - 1) * 2 % #rows + 1
+        confirm(hud[2] == rows[i] and hud[3] == rows[i + 1], tostring(hud[2]) .. ' / ' .. tostring(hud[3]))
+    end
+    env.GamePhaseStarted_Handler(live)
+    hud[3] = 'timer'
+    for _ = 1, 8 do
+        env.CTrenchPauseTimer()
+    end
+    confirm(hud[3] == 'timer' and count() == calls)
+end
+
 local function fieldSites(dir, noState)
     local object, api, objects, count = siteFixture()
     local env = environment()
@@ -477,22 +571,27 @@ local function fieldSites(dir, noState)
         env.SetObjectiveText()
     end
     objects[2].y = 0
-    env.PGGame.Get_Player_Supply = function()
-        return 0
-    end
-    for n = 1, 11 do
-        for _ = 1, 4 do
-            env.CTrenchPauseTimer()
-        end
-        local i = (n - 1) * 2 % #rows + 1
-        confirm(hud[2] == rows[i] and hud[3] == rows[i + 1], tostring(hud[2]) .. ' / ' .. tostring(hud[3]))
-    end
-    env.GamePhaseStarted_Handler(live)
-    hud[3] = 'timer'
-    for _ = 1, 8 do
-        env.CTrenchPauseTimer()
-    end
-    confirm(hud[3] == 'timer' and count() == before + 1)
+    pages(env, hud, rows, count, before + 1)
 end
-fieldSites(arg[2])
+local useJoints = arg[3] == 'joints'
+fieldSites(not useJoints and arg[2])
 fieldSites(nil, true)
+local expected = jointRows(environment())
+if useJoints then
+    local env = environment()
+    local verify = field(arg[2], env, 'A', function() end, nil, nil, nil, 'joints')
+    local game = env.PGGame
+    local data = env.MapData
+    local refs, _, count = jointsFixture(env)
+    for name, fn in pairs(env.PGGame) do
+        game[name] = fn
+    end
+    data.SideAInfo.PlayerRef = env.MapData.SideAInfo.PlayerRef
+    data.SideBInfo.PlayerRef = env.MapData.SideBInfo.PlayerRef
+    env.PGGame, env.MapData = game, data
+    env.GamePhaseStarted_Handler(pre)
+    local hud = verify()
+    refs[102].expired = true
+    expected[9], expected[10] = 'Sites / setup', 'V2_TEST T18 Y1916 M5 local A/B 101/?'
+    pages(env, hud, expected, count, 9)
+end

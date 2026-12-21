@@ -1420,6 +1420,24 @@ class FinishTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "TEST content"):
             package.player_only(files)
 
+    def test_joints_replace_the_site_pages_only_on_the_first_deployment(self):
+        sites = package.sites_files("HEAD")
+        probe = package.sites_files("HEAD", joints=True)
+        folder = package.LUA + "MapScripts/"
+        a = folder + "V2_FrontA.lua"
+        self.assertEqual(ET.fromstring(probe[META]).findtext("ModInfo/Name"), "V2_TEST joints")
+        self.assertEqual(sites.keys() - probe.keys(), {folder + f"V2_TEST{p}.lua" for p in ("Bounds", "Sites")})
+        self.assertEqual(probe.keys() - sites.keys(), {
+            folder + "V2_Joints.lua", folder + "V2_TESTJoints.lua", package.LUA + "V2/Mechanics/carryData.lua"
+        })
+        self.assertEqual({n for n in sites.keys() & probe.keys() if probe[n] != sites[n]}, {META, package.ART, a})
+        self.assertEqual(probe[a], sites[a].split(b"require('MapScripts.V2_TESTSurvey')")[0] + (
+            b"require('MapScripts.V2_TESTSurvey')(nil,nil,nil,require('MapScripts.V2_TESTJoints')("
+            b"require('MapScripts.V2_Joints'),require('V2.Mechanics.carryData')),state)\n"
+        ))
+        with self.assertRaisesRegex(ValueError, "TEST content"):
+            package.player_only(probe)
+
     def test_redirect_only_on_1916_after_native_engage(self):
         files = package.switch_files("HEAD")
         folder = package.LUA + "MapScripts/"

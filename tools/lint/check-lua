@@ -62,6 +62,7 @@ probes=(
     mod/Data/luaversions/current/lua/MapScripts/V2_Bread.lua
     tools/lua/V2_TESTParapet.lua
     tools/lua/V2_TESTDrill.lua
+    mod/Data/luaversions/current/lua/MapScripts/V2_Joints.lua
 )
 "$lua" tools/lint/selene-std.lua "$out" "${probes[@]}" "${files[@]}"
 # Resolve custom standards only in private scratch, not from the project tree.
@@ -89,6 +90,11 @@ forbid() {
     reject "${3:-W113|W143}" "$2" "${lint[@]}" --filename "${probes[$1]}" -
     reject "${4:-undefined_variable|incorrect_standard_library_use}" "$2" check_selene "$1" -
 }
+accept 37 'PGGame.Collect_Trench_Objects_Connected_To_Point(nil, nil, 0)'
+forbid 37 'return PGServer'
+forbid 37 'return V2Engine'
+forbid 37 'return PGGame.Get_Player_Supply'
+for i in 8 12 32 36; do forbid "$i" 'return PGGame.Collect_Trench_Objects_Connected_To_Point'; done
 accept 36 'return PGGame.Get_Player_Supply(nil)'
 forbid 36 'return V2Engine'
 forbid 36 'return PGServer.Request_Create_Structure'

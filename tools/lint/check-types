@@ -23,6 +23,7 @@ while IFS= read -r -d '' file; do
         mod/*/V2/Mechanics/*.lua) vm=pure ;;
         mod/*/V2/*.lua) vm=core ;;
         mod/Data/luaversions/current/lua/MapScripts/V2_Handover.lua) vm=handover ;;
+        mod/Data/luaversions/current/lua/MapScripts/V2_Joints.lua) vm=joints ;;
         mod/*/MapScripts/V2_Bread.lua) vm=bread ;;
         mod/*/MapScripts/V2_Campaign.lua) vm=campaign ;;
         tools/lua/V2_TESTSettlement.lua) vm=settlement ;;
@@ -40,7 +41,7 @@ while IFS= read -r -d '' file; do
         tools/lua/V2_TESTEntry.lua) vm=entry ;;
         tools/lua/V2_TESTWallet.lua) vm=wallet ;;
         tools/lua/V2_TESTSurvey.lua) vm=survey ;;
-        tools/lua/V2_TESTSites.lua) vm=sites ;;
+        tools/lua/V2_TESTSites.lua|tools/lua/V2_TESTJoints.lua) vm=sites ;;
         tools/lua/V2_TESTAdvance.lua) vm=advance ;;
         tools/lua/V2_TESTSweep.lua) vm=sweep ;;
         tools/lua/V2_TESTDrill.lua) vm=drill ;;
@@ -198,6 +199,7 @@ check route map objectives load route
 check wallet map wallet rows
 check survey survey
 check sites
+check joints joints
 check bread load bread
 check token load token
 check advance advance

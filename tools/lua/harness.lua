@@ -83,6 +83,10 @@ local function host_fixture(source)
         if key == 'MapScripts.V2_TESTState' then
             return true
         end
+        if mode == 'joints' then
+            return entry == 'A' and (key == 'MapScripts.V2_TESTSurvey' or key == 'MapScripts.V2_TESTWork'
+                or key == 'MapScripts.V2_Joints' or key == 'MapScripts.V2_TESTJoints' or key == 'V2.Mechanics.carryData')
+        end
         if mode == 'sites' then
             return entry == 'A' and site_modules[key]
         end
@@ -216,7 +220,7 @@ local function host_fixture(source)
                         confirm(type(env.CTrenchPauseTimer) == 'function')
                         env.ServerTacticalStrategicScriptEvent_Handler = noop
                         env.CTrenchPauseTimer = noop
-                    elseif ground or route or switch == 'sites' then
+                    elseif ground or route or switch == 'sites' or switch == 'joints' then
                         env.CTrenchPauseTimer = noop
                     end
                 end
@@ -251,9 +255,10 @@ local function host_fixture(source)
                 env.PGGame.Get_Campaign_Date_Month = function()
                     return 5
                 end
-                env.MapData.SideAInfo.PlayerRef = 'human'
+                local human = switch == 'joints' and assert(env.MapData.SideAInfo.PlayerRef) or 'human'
+                env.MapData.SideAInfo.PlayerRef = human
                 env.PGGame.Get_Player_Supply = function(p)
-                    if p == 'human' then
+                    if p == human then
                         return 101
                     end
                 end
@@ -295,7 +300,7 @@ local function host_fixture(source)
             elseif phase then
                 confirm(rows[3] == 'V2_TEST T18 Y1916 M5 local A/B 101/?')
             end
-            if switch == 'sites' then
+            if switch == 'sites' or switch == 'joints' then
                 return rows
             end
             if switch then

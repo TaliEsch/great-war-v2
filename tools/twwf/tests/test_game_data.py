@@ -278,6 +278,20 @@ Known_Timer()
         with self.assertRaisesRegex(ValueError, "undocumented Lua"):
             data.check_lua(self.mod, None, None)
 
+    def test_point_queries_are_scoped_to_the_joint_reader(self):
+        self.script.write_text("return PGGame.Collect_Trench_Objects_Connected_To_Point(1, 2, 0)")
+        with self.assertRaisesRegex(ValueError, "undocumented Lua"):
+            data.check_lua(self.mod, None, None)
+        path = self.script.parent / "MapScripts/V2_Joints.lua"
+        path.parent.mkdir()
+        self.script.rename(path)
+        self.assertEqual(data.check_lua(self.mod, None, None), 1)
+        with self.assertRaisesRegex(ValueError, "undocumented Lua"):
+            data.check_lua(self.mod, self.stock, self.manual)
+        path.write_text("PGGame.Get_Object_Owner_Player(1)")
+        with self.assertRaisesRegex(ValueError, "undocumented Lua"):
+            data.check_lua(self.mod, None, None)
+
     def test_project_field_not_callable(self):
         self.script.write_text("if PG.IsLoad then PGGame.Get_Instance_Name() end")
         self.assertEqual(data.check_lua(self.mod, None, None), 1)
