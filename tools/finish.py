@@ -42,6 +42,7 @@ def build(*, winner, scale):
         "carry": (pkg.CARRY_GUIDE, pkg.carry_archive, "front_memory"),
         "bread": (pkg.BREAD_GUIDE, pkg.bread_archive, "front_memory"),
         "token": (pkg.TOKEN_GUIDE, pkg.token_archive, "front_memory"),
+        "drill": (pkg.DRILL_GUIDE, pkg.drill_archive, "test_drill"),
         "sites": (pkg.SITES_GUIDE, pkg.sites_archive, "survey"),
         "omit": (pkg.SWITCH_GUIDE, pkg.omit_archive, "test_switch"),
         "switch": (pkg.SWITCH_GUIDE, pkg.switch_archive, "test_switch"),
@@ -68,7 +69,19 @@ def build(*, winner, scale):
         return pkg.ground_archive(rev, Path(tempfile.mkdtemp(prefix="TEST-", dir=pkg.WORK)), lua, dig=winner == "dig")
     rev = pkg.revision(reader[0] if reader else pkg.TEST_GUIDE)
     src = pkg.WORK / "game/ModTools/src"
-    if not reader or winner in {"c4", "c3", "c1", "carry", "salvage", "offset", "sweep", "switch", "omit", "sites"}:
+    if not reader or winner in {
+        "c4",
+        "c3",
+        "c1",
+        "carry",
+        "salvage",
+        "offset",
+        "sweep",
+        "switch",
+        "omit",
+        "sites",
+        "drill",
+    }:
         pkg.front_stock(src)
 
     def validate(root):
@@ -98,7 +111,7 @@ def _replay(root, reader, winner, scale, lua):
     }
     if winner in controls:
         subprocess.run([lua, "tools/lua/finish.lua", *paths, *controls[winner]], cwd=pkg.ROOT, check=True)
-    if winner == "bread":
+    if winner in {"bread", "drill"}:
         game_data.check_xml(root, src)
     if winner in {"c3", "c4"}:
         game_data.check_xml(root, src)
@@ -130,6 +143,7 @@ if __name__ == "__main__":
             "switch",
             "omit",
             "sites",
+            "drill",
             "token",
             "bread",
             "c1",

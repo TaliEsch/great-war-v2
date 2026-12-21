@@ -1351,6 +1351,43 @@ class FinishTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 package.finish_files("HEAD", winner="offer", scale=bad)
 
+    def test_drill_cannot_spend_or_build(self):
+        with daily_workspace():
+            out = package.WORK / "drill"
+            out.mkdir()
+            package.drill_archive("HEAD", out, lambda root: game_data.check_xml(root, None))
+            files = package.readback(out / package.TEST_ROOT)
+        self.assertEqual(len(files), 21)
+        self.assertEqual(ET.fromstring(files[META]).findtext("ModInfo/Name"), "V2_TEST drill")
+        with self.assertRaisesRegex(ValueError, "TEST content"):
+            package.player_only(files)
+        xml = ET.fromstring(files["Data/XML/V2_Parapet.xml"])
+        self.assertEqual(len(xml), 1)
+        self.assertEqual(xml[0].get("Name"), "V2_TURN_AT_X")
+        event = xml[0].find("StrategicEventComponent")
+        self.assertEqual(event.findtext("CompletionType"), "PlayerChoice")
+        self.assertFalse(any("Reward" in node.tag or node.tag == "Amount" for node in xml.iter()))
+        for i, verb in enumerate(("TURN", "KEEP"), 1):
+            scripts = event.find("TacticalModeScriptSettings")
+            self.assertEqual(scripts.findtext(f"OnHardChoicePaneChoice0{i}"), f"V2_X_{verb}")
+            self.assertEqual(scripts.findtext(f"OnHardChoiceCompletionPaneChoice0{i}Continue"), f"V2_X_{verb}_CONFIRM")
+        labels = {row[0]: row[3] for row in rows(files)[1:]}
+        self.assertEqual(labels["TEXT_V2_X_TITLE"], "Engineers' drill at X")
+        self.assertIn("Nothing will be spent", labels["TEXT_V2_X_CONFIRM"])
+        folder = package.LUA + "MapScripts/"
+        self.assertIn(b"V2_TESTDrill", files[folder + "V2_FrontA.lua"])
+        self.assertNotIn(b"V2_TESTDrill", files[folder + "V2_FrontB.lua"])
+        self.assertNotIn(package.FRONT_AGE, files)
+        for name, data in files.items():
+            if name.endswith(".lua"):
+                for action in (
+                    b"V2Engine",
+                    b"Modify_Player_Currency",
+                    b"Request_Create_Structure",
+                    b"Set_Player_Currency",
+                ):
+                    self.assertNotIn(action, data)
+
     def test_sites_only_overlays_the_first_deployment(self):
         files = package.sites_files("HEAD")
         folder = package.LUA + "MapScripts/"

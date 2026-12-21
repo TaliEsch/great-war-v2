@@ -160,22 +160,24 @@ local function host_fixture(source)
             end
             return instruments['MapScripts.V2_TESTEmpty'] and key == 'MapScripts.V2_TESTWork'
         end
-        local readers =
-            { [helper] = true, ['MapScripts.V2_TESTCarry'] = true, ['MapScripts.V2_TESTSweep'] = true }
+        local readers = {
+            [helper] = true,
+            ['MapScripts.V2_TESTDrill'] = true,
+            ['MapScripts.V2_TESTCarry'] = true,
+            ['MapScripts.V2_TESTSweep'] = true,
+        }
+        local settlement_helpers = {
+            ['MapScripts.V2_TESTWork'] = true,
+            ['MapScripts.V2_TESTWound'] = true,
+            ['MapScripts.V2_TESTParapet'] = true,
+            ['MapScripts.V2_TESTSettlement'] = true,
+        }
         local function allowed_field(key)
             if entry == 'A' and readers[key] and not ground then
                 settlement = true
                 return true
             end
-            if
-                settlement
-                and (
-                    key == 'MapScripts.V2_TESTWork'
-                    or key == 'MapScripts.V2_TESTWound'
-                    or key == 'MapScripts.V2_TESTSettlement'
-                    or key:match('^V2%.[%a%.]+$')
-                )
-            then
+            if settlement and (settlement_helpers[key] or key:match('^V2%.[%a%.]+$')) then
                 return true
             end
             return not ground and (key == 'MapScripts.V2_TESTState' or observer(key))
@@ -183,7 +185,7 @@ local function host_fixture(source)
                 or entry == 'A' and actions[key]
         end
         local function allowed(key)
-            if switch then
+            if switch and switch ~= 'drill' then
                 return switch_import(entry, key, switch)
             end
             return allowed_field(key)
@@ -209,7 +211,12 @@ local function host_fixture(source)
                             end
                         end
                     end
-                    if ground or route or switch == 'sites' then
+                    if switch == 'drill' then
+                        confirm(type(env.ServerTacticalStrategicScriptEvent_Handler) == 'function')
+                        confirm(type(env.CTrenchPauseTimer) == 'function')
+                        env.ServerTacticalStrategicScriptEvent_Handler = noop
+                        env.CTrenchPauseTimer = noop
+                    elseif ground or route or switch == 'sites' then
                         env.CTrenchPauseTimer = noop
                     end
                 end
@@ -397,4 +404,16 @@ local function work_fixture(x, y)
     return trench, api, map, one, two
 end
 
-return host_fixture, confirm, { work_fixture = work_fixture, mechanic = mechanic, expect_stop = expect_stop }
+local function settlement(env, load)
+    env.require = function(key)
+        if key == 'MapScripts.V2_TESTSettlement' then
+            return load('tools/lua/V2_TESTSettlement.lua', env)
+        end
+        confirm(key:match('^V2%.[%a%.]+$'))
+        return load('mod/Data/luaversions/current/lua/' .. key:gsub('%.', '/') .. '.lua', env)
+    end
+end
+
+return host_fixture,
+    confirm,
+    { settlement = settlement, work_fixture = work_fixture, mechanic = mechanic, expect_stop = expect_stop }

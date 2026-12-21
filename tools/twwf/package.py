@@ -956,6 +956,7 @@ TOKEN_PIN = (
     "integrated-j2wuxfog/V2-integrated-8591ad762981.zip",
     "7907adcdfacc2b82594728f89fcc12b0c5e21b5de3f205397319de0280c2a24f",
 )
+DRILL_GUIDE = "docs/tests/drill.md"
 SITES_GUIDE = "docs/tests/sites.md"
 SWITCH_GUIDE = "docs/tests/switch.md"
 OFFSET_GUIDE = "docs/tests/offset.md"
@@ -1192,13 +1193,35 @@ def finish_archive(rev, out, *, winner, scale, validate):
     return _test_archive(rev, out, files, f"{winner}-{scale}", validate)
 
 
-def _settlement(files, rev, name):
-    scripts = [f"tools/lua/V2_TEST{part}.lua" for part in (name.title(), "Work", "Settlement")]
+def _settlement(files, rev, name, helper="Work"):
+    scripts = [f"tools/lua/V2_TEST{part}.lua" for part in (name.title(), helper, "Settlement")]
     modules = (*CORE_MODULES, f"Mechanics/{name}", f"Mechanics/{name}Data")
     blobs = snapshot(rev, [*scripts, *(f"mod/{LUA}V2/{m}.lua" for m in modules)])
     for script in scripts:
         files[LUA + "MapScripts/" + Path(script).name] = blobs.pop(script)
     files.update({path.removeprefix("mod/"): data for path, data in blobs.items()})
+
+
+def drill_archive(rev, out, validate):
+    """One ordinary first-field quote. No saved works, debit, commander edits or shortcuts."""
+    files = _native_age(rev)
+    _settlement(files, rev, "parapet", "Drill")
+    card = "Data/XML/V2_Parapet.xml"
+    text = "mod/Data/Text/V2_Drill.tsv"
+    inputs = snapshot(rev, ["mod/" + card, text])
+    files[card] = inputs["mod/" + card]
+    files[CSV] = english_table(fallback_labels(inputs[text]))
+    links = ET.fromstring(files[CONFIG])
+    group = ET.SubElement(links.find("ModConfig"), "AdditionalGameObjectXMLFiles")
+    ET.SubElement(group, "Entry").text = Path(card).name
+    files[CONFIG] = xml_bytes(links)
+    files[LUA + "MapScripts/V2_FrontA.lua"] += (
+        b"require('MapScripts.V2_TESTDrill')(require('MapScripts.V2_TESTParapet'))\n"
+    )
+    _test_identity(
+        files, "drill", "May 1916. Rehearse the order at X. No charge or placement.", "ENGINEERS   /   DRILL"
+    )
+    return _test_archive(rev, out, files, "drill", validate)
 
 
 def offset_files(rev, *, sweep=False):
@@ -1707,6 +1730,7 @@ def _test_archive(rev, out, files, name, validate):
     guide = {
         "route": ROUTE_GUIDE,
         "sites": SITES_GUIDE,
+        "drill": DRILL_GUIDE,
         "bread": BREAD_GUIDE,
         "token": TOKEN_GUIDE,
         "c1": REVISIT_GUIDE,

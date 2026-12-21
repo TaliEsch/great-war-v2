@@ -19,6 +19,8 @@
 
 ## Latest results · 21 Dec UTC
 
+- 02:41 · [P116](workers/P116-contract.md) prepared: can the player send a distinct turn order and confirmation during deployment? No charge or construction. C4 remains paused.
+
 - 02:05 · [P115/E105](docs/tests/E105.md) failed the 10 s cancellation check at Belleau (≥12.178 s). 6,750→6,734 for layout, then 6,729 with one German company. No Begin. Movement untested. Normal exit and restoration.
 - 01:13 · [E104](docs/tests/E104.md) verified the stores payment and rechecked carts on the same kit. P114 stopped in startup. P114b spent 200 Supply once on Continue and kept all 6,000 Gold. No second bill or changed mission.
 - 00:52 · [C4](docs/tests/damage.md) paused. Claude reports an unexpected heal in P108k. A single HP readback is not preservation. No credit.
