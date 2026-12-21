@@ -125,8 +125,13 @@ if source then
         memory_signals.ownership,
         { { 'RegionID', 'int', 32 }, { 'FactionType', 'int', 2 } }
     )
-    for _, kind in ipairs({ 'built', 'destroyed', 'captured' }) do
-        check_extractor(signals, memory_signals[kind], {
+    for _, name in ipairs({
+        memory_signals.built,
+        memory_signals.destroyed,
+        memory_signals.captured,
+        'ServerStrategicObjectsBuilt',
+    }) do
+        check_extractor(signals, name, {
             { 'ObjectType', 'string', 'FIRING_TRENCH_BASIC' },
             { 'Source', 'string', 'STRATEGIC_REGION_19' },
             { 'Dest', 'string', 'STRATEGIC_REGION_32' },
@@ -188,7 +193,7 @@ local function trial(options)
     end
     local game = e.PG_Import('Libs.PGGame')
     game.Get_Instance_Name = function()
-        return 'V2_MEMORY_1916'
+        return options.commission and 'CAMPAIGN_STRATEGIC_ALLIES_01' or 'V2_MEMORY_1916'
     end
     game.Get_Campaign_Game_Round = function()
         return round
@@ -238,7 +243,13 @@ local function trial(options)
     end
     local function record(action, region, id)
         confirm(action == 'add' or action == 'remove')
-        confirm(id == 'V2_front_memory_BrokenApproaches')
+        confirm(
+            id
+                == (
+                    options.commission and 'V2_Region_Effect_Depot_Constructing'
+                    or 'V2_front_memory_BrokenApproaches'
+                )
+        )
         calls[#calls + 1] = action .. ':' .. region
         if options.reply then
             return options.reply(action)
@@ -273,7 +284,10 @@ local function trial(options)
         return load(path .. file, e)
     end
     function e.require(key)
-        assert(not loaded[key] or ((e.PG.IsLoad or options.bread) and key:match('^V2%.')), key)
+        assert(
+            not loaded[key] or ((e.PG.IsLoad or options.bread or options.commission) and key:match('^V2%.')),
+            key
+        )
         loaded[key] = true
         local value = read_module(key)
         if options.wound and key == 'V2.Mechanics.carryData' then
@@ -308,9 +322,29 @@ local function trial(options)
         confirm(stock_calls == 1)
         return e, markers
     end
-    load(path .. 'MapScripts/V2_Campaign.lua', e)
+    local function main_script()
+        if not options.commission then
+            return 'V2_Campaign'
+        end
+        local server = e.PG_Import('Libs.PGServer')
+        server.Add_Strategic_Region_Effect = function(region, id)
+            return record('add', region, id)
+        end
+        server.Remove_Strategic_Region_Effect = function(region, id)
+            return record('remove', region, id)
+        end
+        return 'V2_Commission'
+    end
+    load(path .. 'MapScripts/' .. main_script() .. '.lua', e)
     confirm(e.Misc == misc and e.PGGame == game) -- private validation relies on the stock imports
-    local rt = e.V2_Runtime
+    local function runtime()
+        if options.commission then
+            confirm(e.V2_Runtime == nil)
+            return e.V2_LoadRuntime()
+        end
+        return e.V2_Runtime
+    end
+    local rt = runtime()
     local function check_libraries()
         for _, library in ipairs({
             rt.hooks,
@@ -327,7 +361,17 @@ local function trial(options)
                 end
             end
         end
-        confirm(not rt.apply)
+        if options.commission then
+            confirm(
+                rt.apply == e.V2_Construction
+                    and type(rt.apply) == 'function'
+                    and not debug.getupvalue(rt.apply, 1)
+            )
+            confirm(not pcall(rt.apply, 'remove', 'STRATEGIC_REGION_34', 'unrelated'))
+            confirm(#rt.modules[1].data.order == (source and 105 or 2))
+        else
+            confirm(not rt.apply)
+        end
     end
     check_libraries()
     -- Synthetic effect trials supply a recording adapter *outside* the observer.
@@ -340,11 +384,13 @@ local function trial(options)
             end
         end
         e.Main()
-        rt = e.V2_Runtime
+        rt = runtime()
         if options.writes and e.V2_State then
             rt.config.effects, rt.apply = true, record
         end
-        confirm(stock_calls == 1 and e.TGWStrategicEventManager.CampaignInstances.V2_MEMORY_1916 == 3)
+        confirm(
+            stock_calls == 1 and e.TGWStrategicEventManager.CampaignInstances[game.Get_Instance_Name()] == 3
+        )
         if source and not options.restore then
             assert(next(e.TGWStrategicEventManager.StrategicEventsList))
         end
@@ -361,12 +407,20 @@ local function trial(options)
         return
     end
     local function check_subscriptions()
-        for kind, name in pairs(memory_signals) do
-            assert(subscriptions[kind].name == name, kind)
-        end
         local count = 0
         for _ in pairs(subscriptions) do
             count = count + 1
+        end
+        if options.commission then
+            confirm(count == 3 and subscriptions.strategic_built.name == 'ServerStrategicObjectsBuilt')
+            confirm(
+                subscriptions.round.name == memory_signals.round
+                    and subscriptions.ownership.name == memory_signals.ownership
+            )
+            return
+        end
+        for kind, name in pairs(memory_signals) do
+            assert(subscriptions[kind].name == name, kind)
         end
         confirm(count == 9) -- no generic completion subscription
         for kind, name in pairs(stock_signals) do
@@ -377,7 +431,8 @@ local function trial(options)
     local function send(kind, data)
         local sub = confirm(subscriptions[kind])
         sub.handler(data, sub.params)
-        confirm(markers[#markers] ~= 'V2 memory signal error')
+        confirm(not options.commission or e.V2_Runtime == nil)
+        confirm(markers[#markers] ~= 'V2 memory signal error' and markers[#markers] ~= 'V2 depot signal error')
     end
     local function advance(n)
         round = n or round + 1
@@ -399,7 +454,7 @@ local function trial(options)
             )
         else
             e.Main()
-            rt = e.V2_Runtime
+            rt = runtime()
         end
         confirm(e.V2_State and e.V2_State ~= saved and e.V2_State.round == round)
     end
@@ -412,12 +467,23 @@ local function trial(options)
     end
     return e, send, advance, reload, calls, markers, snapshot
 end
-local function report_test()
+local function campaign_test()
+    if not source or arg[3] == 'commission' then
+        dofile('tools/lua/test_commission.lua')(trial, confirm)
+        if source then
+            return true
+        end
+    end
     if not source or arg[3] == 'bread' then
         dofile('tools/lua/test_bread.lua')(trial, confirm, path)
         if source then
             return true
         end
+    end
+end
+local function report_test()
+    if campaign_test() then
+        return true
     end
     if source and arg[3] ~= 'recreate' and arg[3] ~= 'carry' and arg[3] ~= 'c1' and not second then
         return false
