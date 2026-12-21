@@ -335,7 +335,7 @@ local function other_save(context, fresh, start, saved, fault)
     confirm(not reload(start) and log[#log] == 'C2 load empty')
     confirm(not link.KV_Get('held.dig') and not link.KV_Get('c2.in') and link.KV_Get('held.empty') == 'scan')
     if fault == 'read' then
-        link.KV_Get = function()
+        link.KV_Get = function(_)
             return nil, 'ERR_KV_REJECTED'
         end
     elseif fault then
