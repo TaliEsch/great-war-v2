@@ -2,6 +2,7 @@
 
 ## Active rules
 
+- [21 Dec](#21-dec--generic-engine-hooks): put gameplay decisions in Lua and data, not in the engine hooks. Preserve tested pins.
 - [21 Dec](#21-dec--better-ai-in-slot-2): Better AI may take mechanic slot 2 for one in-game test once `gq-ai-consolidate` delivers its one-page lead brief. Deep Front keeps first claim on game time. Extra AI Supply and free AI vision become player toggles, default off.
 - [20 Dec afternoon](#20-dec--owner-rulings-afternoon): Deep Front carries only the defender's Strip C works onto shared ground, so deeper maps must keep C clear (no ground-fit loss). DLL carry-over blocks approved after the map swap. Owner-only builds may include the DLL. Better AI and simulator run as open-ended Gemini loops; language models only test our own AI offline.
 - [20 Dec decision](#20-dec--field-switch-and-lua-bridge): **S1 consumed: [P103b/E93](docs/tests/E93.md) reached the new terrain but lost the opponent. No native retries.** Owner confirmed the setting. [P104c](#20-dec--owner-rulings-afternoon) passed Step 0. Entry frozen; Gemini owns extension tests. No agent Steam changes or registry edits. Cut features may use the Lua bridge only after it passes in game.
@@ -34,6 +35,10 @@
   **balanced and interesting** (both sides get real choices; no dominant route; tested from both sides and
   vs. the AI). Cite sources per map and feature in docs/.
 - 2026-12-15: If OpenAI/Astra usage runs low before the deadline, Claude moves work packages to Gemini (agy) so the week isn't lost. Keep work packages self-contained (workers/<id>.md) so any agent can pick them up.
+
+## 21 Dec · Generic engine hooks
+
+- Owner via Codex: expose generic engine operations for Lua. Restoration, depth and map assignment are gameplay decisions: keep them in Lua and data. See the [boundary audit](ARCHITECTURE.md#deep-front). Preserve the tested pins. This changes neither the deployment rules nor who owns engine work.
 
 ## 21 Dec · Better AI in slot 2
 
