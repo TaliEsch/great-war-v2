@@ -40,6 +40,7 @@
 - Owner via Claude: the Gemini Better AI and simulator loops are stopped (13 and 19 rounds, every review asked for more, nothing reached the game). One closing study each replaces them: `gq-ai-consolidate` and `gq-sim-consolidate`.
 - When `gq-ai-consolidate` delivers `work/LEAD-BRIEF.md`, the lead may use mechanic slot 2 for that one in-game AI test, without waiting for Deep Front. This supersedes [parked until last](#19-dec--campaign-first) for this test only.
 - Deep Front keeps first claim on game time. The normal P/E contract, guarded runs and independent grading apply; offline results never count.
+- **Giving ground is personality.** The defence must not hold forward positions at any cost. Each persona has its own willingness to fall back to the next line, and every persona yields sooner when its reserves are low (and holds longer, then counterattacks, when they are high). Never retreat into nothing.
 - **Reasonable AI cheats as player options.** Two optional AI advantages, each switchable by the player when starting a campaign, default off: extra AI Supply (a percentage bonus) and free vision (the AI sees all player units). Combat-stat cheats (damage, health, resistance) stay forbidden. Every persona must also play correctly with vision off. This refines the [fair-difficulty levers](#evening-16-dec-2026--ai-examples-and-research-sequence).
 
 ## 18 Dec · individual battlefields and captured works
