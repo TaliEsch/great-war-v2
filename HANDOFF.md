@@ -1,4 +1,4 @@
-# Lead handoff · 21 Dec 2026 · 18:53 UTC
+# Lead handoff · 21 Dec 2026 · 19:17 UTC
 
 ## Current state
 - **[7/14 mechanics](PROGRESS.md), 0/8 complete systems.** [Volunteer railheads](docs/tests/E92.md) and [Bread for Amiens](docs/tests/E104.md) verified since yesterday’s rotation. Next growth due **23 Dec 01:13 UTC**. No milestone credit. Full Deep Front verification by then is at risk.
@@ -21,11 +21,12 @@
 - W72 `w/W72` smoothing (#224 closed unmerged) and W83 `w/W83` consolidation stopped. Preserve both, private oracles, join and Meuse editor rooms. No dispatch.
 
 ## Next actions in order
-1. P123 first, one guarded Soldier skirmish. No campaign or reload. Then resume the Deep Front network control. P108o/p recovered the wound on the advance. P108t/u recovered the held dig after restart, restored HP and garrisoned it. Codex confirmed both. P108v failed exit; Codex confirmed P108w. [P108x](docs/tests/held-dig.md#p108x--21-december) kept Save B’s site out of A. All 47 French records matched, not the German opening. No repeat. [P108y](docs/tests/entrench.md): Gemini reports +24 German Supply before spending. Full network next. Lead owns the depth 3 seam correction offline. No bake. No turn until attachments and rollback are safe.
+1. P123 stopped before the first view. Run the Deep Front network control while fixing the operator clock. P123b next, one guarded Soldier skirmish. No campaign or reload. P108o/p recovered the wound on the advance. P108t/u recovered the held dig after restart, restored HP and garrisoned it. Codex confirmed both. P108v failed exit; Codex confirmed P108w. [P108x](docs/tests/held-dig.md#p108x--21-december) kept Save B’s site out of A. All 47 French records matched, not the German opening. No repeat. [P108y](docs/tests/entrench.md): Gemini reports +24 German Supply before spending. Full network next. Lead owns the depth 3 seam correction offline. No bake. No turn until attachments and rollback are safe.
 2. Gemini runs the guarded extension tests. Use `../DLL-HANDOFF.md` to confirm availability first, even for ordinary play. Never overlap. Log each retry ID and scope before extending a reservation. No changes to active runner files.
 3. Slot 2 after Deep Front: pay for a site at Amiens in May, then at Montdidier in June. Keep Villers-Bretonneux as the operating control. Verify the lock until July and the free manual upgrade, not just a name or one purchase. No dispatch before the plan and normal P/E gates. No revival of E28 timing or E29 level zero.
 
 ## Operational pins
+- **P123b only**, same seal after the P123 startup stop. Restored 19:14:57 UTC, first 35-minute exception withdrawn. `work/TEST-okbxpyly/V2-TEST-ai-2bbcfb12628c.zip`, SHA-256 `953e586f56eb62b4d571f3fddf0466c1bf1690e6b3cc148abd5dd4dc78f60890`. Recheck pin, operator clock, agreements and guarded admission on fresh evidence. No re-use of the first folder.
 - **P122 spent**, 18:42 UTC restored, `b6b2fbefdd44`, `work/TEST-npldyfen/V2-TEST-commission-b6b2fbefdd44.zip`, SHA-256 `4be68bcd6004aec4ff256461b48daf577b6ccc7970bd00c76e8ba5c0d4a9d26c`. No unchanged retry.
 - **P121 spent**, skirmish only. Clean exit, peak 76°C, 66/66 hashes: `a10fcd2b234f`, `work/TEST-yqo1e13s/V2-TEST-ai-a10fcd2b234f.zip`, SHA-256 `d7dd2b7d51aa386525b96e7f87f75b06ea5b4d174a938cdc8c658464ebdcb81d`. The isolated extended window is over. Recheck the restored ordinary guard and current pin after any other run. Do not re-arm this kit.
 - **D10 spent in P120, restored 09:11:59 UTC, peak 76.125°C, 66/66 logs:** `c511c8655005`, `work/TEST-7qvs6zlm/V2-TEST-joints-c511c8655005.zip`, SHA-256 `6bcd5079b444dbb69321aad1c1468fdb66d78ca67c2802a3c794cdda9a17c51e`, 15/15 internal hashes, 13 mod files. General **V2_TEST joints**, tile **JOINTS / D10**. P118 has the same name but **FIELD / JOINTS**. Never trust Loaded alone.
