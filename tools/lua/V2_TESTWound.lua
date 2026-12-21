@@ -1,4 +1,4 @@
--- C4 only: the empty Basic behind X must be undamaged before this single request.
+-- C4 or held field: the selected empty Basic must be undamaged before this single request.
 -- 401.5/800 sits strictly between the stock .33 and .66 model thresholds and
 -- exposes integer rounding that a half-health demonstration would miss.
 local spent = false

@@ -163,6 +163,49 @@ local function joint_cases(confirm, rule, util)
     end
 end
 
+local function held_cases(confirm, rule, cfg, util, sample)
+    local home = util.copy(cfg)
+    home.held, home.restart, home.controlHP = true, true, 401.5
+    local function packet(...)
+        local data = util.copy(sample)
+        data.rows, data.count = { ... }, select('#', ...)
+        return data
+    end
+    local a, b = sample.rows[1], sample.rows[2]
+    local function man(row)
+        return (row:gsub('001|0', '001|1'))
+    end
+    local site = rule.row(9, 'B03', 'F1', '001', false, 600, -5281, 90, 800, 800)
+    local hurt = rule.row(9, 'B03', 'F1', '011', false, 600, -5281, 90, 401.5, 800)
+    local initial, start, final = packet(a, b), packet(site, b, man(a)), packet(man(a), b, hurt)
+    confirm(rule.dug(initial, start, home, util).line == site)
+    confirm(rule.held(start, final, home, util).line == hurt)
+    confirm(rule.revisit(hurt, packet((site:gsub('^9|', '28|'))), home, util).id == 28)
+    confirm(rule.revisit(hurt, final, home, util).hp == 401.5)
+    confirm(not pcall(rule.dug, initial, start, cfg, util))
+    confirm(not pcall(rule.held, start, final, cfg, util))
+    confirm(not pcall(rule.revisit, hurt, final, cfg, util))
+    confirm(rule.valid({ opening = start, report = final }, home, 0, util))
+    confirm(not rule.valid({ report = final }, home, 0, util))
+    confirm(not rule.valid({ opening = start }, home, 0, util))
+    local function refuse(extra, first, second)
+        confirm(not pcall(rule.dug, initial, packet(first or a, second or b, extra), home, util))
+    end
+    confirm(not pcall(rule.dug, initial, initial, home, util))
+    refuse(site, man(a), man(b))
+    refuse(site, (man(a):gsub('001', '011')))
+    refuse(site, (man(a):gsub('|100|', '|90|')))
+    for pattern, value in pairs({ B03 = 'B02', ['%-5281'] = '-5280', ['|90|'] = '|91|', ['001'] = '011' }) do
+        refuse((site:gsub(pattern, value)))
+    end
+    for _, changed in ipairs({ start, packet(hurt, b), packet(hurt, man(a), b, sample.rows[3]) }) do
+        confirm(not pcall(rule.held, start, changed, home, util))
+        confirm(not rule.valid({ opening = start, report = changed }, home, 0, util))
+    end
+    confirm(not pcall(rule.revisit, hurt, initial, home, util))
+    confirm(not pcall(rule.revisit, hurt, packet(hurt, (site:gsub('^9|', '28|'))), home, util))
+end
+
 return function(confirm, fixture, source)
     local rule, cfg, rt = fixture.mechanic('carry', source)
     rt.config.enabled = true
@@ -308,13 +351,16 @@ return function(confirm, fixture, source)
             'controlHP',
             'restart',
             'connected',
+            'held',
         }) do
             local broken = copy(cfg)
             broken[key] = nil
             confirm(not rule.valid({}, broken, 0, rt.util))
         end
         local controls = copy(cfg)
-        controls.connected = true
+        controls.held = true
+        confirm(not rule.valid({}, controls, 0, rt.util))
+        controls.held, controls.connected = false, true
         confirm(not rule.valid({}, controls, 0, rt.util))
         controls.controlHP, controls.restart = 401.5, true
         confirm(not rule.valid({}, controls, 0, rt.util))
@@ -325,6 +371,7 @@ return function(confirm, fixture, source)
         end
     end
     config()
+    held_cases(confirm, rule, cfg, rt.util, report)
     local function witness()
         local function packet(facing)
             local t = copy(report)

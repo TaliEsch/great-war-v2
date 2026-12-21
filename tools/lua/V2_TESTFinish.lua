@@ -1,5 +1,5 @@
 -- Private TEST package only. This module never selects a map or plays a battle.
-local function eligible(winter)
+local function eligible(winter, previous)
     -- Sandbox cloning drops false fields. A reload preserves true.
     if
         not PG
@@ -8,7 +8,7 @@ local function eligible(winter)
         or MapData.CurrentModeStringCheck ~= 'CAMPAIGN'
         or Get_Is_Human_Attacker() ~= true
         or PGServer.Get_Current_Defender_Strategic_Region() ~= 32
-        or PGServer.Get_Current_Front_Battle_Count() ~= 0
+        or PGServer.Get_Current_Front_Battle_Count() ~= (previous or 0)
     then
         return false
     end
@@ -19,11 +19,11 @@ local function eligible(winter)
     if leaf ~= 'FAR_20X25_MAP_02_000_ALLIED_1916' then
         return false
     end
-    return PGServer.Get_Current_Front_Age() == 17
+    return PGServer.Get_Current_Front_Age() == 17 + (previous or 0)
 end
 
-local function sides(winter)
-    if not eligible(winter) then
+local function sides(winter, previous)
+    if not eligible(winter, previous) then
         return
     end
     local a, b = MapData.SideAInfo, MapData.SideBInfo
@@ -130,8 +130,21 @@ local function supported(winner, scale, command)
     return (winner == 'attacker' or winner == 'defender') and (scale == 1 or scale == 2)
 end
 
-return function(winner, scale, command)
+local function install_hold(winner, scale, command)
     local stock = GamePhaseStarted_Handler
+    if winner == 'hold' and type(stock) == 'function' and scale == 11 and type(command) == 'function' then
+        command(function(previous)
+            return sides(false, previous)
+        end)
+        stock = GamePhaseStarted_Handler
+        winner = 'clock'
+    end
+    return stock, winner
+end
+
+return function(winner, scale, command)
+    local stock, selected = install_hold(winner, scale, command)
+    winner = selected
     local clock = winner == 'clock' and (scale == 11 or scale == 40)
     local sweep = winner == 'sweep'
     local offset = (winner == 'offset' or sweep) and scale == 11 and type(command) == 'function'

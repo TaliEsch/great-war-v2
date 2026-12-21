@@ -34,6 +34,7 @@ local function snapshot()
         .. supply(MapData.SideBInfo)
 end
 
+local inspect
 local first = 'V2_TEST ?'
 local stock = SetObjectiveText
 if type(stock) == 'function' then
@@ -52,6 +53,11 @@ if type(stock) == 'function' then
     end
     local function after(...)
         pcall(show)
+        if inspect then
+            local once = inspect
+            inspect = nil
+            pcall(once)
+        end
         return ...
     end
     function SetObjectiveText(...)
@@ -59,6 +65,10 @@ if type(stock) == 'function' then
     end
 end
 -- Sites may replay the original text, never another balance query.
-return function()
+return function(observe)
+    if observe then
+        assert(not inspect, 'already registered')
+        inspect = observe
+    end
     return first
 end
