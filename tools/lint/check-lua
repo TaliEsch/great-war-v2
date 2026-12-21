@@ -63,6 +63,7 @@ probes=(
     tools/lua/V2_TESTParapet.lua
     tools/lua/V2_TESTDrill.lua
     mod/Data/luaversions/current/lua/MapScripts/V2_Joints.lua
+    tools/lua/V2_TESTDeploy.lua
 )
 "$lua" tools/lint/selene-std.lua "$out" "${probes[@]}" "${files[@]}"
 # Resolve custom standards only in private scratch, not from the project tree.
@@ -344,6 +345,11 @@ for bad in require io os debug MapData PGGame PGServer V2Engine.Safe_Invoke V2En
     forbid 33 "return $bad"
 done
 forbid 33 'V2Engine.Set_Object_Health = nil' W122 incorrect_standard_library_use
+
+accept 38 'return GamePhaseStarted_Handler, CTrenchPauseTimer'
+for bad in require io os debug MapData PGGame PGServer V2Engine SetObjectiveText Create_Timer; do
+    forbid 38 "return $bad"
+done
 
 # Collect both sets of diagnostics even during the initial cleanup.
 status=0

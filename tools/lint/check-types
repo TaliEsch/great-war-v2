@@ -48,6 +48,7 @@ while IFS= read -r -d '' file; do
         tools/lua/V2_TESTParapet.lua) vm=parapet ;;
         tools/lua/V2_TESTPlace.lua) vm=place ;;
         tools/lua/V2_TESTWound.lua) vm=wound ;;
+        tools/lua/V2_TESTDeploy.lua) vm=deploy ;;
         tools/lua/V2_TESTRevisit.lua) vm=revisit ;;
         tools/lua/V2_TESTEmpty.lua) vm=empty ;;
         tools/lua/V2_TESTCarry.lua) vm=carry ;;
@@ -208,6 +209,7 @@ check parapet parapet
 check drill map objectives load front drill
 check place map load place
 check wound wound
+check deploy
 check revisit load revisit
 check empty front empty
 check carry carry

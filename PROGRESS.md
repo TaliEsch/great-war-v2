@@ -15,17 +15,17 @@
 ## Active slots
 
 1. **[Deep Front](docs/designs/deep-front.md#production-plan):** fixed maps by region and depth, then stock seasons. Preserve works and damage. Restored first on 18 Dec. Started 19 Dec 07:00:40 UTC, [P82](docs/tests/E72.md) exercised capture at 09:55. [P96/E86](docs/tests/E86.md): client crash. [S1](docs/tests/E93.md) lost the opponent after the [new trigger](ARCHITECTURE.md#switch-timing). Never launch the early seal. [Guarded DLL setup](OWNER-DECISIONS.md#20-dec--field-switch-and-lua-bridge), same mechanic. Defer wire. [P108i](docs/tests/advance.md) placed one trench. Damage, connected works, paid turning and restart tests remain.
-2. **Open.** The [Bread for Amiens](docs/tests/E104.md) choice started 20 Dec 22:58:18 UTC and passed 21 Dec. **Next expected mechanic: Deep Front**. Next: [P119](workers/P119-contract.md) on 21 Dec checks which neighbouring trenches must reconnect, once the field has had time to form. Resolve the [C4 damage](docs/tests/damage.md) readback in P108k before any turn. Both are prerequisites only. Full verification by 23 Dec is at risk.
+2. **Open.** The [Bread for Amiens](docs/tests/E104.md) choice started 20 Dec 22:58:18 UTC and passed 21 Dec. **Next expected mechanic: Deep Front**. Next: [C4 damage](docs/tests/damage.md) at deployment on 21 Dec, then the [same D10 kit](workers/P119-contract.md) for original connections. Both are prerequisites only. Full verification by 23 Dec is at risk.
 
 ## Latest results · 21 Dec UTC
 
-- 06:39 · [P119/E109](workers/P119-contract.md) agreed the final deployment check on `c511c86`. Sealed and access checked, **not launched**. Slot released unused at handoff. No new result or clock change.
+- 07:54 · [E109](docs/tests/E109.md) failed P119 and P119b separately. Both stopped on the startup notice, both restored. No reading.
+- 07:34 · Gemini traced the [P108k heal](docs/tests/damage.md) to June deployment. May held 401.5/800 through settlement. No credit.
 - 05:55 · [P118/E108](docs/tests/E108.md) showed `Check line` and setup balances only. No IDs, positions or link readings. Unknown, not disconnected. Normal exit and restoration.
 - 04:26 · [P117/E107](docs/tests/E107.md) passed the drill. Prices 1 Supply and free over the buttons, Turn then Continue, 1,253 before and after. No payment, damage test or actual turn.
 - 03:34 · [P116/E106](docs/tests/E106.md) failed at the offer. Both buttons said CHOOSE and only the turn showed a price. No selection. Operator stop, restored.
 - 02:05 · [P115/E105](docs/tests/E105.md) failed the 10 s cancellation check at Belleau (≥12.178 s). 6,750→6,734 for layout, then 6,729 with one German company. No Begin. Movement untested. Normal exit and restoration.
 - 01:13 · [E104](docs/tests/E104.md) verified the stores payment and rechecked carts on the same kit. P114 stopped in startup. P114b spent 200 Supply once on Continue and kept all 6,000 Gold. No second bill or changed mission.
-- 00:52 · [C4](docs/tests/damage.md) paused. Claude reports an unexpected heal in P108k. A single HP readback is not preservation. No credit.
 - 00:34 · [P113/E103](docs/tests/E103.md): the player saw both prices. Continue charged 400 Gold for carts once; Supply stayed at 2,000. Both opening autosaves preceded the choice. No evidence of a choice save.
 - 00:00 · [Day 7](workers/P115-contract.md) tagged and staged. General 0.13 matches all 41 Day 6 mod files. Central deployment result at 02:05.
 

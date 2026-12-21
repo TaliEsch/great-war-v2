@@ -1,3 +1,41 @@
+local function deploy(confirm, env, link, fault)
+    local function enter(stage)
+        local phase = { PhaseName = 'GAME_PHASE_TACTICAL_' .. stage }
+        local first, second = env.GamePhaseStarted_Handler(phase, 42)
+        confirm(first == phase and second == 42)
+    end
+    confirm(not link.restored, 'wounded during initial fill')
+    if fault == 'early objective' then
+        env.SetObjectiveText()
+    end
+    enter(fault == 'invalid phase' and 'UNKNOWN' or 'PRE_BATTLE_INIT')
+    enter('PRE_BATTLE')
+    if fault == 'left deployment' then
+        enter('BATTLE')
+        enter('PRE_BATTLE')
+    end
+    for _ = 1, 2 do
+        local i, j, k = env.SetObjectiveText(1, nil, 3)
+        confirm(i == 1 and j == nil and k == 3)
+    end
+    link.deployed = true
+    if fault == 'no timer' then
+        return
+    end
+    for n = 1, 12 do
+        link.tick = n
+        if n == 10 then
+            if fault == 'late repair' then
+                link.repaired = true
+            elseif fault == 'live' then
+                enter('BATTLE')
+            end
+        end
+        local i, j, k = env.CTrenchPauseTimer(n, nil, 3)
+        confirm(i == n and j == nil and k == 3)
+    end
+end
+
 -- First-visit and second-visit IDs deliberately inhabit disjoint worlds.
 local function arrival(confirm, env, fixture, root, path, load, link, fault, imports, damaged, source)
     local make, game, map, a, b = fixture.work_fixture(0, 0)
@@ -99,24 +137,23 @@ local function arrival(confirm, env, fixture, root, path, load, link, fault, imp
     env.FillTrenchDataByInstance = function()
         error('stock fort')
     end
-    env.SetObjectiveText = function(...)
+    local function passthrough(...)
         return ...
     end
+    env.SetObjectiveText, env.GamePhaseStarted_Handler = passthrough, passthrough
+    if fault ~= 'no timer' then
+        env.CTrenchPauseTimer = passthrough
+    end
+    local watch = damaged and load(root .. 'V2_TESTDeploy.lua', env)
     load(root .. 'V2_TESTGround.lua', env)('ADVANCE')
-    load(root .. 'V2_TESTPlace.lua', env)(load(root .. 'V2_TESTWork.lua', env), wound)
+    load(root .. 'V2_TESTPlace.lua', env)(load(root .. 'V2_TESTWork.lua', env), wound, watch)
     for _ = 1, 2 do
         env.FillTrenchDataByInstance()
-    end
-    if fault == 'late repair' then
-        link.repaired = true
     end
     if fault == 'late' then
         objects[7].owner = b
     end
-    for _ = 1, 2 do
-        local i, j, k = env.SetObjectiveText(1, nil, 3)
-        confirm(i == 1 and j == nil and k == 3)
-    end
+    deploy(confirm, env, link, fault)
     return calls
 end
 
@@ -127,6 +164,9 @@ local function wounds(link, fault)
         targets[item.id] = item
     end
     function link.Set_Object_Health(id, hp)
+        if id == 31 then
+            link.restored = true
+        end
         writes[#writes + 1] = id
         if (id == 13 and fault == 'unhurt') or (id == 31 and fault == 'denied HP') then
             return nil, 'ERR_NO'
@@ -142,6 +182,9 @@ local function wounds(link, fault)
     function link.Get_Object_Health(id)
         if #writes == 2 and fault == 'lost reading' then
             return nil, 'ERR_LOST'
+        end
+        if id == 31 and link.deployed then
+            assert(link.tick == 10, 'wrong settled tick')
         end
         if id == 31 and link.repaired then
             return 800, 800
@@ -159,8 +202,15 @@ return function(trial, confirm, root, source, host, factory, mailbox, begin, pat
         confirm(#writes == (arrived and attempts or math.min(attempts, 1)), fault)
         confirm((not writes[1] or writes[1] == 13) and (not writes[2] or writes[2] == 31), fault)
     end
-    local function verify(log, expected, fault)
-        if not expected then
+    local function verify(log, expected, fault, damaged)
+        if damaged and not expected then
+            confirm(log[#log] == 'C3 settled exact' and log[#log - 9] == 'C3 immediate exact', fault)
+            confirm(log[#log - 20] == 'C3 ready exact' and log[#log - 29] == 'C3 pristine exact', fault)
+        elseif expected == 'restore' or expected == 'settled' then
+            confirm(log[#log] == 'C3 ' .. expected .. ' mismatch', fault)
+        elseif expected == 'pristine' or expected == 'immediate' then
+            confirm(log[#log] == 'C3 ' .. expected .. ' exact', fault)
+        elseif not expected then
             confirm(
                 log[#log] == 'C3 deploy exact' and log[#log - 9] == 'C3 immediate exact',
                 table.concat(log, '; ')
@@ -254,13 +304,13 @@ return function(trial, confirm, root, source, host, factory, mailbox, begin, pat
         if fault == 'lost reading' then
             confirm(log[#log - 1] == 'C4 restore id=31 accepted=true hp=unknown')
         end
-        verify(log, expected, fault)
+        verify(log, expected, fault, damaged)
     end
     if not source or mode == 'c4' then
         run('damaged', nil, true, 2)
         run('P108i', nil, true, 2)
         run('extra step', 'blocked damage', true, 1)
-        run('later drift', 'mismatch', true, 2)
+        run('later drift', 'restore', true, 2)
         run('after return', nil, true, 1)
         run('attacker', 'no staging', true, 0)
         run('occupied', 'no staging', true, 0)
@@ -271,10 +321,16 @@ return function(trial, confirm, root, source, host, factory, mailbox, begin, pat
         for _, fault in ipairs({ 'charged', 'broken', 'refused', 'nudged', 'turned' }) do
             run(fault, 'blocked damage', true, 1)
         end
-        run('denied HP', 'blocked damage', true, 2)
-        run('lost reading', 'blocked damage', true, 2)
-        run('flag', 'mismatch', true, 2)
-        run('late repair', 'mismatch', true, 2)
+        run('denied HP', 'restore', true, 2)
+        run('lost reading', 'restore', true, 2)
+        run('flag', 'restore', true, 2)
+        run('late repair', 'settled', true, 2)
+        run('late', 'restore', true, 1)
+        run('early objective', 'pristine', true, 1)
+        run('no timer', 'pristine', true, 1)
+        run('left deployment', 'pristine', true, 1)
+        run('invalid phase', 'pristine', true, 1)
+        run('live', 'immediate', true, 2)
         if source then
             return
         end

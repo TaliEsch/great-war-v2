@@ -118,6 +118,9 @@ files['tools/lua/V2_TESTSweep.lua'] = {
 files['tools/lua/V2_TESTWound.lua'] = {
     read_globals = {V2Engine = {fields = {'Log','Get_Object_Health','Get_Trench_Occupied','Set_Object_Health'}}}
 }
+files['tools/lua/V2_TESTDeploy.lua'] = {
+    globals = {'GamePhaseStarted_Handler','CTrenchPauseTimer'}
+}
 files['tools/lua/V2_TESTParapet.lua'] = {
     globals = {'GamePhaseStarted_Handler','ServerTacticalStrategicScriptEvent_Handler'},
     read_globals = {'require', Misc = {fields = {'StartTacticalStrategicGameEvent'}},

@@ -1339,13 +1339,15 @@ def advance_files(rev, *, damage=False):
     require(files[a].count(observer) == 1)
     adapter = b""
     if damage:
-        script = "tools/lua/V2_TESTWound.lua"
-        files[folder + Path(script).name] = snapshot(rev, [script])[script]
+        scripts = snapshot(rev, ["tools/lua/V2_TESTWound.lua", "tools/lua/V2_TESTDeploy.lua"])
+        files.update({folder + Path(k).name: blob for k, blob in scripts.items()})
         adapter = b",require('MapScripts.V2_TESTWound')"
         data = LUA + "V2/Mechanics/carryData.lua"
         require(files[data].count(b"controlHP = 800,") == 1)
         files[data] = files[data].replace(b"controlHP = 800,", b"controlHP = 401.5,")
     files[a] = files[a].replace(observer, observer[:-1] + b",require('MapScripts.V2_TESTSweep')" + adapter + b")")
+    if damage:
+        adapter += b",require('MapScripts.V2_TESTDeploy')"
     files[folder + "V2_FrontB.lua"] += (
         b"require('MapScripts.V2_TESTGround')('ADVANCE')\n"
         b"require('MapScripts.V2_TESTPlace')(require('MapScripts.V2_TESTWork')" + adapter + b")\n"
