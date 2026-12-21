@@ -8,7 +8,7 @@
 
 [Better AI](OWNER-DECISIONS.md#21-dec--better-ai-in-slot-2): original clock historical. [P121](workers/P121-contract.md) played the skirmish. No campaign or reload. No second launch.
 
-- [Captured line](docs/tests/line.md): after [E110](docs/tests/E110.md) found neither neighbour by point query, P108q read both May joints but stopped in June after two builds. P108w kept both joints through deployment, not the eastern branch. [P108t/u](docs/tests/held-dig.md) used stock recreation, one wound restoration and a fresh company after a hold and restart (Codex confirmed). Next: switch back to a pre-battle save with that wound pending.
+- [Captured line](docs/tests/line.md): after [E110](docs/tests/E110.md) found neither neighbour by point query, P108q read both May joints but stopped in June after two builds. P108w kept both joints through deployment, not the eastern branch. [P108t/u](docs/tests/held-dig.md) used stock recreation, one wound restoration and a fresh company after a hold and restart (Codex confirmed). P108x checked a pre-battle save with that wound pending.
 - [E10](docs/tests/E10.md): selected B after **losing**; a global test multiplier isn't movement earned in battle.
 - [E11](docs/tests/E11.md): held A after the matched loss; the control isolates selection, not possession or persistence.
 - [E17](docs/tests/E17.md): stock settlement after a private surrender shortcut; no second engagement or new player rule.
@@ -20,6 +20,7 @@
 
 ## Latest results · 21 Dec UTC
 
+- 16:30 · [P108x](docs/tests/held-dig.md#p108x--21-december) returned to bare grass and all 47 French works after loading B then A. No wound write. German roster varied. Whole-field comparison not met. Clean exit and restoration.
 - 14:32 · [P108t/u](docs/tests/held-dig.md) matched 97 rows twice after restart. A paid Basic returned healed. One restoration held at 401.5/800 through ten callbacks. French Infantry entered for 3. P108r stopped in drain and P108s at startup. Gemini reports clean restoration throughout.
 - 12:05 · P121 Soldier Woods reached settlement. Repeated `InWire` assertions reported. Below 19 minutes left before campaign. Normal exit, 76°C peak, restored. E111: creation only. 677 assertions. No persona, attack or parity pass.
 - 11:13 · Gemini reported [P108o/p](docs/tests/restart.md): both 96-row reports and 31 centres matched across restart. X still at 401.5/800 after the advance. Codex confirmed. Not a connected line.

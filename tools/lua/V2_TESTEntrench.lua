@@ -12,8 +12,13 @@ return function(read, log)
     local own, funds = PGGame.Get_Player_Currency(a), PGGame.Get_Player_Currency(b)
     assert(before == '1125/1050' and own == 1125 and funds == 1050, 'unexpected funds')
     rt.core.dispatch(rt, root, {
-        kind = 'new_ground', round = 0, displaced = true, bare = true,
-        attacker = PGGame.Get_Player_Faction(a), defender = PGGame.Get_Player_Faction(b), funds = funds,
+        kind = 'new_ground',
+        round = 0,
+        displaced = true,
+        bare = true,
+        attacker = PGGame.Get_Player_Faction(a),
+        defender = PGGame.Get_Player_Faction(b),
+        funds = funds,
     })
     local slot = root.slots.entrench
     assert(not slot.disabled and slot.data.allowance == 24, 'no allowance')
@@ -21,8 +26,14 @@ return function(read, log)
     Misc.GiveTacticalSupply(b, 24)
     local after, first, second = read()
     log('reserve after ' .. after)
-    assert(first == a and second == b and after == '1125/1074' and PGGame.Get_Player_Currency(a) == own
-        and PGGame.Get_Player_Currency(b) == funds + 24, 'unconfirmed change')
+    assert(
+        first == a
+            and second == b
+            and after == '1125/1074'
+            and PGGame.Get_Player_Currency(a) == own
+            and PGGame.Get_Player_Currency(b) == funds + 24,
+        'unconfirmed change'
+    )
     Misc.ListBoxText_Set_Text(group, row, 'New ground: defender +24 Supply', false)
     return after
 end

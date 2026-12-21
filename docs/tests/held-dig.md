@@ -30,3 +30,9 @@ Gemini reports the pair passed. P108r stopped during exit before fixture capture
 3. Repeat May’s attack and stop at untouched deployment on A, N0 Age17. No purchases, Begin or save. Check both anchors, normal 1,253 and 0/30. Require `C6 other 1…96` and `C6 read only 96` at callback ten. Compare **every** firing work to the first baseline by variant, owner, flags, occupancy, exact centre, angle and health (not handle or order). Require bare ground at B’s actual site in both roster and close view, no extra trench or change elsewhere, no `C6 native`, `C4 restore`, `df_set_health`, settlement arm or failed receipt. Quit and check clean restoration.
 
 A missing census is unknown, not absence. This probes two saves from the same campaign, including one with a pending pre-battle ticket. It does not prove isolation across unrelated campaigns, reversal or a destroyed trench.
+
+## P108x · 21 December
+
+Gemini loaded the post-battle save B with both 98-row reports intact and the wound staged. Loading A immediately cleared the pending work. At deployment tick ten all 47 French works matched the baseline by value. The wounded site was bare in the roster and close view, with no restoration, rearm or health write. Exit and restoration were clean.
+
+**Whole-field equality was not met.** The first opening had 97 firing works, not 96. B added one paid French Basic. The second opening on A had 96 works. German works changed from 50 to 49, with different variants and eight occupancy changes. The opponent can build before the tenth callback. This is evidence for the specific French site, not proof that all differences were harmless or that other campaigns are isolated.

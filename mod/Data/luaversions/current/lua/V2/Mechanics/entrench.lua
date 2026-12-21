@@ -35,10 +35,17 @@ function rule.step(state, event, cfg)
     local amount = cfg.lines * cfg.width * cfg.price
     local opposed = event.attacker == 'Faction1' and event.defender == 'Faction2'
         or event.attacker == 'Faction2' and event.defender == 'Faction1'
-    if state.allowance == nil and event.kind == 'new_ground' and opposed
-        and event.displaced == true and event.bare == true
-        and type(event.funds) == 'number' and event.funds >= 0 and event.funds <= 999999 - amount
-        and event.funds == math.floor(event.funds) then
+    if
+        state.allowance == nil
+        and event.kind == 'new_ground'
+        and opposed
+        and event.displaced == true
+        and event.bare == true
+        and type(event.funds) == 'number'
+        and event.funds >= 0
+        and event.funds <= 999999 - amount
+        and event.funds == math.floor(event.funds)
+    then
         return { allowance = amount }, {}
     end
     return { allowance = 0 }, {}

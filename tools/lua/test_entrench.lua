@@ -15,8 +15,13 @@ return function(confirm, fixture, source)
         local root = rt.store.start(rt, 0)
         local function claim(field)
             local event = {
-                kind = 'new_ground', round = 0, attacker = attacker, defender = defender,
-                bare = true, displaced = true, funds = 1050,
+                kind = 'new_ground',
+                round = 0,
+                attacker = attacker,
+                defender = defender,
+                bare = true,
+                displaced = true,
+                funds = 1050,
             }
             if field then
                 event[field] = value
