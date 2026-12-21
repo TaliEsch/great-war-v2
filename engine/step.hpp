@@ -145,6 +145,19 @@ struct SetHealthReq {
     DWORD obj_id = 0;
     float target_hp = 0.0F;
 };
+struct RecreateReq {
+    bool allow = true;
+    bool scoped = false;
+    DWORD region = 0;
+    DWORD depth = 0;
+};
+struct TacticalLaunchInfo {
+    bool valid = false;
+    bool overridden = false;
+    maps::FactionKey faction = maps::FactionKey::kAny;
+    std::int32_t region = 0;
+    std::int32_t depth = 0;
+};
 enum class CarryErr : std::uint8_t {
     kOk = 0,
     kLogOnly = 1,
@@ -159,7 +172,7 @@ using BeforeCacheNotifyFn = void (*)();
 struct CarryoverOps {
     DWORD abi = 0;
     DWORD size = 0;
-    CarryErr (*set_native_recreate)(bool allow) = nullptr;
+    CarryErr (*set_native_recreate)(RecreateReq req) = nullptr;
     CarryErr (*get_object_health)(DWORD obj_id, HealthSample* out) = nullptr;
     CarryErr (*get_trench_occupied)(DWORD obj_id, bool* out_occupied) = nullptr;
     CarryErr (*set_object_health)(SetHealthReq req) = nullptr;
@@ -169,6 +182,8 @@ struct CarryoverOps {
     void (*on_all_vms_closed)() = nullptr;
     void (*set_before_cache_notify)(BeforeCacheNotifyFn fn) = nullptr;
 };
+// Internal TGWV2_DeepFront handoff between Step 2 swap launch and Step 4 recreate gate.
+void record_tactical_launch(TacticalLaunchInfo info);
 struct ObserveHost {
     DWORD abi = 0;
     DWORD size = 0;

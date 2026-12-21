@@ -765,6 +765,15 @@ const void* __fastcall detour_get_instance_data(std::uint32_t region_obj_id, std
                                        });
         rec.swap = &outcome;
         result_ptr = outcome.ptr;
+        if (reverse == 0UL && std::string_view(stage) == "launch") {
+            record_tactical_launch({
+                .valid = std::string_view(battle.status) == "ok",
+                .overridden = outcome.overridden != 0UL,
+                .faction = battle.faction_key,
+                .region = battle.region,
+                .depth = battle.depth,
+            });
+        }
     }
     emit_event_line(state.host, rec);
     SetLastError(saved_error);
