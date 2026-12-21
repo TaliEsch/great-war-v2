@@ -116,5 +116,6 @@ if dir == repository then
     dofile('tools/lua/test_depth.lua')(confirm, fixture, source, dofile('tools/lua/depth_table.lua'))
     dofile('tools/lua/test_carry.lua')(confirm, fixture, source)
     dofile('tools/lua/test_parapet.lua')(confirm, fixture, source)
+    dofile('tools/lua/test_entrench.lua')(confirm, fixture, source)
     dofile('tools/lua/test_turn.lua')(confirm, host_fixture, source, fixture)
 end
