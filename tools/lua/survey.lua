@@ -446,9 +446,9 @@ local function jointsFixture(env)
     local left, mid, right = basic(101, 1460.023), basic(102, 3380), basic(103, 5300.031)
     local spur = add(104, 'COMMUNICATION_TRENCH_TRIANGLE_TEST_01', 4100, 12820)
     local points = {
-        [mid] = { [0] = { right, spur }, { left }, all = { left, right, spur } },
-        [left] = { [0] = { mid }, {}, all = { mid } },
-        [right] = { [0] = {}, { mid }, all = { mid } },
+        [mid] = { [0] = { right, spur }, [1] = { left }, all = { left, right, spur } },
+        [left] = { [0] = { mid }, [1] = {}, all = { mid } },
+        [right] = { [0] = {}, [1] = { mid }, all = { mid } },
     }
     api.Get_Object_By_Name = function(key)
         return key == 'PLAYER_COMMAND_TRENCH' and p or g
@@ -573,25 +573,28 @@ local function fieldSites(dir, noState)
     objects[2].y = 0
     pages(env, hud, rows, count, before + 1)
 end
-local useJoints = arg[3] == 'joints'
-fieldSites(not useJoints and arg[2])
-fieldSites(nil, true)
-local expected = jointRows(environment())
-if useJoints then
-    local env = environment()
-    local verify = field(arg[2], env, 'A', function() end, nil, nil, nil, 'joints')
-    local game = env.PGGame
-    local data = env.MapData
-    local refs, _, count = jointsFixture(env)
-    for name, fn in pairs(env.PGGame) do
-        game[name] = fn
+local function verifyPages()
+    local useJoints = arg[3] == 'joints'
+    fieldSites(not useJoints and arg[2])
+    fieldSites(nil, true)
+    local expected = jointRows(environment())
+    if useJoints then
+        local env = environment()
+        local verify = field(arg[2], env, 'A', function() end, nil, nil, nil, 'joints')
+        local game = env.PGGame
+        local data = env.MapData
+        local refs, _, count = jointsFixture(env)
+        for name, fn in pairs(env.PGGame) do
+            game[name] = fn
+        end
+        data.SideAInfo.PlayerRef = env.MapData.SideAInfo.PlayerRef
+        data.SideBInfo.PlayerRef = env.MapData.SideBInfo.PlayerRef
+        env.PGGame, env.MapData = game, data
+        env.GamePhaseStarted_Handler(pre)
+        local hud = verify()
+        refs[102].expired = true
+        expected[9], expected[10] = 'Sites / setup', 'V2_TEST T18 Y1916 M5 local A/B 101/?'
+        pages(env, hud, expected, count, 9)
     end
-    data.SideAInfo.PlayerRef = env.MapData.SideAInfo.PlayerRef
-    data.SideBInfo.PlayerRef = env.MapData.SideBInfo.PlayerRef
-    env.PGGame, env.MapData = game, data
-    env.GamePhaseStarted_Handler(pre)
-    local hud = verify()
-    refs[102].expired = true
-    expected[9], expected[10] = 'Sites / setup', 'V2_TEST T18 Y1916 M5 local A/B 101/?'
-    pages(env, hud, expected, count, 9)
 end
+verifyPages()

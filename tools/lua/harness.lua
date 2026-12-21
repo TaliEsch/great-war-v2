@@ -84,8 +84,14 @@ local function host_fixture(source)
             return true
         end
         if mode == 'joints' then
-            return entry == 'A' and (key == 'MapScripts.V2_TESTSurvey' or key == 'MapScripts.V2_TESTWork'
-                or key == 'MapScripts.V2_Joints' or key == 'MapScripts.V2_TESTJoints' or key == 'V2.Mechanics.carryData')
+            return entry == 'A'
+                and (
+                    key == 'MapScripts.V2_TESTSurvey'
+                    or key == 'MapScripts.V2_TESTWork'
+                    or key == 'MapScripts.V2_Joints'
+                    or key == 'MapScripts.V2_TESTJoints'
+                    or key == 'V2.Mechanics.carryData'
+                )
         end
         if mode == 'sites' then
             return entry == 'A' and site_modules[key]
@@ -93,12 +99,31 @@ local function host_fixture(source)
         return entry == 'A'
             and (key == 'MapScripts.V2_TESTSwitch' or mode == 'omit' and key == 'MapScripts.V2_TESTDefault')
     end
+    local function setup_campaign(env, switch)
+        env.PGGame.Get_Campaign_Game_Round = function()
+            return 18
+        end
+        env.PGGame.Get_Campaign_Date_Year = function()
+            return 1916
+        end
+        env.PGGame.Get_Campaign_Date_Month = function()
+            return 5
+        end
+        local human = switch == 'joints' and assert(env.MapData.SideAInfo.PlayerRef, 'missing human') or 'human'
+        env.MapData.SideAInfo.PlayerRef = human
+        env.PGGame.Get_Player_Supply = function(p)
+            if p == human then
+                return 101
+            end
+        end
+    end
     -- Shared private field fixture: load the real map, check its objective rows.
     local function field(dir, env, entry, phase, ground, route, expiry, switch)
         local stock = 'MapScripts.FAR_20x22_MAP_03'
         local libs = sandbox()
         local function noop() end
         local single = route or entry == 'V2_WAIST_00'
+        local paged = switch == 'sites' or switch == 'joints'
         local id = instance(entry, switch, expiry, ground, single)
         local rows, hidden = {}, nil
         local misc = libs.PG_Import('Design.Misc')
@@ -220,7 +245,7 @@ local function host_fixture(source)
                         confirm(type(env.CTrenchPauseTimer) == 'function')
                         env.ServerTacticalStrategicScriptEvent_Handler = noop
                         env.CTrenchPauseTimer = noop
-                    elseif ground or route or switch == 'sites' or switch == 'joints' then
+                    elseif ground or route or paged then
                         env.CTrenchPauseTimer = noop
                     end
                 end
@@ -246,22 +271,7 @@ local function host_fixture(source)
             env.MapData.CurrentModeStringCheck = 'CAMPAIGN'
             env.MapData.SideAInfo.CPoints = { CPointsMax = 3, CPointsOwned = 1 }
             if phase then
-                env.PGGame.Get_Campaign_Game_Round = function()
-                    return 18
-                end
-                env.PGGame.Get_Campaign_Date_Year = function()
-                    return 1916
-                end
-                env.PGGame.Get_Campaign_Date_Month = function()
-                    return 5
-                end
-                local human = switch == 'joints' and assert(env.MapData.SideAInfo.PlayerRef) or 'human'
-                env.MapData.SideAInfo.PlayerRef = human
-                env.PGGame.Get_Player_Supply = function(p)
-                    if p == human then
-                        return 101
-                    end
-                end
+                setup_campaign(env, switch)
             end
             if survey then
                 env.Get_Is_Campaign = function()
@@ -300,7 +310,7 @@ local function host_fixture(source)
             elseif phase then
                 confirm(rows[3] == 'V2_TEST T18 Y1916 M5 local A/B 101/?')
             end
-            if switch == 'sites' or switch == 'joints' then
+            if paged then
                 return rows
             end
             if switch then

@@ -14,7 +14,8 @@ local function layout(read, cfg)
         end
     end
     local function visit(id, name, x, y)
-        buildings[id] = { name = name, point = string.format('%d,%d', math.floor(x + 0.5), math.floor(y + 0.5)) }
+        buildings[id] =
+            { name = name, point = string.format('%d,%d', math.floor(x + 0.5), math.floor(y + 0.5)) }
     end
     local result = read(-20000, 20000, true, visit, firing)
     assert(result:sub(1, 1) ~= '?' and line.W and line.X and line.E, 'incomplete line')
@@ -67,7 +68,14 @@ local function survey(read, query, cfg)
     for _, key in ipairs({ 'W', 'E' }) do
         local id = line[key]
         rows[#rows + 1] = key .. ' #' .. id .. ' ' .. buildings[id].point
-        rows[#rows + 1] = 'X>' .. key .. ' ' .. mask(ends.X, id) .. ' ' .. key .. '>X ' .. mask(ends[key], line.X)
+        rows[#rows + 1] = 'X>'
+            .. key
+            .. ' '
+            .. mask(ends.X, id)
+            .. ' '
+            .. key
+            .. '>X '
+            .. mask(ends[key], line.X)
     end
     extra(rows, buildings, ends.X, line)
     return rows

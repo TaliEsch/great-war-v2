@@ -1,7 +1,10 @@
 -- Observe the two ends of one straight Basic, not a route through the network.
 -- IDs belong to this tactical snapshot only. No retained handles or player orders.
 local function checked(id)
-    assert(type(id) == 'number' and id > 0 and id < 2 ^ 31 and id ~= 32767 and id == math.floor(id), 'invalid id')
+    assert(
+        type(id) == 'number' and id > 0 and id < 2 ^ 31 and id ~= 32767 and id == math.floor(id),
+        'invalid id'
+    )
     return id
 end
 
@@ -31,7 +34,7 @@ end
 ---@param id integer
 ---@return table<integer, string>
 return function(id)
-    local ref = PGGame.Get_Object_By_ID(checked(id))
+    local ref = assert(PGGame.Get_Object_By_ID(checked(id)), 'missing Basic')
     assert(identity(ref) == id, 'lost source')
     local name = PGGame.Get_Object_Type_Name(ref)
     assert(name and name:upper() == 'FIRING_TRENCH_BASIC', 'not a straight Basic')
