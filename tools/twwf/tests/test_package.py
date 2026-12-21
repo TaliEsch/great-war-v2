@@ -1616,6 +1616,22 @@ class FinishTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "TEST content"):
             package.player_only({"test.lua": b"return PGServer.Request_Create_Structure"})
 
+    def test_defender_allowance_only_on_the_second_field(self):
+        with patch.object(package, "_allied_instance", return_value="CAMPAIGN_STRATEGIC_ALLIES_01"):
+            control = package.advance_files("HEAD", damage=True)
+            files = package.entrench_files("HEAD")
+        scripts = package.LUA + "MapScripts/"
+        rules = package.LUA + "V2/Mechanics/entrench"
+        grant = scripts + "V2_TESTEntrench.lua"
+        entry = scripts + "V2_FrontB.lua"
+        self.assertEqual(files.keys() - control.keys(), {grant, rules + ".lua", rules + "Data.lua"})
+        self.assertEqual({k for k in control if control[k] != files[k]}, {entry, META, package.ART})
+        self.assertEqual([k for k, data in files.items() if b"GiveTacticalSupply" in data], [grant])
+        self.assertEqual(files[entry].replace(b",nil,require('MapScripts.V2_TESTEntrench')", b""), control[entry])
+        self.assertEqual(ET.fromstring(files[META]).findtext("ModInfo/Name"), "V2_TEST deepfront")
+        with self.assertRaisesRegex(ValueError, "TEST content"):
+            package.player_only({"grant.lua": b"return Misc.GiveTacticalSupply"})
+
     def test_linked_line_is_scoped_to_the_two_live_fields(self):
         with patch.object(package, "_allied_instance", return_value="CAMPAIGN_STRATEGIC_ALLIES_01"):
             for opts in ({}, {"damage": True, "restart": True}):

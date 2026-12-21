@@ -36,6 +36,31 @@ local function deploy(confirm, env, link, fault)
     end
 end
 
+local function reserve(confirm, env, game, link, fault, b)
+    local row = 'designerTextListBoxrow2'
+    env.Phase01_ObjectiveObjects = { Bonus_02 = { Obj = fault == 'wrong row' and '?' or row } }
+    local function give(ref, amount)
+        confirm(link.restored and ref == b and amount == 24 and not link.given)
+        link.given = true
+        if fault ~= 'refused grant' then
+            link.funds = link.funds + amount
+        end
+    end
+    local function show(group, name, text, translated)
+        confirm(group == 'designerTextListBox' and name == row and translated == false and not link.shown)
+        confirm(text == 'New ground: defender +24 Supply' and link.given and link.funds == 1074)
+        link.shown = true
+    end
+    env.Misc = { GiveTacticalSupply = give, ListBoxText_Set_Text = show }
+    function game.Get_Player_Currency(side)
+        if side == b and fault == 'other balance' then
+            return 1049
+        end
+        return game.Get_Player_Supply(side)
+    end
+    link.funds = fault == 'already paid' and 1074 or 1050
+end
+
 -- First-visit and second-visit IDs deliberately inhabit disjoint worlds.
 local function arrival(confirm, env, fixture, root, path, load, link, fault, imports, damaged, source)
     local make, game, map, a, b = fixture.work_fixture(0, 0)
@@ -71,7 +96,7 @@ local function arrival(confirm, env, fixture, root, path, load, link, fault, imp
         if calls > 0 and fault == 'charged' then
             return 100
         end
-        return side == a and 1125 or 1120
+        return side == a and 1125 or link.funds or 1120
     end
     function game.Get_Object_By_Name(name)
         return name == 'PLAYER_COMMAND_TRENCH' and left or right
@@ -166,7 +191,12 @@ local function arrival(confirm, env, fixture, root, path, load, link, fault, imp
     local watch = damaged and load(root .. 'V2_TESTDeploy.lua', env)
     load(root .. 'V2_TESTGround.lua', env)('ADVANCE')
     local links = link.connected and load(root .. 'V2_TESTLinks.lua', env) or nil
-    load(root .. 'V2_TESTPlace.lua', env)(load(root .. 'V2_TESTWork.lua', env), wound, watch, links)
+    local grant
+    if link.allowance then
+        reserve(confirm, env, game, link, fault, b)
+        grant = load(root .. 'V2_TESTEntrench.lua', env)
+    end
+    load(root .. 'V2_TESTPlace.lua', env)(load(root .. 'V2_TESTWork.lua', env), wound, watch, links, grant)
     for _ = 1, 2 do
         env.FillTrenchDataByInstance()
     end
@@ -280,6 +310,26 @@ local function matched(confirm, link, log, loaded, fault)
     end
 end
 
+local function refused(run)
+    for _, fault in ipairs({ 'already paid', 'other balance', 'wrong row', 'refused grant', 'denied HP' }) do
+        run(fault, 'restore', true, 2)
+    end
+end
+
+local function paid(confirm, link, expected, fault, log)
+    confirm((link.given == true) == (not expected or fault == 'refused grant'), fault)
+    confirm((link.shown == true) == not expected, table.concat(log, '; '))
+    if expected then
+        return false
+    end
+    local immediate = #log - (fault == 'P108l' and 13 or 11)
+    confirm(log[immediate] == 'C3 immediate exact', table.concat(log, '; '))
+    confirm(log[immediate + 1] == 'C3 reserve before 1125/1050 B +24')
+    confirm(log[immediate + 2] == 'C3 reserve after 1125/1074' and log[#log] == 'C3 settled exact')
+    confirm(log[#log - 1] == 'C3 settled supply=1125/' .. (fault == 'P108l' and '818' or '1074'))
+    return true
+end
+
 return function(trial, confirm, root, source, host, factory, mailbox, begin, path, imports, mode)
     local function count(writes, attempts, arrived, fault)
         if not writes then
@@ -315,8 +365,10 @@ return function(trial, confirm, root, source, host, factory, mailbox, begin, pat
             confirm(log[#log] == 'C3 placement failed', fault)
         end
     end
+    local allowance = false
     local function run(fault, expected, damaged, attempts, restart, requestsExpected)
         local link, log, settle = mailbox(confirm, fault)
+        link.allowance = allowance
         link.restart = restart == true
         link.connected = requestsExpected ~= nil
         if link.connected then
@@ -406,7 +458,9 @@ return function(trial, confirm, root, source, host, factory, mailbox, begin, pat
             if fault == 'lost reading' then
                 confirm(log[#log - 1] == 'C4 restore id=31 accepted=true hp=unknown')
             end
-            if link.connected and not expected then
+            if link.allowance and paid(confirm, link, expected, fault, log) then
+                return
+            elseif link.connected and not expected then
                 confirm(
                     log[#log] == 'C3 settled exact' and log[#log - 1] == 'Line settled joins 0:1/1:0 outside=0',
                     table.concat(log, '; ')
@@ -447,6 +501,18 @@ return function(trial, confirm, root, source, host, factory, mailbox, begin, pat
     end
     local function include(id)
         return not source or mode == id
+    end
+    if include('deepfront') then
+        allowance = true
+        run('P108i', nil, true, 2)
+        run('P108l', nil, true, 2)
+        run('conflict', 'no request', true, 1)
+        run('charged', 'blocked damage', true, 1)
+        refused(run)
+        allowance = false
+        if source then
+            return
+        end
     end
     if include('c5') then
         run('lost start', 'no staging', true, 1, false, 0)

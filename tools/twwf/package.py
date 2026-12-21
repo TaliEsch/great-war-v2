@@ -72,6 +72,7 @@ def player_only(files):
         b"kill_object",
         b"killhq",
         b"request_create_structure",
+        b"givetacticalsupply",
         b"set_owner_player",
         b"set_object_health",
         b"set_object_y",
@@ -949,6 +950,7 @@ TEST_GUIDE = "docs/tests/fast-return.md"
 REVISIT_GUIDE = "docs/tests/revisit.md"
 ADVANCE_GUIDE = "docs/tests/advance.md"
 DAMAGE_GUIDE = "docs/tests/damage.md"
+ENTRENCH_GUIDE = "docs/tests/entrench.md"
 LINE_GUIDE = "docs/tests/line.md"
 RELOAD_GUIDE = "docs/tests/restart.md"
 CARRY_GUIDE = "docs/tests/carry.md"
@@ -1501,13 +1503,35 @@ def advance_files(rev, *, damage=False, restart=False, connected=False):
     return files
 
 
+def entrench_files(rev):
+    """Give the newly displaced defender one rebuilding allowance on the bare second field."""
+    files = advance_files(rev, damage=True)
+    _settlement(files, rev, "entrench")
+    entry = LUA + "MapScripts/V2_FrontB.lua"
+    end = b"require('MapScripts.V2_TESTDeploy'))\n"
+    require(files[entry].endswith(end))
+    files[entry] = files[entry][:-2] + b",nil,require('MapScripts.V2_TESTEntrench'))\n"
+    _test_identity(
+        files,
+        "deepfront",
+        "Allied 1916. When the front moves, the defender gets 24 Supply for trenches.",
+        "DIG IN   /   +24",
+        "THIONVILLE    /    TWO BATTLES",
+    )
+    return files
+
+
 def advance_archive(rev, out, validate, *, mode="c3"):
     """Seal only the pinned editor export, never unbaked preview or skirmish navigation."""
     field = import_module("tools.maps.mapformat.advance")
     assets, layout = "maps/meuse/field.json", "maps/bezonvaux/advance.json"
     docs = snapshot(rev, [assets, layout])
-    require(mode in {"c3", "c4", "c5", "c6"})
-    files = advance_files(rev, damage=mode != "c3", restart=mode == "c6", connected=mode == "c5")
+    require(mode in {"c3", "c4", "c5", "c6", "deepfront"})
+    files = (
+        entrench_files(rev)
+        if mode == "deepfront"
+        else advance_files(rev, damage=mode != "c3", restart=mode == "c6", connected=mode == "c5")
+    )
     layers = field.baked(WORK / "advance", docs[assets], docs[layout], WORK / "game/ModTools/src")
     require(files.keys().isdisjoint(layers))
     return _test_archive(rev, out, files | layers, mode, validate)
@@ -1880,6 +1904,7 @@ def _test_archive(rev, out, files, name, validate):
         "c1": REVISIT_GUIDE,
         "c3": ADVANCE_GUIDE,
         "c4": DAMAGE_GUIDE,
+        "deepfront": ENTRENCH_GUIDE,
         "c5": LINE_GUIDE,
         "c6": RELOAD_GUIDE,
         "carry": CARRY_GUIDE,

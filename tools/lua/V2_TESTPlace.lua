@@ -61,7 +61,7 @@ local function balances()
         assert(type(n) == 'number' and n >= 0 and n <= 999999 and n == math.floor(n), 'unknown supply')
         return tostring(n)
     end
-    return amount(a) .. '/' .. amount(b), a
+    return amount(a) .. '/' .. amount(b), a, b
 end
 
 local function sockets(baseline, ends, connectors, count)
@@ -199,15 +199,16 @@ local function check(rule, link, target, actual, damaged)
     assert(actual == expected, 'changed work')
 end
 
-local function place(link, read, wound, links)
+local function place(link, read, wound, links, allowance)
     local sites, rule, late, joined = preview(link, links)
+    assert(not allowance or wound and not late, 'wrong allowance mode')
     local target = sites[links and 2 or 1]
     assert((target.hp < 800) == (wound ~= nil), 'wrong damage control')
     local before, a = balances()
     scan(link, read, sites, 'early', rule)
     local baseline
     local function verify(phase, damaged, partial)
-        local settled = late and phase == 'settled'
+        local settled = (late or allowance) and phase == 'settled'
         local actual, connected, ends =
             scan(link, read, sites, phase, rule, settled and assert(baseline, 'missing baseline'))
         local after = balances()
@@ -240,13 +241,18 @@ local function place(link, read, wound, links)
             verify('ready', false)
             wound('restore', target.id, target.hp)
             verify('immediate', true)
+            if allowance then
+                before = allowance(balances, function(text)
+                    log(link, text)
+                end)
+            end
             return
         end
         verify(phase, true)
     end
 end
 
-return function(read, wound, deploy, links)
+return function(read, wound, deploy, links, allowance)
     local fill, objective = FillTrenchDataByInstance, SetObjectiveText
     local attempted, inspect = false, nil
     local function measure(phase)
@@ -266,7 +272,7 @@ return function(read, wound, deploy, links)
             return
         end
         attempted = true
-        local ok, inspectPlacement = pcall(place, V2Engine, read, wound, links)
+        local ok, inspectPlacement = pcall(place, V2Engine, read, wound, links, allowance)
         if not ok then
             pcall(V2Engine.Log, 'INFO', 'C3 placement failed')
             return
