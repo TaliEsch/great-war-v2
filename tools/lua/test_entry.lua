@@ -5,6 +5,92 @@ local load, sandbox, restricted = host_fixture(source)
 local root = dir and dir .. 'AI/' or 'tools/lua/'
 local live = 'GAME_PHASE_TACTICAL_BATTLE'
 
+local function test_persona()
+    local observe = load(root .. 'V2_TESTPersona.lua', sandbox())
+    local gd = { OffensiveMode = true, V2PersonaId = 'IRON_BASTION' }
+    local params = { persona_id = gd.V2PersonaId, free_vision = false, fog_honest = true }
+    local got
+    local function emit(key)
+        got = key
+    end
+    local function nop() end
+    local strategy = { install = nop, on_init = nop, rehydrate = nop }
+    local function expect(reload, key, passed)
+        got = nil
+        confirm(observe(strategy, {}, params, reload, gd, emit) == passed)
+        confirm(got == 'AI.V2_TEST_' .. key)
+    end
+    expect(false, 'attack_bastion', true)
+    gd.OffensiveMode = false
+    expect(false, 'defend_bastion', true)
+    expect(true, 'reload_bastion', true)
+    params.free_vision = true
+    expect(false, 'defend_fault', false)
+    params.free_vision = false
+    params.persona_id = 'SIEGE_BREAKER'
+    expect(false, 'defend_fault', false)
+    gd.V2PersonaId = params.persona_id
+    strategy.rehydrate = error
+    expect(true, 'reload_fault', false)
+    strategy.install = error
+    expect(false, 'defend_fault', false)
+end
+
+local function measure_env(env, receipts)
+    local libs = sandbox()
+    env.PG_Import = libs.PG_Import
+    libs.PG_Import('Design.Timer').Create = function()
+        return { Start = function() end }
+    end
+    env.PG = {}
+    env.GetTime = function()
+        return 31
+    end
+    env.require = function(key)
+        local path = key:gsub('%.', '/') .. '.lua'
+        if key == 'AI.TGWAI' or key:match('^AI%.AI%w+$') then
+            return load(source .. 'lua/' .. path, env)
+        elseif key:match('^AI%.data%.') then
+            return {}
+        elseif key:match('^AI%.V2_TEST_') then
+            receipts[#receipts + 1] = key
+        end
+        return load(dir .. path, env)
+    end
+end
+
+local function measure(offense)
+    local env, receipts = restricted:new():get_sandbox_env(), {}
+    measure_env(env, receipts)
+    env.require('AI.V2_BestAI_Tactical')
+    confirm(env.InitializeAI == env.V2_BestAI_InitializeAI and type(env.InitializeAI) == 'function')
+    local gd = { PlayerFaction = 'Faction2', OffensiveMode = offense }
+    env.AIData = gd
+    confirm(env.V2_BestAI_ActivateFromAIData(false), receipts[1])
+    local key =
+        confirm(receipts[1]:match(offense and '^AI%.V2_TEST_attack_(%w+)$' or '^AI%.V2_TEST_defend_(%w+)$'))
+    confirm(
+        key ~= 'fault'
+            and gd.Currency_CampaignMinimumSupplement == 0
+            and gd.Currency_SpurPurchaseMinimumSupplement == 0
+    )
+    confirm(
+        gd.Currency_TrenchPurchaseMinimumSupplement == 0
+            and gd.Currency_CommunicationsTrenchPurchaseMinimumSupplement == 0
+    )
+    confirm(env.V2_BestAI_ActivateFromAIData(false) and #receipts == 1)
+    confirm(env.V2_BestAI_ActivateFromAIData(true) and receipts[2] == 'AI.V2_TEST_reload_' .. key)
+end
+
+if arg[3] == 'ai' then
+    measure(true)
+    measure(false)
+    print('Tactical drill: both roles and reactivation; no native orders or save')
+    return
+elseif not dir then
+    test_persona()
+end
+
 local function players(env, strategic, fault)
     local ai, human = {}, {}
     local suffix = strategic and '_Strategic' or ''

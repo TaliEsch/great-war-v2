@@ -1024,6 +1024,105 @@ def _personalities(*, silent):
     return _entry_bindings(inputs["xml/AI/AIDefaultPersonalities.xml"], silent=silent)
 
 
+MEASURE_GUIDE = "docs/tests/ai-measure.md"
+AI_STUDY = ROOT.parent / "gq-ai-consolidate/work/mod/Data"
+AI_ENTRY = LUA + "AI/V2_BestAI_Tactical.lua"
+AI_LABELS = "Text/V2_BestAI_Difficulty.tsv"
+AI_FAIR = "XML/V2_BestAI_Difficulty.xml"
+AI_RECEIPTS = ("bastion", "elastic", "opportunist", "siege", "fault")
+AI_INPUT = "b384525abc869b76b8950d72ea84db34b7a1414d3b73b0a6a206e79b8c728356"
+
+
+def _study_files():
+    """Closed, byte-pinned experiment, not a scan of the study or a player kit."""
+    roles = (
+        "battle_intent counterplay_doctrine fair_difficulty fortify_variety "
+        "general_personas offensive_doctrine tactical_doctrine"
+    )
+    strategies = (
+        "attack_abort_rules attack_artillery_support attack_combined_arms attack_fix_rally_scouts attack_utils "
+        "tactical_utils depth_belt_defense v2_adaptive_assault_v6 v2_counterplay_defense_v8 v2_fortify_variety "
+        "v2_persona_attack v2_persona_defense v2_persona_fortify"
+    )
+    resources = ["AI/V2_BestAI_Tactical"]
+    resources.extend("AI/V2_Strategies/" + name for name in strategies.split())
+    resources.extend(
+        "V2/" + name for name in ("AIHookSafe", "OperationalBridge", "OperationalCodec", "TacticalIntentAdapter")
+    )
+    resources.extend(f"V2/Mechanics/{name}{suffix}" for name in roles.split() for suffix in ("", "Data"))
+    paths = [AI_FAIR, AI_LABELS, *(LUA.removeprefix("Data/") + path + ".lua" for path in resources)]
+    files = {}
+    for key in paths:
+        path = AI_STUDY / key
+        require(path.resolve(strict=True) == path and path.is_file() and path.stat().st_nlink == 1)
+        files["Data/" + key] = path.read_bytes()
+    require(digest(checksums(files)) == AI_INPUT)
+    return files
+
+
+def _fair_table(data):
+    """Do not bring the study's Recruit discounts or Elite reinforcement advantages."""
+    root = ET.fromstring(data)
+    (constants,) = root.findall("GameConstantsClass")
+    for mode in ("ProgressiveCampaign", "Historic", "Skirmish"):
+        entries = constants.findall(mode + "DifficultyInfo/Entry")
+        require([item.findtext("Key") for item in entries] == ["VeryEasy", "Easy", "Normal", "Hard", "VeryHard"])
+        for item in entries:
+            for field in item.find("Value"):
+                if field.tag.endswith("Multiplier"):
+                    field.text = "1.0"
+    return xml_bytes(root)
+
+
+def _witness(data):
+    """Report actual persona and role after install/init. Never accept the vision slider."""
+    entry = data.decode("utf-8")
+    begin = entry.index("    -- Optional AI advantage toggle")
+    end = entry.index("    local params = {", begin)
+    entry = entry[:begin] + "    local free_vision_on = false\n" + entry[end:]
+    begin = entry.index("    pcall(HOST.active_strategy.install, ctx, params)")
+    end = entry.index("    HOST.active_rpc_applied = raw_rpc", begin)
+    hook = (
+        "    local measure = require('AI.V2_TESTPersona')\n"
+        "    if not measure(HOST.active_strategy, ctx, params, is_reload, gd, require) then return false end\n"
+    )
+    out = (entry[:begin] + hook + entry[end:]).replace("dll_engine = V2Engine,", "dll_engine = nil,")
+    if "V2Engine" in out:
+        raise ValueError("unexpected engine reference")
+    return out.encode()
+
+
+def measure_archive(rev, out, validate):
+    """Seal the single tactical trial with stock strategic AI, no DLL, and no campaign scripts."""
+    files = _study_files()
+    witness = "tools/lua/V2_TESTPersona.lua"
+    kit = snapshot(rev, [witness, "mod/" + META, *(f"mod/{LUA}V2/{m}.lua" for m in ("Core", "Util", "Store"))])
+    files[LUA + "AI/V2_TESTPersona.lua"] = kit.pop(witness)
+    files.update({path.removeprefix("mod/"): data for path, data in kit.items()})
+    files[AI_ENTRY] = _witness(files[AI_ENTRY])
+    files["Data/XML/AIDefaultPersonalities.xml"] = _personalities(silent=True).replace(
+        b"V2_TESTSilent.lua", b"V2_BestAI_Tactical.lua"
+    )
+    labels = unique(
+        (label(k), label(v.split()[0]))
+        for k, v in (row.split("\t") for row in files.pop("Data/" + AI_LABELS).decode("utf-8").splitlines())
+    )
+    strings = {key: value + " (TEST): Equal combat and Supply multipliers." for key, value in labels.items()}
+    strings["TEXT_NAME_FAR_20X22_MAP_04_CLN"] = "V2 TEST | French Woods"
+    files[CSV] = english_table(strings)
+    files["Data/" + AI_FAIR] = _fair_table(files["Data/" + AI_FAIR])
+    config = ET.fromstring("<ModConfigs><ModConfig><AdditionalGameConstantsXMLFiles/></ModConfig></ModConfigs>")
+    ET.SubElement(config[0][0], "Entry").text = Path(AI_FAIR).name
+    files[CONFIG] = xml_bytes(config)
+    for role in ("attack", "defend", "reload"):
+        for name in AI_RECEIPTS:
+            files[f"{LUA}AI/V2_TEST_{role}_{name}.lua"] = b"-- V2_TEST: first tactical activation only.\n"
+    _test_identity(
+        files, "ai", "Soldier only. Both advantages off.", "TACTICAL   /   AI", "ONE TEST    /    NO BONUSES"
+    )
+    return _test_archive(rev, out, files, "ai", validate)
+
+
 def entry_archive(rev, out, validate):
     """Seal the exact two-entry private M1 probe, not stock AI scripts or policy edits."""
     roles = ("Tactical", "Strategic", "Entry")
@@ -1772,6 +1871,7 @@ def _test_archive(rev, out, files, name, validate):
         "sweep": OFFSET_GUIDE,
         "march": ROUTE_GUIDE,
         "approach": APPROACH_GUIDE,
+        "ai": MEASURE_GUIDE,
         "entry": ENTRY_GUIDE,
         "wallet": WALLET_GUIDE,
         "silent": SILENT_GUIDE,

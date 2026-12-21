@@ -195,7 +195,7 @@ Use the same quote, eligibility, affordability and settlement rules for human an
 
 ### Better AI and fair difficulty
 
-**[21 Dec](OWNER-DECISIONS.md#21-dec--better-ai-in-slot-2): one exception to the hold.** After the AI consolidation brief arrives, slot 2 may run its one proposed in-game test under the usual controls. Deep Front goes first. Neither the AI nor simulator study loop continues. Preserve the [flat tactical entry](docs/tests/E56.md) and [empty opponent comparison](docs/tests/E58.md), including their failed full-run gates. No other policy, observer or fortification work.
+**[21 Dec](OWNER-DECISIONS.md#21-dec--better-ai-in-slot-2): one exception to the hold.** The checked [tactical test](docs/tests/ai-measure.md) uses one private, byte-pinned study with the shared Core, Store and Util. The flat Balanced redirect delegates to stock. A role-specific import records activation, not an order. Stock strategy, no link. Player builds exclude the entire experiment. Deep Front goes first. Neither the AI nor simulator study loop continues. Preserve the [flat tactical entry](docs/tests/E56.md) and [empty opponent comparison](docs/tests/E58.md), including their failed full-run gates. No other policy, observer or fortification work.
 
 **Difficulty contract, not implemented.** Keep the optional AI Supply percentage and full vision separate. The player chooses at campaign start. Both default off. Every persona must work under normal fog of war. Neither setting can change combat stats.
 
