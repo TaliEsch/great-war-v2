@@ -1113,7 +1113,7 @@ class FinishTest(unittest.TestCase):
 
     def test_measure_rejects_ambiguous_observation(self):
         old = b"'CapturePoint'"
-        for data in (b"",old + old):
+        for data in (b"", old + old):
             with self.assertRaises(ValueError):
                 package._ai_edit(data, old, b"'ScoreTrackCapturePoint'")
 

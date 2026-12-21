@@ -10,13 +10,27 @@ local function test_perception()
     local data = { AIPlayer = 3, Assets = {} }
     local wire = { owner = 4, distance = 200 }
     local game = {
-        Is_Object_Valid = function(w) return w == wire end,
-        Get_Object_Owner_Player = function(w) return w.owner end,
+        Is_Object_Valid = function(w)
+            return w == wire
+        end,
+        Get_Object_Owner_Player = function(w)
+            return w.owner
+        end,
     }
-    local ctx = { game = game, data = function() return data end }
+    local ctx = {
+        game = game,
+        data = function()
+            return data
+        end,
+    }
     local util = {
-        is_tank_kind = function(kind) return kind == 'tank' end,
-        obj_dist = function(_, ref, w) confirm(ref == 7); return w.distance end,
+        is_tank_kind = function(kind)
+            return kind == 'tank'
+        end,
+        obj_dist = function(_, ref, w)
+            confirm(ref == 7)
+            return w.distance
+        end,
     }
     local function sees(kind)
         return probe.enemy_wire(ctx, 7, kind or 'infantry', util)
@@ -29,7 +43,9 @@ local function test_perception()
     wire.owner, wire.distance = 4, 200.01
     confirm(not sees())
     local seen = {}
-    local function add(ref) seen[ref] = true end
+    local function add(ref)
+        seen[ref] = true
+    end
     probe.owned(data, add)
     confirm(not next(seen))
     data.MyControlPoints = { 4, 7 }
@@ -231,38 +247,79 @@ local function measured_wire()
     local env = restricted:new():get_sandbox_env()
     measure_env(env, {})
     local u = env.require('AI.V2_Strategies.attack_utils')
-    local data = { AIPlayer = 4, ObjectsToTrack = {foot = 'INFANTRY', armor = 'TANK_LIGHT'}, Assets = {TrackedEnemyWire = {200}} }
-    local function identity(x) return x end
-    local function constant() return 100 end
-    local game = {
-        Is_Object_In_State = function(_, key) confirm(key == 'UnderSuppression'); return false end,
-        Get_Object_X = identity, Get_Object_Y = constant, Get_Company_Health = constant, Get_Company_Max_Health = constant,
-        Get_Object_Type_Name = function(ref) return ref == 0 and 'foot' or 'armor' end,
-        Is_Object_Valid = function() return true end, Get_Object_Owner_Player = identity,
+    local data = {
+        AIPlayer = 4,
+        ObjectsToTrack = { foot = 'INFANTRY', armor = 'TANK_LIGHT' },
+        Assets = { TrackedEnemyWire = { 200 } },
     }
-    local ctx = { game = game, data = function() return data end }
-    local companies = { {gameReference = 0}, {gameReference = 1} }
-    local stats = u.compute_force_stats(ctx,companies)
+    local function identity(x)
+        return x
+    end
+    local function constant()
+        return 100
+    end
+    local game = {
+        Is_Object_In_State = function(_, key)
+            confirm(key == 'UnderSuppression')
+            return false
+        end,
+        Get_Object_X = identity,
+        Get_Object_Y = constant,
+        Get_Company_Health = constant,
+        Get_Company_Max_Health = constant,
+        Get_Object_Type_Name = function(ref)
+            return ref == 0 and 'foot' or 'armor'
+        end,
+        Is_Object_Valid = function()
+            return true
+        end,
+        Get_Object_Owner_Player = identity,
+    }
+    local ctx = {
+        game = game,
+        data = function()
+            return data
+        end,
+    }
+    local companies = { { gameReference = 0 }, { gameReference = 1 } }
+    local stats = u.compute_force_stats(ctx, companies)
     confirm(stats.in_wire == 1 and stats.tanks == 1 and stats.alive == 2)
-    data.Assets.TrackedEnemyWire = {201}
-    confirm(u.compute_force_stats(ctx,companies).in_wire == 0)
+    data.Assets.TrackedEnemyWire = { 201 }
+    confirm(u.compute_force_stats(ctx, companies).in_wire == 0)
 end
 
 local function measured_points()
     local env = restricted:new():get_sandbox_env()
     measure_env(env, {})
     local u = env.require('AI.V2_Strategies.tactical_utils')
-    local function identity(ref) return ref end
+    local function identity(ref)
+        return ref
+    end
     local game = {
-        Is_Object_In_State = function(_, key) confirm(key == 'ScoreTrackCapturePoint'); return true end,
-        Get_Object_ID = identity, Get_Object_X = identity, Get_Object_Y = identity,
-        Get_Capture_Point_Owning_Team = identity, Get_Player_Team_ID = identity,
-        Is_Object_Valid = function(ref) return ref ~= 0 end,
+        Is_Object_In_State = function(_, key)
+            confirm(key == 'ScoreTrackCapturePoint')
+            return true
+        end,
+        Get_Object_ID = identity,
+        Get_Object_X = identity,
+        Get_Object_Y = identity,
+        Get_Capture_Point_Owning_Team = identity,
+        Get_Player_Team_ID = identity,
+        Is_Object_Valid = function(ref)
+            return ref ~= 0
+        end,
     }
-    local data = { AIPlayer = 5, MyHQTrench = 11, MyControlPoints = { 0, 5, 11 }, AttackTargets = { Targets = { 9, 5 } } }
+    local data = {
+        AIPlayer = 5,
+        MyHQTrench = 11,
+        MyControlPoints = { 0, 5, 11 },
+        AttackTargets = { Targets = { 9, 5 } },
+    }
     local points = u.collect_capture_points({ game = game }, data)
     confirm(#points == 2)
-    for _, cp in pairs(points) do confirm(cp.owned_by_ai == (cp.id == 5) and (cp.id == 5 or cp.id == 9)) end
+    for _, cp in pairs(points) do
+        confirm(cp.owned_by_ai == (cp.id == 5) and (cp.id == 5 or cp.id == 9))
+    end
 end
 
 if arg[3] == 'ai' then
