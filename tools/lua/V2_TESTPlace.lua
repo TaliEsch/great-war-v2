@@ -17,7 +17,7 @@ local function preview(link)
     end
     local target = rule.witness(read('c3.first'), read('c3.last'), cfg, runtime.util)
     log(link, 'source ' .. ticket .. ' ' .. target.line)
-    return target, rule
+    return target, rule, cfg.restart
 end
 
 local function players()
@@ -48,17 +48,38 @@ local function balances()
     return amount(a) .. '/' .. amount(b), a
 end
 
-local function scan(link, read, target, phase, rule)
+local function sockets(baseline, ends, connectors)
+    if not baseline then
+        return connectors == 6
+    end
+    -- P108l: more northern trenches by tick ten. Keep all six original ends
+    -- exactly (ID, type and centre) and allow additions only beyond Y=0.
+    for id, entry in pairs(baseline) do
+        local live = ends[id]
+        if not live or live.name ~= entry.name or live.x ~= entry.x or live.y ~= entry.y then
+            return false
+        end
+    end
+    for id, entry in pairs(ends) do
+        if not baseline[id] and entry.y <= 0 then
+            return false
+        end
+    end
+    return true
+end
+
+local function scan(link, read, target, phase, rule, baseline)
     local seen, names, connectors = {}, {}, 0
-    local west, east = 0, 0
+    local west, east, ends = 0, 0, {}
     local found
-    local function visit(_, name, x, y, hq)
+    local function visit(id, name, x, y, hq)
         if hq then
             seen[hq] = math.floor(x + 0.5) .. ',' .. math.floor(y + 0.5)
         else
             names[name] = (names[name] or 0) + 1
             if name:match('^TRENCH_CONNECTOR_') then
                 connectors = connectors + 1
+                ends[id] = { name = name, x = x, y = y }
                 -- The isolated straight Basic must have one end on each side, not two at one end.
                 if math.abs(y - target.y) <= 1 then
                     if math.abs(x - target.x + 960) <= 1 then
@@ -68,7 +89,7 @@ local function scan(link, read, target, phase, rule)
                         east = east + 1
                     end
                 end
-                log(link, phase .. ' ' .. name .. string.format(' %.17g %.17g', x, y))
+                log(link, phase .. ' ' .. name .. string.format(' %.17g %.17g id=%d', x, y, id))
             end
             -- Refuse even an unfamiliar building close enough to obstruct either end.
             if phase == 'early' then
@@ -98,11 +119,15 @@ local function scan(link, read, target, phase, rule)
         end
         assert(names.TRENCH_CONNECTOR_01_02 == 2 and names.TRENCH_CONNECTOR_01_05 == 2, 'not four HQ ends')
     end
-    return found, connectors == 6 and west == 1 and east == 1
+    return found, sockets(baseline, ends, connectors) and west == 1 and east == 1, ends
+end
+
+local function unchanged(before, after, settled)
+    return after == before or settled and after:match('^%d+/') == before:match('^%d+/')
 end
 
 local function place(link, read, wound)
-    local target, rule = preview(link)
+    local target, rule, restart = preview(link)
     assert((target.hp < 800) == (wound ~= nil), 'wrong damage control')
     local before, a = balances()
     scan(link, read, target, 'early', rule)
@@ -119,9 +144,11 @@ local function place(link, read, wound)
     local id = ref and PGGame.Is_Object_Valid(ref) == true and PGGame.Get_Object_ID(ref)
     local reason = type(why) == 'string' and why:sub(1, 64):gsub('[^%w _.-]', '?') or '-'
     log(link, 'reply id=' .. tostring(id) .. ' supply=' .. balances() .. ' reason=' .. reason)
-    local observedY = target.y
+    local observedY, baseline = target.y, nil
     local function verify(phase, flags, hp)
-        local actual, sockets = scan(link, read, target, phase, rule)
+        local settled = restart and phase == 'settled'
+        local actual, connected, ends =
+            scan(link, read, target, phase, rule, settled and assert(baseline, 'missing baseline'))
         local after = balances()
         log(link, phase .. ' supply=' .. after)
         assert(type(id) == 'number' and id > 0 and id ~= 32767 and (not why or why == ''), 'request rejected')
@@ -135,7 +162,8 @@ local function place(link, read, wound)
             end
         end
         local expected = rule.row(id, 'B', 'F1', flags, false, target.x, observedY, target.angle, hp, 800)
-        assert(actual == expected and after == before and sockets, 'not an exact transfer')
+        assert(actual == expected and connected and unchanged(before, after, settled), 'not an exact transfer')
+        baseline = ends
         log(link, phase .. ' exact')
     end
     if wound then

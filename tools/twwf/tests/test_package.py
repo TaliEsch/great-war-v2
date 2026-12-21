@@ -1570,6 +1570,18 @@ class FinishTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "TEST content"):
             package.player_only({"test.lua": b"return PGServer.Request_Create_Structure"})
 
+    def test_restart_needs_damage_and_changes_only_handoff_timing_and_identity(self):
+        with patch.object(package, "_allied_instance", return_value="CAMPAIGN_STRATEGIC_ALLIES_01"):
+            with self.assertRaises(ValueError):
+                package.advance_files("HEAD", restart=True)
+            damaged = package.advance_files("HEAD", damage=True)
+            resumed = package.advance_files("HEAD", damage=True, restart=True)
+        control = package.LUA + "V2/Mechanics/carryData.lua"
+        self.assertEqual(resumed.keys(), damaged.keys())
+        self.assertEqual({k for k in resumed if resumed[k] != damaged[k]}, {META, package.ART, control})
+        self.assertEqual(ET.fromstring(resumed[META]).findtext("ModInfo/Name"), "V2_TEST c6")
+        self.assertEqual(resumed[control], damaged[control].replace(b"restart = false,", b"restart = true,"))
+
     def test_wound_is_limited_to_one_advance_control(self):
         with patch.object(package, "_allied_instance", return_value="CAMPAIGN_STRATEGIC_ALLIES_01"):
             clean = package.advance_files("HEAD")

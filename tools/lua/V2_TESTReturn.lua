@@ -1,4 +1,4 @@
--- Private single-battle control. Only the short ticket and Store root survive the campaign save.
+-- Private single-battle control. Only short receipts and the Store root survive a campaign save.
 require('MapScripts.FAR_STRATEGIC_EVENTS_FACTION_01')
 V2_TESTOriginalMain = Main
 
@@ -68,26 +68,43 @@ function V2_TESTReceive(link, onward)
     local text = rule.encode(slot.data.report, ticket, cfg, runtime.util)
     assert(returned == false or packet == text, 'changed at settlement')
     V2_TESTSave = { root = root, ticket = ticket }
-    local function receipt()
-        local phase = returned and 'return' or 'load'
-        assert(link.Log('INFO', 'C2 ' .. phase .. ' ' .. text:match('^[^\n]+')) == true, 'no return reading')
-        for i, row in ipairs(slot.data.report.rows) do
-            assert(link.Log('INFO', 'C2 ' .. phase .. ' ' .. i .. ' ' .. row) == true, 'missing row')
-        end
-        if onward and returned then
-            assert(rule.encode(slot.data.opening, ticket, cfg, runtime.util) == first, 'changed opening')
-            -- A missing or untraceable work must block the request, not erase the old field.
-            local strip = rule.strip(slot.data.opening, slot.data.report, cfg, runtime.util)
-            for index, crossing in ipairs(strip) do
-                local state = crossing.destroyed and 'ruin' or 'work'
-                local line = 'C3 strip ' .. index .. '/' .. #strip .. ' ' .. state .. ' ' .. crossing.final.id
-                assert(link.Log('INFO', line) == true, 'missing strip receipt')
-            end
-            assert(#strip > 0, 'empty strip')
-            onward(link, ticket, first, text)
+    local function receipt(phase, body, rows)
+        assert(link.Log('INFO', phase .. ' ' .. body:match('^[^\n]+')) == true, 'no return reading')
+        for i, row in ipairs(rows) do
+            assert(link.Log('INFO', phase .. ' ' .. i .. ' ' .. row) == true, 'missing row')
         end
     end
-    receipt()
+    receipt(returned and 'C2 return' or 'C2 load', text, slot.data.report.rows)
+    local function crossing()
+        if not onward or not (returned or cfg.restart) then
+            return
+        end
+        local original = rule.encode(slot.data.opening, ticket, cfg, runtime.util)
+        assert(not returned or original == first, 'changed opening')
+        -- Reject before any onward request, retaining the complete old field.
+        local strip = rule.strip(slot.data.opening, slot.data.report, cfg, runtime.util)
+        assert(#strip > 0, 'empty strip')
+        for index, work in ipairs(strip) do
+            local state = work.destroyed and 'ruin' or 'work'
+            local line = 'C3 strip ' .. index .. '/' .. #strip .. ' ' .. state .. ' ' .. work.final.id
+            assert(link.Log('INFO', line) == true, 'missing strip receipt')
+        end
+        if cfg.restart then
+            local before, after = rule.stamps(slot.data, ticket, cfg, runtime.util)
+            receipt(returned and 'C6 original' or 'C6 reload', original, slot.data.opening.rows)
+            if returned then
+                assert(link.Log('INFO', 'C6 saved pair ' .. ticket) == true, 'missing pair receipt')
+                V2_TESTSave.before, V2_TESTSave.after = before, after
+                return
+            end
+            -- Never rely on KV surviving a restart. This load's copy of the
+            -- save has already dropped both stamps, even if staging fails.
+            assert(saved.before == before and saved.after == after, 'changed field')
+            assert(link.Log('INFO', 'C6 matched ' .. ticket) == true, 'missing match receipt')
+        end
+        onward(link, ticket, original, text)
+    end
+    crossing()
 end
 
 function Main()
