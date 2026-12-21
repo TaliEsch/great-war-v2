@@ -21,7 +21,7 @@
 
 ## Latest results · 21 Dec UTC
 
-- 22:29 · P122c reached May, 6,000 Gold, 2,000 Supply and 400 pipeline at Villers-Bretonneux. Neither empty site quoted. Both must be in view before selection. No orders. Normal exit, peak 76.125°C, removed and restored, 67 files matched.
+- 22:29 · P122c reached May, 6,000 Gold, 2,000 Supply and 400 pipeline at Villers-Bretonneux. Neither empty site quoted. No initialization print, just as neither successful Bread run retained its request print. Use native records. Both must be in view before selection. No orders. Normal exit, peak 76.125°C, removed and restored, 67 files matched.
 - 21:59 · P122b stopped before checking Continue. The operator scheduled a check against the wrong clock. STOP acknowledged, client drained, 76.75°C peak, 67 files matched, removed and restored. No depot orders. Separate waits from views and keep the same stock-start kit.
 
 - 21:11 · P123d stopped before the menu despite a checked notice. Guard confirmed, 73.25°C peak, removed and restored. Of 71 complete final-client snapshots with the startup pair, nine ended there. All other 62 continued within 0.551 s. Use 30 seconds unchanged as a passive warning, not a diagnosis or permission to retry.
