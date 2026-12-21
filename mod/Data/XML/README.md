@@ -1,6 +1,6 @@
 # V2 XML · campaign and skirmish inputs
 ## Interface
-- Private N1: `V2_Works.xml` binds Allied 1916. `V2_Commission.xml` makes Depot I a paid, zero-capacity site. Register the free Ready upgrade with `package._depot_access` on both build lists and both Storage I unlocks. Use `../Text/V2_Commission.tsv` alone. Never combine with `V2_Bakers.xml` or `V2_DepotSite.xml`.
+- Private N1: `V2_Works.xml` binds Allied 1916. `V2_Commission.xml` puts a paid site before Depot I without replacing the region list. Register the site with `package._depot_access` on both build lists and both Storage I unlocks. Use `../Text/V2_Commission.tsv` alone. Never combine with `V2_Bakers.xml` or `V2_DepotSite.xml`.
 - `V2_Bakers.xml` keeps the Allied 1916 ID. `V2_Bread.xml` declares one native choice with mutually exclusive signed currency rewards. Register both only in Bread. No unread delivery.
 - `V2_Railheads.xml` + `../Text/V2_Railheads.tsv`: [Volunteers TEST](../../../docs/tests/railheads.md). Redirect the first reinforcement of each side via a corps variant. Keep the second at home, the price and count unchanged.
 - `V2_Sidings.xml` + `../Text/V2_Sidings.tsv`: [Ration Sidings](../../../docs/tests/sidings.md) TEST only. Each Canteen tier contributes the same 100 local pipeline. Describe it on the first unlock and all three offers. No price, unlock, depot or national stock changes.

@@ -1,20 +1,27 @@
 <?xml version="1.0" encoding="utf-8"?>
 <ObjectTypeList>
-  <!-- The first purchase pays for the site. Keep its native price, discounts and tech. -->
-  <ObjectTypeClass Name="STRATEGIC_STRUCTURE_Supply_Depot_01" Modify="">
+  <!-- The first purchase pays for the site. It is not in the Sourced Materials discount list. -->
+  <ObjectTypeClass Name="STRATEGIC_STRUCTURE_V2_Depot_Site" Classification="StrategicStructure"
+                   Variant="STRATEGIC_STRUCTURE_Supply_Depot_01">
     <EncyclopediaComponent>
       <ObjectNameTextID>TEXT_V2_WORKS_SITE</ObjectNameTextID>
       <ObjectDescriptionTextID>TEXT_V2_WORKS_SITE_DESC</ObjectDescriptionTextID>
       <EncyclopediaDescriptionTextID>TEXT_V2_WORKS_SITE_DESC</EncyclopediaDescriptionTextID>
     </EncyclopediaComponent>
     <StrategicStructureComponent>
+      <Level>1</Level>
       <RegionSupplyCapModifier>0</RegionSupplyCapModifier>
       <EnemyEspionageTheftSupplyReduction>0</EnemyEspionageTheftSupplyReduction>
-      <UpgradesTo>STRATEGIC_STRUCTURE_V2_Supply_Depot_01_Ready</UpgradesTo>
+      <UpgradesTo>STRATEGIC_STRUCTURE_Supply_Depot_01</UpgradesTo>
     </StrategicStructureComponent>
+    <AttributeDirectoryComponent>
+      <DynamicBaseValues>
+        <Entry><Key>StrategicPrice</Key><Value><OverrideValue>400</OverrideValue></Value></Entry>
+      </DynamicBaseValues>
+    </AttributeDirectoryComponent>
   </ObjectTypeClass>
-  <ObjectTypeClass Name="STRATEGIC_STRUCTURE_V2_Supply_Depot_01_Ready" Classification="StrategicStructure"
-                   Variant="STRATEGIC_STRUCTURE_Supply_Depot_01">
+  <!-- Keep all stock opening depots. Both 1916 factions start with the 200 discount. -->
+  <ObjectTypeClass Name="STRATEGIC_STRUCTURE_Supply_Depot_01" Modify="">
     <EncyclopediaComponent>
       <ObjectNameTextID>TEXT_V2_WORKS_DEPOT</ObjectNameTextID>
       <ObjectDescriptionTextID>TEXT_V2_WORKS_OPEN</ObjectDescriptionTextID>
@@ -28,7 +35,7 @@
     </StrategicStructureComponent>
     <AttributeDirectoryComponent>
       <DynamicBaseValues>
-        <Entry><Key>StrategicPrice</Key><Value><OverrideValue>0</OverrideValue></Value></Entry>
+        <Entry><Key>StrategicPrice</Key><Value><OverrideValue>200</OverrideValue></Value></Entry>
       </DynamicBaseValues>
     </AttributeDirectoryComponent>
   </ObjectTypeClass>
@@ -65,9 +72,9 @@
         <entry>Faction1</entry><entry>Faction2</entry>
       </AffectsFactionTypes>
       <Limiters>
-        <BlocksStructureTypes><entry>STRATEGIC_STRUCTURE_V2_Supply_Depot_01_Ready</entry></BlocksStructureTypes>
+        <BlocksStructureTypes><entry>STRATEGIC_STRUCTURE_Supply_Depot_01</entry></BlocksStructureTypes>
       </Limiters>
     </StrategicRegionEffectComponent>
   </ObjectTypeClass>
-  <!-- The seal registers Ready for both factions and extends their Depot I unlock together. -->
+  <!-- The seal registers the site for both factions and extends their Depot I unlock together. -->
 </ObjectTypeList>

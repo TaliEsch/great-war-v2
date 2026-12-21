@@ -373,18 +373,12 @@ def check_xml(mod, stock):
     scripts = mod / package.LUA
     names.update(symbol("script", p.relative_to(scripts).as_posix()) for p in files(scripts, ".lua", required=False))
     paths = files(mod, ".xml")
-    regions = mod / package.REGIONS
-    if regions in paths:
-        require(package.digest(regions.read_bytes()) == package.REGION_DIGEST, f"{regions}: wrong starting map")
-        paths.remove(regions)
-        names.add(symbol("regions", r"Strategic\V2_Regions_1916.xml"))
     # These two source sets edit the same native records. Never accept their combination in a ZIP.
     if mod.resolve() == (package.ROOT / "mod").resolve():
         folder = mod / "Data/XML"
         works = {folder / "V2_Commission.xml", folder / "V2_Works.xml"}
         require(works <= set(paths), "missing depot source")
         total = _xml_group([p for p in paths if p not in works], names.copy())
-        names.add(symbol("regions", r"Strategic\V2_Regions_1916.xml"))
         return total + _xml_group(sorted(works), names)
     return _xml_group(paths, names)
 
