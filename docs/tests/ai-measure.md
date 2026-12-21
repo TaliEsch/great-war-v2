@@ -1,6 +1,6 @@
 # Better AI · one Soldier trial
 
-For [P121](../../workers/P121-contract.md) only. Not a player kit. No link, campaign scripts, fixtures, changes to saves outside the guarded game UI, publication or standalone install. No automatic retry. Deep Front retains first claim on game time.
+Original run: [P121](../../workers/P121-contract.md). Not a player kit. No link, campaign scripts, fixtures, changes to saves outside the guarded game UI, publication or standalone install. No automatic retry. Deep Front retains first claim on game time.
 
 ## Seal and inspect
 
@@ -14,3 +14,9 @@ Use the same Core, Store and Util as the player modules. Keep stock `AI.TGWAI` a
 - `bastion` = Iron Bastion, `elastic` = Elastic Counterpuncher, `opportunist` = Operational Opportunist, `siege` = Siege Breaker. Require matching entry and strategy IDs, successful protected calls and vision-off parameters. `fault` is negative. Missing, conflicting or merely indexed evidence is unknown. An import cannot establish a purchase, formation, target, line of sight, Supply or survival.
 - Preserve deployment, opening, timed contact, counters and result screens for each battle. Later instances can overwrite earlier logs. Count lost companies before reload or teardown, not troop equivalents. Compare with the [quiet deployment](E59.md) and [one push](E66.md) as context only. One sample cannot settle the defence design.
 - Check the four gates separately: clean activation without free Supplement, fortification, fair coordinated attack with scouting, and clean save/load with continuing AI. No promotion from this diagnostic. Normal guarded withdrawal and save restoration are mandatory. Keep original evidence private. Retire the staging copy after independent review.
+
+## Offline corrections
+
+**No second run authorized.** The P121 package and its single-import evidence are historical. Keep the original private input pin; layer the fixes in source control and apply them only to the selected TEST members in memory. A new dry seal is not the played ZIP. Do not alter the separate yield-ground study, clamp skirmish Supply or change campaign AI.
+
+P121 reported 677 invalid wire checks. `InWire` is not an object state. The [perception helper](../../tools/lua/V2_TESTPerception.lua) reads only tracked enemy wire (stock build 17044257, `OffenseManager.lua:1668`). Ignore invalid contacts, friendly wire and tanks. Include the boundary at 200 world units (barbed and razor wire aura radii). This is a proximity estimate, not proof of a debuff. Query `ScoreTrackCapturePoint` in the tactical and defensive readers. Use the commander's `MyControlPoints` alongside `AttackTargets.Targets`, retaining validity, HQ exclusion and ID deduplication instead of enumerating a nonexistent object type. Exercise the sealed helpers and the actual target collector with doubles. No live effect inferred.
