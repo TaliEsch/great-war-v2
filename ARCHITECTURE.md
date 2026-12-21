@@ -211,7 +211,7 @@ Use the same quote, eligibility, affordability and settlement rules for human an
 
 ### Better AI and fair difficulty
 
-**[P123](workers/P123-contract.md) · Soldier skirmish only.** One corrected TEST archive, one 35-minute claim instead of P121’s spent 40. P123 stopped before the first view. Only the fresh P123b evidence ID and exact `2bbcfb12628c` AI basename with no fixture can use 35. Restore the ordinary guard after closure. Require ordered server pairs in the same battle for delegate, fortification and attack. Do not infer fair wallets, useful orders or clean timers from delivery. No campaign or save in this claim.
+**[P123](workers/P123-contract.md) · Soldier skirmish only.** One corrected TEST archive, one 35-minute claim instead of P121’s spent 40. P123 stopped before the first view. P123b stopped on the ordinary notice. Allow the existing checked notice segment once. Only the fresh P123c evidence ID and exact `2bbcfb12628c` AI basename with no fixture can use 35. Restore the ordinary guard after closure. Require ordered server pairs in the same battle for delegate, fortification and attack. Do not infer fair wallets, useful orders or clean timers from delivery. No campaign or save in this claim.
 
 **[P121 offline fixes](docs/tests/ai-measure.md#offline-corrections).** Keep the private input digest unchanged. Apply reviewed Lua changes to the extracted tactical strategies in memory only. Use tracked enemy wire and the union of known attack targets and owned points. Guard delegate and imports before callback replacement. Verify the merged profile and role after initialization or reload, with a dependent acknowledgement and rollback on failed activation. Leave the independent yield-ground study and stock skirmish Supply alone.
 
