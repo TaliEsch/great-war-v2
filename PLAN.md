@@ -192,6 +192,8 @@ If a prior cut is chosen under the 19 Dec direction, require a genuinely differe
 
 ## Runner ownership
 
+P108z used the final Step 4 suffix without yielding the [network](docs/tests/roster.md). Review P109 as a **new** evidence series, never reuse the failed run. No booking, deployment or change to the other probes. Require a separate coordinated activation before any further extension test.
+
 [Owner transfer](OWNER-DECISIONS.md#evening-16-dec-2026--lead-owns-runner-and-testing): the lead maintains the ordinary runner and test tools. [Gemini](OWNER-DECISIONS.md#20-dec--owner-rulings-afternoon) owns guarded extension runs. Coordinate any shared helper change before work and hold the game lock for activation. Delegate scoped offline work to workers; Claude audits only. Ask Claude only about owner-only matters: publishing, spending, logins, real install writes or major direction changes. None is authorized here. No more general tooling work now. For changes a feature needs, use reviewed `tools/runner/` sources, retaining the [seven safeguards](ARCHITECTURE.md#runner-ownership-and-migration), stable external command paths and a rollback. Exercise synthetic roots before activation, never replace a live run's helpers. After a fresh offline Steam start, require [independent startup and launch evidence](tools/runner/README.md#invariants) before play. P95f and h stopped before startup. Distinguish process matches from pin and readiness failures without relaxing admission.
 
 ## Parallel tooling · not mechanic slots
