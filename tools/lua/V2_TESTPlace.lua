@@ -45,7 +45,8 @@ local function balances()
         assert(type(n) == 'number' and n >= 0 and n <= 999999 and n == math.floor(n), 'unknown supply')
         return tostring(n)
     end
-    return amount(a) .. '/' .. amount(b), a
+    local funds = amount(a)
+    return funds .. '/' .. amount(b), a, tonumber(funds)
 end
 
 local function scan(link, read, target, phase, rule)
@@ -143,18 +144,28 @@ local function place(link, read, wound)
         verify('pristine', '001', 800)
         wound('restore', id, target.hp)
     end
+    local function survey()
+        verify('order', target.flags, target.hp)
+        local pair, player, funds = balances()
+        assert(pair == before and player == a and funds, 'stale order')
+        return funds, a, id, target, observedY
+    end
     return function(phase)
         verify(phase, target.flags, target.hp)
+        return survey
     end
 end
 
-return function(read, wound)
+return function(read, wound, prompt)
     local fill, objective = FillTrenchDataByInstance, SetObjectiveText
     local attempted, inspect = false, nil
     local function measure(phase)
-        if inspect and not pcall(inspect, phase) then
-            pcall(V2Engine.Log, 'INFO', 'C3 ' .. phase .. ' mismatch')
+        if not inspect then return end
+        local ok, survey = pcall(inspect, phase)
+        if ok then
+            return survey
         end
+        pcall(V2Engine.Log, 'INFO', 'C3 ' .. phase .. ' mismatch')
     end
     function FillTrenchDataByInstance()
         fill()
@@ -168,12 +179,17 @@ return function(read, wound)
             return
         end
         inspect = check
-        measure('immediate')
+        if not measure('immediate') then
+            prompt = nil
+        end
     end
     local function after(...)
         if inspect then
-            measure('deploy')
+            local survey = measure('deploy')
             inspect = nil
+            if survey and prompt then
+                pcall(prompt, survey)
+            end
         end
         return ...
     end

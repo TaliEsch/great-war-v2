@@ -60,6 +60,7 @@ probes=(
     tools/lua/V2_TESTPlace.lua
     tools/lua/V2_TESTWound.lua
     mod/Data/luaversions/current/lua/MapScripts/V2_Bread.lua
+    tools/lua/V2_TESTParapet.lua
 )
 "$lua" tools/lint/selene-std.lua "$out" "${probes[@]}" "${files[@]}"
 # Resolve custom standards only in private scratch, not from the project tree.
@@ -87,6 +88,10 @@ forbid() {
     reject "${3:-W113|W143}" "$2" "${lint[@]}" --filename "${probes[$1]}" -
     reject "${4:-undefined_variable|incorrect_standard_library_use}" "$2" check_selene "$1" -
 }
+accept 35 'Misc.StartTacticalStrategicGameEvent("V2_TURN_AT_X")'
+forbid 35 'return V2Engine.Remove_Structure'
+forbid 35 'return PGServer.Modify_Player_Currency'
+forbid 35 'return PGGame.Get_Player_Supply'
 accept 34 'return PGServer.Start_Strategic_Event("EVENT_V2_AMIENS_BREAD")'
 forbid 34 'return PGServer.Set_Player_Currency'
 forbid 34 'return V2Engine'

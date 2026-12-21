@@ -43,6 +43,7 @@ while IFS= read -r -d '' file; do
         tools/lua/V2_TESTSites.lua) vm=sites ;;
         tools/lua/V2_TESTAdvance.lua) vm=advance ;;
         tools/lua/V2_TESTSweep.lua) vm=sweep ;;
+        tools/lua/V2_TESTParapet.lua) vm=parapet ;;
         tools/lua/V2_TESTPlace.lua) vm=place ;;
         tools/lua/V2_TESTWound.lua) vm=wound ;;
         tools/lua/V2_TESTRevisit.lua) vm=revisit ;;
@@ -200,6 +201,7 @@ check bread load bread
 check token load token
 check advance advance
 check sweep sweep
+check parapet parapet
 check place map load place
 check wound wound
 check revisit load revisit

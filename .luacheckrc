@@ -114,6 +114,11 @@ files['tools/lua/V2_TESTSweep.lua'] = {
 files['tools/lua/V2_TESTWound.lua'] = {
     read_globals = {V2Engine = {fields = {'Log','Get_Object_Health','Get_Trench_Occupied','Set_Object_Health'}}}
 }
+files['tools/lua/V2_TESTParapet.lua'] = {
+    globals = {'GamePhaseStarted_Handler','ServerTacticalStrategicScriptEvent_Handler'},
+    read_globals = {'require', Misc = {fields = {'StartTacticalStrategicGameEvent'}},
+        PGGame = {fields = {'Get_Player_Currency'}}, V2Engine = {fields = {'Log'}}}
+}
 files['tools/lua/V2_TESTPlace.lua'] = {
     globals = {'FillTrenchDataByInstance','SetObjectiveText'},
     read_globals = {'require','Get_Is_Campaign','Get_Is_Human_Attacker','Is_Player_Human','Get_Instance_Name',

@@ -27,6 +27,12 @@
     "wound": {
         "V2Engine": "{Log: (fun(level: 'INFO', message: string): boolean?, string?), Get_Object_Health: (fun(id: integer): number?, number|string), Get_Trench_Occupied: (fun(id: integer): boolean?, string?), Set_Object_Health: (fun(id: integer, hp: number): boolean?, string?)}"
     },
+    "parapet": {
+        "require": "fun(name: string): any",
+        "Misc": "{StartTacticalStrategicGameEvent: fun(name: 'V2_TURN_AT_X')}",
+        "PGGame": "{Get_Player_Currency: fun(player: userdata): integer?}",
+        "V2Engine": "{Log: (fun(level: 'INFO', message: string): boolean?, string?)}"
+    },
     "place": {
         "Get_Is_Campaign": "fun(): boolean",
         "Get_Is_Human_Attacker": "fun(): boolean",
