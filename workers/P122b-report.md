@@ -1,0 +1,14 @@
+# P122b · Depot works · 21 Dec 2026 UTC · stopped before Continue
+- Isolated RESUMED offline 17044257, 30 min, `3571f4bf190e` (`469de71a…`, 17/17, 15 mod files). Runner 18–28/203–217: passive focus dips +6→8/+6→10 s only. Fresh front both +150 menus, no notice seen or answered.
+- Phase 2–23: checked manager off, three front checks; `start-05/06` one activation/restart; `restart-03/04` tooltip then General V2_TEST commission DEPOT WORKS alone Loaded. Sole-server watch armed 21:55:30 through abort.
+- Checked Allied Soldier May 1916, 1,382 s left; step 2 rematched before input. `auto-campaign-5/end` settings → one loading view 21:55:59. No further input or captures.
+- I scheduled the quiet check at client 2 +890 instead of +290 s. The helper moved to background after 85 s; I aborted on uncertainty 21:58:01. Phase 27 STOP stayed intact; helper returned 1 at +890 without action. Use a deadline from load handoff, not client age.
+- Runner 523–528/587–597: STOP acknowledged, shutdown 75, client out 21:58:03, drain, peak 76.750°C, removed and restored; not normal exit. Snapshot 21:48:40.609–21:59:07.529 exact 67/67 hashes, 16 frame pairs.
+- S=InstanceServerLog_Client0 2848–4118, I=InstanceLog_16000 109926–112996, C=LogFile_0 1–14748. Mod_Log_0/Client0:34–35 both XML; C3701 site type. S4085–86/I109984/C8214 Allied 01 21:56:00.
+- I110023–409 **149 region initializations**, I110025–932 **74 local corps spawns**. I110813/111348/111797 stock TGWStrategicAI, V2_Commission and strategic victory binary opens; no rival seen. Mod_Log_16000:1–9 modules resolved.
+- MBL_Log_16000:47–53 human Will 580, Gold 6000, Supply 2000, RP 1; :94–129 grant/OBJ_109. MBL_Log_0:136–150 intro/grant completed turn 18, not HUD proof. I112700 autosave attempt 21:56:07.591, no confirmed write or receipt.
+- C13106–14741 sent READY_TO_START_MATCH 38 times; I111856–112994 serviced 38. C14111–14747 state 6 at 90% ×100 21:56:14.023–21:58:01.113 despite ticks. No cause established or Continue view.
+- InstanceServerErrorLog 1400–03 APFINFO misses 2+2 at 21:48:51/21:52:14, C669/673 two 21:52:20; first client overwritten, unknown. I109974–79 one pre-start ClickScript search, InstanceErrorLog 5471 symbol echo only.
+- S archive misses 30+30, unknown options 2+2; C archives 31, lobby failure 7557, cursor/PostFx/renderer texture errors 12/10/8, slow renders 67. Missing model/texture/animation rows 131/132/1. Menus usable; map unverified.
+- I morale warnings 15, packet splits 2, AI missing-star scores 105; connection metrics 66832–34 final outgoing/incoming loss 0/2. No logged assertion, Lua error or dropped event found.
+- No `V2 depot new` or build receipts found. No briefing, map, purchases or turns; neither wait nor free opening measured. Hold; no retry.
