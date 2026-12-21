@@ -64,6 +64,11 @@ def frame_pair(data, earliest, now):
     )
 
 
+def identity(info):
+    # Reading a fresh log can itself change atime. Compare content metadata at ns precision.
+    return info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns
+
+
 def sample(home, earliest):
     with (
         logs["directory"](home, "Tali/AI/GreatWar") as host,
@@ -75,8 +80,13 @@ def sample(home, earliest):
         if not logs["safe_file"](info):
             return None
         data = os.pread(fd, TAIL, max(0, info.st_size - TAIL))
-        if frame_pair(data, earliest, logs["stamp"](time.time_ns())) and info == os.fstat(fd):
-            return info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns, data
+        after = os.fstat(fd)
+        if (
+            logs["safe_file"](after)
+            and identity(info) == identity(after)
+            and frame_pair(data, earliest, logs["stamp"](time.time_ns()))
+        ):
+            return *identity(info), data
     return None
 
 

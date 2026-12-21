@@ -79,6 +79,42 @@ class GameLogs(unittest.TestCase):
             with self.assertRaises(OSError):
                 sample(self.home, stamp)
 
+    def test_marker_requires_bound_session(self):
+        host = self.run_dir.parent.parent
+        log = self.run_dir / "runner.log"
+        log.touch(mode=0o600)
+        flags = host / ".game-run-active", host / ".game-session-snapshot.ok"
+        for flag in flags:
+            flag.touch()
+        bound = MARKERS["bound"]
+        parent = os.getppid()
+        with (
+            patch.dict(bound.__globals__, __file__=str(host / "game-markers")),
+            patch("os.readlink", return_value=str(log)) as read,
+            patch("os.fstat", side_effect=lambda _: log.stat()) as fd,
+        ):
+            self.assertTrue(bound(parent, self.home))
+            self.assertFalse(bound(parent + 1, self.home))
+            self.assertFalse(bound(parent, self.home / "wrong"))
+            for path in (host / log.name, log.with_name("other"), log.parent.parent / "other" / log.name):
+                read.return_value = str(path)
+                self.assertFalse(bound(parent, self.home))
+            read.return_value = str(log)
+            log.chmod(0o644)
+            self.assertFalse(bound(parent, self.home))
+            log.chmod(0o600)
+            fd.side_effect = lambda _: flags[0].stat()
+            flags[0].chmod(0o600)
+            self.assertFalse(bound(parent, self.home))
+            fd.side_effect = lambda _: log.stat()
+            for flag in flags:
+                flag.unlink()
+                flag.symlink_to(log)
+                self.assertFalse(bound(parent, self.home))
+                flag.unlink()
+                flag.touch()
+                self.assertTrue(bound(parent, self.home))
+
     def test_marker_resets_on_progress_or_read_failure_and_fires_once(self):
         startup = MARKERS["Startup"]
         with (
@@ -108,7 +144,10 @@ class GameLogs(unittest.TestCase):
             clock.return_value = 85
             self.assertTrue(watch.stalled(1))
             self.assertFalse(watch.stalled(1))
-            self.assertFalse(startup().stalled(1))
+            next_client = startup()
+            self.assertFalse(next_client.stalled(1))
+            clock.return_value += MARKERS["WATCH_SECONDS"] + 1
+            self.assertFalse(next_client.stalled(1))
 
     def capture(self, *args):
         return subprocess.run(
