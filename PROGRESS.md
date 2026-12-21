@@ -6,7 +6,7 @@
 
 **Verified milestones (separate, no growth credit):** [P108l](docs/tests/damage.md) kept one wound through deployment. [E107](docs/tests/E107.md) verified the two-step order rehearsal, not a turn. [P108i](docs/tests/advance.md#first-placement--20-dec) placed one intact Basic without cost on the second field (Gemini, confirmed by Claude). [P108h](docs/tests/revisit.md#first-return--20-dec) suppressed automatic copies, not new stock fort construction (Gemini, confirmed by Claude). [P108d/f](docs/tests/carry.md#first-battle-report--20-dec) preserved 96 real firing trenches as records after a full restart (Gemini, confirmed by Claude). [P107e/f](docs/tests/token.md#result--20-dec) recovered 16 KiB as short rows after a full restart (Gemini, confirmed by Claude). [P106b](OWNER-DECISIONS.md#20-dec--owner-rulings-afternoon) loaded stock 1918 instead of 1916 on Verdun → Metz with both sides, settled and returned to campaign (Gemini, confirmed by Claude). [E10](docs/tests/E10.md) ×40 A→B with [E11](docs/tests/E11.md) ×11 A→A matched control; [E17](docs/tests/E17.md) German surrender → attacking Great Victory → Thionville 4→3; [E24](docs/tests/E24.md) loaded VALE bounds and saw two German companies in the May Advanced trench (narrow scan only); [E23](docs/tests/E23.md) Four Layers loaded and one company moved (no per-file effect inferred); [E25](docs/tests/E25.md) a paid trench returned empty on VALE after a hold and accepted a fresh garrison; [E27](docs/tests/E27.md) matched June after a push to the hold, ruling out this selector; [E40](docs/tests/E40.md) and [E41](docs/tests/E41.md) accepted the HQ handover; [E46](docs/tests/E46.md) also accepted expiry timing, not the full run. [E57](docs/tests/E57.md) verified one infantry crossing on Slice 2, not the whole launch.
 
-[Better AI](OWNER-DECISIONS.md#21-dec--better-ai-in-slot-2): original clock historical. One exception after the closing brief.
+[Better AI parked](OWNER-DECISIONS.md#19-dec--campaign-first); its clock remains historical, not a dispatch.
 
 - [E10](docs/tests/E10.md): selected B after **losing**; a global test multiplier isn't movement earned in battle.
 - [E11](docs/tests/E11.md): held A after the matched loss; the control isolates selection, not possession or persistence.
@@ -15,7 +15,7 @@
 ## Active slots
 
 1. **[Deep Front](docs/designs/deep-front.md#production-plan):** fixed maps by region and depth, then stock seasons. Preserve works and damage. Restored first on 18 Dec. Started 19 Dec 07:00:40 UTC, [P82](docs/tests/E72.md) exercised capture at 09:55. [P96/E86](docs/tests/E86.md): client crash. [S1](docs/tests/E93.md) lost the opponent after the [new trigger](ARCHITECTURE.md#switch-timing). Never launch the early seal. [Guarded DLL setup](OWNER-DECISIONS.md#20-dec--field-switch-and-lua-bridge), same mechanic. Defer wire. [P108i](docs/tests/advance.md) placed one trench. Visible damage, connected works, paid turning and restart tests remain.
-2. **Open for one AI test after its brief.** [Bread for Amiens](docs/tests/E104.md) started 20 Dec 22:58:18 UTC and passed 21 Dec. **Next expected mechanic: Deep Front.** Aim for a guarded test of the defender strip and connections on 21 Dec. No turn without reliable contacts. Full verification by 23 Dec is at risk.
+2. **Open.** [Bread for Amiens](docs/tests/E104.md) started 20 Dec 22:58:18 UTC and passed 21 Dec. **Next expected mechanic: Deep Front.** Aim for a guarded test of the defender strip and connections on 21 Dec. No turn without reliable contacts. Full verification by 23 Dec is at risk.
 
 ## Latest results · 21 Dec UTC
 
@@ -108,7 +108,7 @@
 | Home-front choices and delayed consequences | MUST | [Bread for Amiens](docs/tests/bread.md) in TEST, [1916 ballot](docs/designs/crises.md) deferred | **Yes**, [both immediate payments](docs/tests/E104.md), not delayed consequences | No |
 | Multi-turn offensive preparation | MUST | Partial: [scouting](docs/tests/intel.md) in TEST; [commitment](docs/designs/preparation.md) offline; depot methods cut | **Yes**, [one Allied scouting choice](docs/tests/E83.md) | No |
 | Seasons and mud | SHOULD | [Rain blocks starting Airfield I](docs/tests/rain.md) | **Yes**, [Mazerny vs Fumay](docs/tests/E74.md), German siting only | No |
-| [Better AI and fair difficulty](docs/research/ai-opponent.md) | One conditional test | [Forward block](ARCHITECTURE.md#forward-block) offline, passive kit tested | No | No |
+| [Better AI and fair difficulty](docs/research/ai-opponent.md) | Parked until last | [Forward block](ARCHITECTURE.md#forward-block) offline, passive kit tested | No | No |
 | Rail logistics | SHOULD | [Volunteer railheads](docs/tests/railheads.md) in TEST. [Ration Sidings](docs/tests/E91.md) and [Siege Trains](docs/tests/E90.md) cut. [Departure](docs/tests/E76.md) and [way station](docs/tests/E79.md) cut, no extra move | **Yes**, [one reinforcement choice](docs/tests/E92.md) | No |
 | Supply order size | Logistics pilot | [1,000 Gold per order](docs/designs/preparation.md#supply-orders--08-pilot), not rail or a delivery delay | **Yes**, [P5 F04b–F07b](docs/tests/preparation.md#p5--one-order-settled), [E1 audit](docs/tests/E1.md): −1,000 Gold, +400 Supply, (5) → (4) | No, 0.8 only |
 | [Research labs and unlock economy](docs/designs/research.md) | XML-only labs and unlock payment cut | No implementation | No | No |

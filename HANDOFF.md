@@ -4,7 +4,7 @@
 - **[7/14 mechanics](PROGRESS.md), 0/8 complete systems.** [Volunteer railheads](docs/tests/E92.md) and [Bread for Amiens](docs/tests/E104.md) verified since yesterday’s rotation. Next growth due **23 Dec 01:13 UTC**. No milestone credit. Full Deep Front verification by then is at risk.
 - **[Deep Front](PLAN.md#what-to-do-next--persistent-ground-and-a-measurable-campaign-choice) first.** A 4→3 push reached the real second Thionville field and placed one Basic. P108l kept 401.5/800 through June deployment, not the visible model change. The first [strip rule](docs/tests/advance.md#before-staging-another-advance) matches defender centres offline. No full transfer yet.
 - [P120](docs/tests/E110.md) found the three German Basics but no reciprocal IDs. Unknown, not disconnected. Close the point reader. No new drill, deletion or paid turn before all attachments can be preserved.
-- [Slot 2](OWNER-DECISIONS.md#21-dec--better-ai-in-slot-2) open for **one** in-game AI test when the consolidation brief arrives. The study loops have stopped. No other AI work or tooling dispatch. Deep Front keeps priority.
+- Slot 2 open. Only the opening Home Front choice was authorized. Better AI implementation parked until last, including forts. Its ledger clock is historical. No tooling dispatch or map batch.
 - **[22 Dec trial cancelled](OWNER-DECISIONS.md#20-dec--owner-rulings-afternoon).** Keep daily integrated builds. Day 7 tagged, staged and played; Day 8 next. At least through mid-January, no freeze or fixed deadline.
 
 ## Decisions and results since 20 Dec
@@ -23,7 +23,6 @@
 ## Next actions in order
 1. Gemini confirmed the two-run restart fixture. Requested read-only endpoint identities and a scoped recreation gate (see `../DLL-HANDOFF.md`, 09:30 UTC). The Lua queries returned `00` even at two apparent joints. A mask, loose end or nearby neighbour is not an attachment record. No destructive fallback.
 2. Before a paid turn, require actual connections and guarantee refusal without loss. Meanwhile test whether both May reports can be recovered after a full restart and used on the next field. On the first restart control only, enforce the exact C3 route and no intervening engagement. Do not treat an unscoped suppression request as safe for another battle.
-3. Read the one-page AI brief when Claude reports it ready. Normal P/E agreement, no activation from study output alone. Do not pre-empt a Deep Front slot. Keep the historical clock and report the actual count.
 
 ## Operational pins
 - **D10 spent in P120, restored 09:11:59 UTC, peak 76.125°C, 66/66 logs:** `c511c8655005`, `work/TEST-7qvs6zlm/V2-TEST-joints-c511c8655005.zip`, SHA-256 `6bcd5079b444dbb69321aad1c1468fdb66d78ca67c2802a3c794cdda9a17c51e`, 15/15 internal hashes, 13 mod files. General **V2_TEST joints**, tile **JOINTS / D10**. P118 has the same name but **FIELD / JOINTS**. Never trust Loaded alone.

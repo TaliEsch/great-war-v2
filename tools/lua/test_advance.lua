@@ -350,7 +350,17 @@ return function(trial, confirm, root, source, host, factory, mailbox, begin, pat
     end
     run('ok')
     run('after return')
-    for _, fault in ipairs({ 'loss', 'attacker', 'different', 'injured', 'manual', 'lost start', 'denied' }) do
+    for _, fault in ipairs({
+        'loss',
+        'attacker',
+        'different',
+        'injured',
+        'manual',
+        'lost start',
+        'denied',
+        'lost origin',
+        'strip log',
+    }) do
         run(fault, 'no staging')
     end
     for _, fault in ipairs({ 'no suppression', 'old', 'lost HQ', 'truncated', 'conflict', 'third', 'reload' }) do
