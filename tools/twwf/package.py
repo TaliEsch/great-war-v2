@@ -1043,7 +1043,9 @@ def _study_files():
     )
     resources = ["AI/V2_BestAI_Tactical"]
     resources.extend("AI/V2_Strategies/" + name for name in strategies.split())
-    resources.extend("V2/" + name for name in ("AIHookSafe", "OperationalBridge", "OperationalCodec", "TacticalIntentAdapter"))
+    resources.extend(
+        "V2/" + name for name in ("AIHookSafe", "OperationalBridge", "OperationalCodec", "TacticalIntentAdapter")
+    )
     resources.extend(f"V2/Mechanics/{name}{suffix}" for name in roles.split() for suffix in ("", "Data"))
     paths = [AI_FAIR, AI_LABELS, *(LUA.removeprefix("Data/") + path + ".lua" for path in resources)]
     files = {}
@@ -1095,7 +1097,10 @@ def measure_archive(rev, out, validate):
     files["Data/XML/AIDefaultPersonalities.xml"] = _personalities(silent=True).replace(
         b"V2_TESTSilent.lua", b"V2_BestAI_Tactical.lua"
     )
-    labels = unique((label(k), label(v.split()[0])) for k,v in (row.split("\t") for row in files.pop("Data/" + AI_LABELS).decode("utf-8").splitlines()))
+    labels = unique(
+        (label(k), label(v.split()[0]))
+        for k, v in (row.split("\t") for row in files.pop("Data/" + AI_LABELS).decode("utf-8").splitlines())
+    )
     strings = {key: value + " (TEST): Equal combat and Supply multipliers." for key, value in labels.items()}
     strings["TEXT_NAME_FAR_20X22_MAP_04_CLN"] = "V2 TEST | French Woods"
     files[CSV] = english_table(strings)
@@ -1106,7 +1111,9 @@ def measure_archive(rev, out, validate):
     for role in ("attack", "defend", "reload"):
         for name in AI_RECEIPTS:
             files[f"{LUA}AI/V2_TEST_{role}_{name}.lua"] = b"-- V2_TEST: first tactical activation only.\n"
-    _test_identity(files, "ai", "Soldier only. Both advantages off.", "TACTICAL   /   AI", "ONE TEST    /    NO BONUSES")
+    _test_identity(
+        files, "ai", "Soldier only. Both advantages off.", "TACTICAL   /   AI", "ONE TEST    /    NO BONUSES"
+    )
     return _test_archive(rev, out, files, "ai", validate)
 
 

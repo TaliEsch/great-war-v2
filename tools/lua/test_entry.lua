@@ -64,9 +64,17 @@ local function measure(offense)
     local gd = { PlayerFaction = 'Faction2', OffensiveMode = offense }
     env.AIData = gd
     confirm(env.V2_BestAI_ActivateFromAIData(false), receipts[1])
-    local key = confirm(receipts[1]:match(offense and '^AI%.V2_TEST_attack_(%w+)$' or '^AI%.V2_TEST_defend_(%w+)$'))
-    confirm(key ~= 'fault' and gd.Currency_CampaignMinimumSupplement == 0 and gd.Currency_SpurPurchaseMinimumSupplement == 0)
-    confirm(gd.Currency_TrenchPurchaseMinimumSupplement == 0 and gd.Currency_CommunicationsTrenchPurchaseMinimumSupplement == 0)
+    local key =
+        confirm(receipts[1]:match(offense and '^AI%.V2_TEST_attack_(%w+)$' or '^AI%.V2_TEST_defend_(%w+)$'))
+    confirm(
+        key ~= 'fault'
+            and gd.Currency_CampaignMinimumSupplement == 0
+            and gd.Currency_SpurPurchaseMinimumSupplement == 0
+    )
+    confirm(
+        gd.Currency_TrenchPurchaseMinimumSupplement == 0
+            and gd.Currency_CommunicationsTrenchPurchaseMinimumSupplement == 0
+    )
     confirm(env.V2_BestAI_ActivateFromAIData(false) and #receipts == 1)
     confirm(env.V2_BestAI_ActivateFromAIData(true) and receipts[2] == 'AI.V2_TEST_reload_' .. key)
 end
