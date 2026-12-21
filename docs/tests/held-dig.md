@@ -20,3 +20,13 @@ This checks one wound and actual usability after a hold. Not a ruined work, a di
 ## P108t/u · 21 December
 
 Gemini reports the pair passed. P108r stopped during exit before fixture capture. P108s stalled at startup. All restored. P108t took 96 baseline rows. One new French B03 cost 2, north-facing at `(5780.0234375, −11580.00390625)` and detached at both ends. The two 97-row reports matched after a hold and full restart. In P108u the native copy at the exact site was **healed**, not still damaged. One restoration on the new handle gave `011`, 401.5/800, still present ten callbacks later. It looked intact. A new French company occupied it for 3 (1,125→1,122). No movement of the front or second-save check.
+
+## Other save · one process, same front
+
+**Separate guarded TEST**, new `--TEST recreate` seal only. Do not import the P108t fixture. Gemini, use the same live controls and original terrain as P108t. One session. No extra fixture, End Turn, manual file access or profile change. Stop early enough to quit cleanly. Report each missed gate separately.
+
+1. Start fresh as in May above. Save **A** in a new slot before the attack. Record its time and row. Do not load yet. Follow May 1–4, including the bare-ground view, all 96 baseline rows, one paid detached work, Begin, hold and receipts. Make a **new** save **B** after settlement, without overwriting A. For this control **stay in the game**. Distinguish A and B from autosaves. If in doubt, stop.
+2. Manually load **B**. Require `manual_load`, cleared temporary storage, both 97-row reports equal to the saved pair, `C6 matched` and `C6 home` equal to the wounded `C6 held`. A real wound is now staged for the next battle. Do not advance or fight. Immediately manually load **A**. Require another `manual_load`, clear, `C2 load empty`, no tactical return, no replayed report, no `C6 home` or health request.
+3. Repeat May’s attack and stop at untouched deployment on A, N0 Age17. No purchases, Begin or save. Check both anchors, normal 1,253 and 0/30. Require `C6 other 1…96` and `C6 read only 96` at callback ten. Compare **every** firing work to the first baseline by variant, owner, flags, occupancy, exact centre, angle and health (not handle or order). Require bare ground at B’s actual site in both roster and close view, no extra trench or change elsewhere, no `C6 native`, `C4 restore`, `df_set_health`, settlement arm or failed receipt. Quit and check clean restoration.
+
+A missing census is unknown, not absence. This probes two saves from the same campaign, including one with a pending pre-battle ticket. It does not prove isolation across unrelated campaigns, reversal or a destroyed trench.
