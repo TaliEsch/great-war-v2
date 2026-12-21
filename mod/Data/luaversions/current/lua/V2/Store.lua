@@ -93,7 +93,7 @@ function store.start(runtime, round, saved, loading)
                 'invalid active region'
             )
             assert(
-                util.integer(record.expires, 1, round + 1) and type(record.confirmed) == 'boolean',
+                util.integer(record.expires, 1, round + (data.site and 2 or 1)) and type(record.confirmed) == 'boolean',
                 'invalid active lifetime or status'
             )
         end

@@ -659,6 +659,64 @@ class FinishTest(unittest.TestCase):
             self.assertEqual((group.tag, link.text), ("AdditionalGameObjectXMLFiles", Path(key).name))
             return files
 
+    def test_commission_sites(self):
+        # Synthetic starting layout: 105 real towns, two empty controls, 44 spacers.
+        root=ET.Element('Regions')
+        for i in range(1,150):
+            region=ET.SubElement(root,'Region',Id=str(i))
+            prefix='Strategic' if i<=105 else 'Spacer'
+            ET.SubElement(region,'ObjectTypeName').text=f'{prefix}_Region_{i}'
+            if i<=105:
+                ET.SubElement(region,'StartingOwnerFaction').text=package.DEPOT_FACTIONS[0]
+            if 40<=i<=60:
+                ET.SubElement(ET.SubElement(region,'StartingStructures'),'Entry').text=package.DEPOT_ID
+        before=ET.tostring(root)
+        after=before.replace(package.DEPOT_ID.encode(),package.READY_ID.encode())
+        name='CAMPAIGN_STRATEGIC_ALLIES_01'
+        with daily_workspace(), patch.object(package,'_allied_instance',return_value=name),patch.object(package,'depot_stock') as stock,patch.object(package,'REGION_DIGEST',package.digest(after)):
+            src=package.WORK/'game/ModTools/src'
+            path=src/'xml/Strategic/Regions_1916.xml'
+            path.parent.mkdir(parents=True)
+            path.write_bytes(before)
+            out=package.WORK/'depot'
+            out.mkdir()
+            package.commission_archive('HEAD',out,lambda root:game_data.check_xml(root,None))
+            stock.assert_called_once_with(src)
+            files=package.readback(out/package.TEST_ROOT)
+            self.assertEqual(len(files),16)
+            self.assertEqual(files[package.REGIONS],after)
+            self.assertEqual(ET.fromstring(files[META]).findtext('ModInfo/Name'),'V2_TEST commission')
+            self.assertEqual((out/'INSTALL.md').read_bytes(),Path(package.COMMISSION_GUIDE).read_bytes())
+            self.assertIn(b'1, 2, 3, 4, 5, 6, 7, 8,', files[package.LUA+'V2/Mechanics/commissionData.lua'])
+            with self.assertRaisesRegex(ValueError,'TEST content'):
+                package.player_only(files)
+            (binding,)=ET.fromstring(files['Data/XML/V2_Works.xml'])
+            self.assertEqual('Data/XML/'+binding.findtext('StrategicRegionsFileName').replace(chr(92),'/'),package.REGIONS)
+            card=ET.fromstring(files['Data/XML/V2_Commission.xml'])
+            first,ready,*higher=card.findall('ObjectTypeClass[StrategicStructureComponent]')
+            self.assertEqual((first.get('Name'),first.findtext('StrategicStructureComponent/UpgradesTo')),(package.DEPOT_ID,package.READY_ID))
+            self.assertEqual((ready.get('Name'),ready.get('Variant')),(package.READY_ID,package.DEPOT_ID))
+            self.assertEqual(ready.findtext('.//OverrideValue'),'0')
+            self.assertEqual([n.findtext('.//RegionSupplyCapModifier') for n in [first,ready]],['0','400'])
+            self.assertEqual([n.findtext('.//Level') for n in [ready,*higher]],list('23456'))
+            self.assertEqual([n.text for n in card.findall('.//BlocksStructureTypes/entry')],[package.READY_ID])
+            for group in ('BuildableStrategicStructureObjects','Types'):
+                self.assertEqual([n.text for n in card.findall(f'.//{group}/entry')].count(package.READY_ID),2)
+            for wrong in (before+b' ',after):
+                path.write_bytes(wrong)
+                with self.assertRaises(ValueError):
+                    package._commission_start(src)
+            where=out/package.TEST_ROOT/package.REGIONS
+            where.write_bytes(before)
+            with self.assertRaisesRegex(ValueError,'wrong starting map'):
+                game_data.check_xml(out/package.TEST_ROOT,None)
+            where.unlink()
+            with self.assertRaisesRegex(ValueError,'unresolved regions'):
+                game_data.check_xml(out/package.TEST_ROOT,None)
+        ET.SubElement(root[7],'StartingStructures')
+        with self.assertRaises(ValueError):
+            package._commission_towns(root)
+
     def test_bread_choice(self):
         name = "CAMPAIGN_STRATEGIC_ALLIES_01"
         with daily_workspace(), patch.object(package, "_allied_instance", return_value=name):

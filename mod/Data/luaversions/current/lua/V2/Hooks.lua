@@ -135,6 +135,14 @@ function hooks.receive(runtime, root, round, data, params)
             end
         elseif event.kind == 'ownership' then
             event.region = 'STRATEGIC_REGION_' .. data.RegionID
+        elseif event.kind == 'strategic_built' then
+            local origin, target = identifier(data.Source), identifier(data.Dest)
+            event.region, event.object_type, event.count = target or origin, identifier(data.ObjectType),data.Count
+            if not event.region or not event.object_type or data.Count~=1
+                or (data.Source~='' and origin~=event.region) or (data.Dest~='' and target~=event.region) then
+                runtime.log.address(cfg, origin, target, event.object_type)
+                return reject()
+            end
         elseif event.kind == 'destroyed' or event.kind == 'built' or event.kind == 'captured' then
             event.source, event.dest = identifier(data.Source), identifier(data.Dest)
             event.object_type = identifier(data.ObjectType)

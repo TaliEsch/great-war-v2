@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Instances>
+  <Instance Name="CAMPAIGN_STRATEGIC_ALLIES_01" Modify="">
+    <LuaMapScriptName>lua\MapScripts\V2_Commission.lua</LuaMapScriptName>
+    <StrategicRegionsFileName>Strategic\V2_Regions_1916.xml</StrategicRegionsFileName>
+  </Instance>
+</Instances>

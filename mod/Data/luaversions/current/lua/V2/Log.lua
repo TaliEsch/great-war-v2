@@ -66,4 +66,13 @@ function log.ignored(cfg, kind, round)
     print(cfg.log_prefix .. 'ignored ' .. kind .. ' r=' .. round)
 end
 
+-- Only normalized, bounded identifiers, including for an ambiguous site.
+---@param cfg V2Config
+---@param origin string?
+---@param target string?
+---@param object string?
+function log.address(cfg,origin,target,object)
+    print(cfg.log_prefix .. 'address ' .. (origin or '-') .. ' ' .. (target or '-') .. ' ' .. (object or '-'))
+end
+
 return log
