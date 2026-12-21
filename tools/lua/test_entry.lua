@@ -45,7 +45,7 @@ local function measure_env(env, receipts)
     end
     env.require = function(key)
         local path = key:gsub('%.', '/') .. '.lua'
-        if key == 'AI.TGWAI' or key == 'AI.AICommon' then
+        if key == 'AI.TGWAI' or key:match('^AI%.AI%w+$') then
             return load(source .. 'lua/' .. path, env)
         elseif key:match('^AI%.data%.') then
             return {}
