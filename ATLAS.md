@@ -8,7 +8,7 @@ See [docs/STALE.md](docs/STALE.md) for cleanup status, remaining historical item
 | Question an agent would ask | Canonical file | Summary | Updated |
 |---|---|---|---|
 | What rules bind every session and PR? | [AGENTS.md](AGENTS.md) | Daily loop, worker dispatch, PR gate, strict lint, stock KB pointer. | 2026-12-20 |
-| What has the owner decided (current & history)? | [OWNER-DECISIONS.md](OWNER-DECISIONS.md#active-rules) | Active rules summary at top (20 Dec DLL Step 0); chronological log below. | 2026-12-20 |
+| What has the owner decided (current & history)? | [OWNER-DECISIONS.md](OWNER-DECISIONS.md#active-rules) | Active rules, 20 Dec division of labour, daily builds and cancelled trial; dated rulings below. | 2026-12-21 |
 | What counts as DONE and what checks bind? | [docs/SANITY.md](docs/SANITY.md) | 12 binding rules: real-game E-verification, 48h clocks, 2-slot cap, safety. | 2026-12-19 |
 | What does Gemini check during PR review? | [REVIEW.md](REVIEW.md) | Severity rubric (safety, honesty, architecture, contracts, comments). | 2026-12-17 |
 | What licence covers our code vs game files? | [NOTICE.md](NOTICE.md) | MPL-2.0 scope for V2 code/data; excludes game files and publishing. | 2026-12-19 |
@@ -20,7 +20,7 @@ See [docs/STALE.md](docs/STALE.md) for cleanup status, remaining historical item
 | What are the priorities, active slots & cuts? | [PLAN.md](PLAN.md) | Real second field loaded. Deep Front needs damage and carry-over checks; second slot open, AI parked. | 2026-12-21 |
 | What is verified, what failed, when are clocks due? | [PROGRESS.md](PROGRESS.md) | Feature ledger (7 verified mechanics), latest P/E results, known debt. | 2026-12-21 |
 | Which mechanics are officially verified? | [features.json](features.json) | Machine-readable ledger (7 verified: E47, E74, E83, E89, E92, E104, P5). | 2026-12-21 |
-| What is in flight and which ZIPs are pinned? | [HANDOFF.md](HANDOFF.md) | Live session queue, operational SHA-256 pins, launch risks/gotchas. | 2026-12-21 |
+| What is in flight and which ZIPs are pinned? | [HANDOFF.md](HANDOFF.md) | P119/E109 next, operational SHA-256 pins and launch safeguards. | 2026-12-21 |
 | Was a trial scheduled? | [20 Dec ruling](OWNER-DECISIONS.md#20-dec--owner-rulings-afternoon) | Cancelled. [General 0.13](docs/TRIAL.md) and [play card](docs/OWNER-TRIAL.md) archived. [Day 7](docs/tests/E105.md) reached deployment only. | 2026-12-21 |
 
 ## 3 · Architecture & V2 runtime
@@ -59,7 +59,7 @@ See [docs/STALE.md](docs/STALE.md) for cleanup status, remaining historical item
 | Can a campaign save hold a whole field? | [Restart control](docs/tests/token.md#result--20-dec) | The token and 128 short synthetic rows totalling 16 KiB survived a full restart. | 2026-12-20 |
 | Why check the same front twice? | [C1](docs/tests/revisit.md) | May stock works vs two June readings. Not a depth change. | 2026-12-20 |
 | Can the player confirm a deployment order? | [Engineers’ drill](docs/tests/drill.md) | [P117/E107](docs/tests/E107.md) put prices above CHOOSE and displayed a two-step receipt, not an actual turn. | 2026-12-21 |
-| Which trenches connect to X before the advance? | [Direct connections](docs/tests/joints.md) | [P118](workers/P118-contract.md) checks each end and both directions. Position alone does not imply contact. | 2026-12-21 |
+| Which trenches connect to X before the advance? | [Direct connections](docs/tests/joints.md) | [E108](docs/tests/E108.md) found no usable readings. [P119](workers/P119-contract.md) checks both ends later in deployment. | 2026-12-21 |
 | Can a survivor cross onto new ground? | [C3](docs/tests/advance.md) | One captured Basic, [C4 damage](docs/tests/damage.md) unresolved. See [field pins](maps/meuse/field.json) and [editor results](maps/meuse/README.md#editor-result--20-dec). | 2026-12-21 |
 | What goes in a battle report? | [First firing-trench census](docs/tests/carry.md) | C2 `--TEST carry`, single field and full restart; do not confuse the census with placement or a list of eligible defenders. | 2026-12-20 |
 | When does Thionville advance to the next map? | [First return](ARCHITECTURE.md#deep-front) | Offline rule: require the right front, manual result and settled 4→3 still visible at the next order. | 2026-12-20 |

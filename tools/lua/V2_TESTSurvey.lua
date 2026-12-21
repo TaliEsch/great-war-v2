@@ -56,7 +56,7 @@ local function banner()
     end
 end
 
--- Keep the normal deployment witnesses until the fourth stock tick. The pages
+-- Keep the deployment witnesses for four stock ticks after the snapshot. The pages
 -- replay one snapshot, never silently replacing a missing or damaged reading.
 local function displaySites()
     if stage ~= 'D' then
