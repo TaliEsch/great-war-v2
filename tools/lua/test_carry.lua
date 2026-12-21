@@ -120,7 +120,16 @@ local function joint_cases(confirm, rule, util)
     local function read(rows, ids)
         return rule.joints(ids or { 1, 2, 3 }, rows, util)
     end
+    local function partial(centre, west)
+        local ids = { west and 1, 2 }
+        return rule.partial(ids, { west, centre }, util)
+    end
     local rows = fresh()
+    confirm(partial(points({}, {})) == '')
+    confirm(not pcall(partial, rows[2]))
+    confirm(not pcall(partial, rows[2], rows[1]))
+    confirm(partial(points({ edge(1, 1) }, {}), rows[1]) == '0:1')
+    confirm(not pcall(partial, points({ edge(1, 0) }, {}), rows[1]))
     local key, outside = read(rows)
     confirm(key == '0:1/1:0' and #outside == 2 and outside[1] == '3:1>4:2' and outside[2] == '3:1>5:1')
     rows[3][2].links = {}
