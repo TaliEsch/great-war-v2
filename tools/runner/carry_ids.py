@@ -41,5 +41,5 @@ def _pair(session, extension):
     script = _replace(script, "^P108-[A-Z0-9-]{1,32}$", f"^{FIXTURE}$")
     code = _replace(extension, '"P108[a-z]?"', f'"{RUN}"')
     old = 're.fullmatch(rb"P108-[A-Z0-9-]{1,32}", argv[5])'
-    new = f're.fullmatch(rb"{FIXTURE}", argv[5]) and argv[5][:4] == run.name[:4].encode("ascii")'
+    new = f'(re.fullmatch(rb"{FIXTURE}", argv[5]) if argv[5][:4] == run.name[:4].encode("ascii") else None)'
     return script.encode(), _replace(code, old, new).encode()
