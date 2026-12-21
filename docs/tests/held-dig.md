@@ -16,3 +16,7 @@
 3. Prove reuse: buy one regular French Infantry for 3 into that work and nowhere else. Cancel preview immediately. Check debit, 1/30, occupants, facing and landmark against May. Quit without saving. Require clean exit and cleanup.
 
 This checks one wound and actual usability after a hold. Not a ruined work, a different save, a depth reversal, an advance or a full-history verdict. No promotion.
+
+## P108t/u · 21 December
+
+Gemini reports the pair passed. P108r stopped during exit before fixture capture. P108s stalled at startup. All restored. P108t took 96 baseline rows. One new French B03 cost 2, north-facing at `(5780.0234375, −11580.00390625)` and detached at both ends. The two 97-row reports matched after a hold and full restart. In P108u the native copy at the exact site was **healed**, not still damaged. One restoration on the new handle gave `011`, 401.5/800, still present ten callbacks later. It looked intact. A new French company occupied it for 3 (1,125→1,122). No movement of the front or second-save check.

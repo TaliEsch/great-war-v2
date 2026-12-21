@@ -8,7 +8,7 @@
 
 [Better AI](OWNER-DECISIONS.md#21-dec--better-ai-in-slot-2): original clock historical. [P121](workers/P121-contract.md) played the skirmish. No campaign or reload. No second launch.
 
-- [Captured line](docs/tests/line.md): after [E110](docs/tests/E110.md) found neither neighbour by point query, P108q read both May joints but stopped in June after two builds. Next: read the new works directly and require a full census before wounding the centre. [A hold](docs/tests/held-dig.md) uses stock recreation for one paid Basic across a restart.
+- [Captured line](docs/tests/line.md): after [E110](docs/tests/E110.md) found neither neighbour by point query, P108q read both May joints but stopped in June after two builds. Next: read the new works directly and require a full census before wounding the centre. [P108t/u](docs/tests/held-dig.md) used stock recreation, one wound restoration and a fresh company after a hold and restart.
 - [Network control](docs/tests/roster.md): check communication branches through settlement before rebuilding a whole strip. No game result.
 - [E10](docs/tests/E10.md): selected B after **losing**; a global test multiplier isn't movement earned in battle.
 - [E11](docs/tests/E11.md): held A after the matched loss; the control isolates selection, not possession or persistence.
@@ -16,11 +16,12 @@
 
 ## Active slots
 
-1. **[Deep Front](docs/designs/deep-front.md#production-plan):** fixed maps by region and depth, then stock seasons. Preserve works and damage. Restored first on 18 Dec. Started 19 Dec 07:00:40 UTC, [P82](docs/tests/E72.md) exercised capture at 09:55. [P96/E86](docs/tests/E86.md): client crash. [S1](docs/tests/E93.md) lost the opponent after the [new trigger](ARCHITECTURE.md#switch-timing). Never launch the early seal. [Guarded DLL setup](OWNER-DECISIONS.md#20-dec--field-switch-and-lua-bridge), same mechanic. Defer wire. [P108i](docs/tests/advance.md) placed one trench. Visible damage, connected works, paid turning, same-depth return and save isolation remain.
+1. **[Deep Front](docs/designs/deep-front.md#production-plan):** fixed maps by region and depth, then stock seasons. Preserve works and damage. Restored first on 18 Dec. Started 19 Dec 07:00:40 UTC, [P82](docs/tests/E72.md) exercised capture at 09:55. [P96/E86](docs/tests/E86.md): client crash. [S1](docs/tests/E93.md) lost the opponent after the [new trigger](ARCHITECTURE.md#switch-timing). Never launch the early seal. [Guarded DLL setup](OWNER-DECISIONS.md#20-dec--field-switch-and-lua-bridge), same mechanic. Defer wire. [P108i](docs/tests/advance.md) placed one trench. Visible damage, connected works, paid turning, both side entrances, depth reversal and save isolation remain.
 2. **Open. Better AI trial closed.** [Bread for Amiens](docs/tests/E104.md) started 20 Dec 22:58:18 UTC and passed 21 Dec. **Next expected mechanic: Deep Front.** Aim for a guarded test of the defender strip and connections on 21 Dec. No turn without reliable contacts. Full verification by 23 Dec is at risk.
 
 ## Latest results · 21 Dec UTC
 
+- 14:32 · [P108t/u](docs/tests/held-dig.md) matched 97 rows twice after restart. A paid Basic returned healed. One restoration held at 401.5/800 through ten callbacks. French Infantry entered for 3. P108r stopped in drain and P108s at startup. Gemini reports clean restoration throughout.
 - 12:05 · P121 Soldier Woods reached settlement. Repeated `InWire` assertions reported. Below 19 minutes left before campaign. Normal exit, 76°C peak, restored. E111: creation only. 677 assertions. No persona, attack or parity pass.
 - 11:13 · Gemini reported [P108o/p](docs/tests/restart.md): both 96-row reports and 31 centres matched across restart. X still at 401.5/800 after the advance. Codex confirmed. Not a connected line.
 - 09:12 · [P120/E110](docs/tests/E110.md) found the three Basics, but all four directions returned `00`. Close the reader, not evidence of disconnection.
