@@ -17,6 +17,17 @@ local function show(text)
     Misc.ListBoxText_Set_Text(group, row, text, false)
 end
 
+-- Supply and currency are distinct stock getters. Preserve the failed comparison
+-- through the refusal instead of replacing it with a generic status in the same tick.
+local difference
+local function compare(side, supply, funds)
+    if supply ~= funds then
+        local known = type(funds) == 'number' and funds >= 0 and funds <= 999999 and funds == math.floor(funds)
+        difference = side .. ' ' .. tostring(supply) .. '/' .. (known and tostring(funds) or '?')
+        error('currency mismatch')
+    end
+end
+
 local function balances()
     assert(atX(), 'wrong field')
     local a, b = MapData.SideAInfo.PlayerRef, MapData.SideBInfo.PlayerRef
@@ -26,14 +37,15 @@ local function balances()
         type(other) == 'number' and other >= 0 and other <= 999999 and other == math.floor(other),
         'bad balance'
     )
-    assert(other == PGGame.Get_Player_Currency(b), 'enemy currency mismatch')
     assert(own == 1253, 'unexpected supply')
+    compare('A', own, PGGame.Get_Player_Currency(a))
+    compare('B', other, PGGame.Get_Player_Currency(b))
     return own, a
 end
 
 return function(install)
     local function log(tag)
-        show('Drill ' .. tag)
+        show('Drill ' .. tag .. (difference and ' ' .. difference or ''))
     end
     local prompt = install(function(check, _, price)
         local supply = check()

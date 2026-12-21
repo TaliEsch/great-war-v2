@@ -10,7 +10,7 @@ On deployment in the first Allied attack from Verdun to Thionville, the fifth co
 
 - Require both alternatives and the rehearsal notice. `Turn north: 1 Supply` would reverse the parapet without repairing it. `Leave it: free` keeps it facing south.
 - The turn button alone must not complete the order. Require the matching page with the price, Continue and the explicit promise of no payment. Only then choose Continue.
-- Check `Drill TURN + OK / 1253 / paid 0` on row two, the original entry and deployment readings, and the unchanged game balance. `quoted`, `turn` and `ordered` are intermediate states, not acceptance. Report missing text, `offer refused` or `order refused` as seen. Silence cannot distinguish a lost callback from a hidden UI.
+- Check `Drill TURN + OK / 1253 / paid 0` on row two, the original entry and deployment readings, and the unchanged game balance. `quoted`, `turn` and `ordered` are intermediate states, not acceptance. Report missing text, `offer refused` or `order refused` as seen. A refusal suffix such as `A 1253/375` means side A’s Supply and currency getters differed. Record both numbers; `?` is unknown. Silence cannot distinguish a lost callback from a hidden UI.
 
 The [rule](../../mod/Data/luaversions/current/lua/V2/Mechanics/parapet.lua) requires the exact event and button strings, stable Supply and the same open phase. The [drill](../../tools/lua/V2_TESTDrill.lua) also compares both players’ Supply and currency getters at each step. It cannot spend or change terrain. No paid choice until a damaged survivor remains damaged and both connections can be protected.
 

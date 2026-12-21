@@ -51,7 +51,13 @@ local function run(fault)
         return ref == 1 and 1253 or 1195
     end
     env.PGGame.Get_Player_Currency = function(ref)
-        return fault == 'currency' and ref == 1 and 375 or env.PGGame.Get_Player_Supply(ref)
+        if fault == 'currency' and ref == 1 then
+            return 375
+        end
+        if fault == 'missing' and ref == 2 then
+            return nil
+        end
+        return env.PGGame.Get_Player_Supply(ref)
     end
     local prompts, last = 0, nil
     env.Misc.StartTacticalStrategicGameEvent = function(card)
@@ -70,8 +76,9 @@ local function run(fault)
     confirm(prompts == 0)
     env.CTrenchPauseTimer()
     env.CTrenchPauseTimer()
-    if fault == 'currency' or fault == 'reload' then
-        confirm(prompts == 0 and last == 'Drill offer refused', fault)
+    local failures = { currency = ' A 1253/375', missing = ' B 1195/?', reload = '' }
+    if failures[fault] then
+        confirm(prompts == 0 and last == 'Drill offer refused' .. failures[fault], fault)
         return
     end
     confirm(prompts == 1 and last == 'Drill quoted')
@@ -84,9 +91,17 @@ local function run(fault)
     local action = fault == 'keep' and 'V2_X_KEEP' or 'V2_X_TURN'
     answer(action)
     confirm(last == (fault == 'keep' and 'Drill keep' or 'Drill turn'))
+    if fault == 'late' then
+        env.PGGame.Get_Player_Currency = function(ref)
+            return ref == 1 and 1253 or 999999
+        end
+        answer(action .. '_CONFIRM')
+        confirm(last == 'Drill order refused B 1195/999999', fault)
+        return
+    end
     answer(action .. '_CONFIRM')
     confirm(last == (fault == 'keep' and 'Drill kept' or 'Drill TURN + OK / 1253 / paid 0'))
 end
-for _, fault in ipairs({ 'currency', 'reload', 'keep', 'turn' }) do
+for _, fault in ipairs({ 'currency', 'missing', 'reload', 'late', 'keep', 'turn' }) do
     run(fault)
 end
