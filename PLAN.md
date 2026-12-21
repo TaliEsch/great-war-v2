@@ -71,13 +71,13 @@ This plan and [ARCHITECTURE.md](ARCHITECTURE.md) are the project overview for ea
 
 Build an airfield before the rains, wait for the ground to dry, or move your aircraft base elsewhere. Make the existing rain icon matter when siting **new** Airfield I works on both sides. Leave operating fields, upgrades, stock prices and combat penalties alone. Unlike upkeep, this needs no new resource debit. [E74](docs/tests/E74.md): rain blocked Mazerny. The same player built and retained Air Field I for 300 Gold at dry Fumay. This verifies one German siting decision, not a whole seasonal system. [P85 and P85b](docs/tests/E75.md) repeated the price contrast but neither reached June. Waiting for dry ground remains unproven. Close this method. Check both sides and the native buyer before claiming parity. Keep out of integrated builds until parity is checked.
 
-### Integration check · relieve the HQ garrison
-
-#### Commissioning a depot
+### Commissioning a depot
 
 **21 Dec · slot 2, behind Deep Front.** Test whether the player can pay for a site now but must wait two turns to open it. Codex cleared consideration of N1, not a revival of the old packages. Instead of asking the engine to delay construction or offer a level zero site, sell the normal first level with **zero capacity**. Use the build signal to lock the next level in that town. In May and June, require an actual padlock and no pipeline after reselection. In July the player must commission the depot manually, at no further cost, to reach 400. [E74](docs/tests/E74.md) proved only a regional ban, not a purchase signal, upgrade lock or timer. A silent callback or instant opening fails the method. No DLL, second debit, made-up delivery or automatic click. Ordinary depots stay in player builds.
 
 **Cut both depot methods.** [E28](docs/tests/E28.md): working capacity in May, despite the two-turn name. [E29](docs/tests/E29.md): both empty towns offered ordinary Depot I for 400, not the 600 site. Correct stop before payment. Neither the 0/0 readings nor a loaded mod establish a paid site. No further package on either method and no engine-limit inference. Ordinary depots outside the new N1 test.
+
+### Integration check · relieve the HQ garrison
 
 [Day 7](docs/tests/E105.md) reached Central deployment at Belleau. Esc cancelled the preview, but not within ten seconds. No movement test or repeat on that seal. Keep Relief on its played code, separate from new campaign saves and Bread. [Day 6](workers/P97-contract.md) repeated the [combined kit](docs/TRIAL.md) from tagged master. [P78/E68](docs/tests/E68.md) showed Central movement at Bellicourt without the campaign order. Glare obscured part of the trench and immediate cancellation was not proved. No full certification. The earlier [trial check](docs/tests/E48.md) also shows bright patches (P58 `live09`). [P97/E87](docs/tests/E87.md): Glare hid the soldiers in the lower arm as they started to climb out, but they moved and formed up in the open. Use the marker and cover readout. No third Bellicourt visibility check. The **Day 4.2** archive and separate [play card](docs/OWNER-TRIAL.md) are historical. No rebuild for the Belleau wording or Relief display risks. Identical gameplay files do not make two ZIPs interchangeable.
 

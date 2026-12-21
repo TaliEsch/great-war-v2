@@ -1,4 +1,4 @@
-# Lead handoff · 21 Dec 2026 · 14:40 UTC
+# Lead handoff · 21 Dec 2026 · 15:10 UTC
 
 ## Current state
 - **[7/14 mechanics](PROGRESS.md), 0/8 complete systems.** [Volunteer railheads](docs/tests/E92.md) and [Bread for Amiens](docs/tests/E104.md) verified since yesterday’s rotation. Next growth due **23 Dec 01:13 UTC**. No milestone credit. Full Deep Front verification by then is at risk.
@@ -23,7 +23,7 @@
 ## Next actions in order
 1. P108o/p recovered the wound on the advance. P108t/u recovered the held dig after restart, restored HP and garrisoned it. Codex confirmed both. Require [both joints](docs/tests/line.md) after P108q stopped at the second build, and a separate unrelated-save control. No turn until attachments and rollback are safe.
 2. Gemini runs the guarded extension tests. Use `../DLL-HANDOFF.md` to confirm availability first, even for ordinary play. Never overlap. No changes to active runner files.
-3. Slot 2 after Deep Front: one paid Level I site in Amiens, control Montdidier. Verify the lock until July and the free manual upgrade, not just a name or one purchase. No dispatch before the plan and normal P/E gates. No revival of E28 timing or E29 level zero.
+3. Slot 2 after Deep Front: pay for a site at Amiens in May, then at Montdidier in June. Keep Villers-Bretonneux as the operating control. Verify the lock until July and the free manual upgrade, not just a name or one purchase. No dispatch before the plan and normal P/E gates. No revival of E28 timing or E29 level zero.
 
 ## Operational pins
 - **D10 spent in P120, restored 09:11:59 UTC, peak 76.125°C, 66/66 logs:** `c511c8655005`, `work/TEST-7qvs6zlm/V2-TEST-joints-c511c8655005.zip`, SHA-256 `6bcd5079b444dbb69321aad1c1468fdb66d78ca67c2802a3c794cdda9a17c51e`, 15/15 internal hashes, 13 mod files. General **V2_TEST joints**, tile **JOINTS / D10**. P118 has the same name but **FIELD / JOINTS**. Never trust Loaded alone.
