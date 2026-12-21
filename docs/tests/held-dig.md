@@ -36,3 +36,5 @@ A missing census is unknown, not absence. This probes two saves from the same ca
 Gemini loaded the post-battle save B with both 98-row reports intact and the wound staged. Loading A immediately cleared the pending work. At deployment tick ten all 47 French works matched the baseline by value. The wounded site was bare in the roster and close view, with no restoration, rearm or health write. Exit and restoration were clean.
 
 **Whole-field equality was not met.** The first opening had 97 firing works, not 96. B added one paid French Basic. The second opening on A had 96 works. German works changed from 50 to 49, with different variants and eight occupancy changes. The opponent can build before the tenth callback. This is evidence for the specific French site, not proof that all differences were harmless or that other campaigns are isolated.
+
+Codex independently confirmed the two manual clears, French comparison, empty site, German count difference and clean restoration. Close this control without another run.

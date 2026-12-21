@@ -43,6 +43,8 @@ This plan and [ARCHITECTURE.md](ARCHITECTURE.md) are the project overview for ea
 
 **First advance from Verdun:** [E100](docs/tests/E100.md) located the old German command and side arrivals. On the [second field](maps/meuse/README.md) they become French positions. The old rear would cut a surviving trench, so reinforcements enter from the sides. The isolated navigation export is complete. Confirm both paths in play. Before a full transfer, test the actual defender works, including joints with the old HQ and any crossing the rear cut. A missing work or one collision rejects the layout.
 
+**Thionville depth 3 is blocked before the editor.** At −19,200 the shared strip is 296 of 776 rows, but a diagonal Basic centred at +4,420 qualifies and its end at +3,620 would land at −15,580, 60 past the edge. The offline lattice found 50 such candidates, 52 crossing communication links and 16 outside Basics reaching back in. These are candidate sites, not observed builds. Do not drop them by filtering on both ends. Moving only −17,600 instead includes unowned ground and exceeds 40%. Require a conflict-free cut or proof the offending sites and connections cannot occur. Keep the tested second field. Only then consider [one isolated Save As and native readback](maps/meuse/README.md#side-effects) on a new pinned recipe.
+
 **Three routes we could not verify:**
 
 - **Keep a captured trench.** [P82/E72](docs/tests/E72.md) recorded one empty German Basic changing hands at X before removals. Cancellation was late. [P87c/E77](docs/tests/E77.md) found a German company inside, so the rule refused transfer. Neither proves a return. Close X.
