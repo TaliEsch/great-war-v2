@@ -16,7 +16,7 @@
 ## Active slots
 
 1. **[Deep Front](docs/designs/deep-front.md#production-plan):** fixed maps by region and depth, then stock seasons. Preserve works and damage. Restored first on 18 Dec. Started 19 Dec 07:00:40 UTC, [P82](docs/tests/E72.md) exercised capture at 09:55. [P96/E86](docs/tests/E86.md): client crash. [S1](docs/tests/E93.md) lost the opponent after the [new trigger](ARCHITECTURE.md#switch-timing). Never launch the early seal. [Guarded DLL setup](OWNER-DECISIONS.md#20-dec--field-switch-and-lua-bridge), same mechanic. Defer wire. [P108i](docs/tests/advance.md) placed one trench. Visible damage, connected works, paid turning, both side entrances, depth reversal and save isolation remain.
-1. **[Deep Front](docs/designs/deep-front.md#production-plan):** fixed maps by region and depth, then stock seasons. Preserve works and damage. Restored first on 18 Dec. Started 19 Dec 07:00:40 UTC, [P82](docs/tests/E72.md) exercised capture at 09:55. [P96/E86](docs/tests/E86.md): client crash. [S1](docs/tests/E93.md) lost the opponent after the [new trigger](ARCHITECTURE.md#switch-timing). Never launch the early seal. [Guarded DLL setup](OWNER-DECISIONS.md#20-dec--field-switch-and-lua-bridge), same mechanic. Defer wire. [P108i](docs/tests/advance.md) placed one trench. Visible damage, connected works, paid turning, both side entrances, depth reversal and save isolation remain.
+2. **[Depot commissioning](PLAN.md#commissioning-a-depot) · N1.** Better AI trial closed. Next expected mechanic: one paid site, two locked turns, then free manual commissioning, P122 target 21 Dec after Deep Front. E28/E29 stay cut. No change to the growth deadline. The old AI clock is historical.
 
 ## Latest results · 21 Dec UTC
 
