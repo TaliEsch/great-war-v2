@@ -65,6 +65,7 @@ probes=(
     mod/Data/luaversions/current/lua/MapScripts/V2_Joints.lua
     tools/lua/V2_TESTDeploy.lua
     tools/lua/V2_TESTLinks.lua
+    tools/lua/V2_TESTEntrench.lua
     mod/Data/luaversions/current/lua/MapScripts/V2_Commission.lua
 )
 "$lua" tools/lint/selene-std.lua "$out" "${probes[@]}" "${files[@]}"
@@ -107,9 +108,10 @@ accept 35 'Misc.StartTacticalStrategicGameEvent("V2_TURN_AT_X")'
 forbid 35 'return V2Engine.Remove_Structure'
 forbid 35 'return PGServer.Modify_Player_Currency'
 forbid 35 'return PGGame.Get_Player_Supply'
-accept 40 'return PGServer.Add_Strategic_Region_Effect("STRATEGIC_REGION_34", "V2_Region_Effect_Depot_Constructing")'
-forbid 40 'return PGServer.Modify_Player_Currency'
-forbid 40 'return V2Engine'
+accept 41 'return PGServer.Add_Strategic_Region_Effect("STRATEGIC_REGION_34", "V2_Region_Effect_Depot_Constructing")'
+forbid 41 'return PGServer.Modify_Player_Currency'
+forbid 41 'return V2Engine'
+forbid 41 'return Misc.GiveTacticalSupply'
 forbid 34 'return PGServer.Add_Strategic_Region_Effect'
 forbid 0 'return PGServer.Remove_Strategic_Region_Effect'
 accept 34 'return PGServer.Start_Strategic_Event("EVENT_V2_AMIENS_BREAD")'
@@ -366,6 +368,14 @@ for bad in require os io debug PGGame PGServer V2Engine.Set_Object_Health V2Engi
     forbid 39 "return $bad"
 done
 forbid 39 'V2Engine.Get_Trench_Links = nil' W122 incorrect_standard_library_use
+
+accept 40 'return Misc.GiveTacticalSupply(nil, 24)'
+reject incorrect_standard_library_use 'return Misc.GiveTacticalSupply(nil, "24")' check_selene 40 -
+for i in {0..39}; do forbid "$i" 'return Misc.GiveTacticalSupply'; done
+for bad in os io debug PGServer V2Engine MapData Set_Player_Currency PGGame.Set_Player_Currency; do
+    forbid 40 "return $bad"
+done
+forbid 40 'Misc.GiveTacticalSupply = nil' W122 incorrect_standard_library_use
 
 # Collect both sets of diagnostics even during the initial cleanup.
 status=0

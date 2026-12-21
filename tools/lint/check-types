@@ -48,6 +48,7 @@ while IFS= read -r -d '' file; do
         tools/lua/V2_TESTSweep.lua) vm=sweep ;;
         tools/lua/V2_TESTDrill.lua) vm=drill ;;
         tools/lua/V2_TESTParapet.lua) vm=parapet ;;
+        tools/lua/V2_TESTEntrench.lua) vm=entrench ;;
         tools/lua/V2_TESTPlace.lua) vm=place ;;
         tools/lua/V2_TESTLinks.lua) vm=links ;;
         tools/lua/V2_TESTWound.lua) vm=wound ;;
@@ -211,6 +212,7 @@ check advance advance
 check sweep sweep
 check parapet parapet
 check drill map objectives load front drill
+check entrench objectives entrench
 check place map load place
 check links links
 check wound wound

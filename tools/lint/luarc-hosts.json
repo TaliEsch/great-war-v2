@@ -49,6 +49,11 @@
         "PGGame": "{Get_Player_Supply: (fun(player: userdata): integer?), Get_Player_Currency: (fun(player: userdata): integer?)}",
         "Misc": "{ListBoxText_Set_Text: fun(group: string, row: string, text: string, translate: boolean)}"
     },
+    "entrench": {
+        "require": "fun(name: string): any",
+        "PGGame": "{Get_Player_Currency: (fun(player: userdata): integer?), Get_Player_Faction: (fun(player: userdata): string?)}",
+        "Misc": "{ListBoxText_Set_Text: (fun(group: string, row: string, text: string, translate: boolean)), GiveTacticalSupply: (fun(player: userdata, amount: 24))}"
+    },
     "place": {
         "Get_Is_Campaign": "fun(): boolean",
         "Get_Is_Human_Attacker": "fun(): boolean",

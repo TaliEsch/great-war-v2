@@ -146,6 +146,11 @@ files['tools/lua/V2_TESTDrill.lua'] = {
         Phase01_ObjectiveObjects = {fields = {Bonus_02 = objective}},
         Misc = {fields = {'ListBoxText_Set_Text'}}}
 }
+files['tools/lua/V2_TESTEntrench.lua'] = {
+    read_globals = {'require', PGGame = {fields = {'Get_Player_Currency','Get_Player_Faction'}},
+        Phase01_ObjectiveObjects = {fields = {Bonus_02 = objective}},
+        Misc = {fields = {'ListBoxText_Set_Text','GiveTacticalSupply'}}}
+}
 files['tools/lua/V2_TESTPlace.lua'] = {
     globals = {'FillTrenchDataByInstance','SetObjectiveText'},
     read_globals = {'require','Get_Is_Campaign','Get_Is_Human_Attacker','Is_Player_Human','Get_Instance_Name',
