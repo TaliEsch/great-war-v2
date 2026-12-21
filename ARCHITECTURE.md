@@ -10,7 +10,7 @@
 2. MapScripts adapt engine events. Core routes plain facts to rules; adapters own handles and confirm effects.
 3. [Deep Front](#deep-front) needs native progress, a map per level and durable works. P108i placed one Basic. P108l preserved damage. [P108o/p](docs/tests/restart.md) repeated that after restart. P108q read both original joints. June’s census failed after a connector changed. The [point query](docs/tests/E110.md) returned neither expected neighbour.
 4. [Bread for Amiens](#home-front--bread-for-amiens) and [Volunteer railheads](#volunteer-railheads) each verified one choice. [Field Trials](#field-trials) and [scouting](#offensive-preparation--one-intelligence-section) verified one choice each.
-5. [AI](#better-ai-and-fair-difficulty) gets one repair check at French Woods before further AI campaign tests. Tactical file opens do not establish a strategic hook.
+5. [AI](#better-ai-and-fair-difficulty) delivered a persona during deployment at French Woods. Test campaign defence separately. Tactical file opens do not establish a strategic hook.
 6. [Tools](#developer-tools-by-subject) are grouped by subject. Maps are recipes and data, not new field Python.
 7. [Packaging](#build-and-play-boundary) separates daily/player and TEST. Keep the exact [former candidate](docs/TRIAL.md) for reference.
 8. The [guard](#runner-ownership-and-migration) alone stages private runs, captures logs, removes the kit and restores saves. P plays non-DLL tests; E grades. Gemini handles DLL Step runs.
@@ -211,7 +211,7 @@ Use the same quote, eligibility, affordability and settlement rules for human an
 
 ### Better AI and fair difficulty
 
-**[P123](workers/P123-contract.md) · Soldier skirmish only.** One corrected TEST archive, one 35-minute claim instead of P121’s spent 40. P123 stopped before the first view. P123b stopped on the ordinary notice. Allow the existing checked notice segment once. P123c stopped in deployment on an optional text search. Rehearse commands offline, no searches during play. Only the fresh P123d evidence ID and exact `2bbcfb12628c` AI basename with no fixture can use 35. Restore the ordinary guard after closure. Require ordered server pairs in the same battle for delegate, fortification and attack. Do not infer fair wallets, useful orders or clean timers from delivery. No campaign or save in this claim.
+**[P123](workers/P123-contract.md) → [P124](workers/P124-contract.md).** E113 identified Siege Breaker through the server receipt pairs on P123c. Deployment only. P123d stalled at startup. Reuse the exact `2bbcfb12628c` AI archive in a fresh Soldier campaign, 35 minutes only on P124, no fixture. Restore the ordinary guard after closure. Separate entry, fortification and post-init defence receipts in the May server instance from the company losses and visible response to two pushes. Neither skirmish evidence nor a strategic binary substitutes for the defending profile. No save or reload in this claim.
 
 **[P121 offline fixes](docs/tests/ai-measure.md#offline-corrections).** Keep the private input digest unchanged. Apply reviewed Lua changes to the extracted tactical strategies in memory only. Use tracked enemy wire and the union of known attack targets and owned points. Guard delegate and imports before callback replacement. Verify the merged profile and role after initialization or reload, with a dependent acknowledgement and rollback on failed activation. Leave the independent yield-ground study and stock skirmish Supply alone.
 
