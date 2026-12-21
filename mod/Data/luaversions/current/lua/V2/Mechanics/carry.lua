@@ -181,6 +181,11 @@ local function shared(cfg, util)
         and util.integer(cfg.siteY, cfg.shift - cfg.height + 1, cfg.height - 1)
 end
 
+local function control(cfg)
+    return (cfg.controlHP == 800 or cfg.controlHP == 401.5)
+        and (cfg.restart == false or cfg.restart == true and cfg.controlHP == 401.5)
+end
+
 local function configured(cfg, util)
     return type(cfg.instance) == 'string'
         and #cfg.instance <= 64
@@ -190,13 +195,13 @@ local function configured(cfg, util)
         and cfg.previous == 0
         and util.integer(cfg.age, 1, 999)
         and cfg.limit == 128
-        and (cfg.controlHP == 800 or cfg.controlHP == 401.5)
+        and control(cfg)
         and util.integer(cfg.width, 1, 20000)
         and util.integer(cfg.height, 1, 20000)
         and shared(cfg, util)
 end
 
--- Only the temporary transfer may use a long string. Prefix never enters a saved slot.
+-- Only the temporary transfer may use a long string. Only short header copies may accompany the saved root.
 -- A rolling check detects accidental substitutions even when count and length still match.
 local function header(report, ticket, body)
     assert(type(ticket) == 'string' and #ticket <= 32 and ticket:match('^[%w_]+$'), 'invalid ticket')
@@ -229,6 +234,23 @@ function rule.encode(report, ticket, cfg, util)
     local text = header(report, ticket, body) .. '\n' .. body
     assert(#text <= 16384, 'packet too large')
     return text
+end
+
+-- Two field receipts, not a second copy of either packet. Bind both halves to
+-- one return ticket. The rolling checks are for accidental changes only.
+---@param state V2CarryState
+---@param ticket string
+---@param cfg V2CarryData
+---@param util V2Util
+---@return string, string
+function rule.stamps(state, ticket, cfg, util)
+    assert(cfg.restart and state.opening and state.report, 'missing restart field')
+    local function stamp(report)
+        local line = rule.encode(report, ticket, cfg, util):match('^[^\n]+')
+        assert(line and #line < 128, 'oversized header')
+        return line
+    end
+    return stamp(state.opening), stamp(state.report)
 end
 
 ---@param text string

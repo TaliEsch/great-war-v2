@@ -949,6 +949,7 @@ TEST_GUIDE = "docs/tests/fast-return.md"
 REVISIT_GUIDE = "docs/tests/revisit.md"
 ADVANCE_GUIDE = "docs/tests/advance.md"
 DAMAGE_GUIDE = "docs/tests/damage.md"
+RELOAD_GUIDE = "docs/tests/restart.md"
 CARRY_GUIDE = "docs/tests/carry.md"
 BREAD_GUIDE = "docs/tests/bread.md"
 TOKEN_GUIDE = "docs/tests/token.md"
@@ -1316,8 +1317,9 @@ def carry_archive(rev, out, validate):
     return _test_archive(rev, out, files, "carry", validate)
 
 
-def advance_files(rev, *, damage=False):
+def advance_files(rev, *, damage=False, restart=False):
     """Permit one earned-ground trial; never instrument the other stock date as the new field."""
+    require(not restart or damage)
     files = _offer_observer(rev, "Carry")
     folder = LUA + "MapScripts/"
     old = ET.fromstring(files[FRONT_LEAVES])
@@ -1345,6 +1347,9 @@ def advance_files(rev, *, damage=False):
         data = LUA + "V2/Mechanics/carryData.lua"
         require(files[data].count(b"controlHP = 800,") == 1)
         files[data] = files[data].replace(b"controlHP = 800,", b"controlHP = 401.5,")
+        if restart:
+            require(files[data].count(b"restart = false,") == 1)
+            files[data] = files[data].replace(b"restart = false,", b"restart = true,")
     files[a] = files[a].replace(observer, observer[:-1] + b",require('MapScripts.V2_TESTSweep')" + adapter + b")")
     if damage:
         adapter += b",require('MapScripts.V2_TESTDeploy')"
@@ -1352,7 +1357,15 @@ def advance_files(rev, *, damage=False):
         b"require('MapScripts.V2_TESTGround')('ADVANCE')\n"
         b"require('MapScripts.V2_TESTPlace')(require('MapScripts.V2_TESTWork')" + adapter + b")\n"
     )
-    if damage:
+    if restart:
+        _test_identity(
+            files,
+            "c6",
+            "Allied 1916. Save after taking one star. Restart before June.",
+            "RELOAD   /   X",
+            "THIONVILLE    /    TWO RUNS",
+        )
+    elif damage:
         _test_identity(
             files,
             "c4",
@@ -1371,15 +1384,16 @@ def advance_files(rev, *, damage=False):
     return files
 
 
-def advance_archive(rev, out, validate, *, damage=False):
+def advance_archive(rev, out, validate, *, damage=False, restart=False):
     """Seal only the pinned editor export, never unbaked preview or skirmish navigation."""
     field = import_module("tools.maps.mapformat.advance")
     assets, layout = "maps/meuse/field.json", "maps/bezonvaux/advance.json"
     docs = snapshot(rev, [assets, layout])
-    files = advance_files(rev, damage=damage)
+    files = advance_files(rev, damage=damage, restart=restart)
     layers = field.baked(WORK / "advance", docs[assets], docs[layout], WORK / "game/ModTools/src")
     require(files.keys().isdisjoint(layers))
-    return _test_archive(rev, out, files | layers, "c4" if damage else "c3", validate)
+    mode = "c6" if restart else "c4" if damage else "c3"
+    return _test_archive(rev, out, files | layers, mode, validate)
 
 
 def salvage_files(rev):
@@ -1749,6 +1763,7 @@ def _test_archive(rev, out, files, name, validate):
         "c1": REVISIT_GUIDE,
         "c3": ADVANCE_GUIDE,
         "c4": DAMAGE_GUIDE,
+        "c6": RELOAD_GUIDE,
         "carry": CARRY_GUIDE,
         "switch": SWITCH_GUIDE,
         "omit": SWITCH_GUIDE,

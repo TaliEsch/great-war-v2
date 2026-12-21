@@ -65,6 +65,9 @@ local function arrival(confirm, env, fixture, root, path, load, link, fault, imp
     end
     local calls = 0
     game.Get_Player_Supply = function(side)
+        if link.deployed and (fault == 'P108l' and side == b or fault == 'late cost' and side == a) then
+            return 818
+        end
         if calls > 0 and fault == 'charged' then
             return 100
         end
@@ -74,6 +77,13 @@ local function arrival(confirm, env, fixture, root, path, load, link, fault, imp
         return name == 'PLAYER_COMMAND_TRENCH' and left or right
     end
     function game.Collect_Objects_By_Classification(set)
+        if link.deployed and link.tick == 10 then
+            if fault == 'P108l' or fault == 'south' then
+                ends({ x = -1200, y = fault == 'south' and -8000 or 8000 }, 35)
+            elseif fault == 'new end' then
+                objects[#objects].id = 37
+            end
+        end
         set.objects = objects
     end
     env.PG, env.PGGame, env.MapData, env.V2Engine = { IsLoad = fault == 'reload' }, game, map, link
@@ -194,6 +204,40 @@ local function wounds(link, fault)
     return writes
 end
 
+-- A cold load has neither the old ticket in RAM nor a pending battle.
+local function restart_field(confirm, link, log, boot, result, fault)
+    confirm(log[#log] == 'C6 saved pair R32_61' and result.before ~= result.after)
+    confirm(not link.KV_Get('c3.ticket') and not link.KV_Get('c3.first') and not link.KV_Get('c3.last'))
+    link.KV_Clear()
+    local data = result.root.slots.carry.data
+    if fault == 'swapped' then
+        result.before, result.after = result.after, result.before
+    elseif fault == 'missing stamp' then
+        result.before = nil
+    elseif fault == 'retagged' then
+        result.ticket = 'R32_62'
+    elseif fault == 'changed row' then
+        data.report.rows[2] = data.report.rows[2]:gsub('|F1|', '|F2|')
+    elseif fault == 'changed order' then
+        data.opening.rows[1], data.opening.rows[2] = data.opening.rows[2], data.opening.rows[1]
+    end
+    local loaded = boot(result)
+    confirm(loaded and not loaded.before and not loaded.after, fault)
+    return loaded
+end
+
+local function matched(confirm, link, log, loaded, fault)
+    confirm(log[#log - 1] == 'C6 matched R32_61', fault)
+    for _, target in ipairs({ { 'first', 'opening' }, { 'last', 'report' } }) do
+        local body = link.KV_Get('c3.' .. target[1])
+        local rows = loaded.root.slots.carry.data[target[2]].rows
+        confirm(body:match('^[^\n]+\n(.*)') == table.concat(rows, '\n') .. '\n')
+    end
+    if fault == 'P108l' then
+        confirm(link.KV_Get('c3.ticket') == 'R32_61')
+    end
+end
+
 return function(trial, confirm, root, source, host, factory, mailbox, begin, path, imports, mode)
     local function count(writes, attempts, arrived, fault)
         if not writes then
@@ -202,12 +246,20 @@ return function(trial, confirm, root, source, host, factory, mailbox, begin, pat
         confirm(#writes == (arrived and attempts or math.min(attempts, 1)), fault)
         confirm((not writes[1] or writes[1] == 13) and (not writes[2] or writes[2] == 31), fault)
     end
+    local function mismatch(log, expected, fault)
+        confirm(log[#log] == 'C3 ' .. expected .. ' mismatch', fault)
+        if fault == 'new end' or fault == 'south' then
+            confirm(log[#log - 1] == 'C3 settled supply=1125/1120', fault)
+        end
+    end
     local function verify(log, expected, fault, damaged)
-        if damaged and not expected then
+        if fault == 'P108l' then
+            confirm(log[#log] == 'C3 settled exact' and log[#log - 1] == 'C3 settled supply=1125/818')
+        elseif damaged and not expected then
             confirm(log[#log] == 'C3 settled exact' and log[#log - 9] == 'C3 immediate exact', fault)
             confirm(log[#log - 20] == 'C3 ready exact' and log[#log - 29] == 'C3 pristine exact', fault)
         elseif expected == 'restore' or expected == 'settled' then
-            confirm(log[#log] == 'C3 ' .. expected .. ' mismatch', fault)
+            mismatch(log, expected, fault)
         elseif expected == 'pristine' or expected == 'immediate' then
             confirm(log[#log] == 'C3 ' .. expected .. ' exact', fault)
         elseif not expected then
@@ -216,13 +268,14 @@ return function(trial, confirm, root, source, host, factory, mailbox, begin, pat
                 table.concat(log, '; ')
             )
         elseif expected == 'mismatch' then
-            confirm(log[#log] == 'C3 deploy mismatch', fault)
+            mismatch(log, 'deploy', fault)
         else
             confirm(log[#log] == 'C3 placement failed', fault)
         end
     end
-    local function run(fault, expected, damaged, attempts)
+    local function run(fault, expected, damaged, attempts, restart)
         local link, log, settle = mailbox(confirm, fault)
+        link.restart = restart == true
         local requests = 0
         function link.Set_Native_Recreate(allow)
             confirm(allow == false and not link.Is_Tactical_Return())
@@ -239,6 +292,7 @@ return function(trial, confirm, root, source, host, factory, mailbox, begin, pat
         local function boot(saved)
             return trial({
                 wound = damaged,
+                restart = link.restart,
                 link = link,
                 probe = root .. 'V2_TESTAdvance.lua',
                 reload = saved ~= nil,
@@ -295,11 +349,19 @@ return function(trial, confirm, root, source, host, factory, mailbox, begin, pat
         first_battle()
         count(writes, attempts, false, fault)
         local result = boot(saved)
+        if restart and result and result.after then
+            confirm(requests == 0, 'armed before a load')
+            result = restart_field(confirm, link, log, boot, result, fault)
+        end
         if expected == 'no staging' then
             return unstaged(result)
         end
         confirm(requests == 1 and result.root.slots.carry.data.opening.rows[2], table.concat(log, '; '))
-        confirm(log[#log - 1] == 'C3 strip 1/1 work 13', table.concat(log, '; '))
+        if restart then
+            matched(confirm, link, log, result, fault)
+        else
+            confirm(log[#log - 1] == 'C3 strip 1/1 work 13', table.concat(log, '; '))
+        end
         if fault == 'after return' then
             reloaded(result)
             return
@@ -316,6 +378,32 @@ return function(trial, confirm, root, source, host, factory, mailbox, begin, pat
             confirm(log[#log - 1] == 'C4 restore id=31 accepted=true hp=unknown')
         end
         verify(log, expected, fault, damaged)
+    end
+    if not source or mode == 'c6' then
+        for _, fault in ipairs({
+            'lost origin',
+            'strip log',
+            'manual',
+            'swapped',
+            'missing stamp',
+            'retagged',
+            'changed row',
+            'changed order',
+            'lost receipt',
+        }) do
+            run(fault, 'no staging', true, 1, true)
+        end
+        run('after return', nil, true, 1, true)
+        run('P108i', nil, true, 2, true)
+        run('P108l', nil, true, 2, true)
+        for _, fault in ipairs({ 'new end', 'late cost', 'south', 'late repair' }) do
+            run(fault, 'settled', true, 2, true)
+        end
+        run('charged', 'blocked damage', true, 1, true)
+        run('conflict', 'no request', true, 1, true)
+        if source then
+            return
+        end
     end
     if not source or mode == 'c4' then
         run('lost origin', 'no staging', true, 1)

@@ -19,6 +19,7 @@
 
 ## Latest results · 21 Dec UTC
 
+- 09:53 · [C6](docs/tests/restart.md) recovered both reports and the wound in offline Lua tests. Missing stamps, reordered rows or lost ends blocked acceptance. Await two real sessions.
 - 09:12 · [P120/E110](docs/tests/E110.md) found the three Basics, but all four directions returned `00`. Close the reader, not evidence of disconnection.
 - 08:44 · [P108l](docs/tests/damage.md#deployment-result--21-dec) retained 401.5/800 on the second field. Claude confirmed. No visible difference. The opponent built farther north.
 - 07:54 · [E109](docs/tests/E109.md) failed P119 and P119b separately. Both stopped on the startup notice, both restored. No reading.
