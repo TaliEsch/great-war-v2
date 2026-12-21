@@ -1035,7 +1035,10 @@ AI_INPUT = "b384525abc869b76b8950d72ea84db34b7a1414d3b73b0a6a206e79b8c728356"
 
 def _study_files():
     """Closed, byte-pinned experiment, not a scan of the study or a player kit."""
-    roles = "battle_intent counterplay_doctrine fair_difficulty fortify_variety general_personas offensive_doctrine tactical_doctrine"
+    roles = (
+        "battle_intent counterplay_doctrine fair_difficulty fortify_variety "
+        "general_personas offensive_doctrine tactical_doctrine"
+    )
     strategies = (
         "attack_abort_rules attack_artillery_support attack_combined_arms attack_fix_rally_scouts attack_utils "
         "tactical_utils depth_belt_defense v2_adaptive_assault_v6 v2_counterplay_defense_v8 v2_fortify_variety "
@@ -1083,7 +1086,10 @@ def _witness(data):
         "    local measure = require('AI.V2_TESTPersona')\n"
         "    if not measure(HOST.active_strategy, ctx, params, is_reload, gd, require) then return false end\n"
     )
-    return (entry[:begin] + hook + entry[end:]).replace("dll_engine = V2Engine,", "dll_engine = nil,").encode()
+    out = (entry[:begin] + hook + entry[end:]).replace("dll_engine = V2Engine,", "dll_engine = nil,")
+    if "V2Engine" in out:
+        raise ValueError("unexpected engine reference")
+    return out.encode()
 
 
 def measure_archive(rev, out, validate):

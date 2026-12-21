@@ -1116,7 +1116,13 @@ class FinishTest(unittest.TestCase):
         with self._commanders(raw) as (out, expected):
             study = out.parent / "study"
             study.mkdir()
-            source = b"    -- Optional AI advantage toggle\n    free_vision_on = true\n    local params = {\n    pcall(HOST.active_strategy.install, ctx, params)\n    HOST.active_rpc_applied = raw_rpc\n"
+            source = (
+                b"    -- Optional AI advantage toggle\n    free_vision_on = true\n"
+                b"    local params = {\n        dll_engine = V2Engine,\n    }\n"
+                b"    pcall(HOST.active_strategy.install, ctx, params)\n    HOST.active_rpc_applied = raw_rpc\n"
+            )
+            with self.assertRaisesRegex(ValueError, "unexpected engine reference"):
+                package._witness(source + b"return V2Engine")
             table = ET.Element("GameConstants")
             fields = ET.SubElement(table, "GameConstantsClass")
             for mode in ("ProgressiveCampaign", "Historic", "Skirmish"):
@@ -1130,9 +1136,8 @@ class FinishTest(unittest.TestCase):
                 "Data/" + package.AI_FAIR: ET.tostring(table),
                 "Data/" + package.AI_LABELS: b"TEXT_TEST\tSoldier cheats\n",
             }
-            with patch.object(package, "AI_STUDY", study):
-                with self.assertRaises(FileNotFoundError):
-                    package._study_files()
+            with patch.object(package, "AI_STUDY", study), self.assertRaises(FileNotFoundError):
+                package._study_files()
             with (
                 patch.object(package, "ENTRY_SOURCES", expected),
                 patch.object(package, "_study_files", return_value=files),
@@ -1145,6 +1150,7 @@ class FinishTest(unittest.TestCase):
             self.assertEqual(ET.fromstring(kit[package.CONFIG])[0][0][0].text, Path(package.AI_FAIR).name)
             self.assertEqual(kit["Data/" + package.AI_FAIR].count(b">1.0<"), 15)
             self.assertNotIn("cheats", rows(kit)[1][3])
+            self.assertNotIn(b"V2Engine", kit[package.AI_ENTRY])
             self.assertNotIn(b"free_vision_on = true", kit[package.AI_ENTRY])
             self.assertIn(b"require('AI.V2_TESTPersona')", kit[package.AI_ENTRY])
             self.assertEqual(sum("/AI/V2_TEST_" in path for path in kit), 15)
