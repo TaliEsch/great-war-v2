@@ -66,6 +66,7 @@ probes=(
     tools/lua/V2_TESTDeploy.lua
     tools/lua/V2_TESTLinks.lua
     tools/lua/V2_TESTEntrench.lua
+    mod/Data/luaversions/current/lua/MapScripts/V2_Commission.lua
 )
 "$lua" tools/lint/selene-std.lua "$out" "${probes[@]}" "${files[@]}"
 # Resolve custom standards only in private scratch, not from the project tree.
@@ -107,6 +108,12 @@ accept 35 'Misc.StartTacticalStrategicGameEvent("V2_TURN_AT_X")'
 forbid 35 'return V2Engine.Remove_Structure'
 forbid 35 'return PGServer.Modify_Player_Currency'
 forbid 35 'return PGGame.Get_Player_Supply'
+accept 41 'return PGServer.Add_Strategic_Region_Effect("STRATEGIC_REGION_34", "V2_Region_Effect_Depot_Constructing")'
+forbid 41 'return PGServer.Modify_Player_Currency'
+forbid 41 'return V2Engine'
+forbid 41 'return Misc.GiveTacticalSupply'
+forbid 34 'return PGServer.Add_Strategic_Region_Effect'
+forbid 0 'return PGServer.Remove_Strategic_Region_Effect'
 accept 34 'return PGServer.Start_Strategic_Event("EVENT_V2_AMIENS_BREAD")'
 forbid 34 'return PGServer.Set_Player_Currency'
 forbid 34 'return V2Engine'

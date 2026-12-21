@@ -366,10 +366,12 @@ DEPOT_FACTIONS = ("Faction1_Strategic", "Faction2_Strategic")
 DEPOT_TECH = "TECH_NODE_Storage_And_Preservation_1"
 
 
-def _unlocks(*, site):
+def _unlocks(*, site=False, ready=False):
     """The entire collection being replaced, before or after adding the site."""
-    opening = '<FactionBuildableTypesUnlocked overwrite="">' if site else "<FactionBuildableTypesUnlocked>"
+    opening = '<FactionBuildableTypesUnlocked overwrite="">' if site or ready else "<FactionBuildableTypesUnlocked>"
     types = (f"<entry>{SITE_ID}</entry>" if site else "") + f"<entry>{DEPOT_ID}</entry>"
+    if ready:
+        types += f"<entry>{READY_ID}</entry>"
     entries = (f"<entry><Faction>{name}</Faction><Types>{types}</Types></entry>" for name in DEPOT_FACTIONS)
     return opening + "".join(entries) + "</FactionBuildableTypesUnlocked>"
 
@@ -453,11 +455,6 @@ def _depot_request(*, historical):
             "<StrategicStructureComponent><TurnsToBuild>2</TurnsToBuild></StrategicStructureComponent>"
             "</ObjectTypeClass></ObjectTypeList>"
         )
-    factions = "".join(
-        f'<ObjectTypeClass Name="{name}" Modify=""><FactionComponent><BuildableStrategicStructureObjects append="">'
-        f"<entry>{SITE_ID}</entry></BuildableStrategicStructureObjects></FactionComponent></ObjectTypeClass>"
-        for name in DEPOT_FACTIONS
-    )
     return (
         f'<ObjectTypeList><ObjectTypeClass Name="{SITE_ID}" Classification="StrategicStructure" Variant="{DEPOT_ID}">'
         "<EncyclopediaComponent><ObjectNameTextID>TEXT_V2_DEPOT_SITE</ObjectNameTextID>"
@@ -465,9 +462,23 @@ def _depot_request(*, historical):
         "<EncyclopediaDescriptionTextID>TEXT_V2_DEPOT_SITE_DESC</EncyclopediaDescriptionTextID></EncyclopediaComponent>"
         "<StrategicStructureComponent><Level>0</Level><RegionSupplyCapModifier>0</RegionSupplyCapModifier>"
         "<EnemyEspionageTheftSupplyReduction>0</EnemyEspionageTheftSupplyReduction><TurnsToBuild>0</TurnsToBuild>"
-        f"<UpgradesTo>{DEPOT_ID}</UpgradesTo></StrategicStructureComponent></ObjectTypeClass>{factions}"
-        f'<ObjectTypeClass Name="{DEPOT_TECH}" Modify=""><TechTreeNodeComponent>{_unlocks(site=True)}'
-        "</TechTreeNodeComponent></ObjectTypeClass></ObjectTypeList>"
+        f"<UpgradesTo>{DEPOT_ID}</UpgradesTo></StrategicStructureComponent></ObjectTypeClass>{_depot_access(SITE_ID)}"
+        "</ObjectTypeList>"
+    )
+
+
+def _depot_access(extra):
+    """Apply the same extra build registration to both factions and their shared unlock."""
+    require(extra in (SITE_ID, READY_ID))
+    factions = "".join(
+        f'<ObjectTypeClass Name="{name}" Modify=""><FactionComponent><BuildableStrategicStructureObjects append="">'
+        f"<entry>{extra}</entry></BuildableStrategicStructureObjects></FactionComponent></ObjectTypeClass>"
+        for name in DEPOT_FACTIONS
+    )
+    unlocks = _unlocks(site=extra == SITE_ID, ready=extra == READY_ID)
+    return (
+        f'{factions}<ObjectTypeClass Name="{DEPOT_TECH}" Modify=""><TechTreeNodeComponent>{unlocks}'
+        "</TechTreeNodeComponent></ObjectTypeClass>"
     )
 
 
@@ -956,6 +967,7 @@ HELD_GUIDE = "docs/tests/held-dig.md"
 RELOAD_GUIDE = "docs/tests/restart.md"
 ROSTER_GUIDE = "docs/tests/roster.md"
 CARRY_GUIDE = "docs/tests/carry.md"
+COMMISSION_GUIDE = "docs/tests/commission.md"
 BREAD_GUIDE = "docs/tests/bread.md"
 TOKEN_GUIDE = "docs/tests/token.md"
 TOKEN_PIN = (
@@ -2026,25 +2038,95 @@ def turn_stock(src):
     )
 
 
-def bread_archive(rev, out, validate):
-    """One stock campaign script binding and one native event, with no reward code in Lua."""
+def _allied_files(rev, rule, binding_name):
     name = _allied_instance()
-    event = "Data/XML/V2_Bread.xml"
-    entry = "Data/XML/V2_Bakers.xml"
-    label_source = "mod/Data/Text/V2_Bread.tsv"
-    modules = (*CORE_MODULES, "Mechanics/bread", "Mechanics/breadData")
-    paths = [META, event, entry, LUA + "MapScripts/V2_Bread.lua", *(f"{LUA}V2/{m}.lua" for m in modules)]
+    event = f"Data/XML/V2_{rule.title()}.xml"
+    entry = f"Data/XML/V2_{binding_name}.xml"
+    label_source = f"mod/Data/Text/V2_{rule.title()}.tsv"
+    modules = (*CORE_MODULES, f"Mechanics/{rule}", f"Mechanics/{rule}Data")
+    paths = [META, event, entry, LUA + f"MapScripts/V2_{rule.title()}.lua", *(f"{LUA}V2/{m}.lua" for m in modules)]
     blobs = snapshot(rev, [label_source, *("mod/" + path for path in paths)])
     files = {path: blobs["mod/" + path] for path in paths}
     (binding,) = ET.fromstring(files[entry])
     require(binding.attrib == {"Name": name, "Modify": ""})
-    require(binding.findtext("LuaMapScriptName") == r"lua\MapScripts\V2_Bread.lua")
+    require(binding.findtext("LuaMapScriptName") == rf"lua\MapScripts\V2_{rule.title()}.lua")
+    if rule == "commission":
+        require(binding.findtext("StrategicRegionsFileName") == r"Strategic\V2_Regions_1916.xml")
     links = ET.Element("ModConfigs")
     config = ET.SubElement(links, "ModConfig")
     for group, key in (("AdditionalGameObjectXMLFiles", event), ("AdditionalInstancesXMLFiles", entry)):
         ET.SubElement(ET.SubElement(config, group), "Entry").text = Path(key).name
     files[CONFIG] = xml_bytes(links)
     files[CSV] = english_table(fallback_labels(blobs[label_source]))
+    return files
+
+
+READY_ID = "STRATEGIC_STRUCTURE_V2_Supply_Depot_01_Ready"
+REGIONS = "Data/XML/Strategic/V2_Regions_1916.xml"
+REGION_DIGEST = "fbdbf907d4b5fa47308ba7335ece8ccf05fe3d3a3594ebd3a6f1256f975a5b3a"
+
+
+REGION_COUNT, TOWN_COUNT, OPEN_DEPOTS = 149, 105, 21
+
+
+def _commission_towns(root):
+    require(root.tag == "Regions" and len(root) == REGION_COUNT)
+    towns = []
+    existing = set()
+    for node in root:
+        region = int(node.get("Id"))
+        require(node.tag == "Region" and region not in existing)
+        existing.add(region)
+        name = node.findtext("ObjectTypeName").strip()
+        if name == f"Spacer_Region_{region}":
+            continue
+        require(name == f"Strategic_Region_{region}")
+        if region in (8, 34):
+            require(
+                node.findtext("StartingOwnerFaction").strip() == DEPOT_FACTIONS[0]
+                and node.find("StartingStructures") is None
+            )
+        towns.append(region)
+    require(len(towns) == TOWN_COUNT and {8, 34} <= set(towns))
+    return sorted(towns)
+
+
+def _commission_start(src):
+    depot_stock(src)
+    stock = (src / "xml/Strategic/Regions_1916.xml").read_bytes()
+    # Pin the complete resulting file, including untouched corps, spacers, owners and higher tiers.
+    require(stock.count(DEPOT_ID.encode()) == OPEN_DEPOTS)
+    campaign = stock.replace(DEPOT_ID.encode(), READY_ID.encode())
+    require(digest(campaign) == REGION_DIGEST)
+    return campaign
+
+
+def commission_archive(rev, out, validate):
+    """Pay for the works first. Preserve all already-open depots in the private Allied start."""
+    files = _allied_files(rev, "commission", "Works")
+    files[REGIONS] = _commission_start(WORK / "game/ModTools/src")
+    objects = "Data/XML/V2_Commission.xml"
+    tree = ET.fromstring(files[objects])
+    tree.extend(ET.fromstring(f"<ObjectTypeList>{_depot_access(READY_ID)}</ObjectTypeList>"))
+    files[objects] = xml_bytes(tree)
+    towns = _commission_towns(ET.fromstring(files[REGIONS]))
+    key = LUA + "V2/Mechanics/commissionData.lua"
+    controls = b"{ 8, 34 }"
+    require(files[key].count(controls) == 1)
+    files[key] = files[key].replace(controls, ("{ " + ", ".join(map(str, towns)) + " }").encode())
+    _test_identity(
+        files,
+        "commission",
+        "Pay for the site now. Open it two turns later at no extra cost.",
+        "DEPOT WORKS",
+        "ALLIED    /    1916",
+    )
+    return _test_archive(rev, out, files, "commission", validate)
+
+
+def bread_archive(rev, out, validate):
+    """One stock campaign script binding and one native event, with no reward code in Lua."""
+    files = _allied_files(rev, "bread", "Bakers")
     _test_identity(
         files,
         "bread",
@@ -2122,6 +2204,7 @@ def _test_archive(rev, out, files, name, validate):
         "joints": JOINTS_GUIDE,
         "drill": DRILL_GUIDE,
         "bread": BREAD_GUIDE,
+        "commission": COMMISSION_GUIDE,
         "token": TOKEN_GUIDE,
         "c1": REVISIT_GUIDE,
         "c3": ADVANCE_GUIDE,
