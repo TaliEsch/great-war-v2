@@ -1,4 +1,4 @@
-# Lead handoff · 21 Dec 2026 · 02:41 UTC
+# Lead handoff · 21 Dec 2026 · 03:47 UTC
 
 ## Current state
 - **[7/14 verified](PROGRESS.md), 0/8 complete systems.** Latest [Bread for Amiens](docs/tests/E104.md) 21 Dec 01:13 UTC. Growth due **23 Dec 01:13 UTC**.
@@ -16,8 +16,8 @@
 - [Engine condition](OWNER-DECISIONS.md#19-dec--deep-front-engine-condition): the owner accepted the two failed remap variants. Missing callback or setup stop is not failure. After an in-game bridge pass, cut features may use the Lua bridge. No sandbox escape, three-layer rule, signed installer for players. Owner-only builds may use the guarded local install. Separate modules require Claude’s verified engine-only finding **and** direction. One guarded host, C/C++ gates #400. [MPL-2.0 scope](NOTICE.md) #401, no publishing.
 
 ## Workers in flight
-- [P116/E106](workers/P116-contract.md) prepared, not released. Ordinary rehearsal only. No trench or Supply change.
-- [P115/E105](docs/tests/E105.md), P113/E103 and P114/E104 finished and retired. No active play claim. Ordinary slot available; coordinate before repinning.
+- [P117/E107](workers/P117-contract.md) prepared, not released. Last rehearsal kit. Require both prices **above** CHOOSE before any selection. No trench or Supply change.
+- [P116/E106](docs/tests/E106.md) failed at the offer, before either click. Neither signal tested. P115/E105 and both Bread pairs finished. No active play claim. Coordinate before repinning.
 - [P110/E100](docs/tests/E100.md) read the deployment sites. [P111b](docs/tests/E101.md) reproduced the crash without the link. Never replay that archive. [P112](docs/tests/E102.md) completed two ordinary writes but failed normal exit. All three pairs retired. P107e/f then passed the [restart control](docs/tests/token.md#result--20-dec) with short rows.
 - W90, P104 and E94 finished. [No receipts under the old method](docs/tests/E94.md). Do not replay it.
 - **P103/E93** [S1](workers/P103-contract.md) lost focus 09:27:22 before selecting forces. No Engage or switch. E93 confirmed independently. Owner authorized P103b only, now spent. P100–103 and E90–93 merged and retired.
@@ -30,7 +30,8 @@
 3. Every lead play-test requires fresh P/E agreement, separate releases, locks, guard, pause, build, seal and independent original marker viewer checks. One isolated offline foreground heavy claim. No concurrent work during play. Check exit, peak, drain, removal, restoration, launcher, manifest, coverage and report before grading release.
 
 ## Operational pins
-- **Day 7 spent, still pinned** `841309b5388a`, `work/integrated-gwj3wa6s/V2-integrated-841309b5388a.zip`, SHA-256 `2c599bf8c69085f15bb3bccf8c1092816ba950d69e96ac20bab9f25eaad69269`, 43/43 hashes. Normal exit, peak 79°C, restored 02:05:01 UTC, 66/66 logs.
+- **P116 spent, still pinned:** `2ea7bc953a09`, `work/TEST-fck_eyt7/V2-TEST-drill-2ea7bc953a09.zip`, SHA-256 `a680f44dbda2c18bb130a9f9c5ecf38f1e9c5533d01322ab3f41b1c4905231c8`, 23/23 hashes. Operator stop acknowledged, status 75, peak 83°C, restored 03:34:33 UTC, 66/66 logs.
+- **Day 7 spent** `841309b5388a`, `work/integrated-gwj3wa6s/V2-integrated-841309b5388a.zip`, SHA-256 `2c599bf8c69085f15bb3bccf8c1092816ba950d69e96ac20bab9f25eaad69269`, 43/43 hashes. Normal exit, peak 79°C, restored 02:05:01 UTC, 66/66 logs.
 - **Bread spent** ([both payments verified](docs/tests/E104.md)): `32d0cfb8e186`, `work/TEST-cqq7ighi/V2-TEST-bread-32d0cfb8e186.zip`, SHA-256 `6a0ca315ab98e4ce33999fbbcde976a204b37a67fe614ccee06e3ad4af9db9c5`, 17/17 hashes.
 - **P85/P85b spent:** `504d052aee54`, `work/TEST-j_i5qe61/V2-TEST-rain-504d052aee54.zip`, SHA-256 `7de99e86fb25b74315e465e9643e064e3e469dd5077f419fadd8888c2571fae7`. Both stopped safely on unread events. P85b already Loaded, restored 13:49:38 UTC, peak 84.25°C, 66/66.
 - **P104c spent:** `a78e1ce`, owner reports two receipts for two starts, clean withdrawal and restore. No map or gameplay claim.
