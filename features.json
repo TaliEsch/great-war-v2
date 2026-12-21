@@ -1,7 +1,6 @@
 {
   "pending_tests": {
-    "better_ai": "2026-12-18T08:57:53Z",
-    "home_front_choices": "2026-12-20T22:58:18Z"
+    "better_ai": "2026-12-18T08:57:53Z"
   },
   "mechanics": {
     "deep_front":            {"verified_in_game": false, "evidence": null, "utc": null, "evaluator": null},
@@ -11,7 +10,12 @@
       "utc": "2026-12-18T07:17:44Z",
       "evaluator": "E47"
     },
-    "home_front_choices":    {"verified_in_game": false, "evidence": null, "utc": null, "evaluator": null},
+    "home_front_choices": {
+      "verified_in_game": true,
+      "evidence": "docs/tests/E104.md",
+      "utc": "2026-12-21T01:13:00Z",
+      "evaluator": "E104"
+    },
     "offensive_preparation": {
       "verified_in_game": true,
       "evidence": "docs/tests/E83.md",
