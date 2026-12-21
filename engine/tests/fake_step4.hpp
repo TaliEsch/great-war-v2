@@ -540,7 +540,15 @@ inline bool register_and_trigger_before_cache(fake_step3::FakeVm& vm) {
 inline int verify_step4_log_only(fake_step3::FakeVm& vm) {
     using fake_step3::FakeVal;
     const FakeVal f_val{.type = bridge::kLuaTBoolean, .bool_val = 0};
-    if (!expect_err_prefix(vm, "Set_Native_Recreate", &f_val, 1, "ERR_LOG_ONLY")) {
+    const std::array<FakeVal, 3> scoped_args = {
+        {
+            {.type = bridge::kLuaTBoolean, .bool_val = 0},
+            {.type = bridge::kLuaTNumber, .num_val = 20.0},
+            {.type = bridge::kLuaTNumber, .num_val = 2.0},
+        },
+    };
+    if (!expect_err_prefix(vm, "Set_Native_Recreate", &f_val, 1, "ERR_LOG_ONLY") ||
+        !expect_err_prefix(vm, "Set_Native_Recreate", scoped_args.data(), 3, "ERR_LOG_ONLY")) {
         return 66;
     }
     const auto hp_args = make_hp_args(10.0, 400.0);
@@ -630,6 +638,97 @@ inline int verify_step4_tactical_return(fake_step3::FakeVm& vm) {
     return verify_step4_manual_load_resets(vm);
 }
 
+inline std::array<fake_step3::FakeVal, 3> make_scoped_recreate_args(bool allow, double region, double depth) {
+    return {
+        {
+            {.type = bridge::kLuaTBoolean, .bool_val = allow ? 1 : 0},
+            {.type = bridge::kLuaTNumber, .num_val = region},
+            {.type = bridge::kLuaTNumber, .num_val = depth},
+        },
+    };
+}
+
+inline int verify_step4_scoped_args(fake_step3::FakeVm& vm) {
+    const auto bad_count = make_scoped_recreate_args(false, 20.0, 2.0);
+    const auto bad_true = make_scoped_recreate_args(true, 20.0, 2.0);
+    const auto bad_depth = make_scoped_recreate_args(false, 20.0, 1.0);
+    const auto bad_region = make_scoped_recreate_args(false, 0.0, 2.0);
+    if (!expect_err_prefix(vm, "Set_Native_Recreate", bad_count.data(), 2, "ERR_ARG_COUNT") ||
+        !expect_err_prefix(vm, "Set_Native_Recreate", bad_true.data(), 3, "ERR_ARG_RANGE") ||
+        !expect_err_prefix(vm, "Set_Native_Recreate", bad_depth.data(), 3, "ERR_ARG_RANGE") ||
+        !expect_err_prefix(vm, "Set_Native_Recreate", bad_region.data(), 3, "ERR_ARG_VALUE")) {
+        return 89;
+    }
+    return 0;
+}
+
+struct ScopedProbe {
+    double region = 0.0;
+    double depth = 0.0;
+    bool do_launch = false;
+    std::uint32_t obj_id = 0;
+    std::uint32_t front = 0;
+};
+
+inline bool arm_and_run_scoped_recreate(fake_step3::FakeVm& vm, ScopedProbe p) {
+    const auto args = make_scoped_recreate_args(false, p.region, p.depth);
+    if (!expect_bool_res(vm, "Set_Native_Recreate", args.data(), 3, true)) {
+        return false;
+    }
+    if (p.do_launch) {
+        static_cast<void>(fake_step1::call_stage<4>(p.obj_id, p.front));
+    }
+    fake_recreate_front_state(&world4().instance);
+    return true;
+}
+
+inline int verify_step4_scoped_mismatches(fake_step3::FakeVm& vm, int base_calls) {
+    Step4World& w = world4();
+    // Mismatched region refuses AND consumes stale request.
+    const ScopedProbe mis_region{.region = 32.0, .depth = 2.0, .do_launch = true, .obj_id = 101U, .front = 1U};
+    if (!arm_and_run_scoped_recreate(vm, mis_region) || w.recreate_calls != base_calls + 2) {
+        return 94;
+    }
+    // Missing launch record refuses and consumes; subsequent matching launch must not suppress.
+    const ScopedProbe stale_req{.region = 20.0, .depth = 2.0, .do_launch = false};
+    if (!arm_and_run_scoped_recreate(vm, stale_req) || w.recreate_calls != base_calls + 3) {
+        return 96;
+    }
+    static_cast<void>(fake_step1::call_stage<4>(101U, 1U));
+    fake_recreate_front_state(&w.instance);
+    if (w.recreate_calls != base_calls + 4) {
+        return 97;
+    }
+    // Non-overridden depth=1 launch and German launch both refuse and consume.
+    const ScopedProbe depth1{.region = 32.0, .depth = 2.0, .do_launch = true, .obj_id = 101U, .front = 0U};
+    if (!arm_and_run_scoped_recreate(vm, depth1) || w.recreate_calls != base_calls + 5) {
+        return 99;
+    }
+    const ScopedProbe german{.region = 19.0, .depth = 2.0, .do_launch = true, .obj_id = 202U, .front = 0U};
+    if (!arm_and_run_scoped_recreate(vm, german) || w.recreate_calls != base_calls + 6) {
+        return 101;
+    }
+    return 0;
+}
+
+inline int verify_step4_scoped_recreate(fake_step3::FakeVm& vm) {
+    if (const int arg_rc = verify_step4_scoped_args(vm); arg_rc != 0) {
+        return arg_rc;
+    }
+    Step4World& w = world4();
+    const int base_calls = w.recreate_calls;
+    const ScopedProbe match{.region = 20.0, .depth = 2.0, .do_launch = true, .obj_id = 101U, .front = 1U};
+    if (!arm_and_run_scoped_recreate(vm, match) || w.recreate_calls != base_calls) {
+        return 91;
+    }
+    static_cast<void>(fake_step1::call_stage<4>(101U, 1U));
+    fake_recreate_front_state(&w.instance);
+    if (w.recreate_calls != base_calls + 1) {
+        return 92;
+    }
+    return verify_step4_scoped_mismatches(vm, base_calls);
+}
+
 inline int verify_step4_mutations_and_return(fake_step3::FakeVm& vm) {
     using fake_step3::FakeVal;
     Step4World& w = world4();
@@ -644,6 +743,9 @@ inline int verify_step4_mutations_and_return(fake_step3::FakeVm& vm) {
     fake_recreate_front_state(&w.instance);
     if (w.recreate_calls != 1) {
         return 74;
+    }
+    if (const int sc_rc = verify_step4_scoped_recreate(vm); sc_rc != 0) {
+        return sc_rc;
     }
     if (const int rng_rc = verify_step4_hp_ranges(vm); rng_rc != 0) {
         return rng_rc;

@@ -556,20 +556,24 @@ int push_carry_err(const LuaApi& api, LuaState* state, CarryErr err) {
     }
 }
 
-bool read_obj_id_arg(const LuaApi& api, LuaState* state, DWORD& out_id) {
-    if (api.gettop(state) < 1 || api.type(state, 1) != kLuaTNumber) {
+bool read_pos_int_arg(const LuaApi& api, LuaState* state, int idx, DWORD& out_val) {
+    if (api.gettop(state) < idx || api.type(state, idx) != kLuaTNumber) {
         return false;
     }
-    const LuaNumber raw = api.tonumber(state, 1);
+    const LuaNumber raw = api.tonumber(state, idx);
     if (raw < 1.0 || raw > 2147483647.0 || !(raw == raw)) {
         return false;
     }
-    const auto id = static_cast<DWORD>(raw);
-    if (static_cast<LuaNumber>(id) != raw) {
+    const auto val = static_cast<DWORD>(raw);
+    if (static_cast<LuaNumber>(val) != raw) {
         return false;
     }
-    out_id = id;
+    out_val = val;
     return true;
+}
+
+bool read_obj_id_arg(const LuaApi& api, LuaState* state, DWORD& out_id) {
+    return read_pos_int_arg(api, state, 1, out_id);
 }
 
 int handle_set_native_recreate(const BridgeState& st, LuaState* state) {
@@ -577,10 +581,30 @@ int handle_set_native_recreate(const BridgeState& st, LuaState* state) {
     if (!has_carryover(st) || st.host.ext->set_native_recreate == nullptr) {
         return push_carry_err(api, state, CarryErr::kUnavailable);
     }
-    if (api.gettop(state) < 1 || api.type(state, 1) != kLuaTBoolean) {
+    const int top = api.gettop(state);
+    if (top != 1 && top != 3) {
+        return push_err(api, state, "ERR_ARG_COUNT: Set_Native_Recreate expects (allow) or (false, region, depth)");
+    }
+    if (api.type(state, 1) != kLuaTBoolean) {
         return push_err(api, state, "ERR_ARG_TYPE: Set_Native_Recreate expects boolean");
     }
-    const CarryErr err = st.host.ext->set_native_recreate(api.toboolean(state, 1) != 0);
+    const bool allow = api.toboolean(state, 1) != 0;
+    RecreateReq req{.allow = allow};
+    if (top == 3) {
+        if (allow) {
+            return push_err(api, state, "ERR_ARG_RANGE: Set_Native_Recreate(true) takes no scope arguments");
+        }
+        DWORD region = 0;
+        DWORD depth = 0;
+        if (!read_pos_int_arg(api, state, 2, region) || !read_pos_int_arg(api, state, 3, depth)) {
+            return push_err(api, state,
+                            "ERR_ARG_VALUE: Set_Native_Recreate scope expects positive integer region and depth");
+        }
+        req.scoped = true;
+        req.region = region;
+        req.depth = depth;
+    }
+    const CarryErr err = st.host.ext->set_native_recreate(req);
     if (err != CarryErr::kOk) {
         return push_carry_err(api, state, err);
     }
