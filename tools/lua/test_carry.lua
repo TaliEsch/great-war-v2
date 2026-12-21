@@ -298,11 +298,17 @@ return function(confirm, fixture, source)
             'shift',
             'controlHP',
             'restart',
+            'connected',
         }) do
             local broken = copy(cfg)
             broken[key] = nil
             confirm(not rule.valid({}, broken, 0, rt.util))
         end
+        local controls = copy(cfg)
+        controls.connected = true
+        confirm(not rule.valid({}, controls, 0, rt.util))
+        controls.controlHP, controls.restart = 401.5, true
+        confirm(not rule.valid({}, controls, 0, rt.util))
         for key, value in pairs({ siteX = -13660, siteY = 5200, shift = 20801, restart = true }) do
             local bad = copy(cfg)
             bad[key] = value

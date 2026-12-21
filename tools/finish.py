@@ -36,10 +36,10 @@ def build(*, winner, scale):
         rev = pkg.revision(pkg.LAYERS_GUIDE)
         return pkg.layers_archive(rev, Path(tempfile.mkdtemp(prefix="TEST-", dir=pkg.WORK)))
     readers = {
-        "c5": (pkg.LINE_GUIDE, partial(pkg.advance_archive, damage=True, connected=True), "front_memory"),
+        "c5": (pkg.LINE_GUIDE, partial(pkg.advance_archive, mode="c5"), "front_memory"),
         "ai": (pkg.MEASURE_GUIDE, pkg.measure_archive, "test_entry"),
-        "c6": (pkg.RELOAD_GUIDE, partial(pkg.advance_archive, damage=True, restart=True), "front_memory"),
-        "c4": (pkg.DAMAGE_GUIDE, partial(pkg.advance_archive, damage=True), "front_memory"),
+        "c6": (pkg.RELOAD_GUIDE, partial(pkg.advance_archive, mode="c6"), "front_memory"),
+        "c4": (pkg.DAMAGE_GUIDE, partial(pkg.advance_archive, mode="c4"), "front_memory"),
         "c3": (pkg.ADVANCE_GUIDE, pkg.advance_archive, "front_memory"),
         "c1": (pkg.REVISIT_GUIDE, pkg.revisit_archive, "front_memory"),
         "carry": (pkg.CARRY_GUIDE, pkg.carry_archive, "front_memory"),

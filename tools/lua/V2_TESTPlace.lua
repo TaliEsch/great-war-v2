@@ -190,7 +190,7 @@ local function check(rule, link, target, actual, damaged)
                 == rule.row(target.id, 'B', 'F1', '001', false, target.x, -7580.015625, target.angle, 800, 800)
         then
             target.observedY = -7580.015625
-            log(link, 'pristine P108i Y=-7580.015625')
+            log(link, 'pristine P108i Y=-7580.015625 id=' .. target.id)
         end
     end
     local flags, hp = damaged and target.flags or '001', damaged and target.hp or 800

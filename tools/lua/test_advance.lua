@@ -232,6 +232,9 @@ local function connections(link, fault)
             if link.deployed and fault == 'read lost' then
                 return nil, 'ERR_READ'
             end
+            if link.closing and fault == 'lost branch' then
+                return { tip(0), tip(1, centre) }
+            end
             return { tip(0, (id == 17 or fault == 'branch') and 99), tip(1, centre) }
         end
         if id == east then
@@ -380,6 +383,7 @@ return function(trial, confirm, root, source, host, factory, mailbox, begin, pat
                 item.Damaged = true
             end
             confirm(link.cache, fault .. ': ' .. table.concat(log, '; '))
+            link.closing = true
             link.cache()
             link.cache()
             if fault == 'lost start' then
@@ -445,6 +449,8 @@ return function(trial, confirm, root, source, host, factory, mailbox, begin, pat
         return not source or mode == id
     end
     if include('c5') then
+        run('lost start', 'no staging', true, 1, false, 0)
+        run('lost branch', 'no staging', true, 1, false, 0)
         run('P108i', nil, true, 2, false, 3)
         run('charged', 'blocked damage', true, 1, false, 1)
         run('refused west', 'blocked damage', true, 1, false, 2)

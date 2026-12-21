@@ -1501,15 +1501,15 @@ def advance_files(rev, *, damage=False, restart=False, connected=False):
     return files
 
 
-def advance_archive(rev, out, validate, *, damage=False, restart=False, connected=False):
+def advance_archive(rev, out, validate, *, mode="c3"):
     """Seal only the pinned editor export, never unbaked preview or skirmish navigation."""
     field = import_module("tools.maps.mapformat.advance")
     assets, layout = "maps/meuse/field.json", "maps/bezonvaux/advance.json"
     docs = snapshot(rev, [assets, layout])
-    files = advance_files(rev, damage=damage, restart=restart, connected=connected)
+    require(mode in {"c3", "c4", "c5", "c6"})
+    files = advance_files(rev, damage=mode != "c3", restart=mode == "c6", connected=mode == "c5")
     layers = field.baked(WORK / "advance", docs[assets], docs[layout], WORK / "game/ModTools/src")
     require(files.keys().isdisjoint(layers))
-    mode = "c5" if connected else "c6" if restart else "c4" if damage else "c3"
     return _test_archive(rev, out, files | layers, mode, validate)
 
 
