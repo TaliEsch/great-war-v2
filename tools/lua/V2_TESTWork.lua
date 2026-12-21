@@ -240,16 +240,11 @@ return function(x, y, dig, visit, report, fresh)
     -- callback. Read that callback's own return value, never a retained handle.
     if fresh then
         local id = assert(identity(fresh), 'stale placement')
+        local tag = assert(kind(fresh), 'not a firing trench')
+        local u, v = PGGame.Get_Object_X(fresh), PGGame.Get_Object_Y(fresh)
+        assert(coordinate(u) and coordinate(v), 'unknown building position')
         local _, angle = facing(fresh)
-        return report(
-            id,
-            kind(fresh),
-            PGGame.Get_Object_X(fresh),
-            PGGame.Get_Object_Y(fresh),
-            angle,
-            owner(fresh, true),
-            states(fresh)
-        )
+        return report(id, tag, u, v, angle, owner(fresh, true), states(fresh))
     end
     if not coordinate(x) or not coordinate(y) then
         return '?'

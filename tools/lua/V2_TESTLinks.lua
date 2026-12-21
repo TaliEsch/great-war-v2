@@ -29,7 +29,7 @@ return function(phase, runtime, sites)
             inspect(1)
         end
         local key = rule.partial(ids, readings, runtime.util)
-        emit('joins ' .. key .. ' outside=0')
+        emit('joins ' .. (key ~= '' and key or 'none') .. ' outside=0')
         return key, ''
     end
     for i = 1, 3 do
