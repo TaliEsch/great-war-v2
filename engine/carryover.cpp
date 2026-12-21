@@ -697,10 +697,11 @@ CarryErr collect_links_for_point(const EdgeScanCtx& ctx, GridPt pt, TrenchPointL
     const EngineVecGuard guard(ctx.st->fns.engine_free, &edges);
     ctx.st->fns.get_adjacent_edges(&pt, &edges);
     std::size_t edge_count = 0;
-    if (!read_raw_vec_count(edges, kGridEdgeBytes, edge_count) || edge_count == 0U) {
+    const bool vec_ok = read_raw_vec_count(edges, kGridEdgeBytes, edge_count);
+    if (!vec_ok || edge_count == 0U) {
         emit_links_err({
             .obj_id = ctx.self_id,
-            .stage = edge_count == 0U ? "edges_empty" : "edges_vec",
+            .stage = !vec_ok ? "edges_vec" : "edges_empty",
             .err = CarryErr::kIncomplete,
             .pt_idx = ctx.pt_idx,
             .peer_id = 0,

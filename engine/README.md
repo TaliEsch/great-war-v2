@@ -39,6 +39,6 @@ utc=<YYYY-MM-DDThh:mm:ssZ> event=swap seq=1 stage=preview caller_rva=0x<hex> rev
 ```
 
 - **Step 3 (`step3-<pid>.log`):** two header lines written under the host log lock (`mode=bridge log_only=<0|1> hooks=2 hook_err=none armed=1 shutdown=0`), followed by flushed ASCII `event=bridge_attach`, `event=bridge_detach`, `event=bridge_log`, `event=bridge_kv`, `event=bridge_readonly`, and `event=bridge_pcall_err` lines.
-- **Step 4 (`step4-<pid>.log`):** two header lines written under the host log lock (`mode=carryover log_only=<0|1> hooks=6 hook_err=none armed=1 shutdown=0`), followed by Step 2 `event=swap`, Step 3 `event=bridge_*`, and Step 4 `event=df_*` lines (`df_native_recreate`, `df_recreate`, `df_before_cache`, `df_set_health`, `df_remove`, `df_remove_refused`, `df_load_save`, `df_vm_empty`).
+- **Step 4 (`step4-<pid>.log`):** two header lines written under the host log lock (`mode=carryover log_only=<0|1> hooks=6 hook_err=none armed=1 shutdown=0`), followed by Step 2 `event=swap`, Step 3 `event=bridge_*`, and Step 4 `event=df_*` lines (`df_native_recreate`, `df_recreate`, `df_before_cache`, `df_set_health`, `df_remove`, `df_remove_refused`, `df_links_err`, `df_load_save`, `df_vm_empty`).
 
 When Step 2, Step 3, or Step 4 fails closed before arming, `armed=0`, `hooks=0`, host/module(s) are released (`shutdown=1` if loaded and freed), and the log is flushed and closed immediately. When armed (`armed=1 shutdown=0`), the host remains resident and flushes every event line immediately so launcher termination loses no bytes.
