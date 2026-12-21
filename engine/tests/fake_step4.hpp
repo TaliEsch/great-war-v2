@@ -272,6 +272,10 @@ inline void* edge_obj_at_10(Step4World& w, std::int32_t dir) {
         return &w.obj50;
     case 3:
         return &w.obj60;
+    case 4:
+        return &w.obj40;
+    case 5:
+        return &w.obj70;
     default:
         return nullptr;
     }
@@ -290,7 +294,7 @@ inline void* edge_obj_at_10(Step4World& w, std::int32_t dir) {
     if (e->x == 20 && e->dir == 0) {
         return &w.obj10;
     }
-    return (e->x == 50 && e->dir == 1) ? &w.obj40 : nullptr;
+    return (e->x == 50 && e->dir == 1) ? &w.obj30 : nullptr;
 }
 
 [[gnu::noinline]] inline void __fastcall fake_engine_free(void* ptr) {
