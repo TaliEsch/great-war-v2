@@ -1592,6 +1592,28 @@ class FinishTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "TEST content"):
             package.player_only(files)
 
+    def test_recreate_keeps_hold_field_and_has_no_placement(self):
+        with daily_workspace(), patch.object(package, "_allied_instance", return_value="CAMPAIGN_STRATEGIC_ALLIES_01"):
+            out = package.WORK / "TEST"
+            out.mkdir()
+            seen = []
+            package.recreate_archive("HEAD", out, seen.append)
+            files = package.readback(seen[0])
+        clock = package.finish_files("HEAD", winner="clock", scale=11)
+        folder = package.LUA + "MapScripts/"
+        a = folder + "V2_FrontA.lua"
+        self.assertEqual({k for k in clock if clock[k] != files[k]}, {META, package.ART, package.CONFIG, a})
+        self.assertIn(b"'hold',11,require('MapScripts.V2_TESTCarry')", files[a])
+        self.assertIn(b"state=state,deploy=require('MapScripts.V2_TESTDeploy')", files[a])
+        data = files[package.LUA + "V2/Mechanics/carryData.lua"]
+        for setting in (b"held = true", b"restart = true", b"controlHP = 401.5", b"connected = false"):
+            self.assertIn(setting, data)
+        self.assertIn(folder + "V2_TESTReturn.lua", files)
+        for action in (b"Set_Native_Recreate", b"Request_Create_Structure", b"V2_TESTAdvance"):
+            self.assertFalse(any(action in blob for key, blob in files.items() if key.endswith(".lua")))
+        with self.assertRaisesRegex(ValueError, "TEST content"):
+            package.player_only(files)
+
     def test_advance_has_no_second_date_binding_or_player_path(self):
         with patch.object(package, "_allied_instance", return_value="CAMPAIGN_STRATEGIC_ALLIES_01"):
             files = package.advance_files("HEAD")

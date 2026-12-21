@@ -37,6 +37,7 @@ def build(*, winner, scale):
         return pkg.layers_archive(rev, Path(tempfile.mkdtemp(prefix="TEST-", dir=pkg.WORK)))
     readers = {
         "deepfront": (pkg.ENTRENCH_GUIDE, partial(pkg.advance_archive, mode="deepfront"), "front_memory"),
+        "recreate": (pkg.HELD_GUIDE, pkg.recreate_archive, "front_memory"),
         "c5": (pkg.LINE_GUIDE, partial(pkg.advance_archive, mode="c5"), "front_memory"),
         "ai": (pkg.MEASURE_GUIDE, pkg.measure_archive, "test_entry"),
         "c6": (pkg.RELOAD_GUIDE, partial(pkg.advance_archive, mode="c6"), "front_memory"),
@@ -76,6 +77,7 @@ def build(*, winner, scale):
     src = pkg.WORK / "game/ModTools/src"
     if not reader or winner in {
         "deepfront",
+        "recreate",
         "c5",
         "c6",
         "c4",
@@ -109,6 +111,7 @@ def _replay(root, reader, winner, scale, lua):
     script = reader[2] if reader else "finish"
     params = [] if reader else [winner, str(scale)]
     if winner in {
+        "recreate",
         "ai",
         "duty",
         "sweep",
@@ -128,6 +131,7 @@ def _replay(root, reader, winner, scale, lua):
     paths = [str(root / pkg.LUA) + "/", str(src / "lua") + "/"]
     controls = {
         "deepfront": ("offer", "11"),
+        "recreate": ("clock", "11"),
         "c5": ("offer", "11"),
         "c6": ("offer", "11"),
         "c4": ("offer", "11"),
@@ -138,7 +142,7 @@ def _replay(root, reader, winner, scale, lua):
     }
     if winner in controls:
         subprocess.run([lua, "tools/lua/finish.lua", *paths, *controls[winner]], cwd=pkg.ROOT, check=True)
-    if winner in {"bread", "drill"}:
+    if winner in {"bread", "drill", "recreate"}:
         game_data.check_xml(root, src)
     if winner in {"c3", "c4", "c6", "c5", "deepfront"}:
         game_data.check_xml(root, src)
@@ -179,6 +183,7 @@ if __name__ == "__main__":
             "c3",
             "c4",
             "deepfront",
+            "recreate",
             "c5",
             "c6",
             "carry",
