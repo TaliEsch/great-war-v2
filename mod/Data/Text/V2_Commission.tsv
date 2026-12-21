@@ -1,0 +1,6 @@
+TEXT_V2_WORKS_SITE	Depot site (2 turns)
+TEXT_V2_WORKS_SITE_DESC	Pay now to lay the tracks. The site adds no capacity. In two turns, return here and open the depot for free.
+TEXT_V2_WORKS_DEPOT	Supply Depot I
+TEXT_V2_WORKS_OPEN	Open the depot at no further cost. Adds 400 to the regional supply cap and protects 100 Supply against theft.
+TEXT_V2_WORKS_LOCK	Depot under construction
+TEXT_V2_WORKS_LOCK_DESC	Crews are laying track. When this marker disappears, select the site to open your depot.

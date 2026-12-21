@@ -4,7 +4,7 @@
 - Offline only: `Reserve.install(rt,manager,Picket.reader(host,report),active)` on one fresh tactical commander before purchases. Single enabled `block` rule; give the host the same `blockData` as `cfg`. No live entry in this module.
 - [Handover](../MapScripts/V2_Handover.lua) calls `Hooks.battle(runtime,adapter)` for `phase`, `setup`, `tick`, `choice` and `close` callbacks.
 - `MapScripts/V2_Campaign.lua` loads stock once and loads V2 libraries before startup.
-- `Hooks.start(runtime,round,saved,loading,register,unregister,handler)` returns a Store root. `Hooks.receive(runtime,root,round,data,params)` normalizes a report for Core or logs a stock trace.
+- `Hooks.start(runtime,round,saved,loading,register,unregister,handler)` returns a Store root. `Hooks.signal(runtime,root,clock,data,params)` supplies the observed round or nil to `Hooks.receive(runtime,root,round,data,params)`, which normalizes a report for Core or logs a stock trace.
 - Example normalized input: `Core.dispatch(rt,root,{kind='round',round=5})`.
 - Modules are ordered `{rule=...,data=...}` pairs; see `Mechanics/README.md`.
 - `Config.lua` sets default-off enablement, schema and budgets. Log uses `log_prefix` (default `V2 memory `).
@@ -23,9 +23,9 @@
 - Invalid, unreadable or out-of-round ownership signals disable ownership subscribers for
   this campaign. Core rejects off-round ownership on dispatch. Cleanup survives.
 - Dispatch is ordered; a reducer exception disables its slot. An invalid load disables V2.
-- Core routes by intent kind. Only `region` is supported, on contiguous round advances.
+- Core routes by intent kind. Only `region` is supported: observer edges on contiguous rounds or one paid site on a same-round strategic build.
 - Cleanup precedes new requests. A write-enabled store requires a function adapter.
-- At most two destinations; no immediate renewal. Never use an effect ID supplied by a save.
+- Two observer destinations. Commission permits one lock per checked town until T+2 or capture. Never use an effect ID supplied by a save.
 
 ## Side effects
 - Install once per fresh VM. Only the two manager methods are wrapped. In active mode offer one new list with one safe firing trench, once. Shadow mode never changes a target. Forward both stock calls and results once; faults in the reader fall back, stock errors propagate. Report assignment and reservation separately; neither proves occupation.
@@ -36,5 +36,5 @@
 - Candidate traces include the ordered source and advance round, not a claim of a live effect.
 - Receipt mode requests one dialog for the first valid candidate with `data.receipt==true`,
   in stable region order. Reserve `receipt_attempted` before calling `show_receipt(fromID,toID)`; do not retry on error or accept a receipt-mode save in silent mode (or vice versa).
-- No gameplay write adapter in the observer. Only the offline fixture supplies simulated add/remove. False add rolls back. Uncertain add or failed removal retains a cleanup obligation.
+- No gameplay write adapter in the observer. Commission instead sets `effects` for one named lock and three signals. False add rolls back. Uncertain add or failed removal retains a cleanup obligation.
 - The engine's actual save, signal and cleanup behaviour is unverified. See `docs/OBSERVER.md`.

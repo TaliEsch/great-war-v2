@@ -1,0 +1,73 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ObjectTypeList>
+  <!-- The first purchase pays for the site. Keep its native price, discounts and tech. -->
+  <ObjectTypeClass Name="STRATEGIC_STRUCTURE_Supply_Depot_01" Modify="">
+    <EncyclopediaComponent>
+      <ObjectNameTextID>TEXT_V2_WORKS_SITE</ObjectNameTextID>
+      <ObjectDescriptionTextID>TEXT_V2_WORKS_SITE_DESC</ObjectDescriptionTextID>
+      <EncyclopediaDescriptionTextID>TEXT_V2_WORKS_SITE_DESC</EncyclopediaDescriptionTextID>
+    </EncyclopediaComponent>
+    <StrategicStructureComponent>
+      <RegionSupplyCapModifier>0</RegionSupplyCapModifier>
+      <EnemyEspionageTheftSupplyReduction>0</EnemyEspionageTheftSupplyReduction>
+      <UpgradesTo>STRATEGIC_STRUCTURE_V2_Supply_Depot_01_Ready</UpgradesTo>
+    </StrategicStructureComponent>
+  </ObjectTypeClass>
+  <ObjectTypeClass Name="STRATEGIC_STRUCTURE_V2_Supply_Depot_01_Ready" Classification="StrategicStructure"
+                   Variant="STRATEGIC_STRUCTURE_Supply_Depot_01">
+    <EncyclopediaComponent>
+      <ObjectNameTextID>TEXT_V2_WORKS_DEPOT</ObjectNameTextID>
+      <ObjectDescriptionTextID>TEXT_V2_WORKS_OPEN</ObjectDescriptionTextID>
+      <EncyclopediaDescriptionTextID>TEXT_V2_WORKS_OPEN</EncyclopediaDescriptionTextID>
+    </EncyclopediaComponent>
+    <StrategicStructureComponent>
+      <Level>2</Level>
+      <RegionSupplyCapModifier>400</RegionSupplyCapModifier>
+      <EnemyEspionageTheftSupplyReduction>100</EnemyEspionageTheftSupplyReduction>
+      <UpgradesTo>STRATEGIC_STRUCTURE_Supply_Depot_02</UpgradesTo>
+    </StrategicStructureComponent>
+    <AttributeDirectoryComponent>
+      <DynamicBaseValues>
+        <Entry><Key>StrategicPrice</Key><Value><OverrideValue>0</OverrideValue></Value></Entry>
+      </DynamicBaseValues>
+    </AttributeDirectoryComponent>
+  </ObjectTypeClass>
+  <ObjectTypeClass Name="STRATEGIC_STRUCTURE_Supply_Depot_02" Modify="">
+    <StrategicStructureComponent><Level>3</Level></StrategicStructureComponent>
+  </ObjectTypeClass>
+  <ObjectTypeClass Name="STRATEGIC_STRUCTURE_Supply_Depot_03" Modify="">
+    <StrategicStructureComponent><Level>4</Level></StrategicStructureComponent>
+  </ObjectTypeClass>
+  <ObjectTypeClass Name="STRATEGIC_STRUCTURE_Supply_Depot_04" Modify="">
+    <StrategicStructureComponent><Level>5</Level></StrategicStructureComponent>
+  </ObjectTypeClass>
+  <ObjectTypeClass Name="STRATEGIC_STRUCTURE_Supply_Depot_05" Modify="">
+    <StrategicStructureComponent><Level>6</Level></StrategicStructureComponent>
+  </ObjectTypeClass>
+  <ObjectTypeClass Name="V2_Region_Effect_Depot_Constructing" Classification="StrategicRegionEffect">
+    <EncyclopediaComponent>
+      <ObjectNameTextID>TEXT_V2_WORKS_LOCK</ObjectNameTextID>
+      <ObjectDescriptionTextID>TEXT_V2_WORKS_LOCK_DESC</ObjectDescriptionTextID>
+      <DefaultIcons>
+        <SmallIconName>UI_Strategic_Infopanel_StructureIcon_Supply.tga</SmallIconName>
+        <LargeIconName>UI_Strategic_InfoPanel_StructureList_SupplyDepot.tga</LargeIconName>
+      </DefaultIcons>
+    </EncyclopediaComponent>
+    <StrategicRegionEffectComponent>
+      <IsPermanentEffect>false</IsPermanentEffect>
+      <IsEventEffect>false</IsEventEffect>
+      <AffectsFactions>
+        <entry>Faction1_Strategic</entry><entry>Faction2_Strategic</entry>
+        <entry>Faction1</entry><entry>Faction2</entry>
+      </AffectsFactions>
+      <AffectsFactionTypes>
+        <entry>Faction1_Strategic</entry><entry>Faction2_Strategic</entry>
+        <entry>Faction1</entry><entry>Faction2</entry>
+      </AffectsFactionTypes>
+      <Limiters>
+        <BlocksStructureTypes><entry>STRATEGIC_STRUCTURE_V2_Supply_Depot_01_Ready</entry></BlocksStructureTypes>
+      </Limiters>
+    </StrategicRegionEffectComponent>
+  </ObjectTypeClass>
+  <!-- The seal registers Ready for both factions and extends their Depot I unlock together. -->
+</ObjectTypeList>

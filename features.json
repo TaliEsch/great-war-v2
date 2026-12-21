@@ -1,6 +1,7 @@
 {
   "pending_tests": {
-    "better_ai": "2026-12-18T08:57:53Z"
+    "better_ai": "2026-12-18T08:57:53Z",
+    "depot_delay": "2026-12-21T14:42:12Z"
   },
   "mechanics": {
     "deep_front":            {"verified_in_game": false, "evidence": null, "utc": null, "evaluator": null},

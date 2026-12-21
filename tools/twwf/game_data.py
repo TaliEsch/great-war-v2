@@ -57,6 +57,7 @@ SCALARS = {
     "BattleLoadStrategicTitleTextID": "text",
     "BattleLoadStrategicDescriptionTextID": "text",
     "LuaMapScriptName": "script",
+    "StrategicRegionsFileName": "regions",
 }
 LISTS = {
     "ObjectTypes": OBJECT,
@@ -181,8 +182,10 @@ EXTERNAL = {
     "TECH_NODE_Care_Packages_1 TECH_NODE_Care_Packages_2 TECH_NODE_Intelligence_Warfare_1 "
     "TECH_NODE_Intelligence_Warfare_2 TECH_NODE_Regional_Espionage_1 "
     "TECH_NODE_Controlled_Sobriety_1 STRATEGIC_STRUCTURE_Canteen_01 STRATEGIC_STRUCTURE_Canteen_02 "
+    "STRATEGIC_STRUCTURE_Supply_Depot_02 STRATEGIC_STRUCTURE_Supply_Depot_03 "
+    "STRATEGIC_STRUCTURE_Supply_Depot_04 STRATEGIC_STRUCTURE_Supply_Depot_05 "
     "STRATEGIC_STRUCTURE_Canteen_03 STRATEGIC_STRUCTURE_Supply_Depot_01 TECH_NODE_Storage_And_Preservation_1",
-    "StandardAttribute": "TacticalPrice",
+    "StandardAttribute": "TacticalPrice StrategicPrice",
     "SettableAttribute": "MaxStartNewEspionageMissionsPerTurn",
     "Faction": "Faction1 Faction2 Faction1_Strategic Faction2_Strategic",
     "Instance": "FAR_20x25_MAP_02_000_ALLIED_1916 FAR_20x25_MAP_02_000_ALLIED_1918 "
@@ -369,10 +372,28 @@ def check_xml(mod, stock):
     names = stock_symbols(stock) | text_ids(mod)
     scripts = mod / package.LUA
     names.update(symbol("script", p.relative_to(scripts).as_posix()) for p in files(scripts, ".lua", required=False))
+    paths = files(mod, ".xml")
+    regions = mod / package.REGIONS
+    if regions in paths:
+        require(package.digest(regions.read_bytes()) == package.REGION_DIGEST, f"{regions}: wrong starting map")
+        paths.remove(regions)
+        names.add(symbol("regions", r"Strategic\V2_Regions_1916.xml"))
+    # These two source sets edit the same native records. Never accept their combination in a ZIP.
+    if mod.resolve() == (package.ROOT / "mod").resolve():
+        folder = mod / "Data/XML"
+        works = {folder / "V2_Commission.xml", folder / "V2_Works.xml"}
+        require(works <= set(paths), "missing depot source")
+        total = _xml_group([p for p in paths if p not in works], names.copy())
+        names.add(symbol("regions", r"Strategic\V2_Regions_1916.xml"))
+        return total + _xml_group(sorted(works), names)
+    return _xml_group(paths, names)
+
+
+def _xml_group(paths, names):
     seen = {}
     variants = graphlib.TopologicalSorter()
     refs = []
-    for path in files(mod, ".xml"):
+    for path in paths:
         root = parse(path)
         file_key = symbol("file:" + root.tag, path.name)
         require(file_key not in names, f"{path}: ambiguous XML registration {path.name}")
@@ -774,9 +795,14 @@ def check_lua(mod, stock, manual):
     handover = str(mod / package.LUA / "MapScripts/V2_Handover.lua")
     bread = str(mod / package.LUA / "MapScripts/V2_Bread.lua")
     joints = str(mod / package.LUA / "MapScripts/V2_Joints.lua")
+    commission = str(mod / package.LUA / "MapScripts/V2_Commission.lua")
     local_calls = {}
     if stock is None:
         local_calls = {handover: calls | HANDOVER_CALLS, bread: calls | BREAD_CALLS, joints: calls | JOINT_CALLS}
+        local_calls[commission] = calls | {
+            "PGServer.Add_Strategic_Region_Effect",
+            "PGServer.Remove_Strategic_Region_Effect",
+        }
     own = {
         (loc.rsplit(":", 1)[0], name)
         for loc, kind, name in rows

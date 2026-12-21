@@ -15,10 +15,8 @@ V2_StockMain = Main
 function V2_Signal(data, params)
     if not V2_Busy and V2_State and V2_Runtime.config.enabled == true then
         V2_Busy = true
-        local ok = pcall(function()
-            local read, round = pcall(PGGame.Get_Campaign_Game_Round)
-            V2_Runtime.hooks.receive(V2_Runtime, V2_State, read and round or nil, data, params)
-        end)
+        local ok =
+            pcall(V2_Runtime.hooks.signal, V2_Runtime, V2_State, PGGame.Get_Campaign_Game_Round, data, params)
         V2_Busy = false
         if not ok then
             print('V2 memory signal error')

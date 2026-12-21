@@ -45,6 +45,7 @@ def build(*, winner, scale):
         "c3": (pkg.ADVANCE_GUIDE, pkg.advance_archive, "front_memory"),
         "c1": (pkg.REVISIT_GUIDE, pkg.revisit_archive, "front_memory"),
         "carry": (pkg.CARRY_GUIDE, pkg.carry_archive, "front_memory"),
+        "commission": (pkg.COMMISSION_GUIDE, pkg.commission_archive, "front_memory"),
         "bread": (pkg.BREAD_GUIDE, pkg.bread_archive, "front_memory"),
         "token": (pkg.TOKEN_GUIDE, pkg.token_archive, "front_memory"),
         "drill": (pkg.DRILL_GUIDE, pkg.drill_archive, "test_drill"),
@@ -119,6 +120,7 @@ def _replay(root, reader, winner, scale, lua):
         "omit",
         "token",
         "bread",
+        "commission",
         "carry",
         "c1",
         "c3",
@@ -142,7 +144,7 @@ def _replay(root, reader, winner, scale, lua):
     }
     if winner in controls:
         subprocess.run([lua, "tools/lua/finish.lua", *paths, *controls[winner]], cwd=pkg.ROOT, check=True)
-    if winner in {"bread", "drill", "recreate"}:
+    if winner in {"commission", "bread", "drill", "recreate"}:
         game_data.check_xml(root, src)
     if winner in {"c3", "c4", "c6", "c5", "deepfront"}:
         game_data.check_xml(root, src)
@@ -179,6 +181,7 @@ if __name__ == "__main__":
             "drill",
             "token",
             "bread",
+            "commission",
             "c1",
             "c3",
             "c4",
