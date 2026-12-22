@@ -40,7 +40,10 @@ def recipe(raw, parts):
             "survey",
         }
         sources = sources | {"opening.cpd", "survey.tif", "paths.json"}
-        if _paired(doc):
+        if "magnets" in doc:
+            fields.add("magnets")
+        require(isinstance(doc.get("woods"), dict), "woods recipe")
+        if "wet" in doc["woods"]:
             sources = sources | {"SHARED.cpd", "opening.sob"}
     require(doc.keys() == fields, "advance recipe")
     require(re.fullmatch("V2_[A-Z0-9_]+", label(doc["leaf"])), "invalid field name")
@@ -92,16 +95,11 @@ def _claims(layer, seam):
     return cells
 
 
-def _paired(spec):
-    return "sites" in spec and spec["scene"]["extra_rows"] == 0
-
-
 def _role(spec, name):
     code = name.removeprefix(skirmish.MAGNET + "_")
-    if _paired(spec) and name.startswith(skirmish.MAGNET + "_"):
-        sequential = {f"{i:03d}": role for i, role in enumerate(front.LANES)}
-        require(code in sequential, "unexpected compact magnet")
-        return sequential[code]
+    if "magnets" in spec and name.startswith(skirmish.MAGNET + "_"):
+        require(code in spec["magnets"], "unmapped magnet")
+        return spec["magnets"][code]
     return code
 
 
@@ -205,7 +203,7 @@ def draft(raw, parts):
     layers = {key: Objects(Path(spec["leaf"] + "_" + key), parts[key]) for key in ("CTRL.sob", "SHARED.sob")}
     if "sites" in spec:
         reserve = front.ring(field.shape, spec)
-        if _paired(spec):
+        if "wet" in spec["woods"]:
             prior = Objects(Path("opening.sob"), parts["opening.sob"])
             water = _water(layers["SHARED.sob"], prior, spec["scene"])
         movement, brush, tinted = woods.extend(field, parts, spec, reserve, water)

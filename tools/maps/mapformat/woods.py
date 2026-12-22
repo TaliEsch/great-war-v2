@@ -79,7 +79,10 @@ def _pools(raw, offset, shape):
         if entry["category"] == "water" and (entry["geom"] == "polygon" or entry["tags"].get("natural") == "water"):
             draw.polygon(
                 [
-                    (number(x, -1e7) / CELL_SIZE + columns // 2, (number(y, -1e7) - offset) / CELL_SIZE + rows // 2)
+                    (
+                        number(x, -1e7) / CELL_SIZE + (columns - 1) / 2,
+                        (number(y, -1e7) - offset) / CELL_SIZE + (rows - 1) / 2,
+                    )
                     for x, y in entry["world_xy"]
                 ],
                 fill=1,
@@ -101,7 +104,7 @@ def _combine(old, new, rim, shift):
 
     movement, context = plane(1), plane(3)
     require(np.array_equal((movement & BRUSH) != 0, context != 0), "authored brush context mismatch")
-    require(np.isin(movement, [0, MOVEMENT, BRUSH, BRUSH | MOVEMENT]).all(), "unexpected ground")
+    require(np.isin(movement, [0, MOVEMENT, BRUSH, BRUSH | MOVEMENT, PIT]).all(), "unexpected ground")
     return movement, context, mask
 
 
@@ -113,6 +116,7 @@ def extend(field, parts, spec, reserve, water):
     new = None if water is None else Passability(parts["SHARED.cpd"]).primary
     require(reserve.shape == field.shape == old.shape[:2][::-1], "woods grid mismatch")
     movement, brush, fresh = _combine(old, new, plan["rim"], plan["shift"])
+    require(not (movement[reserve] & PIT).any(), "pond in reserve")
     tinted = None
     if water is None:
         require(ground.keys() == {"slots", "minimum", "inset"}, "woods recipe")
@@ -124,6 +128,7 @@ def extend(field, parts, spec, reserve, water):
     else:
         require(ground.keys() == {"minimum", "wet"} and water.shape == field.shape, "shore recipe")
         ponds = _pools(parts["paths.json"], plan["routes"]["offset"], field.shape)
+        require(not ((movement == PIT) & (fresh | ~water)).any(), "unexpected pond")
         _banks(movement, brush, fresh, water)
         wet = ponds & fresh & water & ~reserve & (movement == 0) & ~corridors(field)
         tinted = _ponds(field, spec, movement, wet)
@@ -148,6 +153,7 @@ def _ponds(field, spec, movement, wet):
     for y, x in _stands(wet):
         if len(x) >= minimum:
             movement[y, x] = PIT
+    require((movement[wet] == PIT).any(), "no new pond")
     deep = movement == PIT
     _, y, a, b = front.geometry(field.shape, spec)
     require(

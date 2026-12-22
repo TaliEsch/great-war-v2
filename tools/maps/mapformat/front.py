@@ -185,6 +185,15 @@ def validate(spec):
     (west, low), (east, high) = spec["bounds"]
     require(spec["sites"].keys() == set("NABXY") and spec["split"].keys() == {"AB", "XY"}, "field sites")
     require(spec["exits"].keys() == LANES.keys() and spec["north"].keys() == {"X", "Y"}, "field lanes")
+    if "magnets" in spec:
+        names = spec["magnets"]
+        require(
+            isinstance(names, dict)
+            and len(names) == len(LANES)
+            and set(names.values()) == LANES.keys()
+            and all(len(k) == len("000") and k.isascii() and k.isdigit() for k in names),
+            "magnet names",
+        )
     positions = list(sites(spec).values()) + list(spec["exits"].values())
     require(len(set(map(tuple, positions))) == len(positions), "coincident sites")
     for x, y in positions:

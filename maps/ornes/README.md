@@ -21,18 +21,35 @@ Both HQs sit on the east side. Unlike Bezonvaux, the south holds the highest gro
 
 Follow the [source and attribution notes](../bezonvaux/join.md). `opening.ted`, `opening.cpd`, `opening.sob` are the terrain and two shared layers from Bezonvaux. Use the five unbaked Ornes survey layers (terrain, CTRL and SHARED objects and passability), IGN RGE ALTI `survey.tif` and the OpenStreetMap contributors’ `paths.json` (ODbL); match all ten hashes. These are private inputs, not supplied by this repository. Keep the period roads, woods and village sites, not modern installations. The bearing is 27°, with 4 metres per cell. Regenerate with the shared operations in [mapformat](../../tools/maps/mapformat/README.md): `advance.draft(raw, parts)`, `advance.layouts(spec, layers, size)` with the stock construction reference, then `plan.overview(spec, layers, caption)` for the north-up sheet. `raw` is the recipe bytes and `spec` its parsed object. No game files belong in git.
 
+Road check against IGN État-major (1820–66), same Lambert-93 bounds, 2407 × 3284. `magnets` translates the survey’s eight consecutive suffixes into the original eight entrance roles.
+
+Keep the main road north-east from the fork above Bezonvaux. Although it is missing from the earlier sheet, [Verdun nord est 1917, carte 5, annotated by Col. de Vial](https://commons.wikimedia.org/wiki/File:Verdun_nord_est_1917_5_carte_annot%C3%A9e_de_la_main_du_Colonel_de_VIAL_positions_des_adversaires.jpg) shows spline 19 bending back north-west past spot height 257, as well as track 23. Scan by Arnauddevial, 2014. The other main roads follow the staff map, notably 22 and 25 east and west of Ornes. These sources establish routes, not exact centre lines. Revisit the 1917 sheets for trenches, light railways and banks in the later ground detail pass.
+
 Inside the new ground require a mapped water area **and** `Region_Water_00`, outside the road corridors and reinforcement strips, for a pond. Leave isolated slivers under 80 cells open. Mark deeper basins blue-grey on the wet bed and use pure Pit with no concealment. Shallow streams stay open, including through woods. Trim the Brush fringe on the banks; give separated stands different groups. The [Bellicourt probes](../../docs/tests/bellicourt-layers.md) associate Pit with 64. Stock 04 has pure 64 but not at its water markers. Neither observation proves what the commander can reach.
 
-Measured before export: 160,789 Allied and 172,867 German build cells (1.075:1), fronts 5480–5960 apart, HQs 22,482 apart. Marked movement covers 7.19% overall, 4.42% in the middle band. The two ponds near B split an eastern attack around the water. The chain in the north covers the western approach to the German rear, leaving the road crossings open. Eight pond patches (6227 cells); the other 3733 marked water cells are open. Nearest pond cell centre is 300 from the front at its X. A legal Basic trench at (−11500, −3580) leaves the wider 80-unit end gap. Test that side with one squad ordered directly behind it. A bypass is a strip finding.
+Measured before export: 160,789 Allied and 172,979 German build cells (1.076:1), fronts 5480–5960 apart, HQs 22,482 apart. Marked movement covers 7.15% overall, 4.39% in the middle band. The two ponds near B split an eastern attack around the water. The chain in the north covers the western approach to the German rear, leaving the road crossings open. Eight pond patches (6052 cells); the other 3908 marked water cells are open. Nearest pond cell centre is 300 from the front at its X. A legal Basic trench at (−11500, −3580) leaves the wider 80-unit end gap. Test that side with one squad ordered directly behind it. A bypass is a strip finding.
+
+## Checks before export
+
+1. All 13 terrain layers match, including the heights, across the 216 captured rows.
+2. Worst root mean square ridge error 1.4; no belt of steep ground after the join.
+3. Use the two dated sources above. In particular, keep the main road shown on the 1917 sheet even though the older sheet lacks it.
+4. No new turn of 50° or more over 250 units on each side. Both crossings meet the old road mouths with matching surface and width.
+5. Spline 13 leaves the west edge below A. Spline 28 leaves it farther north. Farm track 17 ends in fields at (−11, 11309), node 0 of way 240675159. The south arm of 30 fades over its last 345 units to width 6 at the bank (−6350, −6860): no matching road in the captured strip. Do not cross the cut.
+6. The former corner at (1848, −2644) is a crossing of two 120-wide tracks. Take 23 north past hill 257 to the fork, 29 west via spot height 329 to the edge, and 30 from the bank through 329 to 13. Both sheets show the west arm.
+7. Roughness 1.3 against 1.9 on the captured ground. Add detail after the return journey, not a new bake now.
+8. Two approaches to each site; no pond touches the roads or arrival strips. Require mesh readback after editor export, then actual troops at a pond in play.
+9. Preserve the foundation at S and the old ground for trenches and links. No transfer of guns or wire; this field alone cannot prove a transfer.
+10. Compared the roads against both private overlays. Replaced the two-arm corner, checked the new crossings and retained the unchanged pond, wood and entry masks.
 
 Layout rule SHA-256 `f5ed7de134b85f086efda6acd86301762fcc7023f310223241c823d7e3a86ae8`. Draft fingerprints, before the editor:
 
 ```text
 CTRL.cpd 1167809 807aed8e5f7cad3689b9c7ac98d529ecd2b8ad351db684b1ec4892be0b8bebf4
 CTRL.sob 10043208 9104d96ed32b8b69d6c4c693350c9249b1fdd24a9a9be51fe30a0e76207d0542
-SHARED.cpd 1178984 7f9c03ea8dca5bc65c712e10126dab7b20f5a16f68b3c2f4d4913704b6b29ae4
+SHARED.cpd 1178964 b0bde5c2a465a67a260ad4effe9f8a1f754869e77dc505724f5eaed2ddcdd5c3
 SHARED.sob 10175867 13433577c079c9a6e5dcc3ba1c6d2c3ff022fb5f8cfbb8f0e181af43b19fc5b6
-next.ted 3815010 321f63c4c1f91728ee3d835179a2c5273212f50688ecef42afd97d2f89cc0889
+next.ted 3815774 9356afff61813364a3c93b9427e91eb3fe80a3bcc5328103cab31f032d6582be
 ```
 
 Before play: one recorded private editor Save As, read back the actual six layers, check the ponds and streams against the movement meshes, and check every entrance against every flag and command. Report walkable ponds, don't rebake quietly. The skirmish must show troops going round a pond. It cannot establish a campaign return.

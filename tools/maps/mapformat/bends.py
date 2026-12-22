@@ -110,6 +110,13 @@ def _tips(lines, spec, alignment, elevation):
             p[:0] = tail
 
 
+def _knot(point, width, elevation):
+    # Surveyed tracks may narrow towards a bank before they disappear.
+    require(len(point) in (2, 3), "road knot")
+    x, y, *narrow = point
+    return x, y, elevation(x, y), number(narrow[0], 1, width) if narrow else width
+
+
 def _redraw(lines, spec, elevation):
     # Pre-war streets and rounded tracks, indexed before dropping later additions.
     for i, start, end, points in spec["redraw"]:
@@ -118,7 +125,7 @@ def _redraw(lines, spec, elevation):
         tail = integer(end, -1, len(path) - 1)
         stop = tail + 1 if tail >= 0 else len(path)
         require(points and head < stop and path[head][3] == path[stop - 1][3], "bad redraw")
-        path[head:stop] = [(x, y, elevation(x, y), path[head][3]) for x, y in points]
+        path[head:stop] = [_knot(point, path[head][3], elevation) for point in points]
     omit = {integer(i, 0, len(lines) - 1) for i in spec["omit"]}
     require(len(omit) == len(spec["omit"]) < len(lines), "bad path exclusions")
     return [i for i in range(len(lines)) if i not in omit]
