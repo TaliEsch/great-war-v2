@@ -438,6 +438,18 @@ class SpecCheckTests(unittest.TestCase):
                 self.assertEqual(rc, 1)
                 self.assertIn("step2.spec:non_ascii", out.getvalue())
 
+                # CRLF spec file is preserved via raw byte read and rejected
+                crlf_dir = root / "crlf_spec"
+                crlf_dir.mkdir()
+                (crlf_dir / "step2.spec").write_bytes(s2.encode("ascii").replace(b"\n", b"\r\n"))
+                (crlf_dir / "bridge.spec").write_bytes(br.encode("ascii"))
+                (crlf_dir / "carryover.spec").write_bytes(co.encode("ascii"))
+                out = io.StringIO()
+                with contextlib.redirect_stdout(out):
+                    rc = speccheck.main(["--server-bin", str(pe_path), "--spec-dir", str(crlf_dir)])
+                self.assertEqual(rc, 1)
+                self.assertIn("non_lf_or_missing_trailing_newline", out.getvalue())
+
     def test_committed_engine_specs_offline_syntax_and_bounds(self) -> None:
         s2_order, s2_kv, s2_errs = speccheck.parse_spec_lines((ENGINE_SPECS_DIR / "step2.spec").read_text("ascii"))
         br_order, br_kv, br_errs = speccheck.parse_spec_lines((ENGINE_SPECS_DIR / "bridge.spec").read_text("ascii"))

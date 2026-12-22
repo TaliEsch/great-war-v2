@@ -1116,7 +1116,7 @@ def _read_spec_ascii(label: str, path: Path) -> tuple[str | None, str | None]:
     if not path.is_file() or path.is_symlink():
         return None, f"{label}:missing_or_symlink"
     try:
-        return path.read_text("ascii"), None
+        return path.read_bytes().decode("ascii"), None
     except UnicodeDecodeError:
         return None, f"{label}:non_ascii"
     except OSError:
