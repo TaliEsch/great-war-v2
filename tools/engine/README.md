@@ -4,7 +4,11 @@
 
 From a clean repository root under heavy admission, set `TWWF_CHECK_ENV` to the absolute pinned [check environment](../lint/c.txt). Use umask 077 and an owned physical 0700 disk directory outside the checkout and shared work area. No symlink components.
 
-- `tools/engine/build "$private/fresh"` — absolute, nonexistent output under that directory. Builds the guarded [Step 0–4 extension](../../engine/README.md) (`version.dll`, `tgwv2_modules/TGWV2Host.dll`, `tgwv2_modules/TGWV2_DeepFront.dll`, `tgwv2_modules/TGWV2_LuaBridge.dll`). No install step and no private spec or map-table files included.
+- `tools/engine/build "$private/fresh"` — absolute, nonexistent output under that directory. Builds the guarded [Step 0–4 extension](../../engine/README.md) (`version.dll`, `tgwv2_modules/TGWV2Host.dll`, `tgwv2_modules/TGWV2_DeepFront.dll`, `tgwv2_modules/TGWV2_LuaBridge.dll`). No install step.
+- `engine/specs/` — build `17044257` spec and map-table files (`step2.spec`, `step2.maps`, `bridge.spec`, `carryover.spec`, defaulting to `log_only=1`).
+- `tools/engine/speccheck.py` — read-only verifier checking hook/helper/API prologues, code/RTTI/call-target derived RVAs and offsets, explicit `unproven_bounds_only` entries, optional staging pins, and negative `--self-test` mutations against the SHA-256 pinned build `17044257` server binary.
+- `tools/engine/dllcheck.py` — independent offline grader for guarded Step 0–4 run evidence (`C0`–`C5` runner/hygiene criteria).
+- `tools/engine/owner-dll-install` — guarded local bundle installer/uninstaller (refuses active runs, verifies stock build `17044257` SHA-256 and inodes, publishes `version.dll` last and withdraws it first).
 - `tools/engine/test "$private"` — separate synthetic Wine run covering Step 0 load/export scenarios, Step 1 read-only observation/fail-closed hook scenarios, Step 2 depth >= 2 map-swap and fail-closed guard scenarios, Step 3 SaveLoad-safe Lua bridge / cross-VM KV / fail-closed prologue scenarios, and Step 4 combined carry-over primitive / occupied-trench refusal / tactical-return vs manual-reload scenarios. Use simple ASCII components and enough room for the marker path. Requires the isolated headless Wine binaries and GNU binutils on the development host.
 - `tools/lint/check-c` separately enforces the C++ gate. None of these commands verifies gameplay.
 
