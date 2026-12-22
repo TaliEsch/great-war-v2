@@ -1,6 +1,6 @@
 # P109c · Can the captured line fit the next battlefield?
 
-Private Deep Front measurement by Gemini, **not a rebuild**. `python3 -B -m tools.finish --TEST landing` gives a C3-family ZIP (`V2-TEST-c3-…`), General **V2_TEST landing**, SITES / CAPTURE. Use only its reviewed revision and hashes with build 17044257, Step 4 #552, one verified Thionville depth-2 row and the approved 30-minute window. Require a separate reservation. No other map or test mod. Follow the guarded operator rules, including STOP, full diagnostics, ordinary exit, removal and restoration. No save, reload or continuing this campaign.
+Private Deep Front measurement by Gemini, **not a rebuild**. Test the **method only** on the preserved 520-row Bezonvaux comparison: can we ask about each moved site without changing the field or spending Supply? The final layout must follow the new [map rule](../designs/map-layout.md). Do not tune this field from the results or transfer any site verdict to its replacement. `python3 -B -m tools.finish --TEST landing` gives a C3-family ZIP (`V2-TEST-c3-…`), General **V2_TEST landing**, SITES / CAPTURE. Use only its reviewed revision and hashes with build 17044257, Step 4 #552, one verified Thionville depth-2 row and the approved 30-minute window. Require a separate reservation. No other map or test mod. Follow the guarded operator rules, including STOP, full diagnostics, ordinary exit, removal and restoration. No save, reload or continuing this campaign.
 
 ## Earn the advance
 
