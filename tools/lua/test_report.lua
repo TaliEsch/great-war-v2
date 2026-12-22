@@ -633,7 +633,7 @@ local function query(context, link, log, fault)
             return nil, 'ERR_READ'
         end
         if name == 'TRENCH_SPUR_MG_GERMAN_03' then
-            return false, 'Blocked', 2
+            return false, 'Not Snapped', 2
         end
         return true, 'Success', 0
     end
