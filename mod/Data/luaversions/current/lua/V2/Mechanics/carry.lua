@@ -886,6 +886,66 @@ function rule.rear(opening, report, paint, cfg, util)
     return result
 end
 
+-- Never save the terrain sample or consult the next map for old claims.
+-- Bind its temporary copy to both exact censuses, including occupation and damage.
+---@param first V2CarryReport
+---@param last V2CarryReport
+---@param paint {masks:table,labels:table}
+---@param ticket string
+---@param cfg V2CarryData
+---@param util V2Util
+---@return string
+function rule.pack_claims(first, last, paint, ticket, cfg, util)
+    rule.rear(first, last, paint, cfg, util)
+    local function stamp(report)
+        return (rule.encode(report, ticket, cfg, util):match('^[^\n]+'))
+    end
+    local rows = { stamp(first), stamp(last) }
+    for bit = 0, 31 do
+        local label = paint.labels[bit]
+        if label then
+            assert(#label <= 96 and label:match('^[%w_][%w_ %-]*$'), 'invalid region')
+            rows[#rows + 1] = 'L' .. bit .. ':' .. label
+        end
+    end
+    local function append(key)
+        rows[#rows + 1] = 'M' .. key .. ':' .. string.format('%.0f', paint.masks[key])
+    end
+    for _, key in ipairs({ 'AL1', 'AL2', 'DE1', 'DE2' }) do
+        append(key)
+    end
+    for _, work in ipairs(census(first, cfg, util)) do
+        append(work.id)
+    end
+    local body = table.concat(rows, '\n') .. '\n'
+    local text = 'Rear:' .. header(first, ticket, body) .. '\n' .. body
+    assert(#text <= 16384, 'oversized claims')
+    return text
+end
+
+---@param text string
+---@param first V2CarryReport
+---@param last V2CarryReport
+---@param ticket string
+---@param cfg V2CarryData
+---@param util V2Util
+---@return V2SharedGround
+function rule.landing(text, first, last, ticket, cfg, util)
+    assert(type(text) == 'string' and #text <= 16384, 'missing claims')
+    local paint = { labels = {}, masks = {} }
+    for row in text:gmatch('([^\n]+)\n') do
+        local bit, label = row:match('^L(%d+):(.+)$')
+        local key, mask = row:match('^M(%w+):(%d+)$')
+        if bit then
+            paint.labels[tonumber(bit)] = label
+        elseif key then
+            paint.masks[tonumber(key) or key] = tonumber(mask)
+        end
+    end
+    assert(rule.pack_claims(first, last, paint, ticket, cfg, util) == text, 'changed claims')
+    return rule.rear(first, last, paint, cfg, util)
+end
+
 local function valid_pair(state, cfg, util)
     for name in pairs(state) do
         if name ~= 'opening' and name ~= 'report' then
