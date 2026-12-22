@@ -1,6 +1,6 @@
 # A foothold at Bezonvaux · second battle, May 1916
 
-**Draft 1 chosen for the M1 field, no bake or gameplay claim.** The [layout rule](../../docs/designs/map-layout.md) at design time hashes to `56b2d1a59fa059a2643c5d37b494e6ffe60001175057625bc2cf7f18d888266f`. Use [salient.json](salient.json), not the [previous site experiment](../meuse/README.md). Verdun → Thionville only. This does not change the opening or authorize a substitution in normal campaigns.
+**Draft 1 chosen for the M1 field, no bake or gameplay claim.** The [layout rule](../../docs/designs/map-layout.md) at design time hashes to `56b2d1a59fa059a2643c5d37b494e6ffe60001175057625bc2cf7f18d888266f`. The [withdrawal rule](../../docs/tests/landing.md#p109k--withdrawal) changes only which works return, not any of the six files. Current specification SHA-256 `147383666340b7a39dac0a4bc874bb87b964bcb60f87a441a1cdb378ed1ad22a`. Use [salient.json](salient.json), not the [previous site experiment](../meuse/README.md). Verdun → Thionville only. This does not change the opening or authorize a substitution in normal campaigns.
 
 ## Ground before positions
 
