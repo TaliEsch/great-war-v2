@@ -164,11 +164,66 @@ local function joint_cases(confirm, rule, util)
     end
 end
 
+local function rear_cases(confirm, rule, graph, util, packet, after)
+    local labels = { [0] = 'Road' }
+    for i, name in ipairs({ 'Allied_Home', 'Allied_01', 'Allied_02', 'German_Home', 'German_01', 'German_02' }) do
+        labels[i] = 'Capturable_Region_' .. name
+    end
+    local masks = { 2, 16, 17, 32, 32, 64, 64, 32 }
+    masks.AL1, masks.AL2, masks.DE1, masks.DE2 = 4, 8, 32, 64
+    for i = 9, packet.count do
+        masks[i] = 4
+    end
+    local paint = { labels = labels, masks = masks }
+    local function rear()
+        return rule.rear(packet, after, paint, graph, util)
+    end
+    local candidate = rear()
+    confirm(
+        #candidate.works == 5 and candidate.command == 2 and #candidate.inside == 4 and #candidate.outside == 0
+    )
+    confirm(candidate.works[5].original.id == 8 and candidate.works[5].destroyed)
+    masks[6], masks[7] = 32, 16
+    local gun = rear().works[5]
+    confirm(gun.original.id == 6 and gun.final.side == 'F1' and gun.final.hp == 123.5 and gun.final.occupied)
+    local function reject(t, key, value)
+        local saved = t[key]
+        t[key] = value
+        confirm(not pcall(rear), tostring(key))
+        t[key] = saved
+    end
+    reject(masks, 6, 64) -- one end left in German 02
+    reject(masks, 1, 4)
+    reject(masks, 2, 32)
+    reject(masks, 4, 48)
+    reject(masks, 5, 4)
+    reject(masks, 7, 0)
+    reject(masks, 8, 1)
+    reject(masks, 9, nil)
+    reject(masks, 10, 128)
+    reject(masks, 11, 32)
+    reject(masks, 12, 4.5)
+    reject(masks, 13, 2 ^ 32 + 4)
+    reject(masks, 14, -1)
+    reject(masks, 'DE2', 16)
+    reject(masks, 'extra', 32)
+    reject(labels, 5, labels[1])
+    reject(labels, 1, 'Capturable_Region_Allied_03')
+    reject(labels, 0, nil)
+    reject(graph, 'nextY', graph.nextY + 1)
+    reject(graph, 'roster', false)
+    local lower = packet.rows[8]:gsub('9540', '5000')
+    reject(packet.rows, 8, lower)
+    packet.rows[8] = lower
+    reject(after.rows, 8, after.rows[8]:gsub('9540', '5000'))
+end
+
 local function shared_cases(confirm, rule, graph, util, packet)
     local after = util.copy(packet)
     after.rows[6] = rule.row(6, 'M05', 'F1', '011', true, -6200, 9540, -90, 123.5, 800) .. '#0:7:0'
     after.rows[8] = rule.row(8, 'O', 'F2', '110', false, -5300, 9540, -90, 0, 800) .. '#'
     after.rows[2], after.rows[5] = after.rows[5], after.rows[2]
+    rear_cases(confirm, rule, graph, util, util.copy(packet), after)
     local trenches, sites = rule.strip(packet, after, graph, util)
     assert(sites, 'missing whole strip')
     confirm(#trenches == 3 and #sites.works == 7 and sites.command == 2)

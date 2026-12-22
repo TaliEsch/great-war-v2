@@ -51,15 +51,25 @@ local function capture(link, read, runtime, cfg, ticket, links)
     return report, rule.encode(report, ticket, cfg, runtime.util)
 end
 
+local function network(link, first, report, runtime, cfg)
+    local rule = runtime.modules[1].rule
+    local strip = rule.strip(first.report, report, cfg, runtime.util)
+    assert(#strip > 0, 'empty strip')
+    if first.paint then
+        local ok, rear = pcall(rule.rear, first.report, report, first.paint, cfg, runtime.util)
+        local result = ok and #rear.works .. ' ' .. #rear.inside or 'blocked'
+        assert(link.Log('INFO', 'C2 rear ' .. result) == true, 'lost candidate')
+    end
+    assert(link.Log('INFO', 'C2 network ' .. #strip) == true, 'missing roster')
+end
+
 local function collect(link, read, runtime, cfg, ticket, first)
     local report, text = capture(link, read, runtime, cfg, ticket, first and first.links)
     if first then
         local rule = runtime.modules[1].rule
         local target
         if cfg.roster then
-            local strip = rule.strip(first.report, report, cfg, runtime.util)
-            assert(#strip > 0, 'empty strip')
-            assert(link.Log('INFO', 'C2 network ' .. #strip) == true, 'missing roster')
+            network(link, first, report, runtime, cfg)
         elseif cfg.held then
             target = rule.held(first.report, report, cfg, runtime.util)
             assert(target.id == first.dig, 'changed dig')
@@ -94,7 +104,7 @@ end
 -- capture. Reuse the checked rows, without another engine enumeration.
 local function territory(link, report, runtime, cfg)
     local works = runtime.modules[1].rule.census(report, cfg, runtime.util)
-    require('MapScripts.V2_TESTClaims')(works, function(message)
+    return require('MapScripts.V2_TESTClaims')(works, function(message)
         assert(link.Log('INFO', 'C2 ' .. message) == true, 'lost region')
     end)
 end
@@ -147,8 +157,13 @@ local function arm(link, read, sides, swept, wound, links, deployment)
         wound('begin', site.id, cfg.controlHP)
     end
     ready = true
-    if cfg.roster and not pcall(territory, link, first.report, runtime, cfg) then
-        pcall(link.Log, 'INFO', 'C2 claims failed')
+    if cfg.roster then
+        local ok, paint = pcall(territory, link, first.report, runtime, cfg)
+        if ok then
+            first.paint = paint
+        else
+            pcall(link.Log, 'INFO', 'C2 claims failed')
+        end
     end
 end
 
