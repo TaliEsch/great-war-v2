@@ -50,18 +50,22 @@ local german_types = {
     COMPANY_TANK_GERMAN_LIGHT_MG = 'LMG',
     COMPANY_TANK_GERMAN_LIGHT_C = 'LC',
 }
--- Unknown types never enter tracking. Report only the name, once, also delayed.
+-- Only names, also delayed. Leave each up for a normal sampling interval.
 local function diagnostic()
     local known, queue = {}, {}
     return function(kind, tick)
         if kind then
             if not known[kind] then
                 known[kind] = true
-                queue[#queue + 1] = { tick + 30, kind }
+                queue[#queue + 1] = { ready = tick + 30, kind = kind, remaining = 20 }
             end
-        elseif queue[1] and tick >= queue[1][1] then
-            local next = table.remove(queue, 1)
-            return 'G unknown ' .. next[2]
+        elseif queue[1] and tick >= queue[1].ready then
+            local item = queue[1]
+            item.remaining = item.remaining - 1
+            if item.remaining == 0 then
+                table.remove(queue, 1)
+            end
+            return 'G unknown ' .. item.kind
         end
     end
 end
@@ -179,14 +183,10 @@ local function census(player, kinds, edges, visit)
             return lost and 'B lost #' .. lost or 'B' .. tick .. ' no new regular'
         end
         -- No live enemy tracking: report only a completed crossing, delayed.
-        local name = unknown(nil, tick)
-        if name then
-            return name
-        end
         if deadline and tick >= deadline then
             return tick % 8 < 4 and origin or crossed
         end
-        return 'G no confirmed crossing yet'
+        return unknown(nil, tick) or 'G no confirmed crossing yet'
     end
 end
 return function(instance, kind, east, north, radius, exits, visitor, companies)

@@ -169,6 +169,8 @@ class Crossing(unittest.TestCase):
                 self.assertEqual(archive.read("INSTALL.md"), Path(package.ROUTE_GUIDE).read_bytes())
                 name = package.TEST_ROOT + "/" + route.SCRIPTS + self.stem + ".lua"
                 self.assertIn(b"require('MapScripts.V2_TESTRoute')", archive.read(name))
+                self.assertNotIn(package.TEST_ROOT + "/" + route.SCRIPTS + "V2_TESTCompanies.lua", archive.namelist())
+                self.assertNotIn(b"V2_TESTCompanies", archive.read(name))
             with self.assertRaisesRegex(ValueError, "TEST content"):
                 package.player_only(package.readback(root))
             with self.assertRaises(ValueError):
@@ -202,6 +204,8 @@ class Crossing(unittest.TestCase):
                 prefix = package.TEST_ROOT + "/"
                 self.assertIn(b"V2_Flank.xml", archive.read(prefix + package.CONFIG))
                 reader = archive.read(prefix + route.SCRIPTS + stem + ".lua")
+                self.assertIn(prefix + route.SCRIPTS + "V2_TESTCompanies.lua", archive.namelist())
+                self.assertIn(b"require('MapScripts.V2_TESTCompanies')", reader)
                 self.assertIn(b"{13100, -3840, -1, 0, 560, 560}", reader)
                 self.assertIn(b"{9600, 15000, 0, -1, 520, 520}", reader)
             with self.assertRaisesRegex(ValueError, "TEST content"):

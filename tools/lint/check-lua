@@ -363,6 +363,8 @@ done
 forbid 28 'return PGServer'
 forbid 29 'return V2Engine.Consume_Tactical_Return'
 
+forbid 17 'return PGGame.Create_ObjectSet'
+forbid 17 'return PGGame.Collect_Objects_By_Classification'
 accept 49 'return PGGame.Create_ObjectSet, PGGame.ObjectSet_Values, PGGame.Collect_Objects_By_Classification'
 accept 49 'return PGGame.Is_Object_Valid, PGGame.Get_Object_Owner_Player'
 for bad in require os io debug Misc PGServer V2Engine MapData PGGame.Get_Object_X PGGame.Get_Object_ID; do

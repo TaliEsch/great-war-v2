@@ -412,10 +412,13 @@ local function arrivals(fault, visitor, code)
     end
     fallen.y = 12000
     tick(1)
-    expect(2, 'G no confirmed crossing yet')
+    expect(2, 'G unknown COMPANY_AIRCRAFT_GERMAN')
     nextAI.alive = false
     tick(1)
     if fault == 'same' then
+        tick(17)
+        expect(2, 'G unknown COMPANY_AIRCRAFT_GERMAN')
+        tick(1)
         expect(2, 'G no confirmed crossing yet')
     else
         expect(2, prefix .. '3 #29 9600,15000')
