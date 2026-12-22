@@ -477,6 +477,16 @@ bool prepare_upgrade_backup(const CopyPlan& plan, const ExistingInstallContext& 
     return true;
 }
 
+void prune_rollback_dirs(const std::filesystem::path& game_dir, const std::vector<std::string>& rollback_dirs) {
+    std::error_code ec;
+    for (const auto& created_dir : std::views::reverse(rollback_dirs)) {
+        const std::filesystem::path dir = game_dir / created_dir;
+        if (std::filesystem::is_directory(dir, ec) && std::filesystem::is_empty(dir, ec)) {
+            std::filesystem::remove(dir, ec);
+        }
+    }
+}
+
 void rollback_install(const std::filesystem::path& game_dir, const CopyState& state, const UpgradeBackup& backup) {
     std::error_code ec;
     // Deactivate proxy first before reverting payload files.
@@ -497,12 +507,7 @@ void rollback_install(const std::filesystem::path& game_dir, const CopyState& st
         }
         std::filesystem::remove_all(backup.backup_dir, ec);
     }
-    for (const auto& created_dir : std::views::reverse(state.rollback_dirs)) {
-        const std::filesystem::path dir = game_dir / created_dir;
-        if (std::filesystem::is_directory(dir, ec) && std::filesystem::is_empty(dir, ec)) {
-            std::filesystem::remove(dir, ec);
-        }
-    }
+    prune_rollback_dirs(game_dir, state.rollback_dirs);
 }
 
 void prune_empty_tracked_dirs(const std::filesystem::path& game_dir, std::vector<std::string>& created_dirs) {
@@ -563,14 +568,14 @@ OpResult install_single_payload_file(const CopyPlan& plan, const std::string& re
     const std::filesystem::path src = plan.payload_dir / rel;
     const std::filesystem::path dst = plan.game_dir / rel;
     const bool owned_before = ctx.owned_files.contains(to_lower_ascii(rel));
+    if (!owned_before) {
+        state.newly_created_files.push_back(rel);
+    }
 
     std::string copy_err;
     if (!copy_file_binary(src, dst, copy_err)) {
         std::cout << "ERROR: " << copy_err << "\n";
         return make_result(exit_code::kPermissionDenied, copy_err);
-    }
-    if (!owned_before) {
-        state.newly_created_files.push_back(rel);
     }
 
     JournalFileEntry entry;
@@ -601,7 +606,7 @@ OpResult copy_payload_and_journal(const CopyPlan& plan, ExistingInstallContext& 
     UpgradeBackup backup;
     std::string backup_err;
     if (!prepare_upgrade_backup(plan, ctx, backup, backup_err)) {
-        rollback_install(plan.game_dir, state, backup);
+        prune_rollback_dirs(plan.game_dir, state.rollback_dirs);
         std::cout << "ERROR: " << backup_err << "\n";
         return make_result(exit_code::kPermissionDenied, backup_err);
     }
