@@ -2364,4 +2364,6 @@ def _test_archive(rev, out, files, name, validate):
         validate(root)
 
     data = _manifest({TEST_ROOT + "/" + k: v for k, v in files.items()}, rev, guide)
-    return _seal(data, out, f"V2-TEST-{name}-{rev[:12]}.zip", check, TEST_ROOT)
+    # Landing is the non-building control in the two-battle C3 family.
+    family = "c3" if name == "landing" else name
+    return _seal(data, out, f"V2-TEST-{family}-{rev[:12]}.zip", check, TEST_ROOT)

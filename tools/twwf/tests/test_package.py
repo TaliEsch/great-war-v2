@@ -1966,6 +1966,20 @@ class FinishTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "TEST content"):
             package.player_only({"test.lua": b"return PGServer.Request_Create_Structure"})
 
+    def test_landing_uses_c3_family_but_distinct_guide(self):
+        with (
+            daily_workspace() as (rev, _),
+            patch.object(package, "_allied_instance", return_value="CAMPAIGN_STRATEGIC_ALLIES_01"),
+            patch("tools.maps.mapformat.advance.baked", return_value={}),
+        ):
+            out = package.WORK / "TEST"
+            out.mkdir()
+            received = []
+            name, _ = package.advance_archive(rev, out, received.append, mode="landing")
+            self.assertEqual(name.name, f"V2-TEST-c3-{rev[:12]}.zip")
+            self.assertEqual((out / "INSTALL.md").read_bytes(), package.git("show", rev + ":docs/tests/landing.md"))
+            self.assertEqual(package.readback(received[0]), package.landing_files(rev))
+
     def test_landing_read_only(self):
         with patch.object(package, "_allied_instance", return_value="CAMPAIGN_STRATEGIC_ALLIES_01"):
             files = package.landing_files("HEAD")
