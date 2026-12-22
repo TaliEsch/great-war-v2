@@ -3,7 +3,7 @@
 - One isolated offline run, 17044257, `7a6edc3ac42a` (16/16, 14 mod). Private P126 heavy/runner/phase/watch/replay logs; replay monotonic sends estimated separately.
 - Clients 06:55:26 and 06:58:59; first focus recovered passively by +9 s, then steady. No warning seen or dismissed (`start-01`, `restart-01`).
 - `auto-manager-end` empty Loaded; `start-02/03` one activation/restart; `restart-02/04` tooltip then V2_TEST upkeep · FRONTLINE UPKEEP alone Loaded. Sole server watch armed 07:02:38.
-- `auto-campaign-5`, `campaign-load`, `setup-01/02/03`, `auto-briefing-2/end`: fresh Allied Soldier May 1916, +2 research, 6,000 Gold / 2,000 Supply.
+- `auto-campaign-5`, `campaign-load`, `setup-01/02/03`, `auto-briefing-2/end`: fresh Allied Soldier May 1916, 2 Allied research points total, 6,000 Gold / 2,000 Supply.
 - `may-01` 07:06:00: readable 15 × 8 = 120 each, Thionville 128 vs Metz 120, attack 100. One OK (646,409), Input_Log_0:77–84 down/up 07:06:16.869–870.
 - `may-02/03` 07:06:20/36 identical RGB even at full size: highlighted OK, same quote and bank. No reclick, End Turn, orders or spend. Closure, both payments, ownership and June unobserved.
 - InstanceServerLog_Client0:18984/19599 starts; :20137–38 and LogFile_0 (L)7980/8206 → InstanceLog_16000 (I)324032–34 at 07:03:14.811. Stock strategic AI / upkeep binary opens I324864/325399.
