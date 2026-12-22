@@ -7,16 +7,17 @@ import hashlib
 import json
 import os
 import runpy
-import stat
+import shutil
 import subprocess
 import tempfile
 import unittest
 from pathlib import Path
 
+from tools.twwf.tests import registered
+
 REPO_ROOT = Path(__file__).resolve().parents[3]
 RUNNER_DIR = REPO_ROOT / "tools" / "runner"
 SCRIPT_PATH = RUNNER_DIR / "owner-dll-install"
-GAME_SESSION_PATH = RUNNER_DIR / "game-session"
 
 MOD = runpy.run_path(str(SCRIPT_PATH))
 HostContext = MOD["HostContext"]
@@ -25,6 +26,7 @@ cmd_install = MOD["cmd_install"]
 cmd_status = MOD["cmd_status"]
 cmd_uninstall = MOD["cmd_uninstall"]
 cmd_verify = MOD["cmd_verify"]
+main = MOD["main"]
 LOCK_ORDER = MOD["LOCK_ORDER"]
 SLOTS = MOD["SLOTS"]
 STEP_FILES = MOD["STEP_FILES"]
@@ -53,7 +55,23 @@ def _snapshot(root: Path) -> dict[str, tuple[str, str]]:
     return snap
 
 
-def _build_synthetic_host(tmp_root: Path) -> tuple[Path, Path, Path, Path]:
+def _write_stub_speccheck(path: Path, *, pass_verdict: bool = True, log_file: Path | None = None) -> Path:
+    lines = ["#!/usr/bin/python3", "import sys"]
+    if log_file is not None:
+        lines.append(f"open({str(log_file)!r}, 'w', encoding='ascii').write('\\n'.join(sys.argv[1:]) + '\\n')")
+    if pass_verdict:
+        lines.append("print('VERDICT: PASS')")
+        lines.append("raise SystemExit(0)")
+    else:
+        lines.append("print('VERDICT: FAIL')")
+        lines.append("raise SystemExit(1)")
+    path.write_text("\n".join(lines) + "\n", encoding="ascii")
+    path.chmod(0o700)
+    return path
+
+
+def _build_synthetic_host(tmp_root: Path) -> tuple[Path, Path, Path, Path, Path]:
+    tmp_root.mkdir(mode=0o700, parents=True, exist_ok=True)
     host_root = tmp_root / "host"
     game_dir = tmp_root / "game"
     bundle_dir = tmp_root / "bundle"
@@ -80,23 +98,26 @@ def _build_synthetic_host(tmp_root: Path) -> tuple[Path, Path, Path, Path]:
     manifest = bundle_dir / "manifest.sha256"
     manifest.write_bytes(("\n".join(manifest_lines) + "\n").encode("ascii"))
     manifest.chmod(0o400)
-    return host_root, game_dir, stock_pin, bundle_dir
+
+    spec_stub = _write_stub_speccheck(host_root / "speccheck.py")
+    return host_root, game_dir, stock_pin, bundle_dir, spec_stub
 
 
 def _noop_procs() -> None:
     return None
 
 
-def _ok_speccheck(_bundle: Path, _game: Path, _step: int) -> None:
+def _ok_speccheck(_staged_mods: Path, _game: Path, _step: int) -> None:
     return None
 
 
 def _make_ctx(tmp_root: Path, **overrides: object) -> tuple[object, Path, Path, Path]:
-    host, game, stock_pin, bundle = _build_synthetic_host(tmp_root)
+    host, game, stock_pin, bundle, spec_stub = _build_synthetic_host(tmp_root)
     kwargs: dict[str, object] = {
         "host_root": host,
         "game_dir": game,
         "stock_pin_path": stock_pin,
+        "speccheck_script": spec_stub,
         "process_checker": _noop_procs,
         "speccheck_runner": _ok_speccheck,
     }
@@ -104,30 +125,71 @@ def _make_ctx(tmp_root: Path, **overrides: object) -> tuple[object, Path, Path, 
     return HostContext(**kwargs), host, game, bundle
 
 
-class OwnerDllInstallTests(unittest.TestCase):
-    """Exercise owner-dll-install exclusively on disposable synthetic trees."""
+def _setup_fake_game_session_home(root: Path) -> tuple[Path, Path, Path, Path]:
+    home = root / "home"
+    host = home / "Tali/AI/GreatWar"
+    host.mkdir(parents=True, mode=0o700)
+    (home / "setup").mkdir(mode=0o700)
+    for name in ("real-game-run", "game-session"):
+        dst = host / name
+        shutil.copy2(RUNNER_DIR / name, dst)
+        dst.chmod(0o700)
+    zip_path = host / "V2-TEST-attacker-1-deadbeef1234.zip"
+    zip_path.write_bytes(b"fake")
+    (host / ".game-zip-sha256").write_text(_sha256(b"fake") + "\n", encoding="ascii")
+    run_dir = host / "play-evidence" / "P64b"
+    run_dir.parent.mkdir(mode=0o700)
+    run_dir.mkdir(mode=0o700)
+    phase = run_dir / "phase.log"
+    phase.touch(mode=0o600)
+    log_path = run_dir / "runner.log"
+    log_path.touch(mode=0o600)
+    events = host / "events"
+    events.touch()
+    # Inert guard script records if game-session ever got past the stale-state refusal loop.
+    guard = home / "setup" / "twwf-userdata-guard.sh"
+    guard.write_text('#!/bin/bash\necho guard >>"$HOME/Tali/AI/GreatWar/events"\nexit 1\n', encoding="ascii")
+    guard.chmod(0o700)
+    return home, host, zip_path, log_path
 
-    def test_install_verify_status_and_byte_identical_uninstall(self) -> None:
+
+class OwnerDllInstallTests(unittest.TestCase):
+    """Exercise owner-dll-install and game-session exclusion strictly on synthetic trees."""
+
+    def test_cli_main_default_speccheck_runs_on_staged_payload(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
-            ctx, host, game, bundle = _make_ctx(Path(tmp).resolve())
+            root = Path(tmp).resolve()
+            host, game, stock_pin, bundle, spec_stub = _build_synthetic_host(root)
+            seen_args = root / "speccheck_args.txt"
+            _write_stub_speccheck(spec_stub, pass_verdict=True, log_file=seen_args)
             before = _snapshot(game)
-            with acquire_host_locks(host):
-                self.assertEqual(cmd_status(ctx), 0)
-                self.assertEqual(cmd_verify(ctx), 0)
-                self.assertEqual(cmd_install(ctx, bundle, 4, "P900"), 0)
-                self.assertTrue(ctx.state_file.is_file())
-                self.assertFalse(ctx.stage_dir.exists())
-                self.assertEqual(stat.S_IMODE(ctx.state_file.lstat().st_mode), 0o600)
-                self.assertEqual(cmd_status(ctx), 0)
-                self.assertEqual(cmd_verify(ctx), 0)
-                self.assertEqual(cmd_uninstall(ctx), 0)
-                self.assertFalse(ctx.state_file.exists())
-                self.assertFalse(ctx.stage_dir.exists())
+
+            def _factory() -> object:
+                return HostContext(
+                    host_root=host,
+                    game_dir=game,
+                    stock_pin_path=stock_pin,
+                    speccheck_script=spec_stub,
+                    process_checker=_noop_procs,
+                )
+
+            self.assertEqual(main(["status"], context_factory=_factory), 0)
+            self.assertEqual(main(["install", str(bundle), "--run-id", "P900"], context_factory=_factory), 0)
+            # Speccheck must have verified the sealed staged directory, never the raw source bundle.
+            argv_lines = seen_args.read_text("ascii").splitlines()
+            spec_dir_idx = argv_lines.index("--spec-dir") + 1
+            self.assertEqual(argv_lines[spec_dir_idx], str(host / ".owner-dll-stage" / "tgwv2_modules"))
+            self.assertEqual(main(["verify"], context_factory=_factory), 0)
+            self.assertEqual(main(["uninstall"], context_factory=_factory), 0)
             self.assertEqual(_snapshot(game), before)
+
+            # Real CLI refuses when invoked outside the installed host root (no --host-root bypass).
+            with self.assertRaisesRegex(RuntimeError, "installed host root"):
+                main(["status"])
 
     def test_three_lock_order_and_contention_refusal(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
-            host, _game, _stock_pin, _bundle = _build_synthetic_host(Path(tmp).resolve())
+            host, _game, _stock_pin, _bundle, _spec = _build_synthetic_host(Path(tmp).resolve())
             self.assertEqual(LOCK_ORDER, ("game.lock", "editor-slot-1.lock", "editor-slot-2.lock"))
             for lock_name in LOCK_ORDER:
                 lp = host / lock_name
@@ -139,34 +201,28 @@ class OwnerDllInstallTests(unittest.TestCase):
                 finally:
                     os.close(fd)
 
-    def test_symlink_and_dangling_symlink_exclusions(self) -> None:
+    def test_symlink_dangling_and_preexisting_slot_exclusions(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp).resolve()
             ctx, host, game, bundle = _make_ctx(root)
             before = _snapshot(game)
 
-            # 1) Dangling symlink at lock file refused
             lock_link = host / "editor-slot-1.lock"
             lock_link.symlink_to(root / "nonexistent_target")
             with self.assertRaisesRegex(RuntimeError, "symlink lock"), acquire_host_locks(host):
                 pass
             lock_link.unlink()
 
-            # 2) Dangling symlink at runner exclusion journal refused
-            dangling_j = host / ".step4-active"
-            dangling_j.symlink_to(root / "nowhere")
-            with acquire_host_locks(host), self.assertRaisesRegex(RuntimeError, "runner journal"):
-                cmd_install(ctx, bundle, 4, "P900")
-            dangling_j.unlink()
+            for path, pattern in (
+                (host / ".step4-active", "runner journal"),
+                (host / ".owner-dll-state.json.tmp", "stale temporary state file"),
+                (game / "version.dll", "symlink at reserved game slot"),
+            ):
+                path.symlink_to(root / "nowhere")
+                with acquire_host_locks(host), self.assertRaisesRegex(RuntimeError, pattern):
+                    cmd_install(ctx, bundle, 4, "P900")
+                path.unlink()
 
-            # 3) Dangling symlink at target game slot refused
-            dangling_slot = game / "version.dll"
-            dangling_slot.symlink_to(root / "nowhere")
-            with acquire_host_locks(host), self.assertRaisesRegex(RuntimeError, "symlink at reserved game slot"):
-                cmd_install(ctx, bundle, 4, "P900")
-            dangling_slot.unlink()
-
-            # 4) Preexisting foreign file at target slot refused (never overwrite)
             foreign = game / "version.dll"
             foreign.write_bytes(b"FOREIGN_MOD")
             with acquire_host_locks(host), self.assertRaisesRegex(RuntimeError, "unexpected game slot inventory"):
@@ -175,22 +231,39 @@ class OwnerDllInstallTests(unittest.TestCase):
             foreign.unlink()
             self.assertEqual(_snapshot(game), before)
 
-    def test_speccheck_failure_refuses_before_staging(self) -> None:
+    def test_speccheck_and_first_state_write_failures_leave_zero_residue(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
-
-            def _fail_spec(_b: Path, _g: Path, _s: int) -> None:
-                raise RuntimeError("refused: speccheck verification failed")
-
-            ctx, host, game, bundle = _make_ctx(Path(tmp).resolve(), speccheck_runner=_fail_spec)
+            root = Path(tmp).resolve()
+            host, game, stock_pin, bundle, spec_stub = _build_synthetic_host(root)
             before = _snapshot(game)
+            _write_stub_speccheck(spec_stub, pass_verdict=False)
+            ctx_bad_spec = HostContext(
+                host_root=host,
+                game_dir=game,
+                stock_pin_path=stock_pin,
+                speccheck_script=spec_stub,
+                process_checker=_noop_procs,
+            )
             with acquire_host_locks(host), self.assertRaisesRegex(RuntimeError, "speccheck"):
-                cmd_install(ctx, bundle, 4, "P900")
-            self.assertFalse(ctx.state_file.exists())
-            self.assertFalse(ctx.stage_dir.exists())
+                cmd_install(ctx_bad_spec, bundle, 4, "P900")
+            self.assertFalse(ctx_bad_spec.state_file.exists())
+            self.assertFalse(ctx_bad_spec.stage_dir.exists())
             self.assertEqual(_snapshot(game), before)
 
-    def test_fault_injection_mid_publish_auto_rollback(self) -> None:
+            def _fail_state_write() -> None:
+                raise OSError("injected disk error before first state write")
+
+            ctx_bad_state, host2, game2, bundle2 = _make_ctx(root / "case2", state_write_hook=_fail_state_write)
+            before2 = _snapshot(game2)
+            with acquire_host_locks(host2), self.assertRaisesRegex(OSError, "injected disk error"):
+                cmd_install(ctx_bad_state, bundle2, 4, "P900")
+            self.assertFalse(ctx_bad_state.state_file.exists())
+            self.assertFalse(ctx_bad_state.stage_dir.exists())
+            self.assertEqual(_snapshot(game2), before2)
+
+    def test_fault_injection_mid_publish_and_interrupted_withdrawal_recovery(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve()
             seen_slots: list[str] = []
 
             def _fail_on_entry(slot: str) -> None:
@@ -198,7 +271,7 @@ class OwnerDllInstallTests(unittest.TestCase):
                 if slot == "version.dll":
                     raise OSError("injected publish fault on version.dll")
 
-            ctx, host, game, bundle = _make_ctx(Path(tmp).resolve(), publish_hook=_fail_on_entry)
+            ctx, host, game, bundle = _make_ctx(root / "pub", publish_hook=_fail_on_entry)
             before = _snapshot(game)
             with acquire_host_locks(host), self.assertRaisesRegex(RuntimeError, "rolled back cleanly"):
                 cmd_install(ctx, bundle, 4, "P900")
@@ -207,31 +280,74 @@ class OwnerDllInstallTests(unittest.TestCase):
             self.assertFalse(ctx.stage_dir.exists())
             self.assertEqual(_snapshot(game), before)
 
-    def test_recoverable_interrupted_install_and_changed_inode_refusal(self) -> None:
+            # Interrupted publish (mid-move) AND interrupted withdrawal (mid-unlink in 'withdrawn' phase)
+            ctx2, host2, game2, bundle2 = _make_ctx(root / "rec")
+            before2 = _snapshot(game2)
+            with acquire_host_locks(host2):
+                cmd_install(ctx2, bundle2, 4, "P900")
+                rec = json.loads(ctx2.state_file.read_text("ascii"))
+                rec["phase"] = "publishing"
+                ctx2.state_file.write_text(json.dumps(rec, indent=2, sort_keys=True) + "\n", "ascii")
+                ctx2.stage_dir.mkdir(mode=0o700)
+                os.rename(game2 / "version.dll", ctx2.stage_dir / "version.dll")
+                with self.assertRaisesRegex(RuntimeError, "interrupted install"):
+                    cmd_verify(ctx2)
+                self.assertEqual(cmd_uninstall(ctx2), 0)
+                self.assertEqual(_snapshot(game2), before2)
+
+                # Simulate crash mid-unlink after transitioning to phase == 'withdrawn'
+                cmd_install(ctx2, bundle2, 4, "P900")
+                rec2 = json.loads(ctx2.state_file.read_text("ascii"))
+                ctx2.stage_dir.mkdir(mode=0o700)
+                for slot in reversed(SLOTS):
+                    os.rename(game2 / slot, ctx2.stage_dir / slot)
+                rec2["phase"] = "withdrawn"
+                ctx2.state_file.write_text(json.dumps(rec2, indent=2, sort_keys=True) + "\n", "ascii")
+                # Unlink two staged files to simulate partial cleanup before crash + stale tmp file
+                (ctx2.stage_dir / "version.dll").unlink()
+                (ctx2.stage_dir / "tgwv2_modules" / "carryover.spec").unlink()
+                ctx2.state_tmp_file.write_bytes(b"{}")
+                ctx2.state_tmp_file.chmod(0o600)
+                self.assertEqual(cmd_uninstall(ctx2), 0)
+            self.assertFalse(ctx2.state_file.exists())
+            self.assertFalse(ctx2.state_tmp_file.exists())
+            self.assertFalse(ctx2.stage_dir.exists())
+            self.assertEqual(_snapshot(game2), before2)
+
+    def test_tampered_journal_extra_module_file_and_changed_inode_refusals(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             ctx, host, game, bundle = _make_ctx(Path(tmp).resolve())
-            before = _snapshot(game)
-
-            # 1) Simulate crash mid-publish (tgwv2_modules moved to game, marker+entry still in stage)
             with acquire_host_locks(host):
                 cmd_install(ctx, bundle, 4, "P900")
-                rec = json.loads(ctx.state_file.read_text("ascii"))
-                rec["phase"] = "publishing"
-                ctx.state_file.write_text(json.dumps(rec, indent=2, sort_keys=True) + "\n", "ascii")
-                ctx.stage_dir.mkdir(mode=0o700)
-                os.rename(game / "version.dll", ctx.stage_dir / "version.dll")
-                os.rename(game / "tgwv2_run.marker", ctx.stage_dir / "tgwv2_run.marker")
 
-                with self.assertRaisesRegex(RuntimeError, "interrupted install"):
+                # Extra unexpected file in tgwv2_modules fails verify AND refuses uninstall before moving any slot
+                stray = game / "tgwv2_modules" / "unexpected.txt"
+                stray.write_bytes(b"STRAY")
+                with self.assertRaisesRegex(RuntimeError, "directory entries mismatch"):
                     cmd_verify(ctx)
-                self.assertEqual(cmd_uninstall(ctx), 0)
-            self.assertFalse(ctx.state_file.exists())
-            self.assertFalse(ctx.stage_dir.exists())
-            self.assertEqual(_snapshot(game), before)
+                with self.assertRaisesRegex(RuntimeError, "directory entries mismatch"):
+                    cmd_uninstall(ctx)
+                self.assertFalse(ctx.stage_dir.exists())
+                self.assertTrue((game / "version.dll").is_file())
+                stray.unlink()
+                self.assertEqual(cmd_verify(ctx), 0)
 
-            # 2) Changed inode on version.dll refuses uninstall without ambiguous deletion
-            with acquire_host_locks(host):
-                cmd_install(ctx, bundle, 4, "P900")
+                # Untrusted arbitrary file key in journal is rejected by closed schema check
+                orig_state = ctx.state_file.read_bytes()
+                tampered = json.loads(orig_state.decode("ascii"))
+                tampered["files"]["../escape.txt"] = [1, 2, "0" * 64]
+                ctx.state_file.write_bytes(json.dumps(tampered).encode("ascii"))
+                with self.assertRaisesRegex(RuntimeError, "invalid files map"):
+                    cmd_uninstall(ctx)
+                ctx.state_file.write_bytes(orig_state)
+
+                # Non-0600 journal mode rejected
+                ctx.state_file.chmod(0o644)
+                with self.assertRaises(ValueError):
+                    cmd_uninstall(ctx)
+                ctx.state_file.chmod(0o600)
+
+                # Changed inode on version.dll refuses uninstall without deleting external file
                 (game / "version.dll").unlink()
                 (game / "version.dll").write_bytes(b"REPLACED_EXTERNAL_INODE")
                 with self.assertRaisesRegex(RuntimeError, "inode changed externally"):
@@ -239,22 +355,35 @@ class OwnerDllInstallTests(unittest.TestCase):
                 self.assertTrue(ctx.state_file.exists())
                 self.assertEqual((game / "version.dll").read_bytes(), b"REPLACED_EXTERNAL_INODE")
 
-    def test_game_session_refuses_owner_state_and_dangling_stage(self) -> None:
-        session_text = GAME_SESSION_PATH.read_text("utf-8")
-        self.assertIn("$D/.owner-dll-state.json", session_text)
-        self.assertIn("$D/.owner-dll-stage", session_text)
+    def test_real_game_session_refuses_owner_state_tmp_and_stage(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp).resolve()
-            for marker_name in (".owner-dll-state.json", ".owner-dll-stage"):
-                target = root / marker_name
-                target.symlink_to(root / "dangling_target")
-                proc = subprocess.run(
-                    ["bash", "-c", '[[ ! -e "$1" && ! -L "$1" ]] || exit 75', "_", str(target)],
-                    check=False,
-                )
-                self.assertEqual(proc.returncode, 75)
-                target.unlink()
+            home, host, zip_path, log_path = _setup_fake_game_session_home(root)
+            env = {"HOME": str(home), "PATH": "/usr/bin:/bin"}
+            for name in (".owner-dll-state.json", ".owner-dll-state.json.tmp", ".owner-dll-stage"):
+                for is_dangling in (False, True):
+                    marker = host / name
+                    if is_dangling:
+                        marker.symlink_to(root / "nonexistent_target")
+                    else:
+                        marker.touch(mode=0o600)
+                    try:
+                        with log_path.open("wb") as out:
+                            proc = subprocess.run(
+                                [str(host / "real-game-run"), "--mod", str(zip_path)],
+                                env=env,
+                                stdout=out,
+                                stderr=subprocess.PIPE,
+                                timeout=20,
+                                check=False,
+                            )
+                        self.assertEqual(proc.returncode, 75, f"{name} dangling={is_dangling}: {proc.stderr!r}")
+                        self.assertEqual((host / "events").read_text("ascii"), "")
+                    finally:
+                        marker.unlink()
 
+
+load_tests = registered(OwnerDllInstallTests)
 
 if __name__ == "__main__":
     unittest.main()
