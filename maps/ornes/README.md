@@ -42,7 +42,7 @@ Measured before export: 160,789 Allied and 172,979 German build cells (1.076:1),
 9. Preserve the foundation at S and the old ground for trenches and links. No transfer of guns or wire; this field alone cannot prove a transfer.
 10. Compared the roads against both private overlays. Replaced the two-arm corner, checked the new crossings and retained the unchanged pond, wood and entry masks.
 
-Layout rule SHA-256 `f5ed7de134b85f086efda6acd86301762fcc7023f310223241c823d7e3a86ae8`. Draft fingerprints, before the editor:
+Layout rule SHA-256 `8e6c109bcaa46be736a0a35b82bba0d6a924e5180caecefddd3cb81099395239`. Draft fingerprints, before the editor:
 
 ```text
 CTRL.cpd 1167809 807aed8e5f7cad3689b9c7ac98d529ecd2b8ad351db684b1ec4892be0b8bebf4
