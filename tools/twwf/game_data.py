@@ -778,7 +778,9 @@ def imports(mod, scripts, rows, stock):
         require(name in MAP_IMPORTS, f"{loc}: unresolved require {name}")
         source = loc.rsplit(":", 1)[0]
         offered = MAP_IMPORTS[name]
-        if name == "MapScripts.FAR_STRATEGIC_EVENTS_FACTION_01" and source == str(mod / package.LUA / "MapScripts/V2_Upkeep.lua"):
+        if name == "MapScripts.FAR_STRATEGIC_EVENTS_FACTION_01" and source == str(
+            mod / package.LUA / "MapScripts/V2_Upkeep.lua"
+        ):
             offered = offered | {"TGWStrategicEventManager.StartStrategicEvent"}
         if stock is None:
             callbacks.update((source, k) for k in offered)
