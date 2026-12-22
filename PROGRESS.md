@@ -9,7 +9,7 @@
 [Better AI](OWNER-DECISIONS.md#21-dec--better-ai-in-slot-2): original clock historical. Claude resumed audit and scheduling on 21 Dec. [P121](workers/P121-contract.md) played the skirmish. No campaign or reload. [P123d](workers/P123-contract.md) stopped before menus after one checked Space left the notice unchanged at +180 s. P123c reached deployment, not Begin. [Offline corrections](docs/tests/ai-measure.md#offline-corrections) cover wire, points, profile delivery and fallback. No promotion from this test.
 
 - [Captured line](docs/tests/line.md): after [E110](docs/tests/E110.md) found neither neighbour by point query, P108q read both May joints but stopped in June after two builds. P108w kept both joints through deployment, not the eastern branch. [P108t/u](docs/tests/held-dig.md) used stock recreation, one wound restoration and a fresh company after a hold and restart (Codex confirmed). P108x checked a pre-battle save with that wound pending.
-- [Network control](docs/tests/roster.md): check communication branches through settlement before rebuilding a whole strip. P108z failed to read the first network at 768. Keep complete coverage and log the reason.
+- [Network control](docs/tests/roster.md#shared-ground): P108z failed at 768. P109a retained all 147 works. Offline, even after counting the HQ and spurs, one joint would break. No full rebuild on this cut.
 - [E10](docs/tests/E10.md): selected B after **losing**; a global test multiplier isn't movement earned in battle.
 - [E11](docs/tests/E11.md): held A after the matched loss; the control isolates selection, not possession or persistence.
 - [E17](docs/tests/E17.md): stock settlement after a private surrender shortcut; no second engagement or new player rule.
@@ -17,12 +17,13 @@
 ## Active slots
 
 1. **[Deep Front](docs/designs/deep-front.md#production-plan):** fixed maps by region and depth, then stock seasons. Preserve works and damage. Restored first on 18 Dec. Started 19 Dec 07:00:40 UTC, [P82](docs/tests/E72.md) exercised capture at 09:55. [P96/E86](docs/tests/E86.md): client crash. [S1](docs/tests/E93.md) lost the opponent after the [new trigger](ARCHITECTURE.md#switch-timing). Never launch the early seal. [Guarded DLL setup](OWNER-DECISIONS.md#20-dec--field-switch-and-lua-bridge), same mechanic. Defer wire. [P108i](docs/tests/advance.md) placed one trench. Visible damage, full networks, paid turning, both side entrances, depth reversal and save isolation remain. Resolve the southern crossing before rebuilding.
-2. **[Campaign defence](workers/P124-contract.md)** · one Allied Soldier attack at Thionville and one End Turn without depot changes. N1 depot commissioning closed 22 Dec. The old AI clock is historical. No reload or promotion from the sample.
+2. **Open.** [Campaign defence](workers/P124-contract.md) ended without a reserve order matched to an arrival. N1 depot commissioning closed 22 Dec. The old AI clock is historical. No promotion.
 
 **Next candidate: Deep Front. No qualifying run scheduled before 23 Dec 01:13 UTC.** Growth at high risk, reported to Claude. P109b on 22 Dec would check the crossing, not restoration. No credit for the AI sample, daily launch or locked depot.
 
 ## Latest results · 22 Dec UTC
 
+- 04:04 · P124b: three new German infantry companies, no order-to-arrival evidence. Late French pushes, no Heavy barrage. Minor Loss. Spy report closed, forced defence auto completed, round advanced and June controllable. Normal exit, 76°C peak, removed and restored, 67/67.
 - 03:18 · [P124](workers/P124-contract.md#p124b-start) stopped on Campaign Select. Five label mismatches on the AI kit. No year click or campaign evidence. STOP acknowledged, 68.5°C peak, drained, removed and restored, 67/67. Retain the kit and check the star count separately.
 
 - 02:41 · [P122h](docs/tests/commission.md#p122h--22-december) dismissed the report and resolved a forced defence. No round advance in 246.255 seconds. STOP acknowledged, 72.75°C peak, drained, removed and restored, 67 files matched. No June. End N1.
