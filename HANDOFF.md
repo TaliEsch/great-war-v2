@@ -20,7 +20,7 @@
 ## Workers and outstanding branches
 - [P121](workers/P121-report.md) merged (#543), worker retired. E111 `w/E111` holds its skirmish grade for PR review.
 - P122 `w/P122` and E112 `w/E112` hold N1 P122 through P122h reports and independent failures. P123 `w/P123` and E113 `w/E113` hold startup/deployment reports and one combined evaluation. No further play.
-- P124 `w/P124` and E114 `w/E114` hold both defence reports and evaluations. P125 `w/P125` at `e9f8421f` passed closure and report gates. E115 `w/E115` cleared for independent grading, not promotion. All need report PRs.
+- P124 `w/P124` and E114 `w/E114` hold both defence reports and evaluations. P125 `w/P125` at `e9f8421f` passed closure and report gates. E115 `w/E115` at `86eb1868` confirmed placement only. Crossing untested, no promotion. Both hold. All need report PRs.
 - W72 `w/W72` smoothing and W83 `w/W83` consolidation stopped; preserve both. No tooling worker. Preserve private oracles and editor rooms.
 - `lead/strip-envelope` (`cc238f89`): unmerged Ornes claim and title work, calibrated against stock. `lead/put-back` (`24b586d6`): parked same-angle replacement experiment, **not cleared**. Neither is a playable map or permission to rebuild.
 

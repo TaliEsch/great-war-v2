@@ -24,7 +24,7 @@
 ## Latest results · 22 Dec UTC
 
 - 05:30 · U1 direction approved after offline review only. No seal. Identify independent records of both deductions and define the second package’s player choice first. The real test clock remains open.
-- 05:29 · [P125](workers/P125-contract.md) launched Day 8. One German Infantry deployed at Bellicourt and reached live play. The far road was unclear. No move ordered, crossing unknown. Normal exit, peak 69.25°C, removed and restored, 67/67.
+- 05:29 · [P125](workers/P125-contract.md) launched Day 8. One German Infantry deployed at Bellicourt and reached live play. E115 confirmed placement and cancellation. Far road unclear, no move ordered, crossing unknown. Glare and a held HUD clock remain. Normal exit, peak 69.25°C, removed and restored, 67/67.
 - 04:47 · [P109b](docs/tests/roster.md#p109b--which-sector-contains-each-trench): Gemini reports 146 works and 152 contacts through settlement. One real cut, both ends German 02. No placement. Normal exit, peak 76.25°C, stock and pin restored.
 - 04:04 · P124b: three new German infantry companies, no order-to-arrival evidence. Late French pushes, no Heavy barrage. Minor Loss. Spy report closed, forced defence auto completed, round advanced and June controllable. Normal exit, 76°C peak, removed and restored, 67/67. E114 confirms the month change only: one bad structure category assertion and 119,679 lost log events.
 - 03:18 · [P124](workers/P124-contract.md#p124b-start) stopped on Campaign Select. Five label mismatches on the AI kit. No year click or campaign evidence. STOP acknowledged, 68.5°C peak, drained, removed and restored, 67/67. Retain the kit and check the star count separately.
