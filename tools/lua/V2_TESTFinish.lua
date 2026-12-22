@@ -1,5 +1,19 @@
 -- Private TEST package only. This module never selects a map or plays a battle.
-local function eligible(winter, previous)
+local function matching_field(winter, previous, longwy)
+    local leaf = Get_Instance_Name():upper()
+    if winter then
+        return leaf == 'FAR_MAP_I_NORMAL_SIDE_A' and PGServer.Get_Current_Front_Age() == 0
+    end
+    if longwy and leaf ~= 'FAR_20X25_MAP_02_V1_000_ALLIED_1916' then
+        return false
+    end
+    if not longwy and leaf ~= 'FAR_20X25_MAP_02_000_ALLIED_1916' then
+        return false
+    end
+    return PGServer.Get_Current_Front_Age() == 17 + (previous or 0)
+end
+
+local function eligible(winter, previous, longwy)
     -- Sandbox cloning drops false fields. A reload preserves true.
     if
         not PG
@@ -7,23 +21,16 @@ local function eligible(winter, previous)
         or Get_Is_Campaign() ~= true
         or MapData.CurrentModeStringCheck ~= 'CAMPAIGN'
         or Get_Is_Human_Attacker() ~= true
-        or PGServer.Get_Current_Defender_Strategic_Region() ~= 32
+        or PGServer.Get_Current_Defender_Strategic_Region() ~= (longwy and 85 or 32)
         or PGServer.Get_Current_Front_Battle_Count() ~= (previous or 0)
     then
         return false
     end
-    local leaf = Get_Instance_Name():upper()
-    if winter then
-        return leaf == 'FAR_MAP_I_NORMAL_SIDE_A' and PGServer.Get_Current_Front_Age() == 0
-    end
-    if leaf ~= 'FAR_20X25_MAP_02_000_ALLIED_1916' then
-        return false
-    end
-    return PGServer.Get_Current_Front_Age() == 17 + (previous or 0)
+    return matching_field(winter, previous, longwy)
 end
 
-local function sides(winter, previous)
-    if not eligible(winter, previous) then
+local function sides(winter, previous, longwy)
+    if not eligible(winter, previous, longwy) then
         return
     end
     local a, b = MapData.SideAInfo, MapData.SideBInfo
@@ -53,7 +60,23 @@ local function finish(a, b, scale)
     Force_Team_Loss(b.TeamRef, loss)
 end
 
+local function longwy_offer(command)
+    local n = PGServer.Get_Current_Front_Battle_Count()
+    if n == 0 or n == 1 then
+        local function check()
+            return sides(false, n, true)
+        end
+        local home, away = check()
+        if home and away then
+            command(home, away, check)
+        end
+    end
+end
 local function request(winner, scale, command)
+    if winner == 'longwy' then
+        longwy_offer(command)
+        return
+    end
     local a, b = sides()
     if winner == 'hq' or winner == 'offer' then
         if a and b then
@@ -121,7 +144,7 @@ local function clock_after(offset, sweep)
 end
 
 local function supported(winner, scale, command)
-    if winner == 'offer' then
+    if winner == 'offer' or winner == 'longwy' then
         return type(command) == 'function' and scale == 11
     end
     if winner == 'hq' then

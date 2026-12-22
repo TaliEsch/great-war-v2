@@ -39,3 +39,7 @@ Claude found that eleven completed turns with this report advanced within a seco
 ## P122h · 22 December
 
 The Noyon report closed at 02:35:40 UTC, confirmed on screen and by the server. After a compulsory defence the result closed at 02:36:30.930. No further notice was visible through +226.569 seconds. No recorded advance before the operator stop at +246.255. The logger dropped 19,520 events after the report and 3,627 after the defence. The retained records after the final attack comparison show only ticks, pings and timeout checks. No June. Close N1 without attributing the delay to a specific script or engine fault.
+
+## P124b · 22 December · no depot changes
+
+On the [AI kit](../../workers/P124-contract.md), after an earlier manual attack, the May enemy turn reached the same forced Rethel → Châtillon defence. The server recorded the spy report closing at 04:00:46.511 UTC, `AUTO_COMPLETE` after the forced defence at 04:01:34.910 and `ADVANCE GAME ROUND` at 04:01:35.909. June was controllable. A forced auto can finish. This is not a matched test of the depot files: the previous attack and tactical AI differed. No cause inferred, no further N1.

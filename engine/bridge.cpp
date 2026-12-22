@@ -4,6 +4,7 @@
 
 #include <array>
 #include <atomic>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <cstdio>
@@ -61,6 +62,7 @@ enum class PrimId : std::uint8_t {
     kIsTacticalReturn = 15,
     kConsumeTacticalReturn = 16,
     kGetTrenchLinks = 17,
+    kCheckStructurePlacement = 18,
 };
 
 struct PrimEntry {
@@ -81,12 +83,13 @@ constexpr std::array<PrimEntry, 8> kPrimitives = {
     },
 };
 
-constexpr std::array<PrimEntry, 9> kCarryoverPrimitives = {
+constexpr std::array<PrimEntry, 10> kCarryoverPrimitives = {
     {
         {.name = "Set_Native_Recreate", .id = PrimId::kSetNativeRecreate},
         {.name = "Get_Object_Health", .id = PrimId::kGetObjectHealth},
         {.name = "Get_Trench_Occupied", .id = PrimId::kGetTrenchOccupied},
         {.name = "Get_Trench_Links", .id = PrimId::kGetTrenchLinks},
+        {.name = "Check_Structure_Placement", .id = PrimId::kCheckStructurePlacement},
         {.name = "On_Before_Cache_Tactical", .id = PrimId::kOnBeforeCacheTactical},
         {.name = "Set_Object_Health", .id = PrimId::kSetObjectHealth},
         {.name = "Remove_Structure", .id = PrimId::kRemoveStructure},
@@ -555,6 +558,8 @@ int push_carry_err(const LuaApi& api, LuaState* state, CarryErr err) {
         return push_err(api, state, "ERR_TRUNCATED: trench points or links exceed cap");
     case CarryErr::kIncomplete:
         return push_err(api, state, "ERR_INCOMPLETE: trench neighbour missing reciprocal point");
+    case CarryErr::kBadType:
+        return push_err(api, state, "ERR_BAD_TYPE: unknown structure type");
     case CarryErr::kUnavailable:
     case CarryErr::kOk:
     default:
@@ -695,6 +700,69 @@ int handle_get_trench_links(const BridgeState& st, LuaState* state) {
     return 1;
 }
 
+bool read_finite_float_arg(const LuaApi& api, LuaState* state, int idx, float& out_val) {
+    if (api.gettop(state) < idx || api.type(state, idx) != kLuaTNumber) {
+        return false;
+    }
+    const LuaNumber raw = api.tonumber(state, idx);
+    if (!std::isfinite(raw)) {
+        return false;
+    }
+    const auto val = static_cast<float>(raw);
+    if (!std::isfinite(val)) {
+        return false;
+    }
+    out_val = val;
+    return true;
+}
+
+int handle_check_structure_placement(const BridgeState& st, LuaState* state) {
+    const LuaApi& api = st.api;
+    if (!has_carryover(st) || st.host.ext->check_structure_placement == nullptr) {
+        return push_carry_err(api, state, CarryErr::kUnavailable);
+    }
+    if (api.gettop(state) != 5) {
+        return push_err(api, state,
+                        "ERR_ARG_COUNT: Check_Structure_Placement expects (type_name, owner_id, x, y, facing_deg)");
+    }
+    if (api.type(state, 1) != kLuaTString) {
+        return push_err(api, state, "ERR_ARG_TYPE: Check_Structure_Placement expects string type_name");
+    }
+    std::size_t type_len = 0;
+    const char* raw_type = api.tolstring(state, 1, &type_len);
+    if (raw_type == nullptr || type_len == 0U || type_len > kMaxTypeNameBytes ||
+        std::memchr(raw_type, '\0', type_len) != nullptr) {
+        return push_err(api, state, "ERR_ARG_VALUE: Check_Structure_Placement invalid type_name");
+    }
+    std::array<char, kMaxTypeNameBytes + 1U> type_buf{};
+    std::memcpy(type_buf.data(), raw_type, type_len);
+    type_buf[type_len] = '\0';
+    DWORD owner_id = 0;
+    float pos_x = 0.0F;
+    float pos_y = 0.0F;
+    float facing_deg = 0.0F;
+    if (!read_pos_int_arg(api, state, 2, owner_id) || !read_finite_float_arg(api, state, 3, pos_x) ||
+        !read_finite_float_arg(api, state, 4, pos_y) || !read_finite_float_arg(api, state, 5, facing_deg)) {
+        return push_err(api, state,
+                        "ERR_ARG_VALUE: Check_Structure_Placement expects (type_name, owner_id, x, y, facing_deg)");
+    }
+    const PlacementReq req{
+        .type_name = type_buf.data(),
+        .owner_id = owner_id,
+        .x = pos_x,
+        .y = pos_y,
+        .facing_deg = facing_deg,
+    };
+    PlacementCheckResult res{};
+    if (const CarryErr err = st.host.ext->check_structure_placement(req, &res); err != CarryErr::kOk) {
+        return push_carry_err(api, state, err);
+    }
+    api.pushboolean(state, res.valid ? 1 : 0);
+    api.pushstring(state, res.reason_text != nullptr ? res.reason_text : "Unknown");
+    api.pushinteger(state, static_cast<LuaInteger>(res.reason_code));
+    return 3;
+}
+
 int handle_on_before_cache_tactical(BridgeState& st, LuaState* state) {
     const LuaApi& api = st.api;
     if (!has_carryover(st) || st.host.ext->set_before_cache_notify == nullptr) {
@@ -829,6 +897,8 @@ int v2_primitive_entry(LuaState* state) noexcept {
         return handle_get_trench_occupied(*st, state);
     case PrimId::kGetTrenchLinks:
         return handle_get_trench_links(*st, state);
+    case PrimId::kCheckStructurePlacement:
+        return handle_check_structure_placement(*st, state);
     case PrimId::kOnBeforeCacheTactical:
         return handle_on_before_cache_tactical(*st, state);
     case PrimId::kSetObjectHealth:

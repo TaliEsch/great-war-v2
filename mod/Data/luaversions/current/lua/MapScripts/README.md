@@ -1,6 +1,6 @@
 # Engine entries · skirmish previews, campaign observer and HQ relief
-
 ## Interface
+- [Upkeep](V2_Upkeep.lua) follows stock Allied Main. Issue a May estimate, June receipt and next estimate, and July receipt. Require each native report shown and closed once. Recheck 105 towns, 44 neutral spacers, sides, date and both wallets. Accept consistent environment shells, not as territory evidence. Reconcile the one Longwy or Metz ownership signal with stock conquest history before payment and on load. Restore only a player’s `armed` choice (including tactical returns) or final `settled` July state. Stop visibly on disagreement or uncertain debit. Only a fresh `Hooks.billing` transition permits a full native debit; verify both currencies on both sides immediately. No retry, refund, catch-up or repeat notice after termination.
 - `V2_Commission.Main` follows stock Allied 1916, with exactly three subscriptions. Build the runtime locally at startup and per signal. Save only plain state, never loaded modules. The only write adapter adds or removes the named regional construction lock. No purchase, price, grant or automatic opening.
 - [Joints](V2_Joints.lua) reads one current unnumbered Basic by tactical ID. Fresh sets for point 0, point 1 and all. Return ID → two-bit string, no references or writes. Reject invalid objects, duplicates, overflow or differing unions. Empty is not a clearance.
 - [Bread](V2_Bread.lua) runs stock Allied Main first, registers two report listeners on a fresh opening and consumes the request before starting one native event. No Lua payment or catch-up.
@@ -19,7 +19,6 @@
   `V2_MEMORY_1916`. Its `Main()` calls stock Main before V2 initialization. `V2_Signal(data,params)`
   forwards enabled, non-nested reports to [V2.Hooks](../V2/README.md), not the tactical adapter.
   A failed native round read passes nil to Hooks, never a guessed round or exception text.
-
 ## Invariants
 - Handover: fresh Allied player attack on Thionville `_000_ALLIED_1916`, R32 N0 Age17. Pin player, teams and named home HQ; reread by ID each sample.
 - Keep VMs separate. The skirmish adapter does not use Core.

@@ -4,6 +4,7 @@
 ---@field CompletionContext? string
 ---@field Round? integer
 ---@field RegionID? integer
+---@field FactionType? integer
 ---@field Source? string
 ---@field Dest? string
 ---@field ObjectType? string
@@ -163,6 +164,9 @@ function hooks.receive(runtime, root, round, data, params)
             end
         elseif event.kind == 'ownership' then
             event.region = 'STRATEGIC_REGION_' .. data.RegionID
+            if data.FactionType == 0 or data.FactionType == 1 then
+                event.faction = data.FactionType
+            end
         elseif event.kind == 'strategic_built' then
             if not built(event) then
                 return reject()
@@ -340,6 +344,52 @@ function hooks.briefing(runtime, root, event)
         return phase, after.request
     end
     return phase or 5
+end
+
+---@class UpkeepState: V2RuleState
+---@field stage? string
+---@field changes table<integer, boolean>
+---@field may? table
+---@field central? table
+---@field allies? table
+---@field alliedLine? string
+---@field germanLine? string
+---@class UpkeepEvent: V2Event
+---@field owners string
+---@field allies integer
+---@field central integer
+---@field frenchGold integer
+---@field germanGold integer
+
+-- A fresh transition, never a previously saved request, may reach the private payer.
+---@param runtime V2Runtime
+---@param root V2Root
+---@param event UpkeepEvent
+---@return string, integer?
+function hooks.billing(runtime, root, event)
+    local slot, kind = root.slots.upkeep, event.kind
+    local function stage()
+        assert(not slot.disabled, 'billing disabled')
+        local data = slot.data
+        ---@cast data UpkeepState
+        return data.stage
+    end
+    local prior = stage()
+    runtime.core.dispatch(runtime, root, event)
+    local current = stage()
+    assert(current and root.round == event.round and current ~= prior, 'no transition')
+    local record = slot.data
+    ---@cast record UpkeepState
+    if kind == 'enemy' and prior == 'armed' and current == 'central' then
+        local amount = record.central.amount
+        assert(amount == 120 or amount == 136, 'unknown German charge')
+        return current, amount
+    elseif kind == 'round' and prior == 'paid' and current == 'allies' then
+        local amount = record.allies.amount
+        assert(amount == 120 or amount == 128, 'unknown Allied charge')
+        return current, amount
+    end
+    return current
 end
 
 return hooks

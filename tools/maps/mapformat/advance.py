@@ -11,9 +11,10 @@ from tools.maps import mapio, skirmish
 from tools.maps.fields import deploy
 from tools.maps.fort_grid import PERIOD, span
 from tools.maps.grid import lattice
+from tools.twwf import package
 from tools.twwf.validation import integer, label, one, require, unique
 
-from . import identity, route, scene, zones
+from . import front, identity, route, scene, woods, zones
 from .cpd import CELL_SIZE, RESERVE, RESERVE_LANE, Passability
 from .sob import Objects
 from .ted import BASE, STEP, Terrain
@@ -27,10 +28,31 @@ def recipe(raw, parts):
     """Check the complete donor inventory before opening any binary or XML."""
     doc = json.loads(raw, object_pairs_hook=unique)
     fields = {"pins", "leaf", "scene", "bounds", "home", "forward", "exits", "reserve", "north", "lanes"}
-    require(isinstance(doc, dict) and doc.keys() == fields, "advance recipe")
+    require(isinstance(doc, dict), "advance document")
+    sources = SOURCES
+    if "sites" in doc:
+        fields = fields - {"forward", "reserve", "lanes"} | {
+            "sites",
+            "edge",
+            "woods",
+            "lines",
+            "split",
+            "rear",
+            "survey",
+        }
+        sources = sources | {"opening.cpd", "survey.tif", "paths.json"}
+        if "magnets" in doc:
+            fields.add("magnets")
+        require(isinstance(doc.get("woods"), dict), "woods recipe")
+        if "wet" in doc["woods"]:
+            sources = sources | {"SHARED.cpd", "opening.sob"}
+    require(doc.keys() == fields, "advance recipe")
     require(re.fullmatch("V2_[A-Z0-9_]+", label(doc["leaf"])), "invalid field name")
-    require(parts.keys() == SOURCES and all(type(v) is bytes for v in parts.values()), "field inputs")
+    require(parts.keys() == sources and all(type(v) is bytes for v in parts.values()), "field inputs")
     require({k: identity(v)["sha256"] for k, v in parts.items()} == doc["pins"], "field pins")
+    if "sites" in doc:
+        front.validate(doc)
+        return doc
     require(doc["forward"].keys() == {"A", "B"} and doc["north"].keys() == {"X", "Y"}, "flag pairs")
     seam, _ = translated(doc)
     for x, y in doc["forward"].values():
@@ -74,12 +96,46 @@ def _claims(layer, seam):
     return cells
 
 
-def _transform(layer, shared, spec, z):
-    seam, inherited = translated(spec)
+def _role(spec, name):
+    code = name.removeprefix(skirmish.MAGNET + "_")
+    if "magnets" in spec and name.startswith(skirmish.MAGNET + "_"):
+        require(code in spec["magnets"], "unmapped magnet")
+        return spec["magnets"][code]
+    return code
+
+
+def _water(layer, prior, scene_spec):
+    # Copy just the water bit, not the old tactical claims or a slot number.
+    require(prior.cells.shape == layer.cells.shape, "water grid")
+    rim = scene_spec["rim"]
+    shift = scene_spec["shift"]
+    bit = np.uint64(1 << layer.slots[woods.WATER])
+    other = np.uint64(1 << prior.slots[woods.WATER])
+    source = prior.cells[rim + shift : -rim, rim:-rim] & other != 0
+    wet = (layer.cells & bit) != 0
+    wet[rim : -rim - shift, rim:-rim] = source
+    return wet
+
+
+def _paint(layer, spec, seam, water):
+    cells = front.claims(layer, spec, seam, SECTORS) if "sites" in spec else _claims(layer, seam)
+    if water is not None:
+        bit = np.uint64(1 << layer.slots[woods.WATER])
+        cells = (cells & ~bit) | (water * bit)
+    layer.raw.text = cells.tobytes().hex().upper()
+
+
+def _transform(layer, shared, spec, z, water=None):
+    current = "sites" in spec
+    if current:
+        seam = spec["bounds"][1][1] - spec["scene"]["shift"] * CELL_SIZE
+        values = front.sites(spec) | spec["exits"]
+    else:
+        seam, inherited = translated(spec)
+        values = inherited | spec["forward"]
     rows = spec["scene"]
     join = scene.Join.for_grid(z.shape[0], rows)
     require(join.start == seam and join.stop == spec["bounds"][1][1], "bounds mismatch")
-    values = inherited | spec["forward"]
     root = layer.root
     group = mapio.group(root, "140")
     seen = set()
@@ -89,13 +145,18 @@ def _transform(layer, shared, spec, z):
         return float(z[j, i])
 
     for name, obj in list(mapio.objects(root)):
-        role = name.removeprefix(skirmish.MAGNET + "_") if shared else ROLES[name]
+        role = _role(spec, name) if shared else ROLES[name]
+        if shared and current and role in ("001", "004"):
+            group.remove(obj)
+            continue
         if role in values:
             require(role not in seen, "duplicate site")
             seen.add(role)
             point = values[role]
         else:
             x, y, _ = map(float, mapio.prop(obj, "POSITION_DATAPACK_CHUNK").text.split())
+            if shared and name.startswith(skirmish.MAGNET + "_"):
+                require(not current and (y < 0 or role in spec["lanes"]), "unexpected arrival")
             if shared and name.startswith(skirmish.MAGNET + "_") and y < 0:
                 # Old rear band would cut through a surviving trench. Keep only the measured side arrivals.
                 group.remove(obj)
@@ -113,9 +174,10 @@ def _transform(layer, shared, spec, z):
                 continue
             point = (x, y)
         mapio.position(obj, name, point, height)
-    require(seen == (spec["exits"].keys() if shared else {"S", "A", "B"}), "missing site")
+    controls = set(ROLES.values()) if current else {"S", "A", "B"}
+    require(seen == (spec["exits"].keys() if shared else controls), "missing site")
     if shared:
-        layer.raw.text = _claims(layer, seam).tobytes().hex().upper()
+        _paint(layer, spec, seam, water)
     for key, value in (
         ("NAME", layer.path.stem),
         ("DESC", layer.path.stem),
@@ -131,21 +193,34 @@ def draft(raw, parts):
     """Build only source layers, never a substitute navigation mesh."""
     spec = recipe(raw, parts)
     old = Terrain(parts["opening.ted"])
-    data = scene.advance(old, Terrain(parts["next.ted"]), spec["scene"])
+    survey = (doc, parts["survey.tif"], parts["paths.json"]) if (doc := spec.get("survey")) is not None else None
+    data = scene.advance(old, Terrain(parts["next.ted"]), spec["scene"], survey)
     field = Terrain(data)
     z = field.heights[BASE].astype("<f4") * np.float32(STEP)
     dry = Passability(parts["CTRL.cpd"])
     require(not dry.primary[:, :, RESERVE_LANE].any(), "expected dry control")
     control = dry.with_elevations(z)
-    shared = control
-    for box in spec["reserve"]:
-        shared = Passability(shared).reserve(*box)
+    water = None
+    layers = {key: Objects(Path(spec["leaf"] + "_" + key), parts[key]) for key in ("CTRL.sob", "SHARED.sob")}
+    if "sites" in spec:
+        reserve = front.ring(field.shape, spec)
+        if "wet" in spec["woods"]:
+            prior = Objects(Path("opening.sob"), parts["opening.sob"])
+            water = _water(layers["SHARED.sob"], prior, spec["scene"])
+        movement, brush, tinted = woods.extend(field, parts, spec, reserve, water)
+        if tinted is not None:
+            data = tinted
+        shared = Passability(control).ground(movement, brush, reserve)
+    else:
+        shared = control
+        for box in spec["reserve"]:
+            shared = Passability(shared).reserve(*box)
     result = {"next.ted": data, "CTRL.cpd": control, "SHARED.cpd": shared}
     for role in ("CTRL", "SHARED"):
         key = role + ".sob"
-        layer = Objects(Path(spec["leaf"] + "_" + key), parts[key])
+        layer = layers[key]
         require(layer.cells.shape == field.shape and layer.doc["bounds"] == spec["bounds"], "field frame")
-        result[key] = _transform(layer, role == "SHARED", spec, z).serialize()
+        result[key] = _transform(layer, role == "SHARED", spec, z, water).serialize()
     return result
 
 
@@ -171,46 +246,76 @@ def _lane(shared, plane, start, lane):
 
 
 def _sites(spec, control, shared, plane):
-    seam, prior = translated(spec)
     controls = unique((ROLES[o["name"]], tuple(o["xyz"][:2])) for o in control.doc["objects"] if o["type"] != "SPAWNER")
-    require(set(controls) == set(ROLES.values()) and controls["S"] == prior["S"], "command shifted")
+    current = "sites" in spec
+    if current:
+        prior = {k: tuple(v) for k, v in spec["exits"].items()}
+        seam = spec["bounds"][1][1] - spec["scene"]["shift"] * CELL_SIZE
+        require(controls == {k: tuple(v) for k, v in front.sites(spec).items()}, "changed anchor")
+        front.verify(shared.cells.shape, spec, controls)
+        expected = front.claims(shared, spec, seam, SECTORS)
+        require(np.array_equal(expected, shared.cells), "changed claims")
+        require(
+            np.array_equal(plane.primary[:, :, RESERVE_LANE].T, RESERVE * front.ring(shared.cells.shape, spec)),
+            "changed ring",
+        )
+        front.measure(shared, plane, spec, controls, SECTORS)
+    else:
+        seam, prior = translated(spec)
+        require(set(controls) == set(ROLES.values()) and controls["S"] == prior["S"], "command shifted")
     for key, centre in controls.items():
         require(key == "S" or centre[1] >= seam, "flag or enemy in shared strip")
         for point in [centre, *span(centre)] if key in "NS" else [centre]:
             route.clear(shared, plane, point, SECTORS[key])
     magnets = unique(
-        (o["name"].removeprefix(skirmish.MAGNET + "_"), tuple(o["xyz"][:2]))
-        for o in shared.doc["objects"]
-        if o["type"] == skirmish.MAGNET
+        (_role(spec, o["name"]), tuple(o["xyz"][:2])) for o in shared.doc["objects"] if o["type"] == skirmish.MAGNET
     )
-    require(magnets.keys() == spec["lanes"].keys(), "missing reinforcement lane")
+    lanes = front.LANES if current else spec["lanes"]
+    require(magnets.keys() == lanes.keys(), "missing reinforcement lane")
     for tag, centre in magnets.items():
-        lane = spec["lanes"][tag]
-        if tag in prior:
+        lane = lanes[tag]
+        if current:
+            require(centre == prior[tag], "moved entrance")
+        elif tag in prior:
             require(centre == prior[tag] and lane[0] == "S", "changed arrival")
         else:
             require(centre[1] >= seam and lane[0] in ("X", "Y", "N"), "extra arrival")
         _lane(shared, plane, centre, lane)
 
 
-def layouts(spec, layers, size):
+def layouts(spec, layers, size, *, south=None):
     """Refuse a blocked or misplaced roster. No new entrenchment inside the inherited ground."""
 
     def objects(role):
         name = role + ".sob"
         return Objects(Path(spec["leaf"] + "_" + name), layers[name])
 
+    if "sites" in spec:
+        front.validate(spec)
     control, shared = objects("CTRL"), objects("SHARED")
     plane = Passability(layers["SHARED.cpd"])
-    flags, _, _, obstacles = route.anchors(control, shared, plane, len(ROLES) + len(spec["lanes"]))
-    require(
-        shared.doc["bounds"] == spec["bounds"] and all(flags[k] == v for k, v in spec["forward"].items()), "wrong field"
-    )
+    lanes = front.LANES if "sites" in spec else spec["lanes"]
+    forward = spec["sites"] if "sites" in spec else spec["forward"]
+    flags, _, _, obstacles = route.anchors(control, shared, plane, len(ROLES) + len(lanes))
+    require(shared.doc["bounds"] == spec["bounds"] and all(flags[k] == forward[k] for k in "AB"), "wrong field")
     _sites(spec, control, shared, plane)
-    return route.templates(spec["north"], spec["leaf"], size, (shared, plane, obstacles))
+    starts = spec["north"]
+    if south is not None:
+        require(
+            isinstance(south, dict) and south.keys() == {"A", "B"} and starts.keys() == {"X", "Y"}, "wrong paid offers"
+        )
+        route.runs(south)
+        starts = starts | south
+        seam = spec["bounds"][1][1] - spec["scene"]["shift"] * CELL_SIZE
+        for run in south.values():
+            require(
+                all(y >= seam for *_, points in route.pieces(size, "S", run) for _, y in points),
+                "offer on previous ground",
+            )
+    return route.templates(starts, spec["leaf"], size, (shared, plane, obstacles))
 
 
-def baked(folder, raw, layout, src):
+def baked(folder, raw, layout, src, *, south=None):
     """Verify one six-file campaign export and recheck all sites on the actual editor layers."""
     spec = json.loads(layout, object_pairs_hook=unique)
     stem = label(spec["leaf"])
@@ -221,4 +326,44 @@ def baked(folder, raw, layout, src):
     require(all(re.fullmatch("[a-f0-9]{64}", label(pin)) for pin in pins.values()), "layer digest")
     assets = route.art(folder, pins)
     layers = {name: assets[mapio.asset(stem + "_" + name)] for name in ("CTRL.sob", "SHARED.sob", "SHARED.cpd")}
-    return assets | layouts(spec, layers, deploy.reference(src))
+    return assets | layouts(spec, layers, deploy.reference(src), south=south)
+
+
+def _strips(spec):
+    groups = [[], []]
+    east, north = spec["bounds"][1]
+    for key, (role, dx, dy) in front.LANES.items():
+        x, y = spec["exits"][key]
+        inside = east - spec["edge"] * CELL_SIZE if dx else north - front.STOCK_MARGIN
+        reach = -inside - x * dx - y * dy
+        values = [integer(v, -20000, 20000) for v in (x, y, dx, dy, reach, (east if dx else north) - inside - reach)]
+        require(reach > 0 and values[-1] >= 0, "outside arrival strip")
+        groups[int(role in "NXY")].append(values)
+    return "," + json.dumps(groups).replace("[", "{").replace("]", "}")
+
+
+def battle(rev, folder, src, *, base, registration):
+    """Run a six-layer campaign field with regular skirmish prices and both commanders."""
+    card, words = registration
+    path = base + "advance.json"
+    pins = base + "battle.json"
+    starts = base + "south.json"
+    data = package.snapshot(
+        rev,
+        [
+            path,
+            pins,
+            starts,
+            route.READER,
+            route.VISITOR,
+            route.TEMPLATE,
+            "mod/" + card,
+            "mod/" + words,
+            "mod/" + package.META,
+        ],
+    )
+    south = json.loads(data[starts], object_pairs_hook=unique)
+    spec = json.loads(data[path], object_pairs_hook=unique)
+    files = baked(folder, data[pins], data[path], src, south=south)
+    args = [spec["leaf"], "0", "0", "0"]
+    return files | route.script(data, args, card, words, _strips(spec)), args

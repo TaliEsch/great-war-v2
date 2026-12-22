@@ -68,6 +68,27 @@ class AdvanceTest(unittest.TestCase):
         self.assertEqual(connection[0], lane[-1])
         self.assertEqual(far[0], (7, 12, 0, 120, 60))
 
+    def test_aligned(self):
+        old = _field([_road("lane", 40, 200)], [_prop("prior", 1, 160)], 0)
+
+        # New path runs south. Its last knot is the first copied tip, not
+        # an extra road mouth just beside the shared stretch.
+        def connect(name, x):
+            base = _field([_road(name, 120, -80, x)], [_prop("hut", 2, 150)], 48)
+            return Terrain(scene.advance(old, base, RECIPE | {"extra_rows": 0, "roads": [[0, 0]]}))
+
+        result = connect("lane", 1)
+        self.assertEqual(result.names["paths"], ["lane", "lane"])
+        lane, far = [scene.knots(node) for node in scene.splines(result)]
+        self.assertEqual(lane[-1], far[-1])
+        self.assertEqual(far[0][:2], (1, 120))
+        for key, raster in result.layers.items():
+            self.assertEqual(raster[1:4].tobytes(), old.layers[key][8:11].tobytes())
+        with self.assertRaisesRegex(ValueError, "road mouth mismatch"):
+            connect("lane", 40)
+        with self.assertRaisesRegex(ValueError, "different road texture"):
+            connect("ditch", 1)
+
     def test_shuffled_roads_and_warped_prop(self):
         old, _ = _fixtures()
         roads = [_road("far", 120, 180), _road("approach", -40, 120), _road("drop", -180, -100)]
