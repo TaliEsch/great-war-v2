@@ -164,6 +164,33 @@ local function joint_cases(confirm, rule, util)
     end
 end
 
+local function claim_packet(confirm, rule, graph, util, first, last, paint)
+    local function pack()
+        return rule.pack_claims(first, last, paint, 'R32_5', graph, util)
+    end
+    local function read(text, ticket)
+        return rule.landing(text, first, last, ticket or 'R32_5', graph, util)
+    end
+    paint.labels[31], paint.masks[3] = 'High bit', 2 ^ 31 + 17
+    local text = pack()
+    local result = read(text)
+    confirm(#result.works == 5 and result.command == 2 and result.works[5].destroyed)
+    confirm(not pcall(read, text, 'R32_6'))
+    confirm(not pcall(read, text:sub(1, -2)))
+    confirm(not pcall(read, text .. 'M3:2147483665\n'))
+    confirm(not pcall(read, (text:gsub('High bit', 'Roadside'))))
+    confirm(not pcall(read, (text:gsub('M3:2147483665', 'M3:16'))))
+    confirm(not pcall(read, text:rep(16)))
+    paint.labels[31] = 'bad\nlabel'
+    confirm(not pcall(pack))
+    paint.labels[31], paint.masks[3] = nil, 17
+    text = pack()
+    local original = last.rows[3]
+    last.rows[3] = original:gsub('|001|0|', '|001|1|')
+    confirm(text ~= pack() and not pcall(read, text))
+    last.rows[3] = original
+end
+
 local function rear_cases(confirm, rule, graph, util, packet, after)
     local labels = { [0] = 'Road' }
     for i, name in ipairs({ 'Allied_Home', 'Allied_01', 'Allied_02', 'German_Home', 'German_01', 'German_02' }) do
@@ -178,6 +205,7 @@ local function rear_cases(confirm, rule, graph, util, packet, after)
     local function rear()
         return rule.rear(packet, after, paint, graph, util)
     end
+    claim_packet(confirm, rule, graph, util, packet, after, paint)
     local candidate = rear()
     confirm(
         #candidate.works == 5 and candidate.command == 2 and #candidate.inside == 4 and #candidate.outside == 0

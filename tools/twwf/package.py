@@ -73,6 +73,7 @@ def player_only(files):
         b"kill_object",
         b"killhq",
         b"request_create_structure",
+        b"check_structure_placement",
         b"givetacticalsupply",
         b"set_owner_player",
         b"set_object_health",
@@ -959,6 +960,7 @@ GROUND_GUIDE = "docs/tests/ground.md"
 WALLET_GUIDE = "docs/tests/wallet.md"
 TEST_GUIDE = "docs/tests/fast-return.md"
 REVISIT_GUIDE = "docs/tests/revisit.md"
+LANDING_GUIDE = "docs/tests/landing.md"
 ADVANCE_GUIDE = "docs/tests/advance.md"
 DAMAGE_GUIDE = "docs/tests/damage.md"
 ENTRENCH_GUIDE = "docs/tests/entrench.md"
@@ -1595,21 +1597,26 @@ def carry_archive(rev, out, validate):
     return _test_archive(rev, out, files, "carry", validate)
 
 
-def roster_archive(rev, out, validate):
-    """Both kinds of trench plus the two command anchors. No wound or field request."""
-    files = _offer_observer(rev, "Carry")
-    _register_probe(rev, _allied_instance(), files, "Return", [Path(FRONT_LEAVES).name])
+def _roster_readers(rev, files):
     folder = LUA + "MapScripts/"
     scripts = snapshot(rev, ["tools/lua/V2_TESTLinks.lua", "tools/lua/V2_TESTClaims.lua"])
     files.update({folder + Path(key).name: content for key, content in scripts.items()})
-    entry = folder + "V2_FrontA.lua"
-    observer = b"require('MapScripts.V2_TESTWork'))"
-    require(files[entry].count(observer) == 1)
-    files[entry] = files[entry].replace(observer, observer[:-1] + b",nil,nil,require('MapScripts.V2_TESTLinks'))")
     data = LUA + "V2/Mechanics/carryData.lua"
     for key, value in ((b"limit = 128,", b"limit = 192,"), (b"roster = false,", b"roster = true,")):
         require(files[data].count(key) == 1)
         files[data] = files[data].replace(key, value)
+
+
+def roster_archive(rev, out, validate):
+    """Both kinds of trench plus the two command anchors. No wound or field request."""
+    files = _offer_observer(rev, "Carry")
+    _register_probe(rev, _allied_instance(), files, "Return", [Path(FRONT_LEAVES).name])
+    _roster_readers(rev, files)
+    folder = LUA + "MapScripts/"
+    entry = folder + "V2_FrontA.lua"
+    observer = b"require('MapScripts.V2_TESTWork'))"
+    require(files[entry].count(observer) == 1)
+    files[entry] = files[entry].replace(observer, observer[:-1] + b",nil,nil,require('MapScripts.V2_TESTLinks'))")
     _test_identity(
         files, "c2", "Allied May 1916. Check the trench network before and after battle.", "TRENCH   /   LINKS"
     )
@@ -1660,10 +1667,7 @@ def recreate_archive(rev, out, validate):
     return _test_archive(rev, out, files, "recreate", validate)
 
 
-def advance_files(rev, *, damage=False, restart=False, connected=False):
-    """Permit one earned-ground trial; never instrument the other stock date as the new field."""
-    require(not restart or damage)
-    require(not connected or (damage and not restart))
+def _two_battles(rev, receiver):
     files = _offer_observer(rev, "Carry")
     folder = LUA + "MapScripts/"
     old = ET.fromstring(files[FRONT_LEAVES])
@@ -1676,10 +1680,44 @@ def advance_files(rev, *, damage=False, restart=False, connected=False):
     files[CONFIG] = xml_bytes(config)
     cards = "mod/Data/XML/V2_Advance.xml"
     pieces = snapshot(
-        rev, [cards, *(f"tools/lua/V2_TEST{role}.lua" for role in ("Ground", "Return", "Place", "Sweep"))]
+        rev, [cards, *(f"tools/lua/V2_TEST{role}.lua" for role in ("Ground", "Return", "Beach", receiver, "Sweep"))]
     )
     files[cards[4:]] = pieces.pop(cards)
     files.update({folder + Path(k).name: blob for k, blob in pieces.items()})
+    files[folder + "V2_FrontB.lua"] += b"require('MapScripts.V2_TESTGround')('ADVANCE')\n"
+    return files
+
+
+def landing_files(rev):
+    """Earn the same advance; check individual sites without requesting a structure."""
+    files = _two_battles(rev, "Landing")
+    _roster_readers(rev, files)
+    folder = LUA + "MapScripts/"
+    paint = "tools/lua/V2_TESTPaint.lua"
+    files[folder + Path(paint).name] = snapshot(rev, [paint])[paint]
+    a = folder + "V2_FrontA.lua"
+    observer = b"require('MapScripts.V2_TESTWork'))"
+    require(files[a].count(observer) == 1)
+    files[a] = files[a].replace(
+        observer, observer[:-1] + b",require('MapScripts.V2_TESTSweep'),nil,require('MapScripts.V2_TESTLinks'))"
+    )
+    files[folder + "V2_FrontB.lua"] += b"require('MapScripts.V2_TESTLanding')(require('MapScripts.V2_TESTWork'))\n"
+    _test_identity(
+        files,
+        "landing",
+        "Allied 1916. Check sites for the captured line. No rebuilding.",
+        "SITES   /   CAPTURE",
+        "THIONVILLE    /    TWO BATTLES",
+    )
+    return files
+
+
+def advance_files(rev, *, damage=False, restart=False, connected=False):
+    """Permit one earned-ground trial; never instrument the other stock date as the new field."""
+    require(not restart or damage)
+    require(not connected or (damage and not restart))
+    files = _two_battles(rev, "Place")
+    folder = LUA + "MapScripts/"
     observer = b"require('MapScripts.V2_TESTWork'))"
     a = folder + "V2_FrontA.lua"
     require(files[a].count(observer) == 1)
@@ -1700,7 +1738,6 @@ def advance_files(rev, *, damage=False, restart=False, connected=False):
     if damage:
         adapter += b",require('MapScripts.V2_TESTDeploy')"
     files[folder + "V2_FrontB.lua"] += (
-        b"require('MapScripts.V2_TESTGround')('ADVANCE')\n"
         b"require('MapScripts.V2_TESTPlace')(require('MapScripts.V2_TESTWork')" + adapter + reader + b")\n"
     )
     if connected:
@@ -1761,12 +1798,13 @@ def advance_archive(rev, out, validate, *, mode="c3"):
     field = import_module("tools.maps.mapformat.advance")
     assets, layout = "maps/meuse/field.json", "maps/bezonvaux/advance.json"
     docs = snapshot(rev, [assets, layout])
-    require(mode in {"c3", "c4", "c5", "c6", "deepfront"})
-    files = (
-        entrench_files(rev)
-        if mode == "deepfront"
-        else advance_files(rev, damage=mode != "c3", restart=mode == "c6", connected=mode == "c5")
-    )
+    require(mode in {"c3", "c4", "c5", "c6", "deepfront", "landing"})
+    if mode == "deepfront":
+        files = entrench_files(rev)
+    elif mode == "landing":
+        files = landing_files(rev)
+    else:
+        files = advance_files(rev, damage=mode != "c3", restart=mode == "c6", connected=mode == "c5")
     layers = field.baked(WORK / "advance", docs[assets], docs[layout], WORK / "game/ModTools/src")
     require(files.keys().isdisjoint(layers))
     return _test_archive(rev, out, files | layers, mode, validate)
@@ -2296,6 +2334,7 @@ def _test_archive(rev, out, files, name, validate):
         "token": TOKEN_GUIDE,
         "c1": REVISIT_GUIDE,
         "c3": ADVANCE_GUIDE,
+        "landing": LANDING_GUIDE,
         "c4": DAMAGE_GUIDE,
         "deepfront": ENTRENCH_GUIDE,
         "c5": LINE_GUIDE,
@@ -2327,4 +2366,6 @@ def _test_archive(rev, out, files, name, validate):
         validate(root)
 
     data = _manifest({TEST_ROOT + "/" + k: v for k, v in files.items()}, rev, guide)
-    return _seal(data, out, f"V2-TEST-{name}-{rev[:12]}.zip", check, TEST_ROOT)
+    # Landing is the non-building control in the two-battle C3 family.
+    family = "c3" if name == "landing" else name
+    return _seal(data, out, f"V2-TEST-{family}-{rev[:12]}.zip", check, TEST_ROOT)

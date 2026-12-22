@@ -86,6 +86,7 @@ local signatures = {
     ['Misc.ListBoxText_Add_Text'] = 'string string bool',
     ['Misc.ListBoxText_Set_Hidden'] = 'string bool',
     ['V2Engine.Log'] = 'string string',
+    ['V2Engine.Check_Structure_Placement'] = 'string number number number number',
     ['V2Engine.Get_Trench_Links'] = 'number',
     ['V2Engine.Set_Native_Recreate'] = 'bool',
     ['V2Engine.Ping'] = 'string',
