@@ -163,7 +163,8 @@ def _replay(root, reader, winner, scale, lua):
         game_data.check_xml(root, src)
     if winner in {"network", "landing", "c3", "c4", "c6", "c5", "deepfront"}:
         game_data.check_xml(root, src)
-        subprocess.run([lua, "tools/lua/ground.lua", paths[1], paths[0], "second"], cwd=pkg.ROOT, check=True)
+        field = "network" if winner == "network" else "second"
+        subprocess.run([lua, "tools/lua/ground.lua", paths[1], paths[0], field], cwd=pkg.ROOT, check=True)
     if winner in {"approach", "sites", "joints"}:
         paths.reverse()
     subprocess.run(
