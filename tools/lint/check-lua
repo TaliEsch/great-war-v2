@@ -98,6 +98,9 @@ forbid() {
     reject "${3:-W113|W143}" "$2" "${lint[@]}" --filename "${probes[$1]}" -
     reject "${4:-undefined_variable|incorrect_standard_library_use}" "$2" check_selene "$1" -
 }
+forbid 43 'return Misc.DialogBox_Display_Popup'
+forbid 43 'TGWStrategicEventManager.StartStrategicEvent = nil' W122 incorrect_standard_library_use
+reject incorrect_standard_library_use 'TGWStrategicEventManager.StartStrategicEvent({}, true)' check_selene 43 -
 accept 43 'PGServer.Modify_Player_Currency(TGWStrategicEventManager.PlayerID, -120)'
 reject incorrect_standard_library_use 'PGServer.Modify_Player_Currency(nil, true)' check_selene 43 -
 forbid 43 'PGServer.Modify_Player_Currency = nil' W122 incorrect_standard_library_use

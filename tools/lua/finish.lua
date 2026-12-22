@@ -140,11 +140,56 @@ local function refused(variant)
     return variant == 'missing'
 end
 local function helper(env, winner, variant)
-    local scripts = { hq = 'Command', offer = 'Offer' }
+    local scripts = { hq = 'Command', offer = 'Offer', longwy = 'Offer' }
     local script = scripts[winner]
     local command = script and variant ~= 'no command' and load('tools/lua/V2_TEST' .. script .. '.lua', env)
         or nil
     return command
+end
+local function install(env, winner, scale, variant, phase_handler, id, longwy)
+    if dir then
+        local verify = field(
+            dir,
+            env,
+            not longwy and variant == 'B' and 'B' or 'A',
+            phase_handler,
+            id,
+            nil,
+            nil,
+            longwy and 'longwy' or nil
+        )
+        verify()
+    else
+        env.GamePhaseStarted_Handler = phase_handler
+        local command = helper(env, winner, variant)
+        load('tools/lua/V2_TESTFinish.lua', env)(winner, scale, command)
+    end
+end
+local function set_front(env, variant, id, longwy, swap)
+    local visit = longwy and swap and 1 or 0
+    env.Get_Instance_Name = function()
+        if longwy and variant ~= 'leaf' and variant ~= 'old leaf' then
+            return 'FAR_20x25_MAP_02_V1_000_ALLIED_1916'
+        end
+        if variant == 'old leaf' then
+            return 'FAR_20x25_MAP_02_000_ALLIED_1916'
+        end
+        return variant == 'leaf' and 'FAR_MAP_I_NORMAL_SIDE_A' or id or 'FAR_20x25_MAP_02_000_ALLIED_1916'
+    end
+    env.PGServer = {
+        Get_Current_Defender_Strategic_Region = function()
+            return variant == 'metz' and 20 or variant == 'B' and 32 or longwy and 85 or 32
+        end,
+        Get_Current_Front_Battle_Count = function()
+            return (variant == 'repeat' and 1 or 0) + visit
+        end,
+        Get_Current_Front_Age = function()
+            if variant == 'unknown' then
+                error('missing')
+            end
+            return (variant == 'june' and 18 or 17) + visit
+        end,
+    }
 end
 local function trial(winner, scale, variant, swap)
     local env = environment(variant, swap)
@@ -169,14 +214,9 @@ local function trial(winner, scale, variant, swap)
         return phases, nil, 15
     end
     local id = ground_id(variant)
-    if dir then
-        local verify = field(dir, env, variant == 'B' and 'B' or 'A', phase_handler, id)
-        verify()
-    else
-        env.GamePhaseStarted_Handler = phase_handler
-        local command = helper(env, winner, variant)
-        load('tools/lua/V2_TESTFinish.lua', env)(winner, scale, command)
-    end
+    local longwy = winner == 'longwy'
+    install(env, winner, scale, variant, phase_handler, id, longwy)
+    set_front(env, variant, id, longwy, swap)
     if variant == 'no PG' then
         env.PG = nil
     end
@@ -194,31 +234,11 @@ local function trial(winner, scale, variant, swap)
     env.Is_Player_Human = function(p)
         return p == 'A' or variant == 'two humans'
     end
-    env.Get_Instance_Name = function()
-        if variant == 'old leaf' then
-            return 'FAR_20x25_MAP_02_000_ALLIED_1916'
-        end
-        return variant == 'leaf' and 'FAR_MAP_I_NORMAL_SIDE_A' or id or 'FAR_20x25_MAP_02_000_ALLIED_1916'
-    end
-    env.PGServer = {
-        Get_Current_Defender_Strategic_Region = function()
-            return variant == 'metz' and 20 or 32
-        end,
-        Get_Current_Front_Battle_Count = function()
-            return variant == 'repeat' and 1 or 0
-        end,
-        Get_Current_Front_Age = function()
-            if variant == 'unknown' then
-                error('missing')
-            end
-            return variant == 'june' and 18 or 17
-        end,
-    }
     local original = variant == 'custom' and 900 or 1800
     local timer = { main_timer_count = original }
     env.Phase01_ObjectiveObjects = { MainObjective = timer }
     commands(env, variant, record)
-    local resolve = winner == 'offer' and surrender(env, variant, record)
+    local resolve = (longwy or winner == 'offer') and surrender(env, variant, record)
     local function exercise_phases()
         if variant == 'team' then
             env.MapData.SideBInfo.TeamRef = a
@@ -317,6 +337,10 @@ local function replay_kit()
         end
         trial(selected, tier, 'old leaf')
     end
+    if selected == 'longwy' then
+        trial(selected, tier, nil, true)
+        trial(selected, tier, 'old leaf')
+    end
     trial(selected, tier)
     trial(selected, tier, 'B')
 end
@@ -329,6 +353,12 @@ else
             trial(winner, scale, nil, true)
         end
     end
+    trial('longwy', 11)
+    trial('longwy', 11, nil, true)
+    trial('longwy', 11, 'old leaf')
+    trial('longwy', 11, 'B')
+    trial('longwy', 11, 'no command')
+    trial('longwy', 40, 'tier')
     trial('offer', 11)
     trial('offer', 11, nil, true)
     trial('offer', 40, 'tier')
@@ -348,6 +378,10 @@ local function testing(mode)
     return not selected or selected == mode
 end
 local function refusals(fault)
+    if testing('longwy') then
+        trial('longwy', 11, fault)
+        trial('longwy', 11, fault, true)
+    end
     if testing('hq') then
         trial('hq', tier or 40, fault)
     end
