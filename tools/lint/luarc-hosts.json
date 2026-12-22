@@ -287,6 +287,10 @@
         "PGAI": "{Get_Local_Player: fun(): userdata?}",
         "PGGame": "{Is_Object_Valid: (fun(player: userdata): boolean), Is_Player_Human: (fun(player: userdata): boolean?), Get_Player_Faction: (fun(player: userdata): string?)}"
     },
+    "arrival": {
+        "MapData": "{SideBInfo: {PlayerRef: userdata, FactionRef: string}}",
+        "Phase01_ObjectiveObjects": "{Bonus_02: {Obj: string}}"
+    },
     "route": {
         "Get_Is_Campaign": "fun(): boolean",
         "Is_Player_Human": "fun(player: userdata): boolean",

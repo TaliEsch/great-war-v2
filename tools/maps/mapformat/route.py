@@ -20,6 +20,7 @@ POINT_SIZE = 2
 RUN_SIZE = 3
 CARD = "Data/XML/V2_Crossing.xml"
 WORDS = "Data/Text/V2_Crossing.tsv"
+VISITOR = "tools/lua/V2_TESTArrival.lua"
 READER = "tools/lua/V2_TESTRoute.lua"
 TEMPLATE = "tools/maps/studio/V2_BELLICOURT_00.lua"
 SCRIPTS = package.LUA + "MapScripts/"
@@ -36,6 +37,17 @@ def recipe(stem, data):
     require(all(re.fullmatch("[a-f0-9]{64}", label(pin)) for pin in pins.values()), "layer digest")
     starts = doc["starts"]
     require(isinstance(starts, dict) and starts.keys() == set(skirmish.CLAIMS.values()), "expected four starts")
+    runs(starts)
+    require(isinstance(doc["flag"], list) and len(doc["flag"]) == POINT_SIZE, "flag position")
+    u, v = doc["flag"]
+    integer(u, -20000, 20000)
+    integer(v, -20000, 20000)
+    integer(doc["radius"], 1, 1000)
+    return doc
+
+
+def runs(starts):
+    """Require fixed triples and valid firing trench lattice sites."""
     for run in starts.values():
         require(isinstance(run, list) and len(run) == RUN_SIZE, "run triple")
         x, y, bend = run
@@ -44,12 +56,6 @@ def recipe(stem, data):
             deploy.lattice(integer(x, -20000, 20000), integer(y, -20000, 20000)),
             "trench lattice",
         )
-    require(isinstance(doc["flag"], list) and len(doc["flag"]) == POINT_SIZE, "flag position")
-    u, v = doc["flag"]
-    integer(u, -20000, 20000)
-    integer(v, -20000, 20000)
-    integer(doc["radius"], 1, 1000)
-    return doc
 
 
 def art(folder, pins):
@@ -65,7 +71,7 @@ def art(folder, pins):
     return assets
 
 
-def registration(stem, raw):
+def registration(stem, raw, card=CARD):
     """Bind one ordinary skirmish only; supply no campaigns, variants or selector."""
     root = ET.fromstring(raw)
     node = one(root, "Instance")
@@ -94,8 +100,8 @@ def registration(stem, raw):
     require(unique((item.tag, item) for item in node).keys() == expected.keys() | extra, "unexpected field element")
     ET.SubElement(node, "LuaMapScriptName").text = rf"lua\MapScripts\{stem}.lua"
     config = ET.fromstring("<ModConfigs><ModConfig><AdditionalInstancesXMLFiles/></ModConfig></ModConfigs>")
-    ET.SubElement(one(config, "ModConfig/AdditionalInstancesXMLFiles"), "Entry").text = Path(CARD).name
-    return {CARD: package.xml_bytes(root), package.CONFIG: package.xml_bytes(config)}
+    ET.SubElement(one(config, "ModConfig/AdditionalInstancesXMLFiles"), "Entry").text = Path(card).name
+    return {card: package.xml_bytes(root), package.CONFIG: package.xml_bytes(config)}
 
 
 def _anchor(assets, stem):
@@ -166,7 +172,7 @@ def layouts(spec, stem, layers, size):
 
 
 def templates(starts, stem, size, field):
-    """An advancing field has no southern offers, even in the optional player table."""
+    """Campaign advances leave both southern tables empty. Only skirmishes provide four wings."""
     require(set(starts) in ({"X", "Y"}, set(skirmish.CLAIMS.values())), "incomplete wings")
     shared, plane, obstacles = field
     result = {}
@@ -203,6 +209,13 @@ def assemble(rev, folder, src):
     spec = recipe(stem, data[path])
     layers = art(folder, spec["pins"])
     offers = layouts(spec, stem, layers, deploy.reference(src))
+    args = [stem, *map(str, spec["starts"]["B"][:2]), str(spec["radius"])]
+    return layers | offers | script(data, args, CARD, WORDS, ""), args
+
+
+def script(data, args, card, words, lanes):
+    """Attach an ordinary four-claim skirmish and its private objective rows."""
+    stem = args[0]
     # Reuse the played four-claim generator but reject a stale working copy or drifted bindings.
     template = data[TEMPLATE]
     require(Path(TEMPLATE).read_bytes() == template, "uncommitted entry template")
@@ -210,9 +223,10 @@ def assemble(rev, folder, src):
     references = template.count(b"Bellicourt:") + deploy.STEM_REFERENCES
     require(source.count(deploy.WAIST.encode()) == references, "unexpected field references")
     entry = source.replace(deploy.WAIST.encode(), stem.encode())
-    args = [stem, *map(str, spec["starts"]["B"][:2]), str(spec["radius"])]
-    hook = f"\nrequire('MapScripts.V2_TESTRoute')('{stem}', 'COMPANY_INFANTRY_BRITISH', {', '.join(args[1:])})\n"
-    labels = package.fallback_labels(data["mod/" + WORDS])
+    if lanes:
+        lanes += ", require('MapScripts.V2_TESTArrival')"
+    hook = f"\nrequire('MapScripts.V2_TESTRoute')('{stem}', 'COMPANY_INFANTRY_BRITISH', {', '.join(args[1:])}{lanes})\n"
+    labels = package.fallback_labels(data["mod/" + words])
     require(labels.keys() == {"TEXT_" + stem, "TEXT_" + stem + "_DESC"}, "field text IDs")
     blobs = {
         package.META: data["mod/" + package.META],
@@ -220,7 +234,9 @@ def assemble(rev, folder, src):
         SCRIPTS + stem + ".lua": entry + hook.encode("ascii"),
         SCRIPTS + Path(READER).name: data[READER],
     }
-    return layers | offers | registration(stem, data["mod/" + CARD]) | blobs, args
+    if lanes:
+        blobs[SCRIPTS + Path(VISITOR).name] = data[VISITOR]
+    return registration(stem, data["mod/" + card], card) | blobs
 
 
 def replay(lua, root, src, args):

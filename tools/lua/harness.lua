@@ -262,7 +262,10 @@ local function host_fixture(source)
                 return loaded
             end
             if single then
-                confirm(key == (route and 'MapScripts.V2_TESTRoute' or 'MapScripts.V2_TESTWallet'))
+                confirm(
+                    (route and key == 'MapScripts.V2_TESTArrival')
+                        or key == (route and 'MapScripts.V2_TESTRoute' or 'MapScripts.V2_TESTWallet')
+                )
             else
                 confirm(key == 'MapScripts.V2_Front' or (phase and allowed(key)), 'unexpected tactical helper')
             end
@@ -272,9 +275,9 @@ local function host_fixture(source)
         load(dir .. 'MapScripts/' .. script .. '.lua', env)
         confirm(env.Misc == misc and env.PGServer == server)
         if single then
-            return function()
+            return function(n)
                 confirm(hidden == false and #rows == 3 and rows[3] == id .. ' - timer')
-                return rows[1]
+                return rows[n or 1]
             end
         end
         local function survey_ground(survey)

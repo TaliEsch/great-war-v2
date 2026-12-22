@@ -52,7 +52,13 @@ SHARED.sob 10175867 13433577c079c9a6e5dcc3ba1c6d2c3ff022fb5f8cfbb8f0e181af43b19f
 next.ted 3815774 9356afff61813364a3c93b9427e91eb3fe80a3bcc5328103cab31f032d6582be
 ```
 
-Before play: one recorded private editor Save As, read back the actual six layers, check the ponds and streams against the movement meshes, and check every entrance against every flag and command. Report walkable ponds, don't rebake quietly. The skirmish must show troops going round a pond. It cannot establish a campaign return.
+## Saved field · 22 December
+
+One recorded SHARED Save As, 20:35 UTC, after a separate clean editor start. [Six private files](battle.json), independently checked by Claude. The terrain is byte identical. The editor clamped 29 heights above 1000 in the non-playable southwest corner to 1000. No movement, brush or lane changes. All 39 objects and all claims retained; maximum object height change under 0.01. Sea level −9 to 33, minimum playable ground 33.7. Use this same export in skirmish and campaign. No second pass.
+
+- All 13 meshes link both HQs and four flags. Five also connect all eight exits (1, 2, 15, 17, 20), as on stock ground. The two wide approaches to N narrow on some meshes, not 1, 19 or 20. Watch troops leaving N.
+- The zero-based order in build 17044257 `xml/Enum/PassabilityClassType.xml` and masks in `PassabilityClassTypeDefs.xml` match the saved geometry. All 6,052 Pit centres are on meshes 2 (Flying) and 21 (Undermine), 174 on 3 (Structure), none on the other ten. In `Objects/Misc/Company_Objects.xml` and `Objects/Prototype_Test/Formation_Agent_Objects.xml` ordinary infantry formations use CompanyNormalSpawnZone (20) then CompanyNormal (19). Neither mask admits Pit. These are file inferences, not troop observations.
+- Of 3,908 open stream cells, mesh 20 covers 3,535 and 15 and 17 cover 2,921 each. Check the actual path at water. Report any crossing of a pond, not a silent rebake. [First skirmish](../../workers/P129-contract.md): water and the outer trench gap are observations, not reinforcement gates. A skirmish cannot establish a campaign return.
 
 ## One Save As, SHARED only
 

@@ -271,6 +271,11 @@ files['tools/lua/V2_TESTEntry.lua'] = {
         PGGame = {fields = {'Is_Object_Valid','Is_Player_Human','Get_Player_Faction'}}}
 }
 
+files['tools/lua/V2_TESTArrival.lua'] = {
+    read_globals = {MapData = {fields = {SideBInfo = {fields = {'PlayerRef','FactionRef'}}}},
+        Phase01_ObjectiveObjects = {fields = {Bonus_02 = objective}}}
+}
+
 files['tools/lua/V2_TESTRoute.lua'] = {
     globals = {'SetObjectiveText','GamePhaseStarted_Handler','CTrenchPauseTimer'},
     read_globals = {'Get_Instance_Name','Is_Player_Human','Get_Is_Campaign',
