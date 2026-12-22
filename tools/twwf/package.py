@@ -1984,7 +1984,13 @@ def route_archive(rev, out, lua, *, march=False, flank=False):
     require(not (march and flank))
     if flank:
         advance = import_module("tools.maps.mapformat.advance")
-        files, args = advance.battle(rev, WORK / "flank", src)
+        files, args = advance.battle(
+            rev,
+            WORK / "flank",
+            src,
+            base="maps/ornes/",
+            registration=("Data/XML/V2_Flank.xml", "Data/Text/V2_Flank.tsv"),
+        )
         name, title, description = (
             "flank",
             "DEPTH 2   /   ORNES",

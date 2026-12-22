@@ -34,22 +34,9 @@ local function label(prefix, tick, id, x, y)
 end
 local function census(player, kind, edges, human)
     local seen, leaving = {}, {}
-    local locked, origin, arrived, deadline, lost
+    local locked, origin, crossed, deadline, lost
     local attempts = 0
-    local function recruit(ref, tick)
-        local id = identity(ref)
-        if seen[id] then
-            return
-        end
-        seen[id] = true
-        if tick == 1 then
-            return
-        end
-        if human then
-            assert(not locked and attempts < 3, 'extra order')
-            attempts = attempts + 1
-            locked = id
-        end
+    local function enroll(ref, tick, id)
         local x, y = position(ref, player, kind)
         local edge = departure(edges, x, y)
         if edge then
@@ -58,15 +45,37 @@ local function census(player, kind, edges, human)
             error('outside edge')
         end
     end
+    local function scan(tick)
+        for _, ref in ipairs(Misc.SearchAllPlayerList(player, kind) or {}) do
+            local id = identity(ref)
+            if not seen[id] then
+                -- Never rediscover an old company as the next paid attempt, even
+                -- if it first appeared while tracking another one.
+                seen[id] = true
+                if tick > 1 and not locked then
+                    if human then
+                        assert(attempts < 3, 'extra order')
+                        attempts = attempts + 1
+                        locked = id
+                        enroll(ref, tick, id)
+                    else
+                        -- Dead at first sight: reject just that German ID for good.
+                        pcall(enroll, ref, tick, id)
+                    end
+                end
+            end
+        end
+    end
     local function follow(id, track, tick)
         local ref = track.ref
         if
             human
             and (not PGGame.Is_Object_Valid(ref) or (same(ref, id) and PGGame.Get_Company_Health(ref) == 0))
         then
-            -- Never join attempts. Show the old loss until a new ID is purchased.
+            -- Crossing the strip is not arrival in the ordered trench. Only
+            -- the operator can see that. Preserve loss until a new paid ID.
             lost = id
-            locked, origin, arrived, deadline = nil, nil, nil, nil
+            locked, origin, crossed, deadline = nil, nil, nil, nil
             leaving[id] = nil
             return 'B lost #' .. id
         end
@@ -76,9 +85,9 @@ local function census(player, kind, edges, human)
         local shift = (x - track.x) * e[3] + (y - track.y) * e[4]
         local distance = (x - e[1]) * e[3] + (y - e[2]) * e[4]
         local side = human and 'B' or 'G'
-        if not arrived and shift >= 800 and distance >= e[5] + 80 then
+        if not crossed and shift >= 800 and distance >= e[5] + 80 then
             origin = label(side, track.tick, id, track.x, track.y)
-            arrived = label(side, tick, id, x, y)
+            crossed = label(side, tick, id, x, y)
             deadline = tick + 30
         end
         if human then
@@ -93,10 +102,10 @@ local function census(player, kind, edges, human)
                 if lost == id then
                     return current
                 end
-                if not arrived and tick % 6 < 2 then
+                if not crossed and tick % 6 < 2 then
                     return label('From B', track.tick, id, track.x, track.y)
                 end
-                if arrived and tick % 12 < 2 then
+                if crossed and tick % 12 < 2 then
                     return origin
                 end
                 return current
@@ -104,18 +113,14 @@ local function census(player, kind, edges, human)
             if not ok then
                 leaving[id] = nil
             end
-            if arrived then
+            if crossed then
                 break
             end
         end
     end
     return function(tick)
-        if not arrived or human then
-            if not locked then
-                for _, ref in ipairs(Misc.SearchAllPlayerList(player, kind) or {}) do
-                    recruit(ref, tick)
-                end
-            end
+        if not crossed or human then
+            scan(tick)
             local report = observe(tick)
             if report then
                 return report
@@ -126,7 +131,7 @@ local function census(player, kind, edges, human)
         end
         -- No live enemy tracking: report only a completed crossing, delayed.
         if deadline and tick >= deadline then
-            return tick % 8 < 4 and origin or arrived
+            return tick % 8 < 4 and origin or crossed
         end
         return 'G no confirmed crossing yet'
     end
@@ -192,16 +197,18 @@ return function(instance, kind, east, north, radius, exits, visitor)
     end
     local function mark()
         if ready() and not player then
-            player = MapData.SideAInfo.PlayerRef
+            local side = MapData.SideAInfo.PlayerRef
             if exits then
-                opponent = visitor()
-                assert(opponent and Is_Player_Human(opponent) == false, 'opponent')
-                british = census(player, kind, exits[1], true)
-                german = census(opponent, 'COMPANY_INFANTRY_GERMAN', exits[2], false)
+                local other = visitor()
+                assert(other and Is_Player_Human(other) == false, 'opponent')
+                local first = census(side, kind, exits[1], true)
+                local second = census(other, 'COMPANY_INFANTRY_GERMAN', exits[2], false)
                 publish('B: one order after Begin', 'G: delayed edge report')
+                opponent, british, german = other, first, second
             else
                 publish('Route: one regular in B trench')
             end
+            player = side
         end
     end
     local function prepared(...)

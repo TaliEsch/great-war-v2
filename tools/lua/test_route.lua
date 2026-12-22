@@ -283,6 +283,11 @@ local function arrivals(fault)
     end
     local prior = add(ai, 19, 9600, 15000)
     add(human, 2, 8960, -15000)
+    if not dir then
+        env.MapData.SideBInfo.FactionRef = 'Faction1'
+        env.SetObjectiveText()
+        env.MapData.SideBInfo.FactionRef = 'Faction2'
+    end
     env.SetObjectiveText()
     tick(2)
     expect(1, 'B: one order after Begin')
@@ -306,8 +311,12 @@ local function arrivals(fault)
     expect(1, 'B2 #30 13100,-3840 225')
     wrong.x, wrong.y = 9600, 15000
     other.alive = false
+    local fallen = add(ai, 27, 9600, 15000)
+    fallen.hp = 0
+    add(ai, 28, 9600, 15000).alive = false
     local nextAI = add(ai, 29, 9600, 15000)
     tick(1)
+    fallen.hp = 225
     wrong.y = 12000
     fresh.x = 12100
     inject(fault, registry, fresh, ai, nextAI)
@@ -342,6 +351,7 @@ local function arrivals(fault)
         expect(1, 'Route lost')
         return
     end
+    fallen.y = 12000
     tick(29)
     expect(2, 'G no confirmed crossing yet')
     nextAI.alive = false
@@ -355,6 +365,19 @@ local function arrivals(fault)
     end
     if fault == 'ok' then
         expect(1, 'B38 #30 12100,-3840 225')
+        local stale = add(human, 50, 13100, -3840)
+        tick(1)
+        fresh.hp = 0
+        stale.x = 9000
+        tick(2)
+        expect(1, 'B lost #30')
+        expect(2, 'G3 #29 9600,15000')
+        -- A death beyond the strip but short of the trench can still be retried.
+        add(human, 51, 13100, -3840)
+        tick(2)
+        expect(1, 'From B42 #51 13100,-3840')
+        tick(1)
+        expect(1, 'B44 #51 13100,-3840 225')
     end
 end
 if not dir or radius == 0 then

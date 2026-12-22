@@ -342,10 +342,9 @@ def _strips(spec):
     return "," + json.dumps(groups).replace("[", "{").replace("]", "}")
 
 
-def battle(rev, folder, src):
+def battle(rev, folder, src, *, base, registration):
     """Run a six-layer campaign field with regular skirmish prices and both commanders."""
-    card, words = "Data/XML/V2_Flank.xml", "Data/Text/V2_Flank.tsv"
-    base = "maps/ornes/"
+    card, words = registration
     path = base + "advance.json"
     pins = base + "battle.json"
     starts = base + "south.json"
