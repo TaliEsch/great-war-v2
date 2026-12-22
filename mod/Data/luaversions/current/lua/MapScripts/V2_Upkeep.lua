@@ -352,9 +352,16 @@ end
 
 function V2_Initialize()
     local saved = V2_State
+    -- No active campaign after a stop. Keep any deferred notice for the next player turn.
+    if PG.IsLoad and saved == nil then
+        return
+    end
     V2_State, V2_Intro, V2_Statement, V2_Expected = nil, nil, nil, nil
     local runtime, cfg = V2_LoadRuntime()
     local round = PGGame.Get_Campaign_Game_Round()
+    if PG.IsLoad and round > 20 and saved.round == 20 and saved.slots.upkeep.data.stage == 'settled' then
+        return
+    end
     local root = runtime.hooks.start(
         runtime,
         round,

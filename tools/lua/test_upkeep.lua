@@ -479,6 +479,11 @@ return function(trial, confirm, source)
         local restored = start(f, altered)
         f.signal('enemy')
         confirm(not restored.V2_State and #f.writes == 0)
+        f.fire()
+        confirm(f.dialogs[2] == 'EVENT_V2_UPKEEP_STOP')
+        f.fire = nil
+        restored.Main()
+        confirm(not f.fire and not restored.V2_State and #f.dialogs == 2)
     end
     local function cancellations()
         local f = funds()
@@ -538,6 +543,14 @@ return function(trial, confirm, source)
     end
     once(false)
     once(true)
+    local function later(f, e)
+        f.round, f.fire = 21, nil
+        local ended = start(f, save(e))
+        f.signal('enemy')
+        f.signal('round')
+        confirm(not ended.V2_State and not f.fire and #f.writes == 4 and #f.dialogs == 3)
+        f.round = 20
+    end
     local function campaign(town, first)
         local f = funds('environment')
         local e = start(f)
@@ -589,6 +602,7 @@ return function(trial, confirm, source)
         local state = e.V2_State.slots.upkeep.data
         confirm(state.may.allies.left == 2200 - cost and state.allies.left == f.banks[1])
         confirm(state.central.left == f.banks[2] and #f.writes == 4 and #f.dialogs == 3)
+        later(f, e)
         local altered = save(e)
         altered.slots.upkeep.data.may.central.left = 1
         confirm(not start(f, altered).V2_State)
