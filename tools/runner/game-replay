@@ -21,7 +21,10 @@ SIZE = (1280, 720)
 OBSERVATIONS = 5
 HOST = Path(__file__).parent.resolve()
 EVIDENCE = HOST / "play-evidence"
+AI_LABEL = "P124/auto-campaign-3-try5"
+AI_PIN = b"953e586f56eb62b4d571f3fddf0466c1bf1690e6b3cc148abd5dd4dc78f60890\n"
 DIGESTS = {
+    AI_LABEL: "ed79928918cdc4af8cd036b273b4b34c132f468af7626093783d70e2422754a8",
     "P14/Q01q": "8c09b31ef0acd67a489beda5f2b946ac420cc359e184b1b674684a8d6b8afe2b",
     "P14/Q02e": "3bc13ebc16fc30803cbdf66a12ce756be98403e515fb53674759942c1127c092",
     "P14/Q02f": "a147065b837bd029bb95aa5ad090ea4fd67a57cb2ba39fab6b9c0fa72d93b5f0",
@@ -63,11 +66,12 @@ MAP_LIST = (((323, 351, 535, 438), 8),)
 ARMY = (((32, 177, 370, 355), 6),)
 # Check side, scenario, difficulty label and third star separately. The panel alone
 # matched Soldier and Trainee despite the different difficulty settings.
+DIFFICULTY_TEXT = (1005, 563, 1066, 584)
 DIFFICULTY = (
     ((946, 131, 1119, 149), 6),
     ((954, 159, 1140, 366), 30),
     ((935, 480, 1125, 560), 6),
-    ((1005, 563, 1066, 584), 7),
+    (DIFFICULTY_TEXT, 7),
     ((1102, 535, 1120, 551), 10),
     ((1106, 539, 1116, 548), 10),
 )
@@ -274,8 +278,18 @@ def observe(play, stem, step, reference, past):
 
 
 def replay(run, route, selection=None):
-    plan = ROUTES[route] if selection is None else selection
+    if route == "ai-year":
+        # Only the label reference changes. Stop at the first unseen screen:
+        # two stars -> three and Begin are both manual decisions on this kit.
+        if run != "P124b" or selection is not None or files["regular"](HOST / ".game-zip-sha256", 65) != AI_PIN:
+            raise ValueError
+        plan = (MAIN, SIDES["allied"], YEARS["allied", "1916"])
+    else:
+        plan = ROUTES[route] if selection is None else selection
     steps = [(step, recorded(step.reference)) for step in plan]
+    if route == "ai-year":
+        label = DIFFICULTY_TEXT
+        steps[-1][1].paste(recorded(AI_LABEL).crop(label), label)
     past = [(step, recorded(step.reference)) for step in PAST_NOTICE] if route == "notice" else []
     directory = EVIDENCE / run
     play = Playback(directory)
@@ -306,10 +320,11 @@ def main(argv):
         ) in YEARS and (side, difficulty) in START:
             route = "campaign"
             selection = campaign(side, year, difficulty)
-        case [run, route] if route in ROUTES:
+        case [run, route] if route in ROUTES or route == "ai-year":
             pass
         case _:
             print("usage: game-replay P<number> " + "|".join(ROUTES), file=sys.stderr)
+            print("  or game-replay P124b ai-year", file=sys.stderr)
             print("  or campaign --side allied --year 1916 --difficulty trainee|soldier", file=sys.stderr)
             print("  or campaign --side central --year 1916 --difficulty trainee", file=sys.stderr)
             return 2

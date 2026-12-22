@@ -35,3 +35,11 @@ Source: build 17044257, `Strategic_Structure_Objects.xml` (Supply Depot chain), 
 P122e acknowledged Lille’s spy report, then stopped about 70 seconds after a defensive auto-resolve. P122f on the same archive paid 400 again. No forced defence appeared. The game still showed May after four minutes. The operator stopped with the Noyon **Region Report** and its orange tick still visible. There was no matching close event. E112 confirmed neither reached June. Both failures stand.
 
 Claude found that eleven completed turns with this report advanced within a second of the close event. The long waits cited before P122f also had reports open. That does not explain the wait after the battle in P122e. P122g spent the setup allowance on activation and left the menu without starting the campaign. For P122h acknowledge the report once, check for further notices after any forced result and allow up to four minutes from the last input with no prompt open. [Same two purchases and free opening](../../workers/P122-contract.md), no pooled evidence or third kit.
+
+## P122h · 22 December
+
+The Noyon report closed at 02:35:40 UTC, confirmed on screen and by the server. After a compulsory defence the result closed at 02:36:30.930. No further notice was visible through +226.569 seconds. No recorded advance before the operator stop at +246.255. The logger dropped 19,520 events after the report and 3,627 after the defence. The retained records after the final attack comparison show only ticks, pings and timeout checks. No June. Close N1 without attributing the delay to a specific script or engine fault.
+
+## P124b · 22 December · no depot changes
+
+On the [AI kit](../../workers/P124-contract.md), after an earlier manual attack, the May enemy turn reached the same forced Rethel → Châtillon defence. The server recorded the spy report closing at 04:00:46.511 UTC, `AUTO_COMPLETE` after the forced defence at 04:01:34.910 and `ADVANCE GAME ROUND` at 04:01:35.909. June was controllable. A forced auto can finish. This is not a matched test of the depot files: the previous attack and tactical AI differed. No cause inferred, no further N1.
