@@ -274,6 +274,8 @@ local function anchors(cfg, util)
         and util.integer(cfg.awayY, 1, cfg.height - 1)
         and util.integer(cfg.nextX, 1 - cfg.width, cfg.width - 1)
         and util.integer(cfg.nextY, 1 - cfg.height, -1)
+        and util.integer(cfg.northX, 1 - cfg.width, cfg.width - 1)
+        and util.integer(cfg.northY, 1, cfg.height - 1)
 end
 
 local function size(cfg)

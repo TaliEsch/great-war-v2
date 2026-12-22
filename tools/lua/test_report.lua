@@ -797,6 +797,19 @@ local function works(context, env, link, fault)
         end
         return item, ''
     end
+    local function combat(n)
+        if n == 13 and fault ~= 'no reserve' then
+            link.playerFunds = 1500
+        end
+        if n == 70 and fault == 'south' then
+            add(110, 'FIRING_TRENCH_BASIC', -8000, -9800).owner = b
+            add(111, 'GRID_PLACE_BARBWIRE_00', -8000, -9000).owner = b
+        elseif n == 70 and fault == 'lost in battle' then
+            target.hp = 800
+        elseif n == 70 and fault == 'charge in battle' then
+            link.playerFunds = 1499
+        end
+    end
     return function()
         if fault == 'missing' then
             objects[#objects] = nil
@@ -814,26 +827,27 @@ local function works(context, env, link, fault)
         if n == 1 and fault == 'cost' then
             link.playerFunds = 1200
         end
+        if n == 1 and fault and fault:find('wire') then
+            local item = add(110, 'GRID_PLACE_BARBWIRE_00', -8000, fault == 'wire south' and -9800 or 9800)
+            item.owner = fault == 'wire French' and a or b
+        end
         if n == 1 and fault == 'six' then
             for i = 1, 6 do
                 add(92 + i, 'FIRING_TRENCH_BASIC', -7000 + i * 1920, 9800).owner = b
             end
             link.funds = 818
         end
-        if n == 70 and fault == 'lost in battle' then
-            target.hp = 800
-        elseif n == 70 and fault == 'charge in battle' then
-            link.playerFunds = 1124
-        end
+        combat(n)
     end
 end
 
 local function deployed(confirm, writes, log, fault)
-    local complete = not fault or fault == 'six'
+    local complete = not fault or fault == 'six' or fault == 'south' or fault == 'wire'
     local settled = complete
         or fault == 'wrong clock'
         or fault == 'lost in battle'
         or fault == 'charge in battle'
+        or fault == 'no reserve'
     confirm(writes() == ((settled or fault == 'late repair' or fault == 'live') and 1 or 0), fault)
     if settled then
         confirm(
@@ -843,6 +857,27 @@ local function deployed(confirm, writes, log, fault)
         confirm(not table.concat(log, ';'):find('M1 settled exact', 1, true), fault)
     end
     return complete
+end
+
+local function verify_funds(confirm, log, fault)
+    if fault == 'six' then
+        confirm(table.concat(log, ';'):find('M1 battle supply=1500/818', 1, true))
+    elseif fault == 'wire' then
+        confirm(table.concat(log, ';'):find('M1 battle north 110 GRID_PLACE_BARBWIRE_00', 1, true))
+    elseif fault == 'wire French' or fault == 'wire south' then
+        local text = table.concat(log, ';')
+        confirm(text:find('census ?api', 1, true) and text:find('additional work', 1, true), fault)
+    elseif fault == 'south' then
+        confirm(table.concat(log, ';'):find('M1 battle south 110', 1, true))
+        confirm(table.concat(log, ';'):find('M1 battle south 111 GRID_PLACE_BARBWIRE_00', 1, true))
+    elseif fault == 'no reserve' or fault == 'charge in battle' then
+        local text = table.concat(log, ';')
+        local actual = fault == 'no reserve' and '1125' or '1499'
+        confirm(
+            text:find('M1 battle supply=' .. actual .. '/', 1, true)
+                and text:find('wrong French balance', 1, true)
+        )
+    end
 end
 
 local function observe_battle(confirm, env, log, fault, complete)
@@ -862,9 +897,7 @@ local function observe_battle(confirm, env, log, fault, complete)
     -- An out-of-order phase ends observation without invoking a census in the wrong phase.
     local failed = not complete and fault ~= 'early objective' and fault ~= 'live'
     confirm(reads == (failed and 1 or 0), tostring(fault) .. ' diagnostics=' .. reads)
-    if fault == 'six' then
-        confirm(table.concat(log, ';'):find('M1 battle supply=1125/818', 1, true))
-    end
+    verify_funds(confirm, log, fault)
 end
 
 local function rebuild(context, link, log, fault)
@@ -978,9 +1011,14 @@ local function arrival_cases(context, trial, mode)
             'cost',
             'conflict',
             'six',
+            'wire',
+            'wire French',
+            'wire south',
             'wrong clock',
             'lost in battle',
             'charge in battle',
+            'no reserve',
+            'south',
             'refused',
             'wrong turn',
             'bad link',

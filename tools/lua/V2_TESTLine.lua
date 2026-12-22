@@ -16,6 +16,11 @@ end
 local function inventory(link, read, describe, keys, phase, home, north, baseline)
     local entries, seen = {}, {}
     local sockets, counted = 0, {}
+    local function extra(id, tag, x, y, side)
+        assert(side == 'F2' and (phase == 'battle' or y > 0), 'additional work')
+        local area = y > 0 and 'north' or 'south'
+        log(link, string.format('%s %s %d %s %.17g %.17g', phase, area, id, tag, x, y))
+    end
     local function record(id, tag, x, y, angle, side, flags)
         counted[id] = true
         if keys[id] then
@@ -23,25 +28,23 @@ local function inventory(link, read, describe, keys, phase, home, north, baselin
             entries[key] = describe(id, tag, x, y, angle, side, flags)
             log(link, phase .. ' ' .. key .. ' ' .. entries[key])
         else
-            assert(side == 'F2' and y > 0, 'additional work')
-            log(link, string.format('%s north %d %s %.17g %.17g', phase, id, tag, x, y))
+            extra(id, tag, x, y, side)
         end
     end
-    local function visit(id, name, x, y, label)
+    local function visit(id, name, x, y, label, side)
         if label then
             assert(not seen[label] and (label == 'P') == (keys[id] ~= nil), 'command identity')
             seen[label] = math.floor(x + 0.5) .. ',' .. math.floor(y + 0.5)
         elseif name:match('^TRENCH_CONNECTOR_') then
             sockets = sockets + 1
-        else
-            assert(
-                counted[id] or baseline[id] == string.format('%d %s %.17g %.17g -', id, name, x, y),
-                'unknown work'
-            )
+        elseif not counted[id] and baseline[id] ~= string.format('%d %s %.17g %.17g -', id, name, x, y) then
+            assert(not keys[id], 'work type changed')
+            extra(id, name, x, y, side)
         end
     end
-    local status = read(-20000, 20000, true, visit, { record = record })
-    assert(status:sub(1, 1) ~= '?' and seen.P == home and seen.G == north, 'wrong commands')
+    local status = read(-20000, 20000, true, visit, { record = record, inventory = baseline, keys = keys })
+    assert(status:sub(1, 1) ~= '?', 'census ' .. status)
+    assert(seen.P == home and seen.G == north, 'wrong commands')
     log(link, phase .. ' HQ ' .. seen.P .. ' ' .. seen.G .. ' ends=' .. sockets)
     return entries
 end
@@ -115,7 +118,11 @@ local function receiver(link, read, wound, links, t, ask)
         local rows = inventory(link, read, describe, keys, phase, home, north, baseline)
         local after = beach.balances()
         log(link, phase .. ' supply=' .. after)
-        assert(after:match('^%d+/') == before:match('^%d+/'), 'charged')
+        -- No June purchases. The independently witnessed reserve must also
+        -- match the HUD: this is the pinned test case, not an income rule.
+        local release = phase == 'battle' and 375 or 0
+        local expected = assert(tonumber(before:match('^%d+'))) + release
+        assert(tonumber(after:match('^%d+')) == expected, 'wrong French balance')
         local n, changed, max = inspect(phase, rows)
         if phase == 'settled' or phase == 'battle' then
             log(link, string.format('line %d joints=%d changed=%d max=%.17g', n, #t.sites.inside, changed, max))

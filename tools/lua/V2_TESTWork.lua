@@ -190,6 +190,16 @@ local function building(ref, id, visit, command, report)
     if report then
         local tag
         if type(report) == 'table' then
+            -- The receiving line is identified by its own placement handles.
+            -- Read foreign defences by name and side, not by trench getters.
+            if report.inventory and not command and not report.keys[id] then
+                local name = type_name(ref)
+                local side
+                if not report.inventory[id] and not name:match('^TRENCH_CONNECTOR_') then
+                    side = owner(ref, true)
+                end
+                return visit(id, name, x, y, command, side)
+            end
             tag, report = roster(ref, command), report.record
         else
             tag = kind(ref)
@@ -202,12 +212,18 @@ local function building(ref, id, visit, command, report)
     visit(id, type_name(ref), x, y, command)
 end
 
+local function inventory_mode(report)
+    return type(report) == 'table' and report.inventory
+end
+
 local function inspect(set, x, y, radius, commands, visit, report)
     local seen, refs, size, matches = {}, {}, 0, 0
     local witness, centre
+    local inventory = inventory_mode(report)
+    local limit = commands and 512 or 128
     for ref in PGGame.ObjectSet_Values(set) do
         size = size + 1
-        if size > (commands and 512 or 128) then
+        if size > limit then
             return '?cap'
         end
         local id = identity(ref)
@@ -221,13 +237,17 @@ local function inspect(set, x, y, radius, commands, visit, report)
             end
             commands[id] = nil
         end
-        local ok, found = pcall(position, ref, x, y, radius)
-        if not ok then
-            return '?pos'
-        end
-        if found then
-            matches = matches + 1
-            witness, centre = ref, found
+        -- Inventory uses the visitor for every building, never the optional
+        -- firing-trench search (which only recognises the stock variants).
+        if not inventory then
+            local ok, found = pcall(position, ref, x, y, radius)
+            if not ok then
+                return '?pos'
+            end
+            if found then
+                matches = matches + 1
+                witness, centre = ref, found
+            end
         end
     end
     return result(commands, matches, witness, centre, visit)
@@ -254,6 +274,14 @@ local function census(low, high, visit, report)
         return '?set'
     end
     return inspect(set, low, high, nil, { [left] = 'P', [right] = 'G' }, visit, report)
+end
+
+local function full(x, y, visit, report)
+    local ok, row = pcall(census, x, y, visit, report)
+    if not ok and inventory_mode(report) and type(row) == 'string' then
+        return '?api ' .. row:sub(-64)
+    end
+    return ok and row or '?api'
 end
 
 local function scan(x, y, radius, visit)
@@ -283,8 +311,7 @@ return function(x, y, dig, visit, report, fresh)
         if x >= y then
             return '?'
         end
-        local ok, row = pcall(census, x, y, visit, report)
-        return ok and row or '?api'
+        return full(x, y, visit, report)
     end
     if visit then
         -- The capture rule needs only the exact site. A wide query can overflow

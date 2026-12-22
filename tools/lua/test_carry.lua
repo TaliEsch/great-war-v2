@@ -523,6 +523,8 @@ local function roster_cases(confirm, rule, cfg, util, sample)
         awayY = -1,
         nextX = -graph.width,
         nextY = 0,
+        northX = graph.width,
+        northY = 0,
     }) do
         local invalid = util.copy(graph)
         invalid[key] = value
