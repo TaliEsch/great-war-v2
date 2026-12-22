@@ -27,10 +27,11 @@ local function balances()
     return amount(a) .. '/' .. amount(b), a, b
 end
 
-local function empty(link, connectors, names, log)
-    log(link, 'early hq=2 sockets=' .. connectors .. ' work=none')
+local function empty(link, connectors, names, log, phase)
+    phase = phase or 'early'
+    log(link, phase .. ' hq=2 sockets=' .. connectors .. ' work=none')
     for name, total in pairs(names) do
-        log(link, 'early type ' .. name .. ' ' .. total)
+        log(link, phase .. ' type ' .. name .. ' ' .. total)
         if name:find('TRENCH', 1, true) or name:find('WIRE', 1, true) or name:find('FORT_GUN', 1, true) then
             assert(name == 'TRENCH_CONNECTOR_01_02' or name == 'TRENCH_CONNECTOR_01_05', 'old work')
         end

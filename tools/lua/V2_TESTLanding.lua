@@ -46,7 +46,7 @@ local function grid(link, read, phase)
     end
     assert(read(-20000, 20000, true, visit) == 'none', 'incomplete or occupied')
     assert(hqs.P == '-7660,-8380' and hqs.G == '4820,10820', 'wrong field')
-    beach.empty(link, sockets, count, log)
+    beach.empty(link, sockets, count, log, phase)
     return objects
 end
 

@@ -201,6 +201,9 @@ files['tools/lua/V2_TESTEmpty.lua'] = {
                               'Get_Current_Front_Battle_Count'}},
         V2Engine = {fields = {'Log','KV_Get','KV_Set'}}}
 }
+files['tools/lua/V2_TESTPaint.lua'] = {
+    read_globals = {V2Engine = {fields = {'KV_Get','KV_Set'}}}
+}
 files['tools/lua/V2_TESTCarry.lua'] = {
     read_globals = {'require','Get_Instance_Name',
         V2Engine = {fields = {'Log','KV_Get','KV_Set','KV_Del','On_Before_Cache_Tactical',

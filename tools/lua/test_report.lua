@@ -71,6 +71,9 @@ local function imports(confirm, env, root, path, load, damaged, source)
     env.require = function(key)
         if key == 'MapScripts.V2_TESTBeach' then
             return load(root .. 'V2_TESTBeach.lua', env)
+        elseif key == 'MapScripts.V2_TESTPaint' then
+            confirm(env.V2Engine.roster)
+            return load(root .. 'V2_TESTPaint.lua', env)
         elseif key == 'MapScripts.V2_TESTClaims' then
             confirm(env.V2Engine.roster)
             return load(root .. 'V2_TESTClaims.lua', env)
@@ -661,7 +664,10 @@ local function query(context, link, log, fault)
         confirm(queries == expected, fault)
         return
     end
-    confirm(log[#log] == 'C3 grid unchanged pass=4 blocked=1', table.concat(log, ';'))
+    local trace = table.concat(log, ';')
+    confirm(log[#log] == 'C3 grid unchanged pass=4 blocked=1', trace)
+    confirm(trace:match('C3 grid before hq=2 sockets=4 .-C3 grid result .-C3 grid after hq=2 sockets=4 '))
+    confirm(not trace:find('C3 grid early', 1, true))
     confirm(
         queries == 5
             and seen.COMMUNICATION_TRENCH_TRIANGLE_TEST_03

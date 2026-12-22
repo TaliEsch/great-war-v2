@@ -58,7 +58,7 @@ local function network(link, first, report, runtime, cfg)
     if first.swept then
         assert(first.swept() and first.paint, 'no earned sector')
         local claims = rule.pack_claims(first.report, report, first.paint, first.ticket, cfg, runtime.util)
-        assert(link.KV_Set('c3.paint', claims) == true and link.KV_Get('c3.paint') == claims, 'lost paint')
+        require('MapScripts.V2_TESTPaint')(claims)
     elseif first.paint then
         local ok, rear = pcall(rule.rear, first.report, report, first.paint, cfg, runtime.util)
         local result = ok and #rear.works .. ' ' .. #rear.inside or 'blocked'

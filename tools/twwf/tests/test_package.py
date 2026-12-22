@@ -1987,7 +1987,8 @@ class FinishTest(unittest.TestCase):
         folder = package.LUA + "MapScripts/"
         self.assertEqual(original.keys() - files.keys(), {folder + "V2_TESTPlace.lua"})
         self.assertEqual(
-            files.keys() - original.keys(), {folder + f"V2_TEST{name}.lua" for name in ("Links", "Landing", "Claims")}
+            files.keys() - original.keys(),
+            {folder + f"V2_TEST{name}.lua" for name in ("Links", "Landing", "Claims", "Paint")},
         )
         self.assertEqual(ET.fromstring(files[META]).findtext("ModInfo/Name"), "V2_TEST landing")
         self.assertIn(b"roster = true,", files[package.LUA + "V2/Mechanics/carryData.lua"])

@@ -80,6 +80,9 @@
         "Get_Is_Human_Attacker": "fun(): boolean",
         "V2Engine": "{Log: (fun(level: 'INFO', message: string): boolean?, string?), KV_Get: (fun(key: 'c1'): string?, string?), KV_Set: (fun(key: 'c1', value: 'stock'): boolean?, string?)}?"
     },
+    "paint": {
+        "V2Engine": "{KV_Get: (fun(key: 'c3.paint'): string?, string?), KV_Set: (fun(key: 'c3.paint', value: string): boolean?, string?)}?"
+    },
     "carry": {
         "Get_Instance_Name": "fun(): string",
         "require": "fun(name: string): any",

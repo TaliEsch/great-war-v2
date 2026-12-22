@@ -58,6 +58,7 @@ while IFS= read -r -d '' file; do
         tools/lua/V2_TESTDeploy.lua) vm=deploy ;;
         tools/lua/V2_TESTRevisit.lua) vm=revisit ;;
         tools/lua/V2_TESTEmpty.lua) vm=empty ;;
+        tools/lua/V2_TESTPaint.lua) vm=paint ;;
         tools/lua/V2_TESTCarry.lua) vm=carry ;;
         tools/lua/V2_TESTReturn.lua) vm=report ;;
         tools/lua/V2_TESTToken.lua) vm=token ;;
@@ -226,6 +227,7 @@ check wound wound
 check deploy
 check revisit load revisit
 check empty front empty
+check paint paint
 check carry carry
 check report load report
 mkdir "$tmp/coordinate"

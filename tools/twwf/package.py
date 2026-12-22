@@ -1693,6 +1693,8 @@ def landing_files(rev):
     files = _two_battles(rev, "Landing")
     _roster_readers(rev, files)
     folder = LUA + "MapScripts/"
+    paint = "tools/lua/V2_TESTPaint.lua"
+    files[folder + Path(paint).name] = snapshot(rev, [paint])[paint]
     a = folder + "V2_FrontA.lua"
     observer = b"require('MapScripts.V2_TESTWork'))"
     require(files[a].count(observer) == 1)
