@@ -204,16 +204,25 @@ local function march_cases(confirm, rule, graph, util, packet, paint)
     add(6, 'M05', -6200, 9540, '0:7:0', 32)
     add(7, 'B', cfg.siteX, cfg.siteY, '0:6:0', 32)
     add(9, 'A', 1900, 6020, '', 64)
-    local function plan()
+    local function plan(change, fault)
         local last = util.copy(first)
         last.rows[2] = last.rows[2]:gsub('F2', 'F1')
         last.rows[7] = last.rows[7]:gsub('|001|', '|011|'):gsub('800|800', '401.5|800')
         last.rows[9] = last.rows[9]:gsub('F2', 'F1'):gsub('800|800', '110|800')
+        if change then
+            change(last.rows)
+        end
         last.rows[2], last.rows[9] = last.rows[9], last.rows[2]
         local text = rule.pack_claims(first, last, paint, 'R32_5', cfg, util)
+        if fault then
+            local ok, message = pcall(rule.march, text, first, last, 'R32_5', cfg, util)
+            confirm(not ok and tostring(message):find(fault, 1, true), fault)
+            return
+        end
         return rule.march(text, first, last, 'R32_5', cfg, util)
     end
     local network, moves, prior = plan()
+    assert(network and moves and prior, 'missing construction plan')
     confirm(network.command == 2 and #moves == 6 and #network.inside == 5)
     for index, id in ipairs({ 3, 4, 5, 7, 6, 8 }) do
         confirm(moves[index].original.id == id)
@@ -233,7 +242,38 @@ local function march_cases(confirm, rule, graph, util, packet, paint)
     reject(7, '|0|', '|1|') -- X occupied
     reject(7, '3380', '3378')
     reject(4, '800|800', '799|800')
-    reject(4, '|001|0|', '|100|0|')
+    -- Closing-only mutations must pass the packet encoder first.
+    plan(function(rows)
+        rows[2] = first.rows[2]
+    end, 'command not captured')
+    plan(function(rows)
+        rows[4] = rows[4]:gsub('001', '110'):gsub('800|800', '0|800')
+    end, 'unsupported work')
+    plan(function(rows)
+        rows[4] = rows[4]:gsub('001', '011'):gsub('800|800', '700|800')
+    end, 'extra wound')
+    -- Even with a reciprocal link to #6, a spur is not a foundation.
+    add(6, 'M05', -6200, 9540, '0:7:0,0:8:0', 32)
+    add(8, 'C', -5300, 9540, '0:6:0', 32)
+    plan(nil, 'unanchored branch')
+    add(6, 'M05', -6200, 9540, '0:7:0', 32)
+    add(8, 'O', -5300, 9540, '', 32)
+    for _, band in ipairs({ { 4, 9060, 260 }, { 3, 10500, 480 }, { 8, 9540, 1000 } }) do
+        local key, y, reach = band[1], band[2], band[3]
+        if key == 8 then
+            add(8, 'A', -5300, y, '', 32)
+            first.rows[key] = first.rows[key]:gsub('%-90', '45')
+        end
+        local original = first.rows[key]
+        for _, direction in ipairs({ 1, -1 }) do
+            local edge = direction == 1 and cfg.clearY + cfg.shift + reach or cfg.height - reach
+            first.rows[key] = original:gsub(tostring(y), tostring(edge))
+            plan(nil, 'work on boundary')
+            first.rows[key] = original:gsub(tostring(y), tostring(edge + direction))
+            plan()
+        end
+        first.rows[key] = original
+    end
     cfg.shift, cfg.nextY = graph.shift, graph.nextY
     confirm(not pcall(plan))
 end

@@ -48,7 +48,8 @@ return {
     siteX = 3380,
     siteY = 13220,
     shift = 20800,
-    -- M1 Bezonvaux candidate only. Inactive in the older projection controls.
+    -- M1 Bezonvaux: 560 rows of 40, side margin 1,120, back strip 1,040.
+    -- See docs/designs/map-layout.md. Inactive in the older projection controls.
     advance = 22400,
     clearX = 12540,
     clearY = -14480,
