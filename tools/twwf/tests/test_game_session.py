@@ -382,7 +382,7 @@ wait "$child"
 
     def test_spent_quote_window(self):
         self.zip = self.zip.rename(self.root / "V2-TEST-upkeep-7a6edc3ac42a.zip")
-        for name in ("P126", "P126b", "P127", "P127b"):
+        for name in ("P126", "P126b", "P127", "P127b", "P127c"):
             self.run_dir = self.run_dir.rename(self.run_dir.with_name(name))
             self.log = self.run_dir / "runner.log"
             for minutes in ("50", "80"):
@@ -408,15 +408,16 @@ wait "$child"
             "P126b",
             "P126c",
             "P127",
-            "P127c",
+            "P127b",
+            "P127d",
         ):
             self.run_dir = self.run_dir.rename(self.run_dir.with_name(expired))
             self.log = self.run_dir / "runner.log"
             for duration in ("35", "40", "50", "80"):
                 self.assertEqual(self.play(mode="", minutes=duration)[0].returncode, 2)
-        self.run_dir = self.run_dir.rename(self.run_dir.with_name("P127b"))
+        self.run_dir = self.run_dir.rename(self.run_dir.with_name("P127c"))
         self.log = self.run_dir / "runner.log"
-        self.fake("game-logs", '[[ $1 == "$PWD/play-evidence/P127b" ]]')
+        self.fake("game-logs", '[[ $1 == "$PWD/play-evidence/P127c" ]]')
         correct = self.zip
         self.zip = self.zip.rename(self.root / "V2-TEST-upkeep-1234567890ab.zip")
         self.assertEqual(self.play(mode="", minutes="80")[0].returncode, 2)
