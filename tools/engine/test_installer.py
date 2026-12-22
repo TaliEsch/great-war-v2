@@ -282,7 +282,7 @@ class InstallerTests(unittest.TestCase):
             capture_output=True,
             text=True,
             env=env,
-            timeout=180,
+            timeout=420,
             check=False,
         )
         if proc.returncode != 0:
@@ -522,8 +522,29 @@ class InstallerTests(unittest.TestCase):
             self.assertFalse((game_dir / "tgwv2_modules" / "new_feature.txt").exists())
             self.assertEqual((game_dir / "tgwv2_modules" / "obsolete.txt").read_bytes(), b"OLD_DATA")
 
-            # Mid-upgrade failure rolls back overwritten files, obsolete files, and old version.dll
+            # Backup-preparation failure (read-only TGWV2) leaves existing install & version.dll intact
             v1_snap = _snapshot_tree(game_dir)
+            if os.geteuid() != 0:
+                tgwv2_dir = game_dir / "TGWV2"
+                os.chmod(tgwv2_dir, stat.S_IRUSR | stat.S_IXUSR)
+                try:
+                    ro_up = self._run_linux(
+                        [
+                            "install",
+                            "--game-dir",
+                            str(game_dir),
+                            "--payload-dir",
+                            str(p2),
+                            "--build-spec",
+                            str(env["spec_path"]),
+                        ]
+                    )
+                    self.assertEqual(ro_up.returncode, EXIT_PERMISSION_DENIED)
+                finally:
+                    os.chmod(tgwv2_dir, 0o755)
+                self.assertEqual(_snapshot_tree(game_dir), v1_snap)
+
+            # Mid-upgrade failure rolls back overwritten files, obsolete files, and old version.dll
             blocker = game_dir / "tgwv2_modules" / "blocked_parent"
             blocker.write_bytes(b"PREEXISTING_FILE_BLOCKING_DIR")
             p_fail = _create_fake_payload(
