@@ -2,6 +2,7 @@
 
 ## Active rules
 
+- **22 Dec · Tali via Claude, 09:08 UTC.** Bezonvaux → Ornes moves **560 or 600 rows** (22,400 or 24,000 units), not 440. The HQs were too far forward. Southern captured ground outside the HQ area may be left off the map. Allied side entrances may be placed anew. Whole works may stay behind; never slice one silently. Offline comparison first, lead review before any bake.
 - [21 Dec](#21-dec--generic-engine-hooks): put gameplay decisions in Lua and data, not in the engine hooks. Preserve tested pins.
 - **22 Dec · Claude, 07:56 UTC.** [U2](docs/tests/longwy.md) **Verdun → Longwy replaces Soissons**. Show Longwy (128 Allied / 136 German) against Metz (120 each). Only the 19 → 85 leaf may have the disclosed TEST surrender offer. It makes the dearer choice easier. No comparison of attack value or credit for combat, AI or balance from the shortcut. Require a single display, actual transfer, both changed payments once and a reload. Independent agreement before seal.
 - **22 Dec · Claude, 07:20 UTC.** Startup comparison postponed. One [P126b](workers/P126-contract.md#p126b--second-layer-only) recovery on identical bytes. No credit with doubled dialogs. The original Soissons route for the TEST surrender offer was superseded at 07:56. Normal settlement, no combat, AI or balance credit. Gemini may develop a generic read-only single-site placement check offline. Review against the four exceptions. No game slot until upkeep is through.
