@@ -89,7 +89,8 @@ local function known(id, tag, roster, util)
     return util.integer(id, 1, 2 ^ 31 - 1)
         and id ~= 32767
         and (#tag == 1 or tag:match('^.0[1-5]$'))
-        and (roster or not tag:match('^[CH]'))
+        and (roster or tag:match('^[AB]'))
+        and (tag:sub(1, 1) ~= 'O' or tag == 'O')
 end
 
 ---@param row string
@@ -108,8 +109,9 @@ local function check(row, cfg, util)
             return nil
         end
     end
-    local key, tag, side, flags, occupied, u, v, face, left, full =
-        body:match('^(%d+)|([ABCH]%d*)|(F[12])|([01][01][01])|([01])|([^|]+)|([^|]+)|([^|]+)|([^|]+)|([^|]+)$')
+    local key, tag, side, flags, occupied, u, v, face, left, full = body:match(
+        '^(%d+)|([ABCHMTO]%d*)|(F[12])|([01][01][01])|([01])|([^|]+)|([^|]+)|([^|]+)|([^|]+)|([^|]+)$'
+    )
     local id = tonumber(key) or 0
     -- 32767 is the invalid object handle. No object IDs survive as live references.
     if not known(id, tag, cfg.roster, util) then
@@ -159,6 +161,15 @@ local function edge_key(id, here, peer, there)
     return id .. ':' .. here .. '>' .. peer .. ':' .. there
 end
 
+-- Only roster packets include the adjoining emplacements. They bound a
+-- branch on the old field; none are part of the mobile trench line.
+local function point_count(tag)
+    if tag == 'O' then
+        return 0
+    end
+    return tag:match('^[MT]') and 1 or 2
+end
+
 local function read_edges(work, graph, util)
     local text = assert(work.connections, 'no ends')
     if text == '' then
@@ -170,6 +181,7 @@ local function read_edges(work, graph, util)
         local peer = assert(tonumber(id), 'missing destination')
         assert(util.integer(peer, 1, 2 ^ 31 - 1) and peer ~= work.id and not seen[peer], 'bad neighbour')
         local here = assert(tonumber(a), 'missing end')
+        assert(here < point_count(work.tag), 'absent socket')
         degree[here] = degree[here] + 1
         assert(degree[here] <= 8 and edge > last, 'bad order')
         seen[peer], last = true, edge
@@ -199,7 +211,7 @@ local function network(works, util, cfg)
             commands[origin] = true
         elseif kind == 'C' then
             comms = comms + 1
-        else
+        elseif kind == 'A' or kind == 'B' then
             firing = firing + 1
         end
     end
@@ -493,8 +505,8 @@ local function dense(rows, limit, util)
     return count
 end
 
-local function contacts(rows, source, util)
-    assert(dense(rows, 2, util) == 2, 'missing endpoint')
+local function contacts(rows, source, util, expected)
+    assert(dense(rows, 2, util) == (expected or 2), 'missing endpoint')
     local result = {}
     for index, point in ipairs(rows) do
         assert(point.point == index - 1, 'wrong order')
@@ -513,10 +525,11 @@ end
 ---@param id integer
 ---@param rows table
 ---@param util V2Util
+---@param tag? string
 ---@return string
-function rule.ends(id, rows, util)
+function rule.ends(id, rows, util, tag)
     local edges = {}
-    for other, edge in pairs(contacts(rows, id, util)) do
+    for other, edge in pairs(contacts(rows, id, util, point_count(tag or 'B'))) do
         assert(edge.there <= 1, 'unsupported point')
         edges[#edges + 1] = edge.here .. ':' .. other .. ':' .. edge.there
     end
@@ -729,7 +742,12 @@ function rule.strip(opening, report, cfg, util)
         last[work.id] = nil
         if work.tag == 'H' then
             assert(command_site(work, cfg) == work.side, 'wrong opening command')
-        elseif work.side == 'F2' and work.rawY >= cfg.shift - cfg.height and work.rawY < cfg.height then
+        elseif
+            point_count(work.tag) == 2
+            and work.side == 'F2'
+            and work.rawY >= cfg.shift - cfg.height
+            and work.rawY < cfg.height
+        then
             local destroyed = dead(final)
             assert(not dead(work) or destroyed, 'revived ruin')
             local y = work.rawY - cfg.shift
