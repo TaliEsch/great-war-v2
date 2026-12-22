@@ -772,6 +772,66 @@ class FinishTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             package._commission_towns(root)
 
+    @staticmethod
+    def _upkeep_fronts():
+        # A two-way line of towns; the last edge is to an excluded spacer.
+        fronts = ET.Element("ObjectTypeList")
+        positions = range(1, 107)
+        for i in positions:
+            node = ET.SubElement(fronts, "ObjectTypeClass", Classification="StrategicRegion")
+            part = ET.SubElement(node, "StrategicRegionComponent")
+            ET.SubElement(part, "RegionId").text = str(i)
+            links = ET.SubElement(part, "Fronts")
+            for other in (i - 1, i + 1):
+                if other in positions:
+                    ET.SubElement(ET.SubElement(links, "Entry"), "RegionId").text = str(other)
+        return package.xml_bytes(fronts)
+
+    def test_upkeep(self):
+        regions = self._commission_regions()
+        regions[31].find("StartingOwnerFaction").text = package.DEPOT_FACTIONS[1]
+        towns, fronts = package.xml_bytes(regions), self._upkeep_fronts()
+        with (
+            daily_workspace(),
+            patch.object(package, "_allied_instance", return_value="CAMPAIGN_STRATEGIC_ALLIES_01"),
+            patch.object(package, "REGION_DIGEST", package.digest(towns)),
+            patch.object(package, "FRONTS_DIGEST", package.digest(fronts)),
+        ):
+            src = package.WORK / "game/ModTools/src/xml"
+            regions_path = src / "Strategic/Regions_1916.xml"
+            front_path = src / "Objects/Strategic/Strategic_Regions.xml"
+            for path, contents in ((regions_path, towns), (front_path, fronts)):
+                path.parent.mkdir(parents=True)
+                path.write_bytes(contents)
+            (src / "Instances.xml").write_text(
+                '<Instances><Instance Name="base_simplerts_campaign_region_instance"/></Instances>'
+            )
+            out = package.WORK / "cost"
+            out.mkdir()
+            package.upkeep_archive("HEAD", out, lambda root: game_data.check_xml(root, None))
+            files = package.readback(out / package.TEST_ROOT)
+            self.assertEqual(len(files), 14)
+            (group,) = ET.fromstring(files[package.CONFIG]).find("ModConfig")
+            self.assertEqual(
+                (group.tag, group.findtext("Entry")), ("AdditionalInstancesXMLFiles", "V2_Quartermaster.xml")
+            )
+            self.assertEqual(ET.fromstring(files[META]).findtext("ModInfo/Name"), "V2_TEST upkeep")
+            self.assertEqual((out / "INSTALL.md").read_bytes(), Path(package.UPKEEP_GUIDE).read_bytes())
+            rows_lua = files[package.LUA + "V2/Mechanics/upkeepData.lua"]
+            self.assertIn(b"'32:2:31,33'", rows_lua)
+            self.assertIn(b"'105:1:104', '106:0:'", rows_lua)
+            with self.assertRaisesRegex(ValueError, "TEST content"):
+                package.player_only(files)
+            for path in (regions_path, front_path):
+                before = path.read_bytes()
+                path.write_bytes(before + b" ")
+                with self.assertRaises(ValueError):
+                    package._upkeep_graph(src)
+                path.write_bytes(before)
+        edges = {(i, i + 1) for i in range(1, 105)}
+        with self.assertRaises(ValueError):
+            package._upkeep_rows(regions, edges)
+
     def test_bread_choice(self):
         name = "CAMPAIGN_STRATEGIC_ALLIES_01"
         with daily_workspace(), patch.object(package, "_allied_instance", return_value=name):
