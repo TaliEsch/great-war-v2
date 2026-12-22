@@ -1,4 +1,4 @@
-# Lead handoff · 22 Dec 2026 · 02:44 UTC
+# Lead handoff · 22 Dec 2026 · 03:25 UTC
 
 ## Current state
 - **[7/14 mechanics](PROGRESS.md), 0/8 complete systems.** [Volunteer railheads](docs/tests/E92.md) and [Bread for Amiens](docs/tests/E104.md) verified since yesterday’s rotation. Next growth due **23 Dec 01:13 UTC**. No milestone credit. Full Deep Front verification by then is at risk.
@@ -21,7 +21,7 @@
 - W72 `w/W72` smoothing (#224 closed unmerged) and W83 `w/W83` consolidation stopped. Preserve both, private oracles, join and Meuse editor rooms. No dispatch.
 
 ## Next actions in order
-1. [P124](workers/P124-contract.md) defence and one End Turn on the original AI kit. Verify seal, new pin and agreements. Only after advance notice and approval, temporarily stage the 50-minute P124 guard and #530 marker under all idle locks. Restore both under locks after cleanup.
+1. [P124b](workers/P124-contract.md#p124b-start) defence and one End Turn on the original AI kit. P124 stopped before the year click, both temporary changes reverted, AI pin retained. Recheck seal, pin and agreements. After advance notice and approval, temporarily stage the AI playback, P124b window and #530 marker under all idle locks. Restore all three under locks after cleanup.
 2. [P109a](docs/tests/roster.md) with #525. Gemini reports 147 works, 157 reciprocal contacts and a link across the southern cut. Claude confirmed the network control. Stock and pin restored. Lead reverted #533 under all idle locks. Claude authorized #533 for P109b only after P124, to check the painted territory at the crossing. Give advance notice. Require verified originals, backups and all three idle locks, immediate rollback on divergence and locked restoration after release. Never touch the owner bundle.
 3. [P108z](docs/tests/roster.md) failed at 768. Retain full coverage. Require a separate reservation and guard approval for any further run. Never overlap. Gemini runs the guarded extension tests. P108o/p recovered the wound on the advance. P108t/u recovered the held dig after restart, restored HP and garrisoned it. Codex confirmed both. P108v failed exit; Codex confirmed P108w. [P108x](docs/tests/held-dig.md#p108x--21-december) kept Save B’s site out of A. All 47 French records matched, not the German opening. No repeat. [P108y](docs/tests/entrench.md): Gemini reports +24 German Supply before spending. Check the cross-cut constraint next. Lead owns the depth 3 seam correction offline. No bake. No turn until attachments and rollback are safe.
 4. P121 reached combat without the intended persona. P123c identified Siege Breaker during deployment only and stopped before Begin. P123, b and d stopped in startup. Campaign defence is separate from skirmish and manual reload. No further skirmish or reload scheduled.
