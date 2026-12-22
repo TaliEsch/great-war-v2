@@ -382,9 +382,31 @@ bool atomic_replace_file(const std::filesystem::path& src, const std::filesystem
 } // namespace
 
 bool write_install_journal(const std::filesystem::path& path, const InstallJournal& journal, std::string& out_error) {
+    std::error_code dst_ec;
+    const std::filesystem::file_status dst_st = std::filesystem::symlink_status(path, dst_ec);
+    if (!dst_ec && dst_st.type() == std::filesystem::file_type::symlink) {
+        out_error = "refusing symlink journal file: " + path.string();
+        return false;
+    }
+
     const std::string data = format_journal_json(journal);
     std::filesystem::path tmp_path = path;
     tmp_path += ".tmp";
+
+    std::error_code tmp_ec;
+    const std::filesystem::file_status tmp_st = std::filesystem::symlink_status(tmp_path, tmp_ec);
+    if (!tmp_ec && tmp_st.type() != std::filesystem::file_type::not_found) {
+        if (tmp_st.type() == std::filesystem::file_type::symlink) {
+            out_error = "refusing symlink journal temp file: " + tmp_path.string();
+        } else {
+            out_error = "refusing to overwrite pre-existing journal temp file: " + tmp_path.string();
+        }
+        return false;
+    }
+    if (tmp_ec && tmp_ec != std::errc::no_such_file_or_directory && tmp_ec != std::errc::not_a_directory) {
+        out_error = "cannot inspect journal temp file: " + tmp_ec.message();
+        return false;
+    }
 
     {
         std::ofstream ofs(tmp_path, std::ios::binary | std::ios::trunc);

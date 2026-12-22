@@ -123,52 +123,92 @@ EntryPresence classify_entry_nofollow(const std::filesystem::path& path) {
     }
 }
 
-bool check_no_symlink_components(const std::filesystem::path& game_dir, std::string_view rel_path,
-                                 std::string& out_bad_rel) {
+enum class PathSafety : uint8_t {
+    kSafe,
+    kSymlink,
+    kAccessError,
+};
+
+constexpr const char* kWriteProbeFilename = ".tgwv2_write_probe.tmp";
+
+PathSafety inspect_path_safety(const std::filesystem::path& game_dir, std::string_view rel_path,
+                               std::string& out_bad_rel) {
     std::filesystem::path accum;
     for (const auto& part : std::filesystem::path(rel_path)) {
         accum /= part;
         const EntryPresence kind = classify_entry_nofollow(game_dir / accum);
-        if (kind == EntryPresence::kSymlink || kind == EntryPresence::kError) {
+        if (kind == EntryPresence::kSymlink) {
             out_bad_rel = normalize_rel_path(accum);
-            return false;
+            return PathSafety::kSymlink;
+        }
+        if (kind == EntryPresence::kError) {
+            out_bad_rel = normalize_rel_path(accum);
+            return PathSafety::kAccessError;
         }
         if (kind == EntryPresence::kMissing) {
             break;
         }
     }
-    return true;
+    return PathSafety::kSafe;
 }
 
 std::string journal_rel_path() {
     return std::string(kJournalDir) + "/" + kJournalFilename;
 }
 
+std::string journal_tmp_rel_path() {
+    return journal_rel_path() + ".tmp";
+}
+
 std::string upgrade_backup_rel_path() {
     return std::string(kJournalDir) + "/" + kUpgradeBackupDir;
 }
 
-OpResult refuse_symlink_target(const std::string& bad_rel) {
+OpResult refuse_unsafe_target(PathSafety safety, const std::string& bad_rel) {
+    if (safety == PathSafety::kAccessError) {
+        std::cout << "REFUSED: Cannot access target path '" << bad_rel
+                  << "' inside the game folder (permission denied).\n"
+                  << "  Action taken: None (no files were modified).\n";
+        return make_result(exit_code::kPermissionDenied, "permission_denied:" + bad_rel);
+    }
     std::cout << "REFUSED: Target path '" << bad_rel
               << "' contains a symbolic link inside the game folder. Refusing to follow symlinks.\n"
               << "  Action taken: None (no files were modified).\n";
     return make_result(exit_code::kConflictOtherMod, "conflict_symlink_path:" + bad_rel);
 }
 
-bool probe_directory_writable(const std::filesystem::path& dir, std::string& out_err) {
-    const std::filesystem::path probe = dir / ".tgwv2_write_probe.tmp";
-    if (classify_entry_nofollow(probe) == EntryPresence::kSymlink) {
-        out_err = "Refusing symlink write probe in game directory: " + probe.string();
-        return false;
+OpResult check_target_path_safe(const std::filesystem::path& game_dir, std::string_view rel_path) {
+    std::string bad_rel;
+    const PathSafety safety = inspect_path_safety(game_dir, rel_path, bad_rel);
+    if (safety != PathSafety::kSafe) {
+        return refuse_unsafe_target(safety, bad_rel);
+    }
+    return make_result(exit_code::kOk, "ok");
+}
+
+OpResult probe_directory_writable(const std::filesystem::path& dir) {
+    const std::filesystem::path probe = dir / kWriteProbeFilename;
+    const EntryPresence probe_kind = classify_entry_nofollow(probe);
+    if (probe_kind == EntryPresence::kSymlink) {
+        return refuse_unsafe_target(PathSafety::kSymlink, kWriteProbeFilename);
+    }
+    if (probe_kind == EntryPresence::kError) {
+        return refuse_unsafe_target(PathSafety::kAccessError, kWriteProbeFilename);
+    }
+    if (probe_kind != EntryPresence::kMissing) {
+        std::cout << "REFUSED: Pre-existing '" << kWriteProbeFilename
+                  << "' found in game directory; refusing to overwrite or delete it.\n"
+                  << "  Action taken: None (no files were modified).\n";
+        return make_result(exit_code::kConflictOtherMod, "conflict_existing_write_probe");
     }
     bool write_ok = false;
     {
         std::ofstream ofs(probe, std::ios::binary | std::ios::trunc);
         if (!ofs.is_open()) {
-            out_err = "Cannot write to game directory (permission denied or read-only): " + dir.string() +
-                      "\nIf the game is inside Program Files, right-click TGWV2-Setup.exe and "
-                      "choose 'Run as administrator', or check folder permissions.";
-            return false;
+            std::cout << "REFUSED: Cannot write to game directory (permission denied or read-only): " << dir.string()
+                      << "\nIf the game is inside Program Files, right-click TGWV2-Setup.exe and "
+                         "choose 'Run as administrator', or check folder permissions.\n";
+            return make_result(exit_code::kPermissionDenied, "permission_denied");
         }
         ofs << "probe";
         ofs.flush();
@@ -176,15 +216,11 @@ bool probe_directory_writable(const std::filesystem::path& dir, std::string& out
     }
     std::error_code ec;
     std::filesystem::remove(probe, ec);
-    if (!write_ok) {
-        out_err = "Failed writing probe file in game directory: " + dir.string();
-        return false;
+    if (!write_ok || ec) {
+        std::cout << "REFUSED: Failed completing write probe in game directory: " << dir.string() << "\n";
+        return make_result(exit_code::kPermissionDenied, "permission_denied");
     }
-    if (ec) {
-        out_err = "Failed removing write probe in game directory: " + ec.message();
-        return false;
-    }
-    return true;
+    return make_result(exit_code::kOk, "ok");
 }
 
 bool copy_file_binary(const std::filesystem::path& src, const std::filesystem::path& dst, std::string& out_err) {
@@ -228,9 +264,12 @@ bool copy_file_binary(const std::filesystem::path& src, const std::filesystem::p
 
 bool is_reserved_payload_path(const std::string& rel_str) {
     const std::string low = to_lower_ascii(rel_str);
-    const std::string journal_rel = to_lower_ascii(std::string(kJournalDir) + "/" + kJournalFilename);
-    const std::string backup_prefix = to_lower_ascii(std::string(kJournalDir) + "/" + kUpgradeBackupDir);
-    return low == journal_rel || low == backup_prefix || low.starts_with(backup_prefix + "/");
+    const std::string journal_rel = to_lower_ascii(journal_rel_path());
+    const std::string journal_tmp_rel = to_lower_ascii(journal_tmp_rel_path());
+    const std::string backup_prefix = to_lower_ascii(upgrade_backup_rel_path());
+    const std::string probe_rel = to_lower_ascii(kWriteProbeFilename);
+    return low == journal_rel || low == journal_tmp_rel || low == probe_rel || low == backup_prefix ||
+           low.starts_with(backup_prefix + "/");
 }
 
 bool process_payload_entry(const std::filesystem::directory_entry& entry, const std::filesystem::path& payload_dir,
@@ -399,9 +438,8 @@ struct ExistingInstallContext {
 
 OpResult verify_journal_path_safe(const std::filesystem::path& game_dir, bool& out_has_journal) {
     out_has_journal = false;
-    std::string bad_rel;
-    if (!check_no_symlink_components(game_dir, journal_rel_path(), bad_rel)) {
-        return refuse_symlink_target(bad_rel);
+    if (OpResult safe = check_target_path_safe(game_dir, journal_rel_path()); safe.code != exit_code::kOk) {
+        return safe;
     }
     out_has_journal = classify_entry_nofollow(journal_file_path(game_dir)) == EntryPresence::kRegular;
     return make_result(exit_code::kOk, "ok");
@@ -437,9 +475,8 @@ OpResult check_owned_files_unmodified(const std::filesystem::path& game_dir, con
                                       bool force) {
     for (const auto& [low_key, entry] : ctx.owned_files) {
         (void)low_key;
-        std::string bad_rel;
-        if (!check_no_symlink_components(game_dir, entry.rel_path, bad_rel)) {
-            return refuse_symlink_target(bad_rel);
+        if (OpResult safe = check_target_path_safe(game_dir, entry.rel_path); safe.code != exit_code::kOk) {
+            return safe;
         }
         const std::filesystem::path dst = game_dir / entry.rel_path;
         const EntryPresence kind = classify_entry_nofollow(dst);
@@ -465,6 +502,23 @@ OpResult check_owned_files_unmodified(const std::filesystem::path& game_dir, con
     return make_result(exit_code::kOk, "ok");
 }
 
+OpResult check_install_temp_paths(const std::filesystem::path& game_dir) {
+    if (OpResult safe = check_target_path_safe(game_dir, upgrade_backup_rel_path()); safe.code != exit_code::kOk) {
+        return safe;
+    }
+    const std::string jtmp_rel = journal_tmp_rel_path();
+    if (OpResult safe = check_target_path_safe(game_dir, jtmp_rel); safe.code != exit_code::kOk) {
+        return safe;
+    }
+    if (classify_entry_nofollow(game_dir / jtmp_rel) != EntryPresence::kMissing) {
+        std::cout << "REFUSED: Pre-existing temporary journal path '" << jtmp_rel
+                  << "' found in game folder; refusing to overwrite or delete it.\n"
+                  << "  Action taken: None (no files were modified).\n";
+        return make_result(exit_code::kConflictOtherMod, "conflict_existing_journal_tmp");
+    }
+    return make_result(exit_code::kOk, "ok");
+}
+
 OpResult check_install_conflicts(const std::filesystem::path& game_dir, const std::vector<std::string>& payload_files,
                                  bool force, ExistingInstallContext& ctx) {
     OpResult load_res = load_existing_install_context(game_dir, ctx);
@@ -472,14 +526,13 @@ OpResult check_install_conflicts(const std::filesystem::path& game_dir, const st
         return load_res;
     }
 
-    std::string bad_rel;
-    if (!check_no_symlink_components(game_dir, upgrade_backup_rel_path(), bad_rel)) {
-        return refuse_symlink_target(bad_rel);
+    if (OpResult tmp_res = check_install_temp_paths(game_dir); tmp_res.code != exit_code::kOk) {
+        return tmp_res;
     }
 
     for (const auto& rel : payload_files) {
-        if (!check_no_symlink_components(game_dir, rel, bad_rel)) {
-            return refuse_symlink_target(bad_rel);
+        if (OpResult safe = check_target_path_safe(game_dir, rel); safe.code != exit_code::kOk) {
+            return safe;
         }
         const std::filesystem::path dst = game_dir / rel;
         const EntryPresence kind = classify_entry_nofollow(dst);
@@ -540,8 +593,11 @@ bool ensure_tracked_dirs(const std::filesystem::path& game_dir, const std::strin
 bool backup_single_owned_file(const std::filesystem::path& game_dir, const std::string& rel_path, UpgradeBackup& backup,
                               std::string& out_err) {
     std::string bad_rel;
-    if (!check_no_symlink_components(game_dir, rel_path, bad_rel)) {
-        out_err = "refusing symlink component during upgrade backup: " + bad_rel;
+    const PathSafety safety = inspect_path_safety(game_dir, rel_path, bad_rel);
+    if (safety != PathSafety::kSafe) {
+        out_err = (safety == PathSafety::kAccessError ? "permission denied accessing path during upgrade backup: "
+                                                      : "refusing symlink component during upgrade backup: ") +
+                  bad_rel;
         return false;
     }
     const std::filesystem::path src = game_dir / rel_path;
@@ -668,8 +724,11 @@ bool remove_obsolete_and_prune_dirs(const std::filesystem::path& game_dir, const
     std::error_code ec;
     for (const auto& rel : backup.obsolete_files) {
         std::string bad_rel;
-        if (!check_no_symlink_components(game_dir, rel, bad_rel)) {
-            out_err = "refusing symlink component removing obsolete V2 file " + bad_rel;
+        const PathSafety safety = inspect_path_safety(game_dir, rel, bad_rel);
+        if (safety != PathSafety::kSafe) {
+            out_err = (safety == PathSafety::kAccessError ? "permission denied removing obsolete V2 file "
+                                                          : "refusing symlink component removing obsolete V2 file ") +
+                      bad_rel;
             return false;
         }
         const std::filesystem::path full = game_dir / rel;
@@ -766,6 +825,34 @@ OpResult copy_payload_and_journal(const CopyPlan& plan, ExistingInstallContext& 
     return make_result(exit_code::kOk, "installed");
 }
 
+OpResult inspect_journaled_file_nofollow(const std::filesystem::path& game_dir, std::string_view rel_path,
+                                         EntryPresence& out_kind) {
+    out_kind = EntryPresence::kMissing;
+    if (OpResult safe = check_target_path_safe(game_dir, rel_path); safe.code != exit_code::kOk) {
+        return safe;
+    }
+    out_kind = classify_entry_nofollow(game_dir / rel_path);
+    return make_result(exit_code::kOk, "ok");
+}
+
+OpResult require_missing_or_regular_file(const std::filesystem::path& game_dir, std::string_view rel_path,
+                                         bool& out_exists) {
+    out_exists = false;
+    EntryPresence kind = EntryPresence::kMissing;
+    if (OpResult chk = inspect_journaled_file_nofollow(game_dir, rel_path, kind); chk.code != exit_code::kOk) {
+        return chk;
+    }
+    if (kind == EntryPresence::kMissing) {
+        return make_result(exit_code::kOk, "ok");
+    }
+    if (kind != EntryPresence::kRegular) {
+        std::cout << "REFUSED: Installed path '" << rel_path << "' is not a regular file.\n";
+        return make_result(exit_code::kConflictOtherMod, "conflict_nonregular_file:" + std::string(rel_path));
+    }
+    out_exists = true;
+    return make_result(exit_code::kOk, "ok");
+}
+
 OpResult report_journal_status(const std::filesystem::path& game_dir, const FingerprintMatchResult& fp) {
     const std::filesystem::path jpath = journal_file_path(game_dir);
     InstallJournal journal;
@@ -777,14 +864,17 @@ OpResult report_journal_status(const std::filesystem::path& game_dir, const Fing
 
     std::size_t missing = 0;
     std::size_t modified = 0;
-    std::error_code ec;
     for (const auto& f : journal.created_files) {
-        const std::filesystem::path full = game_dir / f.rel_path;
+        EntryPresence kind = EntryPresence::kMissing;
+        if (OpResult chk = inspect_journaled_file_nofollow(game_dir, f.rel_path, kind); chk.code != exit_code::kOk) {
+            return chk;
+        }
         std::string cur_sha;
         uint64_t cur_size = 0;
-        if (!std::filesystem::is_regular_file(full, ec)) {
+        if (kind == EntryPresence::kMissing) {
             ++missing;
-        } else if (!Sha256::hash_file(full.string(), cur_sha, cur_size) || cur_sha != f.sha256) {
+        } else if (kind != EntryPresence::kRegular ||
+                   !Sha256::hash_file((game_dir / f.rel_path).string(), cur_sha, cur_size) || cur_sha != f.sha256) {
             ++modified;
         }
     }
@@ -807,25 +897,16 @@ OpResult report_journal_status(const std::filesystem::path& game_dir, const Fing
 
 OpResult verify_uninstall_integrity(const std::filesystem::path& game_dir, const InstallJournal& journal, bool force) {
     for (const auto& f : journal.created_files) {
-        std::string bad_rel;
-        if (!check_no_symlink_components(game_dir, f.rel_path, bad_rel)) {
-            return refuse_symlink_target(bad_rel);
+        bool exists = false;
+        if (OpResult chk = require_missing_or_regular_file(game_dir, f.rel_path, exists); chk.code != exit_code::kOk) {
+            return chk;
         }
-        const std::filesystem::path full = game_dir / f.rel_path;
-        const EntryPresence kind = classify_entry_nofollow(full);
-        if (kind == EntryPresence::kMissing) {
-            continue;
-        }
-        if (kind != EntryPresence::kRegular) {
-            std::cout << "REFUSED: Installed path '" << f.rel_path << "' is not a regular file.\n";
-            return make_result(exit_code::kConflictOtherMod, "conflict_nonregular_file:" + f.rel_path);
-        }
-        if (force) {
+        if (!exists || force) {
             continue;
         }
         std::string cur_sha;
         uint64_t cur_size = 0;
-        if (!Sha256::hash_file(full.string(), cur_sha, cur_size) || cur_sha != f.sha256) {
+        if (!Sha256::hash_file((game_dir / f.rel_path).string(), cur_sha, cur_size) || cur_sha != f.sha256) {
             std::cout << "REFUSED: Installed file '" << f.rel_path
                       << "' was modified externally (SHA-256 mismatch). Pass --force to remove anyway.\n";
             return make_result(exit_code::kConflictOtherMod, "external_modification:" + f.rel_path);
@@ -836,19 +917,14 @@ OpResult verify_uninstall_integrity(const std::filesystem::path& game_dir, const
 
 OpResult remove_single_journaled_file(const std::filesystem::path& game_dir, std::string_view rel_path,
                                       std::size_t& out_removed) {
-    std::string bad_rel;
-    if (!check_no_symlink_components(game_dir, rel_path, bad_rel)) {
-        return refuse_symlink_target(bad_rel);
+    bool exists = false;
+    if (OpResult chk = require_missing_or_regular_file(game_dir, rel_path, exists); chk.code != exit_code::kOk) {
+        return chk;
     }
-    const std::filesystem::path full = game_dir / rel_path;
-    const EntryPresence kind = classify_entry_nofollow(full);
-    if (kind == EntryPresence::kMissing) {
+    if (!exists) {
         return make_result(exit_code::kOk, "ok");
     }
-    if (kind != EntryPresence::kRegular) {
-        std::cout << "REFUSED: Installed path '" << rel_path << "' is not a regular file.\n";
-        return make_result(exit_code::kConflictOtherMod, "conflict_nonregular_file:" + std::string(rel_path));
-    }
+    const std::filesystem::path full = game_dir / rel_path;
     std::error_code ec;
     if (!std::filesystem::remove(full, ec)) {
         std::cout << "ERROR: Failed removing " << full.string() << ": " << ec.message() << "\n";
@@ -868,9 +944,8 @@ OpResult remove_journaled_dirs(const std::filesystem::path& game_dir, const std:
     std::error_code ec;
     for (const auto& [len, idx] : dir_order) {
         (void)len;
-        std::string bad_drel;
-        if (!check_no_symlink_components(game_dir, created_dirs[idx], bad_drel)) {
-            return refuse_symlink_target(bad_drel);
+        if (OpResult safe = check_target_path_safe(game_dir, created_dirs[idx]); safe.code != exit_code::kOk) {
+            return safe;
         }
         const std::filesystem::path full_dir = game_dir / created_dirs[idx];
         if (classify_entry_nofollow(full_dir) == EntryPresence::kDirectory && std::filesystem::is_empty(full_dir, ec)) {
@@ -891,9 +966,8 @@ OpResult remove_journaled_artifacts(const std::filesystem::path& game_dir, const
         }
     }
 
-    std::string bad_jrel;
-    if (!check_no_symlink_components(game_dir, journal_rel_path(), bad_jrel)) {
-        return refuse_symlink_target(bad_jrel);
+    if (OpResult safe = check_target_path_safe(game_dir, journal_rel_path()); safe.code != exit_code::kOk) {
+        return safe;
     }
     const std::filesystem::path jpath = journal_file_path(game_dir);
     std::error_code ec;
@@ -1021,10 +1095,8 @@ OpResult run_install(const InstallerOptions& opts, const char* argv0) {
         return conflict;
     }
 
-    std::string write_err;
-    if (!probe_directory_writable(det.game_dir, write_err)) {
-        std::cout << "REFUSED: " << write_err << "\n";
-        return make_result(exit_code::kPermissionDenied, "permission_denied");
+    if (OpResult probe_res = probe_directory_writable(det.game_dir); probe_res.code != exit_code::kOk) {
+        return probe_res;
     }
 
     const CopyPlan plan{
@@ -1080,10 +1152,8 @@ OpResult run_uninstall(const InstallerOptions& opts, const char* argv0) {
         return make_result(exit_code::kPayloadOrJournalError, jerr);
     }
 
-    std::string write_err;
-    if (!probe_directory_writable(det.game_dir, write_err)) {
-        std::cout << "REFUSED: " << write_err << "\n";
-        return make_result(exit_code::kPermissionDenied, "permission_denied");
+    if (OpResult probe_res = probe_directory_writable(det.game_dir); probe_res.code != exit_code::kOk) {
+        return probe_res;
     }
 
     OpResult integrity = verify_uninstall_integrity(det.game_dir, journal, opts.force);

@@ -644,14 +644,107 @@ class InstallerTests(unittest.TestCase):
             self.assertEqual(list(escape_jdir.iterdir()), [])
             (game_dir / "TGWV2").unlink()
 
-            # 5) Replacing a journaled file with a symlink blocks uninstall even with --force
+            # 5) Replacing a journaled file with a symlink blocks status and uninstall (even with --force)
             self.assertEqual(self._run_linux(["install", *common]).returncode, EXIT_OK)
             host_dll = game_dir / "tgwv2_modules" / "TGWV2Host.dll"
             host_dll.unlink()
             host_dll.symlink_to(outside_sentinel)
+            self.assertEqual(self._run_linux(["status", *common]).returncode, EXIT_CONFLICT)
             self.assertEqual(self._run_linux(["uninstall", *common]).returncode, EXIT_CONFLICT)
             self.assertEqual(self._run_linux(["uninstall", "--force", *common]).returncode, EXIT_CONFLICT)
             self.assertEqual(outside_sentinel.read_bytes(), b"OUTSIDE_UNTOUCHED")
+
+    def test_refuses_journal_tmp_and_write_probe_without_truncating(self) -> None:
+        self._require_built()
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            env = _create_fake_steam_layout(base)
+            game_dir = env["game_dir"]
+            outside_target = base / "outside_tmp_target.bin"
+            outside_target.write_bytes(b"KEEP_OUTSIDE")
+            common = [
+                "--game-dir",
+                str(game_dir),
+                "--payload-dir",
+                str(env["payload_dir"]),
+                "--build-spec",
+                str(env["spec_path"]),
+            ]
+
+            # 1) Pre-existing symlink at TGWV2/tgwv2_install_journal.json.tmp is refused without modifying target
+            tgwv2_dir = game_dir / "TGWV2"
+            tgwv2_dir.mkdir(mode=0o700)
+            jtmp = tgwv2_dir / "tgwv2_install_journal.json.tmp"
+            jtmp.symlink_to(outside_target)
+            self.assertEqual(self._run_linux(["install", *common]).returncode, EXIT_CONFLICT)
+            self.assertEqual(outside_target.read_bytes(), b"KEEP_OUTSIDE")
+            jtmp.unlink()
+
+            # 2) Pre-existing regular file at journal .tmp is refused and preserved intact
+            jtmp.write_bytes(b"PREEXISTING_JOURNAL_TMP")
+            self.assertEqual(self._run_linux(["install", *common]).returncode, EXIT_CONFLICT)
+            self.assertEqual(jtmp.read_bytes(), b"PREEXISTING_JOURNAL_TMP")
+            jtmp.unlink()
+            tgwv2_dir.rmdir()
+
+            # 3) Pre-existing regular file or symlink at .tgwv2_write_probe.tmp is refused and preserved intact
+            probe = game_dir / ".tgwv2_write_probe.tmp"
+            probe.write_bytes(b"PREEXISTING_PROBE")
+            self.assertEqual(self._run_linux(["install", *common]).returncode, EXIT_CONFLICT)
+            self.assertEqual(probe.read_bytes(), b"PREEXISTING_PROBE")
+            probe.unlink()
+
+            probe.symlink_to(outside_target)
+            self.assertEqual(self._run_linux(["install", *common]).returncode, EXIT_CONFLICT)
+            self.assertEqual(outside_target.read_bytes(), b"KEEP_OUTSIDE")
+            probe.unlink()
+
+            # 4) Reserved journal .tmp path inside payload is refused
+            bad_payload = _create_fake_payload(
+                base / "payload_jtmp",
+                extra_files={"TGWV2/tgwv2_install_journal.json.tmp": b"{}"},
+            )
+            bad_res = self._run_linux(
+                [
+                    "install",
+                    "--game-dir",
+                    str(game_dir),
+                    "--payload-dir",
+                    str(bad_payload),
+                    "--build-spec",
+                    str(env["spec_path"]),
+                ]
+            )
+            self.assertEqual(bad_res.returncode, EXIT_PAYLOAD_OR_JOURNAL)
+
+    def test_inaccessible_subdir_reports_permission_denied_not_symlink(self) -> None:
+        self._require_built()
+        if os.geteuid() == 0:
+            self.skipTest("chmod 000 still traversable by root")
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            env = _create_fake_steam_layout(base)
+            game_dir = env["game_dir"]
+            locked_dir = game_dir / "tgwv2_modules"
+            locked_dir.mkdir(mode=0o700)
+            os.chmod(locked_dir, 0)
+            try:
+                res = self._run_linux(
+                    [
+                        "install",
+                        "--game-dir",
+                        str(game_dir),
+                        "--payload-dir",
+                        str(env["payload_dir"]),
+                        "--build-spec",
+                        str(env["spec_path"]),
+                    ]
+                )
+                self.assertEqual(res.returncode, EXIT_PERMISSION_DENIED, res.stdout + res.stderr)
+                self.assertIn("permission denied", res.stdout.lower())
+                self.assertNotIn("symbolic link", res.stdout.lower())
+            finally:
+                os.chmod(locked_dir, 0o700)
 
     def test_partial_install_upgrade_rollback_removes_previously_missing_files(self) -> None:
         self._require_built()
