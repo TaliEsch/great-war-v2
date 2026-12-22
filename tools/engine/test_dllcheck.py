@@ -111,8 +111,7 @@ def _write_common_engine_logs(
         encoding="utf-8",
     )
     launcher_lines = [
-        "[0x0003] 12-22-2026 12:00:01,000|DebugProcess: InstanceServerG64.exe[1a4] "
-        "Create Process: 1, processID: 420",
+        "[0x0003] 12-22-2026 12:00:01,000|DebugProcess: InstanceServerG64.exe[1a4] Create Process: 1, processID: 420",
         "[0x0003] 12-22-2026 12:00:02,000|DebugProcess: InstanceServerG64.exe[1a4] "
         "DebugProcessLauncherClass::Update_Version_From_Process -- Version: 1.0",
     ]
