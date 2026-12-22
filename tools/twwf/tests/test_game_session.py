@@ -372,12 +372,36 @@ wait "$child"
         self.assertIn("session limit: 35 min", result.stdout)
         self.assertEqual(events, ["snapshot", "install", "launch", "remove", "restore", "check"])
 
+    def test_two_enemy_turns(self):
+        seal = self.root / "V2-TEST-commission-3ca4df8e6484.zip"
+        self.zip = self.zip.rename(seal)
+        for name in ("P122", "P122e", "P122g", "P122f"):
+            self.run_dir = self.run_dir.rename(self.run_dir.with_name(name))
+            self.log = self.run_dir / "runner.log"
+            if name != "P122f":
+                self.assertEqual(self.play(mode="", minutes="50")[0].returncode, 2)
+        self.fake("game-logs", '[[ $1 == "$PWD/play-evidence/P122f" ]]')
+        for leaf in ("commission-3571f4bf190e", "ai-3ca4df8e6484", "ground-1234567890ab"):
+            self.zip = self.zip.rename(self.root / f"V2-TEST-{leaf}.zip")
+            self.assertEqual(self.play(mode="", minutes="50")[0].returncode, 2)
+        self.zip = self.zip.rename(seal)
+        for bad in ("35", "45", "49", "050", "50 ", "51"):
+            self.assertEqual(self.play(mode="", minutes=bad)[0].returncode, 2)
+        for mode in ("--capture-fixture", "--save-fixture"):
+            self.assertEqual(self.play(mode=mode, minutes="50")[0].returncode, 2)
+        self.assertFalse(self.events.read_text())
+        result, _ = self.play(mode="", minutes="50")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("session limit: 50 min", result.stdout)
+
     def test_bounded_return(self):
         for mode in ["--capture-fixture", "--save-fixture", ""]:
             self.assertEqual(self.play(mode=mode, minutes="45")[0].returncode, 2)
         self.zip = self.zip.rename(self.root / "V2-TEST-salvage-1234567890ab.zip")
         self.assertEqual(self.play(mode="", minutes="45")[0].returncode, 2)
-        for name in ["ground-1234567890ab", "dig-1234567890ab", "salvage-d1bebe5d19f1"]:
+        self.zip = self.zip.rename(self.root / "V2-TEST-salvage-d1bebe5d19f1.zip")
+        self.assertEqual(self.play(mode="", minutes="45")[0].returncode, 2)
+        for name in ["ground-1234567890ab", "dig-1234567890ab"]:
             self.zip = self.zip.rename(self.root / f"V2-TEST-{name}.zip")
             for mode in ["--capture-fixture", "--save-fixture"]:
                 self.assertEqual(self.play(mode=mode, minutes="45")[0].returncode, 2)
