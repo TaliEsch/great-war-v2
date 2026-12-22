@@ -367,20 +367,22 @@ wait "$child"
             self.assertEqual(self.play(mode="", minutes=bad)[0].returncode, 2)
         self.assertEqual(self.play(minutes="35")[0].returncode, 2)
         self.assertFalse(self.events.read_text())
-        result, events = self.play(mode="", minutes="35")
+        self.assertEqual(self.play(mode="", minutes="35")[0].returncode, 2)
+        self.assertFalse(self.events.read_text())
+        result, events = self.play(mode="", minutes="30")
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertIn("session limit: 35 min", result.stdout)
+        self.assertIn("session limit: 30 min", result.stdout)
         self.assertEqual(events, ["snapshot", "install", "launch", "remove", "restore", "check"])
 
     def test_two_enemy_turns(self):
         seal = self.root / "V2-TEST-commission-3ca4df8e6484.zip"
         self.zip = self.zip.rename(seal)
-        for name in ("P122", "P122e", "P122g", "P122f"):
+        for name in ("P122", "P122e", "P122f", "P122h", "P122g"):
             self.run_dir = self.run_dir.rename(self.run_dir.with_name(name))
             self.log = self.run_dir / "runner.log"
-            if name != "P122f":
+            if name != "P122g":
                 self.assertEqual(self.play(mode="", minutes="50")[0].returncode, 2)
-        self.fake("game-logs", '[[ $1 == "$PWD/play-evidence/P122f" ]]')
+        self.fake("game-logs", '[[ $1 == "$PWD/play-evidence/P122g" ]]')
         for leaf in ("commission-3571f4bf190e", "ai-3ca4df8e6484", "ground-1234567890ab"):
             self.zip = self.zip.rename(self.root / f"V2-TEST-{leaf}.zip")
             self.assertEqual(self.play(mode="", minutes="50")[0].returncode, 2)
