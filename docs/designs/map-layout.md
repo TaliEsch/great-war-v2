@@ -25,7 +25,7 @@ If a map cannot meet a point, say which one and why, and stop for a decision. Do
 4. **Flags:** put each on something worth fighting for: a crossroads, village edge, wood edge, bridge, spur or hill. Do not line them up. Stagger them in depth and give each a different job.
 5. **No man's land** follows the land, not a ruled line, inside the gap in point 5 of the layout rule.
 6. **Limits stay firm.** Choose freely inside the stock limits. If good ground and a limit conflict, keep the limit and try the next site.
-7. **Compare at least three layouts** per map. Give the numbers and one plain sentence for why each HQ and flag sits where it does.
+7. **One good layout** per map. Draw a second only if the first fails a check (22 Dec). Give the numbers and one plain sentence for why each HQ and flag sits where it does.
 
 ## Stock limits for HQs and flags
 
