@@ -377,12 +377,12 @@ wait "$child"
     def test_two_enemy_turns(self):
         seal = self.root / "V2-TEST-commission-3ca4df8e6484.zip"
         self.zip = self.zip.rename(seal)
-        for name in ("P122", "P122e", "P122f", "P122h", "P122g"):
+        for name in ("P122", "P122e", "P122f", "P122g", "P122i", "P122h"):
             self.run_dir = self.run_dir.rename(self.run_dir.with_name(name))
             self.log = self.run_dir / "runner.log"
-            if name != "P122g":
+            if name != "P122h":
                 self.assertEqual(self.play(mode="", minutes="50")[0].returncode, 2)
-        self.fake("game-logs", '[[ $1 == "$PWD/play-evidence/P122g" ]]')
+        self.fake("game-logs", '[[ $1 == "$PWD/play-evidence/P122h" ]]')
         for leaf in ("commission-3571f4bf190e", "ai-3ca4df8e6484", "ground-1234567890ab"):
             self.zip = self.zip.rename(self.root / f"V2-TEST-{leaf}.zip")
             self.assertEqual(self.play(mode="", minutes="50")[0].returncode, 2)
