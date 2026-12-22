@@ -12,6 +12,7 @@ import subprocess
 import tempfile
 import unittest
 import uuid
+from dataclasses import dataclass
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -96,24 +97,34 @@ def _snapshot_tree(root: Path) -> dict[str, tuple[str, str]]:
     return snap
 
 
+@dataclass(frozen=True)
+class _SectionLayout:
+    vaddr: int = 0x1000
+    vsize: int = 0x200
+    raw_size: int = 0x200
+    dbg_rva: int = 0x1000
+    dbg_raw_off: int = 0
+
+
 def _make_synthetic_server_pe(
     dest: Path,
     *,
     pdb_guid_str: str = TEST_PDB_GUID,
     pdb_age: int = TEST_PDB_AGE,
     size_of_image: int = TEST_IMAGE_SIZE,
-    timestamp: int = TEST_TIMESTAMP,
+    layout: _SectionLayout | None = None,
 ) -> dict[str, object]:
+    sec = layout or _SectionLayout()
+    timestamp = TEST_TIMESTAMP
     pe_off = 0x80
     opt_size = 0xF0
     sec_off = pe_off + 24 + opt_size
     raw_ptr = 0x200
-    dbg_rva = 0x1000
-    cv_raw_ptr = raw_ptr + 0x40
+    cv_raw_ptr = raw_ptr + sec.dbg_raw_off + 0x40
     cv_record = b"RSDS" + uuid.UUID(pdb_guid_str).bytes_le + struct.pack("<I", pdb_age) + b"SyntheticServer.pdb\x00"
-    sec_raw_size = 0x200
+    file_end = max(raw_ptr + sec.raw_size, cv_raw_ptr + len(cv_record))
 
-    buf = bytearray(raw_ptr + sec_raw_size)
+    buf = bytearray(file_end)
     buf[0:2] = b"MZ"
     struct.pack_into("<I", buf, 0x3C, pe_off)
     buf[pe_off : pe_off + 4] = b"PE\x00\x00"
@@ -126,11 +137,23 @@ def _make_synthetic_server_pe(
     struct.pack_into("<I", buf, opt_off + 56, size_of_image)
     struct.pack_into("<I", buf, opt_off + 60, raw_ptr)
     struct.pack_into("<I", buf, opt_off + 108, 16)
-    struct.pack_into("<II", buf, opt_off + 112 + 6 * 8, dbg_rva, 28)
+    struct.pack_into("<II", buf, opt_off + 112 + 6 * 8, sec.dbg_rva, 28)
     buf[sec_off : sec_off + 8] = b".rdata\x00\x00"
-    struct.pack_into("<IIII", buf, sec_off + 8, sec_raw_size, dbg_rva, sec_raw_size, raw_ptr)
+    struct.pack_into("<IIII", buf, sec_off + 8, sec.vsize, sec.vaddr, sec.raw_size, raw_ptr)
     struct.pack_into("<I", buf, sec_off + 36, 0x40000040)
-    struct.pack_into("<IIHHIIII", buf, raw_ptr, 0, timestamp, 0, 0, 2, len(cv_record), dbg_rva + 0x40, cv_raw_ptr)
+    struct.pack_into(
+        "<IIHHIIII",
+        buf,
+        raw_ptr + sec.dbg_raw_off,
+        0,
+        timestamp,
+        0,
+        0,
+        2,
+        len(cv_record),
+        (sec.dbg_rva + 0x40) & 0xFFFFFFFF,
+        cv_raw_ptr,
+    )
     buf[cv_raw_ptr : cv_raw_ptr + len(cv_record)] = cv_record
 
     dest.parent.mkdir(parents=True, exist_ok=True)
@@ -571,6 +594,236 @@ class InstallerTests(unittest.TestCase):
             unins = self._run_linux(["uninstall", "--game-dir", str(game_dir), "--build-spec", str(env["spec_path"])])
             self.assertEqual(unins.returncode, EXIT_OK, unins.stdout + unins.stderr)
             self.assertEqual(_snapshot_tree(game_dir), before)
+
+    def test_refuses_symlink_components_on_install_and_uninstall(self) -> None:
+        self._require_built()
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            env = _create_fake_steam_layout(base)
+            game_dir = env["game_dir"]
+            outside_dir = base / "outside"
+            outside_dir.mkdir(mode=0o700)
+            outside_sentinel = outside_dir / "sentinel.bin"
+            outside_sentinel.write_bytes(b"OUTSIDE_UNTOUCHED")
+            dangling_target = outside_dir / "never_created.bin"
+            common = [
+                "--game-dir",
+                str(game_dir),
+                "--payload-dir",
+                str(env["payload_dir"]),
+                "--build-spec",
+                str(env["spec_path"]),
+            ]
+
+            # 1) Dangling symlink at version.dll must be refused without creating target outside game_dir
+            (game_dir / "version.dll").symlink_to(dangling_target)
+            self.assertEqual(self._run_linux(["status", *common]).returncode, EXIT_CONFLICT)
+            self.assertEqual(self._run_linux(["install", *common]).returncode, EXIT_CONFLICT)
+            self.assertFalse(dangling_target.exists())
+            (game_dir / "version.dll").unlink()
+
+            # 2) Live symlink at version.dll must be refused without overwriting outside file
+            (game_dir / "version.dll").symlink_to(outside_sentinel)
+            self.assertEqual(self._run_linux(["install", *common]).returncode, EXIT_CONFLICT)
+            self.assertEqual(outside_sentinel.read_bytes(), b"OUTSIDE_UNTOUCHED")
+            (game_dir / "version.dll").unlink()
+
+            # 3) Symlinked intermediate directory tgwv2_modules must be refused
+            escape_dir = outside_dir / "escape_mods"
+            escape_dir.mkdir(mode=0o700)
+            (game_dir / "tgwv2_modules").symlink_to(escape_dir)
+            self.assertEqual(self._run_linux(["install", *common]).returncode, EXIT_CONFLICT)
+            self.assertEqual(list(escape_dir.iterdir()), [])
+            (game_dir / "tgwv2_modules").unlink()
+
+            # 4) Symlinked TGWV2 journal directory must be refused
+            escape_jdir = outside_dir / "escape_journal"
+            escape_jdir.mkdir(mode=0o700)
+            (game_dir / "TGWV2").symlink_to(escape_jdir)
+            self.assertEqual(self._run_linux(["install", *common]).returncode, EXIT_CONFLICT)
+            self.assertEqual(list(escape_jdir.iterdir()), [])
+            (game_dir / "TGWV2").unlink()
+
+            # 5) Replacing a journaled file with a symlink blocks status and uninstall (even with --force)
+            self.assertEqual(self._run_linux(["install", *common]).returncode, EXIT_OK)
+            host_dll = game_dir / "tgwv2_modules" / "TGWV2Host.dll"
+            host_dll.unlink()
+            host_dll.symlink_to(outside_sentinel)
+            self.assertEqual(self._run_linux(["status", *common]).returncode, EXIT_CONFLICT)
+            self.assertEqual(self._run_linux(["uninstall", *common]).returncode, EXIT_CONFLICT)
+            self.assertEqual(self._run_linux(["uninstall", "--force", *common]).returncode, EXIT_CONFLICT)
+            self.assertEqual(outside_sentinel.read_bytes(), b"OUTSIDE_UNTOUCHED")
+
+    def test_refuses_journal_tmp_and_write_probe_without_truncating(self) -> None:
+        self._require_built()
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            env = _create_fake_steam_layout(base)
+            game_dir = env["game_dir"]
+            outside_target = base / "outside_tmp_target.bin"
+            outside_target.write_bytes(b"KEEP_OUTSIDE")
+            common = [
+                "--game-dir",
+                str(game_dir),
+                "--payload-dir",
+                str(env["payload_dir"]),
+                "--build-spec",
+                str(env["spec_path"]),
+            ]
+
+            # 1) Pre-existing symlink at TGWV2/tgwv2_install_journal.json.tmp is refused without modifying target
+            tgwv2_dir = game_dir / "TGWV2"
+            tgwv2_dir.mkdir(mode=0o700)
+            jtmp = tgwv2_dir / "tgwv2_install_journal.json.tmp"
+            jtmp.symlink_to(outside_target)
+            self.assertEqual(self._run_linux(["install", *common]).returncode, EXIT_CONFLICT)
+            self.assertEqual(outside_target.read_bytes(), b"KEEP_OUTSIDE")
+            jtmp.unlink()
+
+            # 2) Pre-existing regular file at journal .tmp is refused and preserved intact
+            jtmp.write_bytes(b"PREEXISTING_JOURNAL_TMP")
+            self.assertEqual(self._run_linux(["install", *common]).returncode, EXIT_CONFLICT)
+            self.assertEqual(jtmp.read_bytes(), b"PREEXISTING_JOURNAL_TMP")
+            jtmp.unlink()
+            tgwv2_dir.rmdir()
+
+            # 3) Pre-existing regular file or symlink at .tgwv2_write_probe.tmp is refused and preserved intact
+            probe = game_dir / ".tgwv2_write_probe.tmp"
+            probe.write_bytes(b"PREEXISTING_PROBE")
+            self.assertEqual(self._run_linux(["install", *common]).returncode, EXIT_CONFLICT)
+            self.assertEqual(probe.read_bytes(), b"PREEXISTING_PROBE")
+            probe.unlink()
+
+            probe.symlink_to(outside_target)
+            self.assertEqual(self._run_linux(["install", *common]).returncode, EXIT_CONFLICT)
+            self.assertEqual(outside_target.read_bytes(), b"KEEP_OUTSIDE")
+            probe.unlink()
+
+            # 4) Reserved journal .tmp path inside payload is refused
+            bad_payload = _create_fake_payload(
+                base / "payload_jtmp",
+                extra_files={"TGWV2/tgwv2_install_journal.json.tmp": b"{}"},
+            )
+            bad_res = self._run_linux(
+                [
+                    "install",
+                    "--game-dir",
+                    str(game_dir),
+                    "--payload-dir",
+                    str(bad_payload),
+                    "--build-spec",
+                    str(env["spec_path"]),
+                ]
+            )
+            self.assertEqual(bad_res.returncode, EXIT_PAYLOAD_OR_JOURNAL)
+
+    def test_inaccessible_subdir_reports_permission_denied_not_symlink(self) -> None:
+        self._require_built()
+        if os.geteuid() == 0:
+            self.skipTest("chmod 000 still traversable by root")
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            env = _create_fake_steam_layout(base)
+            game_dir = env["game_dir"]
+            locked_dir = game_dir / "tgwv2_modules"
+            locked_dir.mkdir(mode=0o700)
+            os.chmod(locked_dir, 0)
+            try:
+                res = self._run_linux(
+                    [
+                        "install",
+                        "--game-dir",
+                        str(game_dir),
+                        "--payload-dir",
+                        str(env["payload_dir"]),
+                        "--build-spec",
+                        str(env["spec_path"]),
+                    ]
+                )
+                self.assertEqual(res.returncode, EXIT_PERMISSION_DENIED, res.stdout + res.stderr)
+                self.assertIn("permission denied", res.stdout.lower())
+                self.assertNotIn("symbolic link", res.stdout.lower())
+            finally:
+                os.chmod(locked_dir, 0o700)
+
+    def test_partial_install_upgrade_rollback_removes_previously_missing_files(self) -> None:
+        self._require_built()
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            env = _create_fake_steam_layout(base)
+            game_dir = env["game_dir"]
+            p1 = _create_fake_payload(base / "payload_v1", tag="v1")
+            self.assertEqual(
+                self._run_linux(
+                    [
+                        "install",
+                        "--game-dir",
+                        str(game_dir),
+                        "--payload-dir",
+                        str(p1),
+                        "--build-spec",
+                        str(env["spec_path"]),
+                    ]
+                ).returncode,
+                EXIT_OK,
+            )
+
+            # Simulate partial install by removing a previously journaled file before upgrading
+            missing_file = game_dir / "tgwv2_modules" / "TGWV2Host.dll"
+            missing_file.unlink()
+            partial_snap = _snapshot_tree(game_dir)
+
+            # Trigger mid-upgrade failure after TGWV2Host.dll has been re-copied
+            blocker = game_dir / "tgwv2_modules" / "zzz_blocked"
+            blocker.write_bytes(b"BLOCKER")
+            p_fail = _create_fake_payload(
+                base / "payload_fail",
+                tag="v2_fail",
+                extra_files={"tgwv2_modules/zzz_blocked/child.txt": b"FAIL"},
+            )
+            failed = self._run_linux(
+                [
+                    "install",
+                    "--game-dir",
+                    str(game_dir),
+                    "--payload-dir",
+                    str(p_fail),
+                    "--build-spec",
+                    str(env["spec_path"]),
+                ]
+            )
+            self.assertEqual(failed.returncode, EXIT_PERMISSION_DENIED)
+            blocker.unlink()
+            self.assertFalse(missing_file.exists())
+            self.assertEqual(_snapshot_tree(game_dir), partial_snap)
+
+    def test_pe_fingerprint_rva_raw_bounds_and_u32_overflow(self) -> None:
+        self._require_built()
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            env = _create_fake_steam_layout(base)
+            game_dir = env["game_dir"]
+            server_exe = game_dir / "InstanceServerG64.exe"
+
+            # 1) RVA inside virtual_size (0x400) but past raw_size (0x20) must NOT map to unrelated file bytes
+            past_raw = _make_synthetic_server_pe(
+                server_exe,
+                layout=_SectionLayout(vaddr=0x1000, vsize=0x400, raw_size=0x20, dbg_rva=0x1040, dbg_raw_off=0x40),
+            )
+            past_spec = _write_build_spec(base / "past_raw.spec", past_raw)
+            res_past = self._run_linux(["status", "--game-dir", str(game_dir), "--build-spec", str(past_spec)])
+            self.assertEqual(res_past.returncode, EXIT_BUILD_MISMATCH, res_past.stdout + res_past.stderr)
+            self.assertIn("missing_pdb_codeview", res_past.stdout)
+
+            # 2) High RVA where 32-bit virtual_address + raw_size wraps (0xFFFFF000 + 0x2000) handled in 64-bit
+            high_rva = _make_synthetic_server_pe(
+                server_exe,
+                layout=_SectionLayout(vaddr=0xFFFFF000, vsize=0x2000, raw_size=0x2000, dbg_rva=0xFFFFF000),
+            )
+            high_spec = _write_build_spec(base / "high_rva.spec", high_rva)
+            res_high = self._run_linux(["status", "--game-dir", str(game_dir), "--build-spec", str(high_spec)])
+            self.assertEqual(res_high.returncode, EXIT_OK, res_high.stdout + res_high.stderr)
+            self.assertIn("MATCH", res_high.stdout)
 
     def test_refuses_missing_spec_file_in_payload(self) -> None:
         self._require_built()
