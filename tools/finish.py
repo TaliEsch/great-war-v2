@@ -137,6 +137,7 @@ def _replay(root, reader, winner, scale, lua):
         params.append(winner)
     paths = [str(root / pkg.LUA) + "/", str(src / "lua") + "/"]
     controls = {
+        "upkeep": ("longwy", "11"),
         "deepfront": ("offer", "11"),
         "recreate": ("clock", "11"),
         "c5": ("offer", "11"),

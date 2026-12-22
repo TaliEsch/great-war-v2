@@ -1,6 +1,6 @@
 # V2 XML · campaign and skirmish inputs
 ## Interface
-- Private U1: `V2_Quartermaster.xml` replaces only the Allied 1916 MapScript with [Upkeep](../../../docs/tests/quartermaster.md). Register alone; `../Text/V2_Upkeep.tsv` supplies the four captions. No custom regional, event, tech or strategic AI files.
+- Private upkeep: `V2_Quartermaster.xml` replaces only the Allied 1916 MapScript with [Upkeep](../../../docs/tests/longwy.md). The TEST archive also binds the Longwy leaf. `V2_Upkeep.xml` supplies one display-only pattern. Assembly copies it for eight names and matches each description to its text key. No choices, rewards, unread queue, regional, tech or strategic AI files. Captions: `../Text/V2_Upkeep.tsv`.
 - Private N1: `V2_Works.xml` binds Allied 1916. `V2_Commission.xml` puts a paid site before Depot I without replacing the region list. Use base prices 600 and 200 to test a 400 Gold site and a free opening in 1916. Require both the quote and the debit. Register the site with `package._depot_access` on both build lists and both Storage I unlocks. Use `../Text/V2_Commission.tsv` alone. Never combine with `V2_Bakers.xml` or `V2_DepotSite.xml`.
 - `V2_Bakers.xml` keeps the Allied 1916 ID. `V2_Bread.xml` declares one native choice with mutually exclusive signed currency rewards. Register both only in Bread. No unread delivery.
 - `V2_Railheads.xml` + `../Text/V2_Railheads.tsv`: [Volunteers TEST](../../../docs/tests/railheads.md). Redirect the first reinforcement of each side via a corps variant. Keep the second at home, the price and count unchanged.

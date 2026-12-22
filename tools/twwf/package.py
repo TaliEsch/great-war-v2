@@ -8,6 +8,7 @@ import stat
 import subprocess
 import xml.etree.ElementTree as ET
 import zipfile
+from copy import deepcopy
 from dataclasses import dataclass
 from importlib import import_module
 from io import BytesIO, StringIO
@@ -967,7 +968,7 @@ RELOAD_GUIDE = "docs/tests/restart.md"
 ROSTER_GUIDE = "docs/tests/roster.md"
 CARRY_GUIDE = "docs/tests/carry.md"
 COMMISSION_GUIDE = "docs/tests/commission.md"
-UPKEEP_GUIDE = "docs/tests/quartermaster.md"
+UPKEEP_GUIDE = "docs/tests/longwy.md"
 BREAD_GUIDE = "docs/tests/bread.md"
 TOKEN_GUIDE = "docs/tests/token.md"
 TOKEN_PIN = (
@@ -2038,15 +2039,14 @@ def turn_stock(src):
     )
 
 
-def _allied_files(rev, rule, binding_name, *, objects=True):
+def _allied_files(rev, rule, binding_name):
     name = _allied_instance()
     event = f"Data/XML/V2_{rule.title()}.xml"
     entry = f"Data/XML/V2_{binding_name}.xml"
     label_source = f"mod/Data/Text/V2_{rule.title()}.tsv"
     modules = (*CORE_MODULES, f"Mechanics/{rule}", f"Mechanics/{rule}Data")
     paths = [META, entry, LUA + f"MapScripts/V2_{rule.title()}.lua", *(f"{LUA}V2/{m}.lua" for m in modules)]
-    if objects:
-        paths.append(event)
+    paths.append(event)
     blobs = snapshot(rev, [label_source, *("mod/" + path for path in paths)])
     files = {path: blobs["mod/" + path] for path in paths}
     (binding,) = ET.fromstring(files[entry])
@@ -2056,8 +2056,6 @@ def _allied_files(rev, rule, binding_name, *, objects=True):
     links = ET.Element("ModConfigs")
     config = ET.SubElement(links, "ModConfig")
     for group, key in (("AdditionalGameObjectXMLFiles", event), ("AdditionalInstancesXMLFiles", entry)):
-        if key not in files:
-            continue
         ET.SubElement(ET.SubElement(config, group), "Entry").text = Path(key).name
     files[CONFIG] = xml_bytes(links)
     files[CSV] = english_table(fallback_labels(blobs[label_source]))
@@ -2154,17 +2152,59 @@ def _upkeep_graph(xml):
     return _upkeep_rows(ET.fromstring(regions), variant.neighbours(xml))
 
 
+LONGWY_LEAF = "FAR_20x25_MAP_02_V1_000_ALLIED_1916"
+UPKEEP_INSTANCES = "78a3b6f3da2a713d2c16c84a1c3b047e3f4f25a1b753c6c67f4250b3bd73aa57"
+UPKEEP_CONSTANTS = "ead6ff645727a4fd1fce3b16eaa40fb5a4482cc3fd50557ff95503dcf1700033"
+
+
+def _upkeep_reports(source):
+    """Keep the one stock-style pane intact; only the event and description keys differ."""
+    root = ET.fromstring(source)
+    (quote,) = root
+    description = "EncyclopediaComponent/ObjectDescriptionTextID"
+    require(quote.get("Name") == "EVENT_V2_UPKEEP_QUOTE")
+    require(quote.findtext(description) == "TEXT_V2_UPKEEP_QUOTE")
+    for tag in ("JUNE", "JUNE_LONGWY", "JUNE_METZ", "JULY", "JULY_LONGWY", "JULY_METZ", "STOP"):
+        card = deepcopy(quote)
+        card.set("Name", f"EVENT_V2_UPKEEP_{tag}")
+        card.find(description).text = f"TEXT_V2_UPKEEP_{tag}"
+        root.append(card)
+    return xml_bytes(root)
+
+
+def _upkeep_offer(rev, files, xml):
+    """Keep native selection. Only Verdun attacks Longwy on this dated leaf in the pinned graph."""
+    require(digest((xml / "Instances.xml").read_bytes()) == UPKEEP_INSTANCES)
+    require(digest((xml / "GameConstants.xml").read_bytes()) == UPKEEP_CONSTANTS)
+    entry = "Data/XML/V2_Quartermaster.xml"
+    tree = ET.fromstring(files[entry])
+    node = ET.SubElement(tree, "Instance", Name=LONGWY_LEAF, Modify="")
+    ET.SubElement(node, "LuaMapScriptName").text = r"lua\MapScripts\V2_FrontA.lua"
+    files[entry] = xml_bytes(tree)
+    folder = LUA + "MapScripts/"
+    scripts = (TEST_SCRIPT, TEST_OFFER, "mod/" + folder + "V2_FrontA.lua", "mod/" + folder + "V2_Front.lua")
+    for script, body in snapshot(rev, scripts).items():
+        files[folder + Path(script).name] = body
+    files[folder + "V2_FrontA.lua"] += (
+        b"require('MapScripts.V2_TESTFinish')('longwy',11,require('MapScripts.V2_TESTOffer'))\n"
+    )
+
+
 def upkeep_archive(rev, out, validate):
-    """One campaign binding. No regional, research or AI objects in this kit."""
-    files = _allied_files(rev, "upkeep", "Quartermaster", objects=False)
+    """Two bills, one changed line. TEST surrender on the Longwy leaf only."""
+    files = _allied_files(rev, "upkeep", "Quartermaster")
     key = LUA + "V2/Mechanics/upkeepData.lua"
     stub = b"{ '1:1:2', '2:2:1', '3:0:' }"
     require(files[key].count(stub) == 1)
-    files[key] = files[key].replace(stub, _upkeep_graph(WORK / "game/ModTools/src/xml"))
+    xml = WORK / "game/ModTools/src/xml"
+    files[key] = files[key].replace(stub, _upkeep_graph(xml))
+    _upkeep_offer(rev, files, xml)
+    reports = "Data/XML/V2_Upkeep.xml"
+    files[reports] = _upkeep_reports(files[reports])
     _test_identity(
         files,
         "upkeep",
-        "Compare the cost of holding Thionville or Metz before an attack.",
+        "Compare Longwy with Metz. TEST surrender offer on Longwy only.",
         "FRONTLINE UPKEEP",
         "ALLIED    /    1916",
     )

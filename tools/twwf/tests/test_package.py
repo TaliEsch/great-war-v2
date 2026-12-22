@@ -787,15 +787,46 @@ class FinishTest(unittest.TestCase):
                     ET.SubElement(ET.SubElement(links, "Entry"), "RegionId").text = str(other)
         return package.xml_bytes(fronts)
 
+    def _longwy(self, files, src):
+        strategy, manual = ET.fromstring(files["Data/XML/V2_Quartermaster.xml"])
+        self.assertEqual(strategy.get("Name"), "CAMPAIGN_STRATEGIC_ALLIES_01")
+        self.assertEqual(manual.attrib, {"Name": "FAR_20x25_MAP_02_V1_000_ALLIED_1916", "Modify": ""})
+        self.assertEqual([k.tag for k in manual], ["LuaMapScriptName"])
+        self.assertEqual(manual.findtext("LuaMapScriptName"), r"lua\MapScripts\V2_FrontA.lua")
+        self.assertNotIn(package.FRONT_AGE, files)
+        self.assertIn(
+            b"('longwy',11,require('MapScripts.V2_TESTOffer'))", files[package.LUA + "MapScripts/V2_FrontA.lua"]
+        )
+        for script in (package.TEST_SCRIPT, package.TEST_OFFER):
+            self.assertEqual(files[package.LUA + "MapScripts/" + Path(script).name], Path(script).read_bytes())
+        for name in ("Instances.xml", "GameConstants.xml"):
+            original = (src / name).read_bytes()
+            (src / name).write_bytes(original + b" ")
+            with self.assertRaises(ValueError):
+                package._upkeep_offer("HEAD", {}, src)
+            (src / name).write_bytes(original)
+
+    def test_upkeep_pattern(self):
+        template = Path("mod/Data/XML/V2_Upkeep.xml").read_bytes()
+        for key in (b"EVENT_V2_UPKEEP_QUOTE", b"TEXT_V2_UPKEEP_QUOTE"):
+            with self.assertRaises(ValueError):
+                package._upkeep_reports(template.replace(key, b"WRONG"))
+        with self.assertRaises(ValueError):
+            package._upkeep_reports(package._upkeep_reports(template))
+
     def test_upkeep(self):
         regions = self._commission_regions()
         regions[31].find("StartingOwnerFaction").text = package.DEPOT_FACTIONS[1]
         towns, fronts = package.xml_bytes(regions), self._upkeep_fronts()
+        instances = b'<Instances><Instance Name="base_simplerts_campaign_region_instance"/></Instances>'
+        constants = b"<GameConstants/>"
         with (
             daily_workspace(),
             patch.object(package, "_allied_instance", return_value="CAMPAIGN_STRATEGIC_ALLIES_01"),
             patch.object(package, "REGION_DIGEST", package.digest(towns)),
             patch.object(package, "FRONTS_DIGEST", package.digest(fronts)),
+            patch.object(package, "UPKEEP_INSTANCES", package.digest(instances)),
+            patch.object(package, "UPKEEP_CONSTANTS", package.digest(constants)),
         ):
             src = package.WORK / "game/ModTools/src/xml"
             regions_path = src / "Strategic/Regions_1916.xml"
@@ -803,18 +834,42 @@ class FinishTest(unittest.TestCase):
             for path, contents in ((regions_path, towns), (front_path, fronts)):
                 path.parent.mkdir(parents=True)
                 path.write_bytes(contents)
-            (src / "Instances.xml").write_text(
-                '<Instances><Instance Name="base_simplerts_campaign_region_instance"/></Instances>'
-            )
+            (src / "Instances.xml").write_bytes(instances)
+            (src / "GameConstants.xml").write_bytes(constants)
             out = package.WORK / "cost"
             out.mkdir()
             package.upkeep_archive("HEAD", out, lambda root: game_data.check_xml(root, None))
             files = package.readback(out / package.TEST_ROOT)
-            self.assertEqual(len(files), 14)
-            (group,) = ET.fromstring(files[package.CONFIG]).find("ModConfig")
+            self.assertEqual(len(files), 19)
+            self._longwy(files, src)
+            config = ET.fromstring(files[package.CONFIG]).find("ModConfig")
             self.assertEqual(
-                (group.tag, group.findtext("Entry")), ("AdditionalInstancesXMLFiles", "V2_Quartermaster.xml")
+                [(c.tag, c.findtext("Entry")) for c in config],
+                [
+                    ("AdditionalGameObjectXMLFiles", "V2_Upkeep.xml"),
+                    ("AdditionalInstancesXMLFiles", "V2_Quartermaster.xml"),
+                ],
             )
+            cards = ET.fromstring(files["Data/XML/V2_Upkeep.xml"])
+            self.assertEqual(
+                [card.get("Name") for card in cards],
+                [
+                    f"EVENT_V2_UPKEEP_{tag}"
+                    for tag in ("QUOTE", "JUNE", "JUNE_LONGWY", "JUNE_METZ", "JULY", "JULY_LONGWY", "JULY_METZ", "STOP")
+                ],
+            )
+            for card in cards:
+                self.assertEqual(
+                    card.findtext("EncyclopediaComponent/ObjectDescriptionTextID"),
+                    card.get("Name").replace("EVENT_", "TEXT_"),
+                )
+                panel = card.find("StrategicEventComponent")
+                self.assertEqual(panel.findtext("GUIEventStartPaneType"), "HistoricalReferenceEventPane")
+                self.assertEqual(panel.findtext("CompletionType"), "Auto")
+                self.assertEqual(panel.findtext("DisplayFromUnreadQueue"), "False")
+                self.assertEqual(panel.findtext("Objectives/Entry/ObjectiveType"), "DisplayOnly")
+                self.assertEqual(len(panel.find("FactionRewards")), 0)
+                self.assertIsNone(panel.find(".//Amount"))
             self.assertEqual(ET.fromstring(files[META]).findtext("ModInfo/Name"), "V2_TEST upkeep")
             self.assertEqual((out / "INSTALL.md").read_bytes(), Path(package.UPKEEP_GUIDE).read_bytes())
             rows_lua = files[package.LUA + "V2/Mechanics/upkeepData.lua"]

@@ -1,4 +1,9 @@
-TEXT_V2_UPKEEP_QUOTE	Each side holds 15 front towns at 8 Supply each. Next bill: 120 apiece. Taking Thionville would raise ours to 128. Taking Metz keeps it at 120. Attacks still cost 100.
-TEXT_V2_UPKEEP_FULL	Frontline upkeep paid. German Supply: 2,000 to 1,880 at the start of their turn. Allied Supply: 2,000 to 1,880 this month. Each side paid 120.
-TEXT_V2_UPKEEP_DEFENCE	Frontline upkeep paid. German Supply: 2,000 to 1,880 at the start of their turn. Allied Supply: 1,900 to 1,780 this month. Each side paid 120.
-TEXT_V2_UPKEEP_STOP	Frontline upkeep stopped. The two payments could not be confirmed. No retry this campaign.
+TEXT_V2_UPKEEP_TITLE	Frontline upkeep
+TEXT_V2_UPKEEP_QUOTE	15 front towns each at 8 Supply per town. Hold: 120 Supply each. Take Longwy: we pay 128, Germany 136. Take Metz: 120 each. Each attack costs another 100.
+TEXT_V2_UPKEEP_JUNE	June: each side paid 120 Supply. Next bill if we hold: 120 each. Take Longwy: we pay 128, Germany 136. Take Metz: 120 each. Attacks still cost 100.
+TEXT_V2_UPKEEP_JUNE_LONGWY	June: Longwy is ours. We paid 128 Supply for 16 front towns. Germany paid 136 for 17. Hold this line and the same amounts fall due next month.
+TEXT_V2_UPKEEP_JUNE_METZ	June: taking Metz left both fronts at 15 towns. Each side paid 120 Supply. Hold this line for another 120 each.
+TEXT_V2_UPKEEP_JULY	July: the line held. Each side paid 120 Supply for 15 front towns. This ends the two-month trial.
+TEXT_V2_UPKEEP_JULY_LONGWY	July: holding Longwy costs us 8 more Supply and Germany 16 more. We paid 128 for 16 front towns. Germany paid 136 for 17. The trial ends here.
+TEXT_V2_UPKEEP_JULY_METZ	July: taking Metz left both fronts at 15 towns. Each side paid 120 Supply. The trial ends here.
+TEXT_V2_UPKEEP_STOP	Frontline upkeep stopped. We cannot confirm the front, report or payments. No further charges this campaign.
