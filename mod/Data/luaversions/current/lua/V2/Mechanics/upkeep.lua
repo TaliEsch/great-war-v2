@@ -92,6 +92,41 @@ function rule.bills(cfg, owners, capture)
     return #a * cfg.price, #b * cfg.price, table.concat(a, ','), table.concat(b, ',')
 end
 
+-- A price is usable only for the actual quoted holdings. An unrelated change
+-- can leave both totals unchanged, yet invalidate the available attacks.
+---@param cfg UpkeepData
+---@param owners string
+---@return integer, integer, integer # Allied bill, German bill, captured town (0 = hold)
+function rule.price(cfg, owners)
+    local sides = holdings(cfg, owners)
+    local capture = 0
+    for i, town in ipairs(cfg.towns) do
+        if sides[town] ~= cfg.opening:sub(i, i) then
+            assert(capture == 0 and (town == 20 or town == 85) and sides[town] == '1', 'outside forecast')
+            capture = town
+        end
+    end
+    local a, b = rule.bills(cfg, owners)
+    if capture == 85 then
+        assert(a == 128 and b == 136, 'changed Longwy price')
+    else
+        assert(a == 120 and b == 120, 'changed flat price')
+    end
+    return a, b, capture
+end
+
+-- Localized cards cover only these live forecasts. If any line or price
+-- differs, do not display a stale quote or authorize a later payment.
+---@param cfg UpkeepData
+---@param owners string
+function rule.forecast(cfg, owners)
+    local _, _, captured = rule.price(cfg, owners)
+    assert(captured == 0, 'not the quoted line')
+    local metz, flat = rule.bills(cfg, owners, 20)
+    local longwy, raised = rule.bills(cfg, owners, 85)
+    assert(metz == 120 and flat == 120 and longwy == 128 and raised == 136, 'stale projection')
+end
+
 -- Retain both ordinary assault gates and never induce a currency conversion.
 -- If already below the conversion target there is no spare Supply for upkeep.
 ---@param cfg UpkeepData

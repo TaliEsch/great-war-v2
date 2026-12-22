@@ -89,19 +89,32 @@ local function gates(source, confirm, rule, cfg)
         1501,
         1619,
         1620,
+        1627,
+        1628,
+        1635,
+        1636,
         2000,
         2999,
         3000,
         3001,
         3120,
+        3127,
+        3128,
+        3135,
+        3136,
     }) do
         for _, g in ipairs({ 0, 500, 501, 999, 1000, 1499, 1500, 2999, 3000, 6000, 10000, 10001 }) do
-            local fee = rule.affordable(cfg, s, g, 120)
-            local left = s - fee
-            confirm(fee == math.min(120, math.max(0, s - (g > 10000 and 3000 or 1500))))
-            confirm((left >= 100) == (s >= 100) and (left > 500) == (s > 500) and (left >= 1000) == (s >= 1000))
-            if convert then
-                confirm(convert(s, g) == convert(left, g))
+            for _, bill in ipairs({ 120, 128, 136 }) do
+                local available = rule.affordable(cfg, s, g, bill)
+                confirm(available == math.min(bill, math.max(0, s - (g > 10000 and 3000 or 1500))))
+                -- A shortfall stops the cycle; neither buyer pays a partial bill.
+                local left = available == bill and s - bill or s
+                confirm(
+                    (left >= 100) == (s >= 100) and (left > 500) == (s > 500) and (left >= 1000) == (s >= 1000)
+                )
+                if convert then
+                    confirm(convert(s, g) == convert(left, g))
+                end
             end
         end
     end
@@ -189,7 +202,7 @@ local function census(game, fixture, fault, confirm)
         return id
     end
 end
--- Fifteen opposite pairs. Capturing 20 relieves 1; taking 32 exposes an extra town.
+-- Fifteen front towns each. Town 20 relieves 1; 85 brings three German rear towns onto the line.
 local function synthetic(cfg)
     cfg.towns, cfg.neighbours, cfg.opening = {}, {}, ''
     for n = 1, 15 do
@@ -202,6 +215,23 @@ local function synthetic(cfg)
         table.insert(cfg.neighbours[a], b)
         table.insert(cfg.neighbours[b], a)
     end
+    local function add(n)
+        cfg.towns[#cfg.towns + 1] = n
+        cfg.neighbours[n] = {}
+        cfg.opening = cfg.opening .. '2'
+    end
+    -- Replace the 15-34 pair, keeping the Allied town exposed after taking 85.
+    cfg.neighbours[15], cfg.neighbours[34] = {}, {}
+    join(15, 33)
+    add(85)
+    join(15, 85)
+    join(85, 34)
+    for _, rear in ipairs({ 48, 49 }) do
+        add(rear)
+        join(85, rear)
+    end
+    add(45)
+    join(20, 45)
     join(20, 21)
     join(32, 33)
     join(13, 33)
@@ -240,10 +270,18 @@ local function territory(e, cfg, rule, source, confirm)
         local opening = read()
         local a, b, allied, german = rule.bills(cfg, opening, town)
         confirm(opening == cfg.opening and a == allies and b == central)
+        rule.forecast(cfg, opening)
         change(0)
         local after = read()
         local c, d, first, second = rule.bills(cfg, after)
         confirm(after ~= opening and c == a and d == b and allied == first and german == second)
+        if town == 20 or town == 85 then
+            local own, their, target = rule.price(cfg, after)
+            confirm(own == allies and their == central and target == town)
+        else
+            confirm(not pcall(rule.price, cfg, after))
+        end
+        confirm(not pcall(rule.forecast, cfg, after))
         confirm(not pcall(rule.bills, cfg, after, town))
         change(1)
         confirm(read() == opening and changes[town] == false and stock[town] == false)
@@ -251,10 +289,10 @@ local function territory(e, cfg, rule, source, confirm)
         confirm(not pcall(rule.front, cfg, { [town] = 1 }, { [town] = 1 }))
         confirm(not pcall(rule.transfer, cfg, {}, town, 2))
     end
-    campaign(20, 120, source and 120 or 112)
+    campaign(20, 120, 120)
     campaign(32, 128, source and 136 or 112)
+    campaign(85, 128, 136)
     if source then
-        campaign(85, 128, 136)
         campaign(38, 120, 120)
         campaign(39, 128, 128)
     end
@@ -471,7 +509,7 @@ return function(trial, confirm, source)
         local rt, cfg = e.V2_LoadRuntime()
         gates(source, confirm, rt.modules[1].rule, cfg)
         territory(e, cfg, rt.modules[1].rule, source, confirm)
-        confirm(#cfg.towns == (source and 105 or 30))
+        confirm(#cfg.towns == (source and 105 or 34))
         charge_enemy(f)
         f.round = 19
         if defence then

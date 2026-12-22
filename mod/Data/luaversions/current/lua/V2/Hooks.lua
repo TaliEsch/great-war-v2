@@ -4,6 +4,7 @@
 ---@field CompletionContext? string
 ---@field Round? integer
 ---@field RegionID? integer
+---@field FactionType? integer
 ---@field Source? string
 ---@field Dest? string
 ---@field ObjectType? string
@@ -163,6 +164,9 @@ function hooks.receive(runtime, root, round, data, params)
             end
         elseif event.kind == 'ownership' then
             event.region = 'STRATEGIC_REGION_' .. data.RegionID
+            if data.FactionType == 0 or data.FactionType == 1 then
+                event.faction = data.FactionType
+            end
         elseif event.kind == 'strategic_built' then
             if not built(event) then
                 return reject()
