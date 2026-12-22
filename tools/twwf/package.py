@@ -1981,7 +1981,7 @@ def route_archive(rev, out, lua, *, march=False, flank=False):
     """Seal a private skirmish route or observe reserves on a six-layer campaign map."""
     kit = import_module("tools.maps.mapformat.route")
     src = WORK / "game/ModTools/src"
-    require(not (march and flank), "opponent required")
+    require(not (march and flank))
     if flank:
         advance = import_module("tools.maps.mapformat.advance")
         files, args = advance.battle(rev, WORK / "flank", src)

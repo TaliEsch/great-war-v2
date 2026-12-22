@@ -186,7 +186,7 @@ class Crossing(unittest.TestCase):
         ):
             out = package.WORK / "out"
             out.mkdir()
-            with self.assertRaisesRegex(ValueError, "opponent required"):
+            with self.assertRaisesRegex(ValueError, "unexpected field archive"):
                 package.route_archive("HEAD", out, "lua", march=True, flank=True)
             sealed = package.route_archive("HEAD", out, "lua", flank=True)
             baked.assert_called_once_with(

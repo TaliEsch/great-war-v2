@@ -61,9 +61,8 @@ local function census(player, kind, edges, human)
     local function follow(id, track, tick)
         local ref = track.ref
         if
-            human and (
-                not PGGame.Is_Object_Valid(ref) or (same(ref, id) and PGGame.Get_Company_Health(ref) == 0)
-            )
+            human
+            and (not PGGame.Is_Object_Valid(ref) or (same(ref, id) and PGGame.Get_Company_Health(ref) == 0))
         then
             -- Never join attempts. Show the old loss until a new ID is purchased.
             lost = id

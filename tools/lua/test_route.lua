@@ -223,7 +223,11 @@ local function arrivals(fault)
     end
     env.MapData = {
         ShowInstanceNameTimer = true,
-        SideAInfo = { PlayerRef = human, FactionRef = 'Faction1', CPoints = { CPointsMax = 2, CPointsOwned = 2 } },
+        SideAInfo = {
+            PlayerRef = human,
+            FactionRef = 'Faction1',
+            CPoints = { CPointsMax = 2, CPointsOwned = 2 },
+        },
         SideBInfo = { PlayerRef = ai, FactionRef = 'Faction2' },
         CurrentModeStringCheck = 'SKIRMISH',
     }
