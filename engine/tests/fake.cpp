@@ -331,8 +331,8 @@ Step3Baseline capture_step3_baseline() {
     return {.orig_cg = cg[0], .orig_lc = lc[0]};
 }
 constexpr bool carryover_spec_check() {
-    constexpr std::string_view kGood4 =
-        "schema=4\nbuild=17044257\nimage_size=0x10000\nlog_only=1\n"
+    constexpr std::string_view kGood5 =
+        "schema=5\nbuild=17044257\nimage_size=0x10000\nlog_only=1\n"
         "recreate_rva=0x1000\nrecreate_patch_len=5\nrecreate_prologue=00112233445566778899aabbccddeeff\n"
         "cache_data_rva=0x1100\ncache_data_patch_len=5\ncache_data_prologue=00112233445566778899aabbccddeeff\n"
         "load_save_rva=0x1200\nload_save_patch_len=5\nload_save_prologue=00112233445566778899aabbccddeeff\n"
@@ -341,17 +341,24 @@ constexpr bool carryover_spec_check() {
         "fn_damage_ctx_dtor=0x1340:0011223344556677\nfn_sell_structure=0x1350:0011223344556677\n"
         "fn_get_connector_points=0x1360:0011223344556677\nfn_get_adjacent_edges=0x1370:0011223344556677\n"
         "fn_get_object_on_edge=0x1380:0011223344556677\nfn_engine_free=0x1390:0011223344556677\n"
+        "fn_get_object_type=0x13a0:0011223344556677\nfn_get_type_comp=0x13b0:0011223344556677\n"
+        "fn_place_ent_default=0x13c0:0011223344556677\nfn_place_ent_init=0x13d0:0011223344556677\n"
+        "fn_place_ent_dtor=0x13e0:0011223344556677\nfn_find_snap=0x13f0:0011223344556677\n"
+        "fn_validate_place=0x1410:0011223344556677\nfn_engine_alloc=0x1420:0011223344556677\n"
+        "fn_set_clear=0x1430:0011223344556677\n"
         "rva_tactical_region_id=0x2000\nrva_comp_id_damageable=0x2010\nrva_comp_id_trench=0x2020\n"
         "rva_comp_id_structure=0x2030\nrva_vt_dmg_primary=0x2040\nrva_vt_dmg_secondary=0x2050\n"
         "rva_vt_trench_primary=0x2060\nrva_vt_trench_secondary=0x2070\nrva_ret_tactical_return=0x1400\n"
+        "rva_rtti_player=0x2080\nrva_type_comp_id_struct=0x2090\nrva_type_comp_id_snap=0x20a0\n"
         "off_inst_obj_mgr=0x8\noff_obj_mgr_find_vslot=0x8\noff_dmg_cur_hp=0x10\noff_dmg_max_hp=0x14\n"
         "off_dmg_sec_vt=0x18\noff_dmg_ctx_flags=0x8\noff_trench_occ_vec=0x10\noff_trench_sec_vt=0x28\n"
         "off_inst_settings=0x10\noff_settings_strategic=0x8\noff_go_id=0x8\noff_go_flags=0x10\n"
-        "off_go_get_owner_vslot=0x8\noff_player_get_grid_vslot=0x8\n";
+        "off_go_get_owner_vslot=0x8\noff_player_get_grid_vslot=0x8\noff_go_get_type_vslot=0x10\n"
+        "off_snap_required=0x8\noff_place_ent_set=0x40\noff_place_ent_size=0xa8\noff_place_flags=0x2a0\n";
     tgwv2::carryover_spec::CarryoverSpec parsed{};
-    return tgwv2::carryover_spec::parse(kGood4, parsed) && parsed.schema == 4UL && parsed.log_only == 1UL &&
-           !tgwv2::carryover_spec::parse(kGood4.substr(1), parsed) &&
-           !tgwv2::carryover_spec::parse(kGood4.substr(0, kGood4.size() - 1U), parsed);
+    return tgwv2::carryover_spec::parse(kGood5, parsed) && parsed.schema == 5UL && parsed.log_only == 1UL &&
+           !tgwv2::carryover_spec::parse(kGood5.substr(1), parsed) &&
+           !tgwv2::carryover_spec::parse(kGood5.substr(0, kGood5.size() - 1U), parsed);
 }
 static_assert(carryover_spec_check());
 

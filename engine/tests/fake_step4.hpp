@@ -4,6 +4,7 @@
 #include <windows.h>
 
 #include <array>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <cstdio>
@@ -61,6 +62,50 @@ struct FakeStructure {
 struct FakeGameObjectVtable {
     std::uint64_t slot0 = 0;
     void*(__fastcall* get_owner)(void* self) = nullptr;
+    void*(__fastcall* get_type_desc)(void* self) = nullptr;
+};
+
+struct FakeTypeDesc {
+    std::uint64_t tag = 0;
+    const FakeTypeDesc* parent = nullptr;
+};
+
+struct FakeSnapCompType {
+    std::uint64_t pad0 = 0;
+    std::uint8_t required = 0;
+};
+
+struct FakeObjectType {
+    const char* name = nullptr;
+    const void* struct_comp = nullptr;
+    const FakeSnapCompType* snap_comp = nullptr;
+};
+
+struct FakePlaceEntity {
+    const void* player = nullptr;
+    const void* obj_type = nullptr;
+    const void* existing_obj = nullptr;
+    float x = 0.0F;
+    float y = 0.0F;
+    float rx = 0.0F;
+    float ry = 0.0F;
+    float rz = 0.0F;
+    std::array<std::uint64_t, 2> pad_meta{};
+    std::uint64_t ignore_set_tag = 0;
+    std::array<std::uint64_t, 12> ignore_set_pad{};
+};
+
+static_assert(offsetof(FakePlaceEntity, ignore_set_tag) == 0x40U);
+static_assert(sizeof(FakePlaceEntity) >= 0x40U + 0x60U);
+
+struct FakePlaceRawResult {
+    FakeMsvcVec eff{};
+    std::uint32_t reason = 0U;
+};
+
+struct FakeRbTree {
+    void* head = nullptr;
+    std::size_t size = 0U;
 };
 
 struct FakePlayerVtable {
@@ -122,6 +167,8 @@ struct Step4World {
     std::uint16_t comp_id_dmg_val = 11U;
     std::uint16_t comp_id_trench_val = 12U;
     std::uint16_t comp_id_struct_val = 13U;
+    std::uint16_t type_comp_id_struct = 21U;
+    std::uint16_t type_comp_id_snap = 22U;
     const std::uint16_t* comp_id_dmg_ptr = nullptr;
     const std::uint16_t* comp_id_trench_ptr = nullptr;
     const std::uint16_t* comp_id_struct_ptr = nullptr;
@@ -155,6 +202,16 @@ struct Step4World {
     std::array<FakeGridPt, 2> pts70{};
     std::array<FakeGridPt, 9> pts80{};
     FakeGameObjectVtable go_vt{};
+    FakeGameObjectVtable player_go_vt{};
+    FakeTypeDesc rtti_player{};
+    FakeTypeDesc rtti_human_player{};
+    FakeTypeDesc rtti_structure{};
+    FakeSnapCompType snap_req_yes{};
+    FakeSnapCompType snap_req_no{};
+    FakeObjectType type_trench{};
+    FakeObjectType type_bunker{};
+    FakeObjectType type_unit{};
+    std::uint64_t struct_comp_marker = 0x53545254U;
     FakePlayerVtable player_vt{};
     FakePlayer player{};
     FakeTriGrid tri_grid{};
@@ -166,6 +223,8 @@ struct Step4World {
     FakeGameObject obj60{};
     FakeGameObject obj70{};
     FakeGameObject obj80{};
+    FakeGameObject obj155{};
+    FakeGameObject obj156{};
     FakeObjMgrVtable mgr_vt{};
     FakeObjMgr obj_mgr{};
     FakeSettings settings{};
@@ -177,6 +236,12 @@ struct Step4World {
     int damage_ctor_calls = 0;
     int damage_dtor_calls = 0;
     int engine_alloc_balance = 0;
+    int place_ent_balance = 0;
+    int find_snap_calls = 0;
+    int validate_place_calls = 0;
+    float last_place_rz = 0.0F;
+    std::uint8_t last_place_flag0 = 0U;
+    std::uint8_t last_place_flag1 = 0U;
     std::uintptr_t ret_tactical_addr = 0;
 };
 
@@ -187,6 +252,14 @@ inline Step4World& world4() {
 
 [[gnu::noinline]] inline void* __fastcall fake_go_get_owner(void* /*self*/) {
     return &world4().player;
+}
+
+[[gnu::noinline]] inline void* __fastcall fake_go_get_type_struct(void* /*self*/) {
+    return &world4().rtti_structure;
+}
+
+[[gnu::noinline]] inline void* __fastcall fake_go_get_type_player(void* /*self*/) {
+    return &world4().rtti_human_player;
 }
 
 [[gnu::noinline]] inline void* __fastcall fake_player_get_grid(void* /*self*/) {
@@ -212,6 +285,10 @@ inline Step4World& world4() {
         return &w.obj70;
     case 80U:
         return &w.obj80;
+    case 155U:
+        return &w.obj155;
+    case 156U:
+        return &w.obj156;
     default:
         return nullptr;
     }
@@ -304,6 +381,171 @@ inline void* edge_obj_at_10(Step4World& w, std::int32_t dir) {
         world4().engine_alloc_balance -= 1;
         HeapFree(GetProcessHeap(), 0, ptr);
     }
+}
+
+[[gnu::noinline]] inline void* __fastcall fake_engine_alloc(std::size_t bytes) {
+    const volatile int tag = 4011;
+    static_cast<void>(tag);
+    void* ptr = HeapAlloc(GetProcessHeap(), HEAP_ZERO_MEMORY, bytes > 0U ? bytes : 16U);
+    if (ptr != nullptr) {
+        world4().engine_alloc_balance += 1;
+    }
+    return ptr;
+}
+
+[[gnu::noinline]] inline void __fastcall fake_set_clear(FakeRbTree* tree, FakeRbTree* /*tree_copy*/) {
+    const volatile int tag = 4012;
+    static_cast<void>(tag);
+    if (tree != nullptr && tree->head != nullptr) {
+        fake_engine_free(tree->head);
+        tree->head = nullptr;
+        tree->size = 0U;
+    }
+}
+
+[[gnu::noinline]] inline const void* __fastcall fake_get_object_type(const char* name) {
+    const volatile int tag = 4013;
+    static_cast<void>(tag);
+    if (name == nullptr) {
+        return nullptr;
+    }
+    const Step4World& w = world4();
+    if (std::strcmp(name, "TRENCH_BASIC") == 0) {
+        return &w.type_trench;
+    }
+    if (std::strcmp(name, "BUNKER_FREE") == 0) {
+        return &w.type_bunker;
+    }
+    if (std::strcmp(name, "INFANTRY_UNIT") == 0) {
+        return &w.type_unit;
+    }
+    return nullptr;
+}
+
+[[gnu::noinline]] inline const void* __fastcall fake_get_type_comp(const FakeObjectType* obj_type,
+                                                                   std::uint16_t comp_id) {
+    const volatile int tag = 4014;
+    static_cast<void>(tag);
+    if (obj_type == nullptr) {
+        return nullptr;
+    }
+    const Step4World& w = world4();
+    if (comp_id == w.type_comp_id_struct) {
+        return obj_type->struct_comp;
+    }
+    if (comp_id == w.type_comp_id_snap) {
+        return obj_type->snap_comp;
+    }
+    return nullptr;
+}
+
+[[gnu::noinline]] inline void* __fastcall fake_place_ent_default(FakePlaceEntity* ent) {
+    const volatile int tag = 4015;
+    static_cast<void>(tag);
+    if (ent != nullptr) {
+        *ent = {};
+        ent->ignore_set_tag = 0x53455430ULL;
+        world4().place_ent_balance += 1;
+    }
+    return ent;
+}
+
+[[gnu::noinline]] inline void* __fastcall fake_place_ent_init(FakePlaceEntity* ent, const FakeGameObject* player,
+                                                              const FakeObjectType* obj_type, const float* xy2,
+                                                              const float* rot3) {
+    const volatile int tag = 4016;
+    static_cast<void>(tag);
+    if (ent != nullptr && xy2 != nullptr && rot3 != nullptr) {
+        *ent = {};
+        ent->player = player;
+        ent->obj_type = obj_type;
+        ent->x = xy2[0];
+        ent->y = xy2[1];
+        ent->rx = rot3[0];
+        ent->ry = rot3[1];
+        ent->rz = rot3[2];
+        ent->ignore_set_tag = 0x53455431ULL;
+        world4().place_ent_balance += 1;
+    }
+    return ent;
+}
+
+[[gnu::noinline]] inline void __fastcall fake_place_ent_dtor(void* ignore_set) {
+    const volatile int tag = 4017;
+    static_cast<void>(tag);
+    if (ignore_set != nullptr) {
+        auto* tag_ptr = static_cast<std::uint64_t*>(ignore_set);
+        if (*tag_ptr == 0x53455430ULL || *tag_ptr == 0x53455431ULL) {
+            *tag_ptr = 0ULL;
+            world4().place_ent_balance -= 1;
+        }
+    }
+}
+
+[[gnu::noinline]] inline void __fastcall fake_find_snap(const FakeObjectType* obj_type, const FakeGameObject* player,
+                                                        const float* pos3, float angle_rad, FakeRbTree* out_set) {
+    const volatile int tag = 4018;
+    static_cast<void>(tag);
+    Step4World& w = world4();
+    w.find_snap_calls += 1;
+    if (obj_type == nullptr || player != &w.obj155 || pos3 == nullptr || out_set == nullptr ||
+        !std::isfinite(angle_rad)) {
+        return;
+    }
+    out_set->size = pos3[0] >= 0.0F ? 1U : 0U;
+}
+
+inline std::uint32_t synth_place_reason(float x, std::uint8_t has_snap) {
+    if (x == -100.0F && has_snap == 0U) {
+        return 2U;
+    }
+    if (x == 100.0F) {
+        return 0U;
+    }
+    if (x == 200.0F) {
+        return 6U;
+    }
+    if (x == 300.0F) {
+        return 9U;
+    }
+    if (x == 400.0F) {
+        return 5U;
+    }
+    if (x == 500.0F) {
+        return 13U;
+    }
+    if (x == 600.0F) {
+        return 99U;
+    }
+    return 1U;
+}
+
+[[gnu::noinline]] inline bool __fastcall fake_validate_place(const unsigned char* query_buf,
+                                                             FakePlaceRawResult* result) {
+    const volatile int tag = 4019;
+    static_cast<void>(tag);
+    Step4World& w = world4();
+    w.validate_place_calls += 1;
+    if (query_buf == nullptr || result == nullptr) {
+        return false;
+    }
+    const auto* slot0 = reinterpret_cast<const FakePlaceEntity*>(query_buf);
+    const std::size_t flags_off = 4U * sizeof(FakePlaceEntity);
+    w.last_place_rz = slot0->rz;
+    w.last_place_flag0 = query_buf[flags_off];
+    w.last_place_flag1 = query_buf[flags_off + 1U];
+    const void* eff_buf = fake_engine_alloc(12U);
+    if (eff_buf != nullptr) {
+        const auto addr = reinterpret_cast<std::uintptr_t>(eff_buf);
+        result->eff = {.first = addr, .last = addr + 12U, .end = addr + 12U};
+    }
+    if (slot0->player != &w.obj155 || slot0->existing_obj != nullptr || query_buf[flags_off] != 1U ||
+        query_buf[flags_off + 2U] != 0U || query_buf[flags_off + 3U] != 0U) {
+        result->reason = 1U;
+        return false;
+    }
+    result->reason = synth_place_reason(slot0->x, query_buf[flags_off + 1U]);
+    return result->reason == 0U;
 }
 
 [[gnu::noinline]] inline void* __fastcall fake_get_current_instance() {
@@ -431,7 +673,16 @@ inline void init_world4_grid_and_objs(Step4World& w) {
     for (std::size_t i = 0; i < w.pts80.size(); ++i) {
         w.pts80[i] = {.x = 100 + static_cast<std::int32_t>(i), .y = 0};
     }
-    w.go_vt = {.slot0 = 0U, .get_owner = &fake_go_get_owner};
+    w.go_vt = {.slot0 = 0U, .get_owner = &fake_go_get_owner, .get_type_desc = &fake_go_get_type_struct};
+    w.player_go_vt = {.slot0 = 0U, .get_owner = &fake_go_get_owner, .get_type_desc = &fake_go_get_type_player};
+    w.rtti_player = {.tag = 1U, .parent = nullptr};
+    w.rtti_human_player = {.tag = 2U, .parent = &w.rtti_player};
+    w.rtti_structure = {.tag = 3U, .parent = nullptr};
+    w.snap_req_yes = {.pad0 = 0U, .required = 1U};
+    w.snap_req_no = {.pad0 = 0U, .required = 0U};
+    w.type_trench = {.name = "TRENCH_BASIC", .struct_comp = &w.struct_comp_marker, .snap_comp = &w.snap_req_yes};
+    w.type_bunker = {.name = "BUNKER_FREE", .struct_comp = &w.struct_comp_marker, .snap_comp = &w.snap_req_no};
+    w.type_unit = {.name = "INFANTRY_UNIT", .struct_comp = nullptr, .snap_comp = nullptr};
     w.player_vt = {.slot0 = 0U, .get_grid = &fake_player_get_grid};
     w.player = {.vtable = &w.player_vt};
     const FakeMsvcVec empty_occ = make_vec1(w.occ_slot_empty.data());
@@ -481,6 +732,8 @@ inline void init_world4_grid_and_objs(Step4World& w) {
     w.obj60 = {.vtable = &w.go_vt, .id = 60UL, .flags = 1ULL << 59U, .trench = &w.trench60};
     w.obj70 = {.vtable = &w.go_vt, .id = 70UL, .trench = &w.trench70};
     w.obj80 = {.vtable = &w.go_vt, .id = 80UL, .trench = &w.trench80};
+    w.obj155 = {.vtable = &w.player_go_vt, .id = 155UL};
+    w.obj156 = {.vtable = &w.player_go_vt, .id = 156UL, .flags = 1ULL << 59U};
 }
 
 inline void init_world4() {
@@ -538,6 +791,15 @@ inline bool append_helpers(SpecBuf& buf, bool bad_helper) {
         reinterpret_cast<const void*>(&fake_get_adjacent_edges),
         reinterpret_cast<const void*>(&fake_get_object_on_edge),
         reinterpret_cast<const void*>(&fake_engine_free),
+        reinterpret_cast<const void*>(&fake_get_object_type),
+        reinterpret_cast<const void*>(&fake_get_type_comp),
+        reinterpret_cast<const void*>(&fake_place_ent_default),
+        reinterpret_cast<const void*>(&fake_place_ent_init),
+        reinterpret_cast<const void*>(&fake_place_ent_dtor),
+        reinterpret_cast<const void*>(&fake_find_snap),
+        reinterpret_cast<const void*>(&fake_validate_place),
+        reinterpret_cast<const void*>(&fake_engine_alloc),
+        reinterpret_cast<const void*>(&fake_set_clear),
     };
     for (std::size_t i = 0; i < helpers.size(); ++i) {
         std::array<char, 25> hex{};
@@ -567,6 +829,9 @@ inline bool append_addrs_and_offsets(SpecBuf& buf) {
         fake_step1::rva_of(w.vt_trench_primary.data()),
         fake_step1::rva_of(w.vt_trench_secondary.data()),
         static_cast<unsigned long>(w.ret_tactical_addr - reinterpret_cast<std::uintptr_t>(base)),
+        fake_step1::rva_of(&w.rtti_player),
+        fake_step1::rva_of(&w.type_comp_id_struct),
+        fake_step1::rva_of(&w.type_comp_id_snap),
     };
     for (std::size_t i = 0; i < addrs.size(); ++i) {
         if (!append_hex_kv(buf, carryover_spec::kAddrKeys[i], addrs[i])) {
@@ -588,6 +853,11 @@ inline bool append_addrs_and_offsets(SpecBuf& buf) {
         static_cast<unsigned long>(offsetof(FakeGameObject, flags)),
         static_cast<unsigned long>(offsetof(FakeGameObjectVtable, get_owner)),
         static_cast<unsigned long>(offsetof(FakePlayerVtable, get_grid)),
+        static_cast<unsigned long>(offsetof(FakeGameObjectVtable, get_type_desc)),
+        static_cast<unsigned long>(offsetof(FakeSnapCompType, required)),
+        static_cast<unsigned long>(offsetof(FakePlaceEntity, ignore_set_tag)),
+        static_cast<unsigned long>(sizeof(FakePlaceEntity)),
+        static_cast<unsigned long>(4U * sizeof(FakePlaceEntity)),
     };
     for (std::size_t i = 0; i < offs.size(); ++i) {
         if (!append_hex_kv(buf, carryover_spec::kOffsetKeys[i], offs[i])) {
@@ -626,7 +896,7 @@ inline int write_carryover_spec_file(const Path& path, CarryoverSpecOpts opts) {
     fake_step1::encode_hex(cache_fn, 16U, false, cache_hex.data());
     fake_step1::encode_hex(load_fn, 16U, false, load_hex.data());
     const int head = _snprintf(raw.data(), raw.size(),
-                               "schema=4\nbuild=17044257\nimage_size=0x%lx\nlog_only=%lu\n"
+                               "schema=5\nbuild=17044257\nimage_size=0x%lx\nlog_only=%lu\n"
                                "recreate_rva=0x%lx\nrecreate_patch_len=%lu\nrecreate_prologue=%s\n"
                                "cache_data_rva=0x%lx\ncache_data_patch_len=%lu\ncache_data_prologue=%s\n"
                                "load_save_rva=0x%lx\nload_save_patch_len=%lu\nload_save_prologue=%s\n",
@@ -762,6 +1032,127 @@ inline int verify_step4_trench_links(fake_step3::FakeVm& vm) {
     return world4().engine_alloc_balance == 0 ? 0 : 65;
 }
 
+struct PlaceArgs {
+    std::string_view type_name;
+    double owner_id = 155.0;
+    double x = 100.0;
+    double y = 200.0;
+    double facing = 30.0;
+};
+
+inline std::array<fake_step3::FakeVal, 5> make_place_args(PlaceArgs p) {
+    return {
+        {
+            fake_step3::make_str(p.type_name),
+            {.type = bridge::kLuaTNumber, .num_val = p.owner_id},
+            {.type = bridge::kLuaTNumber, .num_val = p.x},
+            {.type = bridge::kLuaTNumber, .num_val = p.y},
+            {.type = bridge::kLuaTNumber, .num_val = p.facing},
+        },
+    };
+}
+
+struct PlaceExpect {
+    bool ok = false;
+    std::string_view reason;
+    double code = 0.0;
+};
+
+inline bool expect_place_res(fake_step3::FakeVm& vm, PlaceArgs p, PlaceExpect exp) {
+    const auto args = make_place_args(p);
+    if (fake_step3::invoke_prim(vm, "Check_Structure_Placement", args.data(), 5, fake_step3::LuaNResults::kThree) !=
+        bridge::kLuaOk) {
+        return false;
+    }
+    const fake_step3::FakeVal ok_v = fake_step3::read_slot(&vm, -3);
+    const fake_step3::FakeVal rs_v = fake_step3::read_slot(&vm, -2);
+    const fake_step3::FakeVal cd_v = fake_step3::read_slot(&vm, -1);
+    vm.top -= 3;
+    return ok_v.type == bridge::kLuaTBoolean && ok_v.bool_val == (exp.ok ? 1 : 0) && rs_v.type == bridge::kLuaTString &&
+           std::string_view(rs_v.str.data(), rs_v.str_len) == exp.reason && cd_v.type == bridge::kLuaTNumber &&
+           cd_v.num_val == exp.code;
+}
+
+inline int verify_step4_place_refusals(fake_step3::FakeVm& vm) {
+    Step4World& w = world4();
+    const auto ok_args = make_place_args({.type_name = "TRENCH_BASIC"});
+    // Non-tactical (strategic or no region) must fail closed.
+    w.tactical_region_id = 0x7FFFU;
+    if (!expect_err_prefix(vm, "Check_Structure_Placement", ok_args.data(), 5, "ERR_UNAVAILABLE")) {
+        return 102;
+    }
+    w.tactical_region_id = 32U;
+    w.settings.strategic_ptr = 1U;
+    if (!expect_err_prefix(vm, "Check_Structure_Placement", ok_args.data(), 5, "ERR_UNAVAILABLE")) {
+        return 103;
+    }
+    w.settings.strategic_ptr = 0U;
+    const auto bad_chars = make_place_args({.type_name = "BAD TYPE!"});
+    const auto bad_type = make_place_args({.type_name = "NO_SUCH_TYPE"});
+    const auto non_struct = make_place_args({.type_name = "INFANTRY_UNIT"});
+    const auto bad_owner = make_place_args({.type_name = "TRENCH_BASIC", .owner_id = 999.0});
+    const auto del_owner = make_place_args({.type_name = "TRENCH_BASIC", .owner_id = 156.0});
+    const auto non_player = make_place_args({.type_name = "TRENCH_BASIC", .owner_id = 10.0});
+    const auto nan_x = make_place_args({.type_name = "TRENCH_BASIC", .x = std::numeric_limits<double>::quiet_NaN()});
+    const auto huge_x = make_place_args({.type_name = "TRENCH_BASIC", .x = 2000000.0});
+    if (!expect_err_prefix(vm, "Check_Structure_Placement", ok_args.data(), 4, "ERR_ARG_COUNT") ||
+        !expect_err_prefix(vm, "Check_Structure_Placement", bad_chars.data(), 5, "ERR_ARG_RANGE") ||
+        !expect_err_prefix(vm, "Check_Structure_Placement", bad_type.data(), 5, "ERR_BAD_TYPE") ||
+        !expect_err_prefix(vm, "Check_Structure_Placement", non_struct.data(), 5, "ERR_BAD_COMPONENT") ||
+        !expect_err_prefix(vm, "Check_Structure_Placement", bad_owner.data(), 5, "ERR_BAD_OBJECT") ||
+        !expect_err_prefix(vm, "Check_Structure_Placement", del_owner.data(), 5, "ERR_BAD_OBJECT") ||
+        !expect_err_prefix(vm, "Check_Structure_Placement", non_player.data(), 5, "ERR_BAD_COMPONENT") ||
+        !expect_err_prefix(vm, "Check_Structure_Placement", nan_x.data(), 5, "ERR_ARG_VALUE") ||
+        !expect_err_prefix(vm, "Check_Structure_Placement", huge_x.data(), 5, "ERR_ARG_RANGE")) {
+        return 104;
+    }
+    return 0;
+}
+
+inline int verify_step4_placement_check(fake_step3::FakeVm& vm) {
+    Step4World& w = world4();
+    const float hp_before = w.dmg10.cur_hp;
+    const int sell_before = w.struct10.sell_count;
+    const int rec_before = w.recreate_calls;
+    const int cache_before = w.cache_data_calls;
+    if (const int ref_rc = verify_step4_place_refusals(vm); ref_rc != 0) {
+        return ref_rc;
+    }
+    const int snap_before = w.find_snap_calls;
+    if (!expect_place_res(vm, {.type_name = "TRENCH_BASIC", .x = 100.0, .y = 200.0, .facing = 30.0},
+                          {.ok = true, .reason = "Success", .code = 0.0}) ||
+        w.last_place_rz != 120.0F || w.last_place_flag0 != 1U || w.last_place_flag1 != 1U ||
+        w.find_snap_calls != snap_before + 1) {
+        return 105;
+    }
+    if (!expect_place_res(vm, {.type_name = "BUNKER_FREE", .x = 100.0, .y = 200.0, .facing = 0.0},
+                          {.ok = true, .reason = "Success", .code = 0.0}) ||
+        w.last_place_rz != 90.0F || w.last_place_flag1 != 0U || w.find_snap_calls != snap_before + 1) {
+        return 106;
+    }
+    if (!expect_place_res(vm, {.type_name = "TRENCH_BASIC", .x = -100.0},
+                          {.ok = false, .reason = "Not Snapped", .code = 2.0}) ||
+        w.last_place_flag1 != 0U ||
+        !expect_place_res(vm, {.type_name = "TRENCH_BASIC", .x = 200.0},
+                          {.ok = false, .reason = "Object Collision", .code = 6.0}) ||
+        !expect_place_res(vm, {.type_name = "TRENCH_BASIC", .x = 300.0},
+                          {.ok = false, .reason = "Terrain Collision", .code = 9.0}) ||
+        !expect_place_res(vm, {.type_name = "TRENCH_BASIC", .x = 400.0},
+                          {.ok = false, .reason = "In Influence Zone", .code = 5.0}) ||
+        !expect_place_res(vm, {.type_name = "TRENCH_BASIC", .x = 500.0},
+                          {.ok = false, .reason = "Failed Additional Constraint", .code = 13.0}) ||
+        !expect_place_res(vm, {.type_name = "TRENCH_BASIC", .x = 600.0},
+                          {.ok = false, .reason = "Unknown", .code = 99.0})) {
+        return 107;
+    }
+    w.tactical_region_id = 0x7FFFU;
+    // Prove zero world mutations and zero leaked allocations or undestroyed placement entities.
+    const bool untouched = w.dmg10.cur_hp == hp_before && w.struct10.sell_count == sell_before &&
+                           w.recreate_calls == rec_before && w.cache_data_calls == cache_before &&
+                           w.engine_alloc_balance == 0 && w.place_ent_balance == 0;
+    return untouched ? 0 : 108;
+}
+
 inline int verify_step4_reads(fake_step3::FakeVm& vm) {
     using fake_step3::FakeVal;
     if (fake_step3::invoke_prim(vm, "Get_Info", nullptr, 0, fake_step3::LuaNResults::kOne) != bridge::kLuaOk) {
@@ -791,7 +1182,10 @@ inline int verify_step4_reads(fake_step3::FakeVm& vm) {
         !expect_bool_res(vm, "Get_Trench_Occupied", &id20, 1, true)) {
         return 64;
     }
-    return verify_step4_trench_links(vm);
+    if (const int links_rc = verify_step4_trench_links(vm); links_rc != 0) {
+        return links_rc;
+    }
+    return verify_step4_placement_check(vm);
 }
 
 inline std::array<fake_step3::FakeVal, 2> make_hp_args(double obj_id, double hp) {

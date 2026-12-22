@@ -38,6 +38,17 @@ using GetConnectorPointsFn = void*(__fastcall*)(void* trench_comp, void* out_vec
 using GetAdjacentEdgesFn = void(__fastcall*)(const void* grid_pt, void* out_vec);
 using GetObjectOnEdgeFn = void*(__fastcall*)(void* tri_grid, const void* grid_edge);
 using EngineFreeFn = void(__fastcall*)(void* ptr);
+using GetObjectTypeFn = const void*(__fastcall*)(const char* type_name);
+using GetTypeCompFn = const void*(__fastcall*)(const void* obj_type, std::uint16_t comp_id);
+using PlaceEntDefaultFn = void*(__fastcall*)(void* ent);
+using PlaceEntInitFn = void*(__fastcall*)(void* ent, const void* player, const void* obj_type, const float* xy2,
+                                          const float* rot3);
+using PlaceEntDtorFn = void(__fastcall*)(void* ignore_set);
+using FindSnapFn = void(__fastcall*)(const void* obj_type, const void* player, const float* pos3, float angle_rad,
+                                     void* out_set, const void* ignore_obj);
+using ValidatePlaceFn = bool(__fastcall*)(const void* query, void* result);
+using EngineAllocFn = void*(__fastcall*)(std::size_t bytes);
+using SetClearFn = void(__fastcall*)(void* tree, void* tree_copy);
 using NoArgVCallFn = void*(__fastcall*)(void* self);
 
 // Sentinel written to the engine's current tactical region ID when no tactical battle is active.
@@ -53,6 +64,14 @@ constexpr std::size_t kGridPtBytes = 8U;
 constexpr std::size_t kGridEdgeBytes = 12U;
 constexpr std::size_t kMaxAdjEdges = 16U;
 constexpr std::size_t kMsvcBigAllocThreshold = 0x1000U;
+constexpr std::size_t kPlaceSlotCount = 4U;
+constexpr std::size_t kPlaceFlagsBytes = 4U;
+constexpr std::size_t kRbNodeBytes = 0x28U;
+constexpr std::size_t kMaxRttiHops = 16U;
+constexpr float kMaxCoordAbs = 1000000.0F;
+constexpr float kMaxFacingAbs = 36000.0F;
+constexpr float kFacingQuarterTurnDeg = 90.0F;
+constexpr float kDegToRad = 0.017453292519943295F;
 constexpr unsigned kDeletePendingBit = 59U;
 constexpr float kMaxReasonableHp = 1000000.0F;
 constexpr DWORD kMaxScopedRegion = 32766UL;
@@ -134,6 +153,15 @@ struct HelperFns {
     GetAdjacentEdgesFn get_adjacent_edges = nullptr;
     GetObjectOnEdgeFn get_object_on_edge = nullptr;
     EngineFreeFn engine_free = nullptr;
+    GetObjectTypeFn get_object_type = nullptr;
+    GetTypeCompFn get_type_comp = nullptr;
+    PlaceEntDefaultFn place_ent_default = nullptr;
+    PlaceEntInitFn place_ent_init = nullptr;
+    PlaceEntDtorFn place_ent_dtor = nullptr;
+    FindSnapFn find_snap = nullptr;
+    ValidatePlaceFn validate_place = nullptr;
+    EngineAllocFn engine_alloc = nullptr;
+    SetClearFn set_clear = nullptr;
 };
 
 struct CarryoverState {
@@ -824,6 +852,310 @@ void* resolve_damageable(const CarryoverState& st, DWORD obj_id, HealthSample& s
     return comp;
 }
 
+constexpr const char* placement_reason_name(std::uint32_t code) {
+    switch (code) {
+    case 0U:
+        return "Success";
+    case 1U:
+        return "Invalid Query";
+    case 2U:
+        return "Not Snapped";
+    case 3U:
+        return "Insufficient Resource Efficiency";
+    case 4U:
+        return "Collision Failure";
+    case 5U:
+        return "In Influence Zone";
+    case 6U:
+        return "Object Collision";
+    case 7U:
+        return "In Brush";
+    case 8U:
+        return "On Ramp";
+    case 9U:
+        return "Terrain Collision";
+    case 10U:
+        return "Fog Visibility Failure";
+    case 11U:
+        return "Out Of Range Failure";
+    case 12U:
+        return "Catastrophic Unspecified Failure";
+    case 13U:
+        return "Failed Additional Constraint";
+    case 14U:
+        return "Not Enough Currency";
+    default:
+        return "Unknown";
+    }
+}
+
+bool valid_type_name(const char* name) {
+    if (name == nullptr || name[0] == '\0') {
+        return false;
+    }
+    for (std::size_t i = 0; i < kMaxTypeNameBytes; ++i) {
+        const char ch = name[i];
+        if (ch == '\0') {
+            return i > 0U;
+        }
+        const bool ok = (ch >= 'a' && ch <= 'z') || (ch >= 'A' && ch <= 'Z') || (ch >= '0' && ch <= '9') || ch == '_' ||
+                        ch == '-' || ch == '.';
+        if (!ok) {
+            return false;
+        }
+    }
+    return name[kMaxTypeNameBytes] == '\0';
+}
+
+bool valid_placement_req(PlacementReq req) {
+    return valid_type_name(req.type_name) && req.owner_id != 0UL && std::isfinite(req.x) && std::isfinite(req.y) &&
+           std::isfinite(req.facing_deg) && std::fabs(req.x) <= kMaxCoordAbs && std::fabs(req.y) <= kMaxCoordAbs &&
+           std::fabs(req.facing_deg) <= kMaxFacingAbs;
+}
+
+bool read_direct_comp_id(const CarryoverState& st, AddrId global_rva, std::uint16_t& out) {
+    const auto* addr = st.host.image_base + spec_addr(st.spec, global_rva);
+    if (!readable_range(addr, sizeof(out))) {
+        return false;
+    }
+    std::memcpy(&out, addr, sizeof(out));
+    return out != kInvalidCompId;
+}
+
+bool is_verified_player(const CarryoverState& st, void* obj) {
+    const std::size_t vslot = spec_off(st.spec, OffId::kGoGetTypeVslot);
+    std::uintptr_t vt = 0;
+    std::uintptr_t fn_addr = 0;
+    if (!read_uptr(obj, 0U, vt) ||
+        !in_image_range(st.host.image_base, st.host.image_size, vt, vslot + sizeof(std::uintptr_t)) ||
+        !read_uptr(uptr_to_void(vt), vslot, fn_addr) ||
+        !in_image_range(st.host.image_base, st.host.image_size, fn_addr, 1U) ||
+        !executable_addr(uptr_to_void(fn_addr))) {
+        return false;
+    }
+    NoArgVCallFn get_type_desc = nullptr;
+    std::memcpy(static_cast<void*>(&get_type_desc), &fn_addr, sizeof(get_type_desc));
+    const auto expected =
+        reinterpret_cast<std::uintptr_t>(st.host.image_base) + spec_addr(st.spec, AddrId::kRttiPlayer);
+    auto cur = reinterpret_cast<std::uintptr_t>(get_type_desc(obj));
+    for (std::size_t hop = 0; hop < kMaxRttiHops && cur != 0U; ++hop) {
+        if (cur == expected) {
+            return true;
+        }
+        std::uintptr_t parent = 0;
+        if (!read_uptr(uptr_to_void(cur), sizeof(std::uintptr_t), parent)) {
+            return false;
+        }
+        cur = parent;
+    }
+    return false;
+}
+
+void emit_place_err(DWORD owner_id, const char* stage, CarryErr err) {
+    std::array<char, 160> msg{};
+    const int n = _snprintf(msg.data(), msg.size(), "event=df_place_err owner_id=%lu stage=%s err=%u", owner_id, stage,
+                            static_cast<unsigned>(err));
+    emit_fmt_event(msg.data(), n, msg.size());
+}
+
+struct RawRbTree {
+    void* head = nullptr;
+    std::size_t size = 0;
+};
+
+struct RbNodeHeader {
+    void* left = nullptr;
+    void* parent = nullptr;
+    void* right = nullptr;
+    std::uint8_t color = 1;
+    std::uint8_t is_nil = 1;
+};
+
+class EngineSetGuard {
+  public:
+    EngineSetGuard(SetClearFn clear_fn, RawRbTree* tree) : clear_fn_(clear_fn), tree_(tree) {
+    }
+    EngineSetGuard(const EngineSetGuard&) = delete;
+    EngineSetGuard& operator=(const EngineSetGuard&) = delete;
+    EngineSetGuard(EngineSetGuard&&) = delete;
+    EngineSetGuard& operator=(EngineSetGuard&&) = delete;
+    ~EngineSetGuard() {
+        if (clear_fn_ != nullptr && tree_ != nullptr && tree_->head != nullptr) {
+            clear_fn_(tree_, tree_);
+            tree_->head = nullptr;
+            tree_->size = 0U;
+        }
+    }
+
+  private:
+    SetClearFn clear_fn_;
+    RawRbTree* tree_;
+};
+
+struct PlaceQueryLayout {
+    std::size_t ent_size = 0U;
+    std::size_t set_off = 0U;
+};
+
+class PlaceQueryGuard {
+  public:
+    PlaceQueryGuard(PlaceEntDtorFn dtor_fn, unsigned char* buf, PlaceQueryLayout layout)
+        : dtor_fn_(dtor_fn), buf_(buf), layout_(layout) {
+    }
+    PlaceQueryGuard(const PlaceQueryGuard&) = delete;
+    PlaceQueryGuard& operator=(const PlaceQueryGuard&) = delete;
+    PlaceQueryGuard(PlaceQueryGuard&&) = delete;
+    PlaceQueryGuard& operator=(PlaceQueryGuard&&) = delete;
+    ~PlaceQueryGuard() {
+        if (buf_ == nullptr) {
+            return;
+        }
+        if (dtor_fn_ != nullptr) {
+            for (std::size_t i = constructed_; i > 0U; --i) {
+                dtor_fn_(buf_ + ((i - 1U) * layout_.ent_size) + layout_.set_off);
+            }
+        }
+        static_cast<void>(HeapFree(GetProcessHeap(), 0UL, buf_));
+    }
+    void mark_constructed(std::size_t count) {
+        constructed_ = count;
+    }
+
+  private:
+    PlaceEntDtorFn dtor_fn_;
+    unsigned char* buf_;
+    PlaceQueryLayout layout_;
+    std::size_t constructed_ = 0U;
+};
+
+struct PlacementRawResult {
+    RawMsvcVec eff{};
+    std::uint32_t reason = 0U;
+};
+
+CarryErr resolve_snap_flag(const CarryoverState& st, const void* obj_type, const void* player, PlacementReq req,
+                           bool& out_has_snap) {
+    out_has_snap = false;
+    std::uint16_t snap_comp_id = kInvalidCompId;
+    if (!read_direct_comp_id(st, AddrId::kTypeCompIdSnap, snap_comp_id)) {
+        return CarryErr::kBadComponent;
+    }
+    const void* snap_comp = st.fns.get_type_comp(obj_type, snap_comp_id);
+    if (snap_comp == nullptr) {
+        return CarryErr::kOk;
+    }
+    const auto* req_ptr = static_cast<const unsigned char*>(snap_comp) + spec_off(st.spec, OffId::kSnapRequired);
+    if (!readable_range(req_ptr, 1U)) {
+        return CarryErr::kBadComponent;
+    }
+    if (*req_ptr == 0U) {
+        return CarryErr::kOk;
+    }
+    void* head = st.fns.engine_alloc(kRbNodeBytes);
+    if (head == nullptr) {
+        return CarryErr::kCallFailed;
+    }
+    const RbNodeHeader hdr{.left = head, .parent = head, .right = head, .color = 1U, .is_nil = 1U};
+    std::memcpy(head, &hdr, sizeof(hdr));
+    RawRbTree tree{.head = head, .size = 0U};
+    const EngineSetGuard set_guard(st.fns.set_clear, &tree);
+    const std::array<float, 3> pos3 = {req.x, req.y, 0.0F};
+    const float angle_rad = (req.facing_deg + kFacingQuarterTurnDeg) * kDegToRad;
+    st.fns.find_snap(obj_type, player, pos3.data(), angle_rad, &tree, nullptr);
+    out_has_snap = tree.size != 0U;
+    return CarryErr::kOk;
+}
+
+struct ResolvedPlaceInputs {
+    void* player = nullptr;
+    const void* obj_type = nullptr;
+};
+
+CarryErr resolve_placement_inputs(const CarryoverState& st, PlacementReq req, ResolvedPlaceInputs& out) {
+    void* player = find_game_object(st, req.owner_id);
+    if (player == nullptr) {
+        emit_place_err(req.owner_id, "owner_lookup", CarryErr::kBadObject);
+        return CarryErr::kBadObject;
+    }
+    const ObjMeta meta = read_obj_flags_and_id(st, player);
+    if (!meta.ok || meta.delete_pending || meta.id != req.owner_id) {
+        emit_place_err(req.owner_id, "owner_meta", CarryErr::kBadObject);
+        return CarryErr::kBadObject;
+    }
+    if (!is_verified_player(st, player)) {
+        emit_place_err(req.owner_id, "owner_rtti", CarryErr::kBadComponent);
+        return CarryErr::kBadComponent;
+    }
+    const void* obj_type = st.fns.get_object_type(req.type_name);
+    if (obj_type == nullptr) {
+        emit_place_err(req.owner_id, "type_lookup", CarryErr::kBadType);
+        return CarryErr::kBadType;
+    }
+    std::uint16_t struct_comp_id = kInvalidCompId;
+    if (!read_direct_comp_id(st, AddrId::kTypeCompIdStructure, struct_comp_id) ||
+        st.fns.get_type_comp(obj_type, struct_comp_id) == nullptr) {
+        emit_place_err(req.owner_id, "type_struct", CarryErr::kBadComponent);
+        return CarryErr::kBadComponent;
+    }
+    out = {.player = player, .obj_type = obj_type};
+    return CarryErr::kOk;
+}
+
+CarryErr op_check_structure_placement(PlacementReq req, PlacementCheckResult* out) {
+    const CarryoverState& st = carryover_state();
+    std::uint32_t region_id = kNoTacticalRegion;
+    if (out == nullptr || !st.armed.load(std::memory_order_acquire) || !is_tactical_instance(st) ||
+        !read_tactical_region_id(st, region_id) || region_id == kNoTacticalRegion) {
+        return CarryErr::kUnavailable;
+    }
+    if (!valid_placement_req(req)) {
+        return CarryErr::kBadRange;
+    }
+    ResolvedPlaceInputs resolved{};
+    if (const CarryErr in_err = resolve_placement_inputs(st, req, resolved); in_err != CarryErr::kOk) {
+        return in_err;
+    }
+    bool has_snap = false;
+    if (const CarryErr snap_err = resolve_snap_flag(st, resolved.obj_type, resolved.player, req, has_snap);
+        snap_err != CarryErr::kOk) {
+        emit_place_err(req.owner_id, "snap_query", snap_err);
+        return snap_err;
+    }
+    const PlaceQueryLayout layout{
+        .ent_size = spec_off(st.spec, OffId::kPlaceEntSize),
+        .set_off = spec_off(st.spec, OffId::kPlaceEntSet),
+    };
+    const std::size_t flags_off = spec_off(st.spec, OffId::kPlaceFlags);
+    auto* query_buf =
+        static_cast<unsigned char*>(HeapAlloc(GetProcessHeap(), HEAP_ZERO_MEMORY, flags_off + kPlaceFlagsBytes));
+    if (query_buf == nullptr) {
+        emit_place_err(req.owner_id, "query_alloc", CarryErr::kCallFailed);
+        return CarryErr::kCallFailed;
+    }
+    PlaceQueryGuard query_guard(st.fns.place_ent_dtor, query_buf, layout);
+    const std::array<float, 2> xy2 = {req.x, req.y};
+    const std::array<float, 3> rot3 = {0.0F, 0.0F, req.facing_deg + kFacingQuarterTurnDeg};
+    static_cast<void>(st.fns.place_ent_init(query_buf, resolved.player, resolved.obj_type, xy2.data(), rot3.data()));
+    query_guard.mark_constructed(1U);
+    for (std::size_t slot = 1U; slot < kPlaceSlotCount; ++slot) {
+        static_cast<void>(st.fns.place_ent_default(query_buf + (slot * layout.ent_size)));
+        query_guard.mark_constructed(slot + 1U);
+    }
+    query_buf[flags_off] = 1U;
+    query_buf[flags_off + 1U] = has_snap ? 1U : 0U;
+    query_buf[flags_off + 2U] = 0U;
+    query_buf[flags_off + 3U] = 0U;
+    PlacementRawResult raw{};
+    const EngineVecGuard eff_guard(st.fns.engine_free, &raw.eff);
+    const bool valid = st.fns.validate_place(query_buf, &raw);
+    *out = {
+        .valid = valid,
+        .reason_code = raw.reason,
+        .reason_text = placement_reason_name(raw.reason),
+    };
+    return CarryErr::kOk;
+}
+
 CarryErr op_set_object_health(SetHealthReq req) {
     const CarryoverState& st = carryover_state();
     if (!st.armed.load(std::memory_order_acquire)) {
@@ -1066,7 +1398,16 @@ bool bind_all_helpers(const ObserveHost& host, const CarryoverSpec& sp, HelperFn
            bind_helper(host, sp, HelperId::kGetConnectorPoints, fns.get_connector_points) &&
            bind_helper(host, sp, HelperId::kGetAdjacentEdges, fns.get_adjacent_edges) &&
            bind_helper(host, sp, HelperId::kGetObjectOnEdge, fns.get_object_on_edge) &&
-           bind_helper(host, sp, HelperId::kEngineFree, fns.engine_free);
+           bind_helper(host, sp, HelperId::kEngineFree, fns.engine_free) &&
+           bind_helper(host, sp, HelperId::kGetObjectType, fns.get_object_type) &&
+           bind_helper(host, sp, HelperId::kGetTypeComp, fns.get_type_comp) &&
+           bind_helper(host, sp, HelperId::kPlaceEntDefault, fns.place_ent_default) &&
+           bind_helper(host, sp, HelperId::kPlaceEntInit, fns.place_ent_init) &&
+           bind_helper(host, sp, HelperId::kPlaceEntDtor, fns.place_ent_dtor) &&
+           bind_helper(host, sp, HelperId::kFindSnap, fns.find_snap) &&
+           bind_helper(host, sp, HelperId::kValidatePlace, fns.validate_place) &&
+           bind_helper(host, sp, HelperId::kEngineAlloc, fns.engine_alloc) &&
+           bind_helper(host, sp, HelperId::kSetClear, fns.set_clear);
 }
 
 bool verify_hook_prologue(const ObserveHost& host, const HookSpec& h) {
@@ -1152,6 +1493,7 @@ DWORD arm_carryover(const ObserveHost* host, const carryover_spec::CarryoverSpec
         .get_object_health = &op_get_object_health,
         .get_trench_occupied = &op_get_trench_occupied,
         .get_trench_links = &op_get_trench_links,
+        .check_structure_placement = &op_check_structure_placement,
         .set_object_health = &op_set_object_health,
         .remove_structure = &op_remove_structure,
         .is_tactical_return = &op_is_tactical_return,
