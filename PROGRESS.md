@@ -1,4 +1,4 @@
-# V2 feature ledger · 21 December 2026 · day 7
+# V2 feature ledger · 22 December 2026 · day 8
 
 > **[20 Dec afternoon](OWNER-DECISIONS.md#20-dec--owner-rulings-afternoon).** No 22 Dec trial. P106b verified a stock terrain substitution, not a persistent front. Gemini owns the guarded DLL runs. Lead owns the Lua/XML rules, map data and ordinary play-tests. No native switch retries, changes to Steam or manual installation.
 
@@ -17,9 +17,16 @@
 ## Active slots
 
 1. **[Deep Front](docs/designs/deep-front.md#production-plan):** fixed maps by region and depth, then stock seasons. Preserve works and damage. Restored first on 18 Dec. Started 19 Dec 07:00:40 UTC, [P82](docs/tests/E72.md) exercised capture at 09:55. [P96/E86](docs/tests/E86.md): client crash. [S1](docs/tests/E93.md) lost the opponent after the [new trigger](ARCHITECTURE.md#switch-timing). Never launch the early seal. [Guarded DLL setup](OWNER-DECISIONS.md#20-dec--field-switch-and-lua-bridge), same mechanic. Defer wire. [P108i](docs/tests/advance.md) placed one trench. Visible damage, full networks, paid turning, both side entrances, depth reversal and save isolation remain. Check the full trench network next.
-2. **[Depot commissioning](PLAN.md#commissioning-a-depot) · [P122e](workers/P122-contract.md)** next expected mechanic, final N1 package by 22 Dec before the network control: one paid site, two locked turns and free manual commissioning. No replacement regions file. E28/E29 stay cut. No change to the growth deadline. The old AI clock is historical.
+2. **[Depot commissioning](PLAN.md#commissioning-a-depot)** · one timing retest on the unchanged P122e seal, original clock. After this and the network control, measure one campaign defence. The old AI clock is historical. No reload or promotion from the AI sample.
 
-## Latest results · 21 Dec UTC
+**Next candidate: depot delay, [P122f/E112](workers/P122-contract.md) on 22 Dec.** P122e stopped after about 70 seconds of enemy turn silence. E112 confirmed only the May transaction. Allow 240 seconds from the last input. Growth still at risk. P109a is a network check only.
+
+## Latest results · 22 Dec UTC
+
+- 00:09 · `v2-day8` on `3ca4df8e` privately staged. All 43 hashes verified. Same 41 mod files as Day 7. Not launched yet.
+- 00:06 · [P122e](workers/P122-contract.md) measured the second N1 package. Both sites 400. One purchase at Amiens, 6,000→5,600, named lock and zero pipeline. Uncertain enemy turn after defensive auto. Operator stop acknowledged, peak 74.875°C, drain and restoration, 67 files matched. No June or July. No further N1 kit. Original test clock 21 Dec 14:42:12 UTC, price tested by 23:07.
+
+## 21 Dec UTC
 
 - 23:07 · P122d framed all three towns. E112 confirmed Montdidier offered **Depot site (2 turns)** at 200 Gold, not 400. No purchase or month change. Normal exit, peak 74.25°C, removed and restored, 67 files matched. Compare the [stock price](docs/tests/preparation.md#why-the-1916-price-can-be-400) before the final test.
 - 22:29 · P122c reached May, 6,000 Gold, 2,000 Supply and 400 pipeline at Villers-Bretonneux. Neither empty site quoted. No initialization print, just as neither successful Bread run retained its request print. Use native records. Both must be in view before selection. No orders. Normal exit, peak 76.125°C, removed and restored, 67 files matched.
@@ -154,7 +161,7 @@
 
 - #400 medium/low: before using the C gate for an engine source, check the specific compiler/tidy diagnostics, standalone headers, plain C, letter case and vendor provenance. Keep Python checks in reserved directories and fix the outdated tidy fixture comment then. Resolve the vendor clone policy before adding a dependency. Merge master before submitting older branches: the formatter now needs `.clang-format` even though preflight doesn't name it. Step 0 now has first-party C++ sources, no vendor dependency. No lint waivers.
 
-- Master review `8d86c82`, 19 Dec: no AI or retired prototype work now. Before resuming, narrow the Picket adapter to typed read-only calls and check them against the engine API. Keep offset and salvage excluded from players. New ground rules must validate site and strip data from `*Data.lua`, not embed pilot coordinates. At the next runner change remove the spent P87 time exception and align `pan-south` documentation with [worker limits](workers/README.md). Both routes are closed.
+- Master review `8d86c82`, 19 Dec: no AI or retired prototype work now. Before resuming, narrow the Picket adapter to typed read-only calls and check them against the engine API. Keep offset and salvage excluded from players. New ground rules must validate site and strip data from `*Data.lua`, not embed pilot coordinates. Spent P87 window removed. [Worker limits](workers/README.md) govern panning.
 
 - Master review `83a4e82`, 18 Dec: keep the depot packaging/XML for historical reproduction, including its tests. On gameplay-driven reuse, factor the crossing card, faction and post into recipe data and move shared deployment helpers out of the legacy field module; use `_test_identity` for the retired wallet. Keep the strict snapshot identity check: no observed failure from a reader changing access time. No reopening frozen tools for cleanup.
 
