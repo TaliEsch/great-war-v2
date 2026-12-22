@@ -39,6 +39,7 @@ while IFS= read -r -d '' file; do
         tools/lua/V2_TESTStrategic.lua) vm=strategic ;;
         tools/lua/V2_TESTTactical.lua) vm=tactical ;;
         tools/lua/V2_TESTApproach.lua) vm=approach ;;
+        tools/lua/V2_TESTCompanies.lua) vm=companies ;;
         tools/lua/V2_TESTArrival.lua) vm=arrival ;;
         tools/lua/V2_TESTRoute.lua) vm=route ;;
         tools/lua/V2_TESTPersona.lua|tools/lua/V2_TESTPerception.lua) vm=pure ;;
@@ -209,6 +210,7 @@ check approach load approach
 check entry load entry
 check route map objectives load route
 check arrival arrival
+check companies companies
 check wallet map wallet rows
 check survey survey
 check sites
