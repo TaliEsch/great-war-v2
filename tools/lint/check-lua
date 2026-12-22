@@ -335,6 +335,9 @@ for i in {0..24}; do forbid "$i" 'return V2Engine'; done
 
 accept 26 'return V2Engine.Get_Object_Health(2)'
 accept 27 'return V2Engine.Consume_Tactical_Return()'
+accept 27 'return PG_Import("Libs.FrameUpdate")'
+reject incorrect_standard_library_use 'return PG_Import(1)' check_selene 27 -
+for i in 26 28 29 30; do forbid "$i" 'return PG_Import'; done
 for i in 26 27; do
     for bad in os io debug PGGame PGServer V2Engine.Safe_Invoke V2Engine.Set_Object_Health V2Engine.Remove_Structure; do
         forbid "$i" "return $bad"

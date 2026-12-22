@@ -28,7 +28,7 @@ The generated AI and upkeep test clocks above are historical. Both slots have cl
 
 ## Latest results · 22 Dec UTC
 
-- 12:41 · [P109e](docs/tests/landing.md#return-to-campaign): Gemini recorded 147 returned works, 46 selected including command, 52 joints. Server crash on May return after staging. Automatic launcher report, STOP 75, 76.5°C, 67/67, stock restored. No June or site query. Hold play. Post-load frame change offline only.
+- 12:41 · [P109e](docs/tests/landing.md#return-to-campaign): Gemini recorded 147 returned works, 46 selected including command, 52 joints. Server crash on May return after staging. Automatic launcher report, STOP 75, 76.5°C, 67/67, stock restored. No June or site query. Safety hold lifted 12:59. Post-load frame change offline only.
 - 11:57 · [P109d](docs/tests/landing.md): Gemini and Claude confirmed the fixed setup armed. The client froze at Frame 2 before any measurement. STOP, 75, peak 63.25°C, restored, 67/67. Hold P109e for guarded startup and input rehearsal.
 - 11:19 · [P127c](workers/P127-contract.md#p127c--settle-the-target-before-the-first-click): E117c confirmed one correct May forecast and dismissal. No broad Metz arrow, no right-click, transfer, payment or reload. Normal exit, peak 69.375°C, restored, 67/67. Close U2.
 - 11:04 · [P109c](docs/tests/landing.md): Gemini reports the private Step 4 configuration failed its startup check. No reading. Normal exit, peak 74.625°C, restored. Correct and check independently before another booking.

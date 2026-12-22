@@ -255,14 +255,17 @@ local function return_clock(e, options, loaded)
     end
     local link, replay = options.link, 0
     local function instrument()
+        local probe = {}
         for field, fn in pairs(link) do
+            probe[field] = fn
             if type(fn) == 'function' then
-                link[field] = function(...)
+                probe[field] = function(...)
                     replay = replay + 1
                     return fn(...)
                 end
             end
         end
+        e.V2Engine = probe
     end
     return function()
         local saved = e.V2_TESTSave
@@ -280,6 +283,7 @@ local function return_clock(e, options, loaded)
         tick()
         frame()
         confirm(replay == calls and e.V2_TESTSave == final)
+        e.V2Engine = link
     end
 end
 local function trial(options)
