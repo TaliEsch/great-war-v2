@@ -107,12 +107,11 @@ def _write_common_engine_logs(
     (logs / "InstanceLog_16000.txt").write_text("\n".join(server_lines) + "\n", encoding="utf-8")
     (logs / "InstanceErrorLog_16000.txt").write_text("", encoding="utf-8")
     (logs / "CrashLog.txt").write_text(
-        "[0x0002] 12-22-2026 12:01:30,000|Crash|EIP: 0x12F8B08\n" if server_crash else "",
+        "[0x0002] 12-22-2026 12:01:30,000|Crash|EIP: 0x00001234\n" if server_crash else "",
         encoding="utf-8",
     )
     launcher_lines = [
-        "[0x0003] 12-22-2026 12:00:01,000|DebugProcess: InstanceServerG64.exe[1a4] "
-        "Create Process: 1, processID: 420",
+        "[0x0003] 12-22-2026 12:00:01,000|DebugProcess: InstanceServerG64.exe[1a4] Create Process: 1, processID: 420",
         "[0x0003] 12-22-2026 12:00:02,000|DebugProcess: InstanceServerG64.exe[1a4] "
         "DebugProcessLauncherClass::Update_Version_From_Process -- Version: 1.0",
     ]
@@ -137,11 +136,11 @@ def _write_common_engine_logs(
     (logs / "ClientLauncher_0.txt").write_text("\n".join(launcher_lines) + "\n", encoding="utf-8")
 
 
-def _step0_log() -> str:
+def _step0_log(*, host_abi: int = 1, module_abi: int = 1) -> str:
     return (
         f"utc={UTC0} process=InstanceServerG64.exe pid=420 revision={REV40} build=17044257 "
         f"step=0 trigger=attach marker=1 path=1 match=1 pin_err=0\n"
-        f"host=1 host_abi=1 module=1 module_abi=1 hooks=0 shutdown=1\n"
+        f"host=1 host_abi={host_abi} module=1 module_abi={module_abi} hooks=0 shutdown=1\n"
     )
 
 
@@ -189,12 +188,12 @@ def _step3_log(*, blacklist: int = 1, extra_lines: list[str] | None = None) -> s
 def _step4_log(
     *,
     armed: int = 1,
-    hooks: int = 6,
     hook_err: str = "none",
-    swap_depth: int = 2,
-    swap_override: int = 1,
+    swap_spec: tuple[int, int, int] = (2, 1, 0),
     extra_lines: list[str] | None = None,
 ) -> str:
+    swap_depth, swap_override, swap_reverse = swap_spec
+    hooks = 6 if armed else 0
     lines = [
         f"utc={UTC0} process=InstanceServerG64.exe pid=420 revision={REV40} build=17044257 "
         f"step=4 trigger=attach marker=1 path=1 match=1 pin_err=0",
@@ -206,7 +205,7 @@ def _step4_log(
         lines.extend(
             [
                 f"utc={UTC1} event=bridge_attach vm=1 blacklist=1",
-                f"utc={UTC1} event=swap seq=1 stage=launch caller_rva=0x1000 reverse=0 obj_id=10 front=0 "
+                f"utc={UTC1} event=swap seq=1 stage=launch caller_rva=0x1000 reverse={swap_reverse} obj_id=10 front=0 "
                 f"read=ok rida=32 region=32 faction=ALLIED cur_stars={5 - swap_depth} max_stars=4 "
                 f"depth={swap_depth} front_age=17 battle_count=1 stock_marker=0 final_marker=0 "
                 f"stock_map=STOCK_MAP stock_crc=0x12345678 inst_valid=1 chosen_map=V2_MAP "
@@ -233,6 +232,14 @@ class DllCheckTests(unittest.TestCase):
             (ev0 / "loader").mkdir(parents=True)
             (ev0 / "loader" / "step0-420.log").write_text(_step0_log(), encoding="utf-8")
             self.assertEqual(self._grade(ev0, step=0).verdict, "PASS")
+
+            ev0_abi = Path(tmp) / "P104abi"
+            _write_common_engine_logs(ev0_abi, include_save=False)
+            (ev0_abi / "loader").mkdir(parents=True)
+            (ev0_abi / "loader" / "step0-420.log").write_text(_step0_log(host_abi=0), encoding="utf-8")
+            rep_abi = self._grade(ev0_abi, step=0)
+            self.assertEqual(rep_abi.verdict, "FAIL")
+            self.assertEqual(rep_abi.code, "ABI_MISMATCH")
 
             ev1 = Path(tmp) / "P105"
             _write_common_engine_logs(ev1, include_save=False, include_tactical_battle=True)
@@ -290,13 +297,19 @@ class DllCheckTests(unittest.TestCase):
             self.assertEqual(self._grade(ok_dir, step=4, expected_log_only=0).verdict, "PASS")
 
             for tag, line in (
-                ("links", f"utc={UTC2} event=df_links_err obj_id=74 reason=ERR_INCOMPLETE"),
-                ("place", f"utc={UTC2} event=df_place_err owner_id=9 reason=ERR_BAD_OWNER"),
+                ("links", f"utc={UTC2} event=df_links_err obj_id=74 stage=peer_vtable err=9 pt=0 peer=30"),
+                ("place", f"utc={UTC2} event=df_place_err owner_id=9 stage=type_lookup err=10"),
             ):
                 err_dir = Path(tmp) / f"P109_{tag}"
                 _write_common_engine_logs(err_dir)
                 (err_dir / "loader").mkdir(parents=True)
-                (err_dir / "loader" / "step4-420.log").write_text(_step4_log(extra_lines=[line]), encoding="utf-8")
+                log_path = err_dir / "loader" / "step4-420.log"
+                log_path.write_text(_step4_log(extra_lines=[line]), encoding="utf-8")
+                if tag == "links":
+                    parsed = dllcheck.parse_loader_file(log_path, "loader/step4-420.log")
+                    self.assertEqual(parsed.error_events[0].fields.get("err"), "9")
+                    self.assertEqual(parsed.error_events[0].fields.get("pt"), "0")
+                    self.assertEqual(parsed.error_events[0].fields.get("peer"), "30")
                 rep = self._grade(err_dir, step=4, expected_log_only=0)
                 self.assertEqual(rep.verdict, "FAIL", f"{tag} should fail C5 hygiene")
                 self.assertEqual(rep.code, "HYGIENE_ERROR")
@@ -305,18 +318,29 @@ class DllCheckTests(unittest.TestCase):
             _write_common_engine_logs(bad_swap)
             (bad_swap / "loader").mkdir(parents=True)
             (bad_swap / "loader" / "step4-420.log").write_text(
-                _step4_log(swap_depth=1, swap_override=1),
+                _step4_log(swap_spec=(1, 1, 0)),
                 encoding="utf-8",
             )
             rep_swap = self._grade(bad_swap, step=4, expected_log_only=0)
             self.assertEqual(rep_swap.verdict, "FAIL")
             self.assertEqual(rep_swap.code, "DEPTH_LT_2_OVERRIDDEN")
 
+            bad_rev = Path(tmp) / "P109_badrev"
+            _write_common_engine_logs(bad_rev)
+            (bad_rev / "loader").mkdir(parents=True)
+            (bad_rev / "loader" / "step4-420.log").write_text(
+                _step4_log(swap_spec=(2, 1, 1)),
+                encoding="utf-8",
+            )
+            rep_rev = self._grade(bad_rev, step=4, expected_log_only=0)
+            self.assertEqual(rep_rev.verdict, "FAIL")
+            self.assertEqual(rep_rev.code, "REVERSE_CALL_OVERRIDDEN")
+
             not_armed = Path(tmp) / "P109_unarmed"
             _write_common_engine_logs(not_armed)
             (not_armed / "loader").mkdir(parents=True)
             (not_armed / "loader" / "step4-420.log").write_text(
-                _step4_log(armed=0, hooks=0, hook_err="api_prologue"),
+                _step4_log(armed=0, hook_err="api_prologue"),
                 encoding="utf-8",
             )
             rep_unarmed = self._grade(not_armed, step=4, expected_log_only=0)
@@ -339,6 +363,18 @@ class DllCheckTests(unittest.TestCase):
             (empty_dir / "loader" / "step4-420.log").write_text(_step4_log(), encoding="utf-8")
             rep_empty = self._grade(empty_dir, step=4, expected_log_only=0)
             self.assertEqual(rep_empty.verdict, "INCONCLUSIVE")
+
+            srv_only = Path(tmp) / "P109srvonly"
+            (srv_only / "log").mkdir(parents=True)
+            (srv_only / "log" / "InstanceLog_16000.txt").write_text(
+                "[0x0002] 12-22-2026 12:00:04,000|Begin instance of FAR_STRATEGIC_CAMPAIGN_1916 with ID 1\n",
+                encoding="utf-8",
+            )
+            (srv_only / "loader").mkdir()
+            (srv_only / "loader" / "step4-420.log").write_text(_step4_log(), encoding="utf-8")
+            rep_srv = self._grade(srv_only, step=4, expected_log_only=0)
+            self.assertEqual(rep_srv.verdict, "INCONCLUSIVE")
+            self.assertEqual(rep_srv.code, "MISSING_ENGINE_LOGS")
 
 
 if __name__ == "__main__":

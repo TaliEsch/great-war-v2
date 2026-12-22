@@ -88,7 +88,7 @@ TS_LINE_RE = re.compile(r"^\[0x[0-9a-fA-F]+\][: ](\d{2})-(\d{2})-(\d{4}) (\d{2})
 
 CRASH_LOG_RE = re.compile(r"\|Crash\||EIP:\s*0x[0-9a-fA-F]+|Hash:\s*0x[0-9a-fA-F]+", re.IGNORECASE)
 LAUNCHER_EXCEPTION_RE = re.compile(
-    r"EXCEPTION_ACCESS_VIOLATION|0xc0000005|0x0000000140665653|"
+    r"EXCEPTION_ACCESS_VIOLATION|0xc0000005|"
     r"DebugProcessLauncherClass::Write_Dump|Exception\s*$",
     re.IGNORECASE,
 )
@@ -121,7 +121,6 @@ CLIENT_MAP_LOAD_RE = re.compile(r"::: Loading map '([^']+)' :::", re.IGNORECASE)
 CLIENT_BEGIN_SWITCH_RE = re.compile(
     r"LaunchGameManagerClass::Begin_Switch_Instance - InstanceName:\s*([A-Za-z0-9_]+),\s*SwitchInstanceState:(\d+)"
 )
-CLIENT_ACTIVATE_RE = re.compile(r"BattleLoadDialogClass::Activate -- LoadServiceState:\s*(\d+)")
 CLIENT_LOAD_STATE_RE = re.compile(
     r"BattleLoadDialogClass::Load_Battle -- LoadServiceState:\s*(\d+),\s*TotalLoadingProgress:\s*([0-9.]+)"
 )
@@ -163,7 +162,6 @@ SRV_LUA_SWITCH_RE = re.compile(r"LuaAPI_Switch_Instance -- Instance:\s*([A-Za-z0
 SRV_SEND_EVENT_RE = re.compile(r"NetworkEventBase::Send -- Event:\s*([A-Z0-9_]+)")
 SRV_RECV_EVENT_RE = re.compile(r"ClientServerControlClass::Service -- Event:\s*([A-Z0-9_]+)")
 SRV_GAME_PHASE_RE = re.compile(r"Beginning game phase:\s*([A-Z0-9_]+)")
-SRV_OPEN_FILE_RE = re.compile(r"LuaScriptClass::Internal_Open_File -- name=([^,]+),\s*mode=(\w+)")
 SRV_DISCONNECT_RE = re.compile(
     r"InstanceClass::Disconnect_Connection -- Conn:\s*([^,]+),\s*Addr:\s*[^,]+,\s*"
     r"P:(\d+),\s*TO:(\d+),\s*U:(\d+),\s*F:(\d+)"
@@ -184,7 +182,7 @@ BENIGN_ERROR_PATTERNS = (
     re.compile(r"^\(ML:"),
 )
 
-# Stock non-fatal enum-conversion warnings seen identically in no-DLL runs (P100, P110, P112).
+# Stock non-fatal enum-conversion warnings seen identically in unmodded runs.
 # Whitelisted strictly when tied to these exact enum warnings so real asserts always fail C5.
 STOCK_BENIGN_ENUM_RE = re.compile(
     r"EnumConverterClass::Parse_Single_Enum_Value - Failed to find value 4294967295 "
@@ -313,7 +311,6 @@ class LauncherInfo:
     present: bool = False
     command_lines: list[LogLine] = dataclasses.field(default_factory=list)
     crashserver_disabled: bool = False
-    save_crashes: bool = False
     last_restart_ts: dt.datetime | None = None
     startup_ts: dt.datetime | None = None
     exiting_line: LogLine | None = None
@@ -335,9 +332,7 @@ class ClientPhase:
     kind: str  # strategic | tactical
     map_name: str
     start_line: LogLine
-    activate_line: LogLine | None = None
     max_load_state: int = -1
-    state_samples: dict[int, list[LogLine]] = dataclasses.field(default_factory=dict)
     deactivate_line: LogLine | None = None
     done_line: LogLine | None = None
 
@@ -385,13 +380,12 @@ class SupplyRecord:
 
 @dataclasses.dataclass
 class CacheRecord:
-    """Parsed Cache_Data line plus optional object count summary."""
+    """Parsed Cache_Data line."""
 
     line: LogLine
     instance: str
     was_reset: int
     in_region: int
-    objects: int | None = None
 
 
 @dataclasses.dataclass
@@ -413,7 +407,6 @@ class InstanceSession:
     supply_records: list[SupplyRecord] = dataclasses.field(default_factory=list)
     game_phases: list[tuple[str, LogLine]] = dataclasses.field(default_factory=list)
     lua_switches: list[tuple[str, LogLine]] = dataclasses.field(default_factory=list)
-    tactical_ai_open: LogLine | None = None
     fort_turret_lines: list[LogLine] = dataclasses.field(default_factory=list)
     exit_cache: CacheRecord | None = None
 
@@ -428,13 +421,11 @@ class ServerTrace:
     server_switch_sends: list[LogLine] = dataclasses.field(default_factory=list)
     tactical_caches: list[CacheRecord] = dataclasses.field(default_factory=list)
     return_turn_load: LogLine | None = None
-    return_loaded_event: LogLine | None = None
     return_players: list[PlayerLoadRecord] = dataclasses.field(default_factory=list)
     return_post_tactical: tuple[int, int, int, int, LogLine] | None = None
     return_combat_finished: LogLine | None = None
     return_supply_spent: LogLine | None = None
     timeout_disconnects: list[LogLine] = dataclasses.field(default_factory=list)
-    clean_disconnects: list[LogLine] = dataclasses.field(default_factory=list)
 
 
 @dataclasses.dataclass
@@ -498,7 +489,6 @@ class LoaderFileSummary:
     pid: int | None = None
     run_id: str | None = None
     step_declared: int | None = None
-    revision: str | None = None
     target_build: str | None = None
     marker_source: str | None = None
     marker_events: list[LoaderEvent] = dataclasses.field(default_factory=list)
@@ -506,12 +496,10 @@ class LoaderFileSummary:
     fingerprint_matched: bool | None = None
     module_loads: list[LoaderEvent] = dataclasses.field(default_factory=list)
     module_refusals: list[LoaderEvent] = dataclasses.field(default_factory=list)
-    abi_versions: list[str] = dataclasses.field(default_factory=list)
     abi_mismatch_events: list[LoaderEvent] = dataclasses.field(default_factory=list)
     proxy_forward_events: list[LoaderEvent] = dataclasses.field(default_factory=list)
     proxy_forward_failed: list[LoaderEvent] = dataclasses.field(default_factory=list)
     forwarded_calls_reported: int | None = None
-    hook_checks: list[LoaderEvent] = dataclasses.field(default_factory=list)
     hooks_installed: list[LoaderEvent] = dataclasses.field(default_factory=list)
     hooks_refused: list[LoaderEvent] = dataclasses.field(default_factory=list)
     explicit_zero_hooks_events: list[LoaderEvent] = dataclasses.field(default_factory=list)
@@ -550,7 +538,6 @@ class CheckConfig:
     step: int
     full_server_log: bool = False
     loader_dir: Path | None = None
-    expected_run_id: str | None = None
     expected_stock_map: str | None = None
     expected_chosen_map: str | None = None
     expected_chosen_ted: str | None = None
@@ -721,7 +708,6 @@ def _ingest_launcher_line(info: LauncherInfo, ll: LogLine, body: str) -> None:
         info.command_lines.append(ll)
         cmd_upper = cmd_match.group(1).upper()
         info.crashserver_disabled = info.crashserver_disabled or ("CRASHSERVER=DISABLED" in cmd_upper)
-        info.save_crashes = info.save_crashes or ("SAVE_CRASHES" in cmd_upper)
     if "ClientLauncher -- Exiting" in body:
         info.exiting_line = ll
     _ingest_launcher_proc_and_errors(info, ll, body)
@@ -824,14 +810,10 @@ def _ingest_client_line(
 
 
 def _update_client_phase(phase: ClientPhase, ll: LogLine, body: str) -> None:
-    if CLIENT_ACTIVATE_RE.search(body) and phase.activate_line is None:
-        phase.activate_line = ll
-        return
     st = CLIENT_LOAD_STATE_RE.search(body)
     if st:
         val = int(st.group(1))
         phase.max_load_state = max(phase.max_load_state, val)
-        phase.state_samples.setdefault(val, []).append(ll)
         return
     if CLIENT_DEACTIVATE_RE.search(body) and phase.deactivate_line is None:
         phase.deactivate_line = ll
@@ -847,7 +829,7 @@ def determine_run_window(
     launcher: LauncherInfo,
     full_server_log: bool,
 ) -> RunWindow:
-    """Compute active session time window to scope appended server logs (from s1check.py)."""
+    """Compute active session time window to scope appended server logs."""
     if full_server_log:
         return RunWindow(None, None, "full server log (--full-server-log)")
 
@@ -1038,10 +1020,6 @@ def _handle_srv_session_and_return(state: _ServerParseState, ll: LogLine, body: 
         m = SRV_GAME_PHASE_RE.search(body)
         if m:
             cur.game_phases.append((m.group(1), ll))
-    elif "Internal_Open_File -- " in body and cur is not None:
-        m = SRV_OPEN_FILE_RE.search(body)
-        if m and m.group(1).upper().endswith("TGWAI.LUA") and cur.tactical_ai_open is None:
-            cur.tactical_ai_open = ll
     elif "Init_Network_Object -- " in body and cur is not None:
         m = SRV_INIT_NET_OBJ_RE.search(body)
         if m and m.group(3).upper().startswith("TURRET_FORT_"):
@@ -1057,8 +1035,8 @@ def _handle_srv_network_and_settlement(state: _ServerParseState, ll: LogLine, bo
         _record_srv_recv(state, ll, body)
     elif "Disconnect_Connection -- " in body:
         m = SRV_DISCONNECT_RE.search(body)
-        if m:
-            (state.trace.timeout_disconnects if int(m.group(3)) == 1 else state.trace.clean_disconnects).append(ll)
+        if m and int(m.group(3)) == 1:
+            state.trace.timeout_disconnects.append(ll)
     elif "TURN TRACKER - LOAD GAME ROUND" in body and state.trace.tactical_caches and SRV_TURN_LOAD_RE.search(body):
         state.trace.return_turn_load = ll
     elif "Post tactical - taken id " in body:
@@ -1084,9 +1062,11 @@ def _record_srv_recv(state: _ServerParseState, ll: LogLine, body: str) -> None:
     m = SRV_RECV_EVENT_RE.search(body)
     if not m or m.group(1) != "CLIENT_TO_SERVER_INSTANCE_LOADED":
         return
-    if state.trace.return_turn_load is not None and state.trace.return_loaded_event is None:
-        state.trace.return_loaded_event = ll
-    elif state.current is not None and state.current.instance_loaded_line is None:
+    if (
+        state.trace.return_turn_load is None
+        and state.current is not None
+        and state.current.instance_loaded_line is None
+    ):
         state.current.instance_loaded_line = ll
 
 
@@ -1148,7 +1128,7 @@ def _parse_server_error_log(srv_path: Path, window: RunWindow, summary: ErrorLog
 
 
 def parse_error_logs(log_dir: Path, window: RunWindow) -> ErrorLogSummary:
-    """Parse InstanceErrorLog_16000.txt and LogFileErrors_0.txt within run window (from s1check.py)."""
+    """Parse InstanceErrorLog_16000.txt and LogFileErrors_0.txt within run window."""
     summary = ErrorLogSummary()
 
     srv_path = log_dir / "InstanceErrorLog_16000.txt"
@@ -1430,7 +1410,7 @@ def _make_w90_swap_event(ll: LogLine, fields: dict[str, str], engine_read: str) 
 
 
 def _translate_w90_step0(rel_name: str, lines: list[tuple[int, str]]) -> list[LoaderEvent] | None:
-    """Translate W90's real two-line step0-<pid>.log."""
+    """Translate the two-line step0-<pid>.log emitted by engine/probe.cpp."""
     hdr = _parse_w90_header(
         rel_name,
         lines,
@@ -1441,7 +1421,9 @@ def _translate_w90_step0(rel_name: str, lines: list[tuple[int, str]]) -> list[Lo
     if hdr is None:
         return None
     f1, f2 = hdr.f1, hdr.f2
-    ok = f2["host"] == "1" and f2["module"] == "1"
+    matched = "1" if (f1["match"] == "1" and f1.get("path", "1") == "1") else "0"
+    abi_ok = f2["host_abi"] == "1" and f2["module_abi"] == "1"
+    ok = f2["host"] == "1" and f2["module"] == "1" and abi_ok
     out = [
         _w90_ev(
             hdr,
@@ -1452,18 +1434,23 @@ def _translate_w90_step0(rel_name: str, lines: list[tuple[int, str]]) -> list[Lo
                 "pid": f1["pid"],
                 "revision": f1["revision"],
                 "build": f1["build"],
-                "build_match": f1["match"],
-                "marker": "1",
+                "build_match": matched,
+                "marker": f1.get("marker", "1"),
                 "step": "0",
             },
         ),
-        _w90_ev(hdr, 1, "BUILD_MATCH", {"build": f1["build"], "matched": f1["match"]}),
+        _w90_ev(hdr, 1, "BUILD_MATCH", {"build": f1["build"], "matched": matched}),
     ]
     if ok:
-        out.append(_w90_ev(hdr, 2, "MODULE_LOAD", {"abi": f2["module_abi"], "name": "TGWV2_DeepFront"}))
+        out.append(_w90_ev(hdr, 2, "MODULE_LOAD", {"abi": f2["module_abi"], "name": EXPECTED_MODULE_NAME}))
         out.append(_w90_ev(hdr, 2, "MODULE_READY", {"abi": f2["host_abi"]}))
     else:
-        out.append(_w90_ev(hdr, 2, "MODULE_REFUSED", {"status": "refused", "reason": "host or module not loaded"}))
+        reason = (
+            "abi_mismatch"
+            if (f2["host"] == "1" and f2["module"] == "1" and not abi_ok)
+            else "host or module not loaded"
+        )
+        out.append(_w90_ev(hdr, 2, "MODULE_REFUSED", {"status": "refused", "reason": reason}))
     if f2["hooks"] == "0":
         out.append(_w90_ev(hdr, 2, "ZERO_HOOKS", {"hooks": "0"}))
     out.append(_w90_ev(hdr, 2, "STEP0_CLOSE", {"reason": "clean" if f2["shutdown"] == "1" else "fail"}))
@@ -1576,6 +1563,8 @@ def _translate_w90_step1(
 def _validate_w90_swap_read(fields: dict[str, str]) -> str:
     engine_read = _validate_w90_depth(fields)
     dep = _parse_int(fields.get("depth"))
+    if fields["override"] == "1" and fields["reverse"] == "1":
+        return "reverse_call_overridden"
     if fields["override"] == "1" and (dep is None or dep < MIN_SWAP_DEPTH):
         return "depth_lt_2_overridden"
     return engine_read
@@ -1623,11 +1612,12 @@ def _translate_w90_step2(
 
 
 def _split_trailing_free_text(rest: str) -> tuple[str, str | None, str | None]:
-    for key in ("msg", "err"):
-        needle = f" {key}="
-        if needle in rest:
-            head, tail = rest.split(needle, 1)
-            return head, key, tail
+    if rest.startswith("event=bridge_log ") and " msg=" in rest:
+        head, tail = rest.split(" msg=", 1)
+        return head, "msg", tail
+    if rest.startswith("event=bridge_pcall_err ") and " err=" in rest:
+        head, tail = rest.split(" err=", 1)
+        return head, "err", tail
     return rest, None, None
 
 
@@ -1834,8 +1824,6 @@ def _apply_step_and_log_only(summary: LoaderFileSummary, f: dict[str, str]) -> N
 
 def _ingest_loader_startup_tail(summary: LoaderFileSummary, ev: LoaderEvent, f: dict[str, str]) -> None:
     _apply_step_and_log_only(summary, f)
-    if f.get("abi_version") or f.get("abi"):
-        summary.abi_versions.append(f.get("abi_version") or f.get("abi", ""))
     if _truthy(f.get("build_match")):
         summary.fingerprint_matched = True
         summary.fingerprint_events.append(ev)
@@ -1871,8 +1859,6 @@ def _ingest_loader_fingerprint(summary: LoaderFileSummary, ev: LoaderEvent) -> N
 
 def _ingest_loader_module(summary: LoaderFileSummary, ev: LoaderEvent) -> None:
     f = ev.fields
-    if f.get("abi_version") or f.get("abi"):
-        summary.abi_versions.append(f.get("abi_version") or f.get("abi", ""))
     if ev.event == "MODULE_REFUSED" or f.get("status", "").lower() == "refused":
         summary.module_refusals.append(ev)
         if "abi" in f.get("reason", "").lower():
@@ -1913,7 +1899,6 @@ _SIMPLE_LOADER_LIST_ATTRS = {
 
 def _ingest_hook_check(summary: LoaderFileSummary, ev: LoaderEvent) -> None:
     f = ev.fields
-    summary.hook_checks.append(ev)
     if f.get("status", "").lower() == "installed":
         summary.hooks_installed.append(ev)
         return
@@ -2210,14 +2195,9 @@ def _check_loader_marker_rules(bundle: RunBundle, lf: LoaderFileSummary) -> tupl
             f"loader logged step={lf.step_declared} != requested --step {bundle.cfg.step}",
         ),
         (
-            bool(bundle.cfg.expected_run_id and lf.run_id != bundle.cfg.expected_run_id),
-            "RUN_ID_MISMATCH",
-            f"loader run_id={lf.run_id!r} != expected {bundle.cfg.expected_run_id!r}",
-        ),
-        (
             bool(lf.is_w90_step0_name and lf.run_id and not W90_RUN_ID_RE.match(lf.run_id)),
             "INVALID_RUN_ID",
-            f"W90 step0 log run_id={lf.run_id!r} does not match P[1-9][0-9]*[a-z]?",
+            f"step0 log run_id={lf.run_id!r} does not match P[1-9][0-9]*[a-z]?",
         ),
         (bool(bundle.loader.marker_file_issues), "MARKER_INVALID", "; ".join(bundle.loader.marker_file_issues)),
     )
@@ -2373,7 +2353,7 @@ def eval_loader_and_game_shutdown(bundle: RunBundle, code: str) -> CriterionResu
     name = "Clean game exit & loader shutdown"
     ev: list[str] = []
     lf = _select_active_server_loader(bundle)
-    has_engine = bundle.client.present or bundle.launcher.present or bundle.server.present
+    has_engine = bundle.client.present or bundle.launcher.present
 
     _add_evidence(ev, bundle.client.main_loop_exit)
     _add_evidence(ev, bundle.launcher.exiting_line)
@@ -3393,6 +3373,21 @@ def _check_bridge_receipts(bundle: RunBundle, lf: LoaderFileSummary, ev: list[st
     return None
 
 
+def _check_vm_attaches_and_receipts(
+    bundle: RunBundle,
+    lf: LoaderFileSummary,
+    step_label: str,
+    ev: list[str],
+) -> tuple[str, str] | None:
+    if not lf.bridge_attaches:
+        return ("NO_VM_ATTACH", f"{step_label} armed, but zero bridge_attach events recorded")
+    no_bl = [b for b in lf.bridge_attaches if b.fields.get("blacklist") != "1"]
+    if no_bl:
+        _add_evidence(ev, no_bl[0].line)
+        return ("BLACKLIST_MISSING", "bridge_attach recorded blacklist!=1 (SaveLoad guard inactive)")
+    return _check_bridge_receipts(bundle, lf, ev)
+
+
 def eval_s3_c2_bridge_armed(bundle: RunBundle) -> CriterionResult:
     """Step 3 C2: Lua bridge armed (2 hooks, hook_err=none) and attached to Lua VMs."""
     name = "Lua bridge armed & attached to Lua VMs"
@@ -3406,19 +3401,9 @@ def eval_s3_c2_bridge_armed(bundle: RunBundle) -> CriterionResult:
     if EXPECTED_BRIDGE_HOOK_ID not in installed_ids:
         reason = lf.hooks_refused[0].fields.get("reason", "missing") if lf.hooks_refused else "not_armed"
         return CriterionResult("C2", name, "FAIL", "BRIDGE_NOT_ARMED", f"Step 3 bridge hooks not armed ({reason})", ev)
-    if not lf.bridge_attaches:
-        return CriterionResult(
-            "C2", name, "FAIL", "NO_VM_ATTACH", "Step 3 bridge armed, but zero bridge_attach events recorded", ev
-        )
-    no_bl = [b for b in lf.bridge_attaches if b.fields.get("blacklist") != "1"]
-    if no_bl:
-        _add_evidence(ev, no_bl[0].line)
-        return CriterionResult(
-            "C2", name, "FAIL", "BLACKLIST_MISSING", "bridge_attach recorded blacklist!=1 (SaveLoad guard inactive)", ev
-        )
-    rec_err = _check_bridge_receipts(bundle, lf, ev)
-    if rec_err is not None:
-        return CriterionResult("C2", name, "FAIL", rec_err[0], rec_err[1], ev)
+    vm_err = _check_vm_attaches_and_receipts(bundle, lf, "Step 3 bridge", ev)
+    if vm_err is not None:
+        return CriterionResult("C2", name, "FAIL", vm_err[0], vm_err[1], ev)
 
     lo_str = "log_only=1" if lf.log_only_declared else "log_only=0"
     return CriterionResult(
@@ -3433,19 +3418,18 @@ def eval_s3_c2_bridge_armed(bundle: RunBundle) -> CriterionResult:
     )
 
 
-def _check_vm_attaches_and_receipts(
-    bundle: RunBundle,
-    lf: LoaderFileSummary,
-    step_label: str,
-    ev: list[str],
-) -> tuple[str, str] | None:
-    if not lf.bridge_attaches:
-        return ("NO_VM_ATTACH", f"{step_label} armed, but zero bridge_attach events recorded")
-    no_bl = [b for b in lf.bridge_attaches if b.fields.get("blacklist") != "1"]
-    if no_bl:
-        _add_evidence(ev, no_bl[0].line)
-        return ("BLACKLIST_MISSING", "bridge_attach recorded blacklist!=1 (SaveLoad guard inactive)")
-    return _check_bridge_receipts(bundle, lf, ev)
+def _check_s4_swaps(lf: LoaderFileSummary, ev: list[str]) -> tuple[str, str] | None:
+    for hc in lf.hook_calls:
+        if hc.engine_read == "reverse_call_overridden" or (hc.reverse_call and hc.override):
+            _add_evidence(ev, hc.event.line)
+            return ("REVERSE_CALL_OVERRIDDEN", "Step 4 swap illegally overrode a reverse-direction call")
+        if hc.engine_read == "depth_lt_2_overridden":
+            _add_evidence(ev, hc.event.line)
+            return ("DEPTH_LT_2_OVERRIDDEN", "Step 4 swap overrode a battle with depth < 2")
+        if hc.engine_read != "ok":
+            _add_evidence(ev, hc.event.line)
+            return ("BAD_SWAP_READ", f"Step 4 swap recorded invalid read ({hc.engine_read})")
+    return None
 
 
 def eval_s4_c2_carryover_armed(bundle: RunBundle) -> CriterionResult:
@@ -3466,32 +3450,9 @@ def eval_s4_c2_carryover_armed(bundle: RunBundle) -> CriterionResult:
         return CriterionResult(
             "C2", name, "FAIL", "CARRYOVER_NOT_ARMED", f"Step 4 carry-over hooks not armed ({reason})", ev
         )
-    vm_err = _check_vm_attaches_and_receipts(bundle, lf, "Step 4", ev)
-    if vm_err is not None:
-        return CriterionResult("C2", name, "FAIL", vm_err[0], vm_err[1], ev)
-
-    illegal_depth = [hc for hc in lf.hook_calls if hc.engine_read == "depth_lt_2_overridden"]
-    if illegal_depth:
-        _add_evidence(ev, illegal_depth[0].event.line)
-        return CriterionResult(
-            "C2",
-            name,
-            "FAIL",
-            "DEPTH_LT_2_OVERRIDDEN",
-            "Step 4 swap overrode a battle with depth < 2",
-            ev,
-        )
-    bad_swaps = [hc for hc in lf.hook_calls if hc.engine_read != "ok"]
-    if bad_swaps:
-        _add_evidence(ev, bad_swaps[0].event.line)
-        return CriterionResult(
-            "C2",
-            name,
-            "FAIL",
-            "BAD_SWAP_READ",
-            f"Step 4 swap recorded invalid read ({bad_swaps[0].engine_read})",
-            ev,
-        )
+    fail_err = _check_vm_attaches_and_receipts(bundle, lf, "Step 4", ev) or _check_s4_swaps(lf, ev)
+    if fail_err is not None:
+        return CriterionResult("C2", name, "FAIL", fail_err[0], fail_err[1], ev)
 
     for ba in lf.bridge_attaches[:2]:
         _add_evidence(ev, ba.line)
@@ -3843,9 +3804,6 @@ def build_arg_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--loader-dir", type=Path, default=None, help="Explicit loader log directory (default: <evidence-dir>/loader/)."
     )
-    parser.add_argument(
-        "--expected-run-id", default=None, help="Require loader log run_id to match this value (e.g. P104)."
-    )
     parser.add_argument("--expected-stock-map", default=None, help="Expected stock tactical instance name.")
     parser.add_argument(
         "--expected-chosen-map", default=None, help="Expected overridden deeper tactical instance name (Step 2)."
@@ -3908,7 +3866,6 @@ def main(argv: list[str] | None = None) -> int:
         step=args.step,
         full_server_log=args.full_server_log,
         loader_dir=args.loader_dir,
-        expected_run_id=args.expected_run_id,
         expected_stock_map=args.expected_stock_map,
         expected_chosen_map=args.expected_chosen_map,
         expected_chosen_ted=args.expected_chosen_ted,

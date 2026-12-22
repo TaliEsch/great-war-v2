@@ -6,6 +6,7 @@ From a clean repository root under heavy admission, set `TWWF_CHECK_ENV` to the 
 
 - `tools/engine/build "$private/fresh"` — absolute, nonexistent output under that directory. Builds the guarded [Step 0–4 extension](../../engine/README.md) (`version.dll`, `tgwv2_modules/TGWV2Host.dll`, `tgwv2_modules/TGWV2_DeepFront.dll`, `tgwv2_modules/TGWV2_LuaBridge.dll`). No install step and no private spec or map-table files included.
 - `tools/engine/test "$private"` — separate synthetic Wine run covering Step 0 load/export scenarios, Step 1 read-only observation/fail-closed hook scenarios, Step 2 depth >= 2 map-swap and fail-closed guard scenarios, Step 3 SaveLoad-safe Lua bridge / cross-VM KV / fail-closed prologue scenarios, and Step 4 combined carry-over primitive / occupied-trench refusal / tactical-return vs manual-reload scenarios. Use simple ASCII components and enough room for the marker path. Requires the isolated headless Wine binaries and GNU binutils on the development host.
+- `tools/engine/dllcheck.py <evidence-dir> --step {0,1,2,3,4}` — read-only evidence grader separating runner/loader/crash/hygiene health (`C0`–`C5`) from feature test contracts across Steps 0–4. Covered by offline synthetic fixture tests in `tools/engine/test_dllcheck.py`.
 - `tools/lint/check-c` separately enforces the C++ gate. None of these commands verifies gameplay.
 
 ## Invariants
