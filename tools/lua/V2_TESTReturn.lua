@@ -134,10 +134,38 @@ function V2_TESTReceive(link, onward)
             account(assert(sites, 'no shared history'))
         end
     end
+    local function totals(kept, prior, withdrawn)
+        local destroyed, captured = 0, 0
+        for _, work in ipairs(rule.census(slot.data.opening, cfg, runtime.util)) do
+            local area = withdrawn[work.id]
+            if area then
+                destroyed = destroyed + 1
+                if area == 'captured' then
+                    captured = captured + 1
+                end
+                local record = 'C3 destroyed ' .. work.id .. ' ' .. work.tag .. ' ' .. area
+                assert(link.Log('INFO', record) == true, 'missing withdrawal')
+            end
+        end
+        local summary = string.format(
+            'C3 left back=%d destroyed=%d captured=%d kept=%d F2=%d',
+            #prior,
+            destroyed,
+            captured,
+            kept,
+            kept + #prior + destroyed
+        )
+        assert(link.Log('INFO', summary) == true, 'missing counts')
+    end
     local function network(original)
         receipt('C2 network', original, slot.data.opening.rows)
         if onward then
-            local sites = rule.landing(paint, slot.data.opening, slot.data.report, ticket, cfg, runtime.util)
+            local inspect = cfg.controlHP == 800 and rule.landing or rule.march
+            local sites, _, prior, withdrawn =
+                inspect(paint, slot.data.opening, slot.data.report, ticket, cfg, runtime.util)
+            if prior then
+                totals(#sites.works, prior, withdrawn)
+            end
             assert(link.Log('INFO', 'C3 rear ' .. #sites.works .. ' ' .. #sites.inside) == true, 'no rear')
             onward(link, ticket, original, text, paint)
         end
@@ -185,10 +213,53 @@ function V2_TESTReceive(link, onward)
     crossing()
 end
 
-function Main()
-    V2_TESTOriginalMain()
-    if type(V2Engine) == 'table' and not pcall(V2_TESTReceive, V2Engine) then
-        pcall(V2Engine.KV_Clear)
-        pcall(V2Engine.Log, 'INFO', 'C2 campaign failed')
+-- The engine can still be fixing up restored objects when Main runs. Never
+-- import Settlement or inspect the bridge mailbox on that load stack. Engine
+-- timers cannot reliably be started in Main_Load (stock testsave.lua:123).
+function V2_TESTDispatch(link, onward, step)
+    local ok, fault = pcall(step, link, onward)
+    if not ok then
+        V2_TESTWaiting = nil
+        pcall(link.KV_Clear)
+        if onward and type(fault) == 'string' then
+            local reason = fault:match('(work %d+: [^:]+)$') or fault:match('([^:]+)$') or 'unknown'
+            pcall(link.Log, 'INFO', 'C3 reason ' .. reason:sub(-140):gsub('[^%w _.:/-]', '?'))
+        end
+        pcall(link.Log, 'INFO', onward and 'C3 campaign failed' or 'C2 campaign failed')
     end
+end
+
+function V2_TESTAfterLoad(link, onward)
+    local frames = PG_Import('Libs.FrameUpdate')
+    frames.Unregister_Function(V2_TESTFrame)
+    assert(not frames.Get_Registered_Funcs()[V2_TESTFrame], 'still armed')
+    assert(PG.IsLoad and link.Log('INFO', 'C2 post-load frame') == true, 'lost frame')
+    V2_TESTReceive(link, onward)
+end
+
+function V2_TESTFrame()
+    local waiting = V2_TESTWaiting
+    V2_TESTWaiting = nil
+    if waiting and type(V2Engine) == 'table' then
+        V2_TESTDispatch(V2Engine, waiting.onward, V2_TESTAfterLoad)
+    end
+end
+
+function V2_TESTArm(_, onward)
+    local frames = PG_Import('Libs.FrameUpdate')
+    assert(not V2_TESTWaiting and not frames.Get_Registered_Funcs()[V2_TESTFrame], 'pending load')
+    frames.Register_Function(V2_TESTFrame)
+    assert(frames.Get_Registered_Funcs()[V2_TESTFrame] == true, 'not armed')
+    V2_TESTWaiting = { onward = onward }
+end
+
+function V2_TESTBegin(onward)
+    V2_TESTOriginalMain()
+    if type(V2Engine) == 'table' then
+        V2_TESTDispatch(V2Engine, onward, PG.IsLoad and V2_TESTArm or V2_TESTReceive)
+    end
+end
+
+function Main()
+    V2_TESTBegin(nil)
 end

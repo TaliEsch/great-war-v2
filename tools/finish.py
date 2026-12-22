@@ -42,6 +42,7 @@ def build(*, winner, scale):
         "ai": (pkg.MEASURE_GUIDE, pkg.measure_archive, "test_entry"),
         "c6": (pkg.RELOAD_GUIDE, partial(pkg.advance_archive, mode="c6"), "front_memory"),
         "c4": (pkg.DAMAGE_GUIDE, partial(pkg.advance_archive, mode="c4"), "front_memory"),
+        "network": (pkg.LANDING_GUIDE, partial(pkg.advance_archive, mode="network"), "front_memory"),
         "landing": (pkg.LANDING_GUIDE, partial(pkg.advance_archive, mode="landing"), "front_memory"),
         "c3": (pkg.ADVANCE_GUIDE, pkg.advance_archive, "front_memory"),
         "c1": (pkg.REVISIT_GUIDE, pkg.revisit_archive, "front_memory"),
@@ -86,6 +87,7 @@ def build(*, winner, scale):
         "c6",
         "c4",
         "c3",
+        "network",
         "landing",
         "c1",
         "c2",
@@ -131,6 +133,7 @@ def _replay(root, reader, winner, scale, lua):
         "carry",
         "c1",
         "c3",
+        "network",
         "landing",
         "c4",
         "c6",
@@ -146,6 +149,7 @@ def _replay(root, reader, winner, scale, lua):
         "c5": ("offer", "11"),
         "c6": ("offer", "11"),
         "c4": ("offer", "11"),
+        "network": ("offer", "11"),
         "landing": ("offer", "11"),
         "c3": ("offer", "11"),
         "salvage": ("offer", "11"),
@@ -157,9 +161,10 @@ def _replay(root, reader, winner, scale, lua):
         subprocess.run([lua, "tools/lua/finish.lua", *paths, *controls[winner]], cwd=pkg.ROOT, check=True)
     if winner in {"upkeep", "commission", "bread", "drill", "recreate", "c2"}:
         game_data.check_xml(root, src)
-    if winner in {"landing", "c3", "c4", "c6", "c5", "deepfront"}:
+    if winner in {"network", "landing", "c3", "c4", "c6", "c5", "deepfront"}:
         game_data.check_xml(root, src)
-        subprocess.run([lua, "tools/lua/ground.lua", paths[1], paths[0], "second"], cwd=pkg.ROOT, check=True)
+        field = "network" if winner == "network" else "second"
+        subprocess.run([lua, "tools/lua/ground.lua", paths[1], paths[0], field], cwd=pkg.ROOT, check=True)
     if winner in {"approach", "sites", "joints"}:
         paths.reverse()
     subprocess.run(
@@ -196,6 +201,7 @@ if __name__ == "__main__":
             "upkeep",
             "c1",
             "c3",
+            "network",
             "landing",
             "c4",
             "deepfront",

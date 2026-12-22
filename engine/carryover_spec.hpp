@@ -77,8 +77,8 @@ enum class OffId : std::uint8_t {
     kPlaceFlags = 18,
 };
 
-// Runtime-loaded Deep Front carry-over specification (schema=5).
-// Public source carries no build-specific RVAs, vtable RVAs, struct offsets, or prologues.
+// Runtime-loaded Deep Front carry-over specification (schema=5; engine/specs/carryover.spec per 22 Dec
+// OWNER-DECISIONS.md). C++ source carries no build-specific RVAs, vtable RVAs, struct offsets, or prologues.
 struct CarryoverSpec {
     unsigned long schema = 0;
     unsigned long build = 0;

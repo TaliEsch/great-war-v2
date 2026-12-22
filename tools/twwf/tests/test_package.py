@@ -1980,6 +1980,40 @@ class FinishTest(unittest.TestCase):
             self.assertEqual((out / "INSTALL.md").read_bytes(), package.git("show", rev + ":docs/tests/landing.md"))
             self.assertEqual(package.readback(received[0]), package.landing_files(rev))
 
+    def test_network_is_bound_to_the_baked_field_and_never_grants_supply(self):
+        with (
+            daily_workspace() as (rev, _),
+            patch.object(package, "_allied_instance", return_value="CAMPAIGN_STRATEGIC_ALLIES_01"),
+            patch("tools.maps.mapformat.advance.baked", return_value={}) as bake,
+        ):
+            out = package.WORK / "TEST"
+            out.mkdir()
+            received = []
+            name, _ = package.advance_archive(rev, out, received.append, mode="network")
+            bake.assert_called_once_with(
+                package.WORK / "network",
+                package.git("show", rev + ":maps/bezonvaux/network.json"),
+                package.git("show", rev + ":maps/bezonvaux/salient.json"),
+                package.WORK / "game/ModTools/src",
+            )
+            self.assertEqual(name.name, f"V2-TEST-c3-{rev[:12]}.zip")
+            files = package.readback(received[0])
+            control = package.landing_files(rev)
+        folder = package.LUA + "MapScripts/"
+        self.assertEqual(
+            files.keys() - control.keys(),
+            {folder + f"V2_TEST{part}.lua" for part in ("Wound", "Place", "Line", "Deploy")},
+        )
+        self.assertEqual(ET.fromstring(files[META]).findtext("ModInfo/Name"), "V2_TEST network")
+        data = files[package.LUA + "V2/Mechanics/carryData.lua"]
+        for item in (b"roster = true", b"controlHP = 401.5", b"shift = 22400", b"nextY = -9980", b"northY = 12420"):
+            self.assertIn(item, data)
+        self.assertIn(b"require('MapScripts.V2_TESTWound')", files[folder + "V2_FrontA.lua"])
+        self.assertIn(b"require('MapScripts.V2_TESTLine')", files[folder + "V2_FrontB.lua"])
+        self.assertFalse(any(b"GiveTacticalSupply" in data for data in files.values()))
+        self.assertEqual([k for k, v in files.items() if b"Set_Object_Health" in v], [folder + "V2_TESTWound.lua"])
+        self.assertEqual([k for k, v in files.items() if b"Get_Trench_Links" in v], [folder + "V2_TESTLinks.lua"])
+
     def test_landing_read_only(self):
         with patch.object(package, "_allied_instance", return_value="CAMPAIGN_STRATEGIC_ALLIES_01"):
             files = package.landing_files("HEAD")

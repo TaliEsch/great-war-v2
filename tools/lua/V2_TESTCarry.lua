@@ -157,6 +157,9 @@ local function arm(link, read, sides, swept, wound, links, deployment)
             assert(link.Log('INFO', 'C6 dug ' .. site.line) == true, 'missing dig')
         else
             site = rule.original(first.report, cfg, runtime.util)
+            if cfg.roster then
+                assert(link.Log('INFO', 'C3 control ' .. site.line) == true, 'missing control')
+            end
         end
         wound('begin', site.id, cfg.controlHP)
     end
@@ -262,8 +265,15 @@ return function(offer, read, swept, wound, links, control)
         return home(read, wound, control)
     end
     return function(a, b, sides)
-        if type(V2Engine) == 'table' and not pcall(arm, V2Engine, read, sides, swept, wound, links) then
-            pcall(V2Engine.Log, 'INFO', 'C2 arm failed')
+        if type(V2Engine) == 'table' then
+            local ok, reason = pcall(arm, V2Engine, read, sides, swept, wound, links)
+            if not ok then
+                if type(reason) == 'string' and reason:match('no empty control$') then
+                    pcall(V2Engine.Log, 'INFO', 'C3 control none')
+                else
+                    pcall(V2Engine.Log, 'INFO', 'C2 arm failed')
+                end
+            end
         end
         return offer(a, b, sides)
     end
