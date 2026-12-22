@@ -177,6 +177,7 @@ local function start_upkeep(options, e, subscriptions)
     end
     if options.restore then
         e.V2_State = options.restore
+        e.TGWStrategicEventManager.PlayerTurnActive = not options.enemyTurn
         -- Loaded games restore the subscriptions; registering again is a bug.
         for kind, signal in pairs({
             enemy = 'ServerAITurnStart',
@@ -300,7 +301,7 @@ local function trial(options)
                     local m = e.TGWStrategicEventManager
                     m.PlayerID, m.PlayerFaction, m.AIPlayer = 1, 'Faction1_Strategic', 2
                     m.ConqueredRegions = {}
-                    m.PlayerTurnActive, m.TutorialActive = true, false
+                    m.PlayerTurnActive, m.TutorialActive = m.PlayerTurnActive ~= false, false
                     m.StartingTurn, m.EventTurnTracker, m.StoredPlayerEvents = round, round, {}
                 end
             end

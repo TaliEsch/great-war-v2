@@ -293,6 +293,7 @@ return function(trial, confirm, source)
         local e, marks, subs = trial({
             upkeep = setup,
             restore = saved,
+            enemyTurn = f.enemyTurn,
             round = f.round,
             fail = f.fault == 'subscribe' and 'round' or nil,
         })
@@ -434,7 +435,9 @@ return function(trial, confirm, source)
         invalidate(fault, f, e)
         f.signal('enemy')
         if fault == 'paidReload' then
-            reload(f, e, 'paid')
+            f.enemyTurn, f.fire = true, nil
+            local resumed = start(f, save(e))
+            confirm(not resumed.V2_State and not f.fire and #f.dialogs == 1)
         elseif fault == 'late' then
             e.TGWStrategicEventManager.PlayerTurnActive = false
             f.signal('ownership')

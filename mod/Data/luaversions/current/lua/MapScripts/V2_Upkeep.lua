@@ -196,6 +196,10 @@ end
 -- Do not interrupt a battle or the AI. Announce a cancellation on the
 -- current player turn if possible, otherwise with the June statement.
 function V2_Cancel(defer)
+    local manager = TGWStrategicEventManager
+    if PG.IsLoad and (not manager or manager.PlayerTurnActive ~= true) then
+        defer = true
+    end
     V2_Opening, V2_State, V2_Intro = nil, nil, nil
     V2_Statement = 'TEXT_V2_UPKEEP_STOP'
     if not defer then
