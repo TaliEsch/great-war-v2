@@ -11,6 +11,7 @@ local function mailbox(confirm, fault)
         if
             fault == 'log failure' and msg:match('^C2 work 2 ')
             or fault == 'strip log' and msg:match('^C3 strip ')
+            or fault == 'joint log' and msg:match('^C2 joint 2 ')
             or fault == 'lost receipt' and msg:match('^C6 reload 2 ')
         then
             return false
@@ -68,7 +69,10 @@ end
 
 local function imports(confirm, env, root, path, load, damaged, source)
     env.require = function(key)
-        if key == 'MapScripts.V2_TESTSettlement' then
+        if key == 'MapScripts.V2_TESTClaims' then
+            confirm(env.V2Engine.roster)
+            return load(root .. 'V2_TESTClaims.lua', env)
+        elseif key == 'MapScripts.V2_TESTSettlement' then
             return load(root .. 'V2_TESTSettlement.lua', env)
         end
         confirm(key:match('^V2%.[%a%.]+$'))
@@ -101,6 +105,46 @@ local function imports(confirm, env, root, path, load, damaged, source)
     end
 end
 
+local function communication(trench, failure, roster, away, b)
+    local pathName = failure == 'unknown comm' and 'UNKNOWN' or 'TEST_03'
+    local comm = trench(19, 'COMMUNICATION_TRENCH_TRIANGLE_' .. pathName, 2000, 12000)
+    if failure == 'split' then
+        comm.y = 5279.9921875
+    end
+    if roster then
+        away.owner, comm.owner = b, b
+    end
+    return comm
+end
+
+local function paint(api, failure)
+    local flags = { [-9569] = 4, [9614] = 8, [2890] = 32, [-4780] = 64, [-7660] = 16, [8180] = 2, [-240] = 4 }
+    function api.Get_Terrain_Region_Bits_At_Location(x, y)
+        if not failure then
+            return flags[x] or 32
+        end
+        if x == 3380 and y == 13219.9921875 then
+            return failure == 'bad mask' and 2 ^ 32 or -2147483647
+        elseif x == -4780 and y == -361 then
+            return 2147483649
+        elseif x == -7660 and y == 12420 then
+            return 1
+        end
+        return 0
+    end
+    function api.Get_Terrain_Region_Name(bit)
+        if not failure then
+            local labels = { 'Allied_Home', 'Allied_01', 'Allied_02', 'German_Home', 'German_01', 'German_02' }
+            return 'Capturable_Region_' .. labels[bit]
+        end
+        if bit == 31 then
+            return failure == 'bad label' and 'invalid\nname' or 'Capturable_Region_German_01'
+        elseif bit == 0 then
+            return 'Road'
+        end
+    end
+end
+
 local function battle(confirm, path, source, link, failure, host_fixture, factory, advance, damaged)
     local load, sandbox, restricted = host_fixture(source)
     local env = restricted and restricted:new():get_sandbox_env() or sandbox()
@@ -120,10 +164,9 @@ local function battle(confirm, path, source, link, failure, host_fixture, factor
         return item
     end
     local west, east = wing(17, 1460.0234375), wing(18, 5300.03125)
-    local pathName = failure == 'unknown comm' and 'UNKNOWN' or 'TEST_03'
-    local comm = trench(19, 'COMMUNICATION_TRENCH_TRIANGLE_' .. pathName, 2000, 12000)
+    local comm = communication(trench, failure, link.roster, away, b)
     if link.roster then
-        away.owner, comm.owner = b, b
+        paint(api, failure)
     end
     function api.Get_Object_By_Name(name)
         return name == 'PLAYER_COMMAND_TRENCH' and home or away
@@ -133,6 +176,13 @@ local function battle(confirm, path, source, link, failure, host_fixture, factor
         set.objects = { home, first, other, away }
         if link.roster then
             set.objects[5] = comm
+            local gun = failure == 'unknown spur' and 'UNKNOWN' or 'MG_GERMAN_03'
+            set.objects[6] = trench(20, 'TRENCH_SPUR_' .. gun, 1000, 10000)
+            set.objects[7] = trench(21, 'TRENCH_SPUR_MORTAR_GERMAN', 1610, 10000)
+            set.objects[8] = trench(22, 'TRENCH_SPUR_OBS_BALLOON_CP', 1100, 9000)
+            for i = 6, 8 do
+                set.objects[i].owner = b
+            end
         elseif link.connected then
             set.objects[5], set.objects[6] = west, east
         end
@@ -411,18 +461,96 @@ end
 local function same_network(result, boot, confirm)
     local data = result.root.slots.carry.data
     local rows = data.report.rows
-    confirm(#rows == 5 and rows[1]:find('15|H|F1|', 1, true) == 1)
+    confirm(rows[6]:match('^20|M03|F2|') and rows[6]:match('#0:19:0$'))
+    confirm(rows[7]:match('^21|T|F2|') and rows[7]:match('#$'))
+    confirm(rows[8]:match('^22|O|F2|') and rows[8]:match('#$'))
+    confirm(#rows == 8 and rows[1]:find('15|H|F1|', 1, true) == 1)
     confirm(rows[2]:match('#0:19:1$') and rows[4]:match('^16|H|F2|'))
-    confirm(rows[5]:match('^19|C03|F2|') and rows[5]:match('#1:13:0$'))
+    confirm(rows[5]:match('^19|C03|F2|') and rows[5]:match('#0:20:0,1:13:0$'))
     local again = boot(result).root.slots.carry.data
     for i, row in ipairs(rows) do
         confirm(row == data.opening.rows[i] and row == again.report.rows[i] and row == again.opening.rows[i])
     end
 end
 
+local function branches(link, fault)
+    local reverse = { id = 13, point = 0 }
+    local branch = { id = 19, point = 1 }
+    function link.Get_Trench_Links(id)
+        if fault == 'unknown link' and id == 16 then
+            return nil, 'ERR_INCOMPLETE: trench neighbour missing reciprocal point'
+        elseif fault == 'partial code' and id == 16 then
+            return nil, 'ERR_INCOMPLETE9: not a valid code'
+        end
+        assert(id ~= 22, 'balloon queried')
+        if id == 20 and fault ~= 'extra end' then
+            return { { point = 0, links = { { id = 19, point = 0 } } } }
+        elseif id == 21 then
+            return { { point = 0, links = {} } }
+        end
+        local outward = id == 19 and { { id = 20, point = 0 } } or {}
+        local backward = id == 19 and fault ~= 'one way'
+        return {
+            { point = 0, links = id == 13 and { branch } or outward },
+            { point = 1, links = backward and { reverse } or {} },
+        }
+    end
+    return reverse
+end
+
+local function check_rejection(fault, log, confirm)
+    local codes = {
+        ['unknown link'] = '16 ERR_INCOMPLETE',
+        ['partial code'] = '16 UNKNOWN',
+        ['extra end'] = '20 INVALID_POINTS',
+    }
+    if codes[fault] then
+        confirm(log[#log - 2] == 'Line roster unreadable ' .. codes[fault], fault)
+        local row = fault == 'extra end' and '20|M03|F2|' or '16|H|F2|'
+        confirm(log[#log - 1]:find('Line roster rejected ' .. row, 1, true) == 1, fault)
+    end
+end
+
+local function shared_receipts(result, boot, log, fault, confirm)
+    if fault == 'split' then
+        confirm(result and log[#log - 16] == 'C2 shared 16 5 0 2')
+        confirm(log[#log - 10] == 'C2 boundary 1 13:0>19:1' and log[#log - 9] == 'C2 boundary 2 20:0>19:0')
+        same_network(result, boot, confirm)
+        return
+    elseif fault == 'joint log' then
+        confirm(result and log[#log] == 'C2 campaign failed' and log[#log - 1] == 'C2 joint 1 13:0>19:1')
+        return
+    elseif fault then
+        confirm(not result and log[#log] == 'C2 campaign failed', fault)
+        return
+    end
+    confirm(result, log[#log])
+    confirm(log[#log - 17] == 'C2 shared 16 6 2 0')
+    confirm(log[#log - 15] == 'C2 site 2 16 work -8380' and log[#log - 11] == 'C2 site 6 22 work -11800')
+    confirm(log[#log - 10] == 'C2 joint 1 13:0>19:1' and log[#log - 9] == 'C2 joint 2 19:0>20:0')
+    same_network(result, boot, confirm)
+end
+
+local function territory(log, fault, confirm)
+    local n = #log
+    if not fault then
+        confirm(log[n - 18] == 'C2 mask AL1 4' and log[n] == 'C2 centres 8')
+        return nil
+    end
+    if fault == 'bad mask' or fault == 'bad label' then
+        confirm(log[n] == 'C2 claims failed')
+        return nil
+    end
+    confirm(log[n - 14] == 'C2 mask AL1 0' and log[n - 11] == 'C2 mask DE2 2147483649')
+    confirm(log[n - 9] == 'C2 mask 13 2147483649' and log[n - 7] == 'C2 mask 16 1')
+    confirm(log[n - 2] == 'C2 region 0 Road' and log[n - 1] == 'C2 region 31 Capturable_Region_German_01')
+    confirm(log[n] == 'C2 centres 8')
+    return fault
+end
+
 local function network(context, trial, fault)
     local confirm = context.confirm
-    local link, log, settle = mailbox(confirm)
+    local link, log, settle = mailbox(confirm, fault)
     link.roster = true
     local function boot(saved)
         return trial({
@@ -434,28 +562,45 @@ local function network(context, trial, fault)
         }).V2_TESTSave
     end
     local saved = boot(nil)
-    local reverse = { id = 13, point = 0 }
-    local branch = { id = 19, point = 1 }
-    function link.Get_Trench_Links(id)
-        if fault == 'unknown link' and id == 16 then
-            return nil, 'ERR_MISSING'
-        end
-        local backward = id == 19 and fault ~= 'one way'
-        return {
-            { point = 0, links = id == 13 and { branch } or {} },
-            { point = 1, links = backward and { reverse } or {} },
-        }
-    end
+    local reverse = branches(link, fault)
     battle(confirm, context.path, context.source, link, fault, context.host, context.factory)
-    if fault == 'one way' or fault == 'unknown link' or fault == 'unknown comm' then
+    local late = {
+        ['bad mask'] = true,
+        ['bad label'] = true,
+        ['joint log'] = true,
+        ['no opening'] = true,
+        broken = true,
+        split = true,
+    }
+    if fault and not late[fault] then
         confirm(not link.cache and log[#log] == 'C2 arm failed', fault)
+        check_rejection(fault, log, confirm)
         return
     end
     confirm(link.cache, log[#log])
+    local scan = fault
+    fault = territory(log, fault, confirm)
     if fault == 'broken' then
         reverse.id = 14
     end
+    local start = #log
     link.cache()
+    if scan ~= 'broken' then
+        local receipt
+        for i = start + 1, #log do
+            if log[i]:match('^C2 rear ') then
+                confirm(not receipt)
+                receipt = log[i]
+            end
+        end
+        if not scan then
+            confirm(receipt == 'C2 rear 6 2', receipt)
+        elseif not fault then
+            confirm(not receipt)
+        else
+            confirm(receipt == 'C2 rear blocked', receipt)
+        end
+    end
     if fault == 'broken' then
         confirm(not link.KV_Get('c2.out') and log[#log] == 'C2 field failed')
         return
@@ -465,19 +610,27 @@ local function network(context, trial, fault)
     end
     settle()
     local result = boot(saved)
-    if fault then
-        confirm(not result and log[#log] == 'C2 campaign failed', fault)
-        return
-    end
-    confirm(result, log[#log])
-    same_network(result, boot, confirm)
+    shared_receipts(result, boot, log, fault, confirm)
 end
 
 local function special(context, trial, mode)
     local source = context.source
     if mode == 'c2' or not source then
         network(context, trial)
-        for _, fault in ipairs({ 'one way', 'unknown link', 'unknown comm', 'broken', 'no opening' }) do
+        for _, fault in ipairs({
+            'one way',
+            'unknown link',
+            'partial code',
+            'unknown comm',
+            'unknown spur',
+            'extra end',
+            'broken',
+            'no opening',
+            'joint log',
+            'split',
+            'bad mask',
+            'bad label',
+        }) do
             network(context, trial, fault)
         end
         if source then

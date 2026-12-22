@@ -342,4 +342,41 @@ function hooks.briefing(runtime, root, event)
     return phase or 5
 end
 
+---@class UpkeepState: V2RuleState
+---@field stage? string
+---@field before? integer
+---@field alliedLine? string
+---@field germanLine? string
+---@class UpkeepEvent: V2Event
+---@field owners string
+---@field allies integer
+---@field central integer
+---@field frenchGold integer
+---@field germanGold integer
+
+-- A fresh transition, never a previously saved request, may reach the private payer.
+---@param runtime V2Runtime
+---@param root V2Root
+---@param event UpkeepEvent
+---@return string, integer?
+function hooks.billing(runtime, root, event)
+    local slot, kind = root.slots.upkeep, event.kind
+    local function stage()
+        assert(not slot.disabled, 'billing disabled')
+        local data = slot.data
+        ---@cast data UpkeepState
+        return data.stage
+    end
+    local prior = stage()
+    runtime.core.dispatch(runtime, root, event)
+    local current = stage()
+    assert(current and root.round == event.round and current ~= prior, 'no transition')
+    if kind == 'enemy' and prior == 'armed' and current == 'central' then
+        return current, 120
+    elseif kind == 'round' and prior == 'paid' and current == 'allies' then
+        return current, 120
+    end
+    return current
+end
+
 return hooks
