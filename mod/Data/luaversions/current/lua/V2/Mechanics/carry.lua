@@ -1083,21 +1083,26 @@ local function compare(site, live, first, ids, damaged)
 end
 
 -- Feed back one row per May label, not just the last handle returned. After
--- the direct reads, require four independent field censuses. Spend the check
+-- the direct reads, require five independent field censuses. Spend the check
 -- before parsing so a mismatch cannot be repaired by retrying it.
 ---@param sites V2SharedGround
 ---@param cfg V2CarryData
 ---@param util V2Util
 ---@return fun(phase: string, rows: table<integer, string>): integer?, number?, number?
 function rule.muster(sites, cfg, util)
+    assert(configured(cfg, util) and cfg.roster, 'not a roster')
     local order = sequence(sites)
     for _, site in ipairs(sites.works) do
         if site.original.id == sites.command then
             table.insert(order, 1, site)
         end
     end
-    assert(#order == #sites.works and #order > 1 and #sites.outside == 0, 'open network')
-    local after = { pristine = 'ready', ready = 'immediate', immediate = 'settled' }
+    assert(
+        #order == #sites.works and #order > 1 and #sites.outside == 0 and order[1].original.id == sites.command,
+        'open network'
+    )
+    local restored = { immediate = true, settled = true, battle = true }
+    local after = { pristine = 'ready', ready = 'immediate', immediate = 'settled', settled = 'battle' }
     ---@type string?
     local expected = 'build'
     local count, first = 0, {}
@@ -1123,7 +1128,13 @@ function rule.muster(sites, cfg, util)
             local site = order[i]
             local key = site.original.id
             local live = assert(current[key], 'missing work')
-            dx, dy = compare(site, live, first[key], ids, phase == 'immediate' or phase == 'settled')
+            if i == 1 then
+                assert(
+                    math.abs(live.x - cfg.nextX) <= 0.04 and math.abs(live.rawY - cfg.nextY) <= 0.04,
+                    'missed file HQ'
+                )
+            end
+            dx, dy = compare(site, live, first[key], ids, restored[phase])
             first[key] = first[key] or live
         end
         if building then
@@ -1135,7 +1146,7 @@ function rule.muster(sites, cfg, util)
             return order[count].original.id, dx, dy
         end
         expected = after[phase]
-        if phase == 'settled' then
+        if phase == 'settled' or phase == 'battle' then
             return count, changed, largest
         end
     end

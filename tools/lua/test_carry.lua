@@ -197,6 +197,12 @@ local function muster_cases(confirm, rule, cfg, util, network, moves)
     -- IDs change, including relative order. The new HQ takes the old gun's
     -- number. At a fork the canonical contact string also changes order.
     local ids = { [2] = 6, [3] = 71, [4] = 920, [5] = 23, [6] = 44, [7] = 45, [8] = 46 }
+    local invalid = util.copy(cfg)
+    invalid.roster = false
+    confirm(not pcall(rule.muster, network, invalid, util))
+    local orphan = util.copy(network)
+    orphan.command = 999
+    confirm(not pcall(rule.muster, orphan, cfg, util))
     local function run(fault, message)
         local visit = rule.muster(network, cfg, util)
         local rows, last = {}, nil
@@ -244,6 +250,10 @@ local function muster_cases(confirm, rule, cfg, util, network, moves)
             feed('immediate')
             local count, changed, largest = feed('settled')
             confirm(count == 7 and changed == 2 and largest == 0.03125)
+            local a, b, c = feed('battle')
+            confirm(a == count)
+            confirm(b == changed)
+            confirm(c == largest)
         end
         local ok, why = pcall(read)
         if message then
@@ -262,7 +272,7 @@ local function muster_cases(confirm, rule, cfg, util, network, moves)
             end
         end, message)
     end
-    reject(2, 2, '7660.03125', '7660.046875', 'missed site')
+    reject(2, 2, '7660.03125', '7660.046875', 'missed file HQ')
     reject(3, 2, '7660.03125', '7660', 'drift')
     reject(3, 3, 'C01', 'C02', 'changed design')
     reject(4, 4, '%-90|', '-89|', 'changed design')
@@ -275,6 +285,10 @@ local function muster_cases(confirm, rule, cfg, util, network, moves)
     reject('ready', 8, '^46|', '47|', 'drift')
     reject('immediate', 7, '011', '001', 'wrong damage')
     reject('settled', 7, '401.5', '800', 'wrong damage')
+    reject('battle', 7, '401.5', '800', 'wrong damage')
+    reject('battle', 3, '0:23:0,', '', 'changed joint')
+    reject('battle', 2, '7660.03125', '7660', 'drift')
+    reject(7, 7, '9179.9921875', '9180.0625', 'missed site')
     run(function(rows, _, k)
         if k == 7 then
             rows[4] = nil
