@@ -177,8 +177,12 @@ local function start_upkeep(options, e, subscriptions)
     end
     if options.restore then
         e.V2_State = options.restore
-        -- Loaded games restore the two subscriptions; registering again is a bug.
-        for kind, signal in pairs({ enemy = 'ServerAITurnStart', round = memory_signals.round }) do
+        -- Loaded games restore the subscriptions; registering again is a bug.
+        for kind, signal in pairs({
+            enemy = 'ServerAITurnStart',
+            round = memory_signals.round,
+            ownership = memory_signals.ownership,
+        }) do
             subscriptions[kind] = { name = signal, handler = e.V2_Signal, params = { kind = kind } }
         end
     end
@@ -295,6 +299,7 @@ local function trial(options)
                 if options.bread or options.upkeep then
                     local m = e.TGWStrategicEventManager
                     m.PlayerID, m.PlayerFaction, m.AIPlayer = 1, 'Faction1_Strategic', 2
+                    m.ConqueredRegions = {}
                     m.PlayerTurnActive, m.TutorialActive = true, false
                     m.StartingTurn, m.EventTurnTracker, m.StoredPlayerEvents = round, round, {}
                 end

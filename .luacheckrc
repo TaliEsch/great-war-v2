@@ -55,7 +55,7 @@ files['mod/Data/luaversions/current/lua/MapScripts/V2_Bread.lua'] = {
 files['mod/Data/luaversions/current/lua/MapScripts/V2_Upkeep.lua'] = {
     globals = {'Main','V2_Acknowledge','V2_Bill',
              'V2_Busy','V2_Delay','V2_DismissReceipt',
-             'V2_Frontier','V2_Initialize','V2_Intro',
+             'V2_Frontier','V2_Initialize','V2_Intro','V2_Opening','V2_EnemyTurn',
              'V2_LoadRuntime','V2_Period','V2_Players',
              'V2_Quote','V2_Receipt','V2_Report',
              'V2_Seen','V2_Signal','V2_State',
@@ -66,9 +66,9 @@ files['mod/Data/luaversions/current/lua/MapScripts/V2_Upkeep.lua'] = {
         PGGame = {fields = {'Get_Player_Faction','Get_Campaign_Game_Round','Get_Instance_Name',
              'Get_Campaign_Date_Year','Get_Campaign_Date_Month','Get_Player_Currency',
              'Get_Player_Strategic_Currency','Is_Player_Human','Get_Object_ID',
-             'Is_Object_Valid','Get_Object_Type_Name','Get_Object_Owner_Player',
+             'Is_Object_Valid','Get_Object_Type_Name','Get_Object_Owner_Player','Get_Environment_Player',
              'Create_ObjectSet','ObjectSet_Values','Collect_Objects_By_Classification'}},
-        TGWStrategicEventManager = {fields = {'PlayerID','AIPlayer','PlayerTurnActive','TutorialActive',
+        TGWStrategicEventManager = {fields = {'PlayerID','AIPlayer','PlayerTurnActive','TutorialActive','ConqueredRegions',
             'StartingTurn','IntroComplete','StoredPlayerEvents'}}
     }
 }

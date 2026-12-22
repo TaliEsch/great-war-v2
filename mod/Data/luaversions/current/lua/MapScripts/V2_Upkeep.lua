@@ -6,7 +6,11 @@ function V2_LoadRuntime()
     local config, hooks = require('V2.Config'), require('V2.Hooks')
     assert(not config.effects and not config.receipt, 'unexpected effects')
     config.enabled, config.log_prefix = true, 'V2 upkeep '
-    hooks.bindings = { { 'ServerAITurnStart', 'enemy' }, { 'ServerStrategicGameRoundAdvanced', 'round' } }
+    hooks.bindings = {
+        { 'ServerStrategicRegionOwnershipChanged', 'ownership' },
+        { 'ServerAITurnStart', 'enemy' },
+        { 'ServerStrategicGameRoundAdvanced', 'round' },
+    }
     local data = require('V2.Mechanics.upkeepData')
     ---@type V2Runtime
     local runtime = {
@@ -45,7 +49,11 @@ function V2_Players(util)
 end
 function V2_Frontier(cfg, util)
     local a, b, first, second, id = V2_Players(util)
-    local regions, seen = {}, {}
+    assert(not next(TGWStrategicEventManager.ConqueredRegions), 'territory changed')
+    local environment = PGGame.Get_Environment_Player()
+    local neutral = id(environment)
+    assert(neutral ~= first and neutral ~= second, 'ambiguous roles')
+    local regions, seen, shells = {}, {}, 0
     local set = PGGame.Create_ObjectSet()
     PGGame.Collect_Objects_By_Classification(set, 'StrategicRegion')
     for ref in PGGame.ObjectSet_Values(set) do
@@ -53,18 +61,19 @@ function V2_Frontier(cfg, util)
         local name = PGGame.Get_Object_Type_Name(ref):upper()
         assert(not seen[n] and not regions[name], 'duplicate')
         seen[n] = true
-        if cfg.spacers[name] then
+        local owner = PGGame.Get_Object_Owner_Player(ref)
+        local key = id(owner)
+        if key == neutral and owner == environment then
             regions[name] = '0'
-        else
-            local owner = PGGame.Get_Object_Owner_Player(ref)
-            local key = id(owner)
-            if key == first and owner == a then
-                regions[name] = '1'
-            elseif key == second and owner == b then
-                regions[name] = '2'
-            else
-                error('unknown owner')
+            if not cfg.spacers[name] then
+                shells = shells + 1
             end
+        elseif key == first and owner == a then
+            regions[name] = '1'
+        elseif key == second and owner == b then
+            regions[name] = '2'
+        else
+            error('unknown owner')
         end
     end
     local rows = {}
@@ -73,8 +82,16 @@ function V2_Frontier(cfg, util)
         rows[i] = assert(regions[name], 'missing town')
         regions[name] = nil
     end
-    for name in pairs(regions) do
-        assert(cfg.spacers[name], 'extra town')
+    for name in pairs(cfg.spacers) do
+        assert(regions[name] == '0', 'missing or held spacer')
+        regions[name] = nil
+    end
+    assert(not next(regions), 'extra town')
+    -- The engine can own the map objects without holding any territory. In that
+    -- case only the uninterrupted, pinned opening is known. Never infer a transfer.
+    if shells > 0 then
+        assert(shells == #rows and V2_Opening, 'unknown frontier')
+        return a, b, cfg.opening
     end
     return a, b, table.concat(rows)
 end
@@ -220,23 +237,32 @@ function V2_Report(name)
         pcall(V2_Delay, V2_Quote)
     end
 end
+function V2_EnemyTurn(data)
+    if not V2_State then
+        return
+    end
+    local stage = V2_State.slots.upkeep.data.stage
+    if stage == 'paid' or stage == 'settled' then
+        return
+    end
+    if type(data) ~= 'table' or next(data) then
+        V2_State = nil
+        return
+    end
+    V2_Bill('enemy', 18)
+end
 function V2_Signal(data, params)
+    if params and params.kind == 'ownership' and V2_State and V2_State.slots.upkeep.data.stage ~= 'settled' then
+        -- A transfer invalidates even an in-flight read. Do not replay either side.
+        V2_Opening, V2_State, V2_Intro = nil, nil, nil
+        V2_Statement = 'TEXT_V2_UPKEEP_STOP'
+        return
+    end
     if V2_Busy or not params then
         return
     end
     if params.kind == 'enemy' then
-        if not V2_State then
-            return
-        end
-        local stage = V2_State.slots.upkeep.data.stage
-        if stage == 'paid' or stage == 'settled' then
-            return
-        end
-        if type(data) ~= 'table' or next(data) then
-            V2_State = nil
-            return
-        end
-        V2_Bill('enemy', 18)
+        V2_EnemyTurn(data)
     elseif params.kind == 'round' then
         if type(data) ~= 'table' or data.Round ~= 19 then
             V2_State = nil
@@ -254,7 +280,7 @@ end
 
 function V2_Initialize()
     local saved = V2_State
-    V2_State, V2_Intro, V2_Statement = nil, nil, nil
+    V2_State, V2_Intro, V2_Statement, V2_Opening = nil, nil, nil, nil
     local runtime = V2_LoadRuntime()
     local round = PGGame.Get_Campaign_Game_Round()
     local root = runtime.hooks.start(
@@ -275,7 +301,7 @@ function V2_Initialize()
             V2_State = root
         end
     elseif round == 18 and PGServer.Server_Register_Strategic_Event_Closed(V2_Report) then
-        V2_State, V2_Intro = root, 'intro'
+        V2_State, V2_Intro, V2_Opening = root, 'intro', true
     end
 end
 function Main()

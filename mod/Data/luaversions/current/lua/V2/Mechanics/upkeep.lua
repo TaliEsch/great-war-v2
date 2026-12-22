@@ -116,6 +116,7 @@ local function verify(event, cfg)
         -- Only the observed stock defence or no intervention. No catch-up on a new front.
         assert(listed(event.allies) and own == a, 'changed budget')
     else
+        assert(event.germanGold == 6000, 'German purchases already started')
         assert(event.allies == 2000 and event.central == 2000 and own == a and their == b, 'unfunded')
     end
     if event.kind == 'quote' or event.kind == 'acknowledge' then

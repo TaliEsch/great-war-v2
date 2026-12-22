@@ -111,6 +111,24 @@ local function gates(source, confirm, rule, cfg)
 end
 local function census(game, fixture, fault, confirm)
     local names, owners = {}, {}
+    local function map_objects(set)
+        if fault == 'environment' or fault == 'mixed' then
+            for i in ipairs(fixture.towns) do
+                owners[i + 100] = 4
+            end
+            if fault == 'mixed' then
+                owners[101] = tonumber(fixture.opening:sub(1, 1))
+            end
+        end
+        for name in pairs(fixture.spacers) do
+            local id = 900 + #set
+            names[id], owners[id] = name, fault == 'held' and 2 or 4
+            set[#set + 1] = id
+        end
+        if fault == 'gap' then
+            set[#set] = nil
+        end
+    end
     game.Create_ObjectSet = function()
         return {}
     end
@@ -140,8 +158,10 @@ local function census(game, fixture, fault, confirm)
         if fault == 'extra' then
             names[101] = 'Strategic_Region_900'
         end
-        names[900] = assert(next(fixture.spacers))
-        set[#set + 1] = 900
+        map_objects(set)
+    end
+    game.Get_Environment_Player = function()
+        return 4
     end
     game.Get_Object_Type_Name = function(id)
         return names[id]
@@ -279,6 +299,7 @@ return function(trial, confirm, source)
         confirm(
             subs.enemy.name == 'ServerAITurnStart' and subs.round.name == 'ServerStrategicGameRoundAdvanced'
         )
+        confirm(subs.ownership.name == 'ServerStrategicRegionOwnershipChanged')
         local manager = e.TGWStrategicEventManager
         manager.StartingTurn = 18
         manager.IntroComplete = true
@@ -370,7 +391,49 @@ return function(trial, confirm, source)
     end
     once(false)
     once(true)
+    -- An all-environment map can stand for the initial layout only while
+    -- the same fresh game runs with no ownership signal or stock delta.
+    local function initial(fault)
+        local f = funds('environment')
+        local e = start(f)
+        confirm(#f.dialogs == 1 and e.V2_State)
+        if fault == 'reload' then
+            reload(f, e, 'armed')
+        elseif fault == 'transfer' then
+            f.signal('ownership')
+        elseif fault == 'delta' then
+            e.TGWStrategicEventManager.ConqueredRegions[32] = false
+        elseif fault == 'purchase' then
+            f.gold[2] = 5700
+        end
+        f.signal('enemy')
+        if fault == 'paidReload' then
+            reload(f, e, 'paid')
+        elseif fault == 'late' then
+            f.signal('ownership')
+        end
+        f.signal('enemy')
+        f.round = 19
+        f.signal('round')
+        f.signal('round')
+        if fault == 'ok' then
+            confirm(#f.writes == 2 and f.banks[1] == 1880 and f.banks[2] == 1880)
+            reload(f, e, 'settled')
+            f.signal('round')
+            confirm(#f.writes == 2)
+        elseif fault == 'paidReload' or fault == 'late' then
+            confirm(#f.writes == 1 and f.writes[1] == 2)
+        else
+            confirm(#f.writes == 0, fault)
+        end
+    end
+    for _, fault in ipairs({ 'ok', 'reload', 'transfer', 'delta', 'paidReload', 'purchase', 'late' }) do
+        initial(fault)
+    end
     for _, fault in ipairs({
+        'gap',
+        'mixed',
+        'held',
         'missing',
         'duplicate',
         'ambiguous',

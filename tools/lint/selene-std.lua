@@ -141,6 +141,7 @@ local signatures = {
     ['PGGame.Get_Object_ID'] = 'any',
     ['PGGame.Get_Object_Type_Name'] = 'any',
     ['PGGame.Get_Object_Classification'] = 'any',
+    ['PGGame.Get_Environment_Player'] = '',
     ['PGGame.Get_Object_Owner_Player'] = 'any',
     ['PGGame.Get_Object_X'] = 'any',
     ['PGGame.Get_Object_Y'] = 'any',

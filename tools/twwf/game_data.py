@@ -807,6 +807,7 @@ def check_lua(mod, stock, manual):
             "PGGame.Is_Object_Valid",
             "PGGame.Get_Object_Type_Name",
             "PGGame.Get_Object_Owner_Player",
+            "PGGame.Get_Environment_Player",
             "PGGame.Create_ObjectSet",
             "PGGame.ObjectSet_Values",
             "PGGame.Collect_Objects_By_Classification",
