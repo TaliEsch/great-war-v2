@@ -185,10 +185,49 @@ function V2_TESTReceive(link, onward)
     crossing()
 end
 
-function Main()
-    V2_TESTOriginalMain()
-    if type(V2Engine) == 'table' and not pcall(V2_TESTReceive, V2Engine) then
-        pcall(V2Engine.KV_Clear)
-        pcall(V2Engine.Log, 'INFO', 'C2 campaign failed')
+-- The engine can still be fixing up restored objects when Main runs. Never
+-- import Settlement or inspect the bridge mailbox on that load stack. Engine
+-- timers cannot reliably be started in Main_Load (stock testsave.lua:123).
+function V2_TESTDispatch(link, onward, step)
+    local ok = pcall(step, link, onward)
+    if not ok then
+        V2_TESTWaiting = nil
+        pcall(link.KV_Clear)
+        pcall(link.Log, 'INFO', onward and 'C3 campaign failed' or 'C2 campaign failed')
     end
+end
+
+function V2_TESTAfterLoad(link, onward)
+    local frames = PG_Import('Libs.FrameUpdate')
+    frames.Unregister_Function(V2_TESTFrame)
+    assert(not frames.Get_Registered_Funcs()[V2_TESTFrame], 'still armed')
+    assert(PG.IsLoad and link.Log('INFO', 'C2 post-load frame') == true, 'lost frame')
+    V2_TESTReceive(link, onward)
+end
+
+function V2_TESTFrame()
+    local waiting = V2_TESTWaiting
+    V2_TESTWaiting = nil
+    if waiting and type(V2Engine) == 'table' then
+        V2_TESTDispatch(V2Engine, waiting.onward, V2_TESTAfterLoad)
+    end
+end
+
+function V2_TESTArm(_, onward)
+    local frames = PG_Import('Libs.FrameUpdate')
+    assert(not V2_TESTWaiting and not frames.Get_Registered_Funcs()[V2_TESTFrame], 'pending load')
+    frames.Register_Function(V2_TESTFrame)
+    assert(frames.Get_Registered_Funcs()[V2_TESTFrame] == true, 'not armed')
+    V2_TESTWaiting = { onward = onward }
+end
+
+function V2_TESTBegin(onward)
+    V2_TESTOriginalMain()
+    if type(V2Engine) == 'table' then
+        V2_TESTDispatch(V2Engine, onward, PG.IsLoad and V2_TESTArm or V2_TESTReceive)
+    end
+end
+
+function Main()
+    V2_TESTBegin(nil)
 end

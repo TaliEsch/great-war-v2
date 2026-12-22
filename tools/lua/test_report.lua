@@ -714,6 +714,7 @@ local function landing(context, trial, fault, arrival)
             reload = saved ~= nil,
             link = link,
             roster = true,
+            frameFault = fault,
         }).V2_TESTSave
     end
     local saved = boot(nil)
@@ -721,6 +722,9 @@ local function landing(context, trial, fault, arrival)
     settle()
     local returned = boot(saved)
     if fault then
+        if fault:find('arm') or fault == 'lost drop' then
+            confirm(link.Is_Tactical_Return() and not returned.root.slots.carry.data.report)
+        end
         confirm(not link.KV_Get('c3.paint') and not link.KV_Get('c3.ticket'))
         confirm(requests == 0 and log[#log] == 'C3 campaign failed', fault)
         return
@@ -746,7 +750,7 @@ local function special(context, trial, mode)
         for problem in pairs(invalid) do
             landing(context, trial, nil, problem)
         end
-        for _, fault in ipairs({ 'loss', 'lost', 'bad mask', 'crossed' }) do
+        for _, fault in ipairs({ 'loss', 'lost', 'bad mask', 'crossed', 'lost arm', 'stale arm', 'lost drop' }) do
             landing(context, trial, fault)
         end
         if context.source then
@@ -839,7 +843,8 @@ return function(trial, confirm, path, source, host_fixture, factory, revisit, ad
         for i, row in ipairs(rows) do
             confirm(
                 log[3 + i] == 'C2 work ' .. i .. ' ' .. row
-                    and log[6 + i] == 'C2 return ' .. i .. ' ' .. row
+                    and log[6] == 'C2 post-load frame'
+                    and log[7 + i] == 'C2 return ' .. i .. ' ' .. row
                     and copy[i] == row
             )
         end
