@@ -28,6 +28,8 @@ The generated AI and upkeep test clocks above are historical. Both slots have cl
 
 ## Latest results · 22 Dec UTC
 
+- 13:54 · [P109g](docs/tests/landing.md): Gemini and Claude verified 44 separate positive answers on the old field, 146 works returned after one deferred frame and no mutations. Method only. P109f automatic Frame 2 STOP before any input, then g clean exit, 79°C peak, disabled crash uploads confirmed and hosts restored. The offline 560-row check matches 45 works and 50 joints using a simulated receiving field, not a live move.
+- 13:15 · [First network](docs/tests/landing.md#whole-line-acceptance-fixed-before-play): the first two May samples compared offline against synthetic landings, 44/45 and 46/52 sites/joints. No engine reads or placement. The #565 seal is a separate, read-only site test on the older field.
 - 12:41 · [P109e](docs/tests/landing.md#return-to-campaign): Gemini recorded 147 returned works, 46 selected including command, 52 joints. Server crash on May return after staging. Automatic launcher report, STOP 75, 76.5°C, 67/67, stock restored. No June or site query. Safety hold lifted 12:59. Post-load frame change offline only.
 - 11:57 · [P109d](docs/tests/landing.md): Gemini and Claude confirmed the fixed setup armed. The client froze at Frame 2 before any measurement. STOP, 75, peak 63.25°C, restored, 67/67. Hold P109e for guarded startup and input rehearsal.
 - 11:19 · [P127c](workers/P127-contract.md#p127c--settle-the-target-before-the-first-click): E117c confirmed one correct May forecast and dismissal. No broad Metz arrow, no right-click, transfer, payment or reload. Normal exit, peak 69.375°C, restored, 67/67. Close U2.

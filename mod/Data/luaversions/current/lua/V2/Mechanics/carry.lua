@@ -1052,6 +1052,106 @@ function rule.march(text, first, last, ticket, cfg, util)
     return sites, sequence(sites), prior
 end
 
+-- Compare the entire live prefix, including free ends and both directions of
+-- every established connection. May IDs are labels, never placement handles.
+local function present(work, ids)
+    local expected = {}
+    for _, edge in ipairs(work.peers) do
+        local other = ids[edge.peer]
+        if other then
+            local a, b = edge.key:match(':(%d)>' .. edge.peer .. ':(%d)$')
+            expected[#expected + 1] = a .. ':' .. other .. ':' .. b
+        end
+    end
+    table.sort(expected)
+    return table.concat(expected, ',')
+end
+
+-- One quantisation on landing, never again. Keep the first observed centre
+-- only in this validator. The original unrounded request stays in the packet.
+local function compare(site, live, first, ids, damaged)
+    local work = site.original
+    local state = damaged and site.final or work
+    local dx, dy = live.x - work.x, live.rawY - site.y
+    assert(math.abs(dx) <= 0.04 and math.abs(dy) <= 0.04, 'missed site')
+    assert(not first or live.id == first.id and live.x == first.x and live.rawY == first.rawY, 'drift')
+    assert(live.tag == work.tag and live.angle == work.angle, 'changed design')
+    assert(live.side == 'F1' and not live.occupied, 'wrong garrison')
+    assert(live.hp == state.hp and live.maximum == work.maximum and live.flags == state.flags, 'wrong damage')
+    assert(live.connections == present(work, ids), 'changed joint')
+    return dx, dy
+end
+
+-- Feed back one row per May label, not just the last handle returned. After
+-- the direct reads, require five independent field censuses. Spend the check
+-- before parsing so a mismatch cannot be repaired by retrying it.
+---@param sites V2SharedGround
+---@param cfg V2CarryData
+---@param util V2Util
+---@return fun(phase: string, rows: table<integer, string>): integer?, number?, number?
+function rule.muster(sites, cfg, util)
+    assert(configured(cfg, util) and cfg.roster, 'not a roster')
+    local order = sequence(sites)
+    for _, site in ipairs(sites.works) do
+        if site.original.id == sites.command then
+            table.insert(order, 1, site)
+        end
+    end
+    assert(
+        #order == #sites.works and #order > 1 and #sites.outside == 0 and order[1].original.id == sites.command,
+        'open network'
+    )
+    local restored = { immediate = true, settled = true, battle = true }
+    local after = { pristine = 'ready', ready = 'immediate', immediate = 'settled', settled = 'battle' }
+    ---@type string?
+    local expected = 'build'
+    local count, first = 0, {}
+    local changed, largest = 0, 0
+    return function(phase, rows)
+        local pending = expected
+        expected = nil
+        assert(pending and phase == pending, 'wrong census')
+        local building = phase == 'build'
+        if building then
+            count = count + 1
+        end
+        local n, current, ids, used = 0, {}, {}, {}
+        for key, row in pairs(rows) do
+            local live = assert(check(row, cfg, util), 'bad reading')
+            assert(not used[live.id], 'duplicate handle')
+            current[key], ids[key], used[live.id] = live, live.id, true
+            n = n + 1
+        end
+        assert(n == count, 'wrong count')
+        local dx, dy
+        for i = 1, count do
+            local site = order[i]
+            local key = site.original.id
+            local live = assert(current[key], 'missing work')
+            if i == 1 then
+                assert(
+                    math.abs(live.x - cfg.nextX) <= 0.04 and math.abs(live.rawY - cfg.nextY) <= 0.04,
+                    'missed file HQ'
+                )
+            end
+            dx, dy = compare(site, live, first[key], ids, restored[phase])
+            first[key] = first[key] or live
+        end
+        if building then
+            if dx ~= 0 or dy ~= 0 then
+                changed = changed + 1
+                largest = math.max(largest, math.abs(dx), math.abs(dy))
+            end
+            expected = count == #order and 'pristine' or 'build'
+            return order[count].original.id, dx, dy
+        end
+        expected = after[phase]
+        if phase == 'settled' or phase == 'battle' then
+            return count, changed, largest
+        end
+    end
+end
+
 local function valid_pair(state, cfg, util)
     for name in pairs(state) do
         if name ~= 'opening' and name ~= 'report' then
