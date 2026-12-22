@@ -1,4 +1,4 @@
-# V2 architecture · 21 December 2026
+# V2 architecture · 22 December 2026
 
 > **[20 Dec afternoon](OWNER-DECISIONS.md#20-dec--owner-rulings-afternoon).** No 22 Dec trial. P106b verified a stock terrain substitution, not a persistent front. Gemini owns the guarded DLL runs. Lead owns the Lua/XML rules, map data and ordinary play-tests. No native switch retries, changes to Steam or manual installation.
 
@@ -193,7 +193,7 @@ The retired [receipt experiment](docs/OBSERVER.md) only observed strategic repor
 
 ### Supply and research
 
-**N1 · private TEST only.** A new level 1 site has 0 capacity. An additional free upgrade supplies the original 400, with stock I–V shifted one level. The strategic entry delegates to stock and passes strategic builds, round changes and captures to V2 Core. Scope the effect to the town and expiry, never write Gold or Supply. Both factions must have the same unlock. The [private test](docs/tests/commission.md) leaves all 21 working Depot I IDs in the stock start. Check 105 town IDs and both sides’ starting discounts at seal time. No regions override. P122d displayed 200 for the 400-base site, despite its absence from the explicit discount list. The site is a variant of discounted Depot I. Raise only its own base to 600. Keep the working parent at 200 and check all three payments, including zero. Require native purchase records and the named effect in each town. Neither console prints nor script file loads prove a lock. Before integration check the AI buyer, saves, both factions and the higher tiers. [Test and limits](PLAN.md#commissioning-a-depot).
+**N1 · retired private TEST.** A new level 1 site has zero capacity. The intended free upgrade supplies the original 400, with stock I–V shifted one level. The strategic entry delegates to stock and passes builds, round changes and captures to V2 Core. Scope effects to town and expiry, never write Gold or Supply. Both factions share the unlock. Keep all 21 working Depot I IDs, 105 towns and both starting discounts. No regions override. Raising only the site base by 200 raised the offer by 200. The observed discount fits its parent Depot I. [P122e](docs/tests/commission.md) showed the named May lock, not expiry or commissioning. No integration, AI parity or save claim. [Limits](PLAN.md#commissioning-a-depot).
 
 **[Depot 1B](workers/W85.md) · 0.11 retired.** [E29](docs/tests/E29.md): neither empty slot offered the site. `tools.twwf.package` checked the zero-capacity site, both faction lists and storage unlock, and `UpgradesTo` stock I. [Source checks](workers/W85-report.md) are not proof of level zero acceptance or the [discount](docs/tests/preparation.md#why-the-1916-price-can-be-400). No change to prebuilt I, timing or effects.
 

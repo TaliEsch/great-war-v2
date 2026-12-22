@@ -1,8 +1,8 @@
-# V2 feature ledger · 21 December 2026 · day 7
+# V2 feature ledger · 22 December 2026 · day 8
 
 > **[20 Dec afternoon](OWNER-DECISIONS.md#20-dec--owner-rulings-afternoon).** No 22 Dec trial. P106b verified a stock terrain substitution, not a persistent front. Gemini owns the guarded DLL runs. Lead owns the Lua/XML rules, map data and ordinary play-tests. No native switch retries, changes to Steam or manual installation.
 
-**Mechanics verified in-game: 7** ([ledger](features.json)). Latest: [home front choices](docs/tests/E104.md) at 2026-12-21T01:13:00Z. Growth due **2026-12-23T01:13:00Z**. Better Ai test due **2026-12-20T08:57:53Z**. Depot Delay test due **2026-12-23T14:42:12Z**. Claude flags stalls to the owner.
+**Mechanics verified in-game: 7** ([ledger](features.json)). Latest: [home front choices](docs/tests/E104.md) at 2026-12-21T01:13:00Z. Growth due **2026-12-23T01:13:00Z**. Better Ai test due **2026-12-20T08:57:53Z**. Claude flags stalls to the owner.
 
 **Verified milestones (separate, no growth credit):** [P108w](docs/tests/line.md) kept two internal joints, the centre wound and French Supply (Codex confirmed). P108v failed exit. [P108o/p](docs/tests/restart.md) kept one wound through a full restart and advance (Gemini). [P108l](docs/tests/damage.md) kept one wound through deployment. [E107](docs/tests/E107.md) verified the two-step order rehearsal, not a turn. [P108i](docs/tests/advance.md#first-placement--20-dec) placed one intact Basic without cost on the second field (Gemini, confirmed by Claude). [P108h](docs/tests/revisit.md#first-return--20-dec) suppressed automatic copies, not new stock fort construction (Gemini, confirmed by Claude). [P108d/f](docs/tests/carry.md#first-battle-report--20-dec) preserved 96 real firing trenches as records after a full restart (Gemini, confirmed by Claude). [P107e/f](docs/tests/token.md#result--20-dec) recovered 16 KiB as short rows after a full restart (Gemini, confirmed by Claude). [P106b](OWNER-DECISIONS.md#20-dec--owner-rulings-afternoon) loaded stock 1918 instead of 1916 on Verdun → Metz with both sides, settled and returned to campaign (Gemini, confirmed by Claude). [E10](docs/tests/E10.md) ×40 A→B with [E11](docs/tests/E11.md) ×11 A→A matched control; [E17](docs/tests/E17.md) German surrender → attacking Great Victory → Thionville 4→3; [E24](docs/tests/E24.md) loaded VALE bounds and saw two German companies in the May Advanced trench (narrow scan only); [E23](docs/tests/E23.md) Four Layers loaded and one company moved (no per-file effect inferred); [E25](docs/tests/E25.md) a paid trench returned empty on VALE after a hold and accepted a fresh garrison; [E27](docs/tests/E27.md) matched June after a push to the hold, ruling out this selector; [E40](docs/tests/E40.md) and [E41](docs/tests/E41.md) accepted the HQ handover; [E46](docs/tests/E46.md) also accepted expiry timing, not the full run. [E57](docs/tests/E57.md) verified one infantry crossing on Slice 2, not the whole launch.
 
@@ -17,9 +17,16 @@
 ## Active slots
 
 1. **[Deep Front](docs/designs/deep-front.md#production-plan):** fixed maps by region and depth, then stock seasons. Preserve works and damage. Restored first on 18 Dec. Started 19 Dec 07:00:40 UTC, [P82](docs/tests/E72.md) exercised capture at 09:55. [P96/E86](docs/tests/E86.md): client crash. [S1](docs/tests/E93.md) lost the opponent after the [new trigger](ARCHITECTURE.md#switch-timing). Never launch the early seal. [Guarded DLL setup](OWNER-DECISIONS.md#20-dec--field-switch-and-lua-bridge), same mechanic. Defer wire. [P108i](docs/tests/advance.md) placed one trench. Visible damage, full networks, paid turning, both side entrances, depth reversal and save isolation remain. Check the full trench network next.
-2. **[Depot commissioning](PLAN.md#commissioning-a-depot) · [P122e](workers/P122-contract.md)** next expected mechanic, final N1 package by 22 Dec before the network control: one paid site, two locked turns and free manual commissioning. No replacement regions file. E28/E29 stay cut. No change to the growth deadline. The old AI clock is historical.
+2. **Better AI · campaign defence only.** After the network control on 22 Dec, measure the current opponent under pressure. No reload. No promotion from this sample. [Depot commissioning](PLAN.md#commissioning-a-depot) closed after P122e. The old AI clock is historical.
 
-## Latest results · 21 Dec UTC
+**Next candidate: Deep Front.** P109a on 22 Dec is a network check only. No run yet covers the whole player rule. Growth on 23 Dec is at high risk. Neither the cut nor a control resets the clock.
+
+## Latest results · 22 Dec UTC
+
+- 00:09 · `v2-day8` on `3ca4df8e` privately staged. All 43 hashes verified. Same 41 mod files as Day 7. Not launched yet.
+- 00:06 · [P122e](workers/P122-contract.md) measured the second N1 package. Both sites 400. One purchase at Amiens, 6,000→5,600, named lock and zero pipeline. Uncertain enemy turn after defensive auto. Operator stop acknowledged, peak 74.875°C, drain and restoration, 67 files matched. No June or July. No further N1 kit. Original test clock 21 Dec 14:42:12 UTC, price tested by 23:07.
+
+## 21 Dec UTC
 
 - 23:07 · P122d framed all three towns. E112 confirmed Montdidier offered **Depot site (2 turns)** at 200 Gold, not 400. No purchase or month change. Normal exit, peak 74.25°C, removed and restored, 67 files matched. Compare the [stock price](docs/tests/preparation.md#why-the-1916-price-can-be-400) before the final test.
 - 22:29 · P122c reached May, 6,000 Gold, 2,000 Supply and 400 pipeline at Villers-Bretonneux. Neither empty site quoted. No initialization print, just as neither successful Bread run retained its request print. Use native records. Both must be in view before selection. No orders. Normal exit, peak 76.125°C, removed and restored, 67 files matched.
