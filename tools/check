@@ -103,7 +103,10 @@ from tools.twwf.package import player_only
 player_only({str(path):path.read_bytes() for path in Path('mod').rglob('*') if path.is_file()})
 PY
 fi
-if want tools; then "$v/bin/python3" -B -m unittest discover -s tools/twwf/tests -t .; fi
+if want tools; then
+    "$v/bin/python3" -B -m unittest discover -s tools/twwf/tests -t .
+    "$v/bin/python3" -B -m unittest tools/engine/test_*.py
+fi
 want maps || exit 0
 # The old packages are namespace packages. Discovery from tools/ does not descend into them.
 # Portable fixtures use the grid radius alone. Independently verify it against private stock here.
