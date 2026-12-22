@@ -810,11 +810,28 @@ class FinishTest(unittest.TestCase):
             out.mkdir()
             package.upkeep_archive("HEAD", out, lambda root: game_data.check_xml(root, None))
             files = package.readback(out / package.TEST_ROOT)
-            self.assertEqual(len(files), 14)
-            (group,) = ET.fromstring(files[package.CONFIG]).find("ModConfig")
+            self.assertEqual(len(files), 15)
+            config = ET.fromstring(files[package.CONFIG]).find("ModConfig")
             self.assertEqual(
-                (group.tag, group.findtext("Entry")), ("AdditionalInstancesXMLFiles", "V2_Quartermaster.xml")
+                [(c.tag, c.findtext("Entry")) for c in config],
+                [
+                    ("AdditionalGameObjectXMLFiles", "V2_Upkeep.xml"),
+                    ("AdditionalInstancesXMLFiles", "V2_Quartermaster.xml"),
+                ],
             )
+            cards = ET.fromstring(files["Data/XML/V2_Upkeep.xml"])
+            self.assertEqual(
+                [card.get("Name") for card in cards],
+                [f"EVENT_V2_UPKEEP_{tag}" for tag in ("QUOTE", "FULL", "DEFENCE", "STOP")],
+            )
+            for card in cards:
+                panel = card.find("StrategicEventComponent")
+                self.assertEqual(panel.findtext("GUIEventStartPaneType"), "HistoricalReferenceEventPane")
+                self.assertEqual(panel.findtext("CompletionType"), "Auto")
+                self.assertEqual(panel.findtext("DisplayFromUnreadQueue"), "False")
+                self.assertEqual(panel.findtext("Objectives/Entry/ObjectiveType"), "DisplayOnly")
+                self.assertEqual(len(panel.find("FactionRewards")), 0)
+                self.assertIsNone(panel.find(".//Amount"))
             self.assertEqual(ET.fromstring(files[META]).findtext("ModInfo/Name"), "V2_TEST upkeep")
             self.assertEqual((out / "INSTALL.md").read_bytes(), Path(package.UPKEEP_GUIDE).read_bytes())
             rows_lua = files[package.LUA + "V2/Mechanics/upkeepData.lua"]

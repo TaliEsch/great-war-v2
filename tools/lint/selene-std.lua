@@ -148,6 +148,7 @@ local signatures = {
     ['PGGame.Get_Object_Facing'] = 'any',
     ['PGGame.Get_Player_Faction'] = 'any',
     ['PGGame.Get_Trench_Max_Occupation'] = 'any',
+    ['TGWStrategicEventManager.StartStrategicEvent'] = 'table string',
     ['PGServer.Modify_Player_Currency'] = 'any number',
     ['PGServer.Get_Current_Defender_Strategic_Region'] = '',
     ['PGServer.Get_Current_Front_Battle_Count'] = '',

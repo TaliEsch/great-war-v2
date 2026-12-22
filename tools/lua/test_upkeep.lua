@@ -262,7 +262,7 @@ local function territory(e, cfg, rule, source, confirm)
     confirm(not pcall(rule.front, cfg, { [999] = true }, { [999] = true }))
 end
 local function bind(e, f, source, confirm)
-    local g, s, m = e.PG_Import('Libs.PGGame'), e.PG_Import('Libs.PGServer'), e.PG_Import('Design.Misc')
+    local g, s = e.PG_Import('Libs.PGGame'), e.PG_Import('Libs.PGServer')
     g.Get_Instance_Name = function()
         return 'CAMPAIGN_STRATEGIC_ALLIES_01'
     end
@@ -294,6 +294,11 @@ local function bind(e, f, source, confirm)
         return data
     end
     census(g, e.require('V2.Mechanics.upkeepData'), f.fault, confirm)
+    s.Server_Register_Strategic_Event_Popped_Up = function(cb)
+        confirm(not e.PG.IsLoad)
+        f.shown = cb
+        return true
+    end
     s.Server_Register_Strategic_Event_Closed = function(cb)
         confirm(not e.PG.IsLoad)
         f.closed = cb
@@ -306,12 +311,23 @@ local function bind(e, f, source, confirm)
         confirm(timer == 29 and not repeating and seconds == 2)
         f.fire = callback
     end
-    m.DialogBox_Display_Popup = function(id, key, handler)
+    e.Start_Strategic_Event = function(key)
         f.dialogs[#f.dialogs + 1] = key
-        if f.fault ~= 'hidden' then
-            handler(id, 2)
-            handler(id, 2)
+        if key == 'EVENT_V2_UPKEEP_QUOTE' then
+            if f.fault ~= 'unseen' then
+                f.shown(key)
+            end
+            if f.fault == 'double' then
+                f.shown(key)
+            end
+            if f.fault ~= 'hidden' then
+                f.closed(key)
+            end
+            if f.fault == 'reclosed' then
+                f.closed(key)
+            end
         end
+        return true
     end
 end
 local function payment(e, f, source, confirm)
@@ -352,6 +368,13 @@ return function(trial, confirm, source)
             round = f.round,
             fail = f.fault == 'subscribe' and 'round' or nil,
         })
+        local manager = e.TGWStrategicEventManager
+        if not source then
+            manager.StartStrategicEvent = function(self, name)
+                confirm(self == manager and self.PlayerTurnActive)
+                e.Start_Strategic_Event(name)
+            end
+        end
         if f.fault == 'subscribe' then
             confirm(not next(subs) and not e.V2_State)
             return e, marks
@@ -360,10 +383,12 @@ return function(trial, confirm, source)
             subs.enemy.name == 'ServerAITurnStart' and subs.round.name == 'ServerStrategicGameRoundAdvanced'
         )
         confirm(subs.ownership.name == 'ServerStrategicRegionOwnershipChanged')
-        local manager = e.TGWStrategicEventManager
         manager.StartingTurn = 18
         manager.IntroComplete = true
         f.signal = function(kind)
+            if kind == 'round' and f.round == 19 then
+                manager.PlayerTurnActive = true
+            end
             local hook = subs[kind]
             hook.handler(kind == 'enemy' and {} or { Round = f.round }, hook.params)
         end
@@ -399,7 +424,7 @@ return function(trial, confirm, source)
         else
             confirm(not fresh.V2_State)
             f.fire()
-            confirm(f.dialogs[#f.dialogs] == 'TEXT_V2_UPKEEP_STOP')
+            confirm(f.dialogs[#f.dialogs] == 'EVENT_V2_UPKEEP_STOP')
         end
     end
     local function changed_bill(f, e)
@@ -442,7 +467,7 @@ return function(trial, confirm, source)
     local function once(defence)
         local f = funds()
         local e, marks = start(f)
-        confirm(f.dialogs[1] == 'TEXT_V2_UPKEEP_QUOTE' and #f.dialogs == 1, table.concat(marks, ';'))
+        confirm(f.dialogs[1] == 'EVENT_V2_UPKEEP_QUOTE' and #f.dialogs == 1, table.concat(marks, ';'))
         local rt, cfg = e.V2_LoadRuntime()
         gates(source, confirm, rt.modules[1].rule, cfg)
         territory(e, cfg, rt.modules[1].rule, source, confirm)
@@ -458,7 +483,8 @@ return function(trial, confirm, source)
         f.fire()
         confirm(#f.writes == 2 and f.writes[2] == 1 and f.banks[1] == (defence and 1780 or 1880))
         confirm(
-            #f.dialogs == 2 and f.dialogs[2] == (defence and 'TEXT_V2_UPKEEP_DEFENCE' or 'TEXT_V2_UPKEEP_FULL')
+            #f.dialogs == 2
+                and f.dialogs[2] == (defence and 'EVENT_V2_UPKEEP_DEFENCE' or 'EVENT_V2_UPKEEP_FULL')
         )
         start(f, f.attempt)
         f.signal('round')
@@ -477,7 +503,7 @@ return function(trial, confirm, source)
         elseif fault == 'transfer' then
             f.signal('ownership')
             f.fire()
-            confirm(f.dialogs[2] == 'TEXT_V2_UPKEEP_STOP')
+            confirm(f.dialogs[2] == 'EVENT_V2_UPKEEP_STOP')
         elseif fault == 'delta' then
             e.TGWStrategicEventManager.ConqueredRegions[32] = false
         elseif fault == 'purchase' then
@@ -506,7 +532,7 @@ return function(trial, confirm, source)
         f.signal('round')
         if fault ~= 'ok' then
             f.fire()
-            confirm(f.dialogs[2] == 'TEXT_V2_UPKEEP_STOP' and #f.dialogs == 2, fault)
+            confirm(f.dialogs[2] == 'EVENT_V2_UPKEEP_STOP' and #f.dialogs == 2, fault)
         end
         if fault == 'ok' then
             confirm(#f.writes == 2 and f.banks[1] == 1880 and f.banks[2] == 1880)
@@ -535,6 +561,9 @@ return function(trial, confirm, source)
         'extra',
         'sentinel',
         'hidden',
+        'double',
+        'reclosed',
+        'unseen',
         'subscribe',
     }) do
         local f = funds(fault)
@@ -546,7 +575,7 @@ return function(trial, confirm, source)
         end
         confirm(#f.writes == 0, fault)
         f.fire()
-        confirm(f.dialogs[#f.dialogs] == 'TEXT_V2_UPKEEP_STOP', fault)
+        confirm(f.dialogs[#f.dialogs] == 'EVENT_V2_UPKEEP_STOP', fault)
     end
     for _, fault in ipairs({ 'raised', 'silent', 'gold', 'other' }) do
         local f = funds(fault)
@@ -556,7 +585,7 @@ return function(trial, confirm, source)
         f.round = 19
         f.signal('round')
         f.fire()
-        confirm(#f.writes == 1 and f.dialogs[2] == 'TEXT_V2_UPKEEP_STOP', fault)
+        confirm(#f.writes == 1 and f.dialogs[2] == 'EVENT_V2_UPKEEP_STOP', fault)
     end
     for _, id in ipairs({ 1, 2 }) do
         local f = funds()

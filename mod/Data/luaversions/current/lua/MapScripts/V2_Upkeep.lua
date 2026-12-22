@@ -178,7 +178,6 @@ function V2_Transaction(kind, observed)
     end
 end
 
-function V2_DismissReceipt() end
 function V2_Delay(callback)
     local timer = Create_Timer()
     if timer then
@@ -188,8 +187,8 @@ end
 function V2_Receipt()
     local key = V2_Statement
     V2_Statement = nil
-    if key == 'TEXT_V2_UPKEEP_FULL' or key == 'TEXT_V2_UPKEEP_DEFENCE' or key == 'TEXT_V2_UPKEEP_STOP' then
-        pcall(Misc.DialogBox_Display_Popup, 'V2_upkeep_statement', key, V2_DismissReceipt)
+    if key == 'EVENT_V2_UPKEEP_FULL' or key == 'EVENT_V2_UPKEEP_DEFENCE' or key == 'EVENT_V2_UPKEEP_STOP' then
+        pcall(TGWStrategicEventManager.StartStrategicEvent, TGWStrategicEventManager, key)
     end
 end
 
@@ -201,7 +200,7 @@ function V2_Cancel(defer)
         defer = true
     end
     V2_Opening, V2_State, V2_Intro = nil, nil, nil
-    V2_Statement = 'TEXT_V2_UPKEEP_STOP'
+    V2_Statement = 'EVENT_V2_UPKEEP_STOP'
     if not defer then
         pcall(V2_Delay, V2_Receipt)
     end
@@ -219,26 +218,30 @@ function V2_Bill(kind, observed)
         print('V2 upkeep stopped ' .. kind)
     elseif action == 'receipt' then
         local before = V2_State.slots.upkeep.data.before
-        V2_Statement = before == 2000 and 'TEXT_V2_UPKEEP_FULL' or 'TEXT_V2_UPKEEP_DEFENCE'
+        V2_Statement = before == 2000 and 'EVENT_V2_UPKEEP_FULL' or 'EVENT_V2_UPKEEP_DEFENCE'
         pcall(V2_Delay, V2_Receipt)
     elseif action == 'quote' then
+        V2_Intro = 'sent'
         if
-            not pcall(Misc.DialogBox_Display_Popup, 'V2_upkeep_quote', 'TEXT_V2_UPKEEP_QUOTE', V2_Acknowledge)
+            not pcall(
+                TGWStrategicEventManager.StartStrategicEvent,
+                TGWStrategicEventManager,
+                'EVENT_V2_UPKEEP_QUOTE'
+            )
         then
             V2_Cancel(false)
         end
     end
 end
 
-function V2_Acknowledge(dialog, button)
-    -- ClientDialogBox reports OK as button 2. Ignore a second delivery.
-    if
-        dialog == 'V2_upkeep_quote'
-        and button == 2
-        and V2_State
-        and V2_State.slots.upkeep.data.stage == 'quoted'
-    then
-        V2_Bill('acknowledge', 18)
+-- A close without a matching display cannot authorize either payment.
+function V2_Shown(name)
+    if name == 'EVENT_V2_UPKEEP_QUOTE' and V2_State then
+        if V2_Intro == 'sent' then
+            V2_Intro = 'shown'
+        else
+            V2_Cancel(false)
+        end
     end
 end
 function V2_Quote()
@@ -248,7 +251,14 @@ function V2_Quote()
     end
 end
 function V2_Report(name)
-    if V2_Intro == 'intro' and name == 'EVENT_CAMPAIGN_INTRO_F1_1916' then
+    if name == 'EVENT_V2_UPKEEP_QUOTE' and V2_State then
+        if V2_Intro ~= 'shown' then
+            V2_Cancel(false)
+            return
+        end
+        V2_Intro = nil
+        V2_Bill('acknowledge', 18)
+    elseif V2_Intro == 'intro' and name == 'EVENT_CAMPAIGN_INTRO_F1_1916' then
         V2_Intro = 'grant'
     elseif V2_Intro == 'grant' and name == 'EVENT_SYS_INCREASE_RESEARCH_GRANT' then
         V2_Intro = 'waiting'
@@ -280,7 +290,7 @@ function V2_NewMonth(data)
         if V2_State.round == 18 then
             V2_Bill('round', 19)
         end
-    elseif V2_Statement == 'TEXT_V2_UPKEEP_STOP' then
+    elseif V2_Statement == 'EVENT_V2_UPKEEP_STOP' then
         pcall(V2_Delay, V2_Receipt)
     end
 end
@@ -323,7 +333,11 @@ function V2_Initialize()
         else
             V2_Cancel(false)
         end
-    elseif round == 18 and PGServer.Server_Register_Strategic_Event_Closed(V2_Report) then
+    elseif
+        round == 18
+        and PGServer.Server_Register_Strategic_Event_Popped_Up(V2_Shown)
+        and PGServer.Server_Register_Strategic_Event_Closed(V2_Report)
+    then
         V2_State, V2_Intro, V2_Opening = root, 'intro', true
     elseif round == 18 then
         V2_Cancel(false)

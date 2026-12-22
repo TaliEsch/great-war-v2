@@ -2038,15 +2038,14 @@ def turn_stock(src):
     )
 
 
-def _allied_files(rev, rule, binding_name, *, objects=True):
+def _allied_files(rev, rule, binding_name):
     name = _allied_instance()
     event = f"Data/XML/V2_{rule.title()}.xml"
     entry = f"Data/XML/V2_{binding_name}.xml"
     label_source = f"mod/Data/Text/V2_{rule.title()}.tsv"
     modules = (*CORE_MODULES, f"Mechanics/{rule}", f"Mechanics/{rule}Data")
     paths = [META, entry, LUA + f"MapScripts/V2_{rule.title()}.lua", *(f"{LUA}V2/{m}.lua" for m in modules)]
-    if objects:
-        paths.append(event)
+    paths.append(event)
     blobs = snapshot(rev, [label_source, *("mod/" + path for path in paths)])
     files = {path: blobs["mod/" + path] for path in paths}
     (binding,) = ET.fromstring(files[entry])
@@ -2056,8 +2055,6 @@ def _allied_files(rev, rule, binding_name, *, objects=True):
     links = ET.Element("ModConfigs")
     config = ET.SubElement(links, "ModConfig")
     for group, key in (("AdditionalGameObjectXMLFiles", event), ("AdditionalInstancesXMLFiles", entry)):
-        if key not in files:
-            continue
         ET.SubElement(ET.SubElement(config, group), "Entry").text = Path(key).name
     files[CONFIG] = xml_bytes(links)
     files[CSV] = english_table(fallback_labels(blobs[label_source]))
@@ -2156,7 +2153,7 @@ def _upkeep_graph(xml):
 
 def upkeep_archive(rev, out, validate):
     """One campaign binding. No regional, research or AI objects in this kit."""
-    files = _allied_files(rev, "upkeep", "Quartermaster", objects=False)
+    files = _allied_files(rev, "upkeep", "Quartermaster")
     key = LUA + "V2/Mechanics/upkeepData.lua"
     stub = b"{ '1:1:2', '2:2:1', '3:0:' }"
     require(files[key].count(stub) == 1)
