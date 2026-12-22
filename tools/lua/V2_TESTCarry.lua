@@ -14,7 +14,7 @@ local function census(link, read, runtime, cfg, links)
         local occupied = link.Get_Trench_Occupied(id)
         local row = rule.row(id, tag, side, flags, occupied, x, y, angle, hp, maximum)
         if cfg.roster then
-            row = row .. links('roster', runtime, { { id = id } })
+            row = row .. links('roster', runtime, { { id = id, row = row, tag = tag } })
         end
         rows[#rows + 1] = row
     end
@@ -90,6 +90,15 @@ local function collect(link, read, runtime, cfg, ticket, first)
     end
 end
 
+-- An unavailable paint read fails the territory control, not the network
+-- capture. Reuse the checked rows, without another engine enumeration.
+local function territory(link, report, runtime, cfg)
+    local works = runtime.modules[1].rule.census(report, cfg, runtime.util)
+    require('MapScripts.V2_TESTClaims')(works, function(message)
+        assert(link.Log('INFO', 'C2 ' .. message) == true, 'lost region')
+    end)
+end
+
 local function arm(link, read, sides, swept, wound, links, deployment)
     local runtime, _, cfg = require('MapScripts.V2_TESTSettlement').start(require, 'carry')
     assert((cfg.connected or cfg.roster) == (links ~= nil), 'wrong link reader')
@@ -138,6 +147,9 @@ local function arm(link, read, sides, swept, wound, links, deployment)
         wound('begin', site.id, cfg.controlHP)
     end
     ready = true
+    if cfg.roster and not pcall(territory, link, first.report, runtime, cfg) then
+        pcall(link.Log, 'INFO', 'C2 claims failed')
+    end
 end
 
 local function lookup(link, key)
