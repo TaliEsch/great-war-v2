@@ -240,29 +240,49 @@ local function place(link, read, wound, links, allowance)
     end
 end
 
-return function(read, wound, deploy, links, allowance)
+return function(read, wound, deploy, links, allowance, build_line, snapshot)
     local fill, objective = FillTrenchDataByInstance, SetObjectiveText
     local attempted, inspect = false, nil
+    local lost
+    local function failed(phase, why)
+        pcall(V2Engine.Log, 'INFO', 'C3 ' .. phase)
+        if snapshot then
+            local once = snapshot
+            snapshot = nil
+            pcall(once, V2Engine, read, why)
+        end
+    end
     local function measure(phase)
         if not inspect then
             return false
         end
-        if not pcall(inspect, phase) then
-            pcall(V2Engine.Log, 'INFO', 'C3 ' .. phase .. ' mismatch')
+        local ok, why = pcall(inspect, phase)
+        if not ok then
+            if build_line then
+                inspect = nil
+            end
+            failed(phase .. ' mismatch', why)
             return false
         end
         return true
     end
-    local ready = wound and deploy(measure)
+    local ready = wound and deploy(measure, nil, build_line ~= nil)
     function FillTrenchDataByInstance()
         fill()
         if attempted or type(V2Engine) ~= 'table' then
             return
         end
         attempted = true
-        local ok, inspectPlacement = pcall(place, V2Engine, read, wound, links, allowance)
+        local ok, inspectPlacement = pcall(build_line or place, V2Engine, read, wound, links, allowance)
         if not ok then
-            pcall(V2Engine.Log, 'INFO', 'C3 placement failed')
+            -- Wait for stock to retire any dead end caps before this one
+            -- read-only census. Never try another build on failure.
+            if snapshot then
+                lost = inspectPlacement or 'unknown'
+                pcall(V2Engine.Log, 'INFO', 'M1 build stopped')
+            else
+                failed('placement failed')
+            end
             return
         end
         inspect = inspectPlacement
@@ -271,7 +291,10 @@ return function(read, wound, deploy, links, allowance)
         end
     end
     local function after(...)
-        if ready then
+        if lost then
+            failed('placement failed', lost)
+            lost = nil
+        elseif ready then
             ready()
         elseif inspect then
             measure('deploy')

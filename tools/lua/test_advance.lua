@@ -95,7 +95,7 @@ local function field(env, fixture, link, fault)
         if link.created and link.created > 0 and fault == 'charged' then
             return 100
         end
-        return side == a and 1125 or link.funds or 1120
+        return side == a and (link.playerFunds or 1125) or link.funds or 1120
     end
     function game.Get_Object_By_Name(name)
         return name == 'PLAYER_COMMAND_TRENCH' and left or right
@@ -636,4 +636,4 @@ local function run_advance(trial, confirm, root, source, host, factory, mailbox,
     end
 end
 
-return { run = run_advance, field = field }
+return { run = run_advance, field = field, deploy = deploy }

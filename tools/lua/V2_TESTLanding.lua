@@ -14,7 +14,7 @@ local function log(link, text)
     assert(link.Log('INFO', 'C3 grid ' .. text) == true, 'missing grid receipt')
 end
 
-local function packet(link)
+local function packet(link, restore)
     local function take(key)
         local text = link.KV_Get(key)
         assert(link.KV_Del(key) == true and type(text) == 'string', 'missing packet')
@@ -26,10 +26,25 @@ local function packet(link)
     local rule, util = runtime.modules[1].rule, runtime.util
     local first = rule.decode(take('c3.first'), ticket, cfg, util)
     local last = rule.decode(take('c3.last'), ticket, cfg, util)
-    return rule.landing(take('c3.paint'), first, last, ticket, cfg, util)
+    local paint = take('c3.paint')
+    if restore then
+        assert(cfg.controlHP == 401.5, 'not a rebuild')
+        local sites, moves = rule.march(paint, first, last, ticket, cfg, util)
+        return restore(runtime, cfg, sites, moves)
+    end
+    assert(cfg.controlHP == 800, 'wrong survey')
+    return rule.landing(paint, first, last, ticket, cfg, util)
 end
 
-local function grid(link, read, phase)
+local function fixture(name)
+    return name == 'REINFORCEMENT_SPAWN_POINT_MAGNET_OBJECT'
+        or name:match('^CAPTURE_POINT_ALLIED_0[12]$')
+        or name:match('^CAPTURE_POINT_GERMAN_0[12]$')
+        or name:match('^INVISIBLE_FACTORY_OBJECT_')
+        or name:match('^INVISIBLE_TACTICAL_MODIFIER_OBJECT_')
+end
+
+local function grid(link, read, phase, home, north)
     local hqs, count, objects, sockets = {}, {}, {}, 0
     local function visit(id, name, x, y, command)
         if command then
@@ -38,6 +53,8 @@ local function grid(link, read, phase)
             count[name] = (count[name] or 0) + 1
             if name:match('^TRENCH_CONNECTOR_') then
                 sockets = sockets + 1
+            elseif home then
+                assert(fixture(name), 'unknown structure')
             end
         end
         local row = string.format('%d %s %.17g %.17g %s', id, name, x, y, command or '-')
@@ -45,7 +62,7 @@ local function grid(link, read, phase)
         objects[id] = row
     end
     assert(read(-20000, 20000, true, visit) == 'none', 'incomplete or occupied')
-    assert(hqs.P == '-7660,-8380' and hqs.G == '4820,10820', 'wrong field')
+    assert(hqs.P == (home or '-7660,-8380') and hqs.G == (north or '4820,10820'), 'wrong field')
     beach.empty(link, sockets, count, log, phase)
     return objects
 end
@@ -69,7 +86,7 @@ local function check(link, id, site)
             and ok == (why == 'Success'),
         'invalid result'
     )
-    return ok
+    return ok, name
 end
 
 local function ask(link, id, sites)
@@ -109,7 +126,10 @@ local function measure(link, read)
     log(link, 'unchanged pass=' .. passed .. ' blocked=' .. refused)
 end
 
-return function(read)
+return function(read, recovery)
+    if recovery then
+        return recovery(read, packet, check, grid)
+    end
     local fill, attempted = FillTrenchDataByInstance, false
     function FillTrenchDataByInstance()
         fill()

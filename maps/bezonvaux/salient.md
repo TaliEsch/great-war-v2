@@ -61,3 +61,11 @@ SHARED.cpd 1285725 aebc7cad438a3177bcb99c8a6379fa668325354ea6e3d86cb654251ab56fc
 SHARED.sob 10175848 288ef9755987cd9b9f80cedde13bf9d28caad779f2d8930d65fe3d0cb5a5a07a
 next.ted 4007811 d05c7aa6acf621d0959db1c6423f8af426f4aef22e9c608b52435ddbd86f4714
 ```
+
+## Editor readback
+
+22 Dec, draft 1 at `682e88f6`. One isolated Save As. [Published hashes](network.json) cover the private six files, not the draft. The editor kept the TED and SHARED CPD byte for byte. All 13 inherited layers, elevations, 400-unit road mouths, four wood strips and 76,060 reserve cells survived. The three roads continue separately. One 51° turn near (−4200,9560) in the wider survey is accepted. No second edit.
+
+The saved SHARED scene kept the claims and all 39 object identities, names and parent links. Maximum centre deviation 0.000391, Z 0.009527. The captured command stayed at (−7660,−9980). Nine facings rounded. As in the previous editor control, the editor changed 23 destroyables from environment to enemy and sea level 0 to −9. All template exports match. The preview uses saved ground, woods and road traces.
+
+All six sites lie on all 13 navigation meshes. Seven pass both conservative approaches at every site. With native mesh coverage added to movement clearance, 13–18 miss this screen at X and 13 and 18 also miss at Y. Meshes 1, 2, 15, 17 and 20 cover all eight entrance centres. The other eight cover none. Stock Thionville shows the same split: 10/10 entrances on those five meshes, 0/10 on 0, 3, 13, 14, 16, 18, 19, 21. Both results hold one cell either side, including diagonals. No change for M2. This check cannot assign a mesh to a unit or establish that units traverse it.

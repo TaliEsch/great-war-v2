@@ -1688,8 +1688,8 @@ def _two_battles(rev, receiver):
     return files
 
 
-def landing_files(rev):
-    """Earn the same advance; check individual sites without requesting a structure."""
+def landing_files(rev, *, network=False):
+    """Two distinct controls: ask only, or move every earned work onto the new field."""
     files = _two_battles(rev, "Landing")
     _roster_readers(rev, files)
     folder = LUA + "MapScripts/"
@@ -1698,10 +1698,37 @@ def landing_files(rev):
     a = folder + "V2_FrontA.lua"
     observer = b"require('MapScripts.V2_TESTWork'))"
     require(files[a].count(observer) == 1)
+    wound = b"require('MapScripts.V2_TESTWound')" if network else b"nil"
     files[a] = files[a].replace(
-        observer, observer[:-1] + b",require('MapScripts.V2_TESTSweep'),nil,require('MapScripts.V2_TESTLinks'))"
+        observer,
+        observer[:-1] + b",require('MapScripts.V2_TESTSweep')," + wound + b",require('MapScripts.V2_TESTLinks'))",
     )
-    files[folder + "V2_FrontB.lua"] += b"require('MapScripts.V2_TESTLanding')(require('MapScripts.V2_TESTWork'))\n"
+    build = b",require('MapScripts.V2_TESTLine')" if network else b""
+    files[folder + "V2_FrontB.lua"] += (
+        b"require('MapScripts.V2_TESTLanding')(require('MapScripts.V2_TESTWork')" + build + b")\n"
+    )
+    if network:
+        _wound(files, rev, restart=False)
+        for role in ("Place", "Line"):
+            name = f"V2_TEST{role}.lua"
+            path = "tools/lua/" + name
+            files[folder + name] = snapshot(rev, [path])[path]
+        data = LUA + "V2/Mechanics/carryData.lua"
+        for old, new in (
+            (b"shift = 20800,", b"shift = 22400,"),
+            (b"nextY = -8380,", b"nextY = -9980,"),
+            (b"northY = 10820,", b"northY = 12420,"),
+        ):
+            require(files[data].count(old) == 1)
+            files[data] = files[data].replace(old, new)
+        _test_identity(
+            files,
+            "network",
+            "Allied 1916. Keep the captured line and check it under fire.",
+            "HOLD   /   THE LINE",
+            "THIONVILLE    /    TWO BATTLES",
+        )
+        return files
     _test_identity(
         files,
         "landing",
@@ -1797,15 +1824,18 @@ def advance_archive(rev, out, validate, *, mode="c3"):
     """Seal only the pinned editor export, never unbaked preview or skirmish navigation."""
     field = import_module("tools.maps.mapformat.advance")
     assets, layout = "maps/meuse/field.json", "maps/bezonvaux/advance.json"
+    room = WORK / "advance"
+    if mode == "network":
+        assets, layout, room = "maps/bezonvaux/network.json", "maps/bezonvaux/salient.json", WORK / "network"
     docs = snapshot(rev, [assets, layout])
-    require(mode in {"c3", "c4", "c5", "c6", "deepfront", "landing"})
+    require(mode in {"c3", "c4", "c5", "c6", "deepfront", "landing", "network"})
     if mode == "deepfront":
         files = entrench_files(rev)
-    elif mode == "landing":
-        files = landing_files(rev)
+    elif mode in {"landing", "network"}:
+        files = landing_files(rev, network=mode == "network")
     else:
         files = advance_files(rev, damage=mode != "c3", restart=mode == "c6", connected=mode == "c5")
-    layers = field.baked(WORK / "advance", docs[assets], docs[layout], WORK / "game/ModTools/src")
+    layers = field.baked(room, docs[assets], docs[layout], WORK / "game/ModTools/src")
     require(files.keys().isdisjoint(layers))
     return _test_archive(rev, out, files | layers, mode, validate)
 
@@ -2335,6 +2365,7 @@ def _test_archive(rev, out, files, name, validate):
         "c1": REVISIT_GUIDE,
         "c3": ADVANCE_GUIDE,
         "landing": LANDING_GUIDE,
+        "network": LANDING_GUIDE,
         "c4": DAMAGE_GUIDE,
         "deepfront": ENTRENCH_GUIDE,
         "c5": LINE_GUIDE,
@@ -2367,5 +2398,5 @@ def _test_archive(rev, out, files, name, validate):
 
     data = _manifest({TEST_ROOT + "/" + k: v for k, v in files.items()}, rev, guide)
     # Landing is the non-building control in the two-battle C3 family.
-    family = "c3" if name == "landing" else name
+    family = "c3" if name in {"landing", "network"} else name
     return _seal(data, out, f"V2-TEST-{family}-{rev[:12]}.zip", check, TEST_ROOT)

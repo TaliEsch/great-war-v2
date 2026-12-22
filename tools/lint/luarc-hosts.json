@@ -63,6 +63,13 @@
         "PGGame": "{Get_Player_Currency: (fun(player: userdata): integer?), Get_Player_Faction: (fun(player: userdata): string?)}",
         "Misc": "{ListBoxText_Set_Text: (fun(group: string, row: string, text: string, translate: boolean)), GiveTacticalSupply: (fun(player: userdata, amount: 24))}"
     },
+    "line": {
+        "MapData": "{MainTimer?: userdata}",
+        "Get_Timer_Remaining_Time": "fun(timer: userdata): number?",
+        "require": "fun(name: string): any",
+        "PGGame": "{Is_Object_Valid: (fun(ref: userdata): boolean), Get_Object_ID: (fun(ref: userdata): integer?), Get_Object_By_Name: (fun(name: 'PLAYER_COMMAND_TRENCH'): userdata?)}",
+        "PGServer": "{Request_Create_Structure: (fun(player: userdata, kind: string, x: number, y: number, facing: number, population: false, persistence: true): userdata?, string?)}"
+    },
     "place": {
         "require": "fun(name: string): any",
         "PGGame": "{Is_Object_Valid: (fun(ref: userdata): boolean), Get_Object_ID: (fun(ref: userdata): integer?)}",
