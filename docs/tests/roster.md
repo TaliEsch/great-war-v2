@@ -49,3 +49,9 @@ One fresh guarded field as above. Keep every roster, [shared ground](#shared-gro
 ### 22 Dec · result
 
 Gemini reports a normal exit after the 4→3 push. Both 146-row packets returned unchanged. All 152 contacts were reciprocal. The server removed one Basic before Begin. Six controls and all centres matched one painted sector each. Of the 45 defender sites north of the cut, 24 were in German Home, 20 in German 01 and one in German 02. The last, Basic 591, joins 592 south of the cut. All 15 works in that fort are German 02. The other 36 German 02 sites lie outside. A replay of these packets and masks reproduced the cut. No conclusion about the footprint of a sector from centres alone. No placement or new map.
+
+## Rear candidate
+
+22 Dec, offline replay of **P109b**, not another run. `carry.rear` leaves German 02, including all 15 Fort C works, on the opening field. Both packets keep 146 rows. German Home (24) and 01 (20) project together: command at the new anchor, 78 ends, 17 free, 25 with multiple contacts, 45 reciprocal pairs and **none cut**. Moving just 591 into 01 fails. Six works were occupied. Do not move their occupants by inference.
+
+The two side lanes clear these sites by over 2,500 world units. The projected centres, ends and rotated passability boxes clear the receiving terrain sample (18,263 cells). This is not a placement check: even on the original field, the balloon and communication boxes overlap. A larger interpretation of the placement decal hits blocked cells at 763. Only five of thirteen navigation layers cover both lanes. Require actual legal joints and usable arrivals. No crop, new field, deletion, build or fee.
