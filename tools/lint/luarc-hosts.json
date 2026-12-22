@@ -34,9 +34,8 @@
     },
     "advance": {
         "require": "fun(name: 'MapScripts.V2_TESTReturn')",
-        "V2_TESTOriginalMain": "fun()",
-        "V2_TESTReceive": "fun(link: table, onward: function)",
-        "V2Engine": "{Log: (fun(level: 'INFO', message: string): boolean?, string?), KV_Clear: (fun(): boolean?, string?), KV_Set: (fun(key: string, value: string): boolean?, string?), KV_Get: (fun(key: string): string?, string?), Set_Native_Recreate: (fun(allow: false, region: 32, depth: 2): boolean?, string?)}?"
+        "V2_TESTBegin": "fun(onward: fun(link: table, ticket: string, first: string, last: string, paint?: string))",
+        "V2Engine": "{Set_Native_Recreate: fun(allow: false, region: 32, depth: 2): boolean?, string?}?"
     },
     "sweep": {
         "MapData": "{SideAInfo: V2Side, SideBInfo: V2Side, Override_Victory?: boolean, Override_Victory_Value?: integer}"
@@ -89,6 +88,7 @@
         "V2Engine": "{Log: (fun(level: 'INFO', message: string): boolean?, string?), KV_Get: (fun(key: string): string?, string?), KV_Del: (fun(key: string): boolean?, string?), KV_Set: (fun(key: 'c2.out'|'c3.start', value: string): boolean?, string?), Get_Object_Health: (fun(id: integer): number?, number|string), Get_Trench_Occupied: (fun(id: integer): boolean?, string?), On_Before_Cache_Tactical: (fun(callback: function): boolean?, string?)}?"
     },
     "report": {
+        "PG_Import": "fun(name: 'Libs.FrameUpdate'): {Get_Registered_Funcs: (fun(): table<function, boolean>), Register_Function: (fun(fn: fun())), Unregister_Function: fun(fn: fun())}",
         "require": "fun(name: string): any",
         "V2Engine": "{Log: (fun(level: 'INFO', message: string): boolean?, string?), KV_Clear: (fun(): boolean?, string?), KV_Get: (fun(key: string): string?, string?), KV_Set: (fun(key: 'c2.in', value: string): boolean?, string?), Get_Info: (fun(): table?, string?), Is_Tactical_Return: (fun(): boolean?, string?), Consume_Tactical_Return: (fun(): boolean?, string?)}?"
     },

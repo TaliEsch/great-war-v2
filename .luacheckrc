@@ -129,15 +129,15 @@ files['tools/lua/V2_TESTToken.lua'] = {
         V2Engine = {fields = {'Log','Ping','Get_Info','KV_Get','KV_Set','KV_Clear'}}}
 }
 files['tools/lua/V2_TESTReturn.lua'] = {
-    globals = {'Main', 'V2_TESTOriginalMain', 'V2_TESTReceive', 'V2_TESTReadReturn', 'V2_TESTSave'},
-    read_globals = {'require', PG = {fields = {'IsLoad'}},
+    globals = {'Main', 'V2_TESTOriginalMain', 'V2_TESTReceive', 'V2_TESTReadReturn', 'V2_TESTSave',
+               'V2_TESTBegin', 'V2_TESTDispatch', 'V2_TESTArm', 'V2_TESTWaiting', 'V2_TESTFrame', 'V2_TESTAfterLoad'},
+    read_globals = {'require', 'PG_Import', PG = {fields = {'IsLoad'}},
         V2Engine = {fields = {'Log','Get_Info','KV_Get','KV_Set','KV_Clear','Is_Tactical_Return',
                               'Consume_Tactical_Return'}}}
 }
 files['tools/lua/V2_TESTAdvance.lua'] = {
     globals = {'Main', 'V2_TESTRequest'},
-    read_globals = {'require','V2_TESTOriginalMain','V2_TESTReceive',
-        V2Engine = {fields = {'Log','KV_Get','KV_Set','KV_Clear','Set_Native_Recreate'}}}
+    read_globals = {'require','V2_TESTBegin', V2Engine = {fields = {'Set_Native_Recreate'}}}
 }
 files['tools/lua/V2_TESTSweep.lua'] = {
     read_globals = {MapData = {fields = {'Override_Victory','Override_Victory_Value', SideAInfo = {fields={'CPoints'}}, SideBInfo = {fields={'CPoints'}}}}}

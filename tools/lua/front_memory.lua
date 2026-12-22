@@ -193,6 +193,99 @@ local function start_upkeep(options, e, subscriptions)
         end
     end
 end
+-- C2 and C3: replay the stock unpaused dispatch when private sources exist.
+-- No timing, native fixups, GC or save/load ordering is simulated here.
+local function return_clock(e, options, loaded)
+    local frame = e.V2_TESTFrame
+    if not frame or not options.reload then
+        return e.Main
+    end
+    local frames = e.PG_Import('Libs.FrameUpdate')
+    local live, fault = {}, options.frameFault
+    local function tick()
+        for fn in pairs(live) do
+            fn()
+        end
+    end
+    local paused = noop
+    if source then
+        local c = sandbox()
+        for name, key in pairs({
+            ['Libs.C.CPGGame'] = 'LuaUtils_Enable_Update_Callback',
+            ['Utils.GameSignals'] = 'Handle_Pending_Signals',
+            ['Libs.Timers'] = 'Timer_Update_Handler',
+            ['Utils.PGRPC'] = 'Update_RPCs',
+            ['Utils.TypeChecker'] = 'Register_Type_Validation',
+            ['Utils.SaveLoad.Modules'] = 'Register_Saved_Module',
+            ['Utils.SaveLoad.StringIDFunctions'] = 'Register_String_ID_Function',
+        }) do
+            c.PG_Require(name)[key] = noop
+        end
+        local store = c.PG_Require('Utils.UniqueGuard')
+        store.Get_Stored_Value, store.Store_Value = noop, noop
+        c.PG_Require('Libs.Timers').Get_CPU_Seconds = function()
+            return 1
+        end
+        c.PG, c.PG_Print = { LuaState = 61 }, error
+        local raw = load(source .. 'pglua/Libs/FrameUpdate.lua', c)
+        for _, key in ipairs(raw[1]) do
+            frames[key] = raw[key]
+        end
+        live, tick, paused =
+            raw.Get_Registered_Funcs(), raw.Frame_Update_Handler, raw.Frame_Paused_Update_Handler
+    else
+        frames.Register_Function = function(fn)
+            live[fn] = true
+        end
+        frames.Unregister_Function = function(fn)
+            live[fn] = nil
+        end
+        frames.Get_Registered_Funcs = function()
+            return live
+        end
+    end
+    if fault == 'lost arm' then
+        frames.Register_Function = noop
+    end
+    if fault == 'stale arm' then
+        live[frame] = true
+    end
+    if fault == 'lost drop' then
+        frames.Unregister_Function = noop
+    end
+    local link, replay = options.link, 0
+    local function instrument()
+        local probe = {}
+        for field, fn in pairs(link) do
+            probe[field] = fn
+            if type(fn) == 'function' then
+                probe[field] = function(...)
+                    replay = replay + 1
+                    return fn(...)
+                end
+            end
+        end
+        e.V2Engine = probe
+    end
+    return function()
+        local saved = e.V2_TESTSave
+        instrument()
+        e.Main()
+        paused()
+        confirm(not loaded['MapScripts.V2_TESTSettlement'] and saved == e.V2_TESTSave)
+        if fault ~= 'lost arm' and fault ~= 'stale arm' then
+            confirm(live[frame] and e.V2_TESTWaiting and replay == 0)
+        end
+        tick()
+        confirm(not e.V2_TESTWaiting and replay > 0)
+        confirm((not not live[frame]) == (fault == 'lost drop' or fault == 'stale arm'))
+        local calls, final = replay, e.V2_TESTSave
+        tick()
+        frame()
+        confirm(replay == calls and e.V2_TESTSave == final)
+        e.V2Engine = link
+    end
+end
 local function trial(options)
     local host = sandbox()
     local e = restricted and restricted:new():get_sandbox_env()
@@ -374,7 +467,7 @@ local function trial(options)
         end
         load(options.probe, e)
         check_probe(e)
-        e.Main()
+        return_clock(e, options, loaded)()
         confirm(stock_calls == 1)
         return e, markers
     end
