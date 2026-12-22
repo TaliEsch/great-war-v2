@@ -402,11 +402,19 @@ wait "$child"
                 self.assertEqual(self.play(mode="", minutes=minutes)[0].returncode, 2)
         self.assertFalse(self.events.read_text())
 
+    def test_spent_skirmish_window(self):
+        self.zip = self.zip.rename(self.root / "V2-TEST-flank-bd7bbe70a9e4.zip")
+        for name in ("P129", "P130"):
+            self.run_dir = self.run_dir.rename(self.run_dir.with_name(name))
+            self.log = self.run_dir / "runner.log"
+            self.assertEqual(self.play(mode="", minutes="65")[0].returncode, 2)
+        self.assertFalse(self.events.read_text())
+
     def test_single_skirmish_window(self):
         self.assertEqual(self.play(mode="", minutes="65")[0].returncode, 2)
         self.zip = self.zip.rename(self.root / "V2-TEST-flank-1234567890ab.zip")
         self.assertEqual(self.play(mode="", minutes="65")[0].returncode, 2)
-        self.zip = self.zip.rename(self.root / "V2-TEST-flank-bd7bbe70a9e4.zip")
+        self.zip = self.zip.rename(self.root / "V2-TEST-flank-ac3764960244.zip")
         for expired in (
             "P121",
             "P123",
@@ -424,15 +432,17 @@ wait "$child"
             "P127b",
             "P127c",
             "P127d",
+            "P129",
             "P129b",
+            "P130b",
         ):
             self.run_dir = self.run_dir.rename(self.run_dir.with_name(expired))
             self.log = self.run_dir / "runner.log"
             for duration in ("35", "40", "50", "65", "80"):
                 self.assertEqual(self.play(mode="", minutes=duration)[0].returncode, 2)
-        self.run_dir = self.run_dir.rename(self.run_dir.with_name("P129"))
+        self.run_dir = self.run_dir.rename(self.run_dir.with_name("P130"))
         self.log = self.run_dir / "runner.log"
-        self.fake("game-logs", '[[ $1 == "$PWD/play-evidence/P129" ]]')
+        self.fake("game-logs", '[[ $1 == "$PWD/play-evidence/P130" ]]')
         correct = self.zip
         self.zip = self.zip.rename(self.root / "V2-TEST-flank-1234567890ab.zip")
         self.assertEqual(self.play(mode="", minutes="65")[0].returncode, 2)

@@ -26,7 +26,7 @@ The interval is informational. AI (started 18 Dec 08:57:53 UTC, last action P124
 1. **[Deep Front](docs/designs/deep-front.md#production-plan):** fixed maps by region and depth, then stock seasons. Preserve works and damage. Restored first on 18 Dec. Started 19 Dec 07:00:40 UTC, [P82](docs/tests/E72.md) exercised capture at 09:55. [P96/E86](docs/tests/E86.md): client crash. [S1](docs/tests/E93.md) lost the opponent after the [new trigger](ARCHITECTURE.md#switch-timing). Never launch the early seal. [Guarded DLL setup](OWNER-DECISIONS.md#20-dec--field-switch-and-lua-bridge), same mechanic. Defer wire. [P108i](docs/tests/advance.md) placed one trench. Visible damage, full networks, paid turning, both side entrances, depth reversal and save isolation remain. Keep all of Fort C on the earlier map.
 2. **Closed.** [Frontline upkeep](docs/tests/longwy.md) failed after two packages. [Campaign defence](workers/P124-contract.md) ended without a reserve order matched to an arrival. N1 depot commissioning closed 22 Dec. The old AI clock is historical. No promotion.
 
-**Next: Deep Front, Ornes (M2).** One repeat [P130/E120](workers/P130-contract.md), same six files, stronger British defence and a reader for fifteen German company types. Await fresh agreement and seal. A field survey or a terrain bake cannot qualify.
+**Next: Deep Front, Ornes (M2).** One repeat [P130/E120](workers/P130-contract.md), same six files, stronger British defence and a reader for fifteen German company types. Agreed before the `ac3764960244` seal. One 65-minute window pending. A field survey or a terrain bake cannot qualify.
 
 ## Latest results · 22 Dec UTC
 
