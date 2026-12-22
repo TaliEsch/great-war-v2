@@ -124,7 +124,7 @@ def _redraw(lines, spec, elevation):
     return [i for i in range(len(lines)) if i not in omit]
 
 
-def finish(lines, spec, raw, elevation):
+def finish(lines, spec, raw, elevation, *, mouths=()):
     """Recipes address new splines only. Never renumber the captured roads or move a stock knot."""
     require(spec.keys() == {"offset", "trace", "extend", "ease", "real", "omit", "redraw"}, "road plan")
     alignment = _source(raw, number(spec["offset"], -1e7))
@@ -134,13 +134,17 @@ def finish(lines, spec, raw, elevation):
     keep = _redraw(lines, spec, elevation)
     allowed = {integer(i) for i in spec["real"]}
     require(allowed.issubset(keep), "unknown real bend")
-    audit([lines[i] for i in keep], [k for k, i in enumerate(keep) if i in allowed])
+    audit([lines[i] for i in keep], [k for k, i in enumerate(keep) if i in allowed], mouths=mouths)
     return keep
 
 
-def audit(lines, real):
+def audit(lines, real, *, mouths=()):
     """Flag turns over 250 units either side; only unpaired tips count as free endings."""
     visits = Counter(tuple(round(n, 2) for n in p[:2]) for line in lines for p in line)
+    for tip in mouths:
+        key = tuple(round(n, 2) for n in tip[:2])
+        require(visits[key] == 1, "lost or ambiguous continuation")
+        visits[key] += 1
     ends = set()
     turns = []
     for i, line in enumerate(lines):

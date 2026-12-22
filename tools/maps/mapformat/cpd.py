@@ -11,6 +11,7 @@ from . import ch, identity
 META = struct.Struct("<9IfIf")
 MOVEMENT = 4
 BRUSH = 32
+PIT = 64
 OUTSIDE = 8
 RESERVE = 2
 RESERVE_LANE = 2
@@ -140,7 +141,8 @@ class Passability:
         )
         require(not ((self.movement.T != 0) & (ring | (movement != 0))).any(), "ground outside boundary")
         require(
-            not (movement[ring] & MOVEMENT).any() and np.isin(movement, [0, MOVEMENT, BRUSH, BRUSH | MOVEMENT]).all(),
+            not (movement[ring] & (MOVEMENT | PIT)).any()
+            and np.isin(movement, [0, MOVEMENT, BRUSH, BRUSH | MOVEMENT, PIT]).all(),
             "invalid ground",
         )
         require(np.array_equal((movement & BRUSH) != 0, brush != 0), "brush context mismatch")

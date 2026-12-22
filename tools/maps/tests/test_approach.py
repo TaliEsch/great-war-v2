@@ -34,6 +34,50 @@ class CrossingTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "pair of approaches: A"):
                 approach.approaches(copy, points)
 
+    def test_bank(self):
+        free = np.ones((180, 180), dtype=bool)
+        # Both must go directly ahead at first; a late exit still needs room
+        # on *both* sides at the centre. The wall can never be crossed.
+        free[18:51, 96:] = False
+        sites = {"A": [0, -2600]}
+        self.assertEqual(approach.approaches(free, sites)["A"], (-640, 640))
+        free[51:83, 96:] = False
+        with self.assertRaisesRegex(ValueError, "pair of approaches"):
+            approach.approaches(free, sites)
+
+    def test_inherited(self):
+        old = np.zeros((9, 14, cpd.PRIMARY), "u1")
+        new = old.copy()
+        old[4, 11, 1:4] = [36, 0, 6]
+        new[4, 4, 1:4] = [32, 2, 1]
+        new[4, 5, 1:4] = [36, 0, 2]
+        movement, brush, fresh = woods._combine(old, new, 2, 7)
+        self.assertEqual(movement[4:6, 4].tolist(), [36, 36])
+        self.assertEqual(brush[4:6, 4].tolist(), [6, 2])
+        self.assertEqual(fresh[4:6, 4].tolist(), [False, True])
+        new[4, 5, 3] = 0
+        with self.assertRaisesRegex(ValueError, "brush context"):
+            woods._combine(old, new, 2, 7)
+        water = SimpleNamespace(cells=np.zeros((14, 9), "u8"), slots={woods.WATER: 4})
+        source = SimpleNamespace(cells=water.cells.copy(), slots={woods.WATER: 2})
+        source.cells[11, 4] = 4
+        water.cells[4:6, 3] = 16
+        copied = advance._water(water, source, {"rim": 2, "shift": 7})
+        self.assertEqual(np.argwhere(copied).tolist(), [[4, 4], [5, 3]])
+        self.assertEqual(water.cells[4, 3], 16)
+
+    def test_ponds(self):
+        water = {"world_xy": [[-40, 160], [40, 160], [40, 240], [-40, 240]], "tags": {}, "category": "water"}
+
+        def mask(geom):
+            data = json.dumps({"features": [water | {"geom": geom}]})
+            return woods._pools(data, 200, (16, 12))
+
+        self.assertFalse(mask("line").any())
+        deep = mask("polygon")
+        self.assertEqual(deep.sum(), 9)
+        self.assertTrue(deep[7:10, 5:8].all())
+
     def test_contexts(self):
         prior = np.array([[0, 8, 2]], dtype="u1")
         mask = np.zeros((42, 54), dtype=bool)
@@ -66,6 +110,14 @@ class CrossingTests(unittest.TestCase):
         self.assertTrue(np.array_equal(obj.secondary, plane.secondary))
         self.assertEqual(obj.primary[2, 1, 1:4].tolist(), [32, 2, 7])
         self.assertEqual(obj.primary[0, 1, 1:4].tolist(), [36, 0, 4])
+        movement[0, 0] = cpd.PIT
+        self.assertEqual(cpd.Passability(plane.ground(movement, brush, ring)).movement[0, 0], cpd.PIT)
+        with self.assertRaisesRegex(ValueError, "invalid ground"):
+            plane.ground(movement, brush, ring | (movement == cpd.PIT))
+        movement[0, 0] |= cpd.MOVEMENT
+        with self.assertRaisesRegex(ValueError, "invalid ground"):
+            plane.ground(movement, brush, ring)
+        movement[0, 0] = 0
         with self.assertRaisesRegex(ValueError, "context mismatch"):
             plane.ground(movement, brush * 0, ring)
         with self.assertRaisesRegex(ValueError, "invalid ground"):

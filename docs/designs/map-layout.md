@@ -1,6 +1,6 @@
 # Deep Front map layout rule (Tali, 22 Dec 2026)
 
-Applies to every **Depth 1 or deeper** map, for either side attacking. Worked example: Ornes, not yet reviewed or played. "Attacker" is the side that won the previous field; "back edge" is its own edge.
+Applies to every **Depth 1 or deeper** map, for either side attacking. Worked example: [Ornes](../../maps/ornes/README.md). A layout check does not prove it plays. "Attacker" is the side that won the previous field; "back edge" is its own edge.
 **Depth 0 maps are exempt** from the captured-ground points (1, 2 and 6), because nothing carries into them. Every other point applies to them too.
 
 1. **Shift: three steps, on every map.** On a 20x25 field (31,040 units of play), move 560 rows (22,400 units). On other sizes, use the whole grid step nearest 72% of the playing depth.
@@ -13,7 +13,7 @@ Applies to every **Depth 1 or deeper** map, for either side attacking. Worked ex
 8. **Picture.** Every candidate comes with an overview showing entrances, buildable ground, no-build areas, HQs, flags, front lines and captured ground.
 9. **Full no-build strip on all four edges, as on stock maps (Tali, 22 Dec).** That includes the back edge on captured ground, about 1,040 units deep. Set the inner edge of the two side strips from this map's trench grid, so at most 80 units remain between the end of the outermost legal trench and the strip. Infantry need about 120. The side strips may not cost a legal trench site. On Ornes that means about 1,140 units wide, up from 800. First battle test: infantry must not get round the end of a full trench line.
 
-If a map cannot meet a point, say which one and why, and stop for a decision. Do not quietly use a smaller shift. Nothing here is proven in the game yet: Ornes is the first test.
+If a map cannot meet a point, say which one and why, and stop for a decision. Do not quietly use a smaller shift. Bezonvaux tests captured works. Ornes tests reinforcement and fighting.
 
 ## Generator procedure (Tali, 22 Dec 2026)
 
@@ -53,19 +53,19 @@ Measured 22 Dec from the HQ, flag and entrance files of all 13 stock campaign la
 
 ## Woods, water and blocked ground
 
-Stock maps mark **0 to 17%** of the playing area as something other than clear ground; nine of the 13 layouts use 5% or more. They put much of it **in the middle, where the fighting is**: up to 28% of the ground within 5,000 units of the centre line. The two sides can differ, at most 11% against 2%. Marked ground comes as close as 200 units to a flag and 770 to an HQ. **Bezonvaux and the Ornes draft have none, so their woods are only scenery.** New maps should use real features:
+Stock maps mark **0 to 17%** of the playing area as something other than clear ground; nine of the 13 layouts use 5% or more. They put much of it **in the middle, where the fighting is**: up to 28% of the ground within 5,000 units of the centre line. The two sides can differ, at most 11% against 2%. Marked ground comes as close as 200 units to a flag and 770 to an HQ. The original sketches had none. The replacement [Bezonvaux](../../maps/bezonvaux/salient.md) and Ornes mark their real woods. New maps should use real features:
 
 - **Large real woods → Dense Forest.** No trenches or tanks inside, and infantry hide there. Paint Brush first, a different context value per wood, then trim the Brush edge so tanks beside it do not hide.
 - **Rivers, ponds, quarries, large pits → Pit.** Nobody crosses, but everyone can see and shoot over it. Leave real bridges and fords open.
 - **Avoid** Steep, Cliff and Impassable inside the playing area. The manual warns that Steep and Impassable cause pathing trouble.
-- **Limits:** 0 to 17% of the playing area, up to 28% in the middle band. At least 200 units from a flag and 800 from an HQ. Every flag and HQ keeps at least two separate routes, one open to tanks. None on an entrance zone or captured work. Count buildable ground after subtracting it, and keep point 5's balance.
+- **Limits:** 0 to 17% of the playing area, up to 28% in the middle band. At least 200 units from a flag and 800 from an HQ. Every flag and HQ keeps at least two separate ways in at midfield, one open to tanks. The first stretch from the site can be shared. None on an entrance zone or captured work. Count buildable ground after subtracting it, and keep point 5's balance.
 - Use blocked ground to create choices: a covered infantry approach, a tank gap, a river that splits the front. Say what each patch is for.
-- On captured ground copy the earlier map's woods and water exactly.
+- On captured ground copy the earlier map's woods and water exactly. Do not move sites to make a wooded variant.
 
 ## Seasons and war years
 
 - **Seasons need no extra map.** The game sets snow, rain and tree season when the battle starts, from the campaign month: winter Dec–Feb, summer trees Mar–Aug, autumn Sep–Nov. Each map must use seasonal tree models and carry the rain, summer and winter picture settings. Never bake snow or autumn into the ground.
-- **War years do need extra terrain.** Stock has three looks: to the end of 1914, 1915–1916 and from 1917, selected by `AlternatesByDate`. Craters change real ground height, so textures alone cannot do it.
+- **Add war-year terrain only where the front actually stood.** Stock has three looks: to the end of 1914, 1915–1916 and from 1917, selected by `AlternatesByDate`. Craters change real ground height, so textures alone cannot do it.
 - **Keep the extra files small.** Make one master map. A war-year version replaces only the terrain file. HQs, flags, entrances, trench ground, movement data and, where scenery allows, the object layer and minimap are shared. Untested until one version is loaded in game.
 - **Same layout in every year.** Keep new craters off HQs, flags, entrances, roads and captured-trench sites. Shared ground between two depths must match within the same war year.
-- **Order:** 1915–1916 look first, since that is what current tests use. Add the other two once a map is proven.
+- **Order:** 1915–1916 look first, since that is what current tests use. Once a map is proven, add only the looks warranted by the history of that ground.
