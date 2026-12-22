@@ -137,6 +137,9 @@ local function battle(confirm, path, source, link, failure, host_fixture, factor
             set.objects[6] = trench(20, 'TRENCH_SPUR_' .. gun, 1000, 10000)
             set.objects[7] = trench(21, 'TRENCH_SPUR_MORTAR_GERMAN', 1610, 10000)
             set.objects[8] = trench(22, 'TRENCH_SPUR_OBS_BALLOON_CP', 1100, 9000)
+            for i = 6, 8 do
+                set.objects[i].owner = b
+            end
         elseif link.connected then
             set.objects[5], set.objects[6] = west, east
         end
@@ -415,9 +418,9 @@ end
 local function same_network(result, boot, confirm)
     local data = result.root.slots.carry.data
     local rows = data.report.rows
-    confirm(rows[6]:match('^20|M03|') and rows[6]:match('#0:19:0$'))
-    confirm(rows[7]:match('^21|T|') and rows[7]:match('#$'))
-    confirm(rows[8]:match('^22|O|') and rows[8]:match('#$'))
+    confirm(rows[6]:match('^20|M03|F2|') and rows[6]:match('#0:19:0$'))
+    confirm(rows[7]:match('^21|T|F2|') and rows[7]:match('#$'))
+    confirm(rows[8]:match('^22|O|F2|') and rows[8]:match('#$'))
     confirm(#rows == 8 and rows[1]:find('15|H|F1|', 1, true) == 1)
     confirm(rows[2]:match('#0:19:1$') and rows[4]:match('^16|H|F2|'))
     confirm(rows[5]:match('^19|C03|F2|') and rows[5]:match('#0:20:0,1:13:0$'))
@@ -460,7 +463,7 @@ local function check_rejection(fault, log, confirm)
     }
     if codes[fault] then
         confirm(log[#log - 2] == 'Line roster unreadable ' .. codes[fault], fault)
-        local row = fault == 'extra end' and '20|M03|F1|' or '16|H|F2|'
+        local row = fault == 'extra end' and '20|M03|F2|' or '16|H|F2|'
         confirm(log[#log - 1]:find('Line roster rejected ' .. row, 1, true) == 1, fault)
     end
 end
