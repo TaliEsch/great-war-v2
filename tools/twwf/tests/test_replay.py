@@ -283,6 +283,44 @@ class Replay(unittest.TestCase):
             self.assertEqual(self.replay("P99b", route), 1)
             self.assertEqual(len(self.inputs()), len(self.env["ROUTES"][route]) - 1)
 
+    def test_route_targets_and_witnesses_fit(self):
+        width, height = self.env["SIZE"]
+        for name, steps in self.env["ROUTES"].items():
+            for step in steps:
+                self.assertIn(step.reference, self.env["DIGESTS"], name)
+                if step.reference.startswith(("P109g/", "P108t/")):
+                    self.assertEqual(len(steps), 1, name)
+                if step.action[0] == "game-click":
+                    x, y = map(int, step.action[1:3])
+                    self.assertTrue(0 <= x < width and 0 <= y < height, name)
+                for (x0, y0, x1, y1), _ in step.regions:
+                    self.assertTrue(0 <= x0 < x1 <= width and 0 <= y0 < y1 <= height, name)
+
+    def test_no_offscreen_padding_or_wrong_month(self):
+        for route, box in (("may-units", (0, 654, 70, 686)), ("may-end", (1180, 697, 1240, 713))):
+            (step,) = self.env["ROUTES"][route]
+            changed = self.image.copy()
+            changed.paste((136, 136, 136), box)
+            self.assertFalse(self.env["matches"](step, self.image, changed), route)
+
+    def test_line_views_are_single_clicks_with_phase_checks(self):
+        for prefix, y in (("may", -144), ("line", 0), ("battle", 0)):
+            for name, x, h in (("fork", 1112, 206), ("joint", 1192, 211), ("x", 1191, 188)):
+                route = f"{prefix}-{name}"
+                (step,) = self.env["ROUTES"][route]
+                self.assertEqual(step.action, ("game-click", str(x), str(y + h)))
+                for box, _ in step.regions:
+                    altered = self.image.copy()
+                    altered.paste("white", box)
+                    self.assertFalse(self.env["matches"](step, self.image, altered))
+        self.assertEqual(self.replay("P99b", "line-fork"), 0)
+        self.assertEqual([c.args for c in self.inputs()], [("game-click", "1112", "206")])
+
+    def test_no_company_at_may_witness(self):
+        self.image.paste("black", (709, 234, 751, 273))
+        self.assertEqual(self.replay("P99b", "may-begin"), 1)
+        self.assertFalse(self.inputs())
+
     def test_mid_route(self):
         def change(tool, *args):
             self.fake(tool, *args)
