@@ -33,8 +33,7 @@ if [[ $minutes == 35 ]]; then
     [[ -z $mode && ${zip##*/} == V2-TEST-ai-2bbcfb12628c.zip ]] || exit 2
 elif [[ $minutes == 45 ]]; then
     [[ -z $mode ]] || exit 2
-    leaf=${zip##*/}
-    [[ $leaf =~ ^V2-TEST-(dig|ground)-[0-9a-f]{12}\.zip$ || $leaf == V2-TEST-salvage-d1bebe5d19f1.zip ]] || exit 2
+    [[ ${zip##*/} =~ ^V2-TEST-(dig|ground)-[0-9a-f]{12}\.zip$ ]] || exit 2
 else
     [[ $minutes =~ ^([1-9]|[12][0-9]|30)$ ]] || exit 2
 fi
