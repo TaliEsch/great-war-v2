@@ -23,7 +23,7 @@
 
 ## Latest results · 22 Dec UTC
 
-- 05:59 · [U1](docs/tests/quartermaster.md): identified native starting wallets, attack banks, June census and exit balance. Offline replay covers the environment-owned map objects seen in P122h. Requires uninterrupted fresh play on that path. No seal or payment evidence.
+- 05:59 · [U1](docs/tests/quartermaster.md): identified native starting wallets, attack banks, June census and exit balance. Offline replay covers the environment-owned map objects seen in P122h. 06:20 · Fresh opening approved for U1 only. Cancel unpaid charges on every reload. No seal or payment evidence.
 - 05:29 · [P125](workers/P125-contract.md) launched Day 8. One German Infantry deployed at Bellicourt and reached live play. E115 confirmed placement and cancellation. Far road unclear, no move ordered, crossing unknown. Glare and a held HUD clock remain. Normal exit, peak 69.25°C, removed and restored, 67/67.
 - 04:47 · [P109b](docs/tests/roster.md#p109b--which-sector-contains-each-trench): Gemini reports 146 works and 152 contacts through settlement. One real cut, both ends German 02. No placement. Normal exit, peak 76.25°C, stock and pin restored.
 - 04:04 · P124b: three new German infantry companies, no order-to-arrival evidence. Late French pushes, no Heavy barrage. Minor Loss. Spy report closed, forced defence auto completed, round advanced and June controllable. Normal exit, 76°C peak, removed and restored, 67/67. E114 confirms the month change only: one bad structure category assertion and 119,679 lost log events.

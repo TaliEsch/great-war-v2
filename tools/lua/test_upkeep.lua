@@ -338,8 +338,13 @@ return function(trial, confirm, source)
         local saved = save(e)
         confirm(saved.slots.upkeep.data.stage == stage)
         local fresh = start(f, saved)
-        confirm(fresh.V2_State and fresh.V2_State ~= saved)
-        return fresh
+        if stage == 'settled' then
+            confirm(fresh.V2_State and fresh.V2_State ~= saved)
+        else
+            confirm(not fresh.V2_State)
+            f.fire()
+            confirm(f.dialogs[#f.dialogs] == 'TEXT_V2_UPKEEP_STOP')
+        end
     end
     local function changed_bill(f, e)
         local altered = save(e)
@@ -350,21 +355,33 @@ return function(trial, confirm, source)
         f.signal('enemy')
         confirm(not restored.V2_State and #f.writes == 0)
     end
-    local function charge_enemy(f, e)
+    local function cancellations()
+        local f = funds()
+        local e = start(f)
         changed_bill(f, e)
-        e = reload(f, e, 'armed')
+        reload(f, e, 'armed')
+        f.signal('enemy')
+        confirm(#f.writes == 0)
+        f = funds()
+        e = start(f)
+        f.signal('enemy')
+        reload(f, e, 'paid')
+        f.signal('enemy')
+        f.round = 19
+        f.signal('round')
+        confirm(#f.writes == 1 and f.banks[1] == 2000)
+    end
+    cancellations()
+    local function charge_enemy(f)
         f.signal('enemy')
         f.signal('enemy')
         confirm(#f.writes == 1 and f.writes[1] == 2 and f.banks[2] == 1880 and f.banks[1] == 2000)
         local interrupted = f.attempt
-        e = reload(f, e, 'paid')
-        f.signal('enemy')
-        confirm(#f.writes == 1)
+        local resume = f.signal
         local lost = start(f, interrupted)
         f.signal('enemy')
         confirm(not lost.V2_State and #f.writes == 1)
-        e = reload(f, e, 'paid')
-        return e
+        f.signal = resume
     end
     local function once(defence)
         local f = funds()
@@ -373,7 +390,7 @@ return function(trial, confirm, source)
         local rt, cfg = e.V2_LoadRuntime()
         gates(source, confirm, rt.modules[1].rule, cfg)
         confirm(#cfg.towns == (source and 105 or 30))
-        e = charge_enemy(f, e)
+        charge_enemy(f)
         f.round = 19
         if defence then
             f.banks = { 1900, 1680 }
@@ -397,29 +414,41 @@ return function(trial, confirm, source)
     once(true)
     -- An all-environment map can stand for the initial layout only while
     -- the same fresh game runs with no ownership signal or stock delta.
-    local function initial(fault)
-        local f = funds('environment')
-        local e = start(f)
-        confirm(#f.dialogs == 1 and e.V2_State)
+    local function invalidate(fault, f, e)
         if fault == 'reload' then
             reload(f, e, 'armed')
         elseif fault == 'transfer' then
             f.signal('ownership')
+            f.fire()
+            confirm(f.dialogs[2] == 'TEXT_V2_UPKEEP_STOP')
         elseif fault == 'delta' then
             e.TGWStrategicEventManager.ConqueredRegions[32] = false
         elseif fault == 'purchase' then
             f.gold[2] = 5700
         end
+    end
+    local function initial(fault)
+        local f = funds('environment')
+        local e = start(f)
+        confirm(#f.dialogs == 1 and e.V2_State)
+        invalidate(fault, f, e)
         f.signal('enemy')
         if fault == 'paidReload' then
             reload(f, e, 'paid')
         elseif fault == 'late' then
+            e.TGWStrategicEventManager.PlayerTurnActive = false
             f.signal('ownership')
+            f.fire()
+            confirm(#f.dialogs == 1)
         end
         f.signal('enemy')
         f.round = 19
         f.signal('round')
         f.signal('round')
+        if fault ~= 'ok' then
+            f.fire()
+            confirm(f.dialogs[2] == 'TEXT_V2_UPKEEP_STOP' and #f.dialogs == 2, fault)
+        end
         if fault == 'ok' then
             confirm(#f.writes == 2 and f.banks[1] == 1880 and f.banks[2] == 1880)
             reload(f, e, 'settled')
@@ -457,6 +486,8 @@ return function(trial, confirm, source)
             f.signal('round')
         end
         confirm(#f.writes == 0, fault)
+        f.fire()
+        confirm(f.dialogs[#f.dialogs] == 'TEXT_V2_UPKEEP_STOP', fault)
     end
     for _, fault in ipairs({ 'raised', 'silent', 'gold', 'other' }) do
         local f = funds(fault)

@@ -193,29 +193,36 @@ function V2_Receipt()
     end
 end
 
+-- Do not interrupt a battle or the AI. Announce a cancellation on the
+-- current player turn if possible, otherwise with the June statement.
+function V2_Cancel(defer)
+    V2_Opening, V2_State, V2_Intro = nil, nil, nil
+    V2_Statement = 'TEXT_V2_UPKEEP_STOP'
+    if not defer then
+        pcall(V2_Delay, V2_Receipt)
+    end
+end
+
 function V2_Bill(kind, observed)
     if V2_Busy or not V2_State then
         return
     end
     V2_Busy = true
     local ok, action = pcall(V2_Transaction, kind, observed)
-    if not ok then
-        V2_State = nil
-        V2_Statement = 'TEXT_V2_UPKEEP_STOP'
+    V2_Busy = false
+    if not ok or not V2_State then
+        V2_Cancel(kind == 'enemy')
         print('V2 upkeep stopped ' .. kind)
     elseif action == 'receipt' then
         local before = V2_State.slots.upkeep.data.before
         V2_Statement = before == 2000 and 'TEXT_V2_UPKEEP_FULL' or 'TEXT_V2_UPKEEP_DEFENCE'
-    end
-    V2_Busy = false
-    if ok and action == 'quote' then
+        pcall(V2_Delay, V2_Receipt)
+    elseif action == 'quote' then
         if
             not pcall(Misc.DialogBox_Display_Popup, 'V2_upkeep_quote', 'TEXT_V2_UPKEEP_QUOTE', V2_Acknowledge)
         then
-            V2_State = nil
+            V2_Cancel(false)
         end
-    elseif V2_Statement and kind ~= 'enemy' then
-        pcall(V2_Delay, V2_Receipt)
     end
 end
 
@@ -253,16 +260,30 @@ function V2_EnemyTurn(data)
         return
     end
     if type(data) ~= 'table' or next(data) then
-        V2_State = nil
+        V2_Cancel(true)
         return
     end
     V2_Bill('enemy', 18)
 end
+function V2_NewMonth(data)
+    if type(data) ~= 'table' or data.Round ~= 19 then
+        if V2_State and V2_State.round == 18 then
+            V2_Cancel(false)
+        end
+        return
+    end
+    if V2_State then
+        if V2_State.round == 18 then
+            V2_Bill('round', 19)
+        end
+    elseif V2_Statement == 'TEXT_V2_UPKEEP_STOP' then
+        pcall(V2_Delay, V2_Receipt)
+    end
+end
 function V2_Signal(data, params)
     if params and params.kind == 'ownership' and V2_State and V2_State.slots.upkeep.data.stage ~= 'settled' then
         -- A transfer invalidates even an in-flight read. Do not replay either side.
-        V2_Opening, V2_State, V2_Intro = nil, nil, nil
-        V2_Statement = 'TEXT_V2_UPKEEP_STOP'
+        V2_Cancel(V2_Busy or TGWStrategicEventManager.PlayerTurnActive ~= true)
         return
     end
     if V2_Busy or not params then
@@ -271,17 +292,7 @@ function V2_Signal(data, params)
     if params.kind == 'enemy' then
         V2_EnemyTurn(data)
     elseif params.kind == 'round' then
-        if type(data) ~= 'table' or data.Round ~= 19 then
-            V2_State = nil
-            return
-        end
-        if V2_State then
-            if V2_State.round == 18 then
-                V2_Bill('round', 19)
-            end
-        elseif V2_Statement == 'TEXT_V2_UPKEEP_STOP' then
-            pcall(V2_Delay, V2_Receipt)
-        end
+        V2_NewMonth(data)
     end
 end
 
@@ -303,19 +314,22 @@ function V2_Initialize()
         -- An outstanding request may have crossed the native boundary. Never retry it.
         local state = root.slots.upkeep.data
         ---@cast state UpkeepState
-        local stage = state.stage
-        if not root.slots.upkeep.disabled and (stage == 'armed' or stage == 'paid' or stage == 'settled') then
+        if not root.slots.upkeep.disabled and state.stage == 'settled' then
             V2_State = root
+        else
+            V2_Cancel(false)
         end
     elseif round == 18 and PGServer.Server_Register_Strategic_Event_Closed(V2_Report) then
         V2_State, V2_Intro, V2_Opening = root, 'intro', true
+    elseif round == 18 then
+        V2_Cancel(false)
     end
 end
 function Main()
     V2_Busy = true
     V2_StockMain()
     if (PG.IsLoad or not V2_Seen) and not pcall(V2_Initialize) then
-        V2_State = nil
+        V2_Cancel(false)
         print('V2 upkeep unavailable')
     end
     V2_Busy, V2_Seen = false, true
