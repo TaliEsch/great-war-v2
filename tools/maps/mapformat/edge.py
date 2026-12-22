@@ -168,7 +168,10 @@ def _scripts(rev, files, dig):
         files[name] = files[name].replace(state, hook.encode("ascii"))
     name = SCRIPTS + "V2_TESTFinish.lua"
     stock = (package.FRONT_FAMILY.upper() + "_1916").encode("ascii")
-    require(files[name].count(stock) == 1, "unexpected May gate")
+    # The isolated layout has no second campaign route. Refuse that selector outright.
+    other = f"leaf ~= '{package.LONGWY_LEAF.upper()}'".encode("ascii")
+    require(files[name].count(other) == files[name].count(stock) == 1, "unexpected May gate")
+    files[name] = files[name].replace(other, b"true")
     files[name] = files[name].replace(stock, (FAMILY + "_1916").encode("ascii"))
     for key, data in layout.layout(advance=not dig).items():
         files[package.LUA + key] = data
