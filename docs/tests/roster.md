@@ -21,3 +21,7 @@ Account for every spur. Build 17044257 declares one connector (point 0) for Germ
 ## P108z · 21 December
 
 The guarded May push reached 3/4, but `Line roster unreadable 768` preceded `C2 arm failed`. No Begin packet, no settlement network and no recovery on return. The first probe discarded the error class. Gemini identified an engine reader that rejected even an adjacent object without a shared connector. Use the corrected reader, still requiring the reverse edge for every reported joint. Do not infer a severed end or a specific engine failure. On the next instrumented read require the ID and bridge code (`UNKNOWN` if absent or malformed, `INVALID_POINTS` for a bad returned list) and a separate `Line roster rejected` work row. They are diagnostic only. The entire scan still fails.
+
+## P109a · 22 December
+
+Gemini reports a 4→3 push and a complete return on #525. Both packets matched, 147 rows each, 12,488 bytes each. The 97 firing trenches, 37 communication trenches, two commands and eleven spurs kept 157 reciprocal contacts. Only the NW command changed sides. The 36 projected trenches had 20 contacts outside that list: three to the command, sixteen to spurs and one across the cut. Basic 591 at Y 6,020 touched 592 at 5,220. Translating the latter centre by −20,800 would put it beyond the field at −15,580. No second battle, placement or save test. Do not drop the contact.
