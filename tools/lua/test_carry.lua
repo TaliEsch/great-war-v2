@@ -306,9 +306,22 @@ local function muster_cases(confirm, rule, cfg, util, network, moves)
     confirm(not pcall(visit, 'build', {}))
 end
 
-local function march_cases(confirm, rule, graph, util, packet, paint)
+local function march_config(confirm, rule, graph, util)
     local cfg = util.copy(graph)
+    cfg.controlHP = 401.5
+    confirm(not rule.valid({}, cfg, 0, util))
     cfg.shift, cfg.nextY = cfg.advance, cfg.awayY - cfg.advance
+    confirm(rule.valid({}, cfg, 0, util))
+    for _, key in ipairs({ 'connected', 'restart', 'held' }) do
+        cfg[key] = true
+        confirm(not rule.valid({}, cfg, 0, util))
+        cfg[key] = false
+    end
+    return cfg
+end
+
+local function march_cases(confirm, rule, graph, util, packet, paint)
+    local cfg = march_config(confirm, rule, graph, util)
     local first = util.copy(packet)
     local function add(id, tag, x, y, links, mask)
         first.rows[id] = rule.row(id, tag, 'F2', '001', false, x, y, -90, 800, 800) .. '#' .. links
@@ -510,6 +523,8 @@ local function roster_cases(confirm, rule, cfg, util, sample)
         awayY = -1,
         nextX = -graph.width,
         nextY = 0,
+        northX = graph.width,
+        northY = 0,
     }) do
         local invalid = util.copy(graph)
         invalid[key] = value

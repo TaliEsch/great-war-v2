@@ -2,8 +2,9 @@
 local host_fixture, confirm, support = dofile('tools/lua/harness.lua')
 local path, source = arg[1] or 'mod/Data/luaversions/current/lua/', arg[2]
 local load, sandbox, restricted, engine = host_fixture(source)
-local second = ({ landing = true, deepfront = true, c3 = true, c4 = true, c5 = true, c6 = true })[arg[3]]
-    == true
+local second = (
+    { network = true, landing = true, deepfront = true, c3 = true, c4 = true, c5 = true, c6 = true }
+)[arg[3]] == true
 local function noop() end
 local function no()
     return false
@@ -418,6 +419,9 @@ local function trial(options)
                 confirm(value.roster and value.limit == 192)
             else
                 value.roster, value.limit = true, 192
+                if options.wound then
+                    value.shift, value.nextY, value.northY = value.advance, value.awayY - value.advance, 12420
+                end
             end
         end
         if options.wound and key == 'V2.Mechanics.carryData' then

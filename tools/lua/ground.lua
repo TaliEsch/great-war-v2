@@ -1,10 +1,11 @@
 -- Public controls, then optional real campaign map + AI imports. No native objects or purchases.
 local fixture, confirm = dofile('tools/lua/harness.lua')
 local source, layouts = arg[1], arg[2]
-local deeper = arg[3] == 'second'
+local network = arg[3] == 'network'
+local deeper = arg[3] == 'second' or network
 confirm(
     not arg[3] or ((arg[3] == 'advance' or deeper) and layouts),
-    'expected optional advance or second with layouts'
+    'expected optional advance or second/network with layouts'
 )
 local load, sandbox, restricted = fixture(source)
 local path = 'tools/lua/V2_TESTGround.lua'
@@ -79,7 +80,7 @@ local commands = { 'PLAYER_COMMAND_TRENCH', 'GERMAN_COMMAND_TRNCH' }
 local sites = {
     VALE = { { -4300, -12380 }, { 4820, 1220 } },
     RIDGE = { { -4300, -1180 }, { 4820, 12420 } },
-    ADVANCE = { { -7660, -8380 }, { 4820, 10820 } },
+    ADVANCE = network and { { -7660, -9980 }, { 4820, 12420 } } or { { -7660, -8380 }, { 4820, 10820 } },
 }
 local function objects(window, cpu, fault)
     local refs = {}
@@ -214,6 +215,14 @@ local function second(layout, north)
                 { 8180, 5220, '_01', 329 },
             }
         or {}
+    if network and north then
+        offers = {
+            { -2860, 4420, '', 270 },
+            { -1420, 5220, '_01', 329 },
+            { 2900, 4420, '', 270 },
+            { 4340, 5220, '_01', 329 },
+        }
+    end
     confirm(#layout == #offers)
     for n, expectedOffer in ipairs(offers) do
         local x, y, suffix, facing = unpack(expectedOffer)

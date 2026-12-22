@@ -137,7 +137,8 @@ function V2_TESTReceive(link, onward)
     local function network(original)
         receipt('C2 network', original, slot.data.opening.rows)
         if onward then
-            local sites = rule.landing(paint, slot.data.opening, slot.data.report, ticket, cfg, runtime.util)
+            local inspect = cfg.controlHP == 800 and rule.landing or rule.march
+            local sites = inspect(paint, slot.data.opening, slot.data.report, ticket, cfg, runtime.util)
             assert(link.Log('INFO', 'C3 rear ' .. #sites.works .. ' ' .. #sites.inside) == true, 'no rear')
             onward(link, ticket, original, text, paint)
         end

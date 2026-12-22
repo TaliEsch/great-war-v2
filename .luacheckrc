@@ -182,6 +182,11 @@ files['tools/lua/V2_TESTLanding.lua'] = {
     read_globals = {'require',PGGame = {fields = {'Is_Object_Valid','Get_Object_ID'}},
         V2Engine = {fields = {'Log','KV_Get','KV_Del','Check_Structure_Placement'}}}
 }
+files['tools/lua/V2_TESTLine.lua'] = {
+    read_globals = {'require','Get_Timer_Remaining_Time', MapData = {fields = {'MainTimer'}},
+        PGServer = {fields = {'Request_Create_Structure'}},
+        PGGame = {fields = {'Is_Object_Valid','Get_Object_ID','Get_Object_By_Name'}}}
+}
 files['tools/lua/V2_TESTPlace.lua'] = {
     globals = {'FillTrenchDataByInstance','SetObjectiveText'},
     read_globals = {'require',PGServer = {fields = {'Request_Create_Structure'}},

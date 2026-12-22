@@ -274,11 +274,20 @@ local function anchors(cfg, util)
         and util.integer(cfg.awayY, 1, cfg.height - 1)
         and util.integer(cfg.nextX, 1 - cfg.width, cfg.width - 1)
         and util.integer(cfg.nextY, 1 - cfg.height, -1)
+        and util.integer(cfg.northX, 1 - cfg.width, cfg.width - 1)
+        and util.integer(cfg.northY, 1, cfg.height - 1)
 end
 
 local function size(cfg)
-    return cfg.roster == false and cfg.limit == 128
-        or cfg.roster == true and cfg.limit == 192 and cfg.controlHP == 800 and not cfg.restart
+    if cfg.roster == false then
+        return cfg.limit == 128
+    end
+    if cfg.roster ~= true or cfg.limit ~= 192 or cfg.restart or cfg.connected then
+        return false
+    end
+    -- The old survey has no wound. Only the full three-step network
+    -- accepts one, and never with the straight-line or restart protocols.
+    return cfg.controlHP == 800 or cfg.controlHP == 401.5 and cfg.shift == 22400 and cfg.shift == cfg.advance
 end
 
 local function control(cfg)
