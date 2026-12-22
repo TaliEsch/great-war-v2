@@ -11,7 +11,7 @@
 
 ## Second reading
 
-P130 changes the observer, not the field or the commander. Scan `Company` at Begin, then each sample. Exclude the first census and never enrol an old ID later. On the German row, e.g. `GPio 12 #123 …`, require the same type on departure, crossing and both native logs. `G unknown …` names each new unlisted type for 20 readings after the same delay, unless a confirmed crossing is ready. The crossing takes priority. Unknown types never qualify. No aircraft, gun emplacements or individual vehicles.
+P130 changes the observer, not the field or the commander. Scan `Company` at Begin, then each sample until a German crossing is confirmed. Exclude the first census and never enrol an old ID later. On the German row, e.g. `GPio 12 #123 …`, require the same type on departure, crossing and both native logs. `G unknown …` names each new unlisted type for 20 readings after the same delay, unless a confirmed crossing is ready. The crossing takes priority. Unknown types never qualify. No aircraft, gun emplacements or individual vehicles.
 
 - `COMPANY_INFANTRY_`: Pio PIONEER, Jgr JAEGER_ELITE, Bav BAVARIAN, Reg GERMAN, Elt GERMAN_ELITE, Con GERMAN_CONSCRIPT, Stm GERMAN_STORMTROOPER, Grn GERMAN_GRENADIER.
 - `COMPANY_TANK_GERMAN_`: M1 M1, M4 M4, M4F M4_F, A7V STURMPANZERWAGENA7V, Flk FLAKPANZERA7V, LMG LIGHT_MG, LC LIGHT_C.

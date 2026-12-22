@@ -380,6 +380,8 @@ local function arrivals(fault, visitor, code)
         expect(2, 'G unknown COMPANY_AIRCRAFT_GERMAN')
     end
     if fault == 'early' then
+        -- A completed enemy crossing needs no further company scans.
+        api.Create_ObjectSet = nil
         tick(1)
         expect(2, prefix .. '2 #31 -5760,15000')
         tick(4)

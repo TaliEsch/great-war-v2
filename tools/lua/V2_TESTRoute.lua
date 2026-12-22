@@ -102,7 +102,7 @@ local function census(player, kinds, edges, visit)
             enroll(ref, tick, id, kind)
         elseif not kinds[kind] then
             unknown(kind, tick)
-        elseif not crossed then
+        else
             pcall(enroll, ref, tick, id, kind)
         end
     end
@@ -172,8 +172,8 @@ local function census(player, kinds, edges, visit)
         end
     end
     return function(tick)
-        scan(tick)
         if not crossed or human then
+            scan(tick)
             local report = observe(tick)
             if report then
                 return report
