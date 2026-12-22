@@ -175,7 +175,10 @@ local function roster_cases(confirm, rule, cfg, util, sample)
     add(3, 'C01', 'F2', -7660, 10500, '0:4:1,0:5:0,1:2:0')
     add(4, 'B01', 'F2', -7660, 9060, '1:3:0,1:5:0')
     add(5, 'B', 'F2', -6700, 9540, '0:3:0,0:4:1')
-    for i = 6, graph.limit do
+    add(6, 'M05', 'F2', -6200, 9540, '0:7:0')
+    add(7, 'T', 'F2', -5900, 9540, '0:6:0')
+    add(8, 'O', 'F2', -5300, 9540, '')
+    for i = 9, graph.limit do
         add(i, 'B', 'F1', i, -10000, '')
     end
     packet.count = graph.limit
@@ -209,6 +212,12 @@ local function roster_cases(confirm, rule, cfg, util, sample)
     reject(3, '#.*', '#0:5:0,0:4:1,1:2:0')
     reject(4, '#.*', '#1:3:0,1:5:1')
     reject(6, '#', '')
+    reject(6, 'M05', 'O')
+    reject(8, '|O|', '|O01|')
+    local bad = util.copy(packet)
+    bad.rows[6] = bad.rows[6]:gsub('#0:', '#1:')
+    bad.rows[7] = bad.rows[7]:gsub('6:0$', '6:1')
+    confirm(not pcall(rule.encode, bad, 'R32_1', graph, util))
     -- Both packets are internally valid, but an outboard link moved.
     closing.rows[2] = closing.rows[2]:gsub('#0:', '#1:')
     closing.rows[3] = closing.rows[3]:gsub('1:2:0$', '1:2:1')

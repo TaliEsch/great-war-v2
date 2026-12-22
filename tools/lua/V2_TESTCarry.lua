@@ -14,7 +14,7 @@ local function census(link, read, runtime, cfg, links)
         local occupied = link.Get_Trench_Occupied(id)
         local row = rule.row(id, tag, side, flags, occupied, x, y, angle, hp, maximum)
         if cfg.roster then
-            row = row .. links('roster', runtime, { { id = id } })
+            row = row .. links('roster', runtime, { { id = id, row = row, tag = tag } })
         end
         rows[#rows + 1] = row
     end

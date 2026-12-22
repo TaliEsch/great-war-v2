@@ -163,6 +163,7 @@ end
 
 -- Never expose a handle to the layout visitor. Callers must check the final
 -- result too (both positive controls, no duplicates, no partial reads).
+local spurs = { TRENCH_SPUR_MG_GERMAN = 'M', TRENCH_SPUR_MORTAR_GERMAN = 'T' }
 local function roster(ref, command)
     if command then
         return 'H'
@@ -172,6 +173,13 @@ local function roster(ref, command)
         local variant = name:match('^COMMUNICATION_TRENCH_TRIANGLE_TEST_(0[1-5])$')
         assert(variant or name == 'COMMUNICATION_TRENCH_TRIANGLE_TEST', 'communication variant')
         return 'C' .. (variant or '')
+    end
+    if name == 'TRENCH_SPUR_OBS_BALLOON_CP' then
+        return 'O'
+    end
+    if name:match('^TRENCH_SPUR_') then
+        local base = name:gsub('_0[1-5]$', '')
+        return assert(spurs[base], 'spur variant') .. (name:match('_(0[1-5])$') or '')
     end
     return kind(ref)
 end
