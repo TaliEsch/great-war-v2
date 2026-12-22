@@ -125,6 +125,14 @@ def _build_fixture_pe_and_specs() -> tuple[bytes, str, str, str]:
     val_rva_s, val_hex = put_fn(val_off, b"\x48\x89\x5c\x24\x08\x55\x56\x57")
     _populate_validate_place(text, val_off, gtc_off, (rva_type_struct, rva_type_snap, rva_comp_struct, rva_comp_trench))
 
+    step2_off_map = {
+        "off_reg_size": "0x200",
+        "off_inst_size": "0x200",
+        "off_front_stride": "0x20",
+        "off_map_is_nil": "0x18",
+        "off_map_key": "0x20",
+        "off_map_val": "0x28",
+    }
     step2_lines = [
         "schema=2",
         f"build={speccheck.EXPECTED_BUILD}",
@@ -139,14 +147,14 @@ def _build_fixture_pe_and_specs() -> tuple[bytes, str, str, str]:
         f"call_launch_rva={hex(call_rets[3])}",
         f"call_autoresolve_rva={hex(call_rets[4])}",
         f"obj_mgr_ptr_rva={hex(DATA_RVA + 0x10)}",
-        "obj_mgr_find_slot=4",
+        "obj_mgr_find_slot=0x40",
         f"comp_id_ptr_rva={hex(DATA_RVA + 0x20)}",
         f"region_map_rva={hex(DATA_RVA + 0x30)}",
         f"region_vt_rva={hex(DATA_RVA + 0x40)}",
         f"region_vt2_rva={hex(DATA_RVA + 0x48)}",
         f"inst_vt_rva={hex(DATA_RVA + 0x50)}",
         f"inst_base_vt_rva={hex(DATA_RVA + 0x58)}",
-        *[f"{k}=0x10" for k in speccheck.STEP2_REQUIRED_KEYS[20:41]],
+        *[f"{k}={step2_off_map.get(k, '0x10')}" for k in speccheck.STEP2_REQUIRED_KEYS[20:41]],
         f"find_inst_rva={find_rva_s}",
         f"inst_mgr_rva={hex(DATA_RVA + 0x60)}",
         f"inst_mgr_vt_rva={hex(DATA_RVA + 0x68)}",
@@ -254,6 +262,31 @@ class SpecCheckTests(unittest.TestCase):
             bad_rtti = speccheck._mutate_line(co, "rva_rtti_player", "derived")
             rc_bad = speccheck.verify_carryover_spec(pe, bad_rtti, speccheck.SCHEMA_CARRYOVER_V5, 1)
             self.assertIn("carryover.rva_rtti_player:code_derivation_mismatch", rc_bad.errors)
+
+            # C++ loader parity: reject uppercase hex, decimal offsets, bridge >= 0x1000, misalignment, and bad spans.
+            s2_dec = s2.replace("obj_mgr_find_slot=0x40", "obj_mgr_find_slot=64")
+            self.assertIn("step2.obj_mgr_find_slot:offset_out_of_range", speccheck.verify_step2_spec(pe, s2_dec).errors)
+
+            s2_upper = s2.replace("off_reg_size=0x200", "off_reg_size=0x20A")
+            self.assertIn("step2.off_reg_size:offset_out_of_range", speccheck.verify_step2_spec(pe, s2_upper).errors)
+
+            br_high = br.replace("off_managed_script=0x10", "off_managed_script=0x1000")
+            self.assertIn(
+                "bridge.off_managed_script:offset_invalid",
+                speccheck.verify_bridge_spec(pe, br_high, expected_log_only=1).errors,
+            )
+
+            co_unaligned = co.replace("off_inst_obj_mgr=0x18", "off_inst_obj_mgr=0x14")
+            self.assertIn(
+                "carryover.off_inst_obj_mgr:align8_invalid",
+                speccheck.verify_carryover_spec(pe, co_unaligned, speccheck.SCHEMA_CARRYOVER_V5, 1).errors,
+            )
+
+            co_bad_flags = co.replace("off_place_flags=0x5320", "off_place_flags=0x5324")
+            self.assertIn(
+                "carryover:place_flags_bounds_invalid",
+                speccheck.verify_carryover_spec(pe, co_bad_flags, speccheck.SCHEMA_CARRYOVER_V5, 1).errors,
+            )
 
 
 if __name__ == "__main__":

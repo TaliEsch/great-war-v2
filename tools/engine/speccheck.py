@@ -45,14 +45,67 @@ MAX_STEP2_BYTES = 2048
 MAX_BRIDGE_BYTES = 4096
 MAX_CARRYOVER_BYTES = 6144
 MAX_OFFSET_BOUND = 0x10000
-MAX_BRIDGE_OFFSET = 0x4000
+MAX_BRIDGE_OFFSET = 0x1000
 MAX_VSLOT_OFFSET = 0x400
 PTR_ALIGN = 8
+WORD_ALIGN = 4
 MIN_PLACE_ENT_SET = 0x38
-MIN_PLACE_ENT_SIZE = 0x60
-PLACE_ENT_SET_SPAN = 0x18
+MIN_PLACE_ENT_SET_SPAN = 0x60
 PLACE_SLOT_COUNT = 4
 PLACE_SLOT_OBJ_OFF = 0x10
+STEP2_REG_MIN = 0x40
+STEP2_REG_MAX = 0x1000
+STEP2_INST_MIN = 0x40
+STEP2_INST_MAX = 0x4000
+STEP2_MGR_MIN = 0x20
+STEP2_MGR_MAX = 0x1000
+STEP2_STRIDE_MIN = 4
+STEP2_STRIDE_MAX = 0x400
+STEP2_MAP_IS_NIL_LIMIT = 0x40
+STEP2_MAP_KV_MAX = 0x3C
+CARRYOVER_ALIGN8_OFFSETS = (
+    "off_inst_obj_mgr",
+    "off_obj_mgr_find_vslot",
+    "off_dmg_sec_vt",
+    "off_trench_occ_vec",
+    "off_trench_sec_vt",
+    "off_inst_settings",
+    "off_settings_strategic",
+    "off_go_flags",
+    "off_go_get_owner_vslot",
+    "off_player_get_grid_vslot",
+    "off_go_get_type_vslot",
+    "off_place_ent_set",
+    "off_place_ent_size",
+)
+CARRYOVER_ALIGN4_OFFSETS = (
+    "off_dmg_cur_hp",
+    "off_dmg_max_hp",
+    "off_dmg_ctx_flags",
+    "off_go_id",
+    "off_place_flags",
+)
+CARRYOVER_UPPER_LIMITS: dict[str, int] = {
+    "off_inst_obj_mgr": 0x1000,
+    "off_obj_mgr_find_vslot": 0x400,
+    "off_dmg_cur_hp": 0x400,
+    "off_dmg_max_hp": 0x400,
+    "off_dmg_sec_vt": 0x400,
+    "off_dmg_ctx_flags": 0x60,
+    "off_trench_occ_vec": 0x400,
+    "off_trench_sec_vt": 0x2000,
+    "off_inst_settings": 0x1000,
+    "off_settings_strategic": 0x2000,
+    "off_go_id": 0x200,
+    "off_go_flags": 0x200,
+    "off_go_get_owner_vslot": 0x400,
+    "off_player_get_grid_vslot": 0x400,
+    "off_go_get_type_vslot": 0x400,
+    "off_snap_required": 0x400,
+    "off_place_ent_set": 0x400,
+    "off_place_ent_size": 0x4001,
+    "off_place_flags": 0x10001,
+}
 CALL_REL32_OPCODE = 0xE8
 CALL_REL32_SIZE = 5
 MOV_REG_MEM_OPCODE = 0x8B
@@ -268,8 +321,8 @@ STEP4_PIN_ORDER = (
     "version.dll",
 )
 
-HEX_RE = re.compile(r"^0x[0-9a-fA-F]+$")
-PROLOGUE_RE = re.compile(r"^[0-9a-fA-F]{16,64}$")
+HEX_RE = re.compile(r"^0x[0-9a-f]{1,8}$")
+PROLOGUE_RE = re.compile(r"^[0-9a-f]{16,64}$")
 
 
 @dataclass
@@ -563,6 +616,62 @@ def check_header_common(
     return errors
 
 
+def _within_struct(offset: int, field_size: int, struct_size: int) -> bool:
+    return 0 <= offset < struct_size and field_size <= struct_size - offset
+
+
+def _check_step2_struct_bounds(
+    pe: PEImage,
+    kv: dict[str, str],
+    vals: dict[str, int],
+    errors: list[str],
+) -> None:
+    """Mirror engine/spec.hpp valid_offsets and valid_step2_fields verbatim."""
+    reg_sz = vals["off_reg_size"]
+    reg_fields = (
+        ("off_reg_type", 8),
+        ("off_reg_owner", 4),
+        ("off_reg_stars", 4),
+        ("off_reg_max_stars", 4),
+        ("off_reg_front_ages", 24),
+        ("off_reg_battle_counts", 24),
+        ("off_reg_vt2", 8),
+    )
+    if not (STEP2_REG_MIN <= reg_sz <= STEP2_REG_MAX) or not all(
+        _within_struct(vals[k], sz, reg_sz) for k, sz in reg_fields
+    ):
+        errors.append("step2:reg_struct_bounds_invalid")
+
+    inst_sz = vals["off_inst_size"]
+    inst_fields = (("off_inst_name", 32), ("off_inst_crc", 4), ("off_inst_strategic", 8))
+    if not (STEP2_INST_MIN <= inst_sz <= STEP2_INST_MAX) or not all(
+        _within_struct(vals[k], sz, inst_sz) for k, sz in inst_fields
+    ):
+        errors.append("step2:inst_struct_bounds_invalid")
+
+    mgr_sz = vals["off_mgr_size"]
+    inst_mgr_rva = parse_hex(kv["inst_mgr_rva"])
+    mgr_in_img = inst_mgr_rva is not None and mgr_sz <= pe.image_size - inst_mgr_rva
+    if (
+        not (STEP2_MGR_MIN <= mgr_sz <= STEP2_MGR_MAX)
+        or not mgr_in_img
+        or not _within_struct(vals["off_mgr_head"], 8, mgr_sz)
+        or not _within_struct(vals["off_mgr_count"], 8, mgr_sz)
+    ):
+        errors.append("step2:mgr_struct_bounds_invalid")
+
+    map_ok = (
+        STEP2_STRIDE_MIN <= vals["off_front_stride"] <= STEP2_STRIDE_MAX
+        and vals["off_map_is_nil"] < STEP2_MAP_IS_NIL_LIMIT
+        and vals["off_map_key"] <= STEP2_MAP_KV_MAX
+        and vals["off_map_val"] <= STEP2_MAP_KV_MAX
+        and vals["obj_mgr_find_slot"] <= MAX_VSLOT_OFFSET
+        and (vals["obj_mgr_find_slot"] % PTR_ALIGN) == 0
+    )
+    if not map_ok:
+        errors.append("step2:map_or_vslot_bounds_invalid")
+
+
 def _verify_step2_rvas_and_offsets(
     pe: PEImage,
     order: list[str],
@@ -584,13 +693,17 @@ def _verify_step2_rvas_and_offsets(
             rep.errors.append(f"step2.{k}:data_rva_invalid")
         else:
             rep.unproven_bounds_only.append(k)
-    for k in order:
-        if k.startswith("off_") or k == "obj_mgr_find_slot":
-            v = parse_hex(kv[k]) if kv[k].startswith("0x") else parse_dec(kv[k])
-            if v is None or v < 0 or v > MAX_OFFSET_BOUND:
-                rep.errors.append(f"step2.{k}:offset_out_of_range")
-            else:
-                rep.unproven_bounds_only.append(k)
+    off_keys = [k for k in order if k.startswith("off_") or k == "obj_mgr_find_slot"]
+    off_vals: dict[str, int] = {}
+    for k in off_keys:
+        v = parse_hex(kv[k])
+        if v is None or v > MAX_OFFSET_BOUND:
+            rep.errors.append(f"step2.{k}:offset_out_of_range")
+        else:
+            off_vals[k] = v
+            rep.unproven_bounds_only.append(k)
+    if len(off_vals) == len(off_keys):
+        _check_step2_struct_bounds(pe, kv, off_vals, rep.errors)
 
 
 def verify_step2_spec(pe: PEImage, text: str) -> SpecReport:
@@ -606,7 +719,8 @@ def verify_step2_spec(pe: PEImage, text: str) -> SpecReport:
     rep.total_keys = len(order)
     rep.errors.extend(check_header_common(pe, "step2", kv, "2"))
     patch_len = parse_dec(kv["patch_len"])
-    if patch_len is None or not (MIN_PATCH_LEN <= patch_len <= MAX_PATCH_LEN):
+    pro_bytes = len(kv["prologue"]) // 2 if len(kv["prologue"]) % 2 == 0 else 0
+    if patch_len is None or not (MIN_PATCH_LEN <= patch_len <= MAX_PATCH_LEN) or patch_len > pro_bytes:
         rep.errors.append("step2:patch_len_out_of_range")
 
     hook_rva = check_prologue(pe, "step2.hook_rva", (kv["hook_rva"], kv["prologue"]), rep.errors)
@@ -616,6 +730,18 @@ def verify_step2_spec(pe: PEImage, text: str) -> SpecReport:
         rep.prologue_verified.append("find_inst_rva")
     _verify_step2_rvas_and_offsets(pe, order, kv, hook_rva, rep)
     return rep
+
+
+def _check_hook_entry(pe: PEImage, prefix: str, kv: dict[str, str], name: str, rep: SpecReport) -> int | None:
+    plen = parse_dec(kv[f"{name}_patch_len"])
+    pro_hex = kv[f"{name}_prologue"]
+    pro_len = len(pro_hex) // 2 if len(pro_hex) % 2 == 0 else 0
+    if plen is None or not (MIN_PATCH_LEN <= plen <= MAX_PATCH_LEN) or plen > pro_len:
+        rep.errors.append(f"{prefix}.{name}:patch_len_out_of_range")
+    rva = check_prologue(pe, f"{prefix}.{name}", (kv[f"{name}_rva"], pro_hex), rep.errors)
+    if rva is not None:
+        rep.prologue_verified.append(f"{name}_rva")
+    return rva
 
 
 def verify_bridge_spec(pe: PEImage, text: str, expected_log_only: int | None) -> SpecReport:
@@ -632,11 +758,7 @@ def verify_bridge_spec(pe: PEImage, text: str, expected_log_only: int | None) ->
     rep.errors.extend(check_header_common(pe, "bridge", kv, "3", expected_log_only))
 
     for h in ("call_global", "lua_close"):
-        plen = parse_dec(kv[f"{h}_patch_len"])
-        if plen is None or not (MIN_PATCH_LEN <= plen <= MAX_PATCH_LEN):
-            rep.errors.append(f"bridge.{h}:patch_len_out_of_range")
-        if check_prologue(pe, f"bridge.{h}", (kv[f"{h}_rva"], kv[f"{h}_prologue"]), rep.errors) is not None:
-            rep.prologue_verified.append(f"{h}_rva")
+        _check_hook_entry(pe, "bridge", kv, h, rep)
 
     for k in BRIDGE_API_KEYS:
         if check_api_entry(pe, f"bridge.{k}", kv[k], rep.errors) is not None:
@@ -644,7 +766,7 @@ def verify_bridge_spec(pe: PEImage, text: str, expected_log_only: int | None) ->
 
     for k in ("off_managed_script", "off_script_state"):
         v = parse_hex(kv[k])
-        if v is None or v == 0 or v > MAX_BRIDGE_OFFSET or (v % PTR_ALIGN != 0):
+        if v is None or v >= MAX_BRIDGE_OFFSET or (v % PTR_ALIGN != 0):
             rep.errors.append(f"bridge.{k}:offset_invalid")
         else:
             rep.unproven_bounds_only.append(k)
@@ -656,22 +778,33 @@ def check_carryover_offset_bounds(
     expected_schema: int,
     errors: list[str],
 ) -> None:
-    """Mirror carryover_spec.hpp:valid_offsets bounds checks verbatim."""
-    vslots = ["off_obj_mgr_find_vslot", "off_go_get_owner_vslot", "off_player_get_grid_vslot"]
-    if expected_schema == SCHEMA_CARRYOVER_V5:
-        vslots.append("off_go_get_type_vslot")
-    for vk in vslots:
-        if off_vals[vk] == 0 or (off_vals[vk] % PTR_ALIGN != 0) or off_vals[vk] >= MAX_VSLOT_OFFSET:
-            errors.append(f"carryover.{vk}:vslot_bounds_invalid")
-    if off_vals["off_dmg_cur_hp"] == 0 or off_vals["off_dmg_max_hp"] == 0:
-        errors.append("carryover:dmg_hp_offset_zero")
+    """Mirror carryover_spec.hpp aligned_offsets and bounded_offsets verbatim."""
+    for key in CARRYOVER_ALIGN8_OFFSETS:
+        if key in off_vals and (off_vals[key] % PTR_ALIGN) != 0:
+            errors.append(f"carryover.{key}:align8_invalid")
+    for key in CARRYOVER_ALIGN4_OFFSETS:
+        if key in off_vals and (off_vals[key] % WORD_ALIGN) != 0:
+            errors.append(f"carryover.{key}:align4_invalid")
+    for key, upper in CARRYOVER_UPPER_LIMITS.items():
+        if key in off_vals and off_vals[key] >= upper:
+            errors.append(f"carryover.{key}:upper_bound_invalid")
+
+    if off_vals["off_dmg_sec_vt"] == 0 or off_vals["off_trench_sec_vt"] == 0:
+        errors.append("carryover:secondary_vt_offset_zero")
+    if (
+        off_vals["off_dmg_ctx_flags"] < WORD_ALIGN
+        or off_vals["off_go_id"] < PTR_ALIGN
+        or off_vals["off_go_flags"] < PTR_ALIGN
+    ):
+        errors.append("carryover:min_offset_invalid")
+
     if expected_schema == SCHEMA_CARRYOVER_V5:
         ent_set = off_vals["off_place_ent_set"]
         ent_sz = off_vals["off_place_ent_size"]
         pflags = off_vals["off_place_flags"]
-        if ent_set < MIN_PLACE_ENT_SET or ent_sz < MIN_PLACE_ENT_SIZE or ent_set + PLACE_ENT_SET_SPAN > ent_sz:
+        if ent_set < MIN_PLACE_ENT_SET or ent_sz < ent_set + MIN_PLACE_ENT_SET_SPAN:
             errors.append("carryover:place_ent_bounds_invalid")
-        if pflags < ent_sz * PLACE_SLOT_COUNT or pflags > MAX_OFFSET_BOUND:
+        if pflags != ent_sz * PLACE_SLOT_COUNT:
             errors.append("carryover:place_flags_bounds_invalid")
 
 
@@ -764,13 +897,9 @@ def _parse_carryover_entries(
     helpers, addrs, offsets = sets
     hook_rvas: dict[str, int] = {}
     for h in ("recreate", "cache_data", "load_save"):
-        plen = parse_dec(kv[f"{h}_patch_len"])
-        if plen is None or not (MIN_PATCH_LEN <= plen <= MAX_PATCH_LEN):
-            rep.errors.append(f"carryover.{h}:patch_len_out_of_range")
-        rva = check_prologue(pe, f"carryover.{h}", (kv[f"{h}_rva"], kv[f"{h}_prologue"]), rep.errors)
+        rva = _check_hook_entry(pe, "carryover", kv, h, rep)
         if rva is not None:
             hook_rvas[h] = rva
-            rep.prologue_verified.append(f"{h}_rva")
 
     helper_rvas: dict[str, int] = {}
     for k in helpers:
