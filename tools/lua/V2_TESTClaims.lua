@@ -22,9 +22,10 @@ end
 -- Mask zero is an observation too. List names once for every bit in use,
 -- including non-capturable regions. The high bit may arrive signed.
 return function(works, log)
-    local used = {}
+    local used, masks, labels = {}, {}, {}
     local function point(id, x, y)
         local n = mask(x, y)
+        masks[id] = n
         log('mask ' .. id .. ' ' .. string.format('%.0f', n))
         for i = 0, 31 do
             if math.floor(n / 2 ^ i) % 2 == 1 then
@@ -40,8 +41,10 @@ return function(works, log)
     end
     for bit = 0, 31 do
         if used[bit] then
-            log('region ' .. bit .. ' ' .. label(bit))
+            labels[bit] = label(bit)
+            log('region ' .. bit .. ' ' .. labels[bit])
         end
     end
     log('centres ' .. #works)
+    return { masks = masks, labels = labels }
 end

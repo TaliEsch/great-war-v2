@@ -29,8 +29,8 @@ minutes=${1-15}
 [[ $# -le 1 ]] || exit 2
 # Longer windows only for the specified guarded measurements.
 # No extension of a running deadline and no change to normal or fixture tests.
-if [[ $minutes == 50 ]]; then
-    [[ -z $mode && ${zip##*/} == V2-TEST-ai-2bbcfb12628c.zip ]] || exit 2
+if [[ $minutes == 65 ]]; then
+    [[ -z $mode && ${zip##*/} == V2-TEST-flank-ac3764960244.zip ]] || exit 2
 elif [[ $minutes == 45 ]]; then
     [[ -z $mode ]] || exit 2
     [[ ${zip##*/} =~ ^V2-TEST-(dig|ground)-[0-9a-f]{12}\.zip$ ]] || exit 2
@@ -80,7 +80,7 @@ evidence=$D/play-evidence
 run=${log%/*}
 [[ $log == "$run/runner.log" && ${run%/*} == "$evidence" && ${run##*/} =~ ^P[1-9][0-9]*[a-z]?$ ]] || exit 2
 if [[ $mode == --load-check ]]; then [[ ${run##*/} =~ ^P104[a-z]?$ ]] || exit 2; fi
-if [[ $minutes == 50 ]]; then [[ ${run##*/} == P124b ]] || exit 2; fi
+if [[ $minutes == 65 ]]; then [[ ${run##*/} == P130 ]] || exit 2; fi
 phase=$run/phase.log
 phase_id= size=0 progress=$SECONDS
 operator_active() {
@@ -124,7 +124,10 @@ export TWWF_GUARD_S=$D/.game-session-snapshot
 proof=$TWWF_GUARD_S.ok
 [[ ! -L $TWWF_GUARD_S ]] || exit 75
 extension=$D/.step0-active
-for state in "$extension" "$flag" "$D/.real-game-mod.json" "$proof"; do [[ ! -e $state && ! -L $state ]] || exit 75; done
+for state in "$extension" "$flag" "$D/.real-game-mod.json" "$proof" \
+    "$D/.owner-dll-state.json" "$D/.owner-dll-state.json.tmp" "$D/.owner-dll-stage"; do
+    [[ ! -e $state && ! -L $state ]] || exit 75
+done
 admit
 trap '' PIPE
 engine_start=; launched=0; staged=0; snapshot=0; safety_failed=0; markers=

@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ObjectTypeList>
+  <ObjectTypeClass Name="EVENT_V2_UPKEEP_QUOTE" Classification="StrategicEvent">
+    <StrategicEventComponent>
+      <GUIEventStartPaneType>HistoricalReferenceEventPane</GUIEventStartPaneType>
+      <GUIImageName>ui_event_hist_26.tga</GUIImageName>
+      <CompletionType>Auto</CompletionType>
+      <CanBeFailed>False</CanBeFailed>
+      <DisplayFromUnreadQueue>False</DisplayFromUnreadQueue>
+      <DurationTurns>0</DurationTurns>
+      <Objectives><Entry><ObjectiveType>DisplayOnly</ObjectiveType></Entry></Objectives>
+      <FactionRewards/>
+    </StrategicEventComponent>
+    <EncyclopediaComponent>
+      <ObjectNameTextID>TEXT_V2_UPKEEP_TITLE</ObjectNameTextID>
+      <ObjectDescriptionTextID>TEXT_V2_UPKEEP_QUOTE</ObjectDescriptionTextID>
+      <Faction01StrategicEventInfo/>
+    </EncyclopediaComponent>
+  </ObjectTypeClass>
+</ObjectTypeList>

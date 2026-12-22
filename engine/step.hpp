@@ -173,6 +173,19 @@ struct TrenchLinksResult {
     DWORD point_count = 0;
     std::array<TrenchPointLinks, kMaxTrenchPoints> points{};
 };
+inline constexpr std::size_t kMaxTypeNameBytes = 128U;
+struct PlacementReq {
+    const char* type_name = nullptr;
+    DWORD owner_id = 0;
+    float x = 0.0F;
+    float y = 0.0F;
+    float facing_deg = 0.0F;
+};
+struct PlacementCheckResult {
+    bool valid = false;
+    DWORD reason_code = 0;
+    const char* reason_text = "Unknown";
+};
 enum class CarryErr : std::uint8_t {
     kOk = 0,
     kLogOnly = 1,
@@ -184,6 +197,7 @@ enum class CarryErr : std::uint8_t {
     kCallFailed = 7,
     kTruncated = 8,
     kIncomplete = 9,
+    kBadType = 10,
 };
 using BeforeCacheNotifyFn = void (*)();
 struct CarryoverOps {
@@ -193,6 +207,7 @@ struct CarryoverOps {
     CarryErr (*get_object_health)(DWORD obj_id, HealthSample* out) = nullptr;
     CarryErr (*get_trench_occupied)(DWORD obj_id, bool* out_occupied) = nullptr;
     CarryErr (*get_trench_links)(DWORD obj_id, TrenchLinksResult* out) = nullptr;
+    CarryErr (*check_structure_placement)(PlacementReq req, PlacementCheckResult* out) = nullptr;
     CarryErr (*set_object_health)(SetHealthReq req) = nullptr;
     CarryErr (*remove_structure)(DWORD obj_id) = nullptr;
     bool (*is_tactical_return)() = nullptr;

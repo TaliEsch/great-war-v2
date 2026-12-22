@@ -68,6 +68,13 @@ probes=(
     tools/lua/V2_TESTEntrench.lua
     mod/Data/luaversions/current/lua/MapScripts/V2_Commission.lua
     tools/lua/V2_TESTClaims.lua
+    mod/Data/luaversions/current/lua/MapScripts/V2_Upkeep.lua
+    tools/lua/V2_TESTBeach.lua
+    tools/lua/V2_TESTLanding.lua
+    tools/lua/V2_TESTPaint.lua
+    tools/lua/V2_TESTLine.lua
+    tools/lua/V2_TESTArrival.lua
+    tools/lua/V2_TESTCompanies.lua
 )
 "$lua" tools/lint/selene-std.lua "$out" "${probes[@]}" "${files[@]}"
 # Resolve custom standards only in private scratch, not from the project tree.
@@ -95,6 +102,16 @@ forbid() {
     reject "${3:-W113|W143}" "$2" "${lint[@]}" --filename "${probes[$1]}" -
     reject "${4:-undefined_variable|incorrect_standard_library_use}" "$2" check_selene "$1" -
 }
+forbid 43 'return Misc.DialogBox_Display_Popup'
+forbid 43 'TGWStrategicEventManager.StartStrategicEvent = nil' W122 incorrect_standard_library_use
+reject incorrect_standard_library_use 'TGWStrategicEventManager.StartStrategicEvent({}, true)' check_selene 43 -
+accept 43 'PGServer.Modify_Player_Currency(TGWStrategicEventManager.PlayerID, -120)'
+reject incorrect_standard_library_use 'PGServer.Modify_Player_Currency(nil, true)' check_selene 43 -
+forbid 43 'PGServer.Modify_Player_Currency = nil' W122 incorrect_standard_library_use
+for bad in os io debug V2Engine PGServer.Set_Player_Currency PGServer.Start_Strategic_Event; do
+    forbid 43 "return $bad"
+done
+for i in 0 8 34 42; do forbid "$i" 'return PGServer.Modify_Player_Currency'; done
 accept 42 'return PGGame.Get_Terrain_Region_Bits_At_Location(1, -2), PGGame.Get_Terrain_Region_Name(3)'
 reject incorrect_standard_library_use 'return PGGame.Get_Terrain_Region_Bits_At_Location(1)' check_selene 42 -
 reject incorrect_standard_library_use 'return PGGame.Get_Terrain_Region_Name(false)' check_selene 42 -
@@ -321,6 +338,9 @@ for i in {0..24}; do forbid "$i" 'return V2Engine'; done
 
 accept 26 'return V2Engine.Get_Object_Health(2)'
 accept 27 'return V2Engine.Consume_Tactical_Return()'
+accept 27 'return PG_Import("Libs.FrameUpdate")'
+reject incorrect_standard_library_use 'return PG_Import(1)' check_selene 27 -
+for i in 26 28 29 30; do forbid "$i" 'return PG_Import'; done
 for i in 26 27; do
     for bad in os io debug PGGame PGServer V2Engine.Safe_Invoke V2Engine.Set_Object_Health V2Engine.Remove_Structure; do
         forbid "$i" "return $bad"
@@ -343,6 +363,48 @@ done
 forbid 28 'return PGServer'
 forbid 29 'return V2Engine.Consume_Tactical_Return'
 
+forbid 17 'return PGGame.Create_ObjectSet'
+forbid 17 'return PGGame.Collect_Objects_By_Classification'
+accept 49 'return PGGame.Create_ObjectSet, PGGame.ObjectSet_Values, PGGame.Collect_Objects_By_Classification'
+accept 49 'return PGGame.Is_Object_Valid, PGGame.Get_Object_Owner_Player'
+for bad in require os io debug Misc PGServer V2Engine MapData PGGame.Get_Object_X PGGame.Get_Object_ID; do
+    forbid 49 "return $bad"
+done
+forbid 49 'PGGame.Collect_Objects_By_Classification = nil' W122 incorrect_standard_library_use
+accept 48 'return MapData.SideBInfo.PlayerRef, MapData.SideBInfo.FactionRef, Phase01_ObjectiveObjects.Bonus_02.Obj'
+for bad in require os io debug Misc PGServer PGGame V2Engine MapData.SideAInfo Phase01_ObjectiveObjects.Bonus_01; do
+    forbid 48 "return $bad"
+done
+forbid 48 'MapData.SideBInfo.PlayerRef = nil' W122 incorrect_standard_library_use
+forbid 48 'Phase01_ObjectiveObjects.Bonus_02.Obj = nil' W122 incorrect_standard_library_use
+forbid 17 'return MapData.SideBInfo'
+forbid 17 'return Phase01_ObjectiveObjects.Bonus_02'
+
+accept 47 'return PGServer.Request_Create_Structure(1, "FIRING_TRENCH_BASIC", 1, 2, 270, false, true)'
+accept 47 'return Get_Timer_Remaining_Time(MapData.MainTimer)'
+forbid 47 'MapData.MainTimer = nil' W122 incorrect_standard_library_use
+accept 47 'return PGGame.Get_Object_By_Name("PLAYER_COMMAND_TRENCH")'
+for bad in os io debug PGServer.Kill_Object PGServer.Set_Owner_Player PGServer.Set_Object_Y V2Engine MapData.SideAInfo MapData.SideBInfo MapData.CurrentModeStringCheck Create_Timer Start_Timer Stop_Timer; do
+    forbid 47 "return $bad"
+done
+forbid 47 'PGServer.Request_Create_Structure = nil' W122 incorrect_standard_library_use
+reject incorrect_standard_library_use 'return PGServer.Request_Create_Structure(1,"B",1,2,3,true)' check_selene 47 -
+
+accept 46 'return V2Engine.KV_Set("c3.paint", "x"), V2Engine.KV_Get("c3.paint")'
+for bad in PGGame PGServer require V2Engine.Check_Structure_Placement V2Engine.KV_Clear V2Engine.KV_Del V2Engine.Set_Native_Recreate; do
+    forbid 46 "return $bad"
+done
+accept 44 'return PGGame.Get_Player_Supply(1)'
+accept 45 'return V2Engine.Check_Structure_Placement("A",1,1,1,90)'
+reject incorrect_standard_library_use 'return V2Engine.Check_Structure_Placement("A",1,1,1)' check_selene 45 -
+for i in {0..44}; do forbid "$i" 'return V2Engine.Check_Structure_Placement'; done
+for i in 44 45; do
+    for bad in PGServer.Request_Create_Structure PGServer.Kill_Object V2Engine.Set_Object_Health V2Engine.KV_Set V2Engine.Set_Native_Recreate; do
+        forbid "$i" "return $bad"
+    done
+done
+forbid 45 'return PGServer'
+forbid 32 'return PGGame.Get_Player_Supply'
 accept 30 'return V2Engine.Set_Native_Recreate(false, 32, 2)'
 reject incorrect_standard_library_use 'return V2Engine.Set_Native_Recreate(false)' check_selene 30 -
 accept 31 'return MapData.Override_Victory_Value'
@@ -354,6 +416,11 @@ for i in 30 31 32; do
     done
 done
 forbid 30 'return PGGame'
+forbid 30 'return V2Engine.KV_Clear'
+forbid 30 'return V2_TESTOriginalMain'
+forbid 30 'return V2_TESTReceive'
+accept 30 'V2_TESTBegin(function() end)'
+reject incorrect_standard_library_use 'V2_TESTBegin(7)' check_selene 30 -
 forbid 31 'return V2Engine'
 forbid 31 'MapData.Override_Victory = true' W122 incorrect_standard_library_use
 forbid 32 'return V2Engine.Set_Native_Recreate'

@@ -24,6 +24,7 @@ while IFS= read -r -d '' file; do
         mod/*/V2/*.lua) vm=core ;;
         mod/Data/luaversions/current/lua/MapScripts/V2_Handover.lua) vm=handover ;;
         mod/Data/luaversions/current/lua/MapScripts/V2_Joints.lua) vm=joints ;;
+        mod/*/MapScripts/V2_Upkeep.lua) vm=upkeep ;;
         mod/*/MapScripts/V2_Commission.lua) vm=commission ;;
         mod/*/MapScripts/V2_Bread.lua) vm=bread ;;
         mod/*/MapScripts/V2_Campaign.lua) vm=campaign ;;
@@ -38,6 +39,8 @@ while IFS= read -r -d '' file; do
         tools/lua/V2_TESTStrategic.lua) vm=strategic ;;
         tools/lua/V2_TESTTactical.lua) vm=tactical ;;
         tools/lua/V2_TESTApproach.lua) vm=approach ;;
+        tools/lua/V2_TESTCompanies.lua) vm=companies ;;
+        tools/lua/V2_TESTArrival.lua) vm=arrival ;;
         tools/lua/V2_TESTRoute.lua) vm=route ;;
         tools/lua/V2_TESTPersona.lua|tools/lua/V2_TESTPerception.lua) vm=pure ;;
         tools/lua/V2_TESTEntry.lua) vm=entry ;;
@@ -49,12 +52,16 @@ while IFS= read -r -d '' file; do
         tools/lua/V2_TESTDrill.lua) vm=drill ;;
         tools/lua/V2_TESTParapet.lua) vm=parapet ;;
         tools/lua/V2_TESTEntrench.lua) vm=entrench ;;
+        tools/lua/V2_TESTBeach.lua) vm=beach ;;
+        tools/lua/V2_TESTLine.lua) vm=line ;;
+        tools/lua/V2_TESTLanding.lua) vm=landing ;;
         tools/lua/V2_TESTPlace.lua) vm=place ;;
         tools/lua/V2_TESTLinks.lua) vm=links ;;
         tools/lua/V2_TESTWound.lua) vm=wound ;;
         tools/lua/V2_TESTDeploy.lua) vm=deploy ;;
         tools/lua/V2_TESTRevisit.lua) vm=revisit ;;
         tools/lua/V2_TESTEmpty.lua) vm=empty ;;
+        tools/lua/V2_TESTPaint.lua) vm=paint ;;
         tools/lua/V2_TESTCarry.lua) vm=carry ;;
         tools/lua/V2_TESTReturn.lua) vm=report ;;
         tools/lua/V2_TESTToken.lua) vm=token ;;
@@ -105,9 +112,9 @@ config = json.loads(Path('tools/lint/luarc.json').read_text())
 hosts = json.loads(Path('tools/lint/luarc-hosts.json').read_text())
 # Each library is checked as source in its own restricted VM. Never import
 # the campaign entry, host bindings or offline harness globals into pure rules.
-if root.name in ('approach', 'bread', 'commission', 'campaign', 'handover', 'salvage', 'offset', 'settlement', 'carry', 'report', 'pure', 'offline'):
+if root.name in ('approach', 'bread', 'upkeep', 'commission', 'campaign', 'handover', 'salvage', 'offset', 'settlement', 'carry', 'report', 'pure', 'offline'):
     config['workspace.library'] = [str(root.parent / 'core/mod')]
-if root.name in ('approach', 'bread', 'commission', 'campaign', 'handover', 'salvage', 'offset', 'settlement', 'carry', 'report'):
+if root.name in ('approach', 'bread', 'upkeep', 'commission', 'campaign', 'handover', 'salvage', 'offset', 'settlement', 'carry', 'report'):
     config['workspace.library'].append(str(root.parent / 'pure/mod'))
 for library in config.get('workspace.library', []):
     if not Path(library).is_dir():
@@ -202,11 +209,14 @@ check tactical tactical
 check approach load approach
 check entry load entry
 check route map objectives load route
+check arrival arrival
+check companies companies
 check wallet map wallet rows
 check survey survey
 check sites
 check joints joints
 check bread load bread
+check upkeep load upkeep
 check commission load commission
 check token load token
 check advance advance
@@ -214,12 +224,16 @@ check sweep sweep
 check parapet parapet
 check drill map objectives load front drill
 check entrench objectives entrench
-check place map load place
+check beach map load beach
+check landing map landing
+check line line
+check place map place
 check links links
 check wound wound
 check deploy
 check revisit load revisit
 check empty front empty
+check paint paint
 check carry carry
 check report load report
 mkdir "$tmp/coordinate"

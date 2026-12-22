@@ -62,7 +62,7 @@ local function reserve(confirm, env, game, link, fault, b)
 end
 
 -- First-visit and second-visit IDs deliberately inhabit disjoint worlds.
-local function arrival(confirm, env, fixture, root, path, load, link, fault, imports, damaged, source)
+local function field(env, fixture, link, fault)
     local make, game, map, a, b = fixture.work_fixture(0, 0)
     map.SideAInfo.PlayerRef, map.SideBInfo.PlayerRef = a, b
     local left = make(22, 'COMMAND', -7660, -8380)
@@ -88,21 +88,20 @@ local function arrival(confirm, env, fixture, root, path, load, link, fault, imp
     if fault == 'lost HQ' then
         right.y = 10000
     end
-    local calls = 0
     game.Get_Player_Supply = function(side)
         if link.deployed and (fault == 'P108l' and side == b or fault == 'late cost' and side == a) then
             return 818
         end
-        if calls > 0 and fault == 'charged' then
+        if link.created and link.created > 0 and fault == 'charged' then
             return 100
         end
-        return side == a and 1125 or link.funds or 1120
+        return side == a and (link.playerFunds or 1125) or link.funds or 1120
     end
     function game.Get_Object_By_Name(name)
         return name == 'PLAYER_COMMAND_TRENCH' and left or right
     end
     function game.Collect_Objects_By_Classification(set)
-        if link.connected and calls >= 2 and not link.filled then
+        if link.connected and (link.created or 0) >= 2 and not link.filled then
             -- P108q: the pending deletion of a cap hides the new work.
             link.truncated = true
             set.objects = { left, right }
@@ -139,6 +138,12 @@ local function arrival(confirm, env, fixture, root, path, load, link, fault, imp
             return 18
         end,
     }
+    return game, a, b, add, ends, objects
+end
+
+local function arrival(confirm, env, fixture, root, path, load, link, fault, imports, damaged, source)
+    local game, a, b, add, ends, objects = field(env, fixture, link, fault)
+    local calls = 0
     local function perturb(item)
         if fault == 'P108i' or fault == 'later drift' then
             item.y = item.y - 1 / 128
@@ -350,7 +355,7 @@ local function paid(confirm, link, expected, fault, log)
     return true
 end
 
-return function(trial, confirm, root, source, host, factory, mailbox, begin, path, imports, mode)
+local function run_advance(trial, confirm, root, source, host, factory, mailbox, begin, path, imports, mode)
     local function count(writes, attempts, arrived, fault)
         if not writes then
             return
@@ -507,6 +512,10 @@ return function(trial, confirm, root, source, host, factory, mailbox, begin, pat
                 log[#log - 1]:match('^C3 strip 3/3 work ') and link.KV_Get('c3.first'):sub(1, 8) == '0:1/1:0\n',
                 table.concat(log, '; ')
             )
+        elseif fault == 'no suppression' then
+            confirm(log[#log - 2] == 'C3 strip 1/1 work 13', table.concat(log, '; '))
+            confirm(log[#log - 1]:match('^C3 reason .*request refused$'))
+            confirm(log[#log] == 'C3 campaign failed')
         else
             confirm(log[#log - 1] == 'C3 strip 1/1 work 13', table.concat(log, '; '))
         end
@@ -630,3 +639,5 @@ return function(trial, confirm, root, source, host, factory, mailbox, begin, pat
         run(fault, 'mismatch')
     end
 end
+
+return { run = run_advance, field = field, deploy = deploy }
