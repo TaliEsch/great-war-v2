@@ -1,0 +1,59 @@
+# Thionville Depth 2 · Ornes, 1915–16
+
+**One [layout](../../docs/designs/map-layout.md), not a playable kit.** A column advancing towards Ornes must choose between the high ridge on the west and a shorter, wet approach on the east. The ponds should turn troops aside, not just change the colour of passable fields. Keep the shallow stream crossings. Don't test a second layout unless this one fails.
+
+## Ground and objectives
+
+Use [advance.json](advance.json). The previous battlefield is the **actual [Bezonvaux export](../bezonvaux/network.json)**, not the first survey sketch. Advance 560 rows towards the north: subtract 22,400 from Y with no X shift. Rows 591–806 become 31–246, all 13 raster layers. At Y −6880 the new scene starts. Two roads join the earlier road ends (18 to 49, 21 to 50). Only the unbuildable outer strips change on the old ground: 4,293 dense wood cells become Brush, 225 fringe cells become clear, and every concealment group number stays the same. This does not decide which works survive.
+
+|Site|X, Y|Ground height|Why here|
+|---|---:|---:|---|
+|S|4820, −9980|80|The captured HQ must stay on its old foundation, 5540 from the back edge.|
+|N|6740, 12420|52|The dry plain behind Bois de Beuze keeps the German command out of the central pond, 3100 from the back edge.|
+|A|−8140, −6100|209|The high western ridge watches the climb out of the captured ground.|
+|B|9620, −4300|69|The forward flag in the eastern valley guards the approach to the ponds.|
+|X|−5260, 7380|63|The Ornes crossroads controls the long route around the west.|
+|Y|9140, 4820|62|The La Varisse clearing guards the way past the wood towards the German HQ.|
+
+Both HQs sit on the east side. Unlike Bezonvaux, the south holds the highest ground. The east wood keeps the first stretch from Y narrow; allow a common start but require two approaches on opposite sides by midfield, at least 1280 apart, one 440 and one 200 wide. This geometry is not proof of pathfinding or balance. Two back entries and two flank entries per side, each with a protected spawn zone. Full no-build strips: 1040 behind each army and 1120 on each flank. The last horizontal trench leaves 80 on the west, 40 on the east. Running round the end of a full line remains a separate game question.
+
+## Private reproduction
+
+Follow the [source and attribution notes](../bezonvaux/join.md). `opening.ted`, `opening.cpd`, `opening.sob` are the terrain and two shared layers from Bezonvaux. Use the five unbaked Ornes survey layers (terrain, CTRL and SHARED objects and passability), IGN RGE ALTI `survey.tif` and the OpenStreetMap contributors’ `paths.json` (ODbL); match all ten hashes. These are private inputs, not supplied by this repository. Keep the period roads, woods and village sites, not modern installations. The bearing is 27°, with 4 metres per cell. Regenerate with the shared operations in [mapformat](../../tools/maps/mapformat/README.md): `advance.draft(raw, parts)`, `advance.layouts(spec, layers, size)` with the stock construction reference, then `plan.overview(spec, layers, caption)` for the north-up sheet. `raw` is the recipe bytes and `spec` its parsed object. No game files belong in git.
+
+Road check against IGN État-major (1820–66), same Lambert-93 bounds, 2407 × 3284. `magnets` translates the survey’s eight consecutive suffixes into the original eight entrance roles.
+
+Keep the main road north-east from the fork above Bezonvaux. Although it is missing from the earlier sheet, [Verdun nord est 1917, carte 5, annotated by Col. de Vial](https://commons.wikimedia.org/wiki/File:Verdun_nord_est_1917_5_carte_annot%C3%A9e_de_la_main_du_Colonel_de_VIAL_positions_des_adversaires.jpg) shows spline 19 bending back north-west past spot height 257, as well as track 23. Scan by Arnauddevial, 2014. The other main roads follow the staff map, notably 22 and 25 east and west of Ornes. These sources establish routes, not exact centre lines. Revisit the 1917 sheets for trenches, light railways and banks in the later ground detail pass.
+
+Inside the new ground require a mapped water area **and** `Region_Water_00`, outside the road corridors and reinforcement strips, for a pond. Leave isolated slivers under 80 cells open. Mark deeper basins blue-grey on the wet bed and use pure Pit with no concealment. Shallow streams stay open, including through woods. Trim the Brush fringe on the banks; give separated stands different groups. The [Bellicourt probes](../../docs/tests/bellicourt-layers.md) associate Pit with 64. Stock 04 has pure 64 but not at its water markers. Neither observation proves what the commander can reach.
+
+Measured before export: 160,789 Allied and 172,979 German build cells (1.076:1), fronts 5480–5960 apart, HQs 22,482 apart. Marked movement covers 7.15% overall, 4.39% in the middle band. The two ponds near B split an eastern attack around the water. The chain in the north covers the western approach to the German rear, leaving the road crossings open. Eight pond patches (6052 cells); the other 3908 marked water cells are open. Nearest pond cell centre is 300 from the front at its X. A legal Basic trench at (−11500, −3580) leaves the wider 80-unit end gap. Test that side with one squad ordered directly behind it. A bypass is a strip finding.
+
+## Checks before export
+
+1. All 13 terrain layers match, including the heights, across the 216 captured rows.
+2. Worst root mean square ridge error 1.4; no belt of steep ground after the join.
+3. Use the two dated sources above. In particular, keep the main road shown on the 1917 sheet even though the older sheet lacks it.
+4. No new turn of 50° or more over 250 units on each side. Both crossings meet the old road mouths with matching surface and width.
+5. Spline 13 leaves the west edge below A. Spline 28 leaves it farther north. Farm track 17 ends in fields at (−11, 11309), node 0 of way 240675159. The south arm of 30 fades over its last 345 units to width 6 at the bank (−6350, −6860): no matching road in the captured strip. Do not cross the cut.
+6. The former corner at (1848, −2644) is a crossing of two 120-wide tracks. Take 23 north past hill 257 to the fork, 29 west via spot height 329 to the edge, and 30 from the bank through 329 to 13. Both sheets show the west arm.
+7. Roughness 1.3 against 1.9 on the captured ground. Add detail after the return journey, not a new bake now.
+8. Two approaches to each site; no pond touches the roads or arrival strips. Require mesh readback after editor export, then actual troops at a pond in play.
+9. Preserve the foundation at S and the old ground for trenches and links. No transfer of guns or wire; this field alone cannot prove a transfer.
+10. Compared the roads against both private overlays. Replaced the two-arm corner, checked the new crossings and retained the unchanged pond, wood and entry masks.
+
+Layout rule SHA-256 `8e6c109bcaa46be736a0a35b82bba0d6a924e5180caecefddd3cb81099395239`. Draft fingerprints, before the editor:
+
+```text
+CTRL.cpd 1167809 807aed8e5f7cad3689b9c7ac98d529ecd2b8ad351db684b1ec4892be0b8bebf4
+CTRL.sob 10043208 9104d96ed32b8b69d6c4c693350c9249b1fdd24a9a9be51fe30a0e76207d0542
+SHARED.cpd 1178964 b0bde5c2a465a67a260ad4effe9f8a1f754869e77dc505724f5eaed2ddcdd5c3
+SHARED.sob 10175867 13433577c079c9a6e5dcc3ba1c6d2c3ff022fb5f8cfbb8f0e181af43b19fc5b6
+next.ted 3815774 9356afff61813364a3c93b9427e91eb3fe80a3bcc5328103cab31f032d6582be
+```
+
+Before play: one recorded private editor Save As, read back the actual six layers, check the ponds and streams against the movement meshes, and check every entrance against every flag and command. Report walkable ponds, don't rebake quietly. The skirmish must show troops going round a pond. It cannot establish a campaign return.
+
+## One Save As, SHARED only
+
+Use the [Meuse procedure](../meuse/README.md#side-effects) with a new lead-only room, `ornes-init` and `ornes-save`, the Ornes hashes and [steps](editor/save.steps). Independent dry GPD **input** `c0421e36dc06311a74b93c9b97fa23705e57ac33129e7882fc0b83f0406d59ec` only. Stop if the editor presents a warning or a different title. Check both locks and the game, take one editor slot under heavy. No concurrent launches. Record the editor views, file digests and temperature, require no unplanned output or changed input, verify the new triplet against eight entrances (not seven), six sites, every claim and all four strips. Require unchanged passability and heights. No terrain save or second pass. A load still needs a separate agreement.

@@ -10,7 +10,7 @@ from xml.etree import ElementTree as ET
 import numpy as np
 
 from tools.maps import mapio, skirmish
-from tools.maps.mapformat import advance, ch, cpd, identity, zones
+from tools.maps.mapformat import advance, ch, cpd, identity, woods, zones
 from tools.maps.mapformat.cpd import RESERVE, RESERVE_LANE
 from tools.maps.mapformat.sob import Objects
 from tools.maps.mapformat.ted import BASE, STEP
@@ -42,7 +42,7 @@ def _entry(i, name, y, wrapped, tag="object"):
     )
 
 
-def _layer(entries, width=8, height=100, bounds=((-80, -1920), (80, 1920))):
+def _layer(entries, width=8, height=100, bounds=((-80, -1920), (80, 1920)), water=None):
     root = ET.Element("ChunkFile")
     header = chunk(root, "0", 0)
     for label, value in [
@@ -57,14 +57,16 @@ def _layer(entries, width=8, height=100, bounds=((-80, -1920), (80, 1920))):
     grid = chunk(root, "TERRAIN_REGION_VARS_CHUNK", 1)
     for label, value in [("WIDTH", width), ("HEIGHT", height), ("CELLSIZE", 40)]:
         grid.append(ET.fromstring(field("TERRAIN_REGION_" + label + "_MC", value)))
-    for bit, (role, name) in enumerate(advance.SECTORS.items()):
+    regions = advance.SECTORS if water is None else advance.SECTORS | {"water": woods.WATER}
+    for bit, (role, name) in enumerate(regions.items()):
         row = chunk(root, "TERRAIN_REGION_INSTANCE_CHUNK", bit)
         ET.SubElement(chunk(row, "TERRAIN_REGION_INSTANCE_NAME", 1), "String").text = name
         row.append(ET.fromstring(field("TERRAIN_REGION_INSTANCE_BITINDEX_MC", bit)))
         if role == "A":
-            ET.SubElement(chunk(root, "TERRAIN_REGION_BITS_DATA_64_CHUNK", 2), "Raw").text = (1 << bit).to_bytes(
-                8, "little"
-            ).hex() * (width * height)
+            bits = np.full((height, width), 1 << bit, "<u8")
+            if water is not None:
+                bits[water] |= 1 << len(advance.SECTORS)
+            ET.SubElement(chunk(root, "TERRAIN_REGION_BITS_DATA_64_CHUNK", 2), "Raw").text = bits.tobytes().hex()
     chunk(root, "140", 140).extend(entries)
     return ET.tostring(root)
 

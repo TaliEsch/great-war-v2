@@ -40,6 +40,11 @@ def recipe(raw, parts):
             "survey",
         }
         sources = sources | {"opening.cpd", "survey.tif", "paths.json"}
+        if "magnets" in doc:
+            fields.add("magnets")
+        require(isinstance(doc.get("woods"), dict), "woods recipe")
+        if "wet" in doc["woods"]:
+            sources = sources | {"SHARED.cpd", "opening.sob"}
     require(doc.keys() == fields, "advance recipe")
     require(re.fullmatch("V2_[A-Z0-9_]+", label(doc["leaf"])), "invalid field name")
     require(parts.keys() == sources and all(type(v) is bytes for v in parts.values()), "field inputs")
@@ -90,7 +95,36 @@ def _claims(layer, seam):
     return cells
 
 
-def _transform(layer, shared, spec, z):
+def _role(spec, name):
+    code = name.removeprefix(skirmish.MAGNET + "_")
+    if "magnets" in spec and name.startswith(skirmish.MAGNET + "_"):
+        require(code in spec["magnets"], "unmapped magnet")
+        return spec["magnets"][code]
+    return code
+
+
+def _water(layer, prior, scene_spec):
+    # Copy just the water bit, not the old tactical claims or a slot number.
+    require(prior.cells.shape == layer.cells.shape, "water grid")
+    rim = scene_spec["rim"]
+    shift = scene_spec["shift"]
+    bit = np.uint64(1 << layer.slots[woods.WATER])
+    other = np.uint64(1 << prior.slots[woods.WATER])
+    source = prior.cells[rim + shift : -rim, rim:-rim] & other != 0
+    wet = (layer.cells & bit) != 0
+    wet[rim : -rim - shift, rim:-rim] = source
+    return wet
+
+
+def _paint(layer, spec, seam, water):
+    cells = front.claims(layer, spec, seam, SECTORS) if "sites" in spec else _claims(layer, seam)
+    if water is not None:
+        bit = np.uint64(1 << layer.slots[woods.WATER])
+        cells = (cells & ~bit) | (water * bit)
+    layer.raw.text = cells.tobytes().hex().upper()
+
+
+def _transform(layer, shared, spec, z, water=None):
     current = "sites" in spec
     if current:
         seam = spec["bounds"][1][1] - spec["scene"]["shift"] * CELL_SIZE
@@ -110,7 +144,7 @@ def _transform(layer, shared, spec, z):
         return float(z[j, i])
 
     for name, obj in list(mapio.objects(root)):
-        role = name.removeprefix(skirmish.MAGNET + "_") if shared else ROLES[name]
+        role = _role(spec, name) if shared else ROLES[name]
         if shared and current and role in ("001", "004"):
             group.remove(obj)
             continue
@@ -142,8 +176,7 @@ def _transform(layer, shared, spec, z):
     controls = set(ROLES.values()) if current else {"S", "A", "B"}
     require(seen == (spec["exits"].keys() if shared else controls), "missing site")
     if shared:
-        cells = front.claims(layer, spec, seam, SECTORS) if current else _claims(layer, seam)
-        layer.raw.text = cells.tobytes().hex().upper()
+        _paint(layer, spec, seam, water)
     for key, value in (
         ("NAME", layer.path.stem),
         ("DESC", layer.path.stem),
@@ -166,9 +199,16 @@ def draft(raw, parts):
     dry = Passability(parts["CTRL.cpd"])
     require(not dry.primary[:, :, RESERVE_LANE].any(), "expected dry control")
     control = dry.with_elevations(z)
+    water = None
+    layers = {key: Objects(Path(spec["leaf"] + "_" + key), parts[key]) for key in ("CTRL.sob", "SHARED.sob")}
     if "sites" in spec:
         reserve = front.ring(field.shape, spec)
-        movement, brush = woods.extend(field, parts["opening.cpd"], reserve, spec)
+        if "wet" in spec["woods"]:
+            prior = Objects(Path("opening.sob"), parts["opening.sob"])
+            water = _water(layers["SHARED.sob"], prior, spec["scene"])
+        movement, brush, tinted = woods.extend(field, parts, spec, reserve, water)
+        if tinted is not None:
+            data = tinted
         shared = Passability(control).ground(movement, brush, reserve)
     else:
         shared = control
@@ -177,9 +217,9 @@ def draft(raw, parts):
     result = {"next.ted": data, "CTRL.cpd": control, "SHARED.cpd": shared}
     for role in ("CTRL", "SHARED"):
         key = role + ".sob"
-        layer = Objects(Path(spec["leaf"] + "_" + key), parts[key])
+        layer = layers[key]
         require(layer.cells.shape == field.shape and layer.doc["bounds"] == spec["bounds"], "field frame")
-        result[key] = _transform(layer, role == "SHARED", spec, z).serialize()
+        result[key] = _transform(layer, role == "SHARED", spec, z, water).serialize()
     return result
 
 
@@ -227,9 +267,7 @@ def _sites(spec, control, shared, plane):
         for point in [centre, *span(centre)] if key in "NS" else [centre]:
             route.clear(shared, plane, point, SECTORS[key])
     magnets = unique(
-        (o["name"].removeprefix(skirmish.MAGNET + "_"), tuple(o["xyz"][:2]))
-        for o in shared.doc["objects"]
-        if o["type"] == skirmish.MAGNET
+        (_role(spec, o["name"]), tuple(o["xyz"][:2])) for o in shared.doc["objects"] if o["type"] == skirmish.MAGNET
     )
     lanes = front.LANES if current else spec["lanes"]
     require(magnets.keys() == lanes.keys(), "missing reinforcement lane")

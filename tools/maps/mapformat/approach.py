@@ -25,12 +25,14 @@ def _crossing(clear, start, side):
     xs = (np.arange(columns) - x) * side
     reachable = (xs == 0) & clear[y]
     step = 1 if y < rows // 2 else -1
-    for depth, row in enumerate(range(y, rows // 2, step)):
+    for row in range(y, rows // 2, step):
         # Allow one lateral step, then one vertical step. No diagonal corner cutting.
         choices = reachable.copy()
         choices[1:] |= reachable[:-1]
         choices[:-1] |= reachable[1:]
-        reachable = choices & clear[row] & clear[row + step] & (xs >= min(depth // 2, SPREAD))
+        # A wood edge can keep an approach beside the other lane at first.
+        # Stay on the assigned side; require full separation at midfield.
+        reachable = choices & clear[row] & clear[row + step] & (xs >= 0)
         if not reachable.any():
             return None
     offsets = xs[reachable & (xs >= SPREAD)]

@@ -7,7 +7,7 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
 from . import advance, front, scene, zones
-from .cpd import BRUSH, CELL_SIZE, Passability
+from .cpd import BRUSH, CELL_SIZE, PIT, Passability
 from .sob import Objects
 from .ted import BASE, STEP, Terrain
 
@@ -16,6 +16,7 @@ PAPER = "#faf6ec"
 SOUTH = "#a7dfef"
 NORTH = "#ffca83"
 COVER = "#255a44"
+WATER = "#386fa3"
 STRIP = "#414454"
 NEUTRAL = "#ded8c9"
 
@@ -28,6 +29,7 @@ def _ground(shared, plane, spec, z):
         bits = sum(1 << shared.slots[advance.SECTORS[k]] for k in side)
         base.paste(hue, mask=Image.fromarray(shared.cells & bits != 0))
     base.paste(COVER, mask=Image.fromarray(plane.movement.T != 0))
+    base.paste(WATER, mask=Image.fromarray(plane.movement.T == PIT))
     reserve = front.ring(z.shape, spec)
     base.paste(STRIP, mask=Image.fromarray(reserve))
     base.paste("#4f7466", mask=Image.fromarray(reserve & (plane.movement.T == BRUSH)))
@@ -38,6 +40,23 @@ def _ground(shared, plane, spec, z):
     shade[(y < seam) & ((x - y) % 480 < width_of_stripe)] *= 0.78
     rgb = (np.asarray(base) * shade[..., None]).clip(0, 255).astype("uint8")
     return Image.fromarray(rgb[::-1]), seam
+
+
+def _lines(sheet, point, field, spec, seam):
+    # Spline control points extend beyond the playable frame.
+    annotated = sheet.copy()
+    draw = ImageDraw.Draw(annotated)
+    (west, _), (east, _) = spec["bounds"]
+    for path in scene.splines(field):
+        knots = scene.knots(path)
+        draw.line([point(x, y) for x, y, _, _ in knots], fill="#a88062", width=2)
+    for i in (1, 2):
+        line = [point(row[0], row[i]) for row in spec["lines"]]
+        draw.line(line, INK, 4)
+        draw.line(line, PAPER, 2)
+    draw.line([point(west, seam), point(east, seam)], INK, 2)
+    left, top = point(west, spec["bounds"][1][1])
+    sheet.paste(annotated.crop((left, top, *point(east, spec["bounds"][0][1]))), (left, top))
 
 
 def overview(spec, layers, caption):
@@ -69,14 +88,7 @@ def overview(spec, layers, caption):
             font=ImageFont.load_default(size),
         )
 
-    for path in scene.splines(field):
-        knots = scene.knots(path)
-        draw.line([point(x, y) for x, y, _, _ in knots], fill="#a88062", width=2)
-    for i in (1, 2):
-        line = [point(row[0], row[i]) for row in spec["lines"]]
-        draw.line(line, INK, 4)
-        draw.line(line, PAPER, 2)
-    draw.line([point(west, seam), point(east, seam)], INK, 2)
+    _lines(sheet, point, field, spec, seam)
     for name, p in sites.items():
         u, v = point(*p)
         bounds = (u - 17, v - 17, u + 17, v + 17)
@@ -108,8 +120,14 @@ def overview(spec, layers, caption):
         v = 103 + i * 35
         draw.rectangle((panel, v - 11, panel + 23, v + 11), hue)
         label(panel + 36, v, title)
-    for i, t in enumerate(["△  Entry    ○  Flag    □  HQ", "White lines: fronts", "Hatched: captured land"]):
+    for i, t in enumerate(
+        ["Entry: triangle    Flag: circle", "HQ: square    Front: white line", "Hatched: captured land"]
+    ):
         label(panel, 381 + i * 33, t)
+    if (plane.movement == PIT).any():
+        draw.rectangle((panel, 337, panel + 23, 359), WATER)
+        label(panel + 36, 348, "Pond floor")
+    label(panel, 476, "Routes share a start before splitting", 15)
     label(panel, 514, "BUILDABLE CELLS", 16)
     for i, title in enumerate(["Allied", "German"]):
         label(panel, 549 + i * 32, f"{title}    {counts[i]:,}")

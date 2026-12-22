@@ -61,9 +61,19 @@ class RoadTest(unittest.TestCase):
         def lines():
             return [[], [(1, 1, 0, 20), (60, 60, 0, 20), (101, 101, 0, 20)], [(200, 250, 0, 20), (300, 350, 0, 20)]]
 
+        with self.assertRaisesRegex(ValueError, "lost or ambiguous"):
+            bends.finish(lines(), spec, raw, _flat, mouths=[(60, 60)])
         paths = lines()
-        self.assertEqual(bends.finish(paths, spec, raw, _flat), [1, 2])
+        self.assertEqual(bends.finish(paths, spec, raw, _flat, mouths=[(1, 1)]), [1, 2])
         self.assertEqual([p[:2] for p in paths[1]], [(1, 1), (101, 1), (101, 101), (101, 201)])
+        changed = lines()
+        tip = [200, 250, 1]
+        recipe = dict(spec, redraw=[[2, 0, 0, [tip]]])
+        bends.finish(changed, recipe, raw, _flat)
+        self.assertEqual([p[3] for p in changed[2]], [1, 20])
+        for tip[2] in (0, 21):
+            with self.assertRaisesRegex(ValueError, "expected number"):
+                bends.finish(lines(), recipe, raw, _flat)
         for ids, label in (([2], "unreviewed"), ([0], "unknown")):
             with self.assertRaisesRegex(ValueError, label):
                 bends.finish(lines(), spec | {"real": ids}, raw, _flat)
@@ -72,6 +82,10 @@ class RoadTest(unittest.TestCase):
         lines = [[(0, 0), (2, 3)], [(8, 0), (6, 4)]]
         with self.assertRaisesRegex(ValueError, "common road cut"):
             bends.audit(lines, [])
+        mouth = (0, 0, 0, 320)
+        self.assertFalse(bends.audit(lines, [], mouths=[mouth]))
+        with self.assertRaisesRegex(ValueError, "ambiguous continuation"):
+            bends.audit(lines, [], mouths=[mouth, mouth])
         lines[0].insert(1, (8, 0))
         with self.assertRaisesRegex(ValueError, "unreviewed bend"):
             bends.audit(lines, [])

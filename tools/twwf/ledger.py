@@ -1,4 +1,4 @@
-"""Offline campaign evidence, growth and first-test clocks. Never grants credit."""
+"""Offline campaign evidence, milestones and first-test clocks. Never grants credit."""
 
 import argparse
 import json
@@ -160,17 +160,17 @@ def report(verified, pending, now):
         last = verified[key]
         title = "P5 Supply order" if last == P5 else key.replace("_", " ")
         line += f"Latest: [{title}]({last['evidence']}) at {last['utc']}. "
-        clocks["Growth"] = utc(last["utc"]) + WINDOW
+        line += f"48 h after that result: **{utc(last['utc']) + WINDOW:%Y-%m-%dT%H:%M:%SZ}**. "
     else:
-        line += "Growth due now; no verified evidence. "
+        line += "No verified evidence. "
     for key, start in sorted(pending.items()):
         clocks[key.replace("_", " ").title() + " test"] = utc(start) + WINDOW
-    status = [] if verified else ["Growth: OVERDUE"]
+    status = []
     for name, due in clocks.items():
         line += f"{name} due **{due:%Y-%m-%dT%H:%M:%SZ}**. "
         state = "OVERDUE" if now > due else "DUE" if now == due else "open"
         status.append(f"{name}: {state}")
-    return line + "Claude flags stalls to the owner.", "; ".join(status)
+    return line.rstrip(), "; ".join(status)
 
 
 def progress(path, line, write):

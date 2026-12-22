@@ -199,6 +199,38 @@ def _extend(marks, road, join, elevation):
     return [(u + dx, v, elevation(u + dx, v), w) for u, v, _, _ in reversed(tail[1:])] + marks
 
 
+def _aligned(old, new, crossings, join, elevation):
+    copied, links = crossings
+    # A surveyed continuation is already in the correct frame. Either end
+    # may touch the seam. Preserve the authored order (and texture direction).
+    extras = []
+    open_ends = {(i, k) for i, road in copied.items() for k in (0, -1) if road[k][1] == join.start}
+    for i, node in enumerate(new):
+        run = clip(knots(node), join.start, -join.south)
+        if not run:
+            require(i not in links, "missing continuation")
+            continue
+        for j, (x, y, _, w) in enumerate(run):
+            if y < join.resume:
+                run[j] = (x, y, elevation(x, y), w)
+        ends = [k for k in (0, -1) if run[k][1] == join.start]
+        require(len(ends) == int(i in links), "unpaired crossing")
+        if ends:
+            k = ends[0]
+            target = links[i]
+            choices = [(t, h) for t, h in open_ends if t == target]
+            require(len(choices) == 1, "ambiguous inherited mouth")
+            t, h = choices[0]
+            open_ends.remove((t, h))
+            tip = copied[t][h]
+            require(dist(tip[:2], run[k][:2]) < CELL_SIZE and tip[-1] == run[k][-1] > 0, "road mouth mismatch")
+            require(fields(_child(old[t], 257))[19] == fields(_child(node, 257))[19], "different road texture")
+            run[k] = tip
+        extras.append(_spline(node, run))
+    require(not open_ends, "unfinished road")
+    return extras
+
+
 def _roads(old, new, join, recipe, elevation):
     spec, raw = recipe
     links = unique((integer(n), integer(m)) for n, m in spec["roads"])
@@ -212,18 +244,22 @@ def _roads(old, new, join, recipe, elevation):
     extras = []
     require(links.keys() <= set(range(len(new))), "unknown approach")
     mouths = {}
-    for i, node in enumerate(new):
-        if i in links:
-            target = links[i]
-            require(target in copied, "missing inherited road mouth")
-            source = old[target] if tracks is not None else None
-            mouths[i] = _continuation(node, join, copied[target][-1], elevation, source)
-            extras.append(_spline(node, mouths[i]))
-        else:
-            ys = [p[1] for p in knots(node)]
-            if max(ys) > join.start + join.offset:
-                require(min(ys) >= join.resume, "unpaired crossing")
-                extras.append(node)
+    if not join.offset:
+        require(not tracks, "unexpected track extension")
+        extras = _aligned(old, new, (copied, links), join, elevation)
+    else:
+        for i, node in enumerate(new):
+            if i in links:
+                target = links[i]
+                require(target in copied, "missing inherited road mouth")
+                source = old[target] if tracks is not None else None
+                mouths[i] = _continuation(node, join, copied[target][-1], elevation, source)
+                extras.append(_spline(node, mouths[i]))
+            else:
+                ys = [p[1] for p in knots(node)]
+                if max(ys) > join.start + join.offset:
+                    require(min(ys) >= join.resume, "unpaired crossing")
+                    extras.append(node)
     require(extras, "missing new roads")
     if tracks is not None:
         for i, k in unique((integer(n), integer(m)) for n, m in tracks).items():
@@ -231,7 +267,8 @@ def _roads(old, new, join, recipe, elevation):
             copied[i] = _extend(copied[i], mouths[k], join, elevation)
     if raw is not None:
         lines = [knots(node) for node in extras]
-        keep = bends.finish(lines, spec["routes"], raw, elevation)
+        ends = [road[k] for road in copied.values() for k in (0, -1) if not join.offset and road[k][1] == join.start]
+        keep = bends.finish(lines, spec["routes"], raw, elevation, mouths=ends)
         extras = [_spline(extras[i], lines[i]) for i in keep]
     return [_spline(old[i], points) for i, points in copied.items()] + extras
 
@@ -247,7 +284,7 @@ def _paths(terrain):
 
 
 def advance(old, base, spec, survey=None):
-    """Advance farther than the nominal join while keeping all shared samples and authored north."""
+    """Join a surveyed continuation directly or extend an earlier overlap by whole rows."""
     rows = old.shape[0]
     require(base.shape == old.shape and base.palette == old.palette, "incompatible ground")
     require(
@@ -264,14 +301,17 @@ def advance(old, base, spec, survey=None):
     stop = rows - rim - shift
     resume = integer(spec["resume"], stop + 1, rows - rim - 1)
     # Find the original join from the length of the common suffix supplied by the recipe.
-    offset = integer(spec["extra_rows"], 1, shift - 1)
-    delta = shift - offset
-    for key, grid in old.layers.items():
-        require(
-            grid[rim + delta : rows - rim].tobytes() == base.layers[key][rim : stop + offset].tobytes(),
-            "wrong shared end",
-        )
-    field = Terrain(base.reframe(offset=offset, seam=stop, resume=resume))
+    offset = integer(spec["extra_rows"], 0, shift - 1)
+    if offset == 0:
+        field = Terrain(base.with_shared_end(old, rim=rim, shift=shift, resume=resume))
+    else:
+        delta = shift - offset
+        for key, grid in old.layers.items():
+            require(
+                grid[rim + delta : rows - rim].tobytes() == base.layers[key][rim : stop + offset].tobytes(),
+                "wrong shared end",
+            )
+        field = Terrain(base.reframe(offset=offset, seam=stop, resume=resume))
 
     if survey is not None:
         require(isinstance(spec.get("tracks"), list), "missing track plan")

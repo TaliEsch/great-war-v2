@@ -110,6 +110,13 @@ def _tips(lines, spec, alignment, elevation):
             p[:0] = tail
 
 
+def _knot(point, width, elevation):
+    # Surveyed tracks may narrow towards a bank before they disappear.
+    require(len(point) in (2, 3), "road knot")
+    x, y, *narrow = point
+    return x, y, elevation(x, y), number(narrow[0], 1, width) if narrow else width
+
+
 def _redraw(lines, spec, elevation):
     # Pre-war streets and rounded tracks, indexed before dropping later additions.
     for i, start, end, points in spec["redraw"]:
@@ -118,13 +125,13 @@ def _redraw(lines, spec, elevation):
         tail = integer(end, -1, len(path) - 1)
         stop = tail + 1 if tail >= 0 else len(path)
         require(points and head < stop and path[head][3] == path[stop - 1][3], "bad redraw")
-        path[head:stop] = [(x, y, elevation(x, y), path[head][3]) for x, y in points]
+        path[head:stop] = [_knot(point, path[head][3], elevation) for point in points]
     omit = {integer(i, 0, len(lines) - 1) for i in spec["omit"]}
     require(len(omit) == len(spec["omit"]) < len(lines), "bad path exclusions")
     return [i for i in range(len(lines)) if i not in omit]
 
 
-def finish(lines, spec, raw, elevation):
+def finish(lines, spec, raw, elevation, *, mouths=()):
     """Recipes address new splines only. Never renumber the captured roads or move a stock knot."""
     require(spec.keys() == {"offset", "trace", "extend", "ease", "real", "omit", "redraw"}, "road plan")
     alignment = _source(raw, number(spec["offset"], -1e7))
@@ -134,13 +141,17 @@ def finish(lines, spec, raw, elevation):
     keep = _redraw(lines, spec, elevation)
     allowed = {integer(i) for i in spec["real"]}
     require(allowed.issubset(keep), "unknown real bend")
-    audit([lines[i] for i in keep], [k for k, i in enumerate(keep) if i in allowed])
+    audit([lines[i] for i in keep], [k for k, i in enumerate(keep) if i in allowed], mouths=mouths)
     return keep
 
 
-def audit(lines, real):
+def audit(lines, real, *, mouths=()):
     """Flag turns over 250 units either side; only unpaired tips count as free endings."""
     visits = Counter(tuple(round(n, 2) for n in p[:2]) for line in lines for p in line)
+    for tip in mouths:
+        key = tuple(round(n, 2) for n in tip[:2])
+        require(visits[key] == 1, "lost or ambiguous continuation")
+        visits[key] += 1
     ends = set()
     turns = []
     for i, line in enumerate(lines):

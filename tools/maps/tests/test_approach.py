@@ -34,6 +34,62 @@ class CrossingTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "pair of approaches: A"):
                 approach.approaches(copy, points)
 
+    def test_bank(self):
+        free = np.ones((180, 180), dtype=bool)
+        # Both must go directly ahead at first; a late exit still needs room
+        # on *both* sides at the centre. The wall can never be crossed.
+        free[18:51, 96:] = False
+        sites = {"A": [0, -2600]}
+        self.assertEqual(approach.approaches(free, sites)["A"], (-640, 640))
+        free[51:83, 96:] = False
+        with self.assertRaisesRegex(ValueError, "pair of approaches"):
+            approach.approaches(free, sites)
+
+    def test_inherited(self):
+        old = np.zeros((9, 14, cpd.PRIMARY), "u1")
+        new = old.copy()
+        old[4, 11, 1:4] = [36, 0, 6]
+        new[4, 4, 1:4] = [32, 2, 1]
+        new[4, 5, 1:4] = [36, 0, 2]
+        movement, brush, fresh = woods._combine(old, new, 2, 7)
+        self.assertEqual(movement[4:6, 4].tolist(), [36, 36])
+        self.assertEqual(brush[4:6, 4].tolist(), [6, 2])
+        self.assertEqual(fresh[4:6, 4].tolist(), [False, True])
+        new[4, 5, 3] = 0
+        with self.assertRaisesRegex(ValueError, "brush context"):
+            woods._combine(old, new, 2, 7)
+        water = SimpleNamespace(cells=np.zeros((14, 9), "u8"), slots={woods.WATER: 4})
+        source = SimpleNamespace(cells=water.cells.copy(), slots={woods.WATER: 2})
+        source.cells[11, 4] = 4
+        water.cells[4:6, 3] = 16
+        copied = advance._water(water, source, {"rim": 2, "shift": 7})
+        self.assertEqual(np.argwhere(copied).tolist(), [[4, 4], [5, 3]])
+        self.assertEqual(water.cells[4, 3], 16)
+
+    def test_ponds(self):
+        water = {"world_xy": [[-40, 160], [40, 160], [40, 240], [-40, 240]], "tags": {}, "category": "water"}
+
+        def mask(geom):
+            data = json.dumps({"features": [water | {"geom": geom}]})
+            return woods._pools(data, 200, (16, 12))
+
+        self.assertFalse(mask("line").any())
+        deep = mask("polygon")
+        self.assertEqual(deep.sum(), 9)
+        self.assertTrue(deep[6:9, 4:7].all())
+
+    def test_banks(self):
+        core = np.full((6, 12), cpd.BRUSH | cpd.MOVEMENT, "u1")
+        labels = np.full(core.shape, 4, "u1")
+        wet = np.zeros_like(core, bool)
+        wet[:, 5] = True
+        fresh = np.ones_like(wet)
+        fresh[0] = False
+        woods._banks(core, labels, fresh, wet)
+        self.assertEqual(core[2, 2:9].tolist(), [36, 4, 4, 0, 4, 4, 36])
+        self.assertEqual(labels[2, 2:9].tolist(), [5, 0, 0, 0, 0, 0, 6])
+        self.assertEqual((core[0, 5], labels[0, 5]), (36, 4))
+
     def test_contexts(self):
         prior = np.array([[0, 8, 2]], dtype="u1")
         mask = np.zeros((42, 54), dtype=bool)
@@ -66,6 +122,14 @@ class CrossingTests(unittest.TestCase):
         self.assertTrue(np.array_equal(obj.secondary, plane.secondary))
         self.assertEqual(obj.primary[2, 1, 1:4].tolist(), [32, 2, 7])
         self.assertEqual(obj.primary[0, 1, 1:4].tolist(), [36, 0, 4])
+        movement[0, 0] = cpd.PIT
+        self.assertEqual(cpd.Passability(plane.ground(movement, brush, ring)).movement[0, 0], cpd.PIT)
+        with self.assertRaisesRegex(ValueError, "invalid ground"):
+            plane.ground(movement, brush, ring | (movement == cpd.PIT))
+        movement[0, 0] |= cpd.MOVEMENT
+        with self.assertRaisesRegex(ValueError, "invalid ground"):
+            plane.ground(movement, brush, ring)
+        movement[0, 0] = 0
         with self.assertRaisesRegex(ValueError, "context mismatch"):
             plane.ground(movement, brush * 0, ring)
         with self.assertRaisesRegex(ValueError, "invalid ground"):
@@ -77,7 +141,7 @@ class PositionTests(unittest.TestCase):
         self.spec = json.loads((mapio.ROOT / "maps/bezonvaux/salient.json").read_bytes())
         self.shape = (838, 745)
 
-    def _parts(self):
+    def _parts(self, water=None):
         rows, cols = self.shape
         args = cols, rows, self.spec["bounds"]
 
@@ -92,14 +156,16 @@ class PositionTests(unittest.TestCase):
             _entry(i, k, 0, k not in skirmish.STARTS, skirmish.MARKER if k in skirmish.STARTS else k[:-4])
             for i, k in enumerate(advance.ROLES)
         ]
-        gates = [_entry(i, f"{skirmish.MAGNET}_{i:03d}", 0, True, skirmish.MAGNET) for i in range(10)]
+        gates = [
+            _entry(i, f"{skirmish.MAGNET}_{i:03d}", 0, True, skirmish.MAGNET) for i in range(10 if water is None else 8)
+        ]
         return {
             "opening.ted": b"old",
             "next.ted": b"new",
             "survey.tif": b"survey",
             "paths.json": b"paths",
             "CTRL.sob": _layer(points, *args),
-            "SHARED.sob": _layer(gates, *args),
+            "SHARED.sob": _layer(gates, *args, water=water),
             "CTRL.cpd": encoded(4, 9),
             "opening.cpd": encoded(2, 5),
         }
@@ -135,6 +201,95 @@ class PositionTests(unittest.TestCase):
             out["SHARED.cpd"] = out["CTRL.cpd"]
             with self.assertRaisesRegex(ValueError, "changed ring"):
                 advance.layouts(spec, out, 960)
+
+    def test_inherited_pit(self):
+        spec = json.loads((mapio.ROOT / "maps/ornes/advance.json").read_bytes())
+        field = SimpleNamespace(shape=self.shape)
+        parts = self._parts()
+        parts["SHARED.cpd"] = parts["CTRL.cpd"]
+        parts["paths.json"] = b'{"features":[]}'
+        old = np.zeros(self.shape, "u1")
+        old[690, 300] = cpd.PIT
+        ring = np.zeros_like(old, bool)
+        parts["opening.cpd"] = cpd.Passability(parts["CTRL.cpd"]).ground(old, old * 0, ring)
+        water = ring.copy()
+        with self.assertRaisesRegex(ValueError, "unexpected pond"):
+            woods.extend(field, parts, spec, ring, water)
+        water[130, 300] = ring[130, 300] = True
+        with self.assertRaisesRegex(ValueError, "pond in reserve"):
+            woods.extend(field, parts, spec, ring, water)
+
+    def test_wet_field(self):
+        spec = json.loads((mapio.ROOT / "maps/ornes/advance.json").read_bytes())
+        rows, cols = self.shape
+        parts = self._parts(np.s_[390:420, 350:380])
+        parts["SHARED.cpd"] = parts["opening.cpd"] = parts["CTRL.cpd"]
+        parts["opening.sob"] = _layer([], cols, rows, spec["bounds"], np.s_[690, 300])
+        pond = [[-800, 37600], [0, 37600], [0, 38400], [-800, 38400]]
+        parts["paths.json"] = json.dumps(
+            {"features": [{"category": "water", "geom": "polygon", "world_xy": pond}]}
+        ).encode()
+        spec["pins"] = {k: identity(v)["sha256"] for k, v in parts.items()}
+        raw = json.dumps(spec)
+        with self.assertRaisesRegex(ValueError, "field inputs"):
+            advance.recipe(raw, {k: v for k, v in parts.items() if k != "opening.sob"})
+        with self.assertRaisesRegex(ValueError, "magnet names"):
+            front.validate(spec | {"magnets": {}})
+        with self.assertRaisesRegex(ValueError, "unmapped magnet"):
+            advance._role(spec, skirmish.MAGNET + "_008")
+        self.assertEqual(advance._role({}, skirmish.MAGNET + "_008"), "008")
+        sheet = np.full(self.shape, 73, "u1")
+        grid = SimpleNamespace(
+            shape=self.shape,
+            material=sheet,
+            heights={36: sheet.astype("<i2")},
+            palette=range(74),
+            bgra=np.zeros((*self.shape, 4), "u1"),
+            colour=lambda rgb: rgb[400, 360].tobytes(),
+        )
+        with (
+            patch.object(advance, "Terrain", return_value=grid),
+            patch.object(scene, "advance", return_value=b"field"),
+            patch.object(scene, "splines", return_value=[]),
+        ):
+            out = advance.draft(raw, parts)
+        self.assertEqual(out["next.ted"], bytes([75, 107, 120]))
+        mask = cpd.Passability(out["SHARED.cpd"]).movement.T == cpd.PIT
+        self.assertEqual(int(mask.sum()), 21 * 21)
+        self.assertEqual(len(advance.layouts(spec, out, 960)), 4)
+        layer = advance.Objects(mapio.ROOT / "Test_SHARED.sob", out["SHARED.sob"])
+        bit = 1 << layer.slots[woods.WATER]
+        self.assertTrue(layer.cells[130, 300] & bit)
+        self.assertTrue((layer.cells[mask] & bit).all())
+
+    def test_pit_limits(self):
+        wet = np.zeros(self.shape, bool)
+        wet[400, 300:310] = True
+        wet[400, 330:339] = True
+        env = SimpleNamespace(
+            shape=self.shape,
+            material=np.zeros(self.shape, "u1"),
+            palette=["wet"],
+            bgra=np.zeros((*self.shape, 4), "u1"),
+            colour=lambda rgb: rgb,
+        )
+        movement = np.zeros(self.shape, "u1")
+        spec = self.spec | {"woods": {"wet": 0, "minimum": 10}}
+        colours = woods._ponds(env, spec, movement, wet)
+        self.assertEqual(np.count_nonzero(movement), 10)
+        self.assertEqual(colours[400, 330].tolist(), [0, 0, 0])
+        movement[130, 300] = cpd.PIT
+        env.bgra[130, 300, :3] = (7, 8, 9)
+        colours = woods._ponds(env, spec, movement, wet)
+        self.assertEqual(colours[130, 300].tolist(), [9, 8, 7])
+        env.material[400, 301] = 1
+        with self.assertRaisesRegex(ValueError, "unmarked pond"):
+            woods._ponds(env, spec, movement, wet)
+        env.material[:] = 0
+        _, y, a, _ = front.geometry(self.shape, spec)
+        movement[np.argmin(abs(y - a[350])), 350] = cpd.PIT
+        with self.assertRaisesRegex(ValueError, "front crosses pond"):
+            woods._ponds(env, spec, movement, wet)
 
     def test_frame(self):
         spec = self.spec
