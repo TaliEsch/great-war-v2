@@ -3,7 +3,7 @@
 Applies to every **Depth 1 or deeper** map, for either side attacking. Worked example: Ornes, not yet reviewed or played. "Attacker" is the side that won the previous field; "back edge" is its own edge.
 **Depth 0 maps are exempt** from the captured-ground points (1, 2 and 6), because nothing carries into them. They still get even entrances.
 
-1. **Shift: three steps.** On a 20x25 field (31,040 units of play), move 560 rows (22,400 units). On other sizes, use the whole grid step nearest 72% of the playing depth, then check point 2.
+1. **Shift: normally three steps.** On a 20x25 field (31,040 units of play), move 560 rows (22,400 units). Point 2 decides: if that leaves the captured HQ more than 4,000 units from its back edge, move four steps (600 rows). Ornes needs three; Bezonvaux needs four, because its captured HQ starts further back. On other sizes, use the whole grid step nearest 72% of the playing depth and apply the same test.
 2. **HQs.** The attacker takes over the captured HQ, about 2,300 to 4,000 units from its back edge. The two HQs stand about as far apart as on stock maps (23,000 to 27,000 on 20x25). Move the defender's HQ if needed, never the captured one.
 3. **Entrances: 5 v 5, same pattern.** Three on each side's back edge, one on each side edge just behind that side's front flag. Every entrance needs a `MapSpawnZone`, about 1,043 units deep. The editor manual says it keeps other units out and protects arriving troops from being targeted, so never remove it.
 4. **Flags.** Two or three each, following [the stock limits](#stock-limits-for-hqs-and-flags). On depth maps the attacker's front flag sits closer to no man's land than the defender's.
