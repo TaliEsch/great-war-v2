@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <array>
 #include <cctype>
+#include <cstdint>
 #include <cstdio>
 #include <fstream>
 #include <functional>
@@ -15,6 +16,7 @@
 #include <ranges>
 #include <set>
 #include <sstream>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -89,8 +91,76 @@ bool load_expected_spec(const InstallerOptions& opts, const char* argv0, Expecte
     return false;
 }
 
+enum class EntryPresence : uint8_t {
+    kMissing,
+    kSymlink,
+    kDirectory,
+    kRegular,
+    kOther,
+    kError,
+};
+
+EntryPresence classify_entry_nofollow(const std::filesystem::path& path) {
+    std::error_code ec;
+    const std::filesystem::file_status st = std::filesystem::symlink_status(path, ec);
+    if (ec) {
+        if (ec == std::errc::no_such_file_or_directory || ec == std::errc::not_a_directory) {
+            return EntryPresence::kMissing;
+        }
+        return EntryPresence::kError;
+    }
+    switch (st.type()) {
+    case std::filesystem::file_type::not_found:
+        return EntryPresence::kMissing;
+    case std::filesystem::file_type::symlink:
+        return EntryPresence::kSymlink;
+    case std::filesystem::file_type::directory:
+        return EntryPresence::kDirectory;
+    case std::filesystem::file_type::regular:
+        return EntryPresence::kRegular;
+    default:
+        return EntryPresence::kOther;
+    }
+}
+
+bool check_no_symlink_components(const std::filesystem::path& game_dir, std::string_view rel_path,
+                                 std::string& out_bad_rel) {
+    std::filesystem::path accum;
+    for (const auto& part : std::filesystem::path(rel_path)) {
+        accum /= part;
+        const EntryPresence kind = classify_entry_nofollow(game_dir / accum);
+        if (kind == EntryPresence::kSymlink || kind == EntryPresence::kError) {
+            out_bad_rel = normalize_rel_path(accum);
+            return false;
+        }
+        if (kind == EntryPresence::kMissing) {
+            break;
+        }
+    }
+    return true;
+}
+
+std::string journal_rel_path() {
+    return std::string(kJournalDir) + "/" + kJournalFilename;
+}
+
+std::string upgrade_backup_rel_path() {
+    return std::string(kJournalDir) + "/" + kUpgradeBackupDir;
+}
+
+OpResult refuse_symlink_target(const std::string& bad_rel) {
+    std::cout << "REFUSED: Target path '" << bad_rel
+              << "' contains a symbolic link inside the game folder. Refusing to follow symlinks.\n"
+              << "  Action taken: None (no files were modified).\n";
+    return make_result(exit_code::kConflictOtherMod, "conflict_symlink_path:" + bad_rel);
+}
+
 bool probe_directory_writable(const std::filesystem::path& dir, std::string& out_err) {
     const std::filesystem::path probe = dir / ".tgwv2_write_probe.tmp";
+    if (classify_entry_nofollow(probe) == EntryPresence::kSymlink) {
+        out_err = "Refusing symlink write probe in game directory: " + probe.string();
+        return false;
+    }
     bool write_ok = false;
     {
         std::ofstream ofs(probe, std::ios::binary | std::ios::trunc);
@@ -118,6 +188,10 @@ bool probe_directory_writable(const std::filesystem::path& dir, std::string& out
 }
 
 bool copy_file_binary(const std::filesystem::path& src, const std::filesystem::path& dst, std::string& out_err) {
+    if (classify_entry_nofollow(dst) == EntryPresence::kSymlink) {
+        out_err = "refusing to write through symlink destination: " + dst.string();
+        return false;
+    }
     std::ifstream in(src, std::ios::binary);
     if (!in.is_open()) {
         out_err = "cannot open payload file: " + src.string();
@@ -293,14 +367,19 @@ bool ensure_parent_dirs(const std::filesystem::path& game_dir, const std::string
         accum /= part;
         const std::string rel_dir = normalize_rel_path(accum);
         const std::filesystem::path full_dir = game_dir / accum;
-        std::error_code ec;
-        if (std::filesystem::exists(full_dir, ec)) {
-            if (!std::filesystem::is_directory(full_dir, ec)) {
-                out_err = "Expected directory but found existing file: " + full_dir.string();
-                return false;
-            }
+        const EntryPresence kind = classify_entry_nofollow(full_dir);
+        if (kind == EntryPresence::kSymlink) {
+            out_err = "Refusing symlink component in target path: " + full_dir.string();
+            return false;
+        }
+        if (kind == EntryPresence::kDirectory) {
             continue;
         }
+        if (kind != EntryPresence::kMissing) {
+            out_err = "Expected directory but found existing file: " + full_dir.string();
+            return false;
+        }
+        std::error_code ec;
         if (!std::filesystem::create_directory(full_dir, ec)) {
             out_err = "Failed creating directory " + full_dir.string() + ": " + ec.message();
             return false;
@@ -318,12 +397,25 @@ struct ExistingInstallContext {
     std::set<std::string> preserved_dir_set;
 };
 
+OpResult verify_journal_path_safe(const std::filesystem::path& game_dir, bool& out_has_journal) {
+    out_has_journal = false;
+    std::string bad_rel;
+    if (!check_no_symlink_components(game_dir, journal_rel_path(), bad_rel)) {
+        return refuse_symlink_target(bad_rel);
+    }
+    out_has_journal = classify_entry_nofollow(journal_file_path(game_dir)) == EntryPresence::kRegular;
+    return make_result(exit_code::kOk, "ok");
+}
+
 OpResult load_existing_install_context(const std::filesystem::path& game_dir, ExistingInstallContext& ctx) {
-    const std::filesystem::path jpath = journal_file_path(game_dir);
-    std::error_code ec;
-    if (!std::filesystem::is_regular_file(jpath, ec)) {
+    bool has_journal = false;
+    if (OpResult chk = verify_journal_path_safe(game_dir, has_journal); chk.code != exit_code::kOk) {
+        return chk;
+    }
+    if (!has_journal) {
         return make_result(exit_code::kOk, "ok");
     }
+    const std::filesystem::path jpath = journal_file_path(game_dir);
     InstallJournal existing;
     std::string jerr;
     if (!read_install_journal(jpath, existing, jerr)) {
@@ -343,14 +435,23 @@ OpResult load_existing_install_context(const std::filesystem::path& game_dir, Ex
 
 OpResult check_owned_files_unmodified(const std::filesystem::path& game_dir, const ExistingInstallContext& ctx,
                                       bool force) {
-    if (force) {
-        return make_result(exit_code::kOk, "ok");
-    }
-    std::error_code ec;
     for (const auto& [low_key, entry] : ctx.owned_files) {
         (void)low_key;
+        std::string bad_rel;
+        if (!check_no_symlink_components(game_dir, entry.rel_path, bad_rel)) {
+            return refuse_symlink_target(bad_rel);
+        }
         const std::filesystem::path dst = game_dir / entry.rel_path;
-        if (!std::filesystem::exists(dst, ec)) {
+        const EntryPresence kind = classify_entry_nofollow(dst);
+        if (kind == EntryPresence::kMissing) {
+            continue;
+        }
+        if (kind != EntryPresence::kRegular) {
+            std::cout << "REFUSED: Previously installed V2 path '" << entry.rel_path
+                      << "' is no longer a regular file.\n";
+            return make_result(exit_code::kConflictOtherMod, "conflict_nonregular_v2_file:" + entry.rel_path);
+        }
+        if (force) {
             continue;
         }
         std::string cur_sha;
@@ -371,10 +472,18 @@ OpResult check_install_conflicts(const std::filesystem::path& game_dir, const st
         return load_res;
     }
 
-    std::error_code ec;
+    std::string bad_rel;
+    if (!check_no_symlink_components(game_dir, upgrade_backup_rel_path(), bad_rel)) {
+        return refuse_symlink_target(bad_rel);
+    }
+
     for (const auto& rel : payload_files) {
+        if (!check_no_symlink_components(game_dir, rel, bad_rel)) {
+            return refuse_symlink_target(bad_rel);
+        }
         const std::filesystem::path dst = game_dir / rel;
-        if (!std::filesystem::exists(dst, ec)) {
+        const EntryPresence kind = classify_entry_nofollow(dst);
+        if (kind == EntryPresence::kMissing) {
             continue;
         }
         if (!ctx.owned_files.contains(to_lower_ascii(rel))) {
@@ -384,6 +493,10 @@ OpResult check_install_conflicts(const std::filesystem::path& game_dir, const st
                       << "  Action taken: None (no files were modified).\n"
                       << "  Next step   : Remove the conflicting mod before installing V2.\n";
             return make_result(exit_code::kConflictOtherMod, "conflict_existing_file:" + rel);
+        }
+        if (kind != EntryPresence::kRegular) {
+            std::cout << "REFUSED: Target path '" << rel << "' is not a regular file.\n";
+            return make_result(exit_code::kConflictOtherMod, "conflict_nonregular_file:" + rel);
         }
     }
     return check_owned_files_unmodified(game_dir, ctx, force);
@@ -400,6 +513,7 @@ struct CopyPlan {
 struct UpgradeBackup {
     std::filesystem::path backup_dir;
     std::vector<std::string> backed_up_files;
+    std::set<std::string> backed_up_set;
     std::vector<std::string> obsolete_files;
 };
 
@@ -425,17 +539,23 @@ bool ensure_tracked_dirs(const std::filesystem::path& game_dir, const std::strin
 
 bool backup_single_owned_file(const std::filesystem::path& game_dir, const std::string& rel_path, UpgradeBackup& backup,
                               std::string& out_err) {
-    std::error_code ec;
+    std::string bad_rel;
+    if (!check_no_symlink_components(game_dir, rel_path, bad_rel)) {
+        out_err = "refusing symlink component during upgrade backup: " + bad_rel;
+        return false;
+    }
     const std::filesystem::path src = game_dir / rel_path;
-    if (!std::filesystem::is_regular_file(src, ec)) {
+    if (classify_entry_nofollow(src) != EntryPresence::kRegular) {
         return true;
     }
+    std::error_code ec;
     const std::filesystem::path bak = backup.backup_dir / rel_path;
     std::filesystem::create_directories(bak.parent_path(), ec);
     if (ec || !copy_file_binary(src, bak, out_err)) {
         return false;
     }
     backup.backed_up_files.push_back(rel_path);
+    backup.backed_up_set.insert(to_lower_ascii(rel_path));
     return true;
 }
 
@@ -468,7 +588,7 @@ bool prepare_upgrade_backup(const CopyPlan& plan, const ExistingInstallContext& 
     // Deactivate old proxy FIRST during in-place upgrade before mutating modules.
     const std::string proxy_low = to_lower_ascii(kProxyFilename);
     const std::filesystem::path proxy_path = plan.game_dir / kProxyFilename;
-    if (ctx.owned_files.contains(proxy_low) && std::filesystem::exists(proxy_path, ec) &&
+    if (ctx.owned_files.contains(proxy_low) && classify_entry_nofollow(proxy_path) == EntryPresence::kRegular &&
         !std::filesystem::remove(proxy_path, ec)) {
         std::filesystem::remove_all(backup.backup_dir, ec);
         out_err = "failed deactivating existing " + std::string(kProxyFilename) + ": " + ec.message();
@@ -481,7 +601,7 @@ void prune_rollback_dirs(const std::filesystem::path& game_dir, const std::vecto
     std::error_code ec;
     for (const auto& created_dir : std::views::reverse(rollback_dirs)) {
         const std::filesystem::path dir = game_dir / created_dir;
-        if (std::filesystem::is_directory(dir, ec) && std::filesystem::is_empty(dir, ec)) {
+        if (classify_entry_nofollow(dir) == EntryPresence::kDirectory && std::filesystem::is_empty(dir, ec)) {
             std::filesystem::remove(dir, ec);
         }
     }
@@ -526,7 +646,7 @@ void prune_empty_tracked_dirs(const std::filesystem::path& game_dir, std::vector
             continue;
         }
         const std::filesystem::path full_dir = game_dir / created_dirs[idx];
-        if (std::filesystem::is_directory(full_dir, ec) && std::filesystem::is_empty(full_dir, ec) &&
+        if (classify_entry_nofollow(full_dir) == EntryPresence::kDirectory && std::filesystem::is_empty(full_dir, ec) &&
             std::filesystem::remove(full_dir, ec)) {
             pruned.insert(idx);
         }
@@ -547,8 +667,13 @@ bool remove_obsolete_and_prune_dirs(const std::filesystem::path& game_dir, const
                                     std::vector<std::string>& created_dirs, std::string& out_err) {
     std::error_code ec;
     for (const auto& rel : backup.obsolete_files) {
+        std::string bad_rel;
+        if (!check_no_symlink_components(game_dir, rel, bad_rel)) {
+            out_err = "refusing symlink component removing obsolete V2 file " + bad_rel;
+            return false;
+        }
         const std::filesystem::path full = game_dir / rel;
-        if (std::filesystem::exists(full, ec) && !std::filesystem::remove(full, ec)) {
+        if (classify_entry_nofollow(full) == EntryPresence::kRegular && !std::filesystem::remove(full, ec)) {
             out_err = "failed removing obsolete V2 file " + rel + ": " + ec.message();
             return false;
         }
@@ -557,7 +682,7 @@ bool remove_obsolete_and_prune_dirs(const std::filesystem::path& game_dir, const
     return true;
 }
 
-OpResult install_single_payload_file(const CopyPlan& plan, const std::string& rel, const ExistingInstallContext& ctx,
+OpResult install_single_payload_file(const CopyPlan& plan, const std::string& rel, const UpgradeBackup& backup,
                                      CopyState& state) {
     std::string dir_err;
     if (!ensure_tracked_dirs(plan.game_dir, rel, state, dir_err)) {
@@ -567,8 +692,7 @@ OpResult install_single_payload_file(const CopyPlan& plan, const std::string& re
 
     const std::filesystem::path src = plan.payload_dir / rel;
     const std::filesystem::path dst = plan.game_dir / rel;
-    const bool owned_before = ctx.owned_files.contains(to_lower_ascii(rel));
-    if (!owned_before) {
+    if (!backup.backed_up_set.contains(to_lower_ascii(rel))) {
         state.newly_created_files.push_back(rel);
     }
 
@@ -612,7 +736,7 @@ OpResult copy_payload_and_journal(const CopyPlan& plan, ExistingInstallContext& 
     }
 
     for (const auto& rel : plan.payload_files) {
-        OpResult step = install_single_payload_file(plan, rel, ctx, state);
+        OpResult step = install_single_payload_file(plan, rel, backup, state);
         if (step.code != exit_code::kOk) {
             rollback_install(plan.game_dir, state, backup);
             return step;
@@ -682,13 +806,21 @@ OpResult report_journal_status(const std::filesystem::path& game_dir, const Fing
 }
 
 OpResult verify_uninstall_integrity(const std::filesystem::path& game_dir, const InstallJournal& journal, bool force) {
-    if (force) {
-        return make_result(exit_code::kOk, "ok");
-    }
-    std::error_code ec;
     for (const auto& f : journal.created_files) {
+        std::string bad_rel;
+        if (!check_no_symlink_components(game_dir, f.rel_path, bad_rel)) {
+            return refuse_symlink_target(bad_rel);
+        }
         const std::filesystem::path full = game_dir / f.rel_path;
-        if (!std::filesystem::exists(full, ec)) {
+        const EntryPresence kind = classify_entry_nofollow(full);
+        if (kind == EntryPresence::kMissing) {
+            continue;
+        }
+        if (kind != EntryPresence::kRegular) {
+            std::cout << "REFUSED: Installed path '" << f.rel_path << "' is not a regular file.\n";
+            return make_result(exit_code::kConflictOtherMod, "conflict_nonregular_file:" + f.rel_path);
+        }
+        if (force) {
             continue;
         }
         std::string cur_sha;
@@ -702,48 +834,78 @@ OpResult verify_uninstall_integrity(const std::filesystem::path& game_dir, const
     return make_result(exit_code::kOk, "ok");
 }
 
-OpResult remove_journaled_artifacts(const std::filesystem::path& game_dir, const InstallJournal& journal,
-                                    std::size_t& out_removed) {
-    // Withdraw in reverse order so version.dll (installed last) is removed FIRST.
-    const std::filesystem::path jpath = journal_file_path(game_dir);
+OpResult remove_single_journaled_file(const std::filesystem::path& game_dir, std::string_view rel_path,
+                                      std::size_t& out_removed) {
+    std::string bad_rel;
+    if (!check_no_symlink_components(game_dir, rel_path, bad_rel)) {
+        return refuse_symlink_target(bad_rel);
+    }
+    const std::filesystem::path full = game_dir / rel_path;
+    const EntryPresence kind = classify_entry_nofollow(full);
+    if (kind == EntryPresence::kMissing) {
+        return make_result(exit_code::kOk, "ok");
+    }
+    if (kind != EntryPresence::kRegular) {
+        std::cout << "REFUSED: Installed path '" << rel_path << "' is not a regular file.\n";
+        return make_result(exit_code::kConflictOtherMod, "conflict_nonregular_file:" + std::string(rel_path));
+    }
     std::error_code ec;
-    out_removed = 0;
-    for (const auto& item : std::views::reverse(journal.created_files)) {
-        const std::filesystem::path full = game_dir / item.rel_path;
-        if (!std::filesystem::exists(full, ec)) {
-            continue;
-        }
-        if (!std::filesystem::remove(full, ec)) {
-            std::cout << "ERROR: Failed removing " << full.string() << ": " << ec.message() << "\n";
-            return make_result(exit_code::kPermissionDenied, "remove_failed");
-        }
-        ++out_removed;
+    if (!std::filesystem::remove(full, ec)) {
+        std::cout << "ERROR: Failed removing " << full.string() << ": " << ec.message() << "\n";
+        return make_result(exit_code::kPermissionDenied, "remove_failed");
     }
+    ++out_removed;
+    return make_result(exit_code::kOk, "ok");
+}
 
-    if (!std::filesystem::remove(jpath, ec)) {
-        std::cout << "ERROR: Failed removing journal " << jpath.string() << ": " << ec.message() << "\n";
-        return make_result(exit_code::kPermissionDenied, "journal_remove_failed");
-    }
-
+OpResult remove_journaled_dirs(const std::filesystem::path& game_dir, const std::vector<std::string>& created_dirs) {
     std::vector<std::pair<std::size_t, std::size_t>> dir_order;
-    dir_order.reserve(journal.created_dirs.size());
-    for (std::size_t idx = 0; idx < journal.created_dirs.size(); ++idx) {
-        dir_order.emplace_back(journal.created_dirs[idx].size(), idx);
+    dir_order.reserve(created_dirs.size());
+    for (std::size_t idx = 0; idx < created_dirs.size(); ++idx) {
+        dir_order.emplace_back(created_dirs[idx].size(), idx);
     }
     std::ranges::sort(dir_order, std::greater<>{});
+    std::error_code ec;
     for (const auto& [len, idx] : dir_order) {
         (void)len;
-        const std::filesystem::path full_dir = game_dir / journal.created_dirs[idx];
-        if (std::filesystem::is_directory(full_dir, ec) && std::filesystem::is_empty(full_dir, ec)) {
+        std::string bad_drel;
+        if (!check_no_symlink_components(game_dir, created_dirs[idx], bad_drel)) {
+            return refuse_symlink_target(bad_drel);
+        }
+        const std::filesystem::path full_dir = game_dir / created_dirs[idx];
+        if (classify_entry_nofollow(full_dir) == EntryPresence::kDirectory && std::filesystem::is_empty(full_dir, ec)) {
             std::filesystem::remove(full_dir, ec);
         }
     }
     return make_result(exit_code::kOk, "ok");
 }
 
-OpResult report_uninstalled_status(const std::filesystem::path& game_dir, const FingerprintMatchResult& fp) {
+OpResult remove_journaled_artifacts(const std::filesystem::path& game_dir, const InstallJournal& journal,
+                                    std::size_t& out_removed) {
+    // Withdraw in reverse order so version.dll (installed last) is removed FIRST.
+    out_removed = 0;
+    for (const auto& item : std::views::reverse(journal.created_files)) {
+        if (OpResult rm = remove_single_journaled_file(game_dir, item.rel_path, out_removed);
+            rm.code != exit_code::kOk) {
+            return rm;
+        }
+    }
+
+    std::string bad_jrel;
+    if (!check_no_symlink_components(game_dir, journal_rel_path(), bad_jrel)) {
+        return refuse_symlink_target(bad_jrel);
+    }
+    const std::filesystem::path jpath = journal_file_path(game_dir);
     std::error_code ec;
-    if (std::filesystem::exists(game_dir / kProxyFilename, ec)) {
+    if (classify_entry_nofollow(jpath) != EntryPresence::kRegular || !std::filesystem::remove(jpath, ec)) {
+        std::cout << "ERROR: Failed removing journal " << jpath.string() << ": " << ec.message() << "\n";
+        return make_result(exit_code::kPermissionDenied, "journal_remove_failed");
+    }
+    return remove_journaled_dirs(game_dir, journal.created_dirs);
+}
+
+OpResult report_uninstalled_status(const std::filesystem::path& game_dir, const FingerprintMatchResult& fp) {
+    if (classify_entry_nofollow(game_dir / kProxyFilename) != EntryPresence::kMissing) {
         std::cout << "V2 status    : CONFLICT — found existing " << kProxyFilename
                   << " without a Great War V2 install journal (likely another mod).\n";
         return make_result(exit_code::kConflictOtherMod, "conflict_other_mod");
@@ -820,9 +982,11 @@ OpResult run_status(const InstallerOptions& opts, const char* argv0) {
     }
     print_workshop_status(detect_workshop_mod(det.steam_libraries, opts.workshop_dir));
 
-    const std::filesystem::path jpath = journal_file_path(det.game_dir);
-    std::error_code ec;
-    if (!std::filesystem::is_regular_file(jpath, ec)) {
+    bool has_journal = false;
+    if (OpResult chk = verify_journal_path_safe(det.game_dir, has_journal); chk.code != exit_code::kOk) {
+        return chk;
+    }
+    if (!has_journal) {
         return report_uninstalled_status(det.game_dir, fp);
     }
     return report_journal_status(det.game_dir, fp);
@@ -893,10 +1057,12 @@ OpResult run_uninstall(const InstallerOptions& opts, const char* argv0) {
         return prep;
     }
 
-    const std::filesystem::path jpath = journal_file_path(det.game_dir);
-    std::error_code ec;
-    if (!std::filesystem::is_regular_file(jpath, ec)) {
-        if (std::filesystem::exists(det.game_dir / kProxyFilename, ec)) {
+    bool has_journal = false;
+    if (OpResult chk = verify_journal_path_safe(det.game_dir, has_journal); chk.code != exit_code::kOk) {
+        return chk;
+    }
+    if (!has_journal) {
+        if (classify_entry_nofollow(det.game_dir / kProxyFilename) != EntryPresence::kMissing) {
             std::cout << "REFUSED: Found " << kProxyFilename
                       << " but no Great War V2 install journal. Refusing to delete a file that "
                          "may belong to another mod.\n";
@@ -905,6 +1071,7 @@ OpResult run_uninstall(const InstallerOptions& opts, const char* argv0) {
         std::cout << "ALREADY CLEAN: Great War V2 is not installed in " << det.game_dir.string() << "\n";
         return make_result(exit_code::kOk, "already_clean");
     }
+    const std::filesystem::path jpath = journal_file_path(det.game_dir);
 
     InstallJournal journal;
     std::string jerr;
