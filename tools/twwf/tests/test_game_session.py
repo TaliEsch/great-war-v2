@@ -361,6 +361,10 @@ wait "$child"
             "050",
             "50 ",
             "51",
+            "64",
+            "065",
+            "65 ",
+            "66",
             "79",
             "080",
             "80 ",
@@ -368,7 +372,7 @@ wait "$child"
         ]:
             self.assertEqual(self.play(mode="", minutes=bad)[0].returncode, 2)
         for mode in ("--capture-fixture", "--save-fixture"):
-            for minutes in ("50", "80"):
+            for minutes in ("50", "65", "80"):
                 self.assertEqual(self.play(mode=mode, minutes=minutes)[0].returncode, 2)
         self.assertFalse(self.events.read_text())
 
