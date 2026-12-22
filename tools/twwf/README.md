@@ -30,7 +30,7 @@
 - `package.memory_observer(rev,tile,receipt=False)` checks literal flags independent of spacing; `verify_memory` checks the full campaign registrations. `python3 -B -m tools.observer --receipt` opts into one diagnostic dialog, never region writes.
 - `package.rebuild_fragment(rev)` returns offline XML roots by registration kind. Never installed.
 - `game.install(pin)` checks a daily ZIP and returns a new, uninitialized scratch prefix. See `tools/daily.py`.
-- `python3 -B -m tools.twwf.ledger [--at YYYY-MM-DDTHH:MM:SSZ]` reports count and clocks. `--check` checks PROGRESS; only `--write` refreshes its summary line. `ledger.check_changes(previous,current,branch)` takes parsed ledgers and a verified PR ref (`--base SHA --branch REF` in CI); only same-repo `w/E<number>` can promote.
+- `python3 -B -m tools.twwf.ledger [--at YYYY-MM-DDTHH:MM:SSZ]` reports count and clocks for information, not escalation. `--check` checks PROGRESS; only `--write` refreshes its summary line. `ledger.check_changes(previous,current,branch)` takes parsed ledgers and a verified PR ref (`--base SHA --branch REF` in CI); only same-repo `w/E<number>` can promote.
 ## Invariants
 - Stop at Tctl ≥95°C immediately or ≥92°C continuously for 10 seconds. Reset the interval below 92°C. Require a valid positive reading. No separate cooldown threshold. Host admission, namespace watchdog, sparse evidence and legacy smoke guard share `thermal.py`.
 - `Scenario` requires two ordered objective pairs. Route scores and masks are not game results. `sweep(path, goal, full=False, *, size, pixel, band, radius, clear)` binds the five grid options by name only.

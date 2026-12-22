@@ -216,6 +216,7 @@ class LedgerTest(unittest.TestCase):
         result = self.cli()
         self.assertIn("verified in-game: 2**", result)
         self.assertIn("Growth due **2026-12-19T01:02:03Z**", result)
+        self.assertNotIn("flags stalls", result)
         self.assertIn("Growth: open; Deep Front test: OVERDUE", result)
 
     def test_retraction_and_zero_count(self):

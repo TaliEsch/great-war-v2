@@ -346,6 +346,7 @@ class Replay(unittest.TestCase):
             for name, x, h in (
                 ("fork", 1112, 206),
                 ("joint", 1192, 211),
+                ("ridge", 1127, 196),
                 ("x", 1191, 188),
                 ("west", 1178, 188),
                 ("east", 1203, 188),
@@ -452,6 +453,11 @@ class Replay(unittest.TestCase):
             with self.assertRaises(ValueError):
                 self.replay("P99b", "front")
             moved.replace(path)
+        first, second, *_ = self.env["ROUTES"]["front"]
+        (alt,) = self.env["ROUTES"]["may-end"]
+        (self.evidence / (alt.alternate + ".png")).unlink()
+        with self.assertRaises(FileNotFoundError):
+            self.replay("P99b", "front", (first, second._replace(alternate=alt.alternate)))
         (self.evidence / "P19/R02d.png").unlink()
         with self.assertRaises(FileNotFoundError):
             self.replay("P99b", "campaign")

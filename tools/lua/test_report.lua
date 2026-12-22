@@ -204,6 +204,9 @@ local function battle(confirm, path, source, link, failure, host_fixture, factor
             for i = 6, 8 do
                 set.objects[i].owner = b
             end
+            if link.full then
+                set.objects[12], set.objects[13] = west, east
+            end
         elseif link.connected then
             set.objects[5], set.objects[6] = west, east
         end
@@ -969,6 +972,33 @@ local function reject_landing(confirm, fault, link, returned, requests, log)
     confirm(requests == 0 and log[#log] == 'C3 campaign failed', fault)
 end
 
+local function moving_line(confirm, link, fault)
+    local writes
+    link.moving, link.connected, link.restart = true, false, false
+    link.full = fault == 'full controls'
+    function link.attach(item)
+        writes = health(link, item, { id = 0 }, confirm, function()
+            return link.full
+        end)
+        if link.full then
+            function link.Get_Trench_Occupied(id)
+                return id == 13 or id == 17 or id == 18
+            end
+        end
+    end
+    return function()
+        return writes()
+    end
+end
+
+local function requested(confirm, link, log, sample, requests, moving)
+    confirm(
+        requests == 1 and link.KV_Get('c3.ticket') == 'R32_61' and link.KV_Get('c3.paint') == sample,
+        log[#log]
+    )
+    confirm(log[#log - 1] == (moving and 'C3 rear 6 3' or 'C3 rear 6 2') and sample:match('^Rear:'))
+end
+
 local function landing(context, trial, fault, arrival, moving)
     local confirm = context.confirm
     local link, log, settle = mailbox(confirm)
@@ -976,12 +1006,7 @@ local function landing(context, trial, fault, arrival, moving)
     link.roster = true
     local writes
     if moving then
-        link.moving, link.connected, link.restart = true, false, false
-        function link.attach(item)
-            writes = health(link, item, { id = 0 }, confirm, function()
-                return false
-            end)
-        end
+        writes = moving_line(confirm, link, fault)
     end
     function link.Set_Native_Recreate(enabled, region, depth)
         requests = requests + 1
@@ -1002,18 +1027,20 @@ local function landing(context, trial, fault, arrival, moving)
     end
     local saved = boot(nil)
     local sample = capture_grid(context, link, fault)
+    if link.full then
+        confirm(log[#log] == 'C3 control none', log[#log])
+        confirm(writes() == 0 and requests == 0 and not sample and not link.KV_Get('c2.out'))
+        return
+    end
     settle()
     local returned = boot(saved)
     if fault then
         return reject_landing(confirm, fault, link, returned, requests, log)
     end
-    confirm(
-        requests == 1 and link.KV_Get('c3.ticket') == 'R32_61' and link.KV_Get('c3.paint') == sample,
-        log[#log]
-    )
-    confirm(log[#log - 1] == (moving and 'C3 rear 6 3' or 'C3 rear 6 2') and sample:match('^Rear:'))
+    requested(confirm, link, log, sample, requests, moving)
     if moving then
         confirm(writes() == 1)
+        confirm(table.concat(log, ';'):find('C3 control 13|B|F2|', 1, true), table.concat(log, ';'))
         confirm(log[#log - 2] == 'C3 left back=0 destroyed=3 captured=3 kept=6 F2=9', log[#log - 2])
         rebuild(context, link, log, arrival)
     elseif arrival then
@@ -1025,6 +1052,7 @@ end
 
 local function arrival_cases(context, trial, mode)
     if mode == 'network' or not context.source then
+        landing(context, trial, 'full controls', nil, true)
         for _, case in ipairs({
             false,
             'not snapped',

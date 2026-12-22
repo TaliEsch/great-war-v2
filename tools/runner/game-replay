@@ -344,8 +344,7 @@ def already_past(past, frame, current):
     return False
 
 
-def observe(play, stem, step, reference, past):
-    alternate = recorded(step.alternate) if step.alternate else None
+def observe(play, stem, step, references, past):
     # Retry only a visual mismatch. Each observation needs fresh guards and evidence.
     started = time.monotonic()
     for index in range(OBSERVATIONS):
@@ -356,7 +355,7 @@ def observe(play, stem, step, reference, past):
         ready(play)
         play("game-shot", frame)
         current = preview(frame.read_bytes())
-        if matches(step, reference, current) or (alternate is not None and matches(step, alternate, current)):
+        if any(matches(step, reference, current) for reference in references):
             return frame, True
         if already_past(past, frame, current):
             return frame, False
@@ -373,10 +372,10 @@ def replay(run, route, selection=None):
         plan = (MAIN, SIDES["allied"], YEARS["allied", "1916"])
     else:
         plan = ROUTES[route] if selection is None else selection
-    steps = [(step, recorded(step.reference)) for step in plan]
+    steps = [(step, [recorded(name) for name in (step.reference, step.alternate) if name is not None]) for step in plan]
     if route == "ai-year":
         label = DIFFICULTY_TEXT
-        steps[-1][1].paste(recorded(AI_LABEL).crop(label), label)
+        steps[-1][1][0].paste(recorded(AI_LABEL).crop(label), label)
     past = [(step, recorded(step.reference)) for step in PAST_NOTICE] if route == "notice" else []
     directory = EVIDENCE / run
     panel = {"front": "may-fight", "return": "june-fight"}.get(route)
@@ -384,8 +383,8 @@ def replay(run, route, selection=None):
         (expected,) = ROUTES[panel]
         witness = recorded(expected.reference)
     play = Playback(directory)
-    for i, (step, reference) in enumerate(steps, 1):
-        frame, send = observe(play, directory / f"auto-{route}-{i}", step, reference, past)
+    for i, (step, references) in enumerate(steps, 1):
+        frame, send = observe(play, directory / f"auto-{route}-{i}", step, references, past)
         if frame is None:
             log("wrong screen", route, i, step.reference)
             return 1
