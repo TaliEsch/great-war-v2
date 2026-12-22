@@ -946,6 +946,112 @@ function rule.landing(text, first, last, ticket, cfg, util)
     return rule.rear(first, last, paint, cfg, util)
 end
 
+-- A control for this opening, not a general clipping algorithm. Bound both
+-- passability and sockets by a 1,000-unit radius. Only a level firing trench
+-- or communication trench may come closer (half-depth 250 for a level
+-- firing trench, half-diagonal 400 and socket radius 480 for comms).
+local function retained(site, cfg)
+    local work = site.original
+    local level = work.tag:match('^[AB]') and math.abs(math.abs(work.angle) % 180 - 90) < 0.5
+    local reach = level and 260 or work.tag:match('^C') and 480 or 1000
+    assert(not site.destroyed and math.abs(work.x) + 1000 < cfg.clearX, 'unsupported work')
+    assert(site.y - reach > cfg.clearY and work.rawY + reach < cfg.height, 'work on boundary')
+end
+
+-- First grow from the captured command. A disconnected firing line needs
+-- its own seed. Communications and weapon spurs must have a real neighbour,
+-- not a coordinate guess or another spur. Balloons have no attachment.
+local function priority(work, built)
+    local points = point_count(work.tag)
+    if points == 0 then
+        return 5
+    end
+    for _, edge in ipairs(work.peers) do
+        if built[edge.peer] then
+            return points == 1 and 3 or work.tag:match('^C') and 2 or 1
+        end
+    end
+    if work.tag:match('^[AB]') then
+        return 4
+    end
+end
+
+local function sequence(sites)
+    local order, built = {}, { [sites.command] = true }
+    local remaining = {}
+    for _, site in ipairs(sites.works) do
+        if site.original.id ~= sites.command then
+            remaining[#remaining + 1] = site
+        end
+    end
+    while #remaining > 0 do
+        local choice, best = nil, 6
+        for i, site in ipairs(remaining) do
+            local rank = priority(site.original, built)
+            if rank and rank < best then
+                choice, best = i, rank
+            end
+        end
+        assert(choice, 'unanchored branch')
+        local site = table.remove(remaining, choice)
+        order[#order + 1] = site
+        if point_count(site.original.tag) == 2 then
+            built[site.original.id] = true
+        end
+    end
+    return order
+end
+
+-- M1: keep the entire settlement as the earlier field record. A sector
+-- split is admissible only if every omitted defender centre really falls
+-- on or behind the back strip. Reject ambiguous footprints, never trim.
+---@param text string
+---@param first V2CarryReport
+---@param last V2CarryReport
+---@param ticket string
+---@param cfg V2CarryData
+---@param util V2Util
+---@return V2SharedGround
+---@return V2CarryCrossing[]
+---@return V2CarryWork[]
+function rule.march(text, first, last, ticket, cfg, util)
+    local sites = rule.landing(text, first, last, ticket, cfg, util)
+    assert(cfg.shift == cfg.advance and cfg.nextY == cfg.awayY - cfg.shift, 'wrong advance')
+    assert(
+        util.integer(cfg.clearX, 1, cfg.width - 1) and util.integer(cfg.clearY, 1 - cfg.height, -1),
+        'bad build limits'
+    )
+    local opening, closing = census(first, cfg, util), census(last, cfg, util)
+    local start = find(opening, cfg, 800)
+    local wound = find(closing, cfg, 401.5)
+    assert(start.id == wound.id and wound.flags == '011', 'wrong wound')
+    local selected, left = {}, {}
+    for _, site in ipairs(sites.works) do
+        retained(site, cfg)
+        local work = site.original
+        selected[work.id] = true
+        if work.tag == 'H' then
+            assert(site.final.side == 'F1', 'command not captured')
+        end
+        assert(work.hp == work.maximum, 'damaged opening')
+        assert(work.id == wound.id or work.hp == site.final.hp, 'extra wound')
+    end
+    assert(selected[wound.id], 'wound outside network')
+    for _, work in ipairs(opening) do
+        if work.side == 'F2' and not selected[work.id] then
+            assert(work.rawY - cfg.shift <= cfg.clearY, 'eligible work omitted')
+            left[work.id] = true
+        end
+    end
+    local prior = {}
+    for _, work in ipairs(closing) do
+        if left[work.id] then
+            prior[#prior + 1] = work
+        end
+    end
+    return sites, sequence(sites), prior
+end
+
 local function valid_pair(state, cfg, util)
     for name in pairs(state) do
         if name ~= 'opening' and name ~= 'report' then
