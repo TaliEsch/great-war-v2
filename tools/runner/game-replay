@@ -83,7 +83,8 @@ DIGESTS = {
 # RGB mean absolute differences on the preview and disambiguating panels.
 MAP = (((320, 626, 480, 710), 10), ((310, 562, 910, 705), 10))
 # The map recentres after End Turn. Distinguish the month and any attack preview.
-JUNE = (*MAP, ((1180, 697, 1240, 713), 6), ((522, 337, 581, 421), 18))
+DATE = ((1180, 697, 1240, 713), 6)
+JUNE = (*MAP, DATE, ((522, 337, 581, 421), 18))
 # The Next button does not change when the map selection changes.
 MAP_LIST = (((323, 351, 535, 438), 8),)
 ARMY = (((32, 177, 370, 355), 6),)
@@ -137,7 +138,7 @@ DEPLOY = (THIONVILLE, ((562, 117, 721, 142), 5))
 EMPTY_HAND = (*DEPLOY, ((0, 585, 90, 700), 10))
 LIVE = (THIONVILLE, ((470, 0, 810, 39), 16))
 QUESTION = (((406, 243, 877, 492), 8),)
-PENDING = (((312, 584, 960, 712), 9), ((1180, 697, 1240, 713), 6))
+PENDING = (((312, 584, 960, 712), 9), DATE)
 ROUTES = {
     "notice": (Step("P17/R01h", ("game-key", "space"), 1, 0, (((266, 108, 1014, 530), 1),)),),
     "manager": (Step("P19/R01j", ("game-click", "97", "40"), 18, 8),),
@@ -197,7 +198,7 @@ ROUTES = {
     "may-world": (Step("P109g/15b_may_stats", ("game-click", "1145", "684"), 10, 7),),
     "may-load-map": (Step("P109g/17_may_strategic_return", ("game-click", "1126", "672"), 10, 7),),
     "may-result": (Step("P109g/18_may_map", ("game-click", "640", "698"), 10, 7, QUESTION),),
-    "may-end": (Step("P109g/18b_may_ready_end_turn", ("game-click", "1202", "650"), 10, 7, MAP),),
+    "may-end": (Step("P109g/18b_may_ready_end_turn", ("game-click", "1202", "650"), 10, 7, (*MAP, DATE)),),
     "spy-report": (Step("P109g/20_june_map_check", ("game-click", "985", "360"), 10, 7, QUESTION),),
     "june-report": (Step("P109g/20b_after_spy_popup", ("game-click", "640", "662"), 10, 7, QUESTION),),
     "june-spies": (Step("P109g/21_june_map", ("game-click", "868", "417"), 10, 7, QUESTION),),
@@ -248,7 +249,8 @@ def matches(step, reference, current):
     if step.action[0] == "game-click":
         x, y = map(int, step.action[1:3])
         # Cover the central 100 x 32 label, independent of the surrounding panel.
-        regions.append(((x - 50, y - 16, x + 50, y + 16), step.target))
+        box = (max(0, x - 50), max(0, y - 16), min(SIZE[0], x + 50), min(SIZE[1], y + 16))
+        regions.append((box, step.target))
     for box, limit in regions:
         means = ImageStat.Stat(delta.crop(box) if box else delta).mean
         if sum(means) > limit * len(means):
