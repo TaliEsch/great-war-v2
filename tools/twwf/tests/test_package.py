@@ -1776,6 +1776,7 @@ class FinishTest(unittest.TestCase):
         self.assertEqual(leaf.findtext("LuaMapScriptName"), r"lua\MapScripts\V2_TESTReturn.lua")
         self.assertIn(folder + "V2_TESTReturn.lua", files)
         self.assertIn(package.LUA + "V2/Mechanics/carry.lua", files)
+        self.assertNotIn(folder + "V2_TESTClaims.lua", files)
         self.assertNotIn(folder + "V2_TESTSalvage.lua", files)
         self.assertEqual(ET.fromstring(files[META]).findtext("ModInfo/Name"), "V2_TEST carry")
         with self.assertRaisesRegex(ValueError, "TEST content"):
@@ -1792,6 +1793,9 @@ class FinishTest(unittest.TestCase):
         entry = files[folder + "V2_FrontA.lua"]
         self.assertIn(b"'offer',11,require('MapScripts.V2_TESTCarry')", entry)
         self.assertIn(b"nil,nil,require('MapScripts.V2_TESTLinks')", entry)
+        self.assertIn(b"require('MapScripts.V2_TESTClaims')", files[folder + "V2_TESTCarry.lua"])
+        self.assertIn(b"Get_Terrain_Region_Bits_At_Location", files[folder + "V2_TESTClaims.lua"])
+        self.assertNotIn(b"V2_TESTClaims", files[folder + "V2_FrontB.lua"])
         self.assertNotIn(folder + "V2_TESTPlace.lua", files)
         self.assertNotIn(folder + "V2_TESTWound.lua", files)
         data = files[package.LUA + "V2/Mechanics/carryData.lua"]

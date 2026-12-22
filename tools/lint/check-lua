@@ -67,6 +67,7 @@ probes=(
     tools/lua/V2_TESTLinks.lua
     tools/lua/V2_TESTEntrench.lua
     mod/Data/luaversions/current/lua/MapScripts/V2_Commission.lua
+    tools/lua/V2_TESTClaims.lua
 )
 "$lua" tools/lint/selene-std.lua "$out" "${probes[@]}" "${files[@]}"
 # Resolve custom standards only in private scratch, not from the project tree.
@@ -94,6 +95,17 @@ forbid() {
     reject "${3:-W113|W143}" "$2" "${lint[@]}" --filename "${probes[$1]}" -
     reject "${4:-undefined_variable|incorrect_standard_library_use}" "$2" check_selene "$1" -
 }
+accept 42 'return PGGame.Get_Terrain_Region_Bits_At_Location(1, -2), PGGame.Get_Terrain_Region_Name(3)'
+reject incorrect_standard_library_use 'return PGGame.Get_Terrain_Region_Bits_At_Location(1)' check_selene 42 -
+reject incorrect_standard_library_use 'return PGGame.Get_Terrain_Region_Name(false)' check_selene 42 -
+forbid 42 'PGGame.Get_Terrain_Region_Name = nil' W122 incorrect_standard_library_use
+for bad in os require io debug MapData PGServer V2Engine PGGame.Get_Player_Supply; do
+    forbid 42 "return $bad"
+done
+for i in 0 8 11 26 39; do
+    forbid "$i" 'return PGGame.Get_Terrain_Region_Bits_At_Location'
+    forbid "$i" 'return PGGame.Get_Terrain_Region_Name'
+done
 accept 37 'PGGame.Collect_Trench_Objects_Connected_To_Point(nil, nil, 0)'
 forbid 37 'return PGServer'
 forbid 37 'return V2Engine'

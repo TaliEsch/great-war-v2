@@ -433,11 +433,16 @@ local function find(works, cfg, expected, x)
     }
 end
 
+---@param report V2CarryReport
+---@param cfg V2CarryData
+---@param util V2Util
+---@return V2CarryWork[]
 local function census(report, cfg, util)
     local works = {}
     assert(configured(cfg, util) and complete(report, cfg, util, works), 'incomplete battle')
     return works
 end
+rule.census = census
 
 ---@param report V2CarryReport
 ---@param cfg V2CarryData
