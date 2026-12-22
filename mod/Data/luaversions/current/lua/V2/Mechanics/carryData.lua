@@ -17,6 +17,9 @@
 ---@field siteX integer
 ---@field siteY integer
 ---@field shift integer
+---@field advance integer
+---@field clearX integer
+---@field clearY integer
 ---@field controlHP number
 ---@field held boolean
 ---@field restart boolean
@@ -45,6 +48,10 @@ return {
     siteX = 3380,
     siteY = 13220,
     shift = 20800,
+    -- M1 Bezonvaux candidate only. Inactive in the older projection controls.
+    advance = 22400,
+    clearX = 12540,
+    clearY = -14480,
     -- Intact by default. Only the isolated damage and restart kits seal a different expected reading.
     controlHP = 800,
     -- Only the restart fixture defers the crossing until a saved campaign is loaded.

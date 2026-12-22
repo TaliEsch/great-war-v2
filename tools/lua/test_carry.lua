@@ -191,6 +191,53 @@ local function claim_packet(confirm, rule, graph, util, first, last, paint)
     last.rows[3] = original
 end
 
+-- No game geometry here. Exercise disconnected lines, a branch, an
+-- emplacement, a free balloon and a different closing order/ownership.
+local function march_cases(confirm, rule, graph, util, packet, paint)
+    local cfg = util.copy(graph)
+    cfg.shift, cfg.nextY = cfg.advance, cfg.awayY - cfg.advance
+    local first = util.copy(packet)
+    local function add(id, tag, x, y, links, mask)
+        first.rows[id] = rule.row(id, tag, 'F2', '001', false, x, y, -90, 800, 800) .. '#' .. links
+        paint.masks[id] = mask
+    end
+    add(6, 'M05', -6200, 9540, '0:7:0', 32)
+    add(7, 'B', cfg.siteX, cfg.siteY, '0:6:0', 32)
+    add(9, 'A', 1900, 6020, '', 64)
+    local function plan()
+        local last = util.copy(first)
+        last.rows[2] = last.rows[2]:gsub('F2', 'F1')
+        last.rows[7] = last.rows[7]:gsub('|001|', '|011|'):gsub('800|800', '401.5|800')
+        last.rows[9] = last.rows[9]:gsub('F2', 'F1'):gsub('800|800', '110|800')
+        last.rows[2], last.rows[9] = last.rows[9], last.rows[2]
+        local text = rule.pack_claims(first, last, paint, 'R32_5', cfg, util)
+        return rule.march(text, first, last, 'R32_5', cfg, util)
+    end
+    local network, moves, prior = plan()
+    confirm(network.command == 2 and #moves == 6 and #network.inside == 5)
+    for index, id in ipairs({ 3, 4, 5, 7, 6, 8 }) do
+        confirm(moves[index].original.id == id)
+    end
+    confirm(moves[4].final.hp == 401.5 and moves[4].y == -9180)
+    confirm(#prior == 1 and prior[1].side == 'F1' and prior[1].hp == 110 and prior[1].rawY == 6020)
+    local function reject(key, pattern, replacement)
+        local saved = first.rows[key]
+        first.rows[key] = saved:gsub(pattern, replacement)
+        confirm(not pcall(plan), replacement)
+        first.rows[key] = saved
+    end
+    reject(8, '9540', '8920') -- footprint touches the strip
+    reject(9, '6020', '7921') -- ineligible sector contains a possible survivor
+    reject(8, '5300', '11540') -- touches side margin
+    reject(8, '|O|', '|C|') -- no foundation
+    reject(7, '|0|', '|1|') -- X occupied
+    reject(7, '3380', '3378')
+    reject(4, '800|800', '799|800')
+    reject(4, '|001|0|', '|100|0|')
+    cfg.shift, cfg.nextY = graph.shift, graph.nextY
+    confirm(not pcall(plan))
+end
+
 local function rear_cases(confirm, rule, graph, util, packet, after)
     local labels = { [0] = 'Road' }
     for i, name in ipairs({ 'Allied_Home', 'Allied_01', 'Allied_02', 'German_Home', 'German_01', 'German_02' }) do
@@ -205,6 +252,7 @@ local function rear_cases(confirm, rule, graph, util, packet, after)
     local function rear()
         return rule.rear(packet, after, paint, graph, util)
     end
+    march_cases(confirm, rule, graph, util, packet, util.copy(paint))
     claim_packet(confirm, rule, graph, util, packet, after, paint)
     local candidate = rear()
     confirm(
