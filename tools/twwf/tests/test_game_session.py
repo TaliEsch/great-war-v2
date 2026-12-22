@@ -346,6 +346,13 @@ wait "$child"
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("session limit: 15 min", result.stdout)
 
+    def _reject_invalid_windows(self):
+        for bad in ["34", "35", "035", "36", "39", "40", "040", "41", "45", "49", "050", "50 ", "51"]:
+            self.assertEqual(self.play(mode="", minutes=bad)[0].returncode, 2)
+        for mode in ("--capture-fixture", "--save-fixture"):
+            self.assertEqual(self.play(mode=mode, minutes="50")[0].returncode, 2)
+        self.assertFalse(self.events.read_text())
+
     def test_single_ai_window(self):
         self.assertEqual(self.play(mode="", minutes="50")[0].returncode, 2)
         self.zip = self.zip.rename(self.root / "V2-TEST-ai-1234567890ab.zip")
@@ -363,11 +370,7 @@ wait "$child"
         self.zip = self.zip.rename(self.root / "V2-TEST-ai-1234567890ab.zip")
         self.assertEqual(self.play(mode="", minutes="50")[0].returncode, 2)
         self.zip = self.zip.rename(correct)
-        for bad in ["34", "35", "035", "36", "39", "40", "040", "41", "45", "49", "050", "50 ", "51"]:
-            self.assertEqual(self.play(mode="", minutes=bad)[0].returncode, 2)
-        for mode in ("--capture-fixture", "--save-fixture"):
-            self.assertEqual(self.play(mode=mode, minutes="50")[0].returncode, 2)
-        self.assertFalse(self.events.read_text())
+        self._reject_invalid_windows()
         for minutes in ("30", "50"):
             result, events = self.play(mode="", minutes=minutes)
             self.assertEqual(result.returncode, 0, result.stderr)
@@ -387,11 +390,7 @@ wait "$child"
             self.zip = self.zip.rename(self.root / f"V2-TEST-{leaf}.zip")
             self.assertEqual(self.play(mode="", minutes="50")[0].returncode, 2)
         self.zip = self.zip.rename(seal)
-        for bad in ("35", "45", "49", "050", "50 ", "51"):
-            self.assertEqual(self.play(mode="", minutes=bad)[0].returncode, 2)
-        for mode in ("--capture-fixture", "--save-fixture"):
-            self.assertEqual(self.play(mode=mode, minutes="50")[0].returncode, 2)
-        self.assertFalse(self.events.read_text())
+        self._reject_invalid_windows()
         self.assertEqual(self.play(mode="", minutes="50")[0].returncode, 2)
         self.assertFalse(self.events.read_text())
 
