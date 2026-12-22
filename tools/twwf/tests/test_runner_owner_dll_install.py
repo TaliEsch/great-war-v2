@@ -9,9 +9,11 @@ import os
 import runpy
 import shutil
 import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from tools.twwf.tests import registered
 
@@ -183,9 +185,83 @@ class OwnerDllInstallTests(unittest.TestCase):
             self.assertEqual(main(["uninstall"], context_factory=_factory), 0)
             self.assertEqual(_snapshot(game), before)
 
-            # Real CLI refuses when invoked outside the installed host root (no --host-root bypass).
-            with self.assertRaisesRegex(RuntimeError, "installed host root"):
+            # Real CLI refuses hermetically when HOME lacks Tali/AI/GreatWar or script is outside host root.
+            with (
+                mock.patch.dict(os.environ, {"HOME": str(root / "empty_home")}),
+                self.assertRaisesRegex(RuntimeError, "installed host root"),
+            ):
                 main(["status"])
+
+    def test_cli_host_path_guard_hermetic_and_symlink_refusals(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve()
+            fake_home = root / "cli_home"
+            fake_host = fake_home / "Tali" / "AI" / "GreatWar"
+            fake_game = fake_home / "GameRoot" / "TheGreatWar"
+            for d in (
+                fake_home,
+                fake_home / "Tali",
+                fake_home / "Tali" / "AI",
+                fake_host,
+                fake_home / "GameRoot",
+                fake_game,
+                fake_game / "log",
+            ):
+                d.mkdir(mode=0o700)
+                d.chmod(0o700)
+            for fname in ("owner-dll-install", "guard_files.py", "game-logs"):
+                shutil.copy2(RUNNER_DIR / fname, fake_host / fname)
+                (fake_host / fname).chmod(0o700)
+            pin_lines = []
+            for name, data in sorted(STOCK_PAYLOADS.items()):
+                (fake_game / name).write_bytes(data)
+                pin_lines.append(f"{_sha256(data)}  {name}")
+            (fake_host / ".stock.pin").write_bytes(("\n".join(pin_lines) + "\n").encode("ascii"))
+            (fake_host / ".stock.pin").chmod(0o400)
+            (fake_host / ".game-log-source").write_bytes(b"GameRoot/TheGreatWar/log\n")
+            (fake_host / ".game-log-source").chmod(0o400)
+            _write_stub_speccheck(fake_host / "speccheck.py")
+            env = {"HOME": str(fake_home), "PATH": "/usr/bin:/bin"}
+
+            proc = subprocess.run(
+                [sys.executable, "-IB", str(fake_host / "owner-dll-install"), "status"],
+                env=env,
+                capture_output=True,
+                text=True,
+                timeout=20,
+                check=False,
+            )
+            self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+            self.assertIn("status: STOCK", proc.stdout)
+
+            # Symlinked script invocation must be refused.
+            cli_link = fake_host / "owner-dll-install-link"
+            cli_link.symlink_to(fake_host / "owner-dll-install")
+            proc_link = subprocess.run(
+                [sys.executable, "-IB", str(cli_link), "status"],
+                env=env,
+                capture_output=True,
+                text=True,
+                timeout=20,
+                check=False,
+            )
+            self.assertNotEqual(proc_link.returncode, 0)
+            self.assertIn("installed host root", proc_link.stderr)
+            cli_link.unlink()
+
+            # Symlinked game-logs helper must be refused.
+            real_logs = fake_host / "game-logs-real"
+            os.rename(fake_host / "game-logs", real_logs)
+            (fake_host / "game-logs").symlink_to(real_logs)
+            proc_logs = subprocess.run(
+                [sys.executable, "-IB", str(fake_host / "owner-dll-install"), "status"],
+                env=env,
+                capture_output=True,
+                text=True,
+                timeout=20,
+                check=False,
+            )
+            self.assertNotEqual(proc_logs.returncode, 0)
 
     def test_three_lock_order_and_contention_refusal(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -295,6 +371,11 @@ class OwnerDllInstallTests(unittest.TestCase):
                 self.assertEqual(cmd_uninstall(ctx2), 0)
                 self.assertEqual(_snapshot(game2), before2)
 
+    def test_withdrawn_cleanup_two_pass_refusal_and_resume(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            ctx2, host2, game2, bundle2 = _make_ctx(Path(tmp).resolve() / "rec")
+            before2 = _snapshot(game2)
+            with acquire_host_locks(host2):
                 # Simulate crash mid-unlink after transitioning to phase == 'withdrawn'
                 cmd_install(ctx2, bundle2, 4, "P900")
                 rec2 = json.loads(ctx2.state_file.read_text("ascii"))
@@ -306,6 +387,19 @@ class OwnerDllInstallTests(unittest.TestCase):
                 # Unlink two staged files to simulate partial cleanup before crash + stale tmp file
                 (ctx2.stage_dir / "version.dll").unlink()
                 (ctx2.stage_dir / "tgwv2_modules" / "carryover.spec").unlink()
+                # Simulate tampered later staged file during withdrawn cleanup: read-only first pass refuses
+                # without unlinking earlier staged files.
+                host_dll = ctx2.stage_dir / "tgwv2_modules" / "TGWV2Host.dll"
+                orig_host_dll = host_dll.read_bytes()
+                host_dll.write_bytes(b"TAMPERED_STAGED")
+                with self.assertRaisesRegex(RuntimeError, "staged file changed during cleanup"):
+                    cmd_uninstall(ctx2)
+                self.assertTrue(host_dll.is_file())
+                self.assertTrue((ctx2.stage_dir / "tgwv2_modules" / "bridge.spec").is_file())
+                host_dll.write_bytes(orig_host_dll)
+                st = host_dll.lstat()
+                rec2["files"]["tgwv2_modules/TGWV2Host.dll"][:2] = [st.st_dev, st.st_ino]
+                ctx2.state_file.write_text(json.dumps(rec2, indent=2, sort_keys=True) + "\n", "ascii")
                 ctx2.state_tmp_file.write_bytes(b"{}")
                 ctx2.state_tmp_file.chmod(0o600)
                 self.assertEqual(cmd_uninstall(ctx2), 0)
@@ -332,12 +426,22 @@ class OwnerDllInstallTests(unittest.TestCase):
                 stray.unlink()
                 self.assertEqual(cmd_verify(ctx), 0)
 
-                # Untrusted arbitrary file key in journal is rejected by closed schema check
+                # Untrusted arbitrary file key, bool schema, or extra top-level key rejected by closed schema check
                 orig_state = ctx.state_file.read_bytes()
                 tampered = json.loads(orig_state.decode("ascii"))
                 tampered["files"]["../escape.txt"] = [1, 2, "0" * 64]
                 ctx.state_file.write_bytes(json.dumps(tampered).encode("ascii"))
                 with self.assertRaisesRegex(RuntimeError, "invalid files map"):
+                    cmd_uninstall(ctx)
+                tampered_bool = json.loads(orig_state.decode("ascii"))
+                tampered_bool["schema"] = True
+                ctx.state_file.write_bytes(json.dumps(tampered_bool).encode("ascii"))
+                with self.assertRaisesRegex(RuntimeError, "invalid state journal"):
+                    cmd_uninstall(ctx)
+                tampered_extra = json.loads(orig_state.decode("ascii"))
+                tampered_extra["extra"] = 1
+                ctx.state_file.write_bytes(json.dumps(tampered_extra).encode("ascii"))
+                with self.assertRaisesRegex(RuntimeError, "unexpected keys"):
                     cmd_uninstall(ctx)
                 ctx.state_file.write_bytes(orig_state)
 

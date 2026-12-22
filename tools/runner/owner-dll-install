@@ -329,11 +329,11 @@ def _write_exclusive(path: Path, data: bytes, mode: int = PRIVATE_FILE) -> None:
             fh.write(data)
             fh.flush()
             os.fsync(fh.fileno())
+        sync(path.parent)
     except BaseException:
         if os.path.lexists(path):
             os.unlink(path)
         raise
-    sync(path.parent)
 
 
 def _atomic_update_state(ctx: HostContext, record: dict[str, Any]) -> None:
@@ -428,12 +428,21 @@ def _is_file_meta(val: object) -> bool:
     )
 
 
+STATE_TOP_KEYS = frozenset({"schema", "phase", "step", "run_id", "root", "stock", "files", "slot_ids"})
+
+
 def _read_state_record(state_file: Path, stock_pins: dict[str, str]) -> dict[str, Any]:
     _check_physical_regular(state_file, exact_mode=PRIVATE_FILE)
     record = json.loads(regular(state_file, MAX_TEXT_BYTES).decode("ascii"))
-    if not isinstance(record, dict):
-        raise RuntimeError("refused: corrupt state journal")
-    if record.get("schema") != 1 or record.get("step") != STEP_CARRYOVER or record.get("phase") not in ALLOWED_PHASES:
+    if not isinstance(record, dict) or set(record) != STATE_TOP_KEYS:
+        raise RuntimeError("refused: corrupt state journal or unexpected keys")
+    if (
+        type(record["schema"]) is not int
+        or record["schema"] != 1
+        or type(record["step"]) is not int
+        or record["step"] != STEP_CARRYOVER
+        or record["phase"] not in ALLOWED_PHASES
+    ):
         raise RuntimeError("refused: invalid state journal schema/step/phase")
     run_id = record.get("run_id")
     if not isinstance(run_id, str) or not RUN_ID_RE.match(run_id):
@@ -533,6 +542,7 @@ def _finalize_withdrawn_cleanup(ctx: HostContext, record: dict[str, Any], stock_
             if _path_identity(mod_stage) != record["slot_ids"][MODULES]:
                 raise RuntimeError("refused: staged modules directory inode mismatch during cleanup")
             _check_dir_members(mod_stage, EXPECTED_MOD_NAMES, allow_subset=True)
+        to_unlink: list[Path] = []
         for rel in reversed(CLOSED_FILES):
             staged_path = ctx.stage_dir / rel
             if not os.path.lexists(staged_path):
@@ -542,6 +552,8 @@ def _finalize_withdrawn_cleanup(ctx: HostContext, record: dict[str, Any], stock_
             actual = [*_path_identity(staged_path), digest(regular(staged_path, MAX_FILE_BYTES))]
             if actual != record["files"][rel]:
                 raise RuntimeError(f"refused: staged file changed during cleanup ({rel})")
+            to_unlink.append(staged_path)
+        for staged_path in to_unlink:
             staged_path.unlink()
         if os.path.lexists(mod_stage):
             mod_stage.rmdir()
@@ -648,6 +660,7 @@ def cmd_install(ctx: HostContext, bundle_dir: Path, step: int, run_id: str) -> i
 
 def _load_stock_and_optional_state(ctx: HostContext, orphan_label: str) -> tuple[dict[str, str], dict[str, Any] | None]:
     _check_physical_dir(ctx.host_root)
+    _check_physical_dir(ctx.game_dir)
     stock_pins = load_stock_pin(ctx.stock_pin_path)
     if not os.path.lexists(ctx.state_file):
         _check_no_symlink_or_exists(ctx.state_tmp_file, "stale temporary state file")
@@ -703,12 +716,22 @@ def cmd_status(ctx: HostContext) -> int:
 
 def resolve_host_context() -> HostContext:
     """Resolve strictly host-bound paths/locks from the installed host root (no CLI path overrides)."""
-    script_path = Path(__file__).resolve()
-    host_root = script_path.parent
-    expected_root = (Path.home() / "Tali/AI/GreatWar").resolve(strict=True)
-    if host_root != expected_root:
+    raw_script = Path(os.path.abspath(__file__))
+    if raw_script.is_symlink() or not raw_script.is_file():
         raise RuntimeError("refused: CLI must be invoked from the installed host root")
-    logs_mod = runpy.run_path(str(host_root / "game-logs"))
+    script_path = raw_script.resolve(strict=True)
+    if script_path != raw_script:
+        raise RuntimeError("refused: CLI must be invoked from the installed host root")
+    host_root = script_path.parent
+    expected_candidate = Path.home() / "Tali/AI/GreatWar"
+    if not expected_candidate.is_dir() or expected_candidate.is_symlink():
+        raise RuntimeError("refused: CLI must be invoked from the installed host root")
+    expected_root = expected_candidate.resolve(strict=True)
+    if host_root != expected_root or expected_root != expected_candidate:
+        raise RuntimeError("refused: CLI must be invoked from the installed host root")
+    game_logs_path = host_root / "game-logs"
+    _check_physical_regular(game_logs_path)
+    logs_mod = runpy.run_path(str(game_logs_path))
     with logs_mod["directory"](Path.home(), "Tali/AI/GreatWar") as fd:
         rel = logs_mod["log_path"](fd).parent
     with logs_mod["directory"](Path.home(), rel) as fd:
