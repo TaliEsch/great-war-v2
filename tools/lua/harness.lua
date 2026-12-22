@@ -67,7 +67,8 @@ local function host_fixture(source)
     host.PG_Require('Utils.SaveLoad.Functions').Blacklist_Function = function() end
     local restricted = source and load(source .. 'pglua/Utils/Sandbox.lua', host).Sandbox
     local function instance(entry, switch, expiry, ground, single)
-        return switch and entry == 'B' and 'FAR_20x25_MAP_02_000_ALLIED_1918'
+        return switch == 'longwy' and 'FAR_20x25_MAP_02_V1_000_ALLIED_1916'
+            or switch and entry == 'B' and 'FAR_20x25_MAP_02_000_ALLIED_1918'
             or expiry and 'FAR_MAP_I_NORMAL_SIDE_A'
             or ground
             or single and entry
@@ -148,7 +149,7 @@ local function host_fixture(source)
         end
         local server = libs.PG_Import('Libs.PGServer')
         server.Get_Current_Defender_Strategic_Region = function()
-            return 32
+            return switch == 'longwy' and 85 or 32
         end
         server.Get_Current_Front_Battle_Count = function()
             return 0
@@ -197,6 +198,8 @@ local function host_fixture(source)
         }
         local settlement_helpers = {
             ['MapScripts.V2_TESTWork'] = true,
+            ['MapScripts.V2_TESTLanding'] = entry == 'B',
+            ['MapScripts.V2_TESTBeach'] = entry == 'B',
             ['MapScripts.V2_TESTEntrench'] = entry == 'B',
             ['MapScripts.V2_TESTLinks'] = true,
             ['MapScripts.V2_TESTWound'] = true,
@@ -217,6 +220,9 @@ local function host_fixture(source)
                 or entry == 'A' and actions[key]
         end
         local function allowed(key)
+            if switch == 'longwy' then
+                return entry == 'A' and (key == 'MapScripts.V2_TESTFinish' or key == 'MapScripts.V2_TESTOffer')
+            end
             if switch and switch ~= 'drill' then
                 return switch_import(entry, key, switch)
             end
@@ -270,12 +276,7 @@ local function host_fixture(source)
                 return rows[1]
             end
         end
-        return function(survey)
-            env.MapData.CurrentModeStringCheck = 'CAMPAIGN'
-            env.MapData.SideAInfo.CPoints = { CPointsMax = 3, CPointsOwned = 1 }
-            if phase then
-                setup_campaign(env, switch)
-            end
+        local function survey_ground(survey)
             if survey then
                 env.Get_Is_Campaign = function()
                     return true
@@ -297,8 +298,17 @@ local function host_fixture(source)
                 env.FillTrenchDataByInstance()
                 env.GamePhaseStarted_Handler({ PhaseName = 'GAME_PHASE_TACTICAL_PRE_BATTLE' })
             end
+        end
+        local place = switch == 'longwy' and '85' or '32'
+        return function(survey)
+            env.MapData.CurrentModeStringCheck = 'CAMPAIGN'
+            env.MapData.SideAInfo.CPoints = { CPointsMax = 3, CPointsOwned = 1 }
+            if phase then
+                setup_campaign(env, switch)
+            end
+            survey_ground(survey)
             env.SetObjectiveText()
-            confirm(rows[1] == 'DF ' .. entry .. '  R32  N0  Age' .. (expiry and '0' or '17'))
+            confirm(rows[1] == 'DF ' .. entry .. '  R' .. place .. '  N0  Age' .. (expiry and '0' or '17'))
             confirm(hidden == false and #rows == 4 and rows[4] == id)
             if survey then
                 survey_rows(env, rows)
@@ -310,6 +320,8 @@ local function host_fixture(source)
                     env.MapData.TrenchDataNorth
                         == 'TrenchTemplates.V2_THIONVILLE_' .. window .. '_TMP_NORTH_000'
                 )
+            elseif switch == 'longwy' then
+                confirm(rows[3] == id .. ' - timer')
             elseif phase then
                 confirm(rows[3] == 'V2_TEST T18 Y1916 M5 local A/B 101/?')
             end

@@ -13,10 +13,10 @@
 
 namespace tgwv2::carryover_spec {
 
-inline constexpr std::size_t kMaxSpecBytes = 4096U;
-inline constexpr std::size_t kHelperCount = 10U;
-inline constexpr std::size_t kAddrCount = 9U;
-inline constexpr std::size_t kOffsetCount = 14U;
+inline constexpr std::size_t kMaxSpecBytes = 6144U;
+inline constexpr std::size_t kHelperCount = 19U;
+inline constexpr std::size_t kAddrCount = 12U;
+inline constexpr std::size_t kOffsetCount = 19U;
 
 enum class HelperId : std::uint8_t {
     kGetCurrentInstance = 0,
@@ -29,6 +29,15 @@ enum class HelperId : std::uint8_t {
     kGetAdjacentEdges = 7,
     kGetObjectOnEdge = 8,
     kEngineFree = 9,
+    kGetObjectType = 10,
+    kGetTypeComp = 11,
+    kPlaceEntDefault = 12,
+    kPlaceEntInit = 13,
+    kPlaceEntDtor = 14,
+    kFindSnap = 15,
+    kValidatePlace = 16,
+    kEngineAlloc = 17,
+    kSetClear = 18,
 };
 
 enum class AddrId : std::uint8_t {
@@ -41,6 +50,9 @@ enum class AddrId : std::uint8_t {
     kVtTrenchPrimary = 6,
     kVtTrenchSecondary = 7,
     kRetTacticalReturn = 8,
+    kRttiPlayer = 9,
+    kTypeCompIdStructure = 10,
+    kTypeCompIdSnap = 11,
 };
 
 enum class OffId : std::uint8_t {
@@ -58,9 +70,14 @@ enum class OffId : std::uint8_t {
     kGoFlags = 11,
     kGoGetOwnerVslot = 12,
     kPlayerGetGridVslot = 13,
+    kGoGetTypeVslot = 14,
+    kSnapRequired = 15,
+    kPlaceEntSet = 16,
+    kPlaceEntSize = 17,
+    kPlaceFlags = 18,
 };
 
-// Runtime-loaded Deep Front carry-over specification (schema=4).
+// Runtime-loaded Deep Front carry-over specification (schema=5).
 // Public source carries no build-specific RVAs, vtable RVAs, struct offsets, or prologues.
 struct CarryoverSpec {
     unsigned long schema = 0;
@@ -76,29 +93,60 @@ struct CarryoverSpec {
 };
 
 inline constexpr std::array<std::string_view, kHelperCount> kHelperKeys = {
-    "fn_get_current_instance", "fn_get_comp_by_type_id", "fn_apply_damage",         "fn_damage_ctx_ctor",
-    "fn_damage_ctx_dtor",      "fn_sell_structure",      "fn_get_connector_points", "fn_get_adjacent_edges",
-    "fn_get_object_on_edge",   "fn_engine_free",
+    "fn_get_current_instance",
+    "fn_get_comp_by_type_id",
+    "fn_apply_damage",
+    "fn_damage_ctx_ctor",
+    "fn_damage_ctx_dtor",
+    "fn_sell_structure",
+    "fn_get_connector_points",
+    "fn_get_adjacent_edges",
+    "fn_get_object_on_edge",
+    "fn_engine_free",
+    "fn_get_object_type",
+    "fn_get_type_comp",
+    "fn_place_ent_default",
+    "fn_place_ent_init",
+    "fn_place_ent_dtor",
+    "fn_find_snap",
+    "fn_validate_place",
+    "fn_engine_alloc",
+    "fn_set_clear",
 };
 
 inline constexpr std::array<std::string_view, kAddrCount> kAddrKeys = {
-    "rva_tactical_region_id", "rva_comp_id_damageable",  "rva_comp_id_trench",
-    "rva_comp_id_structure",  "rva_vt_dmg_primary",      "rva_vt_dmg_secondary",
-    "rva_vt_trench_primary",  "rva_vt_trench_secondary", "rva_ret_tactical_return",
+    "rva_tactical_region_id",  "rva_comp_id_damageable", "rva_comp_id_trench",      "rva_comp_id_structure",
+    "rva_vt_dmg_primary",      "rva_vt_dmg_secondary",   "rva_vt_trench_primary",   "rva_vt_trench_secondary",
+    "rva_ret_tactical_return", "rva_rtti_player",        "rva_type_comp_id_struct", "rva_type_comp_id_snap",
 };
 
 inline constexpr std::array<std::string_view, kOffsetCount> kOffsetKeys = {
-    "off_inst_obj_mgr",       "off_obj_mgr_find_vslot",    "off_dmg_cur_hp",     "off_dmg_max_hp",
-    "off_dmg_sec_vt",         "off_dmg_ctx_flags",         "off_trench_occ_vec", "off_trench_sec_vt",
-    "off_inst_settings",      "off_settings_strategic",    "off_go_id",          "off_go_flags",
-    "off_go_get_owner_vslot", "off_player_get_grid_vslot",
+    "off_inst_obj_mgr",
+    "off_obj_mgr_find_vslot",
+    "off_dmg_cur_hp",
+    "off_dmg_max_hp",
+    "off_dmg_sec_vt",
+    "off_dmg_ctx_flags",
+    "off_trench_occ_vec",
+    "off_trench_sec_vt",
+    "off_inst_settings",
+    "off_settings_strategic",
+    "off_go_id",
+    "off_go_flags",
+    "off_go_get_owner_vslot",
+    "off_player_get_grid_vslot",
+    "off_go_get_type_vslot",
+    "off_snap_required",
+    "off_place_ent_set",
+    "off_place_ent_size",
+    "off_place_flags",
 };
 
 namespace detail {
 
 constexpr bool parse_header(std::string_view& text, CarryoverSpec& out) {
     bridge_spec::detail::CommonHeader hdr{};
-    if (!bridge_spec::detail::parse_common_header(text, 4UL, hdr)) {
+    if (!bridge_spec::detail::parse_common_header(text, 5UL, hdr)) {
         return false;
     }
     out.schema = hdr.schema;
@@ -130,16 +178,14 @@ constexpr bool parse_hooks(std::string_view& text, CarryoverSpec& out) {
 }
 
 constexpr bool aligned_offsets(const CarryoverSpec& out) {
-    constexpr std::array<OffId, 10> kAlign8 = {
+    constexpr std::array<OffId, 13> kAlign8 = {
         OffId::kInstObjMgr,        OffId::kObjMgrFindVslot,    OffId::kDmgSecondaryVt,    OffId::kTrenchOccVec,
         OffId::kTrenchSecondaryVt, OffId::kInstSettings,       OffId::kSettingsStrategic, OffId::kGoFlags,
-        OffId::kGoGetOwnerVslot,   OffId::kPlayerGetGridVslot,
+        OffId::kGoGetOwnerVslot,   OffId::kPlayerGetGridVslot, OffId::kGoGetTypeVslot,    OffId::kPlaceEntSet,
+        OffId::kPlaceEntSize,
     };
-    constexpr std::array<OffId, 4> kAlign4 = {
-        OffId::kDmgCurHp,
-        OffId::kDmgMaxHp,
-        OffId::kDmgCtxFlags,
-        OffId::kGoId,
+    constexpr std::array<OffId, 5> kAlign4 = {
+        OffId::kDmgCurHp, OffId::kDmgMaxHp, OffId::kDmgCtxFlags, OffId::kGoId, OffId::kPlaceFlags,
     };
     const auto off = [&out](OffId id) { return out.offsets[static_cast<std::size_t>(id)]; };
     return std::ranges::all_of(kAlign8, [&](OffId id) { return (off(id) % 8UL) == 0UL; }) &&
@@ -147,7 +193,7 @@ constexpr bool aligned_offsets(const CarryoverSpec& out) {
 }
 
 constexpr bool bounded_offsets(const CarryoverSpec& out) {
-    constexpr std::array<std::pair<OffId, unsigned long>, 14> kLimits = {
+    constexpr std::array<std::pair<OffId, unsigned long>, 19> kLimits = {
         {
             {OffId::kInstObjMgr, 0x1000UL},
             {OffId::kObjMgrFindVslot, 0x400UL},
@@ -163,12 +209,20 @@ constexpr bool bounded_offsets(const CarryoverSpec& out) {
             {OffId::kGoFlags, 0x200UL},
             {OffId::kGoGetOwnerVslot, 0x400UL},
             {OffId::kPlayerGetGridVslot, 0x400UL},
+            {OffId::kGoGetTypeVslot, 0x400UL},
+            {OffId::kSnapRequired, 0x400UL},
+            {OffId::kPlaceEntSet, 0x400UL},
+            {OffId::kPlaceEntSize, 0x4001UL},
+            {OffId::kPlaceFlags, 0x10001UL},
         },
     };
     const auto off = [&out](OffId id) { return out.offsets[static_cast<std::size_t>(id)]; };
     const bool upper_ok = std::ranges::all_of(kLimits, [&](auto pair) { return off(pair.first) < pair.second; });
+    // Entity header fields occupy [0, 0x38) and the trailing ignore-set header occupies at least 0x60 bytes.
     return upper_ok && off(OffId::kDmgSecondaryVt) > 0UL && off(OffId::kDmgCtxFlags) >= 4UL &&
-           off(OffId::kTrenchSecondaryVt) > 0UL && off(OffId::kGoId) >= 8UL && off(OffId::kGoFlags) >= 8UL;
+           off(OffId::kTrenchSecondaryVt) > 0UL && off(OffId::kGoId) >= 8UL && off(OffId::kGoFlags) >= 8UL &&
+           off(OffId::kPlaceEntSet) >= 0x38UL && off(OffId::kPlaceEntSize) >= off(OffId::kPlaceEntSet) + 0x60UL &&
+           off(OffId::kPlaceFlags) == (4UL * off(OffId::kPlaceEntSize));
 }
 
 constexpr bool valid_offsets(const CarryoverSpec& out) {

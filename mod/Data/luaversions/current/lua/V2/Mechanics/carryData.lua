@@ -12,9 +12,14 @@
 ---@field homeY integer
 ---@field awayX integer
 ---@field awayY integer
+---@field nextX integer
+---@field nextY integer
 ---@field siteX integer
 ---@field siteY integer
 ---@field shift integer
+---@field advance integer
+---@field clearX integer
+---@field clearY integer
 ---@field controlHP number
 ---@field held boolean
 ---@field restart boolean
@@ -36,10 +41,18 @@ return {
     homeY = -12380,
     awayX = -7660,
     awayY = 12420,
+    -- First push only: the captured command becomes the receiving HQ.
+    nextX = -7660,
+    nextY = -8380,
     -- E72 measured the Basic behind X. Map 2 advances 13 full 1600-unit grid periods.
     siteX = 3380,
     siteY = 13220,
     shift = 20800,
+    -- M1 Bezonvaux: 560 rows of 40, side margin 1,120, back strip 1,040.
+    -- See docs/designs/map-layout.md. Inactive in the older projection controls.
+    advance = 22400,
+    clearX = 12540,
+    clearY = -14480,
     -- Intact by default. Only the isolated damage and restart kits seal a different expected reading.
     controlHP = 800,
     -- Only the restart fixture defers the crossing until a saved campaign is loaded.

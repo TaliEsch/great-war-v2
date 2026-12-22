@@ -42,10 +42,12 @@ def build(*, winner, scale):
         "ai": (pkg.MEASURE_GUIDE, pkg.measure_archive, "test_entry"),
         "c6": (pkg.RELOAD_GUIDE, partial(pkg.advance_archive, mode="c6"), "front_memory"),
         "c4": (pkg.DAMAGE_GUIDE, partial(pkg.advance_archive, mode="c4"), "front_memory"),
+        "landing": (pkg.LANDING_GUIDE, partial(pkg.advance_archive, mode="landing"), "front_memory"),
         "c3": (pkg.ADVANCE_GUIDE, pkg.advance_archive, "front_memory"),
         "c1": (pkg.REVISIT_GUIDE, pkg.revisit_archive, "front_memory"),
         "c2": (pkg.ROSTER_GUIDE, pkg.roster_archive, "front_memory"),
         "carry": (pkg.CARRY_GUIDE, pkg.carry_archive, "front_memory"),
+        "upkeep": (pkg.UPKEEP_GUIDE, pkg.upkeep_archive, "front_memory"),
         "commission": (pkg.COMMISSION_GUIDE, pkg.commission_archive, "front_memory"),
         "bread": (pkg.BREAD_GUIDE, pkg.bread_archive, "front_memory"),
         "token": (pkg.TOKEN_GUIDE, pkg.token_archive, "front_memory"),
@@ -84,6 +86,7 @@ def build(*, winner, scale):
         "c6",
         "c4",
         "c3",
+        "landing",
         "c1",
         "c2",
         "carry",
@@ -123,10 +126,12 @@ def _replay(root, reader, winner, scale, lua):
         "token",
         "bread",
         "commission",
+        "upkeep",
         "c2",
         "carry",
         "c1",
         "c3",
+        "landing",
         "c4",
         "c6",
         "c5",
@@ -135,11 +140,13 @@ def _replay(root, reader, winner, scale, lua):
         params.append(winner)
     paths = [str(root / pkg.LUA) + "/", str(src / "lua") + "/"]
     controls = {
+        "upkeep": ("longwy", "11"),
         "deepfront": ("offer", "11"),
         "recreate": ("clock", "11"),
         "c5": ("offer", "11"),
         "c6": ("offer", "11"),
         "c4": ("offer", "11"),
+        "landing": ("offer", "11"),
         "c3": ("offer", "11"),
         "salvage": ("offer", "11"),
         "c2": ("offer", "11"),
@@ -148,9 +155,9 @@ def _replay(root, reader, winner, scale, lua):
     }
     if winner in controls:
         subprocess.run([lua, "tools/lua/finish.lua", *paths, *controls[winner]], cwd=pkg.ROOT, check=True)
-    if winner in {"commission", "bread", "drill", "recreate", "c2"}:
+    if winner in {"upkeep", "commission", "bread", "drill", "recreate", "c2"}:
         game_data.check_xml(root, src)
-    if winner in {"c3", "c4", "c6", "c5", "deepfront"}:
+    if winner in {"landing", "c3", "c4", "c6", "c5", "deepfront"}:
         game_data.check_xml(root, src)
         subprocess.run([lua, "tools/lua/ground.lua", paths[1], paths[0], "second"], cwd=pkg.ROOT, check=True)
     if winner in {"approach", "sites", "joints"}:
@@ -186,8 +193,10 @@ if __name__ == "__main__":
             "token",
             "bread",
             "commission",
+            "upkeep",
             "c1",
             "c3",
+            "landing",
             "c4",
             "deepfront",
             "recreate",

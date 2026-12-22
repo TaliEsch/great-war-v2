@@ -3,7 +3,8 @@ local function projection(confirm, rule, cfg, util, saved)
     local function cross(a, b)
         return rule.strip(a, b, cfg, util)
     end
-    local crossing = cross(saved.opening, saved.report)
+    local crossing, missing = cross(saved.opening, saved.report)
+    confirm(missing == nil)
     confirm(#crossing == 1 and crossing[1].original.id == 208 and crossing[1].final.hp == 401.5)
     confirm(not crossing[1].destroyed and crossing[1].y == -7580.0078125)
     local first = util.copy(saved.opening)
@@ -163,6 +164,209 @@ local function joint_cases(confirm, rule, util)
     end
 end
 
+local function claim_packet(confirm, rule, graph, util, first, last, paint)
+    local function pack()
+        return rule.pack_claims(first, last, paint, 'R32_5', graph, util)
+    end
+    local function read(text, ticket)
+        return rule.landing(text, first, last, ticket or 'R32_5', graph, util)
+    end
+    paint.labels[31], paint.masks[3] = 'High bit', 2 ^ 31 + 17
+    local text = pack()
+    local result = read(text)
+    confirm(#result.works == 5 and result.command == 2 and result.works[5].destroyed)
+    confirm(not pcall(read, text, 'R32_6'))
+    confirm(not pcall(read, text:sub(1, -2)))
+    confirm(not pcall(read, text .. 'M3:2147483665\n'))
+    confirm(not pcall(read, (text:gsub('High bit', 'Roadside'))))
+    confirm(not pcall(read, (text:gsub('M3:2147483665', 'M3:16'))))
+    confirm(not pcall(read, text:rep(16)))
+    paint.labels[31] = 'bad\nlabel'
+    confirm(not pcall(pack))
+    paint.labels[31], paint.masks[3] = nil, 17
+    text = pack()
+    local original = last.rows[3]
+    last.rows[3] = original:gsub('|001|0|', '|001|1|')
+    confirm(text ~= pack() and not pcall(read, text))
+    last.rows[3] = original
+end
+
+-- No game geometry here. Exercise disconnected lines, a branch, an
+-- emplacement, a free balloon and a different closing order/ownership.
+local function march_cases(confirm, rule, graph, util, packet, paint)
+    local cfg = util.copy(graph)
+    cfg.shift, cfg.nextY = cfg.advance, cfg.awayY - cfg.advance
+    local first = util.copy(packet)
+    local function add(id, tag, x, y, links, mask)
+        first.rows[id] = rule.row(id, tag, 'F2', '001', false, x, y, -90, 800, 800) .. '#' .. links
+        paint.masks[id] = mask
+    end
+    add(6, 'M05', -6200, 9540, '0:7:0', 32)
+    add(7, 'B', cfg.siteX, cfg.siteY, '0:6:0', 32)
+    add(9, 'A', 1900, 6020, '', 64)
+    local function plan(change, fault)
+        local last = util.copy(first)
+        last.rows[2] = last.rows[2]:gsub('F2', 'F1')
+        last.rows[7] = last.rows[7]:gsub('|001|', '|011|'):gsub('800|800', '401.5|800')
+        last.rows[9] = last.rows[9]:gsub('F2', 'F1'):gsub('800|800', '110|800')
+        if change then
+            change(last.rows)
+        end
+        last.rows[2], last.rows[9] = last.rows[9], last.rows[2]
+        local text = rule.pack_claims(first, last, paint, 'R32_5', cfg, util)
+        if fault then
+            local ok, message = pcall(rule.march, text, first, last, 'R32_5', cfg, util)
+            confirm(not ok and tostring(message):find(fault, 1, true), fault)
+            return
+        end
+        return rule.march(text, first, last, 'R32_5', cfg, util)
+    end
+    local network, moves, prior = plan()
+    assert(network and moves and prior, 'missing construction plan')
+    confirm(network.command == 2 and #moves == 6 and #network.inside == 5)
+    for index, id in ipairs({ 3, 4, 5, 7, 6, 8 }) do
+        confirm(moves[index].original.id == id)
+    end
+    confirm(moves[4].final.hp == 401.5 and moves[4].y == -9180)
+    confirm(#prior == 1 and prior[1].side == 'F1' and prior[1].hp == 110 and prior[1].rawY == 6020)
+    local function reject(key, pattern, replacement)
+        local saved = first.rows[key]
+        first.rows[key] = saved:gsub(pattern, replacement)
+        confirm(not pcall(plan), replacement)
+        first.rows[key] = saved
+    end
+    reject(8, '9540', '8920') -- footprint touches the strip
+    reject(9, '6020', '7921') -- ineligible sector contains a possible survivor
+    reject(8, '5300', '11540') -- touches side margin
+    reject(8, '|O|', '|C|') -- no foundation
+    reject(7, '|0|', '|1|') -- X occupied
+    reject(7, '3380', '3378')
+    reject(4, '800|800', '799|800')
+    -- Closing-only mutations must pass the packet encoder first.
+    plan(function(rows)
+        rows[2] = first.rows[2]
+    end, 'command not captured')
+    plan(function(rows)
+        rows[4] = rows[4]:gsub('001', '110'):gsub('800|800', '0|800')
+    end, 'unsupported work')
+    plan(function(rows)
+        rows[4] = rows[4]:gsub('001', '011'):gsub('800|800', '700|800')
+    end, 'extra wound')
+    -- Even with a reciprocal link to #6, a spur is not a foundation.
+    add(6, 'M05', -6200, 9540, '0:7:0,0:8:0', 32)
+    add(8, 'C', -5300, 9540, '0:6:0', 32)
+    plan(nil, 'unanchored branch')
+    add(6, 'M05', -6200, 9540, '0:7:0', 32)
+    add(8, 'O', -5300, 9540, '', 32)
+    for _, band in ipairs({ { 4, 9060, 260 }, { 3, 10500, 480 }, { 8, 9540, 1000 } }) do
+        local key, y, reach = band[1], band[2], band[3]
+        if key == 8 then
+            add(8, 'A', -5300, y, '', 32)
+            first.rows[key] = first.rows[key]:gsub('%-90', '45')
+        end
+        local original = first.rows[key]
+        for _, direction in ipairs({ 1, -1 }) do
+            local edge = direction == 1 and cfg.clearY + cfg.shift + reach or cfg.height - reach
+            first.rows[key] = original:gsub(tostring(y), tostring(edge))
+            plan(nil, 'work on boundary')
+            first.rows[key] = original:gsub(tostring(y), tostring(edge + direction))
+            plan()
+        end
+        first.rows[key] = original
+    end
+    cfg.shift, cfg.nextY = graph.shift, graph.nextY
+    confirm(not pcall(plan))
+end
+
+local function rear_cases(confirm, rule, graph, util, packet, after)
+    local labels = { [0] = 'Road' }
+    for i, name in ipairs({ 'Allied_Home', 'Allied_01', 'Allied_02', 'German_Home', 'German_01', 'German_02' }) do
+        labels[i] = 'Capturable_Region_' .. name
+    end
+    local masks = { 2, 16, 17, 32, 32, 64, 64, 32 }
+    masks.AL1, masks.AL2, masks.DE1, masks.DE2 = 4, 8, 32, 64
+    for i = 9, packet.count do
+        masks[i] = 4
+    end
+    local paint = { labels = labels, masks = masks }
+    local function rear()
+        return rule.rear(packet, after, paint, graph, util)
+    end
+    march_cases(confirm, rule, graph, util, packet, util.copy(paint))
+    claim_packet(confirm, rule, graph, util, packet, after, paint)
+    local candidate = rear()
+    confirm(
+        #candidate.works == 5 and candidate.command == 2 and #candidate.inside == 4 and #candidate.outside == 0
+    )
+    confirm(candidate.works[5].original.id == 8 and candidate.works[5].destroyed)
+    masks[6], masks[7] = 32, 16
+    local gun = rear().works[5]
+    confirm(gun.original.id == 6 and gun.final.side == 'F1' and gun.final.hp == 123.5 and gun.final.occupied)
+    local function reject(t, key, value)
+        local saved = t[key]
+        t[key] = value
+        confirm(not pcall(rear), tostring(key))
+        t[key] = saved
+    end
+    reject(masks, 6, 64) -- one end left in German 02
+    reject(masks, 1, 4)
+    reject(masks, 2, 32)
+    reject(masks, 4, 48)
+    reject(masks, 5, 4)
+    reject(masks, 7, 0)
+    reject(masks, 8, 1)
+    reject(masks, 9, nil)
+    reject(masks, 10, 128)
+    reject(masks, 11, 32)
+    reject(masks, 12, 4.5)
+    reject(masks, 13, 2 ^ 32 + 4)
+    reject(masks, 14, -1)
+    reject(masks, 'DE2', 16)
+    reject(masks, 'extra', 32)
+    reject(labels, 5, labels[1])
+    reject(labels, 1, 'Capturable_Region_Allied_03')
+    reject(labels, 0, nil)
+    reject(graph, 'nextY', graph.nextY + 1)
+    reject(graph, 'roster', false)
+    local lower = packet.rows[8]:gsub('9540', '5000')
+    reject(packet.rows, 8, lower)
+    packet.rows[8] = lower
+    reject(after.rows, 8, after.rows[8]:gsub('9540', '5000'))
+end
+
+local function shared_cases(confirm, rule, graph, util, packet)
+    local after = util.copy(packet)
+    after.rows[6] = rule.row(6, 'M05', 'F1', '011', true, -6200, 9540, -90, 123.5, 800) .. '#0:7:0'
+    after.rows[8] = rule.row(8, 'O', 'F2', '110', false, -5300, 9540, -90, 0, 800) .. '#'
+    after.rows[2], after.rows[5] = after.rows[5], after.rows[2]
+    rear_cases(confirm, rule, graph, util, util.copy(packet), after)
+    local trenches, sites = rule.strip(packet, after, graph, util)
+    assert(sites, 'missing whole strip')
+    confirm(#trenches == 3 and #sites.works == 7 and sites.command == 2)
+    confirm(table.concat(sites.inside, ',') == '2:0>3:1,3:0>4:1,3:0>5:0,4:1>5:0,6:0>7:0')
+    confirm(#sites.outside == 0 and sites.works[1].y == -8380)
+    local gun = sites.works[5]
+    confirm(gun.original.side == 'F2' and gun.final.hp == 123.5 and gun.final.occupied and gun.y == -11260)
+    confirm(sites.works[7].destroyed and sites.works[7].final.tag == 'O')
+    confirm(not pcall(rule.strip, after, packet, graph, util), 'revived balloon')
+    local bad = util.copy(graph)
+    bad.nextY = bad.nextY + 1
+    confirm(not pcall(rule.strip, packet, after, bad, util), 'wrong receiving command')
+    -- The centre of a defender work outside the strip stays behind. So does a
+    -- former attacker position even if settlement changes its ownership.
+    local first = util.copy(packet)
+    first.rows[4] = first.rows[4]:gsub('9060', '5279.9921875')
+    first.rows[7] = first.rows[7]:gsub('|F2|', '|F1|')
+    after.rows[4] = first.rows[4]
+    local subset, split = rule.strip(first, after, graph, util)
+    assert(split, 'missing split strip')
+    confirm(#subset == 2 and #split.works == 5 and #split.inside == 2)
+    confirm(table.concat(split.outside, ',') == '3:0>4:1,5:0>4:1,6:0>7:0')
+    confirm(split.works[4].original.id == 6 and split.works[5].destroyed)
+    after.rows[8] = after.rows[8]:gsub('110', '111')
+    confirm(not pcall(rule.strip, first, after, graph, util), 'live balloon ruin')
+end
+
 local function roster_cases(confirm, rule, cfg, util, sample)
     local graph = util.copy(cfg)
     graph.roster, graph.limit = true, 192
@@ -185,12 +389,20 @@ local function roster_cases(confirm, rule, cfg, util, sample)
     local function accepts(t)
         return rule.valid({ opening = packet, report = t }, graph, 0, util)
     end
-    for key, value in pairs({ homeX = graph.width, homeY = 0, awayX = 0.5, awayY = -1 }) do
+    for key, value in pairs({
+        homeX = graph.width,
+        homeY = 0,
+        awayX = 0.5,
+        awayY = -1,
+        nextX = -graph.width,
+        nextY = 0,
+    }) do
         local invalid = util.copy(graph)
         invalid[key] = value
         confirm(not rule.valid({}, invalid, 0, util))
     end
     local bytes = rule.encode(packet, 'R32_1', graph, util)
+    shared_cases(confirm, rule, graph, util, packet)
     local closing = rule.decode(bytes, 'R32_1', graph, util)
     confirm(accepts(closing) and #rule.strip(packet, closing, graph, util) == 3)
     closing.rows[2] = closing.rows[2]:gsub('|F2|', '|F1|')
