@@ -124,7 +124,9 @@ export TWWF_GUARD_S=$D/.game-session-snapshot
 proof=$TWWF_GUARD_S.ok
 [[ ! -L $TWWF_GUARD_S ]] || exit 75
 extension=$D/.step0-active
-for state in "$extension" "$flag" "$D/.real-game-mod.json" "$proof"; do [[ ! -e $state && ! -L $state ]] || exit 75; done
+for state in "$extension" "$flag" "$D/.real-game-mod.json" "$proof" "$D/.owner-dll-state.json" "$D/.owner-dll-stage"; do
+    [[ ! -e $state && ! -L $state ]] || exit 75
+done
 admit
 trap '' PIPE
 engine_start=; launched=0; staged=0; snapshot=0; safety_failed=0; markers=

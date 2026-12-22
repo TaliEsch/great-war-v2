@@ -1,0 +1,599 @@
+#!/usr/bin/python3 -I
+"""Guarded owner-only local DLL install/uninstall helper.
+
+Stages or withdraws a verified local DLL bundle for personal offline play only.
+All paths, locks, and stock pins are host-controlled (never supplied by a kit).
+Never bundles DLLs into git or Workshop archives, never touches Steam settings
+or saves, never publishes over a preexisting file, acquires the three host
+locks in exact real-game-run order, checks symlinks (including dangling) at
+every exclusion, rolls back automatically on failure, and recovers interrupted
+installs without ambiguous deletion.
+"""
+
+from __future__ import annotations
+
+import argparse
+import contextlib
+import dataclasses
+import fcntl
+import json
+import os
+import re
+import runpy
+import stat
+import subprocess
+import sys
+from pathlib import Path
+from typing import TYPE_CHECKING, Any
+
+if TYPE_CHECKING:
+    from collections.abc import Callable, Iterator
+
+_GUARD = runpy.run_path(str(Path(__file__).resolve().with_name("guard_files.py")))
+require = _GUARD["require"]
+regular = _GUARD["regular"]
+directory = _GUARD["directory"]
+digest = _GUARD["digest"]
+move = _GUARD["move"]
+sync = _GUARD["sync"]
+
+LOCK_ORDER = ("game.lock", "editor-slot-1.lock", "editor-slot-2.lock")
+MODULES = "tgwv2_modules"
+MARKER = "tgwv2_run.marker"
+ENTRY = "version.dll"
+SLOTS = (MODULES, MARKER, ENTRY)
+STEP_FILES: dict[int, tuple[str, ...]] = {
+    4: (
+        f"{MODULES}/TGWV2Host.dll",
+        f"{MODULES}/TGWV2_DeepFront.dll",
+        f"{MODULES}/TGWV2_LuaBridge.dll",
+        f"{MODULES}/step2.spec",
+        f"{MODULES}/step2.maps",
+        f"{MODULES}/bridge.spec",
+        f"{MODULES}/carryover.spec",
+        ENTRY,
+    ),
+}
+RUNNER_EXCLUSIONS = (
+    ".game-run-active",
+    ".real-game-mod.json",
+    ".step0-active",
+    ".step1-active",
+    ".step2-active",
+    ".step3-active",
+    ".step4-active",
+    ".game-session-snapshot",
+    ".game-session-snapshot.ok",
+)
+STATE_NAME = ".owner-dll-state.json"
+STAGE_NAME = ".owner-dll-stage"
+PRIVATE_DIR = 0o700
+PRIVATE_FILE = 0o600
+SEALED_FILE = 0o400
+MAX_FILE_BYTES = 16 << 20
+MAX_STOCK_BYTES = 96 << 20
+MAX_TEXT_BYTES = 65536
+MAX_WIN_PATH = 260
+STEP_CARRYOVER = 4
+PAIR_LEN = 2
+SHA256_RE = re.compile(r"^[0-9a-f]{64}$")
+RUN_ID_RE = re.compile(r"^P[1-9][0-9]*[a-z]?$")
+PROC_PATTERN = r"[C]lient(Launcher)?G64\.exe|[I]nstanceServerG64\.exe|[r]eaper SteamLaunch AppId=2109370([^0-9]|$)"
+
+
+@dataclasses.dataclass(frozen=True)
+class HostContext:
+    """Host-controlled paths, pins, and optional test hooks (never kit-supplied)."""
+
+    host_root: Path
+    game_dir: Path
+    stock_pin_path: Path
+    speccheck_script: Path | None = None
+    process_checker: Callable[[], None] | None = None
+    speccheck_runner: Callable[[Path, Path, int], None] | None = None
+    publish_hook: Callable[[str], None] | None = None
+
+    @property
+    def state_file(self) -> Path:
+        return self.host_root / STATE_NAME
+
+    @property
+    def stage_dir(self) -> Path:
+        return self.host_root / STAGE_NAME
+
+
+def _path_identity(path: Path) -> list[int]:
+    st = path.lstat()
+    require(st.st_uid == os.getuid())
+    return [st.st_dev, st.st_ino]
+
+
+def _check_physical_dir(path: Path, *, require_private: bool = False) -> None:
+    require(path.is_absolute())
+    require(directory(path) is not None)
+    require(path.resolve(strict=True) == path)
+    if require_private:
+        require(stat.S_IMODE(path.lstat().st_mode) == PRIVATE_DIR)
+
+
+def _check_no_symlink_or_exists(path: Path, label: str) -> None:
+    if os.path.lexists(path):
+        raise RuntimeError(f"refused: {label} already exists ({path.name})")
+
+
+def _open_host_lock(lock_path: Path) -> int:
+    flags = os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW | os.O_CLOEXEC
+    fd = os.open(lock_path, flags, PRIVATE_FILE)
+    try:
+        st = os.fstat(fd)
+        require(stat.S_ISREG(st.st_mode) and st.st_uid == os.getuid() and st.st_nlink == 1)
+        require(not (st.st_mode & 0o022))
+        fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BaseException:
+        os.close(fd)
+        raise
+    return fd
+
+
+@contextlib.contextmanager
+def acquire_host_locks(host_root: Path) -> Iterator[None]:
+    """Acquire game.lock -> editor-slot-1.lock -> editor-slot-2.lock without following links."""
+    _check_physical_dir(host_root)
+    fds: list[int] = []
+    try:
+        for name in LOCK_ORDER:
+            lp = host_root / name
+            if os.path.islink(lp):
+                raise RuntimeError(f"refused: symlink lock file ({name})")
+            try:
+                fds.append(_open_host_lock(lp))
+            except BlockingIOError as exc:
+                raise RuntimeError(f"refused: {name} is held by another session") from exc
+        yield
+    finally:
+        for fd in reversed(fds):
+            os.close(fd)
+
+
+def check_default_processes() -> None:
+    """Refuse when any game or Steam launch process for this user is running (numeric exit only)."""
+    proc = subprocess.run(
+        ["pgrep", "-u", str(os.getuid()), "-f", PROC_PATTERN],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    if proc.returncode == 0:
+        raise RuntimeError("refused: game process is currently running")
+    if proc.returncode != 1:
+        raise RuntimeError("refused: unable to verify running processes")
+
+
+def check_exclusions(ctx: HostContext) -> None:
+    """Check runner journals (including dangling symlinks) and running processes."""
+    for name in RUNNER_EXCLUSIONS:
+        _check_no_symlink_or_exists(ctx.host_root / name, "runner journal")
+    checker = ctx.process_checker if ctx.process_checker is not None else check_default_processes
+    checker()
+
+
+def load_stock_pin(stock_pin_path: Path) -> dict[str, str]:
+    """Load host-controlled 0400 LF-only stock executable SHA-256 pin file."""
+    require(stock_pin_path.is_absolute() and not os.path.islink(stock_pin_path))
+    require(stat.S_IMODE(stock_pin_path.lstat().st_mode) == SEALED_FILE)
+    raw = regular(stock_pin_path, MAX_TEXT_BYTES)
+    if b"\r" in raw or not raw.endswith(b"\n"):
+        raise RuntimeError("refused: stock pin must be LF-only with trailing newline")
+    text = raw.decode("ascii")
+    pins: dict[str, str] = {}
+    for line in text[:-1].split("\n"):
+        parts = line.split("  ", 1)
+        if (
+            len(parts) != PAIR_LEN
+            or not SHA256_RE.match(parts[0])
+            or not parts[1]
+            or "/" in parts[1]
+            or "\\" in parts[1]
+        ):
+            raise RuntimeError("refused: malformed stock pin line")
+        if parts[1] in pins:
+            raise RuntimeError("refused: duplicate stock pin entry")
+        pins[parts[1]] = parts[0]
+    if not pins:
+        raise RuntimeError("refused: empty stock pin")
+    return pins
+
+
+def check_stock_inventory(
+    game_dir: Path,
+    stock_pins: dict[str, str],
+    *,
+    expect_slots: set[str],
+) -> dict[str, list[int]]:
+    """Verify stock executables match host pins and only expected slots exist (no links)."""
+    _check_physical_dir(game_dir)
+    reserved = {name.casefold() for name in (*SLOTS, *stock_pins)}
+    matches: set[str] = set()
+    for entry in game_dir.iterdir():
+        if entry.name.rstrip(" .").casefold() in reserved:
+            if entry.is_symlink():
+                raise RuntimeError(f"refused: symlink at reserved game slot ({entry.name})")
+            matches.add(entry.name)
+    wanted = set(stock_pins).union(expect_slots)
+    if matches != wanted:
+        raise RuntimeError(f"refused: unexpected game slot inventory (got {sorted(matches)}, want {sorted(wanted)})")
+    for name, expected_sha in stock_pins.items():
+        if digest(regular(game_dir / name, MAX_STOCK_BYTES)) != expected_sha:
+            raise RuntimeError(f"refused: stock executable hash mismatch ({name})")
+    return {name: _path_identity(game_dir / name) for name in stock_pins}
+
+
+def _check_bundle_tree(bundle_dir: Path, libs: tuple[str, ...]) -> None:
+    _check_physical_dir(bundle_dir, require_private=True)
+    expected_top = {ENTRY, MODULES, "manifest.sha256"}
+    top_entries = list(bundle_dir.iterdir())
+    if any(p.is_symlink() for p in top_entries):
+        raise RuntimeError("refused: symlink inside bundle directory")
+    if {p.name for p in top_entries} != expected_top:
+        raise RuntimeError("refused: unexpected files in bundle directory")
+    mod_dir = bundle_dir / MODULES
+    _check_physical_dir(mod_dir, require_private=True)
+    mod_entries = list(mod_dir.iterdir())
+    if any(p.is_symlink() for p in mod_entries):
+        raise RuntimeError("refused: symlink inside bundle modules directory")
+    expected_mods = {Path(rel).name for rel in libs if rel != ENTRY}
+    if {p.name for p in mod_entries} != expected_mods:
+        raise RuntimeError("refused: incomplete or unexpected files in bundle modules directory")
+
+
+def load_verified_bundle(bundle_dir: Path, libs: tuple[str, ...]) -> dict[str, bytes]:
+    """Verify bundle directory, 0400 manifest.sha256, file hashes, and DLL MZ headers."""
+    _check_bundle_tree(bundle_dir, libs)
+    manifest_path = bundle_dir / "manifest.sha256"
+    require(stat.S_IMODE(manifest_path.lstat().st_mode) == SEALED_FILE)
+    raw = regular(manifest_path, MAX_TEXT_BYTES)
+    if b"\r" in raw or not raw.endswith(b"\n"):
+        raise RuntimeError("refused: bundle manifest.sha256 must be LF-only with trailing newline")
+    expected_hashes: dict[str, str] = {}
+    for line in raw.decode("ascii")[:-1].split("\n"):
+        parts = line.split("  ", 1)
+        if len(parts) != PAIR_LEN or not SHA256_RE.match(parts[0]) or parts[1] in expected_hashes:
+            raise RuntimeError("refused: malformed bundle manifest.sha256")
+        expected_hashes[parts[1]] = parts[0]
+    if set(expected_hashes) != set(libs):
+        raise RuntimeError("refused: bundle manifest does not match required step files")
+    payload: dict[str, bytes] = {}
+    for rel in libs:
+        data = regular(bundle_dir / rel, MAX_FILE_BYTES)
+        if digest(data) != expected_hashes[rel]:
+            raise RuntimeError(f"refused: bundle file digest mismatch ({rel})")
+        if rel.endswith(".dll") and not data.startswith(b"MZ"):
+            raise RuntimeError(f"refused: bundle DLL missing MZ header ({rel})")
+        payload[rel] = data
+    return payload
+
+
+def _run_default_speccheck(ctx: HostContext, bundle_dir: Path, step: int) -> None:
+    if step != STEP_CARRYOVER:
+        raise RuntimeError(f"refused: unsupported step ({step})")
+    script = ctx.speccheck_script
+    if script is None:
+        script = Path(__file__).resolve().parents[1] / "engine" / "speccheck.py"
+    if not script.is_file() or script.is_symlink():
+        raise RuntimeError("refused: host speccheck verifier missing or symlink")
+    server_bin = ctx.game_dir / "InstanceServerG64.exe"
+    proc = subprocess.run(
+        [
+            sys.executable,
+            "-IB",
+            str(script),
+            "--server-bin",
+            str(server_bin),
+            "--spec-dir",
+            str(bundle_dir / MODULES),
+            "--expected-carryover-schema",
+            "5",
+            "--self-test",
+        ],
+        capture_output=True,
+        text=True,
+        timeout=30,
+        check=False,
+    )
+    if proc.returncode != 0 or "VERDICT: PASS" not in proc.stdout:
+        raise RuntimeError("refused: speccheck verification failed")
+
+
+def _write_exclusive(path: Path, data: bytes, mode: int = PRIVATE_FILE) -> None:
+    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW | os.O_CLOEXEC, mode)
+    try:
+        with os.fdopen(fd, "wb") as fh:
+            fh.write(data)
+            fh.flush()
+            os.fsync(fh.fileno())
+    except BaseException:
+        if os.path.lexists(path):
+            os.unlink(path)
+        raise
+    sync(path.parent)
+
+
+def _atomic_update_state(state_file: Path, record: dict[str, Any]) -> None:
+    tmp_path = state_file.with_name(state_file.name + ".tmp")
+    if os.path.lexists(tmp_path):
+        raise RuntimeError("refused: stale temporary state file present")
+    payload = json.dumps(record, indent=2, sort_keys=True).encode("ascii") + b"\n"
+    _write_exclusive(tmp_path, payload, PRIVATE_FILE)
+    os.replace(tmp_path, state_file)
+    sync(state_file.parent)
+
+
+def _ensure_private_dir_no_symlinks(base: Path, parts: tuple[str, ...]) -> Path:
+    cur = base
+    _check_physical_dir(cur)
+    for part in parts:
+        cur = cur / part
+        if os.path.islink(cur):
+            raise RuntimeError(f"refused: symlink component in loader log path ({part})")
+        if not cur.exists():
+            cur.mkdir(mode=PRIVATE_DIR)
+            sync(cur.parent)
+        _check_physical_dir(cur, require_private=True)
+    return cur
+
+
+def _stage_payload(
+    ctx: HostContext,
+    payload: dict[str, bytes],
+    libs: tuple[str, ...],
+) -> tuple[dict[str, Any], dict[str, list[int]]]:
+    created_files: list[Path] = []
+    ctx.stage_dir.mkdir(mode=PRIVATE_DIR)
+    try:
+        (ctx.stage_dir / MODULES).mkdir(mode=PRIVATE_DIR)
+        sync(ctx.host_root)
+        for rel, data in payload.items():
+            dst = ctx.stage_dir / rel
+            _write_exclusive(dst, data, PRIVATE_FILE)
+            created_files.append(dst)
+        staged_files = {
+            rel: [*_path_identity(ctx.stage_dir / rel), digest(regular(ctx.stage_dir / rel, MAX_FILE_BYTES))]
+            for rel in (*libs, MARKER)
+        }
+        slot_ids = {slot: _path_identity(ctx.stage_dir / slot) for slot in SLOTS}
+        return staged_files, slot_ids
+    except BaseException:
+        for path in reversed(created_files):
+            if os.path.lexists(path) and not os.path.islink(path):
+                path.unlink()
+        mod_stage = ctx.stage_dir / MODULES
+        if mod_stage.is_dir() and not mod_stage.is_symlink():
+            mod_stage.rmdir()
+        if ctx.stage_dir.is_dir() and not ctx.stage_dir.is_symlink():
+            ctx.stage_dir.rmdir()
+        sync(ctx.host_root)
+        raise
+
+
+def _verify_staged_and_remove(ctx: HostContext, record: dict[str, Any], stock_pins: dict[str, str]) -> None:
+    """Verify every recorded file is back in stage with matching inode/hash, then delete exact files."""
+    if check_stock_inventory(ctx.game_dir, stock_pins, expect_slots=set()) != record["stock"]:
+        raise RuntimeError("refused: stock executables changed during withdrawal")
+    files_meta: dict[str, list[Any]] = record["files"]
+    for rel, meta in files_meta.items():
+        staged_path = ctx.stage_dir / rel
+        if os.path.islink(staged_path):
+            raise RuntimeError(f"refused: symlink found at staged path ({rel})")
+        actual = [*_path_identity(staged_path), digest(regular(staged_path, MAX_FILE_BYTES))]
+        if actual != meta:
+            raise RuntimeError(f"refused: withdrawn file inode or digest mismatch ({rel})")
+    for rel in reversed(list(files_meta)):
+        (ctx.stage_dir / rel).unlink()
+    mod_stage = ctx.stage_dir / MODULES
+    if mod_stage.exists():
+        mod_stage.rmdir()
+    ctx.stage_dir.rmdir()
+    ctx.state_file.unlink()
+    sync(ctx.host_root)
+
+
+def _withdraw_slots_to_stage(ctx: HostContext, record: dict[str, Any]) -> None:
+    """Move any published slots from game_dir back to stage_dir in reverse order (version.dll FIRST)."""
+    if os.path.islink(ctx.stage_dir):
+        raise RuntimeError("refused: stage path is a symlink")
+    if not ctx.stage_dir.exists():
+        ctx.stage_dir.mkdir(mode=PRIVATE_DIR)
+        sync(ctx.host_root)
+    else:
+        _check_physical_dir(ctx.stage_dir, require_private=True)
+    slot_ids: dict[str, list[int]] = record["slot_ids"]
+    for slot in reversed(SLOTS):
+        src = ctx.game_dir / slot
+        dst = ctx.stage_dir / slot
+        if os.path.islink(src) or os.path.islink(dst):
+            raise RuntimeError(f"refused: symlink at slot during withdrawal ({slot})")
+        if os.path.lexists(src):
+            if os.path.lexists(dst):
+                raise RuntimeError(f"refused: slot exists in both game and stage ({slot})")
+            if _path_identity(src) != slot_ids[slot]:
+                raise RuntimeError(f"refused: slot inode changed externally ({slot})")
+            move(src, dst)
+        if not os.path.lexists(dst) or _path_identity(dst) != slot_ids[slot]:
+            raise RuntimeError(f"refused: slot missing or inode mismatch in stage ({slot})")
+
+
+def _read_state_record(state_file: Path) -> dict[str, Any]:
+    if os.path.islink(state_file):
+        raise RuntimeError("refused: state journal is a symlink")
+    record = json.loads(regular(state_file, MAX_TEXT_BYTES).decode("ascii"))
+    if not isinstance(record, dict):
+        raise RuntimeError("refused: corrupt state journal")
+    return record
+
+
+def cmd_install(ctx: HostContext, bundle_dir: Path, step: int, run_id: str) -> int:
+    """Install a verified local DLL bundle with automatic rollback on publish failure."""
+    _check_physical_dir(ctx.host_root)
+    _check_physical_dir(ctx.game_dir)
+    if ctx.game_dir.lstat().st_dev != ctx.host_root.lstat().st_dev:
+        raise RuntimeError("refused: host root and game directory must share one filesystem")
+    _check_no_symlink_or_exists(ctx.state_file, "owner DLL state")
+    _check_no_symlink_or_exists(ctx.stage_dir, "owner DLL stage")
+    if not RUN_ID_RE.match(run_id):
+        raise RuntimeError("refused: invalid run_id")
+    check_exclusions(ctx)
+    stock_pins = load_stock_pin(ctx.stock_pin_path)
+    before_stock = check_stock_inventory(ctx.game_dir, stock_pins, expect_slots=set())
+    libs = STEP_FILES[step]
+    payload = load_verified_bundle(bundle_dir, libs)
+
+    speccheck_fn = (
+        ctx.speccheck_runner if ctx.speccheck_runner is not None else lambda b, _g, s: _run_default_speccheck(ctx, b, s)
+    )
+    speccheck_fn(bundle_dir, ctx.game_dir, step)
+
+    log_dir = _ensure_private_dir_no_symlinks(ctx.host_root, ("play-evidence", run_id, "loader"))
+    win_log_dir = "Z:" + str(log_dir).replace("/", "\\")
+    if len(win_log_dir + f"\\step{step}-4294967295.log") >= MAX_WIN_PATH:
+        raise RuntimeError("refused: loader log_dir exceeds Windows MAX_PATH")
+    payload[MARKER] = f"enable=1\nstep={step}\nrun_id={run_id}\nlog_dir={win_log_dir}\n".encode("ascii")
+
+    staged_files, slot_ids = _stage_payload(ctx, payload, libs)
+    record: dict[str, Any] = {
+        "schema": 1,
+        "phase": "publishing",
+        "step": step,
+        "run_id": run_id,
+        "libs": list(libs),
+        "root": _path_identity(ctx.game_dir),
+        "stock": before_stock,
+        "files": staged_files,
+        "slot_ids": slot_ids,
+    }
+    _write_exclusive(ctx.state_file, json.dumps(record, indent=2, sort_keys=True).encode("ascii") + b"\n", PRIVATE_FILE)
+
+    try:
+        for slot in SLOTS:
+            if ctx.publish_hook is not None:
+                ctx.publish_hook(slot)
+            move(ctx.stage_dir / slot, ctx.game_dir / slot)
+        if check_stock_inventory(ctx.game_dir, stock_pins, expect_slots=set(SLOTS)) != before_stock:
+            raise RuntimeError("stock inventory drifted during publish")
+        for rel, meta in staged_files.items():
+            actual = [*_path_identity(ctx.game_dir / rel), digest(regular(ctx.game_dir / rel, MAX_FILE_BYTES))]
+            if actual != meta:
+                raise RuntimeError(f"installed file verification failed ({rel})")
+        record["phase"] = "installed"
+        _atomic_update_state(ctx.state_file, record)
+        ctx.stage_dir.rmdir()
+        sync(ctx.host_root)
+    except Exception as exc:
+        _withdraw_slots_to_stage(ctx, record)
+        _verify_staged_and_remove(ctx, record, stock_pins)
+        raise RuntimeError(f"install failed and rolled back cleanly: {exc}") from exc
+
+    print(f"owner-dll-install: installed step {step} ({len(staged_files)} files verified)")
+    return 0
+
+
+def _load_stock_and_optional_state(ctx: HostContext, orphan_label: str) -> tuple[dict[str, str], dict[str, Any] | None]:
+    _check_physical_dir(ctx.host_root)
+    stock_pins = load_stock_pin(ctx.stock_pin_path)
+    if not os.path.lexists(ctx.state_file):
+        _check_no_symlink_or_exists(ctx.stage_dir, orphan_label)
+        check_stock_inventory(ctx.game_dir, stock_pins, expect_slots=set())
+        return stock_pins, None
+    return stock_pins, _read_state_record(ctx.state_file)
+
+
+def cmd_verify(ctx: HostContext) -> int:
+    """Verify either clean stock or an intact journaled owner DLL install."""
+    stock_pins, record = _load_stock_and_optional_state(ctx, "orphan stage directory")
+    if record is None:
+        print("owner-dll-install: clean stock (not installed)")
+        return 0
+    if record.get("phase") != "installed":
+        raise RuntimeError(f"refused: interrupted install state ({record.get('phase')}); run uninstall to recover")
+    _check_no_symlink_or_exists(ctx.stage_dir, "unexpected stage directory")
+    if _path_identity(ctx.game_dir) != record["root"]:
+        raise RuntimeError("refused: game directory identity mismatch")
+    if check_stock_inventory(ctx.game_dir, stock_pins, expect_slots=set(SLOTS)) != record["stock"]:
+        raise RuntimeError("refused: stock executable mismatch")
+    for rel, meta in record["files"].items():
+        actual = [*_path_identity(ctx.game_dir / rel), digest(regular(ctx.game_dir / rel, MAX_FILE_BYTES))]
+        if actual != meta:
+            raise RuntimeError(f"refused: installed file modified ({rel})")
+    print(f"owner-dll-install: verified step {record['step']} ({len(record['files'])} files intact)")
+    return 0
+
+
+def cmd_uninstall(ctx: HostContext) -> int:
+    """Withdraw an active or interrupted owner DLL install and restore byte-identical stock."""
+    stock_pins, record = _load_stock_and_optional_state(ctx, "orphan stage directory without journal")
+    if record is None:
+        print("owner-dll-install: already uninstalled (stock byte-identical)")
+        return 0
+    check_exclusions(ctx)
+    if _path_identity(ctx.game_dir) != record["root"]:
+        raise RuntimeError("refused: game directory identity mismatch")
+    _withdraw_slots_to_stage(ctx, record)
+    _verify_staged_and_remove(ctx, record, stock_pins)
+    print("owner-dll-install: uninstalled cleanly; stock executables byte-identical and slots empty")
+    return 0
+
+
+def cmd_status(ctx: HostContext) -> int:
+    """Report current install status without modifying any files."""
+    _, record = _load_stock_and_optional_state(ctx, "orphan stage directory")
+    if record is None:
+        print("status: STOCK (not installed; stock executables verified)")
+        return 0
+    print(
+        f"status: {record.get('phase', 'unknown').upper()} step={record['step']} "
+        f"run_id={record['run_id']} files={len(record['files'])}"
+    )
+    return 0
+
+
+def _build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(prog="owner-dll-install")
+    parser.add_argument("--host-root", type=Path, required=True, help="Host-controlled runner root holding locks/state")
+    parser.add_argument("--game-dir", type=Path, required=True, help="Host-controlled physical game directory")
+    parser.add_argument("--stock-pin", type=Path, required=True, help="Host-controlled 0400 stock SHA-256 pin file")
+    parser.add_argument("--speccheck", type=Path, default=None, help="Optional host-controlled speccheck.py path")
+    sub = parser.add_subparsers(dest="cmd", required=True)
+    sub.add_parser("status")
+    sub.add_parser("verify")
+    sub.add_parser("uninstall")
+    ins = sub.add_parser("install")
+    ins.add_argument("bundle", type=Path)
+    ins.add_argument("--step", type=int, choices=(4,), default=4)
+    ins.add_argument("--run-id", default="P900")
+    return parser
+
+
+def main(argv: list[str] | None = None) -> int:
+    """CLI entry point."""
+    os.umask(0o077)
+    args = _build_parser().parse_args(argv)
+    ctx = HostContext(
+        host_root=args.host_root,
+        game_dir=args.game_dir,
+        stock_pin_path=args.stock_pin,
+        speccheck_script=args.speccheck,
+    )
+    with acquire_host_locks(ctx.host_root):
+        if args.cmd == "status":
+            return cmd_status(ctx)
+        if args.cmd == "verify":
+            return cmd_verify(ctx)
+        if args.cmd == "uninstall":
+            return cmd_uninstall(ctx)
+        return cmd_install(ctx, args.bundle, args.step, args.run_id)
+
+
+if __name__ == "__main__":
+    try:
+        raise SystemExit(main())
+    except Exception as exc:
+        raise SystemExit(f"owner-dll-install: error: {exc}") from None
