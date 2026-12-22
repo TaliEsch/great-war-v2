@@ -56,6 +56,7 @@ See [docs/STALE.md](docs/STALE.md) for cleanup status, remaining historical item
 | Question an agent would ask | Canonical file | Summary | Updated |
 |---|---|---|---|
 | What is the Deep Front design & 261-map plan? | [docs/designs/deep-front.md](docs/designs/deep-front.md) | Equal-size slices, defender works in C only, zero collisions, 261 region×depth plan. | 2026-12-20 |
+| How must every deeper map be laid out? | [docs/designs/map-layout.md](docs/designs/map-layout.md) | Only copy: shift, HQs, flags, entrances, strips, woods, seasons, war years. Re-read before building. | 2026-12-22 |
 | Can a campaign save hold a whole field? | [Restart control](docs/tests/token.md#result--20-dec) | The token and 128 short synthetic rows totalling 16 KiB survived a full restart. | 2026-12-20 |
 | Why check the same front twice? | [C1](docs/tests/revisit.md) | May stock works vs two June readings. Not a depth change. | 2026-12-20 |
 | Can the player confirm a deployment order? | [Engineers’ drill](docs/tests/drill.md) | [P117/E107](docs/tests/E107.md) put prices above CHOOSE and displayed a two-step receipt, not an actual turn. | 2026-12-21 |
