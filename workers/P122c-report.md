@@ -1,0 +1,13 @@
+# P122c · Allied Soldier · 21 Dec 2026 UTC
+- 17044257, commission 3571f4bf190e, ZIP 469de71a55d2 (17/17, 15 mod files). Sole offline 30 min claim, RESUMED, 22:19:08.
+- One client 22:19:16, yes throughout. +150 deadline 22:21:46 → start-01 22:21:56; no notice input or visible warning. General V2_TEST commission DEPOT WORKS alone Loaded; no activation or restart. Three manager checks; server watch armed 22:22:35.
+- Checked Allied Soldier 1916 (auto-campaign-5), loading handoff 22:23:12 → quiet 60.1 s → load-01 Continue 22:24:27. Checked Continue → film Esc once → May bulletin → checked briefing, New Research Grants +1; 22:25:27 May 6,000 Gold / 2,000 Supply / 2 RP.
+- 22:26:03–13 may-01/02: UK Villers-Bretonneux working I, pipeline 400, local 900; Supply Depot II (Level III) offered at 700 for 600 pipeline. Amiens clipped at left, no Montdidier label in view. No steering allowed.
+- Could not establish both empty sites and quotes before spending. No purchases, End Turns or July comparison. Next: agree a bounded westward pan before first selection and verify all three names together.
+- Idle exit-01–05: pause, Quit without saving, sixth Exit tooltip, desktop confirmation 22:27:51; server and client exit 22:27:52.
+- Snapshot 22:19:08–22:28:57 incl rotations, 67/67 files and hashes; runner 542–547 closed, drain/status 0, peak 76.125°C, removed, restoration confirmed (settings retained).
+- Both Mod_Log_0/Client0:34–35 XML registrations 22:19:18. LogFile_0 (L) 1090/3701 effect/site. InstanceLog_16000 (I) 113055 Allied 01 22:23:13; I113094–114003 149 regions / 74 local corps; I113884 stock strategic AI, I114419 Commission binary opens; Mod_Log_16000:1–9.
+- **Missing `V2 depot new`** across snapshot despite I116023–116093 event callbacks. No build, add, round, remove or transaction receipts. Verify receipt visibility before relying on another run.
+- Two May autosaves requested/acknowledged 22:24:37–38 and 22:25:24 (InstanceServerLog_Client0 S4778–4949/4955–5126, L14549–14743/15003–15164); no month change.
+- Startup APFINFO ×2 each S4656–59/L669–74, server error 1404–05; TestMap_03 ClickScript search I113045–50 before start, instance error 5472. I113095–338 historic morale null source ×15, packet splits ×2. No Lua error or assertion found.
+- Graphics: archive misses S30/L31, L cursor 16, texture 12, AddHDRIRT 10; missing animation/model/texture logs 1/143/144 rows, controls usable. Offline lobby error 3 L7557 22:19:26.

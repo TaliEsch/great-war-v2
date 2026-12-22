@@ -1,0 +1,13 @@
+# P122d · Allied Soldier · 21 Dec 2026 UTC
+- **Montdidier offered the two-turn site for 200 Gold, not 400.** At 23:03:35–48 may-03/04, both button and tooltip showed 200. Allied, empty, no effect or lock, pipeline/local 0/0. Level I promised no capacity now and free opening in two turns.
+- Stopped measurement at that contradiction. No Amiens panel, purchase, debit, End Turn or June/July comparison. Check how the site price is discounted before testing the wait; actual charge unknown.
+- Build 17044257, commission 3571f4bf190e, ZIP 469de71a55d2 (17/17, 15 mod files). Isolated offline 30 min, RESUMED 22:54:31. One client 22:54:39, focus yes throughout; +150 deadline 22:57:09, start-01 22:57:20.
+- No visible warning or notice input. Three manager checks, General V2_TEST commission DEPOT WORKS alone Loaded, no activation or restart. Sole server watch armed 22:57:50.
+- Checked Allied Soldier 1916 auto-campaign-5, load handoff 22:58:40, quiet 60.1 s, load-01 Continue 22:59:48. Checked Continue, film Esc once, bulletin, checked briefing, research grant +1. May auto-briefing-end 23:01:09: 6,000 Gold / 2,000 Supply / 2 RP through may-04.
+- Four advancing west taps framed all three (west-04, may-01). 23:02:54–23:03:07 may-01/02 UK Villers-Bretonneux working I 400/900, no construction, Supply Depot II (Level III) 700 for 600 pipeline.
+- exit-01–05 pause, Quit without saving, sixth Exit tooltip, desktop confirmation 23:05:34. Server/client gone :35/:36. Runner 668–673 closed, drained status 0, peak 74.250°C, removed and restored (settings retained); 67/67 files and hashes incl rotations through 23:06:39.
+- Both Mod_Log_0/Client0:34–35 XML registrations 22:54:42; LogFile_0 (L) 1090/3701 effect/site. InstanceLog_16000 (I) 116406 Allied 01 22:58:42, I116445–117354 149 regions / 74 local corps. I117235 stock strategic AI, I117774 sole Commission rb; Mod_Log_16000:1–9 entry + eight dependencies.
+- MBL_Log_0:104–106 opening imports, MBL_Log_16000:49–103 human faction 1, round 18. I121074/135/140/152 popup/close pairs 23:00:37–23:01:05. No native purchase or upgrade, V2 depot prints or construction evidence.
+- May autosave requests and replies 23:00:06–07 and 23:01:05–06, InstanceServerLog_Client0 (S) 5798–5971/5975–6148, L14915–14943/15406–15423. No month change.
+- Startup APFINFO ×2 each S5676–79/L669–74, server error 1406–07; TestMap_03 ClickScript search I116396–401 before start, instance error 5473. I116446–689 historic morale null source ×15; I117396/118277 packet splits. No Lua error or assertion found.
+- Archive misses S30/L31; L cursor 16, texture 12, AddHDRIRT 10. Missing animation/model/texture logs 1/143/144 rows; controls usable. Offline lobby error 3 L7557 22:54:50.
