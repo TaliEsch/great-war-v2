@@ -13,6 +13,8 @@ from importlib import import_module
 from io import BytesIO, StringIO
 from pathlib import Path
 
+from tools.maps.variant import neighbours
+
 from .validation import label, unique
 
 PRIVATE_MODE = 0o700
@@ -2147,8 +2149,6 @@ def _upkeep_rows(root, edges):
 
 
 def _upkeep_graph(xml):
-    from tools.maps.variant import neighbours
-
     regions = (xml / "Strategic/Regions_1916.xml").read_bytes()
     require(digest(regions) == REGION_DIGEST)
     require(digest((xml / "Objects/Strategic/Strategic_Regions.xml").read_bytes()) == FRONTS_DIGEST)

@@ -776,13 +776,14 @@ class FinishTest(unittest.TestCase):
     def _upkeep_fronts():
         # A two-way line of towns; the last edge is to an excluded spacer.
         fronts = ET.Element("ObjectTypeList")
-        for i in range(1, 107):
+        positions = range(1, 107)
+        for i in positions:
             node = ET.SubElement(fronts, "ObjectTypeClass", Classification="StrategicRegion")
             part = ET.SubElement(node, "StrategicRegionComponent")
             ET.SubElement(part, "RegionId").text = str(i)
             links = ET.SubElement(part, "Fronts")
             for other in (i - 1, i + 1):
-                if 1 <= other <= 106:
+                if other in positions:
                     ET.SubElement(ET.SubElement(links, "Entry"), "RegionId").text = str(other)
         return package.xml_bytes(fronts)
 
