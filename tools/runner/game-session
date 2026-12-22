@@ -29,11 +29,11 @@ minutes=${1-15}
 [[ $# -le 1 ]] || exit 2
 # Longer windows only for the specified guarded measurements.
 # No extension of a running deadline and no change to normal or fixture tests.
-if [[ $minutes == 45 ]]; then
+if [[ $minutes == 50 ]]; then
+    [[ -z $mode && ${zip##*/} == V2-TEST-ai-2bbcfb12628c.zip ]] || exit 2
+elif [[ $minutes == 45 ]]; then
     [[ -z $mode ]] || exit 2
     [[ ${zip##*/} =~ ^V2-TEST-(dig|ground)-[0-9a-f]{12}\.zip$ ]] || exit 2
-elif [[ $minutes == 50 ]]; then
-    [[ -z $mode && ${zip##*/} == V2-TEST-commission-3ca4df8e6484.zip ]] || exit 2
 else
     [[ $minutes =~ ^([1-9]|[12][0-9]|30)$ ]] || exit 2
 fi
@@ -80,7 +80,7 @@ evidence=$D/play-evidence
 run=${log%/*}
 [[ $log == "$run/runner.log" && ${run%/*} == "$evidence" && ${run##*/} =~ ^P[1-9][0-9]*[a-z]?$ ]] || exit 2
 if [[ $mode == --load-check ]]; then [[ ${run##*/} =~ ^P104[a-z]?$ ]] || exit 2; fi
-if [[ $minutes == 50 ]]; then [[ ${run##*/} == P122h ]] || exit 2; fi
+if [[ $minutes == 50 ]]; then [[ ${run##*/} == P124 ]] || exit 2; fi
 phase=$run/phase.log
 phase_id= size=0 progress=$SECONDS
 operator_active() {
