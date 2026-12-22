@@ -277,8 +277,15 @@ local function anchors(cfg, util)
 end
 
 local function size(cfg)
-    return cfg.roster == false and cfg.limit == 128
-        or cfg.roster == true and cfg.limit == 192 and cfg.controlHP == 800 and not cfg.restart
+    if cfg.roster == false then
+        return cfg.limit == 128
+    end
+    if cfg.roster ~= true or cfg.limit ~= 192 or cfg.restart or cfg.connected then
+        return false
+    end
+    -- The old survey has no wound. Only the full three-step network
+    -- accepts one, and never with the straight-line or restart protocols.
+    return cfg.controlHP == 800 or cfg.controlHP == 401.5 and cfg.shift == 22400 and cfg.shift == cfg.advance
 end
 
 local function control(cfg)

@@ -266,6 +266,10 @@ return function(x, y, dig, visit, report, fresh)
     -- callback. Read that callback's own return value, never a retained handle.
     if fresh then
         local id = assert(identity(fresh), 'stale placement')
+        if type(report) == 'table' then
+            local command = fresh == PGGame.Get_Object_By_Name('PLAYER_COMMAND_TRENCH') and 'P' or nil
+            return building(fresh, id, visit, command, report)
+        end
         local tag = assert(kind(fresh), 'not a firing trench')
         local u, v = PGGame.Get_Object_X(fresh), PGGame.Get_Object_Y(fresh)
         assert(coordinate(u) and coordinate(v), 'unknown building position')
