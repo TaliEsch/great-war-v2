@@ -1,6 +1,7 @@
 # Map tools · offline and isolated editor
 
 ## Interface
+- `variant.neighbours(xml)` validates the same reciprocal [fronts](../../docs/tests/quartermaster.md) as `forecast` and returns directed number pairs, including fronts without an instance. It cannot read current ownership.
 - [Relief](../../maps/elevation/README.md) permits only `elevation/save` on four authenticated scratch inputs.
 - Import `tools.maps` modules from the checkout root. Example: `mapio.recipe('bourlon/height')` returns a validated Job, not a launch. `mapio.py` reads `maps/editor.json`, validates the single crossing field, pins steps and handoffs, prepares overlays and checks reopened evidence. `mapio.directory(path)` yields a directory fd without following links. [meuse/save](../../maps/meuse/README.md) gives the adjacent campaign leaf its own editor stem; never save over the archived crossing.
 - `mapio.asset(filename)` maps one bare TED, CPD, GPD or SOB name to a game-relative art path.
