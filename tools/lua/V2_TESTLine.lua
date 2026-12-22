@@ -18,6 +18,7 @@ local function inventory(link, read, describe, keys, phase, home, north, baselin
     local sockets, counted = 0, {}
     local function extra(id, tag, x, y, side)
         assert(side == 'F2' and (phase == 'battle' or y > 0), 'additional work')
+        assert(y > 0 or not tag:match('^TRENCH_SPUR_'), 'emplacement on captured ground')
         local area = y > 0 and 'north' or 'south'
         log(link, string.format('%s %s %d %s %.17g %.17g', phase, area, id, tag, x, y))
     end

@@ -192,9 +192,9 @@ local function claim_packet(confirm, rule, graph, util, first, last, paint)
 end
 
 -- No game geometry here. Exercise disconnected lines, a branch, an
--- emplacement, a free balloon and a different closing order/ownership.
+-- isolated trench, a free end and a different closing order/ownership.
 local function muster_cases(confirm, rule, cfg, util, network, moves)
-    -- IDs change, including relative order. The new HQ takes the old gun's
+    -- IDs change, including relative order. The new HQ takes an old trench's
     -- number. At a fork the canonical contact string also changes order.
     local ids = { [2] = 6, [3] = 71, [4] = 920, [5] = 23, [6] = 44, [7] = 45, [8] = 46 }
     local invalid = util.copy(cfg)
@@ -320,6 +320,113 @@ local function march_config(confirm, rule, graph, util)
     return cfg
 end
 
+local function fallback_cases(confirm, rule, cfg, util, first, paint, add, plan)
+    local saved = util.copy(first.rows)
+    local savedMasks = util.copy(paint.masks)
+    add(8, 'B', 1460, cfg.siteY, '', 32)
+    add(10, 'B', 5300, cfg.siteY, '', 32)
+    for _, id in ipairs({ 7, 8, 10 }) do
+        confirm(rule.original(first, cfg, util).id == id)
+        local _, fallback = plan(nil, nil, id)
+        local selected
+        for _, move in ipairs(assert(fallback, 'no fallback')) do
+            if move.final.hp == 401.5 then
+                selected = move.original.id
+            end
+        end
+        confirm(selected == id)
+        first.rows[id] = first.rows[id]:gsub('|001|0|', '|001|1|')
+    end
+    confirm(not pcall(rule.original, first, cfg, util))
+    first.rows, paint.masks = saved, savedMasks
+end
+
+local function socket_cases(confirm, rule, cfg, first, packet, add, plan)
+    -- Emplacements disappear regardless of orientation and reserve contact.
+    for _, sign in ipairs({ 1, -1 }) do
+        for _, kind in ipairs({ 'M05', 'T05', 'O' }) do
+            local free = kind == 'O'
+            local id, reach, tail = 6, 350, '#0:7:0'
+            if free then
+                id, reach, tail = 8, 700, '#'
+            end
+            local function position(gap, angle)
+                first.rows[id] = rule.row(
+                    id,
+                    kind,
+                    'F2',
+                    '001',
+                    false,
+                    sign * (cfg.clearX - gap),
+                    9540,
+                    angle,
+                    800,
+                    800
+                ) .. tail
+            end
+            local face = free and 90 or 90 - sign * 90
+            position(reach + 1, face)
+            confirm(#assert(plan(), 'no plan').works == 5)
+            position(reach, face)
+            local subset, _, old, omitted = plan()
+            assert(subset and old and omitted, 'missing exclusions')
+            confirm(#subset.works == 5)
+            confirm(#old == 1)
+            confirm(omitted[id] == 'captured')
+            position(reach, free and 0 or 180 - face)
+            confirm(#assert(plan(), 'no plan').works == 5)
+            first.rows[id] = packet.rows[id]
+            add(6, 'M05', -6200, 9540, '0:7:0', 32)
+        end
+    end
+end
+
+local function withdrawal_cases(confirm, cfg, add, plan)
+    -- Guns can touch each other or share a trench end. Neither counts.
+    add(6, 'M05', -12450, 9540, '0:7:0,0:8:0', 32)
+    add(8, 'T', -12010, 9540, '0:6:0', 32)
+    confirm(#assert(plan(), 'spur pair').works == 5)
+    add(8, 'T', -12010, 9540, '0:6:0,0:7:0', 32)
+    add(7, 'B', cfg.siteX, cfg.siteY, '0:6:0,0:8:0', 32)
+    local shared, _, _, left = plan()
+    assert(shared and left, 'missing shared end')
+    confirm(left[6] and left[8] and #shared.works == 5 and #shared.inside == 4)
+    add(7, 'B', cfg.siteX, cfg.siteY, '0:6:0', 32)
+    add(8, 'O', -5300, 9540, '', 32)
+    add(6, 'T05', -5200, 6000, '0:7:0', 64)
+    local _, _, old, back = plan()
+    assert(back and old, 'no back exclusion')
+    confirm(back[6] == 'back' and #old == 1)
+    add(6, 'M05', -6200, 9540, '0:7:0', 32)
+    add(8, 'O', -5300, 7960, '', 32)
+    local _, _, _, balloon = plan()
+    assert(balloon, 'no balloon')
+    confirm(balloon[8] == 'captured')
+    add(8, 'O', -5300, 9540, '', 32)
+end
+
+local function withdrawals(confirm, plan)
+    local reduced, _, back, gone = plan()
+    assert(reduced and back and gone, 'no withdrawal')
+    confirm(#reduced.works == 5 and #reduced.inside == 4 and #back == 1)
+    confirm(gone[6] == 'captured' and gone[8] == 'captured' and not gone[7])
+end
+
+local function survivors(confirm, rule, cfg, util, add, plan)
+    withdrawals(confirm, plan)
+    add(6, 'C', -6200, 9540, '0:7:0', 32)
+    add(8, 'A', -5300, 9540, '', 32)
+    local network, moves, prior = plan()
+    assert(network and moves and prior, 'missing construction plan')
+    muster_cases(confirm, rule, cfg, util, network, moves)
+    confirm(network.command == 2 and #moves == 6 and #network.inside == 5)
+    for index, id in ipairs({ 3, 4, 5, 7, 6, 8 }) do
+        confirm(moves[index].original.id == id)
+    end
+    confirm(moves[4].final.hp == 401.5 and moves[4].y == -9180)
+    confirm(#prior == 1 and prior[1].side == 'F1' and prior[1].hp == 110 and prior[1].rawY == 6020)
+end
+
 local function march_cases(confirm, rule, graph, util, packet, paint)
     local cfg = march_config(confirm, rule, graph, util)
     local first = util.copy(packet)
@@ -330,10 +437,11 @@ local function march_cases(confirm, rule, graph, util, packet, paint)
     add(6, 'M05', -6200, 9540, '0:7:0', 32)
     add(7, 'B', cfg.siteX, cfg.siteY, '0:6:0', 32)
     add(9, 'A', 1900, 6020, '', 64)
-    local function plan(change, fault)
+    local function plan(change, fault, witness)
         local last = util.copy(first)
+        local control = witness or 7
         last.rows[2] = last.rows[2]:gsub('F2', 'F1')
-        last.rows[7] = last.rows[7]:gsub('|001|', '|011|'):gsub('800|800', '401.5|800')
+        last.rows[control] = last.rows[control]:gsub('|001|', '|011|'):gsub('800|800', '401.5|800')
         last.rows[9] = last.rows[9]:gsub('F2', 'F1'):gsub('800|800', '110|800')
         if change then
             change(last.rows)
@@ -347,38 +455,35 @@ local function march_cases(confirm, rule, graph, util, packet, paint)
         end
         return rule.march(text, first, last, 'R32_5', cfg, util)
     end
-    local network, moves, prior = plan()
-    assert(network and moves and prior, 'missing construction plan')
-    muster_cases(confirm, rule, cfg, util, network, moves)
-    confirm(network.command == 2 and #moves == 6 and #network.inside == 5)
-    for index, id in ipairs({ 3, 4, 5, 7, 6, 8 }) do
-        confirm(moves[index].original.id == id)
-    end
-    confirm(moves[4].final.hp == 401.5 and moves[4].y == -9180)
-    confirm(#prior == 1 and prior[1].side == 'F1' and prior[1].hp == 110 and prior[1].rawY == 6020)
+    survivors(confirm, rule, cfg, util, add, plan)
     local function reject(key, pattern, replacement)
         local saved = first.rows[key]
         first.rows[key] = saved:gsub(pattern, replacement)
         confirm(not pcall(plan), replacement)
         first.rows[key] = saved
     end
-    reject(8, '9540', '8920') -- footprint touches the strip
+    reject(8, '9540', '15260') -- level firing trench touches the far edge
     reject(9, '6020', '7921') -- ineligible sector contains a possible survivor
-    reject(8, '5300', '11540') -- touches side margin
-    reject(8, '|O|', '|C|') -- no foundation
+    reject(4, '7660', '11540') -- firing trench touches side margin
+    reject(8, '|A|', '|C|') -- no foundation
     reject(7, '|0|', '|1|') -- X occupied
     reject(7, '3380', '3378')
     reject(4, '800|800', '799|800')
+    add(6, 'M05', -6200, 9540, '0:7:0', 32)
+    add(8, 'O', -5300, 9540, '', 32)
+    fallback_cases(confirm, rule, cfg, util, first, paint, add, plan)
+    socket_cases(confirm, rule, cfg, first, packet, add, plan)
     -- Closing-only mutations must pass the packet encoder first.
     plan(function(rows)
         rows[2] = first.rows[2]
     end, 'command not captured')
     plan(function(rows)
         rows[4] = rows[4]:gsub('001', '110'):gsub('800|800', '0|800')
-    end, 'unsupported work')
+    end, 'work 4: unsupported work')
     plan(function(rows)
         rows[4] = rows[4]:gsub('001', '011'):gsub('800|800', '700|800')
     end, 'extra wound')
+    withdrawal_cases(confirm, cfg, add, plan)
     -- Even with a reciprocal link to #6, a spur is not a foundation.
     add(6, 'M05', -6200, 9540, '0:7:0,0:8:0', 32)
     add(8, 'C', -5300, 9540, '0:6:0', 32)
