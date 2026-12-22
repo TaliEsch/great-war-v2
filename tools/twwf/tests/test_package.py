@@ -806,6 +806,14 @@ class FinishTest(unittest.TestCase):
                 package._upkeep_offer("HEAD", {}, src)
             (src / name).write_bytes(original)
 
+    def test_upkeep_pattern(self):
+        template = Path("mod/Data/XML/V2_Upkeep.xml").read_bytes()
+        for key in (b"EVENT_V2_UPKEEP_QUOTE", b"TEXT_V2_UPKEEP_QUOTE"):
+            with self.assertRaises(ValueError):
+                package._upkeep_reports(template.replace(key, b"WRONG"))
+        with self.assertRaises(ValueError):
+            package._upkeep_reports(package._upkeep_reports(template))
+
     def test_upkeep(self):
         regions = self._commission_regions()
         regions[31].find("StartingOwnerFaction").text = package.DEPOT_FACTIONS[1]
@@ -851,6 +859,10 @@ class FinishTest(unittest.TestCase):
                 ],
             )
             for card in cards:
+                self.assertEqual(
+                    card.findtext("EncyclopediaComponent/ObjectDescriptionTextID"),
+                    card.get("Name").replace("EVENT_", "TEXT_"),
+                )
                 panel = card.find("StrategicEventComponent")
                 self.assertEqual(panel.findtext("GUIEventStartPaneType"), "HistoricalReferenceEventPane")
                 self.assertEqual(panel.findtext("CompletionType"), "Auto")

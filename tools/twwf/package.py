@@ -8,6 +8,7 @@ import stat
 import subprocess
 import xml.etree.ElementTree as ET
 import zipfile
+from copy import deepcopy
 from dataclasses import dataclass
 from importlib import import_module
 from io import BytesIO, StringIO
@@ -2156,6 +2157,21 @@ UPKEEP_INSTANCES = "78a3b6f3da2a713d2c16c84a1c3b047e3f4f25a1b753c6c67f4250b3bd73
 UPKEEP_CONSTANTS = "ead6ff645727a4fd1fce3b16eaa40fb5a4482cc3fd50557ff95503dcf1700033"
 
 
+def _upkeep_reports(source):
+    """Keep the one stock-style pane intact; only the event and description keys differ."""
+    root = ET.fromstring(source)
+    (quote,) = root
+    description = "EncyclopediaComponent/ObjectDescriptionTextID"
+    require(quote.get("Name") == "EVENT_V2_UPKEEP_QUOTE")
+    require(quote.findtext(description) == "TEXT_V2_UPKEEP_QUOTE")
+    for tag in ("JUNE", "JUNE_LONGWY", "JUNE_METZ", "JULY", "JULY_LONGWY", "JULY_METZ", "STOP"):
+        card = deepcopy(quote)
+        card.set("Name", f"EVENT_V2_UPKEEP_{tag}")
+        card.find(description).text = f"TEXT_V2_UPKEEP_{tag}"
+        root.append(card)
+    return xml_bytes(root)
+
+
 def _upkeep_offer(rev, files, xml):
     """Keep native selection. Only Verdun attacks Longwy on this dated leaf in the pinned graph."""
     require(digest((xml / "Instances.xml").read_bytes()) == UPKEEP_INSTANCES)
@@ -2183,6 +2199,8 @@ def upkeep_archive(rev, out, validate):
     xml = WORK / "game/ModTools/src/xml"
     files[key] = files[key].replace(stub, _upkeep_graph(xml))
     _upkeep_offer(rev, files, xml)
+    reports = "Data/XML/V2_Upkeep.xml"
+    files[reports] = _upkeep_reports(files[reports])
     _test_identity(
         files,
         "upkeep",
