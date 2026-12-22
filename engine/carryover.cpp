@@ -64,12 +64,16 @@ constexpr std::size_t kGridPtBytes = 8U;
 constexpr std::size_t kGridEdgeBytes = 12U;
 constexpr std::size_t kMaxAdjEdges = 16U;
 constexpr std::size_t kMsvcBigAllocThreshold = 0x1000U;
+// Placement query layout: 4 entity slots (candidate + 3 optional builder/replaced/existing slots) followed by
+// 4 flag bytes {is_snapped, has_snap_target, ignore_upgradable, skip_fog_range}, padded to 8-byte tail alignment.
 constexpr std::size_t kPlaceSlotCount = 4U;
-constexpr std::size_t kPlaceFlagsBytes = 4U;
+constexpr std::size_t kPlaceTailBytes = 8U;
+// MSVC x64 std::_Tree_node<void*> sentinel/node size (3 pointers + color/isnil + padding + value = 40 bytes).
 constexpr std::size_t kRbNodeBytes = 0x28U;
 constexpr std::size_t kMaxRttiHops = 16U;
 constexpr float kMaxCoordAbs = 1000000.0F;
 constexpr float kMaxFacingAbs = 36000.0F;
+// Engine placement queries add +90 degrees to Request_Create_Structure's z_facing_degrees convention.
 constexpr float kFacingQuarterTurnDeg = 90.0F;
 constexpr float kDegToRad = 0.017453292519943295F;
 constexpr unsigned kDeletePendingBit = 59U;
@@ -981,6 +985,7 @@ class EngineSetGuard {
     EngineSetGuard& operator=(EngineSetGuard&&) = delete;
     ~EngineSetGuard() {
         if (clear_fn_ != nullptr && tree_ != nullptr && tree_->head != nullptr) {
+            // set_clear binds MSVC std::_Tree::_Erase_head(this, alloc), freeing child nodes and sentinel head.
             clear_fn_(tree_, tree_);
             tree_->head = nullptr;
             tree_->size = 0U;
@@ -999,8 +1004,8 @@ struct PlaceQueryLayout {
 
 class PlaceQueryGuard {
   public:
-    PlaceQueryGuard(PlaceEntDtorFn dtor_fn, unsigned char* buf, PlaceQueryLayout layout)
-        : dtor_fn_(dtor_fn), buf_(buf), layout_(layout) {
+    PlaceQueryGuard(HANDLE heap, PlaceEntDtorFn dtor_fn, unsigned char* buf, PlaceQueryLayout layout)
+        : heap_(heap), dtor_fn_(dtor_fn), buf_(buf), layout_(layout) {
     }
     PlaceQueryGuard(const PlaceQueryGuard&) = delete;
     PlaceQueryGuard& operator=(const PlaceQueryGuard&) = delete;
@@ -1015,13 +1020,16 @@ class PlaceQueryGuard {
                 dtor_fn_(buf_ + ((i - 1U) * layout_.ent_size) + layout_.set_off);
             }
         }
-        static_cast<void>(HeapFree(GetProcessHeap(), 0UL, buf_));
+        if (heap_ != nullptr) {
+            static_cast<void>(HeapFree(heap_, 0UL, buf_));
+        }
     }
     void mark_constructed(std::size_t count) {
         constructed_ = count;
     }
 
   private:
+    HANDLE heap_;
     PlaceEntDtorFn dtor_fn_;
     unsigned char* buf_;
     PlaceQueryLayout layout_;
@@ -1055,11 +1063,13 @@ CarryErr resolve_snap_flag(const CarryoverState& st, const void* obj_type, const
     if (head == nullptr) {
         return CarryErr::kCallFailed;
     }
+    std::memset(head, 0, kRbNodeBytes);
     const RbNodeHeader hdr{.left = head, .parent = head, .right = head, .color = 1U, .is_nil = 1U};
     std::memcpy(head, &hdr, sizeof(hdr));
     RawRbTree tree{.head = head, .size = 0U};
     const EngineSetGuard set_guard(st.fns.set_clear, &tree);
     const std::array<float, 3> pos3 = {req.x, req.y, 0.0F};
+    // Snap query uses the same +90-degree-shifted facing in radians as the engine's build path.
     const float angle_rad = (req.facing_deg + kFacingQuarterTurnDeg) * kDegToRad;
     st.fns.find_snap(obj_type, player, pos3.data(), angle_rad, &tree, nullptr);
     out_has_snap = tree.size != 0U;
@@ -1103,9 +1113,7 @@ CarryErr resolve_placement_inputs(const CarryoverState& st, PlacementReq req, Re
 
 CarryErr op_check_structure_placement(PlacementReq req, PlacementCheckResult* out) {
     const CarryoverState& st = carryover_state();
-    std::uint32_t region_id = kNoTacticalRegion;
-    if (out == nullptr || !st.armed.load(std::memory_order_acquire) || !is_tactical_instance(st) ||
-        !read_tactical_region_id(st, region_id) || region_id == kNoTacticalRegion) {
+    if (out == nullptr || !st.armed.load(std::memory_order_acquire) || !is_tactical_instance(st)) {
         return CarryErr::kUnavailable;
     }
     if (!valid_placement_req(req)) {
@@ -1126,14 +1134,17 @@ CarryErr op_check_structure_placement(PlacementReq req, PlacementCheckResult* ou
         .set_off = spec_off(st.spec, OffId::kPlaceEntSet),
     };
     const std::size_t flags_off = spec_off(st.spec, OffId::kPlaceFlags);
-    auto* query_buf =
-        static_cast<unsigned char*>(HeapAlloc(GetProcessHeap(), HEAP_ZERO_MEMORY, flags_off + kPlaceFlagsBytes));
+    HANDLE heap = GetProcessHeap();
+    auto* query_buf = heap != nullptr
+                          ? static_cast<unsigned char*>(HeapAlloc(heap, HEAP_ZERO_MEMORY, flags_off + kPlaceTailBytes))
+                          : nullptr;
     if (query_buf == nullptr) {
         emit_place_err(req.owner_id, "query_alloc", CarryErr::kCallFailed);
         return CarryErr::kCallFailed;
     }
-    PlaceQueryGuard query_guard(st.fns.place_ent_dtor, query_buf, layout);
+    PlaceQueryGuard query_guard(heap, st.fns.place_ent_dtor, query_buf, layout);
     const std::array<float, 2> xy2 = {req.x, req.y};
+    // Engine placement query rotates z_facing_degrees by +90 degrees, matching Request_Create_Structure.
     const std::array<float, 3> rot3 = {0.0F, 0.0F, req.facing_deg + kFacingQuarterTurnDeg};
     static_cast<void>(st.fns.place_ent_init(query_buf, resolved.player, resolved.obj_type, xy2.data(), rot3.data()));
     query_guard.mark_constructed(1U);
@@ -1141,6 +1152,7 @@ CarryErr op_check_structure_placement(PlacementReq req, PlacementCheckResult* ou
         static_cast<void>(st.fns.place_ent_default(query_buf + (slot * layout.ent_size)));
         query_guard.mark_constructed(slot + 1U);
     }
+    // Query flag bytes: {is_snapped=1, has_snap_target, ignore_upgradable=0, skip_fog_range=0}.
     query_buf[flags_off] = 1U;
     query_buf[flags_off + 1U] = has_snap ? 1U : 0U;
     query_buf[flags_off + 2U] = 0U;

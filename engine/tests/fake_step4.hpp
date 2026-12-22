@@ -11,6 +11,7 @@
 #include <cstring>
 #include <limits>
 #include <string_view>
+#include <tuple>
 #include <utility>
 
 #include "carryover_spec.hpp"
@@ -240,6 +241,8 @@ struct Step4World {
     int find_snap_calls = 0;
     int validate_place_calls = 0;
     float last_place_rz = 0.0F;
+    float last_snap_rad = 0.0F;
+    bool last_snap_ignore_null = false;
     std::uint8_t last_place_flag0 = 0U;
     std::uint8_t last_place_flag1 = 0U;
     std::uintptr_t ret_tactical_addr = 0;
@@ -482,17 +485,41 @@ inline void* edge_obj_at_10(Step4World& w, std::int32_t dir) {
     }
 }
 
-[[gnu::noinline]] inline void __fastcall fake_find_snap(const FakeObjectType* obj_type, const FakeGameObject* player,
-                                                        const float* pos3, float angle_rad, FakeRbTree* out_set) {
-    const volatile int tag = 4018;
-    static_cast<void>(tag);
+struct FakeSnapCall {
+    const FakeObjectType* obj_type = nullptr;
+    const FakeGameObject* player = nullptr;
+    const float* pos3 = nullptr;
+    float angle_rad = 0.0F;
+    FakeRbTree* out_set = nullptr;
+    const void* ignore_obj = nullptr;
+};
+
+inline void fake_find_snap_impl(FakeSnapCall call) {
     Step4World& w = world4();
     w.find_snap_calls += 1;
-    if (obj_type == nullptr || player != &w.obj155 || pos3 == nullptr || out_set == nullptr ||
-        !std::isfinite(angle_rad)) {
+    w.last_snap_rad = call.angle_rad;
+    w.last_snap_ignore_null = call.ignore_obj == nullptr;
+    if (call.obj_type == nullptr || call.player != &w.obj155 || call.pos3 == nullptr || call.out_set == nullptr ||
+        call.ignore_obj != nullptr || !std::isfinite(call.angle_rad)) {
         return;
     }
-    out_set->size = pos3[0] >= 0.0F ? 1U : 0U;
+    call.out_set->size = call.pos3[0] >= 0.0F ? 1U : 0U;
+}
+
+template <typename... Tail>
+[[gnu::noinline]] inline void __fastcall fake_find_snap(const FakeObjectType* obj_type, const FakeGameObject* player,
+                                                        const float* pos3, float angle_rad, Tail... tail) {
+    const volatile int tag = 4018;
+    static_cast<void>(tag);
+    const auto rest = std::make_tuple(tail...);
+    fake_find_snap_impl({
+        .obj_type = obj_type,
+        .player = player,
+        .pos3 = pos3,
+        .angle_rad = angle_rad,
+        .out_set = std::get<0>(rest),
+        .ignore_obj = std::get<1>(rest),
+    });
 }
 
 inline std::uint32_t synth_place_reason(float x, std::uint8_t has_snap) {
@@ -796,7 +823,7 @@ inline bool append_helpers(SpecBuf& buf, bool bad_helper) {
         reinterpret_cast<const void*>(&fake_place_ent_default),
         reinterpret_cast<const void*>(&fake_place_ent_init),
         reinterpret_cast<const void*>(&fake_place_ent_dtor),
-        reinterpret_cast<const void*>(&fake_find_snap),
+        reinterpret_cast<const void*>(&fake_find_snap<FakeRbTree*, const void*>),
         reinterpret_cast<const void*>(&fake_validate_place),
         reinterpret_cast<const void*>(&fake_engine_alloc),
         reinterpret_cast<const void*>(&fake_set_clear),
@@ -1076,17 +1103,18 @@ inline bool expect_place_res(fake_step3::FakeVm& vm, PlaceArgs p, PlaceExpect ex
 inline int verify_step4_place_refusals(fake_step3::FakeVm& vm) {
     Step4World& w = world4();
     const auto ok_args = make_place_args({.type_name = "TRENCH_BASIC"});
-    // Non-tactical (strategic or no region) must fail closed.
-    w.tactical_region_id = 0x7FFFU;
-    if (!expect_err_prefix(vm, "Check_Structure_Placement", ok_args.data(), 5, "ERR_UNAVAILABLE")) {
-        return 102;
-    }
-    w.tactical_region_id = 32U;
+    // Strategic instances (non-null strategic_ptr) must fail closed, while skirmish tactical (0x7FFF) is allowed.
     w.settings.strategic_ptr = 1U;
     if (!expect_err_prefix(vm, "Check_Structure_Placement", ok_args.data(), 5, "ERR_UNAVAILABLE")) {
         return 103;
     }
     w.settings.strategic_ptr = 0U;
+    w.tactical_region_id = 0x7FFFU;
+    if (!expect_place_res(vm, {.type_name = "TRENCH_BASIC", .x = 100.0, .y = 200.0, .facing = 30.0},
+                          {.ok = true, .reason = "Success", .code = 0.0})) {
+        return 102;
+    }
+    w.tactical_region_id = 32U;
     const auto bad_chars = make_place_args({.type_name = "BAD TYPE!"});
     const auto bad_type = make_place_args({.type_name = "NO_SUCH_TYPE"});
     const auto non_struct = make_place_args({.type_name = "INFANTRY_UNIT"});
@@ -1119,10 +1147,11 @@ inline int verify_step4_placement_check(fake_step3::FakeVm& vm) {
         return ref_rc;
     }
     const int snap_before = w.find_snap_calls;
+    constexpr float kWantSnapRad = 120.0F * 0.017453292519943295F;
     if (!expect_place_res(vm, {.type_name = "TRENCH_BASIC", .x = 100.0, .y = 200.0, .facing = 30.0},
                           {.ok = true, .reason = "Success", .code = 0.0}) ||
-        w.last_place_rz != 120.0F || w.last_place_flag0 != 1U || w.last_place_flag1 != 1U ||
-        w.find_snap_calls != snap_before + 1) {
+        w.last_place_rz != 120.0F || w.last_place_flag0 != 1U || w.last_place_flag1 != 1U || !w.last_snap_ignore_null ||
+        std::fabs(w.last_snap_rad - kWantSnapRad) > 1e-4F || w.find_snap_calls != snap_before + 1) {
         return 105;
     }
     if (!expect_place_res(vm, {.type_name = "BUNKER_FREE", .x = 100.0, .y = 200.0, .facing = 0.0},

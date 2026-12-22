@@ -218,6 +218,7 @@ constexpr bool bounded_offsets(const CarryoverSpec& out) {
     };
     const auto off = [&out](OffId id) { return out.offsets[static_cast<std::size_t>(id)]; };
     const bool upper_ok = std::ranges::all_of(kLimits, [&](auto pair) { return off(pair.first) < pair.second; });
+    // Entity header fields occupy [0, 0x38) and the trailing ignore-set header occupies at least 0x60 bytes.
     return upper_ok && off(OffId::kDmgSecondaryVt) > 0UL && off(OffId::kDmgCtxFlags) >= 4UL &&
            off(OffId::kTrenchSecondaryVt) > 0UL && off(OffId::kGoId) >= 8UL && off(OffId::kGoFlags) >= 8UL &&
            off(OffId::kPlaceEntSet) >= 0x38UL && off(OffId::kPlaceEntSize) >= off(OffId::kPlaceEntSet) + 0x60UL &&
