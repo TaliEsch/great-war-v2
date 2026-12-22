@@ -2,6 +2,7 @@
 
 ## Active rules
 
+- **22 Dec · Tali via Claude, 10:25 UTC. Deep Front first.** It has first call on game time once the final upkeep run (P127c) releases. Each milestone meets the 48-hour growth rule once, when an independent evaluator passes it in the game: (1) a whole trench network moves with its links, facing and damage; (2) a full battle on Ornes with reinforcements and a working opponent; (3) Bezonvaux → Ornes → Bezonvaux restores every work; (4) a push back, and the other side attacking; (5) a paid turn of a captured trench. Milestones are not mechanics: the 14 count rises only when Deep Front passes as a whole. Nothing earlier counts retroactively, and no gate is lowered.
 - **22 Dec · Tali via Claude, 10:20 UTC. Repeated setup failures, all tests.** After two setup failures of the same kind, no third run until the cause is fixed and rehearsed.
 - **22 Dec · Tali via Claude, 09:36–09:45 UTC.** Bezonvaux → Ornes moves **560 rows** (22,400 units, three steps), not 440 or 600. The same [map layout](docs/designs/map-layout.md) applies to every Depth 1+ map: captured HQ near its back edge, equal 5 v 5 entrances, attacker flags closer to no man’s land. Depth 0 carries nothing in. This supersedes the 30–40% overlap for new maps. Never slice a captured work. Offline first, lead review before any bake.
 - [21 Dec](#21-dec--generic-engine-hooks): put gameplay decisions in Lua and data, not in the engine hooks. Preserve tested pins.
