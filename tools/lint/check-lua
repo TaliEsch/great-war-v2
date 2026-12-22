@@ -69,6 +69,9 @@ probes=(
     mod/Data/luaversions/current/lua/MapScripts/V2_Commission.lua
     tools/lua/V2_TESTClaims.lua
     mod/Data/luaversions/current/lua/MapScripts/V2_Upkeep.lua
+    tools/lua/V2_TESTBeach.lua
+    tools/lua/V2_TESTLanding.lua
+    tools/lua/V2_TESTPaint.lua
 )
 "$lua" tools/lint/selene-std.lua "$out" "${probes[@]}" "${files[@]}"
 # Resolve custom standards only in private scratch, not from the project tree.
@@ -354,6 +357,21 @@ done
 forbid 28 'return PGServer'
 forbid 29 'return V2Engine.Consume_Tactical_Return'
 
+accept 46 'return V2Engine.KV_Set("c3.paint", "x"), V2Engine.KV_Get("c3.paint")'
+for bad in PGGame PGServer require V2Engine.Check_Structure_Placement V2Engine.KV_Clear V2Engine.KV_Del V2Engine.Set_Native_Recreate; do
+    forbid 46 "return $bad"
+done
+accept 44 'return PGGame.Get_Player_Supply(1)'
+accept 45 'return V2Engine.Check_Structure_Placement("A",1,1,1,90)'
+reject incorrect_standard_library_use 'return V2Engine.Check_Structure_Placement("A",1,1,1)' check_selene 45 -
+for i in {0..44}; do forbid "$i" 'return V2Engine.Check_Structure_Placement'; done
+for i in 44 45; do
+    for bad in PGServer.Request_Create_Structure PGServer.Kill_Object V2Engine.Set_Object_Health V2Engine.KV_Set V2Engine.Set_Native_Recreate; do
+        forbid "$i" "return $bad"
+    done
+done
+forbid 45 'return PGServer'
+forbid 32 'return PGGame.Get_Player_Supply'
 accept 30 'return V2Engine.Set_Native_Recreate(false, 32, 2)'
 reject incorrect_standard_library_use 'return V2Engine.Set_Native_Recreate(false)' check_selene 30 -
 accept 31 'return MapData.Override_Victory_Value'

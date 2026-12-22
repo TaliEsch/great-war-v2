@@ -2,7 +2,8 @@
 local host_fixture, confirm, support = dofile('tools/lua/harness.lua')
 local path, source = arg[1] or 'mod/Data/luaversions/current/lua/', arg[2]
 local load, sandbox, restricted, engine = host_fixture(source)
-local second = ({ deepfront = true, c3 = true, c4 = true, c5 = true, c6 = true })[arg[3]] == true
+local second = ({ landing = true, deepfront = true, c3 = true, c4 = true, c5 = true, c6 = true })[arg[3]]
+    == true
 local function noop() end
 local function no()
     return false

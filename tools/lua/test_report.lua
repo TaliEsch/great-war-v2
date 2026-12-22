@@ -69,7 +69,12 @@ end
 
 local function imports(confirm, env, root, path, load, damaged, source)
     env.require = function(key)
-        if key == 'MapScripts.V2_TESTClaims' then
+        if key == 'MapScripts.V2_TESTBeach' then
+            return load(root .. 'V2_TESTBeach.lua', env)
+        elseif key == 'MapScripts.V2_TESTPaint' then
+            confirm(env.V2Engine.roster)
+            return load(root .. 'V2_TESTPaint.lua', env)
+        elseif key == 'MapScripts.V2_TESTClaims' then
             confirm(env.V2Engine.roster)
             return load(root .. 'V2_TESTClaims.lua', env)
         elseif key == 'MapScripts.V2_TESTSettlement' then
@@ -613,7 +618,141 @@ local function network(context, trial, fault)
     shared_receipts(result, boot, log, fault, confirm)
 end
 
+local invalid = {
+    ['broken API'] = {},
+    ['false success'] = { false, 'Success', 0 },
+    ['wrong code'] = { true, 'Success', 2 },
+    ['wrong reason'] = { true, 'Not Snapped', 0 },
+    ['partial code'] = { false, 'Not Snapped', 2.5 },
+    ['empty reason'] = { false, '', 2 },
+}
+
+local function query(context, link, log, fault)
+    local root, confirm = context.root, context.confirm
+    local load, sandbox, restricted = context.host(context.source)
+    local env = restricted and restricted:new():get_sandbox_env() or sandbox()
+    local _, _, _, _, _, objects = context.field(env, context.factory, link, fault)
+    local seen, queries = {}, 0
+    function link.Check_Structure_Placement(name, id, x, y, angle)
+        queries = queries + 1
+        link.created = queries
+        confirm(id == 11 and not seen[name])
+        seen[name] = { x, y, angle }
+        if fault == 'moved' then
+            objects[3].x = 0
+        end
+        local bad = invalid[fault]
+        if bad then
+            return bad[1], bad[2] or 'ERR_READ', bad[3]
+        end
+        if name == 'TRENCH_SPUR_MG_GERMAN_03' then
+            return false, 'Not Snapped', 2
+        end
+        return true, 'Success', 0
+    end
+    imports(confirm, env, root, context.path, load, false, context.source)
+    env.FillTrenchDataByInstance = function()
+        error('stock fort')
+    end
+    load(root .. 'V2_TESTGround.lua', env)('ADVANCE')
+    load(root .. 'V2_TESTLanding.lua', env)(load(root .. 'V2_TESTWork.lua', env))
+    env.FillTrenchDataByInstance()
+    env.FillTrenchDataByInstance()
+    if fault then
+        confirm(log[#log] == 'C3 grid failed', fault)
+        local expected = invalid[fault] and 1 or ({ charged = 5, moved = 5 })[fault] or 0
+        confirm(queries == expected, fault)
+        return
+    end
+    local trace = table.concat(log, ';')
+    confirm(log[#log] == 'C3 grid unchanged pass=4 blocked=1', trace)
+    confirm(trace:match('C3 grid before hq=2 sockets=4 .-C3 grid result .-C3 grid after hq=2 sockets=4 '))
+    confirm(not trace:find('C3 grid early', 1, true))
+    confirm(
+        queries == 5
+            and seen.COMMUNICATION_TRENCH_TRIANGLE_TEST_03
+            and seen.TRENCH_SPUR_OBS_BALLOON_CP
+            and seen.TRENCH_SPUR_MORTAR_GERMAN
+    )
+    local site = seen.FIRING_TRENCH_BASIC
+    confirm(site[1] == 3380 and site[2] == -7580.0078125 and site[3] == 269.97802734375)
+end
+
+local function capture_grid(context, link, fault)
+    local confirm = context.confirm
+    branches(link)
+    local problem = fault == 'bad mask' and fault or nil
+    local map =
+        battle(confirm, context.path, context.source, link, problem, context.host, context.factory, true)
+    map.Override_Victory, map.Override_Victory_Value = true, fault == 'loss' and 3 or 7
+    map.SideAInfo.CPoints = { CPointsMax = 6, CPointsOwned = 6 }
+    map.SideBInfo.CPoints = { CPointsMax = 6, CPointsOwned = 0 }
+    link.cache()
+    local sample = link.KV_Get('c3.paint')
+    if fault == 'lost' then
+        confirm(link.KV_Del('c3.paint'))
+    elseif fault == 'crossed' then
+        link.KV_Set('c3.paint', sample .. '\n')
+    end
+    return sample
+end
+
+local function landing(context, trial, fault, arrival)
+    local confirm = context.confirm
+    local link, log, settle = mailbox(confirm)
+    local requests = 0
+    link.roster = true
+    function link.Set_Native_Recreate(enabled, region, depth)
+        requests = requests + 1
+        confirm(enabled == false and region == 32 and depth == 2)
+        return true
+    end
+    local function boot(saved)
+        return trial({
+            probe = context.root .. 'V2_TESTAdvance.lua',
+            saved = saved,
+            reload = saved ~= nil,
+            link = link,
+            roster = true,
+        }).V2_TESTSave
+    end
+    local saved = boot(nil)
+    local sample = capture_grid(context, link, fault)
+    settle()
+    local returned = boot(saved)
+    if fault then
+        confirm(not link.KV_Get('c3.paint') and not link.KV_Get('c3.ticket'))
+        confirm(requests == 0 and log[#log] == 'C3 campaign failed', fault)
+        return
+    end
+    confirm(
+        requests == 1 and link.KV_Get('c3.ticket') == 'R32_61' and link.KV_Get('c3.paint') == sample,
+        log[#log]
+    )
+    confirm(log[#log - 1] == 'C3 rear 6 2' and sample:match('^Rear:'))
+    if arrival then
+        query(context, link, log, arrival ~= true and arrival or nil)
+    end
+    boot(returned)
+    confirm(requests == 1 and not link.KV_Get('c3.paint') and not link.KV_Get('c3.ticket'))
+end
+
 local function special(context, trial, mode)
+    if mode == 'landing' or not context.source then
+        landing(context, trial)
+        for _, problem in ipairs({ true, 'lost HQ', 'old', 'third', 'charged', 'moved', 'reload' }) do
+            landing(context, trial, nil, problem)
+        end
+        for problem in pairs(invalid) do
+            landing(context, trial, nil, problem)
+        end
+        for _, fault in ipairs({ 'loss', 'lost', 'bad mask', 'crossed' }) do
+            landing(context, trial, fault)
+        end
+        if context.source then
+            return true
+        end
+    end
     local source = context.source
     if mode == 'c2' or not source then
         network(context, trial)
@@ -669,12 +808,13 @@ return function(trial, confirm, path, source, host_fixture, factory, revisit, ad
         source = source,
         host = host_fixture,
         factory = factory,
+        field = advance and advance.field,
     }
     if special(context, trial, mode) then
         return
     end
     if advance then
-        advance(trial, confirm, root, source, host_fixture, factory, mailbox, function(link, fault, damaged)
+        advance.run(trial, confirm, root, source, host_fixture, factory, mailbox, function(link, fault, damaged)
             return battle(confirm, path, source, link, fault, host_fixture, factory, true, damaged)
         end, path, imports, mode)
         if source then

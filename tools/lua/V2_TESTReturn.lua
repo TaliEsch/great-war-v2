@@ -49,6 +49,12 @@ function V2_TESTReceive(link, onward)
         return transfer and returned == true and link.KV_Get('c3.start')
     end
     local first = first_packet()
+    local function claims()
+        if cfg.roster and onward and returned == true then
+            return link.KV_Get('c3.paint')
+        end
+    end
+    local paint = claims()
     assert(link.KV_Clear() == true, 'uncleared report')
     local function empty_load()
         if cfg.held then
@@ -128,6 +134,14 @@ function V2_TESTReceive(link, onward)
             account(assert(sites, 'no shared history'))
         end
     end
+    local function network(original)
+        receipt('C2 network', original, slot.data.opening.rows)
+        if onward then
+            local sites = rule.landing(paint, slot.data.opening, slot.data.report, ticket, cfg, runtime.util)
+            assert(link.Log('INFO', 'C3 rear ' .. #sites.works .. ' ' .. #sites.inside) == true, 'no rear')
+            onward(link, ticket, original, text, paint)
+        end
+    end
     local function crossing()
         if not transfer or not (returned or cfg.restart) then
             return
@@ -138,7 +152,7 @@ function V2_TESTReceive(link, onward)
             check_strip()
         end
         if cfg.roster then
-            receipt('C2 network', original, slot.data.opening.rows)
+            network(original)
             return
         end
         if cfg.restart then

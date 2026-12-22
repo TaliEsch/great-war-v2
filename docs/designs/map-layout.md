@@ -1,0 +1,71 @@
+# Deep Front map layout rule (Tali, 22 Dec 2026)
+
+Applies to every **Depth 1 or deeper** map, for either side attacking. Worked example: Ornes, not yet reviewed or played. "Attacker" is the side that won the previous field; "back edge" is its own edge.
+**Depth 0 maps are exempt** from the captured-ground points (1, 2 and 6), because nothing carries into them. Every other point applies to them too.
+
+1. **Shift: three steps, on every map.** On a 20x25 field (31,040 units of play), move 560 rows (22,400 units). On other sizes, use the whole grid step nearest 72% of the playing depth.
+2. **HQs.** The attacker takes over the captured HQ, about 2,300 to 4,000 units from its back edge. Bezonvaux lands at 5,540, the far end of the stock range, which is accepted. The two HQs stand 21,600 to 30,100 units apart, as on stock maps. Move the defender's HQ if needed, never the captured one.
+3. **Entrances: 4 v 4, same pattern (Tali, 22 Dec).** Two on each side's back edge, and one on each side edge **in front of** that flank's flag: nearer no man's land than the flag, but inside its own side's ground. If a flank has two flags, use the front one. If it has none, line the entrance up with that side's nearest flag. **No entrance may ever stand in no man's land or enemy ground.** Keep it at least 800 units behind its own front line. If that leaves no room in front of the flag, put the entrance level with it, or behind it. **Never move a flag to make room for an entrance.** Drop a side entrance only as a last resort, and then drop the other side's matching one too. Every entrance needs a `MapSpawnZone`. The editor manual says it keeps other units out and protects arriving troops from being targeted, so never remove it. Stock maps have at least five per side, so 4 v 4 needs a game test.
+4. **Flags.** Two or three per side: the generator chooses to suit the land, with the same number for both sides. Follow [the stock limits](#stock-limits-for-hqs-and-flags). On depth maps the attacker's front flag sits closer to no man's land than the defender's.
+5. **Ground.** Buildable ground near 1.10:1 or closer, and 5,480 to 6,080 units between the front lines. Uneven height is fine and must be reported.
+6. **Captured trenches.** Ground beyond the back edge is left off the map. Any work across that edge, or touching the back strip, is left behind whole with its links; losing it from the deeper map is fine (Tali, 22 Dec). Never slice, move or shorten one to fit. **Left behind never means deleted:** the earlier map keeps its own record, and on return each work left behind must be back with the same place, type, facing, owner and damage. Shared works return in their latest condition. Fail the map chain if any is missing.
+7. **Real ground.** New terrain comes from real elevation and period map sources, and shared ground is copied exactly.
+8. **Picture.** Every candidate comes with an overview showing entrances, buildable ground, no-build areas, HQs, flags, front lines and captured ground.
+9. **Full no-build strip on all four edges, as on stock maps (Tali, 22 Dec).** That includes the back edge on captured ground, about 1,040 units deep. Set the inner edge of the two side strips from this map's trench grid, so at most 80 units remain between the end of the outermost legal trench and the strip. Infantry need about 120. The side strips may not cost a legal trench site. On Ornes that means about 1,140 units wide, up from 800. First battle test: infantry must not get round the end of a full trench line.
+
+If a map cannot meet a point, say which one and why, and stop for a decision. Do not quietly use a smaller shift. Nothing here is proven in the game yet: Ornes is the first test.
+
+## Generator procedure (Tali, 22 Dec 2026)
+
+**Two kinds of map.** A *depth map* is part captured ground (copied exactly) and part new ground. A *new tile* (Depth 0) is all new ground. The freedom below applies to new ground on both.
+
+1. **Terrain first.** Take real height, rivers, woods, roads and villages for the region (France: IGN height data and the 1820–1866 staff map; elsewhere the sources in the map study). Remove anything built after the war. Never reshape the land to make a site fit.
+2. **Then place HQs, flags and entrances to suit that land.** The generator chooses freely on new ground. Coordinates in earlier sketches are starting points, not targets. The captured HQ is the one fixed site.
+3. **HQs:** follow the stock limits below; the defender's may be well off centre. Prefer sheltered ground out of sight of the enemy line, such as behind a rise, a wood or a village, with a road close by. Not on an exposed crest, in a river bottom or boxed in.
+4. **Flags:** put each on something worth fighting for: a crossroads, village edge, wood edge, bridge, spur or hill. Do not line them up. Stagger them in depth and give each a different job.
+5. **No man's land** follows the land, not a ruled line, inside the gap in point 5 of the layout rule.
+6. **Limits stay firm.** Choose freely inside the stock limits. If good ground and a limit conflict, keep the limit and try the next site.
+7. **Compare at least three layouts** per map. Give the numbers and one plain sentence for why each HQ and flag sits where it does.
+
+## Stock limits for HQs and flags
+
+Measured 22 Dec from the HQ, flag and entrance files of all 13 stock campaign layouts (16 with variants). Distances are in game units.
+
+| | Stock range |
+|---|---|
+| HQ to its back edge | 1,540 to 5,540, usually 2,300 to 4,000 |
+| HQ across the map | from the middle to 9,700 off centre |
+| HQ to HQ | 21,600 to 30,100 |
+| HQs across the map from each other | opposite flanks, one central, or both on the same flank (maps 04 and 05 clearly) |
+| Flags per side | 2 or 3 |
+| Front flag | from the centre line itself (about 400 away) to 7,600 back, once 9,200 |
+| Deep flag | up to 12,400 from the centre line, level with the HQ or behind it |
+| Flag to side edge | at least 3,300 |
+| Entrances | 5 per side (6 on Vimy); ours are 4 by choice |
+
+- **Pattern:** often a rough half turn, never a strict mirror. The two sides' flags need not match in depth. Give each side a similar overall task, not identical positions.
+- **Good stock ideas to use:** both HQs on one flank with the flags on the other; HQs in opposite corners for a long diagonal battle; one flag almost on the centre line and one deep; a deep flag beside a back corner.
+- **Use the whole range.** Neighbouring maps must not share one template.
+- Uneven flag counts and a flag deep in enemy ground each appear in only one or two stock variants. Do not use them without Tali's agreement.
+- A flag near the centre line must still stand in its own side's ground: bend the front line round it, and keep point 5's gap.
+- On captured ground a deep flag must not touch a captured work.
+- Marches, from two maps only: own HQ to flag 0.27 to 0.61 of the map depth, enemy HQ to flag 0.55 to 1.09.
+
+## Woods, water and blocked ground
+
+Stock maps mark **0 to 17%** of the playing area as something other than clear ground; nine of the 13 layouts use 5% or more. They put much of it **in the middle, where the fighting is**: up to 28% of the ground within 5,000 units of the centre line. The two sides can differ, at most 11% against 2%. Marked ground comes as close as 200 units to a flag and 770 to an HQ. **Bezonvaux and the Ornes draft have none, so their woods are only scenery.** New maps should use real features:
+
+- **Large real woods → Dense Forest.** No trenches or tanks inside, and infantry hide there. Paint Brush first, a different context value per wood, then trim the Brush edge so tanks beside it do not hide.
+- **Rivers, ponds, quarries, large pits → Pit.** Nobody crosses, but everyone can see and shoot over it. Leave real bridges and fords open.
+- **Avoid** Steep, Cliff and Impassable inside the playing area. The manual warns that Steep and Impassable cause pathing trouble.
+- **Limits:** 0 to 17% of the playing area, up to 28% in the middle band. At least 200 units from a flag and 800 from an HQ. Every flag and HQ keeps at least two separate routes, one open to tanks. None on an entrance zone or captured work. Count buildable ground after subtracting it, and keep point 5's balance.
+- Use blocked ground to create choices: a covered infantry approach, a tank gap, a river that splits the front. Say what each patch is for.
+- On captured ground copy the earlier map's woods and water exactly.
+
+## Seasons and war years
+
+- **Seasons need no extra map.** The game sets snow, rain and tree season when the battle starts, from the campaign month: winter Dec–Feb, summer trees Mar–Aug, autumn Sep–Nov. Each map must use seasonal tree models and carry the rain, summer and winter picture settings. Never bake snow or autumn into the ground.
+- **War years do need extra terrain.** Stock has three looks: to the end of 1914, 1915–1916 and from 1917, selected by `AlternatesByDate`. Craters change real ground height, so textures alone cannot do it.
+- **Keep the extra files small.** Make one master map. A war-year version replaces only the terrain file. HQs, flags, entrances, trench ground, movement data and, where scenery allows, the object layer and minimap are shared. Untested until one version is loaded in game.
+- **Same layout in every year.** Keep new craters off HQs, flags, entrances, roads and captured-trench sites. Shared ground between two depths must match within the same war year.
+- **Order:** 1915–1916 look first, since that is what current tests use. Add the other two once a map is proven.
