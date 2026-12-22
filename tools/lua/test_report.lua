@@ -133,6 +133,13 @@ local function battle(confirm, path, source, link, failure, host_fixture, factor
         set.objects = { home, first, other, away }
         if link.roster then
             set.objects[5] = comm
+            local gun = failure == 'unknown spur' and 'UNKNOWN' or 'MG_GERMAN_03'
+            set.objects[6] = trench(20, 'TRENCH_SPUR_' .. gun, 1000, 10000)
+            set.objects[7] = trench(21, 'TRENCH_SPUR_MORTAR_GERMAN', 1610, 10000)
+            set.objects[8] = trench(22, 'TRENCH_SPUR_OBS_BALLOON_CP', 1100, 9000)
+            for i = 6, 8 do
+                set.objects[i].owner = b
+            end
         elseif link.connected then
             set.objects[5], set.objects[6] = west, east
         end
@@ -411,12 +418,53 @@ end
 local function same_network(result, boot, confirm)
     local data = result.root.slots.carry.data
     local rows = data.report.rows
-    confirm(#rows == 5 and rows[1]:find('15|H|F1|', 1, true) == 1)
+    confirm(rows[6]:match('^20|M03|F2|') and rows[6]:match('#0:19:0$'))
+    confirm(rows[7]:match('^21|T|F2|') and rows[7]:match('#$'))
+    confirm(rows[8]:match('^22|O|F2|') and rows[8]:match('#$'))
+    confirm(#rows == 8 and rows[1]:find('15|H|F1|', 1, true) == 1)
     confirm(rows[2]:match('#0:19:1$') and rows[4]:match('^16|H|F2|'))
-    confirm(rows[5]:match('^19|C03|F2|') and rows[5]:match('#1:13:0$'))
+    confirm(rows[5]:match('^19|C03|F2|') and rows[5]:match('#0:20:0,1:13:0$'))
     local again = boot(result).root.slots.carry.data
     for i, row in ipairs(rows) do
         confirm(row == data.opening.rows[i] and row == again.report.rows[i] and row == again.opening.rows[i])
+    end
+end
+
+local function branches(link, fault)
+    local reverse = { id = 13, point = 0 }
+    local branch = { id = 19, point = 1 }
+    function link.Get_Trench_Links(id)
+        if fault == 'unknown link' and id == 16 then
+            return nil, 'ERR_INCOMPLETE: trench neighbour missing reciprocal point'
+        elseif fault == 'partial code' and id == 16 then
+            return nil, 'ERR_INCOMPLETE9: not a valid code'
+        end
+        assert(id ~= 22, 'balloon queried')
+        if id == 20 and fault ~= 'extra end' then
+            return { { point = 0, links = { { id = 19, point = 0 } } } }
+        elseif id == 21 then
+            return { { point = 0, links = {} } }
+        end
+        local outward = id == 19 and { { id = 20, point = 0 } } or {}
+        local backward = id == 19 and fault ~= 'one way'
+        return {
+            { point = 0, links = id == 13 and { branch } or outward },
+            { point = 1, links = backward and { reverse } or {} },
+        }
+    end
+    return reverse
+end
+
+local function check_rejection(fault, log, confirm)
+    local codes = {
+        ['unknown link'] = '16 ERR_INCOMPLETE',
+        ['partial code'] = '16 UNKNOWN',
+        ['extra end'] = '20 INVALID_POINTS',
+    }
+    if codes[fault] then
+        confirm(log[#log - 2] == 'Line roster unreadable ' .. codes[fault], fault)
+        local row = fault == 'extra end' and '20|M03|F2|' or '16|H|F2|'
+        confirm(log[#log - 1]:find('Line roster rejected ' .. row, 1, true) == 1, fault)
     end
 end
 
@@ -434,21 +482,11 @@ local function network(context, trial, fault)
         }).V2_TESTSave
     end
     local saved = boot(nil)
-    local reverse = { id = 13, point = 0 }
-    local branch = { id = 19, point = 1 }
-    function link.Get_Trench_Links(id)
-        if fault == 'unknown link' and id == 16 then
-            return nil, 'ERR_MISSING'
-        end
-        local backward = id == 19 and fault ~= 'one way'
-        return {
-            { point = 0, links = id == 13 and { branch } or {} },
-            { point = 1, links = backward and { reverse } or {} },
-        }
-    end
+    local reverse = branches(link, fault)
     battle(confirm, context.path, context.source, link, fault, context.host, context.factory)
-    if fault == 'one way' or fault == 'unknown link' or fault == 'unknown comm' then
+    if fault and fault ~= 'broken' and fault ~= 'no opening' then
         confirm(not link.cache and log[#log] == 'C2 arm failed', fault)
+        check_rejection(fault, log, confirm)
         return
     end
     confirm(link.cache, log[#log])
@@ -477,7 +515,16 @@ local function special(context, trial, mode)
     local source = context.source
     if mode == 'c2' or not source then
         network(context, trial)
-        for _, fault in ipairs({ 'one way', 'unknown link', 'unknown comm', 'broken', 'no opening' }) do
+        for _, fault in ipairs({
+            'one way',
+            'unknown link',
+            'partial code',
+            'unknown comm',
+            'unknown spur',
+            'extra end',
+            'broken',
+            'no opening',
+        }) do
             network(context, trial, fault)
         end
         if source then
