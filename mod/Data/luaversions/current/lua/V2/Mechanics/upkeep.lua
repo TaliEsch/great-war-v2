@@ -13,18 +13,66 @@ local rule = {
     events = { quote = true, acknowledge = true, enemy = true, round = true, confirmed = true },
 }
 
--- A region still facing two enemy towns is one supply train, not two.
+-- Side 1 = Allied, 2 = German. Only the native signal uses 0 and 1.
 ---@param cfg UpkeepData
 ---@param owners string
----@param capture? integer
----@return integer, integer, string, string
-function rule.bills(cfg, owners, capture)
+local function holdings(cfg, owners)
     assert(#owners == #cfg.towns and not owners:find('[^12]'), 'incomplete ownership')
     local side = {}
     for i, town in ipairs(cfg.towns) do
         assert(not side[town], 'duplicate town')
         side[town] = owners:sub(i, i)
     end
+    return side
+end
+
+-- Record an actual change, not a choice, star loss or object-owner observation.
+-- Keep the last signal even when a recapture restores the opening side.
+---@param cfg UpkeepData
+---@param changes table<integer, boolean>
+---@param town integer
+---@param faction integer
+function rule.transfer(cfg, changes, town, faction)
+    assert(faction == 0 or faction == 1, 'unknown faction')
+    local opening = holdings(cfg, cfg.opening)
+    assert(opening[town], 'unknown town')
+    local previous = changes[town]
+    if previous == nil then
+        previous = opening[town] == '1'
+    end
+    assert(type(previous) == 'boolean' and previous ~= (faction == 0), 'not a transfer')
+    changes[town] = faction == 0
+end
+
+-- Reconcile only at a checkpoint, not inside the signal: stock may run second.
+-- The stock table is the same evidence, not an independent ownership census.
+---@param cfg UpkeepData
+---@param changes table<integer, boolean>
+---@param stock table<integer, boolean>
+---@return string
+function rule.front(cfg, changes, stock)
+    local side = holdings(cfg, cfg.opening)
+    for town, allied in pairs(changes) do
+        assert(side[town] and type(allied) == 'boolean' and stock[town] == allied, 'unconfirmed transfer')
+        side[town] = allied and '1' or '2'
+    end
+    for town, allied in pairs(stock) do
+        assert(changes[town] == allied, 'missed transfer')
+    end
+    local owners = {}
+    for i, town in ipairs(cfg.towns) do
+        owners[i] = side[town]
+    end
+    return table.concat(owners)
+end
+
+-- A region still facing two enemy towns is one supply train, not two.
+---@param cfg UpkeepData
+---@param owners string
+---@param capture? integer
+---@return integer, integer, string, string
+function rule.bills(cfg, owners, capture)
+    local side = holdings(cfg, owners)
     if capture then
         assert(side[capture] == '2', 'not a German town')
         side[capture] = '1'

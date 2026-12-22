@@ -206,6 +206,61 @@ local function synthetic(cfg)
     join(32, 33)
     join(13, 33)
 end
+-- Verify both attack estimates against the actual resulting lines, not just
+-- equal totals. The private replay calls stock's ownership handler directly.
+local function territory(e, cfg, rule, source, confirm)
+    local manager = e.TGWStrategicEventManager
+    local function campaign(town, allies, central)
+        local changes, stock = {}, {}
+        local function read()
+            return rule.front(cfg, changes, stock)
+        end
+        local function change(faction)
+            rule.transfer(cfg, changes, town, faction)
+            confirm(not pcall(read))
+            if source then
+                local receiver = {
+                    PlayerFaction = 'Faction1_Strategic',
+                    ConqueredRegions = stock,
+                    BelgianRegions = {},
+                    PlayerActionEventsTriggered = {},
+                    StartStrategicEvent = function(_, name)
+                        confirm(name == (faction == 0 and 'EVENT_PLAYER_19' or 'EVENT_PLAYER_20'))
+                    end,
+                }
+                manager.OnRegionOwnershipChanged(
+                    { RegionID = town, FactionType = faction },
+                    { self = receiver }
+                )
+            else
+                stock[town] = faction == 0
+            end
+            confirm(not pcall(rule.transfer, cfg, changes, town, faction))
+        end
+        local opening = read()
+        local a, b, allied, german = rule.bills(cfg, opening, town)
+        confirm(opening == cfg.opening and a == allies and b == central)
+        change(0)
+        local after = read()
+        local c, d, first, second = rule.bills(cfg, after)
+        confirm(after ~= opening and c == a and d == b and allied == first and german == second)
+        confirm(not pcall(rule.bills, cfg, after, town))
+        change(1)
+        confirm(read() == opening and changes[town] == false and stock[town] == false)
+        confirm(not pcall(rule.front, cfg, changes, {}) and not pcall(rule.front, cfg, {}, stock))
+        confirm(not pcall(rule.front, cfg, { [town] = 1 }, { [town] = 1 }))
+        confirm(not pcall(rule.transfer, cfg, {}, town, 2))
+    end
+    campaign(20, 120, source and 120 or 112)
+    campaign(32, 128, source and 136 or 112)
+    if source then
+        campaign(85, 128, 136)
+        campaign(38, 120, 120)
+        campaign(39, 128, 128)
+    end
+    confirm(not pcall(rule.transfer, cfg, {}, 999, 0))
+    confirm(not pcall(rule.front, cfg, { [999] = true }, { [999] = true }))
+end
 local function bind(e, f, source, confirm)
     local g, s, m = e.PG_Import('Libs.PGGame'), e.PG_Import('Libs.PGServer'), e.PG_Import('Design.Misc')
     g.Get_Instance_Name = function()
@@ -390,6 +445,7 @@ return function(trial, confirm, source)
         confirm(f.dialogs[1] == 'TEXT_V2_UPKEEP_QUOTE' and #f.dialogs == 1, table.concat(marks, ';'))
         local rt, cfg = e.V2_LoadRuntime()
         gates(source, confirm, rt.modules[1].rule, cfg)
+        territory(e, cfg, rt.modules[1].rule, source, confirm)
         confirm(#cfg.towns == (source and 105 or 30))
         charge_enemy(f)
         f.round = 19
