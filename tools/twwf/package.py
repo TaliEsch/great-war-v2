@@ -967,6 +967,7 @@ RELOAD_GUIDE = "docs/tests/restart.md"
 ROSTER_GUIDE = "docs/tests/roster.md"
 CARRY_GUIDE = "docs/tests/carry.md"
 COMMISSION_GUIDE = "docs/tests/commission.md"
+UPKEEP_GUIDE = "docs/tests/quartermaster.md"
 BREAD_GUIDE = "docs/tests/bread.md"
 TOKEN_GUIDE = "docs/tests/token.md"
 TOKEN_PIN = (
@@ -1598,8 +1599,8 @@ def roster_archive(rev, out, validate):
     files = _offer_observer(rev, "Carry")
     _register_probe(rev, _allied_instance(), files, "Return", [Path(FRONT_LEAVES).name])
     folder = LUA + "MapScripts/"
-    script = "tools/lua/V2_TESTLinks.lua"
-    files[folder + Path(script).name] = snapshot(rev, [script])[script]
+    scripts = snapshot(rev, ["tools/lua/V2_TESTLinks.lua", "tools/lua/V2_TESTClaims.lua"])
+    files.update({folder + Path(key).name: content for key, content in scripts.items()})
     entry = folder + "V2_FrontA.lua"
     observer = b"require('MapScripts.V2_TESTWork'))"
     require(files[entry].count(observer) == 1)
@@ -2037,13 +2038,15 @@ def turn_stock(src):
     )
 
 
-def _allied_files(rev, rule, binding_name):
+def _allied_files(rev, rule, binding_name, *, objects=True):
     name = _allied_instance()
     event = f"Data/XML/V2_{rule.title()}.xml"
     entry = f"Data/XML/V2_{binding_name}.xml"
     label_source = f"mod/Data/Text/V2_{rule.title()}.tsv"
     modules = (*CORE_MODULES, f"Mechanics/{rule}", f"Mechanics/{rule}Data")
-    paths = [META, event, entry, LUA + f"MapScripts/V2_{rule.title()}.lua", *(f"{LUA}V2/{m}.lua" for m in modules)]
+    paths = [META, entry, LUA + f"MapScripts/V2_{rule.title()}.lua", *(f"{LUA}V2/{m}.lua" for m in modules)]
+    if objects:
+        paths.append(event)
     blobs = snapshot(rev, [label_source, *("mod/" + path for path in paths)])
     files = {path: blobs["mod/" + path] for path in paths}
     (binding,) = ET.fromstring(files[entry])
@@ -2053,6 +2056,8 @@ def _allied_files(rev, rule, binding_name):
     links = ET.Element("ModConfigs")
     config = ET.SubElement(links, "ModConfig")
     for group, key in (("AdditionalGameObjectXMLFiles", event), ("AdditionalInstancesXMLFiles", entry)):
+        if key not in files:
+            continue
         ET.SubElement(ET.SubElement(config, group), "Entry").text = Path(key).name
     files[CONFIG] = xml_bytes(links)
     files[CSV] = english_table(fallback_labels(blobs[label_source]))
@@ -2120,6 +2125,50 @@ def commission_archive(rev, out, validate):
         "ALLIED    /    1916",
     )
     return _test_archive(rev, out, files, "commission", validate)
+
+
+FRONTS_DIGEST = "d17ca7a01586585bd83e8b002f27fb600e47bb222e746be2beffbc3e58c8acdf"
+
+
+def _upkeep_rows(root, edges):
+    """Bill each exposed town only once. No seed data overrides live ownership."""
+    towns = set(_commission_towns(root))
+    regions = {int(node.get("Id")): node for node in root}
+    rows = []
+    for number, node in sorted(regions.items()):
+        if number not in towns:
+            rows.append(f"'{number}:0:'")
+            continue
+        owner = DEPOT_FACTIONS.index(node.findtext("StartingOwnerFaction").strip()) + 1
+        peers = sorted(b for a, b in edges if a == number and b in towns)
+        require(peers and all(b != number and (b, number) in edges for b in peers))
+        rows.append(f"'{number}:{owner}:{','.join(map(str, peers))}'")
+    return ("{ " + ", ".join(rows) + " }").encode()
+
+
+def _upkeep_graph(xml):
+    regions = (xml / "Strategic/Regions_1916.xml").read_bytes()
+    require(digest(regions) == REGION_DIGEST)
+    require(digest((xml / "Objects/Strategic/Strategic_Regions.xml").read_bytes()) == FRONTS_DIGEST)
+    variant = import_module("tools.maps.variant")
+    return _upkeep_rows(ET.fromstring(regions), variant.neighbours(xml))
+
+
+def upkeep_archive(rev, out, validate):
+    """One campaign binding. No regional, research or AI objects in this kit."""
+    files = _allied_files(rev, "upkeep", "Quartermaster", objects=False)
+    key = LUA + "V2/Mechanics/upkeepData.lua"
+    stub = b"{ '1:1:2', '2:2:1', '3:0:' }"
+    require(files[key].count(stub) == 1)
+    files[key] = files[key].replace(stub, _upkeep_graph(WORK / "game/ModTools/src/xml"))
+    _test_identity(
+        files,
+        "upkeep",
+        "Compare the cost of holding Thionville or Metz before an attack.",
+        "FRONTLINE UPKEEP",
+        "ALLIED    /    1916",
+    )
+    return _test_archive(rev, out, files, "upkeep", validate)
 
 
 def bread_archive(rev, out, validate):
@@ -2201,6 +2250,7 @@ def _test_archive(rev, out, files, name, validate):
         "sites": SITES_GUIDE,
         "joints": JOINTS_GUIDE,
         "drill": DRILL_GUIDE,
+        "upkeep": UPKEEP_GUIDE,
         "bread": BREAD_GUIDE,
         "commission": COMMISSION_GUIDE,
         "token": TOKEN_GUIDE,

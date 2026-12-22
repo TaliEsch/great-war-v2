@@ -1,0 +1,13 @@
+# P122 · Depot works · 21 Dec 2026 UTC
+- **May never reached Continue.** The instance could not open the private starting regions file. Resolve that lookup before testing whether a paid depot stays locked; no claim that it alone caused the stall.
+- One isolated RESUMED offline 30 min, build 17044257, `b6b2fbefdd44` commission (`4be68bcd…`, 18/18, 16 mod files). Runner 18–28/201–203 focus yes→no +6→yes +8, restart yes throughout. Both +150 menus, no notice observed or answered.
+- Phase 3–25: fresh front checks, checked manager none Loaded, A02–03 one activation/restart. B02 explicit tooltip, B03 General V2_TEST commission DEPOT WORKS alone Loaded. Sole server watch armed 18:38:25.275 through abort.
+- Checked Allied Soldier May 1916 with 1,400 s left; step 2 rematched before sending. Begin 18:38:56.596, `auto-campaign-end` loading at :59.770. After ≥60 s quiet C01–03 at 18:40:01/18:41:00/18:41:16 still loading, identical preview hashes, full hashes differ.
+- C=LogFile_0, S=InstanceServerLog_Client0, I=InstanceLog_16000. Mod_Log_0 and Mod_Log_Client0:34–36 both list regions, Commission and Works XML. Works C725/S263070, constructing effect and ready depot types C1091/1471, text Mod_Log_0:39–44.
+- C7959/8207, S263159–60, I62454 stock Allied 01. **InstanceErrorLog_16000:5467 and I62492–93** at 18:39:00.928: open failed for `Data/XML/Strategic/V2_Regions_1916.xml`; no successful read established.
+- I62898/63401/63850 binary opens stock TGWStrategicAI, V2_Commission and stock strategic victory. No competing commander seen. Mod_Log_16000:1–9 resolves modules, not proof of `V2 depot new` (not found).
+- MBL_Log_16000:51–53/65–130 human 6,000 Gold/2,000 Supply/1 RP, intro, Belgium chain 01, grant event and OBJ_300; MBL_Log_0:125–126 May round 18. No playable map, briefing, town checks, purchases, depot receipts, autosave chain or End Turns.
+- C11975–87 last load progress 40%, bake 0, client log ends 18:39:10.351. I64066–64686: 22 timeout pause sends 18:39:34.524–18:41:23.321. No later input after Begin.
+- S261922/262537 starts, 30+30 archive misses; server errors 1382–85 APFINFO 2+2. Final C 31 archive misses, APFINFO 2 (670/674), first client overwritten, unknown. One TestMap_03 ClickScript search I62444–49, symbol echo instance error 5466.
+- Lobby failure C7558, one packet split I63047, 10 PostFx, 12 cursor and 8 renderer texture errors. No current Lua error or assertion found. Runner 598–604 summary and 66/66 names/hashes checked 18:31:58.307–18:42:33.738.
+- Uncertain load progress: phase 34 STOP flushed 18:41:23.386, no further captures. Runner 527–531/594–597 acknowledged shutdown 75, not normal exit; client out 18:41:25, drain confirmed, peak 70.750°C, mod removed, restoration confirmed. No retry.
