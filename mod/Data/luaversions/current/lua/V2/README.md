@@ -1,5 +1,6 @@
 # V2 · campaign observer, relief and forward defence
 ## Interface
+- `Hooks.billing(rt,root,event)` dispatches through Core. Return a payment only on a new armed → central or paid → allies transition. Never pay from restored requests. The isolated [Upkeep adapter](../MapScripts/V2_Upkeep.lua) confirms both wallets before dispatching `confirmed`.
 - `Hooks.briefing(rt,root,event)` dispatches only shown, closed and ready through Core. Return the phase and at most one request name to the isolated Bread entry. Do not infer payment.
 - Offline only: `Reserve.install(rt,manager,Picket.reader(host,report),active)` on one fresh tactical commander before purchases. Single enabled `block` rule; give the host the same `blockData` as `cfg`. No live entry in this module.
 - [Handover](../MapScripts/V2_Handover.lua) calls `Hooks.battle(runtime,adapter)` for `phase`, `setup`, `tick`, `choice` and `close` callbacks.
@@ -9,7 +10,6 @@
 - Modules are ordered `{rule=...,data=...}` pairs; see `Mechanics/README.md`.
 - `Config.lua` sets default-off enablement, schema and budgets. Log uses `log_prefix` (default `V2 memory `).
 - `tools/check` exercises `tools/lua/front_memory.lua`; `tools.observer` adds private stock sources.
-
 ## Invariants
 - Match a single paid German regular to its still untouched deployment handle and both roster records. No focus, assignment or combat. Only fresh May 1916 campaign defence on the selected leaf; enforce German ownership of both points and guarded HQ. Sample visible spotted infantry and armour only. Exclude manual attack rows by handle; missing anchors or stale purchases decline just this allocation.
 - Only the strategic VM uses `V2_State`. Never infer shared globals or use a profile as storage.

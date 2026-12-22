@@ -94,6 +94,9 @@ local function check_extractor(signals, name, fields)
     }
     local decode = setfenv(assert(loadstring('return ' .. code, '=' .. name)), env)()
     local result = decode(slots)
+    if not next(fields) then
+        confirm(not next(result), name)
+    end
     for _, field in ipairs(fields) do
         assert(result[field[1]] == field[3], name .. '.' .. field[1])
     end
@@ -119,6 +122,7 @@ if source then
     local file = assert(io.open(source .. 'pglua/Utils/GameSignals.lua', 'rb'))
     local signals = file:read('*a')
     file:close()
+    check_extractor(signals, 'ServerAITurnStart', {})
     check_extractor(signals, memory_signals.round, { { 'Round', 'double', 19 } })
     check_extractor(
         signals,
@@ -156,6 +160,26 @@ local function check_probe(e)
             and (name == 'Main' or name:match('^V2_TEST') or name:match('^V2_Bread'))
         then
             confirm(not debug.getupvalue(value, 1), name)
+        end
+    end
+end
+local function start_upkeep(options, e, subscriptions)
+    e.PG.IsLoad = options.restore ~= nil
+    options.upkeep(e)
+    load(path .. 'MapScripts/V2_Upkeep.lua', e)
+    for name, f in pairs(e) do
+        if
+            type(f) == 'function'
+            and (name == 'Main' or name:match('^V2_') and (source or name ~= 'V2_StockMain'))
+        then
+            confirm(not debug.getupvalue(f, 1), name)
+        end
+    end
+    if options.restore then
+        e.V2_State = options.restore
+        -- Loaded games restore the two subscriptions; registering again is a bug.
+        for kind, signal in pairs({ enemy = 'ServerAITurnStart', round = memory_signals.round }) do
+            subscriptions[kind] = { name = signal, handler = e.V2_Signal, params = { kind = kind } }
         end
     end
 end
@@ -268,9 +292,9 @@ local function trial(options)
             e.TGWStrategicEventManager = { CampaignInstances = { CAMPAIGN_STRATEGIC_ALLIES_01 = 3 } }
             e.Main = function()
                 stock_calls = stock_calls + 1
-                if options.bread then
+                if options.bread or options.upkeep then
                     local m = e.TGWStrategicEventManager
-                    m.PlayerID, m.PlayerFaction = 1, 'Faction1_Strategic'
+                    m.PlayerID, m.PlayerFaction, m.AIPlayer = 1, 'Faction1_Strategic', 2
                     m.PlayerTurnActive, m.TutorialActive = true, false
                     m.StartingTurn, m.EventTurnTracker, m.StoredPlayerEvents = round, round, {}
                 end
@@ -307,7 +331,11 @@ local function trial(options)
     end
     function e.require(key)
         assert(
-            not loaded[key] or ((e.PG.IsLoad or options.bread or options.commission) and key:match('^V2%.')),
+            not loaded[key]
+                or (
+                    (e.PG.IsLoad or options.bread or options.commission or options.upkeep)
+                    and key:match('^V2%.')
+                ),
             key
         )
         loaded[key] = true
@@ -320,6 +348,12 @@ local function trial(options)
             value.enabled = not options.off
         end
         return value
+    end
+    if options.upkeep then
+        start_upkeep(options, e, subscriptions)
+        e.Main()
+        confirm(stock_calls == 1)
+        return e, markers, subscriptions
     end
     if options.probe then
         e.PG.IsLoad, e.V2_TESTSave, e.V2Engine = options.reload, options.saved, options.link
@@ -478,6 +512,12 @@ local function trial(options)
     return e, send, advance, reload, calls, markers, snapshot
 end
 local function campaign_test()
+    if not source or arg[3] == 'upkeep' then
+        dofile('tools/lua/test_upkeep.lua')(trial, confirm, source)
+        if source then
+            return true
+        end
+    end
     if not source or arg[3] == 'commission' then
         dofile('tools/lua/test_commission.lua')(trial, confirm)
         if source then

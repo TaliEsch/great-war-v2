@@ -52,6 +52,26 @@ files['mod/Data/luaversions/current/lua/MapScripts/V2_Bread.lua'] = {
             CampaignInstances = {fields = {'CAMPAIGN_STRATEGIC_ALLIES_01'}}}}
     }
 }
+files['mod/Data/luaversions/current/lua/MapScripts/V2_Upkeep.lua'] = {
+    globals = {'Main','V2_Acknowledge','V2_Bill',
+             'V2_Busy','V2_Delay','V2_DismissReceipt',
+             'V2_Frontier','V2_Initialize','V2_Intro',
+             'V2_LoadRuntime','V2_Period','V2_Players',
+             'V2_Quote','V2_Receipt','V2_Report',
+             'V2_Seen','V2_Signal','V2_State',
+             'V2_Statement','V2_StockMain','V2_Transaction'},
+    read_globals = {'Create_Timer','Start_Timer','Register_Global_Signal','Unregister_Global_Signal',
+        PG = {fields = {'IsLoad'}}, Misc = {fields = {'DialogBox_Display_Popup'}},
+        PGServer = {fields = {'Server_Register_Strategic_Event_Closed','Modify_Player_Currency'}},
+        PGGame = {fields = {'Get_Player_Faction','Get_Campaign_Game_Round','Get_Instance_Name',
+             'Get_Campaign_Date_Year','Get_Campaign_Date_Month','Get_Player_Currency',
+             'Get_Player_Strategic_Currency','Is_Player_Human','Get_Object_ID',
+             'Is_Object_Valid','Get_Object_Type_Name','Get_Object_Owner_Player',
+             'Create_ObjectSet','ObjectSet_Values','Collect_Objects_By_Classification'}},
+        TGWStrategicEventManager = {fields = {'PlayerID','AIPlayer','PlayerTurnActive','TutorialActive',
+            'StartingTurn','IntroComplete','StoredPlayerEvents'}}
+    }
+}
 files['mod/Data/luaversions/current/lua/MapScripts/V2_Commission.lua'] = {
     globals = {'Main','V2_StockMain','V2_Initialize','V2_Signal','V2_LoadRuntime',
                'V2_State','V2_Busy','V2_Construction'},
@@ -348,7 +368,7 @@ for _, path in ipairs({
     'maps/historical/bellicourt/test_probe', 'maps/historical/bellicourt_start/delivery', 'maps/historical/bellicourt_start/fixture', 'lint/selene-std',
     'lua/crises', 'lua/field_refs', 'lua/finish', 'lua/fort', 'lua/front', 'lua/front_memory', 'lua/ground',
     'lua/handover', 'lua/harness', 'lua/layouts', 'lua/lobby', 'lua/offset', 'lua/orders', 'lua/preparation', 'lua/salvage', 'lua/starts', 'lua/test_state',
-    'lua/block', 'lua/bounds', 'lua/survey', 'lua/test_drill', 'lua/test_token', 'lua/test_switch', 'lua/test_entry', 'lua/test_route', 'lua/test_wallet', 'lua/work'
+    'lua/block', 'lua/bounds', 'lua/survey', 'lua/test_drill', 'lua/test_upkeep', 'lua/test_token', 'lua/test_switch', 'lua/test_entry', 'lua/test_route', 'lua/test_wallet', 'lua/work'
 }) do
     files['tools/' .. path .. '.lua'] = {std = 'lua51'}
 end

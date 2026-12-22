@@ -1,4 +1,15 @@
 {
+    "upkeep": {
+        "require": "fun(name: string): any",
+        "PGGame": "{Get_Instance_Name: (fun(): string), Get_Campaign_Game_Round: (fun(): integer), Get_Campaign_Date_Month: (fun(): integer), Get_Campaign_Date_Year: (fun(): integer), Get_Player_Faction: (fun(id: userdata): string?), Get_Player_Strategic_Currency: (fun(id: userdata): integer?), Get_Player_Currency: (fun(id: userdata): integer?), Is_Player_Human: (fun(ref: userdata): boolean?), Get_Object_ID: (fun(ref: userdata): integer?), Is_Object_Valid: (fun(ref: userdata): boolean?), Get_Object_Type_Name: (fun(ref: userdata): string?), Get_Object_Owner_Player: (fun(ref: userdata): userdata?), Create_ObjectSet: (fun(): userdata), ObjectSet_Values: (fun(set: userdata): fun(): userdata?), Collect_Objects_By_Classification: (fun(set: userdata, kind: 'StrategicRegion'))}",
+        "PGServer": "{Server_Register_Strategic_Event_Closed: (fun(f: function): userdata?), Modify_Player_Currency: (fun(target: userdata, amount: -120))}",
+        "Register_Global_Signal": "V2Register",
+        "Unregister_Global_Signal": "fun(handle: V2Handle)",
+        "TGWStrategicEventManager": "{PlayerID: userdata, AIPlayer: userdata, PlayerTurnActive: boolean, TutorialActive: boolean, StartingTurn: integer, IntroComplete?: boolean, StoredPlayerEvents: table}",
+        "Misc": "{DialogBox_Display_Popup: fun(id: string, key: string, handler: function)}",
+        "Create_Timer": "fun(): userdata?",
+        "Start_Timer": "fun(timer: userdata, repeating: false, seconds: 2, callback: fun())"
+    },
     "bread": {
         "require": "fun(name: string): any",
         "PGGame": "{Get_Instance_Name: (fun(): string), Get_Campaign_Game_Round: (fun(): integer), Get_Campaign_Date_Month: (fun(): integer), Get_Campaign_Date_Year: (fun(): integer), Get_Player_Faction: (fun(id: userdata): string?), Get_Player_Strategic_Currency: (fun(id: userdata): integer?), Get_Player_Currency: (fun(id: userdata): integer?)}",

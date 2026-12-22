@@ -46,6 +46,7 @@ def build(*, winner, scale):
         "c1": (pkg.REVISIT_GUIDE, pkg.revisit_archive, "front_memory"),
         "c2": (pkg.ROSTER_GUIDE, pkg.roster_archive, "front_memory"),
         "carry": (pkg.CARRY_GUIDE, pkg.carry_archive, "front_memory"),
+        "upkeep": (pkg.UPKEEP_GUIDE, pkg.upkeep_archive, "front_memory"),
         "commission": (pkg.COMMISSION_GUIDE, pkg.commission_archive, "front_memory"),
         "bread": (pkg.BREAD_GUIDE, pkg.bread_archive, "front_memory"),
         "token": (pkg.TOKEN_GUIDE, pkg.token_archive, "front_memory"),
@@ -123,6 +124,7 @@ def _replay(root, reader, winner, scale, lua):
         "token",
         "bread",
         "commission",
+        "upkeep",
         "c2",
         "carry",
         "c1",
@@ -148,7 +150,7 @@ def _replay(root, reader, winner, scale, lua):
     }
     if winner in controls:
         subprocess.run([lua, "tools/lua/finish.lua", *paths, *controls[winner]], cwd=pkg.ROOT, check=True)
-    if winner in {"commission", "bread", "drill", "recreate", "c2"}:
+    if winner in {"upkeep", "commission", "bread", "drill", "recreate", "c2"}:
         game_data.check_xml(root, src)
     if winner in {"c3", "c4", "c6", "c5", "deepfront"}:
         game_data.check_xml(root, src)
@@ -186,6 +188,7 @@ if __name__ == "__main__":
             "token",
             "bread",
             "commission",
+            "upkeep",
             "c1",
             "c3",
             "c4",

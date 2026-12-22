@@ -24,6 +24,7 @@ while IFS= read -r -d '' file; do
         mod/*/V2/*.lua) vm=core ;;
         mod/Data/luaversions/current/lua/MapScripts/V2_Handover.lua) vm=handover ;;
         mod/Data/luaversions/current/lua/MapScripts/V2_Joints.lua) vm=joints ;;
+        mod/*/MapScripts/V2_Upkeep.lua) vm=upkeep ;;
         mod/*/MapScripts/V2_Commission.lua) vm=commission ;;
         mod/*/MapScripts/V2_Bread.lua) vm=bread ;;
         mod/*/MapScripts/V2_Campaign.lua) vm=campaign ;;
@@ -105,9 +106,9 @@ config = json.loads(Path('tools/lint/luarc.json').read_text())
 hosts = json.loads(Path('tools/lint/luarc-hosts.json').read_text())
 # Each library is checked as source in its own restricted VM. Never import
 # the campaign entry, host bindings or offline harness globals into pure rules.
-if root.name in ('approach', 'bread', 'commission', 'campaign', 'handover', 'salvage', 'offset', 'settlement', 'carry', 'report', 'pure', 'offline'):
+if root.name in ('approach', 'bread', 'upkeep', 'commission', 'campaign', 'handover', 'salvage', 'offset', 'settlement', 'carry', 'report', 'pure', 'offline'):
     config['workspace.library'] = [str(root.parent / 'core/mod')]
-if root.name in ('approach', 'bread', 'commission', 'campaign', 'handover', 'salvage', 'offset', 'settlement', 'carry', 'report'):
+if root.name in ('approach', 'bread', 'upkeep', 'commission', 'campaign', 'handover', 'salvage', 'offset', 'settlement', 'carry', 'report'):
     config['workspace.library'].append(str(root.parent / 'pure/mod'))
 for library in config.get('workspace.library', []):
     if not Path(library).is_dir():
@@ -207,6 +208,7 @@ check survey survey
 check sites
 check joints joints
 check bread load bread
+check upkeep load upkeep
 check commission load commission
 check token load token
 check advance advance

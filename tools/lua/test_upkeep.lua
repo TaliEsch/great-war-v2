@@ -1,0 +1,412 @@
+-- Run the actual campaign entry through two player wallets. In a private replay
+-- the shipped Lua subtract wrapper, signal extractors and strategic AI are real;
+-- object references, clocks, timers and everything below Lua are test doubles.
+local function extract(path, start)
+    local handle = assert(io.open(path, 'rb'))
+    local text = handle:read('*a')
+    handle:close()
+    return assert(text:match(start .. '.-\nend')), text
+end
+local function native(source, subtract)
+    if not source then
+        return function(target, n)
+            subtract(target, -n)
+        end
+    end
+    local code = extract(
+        source .. 'pglua/Libs/InstanceServer/ServerPlayers.lua',
+        'local function modify_player_currency%b()'
+    )
+    local env = {
+        PG_Verify_PG_Type = function(_, key)
+            return key == 'CObjectRef'
+        end,
+        PG_Get_CObject = function(ref)
+            return ref
+        end,
+        pgmc_serverplayers = { LuaAPI_Subtract_Player_Currency = subtract },
+    }
+    return setfenv(assert(loadstring(code .. '\nreturn modify_player_currency')), env)()
+end
+local function gates(source, confirm, rule, cfg)
+    local convert, settings
+    if source then
+        local code, text = extract(
+            source .. 'lua/AI/TGWStrategicAI.lua',
+            'function TGWStrategicAI:ConvertCurrencyToSupply%b()'
+        )
+        ---@type table<string, any>
+        local ai = { Print = function() end }
+        for field, expected in pairs({
+            Gold_ConvertAbundantSupplyTotal = 10000,
+            Supply_DesiredMinimumBalance = 1500,
+            Supply_DesiredMaximumBalance = 3000,
+            StrategicGoldToSupplyConversionAmount = 500,
+            Gold_OpportunityAssaultMinimum = 3000,
+            Supply_PlannedAssaultMinimum = 500,
+            Supply_OpportunityAssaultMinimum = 1000,
+            Gold_BuildPrimaryStructureMinimum = 1000,
+            Gold_BuildSecondaryStructureMinimum = 1500,
+            Gold_BuildUpgradedStructureMinimum = 3000,
+            Gold_CorpsPurchaseMinimum = 1500,
+        }) do
+            ai[field] = tonumber((text:match('%s' .. field .. '%s*=%s*(%d+),')))
+            confirm(ai[field] == expected, field)
+        end
+        local calls = 0
+        local api = {
+            AIUtilStrategic_Get_Strategic_Resource_To_Supply_Conversion_Rate = function()
+                return 0.8
+            end,
+            AIUtilStrategic_Convert_Resources_To_Supply = function(n)
+                confirm(n == 500)
+                calls = calls + 1
+                return true
+            end,
+        }
+        setfenv(assert(loadstring(code)), { TGWStrategicAI = ai, PGAI = api, math = math })()
+        convert = function(s, g)
+            ai.StrategicSupplyBalance, ai.StrategicGoldBalance = s, g
+            calls = 0
+            ai:ConvertCurrencyToSupply()
+            return calls .. ':' .. ai.StrategicGoldBalance
+        end
+        settings = ai
+    end
+    for _, s in ipairs({
+        0,
+        99,
+        100,
+        101,
+        499,
+        500,
+        501,
+        999,
+        1000,
+        1001,
+        1499,
+        1500,
+        1501,
+        1619,
+        1620,
+        2000,
+        2999,
+        3000,
+        3001,
+        3120,
+    }) do
+        for _, g in ipairs({ 0, 500, 501, 999, 1000, 1499, 1500, 2999, 3000, 6000, 10000, 10001 }) do
+            local fee = rule.affordable(cfg, s, g, 120)
+            local left = s - fee
+            confirm(fee == math.min(120, math.max(0, s - (g > 10000 and 3000 or 1500))))
+            confirm((left >= 100) == (s >= 100) and (left > 500) == (s > 500) and (left >= 1000) == (s >= 1000))
+            if convert then
+                confirm(convert(s, g) == convert(left, g))
+            end
+        end
+    end
+    if settings then
+        confirm(convert(1880, 6000) == '0:6000' and settings.StrategicSupplyBalance == 1880)
+    end
+end
+local function census(game, fixture, fault, confirm)
+    local names, owners = {}, {}
+    game.Create_ObjectSet = function()
+        return {}
+    end
+    game.Collect_Objects_By_Classification = function(set, kind)
+        confirm(kind == 'StrategicRegion')
+        for i, town in ipairs(fixture.towns) do
+            local id = i + 100
+            names[id] = 'Strategic_Region_' .. town
+            owners[id] = tonumber(fixture.opening:sub(i, i))
+            set[i] = id
+        end
+        if fault == 'missing' then
+            set[#set] = nil
+        end
+        if fault == 'duplicate' then
+            set[#set + 1] = 101
+        end
+        if fault == 'stranger' then
+            owners[101] = 3
+        end
+        if fault == 'front' then
+            owners[101] = 3 - owners[101]
+        end
+        if fault == 'ambiguous' then
+            names[101] = names[102]
+        end
+        if fault == 'extra' then
+            names[101] = 'Strategic_Region_900'
+        end
+        names[900] = assert(next(fixture.spacers))
+        set[#set + 1] = 900
+    end
+    game.Get_Object_Type_Name = function(id)
+        return names[id]
+    end
+    game.Get_Object_Owner_Player = function(id)
+        return owners[id]
+    end
+    game.ObjectSet_Values = function(set)
+        local index = 0
+        return function()
+            index = index + 1
+            return set[index]
+        end
+    end
+    game.Is_Object_Valid = function(id)
+        return type(id) == 'number'
+    end
+    game.Get_Object_ID = function(id)
+        if fault == 'sentinel' then
+            return 32767
+        end
+        return id
+    end
+end
+-- Fifteen opposite pairs. Capturing 20 relieves 1; taking 32 exposes an extra town.
+local function synthetic(cfg)
+    cfg.towns, cfg.neighbours, cfg.opening = {}, {}, ''
+    for n = 1, 15 do
+        local peer = n + 19
+        cfg.towns[2 * n - 1], cfg.towns[2 * n] = n, peer
+        cfg.neighbours[n], cfg.neighbours[peer] = { peer }, { n }
+        cfg.opening = cfg.opening .. '12'
+    end
+    local function join(a, b)
+        table.insert(cfg.neighbours[a], b)
+        table.insert(cfg.neighbours[b], a)
+    end
+    join(20, 21)
+    join(32, 33)
+    join(13, 33)
+end
+local function bind(e, f, source, confirm)
+    local g, s, m = e.PG_Import('Libs.PGGame'), e.PG_Import('Libs.PGServer'), e.PG_Import('Design.Misc')
+    g.Get_Instance_Name = function()
+        return 'CAMPAIGN_STRATEGIC_ALLIES_01'
+    end
+    g.Get_Campaign_Game_Round = function()
+        return f.round
+    end
+    g.Get_Campaign_Date_Year = function()
+        return 1916
+    end
+    g.Get_Campaign_Date_Month = function()
+        return f.round - 13
+    end
+    g.Is_Player_Human = e.Is_Player_Human
+    g.Get_Player_Faction = function(id)
+        return id == 1 and 'Faction1_Strategic' or 'Faction2_Strategic'
+    end
+    g.Get_Player_Currency = function(id)
+        return f.banks[id]
+    end
+    g.Get_Player_Strategic_Currency = function(id)
+        return f.gold[id]
+    end
+    local old = e.require
+    e.require = function(key)
+        local data = old(key)
+        if key == 'V2.Mechanics.upkeepData' and not source then
+            synthetic(data)
+        end
+        return data
+    end
+    census(g, e.require('V2.Mechanics.upkeepData'), f.fault, confirm)
+    s.Server_Register_Strategic_Event_Closed = function(cb)
+        confirm(not e.PG.IsLoad)
+        f.closed = cb
+        return true
+    end
+    e.Create_Timer = function()
+        return 29
+    end
+    e.Start_Timer = function(timer, repeating, seconds, callback)
+        confirm(timer == 29 and not repeating and seconds == 2)
+        f.fire = callback
+    end
+    m.DialogBox_Display_Popup = function(id, key, handler)
+        f.dialogs[#f.dialogs + 1] = key
+        if f.fault ~= 'hidden' then
+            handler(id, 2)
+        end
+    end
+end
+local function payment(e, f, source, confirm)
+    local server = e.PG_Import('Libs.PGServer')
+    server.Modify_Player_Currency = native(source, function(id, amount)
+        confirm(amount == 120 and id == (f.round == 18 and 2 or 1))
+        local root = e.V2_State
+        f.attempt = e.V2_LoadRuntime().util.copy(root)
+        confirm(root.slots.upkeep.data.stage == (id == 2 and 'central' or 'allies'))
+        table.insert(f.writes, id)
+        if f.fault == 'silent' then
+            return
+        end
+        f.banks[id] = f.banks[id] - amount
+        if f.fault == 'other' then
+            f.banks[3 - id] = f.banks[3 - id] - 1
+        end
+        if f.fault == 'raised' then
+            error('unknown result')
+        end
+        if f.fault == 'gold' then
+            f.gold[id] = f.gold[id] - 1
+        end
+        f.signal('enemy')
+        f.signal('round')
+    end)
+end
+return function(trial, confirm, source)
+    local function start(f, saved)
+        local function setup(e)
+            bind(e, f, source, confirm)
+            payment(e, f, source, confirm)
+        end
+        local e, marks, subs = trial({
+            upkeep = setup,
+            restore = saved,
+            round = f.round,
+            fail = f.fault == 'subscribe' and 'round' or nil,
+        })
+        if f.fault == 'subscribe' then
+            confirm(not next(subs) and not e.V2_State)
+            return e, marks
+        end
+        confirm(
+            subs.enemy.name == 'ServerAITurnStart' and subs.round.name == 'ServerStrategicGameRoundAdvanced'
+        )
+        local manager = e.TGWStrategicEventManager
+        manager.StartingTurn = 18
+        manager.IntroComplete = true
+        f.signal = function(kind)
+            local hook = subs[kind]
+            hook.handler(kind == 'enemy' and {} or { Round = f.round }, hook.params)
+        end
+        if not saved then
+            f.closed('EVENT_CAMPAIGN_INTRO_F1_1916')
+            f.closed('EVENT_SYS_INCREASE_RESEARCH_GRANT')
+            confirm(#f.writes == 0 and f.fire)
+            f.fire()
+            f.fire()
+        end
+        return e, marks
+    end
+    local function funds(fault)
+        return {
+            banks = { 2000, 2000 },
+            gold = { 6000, 6000 },
+            writes = {},
+            dialogs = {},
+            round = 18,
+            fault = fault,
+        }
+    end
+    local function save(e)
+        local rt = e.V2_LoadRuntime()
+        return rt.util.copy(e.V2_State)
+    end
+    local function reload(f, e, stage)
+        local saved = save(e)
+        confirm(saved.slots.upkeep.data.stage == stage)
+        local fresh = start(f, saved)
+        confirm(fresh.V2_State and fresh.V2_State ~= saved)
+        return fresh
+    end
+    local function changed_bill(f, e)
+        local altered = save(e)
+        local state = altered.slots.upkeep.data
+        confirm(state.alliedLine ~= state.germanLine)
+        state.germanLine = state.alliedLine
+        local restored = start(f, altered)
+        f.signal('enemy')
+        confirm(not restored.V2_State and #f.writes == 0)
+    end
+    local function charge_enemy(f, e)
+        changed_bill(f, e)
+        e = reload(f, e, 'armed')
+        f.signal('enemy')
+        f.signal('enemy')
+        confirm(#f.writes == 1 and f.writes[1] == 2 and f.banks[2] == 1880 and f.banks[1] == 2000)
+        local interrupted = f.attempt
+        e = reload(f, e, 'paid')
+        f.signal('enemy')
+        confirm(#f.writes == 1)
+        local lost = start(f, interrupted)
+        f.signal('enemy')
+        confirm(not lost.V2_State and #f.writes == 1)
+        e = reload(f, e, 'paid')
+        return e
+    end
+    local function once(defence)
+        local f = funds()
+        local e, marks = start(f)
+        confirm(f.dialogs[1] == 'TEXT_V2_UPKEEP_QUOTE' and #f.dialogs == 1, table.concat(marks, ';'))
+        local rt, cfg = e.V2_LoadRuntime()
+        gates(source, confirm, rt.modules[1].rule, cfg)
+        confirm(#cfg.towns == (source and 105 or 30))
+        e = charge_enemy(f, e)
+        f.round = 19
+        if defence then
+            f.banks = { 1900, 1680 }
+        end
+        f.signal('round')
+        f.signal('round')
+        f.fire()
+        f.fire()
+        confirm(#f.writes == 2 and f.writes[2] == 1 and f.banks[1] == (defence and 1780 or 1880))
+        confirm(
+            #f.dialogs == 2 and f.dialogs[2] == (defence and 'TEXT_V2_UPKEEP_DEFENCE' or 'TEXT_V2_UPKEEP_FULL')
+        )
+        start(f, f.attempt)
+        f.signal('round')
+        reload(f, e, 'settled')
+        f.signal('enemy')
+        f.signal('round')
+        confirm(#f.writes == 2 and #f.dialogs == 2)
+    end
+    once(false)
+    once(true)
+    for _, fault in ipairs({
+        'missing',
+        'duplicate',
+        'ambiguous',
+        'stranger',
+        'front',
+        'extra',
+        'sentinel',
+        'hidden',
+        'subscribe',
+    }) do
+        local f = funds(fault)
+        start(f)
+        if f.signal then
+            f.signal('enemy')
+            f.round = 19
+            f.signal('round')
+        end
+        confirm(#f.writes == 0, fault)
+    end
+    for _, fault in ipairs({ 'raised', 'silent', 'gold', 'other' }) do
+        local f = funds(fault)
+        start(f)
+        f.signal('enemy')
+        f.signal('enemy')
+        f.round = 19
+        f.signal('round')
+        f.fire()
+        confirm(#f.writes == 1 and f.dialogs[2] == 'TEXT_V2_UPKEEP_STOP', fault)
+    end
+    for _, id in ipairs({ 1, 2 }) do
+        local f = funds()
+        start(f)
+        f.banks[id] = 999
+        f.signal('enemy')
+        f.round = 19
+        f.signal('round')
+        confirm(#f.writes == 0)
+    end
+end
