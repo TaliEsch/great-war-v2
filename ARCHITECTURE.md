@@ -77,7 +77,7 @@ In [paired play](workers/P50-contract.md) both approaches have guards to limit e
 
 ### Deep Front
 
-**[Ornes test window](tools/runner/README.md).** Only evidence ID P129 on the `bd7bbe70a9e4` skirmish can take 65 minutes, without a fixture. Retire the longer P127c allowance. No change to the idle watchdog or safety stops.
+**[Ornes test window](tools/runner/README.md).** Only evidence ID P130 on the `ac3764960244` skirmish can take 65 minutes, without a fixture. Retire the P129 allowance. No change to the idle watchdog or safety stops.
 
 **Display names.** Titles, previews and reports use the campaign town and zero-based advance count. Thionville Depth 0/1/2 correspond to internal 1/2/3 (opening/Bezonvaux/Ornes). Do not renumber save keys, pins or selector rows. `lead/strip-envelope` contains the unmerged title work.
 
