@@ -353,21 +353,29 @@ wait "$child"
             self.assertEqual(self.play(mode=mode, minutes="50")[0].returncode, 2)
         self.assertFalse(self.events.read_text())
 
-    def test_single_ai_window(self):
-        self.assertEqual(self.play(mode="", minutes="50")[0].returncode, 2)
-        self.zip = self.zip.rename(self.root / "V2-TEST-ai-1234567890ab.zip")
-        self.assertEqual(self.play(mode="", minutes="50")[0].returncode, 2)
+    def test_spent_ai_window(self):
         self.zip = self.zip.rename(self.root / "V2-TEST-ai-2bbcfb12628c.zip")
-        for expired in ("P121", "P123", "P123b", "P123c", "P123d", "P123e", "P124", "P124c"):
+        for name in ("P124b", "P126"):
+            self.run_dir = self.run_dir.rename(self.run_dir.with_name(name))
+            self.log = self.run_dir / "runner.log"
+            self.assertEqual(self.play(mode="", minutes="50")[0].returncode, 2)
+        self.assertFalse(self.events.read_text())
+
+    def test_single_upkeep_window(self):
+        self.assertEqual(self.play(mode="", minutes="50")[0].returncode, 2)
+        self.zip = self.zip.rename(self.root / "V2-TEST-upkeep-1234567890ab.zip")
+        self.assertEqual(self.play(mode="", minutes="50")[0].returncode, 2)
+        self.zip = self.zip.rename(self.root / "V2-TEST-upkeep-7a6edc3ac42a.zip")
+        for expired in ("P121", "P123", "P123b", "P123c", "P123d", "P123e", "P124", "P124b", "P124c", "P126b"):
             self.run_dir = self.run_dir.rename(self.run_dir.with_name(expired))
             self.log = self.run_dir / "runner.log"
             for duration in ("35", "40", "50"):
                 self.assertEqual(self.play(mode="", minutes=duration)[0].returncode, 2)
-        self.run_dir = self.run_dir.rename(self.run_dir.with_name("P124b"))
+        self.run_dir = self.run_dir.rename(self.run_dir.with_name("P126"))
         self.log = self.run_dir / "runner.log"
-        self.fake("game-logs", '[[ $1 == "$PWD/play-evidence/P124b" ]]')
+        self.fake("game-logs", '[[ $1 == "$PWD/play-evidence/P126" ]]')
         correct = self.zip
-        self.zip = self.zip.rename(self.root / "V2-TEST-ai-1234567890ab.zip")
+        self.zip = self.zip.rename(self.root / "V2-TEST-upkeep-1234567890ab.zip")
         self.assertEqual(self.play(mode="", minutes="50")[0].returncode, 2)
         self.zip = self.zip.rename(correct)
         self._reject_invalid_windows()
