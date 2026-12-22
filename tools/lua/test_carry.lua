@@ -193,6 +193,119 @@ end
 
 -- No game geometry here. Exercise disconnected lines, a branch, an
 -- emplacement, a free balloon and a different closing order/ownership.
+local function muster_cases(confirm, rule, cfg, util, network, moves)
+    -- IDs change, including relative order. The new HQ takes the old gun's
+    -- number. At a fork the canonical contact string also changes order.
+    local ids = { [2] = 6, [3] = 71, [4] = 920, [5] = 23, [6] = 44, [7] = 45, [8] = 46 }
+    local invalid = util.copy(cfg)
+    invalid.roster = false
+    confirm(not pcall(rule.muster, network, invalid, util))
+    local orphan = util.copy(network)
+    orphan.command = 999
+    confirm(not pcall(rule.muster, orphan, cfg, util))
+    local function run(fault, message, origin)
+        local may = origin or -7660
+        network.works[1].original.x = may
+        local visit = rule.muster(network, cfg, util)
+        local rows, last = {}, nil
+        local function feed(phase, k)
+            last = phase
+            if fault then
+                fault(rows, phase, k)
+            end
+            return visit(phase, rows)
+        end
+        local function read()
+            for i, key in ipairs({ 2, 3, 4, 5, 7, 6, 8 }) do
+                local site = network.works[key - 1]
+                local w = site.original
+                local dx = key == 2 and -0.03125 or 0
+                local dy = key == 7 and 0.0078125 or 0
+                rows[key] = rule.row(
+                    ids[key],
+                    w.tag,
+                    'F1',
+                    w.flags,
+                    false,
+                    w.x + dx,
+                    site.y + dy,
+                    w.angle,
+                    w.hp,
+                    w.maximum
+                ) .. '#'
+                if i == 2 then
+                    rows[2], rows[3] = rows[2] .. '0:71:1', rows[3] .. '1:6:0'
+                elseif i == 3 then
+                    rows[3], rows[4] = rows[3]:gsub('#', '#0:920:1,'), rows[4] .. '1:71:0'
+                elseif i == 4 then
+                    rows[3], rows[4] = rows[3]:gsub('#', '#0:23:0,'), rows[4]:gsub('#', '#1:23:0,')
+                    rows[5] = rows[5] .. '0:71:0,0:920:1'
+                elseif i == 6 then
+                    rows[6], rows[7] = rows[6] .. '0:45:0', rows[7] .. '0:44:0'
+                end
+                local old, x, y = feed('build', key)
+                confirm(old == key and x == dx and y == dy)
+            end
+            feed('pristine')
+            feed('ready')
+            rows[7] = rows[7]:gsub('|001|', '|011|'):gsub('|800|800#', '|401.5|800#')
+            feed('immediate')
+            local count, changed, largest = feed('settled')
+            confirm(count == 7 and changed == 2 and largest == 0.03125)
+            local a, b, c = feed('battle')
+            confirm(a == count)
+            confirm(b == changed)
+            confirm(c == largest)
+        end
+        local ok, why = pcall(read)
+        if message then
+            confirm(not ok and tostring(why):find(message, 1, true), message .. ': ' .. tostring(why))
+        else
+            assert(ok, why)
+        end
+        confirm(not pcall(visit, last, rows), 'repeated check')
+        confirm(moves[4].y == -9180 and network.works[1].original.x == may)
+    end
+    -- Only misses the file centre, then only misses the captured centre.
+    run(nil, 'missed file HQ', -7660.0234375)
+    run(function(rows)
+        rows[2] = rows[2]:gsub('7660.0546875', '7659.9765625')
+    end, 'missed site', -7660.0234375)
+    run()
+    local function reject(phase, key, pattern, replacement, message)
+        run(function(rows, at, k)
+            if phase == (k or at) then
+                rows[key] = rows[key]:gsub(pattern, replacement)
+            end
+        end, message)
+    end
+    reject(2, 2, '7660.03125', '7660.046875', 'missed file HQ')
+    reject(3, 2, '7660.03125', '7660', 'drift')
+    reject(3, 3, 'C01', 'C02', 'changed design')
+    reject(4, 4, '%-90|', '-89|', 'changed design')
+    reject(5, 4, '1:23:0,', '', 'changed joint')
+    reject(5, 3, '0:23:0', '0:23:1', 'changed joint')
+    reject(7, 7, '#', '#0:44:0', 'changed joint')
+    reject(6, 6, '^44|', '45|', 'duplicate handle')
+    reject(8, 8, 'F1', 'F2', 'wrong garrison')
+    reject('pristine', 4, '|001|0|', '|001|1|', 'wrong garrison')
+    reject('ready', 8, '^46|', '47|', 'drift')
+    reject('immediate', 7, '011', '001', 'wrong damage')
+    reject('settled', 7, '401.5', '800', 'wrong damage')
+    reject('battle', 7, '401.5', '800', 'wrong damage')
+    reject('battle', 3, '0:23:0,', '', 'changed joint')
+    reject('battle', 2, '7660.03125', '7660', 'drift')
+    reject(7, 7, '9179.9921875', '9180.0625', 'missed site')
+    run(function(rows, _, k)
+        if k == 7 then
+            rows[4] = nil
+        end
+    end, 'wrong count')
+    local visit = rule.muster(network, cfg, util)
+    confirm(not pcall(visit, 'ready', {}))
+    confirm(not pcall(visit, 'build', {}))
+end
+
 local function march_cases(confirm, rule, graph, util, packet, paint)
     local cfg = util.copy(graph)
     cfg.shift, cfg.nextY = cfg.advance, cfg.awayY - cfg.advance
@@ -223,6 +336,7 @@ local function march_cases(confirm, rule, graph, util, packet, paint)
     end
     local network, moves, prior = plan()
     assert(network and moves and prior, 'missing construction plan')
+    muster_cases(confirm, rule, cfg, util, network, moves)
     confirm(network.command == 2 and #moves == 6 and #network.inside == 5)
     for index, id in ipairs({ 3, 4, 5, 7, 6, 8 }) do
         confirm(moves[index].original.id == id)

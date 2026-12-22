@@ -15,8 +15,8 @@ inline constexpr std::size_t kMinPrologueBytes = 16U;
 inline constexpr std::size_t kMaxPrologueBytes = 32U;
 inline constexpr std::size_t kMaxSpecBytes = 2048U;
 
-// Binary layout specification loaded at runtime from a private, runner-staged file.
-// Public source carries no build-specific RVAs, byte patterns or reverse-engineered offsets.
+// Binary layout specification loaded at runtime from step2.spec (engine/specs/ per 22 Dec OWNER-DECISIONS.md).
+// C++ source carries no build-specific RVAs, byte patterns or struct offsets.
 struct Step1Spec {
     unsigned long schema = 0;
     unsigned long build = 0;
