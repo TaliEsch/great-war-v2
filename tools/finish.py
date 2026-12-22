@@ -68,11 +68,15 @@ def build(*, winner, scale):
     }
     reader = readers.get(winner)
     lua = Path(os.environ.get("TWWF_CHECK_ENV", pkg.WORK / "checks")) / "usr/bin/lua5.1"
-    if winner in ("route", "march"):
+    if winner in ("route", "march", "flank"):
         pkg.require(scale is None)
-        rev = pkg.revision(pkg.ROUTE_GUIDE)
+        rev = pkg.revision(pkg.FLANK_GUIDE if winner == "flank" else pkg.ROUTE_GUIDE)
         return pkg.route_archive(
-            rev, Path(tempfile.mkdtemp(prefix="TEST-", dir=pkg.WORK)), lua, march=winner == "march"
+            rev,
+            Path(tempfile.mkdtemp(prefix="TEST-", dir=pkg.WORK)),
+            lua,
+            march=winner == "march",
+            flank=winner == "flank",
         )
     if winner in ("ground", "dig"):
         pkg.require(scale is None)
@@ -218,11 +222,12 @@ if __name__ == "__main__":
             "entry",
             "route",
             "march",
+            "flank",
             "silent",
             "duty",
         ),
         dest="winner",
-        help="private campaign, AI entry, result, budget, route, ground, dig or terminal map test",
+        help="private campaign, AI entry, result, budget, route, flank, ground, dig or terminal map test",
     )
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--scale", type=int, choices=(1, 2), help="1 ordinary, 2 great (requested only)")

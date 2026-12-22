@@ -987,6 +987,7 @@ TEST_ROOT = "V2_TEST"
 
 
 ROUTE_GUIDE = "docs/tests/route.md"
+FLANK_GUIDE = "docs/tests/flank.md"
 DUTY_GUIDE = "docs/tests/duty.md"
 SILENT_GUIDE = "docs/tests/silent.md"
 APPROACH_GUIDE = "docs/tests/approach.md"
@@ -1976,21 +1977,31 @@ def wallet_archive(rev, out, validate):
     return _test_archive(rev, out, files, "wallet", validate)
 
 
-def route_archive(rev, out, lua, *, march=False):
-    """Seal a private skirmish route with one tracked infantry company."""
+def route_archive(rev, out, lua, *, march=False, flank=False):
+    """Seal a private skirmish route or observe reserves on a six-layer campaign map."""
     kit = import_module("tools.maps.mapformat.route")
     src = WORK / "game/ModTools/src"
-    files, args = kit.assemble(rev, WORK / "route", src)
-    name = "march" if march else "route"
-    if march:
-        _silent_opponent(files)
+    require(not (march and flank), "opponent required")
+    if flank:
+        advance = import_module("tools.maps.mapformat.advance")
+        files, args = advance.battle(rev, WORK / "flank", src)
+        name, title, description = (
+            "flank",
+            "DEPTH 2   /   ORNES",
+            "Send a British company around the ponds. Skirmish only.",
+        )
+    else:
+        files, args = kit.assemble(rev, WORK / "route", src)
+        name, title, description = "route", "INFANTRY   /   CROSSING", "Track one British company in a skirmish."
+        if march:
+            _silent_opponent(files)
+            name, title = "march", "INFANTRY   /   MARCH"
+            description = "Empty opponent. Bezonvaux skirmish only. Never play a campaign."
     _test_identity(
         files,
         name,
-        "Empty opponent. Bezonvaux skirmish only. Never play a campaign."
-        if march
-        else "Track one British company in a skirmish.",
-        "INFANTRY   /   MARCH" if march else "INFANTRY   /   CROSSING",
+        description,
+        title,
         "THIONVILLE    /    SKIRMISH ONLY",
     )
 
@@ -2379,6 +2390,7 @@ def _test_archive(rev, out, files, name, validate):
         "offset": OFFSET_GUIDE,
         "sweep": OFFSET_GUIDE,
         "march": ROUTE_GUIDE,
+        "flank": FLANK_GUIDE,
         "approach": APPROACH_GUIDE,
         "ai": MEASURE_GUIDE,
         "entry": ENTRY_GUIDE,

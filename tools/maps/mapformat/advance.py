@@ -11,6 +11,7 @@ from tools.maps import mapio, skirmish
 from tools.maps.fields import deploy
 from tools.maps.fort_grid import PERIOD, span
 from tools.maps.grid import lattice
+from tools.twwf import package
 from tools.twwf.validation import integer, label, one, require, unique
 
 from . import front, identity, route, scene, woods, zones
@@ -282,7 +283,7 @@ def _sites(spec, control, shared, plane):
         _lane(shared, plane, centre, lane)
 
 
-def layouts(spec, layers, size):
+def layouts(spec, layers, size, *, south=None):
     """Refuse a blocked or misplaced roster. No new entrenchment inside the inherited ground."""
 
     def objects(role):
@@ -298,10 +299,23 @@ def layouts(spec, layers, size):
     flags, _, _, obstacles = route.anchors(control, shared, plane, len(ROLES) + len(lanes))
     require(shared.doc["bounds"] == spec["bounds"] and all(flags[k] == forward[k] for k in "AB"), "wrong field")
     _sites(spec, control, shared, plane)
-    return route.templates(spec["north"], spec["leaf"], size, (shared, plane, obstacles))
+    starts = spec["north"]
+    if south is not None:
+        require(
+            isinstance(south, dict) and south.keys() == {"A", "B"} and starts.keys() == {"X", "Y"}, "wrong paid offers"
+        )
+        route.runs(south)
+        starts = starts | south
+        seam = spec["bounds"][1][1] - spec["scene"]["shift"] * CELL_SIZE
+        for run in south.values():
+            require(
+                all(y >= seam for *_, points in route.pieces(size, "S", run) for _, y in points),
+                "offer on previous ground",
+            )
+    return route.templates(starts, spec["leaf"], size, (shared, plane, obstacles))
 
 
-def baked(folder, raw, layout, src):
+def baked(folder, raw, layout, src, *, south=None):
     """Verify one six-file campaign export and recheck all sites on the actual editor layers."""
     spec = json.loads(layout, object_pairs_hook=unique)
     stem = label(spec["leaf"])
@@ -312,4 +326,45 @@ def baked(folder, raw, layout, src):
     require(all(re.fullmatch("[a-f0-9]{64}", label(pin)) for pin in pins.values()), "layer digest")
     assets = route.art(folder, pins)
     layers = {name: assets[mapio.asset(stem + "_" + name)] for name in ("CTRL.sob", "SHARED.sob", "SHARED.cpd")}
-    return assets | layouts(spec, layers, deploy.reference(src))
+    return assets | layouts(spec, layers, deploy.reference(src), south=south)
+
+
+def _strips(spec):
+    groups = [[], []]
+    east, north = spec["bounds"][1]
+    for key, (role, dx, dy) in front.LANES.items():
+        x, y = spec["exits"][key]
+        inside = east - spec["edge"] * CELL_SIZE if dx else north - front.STOCK_MARGIN
+        reach = -inside - x * dx - y * dy
+        values = [integer(v, -20000, 20000) for v in (x, y, dx, dy, reach, (east if dx else north) - inside - reach)]
+        require(reach > 0 and values[-1] >= 0, "outside arrival strip")
+        groups[int(role in "NXY")].append(values)
+    return "," + json.dumps(groups).replace("[", "{").replace("]", "}")
+
+
+def battle(rev, folder, src):
+    """Run a six-layer campaign field with regular skirmish prices and both commanders."""
+    card, words = "Data/XML/V2_Flank.xml", "Data/Text/V2_Flank.tsv"
+    base = "maps/ornes/"
+    path = base + "advance.json"
+    pins = base + "battle.json"
+    starts = base + "south.json"
+    data = package.snapshot(
+        rev,
+        [
+            path,
+            pins,
+            starts,
+            route.READER,
+            route.VISITOR,
+            route.TEMPLATE,
+            "mod/" + card,
+            "mod/" + words,
+            "mod/" + package.META,
+        ],
+    )
+    south = json.loads(data[starts], object_pairs_hook=unique)
+    spec = json.loads(data[path], object_pairs_hook=unique)
+    files = baked(folder, data[pins], data[path], src, south=south)
+    args = [spec["leaf"], "0", "0", "0"]
+    return files | route.script(data, args, card, words, _strips(spec)), args

@@ -13,7 +13,7 @@ from zipfile import ZipFile
 import numpy as np
 
 from tools.maps import mapio
-from tools.maps.mapformat import route
+from tools.maps.mapformat import advance, route
 from tools.twwf import package
 from tools.twwf.tests import registered
 
@@ -173,6 +173,63 @@ class Crossing(unittest.TestCase):
                 package.player_only(package.readback(root))
             with self.assertRaises(ValueError):
                 package.original(sealed)
+
+    def test_reserve_kit(self):
+        layout = mapio.ROOT / "maps/ornes"
+        map_spec = json.loads((layout / "advance.json").read_bytes())
+        stem = map_spec["leaf"]
+        with (
+            tempfile.TemporaryDirectory(dir=package.ROOT) as tmp,
+            patch.object(package, "WORK", Path(tmp).resolve()),
+            patch.object(advance, "baked", return_value={}) as baked,
+            patch.object(route, "replay") as replay,
+        ):
+            out = package.WORK / "out"
+            out.mkdir()
+            with self.assertRaisesRegex(ValueError, "opponent required"):
+                package.route_archive("HEAD", out, "lua", march=True, flank=True)
+            sealed = package.route_archive("HEAD", out, "lua", flank=True)
+            baked.assert_called_once_with(
+                package.WORK / "flank",
+                (layout / "battle.json").read_bytes(),
+                (layout / "advance.json").read_bytes(),
+                package.WORK / "game/ModTools/src",
+                south=json.loads((layout / "south.json").read_bytes()),
+            )
+            self.assertEqual(replay.call_args.args[-1], [stem, "0", "0", "0"])
+            with ZipFile(package.WORK / sealed[0]) as archive:
+                self.assertEqual(archive.read("INSTALL.md"), Path(package.FLANK_GUIDE).read_bytes())
+                prefix = package.TEST_ROOT + "/"
+                self.assertIn(b"V2_Flank.xml", archive.read(prefix + package.CONFIG))
+                reader = archive.read(prefix + route.SCRIPTS + stem + ".lua")
+                self.assertIn(b"{13100, -3840, -1, 0, 560, 560}", reader)
+                self.assertIn(b"{9600, 15000, 0, -1, 520, 520}", reader)
+            with self.assertRaisesRegex(ValueError, "TEST content"):
+                package.player_only(package.readback(out / package.TEST_ROOT))
+
+    def test_reserve_layouts(self):
+        layout = mapio.ROOT / "maps/ornes"
+        spec = json.loads((layout / "advance.json").read_bytes())
+        south = json.loads((layout / "south.json").read_bytes())
+        layers = {"CTRL.sob": b"ctrl", "SHARED.sob": b"ground", "SHARED.cpd": b"plane"}
+        with (
+            patch.object(advance, "Objects") as obj,
+            patch.object(advance, "Passability"),
+            patch.object(advance, "_sites"),
+            patch.object(route, "anchors", return_value=(spec["sites"], None, None, [])),
+            patch.object(route, "clear"),
+        ):
+            obj.return_value.doc = {"bounds": spec["bounds"]}
+            offers = advance.layouts(spec, layers, 960, south=south)
+            only_south = [data.count(b"ObjectType") for name, data in offers.items() if "SOUTH" in name]
+            self.assertEqual(only_south, [2, 2])
+            for starts, message in [
+                ({"X": [20, 1220, 0]}, "wrong paid offers"),
+                (south | {"A": [0, 0, 0]}, "lattice"),
+                (south | {"A": [-11500, -8380, 0]}, "previous ground"),
+            ]:
+                with self.assertRaisesRegex(ValueError, message):
+                    advance.layouts(spec, layers, 960, south=starts)
 
     def test_column_major(self):
         # At (+20,-40) the CPD index is (3,1), not (1,3).
