@@ -17,12 +17,14 @@
 ## Active slots
 
 1. **[Deep Front](docs/designs/deep-front.md#production-plan):** fixed maps by region and depth, then stock seasons. Preserve works and damage. Restored first on 18 Dec. Started 19 Dec 07:00:40 UTC, [P82](docs/tests/E72.md) exercised capture at 09:55. [P96/E86](docs/tests/E86.md): client crash. [S1](docs/tests/E93.md) lost the opponent after the [new trigger](ARCHITECTURE.md#switch-timing). Never launch the early seal. [Guarded DLL setup](OWNER-DECISIONS.md#20-dec--field-switch-and-lua-bridge), same mechanic. Defer wire. [P108i](docs/tests/advance.md) placed one trench. Visible damage, full networks, paid turning, both side entrances, depth reversal and save isolation remain. Resolve the southern crossing before rebuilding.
-2. **[Frontline upkeep](docs/designs/upkeep.md)** · new route approved at 04:24 UTC. One opening cycle, both sides. [Campaign defence](workers/P124-contract.md) ended without a reserve order matched to an arrival. N1 depot commissioning closed 22 Dec. The old AI clock is historical. No promotion.
+2. **[Frontline upkeep](docs/designs/upkeep.md)** · new route approved at 04:24 UTC. Opening check failed. Test the changed frontier over two months. [Campaign defence](workers/P124-contract.md) ended without a reserve order matched to an arrival. N1 depot commissioning closed 22 Dec. The old AI clock is historical. No promotion.
 
-**Next candidate: frontline upkeep. No qualifying run scheduled before 23 Dec 01:13 UTC.** Growth at high risk, reported to Claude. The first payment check, [Day 8](workers/P125-contract.md), AI sample and network survey cannot qualify.
+**Next candidate: frontline upkeep. [P127/E117](workers/P127-contract.md) planned 22 Dec, not booked.** Growth at high risk, reported to Claude. The first payment check, [Day 8](workers/P125-contract.md), AI sample and network survey cannot qualify.
 
 ## Latest results · 22 Dec UTC
 
+- 08:30 · [U2](docs/tests/longwy.md) offline: stock report dispatch and wallet wrappers against doubles, Longwy 128/136 vs Metz 120/120, both visits with TEST offer. No engine payment or single-display proof.
+- 07:55 · [P126b](workers/P126-contract.md#p126b--second-layer-only) reached June. German bank 1,880 before attack, Allied HUD 1,780 after defence. E116b failed: double notices, unlabelled exit balance 1,680, missing attribution and diagnostics. Normal closure, peak 69.25°C, 67/67. No U1 repeat.
 - 07:08 · [P126](workers/P126-contract.md) showed the May quote. E116: failed dismissal. One server send, two client displays, one OK response, quote remained. STOP acknowledged, drained, removed and restored, 69.125°C peak, 67/67. Neither bill tested. P126b authorized on identical bytes only.
 - 05:59 · [U1](docs/tests/quartermaster.md): identified native starting wallets, attack banks, June census and exit balance. Offline replay covers the environment-owned map objects seen in P122h. 06:20 · Fresh opening approved for U1 only. Cancel unpaid charges on every reload. No seal or payment evidence.
 - 05:29 · [P125](workers/P125-contract.md) launched Day 8. One German Infantry deployed at Bellicourt and reached live play. E115 confirmed placement and cancellation. Far road unclear, no move ordered, crossing unknown. Glare and a held HUD clock remain. Normal exit, peak 69.25°C, removed and restored, 67/67.
@@ -80,7 +82,7 @@
 
 - **Cut · [Technology prepayment](docs/research/unlock-payment.md).** Earlier cut: no shared gate for both buyers. The [same-turn proposal](OWNER-DECISIONS.md#17-dec--mechanics-and-lua-studies) is unverified. A completion event cannot refuse a purchase. Keep stock unlocks.
 - **Cut · [XML-only lab scaling](docs/research/scale-parity.md)**: the AI's literal `< 5` RP stop cannot scale via XML. At ×4, 2 becomes 8, admitting a later purchase that was previously skipped. Keep stock RP. No verification credit.
-- **New route · Frontline upkeep.** [W35](docs/designs/upkeep.md) lacked a payable quote. In the [private U1 prototype](docs/tests/quartermaster.md), the strategic adapter passes observations through `V2/Hooks` and `V2/Core` to the upkeep rule.
+- **New route · Frontline upkeep.** [W35](docs/designs/upkeep.md) lacked a payable quote. In the [private U2 prototype](docs/tests/longwy.md), the strategic adapter passes observations through `V2/Hooks` and `V2/Core` to the upkeep rule.
 - **Cut · 0.7 depot delay** (`40a6500`, 16 Dec 11:25; tested 14:53). [P7 H05b–H07b, H09c–d](docs/tests/preparation.md#p7--amiens-one-order): the first level and 400 pipeline appeared immediately for 400 Gold and were unchanged in June. No verified delay. Does not increase the count.
 
 ## Daily and scope
@@ -115,7 +117,7 @@
 | Rail logistics | SHOULD | [Volunteer railheads](docs/tests/railheads.md) in TEST. [Ration Sidings](docs/tests/E91.md) and [Siege Trains](docs/tests/E90.md) cut. [Departure](docs/tests/E76.md) and [way station](docs/tests/E79.md) cut, no extra move | **Yes**, [one reinforcement choice](docs/tests/E92.md) | No |
 | Supply order size | Logistics pilot | [1,000 Gold per order](docs/designs/preparation.md#supply-orders--08-pilot), not rail or a delivery delay | **Yes**, [P5 F04b–F07b](docs/tests/preparation.md#p5--one-order-settled), [E1 audit](docs/tests/E1.md): −1,000 Gold, +400 Supply, (5) → (4) | No, 0.8 only |
 | [Research labs and unlock economy](docs/designs/research.md) | XML-only labs and unlock payment cut | No implementation | No | No |
-| Frontline upkeep | [U1: quote stayed open, payment pending](docs/tests/quartermaster.md); see [shared economy](docs/designs/campaign-v2.md#one-campaign-economy) | No | No | No |
+| Frontline upkeep | [U1 failed, U2 transfer pending](docs/tests/longwy.md); see [shared economy](docs/designs/campaign-v2.md#one-campaign-economy) | No | No | No |
 | Lessons and doctrine | COULD | [Field Trials](docs/tests/E89.md) | Yes, French opening | No |
 | Belleau Waist | First play check | Skirmish; paint only, no forest effects | **Yes**, setup, movement and AI capture [A02–17](docs/tests/day2-results.md); [Central deployment and movement](docs/tests/E31.md) on Day 4 | 0.13 |
 | Bellicourt | Second play check | Ordinary skirmish; M7 untested | **Yes**, [C05c–C10](docs/tests/day2-results.md#p1--1024-utc--field-pass-y-interrupted) movement and AI capture; [Central deployment and movement](docs/tests/E30.md) on Day 4. Y transit unknown | 0.13 |
