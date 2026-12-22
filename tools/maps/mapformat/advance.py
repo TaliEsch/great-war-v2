@@ -251,6 +251,8 @@ def layouts(spec, layers, size):
         name = role + ".sob"
         return Objects(Path(spec["leaf"] + "_" + name), layers[name])
 
+    if "sites" in spec:
+        front.validate(spec)
     control, shared = objects("CTRL"), objects("SHARED")
     plane = Passability(layers["SHARED.cpd"])
     lanes = front.LANES if "sites" in spec else spec["lanes"]

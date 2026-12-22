@@ -132,7 +132,9 @@ def finish(lines, spec, raw, elevation):
     _tips(lines, spec["extend"], alignment, elevation)
     _ease(lines, spec["ease"], elevation)
     keep = _redraw(lines, spec, elevation)
-    audit([lines[i] for i in keep], spec["real"])
+    allowed = {integer(i) for i in spec["real"]}
+    require(allowed.issubset(keep), "unknown real bend")
+    audit([lines[i] for i in keep], [k for k, i in enumerate(keep) if i in allowed])
     return keep
 
 

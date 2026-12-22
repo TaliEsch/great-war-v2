@@ -4,7 +4,7 @@ from math import dist
 
 import numpy as np
 
-from tools.maps.fort_grid import span
+from tools.maps.fort_grid import PERIOD, PHASES, span
 from tools.maps.grid import lattice
 from tools.twwf.validation import integer, require
 
@@ -30,7 +30,8 @@ REACH = 9700
 NEAR = 7600
 FAR = 12400
 SPACING = (21600, 30100)
-FIELD = (22400, 15520, 13660, 28)
+SIDE_GAP = 80
+STOCK_MARGIN = 1040
 MIDDLE = 5000
 MAX_BLOCKED = 0.17
 MAX_CENTRE = 0.28
@@ -45,7 +46,7 @@ def ring(shape, spec):
     thickness = integer(spec["edge"], 1)
     left, bottom = zones.cell(shape[::-1], (west, low))
     right, top = zones.cell(shape[::-1], (east, high))
-    back = 1040 // CELL_SIZE
+    back = STOCK_MARGIN // CELL_SIZE
     require(left + thickness < right - thickness and bottom + back < top - back, "no interior")
     result[bottom:top, left:right] = True
     result[bottom + back : top - back, left + thickness : right - thickness] = False
@@ -165,7 +166,18 @@ def sites(spec):
     """Derive the captured command from the old coordinates, never a hand-fitted replacement."""
     x, y = spec["home"]
     shift = integer(spec["scene"]["shift"], 1) * CELL_SIZE
+    require("S" not in spec["sites"], "override captured command")
     return {"S": [x, y - shift], **spec["sites"]}
+
+
+def _edges(east, width):
+    # Furthest endpoint of a horizontal trench within the default side margin.
+    # Endpoints differ by one whole X period from their centres.
+    limit = east - STOCK_MARGIN
+    inner = east - integer(width, 1) * CELL_SIZE
+    for sign in (-1, 1):
+        gap = min((limit - sign * phase) % PERIOD[0] for phase, _ in PHASES)
+        require(0 <= inner - (limit - gap) <= SIDE_GAP, "side strip loses a site or leaves a gap")
 
 
 def validate(spec):
@@ -183,5 +195,7 @@ def validate(spec):
             lattice(integer(x, west, east - 1), integer(y, 1, high - 1)) and integer(bend, -1, 1) != 0, "bad template"
         )
     shift = spec["scene"]["shift"] * CELL_SIZE
-    require((shift, high, east, spec["edge"]) == FIELD, "unsupported field size or shift")
+    require(isinstance(spec.get("survey"), dict) and isinstance(spec["scene"].get("routes"), dict), "survey plan")
+    require(west == -east and low == -high and shift % PERIOD[1] == 0, "unaligned strip")
+    _edges(east, spec["edge"])
     require(high - shift <= 0 < spec["home"][1] < high, "captured command")

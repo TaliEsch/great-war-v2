@@ -1,5 +1,6 @@
 """Regressions for the captured road mouths, true kinks and line-end shortcuts."""
 
+import json
 import unittest
 from io import BytesIO
 
@@ -7,8 +8,9 @@ import numpy as np
 from PIL import Image
 
 from tools.maps.mapformat import bends, scene, transition
+from tools.twwf.tests import registered
 
-from .test_scene import _road
+from .test_scene import RECIPE, _field, _road
 
 
 def _flat(x, y):
@@ -34,6 +36,37 @@ class RoadTest(unittest.TestCase):
         self.assertEqual(extended, [(35, 1600, 0, 150), (35, 100, 0, 150), *marks])
         with self.assertRaisesRegex(ValueError, "short track"):
             scene._extend(marks, road[:-1], join, _flat)
+
+        with self.assertRaisesRegex(ValueError, "short track"):
+            scene._extend(marks, [(240, -100, 0, 400), (240, -50, 0, 400)], join, _flat)
+
+    def test_finish(self):
+        raw = json.dumps(
+            {
+                "features": [
+                    dict(category="road", geom="line", osm_id=7, world_xy=[[1, 1], [101, 1], [101, 101], [101, 201]])
+                ]
+            }
+        )
+        spec = dict(
+            offset=0,
+            trace=[[1, 0, 2, 7, 0, 2]],
+            extend=[[1, 1, 7, 3, 3, False]],
+            ease=[],
+            real=[1],
+            omit=[0],
+            redraw=[],
+        )
+
+        def lines():
+            return [[], [(1, 1, 0, 20), (60, 60, 0, 20), (101, 101, 0, 20)], [(200, 250, 0, 20), (300, 350, 0, 20)]]
+
+        paths = lines()
+        self.assertEqual(bends.finish(paths, spec, raw, _flat), [1, 2])
+        self.assertEqual([p[:2] for p in paths[1]], [(1, 1), (101, 1), (101, 101), (101, 201)])
+        for ids, label in (([2], "unreviewed"), ([0], "unknown")):
+            with self.assertRaisesRegex(ValueError, label):
+                bends.finish(lines(), spec | {"real": ids}, raw, _flat)
 
     def test_free_and_joined(self):
         lines = [[(0, 0), (2, 3)], [(8, 0), (6, 4)]]
@@ -63,6 +96,22 @@ class RoadTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "exclusions"):
             bends._redraw(points, {"omit": [1, 1], "redraw": []}, _flat)
 
+    def test_survey(self):
+        old = _field([_road("lane", 0, 240)], [], 0)
+        base = _field([_road("lane", -40, 120, 10)], [], 24)
+        source = BytesIO()
+        Image.fromarray(np.full((19, 19), 5, dtype="f4")).save(source, format="TIFF")
+        profile = dict(extent=[0, 0, 18, 18], centre=[9, 9], metres=1, bearing=0, datum=4, units=1, floor=0)
+        survey = profile, source.getvalue(), b'{"features":[]}'
+        routes = dict(offset=0, trace=[], extend=[], ease=[], real=[], omit=[], redraw=[])
+        spec = RECIPE | {"tracks": [], "roads": [[0, 0]]}
+        with self.assertRaisesRegex(ValueError, "survey road plan"):
+            scene.advance(old, base, spec, survey)
+        out = scene.Terrain(scene.advance(old, base, spec | {"routes": routes}, survey))
+        self.assertEqual(out.names["paths"], ["lane", "lane"])
+        np.testing.assert_array_equal(out.heights[36][1:4], old.heights[36][8:11])
+        np.testing.assert_array_equal(out.heights[36][9:], base.heights[36][9:])
+
     def test_projection(self):
         profile = {
             "extent": [0, 0, 6, 6],
@@ -83,3 +132,6 @@ class RoadTest(unittest.TestCase):
         self.assertEqual(centre.shape, (5, 5))
         z = np.pad(np.vstack([edge, centre, 0 * edge]), [(0, 0), (1, 1)], mode="edge")
         np.testing.assert_allclose(4 * centre, z[1:-1, :-2] + z[1:-1, 2:] + z[:-2, 1:-1] + z[2:, 1:-1])
+
+
+load_tests = registered(RoadTest)

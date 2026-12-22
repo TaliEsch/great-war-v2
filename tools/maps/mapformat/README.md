@@ -28,7 +28,7 @@
   `textures(raster)` takes uint8 indices, rejecting surface changes and edits where either 824 raster disagrees.
   `colour(rgb)` takes uint8 in stored order, south first. Preserve alpha, scene records and unknowns. No derived updates.
 - `gpd.Navigation(data)` checks stored CH, metadata, slots, v7 triangles and polygons. `clear` edits flags; `signed_zero` marks one +0 vertex.
-- `cpd.Passability(data)` validates single-part CH, CRC32(stored then header[12:28]) and canonical zlib.
+- `cpd.Passability(data)` validates single-part CH, CRC32(stored then header[12:28]) and canonical zlib. `cpd.inherited` reads tag 2 only; `Passability.ground` writes movement, reserve and Brush context (lanes 1–3) in tag 4, preserving the border.
   Read-only `[x,y]` primary/secondary records have 9/5 bytes. `paint` changes primary lane 1, `reserve` lane 2.
   Bounds are zero-based, half-open. `lower_ulp` marks one secondary float32. `elevations` and `with_elevations(z)` use finite `<f4` `[y,x]` for replacement. No GPD regeneration.
 - `sob.Objects(path, bytes)` uses `tools.maps.editor.parse_sob`; `serialize()` rebuilds vectors and Raw text

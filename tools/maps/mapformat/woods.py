@@ -18,7 +18,7 @@ def corridors(field):
     rows, columns = field.shape
     image = Image.new("L", (columns, rows))
     draw = ImageDraw.Draw(image)
-    for path in scene._paths(field)[1]:
+    for path in scene.splines(field):
         points = scene.knots(path)
         radius = 5 + ceil(max(abs(p[3]) for p in points) / (2 * CELL_SIZE))
         line = [

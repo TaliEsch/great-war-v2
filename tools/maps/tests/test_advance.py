@@ -29,12 +29,12 @@ def _channel():
     return layer, plane
 
 
-def _entry(i, name, y, wrapped):
+def _entry(i, name, y, wrapped, tag="object"):
     # A minimal spawner with both position slots, or a direct prop with only one.
     position = field("POSITION_DATAPACK_CHUNK", f"0 {y} 0", "Vector3")
     body = field("NAME_DATAPACK_MICROCHUNK", name, "String") + position + field("Z_OFFSET_DATAPACK_CHUNK", 0)
     kind = "GameModeClass::MAP_OBJECT_"
-    meta = field(kind + "EDITOR_ID_MICROCHUNK", i) + field(kind + "TYPE_NAME_MICROCHUNK", "object", "String")
+    meta = field(kind + "EDITOR_ID_MICROCHUNK", i) + field(kind + "TYPE_NAME_MICROCHUNK", tag, "String")
     parent = position if wrapped else ""
     return ET.fromstring(
         f'<Chunk Name="125"><Chunk Name="126">{meta}</Chunk>'
@@ -42,15 +42,20 @@ def _entry(i, name, y, wrapped):
     )
 
 
-def _layer(entries):
+def _layer(entries, width=8, height=100, bounds=((-80, -1920), (80, 1920))):
     root = ET.Element("ChunkFile")
     header = chunk(root, "0", 0)
-    for label, value in [("WIDTH", 320), ("HEIGHT", 4000), ("MIN_BOUNDS", "-80 -1920 0"), ("MAX_BOUNDS", "80 1920 0")]:
+    for label, value in [
+        ("WIDTH", width * 40),
+        ("HEIGHT", height * 40),
+        ("MIN_BOUNDS", f"{bounds[0][0]} {bounds[0][1]} 0"),
+        ("MAX_BOUNDS", f"{bounds[1][0]} {bounds[1][1]} 0"),
+    ]:
         header.append(ET.fromstring(field("GameModeClass::MAP_" + label + "_CHUNK", value)))
     for key in ("NAME", "DESC", "SOB_NAME", "TED_NAME"):
         header.append(ET.fromstring(field(f"SOB_INSTANCE_DATA_{key}_MICROCHUNK", "old", "String")))
     grid = chunk(root, "TERRAIN_REGION_VARS_CHUNK", 1)
-    for label, value in [("WIDTH", 8), ("HEIGHT", 100), ("CELLSIZE", 40)]:
+    for label, value in [("WIDTH", width), ("HEIGHT", height), ("CELLSIZE", 40)]:
         grid.append(ET.fromstring(field("TERRAIN_REGION_" + label + "_MC", value)))
     for bit, (role, name) in enumerate(advance.SECTORS.items()):
         row = chunk(root, "TERRAIN_REGION_INSTANCE_CHUNK", bit)
@@ -59,7 +64,7 @@ def _layer(entries):
         if role == "A":
             ET.SubElement(chunk(root, "TERRAIN_REGION_BITS_DATA_64_CHUNK", 2), "Raw").text = (1 << bit).to_bytes(
                 8, "little"
-            ).hex() * 800
+            ).hex() * (width * height)
     chunk(root, "140", 140).extend(entries)
     return ET.tostring(root)
 

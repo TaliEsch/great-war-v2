@@ -191,9 +191,9 @@ def _extend(marks, road, join, elevation):
     # The stock wheel ruts face south. Keep their lateral separation and
     # continue them along the new bend, leaving every old knot untouched.
     x, y, _, w = marks[0]
-    length = 1600
+    length = 1600  # one trench-grid period past the join, then the old wheel marks fade out
     tail = clip(road, y, y + length)
-    require(tail[-1][1] == y + length, "short track")
+    require(tail and tail[-1][1] == y + length, "short track")
     dx = x - tail[0][0]
     require(y == join.start and abs(dx) <= tail[0][3] / 2 and 0 < w < tail[0][3], "track mouth")
     return [(u + dx, v, elevation(u + dx, v), w) for u, v, _, _ in reversed(tail[1:])] + marks
@@ -236,6 +236,11 @@ def _roads(old, new, join, recipe, elevation):
     return [_spline(old[i], points) for i, points in copied.items()] + extras
 
 
+def splines(terrain):
+    """Read the ordered path nodes without rewriting the enclosing TED group."""
+    return _paths(terrain)[1]
+
+
 def _paths(terrain):
     grid = chunks.tree(*terrain.groups[1])
     return grid, _child((257, _child(grid, 257)), 9)
@@ -249,6 +254,10 @@ def advance(old, base, spec, survey=None):
         isinstance(spec, dict)
         and spec.keys() - {"tracks", "routes"} == {"rim", "shift", "resume", "extra_rows", "roads"},
         "scene recipe",
+    )
+    require(
+        (survey is not None) == ("routes" in spec) and (survey is None or isinstance(spec["routes"], dict)),
+        "survey road plan",
     )
     rim = integer(spec["rim"], 1, rows // 2)
     shift = integer(spec["shift"], rim + 1, rows - 2 * rim - 1)
@@ -275,7 +284,7 @@ def advance(old, base, spec, survey=None):
 
     grid, roads = _paths(field)
     paths = _roads(
-        _paths(old)[1],
+        splines(old),
         roads,
         join,
         (spec, survey[2] if survey is not None else None),

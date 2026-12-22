@@ -3,14 +3,18 @@
 import json
 import struct
 import unittest
-from pathlib import Path
 from types import SimpleNamespace
+from unittest.mock import patch
 
 import numpy as np
 
-from tools.maps.mapformat import advance, approach, cpd, front, woods
+from tools.maps import mapio, skirmish
+from tools.maps.mapformat import advance, approach, ch, cpd, front, identity, plan, scene, woods
+from tools.twwf.tests import registered
 
+from .test_advance import _entry, _layer
 from .test_cpd import packed, raster
+from .test_scene import _road
 
 
 class CrossingTests(unittest.TestCase):
@@ -70,8 +74,67 @@ class CrossingTests(unittest.TestCase):
 
 class PositionTests(unittest.TestCase):
     def setUp(self):
-        self.spec = json.loads(Path("maps/bezonvaux/salient.json").read_bytes())
+        self.spec = json.loads((mapio.ROOT / "maps/bezonvaux/salient.json").read_bytes())
         self.shape = (838, 745)
+
+    def _parts(self):
+        rows, cols = self.shape
+        args = cols, rows, self.spec["bounds"]
+
+        def encoded(tag, stride):
+            body = cpd._metadata(cols, rows)
+            for key, length in [(tag, stride), (3, 5)]:
+                size = cols * rows * length
+                body += ch.PAIR.pack(key, size) + bytes(size)
+            return ch.encode(body, ch.PACKED)
+
+        points = [
+            _entry(i, k, 0, k not in skirmish.STARTS, skirmish.MARKER if k in skirmish.STARTS else k[:-4])
+            for i, k in enumerate(advance.ROLES)
+        ]
+        gates = [_entry(i, f"{skirmish.MAGNET}_{i:03d}", 0, True, skirmish.MAGNET) for i in range(10)]
+        return {
+            "opening.ted": b"old",
+            "next.ted": b"new",
+            "survey.tif": b"survey",
+            "paths.json": b"paths",
+            "CTRL.sob": _layer(points, *args),
+            "SHARED.sob": _layer(gates, *args),
+            "CTRL.cpd": encoded(4, 9),
+            "opening.cpd": encoded(2, 5),
+        }
+
+    def test_surveyed_field(self):
+        # Keep the TIFF and path codecs separate. Exercise claims, movement,
+        # both XML round trips, the site check and the north-up sheet together.
+        parts = self._parts()
+        spec = self.spec | {
+            "pins": {k: identity(v)["sha256"] for k, v in parts.items()},
+            "woods": {"slots": [1], "minimum": 10, "inset": 0},
+        }
+        with self.assertRaisesRegex(ValueError, "survey plan"):
+            advance.recipe(json.dumps(spec | {"survey": None}), parts)
+        sheet = np.zeros(self.shape, dtype="u1")
+        sheet[460:500, 340:400] = 1
+        sheet[580:735, 80:210] = 1  # A rear stand also balances the longer northern sector.
+        grid = SimpleNamespace(
+            shape=self.shape, material=sheet, heights={36: sheet.astype("<i2")}, palette=["grass", "wood"]
+        )
+        with (
+            patch.object(advance, "Terrain", return_value=grid),
+            patch.object(plan, "Terrain", return_value=grid),
+            patch.object(scene, "advance", return_value=b"field"),
+            patch.object(scene, "splines", return_value=[_road("lane", 1300, 3300)]),
+        ):
+            out = advance.draft(json.dumps(spec), parts)
+            plane = cpd.Passability(out["SHARED.cpd"])
+            self.assertTrue(plane.movement[350, 480])
+            self.assertFalse(plane.movement[372, 480])
+            self.assertEqual(len(advance.layouts(spec, out, 960)), 4)
+            self.assertEqual(plan.overview(spec, out, "Test").size, (1049, 910))
+            out["SHARED.cpd"] = out["CTRL.cpd"]
+            with self.assertRaisesRegex(ValueError, "changed ring"):
+                advance.layouts(spec, out, 960)
 
     def test_frame(self):
         spec = self.spec
@@ -87,6 +150,16 @@ class PositionTests(unittest.TestCase):
         spec["exits"]["007"][1] = -3130
         with self.assertRaisesRegex(ValueError, "entrance"):
             front.verify(self.shape, spec, sites)
+
+    def test_invalid_plan(self):
+        spec = self.spec
+        for width in (27, 30):
+            with self.assertRaisesRegex(ValueError, "side strip"):
+                front.validate(spec | {"edge": width})
+        with self.assertRaisesRegex(ValueError, "field sites"):
+            advance.layouts(spec | {"sites": spec["sites"] | {"S": [0, 0]}}, {}, 960)
+        with self.assertRaisesRegex(ValueError, "survey plan"):
+            front.validate(spec | {"survey": None})
 
     def test_claims(self):
         keep = np.uint64(1 << 51)
@@ -107,3 +180,6 @@ class PositionTests(unittest.TestCase):
         spec["lines"][3][1] -= 1000
         with self.assertRaisesRegex(ValueError, "gap"):
             front.claims(shared, spec, -6880, advance.SECTORS)
+
+
+load_tests = registered(CrossingTests, PositionTests)

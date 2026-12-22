@@ -66,10 +66,10 @@ def overview(spec, layers, caption):
             text,
             fill=ink,
             anchor="lm" if ink == INK else "mm",
-            font=ImageFont.truetype("DejaVuSans-Bold.ttf", size),
+            font=ImageFont.load_default(size),
         )
 
-    for path in scene._paths(field)[1]:
+    for path in scene.splines(field):
         knots = scene.knots(path)
         draw.line([point(x, y) for x, y, _, _ in knots], fill="#a88062", width=2)
     for i in (1, 2):
@@ -123,5 +123,5 @@ def overview(spec, layers, caption):
         label(panel, 728 + i * 32, "    ".join(values))
     label(panel, 825, "5,000 units", 15)
     draw.line((panel, 846, panel + 5000 // CELL_SIZE, 846), INK, 4)
-    label(24, 887, "Source layers only   /   Not a path, construction or visibility test", 16)
+    label(24, height + 111, "Source layers only   /   Not a path, construction or visibility test", 16)
     return sheet
