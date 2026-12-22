@@ -83,12 +83,7 @@ def _make_synthetic_server_pe(
     raw_ptr = 0x200
     dbg_rva = 0x1000
     cv_raw_ptr = raw_ptr + 0x40
-    cv_record = (
-        b"RSDS"
-        + uuid.UUID(pdb_guid_str).bytes_le
-        + struct.pack("<I", pdb_age)
-        + b"InstanceServerG64.pdb\x00"
-    )
+    cv_record = b"RSDS" + uuid.UUID(pdb_guid_str).bytes_le + struct.pack("<I", pdb_age) + b"InstanceServerG64.pdb\x00"
     sec_raw_size = 0x200
 
     buf = bytearray(raw_ptr + sec_raw_size)
@@ -483,8 +478,7 @@ class InstallerTests(unittest.TestCase):
             updated_stock = {
                 k: v
                 for k, v in _snapshot_tree(game_dir).items()
-                if k not in {"version.dll", "TGWV2", "tgwv2_modules"}
-                and not k.startswith(("TGWV2/", "tgwv2_modules/"))
+                if k not in {"version.dll", "TGWV2", "tgwv2_modules"} and not k.startswith(("TGWV2/", "tgwv2_modules/"))
             }
             self.assertEqual(self._run_linux(["status", *common]).returncode, EXIT_BUILD_MISMATCH)
             (game_dir / "version.dll").write_bytes(b"TAMPERED")
@@ -548,6 +542,7 @@ class InstallerTests(unittest.TestCase):
             base = Path(tmp)
             prefix = base / "wineprefix"
             prefix.mkdir()
+
             def _to_wine(path: Path) -> str:
                 return "Z:" + str(path.resolve()).replace("/", "\\")
 
