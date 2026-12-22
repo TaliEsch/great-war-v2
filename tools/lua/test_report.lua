@@ -615,6 +615,15 @@ local function network(context, trial, fault)
     shared_receipts(result, boot, log, fault, confirm)
 end
 
+local invalid = {
+    ['broken API'] = {},
+    ['false success'] = { false, 'Success', 0 },
+    ['wrong code'] = { true, 'Success', 2 },
+    ['wrong reason'] = { true, 'Not Snapped', 0 },
+    ['partial code'] = { false, 'Not Snapped', 2.5 },
+    ['empty reason'] = { false, '', 2 },
+}
+
 local function query(context, link, log, fault)
     local root, confirm = context.root, context.confirm
     local load, sandbox, restricted = context.host(context.source)
@@ -629,8 +638,9 @@ local function query(context, link, log, fault)
         if fault == 'moved' then
             objects[3].x = 0
         end
-        if fault == 'broken API' then
-            return nil, 'ERR_READ'
+        local bad = invalid[fault]
+        if bad then
+            return bad[1], bad[2] or 'ERR_READ', bad[3]
         end
         if name == 'TRENCH_SPUR_MG_GERMAN_03' then
             return false, 'Not Snapped', 2
@@ -647,7 +657,7 @@ local function query(context, link, log, fault)
     env.FillTrenchDataByInstance()
     if fault then
         confirm(log[#log] == 'C3 grid failed', fault)
-        local expected = ({ charged = 5, moved = 5, ['broken API'] = 1 })[fault] or 0
+        local expected = invalid[fault] and 1 or ({ charged = 5, moved = 5 })[fault] or 0
         confirm(queries == expected, fault)
         return
     end
@@ -724,7 +734,10 @@ end
 local function special(context, trial, mode)
     if mode == 'landing' or not context.source then
         landing(context, trial)
-        for _, problem in ipairs({ true, 'lost HQ', 'old', 'third', 'charged', 'moved', 'broken API', 'reload' }) do
+        for _, problem in ipairs({ true, 'lost HQ', 'old', 'third', 'charged', 'moved', 'reload' }) do
+            landing(context, trial, nil, problem)
+        end
+        for problem in pairs(invalid) do
             landing(context, trial, nil, problem)
         end
         for _, fault in ipairs({ 'loss', 'lost', 'bad mask', 'crossed' }) do

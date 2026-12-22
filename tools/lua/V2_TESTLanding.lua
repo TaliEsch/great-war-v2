@@ -30,12 +30,15 @@ local function packet(link)
 end
 
 local function grid(link, read, phase)
-    local hqs, count, objects = {}, {}, {}
+    local hqs, count, objects, sockets = {}, {}, {}, 0
     local function visit(id, name, x, y, command)
         if command then
             hqs[command] = math.floor(x + 0.5) .. ',' .. math.floor(y + 0.5)
         else
             count[name] = (count[name] or 0) + 1
+            if name:match('^TRENCH_CONNECTOR_') then
+                sockets = sockets + 1
+            end
         end
         local row = string.format('%d %s %.17g %.17g %s', id, name, x, y, command or '-')
         log(link, phase .. ' ' .. row)
@@ -43,7 +46,7 @@ local function grid(link, read, phase)
     end
     assert(read(-20000, 20000, true, visit) == 'none', 'incomplete or occupied')
     assert(hqs.P == '-7660,-8380' and hqs.G == '4820,10820', 'wrong field')
-    beach.empty(link, 4, count, log)
+    beach.empty(link, sockets, count, log)
     return objects
 end
 
@@ -58,7 +61,12 @@ local function check(link, id, site)
     log(link, table.concat({ 'result', w.id, tostring(ok), tostring(why), tostring(code) }, ' '))
     assert(type(ok) == 'boolean' and type(why) == 'string' and type(code) == 'number', 'API failure')
     assert(
-        code == math.floor(code) and code >= 0 and ok == (code == 0) and ok == (why == 'Success'),
+        code == math.floor(code)
+            and code >= 0
+            and code < 2 ^ 32
+            and why ~= ''
+            and ok == (code == 0)
+            and ok == (why == 'Success'),
         'invalid result'
     )
     return ok
