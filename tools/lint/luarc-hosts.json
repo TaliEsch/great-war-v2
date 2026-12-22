@@ -66,12 +66,9 @@
         "Misc": "{ListBoxText_Set_Text: (fun(group: string, row: string, text: string, translate: boolean)), GiveTacticalSupply: (fun(player: userdata, amount: 24))}"
     },
     "place": {
-        "Get_Is_Campaign": "fun(): boolean",
-        "Get_Is_Human_Attacker": "fun(): boolean",
-        "Is_Player_Human": "fun(ref: userdata): boolean",
         "require": "fun(name: string): any",
-        "PGGame": "{Get_Player_Supply: (fun(player: userdata): integer?), Get_Player_Faction: (fun(player: userdata): string?), Is_Object_Valid: (fun(ref: userdata): boolean), Get_Object_ID: (fun(ref: userdata): integer?)}",
-        "PGServer": "{Get_Current_Defender_Strategic_Region: (fun(): integer), Get_Current_Front_Age: (fun(): integer), Get_Current_Front_Battle_Count: (fun(): integer), Request_Create_Structure: (fun(player: userdata, kind: 'FIRING_TRENCH_BASIC', x: number, y: number, facing: number, population: false, persistence: true): userdata?, string?)}",
+        "PGGame": "{Is_Object_Valid: (fun(ref: userdata): boolean), Get_Object_ID: (fun(ref: userdata): integer?)}",
+        "PGServer": "{Request_Create_Structure: (fun(player: userdata, kind: 'FIRING_TRENCH_BASIC', x: number, y: number, facing: number, population: false, persistence: true): userdata?, string?)}",
         "V2Engine": "{Log: (fun(level: 'INFO', message: string): boolean?, string?), KV_Get: (fun(key: string): string?, string?), KV_Del: (fun(key: string): boolean?, string?), Get_Object_Health: (fun(id: integer): number?, number|string), Get_Trench_Occupied: (fun(id: integer): boolean?, string?)}?"
     },
     "revisit": {
@@ -286,5 +283,17 @@
         "Is_Player_Human": "fun(player: userdata): boolean",
         "Misc": "{ListBoxText_Set_Text: fun(group: string, row: string, text: string, translate: boolean), ListBoxText_Set_Hidden: fun(group: string, hide: boolean), SearchAllPlayerList: fun(player: userdata, name: string): userdata[]?}",
         "PGGame": "{Get_Object_By_ID: (fun(id: integer): userdata?), Is_Object_Valid: (fun(ref: userdata): boolean), Get_Object_ID: (fun(ref: userdata): integer?), Get_Object_Type_Name: (fun(ref: userdata): string?), Get_Object_Owner_Player: (fun(ref: userdata): userdata?), Get_Company_Health: (fun(ref: userdata): number?), Get_Object_X: (fun(ref: userdata): number?), Get_Object_Y: (fun(ref: userdata): number?)}"
+    },
+    "beach": {
+        "Get_Is_Campaign": "fun(): boolean",
+        "Get_Is_Human_Attacker": "fun(): boolean",
+        "Is_Player_Human": "fun(ref: userdata): boolean",
+        "PGGame": "{Get_Player_Supply: (fun(player: userdata): integer?), Get_Player_Faction: (fun(player: userdata): string?)}",
+        "PGServer": "{Get_Current_Defender_Strategic_Region: (fun(): integer), Get_Current_Front_Age: (fun(): integer), Get_Current_Front_Battle_Count: (fun(): integer)}"
+    },
+    "landing": {
+        "require": "fun(name: string): any",
+        "PGGame": "{Is_Object_Valid: (fun(ref: userdata): boolean), Get_Object_ID: (fun(ref: userdata): integer?)}",
+        "V2Engine": "{Log: (fun(level: 'INFO', message: string): boolean?, string?), KV_Get: (fun(key: string): string?, string?), KV_Del: (fun(key: string): boolean?, string?), Check_Structure_Placement: (fun(name: string, id: integer, x: number, y: number, angle: number): boolean?, string, integer?)}?"
     }
 }

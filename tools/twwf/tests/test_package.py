@@ -1911,6 +1911,27 @@ class FinishTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "TEST content"):
             package.player_only({"test.lua": b"return PGServer.Request_Create_Structure"})
 
+    def test_landing_read_only(self):
+        with patch.object(package, "_allied_instance", return_value="CAMPAIGN_STRATEGIC_ALLIES_01"):
+            files = package.landing_files("HEAD")
+            original = package.advance_files("HEAD")
+        folder = package.LUA + "MapScripts/"
+        self.assertEqual(original.keys() - files.keys(), {folder + "V2_TESTPlace.lua"})
+        self.assertEqual(
+            files.keys() - original.keys(), {folder + f"V2_TEST{name}.lua" for name in ("Links", "Landing", "Claims")}
+        )
+        self.assertEqual(ET.fromstring(files[META]).findtext("ModInfo/Name"), "V2_TEST landing")
+        self.assertIn(b"roster = true,", files[package.LUA + "V2/Mechanics/carryData.lua"])
+        self.assertIn(b"V2_TESTSweep'),nil,require('MapScripts.V2_TESTLinks')", files[folder + "V2_FrontA.lua"])
+        self.assertIn(b"V2_TESTLanding')(require('MapScripts.V2_TESTWork'))", files[folder + "V2_FrontB.lua"])
+        for name, blob in files.items():
+            if name.endswith(".lua"):
+                self.assertEqual(b"Check_Structure_Placement" in blob, name == folder + "V2_TESTLanding.lua")
+                for method in (b"Request_Create_Structure", b"Set_Object_Health", b"GiveTacticalSupply"):
+                    self.assertNotIn(method, blob)
+        with self.assertRaisesRegex(ValueError, "TEST content"):
+            package.player_only({"check.lua": b"return api.Check_Structure_Placement"})
+
     def test_defender_allowance_only_on_the_second_field(self):
         with patch.object(package, "_allied_instance", return_value="CAMPAIGN_STRATEGIC_ALLIES_01"):
             control = package.advance_files("HEAD", damage=True)

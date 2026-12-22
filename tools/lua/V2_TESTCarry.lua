@@ -55,7 +55,11 @@ local function network(link, first, report, runtime, cfg)
     local rule = runtime.modules[1].rule
     local strip = rule.strip(first.report, report, cfg, runtime.util)
     assert(#strip > 0, 'empty strip')
-    if first.paint then
+    if first.swept then
+        assert(first.swept() and first.paint, 'no earned sector')
+        local claims = rule.pack_claims(first.report, report, first.paint, first.ticket, cfg, runtime.util)
+        assert(link.KV_Set('c3.paint', claims) == true and link.KV_Get('c3.paint') == claims, 'lost paint')
+    elseif first.paint then
         local ok, rear = pcall(rule.rear, first.report, report, first.paint, cfg, runtime.util)
         local result = ok and #rear.works .. ' ' .. #rear.inside or 'blocked'
         assert(link.Log('INFO', 'C2 rear ' .. result) == true, 'lost candidate')
@@ -121,7 +125,7 @@ local function arm(link, read, sides, swept, wound, links, deployment)
     assert(cfg.held == (deployment ~= nil), 'wrong visit')
     if swept or deployment or cfg.roster then
         local report, text = capture(link, read, runtime, cfg, ticket, links)
-        first = { report = report, text = text, swept = swept, links = links }
+        first = { report = report, text = text, swept = swept, links = links, ticket = ticket }
         if cfg.connected then
             local line = runtime.modules[1].rule.line(report, nil, cfg, runtime.util)
             first.joints, first.outside = links('begin', runtime, line)

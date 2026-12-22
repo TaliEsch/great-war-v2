@@ -171,13 +171,21 @@ files['tools/lua/V2_TESTEntrench.lua'] = {
         Phase01_ObjectiveObjects = {fields = {Bonus_02 = objective}},
         Misc = {fields = {'ListBoxText_Set_Text','GiveTacticalSupply'}}}
 }
+files['tools/lua/V2_TESTBeach.lua'] = {
+    read_globals = {'Get_Is_Campaign','Get_Is_Human_Attacker','Is_Player_Human','Get_Instance_Name',
+        PG = {fields = {'IsLoad'}}, MapData = {fields = {SideAInfo={fields={'PlayerRef'}},SideBInfo={fields={'PlayerRef'}}}},
+        PGServer = {fields = {'Get_Current_Defender_Strategic_Region','Get_Current_Front_Age','Get_Current_Front_Battle_Count'}},
+        PGGame = {fields = {'Get_Player_Supply','Get_Player_Faction'}}}
+}
+files['tools/lua/V2_TESTLanding.lua'] = {
+    globals = {'FillTrenchDataByInstance'},
+    read_globals = {'require',PGGame = {fields = {'Is_Object_Valid','Get_Object_ID'}},
+        V2Engine = {fields = {'Log','KV_Get','KV_Del','Check_Structure_Placement'}}}
+}
 files['tools/lua/V2_TESTPlace.lua'] = {
     globals = {'FillTrenchDataByInstance','SetObjectiveText'},
-    read_globals = {'require','Get_Is_Campaign','Get_Is_Human_Attacker','Is_Player_Human','Get_Instance_Name',
-        PG = {fields = {'IsLoad'}}, MapData = {fields = {SideAInfo={fields={'PlayerRef'}},SideBInfo={fields={'PlayerRef'}}}},
-        PGServer = {fields = {'Get_Current_Defender_Strategic_Region','Get_Current_Front_Age',
-            'Get_Current_Front_Battle_Count','Request_Create_Structure'}},
-        PGGame = {fields = {'Get_Player_Supply','Get_Player_Faction','Is_Object_Valid','Get_Object_ID'}},
+    read_globals = {'require',PGServer = {fields = {'Request_Create_Structure'}},
+        PGGame = {fields = {'Is_Object_Valid','Get_Object_ID'}},
         V2Engine = {fields = {'Log','KV_Get','KV_Del','Get_Object_Health','Get_Trench_Occupied'}}}
 }
 files['tools/lua/V2_TESTRevisit.lua'] = {
