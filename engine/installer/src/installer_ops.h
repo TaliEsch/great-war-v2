@@ -25,7 +25,6 @@ struct InstallerOptions {
     std::string workshop_dir;
     std::string build_spec_path;
     bool force = false;
-    bool verbose = false;
 };
 
 struct OpResult {

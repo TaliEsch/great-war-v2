@@ -120,10 +120,6 @@ bool apply_cli_arg(std::span<char*> args, std::size_t& idx, ParsedCli& cli) {
         cli.opts.force = true;
         return true;
     }
-    if (arg == "--verbose") {
-        cli.opts.verbose = true;
-        return true;
-    }
     if (cli.command.empty() && (arg == "install" || arg == "uninstall" || arg == "status")) {
         cli.command = std::string(arg);
         return true;

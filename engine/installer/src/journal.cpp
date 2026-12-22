@@ -1,5 +1,9 @@
 #include "journal.h"
 
+#ifdef _WIN32
+#include <windows.h>
+#endif
+
 #include <algorithm>
 #include <cctype>
 #include <cstdlib>
@@ -342,10 +346,7 @@ std::filesystem::path journal_file_path(const std::filesystem::path& game_dir) {
 }
 
 bool is_safe_relative_path(const std::string& rel_path) {
-    if (rel_path.empty()) {
-        return false;
-    }
-    if (rel_path[0] == '/' || rel_path[0] == '\\') {
+    if (rel_path.empty() || rel_path[0] == '/' || rel_path.find('\\') != std::string::npos) {
         return false;
     }
     if (rel_path.size() >= 2 && rel_path[1] == ':') {
@@ -355,8 +356,30 @@ bool is_safe_relative_path(const std::string& rel_path) {
     if (p.is_absolute()) {
         return false;
     }
-    return std::ranges::all_of(p, [](const std::filesystem::path& part) { return part != ".."; });
+    return std::ranges::all_of(p, [](const std::filesystem::path& part) { return part != "." && part != ".."; });
 }
+
+namespace {
+
+bool atomic_replace_file(const std::filesystem::path& src, const std::filesystem::path& dst, std::string& out_error) {
+#ifdef _WIN32
+    if (MoveFileExW(src.c_str(), dst.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH) == 0) {
+        out_error = "failed finalizing journal file (Win32 error " + std::to_string(GetLastError()) + ")";
+        return false;
+    }
+    return true;
+#else
+    std::error_code ec;
+    std::filesystem::rename(src, dst, ec);
+    if (ec) {
+        out_error = "failed finalizing journal file: " + ec.message();
+        return false;
+    }
+    return true;
+#endif
+}
+
+} // namespace
 
 bool write_install_journal(const std::filesystem::path& path, const InstallJournal& journal, std::string& out_error) {
     const std::string data = format_journal_json(journal);
@@ -372,19 +395,17 @@ bool write_install_journal(const std::filesystem::path& path, const InstallJourn
         ofs.write(data.data(), static_cast<std::streamsize>(data.size()));
         ofs.flush();
         if (!ofs.good()) {
+            ofs.close();
+            std::error_code rm_ec;
+            std::filesystem::remove(tmp_path, rm_ec);
             out_error = "failed writing journal temp file: " + tmp_path.string();
             return false;
         }
     }
 
-    std::error_code ec;
-    std::filesystem::remove(path, ec);
-    ec.clear();
-    std::filesystem::rename(tmp_path, path, ec);
-    if (ec) {
+    if (!atomic_replace_file(tmp_path, path, out_error)) {
         std::error_code rm_ec;
         std::filesystem::remove(tmp_path, rm_ec);
-        out_error = "failed finalizing journal file: " + ec.message();
         return false;
     }
     return true;

@@ -19,23 +19,6 @@
 namespace tgwv2_inst {
 namespace {
 
-std::string to_lower_ascii(std::string text) {
-    std::ranges::transform(text, text.begin(), [](unsigned char ch) { return static_cast<char>(std::tolower(ch)); });
-    return text;
-}
-
-std::string trim_ascii(const std::string& raw) {
-    std::size_t start = 0;
-    while (start < raw.size() && std::isspace(static_cast<unsigned char>(raw[start])) != 0) {
-        ++start;
-    }
-    std::size_t end = raw.size();
-    while (end > start && std::isspace(static_cast<unsigned char>(raw[end - 1])) != 0) {
-        --end;
-    }
-    return raw.substr(start, end - start);
-}
-
 bool is_all_digits(const std::string& s) {
     return !s.empty() && std::ranges::all_of(s, [](unsigned char c) { return std::isdigit(c) != 0; });
 }

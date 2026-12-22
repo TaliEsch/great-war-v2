@@ -28,10 +28,11 @@ EXIT_CONFLICT = 4
 EXIT_PERMISSION_DENIED = 5
 EXIT_PAYLOAD_OR_JOURNAL = 6
 
-TEST_PDB_GUID = "F093D27D-8288-49AF-97E5-412D49CC4C6E"
+# Synthetic dummy PE constants (never real build metadata outside *.spec).
+TEST_PDB_GUID = "11223344-5566-7788-99AA-BBCCDDEEFF00"
 TEST_PDB_AGE = 1
-TEST_IMAGE_SIZE = 0x01BDB000
-TEST_TIMESTAMP = 0x64F8FE42
+TEST_IMAGE_SIZE = 0x00010000
+TEST_TIMESTAMP = 0x60000000
 PE_MACHINE_AMD64 = 0x8664
 PE_OPT_MAGIC_PE32PLUS = 0x020B
 EXPECTED_PAYLOAD_FILES = (
@@ -44,6 +45,7 @@ EXPECTED_PAYLOAD_FILES = (
     "tgwv2_modules/bridge.spec",
     "tgwv2_modules/carryover.spec",
 )
+HEADLESS_WINE_DIR = Path("/usr/lib/x86_64-linux-gnu/wine")
 
 
 def _find_check_env() -> Path | None:
@@ -56,6 +58,31 @@ def _find_check_env() -> Path | None:
     if (local_candidate / "bin" / "python3").is_file():
         return local_candidate
     return None
+
+
+def _find_isolated_wine_bins() -> tuple[str, str] | None:
+    preferred_wine = HEADLESS_WINE_DIR / "wine"
+    preferred_server = HEADLESS_WINE_DIR / "wineserver"
+    if preferred_wine.is_file() and preferred_server.is_file():
+        return str(preferred_wine), str(preferred_server)
+    wine = shutil.which("wine64") or shutil.which("wine")
+    server = shutil.which("wineserver")
+    if wine and server:
+        return wine, server
+    return None
+
+
+def _isolated_linux_env(tmp_home: Path, *, extra: dict[str, str] | None = None) -> dict[str, str]:
+    tmp_home.mkdir(mode=0o700, parents=True, exist_ok=True)
+    env = {
+        "PATH": "/usr/bin:/bin",
+        "HOME": str(tmp_home),
+        "TMPDIR": str(tmp_home),
+        "LC_ALL": "C",
+    }
+    if extra:
+        env.update(extra)
+    return env
 
 
 def _snapshot_tree(root: Path) -> dict[str, tuple[str, str]]:
@@ -83,12 +110,7 @@ def _make_synthetic_server_pe(
     raw_ptr = 0x200
     dbg_rva = 0x1000
     cv_raw_ptr = raw_ptr + 0x40
-    cv_record = (
-        b"RSDS"
-        + uuid.UUID(pdb_guid_str).bytes_le
-        + struct.pack("<I", pdb_age)
-        + b"InstanceServerG64.pdb\x00"
-    )
+    cv_record = b"RSDS" + uuid.UUID(pdb_guid_str).bytes_le + struct.pack("<I", pdb_age) + b"SyntheticServer.pdb\x00"
     sec_raw_size = 0x200
 
     buf = bytearray(raw_ptr + sec_raw_size)
@@ -114,7 +136,7 @@ def _make_synthetic_server_pe(
     dest.parent.mkdir(parents=True, exist_ok=True)
     dest.write_bytes(buf)
     return {
-        "build_label": "17044257-test",
+        "build_label": "00000001-synth",
         "process_name": dest.name,
         "pdb_guid": "{" + pdb_guid_str.upper() + "}",
         "pdb_age": pdb_age,
@@ -140,13 +162,24 @@ def _write_build_spec(dest: Path, spec: dict[str, object]) -> Path:
     return dest
 
 
-def _create_fake_payload(payload_dir: Path, *, omit: str | None = None) -> Path:
+def _create_fake_payload(
+    payload_dir: Path,
+    *,
+    omit: str | None = None,
+    tag: str = "v1",
+    extra_files: dict[str, bytes] | None = None,
+) -> Path:
     for rel in EXPECTED_PAYLOAD_FILES:
         if omit is not None and rel.lower() == omit.lower():
             continue
         dst = payload_dir / rel
         dst.parent.mkdir(parents=True, exist_ok=True)
-        dst.write_bytes(f"FAKE_PAYLOAD:{rel}\n".encode())
+        dst.write_bytes(f"FAKE_PAYLOAD:{tag}:{rel}\n".encode())
+    if extra_files:
+        for rel, data in extra_files.items():
+            dst = payload_dir / rel
+            dst.parent.mkdir(parents=True, exist_ok=True)
+            dst.write_bytes(data)
     return payload_dir
 
 
@@ -233,15 +266,17 @@ class InstallerTests(unittest.TestCase):
     def setUpClass(cls) -> None:
         cls.check_env = _find_check_env()
         cls._tmpdir = tempfile.TemporaryDirectory(prefix="tgwv2_inst_test_")
-        cls.build_dir = Path(cls._tmpdir.name) / "bin"
+        tmp_root = Path(cls._tmpdir.name).resolve()
+        tmp_root.chmod(0o700)
+        cls.build_dir = tmp_root / "bin"
         cls.linux_bin = cls.build_dir / "tgwv2-setup-linux"
         cls.win_exe = cls.build_dir / "TGWV2-Setup.exe"
         if cls.check_env is None:
             return
-        env = os.environ.copy()
-        env["TWWF_CHECK_ENV"] = str(cls.check_env)
-        env["ZIG_GLOBAL_CACHE_DIR"] = str(Path(cls._tmpdir.name) / "zig-cache")
-        env["ZIG_LOCAL_CACHE_DIR"] = str(Path(cls._tmpdir.name) / "zig-cache")
+        env = _isolated_linux_env(
+            tmp_root / "build_home",
+            extra={"TWWF_CHECK_ENV": str(cls.check_env.resolve())},
+        )
         proc = subprocess.run(
             ["bash", str(BUILD_SCRIPT), "all", str(cls.build_dir)],
             capture_output=True,
@@ -262,17 +297,17 @@ class InstallerTests(unittest.TestCase):
             self.skipTest("TWWF_CHECK_ENV / work/checks not present")
 
     def _run_linux(self, args: list[str], *, stdin_text: str | None = None) -> subprocess.CompletedProcess[str]:
-        env = os.environ.copy()
-        env.pop("TGWV2_STEAM_ROOT", None)
-        return subprocess.run(
-            [str(self.linux_bin), *args],
-            input=stdin_text,
-            capture_output=True,
-            text=True,
-            env=env,
-            timeout=20,
-            check=False,
-        )
+        with tempfile.TemporaryDirectory(prefix="tgwv2_home_") as tmp_home:
+            env = _isolated_linux_env(Path(tmp_home))
+            return subprocess.run(
+                [str(self.linux_bin), *args],
+                input=stdin_text,
+                capture_output=True,
+                text=True,
+                env=env,
+                timeout=20,
+                check=False,
+            )
 
     def test_target_build_spec_contains_pinned_values(self) -> None:
         self.assertTrue(TARGET_BUILD_SPEC.is_file())
@@ -338,6 +373,181 @@ class InstallerTests(unittest.TestCase):
             self.assertIn("INSTALLED AND HEALTHY", st1.stdout)
 
             unins = self._run_linux(["uninstall", *common])
+            self.assertEqual(unins.returncode, EXIT_OK, unins.stdout + unins.stderr)
+            self.assertEqual(_snapshot_tree(game_dir), before)
+
+    def test_zero_byte_payload_symlink_and_reserved_journal_guards(self) -> None:
+        self._require_built()
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            env = _create_fake_steam_layout(base)
+            game_dir = env["game_dir"]
+            before = _snapshot_tree(game_dir)
+
+            # 1) Valid 0-byte file in payload installs and uninstalls cleanly
+            zero_payload = _create_fake_payload(base / "zero_payload", extra_files={"tgwv2_modules/empty.txt": b""})
+            common = [
+                "--game-dir",
+                str(game_dir),
+                "--payload-dir",
+                str(zero_payload),
+                "--build-spec",
+                str(env["spec_path"]),
+            ]
+            ins = self._run_linux(["install", *common])
+            self.assertEqual(ins.returncode, EXIT_OK, ins.stdout + ins.stderr)
+            self.assertEqual((game_dir / "tgwv2_modules" / "empty.txt").read_bytes(), b"")
+            self.assertEqual(self._run_linux(["uninstall", *common]).returncode, EXIT_OK)
+            self.assertEqual(_snapshot_tree(game_dir), before)
+
+            # 2) Symlink inside payload is refused
+            sym_payload = _create_fake_payload(base / "sym_payload")
+            (sym_payload / "tgwv2_modules" / "link.txt").symlink_to(env["spec_path"])
+            sym_res = self._run_linux(
+                [
+                    "install",
+                    "--game-dir",
+                    str(game_dir),
+                    "--payload-dir",
+                    str(sym_payload),
+                    "--build-spec",
+                    str(env["spec_path"]),
+                ]
+            )
+            self.assertEqual(sym_res.returncode, EXIT_PAYLOAD_OR_JOURNAL)
+            self.assertEqual(_snapshot_tree(game_dir), before)
+
+            # 3) Payload colliding with TGWV2/tgwv2_install_journal.json is refused
+            col_payload = _create_fake_payload(
+                base / "col_payload",
+                extra_files={"TGWV2/tgwv2_install_journal.json": b"{}"},
+            )
+            col_res = self._run_linux(
+                [
+                    "install",
+                    "--game-dir",
+                    str(game_dir),
+                    "--payload-dir",
+                    str(col_payload),
+                    "--build-spec",
+                    str(env["spec_path"]),
+                ]
+            )
+            self.assertEqual(col_res.returncode, EXIT_PAYLOAD_OR_JOURNAL)
+            self.assertEqual(_snapshot_tree(game_dir), before)
+
+    def test_upgrade_cleans_obsolete_files_respects_force_and_uninstalls_cleanly(self) -> None:
+        self._require_built()
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            env = _create_fake_steam_layout(base)
+            game_dir = env["game_dir"]
+            before = _snapshot_tree(game_dir)
+
+            p1 = _create_fake_payload(
+                base / "payload_v1",
+                tag="v1",
+                extra_files={
+                    "tgwv2_modules/obsolete.txt": b"OLD_DATA",
+                    "tgwv2_modules/old_sub/nested.txt": b"OLD_SUB",
+                },
+            )
+            p2 = _create_fake_payload(
+                base / "payload_v2",
+                tag="v2",
+                extra_files={"tgwv2_modules/new_feature.txt": b"NEW_DATA"},
+            )
+
+            ins1 = self._run_linux(
+                [
+                    "install",
+                    "--game-dir",
+                    str(game_dir),
+                    "--payload-dir",
+                    str(p1),
+                    "--build-spec",
+                    str(env["spec_path"]),
+                ]
+            )
+            self.assertEqual(ins1.returncode, EXIT_OK, ins1.stdout + ins1.stderr)
+            self.assertTrue((game_dir / "tgwv2_modules" / "old_sub" / "nested.txt").is_file())
+
+            # Upgrade over clean v1 removes obsolete files + empty obsolete subdir and updates payload
+            ins2 = self._run_linux(
+                [
+                    "install",
+                    "--game-dir",
+                    str(game_dir),
+                    "--payload-dir",
+                    str(p2),
+                    "--build-spec",
+                    str(env["spec_path"]),
+                ]
+            )
+            self.assertEqual(ins2.returncode, EXIT_OK, ins2.stdout + ins2.stderr)
+            self.assertFalse((game_dir / "tgwv2_modules" / "obsolete.txt").exists())
+            self.assertFalse((game_dir / "tgwv2_modules" / "old_sub").exists())
+            self.assertFalse((game_dir / "TGWV2" / ".tgwv2_upgrade_backup").exists())
+            self.assertEqual((game_dir / "tgwv2_modules" / "new_feature.txt").read_bytes(), b"NEW_DATA")
+            self.assertIn(b"FAKE_PAYLOAD:v2:version.dll", (game_dir / "version.dll").read_bytes())
+
+            # External modification blocks upgrade without --force, succeeds with --force
+            (game_dir / "tgwv2_modules" / "new_feature.txt").write_bytes(b"TAMPERED")
+            blocked = self._run_linux(
+                [
+                    "install",
+                    "--game-dir",
+                    str(game_dir),
+                    "--payload-dir",
+                    str(p1),
+                    "--build-spec",
+                    str(env["spec_path"]),
+                ]
+            )
+            self.assertEqual(blocked.returncode, EXIT_CONFLICT)
+
+            forced = self._run_linux(
+                [
+                    "install",
+                    "--force",
+                    "--game-dir",
+                    str(game_dir),
+                    "--payload-dir",
+                    str(p1),
+                    "--build-spec",
+                    str(env["spec_path"]),
+                ]
+            )
+            self.assertEqual(forced.returncode, EXIT_OK, forced.stdout + forced.stderr)
+            self.assertFalse((game_dir / "tgwv2_modules" / "new_feature.txt").exists())
+            self.assertEqual((game_dir / "tgwv2_modules" / "obsolete.txt").read_bytes(), b"OLD_DATA")
+
+            # Mid-upgrade failure rolls back overwritten files, obsolete files, and old version.dll
+            v1_snap = _snapshot_tree(game_dir)
+            blocker = game_dir / "tgwv2_modules" / "blocked_parent"
+            blocker.write_bytes(b"PREEXISTING_FILE_BLOCKING_DIR")
+            p_fail = _create_fake_payload(
+                base / "payload_fail",
+                tag="v_fail",
+                extra_files={"tgwv2_modules/blocked_parent/child.txt": b"FAIL"},
+            )
+            failed_up = self._run_linux(
+                [
+                    "install",
+                    "--game-dir",
+                    str(game_dir),
+                    "--payload-dir",
+                    str(p_fail),
+                    "--build-spec",
+                    str(env["spec_path"]),
+                ]
+            )
+            self.assertEqual(failed_up.returncode, EXIT_PERMISSION_DENIED)
+            blocker.unlink()
+            self.assertEqual(_snapshot_tree(game_dir), v1_snap)
+
+            # Final uninstall returns directory byte-identical to stock
+            unins = self._run_linux(["uninstall", "--game-dir", str(game_dir), "--build-spec", str(env["spec_path"])])
             self.assertEqual(unins.returncode, EXIT_OK, unins.stdout + unins.stderr)
             self.assertEqual(_snapshot_tree(game_dir), before)
 
@@ -483,8 +693,7 @@ class InstallerTests(unittest.TestCase):
             updated_stock = {
                 k: v
                 for k, v in _snapshot_tree(game_dir).items()
-                if k not in {"version.dll", "TGWV2", "tgwv2_modules"}
-                and not k.startswith(("TGWV2/", "tgwv2_modules/"))
+                if k not in {"version.dll", "TGWV2", "tgwv2_modules"} and not k.startswith(("TGWV2/", "tgwv2_modules/"))
             }
             self.assertEqual(self._run_linux(["status", *common]).returncode, EXIT_BUILD_MISMATCH)
             (game_dir / "version.dll").write_bytes(b"TAMPERED")
@@ -495,7 +704,8 @@ class InstallerTests(unittest.TestCase):
     def test_workshop_mismatch_interactive_and_linux_helper(self) -> None:
         self._require_built()
         with tempfile.TemporaryDirectory() as tmp:
-            env = _create_fake_steam_layout(Path(tmp), workshop_version=(0, 9))
+            base = Path(tmp)
+            env = _create_fake_steam_layout(base, workshop_version=(0, 9))
             game_dir = env["game_dir"]
             before = _snapshot_tree(game_dir)
 
@@ -517,8 +727,10 @@ class InstallerTests(unittest.TestCase):
             self.assertEqual(self._run_linux(flags, stdin_text="2\n\n").returncode, EXIT_OK)
             self.assertEqual(_snapshot_tree(game_dir), before)
 
-            helper_env = os.environ.copy()
-            helper_env["TGWV2_INSTALLER_BIN"] = str(self.linux_bin)
+            helper_env = _isolated_linux_env(
+                base / "helper_home",
+                extra={"TGWV2_INSTALLER_BIN": str(self.linux_bin)},
+            )
             ins = subprocess.run(
                 ["bash", str(LINUX_SCRIPT), "install", *flags],
                 capture_output=True,
@@ -542,22 +754,38 @@ class InstallerTests(unittest.TestCase):
 
     def test_wine64_smoke_install_and_uninstall_when_available(self) -> None:
         self._require_built()
-        if shutil.which("wine64") is None:
-            self.skipTest("wine64 not installed")
-        with tempfile.TemporaryDirectory() as tmp:
-            base = Path(tmp)
-            prefix = base / "wineprefix"
-            prefix.mkdir()
+        wine_bins = _find_isolated_wine_bins()
+        if wine_bins is None:
+            self.skipTest("headless Wine binaries not installed")
+        wine_bin, wineserver_bin = wine_bins
+        with tempfile.TemporaryDirectory(prefix="tgwv2_wine_") as tmp:
+            base = Path(tmp).resolve()
+            base.chmod(0o700)
+            home = base / "home"
+            runtime = base / "runtime"
+            prefix = base / "prefix"
+            home.mkdir(mode=0o700)
+            runtime.mkdir(mode=0o700)
+            prefix.mkdir(mode=0o700)
+
             def _to_wine(path: Path) -> str:
                 return "Z:" + str(path.resolve()).replace("/", "\\")
 
             env = _create_fake_steam_layout(base, path_formatter=lambda p: _to_wine(p).replace("\\", "\\\\"))
             game_dir = env["game_dir"]
             before = _snapshot_tree(game_dir)
-            wine_env = os.environ.copy()
-            wine_env["WINEPREFIX"] = str(prefix)
-            wine_env["WINEDEBUG"] = "-all"
-            wine_env.pop("TGWV2_STEAM_ROOT", None)
+            wine_env = {
+                "PATH": "/usr/bin:/bin",
+                "HOME": str(home),
+                "TMPDIR": str(base),
+                "XDG_RUNTIME_DIR": str(runtime),
+                "WINEPREFIX": str(prefix),
+                "WINESERVER": wineserver_bin,
+                "WINELOADER": wine_bin,
+                "WINEDEBUG": "-all",
+                "WINEDLLOVERRIDES": "mscoree,mshtml,winedbg=",
+                "LC_ALL": "C",
+            }
             common = [
                 "--steam-root",
                 _to_wine(env["steam_root"]),
@@ -566,25 +794,41 @@ class InstallerTests(unittest.TestCase):
                 "--build-spec",
                 _to_wine(env["spec_path"]),
             ]
-            ins = subprocess.run(
-                ["wine64", str(self.win_exe), "install", *common],
-                capture_output=True,
-                text=True,
-                env=wine_env,
-                timeout=45,
-                check=False,
-            )
-            self.assertEqual(ins.returncode, EXIT_OK, ins.stdout + ins.stderr)
-            unins = subprocess.run(
-                ["wine64", str(self.win_exe), "uninstall", *common],
-                capture_output=True,
-                text=True,
-                env=wine_env,
-                timeout=45,
-                check=False,
-            )
-            self.assertEqual(unins.returncode, EXIT_OK, unins.stdout + unins.stderr)
-            self.assertEqual(_snapshot_tree(game_dir), before)
+            try:
+                ins = subprocess.run(
+                    [wine_bin, str(self.win_exe), "install", *common],
+                    capture_output=True,
+                    text=True,
+                    env=wine_env,
+                    timeout=60,
+                    check=False,
+                )
+                self.assertEqual(ins.returncode, EXIT_OK, ins.stdout + ins.stderr)
+                unins = subprocess.run(
+                    [wine_bin, str(self.win_exe), "uninstall", *common],
+                    capture_output=True,
+                    text=True,
+                    env=wine_env,
+                    timeout=60,
+                    check=False,
+                )
+                self.assertEqual(unins.returncode, EXIT_OK, unins.stdout + unins.stderr)
+                self.assertEqual(_snapshot_tree(game_dir), before)
+            finally:
+                subprocess.run(
+                    [wineserver_bin, "-k"],
+                    capture_output=True,
+                    env=wine_env,
+                    timeout=20,
+                    check=False,
+                )
+                subprocess.run(
+                    [wineserver_bin, "-w"],
+                    capture_output=True,
+                    env=wine_env,
+                    timeout=20,
+                    check=False,
+                )
 
 
 if __name__ == "__main__":

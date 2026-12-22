@@ -41,11 +41,6 @@ std::string normalize_rel_path(const std::filesystem::path& rel) {
     return s;
 }
 
-std::string to_lower_ascii(std::string s) {
-    std::ranges::transform(s, s.begin(), [](unsigned char ch) { return static_cast<char>(std::tolower(ch)); });
-    return s;
-}
-
 std::filesystem::path resolve_exe_dir(const char* argv0) {
 #ifdef _WIN32
     std::array<char, MAX_PATH> buf{};
@@ -96,6 +91,7 @@ bool load_expected_spec(const InstallerOptions& opts, const char* argv0, Expecte
 
 bool probe_directory_writable(const std::filesystem::path& dir, std::string& out_err) {
     const std::filesystem::path probe = dir / ".tgwv2_write_probe.tmp";
+    bool write_ok = false;
     {
         std::ofstream ofs(probe, std::ios::binary | std::ios::trunc);
         if (!ofs.is_open()) {
@@ -106,13 +102,14 @@ bool probe_directory_writable(const std::filesystem::path& dir, std::string& out
         }
         ofs << "probe";
         ofs.flush();
-        if (!ofs.good()) {
-            out_err = "Failed writing probe file in game directory: " + dir.string();
-            return false;
-        }
+        write_ok = ofs.good();
     }
     std::error_code ec;
     std::filesystem::remove(probe, ec);
+    if (!write_ok) {
+        out_err = "Failed writing probe file in game directory: " + dir.string();
+        return false;
+    }
     if (ec) {
         out_err = "Failed removing write probe in game directory: " + ec.message();
         return false;
@@ -121,7 +118,7 @@ bool probe_directory_writable(const std::filesystem::path& dir, std::string& out
 }
 
 bool copy_file_binary(const std::filesystem::path& src, const std::filesystem::path& dst, std::string& out_err) {
-    const std::ifstream in(src, std::ios::binary);
+    std::ifstream in(src, std::ios::binary);
     if (!in.is_open()) {
         out_err = "cannot open payload file: " + src.string();
         return false;
@@ -131,7 +128,22 @@ bool copy_file_binary(const std::filesystem::path& src, const std::filesystem::p
         out_err = "cannot write destination file (permission denied or read-only): " + dst.string();
         return false;
     }
-    out << in.rdbuf();
+    std::array<char, 65536> buf{};
+    while (in) {
+        in.read(buf.data(), static_cast<std::streamsize>(buf.size()));
+        const std::streamsize count = in.gcount();
+        if (count > 0) {
+            out.write(buf.data(), count);
+            if (!out.good()) {
+                out_err = "error writing destination file: " + dst.string();
+                return false;
+            }
+        }
+    }
+    if (in.bad()) {
+        out_err = "error reading payload file: " + src.string();
+        return false;
+    }
     out.flush();
     if (!out.good()) {
         out_err = "error writing destination file: " + dst.string();
@@ -140,25 +152,41 @@ bool copy_file_binary(const std::filesystem::path& src, const std::filesystem::p
     return true;
 }
 
-void rollback_created(const std::filesystem::path& game_dir, const std::vector<std::string>& created_files,
-                      const std::vector<std::string>& created_dirs) {
-    for (const auto& created_file : std::views::reverse(created_files)) {
-        std::error_code ec;
-        std::filesystem::remove(game_dir / created_file, ec);
+bool is_reserved_payload_path(const std::string& rel_str) {
+    const std::string low = to_lower_ascii(rel_str);
+    const std::string journal_rel = to_lower_ascii(std::string(kJournalDir) + "/" + kJournalFilename);
+    const std::string backup_prefix = to_lower_ascii(std::string(kJournalDir) + "/" + kUpgradeBackupDir);
+    return low == journal_rel || low == backup_prefix || low.starts_with(backup_prefix + "/");
+}
+
+bool process_payload_entry(const std::filesystem::directory_entry& entry, const std::filesystem::path& payload_dir,
+                           std::vector<std::string>& out_rel_files, std::string& out_err) {
+    std::error_code ec;
+    if (entry.is_symlink(ec) || ec) {
+        out_err = "Symlink not allowed in payload: " + entry.path().string();
+        return false;
     }
-    for (const auto& created_dir : std::views::reverse(created_dirs)) {
-        std::error_code ec;
-        const std::filesystem::path dir = game_dir / created_dir;
-        if (std::filesystem::is_directory(dir, ec) && std::filesystem::is_empty(dir, ec)) {
-            std::filesystem::remove(dir, ec);
-        }
+    if (!entry.is_regular_file(ec)) {
+        return true;
     }
+    const std::filesystem::path rel = std::filesystem::relative(entry.path(), payload_dir, ec);
+    if (ec) {
+        out_err = "Failed computing relative payload path: " + ec.message();
+        return false;
+    }
+    const std::string rel_str = normalize_rel_path(rel);
+    if (!is_safe_relative_path(rel_str) || is_reserved_payload_path(rel_str)) {
+        out_err = "Unsafe or reserved relative path in payload: " + rel_str;
+        return false;
+    }
+    out_rel_files.push_back(rel_str);
+    return true;
 }
 
 bool scan_payload_directory(const std::filesystem::path& payload_dir, std::vector<std::string>& out_rel_files,
                             std::string& out_err) {
     std::error_code ec;
-    if (!std::filesystem::is_directory(payload_dir, ec)) {
+    if (!std::filesystem::is_directory(payload_dir, ec) || std::filesystem::is_symlink(payload_dir, ec)) {
         out_err = "Payload directory not found: " + payload_dir.string() +
                   "\nExtract the entire release ZIP before running TGWV2-Setup.exe.";
         return false;
@@ -168,20 +196,9 @@ bool scan_payload_directory(const std::filesystem::path& payload_dir, std::vecto
             out_err = "Failed scanning payload directory: " + ec.message();
             return false;
         }
-        if (!entry.is_regular_file(ec)) {
-            continue;
-        }
-        const std::filesystem::path rel = std::filesystem::relative(entry.path(), payload_dir, ec);
-        if (ec) {
-            out_err = "Failed computing relative payload path: " + ec.message();
+        if (!process_payload_entry(entry, payload_dir, out_rel_files, out_err)) {
             return false;
         }
-        const std::string rel_str = normalize_rel_path(rel);
-        if (!is_safe_relative_path(rel_str)) {
-            out_err = "Unsafe relative path in payload: " + rel_str;
-            return false;
-        }
-        out_rel_files.push_back(rel_str);
     }
     return true;
 }
@@ -324,6 +341,29 @@ OpResult load_existing_install_context(const std::filesystem::path& game_dir, Ex
     return make_result(exit_code::kOk, "ok");
 }
 
+OpResult check_owned_files_unmodified(const std::filesystem::path& game_dir, const ExistingInstallContext& ctx,
+                                      bool force) {
+    if (force) {
+        return make_result(exit_code::kOk, "ok");
+    }
+    std::error_code ec;
+    for (const auto& [low_key, entry] : ctx.owned_files) {
+        (void)low_key;
+        const std::filesystem::path dst = game_dir / entry.rel_path;
+        if (!std::filesystem::exists(dst, ec)) {
+            continue;
+        }
+        std::string cur_sha;
+        uint64_t cur_size = 0;
+        if (!Sha256::hash_file(dst.string(), cur_sha, cur_size) || cur_sha != entry.sha256) {
+            std::cout << "REFUSED: Previously installed V2 file '" << entry.rel_path
+                      << "' was modified externally. Refusing to overwrite without --force.\n";
+            return make_result(exit_code::kConflictOtherMod, "conflict_modified_v2_file:" + entry.rel_path);
+        }
+    }
+    return make_result(exit_code::kOk, "ok");
+}
+
 OpResult check_install_conflicts(const std::filesystem::path& game_dir, const std::vector<std::string>& payload_files,
                                  bool force, ExistingInstallContext& ctx) {
     OpResult load_res = load_existing_install_context(game_dir, ctx);
@@ -337,8 +377,7 @@ OpResult check_install_conflicts(const std::filesystem::path& game_dir, const st
         if (!std::filesystem::exists(dst, ec)) {
             continue;
         }
-        const auto it = ctx.owned_files.find(to_lower_ascii(rel));
-        if (it == ctx.owned_files.end()) {
+        if (!ctx.owned_files.contains(to_lower_ascii(rel))) {
             std::cout << "REFUSED: Existing file '" << rel
                       << "' already exists in the game folder and was NOT installed by Great War "
                          "V2 (possibly from another mod).\n"
@@ -346,15 +385,8 @@ OpResult check_install_conflicts(const std::filesystem::path& game_dir, const st
                       << "  Next step   : Remove the conflicting mod before installing V2.\n";
             return make_result(exit_code::kConflictOtherMod, "conflict_existing_file:" + rel);
         }
-        std::string cur_sha;
-        uint64_t cur_size = 0;
-        if (!force && (!Sha256::hash_file(dst.string(), cur_sha, cur_size) || cur_sha != it->second.sha256)) {
-            std::cout << "REFUSED: Previously installed V2 file '" << rel
-                      << "' was modified externally. Refusing to overwrite without --force.\n";
-            return make_result(exit_code::kConflictOtherMod, "conflict_modified_v2_file:" + rel);
-        }
     }
-    return make_result(exit_code::kOk, "ok");
+    return check_owned_files_unmodified(game_dir, ctx, force);
 }
 
 struct CopyPlan {
@@ -363,6 +395,12 @@ struct CopyPlan {
     std::vector<std::string> payload_files;
     ExpectedFingerprint expected;
     std::string game_exe_sha256;
+};
+
+struct UpgradeBackup {
+    std::filesystem::path backup_dir;
+    std::vector<std::string> backed_up_files;
+    std::vector<std::string> obsolete_files;
 };
 
 struct CopyState {
@@ -385,24 +423,153 @@ bool ensure_tracked_dirs(const std::filesystem::path& game_dir, const std::strin
     return true;
 }
 
-OpResult install_single_payload_file(const CopyPlan& plan, const std::string& rel, CopyState& state) {
+bool backup_single_owned_file(const std::filesystem::path& game_dir, const std::string& rel_path, UpgradeBackup& backup,
+                              std::string& out_err) {
+    std::error_code ec;
+    const std::filesystem::path src = game_dir / rel_path;
+    if (!std::filesystem::is_regular_file(src, ec)) {
+        return true;
+    }
+    const std::filesystem::path bak = backup.backup_dir / rel_path;
+    std::filesystem::create_directories(bak.parent_path(), ec);
+    if (ec || !copy_file_binary(src, bak, out_err)) {
+        return false;
+    }
+    backup.backed_up_files.push_back(rel_path);
+    return true;
+}
+
+bool prepare_upgrade_backup(const CopyPlan& plan, const ExistingInstallContext& ctx, UpgradeBackup& backup,
+                            std::string& out_err) {
+    if (ctx.owned_files.empty()) {
+        return true;
+    }
+    std::set<std::string> new_files;
+    for (const auto& rel : plan.payload_files) {
+        new_files.insert(to_lower_ascii(rel));
+    }
+    backup.backup_dir = plan.game_dir / kJournalDir / kUpgradeBackupDir;
+    std::error_code ec;
+    std::filesystem::remove_all(backup.backup_dir, ec);
+    std::filesystem::create_directories(backup.backup_dir, ec);
+    if (ec) {
+        out_err = "failed creating upgrade backup directory: " + ec.message();
+        return false;
+    }
+    for (const auto& [low_key, entry] : ctx.owned_files) {
+        if (!new_files.contains(low_key)) {
+            backup.obsolete_files.push_back(entry.rel_path);
+        }
+        if (!backup_single_owned_file(plan.game_dir, entry.rel_path, backup, out_err)) {
+            std::filesystem::remove_all(backup.backup_dir, ec);
+            return false;
+        }
+    }
+    // Deactivate old proxy FIRST during in-place upgrade before mutating modules.
+    const std::string proxy_low = to_lower_ascii(kProxyFilename);
+    const std::filesystem::path proxy_path = plan.game_dir / kProxyFilename;
+    if (ctx.owned_files.contains(proxy_low) && std::filesystem::exists(proxy_path, ec) &&
+        !std::filesystem::remove(proxy_path, ec)) {
+        std::filesystem::remove_all(backup.backup_dir, ec);
+        out_err = "failed deactivating existing " + std::string(kProxyFilename) + ": " + ec.message();
+        return false;
+    }
+    return true;
+}
+
+void rollback_install(const std::filesystem::path& game_dir, const CopyState& state, const UpgradeBackup& backup) {
+    std::error_code ec;
+    // Deactivate proxy first before reverting payload files.
+    std::filesystem::remove(game_dir / kProxyFilename, ec);
+    for (const auto& rel : std::views::reverse(state.newly_created_files)) {
+        std::filesystem::remove(game_dir / rel, ec);
+    }
+    if (!backup.backup_dir.empty()) {
+        std::vector<std::string> ordered = backup.backed_up_files;
+        const std::string proxy_low = to_lower_ascii(kProxyFilename);
+        std::ranges::stable_partition(
+            ordered, [&proxy_low](const std::string& rel) { return to_lower_ascii(rel) != proxy_low; });
+        for (const auto& rel : ordered) {
+            const std::filesystem::path dst = game_dir / rel;
+            std::filesystem::create_directories(dst.parent_path(), ec);
+            std::string ignored;
+            (void)copy_file_binary(backup.backup_dir / rel, dst, ignored);
+        }
+        std::filesystem::remove_all(backup.backup_dir, ec);
+    }
+    for (const auto& created_dir : std::views::reverse(state.rollback_dirs)) {
+        const std::filesystem::path dir = game_dir / created_dir;
+        if (std::filesystem::is_directory(dir, ec) && std::filesystem::is_empty(dir, ec)) {
+            std::filesystem::remove(dir, ec);
+        }
+    }
+}
+
+void prune_empty_tracked_dirs(const std::filesystem::path& game_dir, std::vector<std::string>& created_dirs) {
+    std::vector<std::size_t> order(created_dirs.size());
+    for (std::size_t idx = 0; idx < order.size(); ++idx) {
+        order[idx] = idx;
+    }
+    std::ranges::sort(order, [&created_dirs](std::size_t a, std::size_t b) {
+        return created_dirs[a].size() > created_dirs[b].size();
+    });
+    const std::string journal_low = to_lower_ascii(kJournalDir);
+    std::set<std::size_t> pruned;
+    std::error_code ec;
+    for (const std::size_t idx : order) {
+        if (to_lower_ascii(created_dirs[idx]) == journal_low) {
+            continue;
+        }
+        const std::filesystem::path full_dir = game_dir / created_dirs[idx];
+        if (std::filesystem::is_directory(full_dir, ec) && std::filesystem::is_empty(full_dir, ec) &&
+            std::filesystem::remove(full_dir, ec)) {
+            pruned.insert(idx);
+        }
+    }
+    if (pruned.empty()) {
+        return;
+    }
+    std::vector<std::string> kept;
+    for (std::size_t idx = 0; idx < created_dirs.size(); ++idx) {
+        if (!pruned.contains(idx)) {
+            kept.push_back(std::move(created_dirs[idx]));
+        }
+    }
+    created_dirs = std::move(kept);
+}
+
+bool remove_obsolete_and_prune_dirs(const std::filesystem::path& game_dir, const UpgradeBackup& backup,
+                                    std::vector<std::string>& created_dirs, std::string& out_err) {
+    std::error_code ec;
+    for (const auto& rel : backup.obsolete_files) {
+        const std::filesystem::path full = game_dir / rel;
+        if (std::filesystem::exists(full, ec) && !std::filesystem::remove(full, ec)) {
+            out_err = "failed removing obsolete V2 file " + rel + ": " + ec.message();
+            return false;
+        }
+    }
+    prune_empty_tracked_dirs(game_dir, created_dirs);
+    return true;
+}
+
+OpResult install_single_payload_file(const CopyPlan& plan, const std::string& rel, const ExistingInstallContext& ctx,
+                                     CopyState& state) {
     std::string dir_err;
     if (!ensure_tracked_dirs(plan.game_dir, rel, state, dir_err)) {
         std::cout << "ERROR: " << dir_err << "\n";
         return make_result(exit_code::kPermissionDenied, dir_err);
     }
 
-    std::error_code ec;
     const std::filesystem::path src = plan.payload_dir / rel;
     const std::filesystem::path dst = plan.game_dir / rel;
-    const bool existed_before = std::filesystem::exists(dst, ec);
+    const bool owned_before = ctx.owned_files.contains(to_lower_ascii(rel));
 
     std::string copy_err;
     if (!copy_file_binary(src, dst, copy_err)) {
         std::cout << "ERROR: " << copy_err << "\n";
         return make_result(exit_code::kPermissionDenied, copy_err);
     }
-    if (!existed_before) {
+    if (!owned_before) {
         state.newly_created_files.push_back(rel);
     }
 
@@ -431,22 +598,41 @@ OpResult copy_payload_and_journal(const CopyPlan& plan, ExistingInstallContext& 
         return make_result(exit_code::kPermissionDenied, dir_err);
     }
 
+    UpgradeBackup backup;
+    std::string backup_err;
+    if (!prepare_upgrade_backup(plan, ctx, backup, backup_err)) {
+        rollback_install(plan.game_dir, state, backup);
+        std::cout << "ERROR: " << backup_err << "\n";
+        return make_result(exit_code::kPermissionDenied, backup_err);
+    }
+
     for (const auto& rel : plan.payload_files) {
-        OpResult step = install_single_payload_file(plan, rel, state);
+        OpResult step = install_single_payload_file(plan, rel, ctx, state);
         if (step.code != exit_code::kOk) {
-            rollback_created(plan.game_dir, state.newly_created_files, state.rollback_dirs);
+            rollback_install(plan.game_dir, state, backup);
             return step;
         }
+    }
+
+    std::string obs_err;
+    if (!remove_obsolete_and_prune_dirs(plan.game_dir, backup, state.created_dirs, obs_err)) {
+        rollback_install(plan.game_dir, state, backup);
+        std::cout << "ERROR: " << obs_err << "\n";
+        return make_result(exit_code::kPermissionDenied, obs_err);
     }
 
     state.journal.created_dirs = std::move(state.created_dirs);
     std::string jwrite_err;
     if (!write_install_journal(journal_file_path(plan.game_dir), state.journal, jwrite_err)) {
-        rollback_created(plan.game_dir, state.newly_created_files, state.rollback_dirs);
+        rollback_install(plan.game_dir, state, backup);
         std::cout << "ERROR: " << jwrite_err << "\n";
         return make_result(exit_code::kPermissionDenied, jwrite_err);
     }
 
+    if (!backup.backup_dir.empty()) {
+        std::error_code ec;
+        std::filesystem::remove_all(backup.backup_dir, ec);
+    }
     out_file_count = state.journal.created_files.size();
     return make_result(exit_code::kOk, "installed");
 }
@@ -562,6 +748,41 @@ OpResult report_uninstalled_status(const std::filesystem::path& game_dir, const 
                        fp.matched ? "not_installed_ready" : "not_installed_build_mismatch");
 }
 
+OpResult resolve_single_game_dir(const InstallerOptions& opts, const std::string& target_exe, bool status_format,
+                                 GameDetectionResult& out_det) {
+    const DetectOptions det_opts{
+        .explicit_game_dir = opts.game_dir,
+        .explicit_steam_root = opts.steam_root,
+        .target_exe = target_exe,
+    };
+    out_det = detect_game_directory(det_opts);
+    if (out_det.status == DetectStatus::kFoundSingle) {
+        return make_result(exit_code::kOk, "ok");
+    }
+    if (status_format) {
+        std::cout << "Game folder  : NOT RESOLVED (" << out_det.detail << ")\n";
+        for (const auto& c : out_det.candidates) {
+            std::cout << "  Candidate  : " << c.string() << "\n";
+        }
+    } else {
+        std::cout << "REFUSED: " << out_det.detail << "\n";
+        for (const auto& c : out_det.candidates) {
+            std::cout << "  Found: " << c.string() << "\n";
+        }
+    }
+    return make_result(exit_code::kGameNotFoundOrAmbiguous, out_det.detail);
+}
+
+OpResult load_spec_and_detect(const InstallerOptions& opts, const char* argv0, bool status_format,
+                              ExpectedFingerprint& out_exp, GameDetectionResult& out_det) {
+    std::string spec_err;
+    if (!load_expected_spec(opts, argv0, out_exp, spec_err)) {
+        std::cout << "ERROR: " << spec_err << "\n";
+        return make_result(exit_code::kUsageOrError, spec_err);
+    }
+    return resolve_single_game_dir(opts, out_exp.process_name, status_format, out_det);
+}
+
 } // namespace
 
 std::filesystem::path resolve_default_payload_dir(const char* argv0) {
@@ -578,24 +799,9 @@ std::filesystem::path resolve_default_payload_dir(const char* argv0) {
 
 OpResult run_status(const InstallerOptions& opts, const char* argv0) {
     ExpectedFingerprint expected;
-    std::string spec_err;
-    if (!load_expected_spec(opts, argv0, expected, spec_err)) {
-        std::cout << "ERROR: " << spec_err << "\n";
-        return make_result(exit_code::kUsageOrError, spec_err);
-    }
-
-    const DetectOptions det_opts{
-        .explicit_game_dir = opts.game_dir,
-        .explicit_steam_root = opts.steam_root,
-        .target_exe = expected.process_name,
-    };
-    const GameDetectionResult det = detect_game_directory(det_opts);
-    if (det.status != DetectStatus::kFoundSingle) {
-        std::cout << "Game folder  : NOT RESOLVED (" << det.detail << ")\n";
-        for (const auto& c : det.candidates) {
-            std::cout << "  Candidate  : " << c.string() << "\n";
-        }
-        return make_result(exit_code::kGameNotFoundOrAmbiguous, det.detail);
+    GameDetectionResult det;
+    if (OpResult prep = load_spec_and_detect(opts, argv0, true, expected, det); prep.code != exit_code::kOk) {
+        return prep;
     }
 
     std::cout << "Game folder  : " << det.game_dir.string() << " (" << det.detail << ")\n";
@@ -619,24 +825,9 @@ OpResult run_status(const InstallerOptions& opts, const char* argv0) {
 
 OpResult run_install(const InstallerOptions& opts, const char* argv0) {
     ExpectedFingerprint expected;
-    std::string spec_err;
-    if (!load_expected_spec(opts, argv0, expected, spec_err)) {
-        std::cout << "ERROR: " << spec_err << "\n";
-        return make_result(exit_code::kUsageOrError, spec_err);
-    }
-
-    const DetectOptions det_opts{
-        .explicit_game_dir = opts.game_dir,
-        .explicit_steam_root = opts.steam_root,
-        .target_exe = expected.process_name,
-    };
-    const GameDetectionResult det = detect_game_directory(det_opts);
-    if (det.status != DetectStatus::kFoundSingle) {
-        std::cout << "REFUSED: " << det.detail << "\n";
-        for (const auto& c : det.candidates) {
-            std::cout << "  Found: " << c.string() << "\n";
-        }
-        return make_result(exit_code::kGameNotFoundOrAmbiguous, det.detail);
+    GameDetectionResult det;
+    if (OpResult prep = load_spec_and_detect(opts, argv0, false, expected, det); prep.code != exit_code::kOk) {
+        return prep;
     }
 
     const FingerprintMatchResult fp =
@@ -692,18 +883,9 @@ OpResult run_uninstall(const InstallerOptions& opts, const char* argv0) {
     ExpectedFingerprint expected;
     std::string spec_err;
     const std::string target_exe = load_expected_spec(opts, argv0, expected, spec_err) ? expected.process_name : "";
-    const DetectOptions det_opts{
-        .explicit_game_dir = opts.game_dir,
-        .explicit_steam_root = opts.steam_root,
-        .target_exe = target_exe,
-    };
-    const GameDetectionResult det = detect_game_directory(det_opts);
-    if (det.status != DetectStatus::kFoundSingle) {
-        std::cout << "REFUSED: " << det.detail << "\n";
-        for (const auto& c : det.candidates) {
-            std::cout << "  Found: " << c.string() << "\n";
-        }
-        return make_result(exit_code::kGameNotFoundOrAmbiguous, det.detail);
+    GameDetectionResult det;
+    if (OpResult prep = resolve_single_game_dir(opts, target_exe, false, det); prep.code != exit_code::kOk) {
+        return prep;
     }
 
     const std::filesystem::path jpath = journal_file_path(det.game_dir);

@@ -2,20 +2,22 @@
 
 Standalone C++20 installer for the Great War V2 native engine component (`version.dll` proxy + `tgwv2_modules/` DLLs and `.spec`/`.maps` files).
 
-## Layout
-- `target_build.spec`: pinned target game build metadata (no game-version constants hardcoded in C++ headers).
-- `src/`: C++20 source files (`main.cpp`, `installer_ops.*`, `pe_fingerprint.*`, `steam_detect.*`, `journal.*`, `sha256.*`, `version.h`).
-- `res/`: Windows manifest (`asInvoker`) and version resource (`installer.rc`).
-- `build.sh`: offline builder targeting Windows x64 (`TGWV2-Setup.exe`) and Linux x64 (`tgwv2-setup-linux`) via `$TWWF_CHECK_ENV` (`zig c++`), writing outputs outside tracked source directories.
-- `install-linux.sh`: Steam Deck / Linux Desktop Mode wrapper that invokes `tgwv2-setup-linux` and prints the Proton `WINEDLLOVERRIDES="version=n,b" %command%` launch option.
+## Interface
+- `engine/installer/target_build.spec` — pinned target game build metadata (process name, PE32+ image size, timestamp, file size, CodeView PDB GUID/age, and SHA-256). No game-build constants are hardcoded in C++ headers.
+- `engine/installer/build.sh [windows|linux|all] <absolute-out-dir>` — offline builder using `$TWWF_CHECK_ENV` (`ziglang 0.17.1`) with `umask 077`. Requires an explicit non-symlink absolute output directory outside the checkout and `work/`.
+- `TGWV2-Setup.exe [install | uninstall | status] [--game-dir <path>] [--steam-root <path>] [--payload-dir <path>] [--workshop-dir <path>] [--build-spec <path>] [--force]` — Windows x64 (`x86_64-windows-gnu`, static runtime, `asInvoker` manifest) and Linux x64 (`tgwv2-setup-linux`) CLI + interactive menu.
+- `engine/installer/install-linux.sh` — Steam Deck / Linux Desktop Mode wrapper that invokes `tgwv2-setup-linux` and prints the Proton `WINEDLLOVERRIDES="version=n,b" %command%` launch option.
+- Offline test suite: `TWWF_CHECK_ENV="<abs-checks>" python3 -B -m unittest tools/engine/test_installer.py -v`.
 
-## Behavior
-- Fail-closed build fingerprint check against `target_build.spec` (process name, PE32+ image size, timestamp, file size, CodeView PDB GUID/age, and SHA-256).
-- Requires the complete Step 4 payload (`version.dll`, `TGWV2Host.dll`, `TGWV2_DeepFront.dll`, `TGWV2_LuaBridge.dll`, `step2.spec`, `step2.maps`, `bridge.spec`, `carryover.spec`).
-- Publishes `version.dll` **last** on install and removes `version.dll` **first** on uninstall, leaving the game directory byte-identical to stock.
+## Invariants
+- Fail-closed build verification against `target_build.spec` before any write; mismatches refuse without modifying the target directory.
+- Requires the complete Step 4 payload (`version.dll`, `tgwv2_modules/TGWV2Host.dll`, `tgwv2_modules/TGWV2_DeepFront.dll`, `tgwv2_modules/TGWV2_LuaBridge.dll`, `tgwv2_modules/step2.spec`, `tgwv2_modules/step2.maps`, `tgwv2_modules/bridge.spec`, `tgwv2_modules/carryover.spec`), rejecting symlinks, unsafe relative paths (`.`, `..`, `\`, absolute/drive paths), and collisions with `TGWV2/tgwv2_install_journal.json`.
+- Publishes `version.dll` **last** on install and removes `version.dll` **first** on upgrade/uninstall.
+- In-place upgrades back up all previously journaled files, deactivate the old `version.dll` first, remove obsolete files and empty obsolete directories, and atomically replace `TGWV2/tgwv2_install_journal.json` without pre-deleting the existing journal (`MoveFileExW` on Windows, `rename` on POSIX); any failure rolls back to the prior state.
 - Refuses ambiguous multi-library installs, read-only folders, foreign `version.dll` files, and externally modified V2 files unless `--force` is passed.
 
-## Offline tests
-```bash
-TWWF_CHECK_ENV="$PWD/work/checks" python3 -I tools/engine/test_installer.py -v
-```
+## Side effects
+- `install` writes only the verified payload files plus `TGWV2/tgwv2_install_journal.json` inside the target game directory (using a transient `TGWV2/.tgwv2_upgrade_backup` directory during upgrades that is removed on completion or rollback).
+- `uninstall` deletes every journaled file (starting with `version.dll`), deletes `TGWV2/tgwv2_install_journal.json`, and prunes empty installer-created directories, restoring the game directory byte-for-byte to stock.
+- `status` is strictly read-only.
+- `build.sh` writes compiled binaries only to `<absolute-out-dir>` with mode `0700` and cleans up its temporary scratch/Zig cache on exit.

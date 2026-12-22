@@ -12,6 +12,7 @@
 #include <vector>
 
 #include "sha256.h"
+#include "version.h"
 
 namespace tgwv2_inst {
 namespace {
@@ -57,25 +58,8 @@ uint64_t read_u64(const uint8_t* ptr) {
     return static_cast<uint64_t>(read_u32(ptr)) | (static_cast<uint64_t>(read_u32(ptr + 4)) << 32U);
 }
 
-std::string to_lower_ascii(std::string text) {
-    std::ranges::transform(text, text.begin(), [](unsigned char ch) { return static_cast<char>(std::tolower(ch)); });
-    return text;
-}
-
 bool equals_ignore_case(const std::string& lhs, const std::string& rhs) {
     return to_lower_ascii(lhs) == to_lower_ascii(rhs);
-}
-
-std::string trim_ascii(const std::string& raw) {
-    std::size_t start = 0;
-    while (start < raw.size() && std::isspace(static_cast<unsigned char>(raw[start])) != 0) {
-        ++start;
-    }
-    std::size_t end = raw.size();
-    while (end > start && std::isspace(static_cast<unsigned char>(raw[end - 1])) != 0) {
-        --end;
-    }
-    return raw.substr(start, end - start);
 }
 
 bool parse_u64_auto(const std::string& text, uint64_t& out) {
