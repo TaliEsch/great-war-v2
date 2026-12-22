@@ -2217,6 +2217,7 @@ class FinishTest(unittest.TestCase):
             ("ordinary.lua", Path(package.TEST_WALLET).read_bytes()),
             ("ordinary.lua", Path("tools/lua/V2_TESTRoute.lua").read_bytes()),
             ("ordinary.lua", Path("tools/lua/V2_TESTArrival.lua").read_bytes()),
+            ("ordinary.lua", Path("tools/lua/V2_TESTCompanies.lua").read_bytes()),
             ("ordinary.lua", Path("tools/lua/V2_TESTApproach.lua").read_bytes()),
             ("ordinary.lua", Path(package.TEST_COMMAND).read_bytes()),
             ("ordinary.lua", Path(package.TEST_OFFER).read_bytes()),
