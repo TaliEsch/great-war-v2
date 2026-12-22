@@ -780,6 +780,29 @@ local function ground(works, cfg)
     return { works = works, inside = inside, outside = outside, command = command }
 end
 
+local function paired(opening, report, cfg, util, select_site)
+    local first = census(opening, cfg, util)
+    local last = {}
+    for _, work in ipairs(census(report, cfg, util)) do
+        last[work.id] = work
+    end
+    local works = {}
+    for _, work in ipairs(first) do
+        local final = last[work.id]
+        assert(same_site(work, final), 'missing or replaced work')
+        last[work.id] = nil
+        if work.tag == 'H' then
+            assert(command_site(work, cfg) == work.side, 'wrong opening command')
+        end
+        if select_site(work) then
+            assert(work.rawY >= cfg.shift - cfg.height and work.rawY < cfg.height, 'outside receiving field')
+            works[#works + 1] = translate(work, final, cfg)
+        end
+    end
+    assert(not next(last), 'unknown origin')
+    return works
+end
+
 -- First result: the firing/communication control in Begin order. In roster
 -- mode also account for the defender's command, spurs and all branch points.
 -- No restored occupants, new native IDs or permissions to place buildings.
@@ -790,29 +813,77 @@ end
 ---@return V2CarryCrossing[]
 ---@return V2SharedGround?
 function rule.strip(opening, report, cfg, util)
-    local first = census(opening, cfg, util)
-    local last = {}
-    for _, work in ipairs(census(report, cfg, util)) do
-        last[work.id] = work
-    end
-    local list, works = {}, {}
-    for _, work in ipairs(first) do
-        local final = last[work.id]
-        assert(same_site(work, final), 'missing or replaced work')
-        last[work.id] = nil
-        if work.tag == 'H' then
-            assert(command_site(work, cfg) == work.side, 'wrong opening command')
+    local works = paired(opening, report, cfg, util, function(work)
+        return work.side == 'F2' and work.rawY >= cfg.shift - cfg.height and work.rawY < cfg.height
+    end)
+    local list = {}
+    for _, site in ipairs(works) do
+        local tag = site.original.tag
+        if tag ~= 'H' and point_count(tag) == 2 then
+            list[#list + 1] = site
         end
-        if work.side == 'F2' and work.rawY >= cfg.shift - cfg.height and work.rawY < cfg.height then
-            local site = translate(work, final, cfg)
-            works[#works + 1] = site
-            if work.tag ~= 'H' and point_count(work.tag) == 2 then
-                list[#list + 1] = site
+    end
+    return list, cfg.roster and ground(works, cfg) or nil
+end
+
+-- Sector names are observations, not fixed bit positions. Validate the entire
+-- opening, even on ground we leave behind. A control flag is not a fallback.
+local function sectors(paint, util)
+    local names, used = {}, {}
+    for bit, name in pairs(paint.labels) do
+        assert(
+            util.integer(bit, 0, 31) and type(name) == 'string' and name ~= '' and not names[name],
+            'bad sector'
+        )
+        names[name] = true
+    end
+    local function sector(key)
+        local mask = paint.masks[key]
+        assert(util.integer(mask, 1, 2 ^ 32 - 1) and not used[key], 'missing centre')
+        used[key] = true
+        local found
+        for bit = 0, 31 do
+            if math.floor(mask / 2 ^ bit) % 2 == 1 then
+                local name = assert(paint.labels[bit], 'unknown paint')
+                local claim = name:match('^Capturable_Region_(.*)$')
+                if claim then
+                    assert(not found, 'ambiguous sector')
+                    found = claim
+                end
             end
         end
+        return assert(found, 'unclaimed centre')
     end
-    assert(not next(last), 'unknown origin')
-    return list, cfg.roster and ground(works, cfg) or nil
+    assert(sector('AL1') == 'Allied_01' and sector('AL2') == 'Allied_02', 'wrong Allied flag')
+    assert(sector('DE1') == 'German_01' and sector('DE2') == 'German_02', 'wrong German flag')
+    return sector, used
+end
+
+-- One candidate for the first push, never placement authority. In particular,
+-- leave German 02 intact even where its northernmost Basic fits the rectangle.
+---@param opening V2CarryReport
+---@param report V2CarryReport
+---@param paint {masks:table,labels:table}
+---@param cfg V2CarryData
+---@param util V2Util
+---@return V2SharedGround
+function rule.rear(opening, report, paint, cfg, util)
+    assert(cfg.roster, 'missing network')
+    local sector, used = sectors(paint, util)
+    local works = paired(opening, report, cfg, util, function(work)
+        local name = sector(work.id)
+        local prefix = work.side == 'F2' and 'German_' or 'Allied_'
+        local home = name == prefix .. 'Home'
+        assert(home or name == prefix .. '01' or name == prefix .. '02', 'wrong opening claim')
+        assert(work.tag ~= 'H' or home, 'wrong home')
+        return work.side == 'F2' and name ~= 'German_02'
+    end)
+    for key in pairs(paint.masks) do
+        assert(used[key], 'unknown centre')
+    end
+    local result = ground(works, cfg)
+    assert(#result.outside == 0, 'severed joint')
+    return result
 end
 
 local function valid_pair(state, cfg, util)
