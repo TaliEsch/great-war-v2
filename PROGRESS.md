@@ -16,13 +16,15 @@
 
 ## Active slots
 
-1. **[Deep Front](docs/designs/deep-front.md#production-plan):** fixed maps by region and depth, then stock seasons. Preserve works and damage. Restored first on 18 Dec. Started 19 Dec 07:00:40 UTC, [P82](docs/tests/E72.md) exercised capture at 09:55. [P96/E86](docs/tests/E86.md): client crash. [S1](docs/tests/E93.md) lost the opponent after the [new trigger](ARCHITECTURE.md#switch-timing). Never launch the early seal. [Guarded DLL setup](OWNER-DECISIONS.md#20-dec--field-switch-and-lua-bridge), same mechanic. Defer wire. [P108i](docs/tests/advance.md) placed one trench. Visible damage, full networks, paid turning, both side entrances, depth reversal and save isolation remain. Check the full trench network next.
-2. **[Depot commissioning](PLAN.md#commissioning-a-depot)** · one timing retest on the unchanged P122e seal, original clock. After this and the network control, measure one campaign defence. The old AI clock is historical. No reload or promotion from the AI sample.
+1. **[Deep Front](docs/designs/deep-front.md#production-plan):** fixed maps by region and depth, then stock seasons. Preserve works and damage. Restored first on 18 Dec. Started 19 Dec 07:00:40 UTC, [P82](docs/tests/E72.md) exercised capture at 09:55. [P96/E86](docs/tests/E86.md): client crash. [S1](docs/tests/E93.md) lost the opponent after the [new trigger](ARCHITECTURE.md#switch-timing). Never launch the early seal. [Guarded DLL setup](OWNER-DECISIONS.md#20-dec--field-switch-and-lua-bridge), same mechanic. Defer wire. [P108i](docs/tests/advance.md) placed one trench. Visible damage, full networks, paid turning, both side entrances, depth reversal and save isolation remain. Resolve the southern crossing before rebuilding.
+2. **[Depot commissioning](PLAN.md#commissioning-a-depot)** · one report correction on the unchanged P122e seal, original clock. After this, measure one campaign defence. The old AI clock is historical. No reload or promotion from the AI sample.
 
-**Next candidate: depot delay, [P122f/E112](workers/P122-contract.md) on 22 Dec.** P122e stopped after about 70 seconds of enemy turn silence. E112 confirmed only the May transaction. Allow 240 seconds from the last input. Growth still at risk. P109a is a network check only.
+**Next candidate: depot delay, [P122g/E112](workers/P122-contract.md) on 22 Dec.** E112 confirmed only the May transaction in P122e and P122f. Check report dismissal and allow 240 seconds from the last input with no prompt open. Growth still at risk. P109a is a network check only.
 
 ## Latest results · 22 Dec UTC
 
+- 01:28 · [P109a](docs/tests/roster.md): Gemini reports a May push, 147 works and 157 reciprocal joints retained. One link crosses the cut. No placement. Peak 77.875°C, normal exit, stock and prior pin restored. Await recheck.
+- 00:58 · [P122f](workers/P122-contract.md) paid 400 once. No forced defence. STOP at +244.573 s with Noyon’s spy report still open. Acknowledged, 72°C, drain, withdrawal, restoration and 67 files confirmed. Not evidence of a hang or a month change.
 - 00:09 · `v2-day8` on `3ca4df8e` privately staged. All 43 hashes verified. Same 41 mod files as Day 7. Not launched yet.
 - 00:06 · [P122e](workers/P122-contract.md) measured the second N1 package. Both sites 400. One purchase at Amiens, 6,000→5,600, named lock and zero pipeline. Uncertain enemy turn after defensive auto. Operator stop acknowledged, peak 74.875°C, drain and restoration, 67 files matched. No June or July. No further N1 kit. Original test clock 21 Dec 14:42:12 UTC, price tested by 23:07.
 
