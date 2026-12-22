@@ -203,7 +203,9 @@ local function muster_cases(confirm, rule, cfg, util, network, moves)
     local orphan = util.copy(network)
     orphan.command = 999
     confirm(not pcall(rule.muster, orphan, cfg, util))
-    local function run(fault, message)
+    local function run(fault, message, origin)
+        local may = origin or -7660
+        network.works[1].original.x = may
         local visit = rule.muster(network, cfg, util)
         local rows, last = {}, nil
         local function feed(phase, k)
@@ -262,8 +264,13 @@ local function muster_cases(confirm, rule, cfg, util, network, moves)
             assert(ok, why)
         end
         confirm(not pcall(visit, last, rows), 'repeated check')
-        confirm(moves[4].y == -9180 and network.works[1].original.x == -7660)
+        confirm(moves[4].y == -9180 and network.works[1].original.x == may)
     end
+    -- Only misses the file centre, then only misses the captured centre.
+    run(nil, 'missed file HQ', -7660.0234375)
+    run(function(rows)
+        rows[2] = rows[2]:gsub('7660.0546875', '7659.9765625')
+    end, 'missed site', -7660.0234375)
     run()
     local function reject(phase, key, pattern, replacement, message)
         run(function(rows, at, k)
