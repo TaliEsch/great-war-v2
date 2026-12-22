@@ -3,7 +3,8 @@ local function projection(confirm, rule, cfg, util, saved)
     local function cross(a, b)
         return rule.strip(a, b, cfg, util)
     end
-    local crossing = cross(saved.opening, saved.report)
+    local crossing, missing = cross(saved.opening, saved.report)
+    confirm(missing == nil)
     confirm(#crossing == 1 and crossing[1].original.id == 208 and crossing[1].final.hp == 401.5)
     confirm(not crossing[1].destroyed and crossing[1].y == -7580.0078125)
     local first = util.copy(saved.opening)
@@ -163,6 +164,38 @@ local function joint_cases(confirm, rule, util)
     end
 end
 
+local function shared_cases(confirm, rule, graph, util, packet)
+    local after = util.copy(packet)
+    after.rows[6] = rule.row(6, 'M05', 'F1', '011', true, -6200, 9540, -90, 123.5, 800) .. '#0:7:0'
+    after.rows[8] = rule.row(8, 'O', 'F2', '110', false, -5300, 9540, -90, 0, 800) .. '#'
+    after.rows[2], after.rows[5] = after.rows[5], after.rows[2]
+    local trenches, sites = rule.strip(packet, after, graph, util)
+    assert(sites)
+    confirm(#trenches == 3 and #sites.works == 7 and sites.command == 2)
+    confirm(table.concat(sites.inside, ',') == '2:0>3:1,3:0>4:1,3:0>5:0,4:1>5:0,6:0>7:0')
+    confirm(#sites.outside == 0 and sites.works[1].y == -8380)
+    local gun = sites.works[5]
+    confirm(gun.original.side == 'F2' and gun.final.hp == 123.5 and gun.final.occupied and gun.y == -11260)
+    confirm(sites.works[7].destroyed and sites.works[7].final.tag == 'O')
+    confirm(not pcall(rule.strip, after, packet, graph, util), 'revived balloon')
+    local bad = util.copy(graph)
+    bad.nextY = bad.nextY + 1
+    confirm(not pcall(rule.strip, packet, after, bad, util), 'wrong receiving command')
+    -- The centre of a defender work outside the strip stays behind. So does a
+    -- former attacker position even if settlement changes its ownership.
+    local first = util.copy(packet)
+    first.rows[4] = first.rows[4]:gsub('9060', '5279.9921875')
+    first.rows[7] = first.rows[7]:gsub('|F2|', '|F1|')
+    after.rows[4] = first.rows[4]
+    local subset, split = rule.strip(first, after, graph, util)
+    assert(split)
+    confirm(#subset == 2 and #split.works == 5 and #split.inside == 2)
+    confirm(table.concat(split.outside, ',') == '3:0>4:1,5:0>4:1,6:0>7:0')
+    confirm(split.works[4].original.id == 6 and split.works[5].destroyed)
+    after.rows[8] = after.rows[8]:gsub('110', '111')
+    confirm(not pcall(rule.strip, first, after, graph, util), 'live balloon ruin')
+end
+
 local function roster_cases(confirm, rule, cfg, util, sample)
     local graph = util.copy(cfg)
     graph.roster, graph.limit = true, 192
@@ -185,12 +218,13 @@ local function roster_cases(confirm, rule, cfg, util, sample)
     local function accepts(t)
         return rule.valid({ opening = packet, report = t }, graph, 0, util)
     end
-    for key, value in pairs({ homeX = graph.width, homeY = 0, awayX = 0.5, awayY = -1 }) do
+    for key, value in pairs({ homeX = graph.width, homeY = 0, awayX = 0.5, awayY = -1, nextX = -graph.width, nextY = 0 }) do
         local invalid = util.copy(graph)
         invalid[key] = value
         confirm(not rule.valid({}, invalid, 0, util))
     end
     local bytes = rule.encode(packet, 'R32_1', graph, util)
+    shared_cases(confirm, rule, graph, util, packet)
     local closing = rule.decode(bytes, 'R32_1', graph, util)
     confirm(accepts(closing) and #rule.strip(packet, closing, graph, util) == 3)
     closing.rows[2] = closing.rows[2]:gsub('|F2|', '|F1|')

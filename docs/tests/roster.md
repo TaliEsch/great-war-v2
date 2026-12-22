@@ -21,3 +21,11 @@ Account for every spur. Build 17044257 declares one connector (point 0) for Germ
 ## P108z · 21 December
 
 The guarded May push reached 3/4, but `Line roster unreadable 768` preceded `C2 arm failed`. No Begin packet, no settlement network and no recovery on return. The first probe discarded the error class. Gemini identified an engine reader that rejected even an adjacent object without a shared connector. Use the corrected reader, still requiring the reverse edge for every reported joint. Do not infer a severed end or a specific engine failure. On the next instrumented read require the ID and bridge code (`UNKNOWN` if absent or malformed, `INVALID_POINTS` for a bad returned list) and a separate `Line roster rejected` work row. They are diagnostic only. The entire scan still fails.
+
+## Shared ground
+
+After the one-field P109a control, also account for the command and spurs. These new campaign receipts are **not** gates for earlier builds. They describe a proposed transfer, not a second battle or a placement.
+
+- `C2 shared command works joints boundary` identifies the original German command and three counts. Check every `C2 site index ID work|ruin Y` against the original F2 sites in `[5280,15520)` in Begin order, not the final owners. Match ID, X, final damage, occupation and facing from both full packets. Subtract 20,800 from logical Y with exact round trip. The command must land on the next map’s French HQ at rounded (−7,660, −8,380). It is an anchor, not a second building. Occupation is evidence only. Never place a new unit from it.
+- `C2 joint index ID:point>ID:point` lists one edge per reciprocal pair with both works selected, lower ID first. Include each arm of a fork, even at a shared vertex. `C2 boundary index ID:point>ID:point` lists **all** contacts with an unselected peer, starting inside the strip. Both lists sort by the text after the index. Match each list exactly. Require twice the joint count plus the boundary count to equal the number of attachment triples in the selected rows.
+- A boundary is a reason to stop before attempting a full rebuild, not authority to cap the link, move a trench or bring an attacker’s dig forward. An empty boundary list still needs real ground, live HQ contacts and footprint checks. The original field always retains both packets.
