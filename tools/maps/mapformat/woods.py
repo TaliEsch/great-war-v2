@@ -162,5 +162,5 @@ def _ponds(field, spec, movement, wet):
     )
     require((np.minimum(abs(y - a), abs(y - b))[deep] >= CELL_SIZE).all(), "front crosses pond")
     colours = field.bgra[:, :, 2::-1].copy()
-    colours[deep] = (75, 107, 120)
+    colours[deep & wet] = (75, 107, 120)
     return field.colour(colours)

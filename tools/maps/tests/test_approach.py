@@ -278,6 +278,10 @@ class PositionTests(unittest.TestCase):
         colours = woods._ponds(env, spec, movement, wet)
         self.assertEqual(np.count_nonzero(movement), 10)
         self.assertEqual(colours[400, 330].tolist(), [0, 0, 0])
+        movement[130, 300] = cpd.PIT
+        env.bgra[130, 300, :3] = (7, 8, 9)
+        colours = woods._ponds(env, spec, movement, wet)
+        self.assertEqual(colours[130, 300].tolist(), [9, 8, 7])
         env.material[400, 301] = 1
         with self.assertRaisesRegex(ValueError, "unmarked pond"):
             woods._ponds(env, spec, movement, wet)
