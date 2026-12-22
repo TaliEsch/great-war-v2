@@ -283,6 +283,24 @@ class Replay(unittest.TestCase):
             self.assertEqual(self.replay("P99b", route), 1)
             self.assertEqual(len(self.inputs()), len(self.env["ROUTES"][route]) - 1)
 
+    def test_line_views_are_single_clicks_with_phase_checks(self):
+        for prefix, y in (("may", -144), ("line", 0), ("battle", 0)):
+            for name, x, h in (("fork", 1112, 206), ("joint", 1192, 211), ("x", 1191, 188)):
+                route = f"{prefix}-{name}"
+                (step,) = self.env["ROUTES"][route]
+                self.assertEqual(step.action, ("game-click", str(x), str(y + h)))
+                for box, _ in step.regions:
+                    altered = self.image.copy()
+                    altered.paste("white", box)
+                    self.assertFalse(self.env["matches"](step, self.image, altered))
+        self.assertEqual(self.replay("P99b", "line-fork"), 0)
+        self.assertEqual([c.args for c in self.inputs()], [("game-click", "1112", "206")])
+
+    def test_no_company_at_may_witness(self):
+        self.image.paste("black", (709, 234, 751, 273))
+        self.assertEqual(self.replay("P99b", "may-begin"), 1)
+        self.assertFalse(self.inputs())
+
     def test_mid_route(self):
         def change(tool, *args):
             self.fake(tool, *args)
