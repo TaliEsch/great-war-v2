@@ -27,6 +27,23 @@ If a map cannot meet a point, say which one and why, and stop for a decision. Do
 6. **Limits stay firm.** Choose freely inside the stock limits. If good ground and a limit conflict, keep the limit and try the next site.
 7. **One good layout** per map. Draw a second only if the first fails a check (22 Dec). Give the numbers and one plain sentence for why each HQ and flag sits where it does.
 
+## Checklist before the Map Editor
+
+Lessons from Bezonvaux and Ornes (Tali and Claude, 22 Dec). Every later map must meet all ten before its Save As, with one line per item in its README. They bind mass production too.
+
+1. **Captured ground** is an exact copy in every terrain layer.
+2. **No false ridges or steep belt** where new ground starts.
+3. **Every main road has a dated source** from before or during the war. Try wartime army maps first, then the staff map. A road found only on today's map is left out. If a region has no old map, say so on the picture sheet.
+4. **Natural roads.** Each turn of 50 degrees or more is shown on a period map or rounded. Surface, line and width carry on across the join.
+5. **No road stops dead** in open ground or on a shared straight line. It joins another road, leaves the map or has a stated reason, such as a farm track.
+6. **Whole junctions.** Where a kept road passes a period crossroads or fork, include every arm that the period map shows.
+7. **Ground is not too smooth** beside captured ground. New ground gets the same kind of wear: small bumps, old shell holes, banks and ditches, fixed for every visit. Due after the there-and-back milestone and before mass production.
+8. **Blocking water and woods look blocking**, stay off roads, sites, fronts, entrances and captured ground, and leave every flag and HQ reachable from every entrance.
+9. **Only firing trenches, communication trenches and HQs need to fit** on captured ground. Emplacements and wire never cross.
+10. **Overlay sheet.** Lay the new roads over the period map and look at it before the save. This found the missing arms on Ornes; numbers alone did not.
+
+A fault found on one map is checked on all the others, and becomes a new line here.
+
 ## Stock limits for HQs and flags
 
 Measured 22 Dec from the HQ, flag and entrance files of all 13 stock campaign layouts (16 with variants). Distances are in game units.
