@@ -24,6 +24,8 @@ EVIDENCE = HOST / "play-evidence"
 AI_LABEL = "P124/auto-campaign-3-try5"
 AI_PIN = b"953e586f56eb62b4d571f3fddf0466c1bf1690e6b3cc148abd5dd4dc78f60890\n"
 DIGESTS = {
+    "P109h/auto-june-spies-end": "2b43ed0bc137b0671895011e30117e19cdc615081df080da1a54b057a33bfc9c",
+    "P109h/auto-may-end-1": "8756fb2767382a433cac3028a99000f82e50e5c1652ef2da95c790bb00dee621",
     AI_LABEL: "ed79928918cdc4af8cd036b273b4b34c132f468af7626093783d70e2422754a8",
     "P14/Q01q": "8c09b31ef0acd67a489beda5f2b946ac420cc359e184b1b674684a8d6b8afe2b",
     "P14/Q02e": "3bc13ebc16fc30803cbdf66a12ce756be98403e515fb53674759942c1127c092",
@@ -104,9 +106,10 @@ DIFFICULTY = (
 class Step(NamedTuple):
     reference: str
     action: tuple[str, ...]
-    frame: float
+    frame: float | None
     target: float
     regions: tuple = ()
+    alternate: str | None = None
 
 
 MAIN = Step("P19/R01l", ("game-click", "125", "192"), 18, 8)
@@ -138,7 +141,10 @@ DEPLOY = (THIONVILLE, ((562, 117, 721, 142), 5))
 EMPTY_HAND = (*DEPLOY, ((0, 585, 90, 700), 10))
 LIVE = (THIONVILLE, ((470, 0, 810, 39), 16))
 QUESTION = (((406, 243, 877, 492), 8),)
-PENDING = (((312, 584, 960, 712), 9), DATE)
+# The cost strip and action button also match Metz. Require the actual target name.
+PENDING = (((312, 584, 960, 712), 9), DATE, ((683, 493, 753, 516), 4))
+# These two loading screens randomise both the backdrop and the quotation.
+CONTINUE = (((1007, 644, 1250, 695), 3),)
 ROUTES = {
     "notice": (Step("P17/R01h", ("game-key", "space"), 1, 0, (((266, 108, 1014, 530), 1),)),),
     "manager": (Step("P19/R01j", ("game-click", "97", "40"), 18, 8),),
@@ -176,10 +182,10 @@ ROUTES = {
     "front": (
         Step("P19/R03j", ("game-click", "1098", "369"), 15, 16, MAP),
         Step("P19/R04a", ("game-click", "964", "429"), 15, 16, MAP),
-        Step("P10/L04b", ("game-click", "1098", "369", "right"), 15, 16, MAP),
+        Step("P10/L04b", ("game-click", "1114", "364", "right"), 15, 16, MAP),
     ),
     "return": (
-        Step("P20b/R09a", ("game-click", "641", "364"), 15, 16, JUNE),
+        Step("P20b/R09a", ("game-click", "641", "364"), 15, 16, JUNE, "P109h/auto-june-spies-end"),
         Step("P20b/R09b", ("game-click", "485", "422"), 15, 16, JUNE),
         Step("P20b/R09c", ("game-click", "641", "364", "right"), 15, 16, JUNE),
     ),
@@ -191,14 +197,18 @@ ROUTES = {
         Step("P109g/10_infantry_placed", ("game-click", "640", "130"), 18, 7, (*DEPLOY, ((709, 234, 751, 273), 14))),
     ),
     "may-confirm": (Step("P109g/11_may_started", ("game-click", "535", "406"), 10, 7, QUESTION),),
-    "may-ready": (Step("P109g/12_may_surrender_check", ("game-click", "1126", "672"), 10, 7),),
+    "may-ready": (Step("P109g/12_may_surrender_check", ("game-click", "1126", "672"), None, 3, CONTINUE),),
     "may-offer": (Step("P109g/13_may_surrender_offer", ("game-click", "833", "480"), 10, 7, QUESTION),),
     "may-win": (Step("P109g/14_may_victory", ("game-click", "568", "428"), 10, 7, QUESTION),),
     "may-sweep": (Step("P109g/15_may_great_victory", ("game-click", "1126", "672"), 10, 7),),
     "may-world": (Step("P109g/15b_may_stats", ("game-click", "1145", "684"), 10, 7),),
-    "may-load-map": (Step("P109g/17_may_strategic_return", ("game-click", "1126", "672"), 10, 7),),
+    "may-load-map": (Step("P109g/17_may_strategic_return", ("game-click", "1126", "672"), None, 3, CONTINUE),),
     "may-result": (Step("P109g/18_may_map", ("game-click", "640", "698"), 10, 7, QUESTION),),
-    "may-end": (Step("P109g/18b_may_ready_end_turn", ("game-click", "1202", "650"), 10, 7, (*MAP, DATE)),),
+    "may-end": (
+        Step(
+            "P109g/18b_may_ready_end_turn", ("game-click", "1202", "650"), 10, 7, (*MAP, DATE), "P109h/auto-may-end-1"
+        ),
+    ),
     "spy-report": (Step("P109g/20_june_map_check", ("game-click", "985", "360"), 10, 7, QUESTION),),
     "june-report": (Step("P109g/20b_after_spy_popup", ("game-click", "640", "662"), 10, 7, QUESTION),),
     "june-spies": (Step("P109g/21_june_map", ("game-click", "868", "417"), 10, 7, QUESTION),),
@@ -209,13 +219,22 @@ ROUTES = {
     "exit-menu": (Step("P109g/27_main_menu_exit", ("game-click", "250", "40"), 18, 7),),
     "may-fork": (Step("P109g/08_may_tactical", ("game-click", "1112", "62"), 35, 18, EMPTY_HAND),),
     "may-joint": (Step("P109g/08_may_tactical", ("game-click", "1192", "67"), 35, 18, EMPTY_HAND),),
+    "may-ridge": (Step("P109g/08_may_tactical", ("game-click", "1127", "52"), 35, 18, EMPTY_HAND),),
     "may-x": (Step("P109g/08_may_tactical", ("game-click", "1191", "44"), 35, 18, EMPTY_HAND),),
+    "may-west": (Step("P109g/08_may_tactical", ("game-click", "1178", "44"), 35, 18, EMPTY_HAND),),
+    "may-east": (Step("P109g/08_may_tactical", ("game-click", "1203", "44"), 35, 18, EMPTY_HAND),),
     "line-fork": (Step("P109g/24_june_deploy", ("game-click", "1112", "206"), 35, 18, EMPTY_HAND),),
     "line-joint": (Step("P109g/24_june_deploy", ("game-click", "1192", "211"), 35, 18, EMPTY_HAND),),
+    "line-ridge": (Step("P109g/24_june_deploy", ("game-click", "1127", "196"), 35, 18, EMPTY_HAND),),
     "line-x": (Step("P109g/24_june_deploy", ("game-click", "1191", "188"), 35, 18, EMPTY_HAND),),
+    "line-west": (Step("P109g/24_june_deploy", ("game-click", "1178", "188"), 35, 18, EMPTY_HAND),),
+    "line-east": (Step("P109g/24_june_deploy", ("game-click", "1203", "188"), 35, 18, EMPTY_HAND),),
     "battle-fork": (Step("P108t/11-battle-running", ("game-click", "1112", "206"), 35, 32, LIVE),),
     "battle-joint": (Step("P108t/11-battle-running", ("game-click", "1192", "211"), 35, 32, LIVE),),
+    "battle-ridge": (Step("P108t/11-battle-running", ("game-click", "1127", "196"), 35, 32, LIVE),),
     "battle-x": (Step("P108t/11-battle-running", ("game-click", "1191", "188"), 35, 32, LIVE),),
+    "battle-west": (Step("P108t/11-battle-running", ("game-click", "1178", "188"), 35, 32, LIVE),),
+    "battle-east": (Step("P108t/11-battle-running", ("game-click", "1203", "188"), 35, 32, LIVE),),
 }
 
 
@@ -245,7 +264,9 @@ def recorded(name):
 
 def matches(step, reference, current):
     delta = ImageChops.difference(reference, current)
-    regions = [(None, step.frame), *step.regions]
+    regions = list(step.regions)
+    if step.frame is not None:
+        regions.append((None, step.frame))
     if step.action[0] == "game-click":
         x, y = map(int, step.action[1:3])
         # Cover the central 100 x 32 label, independent of the surrounding panel.
@@ -323,7 +344,7 @@ def already_past(past, frame, current):
     return False
 
 
-def observe(play, stem, step, reference, past):
+def observe(play, stem, step, references, past):
     # Retry only a visual mismatch. Each observation needs fresh guards and evidence.
     started = time.monotonic()
     for index in range(OBSERVATIONS):
@@ -334,7 +355,7 @@ def observe(play, stem, step, reference, past):
         ready(play)
         play("game-shot", frame)
         current = preview(frame.read_bytes())
-        if matches(step, reference, current):
+        if any(matches(step, reference, current) for reference in references):
             return frame, True
         if already_past(past, frame, current):
             return frame, False
@@ -351,15 +372,19 @@ def replay(run, route, selection=None):
         plan = (MAIN, SIDES["allied"], YEARS["allied", "1916"])
     else:
         plan = ROUTES[route] if selection is None else selection
-    steps = [(step, recorded(step.reference)) for step in plan]
+    steps = [(step, [recorded(name) for name in (step.reference, step.alternate) if name is not None]) for step in plan]
     if route == "ai-year":
         label = DIFFICULTY_TEXT
-        steps[-1][1].paste(recorded(AI_LABEL).crop(label), label)
+        steps[-1][1][0].paste(recorded(AI_LABEL).crop(label), label)
     past = [(step, recorded(step.reference)) for step in PAST_NOTICE] if route == "notice" else []
     directory = EVIDENCE / run
+    panel = {"front": "may-fight", "return": "june-fight"}.get(route)
+    if panel:
+        (expected,) = ROUTES[panel]
+        witness = recorded(expected.reference)
     play = Playback(directory)
-    for i, (step, reference) in enumerate(steps, 1):
-        frame, send = observe(play, directory / f"auto-{route}-{i}", step, reference, past)
+    for i, (step, references) in enumerate(steps, 1):
+        frame, send = observe(play, directory / f"auto-{route}-{i}", step, references, past)
         if frame is None:
             log("wrong screen", route, i, step.reference)
             return 1
@@ -371,7 +396,11 @@ def replay(run, route, selection=None):
         # Let panel fades finish; the next check, not the delay, confirms arrival.
         time.sleep(1.5)
     ready(play)
-    play("game-shot", directory / f"auto-{route}-end.png")
+    result = directory / f"auto-{route}-end.png"
+    play("game-shot", result)
+    if panel and not matches(expected, witness, preview(result.read_bytes())):
+        log("pending Thionville attack not confirmed; inspect result, never repeat", route)
+        return 1
     log("inspect result before continuing", route)
     return 0
 

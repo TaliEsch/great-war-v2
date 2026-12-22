@@ -28,6 +28,8 @@ The generated AI and upkeep test clocks above are historical. Both slots have cl
 
 ## Latest results · 22 Dec UTC
 
+- 17:05 · [P109h](docs/tests/landing.md#p109k--withdrawal) failed before placement (Gemini and Claude). One edge mortar stopped the move. Normal exit, 79.625°C peak, crash uploads disabled, stock restored. Tali: retreat destroys every defender emplacement. P109k checks only the command, firing and communication trenches, with all their surviving joints. No M1 yet.
+
 - 15:39 · [P109h](docs/tests/landing.md#p109h--the-move) sealed at `ff7b4a5f`, 47 mod files. French reserve +375 accepted in rehearsal, +374 and zero rejected. [Checked views](docs/tests/fast-return.md#deep-front-checkpoints) use P109g and P108t. No new play result.
 - 15:07 · [Editor readback](maps/bezonvaux/salient.md#editor-readback): one isolated Save As, heights and passability identical, eight entries, 13 movement meshes. [Whole-line test](docs/tests/landing.md#p109h--the-move) checks the wound, French cost and contacts through 60 battle seconds. Offline only: compare the French balance before and after the 375 reserve is released.
 - 14:33 · [Bezonvaux](maps/bezonvaux/salient.md) draft 1: 13 inherited planes exact, 4 v 4 arrivals, marked ground 11.15%, two clear approaches per site offline. No editor or game result.

@@ -512,6 +512,10 @@ local function run_advance(trial, confirm, root, source, host, factory, mailbox,
                 log[#log - 1]:match('^C3 strip 3/3 work ') and link.KV_Get('c3.first'):sub(1, 8) == '0:1/1:0\n',
                 table.concat(log, '; ')
             )
+        elseif fault == 'no suppression' then
+            confirm(log[#log - 2] == 'C3 strip 1/1 work 13', table.concat(log, '; '))
+            confirm(log[#log - 1]:match('^C3 reason .*request refused$'))
+            confirm(log[#log] == 'C3 campaign failed')
         else
             confirm(log[#log - 1] == 'C3 strip 1/1 work 13', table.concat(log, '; '))
         end

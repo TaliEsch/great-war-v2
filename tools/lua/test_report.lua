@@ -195,8 +195,17 @@ local function battle(confirm, path, source, link, failure, host_fixture, factor
             set.objects[6] = trench(20, 'TRENCH_SPUR_' .. gun, 1000, 10000)
             set.objects[7] = trench(21, 'TRENCH_SPUR_MORTAR_GERMAN', 1610, 10000)
             set.objects[8] = trench(22, 'TRENCH_SPUR_OBS_BALLOON_CP', 1100, 9000)
+            if link.moving then
+                for i = 9, 11 do
+                    set.objects[i] = trench(14 + i, 'FIRING_TRENCH_BASIC', i * 440, 9800)
+                    set.objects[i].owner = b
+                end
+            end
             for i = 6, 8 do
                 set.objects[i].owner = b
+            end
+            if link.full then
+                set.objects[12], set.objects[13] = west, east
             end
         elseif link.connected then
             set.objects[5], set.objects[6] = west, east
@@ -497,6 +506,17 @@ local function branches(link, fault)
             { point = 1, links = id == 19 and fault ~= 'one way' and { reverse } or {} },
         }
     end
+    local function trench(id)
+        local result = edges(id)
+        if link.moving and id == 19 then
+            table.insert(result[1].links, { id = 23, point = 0 })
+        elseif id == 23 then
+            result[1].links, result[2].links = { { id = 19, point = 0 } }, { { id = 24, point = 0 } }
+        elseif id == 24 then
+            result[1].links = { { id = 23, point = 1 } }
+        end
+        return result
+    end
     function link.Get_Trench_Links(id)
         if fault == 'unknown link' and id == 16 then
             return nil, 'ERR_INCOMPLETE: trench neighbour missing reciprocal point'
@@ -512,7 +532,7 @@ local function branches(link, fault)
         if link.moving and id == 13 then
             return { { point = 0, links = { branch } }, { point = 1, links = { { id = 21, point = 0 } } } }
         end
-        return edges(id)
+        return trench(id)
     end
     return reverse
 end
@@ -723,16 +743,14 @@ local function capture_grid(context, link, fault)
     return sample
 end
 
--- Six sites, two weapon spurs and a balloon. June's native IDs could
+-- Six sites after losing two spurs and a balloon. June's native IDs could
 -- numerically coincide with May's; the receiving objects are not the old ones.
 local function contacts(link, fault)
-    local edges = { { 31, 0, 32, 1 }, { 32, 0, 33, 0 }, { 31, 1, 34, 0 } }
+    local edges = { { 31, 0, 32, 1 }, { 32, 0, 33, 0 }, { 33, 1, 34, 0 } }
     function link.Get_Trench_Links(id)
-        assert(id == 22 or id >= 31 and id <= 34, 'unexpected endpoint')
+        assert(id == 22 or id >= 31 and id <= 35, 'unexpected endpoint')
         local points = { { point = 0, links = {} } }
-        if id < 33 then
-            points[2] = { point = 1, links = {} }
-        end
+        points[2] = { point = 1, links = {} }
         local function include(a, p, b, q)
             if id == a and b <= 30 + link.created and (fault ~= 'bad link' or b ~= 33) then
                 table.insert(points[1 + p].links, { id = b, point = q })
@@ -804,6 +822,8 @@ local function works(context, env, link, fault)
         if n == 70 and fault == 'south' then
             add(110, 'FIRING_TRENCH_BASIC', -8000, -9800).owner = b
             add(111, 'GRID_PLACE_BARBWIRE_00', -8000, -9000).owner = b
+        elseif n == 70 and fault == 'south gun' then
+            add(110, 'TRENCH_SPUR_MG_GERMAN_03', -8000, -9800).owner = b
         elseif n == 70 and fault == 'lost in battle' then
             target.hp = 800
         elseif n == 70 and fault == 'charge in battle' then
@@ -844,6 +864,7 @@ end
 local function deployed(confirm, writes, log, fault)
     local complete = not fault or fault == 'six' or fault == 'south' or fault == 'wire'
     local settled = complete
+        or fault == 'south gun'
         or fault == 'wrong clock'
         or fault == 'lost in battle'
         or fault == 'charge in battle'
@@ -867,6 +888,8 @@ local function verify_funds(confirm, log, fault)
     elseif fault == 'wire French' or fault == 'wire south' then
         local text = table.concat(log, ';')
         confirm(text:find('census ?api', 1, true) and text:find('additional work', 1, true), fault)
+    elseif fault == 'south gun' then
+        confirm(table.concat(log, ';'):find('emplacement on captured ground', 1, true))
     elseif fault == 'south' then
         confirm(table.concat(log, ';'):find('M1 battle south 110', 1, true))
         confirm(table.concat(log, ';'):find('M1 battle south 111 GRID_PLACE_BARBWIRE_00', 1, true))
@@ -949,6 +972,33 @@ local function reject_landing(confirm, fault, link, returned, requests, log)
     confirm(requests == 0 and log[#log] == 'C3 campaign failed', fault)
 end
 
+local function moving_line(confirm, link, fault)
+    local writes
+    link.moving, link.connected, link.restart = true, false, false
+    link.full = fault == 'full controls'
+    function link.attach(item)
+        writes = health(link, item, { id = 0 }, confirm, function()
+            return link.full
+        end)
+        if link.full then
+            function link.Get_Trench_Occupied(id)
+                return id == 13 or id == 17 or id == 18
+            end
+        end
+    end
+    return function()
+        return writes()
+    end
+end
+
+local function requested(confirm, link, log, sample, requests, moving)
+    confirm(
+        requests == 1 and link.KV_Get('c3.ticket') == 'R32_61' and link.KV_Get('c3.paint') == sample,
+        log[#log]
+    )
+    confirm(log[#log - 1] == (moving and 'C3 rear 6 3' or 'C3 rear 6 2') and sample:match('^Rear:'))
+end
+
 local function landing(context, trial, fault, arrival, moving)
     local confirm = context.confirm
     local link, log, settle = mailbox(confirm)
@@ -956,12 +1006,7 @@ local function landing(context, trial, fault, arrival, moving)
     link.roster = true
     local writes
     if moving then
-        link.moving, link.connected, link.restart = true, false, false
-        function link.attach(item)
-            writes = health(link, item, { id = 0 }, confirm, function()
-                return false
-            end)
-        end
+        writes = moving_line(confirm, link, fault)
     end
     function link.Set_Native_Recreate(enabled, region, depth)
         requests = requests + 1
@@ -982,18 +1027,21 @@ local function landing(context, trial, fault, arrival, moving)
     end
     local saved = boot(nil)
     local sample = capture_grid(context, link, fault)
+    if link.full then
+        confirm(log[#log] == 'C3 control none', log[#log])
+        confirm(writes() == 0 and requests == 0 and not sample and not link.KV_Get('c2.out'))
+        return
+    end
     settle()
     local returned = boot(saved)
     if fault then
         return reject_landing(confirm, fault, link, returned, requests, log)
     end
-    confirm(
-        requests == 1 and link.KV_Get('c3.ticket') == 'R32_61' and link.KV_Get('c3.paint') == sample,
-        log[#log]
-    )
-    confirm(log[#log - 1] == (moving and 'C3 rear 6 3' or 'C3 rear 6 2') and sample:match('^Rear:'))
+    requested(confirm, link, log, sample, requests, moving)
     if moving then
         confirm(writes() == 1)
+        confirm(table.concat(log, ';'):find('C3 control 13|B|F2|', 1, true), table.concat(log, ';'))
+        confirm(log[#log - 2] == 'C3 left back=0 destroyed=3 captured=3 kept=6 F2=9', log[#log - 2])
         rebuild(context, link, log, arrival)
     elseif arrival then
         query(context, link, log, arrival ~= true and arrival or nil)
@@ -1004,6 +1052,7 @@ end
 
 local function arrival_cases(context, trial, mode)
     if mode == 'network' or not context.source then
+        landing(context, trial, 'full controls', nil, true)
         for _, case in ipairs({
             false,
             'not snapped',
@@ -1019,6 +1068,7 @@ local function arrival_cases(context, trial, mode)
             'charge in battle',
             'no reserve',
             'south',
+            'south gun',
             'refused',
             'wrong turn',
             'bad link',
