@@ -164,6 +164,9 @@ local function census(game, fixture, fault, confirm)
         return 4
     end
     game.Get_Object_Type_Name = function(id)
+        if fault == 'unnamed' then
+            return nil
+        end
         return names[id]
     end
     game.Get_Object_Owner_Player = function(id)
@@ -251,6 +254,7 @@ local function bind(e, f, source, confirm)
     m.DialogBox_Display_Popup = function(id, key, handler)
         f.dialogs[#f.dialogs + 1] = key
         if f.fault ~= 'hidden' then
+            handler(id, 2)
             handler(id, 2)
         end
     end
@@ -437,6 +441,7 @@ return function(trial, confirm, source)
         'missing',
         'duplicate',
         'ambiguous',
+        'unnamed',
         'stranger',
         'front',
         'extra',

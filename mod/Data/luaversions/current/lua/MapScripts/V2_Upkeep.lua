@@ -31,6 +31,7 @@ function V2_Players(util)
     local a, b = manager.PlayerID, manager.AIPlayer
     local function id(ref)
         assert(ref and PGGame.Is_Object_Valid(ref) == true, 'missing reference')
+        -- SetupPGGlobals reserves 32767 as the invalid object ID.
         local n = PGGame.Get_Object_ID(ref)
         assert(util.integer(n, 1, 2147483647) and n ~= 32767, 'invalid id')
         return n
@@ -58,7 +59,7 @@ function V2_Frontier(cfg, util)
     PGGame.Collect_Objects_By_Classification(set, 'StrategicRegion')
     for ref in PGGame.ObjectSet_Values(set) do
         local n = id(ref)
-        local name = PGGame.Get_Object_Type_Name(ref):upper()
+        local name = assert(PGGame.Get_Object_Type_Name(ref), 'missing name'):upper()
         assert(not seen[n] and not regions[name], 'duplicate')
         seen[n] = true
         local owner = PGGame.Get_Object_Owner_Player(ref)
@@ -219,7 +220,13 @@ function V2_Bill(kind, observed)
 end
 
 function V2_Acknowledge(dialog, button)
-    if dialog == 'V2_upkeep_quote' and button == 2 then
+    -- ClientDialogBox reports OK as button 2. Ignore a second delivery.
+    if
+        dialog == 'V2_upkeep_quote'
+        and button == 2
+        and V2_State
+        and V2_State.slots.upkeep.data.stage == 'quoted'
+    then
         V2_Bill('acknowledge', 18)
     end
 end
