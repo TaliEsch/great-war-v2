@@ -98,14 +98,34 @@ function V2_TESTReceive(link, onward)
         end
     end
     receipt(returned and 'C2 return' or 'C2 load', text, slot.data.report.rows)
+    local function account(sites)
+        local summary =
+            table.concat({ 'C2 shared', sites.command, #sites.works, #sites.inside, #sites.outside }, ' ')
+        assert(link.Log('INFO', summary) == true, 'missing shared count')
+        for i, site in ipairs(sites.works) do
+            local tag = site.destroyed and 'ruin' or 'work'
+            local line = table.concat({ 'C2 site', i, site.final.id, tag, string.format('%.17g', site.y) }, ' ')
+            assert(link.Log('INFO', line) == true, 'missing projected site')
+        end
+        local function contacts(label, edges)
+            for i, key in ipairs(edges) do
+                assert(link.Log('INFO', label .. i .. ' ' .. key) == true, 'missing joint')
+            end
+        end
+        contacts('C2 joint ', sites.inside)
+        contacts('C2 boundary ', sites.outside)
+    end
     local function check_strip()
         -- Reject before any onward request, retaining the complete old field.
-        local strip = rule.strip(slot.data.opening, slot.data.report, cfg, runtime.util)
+        local strip, sites = rule.strip(slot.data.opening, slot.data.report, cfg, runtime.util)
         assert(#strip > 0, 'empty strip')
         for index, work in ipairs(strip) do
             local state = work.destroyed and 'ruin' or 'work'
             local line = 'C3 strip ' .. index .. '/' .. #strip .. ' ' .. state .. ' ' .. work.final.id
             assert(link.Log('INFO', line) == true, 'missing strip receipt')
+        end
+        if cfg.roster then
+            account(assert(sites, 'no shared history'))
         end
     end
     local function crossing()

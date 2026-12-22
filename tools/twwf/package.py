@@ -1598,8 +1598,8 @@ def roster_archive(rev, out, validate):
     files = _offer_observer(rev, "Carry")
     _register_probe(rev, _allied_instance(), files, "Return", [Path(FRONT_LEAVES).name])
     folder = LUA + "MapScripts/"
-    script = "tools/lua/V2_TESTLinks.lua"
-    files[folder + Path(script).name] = snapshot(rev, [script])[script]
+    scripts = snapshot(rev, ["tools/lua/V2_TESTLinks.lua", "tools/lua/V2_TESTClaims.lua"])
+    files.update({folder + Path(key).name: content for key, content in scripts.items()})
     entry = folder + "V2_FrontA.lua"
     observer = b"require('MapScripts.V2_TESTWork'))"
     require(files[entry].count(observer) == 1)

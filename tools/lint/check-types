@@ -58,6 +58,7 @@ while IFS= read -r -d '' file; do
         tools/lua/V2_TESTCarry.lua) vm=carry ;;
         tools/lua/V2_TESTReturn.lua) vm=report ;;
         tools/lua/V2_TESTToken.lua) vm=token ;;
+        tools/lua/V2_TESTClaims.lua) vm=claims ;;
         tools/lua/V2_TESTBounds.lua) vm=bounds ;;
         tools/lua/V2_TESTWork.lua) vm=work ;;
         tools/lua/V2_TESTGround.lua) vm=ground ;;
@@ -230,6 +231,7 @@ end
 return nil
 LUA
 check coordinate bounds
+check claims claims
 check bounds bounds
 check work work
 check salvage salvage

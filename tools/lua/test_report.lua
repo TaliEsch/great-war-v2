@@ -11,6 +11,7 @@ local function mailbox(confirm, fault)
         if
             fault == 'log failure' and msg:match('^C2 work 2 ')
             or fault == 'strip log' and msg:match('^C3 strip ')
+            or fault == 'joint log' and msg:match('^C2 joint 2 ')
             or fault == 'lost receipt' and msg:match('^C6 reload 2 ')
         then
             return false
@@ -68,7 +69,10 @@ end
 
 local function imports(confirm, env, root, path, load, damaged, source)
     env.require = function(key)
-        if key == 'MapScripts.V2_TESTSettlement' then
+        if key == 'MapScripts.V2_TESTClaims' then
+            confirm(env.V2Engine.roster)
+            return load(root .. 'V2_TESTClaims.lua', env)
+        elseif key == 'MapScripts.V2_TESTSettlement' then
             return load(root .. 'V2_TESTSettlement.lua', env)
         end
         confirm(key:match('^V2%.[%a%.]+$'))
@@ -101,6 +105,38 @@ local function imports(confirm, env, root, path, load, damaged, source)
     end
 end
 
+local function communication(trench, failure, roster, away, b)
+    local pathName = failure == 'unknown comm' and 'UNKNOWN' or 'TEST_03'
+    local comm = trench(19, 'COMMUNICATION_TRENCH_TRIANGLE_' .. pathName, 2000, 12000)
+    if failure == 'split' then
+        comm.y = 5279.9921875
+    end
+    if roster then
+        away.owner, comm.owner = b, b
+    end
+    return comm
+end
+
+local function paint(api, failure)
+    function api.Get_Terrain_Region_Bits_At_Location(x, y)
+        if x == 3380 and y == 13219.9921875 then
+            return failure == 'bad mask' and 2 ^ 32 or -2147483647
+        elseif x == -4780 and y == -361 then
+            return 2147483649
+        elseif x == -7660 and y == 12420 then
+            return 1
+        end
+        return 0
+    end
+    function api.Get_Terrain_Region_Name(bit)
+        if bit == 31 then
+            return failure == 'bad label' and 'invalid\nname' or 'Capturable_Region_German_01'
+        elseif bit == 0 then
+            return 'Road'
+        end
+    end
+end
+
 local function battle(confirm, path, source, link, failure, host_fixture, factory, advance, damaged)
     local load, sandbox, restricted = host_fixture(source)
     local env = restricted and restricted:new():get_sandbox_env() or sandbox()
@@ -120,10 +156,9 @@ local function battle(confirm, path, source, link, failure, host_fixture, factor
         return item
     end
     local west, east = wing(17, 1460.0234375), wing(18, 5300.03125)
-    local pathName = failure == 'unknown comm' and 'UNKNOWN' or 'TEST_03'
-    local comm = trench(19, 'COMMUNICATION_TRENCH_TRIANGLE_' .. pathName, 2000, 12000)
+    local comm = communication(trench, failure, link.roster, away, b)
     if link.roster then
-        away.owner, comm.owner = b, b
+        paint(api, failure)
     end
     function api.Get_Object_By_Name(name)
         return name == 'PLAYER_COMMAND_TRENCH' and home or away
@@ -468,9 +503,42 @@ local function check_rejection(fault, log, confirm)
     end
 end
 
+local function shared_receipts(result, boot, log, fault, confirm)
+    if fault == 'split' then
+        confirm(result and log[#log - 16] == 'C2 shared 16 5 0 2')
+        confirm(log[#log - 10] == 'C2 boundary 1 13:0>19:1' and log[#log - 9] == 'C2 boundary 2 20:0>19:0')
+        same_network(result, boot, confirm)
+        return
+    elseif fault == 'joint log' then
+        confirm(result and log[#log] == 'C2 campaign failed' and log[#log - 1] == 'C2 joint 1 13:0>19:1')
+        return
+    elseif fault then
+        confirm(not result and log[#log] == 'C2 campaign failed', fault)
+        return
+    end
+    confirm(result, log[#log])
+    confirm(log[#log - 17] == 'C2 shared 16 6 2 0')
+    confirm(log[#log - 15] == 'C2 site 2 16 work -8380' and log[#log - 11] == 'C2 site 6 22 work -11800')
+    confirm(log[#log - 10] == 'C2 joint 1 13:0>19:1' and log[#log - 9] == 'C2 joint 2 19:0>20:0')
+    same_network(result, boot, confirm)
+end
+
+local function territory(log, fault, confirm)
+    local n = #log
+    if fault == 'bad mask' or fault == 'bad label' then
+        confirm(log[n] == 'C2 claims failed')
+        return nil
+    end
+    confirm(log[n - 14] == 'C2 mask AL1 0' and log[n - 11] == 'C2 mask DE2 2147483649')
+    confirm(log[n - 9] == 'C2 mask 13 2147483649' and log[n - 7] == 'C2 mask 16 1')
+    confirm(log[n - 2] == 'C2 region 0 Road' and log[n - 1] == 'C2 region 31 Capturable_Region_German_01')
+    confirm(log[n] == 'C2 centres 8')
+    return fault
+end
+
 local function network(context, trial, fault)
     local confirm = context.confirm
-    local link, log, settle = mailbox(confirm)
+    local link, log, settle = mailbox(confirm, fault)
     link.roster = true
     local function boot(saved)
         return trial({
@@ -484,12 +552,21 @@ local function network(context, trial, fault)
     local saved = boot(nil)
     local reverse = branches(link, fault)
     battle(confirm, context.path, context.source, link, fault, context.host, context.factory)
-    if fault and fault ~= 'broken' and fault ~= 'no opening' then
+    local late = {
+        ['bad mask'] = true,
+        ['bad label'] = true,
+        ['joint log'] = true,
+        ['no opening'] = true,
+        broken = true,
+        split = true,
+    }
+    if fault and not late[fault] then
         confirm(not link.cache and log[#log] == 'C2 arm failed', fault)
         check_rejection(fault, log, confirm)
         return
     end
     confirm(link.cache, log[#log])
+    fault = territory(log, fault, confirm)
     if fault == 'broken' then
         reverse.id = 14
     end
@@ -503,12 +580,7 @@ local function network(context, trial, fault)
     end
     settle()
     local result = boot(saved)
-    if fault then
-        confirm(not result and log[#log] == 'C2 campaign failed', fault)
-        return
-    end
-    confirm(result, log[#log])
-    same_network(result, boot, confirm)
+    shared_receipts(result, boot, log, fault, confirm)
 end
 
 local function special(context, trial, mode)
@@ -524,6 +596,10 @@ local function special(context, trial, mode)
             'extra end',
             'broken',
             'no opening',
+            'joint log',
+            'split',
+            'bad mask',
+            'bad label',
         }) do
             network(context, trial, fault)
         end
