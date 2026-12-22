@@ -1,4 +1,4 @@
--- TEST only. Observe the original marcher, or two new regulars on a field with declared entrances.
+-- V2_TEST only. Observe the original marcher, or two new regulars on a field with declared entrances.
 -- A new ID is eligible only on its first post-Begin sighting. Require the
 -- same living reference both in its arrival strip and on the field beyond it.
 -- SetupPGGlobals reserves 32767. Lookups use signed 32-bit integers.
