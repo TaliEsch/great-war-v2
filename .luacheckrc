@@ -260,6 +260,9 @@ files['tools/lua/V2_TESTSurvey.lua'] = {
         Misc = {fields = {'ListBoxText_Set_Text'}}}
 }
 
+files['tools/lua/V2_TESTClaims.lua'] = {
+    read_globals = {PGGame = {fields = {'Get_Terrain_Region_Bits_At_Location', 'Get_Terrain_Region_Name'}}}
+}
 files['tools/lua/V2_TESTBounds.lua'] = {
     read_globals = {PGGame = {fields = {'Get_Map_Playable_Boundary_Coordinates'}}}
 }
