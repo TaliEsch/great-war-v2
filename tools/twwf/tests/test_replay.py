@@ -82,6 +82,41 @@ class Replay(unittest.TestCase):
         self.assertEqual([item.args for item in self.inputs()], [s.action for s in self.env["ROUTES"]["soldier"][1:]])
         self.assertEqual(self.env["campaign"]("allied", "1916", "trainee"), self.env["ROUTES"]["campaign"][1:])
 
+    def test_ai_handoff_requires_exact_run_and_pin(self):
+        main = self.env["main"]
+        args = ["game-replay", "P124b", "ai-year"]
+        self.run_dir = self.run_dir.rename(self.evidence / "P124b")
+        pin = self.host / ".game-zip-sha256"
+        self.assertEqual(main(args), 3)
+        pin.write_bytes(b"b" * 64 + b"\n")
+        self.assertEqual(main(args), 3)
+        pin.write_bytes(self.env["AI_PIN"])
+        self.assertEqual(main(["game-replay", "P124", "ai-year"]), 3)
+        self.commands.assert_not_called()
+        # The AI capture cannot replace the stock year control or its target.
+        frame = self.evidence / (self.env["AI_LABEL"] + ".png")
+        pristine = self.image.copy()
+        pristine.paste("black", (932, 497, 1083, 531))
+        pristine.save(frame)
+        self.env["DIGESTS"][self.env["AI_LABEL"]] = hashlib.sha256(frame.read_bytes()).hexdigest()
+        self.assertEqual(main(args), 0)
+        self.assertEqual([c.args for c in self.inputs()], [s.action for s in self.env["ROUTES"]["soldier"][1:4]])
+        self.assertTrue((self.run_dir / "auto-ai-year-end.png").is_file())
+
+    def test_ai_only_recognizes_test_label(self):
+        self.run_dir = self.run_dir.rename(self.evidence / "P124b")
+        (self.host / ".game-zip-sha256").write_bytes(self.env["AI_PIN"])
+        label = self.evidence / (self.env["AI_LABEL"] + ".png")
+        altered = self.image.copy()
+        altered.paste("white", (1005, 563, 1066, 584))
+        altered.save(label)
+        self.env["DIGESTS"][self.env["AI_LABEL"]] = hashlib.sha256(label.read_bytes()).hexdigest()
+        self.assertEqual(self.replay("P124b", "ai-year"), 1)
+        self.assertEqual(len(self.inputs()), 2)
+        self.image = altered
+        self.assertEqual(self.replay("P124b", "campaign", self.env["campaign"]("allied", "1916", "soldier")), 1)
+        self.assertEqual(len(self.inputs()), 4)
+
     def test_central_trainee_only(self):
         start = "game-replay P99b campaign --side central --year 1916 --difficulty "
         main = self.env["main"]
