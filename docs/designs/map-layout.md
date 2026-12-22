@@ -28,7 +28,7 @@ If a map cannot meet a point, say which one and why, and stop for a decision. Do
 
 ## Stock limits for HQs and flags
 
-Measured 22 Dec from the HQ, flag and entrance files of all 14 stock campaign layouts (16 with variants). Distances are in game units.
+Measured 22 Dec from the HQ, flag and entrance files of all 13 stock campaign layouts (16 with variants). Distances are in game units.
 
 | | Stock range |
 |---|---|
@@ -37,9 +37,9 @@ Measured 22 Dec from the HQ, flag and entrance files of all 14 stock campaign la
 | HQ to HQ | 21,600 to 30,100 |
 | HQs on opposite sides or the same side | both are common; three 20x25 maps put both on the same side |
 | Flags per side | 2 or 3 |
-| Front flag | from the centre line itself (about 400 away) to 6,800 back |
+| Front flag | from the centre line itself (about 400 away) to 7,600 back, once 9,200 |
 | Deep flag | up to 12,400 from the centre line, level with the HQ or behind it |
-| Flag to side edge | at least 3,500 |
+| Flag to side edge | at least 3,300 |
 | Entrances | 5 per side (6 on Vimy) |
 
 - **Pattern:** often a rough half turn, never a strict mirror. The two sides' flags need not match in depth. Give each side a similar overall task, not identical positions.
@@ -51,7 +51,7 @@ Measured 22 Dec from the HQ, flag and entrance files of all 14 stock campaign la
 
 ## Woods, water and blocked ground
 
-Stock maps mark **0 to 17%** of the playing area as something other than clear ground; nine of the 14 layouts use 5% or more. They put much of it **in the middle, where the fighting is**: up to 28% of the ground within 5,000 units of the centre line. The two sides can differ, at most 11% against 2%. Marked ground comes as close as 200 units to a flag and 770 to an HQ. **Bezonvaux and the Ornes draft have none, so their woods are only scenery.** New maps should use real features:
+Stock maps mark **0 to 17%** of the playing area as something other than clear ground; nine of the 13 layouts use 5% or more. They put much of it **in the middle, where the fighting is**: up to 28% of the ground within 5,000 units of the centre line. The two sides can differ, at most 11% against 2%. Marked ground comes as close as 200 units to a flag and 770 to an HQ. **Bezonvaux and the Ornes draft have none, so their woods are only scenery.** New maps should use real features:
 
 - **Large real woods → Dense Forest.** No trenches or tanks inside, and infantry hide there. Paint Brush first, a different context value per wood, then trim the Brush edge so tanks beside it do not hide.
 - **Rivers, ponds, quarries, large pits → Pit.** Nobody crosses, but everyone can see and shoot over it. Leave real bridges and fords open.
