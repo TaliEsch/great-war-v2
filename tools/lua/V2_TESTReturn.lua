@@ -99,7 +99,8 @@ function V2_TESTReceive(link, onward)
     end
     receipt(returned and 'C2 return' or 'C2 load', text, slot.data.report.rows)
     local function account(sites)
-        local summary = table.concat({ 'C2 shared', sites.command, #sites.works, #sites.inside, #sites.outside }, ' ')
+        local summary =
+            table.concat({ 'C2 shared', sites.command, #sites.works, #sites.inside, #sites.outside }, ' ')
         assert(link.Log('INFO', summary) == true, 'missing shared count')
         for i, site in ipairs(sites.works) do
             local tag = site.destroyed and 'ruin' or 'work'

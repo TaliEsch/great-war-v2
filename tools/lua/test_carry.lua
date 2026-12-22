@@ -170,7 +170,7 @@ local function shared_cases(confirm, rule, graph, util, packet)
     after.rows[8] = rule.row(8, 'O', 'F2', '110', false, -5300, 9540, -90, 0, 800) .. '#'
     after.rows[2], after.rows[5] = after.rows[5], after.rows[2]
     local trenches, sites = rule.strip(packet, after, graph, util)
-    assert(sites)
+    assert(sites, 'missing whole strip')
     confirm(#trenches == 3 and #sites.works == 7 and sites.command == 2)
     confirm(table.concat(sites.inside, ',') == '2:0>3:1,3:0>4:1,3:0>5:0,4:1>5:0,6:0>7:0')
     confirm(#sites.outside == 0 and sites.works[1].y == -8380)
@@ -188,7 +188,7 @@ local function shared_cases(confirm, rule, graph, util, packet)
     first.rows[7] = first.rows[7]:gsub('|F2|', '|F1|')
     after.rows[4] = first.rows[4]
     local subset, split = rule.strip(first, after, graph, util)
-    assert(split)
+    assert(split, 'missing split strip')
     confirm(#subset == 2 and #split.works == 5 and #split.inside == 2)
     confirm(table.concat(split.outside, ',') == '3:0>4:1,5:0>4:1,6:0>7:0')
     confirm(split.works[4].original.id == 6 and split.works[5].destroyed)
@@ -218,7 +218,14 @@ local function roster_cases(confirm, rule, cfg, util, sample)
     local function accepts(t)
         return rule.valid({ opening = packet, report = t }, graph, 0, util)
     end
-    for key, value in pairs({ homeX = graph.width, homeY = 0, awayX = 0.5, awayY = -1, nextX = -graph.width, nextY = 0 }) do
+    for key, value in pairs({
+        homeX = graph.width,
+        homeY = 0,
+        awayX = 0.5,
+        awayY = -1,
+        nextX = -graph.width,
+        nextY = 0,
+    }) do
         local invalid = util.copy(graph)
         invalid[key] = value
         confirm(not rule.valid({}, invalid, 0, util))

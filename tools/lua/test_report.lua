@@ -102,6 +102,18 @@ local function imports(confirm, env, root, path, load, damaged, source)
     end
 end
 
+local function communication(trench, failure, roster, away, b)
+    local pathName = failure == 'unknown comm' and 'UNKNOWN' or 'TEST_03'
+    local comm = trench(19, 'COMMUNICATION_TRENCH_TRIANGLE_' .. pathName, 2000, 12000)
+    if failure == 'split' then
+        comm.y = 5279.9921875
+    end
+    if roster then
+        away.owner, comm.owner = b, b
+    end
+    return comm
+end
+
 local function battle(confirm, path, source, link, failure, host_fixture, factory, advance, damaged)
     local load, sandbox, restricted = host_fixture(source)
     local env = restricted and restricted:new():get_sandbox_env() or sandbox()
@@ -121,14 +133,7 @@ local function battle(confirm, path, source, link, failure, host_fixture, factor
         return item
     end
     local west, east = wing(17, 1460.0234375), wing(18, 5300.03125)
-    local pathName = failure == 'unknown comm' and 'UNKNOWN' or 'TEST_03'
-    local comm = trench(19, 'COMMUNICATION_TRENCH_TRIANGLE_' .. pathName, 2000, 12000)
-    if failure == 'split' then
-        comm.y = 5279.9921875
-    end
-    if link.roster then
-        away.owner, comm.owner = b, b
-    end
+    local comm = communication(trench, failure, link.roster, away, b)
     function api.Get_Object_By_Name(name)
         return name == 'PLAYER_COMMAND_TRENCH' and home or away
     end
@@ -472,6 +477,26 @@ local function check_rejection(fault, log, confirm)
     end
 end
 
+local function shared_receipts(result, boot, log, fault, confirm)
+    if fault == 'split' then
+        confirm(result and log[#log - 16] == 'C2 shared 16 5 0 2')
+        confirm(log[#log - 10] == 'C2 boundary 1 13:0>19:1' and log[#log - 9] == 'C2 boundary 2 20:0>19:0')
+        same_network(result, boot, confirm)
+        return
+    elseif fault == 'joint log' then
+        confirm(result and log[#log] == 'C2 campaign failed' and log[#log - 1] == 'C2 joint 1 13:0>19:1')
+        return
+    elseif fault then
+        confirm(not result and log[#log] == 'C2 campaign failed', fault)
+        return
+    end
+    confirm(result, log[#log])
+    confirm(log[#log - 17] == 'C2 shared 16 6 2 0')
+    confirm(log[#log - 15] == 'C2 site 2 16 work -8380' and log[#log - 11] == 'C2 site 6 22 work -11800')
+    confirm(log[#log - 10] == 'C2 joint 1 13:0>19:1' and log[#log - 9] == 'C2 joint 2 19:0>20:0')
+    same_network(result, boot, confirm)
+end
+
 local function network(context, trial, fault)
     local confirm = context.confirm
     local link, log, settle = mailbox(confirm, fault)
@@ -507,23 +532,7 @@ local function network(context, trial, fault)
     end
     settle()
     local result = boot(saved)
-    if fault == 'split' then
-        confirm(result and log[#log - 16] == 'C2 shared 16 5 0 2')
-        confirm(log[#log - 10] == 'C2 boundary 1 13:0>19:1' and log[#log - 9] == 'C2 boundary 2 20:0>19:0')
-        same_network(result, boot, confirm)
-        return
-    elseif fault == 'joint log' then
-        confirm(result and log[#log] == 'C2 campaign failed' and log[#log - 1] == 'C2 joint 1 13:0>19:1')
-        return
-    elseif fault then
-        confirm(not result and log[#log] == 'C2 campaign failed', fault)
-        return
-    end
-    confirm(result, log[#log])
-    confirm(log[#log - 17] == 'C2 shared 16 6 2 0')
-    confirm(log[#log - 15] == 'C2 site 2 16 work -8380' and log[#log - 11] == 'C2 site 6 22 work -11800')
-    confirm(log[#log - 10] == 'C2 joint 1 13:0>19:1' and log[#log - 9] == 'C2 joint 2 19:0>20:0')
-    same_network(result, boot, confirm)
+    shared_receipts(result, boot, log, fault, confirm)
 end
 
 local function special(context, trial, mode)

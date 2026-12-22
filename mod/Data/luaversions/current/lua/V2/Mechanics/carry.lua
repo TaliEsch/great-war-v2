@@ -749,8 +749,10 @@ local function ground(works, cfg)
         local work = site.original
         selected[work.id] = true
         if work.tag == 'H' then
-            assert(math.floor(work.x + 0.5) == cfg.nextX and math.floor(site.y + 0.5) == cfg.nextY,
-                'displaced command')
+            assert(
+                math.floor(work.x + 0.5) == cfg.nextX and math.floor(site.y + 0.5) == cfg.nextY,
+                'displaced command'
+            )
             command = work.id
         end
     end
