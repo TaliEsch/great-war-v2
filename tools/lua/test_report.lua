@@ -118,7 +118,11 @@ local function communication(trench, failure, roster, away, b)
 end
 
 local function paint(api, failure)
+    local flags = { [-9569] = 4, [9614] = 8, [2890] = 32, [-4780] = 64, [-7660] = 16, [8180] = 2, [-240] = 4 }
     function api.Get_Terrain_Region_Bits_At_Location(x, y)
+        if not failure then
+            return flags[x] or 32
+        end
         if x == 3380 and y == 13219.9921875 then
             return failure == 'bad mask' and 2 ^ 32 or -2147483647
         elseif x == -4780 and y == -361 then
@@ -129,6 +133,10 @@ local function paint(api, failure)
         return 0
     end
     function api.Get_Terrain_Region_Name(bit)
+        if not failure then
+            local labels = { 'Allied_Home', 'Allied_01', 'Allied_02', 'German_Home', 'German_01', 'German_02' }
+            return 'Capturable_Region_' .. labels[bit]
+        end
         if bit == 31 then
             return failure == 'bad label' and 'invalid\nname' or 'Capturable_Region_German_01'
         elseif bit == 0 then
@@ -525,6 +533,10 @@ end
 
 local function territory(log, fault, confirm)
     local n = #log
+    if not fault then
+        confirm(log[n - 18] == 'C2 mask AL1 4' and log[n] == 'C2 centres 8')
+        return nil
+    end
     if fault == 'bad mask' or fault == 'bad label' then
         confirm(log[n] == 'C2 claims failed')
         return nil
@@ -566,11 +578,29 @@ local function network(context, trial, fault)
         return
     end
     confirm(link.cache, log[#log])
+    local scan = fault
     fault = territory(log, fault, confirm)
     if fault == 'broken' then
         reverse.id = 14
     end
+    local start = #log
     link.cache()
+    if scan ~= 'broken' then
+        local receipt
+        for i = start + 1, #log do
+            if log[i]:match('^C2 rear ') then
+                confirm(not receipt)
+                receipt = log[i]
+            end
+        end
+        if not scan then
+            confirm(receipt == 'C2 rear 6 2', receipt)
+        elseif not fault then
+            confirm(not receipt)
+        else
+            confirm(receipt == 'C2 rear blocked', receipt)
+        end
+    end
     if fault == 'broken' then
         confirm(not link.KV_Get('c2.out') and log[#log] == 'C2 field failed')
         return

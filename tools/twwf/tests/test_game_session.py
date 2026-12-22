@@ -355,7 +355,7 @@ wait "$child"
 
     def test_spent_ai_window(self):
         self.zip = self.zip.rename(self.root / "V2-TEST-ai-2bbcfb12628c.zip")
-        for name in ("P124b", "P126"):
+        for name in ("P124b", "P126", "P126b"):
             self.run_dir = self.run_dir.rename(self.run_dir.with_name(name))
             self.log = self.run_dir / "runner.log"
             self.assertEqual(self.play(mode="", minutes="50")[0].returncode, 2)
@@ -366,14 +366,14 @@ wait "$child"
         self.zip = self.zip.rename(self.root / "V2-TEST-upkeep-1234567890ab.zip")
         self.assertEqual(self.play(mode="", minutes="50")[0].returncode, 2)
         self.zip = self.zip.rename(self.root / "V2-TEST-upkeep-7a6edc3ac42a.zip")
-        for expired in ("P121", "P123", "P123b", "P123c", "P123d", "P123e", "P124", "P124b", "P124c", "P126b"):
+        for expired in ("P121", "P123", "P123b", "P123c", "P123d", "P123e", "P124", "P124b", "P124c", "P126", "P126c"):
             self.run_dir = self.run_dir.rename(self.run_dir.with_name(expired))
             self.log = self.run_dir / "runner.log"
             for duration in ("35", "40", "50"):
                 self.assertEqual(self.play(mode="", minutes=duration)[0].returncode, 2)
-        self.run_dir = self.run_dir.rename(self.run_dir.with_name("P126"))
+        self.run_dir = self.run_dir.rename(self.run_dir.with_name("P126b"))
         self.log = self.run_dir / "runner.log"
-        self.fake("game-logs", '[[ $1 == "$PWD/play-evidence/P126" ]]')
+        self.fake("game-logs", '[[ $1 == "$PWD/play-evidence/P126b" ]]')
         correct = self.zip
         self.zip = self.zip.rename(self.root / "V2-TEST-upkeep-1234567890ab.zip")
         self.assertEqual(self.play(mode="", minutes="50")[0].returncode, 2)
