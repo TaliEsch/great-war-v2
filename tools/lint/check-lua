@@ -335,6 +335,9 @@ for i in {0..24}; do forbid "$i" 'return V2Engine'; done
 
 accept 26 'return V2Engine.Get_Object_Health(2)'
 accept 27 'return V2Engine.Consume_Tactical_Return()'
+accept 27 'return PG_Import("Libs.FrameUpdate")'
+reject incorrect_standard_library_use 'return PG_Import(1)' check_selene 27 -
+for i in 26 28 29 30; do forbid "$i" 'return PG_Import'; done
 for i in 26 27; do
     for bad in os io debug PGGame PGServer V2Engine.Safe_Invoke V2Engine.Set_Object_Health V2Engine.Remove_Structure; do
         forbid "$i" "return $bad"
@@ -383,6 +386,11 @@ for i in 30 31 32; do
     done
 done
 forbid 30 'return PGGame'
+forbid 30 'return V2Engine.KV_Clear'
+forbid 30 'return V2_TESTOriginalMain'
+forbid 30 'return V2_TESTReceive'
+accept 30 'V2_TESTBegin(function() end)'
+reject incorrect_standard_library_use 'V2_TESTBegin(7)' check_selene 30 -
 forbid 31 'return V2Engine'
 forbid 31 'MapData.Override_Victory = true' W122 incorrect_standard_library_use
 forbid 32 'return V2Engine.Set_Native_Recreate'
