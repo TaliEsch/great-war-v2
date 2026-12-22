@@ -12,6 +12,8 @@
 ---@field homeY integer
 ---@field awayX integer
 ---@field awayY integer
+---@field nextX integer
+---@field nextY integer
 ---@field siteX integer
 ---@field siteY integer
 ---@field shift integer
@@ -36,6 +38,9 @@ return {
     homeY = -12380,
     awayX = -7660,
     awayY = 12420,
+    -- First push only: the captured command becomes the receiving HQ.
+    nextX = -7660,
+    nextY = -8380,
     -- E72 measured the Basic behind X. Map 2 advances 13 full 1600-unit grid periods.
     siteX = 3380,
     siteY = 13220,

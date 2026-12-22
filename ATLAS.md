@@ -17,10 +17,10 @@ See [docs/STALE.md](docs/STALE.md) for cleanup status, remaining historical item
 
 | Question an agent would ask | Canonical file | Summary | Updated |
 |---|---|---|---|
-| What are the priorities, active slots & cuts? | [PLAN.md](PLAN.md) | Real second field loaded. Deep Front needs damage and carry-over checks; second slot open, AI parked. | 2026-12-21 |
+| What are the priorities, active slots & cuts? | [PLAN.md](PLAN.md) | Deep Front: preserve the whole fort. Slot 2: [frontline upkeep](docs/tests/quartermaster.md). AI sample ended. | 2026-12-22 |
 | What is verified, what failed, when are clocks due? | [PROGRESS.md](PROGRESS.md) | Feature ledger (7 verified mechanics), latest P/E results, known debt. | 2026-12-21 |
 | Which mechanics are officially verified? | [features.json](features.json) | Machine-readable ledger (7 verified: E47, E74, E83, E89, E92, E104, P5). | 2026-12-21 |
-| What is in flight and which ZIPs are pinned? | [HANDOFF.md](HANDOFF.md) | P119/E109 next, operational SHA-256 pins and launch safeguards. | 2026-12-21 |
+| What is in flight and which ZIPs are pinned? | [HANDOFF.md](HANDOFF.md) | Day 8 closed, pin spent. Operational handoff and launch safeguards. | 2026-12-22 |
 | Was a trial scheduled? | [20 Dec ruling](OWNER-DECISIONS.md#20-dec--owner-rulings-afternoon) | Cancelled. [General 0.13](docs/TRIAL.md) and [play card](docs/OWNER-TRIAL.md) archived. [Day 7](docs/tests/E105.md) reached deployment only. | 2026-12-21 |
 
 ## 3 · Architecture & V2 runtime
@@ -47,7 +47,7 @@ See [docs/STALE.md](docs/STALE.md) for cleanup status, remaining historical item
 | Rail logistics · why were Reserve/Siege/Sidings cut? | [docs/tests/reserve.md](docs/tests/reserve.md) | Cut: [Reserve Trains](docs/tests/reserve.md) (E76/E79), [Siege Trains](docs/tests/siege.md) (E90), [Ration Sidings](docs/tests/sidings.md) (E91). | 2026-12-19 |
 | Home Front · who pays for bread? | [docs/tests/bread.md](docs/tests/bread.md) | [Both payments verified](docs/tests/E104.md), May 1916. Separate [Australian ballot](docs/designs/crises.md) still deferred. | 2026-12-21 |
 | Supply orders & depots · what passed / was cut? | [docs/designs/preparation.md](docs/designs/preparation.md) | P5 verified 1000G order; 0.7/0.10/0.11 depots cut; Verdun prep offline. | 2026-12-17 |
-| Frontline upkeep · why was it cut? | [docs/designs/upkeep.md](docs/designs/upkeep.md) | Cut: no shared pre-attack quote or confirmed once-only Supply debit. | 2026-12-16 |
+| Frontline upkeep · how to check both payments? | [U1 contract](docs/tests/quartermaster.md) | Private opening test after the [earlier cut](docs/designs/upkeep.md). A payment alone earns no credit. | 2026-12-22 |
 | Research labs · why did XML-only ×4 scaling fail? | [docs/research/scale-parity.md](docs/research/scale-parity.md) | Cut: `TGWStrategicAI` literal `< 5` RP threshold breaks parity at ×4. | 2026-12-16 |
 | Tech Supply fee · why was prepayment cut? | [docs/research/unlock-payment.md](docs/research/unlock-payment.md) | Cut: no atomic pre-unlock gate for RP + Supply across both buyers. | 2026-12-16 |
 
@@ -59,7 +59,7 @@ See [docs/STALE.md](docs/STALE.md) for cleanup status, remaining historical item
 | Can a campaign save hold a whole field? | [Restart control](docs/tests/token.md#result--20-dec) | The token and 128 short synthetic rows totalling 16 KiB survived a full restart. | 2026-12-20 |
 | Why check the same front twice? | [C1](docs/tests/revisit.md) | May stock works vs two June readings. Not a depth change. | 2026-12-20 |
 | Can the player confirm a deployment order? | [Engineers’ drill](docs/tests/drill.md) | [P117/E107](docs/tests/E107.md) put prices above CHOOSE and displayed a two-step receipt, not an actual turn. | 2026-12-21 |
-| Which trenches connect to X before the advance? | [Direct connections](docs/tests/joints.md) | [E108](docs/tests/E108.md) found no usable readings. [P119](workers/P119-contract.md) checks both ends later in deployment. | 2026-12-21 |
+| Which trenches connect to X before the advance? | [Direct connections](docs/tests/joints.md) | [E108](docs/tests/E108.md) found no usable readings. [E110](docs/tests/E110.md) closed point queries. Use the [network roster](docs/tests/roster.md). | 2026-12-22 |
 | Can a survivor cross onto new ground? | [C3](docs/tests/advance.md) | One captured Basic, [C4 damage](docs/tests/damage.md) unresolved. See [field pins](maps/meuse/field.json) and [editor results](maps/meuse/README.md#editor-result--20-dec). | 2026-12-21 |
 | What goes in a battle report? | [First firing-trench census](docs/tests/carry.md) | C2 `--TEST carry`, single field and full restart; do not confuse the census with placement or a list of eligible defenders. | 2026-12-20 |
 | When does Thionville advance to the next map? | [First return](ARCHITECTURE.md#deep-front) | Offline rule: require the right front, manual result and settled 4→3 still visible at the next order. | 2026-12-20 |

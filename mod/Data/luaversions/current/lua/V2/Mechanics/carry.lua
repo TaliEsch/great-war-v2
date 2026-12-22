@@ -82,6 +82,7 @@ end
 ---@field maximum number
 ---@field x number
 ---@field connections? string
+---@field peers {peer:integer, key:string}[]
 ---@field rawY number
 ---@field angle number
 
@@ -89,7 +90,8 @@ local function known(id, tag, roster, util)
     return util.integer(id, 1, 2 ^ 31 - 1)
         and id ~= 32767
         and (#tag == 1 or tag:match('^.0[1-5]$'))
-        and (roster or not tag:match('^[CH]'))
+        and (roster or tag:match('^[AB]'))
+        and (tag:sub(1, 1) ~= 'O' or tag == 'O')
 end
 
 ---@param row string
@@ -108,8 +110,9 @@ local function check(row, cfg, util)
             return nil
         end
     end
-    local key, tag, side, flags, occupied, u, v, face, left, full =
-        body:match('^(%d+)|([ABCH]%d*)|(F[12])|([01][01][01])|([01])|([^|]+)|([^|]+)|([^|]+)|([^|]+)|([^|]+)$')
+    local key, tag, side, flags, occupied, u, v, face, left, full = body:match(
+        '^(%d+)|([ABCHMTO]%d*)|(F[12])|([01][01][01])|([01])|([^|]+)|([^|]+)|([^|]+)|([^|]+)|([^|]+)$'
+    )
     local id = tonumber(key) or 0
     -- 32767 is the invalid object handle. No object IDs survive as live references.
     if not known(id, tag, cfg.roster, util) then
@@ -125,6 +128,7 @@ local function check(row, cfg, util)
             id = math.floor(id),
             line = row,
             connections = links,
+            peers = {},
             tag = tag,
             side = side,
             flags = flags,
@@ -159,6 +163,14 @@ local function edge_key(id, here, peer, there)
     return id .. ':' .. here .. '>' .. peer .. ':' .. there
 end
 
+-- Only roster packets include the adjoining emplacements.
+local function point_count(tag)
+    if tag == 'O' then
+        return 0
+    end
+    return tag:match('^[MT]') and 1 or 2
+end
+
 local function read_edges(work, graph, util)
     local text = assert(work.connections, 'no ends')
     if text == '' then
@@ -170,10 +182,13 @@ local function read_edges(work, graph, util)
         local peer = assert(tonumber(id), 'missing destination')
         assert(util.integer(peer, 1, 2 ^ 31 - 1) and peer ~= work.id and not seen[peer], 'bad neighbour')
         local here = assert(tonumber(a), 'missing end')
+        assert(here < point_count(work.tag), 'absent socket')
         degree[here] = degree[here] + 1
         assert(degree[here] <= 8 and edge > last, 'bad order')
         seen[peer], last = true, edge
-        graph[edge_key(work.id, a, peer, b)] = edge_key(peer, b, work.id, a)
+        local key = edge_key(work.id, a, peer, b)
+        graph[key] = edge_key(peer, b, work.id, a)
+        work.peers[#work.peers + 1] = { peer = peer, key = key }
     end
 end
 
@@ -199,7 +214,7 @@ local function network(works, util, cfg)
             commands[origin] = true
         elseif kind == 'C' then
             comms = comms + 1
-        else
+        elseif kind == 'A' or kind == 'B' then
             firing = firing + 1
         end
     end
@@ -257,6 +272,8 @@ local function anchors(cfg, util)
         and util.integer(cfg.awayX, 1 - cfg.width, cfg.width - 1)
         and util.integer(cfg.homeY, 1 - cfg.height, -1)
         and util.integer(cfg.awayY, 1, cfg.height - 1)
+        and util.integer(cfg.nextX, 1 - cfg.width, cfg.width - 1)
+        and util.integer(cfg.nextY, 1 - cfg.height, -1)
 end
 
 local function size(cfg)
@@ -416,11 +433,16 @@ local function find(works, cfg, expected, x)
     }
 end
 
+---@param report V2CarryReport
+---@param cfg V2CarryData
+---@param util V2Util
+---@return V2CarryWork[]
 local function census(report, cfg, util)
     local works = {}
     assert(configured(cfg, util) and complete(report, cfg, util, works), 'incomplete battle')
     return works
 end
+rule.census = census
 
 ---@param report V2CarryReport
 ---@param cfg V2CarryData
@@ -493,8 +515,8 @@ local function dense(rows, limit, util)
     return count
 end
 
-local function contacts(rows, source, util)
-    assert(dense(rows, 2, util) == 2, 'missing endpoint')
+local function contacts(rows, source, util, expected)
+    assert(dense(rows, 2, util) == (expected or 2), 'missing endpoint')
     local result = {}
     for index, point in ipairs(rows) do
         assert(point.point == index - 1, 'wrong order')
@@ -513,10 +535,11 @@ end
 ---@param id integer
 ---@param rows table
 ---@param util V2Util
+---@param tag? string
 ---@return string
-function rule.ends(id, rows, util)
+function rule.ends(id, rows, util, tag)
     local edges = {}
-    for other, edge in pairs(contacts(rows, id, util)) do
+    for other, edge in pairs(contacts(rows, id, util, point_count(tag or 'B'))) do
         assert(edge.there <= 1, 'unsupported point')
         edges[#edges + 1] = edge.here .. ':' .. other .. ':' .. edge.there
     end
@@ -709,36 +732,158 @@ end
 ---@field y number
 ---@field destroyed boolean
 
--- Return the entire defender list in opening order or reject the crossing.
--- This projects records, not soldiers or permissions to place buildings.
----@param opening V2CarryReport
----@param report V2CarryReport
----@param cfg V2CarryData
----@param util V2Util
----@return V2CarryCrossing[]
-function rule.strip(opening, report, cfg, util)
+---@class V2SharedGround
+---@field works V2CarryCrossing[]
+---@field inside string[]
+---@field outside string[]
+---@field command integer
+
+local function translate(work, final, cfg)
+    local destroyed = dead(final)
+    assert(not dead(work) or destroyed, 'revived ruin')
+    local y = work.rawY - cfg.shift
+    assert(y + cfg.shift == work.rawY, 'lossy projection')
+    return { original = work, final = final, y = y, destroyed = destroyed }
+end
+
+-- Keep the captured command as an anchor, not an order to build a second
+-- HQ. Its counterpart on the deeper map still needs a live endpoint check.
+local function ground(works, cfg)
+    local selected, command = {}, nil
+    for _, site in ipairs(works) do
+        local work = site.original
+        selected[work.id] = true
+        if work.tag == 'H' then
+            assert(
+                math.floor(work.x + 0.5) == cfg.nextX and math.floor(site.y + 0.5) == cfg.nextY,
+                'displaced command'
+            )
+            command = work.id
+        end
+    end
+    assert(command, 'command off strip')
+    -- Both directed records have already been checked. Keep one copy per
+    -- joint, starting inside C. An outside edge is never a free socket.
+    local inside, outside = {}, {}
+    for _, site in ipairs(works) do
+        local work = site.original
+        for _, edge in ipairs(work.peers) do
+            if not selected[edge.peer] then
+                outside[#outside + 1] = edge.key
+            elseif work.id < edge.peer then
+                inside[#inside + 1] = edge.key
+            end
+        end
+    end
+    table.sort(inside)
+    table.sort(outside)
+    return { works = works, inside = inside, outside = outside, command = command }
+end
+
+local function paired(opening, report, cfg, util, select_site)
     local first = census(opening, cfg, util)
     local last = {}
     for _, work in ipairs(census(report, cfg, util)) do
         last[work.id] = work
     end
-    local list = {}
+    local works = {}
     for _, work in ipairs(first) do
         local final = last[work.id]
         assert(same_site(work, final), 'missing or replaced work')
         last[work.id] = nil
         if work.tag == 'H' then
             assert(command_site(work, cfg) == work.side, 'wrong opening command')
-        elseif work.side == 'F2' and work.rawY >= cfg.shift - cfg.height and work.rawY < cfg.height then
-            local destroyed = dead(final)
-            assert(not dead(work) or destroyed, 'revived ruin')
-            local y = work.rawY - cfg.shift
-            assert(y + cfg.shift == work.rawY, 'lossy projection')
-            list[#list + 1] = { original = work, final = final, y = y, destroyed = destroyed }
+        end
+        if select_site(work) then
+            assert(work.rawY >= cfg.shift - cfg.height and work.rawY < cfg.height, 'outside receiving field')
+            works[#works + 1] = translate(work, final, cfg)
         end
     end
     assert(not next(last), 'unknown origin')
-    return list
+    return works
+end
+
+-- First result: the firing/communication control in Begin order. In roster
+-- mode also account for the defender's command, spurs and all branch points.
+-- No restored occupants, new native IDs or permissions to place buildings.
+---@param opening V2CarryReport
+---@param report V2CarryReport
+---@param cfg V2CarryData
+---@param util V2Util
+---@return V2CarryCrossing[]
+---@return V2SharedGround?
+function rule.strip(opening, report, cfg, util)
+    local works = paired(opening, report, cfg, util, function(work)
+        return work.side == 'F2' and work.rawY >= cfg.shift - cfg.height and work.rawY < cfg.height
+    end)
+    local list = {}
+    for _, site in ipairs(works) do
+        local tag = site.original.tag
+        if tag ~= 'H' and point_count(tag) == 2 then
+            list[#list + 1] = site
+        end
+    end
+    return list, cfg.roster and ground(works, cfg) or nil
+end
+
+-- Sector names are observations, not fixed bit positions. Validate the entire
+-- opening, even on ground we leave behind. A control flag is not a fallback.
+local function sectors(paint, util)
+    local names, used = {}, {}
+    for bit, name in pairs(paint.labels) do
+        assert(
+            util.integer(bit, 0, 31) and type(name) == 'string' and name ~= '' and not names[name],
+            'bad sector'
+        )
+        names[name] = true
+    end
+    local function sector(key)
+        local mask = paint.masks[key]
+        assert(util.integer(mask, 1, 2 ^ 32 - 1) and not used[key], 'missing centre')
+        used[key] = true
+        local found
+        for bit = 0, 31 do
+            if math.floor(mask / 2 ^ bit) % 2 == 1 then
+                local name = assert(paint.labels[bit], 'unknown paint')
+                local claim = name:match('^Capturable_Region_(.*)$')
+                if claim then
+                    assert(not found, 'ambiguous sector')
+                    found = claim
+                end
+            end
+        end
+        return assert(found, 'unclaimed centre')
+    end
+    assert(sector('AL1') == 'Allied_01' and sector('AL2') == 'Allied_02', 'wrong Allied flag')
+    assert(sector('DE1') == 'German_01' and sector('DE2') == 'German_02', 'wrong German flag')
+    return sector, used
+end
+
+-- One candidate for the first push, never placement authority. In particular,
+-- leave German 02 intact even where its northernmost Basic fits the rectangle.
+---@param opening V2CarryReport
+---@param report V2CarryReport
+---@param paint {masks:table,labels:table}
+---@param cfg V2CarryData
+---@param util V2Util
+---@return V2SharedGround
+function rule.rear(opening, report, paint, cfg, util)
+    assert(cfg.roster, 'missing network')
+    local sector, used = sectors(paint, util)
+    local works = paired(opening, report, cfg, util, function(work)
+        local name = sector(work.id)
+        local prefix = work.side == 'F2' and 'German_' or 'Allied_'
+        local home = name == prefix .. 'Home'
+        assert(home or name == prefix .. '01' or name == prefix .. '02', 'wrong opening claim')
+        assert(work.tag ~= 'H' or home, 'wrong home')
+        return work.side == 'F2' and name ~= 'German_02'
+    end)
+    for key in pairs(paint.masks) do
+        assert(used[key], 'unknown centre')
+    end
+    local result = ground(works, cfg)
+    assert(#result.outside == 0, 'severed joint')
+    return result
 end
 
 local function valid_pair(state, cfg, util)

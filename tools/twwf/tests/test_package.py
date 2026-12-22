@@ -457,10 +457,9 @@ class DepotStockTest(unittest.TestCase):
 <RegionSupplyCapModifier>400</RegionSupplyCapModifier><RequiresTechTreeUnlock>true</RequiresTechTreeUnlock>
 <TurnsToBuild>0</TurnsToBuild><UpgradesTo>STRATEGIC_STRUCTURE_Supply_Depot_02</UpgradesTo>
 <EnemyEspionageTheftSupplyReduction>100</EnemyEspionageTheftSupplyReduction></StrategicStructureComponent>
-<AttributeDirectoryComponent><DynamicBaseValues><Entry><Key>StrategicPrice</Key>
-<Value><OverrideValue>600</OverrideValue></Value></Entry></DynamicBaseValues></AttributeDirectoryComponent>
 </ObjectTypeClass>""",
         )
+        self.set_price(600)
         structures = [
             f"STRATEGIC_STRUCTURE_{name}_0{tier}"
             for name in ("Air_Field", "Field_Hospital", "Mechanic_Garage", "Canteen", "SafeHouse", "Supply_Depot")
@@ -494,6 +493,15 @@ class DepotStockTest(unittest.TestCase):
             f"<ObjectTypes>{entries.replace('entry', 'Entry')}</ObjectTypes><IsAdditive>True</IsAdditive>"
             "<ModifierValue>-200</ModifierValue></Entry></ComponentTypes></EffectTypeClass>",
         )
+
+    def set_price(self, base):
+        tree = ET.parse(self.depot)
+        node = tree.getroot()[0]
+        for tag in ("AttributeDirectoryComponent", "DynamicBaseValues", "Entry"):
+            node = ET.SubElement(node, tag)
+        ET.SubElement(node, "Key").text = "StrategicPrice"
+        ET.SubElement(ET.SubElement(node, "Value"), "OverrideValue").text = str(base)
+        tree.write(self.depot)
 
     def stock(self, name, node):
         path = self.src / "xml" / (name + ".xml")
@@ -692,7 +700,7 @@ class FinishTest(unittest.TestCase):
         self.assertEqual(
             (first.get("Variant"), ready.attrib), (package.DEPOT_ID, {"Name": package.DEPOT_ID, "Modify": ""})
         )
-        self.assertEqual([n.findtext(".//OverrideValue") for n in [first, ready]], ["400", "200"])
+        self.assertEqual([n.findtext(".//OverrideValue") for n in [first, ready]], ["600", "200"])
         self.assertEqual([n.findtext(".//RegionSupplyCapModifier") for n in [first, ready]], ["0", "400"])
         self.assertEqual([n.findtext(".//EnemyEspionageTheftSupplyReduction") for n in [first, ready]], ["0", "100"])
         self.assertEqual([n.findtext(".//Level") for n in [first, ready, *higher]], list("123456"))
@@ -763,6 +771,66 @@ class FinishTest(unittest.TestCase):
         ET.SubElement(root[7], "StartingStructures")
         with self.assertRaises(ValueError):
             package._commission_towns(root)
+
+    @staticmethod
+    def _upkeep_fronts():
+        # A two-way line of towns; the last edge is to an excluded spacer.
+        fronts = ET.Element("ObjectTypeList")
+        positions = range(1, 107)
+        for i in positions:
+            node = ET.SubElement(fronts, "ObjectTypeClass", Classification="StrategicRegion")
+            part = ET.SubElement(node, "StrategicRegionComponent")
+            ET.SubElement(part, "RegionId").text = str(i)
+            links = ET.SubElement(part, "Fronts")
+            for other in (i - 1, i + 1):
+                if other in positions:
+                    ET.SubElement(ET.SubElement(links, "Entry"), "RegionId").text = str(other)
+        return package.xml_bytes(fronts)
+
+    def test_upkeep(self):
+        regions = self._commission_regions()
+        regions[31].find("StartingOwnerFaction").text = package.DEPOT_FACTIONS[1]
+        towns, fronts = package.xml_bytes(regions), self._upkeep_fronts()
+        with (
+            daily_workspace(),
+            patch.object(package, "_allied_instance", return_value="CAMPAIGN_STRATEGIC_ALLIES_01"),
+            patch.object(package, "REGION_DIGEST", package.digest(towns)),
+            patch.object(package, "FRONTS_DIGEST", package.digest(fronts)),
+        ):
+            src = package.WORK / "game/ModTools/src/xml"
+            regions_path = src / "Strategic/Regions_1916.xml"
+            front_path = src / "Objects/Strategic/Strategic_Regions.xml"
+            for path, contents in ((regions_path, towns), (front_path, fronts)):
+                path.parent.mkdir(parents=True)
+                path.write_bytes(contents)
+            (src / "Instances.xml").write_text(
+                '<Instances><Instance Name="base_simplerts_campaign_region_instance"/></Instances>'
+            )
+            out = package.WORK / "cost"
+            out.mkdir()
+            package.upkeep_archive("HEAD", out, lambda root: game_data.check_xml(root, None))
+            files = package.readback(out / package.TEST_ROOT)
+            self.assertEqual(len(files), 14)
+            (group,) = ET.fromstring(files[package.CONFIG]).find("ModConfig")
+            self.assertEqual(
+                (group.tag, group.findtext("Entry")), ("AdditionalInstancesXMLFiles", "V2_Quartermaster.xml")
+            )
+            self.assertEqual(ET.fromstring(files[META]).findtext("ModInfo/Name"), "V2_TEST upkeep")
+            self.assertEqual((out / "INSTALL.md").read_bytes(), Path(package.UPKEEP_GUIDE).read_bytes())
+            rows_lua = files[package.LUA + "V2/Mechanics/upkeepData.lua"]
+            self.assertIn(b"'32:2:31,33'", rows_lua)
+            self.assertIn(b"'105:1:104', '106:0:'", rows_lua)
+            with self.assertRaisesRegex(ValueError, "TEST content"):
+                package.player_only(files)
+            for path in (regions_path, front_path):
+                before = path.read_bytes()
+                path.write_bytes(before + b" ")
+                with self.assertRaises(ValueError):
+                    package._upkeep_graph(src)
+                path.write_bytes(before)
+        edges = {(i, i + 1) for i in range(1, 105)}
+        with self.assertRaises(ValueError):
+            package._upkeep_rows(regions, edges)
 
     def test_bread_choice(self):
         name = "CAMPAIGN_STRATEGIC_ALLIES_01"
@@ -1768,6 +1836,7 @@ class FinishTest(unittest.TestCase):
         self.assertEqual(leaf.findtext("LuaMapScriptName"), r"lua\MapScripts\V2_TESTReturn.lua")
         self.assertIn(folder + "V2_TESTReturn.lua", files)
         self.assertIn(package.LUA + "V2/Mechanics/carry.lua", files)
+        self.assertNotIn(folder + "V2_TESTClaims.lua", files)
         self.assertNotIn(folder + "V2_TESTSalvage.lua", files)
         self.assertEqual(ET.fromstring(files[META]).findtext("ModInfo/Name"), "V2_TEST carry")
         with self.assertRaisesRegex(ValueError, "TEST content"):
@@ -1784,6 +1853,9 @@ class FinishTest(unittest.TestCase):
         entry = files[folder + "V2_FrontA.lua"]
         self.assertIn(b"'offer',11,require('MapScripts.V2_TESTCarry')", entry)
         self.assertIn(b"nil,nil,require('MapScripts.V2_TESTLinks')", entry)
+        self.assertIn(b"require('MapScripts.V2_TESTClaims')", files[folder + "V2_TESTCarry.lua"])
+        self.assertIn(b"Get_Terrain_Region_Bits_At_Location", files[folder + "V2_TESTClaims.lua"])
+        self.assertNotIn(b"V2_TESTClaims", files[folder + "V2_FrontB.lua"])
         self.assertNotIn(folder + "V2_TESTPlace.lua", files)
         self.assertNotIn(folder + "V2_TESTWound.lua", files)
         data = files[package.LUA + "V2/Mechanics/carryData.lua"]

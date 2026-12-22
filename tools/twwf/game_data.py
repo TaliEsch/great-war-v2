@@ -373,13 +373,15 @@ def check_xml(mod, stock):
     scripts = mod / package.LUA
     names.update(symbol("script", p.relative_to(scripts).as_posix()) for p in files(scripts, ".lua", required=False))
     paths = files(mod, ".xml")
-    # These two source sets edit the same native records. Never accept their combination in a ZIP.
+    # These source sets edit the same native records. Never accept their combination in a ZIP.
     if mod.resolve() == (package.ROOT / "mod").resolve():
         folder = mod / "Data/XML"
         works = {folder / "V2_Commission.xml", folder / "V2_Works.xml"}
         require(works <= set(paths), "missing depot source")
-        total = _xml_group([p for p in paths if p not in works], names.copy())
-        return total + _xml_group(sorted(works), names)
+        upkeep = folder / "V2_Quartermaster.xml"
+        require(upkeep in paths, "missing upkeep source")
+        shared = [p for p in paths if p not in works and p != upkeep]
+        return _xml_group(shared, names.copy()) + _xml_group(sorted(works), names.copy()) + _xml_group([upkeep], names)
     return _xml_group(paths, names)
 
 
@@ -790,9 +792,28 @@ def check_lua(mod, stock, manual):
     bread = str(mod / package.LUA / "MapScripts/V2_Bread.lua")
     joints = str(mod / package.LUA / "MapScripts/V2_Joints.lua")
     commission = str(mod / package.LUA / "MapScripts/V2_Commission.lua")
+    upkeep = str(mod / package.LUA / "MapScripts/V2_Upkeep.lua")
     local_calls = {}
     if stock is None:
         local_calls = {handover: calls | HANDOVER_CALLS, bread: calls | BREAD_CALLS, joints: calls | JOINT_CALLS}
+        local_calls[upkeep] = calls | {
+            "PGGame.Get_Player_Faction",
+            "PGGame.Get_Campaign_Date_Year",
+            "PGGame.Get_Campaign_Date_Month",
+            "PGGame.Get_Player_Currency",
+            "PGGame.Get_Player_Strategic_Currency",
+            "PGGame.Is_Player_Human",
+            "PGGame.Get_Object_ID",
+            "PGGame.Is_Object_Valid",
+            "PGGame.Get_Object_Type_Name",
+            "PGGame.Get_Object_Owner_Player",
+            "PGGame.Get_Environment_Player",
+            "PGGame.Create_ObjectSet",
+            "PGGame.ObjectSet_Values",
+            "PGGame.Collect_Objects_By_Classification",
+            "PGServer.Modify_Player_Currency",
+            "PGServer.Server_Register_Strategic_Event_Closed",
+        }
         local_calls[commission] = calls | {
             "PGServer.Add_Strategic_Region_Effect",
             "PGServer.Remove_Strategic_Region_Effect",

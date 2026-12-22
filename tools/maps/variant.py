@@ -239,6 +239,12 @@ def _edges(root, instances):
     return edges
 
 
+def neighbours(xml: Path) -> set[tuple[int, int]]:
+    """Directed, reciprocal fronts, irrespective of battlefield variant or season."""
+    instances = _Instances(ET.parse(xml / "Instances.xml").getroot())
+    return set(_edges(ET.parse(xml / "Objects/Strategic/Strategic_Regions.xml").getroot(), instances))
+
+
 def forecast(xml: str | Path, visit: Visit, multiplier: int | None = None) -> Forecast:
     """Score one deployment independently. No RNG, state carryover, or archive inspection."""
     xml = Path(xml)
