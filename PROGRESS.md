@@ -20,7 +20,7 @@
 1. **[Deep Front](docs/designs/deep-front.md#production-plan):** fixed maps by region and depth, then stock seasons. Preserve works and damage. Restored first on 18 Dec. Started 19 Dec 07:00:40 UTC, [P82](docs/tests/E72.md) exercised capture at 09:55. [P96/E86](docs/tests/E86.md): client crash. [S1](docs/tests/E93.md) lost the opponent after the [new trigger](ARCHITECTURE.md#switch-timing). Never launch the early seal. [Guarded DLL setup](OWNER-DECISIONS.md#20-dec--field-switch-and-lua-bridge), same mechanic. Defer wire. [P108i](docs/tests/advance.md) placed one trench. Visible damage, full networks, paid turning, both side entrances, depth reversal and save isolation remain. Resolve the southern crossing before rebuilding.
 2. **[Frontline upkeep](docs/designs/upkeep.md)** · new route approved at 04:24 UTC. Opening check failed. Test the changed frontier over two months. [Campaign defence](workers/P124-contract.md) ended without a reserve order matched to an arrival. N1 depot commissioning closed 22 Dec. The old AI clock is historical. No promotion.
 
-**Next candidate: frontline upkeep. [P127/E117](workers/P127-contract.md) planned 22 Dec, not booked.** Growth at high risk, reported to Claude. The first payment check, [Day 8](workers/P125-contract.md), AI sample and network survey cannot qualify.
+**Next candidate: frontline upkeep. [P127](workers/P127-contract.md) stopped before its first view. [P127b/E117](workers/P127-contract.md#p127b--settle-focus-before-waiting) proposed for 22 Dec on the same kit.** Growth at high risk, reported to Claude. The first payment check, [Day 8](workers/P125-contract.md), AI sample and network survey cannot qualify.
 
 ## Latest results · 22 Dec UTC
 
