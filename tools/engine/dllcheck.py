@@ -142,9 +142,6 @@ SRV_CACHE_DATA_RE = re.compile(
     r"FaradayCampaignPersistenceManagerClass::Cache_Data -- Inst:\s*([A-Za-z0-9_]+),\s*"
     r"WasReset:\s*(\d+),\s*In_Region:\s*(\d+)"
 )
-SRV_CACHE_COUNTS_RE = re.compile(
-    r"Before processing, there are (\d+) total persisted items,\s*(\d+) capture points,\s*(\d+) objects"
-)
 SRV_ATTACK_FEE_RE = re.compile(
     r"Deducting attack supply cost of (\d+)\.\s*Original supply (\d+),\s*remaining supply (\d+)"
 )
@@ -196,7 +193,7 @@ SEVERE_CLIENT_ERROR_RE = re.compile(
 )
 
 # ---------------------------------------------------------------------------
-# Compiled DLL loader log & marker regexes (prototype + W90 formats)
+# Compiled DLL loader log & marker regexes (structured key=value formats)
 # ---------------------------------------------------------------------------
 
 PROTOTYPE_DLL_LINE_RE = re.compile(
@@ -864,7 +861,6 @@ def determine_run_window(
 class _ServerParseState:
     trace: ServerTrace
     current: InstanceSession | None = None
-    active_cache: CacheRecord | None = None
     pending_set_region: tuple[LogLine, tuple[int, int, int, str, int | None]] | None = None
     pending_reserved: list[tuple[int, int, LogLine]] = dataclasses.field(default_factory=list)
     pending_attack_fee: tuple[LogLine, tuple[int, int, int]] | None = None
@@ -898,9 +894,6 @@ def _ingest_server_line(state: _ServerParseState, ll: LogLine, body: str) -> Non
     if "Cache_Data -- " in body:
         _handle_srv_cache(state, ll, body)
         return
-    if state.active_cache is not None and "Before processing, there are " in body:
-        _handle_srv_cache_counts(state, body)
-        return
     if "On_Player_Created_Or_Loaded -- " in body:
         _handle_srv_player_loaded(state, ll, body)
         return
@@ -926,7 +919,6 @@ def _handle_srv_begin(state: _ServerParseState, ll: LogLine, body: str) -> None:
             state.pending_attack_fee = None
     state.trace.instances.append(session)
     state.current = session
-    state.active_cache = None
 
 
 def _handle_srv_cache(state: _ServerParseState, ll: LogLine, body: str) -> None:
@@ -934,18 +926,10 @@ def _handle_srv_cache(state: _ServerParseState, ll: LogLine, body: str) -> None:
     if not m:
         return
     rec = CacheRecord(line=ll, instance=m.group(1).upper(), was_reset=int(m.group(2)), in_region=int(m.group(3)))
-    state.active_cache = rec
     if "STRATEGIC" not in rec.instance:
         state.trace.tactical_caches.append(rec)
         if state.current is not None and state.current.instance_name == rec.instance:
             state.current.exit_cache = rec
-
-
-def _handle_srv_cache_counts(state: _ServerParseState, body: str) -> None:
-    m = SRV_CACHE_COUNTS_RE.search(body)
-    if m and state.active_cache is not None:
-        state.active_cache.objects = int(m.group(3))
-    state.active_cache = None
 
 
 def _handle_srv_player_loaded(state: _ServerParseState, ll: LogLine, body: str) -> None:
@@ -1151,7 +1135,7 @@ def parse_error_logs(log_dir: Path, window: RunWindow) -> ErrorLogSummary:
 
 
 # ---------------------------------------------------------------------------
-# DLL loader log & marker parsers (prototype + W90 formats)
+# DLL loader log & marker parsers (structured UTC+kv formats)
 # ---------------------------------------------------------------------------
 
 
@@ -1220,7 +1204,7 @@ def _parse_w90_loader_line(rel_name: str, line_no: int, stripped: str) -> Loader
 
 
 def parse_loader_line(rel_name: str, line_no: int, raw: str) -> LoaderEvent | None:
-    """Parse one loader log line in either prototype or W90 minimal UTC+kv format."""
+    """Parse one loader log line in structured UTC+kv format."""
     stripped = raw.rstrip("\r\n")
     parsed = _parse_prototype_loader_line(rel_name, line_no, stripped)
     return parsed if parsed is not None else _parse_w90_loader_line(rel_name, line_no, stripped)
@@ -1352,9 +1336,12 @@ def _w90_map_table_event(hdr: _W90Header) -> LoaderEvent:
     )
 
 
+def _has_abi_mismatch(f2: dict[str, str]) -> bool:
+    return (f2["host"] == "1" and f2["host_abi"] != "1") or (f2["module"] == "1" and f2["module_abi"] != "1")
+
+
 def _w90_refusal_reason(f2: dict[str, str], *, check_table: bool = False) -> str:
-    abi_ok = f2["host_abi"] == "1" and f2["module_abi"] == "1"
-    if f2["host"] == "1" and f2["module"] == "1" and not abi_ok:
+    if _has_abi_mismatch(f2):
         return "abi_mismatch"
     if f2["spec"] != "1":
         return f"spec_{f2['spec_err']}"
@@ -1445,11 +1432,7 @@ def _translate_w90_step0(rel_name: str, lines: list[tuple[int, str]]) -> list[Lo
         out.append(_w90_ev(hdr, 2, "MODULE_LOAD", {"abi": f2["module_abi"], "name": EXPECTED_MODULE_NAME}))
         out.append(_w90_ev(hdr, 2, "MODULE_READY", {"abi": f2["host_abi"]}))
     else:
-        reason = (
-            "abi_mismatch"
-            if (f2["host"] == "1" and f2["module"] == "1" and not abi_ok)
-            else "host or module not loaded"
-        )
+        reason = "abi_mismatch" if _has_abi_mismatch(f2) else "host or module not loaded"
         out.append(_w90_ev(hdr, 2, "MODULE_REFUSED", {"status": "refused", "reason": reason}))
     if f2["hooks"] == "0":
         out.append(_w90_ev(hdr, 2, "ZERO_HOOKS", {"hooks": "0"}))
@@ -1537,7 +1520,7 @@ def _translate_w90_step1(
     rel_name: str,
     lines: list[tuple[int, str]],
 ) -> tuple[list[LoaderEvent], list[LogLine], bool] | None:
-    """Translate W90/Step-1 step1-<pid>.log (2-line header + 0..N event=observe lines)."""
+    """Translate Step 1 step1-<pid>.log (2-line header + 0..N event=observe lines)."""
     hdr = _parse_w90_header(rel_name, lines, W90_REQ1, W90_REQ2_BASE)
     if hdr is None:
         return None
@@ -1583,7 +1566,7 @@ def _translate_w90_step2(
     rel_name: str,
     lines: list[tuple[int, str]],
 ) -> tuple[list[LoaderEvent], list[LogLine], bool] | None:
-    """Translate W90/Step-2 step2-<pid>.log (2-line header + 0..N event=swap lines)."""
+    """Translate Step 2 step2-<pid>.log (2-line header + 0..N event=swap lines)."""
     hdr = _parse_w90_header(rel_name, lines, W90_REQ1, W90_REQ2_BASE | W90_REQ2_TABLE)
     if hdr is None:
         return None
@@ -1696,7 +1679,7 @@ def _translate_w90_step3_or_4(
         "hooks": f2["hooks"],
         "reason": f2["hook_err"] if f2["spec"] == "1" else f"spec_{f2['spec_err']}",
     }
-    armed = _w90_append_module_and_hook(out, hdr, (mod_name, False), ready_fields, hook_fields)
+    armed = _w90_append_module_and_hook(out, hdr, (mod_name, step == STEP_CARRYOVER), ready_fields, hook_fields)
     body_events, malformed = _parse_w90_bridge_body(rel_name, lines[2:], allow_swap=(step == STEP_CARRYOVER))
     out.extend(body_events)
     return out, malformed, armed
@@ -1778,9 +1761,7 @@ def _apply_loader_event(summary: LoaderFileSummary, ev: LoaderEvent) -> None:
     if summary.is_w90_step0_name:
         for bad_key in W90_FORBIDDEN_FIELDS:
             if bad_key in ev.fields:
-                summary.privacy_warnings.append(
-                    f"W90 Step 0 privacy warning: field '{bad_key}' in {ev.line.format_ref()}"
-                )
+                summary.privacy_warnings.append(f"Step 0 privacy warning: field '{bad_key}' in {ev.line.format_ref()}")
     if ev.level == "FATAL" or ev.event in ("CRASH_EXCEPTION", "CRASH_FRAME", "CRASH_MINIDUMP"):
         summary.crash_events.append(ev)
         return
@@ -1805,7 +1786,6 @@ def _ingest_loader_startup(summary: LoaderFileSummary, ev: LoaderEvent) -> None:
     pid_val = _parse_int(f.get("pid"))
     if pid_val is not None:
         summary.pid = pid_val
-    summary.revision = f.get("git_sha") or f.get("revision") or f.get("loader_git_sha") or summary.revision
     summary.target_build = f.get("target_build") or f.get("build") or summary.target_build
     if f.get("marker_source"):
         summary.marker_source = f["marker_source"].lower()
@@ -1949,13 +1929,13 @@ def _ingest_loader_hooks_and_lifecycle(summary: LoaderFileSummary, ev: LoaderEve
 
 
 def validate_archived_marker(marker_path: Path, expected_step: int) -> list[str]:
-    """Validate an optional archived tgwv2_run.marker file against the W90/prototype contract."""
+    """Validate an optional archived tgwv2_run.marker file against the loader marker contract."""
     issues: list[str] = []
     raw = marker_path.read_bytes()
     if raw.startswith(b"\xef\xbb\xbf"):
-        issues.append("tgwv2_run.marker contains UTF-8 BOM (W90 requires ASCII without BOM)")
+        issues.append("tgwv2_run.marker contains UTF-8 BOM (ASCII without BOM required)")
     if b"\r" in raw:
-        issues.append("tgwv2_run.marker contains CR/CRLF (W90 requires LF only)")
+        issues.append("tgwv2_run.marker contains CR/CRLF (LF only required)")
     try:
         text = raw.decode("ascii")
     except UnicodeDecodeError:
@@ -3030,7 +3010,7 @@ def _check_client_first_load(
 
 
 def _select_graded_battle(bundle: RunBundle) -> InstanceSession | None:
-    """Select the target tactical battle (last tactical if a mid-battle switch occurred, e.g. P103b)."""
+    """Select the target tactical battle (last tactical if a mid-battle switch occurred)."""
     tacticals = _select_tactical_sessions(bundle.server)
     if not tacticals:
         return None
@@ -3550,7 +3530,7 @@ def synthesize_verdict(step: int, criteria: list[CriterionResult]) -> tuple[str,
         pass_code = "STEP4_PASS"
         pass_msg = "Step 4 passed: carry-over stack armed cleanly, saves completed, zero crashes or errors"
     else:
-        # Step 2 puts MISSING_AI (C3) right after CRASH (C0) so P103b-style missing-AI is unmistakable.
+        # Step 2 puts MISSING_AI (C3) right after CRASH (C0) so missing-AI runs are unmistakable.
         fail_order = ("C0", "C3", "C2", "C1", "C4", "C5", "C6", "C7", "C8")
         inc_order = ("C0", "C2", "C3", "C7", "C8")
         pass_code = "STEP2_PASS"
@@ -3575,7 +3555,7 @@ def synthesize_verdict(step: int, criteria: list[CriterionResult]) -> tuple[str,
 
 
 def build_diagnostics(bundle: RunBundle) -> list[str]:
-    """Collect crash-upload safety, stale-log, and W90 privacy diagnostics."""
+    """Collect crash-upload safety, stale-log, and loader privacy diagnostics."""
     notes: list[str] = []
     if bundle.launcher.present:
         if bundle.launcher.crashserver_disabled:

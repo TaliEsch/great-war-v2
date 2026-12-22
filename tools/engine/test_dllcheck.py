@@ -136,11 +136,11 @@ def _write_common_engine_logs(
     (logs / "ClientLauncher_0.txt").write_text("\n".join(launcher_lines) + "\n", encoding="utf-8")
 
 
-def _step0_log(*, host_abi: int = 1, module_abi: int = 1) -> str:
+def _step0_log(*, host_abi: int = 1, module: int = 1, module_abi: int = 1) -> str:
     return (
         f"utc={UTC0} process=InstanceServerG64.exe pid=420 revision={REV40} build=17044257 "
         f"step=0 trigger=attach marker=1 path=1 match=1 pin_err=0\n"
-        f"host=1 host_abi={host_abi} module=1 module_abi={module_abi} hooks=0 shutdown=1\n"
+        f"host=1 host_abi={host_abi} module={module} module_abi={module_abi} hooks=0 shutdown=1\n"
     )
 
 
@@ -233,13 +233,27 @@ class DllCheckTests(unittest.TestCase):
             (ev0 / "loader" / "step0-420.log").write_text(_step0_log(), encoding="utf-8")
             self.assertEqual(self._grade(ev0, step=0).verdict, "PASS")
 
-            ev0_abi = Path(tmp) / "P104abi"
-            _write_common_engine_logs(ev0_abi, include_save=False)
-            (ev0_abi / "loader").mkdir(parents=True)
-            (ev0_abi / "loader" / "step0-420.log").write_text(_step0_log(host_abi=0), encoding="utf-8")
-            rep_abi = self._grade(ev0_abi, step=0)
-            self.assertEqual(rep_abi.verdict, "FAIL")
-            self.assertEqual(rep_abi.code, "ABI_MISMATCH")
+            # Real probe.cpp host ABI mismatch logs host=1 host_abi=0 module=0 module_abi=0
+            ev0_host_abi = Path(tmp) / "P104hostabi"
+            _write_common_engine_logs(ev0_host_abi, include_save=False)
+            (ev0_host_abi / "loader").mkdir(parents=True)
+            (ev0_host_abi / "loader" / "step0-420.log").write_text(
+                _step0_log(host_abi=0, module=0, module_abi=0), encoding="utf-8"
+            )
+            rep_host_abi = self._grade(ev0_host_abi, step=0)
+            self.assertEqual(rep_host_abi.verdict, "FAIL")
+            self.assertEqual(rep_host_abi.code, "ABI_MISMATCH")
+
+            # Module ABI mismatch logs host=1 host_abi=1 module=1 module_abi=0
+            ev0_mod_abi = Path(tmp) / "P104modabi"
+            _write_common_engine_logs(ev0_mod_abi, include_save=False)
+            (ev0_mod_abi / "loader").mkdir(parents=True)
+            (ev0_mod_abi / "loader" / "step0-420.log").write_text(
+                _step0_log(host_abi=1, module=1, module_abi=0), encoding="utf-8"
+            )
+            rep_mod_abi = self._grade(ev0_mod_abi, step=0)
+            self.assertEqual(rep_mod_abi.verdict, "FAIL")
+            self.assertEqual(rep_mod_abi.code, "ABI_MISMATCH")
 
             ev1 = Path(tmp) / "P105"
             _write_common_engine_logs(ev1, include_save=False, include_tactical_battle=True)
@@ -336,6 +350,8 @@ class DllCheckTests(unittest.TestCase):
             self.assertEqual(rep_rev.verdict, "FAIL")
             self.assertEqual(rep_rev.code, "REVERSE_CALL_OVERRIDDEN")
 
+    def test_step4_unarmed_and_table_load_failure(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
             not_armed = Path(tmp) / "P109_unarmed"
             _write_common_engine_logs(not_armed)
             (not_armed / "loader").mkdir(parents=True)
@@ -346,6 +362,24 @@ class DllCheckTests(unittest.TestCase):
             rep_unarmed = self._grade(not_armed, step=4, expected_log_only=0)
             self.assertEqual(rep_unarmed.verdict, "FAIL")
             self.assertEqual(rep_unarmed.code, "CARRYOVER_NOT_ARMED")
+
+            # Step 4 map-table load failure (table=0 table_err=open, module=0) reports table_open
+            bad_table = Path(tmp) / "P109_badtable"
+            _write_common_engine_logs(bad_table)
+            (bad_table / "loader").mkdir(parents=True)
+            bad_table_log = (
+                f"utc={UTC0} process=InstanceServerG64.exe pid=420 revision={REV40} build=17044257 "
+                f"step=4 trigger=attach marker=1 path=1 match=1 pin_err=0\n"
+                f"host=1 host_abi=1 module=0 module_abi=0 spec=1 spec_err=none table=0 table_err=open "
+                f"entries=0 mode=carryover log_only=0 hooks=0 hook_err=skipped armed=0 shutdown=1\n"
+            )
+            (bad_table / "loader" / "step4-420.log").write_text(bad_table_log, encoding="utf-8")
+            parsed_tbl = dllcheck.parse_loader_file(bad_table / "loader" / "step4-420.log", "loader/step4-420.log")
+            self.assertEqual(parsed_tbl.module_refusals[0].fields.get("reason"), "table_open")
+            rep_tbl = self._grade(bad_table, step=4, expected_log_only=0)
+            self.assertEqual(rep_tbl.verdict, "FAIL")
+            self.assertEqual(rep_tbl.code, "MODULE_REFUSED")
+            self.assertEqual(next(c.reason_code for c in rep_tbl.criteria if c.code == "C2"), "MAP_TABLE_FAILED")
 
     def test_step4_crash_and_inconclusive_missing_logs(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
