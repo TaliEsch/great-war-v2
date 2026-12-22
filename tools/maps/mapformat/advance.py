@@ -356,6 +356,7 @@ def battle(rev, folder, src, *, base, registration):
             starts,
             route.READER,
             route.VISITOR,
+            route.COMPANIES,
             route.TEMPLATE,
             "mod/" + card,
             "mod/" + words,

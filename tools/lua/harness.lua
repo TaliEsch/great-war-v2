@@ -229,6 +229,14 @@ local function host_fixture(source)
             end
             return allowed_field(key)
         end
+        local function allowed_single(key)
+            if not route then
+                return key == 'MapScripts.V2_TESTWallet'
+            end
+            return key == 'MapScripts.V2_TESTRoute'
+                or key == 'MapScripts.V2_TESTArrival'
+                or key == 'MapScripts.V2_TESTCompanies'
+        end
         env.require = function(key)
             if key == stock then
                 local loaded = load(source .. 'lua/MapScripts/FAR_20x22_MAP_03.lua', env)
@@ -262,10 +270,7 @@ local function host_fixture(source)
                 return loaded
             end
             if single then
-                confirm(
-                    (route and key == 'MapScripts.V2_TESTArrival')
-                        or key == (route and 'MapScripts.V2_TESTRoute' or 'MapScripts.V2_TESTWallet')
-                )
+                confirm(allowed_single(key))
             else
                 confirm(key == 'MapScripts.V2_Front' or (phase and allowed(key)), 'unexpected tactical helper')
             end

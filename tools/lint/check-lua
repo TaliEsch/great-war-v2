@@ -74,6 +74,7 @@ probes=(
     tools/lua/V2_TESTPaint.lua
     tools/lua/V2_TESTLine.lua
     tools/lua/V2_TESTArrival.lua
+    tools/lua/V2_TESTCompanies.lua
 )
 "$lua" tools/lint/selene-std.lua "$out" "${probes[@]}" "${files[@]}"
 # Resolve custom standards only in private scratch, not from the project tree.
@@ -362,6 +363,14 @@ done
 forbid 28 'return PGServer'
 forbid 29 'return V2Engine.Consume_Tactical_Return'
 
+forbid 17 'return PGGame.Create_ObjectSet'
+forbid 17 'return PGGame.Collect_Objects_By_Classification'
+accept 49 'return PGGame.Create_ObjectSet, PGGame.ObjectSet_Values, PGGame.Collect_Objects_By_Classification'
+accept 49 'return PGGame.Is_Object_Valid, PGGame.Get_Object_Owner_Player'
+for bad in require os io debug Misc PGServer V2Engine MapData PGGame.Get_Object_X PGGame.Get_Object_ID; do
+    forbid 49 "return $bad"
+done
+forbid 49 'PGGame.Collect_Objects_By_Classification = nil' W122 incorrect_standard_library_use
 accept 48 'return MapData.SideBInfo.PlayerRef, MapData.SideBInfo.FactionRef, Phase01_ObjectiveObjects.Bonus_02.Obj'
 for bad in require os io debug Misc PGServer PGGame V2Engine MapData.SideAInfo Phase01_ObjectiveObjects.Bonus_01; do
     forbid 48 "return $bad"

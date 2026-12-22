@@ -271,6 +271,11 @@ files['tools/lua/V2_TESTEntry.lua'] = {
         PGGame = {fields = {'Is_Object_Valid','Is_Player_Human','Get_Player_Faction'}}}
 }
 
+files['tools/lua/V2_TESTCompanies.lua'] = {
+    read_globals = {PGGame = {fields = {'Create_ObjectSet','ObjectSet_Values',
+        'Collect_Objects_By_Classification','Is_Object_Valid','Get_Object_Owner_Player'}}}
+}
+
 files['tools/lua/V2_TESTArrival.lua'] = {
     read_globals = {MapData = {fields = {SideBInfo = {fields = {'PlayerRef','FactionRef'}}}},
         Phase01_ObjectiveObjects = {fields = {Bonus_02 = objective}}}

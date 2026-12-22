@@ -287,6 +287,9 @@
         "PGAI": "{Get_Local_Player: fun(): userdata?}",
         "PGGame": "{Is_Object_Valid: (fun(player: userdata): boolean), Is_Player_Human: (fun(player: userdata): boolean?), Get_Player_Faction: (fun(player: userdata): string?)}"
     },
+    "companies": {
+        "PGGame": "{Create_ObjectSet: (fun(): userdata), ObjectSet_Values: (fun(set: userdata): fun(): userdata?), Collect_Objects_By_Classification: (fun(set: userdata, kind: 'Company')), Is_Object_Valid: (fun(ref: userdata): boolean), Get_Object_Owner_Player: (fun(ref: userdata): userdata?)}"
+    },
     "arrival": {
         "MapData": "{SideBInfo: {PlayerRef: userdata, FactionRef: string}}",
         "Phase01_ObjectiveObjects": "{Bonus_02: {Obj: string}}"
