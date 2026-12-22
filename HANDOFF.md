@@ -1,4 +1,4 @@
-# Lead handoff · 22 Dec 2026 · 04:07 UTC
+# Lead handoff · 22 Dec 2026 · 04:49 UTC
 
 ## Current state
 - **[7/14 mechanics](PROGRESS.md), 0/8 complete systems.** [Volunteer railheads](docs/tests/E92.md) and [Bread for Amiens](docs/tests/E104.md) verified since yesterday’s rotation. Next growth due **23 Dec 01:13 UTC**. No milestone credit. Full Deep Front verification by then is at risk.
@@ -21,14 +21,15 @@
 - W72 `w/W72` smoothing (#224 closed unmerged) and W83 `w/W83` consolidation stopped. Preserve both, private oracles, join and Meuse editor rooms. No dispatch.
 
 ## Next actions in order
-1. [P124b](workers/P124-contract.md#p124b-start) closed. No proof linking a reserve order to an arrival. Stop AI here. Slot 2 open, no new assignment. All three temporary guards restored. AI pin retained.
-2. [P109a](docs/tests/roster.md) with #525. Gemini reports 147 works, 157 reciprocal contacts and a link across the southern cut. Claude confirmed the network control. Stock and pin restored. Lead reverted #533 under all idle locks. Claude authorized #533 for P109b only after P124, to check the painted territory at the crossing. Give advance notice. Require verified originals, backups and all three idle locks, immediate rollback on divergence and locked restoration after release. Never touch the owner bundle.
+1. [P124b](workers/P124-contract.md#p124b-start) closed. No proof linking a reserve order to an arrival. Stop AI here. Slot 2: U1 upkeep after [P125](workers/P125-contract.md), unless sealed first. No seal before offline proof and contract review. All three temporary guards restored. AI pin retained.
+2. [P109a](docs/tests/roster.md) with #525. Gemini reports 147 works, 157 reciprocal contacts and a link across the southern cut. Claude confirmed the network control. Stock and pin restored. Lead reverted #533 under all idle locks. P109b measured the sectors, stock and prior AI pin restored. Lead reverted #533 again at 04:48. No further guard approval. Never touch the owner bundle.
 3. [P108z](docs/tests/roster.md) failed at 768. Retain full coverage. Require a separate reservation and guard approval for any further run. Never overlap. Gemini runs the guarded extension tests. P108o/p recovered the wound on the advance. P108t/u recovered the held dig after restart, restored HP and garrisoned it. Codex confirmed both. P108v failed exit; Codex confirmed P108w. [P108x](docs/tests/held-dig.md#p108x--21-december) kept Save B’s site out of A. All 47 French records matched, not the German opening. No repeat. [P108y](docs/tests/entrench.md): Gemini reports +24 German Supply before spending. Check the cross-cut constraint next. Lead owns the depth 3 seam correction offline. No bake. No turn until attachments and rollback are safe.
 4. P121 reached combat without the intended persona. P123c identified Siege Breaker during deployment only and stopped before Begin. P123, b and d stopped in startup. Campaign defence is separate from skirmish and manual reload. No further skirmish or reload scheduled.
 
 ## Operational pins
+- **P109b spent** `37504ade`, `V2-TEST-c2-37504ade60a8.zip`, SHA-256 `1265555b06a129fd611532f335b6e9cf9ab35624acba656fbba2004e16226197`. No repeat.
 - **P109a spent** `work/TEST-40uxmla7/V2-TEST-c2-f1019baecfe1.zip`, SHA-256 `3c15cfacc1c3be48bf20cdcf5b15880e2af7f1a822dad3609b8727cfdb47d116`, 27/27, 25 mod files. No repeat.
-- **Day 8 staged only** `v2-day8`, `work/integrated-f5tto4q8/V2-integrated-3ca4df8e6484.zip`, SHA-256 `d9179099d51f89407b96b610c42f60316257c32a3e1b589a87a9676a5d9b4267`. 43/43 hashes, General 0.13, identical mod files to Day 7. New contract before launch.
+- **Day 8 staged only** `v2-day8`, `work/integrated-f5tto4q8/V2-integrated-3ca4df8e6484.zip`, SHA-256 `d9179099d51f89407b96b610c42f60316257c32a3e1b589a87a9676a5d9b4267`. 43/43 hashes, General 0.13, identical mod files to Day 7. [P125/E115](workers/P125-contract.md) original readings and agreement before release.
 - **P122e/f/g/h spent** `work/TEST-jz52xyrp/V2-TEST-commission-3ca4df8e6484.zip`, SHA-256 `f8dd641b868eea6fe5cb10dfe6523dd7cf0ae7de35bda41b8714f4f83c3482cf`, operator stops, restored 00:06:09 and 00:58:13 UTC. P122g normal exit and restoration 01:55:37 UTC. P122h operator stop, restored 02:41 UTC. Temporary guards reverted under locks.
 - **P122b → P122d spent**, stock regions: `3571f4bf190e`, `work/TEST-8rmoupel/V2-TEST-commission-3571f4bf190e.zip`, SHA-256 `469de71a55d2141da38e63b846a501432c0779c98e127b34cd58b0edddbab8a6`, 17/17 hashes, 15 mod files. P122d restored 23:06:39 UTC, original marker restored under locks. Do not relaunch.
 - **P123d spent**, restored 21:11:21 UTC. No P123e scheduled. P124 and P124b also spent. P124b closed normally, restored 04:04:42 UTC: `work/TEST-okbxpyly/V2-TEST-ai-2bbcfb12628c.zip`, SHA-256 `953e586f56eb62b4d571f3fddf0466c1bf1690e6b3cc148abd5dd4dc78f60890`.
