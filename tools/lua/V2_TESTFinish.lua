@@ -4,11 +4,10 @@ local function matching_field(winter, previous, longwy)
     if winter then
         return leaf == 'FAR_MAP_I_NORMAL_SIDE_A' and PGServer.Get_Current_Front_Age() == 0
     end
-    if longwy then
-        if leaf ~= 'FAR_20X25_MAP_02_V1_000_ALLIED_1916' then
-            return false
-        end
-    elseif leaf ~= 'FAR_20X25_MAP_02_000_ALLIED_1916' then
+    if longwy and leaf ~= 'FAR_20X25_MAP_02_V1_000_ALLIED_1916' then
+        return false
+    end
+    if not longwy and leaf ~= 'FAR_20X25_MAP_02_000_ALLIED_1916' then
         return false
     end
     return PGServer.Get_Current_Front_Age() == 17 + (previous or 0)
