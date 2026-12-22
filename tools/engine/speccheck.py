@@ -334,6 +334,7 @@ class SpecReport:
     code_derived: list[str] = field(default_factory=list)
     unproven_bounds_only: list[str] = field(default_factory=list)
     total_keys: int = 0
+    log_only: int | None = None
 
 
 class PEImage:
@@ -756,6 +757,9 @@ def verify_bridge_spec(pe: PEImage, text: str, expected_log_only: int | None) ->
         return rep
     rep.total_keys = len(order)
     rep.errors.extend(check_header_common(pe, "bridge", kv, "3", expected_log_only))
+    lo = parse_dec(kv["log_only"])
+    if lo in (0, 1):
+        rep.log_only = lo
 
     for h in ("call_global", "lua_close"):
         _check_hook_entry(pe, "bridge", kv, h, rep)
@@ -949,6 +953,9 @@ def verify_carryover_spec(
         return rep
     rep.total_keys = len(order)
     rep.errors.extend(check_header_common(pe, "carryover", kv, str(expected_schema), expected_log_only))
+    lo = parse_dec(kv["log_only"])
+    if lo in (0, 1):
+        rep.log_only = lo
 
     parsed = _parse_carryover_entries(pe, kv, sets, rep)
     if len(parsed.offsets) == len(offsets):
@@ -963,17 +970,54 @@ def verify_carryover_spec(
     return rep
 
 
-def verify_pin(bundle_dir: Path, expected_run_id: str | None, expected_archive: str | None) -> tuple[list[str], str]:
-    """Verify bundle-dir/pin mode 0400, header, exact file order, and SHA-256 digests."""
+def _read_pin_lines(pin_path: Path) -> tuple[list[str] | None, list[str], str]:
     errors: list[str] = []
-    pin_path = bundle_dir / "pin"
     if not pin_path.is_file() or pin_path.is_symlink():
-        return ["pin:missing_or_symlink"], ""
+        return None, ["pin:missing_or_symlink"], ""
     if stat.S_IMODE(pin_path.lstat().st_mode) != PIN_REQUIRED_MODE:
         errors.append("pin:mode_not_0400")
-    raw = pin_path.read_bytes()
+    try:
+        raw = pin_path.read_bytes()
+    except OSError:
+        return None, [*errors, "pin:read_error"], ""
     pin_sha = hashlib.sha256(raw).hexdigest()
-    lines = raw.decode("ascii").splitlines()
+    if b"\r" in raw:
+        return None, [*errors, "pin:crlf_forbidden"], pin_sha
+    if not raw.endswith(b"\n"):
+        return None, [*errors, "pin:missing_trailing_newline"], pin_sha
+    try:
+        text = raw.decode("ascii")
+    except UnicodeDecodeError:
+        return None, [*errors, "pin:non_ascii"], pin_sha
+    return text[:-1].split("\n"), errors, pin_sha
+
+
+def _verify_pin_entries(bundle_dir: Path, entry_lines: list[str]) -> list[str]:
+    errors: list[str] = []
+    for line, rel in zip(entry_lines, STEP4_PIN_ORDER, strict=True):
+        parts = line.split("  ", 1)
+        if len(parts) != PAIR_LEN or parts[1] != rel:
+            errors.append(f"pin:{rel}:entry_order_mismatch")
+            continue
+        fp = bundle_dir / rel
+        if not fp.is_file() or fp.is_symlink():
+            errors.append(f"pin:{rel}:missing_file")
+            continue
+        try:
+            digest = hashlib.sha256(fp.read_bytes()).hexdigest()
+        except OSError:
+            errors.append(f"pin:{rel}:read_error")
+            continue
+        if digest != parts[0]:
+            errors.append(f"pin:{rel}:sha256_mismatch")
+    return errors
+
+
+def verify_pin(bundle_dir: Path, expected_run_id: str | None, expected_archive: str | None) -> tuple[list[str], str]:
+    """Verify bundle-dir/pin mode 0400, LF-only format, header, exact file order, and SHA-256 digests."""
+    lines, errors, pin_sha = _read_pin_lines(bundle_dir / "pin")
+    if lines is None:
+        return errors, pin_sha
     if len(lines) != 1 + len(STEP4_PIN_ORDER):
         errors.append("pin:line_count_mismatch")
         return errors, pin_sha
@@ -986,17 +1030,7 @@ def verify_pin(bundle_dir: Path, expected_run_id: str | None, expected_archive: 
         errors.append("pin:run_id_mismatch")
     if expected_archive is not None and archive_sha != expected_archive:
         errors.append("pin:archive_sha256_mismatch")
-    for line, rel in zip(lines[1:], STEP4_PIN_ORDER, strict=True):
-        parts = line.split("  ", 1)
-        if len(parts) != PAIR_LEN or parts[1] != rel:
-            errors.append(f"pin:{rel}:entry_order_mismatch")
-            continue
-        fp = bundle_dir / rel
-        if not fp.is_file() or fp.is_symlink():
-            errors.append(f"pin:{rel}:missing_file")
-            continue
-        if hashlib.sha256(fp.read_bytes()).hexdigest() != parts[0]:
-            errors.append(f"pin:{rel}:sha256_mismatch")
+    errors.extend(_verify_pin_entries(bundle_dir, lines[1:]))
     return errors, pin_sha
 
 
@@ -1078,6 +1112,17 @@ def _build_arg_parser() -> argparse.ArgumentParser:
     return ap
 
 
+def _read_spec_ascii(label: str, path: Path) -> tuple[str | None, str | None]:
+    if not path.is_file() or path.is_symlink():
+        return None, f"{label}:missing_or_symlink"
+    try:
+        return path.read_text("ascii"), None
+    except UnicodeDecodeError:
+        return None, f"{label}:non_ascii"
+    except OSError:
+        return None, f"{label}:read_error"
+
+
 def main(argv: list[str] | None = None) -> int:
     """CLI entry point for read-only spec verification."""
     args = _build_arg_parser().parse_args(argv)
@@ -1086,34 +1131,29 @@ def main(argv: list[str] | None = None) -> int:
         print("VERDICT: FAIL (missing_server_bin)")
         return 1
     try:
-        pe = PEImage(args.server_bin)
+        pe = PEImage(args.server_bin, expected_sha256=EXPECTED_SERVER_SHA256)
     except (OSError, ValueError) as exc:
         print(f"VERDICT: FAIL ({exc})")
         return 1
 
     mods = resolve_spec_dir(args.bundle_dir, args.spec_dir)
-    s2_path = mods / "step2.spec"
-    br_path = mods / "bridge.spec"
+    s2_text, s2_err = _read_spec_ascii("step2.spec", mods / "step2.spec")
+    br_text, br_err = _read_spec_ascii("bridge.spec", mods / "bridge.spec")
     co_path = args.carryover_spec if args.carryover_spec is not None else (mods / "carryover.spec")
+    co_text, co_err = _read_spec_ascii("carryover.spec", co_path)
 
-    missing = [
-        f"{lbl}:missing_or_symlink"
-        for lbl, p in (("step2.spec", s2_path), ("bridge.spec", br_path), ("carryover.spec", co_path))
-        if not p.is_file() or p.is_symlink()
-    ]
-    if missing:
-        print(f"VERDICT: FAIL ({'; '.join(missing)})")
+    read_errors = [err for err in (s2_err, br_err, co_err) if err is not None]
+    if read_errors or s2_text is None or br_text is None or co_text is None:
+        print(f"VERDICT: FAIL ({'; '.join(read_errors)})")
         return 1
-
-    s2_text = s2_path.read_text("ascii")
-    br_text = br_path.read_text("ascii")
-    co_text = co_path.read_text("ascii")
 
     r2 = verify_step2_spec(pe, s2_text)
     rb = verify_bridge_spec(pe, br_text, args.expected_log_only)
     rc = verify_carryover_spec(pe, co_text, args.expected_carryover_schema, args.expected_log_only)
 
     all_errors = [*r2.errors, *rb.errors, *rc.errors]
+    if rb.log_only is not None and rc.log_only is not None and rb.log_only != rc.log_only:
+        all_errors.append("spec:bridge_carryover_log_only_mismatch")
     summaries = [
         _format_summary("step2.spec", s2_text, r2),
         _format_summary("bridge.spec", br_text, rb),

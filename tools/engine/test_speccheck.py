@@ -2,13 +2,19 @@
 
 from __future__ import annotations
 
+import contextlib
 import hashlib
+import io
 import struct
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from tools.engine import speccheck
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
+ENGINE_SPECS_DIR = REPO_ROOT / "engine" / "specs"
 
 TEXT_RVA = 0x1000
 DATA_RVA = 0x4000
@@ -287,6 +293,189 @@ class SpecCheckTests(unittest.TestCase):
                 "carryover:place_flags_bounds_invalid",
                 speccheck.verify_carryover_spec(pe, co_bad_flags, speccheck.SCHEMA_CARRYOVER_V5, 1).errors,
             )
+
+    def _make_bundle(self, root: Path, s2: str, br: str, co: str) -> tuple[Path, str]:
+        bundle = root / "bundle"
+        mods = bundle / "tgwv2_modules"
+        mods.mkdir(parents=True)
+        payloads = {
+            "tgwv2_modules/TGWV2Host.dll": b"host-bytes",
+            "tgwv2_modules/TGWV2_DeepFront.dll": b"df-bytes",
+            "tgwv2_modules/TGWV2_LuaBridge.dll": b"lb-bytes",
+            "tgwv2_modules/step2.spec": s2.encode("ascii"),
+            "tgwv2_modules/step2.maps": b"32,2,ALLIED,TEST_MAP,-1\n",
+            "tgwv2_modules/bridge.spec": br.encode("ascii"),
+            "tgwv2_modules/carryover.spec": co.encode("ascii"),
+            "version.dll": b"ver-bytes",
+        }
+        archive_sha = "a" * 64
+        lines = [f"P109t {archive_sha}"]
+        for rel in speccheck.STEP4_PIN_ORDER:
+            fp = bundle / rel
+            fp.write_bytes(payloads[rel])
+            lines.append(f"{hashlib.sha256(payloads[rel]).hexdigest()}  {rel}")
+        pin_path = bundle / "pin"
+        pin_path.write_bytes(("\n".join(lines) + "\n").encode("ascii"))
+        pin_path.chmod(speccheck.PIN_REQUIRED_MODE)
+        return bundle, archive_sha
+
+    def test_verify_pin_valid_and_failure_modes(self) -> None:
+        _, s2, br, co = _build_fixture_pe_and_specs()
+        with tempfile.TemporaryDirectory() as tmp:
+            bundle, archive_sha = self._make_bundle(Path(tmp), s2, br, co)
+            errs, pin_sha = speccheck.verify_pin(bundle, "P109t", archive_sha)
+            self.assertEqual(errs, [])
+            self.assertEqual(len(pin_sha), 64)
+
+            # Wrong run id / archive sha
+            errs_id, _ = speccheck.verify_pin(bundle, "P999z", "b" * 64)
+            self.assertIn("pin:run_id_mismatch", errs_id)
+            self.assertIn("pin:archive_sha256_mismatch", errs_id)
+
+            # Wrong mode
+            pin_path = bundle / "pin"
+            pin_path.chmod(0o644)
+            errs_mode, _ = speccheck.verify_pin(bundle, "P109t", archive_sha)
+            self.assertIn("pin:mode_not_0400", errs_mode)
+            pin_path.chmod(speccheck.PIN_REQUIRED_MODE)
+
+            # Hash mismatch on one payload file
+            orig_ver = (bundle / "version.dll").read_bytes()
+            (bundle / "version.dll").write_bytes(b"tampered")
+            errs_hash, _ = speccheck.verify_pin(bundle, "P109t", archive_sha)
+            self.assertIn("pin:version.dll:sha256_mismatch", errs_hash)
+            (bundle / "version.dll").write_bytes(orig_ver)
+
+            # Bad entry order
+            orig_pin = pin_path.read_bytes()
+            lines = orig_pin.decode("ascii").splitlines()
+            lines[1], lines[2] = lines[2], lines[1]
+            pin_path.chmod(0o600)
+            pin_path.write_bytes(("\n".join(lines) + "\n").encode("ascii"))
+            pin_path.chmod(speccheck.PIN_REQUIRED_MODE)
+            errs_ord, _ = speccheck.verify_pin(bundle, "P109t", archive_sha)
+            self.assertTrue(any("entry_order_mismatch" in e for e in errs_ord))
+
+            # CRLF rejected
+            pin_path.chmod(0o600)
+            pin_path.write_bytes(orig_pin.replace(b"\n", b"\r\n"))
+            pin_path.chmod(speccheck.PIN_REQUIRED_MODE)
+            errs_crlf, _ = speccheck.verify_pin(bundle, "P109t", archive_sha)
+            self.assertIn("pin:crlf_forbidden", errs_crlf)
+
+            # Missing trailing newline rejected
+            pin_path.chmod(0o600)
+            pin_path.write_bytes(orig_pin[:-1])
+            pin_path.chmod(speccheck.PIN_REQUIRED_MODE)
+            errs_nl, _ = speccheck.verify_pin(bundle, "P109t", archive_sha)
+            self.assertIn("pin:missing_trailing_newline", errs_nl)
+
+            # Non-ASCII rejected cleanly (no uncaught UnicodeDecodeError)
+            pin_path.chmod(0o600)
+            pin_path.write_bytes(b"\xff" + orig_pin)
+            pin_path.chmod(speccheck.PIN_REQUIRED_MODE)
+            errs_ascii, _ = speccheck.verify_pin(bundle, "P109t", archive_sha)
+            self.assertIn("pin:non_ascii", errs_ascii)
+
+    def test_main_cli_pass_and_failure_paths(self) -> None:
+        pe_bytes, s2, br, co = _build_fixture_pe_and_specs()
+        pe_sha = hashlib.sha256(pe_bytes).hexdigest()
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            pe_path = root / "server.bin"
+            pe_path.write_bytes(pe_bytes)
+            bundle, archive_sha = self._make_bundle(root, s2, br, co)
+
+            # Missing server binary returns 1 cleanly
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                rc = speccheck.main(["--server-bin", str(root / "missing.bin"), "--bundle-dir", str(bundle)])
+            self.assertEqual(rc, 1)
+            self.assertIn("VERDICT: FAIL (missing_server_bin)", out.getvalue())
+
+            with mock.patch.object(speccheck, "EXPECTED_SERVER_SHA256", pe_sha):
+                # Happy path with --check-pin and --self-test
+                out = io.StringIO()
+                with contextlib.redirect_stdout(out):
+                    rc = speccheck.main(
+                        [
+                            "--server-bin",
+                            str(pe_path),
+                            "--bundle-dir",
+                            str(bundle),
+                            "--check-pin",
+                            "--expected-run-id",
+                            "P109t",
+                            "--expected-archive",
+                            archive_sha,
+                            "--self-test",
+                        ]
+                    )
+                self.assertEqual(rc, 0, out.getvalue())
+                self.assertIn("VERDICT: PASS", out.getvalue())
+
+                # Bridge vs carryover log_only mismatch fails even when --expected-log-only is omitted
+                mismatch_dir = root / "mismatch"
+                mismatch_dir.mkdir()
+                (mismatch_dir / "step2.spec").write_text(s2, "ascii")
+                (mismatch_dir / "bridge.spec").write_text(br.replace("log_only=1", "log_only=0"), "ascii")
+                (mismatch_dir / "carryover.spec").write_text(co, "ascii")
+                out = io.StringIO()
+                with contextlib.redirect_stdout(out):
+                    rc = speccheck.main(["--server-bin", str(pe_path), "--spec-dir", str(mismatch_dir)])
+                self.assertEqual(rc, 1)
+                self.assertIn("spec:bridge_carryover_log_only_mismatch", out.getvalue())
+
+                # Non-ASCII spec file returns VERDICT: FAIL instead of raising UnicodeDecodeError
+                bad_dir = root / "non_ascii"
+                bad_dir.mkdir()
+                (bad_dir / "step2.spec").write_bytes(b"schema=2\xff\n")
+                (bad_dir / "bridge.spec").write_text(br, "ascii")
+                (bad_dir / "carryover.spec").write_text(co, "ascii")
+                out = io.StringIO()
+                with contextlib.redirect_stdout(out):
+                    rc = speccheck.main(["--server-bin", str(pe_path), "--spec-dir", str(bad_dir)])
+                self.assertEqual(rc, 1)
+                self.assertIn("step2.spec:non_ascii", out.getvalue())
+
+    def test_committed_engine_specs_offline_syntax_and_bounds(self) -> None:
+        s2_order, s2_kv, s2_errs = speccheck.parse_spec_lines((ENGINE_SPECS_DIR / "step2.spec").read_text("ascii"))
+        br_order, br_kv, br_errs = speccheck.parse_spec_lines((ENGINE_SPECS_DIR / "bridge.spec").read_text("ascii"))
+        co_order, co_kv, co_errs = speccheck.parse_spec_lines((ENGINE_SPECS_DIR / "carryover.spec").read_text("ascii"))
+
+        self.assertEqual(s2_errs, [])
+        self.assertEqual(br_errs, [])
+        self.assertEqual(co_errs, [])
+        self.assertEqual(tuple(s2_order), speccheck.STEP2_REQUIRED_KEYS)
+        self.assertEqual(tuple(br_order), speccheck.BRIDGE_KEYS)
+        expected_co_keys = (
+            "schema",
+            "build",
+            "image_size",
+            "log_only",
+            *speccheck.CARRYOVER_HOOK_KEYS,
+            *speccheck.CARRYOVER_V4_HELPERS,
+            *speccheck.CARRYOVER_V5_EXTRA_HELPERS,
+            *speccheck.CARRYOVER_V4_ADDRS,
+            *speccheck.CARRYOVER_V5_EXTRA_ADDRS,
+            *speccheck.CARRYOVER_V4_OFFSETS,
+            *speccheck.CARRYOVER_V5_EXTRA_OFFSETS,
+        )
+        self.assertEqual(tuple(co_order), expected_co_keys)
+        self.assertEqual(s2_kv["build"], speccheck.EXPECTED_BUILD)
+        self.assertEqual(br_kv["log_only"], "1")
+        self.assertEqual(co_kv["log_only"], "1")
+
+        off_keys = speccheck.CARRYOVER_V4_OFFSETS + speccheck.CARRYOVER_V5_EXTRA_OFFSETS
+        off_vals: dict[str, int] = {}
+        for k in off_keys:
+            val = speccheck.parse_hex(co_kv[k])
+            self.assertIsNotNone(val, f"bad hex for {k}")
+            if val is not None:
+                off_vals[k] = val
+        bound_errs: list[str] = []
+        speccheck.check_carryover_offset_bounds(off_vals, speccheck.SCHEMA_CARRYOVER_V5, bound_errs)
+        self.assertEqual(bound_errs, [])
 
 
 if __name__ == "__main__":
