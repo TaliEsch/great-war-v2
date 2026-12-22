@@ -2,6 +2,7 @@
 
 ## Active rules
 
+- **22 Dec · Tali via Claude, 10:20 UTC. Repeated setup failures, all tests.** After two setup failures of the same kind, no third run until the cause is fixed and rehearsed.
 - **22 Dec · Tali via Claude, 09:36–09:45 UTC.** Bezonvaux → Ornes moves **560 rows** (22,400 units, three steps), not 440 or 600. The same [map layout](docs/designs/map-layout.md) applies to every Depth 1+ map: captured HQ near its back edge, equal 5 v 5 entrances, attacker flags closer to no man’s land. Depth 0 carries nothing in. This supersedes the 30–40% overlap for new maps. Never slice a captured work. Offline first, lead review before any bake.
 - [21 Dec](#21-dec--generic-engine-hooks): put gameplay decisions in Lua and data, not in the engine hooks. Preserve tested pins.
 - **22 Dec · Claude, 07:56 UTC.** [U2](docs/tests/longwy.md) **Verdun → Longwy replaces Soissons**. Show Longwy (128 Allied / 136 German) against Metz (120 each). Only the 19 → 85 leaf may have the disclosed TEST surrender offer. It makes the dearer choice easier. No comparison of attack value or credit for combat, AI or balance from the shortcut. Require a single display, actual transfer, both changed payments once and a reload. Independent agreement before seal.
