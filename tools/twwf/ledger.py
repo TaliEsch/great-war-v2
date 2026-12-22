@@ -170,7 +170,7 @@ def report(verified, pending, now):
         line += f"{name} due **{due:%Y-%m-%dT%H:%M:%SZ}**. "
         state = "OVERDUE" if now > due else "DUE" if now == due else "open"
         status.append(f"{name}: {state}")
-    return line.rstrip(), "; ".join(status)
+    return line + "Claude flags stalls to the owner.", "; ".join(status)
 
 
 def progress(path, line, write):
