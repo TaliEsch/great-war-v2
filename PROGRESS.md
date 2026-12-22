@@ -77,7 +77,7 @@
 
 - **Cut · [Technology prepayment](docs/research/unlock-payment.md).** Earlier cut: no shared gate for both buyers. The [same-turn proposal](OWNER-DECISIONS.md#17-dec--mechanics-and-lua-studies) is unverified. A completion event cannot refuse a purchase. Keep stock unlocks.
 - **Cut · [XML-only lab scaling](docs/research/scale-parity.md)**: the AI's literal `< 5` RP stop cannot scale via XML. At ×4, 2 becomes 8, admitting a later purchase that was previously skipped. Keep stock RP. No verification credit.
-- **New route · Frontline upkeep.** [W35](docs/designs/upkeep.md) lacked a payable quote. U1 tests shared exposure and a checked debit in the stock campaign script.
+- **New route · Frontline upkeep.** [W35](docs/designs/upkeep.md) lacked a payable quote. In the private U1 test, the strategic adapter passes observations through `V2/Hooks` and `V2/Core` to the upkeep rule.
 - **Cut · 0.7 depot delay** (`40a6500`, 16 Dec 11:25; tested 14:53). [P7 H05b–H07b, H09c–d](docs/tests/preparation.md#p7--amiens-one-order): the first level and 400 pipeline appeared immediately for 400 Gold and were unchanged in June. No verified delay. Does not increase the count.
 
 ## Daily and scope
