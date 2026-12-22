@@ -23,6 +23,8 @@
 
 ## Latest results · 22 Dec UTC
 
+- 03:18 · [P124](workers/P124-contract.md#p124b-start) stopped on Campaign Select. Five label mismatches on the AI kit. No year click or campaign evidence. STOP acknowledged, 68.5°C peak, drained, removed and restored, 67/67. Retain the kit and check the star count separately.
+
 - 02:41 · [P122h](docs/tests/commission.md#p122h--22-december) dismissed the report and resolved a forced defence. No round advance in 246.255 seconds. STOP acknowledged, 72.75°C peak, drained, removed and restored, 67 files matched. No June. End N1.
 - 01:56 · [P122g](workers/P122-contract.md) reached Loaded after activation. Only 42:54 remained, not 43:00. No campaign or orders. Normal exit, peak 69°C, removed, restored, 67 files matched. P122h kept this kit.
 - 01:28 · [P109a](docs/tests/roster.md): Gemini reports a May push, 147 works and 157 reciprocal joints retained. One link crosses the cut. No placement. Peak 77.875°C, normal exit, stock and prior pin restored. Claude confirmed the network control.
