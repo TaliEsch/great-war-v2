@@ -50,7 +50,9 @@ function V2_Players(util)
 end
 function V2_Frontier(cfg, util)
     local a, b, first, second, id = V2_Players(util)
-    assert(not next(TGWStrategicEventManager.ConqueredRegions), 'territory changed')
+    local rule = require('V2.Mechanics.upkeep')
+    local changes = V2_State.slots.upkeep.data.changes or {}
+    local current = rule.front(cfg, changes, TGWStrategicEventManager.ConqueredRegions)
     local environment = PGGame.Get_Environment_Player()
     local neutral = id(environment)
     assert(neutral ~= first and neutral ~= second, 'ambiguous roles')
@@ -88,20 +90,24 @@ function V2_Frontier(cfg, util)
         regions[name] = nil
     end
     assert(not next(regions), 'extra town')
-    -- The engine can own the map objects without holding any territory. In that
-    -- case only the uninterrupted, pinned opening is known. Never infer a transfer.
-    if shells > 0 then
-        assert(shells == #rows and V2_Opening, 'unknown frontier')
-        return a, b, cfg.opening
+    -- Environment ownership tells us nothing about territory. The signal and
+    -- stock history must agree even on maps exposing actual player owners.
+    if shells == 0 then
+        assert(table.concat(rows) == current, 'contradictory town owners')
+    else
+        assert(shells == #rows, 'unknown frontier')
     end
-    return a, b, table.concat(rows)
+    return a, b, current
 end
 
 -- The callback holds no engine references beyond the synchronous read/write/read.
 function V2_Period(kind, observed)
     local round = PGGame.Get_Campaign_Game_Round()
     local manager = TGWStrategicEventManager
-    assert(round == observed and (round == 18 or round == 19) and manager.StartingTurn == 18, 'clock')
+    assert(
+        round == observed and (round == 18 or round == 19 or round == 20) and manager.StartingTurn == 18,
+        'clock'
+    )
     assert(
         PGGame.Get_Instance_Name() == 'CAMPAIGN_STRATEGIC_ALLIES_01' and manager.TutorialActive == false,
         'campaign'
@@ -139,12 +145,12 @@ function V2_Transaction(kind, observed)
     if kind == 'quote' and stage == 'quoted' then
         return 'quote'
     end
-    if kind == 'acknowledge' and stage == 'armed' then
+    if kind == 'acknowledge' and (stage == 'armed' or stage == 'settled') then
         return
     end
     assert(amount and root == V2_State, 'not payable')
     local ai = stage == 'central'
-    -- Both costs must have been validated by the rule for this exact opening. Never replay
+    -- Both costs must have been validated by the rule for these holdings. Never replay
     -- an attempted stage, even if a native call raises, returns nothing or changes the wrong pool.
     local function withdraw()
         local target = ai and b or a
@@ -163,7 +169,7 @@ function V2_Transaction(kind, observed)
     end
     local after = withdraw()
     assert(
-        root == V2_State and runtime.hooks.billing(runtime, root, after) == (ai and 'paid' or 'settled'),
+        root == V2_State and runtime.hooks.billing(runtime, root, after) == (ai and 'paid' or 'receipt'),
         'no receipt'
     )
     runtime.log.event(runtime.config, {
@@ -173,8 +179,27 @@ function V2_Transaction(kind, observed)
         dest = tostring(before.central),
         count = amount,
     })
+    local function statement()
+        local capture = root.slots.upkeep.data.changes
+        if round == 19 then
+            if capture[85] then
+                return 'EVENT_V2_UPKEEP_JUNE_LONGWY'
+            end
+            if capture[20] then
+                return 'EVENT_V2_UPKEEP_JUNE_METZ'
+            end
+            return 'EVENT_V2_UPKEEP_JUNE'
+        end
+        if capture[85] then
+            return 'EVENT_V2_UPKEEP_JULY_LONGWY'
+        end
+        if capture[20] then
+            return 'EVENT_V2_UPKEEP_JULY_METZ'
+        end
+        return 'EVENT_V2_UPKEEP_JULY'
+    end
     if not ai then
-        return 'receipt'
+        return statement()
     end
 end
 
@@ -184,22 +209,34 @@ function V2_Delay(callback)
         Start_Timer(timer, false, 2, callback)
     end
 end
+-- Use the campaign report queue, not a custom client dialog (shown twice
+-- by the two client sandboxes). A receipt never starts a debit.
 function V2_Receipt()
     local key = V2_Statement
+    if not key then
+        return
+    end
     V2_Statement = nil
-    if key == 'EVENT_V2_UPKEEP_FULL' or key == 'EVENT_V2_UPKEEP_DEFENCE' or key == 'EVENT_V2_UPKEEP_STOP' then
+    if key == 'EVENT_V2_UPKEEP_STOP' then
         pcall(TGWStrategicEventManager.StartStrategicEvent, TGWStrategicEventManager, key)
+        return
+    end
+    ---@type string?
+    V2_Intro = 'sent'
+    V2_Expected = key
+    if not pcall(TGWStrategicEventManager.StartStrategicEvent, TGWStrategicEventManager, key) then
+        V2_Cancel(false)
     end
 end
 
 -- Do not interrupt a battle or the AI. Announce a cancellation on the
--- current player turn if possible, otherwise with the June statement.
+-- current player turn if possible, otherwise with the next statement.
 function V2_Cancel(defer)
     local manager = TGWStrategicEventManager
     if PG.IsLoad and (not manager or manager.PlayerTurnActive ~= true) then
         defer = true
     end
-    V2_Opening, V2_State, V2_Intro = nil, nil, nil
+    V2_Expected, V2_State, V2_Intro = nil, nil, nil
     V2_Statement = 'EVENT_V2_UPKEEP_STOP'
     if not defer then
         pcall(V2_Delay, V2_Receipt)
@@ -216,28 +253,18 @@ function V2_Bill(kind, observed)
     if not ok or not V2_State then
         V2_Cancel(kind == 'enemy')
         print('V2 upkeep stopped ' .. kind)
-    elseif action == 'receipt' then
-        local before = V2_State.slots.upkeep.data.before
-        V2_Statement = before == 2000 and 'EVENT_V2_UPKEEP_FULL' or 'EVENT_V2_UPKEEP_DEFENCE'
-        pcall(V2_Delay, V2_Receipt)
     elseif action == 'quote' then
-        V2_Intro = 'sent'
-        if
-            not pcall(
-                TGWStrategicEventManager.StartStrategicEvent,
-                TGWStrategicEventManager,
-                'EVENT_V2_UPKEEP_QUOTE'
-            )
-        then
-            V2_Cancel(false)
-        end
+        V2_Statement = 'EVENT_V2_UPKEEP_QUOTE'
+        V2_Receipt()
+    elseif action then
+        V2_Statement = action
+        pcall(V2_Delay, V2_Receipt)
     end
 end
 
--- A close without a matching display cannot authorize either payment.
 function V2_Shown(name)
-    if name == 'EVENT_V2_UPKEEP_QUOTE' and V2_State then
-        if V2_Intro == 'sent' then
+    if V2_State and type(name) == 'string' and name:match('^EVENT_V2_UPKEEP_') then
+        if V2_Intro == 'sent' and V2_Expected == name then
             V2_Intro = 'shown'
         else
             V2_Cancel(false)
@@ -251,13 +278,13 @@ function V2_Quote()
     end
 end
 function V2_Report(name)
-    if name == 'EVENT_V2_UPKEEP_QUOTE' and V2_State then
-        if V2_Intro ~= 'shown' then
+    if V2_State and type(name) == 'string' and name:match('^EVENT_V2_UPKEEP_') then
+        if V2_Intro ~= 'shown' or name ~= V2_Expected then
             V2_Cancel(false)
             return
         end
-        V2_Intro = nil
-        V2_Bill('acknowledge', 18)
+        V2_Intro, V2_Expected = nil, nil
+        V2_Bill('acknowledge', V2_State.round)
     elseif V2_Intro == 'intro' and name == 'EVENT_CAMPAIGN_INTRO_F1_1916' then
         V2_Intro = 'grant'
     elseif V2_Intro == 'grant' and name == 'EVENT_SYS_INCREASE_RESEARCH_GRANT' then
@@ -277,27 +304,40 @@ function V2_EnemyTurn(data)
         V2_Cancel(true)
         return
     end
-    V2_Bill('enemy', 18)
+    V2_Bill('enemy', V2_State.round)
 end
 function V2_NewMonth(data)
-    if type(data) ~= 'table' or data.Round ~= 19 then
-        if V2_State and V2_State.round == 18 then
-            V2_Cancel(false)
-        end
-        return
-    end
     if V2_State then
-        if V2_State.round == 18 then
-            V2_Bill('round', 19)
+        if V2_State.slots.upkeep.data.stage == 'settled' then
+            return
         end
+        if type(data) ~= 'table' or not data.Round then
+            V2_Cancel(false)
+            return
+        end
+        if data.Round == V2_State.round then
+            return
+        end
+        if data.Round ~= V2_State.round + 1 then
+            V2_Cancel(false)
+            return
+        end
+        V2_Bill('round', data.Round)
     elseif V2_Statement == 'EVENT_V2_UPKEEP_STOP' then
         pcall(V2_Delay, V2_Receipt)
     end
 end
 function V2_Signal(data, params)
     if params and params.kind == 'ownership' and V2_State and V2_State.slots.upkeep.data.stage ~= 'settled' then
-        -- A transfer invalidates even an in-flight read. Do not replay either side.
-        V2_Cancel(V2_Busy or TGWStrategicEventManager.PlayerTurnActive ~= true)
+        local function transfer()
+            assert(not V2_Busy and TGWStrategicEventManager.PlayerTurnActive == true, 'wrong turn')
+            local runtime = V2_LoadRuntime()
+            runtime.hooks.signal(runtime, V2_State, PGGame.Get_Campaign_Game_Round, data, params)
+            assert(not V2_State.slots.upkeep.disabled, 'invalid transfer')
+        end
+        if not pcall(transfer) then
+            V2_Cancel(V2_Busy or TGWStrategicEventManager.PlayerTurnActive ~= true)
+        end
         return
     end
     if V2_Busy or not params then
@@ -312,8 +352,8 @@ end
 
 function V2_Initialize()
     local saved = V2_State
-    V2_State, V2_Intro, V2_Statement, V2_Opening = nil, nil, nil, nil
-    local runtime = V2_LoadRuntime()
+    V2_State, V2_Intro, V2_Statement, V2_Expected = nil, nil, nil, nil
+    local runtime, cfg = V2_LoadRuntime()
     local round = PGGame.Get_Campaign_Game_Round()
     local root = runtime.hooks.start(
         runtime,
@@ -325,20 +365,26 @@ function V2_Initialize()
         V2_Signal
     )
     if PG.IsLoad then
-        -- An outstanding request may have crossed the native boundary. Never retry it.
-        local state = root.slots.upkeep.data
+        -- A tactical return restores this VM before the strategic transfer.
+        -- Restore only a live player choice or a fully acknowledged final bill.
+        local manager = TGWStrategicEventManager
+        local slot = root.slots.upkeep
+        local state = slot.data
         ---@cast state UpkeepState
-        if not root.slots.upkeep.disabled and state.stage == 'settled' then
-            V2_State = root
-        else
-            V2_Cancel(false)
-        end
+        V2_Period('restore', round)
+        assert(
+            manager.PlayerTurnActive == true and manager.IntroComplete == true and not slot.disabled,
+            'not player turn'
+        )
+        assert(state.stage == 'armed' or state.stage == 'settled', 'uncertain debit')
+        require('V2.Mechanics.upkeep').front(cfg, state.changes, manager.ConqueredRegions)
+        V2_State = root
     elseif
         round == 18
         and PGServer.Server_Register_Strategic_Event_Popped_Up(V2_Shown)
         and PGServer.Server_Register_Strategic_Event_Closed(V2_Report)
     then
-        V2_State, V2_Intro, V2_Opening = root, 'intro', true
+        V2_State, V2_Intro = root, 'intro'
     elseif round == 18 then
         V2_Cancel(false)
     end

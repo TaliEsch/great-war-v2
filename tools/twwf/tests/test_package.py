@@ -822,7 +822,10 @@ class FinishTest(unittest.TestCase):
             cards = ET.fromstring(files["Data/XML/V2_Upkeep.xml"])
             self.assertEqual(
                 [card.get("Name") for card in cards],
-                [f"EVENT_V2_UPKEEP_{tag}" for tag in ("QUOTE", "FULL", "DEFENCE", "STOP")],
+                [
+                    f"EVENT_V2_UPKEEP_{tag}"
+                    for tag in ("QUOTE", "JUNE", "JUNE_LONGWY", "JUNE_METZ", "JULY", "JULY_LONGWY", "JULY_METZ", "STOP")
+                ],
             )
             for card in cards:
                 panel = card.find("StrategicEventComponent")

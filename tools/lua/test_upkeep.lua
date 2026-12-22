@@ -351,7 +351,7 @@ local function bind(e, f, source, confirm)
     end
     e.Start_Strategic_Event = function(key)
         f.dialogs[#f.dialogs + 1] = key
-        if key == 'EVENT_V2_UPKEEP_QUOTE' then
+        if key ~= 'EVENT_V2_UPKEEP_STOP' then
             if f.fault ~= 'unseen' then
                 f.shown(key)
             end
@@ -371,7 +371,8 @@ end
 local function payment(e, f, source, confirm)
     local server = e.PG_Import('Libs.PGServer')
     server.Modify_Player_Currency = native(source, function(id, amount)
-        confirm(amount == 120 and id == (f.round == 18 and 2 or 1))
+        local price = f.stock[85] and (id == 2 and 136 or 128) or 120
+        confirm(amount == price and id == (#f.writes % 2 == 0 and 2 or 1))
         local root = e.V2_State
         f.attempt = e.V2_LoadRuntime().util.copy(root)
         confirm(root.slots.upkeep.data.stage == (id == 2 and 'central' or 'allies'))
@@ -402,6 +403,7 @@ return function(trial, confirm, source)
         local e, marks, subs = trial({
             upkeep = setup,
             restore = saved,
+            history = f.stock,
             enemyTurn = f.enemyTurn,
             round = f.round,
             fail = f.fault == 'subscribe' and 'round' or nil,
@@ -423,12 +425,16 @@ return function(trial, confirm, source)
         confirm(subs.ownership.name == 'ServerStrategicRegionOwnershipChanged')
         manager.StartingTurn = 18
         manager.IntroComplete = true
-        f.signal = function(kind)
-            if kind == 'round' and f.round == 19 then
+        f.stock = manager.ConqueredRegions
+        if saved then
+            f.shown, f.closed = e.V2_Shown, e.V2_Report
+        end
+        f.signal = function(kind, payload)
+            if kind == 'round' and f.round >= 19 then
                 manager.PlayerTurnActive = true
             end
             local hook = subs[kind]
-            hook.handler(kind == 'enemy' and {} or { Round = f.round }, hook.params)
+            hook.handler(payload or (kind == 'enemy' and {} or { Round = f.round }), hook.params)
         end
         if not saved then
             f.closed('EVENT_CAMPAIGN_INTRO_F1_1916')
@@ -478,7 +484,9 @@ return function(trial, confirm, source)
         local f = funds()
         local e = start(f)
         changed_bill(f, e)
-        reload(f, e, 'armed')
+        f.enemyTurn = true
+        local lost = start(f, save(e))
+        confirm(not lost.V2_State)
         f.signal('enemy')
         confirm(#f.writes == 0)
         f = funds()
@@ -496,11 +504,11 @@ return function(trial, confirm, source)
         f.signal('enemy')
         confirm(#f.writes == 1 and f.writes[1] == 2 and f.banks[2] == 1880 and f.banks[1] == 2000)
         local interrupted = f.attempt
-        local resume = f.signal
+        local resume, shown, closed = f.signal, f.shown, f.closed
         local lost = start(f, interrupted)
         f.signal('enemy')
         confirm(not lost.V2_State and #f.writes == 1)
-        f.signal = resume
+        f.signal, f.shown, f.closed = resume, shown, closed
     end
     local function once(defence)
         local f = funds()
@@ -520,23 +528,123 @@ return function(trial, confirm, source)
         f.fire()
         f.fire()
         confirm(#f.writes == 2 and f.writes[2] == 1 and f.banks[1] == (defence and 1780 or 1880))
-        confirm(
-            #f.dialogs == 2
-                and f.dialogs[2] == (defence and 'EVENT_V2_UPKEEP_DEFENCE' or 'EVENT_V2_UPKEEP_FULL')
-        )
+        confirm(#f.dialogs == 2 and f.dialogs[2] == 'EVENT_V2_UPKEEP_JUNE')
         start(f, f.attempt)
         f.signal('round')
-        reload(f, e, 'settled')
-        f.signal('enemy')
+        confirm(start(f, save(e)).V2_State)
+        f.signal('round')
         f.signal('round')
         confirm(#f.writes == 2 and #f.dialogs == 2)
     end
     once(false)
     once(true)
-    -- An all-environment map can stand for the initial layout only while
-    -- the same fresh game runs with no ownership signal or stock delta.
+    local function campaign(town, first)
+        local f = funds('environment')
+        local e = start(f)
+        local function resume(stage)
+            local saved = save(e)
+            confirm(saved.slots.upkeep.data.stage == stage)
+            e = start(f, saved)
+            confirm(e.V2_State and e.V2_State ~= saved)
+        end
+        local function turn(round, taken, own, other)
+            f.round = round
+            resume('armed') -- strategic VM restored from the tactical save
+            if taken then
+                f.signal('ownership', { RegionID = town, FactionType = 0 })
+                f.stock[town] = true
+                resume('armed')
+            end
+            local count = #f.writes
+            local one, two = f.banks[1], f.banks[2]
+            f.signal('enemy')
+            f.signal('enemy')
+            confirm(
+                #f.writes == count + 1 and f.banks[2] == two - other and f.banks[1] == one,
+                'German payment'
+            )
+            f.round = round + 1
+            f.signal('round')
+            f.signal('round')
+            confirm(#f.writes == count + 2 and f.banks[1] == one - own, 'Allied payment')
+            f.fire()
+            f.fire()
+            confirm(#f.dialogs == round - 16 and e.V2_State, table.concat(f.dialogs, ','))
+            local card = round == 18 and 'JUNE' or 'JULY'
+            if next(f.stock) then
+                card = card .. (town == 85 and '_LONGWY' or '_METZ')
+            end
+            confirm(f.dialogs[#f.dialogs] == 'EVENT_V2_UPKEEP_' .. card)
+        end
+        f.banks = { 2200, 1989 }
+        local a, b = town == 85 and 128 or 120, town == 85 and 136 or 120
+        local cost = first and a or 120
+        turn(18, first, cost, first and b or 120)
+        f.banks = { f.banks[1] + 200, f.banks[2] - 11 }
+        f.gold = { 7500, 4500 }
+        turn(19, not first and town ~= 0, a, b)
+        resume('settled')
+        f.signal('enemy')
+        f.signal('round')
+        local state = e.V2_State.slots.upkeep.data
+        confirm(state.may.allies.left == 2200 - cost and state.allies.left == f.banks[1])
+        confirm(state.central.left == f.banks[2] and #f.writes == 4 and #f.dialogs == 3)
+        local altered = save(e)
+        altered.slots.upkeep.data.may.central.left = 1
+        confirm(not start(f, altered).V2_State)
+        if town ~= 0 then
+            f.stock = {}
+            confirm(not start(f, save(e)).V2_State)
+        end
+    end
+    campaign(85, false)
+    campaign(85, true)
+    campaign(20, false)
+    campaign(0, false)
+    local function broken(fault)
+        local f = funds('environment')
+        local e = start(f)
+        local data = { RegionID = 85, FactionType = 0 }
+        if fault == 'clock' then
+            f.round = 19
+        end
+        if fault == 'region' then
+            data.RegionID = 32
+        end
+        if fault == 'faction' then
+            data.FactionType = 2
+        end
+        if fault == 'absent' then
+            data.FactionType = nil
+        end
+        if fault == 'turn' then
+            e.TGWStrategicEventManager.PlayerTurnActive = false
+        end
+        f.signal('ownership', data)
+        if fault == 'repeat' then
+            f.signal('ownership', data)
+        end
+        if fault ~= 'missed' then
+            f.stock[data.RegionID] = fault ~= 'opposite'
+        end
+        if fault == 'short' then
+            f.banks[2] = 1635
+        end
+        f.round = 18
+        f.signal('enemy')
+        f.round = 19
+        f.signal('round')
+        f.fire()
+        confirm(not e.V2_State and #f.writes == 0 and f.dialogs[2] == 'EVENT_V2_UPKEEP_STOP', fault)
+    end
+    local failures = { 'absent', 'turn', 'clock', 'region', 'faction', 'repeat', 'missed', 'opposite', 'short' }
+    for _, fault in ipairs(failures) do
+        broken(fault)
+    end
+
     local function invalidate(fault, f, e)
         if fault == 'reload' then
+            f.stock[85] = true
             reload(f, e, 'armed')
         elseif fault == 'transfer' then
             f.signal('ownership')
@@ -545,7 +653,7 @@ return function(trial, confirm, source)
         elseif fault == 'delta' then
             e.TGWStrategicEventManager.ConqueredRegions[32] = false
         elseif fault == 'purchase' then
-            f.gold[2] = 5700
+            f.gold[2] = 10001
         end
     end
     local function initial(fault)
@@ -574,7 +682,7 @@ return function(trial, confirm, source)
         end
         if fault == 'ok' then
             confirm(#f.writes == 2 and f.banks[1] == 1880 and f.banks[2] == 1880)
-            reload(f, e, 'settled')
+            reload(f, e, 'receipt')
             f.signal('round')
             confirm(#f.writes == 2)
         elseif fault == 'paidReload' or fault == 'late' then

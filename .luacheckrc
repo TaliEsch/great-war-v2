@@ -55,7 +55,7 @@ files['mod/Data/luaversions/current/lua/MapScripts/V2_Bread.lua'] = {
 files['mod/Data/luaversions/current/lua/MapScripts/V2_Upkeep.lua'] = {
     globals = {'Main','V2_Shown','V2_Bill',
              'V2_Busy','V2_Cancel','V2_Delay',
-             'V2_Frontier','V2_Initialize','V2_Intro','V2_Opening','V2_EnemyTurn','V2_NewMonth',
+             'V2_Frontier','V2_Initialize','V2_Intro','V2_Expected','V2_EnemyTurn','V2_NewMonth',
              'V2_LoadRuntime','V2_Period','V2_Players',
              'V2_Quote','V2_Receipt','V2_Report',
              'V2_Seen','V2_Signal','V2_State',
