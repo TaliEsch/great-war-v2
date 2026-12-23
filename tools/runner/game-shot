@@ -74,15 +74,16 @@ def check_png(path, size=None):
 def wait_png(path):
     """Wait until gamescope finishes flushing a regular non-symlink PNG with IEND."""
     deadline = time.monotonic() + CAPTURE_WAIT_SECONDS
+    min_size = PNG_DIMENSION_END + len(PNG_IEND)
     while True:
         try:
             info = path.lstat()
             if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1 or info.st_uid != os.getuid():
                 raise ValueError
-            if info.st_size >= PNG_DIMENSION_END:
+            if info.st_size >= min_size:
                 with path.open("rb") as stream:
-                    stream.seek(max(0, info.st_size - len(PNG_IEND)))
-                    if info.st_size == PNG_DIMENSION_END or stream.read(len(PNG_IEND)) == PNG_IEND:
+                    stream.seek(info.st_size - len(PNG_IEND))
+                    if stream.read(len(PNG_IEND)) == PNG_IEND:
                         return
         except FileNotFoundError:
             pass
@@ -103,6 +104,8 @@ def capture(out):
     options = dict(stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=15)
     shot_env = dict(os.environ)
     shot_env["GAMESCOPE_WAYLAND_DISPLAY"] = wayland
+    shot_env["WAYLAND_DISPLAY"] = wayland
+    shot_env["DISPLAY"] = display
     gamescopectl = shutil.which("gamescopectl") or "/usr/games/gamescopectl"
     with tempfile.TemporaryDirectory(dir=".") as tmp:
         original = Path(tmp).absolute() / "full.png"

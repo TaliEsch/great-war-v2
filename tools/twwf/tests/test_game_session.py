@@ -63,12 +63,17 @@ echo log-capture; [[ ${FAIL:-} != logs ]]""",
 echo launch >>events
 printf ':2 gamescope-0 5555\\n' > "$PWD/.game-session-screen"
 chmod 600 "$PWD/.game-session-screen"
-printf '7777\\n' > "$PWD/.game-session-net"
-chmod 600 "$PWD/.game-session-net"
 touch "$PWD/isolated-ns"
-trap 'exit 0' TERM
+ns_ino=$(stat -L -c %i "$PWD/isolated-ns")
 sleep 30 &
-wait "$!" || :""",
+anchor=$!
+st=$(awk '{ sub(/.*\\) /, ""); print $20 }' "/proc/$anchor/stat")
+printf '%s %s %s\\n' "$anchor" "$st" "$ns_ino" > "$PWD/.game-session-net"
+chmod 600 "$PWD/.game-session-net"
+trap 'kill -TERM "$anchor" 2>/dev/null || :; wait "$anchor" 2>/dev/null || :; exit 0' TERM
+wait "$anchor" 2>/dev/null || :
+sleep 30 &
+wait "$!" 2>/dev/null || :""",
         )
         self.fake("game-markers", ":")
         self.fake("real-game-mod", 'echo "$1" >>events; [[ $1 != "${FAIL:-}" ]]')
@@ -88,9 +93,9 @@ if [[ $1 == snapshot ]]; then touch "$TWWF_GUARD_S.ok"; fi
 [[ $1 != "${FAIL:-}" ]]""",
         )
         # Preflight probes host net (session-pid); live/drain probes Copy 1's
-        # isolated net anchor (7777). Any other scope means a leaked probe/signal.
+        # actual owned anchor PID from .game-session-net. Any other scope leaks.
         scope = """expected_ns=$(cat session-pid)
-if [[ -f .game-session-net ]]; then expected_ns=7777; fi
+if [[ -f .game-session-net ]]; then read -r expected_ns _ < .game-session-net; fi
 if [[ $1 != --ns || $2 != "$expected_ns" || $3 != --nslist ||
         $4 != net || $5 != -u || $6 != "$UID" || $7 != -f || $# != 8 ]]; then
   if [[ ${0##*/} == pkill ]]; then touch other-killed; else echo 442; fi
@@ -115,6 +120,8 @@ if [[ $(grep -c ready events) == 3 && ! -f seen ]]; then
     truncate) : >play-evidence/P64b/phase.log;;
     swap) mv play-evidence/P64b/phase.log old; touch play-evidence/P64b/phase.log;;
     disconnect) rm play-evidence/P64b/phase.log;;
+    lose_net) rm -f .game-session-net;;
+    hijack_net) cp sibling-net .game-session-net && chmod 600 .game-session-net;;
   esac
   exit 0
 fi
@@ -213,6 +220,33 @@ exit 1""",
         self.assertIn("BLOCKED: game closure unconfirmed", result.stdout)
         self.assertNotIn("capture", events)
         self.assertNotIn("restore", events)
+
+    def test_lost_net_anchor_while_active_blocks_restore(self):
+        result, events = self.play(REQUEST="lose_net")
+        self.assertEqual(result.returncode, 75)
+        self.assertIn("BLOCKED: game closure unconfirmed", result.stdout)
+        self.assertNotIn("restore", events)
+        self.assertNotIn("remove", events)
+        self.assertTrue((self.root / ".game-run-active").is_file())
+
+    def test_replaced_sibling_net_anchor_not_signaled(self):
+        # Spawn a real disposable sibling outside game-session; replacing .game-session-net
+        # with it must fail closed without ever signaling the sibling or restoring saves.
+        sibling = subprocess.Popen(["sleep", "30"])
+        try:
+            st = Path(f"/proc/{sibling.pid}/stat").read_text().rsplit(")", 1)[1].split()[19]
+            ns_file = self.root / "isolated-ns"
+            ns_file.touch()
+            (self.root / "sibling-net").write_text(f"{sibling.pid} {st} {ns_file.stat().st_ino}\n")
+            result, events = self.play(REQUEST="hijack_net")
+            self.assertEqual(result.returncode, 75)
+            self.assertIn("BLOCKED: game closure unconfirmed", result.stdout)
+            self.assertNotIn("restore", events)
+            self.assertNotIn("remove", events)
+            self.assertIsNone(sibling.poll())
+        finally:
+            sibling.terminate()
+            sibling.wait(timeout=5)
 
     def test_stale_isolation_markers_block_launch(self):
         for name in (".game-session-screen", ".game-session-net", ".game-session-steam.sock"):

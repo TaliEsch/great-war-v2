@@ -1,5 +1,6 @@
-"""Hermetic unit tests for Copy 1's direct isolated launcher (game-isolate)."""
+"""Hermetic unit tests for Copy 1's guarded direct isolated launcher (game-isolate)."""
 
+import fcntl
 import os
 import runpy
 import signal
@@ -11,6 +12,7 @@ import tempfile
 import threading
 import time
 import unittest
+from contextlib import ExitStack
 from pathlib import Path
 from unittest.mock import patch
 
@@ -40,6 +42,62 @@ class IsolateTest(unittest.TestCase):
         pin.write_text(".steam/debian-installation/steamapps/common/ExampleGame/log\n")
         pin.chmod(0o400)
 
+    def hold_session_locks(self, stack: ExitStack) -> None:
+        for name in (".game-run-active", ".game-session-snapshot.ok"):
+            marker = self.host / name
+            marker.touch(mode=0o600)
+        for name in ("game.lock", "editor-slot-1.lock", "editor-slot-2.lock"):
+            fh = stack.enter_context((self.host / name).open("w"))
+            fcntl.flock(fh, fcntl.LOCK_EX | fcntl.LOCK_NB)
+
+    def test_unguarded_direct_calls_refuse_before_accessing_paths(self):
+        # Calling game-isolate directly outside locked game-session must refuse immediately.
+        for args in [
+            ["launch", str(self.host)],
+            ["screen-exec", str(self.host)],
+            ["link-host", str(self.host), str(self.host / ".game-session-steam.sock"), "57343"],
+            [
+                "link-inner",
+                str(self.host),
+                str(self.host / ".game-session-steam.sock"),
+                "57343",
+                str(self.host / ".game-session-net"),
+                "--",
+                sys.executable,
+                "-c",
+                "pass",
+            ],
+        ]:
+            proc = subprocess.run(
+                [sys.executable, "-I", str(SCRIPT), *args],
+                env={"HOME": str(self.home), "PATH": "/usr/bin:/bin"},
+                capture_output=True,
+                timeout=5,
+                check=False,
+            )
+            self.assertEqual(proc.returncode, 1)
+            self.assertFalse((self.host / ".game-session-screen").exists())
+            self.assertFalse((self.host / ".game-session-net").exists())
+            self.assertFalse((self.host / ".game-session-steam.sock").exists())
+
+    def test_verify_session_ancestor(self):
+        proc = self.home / "proc"
+        sid = os.getsid(0)
+        for pid, ppid, psid, cmd in [
+            (20, 10, sid, b"gamescope\0"),
+            (10, 5, sid, b"/bin/bash\0" + str(self.host / "game-session").encode() + b"\0"),
+            (30, 1, sid + 1, b"/bin/bash\0" + str(self.host / "game-session").encode() + b"\0"),
+            (40, 1, sid, b"unrelated\0"),
+        ]:
+            pdir = proc / str(pid)
+            pdir.mkdir(parents=True)
+            (pdir / "stat").write_text(f"{pid} (cmd) S {ppid} 0 {psid} " + "0 " * 17 + "\n")
+            (pdir / "cmdline").write_bytes(cmd)
+        MOD["verify_session_ancestor"](self.host, proc=proc, start_pid=20)
+        for bad_pid in (30, 40):
+            with self.assertRaises(ValueError):
+                MOD["verify_session_ancestor"](self.host, proc=proc, start_pid=bad_pid)
+
     def test_resolve_paths_and_proton_env(self):
         install, steam, proton, compat, launcher = MOD["resolve_paths"](self.host, self.home)
         self.assertEqual(install, self.install)
@@ -52,7 +110,7 @@ class IsolateTest(unittest.TestCase):
         self.assertEqual(env["SteamAppId"], "2109370")
         self.assertEqual(env["STEAM_COMPAT_DATA_PATH"], str(compat))
         self.assertEqual(env["STEAM_COMPAT_INSTALL_PATH"], str(install))
-        self.assertEqual(env["PRESSURE_VESSEL_FILESYSTEMS_RW"], str(self.host))
+        self.assertEqual(env["PRESSURE_VESSEL_FILESYSTEMS_RW"], str(self.host / "play-evidence"))
         self.assertIn("/usr/games", env["PATH"].split(":"))
 
     def test_write_private_refuses_existing_and_sets_0600(self):
@@ -63,24 +121,34 @@ class IsolateTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             MOD["write_private"](target, ":3 gamescope-1 124\n")
 
-    def test_screen_exec_rejects_visible_and_copy2_collisions(self):
+    def test_screen_exec_rejects_visible_copy2_and_malformed_env(self):
         (self.home / "setup").mkdir()
-        (self.home / "setup/gw-second.env").write_text(":3 gamescope-1\n")
-        for env in [
-            {"DISPLAY": ":0", "GAMESCOPE_WAYLAND_DISPLAY": "gamescope-0"},
-            {"DISPLAY": ":1", "GAMESCOPE_WAYLAND_DISPLAY": "gamescope-0"},
-            {"DISPLAY": ":3", "GAMESCOPE_WAYLAND_DISPLAY": "gamescope-0"},
-            {"DISPLAY": ":2", "GAMESCOPE_WAYLAND_DISPLAY": "gamescope-1"},
-            {"DISPLAY": ":2", "GAMESCOPE_WAYLAND_DISPLAY": "wayland-0"},
-        ]:
-            with (
-                patch.object(Path, "home", return_value=self.home),
-                patch.dict(os.environ, env, clear=True),
-                self.assertRaises(ValueError),
-            ):
-                MOD["run_screen_exec"](self.host)
+        gw2 = self.home / "setup/gw-second.env"
+        cases = [
+            (":3 gamescope-1\n", {"DISPLAY": ":0", "GAMESCOPE_WAYLAND_DISPLAY": "gamescope-0"}),
+            (":3 gamescope-1\n", {"DISPLAY": ":1", "GAMESCOPE_WAYLAND_DISPLAY": "gamescope-0"}),
+            (":3 gamescope-1\n", {"DISPLAY": ":3", "GAMESCOPE_WAYLAND_DISPLAY": "gamescope-0"}),
+            (":3 gamescope-1\n", {"DISPLAY": ":2", "GAMESCOPE_WAYLAND_DISPLAY": "gamescope-1"}),
+            (":3 gamescope-1\n", {"DISPLAY": ":2", "GAMESCOPE_WAYLAND_DISPLAY": "wayland-0"}),
+            ("DISPLAY=:3\n", {"DISPLAY": ":2", "GAMESCOPE_WAYLAND_DISPLAY": "gamescope-0"}),
+            ("", {"DISPLAY": ":2", "GAMESCOPE_WAYLAND_DISPLAY": "gamescope-0"}),
+        ]
+        with (
+            ExitStack() as stack,
+            patch.dict(MOD["run_screen_exec"].__globals__, verify_session_ancestor=lambda _h: None),
+        ):
+            self.hold_session_locks(stack)
+            for gw2_body, env in cases:
+                gw2.write_text(gw2_body)
+                with (
+                    patch.object(Path, "home", return_value=self.home),
+                    patch.dict(os.environ, env, clear=True),
+                    self.assertRaises((ValueError, MOD["FRONT"]["Blocked"])),
+                ):
+                    MOD["run_screen_exec"](self.host)
 
-    def test_screen_exec_publishes_screen_and_invokes_bwrap_unshare_net(self):
+    def test_screen_exec_publishes_screen_and_invokes_bwrap_die_with_parent(self):
+        self.addCleanup(os.chdir, os.getcwd())
         recorded = {}
 
         def fake_execv(exe, argv):
@@ -90,24 +158,27 @@ class IsolateTest(unittest.TestCase):
 
         env = {"DISPLAY": ":2", "GAMESCOPE_WAYLAND_DISPLAY": "gamescope-0"}
         with (
+            ExitStack() as stack,
             patch.object(Path, "home", return_value=self.home),
             patch.dict(os.environ, env, clear=True),
-            patch.dict(MOD["run_screen_exec"].__globals__, gamescope_pid=lambda d: "4242"),
+            patch.dict(MOD["run_screen_exec"].__globals__, verify_session_ancestor=lambda _h: None),
+            patch.dict(MOD["FRONT"], query_gamescope_pid=lambda _d: "4242"),
             patch.object(os, "execv", side_effect=fake_execv),
             self.assertRaises(SystemExit),
         ):
+            self.hold_session_locks(stack)
             MOD["run_screen_exec"](self.host)
         screen_path = self.host / ".game-session-screen"
         self.assertEqual(screen_path.read_text(), ":2 gamescope-0 4242\n")
         self.assertEqual(stat.S_IMODE(screen_path.lstat().st_mode), 0o600)
         self.assertEqual(recorded["exe"], "/usr/bin/bwrap")
+        self.assertIn("--die-with-parent", recorded["argv"])
         self.assertIn("--unshare-net", recorded["argv"])
         self.assertIn("CRASHSERVER=disabled", recorded["argv"])
         self.assertIn("DISABLE_CLOUD_SAVES", recorded["argv"])
         self.assertNotIn("--bind", recorded["argv"])
 
-    def test_steam_link_roundtrip_and_inner_stays_alive_until_sigterm(self):
-        # Local echo server stands in for offline Steam's local port.
+    def _start_echo_server(self):
         echo_sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
         echo_sock.bind(("127.0.0.1", 0))
         echo_port = echo_sock.getsockname()[1]
@@ -117,64 +188,77 @@ class IsolateTest(unittest.TestCase):
             try:
                 conn, _ = echo_sock.accept()
                 with conn:
-                    data = conn.recv(64)
-                    conn.sendall(b"ack:" + data)
+                    conn.sendall(b"ack:" + conn.recv(64))
             except OSError:
                 pass
 
-        t = threading.Thread(target=echo_worker, daemon=True)
-        t.start()
+        threading.Thread(target=echo_worker, daemon=True).start()
+        return echo_sock, echo_port
+
+    def _free_port(self):
+        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as probe:
+            probe.bind(("127.0.0.1", 0))
+            return probe.getsockname()[1]
+
+    def test_steam_link_roundtrip_and_inner_publishes_3_token_anchor(self):
+        echo_sock, echo_port = self._start_echo_server()
         unix_sock = self.host / ".game-session-steam.sock"
         net_file = self.host / ".game-session-net"
-        host_proc = subprocess.Popen([sys.executable, "-I", str(SCRIPT), "link-host", str(unix_sock), str(echo_port)])
-        # Pick an ephemeral free port for link-inner.
-        probe = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-        probe.bind(("127.0.0.1", 0))
-        inner_port = probe.getsockname()[1]
-        probe.close()
-        inner_proc = None
-        try:
-            deadline = time.monotonic() + 4.0
-            while time.monotonic() < deadline and not unix_sock.is_socket():
-                time.sleep(0.05)
-            self.assertTrue(unix_sock.is_socket())
-            self.assertEqual(stat.S_IMODE(unix_sock.lstat().st_mode), 0o600)
-            inner_proc = subprocess.Popen(
-                [
-                    sys.executable,
-                    "-I",
-                    str(SCRIPT),
-                    "link-inner",
-                    str(unix_sock),
-                    str(inner_port),
-                    str(net_file),
-                    "--",
-                    sys.executable,
-                    "-c",
-                    "pass",
-                ]
+        inner_port = self._free_port()
+        with ExitStack() as stack:
+            self.hold_session_locks(stack)
+            boot = (
+                "import runpy, sys; from unittest.mock import patch; "
+                f"m = runpy.run_path({str(SCRIPT)!r}); "
+                "patch.dict(m['require_guarded_session'].__globals__, "
+                "verify_session_ancestor=lambda _h: None).start(); "
+                "sys.exit(m['main'](sys.argv))"
             )
-            deadline = time.monotonic() + 4.0
-            while time.monotonic() < deadline and not net_file.is_file():
-                time.sleep(0.05)
-            self.assertTrue(net_file.is_file())
-            self.assertEqual(int(net_file.read_text().strip()), inner_proc.pid)
-            self.assertEqual(stat.S_IMODE(net_file.lstat().st_mode), 0o600)
-            # Proxy works even after the short child exits, and inner stays alive until SIGTERM.
-            with socket.create_connection(("127.0.0.1", inner_port), timeout=2) as client:
-                client.sendall(b"ping")
-                self.assertEqual(client.recv(64), b"ack:ping")
-            time.sleep(0.2)
-            self.assertIsNone(inner_proc.poll())
-            inner_proc.send_signal(signal.SIGTERM)
-            self.assertEqual(inner_proc.wait(timeout=4), 0)
-        finally:
-            echo_sock.close()
-            if inner_proc and inner_proc.poll() is None:
-                inner_proc.kill()
-                inner_proc.wait(timeout=4)
-            host_proc.terminate()
-            host_proc.wait(timeout=4)
+            host_proc = subprocess.Popen(
+                [sys.executable, "-c", boot, "link-host", str(self.host), str(unix_sock), str(echo_port)]
+            )
+            inner_proc = None
+            try:
+                deadline = time.monotonic() + 4.0
+                while time.monotonic() < deadline and not unix_sock.is_socket():
+                    time.sleep(0.05)
+                self.assertTrue(unix_sock.is_socket())
+                self.assertEqual(stat.S_IMODE(unix_sock.lstat().st_mode), 0o600)
+                inner_proc = subprocess.Popen(
+                    [
+                        sys.executable,
+                        "-c",
+                        boot,
+                        "link-inner",
+                        str(self.host),
+                        str(unix_sock),
+                        str(inner_port),
+                        str(net_file),
+                        "--",
+                        sys.executable,
+                        "-c",
+                        "pass",
+                    ]
+                )
+                deadline = time.monotonic() + 4.0
+                while time.monotonic() < deadline and not net_file.is_file():
+                    time.sleep(0.05)
+                tokens = net_file.read_text().split()
+                self.assertEqual((len(tokens), int(tokens[0])), (3, inner_proc.pid))
+                self.assertEqual(stat.S_IMODE(net_file.lstat().st_mode), 0o600)
+                with socket.create_connection(("127.0.0.1", inner_port), timeout=2) as client:
+                    client.sendall(b"ping")
+                    self.assertEqual(client.recv(64), b"ack:ping")
+                time.sleep(0.2)
+                self.assertIsNone(inner_proc.poll())
+                inner_proc.send_signal(signal.SIGTERM)
+                self.assertEqual(inner_proc.wait(timeout=4), 0)
+            finally:
+                echo_sock.close()
+                for proc in (inner_proc, host_proc):
+                    if proc and proc.poll() is None:
+                        proc.terminate()
+                        proc.wait(timeout=4)
 
 
 load_tests = registered(IsolateTest)

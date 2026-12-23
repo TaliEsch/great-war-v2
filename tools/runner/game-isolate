@@ -1,7 +1,8 @@
 #!/usr/bin/python3 -I
-"""Direct isolated launcher for Copy 1: hidden 1280x720 gamescope + private network."""
+"""Guarded direct isolated launcher for Copy 1: hidden 1280x720 gamescope + private network."""
 
 import contextlib
+import fcntl
 import os
 import re
 import runpy
@@ -15,15 +16,18 @@ import threading
 import time
 from pathlib import Path
 
+# Local Steam client IPC port bridged across Copy 1's private network (matches second-copy/steam-link.py).
 STEAM_PORT = 57343
 LINK_WAIT_SECONDS = 5.0
 MIN_ARG_COUNT = 3
-LINK_ARGC = 4
-INNER_MIN_ARGC = 7
-COPY2_TOKENS = 2
-COPY2_LIMIT = 128
+LINK_HOST_ARGC = 5
+INNER_MIN_ARGC = 8
+MAX_ANCESTOR_HOPS = 16
+LOCK_NAMES = ("game.lock", "editor-slot-1.lock", "editor-slot-2.lock")
+SESSION_MARKERS = (".game-run-active", ".game-session-snapshot.ok")
 CLIENT_LAUNCHER = "ClientLauncherG64.exe"
 LAUNCH_ARGS = ("DUMP_MINI", "IGNOREASSERTS", "CRASHSERVER=disabled", "DISABLE_CLOUD_SAVES")
+# Host NVIDIA GTX 1660 SUPER Vulkan PCI ID for headless gamescope (matches ~/bin/gw-second).
 GAMESCOPE_ARGS = (
     "/usr/games/gamescope",
     "--backend",
@@ -46,12 +50,15 @@ GAMESCOPE_ARGS = (
 SCREEN_FILE = ".game-session-screen"
 NET_FILE = ".game-session-net"
 STEAM_SOCK = ".game-session-steam.sock"
-COPY2_ENV = Path("setup/gw-second.env")
 LOG_PIN = ".game-log-source"
 MAX_PIN = 1024
+PRIVATE_MODE = 0o600
 
-FILES = runpy.run_path(str(Path(__file__).resolve().with_name("guard_files.py")))
-require, move = FILES["require"], FILES["move"]
+RUNNER_DIR = Path(__file__).resolve().with_name
+FILES = runpy.run_path(str(RUNNER_DIR("guard_files.py")))
+LOGS = runpy.run_path(str(RUNNER_DIR("game-logs")))
+FRONT = runpy.run_path(str(RUNNER_DIR("game-front-check")))
+require, regular, move = FILES["require"], FILES["regular"], FILES["move"]
 
 
 def write_private(path: Path, text: str) -> None:
@@ -75,35 +82,59 @@ def write_private(path: Path, text: str) -> None:
         raise
 
 
-def copy2_screen(home: Path) -> tuple[str | None, str | None]:
-    """Read Copy 2's active screen file if present as a regular non-symlink owned by UID."""
-    env_path = home / COPY2_ENV
-    try:
-        info = env_path.lstat()
-    except FileNotFoundError:
-        return None, None
-    if not stat.S_ISREG(info.st_mode) or info.st_uid != os.getuid() or info.st_size > COPY2_LIMIT:
-        raise ValueError("invalid copy 2 screen file")
-    with open(env_path, "rb", opener=lambda p, flags: os.open(p, flags | os.O_NOFOLLOW | os.O_NONBLOCK)) as stream:
-        tokens = stream.read(COPY2_LIMIT + 1).decode("ascii").split()
-    if len(tokens) >= COPY2_TOKENS:
-        return tokens[0], tokens[1]
-    return None, None
+def verify_session_ancestor(host_dir: Path, proc: Path = Path("/proc"), start_pid: int | None = None) -> None:
+    """Verify an ancestor in this exact session is host_dir/game-session."""
+    pid = os.getppid() if start_pid is None else start_pid
+    my_sid = str(os.getsid(0))
+    expected_script = str(host_dir / "game-session").encode("utf-8")
+    for _ in range(MAX_ANCESTOR_HOPS):
+        if pid <= 1:
+            break
+        pdir = proc / str(pid)
+        fields = (pdir / "stat").read_text().rsplit(")", 1)[1].split()
+        ppid, sid = int(fields[1]), fields[3]
+        if sid != my_sid:
+            break
+        cmdline = (pdir / "cmdline").read_bytes().split(b"\0")
+        if expected_script in cmdline:
+            return
+        pid = ppid
+    raise ValueError("not inside guarded game-session")
 
 
-def read_log_pin(host_dir: Path) -> Path:
-    """Read host-pinned 0400 .game-log-source without hardcoding any install folder name."""
-    pin = host_dir / LOG_PIN
-    with open(pin, "rb", opener=lambda p, flags: os.open(p, flags | os.O_NOFOLLOW | os.O_NONBLOCK)) as stream:
-        info = os.fstat(stream.fileno())
-        require(
-            stat.S_ISREG(info.st_mode)
-            and info.st_nlink == 1
-            and info.st_uid == os.getuid()
-            and stat.S_IMODE(info.st_mode) == stat.S_IRUSR
-            and 0 < info.st_size <= MAX_PIN
-        )
-        raw = stream.read(MAX_PIN + 1)
+def require_guarded_session(host_dir: Path) -> None:
+    """Refuse any unguarded direct call before touching install, Steam, screen, or sockets."""
+    require(host_dir.is_dir() and not host_dir.is_symlink() and host_dir.resolve(strict=True) == host_dir)
+    for name in SESSION_MARKERS:
+        marker = host_dir / name
+        info = marker.lstat()
+        require(stat.S_IMODE(info.st_mode) == PRIVATE_MODE)
+        regular(marker, MAX_PIN)
+    for lock_name in LOCK_NAMES:
+        lock_path = host_dir / lock_name
+        info = lock_path.lstat()
+        require(stat.S_ISREG(info.st_mode) and info.st_uid == os.getuid())
+        fd = os.open(lock_path, os.O_RDONLY | os.O_NOFOLLOW)
+        try:
+            try:
+                fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except BlockingIOError:
+                continue
+            fcntl.flock(fd, fcntl.LOCK_UN)
+            raise ValueError("host lock not held")
+        finally:
+            os.close(fd)
+    verify_session_ancestor(host_dir)
+
+
+def read_log_pin(host_dir: Path, home: Path) -> Path:
+    """Read host-pinned 0400 .game-log-source via O_DIRECTORY|O_NOFOLLOW traversal and regular()."""
+    rel_host = host_dir.relative_to(home)
+    with LOGS["directory"](home, rel_host):
+        pin = host_dir / LOG_PIN
+        info = pin.lstat()
+        require(stat.S_IMODE(info.st_mode) == stat.S_IRUSR and 0 < info.st_size <= MAX_PIN)
+        raw = regular(pin, MAX_PIN)
     require(bool(re.fullmatch(rb"(?:[.a-zA-Z0-9_-]+/)+[A-Za-z0-9_.-]+/log\n", raw)))
     rel = Path(raw[:-1].decode("ascii"))
     require(".." not in rel.parts and str(rel).encode() == raw[:-1])
@@ -113,14 +144,14 @@ def read_log_pin(host_dir: Path) -> Path:
 def resolve_paths(host_dir: Path, home: Path) -> tuple[Path, Path, Path, Path, Path]:
     """Resolve Copy 1's pinned install dir, Steam root, Proton, compatdata, and launcher."""
     require(host_dir.is_dir() and not host_dir.is_symlink() and host_dir.resolve(strict=True) == host_dir)
-    rel_log = read_log_pin(host_dir)
+    rel_log = read_log_pin(host_dir, home)
     log_path = home / rel_log
     require(log_path.name == "log")
     install_dir = log_path.parent
-    require(install_dir.is_dir() and not install_dir.is_symlink())
-    launcher = install_dir / CLIENT_LAUNCHER
-    info = launcher.lstat()
-    require(stat.S_ISREG(info.st_mode) and info.st_uid == os.getuid())
+    with LOGS["directory"](home, rel_log.parent):
+        launcher = install_dir / CLIENT_LAUNCHER
+        info = launcher.lstat()
+        require(stat.S_ISREG(info.st_mode) and info.st_uid == os.getuid())
     steam_dir = (home / ".steam/debian-installation").resolve(strict=True)
     proton = steam_dir / "steamapps/common/Proton - Experimental/proton"
     require(proton.is_file() and not proton.is_symlink())
@@ -144,7 +175,9 @@ def proton_env(host_dir: Path, install_dir: Path, steam_dir: Path, compat_dir: P
     env["STEAM_COMPAT_MOUNTS"] = (
         f"{steam_dir}/steamapps/common/Steamworks Shared:{steam_dir}/steamapps/common/Proton - Experimental:"
     )
-    env["PRESSURE_VESSEL_FILESYSTEMS_RW"] = str(host_dir)
+    # Scope Pressure Vessel RW strictly to play-evidence so Step 4 loader logs stay writable
+    # without exposing host guard journals or save backups under host_dir.
+    env["PRESSURE_VESSEL_FILESYSTEMS_RW"] = str(host_dir / "play-evidence")
     return env
 
 
@@ -172,7 +205,9 @@ def serve_loop(listener: socket.socket, dial) -> None:
             threading.Thread(target=pump, args=(left, right), daemon=True).start()
 
 
-def run_link_host(sock_path: Path, port: int) -> int:
+def run_link_host(host_dir: Path, sock_path: Path, port: int) -> int:
+    require_guarded_session(host_dir)
+    require(sock_path.parent.resolve(strict=True) == host_dir and sock_path.name == STEAM_SOCK)
     require(not os.path.lexists(sock_path))
     listener = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
     listener.bind(str(sock_path))
@@ -193,8 +228,17 @@ def run_link_host(sock_path: Path, port: int) -> int:
     return 0
 
 
-def run_link_inner(sock_path: Path, port: int, net_file: Path, cmd: list[str]) -> int:
-    write_private(net_file, f"{os.getpid()}\n")
+def self_anchor_line() -> str:
+    """Return 'PID STARTTIME NET_INO\\n' for this isolated link-inner process."""
+    fields = Path("/proc/self/stat").read_text().rsplit(")", 1)[1].split()
+    starttime = fields[19]
+    net_ino = os.stat("/proc/self/ns/net").st_ino
+    return f"{os.getpid()} {starttime} {net_ino}\n"
+
+
+def run_link_inner(host_dir: Path, sock_path: Path, port: int, net_file: Path, cmd: list[str]) -> int:
+    require_guarded_session(host_dir)
+    require(net_file.parent.resolve(strict=True) == host_dir and net_file.name == NET_FILE)
     listener = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
     listener.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
     listener.bind(("127.0.0.1", port))
@@ -213,52 +257,42 @@ def run_link_inner(sock_path: Path, port: int, net_file: Path, cmd: list[str]) -
 
     signal.signal(signal.SIGTERM, _stop)
     signal.signal(signal.SIGINT, _stop)
-    child = subprocess.Popen(cmd, stdin=subprocess.DEVNULL)
+    try:
+        child = subprocess.Popen(cmd, stdin=subprocess.DEVNULL)
+    except BaseException:
+        listener.close()
+        raise
+    try:
+        write_private(net_file, self_anchor_line())
+    except BaseException:
+        listener.close()
+        terminate_proc(child)
+        raise
     # Keep Copy 1's private network namespace alive until game-session ends drain.
     while not stop_event.is_set():
         child.poll()
         stop_event.wait(0.2)
     listener.close()
-    if child.poll() is None:
-        child.terminate()
-        try:
-            child.wait(timeout=5)
-        except subprocess.TimeoutExpired:
-            child.kill()
-            child.wait(timeout=5)
+    terminate_proc(child)
     return 0
 
 
-def gamescope_pid(display: str) -> str:
-    env = {"PATH": "/usr/bin:/bin", "DISPLAY": display}
-    out = subprocess.run(
-        ["xprop", "-root", "GAMESCOPE_PID"],
-        check=True,
-        timeout=3,
-        stdin=subprocess.DEVNULL,
-        stdout=subprocess.PIPE,
-        stderr=subprocess.DEVNULL,
-        env=env,
-    ).stdout
-    match = re.fullmatch(rb"GAMESCOPE_PID\(CARDINAL\) = ([1-9][0-9]{0,9})\n", out)
-    require(match is not None)
-    return match[1].decode("ascii")
-
-
 def run_screen_exec(host_dir: Path) -> int:
+    require_guarded_session(host_dir)
     home = Path.home()
     install_dir, _steam_dir, proton, _compat_dir, launcher = resolve_paths(host_dir, home)
     display = os.environ.get("DISPLAY", "")
     wayland = os.environ.get("GAMESCOPE_WAYLAND_DISPLAY", "")
     require(bool(re.fullmatch(r":[0-9]+", display)) and display not in (":0", ":1"))
     require(bool(re.fullmatch(r"gamescope-[0-9]+", wayland)))
-    copy2_disp, copy2_wl = copy2_screen(home)
+    copy2_disp, copy2_wl = FRONT["copy2_screen"](home)
     require(display != copy2_disp and wayland != copy2_wl)
-    gs_pid = gamescope_pid(display)
+    gs_pid = FRONT["query_gamescope_pid"](display)
     write_private(host_dir / SCREEN_FILE, f"{display} {wayland} {gs_pid}\n")
     os.chdir(install_dir)
     cmd = [
         "/usr/bin/bwrap",
+        "--die-with-parent",
         "--dev-bind",
         "/",
         "/",
@@ -267,6 +301,7 @@ def run_screen_exec(host_dir: Path) -> int:
         "-I",
         str(Path(__file__).resolve()),
         "link-inner",
+        str(host_dir),
         str(host_dir / STEAM_SOCK),
         str(STEAM_PORT),
         str(host_dir / NET_FILE),
@@ -302,6 +337,7 @@ def terminate_proc(proc: subprocess.Popen) -> None:
 
 
 def run_launch(host_dir: Path) -> int:
+    require_guarded_session(host_dir)
     home = Path.home()
     install_dir, steam_dir, _proton, compat_dir, _launcher = resolve_paths(host_dir, home)
     sock_path = host_dir / STEAM_SOCK
@@ -309,7 +345,7 @@ def run_launch(host_dir: Path) -> int:
         require(not os.path.lexists(stale))
     self_path = str(Path(__file__).resolve())
     link_proc = subprocess.Popen(
-        [sys.executable, "-I", self_path, "link-host", str(sock_path), str(STEAM_PORT)],
+        [sys.executable, "-I", self_path, "link-host", str(host_dir), str(sock_path), str(STEAM_PORT)],
         stdin=subprocess.DEVNULL,
     )
     gs_proc = None
@@ -347,15 +383,15 @@ def main(argv: list[str]) -> int:
         return run_launch(Path(argv[2]))
     if action == "screen-exec" and len(argv) == MIN_ARG_COUNT:
         return run_screen_exec(Path(argv[2]))
-    if action == "link-host" and len(argv) == LINK_ARGC:
-        return run_link_host(Path(argv[2]), int(argv[3]))
-    if action == "link-inner" and len(argv) >= INNER_MIN_ARGC and argv[5] == "--":
-        return run_link_inner(Path(argv[2]), int(argv[3]), Path(argv[4]), argv[6:])
+    if action == "link-host" and len(argv) == LINK_HOST_ARGC:
+        return run_link_host(Path(argv[2]), Path(argv[3]), int(argv[4]))
+    if action == "link-inner" and len(argv) >= INNER_MIN_ARGC and argv[6] == "--":
+        return run_link_inner(Path(argv[2]), Path(argv[3]), int(argv[4]), Path(argv[5]), argv[7:])
     return 2
 
 
 if __name__ == "__main__":
     try:
         sys.exit(main(sys.argv))
-    except (OSError, ValueError, TimeoutError, subprocess.SubprocessError):
+    except (OSError, ValueError, TimeoutError, subprocess.SubprocessError, FRONT["Blocked"]):
         sys.exit(1)

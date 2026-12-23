@@ -3,6 +3,7 @@
 
 import os
 import re
+import runpy
 import stat
 import subprocess
 import sys
@@ -12,10 +13,11 @@ APP = b"steam_app_2109370"
 SCREEN_FILE = ".game-session-screen"
 COPY2_ENV = Path("setup/gw-second.env")
 SCREEN_TOKENS = 3
-COPY2_TOKENS = 2
 SCREEN_LIMIT = 128
 SCREEN_MODE = 0o600
 VISIBLE_DISPLAYS = (":0", ":1")
+
+FILES = runpy.run_path(str(Path(__file__).resolve().with_name("guard_files.py")))
 
 
 class BlockedError(Exception):
@@ -26,41 +28,41 @@ class BlockedError(Exception):
 Blocked = BlockedError
 
 
-def _read_regular(path: Path, *, require_private: bool) -> str:
+def read_private_text(path: Path, limit: int, *, require_mode: int | None = None) -> str:
+    """Read a regular non-symlink file owned by UID using guard_files.regular (samestat + exact size)."""
     try:
-        info = path.lstat()
-        if not stat.S_ISREG(info.st_mode) or info.st_uid != os.getuid() or info.st_size > SCREEN_LIMIT:
-            raise Blocked("invalid screen state")
-        if require_private and (stat.S_IMODE(info.st_mode) != SCREEN_MODE or info.st_nlink != 1):
-            raise Blocked("invalid screen state")
-        with open(path, "rb", opener=lambda p, flags: os.open(p, flags | os.O_NOFOLLOW | os.O_NONBLOCK)) as stream:
-            if not os.path.samestat(info, os.fstat(stream.fileno())):
+        if require_mode is not None:
+            info = path.lstat()
+            if stat.S_IMODE(info.st_mode) != require_mode:
                 raise Blocked("invalid screen state")
-            raw = stream.read(SCREEN_LIMIT + 1)
-    except OSError:
+        raw = FILES["regular"](path, limit)
+    except FileNotFoundError:
         raise Blocked("hidden screen unavailable") from None
-    if len(raw) != info.st_size:
-        raise Blocked("invalid screen state")
+    except (OSError, ValueError):
+        raise Blocked("invalid screen state") from None
     try:
         return raw.decode("ascii")
     except UnicodeDecodeError:
         raise Blocked("invalid screen state") from None
 
 
-def _copy2_screen() -> tuple[str | None, str | None]:
-    env_path = Path.home() / COPY2_ENV
+def copy2_screen(home: Path | None = None) -> tuple[str | None, str | None]:
+    """Read ~/setup/gw-second.env strictly; fail closed if present but malformed or partial."""
+    base = Path.home() if home is None else home
+    env_path = base / COPY2_ENV
     if not os.path.lexists(env_path):
         return None, None
-    tokens = _read_regular(env_path, require_private=False).split()
-    if len(tokens) >= COPY2_TOKENS:
-        return tokens[0], tokens[1]
-    return None, None
+    text = read_private_text(env_path, SCREEN_LIMIT)
+    match = re.fullmatch(r"(:[0-9]+) (gamescope-[0-9]+)\n?", text)
+    if not match:
+        raise Blocked("invalid copy 2 screen")
+    return match[1], match[2]
 
 
 def screen(host: Path | None = None) -> tuple[str, str, str]:
     """Read Copy 1's mandatory hidden gamescope screen. Never fall back to a visible desktop."""
     base = Path(sys.argv[0]).parent.resolve(strict=True) if host is None else host
-    tokens = _read_regular(base / SCREEN_FILE, require_private=True).split()
+    tokens = read_private_text(base / SCREEN_FILE, SCREEN_LIMIT, require_mode=SCREEN_MODE).split()
     if len(tokens) != SCREEN_TOKENS:
         raise Blocked("invalid screen state")
     display, wayland, gs_pid = tokens
@@ -70,18 +72,16 @@ def screen(host: Path | None = None) -> tuple[str, str, str]:
         raise Blocked("invalid screen state")
     if not re.fullmatch(r"[1-9][0-9]{0,9}", gs_pid):
         raise Blocked("invalid screen state")
-    copy2_disp, copy2_wl = _copy2_screen()
+    copy2_disp, copy2_wl = copy2_screen()
     if display == copy2_disp or wayland == copy2_wl:
         raise Blocked("screen overlaps copy 2")
     return display, wayland, gs_pid
 
 
-def command(*args, display: str | None = None, wayland: str | None = None, timeout: int = 3):
+def command(*args, display: str | None = None, timeout: int = 3):
     env = dict(os.environ)
     if display is not None:
         env["DISPLAY"] = display
-    if wayland is not None:
-        env["GAMESCOPE_WAYLAND_DISPLAY"] = wayland
     try:
         return subprocess.run(
             args,
@@ -96,10 +96,16 @@ def command(*args, display: str | None = None, wayland: str | None = None, timeo
         raise Blocked("desktop command failed") from None
 
 
-def verify_gamescope(display: str, gs_pid: str) -> None:
+def query_gamescope_pid(display: str) -> str:
     raw = command("xprop", "-root", "GAMESCOPE_PID", display=display)
     match = re.fullmatch(rb"GAMESCOPE_PID\(CARDINAL\) = ([1-9][0-9]{0,9})\n", raw)
-    if not match or match[1].decode("ascii") != gs_pid:
+    if not match:
+        raise Blocked("gamescope mismatch")
+    return match[1].decode("ascii")
+
+
+def verify_gamescope(display: str, gs_pid: str) -> None:
+    if query_gamescope_pid(display) != gs_pid:
         raise Blocked("gamescope mismatch")
 
 

@@ -18,6 +18,7 @@ HIDDEN_DISPLAY = ":2"
 HIDDEN_WAYLAND = "gamescope-0"
 GAMESCOPE_PID = "5555"
 NET_PID = "7777"
+NET_START = "123456"
 
 # Separate interpreter with a disposable HOME and PATH. Enforce the fake command
 # boundary even if a helper regresses to absolute executable names or resets PATH.
@@ -56,6 +57,13 @@ def fake_stat(path, *args, **kwargs):
         return orig_stat(target, *args, **kwargs)
     return orig_stat(path, *args, **kwargs)
 os.stat = fake_stat
+orig_read_text = Path.read_text
+def fake_read_text(self, *args, **kwargs):
+    if str(self) == f"/proc/{os.environ.get('FAKE_NET_PID', '')}/stat":
+        st = os.environ.get('FAKE_NET_START', '123456')
+        return f"7777 (python3) S " + "0 " * 18 + f"{st} 0\n"
+    return orig_read_text(self, *args, **kwargs)
+Path.read_text = fake_read_text
 samples = int(sys.argv[1])
 def parent_alive(pid, sig):
     global samples
@@ -120,8 +128,11 @@ elif name in ('ffmpeg', 'gamescopectl'):
     else:
         assert args[0] == 'screenshot'
         assert os.environ.get('GAMESCOPE_WAYLAND_DISPLAY') == state.get('expect_wayland', 'gamescope-0')
+        assert os.environ.get('WAYLAND_DISPLAY') == state.get('expect_wayland', 'gamescope-0')
+        assert os.environ.get('DISPLAY') == state.get('expect_display', ':2')
         size = state.get('raw_size', [1280, 720])
-        payload = b'\x89PNG\r\n\x1a\n\0\0\0\rIHDR' + struct.pack('>II', *size) + b'\x00\x00\x00\x00IEND\xaeB`\x82'
+        trailer = b'' if state.get('truncated') else b'\x00\x00\x00\x00IEND\xaeB`\x82'
+        payload = b'\x89PNG\r\n\x1a\n\0\0\0\rIHDR' + struct.pack('>II', *size) + trailer
     if state.get('linked') == name:
         path.symlink_to(base / 'state')
     else:
@@ -148,14 +159,15 @@ class RunnerTest(unittest.TestCase):
             path.chmod(0o700)
         for command in RUNNER.glob("game-*"):
             (self.home / command.name).symlink_to(command)
+        (self.home / "guard_files.py").symlink_to(RUNNER / "guard_files.py")
         self.screen_file = self.home / ".game-session-screen"
         self.screen_file.write_text(f"{HIDDEN_DISPLAY} {HIDDEN_WAYLAND} {GAMESCOPE_PID}\n")
         self.screen_file.chmod(0o600)
-        self.net_file = self.home / ".game-session-net"
-        self.net_file.write_text(f"{NET_PID}\n")
-        self.net_file.chmod(0o600)
         self.fake_ns = self.home / "isolated-ns"
         self.fake_ns.write_text("ns")
+        self.net_file = self.home / ".game-session-net"
+        self.net_file.write_text(f"{NET_PID} {NET_START} {self.fake_ns.stat().st_ino}\n")
+        self.net_file.chmod(0o600)
         self.run_dir = self.home / "play-evidence/P1"
         self.run_dir.mkdir(parents=True, mode=0o700)
         self.run_dir.parent.chmod(0o700)
@@ -164,6 +176,7 @@ class RunnerTest(unittest.TestCase):
 
     def invoke(self, command, *args, status=0, samples=0, cwd=None, entry=None, **state):
         net_ns = state.pop("net_ns", None)
+        net_start = state.pop("net_start", NET_START)
         state.setdefault("tree", TREE)
         (self.home / "state").write_text(json.dumps(state))
         log = self.home / "calls"
@@ -172,10 +185,12 @@ class RunnerTest(unittest.TestCase):
             "PATH": str(self.bin),
             "HOME": str(self.home),
             "DISPLAY": ":0",
+            "WAYLAND_DISPLAY": "wayland-0",
             "XDG_RUNTIME_DIR": str(self.home),
             "DBUS_SESSION_BUS_ADDRESS": "disabled:",
             "FAKE_TIMEOUT": state.get("timeout", ""),
             "FAKE_NET_PID": NET_PID,
+            "FAKE_NET_START": net_start,
             "FAKE_NET_NS": str(self.fake_ns if net_ns is None else net_ns),
         }
         script = entry or self.home / ("game-" + command)
@@ -213,7 +228,7 @@ class RunnerTest(unittest.TestCase):
                 self.assertNotIn("BLOCKED", output)
                 self.assertFalse(self.calls)
 
-    def test_refuses_visible_missing_or_copy2_screen(self):
+    def test_refuses_visible_missing_malformed_or_copy2_screen(self):
         for content in [
             ":0 gamescope-0 5555\n",
             ":1 gamescope-0 5555\n",
@@ -233,13 +248,24 @@ class RunnerTest(unittest.TestCase):
         self.invoke("front-check", status=1)
         self.screen_file.chmod(0o600)
         (self.home / "setup").mkdir()
-        (self.home / "setup/gw-second.env").write_text(f"{HIDDEN_DISPLAY} gamescope-1\n")
-        out = self.invoke("front-check", status=1)
-        self.assertIn("overlaps copy 2", out)
-        (self.home / "setup/gw-second.env").write_text(":3 gamescope-0\n")
-        out = self.invoke("front-check", status=1)
-        self.assertIn("overlaps copy 2", out)
-        (self.home / "setup/gw-second.env").write_text(":3 gamescope-1\n")
+        gw2 = self.home / "setup/gw-second.env"
+        # Overlap, partial, KEY=VALUE, and symlinked gw-second.env all fail closed.
+        for bad in [
+            f"{HIDDEN_DISPLAY} gamescope-1\n",
+            ":3 gamescope-0\n",
+            "",
+            ":3\n",
+            "DISPLAY=:2\nGAMESCOPE_WAYLAND_DISPLAY=gamescope-1\n",
+            ":3 wayland-1\n",
+        ]:
+            gw2.write_text(bad)
+            self.invoke("front-check", status=1)
+            self.assertFalse(self.calls)
+        gw2.unlink()
+        gw2.symlink_to(self.screen_file)
+        self.invoke("front-check", status=1)
+        gw2.unlink()
+        gw2.write_text(":3 gamescope-1\n")
         self.invoke("front-check")
 
     def test_approved_keys_only(self):
@@ -390,7 +416,7 @@ class RunnerTest(unittest.TestCase):
             self.invoke("focus", status=1, **state)
             self.assertEqual(self.actions, [["xdotool", "windowactivate", "--sync", "0x10"]])
 
-    def test_markers_resample_on_restart_and_refuse_host_network(self):
+    def test_markers_resample_on_restart_and_refuse_bad_anchor(self):
         out = self.invoke(
             "markers", "123", samples=5, clients=[42, 42, 42, None, 43], active=["0", "16", "16", "16", "16"]
         )
@@ -399,12 +425,17 @@ class RunnerTest(unittest.TestCase):
         self.assertIn("UTC marker: game client exited (start #1)", out)
         self.assertIn("UTC marker: game client start #2", out)
         self.assertFalse(self.actions)
-        # Missing isolated namespace refuses before pgrep.
-        out = self.invoke("markers", "123", samples=1, status=1, net_ns="")
-        self.assertIn("client markers unavailable", out)
-        self.assertFalse(self.calls)
-        # Sharing host network namespace refuses before pgrep.
-        out = self.invoke("markers", "123", samples=1, status=1, net_ns="/proc/self/ns/net")
+        # Missing isolated namespace, shared host net, wrong starttime, or corrupt anchor all refuse cleanly.
+        for kwargs in [
+            dict(net_ns=""),
+            dict(net_ns="/proc/self/ns/net"),
+            dict(net_start="999999"),
+        ]:
+            out = self.invoke("markers", "123", samples=1, status=1, **kwargs)
+            self.assertIn("client markers unavailable", out)
+            self.assertFalse(self.calls)
+        self.net_file.write_bytes(b"\xff\xfe\n")
+        out = self.invoke("markers", "123", samples=1, status=1)
         self.assertIn("client markers unavailable", out)
         self.assertFalse(self.calls)
 
@@ -480,7 +511,7 @@ class RunnerTest(unittest.TestCase):
         self.assertFalse(self.calls)
         self.assertEqual(list((moved / "P1").iterdir()), [])
 
-    def test_shot_never_publishes_failed_pair(self):
+    def test_shot_never_publishes_failed_or_truncated_pair(self):
         for state in [
             dict(failure="ffmpeg"),
             dict(failure="gamescopectl"),
@@ -490,6 +521,7 @@ class RunnerTest(unittest.TestCase):
             dict(linked="ffmpeg"),
             dict(linked="gamescopectl"),
             dict(gs_pid=["9999"]),
+            dict(truncated=True),
         ]:
             self.invoke("shot", self.out, status=1, **state)
             self.assertEqual(list(self.run_dir.iterdir()), [])
