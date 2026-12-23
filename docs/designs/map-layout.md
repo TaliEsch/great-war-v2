@@ -75,8 +75,17 @@ Stock maps mark **0 to 17%** of the playing area as something other than clear g
 - **Large real woods → Dense Forest.** No trenches or tanks inside, and infantry hide there. Paint Brush first, a different context value per wood, then trim the Brush edge so tanks beside it do not hide.
 - **Rivers, ponds, quarries, large pits → Pit.** Nobody crosses, but everyone can see and shoot over it. Leave real bridges and fords open.
 - **Avoid** Steep, Cliff and Impassable inside the playing area. The manual warns that Steep and Impassable cause pathing trouble.
-- **Limits:** 0 to 17% of the playing area, up to 28% in the middle band. At least 200 units from a flag and 800 from an HQ. Every flag and HQ keeps at least two separate ways in at midfield, one open to tanks. The first stretch from the site can be shared. None on an entrance zone or captured work. Count buildable ground after subtracting it, and keep point 5's balance.
+- **Limits:** 0 to 17% of the playing area, up to 28% in the middle band. Water stays at least 200 units from a flag and 800 from an HQ; blocking woods 900 and 1,900. Every flag and HQ keeps at least two separate ways in at midfield, one open to tanks. The first stretch from the site can be shared. None on an entrance zone or captured work. Count buildable ground after subtracting it, and keep point 5's balance.
 - Use blocked ground to create choices: a covered infantry approach, a tank gap, a river that splits the front. Say what each patch is for.
+- **Woods never exceed the stock maps** (Tali, 23 December). Measured on the 13 stock campaign layouts, as shares of the playing area:
+
+  | Woods | Whole map | Within 5,000 units of the centre line |
+  |---|---|---|
+  | Blocking (Dense Forest and Brush) | 13.5% | 25% |
+  | All, open trees included, tree canopy only | 22% | 30% |
+  | All, with forest floor | 31% | 35% |
+
+  No single blocking wood above about 27 hectares. Where the real land has more, keep woods that cover an approach or split a flank, then the heart of named woods, then edges. Open the middle first, as real clearings, not an even thinning. Choose the woods once for the whole region, before cutting it into maps, so every join still matches. Note the real and the kept share on the picture sheet.
 - On captured ground copy the earlier map's woods and water exactly. Do not move sites to make a wooded variant.
 
 ## Seasons and war years
