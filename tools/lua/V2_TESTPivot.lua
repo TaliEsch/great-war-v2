@@ -30,7 +30,7 @@ local function place(t, index, turn, phase, old)
     assert(ref and PGGame.Is_Object_Valid(ref) and (why == nil or why == ''), 'ambiguous creation')
     local id = PGGame.Get_Object_ID(ref)
     assert(t.runtime.util.integer(id, 1, 2 ^ 31 - 1) and id ~= 32767 and not t.used[id], 'reused ID')
-    t.used[id], w.id = true, id
+    t.used[id], w.id, t.vacant = true, id, false
     line.direct(t, phase, { site = w, ref = ref })
     t.check(phase)
     return true
@@ -64,6 +64,7 @@ local function replace(t, turn)
     local ok, why = V2Engine.Remove_Structure(id)
     t.log('sale ' .. id .. ' accepted=' .. tostring(ok == true))
     assert(ok == true and why == nil, 'sale failed')
+    t.pending, t.vacant = true, true
     t.check('sold')
     if not turn or not place(t, 2, true, 'north', old) then
         restore(t, old)
@@ -82,7 +83,7 @@ local function replace(t, turn)
 end
 local function prepare(t, ask, grid)
     t.runtime = line.runtime
-    t.ask, t.plan, t.used, t.caps = ask, {}, {}, {}
+    t.ask, t.plan, t.used, t.caps, t.inner = ask, {}, {}, {}, {}
     t.sites = { { x = 1460.0234375 }, { x = 3380 }, { x = 5300.03125 } }
     t.y = -9179.9765625
     t.bare = grid(V2Engine, t.read, 'bare', '-7660,-9980', '4820,12420')

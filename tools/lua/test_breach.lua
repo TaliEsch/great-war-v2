@@ -94,6 +94,15 @@ local function terrain(s)
     api.Get_Object_By_ID = function(id)
         return objects[id]
     end
+    api.Collect_Objects_In_Range_Of_Point = function(set, x, y, radius)
+        confirm(radius == 80 and not s.x)
+        set.objects = {}
+        for _, ref in pairs(objects) do
+            if (ref.x - x) ^ 2 + (ref.y - y) ^ 2 <= radius ^ 2 then
+                table.insert(set.objects, ref)
+            end
+        end
+    end
     api.Collect_Player_Objects = function(set, player)
         confirm(player == s.b)
         set.objects = {}
@@ -175,6 +184,13 @@ local function controls(s)
     end
     s.wait = function(n)
         for _ = 1, n do
+            if s.delay then
+                s.delay = s.delay - 1
+                if s.delay == 0 and s.fault ~= 'never joined' then
+                    s.delay = nil
+                    s.join()
+                end
+            end
             env.CTrenchPauseTimer()
         end
     end
@@ -192,7 +208,7 @@ local function joints(s, id)
             table.insert(points[q + 1].links, { id = l.id, point = p })
         end
     end
-    if s.x then
+    if s.x and not s.delay then
         local north = s.x.facing < 180
         pair(s.w, 0, s.x, north and 0 or 1)
         pair(s.e, 1, s.x, north and 1 or 0)
@@ -202,6 +218,32 @@ local function joints(s, id)
     end
     return points
 end
+-- P201a positions and IDs through the first sale. After the gap the
+-- identities and timing are synthetic, including a different joint variant.
+local function sockets(s, west, east, left, right)
+    local objects, y = s.objects, -9179.9765625
+    if s.left then
+        objects[s.left], objects[s.right] = nil, nil
+    end
+    s.left, s.right = west, east
+    objects[west] = s.trench(west, 'TRENCH_CONNECTOR_' .. left, 2420.0078125, y)
+    objects[east] = s.trench(east, 'TRENCH_CONNECTOR_' .. right, 4339.984375, y)
+end
+local function open_gap(s)
+    sockets(s, 2079, 2078, '01_05', '01_02')
+    local objects = s.objects
+    if s.fault == 'missing end' then
+        objects[2078] = nil
+    elseif s.fault == 'not loose' then
+        objects[2079].name = 'TRENCH_CONNECTOR_02C_02'
+    elseif s.fault == 'duplicate' then
+        objects[2099] = s.trench(2099, objects[2078].name, objects[2078].x, objects[2078].y)
+    elseif s.fault == 'moved end' then
+        objects[2079].y = objects[2079].y + 0.001
+    elseif s.fault == 'outer lost' then
+        objects[81] = nil
+    end
+end
 local function bridge(s)
     local objects = s.objects
     local link = {}
@@ -210,7 +252,7 @@ local function bridge(s)
         if text:find('STOP') then
             s.stop = s.stop or text
         end
-        if text:find('Line stopped 103:') then
+        if text:find('Line stopped 82:') or text:find('Breach flank 82 ') then
             s.eastTrace = true
         end
         if text:find('Breach stopped scan') then
@@ -262,6 +304,7 @@ local function bridge(s)
             s.w.hp = 799
         end
         objects[id], s.x = nil, nil
+        open_gap(s)
         return true
     end
     link.Check_Structure_Placement = function(name, id)
@@ -276,9 +319,9 @@ local function bridge(s)
     end
 end
 local function built(s, turn, name, x, y, angle)
-    local id = 100 + s.creates
+    local id = ({ 76, 79, 82 })[s.creates] or (100 + s.creates)
     if s.sales == 1 and s.fault == 'reuse' then
-        id = 101
+        id = 76
     end
     local ref = s.trench(id, name, x, y)
     s.objects[id] = ref
@@ -291,8 +334,21 @@ local function built(s, turn, name, x, y, angle)
         s.e = ref
     end
     if s.creates == 3 then
-        for i = 1, 4 do
-            s.objects[30 + i] = s.trench(30 + i, 'TRENCH_CONNECTOR_01_02', 500 + 1920 * (i - 1), y)
+        s.objects[81] = s.trench(81, 'TRENCH_CONNECTOR_01_02', 499.98046875, y)
+        s.objects[83] = s.trench(83, 'TRENCH_CONNECTOR_01_05', 6260.015625, y)
+        sockets(s, 80, 84, '02C_02', '02C_02')
+    elseif s.sales > 0 then
+        s.delay = 10
+        s.join = function()
+            local west = 2100 + s.sales * 2
+            sockets(s, west, west + 1, '02C_02', '02C_01')
+            if s.fault == 'moved joint' then
+                s.objects[west].x = 2420
+            elseif s.fault == 'missing joint' then
+                s.objects[west] = nil
+            elseif s.fault == 'paid branch' and s.sales == 2 then
+                s.extra = true
+            end
         end
     end
     if turn and s.fault == 'occupied new' then
@@ -364,7 +420,7 @@ end
 local function field(fault)
     local s = start(fault)
     confirm(s.menu and s.last == 'X quoted / 80', s.stop or fault)
-    confirm(s.x.id == 101 and s.w.id == 102 and s.e.id == 103 and s.wounds == 1)
+    confirm(s.x.id == 76 and s.w.id == 79 and s.e.id == 82 and s.wounds == 1)
     return s
 end
 local function rehearse(fault)
@@ -466,10 +522,10 @@ local function interrupted()
             s.objects[91] = s.trench(91, 'FIRING_TRENCH_BASIC', 100, 9000)
         end,
         moved = function(s)
-            s.objects[31].x = 501
+            s.objects[81].x = 500
         end,
         replaced = function(s)
-            s.objects[32].id = 99
+            s.objects[83].id = 99
         end,
         occupied = function(s)
             s.x.occupied = true
@@ -478,7 +534,7 @@ local function interrupted()
             s.e.hp = 799
         end,
         partial = function(s)
-            s.objects[103] = nil
+            s.objects[82] = nil
         end,
     }
     for fault, attempt in pairs(cases) do
@@ -499,6 +555,11 @@ local function failed_rehearsals()
         'shaken',
         'enemy spend',
         'enemy build',
+        'missing end',
+        'moved end',
+        'not loose',
+        'duplicate',
+        'outer lost',
     }) do
         local s = rehearse(fault)
         s.wait(10)
@@ -506,6 +567,18 @@ local function failed_rehearsals()
         local requests = (fault == 'round' or fault == 'reuse') and 4 or 3
         confirm(s.stop and not s.release and s.sales == 1 and s.charges == 0 and s.creates == requests, fault)
     end
+end
+local function failed_joints()
+    for _, fault in ipairs({ 'never joined', 'moved joint', 'missing joint' }) do
+        local s = rehearse(fault)
+        s.wait(9)
+        confirm(not s.stop and not s.release, fault)
+        s.wait(1)
+        confirm(s.stop and not s.release and s.sales == 1 and s.charges == 0, fault)
+    end
+    local s = ready('paid branch')
+    s.wait(10)
+    confirm(s.stop and s.charges == 1 and s.sales == 2 and s.last == 'X STOP / no more orders')
 end
 local function failed_receipts()
     for _, fault in ipairs({ 'stop', 'stale', 'replay', 'early', 'wrong event' }) do
@@ -631,6 +704,7 @@ end
 refusals()
 interrupted()
 failed_rehearsals()
+failed_joints()
 failed_receipts()
 failed_turns()
 uncertain_turns()
