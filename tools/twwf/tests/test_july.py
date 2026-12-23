@@ -481,7 +481,7 @@ class Occupation(Sandbox):
 
     def test_fresh(self):
         for suffix in "abc":
-            self.assertEqual(self.enter("P210" + suffix, self.fresh, 0)(), 6601)
+            self.assertEqual(self.enter("P212" + suffix, self.fresh, 0)(), 6601)
         self.assertFalse(self.exe.exists())
         self.assertFalse(self.july.exists())
         with self.assertRaises(ValueError):
@@ -489,22 +489,24 @@ class Occupation(Sandbox):
 
     def test_no_fixture(self):
         for run, args in [
-            ("P210d", self.fresh),
+            ("P212d", self.fresh),
+            ("P210a", self.fresh),
+            ("P210c", self.fresh),
             ("P202d", self.fresh),
-            ("P210", self.fresh),
-            ("P210a", Turn.load),
-            ("P210b", ("--carryover-capture", NEW, "90")),
-            ("P210a", ("--carryover-test", "30")),
-            ("P210a", ("--carryover-test", "90", "90")),
-            ("P210a", ("--carryover-check", "90")),
+            ("P212", self.fresh),
+            ("P212a", Turn.load),
+            ("P212b", ("--carryover-capture", NEW, "90")),
+            ("P212a", ("--carryover-test", "30")),
+            ("P212a", ("--carryover-test", "90", "90")),
+            ("P212a", ("--carryover-check", "90")),
         ]:
             with self.assertRaises(ValueError):
                 self.enter(run, args, 2)()
         with self.assertRaises(ValueError):
-            self.enter("P210a", self.fresh, 2, kit=self.host / about.ARCHIVE)()
+            self.enter("P212a", self.fresh, 2, kit=self.host / about.ARCHIVE)()
         self.watch["pin_bytes"] = (about.SEAL + "\n").encode()
         with self.assertRaises(ValueError):
-            self.enter("P210c", self.fresh, 2, seal=about.SEAL)()
+            self.enter("P212c", self.fresh, 2, seal=about.SEAL)()
         self.watch["operation"] = "remove"
         self.assertEqual(self.watch["main"](), 6601)
 
