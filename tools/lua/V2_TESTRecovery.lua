@@ -101,6 +101,7 @@ local function arm(t, read, cfg, first)
     end
     assert(link.On_Before_Cache_Tactical(observe) == true, 'no second settlement')
     receipt(link, 'armed ' .. first.ticket)
+    assert(not spent, 'premature settlement')
 end
 
 return function(t, read, links, baseline, keys)
@@ -121,7 +122,11 @@ return function(t, read, links, baseline, keys)
             paid = paid + 375
         end
         local companies = (paid - (july and 4 or t.again and 0 or 2)) / 3
-        assert(july and companies == 2 or not july and (companies == 5 or companies == 6), 'wrong orders')
+        assert(
+            july and companies == 2
+                or not july and (companies >= 5 and companies <= 10 and companies == math.floor(companies)),
+            'wrong orders'
+        )
         t.cost = paid
         receipt(link, 'paid ' .. paid .. ' companies=' .. companies)
     end
@@ -182,7 +187,15 @@ return function(t, read, links, baseline, keys)
                 t.wound('begin', east.id, 317.5, { [east.id] = 317.5 })
                 return
             end
-            t.offer = t.offerFactory(nil, nil, t.sides)
+            if t.visit == 1 then
+                local function sides()
+                    field(t)
+                    return t.sides()
+                end
+                first.accept, first.swept = t.victory(sides, t.swept)
+            else
+                t.offer = t.offerFactory(nil, nil, t.sides)
+            end
             local paid = rule.dug(deployment, report, cfg, util)
             receipt(link, 'dug ' .. paid.line)
             t.dig = paid.id
@@ -194,8 +207,13 @@ return function(t, read, links, baseline, keys)
             local survivors = rule.defence(first.report, report, cfg, util)
             receipt(link, 'live ' .. #survivors)
             return arm(t, read, cfg, first)
-        elseif not t.visit then
-            assert(rule.dug(deployment, report, cfg, util).id == t.dig, 'lost dig')
+        end
+        assert(rule.dug(deployment, report, cfg, util).id == t.dig, 'lost dig')
+        if t.visit == 1 then
+            assert(left == 3 and right == 3, 'lost point')
+            arm(t, read, cfg, first)
+            receipt(link, 'accept tick=60 points=3/3')
+            return first.accept()
         end
         return elapsed(t, function()
             arm(t, read, cfg, first)

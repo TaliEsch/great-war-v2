@@ -225,6 +225,11 @@ files['tools/lua/V2_TESTFinish.lua'] = {
                               'Get_Current_Front_Battle_Count'}}}
 }
 
+files['tools/lua/V2_TESTVictory.lua'] = {
+    read_globals = {'ServerTacticalStrategicScriptEvent_Handler',
+        MapData = {fields = {'Override_Victory','Override_Victory_Value'}},
+        Phase01_ObjectiveObjects = {fields = {MainObjective = {fields = {'main_timer_count'}}}}}
+}
 files['tools/lua/V2_TESTOffer.lua'] = {
     read_globals = {'Create_Timer','Start_Timer','AIEventTest',
         Phase01_ObjectiveObjects = {fields = {MainObjective = {fields = {'main_timer_count'}}}}}

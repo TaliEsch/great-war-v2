@@ -135,6 +135,11 @@
     "rows": {
         "Misc": "{ListBoxText_Set_Text: fun(group: string, row: string, text: string, translate: boolean), ListBoxText_Add_Text: (fun(group: string, text: string, translate: boolean): string), ListBoxText_Set_Hidden: fun(group: string, hide: boolean), TextControl_Set_Hidden: fun(group: string, hide: boolean)}"
     },
+    "victory": {
+        "Phase01_ObjectiveObjects": "{MainObjective: {main_timer_count: number}}",
+        "MapData": "{Override_Victory?: boolean, Override_Victory_Value?: integer}",
+        "ServerTacticalStrategicScriptEvent_Handler": "fun(data: {ScriptString: 'HARDCHOICE_AI_SURRENDER_00_Choice_02_Continue'})"
+    },
     "offer": {
         "Phase01_ObjectiveObjects": "{MainObjective: {main_timer_count: number}}",
         "Create_Timer": "fun(): userdata?",

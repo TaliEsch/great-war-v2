@@ -171,6 +171,44 @@ local function territory(link, report, runtime, cfg)
     end)
 end
 
+-- The projected wound can move to either neighbour at Begin. Never choose
+-- a new subject once the clock has started, or accept an occupied proxy.
+local function live_control(link, first, report, runtime, cfg)
+    local rule = runtime.modules[1].rule
+    local strip = rule.strip(first.report, report, cfg, runtime.util)
+    local marked = rule.original(first.report, cfg, runtime.util)
+    for _, site in ipairs(strip) do
+        local work = site.final
+        if work.id == marked.id then
+            assert(work.side == 'F2' and not work.occupied, 'lost X control')
+            assert(work.hp == cfg.controlHP and work.maximum == 800, 'changed X wound')
+            assert(link.Log('INFO', 'C2 witness ' .. work.line) == true, 'lost witness')
+            return
+        end
+    end
+    error('missing live control')
+end
+
+local function live_gate(link, read, first, runtime, cfg, ticket, links, closed)
+    if cfg.roster then
+        local ok, paint = pcall(territory, link, first.report, runtime, cfg)
+        if ok then
+            first.paint = paint
+        else
+            pcall(link.Log, 'INFO', 'C2 claims failed')
+        end
+        if cfg.ornes then
+            return function()
+                assert(not closed() and first.paint, 'not armed')
+                local report, text = capture(link, read, runtime, cfg, ticket, links)
+                live_control(link, first, report, runtime, cfg)
+                assert(not closed(), 'no live strip')
+                assert(link.Log('INFO', 'C2 live ' .. text:match('^[^\n]+')) == true, 'missing census')
+            end
+        end
+    end
+end
+
 local function arm(link, read, sides, swept, wound, links, deployment)
     local runtime, _, cfg = require('MapScripts.V2_TESTSettlement').start(require, 'carry')
     assert((cfg.connected or cfg.roster) == (links ~= nil), 'wrong link reader')
@@ -222,14 +260,9 @@ local function arm(link, read, sides, swept, wound, links, deployment)
         wound('begin', site.id, cfg.controlHP)
     end
     ready = true
-    if cfg.roster then
-        local ok, paint = pcall(territory, link, first.report, runtime, cfg)
-        if ok then
-            first.paint = paint
-        else
-            pcall(link.Log, 'INFO', 'C2 claims failed')
-        end
-    end
+    return live_gate(link, read, first, runtime, cfg, ticket, links, function()
+        return spent
+    end)
 end
 
 local function lookup(link, key)
@@ -317,8 +350,51 @@ local function home(read, wound, control)
     end
 end
 
+-- The finish wrapper calls begin only after the stock Battle phase and
+-- its fresh May identity checks. Missing dispatch is never an offer.
+local function setup(victory, read, swept, wound, links)
+    local fire
+    local function guarded(run, ...)
+        local ok, why = pcall(run, ...)
+        if not ok then
+            local reason = type(why) == 'string' and why:sub(-80):gsub('[^%w _.:-]', '?') or 'unknown'
+            pcall(V2Engine.Log, 'INFO', 'C2 setup stopped ' .. reason)
+        end
+    end
+    local function check(phase)
+        if phase == 'begin' then
+            return true
+        end
+        local run = fire
+        fire = nil
+        if run then
+            guarded(run)
+        end
+    end
+    local function begin(sides)
+        local link = assert(V2Engine, 'missing bridge')
+        assert(type(swept) == 'function', 'missing sweep')
+        local accept, earned = victory(sides, swept)
+        local live = assert(arm(link, read, sides, earned, wound, links), 'wrong setup')
+        fire = function()
+            live()
+            assert(link.Log('INFO', 'C2 accept tick=60 points=3/3') == true, 'lost dispatch')
+            accept()
+        end
+    end
+    require('MapScripts.V2_TESTDeploy')(check, nil, 'setup')
+    return function(_, _, sides)
+        if type(V2Engine) == 'table' then
+            guarded(begin, sides)
+        end
+    end
+end
+
 -- Preserve the same surrender offer as E62, even if the census cannot run.
 return function(offer, read, swept, wound, links, control)
+    if control == 'setup' then
+        return setup(offer, read, swept, wound, links)
+    end
     if control == 'recovery' then
         return capture, collect
     end

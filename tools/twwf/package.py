@@ -963,7 +963,7 @@ WALLET_GUIDE = "docs/tests/wallet.md"
 TEST_GUIDE = "docs/tests/fast-return.md"
 REVISIT_GUIDE = "docs/tests/revisit.md"
 LANDING_GUIDE = "docs/tests/landing.md"
-ORNES_GUIDE = "docs/tests/old-line.md"
+ORNES_GUIDE = "docs/tests/setup-win.md"
 RECOVERY_GUIDE = "docs/tests/recovery.md"
 ADVANCE_GUIDE = "docs/tests/advance.md"
 DAMAGE_GUIDE = "docs/tests/damage.md"
@@ -1845,6 +1845,16 @@ def _ornes(rev, files):
     """Same manager identity as June. Extend the network probe by one instance."""
     folder = LUA + "MapScripts/"
     data = LUA + "V2/Mechanics/carryData.lua"
+    victory = "tools/lua/V2_TESTVictory.lua"
+    files[folder + Path(victory).name] = snapshot(rev, [victory])[victory]
+    del files[folder + "V2_TESTOffer.lua"]
+    a = folder + "V2_FrontA.lua"
+    for old, new in (
+        (b"require('MapScripts.V2_TESTOffer')", b"require('MapScripts.V2_TESTVictory')"),
+        (b"require('MapScripts.V2_TESTLinks'))", b"require('MapScripts.V2_TESTLinks'),'setup')"),
+    ):
+        require(files[a].count(old) == 1)
+        files[a] = files[a].replace(old, new)
     flag = b"ornes = false,"
     require(files[data].count(flag) == 1)
     files[data] = files[data].replace(flag, b"ornes = true,")
