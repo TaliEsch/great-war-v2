@@ -236,11 +236,6 @@ signal_isolate_group() {
 # Keep the guard until a late mod restart or pending launch can no longer race teardown.
 drain() {
     local quiet=$SECONDS stop=$SECONDS force=$safety_failed rc=0 isolate_term=
-    # If STOP or safety abort arrived before link-inner published, ask game-isolate to shut down cleanly.
-    if [[ -z $pinned_np && -n $isolate ]] && isolate_group_alive; then
-        kill -TERM "$isolate" 2>/dev/null || :
-        isolate_term=$SECONDS
-    fi
     while (( SECONDS - stop < 180 )); do
         rc=0
         active "$client" || rc=$?
@@ -282,6 +277,7 @@ drain() {
 teardown_isolation() {
     local wait_end sigkilled=0
     stop_markers
+    isolate_pgrp_observed || :
     if [[ -n $pinned_np ]]; then
         if anchor_owned "$pinned_np" "$pinned_start" "$pinned_net_ino"; then
             kill -TERM "$pinned_np" 2>/dev/null || :
@@ -433,6 +429,7 @@ isolate=$!
 markers=$!
 while :; do
     check_operator
+    isolate_pgrp_observed || :
     safe || { safety_failed=1; echo 'game stopped: readiness lost'; exit 75; }
     if active "$client"; then
         if (( ! started )); then

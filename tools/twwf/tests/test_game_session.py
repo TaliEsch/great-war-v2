@@ -638,6 +638,25 @@ wait "$child"
         self.assertIn("-KILL", events)
         self.assertEqual(events[-3:], ["remove", "restore", "check"])
 
+    def test_early_abort_after_net_published_latches_and_kills_client(self):
+        # If thermal/safety abort fires after link-inner writes .game-session-net but before
+        # the main loop latches pinned_np, drain() must latch it first and kill the client.
+        ready_script = self.root / "game-ready"
+        ready_script.write_text(
+            ready_script.read_text().replace(
+                '[[ $n != "${STOP_AT:-0}" ]]',
+                'if [[ $n == "${STOP_AT:-0}" ]]; then '
+                "for _ in $(seq 1 40); do [[ -f .game-session-net ]] && break; sleep 0.05; done; "
+                "exit 1; fi",
+            )
+        )
+        result, events = self.play(STOP_AT="3", DRAIN="lingering")
+        self.assertEqual(result.returncode, 75)
+        self.assertIn("-KILL", events)
+        self.assertIn("restoration confirmed", result.stdout)
+        self.assertEqual(events[-3:], ["remove", "restore", "check"])
+        self.assertFalse((self.root / ".game-session-net").exists())
+
     def test_stuck_isolate_requiring_sigkill_retains_markers_and_kills_group(self):
         # A launcher ignoring SIGTERM in its own process group must be SIGKILLed as a group
         # and fail closed, retaining all isolation/guard markers without restoring saves.
