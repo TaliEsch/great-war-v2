@@ -1472,6 +1472,10 @@ end
 
 -- Only the stock east-west pairs. Oblique variants remain in the survey,
 -- but their opposite footprints and socket order have not been confirmed.
+---@param work V2CarryWork
+---@param heading string
+---@param chain {south:number, north:number}
+---@return string?, number?
 function rule.opposite(work, heading, chain)
     if work.occupied ~= false or work.maximum ~= 800 or work.hp <= 0 or work.hp > work.maximum then
         return
@@ -1601,12 +1605,21 @@ local function handover(sites, cfg, rows, util, player)
     }
 end
 
+---@class V2CarrySeat
+---@field player integer
+---@field side string
+---@field heading string
+---@field works table<integer,V2CarryWork>
+---@field changed fun(id:integer, measured:{id:integer,line:string}, turned:boolean):boolean
+---@field begin fun(report:V2CarryReport):table<integer,V2CarryWork>
+
 -- Separate path for a human deployment. Settlement spends the old muster;
 -- after a sale its stable-ID battle check would refer to the retired work.
 ---@param sites V2SharedGround
 ---@param cfg V2CarryData
 ---@param util V2Util
 ---@param player integer
+---@return fun(phase:string, rows:table<integer,string>):integer?, number?, number?, V2CarrySeat?
 function rule.delivery(sites, cfg, util, player)
     assert(cfg.verdun or cfg.depth == 1 and cfg.shift == cfg.advance, 'not an advance')
     -- A player also has a signed engine handle with the invalid sentinel.
