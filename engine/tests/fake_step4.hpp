@@ -1241,18 +1241,34 @@ inline bool register_and_trigger_before_cache(fake_step3::FakeVm& vm) {
     return true;
 }
 
+struct ScopedArgs {
+    bool allow = false;
+    double region = 0.0;
+    double depth = 0.0;
+    const char* side = "ALLIED";
+};
+
+inline std::array<fake_step3::FakeVal, 4> make_scoped_recreate_args(ScopedArgs a) {
+    return {
+        {
+            {.type = bridge::kLuaTBoolean, .bool_val = a.allow ? 1 : 0},
+            {.type = bridge::kLuaTNumber, .num_val = a.region},
+            {.type = bridge::kLuaTNumber, .num_val = a.depth},
+            fake_step3::make_str(a.side),
+        },
+    };
+}
+
 inline int verify_step4_log_only(fake_step3::FakeVm& vm) {
     using fake_step3::FakeVal;
     const FakeVal f_val{.type = bridge::kLuaTBoolean, .bool_val = 0};
-    const std::array<FakeVal, 3> scoped_args = {
-        {
-            {.type = bridge::kLuaTBoolean, .bool_val = 0},
-            {.type = bridge::kLuaTNumber, .num_val = 20.0},
-            {.type = bridge::kLuaTNumber, .num_val = 2.0},
-        },
-    };
+    const auto allied_args =
+        make_scoped_recreate_args({.allow = false, .region = 20.0, .depth = 2.0, .side = "ALLIED"});
+    const auto german_args =
+        make_scoped_recreate_args({.allow = false, .region = 19.0, .depth = 2.0, .side = "GERMAN"});
     if (!expect_err_prefix(vm, "Set_Native_Recreate", &f_val, 1, "ERR_LOG_ONLY") ||
-        !expect_err_prefix(vm, "Set_Native_Recreate", scoped_args.data(), 3, "ERR_LOG_ONLY")) {
+        !expect_err_prefix(vm, "Set_Native_Recreate", allied_args.data(), 4, "ERR_LOG_ONLY") ||
+        !expect_err_prefix(vm, "Set_Native_Recreate", german_args.data(), 4, "ERR_LOG_ONLY")) {
         return 66;
     }
     const auto hp_args = make_hp_args(10.0, 400.0);
@@ -1342,25 +1358,39 @@ inline int verify_step4_tactical_return(fake_step3::FakeVm& vm) {
     return verify_step4_manual_load_resets(vm);
 }
 
-inline std::array<fake_step3::FakeVal, 3> make_scoped_recreate_args(bool allow, double region, double depth) {
-    return {
+inline int verify_step4_scoped_args(fake_step3::FakeVm& vm) {
+    const auto base = make_scoped_recreate_args({.allow = false, .region = 20.0, .depth = 2.0, .side = "ALLIED"});
+    const auto bad_true = make_scoped_recreate_args({.allow = true, .region = 20.0, .depth = 2.0, .side = "ALLIED"});
+    const auto bad_depth = make_scoped_recreate_args({.allow = false, .region = 20.0, .depth = 1.0, .side = "ALLIED"});
+    const auto bad_region = make_scoped_recreate_args({.allow = false, .region = 0.0, .depth = 2.0, .side = "ALLIED"});
+    const auto bad_any = make_scoped_recreate_args({.allow = false, .region = 20.0, .depth = 2.0, .side = "ANY"});
+    const auto bad_case = make_scoped_recreate_args({.allow = false, .region = 20.0, .depth = 2.0, .side = "allied"});
+    const auto bad_side = make_scoped_recreate_args({.allow = false, .region = 20.0, .depth = 2.0, .side = "FRENCH"});
+    const auto bad_empty = make_scoped_recreate_args({.allow = false, .region = 20.0, .depth = 2.0, .side = ""});
+    std::array<fake_step3::FakeVal, 4> bad_side_type = base;
+    bad_side_type[3] = {.type = bridge::kLuaTNumber, .num_val = 1.0};
+    const std::array<fake_step3::FakeVal, 5> too_many = {
         {
-            {.type = bridge::kLuaTBoolean, .bool_val = allow ? 1 : 0},
-            {.type = bridge::kLuaTNumber, .num_val = region},
-            {.type = bridge::kLuaTNumber, .num_val = depth},
+            base[0],
+            base[1],
+            base[2],
+            base[3],
+            {.type = bridge::kLuaTNumber, .num_val = 1.0},
         },
     };
-}
-
-inline int verify_step4_scoped_args(fake_step3::FakeVm& vm) {
-    const auto bad_count = make_scoped_recreate_args(false, 20.0, 2.0);
-    const auto bad_true = make_scoped_recreate_args(true, 20.0, 2.0);
-    const auto bad_depth = make_scoped_recreate_args(false, 20.0, 1.0);
-    const auto bad_region = make_scoped_recreate_args(false, 0.0, 2.0);
-    if (!expect_err_prefix(vm, "Set_Native_Recreate", bad_count.data(), 2, "ERR_ARG_COUNT") ||
+    if (!expect_err_prefix(vm, "Set_Native_Recreate", base.data(), 2, "ERR_ARG_COUNT") ||
+        !expect_err_prefix(vm, "Set_Native_Recreate", too_many.data(), 5, "ERR_ARG_COUNT") ||
         !expect_err_prefix(vm, "Set_Native_Recreate", bad_true.data(), 3, "ERR_ARG_RANGE") ||
+        !expect_err_prefix(vm, "Set_Native_Recreate", bad_true.data(), 4, "ERR_ARG_RANGE") ||
         !expect_err_prefix(vm, "Set_Native_Recreate", bad_depth.data(), 3, "ERR_ARG_RANGE") ||
-        !expect_err_prefix(vm, "Set_Native_Recreate", bad_region.data(), 3, "ERR_ARG_VALUE")) {
+        !expect_err_prefix(vm, "Set_Native_Recreate", bad_depth.data(), 4, "ERR_ARG_RANGE") ||
+        !expect_err_prefix(vm, "Set_Native_Recreate", bad_region.data(), 3, "ERR_ARG_VALUE") ||
+        !expect_err_prefix(vm, "Set_Native_Recreate", bad_region.data(), 4, "ERR_ARG_VALUE") ||
+        !expect_err_prefix(vm, "Set_Native_Recreate", bad_side_type.data(), 4, "ERR_ARG_TYPE") ||
+        !expect_err_prefix(vm, "Set_Native_Recreate", bad_any.data(), 4, "ERR_ARG_VALUE") ||
+        !expect_err_prefix(vm, "Set_Native_Recreate", bad_case.data(), 4, "ERR_ARG_VALUE") ||
+        !expect_err_prefix(vm, "Set_Native_Recreate", bad_side.data(), 4, "ERR_ARG_VALUE") ||
+        !expect_err_prefix(vm, "Set_Native_Recreate", bad_empty.data(), 4, "ERR_ARG_VALUE")) {
         return 89;
     }
     return 0;
@@ -1369,14 +1399,15 @@ inline int verify_step4_scoped_args(fake_step3::FakeVm& vm) {
 struct ScopedProbe {
     double region = 0.0;
     double depth = 0.0;
+    const char* side = "ALLIED";
     bool do_launch = false;
     std::uint32_t obj_id = 0;
     std::uint32_t front = 0;
 };
 
 inline bool arm_and_run_scoped_recreate(fake_step3::FakeVm& vm, ScopedProbe p) {
-    const auto args = make_scoped_recreate_args(false, p.region, p.depth);
-    if (!expect_bool_res(vm, "Set_Native_Recreate", args.data(), 3, true)) {
+    const auto args = make_scoped_recreate_args({.allow = false, .region = p.region, .depth = p.depth, .side = p.side});
+    if (!expect_bool_res(vm, "Set_Native_Recreate", args.data(), 4, true)) {
         return false;
     }
     if (p.do_launch) {
@@ -1388,31 +1419,37 @@ inline bool arm_and_run_scoped_recreate(fake_step3::FakeVm& vm, ScopedProbe p) {
 
 inline int verify_step4_scoped_mismatches(fake_step3::FakeVm& vm, int base_calls) {
     Step4World& w = world4();
-    // Mismatched region refuses AND consumes stale request.
-    const ScopedProbe mis_region{.region = 32.0, .depth = 2.0, .do_launch = true, .obj_id = 101U, .front = 1U};
-    if (!arm_and_run_scoped_recreate(vm, mis_region) || w.recreate_calls != base_calls + 2) {
-        return 94;
+    // Each probe must refuse suppression (incrementing recreate_calls) AND consume its request:
+    // 1) Wrong side (GERMAN requested, ALLIED launch)
+    // 2) Wrong side (ALLIED requested, GERMAN launch)
+    // 3) Mismatched region
+    // 4) Non-overridden depth=1 Allied launch
+    // 5) Non-overridden depth=2 German launch
+    const std::array<ScopedProbe, 5> mismatches = {
+        {
+            {.region = 20.0, .depth = 2.0, .side = "GERMAN", .do_launch = true, .obj_id = 101U, .front = 1U},
+            {.region = 19.0, .depth = 2.0, .side = "ALLIED", .do_launch = true, .obj_id = 202U, .front = 0U},
+            {.region = 32.0, .depth = 2.0, .side = "ALLIED", .do_launch = true, .obj_id = 101U, .front = 1U},
+            {.region = 32.0, .depth = 2.0, .side = "ALLIED", .do_launch = true, .obj_id = 101U, .front = 0U},
+            {.region = 20.0, .depth = 2.0, .side = "GERMAN", .do_launch = true, .obj_id = 202U, .front = 1U},
+        },
+    };
+    int expected_calls = base_calls + 2;
+    for (std::size_t i = 0; i < mismatches.size(); ++i) {
+        ++expected_calls;
+        if (!arm_and_run_scoped_recreate(vm, mismatches[i]) || w.recreate_calls != expected_calls) {
+            return 93 + static_cast<int>(i);
+        }
     }
     // Missing launch record refuses and consumes; subsequent matching launch must not suppress.
-    const ScopedProbe stale_req{.region = 20.0, .depth = 2.0, .do_launch = false};
-    if (!arm_and_run_scoped_recreate(vm, stale_req) || w.recreate_calls != base_calls + 3) {
-        return 96;
+    const ScopedProbe stale_req{.region = 20.0, .depth = 2.0, .side = "ALLIED", .do_launch = false};
+    ++expected_calls;
+    if (!arm_and_run_scoped_recreate(vm, stale_req) || w.recreate_calls != expected_calls) {
+        return 98;
     }
     static_cast<void>(fake_step1::call_stage<4>(101U, 1U));
     fake_recreate_front_state(&w.instance);
-    if (w.recreate_calls != base_calls + 4) {
-        return 97;
-    }
-    // Non-overridden depth=1 launch and German launch both refuse and consume.
-    const ScopedProbe depth1{.region = 32.0, .depth = 2.0, .do_launch = true, .obj_id = 101U, .front = 0U};
-    if (!arm_and_run_scoped_recreate(vm, depth1) || w.recreate_calls != base_calls + 5) {
-        return 99;
-    }
-    const ScopedProbe german{.region = 19.0, .depth = 2.0, .do_launch = true, .obj_id = 202U, .front = 0U};
-    if (!arm_and_run_scoped_recreate(vm, german) || w.recreate_calls != base_calls + 6) {
-        return 101;
-    }
-    return 0;
+    return w.recreate_calls == expected_calls + 1 ? 0 : 99;
 }
 
 inline int verify_step4_scoped_recreate(fake_step3::FakeVm& vm) {
@@ -1421,8 +1458,16 @@ inline int verify_step4_scoped_recreate(fake_step3::FakeVm& vm) {
     }
     Step4World& w = world4();
     const int base_calls = w.recreate_calls;
-    const ScopedProbe match{.region = 20.0, .depth = 2.0, .do_launch = true, .obj_id = 101U, .front = 1U};
-    if (!arm_and_run_scoped_recreate(vm, match) || w.recreate_calls != base_calls) {
+    // Matching Allied override suppresses once, then auto-resets.
+    const ScopedProbe match_a = {
+        .region = 20.0,
+        .depth = 2.0,
+        .side = "ALLIED",
+        .do_launch = true,
+        .obj_id = 101U,
+        .front = 1U,
+    };
+    if (!arm_and_run_scoped_recreate(vm, match_a) || w.recreate_calls != base_calls) {
         return 91;
     }
     static_cast<void>(fake_step1::call_stage<4>(101U, 1U));
@@ -1430,7 +1475,43 @@ inline int verify_step4_scoped_recreate(fake_step3::FakeVm& vm) {
     if (w.recreate_calls != base_calls + 1) {
         return 92;
     }
-    return verify_step4_scoped_mismatches(vm, base_calls);
+    // Matching German override suppresses once, then auto-resets.
+    const ScopedProbe match_g = {
+        .region = 19.0,
+        .depth = 2.0,
+        .side = "GERMAN",
+        .do_launch = true,
+        .obj_id = 202U,
+        .front = 0U,
+    };
+    if (!arm_and_run_scoped_recreate(vm, match_g) || w.recreate_calls != base_calls + 1) {
+        return 102;
+    }
+    static_cast<void>(fake_step1::call_stage<4>(202U, 0U));
+    fake_recreate_front_state(&w.instance);
+    if (w.recreate_calls != base_calls + 2) {
+        return 103;
+    }
+    // Legacy 3-argument form stays strictly Allied-only: suppresses Allied (20,2) once, refuses German (19,2).
+    const auto legacy_a = make_scoped_recreate_args({.allow = false, .region = 20.0, .depth = 2.0});
+    if (!expect_bool_res(vm, "Set_Native_Recreate", legacy_a.data(), 3, true)) {
+        return 104;
+    }
+    static_cast<void>(fake_step1::call_stage<4>(101U, 1U));
+    fake_recreate_front_state(&w.instance);
+    if (w.recreate_calls != base_calls + 2) {
+        return 105;
+    }
+    const auto legacy_g = make_scoped_recreate_args({.allow = false, .region = 19.0, .depth = 2.0});
+    if (!expect_bool_res(vm, "Set_Native_Recreate", legacy_g.data(), 3, true)) {
+        return 106;
+    }
+    static_cast<void>(fake_step1::call_stage<4>(202U, 0U));
+    fake_recreate_front_state(&w.instance);
+    if (w.recreate_calls != base_calls + 3) {
+        return 107;
+    }
+    return verify_step4_scoped_mismatches(vm, base_calls + 1);
 }
 
 inline int verify_step4_mutations_and_return(fake_step3::FakeVm& vm) {

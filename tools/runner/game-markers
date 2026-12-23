@@ -21,8 +21,10 @@ def mark(message):
 
 
 def client():
+    pid = str(os.getpid())
+    os.stat(f"/proc/{pid}/ns/net")
     result = subprocess.run(
-        ["pgrep", "-f", r"[C]lientG64\.exe "],
+        ["pgrep", "--ns", pid, "--nslist", "net", "-u", str(os.getuid()), "-f", r"[C]lientG64\.exe "],
         timeout=3,
         check=False,
         stdin=subprocess.DEVNULL,

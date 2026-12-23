@@ -82,6 +82,8 @@ constexpr DWORD kMaxScopedRegion = 32766UL;
 constexpr DWORD kMaxScopedDepth = 16UL;
 constexpr std::uint64_t kRecreateAllowBit = 1ULL;
 constexpr std::uint64_t kRecreateScopedBit = 2ULL;
+constexpr unsigned kRecreateFactionShift = 2U;
+constexpr std::uint64_t kRecreateFactionMask = 3ULL;
 constexpr std::uint64_t kLaunchValidBit = 1ULL;
 constexpr std::uint64_t kLaunchOverrideBit = 2ULL;
 constexpr unsigned kLaunchFactionShift = 2U;
@@ -97,6 +99,7 @@ constexpr std::uint64_t pack_recreate_req(RecreateReq req) {
     }
     std::uint64_t bits = req.scoped ? kRecreateScopedBit : 0ULL;
     if (req.scoped) {
+        bits |= (static_cast<std::uint64_t>(req.faction) & kRecreateFactionMask) << kRecreateFactionShift;
         bits |= (static_cast<std::uint64_t>(req.region) & kPackedRegionMask) << kPackedRegionShift;
         bits |= (static_cast<std::uint64_t>(req.depth) & kPackedDepthMask) << kPackedDepthShift;
     }
@@ -107,6 +110,7 @@ constexpr RecreateReq unpack_recreate_req(std::uint64_t bits) {
     return {
         .allow = (bits & kRecreateAllowBit) != 0ULL,
         .scoped = (bits & kRecreateScopedBit) != 0ULL,
+        .faction = static_cast<maps::FactionKey>((bits >> kRecreateFactionShift) & kRecreateFactionMask),
         .region = static_cast<DWORD>((bits >> kPackedRegionShift) & kPackedRegionMask),
         .depth = static_cast<DWORD>((bits >> kPackedDepthShift) & kPackedDepthMask),
     };
@@ -364,23 +368,25 @@ bool read_damageable_sample(const CarryoverState& st, const void* comp, HealthSa
 
 constexpr bool valid_recreate_req(RecreateReq req) {
     if (req.allow) {
-        return !req.scoped;
+        return !req.scoped && req.faction == maps::FactionKey::kAny;
     }
     if (!req.scoped) {
-        return true;
+        return req.faction == maps::FactionKey::kAny;
     }
-    return req.region >= 1UL && req.region <= kMaxScopedRegion &&
+    const bool valid_faction = req.faction == maps::FactionKey::kAllied || req.faction == maps::FactionKey::kGerman;
+    return valid_faction && req.region >= 1UL && req.region <= kMaxScopedRegion &&
            req.depth >= static_cast<DWORD>(maps::kMinSwapDepth) && req.depth <= kMaxScopedDepth;
 }
 
 void log_native_recreate(RecreateReq req, bool dry) {
     const int dry_i = dry ? 1 : 0;
     const int allow_i = req.allow ? 1 : 0;
-    std::array<char, 160> msg{};
+    std::array<char, 192> msg{};
     const int n =
         req.scoped ? _snprintf(msg.data(), msg.size(),
-                               "event=df_native_recreate dry_run=%d allow=0 target_region=%lu target_depth=%lu", dry_i,
-                               req.region, req.depth)
+                               "event=df_native_recreate dry_run=%d allow=0 target_region=%lu target_depth=%lu "
+                               "target_faction=%s",
+                               dry_i, req.region, req.depth, launch_faction_name(req.faction))
                    : _snprintf(msg.data(), msg.size(), "event=df_native_recreate dry_run=%d allow=%d", dry_i, allow_i);
     if (n > 0 && std::cmp_less(n, msg.size())) {
         emit_event({msg.data(), static_cast<std::size_t>(n)});
@@ -1278,26 +1284,28 @@ void op_set_before_cache_notify(BeforeCacheNotifyFn fn) {
 }
 
 bool handle_scoped_recreate(const CarryoverState& st, RecreateReq req, TacticalLaunchInfo launch) {
-    const bool matched = launch.valid && launch.overridden && launch.faction == maps::FactionKey::kAllied &&
+    const bool matched = launch.valid && launch.overridden && launch.faction == req.faction &&
                          std::cmp_equal(launch.region, req.region) && std::cmp_equal(launch.depth, req.depth);
-    const char* fac = launch_faction_name(launch.faction);
-    std::array<char, 224> msg{};
+    const char* target_fac = launch_faction_name(req.faction);
+    const char* actual_fac = launch_faction_name(launch.faction);
+    std::array<char, 256> msg{};
     if (!matched) {
         const int n =
             _snprintf(msg.data(), msg.size(),
                       "event=df_recreate suppressed=0 reason=scope_mismatch target_region=%lu target_depth=%lu "
-                      "actual_valid=%d actual_region=%ld actual_depth=%ld actual_faction=%s actual_override=%d",
-                      req.region, req.depth, launch.valid ? 1 : 0, static_cast<long>(launch.region),
-                      static_cast<long>(launch.depth), fac, launch.overridden ? 1 : 0);
+                      "target_faction=%s actual_valid=%d actual_region=%ld actual_depth=%ld actual_faction=%s "
+                      "actual_override=%d",
+                      req.region, req.depth, target_fac, launch.valid ? 1 : 0, static_cast<long>(launch.region),
+                      static_cast<long>(launch.depth), actual_fac, launch.overridden ? 1 : 0);
         emit_fmt_event(msg.data(), n, msg.size());
         return false;
     }
     const bool dry = st.spec.log_only != 0UL;
     const int n = _snprintf(msg.data(), msg.size(),
-                            "event=df_recreate suppressed=%d%s target_region=%lu target_depth=%lu "
+                            "event=df_recreate suppressed=%d%s target_region=%lu target_depth=%lu target_faction=%s "
                             "actual_region=%ld actual_depth=%ld actual_faction=%s actual_override=1",
-                            dry ? 0 : 1, dry ? " dry_run=1" : "", req.region, req.depth,
-                            static_cast<long>(launch.region), static_cast<long>(launch.depth), fac);
+                            dry ? 0 : 1, dry ? " dry_run=1" : "", req.region, req.depth, target_fac,
+                            static_cast<long>(launch.region), static_cast<long>(launch.depth), actual_fac);
     emit_fmt_event(msg.data(), n, msg.size());
     return !dry;
 }
