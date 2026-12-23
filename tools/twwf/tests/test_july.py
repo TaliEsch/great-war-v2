@@ -67,6 +67,13 @@ class Sandbox(unittest.TestCase):
             f"ACF=${{TWWF_ACF:-{self.manifest}}}\n"
         ).encode()
 
+    def install_pair(self, script, extension):
+        self.exe.chmod(0o500)
+        self.session.write_bytes(script)
+        self.session.chmod(0o500)
+        self.compile_watch(extension)
+        self.watch["pin_bytes"] = self.pin.read_bytes()
+
     def compile_watch(self, extension):
         self.watch = dict(
             require=ids.require,
@@ -280,7 +287,7 @@ class Listed(Sandbox):
         self.dst = self.store / self.slot
         self.load = ("--carryover-load", self.slot, "75")
         self.fresh = ("--carryover-capture", self.slot, self.minutes)
-        script_in = LISTED_SESSION.replace(PUSH.encode(), self.slot.encode())
+        script_in = (TURN_SESSION if self.hold else LISTED_SESSION).replace(PUSH.encode(), self.slot.encode())
         extension_in = TURN_EXTENSION if self.hold else WINDOW_EXTENSION
         self.kit = self.host / (listed.HOLD_ARCHIVE if self.hold else listed.ARCHIVE)
         self.kit.write_bytes(KIT)
@@ -297,11 +304,7 @@ class Listed(Sandbox):
         ):
             self.exe.write_bytes(listed.fixture(roots, hold=self.hold))
             script, extension = listed.guards(script_in, extension_in, hold=self.hold)
-        self.exe.chmod(0o500)
-        self.session.write_bytes(script)
-        self.session.chmod(0o500)
-        self.compile_watch(extension)
-        self.watch["pin_bytes"] = self.pin.read_bytes()
+        self.install_pair(script, extension)
 
     def test_windows(self):
         for suffix in "abc":
@@ -397,6 +400,7 @@ class Hold(Listed):
     def test_single_seal(self):
         for run, flags in [
             ("P135a", self.fresh),
+            ("P211a", ("--carryover-test", "30")),
             ("P211b", (self.fresh[0], PUSH, "90")),
             ("P211c", (self.fresh[0], self.slot, "75")),
             ("P211d", (self.load[0], self.slot, "90")),
@@ -447,11 +451,7 @@ class Turn(Sandbox):
         ):
             self.exe.write_bytes(about.fixture(roots))
             script, extension = about.guards(TURN_SESSION, TURN_EXTENSION)
-        self.exe.chmod(0o500)
-        self.session.write_bytes(script)
-        self.session.chmod(0o500)
-        self.compile_watch(extension)
-        self.watch["pin_bytes"] = self.pin.read_bytes()
+        self.install_pair(script, extension)
 
     def test_windows(self):
         for suffix in "abcdef":
