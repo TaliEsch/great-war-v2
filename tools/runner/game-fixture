@@ -192,9 +192,9 @@ def capture(stack, fixtures, name, folder, snapshot: Snapshot):
         cleanup.pop_all()
 
 
-def import_save(stack, fixtures, name, user, snapshot: Snapshot):
-    """Validate the original six fields and the only save before making it visible."""
-    build, zip_hash = snapshot.binding_key
+def metadata(stack, fixtures, name, binding_key):
+    """Validate the six-field receipt and single slot without opening a destination."""
+    build, zip_hash = binding_key
     fixture = directory(stack, name, fixtures, private=True)
     with regular(fixture, "meta.txt", private=True) as meta:
         raw = meta.read(MAX_META_BYTES + 1)
@@ -207,6 +207,12 @@ def import_save(stack, fixtures, name, user, snapshot: Snapshot):
     require(match, "metadata, game build or TEST archive mismatch")
     save, expected = match.groups()
     require(set(os.listdir(fixture)) == {"meta.txt", save}, "ambiguous fixture")
+    return fixture, save, expected, hashlib.sha256(raw).hexdigest()
+
+
+def import_save(stack, fixtures, name, user, snapshot: Snapshot):
+    """Validate the original six fields and the only save before making it visible."""
+    fixture, save, expected, _ = metadata(stack, fixtures, name, snapshot.binding_key)
     require(save.casefold() not in snapshot.previous, "slot present in snapshot")
     with regular(fixture, save, private=True) as src:
         require(digest(src) == expected, "fixture changed")
