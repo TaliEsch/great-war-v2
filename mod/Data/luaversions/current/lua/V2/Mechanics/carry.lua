@@ -1516,7 +1516,7 @@ function rule.detachment(rows, cfg, util)
     for key, row in pairs(expected(false, false, line[2].id, 3380, y)) do
         assert(rows[key] == row, 'not the captured wound')
     end
-    local function compare(readings, target, staffed)
+    local function lineup(readings, target, staffed)
         for key, before in pairs(original) do
             if before.side == 'F1' then
                 local row = target[key] or before.line
@@ -1556,7 +1556,7 @@ function rule.detachment(rows, cfg, util)
             local centre = turned or original[labels[2]]
             local staffed = phase == 'begin' or phase == 'battle'
             local target = expected(changed, staffed, centre.id, centre.x, centre.rawY)
-            compare(readings, target, staffed)
+            lineup(readings, target, staffed)
             pending = nextPhase[phase]
         end
 end

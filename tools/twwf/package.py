@@ -1506,10 +1506,10 @@ def _quote(files, rev, text, prefix):
     card = "Data/XML/V2_Parapet.xml"
     inputs = snapshot(rev, ["mod/" + card, text])
     files[card] = inputs["mod/" + card].replace(b"TEXT_V2_X_", prefix)
-    require(CSV not in files, "overlapping labels")
+    require(CSV not in files)
     labels = fallback_labels(inputs[text])
     expected = {node.text for node in ET.fromstring(files[card]).iter() if node.text and node.text.startswith("TEXT_")}
-    require(labels.keys() == expected, "quote labels")
+    require(labels.keys() == expected)
     files[CSV] = english_table(labels)
     links = ET.fromstring(files[CONFIG])
     group = ET.SubElement(links.find("ModConfig"), "AdditionalGameObjectXMLFiles")
