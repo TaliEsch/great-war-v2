@@ -77,6 +77,10 @@ In [paired play](workers/P50-contract.md) both approaches have guards to limit e
 
 ### Deep Front
 
+**Player deployment, offline only.** [`carry.delivery`](mod/Data/luaversions/current/lua/V2/Mechanics/carry.lua) takes a verified advance and runs the whole-line placement checks. Settlement offers only the other army’s surviving firing trenches to the new owner. A confirmed replacement gets a fresh local ID, even when a refused turn restored the old facing for free. Begin must find every inherited work, its damage and both ends of each joint under the new IDs. New links and garrisons may appear. This neither sells a work nor authorizes payment. No runtime binding yet, no changes to the sealed tests.
+
+**[Launch order](OWNER-DECISIONS.md#active-rules).** Copy 1 must finish its restarts and load before copy 2 starts. After both M5 runs close, restore the guarded helpers before a separately reviewed direct start for copy 1. Keep all capture, clicks and replay on copy 1’s own hidden screen at the existing size. Drop the Steam launch-record check only, not the offline check. Do not assume either order works until the isolated starts and restoration have been checked.
+
 **[P135](docs/tests/verdun.md).** Only German 1916, Ornes then Bezonvaux. The first field buys two French trenches. `carry.southward` selects these and the captured command from the closing pair. Keep all rows through the restart. Only a matched manual load can request one German R19 depth-3 suppression. Restore the line 560 rows south with the closing damage, without charging again.
 
 **[Setup wins](docs/tests/setup-win.md).** The Ornes and Verdun TEST archives substitute `V2_TESTVictory` for the surrender offer. The May and June live readers bind both seats and the tied opening, then deliver one choice to the stock handler at tick 60. The cache still requires a stock sweep. Never call the scorer, award stars, change the clock or include this in a player build.

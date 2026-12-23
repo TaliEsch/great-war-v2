@@ -191,6 +191,104 @@ local function claim_packet(confirm, rule, graph, util, first, last, paint)
     last.rows[3] = original
 end
 
+-- Receipts are observations after the turner's independent verification.
+-- A lost connection can still be reciprocal if *both* ends vanished.
+local function transfer_cases(confirm, rule, util, cfg, run)
+    local data = util.copy(cfg)
+    data.recovery = true
+    local field = rule.second(data, util)
+    local function observe(seat)
+        confirm(seat.player == 23 and seat.side == 'F1' and seat.heading == 'north')
+        confirm(not seat.works[6] and not seat.works[44] and seat.works[46].tag == 'A')
+        local w = seat.works[45]
+        confirm(w.tag == 'B' and w.hp == 401.5 and w.peers[1].peer == 44)
+        return w
+    end
+    local function replace(w, fault)
+        local id = fault == 'reuse' and 46 or 56
+        local tag = fault == 'tier' and 'A03' or 'B03'
+        local hp = fault == 'heal' and 800 or 401.5
+        local north = rule.row(id, tag, 'F1', '011', false, w.x, w.rawY, cfg.chain.north, hp, 800)
+        local turn = fault ~= 'restore'
+        local line = turn and north .. '#1:44:0' or w.line:gsub('^45|', '56|')
+        local measured = { id = id, line = line }
+        return measured, turn
+    end
+    local function start(rows, line, turn, fault)
+        local report = {
+            region = field.region,
+            depth = 2,
+            instance = field.instance,
+            age = field.age,
+            previous = 1,
+            rows = rows,
+            count = 8,
+        }
+        rows[1] = rule.row(63, 'H', 'F2', '001', false, field.awayX, field.awayY, 90, 2000, 2000) .. '#'
+        rows[7] = line:gsub('|011|0|', '|011|1|')
+        rows[6] = rows[6]:gsub('0:45:0', turn and '0:56:1' or '0:56:0')
+        if fault == 'break' then
+            rows[6], rows[7] = rows[6]:gsub('#.*', '#'), rows[7]:gsub('#.*', '#')
+        elseif fault == 'drift' then
+            rows[8] = rows[8]:gsub('5300', '5301')
+        elseif fault == 'retired' then
+            report.count = 9
+            rows[9] = rule.row(45, 'B', 'F1', '001', false, 9000, -8000, 90, 800, 800) .. '#'
+        elseif fault == 'foreign' then
+            report.region = 19
+        elseif fault == 'command' then
+            rows[1] = rows[1]:gsub('F2', 'F1')
+        end
+        return report
+    end
+    local function bind(seat, report, fault)
+        local valid, captured = pcall(seat.begin, report)
+        if not fault or fault == 'restore' then
+            assert(valid, captured)
+            confirm(captured[56].occupied and not captured[45] and captured[56].hp == 401.5)
+            confirm(captured[56].tag == (fault == 'restore' and 'B' or 'B03'))
+        else
+            confirm(not valid)
+        end
+        confirm(not pcall(seat.begin, report) and not pcall(seat.changed, 46, {}, true))
+    end
+    local function check(fault)
+        run(nil, nil, nil, function(seat, rows)
+            local w = observe(seat)
+            local measured, turn = replace(w, fault)
+            -- The UI receives private copies, not the authoritative pose.
+            w.hp = 800
+            local ok = pcall(seat.changed, fault == 'comms' and 44 or 45, measured, turn)
+            if fault == 'comms' or fault == 'reuse' or fault == 'tier' or fault == 'heal' then
+                confirm(not ok and not pcall(seat.changed, 45, measured, turn))
+                return
+            end
+            confirm(ok)
+            if fault == 'again' then
+                confirm(not pcall(seat.changed, 45, measured, turn))
+                return
+            end
+            bind(seat, start(rows, measured.line, turn, fault), fault)
+        end)
+    end
+    check()
+    for _, fault in ipairs({
+        'comms',
+        'reuse',
+        'tier',
+        'heal',
+        'again',
+        'restore',
+        'break',
+        'drift',
+        'retired',
+        'command',
+        'foreign',
+    }) do
+        check(fault)
+    end
+end
+
 -- No game geometry here. Exercise disconnected lines, a branch, an
 -- isolated trench, a free end and a different closing order/ownership.
 local function muster_cases(confirm, rule, cfg, util, network, moves)
@@ -203,10 +301,10 @@ local function muster_cases(confirm, rule, cfg, util, network, moves)
     local orphan = util.copy(network)
     orphan.command = 999
     confirm(not pcall(rule.muster, orphan, cfg, util))
-    local function run(fault, message, origin)
+    local function run(fault, message, origin, receive)
         local may = origin or -7660
         network.works[1].original.x = may
-        local visit = rule.muster(network, cfg, util)
+        local visit = receive and rule.delivery(network, cfg, util, 23) or rule.muster(network, cfg, util)
         local rows, last = {}, nil
         local function feed(phase, k)
             last = phase
@@ -250,8 +348,12 @@ local function muster_cases(confirm, rule, cfg, util, network, moves)
             feed('ready')
             rows[7] = rows[7]:gsub('|001|', '|011|'):gsub('|800|800#', '|401.5|800#')
             feed('immediate')
-            local count, changed, largest = feed('settled')
+            local count, changed, largest, seat = feed('settled')
             confirm(count == 7 and changed == 2 and largest == 0.03125)
+            if receive then
+                receive(seat, rows)
+                return
+            end
             local a, b, c = feed('battle')
             confirm(a == count)
             confirm(b == changed)
@@ -266,6 +368,11 @@ local function muster_cases(confirm, rule, cfg, util, network, moves)
         confirm(not pcall(visit, last, rows), 'repeated check')
         confirm(moves[4].y == -9180 and network.works[1].original.x == may)
     end
+    local saved = network.works[6].original
+    local angle = saved.angle
+    saved.angle = cfg.chain.south
+    transfer_cases(confirm, rule, util, cfg, run)
+    saved.angle = angle
     -- Only misses the file centre, then only misses the captured centre.
     run(nil, 'missed file HQ', -7660.0234375)
     run(function(rows)
@@ -828,9 +935,79 @@ local function shared_cases(confirm, rule, graph, util, packet)
     confirm(not pcall(rule.strip, first, after, graph, util), 'live balloon ruin')
 end
 
+-- Here the campaign depth falls but the count of battles still increases.
+local function reverse_delivery(confirm, rule, util, source)
+    local cfg = util.copy(source)
+    cfg.verdun, cfg.restart, cfg.controlHP = true, true, 317.5
+    cfg.region, cfg.route.region, cfg.depth = 19, 19, 2
+    cfg.instance, cfg.route.start = cfg.route.next, cfg.route.next
+    cfg.homeX, cfg.homeY, cfg.awayX = 4820, -9980, 6740
+    cfg.nextY, cfg.northY, cfg.shift = -9980, 12420, cfg.advance
+    local function row(id, tag, side, x, y, hp, angle)
+        local full = tag == 'H' and 2000 or 800
+        return rule.row(
+            id,
+            tag,
+            side,
+            hp and hp < full and '011' or '001',
+            false,
+            x,
+            y,
+            angle or cfg.chain.north,
+            hp or full,
+            full
+        ) .. '#'
+    end
+    local packet = {
+        region = 19,
+        instance = cfg.instance,
+        depth = 2,
+        age = 17,
+        previous = 0,
+        count = 4,
+        rows = { row(1, 'H', 'F1', cfg.homeX, cfg.homeY), row(2, 'H', 'F2', cfg.awayX, cfg.awayY) },
+    }
+    for i, p in ipairs(cfg.purchases) do
+        packet.rows[i + 2] = row(i + 2, 'B03', 'F1', p.x, p.y, i == 2 and 317.5 or 800)
+    end
+    local final = util.copy(packet)
+    final.rows[1] = final.rows[1]:gsub('F1', 'F2')
+    local ground = rule.southward(packet, final, cfg, util)
+    local visit = rule.delivery(ground, cfg, util, 12)
+    local rows = { [1] = row(17, 'H', 'F2', cfg.northX, cfg.northY) }
+    visit('build', rows)
+    for i, p in ipairs(cfg.purchases) do
+        rows[i + 2] = row(i + 17, 'B03', 'F2', p.x, p.y + cfg.shift)
+        visit('build', rows)
+    end
+    visit('pristine', rows)
+    visit('ready', rows)
+    rows[4] = rows[4]:gsub('001', '011', 1):gsub('800|800#', '317.5|800#')
+    visit('immediate', rows)
+    local _, _, _, seat = visit('settled', rows)
+    confirm(seat.player == 12 and seat.side == 'F2' and seat.heading == 'south' and not seat.works[17])
+    rows[2] = row(20, 'H', 'F1', cfg.nextX, cfg.nextY)
+    for i = 1, 2 do
+        local w = seat.works[i + 17]
+        rows[i + 2] = row(i + 20, 'B', 'F2', w.x, w.rawY, w.hp, cfg.chain.south)
+        confirm(seat.changed(w.id, { id = i + 20, line = rows[i + 2] }, true))
+    end
+    local measured = seat.begin({
+        region = 19,
+        instance = cfg.route.finish,
+        depth = 1,
+        age = 18,
+        previous = 1,
+        count = 4,
+        rows = rows,
+    })
+    confirm(measured[21].hp == 800 and measured[22].hp == 317.5 and measured[22].tag == 'B')
+end
+
 local function roster_cases(confirm, rule, cfg, util, sample)
     local graph = util.copy(cfg)
     graph.roster, graph.limit = true, 192
+    reverse_delivery(confirm, rule, util, graph)
     local packet = util.copy(sample)
     local function add(id, tag, side, x, y, links)
         packet.rows[id] = rule.row(id, tag, side, '001', false, x, y, -90, 800, 800) .. '#' .. links
