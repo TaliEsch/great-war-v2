@@ -59,7 +59,7 @@ local function network(s)
         end
         return points(point(id), other, point(other))
     end
-    s.engine.Get_Trench_Links = link
+    s.links = link
     local function work(id)
         local ref = s.list[id]
         local tag = ref.name:match('ADVANCED') and 'A' or 'B'
@@ -73,7 +73,7 @@ local function network(s)
                 peers[#peers + 1] = { peer = edge.id }
             end
         end
-        return {
+        local w = {
             id = id,
             tag = tag,
             side = s.seat.side,
@@ -87,6 +87,10 @@ local function network(s)
             connections = s.carry.ends(id, rows, s.util, tag):sub(2),
             peers = peers,
         }
+        w.line = s.carry.row(id, tag, w.side, w.flags, false, w.x, w.rawY, w.angle, w.hp, 800)
+            .. '#'
+            .. w.connections
+        return w
     end
     s.left, s.right = 30, 31
     s.census = function()
@@ -102,20 +106,22 @@ local function network(s)
         local result = { [s.left] = work(s.left), [s.right] = work(s.right) }
         if s.fault == 'moved' and s.sales > 0 then
             result[s.right].rawY = 799
+        elseif s.fault == 'stale receipt' and s.sales > 0 then
+            result[s.right].line = s.seat.works[31].line
         end
         return result
     end
     s.seat.works = s.census()
 end
 local function writes(s, confirm)
-    local e, list = s.engine, s.list
-    e.Get_Object_Health = function(id)
+    local list = s.list
+    s.health = function(id)
         return list[id].hp, 800
     end
-    e.Get_Trench_Occupied = function()
-        return s.occupied
+    s.occupied = function()
+        return s.manned
     end
-    e.Remove_Structure = function(id)
+    s.sell = function(id)
         confirm(id == s.right or id == s.left)
         list[id].expired = true
         list[id] = nil
@@ -125,20 +131,23 @@ local function writes(s, confirm)
             s.left = nil
         end
         s.sales = s.sales + 1
+        if s.fault == 'nested' then
+            s.actions.unselect(s.player.id, id)
+        end
         if s.fault == 'refund' then
             s.funds = s.funds + 1
         end
         return true
     end
-    e.Check_Structure_Placement = function(name, player)
+    s.preview = function(name, player)
         confirm(player == s.player.id)
         if s.fault == 'blocked' and name == s.to then
             return false, 'blocked', 7
         end
         return true, 'Success', 0
     end
-    s.server.Request_Create_Structure = function(player, name, x, y, angle, charge, free)
-        confirm(player == s.player and not charge and free and y == 800)
+    s.place = function(player, name, x, y, angle)
+        confirm(player == s.player and y == 800)
         s.requests = s.requests + 1
         if s.fault == 'refuse' and name == s.to then
             return nil, 'declined'
@@ -149,6 +158,7 @@ local function writes(s, confirm)
         confirm((name == s.to and angle == s.newAngle) or (name == s.from and angle == s.oldAngle))
         local id = 40 + s.requests
         local ref = s.trench(id, name, x, y)
+        ref.y = y - (s.fault == 'offset' and 0.05 or 0.0234375)
         ref.facing, ref.owner, ref.hp = angle, player, 800
         list[id] = ref
         if x == 100 then
@@ -157,21 +167,21 @@ local function writes(s, confirm)
             s.left = id
         end
         if s.fault == 'occupied' then
-            s.occupied = true
+            s.manned = true
         end
         return ref
     end
-    e.Set_Object_Health = function(id, hp)
+    s.wound = function(id, hp)
         s.wounds = s.wounds + 1
         confirm(list[id].hp == 800 and hp == 401.5)
         list[id].hp, list[id].Damaged = hp, true
         return true
     end
-    s.misc.GiveTacticalSupply = function(player, amount)
-        confirm(player == s.player and amount == -1 and s.clock >= 12)
+    s.debit = function(player, amount)
+        confirm(player == s.player and amount == 1 and s.clock >= 12)
         s.bills = s.bills + 1
         if s.fault ~= 'debit' then
-            s.funds = s.funds + amount
+            s.funds = s.funds - amount
         end
     end
 end
@@ -179,14 +189,11 @@ local function setup(t, reverse, fault)
     local s = {
         carry = t.carry,
         util = t.util,
-        engine = {},
-        server = {},
-        misc = {},
         funds = 2,
         clock = 0,
         stops = 0,
         offers = 0,
-        occupied = false,
+        manned = false,
         accepted = 0,
         sales = 0,
         requests = 0,
@@ -207,16 +214,17 @@ local function setup(t, reverse, fault)
     s.guard = function(locked)
         return not (locked and fault == 'unlocked')
     end
-    s.misc.StartTacticalStrategicGameEvent = function(card)
+    s.show = function(card)
         s.offers = s.offers + 1
         s.card = card
     end
     s.changed = function(id, w, turned)
         t.confirm((id == 30 or id == 31) and (w.id == s.left or w.id == s.right))
+        t.confirm(w.rawY == 799.9765625)
         s.accepted, s.turned = s.accepted + 1, turned
         return true
     end
-    local actions = t.turn.open(true, s, s.seat, s.carry, t.para, t.util)
+    local actions = t.turn.open(true, s, s.seat, s.carry, t.rt)
     s.actions = actions
     s.select = function(id)
         actions.select(s.player.id, id or 31)
@@ -240,9 +248,9 @@ local function orders(t, reverse)
     local s = setup(t, reverse)
     s.select(99)
     s.actions.select(333, 31)
-    s.occupied = true
+    s.manned = true
     s.select()
-    s.occupied = false
+    s.manned = false
     t.confirm(s.offers == 0 and s.stops == 0)
     s.select()
     s.choose('KEEP')
@@ -286,7 +294,10 @@ local function faults(t, confirm)
         'short',
         'lost link',
         'moved',
+        'offset',
+        'stale receipt',
         'refund',
+        'nested',
         'debit',
     }) do
         local s = setup(t, false, fault)
@@ -294,6 +305,9 @@ local function faults(t, confirm)
         s.buy()
         s.wait(35)
         confirm(s.stops == 1 and s.accepted == 0 and s.bills == (fault == 'debit' and 1 or 0))
+        if fault == 'nested' then
+            confirm(s.sales == 1 and s.requests == 0 and s.reason == 'nested order')
+        end
         if fault == 'unclear' or fault == 'occupied' then
             confirm(s.requests == 1 and s.wounds == 0)
         end
@@ -314,7 +328,7 @@ local function cancels(t, confirm)
         elseif interrupt == 'spend' then
             s.funds = 3
         elseif interrupt == 'manned' then
-            s.occupied = true
+            s.manned = true
         else
             s.choose('KEEP')
         end
@@ -323,17 +337,46 @@ local function cancels(t, confirm)
         confirm(s.sales == 0 and s.bills == 0)
     end
 end
+local function bundles(t, rule, player, control)
+    local rt, confirm = t.rt, t.confirm
+    confirm(rule.valid({}, player, 0, rt.util))
+    for key, value in pairs(player) do
+        local hybrid = rt.util.copy(player)
+        hybrid[key] = nil
+        confirm(not rule.valid({}, hybrid, 0, rt.util))
+        if control[key] ~= value then
+            hybrid[key] = control[key]
+            confirm(not rule.valid({}, hybrid, 0, rt.util))
+            local other = rt.util.copy(control)
+            other[key] = value
+            confirm(not rule.valid({}, other, 0, rt.util))
+        end
+    end
+    local item = rt.modules[1]
+    item.data = control
+    confirm(not pcall(setup, t, false))
+    item.data = rt.util.copy(player)
+    item.data.confirmTurn = control.confirmTurn
+    local s = setup(t, false)
+    s.select()
+    confirm(s.stops == 1 and s.offers == 0 and s.sales == 0)
+    item.data = player
+end
 return function(confirm, fixture, source)
     local carry, _, rt, lib = fixture.mechanic('carry', source)
+    local rule, player = lib('Mechanics/parapet'), lib('Mechanics/reverseData')
+    rt.modules = { { rule = rule, data = player } }
+    rt.config.enabled = true
     local t = {
         confirm = confirm,
         fixture = fixture,
         carry = carry,
         util = rt.util,
-        para = lib('Mechanics/parapet'),
+        rt = rt,
         turn = lib('Turn'),
     }
     confirm(not t.turn.open(false) and not t.turn.open(nil))
+    bundles(t, rule, player, lib('Mechanics/parapetData'))
     orders(t, false)
     orders(t, true)
     restoration(t, confirm)
