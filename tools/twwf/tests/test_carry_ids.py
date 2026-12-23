@@ -107,6 +107,48 @@ class CarryNames(unittest.TestCase):
         self.assertEqual(self.admission("P109z", "P109-B", "capture"), 0)
 
 
+# Only the anchors and control flow consumed by the migration, never a host snapshot.
+WINDOW_SESSION = b"""set -eu
+D=$1; evidence=$1/play-evidence; run=$evidence/$2; zip=$3; shift 3
+mode=$1; name=$2; minutes=$3
+case $mode in
+--carryover-capture|--carryover-load)
+    [[ $# == 3 && $2 =~ ^P108-[A-Z0-9-]{1,32}$ ]] || exit 2;;
+esac
+if [[ $minutes == 45 ]]; then exit 2; fi
+if [[ $mode == --carryover-* ]]; then [[ ${run##*/} =~ ^P108[a-z]?$ ]] || exit 2; fi
+phase=$run/phase.log
+"""
+WINDOW_EXTENSION = (
+    """
+def observe(fd, slots, control):
+    # Allow up to a 30-minute run, a full shutdown and setup margin.
+    deadline = time.monotonic() + 2100
+    return deadline
+
+class Trial:
+    def watch(self):
+        return observe(fd, slots, sys.stdin.buffer)
+
+def caller(home, run, operation):
+    if step == 4 and argv[4] in (b'--carryover-capture', b'--carryover-load'):
+        pass
+    else:
+        require(operation == 'ordinary')
+    if step == 4:
+        require("""
+    + CALLER
+    + """)
+
+
+def main():
+    trial = Trial()
+    caller(home, run, operation)
+    return trial.watch()
+"""
+).encode()
+
+
 class RecoveryWindow(unittest.TestCase):
     archive = b"/kit/V2-TEST-recovery-0123456789ab.zip"
     pickup = b"--carryover-capture"
@@ -114,30 +156,65 @@ class RecoveryWindow(unittest.TestCase):
     fixture = b"P109-M3A"
 
     def setUp(self):
-        self.env = {"re": re, "require": ids.require}
-        exec(ids.WINDOW, {"__builtins__": {"len": len, "int": int}, **self.env}, self.env)
-        self.shell = (
-            "set -eu\nrun=$1; zip=$2; mode=$3; name=$4; minutes=$5; shift 2\n"
-            + ids.ARGS
-            + "\n"
-            + ids.LIMIT
-            + "\n  exit 2\nfi\n"
-            + ids.BIND
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.root = Path(temp.name)
+        with (
+            patch.object(ids, "SESSION", ids.digest(WINDOW_SESSION)),
+            patch.object(ids, "EXTENSION", ids.digest(WINDOW_EXTENSION)),
+        ):
+            self.shell, generated = ids.recovery(WINDOW_SESSION, WINDOW_EXTENSION)
+        self.env = dict(
+            re=re,
+            require=ids.require,
+            step=4,
+            home=None,
+            fd=None,
+            slots=None,
+            operation="watch",
+            sys=SimpleNamespace(stdin=SimpleNamespace(buffer=None)),
+            time=SimpleNamespace(monotonic=lambda: 8),
         )
+        exec(compile(generated, "test-watch", "exec"), self.env)
+
+    def status(self, run, kit, mode, name, minutes):
+        args = ["/bin/bash", "-c", self.shell, "test", self.root, run, kit, mode, name, minutes]
+        return subprocess.run(args, check=False, env={}, timeout=2).returncode
+
+    def deadline(self, run, argv):
+        self.env.update(run=SimpleNamespace(name=run), argv=argv)
+        return self.env["main"]()
+
+    def test_binding(self):
+        kit = b"/kit/other.zip"
+        for run, archive, expected in (
+            ("P121", kit, 0),
+            ("P121", self.archive, 2),
+            ("P109o", kit, 2),
+            ("P109w", kit, 2),
+        ):
+            self.assertEqual(self.status(run, archive, b"--test", b"", b"30"), expected)
+        self.assertEqual(self.status("P109o", kit, b"--carryover-test", b"", b"30"), 2)
+        self.assertEqual(self.status("P109o", self.archive, self.pickup, self.fixture, b"75"), 0)
+        argv = [b"bash", b"session", b"--mod", self.archive, self.pickup, self.fixture, b"75", b""]
+        for malformed in (argv[:-1], [*argv, b""], [*argv[:2], b"--fake", *argv[3:]], [*argv[:-1], b"extra"]):
+            with self.assertRaises(ValueError):
+                self.deadline("P109o", malformed)
+        self.env.update(step=2, operation="ordinary")
+        self.assertEqual(self.deadline("P121", []), 2108)
+        self.env.update(operation="watch")
+        with self.assertRaises(ValueError):
+            self.deadline("P121", [])
 
     def verify(self, run, mode, minutes, seconds=None, *, sources=(fixture, archive)):
         name, kit = sources
-        result = subprocess.run(
-            ["/bin/bash", "-c", self.shell, "test", run, kit, mode, name, minutes], check=False, env={}, timeout=2
-        )
-        self.assertEqual(result.returncode, 0 if seconds else 2)
+        self.assertEqual(self.status(run, kit, mode, name, minutes), 0 if seconds else 2)
         argv = [b"bash", b"session", b"--mod", kit, mode, name, minutes, b""]
-        args = (4, SimpleNamespace(name=run), argv)
         if seconds:
-            self.assertEqual(self.env["watch_seconds"](*args), seconds)
+            self.assertEqual(self.deadline(run, argv), seconds + 8)
         else:
             with self.assertRaises(ValueError):
-                self.env["watch_seconds"](*args)
+                self.deadline(run, argv)
 
     def test_deadline(self):
         for suffix in "opq":
@@ -158,6 +235,7 @@ class RecoveryWindow(unittest.TestCase):
                 self.verify(run, mode, window, sources=(wrong_name, self.archive))
             for other in (
                 self.archive + b".zip",
+                self.archive.replace(b".zip", b"Azip"),
                 self.archive.replace(b"recovery", b"c3"),
                 self.archive.replace(b"b.", b"Z."),
             ):
