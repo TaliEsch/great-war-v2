@@ -540,6 +540,9 @@ local function inspect(path,node,mode)
     if type(node)~='table' then return end
     local tag=node.tag
     if tag=='Forin' and copies_misc(node) then return end
+    if tag=='Pair' and literal(node[1])=='mesh' and path:match('/V2/Mechanics/cratersData%.lua$') then
+        emit(path,node,'crater',literal(node[2]))
+    end
     if tag=='Id' or tag=='Index' or tag=='Invoke' then
         local name=origin(node,{})
         if name then emit(path,node,tag=='Invoke' and 'call' or mode or 'read',name) end
@@ -633,6 +636,23 @@ CALLS = {
 }
 # Public CI has no engine files. Declare extra observations per
 # named entry only; the private check still requires actual exported names.
+CRATER_CALLS = {
+    "PGServer.Create_Object",
+    "PGGame.Get_Is_Campaign",
+    "PGGame.Get_Environment_Player",
+    "PGGame.Create_ObjectSet",
+    "PGGame.Collect_Objects_In_Range_Of_Point",
+    "PGGame.ObjectSet_Values",
+    "PGGame.Is_Object_Valid",
+    "PGGame.Get_Object_ID",
+    "PGGame.Get_Object_By_ID",
+    "PGGame.Get_Object_Owner_Player",
+    "PGGame.Get_Object_Classification",
+    "PGGame.Get_Object_Type_Name",
+    "PGGame.Get_Object_X",
+    "PGGame.Get_Object_Y",
+    "PGGame.Get_Object_Facing",
+}
 BREAD_CALLS = {
     "Is_Player_Human",
     "PGGame.Get_Player_Faction",
@@ -791,6 +811,17 @@ def imports(mod, scripts, rows, stock):
     return callbacks
 
 
+def _check_craters(rows, stock):
+    # Lua data is parsed, not executed. Never accept an arbitrary object as scenery.
+    expected = {"pr_ob_craterMesh_02", "pr_ob_craterMesh_04", "pr_ob_craterMesh_06"}
+    meshes = [name for _, kind, name in rows if kind == "crater"]
+    require(sorted(meshes) == sorted(expected), "invalid crater decoration names")
+    if stock is not None:
+        path = stock / "xml/Objects/Props/Props_Test.xml"
+        names = {n.get("Name") for n in parse(path).findall("ObjectTypeClass[@Classification='Decoration']")}
+        require(expected <= names, f"{path}: missing crater decoration")
+
+
 def check_lua(mod, stock, manual):
     """Verify engine references and count distinct API symbols in mod Lua."""
     calls, fields = documented(stock, manual)
@@ -802,9 +833,13 @@ def check_lua(mod, stock, manual):
     joints = str(mod / package.LUA / "MapScripts/V2_Joints.lua")
     commission = str(mod / package.LUA / "MapScripts/V2_Commission.lua")
     upkeep = str(mod / package.LUA / "MapScripts/V2_Upkeep.lua")
+    craters = mod / package.LUA / "MapScripts/V2_Craters.lua"
+    if craters in scripts or mod / package.LUA / "V2/Mechanics/cratersData.lua" in scripts:
+        _check_craters(rows, stock)
     local_calls = {}
     if stock is None:
         local_calls = {handover: calls | HANDOVER_CALLS, bread: calls | BREAD_CALLS, joints: calls | JOINT_CALLS}
+        local_calls[str(craters)] = calls | CRATER_CALLS
         local_calls[upkeep] = calls | {
             "PGGame.Get_Player_Faction",
             "PGGame.Get_Campaign_Date_Year",
@@ -835,7 +870,7 @@ def check_lua(mod, stock, manual):
     }
     checked = set()
     for loc, kind, name in rows:
-        if kind == "import":
+        if kind in {"import", "crater"}:
             continue
         root = name.partition(".")[0]
         if root == "require":

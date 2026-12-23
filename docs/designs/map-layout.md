@@ -33,7 +33,7 @@ Lessons from Bezonvaux and Ornes (Tali and Claude, 22 Dec). Every later map must
 
 1. **Captured ground** is an exact copy in every terrain layer.
 2. **No false ridges or steep belt** where new ground starts.
-3. **Every main road has a dated source** from before or during the war. Try wartime army maps first, then the staff map. A road found only on today's map is left out. If a region has no old map, say so on the picture sheet.
+3. **One period map is enough** (Tali, 23 Dec). Keep the main roads, villages and big woods recognisable, without metre limits or rework for small differences. Play wins over history. Keep natural shapes, exact joins, stock field and attack side.
 4. **Natural roads.** Each turn of 50 degrees or more is shown on a period map or rounded. Surface, line and width carry on across the join.
 5. **No road stops dead** in open ground or on a shared straight line. It joins another road, leaves the map or has a stated reason, such as a farm track.
 6. **Whole junctions.** Where a kept road passes a period crossroads or fork, include every arm that the period map shows.
@@ -43,6 +43,20 @@ Lessons from Bezonvaux and Ornes (Tali and Claude, 22 Dec). Every later map must
 10. **Overlay sheet.** Lay the new roads over the period map and look at it before the save. This found the missing arms on Ornes; numbers alone did not.
 
 A fault found on one map is checked on all the others, and becomes a new line here.
+
+## Match the base game's land and look (Tali, 23 Dec)
+
+Tali: "Stock match is our goal." The first in-play look at Bezonvaux and Ornes failed on colour, road kinks and even, featureless ground, although every average matched. **Build these in from the start.** A map that fails one goes back to its generator, never to hand repair. They apply to every new field, Depth 0 included. Copied ground is never touched.
+
+1. **Regions.** One fixed first battlefield per region, never shared by two regions. Regions with the most depth levels choose from the stock fields first. We make new ones when those run out. Prove the holder, the attack side and any battlefield the stock files name before drawing.
+2. **Ground colours.** Mostly calm olive grass in close tones, with few, quiet fields. Judge the finished colour, meaning texture, material brightness and vertex tint together, never material numbers. Bright orange or yellow stays below 0.4% of the ground. Shelled grass has no crop colour.
+3. **Edges.** Wrap fields in dark soil; stock lets about 3% of field edges touch grass. No hard-blend material. Fade tints over 4 to 8 cells, never in steps from field to field.
+4. **Roads.** Paint grass and dark soil under them, not bright gravel or clay. Carry the stock wheel-rut overlay, colour and width across every join and out to the map rim. No kinks: long, even curves no tighter than stock uses for that road type.
+5. **Landforms.** Stock land has banks, terraces, sunken lanes, mounds, gullies, quarry holes, large craters and shell belts, with quiet flat ground between. Place them by rule: cover on the approaches, something near each flag, room for trenches. Even dimpling everywhere fails. On 13 stock maps 16 to 33% of the ground is steeper than 0.15 and heights vary by 25 to 54 units over 100 to 800 m.
+6. **Woods** have ragged natural edges and clearings. No blobs or polygons.
+7. **Look at it.** Beside stock maps at the same scale: hill shading without paint, finished colours, and the game's camera angle. Ask whether a player would take it for a base game map. Averages alone never pass.
+
+Each point needs a script that passes stock maps and fails the rejected version, run on every map before its Save As. Add any new fault and its check here before the next map is made.
 
 ## Stock limits for HQs and flags
 

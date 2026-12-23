@@ -82,6 +82,7 @@ probes=(
     tools/lua/V2_TESTPivot.lua
     tools/lua/V2_TESTRampart.lua
     tools/lua/V2_TESTVolley.lua
+    mod/Data/luaversions/current/lua/MapScripts/V2_Craters.lua
 )
 "$lua" tools/lint/selene-std.lua "$out" "${probes[@]}" "${files[@]}"
 # Resolve custom standards only in private scratch, not from the project tree.
@@ -492,6 +493,13 @@ for i in 53 55 56; do
 done
 forbid 54 'return V2Engine.Set_Object_Health'
 reject incorrect_standard_library_use 'return V2Engine.Remove_Structure("12")' check_selene 54 -
+
+accept 57 'return PGServer.Create_Object(nil,"pr_ob_craterMesh_04",1,2,31,false)'
+reject incorrect_standard_library_use 'return PGServer.Create_Object(nil,"n",1,2,3)' check_selene 57 -
+for i in {0..56}; do forbid "$i" 'return PGServer.Create_Object'; done
+for bad in V2Engine PGServer.Request_Create_Structure PGServer.Kill_Object PGGame.Set_Player_Currency; do
+    forbid 57 "return $bad"
+done
 
 # Collect both sets of diagnostics even during the initial cleanup.
 status=0
