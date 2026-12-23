@@ -10,7 +10,7 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 from tools.runner import carry_ids as ids
-from tools.runner import july
+from tools.runner import july, listed
 from tools.twwf.tests import registered
 from tools.twwf.tests.test_carry_ids import WINDOW_EXTENSION, WINDOW_SESSION
 
@@ -22,7 +22,7 @@ SECOND = b"July"
 KIT = b"only the sealed kit"
 
 
-class July(unittest.TestCase):
+class Sandbox(unittest.TestCase):
     def setUp(self):
         self.addCleanup(os.umask, os.umask(0o077))
         temp = tempfile.TemporaryDirectory()
@@ -60,13 +60,32 @@ class July(unittest.TestCase):
         (self.src / SLOT).write_bytes(FIRST)
         self.exe = self.host / "game-fixture"
         self.session = self.host / "game-session"
-        self.stage()
 
-    def stage(self):
-        roots = (
+    def roots(self):
+        return (
             f"U=${{TWWF_GUARD_U:-{self.user}}}\nS=${{TWWF_GUARD_S:-{self.host}/before}}\n"
             f"ACF=${{TWWF_ACF:-{self.manifest}}}\n"
         ).encode()
+
+    def compile_watch(self, extension):
+        self.watch = dict(
+            require=ids.require,
+            re=re,
+            step=4,
+            operation="watch",
+            home=None,
+            fd=None,
+            slots=None,
+            sys=SimpleNamespace(stdin=SimpleNamespace(buffer=None)),
+            time=SimpleNamespace(monotonic=lambda: 1),
+        )
+        exec(compile(extension, "test-july", "exec"), self.watch)
+
+
+class July(Sandbox):
+    def setUp(self):
+        super().setUp()
+        roots = self.roots()
         # Call the generated admission guards before the synthetic session asks
         # for a fixture. No background processes, installer, guard or client.
         script = b"#!/bin/bash\n" + WINDOW_SESSION.replace(
@@ -90,18 +109,7 @@ class July(unittest.TestCase):
         self.exe.chmod(0o500)
         self.session.write_text('#!/bin/bash\nset -eu\n"${0%/*}/game-fixture" "$op" "$id" "$2"\nexit 0\n')
         self.session.chmod(0o500)
-        self.watch = dict(
-            require=ids.require,
-            re=re,
-            step=4,
-            operation="watch",
-            home=None,
-            fd=None,
-            slots=None,
-            sys=SimpleNamespace(stdin=SimpleNamespace(buffer=None)),
-            time=SimpleNamespace(monotonic=lambda: 1),
-        )
-        exec(compile(extension, "test-july", "exec"), self.watch)
+        self.compile_watch(extension)
 
     def launch(self, run, mode, name, rc=3, *, minutes=None):
         flag, duration = july.window(run)
@@ -228,4 +236,117 @@ class July(unittest.TestCase):
             july.window("P132j")
 
 
-load_tests = registered(July)
+PUSH = "P135-M4"
+LISTED_SESSION = (
+    b"#!/bin/bash\n"
+    + WINDOW_SESSION.replace(
+        b"D=$1; evidence=$1/play-evidence; run=$evidence/$2; zip=$3; shift 3",
+        b"D=${0%/*}; evidence=$D/play-evidence; run=$evidence/$series; zip=$2; shift 2",
+    )
+    .replace(b"mode=$1;", b"unset TWWF_GUARD_U TWWF_GUARD_S\nmode=$1;")
+    .replace(b"exit 2;;", b"exit 2\n    ;;")
+    + b"""
+if [[ $mode == --save-fixture || $mode == --carryover-load ]]; then exit 2; fi
+guard() { [[ $1 == register && $2 == P135-M4 && -f $evidence/fixtures/$2/meta.txt ]] || return 1
+    echo "$2" > "$D/kept-saves.txt"; }
+guard=guard
+if [[ $mode == --carryover-capture ]]; then
+    if "$D/game-fixture" capture "$name" "$zip" >/dev/null; then true; else exit 6; fi
+fi
+"""
+)
+
+
+class Listed(Sandbox):
+    load = ("--carryover-load", PUSH, "75")
+    fresh = ("--carryover-capture", PUSH, "75")
+
+    def setUp(self):
+        super().setUp()
+        self.dst = self.store / PUSH
+        self.kit = self.host / listed.ARCHIVE
+        self.kit.write_bytes(KIT)
+        self.before_slot = self.before / "remote/save_game/July.sav"
+        self.before_slot.parent.mkdir(parents=True)
+        self.sealed = self.dst / "July.sav"
+        self.meta = self.dst / "meta.txt"
+        self.listing = self.host / "kept-saves.txt"
+        roots = self.roots()
+        with (
+            patch.object(ids, "EXTENSION", ids.digest(WINDOW_EXTENSION)),
+            patch.object(july, "FIXTURE", ids.digest(roots)),
+            patch.multiple(listed, SESSION=ids.digest(LISTED_SESSION), SEAL=ids.digest(KIT)),
+        ):
+            self.exe.write_bytes(listed.fixture(roots))
+            script, extension = listed.guards(LISTED_SESSION, WINDOW_EXTENSION)
+        self.exe.chmod(0o500)
+        self.session.write_bytes(script)
+        self.session.chmod(0o500)
+        self.compile_watch(extension)
+
+    def enter(self, run, flags, rc, *, kit=None, seal=None):
+        log = self.ev / run / "runner.log"
+        log.parent.mkdir(exist_ok=True)
+        args = [self.session, "--mod", kit or self.kit, *flags]
+        with log.open("wb") as out:
+            env = {"series": run, "expected": seal or ids.digest(KIT)}
+            result = subprocess.run(args, stdout=out, stderr=subprocess.PIPE, timeout=4, check=False, env=env)
+        self.assertEqual(result.returncode, rc, (args, result.stderr))
+        self.watch.update(argv=[b"bash", *map(os.fsencode, args), b""], run=log.parent)
+        return self.watch["main"]
+
+    def test_windows(self):
+        for suffix in "abc":
+            self.assertEqual(self.enter("P135" + suffix, self.fresh, 6)(), 5701)
+        for suffix in "def":
+            self.assertEqual(self.enter("P135" + suffix, self.load, 3)(), 5701)
+        self.enter("P135a", self.fresh, 2, seal=july.SEAL)
+        with self.assertRaises(ValueError):
+            self.enter("P135d", self.load, 2, kit=self.host / july.ARCHIVE)()
+        for suffix, flags in [
+            ("a", self.load),
+            ("f", self.fresh),
+            ("g", self.load),
+            ("d", ("--carryover-load", NEW, "75")),
+            ("a", ("--carryover-capture", PUSH, "105")),
+            ("b", ("--carryover-test", PUSH, "75")),
+        ]:
+            with self.assertRaises(ValueError):
+                self.enter("P135" + suffix, flags, 2)()
+
+    def test_manual_then_read_only(self):
+        (self.slots / "only_AUTO.sav").write_bytes(FIRST)
+        self.enter("P135a", self.fresh, 6)
+        self.assertFalse(self.listing.exists())
+        self.july.write_bytes(SECOND)
+        self.june.write_bytes(FIRST)
+        self.enter("P135b", self.fresh, 6)
+        self.june.unlink()
+        self.enter("P135c", self.fresh, 0)
+        self.assertEqual(self.sealed.read_bytes(), SECOND)
+        self.assertEqual(self.listing.read_text(), PUSH + "\n")
+        self.enter("P135a", self.fresh, 2)
+        self.enter("P135d", self.load, 3)
+        self.assertFalse(self.before_slot.exists())
+        self.before_slot.write_bytes(SECOND)
+        self.enter("P135d", self.load, 0)
+        for path in (self.july, self.sealed, self.before_slot, self.listing, self.meta, self.kit, self.proof):
+            original = path.read_bytes()
+            path.write_bytes(b"wrong")
+            self.enter("P135e", self.load, 3)
+            self.assertEqual(path.read_bytes(), b"wrong")
+            path.write_bytes(original)
+        self.listing.chmod(0o660)
+        self.enter("P135e", self.load, 3)
+        self.listing.chmod(0o600)
+        self.july.unlink()
+        self.enter("P135f", self.load, 3)
+        self.assertFalse(self.july.exists())
+        self.assertNotIn(b"import_save", self.exe.read_bytes())
+        with self.assertRaises(ValueError):
+            listed.fixture(b"wrong")
+        with self.assertRaises(ValueError):
+            listed.guards(b"wrong", b"wrong")
+
+
+load_tests = registered(July, Listed)
