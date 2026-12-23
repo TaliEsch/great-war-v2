@@ -16,7 +16,8 @@ function V2_TESTReadReturn(link)
 end
 
 function V2_TESTReceive(link, onward)
-    local runtime, fresh, cfg = require('MapScripts.V2_TESTSettlement').start(require, 'carry')
+    local settlement = require('MapScripts.V2_TESTSettlement')
+    local runtime, fresh, cfg = settlement.start(require, 'carry')
     local transfer = onward or cfg.held or cfg.roster
     local function start()
         V2_TESTSave = nil
@@ -26,6 +27,13 @@ function V2_TESTReceive(link, onward)
         assert(#ticket <= 32 and ticket:match('^R32_[1-9]%d*$'), 'unknown VM')
         assert(link.KV_Set('c2.in', ticket) == true and link.KV_Get('c2.in') == ticket, 'cannot tag battle')
         V2_TESTSave = { root = fresh, ticket = ticket }
+        if cfg.recovery then
+            local frames = PG_Import('Libs.FrameUpdate')
+            assert(not frames.Get_Registered_Funcs()[V2_TESTFrame], 'stale callback')
+            frames.Register_Function(V2_TESTFrame)
+            assert(frames.Get_Registered_Funcs()[V2_TESTFrame], 'no observer')
+            V2_TESTSave.reading = 0
+        end
         link.Log('INFO', 'C2 pending ' .. ticket)
     end
     if not PG.IsLoad then
@@ -40,15 +48,42 @@ function V2_TESTReceive(link, onward)
     local ticket = saved.ticket
     assert(type(ticket) == 'string' and ticket:match('^R32_[1-9]%d*$') and #ticket <= 32, 'invalid ticket')
     assert(not slot.disabled, 'invalid slot')
-    -- Reject another battle without erasing an independently validated previous field.
-    if slot.data.report then
-        V2_TESTSave = { root = root, ticket = ticket }
+    local function receipt(phase, body, rows)
+        assert(link.Log('INFO', phase .. ' ' .. body:match('^[^\n]+')) == true, 'no return reading')
+        for i, row in ipairs(rows) do
+            assert(link.Log('INFO', phase .. ' ' .. i .. ' ' .. row) == true, 'missing row')
+        end
     end
     local returned, packet = V2_TESTReadReturn(link)
+    local function resumed()
+        if not cfg.recovery then
+            -- Keep the separately validated old field even on a duplicate battle.
+            if slot.data.report then
+                V2_TESTSave = { root = root, ticket = ticket }
+            end
+            return false
+        end
+        assert(onward and cfg.roster, 'not a recovery')
+        if slot.data.report then
+            V2_TESTSave = settlement.resume(link, onward, receipt, runtime, root, saved, returned, packet)
+            return true
+        end
+        assert(returned and not saved.june and not saved.before and not saved.after, 'missing approach')
+        return false
+    end
+    if resumed() then
+        return
+    end
     local function first_packet()
         return transfer and returned == true and link.KV_Get('c3.start')
     end
     local first = first_packet()
+    local function claims()
+        if cfg.roster and onward and returned == true then
+            return link.KV_Get('c3.paint')
+        end
+    end
+    local paint = claims()
     assert(link.KV_Clear() == true, 'uncleared report')
     local function empty_load()
         if cfg.held then
@@ -91,12 +126,6 @@ function V2_TESTReceive(link, onward)
     local text = rule.encode(slot.data.report, ticket, cfg, runtime.util)
     assert(returned == false or packet == text, 'changed at settlement')
     V2_TESTSave = { root = root, ticket = ticket }
-    local function receipt(phase, body, rows)
-        assert(link.Log('INFO', phase .. ' ' .. body:match('^[^\n]+')) == true, 'no return reading')
-        for i, row in ipairs(rows) do
-            assert(link.Log('INFO', phase .. ' ' .. i .. ' ' .. row) == true, 'missing row')
-        end
-    end
     receipt(returned and 'C2 return' or 'C2 load', text, slot.data.report.rows)
     local function account(sites)
         local summary =
@@ -128,6 +157,46 @@ function V2_TESTReceive(link, onward)
             account(assert(sites, 'no shared history'))
         end
     end
+    local function totals(kept, prior, withdrawn)
+        local destroyed, captured = 0, 0
+        for _, work in ipairs(rule.census(slot.data.opening, cfg, runtime.util)) do
+            local area = withdrawn[work.id]
+            if area then
+                destroyed = destroyed + 1
+                if area == 'captured' then
+                    captured = captured + 1
+                end
+                local record = 'C3 destroyed ' .. work.id .. ' ' .. work.tag .. ' ' .. area
+                assert(link.Log('INFO', record) == true, 'missing withdrawal')
+            end
+        end
+        local summary = string.format(
+            'C3 left back=%d destroyed=%d captured=%d kept=%d F2=%d',
+            #prior,
+            destroyed,
+            captured,
+            kept,
+            kept + #prior + destroyed
+        )
+        assert(link.Log('INFO', summary) == true, 'missing counts')
+    end
+    local function network(original)
+        receipt('C2 network', original, slot.data.opening.rows)
+        if onward then
+            local inspect = cfg.controlHP == 800 and rule.landing or rule.march
+            local sites, _, prior, withdrawn =
+                inspect(paint, slot.data.opening, slot.data.report, ticket, cfg, runtime.util)
+            if prior then
+                totals(#sites.works, prior, withdrawn)
+            end
+            assert(link.Log('INFO', 'C3 rear ' .. #sites.works .. ' ' .. #sites.inside) == true, 'no rear')
+            if cfg.recovery then
+                assert(#ticket <= 30 and returned == true, 'not first settlement')
+                V2_TESTSave.before, V2_TESTSave.after = rule.stamps(slot.data, ticket, cfg, runtime.util)
+            end
+            onward(link, ticket, original, text, paint)
+        end
+    end
     local function crossing()
         if not transfer or not (returned or cfg.restart) then
             return
@@ -138,7 +207,7 @@ function V2_TESTReceive(link, onward)
             check_strip()
         end
         if cfg.roster then
-            receipt('C2 network', original, slot.data.opening.rows)
+            network(original)
             return
         end
         if cfg.restart then
@@ -171,10 +240,82 @@ function V2_TESTReceive(link, onward)
     crossing()
 end
 
-function Main()
-    V2_TESTOriginalMain()
-    if type(V2Engine) == 'table' and not pcall(V2_TESTReceive, V2Engine) then
-        pcall(V2Engine.KV_Clear)
-        pcall(V2Engine.Log, 'INFO', 'C2 campaign failed')
+-- The engine can still be fixing up restored objects when Main runs. Never
+-- import Settlement or inspect the bridge mailbox on that load stack. Engine
+-- timers cannot reliably be started in Main_Load (stock testsave.lua:123).
+function V2_TESTDispatch(link, onward, step)
+    local ok, fault = pcall(step, link, onward)
+    if not ok then
+        V2_TESTWaiting = nil
+        pcall(link.KV_Clear)
+        if onward and type(fault) == 'string' then
+            local reason = fault:match('(work %d+: [^:]+)$') or fault:match('([^:]+)$') or 'unknown'
+            pcall(link.Log, 'INFO', 'C3 reason ' .. reason:sub(-140):gsub('[^%w _.:/-]', '?'))
+        end
+        pcall(link.Log, 'INFO', onward and 'C3 campaign failed' or 'C2 campaign failed')
     end
+end
+
+function V2_TESTAfterLoad(link, onward)
+    local frames = PG_Import('Libs.FrameUpdate')
+    local observing = V2_TESTSave and V2_TESTSave.reading
+    if not observing then
+        frames.Unregister_Function(V2_TESTFrame)
+        assert(not frames.Get_Registered_Funcs()[V2_TESTFrame], 'still armed')
+    end
+    assert(PG.IsLoad and link.Log('INFO', 'C2 post-load frame') == true, 'lost frame')
+    V2_TESTReceive(link, onward)
+    if observing and V2_TESTSave then
+        V2_TESTSave.reading = 0
+    end
+end
+
+-- FrameUpdate saves registrations. Keep the same named function, not a
+-- closure or second timer. Its timebase starts anew on each host load.
+function V2_TESTFrame(now)
+    local waiting = V2_TESTWaiting
+    V2_TESTWaiting = nil
+    if waiting and type(V2Engine) == 'table' then
+        V2_TESTDispatch(V2Engine, waiting.onward, V2_TESTAfterLoad)
+        return
+    end
+    local saved = V2_TESTSave
+    if not (saved and saved.reading and type(now) == 'number' and now >= saved.reading) then
+        return
+    end
+    local initial = saved.reading == 0
+    saved.reading = now + 3
+    if initial then
+        return
+    end
+    local function snapshot()
+        -- This reader has no server, bridge or frame access of its own.
+        local line = require('MapScripts.V2_TESTWatch')(saved)
+        assert(V2Engine.Log('INFO', line) == true, 'no balance reading')
+    end
+    if not pcall(snapshot) then
+        pcall(V2Engine.Log, 'INFO', 'M3 watch failed')
+    end
+end
+
+function V2_TESTArm(_, onward)
+    local frames = PG_Import('Libs.FrameUpdate')
+    local active = frames.Get_Registered_Funcs()[V2_TESTFrame]
+    assert(not V2_TESTWaiting and (not active or V2_TESTSave and V2_TESTSave.reading), 'pending load')
+    if not active then
+        frames.Register_Function(V2_TESTFrame)
+    end
+    assert(frames.Get_Registered_Funcs()[V2_TESTFrame] == true, 'not armed')
+    V2_TESTWaiting = { onward = onward }
+end
+
+function V2_TESTBegin(onward)
+    V2_TESTOriginalMain()
+    if type(V2Engine) == 'table' then
+        V2_TESTDispatch(V2Engine, onward, PG.IsLoad and V2_TESTArm or V2_TESTReceive)
+    end
+end
+
+function Main()
+    V2_TESTBegin(nil)
 end

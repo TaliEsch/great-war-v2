@@ -58,8 +58,8 @@ struct ApiSpec {
     std::array<unsigned char, spec::kMaxPrologueBytes> prologue{};
 };
 
-// Runtime-loaded Lua bridge specification. Public source carries no build-specific RVAs,
-// struct offsets, or LuaJIT C API byte patterns.
+// Runtime-loaded Lua bridge specification (engine/specs/bridge.spec per 22 Dec OWNER-DECISIONS.md).
+// C++ source carries no build-specific RVAs, struct offsets, or LuaJIT C API byte patterns.
 struct BridgeSpec {
     unsigned long schema = 0;
     unsigned long build = 0;

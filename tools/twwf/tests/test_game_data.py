@@ -259,6 +259,22 @@ Known_Timer()
             self.lua("Main()")
         with self.assertRaisesRegex(ValueError, "VictoryCPCheck"):
             self.lua(source + "\nVictoryCPCheck()")
+        call = source + "\npcall(TGWStrategicEventManager.StartStrategicEvent,TGWStrategicEventManager,'CARD')"
+        method = "function TGWStrategicEventManager:StartStrategicEvent(name) end"
+        path.write_text("function Main() end\n" + method)
+        with self.assertRaisesRegex(ValueError, "StartStrategicEvent"):
+            self.lua(call)
+        self.script.unlink()
+        self.script = self.script.parent / "MapScripts/V2_Upkeep.lua"
+        self.script.parent.mkdir()
+        for prefix in ("local ", "local TGWStrategicEventManager={}\n"):
+            with self.subTest(prefix=prefix), self.assertRaisesRegex(ValueError, "StartStrategicEvent"):
+                path.write_text("function Main() end\n" + prefix + "TGWStrategicEventManager={}\n" + method)
+                self.lua(call)
+        path.write_text("function Main() end\n" + method)
+        self.assertEqual(self.lua(call), 0)
+        with self.assertRaisesRegex(ValueError, "StartStrategicEvent"):
+            self.lua(call.splitlines()[-1])
         path.write_text("local function Main() end")
         with self.assertRaisesRegex(ValueError, "Main"):
             self.lua(source)

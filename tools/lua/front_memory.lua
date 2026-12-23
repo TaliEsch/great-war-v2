@@ -2,7 +2,16 @@
 local host_fixture, confirm, support = dofile('tools/lua/harness.lua')
 local path, source = arg[1] or 'mod/Data/luaversions/current/lua/', arg[2]
 local load, sandbox, restricted, engine = host_fixture(source)
-local second = ({ deepfront = true, c3 = true, c4 = true, c5 = true, c6 = true })[arg[3]] == true
+local second = ({
+    recovery = true,
+    network = true,
+    landing = true,
+    deepfront = true,
+    c3 = true,
+    c4 = true,
+    c5 = true,
+    c6 = true,
+})[arg[3]] == true
 local function noop() end
 local function no()
     return false
@@ -23,6 +32,7 @@ if source then
         confirm(
             file == stock
                 or second and file == 'MapScripts/V2_TESTReturn.lua'
+                or arg[3] == 'recovery' and file == 'MapScripts/V2_TESTWatch.lua'
                 or file:match('^V2/[%w_/]+%.lua$')
                 or file == 'MapScripts/V2_TESTSettlement.lua'
         )
@@ -177,7 +187,11 @@ local function start_upkeep(options, e, subscriptions)
     end
     if options.restore then
         e.V2_State = options.restore
-        e.TGWStrategicEventManager.PlayerTurnActive = not options.enemyTurn
+        local m = e.TGWStrategicEventManager
+        m.PlayerTurnActive = not options.enemyTurn
+        m.IntroComplete, m.StartingTurn, m.TutorialActive = true, 18, false
+        m.ConqueredRegions = options.history
+        m.StoredPlayerEvents, m.StrategicEventsList = {}, {}
         -- Loaded games restore the subscriptions; registering again is a bug.
         for kind, signal in pairs({
             enemy = 'ServerAITurnStart',
@@ -186,6 +200,108 @@ local function start_upkeep(options, e, subscriptions)
         }) do
             subscriptions[kind] = { name = signal, handler = e.V2_Signal, params = { kind = kind } }
         end
+    end
+end
+-- C2 and C3: replay the stock unpaused dispatch when private sources exist.
+-- No timing, native fixups, GC or save/load ordering is simulated here.
+local function return_clock(e, options, loaded)
+    local frame = e.V2_TESTFrame
+    local watch = options.link and options.link.recovery
+    if not frame or not (options.reload or watch) then
+        return e.Main
+    end
+    local frames = e.PG_Import('Libs.FrameUpdate')
+    local live, fault = {}, options.frameFault
+    local function tick()
+        for fn in pairs(live) do
+            fn(1)
+        end
+    end
+    local paused = noop
+    if source then
+        local c = sandbox()
+        for name, key in pairs({
+            ['Libs.C.CPGGame'] = 'LuaUtils_Enable_Update_Callback',
+            ['Utils.GameSignals'] = 'Handle_Pending_Signals',
+            ['Libs.Timers'] = 'Timer_Update_Handler',
+            ['Utils.PGRPC'] = 'Update_RPCs',
+            ['Utils.TypeChecker'] = 'Register_Type_Validation',
+            ['Utils.SaveLoad.Modules'] = 'Register_Saved_Module',
+            ['Utils.SaveLoad.StringIDFunctions'] = 'Register_String_ID_Function',
+        }) do
+            c.PG_Require(name)[key] = noop
+        end
+        local store = c.PG_Require('Utils.UniqueGuard')
+        store.Get_Stored_Value, store.Store_Value = noop, noop
+        c.PG_Require('Libs.Timers').Get_CPU_Seconds = function()
+            return 1
+        end
+        c.PG, c.PG_Print = { LuaState = 61 }, error
+        local raw = load(source .. 'pglua/Libs/FrameUpdate.lua', c)
+        for _, key in ipairs(raw[1]) do
+            frames[key] = raw[key]
+        end
+        live, tick, paused =
+            raw.Get_Registered_Funcs(), raw.Frame_Update_Handler, raw.Frame_Paused_Update_Handler
+    else
+        frames.Register_Function = function(fn)
+            live[fn] = true
+        end
+        frames.Unregister_Function = function(fn)
+            live[fn] = nil
+        end
+        frames.Get_Registered_Funcs = function()
+            return live
+        end
+    end
+    if watch and options.reload and options.saved.reading then
+        frames.Register_Function(frame)
+    end
+    if fault == 'lost arm' then
+        frames.Register_Function = noop
+    end
+    if fault == 'stale arm' then
+        live[frame] = true
+    end
+    if fault == 'lost drop' then
+        frames.Unregister_Function = noop
+    end
+    local link, replay = options.link, 0
+    local function instrument()
+        local probe = {}
+        for field, fn in pairs(link) do
+            probe[field] = fn
+            if type(fn) == 'function' then
+                probe[field] = function(...)
+                    replay = replay + 1
+                    return fn(...)
+                end
+            end
+        end
+        e.V2Engine = probe
+    end
+    return function()
+        local saved = e.V2_TESTSave
+        if not options.reload then
+            e.Main()
+            confirm(live[frame] and e.V2_TESTSave.reading == 0)
+            return
+        end
+        instrument()
+        e.Main()
+        paused()
+        confirm(not loaded['MapScripts.V2_TESTSettlement'] and saved == e.V2_TESTSave)
+        if fault ~= 'lost arm' and fault ~= 'stale arm' then
+            confirm(live[frame] and e.V2_TESTWaiting and replay == 0)
+        end
+        tick()
+        confirm(not e.V2_TESTWaiting and replay > 0)
+        confirm((not not live[frame]) == (watch or fault == 'lost drop' or fault == 'stale arm'))
+        local calls, final = replay, e.V2_TESTSave
+        tick()
+        frame()
+        confirm(replay == calls and e.V2_TESTSave == final)
+        e.V2Engine = link
     end
 end
 local function trial(options)
@@ -300,14 +416,19 @@ local function trial(options)
                 if options.bread or options.upkeep then
                     local m = e.TGWStrategicEventManager
                     m.PlayerID, m.PlayerFaction, m.AIPlayer = 1, 'Faction1_Strategic', 2
-                    m.ConqueredRegions = {}
+                    m.ConqueredRegions = m.ConqueredRegions or {}
                     m.PlayerTurnActive, m.TutorialActive = m.PlayerTurnActive ~= false, false
-                    m.StartingTurn, m.EventTurnTracker, m.StoredPlayerEvents = round, round, {}
+                    m.StartingTurn, m.EventTurnTracker, m.StoredPlayerEvents =
+                        m.StartingTurn or round, round, {}
                 end
             end
             return true
         end
-        if key == 'MapScripts.V2_TESTSettlement' or key == 'MapScripts.V2_TESTReturn' then
+        if
+            key == 'MapScripts.V2_TESTSettlement'
+            or key == 'MapScripts.V2_TESTReturn'
+            or key == 'MapScripts.V2_TESTWatch'
+        then
             return load('tools/lua/' .. file:sub(12), e)
         end
         assert(key:match('^V2%.'))
@@ -316,9 +437,15 @@ local function trial(options)
     local function carry_options(key, value)
         if options.roster and key == 'V2.Mechanics.carryData' then
             if source then
-                confirm(value.roster and value.limit == 192)
+                confirm(
+                    value.roster and value.limit == 192 and value.recovery == (options.link.recovery == true)
+                )
             else
+                value.recovery = options.link.recovery == true
                 value.roster, value.limit = true, 192
+                if options.wound then
+                    value.shift, value.nextY, value.northY = value.advance, value.awayY - value.advance, 12420
+                end
             end
         end
         if options.wound and key == 'V2.Mechanics.carryData' then
@@ -338,6 +465,7 @@ local function trial(options)
     function e.require(key)
         assert(
             not loaded[key]
+                or key == 'MapScripts.V2_TESTWatch' and options.link and options.link.recovery
                 or (
                     (e.PG.IsLoad or options.bread or options.commission or options.upkeep)
                     and key:match('^V2%.')
@@ -368,7 +496,7 @@ local function trial(options)
         end
         load(options.probe, e)
         check_probe(e)
-        e.Main()
+        return_clock(e, options, loaded)()
         confirm(stock_calls == 1)
         return e, markers
     end

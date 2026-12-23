@@ -67,7 +67,8 @@ local function host_fixture(source)
     host.PG_Require('Utils.SaveLoad.Functions').Blacklist_Function = function() end
     local restricted = source and load(source .. 'pglua/Utils/Sandbox.lua', host).Sandbox
     local function instance(entry, switch, expiry, ground, single)
-        return switch and entry == 'B' and 'FAR_20x25_MAP_02_000_ALLIED_1918'
+        return switch == 'longwy' and 'FAR_20x25_MAP_02_V1_000_ALLIED_1916'
+            or switch and entry == 'B' and 'FAR_20x25_MAP_02_000_ALLIED_1918'
             or expiry and 'FAR_MAP_I_NORMAL_SIDE_A'
             or ground
             or single and entry
@@ -148,7 +149,7 @@ local function host_fixture(source)
         end
         local server = libs.PG_Import('Libs.PGServer')
         server.Get_Current_Defender_Strategic_Region = function()
-            return 32
+            return switch == 'longwy' and 85 or 32
         end
         server.Get_Current_Front_Battle_Count = function()
             return 0
@@ -197,6 +198,9 @@ local function host_fixture(source)
         }
         local settlement_helpers = {
             ['MapScripts.V2_TESTWork'] = true,
+            ['MapScripts.V2_TESTLanding'] = entry == 'B',
+            ['MapScripts.V2_TESTLine'] = entry == 'B',
+            ['MapScripts.V2_TESTBeach'] = entry == 'B',
             ['MapScripts.V2_TESTEntrench'] = entry == 'B',
             ['MapScripts.V2_TESTLinks'] = true,
             ['MapScripts.V2_TESTWound'] = true,
@@ -217,10 +221,21 @@ local function host_fixture(source)
                 or entry == 'A' and actions[key]
         end
         local function allowed(key)
+            if switch == 'longwy' then
+                return entry == 'A' and (key == 'MapScripts.V2_TESTFinish' or key == 'MapScripts.V2_TESTOffer')
+            end
             if switch and switch ~= 'drill' then
                 return switch_import(entry, key, switch)
             end
             return allowed_field(key)
+        end
+        local function allowed_single(key)
+            if not route then
+                return key == 'MapScripts.V2_TESTWallet'
+            end
+            return key == 'MapScripts.V2_TESTRoute'
+                or key == 'MapScripts.V2_TESTArrival'
+                or key == 'MapScripts.V2_TESTCompanies'
         end
         env.require = function(key)
             if key == stock then
@@ -255,7 +270,7 @@ local function host_fixture(source)
                 return loaded
             end
             if single then
-                confirm(key == (route and 'MapScripts.V2_TESTRoute' or 'MapScripts.V2_TESTWallet'))
+                confirm(allowed_single(key))
             else
                 confirm(key == 'MapScripts.V2_Front' or (phase and allowed(key)), 'unexpected tactical helper')
             end
@@ -265,17 +280,12 @@ local function host_fixture(source)
         load(dir .. 'MapScripts/' .. script .. '.lua', env)
         confirm(env.Misc == misc and env.PGServer == server)
         if single then
-            return function()
+            return function(n)
                 confirm(hidden == false and #rows == 3 and rows[3] == id .. ' - timer')
-                return rows[1]
+                return rows[n or 1]
             end
         end
-        return function(survey)
-            env.MapData.CurrentModeStringCheck = 'CAMPAIGN'
-            env.MapData.SideAInfo.CPoints = { CPointsMax = 3, CPointsOwned = 1 }
-            if phase then
-                setup_campaign(env, switch)
-            end
+        local function survey_ground(survey)
             if survey then
                 env.Get_Is_Campaign = function()
                     return true
@@ -297,8 +307,17 @@ local function host_fixture(source)
                 env.FillTrenchDataByInstance()
                 env.GamePhaseStarted_Handler({ PhaseName = 'GAME_PHASE_TACTICAL_PRE_BATTLE' })
             end
+        end
+        local place = switch == 'longwy' and '85' or '32'
+        return function(survey)
+            env.MapData.CurrentModeStringCheck = 'CAMPAIGN'
+            env.MapData.SideAInfo.CPoints = { CPointsMax = 3, CPointsOwned = 1 }
+            if phase then
+                setup_campaign(env, switch)
+            end
+            survey_ground(survey)
             env.SetObjectiveText()
-            confirm(rows[1] == 'DF ' .. entry .. '  R32  N0  Age' .. (expiry and '0' or '17'))
+            confirm(rows[1] == 'DF ' .. entry .. '  R' .. place .. '  N0  Age' .. (expiry and '0' or '17'))
             confirm(hidden == false and #rows == 4 and rows[4] == id)
             if survey then
                 survey_rows(env, rows)
@@ -310,6 +329,8 @@ local function host_fixture(source)
                     env.MapData.TrenchDataNorth
                         == 'TrenchTemplates.V2_THIONVILLE_' .. window .. '_TMP_NORTH_000'
                 )
+            elseif switch == 'longwy' then
+                confirm(rows[3] == id .. ' - timer')
             elseif phase then
                 confirm(rows[3] == 'V2_TEST T18 Y1916 M5 local A/B 101/?')
             end
@@ -422,6 +443,34 @@ local function work_fixture(x, y)
     return trench, api, map, one, two
 end
 
+-- The old wound, an isolated new firing trench and works by both sides.
+local function return_field(rule, field)
+    local opening =
+        { instance = field.instance, region = 32, depth = 2, previous = 1, age = 18, rows = {}, count = 6 }
+    local function add(id, kind, owner, x, y, hp, links)
+        local wounded = hp == 401.5
+        opening.rows[id] = rule.row(
+            id,
+            kind,
+            owner,
+            wounded and '011' or '001',
+            false,
+            x,
+            y,
+            90,
+            hp,
+            wounded and 800 or hp
+        ) .. '#' .. links
+    end
+    add(1, 'H', 'F1', -7660, -9980, 2000, '0:3:1')
+    add(2, 'H', 'F2', 4820, 12420, 2000, '')
+    add(3, 'C01', 'F1', -5000, -9180, 600, '0:4:1,1:1:0')
+    add(4, 'B', 'F1', 3380, -9180, 401.5, '1:3:0')
+    add(5, 'B03', 'F1', 120, -8440, 800, '')
+    add(6, 'A', 'F2', 1780, 5120, 1100, '')
+    return opening
+end
+
 local function settlement(env, load)
     env.require = function(key)
         if key == 'MapScripts.V2_TESTSettlement' then
@@ -434,4 +483,10 @@ end
 
 return host_fixture,
     confirm,
-    { settlement = settlement, work_fixture = work_fixture, mechanic = mechanic, expect_stop = expect_stop }
+    {
+        return_field = return_field,
+        settlement = settlement,
+        work_fixture = work_fixture,
+        mechanic = mechanic,
+        expect_stop = expect_stop,
+    }

@@ -391,6 +391,11 @@ check_step4_case() (
         grep -q 'event=df_links_err obj_id=40 stage=self_trench err=4 pt=0 peer=0$' "${files[0]}" || fail "$name: links err self 40"
         grep -q 'event=df_links_err obj_id=70 stage=peer_vtable err=9 pt=0 peer=30$' "${files[0]}" || fail "$name: links err peer vtable"
         grep -q 'event=df_links_err obj_id=80 stage=self_points_cap err=8 pt=0 peer=0$' "${files[0]}" || fail "$name: links err cap"
+        grep -q 'event=df_place_err owner_id=155 stage=type_lookup err=10$' "${files[0]}" || fail "$name: place err type"
+        grep -q 'event=df_place_err owner_id=155 stage=type_struct err=4$' "${files[0]}" || fail "$name: place err struct"
+        grep -q 'event=df_place_err owner_id=999 stage=owner_lookup err=3$' "${files[0]}" || fail "$name: place err owner"
+        grep -q 'event=df_place_err owner_id=156 stage=owner_meta err=3$' "${files[0]}" || fail "$name: place err deleted"
+        grep -q 'event=df_place_err owner_id=10 stage=owner_rtti err=4$' "${files[0]}" || fail "$name: place err rtti"
     fi
     echo "Step 4 synthetic: $name"
 )

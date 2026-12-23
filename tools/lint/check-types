@@ -39,8 +39,10 @@ while IFS= read -r -d '' file; do
         tools/lua/V2_TESTStrategic.lua) vm=strategic ;;
         tools/lua/V2_TESTTactical.lua) vm=tactical ;;
         tools/lua/V2_TESTApproach.lua) vm=approach ;;
+        tools/lua/V2_TESTCompanies.lua) vm=companies ;;
+        tools/lua/V2_TESTArrival.lua) vm=arrival ;;
         tools/lua/V2_TESTRoute.lua) vm=route ;;
-        tools/lua/V2_TESTPersona.lua|tools/lua/V2_TESTPerception.lua) vm=pure ;;
+        tools/lua/V2_TESTPersona.lua|tools/lua/V2_TESTPerception.lua|tools/lua/V2_TESTRecovery.lua) vm=pure ;;
         tools/lua/V2_TESTEntry.lua) vm=entry ;;
         tools/lua/V2_TESTWallet.lua) vm=wallet ;;
         tools/lua/V2_TESTSurvey.lua) vm=survey ;;
@@ -50,13 +52,18 @@ while IFS= read -r -d '' file; do
         tools/lua/V2_TESTDrill.lua) vm=drill ;;
         tools/lua/V2_TESTParapet.lua) vm=parapet ;;
         tools/lua/V2_TESTEntrench.lua) vm=entrench ;;
+        tools/lua/V2_TESTBeach.lua) vm=beach ;;
+        tools/lua/V2_TESTLine.lua) vm=line ;;
+        tools/lua/V2_TESTLanding.lua) vm=landing ;;
         tools/lua/V2_TESTPlace.lua) vm=place ;;
         tools/lua/V2_TESTLinks.lua) vm=links ;;
         tools/lua/V2_TESTWound.lua) vm=wound ;;
         tools/lua/V2_TESTDeploy.lua) vm=deploy ;;
         tools/lua/V2_TESTRevisit.lua) vm=revisit ;;
         tools/lua/V2_TESTEmpty.lua) vm=empty ;;
+        tools/lua/V2_TESTPaint.lua) vm=paint ;;
         tools/lua/V2_TESTCarry.lua) vm=carry ;;
+        tools/lua/V2_TESTWatch.lua) vm=watch ;;
         tools/lua/V2_TESTReturn.lua) vm=report ;;
         tools/lua/V2_TESTToken.lua) vm=token ;;
         tools/lua/V2_TESTClaims.lua) vm=claims ;;
@@ -203,6 +210,8 @@ check tactical tactical
 check approach load approach
 check entry load entry
 check route map objectives load route
+check arrival arrival
+check companies companies
 check wallet map wallet rows
 check survey survey
 check sites
@@ -216,13 +225,18 @@ check sweep sweep
 check parapet parapet
 check drill map objectives load front drill
 check entrench objectives entrench
-check place map load place
+check beach map load beach
+check landing map landing
+check line line
+check place map place
 check links links
 check wound wound
 check deploy
 check revisit load revisit
 check empty front empty
+check paint paint
 check carry carry
+check watch watch
 check report load report
 mkdir "$tmp/coordinate"
 cat > "$tmp/coordinate/coordinate.lua" <<'LUA'
