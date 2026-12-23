@@ -69,7 +69,10 @@ class July(unittest.TestCase):
         ).encode()
         # Call the generated admission guards before the synthetic session asks
         # for a fixture. No background processes, installer, guard or client.
-        script = WINDOW_SESSION.replace(b"shift 3", b"shift 3; expected=" + ids.digest(KIT).encode())
+        script = b"#!/bin/bash\n" + WINDOW_SESSION.replace(
+            b"D=$1; evidence=$1/play-evidence; run=$evidence/$2; zip=$3; shift 3",
+            b"D=${0%/*}; evidence=$D/play-evidence; run=$evidence/$series; zip=$2; shift 2",
+        )
         script += b"if [[ $mode == --save-fixture || $mode == --carryover-load ]]; then exit 0; fi\n"
         with (
             patch.object(ids, "SESSION", ids.digest(script)),
@@ -87,7 +90,17 @@ class July(unittest.TestCase):
         self.exe.chmod(0o500)
         self.session.write_text('#!/bin/bash\nset -eu\n"${0%/*}/game-fixture" "$op" "$id" "$2"\nexit 0\n')
         self.session.chmod(0o500)
-        self.watch = dict(require=ids.require, re=re)
+        self.watch = dict(
+            require=ids.require,
+            re=re,
+            step=4,
+            operation="watch",
+            home=None,
+            fd=None,
+            slots=None,
+            sys=SimpleNamespace(stdin=SimpleNamespace(buffer=None)),
+            time=SimpleNamespace(monotonic=lambda: 1),
+        )
         exec(compile(extension, "test-july", "exec"), self.watch)
 
     def launch(self, run, mode, name, rc=3, *, minutes=None):
@@ -160,28 +173,55 @@ class July(unittest.TestCase):
         self.launch("P132a", "import", OLD)
         self.assertFalse(self.june.exists())
 
+    def admit(self, run, kit, values, *, allow=False, seal=None):
+        log = self.ev / run / "runner.log"
+        log.parent.mkdir(exist_ok=True)
+        args = [self.session, "--mod", kit, *values]
+        env = {"series": run, "expected": seal or ids.digest(KIT)}
+        with log.open("wb") as out:
+            result = subprocess.run(args, check=False, env=env, stdout=out, stderr=subprocess.PIPE, timeout=4)
+        self.assertEqual(result.returncode, 0 if allow else 2, (args, result.stderr))
+        shortcut = allow and values[0] == b"--carryover-capture" and values[2] == b"75"
+        self.assertEqual(self.june.exists(), shortcut)
+        if shortcut:
+            self.assertEqual(self.june.read_bytes(), FIRST)
+            self.june.unlink()
+        return [b"bash", *map(os.fsencode, args), b""]
+
     def test_admission(self):
+        self.session.chmod(0o700)
+        self.session.write_bytes(self.guard)
+        pickup, reload_flag = b"--carryover-capture", b"--carryover-load"
         for suffix in "abcdefghi":
             run = "P132" + suffix
-            flag, minutes = july.window(run)
-            for values in ((flag, NEW, minutes), (flag, OLD, minutes), (flag, NEW, b"60")):
-                args = ["/bin/bash", "-c", self.guard, "test", self.host, run, self.kit, *values]
-                denied = values != (flag, NEW, minutes)
-                # Prefix only: test the shell admission up to the first fixture action.
-                args[2] = self.guard.split(july.IMPORT.encode())[0]
-                status = subprocess.run(args, env={}, check=False, timeout=2).returncode
-                self.assertEqual(status, 2 if denied else 0)
-                watch = self.watch["watch_seconds"]
-                params = (
-                    4,
-                    SimpleNamespace(name=run),
-                    [b"bash", b"session", b"--mod", os.fsencode(self.kit), *map(os.fsencode, values), b""],
-                )
-                if denied:
-                    with self.assertRaises(ValueError):
-                        watch(*params)
-                else:
-                    self.assertEqual(watch(*params), (int(minutes) + 20) * 60)
+            flag = pickup if suffix < "g" else reload_flag
+            duration = b"105" if suffix in "def" else b"75"
+            good = flag, NEW, duration
+            self.admit(run, self.kit, good, seal="0" * 64)
+            for op in (pickup, reload_flag):
+                for minutes in (b"60", b"75", b"105"):
+                    self.check_pair(run, self.kit, (op, NEW, minutes), (op, NEW, minutes) == good)
+            self.check_pair(run, self.kit, (flag, OLD, duration))
+            self.check_pair(run, self.host / "other.zip", good)
+
+    def check_pair(self, run, kit, values, allow=False):
+        argv = self.admit(run, kit, values, allow=allow)
+        self.watch.update(run=SimpleNamespace(name=run), argv=argv)
+        if allow:
+            self.assertEqual(self.watch["main"](), (int(values[2]) + 20) * 60 + 1)
+        else:
+            with self.assertRaises(ValueError):
+                self.watch["main"]()
+
+    def test_reserved(self):
+        self.session.chmod(0o700)
+        self.session.write_bytes(self.guard)
+        other = self.host / "other.zip"
+        ordinary = b"--test", "", b"30"
+        self.admit("P121", other, ordinary, allow=True)
+        self.admit("P121", self.kit, ordinary)
+        self.admit("P132d", other, ordinary)
+        self.check_pair("P132j", self.kit, (b"--carryover-capture", NEW, b"75"))
         with self.assertRaises(ValueError):
             july.fixture(b"other")
         with self.assertRaises(ValueError):

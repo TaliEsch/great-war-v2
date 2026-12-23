@@ -57,8 +57,14 @@ def guards(session, extension):
     """Admit exactly the two independent capture routes and one reload route."""
 
     require(re.fullmatch("[0-9a-f]{64}", SEAL) and re.fullmatch(r"V2-TEST-ornes-[0-9a-f]{12}\.zip", ARCHIVE))
-    script, code = (s.decode() for s in old.recovery(session, extension))
+    shell, migrated = old.migrate(session, extension)
     change = old._replace
+    # Bind before the watch rewrite: on the host this expression is inside
+    # the branch replaced by watch_seconds; an independent caller check must
+    # enforce the same name if the guard keeps it outside that branch.
+    code = change(migrated.decode(), f'rb"{old.FIXTURE}"', 'rb"P132-M3B"')
+    code = old._recovery_watch(code)
+    script = old._recovery_shell(shell.decode())
     script = change(script, old.ARGS, "    [[ $# == 3 && $2 == P132-M3B && ${zip##*/} == " + ARCHIVE + " ]] || exit 2")
     script = change(script, old.LIMIT, LIMIT)
     script = change(script, old.BIND, BIND.replace("@seal@", SEAL))
@@ -194,6 +200,8 @@ def fixture(original):
     code = base[: base.index("def binding(")] + base[base.index("def saves(") : base.index("def run(")]
     # Private fixtures stay 0700/0600. The existing Steam and host directories
     # can be group-writable, never world-writable. Refuse links and shared files.
+    private_checks = 2  # directory and file
+    require(code.count("not st.st_mode & 0o022") == private_checks)
     code = code.replace("not st.st_mode & 0o022", "not st.st_mode & 0o002")
     code = old._replace(code, "len(manual or new)", "len(manual)")
     code = old._replace(code, "return (manual or new)[0]", "return manual[0]")
