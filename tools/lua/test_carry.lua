@@ -228,12 +228,12 @@ local function revisit(confirm, rule, field, util, report)
         reject(function(p)
             table.remove(p.rows, 1)
             p.count = 3
-            assert(#rule.fieldworks(p, next_field, util) == 3)
+            confirm(#rule.fieldworks(p, next_field, util) == 3)
         end)
         reject(function(p)
             p.rows[5] = rule.row(819, 'B', 'F2', '001', false, 12000, 14200, 90, 800, 800) .. '#'
             p.count = 5
-            assert(#rule.fieldworks(p, next_field, util) == 5)
+            confirm(#rule.fieldworks(p, next_field, util) == 5)
         end)
         local original = current.rows[1]
         current.rows[1] = original:gsub('011', '001', 1):gsub('317.5|800#', '800|800#')

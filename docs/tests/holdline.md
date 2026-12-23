@@ -2,6 +2,8 @@
 
 Does a paid choice last through a real ceasefire, campaign save and restart? One private General **V2_TEST holdline** / HOLD THE LINE / BEZONVAUX · JULY. Use only the agreed Step 4 seal, German R19 pair and same build as [P210](occupation.md). Keep its safety and startup stops. No launch permission here. Require agreement on both windows and the unique listed save **before** starting. Never use Continue, a different save or a different ZIP.
 
+**Two windows, not six battles.** Copy 1 first, old launch path, same German pair on both legs. `P211a–c` are capture (90 min each), `P211d–f` explicit load (75 min each). The spare letters cover only the agreed startup freeze after a clean drain and checks. Do not retry a refusal, gameplay miss, uncertain startup, safety stop or failed cleanup. The sole new manual is `P211-HOLD`, kept in place. Verify it against the listing, receipt and sealed kit; never import or replace it.
+
 ## Fresh campaign through June
 
 1. Follow [P210 steps 1–4](occupation.md) on **this** kit. May Ornes, tied sweep at tick 60, Verdun 3→2. June Bezonvaux at 2/4. Read both balances, the complete line and any marks. Select East, confirm the south-facing order, hold through payment, then man it with one German rifle company. Keep West empty. Check company and trench together at Begin and live tick 60. Finish with the first legal stock Cease Fire after that.

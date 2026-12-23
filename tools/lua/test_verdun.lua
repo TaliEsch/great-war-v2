@@ -500,6 +500,7 @@ local function native(env, field, link, fault)
     server.Get_Current_Front_Age = fixed(19)
     server.Get_Current_Front_Battle_Count = fixed(2)
     server.Request_Create_Structure, link.Set_Object_Health = refuse, refuse
+    env.Misc.GiveTacticalSupply, env.Misc.StartTacticalStrategicGameEvent = refuse, refuse
     link.Remove_Structure, link.Check_Structure_Placement = refuse, refuse
     fortify(field)
     if fault ~= 'lost' then
@@ -600,20 +601,38 @@ local function restart(mailbox, saved, fault)
     confirm(saved and saved.june and saved.june.before and saved.june.after)
     local link, log = mailbox(confirm)
     link.KV_Clear()
+    local set, suppressions = link.KV_Set, 0
+    function link.Set_Native_Recreate()
+        suppressions = suppressions + 1
+        return true
+    end
+    function link.KV_Set(key, value)
+        if key == 'hold.ticket' then
+            for _, required in ipairs({ 'hold.first', 'hold.last', 'c3.first', 'c3.last' }) do
+                confirm(link.KV_Get(required), 'published an incomplete line')
+            end
+        end
+        if fault == 'full' and key == 'c3.last' then
+            return nil, 'ERR_FULL'
+        end
+        return set(key, value)
+    end
     if fault == 'june' then
         saved.june.before = saved.june.after .. '0'
     elseif fault == 'may' then
         saved.after = saved.before .. '0'
     end
     local copy = campaign(link, log, saved)
-    if fault == 'may' or fault == 'june' then
+    confirm(suppressions == 0 and not link.KV_Get('c3.ticket'))
+    if fault == 'may' or fault == 'june' or fault == 'full' then
         expect(log, 'C3 campaign failed')
-        confirm(not copy and not link.KV_Get('hold.ticket'))
+        confirm(not copy and not link.KV_Get('hold.ticket') and not link.KV_Get('hold.last'))
         return
     end
     expect(log, 'Occupation native hold R19_61_B')
     confirm(not copy.before and not copy.june.before)
     battle(link, log, false, fault, true)
+    confirm(suppressions == 0)
 end
 local function live(mailbox, fault)
     local link, log, returned = mailbox(confirm)
@@ -680,7 +699,7 @@ end
 local helpers = dofile('tools/lua/test_report.lua')(nil)
 if remember then
     live(helpers)
-    for _, fault in ipairs({ 'may', 'june', 'lost', 'reset', 'late', 'debit' }) do
+    for _, fault in ipairs({ 'may', 'june', 'full', 'lost', 'reset', 'late', 'debit' }) do
         live(helpers, fault)
     end
     print('Holdline: two reports, cold reload, free native reconstruction with new IDs (doubles only)')
