@@ -10,6 +10,14 @@ function settlement.show(server, phase, misc, prefix, text)
     end
 end
 
+-- Ephemeral adapter only, never stored in a campaign root or rule data.
+local function prepare(runtime, fetch)
+    if runtime.modules[1].data.ornes then
+        runtime.crossing = fetch('MapScripts.V2_TESTCrossing')
+    end
+    return runtime
+end
+
 ---@param fetch fun(name: string): any
 ---@param name 'salvage'|'offset'|'carry'|'parapet'|'entrench'
 function settlement.start(fetch, name)
@@ -28,7 +36,7 @@ function settlement.start(fetch, name)
     runtime.config = runtime.util.copy(runtime.config)
     assert(runtime.config.effects == false and runtime.config.receipt == false, 'unsafe config')
     runtime.config.enabled = true
-    return runtime, runtime.store.start(runtime, 0), cfg
+    return prepare(runtime, fetch), runtime.store.start(runtime, 0), cfg
 end
 
 -- The first campaign return already saved the old network. Never reconstruct
@@ -161,7 +169,7 @@ function settlement.resume(link, onward, receipt, runtime, root, saved, returned
             stage('c3.first', first)
             stage('c3.last', last)
             stage('c3.ticket', tag)
-            require('MapScripts.V2_TESTCrossing')(link, tag)
+            runtime.crossing(link, tag)
             result.crossing = tag
             return result
         end
