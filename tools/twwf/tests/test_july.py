@@ -9,10 +9,10 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
+from tools.runner import about, july, listed
 from tools.runner import carry_ids as ids
-from tools.runner import july, listed
 from tools.twwf.tests import registered
-from tools.twwf.tests.test_carry_ids import WINDOW_EXTENSION, WINDOW_SESSION
+from tools.twwf.tests.test_carry_ids import CALLER, WINDOW_EXTENSION, WINDOW_SESSION
 
 OLD = "P109-M3A"
 NEW = "P132-M3B"
@@ -80,6 +80,17 @@ class Sandbox(unittest.TestCase):
             time=SimpleNamespace(monotonic=lambda: 1),
         )
         exec(compile(extension, "test-july", "exec"), self.watch)
+
+    def enter(self, run, flags, rc, *, kit=None, seal=None):
+        log = self.ev / run / "runner.log"
+        log.parent.mkdir(exist_ok=True)
+        args = [self.session, "--mod", kit or self.kit, *flags]
+        with log.open("wb") as out:
+            env = {"TWWF_GUARD_NOLOCK": "1", "series": run, "expected": seal or ids.digest(KIT)}
+            result = subprocess.run(args, stdout=out, stderr=subprocess.PIPE, timeout=4, check=False, env=env)
+        self.assertEqual(result.returncode, rc, (args, result.stderr))
+        self.watch.update(argv=[b"bash", *map(os.fsencode, args), b""], run=log.parent)
+        return self.watch["main"]
 
 
 class July(Sandbox):
@@ -285,17 +296,6 @@ class Listed(Sandbox):
         self.session.chmod(0o500)
         self.compile_watch(extension)
 
-    def enter(self, run, flags, rc, *, kit=None, seal=None):
-        log = self.ev / run / "runner.log"
-        log.parent.mkdir(exist_ok=True)
-        args = [self.session, "--mod", kit or self.kit, *flags]
-        with log.open("wb") as out:
-            env = {"TWWF_GUARD_NOLOCK": "1", "series": run, "expected": seal or ids.digest(KIT)}
-            result = subprocess.run(args, stdout=out, stderr=subprocess.PIPE, timeout=4, check=False, env=env)
-        self.assertEqual(result.returncode, rc, (args, result.stderr))
-        self.watch.update(argv=[b"bash", *map(os.fsencode, args), b""], run=log.parent)
-        return self.watch["main"]
-
     def test_windows(self):
         for suffix in "abc":
             self.assertEqual(self.enter("P135" + suffix, self.fresh, 6)(), 5701)
@@ -357,4 +357,108 @@ class Listed(Sandbox):
             listed.guards(b"wrong", b"wrong")
 
 
-load_tests = registered(July, Listed)
+TURN_SESSION = LISTED_SESSION.replace(b"mode=$1; name=$2; minutes=$3", b"mode=$1; name=${2-}; minutes=${!#}").replace(
+    b"--carryover-capture|--carryover-load)",
+    b"""--carryover-test)
+    [[ $# == 2 && ( $2 == 15 || $2 == 20 || $2 == 30 ) ]] || exit 2
+    name=;;
+--carryover-capture|--carryover-load)""",
+)
+# The real host checks the fixture inside the old step-4 branch, not after it.
+TURN_EXTENSION = (
+    WINDOW_EXTENSION.replace(b"        pass", b"        require(" + CALLER.split(" and ", 1)[1].encode() + b")")
+    .replace(CALLER.encode(), CALLER.split(" and ", 1)[0].encode())
+    .replace(
+        b"\n\ndef main():",
+        b'\n        if operation != "remove":\n'
+        b'            require(re.fullmatch(rb"[0-9a-f]{64}\\n", pin_bytes) is not None)\n\n\ndef main():',
+    )
+)
+
+
+class Turn(Sandbox):
+    load = ("--carryover-load", NEW, "90")
+    fresh = ("--carryover-test", "90")
+
+    def setUp(self):
+        super().setUp()
+        self.kit = self.host / about.ARCHIVE
+        self.kit.write_bytes(KIT)
+        self.dst.mkdir()
+        self.sealed = self.dst / "July.sav"
+        self.before_slot = self.before / "remote/save_game/July.sav"
+        self.before_slot.parent.mkdir(parents=True)
+        for path in (self.sealed, self.before_slot, self.july):
+            path.write_bytes(SECOND)
+        self.listing = self.host / "kept-saves.txt"
+        self.listing.write_text(f"{OLD}\n{NEW}\n{PUSH}\n")
+        self.meta = self.dst / "meta.txt"
+        self.meta.write_text(
+            self.receipt.read_text()
+            .replace(OLD, NEW)
+            .replace(july.JUNE_ZIP, july.SEAL)
+            .replace(SLOT, "July.sav")
+            .replace(ids.digest(FIRST), ids.digest(SECOND))
+        )
+        roots = self.roots()
+        with (
+            patch.object(ids, "EXTENSION", ids.digest(TURN_EXTENSION)),
+            patch.object(july, "FIXTURE", ids.digest(roots)),
+            patch.object(listed, "SESSION", ids.digest(TURN_SESSION)),
+            patch.multiple(
+                about, SEAL=ids.digest(KIT), SAVE=ids.digest(SECOND), META=ids.digest(self.meta.read_bytes())
+            ),
+        ):
+            self.exe.write_bytes(about.fixture(roots))
+            script, extension = about.guards(TURN_SESSION, TURN_EXTENSION)
+        self.exe.chmod(0o500)
+        self.session.write_bytes(script)
+        self.session.chmod(0o500)
+        self.compile_watch(extension)
+        self.watch["pin_bytes"] = self.pin.read_bytes()
+
+    def test_windows(self):
+        for suffix in "abcdef":
+            flags = self.load if suffix in "abc" else self.fresh
+            self.assertEqual(self.enter("P202" + suffix, flags, 0)(), 6601)
+        for suffix, flags in [
+            ("a", self.fresh),
+            ("d", self.load),
+            ("g", self.fresh),
+            ("a", ("--carryover-load", PUSH, "90")),
+            ("a", ("--carryover-capture", NEW, "90")),
+            ("a", ("--carryover-load", NEW, "75")),
+            ("d", ("--carryover-test", "20")),
+        ]:
+            with self.assertRaises(ValueError):
+                self.enter("P202" + suffix, flags, 2)()
+        with self.assertRaises(ValueError):
+            self.enter("P202b", self.load, 2, kit=self.host / july.ARCHIVE)()
+        self.watch["pin_bytes"] = (july.SEAL + "\n").encode()
+        with self.assertRaises(ValueError):
+            self.enter("P202c", self.load, 2, seal=july.SEAL)()
+        self.watch["operation"] = "remove"
+        self.assertEqual(self.watch["main"](), 6601)
+
+    def test_exact_manual_read_only(self):
+        for token in (b"write_file", b"os.mkdir", b"capture(", b"import_save", b"os.rename"):
+            self.assertNotIn(token, self.exe.read_bytes())
+        self.enter("P202b", self.load, 0)
+        for path in (self.sealed, self.july, self.before_slot, self.listing, self.meta, self.proof, self.kit):
+            original = path.read_bytes()
+            changed = original.replace(b"06:00", b"07:00") if path == self.meta else b"wrong"
+            path.write_bytes(changed)
+            self.enter("P202c", self.load, 3)
+            self.assertEqual(path.read_bytes(), changed)
+            path.write_bytes(original)
+        self.july.unlink()
+        self.enter("P202c", self.load, 3)
+        self.enter("P202d", self.fresh, 0)
+        self.assertFalse(self.july.exists())
+        with self.assertRaises(ValueError):
+            about.fixture(b"other")
+        with self.assertRaises(ValueError):
+            about.guards(b"other", b"other")
+
+
+load_tests = registered(July, Listed, Turn)
