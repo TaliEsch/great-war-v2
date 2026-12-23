@@ -73,6 +73,45 @@ local function network(link, first, report, runtime, cfg)
     assert(link.Log('INFO', 'C2 network ' .. #strip) == true, 'missing roster')
 end
 
+-- A complete census can contain a real work this pilot cannot restore.
+-- Only a named rule rejection with a matching row may take the star-only
+-- path. An incomplete read, bad sweep or failed log still aborts.
+local function terminal(link, runtime, cfg, ticket, first, report)
+    assert(first.swept(), 'not a surrender')
+    local function change(old, new)
+        assert(link.Log('INFO', 'M3 changed June ' .. old .. ' ' .. new) == true, 'lost change')
+    end
+    local rule = runtime.modules[1].rule
+    local ok, fault = pcall(rule.recover, first.report, report, cfg, runtime.util, change)
+    if ok then
+        return true
+    end
+    local reason = type(fault) == 'string' and fault:match('(work %d+: [%a ]+)$')
+    assert(reason and #reason < 100, 'unknown rejection')
+    local id = reason:match('^work (%d+):') .. '|'
+    local function find(rows)
+        for _, row in ipairs(rows) do
+            if row:sub(1, #id) == id then
+                return row
+            end
+        end
+    end
+    local row = assert(find(report.rows) or find(first.report.rows), 'unknown work')
+    assert(link.Log('INFO', 'M3 rejected ' .. reason) == true, 'lost reason')
+    assert(link.Log('INFO', 'M3 offender ' .. row) == true, 'lost row')
+    local notice = 'rejected ' .. ticket
+    assert(link.KV_Set('c2.out', notice) == true and link.KV_Get('c2.out') == notice, 'lost rejection')
+    return false
+end
+
+local function publish(link, text, report)
+    assert(link.KV_Set('c2.out', text) == true and link.KV_Get('c2.out') == text, 'handoff failed')
+    assert(link.Log('INFO', 'C2 field ' .. text:match('^[^\n]+')) == true, 'missing header')
+    for i, row in ipairs(report.rows) do
+        assert(link.Log('INFO', 'C2 work ' .. i .. ' ' .. row) == true, 'missing work')
+    end
+end
+
 local function collect(link, read, runtime, cfg, ticket, first)
     local report, text =
         capture(link, read, runtime, cfg, ticket, first and first.links, first and first.baseline)
@@ -80,10 +119,9 @@ local function collect(link, read, runtime, cfg, ticket, first)
         local rule = runtime.modules[1].rule
         local target
         if cfg.depth == 2 then
-            assert(first.swept(), 'not a surrender')
-            rule.recover(first.report, report, cfg, runtime.util, function(old, new)
-                assert(link.Log('INFO', 'M3 changed June ' .. old .. ' ' .. new) == true, 'lost change')
-            end)
+            if not terminal(link, runtime, cfg, ticket, first, report) then
+                return
+            end
         elseif cfg.roster then
             network(link, first, report, runtime, cfg)
         elseif cfg.held then
@@ -109,11 +147,7 @@ local function collect(link, read, runtime, cfg, ticket, first)
             'lost opening'
         )
     end
-    assert(link.KV_Set('c2.out', text) == true and link.KV_Get('c2.out') == text, 'handoff failed')
-    assert(link.Log('INFO', 'C2 field ' .. text:match('^[^\n]+')) == true, 'missing header')
-    for i, row in ipairs(report.rows) do
-        assert(link.Log('INFO', 'C2 work ' .. i .. ' ' .. row) == true, 'missing work')
-    end
+    publish(link, text, report)
 end
 
 -- An unavailable paint read fails the territory control, not the network

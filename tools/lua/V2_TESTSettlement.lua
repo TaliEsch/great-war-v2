@@ -58,6 +58,28 @@ function settlement.resume(link, onward, receipt, runtime, root, saved, returned
     for _, key in ipairs({ 'c2.in', 'c3.first', 'c3.last', 'c3.paint', 'c3.ticket' }) do
         absent(key)
     end
+    local function stars()
+        assert(not saved.june, 'ambiguous rejection')
+        absent('c3.start')
+        local status = returned and 'M3 stars only ' or 'M3 stars loaded '
+        if returned then
+            assert(not saved.rejected, 'duplicate rejection')
+        else
+            assert(returned == false and saved.rejected == tag, 'missing rejection')
+            absent('c2.out')
+        end
+        assert(link.KV_Clear() == true, 'stale rejection')
+        assert(link.Log('INFO', status .. tag) == true, 'lost rejection')
+        -- No June packet, no staging request. Consume the stamps on reload.
+        local entry = { root = root, ticket = ticket, rejected = tag }
+        if returned then
+            entry.before, entry.after = saved.before, saved.after
+        end
+        return entry
+    end
+    if saved.rejected or returned == true and packet == 'rejected ' .. tag then
+        return stars()
+    end
     local function settle()
         assert(not saved.june, 'duplicate settlement')
         local first = link.KV_Get('c3.start')

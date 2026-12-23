@@ -1165,6 +1165,7 @@ local function present(work, ids)
 end
 
 local function file_command(live, x, y)
+    assert(live, 'missing work')
     assert(math.abs(live.x - x) <= 0.04 and math.abs(live.rawY - y) <= 0.04, 'missed file HQ')
 end
 
@@ -1359,15 +1360,18 @@ local function witnesses(works, cfg)
     for _, site in ipairs(works) do
         local work = site.original
         -- No French work in this pilot may extend into the recaptured strip.
-        assert(work.side == 'F2' or work.rawY < cfg.shift - cfg.height, 'disputed owner')
+        assert(
+            work.side == 'F2' or work.rawY < cfg.shift - cfg.height,
+            'work ' .. work.id .. ': disputed owner'
+        )
         if work.hp ~= work.maximum then
             assert(
                 not scar and work.tag == 'B' and work.side == 'F1' and work.rawY < cfg.height - cfg.shift,
-                'wrong wound'
+                'work ' .. work.id .. ': wrong wound'
             )
             assert(
                 work.hp == 401.5 and work.maximum == 800 and work.flags == '011' and #work.peers > 0,
-                'lost scar'
+                'work ' .. work.id .. ': lost scar'
             )
             scar = work.id
         elseif
@@ -1376,7 +1380,7 @@ local function witnesses(works, cfg)
             and #work.peers == 0
             and math.abs(work.angle - 90) < 0.5
         then
-            assert(not dug, 'extra dig')
+            assert(not dug, 'work ' .. work.id .. ': extra dig')
             dug = basic(work, 800, cfg).id
         end
     end
@@ -1388,10 +1392,10 @@ end
 -- allegiance only until the return. A log is NOT proof of an order.
 local function terminal(work, final, cfg, util)
     if final.tag ~= 'H' then
-        assert(final.side == 'F2' and final.tag:match('^[ABC]'), 'unsupported work')
+        assert(final.side == 'F2' and final.tag:match('^[ABC]'), 'work ' .. final.id .. ': unsupported work')
         return final
     end
-    assert(work and work.tag == 'H' and final.side == 'F1', 'new command')
+    assert(work and work.tag == 'H' and final.side == 'F1', 'work ' .. final.id .. ': new command')
     local restored = assert(check((final.line:gsub('|F1|', '|F2|')), cfg, util))
     read_edges(restored, {}, util)
     compare({ original = work, y = work.rawY }, restored, work, false, cfg, 'battle')
@@ -1409,25 +1413,25 @@ end
 local function saved_line(opening, report, cfg, util, note)
     local before, works = {}, {}
     for _, work in ipairs(census(opening, cfg, util)) do
-        assert(not dead(work), 'ruined work')
+        assert(not dead(work), 'work ' .. work.id .. ': ruined work')
         if work.tag == 'H' then
-            assert(command_site(work, cfg) == work.side, 'wrong command')
+            assert(command_site(work, cfg) == work.side, 'work ' .. work.id .. ': wrong command')
         else
-            assert(work.tag:match('^[ABC]'), 'unsupported work')
+            assert(work.tag:match('^[ABC]'), 'work ' .. work.id .. ': unsupported work')
         end
         before[work.id] = work
     end
     for _, final in ipairs(census(report, cfg, util)) do
         local work = before[final.id]
         before[final.id] = nil
-        assert(not dead(final), 'lost work')
+        assert(not dead(final), 'work ' .. final.id .. ': lost work')
         if work and work.side == 'F1' then
             assert(
                 same_site(work, final)
                     and final.side == 'F1'
                     and work.hp == final.hp
                     and work.flags == final.flags,
-                'changed home line'
+                'work ' .. final.id .. ': changed home line'
             )
         else
             work = closing_order(work, final, cfg, util, note)
@@ -1435,7 +1439,7 @@ local function saved_line(opening, report, cfg, util, note)
         works[#works + 1] = { original = work, final = final, y = work.rawY, destroyed = false }
     end
     for _, lost in pairs(before) do
-        assert(lost.side == 'F2' and lost.tag ~= 'H', 'missing home work')
+        assert(lost.side == 'F2' and lost.tag ~= 'H', 'work ' .. lost.id .. ': missing home work')
         if note then
             note(lost.line, '-')
         end

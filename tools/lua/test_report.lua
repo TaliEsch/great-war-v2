@@ -973,6 +973,15 @@ local function works(context, env, link, fault)
                 item.name = 'FIRING_TRENCH_ADVANCED_05'
             end
         end
+        if fault == 'shell' then
+            local read = link.Get_Object_Health
+            function link.Get_Object_Health(id)
+                if id == 104 then
+                    return 666, 800
+                end
+                return read(id)
+            end
+        end
         link.cache()
         link.cache()
     end
@@ -1108,7 +1117,8 @@ local function rebuild(context, link, log, fault)
         if observe_clock(confirm, env, fault, link, log) then
             return close()
         end
-        if fault and fault ~= 'September' then
+        local normal = { September = true, shell = true }
+        if fault and not normal[fault] then
             if fault == 'clock read' then
                 confirm(table.concat(log, ';'):find('C3 clock failed', 1, true), log[#log])
             end
@@ -1159,6 +1169,21 @@ local function requested(confirm, link, log, sample, requests, moving)
     confirm(log[#log - 1] == (moving and 'C3 rear 6 3' or 'C3 rear 6 2') and sample:match('^Rear:'))
 end
 
+local function stars_only(confirm, link, log, settle, boot, saved)
+    local text = table.concat(log, ';')
+    confirm(text:find('M3 rejected work 104: wrong wound', 1, true), log[#log])
+    confirm(text:find('M3 offender 104|A05|F2|', 1, true))
+    confirm(not link.KV_Get('c3.start') and link.KV_Get('c2.out') == 'rejected R32_61_B')
+    settle()
+    local june = boot(saved)
+    confirm(june and not june.june and log[#log] == 'M3 stars only R32_61_B', log[#log])
+    confirm(not link.KV_Get('c2.out'))
+    local reading = boot(june)
+    confirm(reading and not reading.june and log[#log] == 'M3 stars loaded R32_61_B', log[#log])
+    confirm(not reading.before and not link.KV_Get('c3.ticket'))
+    confirm(not boot(reading) and log[#log] == 'C3 campaign failed')
+end
+
 local function corrupt(both, util, closed)
     for _, entry in ipairs({ 'may', 'june' }) do
         for _, key in ipairs({ 'before', 'after' }) do
@@ -1180,6 +1205,11 @@ local function crossing(context, link, log, settle, boot, saved, requests, fault
     cfg.limit, cfg.roster, cfg.controlHP, cfg.recovery = 192, true, 401.5, true
     cfg.shift, cfg.nextY, cfg.northY = cfg.advance, cfg.awayY - cfg.advance, 12420
     local field = rule.second(cfg, util)
+    if fault == 'shell' then
+        rebuild(context, link, log, fault)
+        stars_only(confirm, link, log, settle, boot, saved)
+        return confirm(requests() == 1)
+    end
     rebuild(context, link, log)
     local token = 'R32_61_B'
     local first, last = link.KV_Get('c3.start'), link.KV_Get('c2.out')
@@ -1310,7 +1340,7 @@ local function landing(context, trial, fault, arrival, moving)
     end
     requested(confirm, link, log, sample, requests, moving)
     local function june_only()
-        return arrival and arrival ~= 'July' and arrival ~= 'September'
+        return arrival and arrival ~= 'July' and arrival ~= 'September' and arrival ~= 'shell'
     end
     if moving then
         confirm(writes() == 1)
@@ -1344,6 +1374,7 @@ local function arrival_cases(context, trial, mode)
             'no reserve',
             'July',
             'September',
+            'shell',
         }) do
             landing(context, trial, nil, fault, 'recovery')
         end
