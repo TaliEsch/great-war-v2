@@ -65,7 +65,7 @@ anchor_owned() {
     stat_line=$(<"/proc/$np/stat") 2>/dev/null || return 1
     read -r -a fields <<< "${stat_line##*) }"
     sid=${fields[3]:-}; st=${fields[19]:-}
-    [[ $sid == "$my_sid" && $st == "$want_start" ]] || return 1
+    [[ ${fields[0]:-} != Z && $sid == "$my_sid" && $st == "$want_start" ]] || return 1
     # Verify $isolate is a strict ancestor of $np (never Copy 2 or an unrelated sibling).
     cur=$np
     while (( cur > 1 && hops < 16 )); do
@@ -194,7 +194,7 @@ for state in "$extension" "$flag" "$D/.real-game-mod.json" "$proof" \
 done
 admit
 trap '' PIPE
-engine_start=; launched=0; staged=0; snapshot=0; safety_failed=0; markers=; isolate=; isolated=0
+engine_start=; launched=0; staged=0; snapshot=0; safety_failed=0; markers=; isolate=; isolated=0; isolation_failed=0
 stop_markers() {
     if [[ -n $markers ]] && jobs -pr | grep -Fxq -- "$markers"; then
         kill "$markers" 2>/dev/null || :
@@ -276,6 +276,7 @@ drain() {
 }
 teardown_isolation() {
     local wait_end sigkilled=0
+    if (( isolation_failed )); then return 1; fi
     stop_markers
     isolate_pgrp_observed || :
     if [[ -n $pinned_np ]]; then
@@ -292,7 +293,7 @@ teardown_isolation() {
                     sleep 0.2 || :
                 done
             fi
-            if anchor_owned "$pinned_np" "$pinned_start" "$pinned_net_ino"; then return 1; fi
+            if anchor_owned "$pinned_np" "$pinned_start" "$pinned_net_ino"; then isolation_failed=1; return 1; fi
         fi
     fi
     if [[ -n $isolate ]] && isolate_group_alive; then
@@ -310,7 +311,7 @@ teardown_isolation() {
                 sleep 0.2 || :
             done
         fi
-        if isolate_group_alive || (( sigkilled )); then return 1; fi
+        if isolate_group_alive || (( sigkilled )); then isolation_failed=1; return 1; fi
     fi
     if (( isolated )); then
         rm -f -- "$screen_file" "$net_file" "$steam_sock"
@@ -446,7 +447,7 @@ while :; do
     sleep 1
 done
 launched=0
-teardown_isolation || { echo 'BLOCKED: game closure unconfirmed, retaining guard for recovery'; exit 75; }
+teardown_isolation || exit 75
 echo 'game ended: closed'
 if [[ $mode == --capture-fixture ]]; then
     admit

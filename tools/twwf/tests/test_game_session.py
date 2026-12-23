@@ -681,6 +681,36 @@ time.sleep(30)
         child_pid = int(child_pid_file.read_text())
         self.assertFalse(Path(f"/proc/{child_pid}").exists())
 
+    def test_stuck_isolate_on_normal_exit_retains_markers_and_skips_restore(self):
+        # On normal client exit, a stuck game-isolate requiring SIGKILL must latch failure
+        # across cleanup()'s second teardown_isolation() call and retain all markers.
+        child_pid_file = self.root / "normal-orphan.pid"
+        self.fake(
+            "game-isolate",
+            f"""exec python3 -c '
+import os, pathlib, signal, subprocess, time
+os.setpgrp()
+ns = pathlib.Path("isolated-ns")
+ns.touch()
+anchor = subprocess.Popen(["sleep", "30"])
+signal.signal(signal.SIGTERM, signal.SIG_IGN)
+st = pathlib.Path(f"/proc/{{anchor.pid}}/stat").read_text().rsplit(")", 1)[1].split()[19]
+pathlib.Path(".game-session-screen").write_text(":2 gamescope-0 5555\\n")
+os.chmod(".game-session-screen", 0o600)
+pathlib.Path(".game-session-net").write_text(f"{{anchor.pid}} {{st}} {{ns.stat().st_ino}}\\n")
+os.chmod(".game-session-net", 0o600)
+orphan = subprocess.Popen(["sleep", "30"])
+pathlib.Path("{child_pid_file}").write_text(str(orphan.pid))
+time.sleep(30)
+'""",
+        )
+        result, events = self.play()
+        self.assert_blocked_unrestored(result, events)
+        self.assertTrue((self.root / ".game-session-screen").is_file())
+        self.assertTrue((self.root / ".game-session-net").is_file())
+        self.assertTrue(child_pid_file.is_file())
+        self.assertFalse(Path(f"/proc/{int(child_pid_file.read_text())}").exists())
+
     def test_unconfirmed_exit(self):
         for reason in ["error", "stuck"]:
             result, events = self.play(STOP_AT="4", DRAIN=reason)
