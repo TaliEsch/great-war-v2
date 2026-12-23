@@ -31,6 +31,8 @@ This plan and [ARCHITECTURE.md](ARCHITECTURE.md) are the project overview for ea
 
 **[Return proved · M3b](docs/tests/old-line.md#23-dec--p132).** P132b/g brought both French July digs back German in September, still facing the way they were dug. Both wounds and every connected end survived. Defending both flags let the stock clock recover. This was quiet recovery, not a German push.
 
+**[M5-A in parallel](workers/W91.md).** W91 builds one disposable Bezonvaux line: put the centre back after refusal, turn it for 1 Supply, then fire from it. A failed click must not cost a trench. No game until the isolated second loader and kit have separate approval. M4 still comes first.
+
 **Before M4.** P132a could not see a June save even after a verified copy. Keep the [sealed manual save](tools/runner/README.md) in place instead. Claude confirmed that an unrelated menu start preserved its listing. Prove an actual guarded load before counting on that fix. Prove [automatic setup victories](docs/tests/setup-win.md) in TEST only. Use one booking, two processes and [separate results](docs/SANITY.md#new-runs) for the retained July load and the forced May opening.
 
 **Next: M4.** Require the actual settlement and star change. Attack from Thionville as Germany on the same two fields in reverse order, save after the sweep, restart and prove inheritance on the next attack. Keep wire behind. Do not transfer abandoned emplacements. A paid turn is M5, not part of that proof. After all five milestones, scatter craters where fighting took place and keep them in the same places on later visits.
