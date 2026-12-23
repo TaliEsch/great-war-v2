@@ -94,6 +94,11 @@ local function known(id, tag, roster, util)
         and (tag:sub(1, 1) ~= 'O' or tag == 'O')
 end
 
+-- Share the census key with native revisits. Signed zero is one centre.
+local function centre_key(x, y)
+    return decimal(x + 0) .. ',' .. decimal(y + 0)
+end
+
 ---@param row string
 ---@param cfg V2CarryData
 ---@param util V2Util
@@ -139,7 +144,7 @@ local function check(row, cfg, util)
             rawY = y,
             angle = angle,
         },
-            decimal(x + 0) .. ',' .. decimal(y + 0)
+            centre_key(x, y)
     end
     return nil
 end
@@ -1603,7 +1608,7 @@ local function held_site(work, field)
     if work.tag == 'H' then
         assert(command_site(work, field) == work.side, 'disputed command')
     end
-    return decimal(work.x + 0) .. ',' .. decimal(work.rawY + 0)
+    return centre_key(work.x, work.rawY)
 end
 
 local function stock_heal(previous, live)

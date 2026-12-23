@@ -543,6 +543,9 @@ local function alter(field, may, fault)
     if may and fault == 'damage' then
         dig.east.hp = 216
     end
+    if not may and (fault == 'still hurt' or fault == 'healed some') then
+        field.manned.hp = 216
+    end
     if not may and fault == 'combat' then
         dig.east.hp, dig.west.owner = 202, field.french
     elseif not may and fault == 'heal' then
@@ -569,6 +572,11 @@ local function native(env, field, link, fault)
     if fault ~= 'reset' then
         east.facing = 269.97802734375
     end
+    if fault == 'still hurt' or fault == 'healed some' then
+        -- A post-Begin loss must enter the June receipt. A partial rewind
+        -- (even to the previously paid-for HP) is not a native full heal.
+        east.hp, east.Damaged = fault == 'still hurt' and 216 or 317.5, true
+    end
     return east
 end
 local function deployment(field, east, fault)
@@ -592,8 +600,11 @@ local function held(env, field, link, log, east, fault)
     if fault == 'late French' then
         expect(log, 'Occupation matched R19_61_B works=7 healed=1')
         expect(log, 'Occupation hold complete supply=925/422')
+    elseif fault == 'still hurt' then
+        expect(log, 'Occupation matched R19_61_B works=7 healed=0')
+        expect(log, 'Occupation hold complete supply=925/424')
     elseif fault then
-        local early = fault == 'lost' or fault == 'reset'
+        local early = fault == 'lost' or fault == 'reset' or fault == 'healed some'
         expect(log, early and 'C3 pristine mismatch' or 'C3 settled mismatch')
         confirm(not table.concat(log):find('Occupation hold complete', 1, true))
     else
@@ -792,6 +803,8 @@ if remember then
         'debit',
         'late German',
         'late French',
+        'still hurt',
+        'healed some',
     }) do
         live(helpers, fault)
     end
