@@ -33,7 +33,7 @@ Lessons from Bezonvaux and Ornes (Tali and Claude, 22 Dec). Every later map must
 
 1. **Captured ground** is an exact copy in every terrain layer.
 2. **No false ridges or steep belt** where new ground starts.
-3. **Every main road has a dated source** from before or during the war. Try wartime army maps first, then the staff map. A road found only on today's map is left out. If a region has no old map, say so on the picture sheet.
+3. **One period map is enough** (Tali, 23 Dec). Keep the main roads, villages and big woods recognisable, without metre limits or rework for small differences. Play wins over history. Keep natural shapes, exact joins, stock field and attack side.
 4. **Natural roads.** Each turn of 50 degrees or more is shown on a period map or rounded. Surface, line and width carry on across the join.
 5. **No road stops dead** in open ground or on a shared straight line. It joins another road, leaves the map or has a stated reason, such as a farm track.
 6. **Whole junctions.** Where a kept road passes a period crossroads or fork, include every arm that the period map shows.

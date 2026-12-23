@@ -20,3 +20,7 @@ Keep timed private state text first, with matching views of each decision, line 
 In skirmish only, `Breach review` and `short census` record observations for independent grading. Neither a diagnostic nor a paid HUD substitutes for evidence. Retain discrepancies and timed views even if the kit continues. [Campaign](about-face.md) gates remain mandatory.
 
 Stop for unsafe or lost X, occupancy before release, wrong wallet, actual refusal, failed operation, early input, invalid consent or `X STOP`. No more orders or retry. Only a definite rejection and fresh legal old-facing preview after sale permit one immediate free restoration. Ambiguity can leave X lost. Preserve the first defect and follow the agreed stop procedure; safety stops require immediate guarded closure.
+
+## 23 Dec · P201c
+
+Gemini and Claude confirmed one paid turn in skirmish (17:10 UTC, `Breach settlement +10`). French Supply fell from 6,650 to 6,649. X changed from 76 to 2176, south to north at the same site, still 401.5/800. W and E stayed intact. Both new connectors (2177 and 2178) linked both ways, with no outside contact. A regular French company manned the turned X at Begin. No attributed rifle hit or proof of campaign persistence.
