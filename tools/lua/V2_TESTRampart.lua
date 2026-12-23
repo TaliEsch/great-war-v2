@@ -24,6 +24,7 @@ end
 local function work(t, w, id, tag, x, y, angle, side, flags)
     local hp, maximum = V2Engine.Get_Object_Health(id)
     local row = rule.row(id, tag, side, flags, V2Engine.Get_Trench_Occupied(id), x, y, angle, hp, maximum)
+    w.row = row
     t.log(row)
     local state = w.hp == 800 and '001' or '011'
     assert(row == rule.row(w.id, w.tag, 'F1', state, false, w.u, w.v, w.angle, w.hp, 800), 'changed work')
@@ -45,11 +46,11 @@ end
 local function direct(t, phase, fresh)
     for _, w in ipairs(t.sites) do
         if w.id then
-            read(t, w, fresh and w == fresh.site and fresh.ref or nil)
+            t.observe(read, w, fresh and w == fresh.site and fresh.ref or nil)
         end
     end
     if not t.pending then
-        ends(t, phase)
+        t.observe(ends, phase)
     end
 end
 local function gap(t)
@@ -67,7 +68,7 @@ local function gap(t)
         assert(t.read(point.x, point.y, false, loose, 'socket') == 'socket', 'missing loose end')
     end
 end
--- One observation on the next tick after a failed order.
+-- One observation at or after +10 after a failed order.
 local function trace(t)
     local function visit(id, name, x, y, role)
         if y < 0 and name:find('TRENCH') then
@@ -80,7 +81,8 @@ local function trace(t)
     -- Do not query a sold X, even for diagnostics.
     if t.vacant then
         for _, i in ipairs({ 1, 3 }) do
-            t.log('flank ' .. t.sites[i].id .. ' ' .. links('roster', runtime, { t.sites[i] }))
+            local ok, points = pcall(links, 'roster', runtime, { t.sites[i] })
+            t.log('flank ' .. t.sites[i].id .. ' ' .. (ok and points or 'unreadable'))
         end
     else
         links('stopped', runtime, t.sites)
@@ -153,7 +155,20 @@ local function socket(t, positions, caps, id, row, x, y)
         t.inner[slot] = point
     end
 end
-local function census(t, phase)
+local function missing(rows, seen)
+    for id in pairs(rows) do
+        if not seen[id] then
+            return id
+        end
+    end
+end
+local function incomplete(t, keys, found, field, positions)
+    return missing(keys, found)
+        or missing(t.bare, field)
+        or missing(t.caps, field)
+        or not (positions[1] and positions[2] and positions[3] and positions[4])
+end
+local function survey(t, phase)
     t.north, t.ends = {}, {}
     local keys, found, field, caps, positions = {}, {}, {}, {}, {}
     for _, w in ipairs(t.sites) do
@@ -177,6 +192,16 @@ local function census(t, phase)
         if not t.bare[id] then
             local connector = name:match('^TRENCH_CONNECTOR_')
             if y <= 0 then
+                if t.campaign then
+                    if not connector then
+                        assert(t.inherited[id] and side == 'F1', 'foreign work')
+                        return
+                    end
+                    if math.abs(y - t.y) > 1 or math.abs(x - t.sites[2].x) > 2881 then
+                        caps[id] = row
+                        return
+                    end
+                end
                 assert(connector, 'extra southern work')
                 socket(t, positions, caps, id, row, x, y)
             else
@@ -190,6 +215,13 @@ local function census(t, phase)
         end
     end
     local status = t.read(-20000, 20000, true, visit, { record = record, inventory = t.bare, keys = keys })
+    if
+        phase == 'paid settled'
+        and (status == '?hq' or status == 'none' and incomplete(t, keys, found, field, positions))
+    then
+        t.short = true
+        return
+    end
     assert(status == 'none', 'census ' .. status)
     for id in pairs(keys) do
         assert(found[id], 'missing work')
@@ -197,19 +229,50 @@ local function census(t, phase)
     assert(t.sites[1].id == t.west and t.sites[3].id == t.east, 'changed neighbour')
     equal(t.bare, field)
     assert(positions[1] and positions[4], 'missing outer socket')
-    if not t.pending or phase ~= 'watch' then
-        assert(positions[2] and positions[3], 'missing joint')
-        ends(t, phase)
-        t.pending = false
-    end
+    assert(positions[2] and positions[3], 'missing joint')
+    ends(t, phase)
     for id in pairs(field) do
         t.used[id] = true
+    end
+    if next(t.caps) then
+        equal(caps, t.caps)
     end
     equal(t.caps, caps)
     t.caps = caps
     companies(t.a, function()
         error('early purchase')
     end)
-    return t.check(phase)
 end
-return { runtime = runtime, direct = direct, gap = gap, trace = trace, census = census, sockets = sockets }
+local function census(t, phase)
+    t.short = false
+    t.observe(survey, phase)
+    local funds, player = t.check(phase)
+    if not t.short then
+        return funds, player
+    end
+end
+local function all(keys, describe, before)
+    local rows = {}
+    local observe = require('MapScripts.V2_TESTWork')
+    for id, key in pairs(keys) do
+        if before[key] then
+            local ref = PGGame.Get_Object_By_ID(id)
+            assert(ref and PGGame.Is_Object_Valid(ref) and PGGame.Get_Object_ID(ref) == id, 'missing old work')
+            local function record(...)
+                rows[key] = describe(...)
+            end
+            observe(nil, nil, false, function() end, { record = record }, ref)
+            assert(rows[key], 'lost direct reading')
+        end
+    end
+    return rows
+end
+return {
+    all = all,
+    runtime = runtime,
+    direct = direct,
+    gap = gap,
+    trace = trace,
+    census = census,
+    sockets = sockets,
+}
