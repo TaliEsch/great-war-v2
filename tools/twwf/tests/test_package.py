@@ -2022,6 +2022,42 @@ class FinishTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "TEST content"):
             package.player_only(files)
 
+    def test_occupation_seals_the_reverse_order_on_the_receiving_field_only(self):
+        with (
+            daily_workspace() as (rev, _),
+            patch.object(package, "_campaign_entry", side_effect=lambda name: name),
+            patch("tools.maps.mapformat.advance.baked", return_value={}),
+        ):
+            out = package.WORK / "OCCUPATION"
+            out.mkdir()
+            received = []
+            archive, _ = package.occupation_archive(rev, out, received.append)
+            self.assertEqual(archive.name, f"V2-TEST-occupation-{rev[:12]}.zip")
+            files = package.readback(received[0])
+            control = package.verdun_files(rev)
+        folder = package.LUA + "MapScripts/"
+        core = package.LUA + "V2/"
+        data = core + "Mechanics/"
+        card = "Data/XML/V2_Reverse.xml"
+        extras = {folder + f"V2_TEST{key}.lua" for key in ("Occupation", "Companies", "Pivot", "Rampart")}
+        extras.update({folder + "V2_Craters.lua", core + "Turn.lua", card, CSV})
+        extras.update(data + key + ".lua" for key in ("parapet", "parapetData", "craters", "cratersData"))
+        self.assertEqual(files.keys(), control.keys() | extras)
+        original = "mod/" + data + "reverseData.lua"
+        self.assertEqual(files[data + "parapetData.lua"], package.snapshot(rev, [original])[original])
+        self.assertIn(b"verdun = true, occupation = true,", files[data + "carryData.lua"])
+        self.assertEqual(files[folder + "V2_FrontC.lua"], control[folder + "V2_FrontC.lua"])
+        entry = files[folder + "V2_FrontB.lua"]
+        self.assertLess(entry.index(b"V2_TESTOccupation"), entry.index(b"V2_TESTLanding"))
+        self.assertTrue(entry.endswith(b"V2_TESTLine'),order)\norder.bind()\n"))
+        self.assertEqual(ET.fromstring(files[card])[0].get("Name"), "V2_REVERSE_PARAPET")
+        self.assertIn(b"V2_Reverse.xml", files[package.CONFIG])
+        labels = {row[0]: row[3] for row in rows(files)[1:]}
+        self.assertEqual(labels["TEXT_V2_REVERSE_ENEMY"], "Face the enemy: 1 Supply")
+        self.assertEqual(labels["TEXT_V2_REVERSE_OURS"], "Keep facing our lines: free")
+        with self.assertRaisesRegex(ValueError, "TEST content"):
+            package.player_only(files)
+
     def test_network_is_bound_to_the_baked_field_and_never_grants_supply(self):
         with (
             daily_workspace() as (rev, _),

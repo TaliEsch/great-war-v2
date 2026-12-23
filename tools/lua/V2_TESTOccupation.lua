@@ -118,12 +118,33 @@ local function survey(t)
     if not t.sold then
         return t.seat.survey(packet)
     end
+    -- Dead sockets may truncate a Building scan even after both commands.
+    -- A missing row is inconclusive, never permission to charge for the turn.
+    local seen = {}
     for _, line in ipairs(packet.rows) do
-        if tonumber(line:match('^(%d+)|')) == t.new then
-            return t.seat.survey(packet, t.sold, { id = t.new, line = line }, t.turned)
+        local n = assert(tonumber(line:match('^(%d+)|')), 'bad work')
+        assert(not seen[n] and n ~= t.sold, 'stale enumeration')
+        seen[n] = line
+    end
+    for old in pairs(t.seat.works) do
+        local n = old == t.sold and t.new or old
+        if not seen[n] then
+            log(t, 'short settlement missing ' .. n)
+            return nil
         end
     end
-    error('replacement absent')
+    return t.seat.survey(packet, t.sold, { id = t.new, line = seen[t.new] }, t.turned)
+end
+-- The AI may spend between callbacks. Compare its purse across each native
+-- write only; the player's original quote stays locked throughout settlement.
+local function write(t, operation, ...)
+    local _, _, other = beach.balances(false, 1, true)
+    local before = PGGame.Get_Player_Supply(other)
+    local value, why = operation(...)
+    local _, _, after = beach.balances(false, 1, true)
+    assert(after == other and PGGame.Get_Player_Supply(after) == before, 'foreign charge')
+    log(t, 'unchanged opposite supply=' .. before)
+    return value, why
 end
 local function host(t, ask, plan)
     local function preview(name, player, x, y, angle)
@@ -146,12 +167,12 @@ local function host(t, ask, plan)
         game = PGGame,
         human = Is_Player_Human,
         guard = function(locked)
-            local _, a, b = beach.balances(false, 1, true)
+            local _, a = beach.balances(false, 1, true)
             return not t.stopped
                 and t.deploy
                 and not t.paid
                 and id(a) == t.seat.player
-                and (not locked or t.hold and PGGame.Get_Player_Supply(b) == t.other)
+                and (not locked or t.hold)
         end,
         census = function()
             return survey(t)
@@ -164,8 +185,8 @@ local function host(t, ask, plan)
         occupied = t.link.Get_Trench_Occupied,
         links = t.link.Get_Trench_Links,
         show = function(card)
-            local amount, _, b = beach.balances(false, 1, true)
-            t.hold, t.other = true, PGGame.Get_Player_Supply(b)
+            local amount = beach.balances(false, 1, true)
+            t.hold = true
             log(t, 'quote ' .. card .. ' supply=' .. amount)
             show('HOLD / answer the order only')
             Misc.StartTacticalStrategicGameEvent(card)
@@ -176,11 +197,11 @@ local function host(t, ask, plan)
             assert(id(t.retired) == n, 'sale identity')
             t.sold = n
             log(t, 'sell ' .. n)
-            return stock.sell(n)
+            return write(t, stock.sell, n)
         end,
         preview = preview,
         place = function(player, name, x, y, angle)
-            local ref, why = stock.place(player, name, x, y, angle)
+            local ref, why = write(t, stock.place, player, name, x, y, angle)
             if ref then
                 t.new, t.turned = id(ref), name == 'FIRING_TRENCH_BASIC'
                 log(t, 'built ' .. t.new .. ' ' .. name)
@@ -190,10 +211,12 @@ local function host(t, ask, plan)
         wound = function(n, hp)
             assert(n == t.new and not plan[n], 'unexpected wound')
             plan[n] = hp
-            wound('restore', n, hp, plan)
+            write(t, wound, 'restore', n, hp, plan)
             return true
         end,
-        debit = stock.debit,
+        debit = function(player, price)
+            write(t, stock.debit, player, price)
+        end,
     }
 end
 local function selected(t, data, active)
@@ -323,12 +346,13 @@ local function setup(t, frame, read, links, baseline, seat, ask, plan)
     assert(t.east and survey(t)[t.east], 'no east')
     scenery(t, frame)
     local rt = bootstrap.start(require, 'parapet')
-    t.callbacks = require('V2.Turn').open(true, host(t, ask, plan), seat, t.rule, rt)
+    local callbacks = require('V2.Turn').open(true, host(t, ask, plan), seat, t.rule, rt)
     assert(t.link.On_Before_Cache_Tactical(function()
         run(t, inspect, 'closing')
     end) == true, 'no closure')
     show('Select east ' .. t.east .. ' at 980,14020')
     log(t, 'ready ' .. t.east)
+    t.callbacks = callbacks
     return function(label)
         run(t, inspect, label)
     end
@@ -337,7 +361,12 @@ return function()
     local t = {}
     return {
         setup = function(...)
-            return setup(t, ...)
+            local ok, inspect_order = pcall(setup, t, ...)
+            if not ok then
+                stop(t, inspect_order)
+                error(inspect_order)
+            end
+            return inspect_order
         end,
         bind = function()
             install(t)

@@ -1,8 +1,8 @@
 -- Two independent campaign VMs, two tactical deployments and a cold mailbox.
 -- With a staged tree, load only kit scripts into the shipped sandbox.
 local host, confirm, factory = dofile('tools/lua/harness.lua')
-local path, source = arg[1] or 'mod/Data/luaversions/current/lua/', arg[2]
-local order = arg[3] == 'occupation'
+local path, source = arg[1] ~= 'occupation' and arg[1] or 'mod/Data/luaversions/current/lua/', arg[2]
+local order = arg[1] == 'occupation' or arg[3] == 'occupation'
 local load, sandbox, restricted = host(source)
 local folder = source and path .. 'MapScripts/' or 'tools/lua/'
 local function noop() end
@@ -13,6 +13,7 @@ local function fixed(value)
 end
 local function configure(data)
     if not source then
+        data.occupation = order
         data.verdun, data.restart, data.roster, data.limit = true, true, true, 192
         data.region, data.route.region, data.depth, data.controlHP = 19, 19, 2, 317.5
         data.instance, data.route.start = data.route.next, data.route.next
@@ -30,7 +31,13 @@ local function vm(link)
             env.Main = noop
             return true
         end
-        if key:match('^MapScripts%.V2_TEST%a+$') or key == 'MapScripts.V2_Craters' then
+        if key == 'MapScripts.V2_Craters' then
+            return load(path .. 'MapScripts/V2_Craters.lua', env)
+        end
+        if not source and order and key == 'V2.Mechanics.parapetData' then
+            return load(path .. 'V2/Mechanics/reverseData.lua', env)
+        end
+        if key:match('^MapScripts%.V2_TEST%a+$') then
             return load(folder .. key:sub(12) .. '.lua', env) or true
         end
         confirm(key:match('^V2%.[%a%.]+$'), key)
@@ -94,6 +101,13 @@ local function campaign(link, log, saved)
     end
     return env.V2_TESTSave
 end
+local function campaign_server(may)
+    return {
+        Get_Current_Defender_Strategic_Region = fixed(19),
+        Get_Current_Front_Age = fixed(may and 17 or 18),
+        Get_Current_Front_Battle_Count = fixed(may and 0 or 1),
+    }
+end
 local function ground(env, link, may, fault)
     local make, api, map, french, german = factory.work_fixture(0, 0)
     local objects, ids = {}, { [11] = french, [12] = german }
@@ -132,11 +146,7 @@ local function ground(env, link, may, fault)
     env.Get_Is_Campaign, env.Get_Is_Human_Attacker = fixed(true), fixed(true)
     env.Get_Instance_Name = fixed('V2_THIONVILLE_EXT_SLICE' .. (may and '3' or '2') .. '_ALLIED_1916')
     env.PG, env.PGGame, env.MapData = {}, api, map
-    local server = {
-        Get_Current_Defender_Strategic_Region = fixed(19),
-        Get_Current_Front_Age = fixed(may and 17 or 18),
-        Get_Current_Front_Battle_Count = fixed(may and 0 or 1),
-    }
+    local server = campaign_server(may)
     env.PGServer = server
     link.Get_Trench_Occupied = function(id)
         return ids[id].occupied == true
@@ -157,30 +167,35 @@ local function ground(env, link, may, fault)
         return true
     end
     local orders, asked = 0, 0
+    local restoring = false
     link.Check_Structure_Placement = function(name, seat)
+        if not may and fault == 'restore' and orders == 2 and not restoring then
+            confirm(name == 'FIRING_TRENCH_BASIC')
+            restoring = true
+            return false, 'Obstruction', 1
+        end
         confirm(
-            name == (orders == 2 and 'FIRING_TRENCH_BASIC' or 'FIRING_TRENCH_BASIC_03')
+            name == (orders == 2 and not restoring and 'FIRING_TRENCH_BASIC' or 'FIRING_TRENCH_BASIC_03')
                 and seat == (may and 11 or 12)
         )
         asked = asked + 1
         return true, 'Success', 0
     end
     local digs = {}
+    local builder, offset = may and french or german, may and 80 or 180
     server.Request_Create_Structure = function(player, name, x, y, angle, free, persistent)
-        confirm(
-            player == (may and french or german) and not free and persistent == not may and asked == orders + 1
-        )
+        confirm(player == builder and not free and persistent == not may and asked == orders + 1)
         orders = orders + 1
         if may and fault ~= 'no debit' then
             french.funds = french.funds - 2
         end
-        local id = (may and 80 or 180) + orders
+        local id = offset + orders
         local ref = add(id, name, x, y, player)
-        if orders == 3 then
+        if orders == 3 and not restoring then
             confirm(order and not may and angle == 269.97802734375)
             ref.facing = angle
         else
-            confirm(orders <= 2 and angle == ref.facing)
+            confirm(orders <= 3 and angle == ref.facing)
         end
         digs[x > 0 and 'east' or 'west'] = ref
         return ref
@@ -237,6 +252,41 @@ local function garrison(env, field, log, fault, side, ref)
     expect(log, 'R218 Begin')
     return true
 end
+local function settle(env, field, log, fault)
+    local api = env.PGGame
+    local all = api.Collect_Objects_By_Classification
+    for _ = 1, 9 do
+        field.french.funds = field.french.funds - 1
+        env.CTrenchPauseTimer()
+    end
+    if fault == 'short' or fault == 'absent' then
+        local missing = field.digs.west
+        api.Collect_Objects_By_Classification = function(set)
+            set.objects = { field.south, field.north, missing }
+        end
+        for i = 10, 29 do
+            env.CTrenchPauseTimer()
+            expect(log, 'short settlement missing ' .. (i == 10 and 183 or field.digs.west.id))
+            missing = field.digs.east
+        end
+        if fault == 'short' then
+            api.Collect_Objects_By_Classification = all
+        end
+    end
+    confirm(field.german.funds == 925)
+    env.CTrenchPauseTimer()
+    if fault == 'absent' then
+        expect(log, 'incomplete replacement')
+    elseif fault == 'restore' then
+        expect(log, 'restored free')
+        confirm(field.digs.east.hp == 317.5 and field.digs.east.facing == 90.022003173828125)
+    else
+        expect(log, 'Occupation settled ')
+        return true
+    end
+    confirm(field.german.funds == 925)
+    return false
+end
 local function select_order(env, field, log, fault)
     local side = fault == 'west' and 'west' or 'east'
     local signal, ref = field.signals, field.digs[side]
@@ -252,24 +302,35 @@ local function select_order(env, field, log, fault)
     end
     if fault == 'release' then
         signal.ObjectUnselected({ Object = ref, Player = field.german, IsSelected = false })
-    elseif fault == 'foreign' then
-        field.french.funds = field.french.funds + 1
-    end
-    answer('TURN')
-    answer('TURN_CONFIRM')
-    if fault == 'release' or fault == 'foreign' then
-        expect(log, 'Occupation STOP')
+    elseif fault == 'keep' then
+        answer('KEEP')
+        answer('KEEP_CONFIRM')
+        expect(log, 'Occupation STOP kept')
         confirm(not ref.expired and field.german.funds == 925)
         return false
     end
-    expect(log, 'Occupation built 183')
-    for _ = 1, 9 do
-        env.CTrenchPauseTimer()
+    field.french.funds = field.french.funds - 2
+    answer('TURN')
+    answer('TURN_CONFIRM')
+    if fault == 'release' or fault == 'foreign' then
+        expect(log, fault == 'foreign' and 'foreign charge' or 'unselected')
+        confirm(ref.expired == (fault == 'foreign' or nil) and field.german.funds == 925)
+        return false
     end
-    confirm(field.german.funds == 925)
-    env.CTrenchPauseTimer()
-    expect(log, 'Occupation settled ')
+    expect(log, 'Occupation built 183')
+    if not settle(env, field, log, fault) then
+        return false
+    end
     return garrison(env, field, log, fault, side, ref)
+end
+local function exercise(env, field, log, fault)
+    if fault == 'cache' then
+        expect(log, 'no closure')
+        field.signals.ObjectSelected({ Object = field.digs.east, Player = field.german, IsSelected = true })
+        confirm(not table.concat(log, ';'):find('Occupation quote', 1, true))
+        return false
+    end
+    return select_order(env, field, log, fault)
 end
 local function ready(log, field, env, may, fault, enter)
     local dig = field.digs
@@ -289,7 +350,7 @@ local function ready(log, field, env, may, fault, enter)
     if may then
         expect(log, 'M4 southern F1 91 GRID_PLACE_BARBWIRE_00')
     end
-    if not may and order and not select_order(env, field, log, fault) then
+    if not may and order and not exercise(env, field, log, fault) then
         return false
     end
     field.north.occupied = true
@@ -329,7 +390,7 @@ local function swept(log, field, link, sent, fault, env)
     end
     expect(log, 'C2 field C2:R19_61:')
 end
-local function pilot(env, link, field)
+local function pilot(env, link, field, fault)
     local api, ids = env.PGGame, field.ids
     api.Get_Is_Campaign, api.Get_Instance_Name = env.Get_Is_Campaign, env.Get_Instance_Name
     api.Get_Player_Currency = api.Get_Player_Supply
@@ -383,11 +444,17 @@ local function pilot(env, link, field)
         for i, w in ipairs(field.objects) do
             if w.id == id then
                 table.remove(field.objects, i)
+                if fault == 'foreign' then
+                    field.french.funds = field.french.funds - 1
+                end
                 w.expired = true
                 field.signals.ObjectUnselected({ Object = w, Player = field.german, IsSelected = false })
                 return true
             end
         end
+    end
+    if fault == 'cache' then
+        link.On_Before_Cache_Tactical = fixed(false)
     end
     return env.require('MapScripts.V2_TESTOccupation')()
 end
@@ -430,7 +497,7 @@ local function battle(link, log, may, fault)
         ticks = ticks + 1
     end
     local fetch = env.require
-    local control = not may and order and pilot(env, link, field)
+    local control = not may and order and pilot(env, link, field, fault)
     fetch('MapScripts.V2_TESTLanding')(
         fetch('MapScripts.V2_TESTWork'),
         fetch('MapScripts.V2_TESTLine'),
@@ -467,6 +534,8 @@ local function battle(link, log, may, fault)
         arrived(log, field, link, sent, fault)
     end
 end
+local stops =
+    { release = true, ghost = true, foreign = true, absent = true, keep = true, restore = true, cache = true }
 local function live(mailbox, fault)
     local link, log, returned = mailbox(confirm)
     local fresh = campaign(link, log)
@@ -480,9 +549,10 @@ local function live(mailbox, fault)
     local saved = campaign(link, log, fresh)
     expect(log, 'M4 requested Bezonvaux R19_61')
     if battle(link, log, false, fault) == false then
-        confirm(fault == 'release' or fault == 'ghost' or fault == 'foreign')
+        confirm(stops[fault])
         return
     end
+    confirm(not stops[fault])
     returned()
     campaign(link, log, saved)
     expect(log, 'Occupation returned')
@@ -525,7 +595,18 @@ end
 local helpers = dofile('tools/lua/test_report.lua')(nil)
 if order then
     live(helpers)
-    for _, fault in ipairs({ 'damage', 'west', 'release', 'ghost', 'foreign' }) do
+    for _, fault in ipairs({
+        'damage',
+        'west',
+        'release',
+        'ghost',
+        'foreign',
+        'keep',
+        'short',
+        'absent',
+        'cache',
+        'restore',
+    }) do
         live(helpers, fault)
     end
     print('Occupation: live crossing, selection, paid turn, manned opening and closure (doubles only)')
