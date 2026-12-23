@@ -1,0 +1,18 @@
+TEXT_V2_THIONVILLE_EXT_SLICE2_ALLIED_1916	V2 | Bezonvaux: Turn at X
+TEXT_V2_THIONVILLE_EXT_SLICE2_ALLIED_1916_DESC	French against German. Test one damaged trench before the attack. Skirmish only.
+TEXT_V2_BREACH_TITLE	The parapet at X
+TEXT_V2_BREACH_DESC	Our centre trench faces south, towards our own lines. Turn it to cover the northern approach? The two flanking trenches will stay as they are.
+TEXT_V2_BREACH_NORTH	First the engineers will rehearse removing and restoring X. If they fail, we may lose the trench. Pay only for a successful turn.
+TEXT_V2_BREACH_PAY	Turn north: 1 Supply
+TEXT_V2_BREACH_CONFIRM	Continue orders both the rehearsal and the turn for 1 Supply. X may be lost. Do not issue orders during the work. Wait for the restoration report.
+TEXT_V2_BREACH_SOUTH	Leave the damaged trench facing south. Save the Supply for another order.
+TEXT_V2_BREACH_FREE	Leave it: free
+TEXT_V2_BREACH_LEAVE	Continue to leave the line untouched. No rehearsal or charge.
+TEXT_V2_CHECK_TITLE	X restored facing south
+TEXT_V2_CHECK_DESC	No charge yet. Check the line and your Supply before releasing the turn you ordered.
+TEXT_V2_CHECK_PAY	Checked
+TEXT_V2_CHECK_NORTH	The line is intact. Release the engineers to turn X north for 1 Supply.
+TEXT_V2_CHECK_CONFIRM	Continue releases your order. X may be lost. Hold all input until X north appears. Pay 1 Supply only on success.
+TEXT_V2_CHECK_FREE	Stop
+TEXT_V2_CHECK_SOUTH	Cancel the turn. Keep the restored trench and the Supply.
+TEXT_V2_CHECK_LEAVE	The engineers will leave X facing south. No charge. End this test.
