@@ -1,10 +1,10 @@
-# V2 feature ledger · 22 December 2026 · day 8
+# V2 feature ledger · 23 December 2026 · day 9
 
 > **[20 Dec afternoon](OWNER-DECISIONS.md#20-dec--owner-rulings-afternoon).** No 22 Dec trial. P106b verified a stock terrain substitution, not a persistent front. Gemini owns the guarded DLL runs. Lead owns the Lua/XML rules, map data and ordinary play-tests. No native switch retries, changes to Steam or manual installation.
 
 **Mechanics verified in-game: 7** ([ledger](features.json)). Latest: [home front choices](docs/tests/E104.md) at 2026-12-21T01:13:00Z. 48 h after that result: **2026-12-23T01:13:00Z**.
 
-The interval is informational. AI (started 18 Dec 08:57:53 UTC, last action P124b) and upkeep (22 Dec 04:38:21 UTC, P127c) closed without promotion. Keep testing new ideas in the game early.
+No new full mechanic in those 48 hours. [Informational only](OWNER-DECISIONS.md#active-rules). AI (started 18 Dec 08:57:53 UTC, last action P124b) and upkeep (22 Dec 04:38:21 UTC, P127c) closed without promotion. Keep testing new ideas in the game early.
 
 **[Deep Front milestones](OWNER-DECISIONS.md#active-rules): 1/5 under [SANITY §4](docs/SANITY.md).** [P109n](docs/tests/landing.md#p109n--22-dec-result) passed the network move in battle (Gemini, independently confirmed by Claude, 22 Dec 19:18 UTC). [P109k](docs/tests/landing.md#p109k--22-dec-result) corroborates the move, not a second pass. No change to the seven mechanics.
 
@@ -23,13 +23,21 @@ The interval is informational. AI (started 18 Dec 08:57:53 UTC, last action P124
 
 ## Active slots
 
-1. **[Deep Front](docs/designs/deep-front.md#production-plan):** fixed maps by region and depth, then stock seasons. Preserve works and damage. Restored first on 18 Dec. Started 19 Dec 07:00:40 UTC, [P82](docs/tests/E72.md) exercised capture at 09:55. [P96/E86](docs/tests/E86.md): client crash. [S1](docs/tests/E93.md) lost the opponent after the [new trigger](ARCHITECTURE.md#switch-timing). Never launch the early seal. [Guarded DLL setup](OWNER-DECISIONS.md#20-dec--field-switch-and-lua-bridge), same mechanic. Defer wire. [P108i](docs/tests/advance.md) placed one trench. Visible damage, full networks, paid turning, both side entrances, depth reversal and save isolation remain. Keep all of Fort C on the earlier map.
+1. **[Deep Front](docs/designs/deep-front.md#production-plan):** fixed maps by region and depth, then stock seasons. Preserve works and damage. Restored first on 18 Dec. Started 19 Dec 07:00:40 UTC, [P82](docs/tests/E72.md) exercised capture at 09:55. [P96/E86](docs/tests/E86.md): client crash. [S1](docs/tests/E93.md) lost the opponent after the [new trigger](ARCHITECTURE.md#switch-timing). Never launch the early seal. [Guarded DLL setup](OWNER-DECISIONS.md#20-dec--field-switch-and-lua-bridge), same mechanic. Leave wire behind for a return. [P108i](docs/tests/advance.md) placed one trench. The wound and 29 links held on the advance. Show the damage to the player. Paid turning, depth reversal and save isolation still need campaign proof. Keep all of Fort C on the earlier map.
 2. **Closed.** [Frontline upkeep](docs/tests/longwy.md) failed after two packages. [Campaign defence](workers/P124-contract.md) ended without a reserve order matched to an arrival. N1 depot commissioning closed 22 Dec. The old AI clock is historical. No promotion.
 
-**Next: Deep Front, Ornes (M2).** One repeat [P130/E120](workers/P130-contract.md), same six files, stronger British defence and a reader for fifteen German company types. Agreed before the `ac3764960244` seal. P130 stopped before Begin on a reused frame name. No battle evidence. One fresh ID, P130b/E120b, on the same bytes and terms. A field survey or a terrain bake cannot qualify.
+**Next: Deep Front, 23 Dec.** Test the quiet month at Thionville itself. One last [Ornes skirmish](workers/P130-contract.md) on the existing kit, sending reserves to a rear trench first. No credit for combining observations from different battles.
 
-## Latest results · 22 Dec UTC
+## Latest results · 23 Dec UTC
 
+- 01:31 · [P131](workers/P131-contract.md) opened Allied campaign selection. The next replay view did not match. STOP before choosing the year. No star readings. Exit 75, peak 66.75°C, 67/67 files, removal and restoration. One repeat authorized after fixing the screen check.
+- 00:44 · General 0.13 staged. **[Day 9](workers/P131-contract.md).** `v2-day9` at `1b3865028597`. Watch June and July in an ordinary Allied 1916 campaign. Record attacks, encirclement and stars in Verdun and Metz. Neither town can establish a return to Thionville.
+
+- 00:44 · [P130b/E120b](workers/P130-contract.md), `ac3764960244`. A fresh German company crossed. The British reserve was lost before arrival at B. The first view missed its departure strip too. Natural rout, 140:3,040. No M2. Normal exit, peak 69.75°C, 67/67 files, removal and restoration.
+
+## 22 Dec UTC
+
+- 23:38 · [P130](workers/P130-contract.md) stopped in setup. The helper rejected a repeated frame name before input. No battle. Number all frames and rehearse with the real names before another start.
 - 19:18 · [P109n](docs/tests/landing.md#p109n--22-dec-result): M1 passed with the documented camera timing deviation. The reserve paid out, 34 works kept 29 joints and the wound. Clock stopped at 29:01. Clean exit, 76.5°C peak, crash uploads disabled, stock and temporary scripts restored.
 - 18:39 · [P109k](docs/tests/landing.md#p109k--22-dec-result): Claude kept A. The battle report matched 35 works and 34 joints, but the watchdog closed the game before three views and normal exit. No M1.
 - 17:05 · [P109h](docs/tests/landing.md#p109k--withdrawal) failed before placement (Gemini and Claude). One edge mortar stopped the move. Normal exit, 79.625°C peak, crash uploads disabled, stock restored. Tali: retreat destroys every defender emplacement. P109k checks only the command, firing and communication trenches, with all their surviving joints. No M1 yet.
@@ -62,34 +70,7 @@ The interval is informational. AI (started 18 Dec 08:57:53 UTC, last action P124
 - 00:09 · `v2-day8` on `3ca4df8e` privately staged. All 43 hashes verified. Same 41 mod files as Day 7.
 - 00:06 · [P122e](workers/P122-contract.md) measured the second N1 package. Both sites 400. One purchase at Amiens, 6,000→5,600, named lock and zero pipeline. Uncertain enemy turn after defensive auto. Operator stop acknowledged, peak 74.875°C, drain and restoration, 67 files matched. No June or July. No further N1 kit. Original test clock 21 Dec 14:42:12 UTC, price tested by 23:07.
 
-## 21 Dec UTC
-
-- 23:07 · P122d framed all three towns. E112 confirmed Montdidier offered **Depot site (2 turns)** at 200 Gold, not 400. No purchase or month change. Normal exit, peak 74.25°C, removed and restored, 67 files matched. Compare the [stock price](docs/tests/preparation.md#why-the-1916-price-can-be-400) before the final test.
-- 22:29 · P122c reached May, 6,000 Gold, 2,000 Supply and 400 pipeline at Villers-Bretonneux. Neither empty site quoted. No initialization print, just as neither successful Bread run retained its request print. Use native records. Both must be in view before selection. No orders. Normal exit, peak 76.125°C, removed and restored, 67 files matched.
-- 21:59 · P122b stopped before checking Continue. The operator scheduled a check against the wrong clock. STOP acknowledged, client drained, 76.75°C peak, 67 files matched, removed and restored. No depot orders. Separate waits from views and keep the same stock-start kit.
-
-- 21:11 · P123d stopped before the menu despite a checked notice. Guard confirmed, 73.25°C peak, removed and restored. Of 71 complete final-client snapshots with the startup pair, nine ended there. All other 62 continued within 0.551 s. Use 30 seconds unchanged as a passive warning, not a diagnosis or permission to retry.
-
-- 20:30 · P123c reached French Woods deployment. An unavailable search command triggered operator STOP after both HQ placements. No Begin or live attack. Acknowledged, drained, 75.75°C peak, removed and restored. Rehearse the operator commands offline and leave searches to post-run analysis.
-- 19:58 · P123b stopped at the ordinary notice, unchanged at +180. No input, activation or measurement. STOP acknowledged, 68.75°C peak, drained, removed and restored. Use checked notice playback once on P123c.
-- 19:15 · [P123](workers/P123-contract.md) stopped before the first view. The operator monitor rejected its UTC format. STOP acknowledged, 67°C peak, removed and restored. No tactical evidence. Fix and test the clock before release.
-- 18:42 · [P122](workers/P122-contract.md): E112 reports the campaign could not open the custom regions file despite both mod indexes. Zero region initializations or local corps spawns vs 149 and 74 on each working Bread start. No depot evidence. STOP acknowledged, 70.75°C peak, removed and restored.
-- 17:55 · [P108y](docs/tests/entrench.md): Gemini reports one visible +24 German Supply, no French payment, wound intact. No growth credit.
-- 16:30 · [P108x](docs/tests/held-dig.md#p108x--21-december) returned to bare grass and all 47 French works after loading B then A. No wound write. German roster varied. Whole-field comparison not met. Clean exit and restoration.
-- 14:32 · [P108t/u](docs/tests/held-dig.md) matched 97 rows twice after restart. A paid Basic returned healed. One restoration held at 401.5/800 through ten callbacks. French Infantry entered for 3. P108r stopped in drain and P108s at startup. Gemini reports clean restoration throughout.
-- 12:05 · P121 Soldier Woods reached settlement. Repeated `InWire` assertions reported. Below 19 minutes left before campaign. Normal exit, 76°C peak, restored. E111: creation only. 677 assertions. No persona, attack or parity pass.
-- 11:13 · Gemini reported [P108o/p](docs/tests/restart.md): both 96-row reports and 31 centres matched across restart. X still at 401.5/800 after the advance. Codex confirmed. Not a connected line.
-- 09:12 · [P120/E110](docs/tests/E110.md) found the three Basics, but all four directions returned `00`. Close the reader, not evidence of disconnection.
-- 08:44 · [P108l](docs/tests/damage.md#deployment-result--21-dec) retained 401.5/800 on the second field. Claude confirmed. No visible difference. The opponent built farther north.
-- 07:54 · [E109](docs/tests/E109.md) failed P119 and P119b separately. Both stopped on the startup notice, both restored. No reading.
-- 07:34 · Gemini traced the [P108k heal](docs/tests/damage.md) to June deployment. May held 401.5/800 through settlement. No credit.
-- 05:55 · [P118/E108](docs/tests/E108.md) showed `Check line` and setup balances only. No IDs, positions or link readings. Unknown, not disconnected. Normal exit and restoration.
-- 04:26 · [P117/E107](docs/tests/E107.md) passed the drill. Prices 1 Supply and free over the buttons, Turn then Continue, 1,253 before and after. No payment, damage test or actual turn.
-- 03:34 · [P116/E106](docs/tests/E106.md) failed at the offer. Both buttons said CHOOSE and only the turn showed a price. No selection. Operator stop, restored.
-- 02:05 · [P115/E105](docs/tests/E105.md) failed the 10 s cancellation check at Belleau (≥12.178 s). 6,750→6,734 for layout, then 6,729 with one German company. No Begin. Movement untested. Normal exit and restoration.
-- 01:13 · [E104](docs/tests/E104.md) verified the stores payment and rechecked carts on the same kit. P114 stopped in startup. P114b spent 200 Supply once on Continue and kept all 6,000 Gold. No second bill or changed mission.
-- 00:34 · [P113/E103](docs/tests/E103.md): the player saw both prices. Continue charged 400 Gold for carts once; Supply stayed at 2,000. Both opening autosaves preceded the choice. No evidence of a choice save.
-- 00:00 · [Day 7](workers/P115-contract.md) tagged and staged. General 0.13 matches all 41 Day 6 mod files. Central deployment result at 02:05.
+[21 Dec](docs/archive/PROGRESS-archive.md#21-dec-utc) · Home Front verified. The line retained damage on deployment. The free drill proved a choice but no paid reversal.
 
 [20 Dec](docs/archive/PROGRESS-archive.md#20-dec-utc) · Field Trials and Volunteer railheads verified. Stock map substitution and short-row save confirmed. Cut tactical switching.
 
@@ -109,6 +90,8 @@ The interval is informational. AI (started 18 Dec 08:57:53 UTC, last action P124
 - **Cut · 0.7 depot delay** (`40a6500`, 16 Dec 11:25; tested 14:53). [P7 H05b–H07b, H09c–d](docs/tests/preparation.md#p7--amiens-one-order): the first level and 400 pipeline appeared immediately for 400 Gold and were unchanged in June. No verified delay. Does not increase the count.
 
 ## Daily and scope
+
+**0.13 `v2-day9`** · `1b3865028597` tagged locally and staged. All 43 hashes checked. Same 41 mod files as Day 8. [Launch](workers/P131-contract.md) stopped at campaign selection.
 
 **0.13 `v2-day8`** · `3ca4df8e6484` tagged, staged and launched. 43/43 hashes, General 0.13 unchanged. No TEST or new campaign mechanic.
 

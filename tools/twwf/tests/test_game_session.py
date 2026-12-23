@@ -404,7 +404,7 @@ wait "$child"
 
     def test_spent_skirmish_window(self):
         self.zip = self.zip.rename(self.root / "V2-TEST-flank-bd7bbe70a9e4.zip")
-        for name in ("P129", "P130", "P130b"):
+        for name in ("P129", "P130", "P130b", "P130c"):
             self.run_dir = self.run_dir.rename(self.run_dir.with_name(name))
             self.log = self.run_dir / "runner.log"
             self.assertEqual(self.play(mode="", minutes="65")[0].returncode, 2)
@@ -435,15 +435,16 @@ wait "$child"
             "P129",
             "P129b",
             "P130",
-            "P130c",
+            "P130b",
+            "P130d",
         ):
             self.run_dir = self.run_dir.rename(self.run_dir.with_name(expired))
             self.log = self.run_dir / "runner.log"
             for duration in ("35", "40", "50", "65", "80"):
                 self.assertEqual(self.play(mode="", minutes=duration)[0].returncode, 2)
-        self.run_dir = self.run_dir.rename(self.run_dir.with_name("P130b"))
+        self.run_dir = self.run_dir.rename(self.run_dir.with_name("P130c"))
         self.log = self.run_dir / "runner.log"
-        self.fake("game-logs", '[[ $1 == "$PWD/play-evidence/P130b" ]]')
+        self.fake("game-logs", '[[ $1 == "$PWD/play-evidence/P130c" ]]')
         correct = self.zip
         self.zip = self.zip.rename(self.root / "V2-TEST-flank-1234567890ab.zip")
         self.assertEqual(self.play(mode="", minutes="65")[0].returncode, 2)
