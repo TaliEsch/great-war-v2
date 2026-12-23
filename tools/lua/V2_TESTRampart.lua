@@ -46,11 +46,11 @@ end
 local function direct(t, phase, fresh)
     for _, w in ipairs(t.sites) do
         if w.id then
-            read(t, w, fresh and w == fresh.site and fresh.ref or nil)
+            t.observe(read, w, fresh and w == fresh.site and fresh.ref or nil)
         end
     end
     if not t.pending then
-        ends(t, phase)
+        t.observe(ends, phase)
     end
 end
 local function gap(t)
@@ -68,7 +68,7 @@ local function gap(t)
         assert(t.read(point.x, point.y, false, loose, 'socket') == 'socket', 'missing loose end')
     end
 end
--- One observation on the next tick after a failed order.
+-- One observation at or after +10 after a failed order.
 local function trace(t)
     local function visit(id, name, x, y, role)
         if y < 0 and name:find('TRENCH') then
@@ -155,7 +155,20 @@ local function socket(t, positions, caps, id, row, x, y)
         t.inner[slot] = point
     end
 end
-local function census(t, phase)
+local function missing(rows, seen)
+    for id in pairs(rows) do
+        if not seen[id] then
+            return id
+        end
+    end
+end
+local function incomplete(t, keys, found, field, positions)
+    return missing(keys, found)
+        or missing(t.bare, field)
+        or missing(t.caps, field)
+        or not (positions[1] and positions[2] and positions[3] and positions[4])
+end
+local function survey(t, phase)
     t.north, t.ends = {}, {}
     local keys, found, field, caps, positions = {}, {}, {}, {}, {}
     for _, w in ipairs(t.sites) do
@@ -202,6 +215,13 @@ local function census(t, phase)
         end
     end
     local status = t.read(-20000, 20000, true, visit, { record = record, inventory = t.bare, keys = keys })
+    if
+        phase == 'paid settled'
+        and (status == '?hq' or status == 'none' and incomplete(t, keys, found, field, positions))
+    then
+        t.short = true
+        return
+    end
     assert(status == 'none', 'census ' .. status)
     for id in pairs(keys) do
         assert(found[id], 'missing work')
@@ -209,11 +229,8 @@ local function census(t, phase)
     assert(t.sites[1].id == t.west and t.sites[3].id == t.east, 'changed neighbour')
     equal(t.bare, field)
     assert(positions[1] and positions[4], 'missing outer socket')
-    if not t.pending or phase ~= 'watch' then
-        assert(positions[2] and positions[3], 'missing joint')
-        ends(t, phase)
-        t.pending = false
-    end
+    assert(positions[2] and positions[3], 'missing joint')
+    ends(t, phase)
     for id in pairs(field) do
         t.used[id] = true
     end
@@ -225,7 +242,14 @@ local function census(t, phase)
     companies(t.a, function()
         error('early purchase')
     end)
-    return t.check(phase)
+end
+local function census(t, phase)
+    t.short = false
+    t.observe(survey, phase)
+    local funds, player = t.check(phase)
+    if not t.short then
+        return funds, player
+    end
 end
 local function all(keys, describe, before)
     local rows = {}
