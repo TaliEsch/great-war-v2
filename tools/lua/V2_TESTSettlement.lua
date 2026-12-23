@@ -78,46 +78,104 @@ function settlement.resume(link, onward, receipt, runtime, root, saved, returned
         return entry
     end
     if saved.rejected or returned == true and packet == 'rejected ' .. tag then
+        assert(not cfg.ornes, 'incomplete June')
         return stars()
     end
-    local function settle()
-        assert(not saved.june, 'duplicate settlement')
-        local first = link.KV_Get('c3.start')
-        assert(link.KV_Clear() == true, 'uncleared line')
-        local current = runtime.store.start(runtime, 0)
-        local opening = rule.decode(first, tag, second, util)
-        local report = rule.decode(packet, tag, second, util)
-        runtime.core.dispatch(runtime, current, {
-            kind = 'carry_return',
-            round = 0,
-            confirmed = true,
-            payload = report,
-            opening = opening,
-        })
+    local function archive(field, label, old)
+        item.data = field
+        local current, first
+        if old then
+            current = runtime.store.start(runtime, 0, old.root, true)
+        else
+            assert(returned == true, 'missing archive')
+            first = link.KV_Get('c3.start')
+            assert(link.KV_Clear() == true, 'uncleared line')
+            current = runtime.store.start(runtime, 0)
+            runtime.core.dispatch(runtime, current, {
+                kind = 'carry_return',
+                round = 0,
+                confirmed = true,
+                payload = rule.decode(packet, label, field, util),
+                opening = rule.decode(first, label, field, util),
+            })
+        end
         local slot = current.slots.carry
         assert(not slot.disabled, 'rejected line')
         local entry = { root = current }
-        entry.before, entry.after = rule.stamps(slot.data, tag, second, util)
-        local start, finish = verify(second, slot.data, tag, entry)
-        assert(first == start and packet == finish, 'changed at return')
-        assert(link.Log('INFO', 'M3 saved ' .. tag) == true, 'missing archive')
-        return { root = root, ticket = ticket, before = saved.before, after = saved.after, june = entry }
+        entry.before, entry.after = rule.stamps(slot.data, label, field, util)
+        local start, finish = verify(field, slot.data, label, old or entry)
+        if not old then
+            assert(first == start and packet == finish, 'changed at return')
+            assert(link.Log('INFO', 'M3 saved ' .. label) == true, 'missing archive')
+        end
+        return entry, start, finish
     end
-    if returned == true then
-        return settle()
+    absent('m3.open')
+    absent('m3.close')
+    local function arriving()
+        local july = cfg.ornes and saved.crossing == tag and saved.june
+        if returned == false then
+            absent('c2.out')
+            absent('c3.start')
+            assert(saved.june and not saved.crossing and link.KV_Clear() == true, 'bad reload')
+        else
+            assert(returned == true and not saved.july and (not saved.june or july), 'duplicate settlement')
+        end
+        return july
     end
-    assert(returned == false and saved.june, 'not a manual reload')
-    absent('c2.out')
-    absent('c3.start')
-    assert(link.KV_Clear() == true, 'bad bridge')
-    local current = runtime.store.start(runtime, 0, saved.june.root, true)
-    local slot = current.slots.carry
-    assert(not slot.disabled, 'missing line')
-    local first, last = verify(second, slot.data, tag, saved.june)
-    assert(link.Log('INFO', 'M3 matched ' .. tag) == true, 'missing match')
+    local july = arriving()
+    local june, first, last = archive(second, tag, saved.june)
+    local result = { root = root, ticket = ticket, before = saved.before, after = saved.after, june = june }
+    local function stage(key, value)
+        assert(link.KV_Set(key, value) == true and link.KV_Get(key) == value, 'failed staging')
+    end
+    local function matched(label)
+        assert(link.Log('INFO', 'M3 matched ' .. label) == true, 'missing match')
+    end
+    if cfg.ornes then
+        local prior = june.root.slots.carry.data
+        if july or saved.july then
+            local label = ticket .. '_C'
+            local entry, start, finish = archive(rule.third(second, util), label, saved.july)
+            result.july = entry
+            rule.retreat(prior, entry.root.slots.carry.data, second, util)
+            if returned then
+                return result
+            end
+            matched(label)
+            stage('m3.open', start)
+            stage('m3.close', finish)
+        else
+            if not returned then
+                -- June shortcut only: compare every re-encoded row to the
+                -- saved receipts AND both independent P109o packet stamps.
+                assert(ticket == 'R32_2', 'wrong June ticket')
+                local function source(entry, a, b)
+                    assert(entry.before:sub(-#a) == a and entry.after:sub(-#b) == b, 'wrong source rows')
+                end
+                source(saved, ':146:12310:1996064666', ':146:12312:1359850591')
+                source(june, ':41:3306:2065884094', ':41:3306:263922407')
+                matched(tag)
+            end
+            rule.advance(prior, second, util)
+            stage('c3.first', first)
+            stage('c3.last', last)
+            stage('c3.ticket', tag)
+            assert(link.Set_Native_Recreate(false, 32, 3) == true, 'Ornes refused')
+            assert(link.Log('INFO', 'M3 requested Ornes ' .. tag) == true, 'missing request')
+            result.crossing = tag
+            return result
+        end
+    elseif returned then
+        return result
+    else
+        matched(tag)
+    end
     onward(link, tag, first, last)
-    -- Neither another battle nor another save of this VM can stage this pair.
-    return { root = root, ticket = ticket, june = { root = current } }
+    -- Drop the stamps. No duplicate staging from this VM or another save of it.
+    result.before, result.after = nil, nil
+    june.before, june.after = nil, nil
+    return result
 end
 
 function settlement.observe(read, cfg)

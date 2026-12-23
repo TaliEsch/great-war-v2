@@ -4,6 +4,7 @@ local path, source = arg[1] or 'mod/Data/luaversions/current/lua/', arg[2]
 local load, sandbox, restricted, engine = host_fixture(source)
 local second = ({
     recovery = true,
+    ornes = true,
     network = true,
     landing = true,
     deepfront = true,
@@ -32,7 +33,7 @@ if source then
         confirm(
             file == stock
                 or second and file == 'MapScripts/V2_TESTReturn.lua'
-                or arg[3] == 'recovery' and file == 'MapScripts/V2_TESTWatch.lua'
+                or (arg[3] == 'recovery' or arg[3] == 'ornes') and file == 'MapScripts/V2_TESTWatch.lua'
                 or file:match('^V2/[%w_/]+%.lua$')
                 or file == 'MapScripts/V2_TESTSettlement.lua'
         )
@@ -438,9 +439,13 @@ local function trial(options)
         if options.roster and key == 'V2.Mechanics.carryData' then
             if source then
                 confirm(
-                    value.roster and value.limit == 192 and value.recovery == (options.link.recovery == true)
+                    value.roster
+                        and value.limit == 192
+                        and value.ornes == (options.link.ornes == true)
+                        and value.recovery == (options.link.recovery == true)
                 )
             else
+                value.ornes = options.link.ornes == true
                 value.recovery = options.link.recovery == true
                 value.roster, value.limit = true, 192
                 if options.wound then

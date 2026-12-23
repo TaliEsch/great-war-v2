@@ -118,7 +118,10 @@ local function collect(link, read, runtime, cfg, ticket, first)
     if first then
         local rule = runtime.modules[1].rule
         local target
-        if cfg.depth == 2 then
+        if cfg.depth == 3 then
+            local survivors = rule.defence(first.report, report, cfg, runtime.util)
+            assert(link.Log('INFO', 'M3 survivors ' .. #survivors) == true, 'missing survivors')
+        elseif cfg.depth == 2 then
             if not terminal(link, runtime, cfg, ticket, first, report) then
                 return
             end

@@ -961,6 +961,7 @@ WALLET_GUIDE = "docs/tests/wallet.md"
 TEST_GUIDE = "docs/tests/fast-return.md"
 REVISIT_GUIDE = "docs/tests/revisit.md"
 LANDING_GUIDE = "docs/tests/landing.md"
+ORNES_GUIDE = "docs/tests/old-line.md"
 RECOVERY_GUIDE = "docs/tests/recovery.md"
 ADVANCE_GUIDE = "docs/tests/advance.md"
 DAMAGE_GUIDE = "docs/tests/damage.md"
@@ -1838,22 +1839,47 @@ def entrench_files(rev):
     return files
 
 
+def _ornes(rev, files):
+    """Same manager identity as June. Extend the network probe by one instance."""
+    folder = LUA + "MapScripts/"
+    data = LUA + "V2/Mechanics/carryData.lua"
+    flag = b"ornes = false,"
+    require(files[data].count(flag) == 1)
+    files[data] = files[data].replace(flag, b"ornes = true,")
+    config = ET.fromstring(files[CONFIG])
+    ET.SubElement(config.find("ModConfig/AdditionalInstancesXMLFiles"), "Entry").text = "V2_Ornes.xml"
+    files[CONFIG] = xml_bytes(config)
+    entry = folder + "V2_FrontC.lua"
+    parts = snapshot(rev, ["mod/" + entry, "mod/Data/XML/V2_Ornes.xml"])
+    files.update({name[4:]: blob for name, blob in parts.items()})
+    _, sep, observer = files[folder + "V2_FrontB.lua"].partition(b"require('MapScripts.V2_TESTGround')('ADVANCE')\n")
+    require(sep and b"V2_TESTLine" in observer)
+    files[entry] += sep.replace(b"ADVANCE", b"ORNES") + observer
+
+
 def advance_archive(rev, out, validate, *, mode="c3"):
     """Seal only the pinned editor export, never unbaked preview or skirmish navigation."""
     field = import_module("tools.maps.mapformat.advance")
     assets, layout = "maps/meuse/field.json", "maps/bezonvaux/advance.json"
     room = WORK / "advance"
-    if mode in {"network", "recovery"}:
+    if mode in {"network", "recovery", "ornes"}:
         assets, layout, room = "maps/bezonvaux/network.json", "maps/bezonvaux/salient.json", WORK / "network"
     docs = snapshot(rev, [assets, layout])
-    require(mode in {"c3", "c4", "c5", "c6", "deepfront", "landing", "network", "recovery"})
+    require(mode in {"c3", "c4", "c5", "c6", "deepfront", "landing", "network", "recovery", "ornes"})
     if mode == "deepfront":
         files = entrench_files(rev)
-    elif mode in {"landing", "network", "recovery"}:
-        files = landing_files(rev, network=mode != "landing", recovery=mode == "recovery")
+    elif mode in {"landing", "network", "recovery", "ornes"}:
+        files = landing_files(rev, network=mode != "landing", recovery=mode in {"recovery", "ornes"})
     else:
         files = advance_files(rev, damage=mode != "c3", restart=mode == "c6", connected=mode == "c5")
     layers = field.baked(room, docs[assets], docs[layout], WORK / "game/ModTools/src")
+    if mode == "ornes":
+        _ornes(rev, files)
+        pins, plan = "maps/ornes/battle.json", "maps/ornes/advance.json"
+        third = snapshot(rev, [pins, plan])
+        more = field.baked(WORK / "flank", third[pins], third[plan], WORK / "game/ModTools/src")
+        require(layers.keys().isdisjoint(more))
+        layers.update(more)
     require(files.keys().isdisjoint(layers))
     return _test_archive(rev, out, files | layers, mode, validate)
 
@@ -2400,6 +2426,7 @@ def _test_archive(rev, out, files, name, validate):
         "c3": ADVANCE_GUIDE,
         "landing": LANDING_GUIDE,
         "network": LANDING_GUIDE,
+        "ornes": ORNES_GUIDE,
         "recovery": RECOVERY_GUIDE,
         "c4": DAMAGE_GUIDE,
         "deepfront": ENTRENCH_GUIDE,

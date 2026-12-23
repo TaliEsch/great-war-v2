@@ -6,7 +6,7 @@ local function receipt(link, text)
 end
 
 local function field(t)
-    local amount, a, b = t.beach.balances(t.again)
+    local amount, a, b = t.beach.balances(t.again, t.visit)
     local function side(team, player, faction)
         assert(team.PlayerRef == player and team.FactionRef == faction, 'wrong seat')
         local points = team.CPoints
@@ -19,9 +19,12 @@ local function field(t)
 end
 
 -- Stock calls CTrenchPauseTimer every second, even if MainTimer is held.
--- A lost flag or 120 such ticks without proof fails CLOCK, not the archive.
+-- At defended sites continue through changes of flag and watch at least
+-- 120 seconds after the first stationary clock reading.
 local function elapsed(t, commit, left, right)
     local first, previous, ticks = nil, nil, 0
+    local pause, falling, resumed
+    local lower, upper = t.visit and 1440 or 1650, t.visit and 1800 or 1745
     local function finish(label, seconds)
         receipt(t.link, label .. ' ' .. seconds .. ' points=' .. left .. '/' .. right .. ' ticks=' .. ticks)
         if commit then
@@ -29,23 +32,41 @@ local function elapsed(t, commit, left, right)
             t.offer()
         end
     end
+    local function contest(seconds)
+        if seconds == previous and not pause then
+            pause = ticks
+            receipt(t.link, 'pause ' .. seconds .. ' ticks=' .. ticks)
+        elseif pause and not resumed and seconds < previous then
+            resumed = true
+            receipt(t.link, 'resumed ' .. seconds .. ' ticks=' .. ticks)
+        end
+        if ticks % 10 == 0 then
+            receipt(t.link, 'time ' .. seconds .. ' ticks=' .. ticks .. ' points=' .. left .. '/' .. right)
+        end
+    end
     local function observe()
         local seconds = t.seconds()
-        assert(seconds > 1650 and seconds <= (previous or 1745), 'unexpected time')
-        previous = seconds
-        if left ~= 3 or right ~= 3 then
+        assert(seconds > lower and seconds <= (previous or upper), 'unexpected time')
+        if t.visit then
+            contest(seconds)
+        elseif left ~= 3 or right ~= 3 then
             return finish('flag', seconds)
         end
+        previous = seconds
         if seconds < 1739 then
             if not first then
                 first = seconds
                 receipt(t.link, 'running ' .. seconds)
-            elseif first - seconds >= 6 then
-                return finish('later', seconds)
+            elseif not falling and first - seconds >= 6 then
+                falling = true
+                if not pause then
+                    return finish('later', seconds)
+                end
+                receipt(t.link, 'later ' .. seconds)
             end
         end
-        if ticks == 120 then
-            return finish('held', seconds)
+        if ticks == (pause or 0) + 120 then
+            return finish(falling and 'observed' or 'held', seconds)
         end
         return true
     end
@@ -82,22 +103,50 @@ end
 return function(t, read, links, baseline, keys)
     local runtime, link = t.runtime, t.link
     local rule, util = runtime.modules[1].rule, runtime.util
-    local cfg = t.again and t.cfg or rule.second(t.cfg, util)
+    local july = t.visit == 3
+    local cfg = (t.again or july) and t.cfg or rule.second(t.cfg, util)
     local ticket = t.again and t.ticket or t.ticket .. '_B'
+    if july then
+        ticket = t.ticket:gsub('_B$', '_C')
+    end
     local first = { ticket = ticket, swept = t.swept, baseline = baseline, links = links }
     local deployment
     local entered = false
+    local function orders(initial, funds)
+        local paid = initial - funds
+        if paid < 0 then
+            paid = paid + 375
+        end
+        local companies = (paid - (july and 4 or t.again and 0 or 2)) / 3
+        assert(july and companies == 2 or not july and (companies == 5 or companies == 6), 'wrong orders')
+        t.cost = paid
+        receipt(link, 'paid ' .. paid .. ' companies=' .. companies)
+    end
     local function payment(phase)
         local funds, left, right = field(t)
         assert(phase == 'battle' or left == 3 and right == 3, 'lost point')
         if phase == 'begin' then
-            local expected = assert(tonumber(t.before:match('^%d+'))) - (t.again and 3 or 5)
+            local initial = assert(tonumber(t.before:match('^%d+')))
+            if t.visit then
+                orders(initial, funds)
+            end
+            local expected = initial - (t.cost or (t.again and 3 or 5))
             assert(funds == expected or funds == expected + 375, 'wrong payment')
             entered = true
         elseif phase == 'battle' then
             assert(entered, 'missing orders')
         end
         return left, right
+    end
+    local function guard(report)
+        local defender = false
+        for _, item in ipairs(rule.census(report, cfg, util)) do
+            if item.side == 'F1' and item.occupied then
+                assert((not defender or t.visit) and keys[item.id], 'unexpected occupation')
+                defender = true
+            end
+        end
+        assert(defender, 'no French garrison')
     end
     return function(phase)
         local left, right = payment(phase)
@@ -116,15 +165,20 @@ return function(t, read, links, baseline, keys)
             deployment = report
             return
         end
-        local defender = false
-        for _, item in ipairs(rule.census(report, cfg, util)) do
-            if item.side == 'F1' and item.occupied then
-                assert(not defender and keys[item.id], 'unexpected occupation')
-                defender = true
-            end
-        end
-        assert(defender, 'no French garrison')
+        guard(report)
         if phase == 'begin' then
+            if july then
+                local west, east = rule.purchases(report, cfg, util)
+                for _, item in ipairs(rule.census(deployment, cfg, util)) do
+                    assert(item.side ~= 'F1' or item.tag == 'H', 'pre-existing dig')
+                end
+                receipt(link, 'west ' .. west.line)
+                receipt(link, 'east ' .. east.line)
+                first.report, first.text = report, text
+                t.west, t.dig = west.id, east.id
+                t.wound('begin', east.id, 317.5, { [east.id] = 317.5 })
+                return
+            end
             t.offer = t.offerFactory(nil, nil, t.sides)
             local paid = rule.dug(deployment, report, cfg, util)
             receipt(link, 'dug ' .. paid.line)
@@ -133,7 +187,13 @@ return function(t, read, links, baseline, keys)
             return
         end
         assert(phase == 'battle' and first.text, 'missing orders')
-        assert(rule.dug(deployment, report, cfg, util).id == t.dig, 'lost dig')
+        if july then
+            local survivors = rule.defence(first.report, report, cfg, util)
+            receipt(link, 'live ' .. #survivors)
+            return arm(t, read, cfg, first)
+        elseif not t.visit then
+            assert(rule.dug(deployment, report, cfg, util).id == t.dig, 'lost dig')
+        end
         return elapsed(t, function()
             arm(t, read, cfg, first)
         end, left, right)

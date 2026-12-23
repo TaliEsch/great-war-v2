@@ -218,7 +218,11 @@ local function network(works, util, cfg)
             firing = firing + 1
         end
     end
-    assert(commands.F1 and commands.F2 and comms > 0 and firing > 0 and next(graph), 'partial network')
+    assert(commands.F1 and commands.F2, 'partial network')
+    -- Only the command crossed to Ornes. Two detached digs need no joints.
+    if cfg.depth ~= 3 then
+        assert(comms > 0 and firing > 0 and next(graph), 'partial network')
+    end
     for edge, reverse in pairs(graph) do
         assert(graph[reverse] == edge, 'missing return link')
     end
@@ -307,6 +311,13 @@ local function same_anchors(cfg)
         and cfg.awayY == cfg.northY
 end
 
+local function later_stage(cfg, route)
+    if cfg.depth == 2 then
+        return cfg.instance == route.finish and cfg.age == route.june
+    end
+    return cfg.depth == 3 and cfg.ornes == true and cfg.instance == route.next and cfg.age == route.july
+end
+
 -- A separate Store root for the second battle. Its row labels and socket
 -- numbers are local to June. Never accept May packets at this boundary.
 local function stage(cfg)
@@ -317,10 +328,8 @@ local function stage(cfg)
     if cfg.depth == 1 then
         return cfg.previous == 0 and cfg.instance == route.start and cfg.age == route.may
     end
-    return cfg.depth == 2
-        and cfg.previous == 1
-        and cfg.instance == route.finish
-        and cfg.age == route.june
+    return later_stage(cfg, route)
+        and cfg.previous == cfg.depth - 1
         and cfg.recovery == true
         and cfg.roster
         and cfg.controlHP == 401.5
@@ -352,6 +361,20 @@ function rule.second(cfg, util)
     data.homeX, data.homeY = cfg.nextX, cfg.nextY
     data.awayX, data.awayY = cfg.northX, cfg.northY
     assert(configured(data, util), 'wrong receiving ground')
+    return data
+end
+
+---@param cfg V2CarryData
+---@param util V2Util
+---@return V2CarryData
+function rule.third(cfg, util)
+    assert(configured(cfg, util) and cfg.depth == 2 and cfg.ornes, 'not Bezonvaux')
+    local data = util.copy(cfg)
+    data.instance, data.depth, data.previous, data.age = cfg.route.next, 3, 2, cfg.route.july
+    data.homeX, data.nextX = cfg.northX, cfg.northX
+    data.homeY, data.nextY = cfg.northY - cfg.shift, cfg.northY - cfg.shift
+    data.awayX, data.northX = cfg.route.east, cfg.route.east
+    assert(configured(data, util), 'not Ornes')
     return data
 end
 
@@ -741,7 +764,10 @@ function rule.dug(deployment, opening, cfg, util)
         if current.line ~= work.line then
             -- The one infantry purchase belongs in an existing empty work,
             -- or in the HQ (which is not a firing trench).
-            assert(not manned and not work.occupied and current.occupied, 'multiple garrisons')
+            assert(
+                (not manned or cfg.ornes and cfg.depth == 2) and not work.occupied and current.occupied,
+                'multiple garrisons'
+            )
             assert(work.flags == current.flags and work.hp == current.hp, 'changed starting condition')
             manned = true
         end
@@ -848,7 +874,7 @@ local function ground(works, cfg, omitted)
             command = work.id
         end
     end
-    assert(command and (cfg.depth == 1 or hostile), 'command off strip')
+    assert(command and (cfg.depth ~= 2 or hostile), 'command off strip')
     -- Both directed records have already been checked. Keep one copy per
     -- joint, starting inside C. An outside edge is never a free socket.
     local inside, outside = {}, {}
@@ -1171,7 +1197,7 @@ end
 
 local function condition(work, live, state, pristine)
     local hp, flags = state.hp, state.flags
-    if pristine and hp == 401.5 then
+    if pristine and hp < work.maximum then
         hp, flags = work.maximum, '001'
     end
     assert(live.hp == hp and live.maximum == work.maximum and live.flags == flags, 'wrong damage')
@@ -1271,7 +1297,10 @@ function rule.muster(sites, cfg, util, note)
     end
     prepend(sites.command)
     assert(
-        #order == #sites.works and #order > 1 and #sites.outside == 0 and order[1].original.id == sites.command,
+        #order == #sites.works
+            and (#order > 1 or cfg.depth == 3)
+            and #sites.outside == 0
+            and order[1].original.id == sites.command,
         'open network'
     )
     local restored = { immediate = true, settled = true, battle = true }
@@ -1297,6 +1326,11 @@ function rule.muster(sites, cfg, util, note)
         end
         return current, ids, n
     end
+    local function enemy_order(later, site, wound, phase)
+        return later
+            and site.original.side == 'F2'
+            and not (wound and (phase == 'immediate' or phase == 'ready'))
+    end
     local function verify(phase, additions, later, current, ids)
         local dx, dy
         for i = 1, count do
@@ -1309,7 +1343,8 @@ function rule.muster(sites, cfg, util, note)
             elseif key == sites.hostile then
                 file_command(live, cfg.northX, cfg.northY)
             end
-            if later and site.original.side == 'F2' then
+            local wound = cfg.ornes and site.final.hp < site.final.maximum
+            if enemy_order(later, site, wound, phase) then
                 if key == sites.hostile then
                     compare(site, live, first[key], restored[phase], cfg, phase)
                 end
@@ -1320,7 +1355,7 @@ function rule.muster(sites, cfg, util, note)
                 local extra = defending(cfg, live.side, phase) and additions or nil
                 assert(inherited(live, extra, util) == present(site.original, ids), 'changed joint')
             end
-            if not first[key] or phase == 'pristine' then
+            if not first[key] or phase == 'pristine' or wound and phase == 'immediate' then
                 first[key] = live
             end
         end
@@ -1460,11 +1495,143 @@ function rule.recover(opening, report, cfg, util, note)
     return saved_line(opening, report, cfg, util, note)
 end
 
+-- On this particular advance only the German command reaches the next
+-- battlefield. Never quietly drop a work or a connection at the seam.
+---@param june V2CarryState
+---@param cfg V2CarryData
+---@param util V2Util
+---@return V2SharedGround, V2CarryCrossing[]
+function rule.advance(june, cfg, util)
+    local third = rule.third(cfg, util)
+    local field = rule.recover(june.opening, june.report, cfg, util)
+    local anchor
+    for _, site in ipairs(field.works) do
+        if site.y >= cfg.shift - cfg.height then
+            assert(site.original.id == field.hostile and #site.original.peers == 0, 'unexpected reserve line')
+            anchor = { original = site.original, final = site.final, y = site.y - cfg.shift, destroyed = false }
+        end
+    end
+    assert(anchor, 'missing reserve command')
+    return ground({ anchor }, third), {}
+end
+
+-- Deployment and Begin: two isolated purchases, ordered west to east. The
+-- new wound goes on the eastern one, never on an old label or an occupant.
+---@param opening V2CarryReport
+---@param cfg V2CarryData
+---@param util V2Util
+---@return V2CarryWork, V2CarryWork
+function rule.purchases(opening, cfg, util)
+    assert(configured(cfg, util) and cfg.depth == 3, 'not on the shared ground')
+    local digs = {}
+    for _, work in ipairs(census(opening, cfg, util)) do
+        if work.tag == 'H' then
+            assert(command_site(work, cfg) == work.side, 'wrong starting HQ')
+            if work.side == 'F1' then
+                assert(work.occupied and work.connections == '', 'unguarded command')
+            end
+        elseif work.side == 'F1' or work.rawY <= cfg.height - cfg.shift then
+            assert(work.side == 'F1' and work.connections == '', 'wrong shared work')
+            assert(
+                work.rawY >= -13500 and work.rawY <= -8000 and math.abs(work.x) < cfg.clearX - 1000,
+                'edge dig'
+            )
+            digs[#digs + 1] = basic(work, 800, cfg)
+        end
+    end
+    assert(#digs == 2, 'expected two digs')
+    table.sort(digs, function(a, b)
+        return a.x < b.x
+    end)
+    assert(digs[2].x - digs[1].x > 2000, 'ambiguous digs')
+    return digs[1], digs[2]
+end
+
+-- Keep the entire July record, but only the home command and surviving
+-- purchases are on the shared ground. A lost dig never reappears.
+---@param opening V2CarryReport
+---@param report V2CarryReport
+---@param cfg V2CarryData
+---@param util V2Util
+---@return V2CarryWork[]
+function rule.defence(opening, report, cfg, util)
+    local west, east = rule.purchases(opening, cfg, util)
+    local command, prior, survivors = {}, { [west.id] = west, [east.id] = east }, {}
+    for _, work in ipairs(census(opening, cfg, util)) do
+        if work.tag == 'H' then
+            command[work.id] = work
+        end
+    end
+    for _, work in ipairs(census(report, cfg, util)) do
+        local old = prior[work.id]
+        if work.tag == 'H' then
+            local before = command[work.id]
+            assert(same_site(before, work) and before.side == work.side and not dead(work), 'changed command')
+            if work.side == 'F1' then
+                assert(work.hp == work.maximum and work.flags == before.flags, 'damaged command')
+            end
+        elseif old then
+            assert(same_site(old, work), 'replaced purchase')
+            if not dead(work) then
+                assert(work.id ~= east.id or work.hp <= 317.5, 'missing second wound')
+                survivors[#survivors + 1] = work
+            end
+        else
+            assert(work.rawY > cfg.height - cfg.shift, 'extra shared work')
+        end
+    end
+    return survivors
+end
+
+-- Neither July object numbers nor June handles have authority in September.
+-- Allocate new labels only for detached July purchases; leave the rest of
+-- the June graph unchanged. The north command is already in that graph.
+---@param june V2CarryState
+---@param july V2CarryState
+---@param cfg V2CarryData
+---@param util V2Util
+---@return V2SharedGround, V2CarryCrossing[]
+function rule.retreat(june, july, cfg, util)
+    rule.advance(june, cfg, util)
+    local survivors = rule.defence(july.opening, july.report, rule.third(cfg, util), util)
+    local field = rule.recover(june.opening, june.report, cfg, util)
+    local used, label = {}, 0
+    for _, site in ipairs(field.works) do
+        used[site.original.id] = true
+    end
+    for _, work in ipairs(survivors) do
+        repeat
+            label = label + 1
+        until not used[label]
+        local y = work.rawY + cfg.shift
+        assert(y - cfg.shift == work.rawY, 'lossy return')
+        local row = rule.row(
+            label,
+            work.tag,
+            'F2',
+            work.flags,
+            false,
+            work.x,
+            y,
+            work.angle,
+            work.hp,
+            work.maximum
+        ) .. '#'
+        local restored = assert(check(row, cfg, util), 'invalid survivor')
+        field.works[#field.works + 1] = { original = restored, final = restored, y = y, destroyed = false }
+    end
+    assert(#field.works <= cfg.limit, 'too many survivors')
+    return field, sequence(field)
+end
+
 local function valid_pair(state, cfg, util)
     for name in pairs(state) do
         if name ~= 'opening' and name ~= 'report' then
             return false
         end
+    end
+    if cfg.depth == 3 then
+        return (pcall(rule.defence, state.opening, state.report, cfg, util))
     end
     if cfg.depth == 2 then
         return (pcall(saved_line, state.opening, state.report, cfg, util))
