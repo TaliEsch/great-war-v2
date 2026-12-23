@@ -85,7 +85,7 @@ Stock maps mark **0 to 17%** of the playing area as something other than clear g
   | All, open trees included, tree canopy only | 22% | 30% |
   | All, with forest floor | 31% | 35% |
 
-  No single blocking wood above about 27 hectares. Where the real land has more, keep woods that cover an approach or split a flank, then the heart of named woods, then edges. Open the middle first, as real clearings, not an even thinning. Choose the woods once for the whole region, before cutting it into maps, so every join still matches. Note the real and the kept share on the picture sheet.
+  No single blocking wood above about 27 hectares. Where the real land has more, keep woods that cover an approach or split a flank, then the heart of named woods, then edges. Open the middle first, as real clearings, not an even thinning. Choose the woods once for the whole region, before cutting it into maps, so every join still matches. Note the real and the kept share on the picture sheet. Bezonvaux and Ornes come into line in the ground detail pass.
 - On captured ground copy the earlier map's woods and water exactly. Do not move sites to make a wooded variant.
 
 ## Seasons and war years
