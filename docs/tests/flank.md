@@ -21,3 +21,9 @@ Checked against build 17044257 `Company_Objects.xml` and P129 server owner 28032
 ## Private seal
 
 Only after independent agreement, from clean reviewed master under heavy, `python3 -B -m tools.finish --TEST flank`. Flat independent private copies in physical `work/flank` (0700, files 0600). Require the [exact six files](../../maps/ornes/battle.json) to be reused by the campaign. No other field, campaign binding, engine, save, AI or price changes. `V2_Flank.xml` and its labels are inert outside this kit. Four claims and ordinary trench offers. [Two southern Basics](../../maps/ornes/south.json) on new ground are for skirmish only. The campaign inherits its own trenches. Rehearse both rows on the extracted entry and stock objective panel. Not a daily, never install by hand.
+
+## P130c · 23 Dec result
+
+**M2 passed, one skirmish.** [P130c](../../workers/P130-contract.md), E120c at 02:54 UTC (`87ae96d0`), separately confirmed by Claude. On the same six files as P129, a first live order sent British #2789 into an empty rear trench. It crossed from the south and arrived at 225/225. German Bavarian #2874 crossed from the east, 926 units inward. Frames 63–68 and 82/84 include the delayed readings. Both companies were new after Begin and matched in the two native logs. Germany attacked. The paid company fought, lost men and was wiped out. The clock resumed with defenders. Natural rout, 200:3,060, not a concession. Normal desktop exit and restoration.
+
+The battle showed the ridge at A and ponds at B. It did not settle the stream crossing, western gap, balance or performance of the campaign commander. Keep the exact field for campaign. No new bake or skirmish. No change to the mechanics count.

@@ -17,7 +17,7 @@ See [docs/STALE.md](docs/STALE.md) for cleanup status, remaining historical item
 
 | Question an agent would ask | Canonical file | Summary | Updated |
 |---|---|---|---|
-| What are the priorities, active slots & cuts? | [PLAN.md](PLAN.md) | Deep Front: return to Bezonvaux and check both reserve routes at Ornes. [Upkeep](docs/tests/longwy.md) cut. AI sample ended. | 2026-12-23 |
+| What are the priorities, active slots & cuts? | [PLAN.md](PLAN.md) | Deep Front: return to Bezonvaux after recovery. [Upkeep](docs/tests/longwy.md) cut. AI sample ended. | 2026-12-23 |
 | What is verified, what failed, what is next? | [PROGRESS.md](PROGRESS.md) | 7 verified mechanics, first Deep Front milestone, latest P/E results, known debt. | 2026-12-22 |
 | Which mechanics are officially verified? | [features.json](features.json) | Machine-readable ledger (7 verified: E47, E74, E83, E89, E92, E104, P5). | 2026-12-21 |
 | What is in flight and which ZIPs are pinned? | [Day 9](workers/P131-contract.md), [handoff](HANDOFF.md) | Stopped at campaign selection. One repeat after fixing the screen check. No fixture. | 2026-12-23 |
@@ -80,7 +80,7 @@ See [docs/STALE.md](docs/STALE.md) for cleanup status, remaining historical item
 | Where are map recipes & editor registry specs? | [maps/README.md](maps/README.md) | `maps/editor.json` contract, calibration, per-field data layout. | 2026-12-18 |
 | How do map format readers/writers & editor tools work? | [tools/maps/README.md](tools/maps/README.md) | Isolated editor launch, `mapio`, `screen`, `SHARED-FOLDERS`, freeze rule. | 2026-12-18 |
 | How do binary TED/CPD/GPD/SOB tools work? | [tools/maps/mapformat/README.md](tools/maps/mapformat/README.md) | Lossless parsers, editors, round-trip checks, `route`/`quartet`/`render`. | 2026-12-18 |
-| What is Thionville Depth 2? | [Ornes](maps/ornes/README.md) | 216 rows from Bezonvaux, a high western ridge and ponds on the shorter eastern route. [Ornes skirmish](docs/tests/flank.md), [P130b](workers/P130-contract.md) missed the British arrival. Keep a rear trench free. | 2026-12-23 |
+| What is Thionville Depth 2? | [Ornes](maps/ornes/README.md) | 216 rows from Bezonvaux, a high western ridge and ponds on the shorter eastern route. [Ornes skirmish](docs/tests/flank.md#p130c--23-dec-result): both armies reinforced in P130c. No campaign visit yet. | 2026-12-23 |
 | How is the Thionville Slice 2 (Bezonvaux) map built? | [maps/bezonvaux/README.md](maps/bezonvaux/README.md) | [1916 campaign field and depth row](maps/meuse/README.md) separate from [skirmish crossing](docs/tests/route.md). | 2026-12-20 |
 | What are the two standalone skirmish maps (0.6)? | [docs/SKIRMISH.md](docs/SKIRMISH.md) | Belleau & Bellicourt play card; build rules in [docs/DAILY.md](docs/DAILY.md). | 2026-12-18 |
 
