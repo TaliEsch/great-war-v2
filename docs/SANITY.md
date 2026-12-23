@@ -2,6 +2,8 @@
 
 ## New runs
 
+**No warm-ups (Tali, 23 Dec).** Will the next real test prove this anyway? If yes, skip the preliminary run. A separate test needs a reason: risk of damage, much lower cost than the run it protects, or a failure we could not distinguish in the real test. Keep offline checks. No run just to show two games together.
+
 From 23 Dec 12:43 UTC, agree on the question, evidence and few decisive stops before a graded run. A short dispatch and evaluator agreement suffice for ordinary tests. Reserve formal contracts for milestones and releases. One scripted check of kit, pin, helpers and save for ordinary starts, not separate header and launch sign-offs. Keep Claude’s independent check for each of the five milestones. Do not change kits during a process.
 
 Combine independent checks where possible. Grade each separately. Log missed details and continue unless safety, scope or the remaining measurement depends on them. Never turn missing evidence into a pass. Safety, startup stops, custody, loader exclusion, booking and cleanup still bind. Claude’s isolated stock trials need only short notes and earn no credit.
@@ -23,4 +25,6 @@ Combine independent checks where possible. Grade each separately. Log missed det
 
 ## Side job
 
-23 Dec, Claude by delegation. **Only Claude** may run a stock side job in the isolated second copy (later, a separately sealed kit). No campaign, no saves and no credit for the main test. Separate files, logs, network and desktop. Steam’s list and settings are still shared. Never start while a fixture awaits reload. Never load both at once. Start only after the first game reaches menu or battle, with at least 9 GB free. Stop the side job first below 2.5 GB free or at 88°C. All ordinary guards still apply. Abnormal clock or frame times void the main test. Milestones remain exclusive until three clean side jobs and a new agreement. No permission for workers, deployment, shared install or additional editors.
+**23 Dec, Tali via Claude, 13:20–13:50 UTC.** Tester1 plays the main campaign for Gemini. Tester2 alone plays the isolated second copy, one job at a time from Claude, Gemini or lead. Claude checks, never plays. Stock comparisons are ungraded. Only a reviewed, sealed skirmish such as [M5-A](../workers/W91.md) may use the separate loader and kit. No campaign, saves, editor or credit towards the main run. Gemini stages and withdraws only in the second game folder and prefix under its own lock. Keep separate logs, desktop and network. Settings and Steam’s list are shared: back up settings at install, restore on removal only if copy 1 is closed, otherwise leave untouched and report. Verify the sole loaded mod on every start.
+
+A kept save, menus, campaign turns, deployment and restarts may overlap. Coordinate with Gemini: **never load together, never fight a second battle during graded M4 combat**. Require ≥9 GB free to start. Stop the side job first below 2.5 GB free or at 88°C. All ordinary guards still apply. Abnormal clock or frame times void the main test.

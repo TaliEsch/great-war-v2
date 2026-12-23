@@ -64,6 +64,8 @@ while IFS= read -r -d '' file; do
         tools/lua/V2_TESTEmpty.lua) vm=empty ;;
         tools/lua/V2_TESTPaint.lua) vm=paint ;;
         tools/lua/V2_TESTCarry.lua) vm=carry ;;
+        tools/lua/V2_TESTCentral.lua) vm=central ;;
+        tools/lua/V2_TESTPurchase.lua) vm=purchase ;;
         tools/lua/V2_TESTWatch.lua) vm=watch ;;
         tools/lua/V2_TESTReturn.lua) vm=report ;;
         tools/lua/V2_TESTToken.lua) vm=token ;;
@@ -238,6 +240,8 @@ check revisit load revisit
 check empty front empty
 check paint paint
 check carry carry
+check central central
+check purchase purchase
 check watch watch
 check report load report
 mkdir "$tmp/coordinate"

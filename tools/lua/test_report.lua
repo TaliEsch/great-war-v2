@@ -1182,7 +1182,7 @@ local function verify_funds(confirm, log, fault)
         local actual = fault == 'no reserve' and '1125' or '1499'
         confirm(
             text:find('M1 battle supply=' .. actual .. '/', 1, true)
-                and text:find('wrong French balance', 1, true)
+                and text:find('wrong attacker balance', 1, true)
         )
     end
 end
@@ -1841,6 +1841,9 @@ local function special(context, trial, mode)
 end
 
 return function(trial, confirm, path, source, host_fixture, factory, revisit, advance, mode)
+    if not trial then
+        return mailbox
+    end
     local root = source and path .. 'MapScripts/' or 'tools/lua/'
     local context = {
         confirm = confirm,

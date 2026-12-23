@@ -1991,6 +1991,37 @@ class FinishTest(unittest.TestCase):
         self.assertIn(b"require('MapScripts.V2_TESTVictory')", third[scripts + "V2_FrontA.lua"])
         self.assertIn(b"require('MapScripts.V2_TESTLinks'),'setup')", third[scripts + "V2_FrontA.lua"])
 
+    def test_verdun_uses_german_campaign_and_only_two_southern_fields(self):
+        with (
+            daily_workspace() as (rev, _),
+            patch.object(package, "_campaign_entry", side_effect=lambda name: name),
+            patch("tools.maps.mapformat.advance.baked", return_value={}) as bake,
+        ):
+            out = package.WORK / "TEST"
+            out.mkdir()
+            received = []
+            name, _ = package.verdun_archive(rev, out, received.append)
+            self.assertEqual(name.name, f"V2-TEST-verdun-{rev[:12]}.zip")
+            self.assertEqual([call.args[0].name for call in bake.call_args_list], ["flank", "network"])
+            for call in bake.call_args_list:
+                self.assertEqual(set(call.kwargs["south"]), {"A", "B"})
+            files = package.readback(received[0])
+        folder = package.LUA + "MapScripts/"
+        self.assertNotIn(folder + "V2_FrontA.lua", files)
+        self.assertNotIn(package.FRONT_LEAVES, files)
+        self.assertNotIn(Path(package.FRONT_LEAVES).name.encode(), files[package.CONFIG])
+        self.assertEqual(ET.fromstring(files[META]).findtext("ModInfo/Name"), "V2_TEST verdun")
+        instance = ET.fromstring(files["Data/XML/V2_TESTAdvance.xml"]).find("Instance")
+        self.assertEqual(instance.get("Name"), "CAMPAIGN_STRATEGIC_CENTRAL_POWERS_01")
+        data = files[package.LUA + "V2/Mechanics/carryData.lua"]
+        self.assertEqual(data.count(b"region = 19,"), 2)
+        self.assertIn(b"verdun = true,", data)
+        self.assertIn(b"controlHP = 317.5,", data)
+        self.assertIn(b"require('MapScripts.V2_TESTLine'),true)", files[folder + "V2_FrontC.lua"])
+        self.assertIn(b"Set_Native_Recreate(false, 19, 3, 'GERMAN')", files[folder + "V2_TESTCrossing.lua"])
+        with self.assertRaisesRegex(ValueError, "TEST content"):
+            package.player_only(files)
+
     def test_network_is_bound_to_the_baked_field_and_never_grants_supply(self):
         with (
             daily_workspace() as (rev, _),

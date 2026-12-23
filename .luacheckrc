@@ -128,6 +128,8 @@ files['tools/lua/V2_TESTToken.lua'] = {
     read_globals = {'require', 'print', PG = {fields = {'IsLoad'}},
         V2Engine = {fields = {'Log','Ping','Get_Info','KV_Get','KV_Set','KV_Clear'}}}
 }
+files['tools/lua/V2_TESTCentral.lua'] = {read_globals = {'PG_Import'}}
+files['tools/lua/V2_TESTPurchase.lua'] = {read_globals = {PGServer = {fields = {'Request_Create_Structure'}}}}
 files['tools/lua/V2_TESTWatch.lua'] = {read_globals = {'PG_Import'}}
 files['tools/lua/V2_TESTReturn.lua'] = {
     globals = {'Main', 'V2_TESTOriginalMain', 'V2_TESTReceive', 'V2_TESTReadReturn', 'V2_TESTSave',
@@ -400,7 +402,7 @@ for _, path in ipairs({
     'maps/historical/bellicourt/test_probe', 'maps/historical/bellicourt_start/delivery', 'maps/historical/bellicourt_start/fixture', 'lint/selene-std',
     'lua/crises', 'lua/field_refs', 'lua/finish', 'lua/fort', 'lua/front', 'lua/front_memory', 'lua/ground',
     'lua/handover', 'lua/harness', 'lua/layouts', 'lua/lobby', 'lua/offset', 'lua/orders', 'lua/preparation', 'lua/salvage', 'lua/starts', 'lua/test_state',
-    'lua/block', 'lua/bounds', 'lua/survey', 'lua/test_drill', 'lua/test_upkeep', 'lua/test_token', 'lua/test_switch', 'lua/test_entry', 'lua/test_route', 'lua/test_wallet', 'lua/work'
+    'lua/block', 'lua/bounds', 'lua/survey', 'lua/test_drill', 'lua/test_upkeep', 'lua/test_token', 'lua/test_switch', 'lua/test_entry', 'lua/test_route', 'lua/test_wallet', 'lua/test_verdun', 'lua/work'
 }) do
     files['tools/' .. path .. '.lua'] = {std = 'lua51'}
 end

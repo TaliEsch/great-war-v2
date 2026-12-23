@@ -16,28 +16,44 @@ local function visit_count(again, visit)
     return visit == 3 and 2 or 1
 end
 
-local function players(again, visit)
+local function field(again, visit, reverse)
+    if reverse then
+        assert(not again and (visit == 1 or visit == 3), 'unknown German visit')
+        local start = visit == 3
+        return 19, start and 0 or 1, PGServer.Get_Current_Front_Age() == (start and 17 or 18)
+    end
+    return 32, visit_count(again, visit), correct_age(PGServer.Get_Current_Front_Age(), again, visit)
+end
+
+local function check(again, visit, reverse)
     assert(not PG.IsLoad and Get_Is_Campaign() == true and Get_Is_Human_Attacker() == true, 'not fresh')
     local leaf = visit == 3 and 'V2_THIONVILLE_EXT_SLICE3_ALLIED_1916' or 'V2_THIONVILLE_EXT_SLICE2_ALLIED_1916'
     assert(Get_Instance_Name():upper() == leaf, 'wrong field')
     local age = PGServer.Get_Current_Front_Age()
+    local region, count, valid = field(again, visit, reverse)
     assert(
-        PGServer.Get_Current_Defender_Strategic_Region() == 32
-            and PGServer.Get_Current_Front_Battle_Count() == visit_count(again, visit)
-            and correct_age(age, again, visit),
+        PGServer.Get_Current_Defender_Strategic_Region() == region
+            and PGServer.Get_Current_Front_Battle_Count() == count
+            and valid,
         'wrong visit'
     )
+    return age
+end
+
+local function players(again, visit, reverse)
+    local age = check(again, visit, reverse)
     local a, b = MapData.SideAInfo.PlayerRef, MapData.SideBInfo.PlayerRef
     assert(a and b and a ~= b and Is_Player_Human(a) == true and Is_Player_Human(b) == false, 'bad players')
     assert(
-        PGGame.Get_Player_Faction(a) == 'Faction1' and PGGame.Get_Player_Faction(b) == 'Faction2',
+        PGGame.Get_Player_Faction(a) == (reverse and 'Faction2' or 'Faction1')
+            and PGGame.Get_Player_Faction(b) == (reverse and 'Faction1' or 'Faction2'),
         'bad sides'
     )
     return a, b, age
 end
 
-local function balances(again, visit)
-    local a, b, age = players(again, visit)
+local function balances(again, visit, reverse)
+    local a, b, age = players(again, visit, reverse)
     local function amount(side)
         local n = PGGame.Get_Player_Supply(side)
         assert(type(n) == 'number' and n >= 0 and n <= 999999 and n == math.floor(n), 'unknown supply')

@@ -19,15 +19,20 @@ function V2_TESTReceive(link, onward)
     local settlement = require('MapScripts.V2_TESTSettlement')
     local runtime, fresh, cfg = settlement.start(require, 'carry')
     local transfer = onward or cfg.held or cfg.roster
+    local function ticket_prefix()
+        return cfg.verdun and 'R19_' or 'R32_'
+    end
+    local prefix = ticket_prefix()
+    local pattern = '^' .. prefix .. '[1-9]%d*$'
     local function start()
         V2_TESTSave = nil
         assert(link.KV_Clear() == true, 'stale campaign')
         local id = link.Get_Info().vm_id
-        local ticket = 'R32_' .. tostring(id)
-        assert(#ticket <= 32 and ticket:match('^R32_[1-9]%d*$'), 'unknown VM')
+        local ticket = prefix .. tostring(id)
+        assert(#ticket <= 32 and ticket:match(pattern), 'unknown VM')
         assert(link.KV_Set('c2.in', ticket) == true and link.KV_Get('c2.in') == ticket, 'cannot tag battle')
         V2_TESTSave = { root = fresh, ticket = ticket }
-        if cfg.recovery then
+        if cfg.recovery or cfg.verdun then
             local frames = PG_Import('Libs.FrameUpdate')
             assert(not frames.Get_Registered_Funcs()[V2_TESTFrame], 'stale callback')
             frames.Register_Function(V2_TESTFrame)
@@ -46,7 +51,7 @@ function V2_TESTReceive(link, onward)
     local slot = root.slots.carry
     local rule = runtime.modules[1].rule
     local ticket = saved.ticket
-    assert(type(ticket) == 'string' and ticket:match('^R32_[1-9]%d*$') and #ticket <= 32, 'invalid ticket')
+    assert(type(ticket) == 'string' and ticket:match(pattern) and #ticket <= 32, 'invalid ticket')
     assert(not slot.disabled, 'invalid slot')
     local function receipt(phase, body, rows)
         assert(link.Log('INFO', phase .. ' ' .. body:match('^[^\n]+')) == true, 'no return reading')
@@ -56,6 +61,19 @@ function V2_TESTReceive(link, onward)
     end
     local returned, packet = V2_TESTReadReturn(link)
     local function resumed()
+        if cfg.verdun and returned == false then
+            for _, key in ipairs({
+                'c2.in',
+                'c2.out',
+                'c3.start',
+                'c3.first',
+                'c3.last',
+                'c3.ticket',
+                'c3.paint',
+            }) do
+                settlement.empty(link, key)
+            end
+        end
         if not cfg.recovery then
             -- Keep the separately validated old field even on a duplicate battle.
             if slot.data.report then
@@ -197,31 +215,41 @@ function V2_TESTReceive(link, onward)
             onward(link, ticket, original, text, paint)
         end
     end
+    local function restart(original)
+        local before, after = rule.stamps(slot.data, ticket, cfg, runtime.util)
+        receipt(returned and 'C6 original' or 'C6 reload', original, slot.data.opening.rows)
+        if returned then
+            assert(link.Log('INFO', 'C6 saved pair ' .. ticket) == true, 'missing pair receipt')
+            V2_TESTSave.before, V2_TESTSave.after = before, after
+            return true
+        end
+        -- Never rely on KV surviving a restart. This load's copy of the
+        -- save has already dropped both stamps, even if staging fails.
+        assert(saved.before == before and saved.after == after, 'changed field')
+        assert(link.Log('INFO', 'C6 matched ' .. ticket) == true, 'missing match receipt')
+        if cfg.verdun then
+            settlement.verdun(link, runtime, ticket, original, text)
+            return true
+        end
+        return false
+    end
     local function crossing()
         if not transfer or not (returned or cfg.restart) then
             return
         end
         local original = rule.encode(slot.data.opening, ticket, cfg, runtime.util)
         assert(not returned or original == first, 'changed opening')
-        if not cfg.held then
+        if cfg.verdun then
+            account(rule.southward(slot.data.opening, slot.data.report, cfg, runtime.util))
+        elseif not cfg.held then
             check_strip()
         end
-        if cfg.roster then
+        if cfg.roster and not cfg.verdun then
             network(original)
             return
         end
-        if cfg.restart then
-            local before, after = rule.stamps(slot.data, ticket, cfg, runtime.util)
-            receipt(returned and 'C6 original' or 'C6 reload', original, slot.data.opening.rows)
-            if returned then
-                assert(link.Log('INFO', 'C6 saved pair ' .. ticket) == true, 'missing pair receipt')
-                V2_TESTSave.before, V2_TESTSave.after = before, after
-                return
-            end
-            -- Never rely on KV surviving a restart. This load's copy of the
-            -- save has already dropped both stamps, even if staging fails.
-            assert(saved.before == before and saved.after == after, 'changed field')
-            assert(link.Log('INFO', 'C6 matched ' .. ticket) == true, 'missing match receipt')
+        if cfg.restart and restart(original) then
+            return
         end
         if cfg.held then
             local target = rule.held(slot.data.opening, slot.data.report, cfg, runtime.util)
@@ -290,7 +318,11 @@ function V2_TESTFrame(now)
     end
     local function snapshot()
         -- This reader has no server, bridge or frame access of its own.
-        local line = require('MapScripts.V2_TESTWatch')(saved)
+        local german
+        if saved.ticket:match('^R19_') then
+            german = require('MapScripts.V2_TESTCentral')()
+        end
+        local line = require('MapScripts.V2_TESTWatch')(saved, german)
         assert(V2Engine.Log('INFO', line) == true, 'no balance reading')
     end
     if not pcall(snapshot) then

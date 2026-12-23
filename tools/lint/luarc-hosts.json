@@ -94,6 +94,12 @@
         "require": "fun(name: string): any",
         "V2Engine": "{Log: (fun(level: 'INFO', message: string): boolean?, string?), KV_Get: (fun(key: string): string?, string?), KV_Del: (fun(key: string): boolean?, string?), KV_Set: (fun(key: 'c2.out'|'c3.start', value: string): boolean?, string?), Get_Object_Health: (fun(id: integer): number?, number|string), Get_Trench_Occupied: (fun(id: integer): boolean?, string?), On_Before_Cache_Tactical: (fun(callback: function): boolean?, string?)}?"
     },
+    "central": {
+        "PG_Import": "fun(name: 'Libs.PGGame'): {Get_First_Player_Of_Faction: (fun(faction: 12): userdata?)}"
+    },
+    "purchase": {
+        "PGServer": "{Request_Create_Structure: (fun(player: userdata, kind: 'FIRING_TRENCH_BASIC_03', x: number, y: number, facing: number, population: false, persistence: false): userdata?, string?)}"
+    },
     "watch": {
         "PG_Import": "fun(name: 'Libs.PGGame'): {Get_First_Player_Of_Faction: (fun(faction: 11): userdata?), Is_Player_Human: (fun(ref: userdata): boolean?), Get_Campaign_Game_Round: (fun(): integer), Get_Campaign_Date_Year: (fun(): integer), Get_Campaign_Date_Month: (fun(): integer), Get_Player_Currency: (fun(ref: userdata): integer?), Get_Player_Strategic_Currency: (fun(ref: userdata): integer?)}"
     },
