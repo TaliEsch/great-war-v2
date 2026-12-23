@@ -587,33 +587,66 @@ bool read_obj_id_arg(const LuaApi& api, LuaState* state, DWORD& out_id) {
     return read_pos_int_arg(api, state, 1, out_id);
 }
 
+bool parse_scoped_faction(std::string_view tok, maps::FactionKey& out) {
+    if (tok == "ALLIED") {
+        out = maps::FactionKey::kAllied;
+        return true;
+    }
+    if (tok == "GERMAN") {
+        out = maps::FactionKey::kGerman;
+        return true;
+    }
+    return false;
+}
+
+bool parse_recreate_scope(const LuaApi& api, LuaState* state, int top, bool allow, RecreateReq& req) {
+    if (allow) {
+        push_err(api, state, "ERR_ARG_RANGE: Set_Native_Recreate(true) takes no scope arguments");
+        return false;
+    }
+    DWORD region = 0;
+    DWORD depth = 0;
+    if (!read_pos_int_arg(api, state, 2, region) || !read_pos_int_arg(api, state, 3, depth)) {
+        push_err(api, state, "ERR_ARG_VALUE: Set_Native_Recreate scope expects positive integer region and depth");
+        return false;
+    }
+    // Legacy 3-argument calls stay strictly Allied-only (never wildcard) until Lua callers migrate to arg #4.
+    maps::FactionKey faction = maps::FactionKey::kAllied;
+    if (top == 4) {
+        if (api.type(state, 4) != kLuaTString) {
+            push_err(api, state, "ERR_ARG_TYPE: Set_Native_Recreate scope arg #4 (side) must be string");
+            return false;
+        }
+        std::string_view side;
+        if (!read_string_arg(api, state, {.idx = 4, .max_len = 16U}, side) || !parse_scoped_faction(side, faction)) {
+            push_err(api, state, "ERR_ARG_VALUE: Set_Native_Recreate scope arg #4 (side) must be ALLIED or GERMAN");
+            return false;
+        }
+    }
+    req.scoped = true;
+    req.faction = faction;
+    req.region = region;
+    req.depth = depth;
+    return true;
+}
+
 int handle_set_native_recreate(const BridgeState& st, LuaState* state) {
     const LuaApi& api = st.api;
     if (!has_carryover(st) || st.host.ext->set_native_recreate == nullptr) {
         return push_carry_err(api, state, CarryErr::kUnavailable);
     }
     const int top = api.gettop(state);
-    if (top != 1 && top != 3) {
-        return push_err(api, state, "ERR_ARG_COUNT: Set_Native_Recreate expects (allow) or (false, region, depth)");
+    if (top != 1 && top != 3 && top != 4) {
+        return push_err(api, state,
+                        "ERR_ARG_COUNT: Set_Native_Recreate expects (allow) or (false, region, depth[, side])");
     }
     if (api.type(state, 1) != kLuaTBoolean) {
         return push_err(api, state, "ERR_ARG_TYPE: Set_Native_Recreate expects boolean");
     }
     const bool allow = api.toboolean(state, 1) != 0;
     RecreateReq req{.allow = allow};
-    if (top == 3) {
-        if (allow) {
-            return push_err(api, state, "ERR_ARG_RANGE: Set_Native_Recreate(true) takes no scope arguments");
-        }
-        DWORD region = 0;
-        DWORD depth = 0;
-        if (!read_pos_int_arg(api, state, 2, region) || !read_pos_int_arg(api, state, 3, depth)) {
-            return push_err(api, state,
-                            "ERR_ARG_VALUE: Set_Native_Recreate scope expects positive integer region and depth");
-        }
-        req.scoped = true;
-        req.region = region;
-        req.depth = depth;
+    if ((top == 3 || top == 4) && !parse_recreate_scope(api, state, top, allow, req)) {
+        return 2;
     }
     const CarryErr err = st.host.ext->set_native_recreate(req);
     if (err != CarryErr::kOk) {
