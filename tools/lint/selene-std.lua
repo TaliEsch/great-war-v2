@@ -89,6 +89,7 @@ local signatures = {
     ['V2Engine.Log'] = 'string string',
     ['V2Engine.Check_Structure_Placement'] = 'string number number number number',
     ['V2Engine.Remove_Structure'] = 'number',
+    ['PGServer.Create_Object'] = 'any string number number number bool',
     ['PGServer.Is_Target_Within_Company_Firing_Range'] = 'any any',
     ['PGGame.Get_Company_From_Object'] = 'any',
     ['V2Engine.Get_Trench_Links'] = 'number',
