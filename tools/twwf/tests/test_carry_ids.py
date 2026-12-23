@@ -107,4 +107,69 @@ class CarryNames(unittest.TestCase):
         self.assertEqual(self.admission("P109z", "P109-B", "capture"), 0)
 
 
-load_tests = registered(CarryNames)
+class RecoveryWindow(unittest.TestCase):
+    archive = b"/kit/V2-TEST-recovery-0123456789ab.zip"
+    pickup = b"--carryover-capture"
+    resume = b"--carryover-load"
+    fixture = b"P109-M3A"
+
+    def setUp(self):
+        self.env = {"re": re, "require": ids.require}
+        exec(ids.WINDOW, {"__builtins__": {"len": len, "int": int}, **self.env}, self.env)
+        self.shell = (
+            "set -eu\nrun=$1; zip=$2; mode=$3; name=$4; minutes=$5; shift 2\n"
+            + ids.ARGS
+            + "\n"
+            + ids.LIMIT
+            + "\n  exit 2\nfi\n"
+            + ids.BIND
+        )
+
+    def verify(self, run, mode, minutes, seconds=None, *, sources=(fixture, archive)):
+        name, kit = sources
+        result = subprocess.run(
+            ["/bin/bash", "-c", self.shell, "test", run, kit, mode, name, minutes], check=False, env={}, timeout=2
+        )
+        self.assertEqual(result.returncode, 0 if seconds else 2)
+        argv = [b"bash", b"session", b"--mod", kit, mode, name, minutes, b""]
+        args = (4, SimpleNamespace(name=run), argv)
+        if seconds:
+            self.assertEqual(self.env["watch_seconds"](*args), seconds)
+        else:
+            with self.assertRaises(ValueError):
+                self.env["watch_seconds"](*args)
+
+    def test_deadline(self):
+        for suffix in "opq":
+            self.verify("P109" + suffix, self.pickup, b"75", 5700)
+        for suffix in "rstuvw":
+            self.verify("P109" + suffix, self.resume, b"60", 4800)
+        for prior in range(4):
+            self.assertEqual(self.env["watch_seconds"](prior, None, []), 2100)
+        for run, mode, window in (("P109o", self.pickup, b"75"), ("P109r", self.resume, b"60")):
+            for minutes in (b"0", b"30", b"45", b"075", b"76", b"900", b"60" if window == b"75" else b"75"):
+                self.verify(run, mode, minutes)
+            for invalid in ("P108o", "P109n", "P109x", "P109", run + "\n"):
+                self.verify(invalid, mode, window)
+            self.verify("P109r" if mode == self.pickup else "P109o", mode, window)
+            for wrong in (b"--save-fixture", b"--carryover-test", b"--carryover-check"):
+                self.verify(run, wrong, window)
+            for wrong_name in (b"P108-M3A", b"P109-M3A/", b"P109-A", b""):
+                self.verify(run, mode, window, sources=(wrong_name, self.archive))
+            for other in (
+                self.archive + b".zip",
+                self.archive.replace(b"recovery", b"c3"),
+                self.archive.replace(b"b.", b"Z."),
+            ):
+                self.verify(run, mode, window, sources=(self.fixture, other))
+
+    def test_migration_boundaries(self):
+        with self.assertRaises(ValueError):
+            ids.recovery(SHELL.encode(), CALLER.encode())
+        with self.assertRaises(ValueError):
+            ids._recovery_watch(CALLER)
+        with self.assertRaises(ValueError):
+            ids._recovery_shell(SHELL)
+
+
+load_tests = registered(CarryNames, RecoveryWindow)
