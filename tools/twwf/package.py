@@ -1714,7 +1714,7 @@ def landing_files(rev, *, network=False, recovery=False):
         _wound(files, rev, restart=False)
         readers = ["Place", "Line"]
         if recovery:
-            readers.append("Recovery")
+            readers.extend(("Recovery", "Watch"))
         for role in readers:
             name = f"V2_TEST{role}.lua"
             path = "tools/lua/" + name
@@ -2434,5 +2434,5 @@ def _test_archive(rev, out, files, name, validate):
 
     data = _manifest({TEST_ROOT + "/" + k: v for k, v in files.items()}, rev, guide)
     # Landing is the non-building control in the two-battle C3 family.
-    family = "c3" if name in {"landing", "network", "recovery"} else name
+    family = "c3" if name in {"landing", "network"} else name
     return _seal(data, out, f"V2-TEST-{family}-{rev[:12]}.zip", check, TEST_ROOT)

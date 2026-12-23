@@ -744,7 +744,7 @@ function rule.dug(deployment, opening, cfg, util)
         now[id] = nil
     end
     local key, added = next(now)
-    assert(key and not next(now, key), 'expected one dig')
+    assert(key and added and not next(now, key), 'expected one dig')
     if cfg.depth == 2 then
         assert(manned and added.connections == '', 'need defender and detached dig')
     end

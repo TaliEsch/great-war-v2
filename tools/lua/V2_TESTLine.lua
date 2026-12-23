@@ -75,17 +75,16 @@ end
 local function assemble(t, ask, read, keys, inspect, describe)
     local link = t.link
     local refs = {}
-    local function command(name, old)
-        local anchor = PGGame.Get_Object_By_Name(name)
+    local function command(anchor, old)
         assert(anchor and PGGame.Is_Object_Valid(anchor), 'missing command')
         local id = PGGame.Get_Object_ID(anchor)
-        assert(valid(id) and not keys[id], 'unknown command')
+        assert(id and valid(id) and not keys[id], 'unknown command')
         keys[id], refs[old] = old, anchor
         prefix(link, read, describe, refs, inspect, old)
     end
-    command('PLAYER_COMMAND_TRENCH', t.sites.command)
+    command(PGGame.Get_Object_By_Name('PLAYER_COMMAND_TRENCH'), t.sites.command)
     if t.again then
-        command('GERMAN_COMMAND_TRNCH', t.sites.hostile)
+        command(read(nil, nil, false, nil, nil, 'G'), t.sites.hostile)
     end
     local before, a, b = beach.balances(t.again)
     assert(before == t.before, 'supply drift')
@@ -167,7 +166,7 @@ local function receiver(link, read, wound, links, t, ask)
         t.offerFactory = require('MapScripts.V2_TESTOffer')
         t.capture, t.collect = require('MapScripts.V2_TESTCarry')(nil, nil, nil, nil, nil, 'recovery')
         t.seconds = function()
-            return Get_Timer_Remaining_Time(MapData.MainTimer)
+            return Get_Timer_Remaining_Time(assert(MapData.MainTimer, 'no timer'))
         end
         journey = require('MapScripts.V2_TESTRecovery')(t, read, links, baseline, keys)
     end

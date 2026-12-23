@@ -32,6 +32,7 @@ if source then
         confirm(
             file == stock
                 or second and file == 'MapScripts/V2_TESTReturn.lua'
+                or arg[3] == 'recovery' and file == 'MapScripts/V2_TESTWatch.lua'
                 or file:match('^V2/[%w_/]+%.lua$')
                 or file == 'MapScripts/V2_TESTSettlement.lua'
         )
@@ -423,7 +424,11 @@ local function trial(options)
             end
             return true
         end
-        if key == 'MapScripts.V2_TESTSettlement' or key == 'MapScripts.V2_TESTReturn' then
+        if
+            key == 'MapScripts.V2_TESTSettlement'
+            or key == 'MapScripts.V2_TESTReturn'
+            or key == 'MapScripts.V2_TESTWatch'
+        then
             return load('tools/lua/' .. file:sub(12), e)
         end
         assert(key:match('^V2%.'))
@@ -460,6 +465,7 @@ local function trial(options)
     function e.require(key)
         assert(
             not loaded[key]
+                or key == 'MapScripts.V2_TESTWatch' and options.link and options.link.recovery
                 or (
                     (e.PG.IsLoad or options.bread or options.commission or options.upkeep)
                     and key:match('^V2%.')

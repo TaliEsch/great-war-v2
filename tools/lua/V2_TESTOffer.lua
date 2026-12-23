@@ -10,9 +10,10 @@ return function(a, b, sides)
     if not a and not b then
         assert(objective.main_timer_count == 1800, 'wrong duration')
         local first, second = sides()
+        assert(opening(first) and opening(second), 'not opening')
         return function()
             local one, two = sides()
-            assert(first == one and second == two and opening(one) and opening(two), 'different sides')
+            assert(first == one and second == two, 'different sides')
             assert(Phase01_ObjectiveObjects.MainObjective == objective, 'changed objective')
             AIEventTest({ event = 'SURRENDER', faction = 'GERMANS' })
         end

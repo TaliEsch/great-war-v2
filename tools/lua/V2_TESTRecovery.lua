@@ -9,39 +9,57 @@ local function field(t)
     local amount, a, b = t.beach.balances(t.again)
     local function side(team, player, faction)
         assert(team.PlayerRef == player and team.FactionRef == faction, 'wrong seat')
-        assert(team.CPoints.CPointsMax == 6 and team.CPoints.CPointsOwned == 3, 'lost point')
+        local points = team.CPoints
+        assert(points.CPointsMax == 6 and points.CPointsOwned >= 0 and points.CPointsOwned <= 6, 'points')
+        return points.CPointsOwned
     end
     local one, two = t.sides()
-    side(one, a, 'Faction1')
-    side(two, b, 'Faction2')
-    return assert(tonumber(amount:match('^%d+')))
+    local left, right = side(one, a, 'Faction1'), side(two, b, 'Faction2')
+    return assert(tonumber(amount:match('^%d+'))), left, right
 end
 
--- Read after the sixtieth tick and allow a pause, never change the clock.
--- No offer in August or if a flag has fallen in the meantime.
-local function elapsed(t, commit)
-    local first, previous
-    local function watch()
-        field(t)
+-- Stock calls CTrenchPauseTimer every second, even if MainTimer is held.
+-- A lost flag or 120 such ticks without proof fails CLOCK, not the archive.
+local function elapsed(t, commit, left, right)
+    local first, previous, ticks = nil, nil, 0
+    local function finish(label, seconds)
+        receipt(t.link, label .. ' ' .. seconds .. ' points=' .. left .. '/' .. right .. ' ticks=' .. ticks)
+        if commit then
+            commit()
+            t.offer()
+        end
+    end
+    local function observe()
         local seconds = t.seconds()
         assert(seconds > 1650 and seconds <= (previous or 1745), 'unexpected time')
         previous = seconds
+        if left ~= 3 or right ~= 3 then
+            return finish('flag', seconds)
+        end
         if seconds < 1739 then
             if not first then
                 first = seconds
                 receipt(t.link, 'running ' .. seconds)
             elseif first - seconds >= 6 then
-                receipt(t.link, 'later ' .. seconds)
-                if commit then
-                    commit()
-                    t.offer()
-                end
-                return
+                return finish('later', seconds)
             end
         end
+        if ticks == 120 then
+            return finish('held', seconds)
+        end
+        return true
+    end
+    local function watch()
+        ticks = ticks + 1
+        local _, a, b = field(t)
+        left, right = a, b
+        if observe() then
+            return watch
+        end
+    end
+    if observe() then
         return watch
     end
-    return watch
 end
 
 local function arm(t, read, cfg, first)
@@ -69,7 +87,8 @@ return function(t, read, links, baseline, keys)
     local first = { ticket = ticket, swept = t.swept, baseline = baseline, links = links }
     local deployment
     return function(phase)
-        local funds = field(t)
+        local funds, left, right = field(t)
+        assert(phase == 'battle' or left == 3 and right == 3, 'lost point')
         local report, text = t.capture(link, read, runtime, cfg, ticket, links, baseline)
         receipt(link, phase .. ' ' .. text:match('^[^\n]+'))
         if phase == 'settled' then
@@ -99,11 +118,11 @@ return function(t, read, links, baseline, keys)
         end
         assert(phase == 'battle' and first.text, 'missing orders')
         if t.again then
-            return elapsed(t)
+            return elapsed(t, nil, left, right)
         end
         assert(rule.dug(deployment, report, cfg, util).id == t.dig, 'lost dig')
         return elapsed(t, function()
             arm(t, read, cfg, first)
-        end)
+        end, left, right)
     end
 end

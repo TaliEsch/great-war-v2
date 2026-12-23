@@ -289,28 +289,11 @@ function V2_TESTFrame(now)
         return
     end
     local function snapshot()
-        local game = PG_Import('Libs.PGGame')
-        local player = assert(game.Get_First_Player_Of_Faction(11), 'no player')
-        assert(game.Is_Player_Human(player) == true, 'missing Allied seat')
-        local function count(entry)
-            local data = entry and entry.root.slots.carry.data
-            return data and data.report and #data.report.rows or 0
-        end
-        local line = string.format(
-            'M3 watch %s T%d Y%d M%d supply=%g gold=%g rows=%d/%d',
-            saved.ticket,
-            game.Get_Campaign_Game_Round(),
-            game.Get_Campaign_Date_Year(),
-            game.Get_Campaign_Date_Month(),
-            game.Get_Player_Currency(player),
-            game.Get_Player_Strategic_Currency(player),
-            count(saved),
-            count(saved.june)
-        )
+        -- This reader has no server, bridge or frame access of its own.
+        local line = require('MapScripts.V2_TESTWatch')(saved)
         assert(V2Engine.Log('INFO', line) == true, 'no balance reading')
     end
     if not pcall(snapshot) then
-        saved.reading = false
         pcall(V2Engine.Log, 'INFO', 'M3 watch failed')
     end
 end

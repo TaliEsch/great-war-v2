@@ -796,7 +796,10 @@ local function works(context, env, link, fault)
     local offers = 0
     env.AIEventTest = function(request)
         confirm(
-            not returning and time <= 1732 and request.faction == 'GERMANS' and request.event == 'SURRENDER'
+            not returning
+                and (time <= 1732 or fault == 'halt' and time == 1741 or fault == 'flag' and time == 1736)
+                and request.faction == 'GERMANS'
+                and request.event == 'SURRENDER'
         )
         offers = offers + 1
     end
@@ -853,7 +856,7 @@ local function works(context, env, link, fault)
         return item, ''
     end
     local function campaign(n)
-        time = math.max(fault == 'halt' and 1735 or 0, 1800 - math.max(0, n - 12))
+        time = math.max(fault == 'halt' and 1741 or 0, 1800 - math.max(0, n - 12))
         if n == 1 and not returning then
             add(101, 'FIRING_TRENCH_ADVANCED', 2900, 4420).owner = b
             add(102, 'FIRING_TRENCH_BASIC', -2860, 4420).owner = b
@@ -1005,6 +1008,22 @@ local function observe_battle(confirm, env, log, fault, complete)
     verify_funds(confirm, log, fault)
 end
 
+local function observe_clock(confirm, env, fault, link, log)
+    for i = 13, 195 do
+        env.CTrenchPauseTimer(i)
+        if fault == 'halt' and i == 191 or fault == 'flag' and i == 75 then
+            confirm(not link.cache, 'too early')
+        end
+    end
+    if fault == 'halt' or fault == 'flag' then
+        local marker = fault == 'halt' and 'M3 held 1741 points=3/3 ticks=120'
+            or 'M3 flag 1736 points=2/3 ticks=4'
+        local text = table.concat(log, ';')
+        confirm(text:find(marker, 1, true) and not text:find('M3 later'), fault)
+        return true
+    end
+end
+
 local function rebuild(context, link, log, fault)
     local root, confirm = context.root, context.confirm
     local load, sandbox, restricted = context.host(context.source)
@@ -1054,8 +1073,8 @@ local function rebuild(context, link, log, fault)
         end
         confirm(writes() == 1, log[#log])
         env.GamePhaseStarted_Handler({ PhaseName = 'GAME_PHASE_TACTICAL_BATTLE' })
-        for i = 13, 90 do
-            env.CTrenchPauseTimer(i)
+        if observe_clock(confirm, env, fault, link, log) then
+            return close()
         end
         if fault and fault ~= 'September' then
             confirm(
@@ -1187,13 +1206,18 @@ local function observe_month(env, log, confirm)
     end
     measure(1, 0)
     measure(3, 0)
+    game.Get_Player_Currency = function() end
     measure(4, 1)
+    confirm(log[#log] == 'M3 watch failed')
+    game.Get_Player_Currency = identity
     measure(6, 1)
     measure(7, 2)
+    measure(10, 3)
     confirm(log[#log] == log[#log - 1] and log[#log]:find('M3 watch', 1, true))
     confirm(log[#log]:find('supply=11 gold=11 rows=', 1, true))
-    table.remove(log)
-    table.remove(log)
+    for _ = 1, 3 do
+        table.remove(log)
+    end
 end
 
 local function landing(context, trial, fault, arrival, moving)
