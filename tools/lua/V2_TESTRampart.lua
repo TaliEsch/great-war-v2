@@ -81,8 +81,8 @@ local function trace(t)
     -- Do not query a sold X, even for diagnostics.
     if t.vacant then
         for _, i in ipairs({ 1, 3 }) do
-            local ok, ends = pcall(links, 'roster', runtime, { t.sites[i] })
-            t.log('flank ' .. t.sites[i].id .. ' ' .. (ok and ends or 'unreadable'))
+            local ok, points = pcall(links, 'roster', runtime, { t.sites[i] })
+            t.log('flank ' .. t.sites[i].id .. ' ' .. (ok and points or 'unreadable'))
         end
     else
         links('stopped', runtime, t.sites)
