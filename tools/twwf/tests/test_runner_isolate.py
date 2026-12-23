@@ -2,6 +2,7 @@
 
 import fcntl
 import os
+import re
 import runpy
 import signal
 import socket
@@ -55,18 +56,8 @@ class IsolateTest(unittest.TestCase):
         for args in [
             ["launch", str(self.host)],
             ["screen-exec", str(self.host)],
-            ["link-host", str(self.host), str(self.host / ".game-session-steam.sock"), "57343"],
-            [
-                "link-inner",
-                str(self.host),
-                str(self.host / ".game-session-steam.sock"),
-                "57343",
-                str(self.host / ".game-session-net"),
-                "--",
-                sys.executable,
-                "-c",
-                "pass",
-            ],
+            ["link-host", str(self.host)],
+            ["link-inner", str(self.host)],
         ]:
             proc = subprocess.run(
                 [sys.executable, "-I", str(SCRIPT), *args],
@@ -79,6 +70,19 @@ class IsolateTest(unittest.TestCase):
             self.assertFalse((self.host / ".game-session-screen").exists())
             self.assertFalse((self.host / ".game-session-net").exists())
             self.assertFalse((self.host / ".game-session-steam.sock").exists())
+        # Extra arbitrary command/port/socket CLI args must be rejected outright.
+        for bad_args in [
+            ["link-host", str(self.host), str(self.host / ".game-session-steam.sock"), "57343"],
+            ["link-inner", str(self.host), "--", sys.executable, "-c", "pass"],
+        ]:
+            proc = subprocess.run(
+                [sys.executable, "-I", str(SCRIPT), *bad_args],
+                env={"HOME": str(self.home), "PATH": "/usr/bin:/bin"},
+                capture_output=True,
+                timeout=5,
+                check=False,
+            )
+            self.assertEqual(proc.returncode, 2)
 
     def test_verify_session_ancestor(self):
         proc = self.home / "proc"
@@ -163,6 +167,7 @@ class IsolateTest(unittest.TestCase):
         with (
             ExitStack() as stack,
             patch.dict(MOD["run_screen_exec"].__globals__, verify_session_ancestor=lambda _h: None),
+            patch.dict(MOD["FRONT"]["copy2_screen"].__globals__, copy2_active=lambda: True),
         ):
             self.hold_session_locks(stack)
             for gw2_body, env in cases:
@@ -174,8 +179,7 @@ class IsolateTest(unittest.TestCase):
                 ):
                     MOD["run_screen_exec"](self.host)
 
-    def test_screen_exec_publishes_screen_and_invokes_bwrap_die_with_parent(self):
-        self.addCleanup(os.chdir, os.getcwd())
+    def test_screen_exec_publishes_screen_and_avoids_client_argv_self_match(self):
         recorded = {}
 
         def fake_execv(exe, argv):
@@ -183,12 +187,15 @@ class IsolateTest(unittest.TestCase):
             recorded["argv"] = argv
             raise SystemExit(0)
 
+        (self.home / "setup").mkdir()
+        (self.home / "setup/gw-second.env").write_text(":2 gamescope-0\n")
         env = {"DISPLAY": ":2", "GAMESCOPE_WAYLAND_DISPLAY": "gamescope-0"}
         with (
             ExitStack() as stack,
             patch.object(Path, "home", return_value=self.home),
             patch.dict(os.environ, env, clear=True),
             patch.dict(MOD["run_screen_exec"].__globals__, verify_session_ancestor=lambda _h: None),
+            patch.dict(MOD["FRONT"]["copy2_screen"].__globals__, copy2_active=lambda: False),
             patch.dict(MOD["FRONT"], query_gamescope_pid=lambda _d: "4242"),
             patch.object(os, "execv", side_effect=fake_execv),
             self.assertRaises(SystemExit),
@@ -201,9 +208,50 @@ class IsolateTest(unittest.TestCase):
         self.assertEqual(recorded["exe"], "/usr/bin/bwrap")
         self.assertIn("--die-with-parent", recorded["argv"])
         self.assertIn("--unshare-net", recorded["argv"])
-        self.assertIn("CRASHSERVER=disabled", recorded["argv"])
-        self.assertIn("DISABLE_CLOUD_SAVES", recorded["argv"])
+        self.assertEqual(recorded["argv"][-2:], ["link-inner", str(self.host)])
+        # Neither bwrap nor link-inner argv may match game-session's $client pgrep pattern.
+        client_re = re.compile(r"Client(Launcher)?G64\.exe|InstanceServerG64\.exe")
+        self.assertIsNone(client_re.search(" ".join(recorded["argv"])))
         self.assertNotIn("--bind", recorded["argv"])
+
+    def test_link_inner_resolves_launcher_internally(self):
+        self.addCleanup(os.chdir, os.getcwd())
+        self.addCleanup(signal.signal, signal.SIGTERM, signal.getsignal(signal.SIGTERM))
+        self.addCleanup(signal.signal, signal.SIGINT, signal.getsignal(signal.SIGINT))
+        spawned = {}
+
+        class FakeProc:
+            def poll(self):
+                return 0
+
+            def terminate(self):
+                pass
+
+            def wait(self, timeout=None):
+                return 0
+
+        def fake_popen(cmd, **_kwargs):
+            spawned["cmd"] = cmd
+            spawned["cwd"] = Path.cwd()
+            os.kill(os.getpid(), signal.SIGTERM)
+            return FakeProc()
+
+        inner_port = self._free_port()
+        with (
+            ExitStack() as stack,
+            patch.object(Path, "home", return_value=self.home),
+            patch.dict(MOD["run_link_inner"].__globals__, verify_session_ancestor=lambda _h: None),
+            patch.object(subprocess, "Popen", side_effect=fake_popen),
+        ):
+            self.hold_session_locks(stack)
+            rc = MOD["run_link_inner"](self.host, port=inner_port)
+        self.assertEqual(rc, 0)
+        self.assertEqual(spawned["cwd"], self.install)
+        self.assertEqual(spawned["cmd"][:4], list(MOD["SETPRIV_PDEATH"]))
+        self.assertIn("waitforexitandrun", spawned["cmd"])
+        self.assertIn(str(self.install / "ClientLauncherG64.exe"), spawned["cmd"])
+        self.assertIn("CRASHSERVER=disabled", spawned["cmd"])
+        self.assertIn("DISABLE_CLOUD_SAVES", spawned["cmd"])
 
     def _start_echo_server(self):
         echo_sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
@@ -235,15 +283,16 @@ class IsolateTest(unittest.TestCase):
         with ExitStack() as stack:
             self.hold_session_locks(stack)
             boot = (
-                "import runpy, sys; from unittest.mock import patch; "
+                "import pathlib, runpy, sys; from unittest.mock import patch; "
                 f"m = runpy.run_path({str(SCRIPT)!r}); "
                 "patch.dict(m['require_guarded_session'].__globals__, "
                 "verify_session_ancestor=lambda _h: None).start(); "
-                "sys.exit(m['main'](sys.argv))"
+                "mode, host, port = sys.argv[1], pathlib.Path(sys.argv[2]), int(sys.argv[3]); "
+                "rc = m['run_link_host'](host, port=port) if mode == 'host' else "
+                "m['run_link_inner'](host, port=port, child_cmd=[sys.executable, '-c', 'pass']); "
+                "sys.exit(rc)"
             )
-            host_proc = subprocess.Popen(
-                [sys.executable, "-c", boot, "link-host", str(self.host), str(unix_sock), str(echo_port)]
-            )
+            host_proc = subprocess.Popen([sys.executable, "-c", boot, "host", str(self.host), str(echo_port)])
             inner_proc = None
             try:
                 deadline = time.monotonic() + 4.0
@@ -251,22 +300,7 @@ class IsolateTest(unittest.TestCase):
                     time.sleep(0.05)
                 self.assertTrue(unix_sock.is_socket())
                 self.assertEqual(stat.S_IMODE(unix_sock.lstat().st_mode), 0o600)
-                inner_proc = subprocess.Popen(
-                    [
-                        sys.executable,
-                        "-c",
-                        boot,
-                        "link-inner",
-                        str(self.host),
-                        str(unix_sock),
-                        str(inner_port),
-                        str(net_file),
-                        "--",
-                        sys.executable,
-                        "-c",
-                        "pass",
-                    ]
-                )
+                inner_proc = subprocess.Popen([sys.executable, "-c", boot, "inner", str(self.host), str(inner_port)])
                 deadline = time.monotonic() + 4.0
                 while time.monotonic() < deadline and not net_file.is_file():
                     time.sleep(0.05)

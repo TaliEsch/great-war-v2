@@ -13,7 +13,7 @@ RUNNER = Path(__file__).resolve().parents[2] / "runner"
 GAME = "steam_app_2109370"
 OTHER = "private-canary"
 TREE = f'  0x10 "The Great War: {OTHER}": ("client" "{GAME}") 1280x720+0+0'
-TOOLS = ("xprop", "xwininfo", "pgrep", "xdotool", "gamescopectl", "ffmpeg")
+TOOLS = ("xprop", "xwininfo", "pgrep", "systemctl", "xdotool", "gamescopectl", "ffmpeg")
 HIDDEN_DISPLAY = ":2"
 HIDDEN_WAYLAND = "gamescope-0"
 GAMESCOPE_PID = "5555"
@@ -109,13 +109,28 @@ elif name == 'xwininfo':
     assert os.environ.get('DISPLAY') == state.get('expect_display', ':2')
     assert args == ['-root', '-tree']
     print(state['tree'])
-elif name == 'pgrep':
-    expect = ['--ns', state.get('expect_net_pid', '7777'), '--nslist', 'net', '-u', str(os.getuid())]
-    assert args == [*expect, '-f', r'[C]lientG64\.exe ']
-    pid = answer('clients', None)
-    if not pid:
+elif name == 'systemctl':
+    assert args == ['--user', 'is-active', 'copy2-game.service']
+    svc = state.get('copy2_service', 'inactive')
+    if svc == 'error':
         sys.exit(1)
-    print(pid)
+    print(svc)
+    sys.exit(0 if svc == 'active' else 4)
+elif name == 'pgrep':
+    if args == ['-u', str(os.getuid()), '-f', r'gw-secon[d]|steam-link\.p[y]']:
+        proc = state.get('copy2_proc', '')
+        if proc == 'error':
+            sys.exit(2)
+        if not proc:
+            sys.exit(1)
+        print(proc)
+    else:
+        expect = ['--ns', state.get('expect_net_pid', '7777'), '--nslist', 'net', '-u', str(os.getuid())]
+        assert args == [*expect, '-f', r'[C]lientG64\.exe ']
+        pid = answer('clients', None)
+        if not pid:
+            sys.exit(1)
+        print(pid)
 elif name in ('ffmpeg', 'gamescopectl'):
     path = Path(args[-1])
     assert path.parent.parent == base / 'play-evidence/P1'
@@ -249,10 +264,12 @@ class RunnerTest(unittest.TestCase):
         self.screen_file.chmod(0o600)
         (self.home / "setup").mkdir()
         gw2 = self.home / "setup/gw-second.env"
-        # Overlap, partial, KEY=VALUE, and symlinked gw-second.env all fail closed.
+        # Missing gw-second.env while Copy 2 is active or status fails must fail closed.
+        for state in [dict(copy2_service="active"), dict(copy2_service="error"), dict(copy2_proc="999")]:
+            self.invoke("front-check", status=1, **state)
+            self.assertNotIn("xprop", [c[0] for c in self.calls])
+        # Partial, KEY=VALUE, and symlinked gw-second.env fail closed even when Copy 2 is stopped.
         for bad in [
-            f"{HIDDEN_DISPLAY} gamescope-1\n",
-            ":3 gamescope-0\n",
             "",
             ":3\n",
             "DISPLAY=:2\nGAMESCOPE_WAYLAND_DISPLAY=gamescope-1\n",
@@ -265,8 +282,16 @@ class RunnerTest(unittest.TestCase):
         gw2.symlink_to(self.screen_file)
         self.invoke("front-check", status=1)
         gw2.unlink()
+        # Overlap with an active Copy 2 fails closed; stale valid env when Copy 2 is stopped is allowed.
+        for overlap in [f"{HIDDEN_DISPLAY} gamescope-1\n", ":3 gamescope-0\n"]:
+            gw2.write_text(overlap)
+            self.invoke("front-check", status=1, copy2_service="active")
+            self.assertNotIn("xprop", [c[0] for c in self.calls])
+            self.invoke("front-check", status=1, copy2_proc="999")
+            self.assertNotIn("xprop", [c[0] for c in self.calls])
+            self.invoke("front-check", status=0, copy2_service="inactive")
         gw2.write_text(":3 gamescope-1\n")
-        self.invoke("front-check")
+        self.invoke("front-check", copy2_service="active")
 
     def test_approved_keys_only(self):
         for key, target in [("esc", "Escape"), ("enter", "Return"), ("space", "space")]:
@@ -466,7 +491,7 @@ class RunnerTest(unittest.TestCase):
 
     def test_shot_publishes_two_private_files_once(self):
         self.assertEqual(self.invoke("shot", self.out), str(self.out) + "\n")
-        self.assertEqual([c[0] for c in self.calls], ["xprop", "gamescopectl", "ffmpeg"])
+        self.assertEqual([c[0] for c in self.calls], ["systemctl", "pgrep", "xprop", "gamescopectl", "ffmpeg"])
         for path in [self.full, self.out]:
             self.assertEqual(path.stat().st_mode & 0o777, 0o600)
         self.assertNotEqual(self.out.read_bytes(), self.full.read_bytes())

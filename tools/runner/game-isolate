@@ -20,8 +20,6 @@ from pathlib import Path
 STEAM_PORT = 57343
 LINK_WAIT_SECONDS = 5.0
 MIN_ARG_COUNT = 3
-LINK_HOST_ARGC = 5
-INNER_MIN_ARGC = 8
 MAX_ANCESTOR_HOPS = 16
 LOCK_NAMES = ("game.lock", "editor-slot-1.lock", "editor-slot-2.lock")
 SESSION_MARKERS = (".game-run-active", ".game-session-snapshot.ok")
@@ -192,8 +190,9 @@ def serve_loop(listener: socket.socket, dial) -> None:
             threading.Thread(target=pump, args=(left, right), daemon=True).start()
 
 
-def run_link_host(host_dir: Path, sock_path: Path, port: int) -> int:
+def run_link_host(host_dir: Path, *, port: int = STEAM_PORT) -> int:
     require_guarded_session(host_dir)
+    sock_path = host_dir / STEAM_SOCK
     require(sock_path.parent.resolve(strict=True) == host_dir and sock_path.name == STEAM_SOCK)
     require(not os.path.lexists(sock_path))
     listener = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
@@ -223,9 +222,19 @@ def self_anchor_line() -> str:
     return f"{os.getpid()} {starttime} {net_ino}\n"
 
 
-def run_link_inner(host_dir: Path, sock_path: Path, port: int, net_file: Path, cmd: list[str]) -> int:
+def run_link_inner(host_dir: Path, *, port: int = STEAM_PORT, child_cmd: list[str] | None = None) -> int:
     require_guarded_session(host_dir)
+    sock_path = host_dir / STEAM_SOCK
+    net_file = host_dir / NET_FILE
     require(net_file.parent.resolve(strict=True) == host_dir and net_file.name == NET_FILE)
+    if child_cmd is None:
+        # Resolve the fixed Proton/launcher command only inside link-inner so neither bwrap
+        # nor this permanent network-anchor process ever contains the client exe in argv.
+        install_dir, _steam_dir, proton, _compat_dir, launcher = resolve_paths(host_dir, Path.home())
+        os.chdir(install_dir)
+        cmd = [str(proton), "waitforexitandrun", str(launcher), *LAUNCH_ARGS]
+    else:
+        cmd = list(child_cmd)
     listener = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
     listener.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
     listener.bind(("127.0.0.1", port))
@@ -267,7 +276,7 @@ def run_link_inner(host_dir: Path, sock_path: Path, port: int, net_file: Path, c
 def run_screen_exec(host_dir: Path) -> int:
     require_guarded_session(host_dir)
     home = Path.home()
-    install_dir, _steam_dir, proton, _compat_dir, launcher = resolve_paths(host_dir, home)
+    resolve_paths(host_dir, home)
     display = os.environ.get("DISPLAY", "")
     wayland = os.environ.get("GAMESCOPE_WAYLAND_DISPLAY", "")
     require(bool(re.fullmatch(r":[0-9]+", display)) and display not in (":0", ":1"))
@@ -276,7 +285,6 @@ def run_screen_exec(host_dir: Path) -> int:
     require(display != copy2_disp and wayland != copy2_wl)
     gs_pid = FRONT["query_gamescope_pid"](display)
     write_private(host_dir / SCREEN_FILE, f"{display} {wayland} {gs_pid}\n")
-    os.chdir(install_dir)
     cmd = [
         "/usr/bin/bwrap",
         "--die-with-parent",
@@ -289,14 +297,6 @@ def run_screen_exec(host_dir: Path) -> int:
         str(Path(__file__).resolve()),
         "link-inner",
         str(host_dir),
-        str(host_dir / STEAM_SOCK),
-        str(STEAM_PORT),
-        str(host_dir / NET_FILE),
-        "--",
-        str(proton),
-        "waitforexitandrun",
-        str(launcher),
-        *LAUNCH_ARGS,
     ]
     os.execv("/usr/bin/bwrap", cmd)
     return 1
@@ -334,7 +334,7 @@ def run_launch(host_dir: Path) -> int:
         require(not os.path.lexists(stale))
     self_path = str(Path(__file__).resolve())
     link_proc = subprocess.Popen(
-        [*SETPRIV_PDEATH, sys.executable, "-I", self_path, "link-host", str(host_dir), str(sock_path), str(STEAM_PORT)],
+        [*SETPRIV_PDEATH, sys.executable, "-I", self_path, "link-host", str(host_dir)],
         stdin=subprocess.DEVNULL,
     )
     gs_proc = None
@@ -365,17 +365,17 @@ def run_launch(host_dir: Path) -> int:
 
 def main(argv: list[str]) -> int:
     os.umask(0o077)
-    if len(argv) < MIN_ARG_COUNT:
+    if len(argv) != MIN_ARG_COUNT:
         return 2
-    action = argv[1]
-    if action == "launch" and len(argv) == MIN_ARG_COUNT:
-        return run_launch(Path(argv[2]))
-    if action == "screen-exec" and len(argv) == MIN_ARG_COUNT:
-        return run_screen_exec(Path(argv[2]))
-    if action == "link-host" and len(argv) == LINK_HOST_ARGC:
-        return run_link_host(Path(argv[2]), Path(argv[3]), int(argv[4]))
-    if action == "link-inner" and len(argv) >= INNER_MIN_ARGC and argv[6] == "--":
-        return run_link_inner(Path(argv[2]), Path(argv[3]), int(argv[4]), Path(argv[5]), argv[7:])
+    action, host_dir = argv[1], Path(argv[2])
+    if action == "launch":
+        return run_launch(host_dir)
+    if action == "screen-exec":
+        return run_screen_exec(host_dir)
+    if action == "link-host":
+        return run_link_host(host_dir)
+    if action == "link-inner":
+        return run_link_inner(host_dir)
     return 2
 
 

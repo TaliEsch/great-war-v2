@@ -46,16 +46,47 @@ def read_private_text(path: Path, limit: int, *, require_mode: int | None = None
         raise Blocked("invalid screen state") from None
 
 
+def copy2_active() -> bool:
+    """Return True unless Copy 2 is positively verified stopped (fail closed on errors)."""
+    try:
+        svc = subprocess.run(
+            ["systemctl", "--user", "is-active", "copy2-game.service"],
+            timeout=3,
+            check=False,
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL,
+        )
+        state = svc.stdout.decode("ascii", errors="replace").strip()
+        if state not in ("inactive", "dead"):
+            return True
+        proc = subprocess.run(
+            ["pgrep", "-u", str(os.getuid()), "-f", r"gw-secon[d]|steam-link\.p[y]"],
+            timeout=3,
+            check=False,
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+        )
+        return proc.returncode != 1
+    except (OSError, subprocess.SubprocessError):
+        return True
+
+
 def copy2_screen(home: Path | None = None) -> tuple[str | None, str | None]:
-    """Read ~/setup/gw-second.env strictly; fail closed if present but malformed or partial."""
+    """Read ~/setup/gw-second.env strictly; allow stale env only when Copy 2 is verified stopped."""
     base = Path.home() if home is None else home
     env_path = base / COPY2_ENV
     if not os.path.lexists(env_path):
+        if copy2_active():
+            raise Blocked("copy 2 active without screen")
         return None, None
     text = read_private_text(env_path, SCREEN_LIMIT)
     match = re.fullmatch(r"(:[0-9]+) (gamescope-[0-9]+)\n?", text)
     if not match:
         raise Blocked("invalid copy 2 screen")
+    if not copy2_active():
+        return None, None
     return match[1], match[2]
 
 
