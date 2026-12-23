@@ -91,7 +91,7 @@ elif name == 'xwininfo':
     assert args == ['-root', '-tree']
     print(state['tree'])
 elif name == 'pgrep':
-    assert args == ['-f', r'[C]lientG64\.exe ']
+    assert args == ['--ns', str(os.getppid()), '--nslist', 'net', '-u', str(os.getuid()), '-f', r'[C]lientG64\.exe ']
     pid = answer('clients', None)
     if not pid:
         sys.exit(1)
