@@ -6,7 +6,7 @@ local function census(link, read, runtime, cfg, links, baseline)
     local function anchor(id, name, x, y, label)
         if baseline and not counted[id] then
             local row = string.format('%d %s %.17g %.17g -', id, name, x, y)
-            assert(baseline[id] == row or name:match('^TRENCH_CONNECTOR_01_0[25]$'), 'unknown work')
+            assert(baseline[id] == row or name:match('^TRENCH_CONNECTOR_'), 'unknown work')
         end
         if label then
             assert(not controls[label], 'duplicate command')
@@ -81,7 +81,9 @@ local function collect(link, read, runtime, cfg, ticket, first)
         local target
         if cfg.depth == 2 then
             assert(first.swept(), 'not a surrender')
-            rule.recover(first.report, report, cfg, runtime.util)
+            rule.recover(first.report, report, cfg, runtime.util, function(old, new)
+                assert(link.Log('INFO', 'M3 changed June ' .. old .. ' ' .. new) == true, 'lost change')
+            end)
         elseif cfg.roster then
             network(link, first, report, runtime, cfg)
         elseif cfg.held then

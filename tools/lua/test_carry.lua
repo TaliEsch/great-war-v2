@@ -479,8 +479,27 @@ local function recovery(confirm, rule, cfg, util, build)
     both(4, '401%.5', '400')
     both(4, '9180', '6800')
     both(6, '1100|1100', '1010|1100')
-    local function read(fault, step)
-        local visit = rule.muster(plan, field, util)
+    local linked = util.copy(state)
+    for _, item in ipairs({ linked.opening, linked.report }) do
+        item.count = 7
+        item.rows[7] = rule.row(7, 'B03', 'F1', '001', false, 4000, -9140, 90, 800, 800) .. '#0:4:1'
+        item.rows[4] = item.rows[4] .. ',1:7:0'
+    end
+    confirm(rule.valid(linked, field, 0, util), 'linked captured variant')
+    local edited = util.copy(final)
+    edited.rows[6] = rule.row(9, 'B', 'F2', '001', false, 2000, 5000, 90, 800, 800) .. '#1:2:0'
+    edited.rows[2] = edited.rows[2] .. '0:9:1'
+    local changes = {}
+    local revised, built = rule.recover(opening, edited, field, util, function(a, b)
+        changes[a] = b
+    end)
+    confirm(changes[opening.rows[6]] == '-' and changes['-'] == edited.rows[6])
+    confirm(changes[opening.rows[2]] == edited.rows[2] and #revised.inside == 3 and #built == 4)
+    confirm(revised.works[6].original.id == 9 and revised.works[2].original.side == 'F2')
+    edited.rows[2] = final.rows[2]
+    confirm(not pcall(rule.recover, opening, edited, field, util))
+    local function read(fault, step, note)
+        local visit = rule.muster(plan, field, util, note)
         local rows = {}
         for i, key in ipairs({ 1, 2, 3, 4, 5, 6 }) do
             rows[key] = opening.rows[key]:gsub('401%.5', '800'):gsub('|011|', '|001|')
@@ -506,13 +525,51 @@ local function recovery(confirm, rule, cfg, util, build)
             if phase == step then
                 fault(rows)
             end
-            local n = visit(phase, rows)
+            local n = visit(phase, rows, { [100] = true })
             if phase == 'battle' then
-                confirm(n == 6)
+                confirm(n == (rows[6] and 6 or 5))
             end
         end
     end
     read()
+    local count = 0
+    local function note(old, new)
+        confirm(old == opening.rows[6] and (new == '-' or new:find('|A01|', 1, true)))
+        count = count + 1
+    end
+    local function remove(t)
+        t[6] = nil
+    end
+    confirm(not pcall(read, remove, 'pristine', note))
+    read(remove, 'settled', note)
+    read(function(t)
+        t[6] = t[6]:gsub('|A|', '|A01|')
+    end, 'battle', note)
+    confirm(count == 3)
+    confirm(not pcall(read, function(t)
+        t[6] = t[6] .. '0:2:0'
+    end, 'ready', note))
+    confirm(not pcall(read, function(t)
+        t[6] = t[6] .. '0:101:0'
+    end, 'ready', note))
+    confirm(not pcall(read, function(t)
+        t[5] = nil
+    end, 'ready', note))
+    local function order(t)
+        t[2] = t[2] .. '0:100:1'
+        t[6] = t[6]:gsub('|001|0|', '|001|1|')
+    end
+    read(order, 'ready')
+    confirm(not pcall(read, order, 'pristine'))
+    confirm(not pcall(read, function(t)
+        t[6] = t[6] .. '0:2:0'
+    end, 'ready'))
+    confirm(not pcall(read, function(t)
+        t[6] = t[6] .. '0:101:0'
+    end, 'ready'))
+    confirm(not pcall(read, function(t)
+        t[5] = t[5] .. '0:100:0'
+    end, 'battle'))
     confirm(not pcall(read, function(t)
         t[2] = final.rows[2]
     end, 'battle'))

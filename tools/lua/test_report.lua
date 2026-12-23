@@ -757,6 +757,9 @@ local function contacts(link, fault)
         )
         local points = { { point = 0, links = {} } }
         points[2] = { point = 1, links = {} }
+        if link.junction and id == 23 then
+            points[1].links = { { id = 111, point = 1 } }
+        end
         local function include(a, p, b, q)
             if id == a and b <= 30 + link.created and (fault ~= 'bad link' or b ~= 33) then
                 table.insert(points[1 + p].links, { id = b, point = q })
@@ -774,7 +777,7 @@ end
 local function works(context, env, link, fault)
     local confirm = context.confirm
     local _, a, b, add, _, objects = context.field(env, context.factory, link, fault)
-    local returning = link.again
+    local returning = link.again == true
     link.cache, link.playerFunds, link.deployed = nil, nil, nil
     local time, points = 1800, { CPointsMax = 6, CPointsOwned = 3 }
     local map = env.MapData
@@ -850,6 +853,9 @@ local function works(context, env, link, fault)
         link.created = link.created + 1
         local item = add(30 + link.created, name, x, y)
         item.facing, item.owner = angle, player
+        if link.created == 3 then
+            add(115, 'TRENCH_CONNECTOR_02C_02', x, y)
+        end
         if link.created == 1 then
             witness(item, name, x, y)
         end
@@ -857,11 +863,29 @@ local function works(context, env, link, fault)
     end
     local function campaign(n)
         time = math.max(fault == 'halt' and 1741 or 0, 1800 - math.max(0, n - 12))
+        if n == 76 and fault == 'clock read' then
+            time = -1
+        end
+        if n == 1 and returning then
+            add(110, 'GRID_PLACE_BARBWIRE_00', -8000, 9800).owner = b
+            add(111, 'FIRING_TRENCH_BASIC', -4600, 8800).owner = b
+            link.junction = true
+            function link.Get_Trench_Occupied(id)
+                return id == 23
+            end
+        end
         if n == 1 and not returning then
             add(101, 'FIRING_TRENCH_ADVANCED', 2900, 4420).owner = b
             add(102, 'FIRING_TRENCH_BASIC', -2860, 4420).owner = b
             add(103, 'FIRING_TRENCH_BASIC_01', 4340, 5220).owner = b
             add(104, 'FIRING_TRENCH_BASIC_01', -1420, 5220).owner = b
+        end
+        if n == 2 and returning and fault == 'September' then
+            for _, item in ipairs(objects) do
+                if item.owner == b and item.y == 5220 then
+                    item.name = 'FIRING_TRENCH_ADVANCED_02'
+                end
+            end
         end
         if n == 12 then
             link.playerFunds = fault == 'free' and 1125 or returning and 1122 or 1120
@@ -869,7 +893,7 @@ local function works(context, env, link, fault)
                 add(100, 'FIRING_TRENCH_BASIC_03', 5140, -8120)
             end
             function link.Get_Trench_Occupied(id)
-                return id == 22 and fault ~= 'vacant'
+                return id == 22 and fault ~= 'vacant' or returning and id == 23
             end
         end
     end
@@ -941,6 +965,11 @@ local function works(context, env, link, fault)
         map.Override_Victory, map.Override_Victory_Value = true, 7
         points.CPointsOwned, map.SideBInfo.CPoints.CPointsOwned = 6, 0
         objects[2].owner = a
+        for _, item in ipairs(objects) do
+            if item.id == 104 then
+                item.name = 'FIRING_TRENCH_ADVANCED_05'
+            end
+        end
         link.cache()
         link.cache()
     end
@@ -1077,6 +1106,9 @@ local function rebuild(context, link, log, fault)
             return close()
         end
         if fault and fault ~= 'September' then
+            if fault == 'clock read' then
+                confirm(table.concat(log, ';'):find('C3 clock failed', 1, true), log[#log])
+            end
             confirm(
                 not link.cache and not link.KV_Get('c2.out') and not table.concat(log, ';'):find('M3 later'),
                 fault
@@ -1137,6 +1169,8 @@ local function crossing(context, link, log, settle, boot, saved, requests, fault
     confirm(first and last, log[#log])
     local opening = rule.decode(first, token, field, util)
     confirm(opening.count == 12)
+    confirm(table.concat(log, ';'):find('M3 changed June 104|B01|F2|', 1, true))
+    confirm(last:find('104|A05|F2|', 1, true))
     local function closed(prior)
         confirm(boot(prior) == nil and log[#log] == 'C3 campaign failed', log[#log])
         confirm(not link.KV_Get('c3.ticket') and not link.Is_Tactical_Return())
@@ -1180,6 +1214,10 @@ local function crossing(context, link, log, settle, boot, saved, requests, fault
     confirm(not reloaded.before and not reloaded.june.before)
     link.again = true
     rebuild(context, link, log, fault)
+    if fault == 'September' then
+        local receipt = table.concat(log, ';')
+        confirm(receipt:find('M1 battle review', 1, true) and receipt:find('M3 changed %d+|A05|F2|'))
+    end
     link.KV_Clear()
     closed(util.copy(reloaded))
     confirm(requests() == 2)
@@ -1289,7 +1327,17 @@ end
 
 local function arrival_cases(context, trial, mode)
     if mode == 'recovery' or not context.source then
-        for _, fault in ipairs({ false, 'free', 'vacant', 'flag', 'halt', 'no reserve', 'July', 'September' }) do
+        for _, fault in ipairs({
+            false,
+            'free',
+            'vacant',
+            'flag',
+            'clock read',
+            'halt',
+            'no reserve',
+            'July',
+            'September',
+        }) do
             landing(context, trial, nil, fault, 'recovery')
         end
         if context.source then

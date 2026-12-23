@@ -1,4 +1,4 @@
--- First Thionville engagement only. P110 read these bounds; P107e/f proved 128 short rows.
+-- Thionville entry and the guarded June return. P110 read these bounds; P107e/f proved 128 short rows.
 ---@class V2CarryData: V2RuleData
 ---@field instance string
 ---@field region integer
@@ -28,6 +28,7 @@
 ---@field connected boolean
 ---@field roster boolean
 ---@field recovery boolean
+---@field route {start:string, finish:string, region:integer, may:integer, june:integer}
 
 ---@type V2CarryData
 return {
@@ -70,4 +71,11 @@ return {
     roster = false,
     -- Seal only for the June save and the recovery visit.
     recovery = false,
+    route = {
+        start = 'FAR_20X25_MAP_02_000_ALLIED_1916',
+        finish = 'V2_THIONVILLE_EXT_SLICE2_ALLIED_1916',
+        region = 32,
+        may = 17,
+        june = 18,
+    },
 }

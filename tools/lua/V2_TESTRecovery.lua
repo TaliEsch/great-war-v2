@@ -86,9 +86,30 @@ return function(t, read, links, baseline, keys)
     local ticket = t.again and t.ticket or t.ticket .. '_B'
     local first = { ticket = ticket, swept = t.swept, baseline = baseline, links = links }
     local deployment
-    return function(phase)
+    local entered = false
+    local function payment(phase)
         local funds, left, right = field(t)
         assert(phase == 'battle' or left == 3 and right == 3, 'lost point')
+        if phase == 'begin' then
+            local expected = assert(tonumber(t.before:match('^%d+'))) - (t.again and 3 or 5)
+            assert(funds == expected or funds == expected + 375, 'wrong payment')
+            entered = true
+        elseif phase == 'battle' then
+            assert(entered, 'missing orders')
+        end
+        return left, right
+    end
+    return function(phase)
+        local left, right = payment(phase)
+        -- The return has no outgoing packet. Line already inventoried the
+        -- restored works, garrison and new German orders (including wire).
+        if t.again then
+            receipt(link, phase .. ' revisit')
+            if phase == 'battle' then
+                return elapsed(t, nil, left, right)
+            end
+            return
+        end
         local report, text = t.capture(link, read, runtime, cfg, ticket, links, baseline)
         receipt(link, phase .. ' ' .. text:match('^[^\n]+'))
         if phase == 'settled' then
@@ -104,22 +125,14 @@ return function(t, read, links, baseline, keys)
         end
         assert(defender, 'no French garrison')
         if phase == 'begin' then
-            local cost = t.again and 3 or 5
-            local initial = assert(tonumber(t.before:match('^%d+')))
-            assert(funds == initial - cost or funds == initial - cost + 375, 'wrong payment')
-            if not t.again then
-                t.offer = t.offerFactory(nil, nil, t.sides)
-                local paid = rule.dug(deployment, report, cfg, util)
-                receipt(link, 'dug ' .. paid.line)
-                t.dig = paid.id
-            end
+            t.offer = t.offerFactory(nil, nil, t.sides)
+            local paid = rule.dug(deployment, report, cfg, util)
+            receipt(link, 'dug ' .. paid.line)
+            t.dig = paid.id
             first.report, first.text = report, text
             return
         end
         assert(phase == 'battle' and first.text, 'missing orders')
-        if t.again then
-            return elapsed(t, nil, left, right)
-        end
         assert(rule.dug(deployment, report, cfg, util).id == t.dig, 'lost dig')
         return elapsed(t, function()
             arm(t, read, cfg, first)

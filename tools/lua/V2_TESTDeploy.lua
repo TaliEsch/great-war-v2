@@ -1,6 +1,6 @@
 -- C4 and held-field controls. The engine healed P108k between fill and deployment. Spend the first
 -- objective callback even if it arrives out of order. Never schedule our own timer.
-return function(check, begin, network)
+return function(check, begin, network, failed)
     local phase, tick = GamePhaseStarted_Handler, CTrenchPauseTimer
     if type(phase) ~= 'function' or type(tick) ~= 'function' then
         return function() end
@@ -44,7 +44,11 @@ return function(check, begin, network)
             local callback = later
             later = nil
             local ok, again = pcall(callback)
-            later = ok and again or nil
+            if ok then
+                later = again
+            elseif failed then
+                failed('clock failed', again)
+            end
         elseif active and elapsed then
             elapsed = elapsed + 1
             if elapsed == 0 then

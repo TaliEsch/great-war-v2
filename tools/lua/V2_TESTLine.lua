@@ -15,11 +15,22 @@ end
 
 local function inventory(t, read, describe, keys, phase, home, north, baseline)
     local link = t.link
-    local entries, seen = {}, {}
+    local entries, seen, additions = {}, {}, {}
+    local occupied = 0
     local sockets, counted = 0, {}
     local function extra(id, tag, x, y, side)
         assert(side == 'F2' and (phase == 'battle' or y > 0), 'additional work')
         assert(y > 0 or not tag:match('^TRENCH_SPUR_'), 'emplacement on captured ground')
+        if
+            y > 0
+            and (
+                tag:match('^FIRING_TRENCH')
+                or tag:match('^COMMUNICATION_TRENCH')
+                or tag:match('^TRENCH_SPUR_')
+            )
+        then
+            additions[id] = true
+        end
         local area = y > 0 and 'north' or 'south'
         log(link, string.format('%s %s %d %s %.17g %.17g', phase, area, id, tag, x, y))
     end
@@ -28,6 +39,9 @@ local function inventory(t, read, describe, keys, phase, home, north, baseline)
         if keys[id] then
             local key = keys[id]
             entries[key] = describe(id, tag, x, y, angle, side, flags)
+            if side == 'F1' and entries[key]:match('^%d+|%w+|F1|%d%d%d|1|') then
+                occupied = occupied + 1
+            end
             log(link, phase .. ' ' .. key .. ' ' .. entries[key])
         else
             extra(id, tag, x, y, side)
@@ -50,7 +64,7 @@ local function inventory(t, read, describe, keys, phase, home, north, baseline)
     assert(status:sub(1, 1) ~= '?', 'census ' .. status)
     assert(seen.P == home and seen.G == north, 'wrong commands')
     log(link, phase .. ' HQ ' .. seen.P .. ' ' .. seen.G .. ' ends=' .. sockets)
-    return entries
+    return entries, additions, occupied
 end
 
 local function prefix(link, read, describe, refs, inspect, label)
@@ -114,12 +128,24 @@ local function receiver(link, read, wound, links, t, ask)
     local north = t.cfg.northX .. ',' .. t.cfg.northY
     local baseline = t.grid(link, read, 'empty', home, north)
     local rule = t.runtime.modules[1].rule
-    local inspect = rule.muster(t.sites, t.cfg, t.runtime.util)
+    local review
+    local inspect = rule.muster(t.sites, t.cfg, t.runtime.util, function(old, new)
+        assert(link.Log('INFO', 'M3 changed ' .. old .. ' ' .. new) == true, 'lost change')
+        review = true
+    end)
     local describe = reader(link, t.runtime, links)
     local keys = {}
     log(link, 'initial supply=' .. before)
     if t.again then
         log(link, 'revisit age=' .. age)
+    end
+    local function scan(phase)
+        local rows, extra, occupied = inventory(t, read, describe, keys, phase, home, north, baseline)
+        if t.again then
+            local staffed = phase == 'begin' or phase == 'battle'
+            assert(occupied == (staffed and 1 or 0), 'wrong French garrison')
+        end
+        return rows, extra
     end
     local function verify(phase)
         if phase == 'battle' then
@@ -128,7 +154,7 @@ local function receiver(link, read, wound, links, t, ask)
             log(link, 'battle remaining=' .. tostring(seconds))
             assert(seconds and math.abs(seconds - 1740) <= 5, 'wrong clock')
         end
-        local rows = inventory(t, read, describe, keys, phase, home, north, baseline)
+        local rows, extra = scan(phase)
         local after = beach.balances(t.again)
         log(link, phase .. ' supply=' .. after)
         -- The visible reserve is released once. For M3 deduct one French
@@ -137,11 +163,11 @@ local function receiver(link, read, wound, links, t, ask)
         local release = phase == 'battle' and 375 - cost or 0
         local expected = assert(tonumber(before:match('^%d+'))) + release
         assert(tonumber(after:match('^%d+')) == expected, 'wrong French balance')
-        local n, changed, max = inspect(phase, rows)
+        local n, changed, max = inspect(phase, rows, extra)
         if phase == 'settled' or phase == 'battle' then
             log(link, string.format('line %d joints=%d changed=%d max=%.17g', n, #t.sites.inside, changed, max))
         end
-        log(link, phase .. ' exact')
+        log(link, phase .. (review and ' review' or ' exact'))
     end
     t.link, t.before = link, before
     assemble(t, ask, read, keys, inspect, describe)
@@ -172,6 +198,9 @@ local function receiver(link, read, wound, links, t, ask)
     end
     return function(phase)
         if phase == 'begin' then
+            if t.again then
+                scan(phase)
+            end
             if journey then
                 journey(phase)
             end
