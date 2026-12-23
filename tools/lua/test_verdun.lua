@@ -646,13 +646,17 @@ local function held(env, field, link, log, east, fault)
         env.CTrenchPauseTimer()
     end
     confirm(not link.KV_Get('hold.ticket') and not link.cache and field.orders() == 0)
+    if fault == 'damage' then
+        expect(log, 'craters pending')
+        expect(log, 'craters placed 3')
+    end
     if fault == 'late French' then
         expect(log, 'Occupation matched R19_61_B works=7 healed=1')
         expect(log, 'Occupation hold complete supply=925/422')
     elseif fault == 'still hurt' or fault == 'refuse heal' then
         expect(log, 'Occupation matched R19_61_B works=7 healed=0')
         expect(log, 'Occupation hold complete supply=925/424')
-    elseif fault then
+    elseif fault and fault ~= 'damage' then
         local early = fault == 'lost' or fault == 'reset' or fault == 'healed some'
         expect(log, early and 'C3 pristine mismatch' or 'C3 settled mismatch')
         confirm(not table.concat(log):find('Occupation hold complete', 1, true))
@@ -865,6 +869,7 @@ if remember then
         'late French',
         'still hurt',
         'healed some',
+        'damage',
         'full reset',
         'partial reset',
         'refuse heal',

@@ -318,10 +318,13 @@ local function settled_scenery(t)
     end
 end
 local function tick(t)
-    if not t.callbacks or not t.deploy then
+    if not t.deploy then
         return
     end
     settled_scenery(t)
+    if not t.callbacks then
+        return
+    end
     if not t.paid then
         t.callbacks.tick()
     end
