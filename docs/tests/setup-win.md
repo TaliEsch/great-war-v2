@@ -12,3 +12,12 @@
 ## Evidence required before reuse
 
 Compare the clicked and direct paths offline with both seats on a six-point map, including a silent signal path. Check the registered Hooks and Field observers too. Then use a short, separately agreed campaign opener with no save required. Show the live order, dispatch and ownership sequence and record the actual campaign result before making another visit depend on it. This is a setup proof, not a mechanic or an AI assessment.
+
+**Offline result.** On build 17044257 the six-point replay reached the same stock result with both choices on each seat. With no ownership signals there was no sweep. The Hooks and Field replays also observed the direct choice. These are separate observer checks, not two extra scripts in the campaign. A mock clock, a simulated signal or a scored replay cannot establish the live award.
+
+## P134 · two separate questions
+
+- **Is July still playable?** a–c, 20 minutes. Exact P132 archive, verify the kept July fixture, select it explicitly with mismatch off. Check manual load, July turn 20, 146/41/8 matched at depth 2, Verdun 3 and Thionville 2. Close. No fallback, End Turn or new save.
+- **Can we make May reliable?** d–f, 30 minutes. New process and new TEST archive. [May](recovery.md#one-campaign-two-processes) through first return only. Hold in deployment until the separate stock menu trial has drained. One regular, X empty. Require the live wound, direct choice from 3/3 at tick 60, stock 6/0 and 7, both packet receipts, Great Victory and Thionville 4 → 3. No choice by hand, June or save.
+
+Grade separately. A missing listing can end the first check without costing the second. Record incidental misses. Stop the affected check at a wrong load, missing essential receipt, failed setup or wrong result. The next letter within a trio is for a confirmed pre-input frame-2 freeze only, after STOP and full cleanup. Three consecutive freezes, loss of custody, unsafe or unknown state stop both. Keep [startup, watch and shutdown rules](old-line.md) for every process.
