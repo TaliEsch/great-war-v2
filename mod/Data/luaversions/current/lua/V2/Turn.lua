@@ -431,4 +431,15 @@ local function open(enabled, host, handover, carry, runtime)
         used = {},
     })
 end
-return { open = open }
+-- Read the identified company itself, not the trench damage component.
+---@param game table
+---@param id integer
+---@return number
+local function strength(game, id)
+    local ref = game.Get_Object_By_ID(id)
+    assert(ref and game.Is_Object_Valid(ref) and game.Get_Object_ID(ref) == id, 'lost garrison')
+    local hp = game.Get_Company_Health(ref)
+    assert(type(hp) == 'number' and hp > 0 and hp < math.huge, 'unfit garrison')
+    return hp
+end
+return { open = open, strength = strength }

@@ -1656,7 +1656,19 @@ function rule.repeat_visit(closing, opening, field, age, util)
     return #prior, healed
 end
 
-local function deployed(slots, report, cfg, util)
+-- P212a: a fully healed *paid* work may need its damage reapplied at
+-- Begin. Never accept a partial heal, or relax a quote or an unpaid site.
+local function opening_damage(slot, w, manned)
+    local expected = slot.work
+    if manned == expected.id then
+        assert(slot.turned and w.occupied and #w.peers == 0, 'not a manned turn')
+        stock_heal(expected, w)
+    else
+        condition(expected, w, expected, false)
+    end
+end
+
+local function deployed(slots, report, cfg, util, manned)
     local field = rule.receiving(cfg, util)
     local measured = rule.fieldworks(report, field, util)
     local index, captured = {}, {}
@@ -1671,7 +1683,7 @@ local function deployed(slots, report, cfg, util)
         assert(slot.original == expected or not index[slot.original.id], 'retired ID in use')
         local w = index[expected.id]
         assert(w and same_design(expected, w) and expected.side == w.side, 'lost capture')
-        condition(expected, w, expected, false)
+        opening_damage(slot, w, manned)
         continuity(slot, slots, w)
         if slot.captured then
             captured[w.id] = w
@@ -1728,6 +1740,11 @@ local function handover(sites, cfg, rows, util, player)
         open = true
         return true
     end
+    local function manned(report, id)
+        assert(open and cfg.remember and id, 'not a held deployment')
+        local captured = deployed(slots, report, cfg, util, id)
+        return assert(captured[id], 'missing manned site')
+    end
     local function begin(report)
         assert(open, 'closed transfer')
         open = false
@@ -1740,6 +1757,7 @@ local function handover(sites, cfg, rows, util, player)
         works = offered,
         changed = changed,
         survey = survey,
+        manned = manned,
         begin = begin,
     }
 end
@@ -1751,6 +1769,7 @@ end
 ---@field works table<integer,V2CarryWork>
 ---@field changed fun(id:integer, measured:{id:integer,line:string}, turned:boolean):boolean
 ---@field survey fun(report:V2CarryReport, id?:integer, measured?:table, turned?:boolean):table<integer,V2CarryWork>
+---@field manned fun(report:V2CarryReport,id:integer):V2CarryWork
 ---@field begin fun(report:V2CarryReport):table<integer,V2CarryWork>
 
 -- Separate path for a human deployment. Settlement spends the old muster;
