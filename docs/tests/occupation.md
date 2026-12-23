@@ -1,4 +1,4 @@
-# P210 · turn a trench you chose
+# P212 · turn a trench you chose
 
 Can a German player turn a captured French trench, man it and fight from it? Separately, do marks appear where fighting damaged the old line? One fresh 1916 campaign, no load or manual save. This guide is not permission to run.
 
@@ -10,3 +10,9 @@ Can a German player turn a captured French trench, man it and fight from it? Sep
 4. **One garrison.** Only at `East <new ID> empty / man 980,14020` place one regular German rifle company **there**. No other German orders. Do not press Begin until the HUD reads **East <new ID> R<company ID> Begin**. Match the trench to the company in both directions at Begin and live tick 60. At the first legal stock Cease Fire after that, end the battle. Require the final `Occupation closing` rows before cache. Compare the line; distinguish later losses from transfer damage. Record French movement or fire if seen, otherwise say so. No required battle result. Exit normally.
 
 **Grade independently.** If there was fresh loss on a surviving shared dig between May Begin and close, compare low and wide views near East (+2400,+12120) or West (−3240,+10440) with the placement log. Watch for obstruction, floating and clipping. If no loss, expect no marks and report the positive case unseen. Never count the setup wound or add damage for the test. A missed view does not cancel a sound turn; a failed turn does not erase ground evidence. Stop on unsafe state or a broken prerequisite. Neither this trial nor offline replay proves the opposite direction in play.
+
+## 23 Dec · P210a stopped after replacement
+
+The player chose East and confirmed the quoted price. The replacement faced south with 317.5/800 HP. Our observer stopped on a missing object before settlement. No proof of payment, garrison or closing line. The trace does not identify the absent handle.
+
+P212 repeats the same orders only after a separate review replaces the P210 runner window. A late release with a dead handle reproduces the same stop offline. P212 logs any such release and identifies each missing object by role to check that explanation. The release no longer needs a live trench. It cannot choose, cancel or pay. A changed selection before sale still cancels. Keep hands off after Continue until the paid prompt. On a halt, record “HUD halt” in the phase log. Use “STOP” there only to request shutdown.

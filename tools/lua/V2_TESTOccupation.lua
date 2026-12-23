@@ -1,4 +1,4 @@
--- P210. A human signal, never a scripted selection. No entry on load.
+-- P212. A human signal, never a scripted selection. No entry on load.
 local bootstrap = require('MapScripts.V2_TESTSettlement')
 local stock = require('MapScripts.V2_TESTPivot')
 local beach = require('MapScripts.V2_TESTBeach')
@@ -25,8 +25,8 @@ local function run(t, fn, ...)
         end
     end
 end
-local function id(ref)
-    assert(ref and PGGame.Is_Object_Valid(ref) == true, 'missing object')
+local function id(ref, why)
+    assert(ref and PGGame.Is_Object_Valid(ref) == true, why)
     local n = PGGame.Get_Object_ID(ref)
     assert(n and n >= 1 and n < 2 ^ 31 and n == math.floor(n) and n ~= 32767, 'invalid object')
     assert(PGGame.Get_Object_By_ID(n) == ref, 'stale object')
@@ -35,7 +35,11 @@ end
 local function occupant(t)
     local w = t.paid
     local x = assert(PGGame.Get_Object_By_ID(w.id), 'missing garrison site')
-    assert(id(x) == w.id and id(PGGame.Get_Object_Owner_Player(x)) == t.seat.player, 'lost trench')
+    assert(
+        id(x, 'missing manned work') == w.id
+            and id(PGGame.Get_Object_Owner_Player(x), 'missing trench owner') == t.seat.player,
+        'lost trench'
+    )
     assert(
         PGGame.Get_Object_Type_Name(x):upper() == 'FIRING_TRENCH_BASIC'
             and PGGame.Get_Object_Facing(x) == w.angle,
@@ -47,11 +51,11 @@ local function occupant(t)
     for ref in PGGame.ObjectSet_Values(set) do
         assert(not found and PGGame.Get_Trench_Occupied_By_Company(ref) == x, 'ambiguous occupant')
         assert(
-            id(PGGame.Get_Object_Owner_Player(ref)) == t.seat.player
+            id(PGGame.Get_Object_Owner_Player(ref), 'missing company owner') == t.seat.player
                 and PGGame.Get_Object_Type_Name(ref):upper() == 'COMPANY_INFANTRY_GERMAN',
             'not German rifles'
         )
-        found = id(ref)
+        found = id(ref, 'missing garrison')
     end
     assert(t.link.Get_Trench_Occupied(w.id) == (found ~= nil), 'garrison mismatch')
     return found
@@ -110,7 +114,21 @@ local function report(t, phase)
         count = #rows,
     }
 end
+-- As in Turn.vacant, native deletion may leave the same handle marked Dead.
+-- A different valid object at that ID is reuse, even if also marked Dead.
+local function retired(t)
+    local ref = PGGame.Get_Object_By_ID(t.sold)
+    if ref then
+        local valid = PGGame.Is_Object_Valid(ref)
+        assert(
+            valid == false
+                or valid == true and ref == t.retired and PGGame.Is_Object_In_State(ref, 'Dead') == true,
+            'sold ID live'
+        )
+    end
+end
 local function settlement(t, packet)
+    retired(t)
     -- Dead sockets may truncate a Building scan even after both commands.
     -- A missing row is inconclusive, never permission to charge for the turn.
     local seen = {}
@@ -188,7 +206,7 @@ local function host(t, ask, plan)
             return not t.stopped
                 and t.deploy
                 and not t.paid
-                and id(a) == t.seat.player
+                and id(a, 'missing commander') == t.seat.player
                 and (not locked or t.hold)
         end,
         census = function()
@@ -211,7 +229,7 @@ local function host(t, ask, plan)
         sell = function(n)
             assert(t.seat.works[n] and not t.sold, 'wrong sale')
             t.retired = PGGame.Get_Object_By_ID(n)
-            assert(id(t.retired) == n, 'sale identity')
+            assert(id(t.retired, 'missing sale target') == n, 'sale identity')
             t.sold = n
             log(t, 'sell ' .. n)
             return write(t, stock.sell, n)
@@ -220,7 +238,7 @@ local function host(t, ask, plan)
         place = function(player, name, x, y, angle)
             local ref, why = write(t, stock.place, player, name, x, y, angle)
             if ref then
-                t.new, t.turned = id(ref), name == 'FIRING_TRENCH_BASIC'
+                t.new, t.turned = id(ref, 'missing replacement'), name == 'FIRING_TRENCH_BASIC'
                 log(t, 'built ' .. t.new .. ' ' .. name)
             end
             return ref, why
@@ -240,14 +258,23 @@ local function selected(t, data, active)
     if not t.callbacks or not t.deploy or t.paid then
         return
     end
-    local player = id(data.Player)
+    local player = id(data.Player, 'missing signal player')
     if player ~= t.seat.player then
         return
     end
     assert(data.IsSelected == active, 'uncertain selection')
-    -- Destruction can dispatch release after the engine has expired the handle.
-    -- Only this exact, previously validated reference is safe to name then.
-    local n = not active and t.retired and data.Object == t.retired and t.sold or id(data.Object)
+    -- Continue and the last live checks have already bound a single sale.
+    -- Destruction may emit an empty or expired release after rebuilding. It
+    -- cannot revoke that sale or authorize any action. Never extract its ID.
+    if not active and t.sold then
+        local ref = data.Object
+        if ref and ref ~= t.retired then
+            assert(PGGame.Is_Object_Valid(ref) == false, 'different live release')
+        end
+        log(t, 'post-sale release player=' .. player .. ' sold=' .. t.sold)
+        return
+    end
+    local n = id(data.Object, 'missing selection object')
     log(t, (active and 'select ' or 'release ') .. player .. ' ' .. n)
     if active then
         t.callbacks.select(player, n)
