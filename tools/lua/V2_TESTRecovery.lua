@@ -22,7 +22,7 @@ end
 -- At defended sites continue through changes of flag and watch at least
 -- 120 seconds after the first stationary clock reading.
 local function elapsed(t, commit, left, right)
-    local first, previous, ticks = nil, nil, 0
+    local first, crossing, previous, ticks = nil, nil, nil, 0
     local pause, falling, resumed
     local lower, upper = t.visit and 1440 or 1650, t.visit and 1800 or 1745
     local function finish(label, seconds)
@@ -44,6 +44,9 @@ local function elapsed(t, commit, left, right)
             receipt(t.link, 'time ' .. seconds .. ' ticks=' .. ticks .. ' points=' .. left .. '/' .. right)
         end
     end
+    local function observed()
+        return ticks >= (pause or 0) + 120 and (not t.visit or not crossing or ticks >= crossing + 6)
+    end
     local function observe()
         local seconds = t.seconds()
         assert(seconds > lower and seconds <= (previous or upper), 'unexpected time')
@@ -55,7 +58,7 @@ local function elapsed(t, commit, left, right)
         previous = seconds
         if seconds < 1739 then
             if not first then
-                first = seconds
+                first, crossing = seconds, ticks
                 receipt(t.link, 'running ' .. seconds)
             elseif not falling and first - seconds >= 6 then
                 falling = true
@@ -65,7 +68,7 @@ local function elapsed(t, commit, left, right)
                 receipt(t.link, 'later ' .. seconds)
             end
         end
-        if ticks == (pause or 0) + 120 then
+        if observed() then
             return finish(falling and 'observed' or 'held', seconds)
         end
         return true

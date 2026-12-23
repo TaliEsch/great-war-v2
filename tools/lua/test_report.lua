@@ -907,6 +907,11 @@ local function works(context, env, link, fault)
             end
         end
         if july then
+            if n == 1 then
+                add(120, 'GRID_PLACE_BARBWIRE_00', -8000, 9400).owner = b
+            elseif n == 70 then
+                objects[1].Damaged, objects[1].hp = true, 371.5
+            end
             return
         end
         if n == 1 and not returning then
@@ -1147,6 +1152,9 @@ end
 local function contested(confirm, link, env, log, writes, close)
     local first = #log
     confirm(writes() == (link.july and 0 or link.again and 2 or 1), table.concat(log, ';', #log - 9))
+    if link.again then
+        confirm(table.concat(log, ';'):find('command damage not replayed 22|H|F1|011|1|', 1, true))
+    end
     env.GamePhaseStarted_Handler({ PhaseName = 'GAME_PHASE_TACTICAL_BATTLE' })
     for n = 13, link.july and 72 or 193 do
         env.CTrenchPauseTimer(n)
@@ -1155,6 +1163,9 @@ local function contested(confirm, link, env, log, writes, close)
         end
     end
     local text = table.concat(log, ';', first)
+    if link.july then
+        confirm(text:find('M3 northern F2 120 GRID_PLACE_BARBWIRE_00', 1, true))
+    end
     confirm(text:find(link.july and 'M3 live 2' or 'M3 observed', 1, true), text:sub(-680))
     if link.again then
         confirm(text:find('|B03|F2|011|0|20|14020|89.975999999999999|317.5|800#', 1, true), text:sub(-900))

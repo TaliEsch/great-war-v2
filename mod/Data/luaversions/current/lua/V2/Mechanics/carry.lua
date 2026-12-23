@@ -1240,7 +1240,11 @@ local function compare(site, live, first, damaged, cfg, phase)
     assert(live.tag == work.tag and live.angle == work.angle, 'changed design')
     local returning = cfg.depth == 2
     garrison(work, live, cfg, phase)
-    condition(work, live, state, returning and not damaged)
+    if phase == 'battle' and cfg.depth == 3 and work.tag == 'H' then
+        assert(not dead(live) and live.maximum == work.maximum, 'lost command')
+    else
+        condition(work, live, state, returning and not damaged)
+    end
     return dx, dy
 end
 
@@ -1567,9 +1571,6 @@ function rule.defence(opening, report, cfg, util)
         if work.tag == 'H' then
             local before = command[work.id]
             assert(same_site(before, work) and before.side == work.side and not dead(work), 'changed command')
-            if work.side == 'F1' then
-                assert(work.hp == work.maximum and work.flags == before.flags, 'damaged command')
-            end
         elseif old then
             assert(same_site(old, work), 'replaced purchase')
             if not dead(work) then

@@ -43,6 +43,11 @@ local function packet(link, restore)
                     report = rule.decode(take('m3.close'), label, third, util),
                 }
                 sites, moves = rule.retreat(june, july, cfg, util)
+                for _, work in ipairs(rule.census(july.report, third, util)) do
+                    if work.tag == 'H' and work.side == 'F1' and work.hp ~= work.maximum then
+                        log(link, 'command damage not replayed ' .. work.line)
+                    end
+                end
             else
                 assert(not link.KV_Get('m3.close'), 'incomplete July')
                 sites, moves = rule.advance(june, cfg, util)
