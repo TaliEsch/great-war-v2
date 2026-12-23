@@ -175,7 +175,8 @@ local function receiver(link, read, wound, links, t, ask)
     local rule = t.runtime.modules[1].rule
     local review
     local inspect = rule.muster(t.sites, t.cfg, t.runtime.util, function(old, new)
-        assert(link.Log('INFO', 'M3 changed ' .. old .. ' ' .. new) == true, 'lost change')
+        local mark = t.cfg.verdun and 'M4 changed ' or 'M3 changed '
+        assert(link.Log('INFO', mark .. old .. ' ' .. new) == true, 'lost change')
         review = true
     end)
     local describe = reader(link, t.runtime, links)
@@ -203,7 +204,7 @@ local function receiver(link, read, wound, links, t, ask)
         local release = phase == 'battle' and 375 - cost or 0
         local expected = assert(tonumber(before:match('^%d+'))) + release
         if not (t.cfg.verdun and (phase == 'battle' or phase == 'begin')) then
-            assert(tonumber(after:match('^%d+')) == expected, 'wrong French balance')
+            assert(tonumber(after:match('^%d+')) == expected, 'wrong attacker balance')
         end
     end
     local function verify(phase)
@@ -311,15 +312,16 @@ local function first_field(link, read, wound, links, ask, grid)
     t.swept = require('MapScripts.V2_TESTSweep')
     t.capture, t.collect = require('MapScripts.V2_TESTCarry')(nil, nil, nil, nil, nil, 'recovery')
     local keys = {}
-    local function buy(n, x, y)
-        local pose = { original = { id = n, tag = 'B03', x = x, angle = 90.022003173828125 }, y = y }
+    local function buy(n)
+        local site = cfg.purchases[n]
+        local pose = { original = { id = n, tag = 'B03', x = site.x, angle = site.angle }, y = site.y }
         local id = place(t, defender, pose, ask, keys)
         keys[id] = n
         return id
     end
     log(link, 'May supply=' .. amount)
-    t.west = buy(1, -3819.96875, -9979.98828125)
-    t.dig = buy(2, 980.02734375, -8380.0234375)
+    t.west = buy(1)
+    t.dig = buy(2)
     return require('MapScripts.V2_TESTRecovery')(t, read, links, baseline, keys)
 end
 

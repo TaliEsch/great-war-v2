@@ -4,7 +4,7 @@ local host, confirm, factory = dofile('tools/lua/harness.lua')
 local path, source = arg[1] or 'mod/Data/luaversions/current/lua/', arg[2]
 local load, sandbox, restricted = host(source)
 local folder = source and path .. 'MapScripts/' or 'tools/lua/'
-local function noop(...) end
+local function noop() end
 local function fixed(value)
     return function()
         return value
@@ -140,7 +140,10 @@ local function ground(env, link, may, fault)
     link.Get_Trench_Occupied = function(id)
         return ids[id].occupied == true
     end
-    link.Get_Trench_Links = function()
+    link.Get_Trench_Links = function(id)
+        if id == 92 or id == 93 then
+            return { { point = 0, links = {} } }
+        end
         return { { point = 0, links = {} }, { point = 1, links = {} } }
     end
     link.Get_Object_Health = function(id)
@@ -214,17 +217,24 @@ local function ready(log, field, env, may, fault, enter)
         dig.east.occupied, dig.west.occupied = true, true
     end
     field.add(90, 'FIRING_TRENCH_BASIC_03', 9140, -5980, field.french)
+    field.add(91, 'GRID_PLACE_BARBWIRE_00', 9620, -9500, field.french)
+    field.add(92, 'TRENCH_SPUR_MG_VICKERS_02', 8820, -5020, field.french)
+    field.add(93, 'TRENCH_SPUR_MORTAR_STOKES', 7860, -5020, field.french)
     for _ = 1, 10 do
         env.CTrenchPauseTimer()
     end
     expect(log, may and 'May settled' or 'M1 settled exact')
+    if may then
+        expect(log, 'M4 southern F1 91 GRID_PLACE_BARBWIRE_00')
+    end
     field.north.occupied = true
     enter('PRE_BATTLE_EVENTS')
     enter('BATTLE')
 end
 local function arrived(log, field, link, sent, fault)
     local dig = field.digs
-    expect(log, fault == 'drift' and 'drift' or 'M1 battle exact')
+    local special = { drift = 'drift', combat = 'M1 battle review', heal = 'healed dig' }
+    expect(log, special[fault] or 'M1 battle exact')
     confirm(
         sent == 0
             and not link.cache
@@ -269,7 +279,8 @@ local function battle(link, log, may, fault)
         )
         sent = sent + 1
     end
-    env.FillTrenchDataByInstance, env.SetObjectiveText, env.GamePhaseStarted_Handler = noop, noop, noop
+    env.FillTrenchDataByInstance, env.SetObjectiveText, env.GamePhaseStarted_Handler =
+        noop, noop, function(_) end
     env.CTrenchPauseTimer = function()
         ticks = ticks + 1
     end
@@ -292,7 +303,11 @@ local function battle(link, log, may, fault)
     if may and fault == 'damage' then
         dig.east.hp = 216
     end
-    if not may and fault == 'drift' then
+    if not may and fault == 'combat' then
+        dig.east.hp, dig.west.owner = 202, field.french
+    elseif not may and fault == 'heal' then
+        dig.east.hp = 400
+    elseif not may and fault == 'drift' then
         dig.east.x = dig.east.x + 0.01
     end
     for _ = 1, 62 do
@@ -341,7 +356,18 @@ local function run(mailbox, fault)
 end
 local helpers = dofile('tools/lua/test_report.lua')(nil)
 run(helpers)
-for _, fault in ipairs({ 'no debit', 'damage', 'drift', 'occupied', 'stale', 'stamp', 'unearned', 'refused' }) do
+for _, fault in ipairs({
+    'no debit',
+    'damage',
+    'drift',
+    'occupied',
+    'stale',
+    'stamp',
+    'unearned',
+    'refused',
+    'combat',
+    'heal',
+}) do
     run(helpers, fault)
 end
 print('Verdun: two campaign processes and both deployments (host doubles only)')

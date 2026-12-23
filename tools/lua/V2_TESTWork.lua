@@ -185,7 +185,7 @@ local function roster(ref, command, verdun)
         local base = name:gsub('_0[1-5]$', '')
         local tag = spurs[base]
         if verdun then
-            tag = ({ TRENCH_SPUR_MG_VICKERS = 'M', TRENCH_SPUR_MORTAR_STOKES = 'T' })[base]
+            tag = tag or ({ TRENCH_SPUR_MG_VICKERS = 'M', TRENCH_SPUR_MORTAR_STOKES = 'T' })[base]
         end
         return assert(tag, 'spur variant') .. (name:match('_(0[1-5])$') or '')
     end

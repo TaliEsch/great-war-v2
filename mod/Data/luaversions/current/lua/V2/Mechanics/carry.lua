@@ -1330,6 +1330,19 @@ local function compare_later(t, site, live, first, ids)
     end
 end
 
+-- Only after the strict June handover can a real fight change the two
+-- restored Basics. Record losses separately, never forgive drift or repair.
+local function combat(live, first, note)
+    if live then
+        assert(live.id == first.id and same_site(first, live), 'drift')
+        assert(live.hp <= first.hp, 'healed dig')
+        if first.line == live.line then
+            return
+        end
+    end
+    note(first.line, live and live.line or '-')
+end
+
 -- Feed back one row per May label, not just the last handle returned. After
 -- the direct reads, require five independent field censuses. Spend the check
 -- before parsing so a mismatch cannot be repaired by retrying it.
@@ -1395,6 +1408,13 @@ function rule.muster(sites, cfg, util, note)
             and site.original.side == 'F2'
             and not (wound and (phase == 'immediate' or phase == 'ready'))
     end
+    local function anchor(key, live)
+        if key == sites.command then
+            file_command(live, arrival(cfg))
+        elseif key == sites.hostile then
+            file_command(live, cfg.northX, cfg.northY)
+        end
+    end
     local function verify(phase, additions, later, current, ids)
         local dx, dy
         for i = 1, count do
@@ -1402,13 +1422,11 @@ function rule.muster(sites, cfg, util, note)
             local key = site.original.id
             local live = current[key]
             current[key] = nil
-            if key == sites.command then
-                file_command(live, arrival(cfg))
-            elseif key == sites.hostile then
-                file_command(live, cfg.northX, cfg.northY)
-            end
-            local wound = cfg.ornes and site.final.hp < site.final.maximum
-            if enemy_order(later, site, wound, phase) then
+            anchor(key, live)
+            local wound = (cfg.ornes or cfg.verdun) and site.final.hp < site.final.maximum
+            if cfg.verdun and later and key ~= sites.command then
+                combat(live, first[key], note)
+            elseif enemy_order(later, site, wound, phase) then
                 if key == sites.hostile then
                     compare(site, live, first[key], restored[phase], cfg, phase)
                 end
@@ -1434,7 +1452,7 @@ function rule.muster(sites, cfg, util, note)
         if building then
             count = count + 1
         end
-        local later = note and defending(cfg, 'F2', phase)
+        local later = note and (defending(cfg, 'F2', phase) or cfg.verdun and phase == 'battle')
         local current, ids, n = readings(rows, additions, later)
         local dx, dy = verify(phase, additions, later, current, ids)
         if building then
@@ -1690,13 +1708,17 @@ end
 
 -- Two isolated, paid Basics, wholly inside both fields. An unexpected
 -- shared work (even a third Basic) invalidates this small crossing.
-local function site_number(work)
-    local x, y = math.floor(work.x + 0.5), math.floor(work.rawY + 0.5)
-    if x == -3820 and y == -9980 then
-        return 1
+local function site_number(work, cfg)
+    for i, pose in ipairs(cfg.purchases) do
+        if
+            math.abs(work.x - pose.x) <= 0.04
+            and math.abs(work.rawY - pose.y) <= 0.04
+            and work.angle == pose.angle
+        then
+            return i
+        end
     end
-    assert(x == 980 and y == -8380, 'unknown shared work')
-    return 2
+    error('unknown shared work')
 end
 
 ---@param report V2CarryReport
@@ -1712,9 +1734,9 @@ function rule.southern(report, cfg, util, wounded, staffed)
         if work.tag == 'H' then
             assert(command_site(work, cfg) == work.side, 'wrong command')
         elseif work.rawY <= cfg.height - cfg.shift then
-            local index = site_number(work)
+            local index = site_number(work, cfg)
             assert(not digs[index] and work.side == 'F1' and work.connections == '', 'changed French work')
-            digs[index] = basic(work, wounded and index == 2 and 317.5 or 800, cfg, staffed)
+            digs[index] = basic(work, wounded and index == 2 and cfg.controlHP or 800, cfg, staffed)
         end
     end
     assert(digs[1] and digs[2], 'incomplete southern line')

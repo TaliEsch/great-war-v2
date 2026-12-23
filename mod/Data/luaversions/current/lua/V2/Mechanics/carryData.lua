@@ -32,6 +32,7 @@
 ---@field advance integer
 ---@field clearX integer
 ---@field clearY integer
+---@field purchases {x:number, y:number, angle:number}[]
 ---@field controlHP number
 ---@field held boolean
 ---@field restart boolean
@@ -71,6 +72,11 @@ return {
     advance = 22400,
     clearX = 12540,
     clearY = -14480,
+    -- Ornes: two paid French Basics, retained at full placement precision.
+    purchases = {
+        { x = -3819.96875, y = -9979.98828125, angle = 90.022003173828125 },
+        { x = 980.02734375, y = -8380.0234375, angle = 90.022003173828125 },
+    },
     -- Intact by default. Only the isolated damage and restart kits seal a different expected reading.
     controlHP = 800,
     -- Only the restart fixture defers the crossing until a saved campaign is loaded.

@@ -135,7 +135,7 @@ local function may(t, read)
     return function(phase)
         if phase == 'restore' then
             check('ready', false)
-            t.wound('restore', t.dig, 317.5, { [t.dig] = 317.5 })
+            t.wound('restore', t.dig, cfg.controlHP, { [t.dig] = cfg.controlHP })
             check('immediate', true)
         elseif phase == 'begin' then
             first.report, first.text = check(phase, true)
