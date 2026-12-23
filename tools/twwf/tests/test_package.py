@@ -2120,7 +2120,7 @@ class FinishTest(unittest.TestCase):
             data = package.LUA + "V2/Mechanics/carryData.lua"
             self.assertEqual(turn[data].replace(b" turning = true,", b""), control[data])
             self.assertIn(b"turning = true,", turn[data])
-            self.assertIn(b"TEXT_V2_ABOUT_", turn[CSV])
+            self.assertIn("TEXT_V2_ABOUT_", turn[CSV].decode("utf-16"))
             with self.assertRaises(ValueError):
                 package._about(rev, turn)
 
