@@ -30,7 +30,7 @@ AI (started 18 Dec 08:57:53 UTC, last action P124b) and upkeep (22 Dec 04:38:21 
 
 ## Latest results · 23 Dec UTC
 
-- 01:31 · [P131](workers/P131-contract.md) opened Allied campaign selection. The next replay view did not match. STOP before choosing the year. No star readings. Exit 75, peak 66.75°C, 67/67 files, removal and restoration. No retry.
+- 01:31 · [P131](workers/P131-contract.md) opened Allied campaign selection. The next replay view did not match. STOP before choosing the year. No star readings. Exit 75, peak 66.75°C, 67/67 files, removal and restoration. One repeat authorized after fixing the screen check.
 - 00:44 · General 0.13 staged. **[Day 9](workers/P131-contract.md).** `v2-day9` at `1b3865028597`. Watch June and July in an ordinary Allied 1916 campaign. Record attacks, encirclement and stars in Verdun and Metz. Neither town can establish a return to Thionville.
 
 - 00:44 · [P130b/E120b](workers/P130-contract.md), `ac3764960244`. A fresh German company crossed. The British reserve was lost before arrival at B. The first view missed its departure strip too. Natural rout, 140:3,040. No M2. Normal exit, peak 69.75°C, 67/67 files, removal and restoration.

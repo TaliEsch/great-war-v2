@@ -77,7 +77,7 @@ In [paired play](workers/P50-contract.md) both approaches have guards to limit e
 
 ### Deep Front
 
-**[Ornes test window](tools/runner/README.md).** Only P130c may use 65 minutes on `ac3764960244`. No fixture. Retire P130b. Restore the ordinary guard at exit.
+**[Ornes test window](tools/runner/README.md).** Only P130c may use 65 minutes on `ac3764960244`. No fixture. Retire P130b. Restore the ordinary guard at exit. An inspected [pre-input refusal](workers/P130-contract.md) may hand one step back to the operator. No retry after a send.
 
 **Display names.** Titles, previews and reports use the campaign town and zero-based advance count. Thionville Depth 0/1/2 correspond to internal 1/2/3 (opening/Bezonvaux/Ornes). Do not renumber save keys, pins or selector rows. `lead/strip-envelope` contains the unmerged title work.
 
