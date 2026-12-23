@@ -429,11 +429,70 @@ end
 
 -- May and June can have the very same local IDs. Only their actual packet
 -- headers and configuration distinguish a June save from the first one.
+local function detachment(confirm, rule, field, util)
+    local cfg = util.copy(field)
+    cfg.ornes, cfg.turning = true, true
+    local function sample(id, x, y, staffed)
+        local turned = id ~= 2
+        local function row(n, u, v, joints)
+            local centre = n == id
+            local role = centre and turned and 'B03' or 'B'
+            local angle = role == 'B' and cfg.chain.south or cfg.chain.north
+            return rule.row(
+                n,
+                role,
+                'F1',
+                centre and '011' or '001',
+                centre and staffed or false,
+                u,
+                v,
+                angle,
+                centre and 401.5 or 800,
+                800
+            ) .. '#' .. joints
+        end
+        return {
+            row(1, 1460.0234375, -9179.9765625, '0:' .. id .. (turned and ':0' or ':1')),
+            row(id, x, y, turned and '0:1:0,1:3:1' or '0:3:1,1:1:0'),
+            row(3, 5300.03125, -9180.03125, '1:' .. id .. (turned and ':1' or ':0')),
+            rule.row(4, 'H', 'F1', '001', false, -7660, -9980, 90, 2000, 2000) .. '#',
+        }
+    end
+    local original = sample(2, 3380.03125, -9180.0078125)
+    local function offer()
+        local line, check = rule.detachment(original, cfg, util)
+        confirm(line[2].id == 2)
+        check('offer', original, 2)
+        check('order', original, 2)
+        return check
+    end
+    local function ready()
+        local check = offer()
+        local paid = sample(5, 3380.0625, -9179.9765625)
+        check('paid', paid, 5)
+        check('settled', paid, 5)
+        return check
+    end
+    local check, manned = ready(), sample(5, 3380.0625, -9179.9765625, true)
+    check('begin', manned, 5)
+    check('battle', manned, 5)
+    confirm(not pcall(check, 'battle', manned, 5))
+    manned[4] = nil
+    local ok, why = pcall(ready(), 'begin', manned, 5)
+    confirm(not ok and why:find('line changed'))
+    confirm(not pcall(offer(), 'paid', sample(5, 3380.078125, -9180), 5))
+    confirm(not pcall(offer(), 'paid', sample(2, 3380, -9180), 2))
+    confirm(not pcall(rule.detachment, sample(2, 3380, -9180.046875), cfg, util))
+    original[5] = original[2]:gsub('^2|', '7|')
+    confirm(not pcall(rule.detachment, original, cfg, util))
+end
+
 local function recovery(confirm, rule, cfg, util, build)
     local first = util.copy(cfg)
     first.northY = 12420
     first.recovery = true
     local field = rule.second(first, util)
+    detachment(confirm, rule, field, util)
     confirm(first.depth == 1 and not pcall(rule.second, field, util))
     local opening = build(rule, field)
     local deployment = util.copy(opening)

@@ -372,7 +372,7 @@ local function capture(s, turn, bind)
             for i, x in ipairs({ 3380, 1460.0234375, 5300.03125, -3819.96875 }) do
                 local ref =
                     create(s, s.a, 'FIRING_TRENCH_BASIC', x, -9179.9765625, 269.97802734375, false, true)
-                keys[ref.id], labels[i] = i, true
+                keys[assert(ref).id], labels[i] = i, true
             end
             local plan = { [101] = 401.5 }
             env.require('MapScripts.V2_TESTWound')('restore', 101, 401.5, plan)

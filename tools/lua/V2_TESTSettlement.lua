@@ -59,7 +59,7 @@ end
 
 -- Both restart shortcuts bind each independently observed closing AND
 -- opening packet, in addition to re-encoding every saved row.
-local function source(saved, june, ticket, july)
+function settlement.source(saved, june, ticket, july)
     assert(ticket == 'R32_2', 'wrong June ticket')
     local function recorded(entry, a, b)
         assert(entry.before:sub(-#a) == a and entry.after:sub(-#b) == b, 'wrong source rows')
@@ -182,7 +182,7 @@ function settlement.resume(link, onward, receipt, runtime, root, saved, returned
                 return result
             end
             if cfg.turning then
-                source(saved, june, ticket, entry)
+                settlement.source(saved, june, ticket, entry)
             end
             matched(label)
             stage('m3.open', start)
@@ -190,7 +190,7 @@ function settlement.resume(link, onward, receipt, runtime, root, saved, returned
         else
             if not returned then
                 assert(not cfg.turning, 'missing July')
-                source(saved, june, ticket)
+                settlement.source(saved, june, ticket)
                 matched(tag)
             end
             rule.advance(prior, second, util)

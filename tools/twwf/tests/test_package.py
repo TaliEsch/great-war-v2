@@ -2092,6 +2092,38 @@ class FinishTest(unittest.TestCase):
         self.assertEqual([k for k, v in files.items() if b"Set_Object_Health" in v], [folder + "V2_TESTWound.lua"])
         self.assertEqual([k for k, v in files.items() if b"Get_Trench_Links" in v], [folder + "V2_TESTLinks.lua"])
 
+    def test_about_preserves_the_ornes_save_identity_and_only_turns_on_bezonvaux(self):
+        with (
+            daily_workspace() as (rev, _),
+            patch.object(package, "_allied_instance", return_value="CAMPAIGN_STRATEGIC_ALLIES_01"),
+            patch("tools.maps.mapformat.advance.baked", return_value={}),
+        ):
+
+            def kit(mode):
+                out = package.WORK / mode.upper()
+                out.mkdir()
+                received = []
+                archive, _ = package.advance_archive(rev, out, received.append, mode=mode)
+                self.assertEqual(archive.name, f"V2-TEST-{mode}-{rev[:12]}.zip")
+                return package.readback(received[0])
+
+            control, turn = kit("ornes"), kit("about")
+            self.assertEqual(turn[META], control[META])
+            folder = package.LUA + "MapScripts/"
+            for side in "AC":
+                entry = folder + f"V2_Front{side}.lua"
+                self.assertEqual(turn[entry], control[entry])
+            b = turn[folder + "V2_FrontB.lua"]
+            self.assertLess(b.index(b"V2_TESTBreach"), b.index(b"V2_TESTLine"))
+            self.assertIn(b"V2_TESTLine'),order)", b)
+            self.assertTrue(b.rstrip().endswith(b"bind()"))
+            data = package.LUA + "V2/Mechanics/carryData.lua"
+            self.assertEqual(turn[data].replace(b" turning = true,", b""), control[data])
+            self.assertIn(b"turning = true,", turn[data])
+            self.assertIn(b"TEXT_V2_ABOUT_", turn[CSV])
+            with self.assertRaises(ValueError):
+                package._about(rev, turn)
+
     def test_landing_read_only(self):
         with patch.object(package, "_allied_instance", return_value="CAMPAIGN_STRATEGIC_ALLIES_01"):
             files = package.landing_files("HEAD")

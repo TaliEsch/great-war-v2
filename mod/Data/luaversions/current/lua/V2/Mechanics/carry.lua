@@ -1483,27 +1483,31 @@ function rule.detachment(rows, cfg, util)
         'wrong front'
     )
     local line, labels, original, occupied = {}, {}, {}, {}
-    local positions = { [1460.0234375] = 1, [3380] = 2, [5300.03125] = 3 }
-    local y = -9179.9765625
+    local chain = cfg.chain
+    local function near(work, x, y)
+        return math.abs(work.x - x) <= 0.04 and math.abs(work.rawY - y) <= 0.04
+    end
     for key, row in pairs(rows) do
         local work = assert(check(row, cfg, util), 'invalid settled work')
         assert(not occupied[work.id], 'duplicate work')
         occupied[work.id] = true
         original[key] = work
-        local i = positions[work.x]
-        if i and work.rawY == y then
-            assert(not line[i], 'duplicate site')
-            line[i], labels[i] = util.copy(work), key
+        local matched = false
+        for i, x in ipairs(chain.x) do
+            if near(work, x, chain.y) then
+                assert(not matched and not line[i], 'duplicate site')
+                line[i], labels[i], matched = util.copy(work), key, true
+            end
         end
     end
     local function expected(north, staffed, centre, u, v)
         local w, e = original[labels[1]], original[labels[3]]
         local a, b = north and 0 or 1, north and 1 or 0
         local function flank(work)
-            return rule.row(work.id, 'B', 'F1', '001', false, work.x, y, 269.97802734375, 800, 800)
+            return rule.row(work.id, 'B', 'F1', '001', false, work.x, work.rawY, chain.south, 800, 800)
         end
         local tag = north and 'B03' or 'B'
-        local angle = north and 90.022003173828125 or 269.97802734375
+        local angle = north and chain.north or chain.south
         local x = rule.row(centre, tag, 'F1', '011', staffed, u, v, angle, 401.5, 800)
         local west, east = a .. ':' .. w.id .. ':0', b .. ':' .. e.id .. ':1'
         return {
@@ -1513,7 +1517,8 @@ function rule.detachment(rows, cfg, util)
         }
     end
     assert(line[1] and line[2] and line[3], 'no captured line')
-    for key, row in pairs(expected(false, false, line[2].id, 3380, y)) do
+    local initial = original[labels[2]]
+    for key, row in pairs(expected(false, false, initial.id, initial.x, initial.rawY)) do
         assert(rows[key] == row, 'not the captured wound')
     end
     local function lineup(readings, target, staffed)
@@ -1521,7 +1526,7 @@ function rule.detachment(rows, cfg, util)
             if before.side == 'F1' then
                 local row = target[key] or before.line
                 local actual = readings[key]
-                if before.tag == 'H' and staffed then
+                if actual and before.tag == 'H' and staffed then
                     -- The headquarters can acquire its own stock garrison.
                     actual = actual:gsub('^(%d+|H|F1|%d%d%d|)1|', '%10|')
                 end
@@ -1541,23 +1546,21 @@ function rule.detachment(rows, cfg, util)
     return line,
         function(phase, readings, replacement)
             local wanted = pending
-            pending = nil
-            assert(wanted and wanted == phase, 'out of turn')
+            pending = ''
+            assert(nextPhase[wanted] or wanted == 'battle', 'spent order')
+            assert(wanted == phase, 'out of turn')
             local changed = phase ~= 'offer' and phase ~= 'order'
             local x = assert(check(readings[labels[2]], cfg, util), 'missing centre')
             assert(x.id == replacement, 'wrong replacement')
             if phase == 'paid' then
-                assert(
-                    not occupied[x.id] and math.abs(x.x - 3380) <= 0.04 and math.abs(x.rawY - y) <= 0.04,
-                    'bad turn'
-                )
+                assert(not occupied[x.id] and near(x, initial.x, initial.rawY), 'bad turn')
                 turned = x
             end
             local centre = turned or original[labels[2]]
             local staffed = phase == 'begin' or phase == 'battle'
             local target = expected(changed, staffed, centre.id, centre.x, centre.rawY)
             lineup(readings, target, staffed)
-            pending = nextPhase[phase]
+            pending = nextPhase[phase] or ''
         end
 end
 

@@ -82,7 +82,11 @@ local function authorize(t)
     local function commit(read, angle, price)
         assert(read == survey and price == 1 and angle == pivot.north, 'different quote')
         if t.campaign then
-            return turn(t)
+            local ok, why = pcall(turn, t)
+            if not ok then
+                stop(t, why)
+            end
+            return
         end
         show('X rehearsal / HOLD INPUT')
         local ok, why = pcall(pivot.replace, t, false)
@@ -176,12 +180,14 @@ local function install(t, prepare)
         fill()
         run(t, prepare)
     end
-    function SetObjectiveText(...)
-        setup(...)
+    local function prepared(...)
         t.hud = true
+        return ...
     end
-    function CTrenchPauseTimer(...)
-        timer(...)
+    function SetObjectiveText(...)
+        return prepared(setup(...))
+    end
+    local function elapsed(...)
         if t.stopped and t.trace and not t.busy then
             local trace = t.trace
             t.trace = nil
@@ -189,6 +195,10 @@ local function install(t, prepare)
         else
             run(t, tick, t)
         end
+        return ...
+    end
+    function CTrenchPauseTimer(...)
+        return elapsed(timer(...))
     end
     function GamePhaseStarted_Handler(data, ...)
         run(t, onPhase, t, data)

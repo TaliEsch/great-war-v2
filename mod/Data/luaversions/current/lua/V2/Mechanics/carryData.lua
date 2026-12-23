@@ -40,6 +40,7 @@
 ---@field roster boolean
 ---@field recovery boolean
 ---@field ornes boolean
+---@field chain {x:number[], y:number, south:number, north:number} Bezonvaux captured line
 ---@field turning? boolean Only the TEST July receiver.
 ---@field verdun boolean
 ---@field route V2CarryRoute
@@ -71,6 +72,8 @@ return {
     -- M1 Bezonvaux: 560 rows of 40, side margin 1,120, back strip 1,040.
     -- See docs/designs/map-layout.md. Inactive in the older projection controls.
     advance = 22400,
+    -- Nominal May strip translated by the advance. Each work snaps independently.
+    chain = { x = { 1460, 3380, 5300 }, y = -9180, south = 269.97802734375, north = 90.022003173828125 },
     clearX = 12540,
     clearY = -14480,
     -- Ornes: two paid French Basics, retained at full placement precision.

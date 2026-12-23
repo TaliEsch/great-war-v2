@@ -192,6 +192,8 @@ def _replay(root, reader, winner, scale, lua):
             else "second"
         )
         subprocess.run([lua, "tools/lua/ground.lua", paths[1], paths[0], field], cwd=pkg.ROOT, check=True)
+    if winner == "about":
+        subprocess.run([lua, "tools/lua/front_memory.lua", *paths, "about"], cwd=pkg.ROOT, check=True)
     if winner in {"approach", "sites", "joints"}:
         paths.reverse()
     subprocess.run(
