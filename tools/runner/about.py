@@ -1,4 +1,4 @@
-"""Offline P202 and P210 review pairs. P202 can verify July. P210 never uses a manual."""
+"""Offline P202 and P212 review pairs. P202 can verify July. P212 never uses a manual."""
 
 import inspect
 import re
@@ -36,14 +36,14 @@ def _line(script, prefix, replacement):
     return old._replace(script, line, replacement)
 
 
-OCCUPATION = "V2-TEST-occupation-25a508b0d870.zip"
-OCCUPATION_SEAL = "22fbe7c1d69fb3329f48e0ffa080b24900e18da9946806c32cb488bd167fc798"
+OCCUPATION = "V2-TEST-occupation-1b91a082685d.zip"
+OCCUPATION_SEAL = "d8270d4a1a36a435d94a15e4a022079744b7d3fd83145eaef5eaa92d3098b96c"
 FRESH = """[[ $expected == @seal@ ]] || exit 2
-[[ ${run##*/} =~ ^P210[a-c]$ && $mode == --carryover-test && $minutes == 90 ]] || exit 2
+[[ ${run##*/} =~ ^P212[a-c]$ && $mode == --carryover-test && $minutes == 90 ]] || exit 2
 """
 NO_LOAD = """
 def watch_seconds(step, run, argv):
-    require(step == 4 and re.fullmatch('P210[a-c]', run.name))
+    require(step == 4 and re.fullmatch('P212[a-c]', run.name))
     require(len(argv) == 7 and argv[2] == b'--mod' and argv[3].split(b'/')[-1] == b'@archive@')
     require(argv[4:] == [b'--carryover-test', b'90', b''])
     return (int(argv[5]) + 20) * 60
@@ -53,7 +53,7 @@ def watch_seconds(step, run, argv):
 
 def occupation(session, extension):
     """Fresh German campaign only. No fixture operations or changes to game-fixture."""
-    return _guards(session, extension, (OCCUPATION, OCCUPATION_SEAL, "P210[a-c]", FRESH, NO_LOAD))
+    return _guards(session, extension, (OCCUPATION, OCCUPATION_SEAL, "P212[a-c]", FRESH, NO_LOAD))
 
 
 def guards(session, extension):
@@ -64,7 +64,7 @@ def guards(session, extension):
 def _guards(session, extension, policy):
     archive, seal, series, binding, deadline = policy
     require((digest(session), digest(extension)) == (listed.SESSION, old.EXTENSION))
-    require(series in ("P202[a-f]", "P210[a-c]"))
+    require(series in ("P202[a-f]", "P212[a-c]"))
     label = "about" if series == "P202[a-f]" else "occupation"
     require(re.fullmatch("[a-f0-9]{64}", seal) and re.fullmatch(rf"V2-TEST-{label}-[a-f0-9]{{12}}\.zip", archive))
     raw, watch = old._pair(session.decode(), extension.decode())
