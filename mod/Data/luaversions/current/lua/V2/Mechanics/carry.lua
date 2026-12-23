@@ -1516,6 +1516,26 @@ function rule.detachment(rows, cfg, util)
     for key, row in pairs(expected(false, false, line[2].id, 3380, y)) do
         assert(rows[key] == row, 'not the captured wound')
     end
+    local function compare(readings, target, staffed)
+        for key, before in pairs(original) do
+            if before.side == 'F1' then
+                local row = target[key] or before.line
+                local actual = readings[key]
+                if before.tag == 'H' and staffed then
+                    -- The headquarters can acquire its own stock garrison.
+                    actual = actual:gsub('^(%d+|H|F1|%d%d%d|)1|', '%10|')
+                end
+                assert(actual == row, 'line changed')
+            end
+        end
+        for key, row in pairs(readings) do
+            local old = assert(original[key], 'extra work')
+            if old.side == 'F2' then
+                local live = assert(check(row, cfg, util), 'invalid defender')
+                assert(live.id == old.id and live.side == 'F2', 'changed defender')
+            end
+        end
+    end
     local nextPhase = { offer = 'order', order = 'paid', paid = 'settled', settled = 'begin', begin = 'battle' }
     local pending, turned = 'offer', nil
     return line,
@@ -1534,26 +1554,9 @@ function rule.detachment(rows, cfg, util)
                 turned = x
             end
             local centre = turned or original[labels[2]]
-            local target =
-                expected(changed, phase == 'begin' or phase == 'battle', centre.id, centre.x, centre.rawY)
-            for key, before in pairs(original) do
-                if before.side == 'F1' then
-                    local row = target[key] or before.line
-                    local actual = readings[key]
-                    if before.tag == 'H' and (phase == 'begin' or phase == 'battle') then
-                        -- The headquarters can acquire its own stock garrison.
-                        actual = actual:gsub('^(%d+|H|F1|%d%d%d|)1|', '%10|')
-                    end
-                    assert(actual == row, 'line changed')
-                end
-            end
-            for key, row in pairs(readings) do
-                local old = assert(original[key], 'extra work')
-                if old.side == 'F2' then
-                    local live = assert(check(row, cfg, util), 'invalid defender')
-                    assert(live.id == old.id and live.side == 'F2', 'changed defender')
-                end
-            end
+            local staffed = phase == 'begin' or phase == 'battle'
+            local target = expected(changed, staffed, centre.id, centre.x, centre.rawY)
+            compare(readings, target, staffed)
             pending = nextPhase[phase]
         end
 end

@@ -700,29 +700,33 @@ local function fire()
     s.loss(event)
     confirm(s.hit and s.hit:find('tick=2 X=105 rifle=401 source=403 company=402 victim=402', 1, true), s.stop)
 end
+local function buy(fault)
+    local s = start(fault, true)
+    confirm(s.menu and s.last == 'X quoted / 80', s.stop or fault)
+    s.answer('TURN')
+    confirm(s.sales == 0 and s.charges == 0)
+    local function disturb()
+        s.objects[104].hp = 799
+    end
+    if fault == 'order' then
+        disturb()
+    elseif fault == 'during' then
+        local sale = s.env.V2Engine.Remove_Structure
+        s.env.V2Engine.Remove_Structure = function(id)
+            disturb()
+            return sale(id)
+        end
+    end
+    s.answer('TURN_CONFIRM')
+    if fault == 'settlement' then
+        disturb()
+    end
+    s.wait(10)
+    return s
+end
 local function inherited()
     for _, fault in ipairs({ 'order', 'during', 'settlement', 'release', 'good' }) do
-        local s = start(fault, true)
-        confirm(s.menu and s.last == 'X quoted / 80', s.stop or fault)
-        s.answer('TURN')
-        confirm(s.sales == 0 and s.charges == 0)
-        local function disturb()
-            s.objects[104].hp = 799
-        end
-        if fault == 'order' then
-            disturb()
-        elseif fault == 'during' then
-            local sale = s.env.V2Engine.Remove_Structure
-            s.env.V2Engine.Remove_Structure = function(id)
-                disturb()
-                return sale(id)
-            end
-        end
-        s.answer('TURN_CONFIRM')
-        if fault == 'settlement' then
-            disturb()
-        end
-        s.wait(10)
+        local s = buy(fault)
         confirm(not s.release and s.sales == (fault == 'order' and 0 or 1), fault)
         if fault == 'order' or fault == 'during' then
             confirm(s.stop and s.charges == 0, fault)

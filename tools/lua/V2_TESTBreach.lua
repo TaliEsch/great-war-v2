@@ -39,7 +39,7 @@ local function player(side, human, faction)
     assert(PGGame.Get_Player_Currency(ref) == n, 'different balances')
     return n, ref
 end
-local function check(t, label)
+local function field(t)
     assert(
         not PG.IsLoad and Get_Is_Campaign() == t.campaign and Get_Instance_Name():upper() == t.fieldName,
         'wrong field'
@@ -49,6 +49,9 @@ local function check(t, label)
             or t.deploying and MapData.CurrentModeStringCheck == (t.campaign and 'CAMPAIGN' or 'SKIRMISH'),
         'outside deployment'
     )
+end
+local function check(t, label)
+    field(t)
     local funds, a = player(MapData.SideAInfo, true, 'Faction1')
     local enemy, b = player(MapData.SideBInfo, false, 'Faction2')
     if not t.a then
@@ -151,7 +154,7 @@ local function tick(t)
         end
     end
 end
-local function phase(t, data)
+local function onPhase(t, data)
     local name = data.PhaseName
     if name == 'GAME_PHASE_TACTICAL_PRE_BATTLE_INIT' and not t.deploying and not t.init then
         t.init = true
@@ -188,7 +191,7 @@ local function install(t, prepare)
         end
     end
     function GamePhaseStarted_Handler(data, ...)
-        run(t, phase, t, data)
+        run(t, onPhase, t, data)
         return start(data, ...)
     end
     function ServerTacticalStrategicScriptEvent_Handler(data, ...)
