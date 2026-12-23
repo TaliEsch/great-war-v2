@@ -176,6 +176,8 @@ def capture(stack, fixtures, name, folder, snapshot: Snapshot):
     build, zip_hash = snapshot.binding_key
     require(folder is not None, "no new save")
     save = select_new(folder, snapshot.previous)
+    if os.environ.get("TWWF_KEEP_MANUAL") == "1":
+        require(save.endswith(".sav") and not save.upper().endswith("_AUTO.SAV"), "manual slot required")
     temp = ".capture-" + secrets.token_hex(16)
     with ExitStack() as cleanup:
         os.mkdir(temp, 0o700, dir_fd=fixtures)

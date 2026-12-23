@@ -65,7 +65,10 @@ echo log-capture; [[ ${FAIL:-} != logs ]]""",
         self.fake("steam", "echo launch >>events")
         self.fake("game-markers", ":")
         self.fake("real-game-mod", 'echo "$1" >>events; [[ $1 != "${FAIL:-}" ]]')
-        self.fake("game-fixture", 'echo "$1" >>events; [[ $1 != "${FAIL:-}" ]]')
+        self.fake(
+            "game-fixture",
+            '[[ $1 != capture || ${TWWF_KEEP_MANUAL:-} == 1 ]] || exit 2; echo "$1" >>events; [[ $1 != "${FAIL:-}" ]]',
+        )
         self.fake(
             self.home / "setup/twwf-userdata-guard.sh",
             """echo "$1" >>events

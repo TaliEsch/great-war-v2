@@ -238,6 +238,16 @@ class GuardedFixture(unittest.TestCase):
         for path in (settings, cache):
             self.assertEqual(path.read_bytes(), b"unchanged")
 
+    def test_retained_capture_requires_a_registrable_manual_save(self):
+        keep = self.env | {"TWWF_KEEP_MANUAL": "1"}
+        for name in ("only_AuTo.sav", "only_AUTO.SAV"):
+            other = self.save.rename(self.slots / name)
+            self.call("capture", env=keep)
+            self.assertFalse(self.meta.parent.exists())
+            other.rename(self.save)
+        self.call("capture", 0, env=keep)
+        self.assertTrue(self.meta.is_file())
+
     def test_single_auto_and_absent_save_directory(self):
         auto = self.slots / "new_AUTO.sav"
         self.save.rename(auto)

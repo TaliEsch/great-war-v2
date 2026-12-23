@@ -291,7 +291,7 @@ launched=0
 echo 'game ended: closed'
 if [[ $mode == --capture-fixture ]]; then
     admit
-    if "$D/game-fixture" capture "$name" "$zip" >/dev/null && "$guard" register "$name" >/dev/null; then
+    if TWWF_KEEP_MANUAL=1 "$D/game-fixture" capture "$name" "$zip" >/dev/null && "$guard" register "$name" >/dev/null; then
         echo "fixture capture: $name verified for $expected"
     else echo 'fixture unavailable'; exit 6; fi
 fi
