@@ -99,8 +99,16 @@ local south = 'V2_THIONVILLE_EXT_SLICE2_ALLIED_1916'
 local north = 'V2_THIONVILLE_EXT_SLICE3_ALLIED_1916'
 local other = 'FAR_20X25_MAP_02_000_ALLIED_1916'
 local function result(instance, x, y, before, after, tag)
-    return { instance = instance, region = 32, age = 19, x = x, y = y, before = before, after = after, tag = tag
-        or 'B03' }
+    return {
+        instance = instance,
+        region = 32,
+        age = 19,
+        x = x,
+        y = y,
+        before = before,
+        after = after,
+        tag = tag or 'B03',
+    }
 end
 
 local function history()
@@ -157,7 +165,17 @@ local function refusals(confirm, visit, bind)
     end
     visit(south, 'reuse', -2, hits)
     visit(south, 'lost', -3, hits)
-    for _, fault in ipairs({ 'late', 'throw', 'nil', 'class', 'snap', 'stale', 'absent', 'rotation', 'sentinel' }) do
+    for _, fault in ipairs({
+        'late',
+        'throw',
+        'nil',
+        'class',
+        'snap',
+        'stale',
+        'absent',
+        'rotation',
+        'sentinel',
+    }) do
         visit(south, fault, -1, hits)
     end
     local function reject(leaf, fault, facts)
