@@ -461,4 +461,52 @@ class Turn(Sandbox):
             about.guards(b"other", b"other")
 
 
-load_tests = registered(July, Listed, Turn)
+class Occupation(Sandbox):
+    fresh = ("--carryover-test", "90")
+
+    def setUp(self):
+        super().setUp()
+        self.kit = self.host / about.OCCUPATION
+        self.kit.write_bytes(KIT)
+        with (
+            patch.object(ids, "EXTENSION", ids.digest(TURN_EXTENSION)),
+            patch.object(listed, "SESSION", ids.digest(TURN_SESSION)),
+            patch.object(about, "OCCUPATION_SEAL", ids.digest(KIT)),
+        ):
+            script, extension = about.occupation(TURN_SESSION, TURN_EXTENSION)
+        self.session.write_bytes(script)
+        self.session.chmod(0o500)
+        self.compile_watch(extension)
+        self.watch["pin_bytes"] = self.pin.read_bytes()
+
+    def test_fresh(self):
+        for suffix in "abc":
+            self.assertEqual(self.enter("P210" + suffix, self.fresh, 0)(), 6601)
+        self.assertFalse(self.exe.exists())
+        self.assertFalse(self.july.exists())
+        with self.assertRaises(ValueError):
+            about.occupation(b"other", b"other")
+
+    def test_no_fixture(self):
+        for run, args in [
+            ("P210d", self.fresh),
+            ("P202d", self.fresh),
+            ("P210", self.fresh),
+            ("P210a", Turn.load),
+            ("P210b", ("--carryover-capture", NEW, "90")),
+            ("P210a", ("--carryover-test", "30")),
+            ("P210a", ("--carryover-test", "90", "90")),
+            ("P210a", ("--carryover-check", "90")),
+        ]:
+            with self.assertRaises(ValueError):
+                self.enter(run, args, 2)()
+        with self.assertRaises(ValueError):
+            self.enter("P210a", self.fresh, 2, kit=self.host / about.ARCHIVE)()
+        self.watch["pin_bytes"] = (about.SEAL + "\\n").encode()
+        with self.assertRaises(ValueError):
+            self.enter("P210c", self.fresh, 2, seal=about.SEAL)()
+        self.watch["operation"] = "remove"
+        self.assertEqual(self.watch["main"](), 6601)
+
+
+load_tests = registered(July, Listed, Turn, Occupation)
