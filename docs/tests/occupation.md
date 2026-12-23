@@ -18,3 +18,7 @@ The player chose East and confirmed the quoted price. The replacement faced sout
 P212 repeats the same orders only after a separate review replaces the P210 runner window. A late release with a dead handle reproduces the same stop offline. P212 logs any such release and identifies each missing object by role to check that explanation. The release no longer needs a live trench. It cannot choose, cancel or pay. A changed selection before sale still cancels. Keep hands off after Continue until the paid prompt. On a halt, record “HUD halt” in the phase log. Use “STOP” there only to request shutdown.
 
 P212 seal from `python3 -B -m tools.finish --TEST occupation` on `1b91a082685d6d36a8c65c479521bf8a0aca5440`: `V2-TEST-occupation-1b91a082685d.zip` · SHA-256 `d8270d4a1a36a435d94a15e4a022079744b7d3fd83145eaef5eaa92d3098b96c`. The offline check matched all 74 packaged hashes. This identifies the build, not a play result.
+
+## 23 Dec · P212a partial
+
+Gemini and Claude confirmed the player chose East, turned it from 90.02° to 269.98° on the same site and paid once (1125→1124, French 1435 unchanged). It kept 317.5/800 at settlement. Company 2401 occupied replacement 2398 at Begin and was visible in battle. **Fault:** the work read 800/800 at Begin. The strict observer stopped, so there is no tick 60 or closing census. The reset time and cause are unknown. No P212 retry. [P211](holdline.md) carries both missing checks.
