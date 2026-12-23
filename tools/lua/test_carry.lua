@@ -487,9 +487,15 @@ local function detachment(confirm, rule, field, util)
     manned[4] = nil
     local ok, why = pcall(ready(), 'begin', manned, 5)
     confirm(not ok and why:find('line changed'))
-    confirm(not pcall(offer(), 'paid', sample(5, 3380.078125, -9180), 5))
+    local moved = sample(5, 3380.078125, -9180)
+    for i = 1, 3 do
+        moved[i] = moved[i]:gsub('#.*$', '#')
+    end
+    local refused, reason = pcall(offer(), 'paid', moved, 5)
+    confirm(not refused and reason:find('bad turn'))
     confirm(not pcall(offer(), 'paid', sample(2, 3380, -9180), 2))
-    confirm(not pcall(rule.detachment, sample(2, 3380, -9180.046875), cfg, util))
+    confirm(pcall(rule.detachment, sample(2, 3380, -9180.046875), cfg, util))
+    confirm(not pcall(rule.detachment, sample(2, 3380, -9180.109375), cfg, util))
     original[5] = original[2]:gsub('^2|', '7|')
     confirm(not pcall(rule.detachment, original, cfg, util))
 end

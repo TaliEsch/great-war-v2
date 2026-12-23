@@ -1484,8 +1484,8 @@ function rule.detachment(rows, cfg, util)
     )
     local line, labels, original, occupied = {}, {}, {}, {}
     local chain = cfg.chain
-    local function near(work, x, y)
-        return math.abs(work.x - x) <= 0.04 and math.abs(work.rawY - y) <= 0.04
+    local function near(work, x, y, margin)
+        return math.abs(work.x - x) <= margin and math.abs(work.rawY - y) <= margin
     end
     for key, row in pairs(rows) do
         local work = assert(check(row, cfg, util), 'invalid settled work')
@@ -1494,7 +1494,9 @@ function rule.detachment(rows, cfg, util)
         original[key] = work
         local matched = false
         for i, x in ipairs(chain.x) do
-            if near(work, x, chain.y) then
+            -- Identify a site, not a movement. Muster already checked arrival
+            -- against the previous measurement, not these rounded grid points.
+            if near(work, x, chain.y, 0.1) then
                 assert(not matched and not line[i], 'duplicate site')
                 line[i], labels[i], matched = util.copy(work), key, true
             end
@@ -1553,7 +1555,7 @@ function rule.detachment(rows, cfg, util)
             local x = assert(check(readings[labels[2]], cfg, util), 'missing centre')
             assert(x.id == replacement, 'wrong replacement')
             if phase == 'paid' then
-                assert(not occupied[x.id] and near(x, initial.x, initial.rawY), 'bad turn')
+                assert(not occupied[x.id] and near(x, initial.x, initial.rawY, 0.04), 'bad turn')
                 turned = x
             end
             local centre = turned or original[labels[2]]
