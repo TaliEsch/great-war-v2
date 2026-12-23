@@ -19,21 +19,6 @@
 local names = { A = 'FIRING_TRENCH_ADVANCED', B = 'FIRING_TRENCH_BASIC' }
 local factions = { F1 = 'Faction1', F2 = 'Faction2' }
 
--- Only the measured east-west footprint. Don't round an oblique angle or
--- assume that adding 180 gives the native orientation of the opposite work.
-local function opposite(w, heading, card)
-    local north, south = card.north, card.south
-    if w.occupied ~= false or w.maximum ~= 800 or not (w.hp > 0 and w.hp <= w.maximum) then
-        return
-    end
-    local base = w.tag:match('^([AB])')
-    if base and heading == 'north' and w.angle == south and w.tag == base then
-        return base .. '03', north
-    end
-    if base and heading == 'south' and w.angle == north and w.tag == base .. '03' then
-        return base, south
-    end
-end
 local function typeName(tag)
     return names[tag:sub(1, 1)] .. (#tag == 1 and '' or '_03')
 end
@@ -317,7 +302,7 @@ local function selectWork(t, player, id)
     if not w or t.used[id] or w.side ~= t.seat.side then
         return
     end
-    local tag, angle = opposite(w, t.seat.heading, t.card)
+    local tag, angle = t.carry.opposite(w, t.seat.heading, t.card)
     if not tag then
         return
     end
@@ -424,7 +409,7 @@ end
 ---@param enabled boolean # No entry enables this pilot.
 ---@param host V2TurnHost
 ---@param handover {player:integer, side:string, heading:string, works:table<integer,table>}
----@param carry table # Public ends and row helpers only, never its state.
+---@param carry table # Public opposite, ends and row helpers only, never its state.
 ---@param runtime V2Runtime
 ---@return table?
 local function open(enabled, host, handover, carry, runtime)

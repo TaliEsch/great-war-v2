@@ -413,6 +413,23 @@ local function stock(t, confirm)
         confirm(s.stops == 1 and s.reason:find('not connector') and s.offers == 0)
     end
 end
+-- A pose that would qualify must still be refused if custody says no.
+local function veto(t, player)
+    local carry, calls = t.carry, 0
+    t.carry = {
+        row = carry.row,
+        ends = carry.ends,
+        opposite = function(work, heading, card)
+            calls = calls + 1
+            t.confirm(card == player and heading == 'south' and carry.opposite(work, heading, card) == 'B')
+            return nil
+        end,
+    }
+    local s = setup(t, true, 'unlinked')
+    t.carry = carry
+    s.select()
+    t.confirm(calls == 1 and s.offers == 0 and s.stops == 0 and s.sales == 0)
+end
 local function bundles(t, rule, player, control)
     local rt, confirm = t.rt, t.confirm
     confirm(rule.valid({}, player, 0, rt.util))
@@ -453,6 +470,7 @@ return function(confirm, fixture, source)
     }
     confirm(not t.turn.open(false) and not t.turn.open(nil))
     bundles(t, rule, player, lib('Mechanics/parapetData'))
+    veto(t, player)
     orders(t, false)
     orders(t, true)
     restoration(t, confirm)
