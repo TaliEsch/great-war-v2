@@ -20,7 +20,7 @@ local function prepare(runtime, fetch)
 end
 
 ---@param fetch fun(name: string): any
----@param name 'salvage'|'offset'|'carry'|'parapet'|'entrench'
+---@param name 'salvage'|'offset'|'carry'|'parapet'|'entrench'|'craters'
 function settlement.start(fetch, name)
     local key = 'V2.Mechanics.' .. name
     local cfg = fetch(key .. 'Data')

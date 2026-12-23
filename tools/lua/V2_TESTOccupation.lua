@@ -1,0 +1,392 @@
+-- P210. A human signal, never a scripted selection. No entry on load.
+local bootstrap = require('MapScripts.V2_TESTSettlement')
+local stock = require('MapScripts.V2_TESTPivot')
+local beach = require('MapScripts.V2_TESTBeach')
+local wound = require('MapScripts.V2_TESTWound')
+local _, _, census = require('MapScripts.V2_TESTCarry')(nil, nil, nil, nil, nil, 'recovery')
+local function log(t, text)
+    assert(t.link.Log('INFO', 'Occupation ' .. text) == true, 'no receipt')
+end
+local function show(text)
+    stock.message(Misc, Phase01_ObjectiveObjects.Bonus_02.Obj, text)
+end
+local function stop(t, why)
+    if not t.stopped then
+        t.stopped = true
+        pcall(log, t, 'STOP ' .. tostring(why):sub(1, 100))
+        pcall(show, 'STOP - do not Begin')
+    end
+end
+local function run(t, fn, ...)
+    if not t.stopped then
+        local ok, err = pcall(fn, t, ...)
+        if not ok then
+            stop(t, err)
+        end
+    end
+end
+local function id(ref)
+    assert(ref and PGGame.Is_Object_Valid(ref) == true, 'missing object')
+    local n = PGGame.Get_Object_ID(ref)
+    assert(n and n >= 1 and n < 2 ^ 31 and n == math.floor(n) and n ~= 32767, 'invalid object')
+    assert(PGGame.Get_Object_By_ID(n) == ref, 'stale object')
+    return n
+end
+local function occupant(t)
+    local w = t.paid
+    local x = assert(PGGame.Get_Object_By_ID(w.id), 'missing garrison site')
+    assert(id(x) == w.id and id(PGGame.Get_Object_Owner_Player(x)) == t.seat.player, 'lost trench')
+    assert(
+        PGGame.Get_Object_Type_Name(x):upper() == 'FIRING_TRENCH_BASIC'
+            and PGGame.Get_Object_Facing(x) == w.angle,
+        'not south'
+    )
+    local set = assert(PGGame.Create_ObjectSet(), 'no set')
+    PGGame.Get_Companies_Occupying_Trench(x, set)
+    local found
+    for ref in PGGame.ObjectSet_Values(set) do
+        assert(not found and PGGame.Get_Trench_Occupied_By_Company(ref) == x, 'ambiguous occupant')
+        assert(
+            id(PGGame.Get_Object_Owner_Player(ref)) == t.seat.player
+                and PGGame.Get_Object_Type_Name(ref):upper() == 'COMPANY_INFANTRY_GERMAN',
+            'not German rifles'
+        )
+        found = id(ref)
+    end
+    assert(t.link.Get_Trench_Occupied(w.id) == (found ~= nil), 'garrison mismatch')
+    return found
+end
+local function prompt(t)
+    local man = occupant(t)
+    if man ~= t.rifles or not t.prompted then
+        local east = t.sold == t.east
+        local where = east and 'East ' or 'West '
+        local empty = east and ' empty / man 980,14020' or ' empty / man -3820,12420'
+        local text = where .. t.paid.id .. (man and ' R' .. man .. ' Begin' or empty)
+        log(t, text)
+        show(text)
+        t.rifles, t.prompted = man, true
+    end
+end
+local function scatter(t, frame)
+    local facts = {}
+    for _, site in ipairs(frame.sites.works) do
+        local w = site.original
+        facts[#facts + 1] = {
+            instance = frame.cfg.instance,
+            region = frame.cfg.region,
+            age = frame.cfg.age,
+            tag = w.tag,
+            x = w.x,
+            y = w.rawY,
+            before = w.hp,
+            after = site.final.hp,
+        }
+    end
+    local rt = bootstrap.start(require, 'craters')
+    local place = require('MapScripts.V2_Craters')(rt, function()
+        return t.deploy and not t.stopped
+    end)
+    return place(facts)
+end
+local function report(t, phase)
+    local cfg = t.field
+    local rows = census(t.link, t.read, t.runtime, cfg, t.links, t.baseline)
+    if not rows then
+        log(t, phase .. ' short')
+        return nil
+    end
+    log(t, phase .. ' rows=' .. #rows)
+    for i, row in ipairs(rows) do
+        log(t, phase .. ' ' .. i .. ' ' .. row)
+    end
+    return {
+        instance = cfg.instance,
+        region = cfg.region,
+        age = cfg.age,
+        depth = cfg.depth,
+        previous = cfg.previous,
+        rows = rows,
+        count = #rows,
+    }
+end
+local function settlement(t, packet)
+    -- Dead sockets may truncate a Building scan even after both commands.
+    -- A missing row is inconclusive, never permission to charge for the turn.
+    local seen = {}
+    for _, line in ipairs(packet.rows) do
+        local n = assert(tonumber(line:match('^(%d+)|')), 'bad work')
+        assert(not seen[n] and n ~= t.sold, 'stale enumeration')
+        seen[n] = line
+    end
+    for old in pairs(t.seat.works) do
+        local n = old == t.sold and t.new or old
+        if not seen[n] then
+            log(t, 'short settlement missing ' .. n)
+            return nil
+        end
+    end
+    for _, line in ipairs(packet.rows) do
+        for label in line:gmatch(':(%d+):') do
+            local peer = tonumber(label)
+            assert(peer ~= t.sold, 'retired peer')
+            if not seen[peer] then
+                log(t, 'short settlement peer ' .. label)
+                return nil
+            end
+        end
+    end
+    return seen
+end
+local function survey(t)
+    local packet = report(t, t.sold and 'settle' or 'check')
+    if not packet then
+        return nil
+    end
+    if not t.sold then
+        return t.seat.survey(packet)
+    end
+    local seen = settlement(t, packet)
+    if not seen then
+        return nil
+    end
+    return t.seat.survey(packet, t.sold, { id = t.new, line = seen[t.new] }, t.turned)
+end
+-- The AI may spend between callbacks. Compare its purse across each native
+-- write only; the player's original quote stays locked throughout settlement.
+local function write(t, operation, ...)
+    local _, _, other = beach.balances(false, 1, true)
+    local before = PGGame.Get_Player_Supply(other)
+    local value, why = operation(...)
+    local _, _, after = beach.balances(false, 1, true)
+    assert(after == other and PGGame.Get_Player_Supply(after) == before, 'foreign charge')
+    log(t, 'unchanged opposite supply=' .. before)
+    return value, why
+end
+local function host(t, ask, plan)
+    local function preview(name, player, x, y, angle)
+        local tag = name == 'FIRING_TRENCH_BASIC' and 'B' or 'B03'
+        local ok, kind, why, code =
+            ask(t.link, player, { original = { tag = tag, id = t.sold, x = x, angle = angle }, y = y })
+        assert(kind == name, 'unexpected design')
+        return ok, why, code
+    end
+    local function changed(old, w, turned)
+        assert(t.new == w.id and old == t.sold and turned == t.turned, 'mismatched receipt')
+        assert(t.seat.changed(old, w, turned), 'custody')
+        local amount = beach.balances(false, 1, true)
+        log(t, 'settled ' .. old .. ' -> ' .. w.line .. ' supply=' .. amount)
+        assert(turned, 'restored free')
+        t.paid, t.retired = w, nil
+        return true
+    end
+    return {
+        game = PGGame,
+        human = Is_Player_Human,
+        guard = function(locked)
+            local _, a = beach.balances(false, 1, true)
+            return not t.stopped
+                and t.deploy
+                and not t.paid
+                and id(a) == t.seat.player
+                and (not locked or t.hold)
+        end,
+        census = function()
+            return survey(t)
+        end,
+        stop = function(why)
+            stop(t, why)
+        end,
+        changed = changed,
+        health = t.link.Get_Object_Health,
+        occupied = t.link.Get_Trench_Occupied,
+        links = t.link.Get_Trench_Links,
+        show = function(card)
+            local amount = beach.balances(false, 1, true)
+            t.hold = true
+            log(t, 'quote ' .. card .. ' supply=' .. amount)
+            show('HOLD / answer the order only')
+            Misc.StartTacticalStrategicGameEvent(card)
+        end,
+        sell = function(n)
+            assert(t.seat.works[n] and not t.sold, 'wrong sale')
+            t.retired = PGGame.Get_Object_By_ID(n)
+            assert(id(t.retired) == n, 'sale identity')
+            t.sold = n
+            log(t, 'sell ' .. n)
+            return write(t, stock.sell, n)
+        end,
+        preview = preview,
+        place = function(player, name, x, y, angle)
+            local ref, why = write(t, stock.place, player, name, x, y, angle)
+            if ref then
+                t.new, t.turned = id(ref), name == 'FIRING_TRENCH_BASIC'
+                log(t, 'built ' .. t.new .. ' ' .. name)
+            end
+            return ref, why
+        end,
+        wound = function(n, hp)
+            assert(n == t.new and not plan[n], 'unexpected wound')
+            plan[n] = hp
+            write(t, wound, 'restore', n, hp, plan)
+            return true
+        end,
+        debit = function(player, price)
+            write(t, stock.debit, player, price)
+        end,
+    }
+end
+local function selected(t, data, active)
+    if not t.callbacks or not t.deploy or t.paid then
+        return
+    end
+    local player = id(data.Player)
+    if player ~= t.seat.player then
+        return
+    end
+    assert(data.IsSelected == active, 'uncertain selection')
+    -- Destruction can dispatch release after the engine has expired the handle.
+    -- Only this exact, previously validated reference is safe to name then.
+    local n = not active and t.retired and data.Object == t.retired and t.sold or id(data.Object)
+    log(t, (active and 'select ' or 'release ') .. player .. ' ' .. n)
+    if active then
+        t.callbacks.select(player, n)
+    else
+        t.callbacks.unselect(player, n)
+    end
+end
+local function tick(t)
+    if not t.callbacks or not t.deploy then
+        return
+    end
+    if not t.paid then
+        t.callbacks.tick()
+    end
+    if t.paid and not t.stopped then
+        prompt(t)
+    end
+end
+local function phase(t, data)
+    local name = data.PhaseName
+    if name == 'GAME_PHASE_TACTICAL_PRE_BATTLE_INIT' and not t.deploy and not t.closed then
+        return
+    end
+    if name == 'GAME_PHASE_TACTICAL_PRE_BATTLE' and not t.deploy and not t.closed then
+        t.deploy = true
+    else
+        t.closed, t.deploy = true, false
+        if t.callbacks then
+            t.callbacks.close()
+        end
+    end
+end
+local function answer(t, data)
+    if t.hold and not t.paid and t.deploy then
+        log(t, 'answer ' .. tostring(data.ScriptString):sub(1, 40))
+        t.callbacks.answer(data.StrategicEvent, data.ScriptString)
+        if data.ScriptString == 'V2_REVERSE_KEEP_CONFIRM' then
+            stop(t, 'kept')
+        end
+    end
+end
+local function install(t)
+    local start, signal, timer =
+        GamePhaseStarted_Handler, ServerTacticalStrategicScriptEvent_Handler, CTrenchPauseTimer
+    function GamePhaseStarted_Handler(data, ...)
+        run(t, phase, data)
+        return start(data, ...)
+    end
+    function ServerTacticalStrategicScriptEvent_Handler(data, ...)
+        run(t, answer, data)
+        return signal(data, ...)
+    end
+    local function after(...)
+        run(t, tick)
+        return ...
+    end
+    function CTrenchPauseTimer(...)
+        return after(timer(...))
+    end
+    assert(
+        Register_Global_Signal('ObjectSelected', function(data)
+            run(t, selected, data, true)
+        end),
+        'no ObjectSelected'
+    )
+    assert(
+        Register_Global_Signal('ObjectUnselected', function(data)
+            run(t, selected, data, false)
+        end),
+        'no ObjectUnselected'
+    )
+end
+local function inspect(t, label)
+    assert(t.closed and t.paid and t.rifles and not t.stopped, 'no manned receipt')
+    local packet = assert(report(t, label), 'short battle')
+    if label == 'begin' then
+        local captured = t.seat.begin(packet)
+        assert(captured[t.paid.id] and captured[t.paid.id].occupied, 'empty opening')
+        t.begin = true
+    else
+        assert(t.begin, 'missed Begin')
+        t.rule.fieldworks(packet, t.field, t.runtime.util)
+    end
+    if label ~= 'closing' then
+        assert(occupant(t) == t.rifles, 'missing company')
+        log(t, label .. ' manned ' .. t.paid.id .. ' rifles=' .. t.rifles)
+    end
+    log(t, label .. ' complete')
+end
+local function scenery(t, frame)
+    local ran, ok, count = pcall(scatter, t, frame)
+    log(
+        t,
+        'craters ' .. (ran and ok and 'placed ' or 'not confirmed ') .. tostring(ran and count or ok):sub(1, 80)
+    )
+end
+local function setup(t, frame, read, links, baseline, seat, ask, plan)
+    assert(
+        t.deploy and not t.stopped and not t.seat and seat.side == 'F2' and seat.heading == 'south',
+        'wrong phase'
+    )
+    t.seat, t.read, t.links, t.baseline = seat, read, links, baseline
+    t.runtime, t.link = frame.runtime, frame.link
+    t.rule = t.runtime.modules[1].rule
+    t.field = t.rule.receiving(frame.cfg, t.runtime.util)
+    for n, w in pairs(seat.works) do
+        log(t, 'captured ' .. w.line)
+        if math.abs(w.x - 980) < 1 and math.abs(w.rawY - 14020) < 1 then
+            assert(not t.east and w.tag == 'B03' and w.hp <= 317.5, 'wrong east')
+            t.east = n
+        end
+    end
+    assert(t.east and survey(t)[t.east], 'no east')
+    scenery(t, frame)
+    local rt = bootstrap.start(require, 'parapet')
+    local callbacks = require('V2.Turn').open(true, host(t, ask, plan), seat, t.rule, rt)
+    assert(t.link.On_Before_Cache_Tactical(function()
+        run(t, inspect, 'closing')
+    end) == true, 'no closure')
+    show('Select east ' .. t.east .. ' at 980,14020')
+    log(t, 'ready ' .. t.east)
+    t.callbacks = callbacks
+    return function(label)
+        run(t, inspect, label)
+    end
+end
+return function()
+    local t = {}
+    return {
+        setup = function(...)
+            local ok, inspect_order = pcall(setup, t, ...)
+            if not ok then
+                stop(t, inspect_order)
+                error(inspect_order)
+            end
+            return inspect_order
+        end,
+        bind = function()
+            install(t)
+        end,
+    }
+end

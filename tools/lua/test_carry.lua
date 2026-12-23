@@ -1028,6 +1028,15 @@ local function shared_cases(confirm, rule, graph, util, packet)
 end
 
 -- Here the campaign depth falls but the count of battles still increases.
+local function receiving_checks(confirm, rule, cfg, util, report, seat)
+    local field = rule.receiving(cfg, util)
+    confirm(field ~= cfg and field.previous == 1 and cfg.previous == 0 and field.depth == 1 and cfg.depth == 2)
+    confirm(#rule.fieldworks(report, field, util) == 4 and not pcall(rule.fieldworks, report, cfg, util))
+    local stale = util.copy(report)
+    stale.previous = 0
+    confirm(not pcall(rule.fieldworks, stale, field, util) and not pcall(seat.survey, stale))
+    return stale
+end
 local function reverse_delivery(confirm, rule, util, source)
     local cfg = util.copy(source)
     cfg.verdun, cfg.restart, cfg.controlHP = true, true, 317.5
@@ -1079,12 +1088,7 @@ local function reverse_delivery(confirm, rule, util, source)
     local _, _, _, seat = visit('settled', rows)
     confirm(seat.player == 12 and seat.side == 'F2' and seat.heading == 'south' and not seat.works[17])
     rows[2] = row(20, 'H', 'F1', cfg.nextX, cfg.nextY)
-    for i = 1, 2 do
-        local w = seat.works[i + 17]
-        rows[i + 2] = row(i + 20, 'B', 'F2', w.x, w.rawY, w.hp, cfg.chain.south)
-        confirm(seat.changed(w.id, { id = i + 20, line = rows[i + 2] }, true))
-    end
-    local measured = seat.begin({
+    local report = {
         region = 19,
         instance = cfg.route.finish,
         depth = 1,
@@ -1092,7 +1096,21 @@ local function reverse_delivery(confirm, rule, util, source)
         previous = 1,
         count = 4,
         rows = rows,
-    })
+    }
+    local stale = receiving_checks(confirm, rule, cfg, util, report, seat)
+    for i = 1, 2 do
+        local w = seat.works[i + 17]
+        local before = util.copy(report)
+        rows[i + 2] = row(i + 20, 'B', 'F2', w.x, w.rawY, w.hp, cfg.chain.south)
+        local proposed = { id = i + 20, line = rows[i + 2] }
+        confirm(not pcall(seat.survey, stale, w.id, proposed, true))
+        confirm(seat.survey(report, w.id, proposed, true)[proposed.id].hp == w.hp)
+        -- No debit receipt yet: the original deployment must still validate.
+        confirm(seat.survey(before)[w.id] and not pcall(seat.survey, report))
+        confirm(seat.changed(w.id, proposed, true) and seat.survey(report)[proposed.id])
+    end
+    local measured = seat.begin(report)
+    confirm(not pcall(seat.survey, report))
     confirm(measured[21].hp == 800 and measured[22].hp == 317.5 and measured[22].tag == 'B')
 end
 

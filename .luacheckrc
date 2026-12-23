@@ -198,6 +198,17 @@ files['tools/lua/V2_TESTVolley.lua'] = {
             'Get_Player_Supply','Create_ObjectSet','ObjectSet_Values','Get_Company_From_Object',
             'Get_Trench_Occupied_By_Company','Get_Companies_Occupying_Trench'}}}
 }
+files['tools/lua/V2_TESTOccupation.lua'] = {
+    globals = {'CTrenchPauseTimer','GamePhaseStarted_Handler','ServerTacticalStrategicScriptEvent_Handler'},
+    read_globals = {'require','Register_Global_Signal','Is_Player_Human',
+        PGGame = {fields = {'Get_Object_By_ID','Get_Object_ID','Is_Object_Valid','Get_Object_Type_Name',
+            'Get_Object_Classification','Get_Object_Owner_Player','Get_Object_X','Get_Object_Y','Get_Object_Facing',
+            'Get_Player_Supply','Get_Player_Currency','Get_Player_Faction','Is_Object_In_State',
+            'Create_ObjectSet','Collect_Objects_In_Range_Of_Point','ObjectSet_Values',
+            'Get_Trench_Occupied_By_Company','Get_Companies_Occupying_Trench'}},
+        Phase01_ObjectiveObjects = {fields = {Bonus_02 = objective}},
+        Misc = {fields = {'ListBoxText_Set_Text','ListBoxText_Set_Hidden','StartTacticalStrategicGameEvent'}}}
+}
 files['tools/lua/V2_TESTDrill.lua'] = {
     globals = {'CTrenchPauseTimer'},
     read_globals = {'Get_Is_Campaign','Get_Is_Human_Attacker','Is_Player_Human','Get_Instance_Name',

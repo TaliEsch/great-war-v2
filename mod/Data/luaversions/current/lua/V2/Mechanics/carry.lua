@@ -1526,7 +1526,10 @@ local function preserved(old, current, slots)
     return expected
 end
 
-local function deployed(slots, report, cfg, util)
+---@param cfg V2CarryData
+---@param util V2Util
+---@return V2CarryData
+function rule.receiving(cfg, util)
     -- The receiving VM reports its new instance/age; it cannot submit the
     -- source report even if the game happens to recycle every object ID.
     local field = util.copy(cfg)
@@ -1534,8 +1537,23 @@ local function deployed(slots, report, cfg, util)
     field.previous, field.age = cfg.previous + 1, cfg.route.june
     field.homeX, field.homeY = cfg.nextX, cfg.nextY
     field.awayX, field.awayY = cfg.northX, cfg.northY
-    local measured, index, captured = {}, {}, {}
+    return field
+end
+
+---@param report V2CarryReport
+---@param field V2CarryData
+---@param util V2Util
+---@return V2CarryWork[]
+function rule.fieldworks(report, field, util)
+    local measured = {}
     assert(complete(report, field, util, measured), 'incomplete deployment')
+    return measured
+end
+
+local function deployed(slots, report, cfg, util)
+    local field = rule.receiving(cfg, util)
+    local measured = rule.fieldworks(report, field, util)
+    local index, captured = {}, {}
     for _, work in ipairs(measured) do
         if work.tag == 'H' then
             assert(command_site(work, field) == work.side, 'wrong opening command')
@@ -1557,7 +1575,7 @@ local function deployed(slots, report, cfg, util)
             captured[w.id] = w
         end
     end
-    return captured
+    return captured, index
 end
 
 local function handover(sites, cfg, rows, util, player)
@@ -1577,23 +1595,41 @@ local function handover(sites, cfg, rows, util, player)
         end
     end
     local open = true
-    local function changed(id, measured, turned)
-        assert(open, 'closed transfer')
-        open = false
+    local function replacement(id, measured, turned)
         local slot = slots[id]
         assert(slot and slot.captured and slot.work == slot.original, 'not captured')
         assert(type(measured) == 'table', 'bad receipt')
         local new = assert(check(measured.line, cfg, util), 'bad receipt')
         assert(not used[new.id] and new.id == measured.id, 'reused handle')
         receipt(slot.original, new, turned, heading, cfg.chain)
-        slot.work, slot.turned, used[new.id] = new, turned, true
+        return { original = slot.original, work = new, captured = true, turned = turned }
+    end
+    local function survey(report, id, measured, turned)
+        assert(open, 'closed transfer')
+        local pending = slots
+        if id then
+            -- Do not mutate custody on a quote, failed census or failed debit.
+            pending = {}
+            for key, slot in pairs(slots) do
+                pending[key] = slot
+            end
+            pending[id] = replacement(id, measured, turned)
+        end
+        local _, index = deployed(pending, report, cfg, util)
+        return index
+    end
+    local function changed(id, measured, turned)
+        assert(open, 'closed transfer')
+        open = false
+        local slot = replacement(id, measured, turned)
+        slots[id], used[slot.work.id] = slot, true
         open = true
         return true
     end
     local function begin(report)
         assert(open, 'closed transfer')
         open = false
-        return deployed(slots, report, cfg, util)
+        return (deployed(slots, report, cfg, util))
     end
     return {
         player = player,
@@ -1601,6 +1637,7 @@ local function handover(sites, cfg, rows, util, player)
         heading = heading,
         works = offered,
         changed = changed,
+        survey = survey,
         begin = begin,
     }
 end
@@ -1611,6 +1648,7 @@ end
 ---@field heading string
 ---@field works table<integer,V2CarryWork>
 ---@field changed fun(id:integer, measured:{id:integer,line:string}, turned:boolean):boolean
+---@field survey fun(report:V2CarryReport, id?:integer, measured?:table, turned?:boolean):table<integer,V2CarryWork>
 ---@field begin fun(report:V2CarryReport):table<integer,V2CarryWork>
 
 -- Separate path for a human deployment. Settlement spends the old muster;
