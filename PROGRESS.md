@@ -24,10 +24,12 @@ No new full mechanic in those 48 hours. [Informational only](OWNER-DECISIONS.md#
 1. **[Deep Front](docs/designs/deep-front.md#production-plan):** fixed maps by region and depth, then stock seasons. Preserve works and damage. Restored first on 18 Dec. Started 19 Dec 07:00:40 UTC, [P82](docs/tests/E72.md) exercised capture at 09:55. [P96/E86](docs/tests/E86.md): client crash. [S1](docs/tests/E93.md) lost the opponent after the [new trigger](ARCHITECTURE.md#switch-timing). Never launch the early seal. [Guarded DLL setup](OWNER-DECISIONS.md#20-dec--field-switch-and-lua-bridge), same mechanic. Leave wire behind for a return. [P108i](docs/tests/advance.md) placed one trench. The wound and 29 links held on the advance. Show the damage to the player. Paid turning, depth reversal and save isolation still need campaign proof. Keep all of Fort C on the earlier map.
 2. **Closed.** [Frontline upkeep](docs/tests/longwy.md) failed after two packages. [Campaign defence](workers/P124-contract.md) ended without a reserve order matched to an arrival. N1 depot commissioning closed 22 Dec. The old AI clock is historical. No promotion.
 
-**Next: Deep Front, 23 Dec.** Test the quiet month at Thionville itself. Save the complete June line, restart and revisit Bezonvaux if the town recovers a star. Ornes still needs campaign play for M3.
+**Next: Deep Front, 23 Dec.** Test the [quiet month](docs/tests/recovery.md) at Thionville itself. Save the complete June line, restart and revisit Bezonvaux if the town recovers a star. Ornes still needs campaign play for M3.
 
 ## Latest results · 23 Dec UTC
 
+- [M3a](docs/tests/recovery.md) · Offline only. Replayed a paid June dig and two archives through a fresh Lua VM. Tested the moving clock, a hold at 29:01, a lost flag and a missed campaign reading. No claim about saving in the game or recovery.
+- 04:01 · [P131c](workers/P131-contract.md) passed the campaign checks and reached June. Verdun and Metz 3/4 at both openings. STOP at the second June defence. E121c: no July evidence. Exit 75, 69.875°C, 68/68 and restoration. P131b stopped earlier on startup frame 2, 66.5°C, 68/68 and restoration. No more Day 9 tests.
 - 02:54 · [P130c/E120c](docs/tests/flank.md#p130c--23-dec-result), `ac3764960244`. British #2789 reached its trench at full strength and fought. Bavarian #2874 crossed from the east. Natural German win. M2, not a new mechanic. Normal exit, 68.75°C, 68/68 files and restoration.
 - [P131b preparation](workers/P131-contract.md) · The corrected check accepted all five P131 frames, P19 and P127c. It refused Central, an already selected 1916 and both difficulty swaps. Rehearsed the handoff after two confirmed clicks and a refusal on the third. Offline only.
 - 01:31 · [P131](workers/P131-contract.md) opened Allied campaign selection. The next replay view did not match. STOP before choosing the year. No star readings. Exit 75, peak 66.75°C, 67/67 files, removal and restoration. One repeat authorized after fixing the screen check.
@@ -91,7 +93,7 @@ No new full mechanic in those 48 hours. [Informational only](OWNER-DECISIONS.md#
 
 ## Daily and scope
 
-**0.13 `v2-day9`** · `1b3865028597` tagged locally and staged. All 43 hashes checked. Same 41 mod files as Day 8. [Launch](workers/P131-contract.md) stopped at campaign selection.
+**0.13 `v2-day9`** · `1b3865028597` tagged locally and staged. All 43 hashes checked. Same 41 mod files as Day 8. [P131c](workers/P131-contract.md) reached June, not July. No recovery result.
 
 **0.13 `v2-day8`** · `3ca4df8e6484` tagged, staged and launched. 43/43 hashes, General 0.13 unchanged. No TEST or new campaign mechanic.
 

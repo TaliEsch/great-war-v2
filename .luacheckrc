@@ -128,6 +128,7 @@ files['tools/lua/V2_TESTToken.lua'] = {
     read_globals = {'require', 'print', PG = {fields = {'IsLoad'}},
         V2Engine = {fields = {'Log','Ping','Get_Info','KV_Get','KV_Set','KV_Clear'}}}
 }
+files['tools/lua/V2_TESTWatch.lua'] = {read_globals = {'PG_Import'}}
 files['tools/lua/V2_TESTReturn.lua'] = {
     globals = {'Main', 'V2_TESTOriginalMain', 'V2_TESTReceive', 'V2_TESTReadReturn', 'V2_TESTSave',
                'V2_TESTBegin', 'V2_TESTDispatch', 'V2_TESTArm', 'V2_TESTWaiting', 'V2_TESTFrame', 'V2_TESTAfterLoad'},

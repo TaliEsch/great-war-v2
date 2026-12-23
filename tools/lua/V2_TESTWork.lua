@@ -292,10 +292,16 @@ end
 return function(x, y, dig, visit, report, fresh)
     -- P108q: a dead end-cap can truncate the Building set inside the create
     -- callback. Read that callback's own return value, never a retained handle.
+    if fresh == 'G' then
+        return PGGame.Get_Object_By_Name('GERMAN_COMMAND_TRNCH')
+    end
     if fresh then
         local id = assert(identity(fresh), 'stale placement')
         if type(report) == 'table' then
             local command = fresh == PGGame.Get_Object_By_Name('PLAYER_COMMAND_TRENCH') and 'P' or nil
+            if not command and fresh == PGGame.Get_Object_By_Name('GERMAN_COMMAND_TRNCH') then
+                command = 'G'
+            end
             return building(fresh, id, visit, command, report)
         end
         local tag = assert(kind(fresh), 'not a firing trench')

@@ -42,7 +42,7 @@ while IFS= read -r -d '' file; do
         tools/lua/V2_TESTCompanies.lua) vm=companies ;;
         tools/lua/V2_TESTArrival.lua) vm=arrival ;;
         tools/lua/V2_TESTRoute.lua) vm=route ;;
-        tools/lua/V2_TESTPersona.lua|tools/lua/V2_TESTPerception.lua) vm=pure ;;
+        tools/lua/V2_TESTPersona.lua|tools/lua/V2_TESTPerception.lua|tools/lua/V2_TESTRecovery.lua) vm=pure ;;
         tools/lua/V2_TESTEntry.lua) vm=entry ;;
         tools/lua/V2_TESTWallet.lua) vm=wallet ;;
         tools/lua/V2_TESTSurvey.lua) vm=survey ;;
@@ -63,6 +63,7 @@ while IFS= read -r -d '' file; do
         tools/lua/V2_TESTEmpty.lua) vm=empty ;;
         tools/lua/V2_TESTPaint.lua) vm=paint ;;
         tools/lua/V2_TESTCarry.lua) vm=carry ;;
+        tools/lua/V2_TESTWatch.lua) vm=watch ;;
         tools/lua/V2_TESTReturn.lua) vm=report ;;
         tools/lua/V2_TESTToken.lua) vm=token ;;
         tools/lua/V2_TESTClaims.lua) vm=claims ;;
@@ -235,6 +236,7 @@ check revisit load revisit
 check empty front empty
 check paint paint
 check carry carry
+check watch watch
 check report load report
 mkdir "$tmp/coordinate"
 cat > "$tmp/coordinate/coordinate.lua" <<'LUA'
