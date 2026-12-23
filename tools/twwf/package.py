@@ -1502,19 +1502,26 @@ def _settlement(files, rev, name, helper="Work"):
     files.update({path.removeprefix("mod/"): data for path, data in blobs.items()})
 
 
-def drill_archive(rev, out, validate):
-    """One ordinary first-field quote. No saved works, debit, commander edits or shortcuts."""
-    files = _native_age(rev)
-    _settlement(files, rev, "parapet", "Drill")
+def _quote(files, rev, text, prefix):
     card = "Data/XML/V2_Parapet.xml"
-    text = "mod/Data/Text/V2_Drill.tsv"
     inputs = snapshot(rev, ["mod/" + card, text])
-    files[card] = inputs["mod/" + card]
-    files[CSV] = english_table(fallback_labels(inputs[text]))
+    files[card] = inputs["mod/" + card].replace(b"TEXT_V2_X_", prefix)
+    require(CSV not in files, "overlapping labels")
+    labels = fallback_labels(inputs[text])
+    expected = {node.text for node in ET.fromstring(files[card]).iter() if node.text and node.text.startswith("TEXT_")}
+    require(labels.keys() == expected, "quote labels")
+    files[CSV] = english_table(labels)
     links = ET.fromstring(files[CONFIG])
     group = ET.SubElement(links.find("ModConfig"), "AdditionalGameObjectXMLFiles")
     ET.SubElement(group, "Entry").text = Path(card).name
     files[CONFIG] = xml_bytes(links)
+
+
+def drill_archive(rev, out, validate):
+    """One ordinary first-field quote. No saved works, debit, commander edits or shortcuts."""
+    files = _native_age(rev)
+    _settlement(files, rev, "parapet", "Drill")
+    _quote(files, rev, "mod/Data/Text/V2_Drill.tsv", b"TEXT_V2_X_")
     files[LUA + "MapScripts/V2_FrontA.lua"] += (
         b"require('MapScripts.V2_TESTDrill')(require('MapScripts.V2_TESTParapet'))\n"
     )
@@ -1954,24 +1961,48 @@ def verdun_archive(rev, out, validate):
     return _test_archive(rev, out, files, "verdun", validate)
 
 
+def _about(rev, files):
+    """Bind the consent and turnover exclusively at the Bezonvaux receiver."""
+    _settlement(files, rev, "parapet", "Breach")
+    _quote(files, rev, "mod/Data/Text/V2_About.tsv", b"TEXT_V2_ABOUT_")
+    folder = LUA + "MapScripts/"
+    scripts = [f"tools/lua/V2_TEST{role}.lua" for role in ("Companies", "Pivot", "Rampart", "Volley")]
+    files.update({folder + Path(k).name: data for k, data in snapshot(rev, scripts).items()})
+    data = LUA + "V2/Mechanics/carryData.lua"
+    flag = b"ornes = true,"
+    require(files[data].count(flag) == 1)
+    files[data] = files[data].replace(flag, flag + b" turning = true,")
+    key = folder + "V2_FrontB.lua"
+    landing = b"require('MapScripts.V2_TESTLanding')"
+    entry, sep, args = files[key].partition(landing)
+    require(sep and args.endswith(b"V2_TESTLine'))\n"))
+    files[key] = (
+        entry
+        + b"local order, bind = require('MapScripts.V2_TESTBreach')('V2_THIONVILLE_EXT_SLICE2_ALLIED_1916',true)\n"
+        + landing + args[:-2] + b",order)\nbind()\n"
+    )
+
+
 def advance_archive(rev, out, validate, *, mode="c3"):
     """Seal only the pinned editor export, never unbaked preview or skirmish navigation."""
     field = import_module("tools.maps.mapformat.advance")
     assets, layout = "maps/meuse/field.json", "maps/bezonvaux/advance.json"
     room = WORK / "advance"
-    if mode in {"network", "recovery", "ornes"}:
+    if mode in {"network", "recovery", "ornes", "about"}:
         assets, layout, room = "maps/bezonvaux/network.json", "maps/bezonvaux/salient.json", WORK / "network"
     docs = snapshot(rev, [assets, layout])
-    require(mode in {"c3", "c4", "c5", "c6", "deepfront", "landing", "network", "recovery", "ornes"})
+    require(mode in {"c3", "c4", "c5", "c6", "deepfront", "landing", "network", "recovery", "ornes", "about"})
     if mode == "deepfront":
         files = entrench_files(rev)
-    elif mode in {"landing", "network", "recovery", "ornes"}:
-        files = landing_files(rev, network=mode != "landing", recovery=mode in {"recovery", "ornes"})
+    elif mode in {"landing", "network", "recovery", "ornes", "about"}:
+        files = landing_files(rev, network=mode != "landing", recovery=mode in {"recovery", "ornes", "about"})
     else:
         files = advance_files(rev, damage=mode != "c3", restart=mode == "c6", connected=mode == "c5")
     layers = field.baked(room, docs[assets], docs[layout], WORK / "game/ModTools/src")
-    if mode == "ornes":
+    if mode in {"ornes", "about"}:
         _ornes(rev, files)
+        if mode == "about":
+            _about(rev, files)
         pins, plan = "maps/ornes/battle.json", "maps/ornes/advance.json"
         third = snapshot(rev, [pins, plan])
         more = field.baked(WORK / "flank", third[pins], third[plan], WORK / "game/ModTools/src")
@@ -2525,6 +2556,7 @@ def _test_archive(rev, out, files, name, validate):
         "network": LANDING_GUIDE,
         "verdun": VERDUN_GUIDE,
         "ornes": ORNES_GUIDE,
+        "about": "docs/tests/about-face.md",
         "recovery": RECOVERY_GUIDE,
         "c4": DAMAGE_GUIDE,
         "deepfront": ENTRENCH_GUIDE,

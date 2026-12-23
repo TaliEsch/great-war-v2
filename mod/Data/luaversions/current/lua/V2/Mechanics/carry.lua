@@ -1470,6 +1470,86 @@ function rule.muster(sites, cfg, util, note)
     end
 end
 
+-- A paid reversal after the whole captured line has settled. Bind by the
+-- measured works (not IDs from another battle). The only allowed edit to
+-- either neighbour is its reference to the replacement and the new end.
+---@param rows table<integer,string>
+---@param cfg V2CarryData
+---@param util V2Util
+---@return V2CarryWork[], fun(phase:string, readings:table<integer,string>, replacement:integer)
+function rule.detachment(rows, cfg, util)
+    assert(configured(cfg, util) and cfg.turning and cfg.ornes and cfg.depth <= 2 and not cfg.verdun, 'wrong front')
+    local line, labels, original, occupied = {}, {}, {}, {}
+    local positions = { [1460.0234375] = 1, [3380] = 2, [5300.03125] = 3 }
+    local y = -9179.9765625
+    for key, row in pairs(rows) do
+        local work = assert(check(row, cfg, util), 'invalid settled work')
+        assert(not occupied[work.id], 'duplicate work')
+        occupied[work.id] = true
+        original[key] = work
+        local i = positions[work.x]
+        if i and work.rawY == y then
+            assert(not line[i], 'duplicate site')
+            line[i], labels[i] = util.copy(work), key
+        end
+    end
+    local function expected(north, staffed, centre, u, v)
+        local w, e = original[labels[1]], original[labels[3]]
+        local a, b = north and 0 or 1, north and 1 or 0
+        local function flank(work)
+            return rule.row(work.id, 'B', 'F1', '001', false, work.x, y, 269.97802734375, 800, 800)
+        end
+        local tag = north and 'B03' or 'B'
+        local angle = north and 90.022003173828125 or 269.97802734375
+        local x = rule.row(centre, tag, 'F1', '011', staffed, u, v, angle, 401.5, 800)
+        local west, east = a .. ':' .. w.id .. ':0', b .. ':' .. e.id .. ':1'
+        return {
+            [labels[1]] = flank(w) .. '#0:' .. centre .. ':' .. a,
+            [labels[2]] = x .. '#' .. (north and west .. ',' .. east or east .. ',' .. west),
+            [labels[3]] = flank(e) .. '#1:' .. centre .. ':' .. b,
+        }
+    end
+    assert(line[1] and line[2] and line[3], 'no captured line')
+    for key, row in pairs(expected(false, false, line[2].id, 3380, y)) do
+        assert(rows[key] == row, 'not the captured wound')
+    end
+    local nextPhase = { offer = 'order', order = 'paid', paid = 'settled', settled = 'begin', begin = 'battle' }
+    local pending, turned = 'offer', nil
+    return line, function(phase, readings, replacement)
+        local wanted = pending
+        pending = nil
+        assert(wanted and wanted == phase, 'out of turn')
+        local changed = phase ~= 'offer' and phase ~= 'order'
+        local x = assert(check(readings[labels[2]], cfg, util), 'missing centre')
+        assert(x.id == replacement, 'wrong replacement')
+        if phase == 'paid' then
+            assert(not occupied[x.id] and math.abs(x.x - 3380) <= 0.04 and math.abs(x.rawY - y) <= 0.04, 'bad turn')
+            turned = x
+        end
+        local centre = turned or original[labels[2]]
+        local target = expected(changed, phase == 'begin' or phase == 'battle', centre.id, centre.x, centre.rawY)
+        for key, before in pairs(original) do
+            if before.side == 'F1' then
+                local row = target[key] or before.line
+                local actual = readings[key]
+                if before.tag == 'H' and (phase == 'begin' or phase == 'battle') then
+                    -- The headquarters can acquire its own stock garrison.
+                    actual = actual:gsub('^(%d+|H|F1|%d%d%d|)1|', '%10|')
+                end
+                assert(actual == row, 'line changed')
+            end
+        end
+        for key, row in pairs(readings) do
+            local old = assert(original[key], 'extra work')
+            if old.side == 'F2' then
+                local live = assert(check(row, cfg, util), 'invalid defender')
+                assert(live.id == old.id and live.side == 'F2', 'changed defender')
+            end
+        end
+        pending = nextPhase[phase]
+    end
+end
+
 -- This control can account for exactly one inherited scar and one new
 -- isolated firing trench. Recheck both when reloading, not just at Begin.
 local function witnesses(works, cfg)

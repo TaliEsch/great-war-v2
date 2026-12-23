@@ -40,6 +40,7 @@
 ---@field roster boolean
 ---@field recovery boolean
 ---@field ornes boolean
+---@field turning? boolean Only the TEST July receiver.
 ---@field verdun boolean
 ---@field route V2CarryRoute
 

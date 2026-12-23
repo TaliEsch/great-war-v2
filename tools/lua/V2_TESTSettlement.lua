@@ -57,6 +57,20 @@ function settlement.verdun(link, runtime, ticket, original, text)
     assert(link.Log('INFO', 'M4 requested Bezonvaux ' .. ticket) == true, 'missing German request')
 end
 
+-- Both restart shortcuts bind each independently observed closing AND
+-- opening packet, in addition to re-encoding every saved row.
+local function source(saved, june, ticket, july)
+    assert(ticket == 'R32_2', 'wrong June ticket')
+    local function recorded(entry, a, b)
+        assert(entry.before:sub(-#a) == a and entry.after:sub(-#b) == b, 'wrong source rows')
+    end
+    recorded(saved, ':146:12310:1996064666', ':146:12312:1359850591')
+    recorded(june, ':41:3306:2065884094', ':41:3306:263922407')
+    if july then
+        recorded(july, ':8:562:1326362746', ':8:564:1084357675')
+    end
+end
+
 -- The first campaign return already saved the old network. Never reconstruct
 -- June from the subset that crossed in May. Both complete pairs must survive
 -- the same save. A manual load consumes its copy of the staging permission.
@@ -167,19 +181,16 @@ function settlement.resume(link, onward, receipt, runtime, root, saved, returned
             if returned then
                 return result
             end
+            if cfg.turning then
+                source(saved, june, ticket, entry)
+            end
             matched(label)
             stage('m3.open', start)
             stage('m3.close', finish)
         else
             if not returned then
-                -- June shortcut only: compare every re-encoded row to the
-                -- saved receipts AND both independent P109o packet stamps.
-                assert(ticket == 'R32_2', 'wrong June ticket')
-                local function source(entry, a, b)
-                    assert(entry.before:sub(-#a) == a and entry.after:sub(-#b) == b, 'wrong source rows')
-                end
-                source(saved, ':146:12310:1996064666', ':146:12312:1359850591')
-                source(june, ':41:3306:2065884094', ':41:3306:263922407')
+                assert(not cfg.turning, 'missing July')
+                source(saved, june, ticket)
                 matched(tag)
             end
             rule.advance(prior, second, util)
