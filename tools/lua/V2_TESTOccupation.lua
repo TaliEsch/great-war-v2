@@ -110,14 +110,7 @@ local function report(t, phase)
         count = #rows,
     }
 end
-local function survey(t)
-    local packet = report(t, t.sold and 'settle' or 'check')
-    if not packet then
-        return nil
-    end
-    if not t.sold then
-        return t.seat.survey(packet)
-    end
+local function settlement(t, packet)
     -- Dead sockets may truncate a Building scan even after both commands.
     -- A missing row is inconclusive, never permission to charge for the turn.
     local seen = {}
@@ -132,6 +125,30 @@ local function survey(t)
             log(t, 'short settlement missing ' .. n)
             return nil
         end
+    end
+    for _, line in ipairs(packet.rows) do
+        for label in line:gmatch(':(%d+):') do
+            local peer = tonumber(label)
+            assert(peer ~= t.sold, 'retired peer')
+            if not seen[peer] then
+                log(t, 'short settlement peer ' .. label)
+                return nil
+            end
+        end
+    end
+    return seen
+end
+local function survey(t)
+    local packet = report(t, t.sold and 'settle' or 'check')
+    if not packet then
+        return nil
+    end
+    if not t.sold then
+        return t.seat.survey(packet)
+    end
+    local seen = settlement(t, packet)
+    if not seen then
+        return nil
     end
     return t.seat.survey(packet, t.sold, { id = t.new, line = seen[t.new] }, t.turned)
 end

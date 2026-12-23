@@ -259,7 +259,20 @@ local function settle(env, field, log, fault)
         field.french.funds = field.french.funds - 1
         env.CTrenchPauseTimer()
     end
-    if fault == 'short' or fault == 'absent' then
+    if fault == 'split' then
+        local engine = env.V2Engine
+        local original = engine.Get_Trench_Links
+        engine.Get_Trench_Links = function(id)
+            local points = original(id)
+            if id == 90 then
+                points[1].links = { { id = 95, point = 1 } }
+            end
+            return points
+        end
+        env.CTrenchPauseTimer()
+        expect(log, 'short settlement peer 95')
+        engine.Get_Trench_Links = original
+    elseif fault == 'short' or fault == 'absent' then
         local missing = field.digs.west
         api.Collect_Objects_By_Classification = function(set)
             set.objects = { field.south, field.north, missing }
@@ -603,6 +616,7 @@ if order then
         'foreign',
         'keep',
         'short',
+        'split',
         'absent',
         'cache',
         'restore',

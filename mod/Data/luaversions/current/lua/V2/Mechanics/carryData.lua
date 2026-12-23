@@ -41,6 +41,7 @@
 ---@field recovery boolean
 ---@field ornes boolean
 ---@field chain {x:number[], y:number, south:number, north:number} Bezonvaux captured line
+---@field occupation? boolean Only the TEST German choice.
 ---@field turning? boolean Only the TEST July receiver.
 ---@field verdun boolean
 ---@field route V2CarryRoute
