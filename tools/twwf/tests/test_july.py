@@ -67,6 +67,13 @@ class Sandbox(unittest.TestCase):
             f"ACF=${{TWWF_ACF:-{self.manifest}}}\n"
         ).encode()
 
+    def install_pair(self, script, extension):
+        self.exe.chmod(0o500)
+        self.session.write_bytes(script)
+        self.session.chmod(0o500)
+        self.compile_watch(extension)
+        self.watch["pin_bytes"] = self.pin.read_bytes()
+
     def compile_watch(self, extension):
         self.watch = dict(
             require=ids.require,
@@ -270,13 +277,19 @@ fi
 
 
 class Listed(Sandbox):
-    load = ("--carryover-load", PUSH, "75")
-    fresh = ("--carryover-capture", PUSH, "75")
+    series = "P135"
+    slot = PUSH
+    minutes = "75"
+    hold = False
 
     def setUp(self):
         super().setUp()
-        self.dst = self.store / PUSH
-        self.kit = self.host / listed.ARCHIVE
+        self.dst = self.store / self.slot
+        self.load = ("--carryover-load", self.slot, "75")
+        self.fresh = ("--carryover-capture", self.slot, self.minutes)
+        script_in = (TURN_SESSION if self.hold else LISTED_SESSION).replace(PUSH.encode(), self.slot.encode())
+        extension_in = TURN_EXTENSION if self.hold else WINDOW_EXTENSION
+        self.kit = self.host / (listed.HOLD_ARCHIVE if self.hold else listed.ARCHIVE)
         self.kit.write_bytes(KIT)
         self.before_slot = self.before / "remote/save_game/July.sav"
         self.before_slot.parent.mkdir(parents=True)
@@ -285,76 +298,73 @@ class Listed(Sandbox):
         self.listing = self.host / "kept-saves.txt"
         roots = self.roots()
         with (
-            patch.object(ids, "EXTENSION", ids.digest(WINDOW_EXTENSION)),
+            patch.object(ids, "EXTENSION", ids.digest(extension_in)),
             patch.object(july, "FIXTURE", ids.digest(roots)),
-            patch.multiple(listed, SESSION=ids.digest(LISTED_SESSION), SEAL=ids.digest(KIT)),
+            patch.multiple(listed, SESSION=ids.digest(script_in), SEAL=ids.digest(KIT), HOLD_SEAL=ids.digest(KIT)),
         ):
-            self.exe.write_bytes(listed.fixture(roots))
-            script, extension = listed.guards(LISTED_SESSION, WINDOW_EXTENSION)
-        self.exe.chmod(0o500)
-        self.session.write_bytes(script)
-        self.session.chmod(0o500)
-        self.compile_watch(extension)
+            self.exe.write_bytes(listed.fixture(roots, hold=self.hold))
+            script, extension = listed.guards(script_in, extension_in, hold=self.hold)
+        self.install_pair(script, extension)
 
     def test_windows(self):
         for suffix in "abc":
-            self.assertEqual(self.enter("P135" + suffix, self.fresh, 6)(), 5701)
+            self.assertEqual(self.enter(self.series + suffix, self.fresh, 6)(), (int(self.minutes) + 20) * 60 + 1)
         for suffix in "def":
-            self.assertEqual(self.enter("P135" + suffix, self.load, 3)(), 5701)
-        self.enter("P135a", self.fresh, 2, seal=july.SEAL)
+            self.assertEqual(self.enter(self.series + suffix, self.load, 3)(), 5701)
+        self.enter(self.series + "a", self.fresh, 2, seal=july.SEAL)
         with self.assertRaises(ValueError):
-            self.enter("P135d", self.load, 2, kit=self.host / july.ARCHIVE)()
+            self.enter(self.series + "d", self.load, 2, kit=self.host / july.ARCHIVE)()
         for suffix, flags in [
             ("a", self.load),
             ("f", self.fresh),
             ("g", self.load),
             ("d", ("--carryover-load", NEW, "75")),
-            ("a", ("--carryover-capture", PUSH, "105")),
-            ("b", ("--carryover-test", PUSH, "75")),
+            ("a", ("--carryover-capture", self.slot, "105")),
+            ("b", ("--carryover-test", self.slot, "75")),
         ]:
             with self.assertRaises(ValueError):
-                self.enter("P135" + suffix, flags, 2)()
+                self.enter(self.series + suffix, flags, 2)()
 
     def test_failed_registration_is_not_a_successful_capture(self):
         self.july.write_bytes(SECOND)
         (self.host / "refuse").touch()
-        self.enter("P135a", self.fresh, 6)
+        self.enter(self.series + "a", self.fresh, 6)
         self.assertEqual(self.sealed.read_bytes(), SECOND)
         self.assertFalse(self.listing.exists())
 
     def test_manual_then_read_only(self):
         (self.slots / "only_AUTO.sav").write_bytes(FIRST)
-        self.enter("P135a", self.fresh, 6)
+        self.enter(self.series + "a", self.fresh, 6)
         self.assertFalse(self.listing.exists())
         self.july.write_bytes(SECOND)
         self.june.write_bytes(FIRST)
-        self.enter("P135b", self.fresh, 6)
+        self.enter(self.series + "b", self.fresh, 6)
         self.june.unlink()
-        self.enter("P135c", self.fresh, 0)
+        self.enter(self.series + "c", self.fresh, 0)
         self.assertEqual(self.sealed.read_bytes(), SECOND)
-        self.assertEqual(self.listing.read_text(), PUSH + "\n")
-        self.enter("P135a", self.fresh, 2)
-        self.enter("P135d", self.load, 3)
+        self.assertEqual(self.listing.read_text(), self.slot + "\n")
+        self.enter(self.series + "a", self.fresh, 2)
+        self.enter(self.series + "d", self.load, 3)
         self.assertFalse(self.before_slot.exists())
         self.before_slot.write_bytes(SECOND)
-        self.enter("P135d", self.load, 0)
+        self.enter(self.series + "d", self.load, 0)
         for path in (self.july, self.sealed, self.before_slot, self.listing, self.meta, self.kit, self.proof):
             original = path.read_bytes()
             path.write_bytes(b"wrong")
-            self.enter("P135e", self.load, 3)
+            self.enter(self.series + "e", self.load, 3)
             self.assertEqual(path.read_bytes(), b"wrong")
             path.write_bytes(original)
         self.listing.chmod(0o660)
-        self.enter("P135e", self.load, 3)
+        self.enter(self.series + "e", self.load, 3)
         self.listing.chmod(0o600)
         self.july.unlink()
-        self.enter("P135f", self.load, 3)
+        self.enter(self.series + "f", self.load, 3)
         self.assertFalse(self.july.exists())
         self.assertNotIn(b"import_save", self.exe.read_bytes())
         with self.assertRaises(ValueError):
-            listed.fixture(b"wrong")
+            listed.fixture(b"wrong", hold=self.hold)
         with self.assertRaises(ValueError):
-            listed.guards(b"wrong", b"wrong")
+            listed.guards(b"wrong", b"wrong", hold=self.hold)
 
 
 TURN_SESSION = LISTED_SESSION.replace(b"mode=$1; name=$2; minutes=$3", b"mode=$1; name=${2-}; minutes=${!#}").replace(
@@ -374,6 +384,36 @@ TURN_EXTENSION = (
         b'            require(re.fullmatch(rb"[0-9a-f]{64}\\n", pin_bytes) is not None)\n\n\ndef main():',
     )
 )
+
+
+class Hold(Listed):
+    series = "P211"
+    slot = "P211-HOLD"
+    minutes = "90"
+    hold = True
+
+    def test_exact_selector(self):
+        for other in (1, 0, None, "P211"):
+            with self.assertRaises(ValueError):
+                listed._visit(other)
+
+    def test_single_seal(self):
+        for run, flags in [
+            ("P135a", self.fresh),
+            ("P211a", ("--carryover-test", "30")),
+            ("P211b", (self.fresh[0], PUSH, "90")),
+            ("P211c", (self.fresh[0], self.slot, "75")),
+            ("P211d", (self.load[0], self.slot, "90")),
+        ]:
+            with self.assertRaises(ValueError):
+                self.enter(run, flags, 2)()
+        with self.assertRaises(ValueError):
+            self.enter("P211a", self.fresh, 2, kit=self.host / listed.ARCHIVE)()
+        self.watch["pin_bytes"] = (listed.SEAL + "\n").encode()
+        with self.assertRaises(ValueError):
+            self.enter("P211c", self.fresh, 2, seal=listed.SEAL)()
+        self.watch["operation"] = "remove"
+        self.assertEqual(self.watch["main"](), 6601)
 
 
 class Turn(Sandbox):
@@ -411,11 +451,7 @@ class Turn(Sandbox):
         ):
             self.exe.write_bytes(about.fixture(roots))
             script, extension = about.guards(TURN_SESSION, TURN_EXTENSION)
-        self.exe.chmod(0o500)
-        self.session.write_bytes(script)
-        self.session.chmod(0o500)
-        self.compile_watch(extension)
-        self.watch["pin_bytes"] = self.pin.read_bytes()
+        self.install_pair(script, extension)
 
     def test_windows(self):
         for suffix in "abcdef":
@@ -511,4 +547,4 @@ class Occupation(Sandbox):
         self.assertEqual(self.watch["main"](), 6601)
 
 
-load_tests = registered(July, Listed, Turn, Occupation)
+load_tests = registered(July, Listed, Hold, Turn, Occupation)
