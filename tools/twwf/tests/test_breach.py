@@ -39,15 +39,18 @@ class Breach(unittest.TestCase):
         self.assertIn(b"MapData.UsePLayerTenchData = false", body)
         self.assertIn(b"'ALLIED', 2)", body)
         self.assertTrue(body.endswith(b"require('MapScripts.V2_TESTBreach')(instance)\n"))
-        order, receipt = ET.fromstring(files[breach.ORDER])
-        self.assertEqual([order.get("Name"), receipt.get("Name")], ["V2_TURN_AT_X", "V2_X_RESTORED"])
+        (order,) = ET.fromstring(files[breach.ORDER])
+        self.assertEqual(order.get("Name"), "V2_TURN_AT_X")
+        self.assertEqual(order.findtext(".//OnHardChoicePaneChoice01"), "V2_X_TURN")
         self.assertEqual(order.findtext(".//OnHardChoiceCompletionPaneChoice01Continue"), "V2_X_TURN_CONFIRM")
-        self.assertEqual(receipt.findtext(".//OnHardChoicePaneChoice01"), "V2_X_CHECK")
-        self.assertEqual(receipt.findtext(".//OnHardChoiceCompletionPaneChoice01Continue"), "V2_X_CHECK_CONFIRM")
-        self.assertEqual(receipt.findtext(".//OnHardChoicePaneChoice02"), "V2_X_STOP")
+        self.assertEqual(order.findtext(".//OnHardChoicePaneChoice02"), "V2_X_KEEP")
+        self.assertNotIn(b"V2_X_CHECK", files[breach.ORDER])
+        self.assertNotIn(b"V2_X_RESTORED", files[breach.ORDER])
         words = {r[0]: r[3] for r in package.rows(files)[1:]}
         self.assertIn("lost", words["TEXT_V2_BREACH_CONFIRM"])
-        self.assertIn("1 Supply", words["TEXT_V2_CHECK_CONFIRM"])
+        self.assertIn("1 Supply", words["TEXT_V2_BREACH_CONFIRM"])
+        self.assertFalse(any("rehears" in v.lower() for v in words.values()))
+        self.assertFalse(any(k.startswith("TEXT_V2_CHECK_") for k in words))
         self.assertFalse(any("Campaign" in k or "V2_Front" in k for k in files))
 
     def test_refuse_friendly_offer(self):
@@ -59,9 +62,12 @@ class Breach(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "uncommitted"):
             breach.entry(b"changed")
         data = sources(None, ["mod/" + breach.FIELD, "mod/" + breach.ORDER, breach.WORDS])
-        data[breach.WORDS] = data[breach.WORDS].split(b"TEXT_V2_CHECK_TITLE")[0]
-        with self.assertRaisesRegex(ValueError, "missing order text"):
-            breach.bindings(data)
+        for bad in (
+            data[breach.WORDS].split(b"TEXT_V2_BREACH_LEAVE")[0],
+            data[breach.WORDS] + b"TEXT_V2_CHECK_TITLE\tSpare\n",
+        ):
+            with self.assertRaises(ValueError):
+                breach.bindings(data | {breach.WORDS: bad})
 
 
 load_tests = registered(Breach)

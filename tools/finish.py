@@ -43,6 +43,7 @@ def build(*, winner, scale):
         "c6": (pkg.RELOAD_GUIDE, partial(pkg.advance_archive, mode="c6"), "front_memory"),
         "c4": (pkg.DAMAGE_GUIDE, partial(pkg.advance_archive, mode="c4"), "front_memory"),
         "verdun": (pkg.VERDUN_GUIDE, pkg.verdun_archive, "test_verdun"),
+        "about": ("docs/tests/about-face.md", partial(pkg.advance_archive, mode="about"), "test_breach"),
         "ornes": (pkg.ORNES_GUIDE, partial(pkg.advance_archive, mode="ornes"), "front_memory"),
         "recovery": (pkg.RECOVERY_GUIDE, partial(pkg.advance_archive, mode="recovery"), "front_memory"),
         "network": (pkg.LANDING_GUIDE, partial(pkg.advance_archive, mode="network"), "front_memory"),
@@ -96,6 +97,7 @@ def build(*, winner, scale):
         "c4",
         "c3",
         "verdun",
+        "about",
         "ornes",
         "recovery",
         "network",
@@ -144,6 +146,7 @@ def _replay(root, reader, winner, scale, lua):
         "carry",
         "c1",
         "c3",
+        "about",
         "ornes",
         "recovery",
         "network",
@@ -162,6 +165,7 @@ def _replay(root, reader, winner, scale, lua):
         "c5": ("offer", "11"),
         "c6": ("offer", "11"),
         "c4": ("offer", "11"),
+        "about": ("setup", "11"),
         "ornes": ("setup", "11"),
         "recovery": ("offer", "11"),
         "network": ("offer", "11"),
@@ -176,12 +180,20 @@ def _replay(root, reader, winner, scale, lua):
         subprocess.run([lua, "tools/lua/finish.lua", *paths, *controls[winner]], cwd=pkg.ROOT, check=True)
     if winner in {"upkeep", "commission", "bread", "drill", "breach", "recreate", "c2"}:
         game_data.check_xml(root, src)
-    if winner in {"verdun", "ornes", "recovery", "network", "landing", "c3", "c4", "c6", "c5", "deepfront"}:
+    if winner in {"about", "verdun", "ornes", "recovery", "network", "landing", "c3", "c4", "c6", "c5", "deepfront"}:
         game_data.check_xml(root, src)
         field = (
-            winner if winner in {"verdun", "ornes"} else "network" if winner in {"network", "recovery"} else "second"
+            "ornes"
+            if winner == "about"
+            else winner
+            if winner in {"verdun", "ornes"}
+            else "network"
+            if winner in {"network", "recovery"}
+            else "second"
         )
         subprocess.run([lua, "tools/lua/ground.lua", paths[1], paths[0], field], cwd=pkg.ROOT, check=True)
+    if winner == "about":
+        subprocess.run([lua, "tools/lua/front_memory.lua", *paths, "about"], cwd=pkg.ROOT, check=True)
     if winner in {"approach", "sites", "joints"}:
         paths.reverse()
     subprocess.run(
@@ -220,6 +232,7 @@ if __name__ == "__main__":
             "c1",
             "c3",
             "verdun",
+            "about",
             "ornes",
             "recovery",
             "network",
