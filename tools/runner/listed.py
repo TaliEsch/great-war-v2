@@ -49,6 +49,7 @@ def guards(session, extension):
     script = change(script, "^P10[89][a-z]?$", "^P135[a-f]$")
     script = change(script, old.BIND, BIND.replace("@seal@", SEAL))
     (line,) = (x for x in script.splitlines() if x.startswith("if [[ $mode == --save-fixture ||"))
+    require(line.endswith("; fi"))
     script = change(script, line, VERIFY)
     script = change(
         script,

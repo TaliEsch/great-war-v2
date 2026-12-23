@@ -248,6 +248,7 @@ LISTED_SESSION = (
     + b"""
 if [[ $mode == --save-fixture || $mode == --carryover-load ]]; then exit 2; fi
 guard() { [[ $1 == register && $2 == P135-M4 && -f $evidence/fixtures/$2/meta.txt ]] || return 1
+    [[ ! -v TWWF_GUARD_NOLOCK && ! -f $D/refuse ]] || return 1
     echo "$2" > "$D/kept-saves.txt"; }
 guard=guard
 if [[ $mode == --carryover-capture ]]; then
@@ -289,7 +290,7 @@ class Listed(Sandbox):
         log.parent.mkdir(exist_ok=True)
         args = [self.session, "--mod", kit or self.kit, *flags]
         with log.open("wb") as out:
-            env = {"series": run, "expected": seal or ids.digest(KIT)}
+            env = {"TWWF_GUARD_NOLOCK": "1", "series": run, "expected": seal or ids.digest(KIT)}
             result = subprocess.run(args, stdout=out, stderr=subprocess.PIPE, timeout=4, check=False, env=env)
         self.assertEqual(result.returncode, rc, (args, result.stderr))
         self.watch.update(argv=[b"bash", *map(os.fsencode, args), b""], run=log.parent)
@@ -313,6 +314,13 @@ class Listed(Sandbox):
         ]:
             with self.assertRaises(ValueError):
                 self.enter("P135" + suffix, flags, 2)()
+
+    def test_failed_registration_is_not_a_successful_capture(self):
+        self.july.write_bytes(SECOND)
+        (self.host / "refuse").touch()
+        self.enter("P135a", self.fresh, 6)
+        self.assertEqual(self.sealed.read_bytes(), SECOND)
+        self.assertFalse(self.listing.exists())
 
     def test_manual_then_read_only(self):
         (self.slots / "only_AUTO.sav").write_bytes(FIRST)
