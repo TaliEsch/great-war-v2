@@ -1,7 +1,8 @@
 -- Public controls, then optional real campaign map + AI imports. No native objects or purchases.
 local fixture, confirm = dofile('tools/lua/harness.lua')
 local source, layouts = arg[1], arg[2]
-local third = arg[3] == 'ornes'
+local verdun = arg[3] == 'verdun'
+local third = arg[3] == 'ornes' or verdun
 local network = arg[3] == 'network' or third
 local deeper = arg[3] == 'second' or network
 confirm(
@@ -233,6 +234,10 @@ local function second(layout, north, window)
             { 10100, 6820, '', 270 },
             { 11540, 7620, '_01', 329 },
         }
+    end
+    if verdun and not north then
+        offers = window == 'ORNES' and { { -11500, -3580, '_03', 90 }, { 9140, -5980, '_03', 90 } }
+            or { { -8140, -5980, '_03', 90 }, { 5300, -5980, '_03', 90 } }
     end
     confirm(#layout == #offers)
     for n, expectedOffer in ipairs(offers) do

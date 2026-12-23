@@ -32,6 +32,7 @@
 ---@field advance integer
 ---@field clearX integer
 ---@field clearY integer
+---@field purchases {x:number, y:number, angle:number}[]
 ---@field controlHP number
 ---@field held boolean
 ---@field restart boolean
@@ -39,6 +40,7 @@
 ---@field roster boolean
 ---@field recovery boolean
 ---@field ornes boolean
+---@field verdun boolean
 ---@field route V2CarryRoute
 
 ---@type V2CarryData
@@ -70,6 +72,11 @@ return {
     advance = 22400,
     clearX = 12540,
     clearY = -14480,
+    -- Ornes: two paid French Basics, retained at full placement precision.
+    purchases = {
+        { x = -3819.96875, y = -9979.98828125, angle = 90.022003173828125 },
+        { x = 980.02734375, y = -8380.0234375, angle = 90.022003173828125 },
+    },
     -- Intact by default. Only the isolated damage and restart kits seal a different expected reading.
     controlHP = 800,
     -- Only the restart fixture defers the crossing until a saved campaign is loaded.
@@ -83,6 +90,7 @@ return {
     -- Seal only for the June save and the recovery visit.
     recovery = false,
     ornes = false,
+    verdun = false,
     route = {
         start = 'FAR_20X25_MAP_02_000_ALLIED_1916',
         finish = 'V2_THIONVILLE_EXT_SLICE2_ALLIED_1916',

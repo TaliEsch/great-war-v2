@@ -12,7 +12,8 @@ end
 
 -- Ephemeral adapter only, never stored in a campaign root or rule data.
 local function prepare(runtime, fetch)
-    if runtime.modules[1].data.ornes then
+    local cfg = runtime.modules[1].data
+    if cfg.ornes or cfg.verdun then
         runtime.crossing = fetch('MapScripts.V2_TESTCrossing')
     end
     return runtime
@@ -39,6 +40,23 @@ function settlement.start(fetch, name)
     return prepare(runtime, fetch), runtime.store.start(runtime, 0), cfg
 end
 
+function settlement.empty(link, key)
+    local value, err = link.KV_Get(key)
+    assert(not err and value == nil, 'stale crossing')
+end
+
+function settlement.verdun(link, runtime, ticket, original, text)
+    for key, value in pairs({ ['c3.first'] = original, ['c3.last'] = text }) do
+        assert(link.KV_Set(key, value) == true and link.KV_Get(key) == value, 'lost German report')
+    end
+    assert(
+        link.KV_Set('c3.ticket', ticket) == true and link.KV_Get('c3.ticket') == ticket,
+        'lost German ticket'
+    )
+    runtime.crossing(link, ticket, 'GERMAN')
+    assert(link.Log('INFO', 'M4 requested Bezonvaux ' .. ticket) == true, 'missing German request')
+end
+
 -- The first campaign return already saved the old network. Never reconstruct
 -- June from the subset that crossed in May. Both complete pairs must survive
 -- the same save. A manual load consumes its copy of the staging permission.
@@ -60,8 +78,7 @@ function settlement.resume(link, onward, receipt, runtime, root, saved, returned
     local second, tag = rule.second(cfg, util), ticket .. '_B'
     item.data = second
     local function absent(key)
-        local value, err = link.KV_Get(key)
-        assert(not err and value == nil, 'stale crossing')
+        settlement.empty(link, key)
     end
     for _, key in ipairs({ 'c2.in', 'c3.first', 'c3.last', 'c3.paint', 'c3.ticket' }) do
         absent(key)

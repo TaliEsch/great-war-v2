@@ -7,8 +7,16 @@ local function census(link, read, runtime, cfg, links, baseline)
         if baseline and not counted[id] then
             local row = string.format('%d %s %.17g %.17g -', id, name, x, y)
             if baseline[id] ~= row and not name:match('^TRENCH_CONNECTOR_') then
-                assert(cfg.ornes and y > 0 and side == 'F2', 'unknown work')
-                assert(link.Log('INFO', 'M3 northern F2 ' .. row) == true, 'lost external work')
+                if cfg.verdun then
+                    assert(
+                        side == 'F1' and y < 0 and (y > cfg.height - cfg.shift or name:find('WIRE', 1, true)),
+                        'unknown defence'
+                    )
+                    assert(link.Log('INFO', 'M4 southern F1 ' .. row) == true, 'lost southern order')
+                else
+                    assert(cfg.ornes and y > 0 and side == 'F2', 'unknown work')
+                    assert(link.Log('INFO', 'M3 northern F2 ' .. row) == true, 'lost external work')
+                end
             end
         end
         if label then
@@ -33,7 +41,9 @@ local function census(link, read, runtime, cfg, links, baseline)
         20000,
         true,
         anchor,
-        cfg.roster and { record = record, external = cfg.ornes and baseline } or record
+        cfg.roster
+                and { record = record, external = (cfg.ornes or cfg.verdun) and baseline, verdun = cfg.verdun }
+            or record
     )
     assert(
         result:sub(1, 1) ~= '?'
@@ -121,13 +131,26 @@ local function publish(link, text, report)
     end
 end
 
+local function finish_links(runtime, cfg, first, report)
+    if cfg.connected then
+        local line = runtime.modules[1].rule.line(first.report, report, cfg, runtime.util)
+        local key, outside = first.links('closing', runtime, line)
+        assert(key == first.joints and first.outside == outside, 'changed network')
+        first.text = key .. '\n' .. first.text
+        assert(#first.text <= 16384, 'opening overflow')
+    end
+end
+
 local function collect(link, read, runtime, cfg, ticket, first)
     local report, text =
         capture(link, read, runtime, cfg, ticket, first and first.links, first and first.baseline)
     if first then
         local rule = runtime.modules[1].rule
         local target
-        if cfg.depth == 3 then
+        if cfg.verdun then
+            assert(first.swept(), 'unearned crossing')
+            rule.southward(first.report, report, cfg, runtime.util)
+        elseif cfg.depth == 3 then
             local survivors = rule.defence(first.report, report, cfg, runtime.util)
             assert(link.Log('INFO', 'M3 survivors ' .. #survivors) == true, 'missing survivors')
         elseif cfg.depth == 2 then
@@ -143,13 +166,7 @@ local function collect(link, read, runtime, cfg, ticket, first)
             assert(first.swept(), 'no surrender')
             target = rule.witness(first.report, report, cfg, runtime.util)
         end
-        if cfg.connected then
-            local line = runtime.modules[1].rule.line(first.report, report, cfg, runtime.util)
-            local key, outside = first.links('closing', runtime, line)
-            assert(key == first.joints and first.outside == outside, 'changed network')
-            first.text = key .. '\n' .. first.text
-            assert(#first.text <= 16384, 'opening overflow')
-        end
+        finish_links(runtime, cfg, first, report)
         if target then
             local name = cfg.held and 'C6 held ' or 'C3 captured '
             assert(link.Log('INFO', name .. target.line) == true, 'missing work')
@@ -378,8 +395,8 @@ local function setup(victory, read, swept, wound, links)
         local live = assert(arm(link, read, sides, earned, wound, links), 'wrong setup')
         fire = function()
             live()
-            assert(link.Log('INFO', 'C2 accept tick=60 points=3/3') == true, 'lost dispatch')
             accept()
+            assert(link.Log('INFO', 'C2 accept tick=60 points=3/3') == true, 'lost dispatch')
         end
     end
     require('MapScripts.V2_TESTDeploy')(check, nil, 'setup')

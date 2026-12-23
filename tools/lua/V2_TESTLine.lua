@@ -19,6 +19,11 @@ local function inventory(t, read, describe, keys, phase, home, north, baseline)
     local occupied = 0
     local sockets, counted = 0, {}
     local function extra(id, tag, x, y, side)
+        if t.cfg.verdun then
+            assert(side == 'F1' and y < 0, 'unexpected southern defence')
+            log(link, string.format('%s south %d %s %.17g %.17g', phase, id, tag, x, y))
+            return
+        end
         assert(side == 'F2' and (phase == 'battle' or y > 0), 'additional work')
         assert(y > 0 or not tag:match('^TRENCH_SPUR_'), 'emplacement on captured ground')
         if
@@ -49,7 +54,10 @@ local function inventory(t, read, describe, keys, phase, home, north, baseline)
     end
     local function visit(id, name, x, y, label, side)
         if label then
-            assert(not seen[label] and (label == 'P' or t.again) == (keys[id] ~= nil), 'command identity')
+            assert(
+                not seen[label] and (label == (t.cfg.verdun and 'G' or 'P') or t.again) == (keys[id] ~= nil),
+                'command identity'
+            )
             seen[label] = math.floor(x + 0.5) .. ',' .. math.floor(y + 0.5)
         elseif name:match('^TRENCH_CONNECTOR_') then
             sockets = sockets + 1
@@ -60,20 +68,27 @@ local function inventory(t, read, describe, keys, phase, home, north, baseline)
             end
         end
     end
-    local status = read(-20000, 20000, true, visit, { record = record, inventory = baseline, keys = keys })
+    local status = read(
+        -20000,
+        20000,
+        true,
+        visit,
+        { record = record, inventory = baseline, keys = keys, verdun = t.cfg.verdun }
+    )
     assert(status:sub(1, 1) ~= '?', 'census ' .. status)
     assert(seen.P == home and seen.G == north, 'wrong commands')
     log(link, phase .. ' HQ ' .. seen.P .. ' ' .. seen.G .. ' ends=' .. sockets)
     return entries, additions, occupied
 end
 
-local function prefix(link, read, describe, refs, inspect, label)
+local function prefix(t, read, describe, refs, inspect, label)
+    local link = t.link
     local rows = {}
     for key, ref in pairs(refs) do
         local function record(...)
             rows[key] = describe(...)
         end
-        read(nil, nil, false, function() end, { record = record }, ref)
+        read(nil, nil, false, function() end, { record = record, verdun = t.cfg.verdun }, ref)
         assert(rows[key], 'no direct reading')
     end
     log(link, 'direct ' .. label .. ' ' .. rows[label])
@@ -86,43 +101,65 @@ local function valid(id)
     return type(id) == 'number' and id > 0 and id ~= 32767 and id < 2 ^ 31 and id == math.floor(id)
 end
 
+-- May purchases are ordinary defender orders. June alone uses native
+-- persistence. Verify each request against both balances in the same call.
+local function place(t, player, site, ask, keys)
+    local link, w = t.link, site.original
+    local function amount()
+        return (beach.balances(t.again, t.visit, t.cfg.verdun))
+    end
+    assert(PGGame.Is_Object_Valid(player) == true, 'invalid seat')
+    local seat = PGGame.Get_Object_ID(player)
+    assert(valid(seat), 'bad seat')
+    local ok, name = ask(link, seat, site)
+    assert(ok and amount() == t.before, 'site refused')
+    local expected = t.before
+    if t.may then
+        local a, b = expected:match('^(%d+)/(%d+)$')
+        assert(tonumber(b) >= 2, 'not funded')
+        expected = a .. '/' .. (tonumber(b) - 2)
+    end
+    local function create()
+        if t.may then
+            assert(name == 'FIRING_TRENCH_BASIC_03', 'not a French Basic')
+            return require('MapScripts.V2_TESTPurchase')(player, w.x, site.y, w.angle)
+        end
+        return PGServer.Request_Create_Structure(player, name, w.x, site.y, w.angle, false, true)
+    end
+    local created, why = create()
+    local id = created and PGGame.Is_Object_Valid(created) and PGGame.Get_Object_ID(created)
+    local after = amount()
+    log(link, 'placed ' .. w.id .. ' id=' .. tostring(id) .. ' supply=' .. after)
+    assert(id and valid(id) and not keys[id] and (not why or why == '') and after == expected, 'lost order')
+    t.before = after
+    return id, created
+end
+
 local function assemble(t, ask, read, keys, inspect, describe)
-    local link = t.link
     local refs = {}
     local function command(anchor, old)
         assert(anchor and PGGame.Is_Object_Valid(anchor), 'missing command')
         local id = PGGame.Get_Object_ID(anchor)
         assert(id and valid(id) and not keys[id], 'unknown command')
         keys[id], refs[old] = old, anchor
-        prefix(link, read, describe, refs, inspect, old)
+        prefix(t, read, describe, refs, inspect, old)
     end
-    command(PGGame.Get_Object_By_Name('PLAYER_COMMAND_TRENCH'), t.sites.command)
+    local anchor = PGGame.Get_Object_By_Name('PLAYER_COMMAND_TRENCH')
+    if t.cfg.verdun then
+        anchor = read(nil, nil, false, nil, nil, 'G')
+    end
+    command(anchor, t.sites.command)
     if t.again then
         command(read(nil, nil, false, nil, nil, 'G'), t.sites.hostile)
     end
-    local before, a, b = beach.balances(t.again, t.visit)
+    local before, a, b = beach.balances(t.again, t.visit, t.cfg.verdun)
     assert(before == t.before, 'supply drift')
     for _, site in ipairs(t.moves) do
         local w = site.original
         local player = t.again and w.side == 'F2' and b or a
-        assert(PGGame.Is_Object_Valid(player) == true, 'invalid seat')
-        local seat = PGGame.Get_Object_ID(player)
-        assert(valid(seat), 'bad seat')
-        local ok, name = ask(link, seat, site)
-        assert(ok and beach.balances(t.again, t.visit) == before, 'site refused')
-        local created, why = PGServer.Request_Create_Structure(player, name, w.x, site.y, w.angle, false, true)
-        local id = created and PGGame.Is_Object_Valid(created) and PGGame.Get_Object_ID(created)
-        log(link, 'placed ' .. w.id .. ' id=' .. tostring(id) .. ' supply=' .. beach.balances(t.again, t.visit))
-        assert(
-            id
-                and valid(id)
-                and not keys[id]
-                and (not why or why == '')
-                and beach.balances(t.again, t.visit) == before,
-            'lost order'
-        )
+        local id, created = place(t, player, site, ask, keys)
         keys[id], refs[w.id] = w.id, created
-        prefix(link, read, describe, refs, inspect, w.id)
+        prefix(t, read, describe, refs, inspect, w.id)
     end
 end
 
@@ -137,14 +174,15 @@ local function check_clock(link, phase, visit)
 end
 
 local function receiver(link, read, wound, links, t, ask)
-    local before, _, _, age = beach.balances(t.again, t.visit)
+    local before, _, _, age = beach.balances(t.again, t.visit, t.cfg.verdun)
     local home = t.cfg.nextX .. ',' .. t.cfg.nextY
     local north = t.cfg.northX .. ',' .. t.cfg.northY
     local baseline = t.grid(link, read, 'empty', home, north)
     local rule = t.runtime.modules[1].rule
     local review
     local inspect = rule.muster(t.sites, t.cfg, t.runtime.util, function(old, new)
-        assert(link.Log('INFO', 'M3 changed ' .. old .. ' ' .. new) == true, 'lost change')
+        local mark = t.cfg.verdun and 'M4 changed ' or 'M3 changed '
+        assert(link.Log('INFO', mark .. old .. ' ' .. new) == true, 'lost change')
         review = true
     end)
     local describe = reader(link, t.runtime, links)
@@ -165,17 +203,24 @@ local function receiver(link, read, wound, links, t, ask)
         end
         return rows, extra
     end
-    local function verify(phase)
-        check_clock(link, phase, t.visit)
-        local rows, extra = scan(phase)
-        local after = beach.balances(t.again, t.visit)
-        log(link, phase .. ' supply=' .. after)
+    local function funds(phase, after)
         -- The visible reserve is released once. Use actual order costs for
         -- defended visits, otherwise the original M3a purchases.
         local cost = t.cost or (t.cfg.recovery and (t.again and 3 or 5) or 0)
         local release = phase == 'battle' and 375 - cost or 0
         local expected = assert(tonumber(before:match('^%d+'))) + release
-        assert(tonumber(after:match('^%d+')) == expected, 'wrong French balance')
+        if not (t.cfg.verdun and (phase == 'battle' or phase == 'begin')) then
+            assert(tonumber(after:match('^%d+')) == expected, 'wrong attacker balance')
+        end
+    end
+    local function verify(phase)
+        if not t.cfg.verdun then
+            check_clock(link, phase, t.visit)
+        end
+        local rows, extra = scan(phase)
+        local after = beach.balances(t.again, t.visit, t.cfg.verdun)
+        log(link, phase .. ' supply=' .. after)
+        funds(phase, after)
         local n, changed, max = inspect(phase, rows, extra)
         if phase == 'settled' or phase == 'battle' then
             log(link, string.format('line %d joints=%d changed=%d max=%.17g', n, #t.sites.inside, changed, max))
@@ -216,7 +261,9 @@ local function receiver(link, read, wound, links, t, ask)
     end
     return function(phase)
         if phase == 'begin' then
-            if t.again then
+            if t.cfg.verdun then
+                verify(phase)
+            elseif t.again then
                 scan(phase)
             end
             if journey then
@@ -250,8 +297,45 @@ local function snapshot(link, read, why)
     log(link, 'diagnostic done ' .. status:sub(1, 80))
 end
 
-return function(read, packet, ask, grid)
+local function first_field(link, read, wound, links, ask, grid)
+    local runtime, _, cfg = require('MapScripts.V2_TESTSettlement').start(require, 'carry')
+    local ticket = link.KV_Get('c2.in')
+    assert(
+        cfg.verdun
+            and ticket
+            and ticket:match('^R19_[1-9]%d*$')
+            and #ticket <= 32
+            and link.KV_Del('c2.in') == true,
+        'invalid May'
+    )
+    local amount, _, defender = beach.balances(false, 3, true)
+    local baseline = grid(link, read, 'before', cfg.homeX .. ',' .. cfg.homeY, cfg.awayX .. ',' .. cfg.awayY)
+    local first = { ticket = ticket, links = links, baseline = baseline }
+    local t = { may = first, link = link, cfg = cfg, runtime = runtime, wound = wound, beach = beach }
+    t.visit, t.before = 3, amount
+    t.sides = require('MapScripts.V2_TESTFinish')('return', 11)
+    t.victory = require('MapScripts.V2_TESTVictory')
+    t.swept = require('MapScripts.V2_TESTSweep')
+    t.capture, t.collect = require('MapScripts.V2_TESTCarry')(nil, nil, nil, nil, nil, 'recovery')
+    local keys = {}
+    local function buy(n)
+        local site = cfg.purchases[n]
+        local pose = { original = { id = n, tag = 'B03', x = site.x, angle = site.angle }, y = site.y }
+        local id = place(t, defender, pose, ask, keys)
+        keys[id] = n
+        return id
+    end
+    log(link, 'May supply=' .. amount)
+    t.west = buy(1)
+    t.dig = buy(2)
+    return require('MapScripts.V2_TESTRecovery')(t, read, links, baseline, keys)
+end
+
+return function(read, packet, ask, grid, may)
     local function rebuild(link, observe, wound, links)
+        if may then
+            return first_field(link, observe, wound, links, ask, grid)
+        end
         local t = packet(link, function(runtime, cfg, sites, moves, ticket)
             return {
                 runtime = runtime,
@@ -260,8 +344,8 @@ return function(read, packet, ask, grid)
                 moves = moves,
                 grid = grid,
                 ticket = ticket,
-                again = cfg.depth == 2,
-                visit = cfg.ornes and cfg.depth or nil,
+                again = cfg.depth == 2 and not cfg.verdun,
+                visit = cfg.verdun and 1 or cfg.ornes and cfg.depth or nil,
             }
         end)
         return receiver(link, observe, wound, links, t, ask)
