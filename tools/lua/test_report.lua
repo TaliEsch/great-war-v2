@@ -73,6 +73,7 @@ local function imports(confirm, env, root, path, load, damaged, source)
             if source then
                 confirm(module.roster and module.limit == 192)
             else
+                module.turning = env.V2Engine.turning
                 module.ornes = env.V2Engine.ornes == true
                 module.recovery = env.V2Engine.recovery == true
                 module.roster, module.limit = true, 192
@@ -1312,6 +1313,38 @@ local function refusals(confirm, env, link, wound)
     refused('unexpected batch', wound, 'restore', 101, 317.5, { [101] = 317.5 })
 end
 
+-- Only the host boundary is doubled. Run the packaged B entry on an
+-- accepted May packet with the wrong geometry for X. Stop before consent.
+local function about_field(context, env, load, link, finish, log)
+    local require_module, confirm = env.require, context.confirm
+    env.require = function(key)
+        if key == 'MapScripts.V2_Front' then
+            return load(context.path .. 'MapScripts/V2_Front.lua', env)
+        end
+        if key ~= 'MapScripts.FAR_20x22_MAP_03' then
+            return require_module(key)
+        end
+    end
+    local signals = 0
+    env.Register_Global_Signal = function(name, handler)
+        confirm(name == 'ObjectHealthChanged' and type(handler) == 'function')
+        signals = signals + 1
+        return true
+    end
+    env.PGGame.Get_Player_Currency = env.PGGame.Get_Player_Supply
+    load(context.root .. 'V2_FrontB.lua', env)
+    env.FillTrenchDataByInstance()
+    local writes = finish()
+    context.deploy(confirm, env, link)
+    local text = table.concat(log, ';')
+    confirm(signals == 1 and writes() == 1 and text:find('M1 settled exact', 1, true), text:sub(-800))
+    confirm(
+        text:find('Breach settled supply=currency', 1, true) and text:find('no captured line', 1, true),
+        text:sub(-950)
+    )
+    confirm(not text:find('Breach sale', 1, true))
+end
+
 local function rebuild(context, link, log, fault)
     local root, confirm = context.root, context.confirm
     local load, sandbox, restricted = context.host(context.source)
@@ -1330,7 +1363,11 @@ local function rebuild(context, link, log, fault)
     env.FillTrenchDataByInstance = function()
         error('stock fort')
     end
-    load(root .. 'V2_TESTGround.lua', env)(link.july and 'ORNES' or 'ADVANCE')
+    if fault == 'about' then
+        return about_field(context, env, load, link, finish, log)
+    end
+    local field = { [true] = 'ORNES', [false] = 'ADVANCE' }
+    load(root .. 'V2_TESTGround.lua', env)(field[not not link.july])
     load(root .. 'V2_TESTLanding.lua', env)(
         load(root .. 'V2_TESTWork.lua', env),
         load(root .. 'V2_TESTLine.lua', env)
@@ -1542,6 +1579,13 @@ local function crossing(context, link, log, settle, boot, saved, requests, fault
         local rejected = util.copy(three)
         rejected.july = nil
         closed(rejected)
+        if link.turning then
+            -- Synthetic July is valid in itself but not the registered source.
+            closed(util.copy(three))
+            confirm(requests() == 2)
+            confirm(not link.KV_Get('m3.open'))
+            return confirm(not link.KV_Get('m3.close'))
+        end
         local restart = boot(util.copy(three))
         confirm(
             restart and requests() == 3 and link.KV_Get('m3.open') and link.KV_Get('m3.close'),
@@ -1625,8 +1669,9 @@ local function landing(context, trial, fault, arrival, moving)
     local link, log, settle = mailbox(confirm)
     local requests = 0
     link.roster = true
-    link.ornes = moving == 'ornes'
-    link.recovery = ({ ornes = true, recovery = true })[moving] == true
+    link.turning = moving == 'about'
+    link.ornes = moving == 'ornes' or link.turning
+    link.recovery = moving == 'recovery' or link.ornes
     local writes
     if moving then
         writes = moving_line(confirm, link, fault)
@@ -1702,7 +1747,33 @@ local function landing(context, trial, fault, arrival, moving)
     confirm(requests == 1 and not link.KV_Get('c3.paint') and not link.KV_Get('c3.ticket'))
 end
 
+local function source_cases(context)
+    local load, sandbox, restricted = context.host(context.source)
+    local env = restricted and restricted:new():get_sandbox_env() or sandbox()
+    local source = load(context.root .. 'V2_TESTSettlement.lua', env).source
+    local may = { before = ':146:12310:1996064666', after = ':146:12312:1359850591' }
+    local june = { before = ':41:3306:2065884094', after = ':41:3306:263922407' }
+    local july = { before = ':8:562:1326362746', after = ':8:564:1084357675' }
+    source(may, june, 'R32_2', july)
+    context.confirm(not pcall(source, may, june, 'R32_3', july))
+    for _, pair in ipairs({ may, june, july }) do
+        for key, value in pairs(pair) do
+            pair[key] = value .. '1'
+            context.confirm(not pcall(source, may, june, 'R32_2', july))
+            pair[key] = value
+        end
+    end
+end
+
 local function return_cases(context, trial, mode)
+    if mode == 'about' or not context.source then
+        source_cases(context)
+        landing(context, trial, nil, nil, 'about')
+        if context.source then
+            landing(context, trial, nil, 'about', 'about')
+            return true
+        end
+    end
     if mode == 'ornes' or not context.source then
         landing(context, trial, 'full controls', nil, 'ornes')
         landing(context, trial, 'lost wound', nil, 'ornes')

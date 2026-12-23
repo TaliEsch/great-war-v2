@@ -167,7 +167,7 @@ files['tools/lua/V2_TESTBreach.lua'] = {
         MapData = {fields = {'UsePLayerTenchData','CurrentModeStringCheck',SideAInfo=breach_side,SideBInfo=breach_side}},
         PGGame = {fields = {'Is_Object_Valid','Get_Object_ID','Get_Player_Faction','Get_Player_Currency','Get_Player_Supply'}},
         Phase01_ObjectiveObjects = {fields = {Bonus_02 = objective}}, V2Engine = {fields = {'Log'}},
-        Misc = {fields = {'ListBoxText_Set_Text','ListBoxText_Set_Hidden','StartTacticalStrategicGameEvent'}}}
+        Misc = {fields = {'ListBoxText_Set_Text','ListBoxText_Set_Hidden'}}}
 }
 files['tools/lua/V2_TESTPivot.lua'] = {
     read_globals = {'require',PGServer = {fields = {'Request_Create_Structure'}},Misc = {fields = {'GiveTacticalSupply'}},

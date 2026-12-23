@@ -2,7 +2,9 @@
 local host_fixture, confirm, support = dofile('tools/lua/harness.lua')
 local path, source = arg[1] or 'mod/Data/luaversions/current/lua/', arg[2]
 local load, sandbox, restricted, engine = host_fixture(source)
+local ornes = arg[3] == 'ornes' or arg[3] == 'about'
 local second = ({
+    about = true,
     recovery = true,
     ornes = true,
     network = true,
@@ -33,9 +35,9 @@ if source then
         confirm(
             file == stock
                 or second and file == 'MapScripts/V2_TESTReturn.lua'
-                or (arg[3] == 'recovery' or arg[3] == 'ornes') and file == 'MapScripts/V2_TESTWatch.lua'
+                or (arg[3] == 'recovery' or ornes) and file == 'MapScripts/V2_TESTWatch.lua'
                 or file:match('^V2/[%w_/]+%.lua$')
-                or arg[3] == 'ornes' and file == 'MapScripts/V2_TESTCrossing.lua'
+                or ornes and file == 'MapScripts/V2_TESTCrossing.lua'
                 or file == 'MapScripts/V2_TESTSettlement.lua'
         )
         local f = assert(io.open((file == stock and source .. 'lua/' or path) .. file, 'rb'))
@@ -444,9 +446,11 @@ local function trial(options)
                     value.roster
                         and value.limit == 192
                         and value.ornes == (options.link.ornes == true)
+                        and (value.turning == true) == (options.link.turning == true)
                         and value.recovery == (options.link.recovery == true)
                 )
             else
+                value.turning = options.link.turning
                 value.ornes = options.link.ornes == true
                 value.recovery = options.link.recovery == true
                 value.roster, value.limit = true, 192
