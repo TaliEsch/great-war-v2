@@ -80,7 +80,7 @@ evidence=$D/play-evidence
 run=${log%/*}
 [[ $log == "$run/runner.log" && ${run%/*} == "$evidence" && ${run##*/} =~ ^P[1-9][0-9]*[a-z]?$ ]] || exit 2
 if [[ $mode == --load-check ]]; then [[ ${run##*/} =~ ^P104[a-z]?$ ]] || exit 2; fi
-if [[ $minutes == 65 ]]; then [[ ${run##*/} == P130b ]] || exit 2; fi
+if [[ $minutes == 65 ]]; then [[ ${run##*/} == P130c ]] || exit 2; fi
 phase=$run/phase.log
 phase_id= size=0 progress=$SECONDS
 operator_active() {
