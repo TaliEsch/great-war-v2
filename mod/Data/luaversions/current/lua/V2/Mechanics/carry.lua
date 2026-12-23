@@ -220,7 +220,7 @@ local function network(works, util, cfg)
     end
     assert(commands.F1 and commands.F2, 'partial network')
     -- Only the command crossed to Ornes. Two detached digs need no joints.
-    if cfg.depth ~= 3 then
+    if cfg.depth ~= 3 and not cfg.verdun then
         assert(comms > 0 and firing > 0 and next(graph), 'partial network')
     end
     for edge, reverse in pairs(graph) do
@@ -282,6 +282,48 @@ local function anchors(cfg, util)
         and util.integer(cfg.northY, 1, cfg.height - 1)
 end
 
+-- A German campaign uses the same files backwards. This is a separate
+-- first battle, not the old second-field return protocol.
+local function reverse_sites(cfg)
+    return cfg.shift == 22400
+        and cfg.height == 15520
+        and cfg.homeX == 4820
+        and cfg.homeY == -9980
+        and cfg.awayX == 6740
+        and cfg.awayY == 12420
+        and cfg.nextX == -7660
+        and cfg.nextY == -9980
+        and cfg.northX == 4820
+        and cfg.northY == 12420
+end
+
+local function reverse_rules(cfg)
+    return cfg.roster == true
+        and cfg.limit == 192
+        and cfg.restart == true
+        and not cfg.held
+        and not cfg.recovery
+        and not cfg.ornes
+        and not cfg.connected
+        and cfg.controlHP == 317.5
+end
+
+local function reverse(cfg)
+    return type(cfg.route) == 'table'
+        and cfg.route.start == cfg.instance
+        and cfg.route.may == cfg.age
+        and cfg.region == 19
+        and cfg.depth == 2
+        and cfg.previous == 0
+        and cfg.age == 17
+        and cfg.instance == 'V2_THIONVILLE_EXT_SLICE3_ALLIED_1916'
+        and cfg.route.finish == 'V2_THIONVILLE_EXT_SLICE2_ALLIED_1916'
+        and cfg.route.region == cfg.region
+        and cfg.route.june == 18
+        and reverse_sites(cfg)
+        and reverse_rules(cfg)
+end
+
 local function size(cfg)
     if cfg.roster == false then
         return cfg.limit == 128
@@ -341,10 +383,8 @@ local function configured(cfg, util)
         and #cfg.instance <= 64
         and cfg.instance:match('^[A-Z0-9_]+$') ~= nil
         and util.integer(cfg.region, 1, 999)
-        and stage(cfg)
+        and (cfg.verdun == true and reverse(cfg) or not cfg.verdun and stage(cfg) and size(cfg) and control(cfg))
         and util.integer(cfg.age, 1, 999)
-        and size(cfg)
-        and control(cfg)
         and util.integer(cfg.width, 1, 20000)
         and util.integer(cfg.height, 1, 20000)
         and anchors(cfg, util)
@@ -737,13 +777,13 @@ local function friendly(report, cfg, util)
     return roster
 end
 
-local function basic(work, hp, cfg)
+local function basic(work, hp, cfg, staffed)
     -- The southern third ends where the shared strip of a reverse push would start.
     assert(
         work.tag == 'B03' and work.rawY < cfg.height - cfg.shift and math.abs(work.angle - 90) < 0.5,
         'wrong dig'
     )
-    assert(not work.occupied and work.hp == hp and work.maximum == 800, 'unsafe dig')
+    assert((staffed or not work.occupied) and work.hp == hp and work.maximum == 800, 'unsafe dig')
     assert(work.flags == (hp == 800 and '001' or '011'), 'wrong dig state')
     return work
 end
@@ -849,11 +889,23 @@ end
 ---@field hostile? integer
 ---@field withdrawn? table<integer,string>
 
+local function returning(cfg)
+    return cfg.depth == 2 and not cfg.verdun
+end
+
+local function arrival(cfg)
+    if cfg.verdun then
+        return cfg.northX, cfg.northY
+    end
+    return cfg.nextX, cfg.nextY
+end
+
 local function translate(work, final, cfg)
     local destroyed = dead(final)
     assert(not dead(work) or destroyed, 'revived ruin')
-    local y = work.rawY - cfg.shift
-    assert(y + cfg.shift == work.rawY, 'lossy projection')
+    local shift = cfg.verdun and -cfg.shift or cfg.shift
+    local y = work.rawY - shift
+    assert(y + shift == work.rawY, 'lossy projection')
     return { original = work, final = final, y = y, destroyed = destroyed }
 end
 
@@ -861,20 +913,18 @@ end
 -- HQ. Its counterpart on the deeper map still needs a live endpoint check.
 local function ground(works, cfg, omitted)
     local selected, command, hostile = {}, nil, nil
+    local x, y = arrival(cfg)
     for _, site in ipairs(works) do
         local work = site.original
         selected[work.id] = true
-        if cfg.depth == 2 and work.tag == 'H' and work.side == 'F2' then
+        if returning(cfg) and work.tag == 'H' and work.side == 'F2' then
             hostile = work.id
         elseif work.tag == 'H' then
-            assert(
-                math.floor(work.x + 0.5) == cfg.nextX and math.floor(site.y + 0.5) == cfg.nextY,
-                'displaced command'
-            )
+            assert(math.floor(work.x + 0.5) == x and math.floor(site.y + 0.5) == y, 'displaced command')
             command = work.id
         end
     end
-    assert(command and (cfg.depth ~= 2 or hostile), 'command off strip')
+    assert(command and (not returning(cfg) or hostile), 'command off strip')
     -- Both directed records have already been checked. Keep one copy per
     -- joint, starting inside C. An outside edge is never a free socket.
     local inside, outside = {}, {}
@@ -910,8 +960,12 @@ local function paired(opening, report, cfg, util, select_site)
             assert(command_site(work, cfg) == work.side, 'wrong opening command')
         end
         if select_site(work) then
-            assert(work.rawY >= cfg.shift - cfg.height and work.rawY < cfg.height, 'outside receiving field')
-            works[#works + 1] = translate(work, final, cfg)
+            local site = translate(work, final, cfg)
+            assert(
+                site.y >= -cfg.height and site.y < cfg.height and work.rawY < cfg.height,
+                'outside receiving field'
+            )
+            works[#works + 1] = site
         end
     end
     assert(not next(last), 'unknown origin')
@@ -1206,7 +1260,7 @@ end
 -- Only after pristine can stock deployment man a restored German work
 -- or build onto it. A fresh peer must be in this census of northern orders.
 local function defending(cfg, side, phase)
-    return cfg.depth == 2 and side == 'F2' and phase ~= 'build' and phase ~= 'pristine'
+    return returning(cfg) and side == 'F2' and phase ~= 'build' and phase ~= 'pristine'
 end
 
 local function inherited(live, extra, util)
@@ -1224,8 +1278,9 @@ local function inherited(live, extra, util)
 end
 
 local function garrison(work, live, cfg, phase)
-    local side = cfg.depth == 2 and work.side or 'F1'
-    local guarded = cfg.recovery and (phase == 'battle' or defending(cfg, side, phase))
+    local side = cfg.verdun and 'F2' or returning(cfg) and work.side or 'F1'
+    local guarded = cfg.verdun and work.tag == 'H' and (phase == 'begin' or phase == 'battle')
+        or cfg.recovery and (phase == 'battle' or defending(cfg, side, phase))
     assert(live.side == side and (guarded or not live.occupied), 'wrong garrison')
 end
 
@@ -1238,12 +1293,11 @@ local function compare(site, live, first, damaged, cfg, phase)
     assert(math.abs(dx) <= 0.04 and math.abs(dy) <= 0.04, 'missed site')
     assert(not first or live.id == first.id and live.x == first.x and live.rawY == first.rawY, 'drift')
     assert(live.tag == work.tag and live.angle == work.angle, 'changed design')
-    local returning = cfg.depth == 2
     garrison(work, live, cfg, phase)
     if phase == 'battle' and cfg.depth == 3 and work.tag == 'H' then
         assert(not dead(live) and live.maximum == work.maximum, 'lost command')
     else
-        condition(work, live, state, returning and not damaged)
+        condition(work, live, state, (cfg.verdun or returning(cfg)) and not damaged)
     end
     return dx, dy
 end
@@ -1296,7 +1350,7 @@ function rule.muster(sites, cfg, util, note)
         end
         error('no such command')
     end
-    if cfg.depth == 2 then
+    if returning(cfg) then
         prepend(assert(sites.hostile, 'missing German command'))
     end
     prepend(sites.command)
@@ -1307,8 +1361,14 @@ function rule.muster(sites, cfg, util, note)
             and order[1].original.id == sites.command,
         'open network'
     )
-    local restored = { immediate = true, settled = true, battle = true }
-    local after = { pristine = 'ready', ready = 'immediate', immediate = 'settled', settled = 'battle' }
+    local restored = { immediate = true, settled = true, begin = true, battle = true }
+    local after = {
+        pristine = 'ready',
+        ready = 'immediate',
+        immediate = 'settled',
+        settled = cfg.verdun and 'begin' or 'battle',
+        begin = 'battle',
+    }
     ---@type string?
     local expected = 'build'
     local count, first = 0, {}
@@ -1343,7 +1403,7 @@ function rule.muster(sites, cfg, util, note)
             local live = current[key]
             current[key] = nil
             if key == sites.command then
-                file_command(live, cfg.nextX, cfg.nextY)
+                file_command(live, arrival(cfg))
             elseif key == sites.hostile then
                 file_command(live, cfg.northX, cfg.northY)
             end
@@ -1628,11 +1688,74 @@ function rule.retreat(june, july, cfg, util)
     return field, sequence(field)
 end
 
+-- Two isolated, paid Basics, wholly inside both fields. An unexpected
+-- shared work (even a third Basic) invalidates this small crossing.
+local function site_number(work)
+    local x, y = math.floor(work.x + 0.5), math.floor(work.rawY + 0.5)
+    if x == -3820 and y == -9980 then
+        return 1
+    end
+    assert(x == 980 and y == -8380, 'unknown shared work')
+    return 2
+end
+
+---@param report V2CarryReport
+---@param cfg V2CarryData
+---@param util V2Util
+---@param wounded boolean
+---@param staffed? boolean
+---@return V2CarryWork[]
+function rule.southern(report, cfg, util, wounded, staffed)
+    assert(cfg.verdun, 'not Verdun')
+    local digs = {}
+    for _, work in ipairs(census(report, cfg, util)) do
+        if work.tag == 'H' then
+            assert(command_site(work, cfg) == work.side, 'wrong command')
+        elseif work.rawY <= cfg.height - cfg.shift then
+            local index = site_number(work)
+            assert(not digs[index] and work.side == 'F1' and work.connections == '', 'changed French work')
+            digs[index] = basic(work, wounded and index == 2 and 317.5 or 800, cfg, staffed)
+        end
+    end
+    assert(digs[1] and digs[2], 'incomplete southern line')
+    return digs
+end
+
+---@param opening V2CarryReport
+---@param report V2CarryReport
+---@param cfg V2CarryData
+---@param util V2Util
+---@param live? boolean
+---@return V2SharedGround, V2CarryCrossing[]
+function rule.southward(opening, report, cfg, util, live)
+    rule.southern(opening, cfg, util, true, true)
+    local works = paired(opening, report, cfg, util, function(work)
+        return work.rawY <= cfg.height - cfg.shift
+    end)
+    local field = ground(works, cfg)
+    assert(#works == 3 and #field.inside == 0 and #field.outside == 0, 'unexpected southern network')
+    for _, site in ipairs(works) do
+        local old, final = site.original, site.final
+        if old.tag == 'H' then
+            assert(final.side == (live and 'F1' or 'F2') and not site.destroyed, 'wrong command owner')
+            assert(final.hp == old.maximum and old.hp == old.maximum, 'damaged command')
+        else
+            assert(not live or final.side == 'F1', 'wrong live owner')
+            assert(final.hp > 0 and final.hp <= old.hp, 'healed or lost dig')
+            basic(final, final.hp, cfg, true)
+        end
+    end
+    return field, sequence(field)
+end
+
 local function valid_pair(state, cfg, util)
     for name in pairs(state) do
         if name ~= 'opening' and name ~= 'report' then
             return false
         end
+    end
+    if cfg.verdun then
+        return (pcall(rule.southward, state.opening, state.report, cfg, util))
     end
     if cfg.depth == 3 then
         return (pcall(rule.defence, state.opening, state.report, cfg, util))

@@ -104,7 +104,57 @@ local function arm(t, read, cfg, first)
     assert(not spent, 'premature settlement')
 end
 
+local function may(t, read)
+    local first, cfg, runtime = t.may, t.cfg, t.runtime
+    local rule, util = runtime.modules[1].rule, runtime.util
+    local function sides()
+        local funds, a, b = t.beach.balances(false, 3, true)
+        local one, two = t.sides()
+        assert(
+            one.PlayerRef == a
+                and two.PlayerRef == b
+                and one.FactionRef == 'Faction2'
+                and two.FactionRef == 'Faction1',
+            'changed seats'
+        )
+        receipt(t.link, 'Ornes German/French ' .. funds)
+        return one, two
+    end
+    local function record(phase)
+        sides()
+        local report, text = t.capture(t.link, read, runtime, cfg, first.ticket, first.links, first.baseline)
+        receipt(t.link, 'May ' .. phase .. ' ' .. text:match('^[^\n]+'))
+        return report, text
+    end
+    local function check(phase, wounded)
+        local report, text = record(phase)
+        local digs = rule.southern(report, cfg, util, wounded, wounded)
+        assert(digs[1].id == t.west and digs[2].id == t.dig, 'different purchases')
+        return report, text
+    end
+    return function(phase)
+        if phase == 'restore' then
+            check('ready', false)
+            t.wound('restore', t.dig, 317.5, { [t.dig] = 317.5 })
+            check('immediate', true)
+        elseif phase == 'begin' then
+            first.report, first.text = check(phase, true)
+            first.accept, first.swept = t.victory(sides, t.swept)
+        elseif phase == 'battle' then
+            rule.southward(first.report, record(phase), cfg, util, true)
+            arm(t, read, cfg, first)
+            first.accept()
+            receipt(t.link, 'May accept tick=60 points=3/3')
+        else
+            check(phase, phase == 'settled')
+        end
+    end
+end
+
 return function(t, read, links, baseline, keys)
+    if t.may then
+        return may(t, read)
+    end
     local runtime, link = t.runtime, t.link
     local rule, util = runtime.modules[1].rule, runtime.util
     local july = t.visit == 3
@@ -212,8 +262,8 @@ return function(t, read, links, baseline, keys)
         if t.visit == 1 then
             assert(left == 3 and right == 3, 'lost point')
             arm(t, read, cfg, first)
-            receipt(link, 'accept tick=60 points=3/3')
-            return first.accept()
+            first.accept()
+            return receipt(link, 'accept tick=60 points=3/3')
         end
         return elapsed(t, function()
             arm(t, read, cfg, first)

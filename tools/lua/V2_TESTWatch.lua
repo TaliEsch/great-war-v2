@@ -1,9 +1,9 @@
 -- Read only. No stored callbacks or player handles on a strategic save.
-return function(saved)
+return function(saved, german)
     local game = PG_Import('Libs.PGGame')
     -- 11 is FACTION1_STRATEGIC in the stock Allied campaign.
-    local player = assert(game.Get_First_Player_Of_Faction(11), 'no player')
-    assert(game.Is_Player_Human(player) == true, 'missing Allied seat')
+    local player = german or assert(game.Get_First_Player_Of_Faction(11), 'no player')
+    assert(game.Is_Player_Human(player) == true, 'missing campaign seat')
     local function count(entry)
         local data = entry and entry.root.slots.carry.data
         return data and data.report and #data.report.rows or 0

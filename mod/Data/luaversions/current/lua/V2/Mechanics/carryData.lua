@@ -39,6 +39,7 @@
 ---@field roster boolean
 ---@field recovery boolean
 ---@field ornes boolean
+---@field verdun boolean
 ---@field route V2CarryRoute
 
 ---@type V2CarryData
@@ -83,6 +84,7 @@ return {
     -- Seal only for the June save and the recovery visit.
     recovery = false,
     ornes = false,
+    verdun = false,
     route = {
         start = 'FAR_20X25_MAP_02_000_ALLIED_1916',
         finish = 'V2_THIONVILLE_EXT_SLICE2_ALLIED_1916',

@@ -56,7 +56,11 @@ local function owner(ref, strict)
     end
     local side = faction(player)
     if strict then
-        local team = side == 'F1' and MapData.SideAInfo or MapData.SideBInfo
+        local a, b = MapData.SideAInfo, MapData.SideBInfo
+        if faction(a.PlayerRef) == 'F2' and faction(b.PlayerRef) == 'F1' then
+            a, b = b, a
+        end
+        local team = side == 'F1' and a or b
         if team.PlayerRef ~= player or identity(team.PlayerRef) ~= id then
             return '?'
         end
@@ -164,7 +168,7 @@ end
 -- Never expose a handle to the layout visitor. Callers must check the final
 -- result too (both positive controls, no duplicates, no partial reads).
 local spurs = { TRENCH_SPUR_MG_GERMAN = 'M', TRENCH_SPUR_MORTAR_GERMAN = 'T' }
-local function roster(ref, command)
+local function roster(ref, command, verdun)
     if command then
         return 'H'
     end
@@ -174,12 +178,16 @@ local function roster(ref, command)
         assert(variant or name == 'COMMUNICATION_TRENCH_TRIANGLE_TEST', 'communication variant')
         return 'C' .. (variant or '')
     end
-    if name == 'TRENCH_SPUR_OBS_BALLOON_CP' then
+    if name == 'TRENCH_SPUR_OBS_BALLOON_CP' or verdun and name == 'TRENCH_SPUR_OBS_BALLOON_ALLIES' then
         return 'O'
     end
     if name:match('^TRENCH_SPUR_') then
         local base = name:gsub('_0[1-5]$', '')
-        return assert(spurs[base], 'spur variant') .. (name:match('_(0[1-5])$') or '')
+        local tag = spurs[base]
+        if verdun then
+            tag = ({ TRENCH_SPUR_MG_VICKERS = 'M', TRENCH_SPUR_MORTAR_STOKES = 'T' })[base]
+        end
+        return assert(tag, 'spur variant') .. (name:match('_(0[1-5])$') or '')
     end
     return kind(ref)
 end
@@ -200,7 +208,7 @@ local function building(ref, id, visit, command, report)
                 end
                 return visit(id, name, x, y, command, side)
             end
-            tag = roster(ref, command)
+            tag = roster(ref, command, report.verdun)
             if not tag and report.external and not report.external[id] then
                 local name = type_name(ref)
                 if not name:match('^TRENCH_CONNECTOR_') then

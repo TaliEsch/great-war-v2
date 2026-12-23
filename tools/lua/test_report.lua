@@ -1841,6 +1841,9 @@ local function special(context, trial, mode)
 end
 
 return function(trial, confirm, path, source, host_fixture, factory, revisit, advance, mode)
+    if not trial then
+        return mailbox
+    end
     local root = source and path .. 'MapScripts/' or 'tools/lua/'
     local context = {
         confirm = confirm,

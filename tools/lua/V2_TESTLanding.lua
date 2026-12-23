@@ -14,6 +14,11 @@ local function log(link, text)
     assert(link.Log('INFO', 'C3 grid ' .. text) == true, 'missing grid receipt')
 end
 
+local function validate(ticket, again, reverse)
+    local pattern = reverse and '^R19_[1-9]%d*$' or '^R32_[1-9]%d*$'
+    assert(#ticket <= 32 and (again and not reverse or ticket:match(pattern)), 'invalid ticket')
+end
+
 local function packet(link, restore)
     local function take(key)
         local text = link.KV_Get(key)
@@ -22,8 +27,8 @@ local function packet(link, restore)
     end
     local ticket = take('c3.ticket')
     local again = ticket:match('^R32_[1-9]%d*_B$')
-    assert(#ticket <= 32 and (again or ticket:match('^R32_[1-9]%d*$')), 'invalid ticket')
     local runtime, _, cfg = require('MapScripts.V2_TESTSettlement').start(require, 'carry')
+    validate(ticket, again, cfg.verdun)
     local rule, util = runtime.modules[1].rule, runtime.util
     if again then
         assert(restore and cfg.recovery and not link.KV_Get('c3.paint'), 'unexpected revisit')
@@ -56,6 +61,11 @@ local function packet(link, restore)
         else
             sites, moves = rule.recover(first, last, cfg, util)
         end
+        return restore(runtime, cfg, sites, moves, ticket)
+    end
+    if cfg.verdun then
+        assert(restore and not link.KV_Get('c3.paint'), 'invalid push')
+        local sites, moves = rule.southward(first, last, cfg, util)
         return restore(runtime, cfg, sites, moves, ticket)
     end
     local paint = take('c3.paint')
@@ -158,9 +168,9 @@ local function measure(link, read)
     log(link, 'unchanged pass=' .. passed .. ' blocked=' .. refused)
 end
 
-return function(read, recovery)
+return function(read, recovery, may)
     if recovery then
-        return recovery(read, packet, check, grid)
+        return recovery(read, packet, check, grid, may)
     end
     local fill, attempted = FillTrenchDataByInstance, false
     function FillTrenchDataByInstance()

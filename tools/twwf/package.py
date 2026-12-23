@@ -963,6 +963,7 @@ WALLET_GUIDE = "docs/tests/wallet.md"
 TEST_GUIDE = "docs/tests/fast-return.md"
 REVISIT_GUIDE = "docs/tests/revisit.md"
 LANDING_GUIDE = "docs/tests/landing.md"
+VERDUN_GUIDE = "docs/tests/verdun.md"
 ORNES_GUIDE = "docs/tests/setup-win.md"
 RECOVERY_GUIDE = "docs/tests/recovery.md"
 ADVANCE_GUIDE = "docs/tests/advance.md"
@@ -1353,8 +1354,11 @@ def _native_age(rev, *, save_state=False):
 
 
 def _allied_instance():
+    return _campaign_entry("CAMPAIGN_STRATEGIC_ALLIES_01")
+
+
+def _campaign_entry(name):
     """Pin the stock campaign entry and starting year before either replay."""
-    name = "CAMPAIGN_STRATEGIC_ALLIES_01"
     stock = ET.parse(WORK / "game/ModTools/src/xml/Instances.xml")
     (instance,) = stock.findall(f"Instance[@Name='{name}']")
     require(instance.findtext("LuaMapScriptName").strip() == r"lua\MapScripts\FAR_STRATEGIC_EVENTS_FACTION_01.lua")
@@ -1875,6 +1879,79 @@ def _ornes(rev, files):
     _, sep, observer = files[folder + "V2_FrontB.lua"].partition(b"require('MapScripts.V2_TESTGround')('ADVANCE')\n")
     require(sep and b"V2_TESTLine" in observer)
     files[entry] += sep.replace(b"ADVANCE", b"ORNES") + observer
+
+
+def _verdun_route(files):
+    """Invert only the sealed R19 route. No active mode in the daily build."""
+    key = LUA + "V2/Mechanics/carryData.lua"
+    for old, new, count in (
+        (b"FAR_20X25_MAP_02_000_ALLIED_1916", b"V2_THIONVILLE_EXT_SLICE3_ALLIED_1916", 2),
+        (b"region = 32,", b"region = 19,", 2),
+        (b"depth = 1,", b"depth = 2,", 1),
+        (b"homeX = 8180,", b"homeX = 4820,", 1),
+        (b"homeY = -12380,", b"homeY = -9980,", 1),
+        (b"awayX = -7660,", b"awayX = 6740,", 1),
+        (b"controlHP = 401.5,", b"controlHP = 317.5,", 1),
+        (b"restart = false,", b"restart = true,", 1),
+        (b"recovery = true,", b"recovery = false,", 1),
+        (b"ornes = true,", b"ornes = false,", 1),
+        (b"verdun = false,", b"verdun = true,", 1),
+    ):
+        require(files[key].count(old) == count)
+        files[key] = files[key].replace(old, new)
+
+
+def verdun_files(rev):
+    """German 1916: Ornes is the first field, Bezonvaux the receiver."""
+    files = landing_files(rev, network=True, recovery=True)
+    _ornes(rev, files)
+    _verdun_route(files)
+    folder = LUA + "MapScripts/"
+    for name in ("V2_FrontA", "V2_TESTPaint", "V2_TESTClaims"):
+        del files[folder + name + ".lua"]
+    extra = snapshot(rev, ["tools/lua/V2_TESTPurchase.lua", "tools/lua/V2_TESTCentral.lua"])
+    files.update({folder + Path(k).name: data for k, data in extra.items()})
+    start = folder + "V2_FrontC.lua"
+    require(files[start].endswith(b"require('MapScripts.V2_TESTLine'))\n"))
+    files[start] = files[start][:-2] + b",true)\n"
+    del files[FRONT_LEAVES]
+    config = ET.fromstring(files[CONFIG])
+    entries = config.find("ModConfig/AdditionalInstancesXMLFiles")
+    require(entries[0].text == Path(FRONT_LEAVES).name)
+    entries.remove(entries[0])
+    files[CONFIG] = xml_bytes(config)
+    script = "Data/XML/V2_TESTAdvance.xml"
+    instances = ET.fromstring(files[script])
+    (entry,) = instances.findall("Instance")
+    require(entry.get("Name") == "CAMPAIGN_STRATEGIC_ALLIES_01")
+    entry.set("Name", _campaign_entry("CAMPAIGN_STRATEGIC_CENTRAL_POWERS_01"))
+    files[script] = xml_bytes(instances)
+    _test_identity(
+        files,
+        "verdun",
+        "German 1916. Attack Verdun in May. Save, reload and attack in June.",
+        "VERDUN   /   SOUTH",
+        "ORNES    /    BEZONVAUX",
+    )
+    return files
+
+
+def verdun_archive(rev, out, validate):
+    """Require two independently pinned, playable fields with French AI offers."""
+    field = import_module("tools.maps.mapformat.advance")
+    files = verdun_files(rev)
+    for name, room, pins, plan in (
+        ("ornes", "flank", "battle", "advance"),
+        ("bezonvaux", "network", "network", "salient"),
+    ):
+        assets, layout, south = (f"maps/{name}/{key}.json" for key in (pins, plan, "south"))
+        docs = snapshot(rev, [assets, layout, south])
+        layers = field.baked(
+            WORK / room, docs[assets], docs[layout], WORK / "game/ModTools/src", south=json.loads(docs[south])
+        )
+        require(files.keys().isdisjoint(layers))
+        files.update(layers)
+    return _test_archive(rev, out, files, "verdun", validate)
 
 
 def advance_archive(rev, out, validate, *, mode="c3"):
@@ -2446,6 +2523,7 @@ def _test_archive(rev, out, files, name, validate):
         "c3": ADVANCE_GUIDE,
         "landing": LANDING_GUIDE,
         "network": LANDING_GUIDE,
+        "verdun": VERDUN_GUIDE,
         "ornes": ORNES_GUIDE,
         "recovery": RECOVERY_GUIDE,
         "c4": DAMAGE_GUIDE,
