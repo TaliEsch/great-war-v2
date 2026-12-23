@@ -237,7 +237,7 @@ local function setup_battle(confirm, env, map, link, wrap, work, sweep, wound, l
     for _ = 1, 62 do
         env.CTrenchPauseTimer()
     end
-    confirm(sent == (link.repair and 0 or 1), 'unexpected May decision')
+    confirm(sent == ((link.repair or link.full) and 0 or 1), 'unexpected May decision')
 end
 
 local function battle(confirm, path, source, link, failure, host_fixture, factory, advance, damaged)
@@ -1661,7 +1661,11 @@ local function landing(context, trial, fault, arrival, moving)
             return true
         end
         if link.full then
-            confirm(log[#log] == 'C3 control none', log[#log])
+            if link.ornes then
+                confirm(log[#log]:match('^C2 setup stopped .*no empty control$'), log[#log])
+            else
+                confirm(log[#log] == 'C3 control none', log[#log])
+            end
             confirm(writes() == 0 and requests == 0 and not sample and not link.KV_Get('c2.out'))
             return true
         end
@@ -1700,6 +1704,7 @@ end
 
 local function return_cases(context, trial, mode)
     if mode == 'ornes' or not context.source then
+        landing(context, trial, 'full controls', nil, 'ornes')
         landing(context, trial, 'lost wound', nil, 'ornes')
         landing(context, trial, nil, nil, 'ornes')
         if context.source then

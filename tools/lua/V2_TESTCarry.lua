@@ -354,6 +354,13 @@ end
 -- its fresh May identity checks. Missing dispatch is never an offer.
 local function setup(victory, read, swept, wound, links)
     local fire
+    local function guarded(run, ...)
+        local ok, why = pcall(run, ...)
+        if not ok then
+            local reason = type(why) == 'string' and why:sub(-80):gsub('[^%w _.:-]', '?') or 'unknown'
+            pcall(V2Engine.Log, 'INFO', 'C2 setup stopped ' .. reason)
+        end
+    end
     local function check(phase)
         if phase == 'begin' then
             return true
@@ -361,25 +368,24 @@ local function setup(victory, read, swept, wound, links)
         local run = fire
         fire = nil
         if run then
-            local ok, why = pcall(run)
-            if not ok then
-                local reason = type(why) == 'string' and why:sub(-80):gsub('[^%w _.:-]', '?') or 'unknown'
-                pcall(V2Engine.Log, 'INFO', 'C2 setup stopped ' .. reason)
-            end
+            guarded(run)
+        end
+    end
+    local function begin(sides)
+        local link = assert(V2Engine, 'missing bridge')
+        assert(type(swept) == 'function', 'missing sweep')
+        local accept, earned = victory(sides, swept)
+        local live = assert(arm(link, read, sides, earned, wound, links), 'wrong setup')
+        fire = function()
+            live()
+            assert(link.Log('INFO', 'C2 accept tick=60 points=3/3') == true, 'lost dispatch')
+            accept()
         end
     end
     require('MapScripts.V2_TESTDeploy')(check, nil, 'setup')
     return function(_, _, sides)
-        local link = V2Engine
-        if type(link) == 'table' then
-            assert(type(swept) == 'function', 'missing sweep')
-            local accept, earned = victory(sides, swept)
-            local live = assert(arm(link, read, sides, earned, wound, links), 'wrong setup')
-            fire = function()
-                live()
-                assert(link.Log('INFO', 'C2 accept tick=60 points=3/3') == true, 'lost dispatch')
-                accept()
-            end
+        if type(V2Engine) == 'table' then
+            guarded(begin, sides)
         end
     end
 end

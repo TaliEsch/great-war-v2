@@ -388,6 +388,9 @@ local function refusals(fault)
     if testing('offer') then
         trial('offer', tier or 11, fault)
     end
+    if selected == 'setup' then
+        trial('setup', tier, fault)
+    end
     if testing('attacker') or selected == 'defender' then
         trial(selected or 'attacker', tier or 1, fault)
     end

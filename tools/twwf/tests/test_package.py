@@ -1980,7 +1980,9 @@ class FinishTest(unittest.TestCase):
             self.assertEqual((out / "INSTALL.md").read_bytes(), package.git("show", rev + ":docs/tests/landing.md"))
             self.assertEqual(package.readback(received[0]), package.landing_files(rev))
 
-    def assert_setup_win(self, third, replay, entry, request):
+    def assert_setup_win(self, third, replay, entry, request, added):
+        with ZipFile(added) as archive:
+            self.assertEqual(archive.read("INSTALL.md"), Path("docs/tests/setup-win.md").read_bytes())
         scripts = package.LUA + "MapScripts/"
         self.assertEqual(
             third.keys() - replay.keys(), {entry, "Data/XML/V2_Ornes.xml", request, scripts + "V2_TESTVictory.lua"}
@@ -2034,7 +2036,7 @@ class FinishTest(unittest.TestCase):
             self.assertEqual(third[META], replay[META])
             entry = package.LUA + "MapScripts/V2_FrontC.lua"
             request = package.LUA + "MapScripts/V2_TESTCrossing.lua"
-            self.assert_setup_win(third, replay, entry, request)
+            self.assert_setup_win(third, replay, entry, request, added)
             self.assertIn(b"Set_Native_Recreate(false, 32, 3)", third[request])
             instance = ET.fromstring(third["Data/XML/V2_Ornes.xml"]).find("Instance")
             self.assertEqual(instance.get("Name"), "V2_THIONVILLE_EXT_SLICE3_ALLIED_1916")

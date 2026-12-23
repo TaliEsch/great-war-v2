@@ -344,6 +344,7 @@ accept 27 'return V2Engine.Consume_Tactical_Return()'
 accept 50 'return PG_Import("Libs.PGGame")'
 reject incorrect_standard_library_use 'return PG_Import(11)' check_selene 50 -
 forbid 51 'return PG_Import'
+for i in 0 6 7 26 47 51; do forbid "$i" 'return ServerTacticalStrategicScriptEvent_Handler'; done
 accept 52 'ServerTacticalStrategicScriptEvent_Handler({ScriptString="choice"})'
 reject incorrect_standard_library_use 'ServerTacticalStrategicScriptEvent_Handler(7)' check_selene 52 -
 forbid 52 'ServerTacticalStrategicScriptEvent_Handler = nil' W121 incorrect_standard_library_use
