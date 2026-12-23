@@ -287,6 +287,26 @@ Known_Timer()
         source = "return PGGame.Collect_Trench_Objects_Connected_To_Point(1, 2, 0)"
         self.check_reader_scope("Joints", source, "PGGame.Get_Object_Owner_Player(1)")
 
+    def test_craters_require_exact_decoration_meshes_and_scoped_api(self):
+        path = self.script.parent / "V2/Mechanics/cratersData.lua"
+        path.parent.mkdir(parents=True)
+        meshes = ["pr_ob_craterMesh_02", "pr_ob_craterMesh_04", "pr_ob_craterMesh_06"]
+        source = "return {" + ",".join("{mesh='" + name + "'}" for name in meshes) + "}"
+        path.write_text(source)
+        props = self.stock / "xml/Objects/Props/Props_Test.xml"
+        props.parent.mkdir(parents=True)
+        body = "".join(f'<ObjectTypeClass Name="{name}" Classification="Decoration"/>' for name in meshes)
+        props.write_text("<ObjectTypeList>" + body + "</ObjectTypeList>")
+        self.check_reader_scope("Craters", "return PGServer.Create_Object", "return PGServer.Kill_Object")
+        for wrong in ("'Firing_Trench_Basic'", "'pr_ob_craterMesh_06'", "dynamic"):
+            path.write_text(source.replace("'pr_ob_craterMesh_04'", wrong))
+            with self.assertRaisesRegex(ValueError, "invalid crater decoration"):
+                data.check_lua(self.mod, None, None)
+        path.write_text(source)
+        props.write_text("<ObjectTypeList>" + body.replace("Decoration", "Building", 1) + "</ObjectTypeList>")
+        with self.assertRaisesRegex(ValueError, "missing crater decoration"):
+            data.check_lua(self.mod, self.stock, self.manual)
+
     def check_reader_scope(self, name, source, forbidden):
         self.script.write_text(source)
         with self.assertRaisesRegex(ValueError, "undocumented Lua"):

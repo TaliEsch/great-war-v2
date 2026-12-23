@@ -1,78 +1,3 @@
--- Real packet validation, fake native scenery. No game hooks installed.
-local function july(rule, data, util)
-    local start = util.copy(data)
-    start.ornes, start.recovery, start.roster, start.limit = true, true, true, 192
-    start.shift, start.controlHP, start.nextY, start.northY = 22400, 401.5, -9980, 12420
-    local cfg = rule.third(rule.second(start, util), util)
-    local function packet(west, east, north)
-        local rows = {}
-        local function row(id, tag, side, x, y, hp)
-            local flags = hp == 800 and '001' or '011'
-            rows[#rows + 1] = rule.row(id, tag, side, flags, id == 1, x, y, 90, hp, 800) .. '#'
-        end
-        row(1, 'H', 'F1', 4820, -9980, 800)
-        row(2, 'H', 'F2', 6740, 12420, 800)
-        row(3, 'B03', 'F1', -3820, -9980, west)
-        row(4, 'B03', 'F1', 980, -8380, east)
-        row(5, 'A02', 'F2', -7180, 3620, north)
-        row(6, 'B03', 'F2', 10100, 6820, north)
-        return {
-            instance = cfg.instance,
-            age = 19,
-            region = 32,
-            depth = 3,
-            previous = 2,
-            count = #rows,
-            rows = rows,
-        }
-    end
-    return function(west, east, north)
-        return { cfg = cfg, state = { opening = packet(800, 800, 700), report = packet(west, east, north) } }
-    end
-end
-
--- German May: east already wounded at Begin. Only later damage counts.
-local function may(rule, data, util, closing)
-    local cfg = util.copy(data)
-    cfg.verdun, cfg.restart, cfg.roster, cfg.limit = true, true, true, 192
-    cfg.region, cfg.route.region, cfg.depth, cfg.controlHP = 19, 19, 2, 317.5
-    cfg.instance, cfg.route.start = data.route.next, data.route.next
-    cfg.homeX, cfg.homeY, cfg.awayX = 4820, -9980, 6740
-    cfg.nextY, cfg.northY, cfg.shift = -9980, 12420, 22400
-    local function packet(side, east)
-        local rows = {}
-        local function add(tag, owner, pose, hp)
-            local flags = hp == 800 and '001' or '011'
-            rows[#rows + 1] = rule.row(
-                #rows + 1,
-                tag,
-                owner,
-                flags,
-                false,
-                pose.x,
-                pose.y,
-                pose.angle or 90,
-                hp,
-                800
-            ) .. '#'
-        end
-        add('H', side, { x = cfg.homeX, y = cfg.homeY }, 800)
-        add('H', 'F2', { x = cfg.awayX, y = cfg.awayY }, 800)
-        add('B03', side, cfg.purchases[1], 800)
-        add('B03', side, cfg.purchases[2], east)
-        return {
-            instance = cfg.instance,
-            age = 17,
-            region = 19,
-            depth = 2,
-            previous = 0,
-            count = #rows,
-            rows = rows,
-        }
-    end
-    return { cfg = cfg, state = { opening = packet('F1', 317.5), report = packet('F2', closing) } }
-end
-
 local function field(leaf, fault)
     local game, server, made, env = {}, {}, {}, {}
     local host = { game = game, server = server }
@@ -86,7 +11,7 @@ local function field(leaf, fault)
         return fault ~= 'skirmish'
     end
     function game.Get_Is_Human_Attacker()
-        return true
+        return fault ~= 'defence'
     end
     function server.Get_Current_Defender_Strategic_Region()
         return fault == 'reverse' and 19 or 32
@@ -105,6 +30,12 @@ local function field(leaf, fault)
     end
     function game.Collect_Objects_In_Range_Of_Point(set, x, y, r)
         assert(r == 1350, 'small survey')
+        if fault == 'survey' then
+            return false
+        end
+        if fault == 'exception' then
+            error('survey')
+        end
         set.blocker = fault == 'blocked' and x == -3240 and y == 10440 and {} or nil
     end
     function game.ObjectSet_Values(set)
@@ -128,6 +59,12 @@ local function field(leaf, fault)
         return ref == env or (ref == made[ref.id] and not (fault == 'lost' and ref.id == 1 and #made > 1))
     end
     function game.Get_Object_ID(ref)
+        if fault == 'absent' then
+            return nil
+        end
+        if fault == 'sentinel' then
+            return 32767
+        end
         return fault == 'reuse' and 1 or ref.id
     end
     function game.Get_Object_By_ID(id)
@@ -150,31 +87,42 @@ local function field(leaf, fault)
     function game.Get_Object_Y(ref)
         return fault == 'snap' and 0 or ref.y
     end
+    function game.Get_Object_Facing(ref)
+        return fault == 'rotation' and ref.angle + 1 or ref.angle
+    end
     return host, made
 end
 
-return function(confirm, fixture, source)
-    local rule, data, rt, lib = fixture.mechanic('carry', source)
-    local craters, battle = lib('Craters'), july(rule, data, rt.util)
-    local south, north = data.route.finish, data.route.next
-    local function visit(leaf, fault, expected, ...)
-        local host, made = field(leaf, fault)
-        local place = craters(host, rule, rt.util)
-        local ok, result = place(...)
-        confirm(ok == (expected >= 0), result)
-        confirm(not ok or result == expected)
-        confirm(not place(...) and #made == math.abs(expected), fault)
-        return made
-    end
-    local hits = battle(699, 317.5, 600)
-    local other = battle(800, 121, 700)
-    visit(south, nil, 0)
-    visit(north, nil, 0, battle(800, 317.5, 700))
-    local a = visit(south, nil, 6, hits, other, hits)
-    local b = visit(north, nil, 9, other, hits)
-    confirm(a[1].x == -3489 and a[1].y == 10302 and a[4].x == 2649)
-    for i, item in ipairs(a) do
-        local peer = b[i]
+-- Synthetic pairs, independent of any campaign's packet format. Before is
+-- the real start of combat, after any artificial wound in a TEST caller.
+local south = 'V2_THIONVILLE_EXT_SLICE2_ALLIED_1916'
+local north = 'V2_THIONVILLE_EXT_SLICE3_ALLIED_1916'
+local other = 'FAR_20X25_MAP_02_000_ALLIED_1916'
+local function result(instance, x, y, before, after, tag)
+    return { instance = instance, region = 32, age = 19, x = x, y = y, before = before, after = after, tag = tag
+        or 'B03' }
+end
+
+local function history()
+    return {
+        result(south, -2860, 4420, 800, 799),
+        result(south, 2900, 4420, 800, 710),
+        result(north, -3820, -9980, 800, 699),
+        result(north, 980, -8380, 317.5, 121),
+        result(north, -11500, -3580, 800, 420, 'A'),
+        result(north, -7180, 3620, 700, 600, 'A02'),
+    }
+end
+
+local function returns(confirm, visit)
+    local rows = history()
+    local a = visit(south, nil, 12, rows)
+    local b = visit(north, 'defence', 12, rows)
+    confirm(a[1].x == -3729 and a[1].y == 2298 and a[4].x == 1089 and a[4].y == 3942)
+    confirm(b[1].x == -3489 and b[1].y == -12098 and b[4].x == 2649)
+    confirm(b[7].x == -9849 and b[7].y == -4782 and b[10].x == -5391 and b[10].y == 4422)
+    for i = 1, 6 do
+        local item, peer = a[i + 6], b[i]
         confirm(
             peer.name == item.name
                 and peer.angle == item.angle
@@ -182,39 +130,86 @@ return function(confirm, fixture, source)
                 and item.y - peer.y == 22400
         )
     end
-    confirm(b[7].x == -5391 and b[7].y == 4422)
-    visit(south, 'reverse', 0, may(rule, data, rt.util, 317.5))
-    local june = visit(south, 'reverse', 3, may(rule, data, rt.util, 300))
-    confirm(june[1].x == a[4].x and june[1].y == a[4].y)
-    visit(south, 'blocked', 3, hits, other)
+    local hits = { rows[3], rows[4], rows[3] }
+    visit(south, 'blocked', 3, hits)
+    local repeated = visit(south, nil, 6, hits)
+    confirm(repeated[1].x == a[7].x and repeated[4].x == a[10].x)
+    -- Both approaches can see a scar from the other side of the same physical front.
+    local east = result(north, 980, -8380, 317.5, 300)
+    east.age = 17
+    local june = visit(south, 'reverse', 3, { east })
+    confirm(june[1].x == a[10].x and june[1].y == a[10].y)
+    east.region = 19
+    visit(south, nil, 3, { east })
+    visit(south, 'reverse', 3, { east })
+    east.after = 317.5
+    visit(south, 'reverse', 0, { east })
+    visit(north, nil, 3, { result(north, 980, -8380, 800, 700) })
+    confirm(rows[4].before == 317.5)
+end
+
+local function refusals(confirm, visit, bind)
+    local hits = { history()[3] }
+    visit(south, nil, 0, {})
+    visit(north, nil, 0, { result(north, 10100, 6820, 800, 0) })
+    for _, tag in ipairs({ 'H', 'C', 'M', 'O', 'A99', 'Building' }) do
+        visit(north, nil, 0, { result(north, 980, -8380, 800, 0, tag) })
+    end
     visit(south, 'reuse', -2, hits)
     visit(south, 'lost', -3, hits)
-    for _, fault in ipairs({ 'late', 'throw', 'nil', 'class', 'snap', 'stale' }) do
-        visit(south, fault, -1, hits, other)
+    for _, fault in ipairs({ 'late', 'throw', 'nil', 'class', 'snap', 'stale', 'absent', 'rotation', 'sentinel' }) do
+        visit(south, fault, -1, hits)
     end
-    local function reject(leaf, fault, ...)
-        local host, made = field(leaf, fault)
-        confirm(not craters(host, rule, rt.util)(...) and #made == 0, fault)
+    local function reject(leaf, fault, facts)
+        local once, made = bind(leaf, fault)
+        confirm(not once(facts) and not once(hits) and #made == 0, fault)
     end
-    for _, fault in ipairs({ 'reverse', 'same', 'first', 'skirmish', 'load' }) do
+    for _, fault in ipairs({ 'reverse', 'same', 'first', 'skirmish', 'load', 'survey', 'exception' }) do
         reject(south, fault, hits)
     end
     reject('elsewhere', nil, hits)
-    reject(north, nil, hits, nil, other)
-    local bad = battle(699, 317.5, 700)
-    bad.state.report.rows[2] = 'partial'
-    reject(south, nil, hits, bad)
-    local moved = battle(800, 317.5, 600)
-    moved.state.report.rows[5] = moved.state.report.rows[5]:gsub('7180', '7181')
-    visit(north, nil, 0, moved)
-    local nested, made = field(south)
-    local once = craters(nested, rule, rt.util)
+    reject(other, nil, hits)
+    reject(north, nil, { hits[1], nil, hits[1] })
+    reject(south, nil, { hits[1], result(other, 980, -8380, 317.5, 0) })
+    local bad = history()[4]
+    bad.after = nil
+    reject(south, nil, { hits[1], bad })
+    local once, made, host = bind(south)
     local calls = 0
-    nested.fresh = function()
+    host.fresh = function()
         calls = calls + 1
         confirm(not once(hits))
         return true
     end
     confirm(once(hits) and #made == 3 and calls == 4)
-    confirm(hits.state.opening.rows[4]:match('|800|800#$'))
+end
+
+return function(confirm, fixture, source, load, restricted, dir)
+    local rule, cfg, rt, _, _, sandbox = fixture.mechanic('craters', source)
+    rt.modules = { { rule = rule, data = cfg } }
+    local function bind(leaf, fault)
+        local host, made = field(leaf, fault)
+        local env = restricted and restricted:new():get_sandbox_env() or sandbox()
+        env.PGGame, env.PGServer = host.game, host.server
+        local bridge = load(dir .. 'MapScripts/V2_Craters.lua', env)
+        return bridge(rt, function()
+            return host.fresh()
+        end), made, host
+    end
+    local function visit(leaf, fault, expected, rows)
+        local once, made = bind(leaf, fault)
+        local ok, n = once(rows)
+        confirm(ok == (expected >= 0), n)
+        confirm(not ok or n == expected, n)
+        confirm(not once(rows) and #made == math.abs(expected), fault)
+        return made
+    end
+    confirm(not rt.config.enabled and not rt.config.effects)
+    local off, made = bind(south)
+    confirm(not off(history()) and #made == 0)
+    rt.config.enabled = true
+    confirm(not rule.valid({ [7] = true }, cfg, 0, rt.util))
+    confirm(not rule.valid({ [1] = false }, cfg, 0, rt.util))
+    returns(confirm, visit)
+    refusals(confirm, visit, bind)
 end
