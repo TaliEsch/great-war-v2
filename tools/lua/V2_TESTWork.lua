@@ -200,7 +200,14 @@ local function building(ref, id, visit, command, report)
                 end
                 return visit(id, name, x, y, command, side)
             end
-            tag, report = roster(ref, command), report.record
+            tag = roster(ref, command)
+            if not tag and report.external and not report.external[id] then
+                local name = type_name(ref)
+                if not name:match('^TRENCH_CONNECTOR_') then
+                    return visit(id, name, x, y, command, owner(ref, true))
+                end
+            end
+            report = report.record
         else
             tag = kind(ref)
         end

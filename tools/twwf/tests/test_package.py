@@ -2011,6 +2011,30 @@ class FinishTest(unittest.TestCase):
             )
             self.assertIn(b"recovery = true,", replay[package.LUA + "V2/Mechanics/carryData.lua"])
             self.assertEqual(ET.fromstring(replay[META]).findtext("ModInfo/Name"), "V2_TEST recovery")
+            july = package.WORK / "ORNES"
+            july.mkdir()
+            added, _ = package.advance_archive(rev, july, received.append, mode="ornes")
+            self.assertEqual(added.name, f"V2-TEST-ornes-{rev[:12]}.zip")
+            bake.assert_called_with(
+                package.WORK / "flank",
+                package.git("show", rev + ":maps/ornes/battle.json"),
+                package.git("show", rev + ":maps/ornes/advance.json"),
+                package.WORK / "game/ModTools/src",
+            )
+            third = package.readback(received[-1])
+            self.assertEqual(third[META], replay[META])
+            entry = package.LUA + "MapScripts/V2_FrontC.lua"
+            request = package.LUA + "MapScripts/V2_TESTCrossing.lua"
+            self.assertEqual(third.keys() - replay.keys(), {entry, "Data/XML/V2_Ornes.xml", request})
+            self.assertIn(b"Set_Native_Recreate(false, 32, 3)", third[request])
+            instance = ET.fromstring(third["Data/XML/V2_Ornes.xml"]).find("Instance")
+            self.assertEqual(instance.get("Name"), "V2_THIONVILLE_EXT_SLICE3_ALLIED_1916")
+            self.assertEqual(instance.findtext("LuaMapScriptName"), r"lua\MapScripts\V2_FrontC.lua")
+            self.assertIn(b"('ORNES')", third[entry])
+            self.assertIn(b"V2_TESTLine", third[entry])
+            self.assertIn(b"ornes = true,", third[package.LUA + "V2/Mechanics/carryData.lua"])
+            self.assertIn(b"ornes = false,", replay[package.LUA + "V2/Mechanics/carryData.lua"])
+            self.assertEqual(third[package.CONFIG].count(b">V2_Ornes.xml<"), 1)
         folder = package.LUA + "MapScripts/"
         self.assertEqual(
             files.keys() - control.keys(),

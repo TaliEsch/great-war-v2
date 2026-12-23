@@ -1,7 +1,8 @@
 -- Public controls, then optional real campaign map + AI imports. No native objects or purchases.
 local fixture, confirm = dofile('tools/lua/harness.lua')
 local source, layouts = arg[1], arg[2]
-local network = arg[3] == 'network'
+local third = arg[3] == 'ornes'
+local network = arg[3] == 'network' or third
 local deeper = arg[3] == 'second' or network
 confirm(
     not arg[3] or ((arg[3] == 'advance' or deeper) and layouts),
@@ -9,8 +10,9 @@ confirm(
 )
 local load, sandbox, restricted = fixture(source)
 local path = 'tools/lua/V2_TESTGround.lua'
-local windows = { VALE = 'A', RIDGE = 'B', ADVANCE = 'B' }
+local windows = { VALE = 'A', RIDGE = 'B', ADVANCE = 'B', ORNES = 'C' }
 local advanced = 'V2_THIONVILLE_EXT_SLICE2_ALLIED_1916'
+local leaves = { ADVANCE = advanced, ORNES = 'V2_THIONVILLE_EXT_SLICE3_ALLIED_1916' }
 local years = { VALE = 1916, RIDGE = 1918 }
 local function constant(value)
     return function()
@@ -18,7 +20,7 @@ local function constant(value)
     end
 end
 local function expected(window, compass)
-    local stem = window == 'ADVANCE' and advanced or 'V2_THIONVILLE_' .. window
+    local stem = leaves[window] or ('V2_THIONVILLE_' .. window)
     return ('TrenchTemplates.%s_TMP_%s_000'):format(stem, compass)
 end
 local function check_binding(map, window, id)
@@ -37,7 +39,7 @@ local function synthetic(window)
     g.FillTrenchDataByInstance = original
     confirm(not pcall(install, 'RIDGE_001') and g.FillTrenchDataByInstance == original)
     install(window)
-    local id = window == 'ADVANCE' and advanced:lower() or 'v2_thionville_allied_' .. years[window]
+    local id = leaves[window] and leaves[window]:lower() or 'v2_thionville_allied_' .. years[window]
     g.MapData = {}
     local function refuse(value)
         g.Get_Instance_Name = constant(value)
@@ -69,7 +71,7 @@ local function synthetic(window)
         confirm(map.CampaignMapAge == 17 + count and map.CampaignPrePlaceTrenches == (count == 0))
     end
 end
-for _, window in ipairs({ 'VALE', 'RIDGE', 'ADVANCE' }) do
+for _, window in ipairs({ 'VALE', 'RIDGE', 'ADVANCE', 'ORNES' }) do
     synthetic(window)
 end
 if not source then
@@ -80,6 +82,7 @@ local commands = { 'PLAYER_COMMAND_TRENCH', 'GERMAN_COMMAND_TRNCH' }
 local sites = {
     VALE = { { -4300, -12380 }, { 4820, 1220 } },
     RIDGE = { { -4300, -1180 }, { 4820, 12420 } },
+    ORNES = { { 4820, -9980 }, { 6740, 12420 } },
     ADVANCE = network and { { -7660, -9980 }, { 4820, 12420 } } or { { -7660, -8380 }, { 4820, 10820 } },
 }
 local function objects(window, cpu, fault)
@@ -206,7 +209,7 @@ local function timers(g, host)
     return pending
 end
 
-local function second(layout, north)
+local function second(layout, north, window)
     local offers = north
             and {
                 { -6700, 4420, '', 270 },
@@ -223,6 +226,14 @@ local function second(layout, north)
             { 4340, 5220, '_01', 329 },
         }
     end
+    if north and window == 'ORNES' then
+        offers = {
+            { -7180, 3620, '', 270 },
+            { -5740, 4420, '_01', 329 },
+            { 10100, 6820, '', 270 },
+            { 11540, 7620, '_01', 329 },
+        }
+    end
     confirm(#layout == #offers)
     for n, expectedOffer in ipairs(offers) do
         local x, y, suffix, facing = unpack(expectedOffer)
@@ -236,8 +247,8 @@ end
 -- VALE's German buyer gets an extra first offer. Pin all centres, not just exact pad matches.
 local function check_layout(layout, window, cpu)
     local north = cpu == 2
-    if window == 'ADVANCE' then
-        second(layout, north)
+    if leaves[window] then
+        second(layout, north, window)
         return
     end
     local extra = arg[3] == 'advance' and window == 'VALE' and north and 1 or 0
@@ -311,7 +322,7 @@ end
 local function front(window, cpu, attacker, count, fault)
     local g, host = restricted:new():get_sandbox_env(), sandbox()
     local refs, registered, rows = objects(window, cpu, fault), {}, {}
-    local id = window == 'ADVANCE' and advanced or 'V2_THIONVILLE_ALLIED_' .. years[window]
+    local id = leaves[window] or ('V2_THIONVILLE_ALLIED_' .. years[window])
     players(host, host.PG_Import('Libs.PGGame'), refs, cpu)
     engine(g, host, id, count, attacker)
     local pending = timers(g, host)
@@ -437,7 +448,16 @@ local function fallback(window, cpu)
     confirm(received == 'TrenchTemplates.FAR_20x22_MAP_03_TMP_' .. side .. '_000')
 end
 
-local tested = deeper and { 'ADVANCE' } or { 'VALE', 'RIDGE' }
+local function campaigns()
+    if third then
+        return { 'ADVANCE', 'ORNES' }
+    end
+    if deeper then
+        return { 'ADVANCE' }
+    end
+    return { 'VALE', 'RIDGE' }
+end
+local tested = campaigns()
 for _, window in ipairs(tested) do
     for cpu = 1, 2 do
         for count = 0, 1 do

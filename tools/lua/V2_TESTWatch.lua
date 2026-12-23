@@ -8,8 +8,9 @@ return function(saved)
         local data = entry and entry.root.slots.carry.data
         return data and data.report and #data.report.rows or 0
     end
+    local july = saved.july and '/' .. count(saved.july) or ''
     return string.format(
-        'M3 watch %s T%d Y%d M%d supply=%g gold=%g rows=%d/%d',
+        'M3 watch %s T%d Y%d M%d supply=%g gold=%g rows=%d/%d%s',
         saved.ticket,
         game.Get_Campaign_Game_Round(),
         game.Get_Campaign_Date_Year(),
@@ -17,6 +18,7 @@ return function(saved)
         assert(game.Get_Player_Currency(player), 'no supply'),
         assert(game.Get_Player_Strategic_Currency(player), 'no gold'),
         count(saved),
-        count(saved.june)
+        count(saved.june),
+        july
     )
 end

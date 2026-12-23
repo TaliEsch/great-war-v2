@@ -3,10 +3,13 @@ local function census(link, read, runtime, cfg, links, baseline)
     local rule = runtime.modules[1].rule
     local rows, controls = {}, {}
     local counted = {}
-    local function anchor(id, name, x, y, label)
+    local function anchor(id, name, x, y, label, side)
         if baseline and not counted[id] then
             local row = string.format('%d %s %.17g %.17g -', id, name, x, y)
-            assert(baseline[id] == row or name:match('^TRENCH_CONNECTOR_'), 'unknown work')
+            if baseline[id] ~= row and not name:match('^TRENCH_CONNECTOR_') then
+                assert(cfg.ornes and y > 0 and side == 'F2', 'unknown work')
+                assert(link.Log('INFO', 'M3 northern F2 ' .. row) == true, 'lost external work')
+            end
         end
         if label then
             assert(not controls[label], 'duplicate command')
@@ -25,7 +28,13 @@ local function census(link, read, runtime, cfg, links, baseline)
         rows[#rows + 1] = row
     end
     -- Compare both rounded centres with P110, not flag ownership after the battle.
-    local result = read(-20000, 20000, true, anchor, cfg.roster and { record = record } or record)
+    local result = read(
+        -20000,
+        20000,
+        true,
+        anchor,
+        cfg.roster and { record = record, external = cfg.ornes and baseline } or record
+    )
     assert(
         result:sub(1, 1) ~= '?'
             and controls.P == cfg.homeX .. ',' .. cfg.homeY
@@ -118,7 +127,10 @@ local function collect(link, read, runtime, cfg, ticket, first)
     if first then
         local rule = runtime.modules[1].rule
         local target
-        if cfg.depth == 2 then
+        if cfg.depth == 3 then
+            local survivors = rule.defence(first.report, report, cfg, runtime.util)
+            assert(link.Log('INFO', 'M3 survivors ' .. #survivors) == true, 'missing survivors')
+        elseif cfg.depth == 2 then
             if not terminal(link, runtime, cfg, ticket, first, report) then
                 return
             end
