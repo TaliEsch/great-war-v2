@@ -368,6 +368,23 @@ class InstallerTests(unittest.TestCase):
         linux_raw = self.linux_bin.read_bytes()
         win_raw = self.win_exe.read_bytes()
         self.assertTrue(linux_raw.startswith(b"\x7fELF"))
+        self.assertNotIn(b".symtab", linux_raw)
+        # ELF64 header: verify no SHT_SYMTAB (type 2) section remains.
+        e_shoff = struct.unpack_from("<Q", linux_raw, 40)[0]
+        e_shentsize, e_shnum = struct.unpack_from("<HH", linux_raw, 58)
+        for idx in range(e_shnum):
+            sh_type = struct.unpack_from("<I", linux_raw, e_shoff + idx * e_shentsize + 4)[0]
+            self.assertNotEqual(sh_type, 2, "ELF64 SHT_SYMTAB section must be stripped")
+
+        # PE32+ header: verify COFF symbol table and DataDirectory[6] (Debug Directory) are zeroed.
+        pe_off = struct.unpack_from("<I", win_raw, 0x3C)[0]
+        ptr_sym, num_syms = struct.unpack_from("<II", win_raw, pe_off + 12)
+        self.assertEqual((ptr_sym, num_syms), (0, 0))
+        num_rva_sizes = struct.unpack_from("<I", win_raw, pe_off + 132)[0]
+        self.assertGreater(num_rva_sizes, 6)
+        debug_rva, debug_size = struct.unpack_from("<II", win_raw, pe_off + 184)
+        self.assertEqual((debug_rva, debug_size), (0, 0))
+
         forbidden_tokens = [
             b".debug_info",
             b".debug_line",

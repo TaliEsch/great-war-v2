@@ -70,7 +70,6 @@ COMMON_CXXFLAGS=(
     -std=c++20
     -O2
     -g0
-    -s
     "-ffile-prefix-map=${REPO_ROOT}=."
     -Wall
     -Wextra
@@ -94,10 +93,25 @@ build_windows() {
         /fo "${res_obj}" \
         "${SCRIPT_DIR}/res/installer.rc"
 
+    local obj_dir="${BUILD_SCRATCH}/win-objs"
+    mkdir -m 700 -p -- "${obj_dir}"
+    local win_objs=()
+    local src obj
+    for src in "${SOURCES[@]}"; do
+        obj="${obj_dir}/$(basename "${src}" .cpp).o"
+        "${ZIG[@]}" c++ \
+            -target x86_64-windows-gnu \
+            "${COMMON_CXXFLAGS[@]}" \
+            -c "${src}" \
+            -o "${obj}"
+        win_objs+=("${obj}")
+    done
+
     "${ZIG[@]}" c++ \
         -target x86_64-windows-gnu \
-        "${COMMON_CXXFLAGS[@]}" \
-        "${SOURCES[@]}" \
+        -s \
+        -fno-sanitize=undefined \
+        "${win_objs[@]}" \
         "${res_obj}" \
         -ladvapi32 \
         -o "${OUT_DIR}/TGWV2-Setup.exe"
@@ -110,6 +124,7 @@ build_linux() {
     "${ZIG[@]}" c++ \
         -target x86_64-linux-gnu \
         "${COMMON_CXXFLAGS[@]}" \
+        -s \
         "${SOURCES[@]}" \
         -o "${OUT_DIR}/tgwv2-setup-linux"
 
