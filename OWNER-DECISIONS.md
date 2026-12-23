@@ -2,7 +2,9 @@
 
 ## Active rules
 
-- **23 Dec · save listing, Claude’s P132 ruling.** Keep capture and explicit load together. An intervening start, even to the menu, can drop the listing despite a verified fixture. No intervening game or Steam-connected process. Stop on absent, grey or refused. Never enable mismatched mods. Tali’s approval for Claude’s one June listing trial does not authorize any future change.
+- **23 Dec · Tali via Claude, 12:43 UTC.** [Lighter testing](docs/SANITY.md#new-runs): one scripted preflight for ordinary tests. No separate header review or release message. Keep Claude’s check for the five milestones. Record incidental misses and continue. Combine independent measurements, grade separately. Stock tries on the isolated second copy are ungraded. No safety exception.
+- **23 Dec · Tali via Claude, 12:33 UTC.** Keep sealed manual test saves on disk between starts so the game still lists them. Capture a new name only, keep a sealed backup, check the exact name and SHA before loading, and retire by name only through the locked guard. Never clear the folder, restore over another game, touch owner saves, change Steam’s list or run two branches of a campaign. Settings and remotecache still carry over. Prove an intervening unrelated start, exit and real reload before relying on it.
+- **23 Dec · P132 ruling, until that proof.** Keep capture and explicit load together. An intervening start, even to the menu, can drop the listing despite a verified fixture. No intervening game or Steam-connected process. Stop on absent, grey or refused. Never enable mismatched mods. Tali’s approval for Claude’s one June listing trial does not authorize any future change.
 - **23 Dec · Tali via Claude, 11:28 UTC.** No play-test may depend on winning a battle unless the fight itself is being tested. Force setup victories in private TEST kits. Keep ordinary settlement and verify the outcome before continuing.
 
 - **23 Dec · Tali via Claude, 08:49 UTC.** Enemy trench siting, including reserve lines on carried ground and whether the AI may choose its own spots, is parked until the AI work resumes. No map or Deep Front gate.

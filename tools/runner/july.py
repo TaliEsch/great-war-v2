@@ -197,7 +197,8 @@ def fixture(original):
     pins = dict(ARCHIVE=ARCHIVE, SEAL=SEAL, JUNE_ZIP=JUNE_ZIP, JUNE_META=JUNE_META, JUNE_SAVE=JUNE_SAVE)
     require(re.fullmatch("[0-9a-f]{64}", SEAL))
     base = Path(__file__).with_name("game-fixture").read_text()
-    code = base[: base.index("def binding(")] + base[base.index("def saves(") : base.index("def run(")]
+    base = old._replace(base, '"capture", "verify"', '"capture"')
+    code = base[: base.index("def binding(")] + base[base.index("def saves(") : base.index("def listed(")]
     # Private fixtures stay 0700/0600. The existing Steam and host directories
     # can be group-writable, never world-writable. Refuse links and shared files.
     private_checks = 2  # directory and file
