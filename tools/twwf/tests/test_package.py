@@ -1999,6 +1999,18 @@ class FinishTest(unittest.TestCase):
             self.assertEqual(name.name, f"V2-TEST-c3-{rev[:12]}.zip")
             files = package.readback(received[0])
             control = package.landing_files(rev)
+            folder = package.WORK / "REVISIT"
+            folder.mkdir()
+            archive, _ = package.advance_archive(rev, folder, received.append, mode="recovery")
+            self.assertEqual(archive.name, f"V2-TEST-recovery-{rev[:12]}.zip")
+            replay = package.landing_files(rev, network=True, recovery=True)
+            self.assertEqual(package.readback(received[-1]), replay)
+            self.assertEqual(
+                replay.keys() - files.keys(),
+                {package.LUA + f"MapScripts/V2_TEST{part}.lua" for part in ("Recovery", "Watch")},
+            )
+            self.assertIn(b"recovery = true,", replay[package.LUA + "V2/Mechanics/carryData.lua"])
+            self.assertEqual(ET.fromstring(replay[META]).findtext("ModInfo/Name"), "V2_TEST recovery")
         folder = package.LUA + "MapScripts/"
         self.assertEqual(
             files.keys() - control.keys(),

@@ -2,9 +2,16 @@
 local host_fixture, confirm, support = dofile('tools/lua/harness.lua')
 local path, source = arg[1] or 'mod/Data/luaversions/current/lua/', arg[2]
 local load, sandbox, restricted, engine = host_fixture(source)
-local second = (
-    { network = true, landing = true, deepfront = true, c3 = true, c4 = true, c5 = true, c6 = true }
-)[arg[3]] == true
+local second = ({
+    recovery = true,
+    network = true,
+    landing = true,
+    deepfront = true,
+    c3 = true,
+    c4 = true,
+    c5 = true,
+    c6 = true,
+})[arg[3]] == true
 local function noop() end
 local function no()
     return false
@@ -25,6 +32,7 @@ if source then
         confirm(
             file == stock
                 or second and file == 'MapScripts/V2_TESTReturn.lua'
+                or arg[3] == 'recovery' and file == 'MapScripts/V2_TESTWatch.lua'
                 or file:match('^V2/[%w_/]+%.lua$')
                 or file == 'MapScripts/V2_TESTSettlement.lua'
         )
@@ -198,14 +206,15 @@ end
 -- No timing, native fixups, GC or save/load ordering is simulated here.
 local function return_clock(e, options, loaded)
     local frame = e.V2_TESTFrame
-    if not frame or not options.reload then
+    local watch = options.link and options.link.recovery
+    if not frame or not (options.reload or watch) then
         return e.Main
     end
     local frames = e.PG_Import('Libs.FrameUpdate')
     local live, fault = {}, options.frameFault
     local function tick()
         for fn in pairs(live) do
-            fn()
+            fn(1)
         end
     end
     local paused = noop
@@ -245,6 +254,9 @@ local function return_clock(e, options, loaded)
             return live
         end
     end
+    if watch and options.reload and options.saved.reading then
+        frames.Register_Function(frame)
+    end
     if fault == 'lost arm' then
         frames.Register_Function = noop
     end
@@ -270,6 +282,11 @@ local function return_clock(e, options, loaded)
     end
     return function()
         local saved = e.V2_TESTSave
+        if not options.reload then
+            e.Main()
+            confirm(live[frame] and e.V2_TESTSave.reading == 0)
+            return
+        end
         instrument()
         e.Main()
         paused()
@@ -279,7 +296,7 @@ local function return_clock(e, options, loaded)
         end
         tick()
         confirm(not e.V2_TESTWaiting and replay > 0)
-        confirm((not not live[frame]) == (fault == 'lost drop' or fault == 'stale arm'))
+        confirm((not not live[frame]) == (watch or fault == 'lost drop' or fault == 'stale arm'))
         local calls, final = replay, e.V2_TESTSave
         tick()
         frame()
@@ -407,7 +424,11 @@ local function trial(options)
             end
             return true
         end
-        if key == 'MapScripts.V2_TESTSettlement' or key == 'MapScripts.V2_TESTReturn' then
+        if
+            key == 'MapScripts.V2_TESTSettlement'
+            or key == 'MapScripts.V2_TESTReturn'
+            or key == 'MapScripts.V2_TESTWatch'
+        then
             return load('tools/lua/' .. file:sub(12), e)
         end
         assert(key:match('^V2%.'))
@@ -416,8 +437,11 @@ local function trial(options)
     local function carry_options(key, value)
         if options.roster and key == 'V2.Mechanics.carryData' then
             if source then
-                confirm(value.roster and value.limit == 192)
+                confirm(
+                    value.roster and value.limit == 192 and value.recovery == (options.link.recovery == true)
+                )
             else
+                value.recovery = options.link.recovery == true
                 value.roster, value.limit = true, 192
                 if options.wound then
                     value.shift, value.nextY, value.northY = value.advance, value.awayY - value.advance, 12420
@@ -441,6 +465,7 @@ local function trial(options)
     function e.require(key)
         assert(
             not loaded[key]
+                or key == 'MapScripts.V2_TESTWatch' and options.link and options.link.recovery
                 or (
                     (e.PG.IsLoad or options.bread or options.commission or options.upkeep)
                     and key:match('^V2%.')

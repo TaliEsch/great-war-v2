@@ -94,6 +94,9 @@
         "require": "fun(name: string): any",
         "V2Engine": "{Log: (fun(level: 'INFO', message: string): boolean?, string?), KV_Get: (fun(key: string): string?, string?), KV_Del: (fun(key: string): boolean?, string?), KV_Set: (fun(key: 'c2.out'|'c3.start', value: string): boolean?, string?), Get_Object_Health: (fun(id: integer): number?, number|string), Get_Trench_Occupied: (fun(id: integer): boolean?, string?), On_Before_Cache_Tactical: (fun(callback: function): boolean?, string?)}?"
     },
+    "watch": {
+        "PG_Import": "fun(name: 'Libs.PGGame'): {Get_First_Player_Of_Faction: (fun(faction: 11): userdata?), Is_Player_Human: (fun(ref: userdata): boolean?), Get_Campaign_Game_Round: (fun(): integer), Get_Campaign_Date_Year: (fun(): integer), Get_Campaign_Date_Month: (fun(): integer), Get_Player_Currency: (fun(ref: userdata): integer?), Get_Player_Strategic_Currency: (fun(ref: userdata): integer?)}"
+    },
     "report": {
         "PG_Import": "fun(name: 'Libs.FrameUpdate'): {Get_Registered_Funcs: (fun(): table<function, boolean>), Register_Function: (fun(fn: fun())), Unregister_Function: fun(fn: fun())}",
         "require": "fun(name: string): any",
