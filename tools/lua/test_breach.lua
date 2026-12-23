@@ -278,6 +278,9 @@ local function bridge(s)
         return objects[id].occupied
     end
     link.Get_Trench_Links = function(id)
+        if s.fault == 'unreadable flank' and s.sales == 1 and id == 79 then
+            return nil, 'ERR_GONE'
+        end
         if not objects[id] then
             return nil, 'ERR_GONE'
         end
@@ -634,10 +637,14 @@ local function failed_rehearsals()
         'not loose',
         'duplicate',
         'outer lost',
+        'unreadable flank',
     }) do
         local s = rehearse(fault)
         s.wait(10)
         confirm(s.scans == 1 and s.eastTrace, fault)
+        if fault == 'unreadable flank' then
+            confirm(s.stop and s.stop:find('no links'))
+        end
         local requests = (fault == 'round' or fault == 'reuse') and 4 or 3
         confirm(s.stop and not s.release and s.sales == 1 and s.charges == 0 and s.creates == requests, fault)
     end

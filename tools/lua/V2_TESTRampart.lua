@@ -24,6 +24,7 @@ end
 local function work(t, w, id, tag, x, y, angle, side, flags)
     local hp, maximum = V2Engine.Get_Object_Health(id)
     local row = rule.row(id, tag, side, flags, V2Engine.Get_Trench_Occupied(id), x, y, angle, hp, maximum)
+    w.row = row
     t.log(row)
     local state = w.hp == 800 and '001' or '011'
     assert(row == rule.row(w.id, w.tag, 'F1', state, false, w.u, w.v, w.angle, w.hp, 800), 'changed work')
@@ -80,7 +81,8 @@ local function trace(t)
     -- Do not query a sold X, even for diagnostics.
     if t.vacant then
         for _, i in ipairs({ 1, 3 }) do
-            t.log('flank ' .. t.sites[i].id .. ' ' .. links('roster', runtime, { t.sites[i] }))
+            local ok, ends = pcall(links, 'roster', runtime, { t.sites[i] })
+            t.log('flank ' .. t.sites[i].id .. ' ' .. (ok and ends or 'unreadable'))
         end
     else
         links('stopped', runtime, t.sites)
