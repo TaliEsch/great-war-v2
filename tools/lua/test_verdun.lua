@@ -302,13 +302,55 @@ local function settle(env, field, log, fault)
     confirm(field.german.funds == 925)
     return false
 end
-local function select_order(env, field, log, fault)
-    local side = fault == 'west' and 'west' or 'east'
-    local signal, ref = field.signals, field.digs[side]
-    expect(log, 'Occupation ready ' .. field.digs.east.id)
-    expect(log, fault == 'damage' and 'craters placed 3' or 'craters placed 0')
-    signal.ObjectSelected({ Object = ref, Player = field.german, IsSelected = true })
-    expect(log, 'quote V2_REVERSE_PARAPET')
+-- A destruction notice can arrive after the native call has returned. It can
+-- carry the retired handle, a different expired reference or no object.
+local function delayed(env, field, log, fault, old)
+    local signal, german = field.signals, field.german
+    local info = { Player = german, IsSelected = false }
+    local reason
+    if fault == 'dead' then
+        info.Object = old
+    elseif fault == 'late release' then
+        info.Object = { expired = true }
+    elseif fault == 'live release' then
+        info.Object, reason = field.digs.west, 'different live release'
+    elseif fault == 'late click' then
+        info.IsSelected, info.Object, reason = true, field.digs.west, 'selection changed'
+    elseif fault == 'bad commander' then
+        info.Player, reason = nil, 'missing signal player'
+    elseif fault == 'reused' or fault == 'dead reuse' then
+        field.ids[old.id] = { id = old.id, Dead = fault == 'dead reuse' }
+        reason = 'sold ID live'
+    end
+    if info.IsSelected then
+        signal.ObjectSelected(info)
+    else
+        signal.ObjectUnselected(info)
+    end
+    if reason then
+        for _ = 1, 15 do
+            env.CTrenchPauseTimer()
+        end
+        expect(log, reason)
+        confirm(german.funds == 925)
+        return false
+    end
+    expect(log, 'Occupation post-sale release')
+    confirm(german.funds == 925)
+    return true
+end
+local postpone = {
+    ['late release'] = true,
+    dead = true,
+    ['late click'] = true,
+    ['live release'] = true,
+    ['bad commander'] = true,
+    ['nil release'] = true,
+    reused = true,
+    ['dead reuse'] = true,
+}
+local function approve(env, field, log, fault, ref)
+    local signal = field.signals
     local function answer(button)
         env.ServerTacticalStrategicScriptEvent_Handler({
             StrategicEvent = 'V2_REVERSE_PARAPET',
@@ -332,7 +374,22 @@ local function select_order(env, field, log, fault)
         confirm(ref.expired == (fault == 'foreign' or nil) and field.german.funds == 925)
         return false
     end
+    return true
+end
+local function select_order(env, field, log, fault)
+    local side = fault == 'west' and 'west' or 'east'
+    local signal, ref = field.signals, field.digs[side]
+    expect(log, 'Occupation ready ' .. field.digs.east.id)
+    expect(log, fault == 'damage' and 'craters placed 3' or 'craters placed 0')
+    signal.ObjectSelected({ Object = ref, Player = field.german, IsSelected = true })
+    expect(log, 'quote V2_REVERSE_PARAPET')
+    if not approve(env, field, log, fault, ref) then
+        return false
+    end
     expect(log, 'Occupation built 183')
+    if postpone[fault] and not delayed(env, field, log, fault, ref) then
+        return false
+    end
     if not settle(env, field, log, fault) then
         return false
     end
@@ -465,8 +522,10 @@ local function pilot(env, link, field, fault)
                 if fault == 'foreign' then
                     field.french.funds = field.french.funds - 1
                 end
-                w.expired = true
-                field.signals.ObjectUnselected({ Object = w, Player = field.german, IsSelected = false })
+                w.expired, w.Dead = fault ~= 'dead', fault == 'dead'
+                if not postpone[fault] then
+                    field.signals.ObjectUnselected({ Object = w, Player = field.german, IsSelected = false })
+                end
                 return true
             end
         end
@@ -512,17 +571,28 @@ local function native(env, field, link, fault)
     end
     return east
 end
-local function held(env, field, link, log, east, fault)
+local function deployment(field, east, fault)
     if fault == 'late' then
         east.facing = 90.022003173828125
     elseif fault == 'debit' then
         field.german.funds = field.german.funds - 1
+    elseif fault == 'late German' then
+        field.add(305, 'FIRING_TRENCH_BASIC', 5050, 10500, field.german)
+    elseif fault == 'late French' then
+        field.add(305, 'FIRING_TRENCH_BASIC', 5050, -10500, field.french)
+        field.french.funds = field.french.funds - 2
     end
+end
+local function held(env, field, link, log, east, fault)
+    deployment(field, east, fault)
     for _ = 1, 12 do
         env.CTrenchPauseTimer()
     end
     confirm(not link.KV_Get('hold.ticket') and not link.cache and field.orders() == 0)
-    if fault then
+    if fault == 'late French' then
+        expect(log, 'Occupation matched R19_61_B works=7 healed=1')
+        expect(log, 'Occupation hold complete supply=925/422')
+    elseif fault then
         local early = fault == 'lost' or fault == 'reset'
         expect(log, early and 'C3 pristine mismatch' or 'C3 settled mismatch')
         confirm(not table.concat(log):find('Occupation hold complete', 1, true))
@@ -595,8 +665,20 @@ local function battle(link, log, may, fault, visit)
         arrived(log, field, link, sent, fault)
     end
 end
-local stops =
-    { release = true, ghost = true, foreign = true, absent = true, keep = true, restore = true, cache = true }
+local stops = {
+    ['late click'] = true,
+    ['live release'] = true,
+    ['bad commander'] = true,
+    reused = true,
+    ['dead reuse'] = true,
+    release = true,
+    ghost = true,
+    foreign = true,
+    absent = true,
+    keep = true,
+    restore = true,
+    cache = true,
+}
 local function restart(mailbox, saved, fault)
     confirm(saved and saved.june and saved.june.before and saved.june.after)
     local link, log = mailbox(confirm)
@@ -656,7 +738,7 @@ local function live(mailbox, fault)
     if remember then
         expect(log, 'M3 saved R19_61_B')
         confirm(not link.KV_Get('hold.ticket'))
-        restart(mailbox, closing, fault)
+        restart(mailbox, closing, fault ~= 'late release' and fault or nil)
     else
         expect(log, 'Occupation returned')
     end
@@ -699,7 +781,7 @@ end
 local helpers = dofile('tools/lua/test_report.lua')(nil)
 if remember then
     live(helpers)
-    for _, fault in ipairs({ 'may', 'june', 'full', 'lost', 'reset', 'late', 'debit' }) do
+    for _, fault in ipairs({ 'late release', 'may', 'june', 'full', 'lost', 'reset', 'late', 'debit', 'late German', 'late French' }) do
         live(helpers, fault)
     end
     print('Holdline: two reports, cold reload, free native reconstruction with new IDs (doubles only)')
@@ -711,6 +793,14 @@ if order then
         'damage',
         'west',
         'release',
+        'late release',
+        'dead',
+        'nil release',
+        'late click',
+        'live release',
+        'bad commander',
+        'reused',
+        'dead reuse',
         'ghost',
         'foreign',
         'keep',
