@@ -1,5 +1,6 @@
 # Repository quality tools
 ## Interface
+- Only the unregistered `V2_Craters` bridge can request `Create_Object`. Its six-argument binding limits the type to the three stock decoration meshes and population to false. No such binding for the rule.
 - [Turn at X](../../docs/tests/breach.md) uses four private VMs: Breach checks both balances and wraps deployment but cannot open another card or popup; Pivot alone can sell by ID, rebuild from persistence and debit 1; Rampart reads works and sockets; Volley observes health changes, occupants and range. No HP setter, AI order or clock write in any of the four.
 - The [setup](../../docs/tests/setup-win.md) VM may call only the stock accept handler with the literal surrender choice. No points, victory or timer writes. Probe both that signature and its absence in other VMs.
 - The Commission VM alone may call Add/Remove Strategic Region Effect for the construction lock. No currency, event-start or extension access. Only the isolated upkeep campaign VM adds `PGServer.Modify_Player_Currency` for [one payment per side per month](../../docs/tests/longwy.md). Limit its reports to eight keys through the stock strategic manager. No custom dialog, direct event-start, AI, build or regional-effect writes there.
