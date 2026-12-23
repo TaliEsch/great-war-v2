@@ -55,7 +55,11 @@ local function network(link, first, report, runtime, cfg)
     local rule = runtime.modules[1].rule
     local strip = rule.strip(first.report, report, cfg, runtime.util)
     assert(#strip > 0, 'empty strip')
-    if first.paint then
+    if first.swept then
+        assert(first.swept() and first.paint, 'no earned sector')
+        local claims = rule.pack_claims(first.report, report, first.paint, first.ticket, cfg, runtime.util)
+        require('MapScripts.V2_TESTPaint')(claims)
+    elseif first.paint then
         local ok, rear = pcall(rule.rear, first.report, report, first.paint, cfg, runtime.util)
         local result = ok and #rear.works .. ' ' .. #rear.inside or 'blocked'
         assert(link.Log('INFO', 'C2 rear ' .. result) == true, 'lost candidate')
@@ -121,7 +125,7 @@ local function arm(link, read, sides, swept, wound, links, deployment)
     assert(cfg.held == (deployment ~= nil), 'wrong visit')
     if swept or deployment or cfg.roster then
         local report, text = capture(link, read, runtime, cfg, ticket, links)
-        first = { report = report, text = text, swept = swept, links = links }
+        first = { report = report, text = text, swept = swept, links = links, ticket = ticket }
         if cfg.connected then
             local line = runtime.modules[1].rule.line(report, nil, cfg, runtime.util)
             first.joints, first.outside = links('begin', runtime, line)
@@ -153,6 +157,9 @@ local function arm(link, read, sides, swept, wound, links, deployment)
             assert(link.Log('INFO', 'C6 dug ' .. site.line) == true, 'missing dig')
         else
             site = rule.original(first.report, cfg, runtime.util)
+            if cfg.roster then
+                assert(link.Log('INFO', 'C3 control ' .. site.line) == true, 'missing control')
+            end
         end
         wound('begin', site.id, cfg.controlHP)
     end
@@ -258,8 +265,15 @@ return function(offer, read, swept, wound, links, control)
         return home(read, wound, control)
     end
     return function(a, b, sides)
-        if type(V2Engine) == 'table' and not pcall(arm, V2Engine, read, sides, swept, wound, links) then
-            pcall(V2Engine.Log, 'INFO', 'C2 arm failed')
+        if type(V2Engine) == 'table' then
+            local ok, reason = pcall(arm, V2Engine, read, sides, swept, wound, links)
+            if not ok then
+                if type(reason) == 'string' and reason:match('no empty control$') then
+                    pcall(V2Engine.Log, 'INFO', 'C3 control none')
+                else
+                    pcall(V2Engine.Log, 'INFO', 'C2 arm failed')
+                end
+            end
         end
         return offer(a, b, sides)
     end

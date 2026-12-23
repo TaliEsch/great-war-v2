@@ -347,10 +347,33 @@ wait "$child"
         self.assertIn("session limit: 15 min", result.stdout)
 
     def _reject_invalid_windows(self):
-        for bad in ["34", "35", "035", "36", "39", "40", "040", "41", "45", "49", "050", "50 ", "51"]:
+        for bad in [
+            "34",
+            "35",
+            "035",
+            "36",
+            "39",
+            "40",
+            "040",
+            "41",
+            "45",
+            "49",
+            "050",
+            "50 ",
+            "51",
+            "64",
+            "065",
+            "65 ",
+            "66",
+            "79",
+            "080",
+            "80 ",
+            "81",
+        ]:
             self.assertEqual(self.play(mode="", minutes=bad)[0].returncode, 2)
         for mode in ("--capture-fixture", "--save-fixture"):
-            self.assertEqual(self.play(mode=mode, minutes="50")[0].returncode, 2)
+            for minutes in ("50", "65", "80"):
+                self.assertEqual(self.play(mode=mode, minutes=minutes)[0].returncode, 2)
         self.assertFalse(self.events.read_text())
 
     def test_spent_ai_window(self):
@@ -361,25 +384,75 @@ wait "$child"
             self.assertEqual(self.play(mode="", minutes="50")[0].returncode, 2)
         self.assertFalse(self.events.read_text())
 
-    def test_single_upkeep_window(self):
-        self.assertEqual(self.play(mode="", minutes="50")[0].returncode, 2)
-        self.zip = self.zip.rename(self.root / "V2-TEST-upkeep-1234567890ab.zip")
-        self.assertEqual(self.play(mode="", minutes="50")[0].returncode, 2)
+    def test_spent_quote_window(self):
         self.zip = self.zip.rename(self.root / "V2-TEST-upkeep-7a6edc3ac42a.zip")
-        for expired in ("P121", "P123", "P123b", "P123c", "P123d", "P123e", "P124", "P124b", "P124c", "P126", "P126c"):
+        for name in ("P126", "P126b", "P127", "P127b", "P127c"):
+            self.run_dir = self.run_dir.rename(self.run_dir.with_name(name))
+            self.log = self.run_dir / "runner.log"
+            for minutes in ("50", "80"):
+                self.assertEqual(self.play(mode="", minutes=minutes)[0].returncode, 2)
+        self.assertFalse(self.events.read_text())
+
+    def test_spent_upkeep_window(self):
+        self.zip = self.zip.rename(self.root / "V2-TEST-upkeep-51fad65d9946.zip")
+        for name in ("P127c", "P129"):
+            self.run_dir = self.run_dir.rename(self.run_dir.with_name(name))
+            self.log = self.run_dir / "runner.log"
+            for minutes in ("50", "65", "80"):
+                self.assertEqual(self.play(mode="", minutes=minutes)[0].returncode, 2)
+        self.assertFalse(self.events.read_text())
+
+    def test_spent_skirmish_window(self):
+        self.zip = self.zip.rename(self.root / "V2-TEST-flank-bd7bbe70a9e4.zip")
+        for name in ("P129", "P130", "P130b", "P130c"):
+            self.run_dir = self.run_dir.rename(self.run_dir.with_name(name))
+            self.log = self.run_dir / "runner.log"
+            self.assertEqual(self.play(mode="", minutes="65")[0].returncode, 2)
+        self.assertFalse(self.events.read_text())
+
+    def test_single_skirmish_window(self):
+        self.assertEqual(self.play(mode="", minutes="65")[0].returncode, 2)
+        self.zip = self.zip.rename(self.root / "V2-TEST-flank-1234567890ab.zip")
+        self.assertEqual(self.play(mode="", minutes="65")[0].returncode, 2)
+        self.zip = self.zip.rename(self.root / "V2-TEST-flank-ac3764960244.zip")
+        for expired in (
+            "P121",
+            "P123",
+            "P123b",
+            "P123c",
+            "P123d",
+            "P123e",
+            "P124",
+            "P124b",
+            "P124c",
+            "P126",
+            "P126b",
+            "P126c",
+            "P127",
+            "P127b",
+            "P127c",
+            "P127d",
+            "P129",
+            "P129b",
+            "P130",
+            "P130b",
+            "P130d",
+        ):
             self.run_dir = self.run_dir.rename(self.run_dir.with_name(expired))
             self.log = self.run_dir / "runner.log"
-            for duration in ("35", "40", "50"):
+            for duration in ("35", "40", "50", "65", "80"):
                 self.assertEqual(self.play(mode="", minutes=duration)[0].returncode, 2)
-        self.run_dir = self.run_dir.rename(self.run_dir.with_name("P126b"))
+        self.run_dir = self.run_dir.rename(self.run_dir.with_name("P130c"))
         self.log = self.run_dir / "runner.log"
-        self.fake("game-logs", '[[ $1 == "$PWD/play-evidence/P126b" ]]')
+        self.fake("game-logs", '[[ $1 == "$PWD/play-evidence/P130c" ]]')
         correct = self.zip
-        self.zip = self.zip.rename(self.root / "V2-TEST-upkeep-1234567890ab.zip")
-        self.assertEqual(self.play(mode="", minutes="50")[0].returncode, 2)
+        self.zip = self.zip.rename(self.root / "V2-TEST-flank-1234567890ab.zip")
+        self.assertEqual(self.play(mode="", minutes="65")[0].returncode, 2)
         self.zip = self.zip.rename(correct)
+        self.assertEqual(self.play(mode="", minutes="50")[0].returncode, 2)
+        self.assertEqual(self.play(mode="", minutes="80")[0].returncode, 2)
         self._reject_invalid_windows()
-        for minutes in ("30", "50"):
+        for minutes in ("30", "65"):
             result, events = self.play(mode="", minutes=minutes)
             self.assertEqual(result.returncode, 0, result.stderr)
             self.assertIn(f"session limit: {minutes} min", result.stdout)

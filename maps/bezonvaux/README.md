@@ -1,7 +1,7 @@
 # Bezonvaux · Thionville Slice 2 only
 
 ## Interface
-**Campaign:** [1916 ground recipe](join.md#campaign-candidate--1916-art-no-placement-approval) supplies intermediate terrain and CPD heights. [Advance](../meuse/README.md) uses a longer step, original deployment sites and its own Save As. Never use the skirmish steps below on campaign art.
+**Campaign:** [M1 field and two alternatives](salient.md) use the 560-row step.  [1916 ground recipe](join.md#campaign-candidate--1916-art-no-placement-approval) supplies intermediate terrain and CPD heights. [Advance](../meuse/README.md) uses a longer step, original deployment sites and its own Save As. Never use the skirmish steps below on campaign art.
 
 **Archived crossing:** Lead only, heavy scheduler, no concurrent game/editor. Bash from a fresh physical checkout with ignored `work` **absent**. `SOURCE` = idle [private editor room](../sample/README.md), `D` = absolute read-only map study work root. Use physical paths. Stop at any error, warning, linked map input, unexpected entry or mismatch. Never run study code.
 

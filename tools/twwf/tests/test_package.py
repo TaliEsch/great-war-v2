@@ -787,15 +787,46 @@ class FinishTest(unittest.TestCase):
                     ET.SubElement(ET.SubElement(links, "Entry"), "RegionId").text = str(other)
         return package.xml_bytes(fronts)
 
+    def _longwy(self, files, src):
+        strategy, manual = ET.fromstring(files["Data/XML/V2_Quartermaster.xml"])
+        self.assertEqual(strategy.get("Name"), "CAMPAIGN_STRATEGIC_ALLIES_01")
+        self.assertEqual(manual.attrib, {"Name": "FAR_20x25_MAP_02_V1_000_ALLIED_1916", "Modify": ""})
+        self.assertEqual([k.tag for k in manual], ["LuaMapScriptName"])
+        self.assertEqual(manual.findtext("LuaMapScriptName"), r"lua\MapScripts\V2_FrontA.lua")
+        self.assertNotIn(package.FRONT_AGE, files)
+        self.assertIn(
+            b"('longwy',11,require('MapScripts.V2_TESTOffer'))", files[package.LUA + "MapScripts/V2_FrontA.lua"]
+        )
+        for script in (package.TEST_SCRIPT, package.TEST_OFFER):
+            self.assertEqual(files[package.LUA + "MapScripts/" + Path(script).name], Path(script).read_bytes())
+        for name in ("Instances.xml", "GameConstants.xml"):
+            original = (src / name).read_bytes()
+            (src / name).write_bytes(original + b" ")
+            with self.assertRaises(ValueError):
+                package._upkeep_offer("HEAD", {}, src)
+            (src / name).write_bytes(original)
+
+    def test_upkeep_pattern(self):
+        template = Path("mod/Data/XML/V2_Upkeep.xml").read_bytes()
+        for key in (b"EVENT_V2_UPKEEP_QUOTE", b"TEXT_V2_UPKEEP_QUOTE"):
+            with self.assertRaises(ValueError):
+                package._upkeep_reports(template.replace(key, b"WRONG"))
+        with self.assertRaises(ValueError):
+            package._upkeep_reports(package._upkeep_reports(template))
+
     def test_upkeep(self):
         regions = self._commission_regions()
         regions[31].find("StartingOwnerFaction").text = package.DEPOT_FACTIONS[1]
         towns, fronts = package.xml_bytes(regions), self._upkeep_fronts()
+        instances = b'<Instances><Instance Name="base_simplerts_campaign_region_instance"/></Instances>'
+        constants = b"<GameConstants/>"
         with (
             daily_workspace(),
             patch.object(package, "_allied_instance", return_value="CAMPAIGN_STRATEGIC_ALLIES_01"),
             patch.object(package, "REGION_DIGEST", package.digest(towns)),
             patch.object(package, "FRONTS_DIGEST", package.digest(fronts)),
+            patch.object(package, "UPKEEP_INSTANCES", package.digest(instances)),
+            patch.object(package, "UPKEEP_CONSTANTS", package.digest(constants)),
         ):
             src = package.WORK / "game/ModTools/src/xml"
             regions_path = src / "Strategic/Regions_1916.xml"
@@ -803,18 +834,42 @@ class FinishTest(unittest.TestCase):
             for path, contents in ((regions_path, towns), (front_path, fronts)):
                 path.parent.mkdir(parents=True)
                 path.write_bytes(contents)
-            (src / "Instances.xml").write_text(
-                '<Instances><Instance Name="base_simplerts_campaign_region_instance"/></Instances>'
-            )
+            (src / "Instances.xml").write_bytes(instances)
+            (src / "GameConstants.xml").write_bytes(constants)
             out = package.WORK / "cost"
             out.mkdir()
             package.upkeep_archive("HEAD", out, lambda root: game_data.check_xml(root, None))
             files = package.readback(out / package.TEST_ROOT)
-            self.assertEqual(len(files), 14)
-            (group,) = ET.fromstring(files[package.CONFIG]).find("ModConfig")
+            self.assertEqual(len(files), 19)
+            self._longwy(files, src)
+            config = ET.fromstring(files[package.CONFIG]).find("ModConfig")
             self.assertEqual(
-                (group.tag, group.findtext("Entry")), ("AdditionalInstancesXMLFiles", "V2_Quartermaster.xml")
+                [(c.tag, c.findtext("Entry")) for c in config],
+                [
+                    ("AdditionalGameObjectXMLFiles", "V2_Upkeep.xml"),
+                    ("AdditionalInstancesXMLFiles", "V2_Quartermaster.xml"),
+                ],
             )
+            cards = ET.fromstring(files["Data/XML/V2_Upkeep.xml"])
+            self.assertEqual(
+                [card.get("Name") for card in cards],
+                [
+                    f"EVENT_V2_UPKEEP_{tag}"
+                    for tag in ("QUOTE", "JUNE", "JUNE_LONGWY", "JUNE_METZ", "JULY", "JULY_LONGWY", "JULY_METZ", "STOP")
+                ],
+            )
+            for card in cards:
+                self.assertEqual(
+                    card.findtext("EncyclopediaComponent/ObjectDescriptionTextID"),
+                    card.get("Name").replace("EVENT_", "TEXT_"),
+                )
+                panel = card.find("StrategicEventComponent")
+                self.assertEqual(panel.findtext("GUIEventStartPaneType"), "HistoricalReferenceEventPane")
+                self.assertEqual(panel.findtext("CompletionType"), "Auto")
+                self.assertEqual(panel.findtext("DisplayFromUnreadQueue"), "False")
+                self.assertEqual(panel.findtext("Objectives/Entry/ObjectiveType"), "DisplayOnly")
+                self.assertEqual(len(panel.find("FactionRewards")), 0)
+                self.assertIsNone(panel.find(".//Amount"))
             self.assertEqual(ET.fromstring(files[META]).findtext("ModInfo/Name"), "V2_TEST upkeep")
             self.assertEqual((out / "INSTALL.md").read_bytes(), Path(package.UPKEEP_GUIDE).read_bytes())
             rows_lua = files[package.LUA + "V2/Mechanics/upkeepData.lua"]
@@ -1911,6 +1966,76 @@ class FinishTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "TEST content"):
             package.player_only({"test.lua": b"return PGServer.Request_Create_Structure"})
 
+    def test_landing_uses_c3_family_but_distinct_guide(self):
+        with (
+            daily_workspace() as (rev, _),
+            patch.object(package, "_allied_instance", return_value="CAMPAIGN_STRATEGIC_ALLIES_01"),
+            patch("tools.maps.mapformat.advance.baked", return_value={}),
+        ):
+            out = package.WORK / "TEST"
+            out.mkdir()
+            received = []
+            name, _ = package.advance_archive(rev, out, received.append, mode="landing")
+            self.assertEqual(name.name, f"V2-TEST-c3-{rev[:12]}.zip")
+            self.assertEqual((out / "INSTALL.md").read_bytes(), package.git("show", rev + ":docs/tests/landing.md"))
+            self.assertEqual(package.readback(received[0]), package.landing_files(rev))
+
+    def test_network_is_bound_to_the_baked_field_and_never_grants_supply(self):
+        with (
+            daily_workspace() as (rev, _),
+            patch.object(package, "_allied_instance", return_value="CAMPAIGN_STRATEGIC_ALLIES_01"),
+            patch("tools.maps.mapformat.advance.baked", return_value={}) as bake,
+        ):
+            out = package.WORK / "TEST"
+            out.mkdir()
+            received = []
+            name, _ = package.advance_archive(rev, out, received.append, mode="network")
+            bake.assert_called_once_with(
+                package.WORK / "network",
+                package.git("show", rev + ":maps/bezonvaux/network.json"),
+                package.git("show", rev + ":maps/bezonvaux/salient.json"),
+                package.WORK / "game/ModTools/src",
+            )
+            self.assertEqual(name.name, f"V2-TEST-c3-{rev[:12]}.zip")
+            files = package.readback(received[0])
+            control = package.landing_files(rev)
+        folder = package.LUA + "MapScripts/"
+        self.assertEqual(
+            files.keys() - control.keys(),
+            {folder + f"V2_TEST{part}.lua" for part in ("Wound", "Place", "Line", "Deploy")},
+        )
+        self.assertEqual(ET.fromstring(files[META]).findtext("ModInfo/Name"), "V2_TEST network")
+        data = files[package.LUA + "V2/Mechanics/carryData.lua"]
+        for item in (b"roster = true", b"controlHP = 401.5", b"shift = 22400", b"nextY = -9980", b"northY = 12420"):
+            self.assertIn(item, data)
+        self.assertIn(b"require('MapScripts.V2_TESTWound')", files[folder + "V2_FrontA.lua"])
+        self.assertIn(b"require('MapScripts.V2_TESTLine')", files[folder + "V2_FrontB.lua"])
+        self.assertFalse(any(b"GiveTacticalSupply" in data for data in files.values()))
+        self.assertEqual([k for k, v in files.items() if b"Set_Object_Health" in v], [folder + "V2_TESTWound.lua"])
+        self.assertEqual([k for k, v in files.items() if b"Get_Trench_Links" in v], [folder + "V2_TESTLinks.lua"])
+
+    def test_landing_read_only(self):
+        with patch.object(package, "_allied_instance", return_value="CAMPAIGN_STRATEGIC_ALLIES_01"):
+            files = package.landing_files("HEAD")
+            original = package.advance_files("HEAD")
+        folder = package.LUA + "MapScripts/"
+        self.assertEqual(original.keys() - files.keys(), {folder + "V2_TESTPlace.lua"})
+        self.assertEqual(
+            files.keys() - original.keys(),
+            {folder + f"V2_TEST{name}.lua" for name in ("Links", "Landing", "Claims", "Paint")},
+        )
+        self.assertEqual(ET.fromstring(files[META]).findtext("ModInfo/Name"), "V2_TEST landing")
+        self.assertIn(b"roster = true,", files[package.LUA + "V2/Mechanics/carryData.lua"])
+        self.assertIn(b"V2_TESTSweep'),nil,require('MapScripts.V2_TESTLinks')", files[folder + "V2_FrontA.lua"])
+        self.assertIn(b"V2_TESTLanding')(require('MapScripts.V2_TESTWork'))", files[folder + "V2_FrontB.lua"])
+        for name, blob in files.items():
+            if name.endswith(".lua"):
+                self.assertEqual(b"Check_Structure_Placement" in blob, name == folder + "V2_TESTLanding.lua")
+                for method in (b"Request_Create_Structure", b"Set_Object_Health", b"GiveTacticalSupply"):
+                    self.assertNotIn(method, blob)
+        with self.assertRaisesRegex(ValueError, "TEST content"):
+            package.player_only({"check.lua": b"return api.Check_Structure_Placement"})
+
     def test_defender_allowance_only_on_the_second_field(self):
         with patch.object(package, "_allied_instance", return_value="CAMPAIGN_STRATEGIC_ALLIES_01"):
             control = package.advance_files("HEAD", damage=True)
@@ -2091,6 +2216,8 @@ class FinishTest(unittest.TestCase):
             ("ordinary.lua", Path(package.TEST_STATE).read_bytes()),
             ("ordinary.lua", Path(package.TEST_WALLET).read_bytes()),
             ("ordinary.lua", Path("tools/lua/V2_TESTRoute.lua").read_bytes()),
+            ("ordinary.lua", Path("tools/lua/V2_TESTArrival.lua").read_bytes()),
+            ("ordinary.lua", Path("tools/lua/V2_TESTCompanies.lua").read_bytes()),
             ("ordinary.lua", Path("tools/lua/V2_TESTApproach.lua").read_bytes()),
             ("ordinary.lua", Path(package.TEST_COMMAND).read_bytes()),
             ("ordinary.lua", Path(package.TEST_OFFER).read_bytes()),

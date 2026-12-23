@@ -274,11 +274,20 @@ local function anchors(cfg, util)
         and util.integer(cfg.awayY, 1, cfg.height - 1)
         and util.integer(cfg.nextX, 1 - cfg.width, cfg.width - 1)
         and util.integer(cfg.nextY, 1 - cfg.height, -1)
+        and util.integer(cfg.northX, 1 - cfg.width, cfg.width - 1)
+        and util.integer(cfg.northY, 1, cfg.height - 1)
 end
 
 local function size(cfg)
-    return cfg.roster == false and cfg.limit == 128
-        or cfg.roster == true and cfg.limit == 192 and cfg.controlHP == 800 and not cfg.restart
+    if cfg.roster == false then
+        return cfg.limit == 128
+    end
+    if cfg.roster ~= true or cfg.limit ~= 192 or cfg.restart or cfg.connected then
+        return false
+    end
+    -- The old survey has no wound. Only the full three-step network
+    -- accepts one, and never with the straight-line or restart protocols.
+    return cfg.controlHP == 800 or cfg.controlHP == 401.5 and cfg.shift == 22400 and cfg.shift == cfg.advance
 end
 
 local function control(cfg)
@@ -400,27 +409,32 @@ end
 ---@field y number
 ---@field angle number
 
----@param works V2CarryWork[]
----@return V2CarrySite
-local function find(works, cfg, expected, x)
+-- Occupation can move between starts. Disambiguate before filtering it;
+-- never use another candidate to hide an ambiguous or malformed site.
+local function candidate(works, cfg, expected, x)
     local found
     for _, work in ipairs(works) do
         if
             work.tag == 'B'
             and work.side == 'F2'
-            and work.flags:match('^0[01]1$')
-            and not work.occupied
-            and work.maximum == 800
-            and math.abs(work.x - (x or cfg.siteX)) <= 1
+            and math.abs(work.x - x) <= 1
             and math.abs(work.rawY - cfg.siteY) <= 1
         then
             assert(not found, 'ambiguous X site')
             assert(math.abs(work.angle - 270) < 0.5 or math.abs(work.angle + 90) < 0.5, 'wrong X facing')
-            assert(work.hp == expected and (expected < 800 or work.flags == '001'), 'wrong X condition')
+            assert(
+                work.maximum == 800
+                    and work.hp == expected
+                    and work.flags:match('^0[01]1$')
+                    and (expected < 800 or work.flags == '001'),
+                'wrong X condition'
+            )
             found = work
         end
     end
-    assert(found, 'no matching X work')
+    if not found or found.occupied then
+        return nil
+    end
     return {
         id = found.id,
         line = found.line,
@@ -431,6 +445,27 @@ local function find(works, cfg, expected, x)
         y = found.rawY - cfg.shift,
         angle = found.angle,
     }
+end
+
+---@param works V2CarryWork[]
+---@return V2CarrySite
+local function find(works, cfg, expected, x)
+    return assert(candidate(works, cfg, expected, x or cfg.siteX), 'no matching X work')
+end
+
+-- Only the whole-network wound may move. Recompute the same priority
+-- from the saved opening, never from occupancy at Settlement or in June.
+local function choose(works, cfg)
+    if cfg.roster and cfg.controlHP == 401.5 then
+        for _, offset in ipairs({ 0, -1920, 1920 }) do
+            local site = candidate(works, cfg, 800, cfg.siteX + offset)
+            if site then
+                return site
+            end
+        end
+        return nil
+    end
+    return find(works, cfg, 800)
 end
 
 ---@param report V2CarryReport
@@ -449,7 +484,7 @@ rule.census = census
 ---@param util V2Util
 ---@return V2CarrySite
 function rule.original(report, cfg, util)
-    return find(census(report, cfg, util), cfg, 800)
+    return assert(choose(census(report, cfg, util), cfg), 'no empty control')
 end
 
 ---@param start V2CarrySite
@@ -470,7 +505,7 @@ end
 ---@return V2CarrySite
 function rule.witness(opening, report, cfg, util)
     local start = rule.original(opening, cfg, util)
-    local target = find(census(report, cfg, util), cfg, cfg.controlHP)
+    local target = find(census(report, cfg, util), cfg, cfg.controlHP, start.x)
     return unchanged(start, target)
 end
 
@@ -737,6 +772,7 @@ end
 ---@field inside string[]
 ---@field outside string[]
 ---@field command integer
+---@field withdrawn? table<integer,string>
 
 local function translate(work, final, cfg)
     local destroyed = dead(final)
@@ -748,7 +784,7 @@ end
 
 -- Keep the captured command as an anchor, not an order to build a second
 -- HQ. Its counterpart on the deeper map still needs a live endpoint check.
-local function ground(works, cfg)
+local function ground(works, cfg, omitted)
     local selected, command = {}, nil
     for _, site in ipairs(works) do
         local work = site.original
@@ -769,7 +805,9 @@ local function ground(works, cfg)
         local work = site.original
         for _, edge in ipairs(work.peers) do
             if not selected[edge.peer] then
-                outside[#outside + 1] = edge.key
+                if not (omitted and omitted[edge.peer]) then
+                    outside[#outside + 1] = edge.key
+                end
             elseif work.id < edge.peer then
                 inside[#inside + 1] = edge.key
             end
@@ -870,20 +908,292 @@ end
 function rule.rear(opening, report, paint, cfg, util)
     assert(cfg.roster, 'missing network')
     local sector, used = sectors(paint, util)
+    local withdrawn = {}
     local works = paired(opening, report, cfg, util, function(work)
         local name = sector(work.id)
         local prefix = work.side == 'F2' and 'German_' or 'Allied_'
         local home = name == prefix .. 'Home'
         assert(home or name == prefix .. '01' or name == prefix .. '02', 'wrong opening claim')
         assert(work.tag ~= 'H' or home, 'wrong home')
+        -- Mark withdrawals by the opening side, not the flag at settlement.
+        -- The original contacts stay in the packets for independent replay.
+        if cfg.controlHP == 401.5 and work.side == 'F2' and point_count(work.tag) < 2 then
+            withdrawn[work.id] = name == 'German_02' and 'back' or 'captured'
+            return false
+        end
         return work.side == 'F2' and name ~= 'German_02'
     end)
     for key in pairs(paint.masks) do
         assert(used[key], 'unknown centre')
     end
-    local result = ground(works, cfg)
+    local result = ground(works, cfg, withdrawn)
+    result.withdrawn = withdrawn
     assert(#result.outside == 0, 'severed joint')
     return result
+end
+
+-- Never save the terrain sample or consult the next map for old claims.
+-- Bind its temporary copy to both exact censuses, including occupation and damage.
+---@param first V2CarryReport
+---@param last V2CarryReport
+---@param paint {masks:table,labels:table}
+---@param ticket string
+---@param cfg V2CarryData
+---@param util V2Util
+---@return string
+function rule.pack_claims(first, last, paint, ticket, cfg, util)
+    rule.rear(first, last, paint, cfg, util)
+    local function stamp(report)
+        return (rule.encode(report, ticket, cfg, util):match('^[^\n]+'))
+    end
+    local rows = { stamp(first), stamp(last) }
+    for bit = 0, 31 do
+        local label = paint.labels[bit]
+        if label then
+            assert(#label <= 96 and label:match('^[%w_][%w_ %-]*$'), 'invalid region')
+            rows[#rows + 1] = 'L' .. bit .. ':' .. label
+        end
+    end
+    local function append(key)
+        rows[#rows + 1] = 'M' .. key .. ':' .. string.format('%.0f', paint.masks[key])
+    end
+    for _, key in ipairs({ 'AL1', 'AL2', 'DE1', 'DE2' }) do
+        append(key)
+    end
+    for _, work in ipairs(census(first, cfg, util)) do
+        append(work.id)
+    end
+    local body = table.concat(rows, '\n') .. '\n'
+    local text = 'Rear:' .. header(first, ticket, body) .. '\n' .. body
+    assert(#text <= 16384, 'oversized claims')
+    return text
+end
+
+---@param text string
+---@param first V2CarryReport
+---@param last V2CarryReport
+---@param ticket string
+---@param cfg V2CarryData
+---@param util V2Util
+---@return V2SharedGround
+function rule.landing(text, first, last, ticket, cfg, util)
+    assert(type(text) == 'string' and #text <= 16384, 'missing claims')
+    local paint = { labels = {}, masks = {} }
+    for row in text:gmatch('([^\n]+)\n') do
+        local bit, label = row:match('^L(%d+):(.+)$')
+        local key, mask = row:match('^M(%w+):(%d+)$')
+        if bit then
+            paint.labels[tonumber(bit)] = label
+        elseif key then
+            paint.masks[tonumber(key) or key] = tonumber(mask)
+        end
+    end
+    assert(rule.pack_claims(first, last, paint, ticket, cfg, util) == text, 'changed claims')
+    return rule.rear(first, last, paint, cfg, util)
+end
+
+-- A control for this opening, not a general clipping algorithm. Bound both
+-- passability and sockets by a 1,000-unit radius. Only a level firing trench
+-- or communication trench may come closer (half-depth 250 for a level
+-- firing trench, half-diagonal 400 and socket radius 480 for comms).
+local function retained(site, cfg)
+    local work = site.original
+    local level = work.tag:match('^[AB]') and math.abs(math.abs(work.angle) % 180 - 90) < 0.5
+    local reach = level and 260 or work.tag:match('^C') and 480 or 1000
+    local label = 'work ' .. work.id .. ': '
+    assert(not site.destroyed and math.abs(work.x) + 1000 < cfg.clearX, label .. 'unsupported work')
+    assert(site.y - reach > cfg.clearY and work.rawY + reach < cfg.height, label .. 'work on boundary')
+end
+
+-- First grow from the captured command. A disconnected firing line needs
+-- its own seed. Communications need a real neighbour, not a coordinate guess.
+local function priority(work, built)
+    assert(point_count(work.tag) == 2, 'withdrawn work')
+    for _, edge in ipairs(work.peers) do
+        if built[edge.peer] then
+            return work.tag:match('^C') and 2 or 1
+        end
+    end
+    if work.tag:match('^[AB]') then
+        return 4
+    end
+end
+
+local function sequence(sites)
+    local order, built = {}, { [sites.command] = true }
+    local remaining = {}
+    for _, site in ipairs(sites.works) do
+        if site.original.id ~= sites.command then
+            remaining[#remaining + 1] = site
+        end
+    end
+    while #remaining > 0 do
+        local choice, best = nil, 6
+        for i, site in ipairs(remaining) do
+            local rank = priority(site.original, built)
+            if rank and rank < best then
+                choice, best = i, rank
+            end
+        end
+        assert(choice, 'unanchored branch')
+        local site = table.remove(remaining, choice)
+        order[#order + 1] = site
+        built[site.original.id] = true
+    end
+    return order
+end
+
+-- M1: retain both exact packets. Derive the earlier field from the pair;
+-- withdrawn emplacements are never in the return list. A sector
+-- split is admissible only if every omitted defender centre really falls
+-- on or behind the back strip. Reject ambiguous footprints, never trim.
+---@param text string
+---@param first V2CarryReport
+---@param last V2CarryReport
+---@param ticket string
+---@param cfg V2CarryData
+---@param util V2Util
+---@return V2SharedGround
+---@return V2CarryCrossing[]
+---@return V2CarryWork[]
+---@return table<integer,string>
+function rule.march(text, first, last, ticket, cfg, util)
+    local sites = rule.landing(text, first, last, ticket, cfg, util)
+    assert(cfg.shift == cfg.advance and cfg.nextY == cfg.awayY - cfg.shift, 'wrong advance')
+    assert(
+        util.integer(cfg.clearX, 1, cfg.width - 1) and util.integer(cfg.clearY, 1 - cfg.height, -1),
+        'bad build limits'
+    )
+    local opening, closing = census(first, cfg, util), census(last, cfg, util)
+    local start = assert(choose(opening, cfg), 'no empty control')
+    local wound = find(closing, cfg, 401.5, start.x)
+    assert(start.id == wound.id and wound.flags == '011', 'wrong wound')
+    local selected, left = {}, {}
+    local withdrawn = assert(sites.withdrawn, 'missing withdrawals')
+    for _, site in ipairs(sites.works) do
+        retained(site, cfg)
+        local work = site.original
+        selected[work.id] = true
+        if work.tag == 'H' then
+            assert(site.final.side == 'F1', 'command not captured')
+        end
+        assert(work.hp == work.maximum, 'work ' .. work.id .. ': damaged opening')
+        assert(work.id == wound.id or work.hp == site.final.hp, 'work ' .. work.id .. ': extra wound')
+    end
+    assert(selected[wound.id], 'wound outside network')
+    for _, work in ipairs(opening) do
+        if work.side == 'F2' and not selected[work.id] and not withdrawn[work.id] then
+            assert(work.rawY - cfg.shift <= cfg.clearY, 'work ' .. work.id .. ': eligible work omitted')
+            left[work.id] = true
+        end
+    end
+    local prior = {}
+    for _, work in ipairs(closing) do
+        if left[work.id] then
+            prior[#prior + 1] = work
+        end
+    end
+    return sites, sequence(sites), prior, withdrawn
+end
+
+-- Compare the entire live prefix, including free ends and both directions of
+-- every established connection. May IDs are labels, never placement handles.
+local function present(work, ids)
+    local expected = {}
+    for _, edge in ipairs(work.peers) do
+        local other = ids[edge.peer]
+        if other then
+            local a, b = edge.key:match(':(%d)>' .. edge.peer .. ':(%d)$')
+            expected[#expected + 1] = a .. ':' .. other .. ':' .. b
+        end
+    end
+    table.sort(expected)
+    return table.concat(expected, ',')
+end
+
+-- One quantisation on landing, never again. Keep the first observed centre
+-- only in this validator. The original unrounded request stays in the packet.
+local function compare(site, live, first, ids, damaged)
+    local work = site.original
+    local state = damaged and site.final or work
+    local dx, dy = live.x - work.x, live.rawY - site.y
+    assert(math.abs(dx) <= 0.04 and math.abs(dy) <= 0.04, 'missed site')
+    assert(not first or live.id == first.id and live.x == first.x and live.rawY == first.rawY, 'drift')
+    assert(live.tag == work.tag and live.angle == work.angle, 'changed design')
+    assert(live.side == 'F1' and not live.occupied, 'wrong garrison')
+    assert(live.hp == state.hp and live.maximum == work.maximum and live.flags == state.flags, 'wrong damage')
+    assert(live.connections == present(work, ids), 'changed joint')
+    return dx, dy
+end
+
+-- Feed back one row per May label, not just the last handle returned. After
+-- the direct reads, require five independent field censuses. Spend the check
+-- before parsing so a mismatch cannot be repaired by retrying it.
+---@param sites V2SharedGround
+---@param cfg V2CarryData
+---@param util V2Util
+---@return fun(phase: string, rows: table<integer, string>): integer?, number?, number?
+function rule.muster(sites, cfg, util)
+    assert(configured(cfg, util) and cfg.roster, 'not a roster')
+    local order = sequence(sites)
+    for _, site in ipairs(sites.works) do
+        if site.original.id == sites.command then
+            table.insert(order, 1, site)
+        end
+    end
+    assert(
+        #order == #sites.works and #order > 1 and #sites.outside == 0 and order[1].original.id == sites.command,
+        'open network'
+    )
+    local restored = { immediate = true, settled = true, battle = true }
+    local after = { pristine = 'ready', ready = 'immediate', immediate = 'settled', settled = 'battle' }
+    ---@type string?
+    local expected = 'build'
+    local count, first = 0, {}
+    local changed, largest = 0, 0
+    return function(phase, rows)
+        local pending = expected
+        expected = nil
+        assert(pending and phase == pending, 'wrong census')
+        local building = phase == 'build'
+        if building then
+            count = count + 1
+        end
+        local n, current, ids, used = 0, {}, {}, {}
+        for key, row in pairs(rows) do
+            local live = assert(check(row, cfg, util), 'bad reading')
+            assert(not used[live.id], 'duplicate handle')
+            current[key], ids[key], used[live.id] = live, live.id, true
+            n = n + 1
+        end
+        assert(n == count, 'wrong count')
+        local dx, dy
+        for i = 1, count do
+            local site = order[i]
+            local key = site.original.id
+            local live = assert(current[key], 'missing work')
+            if i == 1 then
+                assert(
+                    math.abs(live.x - cfg.nextX) <= 0.04 and math.abs(live.rawY - cfg.nextY) <= 0.04,
+                    'missed file HQ'
+                )
+            end
+            dx, dy = compare(site, live, first[key], ids, restored[phase])
+            first[key] = first[key] or live
+        end
+        if building then
+            if dx ~= 0 or dy ~= 0 then
+                changed = changed + 1
+                largest = math.max(largest, math.abs(dx), math.abs(dy))
+            end
+            expected = count == #order and 'pristine' or 'build'
+            return order[count].original.id, dx, dy
+        end
+        expected = after[phase]
+        if phase == 'settled' or phase == 'battle' then
+            return count, changed, largest
+        end
+    end
 end
 
 local function valid_pair(state, cfg, util)

@@ -42,6 +42,8 @@ def build(*, winner, scale):
         "ai": (pkg.MEASURE_GUIDE, pkg.measure_archive, "test_entry"),
         "c6": (pkg.RELOAD_GUIDE, partial(pkg.advance_archive, mode="c6"), "front_memory"),
         "c4": (pkg.DAMAGE_GUIDE, partial(pkg.advance_archive, mode="c4"), "front_memory"),
+        "network": (pkg.LANDING_GUIDE, partial(pkg.advance_archive, mode="network"), "front_memory"),
+        "landing": (pkg.LANDING_GUIDE, partial(pkg.advance_archive, mode="landing"), "front_memory"),
         "c3": (pkg.ADVANCE_GUIDE, pkg.advance_archive, "front_memory"),
         "c1": (pkg.REVISIT_GUIDE, pkg.revisit_archive, "front_memory"),
         "c2": (pkg.ROSTER_GUIDE, pkg.roster_archive, "front_memory"),
@@ -66,11 +68,15 @@ def build(*, winner, scale):
     }
     reader = readers.get(winner)
     lua = Path(os.environ.get("TWWF_CHECK_ENV", pkg.WORK / "checks")) / "usr/bin/lua5.1"
-    if winner in ("route", "march"):
+    if winner in ("route", "march", "flank"):
         pkg.require(scale is None)
-        rev = pkg.revision(pkg.ROUTE_GUIDE)
+        rev = pkg.revision(pkg.FLANK_GUIDE if winner == "flank" else pkg.ROUTE_GUIDE)
         return pkg.route_archive(
-            rev, Path(tempfile.mkdtemp(prefix="TEST-", dir=pkg.WORK)), lua, march=winner == "march"
+            rev,
+            Path(tempfile.mkdtemp(prefix="TEST-", dir=pkg.WORK)),
+            lua,
+            march=winner == "march",
+            flank=winner == "flank",
         )
     if winner in ("ground", "dig"):
         pkg.require(scale is None)
@@ -85,6 +91,8 @@ def build(*, winner, scale):
         "c6",
         "c4",
         "c3",
+        "network",
+        "landing",
         "c1",
         "c2",
         "carry",
@@ -129,6 +137,8 @@ def _replay(root, reader, winner, scale, lua):
         "carry",
         "c1",
         "c3",
+        "network",
+        "landing",
         "c4",
         "c6",
         "c5",
@@ -137,11 +147,14 @@ def _replay(root, reader, winner, scale, lua):
         params.append(winner)
     paths = [str(root / pkg.LUA) + "/", str(src / "lua") + "/"]
     controls = {
+        "upkeep": ("longwy", "11"),
         "deepfront": ("offer", "11"),
         "recreate": ("clock", "11"),
         "c5": ("offer", "11"),
         "c6": ("offer", "11"),
         "c4": ("offer", "11"),
+        "network": ("offer", "11"),
+        "landing": ("offer", "11"),
         "c3": ("offer", "11"),
         "salvage": ("offer", "11"),
         "c2": ("offer", "11"),
@@ -152,9 +165,10 @@ def _replay(root, reader, winner, scale, lua):
         subprocess.run([lua, "tools/lua/finish.lua", *paths, *controls[winner]], cwd=pkg.ROOT, check=True)
     if winner in {"upkeep", "commission", "bread", "drill", "recreate", "c2"}:
         game_data.check_xml(root, src)
-    if winner in {"c3", "c4", "c6", "c5", "deepfront"}:
+    if winner in {"network", "landing", "c3", "c4", "c6", "c5", "deepfront"}:
         game_data.check_xml(root, src)
-        subprocess.run([lua, "tools/lua/ground.lua", paths[1], paths[0], "second"], cwd=pkg.ROOT, check=True)
+        field = "network" if winner == "network" else "second"
+        subprocess.run([lua, "tools/lua/ground.lua", paths[1], paths[0], field], cwd=pkg.ROOT, check=True)
     if winner in {"approach", "sites", "joints"}:
         paths.reverse()
     subprocess.run(
@@ -191,6 +205,8 @@ if __name__ == "__main__":
             "upkeep",
             "c1",
             "c3",
+            "network",
+            "landing",
             "c4",
             "deepfront",
             "recreate",
@@ -206,11 +222,12 @@ if __name__ == "__main__":
             "entry",
             "route",
             "march",
+            "flank",
             "silent",
             "duty",
         ),
         dest="winner",
-        help="private campaign, AI entry, result, budget, route, ground, dig or terminal map test",
+        help="private campaign, AI entry, result, budget, route, flank, ground, dig or terminal map test",
     )
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--scale", type=int, choices=(1, 2), help="1 ordinary, 2 great (requested only)")

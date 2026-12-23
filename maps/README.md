@@ -12,7 +12,8 @@
   byte counts and digests; use `sparse` for the matching read-only reopen.
 - [Thionville](thionville/README.md) records exact tags, portal transport, both layer saves and readback.
 - [Bezonvaux](bezonvaux/README.md) (`bezonvaux/save`) is the archived skirmish. [Meuse](meuse/README.md)
-  (`meuse/save`) is the campaign advance. Each has one SHARED Save As in its own lead-only crossing prefix.
+  (`meuse/save`) is its campaign advance. [Ornes](ornes/README.md) (`ornes/save`) is the next field.
+  Each uses one SHARED Save As in its own lead-only crossing prefix.
 - [Belleau](belleau/README.md) and [St Quentin](quentin/README.md) own separate designs.
   [Cambrai relief](cambrai/README.md) combines with the [Bourlon baseline](bourlon/README.md)
   to model [variants](bourlon2/README.md). A design is not a native field or a registration.
