@@ -42,7 +42,12 @@ read -r expected < "$D/.game-zip-sha256"
 [[ $expected =~ ^[0-9a-f]{64}$ ]] || exit 3
 client='[C]lient(Launcher)?G64\.exe|[I]nstanceServerG64\.exe'
 session='[r]eaper SteamLaunch AppId=2109370([^0-9]|$)'
-matching_pids() { pgrep -u "$UID" -f "$1"; }
+# Keep lookup and every drain signal in this runner's network. A missing
+# reference can look like an empty match to procps. Never fall back globally.
+matching_pids() {
+    [[ /proc/$$/ns/net -ef /proc/self/ns/net ]] || return 2
+    pgrep --ns "$$" --nslist net -u "$UID" -f "$1"
+}
 active() {
     local rc=0
     matching_pids "$1" >/dev/null || rc=$?
@@ -140,9 +145,9 @@ drain() {
         if active "$client|$session"; then
             quiet=$SECONDS
             if (( ! force && SECONDS - stop < 15 )); then
-                pkill -TERM -u "$UID" -f "$client" || :
+                pkill -TERM --ns "$$" --nslist net -u "$UID" -f "$client" || :
             else
-                pkill -KILL -u "$UID" -f "$client|$session" || :
+                pkill -KILL --ns "$$" --nslist net -u "$UID" -f "$client|$session" || :
             fi
         elif (( $? != 1 )); then return 1
         elif (( SECONDS - quiet >= 65 )); then return 0
@@ -150,7 +155,7 @@ drain() {
         # Do not wait out a grace period on a failed safety reading.
         if ! safe; then
             force=1
-            pkill -KILL -u "$UID" -f "$client|$session" || :
+            pkill -KILL --ns "$$" --nslist net -u "$UID" -f "$client|$session" || :
         fi
         sleep 1 || :
     done
