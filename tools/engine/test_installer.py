@@ -361,6 +361,27 @@ class InstallerTests(unittest.TestCase):
         for forbidden in (b"libstdc++-6.dll", b"libgcc_s_seh-1.dll", b"libwinpthread-1.dll"):
             self.assertNotIn(forbidden, lower_raw)
 
+    def test_built_binaries_are_stripped_and_host_path_free(self) -> None:
+        self._require_built()
+        self.assertTrue(self.linux_bin.is_file())
+        self.assertTrue(self.win_exe.is_file())
+        linux_raw = self.linux_bin.read_bytes()
+        win_raw = self.win_exe.read_bytes()
+        self.assertTrue(linux_raw.startswith(b"\x7fELF"))
+        forbidden_tokens = [
+            b".debug_info",
+            b".debug_line",
+            b".debug_str",
+            b"/home/",
+            str(REPO_ROOT).encode("utf-8"),
+        ]
+        home_bytes = str(Path.home()).encode("utf-8")
+        if home_bytes not in forbidden_tokens:
+            forbidden_tokens.append(home_bytes)
+        for label, blob in (("linux", linux_raw), ("windows", win_raw)):
+            for token in forbidden_tokens:
+                self.assertNotIn(token, blob, f"Forbidden debug/host token {token!r} found in {label} binary")
+
     def test_steam_vdf_install_status_and_byte_identical_uninstall(self) -> None:
         self._require_built()
         with tempfile.TemporaryDirectory() as tmp:

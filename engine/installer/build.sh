@@ -69,6 +69,9 @@ SOURCES=(
 COMMON_CXXFLAGS=(
     -std=c++20
     -O2
+    -g0
+    -s
+    "-ffile-prefix-map=${REPO_ROOT}=."
     -Wall
     -Wextra
     -Wpedantic
