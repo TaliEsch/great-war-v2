@@ -355,9 +355,12 @@ local function capture(s, turn, bind)
     local runtime, links = line.runtime, env.require('MapScripts.V2_TESTLinks')
     local rule = runtime.modules[1].rule
     local frame = { runtime = runtime, cfg = rule.second(cfg, runtime.util), again = true, visit = 2 }
-    local function describe(id, tag, x, y, angle, side, flags)
+    local function describe(id, tag, x, y, angle, side, flags, pending)
         local obj = s.objects[id]
         local row = rule.row(id, tag, side, flags, obj.occupied, x, y, angle, obj.hp, id < 3 and 2000 or 800)
+        if pending then
+            return row .. '#'
+        end
         return row .. links('roster', runtime, { { id = id, tag = tag, row = row } })
     end
     local read = env.require('MapScripts.V2_TESTWork')

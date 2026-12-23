@@ -1559,6 +1559,13 @@ function rule.detachment(rows, cfg, util)
             local centre = turned or original[labels[2]]
             local staffed = phase == 'begin' or phase == 'battle'
             local target = expected(changed, staffed, centre.id, centre.x, centre.rawY)
+            if phase == 'paid' then
+                -- Direct measurements only for W/X/E; all other contacts
+                -- are due now. Require both rebuilt joints at settlement.
+                for key, row in pairs(target) do
+                    target[key] = row:gsub('#.*$', '#')
+                end
+            end
             lineup(readings, target, staffed)
             pending = nextPhase[phase] or ''
         end

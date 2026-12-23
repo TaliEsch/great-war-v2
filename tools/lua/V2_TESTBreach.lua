@@ -229,7 +229,7 @@ end
 local function campaign(t, frame, keys, baseline, ask, plan, scan, describe)
     local rule, util = frame.runtime.modules[1].rule, frame.runtime.util
     t.runtime, t.bare, t.caps, t.used = frame.runtime, {}, {}, {}
-    t.inherited, t.ask, t.plan = keys, ask, plan
+    t.inherited, t.ask, t.plan, t.inner = keys, ask, plan, {}
     for id, row in pairs(baseline) do
         t.used[id] = true
         if not row:find(' TRENCH_CONNECTOR_', 1, true) then
@@ -247,16 +247,20 @@ local function campaign(t, frame, keys, baseline, ask, plan, scan, describe)
     t.direct = function(old, direct)
         local current = t.sites[2].id
         keys[current], keys[old] = assert(keys[old]), nil
-        local rows = direct(keys, describe, before)
+        -- The two shared sockets can be absent until the next census.
+        local function pending(id, tag, x, y, angle, side, flags)
+            return describe(id, tag, x, y, angle, side, flags, id == current or id == t.west or id == t.east)
+        end
+        local rows = direct(keys, pending, before)
         for key, row in pairs(rows) do
             if row:match('^%d+|%w+|F2|') then
                 assert(before[key] == row, 'enemy changed during order')
             end
-            log('turned ' .. key .. ' ' .. row)
+            log('joints pending ' .. key .. ' ' .. row)
         end
         verify('paid', rows, current)
         t.debited = function()
-            local after = direct(keys, describe, before)
+            local after = direct(keys, pending, before)
             for key, row in pairs(rows) do
                 assert(after[key] == row, 'debit changed works')
             end

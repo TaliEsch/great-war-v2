@@ -6,9 +6,12 @@ end
 
 local function reader(link, runtime, links)
     local rule = runtime.modules[1].rule
-    return function(id, tag, x, y, angle, side, flags)
+    return function(id, tag, x, y, angle, side, flags, pending)
         local hp, maximum = link.Get_Object_Health(id)
         local row = rule.row(id, tag, side, flags, link.Get_Trench_Occupied(id), x, y, angle, hp, maximum)
+        if pending then
+            return row .. '#'
+        end
         return row .. links('roster', runtime, { { id = id, tag = tag, row = row } })
     end
 end

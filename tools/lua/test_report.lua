@@ -1366,7 +1366,8 @@ local function rebuild(context, link, log, fault)
     if fault == 'about' then
         return about_field(context, env, load, link, finish, log)
     end
-    load(root .. 'V2_TESTGround.lua', env)(link.july and 'ORNES' or 'ADVANCE')
+    local field = { [true] = 'ORNES', [false] = 'ADVANCE' }
+    load(root .. 'V2_TESTGround.lua', env)(field[not not link.july])
     load(root .. 'V2_TESTLanding.lua', env)(
         load(root .. 'V2_TESTWork.lua', env),
         load(root .. 'V2_TESTLine.lua', env)
@@ -1581,7 +1582,9 @@ local function crossing(context, link, log, settle, boot, saved, requests, fault
         if link.turning then
             -- Synthetic July is valid in itself but not the registered source.
             closed(util.copy(three))
-            return confirm(requests() == 2 and not link.KV_Get('m3.open') and not link.KV_Get('m3.close'))
+            confirm(requests() == 2)
+            confirm(not link.KV_Get('m3.open'))
+            return confirm(not link.KV_Get('m3.close'))
         end
         local restart = boot(util.copy(three))
         confirm(

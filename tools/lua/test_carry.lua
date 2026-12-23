@@ -469,7 +469,14 @@ local function detachment(confirm, rule, field, util)
     local function ready()
         local check = offer()
         local paid = sample(5, 3380.0625, -9179.9765625)
-        check('paid', paid, 5)
+        local pending = util.copy(paid)
+        for i = 1, 3 do
+            pending[i] = pending[i]:gsub('#.*$', '#')
+        end
+        local bad = offer()
+        bad('paid', pending, 5)
+        confirm(not pcall(bad, 'settled', pending, 5))
+        check('paid', pending, 5)
         check('settled', paid, 5)
         return check
     end
