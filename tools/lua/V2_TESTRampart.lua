@@ -24,6 +24,7 @@ end
 local function work(t, w, id, tag, x, y, angle, side, flags)
     local hp, maximum = V2Engine.Get_Object_Health(id)
     local row = rule.row(id, tag, side, flags, V2Engine.Get_Trench_Occupied(id), x, y, angle, hp, maximum)
+    w.row = row
     t.log(row)
     local state = w.hp == 800 and '001' or '011'
     assert(row == rule.row(w.id, w.tag, 'F1', state, false, w.u, w.v, w.angle, w.hp, 800), 'changed work')
@@ -80,7 +81,8 @@ local function trace(t)
     -- Do not query a sold X, even for diagnostics.
     if t.vacant then
         for _, i in ipairs({ 1, 3 }) do
-            t.log('flank ' .. t.sites[i].id .. ' ' .. links('roster', runtime, { t.sites[i] }))
+            local ok, points = pcall(links, 'roster', runtime, { t.sites[i] })
+            t.log('flank ' .. t.sites[i].id .. ' ' .. (ok and points or 'unreadable'))
         end
     else
         links('stopped', runtime, t.sites)
@@ -177,6 +179,16 @@ local function census(t, phase)
         if not t.bare[id] then
             local connector = name:match('^TRENCH_CONNECTOR_')
             if y <= 0 then
+                if t.campaign then
+                    if not connector then
+                        assert(t.inherited[id] and side == 'F1', 'foreign work')
+                        return
+                    end
+                    if math.abs(y - t.y) > 1 or math.abs(x - t.sites[2].x) > 2881 then
+                        caps[id] = row
+                        return
+                    end
+                end
                 assert(connector, 'extra southern work')
                 socket(t, positions, caps, id, row, x, y)
             else
@@ -205,6 +217,9 @@ local function census(t, phase)
     for id in pairs(field) do
         t.used[id] = true
     end
+    if next(t.caps) then
+        equal(caps, t.caps)
+    end
     equal(t.caps, caps)
     t.caps = caps
     companies(t.a, function()
@@ -212,4 +227,28 @@ local function census(t, phase)
     end)
     return t.check(phase)
 end
-return { runtime = runtime, direct = direct, gap = gap, trace = trace, census = census, sockets = sockets }
+local function all(keys, describe, before)
+    local rows = {}
+    local observe = require('MapScripts.V2_TESTWork')
+    for id, key in pairs(keys) do
+        if before[key] then
+            local ref = PGGame.Get_Object_By_ID(id)
+            assert(ref and PGGame.Is_Object_Valid(ref) and PGGame.Get_Object_ID(ref) == id, 'missing old work')
+            local function record(...)
+                rows[key] = describe(...)
+            end
+            observe(nil, nil, false, function() end, { record = record }, ref)
+            assert(rows[key], 'lost direct reading')
+        end
+    end
+    return rows
+end
+return {
+    all = all,
+    runtime = runtime,
+    direct = direct,
+    gap = gap,
+    trace = trace,
+    census = census,
+    sockets = sockets,
+}

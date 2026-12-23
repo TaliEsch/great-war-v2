@@ -6,9 +6,12 @@ end
 
 local function reader(link, runtime, links)
     local rule = runtime.modules[1].rule
-    return function(id, tag, x, y, angle, side, flags)
+    return function(id, tag, x, y, angle, side, flags, pending)
         local hp, maximum = link.Get_Object_Health(id)
         local row = rule.row(id, tag, side, flags, link.Get_Trench_Occupied(id), x, y, angle, hp, maximum)
+        if pending then
+            return row .. '#'
+        end
         return row .. links('roster', runtime, { { id = id, tag = tag, row = row } })
     end
 end
@@ -244,7 +247,10 @@ local function receiver(link, read, wound, links, t, ask)
     end
     assert(not next(targets) and (t.visit == 3 or next(plan)), 'no wound')
     local journey
-    if t.cfg.recovery then
+    if t.turn then
+        assert(t.cfg.turning and t.visit == t.cfg.depth and t.visit <= 2, 'wrong deployment')
+        journey = t.turn(t, keys, baseline, ask, plan, scan, describe)
+    elseif t.cfg.recovery then
         t.beach, t.wound = beach, wound
         t.swept = require('MapScripts.V2_TESTSweep')
         t.sides = require('MapScripts.V2_TESTFinish')('return', 11)
@@ -260,7 +266,9 @@ local function receiver(link, read, wound, links, t, ask)
         journey = require('MapScripts.V2_TESTRecovery')(t, read, links, baseline, keys)
     end
     return function(phase)
-        if phase == 'begin' then
+        if t.turn and (phase == 'begin' or phase == 'battle') then
+            return journey(phase)
+        elseif phase == 'begin' then
             if t.cfg.verdun then
                 verify(phase)
             elseif t.again then
@@ -333,7 +341,7 @@ end
 
 return function(read, packet, ask, grid, may)
     local function rebuild(link, observe, wound, links)
-        if may then
+        if may == true then
             return first_field(link, observe, wound, links, ask, grid)
         end
         local t = packet(link, function(runtime, cfg, sites, moves, ticket)
@@ -342,6 +350,7 @@ return function(read, packet, ask, grid, may)
                 cfg = cfg,
                 sites = sites,
                 moves = moves,
+                turn = may,
                 grid = grid,
                 ticket = ticket,
                 again = cfg.depth == 2 and not cfg.verdun,

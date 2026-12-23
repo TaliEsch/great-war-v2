@@ -54,6 +54,9 @@ end
 local function replace(t, turn)
     line.census(t, 'preflight')
     t.locked = true
+    if t.campaign then
+        t.order()
+    end
     line.sockets(t)
     local id = t.sites[2].id
     local old = PGGame.Get_Object_By_ID(id)
@@ -74,10 +77,16 @@ local function replace(t, turn)
     end
     damage(t)
     line.sockets(t)
+    if t.campaign then
+        t.direct(id, line.all)
+    end
     t.check('debit 1')
     Misc.GiveTacticalSupply(t.a, -1)
     t.funds = t.funds - 1
     line.sockets(t)
+    if t.campaign then
+        t.debited()
+    end
     t.check('paid')
     t.locked = false
 end
