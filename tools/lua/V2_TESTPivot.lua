@@ -53,6 +53,8 @@ local function restore(t, old)
 end
 local function replace(t, turn)
     line.census(t, 'preflight')
+    t.locked = true
+    line.sockets(t)
     local id = t.sites[2].id
     local old = PGGame.Get_Object_By_ID(id)
     assert(old and PGGame.Is_Object_Valid(old) and PGGame.Get_Object_ID(old) == id, 'lost X')
@@ -66,6 +68,7 @@ local function replace(t, turn)
     if not turn or not place(t, 2, true, 'north', old) then
         restore(t, old)
         assert(not turn, 'flip refused; restored')
+        t.locked = false
         return
     end
     damage(t)
@@ -73,7 +76,9 @@ local function replace(t, turn)
     t.check('debit 1')
     Misc.GiveTacticalSupply(t.a, -1)
     t.funds = t.funds - 1
+    line.sockets(t)
     t.check('paid')
+    t.locked = false
 end
 local function prepare(t, ask, grid)
     t.runtime = line.runtime

@@ -58,6 +58,7 @@ local function source(t, data)
     if not shooter or not target or id(shooter) ~= t.rifle or PGGame.Get_Object_Owner_Player(target) ~= t.b then
         return
     end
+    -- Build 17044257 Company_Objects.xml: all 75 French Infantry members are Unit_INF_French_00.
     if a ~= shooter and PGGame.Get_Object_Type_Name(a):upper() ~= 'UNIT_INF_FRENCH_00' then
         return
     end
@@ -72,7 +73,12 @@ local function loss(t, data)
     local x, y = PGGame.Get_Object_X(b), PGGame.Get_Object_Y(b)
     local north = PGGame.Get_Object_Y(target)
     assert(
-        x and math.abs(x) <= 20000 and y > t.y + 500 and y <= 20000 and north > t.y and north <= 20000,
+        x
+            and math.abs(x) <= 20000
+            and y > t.sites[2].v + 500
+            and y <= 20000
+            and north > t.sites[2].v
+            and north <= 20000,
         'not north'
     )
     if PGServer.Is_Target_Within_Company_Firing_Range(shooter, b) ~= true then

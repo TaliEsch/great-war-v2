@@ -138,6 +138,7 @@ local signatures = {
     ['PGGame.Get_Trench_Occupied_By_Company'] = 'any',
     ['PGGame.Get_Companies_Occupying_Trench'] = 'any any',
     ['PGGame.Get_Object_By_Name'] = 'string',
+    ['PGGame.Collect_Player_Objects'] = 'any any',
     ['PGGame.Collect_Objects_By_Classification'] = 'any string',
     ['PGGame.Collect_Objects_In_Range_Of_Point'] = 'any number number number',
     ['PGGame.Is_Object_In_State'] = 'any string',

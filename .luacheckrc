@@ -167,7 +167,7 @@ files['tools/lua/V2_TESTBreach.lua'] = {
         MapData = {fields = {'UsePLayerTenchData','CurrentModeStringCheck',SideAInfo=breach_side,SideBInfo=breach_side}},
         PGGame = {fields = {'Is_Object_Valid','Get_Object_ID','Get_Player_Faction','Get_Player_Currency','Get_Player_Supply'}},
         Phase01_ObjectiveObjects = {fields = {Bonus_02 = objective}}, V2Engine = {fields = {'Log'}},
-        Misc = {fields = {'ListBoxText_Set_Text','ListBoxText_Set_Hidden','DialogBox_Display_Popup'}}}
+        Misc = {fields = {'ListBoxText_Set_Text','ListBoxText_Set_Hidden','StartTacticalStrategicGameEvent'}}}
 }
 files['tools/lua/V2_TESTPivot.lua'] = {
     read_globals = {'require',PGServer = {fields = {'Request_Create_Structure'}},Misc = {fields = {'GiveTacticalSupply'}},
@@ -177,7 +177,7 @@ files['tools/lua/V2_TESTPivot.lua'] = {
 files['tools/lua/V2_TESTRampart.lua'] = {
     read_globals = {'require',V2Engine = {fields = {'Get_Trench_Occupied','Get_Object_Health'}},
         PGGame = {fields = {'Get_Object_By_ID','Get_Object_ID','Is_Object_Valid','Get_Object_Type_Name',
-            'Get_Object_X','Get_Object_Y'}}}
+            'Get_Object_X','Get_Object_Y','Get_Object_Classification','Create_ObjectSet','Collect_Player_Objects','ObjectSet_Values'}}}
 }
 files['tools/lua/V2_TESTVolley.lua'] = {
     read_globals = {'require','Register_Global_Signal',V2Engine = {fields = {'Get_Trench_Occupied'}},

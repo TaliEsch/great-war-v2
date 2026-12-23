@@ -26,13 +26,19 @@ local function work(t, w, id, tag, x, y, angle, side, flags)
     local row = rule.row(id, tag, side, flags, V2Engine.Get_Trench_Occupied(id), x, y, angle, hp, maximum)
     t.log(row)
     local state = w.hp == 800 and '001' or '011'
-    assert(row == rule.row(w.id, w.tag, 'F1', state, false, w.x, t.y, w.angle, w.hp, 800), 'changed work')
+    assert(row == rule.row(w.id, w.tag, 'F1', state, false, w.u, w.v, w.angle, w.hp, 800), 'changed work')
 end
 local function read(t, w, ref)
+    local fresh = ref ~= nil
     ref = ref or PGGame.Get_Object_By_ID(w.id)
     assert(ref and PGGame.Is_Object_Valid(ref), 'missing direct work')
-    local function record(...)
-        work(t, w, ...)
+    local function record(id, tag, x, y, ...)
+        if fresh then
+            -- One engine snap per creation, always against the request, never the last snap.
+            assert(math.abs(x - w.x) <= 0.04 and math.abs(y - t.y) <= 0.04, 'placement offset')
+            w.u, w.v = x, y
+        end
+        work(t, w, id, tag, x, y, ...)
     end
     t.read(nil, nil, false, nil, record, ref)
 end
@@ -62,20 +68,50 @@ local function trace(t)
     local status =
         t.read(-20000, 20000, true, visit, { record = function() end, inventory = t.bare, keys = {} })
     t.log('stopped scan ' .. status)
-    links('stopped', runtime, t.sites)
+    -- Read both flanks before the potentially missing centre (diagnostics only).
+    links('stopped', runtime, { t.sites[1], t.sites[3], t.sites[2] })
 end
-local function sockets(t)
-    for id, row in pairs(t.caps) do
+local function verify(t, rows, kind)
+    for id, row in pairs(rows) do
         local ref = PGGame.Get_Object_By_ID(id)
-        assert(ref and PGGame.Is_Object_Valid(ref) and PGGame.Get_Object_ID(ref) == id, 'lost socket ' .. id)
+        assert(
+            ref and PGGame.Is_Object_Valid(ref) and PGGame.Get_Object_ID(ref) == id,
+            'lost ' .. kind .. ' ' .. id
+        )
         local actual = item(
             id,
             PGGame.Get_Object_Type_Name(ref):upper(),
             PGGame.Get_Object_X(ref),
             PGGame.Get_Object_Y(ref)
         )
-        t.log('socket ' .. actual)
-        assert(actual == row, 'socket moved ' .. actual)
+        t.log(kind .. ' ' .. actual)
+        assert(actual == row, kind .. ' moved ' .. actual)
+    end
+end
+-- A same-tick global Building scan could truncate at a deleted French object.
+-- Compare the German player's own set instead, plus known neutral northern ends.
+local function north(t)
+    local set = assert(PGGame.Create_ObjectSet(), 'missing enemy set')
+    PGGame.Collect_Player_Objects(set, t.b)
+    local buildings = {}
+    for ref in PGGame.ObjectSet_Values(set) do
+        if PGGame.Get_Object_Classification(ref):upper() == 'BUILDING' then
+            local id = PGGame.Get_Object_ID(ref)
+            assert(id and not buildings[id] and PGGame.Is_Object_Valid(ref), 'enemy ID')
+            local name = PGGame.Get_Object_Type_Name(ref):upper()
+            if not t.bare[id] and not name:match('^TRENCH_CONNECTOR_') then
+                buildings[id] = item(id, name, PGGame.Get_Object_X(ref), PGGame.Get_Object_Y(ref))
+            end
+        end
+    end
+    equal(t.north, buildings)
+    equal(buildings, t.north)
+    verify(t, t.ends, 'north')
+end
+local function sockets(t)
+    verify(t, t.caps, 'socket')
+    if t.locked then
+        north(t)
     end
 end
 local function locate(t, x, y)
@@ -87,7 +123,8 @@ local function locate(t, x, y)
     end
     error('unexpected socket X')
 end
-local function census(t, phase, freeze)
+local function census(t, phase)
+    t.north, t.ends = {}, {}
     local keys, found, field, caps, positions = {}, {}, {}, {}, {}
     for _, w in ipairs(t.sites) do
         keys[w.id] = w
@@ -116,6 +153,8 @@ local function census(t, phase, freeze)
                 positions[slot], caps[id] = true, row
             else
                 assert(connector or side == 'F2', 'unknown northern work')
+                local entries = connector and t.ends or t.north
+                entries[id] = row
             end
             if phase ~= 'watch' then
                 t.log(phase .. ' ' .. row)
@@ -138,12 +177,6 @@ local function census(t, phase, freeze)
     end
     equal(t.caps, caps)
     t.caps = caps
-    if t.field then
-        equal(t.field, field)
-        equal(field, t.field)
-    elseif freeze then
-        t.field = field
-    end
     companies(t.a, function()
         error('early purchase')
     end)

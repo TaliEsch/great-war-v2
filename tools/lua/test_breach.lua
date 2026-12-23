@@ -94,6 +94,15 @@ local function terrain(s)
     api.Get_Object_By_ID = function(id)
         return objects[id]
     end
+    api.Collect_Player_Objects = function(set, player)
+        confirm(player == s.b)
+        set.objects = {}
+        for _, ref in pairs(objects) do
+            if player == ref.owner then
+                table.insert(set.objects, ref)
+            end
+        end
+    end
     api.Collect_Objects_By_Classification = function(set, class)
         set.objects = {}
         for _, ref in pairs(objects) do
@@ -137,14 +146,16 @@ local function controls(s)
         s.last = text
     end
     misc.StartTacticalStrategicGameEvent = function(name)
-        confirm(name == 'V2_TURN_AT_X' and not s.menu)
-        s.menu = name
-    end
-    misc.DialogBox_Display_Popup = function(id, text, fn)
-        confirm(id == 'V2_X_RESTORED' and text == 'TEXT_V2_X_RESTORED' and not s.release)
-        s.release = function(button)
-            fn(id, button or 2)
+        if not s.menu then
+            confirm(name == 'V2_TURN_AT_X')
+        else
+            confirm(name == 'V2_X_RESTORED' and not s.release)
+            s.release = function()
+                s.answer('CHECK')
+                s.answer('CHECK_CONFIRM')
+            end
         end
+        s.menu = name
     end
     misc.GiveTacticalSupply = function(player, amount)
         s.charges = s.charges + 1
@@ -199,6 +210,9 @@ local function bridge(s)
         if text:find('STOP') then
             s.stop = s.stop or text
         end
+        if text:find('Line stopped 103:') then
+            s.eastTrace = true
+        end
         if text:find('Breach stopped scan') then
             s.scans = (s.scans or 0) + 1
         end
@@ -214,6 +228,9 @@ local function bridge(s)
         return objects[id].occupied
     end
     link.Get_Trench_Links = function(id)
+        if not objects[id] then
+            return nil, 'ERR_GONE'
+        end
         return joints(s, id)
     end
     link.Set_Object_Health = function(id, n)
@@ -234,6 +251,12 @@ local function bridge(s)
         s.x.expired = s.fault ~= 'still live'
         if s.fault == 'refund' then
             s.a.funds = s.a.funds + 1
+        end
+        if s.fault == 'enemy spend' then
+            s.b.funds = 60
+        elseif s.fault == 'enemy build' then
+            objects[90] = s.trench(90, 'FIRING_TRENCH_BASIC', 200, 9000)
+            objects[90].owner = s.b
         end
         if s.fault == 'shaken' then
             s.w.hp = 799
@@ -276,7 +299,9 @@ local function built(s, turn, name, x, y, angle)
         ref.occupied = true
     end
     if turn and s.fault == 'drift' then
-        ref.y = y + 0.001
+        ref.y = y + 0.041
+    elseif s.fault == 'snap' then
+        ref.x, ref.y = x + 0.0078125, y - 0.03125
     end
     return ref
 end
@@ -389,7 +414,7 @@ local function refusals()
         end,
         enemy = function(s)
             s.answer('TURN')
-            s.b.funds = 69
+            s.b.currency = 69
         end,
         occupied = function(s)
             s.answer('TURN')
@@ -430,6 +455,16 @@ local function interrupted()
         purchase = function(s)
             s.a.funds = 70
         end,
+        drift = function(s)
+            s.x.x = s.x.x + 0.001
+        end,
+        extra = function(s)
+            s.objects[91] = s.trench(91, 'FIRING_TRENCH_BASIC', 100, 0)
+            s.objects[91].owner = s.b
+        end,
+        french = function(s)
+            s.objects[91] = s.trench(91, 'FIRING_TRENCH_BASIC', 100, 9000)
+        end,
         moved = function(s)
             s.objects[31].x = 501
         end,
@@ -455,20 +490,39 @@ local function interrupted()
     end
 end
 local function failed_rehearsals()
-    for _, fault in ipairs({ 'refund', 'still live', 'no sale', 'round', 'reuse', 'shaken' }) do
+    for _, fault in ipairs({
+        'refund',
+        'still live',
+        'no sale',
+        'round',
+        'reuse',
+        'shaken',
+        'enemy spend',
+        'enemy build',
+    }) do
         local s = rehearse(fault)
         s.wait(10)
-        confirm(s.scans == 1, fault)
+        confirm(s.scans == 1 and s.eastTrace, fault)
         local requests = (fault == 'round' or fault == 'reuse') and 4 or 3
         confirm(s.stop and not s.release and s.sales == 1 and s.charges == 0 and s.creates == requests, fault)
     end
-    for _, fault in ipairs({ 'bad button', 'stale' }) do
+end
+local function failed_receipts()
+    for _, fault in ipairs({ 'stop', 'stale', 'replay', 'early', 'wrong event' }) do
         local s = rehearse(fault)
         s.wait(10)
         if fault == 'stale' then
+            s.answer('CHECK')
             s.x.occupied = true
+            s.answer('CHECK_CONFIRM')
+        elseif fault == 'early' then
+            s.answer('CHECK_CONFIRM')
+        elseif fault == 'wrong event' then
+            s.menu = 'V2_TURN_AT_X'
+        elseif fault == 'replay' then
+            s.answer('CHECK')
         else
-            s.release(1)
+            s.answer('STOP')
         end
         s.release()
         confirm(s.stop and s.sales == 1 and s.charges == 0, fault)
@@ -503,6 +557,23 @@ local function failed_payments()
         s.release()
         confirm(s.stop and s.sales == 2 and s.creates == 5 and s.wounds == 3 and s.charges == 1, fault)
     end
+end
+local function late_construction()
+    local s = field('snap')
+    s.objects[88] = s.trench(88, 'FIRING_TRENCH_BASIC', 100, 9000)
+    s.objects[88].owner, s.b.funds = s.b, 60
+    s.answer('TURN')
+    s.wait(12)
+    s.answer('TURN_CONFIRM')
+    s.objects[89] = s.trench(89, 'TRENCH_CONNECTOR_01_02', 1060, 9000)
+    s.wait(10)
+    s.answer('CHECK')
+    s.objects[88].name, s.b.funds = 'FIRING_TRENCH_ADVANCED', 51
+    s.wait(3)
+    s.answer('CHECK_CONFIRM')
+    s.b.funds = 31
+    s.wait(10)
+    confirm(not s.stop and s.last == 'X north / paid 1 / 79' and s.charges == 1, s.stop)
 end
 local function fire()
     local s = ready('fire')
@@ -560,7 +631,9 @@ end
 refusals()
 interrupted()
 failed_rehearsals()
+failed_receipts()
 failed_turns()
 uncertain_turns()
 failed_payments()
+late_construction()
 fire()

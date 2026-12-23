@@ -1,5 +1,6 @@
 """One TEST skirmish. Never bind the campaign instance of this same field."""
 
+from copy import deepcopy
 from pathlib import Path
 from xml.etree import ElementTree as ET
 
@@ -43,11 +44,19 @@ def bindings(data):
     files[package.CONFIG] = package.xml_bytes(config)
     words = package.fallback_labels(data[WORDS])
     event = ET.fromstring(data["mod/" + ORDER])
-    expected = {"TEXT_" + STEM, "TEXT_" + STEM + "_DESC", "TEXT_V2_X_RESTORED"}
-    for node in event.iter():
-        if node.text and node.text.startswith("TEXT_V2_X_"):
-            node.text = node.text.replace("TEXT_V2_X_", "TEXT_V2_BREACH_")
-            expected.add(node.text)
+    order = one(event, "ObjectTypeClass")
+    require(order.get("Name") == "V2_TURN_AT_X", "wrong order")
+    receipt = deepcopy(order)
+    receipt.set("Name", "V2_X_RESTORED")
+    event.append(receipt)
+    expected = {"TEXT_" + STEM, "TEXT_" + STEM + "_DESC"}
+    for card, prefix in ((order, "TEXT_V2_BREACH_"), (receipt, "TEXT_V2_CHECK_")):
+        for node in card.iter():
+            if node.text and node.text.startswith("TEXT_V2_X_"):
+                node.text = node.text.replace("TEXT_V2_X_", prefix)
+                expected.add(node.text)
+    for node in one(one(receipt, "StrategicEventComponent"), "TacticalModeScriptSettings"):
+        node.text = node.text.replace("V2_X_TURN", "V2_X_CHECK").replace("V2_X_KEEP", "V2_X_STOP")
     require(words.keys() == expected, "missing order text")
     files[ORDER] = package.xml_bytes(event)
     files[package.CSV] = package.english_table(words)

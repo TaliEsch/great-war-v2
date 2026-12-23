@@ -480,7 +480,9 @@ for bad in os io debug PGServer V2Engine MapData Set_Player_Currency PGGame.Set_
 done
 forbid 40 'Misc.GiveTacticalSupply = nil' W122 incorrect_standard_library_use
 
-accept 53 'return Misc.DialogBox_Display_Popup("id", "text", function() end)'
+accept 53 'return Misc.StartTacticalStrategicGameEvent("V2_X_RESTORED")'
+forbid 53 'return Misc.DialogBox_Display_Popup'
+accept 55 'return PGGame.Collect_Player_Objects(nil, nil)'
 accept 54 'return V2Engine.Remove_Structure(12)'
 accept 55 'return V2Engine.Get_Object_Health(12)'
 accept 56 'return PGServer.Is_Target_Within_Company_Firing_Range(nil, nil)'

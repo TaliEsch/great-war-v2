@@ -39,10 +39,15 @@ class Breach(unittest.TestCase):
         self.assertIn(b"MapData.UsePLayerTenchData = false", body)
         self.assertIn(b"'ALLIED', 2)", body)
         self.assertTrue(body.endswith(b"require('MapScripts.V2_TESTBreach')(instance)\n"))
-        self.assertIn(b"V2_X_TURN_CONFIRM", files[breach.ORDER])
+        order, receipt = ET.fromstring(files[breach.ORDER])
+        self.assertEqual([order.get("Name"), receipt.get("Name")], ["V2_TURN_AT_X", "V2_X_RESTORED"])
+        self.assertEqual(order.findtext(".//OnHardChoiceCompletionPaneChoice01Continue"), "V2_X_TURN_CONFIRM")
+        self.assertEqual(receipt.findtext(".//OnHardChoicePaneChoice01"), "V2_X_CHECK")
+        self.assertEqual(receipt.findtext(".//OnHardChoiceCompletionPaneChoice01Continue"), "V2_X_CHECK_CONFIRM")
+        self.assertEqual(receipt.findtext(".//OnHardChoicePaneChoice02"), "V2_X_STOP")
         words = {r[0]: r[3] for r in package.rows(files)[1:]}
         self.assertIn("lost", words["TEXT_V2_BREACH_CONFIRM"])
-        self.assertIn("1 Supply", words["TEXT_V2_X_RESTORED"])
+        self.assertIn("1 Supply", words["TEXT_V2_CHECK_CONFIRM"])
         self.assertFalse(any("Campaign" in k or "V2_Front" in k for k in files))
 
     def test_refuse_friendly_offer(self):
@@ -54,7 +59,7 @@ class Breach(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "uncommitted"):
             breach.entry(b"changed")
         data = sources(None, ["mod/" + breach.FIELD, "mod/" + breach.ORDER, breach.WORDS])
-        data[breach.WORDS] = data[breach.WORDS].split(b"TEXT_V2_X_RESTORED")[0]
+        data[breach.WORDS] = data[breach.WORDS].split(b"TEXT_V2_CHECK_TITLE")[0]
         with self.assertRaisesRegex(ValueError, "missing order text"):
             breach.bindings(data)
 

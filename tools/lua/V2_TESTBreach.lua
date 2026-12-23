@@ -1,6 +1,6 @@
 -- One disposable skirmish. No timers, tickets or persisted consent.
 local pivot = require('MapScripts.V2_TESTPivot')
-local popup = 'V2_X_RESTORED'
+local restored = 'V2_X_RESTORED'
 local function log(text)
     assert(V2Engine.Log('INFO', 'Breach ' .. text) == true, 'missing receipt')
 end
@@ -52,7 +52,7 @@ local function check(t, label)
         t.seat = PGGame.Get_Object_ID(a)
         assert(t.seat and t.seat > 0 and t.seat ~= 32767 and t.seat ~= PGGame.Get_Object_ID(b), 'bad seat')
     end
-    if not t.field and t.stage ~= 'setup' then
+    if not t.locked and t.stage ~= 'setup' then
         t.enemy = enemy
     end
     log(label .. ' supply=currency ' .. funds .. '/' .. enemy)
@@ -63,7 +63,7 @@ end
 local function authorize(t)
     local function survey()
         assert(not t.stopped and t.stage == 'card' and t.funds >= 1, 'no quote')
-        return pivot.census(t, 'quote', true)
+        return pivot.census(t, 'quote')
     end
     local function commit(read, angle, price)
         assert(read == survey and price == 1 and angle == pivot.north, 'different quote')
@@ -94,16 +94,22 @@ end
 local function receipt(t)
     t.stage = 'receipt'
     show('X restored / paid 0 / ' .. t.funds)
-    local function proceed(name, button)
-        assert(t.stage == 'receipt' and name == popup and button == 2, 'wrong receipt')
-        show('X turning / HOLD INPUT')
-        pivot.replace(t, true)
-        t.stage, t.wait = 'paid', 0
-        show('X paid 1 / HOLD INPUT / ' .. t.funds)
+    Misc.StartTacticalStrategicGameEvent(restored)
+end
+local function acknowledge(t, data)
+    assert(t.stage == 'receipt' and data.StrategicEvent == restored, 'wrong receipt')
+    local answer = data.ScriptString
+    if not t.checked and answer == 'V2_X_CHECK' then
+        pivot.census(t, 'checked')
+        t.checked = true
+        return
     end
-    Misc.DialogBox_Display_Popup(popup, 'TEXT_V2_X_RESTORED', function(...)
-        run(t, proceed, ...)
-    end)
+    assert(t.checked and answer == 'V2_X_CHECK_CONFIRM', 'receipt cancelled')
+    t.stage = 'turning'
+    show('X turning / HOLD INPUT')
+    pivot.replace(t, true)
+    t.stage, t.wait = 'paid', 0
+    show('X paid 1 / HOLD INPUT / ' .. t.funds)
 end
 local function tick(t)
     if t.stage == 'battle' then
@@ -173,11 +179,17 @@ local function install(t, prepare)
         return start(data, ...)
     end
     function ServerTacticalStrategicScriptEvent_Handler(data, ...)
-        if t.stopped or t.busy or t.stage ~= 'card' then
+        if t.stopped or t.busy or (t.stage ~= 'card' and t.stage ~= 'receipt') then
             stop(t, 'unexpected event')
             return signal(data, ...)
         end
         t.busy = true
+        if t.stage == 'receipt' then
+            local accepted, why = pcall(acknowledge, t, data)
+            if not accepted then
+                stop(t, why)
+            end
+        end
         local ok, err = pcall(signal, data, ...)
         t.busy = false
         if not ok then
