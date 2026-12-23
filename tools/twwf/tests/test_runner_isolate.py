@@ -30,7 +30,7 @@ class IsolateTest(unittest.TestCase):
         self.host = self.home / "Tali/AI/GreatWar"
         self.host.mkdir(parents=True)
         self.steam = self.home / ".steam/debian-installation"
-        self.install = self.steam / "steamapps/common/ExampleGame"
+        self.install = self.home / "fake/TheGreatWar"
         (self.install / "log").mkdir(parents=True)
         (self.install / "ClientLauncherG64.exe").write_bytes(b"MZ")
         proton = self.steam / "steamapps/common/Proton - Experimental/proton"
@@ -39,7 +39,7 @@ class IsolateTest(unittest.TestCase):
         proton.chmod(0o700)
         (self.steam / "steamapps/compatdata/2109370").mkdir(parents=True)
         pin = self.host / ".game-log-source"
-        pin.write_text(".steam/debian-installation/steamapps/common/ExampleGame/log\n")
+        pin.write_text("fake/TheGreatWar/log\n")
         pin.chmod(0o400)
 
     def hold_session_locks(self, stack: ExitStack) -> None:
@@ -112,6 +112,33 @@ class IsolateTest(unittest.TestCase):
         self.assertEqual(env["STEAM_COMPAT_INSTALL_PATH"], str(install))
         self.assertEqual(env["PRESSURE_VESSEL_FILESYSTEMS_RW"], str(self.host / "play-evidence"))
         self.assertIn("/usr/games", env["PATH"].split(":"))
+
+    def test_pdeathsig_kills_child_when_parent_sigkilled(self):
+        # Verify SETPRIV_PDEATH prevents orphaned gamescope/link-host children on parent SIGKILL.
+        child_pid_file = self.host / "child.pid"
+        parent_code = (
+            "import runpy, subprocess, time; "
+            f"m = runpy.run_path({str(SCRIPT)!r}); "
+            "p = subprocess.Popen([*m['SETPRIV_PDEATH'], 'sleep', '30']); "
+            f"open({str(child_pid_file)!r}, 'w').write(str(p.pid)); "
+            "time.sleep(30)"
+        )
+        parent = subprocess.Popen([sys.executable, "-c", parent_code])
+        try:
+            deadline = time.monotonic() + 4.0
+            while time.monotonic() < deadline and not child_pid_file.is_file():
+                time.sleep(0.05)
+            child_pid = int(child_pid_file.read_text())
+            parent.kill()
+            parent.wait(timeout=4)
+            deadline = time.monotonic() + 3.0
+            while time.monotonic() < deadline and Path(f"/proc/{child_pid}").exists():
+                time.sleep(0.05)
+            self.assertFalse(Path(f"/proc/{child_pid}").exists())
+        finally:
+            if parent.poll() is None:
+                parent.kill()
+                parent.wait(timeout=4)
 
     def test_write_private_refuses_existing_and_sets_0600(self):
         target = self.host / ".game-session-screen"

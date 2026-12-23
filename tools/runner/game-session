@@ -45,9 +45,10 @@ session='[r]eaper SteamLaunch AppId=2109370([^0-9]|$)'
 screen_file=$D/.game-session-screen
 net_file=$D/.game-session-net
 steam_sock=$D/.game-session-steam.sock
+my_pgrp=$(awk '{ sub(/.*\) /, ""); print $3 }' "/proc/$$/stat")
 my_sid=$(awk '{ sub(/.*\) /, ""); print $4 }' "/proc/$$/stat")
-[[ $my_sid =~ ^[1-9][0-9]*$ ]] || exit 2
-pinned_np=; pinned_start=; pinned_net_ino=
+[[ $my_pgrp =~ ^[1-9][0-9]*$ && $my_sid =~ ^[1-9][0-9]*$ ]] || exit 2
+pinned_np=; pinned_start=; pinned_net_ino=; isolate_pgid=
 # Keep preflight lookup in this runner's host network, and live/drain lookup in
 # Copy 1's verified session-owned isolated network namespace. Never fall back globally.
 matching_pids() {
@@ -201,12 +202,44 @@ stop_markers() {
     fi
     markers=
 }
+isolate_pgrp_observed() {
+    local stat_line fields pgrp sid
+    [[ -n $isolate ]] || return 1
+    if [[ -n $isolate_pgid ]]; then return 0; fi
+    stat_line=$(<"/proc/$isolate/stat") 2>/dev/null || return 1
+    read -r -a fields <<< "${stat_line##*) }"
+    pgrp=${fields[2]:-}; sid=${fields[3]:-}
+    if [[ $pgrp == "$isolate" && $pgrp != "$my_pgrp" && $sid == "$my_sid" ]]; then
+        isolate_pgid=$isolate
+        return 0
+    fi
+    return 1
+}
+isolate_group_alive() {
+    [[ -n $isolate ]] || return 1
+    isolate_pgrp_observed || :
+    if jobs -pr | grep -Fxq -- "$isolate"; then return 0; fi
+    if [[ -n $isolate_pgid && $isolate_pgid != "$my_pgrp" ]] && kill -0 -- "-$isolate_pgid" 2>/dev/null; then
+        return 0
+    fi
+    return 1
+}
+signal_isolate_group() {
+    local sig=$1
+    [[ -n $isolate ]] || return 0
+    isolate_pgrp_observed || :
+    if [[ -n $isolate_pgid && $isolate_pgid != "$my_pgrp" ]]; then
+        kill "$sig" -- "-$isolate_pgid" 2>/dev/null || :
+    fi
+    kill "$sig" "$isolate" 2>/dev/null || :
+}
 # Keep the guard until a late mod restart or pending launch can no longer race teardown.
 drain() {
-    local quiet=$SECONDS stop=$SECONDS force=$safety_failed rc=0
-    # If STOP or safety abort arrived before link-inner published, cancel the pending launch first.
-    if [[ -z $pinned_np && -n $isolate ]] && jobs -pr | grep -Fxq -- "$isolate"; then
+    local quiet=$SECONDS stop=$SECONDS force=$safety_failed rc=0 isolate_term=
+    # If STOP or safety abort arrived before link-inner published, ask game-isolate to shut down cleanly.
+    if [[ -z $pinned_np && -n $isolate ]] && isolate_group_alive; then
         kill -TERM "$isolate" 2>/dev/null || :
+        isolate_term=$SECONDS
     fi
     while (( SECONDS - stop < 180 )); do
         rc=0
@@ -219,11 +252,16 @@ drain() {
                 signal_isolated -KILL "$client" || return 1
             fi
         elif (( rc > 1 )); then return 1
-        elif [[ -z $pinned_np && -n $isolate ]] && jobs -pr | grep -Fxq -- "$isolate"; then
+        elif [[ -z $pinned_np && -n $isolate ]] && isolate_group_alive; then
             # Pending launcher still running; never let quiet expire while exec may still land.
             quiet=$SECONDS
-            if (( force || SECONDS - stop >= 15 )); then
-                kill -KILL "$isolate" 2>/dev/null || :
+            if [[ -z $isolate_term ]]; then
+                kill -TERM "$isolate" 2>/dev/null || :
+                isolate_term=$SECONDS
+            elif (( SECONDS - isolate_term >= 25 )); then
+                # Graceful 20 s game-isolate shutdown missed; kill whole process group and fail closed.
+                signal_isolate_group -KILL
+                return 1
             fi
         elif (( SECONDS - quiet >= 65 )); then return 0
         fi
@@ -232,8 +270,9 @@ drain() {
             force=1
             if [[ -n $pinned_np ]]; then
                 signal_isolated -KILL "$client" || return 1
-            elif [[ -n $isolate ]] && jobs -pr | grep -Fxq -- "$isolate"; then
-                kill -KILL "$isolate" 2>/dev/null || :
+            elif [[ -n $isolate ]] && isolate_group_alive && [[ -z $isolate_term ]]; then
+                kill -TERM "$isolate" 2>/dev/null || :
+                isolate_term=$SECONDS
             fi
         fi
         sleep 1 || :
@@ -241,7 +280,7 @@ drain() {
     return 1
 }
 teardown_isolation() {
-    local wait_end
+    local wait_end sigkilled=0
     stop_markers
     if [[ -n $pinned_np ]]; then
         if anchor_owned "$pinned_np" "$pinned_start" "$pinned_net_ino"; then
@@ -260,25 +299,26 @@ teardown_isolation() {
             if anchor_owned "$pinned_np" "$pinned_start" "$pinned_net_ino"; then return 1; fi
         fi
     fi
-    if [[ -n $isolate ]] && jobs -pr | grep -Fxq -- "$isolate"; then
+    if [[ -n $isolate ]] && isolate_group_alive; then
         kill -TERM "$isolate" 2>/dev/null || :
         # Exceed game-isolate's own terminate_proc timeout so gamescope + link-host exit cleanly.
         wait_end=$((SECONDS + 25))
-        while (( SECONDS < wait_end )) && jobs -pr | grep -Fxq -- "$isolate"; do
+        while (( SECONDS < wait_end )) && isolate_group_alive; do
             sleep 0.2 || :
         done
-        if jobs -pr | grep -Fxq -- "$isolate"; then
-            kill -KILL "$isolate" 2>/dev/null || :
-            wait_end=$((SECONDS + 2))
-            while (( SECONDS < wait_end )) && jobs -pr | grep -Fxq -- "$isolate"; do
+        if isolate_group_alive; then
+            sigkilled=1
+            signal_isolate_group -KILL
+            wait_end=$((SECONDS + 3))
+            while (( SECONDS < wait_end )) && isolate_group_alive; do
                 sleep 0.2 || :
             done
         fi
-        if jobs -pr | grep -Fxq -- "$isolate"; then return 1; fi
+        if isolate_group_alive || (( sigkilled )); then return 1; fi
     fi
     if (( isolated )); then
         rm -f -- "$screen_file" "$net_file" "$steam_sock"
-        pinned_np=; pinned_start=; pinned_net_ino=; isolate=; isolated=0
+        pinned_np=; pinned_start=; pinned_net_ino=; isolate=; isolate_pgid=; isolated=0
     fi
     return 0
 }
@@ -328,6 +368,7 @@ cleanup() {
     fi
     # Keep markers alive during shutdown. Never wait on a helper before the drain.
     if (( launched )) && ! drain; then
+        stop_markers
         echo "peak Tctl (mC): $peak"
         stop_observation
         withdraw || echo 'BLOCKED: extension cleanup incomplete'

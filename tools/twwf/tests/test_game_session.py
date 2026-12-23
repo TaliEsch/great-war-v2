@@ -139,6 +139,8 @@ exit 1""",
                 .replace(" >= 65 ", " >= 1 ")
                 .replace(" - stop < 180 ", " - stop < 5 ")
                 .replace(" < 15 ", " < 1 ")
+                .replace(" >= 25 ", " >= 2 ")
+                .replace(" + 25))", " + 2))")
             )
             if "/usr/games/" in script or "/home/" in script or "/usr/bin/pkill" in script:
                 self.fail("unexpected live command")
@@ -221,13 +223,16 @@ exit 1""",
         self.assertNotIn("capture", events)
         self.assertNotIn("restore", events)
 
-    def test_lost_net_anchor_while_active_blocks_restore(self):
-        result, events = self.play(REQUEST="lose_net")
+    def assert_blocked_unrestored(self, result, events):
         self.assertEqual(result.returncode, 75)
         self.assertIn("BLOCKED: game closure unconfirmed", result.stdout)
         self.assertNotIn("restore", events)
         self.assertNotIn("remove", events)
         self.assertTrue((self.root / ".game-run-active").is_file())
+
+    def test_lost_net_anchor_while_active_blocks_restore(self):
+        result, events = self.play(REQUEST="lose_net")
+        self.assert_blocked_unrestored(result, events)
 
     def test_replaced_sibling_net_anchor_not_signaled(self):
         # Spawn a real disposable sibling outside game-session; replacing .game-session-net
@@ -239,10 +244,7 @@ exit 1""",
             ns_file.touch()
             (self.root / "sibling-net").write_text(f"{sibling.pid} {st} {ns_file.stat().st_ino}\n")
             result, events = self.play(REQUEST="hijack_net")
-            self.assertEqual(result.returncode, 75)
-            self.assertIn("BLOCKED: game closure unconfirmed", result.stdout)
-            self.assertNotIn("restore", events)
-            self.assertNotIn("remove", events)
+            self.assert_blocked_unrestored(result, events)
             self.assertIsNone(sibling.poll())
         finally:
             sibling.terminate()
@@ -635,6 +637,30 @@ wait "$child"
         self.assertEqual(result.returncode, 75)
         self.assertIn("-KILL", events)
         self.assertEqual(events[-3:], ["remove", "restore", "check"])
+
+    def test_stuck_isolate_requiring_sigkill_retains_markers_and_kills_group(self):
+        # A launcher ignoring SIGTERM in its own process group must be SIGKILLed as a group
+        # and fail closed, retaining all isolation/guard markers without restoring saves.
+        child_pid_file = self.root / "orphan.pid"
+        self.fake(
+            "game-isolate",
+            f"""exec python3 -c '
+import os, signal, subprocess, time
+os.setpgrp()
+signal.signal(signal.SIGTERM, signal.SIG_IGN)
+child = subprocess.Popen(["sleep", "30"])
+open("{child_pid_file}", "w").write(str(child.pid))
+open(".game-session-screen", "w").write(":2 gamescope-0 5555\\n")
+os.chmod(".game-session-screen", 0o600)
+time.sleep(30)
+'""",
+        )
+        result, events = self.play(STOP_AT="3")
+        self.assert_blocked_unrestored(result, events)
+        self.assertTrue((self.root / ".game-session-screen").is_file())
+        self.assertTrue(child_pid_file.is_file())
+        child_pid = int(child_pid_file.read_text())
+        self.assertFalse(Path(f"/proc/{child_pid}").exists())
 
     def test_unconfirmed_exit(self):
         for reason in ["error", "stuck"]:
