@@ -17,3 +17,9 @@
 ## Limits
 
 Use [M4 roles and stops](verdun.md#both-processes), [campaign windows](recovery.md#ordinary-campaign-windows--both-processes) and [process safeguards](old-line.md#process-limits) with fresh pins, IDs and header approval. Copy 1 only. Respect the [copy 2 limits](../SANITY.md#side-job). Cap 90 minutes, begin exit by minute 85, reserve another 15 for cleanup. Preserve at least 18 minutes per battle and 12 per transition. Timed private state text first, paired views of choices, wallet, line, garrison and fighting. Record a real observation or action at least every 60 seconds. No repeated input to force progress. Unknown or unsafe: STOP and verify acknowledgement, closure and restoration. Require full cleanup before release. Independent grading only.
+
+## 23 Dec · Result
+
+**M5 verified by owner decision, 17:32 UTC.** P202a froze at startup. In P202b the July save loaded. On the September return the French turned the captured Basic at X, ID 127 → 2110, south → north at the same site. Battle Supply fell once, 1,125 → 1,124. Claude confirmed 401.5/800, both links and the unchanged surrounding line at `M1 turned`. The company went to a different trench near HQ. `not in X` stopped the check at Begin. **No manned Begin or closing census for X in campaign.**
+
+In [P201c](breach.md#23-dec--p201c) a regular French company did man the turned X at Begin in skirmish. No attributed rifle hit. Tali accepted these two results for the milestone, cancelled P202c and left the missing campaign observations for the first ordinary player-turn run. Neither result proves repeat orders, a later return with the new facing or the complete mechanic.

@@ -38,6 +38,17 @@ files['mod/Data/luaversions/current/lua/MapScripts/V2_Field.lua'] = {
         'Stop_Timer', 'Create_Timer', 'Start_Timer'
     }
 }
+files['mod/Data/luaversions/current/lua/MapScripts/V2_Craters.lua'] = {
+    read_globals = {
+        PGServer = {fields = {'Get_Current_Defender_Strategic_Region','Get_Current_Front_Age',
+                              'Get_Current_Front_Battle_Count','Create_Object'}},
+        PGGame = {fields = {'Get_Is_Campaign','Get_Instance_Name','Get_Environment_Player',
+                            'Create_ObjectSet','ObjectSet_Values','Collect_Objects_In_Range_Of_Point',
+                            'Is_Object_Valid','Get_Object_ID','Get_Object_By_ID','Get_Object_Owner_Player',
+                            'Get_Object_Classification','Get_Object_Type_Name','Get_Object_X','Get_Object_Y',
+                            'Get_Object_Facing'}}
+    }
+}
 files['mod/Data/luaversions/current/lua/MapScripts/V2_Bread.lua'] = {
     globals = {'Main','V2_BreadStock','V2_BreadRuntime','V2_BreadHuman','V2_BreadSignal','V2_BreadShown',
                'V2_BreadClosed','V2_BreadReady','V2_BreadStart','V2_BreadPending','V2_BreadSeen'},

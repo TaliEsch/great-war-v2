@@ -1470,6 +1470,180 @@ function rule.muster(sites, cfg, util, note)
     end
 end
 
+-- Only the stock east-west pairs. Oblique variants remain in the survey,
+-- but their opposite footprints and socket order have not been confirmed.
+---@param work V2CarryWork
+---@param heading string
+---@param chain {south:number, north:number}
+---@return string?, number?
+function rule.opposite(work, heading, chain)
+    if work.occupied ~= false or work.maximum ~= 800 or work.hp <= 0 or work.hp > work.maximum then
+        return
+    end
+    local base = work.tag:match('^([AB])')
+    if base and heading == 'north' and work.tag == base and work.angle == chain.south then
+        return base .. '03', chain.north
+    end
+    if base and heading == 'south' and work.tag == base .. '03' and work.angle == chain.north then
+        return base, chain.south
+    end
+end
+
+local function near(work, x, y, margin)
+    return math.abs(work.x - x) <= margin and math.abs(work.rawY - y) <= margin
+end
+
+-- Deployment-only receipts. Facing determines whether a paid order was
+-- honoured, never whether the player captured this work in the first place.
+local function receipt(old, measured, turned, heading, chain)
+    assert(not measured.occupied and old.side == measured.side, 'wrong custodian')
+    condition(old, measured, old, false)
+    -- Only the creation may snap. Begin uses this exact measurement.
+    assert(near(measured, old.x, old.rawY, 0.04), 'moved work')
+    if turned == false then
+        assert(old.tag == measured.tag and old.angle == measured.angle, 'failed restoration')
+        return
+    end
+    local tag, angle = rule.opposite(old, heading, chain)
+    assert(turned == true and measured.tag == tag, 'wrong tier')
+    assert(measured.angle == angle, 'not reversed')
+end
+
+-- Links are directed. A turned neighbour also swaps *its* socket number.
+local function preserved(old, current, slots)
+    local expected = {}
+    for _, edge in ipairs(old.peers) do
+        local other = assert(slots[edge.peer], 'unknown original')
+        local a, b = edge.key:match(':(%d)>%d+:(%d)$')
+        if current.turned then
+            a = 1 - tonumber(a)
+        end
+        if other.turned then
+            b = 1 - tonumber(b)
+        end
+        expected[edge_key(current.work.id, a, other.work.id, b)] = true
+    end
+    return expected
+end
+
+local function deployed(slots, report, cfg, util)
+    -- The receiving VM reports its new instance/age; it cannot submit the
+    -- source report even if the game happens to recycle every object ID.
+    local field = util.copy(cfg)
+    field.instance, field.depth = cfg.route.finish, cfg.verdun and 1 or 2
+    field.previous, field.age = cfg.previous + 1, cfg.route.june
+    field.homeX, field.homeY = cfg.nextX, cfg.nextY
+    field.awayX, field.awayY = cfg.northX, cfg.northY
+    local measured, index, captured = {}, {}, {}
+    assert(complete(report, field, util, measured), 'incomplete deployment')
+    for _, work in ipairs(measured) do
+        if work.tag == 'H' then
+            assert(command_site(work, field) == work.side, 'wrong opening command')
+        end
+        index[work.id] = work
+    end
+    for _, slot in pairs(slots) do
+        local expected = slot.work
+        assert(slot.original == expected or not index[slot.original.id], 'retired ID in use')
+        local w = index[expected.id]
+        assert(w and same_design(expected, w) and expected.side == w.side, 'lost capture')
+        condition(expected, w, expected, false)
+        local links = preserved(slot.original, slot, slots)
+        for _, edge in ipairs(w.peers) do
+            links[edge.key] = nil
+        end
+        assert(not next(links), 'lost contact')
+        if slot.captured then
+            captured[w.id] = w
+        end
+    end
+    return captured
+end
+
+local function handover(sites, cfg, rows, util, player)
+    local side = cfg.verdun and 'F2' or 'F1'
+    local heading = cfg.verdun and 'south' or 'north'
+    local slots, used, offered = {}, {}, {}
+    for _, site in ipairs(sites.works) do
+        local old = site.original
+        local w = assert(check(rows[old.id], cfg, util), 'no transfer')
+        used[w.id] = true
+        read_edges(w, {}, util)
+        local slot = { original = w, work = w, captured = false, turned = false }
+        slots[w.id] = slot
+        if old.side ~= side and not site.destroyed and rule.opposite(w, heading, cfg.chain) then
+            assert(not dead(w) and w.side == side and not w.occupied, 'not delivered')
+            slot.captured, offered[w.id] = true, util.copy(w)
+        end
+    end
+    local open = true
+    local function changed(id, measured, turned)
+        assert(open, 'closed transfer')
+        open = false
+        local slot = slots[id]
+        assert(slot and slot.captured and slot.work == slot.original, 'not captured')
+        assert(type(measured) == 'table', 'bad receipt')
+        local new = assert(check(measured.line, cfg, util), 'bad receipt')
+        assert(not used[new.id] and new.id == measured.id, 'reused handle')
+        receipt(slot.original, new, turned, heading, cfg.chain)
+        slot.work, slot.turned, used[new.id] = new, turned, true
+        open = true
+        return true
+    end
+    local function begin(report)
+        assert(open, 'closed transfer')
+        open = false
+        return deployed(slots, report, cfg, util)
+    end
+    return {
+        player = player,
+        side = side,
+        heading = heading,
+        works = offered,
+        changed = changed,
+        begin = begin,
+    }
+end
+
+---@class V2CarrySeat
+---@field player integer
+---@field side string
+---@field heading string
+---@field works table<integer,V2CarryWork>
+---@field changed fun(id:integer, measured:{id:integer,line:string}, turned:boolean):boolean
+---@field begin fun(report:V2CarryReport):table<integer,V2CarryWork>
+
+-- Separate path for a human deployment. Settlement spends the old muster;
+-- after a sale its stable-ID battle check would refer to the retired work.
+---@param sites V2SharedGround
+---@param cfg V2CarryData
+---@param util V2Util
+---@param player integer
+---@return fun(phase:string, rows:table<integer,string>):integer?, number?, number?, V2CarrySeat?
+function rule.delivery(sites, cfg, util, player)
+    assert(cfg.verdun or cfg.depth == 1 and cfg.shift == cfg.advance, 'not an advance')
+    -- A player also has a signed engine handle with the invalid sentinel.
+    assert(util.integer(player, 1, 2 ^ 31 - 1) and player ~= 32767, 'wrong seat')
+    -- This is an ephemeral graph, larger than a Store root. Each work fits
+    -- independently, and only a closed network can pass muster.
+    local ground_copy = { works = {}, command = sites.command, inside = {}, outside = util.copy(sites.outside) }
+    for i, site in ipairs(sites.works) do
+        ground_copy.works[i] = util.copy(site)
+    end
+    sites, cfg = ground_copy, util.copy(cfg)
+    local verify = rule.muster(sites, cfg, util)
+    local sealed = false
+    return function(phase, rows)
+        assert(not sealed, 'already delivered')
+        local id, x, y = verify(phase, rows)
+        if phase == 'settled' then
+            sealed = true
+            return id, x, y, handover(sites, cfg, rows, util, player)
+        end
+        return id, x, y
+    end
+end
+
 -- A paid reversal after the whole captured line has settled. Bind by the
 -- measured works (not IDs from another battle). The only allowed edit to
 -- either neighbour is its reference to the replacement and the new end.
@@ -1484,9 +1658,6 @@ function rule.detachment(rows, cfg, util)
     )
     local line, labels, original, occupied = {}, {}, {}, {}
     local chain = cfg.chain
-    local function near(work, x, y, margin)
-        return math.abs(work.x - x) <= margin and math.abs(work.rawY - y) <= margin
-    end
     for key, row in pairs(rows) do
         local work = assert(check(row, cfg, util), 'invalid settled work')
         assert(not occupied[work.id], 'duplicate work')
