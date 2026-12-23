@@ -81,6 +81,8 @@ In [paired play](workers/P50-contract.md) both approaches have guards to limit e
 
 **[Setup wins](docs/tests/setup-win.md).** The Ornes and Verdun TEST archives substitute `V2_TESTVictory` for the surrender offer. The May and June live readers bind both seats and the tied opening, then deliver one choice to the stock handler at tick 60. The cache still requires a stock sweep. Never call the scorer, award stars, change the clock or include this in a player build.
 
+**[P135](tools/runner/README.md).** One archive for two processes. At normal closure the Step 4 guard seals the new manual save, then registers it in place under the same snapshot. On restart the guard rechecks the listed slot against the receipt, never copies it back. Only the player can confirm it really appears on screen.
+
 **[Campaign replay](docs/tests/fast-return.md#checked-route-to-battle).** [P131c](workers/P131-contract.md) passed the campaign settings check after a startup freeze in P131b. On the campaign settings screen compare bright letters on either view for faction, date and difficulty. Ignore the animated inset. Keep the year, stars, target and screen checks. Front and return still check the units and pending order. Only a recorded mismatch before sending can pass that step to the operator. Never repeat an order after a missing result.
 
 **Display names.** Titles, previews and reports use the campaign town and zero-based advance count. Thionville Depth 0/1/2 correspond to internal 1/2/3 (opening/Bezonvaux/Ornes). Do not renumber save keys, pins or selector rows. `lead/strip-envelope` contains the unmerged title work.

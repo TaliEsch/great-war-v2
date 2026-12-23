@@ -1,6 +1,6 @@
 # Shared tools · offline controls
 ## Interface
-- `test_july.py` exercises the P132 June import, clean fallback and July reload on synthetic files, including session admission, extension caller and deadline, name collisions and altered seals.
+- `test_july.py` exercises the P132 June import, clean fallback and July reload on synthetic files, including session admission, extension caller and deadline, name collisions and altered seals. `Listed` checks P135 manual capture, registration and read-only verification.
 - `test_carry_ids.py` exercises both Step 4 name checks with synthetic sources, including same-series loads and rejection of cross-series fixtures and stale paths. `RecoveryWindow` runs both generated guards on synthetic M3a capture/load windows, checking the recovery archive, caller arguments and presence deadline.
 - `test_bread_choice` seals only the Allied binding, native event and shared Lua dependencies. Resolve both button prices against the signed rewards and reject player inclusion. `test_drill_cannot_spend_or_build` checks priced headings above generic buttons, four button signals, TEST boundaries and no payment or placement API.
 - [Token](../../../docs/tests/token.md) checks one isolated Allied restart binding over Day 6 doubles. Reject changed start data and inclusion in a player build.

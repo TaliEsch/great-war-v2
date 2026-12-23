@@ -82,26 +82,7 @@ JUNE_SAVE = "8a0f36adbb6beaa25cad0951de03ce06e88c5b7043e726ff3bb899d7908487be"
 
 # Inject these policies only in the review copy. No additional switch, argument,
 # fallback or environment variable on the ordinary fixture command.
-POLICY = r"""
-def caller(mode, name, archive):
-    host = Path(__file__).parent
-    require(host == HOST and not Path(__file__).is_symlink())
-    parent = Path('/proc') / str(os.getppid())
-    log = Path(os.readlink(parent / 'fd/1'))
-    require(log.parent.parent == host / 'play-evidence' and log.name == 'runner.log')
-    require((parent / 'exe').resolve() == Path('/usr/bin/bash'))
-    argv = (parent / 'cmdline').read_bytes().split(b'\0')
-    flag, minutes = window(log.parent.name)
-    require(argv[1:] == [os.fsencode(host / 'game-session'), b'--mod', os.fsencode(archive),
-                         flag, b'P132-M3B', minutes, b''])
-    shortcut = flag == b'--carryover-capture' and minutes == b'75'
-    if mode == 'import' and shortcut:
-        require(name == 'P109-M3A')
-    else:
-        require(name == 'P132-M3B' and (mode == 'capture') == (flag == b'--carryover-capture'))
-    return shortcut
-
-
+ATTEST = r"""
 def attest(stack, archive, manifest):
     with regular(directory(stack, manifest.parent), manifest.name) as src:
         lines = [line for line in src if b'"buildid"' in line.lower()]
@@ -122,6 +103,32 @@ def attest(stack, archive, manifest):
     return result
 
 
+"""
+
+POLICY = (
+    r"""
+def caller(mode, name, archive):
+    host = Path(__file__).parent
+    require(host == HOST and not Path(__file__).is_symlink())
+    parent = Path('/proc') / str(os.getppid())
+    log = Path(os.readlink(parent / 'fd/1'))
+    require(log.parent.parent == host / 'play-evidence' and log.name == 'runner.log')
+    require((parent / 'exe').resolve() == Path('/usr/bin/bash'))
+    argv = (parent / 'cmdline').read_bytes().split(b'\0')
+    flag, minutes = window(log.parent.name)
+    require(argv[1:] == [os.fsencode(host / 'game-session'), b'--mod', os.fsencode(archive),
+                         flag, b'P132-M3B', minutes, b''])
+    shortcut = flag == b'--carryover-capture' and minutes == b'75'
+    if mode == 'import' and shortcut:
+        require(name == 'P109-M3A')
+    else:
+        require(name == 'P132-M3B' and (mode == 'capture') == (flag == b'--carryover-capture'))
+    return shortcut
+
+
+"""
+    + ATTEST
+    + r"""
 def imported(stack, store, previous):
     fixture, save, expected, checksum = metadata(stack, store, 'P109-M3A', ('17044257', JUNE_ZIP))
     require(checksum == JUNE_META and expected == JUNE_SAVE and save.casefold() not in previous)
@@ -172,6 +179,7 @@ def run(stack, mode, name, archive):
 
 
 """
+)
 
 
 def _roots(script):
@@ -191,6 +199,20 @@ def _roots(script):
     return dict(HOST=host, STEAM=steam, PROFILE=user.relative_to(steam), MANIFEST=acf.relative_to(steam))
 
 
+def host_paths(code, original, pins):
+    """Seal the existing host paths and modes into a standalone fixture helper."""
+    # Private fixtures stay 0700/0600. The existing Steam and host directories
+    # can be group-writable, never world-writable. Refuse links and shared files.
+    private_checks = 2  # directory and file
+    require(code.count("not st.st_mode & 0o022") == private_checks)
+    code = code.replace("not st.st_mode & 0o022", "not st.st_mode & 0o002")
+    for key, path in _roots(original.decode()).items():
+        code += f"{key} = Path({str(path)!r})\n"
+    for key, value in pins.items():
+        code += f"{key} = {value!r}\n"
+    return code
+
+
 def fixture(original):
     """Generate a private, single-purpose fixture from the reviewed exclusive copy primitive."""
     require(digest(original) == FIXTURE)
@@ -199,11 +221,6 @@ def fixture(original):
     base = Path(__file__).with_name("game-fixture").read_text()
     base = old._replace(base, '"capture", "verify"', '"capture"')
     code = base[: base.index("def binding(")] + base[base.index("def saves(") : base.index("def listed(")]
-    # Private fixtures stay 0700/0600. The existing Steam and host directories
-    # can be group-writable, never world-writable. Refuse links and shared files.
-    private_checks = 2  # directory and file
-    require(code.count("not st.st_mode & 0o022") == private_checks)
-    code = code.replace("not st.st_mode & 0o022", "not st.st_mode & 0o002")
     code = old._replace(code, "len(manual or new)", "len(manual)")
     code = old._replace(code, "return (manual or new)[0]", "return manual[0]")
     code = old._replace(code, "one new manual save or one autosave", "one new manual save")
@@ -212,8 +229,5 @@ def fixture(original):
         "checksum = write_file(cleanup, staged, save, src)",
         "checksum = write_file(cleanup, staged, save, src)\n            require(checksum != JUNE_SAVE)",
     )
-    for key, path in _roots(original.decode()).items():
-        code += f"{key} = Path({str(path)!r})\n"
-    for key, value in pins.items():
-        code += f"{key} = {value!r}\n"
+    code = host_paths(code, original, pins)
     return (code + "\n" + inspect.getsource(window) + POLICY + base[base.index("if __name__ ==") :]).encode()
