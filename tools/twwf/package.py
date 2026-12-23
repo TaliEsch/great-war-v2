@@ -1979,7 +1979,9 @@ def _about(rev, files):
     files[key] = (
         entry
         + b"local order, bind = require('MapScripts.V2_TESTBreach')('V2_THIONVILLE_EXT_SLICE2_ALLIED_1916',true)\n"
-        + landing + args[:-2] + b",order)\nbind()\n"
+        + landing
+        + args[:-2]
+        + b",order)\nbind()\n"
     )
 
 

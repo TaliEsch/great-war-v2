@@ -1478,7 +1478,10 @@ end
 ---@param util V2Util
 ---@return V2CarryWork[], fun(phase:string, readings:table<integer,string>, replacement:integer)
 function rule.detachment(rows, cfg, util)
-    assert(configured(cfg, util) and cfg.turning and cfg.ornes and cfg.depth <= 2 and not cfg.verdun, 'wrong front')
+    assert(
+        configured(cfg, util) and cfg.turning and cfg.ornes and cfg.depth <= 2 and not cfg.verdun,
+        'wrong front'
+    )
     local line, labels, original, occupied = {}, {}, {}, {}
     local positions = { [1460.0234375] = 1, [3380] = 2, [5300.03125] = 3 }
     local y = -9179.9765625
@@ -1515,39 +1518,44 @@ function rule.detachment(rows, cfg, util)
     end
     local nextPhase = { offer = 'order', order = 'paid', paid = 'settled', settled = 'begin', begin = 'battle' }
     local pending, turned = 'offer', nil
-    return line, function(phase, readings, replacement)
-        local wanted = pending
-        pending = nil
-        assert(wanted and wanted == phase, 'out of turn')
-        local changed = phase ~= 'offer' and phase ~= 'order'
-        local x = assert(check(readings[labels[2]], cfg, util), 'missing centre')
-        assert(x.id == replacement, 'wrong replacement')
-        if phase == 'paid' then
-            assert(not occupied[x.id] and math.abs(x.x - 3380) <= 0.04 and math.abs(x.rawY - y) <= 0.04, 'bad turn')
-            turned = x
-        end
-        local centre = turned or original[labels[2]]
-        local target = expected(changed, phase == 'begin' or phase == 'battle', centre.id, centre.x, centre.rawY)
-        for key, before in pairs(original) do
-            if before.side == 'F1' then
-                local row = target[key] or before.line
-                local actual = readings[key]
-                if before.tag == 'H' and (phase == 'begin' or phase == 'battle') then
-                    -- The headquarters can acquire its own stock garrison.
-                    actual = actual:gsub('^(%d+|H|F1|%d%d%d|)1|', '%10|')
+    return line,
+        function(phase, readings, replacement)
+            local wanted = pending
+            pending = nil
+            assert(wanted and wanted == phase, 'out of turn')
+            local changed = phase ~= 'offer' and phase ~= 'order'
+            local x = assert(check(readings[labels[2]], cfg, util), 'missing centre')
+            assert(x.id == replacement, 'wrong replacement')
+            if phase == 'paid' then
+                assert(
+                    not occupied[x.id] and math.abs(x.x - 3380) <= 0.04 and math.abs(x.rawY - y) <= 0.04,
+                    'bad turn'
+                )
+                turned = x
+            end
+            local centre = turned or original[labels[2]]
+            local target =
+                expected(changed, phase == 'begin' or phase == 'battle', centre.id, centre.x, centre.rawY)
+            for key, before in pairs(original) do
+                if before.side == 'F1' then
+                    local row = target[key] or before.line
+                    local actual = readings[key]
+                    if before.tag == 'H' and (phase == 'begin' or phase == 'battle') then
+                        -- The headquarters can acquire its own stock garrison.
+                        actual = actual:gsub('^(%d+|H|F1|%d%d%d|)1|', '%10|')
+                    end
+                    assert(actual == row, 'line changed')
                 end
-                assert(actual == row, 'line changed')
             end
-        end
-        for key, row in pairs(readings) do
-            local old = assert(original[key], 'extra work')
-            if old.side == 'F2' then
-                local live = assert(check(row, cfg, util), 'invalid defender')
-                assert(live.id == old.id and live.side == 'F2', 'changed defender')
+            for key, row in pairs(readings) do
+                local old = assert(original[key], 'extra work')
+                if old.side == 'F2' then
+                    local live = assert(check(row, cfg, util), 'invalid defender')
+                    assert(live.id == old.id and live.side == 'F2', 'changed defender')
+                end
             end
+            pending = nextPhase[phase]
         end
-        pending = nextPhase[phase]
-    end
 end
 
 -- This control can account for exactly one inherited scar and one new

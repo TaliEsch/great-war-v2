@@ -6,7 +6,7 @@ local dir, source = arg[1], arg[2]
 local load, sandbox, restricted = host(source)
 local instance = 'V2_THIONVILLE_EXT_SLICE2_ALLIED_1916'
 local function noop() end
-local function entry(env)
+local function entry(env, campaign)
     local function base()
         if source then
             load(source .. 'lua/MapScripts/FAR_20x22_MAP_03.lua', env)
@@ -38,7 +38,10 @@ local function entry(env)
     end
     env.PG_Import, env.print, env.Get_Object_By_Name = sandbox().PG_Import, noop, noop
     env.Localize, env.Replace_Tokens = tostring, tostring
-    if dir then
+    if campaign then
+        base()
+        return env.require('MapScripts.V2_TESTBreach')(instance, true)
+    elseif dir then
         load(dir .. 'MapScripts/' .. instance .. '.lua', env)
     else
         base()
@@ -116,7 +119,7 @@ local function controls(s)
     local env, misc = s.env, s.env.Misc
     env.PG = { IsLoad = s.fault == 'load' }
     env.Get_Is_Campaign = function()
-        return s.fault == 'campaign'
+        return s.campaign or s.fault == 'campaign'
     end
     env.Is_Player_Human = function(ref)
         return ref == s.a
@@ -222,7 +225,7 @@ local function bridge(s)
         return true
     end
     link.Get_Object_Health = function(id)
-        return objects[id].hp, 800
+        return objects[id].hp, id < 3 and 2000 or 800
     end
     link.Get_Trench_Occupied = function(id)
         return objects[id].occupied
@@ -321,14 +324,70 @@ local function create(s, player, name, x, y, angle, cost, persist)
     end
     return built(s, turn, name, x, y, angle)
 end
-local function start(fault)
+-- Exercise the campaign adapter after the line has already been accepted.
+-- No empty preview, rehearsal or second acknowledgement on captured ground.
+local function capture(s, turn, bind)
+    local env = s.env
+    local api = env.PGServer
+    env.Get_Is_Human_Attacker = function()
+        return true
+    end
+    api.Get_Current_Defender_Strategic_Region = function()
+        return 32
+    end
+    api.Get_Current_Front_Battle_Count = function()
+        return 3
+    end
+    api.Get_Current_Front_Age = function()
+        return 21
+    end
+    local cfg = env.require('V2.Mechanics.carryData')
+    if not dir then
+        cfg.ornes, cfg.turning, cfg.recovery, cfg.roster, cfg.limit = true, true, true, true, 192
+        cfg.nextY, cfg.northY, cfg.shift, cfg.controlHP = -9980, 12420, 22400, 401.5
+    end
+    local line = env.require('MapScripts.V2_TESTRampart')
+    local runtime, links = line.runtime, env.require('MapScripts.V2_TESTLinks')
+    local rule = runtime.modules[1].rule
+    local frame = { runtime = runtime, cfg = rule.second(cfg, runtime.util), again = true, visit = 2 }
+    local function describe(id, tag, x, y, angle, side, flags)
+        local obj = s.objects[id]
+        local row = rule.row(id, tag, side, flags, obj.occupied, x, y, angle, obj.hp, id < 3 and 2000 or 800)
+        return row .. links('roster', runtime, { { id = id, tag = tag, row = row } })
+    end
+    local read = env.require('MapScripts.V2_TESTWork')
+    env.FillTrenchDataByInstance = function()
+        env.require('MapScripts.V2_TESTLanding')(read, function(_, _, ask, grid)
+            local baseline = grid(env.V2Engine, read, 'bare', '-7660,-9980', '4820,12420')
+            s.objects[2].owner = s.b
+            for i = 1, 2 do
+                s.objects[i].occupied, s.objects[i].hp = false, 2000
+            end
+            local keys, labels = { [1] = 68, [2] = 70 }, { [68] = true, [70] = true }
+            for i, x in ipairs({ 3380, 1460.0234375, 5300.03125, -3819.96875 }) do
+                local ref =
+                    create(s, s.a, 'FIRING_TRENCH_BASIC', x, -9179.9765625, 269.97802734375, false, true)
+                keys[ref.id], labels[i] = i, true
+            end
+            local plan = { [101] = 401.5 }
+            env.require('MapScripts.V2_TESTWound')('restore', 101, 401.5, plan)
+            local function scan()
+                return line.all(keys, describe, labels)
+            end
+            s.journey = turn(frame, keys, baseline, ask, plan, scan, describe)
+        end)
+    end
+    bind()
+end
+local function start(fault, campaign)
     local env = restricted and restricted:new():get_sandbox_env() or sandbox()
-    entry(env)
+    local turn, bind = entry(env, campaign)
     local trench, api, _, a, b = fixture.work_fixture(0, 0)
     a.funds, b.funds = fault == 'poor' and 0 or 80, 70
     env.PGGame = api
     local s = {
         fault = fault,
+        campaign = campaign,
         env = env,
         trench = trench,
         a = a,
@@ -345,6 +404,9 @@ local function start(fault)
     env.PGServer.Request_Create_Structure = function(...)
         return create(s, ...)
     end
+    if campaign then
+        capture(s, turn, bind)
+    end
     s.phase('PRE_BATTLE_INIT')
     if dir and fault == 'campaign' then
         local ok, err = pcall(env.FillTrenchDataByInstance)
@@ -353,12 +415,16 @@ local function start(fault)
         return s
     end
     env.FillTrenchDataByInstance()
-    env.MapData.CurrentModeStringCheck = 'SKIRMISH'
+    env.MapData.CurrentModeStringCheck = campaign and 'CAMPAIGN' or 'SKIRMISH'
     s.phase('PRE_BATTLE')
     env.SetObjectiveText()
     s.wait(10)
     confirm(not s.menu)
-    s.wait(1)
+    if campaign then
+        s.journey('settled')
+    else
+        s.wait(1)
+    end
     return s
 end
 local function field(fault)
@@ -575,15 +641,7 @@ local function late_construction()
     s.wait(10)
     confirm(not s.stop and s.last == 'X north / paid 1 / 79' and s.charges == 1, s.stop)
 end
-local function fire()
-    local s = ready('fire')
-    s.wait(9)
-    confirm(s.last == 'X paid 1 / HOLD INPUT / 79', s.stop)
-    s.wait(1)
-    confirm(
-        not s.stop and s.last == 'X north / paid 1 / 79' and s.charges == 1 and s.sales == 2 and s.x.id == 105,
-        s.stop
-    )
+local function muster(s)
     local api = s.env.PGGame
     local rifle = { id = 401, name = 'COMPANY_INFANTRY_FRENCH', owner = s.a, class = 'Company' }
     local victim =
@@ -606,12 +664,26 @@ local function fire()
     end
     s.phase('PRE_BATTLE_EVENTS')
     s.phase('BATTLE')
+    return soldier, victim, function()
+        range = true
+    end
+end
+local function fire()
+    local s = ready('fire')
+    s.wait(9)
+    confirm(s.last == 'X paid 1 / HOLD INPUT / 79', s.stop)
+    s.wait(1)
+    confirm(
+        not s.stop and s.last == 'X north / paid 1 / 79' and s.charges == 1 and s.sales == 2 and s.x.id == 105,
+        s.stop
+    )
+    local soldier, victim, allow = muster(s)
     s.wait(2)
     local event = { Object = victim, Attacker = soldier, OldHealth = 5, NewHealth = 4 }
     s.loss(event)
     victim.y = -8000
     s.loss(event)
-    range = true
+    allow()
     victim.y = 0 / 0
     s.loss(event)
     victim.y = -8000
@@ -628,12 +700,55 @@ local function fire()
     s.loss(event)
     confirm(s.hit and s.hit:find('tick=2 X=105 rifle=401 source=403 company=402 victim=402', 1, true), s.stop)
 end
-refusals()
-interrupted()
-failed_rehearsals()
-failed_receipts()
-failed_turns()
-uncertain_turns()
-failed_payments()
-late_construction()
-fire()
+local function inherited()
+    for _, fault in ipairs({ 'order', 'during', 'settlement', 'release', 'good' }) do
+        local s = start(fault, true)
+        confirm(s.menu and s.last == 'X quoted / 80', s.stop or fault)
+        s.answer('TURN')
+        confirm(s.sales == 0 and s.charges == 0)
+        local function disturb()
+            s.objects[104].hp = 799
+        end
+        if fault == 'order' then
+            disturb()
+        elseif fault == 'during' then
+            local sale = s.env.V2Engine.Remove_Structure
+            s.env.V2Engine.Remove_Structure = function(id)
+                disturb()
+                return sale(id)
+            end
+        end
+        s.answer('TURN_CONFIRM')
+        if fault == 'settlement' then
+            disturb()
+        end
+        s.wait(10)
+        confirm(not s.release and s.sales == (fault == 'order' and 0 or 1), fault)
+        if fault == 'order' or fault == 'during' then
+            confirm(s.stop and s.charges == 0, fault)
+        elseif fault == 'settlement' then
+            confirm(s.stop and s.charges == 1, fault)
+        else
+            confirm(not s.stop and s.charges == 1 and s.last == 'X north / paid 1 / 79', s.stop)
+            s.a.funds = 76
+            muster(s)
+            s.journey('begin')
+            s.a.funds = fault == 'release' and 452 or 451
+            confirm(pcall(s.journey, 'battle') == (fault == 'good'), s.stop or fault)
+        end
+    end
+end
+if not dir or arg[3] == 'about' then
+    inherited()
+end
+if not dir or arg[3] ~= 'about' then
+    refusals()
+    interrupted()
+    failed_rehearsals()
+    failed_receipts()
+    failed_turns()
+    uncertain_turns()
+    failed_payments()
+    late_construction()
+    fire()
+end

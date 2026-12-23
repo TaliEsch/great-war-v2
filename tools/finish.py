@@ -183,7 +183,13 @@ def _replay(root, reader, winner, scale, lua):
     if winner in {"about", "verdun", "ornes", "recovery", "network", "landing", "c3", "c4", "c6", "c5", "deepfront"}:
         game_data.check_xml(root, src)
         field = (
-            "ornes" if winner == "about" else winner if winner in {"verdun", "ornes"} else "network" if winner in {"network", "recovery"} else "second"
+            "ornes"
+            if winner == "about"
+            else winner
+            if winner in {"verdun", "ornes"}
+            else "network"
+            if winner in {"network", "recovery"}
+            else "second"
         )
         subprocess.run([lua, "tools/lua/ground.lua", paths[1], paths[0], field], cwd=pkg.ROOT, check=True)
     if winner in {"approach", "sites", "joints"}:

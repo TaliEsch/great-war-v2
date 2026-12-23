@@ -148,6 +148,16 @@ local function census(t, phase)
         if not t.bare[id] then
             local connector = name:match('^TRENCH_CONNECTOR_')
             if y <= 0 then
+                if t.campaign then
+                    if not connector then
+                        assert(t.inherited[id] and side == 'F1', 'foreign work')
+                        return
+                    end
+                    if math.abs(y - t.y) > 1 or math.abs(x - t.sites[2].x) > 2881 then
+                        caps[id] = row
+                        return
+                    end
+                end
                 assert(connector, 'extra southern work')
                 local slot = locate(t, x, y)
                 assert(not positions[slot], 'duplicate socket')
@@ -176,6 +186,9 @@ local function census(t, phase)
     for id in pairs(field) do
         t.used[id] = true
     end
+    if next(t.caps) then
+        equal(caps, t.caps)
+    end
     equal(t.caps, caps)
     t.caps = caps
     companies(t.a, function()
@@ -183,4 +196,28 @@ local function census(t, phase)
     end)
     return t.check(phase)
 end
-return { runtime = runtime, direct = direct, gap = gap, trace = trace, census = census, sockets = sockets }
+local function all(keys, describe, before)
+    local rows = {}
+    local observe = require('MapScripts.V2_TESTWork')
+    for id, key in pairs(keys) do
+        if before[key] then
+            local ref = PGGame.Get_Object_By_ID(id)
+            assert(ref and PGGame.Is_Object_Valid(ref) and PGGame.Get_Object_ID(ref) == id, 'missing old work')
+            local function record(...)
+                rows[key] = describe(...)
+            end
+            observe(nil, nil, false, function() end, { record = record }, ref)
+            assert(rows[key], 'lost direct reading')
+        end
+    end
+    return rows
+end
+return {
+    all = all,
+    runtime = runtime,
+    direct = direct,
+    gap = gap,
+    trace = trace,
+    census = census,
+    sockets = sockets,
+}
