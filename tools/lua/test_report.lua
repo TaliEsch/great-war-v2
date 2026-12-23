@@ -1110,7 +1110,10 @@ local function works(context, env, link, fault)
             confirm(offers == 0, 'unexpected offer')
             return
         end
-        confirm(accepted == (link.ornes and not july and not returning and 1 or 0), 'wrong accept')
+        local function forced()
+            return link.ornes and not july and not returning and 1 or 0
+        end
+        confirm(accepted == forced(), 'wrong accept')
         if july then
             confirm(offers == 0 and link.cache and points.CPointsOwned == 3)
             return link.cache()
@@ -1246,7 +1249,10 @@ local function contested(confirm, link, env, log, writes, close)
         confirm(table.concat(log, ';'):find('command damage not replayed 22|H|F1|011|1|', 1, true))
     end
     env.GamePhaseStarted_Handler({ PhaseName = 'GAME_PHASE_TACTICAL_BATTLE' })
-    for n = 13, link.again and 193 or 72 do
+    local function last()
+        return link.again and 193 or 72
+    end
+    for n = 13, last() do
         env.CTrenchPauseTimer(n)
         if n == 192 then
             confirm(not link.cache)
@@ -1648,14 +1654,19 @@ local function landing(context, trial, fault, arrival, moving)
     end
     local saved = boot(nil)
     local sample = capture_grid(context, link, fault)
-    if link.repair then
-        confirm(table.concat(log, ';'):find('changed X wound', 1, true))
-        confirm(writes() == 1 and requests == 0 and not sample and not link.KV_Get('c2.out'))
-        return
+    local function stopped()
+        if link.repair then
+            confirm(table.concat(log, ';'):find('changed X wound', 1, true))
+            confirm(writes() == 1 and requests == 0 and not sample and not link.KV_Get('c2.out'))
+            return true
+        end
+        if link.full then
+            confirm(log[#log] == 'C3 control none', log[#log])
+            confirm(writes() == 0 and requests == 0 and not sample and not link.KV_Get('c2.out'))
+            return true
+        end
     end
-    if link.full then
-        confirm(log[#log] == 'C3 control none', log[#log])
-        confirm(writes() == 0 and requests == 0 and not sample and not link.KV_Get('c2.out'))
+    if stopped() then
         return
     end
     settle()

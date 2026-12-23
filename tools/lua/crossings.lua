@@ -216,6 +216,9 @@ local function crossing(reply, fault, expected, collect, load)
                 counts(n)
             end
             local function check_captures()
+                if t.setup then
+                    return
+                end
                 if t.tape then
                     t.tape(g, event, advance, rows, ids, visibility)
                     counts(3)
@@ -234,7 +237,7 @@ local function crossing(reply, fault, expected, collect, load)
                 end
             end
             check_captures()
-            if t.award then
+            local function award()
                 local function decide(choice)
                     signals.ServerTacticalStrategicScriptEvent({
                         ScriptString = 'HARDCHOICE_AI_SURRENDER_00_Choice_0' .. choice .. '_Continue',
@@ -316,7 +319,9 @@ local function crossing(reply, fault, expected, collect, load)
                 end
                 settle_award()
                 confirm(not earned or earned())
-                return
+            end
+            if t.award then
+                return award()
             end
             local function settle_battle()
                 local winner = reply == 'decline' and 3 - seat or seat

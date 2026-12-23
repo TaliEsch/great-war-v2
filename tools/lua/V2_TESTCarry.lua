@@ -189,6 +189,26 @@ local function live_control(link, first, report, runtime, cfg)
     error('missing live control')
 end
 
+local function live_gate(link, read, first, runtime, cfg, ticket, links, closed)
+    if cfg.roster then
+        local ok, paint = pcall(territory, link, first.report, runtime, cfg)
+        if ok then
+            first.paint = paint
+        else
+            pcall(link.Log, 'INFO', 'C2 claims failed')
+        end
+        if cfg.ornes then
+            return function()
+                assert(not closed() and first.paint, 'not armed')
+                local report, text = capture(link, read, runtime, cfg, ticket, links)
+                live_control(link, first, report, runtime, cfg)
+                assert(not closed(), 'no live strip')
+                assert(link.Log('INFO', 'C2 live ' .. text:match('^[^\n]+')) == true, 'missing census')
+            end
+        end
+    end
+end
+
 local function arm(link, read, sides, swept, wound, links, deployment)
     local runtime, _, cfg = require('MapScripts.V2_TESTSettlement').start(require, 'carry')
     assert((cfg.connected or cfg.roster) == (links ~= nil), 'wrong link reader')
@@ -240,23 +260,9 @@ local function arm(link, read, sides, swept, wound, links, deployment)
         wound('begin', site.id, cfg.controlHP)
     end
     ready = true
-    if cfg.roster then
-        local ok, paint = pcall(territory, link, first.report, runtime, cfg)
-        if ok then
-            first.paint = paint
-        else
-            pcall(link.Log, 'INFO', 'C2 claims failed')
-        end
-        if cfg.ornes then
-            return function()
-                assert(ready and not spent and first.paint, 'not armed')
-                local report, text = capture(link, read, runtime, cfg, ticket, links)
-                live_control(link, first, report, runtime, cfg)
-                assert(not spent, 'no live strip')
-                assert(link.Log('INFO', 'C2 live ' .. text:match('^[^\n]+')) == true, 'missing census')
-            end
-        end
-    end
+    return live_gate(link, read, first, runtime, cfg, ticket, links, function()
+        return spent
+    end)
 end
 
 local function lookup(link, key)
