@@ -1,8 +1,10 @@
 -- Two independent campaign VMs, two tactical deployments and a cold mailbox.
 -- With a staged tree, load only kit scripts into the shipped sandbox.
 local host, confirm, factory = dofile('tools/lua/harness.lua')
-local path, source = arg[1] ~= 'occupation' and arg[1] or 'mod/Data/luaversions/current/lua/', arg[2]
-local order = arg[1] == 'occupation' or arg[3] == 'occupation'
+local kind = arg[3] or arg[1]
+local remember = kind == 'holdline'
+local order = remember or kind == 'occupation'
+local path, source = arg[2] and arg[1] or 'mod/Data/luaversions/current/lua/', arg[2]
 local load, sandbox, restricted = host(source)
 local folder = source and path .. 'MapScripts/' or 'tools/lua/'
 local function noop() end
@@ -13,7 +15,7 @@ local function fixed(value)
 end
 local function configure(data)
     if not source then
-        data.occupation = order
+        data.occupation, data.remember = order, remember
         data.verdun, data.restart, data.roster, data.limit = true, true, true, 192
         data.region, data.route.region, data.depth, data.controlHP = 19, 19, 2, 317.5
         data.instance, data.route.start = data.route.next, data.route.next
@@ -162,6 +164,15 @@ local function ground(env, link, may, fault)
     end
     link.Set_Object_Health = function(id, hp)
         local ref = ids[id]
+        if ref.occupied then
+            confirm(remember and not may and ref.hp == 800 and hp == 317.5 and not ref.corrected)
+            ref.corrected = true
+            if fault == 'refuse heal' then
+                return false, 'native refusal'
+            end
+            ref.hp, ref.Damaged = hp, true
+            return true
+        end
         confirm(ref.hp == 800 and not ref.occupied and hp == (not may and fault == 'damage' and 216 or 317.5))
         ref.hp, ref.Damaged = hp, true
         return true
@@ -378,7 +389,15 @@ local function select_order(env, field, log, fault)
     local side = fault == 'west' and 'west' or 'east'
     local signal, ref = field.signals, field.digs[side]
     expect(log, 'Occupation ready ' .. field.digs.east.id)
-    expect(log, fault == 'damage' and 'craters placed 3' or 'craters placed 0')
+    if fault == 'damage' then
+        expect(log, 'craters pending')
+        for _ = 1, 10 do
+            env.CTrenchPauseTimer()
+        end
+        expect(log, 'craters placed 3')
+    else
+        expect(log, 'craters placed 0')
+    end
     signal.ObjectSelected({ Object = ref, Player = field.german, IsSelected = true })
     expect(log, 'quote V2_REVERSE_PARAPET')
     if not approve(env, field, log, fault, ref) then
@@ -402,17 +421,32 @@ local function exercise(env, field, log, fault)
     end
     return select_order(env, field, log, fault)
 end
-local function ready(log, field, env, may, fault, enter)
+local function fortify(field)
+    field.add(90, 'FIRING_TRENCH_BASIC_03', 9140, -5980, field.french)
+    field.add(91, 'GRID_PLACE_BARBWIRE_00', 9620, -9500, field.french)
+    field.add(92, 'TRENCH_SPUR_MG_VICKERS_02', 8820, -5020, field.french)
+    field.add(93, 'TRENCH_SPUR_MORTAR_STOKES', 7860, -5020, field.french)
+end
+local corrected = { ['full reset'] = true, ['refuse heal'] = true, ['hurt rifles'] = true }
+local function heal(field, fault)
+    if corrected[fault] or fault == 'partial reset' or fault == 'other site' then
+        local target = field.manned
+        target.hp, target.Damaged = 800, false
+        if fault == 'partial reset' then
+            target.hp, target.Damaged = 520, true
+        elseif fault == 'other site' then
+            field.digs.west.hp, field.digs.west.Damaged = 600, true
+        end
+    end
+end
+local function prepare(log, field, env, may, fault)
     local dig = field.digs
     local expected = may and 317.5 or fault == 'damage' and 216 or 317.5
     confirm(dig.east.hp == expected and dig.west.hp == 800, table.concat(log, ';'):sub(-540))
     if may then
         dig.east.occupied, dig.west.occupied = true, true
     end
-    field.add(90, 'FIRING_TRENCH_BASIC_03', 9140, -5980, field.french)
-    field.add(91, 'GRID_PLACE_BARBWIRE_00', 9620, -9500, field.french)
-    field.add(92, 'TRENCH_SPUR_MG_VICKERS_02', 8820, -5020, field.french)
-    field.add(93, 'TRENCH_SPUR_MORTAR_STOKES', 7860, -5020, field.french)
+    fortify(field)
     for _ = 1, 10 do
         env.CTrenchPauseTimer()
     end
@@ -420,12 +454,28 @@ local function ready(log, field, env, may, fault, enter)
     if may then
         expect(log, 'M4 southern F1 91 GRID_PLACE_BARBWIRE_00')
     end
+end
+local function result(log, field, may, fault)
+    if not may and remember then
+        confirm(field.manned.corrected == corrected[fault], log[#log])
+        if fault == 'partial reset' or fault == 'other site' or fault == 'hurt rifles' then
+            expect(log, fault == 'hurt rifles' and 'garrison hurt' or 'wrong damage')
+            return false
+        end
+    end
+end
+local function ready(log, field, env, may, fault, enter)
+    prepare(log, field, env, may, fault)
     if not may and order and not exercise(env, field, log, fault) then
         return false
     end
     field.north.occupied = true
+    if not may and remember then
+        heal(field, fault)
+    end
     enter('PRE_BATTLE_EVENTS')
     enter('BATTLE')
+    return result(log, field, may, fault)
 end
 local function arrived(log, field, link, sent, fault)
     local dig = field.digs
@@ -478,6 +528,10 @@ local function pilot(env, link, field, fault)
     end
     local rifles = { id = 218, owner = field.german, name = 'COMPANY_INFANTRY_GERMAN' }
     ids[218] = rifles
+    api.Get_Company_Health = function(ref)
+        confirm(ref == rifles)
+        return fault == 'hurt rifles' and field.manned.corrected and 83 or 100
+    end
     api.Get_Trench_Occupied_By_Company = function(ref)
         confirm(ref == rifles)
         return field.manned
@@ -538,6 +592,9 @@ local function alter(field, may, fault)
     if may and fault == 'damage' then
         dig.east.hp = 216
     end
+    if not may and (fault == 'still hurt' or fault == 'healed some') then
+        field.manned.hp = 216
+    end
     if not may and fault == 'combat' then
         dig.east.hp, dig.west.owner = 202, field.french
     elseif not may and fault == 'heal' then
@@ -546,7 +603,69 @@ local function alter(field, may, fault)
         dig.east.x = dig.east.x + 0.01
     end
 end
-local function battle(link, log, may, fault)
+local function native(env, field, link, fault)
+    local function refuse()
+        error('unexpected order')
+    end
+    local server = env.PGServer
+    server.Get_Current_Front_Age = fixed(19)
+    server.Get_Current_Front_Battle_Count = fixed(2)
+    server.Request_Create_Structure, link.Set_Object_Health = refuse, refuse
+    env.Misc.GiveTacticalSupply, env.Misc.StartTacticalStrategicGameEvent = refuse, refuse
+    link.Remove_Structure, link.Check_Structure_Placement = refuse, refuse
+    fortify(field)
+    if fault ~= 'lost' then
+        field.add(281, 'FIRING_TRENCH_BASIC_03', -3819.96875, 12420.01171875, field.german)
+    end
+    local east = field.add(283, 'FIRING_TRENCH_BASIC', 980.02734375, 14019.9765625, field.german)
+    if fault ~= 'reset' then
+        east.facing = 269.97802734375
+    end
+    if fault == 'still hurt' or fault == 'healed some' then
+        -- A post-Begin loss must enter the June receipt. A partial rewind
+        -- (even to the previously paid-for HP) is not a native full heal.
+        east.hp, east.Damaged = fault == 'still hurt' and 216 or 317.5, true
+    end
+    return east
+end
+local function deployment(field, east, fault)
+    if fault == 'late' then
+        east.facing = 90.022003173828125
+    elseif fault == 'debit' then
+        field.german.funds = field.german.funds - 1
+    elseif fault == 'late German' then
+        field.add(305, 'FIRING_TRENCH_BASIC', 5050, 10500, field.german)
+    elseif fault == 'late French' then
+        field.add(305, 'FIRING_TRENCH_BASIC', 5050, -10500, field.french)
+        field.french.funds = field.french.funds - 2
+    end
+end
+local function held(env, field, link, log, east, fault)
+    deployment(field, east, fault)
+    for _ = 1, 12 do
+        env.CTrenchPauseTimer()
+    end
+    confirm(not link.KV_Get('hold.ticket') and not link.cache and field.orders() == 0)
+    if fault == 'damage' then
+        expect(log, 'craters pending')
+        expect(log, 'craters placed 3')
+    end
+    if fault == 'late French' then
+        expect(log, 'Occupation matched R19_61_B works=7 healed=1')
+        expect(log, 'Occupation hold complete supply=925/422')
+    elseif fault == 'still hurt' or fault == 'refuse heal' then
+        expect(log, 'Occupation matched R19_61_B works=7 healed=0')
+        expect(log, 'Occupation hold complete supply=925/424')
+    elseif fault and fault ~= 'damage' then
+        local early = fault == 'lost' or fault == 'reset' or fault == 'healed some'
+        expect(log, early and 'C3 pristine mismatch' or 'C3 settled mismatch')
+        confirm(not table.concat(log):find('Occupation hold complete', 1, true))
+    else
+        expect(log, 'Occupation matched R19_61_B works=7 healed=1')
+        expect(log, 'Occupation hold complete supply=925/424')
+    end
+end
+local function battle(link, log, may, fault, visit)
     local env = vm(link)
     local field = ground(env, link, may, fault)
     local sent, ticks = 0, 0
@@ -575,6 +694,7 @@ local function battle(link, log, may, fault)
         fetch('MapScripts.V2_TESTLine'),
         control or may
     )
+    local east = visit and native(env, field, link, fault)
     if control then
         control.bind()
     end
@@ -584,6 +704,9 @@ local function battle(link, log, may, fault)
     end
     enter('PRE_BATTLE')
     env.SetObjectiveText()
+    if visit then
+        return held(env, field, link, log, east, fault)
+    end
     if not purchased(log, field, link, env, may, fault) then
         return
     end
@@ -602,11 +725,22 @@ local function battle(link, log, may, fault)
         expect(log, 'Occupation battle manned 183 rifles=218')
         link.cache()
         expect(log, 'Occupation closing complete')
+        if fault == 'refuse heal' then
+            expect(log, 'correction failed')
+            expect(log, 'strict damage failed')
+            confirm(field.manned.hp == 800)
+        elseif fault == 'full reset' then
+            expect(log, 'correction accepted')
+            confirm(field.manned.hp == 317.5)
+        end
     else
         arrived(log, field, link, sent, fault)
     end
 end
 local stops = {
+    ['partial reset'] = true,
+    ['other site'] = true,
+    ['hurt rifles'] = true,
     ['late click'] = true,
     ['live release'] = true,
     ['bad commander'] = true,
@@ -620,6 +754,43 @@ local stops = {
     restore = true,
     cache = true,
 }
+local function restart(mailbox, saved, fault)
+    confirm(saved and saved.june and saved.june.before and saved.june.after)
+    local link, log = mailbox(confirm)
+    link.KV_Clear()
+    local set, suppressions = link.KV_Set, 0
+    function link.Set_Native_Recreate()
+        suppressions = suppressions + 1
+        return true
+    end
+    function link.KV_Set(key, value)
+        if key == 'hold.ticket' then
+            for _, required in ipairs({ 'hold.first', 'hold.last', 'c3.first', 'c3.last' }) do
+                confirm(link.KV_Get(required), 'published an incomplete line')
+            end
+        end
+        if fault == 'full' and key == 'c3.last' then
+            return nil, 'ERR_FULL'
+        end
+        return set(key, value)
+    end
+    if fault == 'june' then
+        saved.june.before = saved.june.after .. '0'
+    elseif fault == 'may' then
+        saved.after = saved.before .. '0'
+    end
+    local copy = campaign(link, log, saved)
+    confirm(suppressions == 0 and not link.KV_Get('c3.ticket'))
+    if fault == 'may' or fault == 'june' or fault == 'full' then
+        expect(log, 'C3 campaign failed')
+        confirm(not copy and not link.KV_Get('hold.ticket') and not link.KV_Get('hold.last'))
+        return
+    end
+    expect(log, 'Occupation native hold R19_61_B')
+    confirm(not copy.before and not copy.june.before)
+    battle(link, log, false, fault, true)
+    confirm(suppressions == 0)
+end
 local function live(mailbox, fault)
     local link, log, returned = mailbox(confirm)
     local fresh = campaign(link, log)
@@ -638,8 +809,14 @@ local function live(mailbox, fault)
     end
     confirm(not stops[fault])
     returned()
-    campaign(link, log, saved)
-    expect(log, 'Occupation returned')
+    local closing = campaign(link, log, saved)
+    if remember then
+        expect(log, 'M3 saved R19_61_B')
+        confirm(not link.KV_Get('hold.ticket'))
+        restart(mailbox, closing, fault ~= 'late release' and fault ~= 'full reset' and fault or nil)
+    else
+        expect(log, 'Occupation returned')
+    end
 end
 local function run(mailbox, fault)
     local link, log, returned = mailbox(confirm)
@@ -677,6 +854,33 @@ local function run(mailbox, fault)
     battle(link, log, false, fault)
 end
 local helpers = dofile('tools/lua/test_report.lua')(nil)
+if remember then
+    live(helpers)
+    for _, fault in ipairs({
+        'late release',
+        'may',
+        'june',
+        'full',
+        'lost',
+        'reset',
+        'late',
+        'debit',
+        'late German',
+        'late French',
+        'still hurt',
+        'healed some',
+        'damage',
+        'full reset',
+        'partial reset',
+        'refuse heal',
+        'other site',
+        'hurt rifles',
+    }) do
+        live(helpers, fault)
+    end
+    print('Holdline: two reports, cold reload, free native reconstruction with new IDs (doubles only)')
+    return
+end
 if order then
     live(helpers)
     for _, fault in ipairs({

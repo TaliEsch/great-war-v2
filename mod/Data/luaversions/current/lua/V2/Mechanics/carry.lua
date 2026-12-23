@@ -94,6 +94,11 @@ local function known(id, tag, roster, util)
         and (tag:sub(1, 1) ~= 'O' or tag == 'O')
 end
 
+-- Share the census key with native revisits. Signed zero is one centre.
+local function centre_key(x, y)
+    return decimal(x + 0) .. ',' .. decimal(y + 0)
+end
+
 ---@param row string
 ---@param cfg V2CarryData
 ---@param util V2Util
@@ -139,7 +144,7 @@ local function check(row, cfg, util)
             rawY = y,
             angle = angle,
         },
-            decimal(x + 0) .. ',' .. decimal(y + 0)
+            centre_key(x, y)
     end
     return nil
 end
@@ -378,12 +383,50 @@ local function stage(cfg)
         and same_anchors(cfg)
 end
 
+-- The paid-turn archive is the second battle, not a second advance.
+-- Never let the receiving shape qualify a flipped or stale May packet.
+local function held_route(cfg)
+    return cfg.instance == 'V2_THIONVILLE_EXT_SLICE2_ALLIED_1916'
+        and type(cfg.route) == 'table'
+        and cfg.route.finish == cfg.instance
+        and cfg.route.region == cfg.region
+        and cfg.route.june == cfg.age
+        and cfg.route.start == 'V2_THIONVILLE_EXT_SLICE3_ALLIED_1916'
+        and cfg.route.may == 17
+        and cfg.route.july == 19
+end
+
+local function returned_field(cfg)
+    return cfg.verdun == true
+        and cfg.occupation == true
+        and cfg.remember == true
+        and cfg.depth == 1
+        and cfg.previous == 1
+        and cfg.age == 18
+        and cfg.region == 19
+        and cfg.shift == 22400
+        and held_route(cfg)
+        and cfg.homeX == -7660
+        and cfg.homeY == -9980
+        and cfg.awayX == 4820
+        and cfg.awayY == 12420
+        and same_anchors(cfg)
+        and reverse_rules(cfg)
+end
+
+local function setting(cfg)
+    if cfg.verdun == true then
+        return reverse(cfg) or returned_field(cfg)
+    end
+    return not cfg.verdun and stage(cfg) and size(cfg) and control(cfg)
+end
+
 local function configured(cfg, util)
     return type(cfg.instance) == 'string'
         and #cfg.instance <= 64
         and cfg.instance:match('^[A-Z0-9_]+$') ~= nil
         and util.integer(cfg.region, 1, 999)
-        and (cfg.verdun == true and reverse(cfg) or not cfg.verdun and stage(cfg) and size(cfg) and control(cfg))
+        and setting(cfg)
         and util.integer(cfg.age, 1, 999)
         and util.integer(cfg.width, 1, 20000)
         and util.integer(cfg.height, 1, 20000)
@@ -1550,7 +1593,82 @@ function rule.fieldworks(report, field, util)
     return measured
 end
 
-local function deployed(slots, report, cfg, util)
+local function continuity(slot, slots, measured)
+    local links = preserved(slot.original, slot, slots)
+    for _, edge in ipairs(measured.peers) do
+        links[edge.key] = nil
+    end
+    assert(not next(links), 'lost contact')
+end
+
+-- Crossing and recapture have their own rules. Here the same ground was
+-- held, and stock has already rebuilt it. Ignore battle-local IDs, manning
+-- and stock healing; never prescribe a health change, placement or fee.
+local function held_site(work, field)
+    if work.tag == 'H' then
+        assert(command_site(work, field) == work.side, 'disputed command')
+    end
+    return centre_key(work.x, work.rawY)
+end
+
+local function stock_heal(previous, live)
+    assert(live and same_design(previous, live) and previous.side == live.side, 'changed site')
+    assert(not dead(previous) and not dead(live), 'unsupported ruin')
+    if previous.hp == live.hp then
+        condition(previous, live, previous, false)
+        return false
+    end
+    condition(previous, live, previous, true)
+    return true
+end
+
+-- Caller must first prove continuity, settled stars and both campaign ages.
+-- Compare complete rosters *before* purchasing anything on the next visit.
+---@param closing V2CarryReport
+---@param opening V2CarryReport
+---@param field V2CarryData
+---@param age integer
+---@param util V2Util
+---@return integer matched
+---@return integer healed
+function rule.repeat_visit(closing, opening, field, age, util)
+    assert(field.roster and util.integer(age, field.age + 1, 9999), 'not a later visit')
+    local incoming = util.copy(field)
+    incoming.previous, incoming.age = field.previous + 1, age
+    local prior = rule.fieldworks(closing, field, util)
+    local current = rule.fieldworks(opening, incoming, util)
+    assert(#prior == #current, 'changed roster')
+    local places, slots, healed = {}, {}, 0
+    for _, work in ipairs(current) do
+        places[held_site(work, incoming)] = work
+    end
+    for _, old in ipairs(prior) do
+        local live = places[held_site(old, field)]
+        if stock_heal(old, live) then
+            healed = healed + 1
+        end
+        slots[old.id] = { original = old, work = live }
+    end
+    for _, slot in pairs(slots) do
+        assert(#slot.original.peers == #slot.work.peers, 'changed ends')
+        continuity(slot, slots, slot.work)
+    end
+    return #prior, healed
+end
+
+-- P212a: a fully healed *paid* work may need its damage reapplied at
+-- Begin. Never accept a partial heal, or relax a quote or an unpaid site.
+local function opening_damage(slot, w, manned)
+    local expected = slot.work
+    if manned == expected.id then
+        assert(slot.turned and w.occupied and #w.peers == 0, 'not a manned turn')
+        stock_heal(expected, w)
+    else
+        condition(expected, w, expected, false)
+    end
+end
+
+local function deployed(slots, report, cfg, util, manned)
     local field = rule.receiving(cfg, util)
     local measured = rule.fieldworks(report, field, util)
     local index, captured = {}, {}
@@ -1565,12 +1683,8 @@ local function deployed(slots, report, cfg, util)
         assert(slot.original == expected or not index[slot.original.id], 'retired ID in use')
         local w = index[expected.id]
         assert(w and same_design(expected, w) and expected.side == w.side, 'lost capture')
-        condition(expected, w, expected, false)
-        local links = preserved(slot.original, slot, slots)
-        for _, edge in ipairs(w.peers) do
-            links[edge.key] = nil
-        end
-        assert(not next(links), 'lost contact')
+        opening_damage(slot, w, manned)
+        continuity(slot, slots, w)
         if slot.captured then
             captured[w.id] = w
         end
@@ -1626,6 +1740,11 @@ local function handover(sites, cfg, rows, util, player)
         open = true
         return true
     end
+    local function manned(report, id)
+        assert(open and cfg.remember and id, 'not a held deployment')
+        local captured = deployed(slots, report, cfg, util, id)
+        return assert(captured[id], 'missing manned site')
+    end
     local function begin(report)
         assert(open, 'closed transfer')
         open = false
@@ -1638,6 +1757,7 @@ local function handover(sites, cfg, rows, util, player)
         works = offered,
         changed = changed,
         survey = survey,
+        manned = manned,
         begin = begin,
     }
 end
@@ -1649,6 +1769,7 @@ end
 ---@field works table<integer,V2CarryWork>
 ---@field changed fun(id:integer, measured:{id:integer,line:string}, turned:boolean):boolean
 ---@field survey fun(report:V2CarryReport, id?:integer, measured?:table, turned?:boolean):table<integer,V2CarryWork>
+---@field manned fun(report:V2CarryReport,id:integer):V2CarryWork
 ---@field begin fun(report:V2CarryReport):table<integer,V2CarryWork>
 
 -- Separate path for a human deployment. Settlement spends the old muster;
@@ -2082,11 +2203,64 @@ function rule.southward(opening, report, cfg, util, live)
     return field, sequence(field)
 end
 
+-- Same battle only: the kept and paid Basics must survive in place.
+-- Compare their numbered ends at closure; do not ban normal loss of HP.
+local function retained_dig(digs, work, cfg)
+    local n = work.x > 0 and 2 or 1
+    local site = cfg.purchases[n]
+    assert(not digs[n] and not dead(work) and #work.peers == 0, 'lost free ends')
+    assert(near(work, site.x, site.y + cfg.shift, 0.1), 'wrong dig')
+    assert(
+        work.tag == (n == 1 and 'B03' or 'B') and work.angle == (n == 1 and cfg.chain.north or cfg.chain.south),
+        'wrong facing'
+    )
+    digs[n] = work
+end
+
+local function held_digs(works, cfg)
+    local digs = {}
+    for _, work in ipairs(works) do
+        if work.tag == 'H' then
+            assert(command_site(work, cfg) == work.side, 'lost command')
+        elseif work.side == 'F2' then
+            retained_dig(digs, work, cfg)
+        end
+    end
+    assert(digs[1] and digs[2], 'missing dig')
+    return digs
+end
+
+-- Allow new AI orders after the native comparison but not even a same-pose
+-- substitution on the player's side between the two reads of this deployment.
+---@param first V2CarryReport
+---@param last V2CarryReport
+---@param field V2CarryData
+---@param util V2Util
+function rule.settled_hold(first, last, field, util)
+    local digs = held_digs(rule.fieldworks(first, field, util), field)
+    local settled = held_digs(rule.fieldworks(last, field, util), field)
+    for n, work in ipairs(digs) do
+        assert(work.line == settled[n].line and not work.occupied, 'changed native dig')
+    end
+end
+
+local function occupied_hold(state, cfg, util)
+    local first = held_digs(census(state.opening, cfg, util), cfg)
+    local last = held_digs(census(state.report, cfg, util), cfg)
+    assert(first[2].occupied and not first[1].occupied, 'wrong garrison')
+    for n, work in ipairs(first) do
+        assert(work.id == last[n].id and same_site(work, last[n]), 'changed dig')
+    end
+end
+
 local function valid_pair(state, cfg, util)
     for name in pairs(state) do
         if name ~= 'opening' and name ~= 'report' then
             return false
         end
+    end
+    if returned_field(cfg) then
+        return (pcall(occupied_hold, state, cfg, util))
     end
     if cfg.verdun then
         return (pcall(rule.southward, state.opening, state.report, cfg, util))

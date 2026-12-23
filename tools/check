@@ -136,6 +136,7 @@ LUA
 "$v/usr/bin/lua5.1" tools/lua/front_memory.lua
 "$v/usr/bin/lua5.1" tools/lua/test_verdun.lua
 "$v/usr/bin/lua5.1" tools/lua/test_verdun.lua occupation
+"$v/usr/bin/lua5.1" tools/lua/test_verdun.lua holdline
 "$v/usr/bin/lua5.1" tools/lua/crises.lua
 "$v/usr/bin/lua5.1" tools/lua/preparation.lua
 "$v/usr/bin/lua5.1" tools/lua/orders.lua

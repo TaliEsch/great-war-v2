@@ -366,6 +366,13 @@ return function(read, packet, ask, grid, may)
         if may == true then
             return first_field(link, observe, wound, links, ask, grid)
         end
+        if type(may) == 'table' then
+            local ticket, err = link.KV_Get('hold.ticket')
+            assert(not err, 'unreadable hold')
+            if ticket then
+                return may.revisit(link, observe, links, ticket)
+            end
+        end
         local t = packet(link, function(runtime, cfg, sites, moves, ticket)
             return {
                 runtime = runtime,

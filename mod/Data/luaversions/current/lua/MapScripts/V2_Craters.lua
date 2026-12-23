@@ -32,16 +32,24 @@ local function clear(x, y, radius)
     return PGGame.ObjectSet_Values(set)() == nil
 end
 
+---@class V2PendingCrater
+---@field ref userdata
+---@field owner userdata
+---@field hole V2CraterHole
+---@field x number
+---@field y number
+
 ---@param util V2Util
----@param ref userdata
----@param made table<integer, userdata>
-local function record(util, ref, made)
+---@param made table<integer,V2PendingCrater>
+---@param pending V2PendingCrater
+local function record(util, made, pending)
+    local ref = pending.ref
     assert(PGGame.Is_Object_Valid(ref) == true, 'no crater')
     local id = assert(PGGame.Get_Object_ID(ref), 'missing crater ID')
     -- Native positive signed IDs only; 32767 is the invalid-handle sentinel.
     assert(util.integer(id, 1, 2147483647) and id ~= 32767, 'bad crater ID')
     assert(not made[id] and PGGame.Get_Object_By_ID(id) == ref, 'ambiguous crater')
-    made[id] = ref
+    made[id] = pending
 end
 
 ---@param ref userdata
@@ -64,7 +72,7 @@ end
 ---@param fresh fun():boolean
 ---@param site integer[]
 ---@param shift integer
----@param made table<integer, userdata>
+---@param made table<integer,V2PendingCrater>
 ---@return integer
 local function scatter(runtime, cfg, fresh, site, shift, made)
     local x, y = site[1], site[2] - shift
@@ -77,8 +85,7 @@ local function scatter(runtime, cfg, fresh, site, shift, made)
         local u, v = x + site[3] * hole.x, y + site[4] * hole.y
         assert(fresh() == true, 'deployment ended')
         local ref = assert(PGServer.Create_Object(owner, hole.mesh, u, v, hole.angle, false), 'create failed')
-        record(runtime.util, ref, made)
-        check(ref, owner, hole, u, v, cfg.tolerance)
+        record(runtime.util, made, { ref = ref, owner = owner, hole = hole, x = u, y = v })
     end
     return #cfg.scatter
 end
@@ -86,7 +93,7 @@ end
 ---@param runtime V2Runtime
 ---@param fresh fun():boolean
 ---@param facts V2TrenchResult[]
----@return integer
+---@return integer|fun():integer
 local function place(runtime, fresh, facts)
     assert(fresh() == true and PGGame.Get_Is_Campaign() == true, 'wrong mode')
     local item = runtime.modules[1]
@@ -102,16 +109,33 @@ local function place(runtime, fresh, facts)
             count = count + scatter(runtime, cfg, fresh, site, shift, made)
         end
     end
-    for id, ref in pairs(made) do
-        assert(PGGame.Is_Object_Valid(ref) == true and PGGame.Get_Object_By_ID(id) == ref, 'lost crater')
+    if count == 0 then
+        return 0
     end
-    return count
+    -- P208b: a new decoration can have a valid ID but no pose this tick.
+    -- Spend the entire batch before reading it back; never recreate on failure.
+    local pending = true
+    return function()
+        assert(pending, 'already verified')
+        pending = false
+        assert(fresh() == true and PGGame.Get_Is_Campaign() == true, 'deployment ended')
+        assert(PGGame.Get_Instance_Name():upper() == dest, 'field changed')
+        local owner = assert(PGGame.Get_Environment_Player(), 'no neutral player')
+        assert(PGGame.Is_Object_Valid(owner) == true, 'invalid neutral player')
+        for id, site in pairs(made) do
+            local ref = assert(PGGame.Get_Object_By_ID(id), 'lost crater')
+            assert(ref == site.ref and PGGame.Is_Object_Valid(ref) == true, 'changed crater')
+            assert(PGGame.Get_Object_ID(ref) == id and owner == site.owner, 'changed identity')
+            check(ref, owner, site.hole, site.x, site.y, cfg.tolerance)
+        end
+        return count
+    end
 end
 
 -- One closure per deployment. A thrown native call may have placed scenery.
 ---@param runtime V2Runtime
 ---@param fresh fun():boolean # original deployment only, not a load
----@return fun(facts:V2TrenchResult[]):boolean,integer|string
+---@return fun(facts:V2TrenchResult[]):boolean,integer|string|(fun():integer)
 return function(runtime, fresh)
     local used = false
     return function(facts)

@@ -2035,6 +2035,11 @@ class FinishTest(unittest.TestCase):
             self.assertEqual(archive.name, f"V2-TEST-occupation-{rev[:12]}.zip")
             files = package.readback(received[0])
             control = package.verdun_files(rev)
+            held = package.WORK / "JULY"
+            held.mkdir()
+            saved, _ = package.holdline_archive(rev, held, received.append)
+            self.assertEqual(saved.name, f"V2-TEST-holdline-{rev[:12]}.zip")
+            hold = package.readback(received[1])
         folder = package.LUA + "MapScripts/"
         core = package.LUA + "V2/"
         data = core + "Mechanics/"
@@ -2045,7 +2050,12 @@ class FinishTest(unittest.TestCase):
         self.assertEqual(files.keys(), control.keys() | extras)
         original = "mod/" + data + "reverseData.lua"
         self.assertEqual(files[data + "parapetData.lua"], package.snapshot(rev, [original])[original])
-        self.assertIn(b"verdun = true, occupation = true,", files[data + "carryData.lua"])
+        key = data + "carryData.lua"
+        self.assertIn(b"verdun = true, occupation = true,", files[key])
+        self.assertEqual(files.keys(), hold.keys())
+        self.assertEqual({k for k in files if files[k] != hold[k]}, {key, META, package.ART})
+        self.assertEqual(hold[key], files[key].replace(b"occupation = true,", b"occupation = true, remember = true,"))
+        self.assertEqual(ET.fromstring(hold[META]).findtext("ModInfo/Name"), "V2_TEST holdline")
         self.assertEqual(files[folder + "V2_FrontC.lua"], control[folder + "V2_FrontC.lua"])
         entry = files[folder + "V2_FrontB.lua"]
         self.assertLess(entry.index(b"V2_TESTOccupation"), entry.index(b"V2_TESTLanding"))

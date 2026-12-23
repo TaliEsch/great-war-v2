@@ -2,7 +2,9 @@ local function field(leaf, fault)
     local game, server, made, env = {}, {}, {}, {}
     local host = { game = game, server = server }
     function host.fresh()
-        return fault ~= 'load' and not (fault == 'late' and #made == 1)
+        return fault ~= 'load'
+            and not (fault == 'late' and #made == 1)
+            and not (fault == 'ended' and host.settled)
     end
     function game.Get_Instance_Name()
         return leaf:lower()
@@ -73,22 +75,30 @@ local function field(leaf, fault)
         end
     end
     function game.Get_Object_Owner_Player()
-        return env
+        if fault ~= 'owner' or not host.settled then
+            return env
+        end
     end
     function game.Get_Object_Classification()
-        return fault == 'class' and 'Building' or 'Decoration'
+        return host.settled and fault == 'class' and 'Building' or 'Decoration'
     end
     function game.Get_Object_Type_Name(ref)
-        return ref.name:upper()
+        return host.settled and fault == 'mesh' and 'OTHER' or ref.name:upper()
     end
     function game.Get_Object_X(ref)
-        return ref.x
+        if host.settled and fault ~= 'no X' then
+            return ref.x
+        end
     end
     function game.Get_Object_Y(ref)
-        return fault == 'snap' and 0 or ref.y
+        if host.settled then
+            return fault == 'snap' and 0 or ref.y
+        end
     end
     function game.Get_Object_Facing(ref)
-        return fault == 'rotation' and ref.angle + 1 or ref.angle
+        if host.settled then
+            return fault == 'rotation' and ref.angle + 1 or ref.angle
+        end
     end
     return host, made
 end
@@ -164,16 +174,15 @@ local function refusals(confirm, visit, bind)
         visit(north, nil, 0, { result(north, 980, -8380, 800, 0, tag) })
     end
     visit(south, 'reuse', -2, hits)
-    visit(south, 'lost', -3, hits)
+    for _, fault in ipairs({ 'lost', 'class', 'snap', 'rotation', 'owner', 'mesh', 'ended', 'no X' }) do
+        visit(south, fault, -3, hits)
+    end
     for _, fault in ipairs({
         'late',
         'throw',
         'nil',
-        'class',
-        'snap',
         'stale',
         'absent',
-        'rotation',
         'sentinel',
     }) do
         visit(south, fault, -1, hits)
@@ -215,8 +224,16 @@ return function(confirm, fixture, source, load, restricted, dir)
         end), made, host
     end
     local function visit(leaf, fault, expected, rows)
-        local once, made = bind(leaf, fault)
+        local once, made, host = bind(leaf, fault)
         local ok, n = once(rows)
+        if expected > 0 or expected == -3 then
+            confirm(ok and type(n) == 'function' and #made == math.abs(expected), fault)
+            confirm(not once(rows))
+            local verify = n
+            host.settled = true
+            ok, n = pcall(verify)
+            confirm(not pcall(verify), 'receipt reused')
+        end
         confirm(ok == (expected >= 0), n)
         confirm(not ok or n == expected, n)
         confirm(not once(rows) and #made == math.abs(expected), fault)

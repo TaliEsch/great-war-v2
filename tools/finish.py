@@ -42,6 +42,7 @@ def build(*, winner, scale):
         "ai": (pkg.MEASURE_GUIDE, pkg.measure_archive, "test_entry"),
         "c6": (pkg.RELOAD_GUIDE, partial(pkg.advance_archive, mode="c6"), "front_memory"),
         "c4": (pkg.DAMAGE_GUIDE, partial(pkg.advance_archive, mode="c4"), "front_memory"),
+        "holdline": (pkg.HOLDLINE_GUIDE, pkg.holdline_archive, "test_verdun"),
         "occupation": (pkg.OCCUPATION_GUIDE, pkg.occupation_archive, "test_verdun"),
         "verdun": (pkg.VERDUN_GUIDE, pkg.verdun_archive, "test_verdun"),
         "about": ("docs/tests/about-face.md", partial(pkg.advance_archive, mode="about"), "test_breach"),
@@ -97,6 +98,7 @@ def build(*, winner, scale):
         "c6",
         "c4",
         "c3",
+        "holdline",
         "occupation",
         "verdun",
         "about",
@@ -148,6 +150,7 @@ def _replay(root, reader, winner, scale, lua):
         "carry",
         "c1",
         "c3",
+        "holdline",
         "occupation",
         "about",
         "ornes",
@@ -185,6 +188,7 @@ def _replay(root, reader, winner, scale, lua):
         game_data.check_xml(root, src)
     if winner in {
         "about",
+        "holdline",
         "occupation",
         "verdun",
         "ornes",
@@ -200,7 +204,7 @@ def _replay(root, reader, winner, scale, lua):
         game_data.check_xml(root, src)
         field = (
             "verdun"
-            if winner == "occupation"
+            if winner in {"occupation", "holdline"}
             else "ornes"
             if winner == "about"
             else winner
@@ -249,6 +253,7 @@ if __name__ == "__main__":
             "upkeep",
             "c1",
             "c3",
+            "holdline",
             "occupation",
             "verdun",
             "about",

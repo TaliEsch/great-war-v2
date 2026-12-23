@@ -963,6 +963,7 @@ WALLET_GUIDE = "docs/tests/wallet.md"
 TEST_GUIDE = "docs/tests/fast-return.md"
 REVISIT_GUIDE = "docs/tests/revisit.md"
 LANDING_GUIDE = "docs/tests/landing.md"
+HOLDLINE_GUIDE = "docs/tests/holdline.md"
 OCCUPATION_GUIDE = "docs/tests/occupation.md"
 VERDUN_GUIDE = "docs/tests/verdun.md"
 ORNES_GUIDE = "docs/tests/setup-win.md"
@@ -1991,15 +1992,37 @@ def occupation_files(rev):
     return files
 
 
+def holdline_files(rev):
+    """Keep the exact crossing but archive the player's held deployment too."""
+    files = occupation_files(rev)
+    key = LUA + "V2/Mechanics/carryData.lua"
+    flag = b"occupation = true,"
+    require(files[key].count(flag) == 1)
+    files[key] = files[key].replace(flag, flag + b" remember = true,")
+    _test_identity(
+        files,
+        "holdline",
+        "German 1916. Save after June. Return in July without orders.",
+        "HOLD THE LINE",
+        "BEZONVAUX    /    JULY",
+    )
+    return files
+
+
+def holdline_archive(rev, out, validate):
+    """One archive for a crossing and a subsequent native hold."""
+    return verdun_archive(rev, out, validate, trial="holdline")
+
+
 def occupation_archive(rev, out, validate):
     """Seal the same two fields with the human order on the receiving one."""
-    return verdun_archive(rev, out, validate, occupation=True)
+    return verdun_archive(rev, out, validate, trial="occupation")
 
 
-def verdun_archive(rev, out, validate, *, occupation=False):
+def verdun_archive(rev, out, validate, *, trial="verdun"):
     """Require two independently pinned, playable fields with French AI offers."""
     field = import_module("tools.maps.mapformat.advance")
-    files = occupation_files(rev) if occupation else verdun_files(rev)
+    files = {"occupation": occupation_files, "holdline": holdline_files, "verdun": verdun_files}[trial](rev)
     for name, room, pins, plan in (
         ("ornes", "flank", "battle", "advance"),
         ("bezonvaux", "network", "network", "salient"),
@@ -2011,7 +2034,7 @@ def verdun_archive(rev, out, validate, *, occupation=False):
         )
         require(files.keys().isdisjoint(layers))
         files.update(layers)
-    return _test_archive(rev, out, files, "occupation" if occupation else "verdun", validate)
+    return _test_archive(rev, out, files, trial, validate)
 
 
 def _about(rev, files):
@@ -2609,6 +2632,7 @@ def _test_archive(rev, out, files, name, validate):
         "c3": ADVANCE_GUIDE,
         "landing": LANDING_GUIDE,
         "network": LANDING_GUIDE,
+        "holdline": HOLDLINE_GUIDE,
         "occupation": OCCUPATION_GUIDE,
         "verdun": VERDUN_GUIDE,
         "ornes": ORNES_GUIDE,

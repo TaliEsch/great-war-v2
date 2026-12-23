@@ -60,8 +60,32 @@ local function occupant(t)
     assert(t.link.Get_Trench_Occupied(w.id) == (found ~= nil), 'garrison mismatch')
     return found
 end
+local function sample(t, phase, man)
+    if not t.ticket then
+        return
+    end
+    local w = t.paid
+    local hp, maximum = t.link.Get_Object_Health(w.id)
+    assert(maximum == w.maximum and hp > 0 and hp <= maximum, 'bad manning read')
+    if phase or hp ~= t.sample or man ~= t.rifles then
+        local label = phase or (man and 'manned' or 'empty')
+        log(
+            t,
+            'health '
+                .. label
+                .. ' '
+                .. w.id
+                .. ' hp='
+                .. string.format('%.17g', hp)
+                .. ' rifles='
+                .. tostring(man)
+        )
+        t.sample = hp
+    end
+end
 local function prompt(t)
     local man = occupant(t)
+    sample(t, nil, man)
     if man ~= t.rifles or not t.prompted then
         local east = t.sold == t.east
         local where = east and 'East ' or 'West '
@@ -246,7 +270,7 @@ local function host(t, ask, plan)
         wound = function(n, hp)
             assert(n == t.new and not plan[n], 'unexpected wound')
             plan[n] = hp
-            write(t, wound, 'restore', n, hp, plan)
+            t.correct = write(t, wound, 'restore', n, hp, plan, t.ticket ~= nil)
             return true
         end,
         debit = function(player, price)
@@ -282,8 +306,23 @@ local function selected(t, data, active)
         t.callbacks.unselect(player, n)
     end
 end
+local function settled_scenery(t)
+    if t.verify then
+        t.delay = t.delay - 1
+        if t.delay == 0 then
+            local verify = t.verify
+            t.verify = nil
+            local ok, count = pcall(verify)
+            log(t, 'craters ' .. (ok and 'placed ' or 'not confirmed ') .. tostring(count):sub(1, 80))
+        end
+    end
+end
 local function tick(t)
-    if not t.callbacks or not t.deploy then
+    if not t.deploy then
+        return
+    end
+    settled_scenery(t)
+    if not t.callbacks then
         return
     end
     if not t.paid then
@@ -347,25 +386,100 @@ local function install(t)
         'no ObjectUnselected'
     )
 end
+local function archive(t, label, packet)
+    if label == 'begin' then
+        t.first = packet
+    elseif label == 'battle' then
+        t.checked = true
+    else
+        assert(label == 'closing' and t.checked and t.sold == t.east, 'incomplete hold')
+        local pair = { opening = t.first, report = packet }
+        assert(t.rule.valid(pair, t.field, 0, t.runtime.util), 'invalid hold')
+        local function stage(key, value)
+            bootstrap.empty(t.link, key)
+            local text = t.rule.encode(value, t.ticket, t.field, t.runtime.util)
+            assert(t.link.KV_Set(key, text) == true and t.link.KV_Get(key) == text, 'lost June line')
+        end
+        stage('c3.start', pair.opening)
+        stage('c2.out', pair.report)
+        log(t, 'hold reported ' .. t.ticket)
+    end
+end
+local function rifles(t, label)
+    assert(occupant(t) == t.rifles, 'missing company')
+    local hp = require('V2.Turn').strength(PGGame, t.rifles)
+    log(
+        t,
+        label .. ' manned ' .. t.paid.id .. ' rifles=' .. t.rifles .. ' strength=' .. string.format('%.17g', hp)
+    )
+    return hp
+end
+-- Only between the stock Begin callback and our opening receipt. Check
+-- the *whole* graph before writing and read it back even on refusal.
+local function correct(t, packet)
+    local w = t.paid
+    local current = t.seat.manned(packet, w.id)
+    if current.hp == w.hp then
+        return packet
+    end
+    assert(t.sold == t.east and t.correct and not t.attempted, 'unplanned correction')
+    t.attempted = true
+    local strength = rifles(t, 'before')
+    local supply = beach.balances(false, 1, true)
+    local accepted, reason = pcall(t.correct, w.id, w.hp)
+    log(t, 'correction ' .. (accepted and 'accepted' or 'failed ' .. tostring(reason):sub(1, 90)))
+    assert(supply == beach.balances(false, 1, true), 'correction cost')
+    assert(rifles(t, 'after') == strength, 'garrison hurt')
+    local after = assert(report(t, 'readback'), 'short correction')
+    local measured = t.seat.manned(after, w.id)
+    if not accepted or measured.hp ~= w.hp then
+        log(t, 'damage NOT restored exactly; observe only')
+    end
+    return after
+end
+local function first_census(t, packet)
+    assert(not t.opening, 'repeated Begin')
+    t.opening = true
+    if t.ticket then
+        sample(t, 'begin', occupant(t))
+        packet = correct(t, packet)
+    end
+    local ok, captured = pcall(t.seat.begin, packet)
+    if not ok then
+        -- manned() accepted THIS exact packet immediately above. Only the
+        -- still-full paid work may differ; never mask another census error.
+        assert(t.attempted and tostring(captured):find('wrong damage', 1, true), tostring(captured))
+        log(t, 'strict damage failed; continue census')
+    else
+        assert(captured[t.paid.id] and captured[t.paid.id].occupied, 'empty opening')
+    end
+    t.begin = true
+    return packet
+end
 local function inspect(t, label)
     assert(t.closed and t.paid and t.rifles and not t.stopped, 'no manned receipt')
     local packet = assert(report(t, label), 'short battle')
     if label == 'begin' then
-        local captured = t.seat.begin(packet)
-        assert(captured[t.paid.id] and captured[t.paid.id].occupied, 'empty opening')
-        t.begin = true
+        packet = first_census(t, packet)
     else
         assert(t.begin, 'missed Begin')
         t.rule.fieldworks(packet, t.field, t.runtime.util)
     end
     if label ~= 'closing' then
-        assert(occupant(t) == t.rifles, 'missing company')
-        log(t, label .. ' manned ' .. t.paid.id .. ' rifles=' .. t.rifles)
+        rifles(t, label)
+    end
+    if t.ticket then
+        archive(t, label, packet)
     end
     log(t, label .. ' complete')
 end
 local function scenery(t, frame)
     local ran, ok, count = pcall(scatter, t, frame)
+    if ran and ok and type(count) == 'function' then
+        t.verify, t.delay = count, 10
+        log(t, 'craters pending')
+        return
+    end
     log(
         t,
         'craters ' .. (ran and ok and 'placed ' or 'not confirmed ') .. tostring(ran and count or ok):sub(1, 80)
@@ -380,6 +494,9 @@ local function setup(t, frame, read, links, baseline, seat, ask, plan)
     t.runtime, t.link = frame.runtime, frame.link
     t.rule = t.runtime.modules[1].rule
     t.field = t.rule.receiving(frame.cfg, t.runtime.util)
+    if t.field.remember then
+        t.ticket = frame.ticket .. '_B'
+    end
     for n, w in pairs(seat.works) do
         log(t, 'captured ' .. w.line)
         if math.abs(w.x - 980) < 1 and math.abs(w.rawY - 14020) < 1 then
@@ -401,9 +518,60 @@ local function setup(t, frame, read, links, baseline, seat, ask, plan)
         run(t, inspect, label)
     end
 end
+-- A native hold must be read before any order. No callbacks, sale, wound,
+-- placement or requisition are armed in this VM. Consume the tag even on error.
+local function revisit(t, link, read, links, tag)
+    assert(link.KV_Del('hold.ticket') == true, 'spent hold')
+    local ticket = assert(tag:match('^(R19_[1-9]%d*)_B$'), 'bad hold')
+    local rt, _, cfg = bootstrap.start(require, 'carry')
+    assert(cfg.occupation and cfg.verdun and cfg.remember and #tag <= 32, 'not a hold')
+    local rule, util = rt.modules[1].rule, rt.util
+    t.rule, t.runtime, t.link, t.read, t.links, t.baseline = rule, rt, link, read, links, {}
+    local function take(key, label, field)
+        local text = link.KV_Get(key)
+        assert(link.KV_Del(key) == true, 'lost hold report')
+        return rule.decode(text, label, field, util)
+    end
+    local first = take('hold.first', ticket, cfg)
+    local last = take('hold.last', ticket, cfg)
+    local sites = rule.southward(first, last, cfg, util)
+    local field = rule.receiving(cfg, util)
+    local opening = take('c3.first', tag, field)
+    local closing = take('c3.last', tag, field)
+    assert(rule.valid({ opening = opening, report = closing }, field, 0, util), 'bad June hold')
+    local before, actor, _, age = beach.balances(true, 1, true)
+    local funds = PGGame.Get_Player_Supply(actor)
+    t.field = util.copy(field)
+    t.field.previous, t.field.age = field.previous + 1, age
+    log(t, 'native supply=' .. before)
+    local pristine
+    return function(label)
+        assert(t.deploy and not t.stopped and not t.callbacks, 'not a fresh deployment')
+        if label == 'pristine' then
+            local seen = assert(report(t, 'native'), 'short hold')
+            local count, healed = rule.repeat_visit(closing, seen, field, age, util)
+            pristine = seen
+            log(t, 'matched ' .. tag .. ' works=' .. count .. ' healed=' .. healed)
+            scenery(t, { cfg = cfg, sites = sites })
+        elseif label == 'settled' then
+            -- Later French deployment may already differ; log it separately.
+            local later = assert(report(t, 'later'), 'short update')
+            rule.settled_hold(pristine, later, t.field, util)
+            local amount, player = beach.balances(true, 1, true)
+            assert(actor == player and PGGame.Get_Player_Supply(player) == funds, 'unexpected German debit')
+            log(t, 'hold complete supply=' .. amount)
+            show('July hold checked / exit')
+        else
+            assert(label == 'restore', 'do not Begin')
+        end
+    end
+end
 return function()
     local t = {}
     return {
+        revisit = function(...)
+            return revisit(t, ...)
+        end,
         setup = function(...)
             local ok, inspect_order = pcall(setup, t, ...)
             if not ok then

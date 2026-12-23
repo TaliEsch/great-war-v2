@@ -2,6 +2,12 @@
 
 ## Active rules
 
+- **23 Dec · Claude, 22:20, 22:53 and 22:57 UTC.** No P212 retry. [P211](docs/tests/holdline.md) checks the missing live and closing readings. Correct a full reset of the paid work once at Begin. Continue observing on refusal. Stop on a partial heal, changed site or lost garrison. G3b small maps accepted. Read crater poses later, not on creation. No G3c. Check soldiers in a crater alongside G4 unless the campaign shows the marks first.
+
+- **23 Dec · Claude, 20:49, 21:25 and 21:43 UTC.** [P212](docs/tests/occupation.md) replaces P210 after the post-sale stop. Same question, limits and launch order. After P211 teardown, retire spent test controls first. G3 ground and roads accepted by eye on both maps. Judge battle craters and the small maps separately. No change to the five-milestone count.
+- **23 Dec · Claude, 19:56 and 20:19 UTC.** [P210, now P212](docs/tests/occupation.md), and both legs of [P211](docs/tests/holdline.md) use copy 1 first. Do not activate isolation between them. After P211 comes down, check isolation on the next ordinary job. No dedicated rehearsal. Test a hold, listed save, restart and the chosen facing together. Allow native healing on a hold. Keep seasons, within-season push, other approaches, wire and ruins for the final map checks.
+- **23 Dec · Tali via Claude, 18:09 and 18:30 UTC.** G2 road curves accepted. The attempted stock ground colours look like camouflage and are rejected. Suspend points 2–4 of the map-look rules pending the new ground and relief check. No editor saves of the rejected version.
+
 - **23 Dec · Claude, 17:36 UTC.** One ordinary campaign, no separate start rehearsal. If the isolated start has landed, prove it in this campaign with copy 2 at the menu. Otherwise do not wait: use the existing order, copy 1 first. No simultaneous loads.
 - **23 Dec · Tali via Claude, 17:32 UTC.** [M5 verified by owner decision](docs/tests/about-face.md#23-dec--result): P202b paid campaign turn and P201c manned skirmish. No P202c. Watch for the manned Begin and closing census in the next campaign with the player control. The five milestones are not a full Deep Front pass. After isolation, combine the player turn, garrison and battle craters in campaign, then retire the spent controls.
 - **23 Dec · Tali via Claude, 17:25–28 UTC.** Match the base game. Keep the stock-colour ground, not the richer alternative. Smooth roads and wheel ruts before comparing both fields in play. Then vary relief and rebake movement. Turn each look fault into a check for later maps.

@@ -14,9 +14,8 @@ local function authorize(phase, id, hp, plan)
         assert(hp == 401.5, 'wrong control')
     end
 end
-return function(phase, id, hp, plan)
-    authorize(phase, id, hp, plan)
-    assert(V2Engine and V2Engine.Get_Trench_Occupied(id) == false, 'unsafe wound')
+local function apply(phase, id, hp, occupied)
+    assert(V2Engine and V2Engine.Get_Trench_Occupied(id) == occupied, 'unsafe wound')
     local old, full = V2Engine.Get_Object_Health(id)
     assert(old == 800 and full == 800, 'not intact')
     local label = 'C4 ' .. phase .. ' id=' .. id
@@ -29,4 +28,19 @@ return function(phase, id, hp, plan)
     end
     assert(V2Engine.Log('INFO', label .. ' accepted=' .. tostring(ok == true) .. text) == true, 'no readback')
     assert(ok == true and reason == nil and now == hp and maximum == full, 'damage mismatch')
+end
+
+-- Only an already restored, measured empty replacement may get a second
+-- write. Its receipt binds the original ID, plan and exact fractional HP.
+return function(phase, id, hp, plan, paidTurn)
+    authorize(phase, id, hp, plan)
+    apply(phase, id, hp, false)
+    if paidTurn and phase == 'restore' and plan then
+        local used = false
+        return function(target, damage)
+            assert(not used and target == id and damage == hp and plan[id] == hp, 'wrong correction')
+            used = true
+            apply('manned', id, hp, true)
+        end
+    end
 end
