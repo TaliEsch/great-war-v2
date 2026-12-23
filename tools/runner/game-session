@@ -13,6 +13,7 @@ for item in editor-slot-2 editor-slot-1 game; do
     [[ ${args[1]} == -n && ${args[2]} == -o && ${args[3]} == "$D/$item.lock" ]] || exit 2
     parent=$(awk '/^PPid:/{print $2}' "/proc/$parent/status")
 done
+unset TWWF_GUARD_B TWWF_GUARD_L TWWF_GUARD_K TWWF_GUARD_X TWWF_GUARD_Q TWWF_GUARD_NOLOCK
 unset TWWF_GUARD_U TWWF_GUARD_S TWWF_GAME_ACTIVE TWWF_ACF TWWF_FIXTURES RGM_MODS RGM_STATE
 [[ $# -ge 2 && $1 == --mod && $2 == /* && -f $2 && ! -L $2 ]] || exit 2
 zip=$2; shift 2
@@ -244,7 +245,10 @@ trap 'echo "game stopped: interrupt"; exit 75' INT TERM HUP
 snapshot=1
 staged=1
 "$D/real-game-mod" install "$zip"
-if [[ $mode == --save-fixture ]]; then "$D/game-fixture" import "$name" "$zip" >/dev/null; echo "fixture import: $name verified"; fi
+if [[ $mode == --save-fixture ]]; then
+    "$D/game-fixture" verify "$name" "$zip" >/dev/null
+    echo "listed fixture: $name verified"
+fi
 admit
 if [[ $mode == --load-check ]]; then
     "$D/game-extension" install "$run" "$expected"
@@ -287,7 +291,7 @@ launched=0
 echo 'game ended: closed'
 if [[ $mode == --capture-fixture ]]; then
     admit
-    if "$D/game-fixture" capture "$name" "$zip" >/dev/null; then
+    if TWWF_KEEP_MANUAL=1 "$D/game-fixture" capture "$name" "$zip" >/dev/null && "$guard" register "$name" >/dev/null; then
         echo "fixture capture: $name verified for $expected"
     else echo 'fixture unavailable'; exit 6; fi
 fi

@@ -1,5 +1,11 @@
 # Binding V2 checks · 19 Dec 2026
 
+## New runs
+
+From 23 Dec 12:43 UTC, agree on the question, evidence and few decisive stops before a graded run. A short dispatch and evaluator agreement suffice for ordinary tests. Reserve formal contracts for milestones and releases. One scripted check of kit, pin, helpers and save for ordinary starts, not separate header and launch sign-offs. Keep Claude’s independent check for each of the five milestones. Do not change kits during a process.
+
+Combine independent checks where possible. Grade each separately. Log missed details and continue unless safety, scope or the remaining measurement depends on them. Never turn missing evidence into a pass. Safety, startup stops, custody, loader exclusion, booking and cleanup still bind. Claude’s isolated stock trials need only short notes and earn no credit.
+
 **Non-trivial decision? Answer in one line.** Who decides (lead within plan, Claude for process and priorities, owner for big direction, publishing, spending, Steam or logins)? Riskiest assumption (cheapest yes/no check first, logs before probes)? What stops us (time box, shrink or cut)? What evidence (one link to a run or log, not a study)? Authority is not permission.
 
 1. **Done = independently verified in the real game.** Mod loaded, feature exercised and visibly demonstrated. P worker and separate evaluator agree criteria before the run. Evaluator checks report against text, frames and logs, fails missing/failed criteria and alone may promote. Lead coordinates, not grades. No simulated, editor or launch-only credit. [Play rules](../workers/README.md).

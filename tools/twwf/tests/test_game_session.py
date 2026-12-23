@@ -65,10 +65,18 @@ echo log-capture; [[ ${FAIL:-} != logs ]]""",
         self.fake("steam", "echo launch >>events")
         self.fake("game-markers", ":")
         self.fake("real-game-mod", 'echo "$1" >>events; [[ $1 != "${FAIL:-}" ]]')
-        self.fake("game-fixture", 'echo "$1" >>events; [[ $1 != "${FAIL:-}" ]]')
+        self.fake(
+            "game-fixture",
+            '[[ $1 != capture || ${TWWF_KEEP_MANUAL:-} == 1 ]] || exit 2; echo "$1" >>events; [[ $1 != "${FAIL:-}" ]]',
+        )
         self.fake(
             self.home / "setup/twwf-userdata-guard.sh",
             """echo "$1" >>events
+if [[ $1 == register ]]; then [[ $# == 2 && $2 == DF-1916-05-19-32 ]] || exit 2; fi
+for key in K X B L Q NOLOCK; do
+  var=TWWF_GUARD_$key
+  [[ ! -v $var ]] || exit 3
+done
 if [[ $1 == snapshot ]]; then touch "$TWWF_GUARD_S.ok"; fi
 [[ $1 != "${FAIL:-}" ]]""",
         )
@@ -152,7 +160,7 @@ exit 1""",
     def test_order(self):
         result, events = self.play()
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(events, ["snapshot", "install", "launch", "capture", "remove", "restore", "check"])
+        self.assertEqual(events, ["snapshot", "install", "launch", "capture", "register", "remove", "restore", "check"])
         self.assertIn("restoration confirmed", result.stdout)
         self.assertIn("peak Tctl (mC): 92625", result.stdout)
 
@@ -540,10 +548,27 @@ wait "$child"
         self.assertNotIn("restoration confirmed", result.stdout)
         self.assertTrue((self.root / ".game-run-active").exists())
 
-    def test_relative_import(self):
-        result, events = self.play(entry="../GreatWar/real-game-run", mode="--save-fixture")
+    def test_no_launch_on_failed_verification(self):
+        result, events = self.play(mode="--save-fixture", FAIL="verify")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual(events, ["snapshot", "install", "verify", "remove", "restore", "check"])
+
+    def test_failed_registration_does_not_sell_a_capture(self):
+        result, events = self.play(FAIL="register")
+        self.assertEqual(result.returncode, 6)
+        self.assertEqual(events[-5:], ["capture", "register", "remove", "restore", "check"])
+        self.assertNotIn("fixture capture:", result.stdout)
+
+    def test_failed_capture_does_not_register(self):
+        result, events = self.play(FAIL="capture")
+        self.assertEqual(result.returncode, 6)
+        self.assertEqual(events[-4:], ["capture", "remove", "restore", "check"])
+
+    def test_relative_kept_load(self):
+        overrides = {"TWWF_GUARD_" + k: "other" for k in ("K", "X", "B", "L", "Q", "NOLOCK")}
+        result, events = self.play(entry="../GreatWar/real-game-run", mode="--save-fixture", **overrides)
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(events, ["snapshot", "install", "import", "launch", "remove", "restore", "check"])
+        self.assertEqual(events, ["snapshot", "install", "verify", "launch", "remove", "restore", "check"])
 
     def test_no_bypass(self):
         with (self.root / "editor-slot-1.lock").open("w") as lock:
