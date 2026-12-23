@@ -1,5 +1,6 @@
 # V2 · campaign observer, relief and forward defence
 ## Interface
+- [Battle Craters](Craters.lua), offline pilot only. Once per fresh deployment after works settle, bind `place = Craters({game=PGGame,server=PGServer,fresh=stillDeploying},carry,util)`. `stillDeploying()` must exclude tactical loads. Call `place({cfg=cfg,state=state}, ...)` with the current campaign’s earlier confirmed Bezonvaux/Ornes Carry settlements only, never May Map 02. Returns `true, holes` or `false, fault`.
 - `Hooks.billing(rt,root,event)` dispatches through Core. Return a payment only on a new armed → central or paid → allies transition. Never pay from restored requests. The isolated [Upkeep adapter](../MapScripts/V2_Upkeep.lua) confirms both wallets before dispatching `confirmed`.
 - `Hooks.briefing(rt,root,event)` dispatches only shown, closed and ready through Core. Return the phase and at most one request name to the isolated Bread entry. Do not infer payment.
 - Offline only: `Reserve.install(rt,manager,Picket.reader(host,report),active)` on one fresh tactical commander before purchases. Single enabled `block` rule; give the host the same `blockData` as `cfg`. No live entry in this module.
@@ -11,6 +12,7 @@
 - `Config.lua` sets default-off enablement, schema and budgets. Log uses `log_prefix` (default `V2 memory `).
 - `tools/check` exercises `tools/lua/front_memory.lua`; `tools.observer` adds private stock sources.
 ## Invariants
+- Recompute a union from complete Begin/closing pairs. Only new HP loss on the same firing trench counts, excluding the July test wound. Each loss selects at most one nearby patch (<2500 units); shared positions differ by exactly 22400 Y. No guessing from a missing row, no additional save data.
 - Match a single paid German regular to its still untouched deployment handle and both roster records. No focus, assignment or combat. Only fresh May 1916 campaign defence on the selected leaf; enforce German ownership of both points and guarded HQ. Sample visible spotted infantry and armour only. Exclude manual attack rows by handle; missing anchors or stale purchases decline just this allocation.
 - Only the strategic VM uses `V2_State`. Never infer shared globals or use a profile as storage.
 - Tactical: private config copy, single module, new round-0 Store. INIT → deployment (setup) → EVENTS → live. `phase` rejects unexpected transitions before stock; invoke its optional continuation after stock. Ignore nested samples; close on error or end.
@@ -28,6 +30,7 @@
 - Two observer destinations. Commission permits one lock per checked town until T+2 or capture. Never use an effect ID supplied by a save.
 
 ## Side effects
+- Craters has no live entry. If invoked, skip occupied patches and request three stock neutral decorations per clear patch, at most four patches on either leaf. Stop on uncertain creation or readback; partial scenery can remain. Never retry or remove. No terrain edits or scripted cover.
 - Install once per fresh VM. Only the two manager methods are wrapped. In active mode offer one new list with one safe firing trench, once. Shadow mode never changes a target. Forward both stock calls and results once; faults in the reader fall back, stock errors propagate. Report assignment and reservation separately; neither proves occupation.
 - Battle forwards validated slot data to the adapter for display. Stop the owned timer on close; no subscriptions, receipt, persistence or effects.
 - The strategic variant extends the freshly loaded stock entry's local campaign-ID table with one V2 key for event eligibility. Calls its original Main once; no stock file or API changes.
