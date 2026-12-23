@@ -1,0 +1,342 @@
+-- Real rules and two simulated deployments. No field entry imports the order.
+local function points(first, other, there)
+    local rows = { { point = 0, links = {} }, { point = 1, links = {} } }
+    if other then
+        rows[first + 1].links[1] = { id = other, point = there }
+    end
+    return rows
+end
+local function field(s, fixture, reverse)
+    local trench, g, _, one, two = fixture.work_fixture(0, 0)
+    local p = reverse and two or one
+    local list = { [p.id] = p }
+    g.Get_Object_By_ID = function(id)
+        return list[id]
+    end
+    s.player, s.game, s.trench, s.list = p, g, trench, list
+    s.seat =
+        { side = reverse and 'F2' or 'F1', heading = reverse and 'south' or 'north', player = p.id, works = {} }
+    local base = reverse and 'FIRING_TRENCH_ADVANCED' or 'FIRING_TRENCH_BASIC'
+    s.from = base .. (reverse and '_03' or '')
+    s.to = base .. (reverse and '' or '_03')
+    s.oldAngle, s.newAngle = 269.97802734375, 90.022003173828125
+    if reverse then
+        s.oldAngle, s.newAngle = s.newAngle, s.oldAngle
+    end
+    list[31] = trench(31, s.from, 100, 800)
+    list[31].owner, list[31].facing, list[31].hp, list[31].Damaged = p, s.oldAngle, 401.5, true
+    list[30] = trench(30, s.from, -1820, 800)
+    list[30].owner, list[30].facing, list[30].hp = p, s.oldAngle, 800
+    list[32] = trench(32, 'TRENCH_CONNECTOR_02C_02', -860, 800)
+    list[33] = trench(33, 'TRENCH_CONNECTOR_01_02', 1060, 800)
+    list[34] = trench(34, 'TRENCH_CONNECTOR_01_05', -2780, 800)
+    g.Collect_Objects_In_Range_Of_Point = function(set, x)
+        set.objects = { list[x > 0 and 33 or x < -2000 and 34 or 32] }
+    end
+    g.Get_Player_Currency = function()
+        return s.funds
+    end
+    g.Get_Player_Supply = function()
+        return s.funds
+    end
+end
+local function network(s)
+    local function link(id)
+        local a, b = s.left, s.right
+        if not a or not b then
+            return points()
+        end
+        local function point(n)
+            local north = s.list[n].facing < 180
+            if n == a then
+                return north and 1 or 0
+            end
+            return north and 0 or 1
+        end
+        local other = id == a and b or a
+        if s.fault == 'lost link' and s.sales > 0 and id == a then
+            return points()
+        end
+        return points(point(id), other, point(other))
+    end
+    s.engine.Get_Trench_Links = link
+    local function work(id)
+        local ref = s.list[id]
+        local tag = ref.name:match('ADVANCED') and 'A' or 'B'
+        if ref.facing < 180 then
+            tag = tag .. '03'
+        end
+        local rows = link(id)
+        local peers = {}
+        for _, endPt in ipairs(rows) do
+            for _, edge in ipairs(endPt.links) do
+                peers[#peers + 1] = { peer = edge.id }
+            end
+        end
+        return {
+            id = id,
+            tag = tag,
+            side = s.seat.side,
+            flags = ref.Damaged and '011' or '001',
+            occupied = false,
+            x = ref.x,
+            rawY = ref.y,
+            angle = ref.facing,
+            hp = ref.hp,
+            maximum = 800,
+            connections = s.carry.ends(id, rows, s.util, tag):sub(2),
+            peers = peers,
+        }
+    end
+    s.left, s.right = 30, 31
+    s.census = function()
+        if s.sales > s.accepted then
+            s.scans = s.scans + 1
+            if s.clock < 10 then
+                error('early scan')
+            end
+            if s.clock < 12 or s.fault == 'short' then
+                return
+            end
+        end
+        local result = { [s.left] = work(s.left), [s.right] = work(s.right) }
+        if s.fault == 'moved' and s.sales > 0 then
+            result[s.right].rawY = 799
+        end
+        return result
+    end
+    s.seat.works = s.census()
+end
+local function writes(s, confirm)
+    local e, list = s.engine, s.list
+    e.Get_Object_Health = function(id)
+        return list[id].hp, 800
+    end
+    e.Get_Trench_Occupied = function()
+        return s.occupied
+    end
+    e.Remove_Structure = function(id)
+        confirm(id == s.right or id == s.left)
+        list[id].expired = true
+        list[id] = nil
+        if id == s.right then
+            s.right = nil
+        else
+            s.left = nil
+        end
+        s.sales = s.sales + 1
+        if s.fault == 'refund' then
+            s.funds = s.funds + 1
+        end
+        return true
+    end
+    e.Check_Structure_Placement = function(name, player)
+        confirm(player == s.player.id)
+        if s.fault == 'blocked' and name == s.to then
+            return false, 'blocked', 7
+        end
+        return true, 'Success', 0
+    end
+    s.server.Request_Create_Structure = function(player, name, x, y, angle, charge, free)
+        confirm(player == s.player and not charge and free and y == 800)
+        s.requests = s.requests + 1
+        if s.fault == 'refuse' and name == s.to then
+            return nil, 'declined'
+        end
+        if s.fault == 'unclear' then
+            return nil
+        end
+        confirm((name == s.to and angle == s.newAngle) or (name == s.from and angle == s.oldAngle))
+        local id = 40 + s.requests
+        local ref = s.trench(id, name, x, y)
+        ref.facing, ref.owner, ref.hp = angle, player, 800
+        list[id] = ref
+        if x == 100 then
+            s.right = id
+        else
+            s.left = id
+        end
+        if s.fault == 'occupied' then
+            s.occupied = true
+        end
+        return ref
+    end
+    e.Set_Object_Health = function(id, hp)
+        s.wounds = s.wounds + 1
+        confirm(list[id].hp == 800 and hp == 401.5)
+        list[id].hp, list[id].Damaged = hp, true
+        return true
+    end
+    s.misc.GiveTacticalSupply = function(player, amount)
+        confirm(player == s.player and amount == -1 and s.clock >= 12)
+        s.bills = s.bills + 1
+        if s.fault ~= 'debit' then
+            s.funds = s.funds + amount
+        end
+    end
+end
+local function setup(t, reverse, fault)
+    local s = {
+        carry = t.carry,
+        util = t.util,
+        engine = {},
+        server = {},
+        misc = {},
+        funds = 2,
+        clock = 0,
+        stops = 0,
+        offers = 0,
+        occupied = false,
+        accepted = 0,
+        sales = 0,
+        requests = 0,
+        wounds = 0,
+        bills = 0,
+        scans = 0,
+        fault = fault,
+    }
+    field(s, t.fixture, reverse)
+    network(s)
+    writes(s, t.confirm)
+    s.human = function(player)
+        return player == s.player and fault ~= 'ai'
+    end
+    s.stop = function(reason)
+        s.stops, s.reason = s.stops + 1, reason
+    end
+    s.guard = function(locked)
+        return not (locked and fault == 'unlocked')
+    end
+    s.misc.StartTacticalStrategicGameEvent = function(card)
+        s.offers = s.offers + 1
+        s.card = card
+    end
+    s.changed = function(id, w, turned)
+        t.confirm((id == 30 or id == 31) and (w.id == s.left or w.id == s.right))
+        s.accepted, s.turned = s.accepted + 1, turned
+        return true
+    end
+    local actions = t.turn.open(true, s, s.seat, s.carry, t.para, t.util)
+    s.actions = actions
+    s.select = function(id)
+        actions.select(s.player.id, id or 31)
+    end
+    s.choose = function(button)
+        actions.answer(s.card, 'V2_REVERSE_' .. button)
+    end
+    s.buy = function()
+        s.choose('TURN')
+        s.choose('TURN_CONFIRM')
+    end
+    s.wait = function(n)
+        for _ = 1, n do
+            s.clock = s.clock + 1
+            actions.tick()
+        end
+    end
+    return s
+end
+local function orders(t, reverse)
+    local s = setup(t, reverse)
+    s.select(99)
+    s.actions.select(333, 31)
+    s.occupied = true
+    s.select()
+    s.occupied = false
+    t.confirm(s.offers == 0 and s.stops == 0)
+    s.select()
+    s.choose('KEEP')
+    s.choose('KEEP_CONFIRM')
+    t.confirm(s.sales == 0 and s.offers == 1 and s.card == 'V2_REVERSE_PARAPET')
+    s.select()
+    s.buy()
+    s.wait(9)
+    t.confirm(s.sales == 1 and s.wounds == 1)
+    t.confirm(s.bills == 0 and s.scans == 0)
+    s.wait(2)
+    t.confirm(s.scans == 2 and s.bills == 0)
+    s.wait(1)
+    t.confirm(s.accepted == 1 and s.turned and s.bills == 1 and s.funds == 1)
+    s.clock = 0
+    s.select(30)
+    s.buy()
+    s.wait(12)
+    s.select(31)
+    s.select(s.right)
+    t.confirm(
+        s.offers == 3 and s.sales == 2 and s.wounds == 1 and s.bills == 2 and s.accepted == 2 and s.stops == 0
+    )
+end
+local function restoration(t, confirm)
+    for _, fault in ipairs({ 'blocked', 'refuse' }) do
+        local s = setup(t, true, fault)
+        s.select()
+        s.buy()
+        s.wait(30)
+        confirm(s.sales == 1 and s.wounds == 1 and s.accepted == 1 and s.turned == false and s.bills == 0)
+        confirm(s.requests == (fault == 'refuse' and 2 or 1) and s.list[s.right].name == s.from)
+    end
+end
+local function faults(t, confirm)
+    for _, fault in ipairs({
+        'ai',
+        'unlocked',
+        'occupied',
+        'unclear',
+        'short',
+        'lost link',
+        'moved',
+        'refund',
+        'debit',
+    }) do
+        local s = setup(t, false, fault)
+        s.select()
+        s.buy()
+        s.wait(35)
+        confirm(s.stops == 1 and s.accepted == 0 and s.bills == (fault == 'debit' and 1 or 0))
+        if fault == 'unclear' or fault == 'occupied' then
+            confirm(s.requests == 1 and s.wounds == 0)
+        end
+    end
+end
+local function cancels(t, confirm)
+    for _, interrupt in ipairs({ 'unselect', 'check', 'switch', 'close', 'spend', 'manned', 'order' }) do
+        local s = setup(t, false)
+        s.select()
+        if interrupt == 'unselect' then
+            s.actions.unselect(s.player.id, 31)
+        elseif interrupt == 'check' then
+            s.choose('TURN_CONFIRM')
+        elseif interrupt == 'switch' then
+            s.select(30)
+        elseif interrupt == 'close' then
+            s.actions.close()
+        elseif interrupt == 'spend' then
+            s.funds = 3
+        elseif interrupt == 'manned' then
+            s.occupied = true
+        else
+            s.choose('KEEP')
+        end
+        s.buy()
+        s.wait(35)
+        confirm(s.sales == 0 and s.bills == 0)
+    end
+end
+return function(confirm, fixture, source)
+    local carry, _, rt, lib = fixture.mechanic('carry', source)
+    local t = {
+        confirm = confirm,
+        fixture = fixture,
+        carry = carry,
+        util = rt.util,
+        para = lib('Mechanics/parapet'),
+        turn = lib('Turn'),
+    }
+    confirm(not t.turn.open(false) and not t.turn.open(nil))
+    orders(t, false)
+    orders(t, true)
+    restoration(t, confirm)
+    faults(t, confirm)
+    cancels(t, confirm)
+end

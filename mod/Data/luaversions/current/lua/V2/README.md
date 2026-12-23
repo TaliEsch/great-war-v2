@@ -1,5 +1,8 @@
 # V2 · campaign observer, relief and forward defence
 ## Interface
+- Offline `Turn.open(enabled,host,handover,carry,parapet,util)`: disabled unless true. Fresh deployment only: `select/unselect(playerID,id)`, `answer(event,button)`, `tick()`, `close()`. Supply confirmed captures by current ID as `handover.works`, human `player` ID, `side` and field `heading` north/south. Only measured Basic/Advanced base ↔ 03 poses.
+- Inject `game/server/engine/misc/human`, immutable `census()` of Carry roster works keyed by ID including reciprocal peers (nil only for known short scan), `guard(locked)` proving deployment and, when locked, exclusive inputs through `changed(oldID,measuredWork,turned) → true` or terminal `stop(reason)`. No entry, saves or AI. No activation before live selection, repeated card, exclusion and restoration proof.
+- An approved empty work sells once. Rebuild or restore on definite refusal that callback. Preserve damage. Require settled reciprocal ends and both unchanged wallet reads at +10..30 before one debit; no retries on ambiguity. Sale is irreversible; stop can leave a gap.
 - `Hooks.billing(rt,root,event)` dispatches through Core. Return a payment only on a new armed → central or paid → allies transition. Never pay from restored requests. The isolated [Upkeep adapter](../MapScripts/V2_Upkeep.lua) confirms both wallets before dispatching `confirmed`.
 - `Hooks.briefing(rt,root,event)` dispatches only shown, closed and ready through Core. Return the phase and at most one request name to the isolated Bread entry. Do not infer payment.
 - Offline only: `Reserve.install(rt,manager,Picket.reader(host,report),active)` on one fresh tactical commander before purchases. Single enabled `block` rule; give the host the same `blockData` as `cfg`. No live entry in this module.
@@ -20,8 +23,7 @@
 - `stock added/success/expired/failed` are diagnostic only, never receipts or reducer inputs.
   All nine subscriptions are required on a new game; registration failure disables the observer.
 - Only new games register signals. Schema 3 rejects older roots.
-- Invalid, unreadable or out-of-round ownership signals disable ownership subscribers for
-  this campaign. Core rejects off-round ownership on dispatch. Cleanup survives.
+- Invalid, unreadable or out-of-round ownership signals disable ownership subscribers for this campaign. Core rejects off-round ownership on dispatch. Cleanup survives.
 - Dispatch is ordered; a reducer exception disables its slot. An invalid load disables V2.
 - Core routes by intent kind. Only `region` is supported: observer edges on contiguous rounds or one paid site on a same-round strategic build.
 - Cleanup precedes new requests. A write-enabled store requires a function adapter.
@@ -31,10 +33,8 @@
 - Install once per fresh VM. Only the two manager methods are wrapped. In active mode offer one new list with one safe firing trench, once. Shadow mode never changes a target. Forward both stock calls and results once; faults in the reader fall back, stock errors propagate. Report assignment and reservation separately; neither proves occupation.
 - Battle forwards validated slot data to the adapter for display. Stop the owned timer on close; no subscriptions, receipt, persistence or effects.
 - The strategic variant extends the freshly loaded stock entry's local campaign-ID table with one V2 key for event eligibility. Calls its original Main once; no stock file or API changes.
-- `ignored` logs use a known signal kind or `unknown`, never raw malformed input.
-- Changes only VM state and subscriptions, with bounded log fields; no filesystem access.
+- `ignored` logs use a known signal kind or `unknown`, never raw malformed input. Changes only VM state and subscriptions, with bounded log fields; no filesystem access.
 - Candidate traces include the ordered source and advance round, not a claim of a live effect.
-- Receipt mode requests one dialog for the first valid candidate with `data.receipt==true`,
-  in stable region order. Reserve `receipt_attempted` before calling `show_receipt(fromID,toID)`; do not retry on error or accept a receipt-mode save in silent mode (or vice versa).
+- Receipt mode requests one dialog for the first valid candidate with `data.receipt==true`, in stable region order. Reserve `receipt_attempted` before calling `show_receipt(fromID,toID)`; do not retry on error or accept a receipt-mode save in silent mode (or vice versa).
 - No gameplay write adapter in the observer. Commission instead sets `effects` for one named lock and three signals. False add rolls back. Uncertain add or failed removal retains a cleanup obligation.
 - The engine's actual save, signal and cleanup behaviour is unverified. See `docs/OBSERVER.md`.
