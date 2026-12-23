@@ -1,0 +1,186 @@
+-- In the create callback the Building set can still contain dead end caps.
+-- Check returned works and known sockets directly. Independently census the
+-- whole field in deployment, retaining IDs and measurements, not references.
+local links = require('MapScripts.V2_TESTLinks')
+local rule = require('V2.Mechanics.carry')
+local runtime = { modules = { { rule = rule } }, util = require('V2.Util') }
+local companies = require('MapScripts.V2_TESTCompanies')
+local function equal(before, after)
+    for id, row in pairs(before) do
+        assert(after[id] == row, 'changed building ' .. id)
+    end
+end
+local function item(id, name, x, y, role)
+    return string.format('%d %s %.17g %.17g %s', id, name, x, y, role or '-')
+end
+local function ends(t, phase)
+    local key, outside = links(phase, runtime, t.sites)
+    local expected = t.sites[2].tag == 'B03' and '0:0/1:1' or '1:0/0:1'
+    if phase == 'centre' or phase == 'west' then
+        expected = phase == 'centre' and '' or '1:0'
+    end
+    assert(key == expected and outside == '', 'changed joints')
+end
+local function work(t, w, id, tag, x, y, angle, side, flags)
+    local hp, maximum = V2Engine.Get_Object_Health(id)
+    local row = rule.row(id, tag, side, flags, V2Engine.Get_Trench_Occupied(id), x, y, angle, hp, maximum)
+    t.log(row)
+    local state = w.hp == 800 and '001' or '011'
+    assert(row == rule.row(w.id, w.tag, 'F1', state, false, w.u, w.v, w.angle, w.hp, 800), 'changed work')
+end
+local function read(t, w, ref)
+    local fresh = ref ~= nil
+    ref = ref or PGGame.Get_Object_By_ID(w.id)
+    assert(ref and PGGame.Is_Object_Valid(ref), 'missing direct work')
+    local function record(id, tag, x, y, ...)
+        if fresh then
+            -- One engine snap per creation, always against the request, never the last snap.
+            assert(math.abs(x - w.x) <= 0.04 and math.abs(y - t.y) <= 0.04, 'placement offset')
+            w.u, w.v = x, y
+        end
+        work(t, w, id, tag, x, y, ...)
+    end
+    t.read(nil, nil, false, nil, record, ref)
+end
+local function direct(t, phase, fresh)
+    for _, w in ipairs(t.sites) do
+        if w.id then
+            read(t, w, fresh and w == fresh.site and fresh.ref or nil)
+        end
+    end
+    ends(t, phase)
+end
+local function gap(t)
+    for _, i in ipairs({ 1, 3 }) do
+        local w = t.sites[i]
+        read(t, w)
+        assert(links('roster', runtime, { w }) == '#', 'still attached')
+    end
+end
+-- One observation on the next tick after a failed order. A new socket ID
+-- is a defect even if the replacement happens to occupy the same position.
+local function trace(t)
+    local function visit(id, name, x, y, role)
+        if y < 0 and name:find('TRENCH') then
+            t.log('stopped ' .. item(id, name, x, y, role))
+        end
+    end
+    local status =
+        t.read(-20000, 20000, true, visit, { record = function() end, inventory = t.bare, keys = {} })
+    t.log('stopped scan ' .. status)
+    -- Read both flanks before the potentially missing centre (diagnostics only).
+    links('stopped', runtime, { t.sites[1], t.sites[3], t.sites[2] })
+end
+local function verify(t, rows, kind)
+    for id, row in pairs(rows) do
+        local ref = PGGame.Get_Object_By_ID(id)
+        assert(
+            ref and PGGame.Is_Object_Valid(ref) and PGGame.Get_Object_ID(ref) == id,
+            'lost ' .. kind .. ' ' .. id
+        )
+        local actual = item(
+            id,
+            PGGame.Get_Object_Type_Name(ref):upper(),
+            PGGame.Get_Object_X(ref),
+            PGGame.Get_Object_Y(ref)
+        )
+        t.log(kind .. ' ' .. actual)
+        assert(actual == row, kind .. ' moved ' .. actual)
+    end
+end
+-- A same-tick global Building scan could truncate at a deleted French object.
+-- Compare the German player's own set instead, plus known neutral northern ends.
+local function north(t)
+    local set = assert(PGGame.Create_ObjectSet(), 'missing enemy set')
+    PGGame.Collect_Player_Objects(set, t.b)
+    local buildings = {}
+    for ref in PGGame.ObjectSet_Values(set) do
+        local class = PGGame.Get_Object_Classification(ref)
+        if type(class) == 'string' and class:upper() == 'BUILDING' then
+            local id = PGGame.Get_Object_ID(ref)
+            assert(id and not buildings[id] and PGGame.Is_Object_Valid(ref), 'enemy ID')
+            local name = PGGame.Get_Object_Type_Name(ref):upper()
+            if not t.bare[id] and not name:match('^TRENCH_CONNECTOR_') then
+                buildings[id] = item(id, name, PGGame.Get_Object_X(ref), PGGame.Get_Object_Y(ref))
+            end
+        end
+    end
+    equal(t.north, buildings)
+    equal(buildings, t.north)
+    verify(t, t.ends, 'north')
+end
+local function sockets(t)
+    verify(t, t.caps, 'socket')
+    if t.locked then
+        north(t)
+    end
+end
+local function locate(t, x, y)
+    assert(math.abs(y - t.y) <= 1, 'unexpected socket Y')
+    for i, offset in ipairs({ -2880, -960, 960, 2880 }) do
+        if math.abs(x - t.sites[2].x - offset) <= 1 then
+            return i
+        end
+    end
+    error('unexpected socket X')
+end
+local function census(t, phase)
+    t.north, t.ends = {}, {}
+    local keys, found, field, caps, positions = {}, {}, {}, {}, {}
+    for _, w in ipairs(t.sites) do
+        keys[w.id] = w
+    end
+    local function record(id, tag, ...)
+        if keys[id] then
+            work(t, keys[id], id, tag, ...)
+            found[id] = true
+        else
+            assert(tag == 'H' and t.bare[id], 'command changed')
+        end
+    end
+    local function visit(id, name, x, y, role, side)
+        if keys[id] then
+            assert(found[id], 'unknown line member')
+            return
+        end
+        local row = item(id, name, x, y, role)
+        field[id] = row
+        if not t.bare[id] then
+            local connector = name:match('^TRENCH_CONNECTOR_')
+            if y <= 0 then
+                assert(connector, 'extra southern work')
+                local slot = locate(t, x, y)
+                assert(not positions[slot], 'duplicate socket')
+                positions[slot], caps[id] = true, row
+            else
+                assert(connector or side == 'F2', 'unknown northern work')
+                local entries = connector and t.ends or t.north
+                entries[id] = row
+            end
+            if phase ~= 'watch' then
+                t.log(phase .. ' ' .. row)
+            end
+        end
+    end
+    local status = t.read(-20000, 20000, true, visit, { record = record, inventory = t.bare, keys = keys })
+    assert(status == 'none', 'census ' .. status)
+    for id in pairs(keys) do
+        assert(found[id], 'missing work')
+    end
+    assert(t.sites[1].id == t.west and t.sites[3].id == t.east, 'changed neighbour')
+    ends(t, phase)
+    equal(t.bare, field)
+    for i = 1, 4 do
+        assert(positions[i], 'missing socket')
+    end
+    for id in pairs(field) do
+        t.used[id] = true
+    end
+    equal(t.caps, caps)
+    t.caps = caps
+    companies(t.a, function()
+        error('early purchase')
+    end)
+    return t.check(phase)
+end
+return { runtime = runtime, direct = direct, gap = gap, trace = trace, census = census, sockets = sockets }

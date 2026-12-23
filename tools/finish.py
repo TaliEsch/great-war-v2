@@ -7,7 +7,7 @@ import tempfile
 from functools import partial
 from pathlib import Path
 
-from tools.twwf import game_data
+from tools.twwf import breach, game_data
 from tools.twwf import package as pkg
 
 
@@ -57,6 +57,7 @@ def build(*, winner, scale):
         "bread": (pkg.BREAD_GUIDE, pkg.bread_archive, "front_memory"),
         "token": (pkg.TOKEN_GUIDE, pkg.token_archive, "front_memory"),
         "drill": (pkg.DRILL_GUIDE, pkg.drill_archive, "test_drill"),
+        "breach": (breach.GUIDE, breach.archive, "test_breach"),
         "joints": (pkg.JOINTS_GUIDE, partial(pkg.sites_archive, joints=True), "survey"),
         "sites": (pkg.SITES_GUIDE, pkg.sites_archive, "survey"),
         "omit": (pkg.SWITCH_GUIDE, pkg.omit_archive, "test_switch"),
@@ -177,7 +178,7 @@ def _replay(root, reader, winner, scale, lua):
     }
     if winner in controls:
         subprocess.run([lua, "tools/lua/finish.lua", *paths, *controls[winner]], cwd=pkg.ROOT, check=True)
-    if winner in {"upkeep", "commission", "bread", "drill", "recreate", "c2"}:
+    if winner in {"upkeep", "commission", "bread", "drill", "breach", "recreate", "c2"}:
         game_data.check_xml(root, src)
     if winner in {"about", "verdun", "ornes", "recovery", "network", "landing", "c3", "c4", "c6", "c5", "deepfront"}:
         game_data.check_xml(root, src)
@@ -215,6 +216,7 @@ if __name__ == "__main__":
             "sites",
             "joints",
             "drill",
+            "breach",
             "token",
             "bread",
             "commission",

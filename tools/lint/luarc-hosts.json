@@ -46,6 +46,33 @@
     "wound": {
         "V2Engine": "{Log: (fun(level: 'INFO', message: string): boolean?, string?), Get_Object_Health: (fun(id: integer): number?, number|string), Get_Trench_Occupied: (fun(id: integer): boolean?, string?), Set_Object_Health: (fun(id: integer, hp: number): boolean?, string?)}"
     },
+    "breach": {
+        "require": "fun(name: string): any",
+        "Get_Is_Campaign": "fun(): boolean",
+        "Is_Player_Human": "fun(ref: userdata): boolean",
+        "PGGame": "{Is_Object_Valid: (fun(ref: userdata): boolean), Get_Object_ID: (fun(ref: userdata): integer?), Get_Player_Faction: (fun(ref: userdata): string?), Get_Player_Supply: (fun(player: userdata): integer?), Get_Player_Currency: (fun(player: userdata): integer?)}",
+        "V2Engine": "{Log: fun(level: 'INFO', text: string): boolean?, string?}",
+        "Misc": "{ListBoxText_Set_Text: (fun(group: string, row: string, text: string, translate: false)), ListBoxText_Set_Hidden: (fun(group: 'designerTextGroup', hidden: false)), StartTacticalStrategicGameEvent: (fun(name: 'V2_X_RESTORED'))}"
+    },
+    "pivot": {
+        "require": "fun(name: string): any",
+        "V2Engine": "{Get_Trench_Occupied: (fun(id: integer): boolean?, string?), Remove_Structure: (fun(id: integer): boolean?, string?)}",
+        "Misc": "{GiveTacticalSupply: fun(ref: userdata, price: -1)}",
+        "PGServer": "{Request_Create_Structure: (fun(player: userdata, kind: string, x: number, y: number, facing: number, population: false, persistence: true): userdata?, string?)}",
+        "PGGame": "{Is_Object_Valid: (fun(ref: userdata): boolean), Get_Object_ID: (fun(ref: userdata): integer?), Get_Object_By_ID: (fun(id: integer): userdata?), Is_Object_In_State: (fun(ref: userdata, name: 'Dead'): boolean?)}"
+    },
+    "rampart": {
+        "require": "fun(name: string): any",
+        "V2Engine": "{Get_Trench_Occupied: (fun(id: integer): boolean?, string?), Get_Object_Health: (fun(id: integer): number?, number|string)}",
+        "PGGame": "{Create_ObjectSet: (fun(): userdata), Collect_Player_Objects: (fun(set: userdata, player: userdata)), ObjectSet_Values: (fun(set: userdata): (fun(): userdata?)), Get_Object_Classification: (fun(ref: userdata): string?), Is_Object_Valid: (fun(ref: userdata): boolean), Get_Object_ID: (fun(ref: userdata): integer?), Get_Object_By_ID: (fun(id: integer): userdata?), Get_Object_Type_Name: (fun(ref: userdata): string?), Get_Object_X: (fun(ref: userdata): number?), Get_Object_Y: (fun(ref: userdata): number?)}"
+    },
+    "volley": {
+        "require": "fun(name: string): any",
+        "Register_Global_Signal": "fun(kind: 'ObjectHealthChanged', fn: function): userdata?",
+        "PGServer": "{Is_Target_Within_Company_Firing_Range: fun(shooter: userdata, target: userdata): boolean?}",
+        "V2Engine": "{Get_Trench_Occupied: (fun(id: integer): boolean?, string?)}",
+        "PGGame": "{Is_Object_Valid: (fun(ref: userdata): boolean), Get_Object_ID: (fun(ref: userdata): integer?), Get_Object_By_ID: (fun(id: integer): userdata?), Get_Object_Type_Name: (fun(ref: userdata): string?), Get_Object_X: (fun(ref: userdata): number?), Get_Object_Y: (fun(ref: userdata): number?), Get_Object_Facing: (fun(ref: userdata): number?), Get_Object_Classification: (fun(ref: userdata): string?), Get_Object_Owner_Player: (fun(ref: userdata): userdata?), Create_ObjectSet: (fun(): userdata), ObjectSet_Values: (fun(set: userdata): (fun(): userdata?)), Get_Company_From_Object: (fun(ref: userdata): userdata?), Get_Trench_Occupied_By_Company: (fun(ref: userdata): userdata?), Get_Companies_Occupying_Trench: (fun(trench: userdata, set: userdata)), Get_Player_Supply: (fun(ref: userdata): integer?)}"
+    },
     "parapet": {
         "require": "fun(name: string): any",
         "Misc": "{StartTacticalStrategicGameEvent: fun(name: 'V2_TURN_AT_X')}",
