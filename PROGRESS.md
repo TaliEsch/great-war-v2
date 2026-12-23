@@ -146,6 +146,8 @@ No new full mechanic in those 48 hours. [Informational only](OWNER-DECISIONS.md#
 
 ## Known debt
 
+- #624, low. June verifies shell marks nine ticks after creation, July ten. Keep the independently approved P211 seal for the hold, for which marks are optional. Count completed ticks only on the next change and assert the boundary in both deployments. Cover missing, stale and mismatched companies and invalid HP directly in `test_player_turn.lua` too; the manning scenario already stops on lost or hurt rifles.
+
 - [#612](https://github.com/TaliEsch/great-war-v2/pull/612), disposable skirmish only. An incomplete building census can omit the early-company diagnostic. An out-of-tolerance creation can omit its first position and spoil the later fire trace. No loosening for campaign. Keep the independent wallet and occupancy stops and judge from the timed views; neither missing evidence nor an incomplete line is a pass. Do not add a fourth disposable build for these two unlikely diagnostics. Retire this probe after the paid result.
 
 - Master review `afec25c1`: before any installer use, refuse symlink components, restore missing-file rollback on partial upgrades and bound PE section arithmetic (installer owner notified). Leave billing slots and amounts in Hooks until the closed upkeep test is reopened. Unregister the TEST Return frame even on missing engine if that fixture is reused. Neither fixture ships in ordinary play.
