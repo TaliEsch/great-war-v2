@@ -40,6 +40,11 @@ local function entry(env, campaign)
     env.Localize, env.Replace_Tokens = tostring, tostring
     if campaign then
         base()
+        if source then
+            env.PG_Import('Design.InstanceInfo').GetTxtTagInstance = function()
+                return instance
+            end
+        end
         return env.require('MapScripts.V2_TESTBreach')(instance, true)
     elseif dir then
         load(dir .. 'MapScripts/' .. instance .. '.lua', env)
