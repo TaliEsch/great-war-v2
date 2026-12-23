@@ -301,7 +301,7 @@ local function settle(env, field, log, fault)
     return false
 end
 -- A destruction notice can arrive after the native call has returned. It can
--- carry a different, invalid reference (or no object), not the one we sold.
+-- carry the retired handle, a different expired reference or no object.
 local function delayed(env, field, log, fault, old)
     local signal, german = field.signals, field.german
     local info = { Player = german, IsSelected = false }
@@ -316,8 +316,8 @@ local function delayed(env, field, log, fault, old)
         info.IsSelected, info.Object, reason = true, field.digs.west, 'selection changed'
     elseif fault == 'bad commander' then
         info.Player, reason = nil, 'missing signal player'
-    elseif fault == 'reused' then
-        field.ids[old.id] = { id = old.id }
+    elseif fault == 'reused' or fault == 'dead reuse' then
+        field.ids[old.id] = { id = old.id, Dead = fault == 'dead reuse' }
         reason = 'sold ID live'
     end
     if info.IsSelected then
@@ -345,6 +345,7 @@ local postpone = {
     ['bad commander'] = true,
     ['nil release'] = true,
     reused = true,
+    ['dead reuse'] = true,
 }
 local function approve(env, field, log, fault, ref)
     local signal = field.signals
@@ -610,6 +611,7 @@ local stops = {
     ['live release'] = true,
     ['bad commander'] = true,
     reused = true,
+    ['dead reuse'] = true,
     release = true,
     ghost = true,
     foreign = true,
@@ -688,6 +690,7 @@ if order then
         'live release',
         'bad commander',
         'reused',
+        'dead reuse',
         'ghost',
         'foreign',
         'keep',
