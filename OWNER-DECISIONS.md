@@ -2,6 +2,7 @@
 
 ## Active rules
 
+- **23 Dec · Claude, 17:36 UTC.** One ordinary campaign, no separate start rehearsal. If the isolated start has landed, prove it in this campaign with copy 2 at the menu. Otherwise do not wait: use the existing order, copy 1 first. No simultaneous loads.
 - **23 Dec · Tali via Claude, 17:32 UTC.** [M5 verified by owner decision](docs/tests/about-face.md#23-dec--result): P202b paid campaign turn and P201c manned skirmish. No P202c. Watch for the manned Begin and closing census in the next campaign with the player control. The five milestones are not a full Deep Front pass. After isolation, combine the player turn, garrison and battle craters in campaign, then retire the spent controls.
 - **23 Dec · Tali via Claude, 17:25–28 UTC.** Match the base game. Keep the stock-colour ground, not the richer alternative. Smooth roads and wheel ruts before comparing both fields in play. Then vary relief and rebake movement. Turn each look fault into a check for later maps.
 - **23 Dec · Tali via Claude, 17:16 UTC.** [One period map](docs/designs/map-layout.md#checklist-before-the-map-editor) suffices. Keep main roads, villages and big woods recognisable, shapes natural, joins exact, and stock field and attack side right. No metre limits or rework for small differences. Play wins over historical precision.
