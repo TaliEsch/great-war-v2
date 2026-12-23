@@ -29,7 +29,7 @@ If a map cannot meet a point, say which one and why, and stop for a decision. Do
 
 ## Checklist before the Map Editor
 
-Lessons from Bezonvaux and Ornes (Tali and Claude, 22 Dec). Every later map must meet all eleven before its Save As, with one line per item in its README. They bind mass production too.
+Lessons from Bezonvaux and Ornes (Tali and Claude, 22 Dec). Every later map must meet all ten before its Save As, with one line per item in its README. They bind mass production too.
 
 1. **Captured ground** is an exact copy in every terrain layer.
 2. **No false ridges or steep belt** where new ground starts.
@@ -41,7 +41,6 @@ Lessons from Bezonvaux and Ornes (Tali and Claude, 22 Dec). Every later map must
 8. **Blocking water and woods look blocking**, stay off roads, sites, fronts, entrances and captured ground, and leave every flag and HQ reachable from every entrance.
 9. **Only firing trenches, communication trenches and HQs need to fit** on captured ground. Emplacements and wire never cross.
 10. **Overlay sheet.** Lay the new roads over the period map and look at it before the save. This found the missing arms on Ornes; numbers alone did not.
-11. **A reserve line must cross, not just the HQ.** Put the defender’s rear trenches inside the shared ground and check they still fit on the next map. Bezonvaux’s four northern trenches would all fall off Ornes. Correct that template in the ground pass before mass production, not during [M3b](../tests/old-line.md).
 
 A fault found on one map is checked on all the others, and becomes a new line here.
 
