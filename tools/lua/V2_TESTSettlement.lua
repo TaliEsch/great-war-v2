@@ -182,6 +182,9 @@ function settlement.resume(link, onward, receipt, runtime, root, saved, returned
     -- Drop the stamps. No duplicate staging from this VM or another save of it.
     result.before, result.after = nil, nil
     june.before, june.after = nil, nil
+    if result.july then
+        result.july.before, result.july.after = nil, nil
+    end
     return result
 end
 

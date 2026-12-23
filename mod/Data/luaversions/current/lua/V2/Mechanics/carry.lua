@@ -1570,7 +1570,10 @@ function rule.defence(opening, report, cfg, util)
         local old = prior[work.id]
         if work.tag == 'H' then
             local before = command[work.id]
-            assert(same_site(before, work) and before.side == work.side and not dead(work), 'changed command')
+            assert(
+                before and same_site(before, work) and before.side == work.side and not dead(work),
+                'changed command'
+            )
         elseif old then
             assert(same_site(old, work), 'replaced purchase')
             if not dead(work) then

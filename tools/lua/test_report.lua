@@ -1174,12 +1174,48 @@ local function contested(confirm, link, env, log, writes, close)
     return close()
 end
 
+-- The successful return must still be pending after these isolated refusals.
+local function refusals(confirm, env, link, wound)
+    if not (link.ornes and link.again) then
+        return
+    end
+    local function refused(reason, fn, ...)
+        local ok, message = pcall(fn, ...)
+        confirm(not ok and tostring(message):sub(-#reason) == reason, tostring(message))
+    end
+    local capture = env.require('MapScripts.V2_TESTCarry')(nil, nil, nil, nil, nil, 'recovery')
+    local rt = env.require('MapScripts.V2_TESTSettlement').start(env.require, 'carry')
+    local function external(y, side)
+        local function read(_, _, _, visit)
+            visit(120, 'GRID_PLACE_BARBWIRE_00', 0, y, nil, side)
+        end
+        refused('unknown work', capture, link, read, rt, rt.modules[1].data, nil, nil, {})
+    end
+    external(-8000, 'F2')
+    external(8000, 'F1')
+    local function incomplete(_, packet)
+        local function get(key)
+            if key ~= 'm3.open' then
+                return link.KV_Get(key)
+            end
+        end
+        local function take()
+            return true
+        end
+        refused('incomplete July', packet, { KV_Get = get, KV_Del = take }, take)
+    end
+    env.require('MapScripts.V2_TESTLanding')(nil, incomplete)
+    refused('unplanned wound', wound, 'restore', 100, 317.5, { [100] = 401.5 })
+    refused('unexpected batch', wound, 'restore', 101, 317.5, { [101] = 317.5 })
+end
+
 local function rebuild(context, link, log, fault)
     local root, confirm = context.root, context.confirm
     local load, sandbox, restricted = context.host(context.source)
     local env = restricted and restricted:new():get_sandbox_env() or sandbox()
     local finish, tick, close = works(context, env, link, fault)
-    imports(confirm, env, root, context.path, load, true, context.source)
+    local wound = imports(confirm, env, root, context.path, load, true, context.source)
+    refusals(confirm, env, link, wound)
     local function pass(...)
         return ...
     end
@@ -1403,6 +1439,12 @@ local function crossing(context, link, log, settle, boot, saved, requests, fault
         confirm(
             restart and requests() == 3 and link.KV_Get('m3.open') and link.KV_Get('m3.close'),
             table.concat(log, ';', #log - 4)
+        )
+        confirm(
+            not restart.before
+                and not restart.june.before
+                and not restart.july.before
+                and not restart.july.after
         )
         link.july, link.again = false, true
         rebuild(context, link, log)
