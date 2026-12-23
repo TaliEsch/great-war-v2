@@ -1,0 +1,11 @@
+# P124 · Campaign Select stopped before Thionville · 22 Dec UTC
+
+- One isolated RESUMED offline run, 17044257, 50 min, [contract](P124-contract.md) seal `2bbcfb12628c`, 99/99 hashes (97 mod files). Runner 4–28,206–210: starts 03:09:38/03:13:03, focus settled by +8/+2 s, no later loss.
+- No notice at either first view (`start-01`, `restart-01`, after +150); no notice input. Checked manager: none Loaded. One activation and confirmed restart (`start-02/03`); explicit tooltip then V2_TEST ai TACTICAL / AI alone Loaded (`restart-02/03`).
+- Sole server watch armed 03:16:25. Checked Allied Soldier 1916 setup at 03:16:34 with 42:55 left. `auto-campaign-2` mid-fade; `-2-try2` matched. Allied click 03:16:42 was last input (Input_Log_0:21–28).
+- Replay-campaign 16–29: R02c refused all five views 03:16:46–54. `auto-campaign-3` through `-3-try5`: Allies, December 1914 selected, 1916 available, two stars, arrows overlap TEST difficulty text. Preview animated; client frames 2072→2172 (LogFile_0:7955–63). Compare this label offline; cause unknown.
+- No step 3 click or takeover. Flushed STOP 03:16:54. Runner 418–423,483–487: acknowledged, guarded shutdown 75 (not normal exit), client out 03:16:56, drain, peak 68.5°C, mod removed, restoration confirmed with settings retained.
+- Snapshot 03:09:30–03:18:01, exact 67/67 including rotations. InstanceServerLog_Client0:12792–13405 and 13407–14023 through 03:15:28; performance to 03:16. LogFile_0:1–7964 covers client two 03:13:06–03:16:52 only; first client log overwritten, tails unknown.
+- InstanceServerErrorLog_Client0:1422–25 APFINFO twice per start (03:09:41/03:13:07); LogFile_0:669–74 twice at 03:13:12, offline lobby error 3 at 7553. InstanceErrorLog predates run. No current crash or submission indicated.
+- Archive lookup misses: 15 distinct per server, 16 final client; four cursor warnings repeated twice (3759–74). Missing_Textures/Models/Animations 64/63/1 rows, not additive. No observed Lua fault, invalid state/type assertion, timer failure or packet/event loss in retained window.
+- Mod_Log_Client0:16,116–121 indexes tactical entry and difficulty, resolves personalities; no campaign or tactical instance, commander open or paired receipts. No grant, deployment, defence, settlement, End Turn or June evidence. No retry.

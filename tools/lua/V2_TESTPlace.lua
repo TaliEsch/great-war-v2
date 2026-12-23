@@ -37,33 +37,8 @@ local function preview(link, links)
     return sites, rule, cfg.restart or cfg.connected, joined
 end
 
-local function players()
-    assert(not PG.IsLoad and Get_Is_Campaign() == true and Get_Is_Human_Attacker() == true, 'not fresh')
-    assert(Get_Instance_Name():upper() == 'V2_THIONVILLE_EXT_SLICE2_ALLIED_1916', 'wrong field')
-    assert(
-        PGServer.Get_Current_Defender_Strategic_Region() == 32
-            and PGServer.Get_Current_Front_Battle_Count() == 1
-            and PGServer.Get_Current_Front_Age() == 18,
-        'wrong visit'
-    )
-    local a, b = MapData.SideAInfo.PlayerRef, MapData.SideBInfo.PlayerRef
-    assert(a and b and a ~= b and Is_Player_Human(a) == true and Is_Player_Human(b) == false, 'bad players')
-    assert(
-        PGGame.Get_Player_Faction(a) == 'Faction1' and PGGame.Get_Player_Faction(b) == 'Faction2',
-        'bad sides'
-    )
-    return a, b
-end
-
-local function balances()
-    local a, b = players()
-    local function amount(side)
-        local n = PGGame.Get_Player_Supply(side)
-        assert(type(n) == 'number' and n >= 0 and n <= 999999 and n == math.floor(n), 'unknown supply')
-        return tostring(n)
-    end
-    return amount(a) .. '/' .. amount(b), a, b
-end
+local beach = require('MapScripts.V2_TESTBeach')
+local balances = beach.balances
 
 local function sockets(baseline, ends, connectors, count)
     if not baseline then
@@ -93,17 +68,6 @@ local function cap(ends, target, offset)
         end
     end
     return count == 1
-end
-
-local function empty(link, connectors, names)
-    log(link, 'early hq=2 sockets=' .. connectors .. ' work=none')
-    for name, total in pairs(names) do
-        log(link, 'early type ' .. name .. ' ' .. total)
-        if name:find('TRENCH', 1, true) or name:find('WIRE', 1, true) or name:find('FORT_GUN', 1, true) then
-            assert(name == 'TRENCH_CONNECTOR_01_02' or name == 'TRENCH_CONNECTOR_01_05', 'old work')
-        end
-    end
-    assert(names.TRENCH_CONNECTOR_01_02 == 2 and names.TRENCH_CONNECTOR_01_05 == 2, 'not four HQ ends')
 end
 
 local function record(link, rule, id, tag, x, y, angle, side, flags)
@@ -156,7 +120,7 @@ local function scan(link, read, sites, phase, rule, baseline)
         end
     end
     if phase == 'early' then
-        empty(link, connectors, names)
+        beach.empty(link, connectors, names, log)
     end
     return found, exact and sockets(baseline, ends, connectors, count), ends
 end
@@ -276,29 +240,49 @@ local function place(link, read, wound, links, allowance)
     end
 end
 
-return function(read, wound, deploy, links, allowance)
+return function(read, wound, deploy, links, allowance, build_line, snapshot)
     local fill, objective = FillTrenchDataByInstance, SetObjectiveText
     local attempted, inspect = false, nil
+    local lost
+    local function failed(phase, why)
+        pcall(V2Engine.Log, 'INFO', 'C3 ' .. phase)
+        if snapshot then
+            local once = snapshot
+            snapshot = nil
+            pcall(once, V2Engine, read, why)
+        end
+    end
     local function measure(phase)
         if not inspect then
             return false
         end
-        if not pcall(inspect, phase) then
-            pcall(V2Engine.Log, 'INFO', 'C3 ' .. phase .. ' mismatch')
+        local ok, why = pcall(inspect, phase)
+        if not ok then
+            if build_line then
+                inspect = nil
+            end
+            failed(phase .. ' mismatch', why)
             return false
         end
         return true
     end
-    local ready = wound and deploy(measure)
+    local ready = wound and deploy(measure, nil, build_line ~= nil)
     function FillTrenchDataByInstance()
         fill()
         if attempted or type(V2Engine) ~= 'table' then
             return
         end
         attempted = true
-        local ok, inspectPlacement = pcall(place, V2Engine, read, wound, links, allowance)
+        local ok, inspectPlacement = pcall(build_line or place, V2Engine, read, wound, links, allowance)
         if not ok then
-            pcall(V2Engine.Log, 'INFO', 'C3 placement failed')
+            -- Wait for stock to retire any dead end caps before this one
+            -- read-only census. Never try another build on failure.
+            if snapshot then
+                lost = inspectPlacement or 'unknown'
+                pcall(V2Engine.Log, 'INFO', 'M1 build stopped')
+            else
+                failed('placement failed')
+            end
             return
         end
         inspect = inspectPlacement
@@ -307,7 +291,10 @@ return function(read, wound, deploy, links, allowance)
         end
     end
     local function after(...)
-        if ready then
+        if lost then
+            failed('placement failed', lost)
+            lost = nil
+        elseif ready then
             ready()
         elseif inspect then
             measure('deploy')

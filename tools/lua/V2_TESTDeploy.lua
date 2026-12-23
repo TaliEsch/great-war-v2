@@ -1,19 +1,23 @@
 -- C4 and held-field controls. The engine healed P108k between fill and deployment. Spend the first
 -- objective callback even if it arrives out of order. Never schedule our own timer.
-return function(check, begin)
+return function(check, begin, network)
     local phase, tick = GamePhaseStarted_Handler, CTrenchPauseTimer
     if type(phase) ~= 'function' or type(tick) ~= 'function' then
         return function() end
     end
     local active, closed, used, elapsed = false, false, false, nil
-    local events = false
+    local events, armed, battle = false, false, nil
     local function entered(start, ...)
+        if start and armed then
+            battle, armed = 0, false
+        end
         if start and begin then
             pcall(begin)
         end
         return ...
     end
     function GamePhaseStarted_Handler(...)
+        battle = nil
         local data = ...
         local name = type(data) == 'table' and data.PhaseName
         local start = (active or events) and name == 'GAME_PHASE_TACTICAL_BATTLE'
@@ -26,7 +30,13 @@ return function(check, begin)
         return entered(start, phase(...))
     end
     local function completed(...)
-        if active and elapsed then
+        if battle then
+            battle = battle + 1
+            if battle == 60 then
+                battle = nil
+                check('battle')
+            end
+        elseif active and elapsed then
             elapsed = elapsed + 1
             if elapsed == 0 then
                 if not check('restore') then
@@ -34,7 +44,7 @@ return function(check, begin)
                 end
             elseif elapsed == 10 then
                 elapsed = nil
-                check('settled')
+                armed = check('settled') and network
             end
         end
         return ...
@@ -52,6 +62,12 @@ return function(check, begin)
                 -- P118 could not census the first field on setup. Like P120,
                 -- read it after ten stock ticks, before any player input.
                 elapsed = -10
+            elseif network then
+                -- First complete census outside Fill; defer the independent
+                -- ready census and damage request until one stock tick later.
+                if check('pristine') then
+                    elapsed = -1
+                end
             elseif check('restore') then
                 elapsed = 0
             end

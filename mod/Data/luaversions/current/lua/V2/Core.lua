@@ -13,6 +13,7 @@
 ---@field kind string
 ---@field round integer
 ---@field region? string
+---@field faction? integer
 ---@field source? string
 ---@field dest? string
 ---@field object_type? string

@@ -7,6 +7,7 @@ from math import dist, isfinite
 
 from tools.twwf.validation import integer, require, unique
 
+from . import bends, transition
 from . import ted_container as chunks
 from .cpd import CELL_SIZE
 from .ted import BASE, STEP, Terrain
@@ -20,6 +21,8 @@ UINT = struct.Struct("<I")
 # In a TED object component, tag 4014671577 contains the editor transform.
 TRANSFORM = 4014671577
 MIN_KNOTS = 2
+TAPER = 1800
+MAX_WIDTH_STEP = 0.05
 OBJECT, COMPONENT = 125, 141
 
 
@@ -161,40 +164,118 @@ def clip(points, low, high):
     return result
 
 
-def _roads(old, new, join, links, elevation):
-    copied = []
-    tips = {}
+def _continuation(path, join, tip, elevation, source):
+    points = knots(path)
+    edge = join.start + join.offset
+    require(dist(tip[:2], (points[0][0], points[0][1] - join.offset)) < CELL_SIZE, "road mouth mismatch")
+    require(max(p[1] for p in points) == points[-1][1] == join.resume, "approach must end at the join")
+    points = clip(points, edge, join.resume)
+    require(points and points[0][1] == edge, "short approach")
+    width = points[0][-1] if source is None else tip[-1]
+    if source is not None:
+        require(fields(_child(source, 257))[19] == fields(_child(path, 257))[19], "different road texture")
+        require(width > 0 and all(p[3] > 0 for p in points), "road width")
+    moved = [(*tip[:3], width)]
+    for x, y, _z, local_width in points[1:]:
+        w = local_width
+        north = join.move(y)
+        if source is not None:
+            w = width + (w - width) * min(1, (north - tip[1]) / TAPER)
+        moved.append((x, north, elevation(x, north), w))
+    if source is not None:
+        require(abs(moved[1][3] - width) <= width * MAX_WIDTH_STEP, "road width step")
+    return moved
+
+
+def _extend(marks, road, join, elevation):
+    # The stock wheel ruts face south. Keep their lateral separation and
+    # continue them along the new bend, leaving every old knot untouched.
+    x, y, _, w = marks[0]
+    length = 1600  # one trench-grid period past the join, then the old wheel marks fade out
+    tail = clip(road, y, y + length)
+    require(tail and tail[-1][1] == y + length, "short track")
+    dx = x - tail[0][0]
+    require(y == join.start and abs(dx) <= tail[0][3] / 2 and 0 < w < tail[0][3], "track mouth")
+    return [(u + dx, v, elevation(u + dx, v), w) for u, v, _, _ in reversed(tail[1:])] + marks
+
+
+def _aligned(old, new, crossings, join, elevation):
+    copied, links = crossings
+    # A surveyed continuation is already in the correct frame. Either end
+    # may touch the seam. Preserve the authored order (and texture direction).
+    extras = []
+    open_ends = {(i, k) for i, road in copied.items() for k in (0, -1) if road[k][1] == join.start}
+    for i, node in enumerate(new):
+        run = clip(knots(node), join.start, -join.south)
+        if not run:
+            require(i not in links, "missing continuation")
+            continue
+        for j, (x, y, _, w) in enumerate(run):
+            if y < join.resume:
+                run[j] = (x, y, elevation(x, y), w)
+        ends = [k for k in (0, -1) if run[k][1] == join.start]
+        require(len(ends) == int(i in links), "unpaired crossing")
+        if ends:
+            k = ends[0]
+            target = links[i]
+            choices = [(t, h) for t, h in open_ends if t == target]
+            require(len(choices) == 1, "ambiguous inherited mouth")
+            t, h = choices[0]
+            open_ends.remove((t, h))
+            tip = copied[t][h]
+            require(dist(tip[:2], run[k][:2]) < CELL_SIZE and tip[-1] == run[k][-1] > 0, "road mouth mismatch")
+            require(fields(_child(old[t], 257))[19] == fields(_child(node, 257))[19], "different road texture")
+            run[k] = tip
+        extras.append(_spline(node, run))
+    require(not open_ends, "unfinished road")
+    return extras
+
+
+def _roads(old, new, join, recipe, elevation):
+    spec, raw = recipe
+    links = unique((integer(n), integer(m)) for n, m in spec["roads"])
+    tracks = spec.get("tracks")
+    copied = {}
     for i, node in enumerate(old):
         run = clip(knots(node), join.south + join.shift, join.stop)
         if run:
-            shifted = [(x, y - join.shift, z, w) for x, y, z, w in run]
-            copied.append(_spline(node, shifted))
-            tips[i] = shifted[-1][:3]
+            copied[i] = [(x, y - join.shift, z, w) for x, y, z, w in run]
     require(copied, "missing inherited roads")
     extras = []
     require(links.keys() <= set(range(len(new))), "unknown approach")
-    edge = join.start + join.offset
-    for i, node in enumerate(new):
-        points = knots(node)
-        low, high = min(p[1] for p in points), max(p[1] for p in points)
-        if i in links:
-            require(links[i] in tips, "missing inherited road mouth")
-            tip = tips[links[i]]
-            require(dist(tip[:2], (points[0][0], points[0][1] - join.offset)) < CELL_SIZE, "road mouth mismatch")
-            require(high == points[-1][1] == join.resume, "approach must end at the join")
-            points = clip(points, edge, join.resume)
-            require(points and points[0][1] == edge, "short approach")
-            moved = [(*tip, points[0][-1])]
-            for x, y, _z, w in points[1:]:
-                north = join.move(y)
-                moved.append((x, north, elevation(x, north), w))
-            extras.append(_spline(node, moved))
-        elif high > edge:
-            # Only roads wholly on the old side of the seam can be replaced by the donor.
-            require(low >= join.resume, "unpaired crossing")
-            extras.append(node)
+    mouths = {}
+    if not join.offset:
+        require(not tracks, "unexpected track extension")
+        extras = _aligned(old, new, (copied, links), join, elevation)
+    else:
+        for i, node in enumerate(new):
+            if i in links:
+                target = links[i]
+                require(target in copied, "missing inherited road mouth")
+                source = old[target] if tracks is not None else None
+                mouths[i] = _continuation(node, join, copied[target][-1], elevation, source)
+                extras.append(_spline(node, mouths[i]))
+            else:
+                ys = [p[1] for p in knots(node)]
+                if max(ys) > join.start + join.offset:
+                    require(min(ys) >= join.resume, "unpaired crossing")
+                    extras.append(node)
     require(extras, "missing new roads")
-    return copied + extras
+    if tracks is not None:
+        for i, k in unique((integer(n), integer(m)) for n, m in tracks).items():
+            require(i in copied and k in mouths and i not in links.values(), "missing track")
+            copied[i] = _extend(copied[i], mouths[k], join, elevation)
+    if raw is not None:
+        lines = [knots(node) for node in extras]
+        ends = [road[k] for road in copied.values() for k in (0, -1) if not join.offset and road[k][1] == join.start]
+        keep = bends.finish(lines, spec["routes"], raw, elevation, mouths=ends)
+        extras = [_spline(extras[i], lines[i]) for i in keep]
+    return [_spline(old[i], points) for i, points in copied.items()] + extras
+
+
+def splines(terrain):
+    """Read the ordered path nodes without rewriting the enclosing TED group."""
+    return _paths(terrain)[1]
 
 
 def _paths(terrain):
@@ -202,25 +283,39 @@ def _paths(terrain):
     return grid, _child((257, _child(grid, 257)), 9)
 
 
-def advance(old, base, spec):
-    """Advance farther than the nominal join while keeping all shared samples and authored north."""
+def advance(old, base, spec, survey=None):
+    """Join a surveyed continuation directly or extend an earlier overlap by whole rows."""
     rows = old.shape[0]
     require(base.shape == old.shape and base.palette == old.palette, "incompatible ground")
-    require(isinstance(spec, dict) and spec.keys() == {"rim", "shift", "resume", "extra_rows", "roads"}, "scene recipe")
+    require(
+        isinstance(spec, dict)
+        and spec.keys() - {"tracks", "routes"} == {"rim", "shift", "resume", "extra_rows", "roads"},
+        "scene recipe",
+    )
+    require(
+        (survey is not None) == ("routes" in spec) and (survey is None or isinstance(spec["routes"], dict)),
+        "survey road plan",
+    )
     rim = integer(spec["rim"], 1, rows // 2)
     shift = integer(spec["shift"], rim + 1, rows - 2 * rim - 1)
     stop = rows - rim - shift
     resume = integer(spec["resume"], stop + 1, rows - rim - 1)
     # Find the original join from the length of the common suffix supplied by the recipe.
-    offset = integer(spec["extra_rows"], 1, shift - 1)
-    delta = shift - offset
-    for key, grid in old.layers.items():
-        require(
-            grid[rim + delta : rows - rim].tobytes() == base.layers[key][rim : stop + offset].tobytes(),
-            "wrong shared end",
-        )
-    field = Terrain(base.reframe(offset=offset, seam=stop, resume=resume))
+    offset = integer(spec["extra_rows"], 0, shift - 1)
+    if offset == 0:
+        field = Terrain(base.with_shared_end(old, rim=rim, shift=shift, resume=resume))
+    else:
+        delta = shift - offset
+        for key, grid in old.layers.items():
+            require(
+                grid[rim + delta : rows - rim].tobytes() == base.layers[key][rim : stop + offset].tobytes(),
+                "wrong shared end",
+            )
+        field = Terrain(base.reframe(offset=offset, seam=stop, resume=resume))
 
+    if survey is not None:
+        require(isinstance(spec.get("tracks"), list), "missing track plan")
+        field = transition.join(field, *survey[:2], stop - 1, resume)
     join = Join.for_grid(rows, spec)
 
     def altitude(x, y):
@@ -228,7 +323,13 @@ def advance(old, base, spec):
         return float(field.heights[BASE][j, i]) * STEP
 
     grid, roads = _paths(field)
-    paths = _roads(_paths(old)[1], roads, join, unique((integer(n), integer(m)) for n, m in spec["roads"]), altitude)
+    paths = _roads(
+        splines(old),
+        roads,
+        join,
+        (spec, survey[2] if survey is not None else None),
+        altitude,
+    )
     groups = list(field.groups)
     groups[1] = chunks.streams(_replace(grid, 257, _replace((257, _child(grid, 257)), 9, paths)[1]))
     groups[2] = _scenery(old, field, join, altitude)
