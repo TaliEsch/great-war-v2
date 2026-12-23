@@ -1981,7 +1981,7 @@ class FinishTest(unittest.TestCase):
             self.assertEqual(package.readback(received[0]), package.landing_files(rev))
 
     def assert_setup_win(self, third, replay, entry, request, added):
-        with ZipFile(added) as archive:
+        with ZipFile(package.WORK / added) as archive:
             self.assertEqual(archive.read("INSTALL.md"), Path("docs/tests/setup-win.md").read_bytes())
         scripts = package.LUA + "MapScripts/"
         self.assertEqual(
