@@ -781,7 +781,18 @@ end
 local helpers = dofile('tools/lua/test_report.lua')(nil)
 if remember then
     live(helpers)
-    for _, fault in ipairs({ 'late release', 'may', 'june', 'full', 'lost', 'reset', 'late', 'debit', 'late German', 'late French' }) do
+    for _, fault in ipairs({
+        'late release',
+        'may',
+        'june',
+        'full',
+        'lost',
+        'reset',
+        'late',
+        'debit',
+        'late German',
+        'late French',
+    }) do
         live(helpers, fault)
     end
     print('Holdline: two reports, cold reload, free native reconstruction with new IDs (doubles only)')

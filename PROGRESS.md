@@ -122,7 +122,7 @@ No new full mechanic in those 48 hours. [Informational only](OWNER-DECISIONS.md#
 
 | Feature | Idea / priority | Built | In-game verified | In daily 0.13 |
 |---|---|---|---|---|
-| Deep Front: sliding battlefield, trenches and ground | MUST | [Thionville](docs/tests/advance.md#first-placement--20-dec) advanced one star and placed one intact Basic. Damage and continuity unresolved | No | No |
+| Deep Front: sliding battlefield, trenches and ground | MUST | **5/5 milestones.** Trenches and damage carried across a restart in both directions ([P132](docs/tests/old-line.md#23-dec--p132), [P135](docs/tests/verdun.md#23-dec--result)). [P202b](docs/tests/about-face.md#23-dec--result) paid for a turn. Open: [P212](docs/tests/occupation.md) choose and man it in campaign, then [P211](docs/tests/holdline.md) hold it through a save and restart. | No, not as a whole | No |
 | Campaign battle variety: raids, holds, breakthroughs, sieges | MUST | [Offline hold](docs/tests/orders.md) on master; [Stage 8: parked](docs/egm/goldfish/orders/draft8_zoom_out.report.md); [HQ relief](docs/RELIEF.md) | **Yes**, [one optional opening objective](docs/tests/E47.md), not the system | 0.13 |
 | Home-front choices and delayed consequences | MUST | [Bread for Amiens](docs/tests/bread.md) in TEST, [1916 ballot](docs/designs/crises.md) deferred | **Yes**, [both immediate payments](docs/tests/E104.md), not delayed consequences | No |
 | Multi-turn offensive preparation | MUST | Partial: [scouting](docs/tests/intel.md) in TEST; [commitment](docs/designs/preparation.md) offline; depot methods cut | **Yes**, [one Allied scouting choice](docs/tests/E83.md) | No |
