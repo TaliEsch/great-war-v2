@@ -1470,6 +1470,109 @@ function rule.muster(sites, cfg, util, note)
     end
 end
 
+-- A paid reversal after the whole captured line has settled. Bind by the
+-- measured works (not IDs from another battle). The only allowed edit to
+-- either neighbour is its reference to the replacement and the new end.
+---@param rows table<integer,string>
+---@param cfg V2CarryData
+---@param util V2Util
+---@return V2CarryWork[], fun(phase:string, readings:table<integer,string>, replacement:integer)
+function rule.detachment(rows, cfg, util)
+    assert(
+        configured(cfg, util) and cfg.turning and cfg.ornes and cfg.depth <= 2 and not cfg.verdun,
+        'wrong front'
+    )
+    local line, labels, original, occupied = {}, {}, {}, {}
+    local chain = cfg.chain
+    local function near(work, x, y, margin)
+        return math.abs(work.x - x) <= margin and math.abs(work.rawY - y) <= margin
+    end
+    for key, row in pairs(rows) do
+        local work = assert(check(row, cfg, util), 'invalid settled work')
+        assert(not occupied[work.id], 'duplicate work')
+        occupied[work.id] = true
+        original[key] = work
+        local matched = false
+        for i, x in ipairs(chain.x) do
+            -- Identify a site, not a movement. Muster already checked arrival
+            -- against the previous measurement, not these rounded grid points.
+            if near(work, x, chain.y, 0.1) then
+                assert(not matched and not line[i], 'duplicate site')
+                line[i], labels[i], matched = util.copy(work), key, true
+            end
+        end
+    end
+    local function expected(north, staffed, centre, u, v)
+        local w, e = original[labels[1]], original[labels[3]]
+        local a, b = north and 0 or 1, north and 1 or 0
+        local function flank(work)
+            return rule.row(work.id, 'B', 'F1', '001', false, work.x, work.rawY, chain.south, 800, 800)
+        end
+        local tag = north and 'B03' or 'B'
+        local angle = north and chain.north or chain.south
+        local x = rule.row(centre, tag, 'F1', '011', staffed, u, v, angle, 401.5, 800)
+        local west, east = a .. ':' .. w.id .. ':0', b .. ':' .. e.id .. ':1'
+        return {
+            [labels[1]] = flank(w) .. '#0:' .. centre .. ':' .. a,
+            [labels[2]] = x .. '#' .. (north and west .. ',' .. east or east .. ',' .. west),
+            [labels[3]] = flank(e) .. '#1:' .. centre .. ':' .. b,
+        }
+    end
+    assert(line[1] and line[2] and line[3], 'no captured line')
+    local initial = original[labels[2]]
+    for key, row in pairs(expected(false, false, initial.id, initial.x, initial.rawY)) do
+        assert(rows[key] == row, 'not the captured wound')
+    end
+    local function lineup(readings, target, staffed)
+        for key, before in pairs(original) do
+            if before.side == 'F1' then
+                local row = target[key] or before.line
+                local actual = readings[key]
+                if actual and before.tag == 'H' and staffed then
+                    -- The headquarters can acquire its own stock garrison.
+                    actual = actual:gsub('^(%d+|H|F1|%d%d%d|)1|', '%10|')
+                end
+                assert(actual == row, 'line changed')
+            end
+        end
+        for key, row in pairs(readings) do
+            local old = assert(original[key], 'extra work')
+            if old.side == 'F2' then
+                local live = assert(check(row, cfg, util), 'invalid defender')
+                assert(live.id == old.id and live.side == 'F2', 'changed defender')
+            end
+        end
+    end
+    local nextPhase = { offer = 'order', order = 'paid', paid = 'settled', settled = 'begin', begin = 'battle' }
+    local pending, turned = 'offer', nil
+    return line,
+        function(phase, readings, replacement)
+            local wanted = pending
+            pending = ''
+            assert(nextPhase[wanted] or wanted == 'battle', 'spent order')
+            assert(wanted == phase, 'out of turn')
+            local changed = phase ~= 'offer' and phase ~= 'order'
+            local x = assert(check(readings[labels[2]], cfg, util), 'missing centre')
+            assert(x.id == replacement, 'wrong replacement')
+            if phase == 'paid' then
+                assert(not occupied[x.id] and near(x, initial.x, initial.rawY, 0.04), 'bad turn')
+                turned = x
+            end
+            local centre = turned or original[labels[2]]
+            local staffed = phase == 'begin' or phase == 'battle'
+            local target = expected(changed, staffed, centre.id, centre.x, centre.rawY)
+            if phase == 'paid' then
+                -- Direct measurements only for W/X/E; all other contacts
+                -- are due now. Require both rebuilt joints at settlement.
+                for key, row in pairs(target) do
+                    target[key] = row:gsub('#.*$', '#')
+                end
+            end
+            lineup(readings, target, staffed)
+            pending = nextPhase[phase] or ''
+        end
+end
+
 -- This control can account for exactly one inherited scar and one new
 -- isolated firing trench. Recheck both when reloading, not just at Begin.
 local function witnesses(works, cfg)

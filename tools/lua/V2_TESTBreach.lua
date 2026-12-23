@@ -1,6 +1,5 @@
--- One disposable skirmish. No timers, tickets or persisted consent.
+-- One disposable order. No timers, tickets or persisted consent.
 local pivot = require('MapScripts.V2_TESTPivot')
-local restored = 'V2_X_RESTORED'
 local function log(text)
     assert(V2Engine.Log('INFO', 'Breach ' .. text) == true, 'missing receipt')
 end
@@ -39,12 +38,19 @@ local function player(side, human, faction)
     assert(PGGame.Get_Player_Currency(ref) == n, 'different balances')
     return n, ref
 end
-local function check(t, label)
-    assert(not PG.IsLoad and Get_Is_Campaign() == false and Get_Instance_Name() == t.fieldName, 'wrong field')
+local function field(t)
     assert(
-        t.stage == 'setup' or t.deploying and MapData.CurrentModeStringCheck == 'SKIRMISH',
+        not PG.IsLoad and Get_Is_Campaign() == t.campaign and Get_Instance_Name():upper() == t.fieldName,
+        'wrong field'
+    )
+    assert(
+        t.stage == 'setup'
+            or t.deploying and MapData.CurrentModeStringCheck == (t.campaign and 'CAMPAIGN' or 'SKIRMISH'),
         'outside deployment'
     )
+end
+local function check(t, label)
+    field(t)
     local funds, a = player(MapData.SideAInfo, true, 'Faction1')
     local enemy, b = player(MapData.SideBInfo, false, 'Faction2')
     if not t.a then
@@ -60,6 +66,13 @@ local function check(t, label)
     assert(not t.stopped, 'cancelled')
     return funds, a
 end
+local function turn(t)
+    t.stage = 'turning'
+    show('X turning / HOLD INPUT')
+    pivot.replace(t)
+    t.stage, t.wait = 'paid', 0
+    show('X paid 1 / HOLD INPUT / ' .. t.funds)
+end
 local function authorize(t)
     local function survey()
         assert(not t.stopped and t.stage == 'card' and t.funds >= 1, 'no quote')
@@ -67,12 +80,10 @@ local function authorize(t)
     end
     local function commit(read, angle, price)
         assert(read == survey and price == 1 and angle == pivot.north, 'different quote')
-        show('X rehearsal / HOLD INPUT')
-        local ok, why = pcall(pivot.replace, t, false)
+        local ok, why = pcall(turn, t)
         if not ok then
-            return stop(t, why)
+            stop(t, why)
         end
-        t.stage, t.wait = 'rehearsal', 0
     end
     local function status(tag)
         log(tag)
@@ -91,25 +102,29 @@ local function authorize(t)
         prompt(survey)
     end
 end
-local function receipt(t)
-    t.stage = 'receipt'
-    show('X restored / paid 0 / ' .. t.funds)
-    Misc.StartTacticalStrategicGameEvent(restored)
-end
-local function acknowledge(t, data)
-    assert(t.stage == 'receipt' and data.StrategicEvent == restored, 'wrong receipt')
-    local answer = data.ScriptString
-    if not t.checked and answer == 'V2_X_CHECK' then
-        pivot.census(t, 'checked')
-        t.checked = true
+-- The Building iterator can end at a deleted joint. Until +10, rely on
+-- direct IDs. Retry only a short inventory, never an order or a verifier.
+local function settle(t)
+    t.wait = t.wait + 1
+    pivot.watch(t)
+    if t.wait < 10 then
         return
     end
-    assert(t.checked and answer == 'V2_X_CHECK_CONFIRM', 'receipt cancelled')
-    t.stage = 'turning'
-    show('X turning / HOLD INPUT')
-    pivot.replace(t, true)
-    t.stage, t.wait = 'paid', 0
-    show('X paid 1 / HOLD INPUT / ' .. t.funds)
+    local complete = pivot.census(t, 'paid settled')
+    if complete and t.campaign then
+        complete = t.confirm()
+    end
+    if not complete then
+        log('short census +' .. t.wait)
+        if t.wait < 30 then
+            return
+        end
+        assert(not t.campaign, 'short census at tick 30')
+        t.review = true
+    end
+    log('settlement +' .. t.wait)
+    t.stage, t.trace, t.wait = 'ready', nil, nil
+    show((t.review and 'X check line / paid 1 / ' or 'X north / paid 1 / ') .. t.funds)
 end
 local function tick(t)
     if t.stage == 'battle' then
@@ -119,26 +134,20 @@ local function tick(t)
         pivot.damage(t)
         t.stage, t.wait = 'baseline', 0
         show('X measuring / HOLD INPUT')
-    elseif t.stage == 'card' or t.stage == 'receipt' then
+    elseif t.stage == 'card' then
         pivot.census(t, 'watch')
-    elseif t.wait then
+    elseif t.stage == 'paid' then
+        settle(t)
+    elseif t.stage == 'baseline' then
         t.wait = t.wait + 1
-        pivot.census(t, t.wait == 10 and t.stage .. ' settled' or 'watch')
+        pivot.census(t, t.wait == 10 and 'baseline settled' or 'watch')
         if t.wait == 10 then
             t.wait = nil
-            if t.stage == 'baseline' then
-                t.offer()
-            elseif t.stage == 'rehearsal' then
-                receipt(t)
-            else
-                assert(t.stage == 'paid', 'unexpected wait')
-                t.stage, t.trace = 'ready', nil
-                show('X north / paid 1 / ' .. t.funds)
-            end
+            t.offer()
         end
     end
 end
-local function phase(t, data)
+local function onPhase(t, data)
     local name = data.PhaseName
     if name == 'GAME_PHASE_TACTICAL_PRE_BATTLE_INIT' and not t.deploying and not t.init then
         t.init = true
@@ -160,36 +169,39 @@ local function install(t, prepare)
         fill()
         run(t, prepare)
     end
-    function SetObjectiveText(...)
-        setup(...)
+    local function prepared(...)
         t.hud = true
+        return ...
     end
-    function CTrenchPauseTimer(...)
-        timer(...)
+    function SetObjectiveText(...)
+        return prepared(setup(...))
+    end
+    local function elapsed(...)
         if t.stopped and t.trace and not t.busy then
-            local trace = t.trace
-            t.trace = nil
-            pcall(trace, t)
+            t.wait = (t.wait or 0) + 1
+            if t.wait >= 10 then
+                local trace = t.trace
+                t.trace = nil
+                pcall(trace, t)
+            end
         else
             run(t, tick, t)
         end
+        return ...
+    end
+    function CTrenchPauseTimer(...)
+        return elapsed(timer(...))
     end
     function GamePhaseStarted_Handler(data, ...)
-        run(t, phase, t, data)
+        run(t, onPhase, t, data)
         return start(data, ...)
     end
     function ServerTacticalStrategicScriptEvent_Handler(data, ...)
-        if t.stopped or t.busy or (t.stage ~= 'card' and t.stage ~= 'receipt') then
+        if t.stopped or t.busy or t.stage ~= 'card' then
             stop(t, 'unexpected event')
             return signal(data, ...)
         end
         t.busy = true
-        if t.stage == 'receipt' then
-            local accepted, why = pcall(acknowledge, t, data)
-            if not accepted then
-                stop(t, why)
-            end
-        end
         local ok, err = pcall(signal, data, ...)
         t.busy = false
         if not ok then
@@ -197,26 +209,134 @@ local function install(t, prepare)
         end
     end
 end
-return function(instance)
+-- The receiver has already checked the complete settlement. Keep its labels
+-- through the one edit. A dead connector can truncate a same-tick Building
+-- collection, so read all retained works directly in the payment callback.
+local function campaign(t, frame, keys, baseline, ask, plan, scan, describe)
+    local rule, util = frame.runtime.modules[1].rule, frame.runtime.util
+    t.runtime, t.bare, t.caps, t.used = frame.runtime, {}, {}, {}
+    t.inherited, t.ask, t.plan, t.inner = keys, ask, plan, {}
+    for id, row in pairs(baseline) do
+        t.used[id] = true
+        if not row:find(' TRENCH_CONNECTOR_', 1, true) then
+            t.bare[id] = row
+        end
+    end
+    for id in pairs(keys) do
+        t.used[id] = true
+    end
+    local verify, initial, before
+    t.order = function()
+        before = scan('order')
+        verify('order', before, t.sites[2].id)
+    end
+    t.direct = function(old, direct)
+        local current = t.sites[2].id
+        keys[current], keys[old] = assert(keys[old], 'missing X receipt'), nil
+        -- The two shared sockets can be absent until the next census.
+        local function pending(id, tag, x, y, angle, side, flags)
+            return describe(id, tag, x, y, angle, side, flags, id == current or id == t.west or id == t.east)
+        end
+        local rows = direct(keys, pending, before)
+        for key, row in pairs(rows) do
+            if row:match('^%d+|%w+|F2|') then
+                assert(before[key] == row, 'enemy changed during order')
+            end
+            log('joints pending ' .. key .. ' ' .. row)
+        end
+        verify('paid', rows, current)
+        t.debited = function()
+            local after = direct(keys, pending, before)
+            for key, row in pairs(rows) do
+                assert(after[key] == row, 'debit changed works')
+            end
+            log('all works unchanged at debit')
+        end
+    end
+    t.confirm = function()
+        local rows = scan('turned')
+        for key, row in pairs(before) do
+            if not rows[key] and row:match('^%d+|%w+|F1|') then
+                log('short Line ' .. key)
+                return false
+            end
+        end
+        verify('settled', rows, t.sites[2].id)
+        return true
+    end
+    return function(phase)
+        assert(not t.stopped, 'cancelled')
+        local amount = require('MapScripts.V2_TESTBeach').balances(frame.again, frame.visit)
+        local funds = assert(tonumber(amount:match('^%d+')))
+        local french, a = player(MapData.SideAInfo, true, 'Faction1')
+        local german, b = player(MapData.SideBInfo, false, 'Faction2')
+        assert(a == t.a and b == t.b and french .. '/' .. german == amount, 'different accounts')
+        log(phase .. ' supply=currency ' .. amount)
+        local rows = scan(phase)
+        if phase == 'settled' then
+            assert(t.stage == 'setup' and t.deploying and t.hud and t.funds == funds, 'not ready')
+            initial = funds
+            t.sites, verify = rule.detachment(rows, frame.cfg, util)
+            for _, site in ipairs(t.sites) do
+                site.u, site.v = site.x, site.rawY
+            end
+            t.west, t.east, t.y = t.sites[1].id, t.sites[3].id, t.sites[2].v
+            verify('offer', rows, t.sites[2].id)
+            t.offer()
+            return
+        end
+        assert(t.stage == 'battle' and t.rifle and t.funds == initial - 1, 'turn incomplete')
+        assert(funds == initial + 371 or phase == 'begin' and funds == initial - 4, 'wrong bill')
+        verify(phase, rows, t.sites[2].id)
+        log(phase .. ' complete X=' .. t.sites[2].id)
+    end
+end
+
+return function(instance, inherited)
     local t = {
-        fieldName = instance,
+        fieldName = instance:upper(),
+        campaign = inherited == true,
         stage = 'setup',
         log = log,
         show = show,
         read = require('MapScripts.V2_TESTWork'),
     }
+    -- Disposable skirmish observations go to the evaluator. Never wrap a
+    -- mutation, consent, X identity/occupancy or wallet check in this policy.
+    t.observe = function(f, ...)
+        if t.campaign then
+            return f(t, ...)
+        end
+        local ok, why = pcall(f, t, ...)
+        if not ok then
+            t.review = true
+            log('review ' .. tostring(why):sub(-76):gsub('[^%w _.:-]', '?'))
+        end
+    end
     t.check = function(label)
         return check(t, label)
     end
     t.offer = authorize(t)
-    install(t, function()
+    local function prepare()
         assert(t.stage == 'setup' and MapData.UsePLayerTenchData == false, 'unexpected setup')
         t.check('start')
         assert(t.funds >= 1, 'no supply')
         t.begin = require('MapScripts.V2_TESTVolley')(t)
+        if t.campaign then
+            assert(t.order, 'missing receiver')
+            return
+        end
         require('MapScripts.V2_TESTLanding')(t.read, function(_, _, ask, grid)
             pivot.prepare(t, ask, grid)
         end)
         t.stage = 'pristine'
-    end)
+    end
+    if t.campaign then
+        return function(...)
+            return campaign(t, ...)
+        end, function()
+            install(t, prepare)
+        end
+    end
+    install(t, prepare)
 end

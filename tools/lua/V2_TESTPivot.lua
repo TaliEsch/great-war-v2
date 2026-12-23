@@ -6,8 +6,8 @@ local south, north = 269.97802734375, 90.022003173828125
 local function vacant(t, old)
     local live = PGGame.Is_Object_Valid(old)
     assert(live == false or live == true and PGGame.Is_Object_In_State(old, 'Dead') == true, 'sale uncertain')
-    line.gap(t)
-    line.sockets(t)
+    t.observe(line.gap)
+    t.observe(line.sockets)
 end
 local function place(t, index, turn, phase, old)
     local w = t.sites[index]
@@ -30,16 +30,35 @@ local function place(t, index, turn, phase, old)
     assert(ref and PGGame.Is_Object_Valid(ref) and (why == nil or why == ''), 'ambiguous creation')
     local id = PGGame.Get_Object_ID(ref)
     assert(t.runtime.util.integer(id, 1, 2 ^ 31 - 1) and id ~= 32767 and not t.used[id], 'reused ID')
-    t.used[id], w.id = true, id
+    t.used[id], w.id, t.vacant = true, id, false
     line.direct(t, phase, { site = w, ref = ref })
     t.check(phase)
     return true
 end
+local function empty(t)
+    local x = t.sites[2]
+    local id = x.id
+    local ref = PGGame.Get_Object_By_ID(id)
+    assert(ref and PGGame.Is_Object_Valid(ref) and PGGame.Get_Object_ID(ref) == id, 'lost X')
+    local function identity(actual, tag, _, _, _, side)
+        assert(actual == id and tag == x.tag and side == 'F1', 'not our X')
+    end
+    t.read(nil, nil, false, nil, identity, ref)
+    assert(V2Engine.Get_Trench_Occupied(id) == false and not t.stopped, 'unsafe X')
+    return ref
+end
+local function watch(t)
+    empty(t)
+    line.direct(t, 'watch')
+    t.observe(line.sockets)
+    t.check('watch')
+end
 local function damage(t)
     local w = t.sites[2]
-    line.sockets(t)
+    t.observe(line.sockets)
     t.plan[w.id] = 401.5
     t.check('before wound')
+    empty(t)
     wound('restore', w.id, 401.5, t.plan)
     w.hp = 401.5
     line.direct(t, 'wounded')
@@ -48,41 +67,48 @@ end
 local function restore(t, old)
     assert(place(t, 2, false, 'restore', old), 'cannot restore')
     damage(t)
-    line.sockets(t)
+    t.observe(line.sockets)
     t.check('restored')
 end
-local function replace(t, turn)
+local function replace(t)
     line.census(t, 'preflight')
     t.locked = true
-    line.sockets(t)
+    if t.campaign then
+        t.order()
+    end
+    t.observe(line.sockets)
     local id = t.sites[2].id
-    local old = PGGame.Get_Object_By_ID(id)
-    assert(old and PGGame.Is_Object_Valid(old) and PGGame.Get_Object_ID(old) == id, 'lost X')
     t.check('selling ' .. id)
-    assert(V2Engine.Get_Trench_Occupied(id) == false and not t.stopped, 'unsafe sale')
+    local old = empty(t)
     t.trace = line.trace
     local ok, why = V2Engine.Remove_Structure(id)
     t.log('sale ' .. id .. ' accepted=' .. tostring(ok == true))
     assert(ok == true and why == nil, 'sale failed')
+    t.pending, t.vacant = true, true
     t.check('sold')
-    if not turn or not place(t, 2, true, 'north', old) then
+    if not place(t, 2, true, 'north', old) then
         restore(t, old)
-        assert(not turn, 'flip refused; restored')
-        t.locked = false
-        return
+        error('flip refused: restored')
     end
     damage(t)
-    line.sockets(t)
+    t.observe(line.sockets)
+    if t.campaign then
+        t.direct(id, line.all)
+    end
     t.check('debit 1')
+    empty(t)
     Misc.GiveTacticalSupply(t.a, -1)
     t.funds = t.funds - 1
-    line.sockets(t)
+    t.observe(line.sockets)
+    if t.campaign then
+        t.debited()
+    end
     t.check('paid')
     t.locked = false
 end
 local function prepare(t, ask, grid)
     t.runtime = line.runtime
-    t.ask, t.plan, t.used, t.caps = ask, {}, {}, {}
+    t.ask, t.plan, t.used, t.caps, t.inner = ask, {}, {}, {}, {}
     t.sites = { { x = 1460.0234375 }, { x = 3380 }, { x = 5300.03125 } }
     t.y = -9179.9765625
     t.bare = grid(V2Engine, t.read, 'bare', '-7660,-9980', '4820,12420')
@@ -99,4 +125,11 @@ local function prepare(t, ask, grid)
     )
     t.west, t.east = t.sites[1].id, t.sites[3].id
 end
-return { prepare = prepare, damage = damage, replace = replace, census = line.census, north = north }
+return {
+    watch = watch,
+    prepare = prepare,
+    damage = damage,
+    replace = replace,
+    census = line.census,
+    north = north,
+}
