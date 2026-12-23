@@ -1505,11 +1505,17 @@ def _settlement(files, rev, name, helper="Work"):
 def _quote(files, rev, text, prefix):
     card = "Data/XML/V2_Parapet.xml"
     inputs = snapshot(rev, ["mod/" + card, text])
-    files[card] = inputs["mod/" + card].replace(b"TEXT_V2_X_", prefix)
-    require(CSV not in files)
-    labels = fallback_labels(inputs[text])
-    expected = {node.text for node in ET.fromstring(files[card]).iter() if node.text and node.text.startswith("TEXT_")}
-    require(labels.keys() == expected)
+    bind_quote(files, card, inputs["mod/" + card].replace(b"TEXT_V2_X_", prefix), fallback_labels(inputs[text]))
+
+
+def bind_quote(files, card, event, labels, extra=()):
+    """Exactly one tactical card and all of its captions, plus any lobby labels."""
+    require(CSV not in files and card not in files)
+    root = ET.fromstring(event)
+    require(len(root) == 1 and root[0].get("Name") == "V2_TURN_AT_X")
+    expected = {node.text for node in root.iter() if node.text and node.text.startswith("TEXT_")}
+    require(labels.keys() == expected.union(extra))
+    files[card] = event
     files[CSV] = english_table(labels)
     links = ET.fromstring(files[CONFIG])
     group = ET.SubElement(links.find("ModConfig"), "AdditionalGameObjectXMLFiles")
