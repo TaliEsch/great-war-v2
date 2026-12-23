@@ -22,26 +22,17 @@
     <EncyclopediaComponent>
       <ObjectNameTextID>TEXT_V2_REVERSE_TITLE</ObjectNameTextID>
       <ObjectDescriptionTextID>TEXT_V2_REVERSE_DESC</ObjectDescriptionTextID>
+      <!-- Events_Region: Faction 02 also uses this block by default. -->
       <Faction01StrategicEventInfo>
-        <Choice01TitleTextID>TEXT_V2_REVERSE_NORTH</Choice01TitleTextID>
+        <Choice01TitleTextID>TEXT_V2_REVERSE_ENEMY</Choice01TitleTextID>
         <Choice01DescriptionTextID>TEXT_V2_REVERSE_FACE</Choice01DescriptionTextID>
         <Choice01ButtonTextID>TEXT_V2_REVERSE_PAY</Choice01ButtonTextID>
         <Choice01ResultTextID>TEXT_V2_REVERSE_CONFIRM</Choice01ResultTextID>
-        <Choice02TitleTextID>TEXT_V2_REVERSE_KEEP_SOUTH</Choice02TitleTextID>
+        <Choice02TitleTextID>TEXT_V2_REVERSE_OURS</Choice02TitleTextID>
         <Choice02DescriptionTextID>TEXT_V2_REVERSE_SAVE</Choice02DescriptionTextID>
         <Choice02ButtonTextID>TEXT_V2_REVERSE_FREE</Choice02ButtonTextID>
         <Choice02ResultTextID>TEXT_V2_REVERSE_LEAVE</Choice02ResultTextID>
       </Faction01StrategicEventInfo>
-      <Faction02StrategicEventInfo>
-        <Choice01TitleTextID>TEXT_V2_REVERSE_SOUTH</Choice01TitleTextID>
-        <Choice01DescriptionTextID>TEXT_V2_REVERSE_FACE</Choice01DescriptionTextID>
-        <Choice01ButtonTextID>TEXT_V2_REVERSE_PAY</Choice01ButtonTextID>
-        <Choice01ResultTextID>TEXT_V2_REVERSE_CONFIRM</Choice01ResultTextID>
-        <Choice02TitleTextID>TEXT_V2_REVERSE_KEEP_NORTH</Choice02TitleTextID>
-        <Choice02DescriptionTextID>TEXT_V2_REVERSE_SAVE</Choice02DescriptionTextID>
-        <Choice02ButtonTextID>TEXT_V2_REVERSE_FREE</Choice02ButtonTextID>
-        <Choice02ResultTextID>TEXT_V2_REVERSE_LEAVE</Choice02ResultTextID>
-      </Faction02StrategicEventInfo>
     </EncyclopediaComponent>
   </ObjectTypeClass>
 </ObjectTypeList>
