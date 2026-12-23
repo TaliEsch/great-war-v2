@@ -1271,10 +1271,10 @@ local function stars_only(confirm, link, log, settle, boot, saved)
 end
 
 local function corrupt(both, util, closed)
-    for _, entry in ipairs({ 'may', 'june' }) do
+    for _, entry in ipairs({ 'may', 'june', both.july and 'july' or nil }) do
         for _, key in ipairs({ 'before', 'after' }) do
             local copy = util.copy(both)
-            local part = entry == 'may' and copy or copy.june
+            local part = entry == 'may' and copy or copy[entry]
             part[key] = part[key] .. '0'
             closed(copy)
         end
@@ -1284,12 +1284,59 @@ local function corrupt(both, util, closed)
     closed(lost)
 end
 
+-- The live reading is not the settlement. Model another hit, the death of
+-- a witness, and the disappearance of a demolished work from the iterator.
+local function outcome(confirm, rule, field, util, three)
+    local july = util.copy(three.july.root.slots.carry.data)
+    local june = three.june.root.slots.carry.data
+    local function change(id, old, replacement)
+        local report = july.report
+        for i, row in ipairs(report.rows) do
+            if row:match('^' .. id .. '|') then
+                if not replacement then
+                    table.remove(report.rows, i)
+                    report.count = report.count - 1
+                else
+                    local text, n = row:gsub(old, replacement)
+                    confirm(n == 1)
+                    report.rows[i] = text
+                end
+                return
+            end
+        end
+        error('missing July purchase')
+    end
+    local function survivors()
+        local sites = rule.retreat(june, july, field, util)
+        local remaining = {}
+        for _, site in ipairs(sites.works) do
+            if site.y >= 13000 then
+                confirm(site.original.side == 'F2' and site.original.tag == 'B03')
+                remaining[site.original.x] = site.final.hp
+            end
+        end
+        return remaining
+    end
+    change(101, '|317%.5|', '|318|')
+    confirm(not pcall(survivors))
+    change(101, '|318|', '|180.5|')
+    confirm(survivors()[20] == 180.5)
+    change(100, '|001|', '|110|')
+    confirm(not pcall(survivors))
+    change(100, '|800|800#', '|0|800#')
+    local one = survivors()
+    confirm(one[20] == 180.5 and not one[-4300])
+    change(101)
+    confirm(not next(survivors()))
+end
+
 local function crossing(context, link, log, settle, boot, saved, requests, fault)
     local confirm = context.confirm
     local rule, cfg, rt = context.factory.mechanic('carry', context.source)
     local util = rt.util
     cfg.limit, cfg.roster, cfg.controlHP, cfg.recovery = 192, true, 401.5, true
     cfg.shift, cfg.nextY, cfg.northY = cfg.advance, cfg.awayY - cfg.advance, 12420
+    cfg.ornes = link.ornes
     local field = rule.second(cfg, util)
     if fault == 'shell' then
         rebuild(context, link, log, fault)
@@ -1336,6 +1383,7 @@ local function crossing(context, link, log, settle, boot, saved, requests, fault
         local missing = util.copy(three)
         missing.july.before = nil
         closed(missing)
+        outcome(confirm, rule, field, util, three)
         corrupt(three, util, closed)
         local rejected = util.copy(three)
         rejected.july = nil

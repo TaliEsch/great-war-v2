@@ -126,6 +126,16 @@ local function assemble(t, ask, read, keys, inspect, describe)
     end
 end
 
+local function check_clock(link, phase, visit)
+    if phase == 'battle' then
+        local clock = MapData.MainTimer
+        local seconds = clock and Get_Timer_Remaining_Time(clock)
+        log(link, 'battle remaining=' .. tostring(seconds))
+        local latest = visit and 1800 or 1745
+        assert(seconds and seconds >= 1735 and seconds <= latest, 'wrong clock')
+    end
+end
+
 local function receiver(link, read, wound, links, t, ask)
     local before, _, _, age = beach.balances(t.again, t.visit)
     local home = t.cfg.nextX .. ',' .. t.cfg.nextY
@@ -156,18 +166,12 @@ local function receiver(link, read, wound, links, t, ask)
         return rows, extra
     end
     local function verify(phase)
-        if phase == 'battle' then
-            local clock = MapData.MainTimer
-            local seconds = clock and Get_Timer_Remaining_Time(clock)
-            log(link, 'battle remaining=' .. tostring(seconds))
-            local latest = t.visit and 1800 or 1745
-            assert(seconds and seconds >= 1735 and seconds <= latest, 'wrong clock')
-        end
+        check_clock(link, phase, t.visit)
         local rows, extra = scan(phase)
         local after = beach.balances(t.again, t.visit)
         log(link, phase .. ' supply=' .. after)
-        -- The visible reserve is released once. For M3 deduct one French
-        -- Infantry, plus one isolated Basic on the first visit only.
+        -- The visible reserve is released once. Use actual order costs for
+        -- defended visits, otherwise the original M3a purchases.
         local cost = t.cost or (t.cfg.recovery and (t.again and 3 or 5) or 0)
         local release = phase == 'battle' and 375 - cost or 0
         local expected = assert(tonumber(before:match('^%d+'))) + release
