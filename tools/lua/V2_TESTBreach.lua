@@ -1,6 +1,5 @@
 -- One disposable order. No timers, tickets or persisted consent.
 local pivot = require('MapScripts.V2_TESTPivot')
-local restored = 'V2_X_RESTORED'
 local function log(text)
     assert(V2Engine.Log('INFO', 'Breach ' .. text) == true, 'missing receipt')
 end
@@ -70,7 +69,7 @@ end
 local function turn(t)
     t.stage = 'turning'
     show('X turning / HOLD INPUT')
-    pivot.replace(t, true)
+    pivot.replace(t)
     t.stage, t.wait = 'paid', 0
     show('X paid 1 / HOLD INPUT / ' .. t.funds)
 end
@@ -81,19 +80,10 @@ local function authorize(t)
     end
     local function commit(read, angle, price)
         assert(read == survey and price == 1 and angle == pivot.north, 'different quote')
-        if t.campaign then
-            local ok, why = pcall(turn, t)
-            if not ok then
-                stop(t, why)
-            end
-            return
-        end
-        show('X rehearsal / HOLD INPUT')
-        local ok, why = pcall(pivot.replace, t, false)
+        local ok, why = pcall(turn, t)
         if not ok then
-            return stop(t, why)
+            stop(t, why)
         end
-        t.stage, t.wait = 'rehearsal', 0
     end
     local function status(tag)
         log(tag)
@@ -112,21 +102,29 @@ local function authorize(t)
         prompt(survey)
     end
 end
-local function receipt(t)
-    t.stage = 'receipt'
-    show('X restored / paid 0 / ' .. t.funds)
-    Misc.StartTacticalStrategicGameEvent(restored)
-end
-local function acknowledge(t, data)
-    assert(t.stage == 'receipt' and data.StrategicEvent == restored, 'wrong receipt')
-    local answer = data.ScriptString
-    if not t.checked and answer == 'V2_X_CHECK' then
-        pivot.census(t, 'checked')
-        t.checked = true
+-- The Building iterator can end at a deleted joint. Until +10, rely on
+-- direct IDs. Retry only a short inventory, never an order or a verifier.
+local function settle(t)
+    t.wait = t.wait + 1
+    pivot.watch(t)
+    if t.wait < 10 then
         return
     end
-    assert(t.checked and answer == 'V2_X_CHECK_CONFIRM', 'receipt cancelled')
-    turn(t)
+    local complete = pivot.census(t, 'paid settled')
+    if complete and t.campaign then
+        complete = t.confirm()
+    end
+    if not complete then
+        log('short census +' .. t.wait)
+        if t.wait < 30 then
+            return
+        end
+        assert(not t.campaign, 'short census at tick 30')
+        t.review = true
+    end
+    log('settlement +' .. t.wait)
+    t.stage, t.trace, t.wait = 'ready', nil, nil
+    show((t.review and 'X check line / paid 1 / ' or 'X north / paid 1 / ') .. t.funds)
 end
 local function tick(t)
     if t.stage == 'battle' then
@@ -136,25 +134,16 @@ local function tick(t)
         pivot.damage(t)
         t.stage, t.wait = 'baseline', 0
         show('X measuring / HOLD INPUT')
-    elseif t.stage == 'card' or t.stage == 'receipt' then
+    elseif t.stage == 'card' then
         pivot.census(t, 'watch')
-    elseif t.wait then
+    elseif t.stage == 'paid' then
+        settle(t)
+    elseif t.stage == 'baseline' then
         t.wait = t.wait + 1
-        pivot.census(t, t.wait == 10 and t.stage .. ' settled' or 'watch')
+        pivot.census(t, t.wait == 10 and 'baseline settled' or 'watch')
         if t.wait == 10 then
             t.wait = nil
-            if t.stage == 'baseline' then
-                t.offer()
-            elseif t.stage == 'rehearsal' then
-                receipt(t)
-            else
-                assert(t.stage == 'paid', 'unexpected wait')
-                if t.campaign then
-                    t.confirm()
-                end
-                t.stage, t.trace = 'ready', nil
-                show('X north / paid 1 / ' .. t.funds)
-            end
+            t.offer()
         end
     end
 end
@@ -189,9 +178,12 @@ local function install(t, prepare)
     end
     local function elapsed(...)
         if t.stopped and t.trace and not t.busy then
-            local trace = t.trace
-            t.trace = nil
-            pcall(trace, t)
+            t.wait = (t.wait or 0) + 1
+            if t.wait >= 10 then
+                local trace = t.trace
+                t.trace = nil
+                pcall(trace, t)
+            end
         else
             run(t, tick, t)
         end
@@ -205,17 +197,11 @@ local function install(t, prepare)
         return start(data, ...)
     end
     function ServerTacticalStrategicScriptEvent_Handler(data, ...)
-        if t.stopped or t.busy or (t.stage ~= 'card' and t.stage ~= 'receipt') then
+        if t.stopped or t.busy or t.stage ~= 'card' then
             stop(t, 'unexpected event')
             return signal(data, ...)
         end
         t.busy = true
-        if t.stage == 'receipt' then
-            local accepted, why = pcall(acknowledge, t, data)
-            if not accepted then
-                stop(t, why)
-            end
-        end
         local ok, err = pcall(signal, data, ...)
         t.busy = false
         if not ok then
@@ -268,7 +254,15 @@ local function campaign(t, frame, keys, baseline, ask, plan, scan, describe)
         end
     end
     t.confirm = function()
-        verify('settled', scan('turned'), t.sites[2].id)
+        local rows = scan('turned')
+        for key, row in pairs(before) do
+            if not rows[key] and row:match('^%d+|%w+|F1|') then
+                log('short Line ' .. key)
+                return false
+            end
+        end
+        verify('settled', rows, t.sites[2].id)
+        return true
     end
     return function(phase)
         assert(not t.stopped, 'cancelled')
@@ -307,6 +301,18 @@ return function(instance, inherited)
         show = show,
         read = require('MapScripts.V2_TESTWork'),
     }
+    -- Disposable skirmish observations go to the evaluator. Never wrap a
+    -- mutation, consent, X identity/occupancy or wallet check in this policy.
+    t.observe = function(f, ...)
+        if t.campaign then
+            return f(t, ...)
+        end
+        local ok, why = pcall(f, t, ...)
+        if not ok then
+            t.review = true
+            log('review ' .. tostring(why):sub(-76):gsub('[^%w _.:-]', '?'))
+        end
+    end
     t.check = function(label)
         return check(t, label)
     end

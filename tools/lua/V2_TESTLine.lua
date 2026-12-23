@@ -78,6 +78,10 @@ local function inventory(t, read, describe, keys, phase, home, north, baseline)
         visit,
         { record = record, inventory = baseline, keys = keys, verdun = t.cfg.verdun }
     )
+    if phase == 'turned' and status == '?hq' then
+        log(link, 'turned short HQ')
+        return {}, {}, occupied
+    end
     assert(status:sub(1, 1) ~= '?', 'census ' .. status)
     assert(seen.P == home and seen.G == north, 'wrong commands')
     log(link, phase .. ' HQ ' .. seen.P .. ' ' .. seen.G .. ' ends=' .. sockets)

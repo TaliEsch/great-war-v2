@@ -120,8 +120,25 @@ local function terrain(s)
             end
         end
     end
+    s.buildings = function()
+        if s.age < (s.complete or 10) then
+            -- P201b: both HQ controls present, only one of W/X/E.
+            if s.fault == 'hq' then
+                return { s.x }
+            end
+            return { objects[1], objects[2], s.x }
+        end
+    end
     api.Collect_Objects_By_Classification = function(set, class)
         set.objects = {}
+        if class == 'Building' and s.sales > 0 then
+            s.firstScan = s.firstScan or s.age
+            local short = s.buildings()
+            if short then
+                set.objects = short
+                return
+            end
+        end
         for _, ref in pairs(objects) do
             if class == ref.class then
                 table.insert(set.objects, ref)
@@ -163,15 +180,7 @@ local function controls(s)
         s.last = text
     end
     misc.StartTacticalStrategicGameEvent = function(name)
-        if not s.menu then
-            confirm(name == 'V2_TURN_AT_X')
-        else
-            confirm(name == 'V2_X_RESTORED' and not s.release)
-            s.release = function()
-                s.answer('CHECK')
-                s.answer('CHECK_CONFIRM')
-            end
-        end
+        confirm(not s.menu and name == 'V2_TURN_AT_X')
         s.menu = name
     end
     misc.GiveTacticalSupply = function(player, amount)
@@ -192,6 +201,9 @@ local function controls(s)
     end
     s.wait = function(n)
         for _ = 1, n do
+            if s.sales > 0 then
+                s.age = s.age + 1
+            end
             if s.delay then
                 s.delay = s.delay - 1
                 if s.delay == 0 and s.fault ~= 'never joined' then
@@ -226,8 +238,8 @@ local function joints(s, id)
     end
     return points
 end
--- P201a positions and IDs through the first sale. After the gap the
--- identities and timing are synthetic, including a different joint variant.
+-- P201b: retained W/E and outer ends. Repeat the two loose ends, new X
+-- and rebuilt joint IDs. Paid facing and truncated durations are synthetic.
 local function sockets(s, west, east, left, right)
     local objects, y = s.objects, -9179.9765625
     if s.left then
@@ -238,16 +250,16 @@ local function sockets(s, west, east, left, right)
     objects[east] = s.trench(east, 'TRENCH_CONNECTOR_' .. right, 4339.984375, y)
 end
 local function open_gap(s)
-    sockets(s, 2079, 2078, '01_05', '01_02')
+    sockets(s, 1971, 1970, '01_05', '01_02')
     local objects = s.objects
     if s.fault == 'missing end' then
-        objects[2078] = nil
+        objects[1970] = nil
     elseif s.fault == 'not loose' then
-        objects[2079].name = 'TRENCH_CONNECTOR_02C_02'
+        objects[1971].name = 'TRENCH_CONNECTOR_02C_02'
     elseif s.fault == 'duplicate' then
-        objects[2099] = s.trench(2099, objects[2078].name, objects[2078].x, objects[2078].y)
+        objects[2099] = s.trench(2099, objects[1970].name, objects[1970].x, objects[1970].y)
     elseif s.fault == 'moved end' then
-        objects[2079].y = objects[2079].y + 0.001
+        objects[1971].y = objects[1971].y + 0.001
     elseif s.fault == 'outer lost' then
         objects[81] = nil
     end
@@ -263,8 +275,14 @@ local function bridge(s)
         if text:find('Line stopped 82:') or text:find('Breach flank 82 ') then
             s.eastTrace = true
         end
+        if text == 'Line stopped joins 1:0/0:1 outside=0' then
+            s.restored = true
+        end
         if text:find('Breach stopped scan') then
             s.scans = (s.scans or 0) + 1
+        end
+        if text:find('Breach review') or text:find('Breach short census') then
+            s.review = text
         end
         if text:find('Breach loss') then
             s.hit = text
@@ -296,7 +314,7 @@ local function bridge(s)
         return true
     end
     link.Remove_Structure = function(id)
-        s.sales = s.sales + 1
+        s.sales, s.age = s.sales + 1, 0
         confirm(id == s.x.id and not s.x.occupied and s.x.hp == 401.5)
         if s.fault == 'no sale' then
             return nil, 'ERR'
@@ -323,14 +341,37 @@ local function bridge(s)
         if s.fault == 'blocked' and name == 'FIRING_TRENCH_BASIC_03' then
             return false, 'Blocked', 4
         end
-        if s.fault == 'bad preview' and s.sales == 2 then
+        if s.fault == 'bad preview' and s.sales == 1 then
             return nil, 'ERR'
         end
         return true, 'Success', 0
     end
 end
+local function ends(s, y)
+    if s.creates == 3 then
+        s.objects[81] = s.trench(81, 'TRENCH_CONNECTOR_01_02', 499.98046875, y)
+        s.objects[83] = s.trench(83, 'TRENCH_CONNECTOR_01_05', 6260.015625, y)
+        sockets(s, 80, 84, '02C_02', '02C_02')
+    elseif s.sales > 0 then
+        s.delay = s.fault == 'late joints' and 10 or 1
+        s.join = function()
+            local west = 1973
+            sockets(s, west, west + 1, '02C_02', '02C_02')
+            if s.fault == 'moved joint' then
+                s.objects[west].x = 2420
+            elseif s.fault == 'missing joint' then
+                s.objects[west] = nil
+            elseif s.fault == 'paid branch' then
+                s.extra = true
+            end
+        end
+    end
+end
 local function built(s, turn, name, x, y, angle)
     local id = ({ 76, 79, 82 })[s.creates] or (100 + s.creates)
+    if s.sales > 0 then
+        id = 1972
+    end
     if s.sales == 1 and s.fault == 'reuse' then
         id = 76
     end
@@ -344,24 +385,7 @@ local function built(s, turn, name, x, y, angle)
     elseif x == 5300.03125 then
         s.e = ref
     end
-    if s.creates == 3 then
-        s.objects[81] = s.trench(81, 'TRENCH_CONNECTOR_01_02', 499.98046875, y)
-        s.objects[83] = s.trench(83, 'TRENCH_CONNECTOR_01_05', 6260.015625, y)
-        sockets(s, 80, 84, '02C_02', '02C_02')
-    elseif s.sales > 0 then
-        s.delay = 10
-        s.join = function()
-            local west = 2100 + s.sales * 2
-            sockets(s, west, west + 1, '02C_02', '02C_01')
-            if s.fault == 'moved joint' then
-                s.objects[west].x = 2420
-            elseif s.fault == 'missing joint' then
-                s.objects[west] = nil
-            elseif s.fault == 'paid branch' and s.sales == 2 then
-                s.extra = true
-            end
-        end
-    end
+    ends(s, y)
     if turn and s.fault == 'occupied new' then
         ref.occupied = true
     end
@@ -377,7 +401,7 @@ local function create(s, player, name, x, y, angle, cost, persist)
     local turn = name == 'FIRING_TRENCH_BASIC_03'
     confirm(player == s.a and cost == false and persist == true and y == -9179.9765625)
     confirm(angle == (turn and 90.022003173828125 or 269.97802734375))
-    if turn and s.fault == 'refuse' then
+    if turn and (s.fault == 'refuse' or s.fault == 'p201b') then
         return nil, 'blocked'
     end
     if turn and s.fault == 'ambiguous' then
@@ -438,8 +462,12 @@ local function capture(s, turn, bind)
             end
             local plan = { [76] = 401.5 }
             env.require('MapScripts.V2_TESTWound')('restore', 76, 401.5, plan)
-            local function scan()
-                return line.all(keys, describe, labels)
+            local function scan(phase)
+                local rows = line.all(keys, describe, labels)
+                if phase == 'turned' and s.fault == 'second short' and s.age == 10 then
+                    rows[4] = nil
+                end
+                return rows
             end
             s.journey = turn(frame, keys, baseline, ask, plan, scan, describe)
         end)
@@ -451,6 +479,9 @@ local function start(fault, campaign)
     local turn, bind = entry(env, campaign)
     local trench, api, _, a, b = fixture.work_fixture(0, 0)
     a.funds, b.funds = fault == 'poor' and 0 or 80, 70
+    if fault == 'p201b' then
+        a.funds, b.funds = 6650, 11447
+    end
     env.PGGame = api
     local s = {
         fault = fault,
@@ -500,20 +531,11 @@ local function field(fault)
     confirm(s.x.id == 76 and s.w.id == 79 and s.e.id == 82 and s.wounds == 1)
     return s
 end
-local function rehearse(fault)
+local function ready(fault)
     local s = field(fault)
     s.answer('TURN')
     confirm(s.sales == 0 and s.last == 'X turn / 80')
     s.answer('TURN_CONFIRM')
-    return s
-end
-local function ready(fault)
-    local s = rehearse(fault)
-    s.wait(9)
-    confirm(not s.release and s.sales == 1 and s.charges == 0 and s.wounds == 2, s.stop)
-    s.wait(1)
-    confirm(s.release and s.last == 'X restored / paid 0 / 80' and s.x.id == 104 and s.x.hp == 401.5, s.stop)
-    s.release()
     return s
 end
 local function refusals()
@@ -549,17 +571,17 @@ local function refusals()
             s.answer('TURN')
             s.b.currency = 69
         end,
-        occupied = function(s)
+        foreign = function(s)
             s.answer('TURN')
-            s.w.occupied = true
+            s.x.owner = s.b
+        end,
+        changed = function(s)
+            s.answer('TURN')
+            s.x.name = 'FIRING_TRENCH_BASIC_02'
         end,
         centre = function(s)
             s.answer('TURN')
             s.x.occupied = true
-        end,
-        branch = function(s)
-            s.answer('TURN')
-            s.extra = true
         end,
         reentry = function(s)
             s.answer('TURN')
@@ -574,7 +596,7 @@ local function refusals()
         attempt(s)
         s.answer('TURN_CONFIRM')
         s.wait(15)
-        confirm(not s.release and s.sales == 0 and s.charges == 0 and s.creates == 3 and s.wounds == 1, fault)
+        confirm(s.sales == 0 and s.charges == 0 and s.creates == 3 and s.wounds == 1, fault)
     end
 end
 local function interrupted()
@@ -588,118 +610,89 @@ local function interrupted()
         purchase = function(s)
             s.a.funds = 70
         end,
-        drift = function(s)
-            s.x.x = s.x.x + 0.001
-        end,
-        extra = function(s)
-            s.objects[91] = s.trench(91, 'FIRING_TRENCH_BASIC', 100, 0)
-            s.objects[91].owner = s.b
-        end,
-        french = function(s)
-            s.objects[91] = s.trench(91, 'FIRING_TRENCH_BASIC', 100, 9000)
-        end,
-        moved = function(s)
-            s.objects[81].x = 500
-        end,
-        replaced = function(s)
-            s.objects[83].id = 99
-        end,
         occupied = function(s)
             s.x.occupied = true
         end,
-        changed = function(s)
-            s.e.hp = 799
-        end,
-        partial = function(s)
-            s.objects[82] = nil
+        lost = function(s)
+            s.objects[s.x.id] = nil
         end,
     }
     for fault, attempt in pairs(cases) do
-        local s = rehearse(fault)
+        local s = ready(fault)
         s.wait(4)
         attempt(s)
         s.wait(6)
-        confirm(s.stop and not s.release and s.sales == 1 and s.charges == 0 and s.creates == 4, fault)
+        confirm(s.stop and s.sales == 1 and s.charges == 1 and s.creates == 4, fault)
     end
 end
-local function failed_rehearsals()
+local function failed_orders()
+    for _, fault in ipairs({ 'refund', 'still live', 'no sale', 'round', 'reuse', 'enemy spend' }) do
+        local s = ready(fault)
+        s.wait(10)
+        confirm(s.firstScan == 10 and s.scans == 1 and s.eastTrace, fault)
+        local requests = (fault == 'round' or fault == 'reuse') and 4 or 3
+        confirm(s.stop and s.sales == 1 and s.charges == 0 and s.creates == requests, fault)
+    end
+end
+local function observations()
     for _, fault in ipairs({
-        'refund',
-        'still live',
-        'no sale',
-        'round',
-        'reuse',
-        'shaken',
-        'enemy spend',
-        'enemy build',
         'missing end',
         'moved end',
         'not loose',
         'duplicate',
+        'shaken',
         'outer lost',
         'unreadable flank',
+        'enemy build',
+        'never joined',
+        'moved joint',
+        'missing joint',
+        'paid branch',
+        'drift',
+        'occupied flank',
+        'branch',
+        'partial',
+        'moved',
+        'extra',
+        'replaced',
+        'french',
     }) do
-        local s = rehearse(fault)
-        s.wait(10)
-        confirm(s.scans == 1 and s.eastTrace, fault)
-        if fault == 'unreadable flank' then
-            confirm(s.stop and s.stop:find('no links'))
+        local s = field(fault)
+        s.w.occupied, s.extra = fault == 'occupied flank', fault == 'branch'
+        s.answer('TURN')
+        s.answer('TURN_CONFIRM')
+        if fault == 'partial' then
+            s.objects[82] = nil
+        elseif fault == 'moved' then
+            s.objects[81].x = 500
+        elseif fault == 'replaced' then
+            s.objects[83].id = 99
+        elseif fault == 'extra' or fault == 'french' then
+            s.objects[91] = s.trench(91, 'FIRING_TRENCH_BASIC', 100, fault == 'extra' and 0 or 9000)
         end
-        local requests = (fault == 'round' or fault == 'reuse') and 4 or 3
-        confirm(s.stop and not s.release and s.sales == 1 and s.charges == 0 and s.creates == requests, fault)
-    end
-end
-local function failed_joints()
-    for _, fault in ipairs({ 'never joined', 'moved joint', 'missing joint' }) do
-        local s = rehearse(fault)
-        s.wait(9)
-        confirm(not s.stop and not s.release, fault)
-        s.wait(1)
-        confirm(s.stop and not s.release and s.sales == 1 and s.charges == 0, fault)
-    end
-    local s = ready('paid branch')
-    s.wait(10)
-    confirm(s.stop and s.charges == 1 and s.sales == 2 and s.last == 'X STOP / no more orders')
-end
-local function failed_receipts()
-    for _, fault in ipairs({ 'stop', 'stale', 'replay', 'early', 'wrong event' }) do
-        local s = rehearse(fault)
-        s.wait(10)
-        if fault == 'stale' then
-            s.answer('CHECK')
-            s.x.occupied = true
-            s.answer('CHECK_CONFIRM')
-        elseif fault == 'early' then
-            s.answer('CHECK_CONFIRM')
-        elseif fault == 'wrong event' then
-            s.menu = 'V2_TURN_AT_X'
-        elseif fault == 'replay' then
-            s.answer('CHECK')
-        else
-            s.answer('STOP')
-        end
-        s.release()
-        confirm(s.stop and s.sales == 1 and s.charges == 0, fault)
+        s.wait(30)
+        confirm(not s.stop and s.review and s.last == 'X check line / paid 1 / 79', fault .. tostring(s.stop))
+        confirm(s.firstScan == 10 and s.sales == 1 and s.charges == 1, fault)
     end
 end
 local function failed_turns()
     for _, fault in ipairs({ 'blocked', 'refuse' }) do
         local s = ready(fault)
         confirm(
-            s.stop and s.sales == 2 and s.creates == (fault == 'blocked' and 5 or 6) and s.charges == 0,
+            s.stop and s.sales == 1 and s.creates == (fault == 'blocked' and 4 or 5) and s.charges == 0,
             fault
         )
-        confirm(s.wounds == 3 and s.x.hp == 401.5 and s.x.facing == 269.97802734375)
+        confirm(s.wounds == 2 and s.x.hp == 401.5 and s.x.facing == 269.97802734375)
     end
 end
 local function uncertain_turns()
-    for _, fault in ipairs({ 'bad preview', 'ambiguous', 'raised', 'occupied new', 'drift' }) do
+    for _, fault in ipairs({ 'bad preview', 'ambiguous', 'raised', 'occupied new' }) do
         local s = ready(fault)
         confirm(
             s.stop
-                and s.sales == 2
-                and s.creates == (fault == 'bad preview' and 4 or 5)
-                and s.wounds == 2
+                and s.sales == 1
+                and s.creates == (fault == 'bad preview' and 3 or 4)
+                and s.wounds == 1
                 and s.charges == 0,
             fault
         )
@@ -708,8 +701,8 @@ end
 local function failed_payments()
     for _, fault in ipairs({ 'lost debit', 'replay' }) do
         local s = ready(fault)
-        s.release()
-        confirm(s.stop and s.sales == 2 and s.creates == 5 and s.wounds == 3 and s.charges == 1, fault)
+        s.answer('TURN_CONFIRM')
+        confirm(s.stop and s.sales == 1 and s.creates == 4 and s.wounds == 2 and s.charges == 1, fault)
     end
 end
 local function late_construction()
@@ -720,11 +713,6 @@ local function late_construction()
     s.wait(12)
     s.answer('TURN_CONFIRM')
     s.objects[89] = s.trench(89, 'TRENCH_CONNECTOR_01_02', 1060, 9000)
-    s.wait(10)
-    s.answer('CHECK')
-    s.objects[88].name, s.b.funds = 'FIRING_TRENCH_ADVANCED', 51
-    s.wait(3)
-    s.answer('CHECK_CONFIRM')
     s.b.funds = 31
     s.wait(10)
     confirm(not s.stop and s.last == 'X north / paid 1 / 79' and s.charges == 1, s.stop)
@@ -762,7 +750,7 @@ local function fire()
     confirm(s.last == 'X paid 1 / HOLD INPUT / 79', s.stop)
     s.wait(1)
     confirm(
-        not s.stop and s.last == 'X north / paid 1 / 79' and s.charges == 1 and s.sales == 2 and s.x.id == 105,
+        not s.stop and s.last == 'X north / paid 1 / 79' and s.charges == 1 and s.sales == 1 and s.x.id == 1972,
         s.stop
     )
     local soldier, victim, allow = muster(s)
@@ -786,7 +774,24 @@ local function fire()
     confirm(not s.stop and not s.hit, s.stop)
     event.NewHealth = 4
     s.loss(event)
-    confirm(s.hit and s.hit:find('tick=2 X=105 rifle=401 source=403 company=402 victim=402', 1, true), s.stop)
+    confirm(s.hit and s.hit:find('tick=2 X=1972 rifle=401 source=403 company=402 victim=402', 1, true), s.stop)
+end
+-- P201b sold 76 at 6650, restored 1972 for free; a same-frame scan
+-- stopped after X. Replay via an actual refusal, not another rehearsal card.
+local function restored()
+    local s = start('p201b')
+    s.answer('TURN')
+    s.answer('TURN_CONFIRM')
+    confirm(s.stop and s.stop:find('flip refused: restored') and s.a.funds == 6650, s.stop)
+    confirm(s.x.id == 1972 and s.x.hp == 401.5 and s.sales == 1 and s.charges == 0)
+    for _ = 1, 9 do
+        s.wait(1)
+        local short = s.buildings()
+        confirm(#short == 3 and short[3] == s.x and not s.firstScan)
+    end
+    confirm(s.left == 1973 and s.right == 1974 and s.w.id == 79 and s.e.id == 82)
+    s.wait(1)
+    confirm(s.firstScan == 10 and s.eastTrace and s.restored)
 end
 local function buy(fault)
     local s = start(fault, true)
@@ -815,7 +820,7 @@ end
 local function inherited()
     for _, fault in ipairs({ 'order', 'during', 'settlement', 'release', 'good' }) do
         local s = buy(fault)
-        confirm(not s.release and s.sales == (fault == 'order' and 0 or 1), fault)
+        confirm(s.sales == (fault == 'order' and 0 or 1), fault)
         if fault == 'order' or fault == 'during' then
             confirm(s.stop and s.charges == 0, fault)
         elseif fault == 'settlement' then
@@ -830,15 +835,72 @@ local function inherited()
         end
     end
 end
+local function deadline(s, fault, campaign)
+    if fault ~= 'timeout' then
+        confirm(not s.stop and s.last == 'X north / paid 1 / 79', s.stop)
+    elseif campaign then
+        confirm(s.stop and s.stop:find('short census at tick 30', 1, true), s.stop)
+    else
+        confirm(not s.stop and s.last == 'X check line / paid 1 / 79', s.stop)
+    end
+end
+local function timing(campaign)
+    for _, fault in ipairs({ 'late joints', 'short', 'hq', 'timeout' }) do
+        local s = start(fault, campaign)
+        s.complete = ({ timeout = 31, ['late joints'] = 10 })[fault] or 30
+        s.answer('TURN')
+        s.answer('TURN_CONFIRM')
+        s.wait(9)
+        confirm(not s.firstScan and not s.stop and s.charges == 1, s.stop)
+        s.wait(1)
+        confirm(s.firstScan == 10, fault)
+        if s.complete > 10 then
+            s.wait(19)
+            confirm(not s.stop and s.review and s.last == 'X paid 1 / HOLD INPUT / 79', s.stop)
+            s.wait(1)
+        end
+        deadline(s, fault, campaign)
+        s.wait(3)
+        confirm(s.sales == 1 and s.charges == 1 and s.wounds == 2)
+    end
+end
+local function strict()
+    for _, fault in ipairs({
+        'shaken',
+        'missing end',
+        'moved end',
+        'not loose',
+        'duplicate',
+        'enemy build',
+        'outer lost',
+        'unreadable flank',
+        'drift',
+        'never joined',
+        'paid branch',
+        'moved joint',
+    }) do
+        local s = buy(fault)
+        confirm(s.stop and s.sales == 1, fault)
+        local paid = fault == 'never joined' or fault == 'paid branch' or fault == 'moved joint'
+        confirm(s.charges == (paid and 1 or 0), fault)
+    end
+    local s = buy('second short')
+    confirm(not s.stop and s.review and s.last == 'X paid 1 / HOLD INPUT / 79', s.stop)
+    s.wait(1)
+    confirm(not s.stop and s.last == 'X north / paid 1 / 79' and s.charges == 1, s.stop)
+end
 if not dir or arg[3] == 'about' then
+    timing(true)
+    strict()
     inherited()
 end
 if not dir or arg[3] ~= 'about' then
+    restored()
+    timing(false)
     refusals()
     interrupted()
-    failed_rehearsals()
-    failed_joints()
-    failed_receipts()
+    failed_orders()
+    observations()
     failed_turns()
     uncertain_turns()
     failed_payments()
