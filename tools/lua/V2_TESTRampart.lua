@@ -95,7 +95,8 @@ local function north(t)
     PGGame.Collect_Player_Objects(set, t.b)
     local buildings = {}
     for ref in PGGame.ObjectSet_Values(set) do
-        if PGGame.Get_Object_Classification(ref):upper() == 'BUILDING' then
+        local class = PGGame.Get_Object_Classification(ref)
+        if type(class) == 'string' and class:upper() == 'BUILDING' then
             local id = PGGame.Get_Object_ID(ref)
             assert(id and not buildings[id] and PGGame.Is_Object_Valid(ref), 'enemy ID')
             local name = PGGame.Get_Object_Type_Name(ref):upper()
