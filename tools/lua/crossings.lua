@@ -261,8 +261,31 @@ local function crossing(reply, fault, expected, collect, load)
                     event(deck, 'Captured')
                     awarding = true
                 end
+                -- Exercise the direct decision on the six-point stock map.
+                -- Keep the ordinary signal as control and withhold the later
+                -- ownership callbacks in both paths. No simulated point edits
+                -- inside the request itself.
+                local earned
                 local function verify_transfer()
-                    decide(2)
+                    if t.setup then
+                        confirm(
+                            g.ServerTacticalStrategicScriptEvent_Handler
+                                == signals.ServerTacticalStrategicScriptEvent
+                        )
+                        local function sides()
+                            return m.SideAInfo, m.SideBInfo
+                        end
+                        local duration = g.Phase01_ObjectiveObjects.MainObjective.main_timer_count
+                        confirm(duration == t.seconds, 'setup seconds=' .. tostring(duration))
+                        local victory = load('tools/lua/V2_TESTVictory.lua', g)
+                        local accept
+                        accept, earned = victory(sides, load('tools/lua/V2_TESTSweep.lua', g))
+                        advance(60)
+                        accept()
+                        confirm(not pcall(accept) and not earned())
+                    else
+                        decide(2)
+                    end
                     awarding = false
                     confirm(m.Override_Victory and m.Override_Victory_Value == 7 and #outcome == 0)
                     for _, ref in pairs(refs) do
@@ -270,10 +293,11 @@ local function crossing(reply, fault, expected, collect, load)
                     end
                 end
                 verify_transfer()
-                if t.award == 'silent' then
+                if t.award == 'silent' or t.award == 'undelivered' then
                     advance(1)
                     counts(wood and 3 or seat + 1)
                     confirm(#outcome == 0 and g.Is_Timer_Active(m.MainTimer))
+                    confirm(not earned or not earned())
                     return
                 end
                 local function settle_award()
@@ -291,6 +315,7 @@ local function crossing(reply, fault, expected, collect, load)
                     confirm(outcome[3] == 'win:' .. t.team[seat] .. ':2')
                 end
                 settle_award()
+                confirm(not earned or earned())
                 return
             end
             local function settle_battle()
@@ -387,9 +412,17 @@ return function(fixture, source, load, seeds, collect)
         }) do
             wrapped(fault, reason)
         end
-        for _, mode in ipairs({ 'native', 'exchange', 'silent', 'old' }) do
+        local modes = { 'native', 'exchange', 'silent', 'old' }
+        if wood then
+            modes[5], modes[6] = 'setup', 'undelivered'
+        end
+        for _, mode in ipairs(modes) do
             local t = crossing('decline', nil, nil, collect, load)
             t.award = mode
+            if mode == 'setup' or mode == 'undelivered' then
+                t.seconds, t.setup = 1800, true
+                t.settings = { match_time_minutes = 30, map_weather_index = 1 }
+            end
             fixture(source, load, base, seat, false, seeds[1], true, nil, 'decline', t)
         end
         for fault, reason in pairs({
@@ -408,7 +441,8 @@ return function(fixture, source, load, seeds, collect)
     print(
         label
             .. ': 18 skirmish starts through settlement, 16 invalid setups stopped; '
-            .. '8 surrender probes; 64 lobby cases; 4 wrapped starts + 8 invalid; pieces per bank: '
+            .. (wood and '12' or '8')
+            .. ' surrender probes; 64 lobby cases; 4 wrapped starts + 8 invalid; pieces per bank: '
             .. pieces
     )
 end

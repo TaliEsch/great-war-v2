@@ -77,6 +77,7 @@ probes=(
     tools/lua/V2_TESTCompanies.lua
     tools/lua/V2_TESTWatch.lua
     tools/lua/V2_TESTRecovery.lua
+    tools/lua/V2_TESTVictory.lua
 )
 "$lua" tools/lint/selene-std.lua "$out" "${probes[@]}" "${files[@]}"
 # Resolve custom standards only in private scratch, not from the project tree.
@@ -343,6 +344,14 @@ accept 27 'return V2Engine.Consume_Tactical_Return()'
 accept 50 'return PG_Import("Libs.PGGame")'
 reject incorrect_standard_library_use 'return PG_Import(11)' check_selene 50 -
 forbid 51 'return PG_Import'
+accept 52 'ServerTacticalStrategicScriptEvent_Handler({ScriptString="choice"})'
+reject incorrect_standard_library_use 'ServerTacticalStrategicScriptEvent_Handler(7)' check_selene 52 -
+forbid 52 'ServerTacticalStrategicScriptEvent_Handler = nil' W121 incorrect_standard_library_use
+forbid 52 'MapData.Override_Victory_Value = 7' W122 incorrect_standard_library_use
+forbid 52 'Phase01_ObjectiveObjects.MainObjective.main_timer_count = 1' W122 incorrect_standard_library_use
+for bad in io os debug AIEventTest Force_Team_Win Set_Capture_Point_Owning_Team V2Engine PGServer require; do
+    forbid 52 "return $bad"
+done
 for i in 50 51; do
     for bad in os io debug require PGGame PGServer V2Engine AIEventTest MapData Create_Timer; do
         forbid "$i" "return $bad"

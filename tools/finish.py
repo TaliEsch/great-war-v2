@@ -159,7 +159,7 @@ def _replay(root, reader, winner, scale, lua):
         "c5": ("offer", "11"),
         "c6": ("offer", "11"),
         "c4": ("offer", "11"),
-        "ornes": ("offer", "11"),
+        "ornes": ("setup", "11"),
         "recovery": ("offer", "11"),
         "network": ("offer", "11"),
         "landing": ("offer", "11"),

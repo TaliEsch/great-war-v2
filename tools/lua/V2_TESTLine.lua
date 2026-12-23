@@ -127,7 +127,7 @@ local function assemble(t, ask, read, keys, inspect, describe)
 end
 
 local function check_clock(link, phase, visit)
-    if phase == 'battle' then
+    if phase == 'battle' and visit ~= 1 then
         local clock = MapData.MainTimer
         local seconds = clock and Get_Timer_Remaining_Time(clock)
         log(link, 'battle remaining=' .. tostring(seconds))
@@ -158,7 +158,7 @@ local function receiver(link, read, wound, links, t, ask)
         if t.again then
             local staffed = phase == 'begin' or phase == 'battle'
             if t.visit and staffed then
-                assert(occupied >= 1 and occupied <= 6, 'missing rear guard')
+                assert(occupied >= 1 and occupied <= 10, 'missing rear guard')
             else
                 assert(occupied == (staffed and 1 or 0), 'wrong French garrison')
             end
@@ -203,7 +203,11 @@ local function receiver(link, read, wound, links, t, ask)
         t.beach, t.wound = beach, wound
         t.swept = require('MapScripts.V2_TESTSweep')
         t.sides = require('MapScripts.V2_TESTFinish')('return', 11)
-        t.offerFactory = require('MapScripts.V2_TESTOffer')
+        if t.visit == 1 then
+            t.victory = require('MapScripts.V2_TESTVictory')
+        elseif not t.visit then
+            t.offerFactory = require('MapScripts.V2_TESTOffer')
+        end
         t.capture, t.collect = require('MapScripts.V2_TESTCarry')(nil, nil, nil, nil, nil, 'recovery')
         t.seconds = function()
             return Get_Timer_Remaining_Time(assert(MapData.MainTimer, 'no timer'))

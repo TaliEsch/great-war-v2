@@ -271,8 +271,8 @@ local function trial(winner, scale, variant, swap)
     exercise_phases()
     confirm(timer.main_timer_count == original, 'duplicate or late phase changed clock')
     local function check_result()
-        if winner == 'clock' then
-            confirm(#log == 0, 'clock must never request victory')
+        if winner == 'clock' or winner == 'setup' then
+            confirm(#log == 0, 'no victory without a bridge')
             return
         end
         if winner == 'hq' then

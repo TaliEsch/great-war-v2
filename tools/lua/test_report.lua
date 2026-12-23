@@ -162,6 +162,84 @@ local function paint(api, failure)
     end
 end
 
+-- Rejected setup is spent even if the old identity later reappears.
+local function rejected_setup(confirm, env, map, victory, sides)
+    local objective = env.Phase01_ObjectiveObjects.MainObjective
+    local points = map.SideBInfo.CPoints
+    local handler = env.ServerTacticalStrategicScriptEvent_Handler
+    local function reset()
+        env.Phase01_ObjectiveObjects.MainObjective = objective
+        env.ServerTacticalStrategicScriptEvent_Handler = handler
+        objective.main_timer_count = 1800
+        map.Override_Victory_Value, points.CPointsOwned, points.CPointsMax = 3, 3, 6
+    end
+    for _, change in ipairs({
+        function()
+            env.ServerTacticalStrategicScriptEvent_Handler = nil
+        end,
+        function()
+            env.Phase01_ObjectiveObjects.MainObjective = {}
+        end,
+        function()
+            points.CPointsOwned = 2
+        end,
+        function()
+            points.CPointsMax = 5
+        end,
+        function()
+            map.Override_Victory_Value = 7
+        end,
+    }) do
+        local send, earned = victory(sides, function()
+            return true
+        end)
+        change()
+        confirm(not pcall(send) and not earned())
+        reset()
+        confirm(not pcall(send) and not earned())
+    end
+    objective.main_timer_count = 1200
+    confirm(not pcall(victory, sides))
+    reset()
+end
+
+local function setup_battle(confirm, env, map, link, wrap, work, sweep, wound, links)
+    local sent, ticks = 0, 0
+    local a, b = map.SideAInfo, map.SideBInfo
+    a.CPoints, b.CPoints = { CPointsMax = 6, CPointsOwned = 3 }, { CPointsMax = 6, CPointsOwned = 3 }
+    map.Override_Victory, map.Override_Victory_Value = true, 3
+    env.Phase01_ObjectiveObjects = { MainObjective = { main_timer_count = 1800 } }
+    env.ServerTacticalStrategicScriptEvent_Handler = function(data)
+        confirm(
+            data.ScriptString == 'HARDCHOICE_AI_SURRENDER_00_Choice_02_Continue' and link.cache and ticks == 60
+        )
+        sent = sent + 1
+    end
+    env.CTrenchPauseTimer = function()
+        ticks = ticks + 1
+    end
+    env.GamePhaseStarted_Handler = function(phase)
+        confirm(type(phase.PhaseName) == 'string')
+    end
+    local victory = env.require('MapScripts.V2_TESTVictory')
+    local function sides()
+        return a, b
+    end
+    rejected_setup(confirm, env, map, victory, sides)
+    local begin = wrap(victory, work, sweep, wound, links, 'setup')
+    env.GamePhaseStarted_Handler({ PhaseName = 'GAME_PHASE_TACTICAL_PRE_BATTLE' })
+    env.GamePhaseStarted_Handler({ PhaseName = 'GAME_PHASE_TACTICAL_PRE_BATTLE_EVENTS' })
+    env.GamePhaseStarted_Handler({ PhaseName = 'GAME_PHASE_TACTICAL_BATTLE' })
+    begin(a, b, sides)
+    if link.repair then
+        link.repair()
+    end
+    for _ = 1, 62 do
+        env.CTrenchPauseTimer()
+    end
+    confirm(sent == (link.repair and 0 or 1), 'unexpected May decision')
+end
+
 local function battle(confirm, path, source, link, failure, host_fixture, factory, advance, damaged)
     local load, sandbox, restricted = host_fixture(source)
     local env = restricted and restricted:new():get_sandbox_env() or sandbox()
@@ -242,7 +320,12 @@ local function battle(confirm, path, source, link, failure, host_fixture, factor
     end
     local wrap = load(root .. 'V2_TESTCarry.lua', env)
     local links = (link.connected or link.roster) and load(root .. 'V2_TESTLinks.lua', env) or nil
-    wrap(offer, load(root .. 'V2_TESTWork.lua', env), sweep, wound, links)(a, b, function()
+    local work = load(root .. 'V2_TESTWork.lua', env)
+    if link.ornes then
+        setup_battle(confirm, env, map, link, wrap, work, sweep, wound, links)
+        return map, first, other, away
+    end
+    wrap(offer, work, sweep, wound, links)(a, b, function()
         return a, b
     end)
     confirm(offered == 1)
@@ -798,7 +881,13 @@ local function works(context, env, link, fault)
         end
     end
     env.Phase01_ObjectiveObjects = { MainObjective = { main_timer_count = 1800 } }
-    local offers = 0
+    map.Override_Victory, map.Override_Victory_Value = true, 3
+    local offers, accepted = 0, 0
+    env.ServerTacticalStrategicScriptEvent_Handler = function(data)
+        confirm(data.ScriptString == 'HARDCHOICE_AI_SURRENDER_00_Choice_02_Continue')
+        confirm(link.ornes and not returning and not july and link.cache and time == 1740)
+        accepted = accepted + 1
+    end
     env.AIEventTest = function(request)
         confirm(
             not returning
@@ -931,7 +1020,7 @@ local function works(context, env, link, fault)
     local function deploy_companies()
         link.playerFunds = fault == 'free' and 1125 or returning and 1122 or 1120
         if link.ornes then
-            link.playerFunds = july and 1115 or returning and 1110 or 1108
+            link.playerFunds = july and 1115 or returning and 1095 or 1099
         end
         if july then
             add(100, 'FIRING_TRENCH_BASIC_03', -4300, -9180)
@@ -1021,11 +1110,12 @@ local function works(context, env, link, fault)
             confirm(offers == 0, 'unexpected offer')
             return
         end
+        confirm(accepted == (link.ornes and not july and not returning and 1 or 0), 'wrong accept')
         if july then
             confirm(offers == 0 and link.cache and points.CPointsOwned == 3)
             return link.cache()
         end
-        confirm(offers == (returning and 0 or 1), 'wrong offers')
+        confirm(offers == ((link.ornes or returning) and 0 or 1), 'wrong offers')
         if returning then
             confirm(not link.cache)
             return
@@ -1156,7 +1246,7 @@ local function contested(confirm, link, env, log, writes, close)
         confirm(table.concat(log, ';'):find('command damage not replayed 22|H|F1|011|1|', 1, true))
     end
     env.GamePhaseStarted_Handler({ PhaseName = 'GAME_PHASE_TACTICAL_BATTLE' })
-    for n = 13, link.july and 72 or 193 do
+    for n = 13, link.again and 193 or 72 do
         env.CTrenchPauseTimer(n)
         if n == 192 then
             confirm(not link.cache)
@@ -1166,7 +1256,14 @@ local function contested(confirm, link, env, log, writes, close)
     if link.july then
         confirm(text:find('M3 northern F2 120 GRID_PLACE_BARBWIRE_00', 1, true))
     end
-    confirm(text:find(link.july and 'M3 live 2' or 'M3 observed', 1, true), text:sub(-680))
+    confirm(
+        text:find(
+            link.july and 'M3 live 2' or link.again and 'M3 observed' or 'M3 accept tick=60 points=3/3',
+            1,
+            true
+        ),
+        text:sub(-680)
+    )
     if link.again then
         confirm(text:find('|B03|F2|011|0|20|14020|89.975999999999999|317.5|800#', 1, true), text:sub(-900))
         confirm(text:find('|B03|F2|001|0|-4300|13220|89.975999999999999|800|800#', 1, true), text:sub(-900))
@@ -1283,7 +1380,11 @@ local function moving_line(confirm, link, fault)
         writes = health(link, item, { id = 0 }, confirm, function()
             return link.full
         end)
-        if link.full then
+        if fault == 'lost wound' then
+            function link.repair()
+                item.hp, item.Damaged = 800, false
+            end
+        elseif link.full then
             function link.Get_Trench_Occupied(id)
                 return id == 13 or id == 17 or id == 18
             end
@@ -1547,6 +1648,11 @@ local function landing(context, trial, fault, arrival, moving)
     end
     local saved = boot(nil)
     local sample = capture_grid(context, link, fault)
+    if link.repair then
+        confirm(table.concat(log, ';'):find('changed X wound', 1, true))
+        confirm(writes() == 1 and requests == 0 and not sample and not link.KV_Get('c2.out'))
+        return
+    end
     if link.full then
         confirm(log[#log] == 'C3 control none', log[#log])
         confirm(writes() == 0 and requests == 0 and not sample and not link.KV_Get('c2.out'))
@@ -1583,6 +1689,7 @@ end
 
 local function return_cases(context, trial, mode)
     if mode == 'ornes' or not context.source then
+        landing(context, trial, 'lost wound', nil, 'ornes')
         landing(context, trial, nil, nil, 'ornes')
         if context.source then
             return true

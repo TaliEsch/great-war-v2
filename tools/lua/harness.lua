@@ -176,6 +176,7 @@ local function host_fixture(source)
             ['MapScripts.V2_TESTFinish'] = true,
             ['MapScripts.V2_TESTCommand'] = true,
             ['MapScripts.V2_TESTOffer'] = true,
+            ['MapScripts.V2_TESTVictory'] = true,
         }
         local settlement = false
         local helper = expiry and 'MapScripts.V2_TESTOffset' or 'MapScripts.V2_TESTSalvage'
@@ -481,9 +482,29 @@ local function settlement(env, load)
     end
 end
 
+-- Drive a real TEST accept through an already wrapped function. Only the
+-- prerequisites are doubles here; crossings checks the stock receiver.
+local function setup_end(handler)
+    local function side()
+        return { CPoints = { CPointsOwned = 3, CPointsMax = 6 } }
+    end
+    local first, second = side(), side()
+    local load, sandbox = host_fixture()
+    local env = sandbox()
+    env.ServerTacticalStrategicScriptEvent_Handler = handler
+    env.MapData = { Override_Victory = true, Override_Victory_Value = 3 }
+    env.Phase01_ObjectiveObjects = { MainObjective = { main_timer_count = 1800 } }
+    local victory = load('tools/lua/V2_TESTVictory.lua', env)
+    local accept = victory(function()
+        return first, second
+    end)
+    accept()
+end
+
 return host_fixture,
     confirm,
     {
+        setup_end = setup_end,
         return_field = return_field,
         settlement = settlement,
         work_fixture = work_fixture,

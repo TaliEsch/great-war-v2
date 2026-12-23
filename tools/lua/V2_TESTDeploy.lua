@@ -6,7 +6,7 @@ return function(check, begin, network, failed)
         return function() end
     end
     local active, closed, used, elapsed = false, false, false, nil
-    local events, armed, battle, later = false, false, nil, nil
+    local events, armed, battle, later = false, network == 'setup', nil, nil
     local function entered(start, ...)
         if start and armed then
             armed = false

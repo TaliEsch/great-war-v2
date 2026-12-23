@@ -55,6 +55,7 @@ local signatures = {
     require = 'string',
     PG_Import = 'string',
     Get_Timer_Remaining_Time = 'any',
+    ServerTacticalStrategicScriptEvent_Handler = 'table',
     AIEventTest = 'table',
     Create_Timer = '',
     Stop_Timer = 'any',
