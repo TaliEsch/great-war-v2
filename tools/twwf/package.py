@@ -961,6 +961,7 @@ WALLET_GUIDE = "docs/tests/wallet.md"
 TEST_GUIDE = "docs/tests/fast-return.md"
 REVISIT_GUIDE = "docs/tests/revisit.md"
 LANDING_GUIDE = "docs/tests/landing.md"
+RECOVERY_GUIDE = "docs/tests/recovery.md"
 ADVANCE_GUIDE = "docs/tests/advance.md"
 DAMAGE_GUIDE = "docs/tests/damage.md"
 ENTRENCH_GUIDE = "docs/tests/entrench.md"
@@ -1689,8 +1690,9 @@ def _two_battles(rev, receiver):
     return files
 
 
-def landing_files(rev, *, network=False):
-    """Two distinct controls: ask only, or move every earned work onto the new field."""
+def landing_files(rev, *, network=False, recovery=False):
+    """Check sites, carry the earned line, or also test a return to that field."""
+    require(not recovery or network)
     files = _two_battles(rev, "Landing")
     _roster_readers(rev, files)
     folder = LUA + "MapScripts/"
@@ -1710,7 +1712,10 @@ def landing_files(rev, *, network=False):
     )
     if network:
         _wound(files, rev, restart=False)
-        for role in ("Place", "Line"):
+        readers = ["Place", "Line"]
+        if recovery:
+            readers.append("Recovery")
+        for role in readers:
             name = f"V2_TEST{role}.lua"
             path = "tools/lua/" + name
             files[folder + name] = snapshot(rev, [path])[path]
@@ -1722,6 +1727,18 @@ def landing_files(rev, *, network=False):
         ):
             require(files[data].count(old) == 1)
             files[data] = files[data].replace(old, new)
+        if recovery:
+            flag = b"recovery = false,"
+            require(files[data].count(flag) == 1)
+            files[data] = files[data].replace(flag, b"recovery = true,")
+            _test_identity(
+                files,
+                "recovery",
+                "Allied 1916. Dig in June. Return to the same trench after recovery.",
+                "RETURN   /   TO THE LINE",
+                "THIONVILLE    /    THREE BATTLES",
+            )
+            return files
         _test_identity(
             files,
             "network",
@@ -1826,14 +1843,14 @@ def advance_archive(rev, out, validate, *, mode="c3"):
     field = import_module("tools.maps.mapformat.advance")
     assets, layout = "maps/meuse/field.json", "maps/bezonvaux/advance.json"
     room = WORK / "advance"
-    if mode == "network":
+    if mode in {"network", "recovery"}:
         assets, layout, room = "maps/bezonvaux/network.json", "maps/bezonvaux/salient.json", WORK / "network"
     docs = snapshot(rev, [assets, layout])
-    require(mode in {"c3", "c4", "c5", "c6", "deepfront", "landing", "network"})
+    require(mode in {"c3", "c4", "c5", "c6", "deepfront", "landing", "network", "recovery"})
     if mode == "deepfront":
         files = entrench_files(rev)
-    elif mode in {"landing", "network"}:
-        files = landing_files(rev, network=mode == "network")
+    elif mode in {"landing", "network", "recovery"}:
+        files = landing_files(rev, network=mode != "landing", recovery=mode == "recovery")
     else:
         files = advance_files(rev, damage=mode != "c3", restart=mode == "c6", connected=mode == "c5")
     layers = field.baked(room, docs[assets], docs[layout], WORK / "game/ModTools/src")
@@ -2383,6 +2400,7 @@ def _test_archive(rev, out, files, name, validate):
         "c3": ADVANCE_GUIDE,
         "landing": LANDING_GUIDE,
         "network": LANDING_GUIDE,
+        "recovery": RECOVERY_GUIDE,
         "c4": DAMAGE_GUIDE,
         "deepfront": ENTRENCH_GUIDE,
         "c5": LINE_GUIDE,
@@ -2416,5 +2434,5 @@ def _test_archive(rev, out, files, name, validate):
 
     data = _manifest({TEST_ROOT + "/" + k: v for k, v in files.items()}, rev, guide)
     # Landing is the non-building control in the two-battle C3 family.
-    family = "c3" if name in {"landing", "network"} else name
+    family = "c3" if name in {"landing", "network", "recovery"} else name
     return _seal(data, out, f"V2-TEST-{family}-{rev[:12]}.zip", check, TEST_ROOT)

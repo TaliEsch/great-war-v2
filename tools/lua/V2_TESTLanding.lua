@@ -21,16 +21,25 @@ local function packet(link, restore)
         return text
     end
     local ticket = take('c3.ticket')
-    assert(#ticket <= 32 and ticket:match('^R32_[1-9]%d*$'), 'invalid ticket')
+    local again = ticket:match('^R32_[1-9]%d*_B$')
+    assert(#ticket <= 32 and (again or ticket:match('^R32_[1-9]%d*$')), 'invalid ticket')
     local runtime, _, cfg = require('MapScripts.V2_TESTSettlement').start(require, 'carry')
     local rule, util = runtime.modules[1].rule, runtime.util
+    if again then
+        assert(restore and cfg.recovery and not link.KV_Get('c3.paint'), 'unexpected revisit')
+        cfg = rule.second(cfg, util)
+    end
     local first = rule.decode(take('c3.first'), ticket, cfg, util)
     local last = rule.decode(take('c3.last'), ticket, cfg, util)
+    if again then
+        local sites, moves = rule.recover(first, last, cfg, util)
+        return restore(runtime, cfg, sites, moves, ticket)
+    end
     local paint = take('c3.paint')
     if restore then
         assert(cfg.controlHP == 401.5, 'not a rebuild')
         local sites, moves = rule.march(paint, first, last, ticket, cfg, util)
-        return restore(runtime, cfg, sites, moves)
+        return restore(runtime, cfg, sites, moves, ticket)
     end
     assert(cfg.controlHP == 800, 'wrong survey')
     return rule.landing(paint, first, last, ticket, cfg, util)

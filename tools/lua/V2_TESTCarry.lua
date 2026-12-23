@@ -1,14 +1,20 @@
 -- C2: a single pre-pruning census. Never keep a reference beyond the visitor call.
-local function census(link, read, runtime, cfg, links)
+local function census(link, read, runtime, cfg, links, baseline)
     local rule = runtime.modules[1].rule
     local rows, controls = {}, {}
-    local function anchor(_, _, x, y, label)
+    local counted = {}
+    local function anchor(id, name, x, y, label)
+        if baseline and not counted[id] then
+            local row = string.format('%d %s %.17g %.17g -', id, name, x, y)
+            assert(baseline[id] == row or name:match('^TRENCH_CONNECTOR_01_0[25]$'), 'unknown work')
+        end
         if label then
             assert(not controls[label], 'duplicate command')
             controls[label] = math.floor(x + 0.5) .. ',' .. math.floor(y + 0.5)
         end
     end
     local function record(id, tag, x, y, angle, side, flags)
+        counted[id] = true
         assert(#rows < cfg.limit, 'too many works')
         local hp, maximum = link.Get_Object_Health(id)
         local occupied = link.Get_Trench_Occupied(id)
@@ -29,9 +35,9 @@ local function census(link, read, runtime, cfg, links)
     return rows
 end
 
-local function capture(link, read, runtime, cfg, ticket, links)
+local function capture(link, read, runtime, cfg, ticket, links, baseline)
     local rule = runtime.modules[1].rule
-    local rows = census(link, read, runtime, cfg, links)
+    local rows = census(link, read, runtime, cfg, links, baseline)
     local report = {
         instance = cfg.instance,
         region = cfg.region,
@@ -68,11 +74,15 @@ local function network(link, first, report, runtime, cfg)
 end
 
 local function collect(link, read, runtime, cfg, ticket, first)
-    local report, text = capture(link, read, runtime, cfg, ticket, first and first.links)
+    local report, text =
+        capture(link, read, runtime, cfg, ticket, first and first.links, first and first.baseline)
     if first then
         local rule = runtime.modules[1].rule
         local target
-        if cfg.roster then
+        if cfg.depth == 2 then
+            assert(first.swept(), 'not a surrender')
+            rule.recover(first.report, report, cfg, runtime.util)
+        elseif cfg.roster then
             network(link, first, report, runtime, cfg)
         elseif cfg.held then
             target = rule.held(first.report, report, cfg, runtime.util)
@@ -261,6 +271,9 @@ end
 
 -- Preserve the same surrender offer as E62, even if the census cannot run.
 return function(offer, read, swept, wound, links, control)
+    if control == 'recovery' then
+        return capture, collect
+    end
     if control then
         return home(read, wound, control)
     end

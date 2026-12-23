@@ -6,10 +6,13 @@ return function(check, begin, network)
         return function() end
     end
     local active, closed, used, elapsed = false, false, false, nil
-    local events, armed, battle = false, false, nil
+    local events, armed, battle, later = false, false, nil, nil
     local function entered(start, ...)
         if start and armed then
-            battle, armed = 0, false
+            armed = false
+            if not network or check('begin') then
+                battle = 0
+            end
         end
         if start and begin then
             pcall(begin)
@@ -17,7 +20,7 @@ return function(check, begin, network)
         return ...
     end
     function GamePhaseStarted_Handler(...)
-        battle = nil
+        battle, later = nil, nil
         local data = ...
         local name = type(data) == 'table' and data.PhaseName
         local start = (active or events) and name == 'GAME_PHASE_TACTICAL_BATTLE'
@@ -34,8 +37,14 @@ return function(check, begin, network)
             battle = battle + 1
             if battle == 60 then
                 battle = nil
-                check('battle')
+                local ok, next_step = check('battle')
+                later = ok and next_step or nil
             end
+        elseif later then
+            local callback = later
+            later = nil
+            local ok, again = pcall(callback)
+            later = ok and again or nil
         elseif active and elapsed then
             elapsed = elapsed + 1
             if elapsed == 0 then

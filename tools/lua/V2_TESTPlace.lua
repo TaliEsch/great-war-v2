@@ -264,7 +264,7 @@ return function(read, wound, deploy, links, allowance, build_line, snapshot)
             failed(phase .. ' mismatch', why)
             return false
         end
-        return true
+        return true, why
     end
     local ready = wound and deploy(measure, nil, build_line ~= nil)
     function FillTrenchDataByInstance()

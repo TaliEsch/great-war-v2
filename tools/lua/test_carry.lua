@@ -427,6 +427,106 @@ local function survivors(confirm, rule, cfg, util, add, plan)
     confirm(#prior == 1 and prior[1].side == 'F1' and prior[1].hp == 110 and prior[1].rawY == 6020)
 end
 
+-- May and June can have the very same local IDs. Only their actual packet
+-- headers and configuration distinguish a June save from the first one.
+local function recovery(confirm, rule, cfg, util, build)
+    local first = util.copy(cfg)
+    first.northY = 12420
+    first.recovery = true
+    local field = rule.second(first, util)
+    confirm(first.depth == 1 and not pcall(rule.second, field, util))
+    local opening = build(rule, field)
+    local deployment = util.copy(opening)
+    table.remove(deployment.rows, 5)
+    deployment.count = 5
+    confirm(not pcall(rule.dug, deployment, opening, field, util))
+    opening.rows[1] = opening.rows[1]:gsub('|001|0|', '|001|1|')
+    confirm(rule.dug(deployment, opening, field, util).id == 5)
+    opening.rows[1] = deployment.rows[1]
+    local wire = rule.encode(opening, 'R32_2', field, util)
+    confirm(not pcall(rule.decode, wire, 'R32_2', first, util))
+    local final = rule.decode(wire, 'R32_2', field, util)
+    final.rows[2] = final.rows[2]:gsub('F2', 'F1')
+    local state = { opening = opening, report = final }
+    local function valid()
+        return rule.valid(state, field, 0, util)
+    end
+    confirm(valid() and not rule.valid(state, first, 0, util))
+    local plan, orders = rule.recover(opening, final, field, util)
+    confirm(plan.hostile == 2 and plan.command == 1 and #orders == 4 and #plan.inside == 2)
+    local function reject(index, pattern, replacement)
+        local saved = final.rows[index]
+        final.rows[index] = saved:gsub(pattern, replacement)
+        confirm(not valid(), pattern .. ' -> ' .. replacement)
+        final.rows[index] = saved
+    end
+    reject(4, '401%.5', '800')
+    reject(6, 'F2', 'F1')
+    reject(3, 'C01', 'C02')
+    reject(5, '8440', '8439')
+    reject(5, '|90|', '|270|')
+    reject(2, '4820', '4819')
+    reject(2, 'F1', 'F2')
+    local function both(index, pattern, replacement)
+        local saved = opening.rows[index]
+        opening.rows[index] = saved:gsub(pattern, replacement)
+        reject(index, pattern, replacement)
+        opening.rows[index] = saved
+    end
+    both(3, '%-9180', '6880')
+    both(5, 'B03', 'B02')
+    both(5, '8440', '6800')
+    both(4, '401%.5', '400')
+    both(4, '9180', '6800')
+    both(6, '1100|1100', '1010|1100')
+    local function read(fault, step)
+        local visit = rule.muster(plan, field, util)
+        local rows = {}
+        for i, key in ipairs({ 1, 2, 3, 4, 5, 6 }) do
+            rows[key] = opening.rows[key]:gsub('401%.5', '800'):gsub('|011|', '|001|')
+            if i == 1 then
+                rows[key] = rows[key]:gsub('#.*', '#')
+            end
+            if i == 3 then
+                rows[1] = opening.rows[1]
+                rows[3] = rows[3]:gsub('0:4:1,', '')
+            end
+            if i == 4 then
+                rows[3] = opening.rows[3]
+            end
+            confirm(visit('build', rows) == key)
+        end
+        for _, phase in ipairs({ 'pristine', 'ready', 'immediate', 'settled', 'battle' }) do
+            if phase == 'immediate' then
+                rows[4] = opening.rows[4]
+            end
+            if phase == 'battle' then
+                rows[5] = rows[5]:gsub('|001|0|', '|001|1|')
+            end
+            if phase == step then
+                fault(rows)
+            end
+            local n = visit(phase, rows)
+            if phase == 'battle' then
+                confirm(n == 6)
+            end
+        end
+    end
+    read()
+    confirm(not pcall(read, function(t)
+        t[2] = final.rows[2]
+    end, 'battle'))
+    confirm(not pcall(read, function(t)
+        t[6] = nil
+    end, 'settled'))
+    confirm(not pcall(read, function(t)
+        t[4] = opening.rows[4]
+    end, 'pristine'))
+    confirm(not pcall(read, function(t)
+        t[5] = t[5]:gsub('|001|0|', '|001|1|')
+    end, 'ready'))
+end
+
 local function march_cases(confirm, rule, graph, util, packet, paint)
     local cfg = march_config(confirm, rule, graph, util)
     local first = util.copy(packet)
@@ -884,6 +984,9 @@ return function(confirm, fixture, source)
     config()
     held_cases(confirm, rule, cfg, rt.util, report)
     roster_cases(confirm, rule, cfg, rt.util, report)
+    local graph = rt.util.copy(cfg)
+    graph.roster, graph.limit = true, 192
+    recovery(confirm, rule, march_config(confirm, rule, graph, rt.util), rt.util, fixture.return_field)
     local function witness()
         local function packet(facing)
             local t = copy(report)

@@ -13,7 +13,8 @@ local function reader(link, runtime, links)
     end
 end
 
-local function inventory(link, read, describe, keys, phase, home, north, baseline)
+local function inventory(t, read, describe, keys, phase, home, north, baseline)
+    local link = t.link
     local entries, seen = {}, {}
     local sockets, counted = 0, {}
     local function extra(id, tag, x, y, side)
@@ -34,13 +35,15 @@ local function inventory(link, read, describe, keys, phase, home, north, baselin
     end
     local function visit(id, name, x, y, label, side)
         if label then
-            assert(not seen[label] and (label == 'P') == (keys[id] ~= nil), 'command identity')
+            assert(not seen[label] and (label == 'P' or t.again) == (keys[id] ~= nil), 'command identity')
             seen[label] = math.floor(x + 0.5) .. ',' .. math.floor(y + 0.5)
         elseif name:match('^TRENCH_CONNECTOR_') then
             sockets = sockets + 1
         elseif not counted[id] and baseline[id] ~= string.format('%d %s %.17g %.17g -', id, name, x, y) then
             assert(not keys[id], 'work type changed')
-            extra(id, name, x, y, side)
+            if not (t.dig == id and phase == 'battle' and side == 'F1') then
+                extra(id, name, x, y, side)
+            end
         end
     end
     local status = read(-20000, 20000, true, visit, { record = record, inventory = baseline, keys = keys })
@@ -71,23 +74,34 @@ end
 
 local function assemble(t, ask, read, keys, inspect, describe)
     local link = t.link
-    local ref = PGGame.Get_Object_By_Name('PLAYER_COMMAND_TRENCH')
-    local refs = { [t.sites.command] = ref }
-    prefix(link, read, describe, refs, inspect, t.sites.command)
-    local before, player = beach.balances()
+    local refs = {}
+    local function command(name, old)
+        local anchor = PGGame.Get_Object_By_Name(name)
+        assert(anchor and PGGame.Is_Object_Valid(anchor), 'missing command')
+        local id = PGGame.Get_Object_ID(anchor)
+        assert(valid(id) and not keys[id], 'unknown command')
+        keys[id], refs[old] = old, anchor
+        prefix(link, read, describe, refs, inspect, old)
+    end
+    command('PLAYER_COMMAND_TRENCH', t.sites.command)
+    if t.again then
+        command('GERMAN_COMMAND_TRNCH', t.sites.hostile)
+    end
+    local before, a, b = beach.balances(t.again)
     assert(before == t.before, 'supply drift')
-    assert(PGGame.Is_Object_Valid(player) == true, 'invalid seat')
-    local seat = PGGame.Get_Object_ID(player)
-    assert(valid(seat), 'bad seat')
     for _, site in ipairs(t.moves) do
         local w = site.original
+        local player = t.again and w.side == 'F2' and b or a
+        assert(PGGame.Is_Object_Valid(player) == true, 'invalid seat')
+        local seat = PGGame.Get_Object_ID(player)
+        assert(valid(seat), 'bad seat')
         local ok, name = ask(link, seat, site)
-        assert(ok and beach.balances() == before, 'site refused')
+        assert(ok and beach.balances(t.again) == before, 'site refused')
         local created, why = PGServer.Request_Create_Structure(player, name, w.x, site.y, w.angle, false, true)
         local id = created and PGGame.Is_Object_Valid(created) and PGGame.Get_Object_ID(created)
-        log(link, 'placed ' .. w.id .. ' id=' .. tostring(id) .. ' supply=' .. beach.balances())
+        log(link, 'placed ' .. w.id .. ' id=' .. tostring(id) .. ' supply=' .. beach.balances(t.again))
         assert(
-            id and valid(id) and not keys[id] and (not why or why == '') and beach.balances() == before,
+            id and valid(id) and not keys[id] and (not why or why == '') and beach.balances(t.again) == before,
             'lost order'
         )
         keys[id], refs[w.id] = w.id, created
@@ -96,19 +110,18 @@ local function assemble(t, ask, read, keys, inspect, describe)
 end
 
 local function receiver(link, read, wound, links, t, ask)
-    local before = beach.balances()
+    local before, _, _, age = beach.balances(t.again)
     local home = t.cfg.nextX .. ',' .. t.cfg.nextY
     local north = t.cfg.northX .. ',' .. t.cfg.northY
     local baseline = t.grid(link, read, 'empty', home, north)
     local rule = t.runtime.modules[1].rule
     local inspect = rule.muster(t.sites, t.cfg, t.runtime.util)
     local describe = reader(link, t.runtime, links)
-    local anchor = PGGame.Get_Object_By_Name('PLAYER_COMMAND_TRENCH')
-    assert(anchor and PGGame.Is_Object_Valid(anchor), 'missing command')
-    local command = PGGame.Get_Object_ID(anchor)
-    assert(command and valid(command), 'unknown command')
-    local keys = { [command] = t.sites.command }
+    local keys = {}
     log(link, 'initial supply=' .. before)
+    if t.again then
+        log(link, 'revisit age=' .. age)
+    end
     local function verify(phase)
         if phase == 'battle' then
             local clock = MapData.MainTimer
@@ -116,12 +129,13 @@ local function receiver(link, read, wound, links, t, ask)
             log(link, 'battle remaining=' .. tostring(seconds))
             assert(seconds and math.abs(seconds - 1740) <= 5, 'wrong clock')
         end
-        local rows = inventory(link, read, describe, keys, phase, home, north, baseline)
-        local after = beach.balances()
+        local rows = inventory(t, read, describe, keys, phase, home, north, baseline)
+        local after = beach.balances(t.again)
         log(link, phase .. ' supply=' .. after)
-        -- No June purchases. The independently witnessed reserve must also
-        -- match the HUD: this is the pinned test case, not an income rule.
-        local release = phase == 'battle' and 375 or 0
+        -- The visible reserve is released once. For M3 deduct one French
+        -- Infantry, plus one isolated Basic on the first visit only.
+        local cost = t.cfg.recovery and (t.again and 3 or 5) or 0
+        local release = phase == 'battle' and 375 - cost or 0
         local expected = assert(tonumber(before:match('^%d+'))) + release
         assert(tonumber(after:match('^%d+')) == expected, 'wrong French balance')
         local n, changed, max = inspect(phase, rows)
@@ -145,13 +159,33 @@ local function receiver(link, read, wound, links, t, ask)
         end
     end
     assert(damaged, 'no wound')
+    local journey
+    if t.cfg.recovery then
+        t.beach = beach
+        t.swept = require('MapScripts.V2_TESTSweep')
+        t.sides = require('MapScripts.V2_TESTFinish')('return', 11)
+        t.offerFactory = require('MapScripts.V2_TESTOffer')
+        t.capture, t.collect = require('MapScripts.V2_TESTCarry')(nil, nil, nil, nil, nil, 'recovery')
+        t.seconds = function()
+            return Get_Timer_Remaining_Time(MapData.MainTimer)
+        end
+        journey = require('MapScripts.V2_TESTRecovery')(t, read, links, baseline, keys)
+    end
     return function(phase)
-        if phase == 'restore' then
+        if phase == 'begin' then
+            if journey then
+                journey(phase)
+            end
+            return
+        elseif phase == 'restore' then
             verify('ready')
             wound('restore', damaged, 401.5)
             verify('immediate')
         else
             verify(phase)
+            if journey and (phase == 'settled' or phase == 'battle') then
+                return journey(phase)
+            end
         end
     end
 end
@@ -170,8 +204,16 @@ end
 
 return function(read, packet, ask, grid)
     local function rebuild(link, observe, wound, links)
-        local t = packet(link, function(runtime, cfg, sites, moves)
-            return { runtime = runtime, cfg = cfg, sites = sites, moves = moves, grid = grid }
+        local t = packet(link, function(runtime, cfg, sites, moves, ticket)
+            return {
+                runtime = runtime,
+                cfg = cfg,
+                sites = sites,
+                moves = moves,
+                grid = grid,
+                ticket = ticket,
+                again = cfg.depth == 2,
+            }
         end)
         return receiver(link, observe, wound, links, t, ask)
     end
