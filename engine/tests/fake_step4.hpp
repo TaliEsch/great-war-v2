@@ -1379,10 +1379,12 @@ inline int verify_step4_scoped_args(fake_step3::FakeVm& vm) {
         },
     };
     if (!expect_err_prefix(vm, "Set_Native_Recreate", base.data(), 2, "ERR_ARG_COUNT") ||
-        !expect_err_prefix(vm, "Set_Native_Recreate", base.data(), 3, "ERR_ARG_COUNT") ||
         !expect_err_prefix(vm, "Set_Native_Recreate", too_many.data(), 5, "ERR_ARG_COUNT") ||
+        !expect_err_prefix(vm, "Set_Native_Recreate", bad_true.data(), 3, "ERR_ARG_RANGE") ||
         !expect_err_prefix(vm, "Set_Native_Recreate", bad_true.data(), 4, "ERR_ARG_RANGE") ||
+        !expect_err_prefix(vm, "Set_Native_Recreate", bad_depth.data(), 3, "ERR_ARG_RANGE") ||
         !expect_err_prefix(vm, "Set_Native_Recreate", bad_depth.data(), 4, "ERR_ARG_RANGE") ||
+        !expect_err_prefix(vm, "Set_Native_Recreate", bad_region.data(), 3, "ERR_ARG_VALUE") ||
         !expect_err_prefix(vm, "Set_Native_Recreate", bad_region.data(), 4, "ERR_ARG_VALUE") ||
         !expect_err_prefix(vm, "Set_Native_Recreate", bad_side_type.data(), 4, "ERR_ARG_TYPE") ||
         !expect_err_prefix(vm, "Set_Native_Recreate", bad_any.data(), 4, "ERR_ARG_VALUE") ||
@@ -1490,7 +1492,26 @@ inline int verify_step4_scoped_recreate(fake_step3::FakeVm& vm) {
     if (w.recreate_calls != base_calls + 2) {
         return 103;
     }
-    return verify_step4_scoped_mismatches(vm, base_calls);
+    // Legacy 3-argument form stays strictly Allied-only: suppresses Allied (20,2) once, refuses German (19,2).
+    const auto legacy_a = make_scoped_recreate_args({.allow = false, .region = 20.0, .depth = 2.0});
+    if (!expect_bool_res(vm, "Set_Native_Recreate", legacy_a.data(), 3, true)) {
+        return 104;
+    }
+    static_cast<void>(fake_step1::call_stage<4>(101U, 1U));
+    fake_recreate_front_state(&w.instance);
+    if (w.recreate_calls != base_calls + 2) {
+        return 105;
+    }
+    const auto legacy_g = make_scoped_recreate_args({.allow = false, .region = 19.0, .depth = 2.0});
+    if (!expect_bool_res(vm, "Set_Native_Recreate", legacy_g.data(), 3, true)) {
+        return 106;
+    }
+    static_cast<void>(fake_step1::call_stage<4>(202U, 0U));
+    fake_recreate_front_state(&w.instance);
+    if (w.recreate_calls != base_calls + 3) {
+        return 107;
+    }
+    return verify_step4_scoped_mismatches(vm, base_calls + 1);
 }
 
 inline int verify_step4_mutations_and_return(fake_step3::FakeVm& vm) {
