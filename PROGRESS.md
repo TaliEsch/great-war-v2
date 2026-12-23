@@ -2,9 +2,9 @@
 
 > **[20 Dec afternoon](OWNER-DECISIONS.md#20-dec--owner-rulings-afternoon).** No 22 Dec trial. P106b verified a stock terrain substitution, not a persistent front. Gemini owns the guarded DLL runs. Lead owns the Lua/XML rules, map data and ordinary play-tests. No native switch retries, changes to Steam or manual installation.
 
-**Mechanics verified in-game: 7** ([ledger](features.json)). Latest: [home front choices](docs/tests/E104.md) at 2026-12-21T01:13:00Z. 48 h after that result: **2026-12-23T01:13:00Z**.
+**Mechanics verified in-game: 7** ([ledger](features.json)). Latest: [home front choices](docs/tests/E104.md) at 2026-12-21T01:13:00Z. No new full mechanic in the 48 h to **23 Dec 01:13 UTC**. [Informational only](OWNER-DECISIONS.md#active-rules).
 
-The interval is informational. AI (started 18 Dec 08:57:53 UTC, last action P124b) and upkeep (22 Dec 04:38:21 UTC, P127c) closed without promotion. Keep testing new ideas in the game early.
+AI (started 18 Dec 08:57:53 UTC, last action P124b) and upkeep (22 Dec 04:38:21 UTC, P127c) closed without promotion. Keep testing new ideas in the game early.
 
 **[Deep Front milestones](OWNER-DECISIONS.md#active-rules): 1/5 under [SANITY §4](docs/SANITY.md).** [P109n](docs/tests/landing.md#p109n--22-dec-result) passed the network move in battle (Gemini, independently confirmed by Claude, 22 Dec 19:18 UTC). [P109k](docs/tests/landing.md#p109k--22-dec-result) corroborates the move, not a second pass. No change to the seven mechanics.
 
@@ -26,10 +26,11 @@ The interval is informational. AI (started 18 Dec 08:57:53 UTC, last action P124
 1. **[Deep Front](docs/designs/deep-front.md#production-plan):** fixed maps by region and depth, then stock seasons. Preserve works and damage. Restored first on 18 Dec. Started 19 Dec 07:00:40 UTC, [P82](docs/tests/E72.md) exercised capture at 09:55. [P96/E86](docs/tests/E86.md): client crash. [S1](docs/tests/E93.md) lost the opponent after the [new trigger](ARCHITECTURE.md#switch-timing). Never launch the early seal. [Guarded DLL setup](OWNER-DECISIONS.md#20-dec--field-switch-and-lua-bridge), same mechanic. Leave wire behind for a return. [P108i](docs/tests/advance.md) placed one trench. The wound and 29 links held on the advance. Show the damage to the player. Paid turning, depth reversal and save isolation still need campaign proof. Keep all of Fort C on the earlier map.
 2. **Closed.** [Frontline upkeep](docs/tests/longwy.md) failed after two packages. [Campaign defence](workers/P124-contract.md) ended without a reserve order matched to an arrival. N1 depot commissioning closed 22 Dec. The old AI clock is historical. No promotion.
 
-**Next: Deep Front, 23 Dec.** Watch [Verdun and Metz](workers/P131-contract.md) for the quiet month needed to return to Bezonvaux. Then one last [Ornes skirmish](workers/P130-contract.md) on the existing kit, sending reserves to a rear trench first. No credit for combining observations from different battles.
+**Next: Deep Front, 23 Dec.** Test the quiet month at Thionville itself. One last [Ornes skirmish](workers/P130-contract.md) on the existing kit, sending reserves to a rear trench first. No credit for combining observations from different battles.
 
 ## Latest results · 23 Dec UTC
 
+- 01:31 · [P131](workers/P131-contract.md) opened Allied campaign selection. The next replay view did not match. STOP before choosing the year. No star readings. Exit 75, peak 66.75°C, 67/67 files, removal and restoration. No retry.
 - 00:44 · General 0.13 staged. **[Day 9](workers/P131-contract.md).** `v2-day9` at `1b3865028597`. Watch June and July in an ordinary Allied 1916 campaign. Record attacks, encirclement and stars in Verdun and Metz. Neither town can establish a return to Thionville.
 
 - 00:44 · [P130b/E120b](workers/P130-contract.md), `ac3764960244`. A fresh German company crossed. The British reserve was lost before arrival at B. The first view missed its departure strip too. Natural rout, 140:3,040. No M2. Normal exit, peak 69.75°C, 67/67 files, removal and restoration.
@@ -90,7 +91,7 @@ The interval is informational. AI (started 18 Dec 08:57:53 UTC, last action P124
 
 ## Daily and scope
 
-**0.13 `v2-day9`** · `1b3865028597` tagged locally and staged. All 43 hashes checked. Same 41 mod files as Day 8. [Launch](workers/P131-contract.md) pending.
+**0.13 `v2-day9`** · `1b3865028597` tagged locally and staged. All 43 hashes checked. Same 41 mod files as Day 8. [Launch](workers/P131-contract.md) stopped at campaign selection.
 
 **0.13 `v2-day8`** · `3ca4df8e6484` tagged, staged and launched. 43/43 hashes, General 0.13 unchanged. No TEST or new campaign mechanic.
 
