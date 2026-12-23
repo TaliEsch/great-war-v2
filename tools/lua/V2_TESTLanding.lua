@@ -32,7 +32,30 @@ local function packet(link, restore)
     local first = rule.decode(take('c3.first'), ticket, cfg, util)
     local last = rule.decode(take('c3.last'), ticket, cfg, util)
     if again then
-        local sites, moves = rule.recover(first, last, cfg, util)
+        local sites, moves
+        if cfg.ornes then
+            local june = { opening = first, report = last }
+            local third = rule.third(cfg, util)
+            if link.KV_Get('m3.open') then
+                local label = ticket:gsub('_B$', '_C')
+                local july = {
+                    opening = rule.decode(take('m3.open'), label, third, util),
+                    report = rule.decode(take('m3.close'), label, third, util),
+                }
+                sites, moves = rule.retreat(june, july, cfg, util)
+                for _, work in ipairs(rule.census(july.report, third, util)) do
+                    if work.tag == 'H' and work.side == 'F1' and work.hp ~= work.maximum then
+                        log(link, 'command damage not replayed ' .. work.line)
+                    end
+                end
+            else
+                assert(not link.KV_Get('m3.close'), 'incomplete July')
+                sites, moves = rule.advance(june, cfg, util)
+                cfg = third
+            end
+        else
+            sites, moves = rule.recover(first, last, cfg, util)
+        end
         return restore(runtime, cfg, sites, moves, ticket)
     end
     local paint = take('c3.paint')

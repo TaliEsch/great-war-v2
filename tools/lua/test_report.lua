@@ -73,6 +73,7 @@ local function imports(confirm, env, root, path, load, damaged, source)
             if source then
                 confirm(module.roster and module.limit == 192)
             else
+                module.ornes = env.V2Engine.ornes == true
                 module.recovery = env.V2Engine.recovery == true
                 module.roster, module.limit = true, 192
                 if env.V2Engine.moving then
@@ -751,7 +752,7 @@ local function contacts(link, fault)
     function link.Get_Trench_Links(id)
         assert(
             id == 22
-                or id >= 31 and id <= (link.again and 40 or 35)
+                or id >= 31 and id <= (link.again and 42 or 35)
                 or link.recovery and (id == 23 or id >= 100 and id <= 104),
             'unexpected endpoint'
         )
@@ -778,21 +779,22 @@ local function works(context, env, link, fault)
     local confirm = context.confirm
     local _, a, b, add, _, objects = context.field(env, context.factory, link, fault)
     local returning = link.again == true
+    local july = link.july == true
     link.cache, link.playerFunds, link.deployed = nil, nil, nil
     local time, points = 1800, { CPointsMax = 6, CPointsOwned = 3 }
     local map = env.MapData
     map.CurrentModeStringCheck = 'CAMPAIGN'
     map.SideAInfo.FactionRef, map.SideBInfo.FactionRef = 'Faction1', 'Faction2'
     map.SideAInfo.CPoints, map.SideBInfo.CPoints = points, { CPointsMax = 6, CPointsOwned = 3 }
-    if returning then
+    if returning or july then
         function link.Get_Trench_Occupied()
             return false
         end
         env.PGServer.Get_Current_Front_Battle_Count = function()
-            return 2
+            return returning and link.ornes and 3 or 2
         end
         env.PGServer.Get_Current_Front_Age = function()
-            return fault == 'September' and 21 or fault == 'July' and 19 or 20
+            return july and 19 or (link.ornes or fault == 'September') and 21 or fault == 'July' and 19 or 20
         end
     end
     env.Phase01_ObjectiveObjects = { MainObjective = { main_timer_count = 1800 } }
@@ -808,6 +810,12 @@ local function works(context, env, link, fault)
     end
     for _, obj in ipairs(objects) do
         obj.y = obj.y + (obj.y < 0 and -1600 or 1600)
+    end
+    if july then
+        objects[1].x, objects[2].x = 4820, 6740
+        function env.Get_Instance_Name()
+            return 'V2_THIONVILLE_EXT_SLICE3_ALLIED_1916'
+        end
     end
     objects[2].owner = b
     add(84, 'CAPTURE_POINT_ALLIED_01', -4820, -5800)
@@ -857,9 +865,37 @@ local function works(context, env, link, fault)
             add(115, 'TRENCH_CONNECTOR_02C_02', x, y)
         end
         if link.created == 1 then
-            witness(item, name, x, y)
+            if link.ornes and returning then
+                confirm(x == 3380)
+            else
+                witness(item, name, x, y)
+            end
         end
         return item, ''
+    end
+    if july or link.ornes and returning then
+        local hits = 0
+        local function current(id)
+            for _, item in ipairs(objects) do
+                if item.id == id then
+                    return item
+                end
+            end
+            error('not in current field')
+        end
+        function link.Get_Object_Health(id)
+            return current(id).hp or 800, 800
+        end
+        function link.Set_Object_Health(id, hp)
+            local item = current(id)
+            confirm(hp == (item.x == 20 and 317.5 or 401.5) and not item.Damaged)
+            item.hp, item.Damaged = hp, true
+            hits = hits + 1
+            return true
+        end
+        writes = function()
+            return hits
+        end
     end
     local function defenders(n)
         if n == 1 and returning then
@@ -869,6 +905,14 @@ local function works(context, env, link, fault)
             function link.Get_Trench_Occupied(id)
                 return id == 23
             end
+        end
+        if july then
+            if n == 1 then
+                add(120, 'GRID_PLACE_BARBWIRE_00', -8000, 9400).owner = b
+            elseif n == 70 then
+                objects[1].Damaged, objects[1].hp = true, 371.5
+            end
+            return
         end
         if n == 1 and not returning then
             add(101, 'FIRING_TRENCH_ADVANCED', 2900, 4420).owner = b
@@ -884,25 +928,42 @@ local function works(context, env, link, fault)
             end
         end
     end
+    local function deploy_companies()
+        link.playerFunds = fault == 'free' and 1125 or returning and 1122 or 1120
+        if link.ornes then
+            link.playerFunds = july and 1115 or returning and 1110 or 1108
+        end
+        if july then
+            add(100, 'FIRING_TRENCH_BASIC_03', -4300, -9180)
+            add(101, 'FIRING_TRENCH_BASIC_03', 20, -8380)
+        elseif not returning then
+            add(100, 'FIRING_TRENCH_BASIC_03', 5140, -8120)
+        end
+        function link.Get_Trench_Occupied(id)
+            return id == 22 and fault ~= 'vacant' or returning and id == 23
+        end
+    end
+    local function reserve()
+        link.playerFunds = link.ornes and link.playerFunds + 375
+            or link.recovery and (returning and 1497 or 1495)
+            or 1500
+    end
     local function campaign(n)
         time = math.max(fault == 'halt' and 1741 or 0, 1800 - math.max(0, n - 12))
+        if link.ornes and n >= 72 and n < 102 then
+            time = 1740
+        end
         if n == 76 and fault == 'clock read' then
             time = -1
         end
         defenders(n)
         if n == 12 then
-            link.playerFunds = fault == 'free' and 1125 or returning and 1122 or 1120
-            if not returning then
-                add(100, 'FIRING_TRENCH_BASIC_03', 5140, -8120)
-            end
-            function link.Get_Trench_Occupied(id)
-                return id == 22 and fault ~= 'vacant' or returning and id == 23
-            end
+            deploy_companies()
         end
     end
     local function combat(n)
         if n == 13 and fault ~= 'no reserve' then
-            link.playerFunds = link.recovery and (returning and 1497 or 1495) or 1500
+            reserve()
         end
         if n == 76 and fault == 'flag' then
             points.CPointsOwned = 2
@@ -959,6 +1020,10 @@ local function works(context, env, link, fault)
         if refused then
             confirm(offers == 0, 'unexpected offer')
             return
+        end
+        if july then
+            confirm(offers == 0 and link.cache and points.CPointsOwned == 3)
+            return link.cache()
         end
         confirm(offers == (returning and 0 or 1), 'wrong offers')
         if returning then
@@ -1065,32 +1130,7 @@ local function observe_clock(confirm, env, fault, link, log)
     end
 end
 
-local function rebuild(context, link, log, fault)
-    local root, confirm = context.root, context.confirm
-    local load, sandbox, restricted = context.host(context.source)
-    local env = restricted and restricted:new():get_sandbox_env() or sandbox()
-    local finish, tick, close = works(context, env, link, fault)
-    imports(confirm, env, root, context.path, load, true, context.source)
-    local function pass(...)
-        return ...
-    end
-    env.GamePhaseStarted_Handler, env.SetObjectiveText = pass, pass
-    env.CTrenchPauseTimer = function(n, ...)
-        tick(n)
-        return n, ...
-    end
-    env.FillTrenchDataByInstance = function()
-        error('stock fort')
-    end
-    load(root .. 'V2_TESTGround.lua', env)('ADVANCE')
-    load(root .. 'V2_TESTLanding.lua', env)(
-        load(root .. 'V2_TESTWork.lua', env),
-        load(root .. 'V2_TESTLine.lua', env)
-    )
-    env.FillTrenchDataByInstance()
-    env.FillTrenchDataByInstance()
-    local writes = finish()
-    context.deploy(confirm, env, link, fault)
+local function expected_orders(confirm, link, fault, log)
     local attempts = {
         July = 0,
         old = 0,
@@ -1104,13 +1144,106 @@ local function rebuild(context, link, log, fault)
         ['bad link'] = 3,
     }
     confirm(
-        link.created == (attempts[fault] or (link.again and 10 or 5)),
+        link.created == (attempts[fault] or (link.july and 0 or link.again and (link.ornes and 12 or 10) or 5)),
         tostring(fault) .. ' ' .. link.created .. ' ' .. table.concat(log, ';', math.max(1, #log - 10))
     )
+end
+
+local function contested(confirm, link, env, log, writes, close)
+    local first = #log
+    confirm(writes() == (link.july and 0 or link.again and 2 or 1), table.concat(log, ';', #log - 9))
+    if link.again then
+        confirm(table.concat(log, ';'):find('command damage not replayed 22|H|F1|011|1|', 1, true))
+    end
+    env.GamePhaseStarted_Handler({ PhaseName = 'GAME_PHASE_TACTICAL_BATTLE' })
+    for n = 13, link.july and 72 or 193 do
+        env.CTrenchPauseTimer(n)
+        if n == 192 then
+            confirm(not link.cache)
+        end
+    end
+    local text = table.concat(log, ';', first)
+    if link.july then
+        confirm(text:find('M3 northern F2 120 GRID_PLACE_BARBWIRE_00', 1, true))
+    end
+    confirm(text:find(link.july and 'M3 live 2' or 'M3 observed', 1, true), text:sub(-680))
+    if link.again then
+        confirm(text:find('|B03|F2|011|0|20|14020|89.975999999999999|317.5|800#', 1, true), text:sub(-900))
+        confirm(text:find('|B03|F2|001|0|-4300|13220|89.975999999999999|800|800#', 1, true), text:sub(-900))
+    end
+    return close()
+end
+
+-- The successful return must still be pending after these isolated refusals.
+local function refusals(confirm, env, link, wound)
+    if not (link.ornes and link.again) then
+        return
+    end
+    local function refused(reason, fn, ...)
+        local ok, message = pcall(fn, ...)
+        confirm(not ok and tostring(message):sub(-#reason) == reason, tostring(message))
+    end
+    local capture = env.require('MapScripts.V2_TESTCarry')(nil, nil, nil, nil, nil, 'recovery')
+    local rt = env.require('MapScripts.V2_TESTSettlement').start(env.require, 'carry')
+    local function external(y, side)
+        local function read(_, _, _, visit)
+            visit(120, 'GRID_PLACE_BARBWIRE_00', 0, y, nil, side)
+        end
+        refused('unknown work', capture, link, read, rt, rt.modules[1].data, nil, nil, {})
+    end
+    external(-8000, 'F2')
+    external(8000, 'F1')
+    local function incomplete(_, packet)
+        local function get(key)
+            if key ~= 'm3.open' then
+                return link.KV_Get(key)
+            end
+        end
+        local function take()
+            return true
+        end
+        refused('incomplete July', packet, { KV_Get = get, KV_Del = take }, take)
+    end
+    env.require('MapScripts.V2_TESTLanding')(nil, incomplete)
+    refused('unplanned wound', wound, 'restore', 100, 317.5, { [100] = 401.5 })
+    refused('unexpected batch', wound, 'restore', 101, 317.5, { [101] = 317.5 })
+end
+
+local function rebuild(context, link, log, fault)
+    local root, confirm = context.root, context.confirm
+    local load, sandbox, restricted = context.host(context.source)
+    local env = restricted and restricted:new():get_sandbox_env() or sandbox()
+    local finish, tick, close = works(context, env, link, fault)
+    local wound = imports(confirm, env, root, context.path, load, true, context.source)
+    refusals(confirm, env, link, wound)
+    local function pass(...)
+        return ...
+    end
+    env.GamePhaseStarted_Handler, env.SetObjectiveText = pass, pass
+    env.CTrenchPauseTimer = function(n, ...)
+        tick(n)
+        return n, ...
+    end
+    env.FillTrenchDataByInstance = function()
+        error('stock fort')
+    end
+    load(root .. 'V2_TESTGround.lua', env)(link.july and 'ORNES' or 'ADVANCE')
+    load(root .. 'V2_TESTLanding.lua', env)(
+        load(root .. 'V2_TESTWork.lua', env),
+        load(root .. 'V2_TESTLine.lua', env)
+    )
+    env.FillTrenchDataByInstance()
+    env.FillTrenchDataByInstance()
+    local writes = finish()
+    context.deploy(confirm, env, link, fault)
+    expected_orders(confirm, link, fault, log)
     if link.recovery then
         if fault == 'July' then
             confirm(writes() == 0 and log[#log]:find('diagnostic done'))
             return
+        end
+        if link.ornes then
+            return contested(confirm, link, env, log, writes, close)
         end
         confirm(writes() == 1, log[#log])
         env.GamePhaseStarted_Handler({ PhaseName = 'GAME_PHASE_TACTICAL_BATTLE' })
@@ -1185,10 +1318,10 @@ local function stars_only(confirm, link, log, settle, boot, saved)
 end
 
 local function corrupt(both, util, closed)
-    for _, entry in ipairs({ 'may', 'june' }) do
+    for _, entry in ipairs({ 'may', 'june', both.july and 'july' or nil }) do
         for _, key in ipairs({ 'before', 'after' }) do
             local copy = util.copy(both)
-            local part = entry == 'may' and copy or copy.june
+            local part = entry == 'may' and copy or copy[entry]
             part[key] = part[key] .. '0'
             closed(copy)
         end
@@ -1198,12 +1331,59 @@ local function corrupt(both, util, closed)
     closed(lost)
 end
 
+-- The live reading is not the settlement. Model another hit, the death of
+-- a witness, and the disappearance of a demolished work from the iterator.
+local function outcome(confirm, rule, field, util, three)
+    local july = util.copy(three.july.root.slots.carry.data)
+    local june = three.june.root.slots.carry.data
+    local function change(id, old, replacement)
+        local report = july.report
+        for i, row in ipairs(report.rows) do
+            if row:match('^' .. id .. '|') then
+                if not replacement then
+                    table.remove(report.rows, i)
+                    report.count = report.count - 1
+                else
+                    local text, n = row:gsub(old, replacement)
+                    confirm(n == 1)
+                    report.rows[i] = text
+                end
+                return
+            end
+        end
+        error('missing July purchase')
+    end
+    local function survivors()
+        local sites = rule.retreat(june, july, field, util)
+        local remaining = {}
+        for _, site in ipairs(sites.works) do
+            if site.y >= 13000 then
+                confirm(site.original.side == 'F2' and site.original.tag == 'B03')
+                remaining[site.original.x] = site.final.hp
+            end
+        end
+        return remaining
+    end
+    change(101, '|317%.5|', '|318|')
+    confirm(not pcall(survivors))
+    change(101, '|318|', '|180.5|')
+    confirm(survivors()[20] == 180.5)
+    change(100, '|001|', '|110|')
+    confirm(not pcall(survivors))
+    change(100, '|800|800#', '|0|800#')
+    local one = survivors()
+    confirm(one[20] == 180.5 and not one[-4300])
+    change(101)
+    confirm(not next(survivors()))
+end
+
 local function crossing(context, link, log, settle, boot, saved, requests, fault)
     local confirm = context.confirm
     local rule, cfg, rt = context.factory.mechanic('carry', context.source)
     local util = rt.util
     cfg.limit, cfg.roster, cfg.controlHP, cfg.recovery = 192, true, 401.5, true
     cfg.shift, cfg.nextY, cfg.northY = cfg.advance, cfg.awayY - cfg.advance, 12420
+    cfg.ornes = link.ornes
     local field = rule.second(cfg, util)
     if fault == 'shell' then
         rebuild(context, link, log, fault)
@@ -1236,6 +1416,44 @@ local function crossing(context, link, log, settle, boot, saved, requests, fault
     closed(util.copy(saved))
     arrive(first, last)
     local both = boot(util.copy(saved))
+    local function ornes()
+        confirm(both and both.crossing == token and requests() == 2, table.concat(log, ';', #log - 4))
+        link.july = true
+        rebuild(context, link, log)
+        confirm(link.KV_Get('c2.out'), log[#log])
+        settle()
+        local three = boot(both)
+        confirm(
+            three and three.july and not three.crossing and requests() == 2,
+            table.concat(log, ';', #log - 4)
+        )
+        local missing = util.copy(three)
+        missing.july.before = nil
+        closed(missing)
+        outcome(confirm, rule, field, util, three)
+        corrupt(three, util, closed)
+        local rejected = util.copy(three)
+        rejected.july = nil
+        closed(rejected)
+        local restart = boot(util.copy(three))
+        confirm(
+            restart and requests() == 3 and link.KV_Get('m3.open') and link.KV_Get('m3.close'),
+            table.concat(log, ';', #log - 4)
+        )
+        confirm(
+            not restart.before
+                and not restart.june.before
+                and not restart.july.before
+                and not restart.july.after
+        )
+        link.july, link.again = false, true
+        rebuild(context, link, log)
+        confirm(not link.KV_Get('m3.open') and not link.KV_Get('m3.close'))
+        return closed(restart)
+    end
+    if link.ornes then
+        return ornes()
+    end
     confirm(both and both.june and log[#log] == 'M3 saved ' .. token, log[#log - 1])
     confirm(not link.KV_Get('c2.out') and not link.KV_Get('c3.start') and not link.KV_Get('c3.ticket'))
     arrive(first, last)
@@ -1300,14 +1518,15 @@ local function landing(context, trial, fault, arrival, moving)
     local link, log, settle = mailbox(confirm)
     local requests = 0
     link.roster = true
-    link.recovery = moving == 'recovery'
+    link.ornes = moving == 'ornes'
+    link.recovery = ({ ornes = true, recovery = true })[moving] == true
     local writes
     if moving then
         writes = moving_line(confirm, link, fault)
     end
     function link.Set_Native_Recreate(enabled, region, depth)
         requests = requests + 1
-        confirm(enabled == false and region == 32 and depth == 2)
+        confirm(enabled == false and region == 32 and depth == (link.ornes and requests == 2 and 3 or 2))
         return true
     end
     local function boot(saved)
@@ -1362,7 +1581,13 @@ local function landing(context, trial, fault, arrival, moving)
     confirm(requests == 1 and not link.KV_Get('c3.paint') and not link.KV_Get('c3.ticket'))
 end
 
-local function arrival_cases(context, trial, mode)
+local function return_cases(context, trial, mode)
+    if mode == 'ornes' or not context.source then
+        landing(context, trial, nil, nil, 'ornes')
+        if context.source then
+            return true
+        end
+    end
     if mode == 'recovery' or not context.source then
         for _, fault in ipairs({
             false,
@@ -1381,6 +1606,12 @@ local function arrival_cases(context, trial, mode)
         if context.source then
             return true
         end
+    end
+end
+
+local function arrival_cases(context, trial, mode)
+    if return_cases(context, trial, mode) then
+        return true
     end
     if mode == 'network' or not context.source then
         landing(context, trial, 'full controls', nil, true)

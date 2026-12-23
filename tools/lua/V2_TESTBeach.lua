@@ -1,19 +1,30 @@
 -- Arrival controls shared by the read-only and placement pilots.
-local function correct_age(age, again)
+local function correct_age(age, again, visit)
+    if visit then
+        return age == (visit == 3 and 19 or again and 21 or 18)
+    end
     if again then
         return age == 20 or age == 21
     end
     return age == 18
 end
 
-local function players(again)
+local function visit_count(again, visit)
+    if again then
+        return visit and 3 or 2
+    end
+    return visit == 3 and 2 or 1
+end
+
+local function players(again, visit)
     assert(not PG.IsLoad and Get_Is_Campaign() == true and Get_Is_Human_Attacker() == true, 'not fresh')
-    assert(Get_Instance_Name():upper() == 'V2_THIONVILLE_EXT_SLICE2_ALLIED_1916', 'wrong field')
+    local leaf = visit == 3 and 'V2_THIONVILLE_EXT_SLICE3_ALLIED_1916' or 'V2_THIONVILLE_EXT_SLICE2_ALLIED_1916'
+    assert(Get_Instance_Name():upper() == leaf, 'wrong field')
     local age = PGServer.Get_Current_Front_Age()
     assert(
         PGServer.Get_Current_Defender_Strategic_Region() == 32
-            and PGServer.Get_Current_Front_Battle_Count() == (again and 2 or 1)
-            and correct_age(age, again),
+            and PGServer.Get_Current_Front_Battle_Count() == visit_count(again, visit)
+            and correct_age(age, again, visit),
         'wrong visit'
     )
     local a, b = MapData.SideAInfo.PlayerRef, MapData.SideBInfo.PlayerRef
@@ -25,8 +36,8 @@ local function players(again)
     return a, b, age
 end
 
-local function balances(again)
-    local a, b, age = players(again)
+local function balances(again, visit)
+    local a, b, age = players(again, visit)
     local function amount(side)
         local n = PGGame.Get_Player_Supply(side)
         assert(type(n) == 'number' and n >= 0 and n <= 999999 and n == math.floor(n), 'unknown supply')

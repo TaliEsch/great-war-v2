@@ -55,7 +55,7 @@ local function inventory(t, read, describe, keys, phase, home, north, baseline)
             sockets = sockets + 1
         elseif not counted[id] and baseline[id] ~= string.format('%d %s %.17g %.17g -', id, name, x, y) then
             assert(not keys[id], 'work type changed')
-            if not (t.dig == id and phase == 'battle' and side == 'F1') then
+            if not ((t.dig == id or t.west == id) and phase == 'battle' and side == 'F1') then
                 extra(id, name, x, y, side)
             end
         end
@@ -100,7 +100,7 @@ local function assemble(t, ask, read, keys, inspect, describe)
     if t.again then
         command(read(nil, nil, false, nil, nil, 'G'), t.sites.hostile)
     end
-    local before, a, b = beach.balances(t.again)
+    local before, a, b = beach.balances(t.again, t.visit)
     assert(before == t.before, 'supply drift')
     for _, site in ipairs(t.moves) do
         local w = site.original
@@ -109,12 +109,16 @@ local function assemble(t, ask, read, keys, inspect, describe)
         local seat = PGGame.Get_Object_ID(player)
         assert(valid(seat), 'bad seat')
         local ok, name = ask(link, seat, site)
-        assert(ok and beach.balances(t.again) == before, 'site refused')
+        assert(ok and beach.balances(t.again, t.visit) == before, 'site refused')
         local created, why = PGServer.Request_Create_Structure(player, name, w.x, site.y, w.angle, false, true)
         local id = created and PGGame.Is_Object_Valid(created) and PGGame.Get_Object_ID(created)
-        log(link, 'placed ' .. w.id .. ' id=' .. tostring(id) .. ' supply=' .. beach.balances(t.again))
+        log(link, 'placed ' .. w.id .. ' id=' .. tostring(id) .. ' supply=' .. beach.balances(t.again, t.visit))
         assert(
-            id and valid(id) and not keys[id] and (not why or why == '') and beach.balances(t.again) == before,
+            id
+                and valid(id)
+                and not keys[id]
+                and (not why or why == '')
+                and beach.balances(t.again, t.visit) == before,
             'lost order'
         )
         keys[id], refs[w.id] = w.id, created
@@ -122,8 +126,18 @@ local function assemble(t, ask, read, keys, inspect, describe)
     end
 end
 
+local function check_clock(link, phase, visit)
+    if phase == 'battle' then
+        local clock = MapData.MainTimer
+        local seconds = clock and Get_Timer_Remaining_Time(clock)
+        log(link, 'battle remaining=' .. tostring(seconds))
+        local latest = visit and 1800 or 1745
+        assert(seconds and seconds >= 1735 and seconds <= latest, 'wrong clock')
+    end
+end
+
 local function receiver(link, read, wound, links, t, ask)
-    local before, _, _, age = beach.balances(t.again)
+    local before, _, _, age = beach.balances(t.again, t.visit)
     local home = t.cfg.nextX .. ',' .. t.cfg.nextY
     local north = t.cfg.northX .. ',' .. t.cfg.northY
     local baseline = t.grid(link, read, 'empty', home, north)
@@ -143,23 +157,22 @@ local function receiver(link, read, wound, links, t, ask)
         local rows, extra, occupied = inventory(t, read, describe, keys, phase, home, north, baseline)
         if t.again then
             local staffed = phase == 'begin' or phase == 'battle'
-            assert(occupied == (staffed and 1 or 0), 'wrong French garrison')
+            if t.visit and staffed then
+                assert(occupied >= 1 and occupied <= 6, 'missing rear guard')
+            else
+                assert(occupied == (staffed and 1 or 0), 'wrong French garrison')
+            end
         end
         return rows, extra
     end
     local function verify(phase)
-        if phase == 'battle' then
-            local clock = MapData.MainTimer
-            local seconds = clock and Get_Timer_Remaining_Time(clock)
-            log(link, 'battle remaining=' .. tostring(seconds))
-            assert(seconds and math.abs(seconds - 1740) <= 5, 'wrong clock')
-        end
+        check_clock(link, phase, t.visit)
         local rows, extra = scan(phase)
-        local after = beach.balances(t.again)
+        local after = beach.balances(t.again, t.visit)
         log(link, phase .. ' supply=' .. after)
-        -- The visible reserve is released once. For M3 deduct one French
-        -- Infantry, plus one isolated Basic on the first visit only.
-        local cost = t.cfg.recovery and (t.again and 3 or 5) or 0
+        -- The visible reserve is released once. Use actual order costs for
+        -- defended visits, otherwise the original M3a purchases.
+        local cost = t.cost or (t.cfg.recovery and (t.again and 3 or 5) or 0)
         local release = phase == 'battle' and 375 - cost or 0
         local expected = assert(tonumber(before:match('^%d+'))) + release
         assert(tonumber(after:match('^%d+')) == expected, 'wrong French balance')
@@ -171,22 +184,23 @@ local function receiver(link, read, wound, links, t, ask)
     end
     t.link, t.before = link, before
     assemble(t, ask, read, keys, inspect, describe)
-    local key
+    local targets, plan = {}, {}
     for _, site in ipairs(t.moves) do
-        if site.final.hp == 401.5 then
-            key = site.original.id
+        if site.final.hp < site.final.maximum then
+            assert(site.original.tag:sub(1, 1) == 'B' and site.final.maximum == 800, 'unexpected damage')
+            targets[site.original.id] = site.final.hp
         end
     end
-    local damaged
     for id, old in pairs(keys) do
-        if old == key then
-            damaged = id
+        if targets[old] then
+            plan[id] = targets[old]
+            targets[old] = nil
         end
     end
-    assert(damaged, 'no wound')
+    assert(not next(targets) and (t.visit == 3 or next(plan)), 'no wound')
     local journey
     if t.cfg.recovery then
-        t.beach = beach
+        t.beach, t.wound = beach, wound
         t.swept = require('MapScripts.V2_TESTSweep')
         t.sides = require('MapScripts.V2_TESTFinish')('return', 11)
         t.offerFactory = require('MapScripts.V2_TESTOffer')
@@ -207,7 +221,9 @@ local function receiver(link, read, wound, links, t, ask)
             return
         elseif phase == 'restore' then
             verify('ready')
-            wound('restore', damaged, 401.5)
+            for id, hp in pairs(plan) do
+                wound('restore', id, hp, t.visit and plan or nil)
+            end
             verify('immediate')
         else
             verify(phase)
@@ -241,6 +257,7 @@ return function(read, packet, ask, grid)
                 grid = grid,
                 ticket = ticket,
                 again = cfg.depth == 2,
+                visit = cfg.ornes and cfg.depth or nil,
             }
         end)
         return receiver(link, observe, wound, links, t, ask)
