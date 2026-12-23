@@ -48,8 +48,11 @@ steam_sock=$D/.game-session-steam.sock
 # Keep preflight lookup in this runner's host network, and live/drain lookup in
 # Copy 1's isolated network namespace. Never fall back globally.
 matching_pids() {
-    [[ /proc/$$/ns/net -ef /proc/self/ns/net ]] || return 2
-    pgrep --ns "$$" --nslist net -u "$UID" -f "$1"
+    local ns=${2:-$$}
+    if [[ $ns == "$$" ]]; then
+        [[ /proc/$$/ns/net -ef /proc/self/ns/net ]] || return 2
+    fi
+    pgrep --ns "$ns" --nslist net -u "$UID" -f "$1"
 }
 isolated_net_pid() {
     local np
@@ -65,7 +68,7 @@ active() {
     np=$(isolated_net_pid) || rc=$?
     if (( rc == 1 )); then return 1; fi
     if (( rc > 1 )); then echo 'process status unavailable' >&2; return 2; fi
-    pgrep --ns "$np" --nslist net -u "$UID" -f "$1" >/dev/null || rc=$?
+    matching_pids "$1" "$np" >/dev/null || rc=$?
     if ((rc>1)); then echo 'process status unavailable' >&2; return 2; fi
     return "$rc"
 }

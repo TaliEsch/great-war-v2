@@ -28,7 +28,7 @@ class IsolateTest(unittest.TestCase):
         self.host = self.home / "Tali/AI/GreatWar"
         self.host.mkdir(parents=True)
         self.steam = self.home / ".steam/debian-installation"
-        self.install = self.steam / "steamapps/common/TheGreatWar"
+        self.install = self.steam / "steamapps/common/ExampleGame"
         (self.install / "log").mkdir(parents=True)
         (self.install / "ClientLauncherG64.exe").write_bytes(b"MZ")
         proton = self.steam / "steamapps/common/Proton - Experimental/proton"
@@ -37,7 +37,7 @@ class IsolateTest(unittest.TestCase):
         proton.chmod(0o700)
         (self.steam / "steamapps/compatdata/2109370").mkdir(parents=True)
         pin = self.host / ".game-log-source"
-        pin.write_text(".steam/debian-installation/steamapps/common/TheGreatWar/log\n")
+        pin.write_text(".steam/debian-installation/steamapps/common/ExampleGame/log\n")
         pin.chmod(0o400)
 
     def test_resolve_paths_and_proton_env(self):

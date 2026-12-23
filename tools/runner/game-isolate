@@ -47,9 +47,10 @@ SCREEN_FILE = ".game-session-screen"
 NET_FILE = ".game-session-net"
 STEAM_SOCK = ".game-session-steam.sock"
 COPY2_ENV = Path("setup/gw-second.env")
+LOG_PIN = ".game-log-source"
+MAX_PIN = 1024
 
 FILES = runpy.run_path(str(Path(__file__).resolve().with_name("guard_files.py")))
-LOGS = runpy.run_path(str(Path(__file__).resolve().with_name("game-logs")))
 require, move = FILES["require"], FILES["move"]
 
 
@@ -90,11 +91,29 @@ def copy2_screen(home: Path) -> tuple[str | None, str | None]:
     return None, None
 
 
+def read_log_pin(host_dir: Path) -> Path:
+    """Read host-pinned 0400 .game-log-source without hardcoding any install folder name."""
+    pin = host_dir / LOG_PIN
+    with open(pin, "rb", opener=lambda p, flags: os.open(p, flags | os.O_NOFOLLOW | os.O_NONBLOCK)) as stream:
+        info = os.fstat(stream.fileno())
+        require(
+            stat.S_ISREG(info.st_mode)
+            and info.st_nlink == 1
+            and info.st_uid == os.getuid()
+            and stat.S_IMODE(info.st_mode) == stat.S_IRUSR
+            and 0 < info.st_size <= MAX_PIN
+        )
+        raw = stream.read(MAX_PIN + 1)
+    require(bool(re.fullmatch(rb"(?:[.a-zA-Z0-9_-]+/)+[A-Za-z0-9_.-]+/log\n", raw)))
+    rel = Path(raw[:-1].decode("ascii"))
+    require(".." not in rel.parts and str(rel).encode() == raw[:-1])
+    return rel
+
+
 def resolve_paths(host_dir: Path, home: Path) -> tuple[Path, Path, Path, Path, Path]:
     """Resolve Copy 1's pinned install dir, Steam root, Proton, compatdata, and launcher."""
     require(host_dir.is_dir() and not host_dir.is_symlink() and host_dir.resolve(strict=True) == host_dir)
-    with LOGS["directory"](home, host_dir.relative_to(home)) as host_fd:
-        rel_log = LOGS["log_path"](host_fd)
+    rel_log = read_log_pin(host_dir)
     log_path = home / rel_log
     require(log_path.name == "log")
     install_dir = log_path.parent
