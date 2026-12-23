@@ -861,11 +861,7 @@ local function works(context, env, link, fault)
         end
         return item, ''
     end
-    local function campaign(n)
-        time = math.max(fault == 'halt' and 1741 or 0, 1800 - math.max(0, n - 12))
-        if n == 76 and fault == 'clock read' then
-            time = -1
-        end
+    local function defenders(n)
         if n == 1 and returning then
             add(110, 'GRID_PLACE_BARBWIRE_00', -8000, 9800).owner = b
             add(111, 'FIRING_TRENCH_BASIC', -4600, 8800).owner = b
@@ -887,6 +883,13 @@ local function works(context, env, link, fault)
                 end
             end
         end
+    end
+    local function campaign(n)
+        time = math.max(fault == 'halt' and 1741 or 0, 1800 - math.max(0, n - 12))
+        if n == 76 and fault == 'clock read' then
+            time = -1
+        end
+        defenders(n)
         if n == 12 then
             link.playerFunds = fault == 'free' and 1125 or returning and 1122 or 1120
             if not returning then
@@ -1156,6 +1159,20 @@ local function requested(confirm, link, log, sample, requests, moving)
     confirm(log[#log - 1] == (moving and 'C3 rear 6 3' or 'C3 rear 6 2') and sample:match('^Rear:'))
 end
 
+local function corrupt(both, util, closed)
+    for _, entry in ipairs({ 'may', 'june' }) do
+        for _, key in ipairs({ 'before', 'after' }) do
+            local copy = util.copy(both)
+            local part = entry == 'may' and copy or copy.june
+            part[key] = part[key] .. '0'
+            closed(copy)
+        end
+    end
+    local lost = util.copy(both)
+    lost.june.root.slots.carry.data.opening.rows[3] = nil
+    closed(lost)
+end
+
 local function crossing(context, link, log, settle, boot, saved, requests, fault)
     local confirm = context.confirm
     local rule, cfg, rt = context.factory.mechanic('carry', context.source)
@@ -1193,17 +1210,7 @@ local function crossing(context, link, log, settle, boot, saved, requests, fault
     confirm(not link.KV_Get('c2.out') and not link.KV_Get('c3.start') and not link.KV_Get('c3.ticket'))
     arrive(first, last)
     closed(util.copy(both))
-    for _, entry in ipairs({ 'may', 'june' }) do
-        for _, key in ipairs({ 'before', 'after' }) do
-            local copy = util.copy(both)
-            local part = entry == 'may' and copy or copy.june
-            part[key] = part[key] .. '0'
-            closed(copy)
-        end
-    end
-    local lost = util.copy(both)
-    lost.june.root.slots.carry.data.opening.rows[3] = nil
-    closed(lost)
+    corrupt(both, util, closed)
     link.KV_Set('c2.out', last)
     closed(util.copy(both))
     confirm(requests() == 1)
